@@ -149,6 +149,37 @@ func RuleText(ctx context.Context, rb port.Rulebook, id string) (model.StoreRows
 	return rows, nil
 }
 
+// wholeBook is what a read of the whole book asks for the tables that grow
+// with the rules, as format.LoadTables asks it: every row, in its order. A
+// stand-in imports no format context, so the queries stand here a second time.
+func wholeBook() []string {
+	return []string{
+		`SELECT rule_id, statement, strength, status, origin, replaced_by_rule_id, review_by, zero_by FROM rules ORDER BY rule_id`,
+		`SELECT rule_id, definition, decision FROM rule_reasoning ORDER BY rule_id`,
+		`SELECT rule_id, generate_subscripts(pros, 1) AS n, unnest(pros) AS pro FROM rule_reasoning ORDER BY rule_id, n`,
+		`SELECT rule_id, generate_subscripts(cons, 1) AS n, unnest(cons) AS con FROM rule_reasoning ORDER BY rule_id, n`,
+		`SELECT rt.rule_id, rt.tag_id, t.dimension_id FROM rule_tags AS rt JOIN tags AS t ON t.tag_id = rt.tag_id ORDER BY rt.rule_id, t.dimension_id, rt.tag_id`,
+		`SELECT rule_id, related_rule_id, relation FROM rule_relations ORDER BY rule_id, relation, related_rule_id`,
+		`SELECT rule_id, source_id, backs, location, says FROM rule_sources ORDER BY rule_id, n`,
+		`SELECT * FROM example_pairs ORDER BY rule_id, number`,
+		`SELECT * FROM bindings ORDER BY rule_id`,
+		`SELECT rule_id, standing FROM rule_standing ORDER BY rule_id`,
+	}
+}
+
+// WholeBook reads those rows from rb, and answers how many there are.
+func WholeBook(ctx context.Context, rb port.Rulebook) (int, error) {
+	n := 0
+	for _, query := range wholeBook() {
+		rows, err := rb.Select(ctx, query)
+		if err != nil {
+			return 0, fmt.Errorf("scaletest: the whole book: %w", err)
+		}
+		n += len(rows.Rows)
+	}
+	return n, nil
+}
+
 // Search asks rb for the rules that match text best, best first.
 func Search(ctx context.Context, rb port.Rulebook, text string) ([]link.Match, error) {
 	found, err := link.SearchWords(ctx, rb, text)
@@ -160,6 +191,16 @@ func Search(ctx context.Context, rb port.Rulebook, text string) ([]link.Match, e
 
 // Written is a file a person writes in the first area.
 func (b Book) Written() string { return "src/area-1/view.ts" }
+
+// Committed is the files of a commit of n: the written file of each of the
+// first n areas, so that no two share an area's rules.
+func (b Book) Committed(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = "src/area-" + strconv.Itoa(i+1) + "/view.ts"
+	}
+	return out
+}
 
 // Generated is a file a tool writes there, which the first rule of every
 // area names in an exemption by its name.

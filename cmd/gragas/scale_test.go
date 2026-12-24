@@ -30,6 +30,10 @@ const (
 	scaleRuns = 10
 	// scaleLoadAsk is the question that pays for a load of the files.
 	scaleLoadAsk = "store-load-without-copy"
+	// scaleCommitFiles is the files of the commit asked about: of the last 500
+	// commits of this repository up to 3252254c, merges left out, nine in ten
+	// add or change no more than 43 files (the median is 3).
+	scaleCommitFiles = 43
 )
 
 // scaleAsks is each question the measure asks, by the id of its row of kind
@@ -58,6 +62,18 @@ func scaleAsks() map[string]func(context.Context, scaletest.Book, port.Rulebook)
 				return 0, fmt.Errorf("%v is no file of the book", found.Unknown)
 			}
 			return len(found.Groups), err
+		},
+		// What the pre-commit line that init prints asks of a commit's files.
+		"store-commit-files": func(ctx context.Context, b scaletest.Book, rb port.Rulebook) (int, error) {
+			found, err := coreapi.RulesForFiles(ctx, assets.New(), rb, b.Committed(scaleCommitFiles), false)
+			if len(found.Unknown) != 0 {
+				return 0, fmt.Errorf("%v is no file of the book", found.Unknown)
+			}
+			return len(found.Groups), err
+		},
+		// What explain, status and check ask: the whole book, row by row.
+		"store-whole-book": func(ctx context.Context, _ scaletest.Book, rb port.Rulebook) (int, error) {
+			return scaletest.WholeBook(ctx, rb)
 		},
 		"store-rule-text": func(ctx context.Context, _ scaletest.Book, rb port.Rulebook) (int, error) {
 			rows, err := scaletest.RuleText(ctx, rb, "area-1.rule-1")
@@ -207,12 +223,12 @@ func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, _ := copyingStore(t)
+	asks, times := scaleAsks(), map[string][]time.Duration{}
 	// The first open loads the files and keeps the copy: once, not ten times.
-	built := scaleTime(t, b, s, scaleAsks()["store-file-rules"])
+	built := scaleTime(t, b, s, asks["store-file-rules"])
 	if t.Failed() {
 		t.Fatal("no copy is kept, so every open would load the files: nothing is measured")
 	}
-	asks, times := scaleAsks(), map[string][]time.Duration{}
 	ids := slices.Sorted(maps.Keys(asks))
 	fresh := hoststore.New(scaletest.TableFiles(), nil, scaletest.Fill()...)
 	for range scaleRuns {
