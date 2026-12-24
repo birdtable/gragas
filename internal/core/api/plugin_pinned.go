@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"strings"
 	"sync"
 
@@ -44,8 +45,10 @@ type PinnedSource struct {
 // is the one a command run in the folder finds: the nearest pin at or above it.
 //
 // A folder that holds a rulebook, or has no pin at or above it, is read by Own,
-// and a project that pins a folder by Own at that folder. A pin, a lock or a
-// copy that cannot be read is an error, never a reason to read Own.
+// and a project that pins a folder by Own at that folder. A folder that holds a
+// rulebook and the pin of a release too is refused: nothing says whose plugins
+// are meant. A pin, a lock or a copy that cannot be read is an error, never a
+// reason to read Own.
 type PinnedBundles struct {
 	from PinnedSource
 
@@ -144,11 +147,15 @@ func (b *PinnedBundles) at(ctx context.Context, root string) (pluginsAt, error) 
 	if err != nil {
 		return pluginsAt{}, err
 	}
-	switch _, err := p.Tree.Stat(here, format.RulebookFile); {
-	case err == nil:
-		return pluginsAt{own: root}, nil
-	case !errors.Is(err, fs.ErrNotExist):
-		return pluginsAt{}, fmt.Errorf("stat %s: %w", format.RulebookFile, err)
+	book, err := liesAt(p.Tree, here, format.RulebookFile)
+	if err != nil {
+		return pluginsAt{}, err
+	}
+	if book {
+		// a pin in a folder above a rulebook's is another folder's
+		if pin, err := liesAt(p.Tree, here, b.from.PinFile); err != nil || !pin {
+			return pluginsAt{own: root}, err
+		}
 	}
 	l, err := loadPin(p, b.from.NamesFile, string(here), b.from.PinFile)
 	if _, none := errors.AsType[*project.NotReady](err); none {
@@ -156,16 +163,45 @@ func (b *PinnedBundles) at(ctx context.Context, root string) (pluginsAt, error) 
 	} else if err != nil {
 		return pluginsAt{}, projectNotReady(err)
 	}
-	if l.Pin.Version == "" {
-		if l, err = loadProject(ctx, p, b.from.NamesFile, string(here), b.from.PinFile); err != nil {
-			return pluginsAt{}, projectNotReady(err)
-		}
-		return pluginsAt{own: string(l.Rulebook)}, nil
+	if l.Pin.Version != "" {
+		return b.ofRelease(l, here)
 	}
-	if l.Records, err = projectRecords(p, b.from.NamesFile, l, ProjectNames{Lock: b.from.Lock}); err != nil {
+	if book {
+		return pluginsAt{own: root}, nil
+	}
+	if l, err = loadProject(ctx, p, b.from.NamesFile, string(here), b.from.PinFile); err != nil {
 		return pluginsAt{}, projectNotReady(err)
 	}
+	return pluginsAt{own: string(l.Rulebook)}, nil
+}
+
+// ofRelease is where the plugins of here are when l, the pin found for it,
+// names a release: that release, unless a rulebook lies in the pin's folder.
+func (b *PinnedBundles) ofRelease(l project.Loaded, here model.Root) (pluginsAt, error) {
+	p := b.from.Ports
+	book := path.Join(l.Folder, format.RulebookFile)
+	if both, err := liesAt(p.Tree, l.Root, book); err != nil {
+		return pluginsAt{}, err
+	} else if both {
+		return pluginsAt{}, projectNotReady(&project.NotReady{Why: book + " is a rulebook, and " + l.PinPath +
+			" beside it pins a release, so which plugins are meant is not known: move one of the two to a folder of its own"})
+	}
+	records, err := projectRecords(p, b.from.NamesFile, l, ProjectNames{Lock: b.from.Lock})
+	if err != nil {
+		return pluginsAt{}, projectNotReady(err)
+	}
+	l.Records = records
 	return pluginsAt{pinned: true, here: string(here), loaded: l}, nil
+}
+
+// liesAt is whether something lies at the path at of root.
+func liesAt(tree port.Tree, root model.Root, at string) (bool, error) {
+	if _, err := tree.Stat(root, at); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, fmt.Errorf("stat %s: %w", at, err)
+	}
+	return true, nil
 }
 
 // shipped is the bundle of row in the release the lock of at holds.

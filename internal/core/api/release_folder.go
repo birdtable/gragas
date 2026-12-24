@@ -22,6 +22,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -162,10 +163,11 @@ func copiedFiles(p port.Ports, root model.Root, dir string) ([]model.File, error
 
 // presetFolder is the preset files of the plugins that write one, at
 // presets/<tool>/, and each such plugin as the lock holds it, its manifest and
-// module at plugins/<tool>/<version>/. A plugin whose files are not the lock's
-// digest is refused: the folder holds only what the lock names. So is a plugin
-// that writes no preset for a tool whose config gragas has no reader of
-// (unreadPlugins).
+// module at plugins/<tool>/<version>/. A plugin of another name than its tool is
+// refused, since a project finds a plugin by the name of its folder, and so is
+// one whose files are not the lock's digest: the folder holds only what the lock
+// names. So is a plugin that writes no preset for a tool whose config gragas has
+// no reader of (unreadPlugins).
 func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain) (presets, plugins []model.File, err error) {
 	served, refs, bare, err := presetChoice(ctx, p, root, book.Identity.Tested)
 	if err != nil {
@@ -188,6 +190,12 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 	}
 	for _, tool := range slices.Sorted(maps.Keys(refs)) {
 		ref := refs[tool]
+		if ref.Name != tool {
+			return nil, nil, &release.Refusal{
+				Msg:  fmt.Sprintf("the plugin of %s has the name %s, and a release ships a plugin in the folder of its name, %s", tool, plugin.Shown(ref.Name), path.Join(folderPlugins, tool)),
+				Hint: "install a plugin whose manifest gives its name and its tool as one word", Advice: true,
+			}
+		}
 		pb, err := p.Bundles.Read(ctx, string(root), ref)
 		if err != nil {
 			return nil, nil, fmt.Errorf("read the plugin of %s: %w", tool, err)

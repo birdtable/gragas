@@ -52,15 +52,11 @@ func releasedPlugins(tree port.Tree, got release.Fetched) ([]releasedPlugin, err
 }
 
 // releasedBundle is the plugin in the folder at, whose files the release lists
-// at paths. A harness's is held to the name and the version of its folder.
+// at paths. It is held to the name and the version of its folder.
 func releasedBundle(tree port.Tree, got release.Fetched, at string, paths []string) (releasedPlugin, error) {
 	ref := model.PluginRef{Name: path.Base(path.Dir(at)), Version: path.Base(at)}
-	m, err := releasedTool(tree, got, ref.Name, ref.Version)
-	if err != nil {
+	if _, err := releasedTool(tree, got, ref.Name, ref.Version); err != nil {
 		return releasedPlugin{}, err
-	}
-	if m != nil {
-		ref = model.PluginRef{Name: m.Name, Version: m.Version}
 	}
 	b, err := bundleAt(tree, got, at, paths)
 	if err != nil {

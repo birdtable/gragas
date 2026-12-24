@@ -1,6 +1,7 @@
 package root
 
 import (
+	"maps"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // helperFiles is the harness plugin helper as a release ships it.
@@ -88,17 +90,36 @@ func TestAHarnessOfTheHeldReleaseIsOptedInAndOut(t *testing.T) {
 
 // TestAHarnessThatIsOffIsNeverOpened: a project whose release ships a harness
 // it is not opted in to is checked and upgraded with that plugin approved by
-// nobody, and nothing is written into the harness's folder.
+// nobody, and with its approval standing, as another project on the machine
+// leaves it. No module is opened and nothing is written into the harness's
+// folder.
 //
-// Risk: what a release ships is taken for what a project asked for. Planted:
-// each row of the lock that is a harness's read as an opt-in.
+// Risk: what a release ships, or what a machine approves, is taken for what a
+// project asked for. Planted: each row of the lock that is a harness's read as
+// an opt-in.
 func TestAHarnessThatIsOffIsNeverOpened(t *testing.T) {
 	t.Parallel()
+	for name, approved := range map[string]bool{"approved by nobody": false, "the approval stands": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			staysOff(t, approved)
+		})
+	}
+}
+
+// staysOff checks and upgrades a project whose release ships the harness helper,
+// off there, and approved on the machine or not.
+func staysOff(t *testing.T, approved bool) {
+	t.Helper()
 	j := withHarnessOver(t, harnessManifest, helperFiles(), nil)
 	sum := fromTheRelease(j)
-	if err := j.p.World.Trust.Revoke(t.Context(), sum); err != nil {
-		t.Fatal(err)
+	if !approved {
+		if err := j.p.World.Trust.Revoke(t.Context(), sum); err != nil {
+			t.Fatal(err)
+		}
 	}
+	module := porttest.NewStandinPlugin()
+	j.sc.out.PluginsOf().Install(string(j.root), model.PluginRef{Name: "helper", Version: "1.0.0"}, module)
 	j.sc.out.Seed(filepath.FromSlash("/"), nil)
 	said := runs(t, j, exit.Done, "check")
 	nextRelease(t, j)
@@ -113,6 +134,79 @@ func TestAHarnessThatIsOffIsNeverOpened(t *testing.T) {
 	}
 	if lock := j.file(agentLockPath); !strings.Contains(lock, `"version":"1.1.0"`) || !strings.Contains(lock, `"digest":"`+string(sum)+`","name":"helper"`) || strings.Contains(lock, `"plugin":"helper"`) {
 		t.Errorf("want the row of the harness and no file of it, the lock: %s", lock)
+	}
+	if opened, _ := module.Opened(); opened != 0 {
+		t.Errorf("the harness was opened %d times", opened)
+	}
+}
+
+// TestAnUpgradeAsksForTheApprovalOfAHarnessThatChanged: a project opted in to a
+// harness moves to a release that ships it with other bytes only once those are
+// approved. Until then the line that approves the release is named, and no file
+// and no lock is written.
+//
+// Risk: files written by a bundle nobody said yes to. Planted: the approval of
+// the release left behind taken for the target's.
+func TestAnUpgradeAsksForTheApprovalOfAHarnessThatChanged(t *testing.T) {
+	t.Parallel()
+	j := withHarnessOver(t, harnessManifest, helperFiles(), nil)
+	fromTheRelease(j)
+	runs(t, j, exit.Done, "init", "--agents", "helper", "--apply")
+	was := helperWritten(j)
+	nextReleaseWith(t, j, []byte("changed"))
+	said := inOneLine(runs(t, j, exit.NotReady, "upgrade", "--apply"))
+	for _, want := range []string{"the harness plugin helper 1.0.0 is not approved on this machine", "gragas plugin approve --from " + lineFrom + " --version 1.1.0 --content-hash "} {
+		if !strings.Contains(said, want) {
+			t.Errorf("the upgrade holds no %q:\n%s", want, said)
+		}
+	}
+	if is := helperWritten(j); !maps.Equal(was, is) {
+		t.Errorf("the files were %v and are %v", was, is)
+	}
+}
+
+// helperWritten is what an opt-in to helper wrote, with the pin and the lock,
+// by path.
+func helperWritten(j *journalProcess) map[string]string {
+	out := map[string]string{}
+	for _, at := range []string{pinPath, agentLockPath, ".helper/RULES.md", ".helper/demo-base.md", ".helper/settings.json"} {
+		if j.has(at) {
+			out[at] = j.file(at)
+		}
+	}
+	return out
+}
+
+// TestAnUpgradeToAReleaseWithoutTheHarnessAsksToOptOut: a project opted in to a
+// harness the target does not ship is told so, with the line that opts out, and
+// no file and no lock is written. That line works, and the upgrade then leaves
+// no row of the harness.
+//
+// Risk: an agent goes on by files no release holds any more. Planted: the
+// harness passed over where the target has none.
+func TestAnUpgradeToAReleaseWithoutTheHarnessAsksToOptOut(t *testing.T) {
+	t.Parallel()
+	j := withHarnessOver(t, harnessManifest, helperFiles(), nil)
+	fromTheRelease(j)
+	runs(t, j, exit.Done, "init", "--agents", "helper", "--apply")
+	was := helperWritten(j)
+	j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{
+		rulebookFile: releaseFile(strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t))),
+		storedAt:     storedRule, "history.jsonl": "",
+	})
+	said := inOneLine(runs(t, j, exit.NotReady, "upgrade", "--apply"))
+	for _, want := range []string{"ships no harness plugin helper, which the project is opted in to: opt out of it first", "gragas init --no-agents helper"} {
+		if !strings.Contains(said, want) {
+			t.Errorf("the upgrade holds no %q:\n%s", want, said)
+		}
+	}
+	if is := helperWritten(j); !maps.Equal(was, is) {
+		t.Errorf("the files were %v and are %v", was, is)
+	}
+	runs(t, j, exit.Done, "init", "--no-agents", "helper", "--apply", "--confirm", "helper")
+	runs(t, j, exit.Done, "upgrade", "--apply")
+	if lock := j.file(agentLockPath); !strings.Contains(lock, `"version":"1.1.0"`) || strings.Contains(lock, `"name":"helper"`) || j.has(".helper/RULES.md") {
+		t.Errorf("want release 1.1.0 and nothing of helper, the lock: %s", lock)
 	}
 }
 

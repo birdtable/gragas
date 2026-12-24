@@ -83,7 +83,7 @@ func TestAReleaseIsApprovedOnlyForItsOwnDigest(t *testing.T) {
 func TestAReleaseWithOneRefusedPluginIsApprovedForNone(t *testing.T) {
 	t.Parallel()
 	ships, sum := shippedZed()
-	ships["plugins/later/1.0.0/plugin.json"] = string(listManifest("later", "1.0.0"))
+	ships["plugins/later/1.0.0/plugin.json"] = string(ownManifest("later", "1.0.0"))
 	ships["plugins/later/1.0.0/plugin.wasm"] = "not the module the manifest names"
 	w, from, rs := shippedRelease(t, ships)
 	right := rowsOf(t, []model.PluginApproval{{Name: "zed", Version: "1.0.0", Digest: model.Digest(sum)}})

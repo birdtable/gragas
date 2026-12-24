@@ -19,7 +19,8 @@ import (
 func TestAMaskedApprovalOfAReleaseSaysNoDigest(t *testing.T) {
 	t.Parallel()
 	module := []byte("\x00asm\x01\x00\x00\x00standin")
-	manifest := toolManifest(module)
+	// a release ships a plugin in the folder of its name, which is its tool's
+	manifest := []byte(strings.NewReplacer(`"tool":"standin"`, `"tool":"helper"`, `"id":"standin"`, `"id":"helper"`).Replace(string(toolManifest(module))))
 	for _, c := range []struct {
 		name  string
 		apply bool

@@ -17,10 +17,16 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
+// ownManifest is listManifest of a plugin that has the name of its tool, as
+// each plugin a release ships does.
+func ownManifest(name, version string) []byte {
+	return []byte(strings.NewReplacer(`"tool": "standin"`, `"tool": "`+name+`"`, `"id": "standin"`, `"id": "`+name+`"`).Replace(string(listManifest(name, version))))
+}
+
 // shippedZed is the files of the plugin zed 1.0.0 as a release ships them, and
 // the digest of their bundle.
 func shippedZed() (map[string]string, string) {
-	manifest, module := listManifest("zed", "1.0.0"), listWasm()
+	manifest, module := ownManifest("zed", "1.0.0"), listWasm()
 	b := pluginbundle.BundleOf([]model.File{{Path: "plugin.json", Data: manifest}, {Path: "plugin.wasm", Data: module}, {Path: "testdata/a.txt", Data: []byte("a\n")}})
 	return map[string]string{
 		"plugins/zed/1.0.0/plugin.json": string(manifest), "plugins/zed/1.0.0/plugin.wasm": string(module), "plugins/zed/1.0.0/testdata/a.txt": "a\n",
@@ -230,6 +236,61 @@ func TestAProjectThatPinsAFolderHasThePluginsOfThatFolder(t *testing.T) {
 		if got, err := b.Read(t.Context(), root, want); err != nil || len(got.Module) == 0 {
 			t.Errorf("Read(%s) = a module of %d bytes, %v; want the folder's bundle", root, len(got.Module), err)
 		}
+	}
+}
+
+// TestARulebookBesideAReleasesPinIsRefused: a folder that holds a rulebook and
+// the pin of a release has the plugins of neither, asked for from that folder
+// and from one below it, and both files are named. A pin there that cannot be
+// read is refused too, and the pin of a folder leaves the rulebook its own.
+//
+// Risk: a rulebook's file laid beside a pin has the project's own plugins run
+// in place of the release's. Planted: the rulebook's file looked at alone, and
+// the pin's folder not looked at from below.
+func TestARulebookBesideAReleasesPinIsRefused(t *testing.T) {
+	t.Parallel()
+	_, sum := shippedZed()
+	own := model.PluginRef{Name: "own", Version: "1.0.0"}
+	for name, c := range map[string]struct {
+		pin  string
+		root string
+		says []string
+	}{
+		"a release's pin":        {"", "/proj", []string{format.RulebookFile, ".gragas/pin.json"}},
+		"a release's pin, below": {"", "/proj/sub", []string{format.RulebookFile, ".gragas/pin.json"}},
+		"a pin that is no JSON":  {"{", "/proj", []string{".gragas/pin.json"}},
+		"the pin of a folder":    {`{"format":1,"rulebook":"example","source":"book","tags":["part:base"]}` + "\n", "/proj", nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, b, _ := pinnedPlugins(t, zedRow(sum), func(f map[string]string) {
+				f[format.RulebookFile] = "{}\n"
+				if c.pin != "" {
+					f[".gragas/pin.json"] = c.pin
+				}
+			})
+			refs, err := b.List(t.Context(), c.root)
+			got, rerr := b.Read(t.Context(), c.root, own)
+			if c.says == nil {
+				if err != nil || rerr != nil || !slices.Equal(refs, []model.PluginRef{own}) || len(got.Module) == 0 {
+					t.Errorf("List = %v, %v, and Read = %d bytes, %v; want the rulebook's own", refs, err, len(got.Module), rerr)
+				}
+				return
+			}
+			for call, err := range map[string]error{"List": err, "Read": rerr} {
+				if !errors.Is(err, coreapi.ErrNotReady) {
+					t.Fatalf("%s = %v, want ErrNotReady", call, err)
+				}
+				for _, want := range c.says {
+					if !strings.Contains(err.Error(), want) {
+						t.Errorf("%s says %q, and does not name %s", call, err, want)
+					}
+				}
+			}
+			if len(refs) != 0 || len(got.Module) != 0 {
+				t.Errorf("the refusal came with %v and a module of %d bytes", refs, len(got.Module))
+			}
+		})
 	}
 }
 
