@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f39269c5185f5bdb80c9823a84ae368270d6eca84b2e193b279d493a212351f6`
+Listing digest: `sha256:2bf6165050d3283a06f9afe3a6c28f20a67fe453a10af90b18adb7d0ee196e26`
 
-Listing sum: `d8183646dc7980cb2e543d6235cbb2fc2cc8a65023e3aafba2d36254790e46bb`
+Listing sum: `864fc6bd7a8227bb292a2578c0b6de1e813e587eb347340ae8e721afafa1224a`
 
 ## internal/port
 
@@ -702,7 +702,7 @@ Listing sum: `d8183646dc7980cb2e543d6235cbb2fc2cc8a65023e3aafba2d36254790e46bb`
 - `Lock` (type) **internal**: `string` - Lock names one of the three locks a run takes.
 - `LockFile` (type) **internal**: `` struct{Path string `json:"path"`; Digest string `json:"digest"`} `` - LockFile is a file the lock holds by digest.
 - `LockPlugin` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest string `json:"digest"`} `` - LockPlugin is a plugin entry of the lock.
-- `LockRecord` (type) **internal**: `` struct{Format int `json:"format"`; Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Files []LockFile `json:"files"`; Tools []LockFile `json:"tools"`; Plugins []LockPlugin `json:"plugins"`; Written []WrittenFile `json:"written,omitempty"`} `` - LockRecord is the lock of a project in its final form: what the release resolved to and the digests that hold it, read from and written to .gragas/lock.json.
+- `LockRecord` (type) **internal**: `` struct{Format int `json:"format"`; Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Package string `json:"package"`; Files []LockFile `json:"files"`; Tools []LockFile `json:"tools"`; Plugins []LockPlugin `json:"plugins"`; Written []WrittenFile `json:"written"`} `` - LockRecord is the lock of a project in its final form: what the release resolved to and the digests that hold it, read from and written to .gragas/lock.json.
 - `LockRecord.ReleaseVersion` (method) **internal**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
 - `LockRecord.WrittenFiles` (method) **internal**: `func() []WrittenFile` - WrittenFiles are the files gragas wrote through a plugin, as the lock lists them, or none when there is no lock.
 - `LogLock` (const) **internal**: `Lock = "log"` - LogLock keeps the lines two runs add to the run log apart.
@@ -2448,3 +2448,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `49f3e63beb66fe86d77c2437374960a805cb3364f3a81bdf5fbcc70c1b251a0b` the waiver and baseline entities were used by the removed report alone; their types and schemas leave with it. Experimental.
 - step `933dbc8891259ef0e7ecb685233d8a23d8099db3d370c32676ff1906d357b65c` the bundle document leaves contract 3.0 and its types leave with it, and the checker code a changelog lists drops reviewed_by, which was written empty. Experimental.
 - step `75456ccbcddc7caeaf3c05802e3e5e6e0d31a2cb8c1f0a3d8806b8ad374e33a1` the publishers a pin names, the holds record and what status reads of it, and how a wiring line goes into its place, now together with the recorded runs and unchecked-rule counts of model. Internal and experimental.
+- step `ae3790769e08a6effad5e8168aeb2b225475b22e8f63890f4613bf5b3692db8f` the lock has one form, format 3: LockRecord gains Package, the place of the installed package, and always lists Written; no reader of an older form is kept. Experimental.
