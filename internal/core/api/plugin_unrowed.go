@@ -94,15 +94,27 @@ func wholeLock(ctx context.Context, b port.Bundles, root model.Root) error {
 	if err != nil {
 		return fmt.Errorf("the plugins of the release the project pins: %w", err)
 	}
-	lock := at.loaded.Records.Lock
-	if !at.pinned || lock == nil || !slices.ContainsFunc(lock.Files, func(f model.LockFile) bool { return f.Path == release.RulebookTable }) {
+	if !at.pinned {
+		return nil
+	}
+	if gap := gapOf(at.loaded); gap != nil {
+		return gap
+	}
+	return nil
+}
+
+// gapOf is the UnrowedLock of l, a project that pins a release, as wholeLock
+// says it; nil where its lock lacks no row.
+func gapOf(l project.Loaded) *UnrowedLock {
+	lock := l.Records.Lock
+	if lock == nil || !slices.ContainsFunc(lock.Files, func(f model.LockFile) bool { return f.Path == release.RulebookTable }) {
 		return nil
 	}
 	lacks := unrowed(*lock)
 	if len(lacks) == 0 {
 		return nil
 	}
-	if atPinned(*lock, at.loaded.Pin) {
+	if atPinned(*lock, l.Pin) {
 		return &UnrowedLock{Plugins: lacks, Next: project.InitLine}
 	}
 	return &UnrowedLock{Plugins: lacks, Prose: true, Next: fmt.Sprintf(
