@@ -26,7 +26,7 @@ func (b bundlesAt) projectHeld(context.Context, string) (*projectHeld, error) {
 	if b.err != nil || !b.is.pinned {
 		return nil, b.err
 	}
-	return &projectHeld{rulebook: "example", version: "0.9.0"}, nil
+	return &projectHeld{books: []heldBook{{pin: pinned{rulebook: "example", version: "0.9.0"}}}}, nil
 }
 
 // TestNoHintAddsAPluginToAProject: where a folder has no plugin of a tool or a

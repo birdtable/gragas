@@ -16,12 +16,12 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// projectHeld is what a project that pins a release holds: the release, by its
-// lock, and the harness plugins the project is opted in to. The rows of the lock
+// projectHeld is what a project that pins a release holds: its rulebooks, each at
+// its release, and the harness plugins the project is opted in to. The rows of the lock
 // say what the release ships, so a row alone is no opt-in: the files written are.
 type projectHeld struct {
-	rulebook, version string
-	on                []string
+	books []heldBook
+	on    []string
 }
 
 // heldReader is a reader of bundles that knows the project a folder is of. A
@@ -40,11 +40,13 @@ func (b *PinnedBundles) projectHeld(ctx context.Context, root string) (*projectH
 	if err != nil || !at.pinned {
 		return nil, err
 	}
-	lock := at.loaded.Records.Lock
-	if lock == nil {
-		return &projectHeld{rulebook: at.loaded.Pin.Rulebook, version: at.loaded.Pin.Version}, nil
+	out := &projectHeld{books: at.books}
+	for _, book := range at.books {
+		if book.lock != nil {
+			out.on = append(out.on, lockedIn(*book.lock)...)
+		}
 	}
-	return &projectHeld{rulebook: lock.Release, version: lock.Version, on: lockedIn(*lock)}, nil
+	return out, nil
 }
 
 // heldOf is what the project at root holds as b knows it, nil where b knows none.
@@ -99,7 +101,7 @@ func (f harnessesFrom) missing(ctx context.Context, root model.Root, name string
 		}
 		return &apply.NotReadyError{Reason: "no plugin " + name + " is installed in this project: install it with gragas plugin add <folder>", Hint: "gragas plugin add <folder>"}
 	}
-	return &apply.NotReadyError{Reason: "release " + held.version + " of " + held.rulebook + " ships no harness plugin " + name + "; one that does comes by gragas upgrade", Hint: "gragas upgrade"}
+	return &apply.NotReadyError{Reason: releasesSaid(held.books, func(s string) string { return s }) + " ships no harness plugin " + name + "; one that does comes by gragas upgrade", Hint: "gragas upgrade"}
 }
 
 // approve is the line that approves the harness name at version: alone for the

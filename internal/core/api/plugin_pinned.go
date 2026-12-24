@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 	"sync"
 
@@ -51,10 +52,13 @@ type PinnedSource struct {
 // reason to read Own.
 type PinnedBundles struct {
 	from PinnedSource
+	// books is heldBooks, but for a test that hands in more rulebooks than a pin
+	// names.
+	books func(project.Loaded) []heldBook
 
 	mu sync.Mutex
-	// held is each copy this run held, by the project and the lock's
-	// fingerprint. A file of it is held to its digest again as it is read.
+	// held is each copy this run held, by the project and the fingerprint its
+	// lock has of the release. A file of it is held to its digest again as it is read.
 	held map[string]release.Fetched
 	// readers is what Readers made, nil until it is asked.
 	readers *port.Readers
@@ -64,7 +68,7 @@ var _ port.Bundles = (*PinnedBundles)(nil)
 
 // NewPinnedBundles is the PinnedBundles over from.
 func NewPinnedBundles(from PinnedSource) *PinnedBundles {
-	return &PinnedBundles{from: from, held: map[string]release.Fetched{}}
+	return &PinnedBundles{from: from, books: heldBooks, held: map[string]release.Fetched{}}
 }
 
 // List is the plugins the lock of the project at root names, or Own's. A
@@ -100,14 +104,16 @@ func (b *PinnedBundles) Read(ctx context.Context, root string, ref model.PluginR
 	if !at.pinned {
 		return b.from.Own.Read(ctx, at.own, ref)
 	}
-	for _, row := range at.rows() {
-		if row.Name != ref.Name || row.Version != ref.Version {
-			continue
+	for _, book := range at.books {
+		for _, row := range book.rows() {
+			if row.Name != ref.Name || row.Version != ref.Version {
+				continue
+			}
+			if err := formedRow(row); err != nil {
+				return model.PluginBundle{}, fmt.Errorf("%s: %w", b.from.Lock, err)
+			}
+			return b.shipped(ctx, at, book, row)
 		}
-		if err := formedRow(row); err != nil {
-			return model.PluginBundle{}, fmt.Errorf("%s: %w", b.from.Lock, err)
-		}
-		return b.shipped(ctx, at, row)
 	}
 	return model.PluginBundle{}, fmt.Errorf("the project's lock does not name %s@%s: %w", ref.Name, ref.Version, port.ErrNotInstalled)
 }
@@ -128,16 +134,20 @@ type pluginsAt struct {
 	own    string
 	here   string
 	loaded project.Loaded
+	// books are the rulebooks a pinned project holds.
+	books []heldBook
 	// of is the folder the project pins, from the repository's root, where that
 	// is another folder than the one asked for; "" for every other answer.
 	of string
 }
 
+// rows are the plugins of every rulebook the project holds.
 func (at pluginsAt) rows() []model.LockPlugin {
-	if at.loaded.Records.Lock == nil {
-		return nil
+	var out []model.LockPlugin
+	for _, book := range at.books {
+		out = append(out, book.rows()...)
 	}
-	return at.loaded.Records.Lock.Plugins
+	return out
 }
 
 // at finds where the plugins of the folder root are.
@@ -197,7 +207,7 @@ func (b *PinnedBundles) ofRelease(l project.Loaded, here model.Root) (pluginsAt,
 		return pluginsAt{}, projectNotReady(err)
 	}
 	l.Records = records
-	return pluginsAt{pinned: true, here: string(here), loaded: l}, nil
+	return pluginsAt{pinned: true, here: string(here), loaded: l, books: b.books(l)}, nil
 }
 
 // liesAt is whether something lies at the path at of root.
@@ -210,9 +220,9 @@ func liesAt(tree port.Tree, root model.Root, at string) (bool, error) {
 	return true, nil
 }
 
-// shipped is the bundle of row in the release the lock of at holds.
-func (b *PinnedBundles) shipped(ctx context.Context, at pluginsAt, row model.LockPlugin) (model.PluginBundle, error) {
-	got, err := b.copyOf(ctx, at)
+// shipped is the bundle of row, one of book's, in the release at holds of book.
+func (b *PinnedBundles) shipped(ctx context.Context, at pluginsAt, book heldBook, row model.LockPlugin) (model.PluginBundle, error) {
+	got, err := b.copyOf(ctx, at, book)
 	if err != nil {
 		return model.PluginBundle{}, err
 	}
@@ -234,12 +244,12 @@ func (b *PinnedBundles) shipped(ctx context.Context, at pluginsAt, row model.Loc
 	return out, nil
 }
 
-// copyOf is the cache's copy of the release the lock of at holds, held to the
-// lock as every command that reads it holds it, once in a run.
-func (b *PinnedBundles) copyOf(ctx context.Context, at pluginsAt) (release.Fetched, error) {
+// copyOf is the cache's copy of the release at holds of book, which has a lock,
+// held to that lock as every command that reads it holds it, once in a run.
+func (b *PinnedBundles) copyOf(ctx context.Context, at pluginsAt, book heldBook) (release.Fetched, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	key := string(at.loaded.Root) + "\x00" + at.loaded.PinPath + "\x00" + at.loaded.Records.Lock.Fingerprint
+	key := string(at.loaded.Root) + "\x00" + at.loaded.PinPath + "\x00" + book.lock.Fingerprint
 	if got, ok := b.held[key]; ok {
 		return got, nil
 	}
@@ -258,14 +268,17 @@ func (b *PinnedBundles) copyOf(ctx context.Context, at pluginsAt) (release.Fetch
 	}
 	// The lock read above is the one whose rows are asked for, so the copy is
 	// held to its fingerprint, at the pin's own version too.
-	if l.Pin.ContentHash != at.loaded.Records.Lock.Fingerprint {
-		return release.Fetched{}, fmt.Errorf("%w: %s: the lock holds the release %s of %s at another content hash than the copy's, so no plugin of it is read", ErrNotReady, l.PinPath, l.Pin.Version, l.Pin.Rulebook)
+	books := b.books(l)
+	i := slices.IndexFunc(books, func(h heldBook) bool { return h.pin.hash == book.lock.Fingerprint })
+	if i < 0 {
+		rulebook, version := book.release()
+		return release.Fetched{}, fmt.Errorf("%w: %s: the lock holds the release %s of %s at another content hash than the copy's, so no plugin of it is read", ErrNotReady, l.PinPath, version, rulebook)
 	}
-	pin := lockedPin(l)
+	pin := books[i].pin
 	pin.say = b.from.Say
 	got, err := heldCopy(ctx, p, Releases{Cache: b.from.Cache, Say: b.from.Say}, pin)
 	if err != nil {
-		return release.Fetched{}, copyNotReady(l, err)
+		return release.Fetched{}, releaseNotReady(pin.rulebook, pin.version, err)
 	}
 	b.held[key] = got
 	return got, nil

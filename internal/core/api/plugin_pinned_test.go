@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/pluginbundle"
@@ -291,6 +292,73 @@ func TestARulebookBesideAReleasesPinIsRefused(t *testing.T) {
 			}
 			if len(refs) != 0 || len(got.Module) != 0 {
 				t.Errorf("the refusal came with %v and a module of %d bytes", refs, len(got.Module))
+			}
+		})
+	}
+}
+
+// TestThePluginsOfEachRulebookAreItsOwnReleases: a project that holds two
+// rulebooks has the plugins of both, each read from the release of its own
+// rulebook and held to that one's lock; a plugin of the second with no row ends
+// the plan, and a second lock at another fingerprint ends the read of its plugin
+// alone.
+//
+// Risk: a plugin of the second rulebook is taken from the first one's release, or
+// is held to nothing. Planted: the first entry's copy given for each.
+func TestThePluginsOfEachRulebookAreItsOwnReleases(t *testing.T) {
+	t.Parallel()
+	const from, table, at = "https://example.com/other.git", "rulebook.json", "plugins/yak/2.0.0/"
+	zed, yak := model.PluginRef{Name: "zed", Version: "1.0.0"}, model.PluginRef{Name: "yak", Version: "2.0.0"}
+	manifest, module := ownManifest("yak", "2.0.0"), listWasm()
+	bundle := pluginbundle.BundleOf([]model.File{{Path: "plugin.json", Data: manifest}, {Path: "plugin.wasm", Data: module}})
+	for name, c := range map[string]struct {
+		edit          func(*model.LockRecord)
+		lacks, unread bool
+	}{
+		"both whole":                  {func(*model.LockRecord) {}, false, false},
+		"no row in the second":        {func(l *model.LockRecord) { l.Plugins = nil }, true, true},
+		"the second at another print": {func(l *model.LockRecord) { l.Fingerprint = digest.Prefixed([]byte("another")) }, false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, sum := shippedZed()
+			w, b, l := pinnedPlugins(t, zedRow(sum), nil)
+			p := w.Ports()
+			doc, err := p.Tree.Read(l.Rulebook, format.RulebookFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tag := map[string]string{format.RulebookFile: string(doc), at + "plugin.json": string(manifest), at + "plugin.wasm": string(module)}
+			hash := porttest.TreeSum(tag)
+			w.SeedRelease(from, parentTag, tag)
+			if _, err := release.Fetch(t.Context(), port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, releasesCache, release.Want{Source: from, Version: "0.9.0", ContentHash: hash}, nil); err != nil {
+				t.Fatal(err)
+			}
+			lock := model.LockRecord{Release: "other", Version: "0.9.0", Fingerprint: hash,
+				Files:   []model.LockFile{{Path: table}, {Path: at + "plugin.json"}, {Path: at + "plugin.wasm"}},
+				Plugins: []model.LockPlugin{{Name: "yak", Version: "2.0.0", Digest: string(bundle.Read)}}}
+			c.edit(&lock)
+			other := project.Loaded{PinPath: l.PinPath, Pin: model.Pin{Rulebook: "other", Source: from, Version: "0.9.0", ContentHash: hash, Format: 1}}
+			other.Records.Lock = &lock
+			coreapi.HoldsToo(b, other)
+
+			want := []model.PluginRef{zed, yak}
+			if c.lacks {
+				want = want[:1]
+			}
+			if refs, err := b.List(t.Context(), "/proj"); err != nil || !slices.Equal(refs, want) {
+				t.Errorf("List = %v, %v; want %v", refs, err, want)
+			}
+			if got, err := b.Read(t.Context(), "/proj", zed); err != nil || string(got.Read) != sum {
+				t.Errorf("the first rulebook's plugin: %s, %v; want %s", got.Read, err, sum)
+			}
+			got, err := b.Read(t.Context(), "/proj", yak)
+			if c.unread != (err != nil) || (err == nil && (string(got.Manifest) != string(manifest) || got.Read != bundle.Read || got.Locked != bundle.Read)) {
+				t.Errorf("the second rulebook's plugin: %s, locked %s, %v; want %s of its own release, refused %v", got.Read, got.Locked, err, bundle.Read, c.unread)
+			}
+			_, err = coreapi.ShowLock(t.Context(), b, p.Trust, p.Tree, "/proj")
+			if _, ok := errors.AsType[*coreapi.UnrowedLock](err); ok != c.lacks {
+				t.Errorf("the plan ends on %v; want a lock that lacks a row: %v", err, c.lacks)
 			}
 		})
 	}

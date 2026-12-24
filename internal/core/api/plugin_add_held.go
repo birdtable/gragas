@@ -37,8 +37,7 @@ func addedElsewhere(ctx context.Context, p port.Ports, ask model.ChangeAsk, next
 	}
 	var why string
 	if at.pinned {
-		rulebook, version := at.release()
-		why = fmt.Sprintf("this project pins release %s of %s, and its plugins are the ones that release ships, read from gragas's own store: a plugin is added to a rulebook, never to a project", say(version), say(rulebook))
+		why = "this project pins " + releasesSaid(at.books, say) + ", and its plugins are the ones that release ships, read from gragas's own store: a plugin is added to a rulebook, never to a project"
 	} else {
 		why = fmt.Sprintf("this project pins the rulebook in the folder %s of its repository, and its plugins are the ones that folder holds: a plugin is added there, never to a project", saidFolder(shownFolder(at.of), say))
 		next = advise("run the command in the rulebook's folder")
@@ -48,13 +47,4 @@ func addedElsewhere(ctx context.Context, p port.Ports, ask model.ChangeAsk, next
 		return nil, err
 	}
 	return out, nil
-}
-
-// release is the rulebook and the version of the release a pinned project holds,
-// by its lock, and by its pin where it has no lock yet.
-func (at pluginsAt) release() (rulebook, version string) {
-	if lock := at.loaded.Records.Lock; lock != nil {
-		return lock.Release, lock.Version
-	}
-	return at.loaded.Pin.Rulebook, at.loaded.Pin.Version
 }

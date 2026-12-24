@@ -61,10 +61,15 @@ func lockedPin(l project.Loaded) pinned {
 
 // copyNotReady is err, of reading the release l holds, as ErrNotReady.
 func copyNotReady(l project.Loaded, err error) error {
+	return releaseNotReady(l.Pin.Rulebook, l.Pin.Version, err)
+}
+
+// releaseNotReady is err, of reading that release of rulebook, as ErrNotReady.
+func releaseNotReady(rulebook, version string, err error) error {
 	if err == nil || errors.Is(err, ErrNotReady) {
 		return err
 	}
-	return fmt.Errorf("%w: the release %s of %s: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
+	return fmt.Errorf("%w: the release %s of %s: %w", ErrNotReady, version, rulebook, err)
 }
 
 // bundleReady is bookReady for a book read from a bundle: a release was

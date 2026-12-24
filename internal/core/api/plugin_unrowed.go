@@ -84,8 +84,10 @@ func wholeLock(ctx context.Context, b port.Bundles, root model.Root) error {
 	if !at.pinned {
 		return nil
 	}
-	if gap := gapOf(at.loaded.Records.Lock); gap != nil {
-		return gap
+	for _, book := range at.books {
+		if gap := gapOf(book.lock); gap != nil {
+			return gap
+		}
 	}
 	return nil
 }
