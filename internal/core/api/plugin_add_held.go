@@ -17,7 +17,8 @@ import (
 // project pins, or of the folder it pins. next is the way on for a release. It
 // is nil where the plugins are the folder's own: a rulebook's, or a folder's of
 // no project. A pin or a lock that cannot be read is an error, never a reason to
-// write.
+// write. A reader that knows no pins gives no refusal; the program's own, which
+// cmd/gragas hands in, always knows them.
 func addedElsewhere(ctx context.Context, p port.Ports, ask model.ChangeAsk, next wayOn) (*model.Refusal, error) {
 	b, ok := p.Bundles.(heldReader)
 	if !ok {

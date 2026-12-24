@@ -48,6 +48,7 @@ func (b *PinnedBundles) projectHeld(ctx context.Context, root string) (*projectH
 }
 
 // heldOf is what the project at root holds as b knows it, nil where b knows none.
+// The program's own reader, which cmd/gragas hands in, always knows it.
 func heldOf(ctx context.Context, b port.Bundles, root model.Root) (*projectHeld, error) {
 	r, ok := b.(heldReader)
 	if !ok {
