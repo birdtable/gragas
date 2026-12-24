@@ -397,8 +397,12 @@ func TestExplainSaysItDoesNotReadRuleFiles(t *testing.T) {
 	t.Parallel()
 	e := explainWorld(t, nil)
 	for _, b := range fixtureBundleDoc(t).Bindings {
-		e.ask.Readers.Rows = append(e.ask.Readers.Rows, coreapi.Reader{Tool: string(b.Tool), RuleFiles: &model.RuleFiles{}})
+		p := porttest.NewStandinPlugin()
+		p.Facts.Tool = string(b.Tool)
+		p.Facts.Config = &plugin.ToolConfig{Files: []string{"sgconfig.yml"}, Beside: []string{}, RuleFiles: &plugin.ConfigRules{Dirs: "ruleDirs", Ext: []string{".yml"}, As: "rules.yml"}}
+		e.PluginsOf().Install(string(e.root), model.PluginRef{Name: string(b.Tool), Version: "1.0.0"}, p)
 	}
+	e.ask.Plugins = coreapi.AuditPlugins{Plugins: e.Ports().Plugins, Root: e.root}
 	got, err := e.explain(t, "", "go.layout.2")
 	if err != nil {
 		t.Fatal(err)

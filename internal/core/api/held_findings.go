@@ -74,6 +74,11 @@ func heldSaid(h link.Held, on bool, got toolConfig) (missing, why string) {
 	case link.HeldWeaker:
 		return h.Key + " is weaker than the rulebook's rule", ""
 	case link.HeldDiffers:
+		// of an entry in two rule files the finding stands at one, so both are
+		// named
+		if in := got.FilesOf[h.Key]; len(in) > 1 {
+			return h.Key + " differs from the rulebook's rule: " + h.Reason + ": it is in " + strings.Join(in, " and "), ""
+		}
 		return h.Key + " differs from the rulebook's rule: " + h.Reason, ""
 	case link.HeldAbsent:
 		// A file nobody read may be the one that holds it.

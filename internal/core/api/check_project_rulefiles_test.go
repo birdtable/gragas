@@ -232,8 +232,11 @@ func TestCheckProjectReadsAstGrepsRuleFiles(t *testing.T) {
 		"another pattern":          {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": strings.Replace(asSet, "eval($A)", "zzz", 1)}, finding: differs + "the value"},
 		"narrowed":                 {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": asSet + "ignores: src\n"}, finding: differs + "the options"},
 		"a second file broken":     {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": asSet, "rules/b.yml": "x\n"}, row: "ast-grep: rules/b.yml was not read: "},
-		"a broken file alone":      {files: map[string]string{"sgconfig.yml": sgconfig, "rules/b.yml": "x\n"}, row: "ast-grep: go.errors.1: no-eval: it is in no file that was read, and rules/b.yml was not read: "},
-		"used twice":               {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": asSet, "rules/b.yml": asSet}, row: "no-eval is in rules/a.yml and rules/b.yml"},
+		"a link beside the rule":   {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": asSet, "deep/b.yml": asSet}, link: [2]string{"rules/l", "deep"}, row: "ast-grep: rules/l"},
+		"an ignore beside":         {files: map[string]string{"sgconfig.yml": "ruleDirs: [rules, more]\n", "rules/a.yml": asSet, "more/.gitignore": "x\n"}, row: "ast-grep: the folder more was not read: it holds .gitignore"},
+		"a folder outside beside":  {files: map[string]string{"sgconfig.yml": "ruleDirs: [rules, ../x]\n", "rules/a.yml": asSet}, row: "ast-grep: the folder ../x was not read: it is not a folder inside the project"},
+		"a broken file alone":      {files: map[string]string{"sgconfig.yml": sgconfig, "rules/b.yml": "x\n"}, row: "ast-grep rules were not checked: go.errors.1: no-eval: it is in no file that was read, and rules/b.yml was not read: "},
+		"used twice":               {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": asSet, "rules/b.yml": asSet}, finding: "rules/b.yml: go.errors.1 (ast-grep no-eval): no-eval differs from the rulebook's rule: the config holds the entry 2 times, so no one of them is the one that runs: it is in rules/a.yml and rules/b.yml"},
 		"an ignore file":           {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": asSet, "rules/.gitignore": "a.yml\n"}, row: "the folder rules was not read: it holds .gitignore"},
 		"a folder outside":         {files: map[string]string{"sgconfig.yml": "ruleDirs: [../x]\n"}, row: "the folder ../x was not read: it is not a folder inside the project"},
 		"a folder not there":       {files: map[string]string{"sgconfig.yml": sgconfig}, row: "there is no folder rules"},
@@ -256,6 +259,11 @@ func TestCheckProjectReadsAstGrepsRuleFiles(t *testing.T) {
 				t.Errorf("no row of a binding left unchecked: %+v", got.NotChecked)
 			}
 			if name == "a broken file alone" && got.Word() != model.NotReady {
+				t.Errorf("ends %s, want not ready", got.Word())
+			}
+			// the rule is held by the file read, and the unread part still ends
+			// the run not ready
+			if (strings.Contains(name, "beside") || name == "a second file broken") && got.Word() != model.NotReady {
 				t.Errorf("ends %s, want not ready", got.Word())
 			}
 			findings, rows := astGrepSays(got)

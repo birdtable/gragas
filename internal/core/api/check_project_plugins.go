@@ -171,6 +171,13 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		for _, why := range unchecked {
 			res.NotChecked = append(res.NotChecked, audit.NotChecked{Tool: src.Tool, Why: why})
 		}
+		// a rule found elsewhere does not make an unread file or folder read
+		for _, u := range got.Unread {
+			n := audit.NotChecked{Tool: src.Tool, Why: u, Partial: true}
+			if !slices.Contains(res.NotChecked, n) {
+				res.NotChecked = append(res.NotChecked, n)
+			}
+		}
 	}
 	return res
 }

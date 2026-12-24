@@ -1,3 +1,3 @@
 kind: Fixed
-body: "`check` in a project no longer leaves ast-grep's rules not checked because both gragas and its plugin claimed the tool's config: the plugin alone reads it, and a finding's fix still names a rule file. `audit` of a rulebook judged none of ast-grep's rules before, being bound above the first rung, and judges none now. Consumer action: none."
+body: "`check` in a project no longer leaves ast-grep's rules not checked because both gragas and its plugin claimed the tool's config: the plugin alone reads it, and a finding's fix still names a rule file. `audit` of a rulebook judged none of ast-grep's rules before, being bound above the first rung, and judges none now. A rule id that two rule files hold is now a finding that names both, where it was a row of what was not checked. A rule file that could not be read is still said when every rule is found in another. Consumer action: none."
 time: 2026-12-24T04:37:36.000000000Z
