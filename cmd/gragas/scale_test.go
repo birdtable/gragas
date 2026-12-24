@@ -28,10 +28,13 @@ import (
 const (
 	scaleRules = 20_000
 	// scaleRuns is how often each question is asked, each time of a store opened
-	// for it. The best is judged: other work on a machine only ever adds time.
+	// for it, save scaleWholeBookAsk. The best is judged: other work on a machine only ever adds time.
 	scaleRuns = 10
 	// scaleLoadAsk is the question that pays for a load of the files.
 	scaleLoadAsk = "store-load-without-copy"
+	// scaleWholeBookAsk is the question that reads the book's folder, and no
+	// store of the scale book.
+	scaleWholeBookAsk = "store-whole-book"
 	// scaleCommitFiles is the files of the commit asked about: of the last 500
 	// commits of this repository up to 3252254c, merges left out, nine in ten
 	// add or change no more than 43 files (the median is 3).
@@ -74,7 +77,7 @@ func scaleAsks(wholeBook func(context.Context) (int, error)) map[string]func(con
 			return len(found.Groups), err
 		},
 		// What explain, status and check ask: the whole book, read from its folder.
-		"store-whole-book": func(ctx context.Context, _ scaletest.Book, _ port.Rulebook) (int, error) {
+		scaleWholeBookAsk: func(ctx context.Context, _ scaletest.Book, _ port.Rulebook) (int, error) {
 			return wholeBook(ctx)
 		},
 		"store-rule-text": func(ctx context.Context, _ scaletest.Book, rb port.Rulebook) (int, error) {
@@ -135,8 +138,8 @@ func TestEachQuestionOfTheScaleMeasureFindsRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, _ := copyingStore(t)
-	for _, ask := range scaleAsks(loadedFolder(t, b)) {
-		scaleTime(t, b, s, ask)
+	for id, ask := range scaleAsks(loadedFolder(t, b)) {
+		scaleTime(t, b, s, id, ask)
 	}
 }
 
@@ -272,7 +275,7 @@ func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) {
 	s, _ := copyingStore(t)
 	asks, times := scaleAsks(loadedFolder(t, b)), map[string][]time.Duration{}
 	// The first open loads the files and keeps the copy: once, not ten times.
-	built := scaleTime(t, b, s, asks["store-file-rules"])
+	built := scaleTime(t, b, s, "store-file-rules", asks["store-file-rules"])
 	if t.Failed() {
 		t.Fatal("no copy is kept, so every open would load the files: nothing is measured")
 	}
@@ -284,7 +287,7 @@ func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) {
 			if id == scaleLoadAsk {
 				store = fresh
 			}
-			times[id] = append(times[id], scaleTime(t, b, store, asks[id]))
+			times[id] = append(times[id], scaleTime(t, b, store, id, asks[id]))
 		}
 	}
 	load := "unknown"
@@ -311,21 +314,28 @@ func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) {
 	}
 }
 
-// scaleTime is how long it takes to open b in s and ask it once.
-func scaleTime(t *testing.T, b scaletest.Book, s port.Store, ask func(context.Context, scaletest.Book, port.Rulebook) (int, error)) time.Duration {
+// scaleTime is how long it takes to open b in s and ask it the question id
+// once. The whole book is read from its folder, and no command opens the store
+// of the scale book for it: that question is timed alone.
+func scaleTime(t *testing.T, b scaletest.Book, s port.Store, id string, ask func(context.Context, scaletest.Book, port.Rulebook) (int, error)) time.Duration {
 	t.Helper()
+	var rb port.Rulebook
 	start := clock.Clock{}.Now()
-	rb, err := b.Load(t.Context(), s)
-	if err != nil {
-		t.Fatal(err)
+	if id != scaleWholeBookAsk {
+		var err error
+		if rb, err = b.Load(t.Context(), s); err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
 	}
 	found, err := ask(t.Context(), b, rb)
 	took := clock.Clock{}.Now().Sub(start)
 	if err != nil || found == 0 {
-		t.Errorf("a question found %d rows, %v", found, err)
+		t.Errorf("%s found %d rows, %v", id, found, err)
 	}
-	if err := rb.Close(); err != nil {
-		t.Error(err)
+	if rb != nil {
+		if err := rb.Close(); err != nil {
+			t.Error(err)
+		}
 	}
 	return took
 }
