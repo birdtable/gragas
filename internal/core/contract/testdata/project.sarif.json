@@ -226,6 +226,7 @@
           "ruleId": "gragas.project.5"
         },
         {
+          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -243,12 +244,14 @@
           },
           "properties": {
             "gragas": {
-              "fix": "mend it"
+              "fix": "mend it",
+              "notice": true
             }
           },
           "ruleId": "gragas.project.6"
         },
         {
+          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -261,11 +264,22 @@
           "message": {
             "text": "a finding with no line"
           },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
+          },
           "ruleId": "gragas.project.6"
         },
         {
+          "level": "note",
           "message": {
             "text": "a finding with no file"
+          },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
           },
           "ruleId": "gragas.project.6"
         },
@@ -446,6 +460,7 @@
           "ruleId": "gragas.project.10"
         },
         {
+          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -463,12 +478,14 @@
           },
           "properties": {
             "gragas": {
-              "fix": "mend it"
+              "fix": "mend it",
+              "notice": true
             }
           },
           "ruleId": "gragas.project.11"
         },
         {
+          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -481,11 +498,22 @@
           "message": {
             "text": "a finding with no line"
           },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
+          },
           "ruleId": "gragas.project.11"
         },
         {
+          "level": "note",
           "message": {
             "text": "a finding with no file"
+          },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
           },
           "ruleId": "gragas.project.11"
         },
@@ -578,6 +606,7 @@
           "ruleId": "gragas.project.13"
         },
         {
+          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -595,12 +624,14 @@
           },
           "properties": {
             "gragas": {
-              "fix": "mend it"
+              "fix": "mend it",
+              "notice": true
             }
           },
           "ruleId": "gragas.project.14"
         },
         {
+          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -613,11 +644,22 @@
           "message": {
             "text": "a finding with no line"
           },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
+          },
           "ruleId": "gragas.project.14"
         },
         {
+          "level": "note",
           "message": {
             "text": "a finding with no file"
+          },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
           },
           "ruleId": "gragas.project.14"
         },
@@ -710,6 +752,7 @@
           "ruleId": "gragas.project.16"
         },
         {
+          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -727,12 +770,14 @@
           },
           "properties": {
             "gragas": {
-              "fix": "mend it"
+              "fix": "mend it",
+              "notice": true
             }
           },
           "ruleId": "gragas.project.17"
         },
         {
+          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -745,15 +790,27 @@
           "message": {
             "text": "a finding with no line"
           },
-          "ruleId": "gragas.project.17"
-        },
-        {
-          "message": {
-            "text": "a finding with no file"
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
           },
           "ruleId": "gragas.project.17"
         },
         {
+          "level": "note",
+          "message": {
+            "text": "a finding with no file"
+          },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
+          },
+          "ruleId": "gragas.project.17"
+        },
+        {
+          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -771,12 +828,14 @@
           },
           "properties": {
             "gragas": {
-              "fix": "mend it"
+              "fix": "mend it",
+              "notice": true
             }
           },
           "ruleId": "gragas.project.18"
         },
         {
+          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -789,11 +848,22 @@
           "message": {
             "text": "a finding with no line"
           },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
+          },
           "ruleId": "gragas.project.18"
         },
         {
+          "level": "note",
           "message": {
             "text": "a finding with no file"
+          },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
           },
           "ruleId": "gragas.project.18"
         },
@@ -842,6 +912,7 @@
           "ruleId": "gragas.project.19"
         },
         {
+          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -859,12 +930,14 @@
           },
           "properties": {
             "gragas": {
-              "fix": "mend it"
+              "fix": "mend it",
+              "notice": true
             }
           },
           "ruleId": "gragas.project.20"
         },
         {
+          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -877,11 +950,22 @@
           "message": {
             "text": "a finding with no line"
           },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
+          },
           "ruleId": "gragas.project.20"
         },
         {
+          "level": "note",
           "message": {
             "text": "a finding with no file"
+          },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
           },
           "ruleId": "gragas.project.20"
         },
@@ -1106,6 +1190,64 @@
           "ruleId": "gragas.project.25"
         },
         {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it",
+              "notice": true
+            }
+          },
+          "ruleId": "gragas.project.26"
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
+          },
+          "ruleId": "gragas.project.26"
+        },
+        {
+          "level": "note",
+          "message": {
+            "text": "a finding with no file"
+          },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
+          },
+          "ruleId": "gragas.project.26"
+        },
+        {
           "locations": [
             {
               "physicalLocation": {
@@ -1126,7 +1268,7 @@
               "fix": "mend it"
             }
           },
-          "ruleId": "gragas.project.26"
+          "ruleId": "gragas.project.27"
         },
         {
           "locations": [
@@ -1141,13 +1283,145 @@
           "message": {
             "text": "a finding with no line"
           },
-          "ruleId": "gragas.project.26"
+          "ruleId": "gragas.project.27"
         },
         {
           "message": {
             "text": "a finding with no file"
           },
-          "ruleId": "gragas.project.26"
+          "ruleId": "gragas.project.27"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it"
+            }
+          },
+          "ruleId": "gragas.project.28"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "ruleId": "gragas.project.28"
+        },
+        {
+          "message": {
+            "text": "a finding with no file"
+          },
+          "ruleId": "gragas.project.28"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it"
+            }
+          },
+          "ruleId": "gragas.project.29"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "ruleId": "gragas.project.29"
+        },
+        {
+          "message": {
+            "text": "a finding with no file"
+          },
+          "ruleId": "gragas.project.29"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it"
+            }
+          },
+          "ruleId": "gragas.project.30"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "ruleId": "gragas.project.30"
+        },
+        {
+          "message": {
+            "text": "a finding with no file"
+          },
+          "ruleId": "gragas.project.30"
         }
       ],
       "tool": {
@@ -1308,6 +1582,30 @@
               "id": "gragas.project.26",
               "shortDescription": {
                 "text": "A rule id a Markdown file cites in a code span that no rule has; a made-up concern is not seen"
+              }
+            },
+            {
+              "id": "gragas.project.27",
+              "shortDescription": {
+                "text": "A recorded run does not show that its command ran on HEAD's tree and passed, or a row of the checks file asks for what no run can be held to"
+              }
+            },
+            {
+              "id": "gragas.project.28",
+              "shortDescription": {
+                "text": "A recorded run shows the fault its rule is about"
+              }
+            },
+            {
+              "id": "gragas.project.29",
+              "shortDescription": {
+                "text": "The project asks for a recorded run of a rule, and no run shows the rule"
+              }
+            },
+            {
+              "id": "gragas.project.30",
+              "shortDescription": {
+                "text": "A row of the checks file asks less of its recorded run than it does at the merge base"
               }
             }
           ],

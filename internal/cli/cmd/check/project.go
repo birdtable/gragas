@@ -1,68 +1,40 @@
 package check
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
-	"github.com/spf13/cobra"
-
 	"github.com/birdtable/gragas/internal/cli/kit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/spf13/cobra"
 )
 
-// failOnFlag is the flag that names the kinds of finding that end a project
-// check on findings.
-const failOnFlag = "fail-on"
+// runPointFlag is the flag that names where in the work a project check runs.
+const runPointFlag = "run-point"
 
-// failOnOf is the kinds --fail-on names, read from the command's flags.
-func failOnOf(cmd *cobra.Command) ([]model.GateKind, error) {
-	f := cmd.Flags().Lookup(failOnFlag)
-	values, err := cmd.Flags().GetStringSlice(failOnFlag)
+// runPointOf is the run point --run-point names, "" where the flag is not
+// given. An empty value, or one not of model.RunPoints, is a usage error.
+func runPointOf(cmd *cobra.Command) (model.RunPoint, error) {
+	f := cmd.Flags().Lookup(runPointFlag)
+	if f == nil || !f.Changed {
+		return "", nil
+	}
+	v, err := cmd.Flags().GetString(runPointFlag)
 	if err != nil {
-		return nil, fmt.Errorf("read fail-on flag: %w", err)
+		return "", fmt.Errorf("read run-point flag: %w", err)
 	}
-	return kindsFor(f != nil && f.Changed, values)
-}
-
-// kindsFor reads the --fail-on values: every one a kind of the closed set
-// model.ProjectKinds lists. A value that is empty, or not on the list, is a
-// usage error that names the list; a flag not given names no kind.
-func kindsFor(given bool, values []string) ([]model.GateKind, error) {
-	if !given {
-		return nil, nil
+	if !slices.Contains(model.RunPoints(), model.RunPoint(v)) {
+		return "", fmt.Errorf("--%s names %q, which is no run point: %s", runPointFlag, coreapi.ShownPieces([]string{v}, []string{v})[0], kit.RunPointList())
 	}
-	if len(values) == 0 {
-		return nil, errors.New("--" + failOnFlag + " names no kind: " + kindList())
-	}
-	var out []model.GateKind
-	for _, v := range values {
-		k := model.GateKind(strings.TrimSpace(v))
-		if !slices.Contains(model.ProjectKinds(), k) {
-			return nil, fmt.Errorf("--%s names %q, which is no kind of finding: %s", failOnFlag, coreapi.ShownPieces([]string{v}, values)[0], kindList())
-		}
-		out = append(out, k)
-	}
-	return out, nil
-}
-
-// kindList is the kinds a project check has, as help and usage say them.
-func kindList() string {
-	kinds := model.ProjectKinds()
-	words := make([]string, len(kinds))
-	for i, k := range kinds {
-		words[i] = string(k)
-	}
-	return "the kinds are " + strings.Join(words, ", ")
+	return model.RunPoint(v), nil
 }
 
 // runProject ends check below a pin on what the core found: not ready when a
-// tool with bindings could not be asked (whatever else was found, and
-// whatever --fail-on says), findings when a finding is of a kind --fail-on
-// names, otherwise done with the findings listed.
-func runProject(s kit.Session, failOn []model.GateKind, p model.ProjectCheck, ref *model.Refusal, err error) int {
+// tool with bindings could not be asked (whatever else was found), findings
+// when one of them fails it (S40), otherwise done with the findings listed.
+func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err error) int {
 	switch {
 	case err != nil:
 		return notReady(s, err)
@@ -70,9 +42,6 @@ func runProject(s kit.Session, failOn []model.GateKind, p model.ProjectCheck, re
 		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Steps: ref.Steps()})
 	}
 	word := p.Word()
-	if word == model.Done && p.FailOn(failOn) {
-		word = model.Findings
-	}
 	// every form says the masked copy; the word was decided on the true text
 	p = coreapi.MaskedProject(p)
 	what := projectSaid(p)
@@ -105,14 +74,17 @@ func runProject(s kit.Session, failOn []model.GateKind, p model.ProjectCheck, re
 
 // projectSaid is the sentence beside the closing word.
 func projectSaid(p model.ProjectCheck) string {
-	said := fmt.Sprintf("%s, %s exempt, %s not checked", model.Plural(len(p.Findings), "finding"), model.Count(len(p.Exempt)),
-		model.Count(len(p.NotChecked)))
+	said := fmt.Sprintf("%s, %s exempt, %s not checked, %s not judged", model.Plural(len(p.Findings), "finding"), model.Count(len(p.Exempt)),
+		model.Count(len(p.NotChecked)), model.Count(p.NotJudged()))
 	switch n := len(p.Unmatched); n {
 	case 0:
 	case 1:
 		said += ", 1 exception matches no tracked file today"
 	default:
 		said += ", " + model.Count(n) + " exceptions match no tracked file today"
+	}
+	if n := len(model.RecordedUnchecked(p.Recorded)); n > 0 {
+		said += ", " + model.Plural(n, "rule") + " with no recorded run that shows it"
 	}
 	switch n := len(p.Nested); n {
 	case 0:
@@ -135,16 +107,28 @@ func unjudged(p model.ProjectCheck) string {
 	return strings.Join(words, "; ")
 }
 
-// projectLead is the listing above the closing word: each finding with its
-// kind, what the project's own checks
-// hold, the exempt rows, each row that says something was not checked, then
+// projectLead is the listing above the closing word: the findings that end the
+// check, then those it only lists, each with its kind, what the project's own
+// checks hold, the exempt rows, each row that says something was not checked, then
 // what the project's own settings add to the files a release places.
 func projectLead(p model.ProjectCheck) []model.Block {
 	var out []model.Block
-	if len(p.Findings) > 0 {
-		out = append(out, model.Heading{Text: "Findings"}, gateTable(p.Findings))
+	var ends, listed []model.GateFinding
+	for _, f := range p.Findings {
+		if f.Fails() {
+			ends = append(ends, f)
+		} else {
+			listed = append(listed, f)
+		}
+	}
+	if len(ends) > 0 {
+		out = append(out, model.Heading{Text: "Findings that end the check"}, gateTable(ends))
+	}
+	if len(listed) > 0 {
+		out = append(out, model.Heading{Text: "Listed only"}, gateTable(listed))
 	}
 	out = append(out, kit.HeldBlocks(p.ProjectChecks)...)
+	out = append(out, recordedBlocks(p.Recorded)...)
 	if len(p.FileSets) > 0 {
 		items := make([]string, len(p.FileSets))
 		for i, s := range p.FileSets {

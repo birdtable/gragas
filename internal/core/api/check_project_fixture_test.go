@@ -57,13 +57,13 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 	base := maps.Clone(index)
 	base[".gragas/baselines.json"] = filesBelow(t, path.Join(fixtureProjects, "clean"))[".gragas/baselines.json"]
 	w.SeedRepo(root, porttest.Repo{Index: index,
-		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"},
+		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"},
 		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: base}}})
 	l := project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Folder: ".", Pin: pin}
 	walkedPin(t, projWorld{World: w}, &l)
 	a := coreapi.ProjectAsk{
 		Today:         func() string { return fixtureToday },
-		Readers:       coreapi.Readers{Refused: "the conformance suite holds no plugin"},
+		Readers:       coreapi.Readers{Words: coreapi.ShippedWords(), Refused: "the conformance suite holds no plugin"},
 		OpenHistory:   func() (port.History, error) { return w.Ports().History, nil },
 		BaseRef:       "origin/main",
 		Files:         coreapi.ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.jsonl", Baselines: ".gragas/baselines.json", State: ".gragas/state.json"},

@@ -1,0 +1,50 @@
+package coreapi
+
+import (
+	"context"
+
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// CheckProjectAt finds the project the working folder start is in, with the
+// pin at pinFile, and checks it (project.Load, then CheckProject) at the
+// release its lock names (project.AtLock, S14): until an upgrade's yes, a pin
+// bumped past the lock changes nothing the check judges. A project that is not
+// there to load (no repository, a source not there), a pin that is refused, a
+// pin newer than this gragas reads, a lock's release the cache does not hold,
+// and a cached copy the lock's digest does not hold, at the lock's release or
+// at the pin's own where the lock holds it (heldAtPin), are each ErrNotReady,
+// in the project's own words: the caller ends the run on not ready.
+func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectCheck, error) {
+	l, err := loadProject(ctx, p, ask.NamesFile, start, pinFile)
+	if err != nil {
+		return model.ProjectCheck{}, projectNotReady(err)
+	}
+	if l.Records, err = projectRecords(p, ask.NamesFile, l, ask.Files); err != nil {
+		return model.ProjectCheck{}, projectNotReady(err)
+	}
+	if l, err = atLock(ctx, p, ask.NamesFile, l, l.Records.Lock); err != nil {
+		return model.ProjectCheck{}, projectNotReady(err)
+	}
+	if err := heldAtPin(p.Tree, l); err != nil {
+		return model.ProjectCheck{}, projectNotReady(maskedRefusal(p.Owned, ask.NamesFile, err))
+	}
+	ask.start, ask.pinFile = start, pinFile
+	out, got, err := checkProject(ctx, p, l, ask)
+	if err != nil {
+		return out, err
+	}
+	if w := movedTagWarning(l, got); w != "" {
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: w})
+	}
+	return out, nil
+}
+
+// dateOf is the day today names, "" with no clock.
+func dateOf(today func() string) string {
+	if today == nil {
+		return ""
+	}
+	return today()
+}

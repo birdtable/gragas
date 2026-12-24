@@ -66,7 +66,7 @@ A project may add a linter, its settings and `issues` keys, each in a slot, so `
 
 Copied unchanged onto a mid-size Go CLI (about 900 Go files) the file gives 3,362 findings (paralleltest 1,099; forbidigo 501; gochecknoglobals 389; modernize 325; nolintlint 272; errcheck 244), so a project with old code cannot hold all of it at once. Start by holding only new code: set golangci-lint's `issues.new-from-rev` to the commit the adoption lands on, so it reports only what a later change adds, and lower the debt as files are touched.
 
-The counts compare the project with the merge base, so the checkout `gragas check` runs in needs the history: give `actions/checkout` `fetch-depth: 0`. A shallow checkout ends in a finding that names it, not in "not ready". The lines this folder ships, and the `issues.new-from-rev` line that adopts it, are not counted as the project's debt. Run `gragas check --fail-on counts` in CI to fail the job on a new count finding (`gates.ratchets.1`); without `--fail-on` the check lists findings and ends "done".
+The counts compare the project with the merge base, so the checkout `gragas check` runs in needs the history: give `actions/checkout` `fetch-depth: 0`. A shallow checkout ends in a finding that names it, not in "not ready". The lines this folder ships, and the `issues.new-from-rev` line that adopts it, are not counted as the project's debt. `gragas check` lists the count findings (`gates.ratchets.1`); the counts don't end the check.
 
 The preset carries rows that name gragas's own packages and its register of libraries, which a project may not share. Most slots hold only the `files:` scope of a ban, so the slot narrows where a ban applies and does not remove it:
 

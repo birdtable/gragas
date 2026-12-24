@@ -9,7 +9,7 @@ import (
 )
 
 // TestProjectKinds: the list holds each project kind once, none of the
-// rulebook gate's, and a finding of a kind not on it is not one FailOn knows.
+// rulebook gate's, and a finding of a kind not on it fails nothing.
 func TestProjectKinds(t *testing.T) {
 	t.Parallel()
 	got := model.ProjectKinds()
@@ -19,7 +19,8 @@ func TestProjectKinds(t *testing.T) {
 		model.GateArchived, model.GateUpgradeOwed, model.GateInstalledFileDiffers, model.GateUntestedVersion,
 		model.GateBaselinePastZeroBy, model.GateBaselineGrown, model.GateNoBuildInstalled, model.GateUnreadRecord, model.GateProjectCheckMissing,
 		model.GateRenderingStale, model.GateRenderingEdited, model.GateRenderingMissing, model.GateWiringMissing,
-		model.GatePlacedOutOfDate, model.GateNotJudged, model.GateCitedRuleMissing}
+		model.GatePlacedOutOfDate, model.GateNotJudged, model.GateCitedRuleMissing,
+		model.GateRecordedRunRefused, model.GateRecordedRunFault, model.GateRecordedRunMissing, model.GateRecordedAskWeakened}
 	if !slices.Equal(got, want) {
 		t.Fatalf("ProjectKinds = %q, want %q", got, want)
 	}
@@ -31,8 +32,8 @@ func TestProjectKinds(t *testing.T) {
 		seen[k] = true
 	}
 	p := model.ProjectCheck{Findings: []model.GateFinding{{Kind: "made up"}}}
-	if p.FailOn(model.ProjectKinds()) {
-		t.Errorf("a finding of a kind not on the list is on FailOn's")
+	if p.Word() != model.Done {
+		t.Errorf("a finding of a kind not on the list ends %q", p.Word())
 	}
 }
 

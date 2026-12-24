@@ -116,8 +116,7 @@
       "key": "wrapcheck",
       "options": {
         "ignorePackageGlobs": [
-          "example.com/*",
-          null
+          "example.com/*"
         ],
         "ignoreSigs": [
           ".Errorf("
@@ -149,6 +148,11 @@
     },
     {
       "key": "forcetypeassert",
+      "options": {
+        "packages": [
+          null
+        ]
+      },
       "reason": "A library returns the error and never asserts a type it was not given.",
       "rule": "go.errors.2",
       "run_point": "commit",

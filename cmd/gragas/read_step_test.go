@@ -141,6 +141,7 @@ func checkWithAReadStep(t *testing.T, git, project, conf, submodule string, extr
 	w := porttest.NewWorld(t)
 	stand := porttest.NewStandinPlugin()
 	stand.Facts.Tool = tool
+	stand.Facts.Config = &plugin.ToolConfig{Files: []string{".golangci.yaml"}}
 	stand.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 	rounds := 0
 	stand.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) {

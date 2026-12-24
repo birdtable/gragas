@@ -55,9 +55,9 @@ func ownersSinceBase(ctx context.Context, l project.Loaded, ask ProjectAsk, held
 		}
 		marked[i].Since = since
 		if o.Folder {
-			findings = append(findings, gateFinding(model.GateToolConfig, "owner "+show(o.Rule)+" "+show(o.Key), file, 0,
+			findings = append(findings, ruleFinding(o.Rule, gateFinding(model.GateToolConfig, "owner "+show(o.Rule)+" "+show(o.Key), file, 0,
 				show(o.Rule)+" ("+show(o.Key)+"): the owner "+show(o.Named)+" is a folder"+since,
-				"land the line on the base branch first, or name the one file in "+file))
+				"land the line on the base branch first, or name the one file in "+file)))
 		}
 	}
 	return marked, findings, open

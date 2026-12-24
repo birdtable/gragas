@@ -1,0 +1,3 @@
+kind: Added
+body: "A project names its places once: `gragas init --places <file>` writes them into the pin, the rules that fill from them stop waiting, `status` and `explain` say what waits and what is let through, and `check` holds each place to what it held at the merge base."
+time: 2026-12-24T01:14:00.000000000Z

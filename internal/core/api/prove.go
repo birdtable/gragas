@@ -199,7 +199,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	}
 	presets := maps.Clone(served)
 	maps.DeleteFunc(presets, func(tool string, _ port.Plugin) bool { return noPreset[tool] })
-	gen, err := generatePresets(ctx, p, ask.Root, book, chain, presets)
+	filled, gen, err := proofPresets(ctx, p, ask.Root, book, chain, presets)
 	if err != nil {
 		return out, err
 	}
@@ -221,7 +221,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	for i := range jobs {
 		jobs[i].Switches = on[jobs[i].Tool]
 	}
-	w.switched = switched(p, ask.Root, book, chain, presets)
+	w.switched = switched(p, ask.Root, filled, chain, presets)
 	jobs = w.byName(jobs)
 	if err := w.key(ctx, dir, refOf, jobs); err != nil {
 		return out, err

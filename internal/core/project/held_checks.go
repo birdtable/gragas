@@ -106,6 +106,7 @@ func ParseHeldChecks(file string, data []byte) (model.HeldChecks, error) {
 		case kind != wiredHook:
 			c.str(what, "wired.name", h.Wired.Name)
 		}
+		c.recorded(what, h, members, i)
 	}
 	for _, f := range out.CheckFolders {
 		c.str("check_folders", "folder", f)
@@ -137,6 +138,8 @@ type Seat struct {
 	// ByTool is a rule a tool already holds by a binding gragas reads, or
 	// gragas itself by the tier contract, where that is in play.
 	ByTool bool
+	// Recorded is a rule that a recorded run of the project's own command shows.
+	Recorded bool
 }
 
 // HeldFault is a check that holds nothing, and why.
@@ -156,7 +159,7 @@ type HeldVerdict struct {
 // JudgeHeld reads where each check is wired and runs nothing. A rule is held
 // only when every check it names is wired; a rule a tool holds is never
 // counted here, though a check of it that is not wired is still a fault.
-func JudgeHeld(read func(file string) ([]byte, error), checks []model.HeldCheck, seat func(rule string) Seat) HeldVerdict {
+func (ws Words) JudgeHeld(read func(file string) ([]byte, error), checks []model.HeldCheck, seat func(rule string) Seat) HeldVerdict {
 	var out HeldVerdict
 	var order []string
 	bad := map[string]bool{}
@@ -176,7 +179,7 @@ func JudgeHeld(read func(file string) ([]byte, error), checks []model.HeldCheck,
 		case s.ByTool && !slices.Contains(out.NoEffect, h.Rule):
 			out.NoEffect = append(out.NoEffect, h.Rule)
 		}
-		if _, err := ReadHeld(read, h); err != nil {
+		if _, err := ws.ReadHeld(read, h); err != nil {
 			out.Faults = append(out.Faults, HeldFault{h.Rule, err.Error()})
 			bad[h.Rule] = true
 		}

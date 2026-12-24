@@ -154,12 +154,12 @@ func (emptyStore[T]) Select(_ context.Context, query string, _ ...any) (model.St
 	}) {
 		words := strings.Fields(column)
 		name := words[len(words)-1]
-		out.Columns = append(out.Columns, name[strings.LastIndex(name, ".")+1:])
+		out.Columns = append(out.Columns, strings.Trim(name[strings.LastIndex(name, ".")+1:], `"`))
 	}
 	// The rulebook table alone must hold its one row.
 	if strings.HasSuffix(query, " FROM rulebook") {
 		out.Rows = [][]any{{"base", "base", "1.0.0", "en", "0.1.0", nil, nil, nil, "open", nil, "MIT", nil, "MIT",
-			int64(0), int64(0), int64(3), int64(90), nil, false, false}}
+			int64(0), int64(0), int64(3), int64(90), nil, false, false, nil}}
 	}
 	return out, nil
 }

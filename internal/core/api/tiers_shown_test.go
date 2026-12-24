@@ -76,7 +76,7 @@ func TestARowOnTheCISaysAProjectsWordsAsTheyMayBeShown(t *testing.T) {
 			".github/workflows/quillfern.yml": {Data: []byte(c.flow)},
 		}
 		res := audit.CheckTiers(audit.TierInput{
-			Repo: repo, Sources: []audit.Source{{Tool: audit.TaskTool, Files: []string{"Taskfile.yml"}}}, Tiers: tiers, CI: ciRuns(repo, names),
+			Repo: repo, Sources: []audit.Source{{Tool: audit.TaskTool, Files: []string{"Taskfile.yml"}}}, Tiers: tiers, CI: ciRuns(ShippedWords(), repo, names),
 		})
 		var got strings.Builder
 		for _, f := range res.Findings {

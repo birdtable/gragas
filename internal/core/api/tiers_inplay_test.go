@@ -79,7 +79,7 @@ func TestTheTierContractIsInPlayWhereAGoModIs(t *testing.T) {
 		"a root not listed":   unreadable{goMod, "."},
 		"a go.mod and an npm": fstest.MapFS{"go.mod": goMod["go.mod"], "package.json": {Data: []byte("{}")}},
 	} {
-		r := coreapi.TierContract(repo, rd.Rows, tt, "2026-11-15")
+		r := coreapi.TierContract(repo, rd, tt, "2026-11-15")
 		if got := findingLines(r); !slices.ContainsFunc(got, func(l string) bool { return strings.Contains(l, "so there are no tiers") }) {
 			t.Errorf("%s: findings = %v, want the one that says there is no Taskfile", name, got)
 		}

@@ -63,7 +63,7 @@ describe("spec 17", () => {
 
   it("17.3 marks: word and symbol, and the example readings", () => {
     const table = rows("17.3");
-    expect(table).toHaveLength(3);
+    expect(table).toHaveLength(4);
     for (const row of table) {
       const [name = ""] = row;
       expect(msg(`mark.${name}`)).toBe(name);

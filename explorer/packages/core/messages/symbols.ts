@@ -20,6 +20,7 @@ export const markSymbols = {
   trial: "^",
   blocked: "!",
   unproven: "*",
+  warns: "%",
 } as const;
 
 export const observationSymbols = {

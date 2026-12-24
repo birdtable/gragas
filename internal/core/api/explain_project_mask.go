@@ -119,6 +119,7 @@ func maskedExplained(e model.ProjectExplained, names *format.Names) model.Projec
 		}
 		e.Says = &says
 	}
+	e.Places = maskedEach(e.Places, func(line string) string { return saidSentence(line, say) })
 	return e
 }
 

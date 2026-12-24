@@ -51,10 +51,10 @@ func namedProject(t *testing.T) (dir string, env map[string]string) {
 func TestCheckOfABuiltReleaseFindsAListedName(t *testing.T) {
 	t.Parallel()
 	dir, env := namedProject(t)
-	ends(t, "check with no listed name", run(t, dir, env, "check", "--fail-on", "names"), 0, "done")
+	ends(t, "check with no listed name", run(t, dir, env, "check"), 0, "done")
 	write(t, dir, "notes.md", "Notes of the project.\nAsk zorbquux about the rest.\n")
 	commitAll(t, dir, env)
-	r := run(t, dir, env, "check", "--fail-on", "names")
+	r := run(t, dir, env, "check")
 	ends(t, "check of a listed name", r, 1, "notes.md")
 	if strings.Contains(r.stdout+r.stderr, "zorbquux") {
 		t.Errorf("check said the listed name\n%s%s", r.stdout, r.stderr)

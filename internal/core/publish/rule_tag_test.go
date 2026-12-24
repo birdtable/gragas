@@ -12,12 +12,12 @@ func TestATagPageCreditsTheSourcesOfTheRulesItShows(t *testing.T) {
 	t.Parallel()
 	rb := answers{rows: map[string]model.StoreRows{
 		"FROM tags": table("tag_id description", "one;", "shared;", "plain;"),
-		"FROM rule_tags": table("tag_id rule_id statement strength standing is_trial is_blocked is_unproven",
-			"one;a.1;One.;MUST;enforced;false;false;false",
-			"plain;a.4;Four.;MUST;enforced;false;false;false",
-			"shared;a.1;One.;MUST;enforced;false;false;false",
-			"shared;a.2;Two.;MUST;enforced;false;false;false",
-			"shared;a.3;Three.;MUST;enforced;false;false;false"),
+		"FROM rule_tags": table("tag_id rule_id statement strength standing is_trial is_blocked is_unproven is_warns",
+			"one;a.1;One.;MUST;enforced;false;false;false;false",
+			"plain;a.4;Four.;MUST;enforced;false;false;false;false",
+			"shared;a.1;One.;MUST;enforced;false;false;false;false",
+			"shared;a.2;Two.;MUST;enforced;false;false;false;false",
+			"shared;a.3;Three.;MUST;enforced;false;false;false;false"),
 	}}
 	pages := func(t *testing.T, credits map[string][]string) map[string]model.DocsPage {
 		t.Helper()

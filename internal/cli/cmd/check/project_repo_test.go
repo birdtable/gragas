@@ -2,6 +2,7 @@ package check_test
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,7 +11,7 @@ import (
 )
 
 // The three repository checks in the command: their findings in
-// the --json document, and the closing word under --fail-on.
+// the --json document, and the closing word.
 
 // repoFound is one finding of each of the three repository checks, after one
 // of the project's own.
@@ -32,54 +33,46 @@ func TestTheProjectDocumentHoldsTheThreeRepositoryChecksAsFindings(t *testing.T)
 	s.json = true
 	runCheck(t, s)
 	got, ok := (*s.written).(coreapi.ProjectDoc)
-	if !ok || got.Word != "done" || !reflect.DeepEqual(got.Findings, repoFound()) {
-		t.Errorf("the document is %+v; want a done one whose findings are the four", *s.written)
+	var held []model.GateFinding
+	var fails []bool
+	for _, f := range got.Findings {
+		held, fails = append(held, f.GateFinding), append(fails, f.Fails)
+	}
+	if !ok || got.Word != "findings" || !reflect.DeepEqual(held, repoFound()) || !slices.Equal(fails, []bool{true, true, true, false}) {
+		t.Errorf("the document is %+v; want one that ends findings and holds the four", *s.written)
 	}
 }
 
-// TestFailOnEndsTheRunOnEachOfTheThreeRepositoryKinds: with findings listed
-// the run ends done, and findings when --fail-on names the kind of one of
-// them; a kind none of them has leaves it done.
-// Planted failure: --fail-on refuses the three kinds, or passes them by.
-func TestFailOnEndsTheRunOnEachOfTheThreeRepositoryKinds(t *testing.T) {
+// TestEachOfTheThreeRepositoryKindsEndsTheRunAsItDoes: a finding of names or
+// of the tracked files ends the run findings, one of the counts leaves it done,
+// and all are listed.
+// Planted failure: the three kinds fail alike, or none does.
+func TestEachOfTheThreeRepositoryKindsEndsTheRunAsItDoes(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
-		name, failOn string
-		want         model.Word
-	}{
-		{"no flag ends done", "", model.Done},
-		{"names ends findings", "names", model.Findings},
-		{"tracked-files ends findings", "tracked-files", model.Findings},
-		{"counts ends findings", "counts", model.Findings},
-		{"one kind of two ends findings", "exemption,counts", model.Findings},
-		{"a kind with no finding ends done", "exemption", model.Done},
-	} {
-		s := inProject(model.ProjectCheck{Findings: repoFound()[1:]})
-		var args []string
-		if c.failOn != "" {
-			args = []string{"--fail-on", c.failOn}
-		}
-		runCheck(t, s, args...)
+	want := map[model.GateKind]model.Word{model.GateNames: model.Findings, model.GateTrackedFiles: model.Findings, model.GateCounts: model.Done}
+	for _, f := range repoFound()[1:] {
+		s := inProject(model.ProjectCheck{Findings: []model.GateFinding{f}})
+		runCheck(t, s)
 		e := *s.ended
-		if e.Word != c.want {
-			t.Errorf("%s: ended %q, want %q", c.name, e.Word, c.want)
+		if e.Word != want[f.Kind] {
+			t.Errorf("%s: ended %q, want %q", f.Kind, e.Word, want[f.Kind])
 		}
-		if text := sprint(e.Lead); !strings.Contains(text, "z.md:1") || !strings.Contains(text, "a.go:3") {
-			t.Errorf("%s: the listing %s lacks the findings", c.name, text)
+		if text := sprint(e.Lead); !strings.Contains(text, f.Entity) {
+			t.Errorf("%s: the listing %s lacks the finding", f.Kind, text)
 		}
 	}
 }
 
 // TestARepositoryCheckNotMadeEndsTheRunNotReady: a row with the check behind
 // it, as a refused names list or a build with no git gives, ends the run not
-// ready whatever --fail-on names, and the listing says the check and its
+// ready, and the listing says the check and its
 // reason.
 // Planted failure: a check that was not made ends done.
 func TestARepositoryCheckNotMadeEndsTheRunNotReady(t *testing.T) {
 	t.Parallel()
 	row := model.NotChecked{Tool: "gragas names", Bindings: 1, Msg: "the names list was refused"}
 	s := inProject(model.ProjectCheck{Findings: repoFound()[2:], NotChecked: []model.NotChecked{row}})
-	runCheck(t, s, "--fail-on", "counts")
+	runCheck(t, s)
 	e := *s.ended
 	if e.Word != model.NotReady || !strings.Contains(e.What, "gragas names") {
 		t.Errorf("ended %+v; want not ready naming the check", e)

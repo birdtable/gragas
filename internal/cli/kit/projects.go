@@ -21,7 +21,7 @@ type Projects interface {
 	// contract and exemptions held to the bindings of the rulebook the pin
 	// names. The refusal is a run that cannot be judged; the error is a pin or
 	// a book that is not ready to read.
-	CheckProject(ctx context.Context) (model.ProjectCheck, *model.Refusal, error)
+	CheckProject(ctx context.Context, at model.RunPoint) (model.ProjectCheck, *model.Refusal, error)
 	// Status says what applies to the project around the working folder and
 	// which versions are in play. For a release it reads the withdrawn list
 	// when the state file's is stale, and writes the state file when that read

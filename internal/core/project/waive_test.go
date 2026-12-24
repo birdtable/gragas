@@ -100,7 +100,8 @@ func TestAnActiveWaiverOfTheSameRuleAndPathIsAlreadyThere(t *testing.T) {
 	}{
 		{"the same id", waiverOf("w-1", "go.errors.1", "internal/legacy", model.WaiverActive), "go.errors.1", true},
 		{"asked by alias", waiverOf("w-1", "go.errors.1", "internal/legacy", model.WaiverActive), "go.wrap", true},
-		{"held by alias", waiverOf("w-1", "go.wrap", "internal/legacy", model.WaiverActive), "go.errors.1", true},
+		{"held by alias", waiverOf("w-1", "go.wrap", "internal/legacy", model.WaiverActive), "go.errors.1", false},
+		{"held by alias, asked by it", waiverOf("w-1", "go.wrap", "internal/legacy", model.WaiverActive), "go.wrap", false},
 		{"closed", waiverOf("w-1", "go.errors.1", "internal/legacy", model.WaiverClosed), "go.errors.1", false},
 		{"past its expiry", past, "go.errors.1", false},
 		{"another path", waiverOf("w-1", "go.errors.1", "internal/other", model.WaiverActive), "go.errors.1", false},
@@ -118,8 +119,8 @@ func TestAnActiveWaiverOfTheSameRuleAndPathIsAlreadyThere(t *testing.T) {
 			if tc.already && len(got.Next.Waivers) != 1 {
 				t.Errorf("a waiver already there added one: %+v", got.Next)
 			}
-			if !tc.already && (len(got.Next.Waivers) != 2 || got.Waiver.ID != "w-2" || got.Waiver.Rule != tc.req) {
-				t.Errorf("got %+v, want w-2 added, the rule as typed", got.Next)
+			if !tc.already && (len(got.Next.Waivers) != 2 || got.Waiver.ID != "w-2" || got.Waiver.Rule != "go.errors.1") {
+				t.Errorf("got %+v, want w-2 added under the rule's id", got.Next)
 			}
 		})
 	}
@@ -240,5 +241,21 @@ func TestAWaiveFieldIsHeldAtItsCap(t *testing.T) {
 				t.Fatalf("%s of %d bytes: %v, want a refusal", tc.flag, tc.most+1, err)
 			}
 		})
+	}
+}
+
+// TestAWaiveStoresTheRulesOwnID. Risk: a waiver asked for by another name of a
+// rule is stored under it, and clears no finding of the rule.
+func TestAWaiveStoresTheRulesOwnID(t *testing.T) {
+	t.Parallel()
+	req := waiveReq()
+	req.Rule = "go.wrap"
+	got, err := project.Waive(model.Waivers{}, req, waiveRules(), waiveToday, "gragas waive")
+	if err != nil || got.Waiver.Rule != "go.errors.1" {
+		t.Fatalf("asked by another name: stored %q, %v; want go.errors.1", got.Waiver.Rule, err)
+	}
+	req.Rule = "go.no.such"
+	if got, err := project.Waive(model.Waivers{}, req, waiveRules(), waiveToday, "gragas waive"); err == nil {
+		t.Fatalf("a rule the release does not have was stored: %+v", got.Waiver)
 	}
 }

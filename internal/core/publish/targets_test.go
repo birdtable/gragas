@@ -21,7 +21,7 @@ func linkedBook(docs, explorer any) answers {
 		"FROM document_sections":    rows([]string{"document_id", "heading", "body"}, []any{"g", "Errors", ""}, []any{"g", "Errors", ""}),
 		"FROM rule_sources ORDER":   rows([]string{"source_id", "rule_id", "location"}),
 		"JOIN rule_standing": rows([]string{"rule_id", "statement", "strength", "replaced_by_rule_id", "standing",
-			"is_trial", "is_blocked", "is_unproven"}),
+			"is_trial", "is_blocked", "is_unproven", "is_warns"}),
 	}}
 }
 

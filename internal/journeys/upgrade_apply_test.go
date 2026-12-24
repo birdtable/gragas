@@ -46,14 +46,12 @@ func verifyBound(t *testing.T, s builtSource) {
 	write(t, s.book, grid, replaced(t, read(t, s.book, grid), "base.errors.1/task/gate", "base.errors.1/task/verify", 1))
 }
 
-// checked runs check in the project in dir, as it is and with --fail-on over
-// the kind that holds the project's tools to the release, and fails the
-// journey unless both end done and change no file.
+// checked runs check in the project in dir and fails the journey unless it
+// ends done and changes no file.
 func checked(t *testing.T, dir string, env map[string]string, when string) {
 	t.Helper()
 	before := filesBelow(t, dir)
 	ends(t, "check "+when, run(t, dir, env, "check"), 0, "done")
-	ends(t, "check --fail-on "+when, run(t, dir, env, "check", "--fail-on", "tool-config"), 0, "done")
 	if now := filesBelow(t, dir); !maps.Equal(now, before) {
 		t.Errorf("check %s changed the project's files", when)
 	}
@@ -108,7 +106,7 @@ func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 		t.Errorf("the history is\n%s\nwant one line added to\n%s", now, was)
 	}
 
-	ends(t, "check of what the next release asks for", run(t, dir, env, "check", "--fail-on", "tool-config"), 1, "findings", "tool-config", "base.errors.3", "verify")
+	ends(t, "check of what the next release asks for", run(t, dir, env, "check"), 1, "findings", "tool-config", "base.errors.3", "verify")
 	write(t, dir, "Taskfile.yml", gateTaskfile+"  verify: {cmds: [echo]}\n")
 	checked(t, dir, env, "after upgrade --apply")
 

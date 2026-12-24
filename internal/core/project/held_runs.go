@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -25,12 +27,15 @@ type HeldReading struct {
 // ReadHeld reads where h is wired and runs nothing. The error says why the
 // rule is not held: the command is not there, its failing would not fail the
 // entry, or what it calls cannot fail.
-func ReadHeld(read func(string) ([]byte, error), h model.HeldCheck) (HeldReading, error) {
+func (ws Words) ReadHeld(read func(string) ([]byte, error), h model.HeldCheck) (HeldReading, error) {
+	if ws.Missing() != "" {
+		return HeldReading{}, errors.New(ws.notJudged())
+	}
 	data, err := read(h.Wired.File)
 	if err != nil {
 		return HeldReading{}, unread(h.Wired.File, err)
 	}
-	texts, under, err := wiredTexts(h, data)
+	texts, under, err := ws.wiredTexts(h, data)
 	if err != nil {
 		return HeldReading{}, err
 	}
@@ -78,12 +83,21 @@ func runs(t heldText, command string) (ok bool, why string) {
 	if why := noShell(t.text); why != "" {
 		return false, why
 	}
+	// the line reader reads no $( ), so each one the command itself writes is
+	// one word, in the command and in the text
+	for i, s := range substitution.FindAllString(command, -1) {
+		word := "gragas-substituted-" + strconv.Itoa(i)
+		command, t.text = strings.ReplaceAll(command, s, word), strings.ReplaceAll(t.text, s, word)
+	}
 	want, _ := shellLine(command)
+	if len(want) == 0 {
+		return false, ""
+	}
 	var before, found string // what stands in the way of a later line, and the first reason
 	ends, last := t.ends, false
 	for line := range strings.Lines(t.text) {
 		line = strings.TrimRight(line, "\n")
-		parts, whole := shellLine(line)
+		parts, whole := readLine(line, t.goPath)
 		if whole && len(parts) == 0 {
 			continue
 		}
@@ -106,9 +120,61 @@ func runs(t heldText, command string) (ok bool, why string) {
 		}
 		var in string
 		ends, in = after(parts, whole, ends)
-		before = first(before, in)
+		before = first(before, first(in, namedPath(line, t.goPath)))
 	}
 	return last, found
+}
+
+// substitution is a $( ) with no quote, variable or other command in it.
+var substitution = regexp.MustCompile("\\$\\([^()\"'$`]*\\)")
+
+// goPath is the usual lines of a Go project that add the folder of its programs
+// to PATH, the folder init's own GITHUB_PATH line names, where reads is set,
+// and none else.
+func (ws Words) goPath(reads bool) []string {
+	if reads {
+		return ws.GoPathLines
+	}
+	return nil
+}
+
+// readLine is shellLine, with such a line read as a command that does nothing
+// where as says so.
+func readLine(line string, as []string) ([]shellPart, bool) {
+	if slices.Contains(as, strings.TrimSpace(line)) {
+		line = "true"
+	}
+	return shellLine(line)
+}
+
+// setsPath is whether a command of these words sets the shell's own PATH, which
+// changes what every name after it runs: an export or its kin, or a command of
+// assignments alone. An assignment before a command's name is that command's.
+func setsPath(words []string) bool {
+	path := func(w string) bool {
+		w = unquoted(w)
+		return strings.HasPrefix(w, "PATH=") || strings.HasPrefix(w, "PATH+=")
+	}
+	if len(words) == 0 || !slices.Contains([]string{"export", "declare", "typeset", "readonly"}, words[0]) {
+		if slices.ContainsFunc(words, func(w string) bool { return !isAssignment(w) }) {
+			return false
+		}
+	}
+	return slices.ContainsFunc(words, path)
+}
+
+// pathName is PATH as a whole word.
+var pathName = regexp.MustCompile(`\bPATH\b`)
+
+// namedPath is why a line that names PATH keeps a later command from counting:
+// a shell has more ways to set it than gragas reads. Where as, the usual line
+// of a Go project is not one.
+func namedPath(line string, as []string) string {
+	line = strings.TrimSpace(line)
+	if slices.Contains(as, line) || !pathName.MatchString(unquoted(line)) {
+		return ""
+	}
+	return "a line before it names PATH (" + line + "), and gragas reads that as one that sets PATH: put the command in a step of its own, or before that line"
 }
 
 // noShell is why gragas reads no line of text, empty where it does.
@@ -190,6 +256,8 @@ func after(parts []shellPart, whole, ends bool) (now bool, why string) {
 		switch word, ok := program(words); {
 		case !ok:
 			return ends, "a line before it starts a command with a word gragas cannot name, so gragas cannot say that it runs"
+		case setsPath(rawWords(p.text)), word == "hash":
+			return ends, "a line before it sets PATH, which can change what a name runs: put the command in a step of its own, or before that line"
 		case word == "set":
 			on, known := setLine(words[1:], ends)
 			if !known || len(parts) > 1 || p.end == "&" {
@@ -426,4 +494,10 @@ func taskFails(top *ordered.Map, file, name string) ([]string, error) {
 		return nil, fmt.Errorf("the task %s in %s runs no command of its own that can fail, and gragas does not read a call of another task", name, file)
 	}
 	return texts, nil
+}
+
+// NamesTool is whether text holds name as whole words.
+func NamesTool(text, name string) bool {
+	words := strings.ReplaceAll(regexp.QuoteMeta(name), " ", `[ \t]+`)
+	return regexp.MustCompile(`(?:^|[^A-Za-z0-9_-])` + words + `(?:$|[^A-Za-z0-9_-])`).MatchString(text)
 }

@@ -92,7 +92,7 @@ func TestAJobHoldsOnlyWhereEveryRunRunsIt(t *testing.T) {
 	} {
 		files := map[string]string{heldFlow: c.text, "package.json": `{"scripts": {"authz": "node authz.js"}}`}
 		h := model.HeldCheck{Rule: "a.b.1", Command: "npm run authz", Wired: model.HeldWired{File: heldFlow, Name: "lint"}}
-		got := project.JudgeHeld(heldFiles(files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		got := ciWords(t).JudgeHeld(heldFiles(files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
 		if c.fault == "" {
 			wantHeld(t, c.name, got)
 			continue
@@ -125,7 +125,7 @@ func TestATaskAJobCallsCarriesNoCondition(t *testing.T) {
 			heldHook:       "task x\n",
 			"Taskfile.yml": "tasks: {x: {" + c.task + "}}\n",
 		})
-		got := project.JudgeHeld(files, []model.HeldCheck{{Rule: "a.b.1", Command: "task x", Wired: c.wired}}, func(string) project.Seat { return project.Seat{} })
+		got := ciWords(t).JudgeHeld(files, []model.HeldCheck{{Rule: "a.b.1", Command: "task x", Wired: c.wired}}, func(string) project.Seat { return project.Seat{} })
 		if c.fault == "" {
 			wantHeld(t, c.name, got)
 			continue

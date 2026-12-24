@@ -65,14 +65,14 @@ func accepted(t *testing.T, dir, history string, do func(args ...string) result)
 }
 
 // checkSaysTheEditedYes changes by hand who said yes in pages/ of dir: check
-// reports the entry as an edited rendering, and ends 1 when told to stop on it.
+// reports the entry as an edited rendering and ends on findings.
 func checkSaysTheEditedYes(t *testing.T, dir string, do func(args ...string) result) {
 	t.Helper()
 	manifest := read(t, dir, "pages/rendering-manifest.json")
 	_, entry, _ := strings.Cut(manifest, `"who": "`)
 	who, _, _ := strings.Cut(entry, `"`)
 	write(t, dir, "pages/rendering-manifest.json", replaced(t, manifest, `"who": "`+who, `"who": "someone else`, 1))
-	r := do("check", "--fail-on", "rendering-edited")
+	r := do("check")
 	if r.code != 1 || !strings.Contains(r.stdout, "rendering-edited") || !strings.Contains(r.stdout, "accepts nothing") {
 		t.Errorf("check with the entry edited: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}

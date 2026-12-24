@@ -42,6 +42,10 @@ type Pin struct {
 	// characters); empty when the pin names none. Set only with a Version: a
 	// folder of the repository is not signed.
 	KeyFingerprint string `json:"key,omitzero"`
+	// Places are what the project names, by a place's id: a list of texts,
+	// one bare text where the place takes one, or a list by each group's
+	// name; nil where the project names nothing.
+	Places map[string]any `json:"places,omitzero"`
 }
 
 // The dimensions whose tags choose rules: a rule's scope names parts and kinds.

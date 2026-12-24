@@ -195,7 +195,7 @@ const (
 // folder, and held to the rulebook its pin names (coreapi.CheckProject). A pin
 // or a book not ready to read is the error; a tool that could not be vouched
 // for is the refusal.
-func (k kitSession) CheckProject(ctx context.Context) (model.ProjectCheck, *model.Refusal, error) {
+func (k kitSession) CheckProject(ctx context.Context, at model.RunPoint) (model.ProjectCheck, *model.Refusal, error) {
 	here, err := k.s.p.World.Tree.Open("")
 	if err != nil {
 		return model.ProjectCheck{}, nil, fmt.Errorf("the working folder could not be opened: %w", err)
@@ -204,7 +204,13 @@ func (k kitSession) CheckProject(ctx context.Context) (model.ProjectCheck, *mode
 	if err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
-	got, err := coreapi.CheckProjectAt(ctx, world, string(here), pinPath, k.projectAsk(string(here)))
+	ask := k.projectAsk(string(here))
+	if ask.Plugins.Root == "" {
+		// a check that goes on would read every tool without its plugin
+		return model.ProjectCheck{}, nil, errors.New("the working folder could not be opened: it opened once and not again")
+	}
+	ask.RunPoint = at
+	got, err := coreapi.CheckProjectAt(ctx, world, string(here), pinPath, ask)
 	if ref, ok := coreapi.AsRefusal(err); ok {
 		return got, ref, nil
 	}
@@ -342,6 +348,7 @@ func (k kitSession) fetchParent(ctx context.Context, held error, op func(context
 func (k kitSession) projectAsk(here string) coreapi.ProjectAsk {
 	ask := coreapi.ProjectAsk{Readers: k.s.p.Readers, Tiers: k.s.p.Tiers, TOML: k.s.p.TOML.Read, Today: k.s.today, NamesFile: k.s.p.Config.NamesFile,
 		BaseRef: k.s.p.Config.BaseRef, OpenHistory: func() (port.History, error) { return k.s.p.History("check") }, Kept: k.kept()}
+	ask.CI = k.s.p.Config.CI
 	ask.Files, ask.WithdrawnDays = projectFiles(), k.withdrawnDays()
 	ask.Plugins = k.s.auditPlugins(here)
 	ask.Releases = k.s.releases(false, "")

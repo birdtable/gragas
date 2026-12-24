@@ -110,6 +110,9 @@ type RuleStorePlan struct {
 	// Notice says why no name was hidden when a names list is set and could
 	// not be used, "" otherwise.
 	Notice string
+	// Notes is what a tool's plugin said while the plan was made, a line
+	// each, with a name of the names list hidden.
+	Notes []string
 	// Digest is the digest of the plan: the command and the bytes it writes.
 	Digest Digest
 }

@@ -14,8 +14,8 @@ func readOfPreset(docs, explorer string, preset ...project.IndexBinding) *projec
 	return &projectRead{idx: project.Index{Preset: preset, DocsURL: docs, ExplorerURL: explorer}}
 }
 
-// boundEntry is a preset entry of golangci-lint's config that rule holds at key.
-func boundEntry(rule, key string) project.IndexBinding {
+// indexEntry is a preset entry of golangci-lint's config that rule holds at key.
+func indexEntry(rule, key string) project.IndexBinding {
 	return project.IndexBinding{Rule: rule, Tool: "golangci-lint", Target: "config", Key: key, Severity: "error", Value: true, Layer: "base", Decision: "d1"}
 }
 
@@ -31,7 +31,7 @@ func TestAnUnmappedEntryNamesItsTool(t *testing.T) {
 
 func TestAnExcludedRuleNamesItsOverlayAndDecision(t *testing.T) {
 	t.Parallel()
-	b := boundEntry("go.errors.1", "linters.errcheck")
+	b := indexEntry("go.errors.1", "linters.errcheck")
 	b.Excluded, b.Overlay, b.Dropped = true, "acme", "dec-7"
 	got := readOfPreset("", "", b).observed("golangci-lint", model.TargetType("config"), model.Observation{Key: "linters.errcheck", Word: model.ObservedExcluded})
 	for _, want := range []string{"excluded", "go.errors.1", "acme", "dec-7"} {
@@ -46,7 +46,7 @@ func TestAnExcludedRuleNamesItsOverlayAndDecision(t *testing.T) {
 
 func TestAnExcludedRuleHeldByTheConfigIsUnmappedAndSaysWhy(t *testing.T) {
 	t.Parallel()
-	b := boundEntry("go.errors.1", "linters.errcheck")
+	b := indexEntry("go.errors.1", "linters.errcheck")
 	b.Excluded, b.Overlay, b.Dropped = true, "acme", "dec-7"
 	got := readOfPreset("", "", b).observed("golangci-lint", model.TargetType("config"), model.Observation{Key: "linters.errcheck", Word: model.ObservedUnmapped})
 	if !strings.HasPrefix(got.Text, "unmapped: no rule explains this entry (golangci-lint); ") || !strings.Contains(got.Text, "acme") || !strings.Contains(got.Text, "dec-7") {
@@ -56,7 +56,7 @@ func TestAnExcludedRuleHeldByTheConfigIsUnmappedAndSaysWhy(t *testing.T) {
 
 func TestLinksAppearOnlyWhereTheIdentityGivesBaseAddresses(t *testing.T) {
 	t.Parallel()
-	b := boundEntry("go.errors.1", "linters.errcheck")
+	b := indexEntry("go.errors.1", "linters.errcheck")
 	o := model.Observation{Key: "linters.errcheck", Word: model.ObservedAsSet}
 	none := readOfPreset("", "", b).observed("golangci-lint", model.TargetType("config"), o)
 	if none.Page != "" || none.Explorer != "" {

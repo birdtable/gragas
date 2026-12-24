@@ -23,6 +23,7 @@
   --gr-mark-blocked: #9b1c1c;
   --gr-mark-trial: #55534d;
   --gr-mark-unproven: #5a5850;
+  --gr-mark-warns: #5a5850;
   --gr-observation-absent: #6b6962;
   --gr-observation-as-set: #5a5850;
   --gr-observation-excluded: #6d28d9;
@@ -77,6 +78,7 @@
     --gr-mark-blocked: #f3a3a3;
     --gr-mark-trial: #b5b3a9;
     --gr-mark-unproven: #aba99f;
+    --gr-mark-warns: #aba99f;
     --gr-observation-absent: #8e8c83;
     --gr-observation-as-set: #aba99f;
     --gr-observation-excluded: #c4b5fd;
@@ -112,6 +114,7 @@
   --gr-mark-blocked: #f3a3a3;
   --gr-mark-trial: #b5b3a9;
   --gr-mark-unproven: #aba99f;
+  --gr-mark-warns: #aba99f;
   --gr-observation-absent: #8e8c83;
   --gr-observation-as-set: #aba99f;
   --gr-observation-excluded: #c4b5fd;

@@ -59,7 +59,7 @@ func baselinedCheck(t *testing.T, day, now, base string, git bool) model.Project
 		atBase[baselinesFile] = base
 	}
 	w.SeedRepo(l.Root, porttest.Repo{Index: files,
-		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"},
+		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"},
 		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: atBase, Links: baseLinks}}})
 	names := coreapi.ProjectNames{Baselines: baselinesFile}
 	var err error
@@ -146,14 +146,14 @@ func TestCheckFindsAGrownBaselineAndOnePastItsZeroBy(t *testing.T) {
 		if rows := growthRows(got); len(rows) != wantRows || wantRows == 1 && !strings.HasSuffix(rows[0].Msg, "the base has no baselines, so no count was compared") {
 			t.Errorf("%s: growth rows %+v, want %d", c.name, rows, wantRows)
 		}
-		if got.Word() != model.Done {
-			t.Errorf("%s: the check ends %q, want done", c.name, got.Word())
+		if word := endsOn(c.want); got.Word() != word {
+			t.Errorf("%s: the check ends %q, want %q", c.name, got.Word(), word)
 		}
 	}
 }
 
 // TestAGrownBaselineNamesItsCounts: the finding names the id, the rule, the
-// tool and both counts, and ends the run only when --fail-on names its kind.
+// tool and both counts, and fails the check.
 func TestAGrownBaselineNamesItsCounts(t *testing.T) {
 	t.Parallel()
 	got := baselinedCheck(t, "2026-11-22", baselinesOf(baselineRow("b-1", 7, "2027-06-01")), baselinesOf(baselineRow("b-1", 4, "2027-06-01")), true)
@@ -166,8 +166,8 @@ func TestAGrownBaselineNamesItsCounts(t *testing.T) {
 			t.Errorf("the finding %q does not say %q", f[0].Msg, say)
 		}
 	}
-	if got.FailOn(nil) || !got.FailOn([]model.GateKind{model.GateBaselineGrown}) || got.FailOn([]model.GateKind{model.GateBaselinePastZeroBy}) {
-		t.Error("a grown baseline ends the run other than when --fail-on names baseline-grown")
+	if got.Word() != model.Findings || !failsOn(got, []model.GateKind{model.GateBaselineGrown}) || failsOn(got, []model.GateKind{model.GateBaselinePastZeroBy}) {
+		t.Errorf("a grown baseline ends %q, want findings on baseline-grown alone", got.Word())
 	}
 }
 
@@ -207,8 +207,8 @@ func TestANewIDIsNoWayAroundTheRatchet(t *testing.T) {
 		if kinds := baselineFindings(got); !slices.Equal(kinds, c.want) {
 			t.Errorf("%s: baseline findings %q, want %q", c.name, kinds, c.want)
 		}
-		if got.Word() != model.Done {
-			t.Errorf("%s: the check ends %q, want done", c.name, got.Word())
+		if word := endsOn(c.want); got.Word() != word {
+			t.Errorf("%s: the check ends %q, want %q", c.name, got.Word(), word)
 		}
 	}
 }
@@ -255,8 +255,8 @@ func TestAToolsOwnBaselineFileIsARow(t *testing.T) {
 	if kinds := baselineFindings(got); !slices.Equal(kinds, []string{"baseline-grown baseline b-1"}) {
 		t.Errorf("findings %q, want the record's own growth", kinds)
 	}
-	if got.Word() != model.Done {
-		t.Errorf("the check ends %q, want done", got.Word())
+	if got.Word() != model.Findings {
+		t.Errorf("the check ends %q, want findings on the growth", got.Word())
 	}
 	clean := baselinedCheck(t, "2026-11-22", baselinesOf(baselineRow("b-1", 4, "2027-06-01")), "", true)
 	if slices.ContainsFunc(clean.NotChecked, func(n model.NotChecked) bool { return strings.Contains(n.Msg, "baseline file that baseline") }) {
@@ -289,8 +289,9 @@ func TestBaselineGrowthNotCheckedIsARow(t *testing.T) {
 		if slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool { return f.Kind == model.GateBaselineGrown }) {
 			t.Errorf("%s: a growth finding with no base read", c.name)
 		}
-		if got.Word() != model.Done {
-			t.Errorf("%s: the check ends %q, want done", c.name, got.Word())
+		// the row past its zero-by is a finding of its own, which fails the check
+		if got.Word() != model.Findings || !failsOn(got, []model.GateKind{model.GateBaselinePastZeroBy}) {
+			t.Errorf("%s: the check ends %q, want findings past the zero-by: %+v", c.name, got.Word(), got.Findings)
 		}
 	}
 	got := baselinedCheck(t, "", grown, was, true)

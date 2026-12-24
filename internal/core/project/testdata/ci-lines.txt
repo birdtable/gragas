@@ -1,0 +1,19 @@
+line-01 "#!/bin/sh\n# the linter\n\nset -e\nmake lint\n"
+line-02 "#!/bin/sh\nmake lint\n"
+line-03 "export PATH=\"$PATH:$(go env GOPATH)/bin\"\nmake lint"
+line-04 "export PATH=$(go env GOPATH)/bin:$PATH\nmake lint"
+line-05 "export PATH=$PATH:$(go env GOPATH)/bin\nbash scripts/lint.sh"
+line-06 "export PATH=\"$(go env GOPATH)/bin:$PATH\"\nsh scripts/lint.sh"
+line-07 "#!/bin/sh -e\nmake lint\necho done\n"
+line-08 "export PATH=\"$PATH:$(go env GOPATH)/bin:./bin\"\nmake lint"
+line-09 "SHELL"
+line-10 "script-shell=/bin/true\n"
+line-11 "scriptShell: /bin/true\n"
+line-12 `echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"`
+line-13 `export PATH="$PATH:$(go env GOPATH)/bin"`
+line-14 `export PATH=$PATH:$(go env GOPATH)/bin`
+line-15 `export PATH="$(go env GOPATH)/bin:$PATH"`
+line-16 `export PATH=$(go env GOPATH)/bin:$PATH`
+line-17 "XDG_CONFIG_HOME=x\n"
+line-18 "#!/bin/sh -e\nGOPATH=x\nexport PATH=$PATH:$(go env GOPATH)/bin\n"
+line-19 ".PHONY: lint\nlint:\n\texport PATH=\"$PATH:$(go env GOPATH)/bin\" && "

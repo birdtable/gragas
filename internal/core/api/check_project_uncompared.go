@@ -56,8 +56,8 @@ func toolsNotCompared(r model.Rule) (bound bool, tools []string) {
 			continue
 		}
 		bound = true
-		// a rung 0 binding with no key is not among them
-		looked := bd.Rung == 0 && slices.ContainsFunc(compared, func(c audit.Binding) bool { return c.Tool == bd.Tool && c.Key == bd.Key })
+		// a binding with no key is not among them
+		looked := bd.Rung < model.MaxRung && slices.ContainsFunc(compared, func(c audit.Binding) bool { return c.Tool == bd.Tool && c.Key == bd.Key })
 		if !looked && !slices.Contains(tools, bd.Tool) {
 			tools = append(tools, bd.Tool)
 		}

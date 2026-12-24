@@ -44,6 +44,20 @@ func fdPlanned(id, z string) model.CoverRule {
 	return model.CoverRule{Rule: model.RuleID(id), Standing: model.StandingPlanned, ZeroBy: z}
 }
 
+// TestAZeroByFindingOfAMustThatOnlyWarnsSaysToSetItAtError: the rule has a
+// binding, so the advice is not to add one.
+func TestAZeroByFindingOfAMustThatOnlyWarnsSaysToSetItAtError(t *testing.T) {
+	t.Parallel()
+	r := fdRule("x.a.1", model.Must, model.Active)
+	r.Bindings[0].Severity = model.SeverityWarning
+	got := link.Findings(link.Facts{Book: model.Book{Rules: []model.Rule{r}}, Today: "2026-11-17",
+		Coverage: model.Coverage{Rules: []model.CoverRule{fdPlanned("x.a.1", "2025-01-01")}}})
+	want := "set a binding of the rule x.a.1 at severity error"
+	if len(got) != 1 || got[0].Kind != model.GateZeroBy || got[0].Fix != want {
+		t.Errorf("the findings are %+v, want one zero-by finding with the fix %q", got, want)
+	}
+}
+
 // kindsOf are the kinds of fs, in order.
 func kindsOf(fs []model.GateFinding) []model.GateKind {
 	out := make([]model.GateKind, len(fs))

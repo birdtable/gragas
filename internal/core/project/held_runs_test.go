@@ -12,9 +12,10 @@ import (
 const heldHook = ".husky/pre-commit"
 
 // heldIn judges one check of command, wired in the hook script of files.
-func heldIn(files map[string]string, command string) project.HeldVerdict {
+func heldIn(t *testing.T, files map[string]string, command string) project.HeldVerdict {
+	t.Helper()
 	h := model.HeldCheck{Rule: "a.b.1", Command: command, Wired: model.HeldWired{File: heldHook}}
-	return project.JudgeHeld(heldFiles(files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+	return ciWords(t).JudgeHeld(heldFiles(files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
 }
 
 func wantHeld(t *testing.T, name string, got project.HeldVerdict) {
@@ -105,7 +106,7 @@ func TestACommandHoldsOnlyWhereItsFailingCounts(t *testing.T) {
 		{"first of two under set -e", "set -e\nnpm run authz && tsc\necho done\n", last},
 	} {
 		files := map[string]string{heldHook: c.text, "package.json": `{"scripts": {"authz": "node authz.js"}}`}
-		got := heldIn(files, "npm run authz")
+		got := heldIn(t, files, "npm run authz")
 		if c.fault == "" {
 			wantHeld(t, c.name, got)
 			continue
@@ -156,10 +157,10 @@ func TestTheNamedCommandIsJudgedToo(t *testing.T) {
 	} {
 		files := map[string]string{heldHook: command + "\n", "package.json": `{"scripts": {"authz": "node authz.js"}}`}
 		if fault == "" {
-			wantHeld(t, command, heldIn(files, command))
+			wantHeld(t, command, heldIn(t, files, command))
 			continue
 		}
-		wantFault(t, command, heldIn(files, command), fault)
+		wantFault(t, command, heldIn(t, files, command), fault)
 	}
 }
 
@@ -228,7 +229,7 @@ func TestTheScriptOrTaskACommandCallsIsJudged(t *testing.T) {
 		{"a task looked at, not run", "task --dry authz", task("    cmds: [node authz.js]\n"), "--dry"},
 	} {
 		c.files[heldHook] = c.command + "\n"
-		got := heldIn(c.files, c.command)
+		got := heldIn(t, c.files, c.command)
 		if c.fault == "" {
 			wantHeld(t, c.name, got)
 			continue
@@ -247,7 +248,7 @@ func TestAHeldReadingHoldsWhatWasRead(t *testing.T) {
 		"Taskfile.yml": "tasks:\n  docs:\n    cmds: [node a.js, node b.js]\n",
 	}
 	h := model.HeldCheck{Rule: "a.b.1", Command: "npm run authz && task docs", Wired: model.HeldWired{File: heldHook}}
-	got, err := project.ReadHeld(heldFiles(files), h)
+	got, err := ciWords(t).ReadHeld(heldFiles(files), h)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +279,7 @@ func TestACommandTurnedRoundCountsOnlyAsTheLastLine(t *testing.T) {
 			"package.json": `{"scripts": {"authz": "` + c.script + `"}}`,
 			"Taskfile.yml": "tasks:\n  authz:\n    cmds: ['! node authz.js']\n",
 		}
-		got := heldIn(files, c.command)
+		got := heldIn(t, files, c.command)
 		if c.fault == "" {
 			wantHeld(t, c.name, got)
 			continue
@@ -296,7 +297,7 @@ func TestAFaultNamesATasksCommandAndNotItsText(t *testing.T) {
 		heldHook:       "task authz\n",
 		"Taskfile.yml": "tasks:\n  authz:\n    cmds: [node build.js, node authz.js --key planted || true]\n",
 	}
-	got := heldIn(files, "task authz")
+	got := heldIn(t, files, "task authz")
 	wantFault(t, "a task's second command", got, "command 2 of the task authz in Taskfile.yml")
 	if strings.Contains(got.Faults[0].Msg, "planted") {
 		t.Errorf("the fault prints the command's text: %s", got.Faults[0].Msg)

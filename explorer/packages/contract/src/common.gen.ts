@@ -81,7 +81,7 @@ export const Standing = z.enum(["proposed", "enforced", "reviewed", "planned", "
 export type Standing = z.infer<typeof Standing>;
 
 /** a mark beside a standing, derived like it and never replacing it (S32). */
-export const StandingMark = z.enum(["trial", "blocked", "unproven"]);
+export const StandingMark = z.enum(["trial", "blocked", "unproven", "warns"]);
 export type StandingMark = z.infer<typeof StandingMark>;
 
 /** the window of a deprecated shape: x-deprecated on a field carries this. */

@@ -19,7 +19,7 @@ const (
 	WiringCI WiringKind = "ci"
 	// WiringPointer is the one line AGENTS.md carries to point at the rules.
 	WiringPointer WiringKind = "pointer"
-	// WiringIgnore is the line that keeps the state file out of git.
+	// WiringIgnore is a line that keeps the state file, or the recorded runs, out of git.
 	WiringIgnore WiringKind = "ignore"
 )
 

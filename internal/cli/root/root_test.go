@@ -48,7 +48,26 @@ func process(t *testing.T, f *porttest.Fake, args ...string) (Process, *strings.
 		Args: append([]string{}, args...), Stdout: out, Stamped: "v1.2.3", Commit: "abc1234",
 		Config: config.Config{StateDir: t.TempDir()},
 		Runs:   f.RunLog(), TOML: f.TOML(),
+		Readers: shippedReaders(t),
 	}, out
+}
+
+// shippedReaders are the readers a test's process holds: the words read in a
+// project's files, from the shipped file, as the program loads them. Without
+// them check ends not ready and init gives no first line of a hook.
+func shippedReaders(t *testing.T) coreapi.Readers {
+	t.Helper()
+	data, err := os.ReadFile("../../host/assets/" + coreapi.CIWordsFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := porttest.NewWorld(t)
+	w.SeedAssets(map[string]string{coreapi.CIWordsFile: string(data)})
+	words := coreapi.LoadCIWords(w.Ports().Assets)
+	if why := words.Missing(); why != "" {
+		t.Fatal(why)
+	}
+	return coreapi.Readers{Words: words}
 }
 
 func TestTheRunFunctionRunsInProcess(t *testing.T) {
@@ -166,8 +185,8 @@ func TestTheWritingCommandsComeFromTheCode(t *testing.T) {
 		}
 	}
 	walk(s.newRoot(t.Context()))
-	if !slices.Equal(writing, []string{"baseline", "clear", "fixture", "docs", "explorer", "fetch", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "release", "tag", "demote", "edit", "new", "promote", "retire", "upgrade", "validate", "waive", "withdraw"}) {
-		t.Errorf("writing commands = %v, want [baseline clear fixture docs explorer fetch init recover add approve record upgrade preset prove release tag demote edit new promote retire upgrade validate waive withdraw]", writing)
+	if !slices.Equal(writing, []string{"baseline", "clear", "fixture", "docs", "explorer", "fetch", "init", "recover", "add", "approve", "record", "upgrade", "preset", "prove", "release", "tag", "demote", "edit", "new", "promote", "retire", "bind", "upgrade", "validate", "waive", "withdraw"}) {
+		t.Errorf("writing commands = %v, want [baseline clear fixture docs explorer fetch init recover add approve record upgrade preset prove release tag demote edit new promote retire bind upgrade validate waive withdraw]", writing)
 	}
 }
 

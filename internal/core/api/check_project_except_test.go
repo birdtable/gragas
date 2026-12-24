@@ -21,12 +21,12 @@ import (
 // holds, turned off below legacy/, is a finding once the repository tracks a
 // file there, however many it tracks, and a counted line until then; one that
 // was not read whole, and any at all with no list of tracked files, is
-// not-judged, which a fail-on of that kind alone fails on.
+// not-judged, which fails the check for a must rule.
 //
 // Risk: an entry reads as held while the tool is off for part of the tree.
 // Planted: the Against handed to the audit left nil loses the finding, the
 // tracked list held to plugin.MaxNames loses the last case of the many, and
-// GateNotJudged taken out of ProjectKinds loses the fail-on.
+// GateNotJudged taken out of ProjectKinds loses the finding.
 func TestCheckJudgesAnExceptionByTheFilesTheRepositoryTracks(t *testing.T) {
 	t.Parallel()
 	off := false
@@ -79,8 +79,46 @@ func TestCheckJudgesAnExceptionByTheFilesTheRepositoryTracks(t *testing.T) {
 				t.Fatalf("findings = %+v, unmatched %q; want %d weaker, %d not judged and %d unmatched",
 					got.Findings, got.Unmatched, c.weaker, c.open, c.unmet)
 			}
-			if c.open > 0 && !got.FailOn([]model.GateKind{model.GateNotJudged}) {
-				t.Error("a fail-on of not-judged did not fail on what was not judged")
+			if c.open > 0 && !failsOn(got, []model.GateKind{model.GateNotJudged}) {
+				t.Error("what was not judged of a must rule did not fail the check")
+			}
+		})
+	}
+}
+
+// TestAWaivedSettingThatIsNotJudgedEndsDone: a live exception clears what was
+// not judged of its rule and shows it as exempt; past its day it clears
+// nothing.
+// Risk: a waiver with no end.
+func TestAWaivedSettingThatIsNotJudgedEndsDone(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		expires string
+		word    model.Word
+		exempt  int
+	}{
+		"in its time":  {"2027-03-31", model.Done, 1},
+		"past its day": {"2026-01-01", model.Findings, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			rows := strings.Replace(exemptYAML, "2027-03-31", c.expires, 1)
+			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n", "gate/exemptions.yaml": rows})
+			p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
+			p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
+			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+			p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
+			p.Facts.Needs = []string{plugin.FeatureEntryExcept}
+			severity, partial, at := plugin.Severity("error"), true, "overrides[0]"
+			p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+				return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "k", On: true, Severity: &severity, Except: []plugin.Except{{Partial: &partial, At: &at}}}}}, nil
+			}
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Word() != c.word || len(got.Exempt) != c.exempt {
+				t.Errorf("ended %q with exempt %q, want %q and %d: %+v", got.Word(), got.Exempt, c.word, c.exempt, got.Findings)
 			}
 		})
 	}

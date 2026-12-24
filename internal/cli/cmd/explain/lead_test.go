@@ -97,6 +97,19 @@ func TestTheLeadShowsTheCellsBehindTheProof(t *testing.T) {
 	}
 }
 
+// TestTheCellsSayWhatGragasComputes: a binding gragas computes has one row that is not run, with the reason, and a
+// binding with nothing behind its proof has none. Risk: a rule reads as one whose proof was forgotten.
+func TestTheCellsSayWhatGragasComputes(t *testing.T) {
+	t.Parallel()
+	got, some := cells([]model.ExplainedBinding{
+		{Tool: "lint-a", Target: model.TargetSource, Key: "wrap", Proof: model.TruthNotRun},
+		{Tool: "gragas", Target: model.TargetSource, Key: "count", Proof: model.TruthNotRun, Computed: true},
+	})
+	if !some || len(got.Rows) != 1 || strings.Join(got.Rows[0], "|") != "gragas source: count|-|not run|-|-|gragas computes it, no pair is run" {
+		t.Errorf("rows %q, want the one of what gragas computes", got.Rows)
+	}
+}
+
 // TestAPathsJSONAndScreenSayTheSameRules: each rule of the document under
 // --json has one row on the screen, with the same status and holders.
 // Risk: a rule or a holder that one of the two drops.

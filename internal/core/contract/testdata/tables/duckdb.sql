@@ -201,6 +201,8 @@ CREATE TABLE IF NOT EXISTS places (
   shape VARCHAR NOT NULL CHECK (shape IN ('paths', 'sets', 'words')),
   line VARCHAR NOT NULL CHECK (line <> ''),
   example JSON,
+  exempts BOOLEAN,
+  one BOOLEAN,
   PRIMARY KEY (place_id)
 );
 COMMENT ON TABLE places IS 'places are what a project fills in about itself, for the options of a binding.';
@@ -208,6 +210,8 @@ COMMENT ON COLUMN places.place_id IS 'the place''s own name, assigned in the rul
 COMMENT ON COLUMN places.shape IS 'what the project gives: a list of paths, named groups of paths, or words';
 COMMENT ON COLUMN places.line IS 'what the project is asked for, in one line';
 COMMENT ON COLUMN places.example IS 'values in the place''s own shape that a prove run fills it with; never offered to a project';
+COMMENT ON COLUMN places.exempts IS 'true where the rule does not hold in the place; missing otherwise';
+COMMENT ON COLUMN places.one IS 'true where the project names exactly one thing; missing otherwise';
 CREATE TABLE IF NOT EXISTS reports (
   project VARCHAR NOT NULL CHECK (project <> ''),
   body JSON NOT NULL,

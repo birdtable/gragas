@@ -16,7 +16,9 @@ import (
 
 const (
 	ignoreFile = ".gragas/.gitignore"
-	ignoreSays = "state.json\n"
+	ignoreSays = "state.json\nruns/\n"
+	stateLine  = ".gragas/state.json"
+	runsLine   = ".gragas/runs/"
 )
 
 // namesIgnoreFile is whether the plan has its line for the .gitignore.
@@ -24,37 +26,48 @@ func namesIgnoreFile(changes []model.Change) bool {
 	return slices.ContainsFunc(changes, func(c model.Change) bool { return c.Entity == "file:"+ignoreFile })
 }
 
-// saysIgnoreLine is whether the printed wiring of a project at root asks the
-// person to ignore the state file.
-func saysIgnoreLine(t *testing.T, w *porttest.World, root model.Root) bool {
+// ignoreLines is what the printed wiring of a project at root asks the person
+// to ignore.
+func ignoreLines(t *testing.T, w *porttest.World, root model.Root) []string {
 	t.Helper()
 	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{Root: root, Ignore: ".gragas/state.json", Line: markedLine})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return slices.ContainsFunc(got.Lines, func(l model.WiringLine) bool { return l.Kind == model.WiringIgnore })
+	var out []string
+	for _, l := range got.Lines {
+		if l.Kind == model.WiringIgnore {
+			out = append(out, l.Text)
+		}
+	}
+	return out
 }
 
 // TestProjectInitWritesTheStateFilesGitignoreOnlyWhereItIsMissing: a missing
-// file is written and named in the plan, and the ignore line is not printed. A
-// file that is there stays as it is and the plan has no line for it; the
-// ignore line is printed unless the file names the state file.
+// file is written and named in the plan, and no ignore line is printed. A file
+// that is there stays as it is and the plan has no line for it; a line is
+// printed for the state file and one for the recorded runs, unless the file
+// names it.
 // Planted failure: a project's own file written over, a link written through,
 // or the person told nothing where gragas writes nothing.
 func TestProjectInitWritesTheStateFilesGitignoreOnlyWhereItIsMissing(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		there, link string
-		line        bool
+		lines       []string
 	}{
-		"missing":              {},
-		"names the state file": {there: "cache/\n/state.json\n"},
-		"names something else": {there: "cache/\n", line: true},
-		"takes the name back":  {there: "!state.json\n", line: true},
-		"takes it back later":  {there: "state.json\n!/state.json\n", line: true},
-		"names it again later": {there: "!state.json\nstate.json\n"},
-		"is a link":            {link: "../notes", line: true},
-		"is a link to no file": {link: "../nothing", line: true},
+		"missing":                   {},
+		"names both":                {there: "cache/\n/state.json\n/runs/\n"},
+		"names the state file":      {there: "cache/\n/state.json\n", lines: []string{runsLine}},
+		"names the runs":            {there: "runs\n", lines: []string{stateLine}},
+		"names something else":      {there: "cache/\nruns/a\n", lines: []string{stateLine, runsLine}},
+		"takes the name back":       {there: "!state.json\nruns/\n", lines: []string{stateLine}},
+		"takes it back later":       {there: "runs/\nstate.json\n!/state.json\n", lines: []string{stateLine}},
+		"names it again later":      {there: "!state.json\nstate.json\nruns/\n"},
+		"takes the runs back later": {there: "state.json\nruns/\n!/runs\n", lines: []string{runsLine}},
+		"names the runs again":      {there: "state.json\n!runs/\n/runs\n"},
+		"is a link":                 {link: "../notes", lines: []string{stateLine, runsLine}},
+		"is a link to no file":      {link: "../nothing", lines: []string{stateLine, runsLine}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -68,8 +81,8 @@ func TestProjectInitWritesTheStateFilesGitignoreOnlyWhereItIsMissing(t *testing.
 				w.Link(root, ignoreFile, c.link)
 			}
 			written := c.there == "" && c.link == ""
-			if got := saysIgnoreLine(t, w, root); got != c.line {
-				t.Errorf("before the run the ignore line is printed: %v, want %v", got, c.line)
+			if got := ignoreLines(t, w, root); !slices.Equal(got, c.lines) {
+				t.Errorf("before the run the ignore lines are %q, want %q", got, c.lines)
 			}
 			out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 			if out.Word != model.Done || out.Nothing {

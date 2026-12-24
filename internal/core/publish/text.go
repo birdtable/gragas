@@ -90,8 +90,8 @@ func docsValues(values []string) []any {
 
 // docsStanding is a rule's standing and marks as the store's view gave them.
 type docsStanding struct {
-	Word                     string
-	Trial, Blocked, Unproven bool
+	Word                            string
+	Trial, Blocked, Unproven, Warns bool
 }
 
 // words is the standing's word with the word of each mark.
@@ -116,6 +116,9 @@ func (s docsStanding) marks() [][2]string {
 	}
 	if s.Unproven {
 		out = append(out, [2]string{"*", "unproven"})
+	}
+	if s.Warns {
+		out = append(out, [2]string{"%", "warns"})
 	}
 	return out
 }

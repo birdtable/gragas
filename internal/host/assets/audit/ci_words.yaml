@@ -1,0 +1,32 @@
+# What gragas looks for in a project's own CI, hook, task and script files.
+# core/api reads it (ci_words.go). A file that cannot be read, or that lacks a
+# list, leaves what needs it not judged.
+
+# Variables that change how make, a shell or a package manager runs what it is
+# given.
+shell_settings: [MAKEFLAGS, GNUMAKEFLAGS, MAKEFILES, SHELL, ENV, BASH_ENV, SHELLOPTS, BASHOPTS, PATH, NODE_OPTIONS]
+
+# Those a Makefile's own assignment may not name.
+make_settings: [MAKEFLAGS, GNUMAKEFLAGS, MAKEFILES, SHELL, PATH]
+
+# Variables that say where GOPATH is.
+go_path_places: [GOPATH, GOENV, HOME, XDG_CONFIG_HOME]
+
+# The usual lines of a Go project that add the folder of its programs to PATH.
+go_path_lines:
+  - 'export PATH="$PATH:$(go env GOPATH)/bin"'
+  - 'export PATH=$PATH:$(go env GOPATH)/bin'
+  - 'export PATH="$(go env GOPATH)/bin:$PATH"'
+  - 'export PATH=$(go env GOPATH)/bin:$PATH'
+
+# The lines init's own workflow writes to GITHUB_ENV or GITHUB_PATH.
+own_writes:
+  - 'echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"'
+  - 'echo "$RUNNER_TEMP/gragas-bin" >> "$GITHUB_PATH"'
+  - 'echo "XDG_STATE_HOME=$RUNNER_TEMP/gragas-state" >> "$GITHUB_ENV"'
+
+# What a program's file name may end in besides its name.
+program_ends: [".exe"]
+
+# The first line of a hook init prints.
+hook_first_line: "#!/bin/sh"

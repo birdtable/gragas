@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -77,7 +78,7 @@ func showRows(rows []model.NotChecked, show func(string) string) {
 func notJudged(out *model.ProjectCheck, tool audit.Result) {
 	for _, f := range tool.Unjudged {
 		cf := ConfigFinding(f)
-		out.Findings = append(out.Findings, gateFinding(model.GateNotJudged, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): not judged: "+f.Missing, ""))
+		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateNotJudged, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): not judged: "+f.Missing, unjudgedFix(f))))
 	}
 	for _, f := range tool.Unmatched {
 		out.Unmatched = append(out.Unmatched, ConfigFinding(f).String())
@@ -123,12 +124,31 @@ func boundAt(book model.Book, b audit.Binding) (model.Binding, bool) {
 			continue
 		}
 		for _, bd := range r.Bindings {
-			if bd.Rung == 0 && bd.Tool == b.Tool && bd.Key == b.Key {
-				return bd, true
+			if bd.Rung < model.MaxRung && bd.Tool == b.Tool && bd.Key == b.Key {
+				return link.Joined(bd, behind(book, bd)), true
 			}
 		}
 	}
 	return model.Binding{}, false
+}
+
+// behind is the bindings that hold the entry of bd: those of the active and
+// trial rules of its tool and key below the review rung, and of its target for
+// a tool whose presets are written by hand.
+func behind(book model.Book, bd model.Binding) []model.Binding {
+	byTarget := slices.Contains(book.Identity.HandWrittenPresets, bd.Tool)
+	var out []model.Binding
+	for _, r := range book.Rules {
+		if r.Status != model.Active && r.Status != model.Trial {
+			continue
+		}
+		for _, o := range r.Bindings {
+			if o.Rung < model.MaxRung && o.Tool == bd.Tool && o.Key == bd.Key && (!byTarget || o.Target == bd.Target) {
+				out = append(out, o)
+			}
+		}
+	}
+	return out
 }
 
 // setting is what an entry holds, as show makes it for a line.

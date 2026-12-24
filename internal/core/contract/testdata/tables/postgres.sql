@@ -201,6 +201,8 @@ CREATE TABLE IF NOT EXISTS places (
   shape TEXT NOT NULL CHECK (shape IN ('paths', 'sets', 'words')),
   line TEXT NOT NULL CHECK (line <> ''),
   example TEXT,
+  exempts BIGINT CHECK (exempts IN (0, 1)),
+  one BIGINT CHECK (one IN (0, 1)),
   PRIMARY KEY (place_id)
 );
 COMMENT ON TABLE places IS E'places are what a project fills in about itself, for the options of a binding.';
@@ -208,6 +210,8 @@ COMMENT ON COLUMN places.place_id IS E'the place''s own name, assigned in the ru
 COMMENT ON COLUMN places.shape IS E'what the project gives: a list of paths, named groups of paths, or words';
 COMMENT ON COLUMN places.line IS E'what the project is asked for, in one line';
 COMMENT ON COLUMN places.example IS E'values in the place''s own shape that a prove run fills it with; never offered to a project';
+COMMENT ON COLUMN places.exempts IS E'true where the rule does not hold in the place; missing otherwise';
+COMMENT ON COLUMN places.one IS E'true where the project names exactly one thing; missing otherwise';
 CREATE TABLE IF NOT EXISTS reports (
   project TEXT NOT NULL CHECK (project <> ''),
   body TEXT NOT NULL,

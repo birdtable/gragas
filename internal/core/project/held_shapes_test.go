@@ -76,7 +76,7 @@ func TestTheShapesAProjectWiresItsChecksInHold(t *testing.T) {
 		},
 	} {
 		judge := func(files map[string]string) project.HeldVerdict {
-			return project.JudgeHeld(heldFiles(files), c.checks, func(string) project.Seat { return project.Seat{} })
+			return ciWords(t).JudgeHeld(heldFiles(files), c.checks, func(string) project.Seat { return project.Seat{} })
 		}
 		if got := judge(c.files); len(got.Faults) != 0 || !slices.Equal(got.Held, []string{"a.b.1"}) {
 			t.Errorf("%s: %+v, want the rule held", name, got)
@@ -91,7 +91,7 @@ func TestTheShapesAProjectWiresItsChecksInHold(t *testing.T) {
 		if c.follows == "" {
 			continue
 		}
-		read, err := project.ReadHeld(heldFiles(c.files), c.checks[0])
+		read, err := ciWords(t).ReadHeld(heldFiles(c.files), c.checks[0])
 		if err != nil || !slices.Equal(read.Followed, []string{c.follows}) {
 			t.Errorf("%s: followed %q, %v; want %q", name, read.Followed, err, c.follows)
 		}
@@ -130,7 +130,7 @@ func TestThePrepareScriptIsAStartForAnEntryThatNamesIt(t *testing.T) {
 		{"below the root", "web/package.json", "prepare", command, "nothing starts script prepare"},
 	} {
 		h := model.HeldCheck{Rule: "a.b.1", Command: command, Wired: model.HeldWired{File: c.file, Name: c.script}}
-		got := project.JudgeHeld(heldFiles(pkg(c.file, c.script, c.line)), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		got := ciWords(t).JudgeHeld(heldFiles(pkg(c.file, c.script, c.line)), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
 		switch {
 		case c.fault == "" && (len(got.Faults) != 0 || !slices.Equal(got.Held, []string{"a.b.1"})):
 			t.Errorf("%s: %+v, want the rule held", c.name, got)
@@ -151,7 +151,7 @@ func TestPrepareHoldsOnlyWhereAnInstallRunsIt(t *testing.T) {
 	const beside = "//registry.example/:_authToken=" + marker + "\n"
 	h := model.HeldCheck{Rule: "a.b.1", Command: "node hooks.js", Wired: model.HeldWired{File: "package.json", Name: "prepare"}}
 	judge := func(read func(string) ([]byte, error)) project.HeldVerdict {
-		return project.JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		return ciWords(t).JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
 	}
 	for _, c := range []struct{ name, manager, npmrc, fault string }{
 		{"a token alone", "", beside, ""},
@@ -241,7 +241,7 @@ func TestPrepareReadsEveryFormThatTurnsScriptsOff(t *testing.T) {
 		files := map[string]string{"package.json": plain}
 		files[c.file] = c.text
 		h := model.HeldCheck{Rule: "a.b.1", Command: "node hooks.js", Wired: model.HeldWired{File: "package.json", Name: "prepare"}}
-		got := project.JudgeHeld(heldFiles(files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		got := ciWords(t).JudgeHeld(heldFiles(files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
 		switch {
 		case c.fault == "" && (len(got.Faults) != 0 || len(got.Held) != 1):
 			t.Errorf("%s: %+v, want the rule held", c.name, got)
@@ -259,7 +259,7 @@ func TestPrepareOfPnpmNeedsAWorkspace(t *testing.T) {
 	h := model.HeldCheck{Rule: "a.b.1", Command: "node hooks.js", Wired: model.HeldWired{File: "package.json", Name: "prepare"}}
 	files := map[string]string{"package.json": `{"packageManager": "pnpm@10.0.0", "scripts": {"prepare": "node hooks.js"}}`}
 	judge := func() project.HeldVerdict {
-		return project.JudgeHeld(heldFiles(files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		return ciWords(t).JudgeHeld(heldFiles(files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
 	}
 	if got := judge(); len(got.Held) != 0 || len(got.Faults) != 1 || !strings.Contains(got.Faults[0].Msg, "pnpm-workspace.yaml") {
 		t.Errorf("pnpm with no workspace: %+v, want the fault that names the file", got)

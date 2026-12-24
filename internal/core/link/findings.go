@@ -213,9 +213,9 @@ func whatShips(c model.Conflict) string {
 // whose zero-by date is before today. A rule with no zero-by has no date to
 // pass, and none is made up for it.
 func zeroByFindings(b model.Book, c model.Coverage, today string) []model.GateFinding {
-	strength := map[model.RuleID]model.Strength{}
+	strength, warns := map[model.RuleID]model.Strength{}, map[model.RuleID]bool{}
 	for _, r := range b.Rules {
-		strength[r.ID] = r.Strength
+		strength[r.ID], warns[r.ID] = r.Strength, onlyWarns(r)
 	}
 	var out []model.GateFinding
 	for _, r := range c.Rules {
@@ -223,11 +223,33 @@ func zeroByFindings(b model.Book, c model.Coverage, today string) []model.GateFi
 		if r.Held || r.Standing != model.StandingPlanned || r.ZeroBy == "" || r.ZeroBy >= today || (s != model.Must && s != model.Should) {
 			continue
 		}
+		why, fix := "no effective binding holds", "add a binding under bindings in the rule "+string(r.Rule)
+		if warns[r.Rule] {
+			why, fix = "only a warning checks", "set a binding of the rule "+string(r.Rule)+" at severity error"
+		}
 		out = append(out, gateFinding(model.GateZeroBy, r.Rule, string(r.Rule), "",
-			string(r.Rule)+" is a "+string(s)+" rule no effective binding holds, and its zero-by "+r.ZeroBy+" has passed",
-			"add a binding under bindings in the rule "+string(r.Rule)))
+			string(r.Rule)+" is a "+string(s)+" rule "+why+", and its zero-by "+r.ZeroBy+" has passed", fix))
 	}
 	return out
+}
+
+// onlyWarns says whether r is an active must whose bindings below the last
+// rung that are not off all warn.
+func onlyWarns(r model.Rule) bool {
+	if r.Status != model.Active || r.Strength != model.Must {
+		return false
+	}
+	found := false
+	for _, b := range r.Bindings {
+		if b.Rung == model.MaxRung || b.Severity == model.SeverityOff {
+			continue
+		}
+		if !warnsOnly(b) {
+			return false
+		}
+		found = true
+	}
+	return found
 }
 
 // unmappedFindings are the upstream entries no rule explains.

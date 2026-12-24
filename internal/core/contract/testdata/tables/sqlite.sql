@@ -133,6 +133,8 @@ CREATE TABLE IF NOT EXISTS places (
   shape TEXT NOT NULL CHECK (shape IN ('paths', 'sets', 'words')),
   line TEXT NOT NULL CHECK (line <> ''),
   example TEXT,
+  exempts INTEGER CHECK (exempts IN (0, 1)),
+  one INTEGER CHECK (one IN (0, 1)),
   PRIMARY KEY (place_id)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS reports (

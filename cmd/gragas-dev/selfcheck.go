@@ -24,7 +24,7 @@ const selfCheckUsage = `usage: gragas-dev self-check [-C root]
 // state, a cache and a settings file of its own (newApprovedRun), approves
 // each plugin tools.yaml pins by its digest, fetches the pinned release with
 // gragas fetch --apply into that cache, and runs gragas --json check
-// --fail-on in root, naming every kind of finding (selfCheckArgs). It is red
+// in root. It is red
 // unless the check ends done with no finding. It replaces the self-check of
 // the book gragas held in its tree, which the release now carries. It approves
 // plugins, so it runs on GitHub Actions alone (leftOutOffGitHub).
@@ -55,7 +55,7 @@ func runSelfCheck(ctx context.Context, environ []string, args []string, stdout, 
 
 // selfCheck is the member: the run's folders and gragas built from src, the
 // pinned plugins approved, the pinned release fetched, then gragas --json
-// check --fail-on in root. It answers the check's own sentence.
+// check in root. It answers the check's own sentence.
 func selfCheck(ctx context.Context, environ []string, src, root string) (said string, err error) {
 	run, err := newApprovedRun(ctx, environ, src, root, runOpts{prefix: "gragas-self-check-", cache: true})
 	if err != nil {
@@ -81,23 +81,11 @@ func selfCheck(ctx context.Context, environ []string, src, root string) (said st
 	if _, err := outputIn(ctx, abs, run.env, run.gragas, "fetch", "--apply"); err != nil {
 		return "", fmt.Errorf("the pinned release was not fetched into the run's cache: %w", err)
 	}
-	res, err := progRun{name: run.gragas, dir: abs, args: selfCheckArgs(), env: run.env, timeout: outputTimeout}.do(ctx)
+	res, err := progRun{name: run.gragas, dir: abs, args: []string{"--json", "check"}, env: run.env, timeout: outputTimeout}.do(ctx)
 	if err != nil {
 		return "", fmt.Errorf("gragas --json check: %w", err)
 	}
 	return judgeSelfCheck(res.Code, res.Stdout, res.Stderr)
-}
-
-// selfCheckArgs is the check the member runs: gragas --json check with
-// --fail-on naming each kind of finding a project check has, as
-// model.ProjectKinds lists them, so a finding of any kind ends the check on
-// findings, and a kind added to the list later does too with no edit here.
-func selfCheckArgs() []string {
-	args := []string{"--json", "check"}
-	for _, k := range model.ProjectKinds() {
-		args = append(args, "--fail-on", string(k))
-	}
-	return args
 }
 
 // selfChecked is as much of gragas --json check's document (coreapi.ProjectDoc)
@@ -109,8 +97,8 @@ type selfChecked struct {
 
 // judgeSelfCheck is the member's verdict on the check's run: code its exit
 // status, out its stdout, stderr what it said there. It is green only on exit
-// 0 with a document whose word is done and that lists no finding, whatever
-// --fail-on asked of the check; any other is red, naming each finding.
+// 0 with a document whose word is done and that lists no finding, one the
+// check only prints (S40) included; any other is red, naming each finding.
 func judgeSelfCheck(code int, out, stderr []byte) (string, error) {
 	var got selfChecked
 	derr := json.Unmarshal(out, &got)

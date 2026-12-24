@@ -18,13 +18,16 @@ import (
 // the project's parts; seat (heldSeat) says where each rule stands. A project
 // with no checks file gets none of them.
 func heldChecks(tree port.Tree, l project.Loaded, ask ProjectAsk, seat func(string) project.Seat, names *format.Names, out model.ProjectCheck) model.ProjectCheck {
-	rows, outside := ownCheckRows(tree, l, seat, names)
+	if ask.Readers.Words.Missing() != "" {
+		return out
+	}
+	rows, outside := ownCheckRows(ask.Readers.Words, tree, l, seat, names)
 	out.ProjectChecks = rows
 	file := path.Join(l.Folder, ask.Files.Checks)
 	for _, r := range rows {
 		if r.State == model.HeldIsMissing {
-			out.Findings = append(out.Findings, gateFinding(model.GateProjectCheckMissing, r.Rule, file, 0,
-				r.Rule+" is not held by the project's own check: "+r.Why, "write what the entry names; taking the entry out of "+file+" is a finding while the rule is in force"))
+			out.Findings = append(out.Findings, ruleFinding(r.Rule, gateFinding(model.GateProjectCheckMissing, r.Rule, file, 0,
+				r.Rule+" is not held by the project's own check: "+r.Why, "write what the entry names; taking the entry out of "+file+" is a finding while the rule is in force")))
 		}
 	}
 	for _, id := range outside {
@@ -38,7 +41,7 @@ func heldChecks(tree port.Tree, l project.Loaded, ask ProjectAsk, seat func(stri
 // verdict check, status and explain tell. It answers a row for each entry, nil
 // for a project with no checks file, and the rules named that are not in play.
 // What either says of the file is masked by names and then escaped.
-func ownCheckRows(tree port.Tree, l project.Loaded, seat func(string) project.Seat, names *format.Names) ([]model.HeldRow, []string) {
+func ownCheckRows(words project.Words, tree port.Tree, l project.Loaded, seat func(string) project.Seat, names *format.Names) ([]model.HeldRow, []string) {
 	if l.Records.Checks == nil {
 		return nil, nil
 	}
@@ -47,7 +50,7 @@ func ownCheckRows(tree port.Tree, l project.Loaded, seat func(string) project.Se
 	var outside []string
 	for _, h := range l.Records.Checks.Checks {
 		// one entry at a time, so each row has its own state
-		v := project.JudgeHeld(read, []model.HeldCheck{h}, seat)
+		v := words.JudgeHeld(read, []model.HeldCheck{h}, seat)
 		row := model.HeldRow{Rule: h.Rule, Command: h.Command, File: h.Wired.File, Name: h.Wired.Name, State: model.HeldIsWired}
 		for _, word := range []*string{&row.Rule, &row.Command, &row.File, &row.Name} {
 			if holdsLoginWord(*word) {
@@ -66,6 +69,8 @@ func ownCheckRows(tree port.Tree, l project.Loaded, seat func(string) project.Se
 			}
 		case len(v.NoEffect) > 0:
 			row.State = model.HeldIsNoEffect
+		default:
+			row.WordAlone = h.Recorded == nil && seat(h.Rule).Recorded
 		}
 		rows = append(rows, row)
 	}
@@ -97,14 +102,18 @@ func heldIn(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk,
 		return nil, projectNotReady(err)
 	}
 	names, _, unread := readBookNames(p.Owned, ask.NamesFile)
-	rows, _ := ownCheckRows(p.Tree, l, heldSeat(book, units, ask, ask.Tiers.holdsIn(repo), l.Records.Layout), names)
+	// A plugin that does not open names no tool here, and check says why.
+	var by pluginTools
+	by.book, by.show = book, func(s string) string { return s }
+	plugged, _, _ := by.add(ctx, p.Tree, ask.Plugins, nil, scopeBook(book, units, l.Pin.Kinds()).all, sourcesOf(ask.Readers.Rows))
+	rows, _ := ownCheckRows(ask.Readers.Words, p.Tree, l, heldSeat(book, units, ask, ask.Tiers.holdsIn(repo), l.Records.Layout, plugged...), names)
 	if unread != nil {
 		for i := range rows {
 			rule := rows[i].Rule
 			if !slices.ContainsFunc(book.Rules, func(r model.Rule) bool { return string(r.ID) == rule }) {
 				rule = format.MaskedName
 			}
-			rows[i] = model.HeldRow{Rule: rule, Command: format.MaskedName, File: format.MaskedName, State: rows[i].State}
+			rows[i] = model.HeldRow{Rule: rule, Command: format.MaskedName, File: format.MaskedName, State: rows[i].State, WordAlone: rows[i].WordAlone}
 		}
 	}
 	return rows, nil
@@ -135,9 +144,9 @@ func (r *projectRead) addHeld(ctx context.Context, out *model.ProjectExplained) 
 }
 
 // heldSeat says where a rule stands in the project, for the checks file. byTiers is the rules the tier contract holds.
-func heldSeat(book model.Book, units []unit, ask ProjectAsk, byTiers func(string) bool, own *model.ProjectLayout) func(string) project.Seat {
+func heldSeat(book model.Book, units []unit, ask ProjectAsk, byTiers func(string) bool, own *model.ProjectLayout, plugged ...audit.Source) func(string) project.Seat {
 	readers := ask.Readers
-	sources := sourcesOf(readers.Rows)
+	sources := append(sourcesOf(readers.Rows), plugged...)
 	return func(id string) project.Seat {
 		i := slices.IndexFunc(book.Rules, func(r model.Rule) bool { return string(r.ID) == id })
 		switch {
@@ -150,7 +159,8 @@ func heldSeat(book model.Book, units []unit, ask ProjectAsk, byTiers func(string
 		judged := (r.Status == model.Active || r.Status == model.Trial) && slices.ContainsFunc(units, func(u unit) bool {
 			return u.scope.Applies(r, u.dir, folderGlob).Verdict == project.InScope
 		})
-		return project.Seat{Outside: !judged, ByTool: byTiers(id) || heldByTool(r, sources, readers.Refused != "", own)}
+		return project.Seat{Outside: !judged, ByTool: byTiers(id) || heldByTool(r, sources, readers.Refused != "", own),
+			Recorded: slices.ContainsFunc(r.Bindings, recordedBinding)}
 	}
 }
 

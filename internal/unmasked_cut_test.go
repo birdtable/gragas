@@ -82,7 +82,7 @@ func unmaskedPlaces() map[string]string {
 		"internal/core/api.Validate: coreapi.Releases with no say":                 whyNoRelease,
 		"internal/cli/root.session.answers: coreapi.ProjectInit with no say":       whyNoRelease,
 		"internal/cli/root.session.askKinds: coreapi.ProjectInit with no say":      whyNoRelease,
-		"internal/cli/root.session.initProject: coreapi.ProjectInit with no say":   whyNoRelease,
+		"internal/cli/root.session.projectForm: coreapi.ProjectInit with no say":   whyNoRelease,
 		"internal/cli/root.session.newestVersion: coreapi.ProjectInit with no say": whyNoRelease,
 		"internal/core/api.MaskRelease: coreapi.ReleaseShown with no say":          whyNotCut,
 		"internal/core/contract.EncodeUpstream: contract.Schemas with no say":      whyOwn,

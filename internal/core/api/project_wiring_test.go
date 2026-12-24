@@ -28,16 +28,12 @@ func markedLine(argv []string) (string, error) { return "line<" + strings.Join(a
 
 const rulesSays = "the pre-commit hook too, above check's line so that check's result is the hook's, if you want the rules of the staged files printed: it ends 0, and check does not ask for it"
 
-// hookSays is what a hook line's place adds: check ends 0 on findings, so a
-// hook that runs it as printed stops nothing.
-const hookSays = ", where check lists the findings and ends 0: name with --fail-on the kinds to stop on"
-
 func wiringWorld(t *testing.T) (*porttest.World, model.Root) {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	// a .gitignore of the project's own beside the state file, so the ignore
-	// line is the person's to write
-	root := w.Seed("proj", map[string]string{".gragas/.gitignore": "cache/\n"})
+	// a .gitignore of the project's own beside the state file, which names the
+	// runs alone, so the state file's line is the person's to write
+	root := w.Seed("proj", map[string]string{".gragas/.gitignore": "cache/\nruns/\n"})
 	st := w.PluginsOf()
 	st.Install(string(root), model.PluginRef{Name: "eslint", Version: "1.0.0"}, wiringPlugin("eslint", &plugin.Wiring{
 		Import:  &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormList, Target: "{build}/eslint.json"},
@@ -65,9 +61,9 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 		{Kind: model.WiringImport, Tool: "eslint", Text: "<the release's package>/eslint.json", Where: "the config of eslint at /extends, as a list"},
 		{Kind: model.WiringInstall, Tool: "eslint", Text: "line<npm install --save-dev eslint>", Where: "a shell, run once, to get eslint"},
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<git -c core.quotePath=false diff --cached --name-only --relative --diff-filter=ACMR> | line<gragas query rules-for-files --files-from - --hook>", Where: rulesSays, Optional: true},
-		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<gragas check>", Where: "the pre-commit hook" + hookSays},
-		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: "line<gragas check>", Where: "the pre-push hook" + hookSays},
-		{Kind: model.WiringCI, Text: "line<gragas check --fail-on " + string(model.GateUpgradeOwed) + " --fail-on " + string(model.GateInstalledFileDiffers) + ">", Where: "one step of your CI, after the install"},
+		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<gragas check>", Where: "the pre-commit hook"},
+		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: "line<gragas check>", Where: "the pre-push hook"},
+		{Kind: model.WiringCI, Text: "line<gragas check>", Where: "one step of your CI, after the install"},
 		{Kind: model.WiringPointer, Text: coreapi.PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
 		{Kind: model.WiringIgnore, Text: ".gragas/state.json", Where: ".gitignore"},
 	}

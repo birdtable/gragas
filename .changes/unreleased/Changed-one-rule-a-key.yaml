@@ -1,0 +1,3 @@
+kind: Changed
+body: "check and every load of a rulebook: two active or trial rules bound to one key that gragas computes are refused, both named; before, check reported that key under the later rule alone. Bind the key on one of them."
+time: 2026-12-24T01:55:00Z

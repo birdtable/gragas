@@ -154,6 +154,9 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk rulePlanne
 	if plan.Notice != "" {
 		s.warn("%s", plan.Notice)
 	}
+	for _, line := range plan.Notes {
+		s.say(line)
+	}
 	for _, line := range plan.Shown {
 		s.say(line)
 	}

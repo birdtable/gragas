@@ -1,9 +1,12 @@
 // Package proof is the proof context (domain 4): the proof grid, the result of
 // each binding under each tool version, as the engine holds it. It reads the
 // grid's file through the Tree port and hands the standing derivation the
-// truth of each binding. It decodes nothing itself: the grid document's bytes
-// are read and written by the contract context, and arrive here as a decoder
-// argument, since no context imports another (arch.ports.8).
+// truth of each binding. It decodes nothing of the grid itself: the grid
+// document's bytes are read and written by the contract context, and arrive
+// here as a decoder argument, since no context imports another (arch.ports.8).
+// It also reads the recorded runs of a project through the Tree port, and one
+// run and its record from bytes the caller hands in, and judges a record
+// against what the caller says of the project.
 package proof
 
 import (
@@ -159,7 +162,8 @@ func Named(book model.Book, cells []model.Cell) []model.Cell {
 // runs no tool, and the tested set asks nothing of it. A book with no tested
 // set has its versions taken as the cells name them. A binding with neither
 // is not in the grid, and reads as not run. A cell for a binding the book no
-// longer holds matches none, and changes nothing.
+// longer holds matches none, and changes nothing. A binding that gragas
+// computes is run on no pair: it is never proven, whatever cell names it.
 func Truths(book model.Book, cells []model.Cell) model.Grid {
 	byText := index(cells)
 	grid := model.Grid{}
@@ -181,7 +185,7 @@ func Truths(book model.Book, cells []model.Cell) model.Grid {
 			for range got.Missing {
 				results = append(results, model.TruthNotRun)
 			}
-			if got.OutsideTested {
+			if got.OutsideTested || got.Computed {
 				results = append(results, model.TruthNotRun)
 			}
 			grid[ref] = reduce(results)
@@ -197,10 +201,15 @@ func Truths(book model.Book, cells []model.Cell) model.Grid {
 //
 // OutsideTested is a book whose tested set names no version of the binding's
 // tool: the binding reads not run, because its tool is not in the tested set.
+//
+// Computed is a binding whose answer gragas computes, where the tested set
+// names gragas or a cell names the binding: no pair of it is run, so it is
+// asked for no cell, and it reads not run.
 type Behind struct {
 	Cells         []model.Cell
 	Missing       []string
 	OutsideTested bool
+	Computed      bool
 }
 
 // Behinds is what the grid holds of each binding of the book that Truths
@@ -232,6 +241,9 @@ func index(cells []model.Cell) map[string][]model.Cell {
 // when it holds nothing: no cell, and no tested version missing.
 func behind(book model.Book, byText map[string][]model.Cell, r model.Rule, b model.Binding) (Behind, bool) {
 	got := Behind{Cells: byText[BindingText(b.Ref(r.ID))]}
+	if computed(b) {
+		return behindComputed(book.Identity.Tested, len(got.Cells) > 0)
+	}
 	if b.Rung < model.MaxRung && book.Identity.Tested.NamesTools() {
 		got.OutsideTested = !slices.ContainsFunc(book.Identity.Tested.Tools, func(v model.Version) bool { return v.Name == b.Tool })
 		for _, v := range book.Identity.Tested.Tools {

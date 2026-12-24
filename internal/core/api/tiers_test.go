@@ -27,6 +27,7 @@ func embedded(t *testing.T) *porttest.World {
 		coreapi.TiersFile:        "../../host/assets/audit/tiers.yaml",
 		coreapi.SystemsTableFile: "../../host/assets/audit/systems.yaml",
 		coreapi.ReadersFile:      "../../host/assets/audit/readers.yaml",
+		coreapi.CIWordsFile:      "../../host/assets/" + coreapi.CIWordsFile,
 	} {
 		b, err := os.ReadFile(path)
 		if err != nil {
@@ -53,7 +54,7 @@ func tiersOf(t *testing.T, fixture, exemptions string) coreapi.Conformance {
 	if exemptions != "" {
 		dir = withExemptions{dir, exemptions}
 	}
-	return coreapi.TierContract(dir, rd.Rows, tt, "2026-11-15")
+	return coreapi.TierContract(dir, rd, tt, "2026-11-15")
 }
 
 // withExemptions is a repository with a gate/exemptions.yaml laid over it.
@@ -308,7 +309,7 @@ func TestTheTaskfileIsTheOneGoTaskRuns(t *testing.T) {
 		for n, d := range c.files {
 			repo[n] = &fstest.MapFile{Data: d}
 		}
-		r := coreapi.TierContract(repo, rd.Rows, tt, "2026-11-15")
+		r := coreapi.TierContract(repo, rd, tt, "2026-11-15")
 		if got := len(r.Findings) == 0; got != c.clean {
 			t.Errorf("%s: findings = %v, want clean %v", c.name, findingLines(r), c.clean)
 		}
@@ -341,7 +342,7 @@ func TestSetNoexecAtAnyLevelIsAFindingAndAMemberUnderItHoldsNothing(t *testing.T
 		{"pipefail", strings.Replace(text, vet, "{cmd: go vet ./..., set: [pipefail], timeout: 5m}", 1), ""},
 	} {
 		repo := fstest.MapFS{"go.mod": {Data: []byte("module example.org/p\n")}, "Taskfile.yml": {Data: []byte(c.file)}, "hooks/pre-push": {Data: []byte("task pre-push\n")}, ".gragas/systems": {Data: []byte("linux/amd64 darwin/arm64\n")}}
-		got := findingLines(coreapi.TierContract(repo, rd.Rows, tt, "2026-11-15"))
+		got := findingLines(coreapi.TierContract(repo, rd, tt, "2026-11-15"))
 		if c.finding == "" {
 			if len(got) != 0 {
 				t.Errorf("%s: findings = %v, want none", c.name, got)
@@ -368,7 +369,7 @@ func tiersOfFiles(t *testing.T, files map[string]string) []string {
 	for n, d := range files {
 		repo[n] = &fstest.MapFile{Data: []byte(d)}
 	}
-	return findingLines(coreapi.TierContract(repo, rd.Rows, tt, "2026-11-15"))
+	return findingLines(coreapi.TierContract(repo, rd, tt, "2026-11-15"))
 }
 
 const poolHead = `version: '3'
@@ -659,7 +660,7 @@ func TestThePlatformOnlyRowOfTheTableIsWhatExcusesATaskDeclaredForOneSystem(t *t
 			t.Fatalf("the table is refused: %q %q", tt.Refused, rd.Refused)
 		}
 		repo := fstest.MapFS{"go.mod": {Data: []byte("module example.org/p\n")}, "Taskfile.yml": {Data: []byte(task)}, "hooks/pre-push": {Data: []byte("task pre-push\n")}, ".gragas/systems": {Data: []byte("linux/amd64 darwin/arm64\n")}}
-		return slices.ContainsFunc(findingLines(coreapi.TierContract(repo, rd.Rows, tt, "2026-11-15")), func(l string) bool { return strings.Contains(l, "platforms") })
+		return slices.ContainsFunc(findingLines(coreapi.TierContract(repo, rd, tt, "2026-11-15")), func(l string) bool { return strings.Contains(l, "platforms") })
 	}
 	for name, c := range map[string]struct {
 		table string

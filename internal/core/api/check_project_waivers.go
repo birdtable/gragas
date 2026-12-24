@@ -16,9 +16,8 @@ import (
 // traced to it. A closed waiver is a record, never a finding. Each finding
 // names the waiver's id and rule, never its path (16.8). With no date, the
 // expiry of an active waiver is not judged, and a row says so; it names no
-// tool, so the check still ends done. A waiver is recorded, never refused:
-// these are findings, and the run ends on one only when --fail-on names its
-// kind.
+// tool and ends no run. A waiver is recorded, never refused: these are
+// findings, and each fails the check (S40).
 func waiverChecks(l project.Loaded, name, today string, out model.ProjectCheck) model.ProjectCheck {
 	if name == "" {
 		return out

@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas check` judges the recorded runs of a project: a command of the project does the run and writes what happened below `.gragas/runs/`, and `recorded` on the rule's row of `.gragas/checks.json` asks for it. `check` starts no program for this. This part may still change in a later version.
+time: 2026-12-24T03:30:36Z

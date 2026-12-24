@@ -506,6 +506,26 @@ type Lock interface {
 // repository holds it, never followed. No link is an empty map, and a rev
 // that does not exist is an error matching ErrNoRev. It is a capability as
 // Bases is: the names check asks it of a repository with a tracked link.
+//
+// Every History of this module also answers Excluded(ctx context.Context,
+// root model.Root, folder string, patterns []byte, fold bool) ([]string,
+// error): the
+// files of the index below folder, "" for the root, that patterns leave out,
+// matched as git matches an ignore file that stands in folder, letters of
+// either case alike with fold and by exact case without it. Paths are from the root, sorted, a symbolic link among
+// them and no submodule; no other ignore file has a say, and nothing is
+// written to the repository. None left out is an empty list. A capability as
+// Bases is: check asks it of a project whose tool reads ignore files.
+//
+// Every History of this module also answers HeadTree(ctx context.Context,
+// root model.Root) (model.HeadTree, error): the commit and the tree of HEAD,
+// how many changes of tracked files stand beside it, and the untracked files
+// git does not ignore. A root below the top of its repository, a HEAD that
+// names no commit or that moves while it is read, and a filter the
+// repository's own configuration defines are errors, and nothing is answered
+// with one. No program the repository names runs and nothing is written. It
+// is a capability as Bases is: a recorded run is held to the tree it answers,
+// and no such run is judged without it.
 type History interface {
 	// Base answers the full object name of the merge base of revs a and b.
 	// Histories with no common commit, or with more than one merge base, are

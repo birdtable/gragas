@@ -67,7 +67,7 @@ func toolsRecordWorld(t *testing.T, state string, index map[string]string, tools
 	a := tracked(t, pw, l, index)
 	ports := w.Ports()
 	ports.Sandbox = &scriptedSandbox{level: model.Isolated}
-	a.Readers = coreapi.Readers{Rows: readers}
+	a.Readers = coreapi.Readers{Words: coreapi.ShippedWords(), Rows: readers}
 	a.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
 		Root: root, Command: "check", Engine: "v0.0.0-test"}
 	a.Files = coreapi.ProjectNames{State: stateFile}

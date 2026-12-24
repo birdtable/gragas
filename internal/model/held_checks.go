@@ -22,9 +22,11 @@ type UncalledScript struct {
 // HeldCheck is one such check of one rule. A rule may have several.
 type HeldCheck struct {
 	// Command is what the project runs, word for word as it is wired.
-	Command string    `json:"command"`
-	Rule    string    `json:"rule"`
-	Wired   HeldWired `json:"wired"`
+	Command string `json:"command"`
+	// Recorded asks for a recorded run of Command; nil asks for none.
+	Recorded *HeldRecorded `json:"recorded,omitzero"`
+	Rule     string        `json:"rule"`
+	Wired    HeldWired     `json:"wired"`
 }
 
 // HeldWired is the place that runs a command.
@@ -59,6 +61,9 @@ type HeldRow struct {
 	Name    string    `json:"name,omitempty"`
 	State   HeldState `json:"state"`
 	Why     string    `json:"why,omitempty"`
+	// WordAlone is a wired entry of a rule that a recorded run shows, where the
+	// entry asks for no run: the project's word alone holds the rule.
+	WordAlone bool `json:"word_alone,omitzero"`
 }
 
 // HeldByOwnCheck is HeldByOwnCheck of the check's rows.

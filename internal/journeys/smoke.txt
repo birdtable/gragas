@@ -33,3 +33,4 @@ upgrade TestAnUpgradeIsPlannedAndWritesNothingInTheProject
 waive TestAWaiverIsPlannedThenRecordedOnceEvenForAMustRule
 baseline TestABaselineIsRecordedThenOnlyShrinks
 rule TestTheRuleCommandGoldens
+bind TestTheBindGoldens

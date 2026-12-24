@@ -50,6 +50,8 @@ func places() ddl.Table {
 			oneOf("shape", "what the project gives: a list of paths, named groups of paths, or words", "paths", "sets", "words"),
 			required("line", "what the project is asked for, in one line"),
 			{Name: "example", Type: ddl.JSON, Nullable: true, Comment: "values in the place's own shape that a prove run fills it with; never offered to a project"},
+			{Name: "exempts", Type: ddl.Bool, Nullable: true, Comment: "true where the rule does not hold in the place; missing otherwise"},
+			{Name: "one", Type: ddl.Bool, Nullable: true, Comment: "true where the project names exactly one thing; missing otherwise"},
 		},
 		PrimaryKey: []string{"place_id"},
 	}

@@ -51,14 +51,18 @@ the rung 0 bindings of the rulebook the pin names (every
 other rule bound to a tool holds only where the project
 runs the tool with the files gragas placed, their rules
 left on), its tier contract and its exemptions. It ends
-done with the findings listed;
---fail-on names the kinds of finding that end it on
-findings; installed-file-differs takes
-placed-file-out-of-date in. A setting of a tool's config
-that differs from the rulebook's in no known direction is
-not-judged, not a weaker one. A tool with bindings that could not be asked
-ends it not ready. --sarif writes every finding, whatever
---fail-on names, as one SARIF document.`
+findings, exit 1, on: a must rule in force that is switched
+off, weaker, not judged, or whose linter entry is missing;
+a placed file that is missing or edited; a pin moved without
+a lock; a waiver or a left-out folder past its day or without
+its reason; the CI line taken out since the merge base or
+missing from a CI it reads; and, in CI, no merge base. It
+lists and does not fail on: should and may rules, rules on
+trial, a stricter setting, a tool version outside the tested
+set, a newer rulebook release and a missing hook line. What
+was not judged has its own number. A waiver clears its rule.
+A tool with bindings that could not be asked ends it not
+ready. --sarif writes every finding as one SARIF document.`
 
 // elsewhereLong is what the help says of any other folder, and the examples.
 const elsewhereLong = `
@@ -67,8 +71,7 @@ Anywhere else it is refused: there is nothing to check.
 It writes nothing.
 
   gragas check
-  gragas check --json
-  gragas check --fail-on <kind>`
+  gragas check --json`
 
 // noBook is what a refused run says beside the reason.
 const noBook = ". check reads a rulebook, or a project below a .gragas/pin.json"
@@ -100,23 +103,19 @@ func New(s kit.Session) *cobra.Command {
 			if ran, err := inProject(cmd, s); ran {
 				return err
 			}
-			kinds, ferr := failOnOf(cmd)
-			if ferr != nil {
-				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: ferr.Error()}))
-			}
 			r, ref, err := s.CheckRulebook(cmd.Context())
 			if errors.Is(err, coreapi.ErrNoBook) || errors.Is(err, coreapi.ErrTwoBooks) {
 				return s.Exit(s.End(kit.Ending{Word: model.Refused, What: err.Error() + noBook, Next: "gragas init"}))
 			}
-			return s.Exit(run(s, kinds, r, ref, err))
+			return s.Exit(run(s, r, ref, err))
 		},
 	}
-	c.Flags().StringSlice(failOnFlag, nil, "end on findings when one is of this kind, below a pin or, for an exported file or a cited rule, in a rulebook ("+kindList()+"; "+string(model.GateCitedRuleMissing)+" reads only code spans of a concern the book has, so a clean run does not say every citation is right)")
+	c.Flags().String(runPointFlag, "", kit.RunPointUsage())
 	return c
 }
 
 // run ends check in a rulebook on what the core found.
-func run(s kit.Session, failOn []model.GateKind, r model.RulebookCheck, ref *model.Refusal, err error) int {
+func run(s kit.Session, r model.RulebookCheck, ref *model.Refusal, err error) int {
 	switch {
 	case err != nil:
 		return notReady(s, err)
@@ -124,9 +123,6 @@ func run(s kit.Session, failOn []model.GateKind, r model.RulebookCheck, ref *mod
 		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Steps: ref.Steps()})
 	}
 	word := r.Word()
-	if word == model.Done && r.FailOn(failOn) {
-		word = model.Findings
-	}
 	if s.JSON() {
 		s.Document(coreapi.CheckDoc(r, Limit))
 		return s.End(kit.Ending{Word: word, What: said(r)}) // draws nothing under --json
@@ -162,12 +158,12 @@ func inProject(cmd *cobra.Command, s kit.Session) (bool, error) {
 	if !pinned {
 		return false, nil
 	}
-	kinds, err := failOnOf(cmd)
+	at, err := runPointOf(cmd)
 	if err != nil {
 		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: err.Error()})) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 	}
-	p, ref, err := s.CheckProject(ctx)
-	return true, s.Exit(runProject(s, kinds, p, ref, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+	p, ref, err := s.CheckProject(ctx, at)
+	return true, s.Exit(runProject(s, p, ref, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 }
 
 // failed ends the run on a working folder that could not be asked.

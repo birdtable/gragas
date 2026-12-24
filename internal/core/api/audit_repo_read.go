@@ -94,7 +94,7 @@ func (a RepoAudit) readTracked(tracked []audit.Tracked) (takes []take, skipped [
 // formsAlone says the counts read p for a tool's ignore comments and nothing
 // else, which they do line by line, so no size keeps p from them.
 func (a RepoAudit) formsAlone(p string) bool {
-	return !strings.HasSuffix(p, ".go") && a.counted(p) && !slices.ContainsFunc(a.Counting, func(c Counting) bool {
+	return !strings.HasSuffix(p, ".go") && a.counted(p) && !a.ignoreFile(p) && !slices.ContainsFunc(a.Counting, func(c Counting) bool {
 		return slices.Contains(c.Configs, path.Base(p))
 	})
 }

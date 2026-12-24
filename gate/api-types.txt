@@ -4,6 +4,9 @@
 # that names each new type, with its reason on the line above it. Review holds
 # the ruling and the reason: no test reads the merge base or asks for one.
 AuditPlugins
+# BindAsk: who asks for a bind, where, and how the tool is asked for its
+# entry, handed whole to Bind.
+BindAsk
 BookReport
 BundleAsk
 BundleWords
@@ -28,6 +31,12 @@ Counting
 CoverageDoc
 CoverageLists
 Damaged
+# DocFinding: a finding as check's document holds it, with whether it ends
+# the check or is only listed (S40).
+DocFinding
+# EntriesOfBinding: what the tool's plugin says the tool reads from a config
+# that holds one binding, the function BindAsk carries.
+EntriesOfBinding
 Error
 ExplainAsk
 ExplainDoc
@@ -53,6 +62,9 @@ OwnerFile
 OwnerFolder
 OwnerInputs
 ParentError
+# PlacesAsk: what init --places asks, where the pinned project is and what it
+# names, handed whole to PlacesProject.
+PlacesAsk
 PluginAddAsk
 PluginContract
 PluginRecordAsk

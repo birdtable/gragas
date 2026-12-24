@@ -23,10 +23,10 @@ import (
 // answer byte for byte the same, a project that cannot be read never ends
 // done, and it starts no linter. Each runs the repository project of
 // check_repo_test.go with a name of the list planted, so every run has a
-// finding to say and ends 1 under --fail-on names.
+// finding to say and ends 1.
 
 // promiseArgs is the check each promise runs.
-func promiseArgs() []string { return []string{"check", "--fail-on", "names"} }
+func promiseArgs() []string { return []string{"check"} }
 
 // promiseProject is repoProject with the names check's finding planted.
 func promiseProject(t *testing.T) (dir string, env map[string]string) {

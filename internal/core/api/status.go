@@ -138,6 +138,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 		in = withdrawnFor(ctx, p, l, in, ask, names)
 	}
 	out := project.Status(in)
+	out.NotChecked = append(out.NotChecked, placesSaid(rep.Book, l.Pin.Places, out.Groups)...)
 	asked := ProjectAsk{Files: ask.Files, Readers: ask.Readers, Tiers: ask.Tiers, OpenHistory: ask.OpenHistory, NamesFile: ask.NamesFile}
 	if out.ProjectChecks, err = heldIn(ctx, p, l, asked, rep.Book); err != nil {
 		return none, err

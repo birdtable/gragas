@@ -61,7 +61,7 @@ func repoProject(t *testing.T) (dir string, env map[string]string) {
 	return dir, env
 }
 
-// repoCases is, for each of the three checks, the kind --fail-on names and
+// repoCases is, for each of the three checks, the kind of its finding and
 // the one change past the base that the check finds: a name of the list in a
 // tracked text, a symbolic link in the index, and a directive the merge base
 // does not have.
@@ -100,37 +100,38 @@ func repoCases() []struct {
 
 // TestCheckBelowAPinListsTheThreeRepositoryChecks: the built binary, in a
 // project whose pinned part binds the names, the tracked files and the counts,
-// lists a finding of each under its kind, ends done with the findings listed,
-// and ends 1 when --fail-on names the kind; --json holds the same findings as
-// entries of the one findings list. A project with none of the three wrong
-// ends done under each --fail-on, with no finding.
+// lists a finding of each under its kind, ends 1 for a name or a tracked file
+// and done for a count; --json holds the same findings as entries of the one
+// findings list. A project with none of the three wrong ends done, with no
+// finding.
 // Risk: a check wired to nothing, which passes a name, a link or a directive.
 func TestCheckBelowAPinListsTheThreeRepositoryChecks(t *testing.T) {
 	t.Parallel()
 	clean, env := repoProject(t)
+	if r := run(t, clean, env, "check"); r.code != 0 || !strings.Contains(r.stdout, "0 findings") {
+		t.Errorf("the control: exit %d, want done with no finding\n%s%s", r.code, r.stdout, r.stderr)
+	}
 	for _, c := range repoCases() {
-		if r := run(t, clean, env, "check", "--fail-on", c.kind); r.code != 0 || !strings.Contains(r.stdout, "0 findings") {
-			t.Errorf("the control, --fail-on %s: exit %d, want done with no finding\n%s%s", c.kind, r.code, r.stdout, r.stderr)
-		}
 		dir, env := repoProject(t)
 		c.plant(t, dir, env)
-		if r := run(t, dir, env, "check"); r.code != 0 || !strings.Contains(r.stdout, c.kind) || !strings.Contains(r.stdout, "1 finding") {
-			t.Errorf("%s with no --fail-on: exit %d, want done with the finding listed\n%s%s", c.kind, r.code, r.stdout, r.stderr)
+		code := 1
+		if c.kind == "counts" {
+			code = 0
 		}
-		r := run(t, dir, env, "check", "--fail-on", c.kind)
-		if r.code != 1 || !strings.Contains(r.stdout, c.kind) || strings.Contains(r.stdout+r.stderr, "zorbquux") {
-			t.Errorf("--fail-on %s: exit %d, want 1 with the finding listed and no name said\n%s%s", c.kind, r.code, r.stdout, r.stderr)
+		r := run(t, dir, env, "check")
+		if r.code != code || !strings.Contains(r.stdout, c.kind) || !strings.Contains(r.stdout, "1 finding") || strings.Contains(r.stdout+r.stderr, "zorbquux") {
+			t.Errorf("%s: exit %d, want %d with the finding listed and no name said\n%s%s", c.kind, r.code, code, r.stdout, r.stderr)
 		}
 		doc := run(t, dir, env, "check", "--json")
-		if doc.code != 0 || !strings.Contains(doc.stdout, `"kind": "`+c.kind+`"`) || strings.Contains(doc.stdout+doc.stderr, "zorbquux") {
-			t.Errorf("%s --json: exit %d, want a done document with a finding of the kind and no name\n%s%s", c.kind, doc.code, doc.stdout, doc.stderr)
+		if doc.code != code || !strings.Contains(doc.stdout, `"kind": "`+c.kind+`"`) || strings.Contains(doc.stdout+doc.stderr, "zorbquux") {
+			t.Errorf("%s --json: exit %d, want %d with a finding of the kind and no name\n%s%s", c.kind, doc.code, code, doc.stdout, doc.stderr)
 		}
 	}
 }
 
 // TestTheRepositoryCheckScreensAreGoldens: each of the three checks below a
-// pin, with its finding under --fail-on at 80, 60 and 40 columns and without
-// one at 80: twelve screens, each against a golden written only with -update
+// pin, with its finding at 80, 60 and 40 columns and without one at 80:
+// twelve screens, each against a golden written only with -update
 // by a person who reads the diff (cli.look.6). Risk: a finding whose place or
 // rule wraps badly or drifts unseen, or a name printed by the check for names.
 func TestTheRepositoryCheckScreensAreGoldens(t *testing.T) {
@@ -147,9 +148,8 @@ func TestTheRepositoryCheckScreensAreGoldens(t *testing.T) {
 					c.plant(t, dir, env)
 				}
 				env["COLUMNS"] = s.cols
-				args := []string{"check", "--fail-on", c.kind}
-				r := run(t, dir, env, args...)
-				got := fmt.Sprintf("$ gragas %s\n--- stdout\n%s--- stderr\n%s", strings.Join(args, " "), r.stdout, r.stderr)
+				r := run(t, dir, env, "check")
+				got := fmt.Sprintf("$ gragas check\n--- stdout\n%s--- stderr\n%s", r.stdout, r.stderr)
 				uitest.Golden(t, "project-"+c.kind+"-"+s.name, scrub(got, dir))
 			})
 		}

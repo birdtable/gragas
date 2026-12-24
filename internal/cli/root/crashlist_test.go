@@ -199,8 +199,12 @@ func TestEveryWritingCommandIsOnTheCrashList(t *testing.T) {
 // whole under its own lock. fetch writes only the releases cache, outside
 // every root, placing a copy by one rename and holding it to its content hash.
 // release writes the release folder outside every root, file by file under
-// the releases folder's lock, and sums it against the plan.
-func outsideWriters() []string { return []string{"cache", "contract", "fetch", "plugin", "release"} }
+// the releases folder's lock, and sums it against the plan. bind writes through
+// the journalled path, but asks an approved plugin first, which no workload
+// seeds yet.
+func outsideWriters() []string {
+	return []string{"bind", "cache", "contract", "fetch", "plugin", "release"}
+}
 
 // scriptedWriters are the commands a scripted crash test covers: journal
 // recover is the roll-back the scripted kill inside the roll-back exercises.

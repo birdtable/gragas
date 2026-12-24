@@ -36,7 +36,7 @@ func TestADocsExportIsAcceptedEditedAndChecked(t *testing.T) {
 	commitAll(t, dir, env)
 	clean := func(what string) {
 		t.Helper()
-		r := run(t, dir, env, "check", "--fail-on", "rendering-edited,rendering-stale,rendering-missing")
+		r := run(t, dir, env, "check")
 		if r.code != 0 || strings.Contains(r.stdout, "rendering-") || strings.Contains(r.stdout, "not judged") {
 			t.Errorf("%s: exit %d\n%s%s", what, r.code, r.stdout, r.stderr)
 		}
@@ -47,8 +47,7 @@ func TestADocsExportIsAcceptedEditedAndChecked(t *testing.T) {
 	name, _, _ := strings.Cut(listed, `"`)
 	page := "pages/" + name
 	write(t, dir, page, read(t, dir, page)+"changed by hand\n")
-	ends(t, "check of an edited page", run(t, dir, env, "check"), 0, "rendering-edited")
-	ends(t, "check told to fail on it", run(t, dir, env, "check", "--fail-on", "rendering-edited"), 1, name)
+	ends(t, "check of an edited page", run(t, dir, env, "check"), 1, "rendering-edited", name)
 
 	ends(t, "the next export", run(t, dir, env, export...), 0, "done")
 	clean("check after the next export")

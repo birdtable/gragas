@@ -291,6 +291,79 @@
           "result": "fail"
         }
       ]
+    },
+    {
+      "name": "gragas computes it, and a cell names it",
+      "bindings": [
+        {
+          "tool": "gragas",
+          "entry": "tracked-files",
+          "rung": 0
+        }
+      ],
+      "cells": [
+        {
+          "version": "judging-7",
+          "rung": 0,
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "gragas computes it",
+      "bindings": [
+        {
+          "tool": "gragas",
+          "entry": "tracked-files",
+          "rung": 0
+        }
+      ],
+      "cells": []
+    },
+    {
+      "name": "a recorded run with its cell",
+      "bindings": [
+        {
+          "tool": "gragas",
+          "entry": "record-restore",
+          "rung": 0
+        }
+      ],
+      "cells": [
+        {
+          "version": "judging-7",
+          "rung": 0,
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "a recorded run with a cell of another way of judging",
+      "bindings": [
+        {
+          "tool": "gragas",
+          "entry": "record-restore",
+          "rung": 0
+        }
+      ],
+      "cells": [
+        {
+          "version": "judging-6",
+          "rung": 0,
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "a recorded run with no cell",
+      "bindings": [
+        {
+          "tool": "gragas",
+          "entry": "record-restore",
+          "rung": 0
+        }
+      ],
+      "cells": []
     }
   ],
   "sets": [
@@ -316,8 +389,30 @@
         "go.case.1 1",
         "go.case.11 1",
         "go.case.14 1",
+        "go.case.17 1",
+        "go.case.18 1",
         "go.case.4 1",
         "go.case.5 1",
+        "go.case.9 1"
+      ]
+    },
+    {
+      "name": "a tested set with gragas",
+      "tested": [
+        {
+          "name": "linter",
+          "version": "1"
+        },
+        {
+          "name": "gragas",
+          "version": "judging-7"
+        }
+      ],
+      "proven": [
+        "go.case.1 1",
+        "go.case.14 1",
+        "go.case.17 1",
+        "go.case.4 1",
         "go.case.9 1"
       ]
     }

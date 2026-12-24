@@ -38,37 +38,6 @@ func TestTheSelfCheckIsGreenOnlyOnACheckThatEndedDone(t *testing.T) {
 	})
 }
 
-// TestTheSelfCheckFailsOnEveryKindOfFinding: the check the member runs is
-// gragas --json check with --fail-on naming each kind model.ProjectKinds
-// lists, once, and nothing else. Risk: a kind left off the list, whose
-// findings end the check done and pass the full tier.
-func TestTheSelfCheckFailsOnEveryKindOfFinding(t *testing.T) {
-	t.Parallel()
-	for _, miss := range failOnMisses(selfCheckArgs()) {
-		t.Error(miss)
-	}
-	t.Run("a check that leaves a kind out is caught", func(t *testing.T) {
-		short := selfCheckArgs()
-		short = short[:len(short)-2]
-		if len(failOnMisses(short)) == 0 {
-			t.Error("a check with no --fail-on for the last kind passed")
-		}
-	})
-}
-
-// failOnMisses is each way args differs from gragas --json check followed by
-// --fail-on <kind> for each kind model.ProjectKinds lists, in its order.
-func failOnMisses(args []string) []string {
-	want := []string{"--json", "check"}
-	for _, k := range model.ProjectKinds() {
-		want = append(want, "--fail-on", string(k))
-	}
-	if strings.Join(args, "\x00") != strings.Join(want, "\x00") {
-		return []string{fmt.Sprintf("the check runs %q, want %q", args, want)}
-	}
-	return nil
-}
-
 // realDoc is the document gragas --json check writes for a run that ended on
 // word: a copy of what coreapi.ProjectDocOf writes (testdata/check, held to it
 // by a test in internal/core/api), so the reader is held to the real one.

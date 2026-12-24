@@ -41,7 +41,7 @@ rules:
         target: config
         key: wrapcheck
         value: true
-        options: {ignoreSigs: [".Errorf("], ignorePackageGlobs: ["example.com/*", null]}
+        options: {ignoreSigs: [".Errorf("], ignorePackageGlobs: ["example.com/*"]}
         severity: error
         rung: 1
         run_point: push
@@ -49,8 +49,6 @@ rules:
         pair: 1
         pair_path: pkg/a.go
         misses: An error that is only logged and then returned.
-        fills:
-          /ignorePackageGlobs/1: module-root
         tightens: std.errors.1
       - tool: golangci-lint
         target: config
@@ -74,6 +72,9 @@ rules:
         reason: A library returns the error and never asserts a type it was not given.
         rung: 1
         run_point: commit
+        options: {packages: [null]}
+        fills:
+          /packages/0: module-root
   - id: go.errors.3
     statement: Check an error before the value it came with.
     strength: must

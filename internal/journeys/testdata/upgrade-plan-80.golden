@@ -14,7 +14,7 @@ Consumer actions
   none is known: release 1.0.0 ships no changelog.json
 
 What is written where
-  .gragas/.gitignore: git does not take this machine's state file, state.json
+  .gragas/.gitignore: git takes neither state.json nor the folder runs/
   .gragas/.gitattributes: git checks out gragas's records with LF line ends
   .gragas/waivers.jsonl: 0 waivers re-keyed, and 1 redundant waiver kept and
   marked closed

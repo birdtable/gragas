@@ -17,10 +17,12 @@ import (
 //     no tool config holds (proposed or retired, with no active or trial rule
 //     binding the same tool and key), a cell not run with its reason (no pair aside), a cell whose
 //     rung is not the binding's, a version of the tested set with no cell, and
-//     a tested set that names no version of the binding's tool. These are the
-//     not runs Truths reads, each with what made it.
+//     a tested set that names no version of the binding's tool, and a binding
+//     that gragas computes. These are the not runs Truths reads, each with what
+//     made it.
 //   - No pair: a binding that names no pair or no pair path, or a cell not run
-//     for no pair; one finding a binding, never counted again as not run.
+//     for no pair; one finding a binding, never counted again as not run. A
+//     binding that gragas computes is asked for none.
 //   - Below governance: a cell that ran (pass or fail) of a binding that names
 //     checker code, whose reached level is below the governance's
 //     checker_proof. An empty reached level is below any requirement, never
@@ -145,7 +147,10 @@ func ofBinding(book model.Book, byText map[string][]model.Cell, stale map[model.
 		f.add(model.GateProofNotRun, "the tested set names no version of "+clip(f.say, b.Tool)+", so nothing it was proven on is tested",
 			"add the versions of "+clip(f.say, b.Tool)+" the rulebook is tested on to the tested set, then prove the binding")
 	}
-	if noPair && tool.asked {
+	if got.Computed {
+		f.add(model.GateProofNotRun, "gragas computes it, no pair is run", "leave it: no example pair proves what gragas computes")
+	}
+	if noPair && tool.asked && !computed(b) {
 		f.add(model.GateProofNoPair, "it has no example pair to be proven on",
 			"add a pair under "+PairsDir+"/"+clip(f.say, string(r.ID))+"/<n>/ and name it, with its pair_path, in the binding")
 	}

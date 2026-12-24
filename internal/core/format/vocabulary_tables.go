@@ -13,6 +13,7 @@ import (
 // The queries that answer what a tag can be, each in the order its rows are
 // read.
 const (
+	placesQuery     = `SELECT place_id, shape, line, CAST(example AS VARCHAR) AS example, CAST(exempts AS VARCHAR) AS exempts, CAST("one" AS VARCHAR) AS "one" FROM places ORDER BY place_id`
 	dimensionsQuery = `SELECT dimension_id, description, when_missing FROM dimensions ORDER BY dimension_id`
 	valuesQuery     = `SELECT tag_id, dimension_id, description, name FROM tags ORDER BY position NULLS LAST, tag_id`
 	impliesQuery    = `SELECT tag_id, related_tag_id FROM tag_relations ORDER BY tag_id, related_tag_id`
@@ -88,8 +89,25 @@ func readVocabulary(ctx context.Context, rb port.Rulebook) (model.Vocabulary, er
 		}
 		v.Tags[i].Implies = append(v.Tags[i].Implies, r[1])
 	}
-	v.RuleFileDimensions, err = readRuleFileDimensions(ctx, rb)
+	if v.RuleFileDimensions, err = readRuleFileDimensions(ctx, rb); err != nil {
+		return v, err
+	}
+	v.Places, err = readPlaces(ctx, rb)
 	return v, err
+}
+
+func readPlaces(ctx context.Context, rb port.Rulebook) ([]model.Place, error) {
+	rows, err := ask(ctx, rb, "places", placesQuery, "place_id", "shape", "line", "example", "exempts", "one")
+	if err != nil {
+		return nil, err
+	}
+	var out []model.Place
+	for _, r := range rows {
+		// the tables hold a truth as a number or as a word, by their dialect
+		truth := func(cell string) bool { return cell == "true" || cell == "1" }
+		out = append(out, model.Place{ID: r[0], Shape: r[1], Line: r[2], Example: r[3], Exempts: truth(r[4]), One: truth(r[5])})
+	}
+	return out, nil
 }
 
 func readRuleFileDimensions(ctx context.Context, rb port.Rulebook) ([]string, error) {

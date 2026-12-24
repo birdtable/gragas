@@ -120,11 +120,38 @@ func TestCheckProjectEndsOnTheProjectsOwnWords(t *testing.T) {
 		{"a source not there", "/w/repo", map[string]map[string]string{"/w/repo": {pinFile: pinBody, ".git": gitFile}}, "book"},
 		{"no .git above the pin", "/w/sub", map[string]map[string]string{"/w": {pinFile: pinBody}, "/w/sub": {"a.txt": "a\n"}}, "no .git"},
 	} {
-		_, ref, err := joined(t, c.folder, c.roots).CheckProject(t.Context())
+		_, ref, err := joined(t, c.folder, c.roots).CheckProject(t.Context(), "")
 		if ref != nil || !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: CheckProject = %v, %v; want ErrNotReady naming %q", c.name, ref, err, c.says)
 		}
 	}
+}
+
+// TestCheckProjectStopsWhereTheFolderDoesNotOpenAgain: the check opens the
+// working folder twice, and where the second time fails it judges nothing.
+// Risk: a check that goes on with no plugin and says so in a row alone.
+func TestCheckProjectStopsWhereTheFolderDoesNotOpenAgain(t *testing.T) {
+	t.Parallel()
+	k := joined(t, "/w/repo", map[string]map[string]string{"/w/repo": {pinFile: pinBody, ".git": gitFile}})
+	k.s.p.World.Tree = &opensOnce{Tree: k.s.p.World.Tree}
+	got, ref, err := k.CheckProject(t.Context(), "")
+	if ref != nil || err == nil || errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "the working folder could not be opened") || len(got.Findings)+len(got.NotChecked) != 0 {
+		t.Errorf("CheckProject = %+v, %v, %v; want the folder not opened and nothing judged", got, ref, err)
+	}
+}
+
+// opensOnce is a Tree that opens one folder, once.
+type opensOnce struct {
+	port.Tree
+	opened bool
+}
+
+func (o *opensOnce) Open(dir string) (model.Root, error) {
+	if o.opened {
+		return "", errors.New("cannot be opened")
+	}
+	o.opened = true
+	return o.Tree.Open(dir)
 }
 
 // TestTheCheckIsHandedTheWorldsPluginsAndTheFoldersRoot (step 8):

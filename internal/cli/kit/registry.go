@@ -126,7 +126,7 @@ func Refused() []string { return []string{"get", "make", "destroy"} }
 // reviewed line here.
 func BaseVerbs() []string {
 	return []string{
-		"add", "agents", "approve", "archive", "baseline", "cache", "changelog", "check",
+		"add", "agents", "approve", "archive", "baseline", "bind", "cache", "changelog", "check",
 		"clear", "confirm", "conflicts", "coverage", "demote", "diff", "docs", "edit", "exclude", "explain",
 		"explorer", "fetch", "fields", "find", "fixture", "gen", "handbook", "health", "help",
 		"import", "include", "index", "init", "journal", "list", "migrate", "new", "preset", "promote",

@@ -110,6 +110,12 @@ func validated(ctx context.Context, p port.Ports, root model.Root, namesFile str
 	// were read
 	rep.Findings = append(append(rep.Findings, unknown...), refused...)
 	findings := rep.Findings
+	if judges := unknownJudges(rep.Book); len(judges) > 0 {
+		for i, f := range judges {
+			judges[i].Entity, judges[i].Msg = textSaid(rep.names, f.Entity), textSaid(rep.names, f.Msg)
+		}
+		findings = append(slices.Clone(findings), judges...)
+	}
 	var asWritten []model.StoreFile
 	if rep.tables {
 		// a folder the load refused for its listing has said why already

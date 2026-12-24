@@ -105,28 +105,23 @@ func TestCheckFindsWhatAWaiverSaysOfItself(t *testing.T) {
 		if kinds := waiverKinds(got); !slices.Equal(kinds, c.want) {
 			t.Errorf("%s: waiver findings %q, want %q", c.name, kinds, c.want)
 		}
-		if got.Word() != model.Done {
-			t.Errorf("%s: the check ends %q, want done: %+v", c.name, got.Word(), got.NotChecked)
+		if word := endsOn(c.want); got.Word() != word {
+			t.Errorf("%s: the check ends %q, want %q: %+v", c.name, got.Word(), word, got.NotChecked)
 		}
 	}
 }
 
-// TestAnExpiredWaiverEndsTheRunOnlyWhenFailOnNamesIt: an expired waiver is a
-// finding, and the check still ends done; only a --fail-on that names its kind
-// makes it end the run, and one that names another kind leaves it done.
-// Planted failure: an expired waiver ends the run on its own, or --fail-on
-// expired-waiver passes it by.
-func TestAnExpiredWaiverEndsTheRunOnlyWhenFailOnNamesIt(t *testing.T) {
+// TestAnExpiredWaiverFailsTheCheck: an expired waiver is a finding the check
+// ends on. Planted failure: an expired waiver is listed and the check ends
+// done.
+func TestAnExpiredWaiverFailsTheCheck(t *testing.T) {
 	t.Parallel()
 	got := waivedCheck(t, "2026-11-22", waiverRow("w-1", "active", "2026-11-01", ""))
-	if got.Word() != model.Done || got.FailOn(nil) {
-		t.Fatalf("an expired waiver alone ends %q, failing %v; want done", got.Word(), got.FailOn(nil))
+	if got.Word() != model.Findings || !failsOn(got, []model.GateKind{model.GateExpiredWaiver}) {
+		t.Errorf("an expired waiver alone ends %q, want findings", got.Word())
 	}
-	if !got.FailOn([]model.GateKind{model.GateExpiredWaiver}) {
-		t.Error("--fail-on expired-waiver passes an expired waiver by")
-	}
-	if got.FailOn([]model.GateKind{model.GateOrphanedWaiver, model.GateWaiverSuppression}) {
-		t.Error("--fail-on of the other waiver kinds ends the run on an expired waiver")
+	if failsOn(got, []model.GateKind{model.GateOrphanedWaiver, model.GateWaiverSuppression}) {
+		t.Error("the run ends on another waiver kind than the expired one")
 	}
 	if f := ofKind(got, model.GateExpiredWaiver); len(f) != 1 || !strings.Contains(f[0].Msg, "go.errors.1") || !strings.Contains(f[0].Msg, "2026-11-01") {
 		t.Errorf("the finding %+v does not name the rule and the expiry", f)
@@ -150,8 +145,8 @@ func TestAWaiverExpiryWithNoDateIsARow(t *testing.T) {
 	if len(rows) != 1 || rows[0].Tool != "" || !strings.Contains(rows[0].Msg, "2 active waivers") {
 		t.Errorf("with no date: rows %+v, want one of the 2 active waivers naming no tool", got.NotChecked)
 	}
-	if got.Word() != model.Done {
-		t.Errorf("with no date the check ends %q, want done", got.Word())
+	if got.Word() != model.Findings {
+		t.Errorf("with no date the check ends %q, want findings on the expired one", got.Word())
 	}
 }
 

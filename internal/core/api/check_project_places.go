@@ -1,0 +1,288 @@
+package coreapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// waitingBinding is a binding left out for a place the project has not named.
+type waitingBinding struct{ rule, tool, key string }
+
+// placeFill fills the release's places with what the pin names, one tool at a
+// time, and keeps what waits.
+type placeFill struct {
+	// chain is the book's, set before complete, and unchained why it could not
+	// be had: nothing is then filled.
+	chain     model.Chain
+	unchained error
+	book      model.Book
+	places    map[string]link.Place
+	waits     map[waitingBinding]bool
+	rows      []model.NotChecked
+}
+
+// newPlaceFill holds what the pin names to the places of the book's release.
+func newPlaceFill(book model.Book, pinned map[string]any) (*placeFill, error) {
+	_, groups := examples(book.Vocabulary.Places)
+	places, err := link.Named(pinned, book.Vocabulary.Places, groups)
+	if err != nil {
+		return nil, fmt.Errorf("the pin's places: %w", err)
+	}
+	return &placeFill{book: book, places: places, waits: map[waitingBinding]bool{}}, nil
+}
+
+// examples are each declared place's example by its id, and each set's group
+// names as its example gives them. An example that cannot be read gives none.
+func examples(declared []model.Place) (values map[string]any, groups map[string][]string) {
+	values, groups = map[string]any{}, map[string][]string{}
+	for _, d := range declared {
+		example, err := ValueOf(d.Example)
+		if err != nil {
+			continue
+		}
+		values[d.ID] = example
+		if sets, ok := example.(map[string]any); ok && d.Shape == "sets" {
+			groups[d.ID] = slices.Sorted(maps.Keys(sets))
+		}
+	}
+	return values, groups
+}
+
+// entries are the tool's entries that the bindings stands picks stand behind
+// and chain does not withhold, as the release's preset picks them (gather): a
+// key at a target once, an active rule's binding before a trial rule's, and
+// whether any of them has a place.
+func (f *placeFill) entries(chain model.Chain, stands func(model.RuleID, model.Binding) bool) (out []link.Entry, placed bool) {
+	at := map[[2]string]int{}
+	for _, status := range []model.Status{model.Active, model.Trial} {
+		for _, rule := range f.book.Rules {
+			if rule.Status != status {
+				continue
+			}
+			for _, bd := range rule.Bindings {
+				if !stands(rule.ID, bd) || chain.Withholds(bd.Ref(rule.ID)) {
+					continue
+				}
+				placed = placed || bd.Fills != nil
+				out = stood(out, at, link.Bound{Rule: rule.ID, Binding: bd})
+			}
+		}
+	}
+	slices.SortStableFunc(out, func(a, b link.Entry) int {
+		if by := strings.Compare(a.Binding.Key, b.Binding.Key); by != 0 {
+			return by
+		}
+		return strings.Compare(string(a.Binding.Target), string(b.Binding.Target))
+	})
+	return out, placed
+}
+
+// standsFor is whether rule's binding bd is one of bs, an entry of the tool.
+func standsFor(rule model.RuleID, bd model.Binding, tool string, bs []audit.Binding) bool {
+	return bd.Tool == tool && bd.Rung < model.MaxRung && bd.Key != "" && slices.ContainsFunc(bs, func(b audit.Binding) bool {
+		return b.Rule == string(rule) && b.Tool == tool && b.Key == bd.Key
+	})
+}
+
+// complete merges the entries the places complete into the tool's release
+// preset, presets, so that the release's side of the comparison holds them. A
+// preset that cannot be completed is said in unlisted and not compared. A tool
+// that extends ships no file to merge into, and its presets are left.
+func (f *placeFill) complete(ctx context.Context, pl port.Plugin, bs []audit.Binding, presets map[string][]byte, unlisted map[string]string) {
+	if f == nil {
+		return
+	}
+	m := pl.Manifest()
+	entries, placed := f.entries(f.chain, func(rule model.RuleID, bd model.Binding) bool { return standsFor(rule, bd, m.Tool, bs) })
+	if !placed {
+		return
+	}
+	if m.Extends {
+		f.unheldExtending(m.Tool, entries)
+		return
+	}
+	if f.unchained != nil {
+		f.uncompared(m, presets, unlisted, f.unchained)
+		return
+	}
+	done, err := link.Complete(entries, f.places, slices.Contains(f.book.Identity.HandWrittenPresets, m.Tool), f.onTrial)
+	if err != nil {
+		f.uncompared(m, presets, unlisted, err)
+		return
+	}
+	for _, w := range done.Waits {
+		f.waits[waitingBinding{string(w.Rule), m.Tool, w.Key}] = true
+		f.tell(w.Rule, link.Filled{Waits: w.Places})
+	}
+	for _, e := range done.Everywhere {
+		f.tell(e.Rule, link.Filled{Everywhere: e.Places})
+	}
+	for _, e := range done.Omitted {
+		f.tell(e.Rule, link.Filled{Omitted: e.Places})
+	}
+	for _, e := range done.Lets {
+		f.tell(e.Rule, link.Filled{Lets: e.Places})
+	}
+	if len(done.Entries) == 0 {
+		return
+	}
+	text, err := completedPreset(ctx, pl, presets, done.Entries)
+	if err != nil {
+		f.uncompared(m, presets, unlisted, err)
+		return
+	}
+	presets[m.Merge.File] = []byte(text)
+}
+
+// tell says what the pin's places leave of one binding of rule.
+func (f *placeFill) tell(rule model.RuleID, filled link.Filled) {
+	if len(filled.Waits) > 0 {
+		f.say(string(rule) + " waits for " + strings.Join(filled.Waits, ", "))
+		return
+	}
+	for _, place := range filled.Omitted {
+		f.say(place + " isn't named: " + string(rule) + " isn't checked for it")
+	}
+	for _, place := range filled.Everywhere {
+		f.say(string(rule) + ": " + place + " isn't named: held everywhere")
+	}
+	for _, place := range filled.Lets {
+		f.say(string(rule) + ": not held in " + strings.Join(f.places[place].Values, ", ") + ", by the pin's " + place)
+	}
+}
+
+// placesSaid are the sentences on the places of the rules that apply, as
+// their bindings' fills and the pin's places give them. No plugin is opened.
+func placesSaid(book model.Book, pinned map[string]any, groups []model.StatusGroup) []string {
+	applies := map[model.RuleID]bool{}
+	for _, g := range groups {
+		for _, r := range g.Rules {
+			applies[r.ID] = true
+		}
+	}
+	return placesOfRules(book, pinned, applies)
+}
+
+// placesOfRules are placesSaid's sentences for the rules of applies.
+func placesOfRules(book model.Book, pinned map[string]any, applies map[model.RuleID]bool) []string {
+	f, err := newPlaceFill(book, pinned)
+	if err != nil {
+		return []string{"the places were not filled: " + err.Error()}
+	}
+	for _, rule := range book.Rules {
+		if !applies[rule.ID] {
+			continue
+		}
+		for _, bd := range rule.Bindings {
+			if bd.Fills == nil {
+				continue
+			}
+			filled, err := link.Fill(bd.Options, bd.Fills, f.places)
+			if err != nil {
+				f.say(string(rule.ID) + ": " + err.Error())
+				continue
+			}
+			f.tell(rule.ID, filled)
+		}
+	}
+	out := make([]string, len(f.rows))
+	for i, row := range f.rows {
+		out[i] = row.Msg
+	}
+	return out
+}
+
+// addPlaces says, of each rule the answer names, what the pin's places leave of
+// it: where it is not held, where it is held everywhere, and what it waits for.
+// A release that cannot be read is said, and the answer stands without them.
+func (r *projectRead) addPlaces(out *model.ProjectExplained) {
+	named := map[model.RuleID]bool{}
+	if out.Says != nil {
+		named[out.Says.Rule] = true
+	}
+	for _, rule := range out.Rules {
+		named[rule.Rule] = true
+	}
+	for _, o := range out.Observations {
+		for _, id := range o.Rules {
+			named[id] = true
+		}
+	}
+	if len(named) == 0 {
+		return
+	}
+	book, err := r.book()
+	if err != nil {
+		out.Places = []string{"the places were not read: " + err.Error()}
+		return
+	}
+	out.Places = placesOfRules(book, r.l.Pin.Places, named)
+}
+
+// say adds a row once. It names no tool, so it is said and ends no run: a
+// project that names no place is right.
+func (f *placeFill) say(msg string) {
+	if !slices.ContainsFunc(f.rows, func(r model.NotChecked) bool { return r.Msg == msg }) {
+		f.rows = append(f.rows, model.NotChecked{Msg: msg})
+	}
+}
+
+func (f *placeFill) onTrial(id model.RuleID) bool {
+	return slices.ContainsFunc(f.book.Rules, func(r model.Rule) bool { return r.ID == id && r.Status == model.Trial })
+}
+
+// uncompared takes every preset of the tool out of the comparison, with why.
+func (f *placeFill) uncompared(m plugin.Tool, presets map[string][]byte, unlisted map[string]string, err error) {
+	why := "the release's preset of " + m.Tool + " could not be completed with the project's places, so it is not compared: " + err.Error()
+	for _, name := range m.Place {
+		delete(presets, name)
+		unlisted[name] = why
+	}
+}
+
+// completedPreset asks pl to merge entries, and no file of the project's, into
+// the release's preset files, and answers the merged file's text.
+func completedPreset(ctx context.Context, pl port.Plugin, presets map[string][]byte, entries []link.Entry) (string, error) {
+	m := pl.Manifest()
+	if m.Merge == nil {
+		return "", errors.New("its plugin merges nothing")
+	}
+	vr, err := model.ParseRange(m.ToolVersions)
+	if err != nil || vr.Lower.Version == "" {
+		return "", errors.New("the manifest's tool_versions names no version to merge for")
+	}
+	req := plugin.MergeRequest{ToolVersion: vr.Lower.Version, Project: []plugin.File{}}
+	for _, name := range m.Place {
+		if data, there := presets[name]; there {
+			req.Preset = append(req.Preset, plugin.File{Path: name, Data: bytesOfFile(data)})
+		}
+	}
+	for _, e := range entries {
+		if err := unfilled(m.Tool, e); err != nil {
+			return "", err
+		}
+		pe, err := presetEntry(m.Tool, e)
+		if err != nil {
+			return "", err
+		}
+		req.Entries = append(req.Entries, pe)
+	}
+	out, err := pl.Merge(ctx, req)
+	switch {
+	case err != nil:
+		return "", fmt.Errorf("the merge failed: %w", err)
+	case !out.Merged:
+		return "", errors.New("its plugin answered that it has nothing to merge")
+	}
+	return mergedText(out.Files, req.Preset, m.Merge.File)
+}

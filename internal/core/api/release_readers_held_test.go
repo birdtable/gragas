@@ -148,10 +148,10 @@ func emptyTables(query string) model.StoreRows {
 	for c := range strings.SplitSeq(arguments.ReplaceAllString(selected, ""), ",") {
 		// a column is named by the last word of its expression
 		words := strings.Fields(c)
-		rows.Columns = append(rows.Columns, path.Ext("." + words[len(words)-1])[1:])
+		rows.Columns = append(rows.Columns, strings.Trim(path.Ext("." + words[len(words)-1])[1:], `"`))
 	}
 	if strings.Fields(from)[0] == "rulebook" {
-		rows.Rows = [][]any{{"base", "example", "1.1.0", "en", "0.9.0", "https://docs.example", nil, nil, "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT", int64(40), int64(0), int64(2), int64(180), nil, true, false}}
+		rows.Rows = [][]any{{"base", "example", "1.1.0", "en", "0.9.0", "https://docs.example", nil, nil, "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT", int64(40), int64(0), int64(2), int64(180), nil, true, false, nil}}
 	}
 	return rows
 }

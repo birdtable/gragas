@@ -14,7 +14,7 @@ import (
 )
 
 // unsaidIgnore is a tree whose every file is empty, so the .gitignore of the
-// state file is there and does not name it: init prints the ignore line.
+// state file is there and names nothing: init prints both ignore lines.
 type unsaidIgnore struct{ port.Tree }
 
 func (unsaidIgnore) Read(model.Root, string) ([]byte, error) { return nil, nil }
@@ -47,7 +47,7 @@ func wiringOfTheGolden(t *testing.T) model.ProjectWiring {
 
 // TestTheWiringBlockOfAProjectInitIsAGolden: the block init prints names every
 // line a check of the project reads: the import and the install line of a
-// tool, the hook per tier, the CI step, the pointer and the ignore line.
+// tool, the hook per tier, the CI step, the pointer and the ignore lines.
 // Planted failure: a line left out, or a command that is not the line maker's.
 func TestTheWiringBlockOfAProjectInitIsAGolden(t *testing.T) {
 	t.Parallel()
@@ -101,7 +101,7 @@ func TestAWiringLineTheMaskWouldChangeIsNotGiven(t *testing.T) {
 				t.Errorf("%v: no %q in:\n%s", more, want, told)
 			}
 		}
-		if strings.Contains(told, "gragas <name>") || strings.Contains(told, `gragas \u003cname\u003e --fail-on`) {
+		if strings.Contains(told, "gragas <name>") || strings.Contains(told, `gragas \u003cname\u003e`) {
 			t.Errorf("%v: a changed line is given:\n%s", more, told)
 		}
 	}

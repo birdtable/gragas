@@ -507,7 +507,7 @@ Holds: [entity-translation](#entity-translation). Held by: [document-bundle](#do
 | exemptions[].path | pathOrEmpty | 1.0 | `""` | authored: the paths exempted |
 | exemptions[].reason | reason | 1.0 | required | authored: why |
 | id | id | 1.0 | required | authored: the rule's frozen id |
-| marks | array | 1.0 | `[]` | `trial` when the status is trial; `blocked` when a binding at rung 0 to 5 is in an open entry conflict; `unproven` when a binding that is neither at severity `off` nor blocked is not effective: its proof is not `pass`, or at rung 6 its pair is missing. A retired or proposed rule has none ([shown](fixture/bundle.json)) |
+| marks | array | 1.0 | `[]` | `trial` when the status is trial; `blocked` when a binding at rung 0 to 5 is in an open entry conflict; `unproven` when a binding that is neither at severity `off` nor blocked is not effective: its proof is not `pass`, or at rung 6 its pair is missing; `warns` when the rule is an active must, a binding of it is proven at rung 0 to 5 and none at severity `error` is. A retired or proposed rule has none ([shown](fixture/bundle.json)) |
 | origin | origin | 1.0 | required | authored: authored, imported or migrated |
 | owner | textOrEmpty | 1.0 | `""` | authored: who answers for the rule |
 | pairs | array | 1.0 | `[]` | authored: the good and bad examples |
@@ -528,7 +528,7 @@ Holds: [entity-translation](#entity-translation). Held by: [document-bundle](#do
 | scope.parts | array | 1.0 | `[]` | authored: the parts it applies to |
 | scope.paths | array | 1.0 | `[]` | authored: path matchers, each matched from the project's root: a `*` and a `?` stop at a `/`, and `**/` is any number of folders, none included. So `*.go` holds only a Go file at the root and `**/*.go` one at any depth, `**/go.mod` a `go.mod` at the root or below, and a root file is named literally (`go.mod`): a matcher means the depth it writes. The gate refuses one that starts with `*` but not `**/` ([shown](fixture/bundle.json)) |
 | sources | array | 1.0 | `[]` | authored: what it rests on |
-| standing | standing | 1.0 | required | from the status, the strength and the bindings, the first that holds: `retired` or `proposed` as the status says; `enforced`, a binding at rung 0 to 5 whose proof is `pass`; `reviewed`, a binding at rung 6 whose pair exists; `advisory`, a may; else `planned`. A binding at severity `off` holds nothing, and one at rung 0 to 5 in an open entry conflict holds nothing either ([shown](fixture/bundle.json)) |
+| standing | standing | 1.0 | required | from the status, the strength and the bindings, the first that holds: `retired` or `proposed` as the status says; `enforced`, a binding at rung 0 to 5 whose proof is `pass`, for an active must only one at severity `error`; `reviewed`, a binding at rung 6 whose pair exists; `advisory`, a may; else `planned`. A binding at severity `off` holds nothing, and one at rung 0 to 5 in an open entry conflict holds nothing either ([shown](fixture/bundle.json)) |
 | statement | text | 1.0 | required | authored: the rule in one sentence |
 | status | status | 1.0 | required | authored: proposed, trial, active or retired |
 | strength | strength | 1.0 | required | authored: must, should or may |

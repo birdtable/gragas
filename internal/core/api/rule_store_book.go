@@ -181,18 +181,18 @@ func (b *ruleStoreBook) lineWrites(found ruleAt, row ruleLine) ([]model.RuleWrit
 // leave it, and answers the plan.
 func (b *ruleStoreBook) plan(ctx context.Context, p port.Ports, ch ruleChange) (*model.RuleStorePlan, error) {
 	entry := ch.entry
-	command, err := b.record(ch.argv)
+	kept := ch.argv
+	if ch.kept != nil {
+		kept = ch.kept
+	}
+	command, err := b.record(kept)
 	if err != nil {
-		return nil, b.unsaid(ch.argv)
+		return nil, b.unsaid(kept)
 	}
 	chain := release.ReadFile(b.history)
 	entry.Format, entry.Number, entry.Previous = model.FormatVersion, chain.Next(), chain.Last()
 	entry.Who, entry.When = b.who, p.Clock.Now().UTC().Format("2006-01-02T15:04:05Z")
-	var data []byte
-	for _, w := range ch.writes {
-		data = append(data, w.Data...)
-	}
-	h := sha256Of(command, data)
+	h := sha256Of(command, planBytes(ch.writes, ch.copies))
 	entry.Plan, entry.Command = h, command
 	line, err := jsonl.Marshal(entry)
 	if err != nil {
@@ -202,7 +202,7 @@ func (b *ruleStoreBook) plan(ctx context.Context, p port.Ports, ch ruleChange) (
 	if err := b.loads(ctx, p, writes); err != nil {
 		return nil, err
 	}
-	told, err := b.told(ch.argv, entry)
+	told, err := b.told(kept, entry)
 	if err != nil {
 		return nil, err
 	}
