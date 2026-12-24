@@ -31,6 +31,9 @@ type RulesRead struct {
 	Found  []RuleEntry
 	Unread []string
 	Unsure string
+	// Utils is the config's key for folders of rules to refer to, "" where the
+	// config does not set it.
+	Utils string
 }
 
 // ReadRules reads the rule files cfg names, each by the tool's plugin, as
@@ -57,5 +60,8 @@ func ReadRules(ctx context.Context, repo fs.FS, entries Entries, cfg RuleConfig)
 		}
 	}
 	out.Unread, out.Unsure = read.unread, read.unsure
+	if read.utils {
+		out.Utils = cfg.Rules.Utils
+	}
 	return out, "", nil
 }

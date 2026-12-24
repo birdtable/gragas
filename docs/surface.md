@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:003e693ec647bc5792cd561f8c776b9b19c1f9ba647782aed00f1b61eca2c34f`
+Listing digest: `sha256:96f2882f85249d51370d27910ed7608b6068697e349bacdaf48591308d4f42ce`
 
-Listing sum: `b3cc59fca75a778c8695cb859b462c6618704efe1caa112f2d68b9e26e402987`
+Listing sum: `6dba393ef5d422bf298d7326b485d0bc1a9f35d3d6ce06787e05ac4bd7cf453e`
 
 ## internal/port
 
@@ -208,7 +208,7 @@ Listing sum: `b3cc59fca75a778c8695cb859b462c6618704efe1caa112f2d68b9e26e402987`
 
 ## internal/model
 
-983 exported names.
+986 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -733,7 +733,7 @@ Listing sum: `b3cc59fca75a778c8695cb859b462c6618704efe1caa112f2d68b9e26e402987`
 - `NewStoredRule` (type) **internal**: `struct{Part, Concern string; Statement string; Strength Strength}` - NewStoredRule is the request of rule new over the store: a draft rule, the next of its concern, proposed and authored.
 - `NewTerm` (type) **internal**: `struct{Slug string; Definition string; Literal string; Files PlanFiles}` - NewTerm is the request of term new: a word the rulebook defines once.
 - `Newest` (func) **internal**: `func(versions []string) string` - Newest is the highest of versions, each major.minor.patch, by number and not by text, or "" for none: 1.10.0 is above 1.9.0.
-- `NotChecked` (type) **internal**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Msg string `json:"msg"`} `` - NotChecked is a row of the project check that says something was not judged.
+- `NotChecked` (type) **internal**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Left *RulesLeft `json:"left,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Msg string `json:"msg"`} `` - NotChecked is a row of the project check that says something was not judged.
 - `NotRead` (type) **internal**: `` struct{Tool string `json:"tool"`; Why string `json:"why"`} `` - NotRead is a tool whose effective config could not be read, with the reason.
 - `NotReady` (const) **internal**: `Word = "not ready"` - The eight closing words.
 - `Note` (type) **internal**: `struct{Text string}` - Note is a supporting line, less loud than the rest.
@@ -837,6 +837,7 @@ Listing sum: `b3cc59fca75a778c8695cb859b462c6618704efe1caa112f2d68b9e26e402987`
 - `ProgramKind` (type) **internal**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Description string `json:"description,omitempty"`} `` - ProgramKind is a named trait of a program, such as service or library.
 - `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.HeldByOwnCheck` (method) **internal**: `func() []string` - HeldByOwnCheck is HeldByOwnCheck of the check's rows.
+- `ProjectCheck.Left` (method) **internal**: `func(otherParts bool) (rules, must int)` - Left is how many rules the rows of p leave unchecked for the one reason, otherParts, and how many of those are a must.
 - `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, and each must rule a missing build left unread.
 - `ProjectCheck.Unjudged` (method) **internal**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **internal**: `func() Word` - Word is how check ends in a project: not ready when a tool with bindings was not checked, whatever else was found; findings when one of them fails it (GateFinding.Fails); otherwise done.
@@ -850,7 +851,7 @@ Listing sum: `b3cc59fca75a778c8695cb859b462c6618704efe1caa112f2d68b9e26e402987`
 - `ProjectState.List` (method) **internal**: `func(source string) WithdrawnList` - List is the list of source as it was last read, the zero list for a source the file holds no list of.
 - `ProjectState.Read` (method) **internal**: `func(source, day string, releases []string, archived *StateArchive) ProjectState` - Read is s with the list of source made the releases and the archive read on day: the list of another source stays, the rows are sorted by source, and the last fetch is the latest day any of them was read.
 - `ProjectState.Releases` (method) **internal**: `func(source string) []string` - Releases are the releases source's list withdrew when it was last read, none for a source the file holds no list of.
-- `ProjectStatus` (type) **internal**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; NotChecked []string `json:"not_checked"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
+- `ProjectStatus` (type) **internal**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; NotChecked []string `json:"not_checked"`; RulesLeft StatusLeft `json:"rules_not_checked,omitzero"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
 - `ProjectTool` (type) **internal**: `` struct{Tool string `json:"tool"`; Files []string `json:"files"`; Observations []ObservedEntry `json:"observations"`; Unknown string `json:"unknown,omitempty"`} `` - ProjectTool is one tool of a project: its config files and the observation of each entry, the entries no rule explains among them.
 - `ProjectTools` (type) **internal**: `` struct{Release string `json:"release"`; Tools []ProjectTool `json:"tools"`} `` - ProjectTools is the tools of a project, against the release its lock names.
 - `ProjectWiring` (type) **internal**: `` struct{Schema int `json:"schema"`; Lines []WiringLine `json:"lines"`; Without []string `json:"without,omitempty"`; Proposed []string `json:"proposed,omitempty"`; Remove []WiringRemoved `json:"remove,omitempty"`} `` - ProjectWiring is every line the project form of init prints, in one value: the lines a check of the project reads to say which are present.
@@ -977,6 +978,7 @@ Listing sum: `b3cc59fca75a778c8695cb859b462c6618704efe1caa112f2d68b9e26e402987`
 - `RulebookCheck.Word` (method) **internal**: `func() Word` - Word is how check ends in a rulebook: findings when validate, the gate or the proof grid found one, otherwise done.
 - `RulebookIdentity` (type) **internal**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; DocsProfile string `json:"docs_profile,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; Settings *AuthoredSettings `json:"settings,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`; PresetsInTree *bool `json:"presets_in_tree,omitempty"`; CommittedGenerated []string `json:"committed_generated,omitempty"`} `` - RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
 - `RulebookIdentity.NoGeneratedPresets` (method) **internal**: `func() bool` - NoGeneratedPresets is true where the rulebook says no generated preset lies in its tree.
+- `RulesLeft` (type) **internal**: `` struct{Rules []RuleID `json:"rules"`; MustRules []RuleID `json:"must_rules,omitempty"`; OtherParts bool `json:"other_parts,omitempty"`} `` - RulesLeft are rules that nothing in a project checks, and why.
 - `RunCommit` (const) **internal**: `RunPoint = "commit"` - The seven run points.
 - `RunDeploy` (const) **internal**: `RunPoint = "deploy"` - The seven run points.
 - `RunDone` (const) **internal**: `= "done"` - The outcomes of a run of the file journal; an open run has none.
@@ -1066,6 +1068,7 @@ Listing sum: `b3cc59fca75a778c8695cb859b462c6618704efe1caa112f2d68b9e26e402987`
 - `StateTool` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Tested bool `json:"tested"`; Step string `json:"step,omitzero"`} `` - StateTool is one tool's version as found, against the tested set.
 - `Status` (type) **internal**: `string` - Status is the state of a rule that people type.
 - `StatusGroup` (type) **internal**: `` struct{Standing Standing `json:"standing"`; Rules []StatusRule `json:"rules"`} `` - StatusGroup is the applying rules of one standing.
+- `StatusLeft` (type) **internal**: `` struct{NoPlugin int `json:"no_plugin,omitempty"`; NoPluginMust int `json:"no_plugin_must,omitempty"`; OtherParts int `json:"other_parts,omitempty"`; OtherPartsMust int `json:"other_parts_must,omitempty"`} `` - StatusLeft is check's two numbers of rules that nothing checks, never summed: for want of a plugin in the release, and not for the project's parts.
 - `StatusRule` (type) **internal**: `` struct{ID RuleID `json:"id"`; Marks []Mark `json:"marks"`; Statement string `json:"statement"`} `` - StatusRule is one applying rule: its id, its marks, and its statement.
 - `StatusTool` (type) **internal**: `` struct{Name string `json:"name"`; Tested []string `json:"tested"`; Found Told `json:"found"`; InTested *bool `json:"in_tested_set"`} `` - StatusTool is one tool's versions: those the release was proven on, and the one last found on this machine.
 - `StatusWarning` (type) **internal**: `` struct{Kind StatusWarningKind `json:"kind"`; Msg string `json:"message"`} `` - StatusWarning is one warning, in a sentence.
@@ -2498,3 +2501,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `6747ac6f707f6c569b6f9e7766f1e21ac1a30c151ace738d02306eada6b5f8c1` model.RulebookIdentity holds PresetsInTree under the key's own name and meaning, and NoGeneratedPresets is a method that reads it. Internal.
 - step `6b204a03621df7424eb42df4136931b0f3583aee231a0946b6c9c5e12d4d8205` model.ToolRow gains Answered, hidden from the JSON: gragas answers every binding of the tool, so no plugin is asked for it. Experimental.
 - step `20671ee5511f40141b65372aa36e12971e785d1ed8d59f31a55f55dc9c8a31ed` model gains what a recorded run is told with, what a check did not judge and a warns mark; a project or rulebook check no longer has a setting that ends it on findings, and the gate kind for renderings is gone. Experimental.
+- step `da54fe279f98eb46be5cdecbbcadb6ed20a743f492f9947af5fc484606194da4` model.ProjectStatus gains RulesLeft, the two numbers of rules nothing checks, model.RulesLeft gains OtherParts, and ProjectCheck.Left counts one of the two. Experimental. docs/surface.md also takes up what had landed since it was last generated.
+- step `df98e11aaee0bfebe49ac8d55c91ed68e187a2e1272a60ce5aa0aa236375ce13` model.NotChecked gains Left, the rules left unchecked, and model.RulesLeft, StatusLeft, ProjectStatus.RulesLeft and ProjectCheck.Left count them. Experimental.

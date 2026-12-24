@@ -400,6 +400,9 @@ type NotChecked struct {
 	Tool string `json:"tool,omitempty"`
 	// Bindings is how many of the tool's bindings were not judged.
 	Bindings int `json:"bindings,omitempty"`
+	// Left are the rules of a tool that nothing in the project can check, nil
+	// on every other row. Such a row has no Bindings and ends no run.
+	Left *RulesLeft `json:"left,omitempty"`
 	// Contract says the row is the tier contract's own, a tool it reads that no rule binds: it ends the run
 	// whatever the bindings say, or an unreadable Taskfile would switch the contract off.
 	Contract bool `json:"contract,omitempty"`

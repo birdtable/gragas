@@ -151,6 +151,9 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	// configs are sources and the tools read by their plugin; the tiers read
 	// the rows alone.
 	configs := sources
+	var read []audit.Source
+	// gone are the tools only the release names, asked for in no unit
+	var gone map[string]bool
 	switch {
 	case ask.Readers.Refused != "":
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, nil, "the tool configs were not checked: "+ask.Readers.Refused)...)
@@ -166,18 +169,28 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		var said []audit.Source
 		var lines []model.NotChecked
 		configs, said, lines = sc.by.add(ctx, p.Tree, ask.Plugins, got, bs, sources)
-		out.NotChecked = append(out.NotChecked, lines...)
 		judge, done := against(ctx, rep.Book, ask.Plugins, show)
+		// a plugin of another language need not be installed: the release says
+		// its config files' names. An installed one that fails stops them all
+		absent, bad := absentManifests(p.Tree, got, sc.by.bound, sc.by.broken)
+		named, added := withReleased(absent, configs)
+		asked, others := ofOtherParts(rep.Book, units, sc, named, configIn(repo),
+			signsOf(rep.Book.Signs, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root)))
+		gone = droppedEverywhere(added, sc, asked)
+		out.NotChecked = append(out.NotChecked, lines...)
+		out.NotChecked = append(out.NotChecked, refusedRows(bad, bs)...)
+		out.NotChecked = append(out.NotChecked, others...)
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
 			Repo: repo, Follow: followIn(p.Tree, l.Root), Sources: configs, Exempt: liveRows(repo, date),
 			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested, configs), TOML: audit.TOML(ask.TOML),
 			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
 			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
-		}, units, sc)
+		}, units, asked)
 		halt = errors.Join(tool.Halt, done())
 		showFiles(&tool, show)
-		out.NotChecked = append(out.NotChecked, rows...)
-		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, slices.Concat(configs, said), "no reader is held for this tool, so its rules were not checked")...)
+		read = slices.Concat(configs, said)
+		rows = append(rows, unjudgedTools(bs, read, "no reader is held for this tool, so its rules were not checked")...)
+		out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, lockedTools(got), sc.by.bound, rows)...)
 	}
 	out.NotChecked = append(out.NotChecked, toolRuleRows(rep.Book, units, bs, l.Pin.Parts())...)
 	for _, f := range tool.Findings {
@@ -188,9 +201,10 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	for _, e := range tool.Exempt {
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
 	}
-	for _, n := range tool.NotChecked {
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Tool: n.Tool, Bindings: countOf(bs, n.Tool), Msg: ConfigNotChecked(n).String()})
-	}
+	out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, lockedTools(got), sc.by.bound, auditRows(bs, tool.NotChecked))...)
+	out.NotChecked = slices.DeleteFunc(out.NotChecked, func(n model.NotChecked) bool {
+		return n.Left == nil && n.Bindings > 0 && gone[n.Tool]
+	})
 
 	words := ask.Readers.Words.read
 	out.NotChecked = append(out.NotChecked, wordsRows(words)...)

@@ -227,20 +227,11 @@ readers:
   # go vet takes no config file, so nothing of a project is read for it.
   - tool: go
     kind: no-config
-  # ast-grep 0.51.0 finds sgconfig.yml, else sgconfig.yaml, and reads every
-  # .yml and .yaml file below each of its ruleDirs, passing over hidden ones
-  # and links. What an ignore file outside a rule folder names is loaded all
-  # the same. The entries do not read a file's ast-grep-ignore comments: they
-  # are only counted.
+  # ast-grep's config and rule files are read by its plugin, whose manifest
+  # names them, so this row reads none. The plugin does not read a file's
+  # ast-grep-ignore comments: they are only counted.
   - tool: ast-grep
-    files: [sgconfig.yml, sgconfig.yaml]
-    kind: entries
-    rule_files:
-      dirs: ruleDirs
-      utils: utilDirs
-      ext: [.yml, .yaml]
-      as: rules.yml
-      unsure: [languageGlobs, customLanguages]
+    kind: count-only
     # ast-grep 0.51.0, crates/config/src/combined.rs: a comment whose first
     # letters are ast-grep-ignore. Wider than the tool: no lexer.
     counted:

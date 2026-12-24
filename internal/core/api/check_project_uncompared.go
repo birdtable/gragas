@@ -21,7 +21,8 @@ type uncompared struct {
 
 // uncomparedRules counts b's rules in units. A binding of gragas's own, or one
 // at the review rung, binds no tool here. A rule is compared only where each of
-// its bindings to a tool is a rung 0 config binding (configBindings); else it
+// its bindings to a tool is one a config is judged against (configBindings), at
+// any rung below review; else it
 // counts once, and under each tool that has a binding that is not.
 func uncomparedRules(b model.Book, units []unit) uncompared {
 	out := uncompared{byTool: map[string]int{}}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/link"
 	coreplugins "github.com/birdtable/gragas/internal/core/plugins"
@@ -60,7 +61,8 @@ func choosePlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 			}
 			continue
 		case failed[i] != nil:
-			return failFrom(i+1, failed[i])
+			// unread is of a plugin that was not opened, and those behind it
+			return failFrom(i+1, markOthers(failed[i], append(slices.Clone(failed[i+1:]), unread)))
 		}
 		m := pl.Manifest()
 		kept, taken := by[m.Tool]
@@ -90,6 +92,23 @@ func choosePlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 		return fail(unread)
 	}
 	return by, refOf, nil
+}
+
+// otherFailure is the first failure to open, where a plugin after it failed for
+// another cause than not being installed. It reads as that first one.
+type otherFailure struct{ error }
+
+func (e otherFailure) Unwrap() error { return e.error }
+
+// markOthers is first, marked where rest holds such a failure.
+func markOthers(first error, rest []error) error {
+	for _, err := range rest {
+		if err == nil || errors.Is(err, port.ErrNotInstalled) || errors.Is(err, pluginbundle.ErrHarness) {
+			continue
+		}
+		return otherFailure{first}
+	}
+	return first
 }
 
 // newestRefs is the newest installed version of each plugin of refs, in the

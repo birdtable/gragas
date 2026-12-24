@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // configOf is the config files of tool at the project's root: the nearest of
@@ -34,22 +35,42 @@ func (r *projectRead) configOf(ctx context.Context, tool string) ([]project.Conf
 // pluginConfigOf is configOf for a tool its plugin's manifest names the config
 // of; none for a tool with no plugin, which reading its entries says.
 func (r *projectRead) pluginConfigOf(ctx context.Context, tool string) ([]project.ConfigFile, error) {
-	if r.ask.Plugins.Root == "" {
-		return nil, nil
-	}
-	book, err := r.book()
-	if err != nil {
-		return nil, err
-	}
-	p, found, err := pluginOf(ctx, r.ask.Plugins.Plugins, r.ask.Plugins.Root, tool, book.Identity.Tested)
+	m, found, err := r.manifestOf(ctx, tool)
 	if err != nil || !found {
 		return nil, err
 	}
+	return manifestConfig(toolReader{tree: r.p.Tree, l: r.l, manifest: m})
+}
+
+// keepsRuleFiles is whether the plugin of tool says it keeps each rule in a
+// file of its own.
+func (r *projectRead) keepsRuleFiles(ctx context.Context, tool string) (bool, error) {
+	m, found, err := r.manifestOf(ctx, tool)
+	if err != nil || !found {
+		return false, err
+	}
+	return m.Config != nil && m.Config.RuleFiles != nil, nil
+}
+
+// manifestOf is the manifest of tool's plugin, found false where the project
+// has none or the run holds no plugin root.
+func (r *projectRead) manifestOf(ctx context.Context, tool string) (plugin.Tool, bool, error) {
+	if r.ask.Plugins.Root == "" {
+		return plugin.Tool{}, false, nil
+	}
+	book, err := r.book()
+	if err != nil {
+		return plugin.Tool{}, false, err
+	}
+	p, found, err := pluginOf(ctx, r.ask.Plugins.Plugins, r.ask.Plugins.Root, tool, book.Identity.Tested)
+	if err != nil || !found {
+		return plugin.Tool{}, false, err
+	}
 	m := p.Manifest()
 	if err := p.Close(); err != nil {
-		return nil, fmt.Errorf("close the plugin of %s: %w", tool, err)
+		return plugin.Tool{}, false, fmt.Errorf("close the plugin of %s: %w", tool, err)
 	}
-	return manifestConfig(toolReader{tree: r.p.Tree, l: r.l, manifest: m})
+	return m, true, nil
 }
 
 // manifestConfig is the file a plugin's manifest has its tool read in the
