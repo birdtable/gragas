@@ -871,7 +871,7 @@
           "name": "publisher",
           "type": "stringArray",
           "default": "[]",
-          "usage": "A project: a publisher whose checks it takes, as the plan names it (repeat for more)"
+          "usage": "A publisher whose checks the project takes, as the plan names it (repeat for more)"
         },
         {
           "name": "rulebook",
@@ -2158,7 +2158,7 @@
           "name": "publisher",
           "type": "stringArray",
           "default": "[]",
-          "usage": "A publisher whose checks the project takes, as the plan names it (repeatable)"
+          "usage": "A publisher whose checks the project takes, as the plan names it (repeat for more)"
         },
         {
           "name": "to",

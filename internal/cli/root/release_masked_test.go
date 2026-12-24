@@ -36,10 +36,13 @@ func holdsAll(all, want []string) bool {
 func releasingNamed(t *testing.T, list string, args ...string) *typedRun {
 	t.Helper()
 	const typed, checkers = "/out/" + presetNamed, "/owner/" + presetNamed
-	r := releasingOver(t, typed, map[string]string{"checkers.jsonl": checkerRow(t, "a")},
+	r := releasingOver(t, typed, map[string]string{"checkers.jsonl": checkerRow(t, "a") + checkerRow(t, "wrapcheck-plugin")},
 		slices.Concat([]string{"release", "--releases", typed, "--checkers", checkers}, args)...)
 	w := r.sc.out
-	seedBuilt(w, checkers, "a")
+	// each folder of checkers/ needs its row, and each row its built code
+	w.Seed(checkers, map[string]string{"a/built.js": "built\n", "wrapcheck-plugin/built.js": "built\n"})
+	w.Seed(checkers+"/a", map[string]string{"built.js": "built\n"})
+	w.Seed(checkers+"/wrapcheck-plugin", map[string]string{"built.js": "built\n"})
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends = "stylelint", true
 	if err := json.Unmarshal([]byte(`{"path":"standin.conf","mark":true}`), &p.Facts.Preset); err != nil {

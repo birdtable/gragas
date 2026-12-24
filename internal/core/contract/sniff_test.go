@@ -18,6 +18,7 @@ func TestSniffKindTellsEachGoldenFromItsOneField(t *testing.T) {
 	for name, want := range map[string]contract.Kind{
 		"changelog.json": contract.Changelog, "sarif.json": contract.SARIF, "plan.json": contract.Plan, "proposal.json": contract.Proposal,
 		"grid.json": contract.Grid, "rendering-manifest.json": contract.RenderingManifest,
+		"holds.json": contract.Holds,
 	} {
 		doc, err := os.ReadFile(filepath.Join("..", "..", "..", "contract", "fixture", name))
 		if err != nil {
@@ -34,8 +35,8 @@ func TestSniffKindTellsEachGoldenFromItsOneField(t *testing.T) {
 	}
 }
 
-// TestParseKindKnowsTheSixAndNothingElse.
-func TestParseKindKnowsTheSixAndNothingElse(t *testing.T) {
+// TestParseKindKnowsEachKindAndNothingElse.
+func TestParseKindKnowsEachKindAndNothingElse(t *testing.T) {
 	t.Parallel()
 	for _, k := range contract.Kinds() {
 		if got, ok := contract.ParseKind(string(k)); !ok || got != k {

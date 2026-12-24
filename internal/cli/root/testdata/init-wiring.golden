@@ -27,6 +27,8 @@ Add these to the project, which init prints and does not write:
     goes in a line of AGENTS.md, which is not there yet; the line that points the agent at the rules
   ignore           .gragas/state.json
     goes in a line of .gitignore
+  ignore           .gragas/holds.json
+    goes in a line of .gitignore
   ignore           .gragas/runs/
     goes in a line of .gitignore
 Or save .git/hooks/pre-commit whole, and make it executable:

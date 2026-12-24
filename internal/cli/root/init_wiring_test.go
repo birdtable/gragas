@@ -3,6 +3,7 @@ package root
 import (
 	"bytes"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -165,15 +166,36 @@ func TestTheWiringIsHeldAndSaidByOneReadOfTheNamesList(t *testing.T) {
 // plugin, or a run that ends on its missing approval.
 func TestInitPrintsNoLineOfAnUnapprovedPlugin(t *testing.T) {
 	t.Parallel()
-	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--tools", "unsure", "--apply")
-	p := porttest.NewStandinPlugin()
-	p.Facts.Name, p.Facts.Tool, p.OpenErr = "unsure", "unsure", port.ErrNotApproved
-	j.sc.out.PluginsOf().Install(string(j.root), model.PluginRef{Name: "unsure", Version: "1.0.0"}, p)
-	if got := j.run(); got != exit.Done {
-		t.Fatalf("exit %d, want %d\n%s", got, exit.Done, j.told())
-	}
-	told := j.told() + sayOf(j)
-	if !strings.Contains(told, "no adapter for unsure") || strings.Contains(told, "install unsure") || strings.Contains(told, "run unsure") {
-		t.Errorf("want no line of unsure and the tool named as without:\n%s", told)
+	// the tool is named in a row of the plan, which --apply does not print, and
+	// in the wiring document, with --apply too
+	for name, c := range map[string]struct {
+		more  []string
+		code  int
+		named bool
+	}{
+		"the plan": {code: exit.Declined, named: true}, "--apply": {more: []string{"--apply"}, code: exit.Done},
+		"--apply --json": {more: []string{"--apply", "--json"}, code: exit.Done},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--tools", "unsure"}, c.more...)...)
+			p := porttest.NewStandinPlugin()
+			p.Facts.Name, p.Facts.Tool, p.OpenErr = "unsure", "unsure", port.ErrNotApproved
+			j.sc.out.PluginsOf().Install(string(j.root), model.PluginRef{Name: "unsure", Version: "1.0.0"}, p)
+			var doc strings.Builder
+			if slices.Contains(c.more, "--json") {
+				j.p.Stdout = &doc
+			}
+			if got := j.run(); got != c.code {
+				t.Fatalf("exit %d, want %d\n%s", got, c.code, j.told())
+			}
+			told := j.told() + sayOf(j)
+			if strings.Contains(told, "no adapter for unsure") != c.named || strings.Contains(told, "install unsure") || strings.Contains(told, "run unsure") {
+				t.Errorf("want no line of unsure, and the tool named as without in the plan:\n%s", told)
+			}
+			if slices.Contains(c.more, "--json") && !strings.Contains(strings.Join(strings.Fields(doc.String()), ""), `"without":["unsure"]`) {
+				t.Errorf("the document does not name unsure as without:\n%s", doc.String())
+			}
+		})
 	}
 }

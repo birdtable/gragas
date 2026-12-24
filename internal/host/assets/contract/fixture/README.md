@@ -20,8 +20,7 @@ generated: the meaning of each field was written by hand, and `jq -S --indent
 `internal/host/jsonschema/contractschema_test.go` validates each against its real schema; `internal/core/contract/fixture_test.go` holds them to this page: each
 is its own canonical bytes (2-space indent,
 RFC 8785 key order, LF, one trailing LF), every field of the v2 schemas is in
-at least one document (the one exemption is named in the test and below), and
-the bump is recomputed from the changelog's own data.
+at least one document, but for the fields the test lists as exempt.
 
 ## Standing and marks (S32)
 

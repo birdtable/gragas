@@ -38,7 +38,7 @@
   "unjudged": [
     {
       "as": "parent",
-      "rulebook": "fixture-org",
+      "rulebook": "fixture-parent",
       "rules": 1
     }
   ],

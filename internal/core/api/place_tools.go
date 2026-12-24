@@ -52,6 +52,11 @@ func releasedTool(tree port.Tree, got release.Fetched, tool, version string) (*p
 	return m.Tool, nil
 }
 
+// twoVersions refuses a release that ships two versions of one tool's plugin.
+func twoVersions(tool, one, other string) error {
+	return &release.Refused{Cause: release.PluginBad, Msg: "the release ships two versions of the plugin of " + tool + ", " + one + " and " + other + ", and a project takes one"}
+}
+
 // releasedTools is the manifest of each tool plugin the release ships, by
 // tool, each held as releasedTool holds it. A release that ships two versions
 // of one tool's plugin is refused: the lines of one could be printed and the
@@ -71,7 +76,7 @@ func releasedTools(tree port.Tree, got release.Fetched) (map[string]plugin.Tool,
 			continue
 		}
 		if had, two := out[m.Tool]; two {
-			return nil, &release.Refused{Cause: release.PluginBad, Msg: "the release ships two versions of the plugin of " + m.Tool + ", " + had.Version + " and " + m.Version + ", and a project takes one"}
+			return nil, twoVersions(m.Tool, had.Version, m.Version)
 		}
 		out[m.Tool] = *m
 	}

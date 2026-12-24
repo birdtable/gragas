@@ -133,11 +133,11 @@ func TestAReleaseThatCannotBeWrittenHidesAListedName(t *testing.T) {
 func TestARefusedReleaseHidesAListedChecker(t *testing.T) {
 	t.Parallel()
 	const checker = "wrapcheck-plugin"
-	for list, says := range map[string]string{"^" + checker + "$\n": "a name on the names list stands in what the release would write", "elsewhere\n": "checker code " + checker + ": "} {
+	for list, says := range map[string]string{"^" + checker + "$\n": "a name on the names list stands in what the release would write", "elsewhere\n": "checker " + checker + ": "} {
 		r := releasing(t, "/out/a", "release", "--releases", "/out/a")
-		if err := r.p.World.Writer.Replace(r.root, "checkers/"+checker+"/a\nb.go", []byte("package a\n")); err != nil {
-			t.Fatal(err)
-		}
+		// a tables rulebook ships the built code, so the file is planted there
+		r.sc.out.Seed("/built/"+checker, map[string]string{"built.js": "built\n", "a\nb.go": "package a\n"})
+		r.sc.out.Seed("/built", map[string]string{checker + "/built.js": "built\n", checker + "/a\nb.go": "package a\n"})
 		names := filepath.Join(t.TempDir(), "names")
 		r.sc.out.SeedOutside(names, list)
 		r.p.Config.NamesFile = names

@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -60,6 +62,23 @@ func TestInitOfAProjectEndsRefusedOverAReleaseRefused(t *testing.T) {
 		"a plugin that is not its own": {
 			tree: map[string]string{"plugins/standin/1.0.0/plugin.json": "{}\n"},
 			word: model.Refused, code: exit.Refused, says: "the plugin the release ships at plugins/standin/1.0.0 is refused",
+			next: "ask the maintainer of demo to mend release 1.0.0, or name another one with --version",
+		},
+		"a plugin that is not its own, its tool named": {
+			args: []string{"--tools", "standin"},
+			tree: map[string]string{"plugins/standin/1.0.0/plugin.json": "{}\n"},
+			word: model.Refused, code: exit.Refused, says: "the plugin the release ships at plugins/standin/1.0.0 is refused",
+			next: "ask the maintainer of demo to mend release 1.0.0, or name another one with --version",
+		},
+		"two versions of one plugin": {
+			tree: shippedPlugins(t, []string{"standin@1.0.0", "standin@1.1.0"}, false),
+			word: model.Refused, code: exit.Refused, says: "two versions of the plugin of standin",
+			next: "ask the maintainer of demo to mend release 1.0.0, or name another one with --version",
+		},
+		"two versions of one plugin, its tool named": {
+			args: []string{"--tools", "standin"},
+			tree: shippedPlugins(t, []string{"standin@1.0.0", "standin@1.1.0"}, false),
+			word: model.Refused, code: exit.Refused, says: "two versions of the plugin of standin",
 			next: "ask the maintainer of demo to mend release 1.0.0, or name another one with --version",
 		},
 		"a fetch that broke": {
@@ -118,4 +137,27 @@ func TestInitOfAProjectEndsRefusedOverAReleaseRefused(t *testing.T) {
 			})
 		}
 	}
+}
+
+// shippedPlugins is a release's files with the plugin of each tool@version, as a
+// built release ships it, and the preset file it places. loads is the
+// manifest's config_loads_code.
+func shippedPlugins(t *testing.T, plugins []string, loads bool) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	for _, p := range plugins {
+		tool, version, ok := strings.Cut(p, "@")
+		if !ok {
+			t.Fatalf("%q is not tool@version", p)
+		}
+		at := "plugins/" + tool + "/" + version
+		mod := "\x00asm\x01\x00\x00\x00" + tool + version
+		files[at+"/plugin.wasm"] = mod
+		files[at+"/plugin.json"] = `{"contract": 3, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "` + version + `", "tool": "` + tool +
+			`", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "place", "extends": false, "place": ["standin.conf"], ` +
+			`"setting": {"file": "standin.conf", "argv": ["--config", "{file}"]}, "warning": false, "config_loads_code": ` + strconv.FormatBool(loads) + `, ` +
+			`"programs": [{"id": "` + tool + `", "path": "bin/x", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + digest.Prefixed([]byte(mod)) + "\"}\n"
+		files["presets/"+tool+"/standin.conf"] = "lines\n"
+	}
+	return files
 }

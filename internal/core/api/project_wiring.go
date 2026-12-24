@@ -139,9 +139,12 @@ func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (mod
 // placeholders with. A release that cannot be read fills no package name: the
 // plan of the form ends on why.
 func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Root, ask ProjectWiringAsk) ProjectWiringAsk {
-	if over, err := f.overPin(ctx, p, root); err == nil {
-		f = over
+	over, err := f.overPin(ctx, p, root)
+	if err != nil {
+		// the plan ends on why, and nothing a refused flag names is fetched
+		return ask
 	}
+	f = over
 	ask.Source, ask.Version = f.Source, f.Version
 	if got, err := readRelease(ctx, p, f); err == nil {
 		ask.Released, ask.Unread = releasedTools(p.Tree, got.held)
@@ -243,8 +246,8 @@ func ToolsFromRules(w model.ProjectWiring) string {
 	return fmt.Sprintf("--tools names no tool, so the rules of the parts and kinds choose them: %s", strings.Join(w.FromRules, ", "))
 }
 
-// WithoutAdapter is the one row of the plan that names the tools with no
-// adapter on this host, "" when every tool has one.
+// WithoutAdapter is the one row of the plan that names the tools the release
+// ships no adapter for, "" when every tool has one.
 func WithoutAdapter(w model.ProjectWiring) string {
 	if len(w.Without) == 0 {
 		return ""

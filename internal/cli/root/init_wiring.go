@@ -29,8 +29,8 @@ func (s *session) projectWiring(ctx context.Context, form coreapi.ProjectInit, r
 	}
 	// without --tools the release says which tools the parts use
 	ask = form.Releasing(ctx, s.p.World, root, ask)
-	if len(tools) == 0 && ask.Unread != nil {
-		// nobody asked for a tool: the plan ends on why the release is refused
+	if ask.Unread != nil {
+		// the plan reads the release again and ends refused over it
 		ask.Tools, ask.FromRules, ask.Unread, ask.From = nil, nil, nil, ""
 	}
 	ask.Behind = func(tool string) { behind = append(behind, tool) }

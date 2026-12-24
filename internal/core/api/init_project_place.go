@@ -34,6 +34,11 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 			return nil, model.Plan{}, err
 		}
 	}
+	// init's plan alone refuses two versions of one tool's plugin: check,
+	// preset and upgrade take such a release where they read its places
+	if _, err := releasedTools(o.tree, got.held); err != nil {
+		return nil, model.Plan{}, err
+	}
 	files, err := placesOf(o.tree, got, f.Parts, placedProject{root: o.root})
 	if err != nil {
 		return nil, model.Plan{}, err
