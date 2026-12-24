@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-files/jsonl"
 
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -23,18 +24,19 @@ const LockPath = ".gragas/lock.json"
 // a digest for each file of a release, and a release is bounded.
 const lockLine = 8 << 20
 
-// LockFormat is the newest form of the lock this gragas reads and writes.
-// Form 2 is form 1 and the files written, and is written only while the list
-// has an entry, so a gragas that reads form 1 alone still reads the rest.
-const LockFormat = 2
+// LockFormat is the one form of the lock this gragas reads and writes. Forms 1
+// and 2 were an older gragas's, which named no package and left the files
+// written out where there were none. No reader of them is kept.
+const LockFormat = 3
 
 // ReadLockRecord reads a project's lock in its final form: file is its path,
 // for the refusals, and data its bytes. The lock is one line of canonical
 // JSON (RFC 8785, written by WriteLockRecord), so a line written another way
 // is refused, as is a member the record does not name, a member written
-// twice, one missing or null, and a second line. A lock read is one that
-// WriteLockRecord writes back to the same bytes. A refusal is a *FileError
-// naming the file.
+// twice, one missing or null, and a second line. The format is read before the
+// other members, so a lock of another form is refused for its form and not for
+// a member that form has. A lock read is one that WriteLockRecord writes back
+// to the same bytes. A refusal is a *FileError naming the file.
 func ReadLockRecord(file string, data []byte) (model.LockRecord, error) {
 	refuse := func(line int, format string, a ...any) (model.LockRecord, error) {
 		return model.LockRecord{}, &FileError{finding(file, line, format, a...)}
@@ -44,6 +46,10 @@ func ReadLockRecord(file string, data []byte) (model.LockRecord, error) {
 	}
 	if why := crlfFault(file, data); why != "" {
 		return refuse(1, "%s", why)
+	}
+	if f, named := namedFormat(data); named && f != LockFormat {
+		why := formatFault(f)
+		return refuse(1, why.format, why.words...)
 	}
 	rd := jsonl.NewReader(bytes.NewReader(data), jsonl.Canonical(), jsonl.MaxLine(lockLine),
 		jsonl.Decode(json.RejectUnknownMembers(true)))
@@ -72,6 +78,23 @@ func ReadLockRecord(file string, data []byte) (model.LockRecord, error) {
 	return out, nil
 }
 
+// namedFormat is the format data names, and false where data is no one JSON
+// object with a number there: the reader of the whole lock then says why.
+func namedFormat(data []byte) (int, bool) {
+	var head struct {
+		Format *int `json:"format"`
+	}
+	if err := json.Unmarshal(bytes.TrimSpace(data), &head); err != nil || head.Format == nil {
+		return 0, false
+	}
+	return *head.Format, true
+}
+
+// formatFault is the refusal of a lock of the format f, which is not LockFormat.
+func formatFault(f int) fault {
+	return faultf("the lock is of format %d, and this gragas reads format %d alone: use the gragas that wrote it, or set the project up anew", f, LockFormat)
+}
+
 // WriteLockRecord writes l as the lock's bytes: one canonical line, members in
 // the order of RFC 8785, so the same record is the same bytes. A record
 // that ReadLockRecord would refuse is refused here, so no lock is written that
@@ -89,22 +112,14 @@ func WriteLockRecord(l model.LockRecord) ([]byte, error) {
 }
 
 // normalLock puts every list in the order the lock holds it, and an empty
-// list as an empty one, so a record with none of a kind is written with [].
-// The files written are the exception: with none the record has no list and
-// is of form 1. A form this gragas does not know is left to be refused.
+// list as an empty one, so a record with none of a kind is written with []. A
+// record that names no format is of the one form; another is left to be refused.
 func normalLock(l model.LockRecord) model.LockRecord {
-	if l.Format >= 0 && l.Format <= LockFormat {
-		l.Format = 1
-		if len(l.Written) > 0 {
-			l.Format = 2
-		}
+	if l.Format == 0 {
+		l.Format = LockFormat
 	}
-	if len(l.Written) == 0 {
-		l.Written = nil
-	} else {
-		l.Written = slices.Clone(l.Written)
-		slices.SortFunc(l.Written, func(a, b model.WrittenFile) int { return strings.Compare(a.Path, b.Path) })
-	}
+	l.Written = append([]model.WrittenFile{}, l.Written...)
+	slices.SortFunc(l.Written, func(a, b model.WrittenFile) int { return strings.Compare(a.Path, b.Path) })
 	l.Files = sortedFiles(l.Files)
 	l.Tools = sortedFiles(l.Tools)
 	l.Plugins = append([]model.LockPlugin{}, l.Plugins...)
@@ -134,13 +149,14 @@ func (f fault) String() string { return fmt.Sprintf(f.format, f.words...) }
 // lockFault is what is wrong with l, or no fault when it is a lock: a release, a
 // version and a fingerprint; each digest in the prefixed form; each path once,
 // in byte order, and inside the project; each plugin name once, in byte order;
-// the files written as writtenFault says.
+// the package's place as isPackagePlace says, and the files written as
+// writtenFault says.
 func lockFault(l model.LockRecord) fault {
 	switch {
-	case l.Format < 1:
-		return faultf("format is missing or below 1: write format 1")
-	case l.Format > LockFormat:
-		return faultf("the lock is of format %d: install a gragas that reads format %d", l.Format, l.Format)
+	case l.Format == 0:
+		return faultf("format is missing: this gragas reads a lock of format %d alone", LockFormat)
+	case l.Format != LockFormat:
+		return formatFault(l.Format)
 	case l.Release == "":
 		return faultf("release is empty: name the rulebook the lock holds")
 	case !lockVersion.MatchString(l.Version):
@@ -149,8 +165,10 @@ func lockFault(l model.LockRecord) fault {
 		return faultf("commit %q is not a commit in full: 40 or 64 lower-case hex digits, or empty for a release read from a folder", plainWord(l.Commit))
 	case l.Fingerprint == "":
 		return faultf("fingerprint is empty: name the key the release is signed by")
-	case unset(l.Files) || unset(l.Tools) || unset(l.Plugins):
-		return faultf("files, tools and plugins are each a list, empty as []")
+	case l.Package != "" && !isPackagePlace(l.Package):
+		return faultf("package %q is not a plain slash path below the project, with no step .git or .gragas: name the folder the package is installed in, or write \"\" for none", plainWord(l.Package))
+	case unset(l.Files) || unset(l.Tools) || unset(l.Plugins) || unset(l.Written):
+		return faultf("files, tools, plugins and written are each a list, empty as []")
 	}
 	for _, set := range []struct {
 		name string
@@ -182,17 +200,18 @@ func lockFault(l model.LockRecord) fault {
 	return writtenFault(l)
 }
 
-// writtenFault is what is wrong with the files l says gragas wrote, or no fault: a
-// lock of form 1 has no list, and one of form 2 lists each path once, in byte
-// order, inside the project and in nothing of gragas or git, with its digest and
-// a plugin the lock names. A path is held to what a harness may write.
+// isPackagePlace says whether p may be the place of an installed package: a
+// plain path below the project, in nothing of gragas or git. A colon is refused
+// wherever it stands, since Windows reads a drive or a second stream by it.
+func isPackagePlace(p string) bool {
+	return release.PlainPath(p) && !ofGragasOrGit(p) && !strings.Contains(p, ":")
+}
+
+// writtenFault is what is wrong with the files l says gragas wrote, or no fault:
+// each path once, in byte order, inside the project and in nothing of gragas or
+// git, with its digest and a plugin the lock names. A path is held to what a
+// harness may write.
 func writtenFault(l model.LockRecord) fault {
-	switch {
-	case l.Format == 1 && l.Written != nil:
-		return faultf("written is a member of format 2 alone: write format 2, or take the member out")
-	case l.Format == 2 && len(l.Written) == 0:
-		return faultf("a lock of format 2 lists the files written: name at least one in written, or write format 1")
-	}
 	cased := map[string]string{}
 	for i, w := range l.Written {
 		other, twice := cased[strings.ToLower(w.Path)]
@@ -261,8 +280,8 @@ func ofGragasOrGit(p string) bool {
 
 // LockRows is the lock as the rows of its four tables, one JSON line a row, by
 // table name: the files the store loads. Each table holds a row for each
-// entry of the record, and the lock table the one row of its head. The files
-// written have no table.
+// entry of the record, and the lock table the one row of its head. The
+// package's place and the files written are in no table.
 func LockRows(l model.LockRecord) (map[string][]byte, error) {
 	l = normalLock(l)
 	if f := lockFault(l); f.format != "" {

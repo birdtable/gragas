@@ -44,8 +44,8 @@ func carried(t *testing.T, before, after string) {
 		t.Fatalf("the lock was not rewritten, so the list was not put to the test:\n%s", after)
 	}
 	was, is := lockOf(t, before), lockOf(t, after)
-	if !slices.Equal(is.Written, was.Written) || is.Format != 2 {
-		t.Errorf("the lock lists %v in format %d, want %v in format 2", is.Written, is.Format, was.Written)
+	if !slices.Equal(is.Written, was.Written) {
+		t.Errorf("the lock lists %v, want %v", is.Written, was.Written)
 	}
 }
 
