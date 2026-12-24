@@ -130,13 +130,12 @@ echo "gragas is $where"
 [ "$(dirname "$where")" = "$gragas_dir" ] || fail "gragas on the PATH is not the release archive's, which is in $gragas_dir"
 gragas version
 
-# The project the check runs over, in the shape of the project check's journey
-# (internal/journeys/check_project_test.go, projectRepo): a repository whose pin names a format 3
-# book beside it (source: book) of one part, go, with one active rule bound to golangci-lint at
-# target config, a .golangci.yml, and a module of one file. Its golangci-lint is the plugin
-# manifest's own install line, into a folder of the run's outside the project: every find of a
-# release binary is pinned, so a place below the project is never taken, and the settings name this
-# one under tool-paths for the project's root.
+# The project the check runs over: a repository with a .golangci.yml, a module of one file and the
+# four tiers' Taskfile and hook, pinned to a release made below of one part, go, with one active rule
+# bound to golangci-lint at target source. Its golangci-lint is the plugin manifest's own install
+# line, into a folder of the run's outside the project: every find of a release binary is pinned, so
+# a place below the project is never taken, and the settings name this one under tool-paths for the
+# project's root.
 project="$work/project"
 mkdir "$project"
 git init -q "$project"
@@ -207,7 +206,7 @@ printf '%s\n' '{"description":"golangci-lint","hand_written_presets":false,"tool
 printf '%s\n' '{"attribution":"The Go authors","kind":"guide","locator":"https://go.dev/doc/effective_go","source_id":"effective-go","title":"Effective Go","verified":"2026-11-01"}' > sources.jsonl
 printf '%s\n' '{"description":"General","dimension_id":"concern","position":1,"tag_id":"go.general"}' >> tags.jsonl
 printf '%s\n' '{"related_tag_id":"go","relation":"implies","tag_id":"go.general"}' >> tag_relations.jsonl
-printf '%s\n' '{"id":"go.general.1","statement":"Run go vet.","strength":"must","status":"active","review_by":"2028-01-01","origin":"authored","tags":["go","go.general","language"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":"golangci-lint","target":"config","entry":"govet","value":true,"severity":"error","rung":0,"run_point":"push"}]}' > language/go/rules/general.jsonl
+printf '%s\n' '{"id":"go.general.1","statement":"Run go vet.","strength":"must","status":"active","review_by":"2028-01-01","origin":"authored","tags":["go","go.general","language"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":"golangci-lint","target":"source","entry":"govet","value":true,"severity":"error","rung":0,"run_point":"push"}]}' > language/go/rules/general.jsonl
 
 # plugin add, by path, in the book, whose release takes its preset from the plugin: the dry run
 # ends 6, then --apply.
