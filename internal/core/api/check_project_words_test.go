@@ -27,10 +27,11 @@ func TestCheckWithNoWordsIsNotReady(t *testing.T) {
 		"none":    {project.Words{}, project.Words{}.Missing()},
 	} {
 		w, l := projectOf(t, goRules(rule("go.errors.2", "active", "vet", "unread")), files, "go")
+		l.Records.Checks = &model.HeldChecks{Format: 1, Checks: []model.HeldCheck{{Rule: "go.errors.2", Command: "npm run authz", Wired: model.HeldWired{File: ".husky/pre-commit"}}}}
 		a := asked()
 		a.Files = coreapi.ProjectNames{Checks: checksFile}
 		check := func() model.ProjectCheck {
-			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.json", a)
+			got, err := checkIn(t, w, l, a)
 			if err != nil {
 				t.Fatal(err)
 			}
