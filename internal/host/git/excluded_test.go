@@ -11,6 +11,7 @@ import (
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port/contracttest"
 )
 
@@ -94,11 +95,31 @@ func TestExcludedRefusesWhatItCannotMatch(t *testing.T) {
 	}
 }
 
+// TestExcludedEachAnswersEachTextByItself: several texts, matched in one
+// index, are each answered alone, the first again as at first. One that cannot
+// be written without case is Unwritable, told from one that leaves nothing
+// out.
+// Planted failure: a tail of a longer text left in the patterns' file, or a
+// text passed over that takes the others with it.
+func TestExcludedEachAnswersEachTextByItself(t *testing.T) {
+	t.Parallel()
+	home, root := makeHistory(t, contracttest.TheHistory())
+	g := adapter(t, configtest.Git(t), home)
+	long := []byte("README\nempty\n")
+	got, err := g.ExcludedEach(t.Context(), root, "", [][]byte{long, []byte("x\n"), []byte("[A-z]*\n"), []byte("rules/\n"), long}, true)
+	both := model.Match{Files: []string{"README", "empty"}}
+	want := []model.Match{both, {Files: []string{}}, {Unwritable: true}, {Files: []string{"rules/a.yaml"}}, both}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("ExcludedEach = %+v, %v; want %+v", got, err, want)
+	}
+}
+
 // TestExcludedRefusesAPathGitDidNotTake: a path that git update-index skips,
 // while it exits 0, is an error that names it, with letters of either case
 // alike and by exact case, never a shorter answer. git~1 is such a path on
 // every system while core.protectNTFS is on, its default; the setup alone
-// turns it off, to plant it. Planted failure: the run's index not listed.
+// turns it off, to plant it. Several texts get the same error and no answer.
+// Planted failure: the run's index not listed.
 func TestExcludedRefusesAPathGitDidNotTake(t *testing.T) {
 	t.Parallel()
 	for _, fold := range []bool{true, false} {
@@ -113,6 +134,9 @@ func TestExcludedRefusesAPathGitDidNotTake(t *testing.T) {
 			PathNotTaken() string
 		}](err); !ok || !strings.Contains(err.Error(), `the first "git~1"`) {
 			t.Errorf("fold %t: Excluded = %q, %v; want git~1 not taken", fold, got, err)
+		}
+		if each, err := g.ExcludedEach(t.Context(), root, "", [][]byte{[]byte("README\n"), []byte("empty\n")}, fold); err == nil || each != nil {
+			t.Errorf("fold %t: ExcludedEach = %+v, %v; want no answer and an error", fold, each, err)
 		}
 	}
 }

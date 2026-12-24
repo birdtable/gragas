@@ -28,6 +28,9 @@ type patternHistory struct {
 	asked *int
 	fails bool
 	err   error
+	// sent is the count of texts of each ExcludedEach, eachErr its error.
+	sent    *[]int
+	eachErr error
 }
 
 // nameNotTaken is a History's error for a path git did not take.
@@ -51,6 +54,29 @@ func (h patternHistory) Blob(_ context.Context, _ model.Root, _, path string) ([
 		return nil, fs.ErrNotExist
 	}
 	return []byte(text), nil
+}
+
+// ExcludedEach is Excluded for each text, Unwritable for one with a "[".
+func (h patternHistory) ExcludedEach(ctx context.Context, root model.Root, folder string, texts [][]byte, fold bool) ([]model.Match, error) {
+	if h.sent != nil {
+		*h.sent = append(*h.sent, len(texts))
+	}
+	if h.eachErr != nil {
+		return nil, h.eachErr
+	}
+	out := make([]model.Match, len(texts))
+	for i, text := range texts {
+		if strings.Contains(string(text), "[") {
+			out[i].Unwritable = true
+			continue
+		}
+		got, err := h.Excluded(ctx, root, folder, text, fold)
+		if err != nil {
+			return nil, err
+		}
+		out[i].Files = got
+	}
+	return out, nil
 }
 
 func (h patternHistory) Excluded(_ context.Context, _ model.Root, folder string, patterns []byte, fold bool) ([]string, error) {
@@ -78,6 +104,47 @@ func (h patternHistory) Excluded(_ context.Context, _ model.Root, folder string,
 		}
 	}
 	return out, nil
+}
+
+// Planted failure: the lines of an ignore file asked one by one of a History
+// that takes them at once, an earlier line named over a later one, a line
+// passed over that takes the others with it, a line named after an error, or
+// a bound of lines not kept.
+//
+// boundary: maxAsked, maxAskedAll
+func TestTheLinesOfAnIgnoreFileAreAskedAtOnce(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		text         string
+		before, line int
+		fail         error
+		sent         []int
+		unsought     bool
+	}{
+		"the last line that leaves it out": {"g/a\ng/a\ng/b\n", 0, 2, nil, []int{3}, false},
+		"a line passed over":               {"g/a\n[x]\n", 0, 1, nil, []int{2}, false},
+		"an error for all":                 {"g/a\n", 0, 0, errors.New("no answer"), []int{1}, false},
+		"the lines the bound leaves":       {"g/b\ng/a\n", maxAskedAll - 1, 2, nil, []int{1}, false},
+		"none past the bound":              {"g/a\n", maxAskedAll, 0, nil, nil, true},
+		"a file at its bound of lines":     {strings.Repeat("g/a\n", maxAsked-1), 0, maxAsked - 1, nil, []int{maxAsked - 1}, false},
+		"a file past it":                   {strings.Repeat("g/a\n", maxAsked), 0, 0, nil, nil, true},
+	} {
+		var sent []int
+		lines := &ignoreLines{asks: c.before, binds: func(string) bool { return true }}
+		lines.patterned(t.Context(), RepoAudit{
+			Counting: []Counting{{Tool: "scan", Patterns: patternFiles{Files: []string{".prettierignore"}}}},
+			History:  patternHistory{files: []string{".prettierignore", "g/a"}, sent: &sent, eachErr: c.fail},
+			Src:      fstest.MapFS{".prettierignore": {Data: []byte(c.text)}},
+		}, "base", nil)
+		if len(lines.leftOut) != 1 || lines.leftOut[0].line != c.line || lines.leftOut[0].unsought != c.unsought || !slices.Equal(sent, c.sent) {
+			t.Errorf("%s: left out %+v after calls of %v texts", name, lines.leftOut, sent)
+			continue
+		}
+		said, _ := (suppressions{say: func(s string) string { return s }}).patternSaid(lines.leftOut[0], "sec.a.1", "")
+		if strings.Contains(said, "the ask about the file's lines failed") != (c.fail != nil) {
+			t.Errorf("%s: the finding says %q", name, said)
+		}
+	}
 }
 
 // Planted failure: a yes at a folder above, at the ignore file or at the

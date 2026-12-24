@@ -68,5 +68,8 @@ func (s suppressions) patternSaid(h leftOutHit, id, over string) (said, way stri
 	if h.unsought {
 		said += "; its line was not looked for, past the bound of lines asked one by one"
 	}
+	if h.unasked {
+		said += "; its line is not known, as the ask about the file's lines failed"
+	}
 	return said, "take the line out, or record why it stays with " + s.record(id, over) + later
 }

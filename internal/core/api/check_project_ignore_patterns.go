@@ -16,6 +16,9 @@ import (
 // type assertion (port.History).
 type excluder interface {
 	Excluded(ctx context.Context, root model.Root, folder string, patterns []byte, fold bool) ([]string, error)
+	// ExcludedEach is Excluded for several texts at once, the files listed
+	// once. An error is for every text.
+	ExcludedEach(ctx context.Context, root model.Root, folder string, texts [][]byte, fold bool) ([]model.Match, error)
 }
 
 // leftOutHit is what an ignore file of patterns leaves out that it did not at
@@ -30,7 +33,9 @@ type leftOutHit struct {
 	// unsought says a bound of the asks by line kept the line from being
 	// looked for.
 	unsought bool
-	unread   string
+	// unasked says the ask for the lines failed.
+	unasked bool
+	unread  string
 	// under is the folder of which every tracked file is left out, "" for
 	// none; files are the newly left out that path stands for.
 	under string

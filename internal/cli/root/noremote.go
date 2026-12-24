@@ -105,6 +105,11 @@ func (h NoHistory) Excluded(context.Context, model.Root, string, []byte, bool) (
 	return nil, h.fail()
 }
 
+// ExcludedEach answers the error of the history.
+func (h NoHistory) ExcludedEach(context.Context, model.Root, string, [][]byte, bool) ([]model.Match, error) {
+	return nil, h.fail()
+}
+
 // HeadTree answers the error of the history.
 func (h NoHistory) HeadTree(context.Context, model.Root) (model.HeadTree, error) {
 	return model.HeadTree{}, h.fail()
