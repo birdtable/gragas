@@ -44,6 +44,9 @@ type ProjectWiringAsk struct {
 	// Package is the name the release is published under, as a plugin's npm
 	// locate reads it, nil or an error when no release was read.
 	Package func(modelplugin.LocateNpm) (string, error)
+	// Table is the digest of the release's checkers.jsonl as the lock writes it,
+	// which fills {table} in a run line, "" when the release lists none.
+	Table string
 	// Packaged is, by tool, the folder of the release's package the project
 	// reads the tool's files from.
 	Packaged map[string]string
@@ -150,7 +153,8 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 		ask.Released, ask.Unread = releasedTools(p.Tree, got.held)
 		ask.From = "from the manifests of " + f.Rulebook + " " + f.Version + "; no plugin was run"
 		ask.Hooks = hookTiers(got.book, f.Parts, f.Kinds)
-		ask.Package = atRelease(p.Tree, "", &got).packageName
+		from := atRelease(p.Tree, "", &got).words()
+		ask.Package, ask.Table = from.Package, from.Table
 		noneNamed := len(ask.Tools) == 0
 		if noneNamed {
 			ask.Tools = usedTools(got.book, f.Parts, f.Kinds)

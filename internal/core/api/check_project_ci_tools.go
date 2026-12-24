@@ -33,13 +33,23 @@ type ciTools struct {
 	waived  func(rule string) (string, bool)
 	waivers []model.Waiver
 	today   string
+	// words are what the pinned release fills a run line with.
+	words runWords
 }
 
 // commandInCI is the command a CI job runs for tool over the whole tree, ""
 // where its plugin gives none: its run line, or else its program with the words
 // of its setting. A run line that reads the staged files alone would pass in CI
-// without having looked.
-func commandInCI(tool string, m plugin.Tool) string {
+// without having looked. A run line with {table} is filled from the release as
+// init prints it, and "" where it cannot be.
+func commandInCI(tool string, m plugin.Tool, from runWords) string {
+	if takesTable(m) {
+		line, _, err := filledRunLine(tool, m, from)
+		if err != nil || slices.Contains(strings.Fields(line), "--staged") {
+			return ""
+		}
+		return line
+	}
 	setting := []string{}
 	if s := m.Setting; s != nil && s.Argv != nil {
 		words, err := filled(s.Argv.Argv, map[string]string{plugin.HoleFile: project.PlaceFile{Tool: tool, Name: s.Argv.File}.Path()})
@@ -135,10 +145,15 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 		if len(must) == 0 {
 			continue
 		}
-		command := commandInCI(tool, c.manifests[tool])
+		command := commandInCI(tool, c.manifests[tool], c.words)
 		if command == "" {
+			why := "its plugin gives no command that reads the whole tree"
+			if takesTable(c.manifests[tool]) {
+				_, unfilled, _ := filledRunLine(tool, c.manifests[tool], c.words)
+				why = firstSaid(mask(unfilled), why)
+			}
 			var open []model.RuleID
-			out, open = c.noCommand(ctx, in, mask(tool), must, out)
+			out, open = c.noCommand(ctx, in, mask(tool), why, must, out)
 			unknown = append(unknown, open...)
 			continue
 		}

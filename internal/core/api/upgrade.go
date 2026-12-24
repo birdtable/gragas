@@ -71,7 +71,9 @@ type upgrading struct {
 	targets []model.Target
 	// agents is what the plan says of the harnesses' files, and folders where
 	// those are written.
-	agents              model.Plan
+	agents model.Plan
+	// runLines is what the plan says of the lines a CI job runs.
+	runLines            model.Section
 	folders, lost, kept []string
 }
 
@@ -126,6 +128,9 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 			pl.Delta, pl.Sections = project.PlanUpgrade(u.in)
 			pl.Delta.Changes = append(pl.Delta.Changes, u.agents.Delta.Changes...)
 			pl.Sections = slices.Concat(pl.Sections, u.code.sections(), u.agents.Sections)
+			if len(u.runLines.Lines) > 0 {
+				pl.Sections = append(pl.Sections, u.runLines)
+			}
 			return pl, nil
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return cur.targets, nil },

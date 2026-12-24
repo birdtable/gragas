@@ -1,0 +1,118 @@
+package coreapi_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+const (
+	tabledLine = "runner node_modules/{build}/checks/start.x --table {table}"
+	// tabledWiring is what a shipped plugin holds beside its own keys so that
+	// its run line takes the release's words.
+	tabledWiring = places + `, "resolve_from": "node_modules", "locate": {"npm": {"manifest": "package.json", "name": "/name", "version": "/version"}}, "wiring": {"run_line": "` + tabledLine + `"}`
+)
+
+// filledLine is the line of tabledWiring in a release published as
+// @example/rulebook whose checkers.jsonl is table.
+func filledLine(table string) string {
+	return "runner node_modules/@example/rulebook/checks/start.x --table " + digest.Prefixed([]byte(table))
+}
+
+// TestARunLineWithTheTableGetsNoHook: the line of a CI job goes into no hook,
+// filled or not. Planted failure: the line offered to the pre-commit hook.
+func TestARunLineWithTheTableGetsNoHook(t *testing.T) {
+	t.Parallel()
+	line, from := tabledLine, "node_modules"
+	m := plugin.Tool{
+		Tool: "alpha", ResolveFrom: &from, Wiring: &plugin.Wiring{RunLine: &line},
+		Locate: &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}},
+	}
+	for name, c := range map[string]struct {
+		table string
+		runs  int
+		why   string
+	}{
+		"filled":   {"sha256:22", 1, "a CI job"},
+		"no table": {"", 0, "no run line: "},
+	} {
+		w := porttest.NewWorld(t)
+		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+			Root: w.Seed("proj", nil), Tools: []string{"alpha"}, Released: map[string]plugin.Tool{"alpha": m}, Line: markedLine,
+			Hooks: map[string]string{"alpha": model.TierPreCommit}, Table: c.table,
+			Package: func(plugin.LocateNpm) (string, error) { return "rules", nil },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var runs, hooked int
+		for _, l := range got.Lines {
+			if l.Tool == "alpha" && l.Kind == model.WiringRun {
+				runs++
+			}
+			if l.Tool == "alpha" && l.Kind == model.WiringHook {
+				hooked++
+			}
+		}
+		if runs != c.runs || hooked != 0 || len(got.NoHook) != 1 || !strings.Contains(got.NoHook[0].Why, c.why) {
+			t.Errorf("%s: %d run lines, %d hook lines, no hook %+v", name, runs, hooked, got.NoHook)
+		}
+	}
+}
+
+// TestInitFillsTheRunLineFromTheRelease: init's line holds the package and the
+// table of the release it reads. Planted failure: the release's words not asked.
+func TestInitFillsTheRunLineFromTheRelease(t *testing.T) {
+	t.Parallel()
+	const table = ""
+	tree, _ := parentRelease(followed(t))
+	shipsPlugin(t, tree, "standin", tabledWiring)
+	tree["presets/standin/standin.conf"], tree["checkers.jsonl"] = placedText, table
+	tree["package.json"] = `{"name":"@example/rulebook","version":"1.0.0"}` + "\n"
+	w, root, f := projectInitWorldOf(t, tree, "")
+	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
+	ask := f.Releasing(t.Context(), w.Ports(), root, coreapi.ProjectWiringAsk{Root: root, Tools: []string{"standin"}, Line: markedLine})
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(got.Lines, func(l model.WiringLine) bool { return l.Kind == model.WiringRun && l.Text == filledLine(table) }) {
+		t.Errorf("lines %+v, no hook %+v; want the run line %q", got.Lines, got.NoHook, filledLine(table))
+	}
+}
+
+// TestUpgradePlansTheFilledRunLine: the plan of an upgrade says the line of the
+// release it moves to. Planted failure: the line of the old release, or none.
+func TestUpgradePlansTheFilledRunLine(t *testing.T) {
+	t.Parallel()
+	const table = ""
+	u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", ships: func(files map[string]string) {
+		shipsPlugin(t, files, "lint-b", strings.ReplaceAll(tabledWiring, "standin", "lint-b"))
+		files["presets/lint-b/lint-b.conf"], files["checkers.jsonl"] = placedText, table
+	}}
+	_, plan, refused, err := upgraded(t, u)
+	if refused != nil || err != nil {
+		t.Fatalf("%+v, %v", refused, err)
+	}
+	want := "lint-b: " + filledLine(table)
+	if !slices.ContainsFunc(plan.Sections, func(s model.Section) bool { return slices.Equal(s.Lines, []string{want}) }) {
+		t.Errorf("sections %+v; want one holding %q", plan.Sections, want)
+	}
+}
+
+// TestTheApprovalShowsTheWordsItCannotFill: an approval has no release, so it
+// shows the line as the plugin writes it. Planted failure: a filler word, or an
+// empty line.
+func TestTheApprovalShowsTheWordsItCannotFill(t *testing.T) {
+	t.Parallel()
+	line := tabledLine
+	if shown := coreapi.ApprovalLines(plugin.Tool{Tool: "alpha", Wiring: &plugin.Wiring{RunLine: &line}})[0]; shown != tabledLine {
+		t.Errorf("the approval shows %q, want %q", shown, tabledLine)
+	}
+}

@@ -50,7 +50,7 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 		line.Place, line.Where = model.WiringPlace{How: model.WiringAsCommand}, note
 		out = append(out, line)
 	}
-	command, err := runLine(tool, w)
+	command, _, err := filledRunLine(tool, m, runWords{Package: ask.Package, Table: ask.Table})
 	if err != nil {
 		return nil, err
 	}
@@ -86,6 +86,14 @@ func oneTool(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired,
 		return err
 	}
 	var line model.WiringLine
+	if takesTable(m) {
+		// a line that cannot be filled says why in place of why it has no hook
+		_, unfilled, err := filledRunLine(tool, m, runWords{Package: ask.Package, Table: ask.Table})
+		if err != nil {
+			return err
+		}
+		why = firstSaid(unfilled, why)
+	}
 	if why == "" {
 		line, why = hookLine(tool, command, ask.Hooks[tool], files)
 	}
