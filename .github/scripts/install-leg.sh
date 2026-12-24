@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # One leg of the install run, on the runner it runs on: gragas installed from a release archive,
 # never from a go build of the tree, from a new, empty home; the golangci-lint plugin added by path,
-# approved once by digest on the command line; and `gragas check` over a fresh project ending green.
+# approved once by digest on the command line; a one-rule rulebook released and tagged by it; and
+# `gragas check` over a fresh project pinned to that release ending green, then ending on a finding
+# with govet switched off.
 # release.yml and install-run.yml run it as birdtable/ci go-release's install-command on Linux and
 # macOS, over the archives go-release's build made.
 #
@@ -138,64 +140,22 @@ gragas version
 project="$work/project"
 mkdir "$project"
 git init -q "$project"
-mkdir -p "$project/.gragas" "$project/book/language/go/rules"
-printf '%s\n' '{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}' > "$project/.gragas/pin.json"
-cat > "$project/book/rulebook.yaml" <<'EOF'
-format: 3
-name: example
-version: 1.0.0
-kind: base
-licences:
-  rules: CC-BY-4.0
-language: en
-owners: [team-a]
-governance:
-  contribution: open
-  decision_required: false
-  trial_releases: 1
-  review_days: 30
-EOF
-cat > "$project/book/structure.yaml" <<'EOF'
-format: 3
-layers:
-  - slug: language
-    name: Language
-    parts:
-      - slug: go
-        name: Go
-        concerns:
-          - slug: errors
-            name: Errors
-kinds: []
-EOF
-cat > "$project/book/sources.yaml" <<'EOF'
-format: 3
-sources:
-  - slug: effective-go
-    kind: guide
-    title: Effective Go
-    locator: https://go.dev/doc/effective_go
-    attribution: The Go authors
-    verified: "2026-11-01"
-EOF
-cat > "$project/book/language/go/rules/errors.yaml" <<'EOF'
-format: 3
-part: go
-concern: errors
-rules:
-  - id: go.errors.1
-    statement: Run go vet.
-    strength: must
-    status: active
-    origin: authored
-    sources:
-      - {ref: effective-go, backs: rule}
-    bindings:
-      - {tool: golangci-lint, target: config, key: govet, severity: error, rung: 0, run_point: push}
-EOF
+# The rulebook the project follows, released below by the installed gragas: init's skeleton, and
+# one active rule bound to golangci-lint's govet.
+book="$work/book"
+mkdir "$book"
+git init -q -b main "$book"
+git -C "$book" config user.name 'install leg'
+git -C "$book" config user.email 'install-leg@example.test'
 printf 'version: "2"\nlinters:\n  default: standard\n' > "$project/.golangci.yml"
 printf 'module example.test/project\n\ngo 1.25\n' > "$project/go.mod"
 printf 'package project\n\n// Answer is the answer.\nconst Answer = 42\n' > "$project/project.go"
+# A go.mod at the root asks for the four tiers' Taskfile and its hook, taken whole from the fixture
+# check's own tests read, so the two cannot drift.
+tiers=internal/core/api/testdata/tiers/clean
+cp "$tiers/Taskfile.yml" "$project/Taskfile.yml"
+cp -R "$tiers/hooks" "$project/hooks"
+chmod +x "$project/hooks/pre-push"
 pin=$(grep -E '^  golangci-lint@[0-9]+\.[0-9]+\.[0-9]+: \{' tools.yaml || true)
 [ "$(printf '%s\n' "$pin" | grep -c .)" -eq 1 ] || fail "tools.yaml pins no one golangci-lint plugin"
 plugin_version=$(printf '%s\n' "$pin" | sed -E 's/^  golangci-lint@([0-9.]+): .*/\1/')
@@ -237,13 +197,20 @@ if [ "$RUNNER_OS" = Windows ]; then
   mkdir "$work/localappdata"
   export LOCALAPPDATA="$work/localappdata"
 else
-  (umask 022 && mkdir -p "$home/.config/gragas" && printf 'version: 1\nprograms:\n  git: %s\ntool-paths:\n  %s:\n    %s: %s\n' "$(command -v git)" "$root" "golangci-lint@$tool_version" "$toolpath" > "$home/.config/gragas/settings.yaml")
+  (umask 022 && mkdir -p "$home/.config/gragas" && printf 'version: 1\nsandbox: netblock\nprograms:\n  git: %s\ntool-paths:\n  %s:\n    %s: %s\n' "$(command -v git)" "$root" "golangci-lint@$tool_version" "$toolpath" > "$home/.config/gragas/settings.yaml")
   cat "$home/.config/gragas/settings.yaml"
 fi
 
-cd "$project"
+cd "$book"
+gragas init --kind rulebook --name example --owner team-a --layer language --part go --apply
+printf '%s\n' '{"description":"golangci-lint","hand_written_presets":false,"tool_id":"golangci-lint"}' > tools.jsonl
+printf '%s\n' '{"attribution":"The Go authors","kind":"guide","locator":"https://go.dev/doc/effective_go","source_id":"effective-go","title":"Effective Go","verified":"2026-11-01"}' > sources.jsonl
+printf '%s\n' '{"description":"General","dimension_id":"concern","position":1,"tag_id":"go.general"}' >> tags.jsonl
+printf '%s\n' '{"related_tag_id":"go","relation":"implies","tag_id":"go.general"}' >> tag_relations.jsonl
+printf '%s\n' '{"id":"go.general.1","statement":"Run go vet.","strength":"must","status":"active","review_by":"2028-01-01","origin":"authored","tags":["go","go.general","language"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":"golangci-lint","target":"config","entry":"govet","value":true,"severity":"error","rung":0,"run_point":"push"}]}' > language/go/rules/general.jsonl
 
-# plugin add, by path: the dry run ends 6, then --apply.
+# plugin add, by path, in the book, whose release takes its preset from the plugin: the dry run
+# ends 6, then --apply.
 c=0
 gragas plugin add "$bundle" || c=$?
 [ "$c" -eq 6 ] || fail "the dry run of plugin add ended $c, not 6"
@@ -276,11 +243,34 @@ gragas plugin list
 approved=$(gragas plugin list --json | jq '[.rows[] | select(.name == "golangci-lint" and .approved)] | length' | tr -d '\r')
 [ "$approved" -eq 1 ] || fail "golangci-lint is not approved after the approval"
 
+# The release, its tag, a bare repository holding the tag, and the project pinned to it. The one
+# approval above is by digest, so it holds for the project's own plugin add too.
+git add -A
+git commit -q -m 'the book'
+mkdir "$work/releases"
+gragas release --releases "$work/releases" --apply
+gragas release tag "$work/releases/1.0.0" --apply
+git clone -q --bare "$book" "$work/book.git"
+git -C "$work/book.git" fetch -q "$book" refs/tags/v1.0.0:refs/tags/v1.0.0
+cd "$project"
+gragas init --kind project --rulebook example --from "$work/book.git" --version 1.0.0 --parts go --apply
+gragas plugin add "$bundle" --apply
+approved=$(gragas plugin list --json | jq '[.rows[] | select(.name == "golangci-lint" and .approved)] | length' | tr -d '\r')
+[ "$approved" -eq 1 ] || fail "the project's golangci-lint does not read as approved"
+
 # gragas check, run in the project with no -C: check's -C names a repository holding rulebook/ and
-# takes the old rulebook check, which ends a project not ready ("it has no rulebook/parts.yaml").
-# Below the pin, a bare check is the project's.
+# takes the old rulebook check. Below the pin, a bare check is the project's.
 code=0
 out=$(gragas check 2>&1) || code=$?
 printf '%s\n' "$out"
 word=$(printf '%s\n' "$out" | tr -d '\r' | grep -oE '\b(done|clean|findings|not ready|refused|failed)\b' | tail -n 1 || true)
 [ "$code" -eq 0 ] || fail "gragas check ended $code ($word), not green"
+
+# One case more: govet switched off in the project's .golangci.yml is a finding, so the green above
+# was judged by the real golangci-lint against the release's preset, not passed over.
+printf 'version: "2"\nlinters:\n  default: standard\n  disable:\n    - govet\n' > "$project/.golangci.yml"
+off=0
+out=$(gragas check 2>&1) || off=$?
+printf '%s\n' "$out"
+[ "$off" -eq 1 ] || fail "with govet off, gragas check ended $off, not 1 (findings)"
+printf '%s\n' "$out" | grep -q 'go\.general\.1' || fail "with govet off, gragas check names no go.general.1"
