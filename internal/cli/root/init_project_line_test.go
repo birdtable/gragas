@@ -1,6 +1,8 @@
 package root
 
 import (
+	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"path"
@@ -9,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/config"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -22,19 +25,20 @@ const lineFrom = "https://example.test/demo.git"
 func releasedInit(t *testing.T, more map[string]string, args ...string) (j *journalProcess, hash string) {
 	t.Helper()
 	j = initProcess(t, nil, append([]string{"--kind", "project"}, args...)...)
-	const schemas = "../../host/assets/contract/schema/v2"
+	const schemas = "../../host/assets/contract/schema/v3"
 	entries, err := os.ReadDir(schemas)
 	if err != nil {
 		t.Fatal(err)
 	}
 	assets := map[string]string{}
 	for _, e := range entries {
-		assets["contract/schema/v2/"+e.Name()] = readFile(t, path.Join(schemas, e.Name()))
+		assets["contract/schema/v3/"+e.Name()] = readFile(t, path.Join(schemas, e.Name()))
 	}
 	w := j.sc.out
-	w.SeedSchemas("v2/document-bundle.schema.json", "v3/history.schema.json")
+	readDocs(w)
+	w.SeedSchemas("v3/document-bundle.schema.json", "v3/history.schema.json")
 	w.SeedAssets(assets)
-	tree := map[string]string{"bundle.json": demoBundle(t)}
+	tree := map[string]string{rulebookFile: releaseFile(demoBundle(t))}
 	maps.Copy(tree, more)
 	hash = w.SeedAnnotatedRelease(lineFrom, "v1.0.0", "demo", tree)
 	w.CommitTip(lineFrom, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
@@ -208,4 +212,27 @@ func TestInitWithoutAgentsWritesNoAgentFile(t *testing.T) {
 	if lock := made.file(agentLockPath); lock == "" || strings.Contains(lock, `"written"`) {
 		t.Errorf("the lock lists files written, or is not there:\n%s", lock)
 	}
+}
+
+// releaseFile is the rulebook.json of a release whose document is doc, and doc
+// itself where it names no rulebook.
+func releaseFile(doc string) string {
+	var d struct {
+		Identity struct{ Name, Version string }
+	}
+	if json.Unmarshal([]byte(doc), &d) != nil || d.Identity.Name == "" {
+		return doc
+	}
+	return fmt.Sprintf(`{"contract":3,"name":%q,"version":%q,"doc":%s}`+"\n", d.Identity.Name, d.Identity.Version, doc)
+}
+
+// readDocs has w load such a release as the book its document says.
+func readDocs(w *porttest.World) {
+	w.ReadBooks(coreapi.LoadQueries(), func(data []byte) (model.Book, bool) {
+		var file struct{ Doc json.RawMessage }
+		if json.Unmarshal(data, &file) != nil || file.Doc == nil {
+			return model.Book{}, false
+		}
+		return coreapi.DocumentBook(file.Doc)
+	})
 }

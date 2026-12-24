@@ -165,7 +165,7 @@ func contract3Root(t *testing.T, environ []string) (string, []string) {
 		if file != "" {
 			preset = `{"path": "` + file + `", "inputs": [], "mark": true}`
 		}
-		manifest := filepath.Join(root, "plugins", p.name, p.version, "manifest.json")
+		manifest := filepath.Join(root, "plugins", p.name, p.version, "plugin.json")
 		if _, err := os.Stat(manifest); errors.Is(err, os.ErrNotExist) {
 			if err := os.WriteFile(manifest, []byte(toolManifest(p.name, preset)), 0o600); err != nil {
 				t.Fatal(err)
@@ -324,7 +324,7 @@ func toolManifest(tool, preset string) string {
 	return `{"contract": 3, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "2.0.0", "tool": "` + tool + `", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["preset"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "p", "path": "bin/p", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "sha256:` + strings.Repeat("0", 64) + `"` + preset + "}\n"
 }
 
-// A plugin's manifest is read as the engine reads it, manifest.json of
+// A plugin's manifest is read as the engine reads it, plugin.json of
 // contract 3: the tool, the preset's path and the mark. A manifest with no
 // preset makes none, and one that is not a manifest of contract 3 is refused,
 // saying where.
@@ -371,9 +371,9 @@ func markedRoot(t *testing.T, golangci string) (string, []pluginPin) {
 	t.Helper()
 	dir := filestest.Private(t)
 	writeRoot(t, dir, map[string]string{
-		"plugins/golangci-lint/2.0.0/manifest.json": toolManifest("golangci-lint", `{"path": "golangci.yml", "inputs": ["settings.yml"], "mark": true}`),
-		"plugins/ast-grep/1.0.0/manifest.json":      toolManifest("ast-grep", `{"path": "sgconfig.yml", "inputs": [], "mark": true}`),
-		"presets/golangci-lint/golangci.yml":        golangci,
+		"plugins/golangci-lint/2.0.0/plugin.json": toolManifest("golangci-lint", `{"path": "golangci.yml", "inputs": ["settings.yml"], "mark": true}`),
+		"plugins/ast-grep/1.0.0/plugin.json":      toolManifest("ast-grep", `{"path": "sgconfig.yml", "inputs": [], "mark": true}`),
+		"presets/golangci-lint/golangci.yml":      golangci,
 	})
 	return dir, []pluginPin{{name: "golangci-lint", version: "2.0.0"}, {name: "ast-grep", version: "1.0.0"}}
 }

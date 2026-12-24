@@ -75,6 +75,9 @@ func (b Binding) Ref(rule RuleID) BindingRef {
 	if b.Owner != nil {
 		ref.Binding += fmt.Sprintf(" %#v", b.Owner.Filled())
 	}
+	if b.Fills != nil {
+		ref.Binding += fmt.Sprintf(" fills %#v", b.Fills)
+	}
 	return ref
 }
 

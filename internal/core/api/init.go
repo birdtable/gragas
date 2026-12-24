@@ -5,12 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
-	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -78,7 +75,7 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 		if err != nil {
 			return model.Plan{}, err
 		}
-		inputs, err := format.InitInputs(p.Tree, root)
+		inputs, err := format.InitInputs(p.Tree, root, format.InitRuleFile(f))
 		if err != nil {
 			return model.Plan{}, fmt.Errorf("read the init inputs: %w", err)
 		}
@@ -91,13 +88,15 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return model.Plan{}, fmt.Errorf("%s could not be read: %w", format.AttributesFile, err)
 		}
-		held, contrary := format.WithByteHeld(format.WithHistoryUnion(attrs), slices.Sorted(maps.Values(contract.TableFiles())))
-		want = append(want, model.Target{Path: format.AttributesFile, Data: held})
+		held, contrary := format.WithByteHeld(format.WithHistoryUnion(attrs), format.ByteTables())
+		ruleFile := format.InitRuleFile(f)
+		want = append(want, model.Target{Path: ruleFile, Data: []byte{}}, model.Target{Path: format.AttributesFile, Data: held})
 		targets = nil
 		for _, t := range want {
 			have, err := p.Tree.Read(root, t.Path)
 			switch {
-			case err == nil && string(have) == string(t.Data):
+			// a rule file that is there holds rules: never written over
+			case err == nil && (t.Path == ruleFile || string(have) == string(t.Data)):
 				continue
 			case err == nil:
 				t.Before = apply.DigestBytes(have)
@@ -124,21 +123,15 @@ func InitRulebook(p port.Ports, root model.Root, f model.InitForm, l Lines, run,
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
 	return NewChange(p, root, Spec{
 		Command: command, Applies: l.Applies, Engine: engine, Run: run,
-		Scope: append(format.InitFiles(), format.AttributesFile, format.HistoryFile),
+		Scope: append(format.InitFiles(), format.InitRuleFile(f), format.AttributesFile, format.HistoryFile),
 		Plan:  plan, Render: render, Record: format.InitRecord(p.Tree, p.Schema, root, f),
 	}), nil
 }
 
 func summary(f model.InitForm, file string) string {
 	switch file {
-	case "rulebook.jsonl":
-		return "who the rulebook is: " + f.Name + " " + f.Version
-	case "rulebook_owners.jsonl":
-		return "who owns it"
-	case "rulebook_extends.jsonl":
-		return "what it extends"
-	case "rulebook_imports.jsonl":
-		return "what it imports"
+	case format.RulebookFile:
+		return "who the rulebook is: " + f.Name + " " + f.Version + ", and who owns it"
 	case format.AttributesFile:
 		return "git merges " + format.HistoryFile + " by union: " + format.HistoryUnion
 	}

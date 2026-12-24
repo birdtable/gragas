@@ -243,3 +243,20 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 		t.Errorf("a path 4 times as deep allocated %d bytes against %d", deep, short)
 	}
 }
+
+// A tree is a project's root, so it holds the files whose names begin with a
+// dot, but never a repository's own folder, in any case and at any depth.
+func TestATreeTakesDotNamesAndRefusesDotGit(t *testing.T) {
+	t.Parallel()
+	for name, taken := range map[string]bool{
+		".gragas/project.yml": true, ".gitignore": true, "a/.github/x.yml": true,
+		".git/config": false, ".GIT/config": false, "a/b/.Git/config": false, "a/.git": false,
+	} {
+		files := wholeTree()
+		files["pairs/a.b.1/1/good/"+name] = "x"
+		got, err := proof.LoadPairs(nil, treeOf(files), fileNames(), "r", treeRules())
+		if err != nil || (len(got.Pairs) == 1) != taken {
+			t.Errorf("%s: %d pairs, findings %q, %v; want taken %t", name, len(got.Pairs), msgs(got), err, taken)
+		}
+	}
+}

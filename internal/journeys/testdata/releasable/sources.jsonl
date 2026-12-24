@@ -1,0 +1,8 @@
+{"attribution":"alex","kind":"guide","locator":"https://example.com/effective-go","source_id":"effective-go","title":"Effective Go","verified":"2026-09-01"}
+{"kind":"standard","locator":"RFC 0001","source_id":"rfc-0001","title":"A standard of errors"}
+{"attribution":"alex","kind":"study","locator":"doi:10.0000/fixture.1","source_id":"error-study","title":"A study of error messages"}
+{"kind":"incident","locator":"https://example.org/outage-1","source_id":"outage-note","title":"The outage with no cause in its error","verified":"2026-09-15"}
+{"kind":"decision-record","locator":"wrap-errors","source_id":"wrap-record","title":"The record of wrapping"}
+{"kind":"vendor-document","locator":"https://example.com/linter/manual","source_id":"tool-manual","title":"The linter manual"}
+{"kind":"own-decision","locator":"house-call","source_id":"house-call","title":"A call the owners made"}
+{"kind":"guide","locator":"language/web/guide.md","source_id":"guide-web","title":"Web"}

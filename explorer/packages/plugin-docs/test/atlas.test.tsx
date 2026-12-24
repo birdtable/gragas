@@ -20,7 +20,7 @@ const docs: Host = {
     const history = memoryHistory(`/standards/explorer${address}`);
     return shadowPage(
       () => {
-        site = openSite(`${folder}bundle.json`, history);
+        site = openSite(folder, history);
         return site.page;
       },
       () => decodeURIComponent(history.location.hash),

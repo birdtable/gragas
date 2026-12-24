@@ -20,32 +20,36 @@ import (
 // owner among them, and the words by their digests.
 
 const (
-	ruleStoreRuleTags = "rule_tags.jsonl"
-	ruleStoreTags     = "tags.jsonl"
+	ruleStoreTags = "tags.jsonl"
 	// ownerDimension is the dimension whose tag says who answers for a rule,
 	// and ownerTag what that tag's name starts with.
 	ownerDimension = format.OwnerDimension
 	ownerTag       = ownerDimension + "."
 )
 
-// lifecycleOfRow is the whole lifecycle of a rule as its row and its owner
+// lifecycleOfLine is the whole lifecycle of a rule as its line and its owner
 // give it.
-func lifecycleOfRow(r model.StoredRule, owner string) model.Lifecycle {
-	l := model.Lifecycle{Status: r.Status, Owner: owner}
-	if r.ReviewBy != nil {
-		l.ReviewBy = *r.ReviewBy
+func lifecycleOfLine(r ruleLine, owner string) model.Lifecycle {
+	return model.Lifecycle{Status: r.Status, Owner: owner, ReviewBy: r.ReviewBy, ZeroBy: r.ZeroBy, ReplacedBy: r.ReplacedBy}
+}
+
+// storedOf is the rule of a line as a plan names it.
+func storedOf(r ruleLine) model.StoredRule {
+	given := func(v string) *string {
+		if v == "" {
+			return nil
+		}
+		return &v
 	}
-	if r.ZeroBy != nil {
-		l.ZeroBy = *r.ZeroBy
+	out := model.StoredRule{RuleID: r.ID, Statement: r.Statement, Strength: r.Strength, Status: r.Status, Origin: r.Origin, ReviewBy: given(r.ReviewBy), ZeroBy: given(r.ZeroBy)}
+	if r.ReplacedBy != "" {
+		out.ReplacedBy = &r.ReplacedBy
 	}
-	if r.ReplacedBy != nil {
-		l.ReplacedBy = *r.ReplacedBy
-	}
-	return l
+	return out
 }
 
 // changedWords are the words of a rule that moved, in the order of their names.
-func changedWords(was, now model.StoredRule) []model.FieldChange {
+func changedWords(was, now ruleLine) []model.FieldChange {
 	var out []model.FieldChange
 	of := func(v string) model.Digest {
 		if v == "" {
@@ -64,15 +68,10 @@ func changedWords(was, now model.StoredRule) []model.FieldChange {
 	return out
 }
 
-type ruleTagRow struct {
-	RuleID model.RuleID `json:"rule_id"`
-	TagID  string       `json:"tag_id"`
-}
-
 // tagsOf are the ids of the tags of a dimension.
 func (b *ruleStoreBook) tagsOf(dimension string) (map[string]bool, error) {
 	out := map[string]bool{}
-	r := jsonl.NewReader(bytes.NewReader(b.files[ruleStoreTags]))
+	r := jsonl.NewReader(bytes.NewReader(b.file(ruleStoreTags)))
 	for {
 		row := map[string]any{}
 		err := r.Next(&row)
@@ -90,75 +89,43 @@ func (b *ruleStoreBook) tagsOf(dimension string) (map[string]bool, error) {
 
 // ownerOf is who answers for the rule: the name in its owner tag, "" when it
 // has none, the names joined by commas when it has several.
-func (b *ruleStoreBook) ownerOf(id model.RuleID) (string, error) {
+func (b *ruleStoreBook) ownerOf(r ruleLine) (string, error) {
 	owners, err := b.tagsOf(ownerDimension)
 	if err != nil {
 		return "", err
 	}
 	var names []string
-	r := jsonl.NewReader(bytes.NewReader(b.files[ruleStoreRuleTags]))
-	for {
-		var row ruleTagRow
-		err := r.Next(&row)
-		if errors.Is(err, io.EOF) {
-			slices.Sort(names)
-			return strings.Join(names, ","), nil
-		}
-		if err != nil {
-			return "", fmt.Errorf("%s: %w", ruleStoreRuleTags, err)
-		}
-		if row.RuleID == id && owners[row.TagID] {
-			names = append(names, strings.TrimPrefix(row.TagID, ownerTag))
+	for _, tag := range r.Tags {
+		if owners[tag] {
+			names = append(names, strings.TrimPrefix(tag, ownerTag))
 		}
 	}
+	slices.Sort(names)
+	return strings.Join(names, ","), nil
 }
 
-// retag is rule_tags.jsonl with the rule's owner tags replaced by the tag of
-// name, or taken away when name is "". The tag itself is a row a person writes.
-func (b *ruleStoreBook) retag(id model.RuleID, name string) (model.RuleWrite, []movedLine, error) {
+// retag puts the tag of name in the place of the rule's owner tags, or takes
+// them away when name is "". The tag itself is a row a person writes.
+func (b *ruleStoreBook) retag(r *ruleLine, name string) error {
 	owners, err := b.tagsOf(ownerDimension)
 	if err != nil {
-		return model.RuleWrite{}, nil, err
+		return err
 	}
 	if name != "" && !owners[ownerTag+name] {
-		return model.RuleWrite{}, nil, &model.RuleRefused{Msg: fmt.Sprintf("there is no owner tag %s%s", ownerTag, name), Hint: "add it to tags.jsonl with dimension_id owner, then run this again"}
+		return &model.RuleRefused{Msg: fmt.Sprintf("there is no owner tag %s%s", ownerTag, name), Hint: "add it to tags.jsonl with dimension_id owner, then run this again"}
 	}
-	var fresh []byte
+	tags := slices.DeleteFunc(slices.Clone(r.Tags), func(t string) bool { return owners[t] })
 	if name != "" {
-		if fresh, err = jsonl.Marshal(ruleTagRow{id, ownerTag + name}); err != nil {
-			return model.RuleWrite{}, nil, fmt.Errorf("write the owner's line: %w", err)
-		}
+		at, _ := slices.BinarySearch(tags, ownerTag+name)
+		tags = slices.Insert(tags, at, ownerTag+name)
 	}
-	was := b.files[ruleStoreRuleTags]
-	var out []byte
-	var moved []movedLine
-	added := fresh
-	for i, line := range bytes.SplitAfter(was, []byte("\n")) {
-		if len(bytes.TrimSpace(line)) > 0 {
-			var row ruleTagRow
-			if err := jsonl.NewReader(bytes.NewReader(line)).Next(&row); err != nil {
-				return model.RuleWrite{}, nil, fmt.Errorf("%s line %d: %w", ruleStoreRuleTags, i+1, err)
-			}
-			if row.RuleID == id && owners[row.TagID] {
-				moved = append(moved, movedLine{file: ruleStoreRuleTags, was: line})
-				out, fresh = append(out, fresh...), nil // the new tag takes the old one's place
-				continue
-			}
-		}
-		out = append(out, line...)
-	}
-	if len(fresh) > 0 && len(out) > 0 && !bytes.HasSuffix(out, []byte("\n")) {
-		out = append(out, '\n')
-	}
-	if added != nil {
-		moved = append(moved, movedLine{file: ruleStoreRuleTags, is: added})
-	}
-	return model.RuleWrite{Path: below(b.dir, ruleStoreRuleTags), Data: append(out, fresh...), Before: digestOrNone(was)}, moved, nil
+	r.Tags = tags
+	return nil
 }
 
 // editRow puts the words and dates an edit asks for on the rule's row, and
 // refuses one no row can hold. The owner is not a field of the row.
-func editRow(r *model.StoredRule, req *model.EditStoredRule) error {
+func editRow(r *ruleLine, req *model.EditStoredRule) error {
 	if req.Statement != nil {
 		if strings.TrimSpace(*req.Statement) == "" || strings.ContainsAny(*req.Statement, "\r\n") {
 			return &model.RuleRefused{Msg: "the statement is one sentence on one line", Hint: "give it as --statement"}
@@ -175,23 +142,21 @@ func editRow(r *model.StoredRule, req *model.EditStoredRule) error {
 }
 
 // editDates puts the two dates an edit asks for on the rule's row.
-func editDates(r *model.StoredRule, req *model.EditStoredRule) error {
+func editDates(r *ruleLine, req *model.EditStoredRule) error {
 	for _, d := range []struct {
-		flag     string
-		give, to **string
-	}{{"--review-by", &req.ReviewBy, &r.ReviewBy}, {"--zero-by", &req.ZeroBy, &r.ZeroBy}} {
-		if *d.give == nil {
+		flag string
+		give *string
+		to   *string
+	}{{"--review-by", req.ReviewBy, &r.ReviewBy}, {"--zero-by", req.ZeroBy, &r.ZeroBy}} {
+		if d.give == nil {
 			continue
 		}
-		v := **d.give
-		if v == "" {
-			*d.to = nil
-			continue
+		if v := *d.give; v != "" {
+			if _, err := time.Parse(time.DateOnly, v); err != nil {
+				return &model.RuleRefused{Msg: fmt.Sprintf("%q is not a day", v), Hint: "give " + d.flag + " as YYYY-MM-DD, or empty to take the date away"}
+			}
 		}
-		if _, err := time.Parse(time.DateOnly, v); err != nil {
-			return &model.RuleRefused{Msg: fmt.Sprintf("%q is not a day", v), Hint: "give " + d.flag + " as YYYY-MM-DD, or empty to take the date away"}
-		}
-		*d.to = &v
+		*d.to = *d.give
 	}
 	return nil
 }

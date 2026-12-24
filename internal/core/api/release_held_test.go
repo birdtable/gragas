@@ -22,22 +22,22 @@ var errNoStore = errors.New("no store")
 // Planted: pinnedBook without heldTree loads all three.
 func TestCheckReadsAPinnedTableReleaseAsItWasWalked(t *testing.T) {
 	t.Parallel()
-	const table = `{"contract":2,"name":"example","version":"1.1.0"}` + "\n"
+	const table = `{"contract":3,"name":"example","version":"1.1.0"}` + "\n"
 	for name, c := range map[string]struct {
 		folder bool
 		alter  func(files map[string]string)
 		says   string
 	}{
-		"a table changed":     {alter: func(f map[string]string) { f["rules.jsonl"] = "{" }, says: "rules.jsonl changed after"},
+		"a table changed":     {alter: func(f map[string]string) { f["lang/go/rules/style.jsonl"] = "{" }, says: "lang/go/rules/style.jsonl changed after"},
 		"a table added":       {alter: func(f map[string]string) { f["exemptions.jsonl"] = "{}\n" }, says: "exemptions.jsonl was put in"},
-		"a table gone":        {alter: func(f map[string]string) { delete(f, "rules.jsonl") }, says: "rules.jsonl is gone since"},
+		"a table gone":        {alter: func(f map[string]string) { delete(f, "lang/go/rules/style.jsonl") }, says: "lang/go/rules/style.jsonl is gone since"},
 		"a repository folder": {folder: true, says: "no store"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w, root, a, _ := pinnedProject(t, "1.1.0")
 			w.SeedStore(porttest.StoreSeed{Fails: errNoStore})
-			tables := map[string]string{release.RulebookTable: table, "rules.jsonl": "{}\n"}
+			tables := map[string]string{release.RulebookTable: table, "lang/go/rules/style.jsonl": "{}\n"}
 			book, err := releasedRoot(t.Context(), w.Ports().Medium, bookFrom, "v1.1.0")
 			if err != nil {
 				t.Fatal(err)

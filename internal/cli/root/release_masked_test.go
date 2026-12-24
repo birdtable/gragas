@@ -34,10 +34,11 @@ func holdsAll(all, want []string) bool {
 // note behind a character that is escaped.
 func releasingNamed(t *testing.T, list string, args ...string) *typedRun {
 	t.Helper()
-	const typed, checker = "/out/" + presetNamed, "/owner/" + presetNamed
-	r := releasing(t, typed, slices.Concat([]string{"release", "--releases", typed, "--checker", presetNamed + "=" + checker}, args)...)
+	const typed, checkers = "/out/" + presetNamed, "/owner/" + presetNamed
+	r := releasingOver(t, typed, map[string]string{"checkers.jsonl": checkerRow(t, presetNamed)},
+		slices.Concat([]string{"release", "--releases", typed, "--checkers", checkers}, args)...)
 	w := r.sc.out
-	w.Seed(checker, map[string]string{"index.js": "export default {}\n"})
+	seedBuilt(w, checkers, presetNamed)
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends = "stylelint", true
 	if err := json.Unmarshal([]byte(`{"path":"standin.conf","mark":true}`), &p.Facts.Preset); err != nil {
@@ -81,9 +82,9 @@ func TestAReleasesAnswerHidesAListedName(t *testing.T) {
 				case unread:
 					want, says = exit.NotReady, []string{"the names file"}
 				case document:
-					says = append(says, "checkers/<name>/index.js", "/owner/<name>")
+					says = append(says, "checkers/<name>/built.js", "/owner/<name>")
 				default:
-					says = append(says, folder, "checkers/<name>/ from /owner/<name> at ", "stylelint says: ")
+					says = append(says, folder, "checkers/<name>/ from /owner/<name>/<name> at ", "stylelint says: ")
 				}
 				if want == exit.Declined {
 					says = append(says, "the command that applies it holds a name on the names list and is not given")
@@ -138,26 +139,24 @@ func TestAReleasesAnswerHidesAListedName(t *testing.T) {
 // are given.
 //
 // Risk: the answer hides a part of the folder and the line under it says which.
-// Planted: the line alone asked for, each word asked for whole, and the
-// checker's two sides asked for as one.
+// Planted: the line alone asked for, and each word asked for whole.
 func TestAReleasesLineToTypeIsNotGivenWithAListedName(t *testing.T) {
 	t.Parallel()
 	const anchored = "^zorblax$\n"
 	for _, c := range []struct {
-		name, list, typed, checker, dir string
-		given                           bool
+		name, list, typed, dir string
+		given                  bool
 	}{
-		{"one part of a folder", anchored, "/out/zorblax", "a", "/owner/a", false},
-		{"a name that quoting splits", "zor'blax\n", "/out/zor'blax", "a", "/owner/a", false},
-		{"a checker's name", anchored, "/out", "zorblax", "/owner/a", false},
-		{"a part of a checker's folder", anchored, "/out", "a", "/owner/zorblax", false},
-		{"no listed name", anchored, "/out/zorblaxes", "a", "/owner/a", true},
+		{"one part of a folder", anchored, "/out/zorblax", "/owner/a", false},
+		{"a name that quoting splits", "zor'blax\n", "/out/zor'blax", "/owner/a", false},
+		{"a part of the checkers' folder", anchored, "/out", "/owner/zorblax", false},
+		{"no listed name", anchored, "/out/zorblaxes", "/owner/a", true},
 	} {
 		for _, mode := range [][]string{nil, {"--json"}} {
 			t.Run(strings.Join(append([]string{c.name}, mode...), " "), func(t *testing.T) {
 				t.Parallel()
-				r := releasing(t, c.typed, slices.Concat([]string{"release", "--releases", c.typed, "--checker", c.checker + "=" + c.dir}, mode)...)
-				r.sc.out.Seed(c.dir, map[string]string{"index.js": "export default {}\n"})
+				r := releasing(t, c.typed, slices.Concat([]string{"release", "--releases", c.typed, "--checkers", c.dir}, mode)...)
+				seedBuilt(r.sc.out, c.dir, "wrapcheck-plugin")
 				names := filepath.Join(t.TempDir(), "names")
 				r.sc.out.SeedOutside(names, c.list)
 				r.p.Config.NamesFile = names
@@ -201,7 +200,6 @@ func TestAReleaseThatChangesNothingHidesTheVersionBefore(t *testing.T) {
 	for _, mode := range [][]string{nil, {"--json"}} {
 		r := releasing(t, "/out", append([]string{"release", "--releases", "/out", "--previous", before}, mode...)...)
 		r.sc.out.Seed(before, files)
-		r.sc.out.SeedSchemas("v2/document-trials.schema.json")
 		names := filepath.Join(t.TempDir(), "names")
 		r.sc.out.SeedOutside(names, "^1\\.2\\.0$\n")
 		r.p.Config.NamesFile = names

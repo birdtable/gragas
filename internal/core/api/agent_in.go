@@ -76,7 +76,7 @@ func harnessAt(ctx context.Context, p port.Ports, root model.Root, name string, 
 	if !approved {
 		return harnessHere{}, &apply.NotReadyError{Reason: "the harness plugin " + name + " " + ref.Version + " is not approved on this machine", Hint: approveHint(line, name, ref.Version)}
 	}
-	return harnessHere{entry: model.LockPlugin{Name: name, Version: ref.Version, Digest: m.Harness.Wasm}, spec: m.Harness.Harness, read: b.Read}, nil
+	return harnessHere{entry: model.LockPlugin{Name: name, Version: ref.Version, Digest: string(b.Read)}, spec: m.Harness.Harness, read: b.Read}, nil
 }
 
 // AgentsIn opts the project in root in to the harness plugins names, or brings

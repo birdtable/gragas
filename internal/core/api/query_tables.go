@@ -6,13 +6,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -135,33 +138,71 @@ func placeBindings(rules []model.Rule, files []model.StoreFile) error {
 	return nil
 }
 
-// releaseTables are the table files the held release lists at its root, each
-// read again and held to the digest the list gives it.
+// releaseTables are the files the Store loads the held release's tables from,
+// each read again and held to the digest the release's list gives it.
 func releaseTables(tree port.Tree, held release.Fetched, pin model.Pin) ([]model.StoreFile, error) {
-	listed := map[string]string{}
-	for _, e := range held.List.Files {
-		listed[e.Path] = e.Digest
+	if listedDigest(held, format.RulebookFile) == "" {
+		return nil, &queryNotReady{msg: fmt.Sprintf("the release %s of %s holds no %s, and a query reads a rulebook kept as tables", pin.Version, pin.Rulebook, format.RulebookFile)}
 	}
-	names := contract.TableFiles()
-	if listed[names["rulebook"]] == "" {
-		return nil, &queryNotReady{msg: fmt.Sprintf("the release %s of %s holds its rules as a built bundle, and a query reads a rulebook kept as tables", pin.Version, pin.Rulebook)}
+	read := map[string]bool{}
+	files, err := format.ReleaseStoreFiles(listedTree{Tree: tree, held: held, read: read}, held.Root, standingTables(), contract.MaxDocument)
+	if err == nil {
+		err = everyListedRead(held, read)
 	}
-	var files []model.StoreFile
-	for _, name := range names {
-		if _, ok := listed[name]; !ok {
-			continue
-		}
-		data, err := listedFile(tree, held, name, "")
-		if _, refused := errors.AsType[*release.Refused](err); refused {
-			return nil, &ParentError{Msg: fmt.Sprintf("%s of the release %s of %s changed after the release was held to its fingerprint, and it is not read", name, pin.Version, pin.Rulebook), Err: err}
-		}
-		if err != nil {
-			return nil, err
-		}
-		files = append(files, model.StoreFile{Name: name, Data: data})
+	if refused, ok := errors.AsType[*release.Refused](err); ok {
+		return nil, &ParentError{Msg: fmt.Sprintf("%s (the release %s of %s)", refused.Msg, pin.Version, pin.Rulebook), Err: err}
 	}
-	slices.SortFunc(files, func(a, b model.StoreFile) int { return strings.Compare(a.Name, b.Name) })
+	if err != nil {
+		return nil, fmt.Errorf("read the tables of the release %s of %s: %w", pin.Version, pin.Rulebook, err)
+	}
 	return files, nil
+}
+
+// listedTree reads a held release's files only at the digest its list gives.
+type listedTree struct {
+	port.Tree
+	held release.Fetched
+	// read are the paths read so far.
+	read map[string]bool
+}
+
+// everyListedRead refuses a release that lists a file of its book which was
+// not read: it is gone from the folder since the release was held.
+func everyListedRead(held release.Fetched, read map[string]bool) error {
+	for _, e := range held.List.Files {
+		if bookFile(e.Path) && !read[e.Path] {
+			return sinceWalk(e.Path, true, false)
+		}
+	}
+	return nil
+}
+
+// bookFile says whether a load of a release's tables reads the file at p.
+func bookFile(p string) bool {
+	steps := strings.Split(p, "/")
+	switch {
+	case len(steps) == 1:
+		return p == format.RulebookFile || path.Ext(p) == ".jsonl" && p != format.HistoryFile
+	case len(steps) == 3:
+		return steps[2] == format.GuideFile
+	}
+	return format.RuleFile("", p)
+}
+
+// ReadWithin refuses a file the list does not hold as it is.
+func (t listedTree) ReadWithin(root model.Root, at string, maxBytes int64, names port.Names) ([]byte, error) {
+	data, err := t.Tree.ReadWithin(root, at, maxBytes, names)
+	if err != nil {
+		return nil, err
+	}
+	switch want := listedDigest(t.held, at); {
+	case want == "":
+		return nil, sinceWalk(at, false, true)
+	case digest.Hex(data) != want:
+		return nil, sinceWalk(at, true, true)
+	}
+	t.read[at] = true
+	return data, nil
 }
 
 // wholeBook refuses a rulebook that takes rules from another: its tables hold

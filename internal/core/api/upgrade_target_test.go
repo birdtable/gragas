@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"cmp"
 	"errors"
+	"github.com/birdtable/gragas/internal/core/format"
 	"maps"
 	"slices"
 	"strings"
@@ -23,7 +24,7 @@ const (
 	upFrom     = "/versions"
 	upLock     = ".gragas/lock.json"
 	upState    = ".gragas/state.json"
-	upWaivers  = ".gragas/waivers.json"
+	upWaivers  = ".gragas/waivers.jsonl"
 	upManifest = ".gragas/manifest.json"
 	noneOut    = "format: 1\nwithdrawn: []\n"
 )
@@ -67,8 +68,8 @@ func upRelease(t *testing.T, version string) map[string]string {
 		t.Fatalf("the stand-in bundle names its version %d times, want 2", n)
 	}
 	return map[string]string{
-		coreapi.BundlePath: strings.ReplaceAll(b, `"version": "0.9.0"`, `"version": "`+version+`"`),
-		"package.json":     "{\"name\":\"@example/rulebook\",\"version\":\"" + version + "\"}\n",
+		format.RulebookFile: releaseJSON(strings.ReplaceAll(b, `"version": "0.9.0"`, `"version": "`+version+`"`)),
+		"package.json":      "{\"name\":\"@example/rulebook\",\"version\":\"" + version + "\"}\n",
 	}
 }
 
@@ -131,8 +132,9 @@ func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Re
 func upWorld(t *testing.T, u upProject) *porttest.World {
 	t.Helper()
 	w := porttest.NewWorld(t)
+	readDocs(w)
 	w.Instant(time.Date(2026, 11, 22, 9, 0, 0, 0, time.UTC))
-	w.SeedSchemas("v2/document-bundle.schema.json", "v2/document-changelog.schema.json", "v3/history.schema.json")
+	w.SeedSchemas("v3/document-bundle.schema.json", "v3/document-changelog.schema.json", "v3/history.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	for _, v := range u.lists {
 		if u.git {
@@ -307,7 +309,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 	all := []string{"1.0.0", "1.2.0", "1.3.0"}
 	out12 := "format: 1\nwithdrawn:\n  - release: 1.2.0\n    reason: a rule that refuses good code\n    date: 2026-11-20\n"
 	other := "t2:" + strings.Repeat("0", 64)
-	installed := installedAt + "/" + coreapi.BundlePath
+	installed := installedAt + "/" + format.RulebookFile
 	for name, c := range map[string]struct {
 		u    upProject
 		word model.Word
@@ -345,7 +347,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"no lock, the pin at the source": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.1.0", porttest.TreeSum(sourceTree()))},
 			plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 				w.SeedFolderRelease(upFrom, "v1.1.0", sourceTree())
-			}}, word: model.NotReady, says: []string{"release 1.1.0 of fixture-parent", pinFile, "holds no bundle", "made with gragas release"}, hint: project.InitLine},
+			}}, word: model.NotReady, says: []string{"release 1.1.0 of fixture-parent", pinFile, "was not made with gragas release", "made with gragas release"}, hint: project.InitLine},
 		"no lock, the pin at another tree": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", other)}},
 			word: model.Refused, says: []string{"hash-mismatch", other}, hint: "content hash the maintainer"},
 		"no lock, the release not there": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.9", other)}},
@@ -367,7 +369,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"a release of another rulebook": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", plant: func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 			t.Helper()
 			f := upRelease(t, "1.3.0")
-			f[coreapi.BundlePath] = strings.Replace(f[coreapi.BundlePath], `"name": "fixture-parent"`, `"name": "other"`, 1)
+			f[format.RulebookFile] = strings.Replace(f[format.RulebookFile], `"name": "fixture-parent"`, `"name": "other"`, 1)
 			w.SeedFolderRelease(upFrom, "v1.3.0", f)
 		}}, word: model.Refused, says: []string{"is the rulebook other"}, hint: "maintainer of fixture-parent"},
 		"a release of another version": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", plant: func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
@@ -391,7 +393,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 			files: map[string]string{installedAt + "/package.json": "{\"name\":\"@example/rulebook\"}\n"}},
 			word: model.Refused, says: []string{installedAt, "gives no version"}, hint: "package manager"},
 		"a waivers file an earlier gragas wrote": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", files: map[string]string{".gragas/waivers.yaml": "format: 1\nwaivers: []\n"}},
-			word: model.Refused, says: []string{".gragas/waivers.yaml is not read any more", "re-keys or closes"}, hint: "save it as " + upWaivers + ", and delete .gragas/waivers.yaml"},
+			word: model.Refused, says: []string{".gragas/waivers.yaml is not read any more", "re-keys or closes"}, hint: "save the lines as " + upWaivers + ", and delete .gragas/waivers.yaml"},
 		"a list that takes a withdrawal back": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0",
 			files: map[string]string{upState: jsonLine("format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.3.0]}\n")}},
 			word: model.Refused, says: []string{"no longer withdraws 1.3.0"}, hint: "maintainer of fixture-parent"},

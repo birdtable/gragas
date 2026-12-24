@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/go-files/jsonl"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
@@ -16,25 +17,28 @@ import (
 // out is null.
 type (
 	initRulebookRow struct {
-		Contract              int      `json:"contract"`
-		Kind                  string   `json:"kind"`
-		Name                  string   `json:"name"`
-		Version               string   `json:"version"`
-		Language              string   `json:"language"`
-		RuleFileDimensions    []string `json:"rule_file_dimensions"`
-		DocsURL               *string  `json:"docs_url"`
-		StatementWords        int      `json:"statement_words"`
-		ReasoningWords        int      `json:"reasoning_words"`
-		Contribution          string   `json:"contribution"`
-		CheckerSecondReviewer bool     `json:"checker_second_reviewer"`
-		CheckerProof          *string  `json:"checker_proof"`
-		DecisionRequired      bool     `json:"decision_required"`
-		TrialReleases         int      `json:"trial_releases"`
-		ReviewDays            int      `json:"review_days"`
-		MinEngine             string   `json:"min_engine"`
-		LicenceRules          string   `json:"licence_rules"`
-		LicenceCheckerCode    *string  `json:"licence_checker_code"`
-		LicencePresets        *string  `json:"licence_presets"`
+		Contract              int              `json:"contract"`
+		Kind                  string           `json:"kind"`
+		Name                  string           `json:"name"`
+		Version               string           `json:"version"`
+		Language              string           `json:"language"`
+		RuleFileDimensions    []string         `json:"rule_file_dimensions"`
+		DocsURL               *string          `json:"docs_url"`
+		StatementWords        int              `json:"statement_words"`
+		ReasoningWords        int              `json:"reasoning_words"`
+		Contribution          string           `json:"contribution"`
+		CheckerSecondReviewer bool             `json:"checker_second_reviewer"`
+		CheckerProof          *string          `json:"checker_proof"`
+		DecisionRequired      bool             `json:"decision_required"`
+		TrialReleases         int              `json:"trial_releases"`
+		ReviewDays            int              `json:"review_days"`
+		MinEngine             string           `json:"min_engine"`
+		LicenceRules          string           `json:"licence_rules"`
+		LicenceCheckerCode    *string          `json:"licence_checker_code"`
+		LicencePresets        *string          `json:"licence_presets"`
+		Owners                []initOwnerRow   `json:"owners"`
+		Extends               []initExtendsRow `json:"extends,omitempty"`
+		Imports               []initImportRow  `json:"imports,omitempty"`
 	}
 	initOwnerRow struct {
 		OwnerID           string `json:"owner_id"`
@@ -90,6 +94,13 @@ func initTables(f model.InitForm) ([]model.Target, error) {
 			}
 			data = append(data, line...)
 		}
+		if name == format.RulebookFile {
+			// one object, in the layout gragas writes a document in
+			var err error
+			if data, err = rulebookDocument(data); err != nil {
+				return nil, err
+			}
+		}
 		if data != nil {
 			out = append(out, model.Target{Path: name, Data: data})
 		}
@@ -100,15 +111,15 @@ func initTables(f model.InitForm) ([]model.Target, error) {
 // initRows are the rows of each table file of the form.
 func initRows(f model.InitForm) map[string][]any {
 	g := f.Governance
+	head := initRulebookRow{
+		Contract: contract.Current().Major, Kind: string(f.Kind), Name: f.Name, Version: f.Version, Language: f.Language,
+		RuleFileDimensions: []string{"layer", "part", "concern"}, DocsURL: orNull(f.DocsURL),
+		Contribution: string(g.Contribution), CheckerSecondReviewer: g.CheckerSecondReviewer, CheckerProof: orNull(string(g.CheckerProof)),
+		DecisionRequired: g.DecisionRequired, TrialReleases: g.TrialReleases, ReviewDays: g.ReviewDays,
+		MinEngine:    model.DocumentsEngine,
+		LicenceRules: f.Licences.Rules, LicenceCheckerCode: orNull(f.Licences.CheckerCode), LicencePresets: orNull(f.Licences.Presets),
+	}
 	rows := map[string][]any{
-		"rulebook.jsonl": {initRulebookRow{
-			Contract: contract.Current().Major, Kind: string(f.Kind), Name: f.Name, Version: f.Version, Language: f.Language,
-			RuleFileDimensions: []string{"layer", "part", "concern"}, DocsURL: orNull(f.DocsURL),
-			Contribution: string(g.Contribution), CheckerSecondReviewer: g.CheckerSecondReviewer, CheckerProof: orNull(string(g.CheckerProof)),
-			DecisionRequired: g.DecisionRequired, TrialReleases: g.TrialReleases, ReviewDays: g.ReviewDays,
-			MinEngine:    model.DocumentsEngine,
-			LicenceRules: f.Licences.Rules, LicenceCheckerCode: orNull(f.Licences.CheckerCode), LicencePresets: orNull(f.Licences.Presets),
-		}},
 		"dimensions.jsonl": {
 			initDimensionRow{"layer", "the layer of the rulebook a package draws on", "nothing"},
 			initDimensionRow{"part", "a part of a layer", "nothing"},
@@ -122,18 +133,19 @@ func initRows(f model.InitForm) map[string][]any {
 		"tag_relations.jsonl": {initRelationRow{f.Part.Slug, f.Layer.Slug, "implies"}},
 	}
 	for _, o := range slices.Compact(slices.Sorted(slices.Values(f.Owners))) {
-		rows["rulebook_owners.jsonl"] = append(rows["rulebook_owners.jsonl"], initOwnerRow{OwnerID: o})
+		head.Owners = append(head.Owners, initOwnerRow{OwnerID: o})
 	}
 	if e := f.Extends; e != nil {
-		rows["rulebook_extends.jsonl"] = []any{initExtendsRow{e.Rulebook, e.Version, orNull(e.Source), string(e.ContentHash)}}
+		head.Extends = []initExtendsRow{{e.Rulebook, e.Version, orNull(e.Source), string(e.ContentHash)}}
 	}
 	for _, i := range f.Imports {
 		takes := make([]string, 0, len(i.Parts))
 		for _, p := range i.Parts {
 			takes = append(takes, "part:"+p)
 		}
-		rows["rulebook_imports.jsonl"] = append(rows["rulebook_imports.jsonl"], initImportRow{i.Rulebook, i.Version, orNull(i.Source), string(i.ContentHash), takes})
+		head.Imports = append(head.Imports, initImportRow{i.Rulebook, i.Version, orNull(i.Source), string(i.ContentHash), takes})
 	}
+	rows[format.RulebookFile] = []any{head}
 	return rows
 }
 
@@ -143,4 +155,17 @@ func orNull(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+// rulebookDocument is the line of a new rulebook.json as the file holds it.
+func rulebookDocument(line []byte) ([]byte, error) {
+	row, err := rulebookObject(line)
+	if err != nil {
+		return nil, err
+	}
+	out, err := canon.Encode(row, canon.Document)
+	if err != nil {
+		return nil, fmt.Errorf("write %s: %w", format.RulebookFile, err)
+	}
+	return out, nil
 }

@@ -9,7 +9,7 @@ $ gragas plugin add <bundles>/lint-a/1.0.0 --apply --json
   "msg": "3 files written, run <run>",
   "run": "<run>",
   "changes": [
-    "wrote plugins/lint-a/1.0.0/manifest.json",
+    "wrote plugins/lint-a/1.0.0/plugin.json",
     "wrote plugins/lint-a/1.0.0/plugin.wasm",
     "wrote plugins/lock.json"
   ]

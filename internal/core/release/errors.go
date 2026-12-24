@@ -192,6 +192,9 @@ type NotReady struct {
 	Theirs string
 	// Ours is the version this engine reads.
 	Ours string
+	// MinEngine is the release's List.MinEngine, so a build that is older than
+	// the release asks for can say which one reads it.
+	MinEngine string
 	// Msg is the sentence that names both.
 	Msg string
 	// Err is the cause, when there is one: a Remote with no git.

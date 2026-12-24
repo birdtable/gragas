@@ -10,7 +10,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -52,25 +51,6 @@ func lineRows(data []byte) []historyRow {
 	}
 	slices.SortFunc(rows, func(a, b historyRow) int { return a.Number - b.Number })
 	return rows
-}
-
-// bundleHistory is the rows of a release's history, which its bundle holds in
-// the order of the lines it was built from.
-func bundleHistory(entries []mc.HistoryEntry) []historyRow {
-	rows := make([]historyRow, 0, len(entries))
-	for i, e := range entries {
-		rows = append(rows, historyRow{Rule: ruleOf(string(e.Entity)), Number: i + 1, Kind: string(e.Kind), At: string(e.When),
-			Who: string(e.Who), Plan: string(e.Plan), Decision: held(e.Decision), After: held(e.Status)})
-	}
-	return rows
-}
-
-// held is the text p points to, "" for none.
-func held[T ~string](p *T) string {
-	if p == nil {
-		return ""
-	}
-	return string(*p)
 }
 
 // ruleOf is the rule entity names, "" when it names no rule.

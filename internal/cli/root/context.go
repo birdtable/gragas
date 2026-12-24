@@ -26,7 +26,17 @@ const (
 // where check finds it; a project has its pin. The parts file of the old layout
 // is no mark: no command reads a rulebook by it.
 func rulebookMarks() []string {
-	return []string{"rulebook.jsonl", "rulebook.yaml", "rulebook/rulebook.jsonl", "rulebook/rulebook.yaml"}
+	out := rulebookFiles()
+	for _, name := range rulebookFiles() {
+		out = append(out, "rulebook/"+name)
+	}
+	return out
+}
+
+// rulebookFiles are the names of a rulebook's identity file, in every form one
+// has had.
+func rulebookFiles() []string {
+	return []string{"rulebook.json", "rulebook.jsonl", "rulebook.yaml"}
 }
 func projectMarks() []string { return []string{pinPath, oldPinPath} }
 

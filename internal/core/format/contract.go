@@ -80,7 +80,7 @@ type positions struct {
 // TableFiles are the files of a rulebook kept as tables that the contract
 // checks name, which the caller takes from the contract context.
 type TableFiles struct {
-	Extends, Imports, Bindings string
+	Extends, Imports string
 }
 
 // TableContracts is Contracts for a rulebook kept as tables, whose places are
@@ -92,7 +92,8 @@ func TableContracts(l Loaded, c Composed, sites map[string]Site, files TableFile
 		at.rules[r.ID] = ref{id: r.ID, file: s.File, line: s.Line, what: "rule"}
 		for _, b := range r.Bindings {
 			if b.Tightens != "" {
-				at.tightens = append(at.tightens, ref{id: b.Tightens, file: join(l.Dir, files.Bindings), what: "tightens"})
+				// a binding stands on its rule's line
+				at.tightens = append(at.tightens, ref{id: b.Tightens, file: s.File, line: s.Line, what: "tightens"})
 			}
 		}
 	}

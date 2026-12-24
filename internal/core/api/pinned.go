@@ -28,6 +28,35 @@ type pinned struct {
 	// say is Releases.Say, carried so that every message of this pin's release
 	// hides what the names list holds before it cuts a word.
 	say func(word string) string
+	// engine is the build the release's engine minimum is held to, nil where
+	// the release is not one a person asks to follow now.
+	engine *string
+}
+
+// engineHolds is *olderEngine for a release, listed as l or ended on err, that
+// asks for a newer gragas than the build p holds it to. It is asked before
+// anything else of the release is read, since such a release may hold what this
+// build does not know.
+func (p pinned) engineHolds(l release.List, err error) error {
+	if p.engine == nil {
+		return nil
+	}
+	asks := l.MinEngine
+	if newer, ok := errors.AsType[*release.NotReady](err); ok {
+		asks = newer.MinEngine
+	}
+	_, older := engineReady(asks, *p.engine, asIs)
+	return older
+}
+
+// engineLines is the plan's line for a release whose engine minimum the build
+// engine could not be held to, none where it was.
+func engineLines(got release.Fetched, engine string, say func(string) string) []string {
+	row, err := engineReady(got.List.MinEngine, engine, say)
+	if err != nil || row == "" {
+		return nil
+	}
+	return []string{row}
 }
 
 func (p pinned) name() string { return p.rulebook + " " + p.version }

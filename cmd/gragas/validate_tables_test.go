@@ -17,7 +17,7 @@ func TestValidateNamesTheFileAndLineOfARowOfTables(t *testing.T) {
 	t.Parallel()
 	_, dir, run, _ := tablesProject(t)
 	clean := map[string]string{}
-	for _, name := range []string{"rules.jsonl", "tags.jsonl"} {
+	for _, name := range []string{ruleRows, "tags.jsonl"} {
 		clean[name] = readIn(t, dir, name)
 	}
 	// init writes no matcher, so the file of the matchers starts empty.
@@ -25,10 +25,10 @@ func TestValidateNamesTheFileAndLineOfARowOfTables(t *testing.T) {
 	if code, said := run("validate"); code != 0 {
 		t.Fatalf("a clean rulebook: exit %d\n%s", code, said)
 	}
-	after := strings.Count(clean["rules.jsonl"], "\n") + 1
-	rule, _, _ := strings.Cut(clean["rules.jsonl"], "\n")
-	other := regexp.MustCompile(`"rule_id":"[^"]*"`).ReplaceAllString(rule, `"rule_id":"base.general.9"`)
-	dangling := strings.Replace(other, `"replaced_by_rule_id":null`, `"replaced_by_rule_id":"base.general.8"`, 1)
+	after := strings.Count(clean[ruleRows], "\n") + 1
+	rule, _, _ := strings.Cut(clean[ruleRows], "\n")
+	other := regexp.MustCompile(`"id":"[^"]*"`).ReplaceAllString(rule, `"id":"base.general.9"`)
+	dangling := strings.Replace(other, `"status":"proposed"`, `"status":"proposed","replaced_by":"base.general.8"`, 1)
 	_, tag, _ := strings.Cut(clean["tags.jsonl"], `"tag_id":"`)
 	tag, _, _ = strings.Cut(tag, `"`)
 	for _, c := range []struct {
@@ -36,7 +36,7 @@ func TestValidateNamesTheFileAndLineOfARowOfTables(t *testing.T) {
 		line                int
 		words               string
 	}{
-		{"a rule that names a rule that is not there", "rules.jsonl", clean["rules.jsonl"] + dangling + "\n", after, "base.general.9"},
+		{"a rule that names a rule that is not there", ruleRows, clean[ruleRows] + dangling + "\n", after, "base.general.9"},
 		{"a line written by hand", "tags.jsonl", strings.Replace(clean["tags.jsonl"], `{"`, `{ "`, 1), 1, "edited by hand"},
 		{"a pattern that cannot be matched", "tag_matchers.jsonl",
 			`{"matcher_kind":"path","pattern":"a/[","tag_id":"` + tag + `"}` + "\n", 1, "cannot be matched"},
@@ -57,22 +57,22 @@ func TestValidateNamesTheFileAndLineOfARowOfTables(t *testing.T) {
 func TestValidateRewritesALineWrittenByHandOnApply(t *testing.T) {
 	t.Parallel()
 	_, dir, run, _ := tablesProject(t)
-	was := readIn(t, dir, "rules.jsonl")
+	was := readIn(t, dir, ruleRows)
 	line := strings.TrimSuffix(was, "\n")
-	cut := strings.LastIndex(line, `,"`)
+	cut := strings.LastIndex(line, `,"tags":`)
 	edited := "{" + line[cut+1:len(line)-1] + "," + line[1:cut] + "}"
-	writeIn(t, dir, "rules.jsonl", edited)
+	writeIn(t, dir, ruleRows, edited)
 	code, said := run("validate")
-	if code != 1 || !strings.Contains(said, "1 finding") || !strings.Contains(said, "rules.jsonl:1") || !strings.Contains(said, "gragas validate --apply") {
+	if code != 1 || !strings.Contains(said, "1 finding") || !strings.Contains(said, ruleRows+":1") || !strings.Contains(said, "gragas validate --apply") {
 		t.Errorf("a reordered line: exit %d\n%s", code, said)
 	}
-	if now := readIn(t, dir, "rules.jsonl"); now != edited {
+	if now := readIn(t, dir, ruleRows); now != edited {
 		t.Errorf("validate without --apply wrote %q", now)
 	}
 	if code, said := run("validate", "--apply"); code != 0 {
 		t.Errorf("validate --apply: exit %d\n%s", code, said)
 	}
-	if now := readIn(t, dir, "rules.jsonl"); now != was {
+	if now := readIn(t, dir, ruleRows); now != was {
 		t.Errorf("after --apply the file holds %q, want %q", now, was)
 	}
 }

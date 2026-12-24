@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,7 +37,7 @@ func TestTheWorldHoldsTheStoreAdapter(t *testing.T) {
 // Risk: a command searches the words of a rulebook, and the store has none.
 func TestTheWorldsStoreFillsTheWordTable(t *testing.T) {
 	t.Parallel()
-	tables := append(contract.Tables(), contract.CopyTables()...)
+	tables := slices.Concat(contract.Tables(), contract.CopyTables(), contract.LineTables())
 	rule := []byte(`{"rule_id":"area.a-rule","statement":"A rule is read.","strength":"must","status":"active","origin":"authored"}` + "\n")
 	rb, err := testWorld(t, nil, config.Config{}).Store.Load(t.Context(), tables, nil, nil, []model.StoreFile{{Name: "rules.jsonl", Data: rule}})
 	if err != nil {
@@ -85,7 +86,7 @@ func TestTheWorldsStoreTakesTheConfiguredMounts(t *testing.T) {
 		for _, name := range configtest.TempNames(t) {
 			t.Setenv(name, dir)
 		}
-		tables := append(contract.Tables(), contract.CopyTables()...)
+		tables := slices.Concat(contract.Tables(), contract.CopyTables(), contract.LineTables())
 		rb, err := testWorld(t, nil, config.Config{Mounts: []string{entry}}).Store.Load(t.Context(), tables, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("a load with the temp folder on a disk the mounts name: %v", err)

@@ -56,8 +56,6 @@ func markdownChecks() []markdownSays {
 		{"rule", "marks", "rules/go.errors.3.md", []string{"planned", "trial"}, nil},
 		{"relations", "any-entity", "decisions/wrap-errors.md", []string{"](../rules/go.errors.1.md)", "](../sources/wrapping.md)"}, nil},
 		{"relations", "any-entity", "sources/wrapping.md", []string{"](../rules/go.errors.1.md)"}, nil},
-		{"terms", "definition", "terms/cause.md", []string{"The error an error came from."}, nil},
-		{"terms", "literal", "terms/cause.md", []string{"Literal: errors.Unwrap"}, nil},
 	}
 }
 
@@ -148,16 +146,19 @@ func matched(pattern, name string) bool {
 }
 
 // markdownPages are the files `gragas docs` writes of the fixture's tables,
-// with a decision, a term, a review binding and a rule on trial beside them.
+// with a decision, a review binding and a rule on trial beside them.
 func markdownPages(t *testing.T) map[string]string {
 	t.Helper()
 	cfg, dir, run, _ := tablesProject(t)
-	old, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
+	old, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range old {
-		if err := os.Remove(f); err != nil {
+	for _, e := range old {
+		if e.Name() == ".git" {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -167,7 +168,6 @@ func markdownPages(t *testing.T) map[string]string {
 			`{"tag_id":"owner:docs","dimension_id":"owner","description":"The docs team."}`,
 		"rule_tags.jsonl": `{"rule_id":"go.errors.3","tag_id":"owner:web"}`,
 		"decisions.jsonl": `{"decision_id":"wrap-errors","title":"Wrap errors","text":"A cause is kept.","who":"maintainers","decided_on":"2026-01-02","cited_sources":["wrapping"],"cited_rules":["go.errors.1"],"cited_bindings":[],"rejected":[]}`,
-		"terms.jsonl":     `{"term_id":"cause","definition":"The error an error came from.","literal":"errors.Unwrap","status":"active"}`,
 		"tools.jsonl": `{"tool_id":"review","description":"A person reviews the change.","hand_written_presets":false}` + "\n" +
 			`{"tool_id":"vet","description":"The compiler's own checks.","hand_written_presets":false}`,
 		"example_pairs.jsonl": `{"rule_id":"go.errors.1","number":1,"target":"source"}`,
@@ -175,28 +175,17 @@ func markdownPages(t *testing.T) map[string]string {
 			`{"rule_id":"go.errors.1","n":2,"tool_id":"vet","target":"source","entry":"wrapcheck-cause","severity":"error","rung":3,"run_point":"deploy","remedy":"Wrap it where it returns."}`,
 		"history.jsonl": `{"format":3,"number":1,"kind":"promote","entity":"rule:go.errors.1","who":"release-steward","when":"2026-01-03T04:05:06Z","plan":"sha256:` + strings.Repeat("0", 64) + `"}`,
 	}
-	fixture, err := filepath.Glob(filepath.Join("testdata", "docs-export", "*.jsonl"))
-	if err != nil {
+	if err := os.CopyFS(dir, os.DirFS(filepath.Join("testdata", "docs-export", "book"))); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range fixture {
-		data, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		name := filepath.Base(f)
-		if row, ok := more[name]; ok {
-			data = append(data, row+"\n"...)
-			delete(more, name)
-		}
-		writeIn(t, dir, name, string(data))
-	}
+	// written at once, so that a row's rule is there when the row is written
 	for name, row := range more {
-		writeIn(t, dir, name, row+"\n")
+		more[name] = row + "\n"
+		if _, err := os.Stat(filepath.Join(dir, name)); isRows(name) || err == nil {
+			more[name] = readIn(t, dir, name) + more[name]
+		}
 	}
-	if err := os.CopyFS(filepath.Join(dir, "pairs"), os.DirFS(filepath.Join("testdata", "docs-export", "pairs"))); err != nil {
-		t.Fatal(err)
-	}
+	writeFiles(t, dir, more)
 	// the rows above are written by hand: this puts each in its canonical form
 	if code, said := run("validate", "--apply"); code != 0 {
 		t.Fatalf("validate: exit %d\n%s", code, said)
@@ -258,7 +247,7 @@ func TestTheAtlasNamesTheDocsPagesOfEachView(t *testing.T) {
 		"a page of a view said to have none": {func(_ []markdownView, w map[string]string) { w["changelog.md"] = "" }, "said to have no page"},
 		"a line left unsaid":                 {func(v []markdownView, _ map[string]string) { v[0].Markdown.Cant = nil }, "neither held on a page"},
 		"a page that gains a line":           {func(_ []markdownView, w map[string]string) { w["rules/go.errors.1.md"] += "Rung: 3" }, "its cell is out of date"},
-		"a page that says less":              {func(_ []markdownView, w map[string]string) { w["terms/cause.md"] = "" }, "does not say"},
+		"a page that says less":              {func(_ []markdownView, w map[string]string) { w["rules/go.errors.3.md"] = "" }, "does not say"},
 	} {
 		views, copied := read(), maps.Clone(written)
 		c.plant(views, copied)

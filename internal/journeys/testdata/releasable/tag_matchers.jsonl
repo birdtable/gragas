@@ -1,0 +1,2 @@
+{"matcher_kind":"path","pattern":"**/*.go","tag_id":"path.s-1"}
+{"matcher_kind":"path","pattern":"testdata/**","tag_id":"path.s-2"}

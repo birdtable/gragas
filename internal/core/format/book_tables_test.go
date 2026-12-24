@@ -1,7 +1,6 @@
 package format
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,119 +21,15 @@ import (
 // query LoadTables asks: what the tables hold of the YAML loader's book, with
 // standing and tag rows the test gives, since the YAML has neither.
 func tablesOf(book model.Book, standing string, tags map[model.RuleID][]model.RuleTag) map[string]model.StoreRows {
-	rows := map[string]model.StoreRows{
-		rulesQuery:     {Columns: []string{"rule_id", "statement", "strength", "status", "origin", "replaced_by_rule_id", "review_by", "zero_by"}},
-		reasoningQuery: {Columns: []string{"rule_id", "definition", "decision"}},
-		prosQuery:      {Columns: []string{"rule_id", "n", "pro"}},
-		consQuery:      {Columns: []string{"rule_id", "n", "con"}},
-		tagsQuery:      {Columns: []string{"rule_id", "tag_id", "dimension_id"}},
-		relationsQuery: {Columns: []string{"rule_id", "related_rule_id", "relation"}},
-		sourcesQuery:   {Columns: []string{"rule_id", "source_id", "backs", "location", "says"}},
-		standingQuery:  {Columns: []string{"rule_id", "standing"}},
-		pairsQuery:     {Columns: []string{"rule_id", "number", "target"}},
-		bindingsQuery:  {Columns: bindingColumns()},
-
-		matchersQuery:   {Columns: []string{"tag_id", "matcher_kind", "pattern"}},
-		scopesQuery:     {Columns: []string{"rule_id", "scope_id", "tag_id", "dimension_id", "excluded"}},
-		exemptionsQuery: {Columns: []string{"rule_id", "scope_id", "reason", "tag_id", "dimension_id", "excluded"}},
+	book.Rules = slices.Clone(book.Rules)
+	for i := range book.Rules {
+		book.Rules[i].Standing, book.Rules[i].Tags = standing, tags[book.Rules[i].ID]
 	}
+	rows := porttest.BookRows(LoadQueries(), book)
 	maps.Copy(rows, identityRows())
 	maps.Copy(rows, entityRows())
 	maps.Copy(rows, vocabularyRows())
-	add := func(q string, cells ...any) { r := rows[q]; r.Rows = append(r.Rows, cells); rows[q] = r }
-	for _, r := range book.Rules {
-		id := string(r.ID)
-		add(rulesQuery, id, r.Statement, string(r.Strength), string(r.Status), string(r.Origin), nullable(string(r.ReplacedBy)), nullable(r.ReviewBy), nullable(r.ZeroBy))
-		if w := r.Reasoning; w != nil {
-			add(reasoningQuery, id, nullable(w.Definition), nullable(w.Decision))
-			for i, p := range w.Pros {
-				add(prosQuery, id, int64(i+1), p)
-			}
-			for i, c := range w.Cons {
-				add(consQuery, id, int64(i+1), c)
-			}
-		}
-		for _, t := range tags[r.ID] {
-			add(tagsQuery, id, t.Tag, t.Dimension)
-		}
-		if rel := r.Relations; rel != nil {
-			for kind, to := range map[string][]model.RuleID{"relates": rel.Relates, "conflicts": rel.Conflicts, "depends": rel.Depends, "covers": rel.Covers} {
-				for _, o := range to {
-					add(relationsQuery, id, string(o), kind)
-				}
-			}
-		}
-		for _, c := range r.Sources {
-			add(sourcesQuery, id, c.Ref, string(c.Backs), nullable(c.Where), nullable(c.Says))
-		}
-		for _, p := range r.Pairs {
-			add(pairsQuery, id, strconv.Itoa(p.Number), string(p.Target))
-		}
-		for i, b := range r.Bindings {
-			// b is a copy: its row is at the place its position gives.
-			b.Place = i + 1
-			add(bindingsQuery, bindingCells(id, b)...)
-		}
-		add(standingQuery, id, standing)
-		// scope is the rows of one scope: a tag a part, a kind and a set of globs.
-		scope := func(q, sid string, parts, paths, kinds []string, head ...any) {
-			row := func(tag, dimension string) {
-				add(q, append(append([]any{id, sid}, head...), tag, dimension, "false")...)
-			}
-			for _, p := range parts {
-				row(p, "part")
-			}
-			if len(paths) > 0 {
-				row(sid+"-paths", "path")
-				for _, g := range paths {
-					add(matchersQuery, sid+"-paths", "path", g)
-				}
-			}
-			for _, k := range kinds {
-				row("kind."+k, "kind")
-			}
-		}
-		if s := r.Scope; s != nil {
-			scope(scopesQuery, id+"-scope", s.Parts, s.Paths, s.Kinds)
-		}
-		for i, x := range r.Exemptions {
-			scope(exemptionsQuery, id+"-x"+strconv.Itoa(i), nil, x.Paths, x.Kinds, x.Reason)
-		}
-	}
 	return rows
-}
-
-// bindingCells is a binding as the row bindingsQuery answers.
-func bindingCells(id string, b model.Binding) []any {
-	asJSON := func(v any) any {
-		if v == nil {
-			return nil
-		}
-		data, err := json.Marshal(v)
-		if err != nil {
-			panic(err)
-		}
-		return string(data)
-	}
-	var options, pair, owner any
-	if b.Owner != nil {
-		owner = asJSON(b.Owner)
-	}
-	if b.Options != nil {
-		options = asJSON(b.Options)
-	}
-	if b.Pair != 0 {
-		pair = strconv.Itoa(b.Pair)
-	}
-	return []any{id, b.Tool, string(b.Target), b.Key, asJSON(b.Value), options, string(b.Severity), nullable(b.Reason),
-		strconv.Itoa(int(b.Rung)), string(b.RunPoint), nullable(b.Remedy), pair, nullable(b.PairPath), nullable(string(b.Tightens)), nullable(b.Checker), owner, strconv.Itoa(cmp.Or(b.Place, 1))}
-}
-
-func nullable(s string) any {
-	if s == "" {
-		return nil
-	}
-	return s
 }
 
 // oneTable is one zero table of the type store loads. The tables are the
@@ -253,7 +148,7 @@ func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 	// An exemption by paths, which a tag holds in the tables.
 	yaml.Rules[0].Exemptions = []model.Exemption{{Paths: []string{"gen/**"}, Kinds: []string{}, Reason: "generated"}}
 	tags := map[model.RuleID][]model.RuleTag{first: {{Tag: "go", Dimension: "language"}, {Tag: "cli", Dimension: "kind"}}}
-	got, _, err := loadTables(t, map[string]string{"rules.jsonl": "{}\n"}, tablesOf(yaml, "in force", tags))
+	got, _, err := loadTables(t, map[string]string{"places.jsonl": "{}\n"}, tablesOf(yaml, "in force", tags))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +164,7 @@ func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 			t.Errorf("rule %d:\n got %#v %#v %#v\nwant %#v %#v %#v", i, got.Rules[i], got.Rules[i].Scope, got.Rules[i].Exemptions, want[i], want[i].Scope, want[i].Exemptions)
 		}
 	}
-	if !reflect.DeepEqual(got, model.Book{Identity: got.Identity, Rules: got.Rules, Terms: got.Terms, Sources: got.Sources, Decisions: got.Decisions, Vocabulary: got.Vocabulary, Structure: got.Structure}) {
+	if !reflect.DeepEqual(got, model.Book{Identity: got.Identity, Rules: got.Rules, Terms: got.Terms, Sources: got.Sources, Decisions: got.Decisions, Vocabulary: got.Vocabulary, Structure: got.Structure, ToolParts: got.ToolParts, Signs: got.Signs}) {
 		t.Errorf("the book holds more than its identity, rules, terms, sources and decisions: %+v", got)
 	}
 }
@@ -282,7 +177,7 @@ func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
 // misspelt table file is never read.
 func TestLoadTablesHandsTheTableFilesOnceInNameOrder(t *testing.T) {
 	t.Parallel()
-	files := map[string]string{"tags.jsonl": "t\n", "arch.jsonl": "a\n", "history.jsonl": "h\n", "README.md": "r\n", "go/errors.jsonl": "e\n"}
+	files := map[string]string{"tags.jsonl": "t\n", "sources.jsonl": "a\n", "history.jsonl": "h\n", "docs/README.md": "r\n", "go/errors.jsonl": "e\n"}
 	_, w, err := loadTables(t, files, tablesOf(model.Book{}, "", nil))
 	if err != nil {
 		t.Fatal(err)
@@ -298,7 +193,7 @@ func TestLoadTablesHandsTheTableFilesOnceInNameOrder(t *testing.T) {
 			t.Errorf("%s was handed as %q, want %q", f.Name, f.Data, files[f.Name])
 		}
 	}
-	if want := []string{"arch.jsonl", "tags.jsonl"}; !slices.Equal(names, want) {
+	if want := []string{"sources.jsonl", "tags.jsonl"}; !slices.Equal(names, want) {
 		t.Errorf("files handed %v, want each once in name order %v", names, want)
 	}
 }
@@ -311,7 +206,7 @@ func TestARulesTagsAreTheStoresAndNeverItsId(t *testing.T) {
 	t.Parallel()
 	book := model.Book{Rules: []model.Rule{{ID: "go.errors.1", Statement: "a"}, {ID: "web.forms.2", Statement: "b"}}}
 	tags := map[model.RuleID][]model.RuleTag{"go.errors.1": {{Tag: "cli", Dimension: "kind"}}}
-	got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, tablesOf(book, "draft", tags))
+	got, _, err := loadTables(t, map[string]string{"tags.jsonl": "{}\n"}, tablesOf(book, "draft", tags))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,14 +283,16 @@ func TestBadTablesAreRefused(t *testing.T) {
 			m[standingQuery] = r
 		}), "rule_standing answered the columns"},
 		{"a pair number that is no number", edit(func(m map[string]model.StoreRows) { push(m, pairsQuery, "a.b.1", "one", "go") }), `example_pairs has "one" in number`},
-		{"a binding of a rule the rules table lacks", edit(func(m map[string]model.StoreRows) { push(m, bindingsQuery, bindingCells("x.y.9", model.Binding{})...) }), `bindings has a row for the rule "x.y.9"`},
+		{"a binding of a rule the rules table lacks", edit(func(m map[string]model.StoreRows) {
+			push(m, bindingsQuery, porttest.BindingCells("x.y.9", model.Binding{})...)
+		}), `bindings has a row for the rule "x.y.9"`},
 		{"options that are no mapping", edit(func(m map[string]model.StoreRows) {
-			cells := bindingCells("a.b.1", model.Binding{})
+			cells := porttest.BindingCells("a.b.1", model.Binding{})
 			cells[5] = "[1]"
 			push(m, bindingsQuery, cells...)
 		}), "options that are no mapping"},
 		{"a value that is not JSON", edit(func(m map[string]model.StoreRows) {
-			cells := bindingCells("a.b.1", model.Binding{})
+			cells := porttest.BindingCells("a.b.1", model.Binding{})
 			cells[4] = "{"
 			push(m, bindingsQuery, cells...)
 		}), "which is not JSON"},
@@ -412,7 +309,7 @@ func TestBadTablesAreRefused(t *testing.T) {
 		}), "pros row 1 is string, int64, int64"},
 		{"a con of a rule with no reasoning", edit(func(m map[string]model.StoreRows) { push(m, consQuery, "a.b.2", int64(1), "c") }), `gives the rule "a.b.2" a con but no row`},
 	} {
-		_, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, c.rows)
+		_, _, err := loadTables(t, map[string]string{"tags.jsonl": "{}\n"}, c.rows)
 		if !errors.Is(err, ErrBadTables) || !strings.Contains(fmt.Sprint(err), c.says) {
 			t.Errorf("%s: %v, want ErrBadTables saying %q", c.name, err, c.says)
 		}
@@ -430,7 +327,7 @@ func TestATableFileIsReadAtItsCapAndRefusedOneOver(t *testing.T) {
 		size int
 		ok   bool
 	}{{"at the cap", MaxTableFile, true}, {"one over", MaxTableFile + 1, false}} {
-		_, w, err := loadTables(t, map[string]string{"r.jsonl": strings.Repeat("x", c.size)}, tablesOf(model.Book{}, "", nil))
+		_, w, err := loadTables(t, map[string]string{"tags.jsonl": strings.Repeat("x", c.size)}, tablesOf(model.Book{}, "", nil))
 		if (err == nil) != c.ok || (c.ok && len(w.StoreLoaded()) != 1) || (!c.ok && len(w.StoreLoaded()) != 0) {
 			t.Errorf("%s: %v, %d loads; want loaded %v", c.name, err, len(w.StoreLoaded()), c.ok)
 		}
@@ -438,8 +335,8 @@ func TestATableFileIsReadAtItsCapAndRefusedOneOver(t *testing.T) {
 }
 
 // TestTheTablesAreListedInAtMostTheirFileCap holds the most files the tables
-// are listed in: at the cap every file is handed to the store, and one over
-// is refused before a file is read.
+// are listed in: at the cap every file's lines are handed to the store, and
+// one over is refused before a file is read.
 // boundary: MaxTableFiles
 // Risk: a root of any number of files read into memory before the store sees
 // one.
@@ -452,12 +349,12 @@ func TestTheTablesAreListedInAtMostTheirFileCap(t *testing.T) {
 	}{{"at the cap", MaxTableFiles, true}, {"one over", MaxTableFiles + 1, false}} {
 		files := make(map[string]string, c.count)
 		for i := range c.count {
-			files[fmt.Sprintf("%05d.jsonl", i)] = "x"
+			files[fmt.Sprintf("lang/go/rules/%05d.jsonl", i)] = "x"
 		}
 		_, w, err := loadTables(t, files, tablesOf(model.Book{}, "", nil))
 		loads := w.StoreLoaded()
 		switch {
-		case c.ok && (err != nil || len(loads) != 1 || len(loads[0].Files) != c.count):
+		case c.ok && (err != nil || len(loads) != 1 || len(loads[0].Files) != 1 || len(loads[0].Files[0].Data) != 2*c.count):
 			t.Errorf("%s: %v, %d loads; want every one of %d files loaded once", c.name, err, len(loads), c.count)
 		case !c.ok && (err == nil || !strings.Contains(err.Error(), fmt.Sprintf("in %d files, over the %d", c.count, MaxTableFiles)) || len(loads) != 0):
 			t.Errorf("%s: %v, %d loads; want the count refused and nothing loaded", c.name, err, len(loads))
@@ -475,9 +372,9 @@ func TestTheTablesAreListedInAtMostTheirFileCap(t *testing.T) {
 func TestTheTablesHoldAtMostTheByteCapTheyAreGiven(t *testing.T) {
 	t.Parallel()
 	const most = 10
-	atCap := map[string]string{"a.jsonl": "xxxx", "b.jsonl": "xxxxxx"}
+	atCap := map[string]string{"decisions.jsonl": "xxxx", "dimensions.jsonl": "xxxxxx"}
 	over := maps.Clone(atCap)
-	over["c.jsonl"] = "x"
+	over["scopes.jsonl"] = "x"
 	for _, c := range []struct {
 		name     string
 		files    map[string]string
@@ -486,8 +383,8 @@ func TestTheTablesHoldAtMostTheByteCapTheyAreGiven(t *testing.T) {
 		refusal  string
 	}{
 		{"at the cap", atCap, nil, most, ""},
-		{"one over", over, nil, most, fmt.Sprintf("c.jsonl is 1 bytes, over the 0 left of the %d the tables hold in all, and was not read", most)},
-		{"a read error below the cap", over, map[string]string{"c.jsonl": "a.jsonl"}, 100, "reading the rulebook's table file c.jsonl: "},
+		{"one over", over, nil, most, fmt.Sprintf("scopes.jsonl is 1 bytes, over the 0 left of the %d the tables hold in all, and was not read", most)},
+		{"a read error below the cap", over, map[string]string{"scopes.jsonl": "decisions.jsonl"}, 100, "reading the rulebook's table file scopes.jsonl: "},
 		{"a cap below zero", atCap, nil, -1, "a byte cap of -1, which is below zero"},
 	} {
 		_, w, err := loadTablesWithin(t, c.files, c.links, tablesOf(model.Book{}, "", nil), c.maxBytes)
@@ -531,13 +428,13 @@ func TestAFileThatGrewPastItsListingIsRefusedByTheRead(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	w.SeedStore(porttest.StoreSeed{Selects: tablesOf(model.Book{}, "", nil)})
-	root := w.Seed("book", map[string]string{"a.jsonl": "xxxx", "c.jsonl": "xxxxxx"})
+	root := w.Seed("book", map[string]string{"decisions.jsonl": "xxxx", "scopes.jsonl": "xxxxxx"})
 	p := w.Ports()
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
 		return p.Store.Load(ctx, oneTable(p.Store), []port.TableCheck{{Name: "a check", Query: "SELECT 1"}}, nil, files)
 	}
-	_, err := LoadTables(context.Background(), shrunk{Tree: p.Tree, path: "c.jsonl", size: 1}, root, "", TableStore{Load: load, Value: decodeJSON}, 8)
-	const want = "reading the rulebook's table file c.jsonl: read c.jsonl: it is over the 4 bytes allowed"
+	_, err := LoadTables(context.Background(), shrunk{Tree: p.Tree, path: "scopes.jsonl", size: 1}, root, "", TableStore{Load: load, Value: decodeJSON}, 8)
+	const want = "reading the rulebook's table file scopes.jsonl: read scopes.jsonl: it is over the 4 bytes allowed"
 	if err == nil || !strings.Contains(err.Error(), want) || len(w.StoreLoaded()) != 0 {
 		t.Errorf("%v, %d loads; want refused saying %q and nothing loaded", err, len(w.StoreLoaded()), want)
 	}
@@ -558,6 +455,8 @@ func identityRows() map[string]model.StoreRows {
 		testedPluginsQuery:  {Columns: []string{"name", "version"}, Rows: [][]any{{"go", "0.2.0"}}},
 		testedAdaptersQuery: {Columns: []string{"name", "version"}, Rows: [][]any{{"lint-adapter", "2.0.0"}}},
 		handPresetToolQuery: {Columns: []string{"tool_id"}, Rows: [][]any{{"style"}}},
+		toolPartsQuery:      {Columns: []string{"tool_id", "part"}, Rows: [][]any{{"style", "go"}, {"style", "ts"}}},
+		signsQuery:          {Columns: []string{"tag_id", "pattern", "name"}, Rows: [][]any{{"go", "**/go.mod", ""}, {"web", "", "react"}}},
 	}
 }
 
@@ -565,7 +464,7 @@ func identityRows() map[string]model.StoreRows {
 // with no committed list, which no table has.
 func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 	t.Parallel()
-	got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, tablesOf(model.Book{}, "", nil))
+	got, _, err := loadTables(t, map[string]string{"tags.jsonl": "{}\n"}, tablesOf(model.Book{}, "", nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -588,6 +487,12 @@ func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 	if !reflect.DeepEqual(got.Identity, want) {
 		t.Errorf("identity:\n got %+v\nwant %+v", got.Identity, want)
 	}
+	if parts := map[string][]string{"style": {"go", "ts"}}; !reflect.DeepEqual(got.ToolParts, parts) {
+		t.Errorf("the tools' parts are %v, want %v", got.ToolParts, parts)
+	}
+	if signs := []model.Sign{{Part: "go", Pattern: "**/go.mod"}, {Part: "web", Dependency: "react"}}; !slices.Equal(got.Signs, signs) {
+		t.Errorf("the parts' signs are %v, want %v", got.Signs, signs)
+	}
 }
 
 // TestAnAddressWithAPortIsReadFromTheTables: a parent and an import whose address
@@ -598,7 +503,7 @@ func TestAnAddressWithAPortIsReadFromTheTables(t *testing.T) {
 	for _, address := range []string{"https://host.example:443/r", "https://[::1]:8443/r"} {
 		rows := tablesOf(model.Book{}, "", nil)
 		rows[extendsQuery].Rows[0][2], rows[importsQuery].Rows[0][2] = address, address
-		got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows)
+		got, _, err := loadTables(t, map[string]string{"tags.jsonl": "{}\n"}, rows)
 		if err != nil || got.Identity.Extends == nil || got.Identity.Extends.Source != address || len(got.Identity.Imports) != 1 || got.Identity.Imports[0].Source != address {
 			t.Errorf("a parent and an import at %q are read as %+v, %v, want them as they are", address, got.Identity, err)
 		}
@@ -646,7 +551,7 @@ func TestAnIdentityThatDoesNotReadIsRefused(t *testing.T) {
 	} {
 		rows := tablesOf(model.Book{}, "", nil)
 		rows[c.query] = c.edit(rows[c.query])
-		_, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows)
+		_, _, err := loadTables(t, map[string]string{"tags.jsonl": "{}\n"}, rows)
 		if !errors.Is(err, ErrBadTables) || !strings.Contains(fmt.Sprint(err), c.says) || strings.Contains(fmt.Sprint(err), "kumquat") {
 			t.Errorf("%s: %v, want ErrBadTables saying %q and no address", c.name, err, c.says)
 		}
@@ -671,7 +576,7 @@ func entityRows() map[string]model.StoreRows {
 // holds, a decision's lists in their order and no cites where it cites nothing.
 func TestLoadTablesReadsTheTermsSourcesAndDecisions(t *testing.T) {
 	t.Parallel()
-	got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, tablesOf(model.Book{}, "", nil))
+	got, _, err := loadTables(t, map[string]string{"tags.jsonl": "{}\n"}, tablesOf(model.Book{}, "", nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -694,7 +599,7 @@ func TestLoadTablesReadsTheTermsSourcesAndDecisions(t *testing.T) {
 	}{{"a list of no decision", 0, "gone"}, {"a list of no name", 1, "else"}, {"an item that is no text", 3, int64(1)}} {
 		rows := tablesOf(model.Book{}, "", nil)
 		rows[decisionListsQuery].Rows[0][c.cell] = c.to
-		if _, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows); !errors.Is(err, ErrBadTables) {
+		if _, _, err := loadTables(t, map[string]string{"tags.jsonl": "{}\n"}, rows); !errors.Is(err, ErrBadTables) {
 			t.Errorf("%s: %v, want ErrBadTables", c.name, err)
 		}
 	}
@@ -716,7 +621,7 @@ func vocabularyRows() map[string]model.StoreRows {
 // the dimensions are called.
 func TestLoadTablesReadsTheVocabulary(t *testing.T) {
 	t.Parallel()
-	got, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, tablesOf(model.Book{}, "", nil))
+	got, _, err := loadTables(t, map[string]string{"tags.jsonl": "{}\n"}, tablesOf(model.Book{}, "", nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -736,7 +641,7 @@ func TestLoadTablesReadsTheVocabulary(t *testing.T) {
 	}{{"a tag implying none that is there", impliesQuery, 1, "three"}, {"a file dimension that is no text", ruleFileQuery, 1, int64(1)}} {
 		rows := tablesOf(model.Book{}, "", nil)
 		rows[c.query].Rows[0][c.cell] = c.to
-		if _, _, err := loadTables(t, map[string]string{"r.jsonl": "{}\n"}, rows); !errors.Is(err, ErrBadTables) {
+		if _, _, err := loadTables(t, map[string]string{"tags.jsonl": "{}\n"}, rows); !errors.Is(err, ErrBadTables) {
 			t.Errorf("%s: %v, want ErrBadTables", c.name, err)
 		}
 	}
@@ -776,8 +681,8 @@ func TestLoadTablesReadsTheFolderItIsGiven(t *testing.T) {
 	w := porttest.NewWorld(t)
 	w.SeedStore(porttest.StoreSeed{Selects: tablesOf(model.Book{}, "", nil)})
 	root := w.Seed("repo", map[string]string{
-		"book/rules.jsonl": "r\n",
-		"book/tags.jsonl":  "t\n", "book/sub/terms.jsonl": "s\n", "rules.jsonl": "stray\n",
+		"book/places.jsonl": "r\n",
+		"book/tags.jsonl":   "t\n", "book/sub/terms.jsonl": "s\n", "rules.jsonl": "stray\n",
 	})
 	p := w.Ports()
 	load := func(ctx context.Context, files []model.StoreFile) (port.Rulebook, error) {
@@ -787,7 +692,7 @@ func TestLoadTablesReadsTheFolderItIsGiven(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"book/rules.jsonl", "book/tags.jsonl"}; got.Dir != "book" || !slices.Equal(got.Files, want) {
+	if want := []string{"book/places.jsonl", "book/tags.jsonl"}; got.Dir != "book" || !slices.Equal(got.Files, want) {
 		t.Errorf("folder %q, files %v, want book and %v", got.Dir, got.Files, want)
 	}
 }
@@ -803,7 +708,7 @@ func TestATableRulebookKeepsItsRuleMaps(t *testing.T) {
 		findings int
 	}{{"base.a.1", 0}, {"base.a.9", 1}} {
 		got, _, err := loadedTables(t, map[string]string{
-			"rules.jsonl":        "r\n",
+			"places.jsonl":       "r\n",
 			"rulemap/other.yaml": "format: 3\ntoward: other\nrows:\n  - left: " + c.left + "\n    mark: none\n    reason: it has none\n",
 		}, nil, rows, roomyTotal)
 		if err != nil {
@@ -830,7 +735,7 @@ func TestATableRulebookReadsItsOwnersAndItsRuleMaps(t *testing.T) {
 		"base.a.2": {{Tag: "owner.alex", Dimension: "owner"}, {Tag: "owner.kim", Dimension: "owner"}},
 	}
 	got, _, err := loadedTables(t, map[string]string{
-		"rules.jsonl":        "r\n",
+		"places.jsonl":       "r\n",
 		"rulemap/other.yaml": "format: 3\ntoward: other\nrows:\n  - left: base.a.9\n    mark: none\n    reason: it has none\n",
 	}, nil, tablesOf(book, "enforced", tags), roomyTotal)
 	if err != nil {
@@ -851,7 +756,7 @@ func findingsBeside(t *testing.T, files ...string) []Finding {
 	rows := tablesOf(model.Book{}, "", nil)
 	rows[valuesQuery] = model.StoreRows{Columns: []string{"tag_id", "dimension_id", "description", "name"}, Rows: [][]any{{"base", "layer", "", nil}, {"arch", "part", "", nil}}}
 	rows[impliesQuery] = model.StoreRows{Columns: []string{"tag_id", "related_tag_id"}, Rows: [][]any{{"arch", "base"}}}
-	tree := map[string]string{"book/rules.jsonl": "r\n"}
+	tree := map[string]string{"book/places.jsonl": "r\n"}
 	for _, f := range files {
 		tree["book/"+f] = "x\n"
 	}
@@ -898,7 +803,7 @@ func TestAnOldFormFileBesideTheTablesIsAFinding(t *testing.T) {
 // released.
 func TestAFileTheTablesDoNotReplaceIsNoFinding(t *testing.T) {
 	t.Parallel()
-	got := findingsBeside(t, "base/arch/tools.yaml", "parts.yaml", "products.yaml", "identity-answers.yaml",
+	got := findingsBeside(t, "base/arch/tools.yaml", "records/parts.yaml", "records/products.yaml",
 		"lang/go/libraries.yaml", "checkers/one/checker.yaml", "pairs/base.arch.1/1/bad.yaml", "base/arch/guide.md", "history.jsonl")
 	if len(got) != 0 {
 		t.Errorf("findings %+v, want none", got)
@@ -917,7 +822,7 @@ func TestARulesOwnerIsItsOwnerTag(t *testing.T) {
 		"a.b.1": {{Tag: "cli", Dimension: "kind"}, {Tag: "owner.alex", Dimension: "owner"}},
 		"a.b.2": {{Tag: "owner.alex", Dimension: "owner"}, {Tag: "owner.kim", Dimension: "owner"}},
 	}
-	got, _, err := loadedTables(t, map[string]string{"r.jsonl": "{}\n"}, nil, tablesOf(book, "draft", tags), roomyTotal)
+	got, _, err := loadedTables(t, map[string]string{"tags.jsonl": "{}\n"}, nil, tablesOf(book, "draft", tags), roomyTotal)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -928,9 +833,20 @@ func TestARulesOwnerIsItsOwnerTag(t *testing.T) {
 	if !slices.Equal(rules[0].Tags, tags["a.b.1"]) {
 		t.Errorf("tags %v, want the store's rows %v", rules[0].Tags, tags["a.b.1"])
 	}
-	want := []Finding{{File: "rule_tags.jsonl", Msg: "rule a.b.2 has the owner tags owner.alex and owner.kim: a rule has one owner, so keep one"}}
+	want := []Finding{{of: "a.b.2", File: "tags.jsonl", Msg: "rule a.b.2 has the owner tags owner.alex and owner.kim: a rule has one owner, so keep one"}}
 	if !slices.Equal(got.Findings, want) {
 		t.Errorf("findings %v, want %v", got.Findings, want)
+	}
+	// the finding stands at the rule's own site, in the second rule file
+	w := porttest.NewWorld(t)
+	sites := map[string]Site{"rule:a.b.2": {File: "a/b/rules/two.jsonl", Line: 3}}
+	if err := CheckTables(w.Ports().Tree, w.Seed("/book", map[string]string{}), &got, sites); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(got.Findings, func(f Finding) bool {
+		return strings.Contains(f.Msg, "owner tags") && f.File == "a/b/rules/two.jsonl" && f.Line == 3
+	}) {
+		t.Errorf("findings %v, want the owner tags at the rule's site", got.Findings)
 	}
 }
 
@@ -970,5 +886,25 @@ func TestARuleTheIDsFileLacksIsAFinding(t *testing.T) {
 	want := []string{"go.style.2 is not in ids.lock: add it on a line of its own, so that its id is never used again"}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings %q, want %q", got, want)
+	}
+}
+
+// TestARuleFileIsNamedInSlugs: a file where the rule files lie, by a name that
+// is no slug, is refused by name, also where its layer holds no other.
+// Risk: a name with a space or a ";" is read, or the file is passed over and
+// its rules are lost.
+func TestARuleFileIsNamedInSlugs(t *testing.T) {
+	t.Parallel()
+	if !RuleFile("book", "book/core/go/rules/error-wrapping.jsonl") {
+		t.Error("a rule file in slugs is none")
+	}
+	for _, p := range []string{"core/go/rules/a b.jsonl", "core/go/rules/a;b.jsonl", "core/Go/rules/a.jsonl", "core/go/rules/.jsonl"} {
+		if RuleFile("", p) {
+			t.Errorf("%q is taken for a rule file", p)
+		}
+		err := listed("", []model.Entry{{Path: p}}, nil)
+		if !errors.Is(err, ErrBadTables) || !strings.Contains(err.Error(), strconv.Quote(p)) {
+			t.Errorf("err %v, want %q refused by name", err, p)
+		}
 	}
 }

@@ -17,11 +17,11 @@ import (
 func twoTargets(t *testing.T, s builtSource) {
 	t.Helper()
 	const (
-		targets = "core/base/rules/targets.yaml"
-		first   = "      - tool: sqlfluff\n        target: migration\n"
+		targets = "core/base/rules/targets.jsonl"
+		first   = `{"tool":"sqlfluff","target":"migration"`
 	)
 	write(t, s.book, targets, replaced(t, read(t, s.book, targets), first,
-		"      - {tool: sqlfluff, target: workflow, key: one-change, value: 2, severity: warning, rung: 3, run_point: commit}\n"+first, 1))
+		`{"tool":"sqlfluff","target":"workflow","entry":"one-change","value":2,"severity":"warning","rung":3,"run_point":"commit"},`+first, 1))
 	commitAll(t, s.book, s.env)
 }
 

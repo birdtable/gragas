@@ -1,14 +1,3 @@
-CREATE TABLE IF NOT EXISTS binding_options (
-  rule_id TEXT NOT NULL,
-  n INTEGER NOT NULL CHECK (n >= 1),
-  name TEXT NOT NULL CHECK (name <> ''),
-  value_type TEXT NOT NULL CHECK (value_type IN ('string', 'number', 'boolean', 'list', 'object')),
-  is_required INTEGER NOT NULL CHECK (is_required IN (0, 1)),
-  config_key TEXT NOT NULL CHECK (config_key <> ''),
-  stricter TEXT NOT NULL CHECK (stricter IN ('higher', 'lower', 'on', 'off', 'none')),
-  PRIMARY KEY (rule_id, n, name),
-  FOREIGN KEY (rule_id, n) REFERENCES bindings (rule_id, n) DEFERRABLE INITIALLY DEFERRED
-) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS bindings (
   rule_id TEXT NOT NULL,
   n INTEGER NOT NULL CHECK (n >= 1),
@@ -19,6 +8,8 @@ CREATE TABLE IF NOT EXISTS bindings (
   options TEXT,
   severity TEXT NOT NULL CHECK (severity IN ('error', 'warning', 'info', 'off')),
   reason TEXT CHECK (reason IS NULL OR (reason <> '' AND severity = 'off')),
+  misses TEXT CHECK (misses IS NULL OR (misses <> '' AND severity <> 'off')),
+  fills TEXT,
   rung INTEGER NOT NULL CHECK (rung >= 0 AND rung <= 6),
   run_point TEXT NOT NULL CHECK (run_point IN ('edit', 'commit', 'push', 'land', 'review', 'release', 'deploy')),
   remedy TEXT CHECK (remedy <> ''),
@@ -137,6 +128,13 @@ CREATE TABLE IF NOT EXISTS lock_tools (
   digest TEXT NOT NULL CHECK (digest <> ''),
   PRIMARY KEY (path)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS places (
+  place_id TEXT NOT NULL CHECK (place_id <> ''),
+  shape TEXT NOT NULL CHECK (shape IN ('paths', 'sets', 'words')),
+  line TEXT NOT NULL CHECK (line <> ''),
+  example TEXT,
+  PRIMARY KEY (place_id)
+) STRICT;
 CREATE TABLE IF NOT EXISTS reports (
   project TEXT NOT NULL CHECK (project <> ''),
   body TEXT NOT NULL,
@@ -243,6 +241,7 @@ CREATE TABLE IF NOT EXISTS rules (
   replaced_by_rule_id TEXT CHECK (replaced_by_rule_id <> ''),
   review_by TEXT CHECK (review_by <> ''),
   zero_by TEXT CHECK (zero_by <> ''),
+  files TEXT,
   PRIMARY KEY (rule_id),
   FOREIGN KEY (replaced_by_rule_id) REFERENCES rules (rule_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
@@ -303,6 +302,7 @@ CREATE TABLE IF NOT EXISTS tags (
   description TEXT NOT NULL CHECK (description <> ''),
   position INTEGER CHECK (position >= 1),
   name TEXT CHECK (name <> ''),
+  line TEXT CHECK (line <> ''),
   PRIMARY KEY (tag_id),
   FOREIGN KEY (dimension_id) REFERENCES dimensions (dimension_id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
@@ -333,5 +333,6 @@ CREATE TABLE IF NOT EXISTS tools (
   tool_id TEXT NOT NULL CHECK (tool_id <> ''),
   description TEXT NOT NULL CHECK (description <> ''),
   hand_written_presets INTEGER NOT NULL CHECK (hand_written_presets IN (0, 1)),
+  parts TEXT,
   PRIMARY KEY (tool_id)
 ) STRICT;

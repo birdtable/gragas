@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A plugin whose tool's config is a program can say its import in the form `module`: gragas prints the import line and the name spread into the list the config exports.
+time: 2026-12-23T20:15:00Z

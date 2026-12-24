@@ -31,6 +31,14 @@ func ReadChangelog(data []byte, s Schemas) (model.Changelog, error) {
 // upgrade's plan decides on the version alone.
 func changelogRelease(r mc.ChangelogDocumentReleases) model.ChangelogRelease {
 	return model.ChangelogRelease{Version: string(r.Version), Date: string(r.Date), Note: string(r.ReleaseNote), Bump: textOf(r.Bump),
+		OnTrial: mapped(r.OnTrial, func(id mc.ID) model.RuleID { return model.RuleID(id) }),
+		Code: mapped(r.CheckerCode, func(c mc.CheckerCode) model.ListedChecker {
+			return model.ListedChecker{
+				Name: string(c.Name), Publisher: string(c.Publisher), Tool: string(c.Tool), Licence: string(c.Licence),
+				Digest: string(c.Digest), TestsPresent: c.TestsPresent,
+				ByReference: c.ByReference,
+			}
+		}),
 		Entries: mapped(r.Entries, func(e mc.ChangelogEntry) model.ChangelogEntry {
 			return model.ChangelogEntry{
 				Release: string(e.Release), Entity: string(e.Entity), Change: model.ChangeKind(e.Change),

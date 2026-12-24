@@ -1,0 +1,27 @@
+{
+  "checker_second_reviewer": false,
+  "contract": 3,
+  "contribution": "closed",
+  "decision_required": false,
+  "kind": "base",
+  "language": "en",
+  "licence_rules": "MIT",
+  "min_engine": "0.7.0",
+  "name": "example",
+  "reasoning_words": 0,
+  "review_days": 365,
+  "rule_file_dimensions": [
+    "layer",
+    "part",
+    "concern"
+  ],
+  "statement_words": 0,
+  "trial_releases": 1,
+  "version": "1.0.0",
+  "owners": [
+    {
+      "checker_publishers": false,
+      "owner_id": "maintainers"
+    }
+  ]
+}

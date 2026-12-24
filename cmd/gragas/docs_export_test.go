@@ -17,7 +17,8 @@ import (
 )
 
 // The rows of every rule and each profile's navigation fragment, made from the
-// rulebook in testdata/docs-export by a real store, are the goldens beside it;
+// rulebook in testdata/docs-export/book by a real store, are the goldens beside
+// that folder;
 // without the rulebook's addresses the rows hold no link.
 func TestTheNavigationAndTheRowsOfTheFixtureExport(t *testing.T) {
 	t.Parallel()
@@ -29,12 +30,9 @@ func TestTheNavigationAndTheRowsOfTheFixtureExport(t *testing.T) {
 		}
 		return data
 	}
-	var files []model.StoreFile
-	for _, table := range []string{"rulebook", "rules", "dimensions", "tags", "rule_tags", "sources", "rule_sources", "documents", "document_sections"} {
-		files = append(files, model.StoreFile{Name: table + ".jsonl", Data: read(table + ".jsonl")})
-	}
+	files := bookFiles(t, filepath.Join(dir, "book"))
 	p := testWorld(t, nil, config.Config{})
-	rb, err := p.Store.Load(t.Context(), slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables()), nil, standingViews(t), files)
+	rb, err := p.Store.Load(t.Context(), slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables(), contract.LineTables()), nil, standingViews(t), files)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,11 +60,11 @@ func TestTheNavigationAndTheRowsOfTheFixtureExport(t *testing.T) {
 		}
 	}
 	for i, f := range files {
-		if f.Name == "rulebook.jsonl" {
-			files[i].Data = regexp.MustCompile(`,"(docs|explorer)_url":"[^"]*"`).ReplaceAll(f.Data, nil)
+		if f.Name == "rulebook_file.jsonl" {
+			files[i].Data = regexp.MustCompile(`"(docs|explorer)_url": *"[^"]*",`).ReplaceAll(f.Data, nil)
 		}
 	}
-	rb, err = p.Store.Load(t.Context(), slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables()), nil, standingViews(t), files)
+	rb, err = p.Store.Load(t.Context(), slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables(), contract.LineTables()), nil, standingViews(t), files)
 	if err != nil {
 		t.Fatal(err)
 	}

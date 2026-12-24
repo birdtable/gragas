@@ -126,7 +126,7 @@ export function parse<S extends z.ZodType>(
       readerVersion: CONTRACT_VERSION,
     };
   }
-  if (sarif && top !== undefined && minor > 5) {
+  if (sarif && top !== undefined) {
     return failure(
       "bad-version",
       "SARIF from 2.6 names it in properties.contract",

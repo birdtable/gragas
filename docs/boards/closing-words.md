@@ -70,7 +70,7 @@ Answered by: nothing.
 ## refused
 
 ```text
-  refused   no rulebook.yaml here. check reads a rulebook, or a project
+  refused   no rulebook.json here. check reads a rulebook, or a project
             below a .gragas/pin.json
     gragas init
 ```

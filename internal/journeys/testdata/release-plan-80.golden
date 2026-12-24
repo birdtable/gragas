@@ -1,4 +1,4 @@
-$ gragas release --releases <repo>/out --package <repo>/owner/rulebook.pkg --checker sample=<repo>/owner/checker --go-analyzers <repo>/owner/analyzers
+$ gragas release --releases <repo>/out --package <repo>/owner/rulebook.pkg --checkers <repo>/owner/checkers --go-analyzers <repo>/owner/analyzers
 --- exit 6
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
@@ -16,6 +16,7 @@ changelog
   go.errors.1: A new rule is added.
   go.errors.2: A new rule is added.
   go.errors.3: A new rule is added.
+  go.errs.1: A new rule is added.
   go.layout.1: A new rule is added.
   go.layout.2: A new rule is added.
   go.layout.3: A new rule is added.
@@ -38,6 +39,8 @@ changelog
   preset: sqlfluff migration one-change: The preset gains an entry.
   preset: stylelint source field-label: The preset gains an entry.
   preset: workflow-lint workflow pinned-actions: The preset gains an entry.
+  checker code: go-analyzers: A checker is added.
+  checker code: sample: A checker is added.
   checker code: wrapcheck-plugin: A checker is added.
 
 proof
@@ -59,7 +62,7 @@ owner inputs
   <repo>/owner/rulebook.pkg
   at sha256:<sum>
   checkers/sample/ from
-  <repo>/owner/checker
+  <repo>/owner/checkers/sample
   at t2:<sum>
   checkers/go-analyzers/ from
   <repo>/owner/analyzers
@@ -67,10 +70,10 @@ owner inputs
 
 folder
   <repo>/out/1.2.0,
-  18 files
+  35 files
 
 records
-  rulebook.yaml: version 1.2.0 and the tested set
+  rulebook.json: version 1.2.0 and the tested set
   history.jsonl: appends one entry (release)
   written as files: gragas makes no commit
 
@@ -88,8 +91,8 @@ told
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
-    gragas release --checker
-sample=<repo>/owner/checker
+    gragas release --checkers
+<repo>/owner/checkers
 --go-analyzers
 <repo>/owner/analyzers
 --package

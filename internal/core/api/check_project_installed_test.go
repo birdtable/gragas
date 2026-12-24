@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -21,7 +22,7 @@ const installedAt = "node_modules/@example/rulebook"
 func installedFiles(version string) map[string]string {
 	return map[string]string{
 		"package.json":          "{\"name\":\"@example/rulebook\",\"version\":\"" + version + "\"}\n",
-		coreapi.BundlePath:      "{\"release\":\"" + version + "\"}\n",
+		format.RulebookFile:     "{\"release\":\"" + version + "\"}\n",
 		"presets/lint-a/a.json": "{\"k\":\"on\"}\n",
 	}
 }

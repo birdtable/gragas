@@ -1,11 +1,11 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v2/common.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v3/common.schema.json; edits are lost, so edit the source and run task gen.
 
 package contract
 
 import "github.com/birdtable/gragas/internal/canon"
 
 // Contract is the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds another major stops and names both versions.
-// Constraints: matches ^2\.(0|[1-9][0-9]*)$.
+// Constraints: matches ^3\.(0|[1-9][0-9]*)$.
 type Contract string
 
 // ToCanon is v as canon's value tree, as encoding/json wrote Contract.

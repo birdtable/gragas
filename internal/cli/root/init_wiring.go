@@ -23,6 +23,9 @@ import (
 // are the tools that run only behind the network block.
 func (s *session) projectWiring(ctx context.Context, form coreapi.ProjectInit, root model.Root, tools []string) (w model.ProjectWiring, behind []string, err error) {
 	ask := coreapi.ProjectWiringAsk{Root: root, Tools: tools, Ignore: config.StateFile, Line: s.line, Tiers: s.p.Tiers}
+	ask.Unused = func(tool string) {
+		s.sayReport(tool + ": no part of this project uses it, so no line is printed for it")
+	}
 	if len(tools) > 0 {
 		// no release is read a second time for a form that names no tool
 		ask = form.Releasing(ctx, s.p.World, root, ask)
@@ -70,6 +73,7 @@ func (s *session) sayProjectWiring(w model.ProjectWiring) {
 	if unread == nil {
 		w = coreapi.SaidWiring(mask, w)
 	}
+	w.Proposed = s.proposed
 	s.data = w
 	s.sayThrough(mask, unread, wiringBlock(w))
 }

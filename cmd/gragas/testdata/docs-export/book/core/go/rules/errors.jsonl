@@ -1,0 +1,2 @@
+{"id":"go.errors.1","statement":"Wrap an error with its cause.","strength":"must","status":"active","origin":"authored","tags":["owner:platform"],"reasoning":{"definition":"A wrapped error still answers errors.Is for its cause.","pros":["The cause is kept for the caller."],"cons":["The text grows with each wrap."]},"sources":[{"ref":"wrapping","where":"wrapping","backs":"statement"}]}
+{"id":"go.errors.2","statement":"Compare errors with errors.Is.","strength":"should","status":"retired","replaced_by":"go.errors.1","origin":"authored"}

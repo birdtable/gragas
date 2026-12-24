@@ -99,6 +99,9 @@ type ProjectWiring struct {
 	// Without are the tools that were named and have no adapter on this host,
 	// so that no import or install line was made for them.
 	Without []string `json:"without,omitempty"`
+	// Proposed say the parts the tracked files propose where --parts named none
+	// and nobody could be asked: each part and what it was seen by.
+	Proposed []string `json:"proposed,omitempty"`
 	// Remove are the lines of an older init that the project's hooks still
 	// hold.
 	Remove []WiringRemoved `json:"remove,omitempty"`

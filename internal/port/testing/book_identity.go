@@ -1,0 +1,136 @@
+package porttest
+
+import (
+	"cmp"
+	"maps"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// identity is the rows of who the rulebook is. A book that says no kind or
+// language is a base rulebook in en.
+func (t bookTables) identity(book model.Book) {
+	id := book.Identity
+	tested := model.Tested{}
+	if id.Tested != nil {
+		tested = *id.Tested
+	}
+	var words, reasoning, agents int64
+	if b := id.Budgets; b != nil {
+		words, reasoning = int64(b.StatementWords), int64(b.ReasoningWords)
+	}
+	var file any
+	if s := id.Settings; s != nil && s.AgentsMaxFileBytes != 0 {
+		agents = int64(s.AgentsMaxFileBytes)
+		file = agents
+	}
+	g := id.Governance
+	t.add("rulebook", cmp.Or(string(id.Kind), "base"), id.Name, id.Version, cmp.Or(id.Language, "en"), nullable(tested.MinEngine),
+		nullable(id.DocsURL), nullable(id.ExplorerURL), nullable(id.DocsProfile), string(g.Contribution), nullable(string(g.CheckerProof)),
+		id.Licences.Rules, nullable(id.Licences.CheckerCode), nullable(id.Licences.Presets),
+		words, reasoning, int64(g.TrialReleases), int64(g.ReviewDays), file, g.CheckerSecondReviewer, g.DecisionRequired)
+	for _, o := range id.Owners {
+		t.add("owners", o, slices.Contains(g.CheckerPublishers, o))
+	}
+	if e := id.Extends; e != nil {
+		t.add("extends", e.Rulebook, e.Version, nullable(e.Source), nullable(string(e.ContentHash)))
+	}
+	for _, m := range id.Imports {
+		t.add("imports", m.Rulebook, m.Version, nullable(m.Source), nullable(string(m.ContentHash)))
+		for i, take := range m.Parts {
+			t.add("takes", m.Rulebook, int64(i+1), take)
+		}
+	}
+	for _, v := range tested.Tools {
+		t.add("testedTools", v.Name, v.Version)
+	}
+	for _, v := range tested.Plugins {
+		t.add("testedPlugins", v.Name, v.Version)
+	}
+	for _, v := range tested.Adapters {
+		t.add("testedAdapters", v.Name, v.Version)
+	}
+	for _, tool := range id.HandWrittenPresets {
+		t.add("handPresetTool", tool)
+	}
+	for _, tool := range slices.Sorted(maps.Keys(book.ToolParts)) {
+		for _, part := range book.ToolParts[tool] {
+			t.add("toolParts", tool, part)
+		}
+	}
+}
+
+// entities is the rows of the terms, the sources and the decisions.
+func (t bookTables) entities(book model.Book) {
+	for _, x := range book.Terms {
+		t.add("terms", x.Slug, x.Definition, nullable(x.Literal), nullable(string(x.Status)))
+	}
+	for _, s := range book.Sources {
+		t.add("cited", s.Slug, string(s.Kind), s.Title, s.Locator, nullable(s.Attribution), nullable(s.Verified))
+	}
+	for _, d := range book.Decisions {
+		t.add("decisions", d.Slug, d.Title, d.Text, d.Who, d.Date, nullable(d.Supersedes), nullable(d.SupersededBy))
+		list := func(name string, items []string) {
+			for i, item := range items {
+				t.add("decisionLists", d.Slug, name, int64(i+1), item)
+			}
+		}
+		list("rejected", d.Rejected)
+		if c := d.Cites; c != nil {
+			list("sources", c.Sources)
+			rules := make([]string, len(c.Rules))
+			for i, r := range c.Rules {
+				rules[i] = string(r)
+			}
+			list("rules", rules)
+			list("bindings", c.Bindings)
+		}
+	}
+}
+
+// vocabulary is the rows of the dimensions and tags.
+func (t bookTables) vocabulary(book model.Book) {
+	v := book.Vocabulary
+	if len(v.Tags) == 0 {
+		v = vocabularyOf(book.Structure, v)
+	}
+	for _, d := range v.Dimensions {
+		t.add("dimensions", d.ID, d.Description, d.WhenMissing)
+	}
+	for _, tag := range v.Tags {
+		t.add("values", tag.ID, tag.Dimension, tag.Description, nullable(tag.Name))
+		for _, to := range tag.Implies {
+			t.add("implies", tag.ID, to)
+		}
+	}
+	for i, d := range v.RuleFileDimensions {
+		t.add("ruleFile", int64(i+1), d)
+	}
+}
+
+// vocabularyOf is v with the tags and dimensions that give structure s: a tag
+// a layer, a part, a concern and a kind, in their order.
+func vocabularyOf(s model.Structure, v model.Vocabulary) model.Vocabulary {
+	tag := func(id, dimension, name string, implies ...string) {
+		v.Tags = append(v.Tags, model.VocabularyTag{ID: id, Dimension: dimension, Description: cmp.Or(name, id), Name: name, Implies: implies})
+	}
+	for _, l := range s.Layers {
+		tag(l.Slug, "layer", l.Name)
+		for _, p := range l.Parts {
+			tag(p.Slug, "part", p.Name, l.Slug)
+			for _, c := range p.Concerns {
+				tag(p.Slug+"."+c.Slug, "concern", c.Name, p.Slug)
+			}
+		}
+	}
+	for _, k := range s.Kinds {
+		tag("kind."+k.Slug, "kind", k.Name)
+	}
+	if len(v.Dimensions) == 0 {
+		for _, d := range []string{"layer", "part", "concern", "kind"} {
+			v.Dimensions = append(v.Dimensions, model.Dimension{ID: d, Description: d, WhenMissing: "nothing"})
+		}
+	}
+	return v
+}

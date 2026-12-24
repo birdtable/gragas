@@ -1495,7 +1495,7 @@ linters:
           files: ["**/internal/dev/pinned/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: a built release holds bundle.json and no source, read through core/contract against the embedded schemas (host/assets, host/jsonschema); internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
+              desc: "supply.intake.2, arch.layers.13: the release gragas pins for itself, of the older form, holds bundle.json and no source, read through core/contract against the embedded schemas (host/assets, host/jsonschema); internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/contract$
@@ -1518,7 +1518,7 @@ linters:
           files: ["**/cmd/gragas-dev/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4), and with host/git and core/project's Fetch, the one fetch of the pinned rulebook into the clone's releases folder (pin-place); and internal/canon, internal/model/plugin and internal/pluginbundle, by which preset-plugins reads a pinned plugin's manifest.json as the engine reads it"
+              desc: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4), and with host/git and core/project's Fetch, the one fetch of the pinned rulebook into the clone's releases folder (pin-place); and internal/canon, internal/model/plugin and internal/pluginbundle, by which preset-plugins reads a pinned plugin's plugin.json as the engine reads it"
           allow:
             - github.com/birdtable/gragas/cmd/gragas-dev$
             - github.com/birdtable/gragas/internal/canon$
@@ -5884,6 +5884,11 @@ linters:
       # cli.output.2: answer.go is the root command's renderer, the one place
       # that writes a JSON document.
       - path: ^internal/cli/root/answer\.go$
+        linters: [forbidigo]
+        text: "cli\\.output\\.2:"
+      # cli.output.2 is about what a command prints; what a test of cmd/ writes as
+      # JSON is its own data and no output.
+      - path: ^cmd/.*_test\.go$
         linters: [forbidigo]
         text: "cli\\.output\\.2:"
       # go.errors.3: ordered.JSON returns a string and its jsontext writes into

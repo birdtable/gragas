@@ -39,7 +39,7 @@ func (s *session) alreadyPinned() int {
 // a built release with no lock answers everything, with fill what the plan's
 // lines say of it (atPin). Any other pin ends the run, with the code answered.
 func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Ports, root model.Root, f *initFlags) (fill map[string][]string, code int, ok bool) {
-	old, built, err := coreapi.UnlockedPin(ctx, world, root, s.releases(true, ""), f.rulebook)
+	old, built, err := coreapi.UnlockedPin(ctx, world, root, s.releases(true, ""), f.rulebook, f.contentHash)
 	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
 		return nil, s.end(ending{word: r.Word(), what: r.Observed(), next: r.Hint(), prose: r.Advice()}), false
 	}
@@ -138,7 +138,7 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	// placed in the cache, then verified before any use, a mismatch being
 	// discarded.
 	read := func(f initFlags, kinds []string) (coreapi.ProjectChoices, error) {
-		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds, NamesFile: s.p.Config.NamesFile}
+		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version}
 		form.Releases = s.releases(true, "")
 		if err := form.CheckRelease(world); err != nil {
 			return coreapi.ProjectChoices{}, fmt.Errorf("read the release: %w", err)
@@ -152,11 +152,30 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	// what was answered is in the lines, and so is the newest version where no
 	// flag gave one, so the line to apply is for the plan shown, though a newer
 	// release is made in between
-	fill = s.askProject(ctx, cmd, f, read)
+	fill, err := s.askProject(ctx, cmd, f, read)
+	if code, ended := s.olderBuild(err); ended {
+		return nil, code, false
+	}
+	if len(f.parts) == 0 && !s.canAsk() {
+		// planned here, and never applied unasked (initProject)
+		if parts := s.proposeParts(ctx, *f, read); len(parts) > 0 {
+			f.parts, fill["parts"] = parts, parts
+		}
+	}
 	if chosen {
 		fill["version"] = []string{f.version}
 	}
 	return fill, 0, true
+}
+
+// olderBuild ends the run where err says the release asks for a newer gragas
+// than this one; any other error is the plan's to say.
+func (s *session) olderBuild(err error) (code int, ended bool) {
+	what, asks, older := coreapi.NewerEngine(err)
+	if !older {
+		return 0, false
+	}
+	return s.end(ending{word: model.NotReady, what: what, next: "install gragas " + asks + " or later", prose: true}), true
 }
 
 // initProject runs the project form; pinned says the folder has a pin.
@@ -195,7 +214,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	}
 	form := coreapi.ProjectInit{
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
-		Parts: f.parts, Kinds: f.kinds, NamesFile: s.p.Config.NamesFile,
+		Parts: f.parts, Kinds: f.kinds, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
 	}
 	// A list was cut at its commas, and an address with one in its login is told
 	// only as it was typed.
@@ -225,6 +244,11 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		}
 		form.Releases = s.releases(true, line)
 	}
+	// before the lines to add, which are for a release this build can follow
+	form, err = form.Tried(ctx, world, root)
+	if code, ended := s.olderBuild(err); ended {
+		return code
+	}
 	var behind []string
 	if form.Wiring, behind, err = s.projectWiring(ctx, form, root, f.tools); err != nil {
 		return s.wiringEnded(cmd, err)
@@ -235,5 +259,5 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	}
 	s.sayProjectWiring(form.Wiring)
 	s.sayBlock(ctx, behind)
-	return s.plan(ctx, planRun{cmd: cmd, change: change, next: line, argv: argv, ask: s.canAsk()})
+	return s.planParts(ctx, planRun{cmd: cmd, change: change, next: line, argv: argv, ask: s.canAsk()}, f.parts)
 }

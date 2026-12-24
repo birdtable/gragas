@@ -7,13 +7,13 @@
   "additionalProperties": false,
   "required": ["format", "name", "tool", "publisher"],
   "properties": {
-    "format": {"$ref": "common.schema.json#/$defs/format"},
-    "name": {"$ref": "common.schema.json#/$defs/slug", "description": "the artifact's name, equal to its folder under checkers/"},
-    "tool": {"$ref": "common.schema.json#/$defs/slug", "description": "the tool whose plugin, analyzer, pattern rule or policy the artifact is"},
-    "publisher": {"$ref": "common.schema.json#/$defs/text", "description": "who publishes the artifact"},
+    "format": {"$ref": "defs.schema.json#/$defs/format"},
+    "name": {"$ref": "defs.schema.json#/$defs/slug", "description": "the artifact's name, equal to its folder under checkers/"},
+    "tool": {"$ref": "defs.schema.json#/$defs/slug", "description": "the tool whose plugin, analyzer, pattern rule or policy the artifact is"},
+    "publisher": {"$ref": "defs.schema.json#/$defs/text", "description": "who publishes the artifact"},
     "tests": {"$ref": "#/$defs/relative", "description": "the artifact's own tests, relative to its folder; the rulebook's own artifact has them"},
-    "licence": {"$ref": "common.schema.json#/$defs/text", "description": "the artifact's licence"},
-    "from": {"$ref": "common.schema.json#/$defs/slug", "description": "the rulebook name of the import whose artifact this declares by reference; absent for the rulebook's own"}
+    "licence": {"$ref": "defs.schema.json#/$defs/text", "description": "the artifact's licence"},
+    "from": {"$ref": "defs.schema.json#/$defs/slug", "description": "the rulebook name of the import whose artifact this declares by reference; absent for the rulebook's own"}
   },
   "$defs": {
     "relative": {

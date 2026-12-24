@@ -184,7 +184,7 @@ type Ledgers interface {
 // Sources are the plans of the rules of the store, each through the one form
 // every plan command ends in.
 type Sources interface {
-	// RuleNew plans a draft rule of the store: one line of rules.jsonl and one
+	// RuleNew plans a draft rule of the store: one line of its concern's file and one
 	// entry of history.jsonl. A field the request leaves empty is asked at a
 	// terminal and, off one, ends the run on usage naming its flag.
 	RuleNew(ctx context.Context, cmd Cmd, req model.NewStoredRule) int

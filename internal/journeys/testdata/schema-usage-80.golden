@@ -3,10 +3,10 @@ $ gragas schema ruls
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  binding_options
   binding_proofs
   bindings
   blocked_bindings
+  checkers
   decisions
   dimensions
   document_scopes
@@ -25,6 +25,8 @@ gragas  v1.2.3 (abc1234) go<version>
   lock_tools
   package_tags
   packages
+  places
+  proof_cells
   reports
   rule_history
   rule_reasoning

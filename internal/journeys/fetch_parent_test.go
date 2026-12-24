@@ -10,7 +10,7 @@ import (
 
 // TestFetchInARulebookPlansTheParentThenFetchesIt: the built
 // binary in an overlay whose parent the releases cache does not hold. fetch
-// without --apply names the parent its rulebook.yaml pins, the fetch it would
+// without --apply names the parent its rulebook.json pins, the fetch it would
 // make, and the line that makes it, and fetches nothing. With the parent
 // pinned to a release on this machine, fetch --apply fills the cache and a
 // second fetch has nothing to do. The plan

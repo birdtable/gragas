@@ -46,6 +46,7 @@ func shapeCases() []brokenRows {
 	owned := heldBinding + `"severity":"error","owner":{"what":"w","place":"file","per":"repository"}}`
 	dated := strings.Replace(heldRule, `}`, `,"review_by":"2026-01-02"}`, 1)
 	return append(append(concernCases(), positionCases()...), []brokenRows{
+		toolPartCase(),
 		tagCase("no part is named "+model.EnginePart, "part", "go", model.EnginePart),
 		tagCase("a layer's id is a slug", "layer", "code", "Code"),
 		tagCase("a part's id is lower-case letters", "part", "go", "go-1"),
@@ -81,6 +82,21 @@ func shapeCases() []brokenRows {
 		spoiled("the hash of an extended release is a content hash", "rulebook_extends", extends, heldHash, "sha256:0"),
 		spoiled("the hash of an imported release is a content hash", "rulebook_imports", imports, heldHash, "t2:0"),
 	}...)
+}
+
+// toolPartCase is a tool for a part the vocabulary has, beside one that names
+// none, and the same tool for a part no tag is.
+func toolPartCase() brokenRows {
+	rows := func(part string) storeRows {
+		return storeRows{
+			"tags": {`{"tag_id":"go","dimension_id":"part","description":"x"}`},
+			"tools": {
+				`{"tool_id":"a-tool","description":"x","hand_written_presets":false,"parts":["` + part + `"]}`,
+				`{"tool_id":"b-tool","description":"x","hand_written_presets":false}`,
+			},
+		}
+	}
+	return brokenRows{check: "a tool's part is a part of the vocabulary", held: rows("go"), broken: rows("ts")}
 }
 
 // positionCases are two parts of one layer, and two layers, at one position.

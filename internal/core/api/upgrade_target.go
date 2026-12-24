@@ -57,16 +57,16 @@ func upgradable(l project.Loaded, lock *model.LockRecord, file, given string, sa
 }
 
 // unlocked is the stop of a project with no lock: that its pin names the
-// rulebook's source, which init replaces, when the release holds no bundle;
+// rulebook's source, which init replaces, when the release was not made with gragas release;
 // that the release is refused, when it is not the one pinned; and otherwise
 // noLock, which holds whatever the release is.
 func unlocked(ctx context.Context, p port.Ports, rs Releases, l project.Loaded, noLock error) error {
-	source, err := holdsSource(ctx, p, rs, l.Pin, l.PinPath)
+	source, err := holdsSource(ctx, p, rs, l.Pin, l.PinPath, "")
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case source:
-		return notReadyUpgrade(toType(project.InitLine), "release %s of %s, which %s names, holds no bundle: %s, and %s then sets the project up on it",
+		return notReadyUpgrade(toType(project.InitLine), "release %s of %s, which %s names, was not made with gragas release: %s, and %s then sets the project up on it",
 			l.Pin.Version, l.Pin.Rulebook, l.PinPath, release.MadeFirst, project.InitLine)
 	case RefusedRelease(err):
 		return refusedOver(err, advise(holdHint(sourceOf(l.Pin, l.PinPath))), "%v", err)
@@ -212,7 +212,7 @@ func (r upgradeRead) givenHeld(version, hash, file string) error {
 // the command and to what its source states of it. Every installed build is
 // held to its files.
 func (r upgradeRead) target(ctx context.Context, t upgradeTarget, builds []installedBuild) (pinnedRelease, error) {
-	pin := pinned{role: "project", rulebook: r.l.Pin.Rulebook, version: t.version, source: r.l.Pin.Source}
+	pin := pinned{role: "project", rulebook: r.l.Pin.Rulebook, version: t.version, source: r.l.Pin.Source, engine: &r.ask.Engine}
 	hint := r.maintainer("for release " + t.version + " as its tag's message states it")
 	if r.l.Pin.Version == t.version {
 		pin.role, pin.hash, pin.field = "release", r.l.Pin.ContentHash, r.l.PinPath+": content_hash"

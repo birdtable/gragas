@@ -19,7 +19,7 @@ import (
 func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
 const (
-	schemas   = "../../host/assets/contract/schema/v2"
+	schemas   = "../../host/assets/contract/schema/v3"
 	consumers = "../../../contract/consumers"
 )
 

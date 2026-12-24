@@ -134,14 +134,14 @@ func (k kitSession) CheckRulebook(ctx context.Context) (model.RulebookCheck, *mo
 	return got, ref, nil
 }
 
-// HoldsRulebook is whether the working folder itself holds a rulebook.jsonl or a
-// rulebook.yaml: a stat of each, nothing listed below the folder.
+// HoldsRulebook is whether the working folder itself holds a rulebook's identity
+// file: a stat of each name, nothing listed below the folder.
 func (k kitSession) HoldsRulebook(context.Context) (bool, error) {
 	root, err := k.s.p.World.Tree.Open("")
 	if err != nil {
 		return false, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	for _, name := range []string{"rulebook.jsonl", "rulebook.yaml"} {
+	for _, name := range rulebookFiles() {
 		_, err = k.s.p.World.Tree.Stat(root, name)
 		if err == nil {
 			return true, nil

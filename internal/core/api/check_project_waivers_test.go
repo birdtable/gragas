@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-const waiversFile = ".gragas/waivers.json"
+const waiversFile = ".gragas/waivers.jsonl"
 
 // waiverPath is the path each fixture waiver covers; no finding may say it.
 const waiverPath = "internal/secret/plan.go"
@@ -34,7 +34,11 @@ func waiverRow(id, state, expiry, suppression string) string {
 // CheckProjectAt reads it, with today the date of the run.
 func waivedCheck(t *testing.T, day string, rows ...string) model.ProjectCheck {
 	t.Helper()
-	files := map[string]string{waiversFile: jsonLine("format: 1\nwaivers:\n" + strings.Join(rows, "")), "Taskfile.yml": taskfileWith}
+	var lines strings.Builder
+	for _, row := range rows {
+		lines.WriteString(jsonLine("format: 1\n" + strings.ReplaceAll(strings.TrimPrefix(row, "  - "), "\n    ", "\n")))
+	}
+	files := map[string]string{waiversFile: lines.String(), "Taskfile.yml": taskfileWith}
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), files, "go")
 	names := coreapi.ProjectNames{Waivers: waiversFile}
 	var err error

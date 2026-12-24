@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -21,7 +22,7 @@ const lockedBundle = "{\"release\": \"1.0.0\"}\n"
 func TestACachedCopyOfTheLocksReleaseTheLocksDigestsDoNotHoldIsNotRead(t *testing.T) {
 	t.Parallel()
 	want := digest.Prefixed([]byte(lockedBundle))
-	good := map[string]string{"parts.yaml": "layers: []\n", coreapi.BundlePath: lockedBundle}
+	good := map[string]string{"parts.yaml": "layers: []\n", format.RulebookFile: lockedBundle}
 	for _, tc := range []struct {
 		name  string
 		files map[string]string
@@ -29,7 +30,7 @@ func TestACachedCopyOfTheLocksReleaseTheLocksDigestsDoNotHoldIsNotRead(t *testin
 		fails bool
 	}{
 		{"a copy the lock holds is read", good, want, false},
-		{"a file edited after it was fetched", map[string]string{coreapi.BundlePath: "{\"release\": \"edited\"}\n"}, want, true},
+		{"a file edited after it was fetched", map[string]string{format.RulebookFile: "{\"release\": \"edited\"}\n"}, want, true},
 		{"a file gone", map[string]string{"parts.yaml": "layers: []\n"}, want, true},
 		{"a lock that names another digest", good, digest.Prefixed([]byte("{}\n")), true},
 	} {
@@ -37,7 +38,7 @@ func TestACachedCopyOfTheLocksReleaseTheLocksDigestsDoNotHoldIsNotRead(t *testin
 			t.Parallel()
 			w := porttest.NewWorld(t)
 			book := w.Seed("/cache/rel", tc.files)
-			lock := &model.LockRecord{Files: []model.LockFile{{Path: coreapi.BundlePath, Digest: tc.lock}}}
+			lock := &model.LockRecord{Files: []model.LockFile{{Path: format.RulebookFile, Digest: tc.lock}}}
 			err := coreapi.HeldToLock(w.Ports().Tree, lock, book, model.TreeSum{})
 			if tc.fails != (err != nil) {
 				t.Fatalf("HeldToLock = %v, want a refusal: %v", err, tc.fails)

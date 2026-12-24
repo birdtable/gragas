@@ -3,8 +3,6 @@ package main
 import (
 	"encoding/json"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -46,13 +44,9 @@ func (d rulesDoc) ids() []string {
 func TestAQueryOfFilesAloneAnswersTheirRules(t *testing.T) {
 	t.Parallel()
 	dir, run := queryProject(t)
-	rules := filepath.Join(dir, "book", "rules.jsonl")
-	held, err := os.ReadFile(rules)
-	if err != nil {
-		t.Fatal(err)
-	}
+	held := readIn(t, dir, "book/rules.jsonl")
 	writeFiles(t, dir, map[string]string{
-		"book/rules.jsonl": string(held) + `{"rule_id":"go.a.4","statement":"Say where.","strength":"may","status":"proposed","origin":"authored"}` + "\n",
+		"book/rules.jsonl": held + `{"rule_id":"go.a.4","statement":"Say where.","strength":"may","status":"proposed","origin":"authored"}` + "\n",
 	})
 	before := projectPaths(t, dir)
 

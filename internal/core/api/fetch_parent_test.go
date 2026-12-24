@@ -228,7 +228,7 @@ func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testin
 	fetch := func(w *porttest.World, root model.Root, ask coreapi.FetchAsk) (model.Fetch, error) {
 		return coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask)
 	}
-	rows := "format: 1\ntools:\n  - name: golangci-lint\n    version: 2.1.6\n    tested: true\n"
+	rows := "format: 2\ntools:\n  - name: golangci-lint\n    version: 2.1.6\n    tested: true\n"
 
 	w, root := completedHolding(t, tag, map[string]string{stateFile: jsonLine(rows)})
 	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
@@ -292,7 +292,7 @@ func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testin
 // for each source. A parent fetch keeps the project's list as it was and adds
 // its own; the project's list is not the parent's, so a parent not yet read
 // reads live whatever day the project's list says. A format 1 file, with one
-// list and one day for nobody, reads as none and is written again as format 2.
+// list and one day for nobody, is refused and is written again as format 2.
 // Risk: the project's recent list standing in for the parent's, so a withdrawal
 // of the parent is hidden for the age of the setting.
 func TestAParentsListAndAProjectsListShareOneStateFileWithoutSpeakingForEachOther(t *testing.T) {

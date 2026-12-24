@@ -1,2 +1,0 @@
-{"rule_id":"go.errors.1","statement":"Wrap an error with its cause.","strength":"must","status":"active","origin":"authored"}
-{"rule_id":"go.errors.2","statement":"Compare errors with errors.Is.","strength":"should","status":"retired","origin":"authored","replaced_by_rule_id":"go.errors.1"}

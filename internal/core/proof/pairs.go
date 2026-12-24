@@ -2,9 +2,11 @@ package proof
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,8 +16,9 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// PairsDir is the folder of a rulebook's root that holds the example pairs,
-// pairs/<rule id>/<n>/good.* and bad.* (A56, S44).
+// PairsDir is the folder of a rulebook's root that holds the example pairs:
+// pairs/<rule id>/<n>/ with good.* and bad.*, where further bad examples may
+// lie as bad-<n>.* (A56, S44).
 const PairsDir = "pairs"
 
 // MostExample is the most bytes one side of a pair may hold, one file or a
@@ -27,12 +30,17 @@ const MostExample = 1 << 20
 // tree.
 const MostTreeFiles = 64
 
+// MostBadFiles bounds the bad examples of one pair, the first among them,
+// since the tool runs once for each.
+const MostBadFiles = 16
+
 // Example is one side of a pair. A side that is one file has its name in the
 // pair's folder and its whole content; the name is "good" or "bad" and an
 // extension, which is the pair's language to the tool that reads it. A side
 // that is a tree is the folder good/ or bad/: Name is "good" or "bad", Data is
 // nil and Files are its files, by their paths inside it, sorted. A tree is for
-// an entry that needs more than one file to fire.
+// an entry that needs more than one file to fire, and it is placed as the
+// project's root.
 type Example struct {
 	Name  string
 	Data  []byte
@@ -48,9 +56,12 @@ type Pair struct {
 	Target model.TargetType
 	Good   Example
 	Bad    Example
-	// Digest is the digest of both examples, names and content, so a cell
-	// proven against one pair is not read for another. It is not the cell's
-	// key, which a contract document fixes (binding and tool version).
+	// MoreBad are the examples of bad-<n>.*, by n, which only a pair of files
+	// has. The tool has to report every one of them on its own.
+	MoreBad []Example
+	// Digest covers the name and content of each example, so a cell of one
+	// pair never answers for another. A contract document fixes a cell's key,
+	// binding and tool version, and this is no part of it.
 	Digest model.Digest
 }
 
@@ -88,6 +99,7 @@ type folder struct {
 	good, bad           []string // the paths of the files named good.* and bad.*
 	goodTree, badTree   []string // the paths of the files below good/ and bad/
 	goodBytes, badBytes int64    // what the files of a tree hold together
+	more                []string // the paths of the further bad examples
 	refused             bool     // a file of it has a finding of its own
 	say                 Say      // the request's, for the messages of its files
 	sides               place    // below it, a node for each side, folder and file of the trees taken
@@ -151,7 +163,7 @@ func gather(say Say, entries []model.Entry, known map[model.RuleID]bool, names p
 		}
 		id, n, file, ok := named(e)
 		if !ok {
-			note(e.Path, Finding{Msg: fmt.Sprintf("%s is not pairs/<rule id>/<n>/good.* or bad.*", clip(say, e.Path))})
+			note(e.Path, Finding{Msg: fmt.Sprintf("%s is not pairs/<rule id>/<n>/good.*, bad.* or bad-<n>.*", clip(say, e.Path))})
 			continue
 		}
 		if !known[id] {
@@ -195,10 +207,15 @@ func (f *folder) take(e model.Entry, file string, names port.FileNames) (why str
 		f.goodTree, f.goodBytes = append(f.goodTree, e.Path), f.goodBytes+e.Size
 	case tree:
 		f.badTree, f.badBytes = append(f.badTree, e.Path), f.badBytes+e.Size
-	case strings.HasPrefix(file, "good."):
-		f.good = append(f.good, e.Path)
 	default:
-		f.bad = append(f.bad, e.Path)
+		switch side, n, _ := sideOf(file); {
+		case side == "good":
+			f.good = append(f.good, e.Path)
+		case n == 1:
+			f.bad = append(f.bad, e.Path)
+		default:
+			f.more = append(f.more, e.Path)
+		}
 	}
 	f.refused = f.refused || why != ""
 	return why
@@ -231,7 +248,29 @@ func (p *place) hold(side, inside string, keys []string) bool {
 // sideName says whether name, one step below a pair's folder, is a side's: a
 // file of it or the folder of its tree.
 func sideName(name string) bool {
-	return name == "good" || name == "bad" || strings.HasPrefix(name, "good.") || strings.HasPrefix(name, "bad.")
+	stem, _, dotted := strings.Cut(name, ".")
+	_, ok := stemOf(stem)
+	return name == "good" || name == "bad" || dotted && ok
+}
+
+// stemOf reads a side's file name up to its first dot: good and bad count as
+// 1, and bad-<n> as n, where n is at least 2 and has no leading zero.
+func stemOf(stem string) (int, bool) {
+	if stem == "good" || stem == "bad" {
+		return 1, true
+	}
+	digits, ok := strings.CutPrefix(stem, "bad-")
+	n, err := strconv.Atoi(digits)
+	return n, ok && err == nil && n >= 2 && strconv.Itoa(n) == digits
+}
+
+// sideOf splits the file name of an example into its side and its number; ok
+// says the name is one and has an extension.
+func sideOf(name string) (side string, n int, ok bool) {
+	stem, ext, dotted := strings.Cut(name, ".")
+	n, ok = stemOf(stem)
+	side, _, _ = strings.Cut(stem, "-")
+	return side, n, ok && dotted && ext != ""
 }
 
 // named is pairPath for a listed entry. A link or a special file under a
@@ -315,7 +354,7 @@ func PairEntries(tree port.Tree, root model.Root, id model.RuleID) ([]model.Entr
 }
 
 // PairFile reads a path below a rulebook's root as pairs/<id>/<n>/<file>, where
-// the file is good. or bad. and an extension, or as a file of a tree,
+// the file is good., bad. or bad-<n>. and an extension, or as a file of a tree,
 // pairs/<id>/<n>/good/<path> or bad/<path>. file is what follows <n>/. ok is
 // false for any other shape, and for a path inside a tree that is not a plain
 // one (Confine).
@@ -331,8 +370,7 @@ func PairFile(p string) (id model.RuleID, n int, file string, ok bool) {
 		}
 		return id, n, file, true
 	}
-	stem, ext, dotted := strings.Cut(file, ".")
-	if !dotted || ext == "" || (stem != "good" && stem != "bad") {
+	if _, _, ok := sideOf(file); !ok {
 		return "", 0, "", false
 	}
 	return id, n, file, true
@@ -371,18 +409,17 @@ func pairOf(tree port.Tree, root model.Root, id model.RuleID, n int, f *folder, 
 	case trees[0] != trees[1]:
 		return Pair{}, "one side is a folder and the other a file, and both sides are of one kind", nil
 	}
-	if why := f.tooLarge(); why != "" {
+	more, why := f.moreBad()
+	if why = cmp.Or(why, f.tooLarge()); why != "" {
 		return Pair{}, why, nil
 	}
 	var sum bytes.Buffer
-	var sides [2]Example
-	for i, side := range [2]struct {
-		name        string
-		file, files []string
-	}{{"good", f.good, f.goodTree}, {"bad", f.bad, f.badTree}} {
+	sides := make([]Example, 2+len(more))
+	for i, side := range f.inOrder(more) {
 		at := PairsDir + "/" + string(id) + "/" + strconv.Itoa(n) + "/"
 		paths := side.file
-		if trees[i] {
+		isTree := len(side.files) > 0
+		if isTree {
 			paths = slices.Sorted(slices.Values(side.files))
 			sides[i].Name = side.name
 		}
@@ -401,14 +438,59 @@ func pairOf(tree port.Tree, root model.Root, id model.RuleID, n int, f *folder, 
 			}
 			sum.WriteString(name + "\x00" + strconv.Itoa(len(data)) + "\x00")
 			sum.Write(data)
-			if trees[i] {
+			if isTree {
 				sides[i].Files = append(sides[i].Files, model.File{Path: strings.TrimPrefix(name, side.name+"/"), Data: data})
 				continue
 			}
 			sides[i] = Example{Name: name, Data: data}
 		}
 	}
-	return Pair{Rule: id, Number: n, Target: target, Good: sides[0], Bad: sides[1], Digest: model.Digest(digest.Prefixed(sum.Bytes()))}, "", nil
+	return Pair{Rule: id, Number: n, Target: target, Good: sides[0], Bad: sides[1], MoreBad: sides[2:], Digest: model.Digest(digest.Prefixed(sum.Bytes()))}, "", nil
+}
+
+// moreBad gives the further bad examples by number, or says what is wrong
+// with them: each needs the one bad.* beside it and its extension, the numbers
+// run from 2 without a gap, and MostBadFiles counts them all.
+func (f *folder) moreBad() ([]string, string) {
+	if len(f.more) == 0 {
+		return nil, ""
+	}
+	if len(f.bad) != 1 {
+		return nil, "bad-<n>.* needs exactly one bad.* in the same folder"
+	}
+	if len(f.more) >= MostBadFiles {
+		return nil, fmt.Sprintf("a pair takes at most %d bad examples", MostBadFiles)
+	}
+	_, ext, _ := strings.Cut(path.Base(f.bad[0]), ".")
+	out := make([]string, len(f.more))
+	for _, p := range f.more {
+		_, n, _ := sideOf(path.Base(p))
+		_, got, _ := strings.Cut(path.Base(p), ".")
+		switch {
+		case got != ext:
+			return nil, clip(f.say, path.Base(p)) + " needs the extension of " + clip(f.say, path.Base(f.bad[0]))
+		case n-2 >= len(out) || out[n-2] != "":
+			return nil, "number the bad-<n>.* files 2, 3, 4 and so on, without a gap"
+		}
+		out[n-2] = p
+	}
+	return out, ""
+}
+
+// sided is one example as the folder lists it: a side's name, and its one file
+// or its tree's files.
+type sided struct {
+	name        string
+	file, files []string
+}
+
+// inOrder lists good, bad, then the further bad examples.
+func (f *folder) inOrder(more []string) []sided {
+	all := []sided{{"good", f.good, f.goodTree}, {"bad", f.bad, f.badTree}}
+	for _, p := range more {
+		all = append(all, sided{name: "bad", file: []string{p}})
+	}
+	return all
 }
 
 // portable is the key of each step of p, and whether each is a

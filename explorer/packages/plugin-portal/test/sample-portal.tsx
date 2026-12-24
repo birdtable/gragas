@@ -39,7 +39,7 @@ const useNavigate = (): ((to: string) => void) => useRouter().navigate;
 function StandardsPage(): ReactElement {
   return (
     <PortalExplorer
-      src="/rulebook/bundle.json"
+      src="/rulebook/"
       base="/standards"
       location={useLocation()}
       navigate={useNavigate()}

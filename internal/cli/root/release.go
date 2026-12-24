@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -42,10 +41,7 @@ func (k kitSession) Release(ctx context.Context, cmd kit.Cmd, req model.ReleaseR
 	if req.Releases == "" {
 		return s.end(ending{word: model.Usage, what: "--releases names the folder releases are written in", next: helpLine(c)})
 	}
-	inputs, err := ownerInputs(req)
-	if err != nil {
-		return s.end(ending{word: model.Usage, what: err.Error(), next: helpLine(c)})
-	}
+	inputs := ownerInputs(req)
 	root, ok := s.folder()
 	if !ok {
 		return exit.Failed
@@ -281,19 +277,11 @@ func (s *session) releaseApplyLine(c *cobra.Command) (line, unread string) {
 }
 
 // ownerInputs are the request's owner inputs as the core takes them: the
-// package file split into its folder and name, and each checker's
-// name=folder split at its first =.
-func ownerInputs(req model.ReleaseRequest) (coreapi.OwnerInputs, error) {
-	in := coreapi.OwnerInputs{GoAnalyzers: req.GoAnalyzers}
+// package file split into its folder and name.
+func ownerInputs(req model.ReleaseRequest) coreapi.OwnerInputs {
+	in := coreapi.OwnerInputs{GoAnalyzers: req.GoAnalyzers, CheckersDir: req.Checkers}
 	if req.Package != "" {
 		in.Package = coreapi.OwnerFile{Dir: filepath.Dir(req.Package), Name: filepath.Base(req.Package)}
 	}
-	for _, c := range req.Checkers {
-		name, dir, ok := strings.Cut(c, "=")
-		if !ok || name == "" || dir == "" {
-			return coreapi.OwnerInputs{}, fmt.Errorf("--checker %q is not name=folder", coreapi.ShownFile(c))
-		}
-		in.Checkers = append(in.Checkers, coreapi.OwnerFolder{Name: name, Dir: dir})
-	}
-	return in, nil
+	return in
 }

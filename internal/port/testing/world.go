@@ -39,6 +39,8 @@ type Reporter interface {
 type World struct {
 	t  Reporter
 	mu sync.Mutex
+	// remembered holds what Remember keeps.
+	remembered sync.Map
 
 	roots    map[model.Root]*tree
 	outside  map[string]string
@@ -98,6 +100,7 @@ type World struct {
 	// store is what SeedStore said the rulebook holds, storeLoaded every Load
 	// the Store took, and storeAsked every Select a Rulebook took.
 	store       *StoreSeed
+	readBooks   bookReader
 	storeLoaded []StoreLoad
 	storeAsked  []StoreAsk
 	// dependencies is the rows Dependencies.Read answers for each root.

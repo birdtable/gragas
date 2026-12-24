@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"errors"
 	"fmt"
 	"path"
 	"strings"
@@ -10,28 +11,62 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// engineReady holds this build to the engine minimum of the release the pin
-// names (S40): a build below it is ErrNotReady, naming both versions. A
-// release that names no minimum asks for none. A build whose version names
-// no release (an untagged or unstamped build, model.EngineRelease's 0.0.0) is
-// not held to it, since nothing can be said of it: the row it answers, whole,
-// says so, and the run goes on. It reads nothing but the book and the version.
-func engineReady(b model.Book, engine string) (string, error) {
-	t := b.Identity.Tested
-	if t == nil || t.MinEngine == "" {
+// engineReady holds the build engine to asks, the engine minimum of a release
+// (S40): a build below it is *olderEngine, naming both versions. A release that
+// names no minimum, "", asks for none. A build whose version names no release
+// (an untagged or unstamped build, model.EngineRelease's 0.0.0) is not held to
+// it, since nothing can be said of it: the row it answers, whole, says so, and
+// the run goes on, as it does for a minimum that is no version, whose words say
+// shows, with no login in them.
+func engineReady(asks, engine string, say func(string) string) (string, error) {
+	if asks == "" {
 		return "", nil
 	}
-	if !model.VersionWhole(t.MinEngine) {
-		return fmt.Sprintf("%s: the release asks for %q, which is not a version", project.NotCheckedEngine, t.MinEngine), nil
+	if !model.VersionWhole(asks) {
+		shown, _ := hideLogins(asks)
+		return fmt.Sprintf("%s: the release asks for %q, which is not a version", project.NotCheckedEngine, say(shown)), nil
 	}
 	release := model.EngineRelease(engine)
 	if release == "0.0.0" {
 		return fmt.Sprintf("%s: this build is %q, which names no release", project.NotCheckedEngine, engine), nil
 	}
-	if model.CompareVersions(release, t.MinEngine) < 0 {
-		return "", fmt.Errorf("%w: this gragas is %s, below the %s the pinned release asks for; install gragas %s or later", ErrNotReady, release, t.MinEngine, t.MinEngine)
+	if model.CompareVersions(release, asks) < 0 {
+		return "", &olderEngine{is: release, asks: asks}
 	}
 	return "", nil
+}
+
+// engineMinimum is the engine minimum b's tested set names, "" for none.
+func engineMinimum(b model.Book) string {
+	if t := b.Identity.Tested; t != nil {
+		return t.MinEngine
+	}
+	return ""
+}
+
+// olderEngine is a build below the engine minimum a release asks for. Both are
+// versions, as engineReady judged them.
+type olderEngine struct{ is, asks string }
+
+func (e *olderEngine) what() string {
+	return "this gragas is " + e.is + ", below the " + e.asks + " the release asks for"
+}
+
+func (e *olderEngine) Error() string {
+	return ErrNotReady.Error() + ": " + e.what() + "; install gragas " + e.asks + " or later"
+}
+
+func (e *olderEngine) Unwrap() error { return ErrNotReady }
+
+// NewerEngine is what a read says that ended on a release which asks for a
+// newer gragas than this build, and the version it asks for; false for any other
+// error.
+func NewerEngine(err error) (what, asks string, ok bool) {
+	older, ok := errors.AsType[*olderEngine](err)
+	if !ok {
+		return "", "", false
+	}
+	return older.what(), older.asks, true
 }
 
 // releaseChecks adds to out what the release read says of the project (S14,

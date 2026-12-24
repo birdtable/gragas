@@ -40,9 +40,16 @@ func TestProjectFileSchemasTakeTheGoldens(t *testing.T) {
 	s := projectSchema(t)
 	for _, kind := range []string{"lock", "state", "manifest", "waivers", "baselines"} {
 		for _, name := range []string{"full.json", "least.json"} {
-			doc := goldenJSON(t, kind, name)
-			if probs, err := s.Check("v1/"+kind+".schema.json", []byte(doc), nil); err != nil || len(probs) != 0 {
-				t.Errorf("the %s schema refuses its golden %s: %v, %v", kind, name, probs, err)
+			if kind == "waivers" {
+				name += "l"
+			}
+			for doc := range strings.SplitSeq(goldenJSON(t, kind, name), "\n") {
+				if doc == "" {
+					continue
+				}
+				if probs, err := s.Check("v1/"+kind+".schema.json", []byte(doc), nil); err != nil || len(probs) != 0 {
+					t.Errorf("the %s schema refuses its golden %s: %v, %v", kind, name, probs, err)
+				}
 			}
 		}
 	}
@@ -67,14 +74,15 @@ func TestProjectFileSchemasTakeTheFixtureProjects(t *testing.T) {
 	s := projectSchema(t)
 	files := map[string]string{
 		".gragas/pin.json": "pin", ".gragas/lock.json": "lock", ".gragas/state.json": "state",
-		".gragas/waivers.json": "waivers", ".gragas/baselines.json": "baselines",
+		".gragas/waivers.jsonl": "waivers", ".gragas/baselines.json": "baselines",
 		"packages/api/.gragas/manifest.json": "manifest", "packages/web/.gragas/manifest.json": "manifest",
 	}
 	for _, p := range []string{"clean", "weakened"} {
 		for file, kind := range files {
-			doc := fileJSON(t, filepath.Join("..", "assets", "fixture", "projects", p, file))
-			if probs, err := s.Check("v1/"+kind+".schema.json", []byte(doc), nil); err != nil || len(probs) != 0 {
-				t.Errorf("the %s schema refuses %s/%s: %v, %v", kind, p, file, probs, err)
+			for doc := range strings.SplitSeq(fileJSON(t, filepath.Join("..", "assets", "fixture", "projects", p, file)), "\n") {
+				if probs, err := s.Check("v1/"+kind+".schema.json", []byte(doc), nil); err != nil || len(probs) != 0 {
+					t.Errorf("the %s schema refuses %s/%s: %v, %v", kind, p, file, probs, err)
+				}
 			}
 		}
 	}
@@ -83,7 +91,7 @@ func TestProjectFileSchemasTakeTheFixtureProjects(t *testing.T) {
 func TestProjectFileSchemasRefuse(t *testing.T) {
 	t.Parallel()
 	s := projectSchema(t)
-	waiver := `{"id": "w-1", "rule": "r", "path": "a.go", "reason": "Why.", "kind": "legacy", "owner": "o", "expiry": "2027-01-01", "created": {"who": "o", "when": "2026-01-01"}, "state": "active"}`
+	waiver := `{"format": 1, "id": "w-1", "rule": "r", "path": "a.go", "reason": "Why.", "kind": "legacy", "owner": "o", "expiry": "2027-01-01", "created": {"who": "o", "when": "2026-01-01"}, "state": "active"}`
 	baseline := `{"id": "b-1", "rule": "r", "tool": "eslint", "count": 3, "owner": "o", "zero_by": "2027-01-01", "created": {"who": "o", "when": "2026-01-01"}, "last_counted": {"who": "ci", "when": "2026-02-01"}}`
 	for _, c := range []struct{ kind, why, doc string }{
 		{"lock", "an engine", `{"engine":"1.0.0",` + strings.TrimPrefix(goldenJSON(t, "lock", "least.json"), "{")},
@@ -91,19 +99,20 @@ func TestProjectFileSchemasRefuse(t *testing.T) {
 		{"lock", "no plugins", strings.Replace(goldenJSON(t, "lock", "least.json"), `,"plugins":[]`, "", 1)},
 		{"lock", "a file outside", strings.Replace(goldenJSON(t, "lock", "full.json"), `"language/go/rules/errors.yaml"`, `"../errors.yaml"`, 1)},
 		{"lock", "a digest that is not one", strings.Replace(goldenJSON(t, "lock", "full.json"), lockDigest, "sha256:0", 1)},
-		{"state", "an unknown key", `{"format": 1, "colour": "blue"}`},
-		{"state", "a bad date", `{"format": 1, "last_fetch": "2026-13-01"}`},
-		{"state", "format 1's last fetch in format 2", `{"format": 2, "last_fetch": "2026-12-01"}`},
+		{"state", "an unknown key", `{"format": 2, "colour": "blue"}`},
+		{"state", "format 1", `{"format": 1}`},
+		{"state", "a bad date", `{"format": 2, "withdrawn": [{"source": "a", "read": "2026-13-01"}]}`},
+		{"state", "a last fetch for the whole file", `{"format": 2, "last_fetch": "2026-12-01"}`},
 		{"state", "an archive with no successor", `{"format": 2, "withdrawn": [{"source": "a", "read": "2026-12-01", "archived": {"date": "2026-11-10"}}]}`},
 		{"state", "an archive with no date", `{"format": 2, "withdrawn": [{"source": "a", "read": "2026-12-01", "archived": {"successor": "s"}}]}`},
 		{"state", "an unknown key in an archive", `{"format": 2, "withdrawn": [{"source": "a", "read": "2026-12-01", "archived": {"successor": "s", "date": "2026-11-10", "why": "w"}}]}`},
 		{"manifest", "no parts", `{"format": 1, "kinds": ["service"]}`},
 		{"manifest", "a part twice", `{"format": 1, "parts": ["base", "base"]}`},
-		{"waivers", "an unknown key", `{"format": 1, "waivers": [` + strings.Replace(waiver, `"id"`, `"severity": "low", "id"`, 1) + `]}`},
-		{"waivers", "no owner", `{"format": 1, "waivers": [` + strings.Replace(waiver, `"owner": "o", `, "", 1) + `]}`},
-		{"waivers", "a bad date", `{"format": 1, "waivers": [` + strings.Replace(waiver, `2027-01-01`, `soon`, 1) + `]}`},
-		{"waivers", "a closed waiver with no closing", `{"format": 1, "waivers": [` + strings.Replace(waiver, `"active"`, `"closed"`, 1) + `]}`},
-		{"waivers", "an active waiver with a closing", `{"format": 1, "waivers": [` + strings.Replace(waiver, `"state": "active"`, `"state": "active", "closed": {"who": "o", "when": "2026-02-01", "why": "by-hand"}`, 1) + `]}`},
+		{"waivers", "an unknown key", strings.Replace(waiver, `"id"`, `"severity": "low", "id"`, 1)},
+		{"waivers", "no owner", strings.Replace(waiver, `"owner": "o", `, "", 1)},
+		{"waivers", "a bad date", strings.Replace(waiver, `2027-01-01`, `soon`, 1)},
+		{"waivers", "a closed waiver with no closing", strings.Replace(waiver, `"active"`, `"closed"`, 1)},
+		{"waivers", "an active waiver with a closing", strings.Replace(waiver, `"state": "active"`, `"state": "active", "closed": {"who": "o", "when": "2026-02-01", "why": "by-hand"}`, 1)},
 		{"baselines", "no owner", `{"format": 1, "baselines": [` + strings.Replace(baseline, `"owner": "o", `, "", 1) + `]}`},
 		{"baselines", "a negative count", `{"format": 1, "baselines": [` + strings.Replace(baseline, `"count": 3`, `"count": -1`, 1) + `]}`},
 		{"baselines", "a bad zero-by", `{"format": 1, "baselines": [` + strings.Replace(baseline, `"2027-01-01"`, `"2027-1-1"`, 1) + `]}`},
@@ -120,7 +129,7 @@ func TestProjectFileSchemasRefuse(t *testing.T) {
 // file's place inside the project, as the lock holds it, and names no project.
 func TestTheReportNamesNoProject(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile(filepath.Join("..", "assets", "contract", "schema", "v2", "document-report.schema.json"))
+	data, err := os.ReadFile(filepath.Join("..", "assets", "contract", "schema", "v3", "document-report.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,2 +1,0 @@
-{"cons":[],"decision":null,"definition":"An error result is checked, or returned to the caller.","pros":["a failure is seen where it happens"],"rule_id":"go.errors.1"}
-{"cons":[],"decision":null,"definition":"A server without a read timeout holds a connection for ever.","pros":["a slow caller cannot hold the server"],"rule_id":"go.server.1"}

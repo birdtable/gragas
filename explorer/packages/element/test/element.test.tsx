@@ -22,7 +22,7 @@ import { rowsOf } from "../../core/views/terms/fixture.ts";
 
 const say = createMessages("en");
 const base = `${location.origin}/hosted/`;
-const src = `${base}bundle.json`;
+const src = base;
 const ruleId = "base.errors.1";
 // The host's colours, spelled as the browser reports them. Built by join so
 // the tokens guard, which holds every colour literal to the generated file,

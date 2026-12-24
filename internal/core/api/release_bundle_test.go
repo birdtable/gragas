@@ -116,11 +116,11 @@ func fixtureWorldOf(t *testing.T, dir string, change map[string]string, repo por
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/block.schema.json", "v3/checker.schema.json",
-		"v3/rulemap.schema.json", "v2/document-grid.schema.json", "v2/document-bundle.schema.json",
-		"v2/document-changelog.schema.json", "v2/document-trials.schema.json")
+		"v3/rulemap.schema.json", "v3/document-grid.schema.json", "v3/document-bundle.schema.json",
+		"v3/document-changelog.schema.json")
 	assets := map[string]string{}
 	for name, body := range filesBelow(t, bundleSchemas) {
-		assets[path.Join(contract.SchemaDir, "v2", name)] = body
+		assets[path.Join(contract.SchemaDir, "v3", name)] = body
 	}
 	assets["release/actions.json"] = actionsTable(t)
 	w.SeedAssets(assets)
@@ -527,6 +527,10 @@ func knownDifferences() map[string]string {
 		"release.assets": noPlugin,
 
 		"rendering_manifest": noRender,
+
+		// the base fixture leaves a place for the project to fill, and the
+		// fixture bundle holds none
+		"bindings[10].options.ignorePackageGlobs[1]": apart,
 
 		"rules[6].pairs[0].bad":  pairText,
 		"rules[6].pairs[0].good": pairText,

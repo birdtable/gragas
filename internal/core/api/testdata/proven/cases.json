@@ -1,0 +1,325 @@
+{
+  "cases": [
+    {
+      "name": "every version passes",
+      "bindings": [
+        {
+          "tool": "linter",
+          "entry": "wrapped",
+          "rung": 2
+        }
+      ],
+      "cells": [
+        {
+          "version": "1",
+          "rung": 2,
+          "result": "pass"
+        },
+        {
+          "version": "2",
+          "rung": 2,
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "one fails",
+      "bindings": [
+        {
+          "tool": "linter",
+          "entry": "wrapped",
+          "rung": 2
+        }
+      ],
+      "cells": [
+        {
+          "version": "1",
+          "rung": 2,
+          "result": "pass"
+        },
+        {
+          "version": "2",
+          "rung": 2,
+          "result": "fail"
+        }
+      ]
+    },
+    {
+      "name": "one is not run",
+      "bindings": [
+        {
+          "tool": "linter",
+          "entry": "wrapped",
+          "rung": 2
+        }
+      ],
+      "cells": [
+        {
+          "version": "1",
+          "rung": 2,
+          "result": "pass"
+        },
+        {
+          "version": "2",
+          "rung": 2,
+          "result": "not run"
+        }
+      ]
+    },
+    {
+      "name": "reviewed beside pass",
+      "bindings": [
+        {
+          "tool": "linter",
+          "entry": "wrapped",
+          "rung": 2
+        }
+      ],
+      "cells": [
+        {
+          "version": "1",
+          "rung": 2,
+          "result": "pass"
+        },
+        {
+          "version": "2",
+          "rung": 2,
+          "result": "reviewed"
+        }
+      ]
+    },
+    {
+      "name": "a tested version has no cell",
+      "bindings": [
+        {
+          "tool": "linter",
+          "entry": "wrapped",
+          "rung": 2
+        }
+      ],
+      "cells": [
+        {
+          "version": "2",
+          "rung": 2,
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "no cells",
+      "bindings": [
+        {
+          "tool": "linter",
+          "entry": "wrapped",
+          "rung": 2
+        }
+      ],
+      "cells": []
+    },
+    {
+      "name": "another rung",
+      "bindings": [
+        {
+          "tool": "linter",
+          "entry": "wrapped",
+          "rung": 2
+        }
+      ],
+      "cells": [
+        {
+          "version": "1",
+          "rung": 2,
+          "result": "pass"
+        },
+        {
+          "version": "2",
+          "rung": 3,
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "an absent rung beside a good one",
+      "bindings": [
+        {
+          "tool": "linter",
+          "entry": "wrapped",
+          "rung": 2
+        }
+      ],
+      "cells": [
+        {
+          "version": "1",
+          "rung": 2,
+          "result": "pass"
+        },
+        {
+          "version": "2",
+          "rung": 2,
+          "result": "pass"
+        },
+        {
+          "version": "3",
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "an absent rung on rung 0",
+      "bindings": [
+        {
+          "tool": "linter",
+          "entry": "zero",
+          "rung": 0
+        }
+      ],
+      "cells": [
+        {
+          "version": "1",
+          "result": "pass"
+        },
+        {
+          "version": "2",
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "changed since its cells",
+      "bindings": [
+        {
+          "tool": "linter",
+          "entry": "wrapped",
+          "rung": 2
+        }
+      ],
+      "cells": [
+        {
+          "version": "1",
+          "rung": 2,
+          "result": "pass",
+          "changed": true
+        },
+        {
+          "version": "2",
+          "rung": 2,
+          "result": "pass",
+          "changed": true
+        }
+      ]
+    },
+    {
+      "name": "a tool outside the tested set",
+      "bindings": [
+        {
+          "tool": "other",
+          "entry": "wrapped",
+          "rung": 2
+        }
+      ],
+      "cells": [
+        {
+          "version": "1",
+          "rung": 2,
+          "result": "pass"
+        }
+      ]
+    },
+    {
+      "name": "a review is no proof, inside the tested set or out",
+      "bindings": [
+        {
+          "tool": "other",
+          "entry": "ask",
+          "rung": 6
+        }
+      ],
+      "cells": [
+        {
+          "version": "1",
+          "rung": 6,
+          "result": "reviewed"
+        }
+      ]
+    },
+    {
+      "name": "reviewed alone",
+      "bindings": [
+        {
+          "tool": "linter",
+          "entry": "ask",
+          "rung": 6
+        }
+      ],
+      "cells": [
+        {
+          "version": "1",
+          "rung": 6,
+          "result": "reviewed"
+        }
+      ]
+    },
+    {
+      "name": "one of two bindings",
+      "bindings": [
+        {
+          "tool": "linter",
+          "entry": "wrapped",
+          "rung": 2
+        },
+        {
+          "tool": "linter",
+          "entry": "named",
+          "rung": 2
+        }
+      ],
+      "cells": [
+        {
+          "version": "1",
+          "rung": 2,
+          "result": "pass"
+        },
+        {
+          "version": "2",
+          "rung": 2,
+          "result": "pass"
+        },
+        {
+          "binding": 1,
+          "version": "1",
+          "rung": 2,
+          "result": "fail"
+        }
+      ]
+    }
+  ],
+  "sets": [
+    {
+      "name": "a tested set",
+      "tested": [
+        {
+          "name": "linter",
+          "version": "1"
+        }
+      ],
+      "proven": [
+        "go.case.1 1",
+        "go.case.14 1",
+        "go.case.4 1",
+        "go.case.9 1"
+      ]
+    },
+    {
+      "name": "no tested set",
+      "tested": [],
+      "proven": [
+        "go.case.1 1",
+        "go.case.11 1",
+        "go.case.14 1",
+        "go.case.4 1",
+        "go.case.5 1",
+        "go.case.9 1"
+      ]
+    }
+  ]
+}

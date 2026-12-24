@@ -11,11 +11,11 @@ what changes
   with no rules yet
 
 what is written where
-  make rulebook.jsonl
-  make rulebook_owners.jsonl
+  make rulebook.json
   make dimensions.jsonl
   make tags.jsonl
   make tag_relations.jsonl
+  make core/base/rules/general.jsonl
   make .gitattributes
   append to history.jsonl
 This was a dry run and nothing was

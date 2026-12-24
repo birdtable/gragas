@@ -42,7 +42,7 @@ func TestAFileWithASecondNameIsHeldAndOneBehindALinkIsRefused(t *testing.T) {
 	t.Parallel()
 	const cache = "/cache/releases"
 	files := map[string]string{
-		"bundle.json":          "{\"contract\":\"" + model.ContractVersion + "\"}\n",
+		RulebookTable:          `{"contract":3,"name":"example","version":"1.2.3"}` + "\n",
 		"go/errors/rules.yaml": "rules: []\n",
 		"rulebook.yaml":        "rules: []\n",
 	}
@@ -55,7 +55,7 @@ func TestAFileWithASecondNameIsHeldAndOneBehindALinkIsRefused(t *testing.T) {
 		refused Cause  // "" for a copy that holds
 	}{
 		"a second name of the same bytes": {plant: func(w *porttest.World, root model.Root) { w.Name(root, "rulebook.yaml", "go/errors/rules.yaml") }},
-		"a second name of other bytes":    {plant: func(w *porttest.World, root model.Root) { w.Name(root, "bundle.json", "go/errors/rules.yaml") }, refused: HashMismatch},
+		"a second name of other bytes":    {plant: func(w *porttest.World, root model.Root) { w.Name(root, RulebookTable, "go/errors/rules.yaml") }, refused: HashMismatch},
 		"a folder that is a link":         {plant: func(w *porttest.World, root model.Root) { w.Link(root, "go", "../elsewhere") }, linked: "go", refused: FileNotPlain},
 	} {
 		t.Run(name, func(t *testing.T) {

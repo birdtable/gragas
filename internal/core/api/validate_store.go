@@ -50,6 +50,17 @@ func tableFiles(tree port.Tree, root model.Root) (string, []model.StoreFile, err
 	if err != nil && !errors.Is(err, format.ErrNoBook) {
 		return "", nil, fmt.Errorf("find the rulebook's folder: %w", err)
 	}
+	// a book with rulebook.json is read as a load reads it: its rule files,
+	// guides and rulebook.json are not table files by name
+	if _, err := tree.Read(root, path.Join(dir, format.RulebookFile)); err == nil {
+		files, err := format.StoreFiles(tree, root, dir, contract.MaxDocument)
+		if err != nil {
+			return "", nil, fmt.Errorf("read the rulebook's files: %w", err)
+		}
+		return dir, files, nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return "", nil, fmt.Errorf("read %s: %w", path.Join(dir, format.RulebookFile), err)
+	}
 	var files []model.StoreFile
 	for _, name := range slices.Sorted(maps.Values(names)) {
 		data, err := tree.Read(root, path.Join(dir, name))
@@ -62,6 +73,28 @@ func tableFiles(tree port.Tree, root model.Root) (string, []model.StoreFile, err
 		}
 	}
 	return dir, files, nil
+}
+
+// writtenFiles are the files of the rulebook folder dir that hold one row a
+// line, as they are written, each named by its path under dir.
+func writtenFiles(tree port.Tree, root model.Root, dir string) ([]model.StoreFile, error) {
+	paths, err := format.BookFiles(tree, root, dir)
+	if err != nil {
+		return nil, fmt.Errorf("list the rulebook's files: %w", err)
+	}
+	var files []model.StoreFile
+	for _, p := range paths {
+		if path.Ext(p) != ".jsonl" {
+			continue
+		}
+		data, err := tree.ReadWithin(root, p, format.MaxTableFile, port.SoleName)
+		if err != nil {
+			return nil, fmt.Errorf("read %s: %w", p, err)
+		}
+		name, _ := format.Below(dir, p)
+		files = append(files, model.StoreFile{Name: name, Data: data})
+	}
+	return files, nil
 }
 
 // ValidateTables reads the rulebook's table files through the Tree and has
@@ -91,7 +124,12 @@ func ValidateTables(ctx context.Context, p port.Ports, root model.Root, namesFil
 		if cerr != nil {
 			return nil, maskErr(names, cerr)
 		}
-		found := refusedTables(dir, files, checks, err)
+		// Without the sites a row of a rule is said in the store's words.
+		sites, serr := ruleSites(dir, files)
+		if serr != nil {
+			sites = nil
+		}
+		found := refusedTables(dir, files, sites, checks, err)
 		for i := range found {
 			found[i] = saidWhole(found[i], loginsThen(names.Mask))
 		}

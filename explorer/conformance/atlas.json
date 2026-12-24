@@ -514,7 +514,7 @@
       ],
       "cannot": [],
       "markdown": {
-        "pages": ["terms/*.md"]
+        "none": "a rulebook holds no terms, so no page is written for one"
       },
       "data": {
         "terms": ["slug", "definition", "literal"],

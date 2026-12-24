@@ -118,12 +118,12 @@ type brokenAdd struct {
 func brokenAdds() map[string]brokenAdd {
 	const tipped = `\u202e` + madeUpName
 	manifest := func(more string) map[string]string {
-		return map[string]string{"manifest.json": strings.Replace(string(listManifest("standin", "1.0.0")), `"needs": []`, `"needs": [], `+more, 1)}
+		return map[string]string{"plugin.json": strings.Replace(string(listManifest("standin", "1.0.0")), `"needs": []`, `"needs": [], `+more, 1)}
 	}
 	return map[string]brokenAdd{
-		"a manifest's key written twice": {files: manifest(`"` + tipped + `": 1, "` + tipped + `": 2`), is: port.ErrManifest, says: `manifest.json of standin 1.0.0 is not one JSON document: canon: duplicate key at byte`},
-		"a manifest's own key":           {files: manifest(`"` + tipped + `": 1`), is: port.ErrManifest, says: "manifest.json of standin 1.0.0: /<name> is not a member of this message"},
-		"a manifest's key with a slash":  {files: manifest(`"a/` + madeUpName + `": 1`), is: port.ErrManifest, says: "manifest.json of standin 1.0.0: /<name> is not a member of this message"},
+		"a manifest's key written twice": {files: manifest(`"` + tipped + `": 1, "` + tipped + `": 2`), is: port.ErrManifest, says: `plugin.json of standin 1.0.0 is not one JSON document: canon: duplicate key at byte`},
+		"a manifest's own key":           {files: manifest(`"` + tipped + `": 1`), is: port.ErrManifest, says: "plugin.json of standin 1.0.0: /<name> is not a member of this message"},
+		"a manifest's key with a slash":  {files: manifest(`"a/` + madeUpName + `": 1`), is: port.ErrManifest, says: "plugin.json of standin 1.0.0: /<name> is not a member of this message"},
 		"two paths that clash":           {files: map[string]string{"testdata/\u202e" + madeUpName: "a", "testdata/\u202e" + madeUpName + "/b": "b"}, is: port.ErrDigest, says: "the bundle of standin 1.0.0 holds testdata/<name> and testdata/<name>/b, which one folder"},
 		"a path that is not clean":       {files: map[string]string{"\u202e" + madeUpName + "/../b": "a"}, is: port.ErrDigest, says: "the bundle of standin 1.0.0 holds <name>/../b, which is not a clean path"},
 		"a lock's key written twice":     {lock: `{"` + tipped + `":1,"` + tipped + `":2}`, is: fs.ErrInvalid, says: "the plugin lock is not one this gragas reads: it is not one JSON document: canon: duplicate key at byte"},
@@ -143,7 +143,7 @@ func addBroken(t *testing.T, c brokenAdd, list string) error {
 	}
 	ask := addAsk(w.Seed("/work/repo", tree), "run-1")
 	ask.Bounds = pluginbundle.DefaultBounds()
-	files := map[string]string{"plugin.wasm": string(listWasm()), "manifest.json": string(listManifest("standin", "1.0.0"))}
+	files := map[string]string{"plugin.wasm": string(listWasm()), "plugin.json": string(listManifest("standin", "1.0.0"))}
 	maps.Copy(files, c.files)
 	ask.Files = nil
 	for _, p := range slices.Sorted(maps.Keys(files)) {
@@ -247,7 +247,7 @@ func TestAFolderThatIsNoPluginsIsRefusedAsItWasTyped(t *testing.T) {
 		w := porttest.NewWorld(t)
 		w.SeedOutside("/names", madeUpHash())
 		w.SeedOutside("/other", otherHash())
-		w.Seed(c.folder, map[string]string{"plugin.wasm": string(listWasm()), "manifest.json": string(listManifest("standin", "1.0.0"))})
+		w.Seed(c.folder, map[string]string{"plugin.wasm": string(listWasm()), "plugin.json": string(listManifest("standin", "1.0.0"))})
 		ask := upAsk(w.Seed("/work/repo", map[string]string{"keep": "k"}), "gragas plugin add", "run-1")
 		for _, list := range []string{"", "/other", "/names"} {
 			ask.NamesFile = list
@@ -356,11 +356,11 @@ func TestAnUpgradesRefusalHidesAListedNameBehindAnEscape(t *testing.T) {
 		},
 			"standin@1.0.0, and its grants are not compared: the plugin's digest is not the manifest's: the bundle of standin 1.0.0 holds Testdata/<name> and testdata/<name>, which one folder cannot both hold"},
 		"another version": {func(b, _ map[string]string) {
-			b[held+"0.9.0/manifest.json"] = strings.Replace(b[held+"0.9.0/manifest.json"], `"programs":`, key, 1)
-		}, "the lock holds standin 0.9.0, whose kind cannot be told: the plugin's manifest is refused: manifest.json of plugins/standin/0.9.0/manifest.json: /<name> is not a member of this message"},
+			b[held+"0.9.0/plugin.json"] = strings.Replace(b[held+"0.9.0/plugin.json"], `"programs":`, key, 1)
+		}, "the lock holds standin 0.9.0, whose kind cannot be told: the plugin's manifest is refused: plugin.json of plugins/standin/0.9.0/plugin.json: /<name> is not a member of this message"},
 		"the new bundle": {func(_, src map[string]string) {
-			src["standin/1.1.0/manifest.json"] = strings.Replace(src["standin/1.1.0/manifest.json"], `"programs":`, key, 1)
-		}, "plan the upgrade: the plugin's manifest is refused: manifest.json of standin 1.1.0: /<name> is not a member of this message"},
+			src["standin/1.1.0/plugin.json"] = strings.Replace(src["standin/1.1.0/plugin.json"], `"programs":`, key, 1)
+		}, "plan the upgrade: the plugin's manifest is refused: plugin.json of standin 1.1.0: /<name> is not a member of this message"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -371,7 +371,7 @@ func TestAnUpgradesRefusalHidesAListedNameBehindAnEscape(t *testing.T) {
 				upSource(w, "/work/src", map[string]string{"0.9.0": grantsOld, "1.0.0": grantsOld})
 				installUp(t, w, root, "/work/src", "0.9.0", "1.0.0")
 				rulebook, source := map[string]string{}, map[string]string{}
-				for _, p := range []string{lock, held + "0.9.0/manifest.json", held + "0.9.0/plugin.wasm", held + "1.0.0/manifest.json", held + "1.0.0/plugin.wasm"} {
+				for _, p := range []string{lock, held + "0.9.0/plugin.json", held + "0.9.0/plugin.wasm", held + "1.0.0/plugin.json", held + "1.0.0/plugin.wasm"} {
 					rulebook[p] = read(t, w, root, p)
 				}
 				for p, data := range upBundle("1.1.0", grantsNew) {

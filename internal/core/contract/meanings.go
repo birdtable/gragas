@@ -6,12 +6,6 @@ package contract
 // schemas' descriptions.
 func fieldMeanings() map[string]map[string]string {
 	return map[string]map[string]string{
-		"document-trials": {
-			"contract":         "the version of the contract the document is written in",
-			"trials":           "each rule a release shipped on trial, sorted by rule and then release",
-			"trials[].rule_id": "the rule's id",
-			"trials[].release": "the release that shipped the rule on trial",
-		},
 		"document-bundle": {
 			"adapters_used[].waiver_syntax": "how the tool writes a suppression that names a waiver",
 		},

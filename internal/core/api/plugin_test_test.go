@@ -38,7 +38,7 @@ const (
 // check this command runs, with the module pluginModule scripts.
 func pluginBundle() map[string]string {
 	return map[string]string{
-		"manifest.json": `{"contract": 3, "needs": [], "kind": "tool", "name": "lint-a", "version": "2.0.0", "tool": "lint-a", "tool_versions": ">=10.13.0 <11.0.0", "targets": ["source"], "provides": ["entries", "plan"], "delivery": "none", "extends": false, "warning": false,
+		"plugin.json": `{"contract": 3, "needs": [], "kind": "tool", "name": "lint-a", "version": "2.0.0", "tool": "lint-a", "tool_versions": ">=10.13.0 <11.0.0", "targets": ["source"], "provides": ["entries", "plan"], "delivery": "none", "extends": false, "warning": false,
 		"programs": [{"id": "lint-a", "path": "bin/lint-a", "version_argv": ["--version"], "versions": ">=10.13.0 <11.0.0"}],
 		"wasm": "` + digest.Prefixed([]byte(pluginWasm)) + `"}` + "\n",
 		"plugin.wasm":                            pluginWasm,
@@ -221,7 +221,7 @@ func TestPluginTestNamesTheCheckThatFails(t *testing.T) {
 		said    string
 	}{
 		{name: "a need the engine lacks", change: func(f map[string]string) {
-			f["manifest.json"] = strings.Replace(f["manifest.json"], `"needs": []`, `"needs": ["describe"]`, 1)
+			f["plugin.json"] = strings.Replace(f["plugin.json"], `"needs": []`, `"needs": ["describe"]`, 1)
 		}, want: []int{2}, said: "describe"},
 		{name: "a module changed", change: func(f map[string]string) { f["plugin.wasm"] += "x" }, want: []int{3}, said: "plugin.wasm is sha256:"},
 		{name: "a request refused", change: func(f map[string]string) { f["testdata/cases/1-entries/request.json"] = `{}` }, want: []int{6, 18}, said: "1-entries"},

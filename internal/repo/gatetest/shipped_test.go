@@ -96,17 +96,17 @@ func TestShippedRefusesAMarkedFileNoPluginWrites(t *testing.T) {
 }
 
 // TestTheComparedPresetsComeFromEitherLockAndNeverFromNone: lock.json is read where it is, with each
-// plugin's manifest.json, lock.yaml where it is not, and a folder with neither is an error. Planted
+// plugin's plugin.json, lock.yaml where it is not, and a folder with neither is an error. Planted
 // failure: a comparedIn that answers an empty map for a missing lock passes the third case.
 // Risk: the lock changes its name and the register test compares nothing.
 func TestTheComparedPresetsComeFromEitherLockAndNeverFromNone(t *testing.T) {
 	t.Parallel()
 	file := func(text string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(text)} }
 	both := fstest.MapFS{
-		"lock.json":               file(`{"plugins":[{"name":"new","version":"1.0.0"}]}`),
-		"new/1.0.0/manifest.json": file(`{"tool":"new","preset":{"path":"a.yml"}}`),
-		"lock.yaml":               file("plugins:\n  - {name: old, version: 1.0.0}\n"),
-		"old/1.0.0/plugin.yaml":   file("tool: old\npreset: {path: b.yml}\n"),
+		"lock.json":             file(`{"plugins":[{"name":"new","version":"1.0.0"}]}`),
+		"new/1.0.0/plugin.json": file(`{"tool":"new","preset":{"path":"a.yml"}}`),
+		"lock.yaml":             file("plugins:\n  - {name: old, version: 1.0.0}\n"),
+		"old/1.0.0/plugin.yaml": file("tool: old\npreset: {path: b.yml}\n"),
 	}
 	old := fstest.MapFS{"lock.yaml": both["lock.yaml"], "old/1.0.0/plugin.yaml": both["old/1.0.0/plugin.yaml"]}
 	for _, c := range []struct {

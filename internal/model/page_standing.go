@@ -8,6 +8,8 @@ package model
 type PageStanding struct {
 	// Proven and Blocked are what link.StandingFacts answers.
 	Proven, Blocked []BindingPlace
+	// Cells are the proof grid's cells as proof.Named gives them.
+	Cells []Cell
 	// Open are the rulebook's open conflicts.
 	Open []Conflict
 	// Trials are the releases that shipped the rules on trial.

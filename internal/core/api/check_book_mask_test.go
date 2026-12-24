@@ -153,7 +153,7 @@ func TestCheckInARulebookHidesTheFolderOfAHandEditedTable(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(allSchemas()...)
-	root := w.Seed(checkRepoRoot, map[string]string{"book/history.jsonl": "", "book/rulebook.jsonl": "{}\n",
+	root := w.Seed(checkRepoRoot, map[string]string{"book/history.jsonl": "", "book/rulebook.json": "{}\n",
 		"book/" + contract.TableFiles()["tag_matchers"]: "{ \"a\": 1}\n"})
 	w.SeedOutside("/names", "book\n")
 	p := w.Ports()

@@ -111,7 +111,27 @@
      "unless": ""
     }
    ],
-   "directive": "nolint"
+   "directive": "nolint",
+   "directives": [
+    {
+     "kind": "ignore",
+     "words": [
+      "tool-ignore"
+     ],
+     "after": [
+      "//",
+      "/*"
+     ],
+     "files": [
+      "*.ts"
+     ],
+     "between": "non-letters",
+     "any_case": false,
+     "whole_word": true,
+     "closed": false,
+     "leading": false
+    }
+   ]
   },
   "programs": [
    {
@@ -143,7 +163,50 @@
   ],
   "wasm": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "kind": "tool",
-  "delivery": "extend"
+  "delivery": "extend",
+  "config": {
+   "files": [
+    "sgconfig.yml"
+   ],
+   "beside": [
+    "sgconfig.toml"
+   ],
+   "rule_files": {
+    "dirs": "ruleDirs",
+    "utils": "utilDirs",
+    "ext": [
+     ".yml"
+    ],
+    "as": "rules.yml",
+    "unsure": [
+     "languageGlobs"
+    ]
+   },
+   "project": true,
+   "target": "config",
+   "sets": {
+    "default": [
+     "linters",
+     "default"
+    ],
+    "enable": [
+     "linters",
+     "enable"
+    ],
+    "disable": [
+     "linters",
+     "disable"
+    ],
+    "unset": "standard",
+    "every": "all",
+    "of": [
+     {
+      "word": "none",
+      "names": []
+     }
+    ]
+   }
+  }
  },
  {
   "contract": 3,

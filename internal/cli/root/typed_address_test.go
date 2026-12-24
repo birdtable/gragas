@@ -346,7 +346,7 @@ func TestAnAnswerAtATerminalIsJudgedAsItsFlag(t *testing.T) {
 		if code != exit.Usage || len(j.sc.out.Asked) != 1 || !strings.Contains(all, flag+" is given ") {
 			t.Errorf("%s: exit %d after %d questions, want a usage error that names it:\n%s", flag, code, len(j.sc.out.Asked), all)
 		}
-		if strings.Contains(all, typedPassword) || j.file("history.jsonl") != "" || j.file("rules.jsonl") != storedRule {
+		if strings.Contains(all, typedPassword) || j.file("history.jsonl") != "" || j.file(storedAt) != storedRule {
 			t.Errorf("%s: the run says or keeps the answer:\n%s", flag, all)
 		}
 	}
@@ -361,7 +361,7 @@ func TestAChangeTakesALink(t *testing.T) {
 		t.Run("a statement, "+link, func(t *testing.T) {
 			t.Parallel()
 			j := ruleStoreRun(t, "edit", "go.style.1", "--statement", link, "--apply")
-			if code := j.run(); code != exit.Done || !strings.Contains(j.file("rules.jsonl"), link) {
+			if code := j.run(); code != exit.Done || !strings.Contains(j.file(storedAt), link) {
 				t.Errorf("exit %d, want the statement written:\n%s", code, j.told()+sayOf(j))
 			}
 		})
@@ -374,8 +374,8 @@ func TestAChangeTakesALink(t *testing.T) {
 			j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: j.file(pinPath), ".gragas/lock.json": j.file(".gragas/lock.json")})
 			j.p.Args = []string{"waive", "std.errors.2", "--path", "internal/legacy", "--reason", link, "--waiver-kind", "legacy",
 				"--waiver-owner", link, "--expiry", "2027-12-31", "--ticket", link, "--apply"}
-			if code := j.run(); code != exit.Done || strings.Count(j.file(".gragas/waivers.json"), link) != 3 {
-				t.Errorf("exit %d, want the waiver written with its three links:\n%s\n%s", code, j.told()+sayOf(j), j.file(".gragas/waivers.json"))
+			if code := j.run(); code != exit.Done || strings.Count(j.file(".gragas/waivers.jsonl"), link) != 3 {
+				t.Errorf("exit %d, want the waiver written with its three links:\n%s\n%s", code, j.told()+sayOf(j), j.file(".gragas/waivers.jsonl"))
 			}
 		})
 	}

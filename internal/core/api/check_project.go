@@ -142,7 +142,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	// a release with no bundle holds no content to read its files by: what is
 	// read of it from here on is read as it was walked
 	p, refused := heldUncontained(p, l, got)
-	engineRow, err := engineReady(rep.Book, ask.Engine)
+	engineRow, err := engineReady(engineMinimum(rep.Book), ask.Engine, asIs)
 	if err != nil {
 		return model.ProjectCheck{}, nil, err
 	}

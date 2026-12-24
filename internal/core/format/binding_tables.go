@@ -13,12 +13,12 @@ import (
 // as its text, so each cell is text or NULL whatever the store's own type.
 const (
 	pairsQuery    = `SELECT rule_id, CAST(number AS VARCHAR) AS number, target FROM example_pairs ORDER BY rule_id, example_pairs.number`
-	bindingsQuery = `SELECT rule_id, tool_id, target, entry, CAST(entry_value AS VARCHAR) AS entry_value, CAST(options AS VARCHAR) AS options, severity, reason, CAST(rung AS VARCHAR) AS rung, run_point, remedy, CAST(pair AS VARCHAR) AS pair, pair_path, tightens, checker, CAST(owner AS VARCHAR) AS owner, CAST(n AS VARCHAR) AS n FROM bindings ORDER BY rule_id, bindings.n`
+	bindingsQuery = `SELECT rule_id, tool_id, target, entry, CAST(entry_value AS VARCHAR) AS entry_value, CAST(options AS VARCHAR) AS options, severity, reason, misses, CAST(fills AS VARCHAR) AS fills, CAST(rung AS VARCHAR) AS rung, run_point, remedy, CAST(pair AS VARCHAR) AS pair, pair_path, tightens, checker, CAST(owner AS VARCHAR) AS owner, CAST(n AS VARCHAR) AS n FROM bindings ORDER BY rule_id, bindings.n`
 )
 
 // bindingColumns are the columns of bindingsQuery, in its order.
 func bindingColumns() []string {
-	return []string{"rule_id", "tool_id", "target", "entry", "entry_value", "options", "severity", "reason", "rung", "run_point", "remedy", "pair", "pair_path", "tightens", "checker", "owner", "n"}
+	return []string{"rule_id", "tool_id", "target", "entry", "entry_value", "options", "severity", "reason", "misses", "fills", "rung", "run_point", "remedy", "pair", "pair_path", "tightens", "checker", "owner", "n"}
 }
 
 func readPairs(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
@@ -77,7 +77,7 @@ func bindingRow(r []string, decode JSONDecoder) (model.Binding, error) {
 	}
 	b := model.Binding{
 		Tool: cell["tool_id"], Target: model.TargetType(cell["target"]), Key: cell["entry"],
-		Severity: model.Severity(cell["severity"]), Reason: cell["reason"], RunPoint: model.RunPoint(cell["run_point"]),
+		Severity: model.Severity(cell["severity"]), Reason: cell["reason"], Misses: cell["misses"], RunPoint: model.RunPoint(cell["run_point"]),
 		Remedy: cell["remedy"], PairPath: cell["pair_path"], Tightens: model.RuleID(cell["tightens"]), Checker: cell["checker"],
 	}
 	rung, err := number("bindings", "rung", cell["rung"])
@@ -91,6 +91,9 @@ func bindingRow(r []string, decode JSONDecoder) (model.Binding, error) {
 		}
 	}
 	if b.Value, err = jsonValue(decode, "entry_value", cell["entry_value"]); err != nil {
+		return b, err
+	}
+	if b.Fills, err = jsonValue(decode, "fills", cell["fills"]); err != nil {
 		return b, err
 	}
 	options, err := jsonValue(decode, "options", cell["options"])

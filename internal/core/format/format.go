@@ -35,13 +35,13 @@ const (
 	structureSchema = "v3/structure.schema.json"
 )
 
-// ErrNoBook is a repository with no rulebook.yaml anywhere in it.
-var ErrNoBook = errors.New("no " + IdentityFile + " here")
+// ErrNoBook is a repository with no rulebook.json anywhere in it.
+var ErrNoBook = errors.New("no " + RulebookFile + " here")
 
-// ErrTwoBooks is a repository with more than one rulebook.yaml. A rulebook may
+// ErrTwoBooks is a repository with more than one rulebook.json. A rulebook may
 // sit anywhere in a repository, but only one, so which is the book is never a
 // guess.
-var ErrTwoBooks = errors.New("more than one " + IdentityFile)
+var ErrTwoBooks = errors.New("more than one " + RulebookFile)
 
 // NotReady is a file written in a format newer than this engine reads. The run
 // ends "not ready", naming both versions, and reads nothing else of the file.
@@ -73,6 +73,9 @@ type Finding struct {
 	// Names is whether the names check made it (NamesIn): a caller tells a
 	// names finding by this mark, never by its words.
 	Names bool
+	// of is the rule a finding of a load from tables is of, "" for none:
+	// CheckTables puts it at that rule's site.
+	of model.RuleID
 }
 
 func (f Finding) String() string {
@@ -172,16 +175,22 @@ func Find(tree port.Tree, root model.Root) (string, error) {
 // named file, which the caller takes from the contract context's TableFiles
 // for the rulebook table (this context does not name the tables, arch.ports.6).
 // Nothing reads a row to find the folder. The same folders are skipped and the
-// same errors answered as Find.
+// same errors answered as Find. A rulebook kept in rulebook.json is found with the
+// tables' book by one depth rule, and both in one folder are two books.
 func FindTables(tree port.Tree, root model.Root, file string) (string, error) {
 	if file == "" || strings.Contains(file, "/") {
 		return "", fmt.Errorf("the rulebook's table file %q is not a file name", file)
 	}
-	return findFolder(tree, root, file)
+	names := []string{file}
+	if file == "rulebook.jsonl" {
+		names = append(names, RulebookFile)
+	}
+	return findFolder(tree, root, names...)
 }
 
-// findFolder is the folder, relative to root, of the one file named name.
-func findFolder(tree port.Tree, root model.Root, name string) (string, error) {
+// findFolder is the folder, relative to root, of the one file that bears one of
+// names.
+func findFolder(tree port.Tree, root model.Root, names ...string) (string, error) {
 	entries, err := tree.List(root, "", model.Every)
 	if err != nil {
 		return "", fmt.Errorf("list the repository: %w", err)
@@ -189,7 +198,7 @@ func findFolder(tree port.Tree, root model.Root, name string) (string, error) {
 	var found []string
 	depth := 0
 	for _, e := range entries {
-		if e.Dir || path.Base(e.Path) != name || skipped(e.Path) {
+		if e.Dir || !slices.Contains(names, path.Base(e.Path)) || skipped(e.Path) {
 			continue
 		}
 		d := strings.Count(e.Path, "/")

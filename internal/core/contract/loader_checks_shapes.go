@@ -89,6 +89,12 @@ func shapeChecks() []port.TableCheck {
 		shape("a decision's id is a slug", "decisions", "decision_id", slugForm, "decision_id"),
 		shape("a term's id is a slug", "terms", "term_id", slugForm, "term_id"),
 		shape("a tool's id is a slug", "tools", "tool_id", slugForm, "tool_id"),
+		{
+			Name:    "a tool's part is a part of the vocabulary",
+			Comment: "A part nobody can pin would leave the tool's file out of every project.",
+			Query: `SELECT t.tool_id, t.part FROM (SELECT tool_id, unnest(parts) AS part FROM tools) AS t ` +
+				`LEFT JOIN tags AS g ON g.tag_id = t.part AND g.dimension_id = 'part' WHERE g.tag_id IS NULL ORDER BY t.tool_id, t.part;`,
+		},
 		shape("a binding's checker is a slug", "bindings", "checker", slugForm, "rule_id, n"),
 		{
 			Name:    "a binding's owner says what its place is, a file or a folder, one in the repository",

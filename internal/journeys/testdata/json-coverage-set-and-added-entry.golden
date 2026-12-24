@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "contract": "2.6",
+  "contract": "3.0",
   "command": "coverage",
   "word": "done",
   "dir": "",

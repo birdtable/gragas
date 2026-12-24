@@ -15,8 +15,7 @@ import (
 // The plugin contract 3 schemas, contract/plugin/v3: the JSON manifest of a
 // tool and of a harness, the plugin lock, and the wire with its merge
 // operation. These tests hold them by their examples, their shapes and their
-// caps alone: no reader, host or generated type uses them, and contract 2
-// stands beside them.
+// caps.
 
 const (
 	pluginDirV3      = "../../../contract/plugin/v3"
@@ -29,13 +28,18 @@ func pluginFilesV3() []string {
 
 // pluginKindsV3 is each new kind with examples and the schema it is checked against.
 func pluginKindsV3() map[string]string {
-	return map[string]string{
-		"manifest":       "contract/plugin/v3/manifest.schema.json",
-		"lock":           "contract/plugin/v3/lock.schema.json",
-		"request":        "contract/plugin/v3/check-request.json",
-		"merge.request":  "contract/plugin/v3/check-merge.request.json",
-		"merge.response": "contract/plugin/v3/check-merge.response.json",
+	out := map[string]string{
+		"manifest": "contract/plugin/v3/manifest.schema.json",
+		"lock":     "contract/plugin/v3/lock.schema.json",
 	}
+	messages := []string{"request", "response", "error"}
+	for _, op := range []string{"plan", "entries", "findings", "rank", "preset", "merge"} {
+		messages = append(messages, op+".request", op+".response")
+	}
+	for _, k := range messages {
+		out[k] = "contract/plugin/v3/check-" + k + ".json"
+	}
+	return out
 }
 
 func pluginSchemaV3(t *testing.T) port.Schema {
@@ -48,8 +52,11 @@ func pluginSchemaV3(t *testing.T) port.Schema {
 		}
 		files = append(files, model.File{Path: "contract/plugin/v3/" + n, Data: b})
 	}
-	for _, k := range []string{"request", "merge.request", "merge.response"} {
-		files = append(files, model.File{Path: "contract/plugin/v3/check-" + k + ".json", Data: []byte(`{"$ref": "wire.schema.json#/$defs/` + k + `"}`)})
+	for k, at := range pluginKindsV3() {
+		if k == "manifest" || k == "lock" {
+			continue
+		}
+		files = append(files, model.File{Path: at, Data: []byte(`{"$ref": "wire.schema.json#/$defs/` + k + `"}`)})
 	}
 	s, err := jsonschema.New(files)
 	if err != nil {
@@ -88,7 +95,7 @@ func TestThePluginContract3SchemasUseOnlyShapesWITCanSay(t *testing.T) {
 }
 
 // uncappedV3 is the strings and lists the contract 3 schemas leave without a
-// cap, each with the reason it is open, as uncapped is for contract 2.
+// cap, each with the reason it is open.
 func uncappedV3() map[string]string {
 	return map[string]string{
 		"wire.schema.json/$defs/bytes/properties/text":                                  "the codec's cap in bytes",

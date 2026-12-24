@@ -27,8 +27,9 @@ const (
 )
 
 // placeName is one name of place: one step, starting with a letter, a digit
-// or _, and ending in one or in -, as the schema's placeName says.
-var placeName = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$`)
+// or _, after one leading dot at most, and ending in one or in -, as the
+// schema's placeName says.
+var placeName = regexp.MustCompile(`^\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$`)
 
 // judgeWiring holds what contract 2 adds to a manifest to what no schema can
 // say: how place, setting, extends, locate and resolve_from stand together,
@@ -41,12 +42,15 @@ var placeName = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?
 //   - a setting where place is not held, a setting that holds neither form
 //     or both, a setting whose file is not one of place, and argv words
 //     that are empty, past 16, or name no {file};
-//   - no setting where place is held and extends is false: the placed file
+//   - no setting where place is held: the placed file
 //     would be pointed at by nothing;
 //   - a merge whose file is not one of place, whose project is not one step of
 //     the schema's form, or whose project is a name of place, on a disk that
 //     folds names too: the person's file would be written over;
 //   - an import whose target is empty or holds a placeholder but {build};
+//   - an import in the form module that names a key, has no npm locate or
+//     targets no file below {build}/, the form without the feature
+//     import-module or the feature without it, and a setting in that form;
 //   - an install word that holds a placeholder but {source} and {version};
 //   - a locate that holds neither form or both, and an npm locate where
 //     resolve_from is not held, since the installed build is found below it;
@@ -81,6 +85,9 @@ func judgeWiring(m plugin.Tool) error {
 	if err := judgeLocate(m); err != nil {
 		return err
 	}
+	if err := judgeImportModule(m); err != nil {
+		return err
+	}
 	if err := judgePairTrees(m); err != nil {
 		return err
 	}
@@ -112,7 +119,10 @@ func judgePlace(place []string) error {
 	for i, name := range place {
 		at := fmt.Sprintf("/place/%d", i)
 		if len(name) > maxPlaceName || !placeName.MatchString(name) {
-			return &ManifestError{Path: at, Why: fmt.Sprintf("%s is not one name below the tool's presets folder: one step of letters, digits, ., _ and -, never . or .., starting with a letter, a digit or _, not ending in a dot, at most %d bytes", plugin.Shown(name), maxPlaceName)}
+			return &ManifestError{Path: at, Why: fmt.Sprintf("%s is not one name below the tool's presets folder: one step of letters, digits, ., _ and -, never . or .., starting with a letter, a digit or _ after one leading dot at most, not ending in a dot, at most %d bytes", plugin.Shown(name), maxPlaceName)}
+		}
+		if gitsOwn(name) {
+			return &ManifestError{Path: at, Why: plugin.Shown(name) + " is a name git reads as its own"}
 		}
 		if j := slices.IndexFunc(place[:i], func(p string) bool { return model.SameName(p, name) }); j >= 0 {
 			return &ManifestError{Path: at, Why: fmt.Sprintf("%s is place %d's name, %s, on a disk that folds names, and each placed file is its own", plugin.Shown(name), j, plugin.Shown(place[j]))}
@@ -144,8 +154,8 @@ func judgeMerge(m plugin.Tool) error {
 func judgeSetting(m plugin.Tool) error {
 	s := m.Setting
 	if s == nil {
-		if m.Place != nil && !m.Extends {
-			return &ManifestError{Path: "/setting", Why: "place is held and extends is false, so a setting must point the tool at a placed file"}
+		if m.Place != nil {
+			return &ManifestError{Path: "/setting", Why: "place is held, so a setting must point the tool at a placed file"}
 		}
 		return nil
 	}
@@ -251,3 +261,7 @@ func judgeWaive(m plugin.Tool) error {
 	}
 	return nil
 }
+
+// gitsOwn says whether git reads name as its own: .git and every name that
+// begins with it, in any case.
+func gitsOwn(name string) bool { return strings.HasPrefix(strings.ToLower(name), ".git") }

@@ -21,25 +21,17 @@ import (
 func TestThePageRowsOfAReleaseWithAnEmptyProofGrid(t *testing.T) {
 	t.Parallel()
 	cfg, dir, _, _ := tablesProject(t)
-	for name, row := range map[string]string{
-		"rules.jsonl":    `{"rule_id":"base.general.2","statement":"Say why.","strength":"must","status":"active","origin":"authored"}`,
-		"tools.jsonl":    `{"tool_id":"t","description":"A tool.","hand_written_presets":false}`,
-		"bindings.jsonl": `{"rule_id":"base.general.2","n":1,"tool_id":"t","target":"source","entry":"e","severity":"error","rung":3,"run_point":"commit"}`,
-	} {
-		f, err := os.OpenFile(filepath.Join(dir, name), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, werr := f.WriteString(row + "\n")
-		if err := f.Close(); werr != nil || err != nil {
-			t.Fatal(werr, err)
-		}
-	}
+	// the rows go into the rule lines together, so that a binding's rule is there
+	writeIn(t, dir, "tools.jsonl", `{"tool_id":"t","description":"A tool.","hand_written_presets":false}`+"\n")
+	writeRows(t, dir, map[string]string{
+		"rules.jsonl":    readIn(t, dir, "rules.jsonl") + `{"rule_id":"base.general.2","statement":"Say why.","strength":"must","status":"active","origin":"authored"}` + "\n",
+		"bindings.jsonl": readIn(t, dir, "bindings.jsonl") + `{"rule_id":"base.general.2","n":1,"tool_id":"t","target":"source","entry":"e","severity":"error","rung":3,"run_point":"commit"}` + "\n",
+	})
 	w := testWorld(t, term.New(term.Options{Out: &bytes.Buffer{}}), cfg)
 	host := w.Tree.(*hostfs.Tree)
 	t.Cleanup(func() { _ = host.Close() })
 	w.Tree = inFolder{Tree: w.Tree, dir: dir}
-	w.Store = hoststore.New(contract.TableFiles(), nil)
+	w.Store = hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)
 	root, err := w.Tree.Open(".")
 	if err != nil {
 		t.Fatal(err)

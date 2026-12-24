@@ -72,7 +72,7 @@ func TestAReleasesPlanHidesAListedNameInEachField(t *testing.T) {
 	if in := doc.Inputs[at]; in.At != "checkers/<name>/" || in.From != "/owner/<name>" || !strings.HasPrefix(in.Digest, "t2:") {
 		t.Errorf("the input is said as %+v", in)
 	}
-	if doc.Folder != "/out/<name>/1.2.0" || !slices.Contains(doc.Files, "checkers/<name>/index.js") || !slices.Contains(doc.Files, "bundle.json") {
+	if doc.Folder != "/out/<name>/1.2.0" || !slices.Contains(doc.Files, "checkers/<name>/index.js") || !slices.Contains(doc.Files, "rulebook.json") {
 		t.Errorf("the folder is said as %s, and its files as %q", doc.Folder, doc.Files)
 	}
 	if !slices.Contains(got.Plan.Told, "golangci-lint says: <name>") || len(got.Plan.Told) != len(plan.Told) {

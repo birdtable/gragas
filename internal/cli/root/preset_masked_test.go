@@ -33,7 +33,7 @@ func presetBook(t *testing.T) *journalProcess {
 			"    bindings:\n      - tool: " + presetNamed + "\n        target: source\n        key: wrap-errors\n        value: true\n        severity: error\n",
 		"presets/" + presetNamed + "/standin.conf": "x\u202e" + presetNamed + "\n",
 	})
-	j.sc.out.SeedSchemas("v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/common.schema.json")
+	j.sc.out.SeedSchemas("v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/defs.schema.json")
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends = presetNamed, true
 	if err := json.Unmarshal([]byte(`{"path":"standin.conf","mark":true}`), &p.Facts.Preset); err != nil {
@@ -123,7 +123,7 @@ func presetShipped() map[string]string {
 	return map[string]string{
 		"presets/" + presetNamed + "/standin.conf": "lines\n",
 		at + "plugin.wasm":                         mod,
-		at + "manifest.json": `{"contract":3,"needs":[],"kind":"tool","name":"` + presetNamed + `","version":"1.0.0","tool":"` + presetNamed + `","tool_versions":">=1.0.0 <2.0.0",` +
+		at + "plugin.json": `{"contract":3,"needs":[],"kind":"tool","name":"` + presetNamed + `","version":"1.0.0","tool":"` + presetNamed + `","tool_versions":">=1.0.0 <2.0.0",` +
 			`"targets":["source"],"provides":["entries","merge"],"merge":{"project":"project.json","file":"standin.conf"},"delivery":"place","extends":false,"warning":false,"place":["standin.conf"],` +
 			`"setting":{"file":"standin.conf","argv":["--config","{file}"]},"programs":[{"id":"` + presetNamed + `","path":"bin/standin","version_argv":["--version"],"versions":">=1.0.0 <2.0.0"}],` +
 			`"wasm":"` + digest.Prefixed([]byte(mod)) + `"}` + "\n",

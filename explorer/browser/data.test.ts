@@ -227,7 +227,7 @@ describe("the inline script blocks, read from a real document", () => {
     writeBlock("report.json", "{}");
     const other = document.createElement("script");
     other.type = "text/plain";
-    other.dataset["file"] = "bundle.json";
+    other.dataset["file"] = "other.json";
     other.dataset["case"] = "";
     other.textContent = "not a data block";
     document.head.append(other);
@@ -238,7 +238,7 @@ describe("the inline script blocks, read from a real document", () => {
     byId.textContent = "{}";
     document.head.append(byId);
     expect(reader.read("report.json")).toBe("{}");
-    expect(reader.read("bundle.json")).toBeUndefined();
+    expect(reader.read("other.json")).toBeUndefined();
     expect(reader.read("proof.json")).toBeUndefined();
   });
 

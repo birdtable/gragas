@@ -1,9 +1,9 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v2/common.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v3/common.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
 
 /** the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds another major stops and names both versions. */
-export const Contract = z.string().regex(new RegExp("^2\\.(0|[1-9][0-9]*)$"));
+export const Contract = z.string().regex(new RegExp("^3\\.(0|[1-9][0-9]*)$"));
 export type Contract = z.infer<typeof Contract>;
 
 export const Version = z.string().regex(new RegExp("^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"));

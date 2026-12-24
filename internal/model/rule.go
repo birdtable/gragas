@@ -333,6 +333,12 @@ type Binding struct {
 	// Reason is why the entry is switched off: required at severity off and
 	// refused at any other, prose a reader acts on. Display only.
 	Reason string `json:"reason,omitempty"`
+	// Misses is what of the rule the entry does not check, prose a reader
+	// weighs the binding by; refused at severity off. Display only.
+	Misses string `json:"misses,omitempty"`
+	// Fills says which of the entry's values a project's places fill, kept as
+	// written. Decides.
+	Fills any `json:"fills,omitempty"`
 	// Rung is how the binding holds the rule. Decides.
 	Rung Rung `json:"rung"`
 	// RunPoint is where in the work the binding runs. Decides.

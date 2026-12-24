@@ -26,7 +26,7 @@ git commit -m "first rules"
 gragas check
 gragas release --releases ../releases --apply
 gragas release tag ../releases/1.0.0 --apply
-git add rulebook.jsonl history.jsonl
+git add rulebook.json history.jsonl
 git commit -m "release 1.0.0"
 git push origin HEAD v1.0.0
 ```

@@ -122,10 +122,14 @@ func grantLines(old, now modelplugin.Tool, say func(string) string) ([]string, e
 	was, is := grantsByID(old, say), grantsByID(now, say)
 	lines := make([]string, 0, len(changes))
 	for _, c := range changes {
-		switch c.Change {
-		case model.GrantRemoved:
+		switch {
+		case c.ID == pluginbundle.ConfigGrant && c.Change == model.GrantRemoved:
+			lines = append(lines, "the read of the config removed")
+		case c.ID == pluginbundle.ConfigGrant:
+			lines = append(lines, "the read of the config "+c.Change+": "+strings.Join(configReads(now.Config, say), "; "))
+		case c.Change == model.GrantRemoved:
 			lines = append(lines, "grant "+was[c.ID].said.ID+" removed: its version was asked with "+argvShown(was[c.ID].said))
-		case model.GrantAdded:
+		case c.Change == model.GrantAdded:
 			lines = append(lines, "grant "+is[c.ID].said.ID+" added: its version is asked with "+argvShown(is[c.ID].said))
 		default:
 			lines = append(lines, "grant "+is[c.ID].said.ID+" changed: "+grantMoved(was[c.ID], is[c.ID]))
@@ -198,6 +202,9 @@ func linkLines(old, now modelplugin.Tool, say func(string) string) []string {
 func importShown(m modelplugin.Tool) string {
 	if m.Wiring == nil || m.Wiring.Import == nil {
 		return ""
+	}
+	if m.Wiring.Import.Form == modelplugin.WiringFormModule {
+		return "an import at the top of the config, form module"
 	}
 	return modelplugin.Shown(m.Wiring.Import.At) + " as " + modelplugin.Shown(string(m.Wiring.Import.Form))
 }

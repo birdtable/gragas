@@ -1,58 +1,71 @@
 package coreapi
 
 import (
-	"errors"
 	"fmt"
-	"io/fs"
+	"maps"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// previousTrials is the releases that shipped each rule on trial up to the
-// release folder at root: what its trials.json lists, or, for a release made
-// before there was one, what its bundle lists.
-func previousTrials(p port.Ports, root model.Root, contracts port.Schema, bundled map[model.RuleID][]string) (map[model.RuleID][]string, error) {
-	data, err := p.Tree.Read(root, FolderTrials)
-	if errors.Is(err, fs.ErrNotExist) {
-		return bundled, nil
+// releaseTrials are the releases that shipped each rule of rules now on trial,
+// as the pinned release got lists them in its changelog.json. A release with
+// none lists none, which is said where a rule is on trial.
+func releaseTrials(p port.Ports, got *pinnedRelease, contracts port.Schema, rules []model.Rule) (model.Trials, error) {
+	out := model.Trials{}
+	if listedDigest(got.held, FolderChangelog) == "" {
+		if anyOnTrial(rules) {
+			out.NotCounted = trialsUncounted("the pinned release holds no changelog.json, which is where they are counted")
+		}
+		return out, nil
 	}
+	data, err := listedFile(p.Tree, got.held, FolderChangelog, "its rules on trial are not counted")
 	if err != nil {
-		return nil, fmt.Errorf("read the previous release's %s: %w", FolderTrials, err)
+		return model.Trials{}, err
 	}
-	out, err := contract.ReadTrials(data, contract.Schemas{Check: contracts, Files: p.Assets})
+	log, err := contract.ReadChangelog(data, contract.Schemas{Check: contracts, Files: p.Assets})
 	if err != nil {
-		return nil, fmt.Errorf("read the previous release's %s: %w", FolderTrials, err)
+		return model.Trials{}, fmt.Errorf("read the release's %s: %w", FolderChangelog, err)
+	}
+	all := trialsListed(log)
+	out.Releases = map[model.RuleID][]string{}
+	for _, r := range rules {
+		if names := shippedUnder(all, r); r.Status == model.Trial && len(names) > 0 {
+			out.Releases[r.ID] = names
+		}
 	}
 	return out, nil
 }
 
-// releaseTrials are the releases that shipped each rule of rules now on trial,
-// as the pinned release got lists them: in its trials.json where it has one,
-// else in its bundle. A release with neither lists none, which is said where a
-// rule is on trial.
-func releaseTrials(p port.Ports, got *pinnedRelease, contracts port.Schema, rules []model.Rule) (model.Trials, error) {
-	out := model.Trials{Releases: got.trials}
-	if listedDigest(got.held, FolderTrials) == "" {
-		if got.fromTables && anyOnTrial(rules) {
-			out.NotCounted = trialsUncounted("the pinned release holds no bundle and no trials.json, which is where they are counted")
-		}
-		return out, nil
-	}
-	data, err := listedFile(p.Tree, got.held, FolderTrials, "its rules on trial are not counted")
-	if err != nil {
-		return model.Trials{}, err
-	}
-	all, err := contract.ReadTrials(data, contract.Schemas{Check: contracts, Files: p.Assets})
-	if err != nil {
-		return model.Trials{}, fmt.Errorf("read the release's %s: %w", FolderTrials, err)
-	}
-	out.Releases = map[model.RuleID][]string{}
-	for _, r := range rules {
-		if r.Status == model.Trial && len(all[r.ID]) > 0 {
-			out.Releases[r.ID] = all[r.ID]
+// withListed is rel with what the release of b lists of itself: the rules it
+// ships on trial and its checker code.
+func withListed(rel model.ChangelogRelease, b model.Bundle) model.ChangelogRelease {
+	rel.OnTrial = nil
+	for _, id := range slices.Sorted(maps.Keys(b.TrialShipped)) {
+		if slices.Contains(b.TrialShipped[id], rel.Version) {
+			rel.OnTrial = append(rel.OnTrial, id)
 		}
 	}
-	return out, nil
+	rel.Code = nil
+	for _, c := range b.Code {
+		rel.Code = append(rel.Code, model.ListedChecker{
+			Name: c.Name, Publisher: c.Publisher, Tool: c.Tool, Licence: c.Licence,
+			Digest: c.Digest, TestsPresent: c.TestsPresent, ByReference: c.From != "",
+		})
+	}
+	return rel
+}
+
+// trialsListed is the releases of log that shipped each rule on trial, by the
+// id the rule had in that release, oldest release first.
+func trialsListed(log model.Changelog) map[model.RuleID][]string {
+	out := map[model.RuleID][]string{}
+	for _, r := range slices.Backward(log.Releases) {
+		for _, id := range r.OnTrial {
+			out[id] = append(out[id], r.Version)
+		}
+	}
+	return out
 }

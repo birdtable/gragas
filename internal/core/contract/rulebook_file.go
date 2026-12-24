@@ -1,0 +1,138 @@
+package contract
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/birdtable/go-sql/ddl"
+
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// rulebookLists are the keys of rulebook.json that hold lists and objects.
+func rulebookLists() []string {
+	return []string{"owners", "extends", "imports", "tested_tools", "tested_plugins", "tested_adapters", "guides", "layers", "parts", "waivers"}
+}
+
+// RulebookFile is the table rulebook.json is read into, one row: a column for
+// each column of rulebook under its own name, and one for each list. It is not
+// published: FillRulebookFile writes the published tables from it.
+func RulebookFile() ddl.Table {
+	columns := rulebookKeys()
+	for _, name := range rulebookLists() {
+		columns = append(columns, ddl.Column{Name: name, Type: ddl.JSON, Nullable: true})
+	}
+	return ddl.Table{Name: "rulebook_file", Comment: "rulebook.json as it is written", Columns: columns, PrimaryKey: []string{"name"}}
+}
+
+// rulebookKeys are the columns of rulebook that rulebook.json writes. A key
+// left out is null here, and rulebook says which may be.
+func rulebookKeys() []ddl.Column {
+	var out []ddl.Column
+	for _, c := range rulebook().Columns {
+		if c.Name == "only_row" {
+			continue
+		}
+		out = append(out, ddl.Column{Name: c.Name, Type: c.Type, Nullable: c.Name != "name"})
+	}
+	return out
+}
+
+// RulebookRequired are the keys rulebook.json cannot leave out: those whose
+// column of rulebook holds no null.
+func RulebookRequired() []string {
+	var out []string
+	for _, c := range rulebook().Columns {
+		if c.Name != "only_row" && !c.Nullable {
+			out = append(out, c.Name)
+		}
+	}
+	return out
+}
+
+// RulebookFileChecks refuse a key too many in a row of what a rulebook was
+// tested on: a fill takes the two keys it knows and would drop the rest. A row
+// short of one is refused by the column it leaves empty.
+func RulebookFileChecks() []port.TableCheck {
+	var out []port.TableCheck
+	for _, l := range []struct{ list, id string }{{"tested_tools", "tool_id"}, {"tested_plugins", "name"}, {"tested_adapters", "name"}} {
+		out = append(out, port.TableCheck{
+			Name:    "a row of " + l.list + " holds " + l.id + " and version and no more",
+			Comment: "A key the load does not read would be lost without a word, and dropped by the next release.",
+			Query: "SELECT k FROM (SELECT unnest(json_keys(v)) AS k FROM (SELECT unnest(from_json(" + l.list +
+				", '[\"json\"]')) AS v FROM rulebook_file)) WHERE k NOT IN ('" + l.id + "', 'version') ORDER BY k;",
+		})
+	}
+	return out
+}
+
+// GuideFiles is the table the guides are read into, one row a part's guide.md,
+// whole.
+func GuideFiles() ddl.Table {
+	return ddl.Table{
+		Name:    "guide_files",
+		Comment: "a part's guide as its file holds it",
+		Columns: []ddl.Column{
+			{Name: "part", Type: ddl.Text, Comment: "the part's short name"},
+			{Name: "body", Type: ddl.Text, Comment: "the whole file"},
+		},
+		PrimaryKey: []string{"part"},
+	}
+}
+
+// FillRulebookFile is the statements that write the rulebook's own tables from
+// rulebook_file, and its guides from guide_files, under the same limits as
+// FillRuleLines. A guide is a section at each heading of one or two marks that
+// no fence holds: its heading is that line, its body what follows it.
+func FillRulebookFile() []string {
+	var names []string
+	for _, c := range rulebookKeys() {
+		names = append(names, c.Name)
+	}
+	columns := strings.Join(names, ", ")
+	// each is one row an element of the list in column
+	each := func(column string) string {
+		return "(SELECT unnest(from_json(" + column + ", '[\"json\"]')) AS v FROM rulebook_file)"
+	}
+	out := []string{
+		"INSERT INTO rulebook (" + columns + ") SELECT " + columns + " FROM rulebook_file",
+		"INSERT INTO rulebook_owners (owner_id, checker_publishers) SELECT v->>'$.owner_id', CAST(v->>'$.checker_publishers' AS BOOLEAN) FROM " + each("owners"),
+		"INSERT INTO rulebook_extends (other_rulebook, version, source, content_hash) SELECT v->>'$.other_rulebook', v->>'$.version', v->>'$.source', v->>'$.content_hash' FROM " + each("extends"),
+		"INSERT INTO rulebook_imports (other_rulebook, version, source, content_hash, takes) SELECT v->>'$.other_rulebook', v->>'$.version', v->>'$.source', v->>'$.content_hash', from_json(v->'$.takes', '[\"VARCHAR\"]') FROM " + each("imports"),
+		"INSERT INTO tested_tools (tool_id, version) SELECT v->>'$.tool_id', v->>'$.version' FROM " + each("tested_tools"),
+		"INSERT INTO tested_plugins (name, version) SELECT v->>'$.name', v->>'$.version' FROM " + each("tested_plugins"),
+		"INSERT INTO tested_adapters (name, version) SELECT v->>'$.name', v->>'$.version' FROM " + each("tested_adapters"),
+		"INSERT INTO documents (document_id, source_id, title) SELECT v->>'$.part', v->>'$.source_id', v->>'$.title' FROM " + each("guides"),
+		"INSERT INTO document_tags (document_id, tag_id) SELECT v->>'$.part', unnest(from_json(v->'$.tags', '[\"VARCHAR\"]')) FROM " + each("guides"),
+		guideSections,
+	}
+	return slices.Clip(out)
+}
+
+// guideSections splits each guide at its headings. A fence line turns what
+// follows into code until the next one, so a mark there starts no section.
+const guideSections = `INSERT INTO document_sections (document_id, n, heading, body)
+WITH split AS (SELECT part, string_split(regexp_replace(body, '\n$', ''), chr(10)) AS l FROM guide_files),
+lines AS (SELECT part, unnest(l) AS line, generate_subscripts(l, 1) AS i FROM split),
+fenced AS (SELECT part, line, i, count(*) FILTER (starts_with(line, '` + "```" + `')) OVER (PARTITION BY part ORDER BY i) AS fences FROM lines),
+heads AS (SELECT part, line, i, fences % 2 = 0 AND regexp_matches(line, '^##? ') AS head FROM fenced),
+sections AS (SELECT part, line, i, head, count(*) FILTER (head) OVER (PARTITION BY part ORDER BY i) AS n FROM heads)
+SELECT part, n, regexp_replace(max(line) FILTER (head), '^##? +', ''), coalesce(string_agg(line, chr(10) ORDER BY i) FILTER (NOT head), '') || chr(10)
+FROM sections WHERE n > 0 GROUP BY part, n`
+
+// Checkers is the table of checkers.jsonl, a row each checker the rulebook's
+// own repository holds under checkers/.
+func Checkers() ddl.Table {
+	return ddl.Table{
+		Name:    "checkers",
+		Comment: "checkers are the checkers the rulebook holds the code of.",
+		Columns: []ddl.Column{
+			// the name becomes a folder's, so it is held to a slug before any use
+			{Name: "name", Type: ddl.Text, Check: "regexp_full_match(name, '[a-z0-9][a-z0-9-]*')", Comment: "the checker's name, its folder under checkers/"},
+			required("tool", "the tool that runs it"),
+			required("publisher", "who the checker is published by"),
+			required("licence", "the licence it is held under"),
+		},
+		PrimaryKey: []string{"name"},
+	}
+}

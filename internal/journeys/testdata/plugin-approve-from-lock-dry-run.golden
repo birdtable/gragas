@@ -7,8 +7,18 @@ gragas plugin approve lint-a@1.0.0
   plugin       lint-a@1.0.0
   digest       <digest>
   tool         lint-a >=10.13.0 <11.0.0
-  grants       sha256:a800c50cf9819f8cca410aea310f4a7a80602b2e3ad949ce932582c57832d4dd
+  grants       sha256:102378ac1f5f78afb3ca217b49bbd3c8dd64629f7c7e0e0a30ba94d2c01d51df
   preset       lint-a.config.js
+  reads        the project's config: sgconfig.yml
+  reads        nothing is compared where one of these is there: sgconfig.toml
+  reads        rule files (.yml) in the folders the config names at ruleDirs, utilDirs, given to
+  the plugin as rules.yml
+  reads        with one of these keys in the config, no rule is said to be held: languageGlobs
+  reads        reads other files of the project: tracked files, within the read step's counts
+  and sizes
+  reads        the plugin is told it reads: config
+  reads        sets of checks: named at linters, default, added to at linters, enable, taken
+  from at linters, disable, standard when absent, all holds every name; none = 
   resolve from node_modules
   install      npm install --save-dev {source}@{version} (printed, never run)
 

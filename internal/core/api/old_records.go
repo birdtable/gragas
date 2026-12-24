@@ -87,6 +87,9 @@ func yamlName(name string) string { return strings.TrimSuffix(name, path.Ext(nam
 func unread(old string) string { return old + " is not read any more" }
 
 func carryOver(old, file string) string {
+	if path.Ext(file) == ".jsonl" {
+		return "turn each entry of " + old + " into a line of JSON with \"format\":1, its keys sorted and no spaces, as jq -cS writes it, save the lines as " + file + ", and delete " + old
+	}
 	return "turn " + old + " into one line of JSON with its keys sorted and no spaces, as jq -cS writes it, save it as " + file + ", and delete " + old
 }
 

@@ -32,11 +32,19 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 	if err != nil || len(tables) == 0 {
 		t.Fatalf("the fixture's tables: %v (%v)", tables, err)
 	}
+	rules, err := filepath.Glob(filepath.Join(release, "*", "*", "rules", "*.jsonl"))
+	if err != nil || len(rules) == 0 {
+		t.Fatalf("the fixture's rule files: %v (%v)", rules, err)
+	}
 	// that each digest is its file's is held below, by the file edited
-	for _, at := range tables {
-		entry := `"digest":"sha256:[0-9a-f]{64}","path":"` + regexp.QuoteMeta(filepath.Base(at)) + `"`
+	for _, at := range append(tables, rules...) {
+		name, err := filepath.Rel(release, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		entry := `"digest":"sha256:[0-9a-f]{64}","path":"` + regexp.QuoteMeta(filepath.ToSlash(name)) + `"`
 		if !regexp.MustCompile(entry).MatchString(lock) {
-			t.Errorf("the lock holds no digest for %s:\n%s", filepath.Base(at), lock)
+			t.Errorf("the lock holds no digest for %s:\n%s", name, lock)
 		}
 	}
 	if code, said := run("explain", "go.errors.1"); code != 0 || !strings.Contains(said, "A returned error is handled or passed on.") {
@@ -45,25 +53,29 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 
 	var held string
 	err = filepath.WalkDir(cfg.CacheDir, func(at string, d fs.DirEntry, err error) error {
-		if err == nil && d.Name() == "rules.jsonl" {
+		if err != nil || d.IsDir() || filepath.Base(filepath.Dir(at)) != "rules" {
+			return err
+		}
+		data, err := os.ReadFile(at)
+		if strings.Contains(string(data), "handled or passed on") {
 			held = at
 		}
 		return err
 	})
 	if err != nil || held == "" {
-		t.Fatalf("no rules.jsonl in the cache: %v", err)
+		t.Fatalf("no rule file in the cache holds the rule: %v", err)
 	}
 	if err := os.Chmod(held, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	edit(t, filepath.Dir(held), "rules.jsonl", "handled or passed on", "ignored")
+	edit(t, filepath.Dir(held), filepath.Base(held), "handled or passed on", "ignored")
 	// a pin that has moved on reads the lock's release, each file held to the
 	// lock's own digest of it
 	next := filepath.Join(versions, "1.1.0")
 	if err := os.CopyFS(next, os.DirFS(release)); err != nil {
 		t.Fatal(err)
 	}
-	writeIn(t, next, "rulebook.jsonl", strings.Replace(readIn(t, next, "rulebook.jsonl"), `"version":"1.0.0"`, `"version":"1.1.0"`, 1))
+	edit(t, next, "rulebook.json", `"version": "1.0.0"`, `"version": "1.1.0"`)
 	pin := strings.Replace(readIn(t, dir, ".gragas/pin.json"), `"version":"1.0.0"`, `"version":"1.1.0"`, 1)
 	writeIn(t, dir, ".gragas/pin.json", strings.Replace(pin, hash, wrong, 1))
 	_, said = run("fetch", "--apply")
@@ -75,14 +87,14 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 	}
 	writeIn(t, dir, ".gragas/pin.json", strings.Replace(pin, hash, moved, 1))
 	code, said := run("explain", "go.errors.1")
-	if code == 0 || !strings.Contains(said, "rules.jsonl has the digest") || !strings.Contains(said, "lock holds") || strings.Contains(said, "ignored") {
+	if code == 0 || !strings.Contains(said, "rules/errors.jsonl has the digest") || !strings.Contains(said, "lock holds") || strings.Contains(said, "ignored") {
 		t.Errorf("gragas explain over an edited table: exit %d\n%s", code, said)
 	}
 }
 
 // TestAQuerySaysATableReleasesTrialsWereNotCounted: a release with tables and
-// no bundle lists no release of a rule on trial and no history, and a query of
-// rule_trials says they were not counted.
+// no changelog.json and no bundle lists no release of a rule on trial and no
+// history, and a query of rule_trials says they were not counted.
 // Risk: no row is read as a count of none.
 func TestAQuerySaysATableReleasesTrialsWereNotCounted(t *testing.T) {
 	t.Parallel()
@@ -105,7 +117,7 @@ func TestAQuerySaysATableReleasesTrialsWereNotCounted(t *testing.T) {
 		if err := json.Unmarshal([]byte(said), &doc); code != 0 || err != nil {
 			t.Fatalf("%s: exit %d, %v\n%s", table, code, err, said)
 		}
-		why := "the releases that shipped a rule on trial: not counted, since the pinned release holds no bundle"
+		why := "the releases that shipped a rule on trial: not counted, since the pinned release holds no changelog.json"
 		if table == "rule_history" {
 			why = "the history: not read, since the pinned release holds no bundle"
 		}

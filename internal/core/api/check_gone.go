@@ -56,7 +56,7 @@ func checkGone(ctx context.Context, p port.Ports, ask CheckAsk, missing error) (
 	return out, nil, ctx.Err()
 }
 
-// noOneBook says err is a folder or a tree with no rulebook.yaml, or more
+// noOneBook says err is a folder or a tree with no rulebook.json, or more
 // than one.
 func noOneBook(err error) bool {
 	return errors.Is(err, ErrNoBook) || errors.Is(err, ErrTwoBooks)
@@ -68,7 +68,7 @@ func holds(err error) string {
 		return "holds the rulebook in both forms"
 	}
 	if errors.Is(err, ErrTwoBooks) {
-		return "holds more than one " + format.IdentityFile
+		return "holds more than one " + format.RulebookFile
 	}
-	return "holds no " + format.IdentityFile
+	return "holds no " + format.RulebookFile
 }

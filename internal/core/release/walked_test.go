@@ -48,7 +48,7 @@ func TestAWalkGivenHoldsTheFolderItWasMadeOf(t *testing.T) {
 		"no walk":             {walk: func(s *model.TreeSum) { *s = model.TreeSum{} }, sums: 1},
 		"another folder's":    {walk: func(s *model.TreeSum) { s.Root += "-other"; s.Files["rulebook.yaml"] = other }, sums: 1},
 		"another fingerprint": {walk: func(s *model.TreeSum) { s.Fingerprint = "t2:" + strings.Repeat("1", 64) }, refused: release.HashMismatch},
-		"another bundle":      {walk: func(s *model.TreeSum) { s.Files[release.BundlePath] = other }, refused: release.FileChanged},
+		"another rulebook":    {walk: func(s *model.TreeSum) { s.Files[release.RulebookTable] = other }, refused: release.FileChanged},
 		"a file not walked":   {walk: func(s *model.TreeSum) { delete(s.Files, "rulebook.yaml") }, refused: release.FileChanged},
 		"a walked file gone":  {walk: func(s *model.TreeSum) { s.Files["gone.yaml"] = other }, refused: release.FileChanged},
 	} {
@@ -85,8 +85,8 @@ func TestAWalkGivenHoldsTheFolderItWasMadeOf(t *testing.T) {
 			if err != nil || !slices.Equal(got.List.Files, plain.List.Files) || got.Hash != plain.Hash {
 				t.Fatalf("Held = %+v, %v; want what it lists with no walk, %+v", got, err, plain)
 			}
-			if kept := string(got.List.FormBytes); kept != files[release.BundlePath] {
-				t.Errorf("the bundle kept is %q, want the bytes the walk held, %q", kept, files[release.BundlePath])
+			if kept := string(got.List.FormBytes); kept != files[release.RulebookTable] {
+				t.Errorf("the rulebook.json kept is %q, want the bytes the walk held, %q", kept, files[release.RulebookTable])
 			}
 		})
 	}

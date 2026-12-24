@@ -19,9 +19,8 @@ import (
 
 // heldField is one field of a rule the history holds.
 type heldField struct {
-	// name is the field's name in history.jsonl, and file the table a person
-	// edits it in.
-	name, file string
+	// name is the field's name in history.jsonl.
+	name string
 	// words says an entry records the field by its digest.
 	words bool
 	of    func(model.Rule) string
@@ -30,13 +29,13 @@ type heldField struct {
 // heldFields is what the hold reads of a rule, in the order of its findings.
 func heldFields() []heldField {
 	return []heldField{
-		{name: "statement", file: "rules.jsonl", words: true, of: func(r model.Rule) string { return r.Statement }},
-		{name: "strength", file: "rules.jsonl", words: true, of: func(r model.Rule) string { return string(r.Strength) }},
-		{name: "status", file: "rules.jsonl", of: func(r model.Rule) string { return string(r.Status) }},
-		{name: "owner", file: "rule_tags.jsonl", of: ownerOf},
-		{name: "review_by", file: "rules.jsonl", of: func(r model.Rule) string { return r.ReviewBy }},
-		{name: "zero_by", file: "rules.jsonl", of: func(r model.Rule) string { return r.ZeroBy }},
-		{name: "replaced_by", file: "rules.jsonl", of: func(r model.Rule) string { return string(r.ReplacedBy) }},
+		{name: "statement", words: true, of: func(r model.Rule) string { return r.Statement }},
+		{name: "strength", words: true, of: func(r model.Rule) string { return string(r.Strength) }},
+		{name: "status", of: func(r model.Rule) string { return string(r.Status) }},
+		{name: "owner", of: ownerOf},
+		{name: "review_by", of: func(r model.Rule) string { return r.ReviewBy }},
+		{name: "zero_by", of: func(r model.Rule) string { return r.ZeroBy }},
+		{name: "replaced_by", of: func(r model.Rule) string { return string(r.ReplacedBy) }},
 	}
 }
 
@@ -74,16 +73,16 @@ func unaccounted(in GateIn, now Chain, since []HistoryEntry) []model.GateFinding
 		delete(gone, r.ID)
 		entries := of["rule:"+string(r.ID)]
 		if !had && !slices.ContainsFunc(entries, func(e HistoryEntry) bool { return e.Kind == "new" }) {
-			out = append(out, unrecorded(r.ID, "rules.jsonl",
+			out = append(out, unrecorded(r.ID, in.HistoryFile,
 				fmt.Sprintf("%s is added since the merge base, and no entry of history.jsonl adds it", r.ID),
-				"take its line out of rules.jsonl, then add it with gragas rule new"))
+				"take its line out of its rule file, then add it with gragas rule new"))
 			continue
 		}
 		for _, f := range heldFields() {
 			if f.accounts(l, entries, was, r) {
 				continue
 			}
-			out = append(out, unrecorded(r.ID, f.file, f.says(was, r), f.fix(was, r)))
+			out = append(out, unrecorded(r.ID, in.HistoryFile, f.says(was, r), f.fix(was, r)))
 		}
 	}
 	var missing []model.RuleID
@@ -92,9 +91,9 @@ func unaccounted(in GateIn, now Chain, since []HistoryEntry) []model.GateFinding
 	}
 	slices.Sort(missing)
 	for _, id := range missing {
-		out = append(out, unrecorded(id, "rules.jsonl",
+		out = append(out, unrecorded(id, in.HistoryFile,
 			fmt.Sprintf("%s is gone since the merge base: a rule keeps its line and its id", id),
-			"put its line back in rules.jsonl, and take it out of use with gragas rule retire "+string(id)))
+			"put its line back in its rule file, and take it out of use with gragas rule retire "+string(id)))
 	}
 	return out
 }
@@ -156,7 +155,7 @@ func (f heldField) says(was, r model.Rule) string {
 // fix is the line that mends the field: the value put back, and the command
 // that changes it, where one does.
 func (f heldField) fix(was, r model.Rule) string {
-	back := "put " + f.name + " back in " + f.file + " as it was"
+	back := "put " + f.name + " back in the rule's line as it was"
 	flag := map[string]string{"statement": "--statement", "strength": "--strength", "owner": "--rule-owner", "review_by": "--review-by", "zero_by": "--zero-by"}[f.name]
 	switch {
 	case flag != "":

@@ -19,7 +19,7 @@ import (
 func harnessAsk(root model.Root, run, version string) coreapi.PluginAddAsk {
 	a := addAsk(root, run)
 	a.Ref.Version = version
-	a.Files = []model.File{{Path: "plugin.wasm", Data: listWasm()}, {Path: "manifest.json", Data: harnessManifest("standin", version)}}
+	a.Files = []model.File{{Path: "plugin.wasm", Data: listWasm()}, {Path: "plugin.json", Data: harnessManifest("standin", version)}}
 	return a
 }
 

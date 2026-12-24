@@ -6,9 +6,9 @@ package coreapi
 
 import (
 	"errors"
+	"github.com/birdtable/gragas/internal/model"
 
 	"github.com/birdtable/gragas/internal/core/project"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 )
 
 // upToDate is ErrNothingToUpgrade with its words.
@@ -43,7 +43,7 @@ func (u upgrading) closing(run string) (what, next string) {
 }
 
 // codeOf is the checker code a release ships, by name, publisher and digest.
-func codeOf(code []mc.CheckerCode) []project.CheckerCode {
+func codeOf(code []model.ListedChecker) []project.CheckerCode {
 	out := make([]project.CheckerCode, 0, len(code))
 	for _, c := range code {
 		out = append(out, project.CheckerCode{Name: string(c.Name), Publisher: string(c.Publisher), Digest: string(c.Digest)})

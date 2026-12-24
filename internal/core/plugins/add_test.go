@@ -42,7 +42,7 @@ func addFiles() []model.File {
 	return []model.File{
 		{Path: "testdata/b", Data: []byte("b")},
 		{Path: "plugin.wasm", Data: addModule()},
-		{Path: "manifest.json", Data: addManifest(addModule())},
+		{Path: "plugin.json", Data: addManifest(addModule())},
 		{Path: "testdata/a", Data: []byte("a")},
 	}
 }
@@ -68,7 +68,7 @@ func TestPlanAddWritesTheBundleFirstAndTheLockLast(t *testing.T) {
 	for _, tg := range plan.Targets {
 		paths = append(paths, tg.Path)
 	}
-	want := "plugins/standin/1.0.0/manifest.json plugins/standin/1.0.0/plugin.wasm plugins/standin/1.0.0/testdata/a plugins/standin/1.0.0/testdata/b plugins/lock.json"
+	want := "plugins/standin/1.0.0/plugin.json plugins/standin/1.0.0/plugin.wasm plugins/standin/1.0.0/testdata/a plugins/standin/1.0.0/testdata/b plugins/lock.json"
 	if strings.Join(paths, " ") != want {
 		t.Fatalf("targets = %v, want %s", paths, want)
 	}
@@ -145,7 +145,7 @@ func TestPlanAddRefusesAFolderThatIsThereAndNotLocked(t *testing.T) {
 func TestPlanAddRefusesABundleTheJudgeRefusesAndALockItCannotWrite(t *testing.T) {
 	t.Parallel()
 	in := addInput()
-	in.Files = []model.File{{Path: "plugin.wasm", Data: []byte("other")}, {Path: "manifest.json", Data: addManifest(addModule())}}
+	in.Files = []model.File{{Path: "plugin.wasm", Data: []byte("other")}, {Path: "plugin.json", Data: addManifest(addModule())}}
 	if _, err := plugins.PlanAdd(in); !errors.Is(err, port.ErrDigest) {
 		t.Errorf("PlanAdd of a module the manifest does not name = %v, want port.ErrDigest", err)
 	}

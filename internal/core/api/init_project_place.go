@@ -33,7 +33,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 			return nil, model.Plan{}, err
 		}
 	}
-	files, err := placesOf(o.tree, got)
+	files, err := placesOf(o.tree, got, f.Parts)
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
@@ -53,6 +53,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if digestIn(own, projectPinPath) == "" {
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, besideBook(o.tree, o.root)...)
 	}
+	pl.Sections[0].Lines = append(pl.Sections[0].Lines, engineLines(got.held, f.Engine, o.say)...)
 	pl.Inputs = slices.Concat(own, inputs)
 	pl.Sections = append(pl.Sections, summarySection(f, book))
 	same, err := f.held(own, targets)
@@ -83,6 +84,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 func besideBook(tree port.Tree, root model.Root) []string {
 	const reads = "gragas check in this folder reads the project from then on"
 	for _, at := range []struct{ file, line string }{
+		{"rulebook/rulebook.json", reads + ", and the rulebook from inside rulebook/"},
 		{"rulebook/rulebook.jsonl", reads + ", and the rulebook from inside rulebook/"},
 		{"rulebook/rulebook.yaml", reads + ", and the rulebook from inside rulebook/"},
 		{"rulebook/parts.yaml", reads + ", and not the rulebook in rulebook/"},

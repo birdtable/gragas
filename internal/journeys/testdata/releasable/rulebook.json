@@ -1,0 +1,81 @@
+{
+  "checker_proof": "sandboxed",
+  "checker_second_reviewer": true,
+  "contract": 3,
+  "contribution": "proposals",
+  "decision_required": true,
+  "docs_url": "https://example.com/fixture-base/",
+  "explorer_url": "https://example.org/fixture-base/explorer/",
+  "kind": "overlay",
+  "language": "en",
+  "licence_checker_code": "Apache-2.0",
+  "licence_presets": "MIT",
+  "licence_rules": "CC-BY-4.0",
+  "min_engine": "0.7.0",
+  "name": "fixture-base",
+  "reasoning_words": 80,
+  "review_days": 180,
+  "rule_file_dimensions": [
+    "layer",
+    "part",
+    "concern"
+  ],
+  "statement_words": 30,
+  "trial_releases": 2,
+  "version": "1.2.0",
+  "owners": [
+    {
+      "checker_publishers": true,
+      "owner_id": "alex"
+    }
+  ],
+  "extends": [
+    {
+      "content_hash": "t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640",
+      "other_rulebook": "fixture-parent",
+      "source": "https://example.com/fixture-parent.git",
+      "version": "0.9.0"
+    }
+  ],
+  "imports": [
+    {
+      "content_hash": "t2:b77b6a5859c584ff1f1acf5fc4f59e3d19d9a213e8bcf5a944a130fb0b3fa6c2",
+      "other_rulebook": "fixture-other",
+      "source": "https://example.org/fixture-other.git",
+      "takes": [
+        "part:ui"
+      ],
+      "version": "0.3.0"
+    }
+  ],
+  "tested_tools": [
+    {
+      "tool_id": "golangci-lint",
+      "version": "2.1.0"
+    },
+    {
+      "tool_id": "stylelint",
+      "version": "16.0.0"
+    }
+  ],
+  "tested_plugins": [
+    {
+      "name": "wrapcheck-plugin",
+      "version": "1.4.0"
+    }
+  ],
+  "tested_adapters": [
+    {
+      "name": "golangci-lint",
+      "version": "1.0.0"
+    }
+  ],
+  "guides": [
+    {
+      "part": "web",
+      "source_id": "guide-web",
+      "title": "Web",
+      "tags": []
+    }
+  ]
+}

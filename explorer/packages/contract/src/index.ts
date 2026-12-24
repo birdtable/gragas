@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v2/*.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v3/*.schema.json; edits are lost, so edit the source and run task gen.
 
 export * from "./common.gen.js";
 export * from "./document-changelog.gen.js";
@@ -8,7 +8,6 @@ export * from "./document-proposal.gen.js";
 export * from "./document-rendering-manifest.gen.js";
 export * from "./document-report.gen.js";
 export * from "./document-sarif.gen.js";
-export * from "./document-trials.gen.js";
 export * from "./entity-baseline.gen.js";
 export * from "./entity-binding.gen.js";
 export * from "./entity-changelog-entry.gen.js";

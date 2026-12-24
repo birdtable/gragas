@@ -26,6 +26,9 @@ import (
 // toPlace is what a release places in a project, and what that was made from.
 type toPlace struct {
 	files []project.PlaceFile
+	// unused are the tools the release has a file for and no part of the pin
+	// uses, so that none is placed.
+	unused map[string]bool
 	// merges is, by tool, the file of the project's own that the release's
 	// plugin merges into one it places.
 	merges map[string]plugin.Merge

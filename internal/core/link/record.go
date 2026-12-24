@@ -16,7 +16,7 @@ func recordKeys() []string {
 	return []string{"subject", "tool", "target", "key", "value", "options", "severity", "rung", "run_point", "remedy", "pair", "pair_path", "checker"}
 }
 
-// subjectForm is a rule id as the format schema holds one (common.schema.json,
+// subjectForm is a rule id as the format schema holds one (defs.schema.json,
 // id), the same the overlay contract reads a record's first line with.
 var subjectForm = regexp.MustCompile(`^[a-z]+\.[a-z0-9]+(?:-[a-z0-9]+)*\.[1-9][0-9]*$`)
 

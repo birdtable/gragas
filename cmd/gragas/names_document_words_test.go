@@ -76,9 +76,13 @@ func TestNoCommandSaysAListedNameAWordOfADocumentHolds(t *testing.T) {
 }
 
 // saidOverFile is what the command says with text at name under dir, which
-// holds no such file after.
+// holds no such file after. With no name, no file is written.
 func saidOverFile(t *testing.T, cfg config.Config, dir, name, text string, args ...string) string {
 	t.Helper()
+	if name == "" {
+		_, _, said := loadsOf(t, cfg, dir, args...)
+		return said
+	}
 	at := filepath.Join(dir, filepath.FromSlash(name))
 	if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
 		t.Fatal(err)

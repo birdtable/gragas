@@ -260,8 +260,8 @@ func TestNoSARIFSaysALoginInAPlace(t *testing.T) {
 	book := model.RulebookCheck{Validation: model.Validation{Findings: v.Findings}, Gate: gate}
 	maskBook(nil, &book)
 	w := porttest.NewWorld(t)
-	w.Seed("/d", map[string]string{"a.json": `{"contract":"2.5"}`})
-	w.SeedAssets(map[string]string{"contract/schema/v2/document-plan.schema.json": "{}"})
+	w.Seed("/d", map[string]string{"a.json": `{"contract":"3.0"}`})
+	w.SeedAssets(map[string]string{"contract/schema/v3/document-plan.schema.json": "{}"})
 	contractSays := func() ([]byte, error) {
 		p := w.Ports()
 		p.Schema = refusesAll{}

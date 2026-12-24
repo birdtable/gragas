@@ -1,0 +1,3 @@
+kind: Changed
+body: "A rulebook's folder now holds a closed list of files at its top: `rulebook.json`, `ids.lock`, the named tables, the layers' folders, `pairs/`, `LICENSE` and `.gitattributes`. Any other file or `.jsonl` there is refused by name, and so is a table that gragas works out itself. A `rulebook.yaml` or another file of the older form is answered with a finding."
+time: 2026-12-23T21:05:00.000000000Z

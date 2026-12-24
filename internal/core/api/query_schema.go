@@ -35,7 +35,7 @@ func MaskedSchema(owned port.Owned, namesFile, name string) model.SchemaTables {
 // tables has these.
 func SchemaTables(name string) model.SchemaTables {
 	out := model.SchemaTables{Schema: model.SchemaSchema, Contract: model.ContractVersion, Command: "schema", Tables: []model.SchemaTable{}}
-	all := slices.Concat(schemaOf(model.SchemaOfRulebook, slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables())), schemaOf(model.SchemaOfProject, contract.ProjectTables()))
+	all := slices.Concat(schemaOf(model.SchemaOfRulebook, slices.Concat(contract.Tables(), []contract.Table{contract.Checkers()}, contract.StandingTables(), contract.HistoryTables())), schemaOf(model.SchemaOfProject, contract.ProjectTables()))
 	slices.SortFunc(all, compareNames)
 	if name == "" {
 		out.Tables, out.Views = all, schemaViews()

@@ -28,10 +28,29 @@ func pinnedBook(ctx context.Context, p port.Ports, l project.Loaded, namesFile s
 	if err != nil {
 		return BookReport{}, err
 	}
+	if l.Pin.Version != "" {
+		releasedParent(rep.Book.Identity.Extends)
+	}
 	if err := bookReady(rep, l); err != nil {
 		return BookReport{}, err
 	}
 	return rep, nil
+}
+
+// releasedParent holds the parent a release's book names to what is read of
+// it. The book is another party's, and git also takes a path, so a source that
+// is no address a release may carry is none, and a name spelled as an address
+// with a login in it is said nowhere.
+func releasedParent(e *model.Extends) {
+	if e == nil {
+		return
+	}
+	if e.Source != "" && !model.PortableSource(e.Source) {
+		e.Source, e.SourceRefused = "", true
+	}
+	if model.SecretFault(e.Rulebook) != "" {
+		e.Rulebook = "(its name is not shown)"
+	}
 }
 
 // bookReady is ErrNotReady when the rulebook the pin names cannot judge the

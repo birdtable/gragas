@@ -252,10 +252,9 @@ func NextLock(lock model.LockRecord) model.LockRecord {
 }
 
 // ReleaseTrialsOf is releaseTrials over a release at root whose list holds
-// listed and whose bundle counts bundled.
-func ReleaseTrialsOf(p port.Ports, root model.Root, listed []release.Entry, bundled map[model.RuleID][]string, rules []model.Rule) (model.Trials, error) {
+// listed.
+func ReleaseTrialsOf(p port.Ports, root model.Root, listed []release.Entry, rules []model.Rule) (model.Trials, error) {
 	got := &pinnedRelease{held: release.Fetched{Root: root, List: release.List{Files: listed}}}
-	got.trials = bundled
 	return releaseTrials(p, got, p.Schema, rules)
 }
 

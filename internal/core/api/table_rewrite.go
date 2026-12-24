@@ -3,12 +3,10 @@ package coreapi
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path"
 
-	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -27,12 +25,13 @@ func PlanTableRewrite(ctx context.Context, p port.Ports, root model.Root) (model
 	if tables := found == nil && at.tables; !tables {
 		return plan, nil
 	}
-	dir, files, err := tableFiles(p.Tree, root)
+	dir := at.dir
+	files, err := writtenFiles(p.Tree, root, dir)
 	if err != nil {
 		return plan, fmt.Errorf("plan the rewrite: %w", err)
 	}
 	for _, f := range files {
-		data, lines := canonicalLines(f.Data)
+		data, lines := canonicalLines(f.Name, f.Data)
 		if lines > 0 {
 			plan.Writes = append(plan.Writes, model.RuleWrite{Path: path.Join(dir, f.Name), Data: data, Before: digestOrNone(f.Data)})
 			plan.Lines += lines
@@ -41,19 +40,17 @@ func PlanTableRewrite(ctx context.Context, p port.Ports, root model.Root) (model
 	return plan, nil
 }
 
-// canonicalLines is data with each line that was edited by hand in its
-// canonical form, and how many those are. A line no canonical form can hold
-// stays as it is, and stays a finding.
-func canonicalLines(data []byte) ([]byte, int) {
+// canonicalLines is data, of the file name, with each line that was edited by
+// hand in the form gragas writes (lineForm), and how many those are. A line no
+// such form can hold stays as it is, and stays a finding.
+func canonicalLines(name string, data []byte) ([]byte, int) {
 	var out bytes.Buffer
 	n := 0
 	for _, line := range fileLines(data) {
-		if handEdited(line) {
-			if written, err := jsonl.Marshal(json.RawMessage(bytes.TrimSuffix(line, []byte("\n")))); err == nil {
-				out.Write(written)
-				n++
-				continue
-			}
+		if written, _ := lineForm(name, line); written != nil {
+			out.Write(written)
+			n++
+			continue
 		}
 		out.Write(line)
 	}

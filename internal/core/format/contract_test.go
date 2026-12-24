@@ -147,16 +147,16 @@ func TestEachPlantedBreachOfTheContractsIsOneFinding(t *testing.T) {
 		{name: "an import of a part not there", plant: replaceIn(IdentityFile, "parts: [go, cli]", "parts: [go, ui]"),
 			at: IdentityFile + ":16", says: "imports the part ui, which other 0.3.0 does not hold", table: importsTable},
 		{name: "a tightening of its own rule", plant: replaceIn(errorsFile, "tightens: base.errors.1", "tightens: go.errors.2"),
-			at: errorsFile + ":48", says: "tightens names go.errors.2, this rulebook's own rule", table: bindingsTable},
+			at: errorsFile + ":48", says: "tightens names go.errors.2, this rulebook's own rule", table: rulesTable},
 		{name: "a tightening of its own alias", plant: replaceIn(errorsFile, "tightens: base.errors.1", "tightens: go.errs.1"),
 			at: errorsFile + ":48", says: "tightens names go.errs.1, this rulebook's own rule"},
 		{name: "a tightening of a rule no one holds", plant: replaceIn(errorsFile, "tightens: base.errors.1", "tightens: base.errors.9"),
-			at: errorsFile + ":48", says: "tightens names base.errors.9, which neither the parent nor an imported part holds", table: bindingsTable},
+			at: errorsFile + ":48", says: "tightens names base.errors.9, which neither the parent nor an imported part holds", table: rulesTable},
 		{name: "a tightening of a part not imported", plant: replaceIn(errorsFile, "tightens: base.errors.1", "tightens: web.forms.1"),
-			at: errorsFile + ":48", says: "tightens names web.forms.1, which neither the parent nor an imported part holds", table: bindingsTable},
+			at: errorsFile + ":48", says: "tightens names web.forms.1, which neither the parent nor an imported part holds", table: rulesTable},
 		{name: "a tightening two books hold", plant: replaceIn(errorsFile, "tightens: base.errors.1", "tightens: cli.flags.1"),
 			parent: func(p *Foreign) { p.Rules = append(p.Rules, model.Rule{ID: "cli.flags.1"}) },
-			at:     errorsFile + ":48", says: "tightens names cli.flags.1, which the parent base 2.1.0 and the import other 0.3.0 all hold", table: bindingsTable},
+			at:     errorsFile + ":48", says: "tightens names cli.flags.1, which the parent base 2.1.0 and the import other 0.3.0 all hold", table: rulesTable},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -446,7 +446,7 @@ func FuzzAnOverlayNeverDefinesAParentsRule(f *testing.F) {
 	f.Fuzz(anOverlayNeverDefinesAParentsRule)
 }
 
-const rulesTable, bindingsTable, importsTable, extendsTable = "rules.jsonl", "bindings.jsonl", "rulebook_imports.jsonl", "rulebook_extends.jsonl"
+const rulesTable, importsTable, extendsTable = "rules.jsonl", "rulebook_imports.jsonl", "rulebook_extends.jsonl"
 
 // tableContracts is what TableContracts finds over the tables of the book l,
 // read back through LoadTables as a rulebook kept as tables is.
@@ -480,7 +480,7 @@ func overTables(t *testing.T, l Loaded, c Composed) ([]Finding, error) {
 	set(extendsQuery, extends)
 	set(importsQuery, imports)
 	set(takesQuery, takes)
-	book, _, err := loadTables(t, map[string]string{"rules.jsonl": "{}\n"}, rows)
+	book, _, err := loadTables(t, map[string]string{"places.jsonl": "{}\n"}, rows)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -489,6 +489,6 @@ func overTables(t *testing.T, l Loaded, c Composed) ([]Finding, error) {
 		sites["rule:"+string(r.ID)] = Site{File: rulesTable, Line: i + 1}
 	}
 	found, _, err := TableContracts(Loaded{Book: book}, c, sites,
-		TableFiles{Extends: extendsTable, Imports: importsTable, Bindings: bindingsTable})
+		TableFiles{Extends: extendsTable, Imports: importsTable})
 	return found, err
 }

@@ -12,7 +12,7 @@ import (
 func folderFlags(c *cobra.Command) []string {
 	switch c.CommandPath() {
 	case "gragas release":
-		return []string{"--releases", "--previous", "--package", "--checker", "--go-analyzers"}
+		return []string{"--releases", "--previous", "--package", "--checkers", "--go-analyzers"}
 	case "gragas contract fixture":
 		return []string{"--out"}
 	case "gragas plugin record":

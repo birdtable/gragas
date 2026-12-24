@@ -313,7 +313,7 @@ func TestEveryFieldOfBookIsOneOfTheTypesTheSchemasDescribe(t *testing.T) {
 			ft = ft.Elem()
 		}
 		if ft.Kind() == reflect.Map {
-			if f.Name != "Anchors" {
+			if f.Name != "Anchors" && f.Name != "ToolParts" { // ToolParts is read from the tables
 				t.Errorf("Book.%s is a map the schemas do not describe", f.Name)
 			}
 			continue
@@ -321,7 +321,7 @@ func TestEveryFieldOfBookIsOneOfTheTypesTheSchemasDescribe(t *testing.T) {
 		if ft == reflect.TypeFor[model.Opaque]() {
 			continue // an opaque file, which no schema describes by design
 		}
-		if ft == reflect.TypeFor[model.Vocabulary]() {
+		if ft == reflect.TypeFor[model.Vocabulary]() || ft == reflect.TypeFor[model.Sign]() {
 			continue // read from the tables, whose published DDL describes it
 		}
 		if !described[ft] {
@@ -634,7 +634,7 @@ func TestEveryFileSchemaRequiresTheFormatVersionAndOnlyTheBlockDoesNot(t *testin
 			t.Errorf("%s does not require the format version", file)
 		}
 	}
-	_, node := s.pointer(t, "v3/common.schema.json", "/$defs/format")
+	_, node := s.pointer(t, "v3/defs.schema.json", "/$defs/format")
 	if node["const"] != float64(model.FormatVersion) {
 		t.Errorf("the schemas write format %v, model says %d", node["const"], model.FormatVersion)
 	}

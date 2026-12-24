@@ -38,6 +38,7 @@ func (s *session) askParts(ctx context.Context, cmd *cobra.Command, f initFlags,
 	if len(got.Layers) == 0 {
 		return s.askPartList(ctx, cmd, typed)
 	}
+	got.Layers, _ = s.seeParts(ctx, got)
 	// a number picks a part of a list that was shown: where it is withheld, the
 	// parts are asked for by name, and nothing is missing from the run's report
 	before := s.cutBy

@@ -148,7 +148,7 @@ func TestInitOverAToolsPluginNotApprovedSaysNoListedName(t *testing.T) {
 		j, _ := releasedInit(t, map[string]string{
 			"presets/" + tool + "/standin.conf": "lines\n",
 			at + "plugin.wasm":                  mod,
-			at + "manifest.json": `{"contract":3,"needs":[],"kind":"tool","name":"` + tool + `","version":"1.0.0","tool":"` + tool + `","tool_versions":">=1.0.0 <2.0.0",` +
+			at + "plugin.json": `{"contract":3,"needs":[],"kind":"tool","name":"` + tool + `","version":"1.0.0","tool":"` + tool + `","tool_versions":">=1.0.0 <2.0.0",` +
 				`"targets":["source"],"provides":["entries","merge"],"merge":{"project":"project.json","file":"standin.conf"},"delivery":"place","extends":false,"warning":false,"place":["standin.conf"],` +
 				`"setting":{"file":"standin.conf","argv":["--config","{file}"]},"programs":[{"id":"` + tool + `","path":"bin/standin","version_argv":["--version"],"versions":">=1.0.0 <2.0.0"}],` +
 				`"wasm":"` + digest.Prefixed([]byte(mod)) + `"}` + "\n",

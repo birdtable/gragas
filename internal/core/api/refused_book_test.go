@@ -16,8 +16,8 @@ func refusedBook(t *testing.T) (*porttest.World, model.ChangeAsk) {
 	t.Helper()
 	w, root := withdrawWorld(t, "")
 	w.SeedStore(porttest.StoreSeed{Refuses: errors.New("rules.jsonl line 2")})
-	for _, name := range []string{"rulebook.jsonl", "rules.jsonl"} {
-		if err := w.Ports().Writer.Replace(root, name, []byte("{}\n")); err != nil {
+	for name, text := range map[string]string{"rulebook.json": coreapi.WholeRulebookRow(), "lang/go/rules/style.jsonl": "{}\n"} {
+		if err := w.Ports().Writer.Replace(root, name, []byte(text)); err != nil {
 			t.Fatal(err)
 		}
 	}

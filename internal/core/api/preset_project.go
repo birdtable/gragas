@@ -74,7 +74,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string,
 		return projectPlaces{}, err
 	}
 	pin := out.l.Pin
-	if out.files, err = placesOf(p.Tree, got); err != nil {
+	if out.files, err = placesOf(p.Tree, got, pin.Parts()); err != nil {
 		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
 			Next: "ask the maintainer of " + pin.Rulebook + " to mend release " + pin.Version, Advice: true, Cause: err}
 	}
@@ -200,7 +200,10 @@ func (r projectPlaces) dropped(tree port.Tree) (PresetReport, error) {
 		if err != nil {
 			return PresetReport{}, err
 		}
-		says := " places it no more"
+		says, tool := " places it no more", path.Base(path.Dir(h.Path))
+		if r.files.unused[tool] {
+			says = " places it only for parts this project has none of"
+		}
 		switch {
 		case why != "":
 			says += ", and it " + why + ", so gragas preset --apply refuses it"
@@ -211,7 +214,7 @@ func (r projectPlaces) dropped(tree port.Tree) (PresetReport, error) {
 		default:
 			says += ", so gragas preset --apply takes it away"
 		}
-		out.add(PresetFileState{Path: shown, Tool: path.Base(path.Dir(h.Path)), State: PresetDropped}, ofRelease(r.l.Pin.Version, says))
+		out.add(PresetFileState{Path: shown, Tool: tool, State: PresetDropped}, ofRelease(r.l.Pin.Version, says))
 	}
 	return out, nil
 }

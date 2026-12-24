@@ -58,7 +58,7 @@ func TestTheEngineAndTheQueryHoldOneKeyRule(t *testing.T) {
 			`"hook":{"argv":` + string(argv) + `,"event":"BeforeEdit","file":".helper/settings.json"},` +
 			`"index":"RULES.md"},"kind":"harness","name":"helper","needs":[],"version":"1.0.0","wasm":"` + digest.Prefixed(module) + `"}` + "\n")
 		var listed strings.Builder
-		for _, f := range []model.File{{Path: "manifest.json", Data: manifest}, {Path: "plugin.wasm", Data: module}} {
+		for _, f := range []model.File{{Path: "plugin.json", Data: manifest}, {Path: "plugin.wasm", Data: module}} {
 			fmt.Fprintf(&listed, "%d:%s%d:%s\n", len(f.Path), f.Path, len(f.Data), digest.Hex(f.Data))
 		}
 		sum := model.Digest(digest.Prefixed([]byte(listed.String())))

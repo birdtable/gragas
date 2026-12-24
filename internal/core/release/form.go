@@ -7,43 +7,38 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// A release is in one of two forms: its bundle (BundlePath), or its
-// rulebook's table files, of which RulebookTable says what it is. A release
-// the engine writes before v0.2.0 holds both.
+// RulebookTable is rulebook.json of a release, relative to its root: it states
+// the rulebook's name, its version and the contract it is written to. A release
+// holds the files the rulebook is kept in, and this one says what it is.
+const RulebookTable = "rulebook.json"
 
-// RulebookTable is the rulebook table of a release, relative to its root: one
-// line that states its name, its version and the contract it is written to.
-const RulebookTable = "rulebook.jsonl"
-
-// Form is the file a release is read by, "" for one that holds neither. This
-// is the one place that says which form wins when a release holds both: the
-// bundle does, so a release that has one is read as it was before the tables
-// were in it.
+// Form is the file a release is read by, "" for one that does not hold it.
 func Form(list List) string {
-	for _, at := range []string{BundlePath, RulebookTable} {
-		if slices.ContainsFunc(list.Files, func(e Entry) bool { return e.Path == at }) {
-			return at
-		}
+	if slices.ContainsFunc(list.Files, func(e Entry) bool { return e.Path == RulebookTable }) {
+		return RulebookTable
 	}
 	return ""
 }
 
-// rulebookLine is what the rulebook table says of its release.
+// rulebookLine is what rulebook.json says of its release.
 type rulebookLine struct {
 	name, version string
 	// contract is the version a bundle states, major.minor: the table holds
 	// the major alone.
 	contract string
+	// minEngine is the oldest gragas that reads the release, "" where the line
+	// asks for none. Anything there but a text with a word in it is its repr,
+	// which is no version.
+	minEngine string
 }
 
-// rulebookOf reads the one line of the rulebook table. Its other columns are
-// the store's to judge, when the tables are loaded.
+// rulebookOf reads rulebook.json. Its other keys are the store's to judge,
+// when the release is loaded.
 func rulebookOf(table []byte) (rulebookLine, error) {
-	// a second line is refused too: the table is one JSON value
 	doc, err := ordered.ParseStrict(table)
 	head, ok := doc.(*ordered.Map)
 	if err != nil || !ok {
-		return rulebookLine{}, refuse(FileNotPlain, "%s is not one line that can be read, so no contract the release is written to is known", RulebookTable)
+		return rulebookLine{}, refuse(FileNotPlain, "%s is not one object that can be read, so no contract the release is written to is known", RulebookTable)
 	}
 	major, ok := head.Val("contract").(int64)
 	if !ok || major < 1 {
@@ -56,6 +51,13 @@ func rulebookOf(table []byte) (rulebookLine, error) {
 	}
 	if version, ok := head.Val("version").(string); ok {
 		line.version = version
+	}
+	if asks := head.Val("min_engine"); asks != nil {
+		text, isText := asks.(string)
+		if !isText || text == "" {
+			text = ordered.Repr(asks)
+		}
+		line.minEngine = text
 	}
 	return line, nil
 }

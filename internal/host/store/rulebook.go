@@ -48,7 +48,8 @@ const privateName = "rulebook.duckdb"
 // them; the adapter holds no name of the product, so the caller hands the map
 // over. A table with no entry reads no file: its rows are derived, by fill, the
 // statements every Load runs in order once the files are in, before the
-// definitions and the checks. mounts are config.Config's Mounts: a Load's
+// definitions and the checks; its DROP TABLE statements run after the checks,
+// which may read the table that goes. mounts are config.Config's Mounts: a Load's
 // private folder may lie on a disk they name, as every other folder gragas
 // makes may.
 func New(files map[string]string, mounts []string, fill ...string) port.Store {
@@ -77,7 +78,8 @@ type adapter struct {
 
 // Load makes the tables in a database file inside a private folder, loads the
 // files into them, fills the derived tables, makes the definitions as views,
-// runs the checks (the keys among them), and closes the handle that wrote.
+// runs the checks (the keys among them), drops the tables fill names for it,
+// and closes the handle that wrote.
 // go-sql's guarded runner then opens the file read only and locked down, and
 // answers every Select. The tables, the files and the derived rows take a
 // transaction each, and the definitions and the checks run outside any: the
@@ -133,8 +135,8 @@ func (a adapter) fresh(ctx context.Context, tables []ddl.Table, checks []port.Ta
 }
 
 // write is the one handle that writes: it makes the tables, loads the files,
-// fills the tables derived from them, verifies, and is closed before the store
-// is read.
+// fills the tables derived from them, verifies, drops, and is closed before the
+// store is read.
 func (a adapter) write(ctx context.Context, file string, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (err error) {
 	db, err := open(ctx, file+writeSettings)
 	if err != nil {
@@ -147,13 +149,30 @@ func (a adapter) write(ctx context.Context, file string, tables []ddl.Table, che
 	if err := loadFiles(ctx, db, tables, a.files, files); err != nil {
 		return err
 	}
-	if err := runAll(ctx, db, "the derived tables", a.fill); err != nil {
+	derive, drop := dropsLast(a.fill)
+	if err := runAll(ctx, db, "the derived tables", derive); err != nil {
 		return err
 	}
 	if err := define(ctx, db, definitions); err != nil {
 		return err
 	}
-	return verify(ctx, db, checks)
+	if err := verify(ctx, db, checks); err != nil {
+		return err
+	}
+	return runAll(ctx, db, "the tables to drop", drop)
+}
+
+// dropsLast parts fill into what runs before the checks and the DROP TABLE
+// statements, which run after them.
+func dropsLast(fill []string) (derive, drop []string) {
+	for _, s := range fill {
+		if strings.HasPrefix(s, "DROP TABLE ") {
+			drop = append(drop, s)
+		} else {
+			derive = append(derive, s)
+		}
+	}
+	return derive, drop
 }
 
 // rulebook is one loaded store, answered by go-sql's guarded runner. A Select
@@ -294,7 +313,7 @@ func cell(v any) any {
 // command that read one rulebook load it once, also when they read another in
 // between, as check reads a change and its base. What is asked for is the same
 // when every name is: of the tables, the checks and the definitions, and of
-// the files with their bytes. A changed byte is another load. A rulebook kept
+// the files with their bytes and the files they are joined from. A changed byte is another load. A rulebook kept
 // is closed when a third load takes its place and no caller holds it, and the
 // two left by the store's Close: without it their folders stay on disk.
 func Once(s port.Store) *OnceStore {
@@ -437,7 +456,7 @@ func askedOf(tables []ddl.Table, checks []port.TableCheck, definitions []port.De
 		a.tables = append(a.tables, t.Name)
 	}
 	for i, f := range files {
-		a.files[i] = model.StoreFile{Name: f.Name, Data: bytes.Clone(f.Data)}
+		a.files[i] = model.StoreFile{Name: f.Name, Data: bytes.Clone(f.Data), From: slices.Clone(f.From)}
 	}
 	slices.SortFunc(a.files, func(x, y model.StoreFile) int { return strings.Compare(x.Name, y.Name) })
 	return a
@@ -445,5 +464,7 @@ func askedOf(tables []ddl.Table, checks []port.TableCheck, definitions []port.De
 
 func (a asked) same(b asked) bool {
 	return slices.Equal(a.tables, b.tables) && slices.Equal(a.checks, b.checks) && slices.Equal(a.definitions, b.definitions) &&
-		slices.EqualFunc(a.files, b.files, func(x, y model.StoreFile) bool { return x.Name == y.Name && bytes.Equal(x.Data, y.Data) })
+		slices.EqualFunc(a.files, b.files, func(x, y model.StoreFile) bool {
+			return x.Name == y.Name && bytes.Equal(x.Data, y.Data) && slices.Equal(x.From, y.From)
+		})
 }

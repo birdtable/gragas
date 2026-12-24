@@ -40,7 +40,7 @@ In neither form is `exclusions.yaml`, a proposals folder or a bindings folder re
 | [history](history.md) | `history.jsonl`: the append-only history |
 | [checkers](checkers.md) | `checkers/<name>/checker.yaml`: the declaration of an artifact of checker code, by name and publisher |
 | [rule maps](rulemap.md) | `rulemap/<name>.yaml`: what each rule becomes in another rulebook, read in one direction |
-| [ids and aliases](ids.md) | how a rule's id is made, kept and changed |
+| [ids](ids.md) | how a rule's id is made and kept |
 | [overlays and imports](composition.md) | how a rulebook builds on another, and what is checked |
 | [attention inputs](attention.md) | what the list of rules that need a maintainer is read from |
 | [designed, not built](designed.md) | translations and proposals |
@@ -84,7 +84,7 @@ What moves between them, by file:
 | `rulebook/parts.yaml` | `structure.yaml` | layers, parts and concerns, with aliases for what was renamed; product kinds become kinds |
 | a rules file of a part | `<layer>/<part>/rules/<concern>.yaml` | one concern per file; the Markdown form is a guide with fenced blocks |
 | `sources.yaml` | `sources.yaml` | source kinds are renamed to the seven of [sources](sources.md); a locator is one text |
-| `rulebook/ids.lock` | the ids in the rules and their aliases | an id is frozen at birth and never reused; a rulebook that still has the file keeps it: `rule new` adds to it and `validate` holds it to the rules |
+| `rulebook/ids.lock` | the ids in the rules | an id is frozen at birth and never reused; a rulebook that still has the file keeps it: `rule new` adds to it and `validate` holds it to the rules |
 | a tool's `checks` | a rule's `bindings` | a binding names its tool, target, key, severity, rung and run point |
 | none | `terms.yaml`, `decisions.yaml`, `exclusions.yaml`, `history.jsonl` | new in v3 |
 

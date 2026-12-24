@@ -1,0 +1,3 @@
+kind: Added
+body: "`init` proposes a project's parts from its tracked files, by the signs the rulebook's tag matchers give, and says what it saw. `--parts` still decides."
+time: 2026-12-23T20:30:00Z

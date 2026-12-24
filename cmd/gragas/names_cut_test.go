@@ -38,7 +38,7 @@ func TestAListedNameIsHiddenBeforeAMessageIsCut(t *testing.T) {
 			}
 			for _, form := range [][]string{nil, {"--json"}} {
 				args := append([]string{"contract", "fields", long}, form...)
-				_, out, diag := ranApart(t.Context(), t, cfg, dir, runStores{plain: hoststore.New(contract.TableFiles(), nil)}, args...)
+				_, out, diag := ranApart(t.Context(), t, cfg, dir, runStores{plain: hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)}, args...)
 				// --json writes the two marks of <name> as escapes
 				said := strings.NewReplacer(`\u003c`, "<", `\u003e`, ">").Replace(out + diag)
 				if !strings.Contains(said, c.holds) || c.list != "" && strings.Contains(said, "zorb") {
@@ -118,7 +118,7 @@ func TestAParentsRefusalHidesAListedName(t *testing.T) {
 	}
 	for _, form := range [][]string{nil, {"--json"}} {
 		args := append([]string{"check"}, form...)
-		_, out, diag := ranApart(t.Context(), t, cfg, dir, runStores{plain: hoststore.New(contract.TableFiles(), nil)}, args...)
+		_, out, diag := ranApart(t.Context(), t, cfg, dir, runStores{plain: hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)}, args...)
 		said := strings.NewReplacer(`\u003c`, "<", `\u003e`, ">").Replace(out + diag)
 		if !strings.Contains(said, "refused (hash-empty)") || !strings.Contains(said, pad+"<name>") || strings.Contains(said, "zorb") {
 			t.Errorf("%v: got:\n%s", form, said)

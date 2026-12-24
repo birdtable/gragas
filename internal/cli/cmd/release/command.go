@@ -48,8 +48,8 @@ The version is computed from the previous release, read from the
 folder it was written to (--previous), never from the repository's
 history. A first release takes the version the rulebook declares.
 
-The folder holds bundle.json, changelog.json (every release so far),
-trials.json (the releases that shipped each rule on trial), health.json,
+The folder holds rulebook.json and the rulebook's other files as it
+keeps them, changelog.json (every release so far), health.json,
 proof.json, the rule maps, the presets, the plugins'
 manifests and modules, the pairs, and the owner's inputs: the package
 file at its root, each built checker under checkers/<name>/ and the Go
@@ -62,7 +62,7 @@ v<version>; pushing the tag is yours.
 
   gragas release --releases ../releases
   gragas release --releases ../releases --previous ../releases/1.3.0 \
-    --package dist/package.json --checker house=dist/house \
+    --package dist/package.json --checkers dist/checkers \
     --go-analyzers analyzers --apply`,
 		Args:        cobra.NoArgs,
 		Annotations: map[string]string{"writes": "with --apply"},
@@ -75,7 +75,7 @@ v<version>; pushing the tag is yours.
 	f.StringVar(&req.Releases, "releases", "", "The folder releases are written in; the release goes to <releases>/<version>/")
 	f.StringVar(&req.Previous, "previous", "", "The folder the last release was written to; leave it out for a first release")
 	f.StringVar(&req.Package, "package", "", "The package file, held at the folder's root")
-	f.StringArrayVar(&req.Checkers, "checker", nil, "A built checker as name=folder, held under checkers/<name>/; repeat it for each")
+	f.StringVar(&req.Checkers, "checkers", "", "The folder of the built checkers, one folder for each row of checkers.jsonl")
 	f.StringVar(&req.GoAnalyzers, "go-analyzers", "", "The folder of the Go analyzers' source, held under checkers/go-analyzers/")
 	c.AddCommand(tag(s))
 	return c
@@ -91,7 +91,7 @@ func tag(s kit.Session) *cobra.Command {
 commit, whose tree is the folder's files and whose parent is the
 commit HEAD names (none when there is no commit yet), and the
 annotated tag v<version> on it. The version is the one the folder's
-bundle.json states; a folder that is not a release is refused, as a
+rulebook.json states; a folder that is not a release is refused, as a
 fetch refuses it. The tag's message is
 
   release <name> <version>

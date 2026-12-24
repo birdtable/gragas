@@ -3,6 +3,7 @@ package release
 import (
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/ordered"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -226,6 +227,24 @@ func (m RuleMap) Encode() ([]byte, error) {
 	}, canon.Document)
 	if err != nil {
 		return nil, fmt.Errorf("encode the rule map: %w", err)
+	}
+	return out, nil
+}
+
+// ReadRuleMap reads a file Encode wrote.
+func ReadRuleMap(data []byte) (model.BundleRuleMap, error) {
+	doc, err := ordered.ParseStrict(data)
+	head, ok := doc.(*ordered.Map)
+	if err != nil || !ok {
+		return model.BundleRuleMap{}, refuse(FileNotPlain, "a rule map is not one object that can be read")
+	}
+	if head.Val("format") != int64(RuleMapFormat) {
+		return model.BundleRuleMap{}, refuse(FileNotPlain, "a rule map is not of the format this gragas reads")
+	}
+	out := model.BundleRuleMap{Toward: head.Str("toward")}
+	for _, m := range ordered.Maps(head.List("rows")) {
+		out.Rows = append(out.Rows, model.RuleMapRow{Left: model.RuleID(m.Str("left")), Arrived: model.RuleID(m.Str("arrived")),
+			Mark: model.MapMark(m.Str("mark")), Reason: m.Str("reason")})
 	}
 	return out, nil
 }

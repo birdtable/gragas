@@ -36,12 +36,12 @@ func TestValidateHandsTheStoreTheTablesTheChecksAndTheViews(t *testing.T) {
 	for _, c := range got[0].Checks {
 		names[c.Name] = true
 	}
-	for _, want := range []string{"a binding sets every option it requires", "a binding sets only the options it declares"} {
-		if !names[want] {
-			t.Errorf("the load carries no check %q", want)
+	for _, c := range contract.TableChecks() {
+		if !names[c.Name] {
+			t.Errorf("the load carries no check %q", c.Name)
 		}
 	}
-	if len(got[0].Tables) != len(contract.Tables())+len(contract.StandingTables())+len(contract.HistoryTables())+len(contract.CopyTables()) || len(got[0].Files) != 1 || got[0].Files[0].Name != "bindings.jsonl" {
+	if len(got[0].Tables) != len(contract.Tables())+len(contract.StandingTables())+len(contract.HistoryTables())+len(contract.CopyTables())+len(contract.LineTables()) || len(got[0].Files) != 1 || got[0].Files[0].Name != "bindings.jsonl" {
 		t.Errorf("the load carries %d tables and files %v", len(got[0].Tables), got[0].Files)
 	}
 	if len(got[0].Definitions) == 0 {

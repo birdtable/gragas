@@ -128,7 +128,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 	env["COLUMNS"], env["GRAGAS_NAMES_FILE"] = "80", ""
 	root := &commandRoot{dir: dir, state: appFolders(t, env).State, env: env}
 	if w.Seed == "behind" {
-		root.releases = "releases"
+		root.releases = "../releases"
 	}
 	if w.Seed == "tables" {
 		if r := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--part", "go", "--apply")...); r.code != 0 {
@@ -166,7 +166,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		if res := root.runTo(t, nil, append(append([]string{"init"}, initFlags()...), "--apply")...); res.code != 0 {
 			t.Fatalf("init --apply: exit %d\n%s%s", res.code, res.stdout, res.stderr)
 		}
-		for _, name := range []string{"rulebook.jsonl", "tags.jsonl"} {
+		for _, name := range []string{"dimensions.jsonl", "tags.jsonl"} {
 			byHand(t, filepath.Join(dir, name))
 		}
 	}
@@ -193,31 +193,47 @@ func seeded(t *testing.T, w workload) *commandRoot {
 // behindRepo is a project whose pin and lock are at release 0.9.0 of the
 // parent stand-in, with a waiver of the rule release 1.0.0 retires. The
 // pin names a URL, the same in every root, and the crash child answers it from
-// the folder releases.
+// the folder releases beside the root: inside it, each release's rulebook.json
+// would be a second rulebook of the project.
 func behindRepo(t *testing.T) string {
 	t.Helper()
-	old := parentBundle(t)
-	dir := t.TempDir()
-	files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/waivers.json": waiverOf("std.errors.3")}
-	for v, bundle := range map[string]string{"0.9.0": old, "1.0.0": nextBundle(t, old)} {
-		files["releases/"+v+"/bundle.json"] = bundle
-		files["releases/"+v+".tag"] = "release fixture-parent " + v + "\n\nfingerprint: " + fingerprintOf(t, map[string]string{"bundle.json": bundle}) + "\n"
+	old := parentFiles(t)
+	base := t.TempDir()
+	dir := filepath.Join(base, "root")
+	files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/waivers.jsonl": waiverOf("std.errors.3")}
+	releases := map[string]string{}
+	for v, release := range map[string]map[string]string{"0.9.0": old, "1.0.0": nextRelease(t, old)} {
+		for name, body := range release {
+			releases["releases/"+v+"/"+name] = body
+		}
+		releases["releases/"+v+".tag"] = "release fixture-parent " + v + "\n\nfingerprint: " + fingerprintOf(t, release) + "\n"
 	}
 	put(t, dir, files)
-	upgradePin(t, dir, "https://rules.example.test/parent.git", "0.9.0", fingerprintOf(t, map[string]string{"bundle.json": old}))
+	put(t, base, releases)
+	upgradePin(t, dir, "https://rules.example.test/parent.git", "0.9.0", fingerprintOf(t, old))
 	upgradeLock(t, dir, "fixture-parent", "0.9.0", old)
 	return dir
 }
 
-// byHand rewrites the first line of the table file at path as a person would,
-// with a space the canonical form has not.
+// byHand rewrites the file at path as a person would, with a space the
+// canonical form has not: after the first brace of a table's line, or after the
+// first colon of a document laid out over lines. A file it cannot change fails
+// the test, so no seed proves one file less without saying so.
 func byHand(t *testing.T, path string) {
 	t.Helper()
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	filestest.WriteFile(t, path, []byte(strings.Replace(string(data), `{"`, `{ "`, 1)))
+	was := string(data)
+	now := strings.Replace(was, `{"`, `{ "`, 1)
+	if now == was {
+		now = strings.Replace(was, `": `, `":  `, 1)
+	}
+	if now == was {
+		t.Fatalf("nothing to change by hand in %s", path)
+	}
+	filestest.WriteFile(t, path, []byte(now))
 }
 
 // boundRepo is the promote book with go.errors.2 active and bound to
@@ -673,7 +689,7 @@ func recovered(t *testing.T, r *commandRoot, w whole, stage string) []string {
 		said := read.stdout + read.stderr
 		// a root put back before init or migrate holds no rulebook to read:
 		// the reader refuses (exit 5) saying so, and names no open run
-		noBook := read.code == 5 && strings.Contains(said, "no rulebook.yaml here") && !strings.Contains(said, "journal recover")
+		noBook := read.code == 5 && strings.Contains(said, "no rulebook.json here") && !strings.Contains(said, "journal recover")
 		// a root put back before validate --apply holds its lines written by
 		// hand again: the reader reads it and ends on findings (exit 1)
 		byHandStill := read.code == 1 && strings.Contains(said, "edited by hand")

@@ -22,8 +22,6 @@ func own(k Kind) string {
 		return "cells"
 	case RenderingManifest:
 		return "accepted"
-	case Trials:
-		return "trials"
 	}
 	return ""
 }

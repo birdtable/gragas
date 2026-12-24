@@ -10,15 +10,6 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// listedBundle is the bytes of the release's bundle: those the release's
-// check held to its walk, or else read again (listedFile).
-func listedBundle(tree port.Tree, got release.Fetched) ([]byte, error) {
-	if got.List.FormBytes != nil && release.Form(got.List) == BundlePath {
-		return got.List.FormBytes, nil
-	}
-	return listedFile(tree, got, BundlePath, "none of its rules can be read")
-}
-
 // listedFile is the bytes of the file at in the release, read again as the
 // release's own check reads each file, one plain file within MaxFile, once
 // they have the digest its list gives: a release that does not list it is
@@ -34,7 +25,7 @@ func listedFile(tree port.Tree, got release.Fetched, at, follows string) ([]byte
 		return nil, fmt.Errorf("read %s of the release: %w", at, err)
 	}
 	if digest.Hex(data) != want {
-		return nil, &release.Refused{Cause: release.FileChanged, Msg: at + " changed after the release was held to its fingerprint, and it is not read"}
+		return nil, sinceWalk(at, true, true)
 	}
 	return data, nil
 }

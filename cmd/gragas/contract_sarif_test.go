@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/exit"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
@@ -62,7 +63,7 @@ func TestContractValidateSARIFPlacesItsDocumentInTheProject(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			stores := runStores{plain: hoststore.New(contract.TableFiles(), nil)}
+			stores := runStores{plain: hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)}
 			code, out, diag := ranApart(t.Context(), t, cfg, at(tc.in), stores, "contract", "validate", tc.file, "--sarif")
 			if code != tc.code {
 				t.Fatalf("exit %d, want %d; stdout:\n%s\nstderr:\n%s", code, tc.code, out, diag)

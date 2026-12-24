@@ -38,11 +38,11 @@ func TestAnUpgradePlanListsTheConsumerActions(t *testing.T) {
 		log  string // of 1.4.0, "" for none
 		want []string
 	}{
-		"a rule of a skipped release": {logOf("2.0", "1.4.0", "1.3.0", "1.2.0", "1.0.0"), []string{actionOf("1.4.0"), actionOf("1.3.0")}},
-		"the lock's release is not in it": {logOf("2.0", "1.4.0", "1.0.0"), []string{
+		"a rule of a skipped release": {logOf("3.0", "1.4.0", "1.3.0", "1.2.0", "1.0.0"), []string{actionOf("1.4.0"), actionOf("1.3.0")}},
+		"the lock's release is not in it": {logOf("3.0", "1.4.0", "1.0.0"), []string{
 			"every entry of the changelog is shown: it names no release 1.2.0, the one the lock holds", actionOf("1.4.0"), actionOf("1.0.0"),
 		}},
-		"the release moved to is not in it": {logOf("2.0", "1.2.0", "1.0.0"), []string{
+		"the release moved to is not in it": {logOf("3.0", "1.2.0", "1.0.0"), []string{
 			"every entry of the changelog is shown: it names no release 1.4.0, the one the upgrade moves to", actionOf("1.2.0"), actionOf("1.0.0"),
 		}},
 		"the release ships none": {"", []string{"none is known: release 1.4.0 ships no changelog.json"}},
@@ -78,8 +78,8 @@ func TestAnUpgradeWhoseChangelogCannotBeReadEnds(t *testing.T) {
 		hint string
 	}{
 		"a newer contract": {logOf("99.0", "1.4.0", "1.2.0"), model.NotReady, "install a gragas that reads this release"},
-		"no changelog":     {"{}\n", model.Refused, "ask the maintainer of fixture-parent to mend release 1.4.0"},
-		"no JSON":          {"rules changed\n", model.Refused, "ask the maintainer of fixture-parent to mend release 1.4.0"},
+		"no changelog":     {"{}\n", model.Refused, "ask the maintainer of fixture-parent for release 1.4.0"},
+		"no JSON":          {"rules changed\n", model.Refused, "ask the maintainer of fixture-parent for release 1.4.0"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -87,7 +87,7 @@ func TestAnUpgradeWhoseChangelogCannotBeReadEnds(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if r == nil || r.Word() != c.word || !strings.Contains(r.Observed(), "changelog.json of release 1.4.0") || !strings.HasPrefix(r.Hint(), c.hint) {
+			if r == nil || r.Word() != c.word || !strings.Contains(r.Observed(), "release's changelog.json") || !strings.HasPrefix(r.Hint(), c.hint) {
 				t.Errorf("the upgrade ended %+v, want %s over the changelog, then %q", r, c.word, c.hint)
 			}
 		})
@@ -100,7 +100,7 @@ func TestAnUpgradeWhoseChangelogCannotBeReadEnds(t *testing.T) {
 // gave.
 func TestAnUpgradeWhoseChangelogChangesAfterItsCheckIsRefused(t *testing.T) {
 	t.Parallel()
-	u := upLogged(logOf("2.0", "1.4.0", "1.2.0"))
+	u := upLogged(logOf("3.0", "1.4.0", "1.2.0"))
 	w := upWorld(t, u)
 	p := w.Ports()
 	p.Tree = &swapped{Tree: p.Tree, at: coreapi.FolderChangelog}
@@ -108,7 +108,7 @@ func TestAnUpgradeWhoseChangelogChangesAfterItsCheckIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r == nil || r.Word() != model.Refused || !strings.Contains(r.Observed(), "changelog.json changed after the release was held to its fingerprint") || r.Hint() != "gragas upgrade" {
+	if r == nil || r.Word() != model.Refused || !strings.Contains(r.Observed(), "changelog.json changed after the release was held to its fingerprint") || !strings.HasSuffix(r.Hint(), "and run gragas upgrade again") {
 		t.Errorf("the upgrade ended %+v, want the changed changelog refused", r)
 	}
 }

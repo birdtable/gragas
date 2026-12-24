@@ -77,10 +77,10 @@ func TestThePluginTestGoldens(t *testing.T) {
 	standin := configtest.StandinWasm(t)
 	dir := t.TempDir()
 	files := map[string]string{
-		"plugins/standin/1.0.0/manifest.json":                         standinManifest + wasmLine(standin),
+		"plugins/standin/1.0.0/plugin.json":                           standinManifest + wasmLine(standin),
 		"plugins/standin/1.0.0/plugin.wasm":                           string(standin),
 		"plugins/standin/1.0.0/testdata/recordings/1.0.0/out.txt":     "raw output",
-		"plugins/lint-b/2.0.0/manifest.json":                          pluginManifest + strings.Replace(wasmLine([]byte(pluginWasm)), `"}`, `", "colour": "red"}`, 1),
+		"plugins/lint-b/2.0.0/plugin.json":                            pluginManifest + strings.Replace(wasmLine([]byte(pluginWasm)), `"}`, `", "colour": "red"}`, 1),
 		"plugins/lint-b/2.0.0/plugin.wasm":                            pluginWasm + "x",
 		"plugins/lint-b/2.0.0/testdata/cases/1-entries/request.json":  pluginRequest,
 		"plugins/lint-b/2.0.0/testdata/cases/1-entries/response.json": pluginResponse,

@@ -96,15 +96,16 @@ func releaseHalf(t *testing.T, w port.Ports, root model.Root, dir, grid string) 
 	const checker = "format: 3\nname: kept\ntool: golangci-lint\npublisher: alex\ntests: testdata\nlicence: Apache-2.0\n# kept for zorbquux\n"
 	const declared = "checkers/kept/checker.yaml"
 	writeIn(t, dir, "rules.jsonl", strings.Replace(readIn(t, dir, "rules.jsonl"), "Say how.", "Ask zorbquux.", 1))
+	writeIn(t, dir, declared, checker)
+	// read before the release's own files, which a rulebook's folder holds none of
+	rep, err := coreapi.LoadBook(t.Context(), w, root)
+	if err != nil || len(rep.Findings) != 0 {
+		t.Fatalf("load: %v %v", err, rep.Findings)
+	}
 	writeIn(t, dir, "proof.json", grid)
 	writeIn(t, dir, "health.json", health)
-	writeIn(t, dir, declared, checker)
 	list := filepath.Join(t.TempDir(), "names")
 	if err := os.WriteFile(list, []byte("zorbquux\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	rep, err := coreapi.LoadBook(t.Context(), w, root)
-	if err != nil {
 		t.Fatal(err)
 	}
 	listed := digestsOf(t, dir)
@@ -151,10 +152,10 @@ func releaseHalf(t *testing.T, w port.Ports, root model.Root, dir, grid string) 
 		t.Errorf("an unlisted grid: %q, %v; want it refused by name", out, err)
 	}
 	// A table the list does not name would be loaded with the others.
-	if out, err := rows("bindings.jsonl"); err == nil || out != "" || !strings.Contains(err.Error(), "bindings.jsonl") {
+	if out, err := rows(ruleRows); err == nil || out != "" || !strings.Contains(err.Error(), ruleRows) {
 		t.Errorf("an unlisted table: %q, %v; want it refused by name", out, err)
 	}
-	for _, at := range []string{"proof.json", "health.json", "rules.jsonl"} {
+	for _, at := range []string{"proof.json", "health.json", ruleRows} {
 		was := readIn(t, dir, at)
 		writeIn(t, dir, at, was+"\n")
 		if out, err := rows(); err == nil || out != "" || !strings.Contains(err.Error(), at) || strings.Contains(err.Error(), "zorbquux") {

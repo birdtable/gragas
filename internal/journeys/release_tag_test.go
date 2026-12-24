@@ -125,7 +125,7 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	r := run(t, book, env, "release", "--releases", out, "--package", filepath.Join(dir, "owner", "rulebook.pkg"), "--apply")
+	r := run(t, book, env, "release", "--releases", out, "--checkers", t.TempDir(), "--package", filepath.Join(dir, "owner", "rulebook.pkg"), "--apply")
 	ends(t, "release --apply", r, 0, "done")
 	written, err := os.ReadDir(out)
 	if err != nil || len(written) != 1 {
@@ -133,13 +133,11 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	}
 	folder := filepath.Join(out, written[0].Name())
 	files := folderFiles(t, folder)
-	var bundle struct {
-		Identity struct{ Name, Version string }
+	var named struct{ Name, Version string }
+	if err := json.Unmarshal([]byte(files["rulebook.json"]), &named); err != nil || named.Name == "" {
+		t.Fatalf("the release's rulebook.json names no release: %v", err)
 	}
-	if err := json.Unmarshal([]byte(files["bundle.json"]), &bundle); err != nil || bundle.Identity.Name == "" {
-		t.Fatalf("the release's bundle.json names no release: %v", err)
-	}
-	name, version, tag := bundle.Identity.Name, bundle.Identity.Version, "v"+bundle.Identity.Version
+	name, version, tag := named.Name, named.Version, "v"+named.Version
 	fingerprint := fingerprintOf(t, files)
 
 	refs, head, status := repoState(t, book, env)

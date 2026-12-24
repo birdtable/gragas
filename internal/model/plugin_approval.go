@@ -59,7 +59,10 @@ type PluginApproval struct {
 	Preset string `json:"preset"`
 	// PresetMore are the further preset files, in the manifest's order: the
 	// approval covers each of them as it covers Preset.
-	PresetMore  []string `json:"preset_more,omitempty"`
+	PresetMore []string `json:"preset_more,omitempty"`
+	// Reads is what the manifest's config lets gragas open in the project, a
+	// line each; the grants' digest covers it.
+	Reads       []string `json:"reads,omitempty"`
 	ResolveFrom string   `json:"resolve_from"`
 	Install     []string `json:"install"`
 	// Harness is set for a harness plugin alone, which has no tool, grant,

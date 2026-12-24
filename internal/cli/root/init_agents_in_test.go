@@ -69,7 +69,7 @@ func agentStore(t *testing.T) porttest.StoreSeed {
 func seedPlugin(j *journalProcess, manifest, module []byte) model.Digest {
 	// the bundle's digest is over each file's path, length and sum, in path order
 	var listed strings.Builder
-	for _, f := range []model.File{{Path: "manifest.json", Data: manifest}, {Path: "plugin.wasm", Data: module}} {
+	for _, f := range []model.File{{Path: "plugin.json", Data: manifest}, {Path: "plugin.wasm", Data: module}} {
 		fmt.Fprintf(&listed, "%d:%s%d:%s\n", len(f.Path), f.Path, len(f.Data), digest.Hex(f.Data))
 	}
 	sum := model.Digest(digest.Prefixed([]byte(listed.String())))
@@ -98,13 +98,13 @@ func seedAgentAssets(t *testing.T, w *porttest.World) {
 	for _, q := range queries {
 		assets["queries/"+q.Name()] = readFile(t, path.Join("../../host/assets/queries", q.Name()))
 	}
-	const schemas = "../../host/assets/contract/schema/v2"
+	const schemas = "../../host/assets/contract/schema/v3"
 	entries, err := os.ReadDir(schemas)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		assets["contract/schema/v2/"+e.Name()] = readFile(t, path.Join(schemas, e.Name()))
+		assets["contract/schema/v3/"+e.Name()] = readFile(t, path.Join(schemas, e.Name()))
 	}
 	w.SeedAssets(assets)
 }
@@ -126,7 +126,7 @@ func withHarnessOf(t *testing.T, made func(module []byte) []byte, more map[strin
 // its lock lists.
 func withHarnessOver(t *testing.T, made func(module []byte) []byte, pairs, more map[string]string, args ...string) *journalProcess {
 	t.Helper()
-	release := map[string]string{"rules.jsonl": storedRule, "history.jsonl": "", "rulebook.jsonl": "{}\n"}
+	release := map[string]string{storedAt: storedRule, "history.jsonl": ""}
 	maps.Copy(release, pairs)
 	listed := make([]string, 0, len(pairs))
 	for _, name := range slices.Sorted(maps.Keys(pairs)) {
@@ -140,7 +140,7 @@ func withHarnessOver(t *testing.T, made func(module []byte) []byte, pairs, more 
 	w.SeedApproval(model.Approval{Digest: sum, Ref: "helper@1.0.0"})
 	seedAgentAssets(t, w)
 	w.SeedStore(agentStore(t))
-	lock := `{"commit":"","files":[` + strings.Join(listed, ",") + `],"fingerprint":"` + hash + `","format":1,"plugins":[{"digest":"` + digest.Prefixed(module) +
+	lock := `{"commit":"","files":[` + strings.Join(listed, ",") + `],"fingerprint":"` + hash + `","format":1,"plugins":[{"digest":"` + string(sum) +
 		`","name":"helper","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.0.0"}` + "\n"
 	given := j.p.Args
 	j.p.Args = []string{"fetch", "--apply"}
@@ -182,6 +182,10 @@ func TestInitOptsAPinnedProjectIn(t *testing.T) {
 	if got := j.file(agentLockPath); !strings.Contains(got, `"path":".helper/RULES.md","plugin":"helper"`) {
 		t.Errorf("the lock: %s", got)
 	}
+	bundle := seedPlugin(j, harnessManifest([]byte("harness module")), []byte("harness module"))
+	if got := j.file(agentLockPath); !strings.Contains(got, `"plugins":[{"digest":"`+string(bundle)+`"`) {
+		t.Errorf("the lock does not hold the bundle's digest %s: %s", bundle, got)
+	}
 	if got := j.file(agentHistoryPath); strings.Count(got, "plugin:helper@1.0.0") != 1 {
 		t.Errorf("the history: %q", got)
 	}
@@ -194,7 +198,7 @@ func TestInitOptsAPinnedProjectIn(t *testing.T) {
 // Risk: a person set up by init who is never told one of the lines.
 func TestInitPrintsTheCommitLineAndTheBeforeEditLine(t *testing.T) {
 	t.Parallel()
-	release := map[string]string{"rules.jsonl": storedRule, "history.jsonl": "", "rulebook.jsonl": "{}\n"}
+	release := map[string]string{storedAt: storedRule, "history.jsonl": ""}
 	_, hash := releasedInit(t, release)
 	j, _ := releasedInit(t, release, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0",
 		"--content-hash", hash, "--parts", "base", "--apply")
@@ -333,8 +337,8 @@ func nextRelease(t *testing.T, j *journalProcess) {
 	t.Helper()
 	w := j.sc.out
 	w.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{
-		"bundle.json": strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t)),
-		"rules.jsonl": storedRule, "history.jsonl": "", "rulebook.jsonl": "{}\n",
+		rulebookFile: releaseFile(strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t))),
+		storedAt:     storedRule, "history.jsonl": "",
 	})
 	seed := agentStore(t)
 	for q, rows := range seed.Selects {

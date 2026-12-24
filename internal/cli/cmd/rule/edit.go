@@ -14,9 +14,9 @@ func editCmd(s kit.Session) *cobra.Command {
 		Use:   "edit <id>",
 		Short: "Change a rule's statement, strength, owner or dates",
 		Long: `Change the words of a rule, how firmly it binds, who answers for it,
-or the day it is to be reviewed by or held by. Its line in rules.jsonl,
-or for the owner its line in rule_tags.jsonl, is rewritten where it is
-and every other line stays as it is; one entry of history.jsonl records
+or the day it is to be reviewed by or held by. Its line is
+rewritten where it is, the owner among its tags, and every other line
+stays as it is; one entry of history.jsonl records
 the change. An empty --rule-owner, --review-by or --zero-by takes it away.
 The owner is a tag owner.<name> that tags.jsonl already holds. The
 status has commands of its own.

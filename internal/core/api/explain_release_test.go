@@ -2,8 +2,6 @@ package coreapi_test
 
 import (
 	"encoding/json"
-	"maps"
-	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -13,11 +11,8 @@ import (
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
-	"github.com/birdtable/gragas/internal/port"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestABundleBookSaysWhatTheYAMLBookSaysOfWhatExplainReads: the book a
@@ -101,38 +96,6 @@ func kindSlugs(b model.Book) (out []string) {
 	}
 	slices.Sort(out)
 	return out
-}
-
-// releasePin is a project pinned to a release whose copy was fetched into
-// the releases cache: the fixture bundle, edited by edit, with each file of more, and no rule file at all.
-func releasePin(t *testing.T, edit func(*mc.BundleDocument), more map[string]string) (*porttest.World, project.Loaded, coreapi.ProjectAsk) {
-	t.Helper()
-	doc := fixtureBundleDoc(t)
-	edit(&doc)
-	data, err := contract.Encode(contract.Bundle, doc)
-	if err != nil {
-		t.Fatalf("Encode the bundle: %v", err)
-	}
-	tag := map[string]string{coreapi.BundlePath: string(data)}
-	maps.Copy(tag, more)
-	hash := porttest.TreeSum(tag)
-	w := porttest.NewWorld(t)
-	w.SeedSchemas("v2/document-bundle.schema.json", "v3/identity.schema.json")
-	assets := map[string]string{}
-	for name, body := range filesBelow(t, bundleSchemas) {
-		assets[path.Join(contract.SchemaDir, "v2", name)] = body
-	}
-	w.SeedAssets(assets)
-	w.Seed(releasesCache, nil)
-	w.SeedRelease(parentSource, parentTag, tag)
-	got, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: hash}, nil)
-	if err != nil {
-		t.Fatalf("Fetch the release: %v", err)
-	}
-	root := w.Seed("/proj", map[string]string{})
-	l := project.Loaded{Root: root, Rulebook: got.Root, PinPath: ".gragas/pin.json",
-		Pin: model.Pin{Rulebook: "example", Source: parentSource, Version: "0.9.0", ContentHash: hash, Format: 1}}
-	return w, l, coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}
 }
 
 // TestAReleasePinsBookIsReadFromItsBundleAlone: a project pinned to a release

@@ -18,7 +18,7 @@ const (
 	placedAt   = ".gragas/presets/standin/standin.conf"
 	placedText = "the release's own lines\n"
 	places     = `"delivery": "place", "extends": false, "place": ["standin.conf"], "setting": {"file": "standin.conf", "argv": ["--config", "{file}"]}`
-	extending  = `"delivery": "none", "extends": true, "place": ["other.conf"]`
+	extending  = `"delivery": "none", "extends": true, "place": ["other.conf"], "setting": {"file": "other.conf", "argv": ["--config", "{file}"]}`
 )
 
 // shipsPlugin adds the plugin of tool as a built release ships it: its
@@ -35,7 +35,7 @@ func shipsPlugin(t *testing.T, tree map[string]string, tool, wiring string, repl
 		}
 		man = strings.Replace(man, replace[i], replace[i+1], 1)
 	}
-	tree["plugins/"+tool+"/1.0.0/manifest.json"], tree["plugins/"+tool+"/1.0.0/plugin.wasm"] = man, mod
+	tree["plugins/"+tool+"/1.0.0/plugin.json"], tree["plugins/"+tool+"/1.0.0/plugin.wasm"] = man, mod
 }
 
 // placingRelease is a release with one tool that places a file and one that

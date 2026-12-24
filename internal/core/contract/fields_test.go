@@ -112,7 +112,7 @@ func TestAnEntityWinsOverADocumentOfTheSameName(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, hasEntity := files[SchemaDir+"/v2/entity-"+name+".schema.json"]; hasEntity && got.Schema != "entity-"+name {
+		if _, hasEntity := files[SchemaDir+"/v3/entity-"+name+".schema.json"]; hasEntity && got.Schema != "entity-"+name {
 			t.Errorf("%s read %s, want the entity", name, got.Schema)
 		}
 	}

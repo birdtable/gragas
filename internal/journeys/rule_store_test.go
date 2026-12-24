@@ -1,11 +1,13 @@
 package journeys
 
 import (
+	"encoding/json"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -75,7 +77,7 @@ func fixedClockRun(t *testing.T, dir, cols string, args ...string) result {
 
 // TestRuleNewThenValidateIsCleanAndOnlyApplyWrites: in a rulebook init made,
 // rule new without --apply shows its plan and writes nothing, and with --apply
-// it adds one line to rules.jsonl and one entry to history.jsonl, after which
+// it adds the concern's rule file with its line and one entry to history.jsonl, after which
 // validate still ends done with no finding (its count of rules is not the store's yet).
 // Risk: the editor writes a line the store refuses, or writes without --apply.
 func TestRuleNewThenValidateIsCleanAndOnlyApplyWrites(t *testing.T) {
@@ -96,8 +98,8 @@ func TestRuleNewThenValidateIsCleanAndOnlyApplyWrites(t *testing.T) {
 		t.Fatalf("rule new --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	changed := changedFiles(before, readTree(t, dir))
-	if !slices.Equal(changed, []string{"history.jsonl", "rules.jsonl"}) {
-		t.Fatalf("rule new --apply changed %v, want history.jsonl and rules.jsonl", changed)
+	if !slices.Equal(changed, []string{"core/go/rules/errors.jsonl", "history.jsonl"}) {
+		t.Fatalf("rule new --apply changed %v, want the concern's rule file and history.jsonl", changed)
 	}
 	if v := validateRun(t, dir, "80"); v.code != 0 || !strings.Contains(v.stdout, "0 findings") {
 		t.Fatalf("validate: exit %d\n%s%s", v.code, v.stdout, v.stderr)
@@ -198,13 +200,12 @@ func TestTheRulePromoteAndDemoteGoldens(t *testing.T) {
 		t.Fatalf("rule new --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	for name, row := range map[string]string{
-		"sources.jsonl":       `{"source_id":"go-blog","kind":"standard","title":"The Go blog","locator":"https://go.dev/blog","verified":"2026-11-02"}`,
-		"rule_sources.jsonl":  `{"rule_id":"go.errors.1","n":1,"source_id":"go-blog","backs":"statement"}`,
-		"example_pairs.jsonl": `{"rule_id":"go.errors.1","number":1,"target":"source"}`,
-		"decisions.jsonl":     `{"decision_id":"wrap","title":"Wrap","text":"Wrap errors.","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"sam","decided_on":"2026-11-02"}`,
+		"sources.jsonl":   `{"source_id":"go-blog","kind":"standard","title":"The Go blog","locator":"https://go.dev/blog","verified":"2026-11-02"}`,
+		"decisions.jsonl": `{"decision_id":"wrap","title":"Wrap","text":"Wrap errors.","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"sam","decided_on":"2026-11-02"}`,
 	} {
 		filestest.WriteFile(t, filepath.Join(dir, name), []byte(row+"\n"))
 	}
+	backAndPair(t, dir, "go.errors.1", "go-blog")
 	for _, tc := range []struct {
 		name string
 		args []string
@@ -235,7 +236,7 @@ func TestValidateNamesTheFileAndLineOfASecondRowOfOneKey(t *testing.T) {
 	if r := ruleRun(t, dir, "new", "--concern", "go.errors", "--statement", "Wrap errors.", "--strength", "must", "--apply"); r.code != 0 {
 		t.Fatalf("rule new --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	rules := filepath.Join(dir, "rules.jsonl")
+	rules := filepath.Join(dir, "core", "go", "rules", "errors.jsonl")
 	line, err := os.ReadFile(rules)
 	if err != nil {
 		t.Fatal(err)
@@ -245,7 +246,39 @@ func TestValidateNamesTheFileAndLineOfASecondRowOfOneKey(t *testing.T) {
 	}
 	v := validateRun(t, dir, "200")
 	out := v.stdout + v.stderr
-	if v.code == 0 || !strings.Contains(out, "rules.jsonl") || !strings.Contains(out, "line 2") {
-		t.Errorf("validate: exit %d\n%s%s\nwant it red, naming rules.jsonl and line 2", v.code, v.stdout, v.stderr)
+	if v.code == 0 || !strings.Contains(out, "core/go/rules/errors.jsonl") || !strings.Contains(out, "line 2") {
+		t.Errorf("validate: exit %d\n%s%s\nwant it red, naming the rule file and line 2", v.code, v.stdout, v.stderr)
 	}
+}
+
+// backAndPair writes on the line of the rule that the source backs its
+// statement and that an example pair shows it.
+func backAndPair(t *testing.T, dir, rule, source string) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(dir, "*", "*", "rules", "*.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		lines := strings.Split(read(t, filepath.Dir(file), filepath.Base(file)), "\n")
+		for i, line := range lines {
+			if !strings.Contains(line, strconv.Quote(rule)) {
+				continue
+			}
+			row := map[string]any{}
+			if err := json.Unmarshal([]byte(line), &row); err != nil {
+				t.Fatal(err)
+			}
+			row["sources"] = []map[string]any{{"ref": source, "backs": "statement"}}
+			row["pairs"] = []map[string]any{{"number": 1, "target": "source"}}
+			out, err := json.Marshal(row)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines[i] = string(out)
+			filestest.WriteFile(t, file, []byte(strings.Join(lines, "\n")))
+			return
+		}
+	}
+	t.Fatalf("no rule file holds %s", rule)
 }

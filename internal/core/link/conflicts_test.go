@@ -67,8 +67,10 @@ func TestConflictsNamesWhatTheBindingsDifferIn(t *testing.T) {
 		{"value", cfEntry("k", 1, model.SeverityError), cfEntry("k", 2, model.SeverityError), []string{"value"}},
 		{"options", with(cfEntry("k", 1, model.SeverityError), map[string]any{"n": 1}), with(cfEntry("k", 1, model.SeverityError), map[string]any{"n": 2}), []string{"options"}},
 		{"severity", cfEntry("k", 1, model.SeverityError), cfEntry("k", 1, model.SeverityWarning), []string{"severity"}},
-		{"all three", with(cfEntry("k", 1, model.SeverityError), map[string]any{"n": 1}), cfEntry("k", 2, model.SeverityInfo), []string{"value", "options", "severity"}},
+		{"all three", with(cfEntry("k", 1, model.SeverityError), map[string]any{"n": 1}), with(cfEntry("k", 2, model.SeverityInfo), map[string]any{"n": 2}), []string{"value", "options", "severity"}},
 		{"none", with(cfEntry("k", 1, model.SeverityError), map[string]any{"n": 1}), with(cfEntry("k", 1, model.SeverityError), map[string]any{"n": 1}), nil},
+		{"two names under one key join", with(cfEntry("k", 1, model.SeverityError), map[string]any{"r": map[string]any{"n": 1}}), with(cfEntry("k", 1, model.SeverityError), map[string]any{"r": map[string]any{"m": 2}}), nil},
+		{"two keys", with(cfEntry("k", 1, model.SeverityError), map[string]any{"n": 1}), with(cfEntry("k", 1, model.SeverityError), map[string]any{"m": 2}), []string{"options"}},
 		{"an absent option is an empty one", cfEntry("k", 1, model.SeverityError), with(cfEntry("k", 1, model.SeverityError), map[string]any{}), nil},
 	}
 	for _, c := range cases {
@@ -200,6 +202,12 @@ func TestAChildsTighterBindingWinsAcrossAChainAndALooserOneConflicts(t *testing.
 	kept.Options = map[string]any{"checkLoops": true}
 	if got := link.Conflicts(build(held, kept), scale); len(got) != 0 {
 		t.Errorf("a stricter severity with the same options reported %+v, want none", got)
+	}
+	// Options that would join: a tightening still leaves them as they are.
+	added := kept
+	added.Options = map[string]any{"checkLoops": true, "allow": "x"}
+	if got := link.Conflicts(build(held, added), scale); len(got) != 1 {
+		t.Errorf("a stricter severity with an option added reported %+v, want the conflict", got)
 	}
 }
 

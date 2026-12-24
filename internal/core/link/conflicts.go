@@ -13,7 +13,7 @@ import (
 // and the bindings a tighter one replaces.
 //
 // A conflict is a tool entry that two or more bindings name with different
-// values, options or severity, in the order the entries first appear in the
+// values or severity, or with options that do not join (JoinOptions), in the order the entries first appear in the
 // rules. A preset holds one entry of a key, so the bindings of a key are one
 // entry whatever target each names; only a tool the identity lists in
 // hand_written_presets, whose owners write its settings themselves, is judged
@@ -21,8 +21,9 @@ import (
 // with the same value held by two rules is the many-to-many case and is not a
 // conflict. Values are compared through the rank op of the plugin that serves
 // the tool, so two spellings it reads as one value,
-// off among them, are the same value; options by their members; severity as
-// the engine's.
+// off among them, are the same value; options by their members, joined where no
+// key has two values, but never a trial rule's into an active rule's; severity
+// as the engine's.
 //
 // Only the bindings of rules that hold, status active or trial, at rung 0 to 5
 // are compared: a proposed or retired rule holds no entry, and a rung-6
@@ -145,7 +146,11 @@ func conflictOf(book model.Book, hs []held, r Rank) (model.Conflict, bool) {
 	first := hs[0].b
 	c := model.Conflict{Entry: model.EntryRef{Tool: first.Tool, Target: first.Target, Key: first.Key}}
 	for _, aspect := range []string{model.DiffValue, model.DiffOptions, model.DiffSeverity} {
-		if aspectDiffers(r, aspect, hs, held.binding) {
+		differs := aspect != model.DiffOptions && aspectDiffers(r, aspect, hs, held.binding)
+		if aspect == model.DiffOptions {
+			differs = optionsDiffer(hs) || childChangesOptions(r, hs)
+		}
+		if differs {
 			c.Differs = append(c.Differs, aspect)
 		}
 	}
@@ -163,7 +168,7 @@ func conflictOf(book model.Book, hs []held, r Rank) (model.Conflict, bool) {
 	stands := standing(hs, c.Winner, r)
 	for _, h := range hs {
 		s := model.ConflictSide{
-			Ref: h.ref(), Ships: len(stands) > 0 && sameStatement(r, stands[0], h),
+			Ref: h.ref(), Ships: len(stands) > 0 && sameVerdict(r, stands[0], h) && addsNothing(stands, h),
 			Rule: h.rule.ID, Value: h.b.Value, Options: h.b.Options, Severity: h.b.Severity,
 		}
 		if h.b.Target != first.Target {
@@ -172,6 +177,17 @@ func conflictOf(book model.Book, hs []held, r Rank) (model.Conflict, bool) {
 		c.Sides = append(c.Sides, s)
 	}
 	return c, true
+}
+
+// childChangesOptions is whether a binding that tightens another rule's at its
+// target holds other options than it: a tightening leaves them as they are
+// (S70), so theirs are never joined.
+func childChangesOptions(r Rank, hs []held) bool {
+	return slices.ContainsFunc(hs, func(c held) bool {
+		return slices.ContainsFunc(hs, func(p held) bool {
+			return p.rule.ID == c.b.Tightens && p.b.Target == c.b.Target && !sameAspect(r, model.DiffOptions, p.b, c.b)
+		})
+	})
 }
 
 // childAddsOwner is whether a binding of the entry gives an owner the binding
@@ -206,13 +222,13 @@ func having(hs []held, is func(held) bool) []held {
 
 // agree is whether the bindings all state the entry alike.
 func agree(r Rank, hs []held) bool {
-	return !slices.ContainsFunc(hs, func(h held) bool { return !sameStatement(r, hs[0], h) })
+	_, ok := joinOf(hs)
+	return ok && !slices.ContainsFunc(hs, func(h held) bool { return !sameVerdict(r, hs[0], h) })
 }
 
-// sameStatement is whether the bindings are the same in value, options and
-// severity.
-func sameStatement(r Rank, a, b held) bool {
-	return sameAspect(r, model.DiffValue, a.b, b.b) && sameAspect(r, model.DiffOptions, a.b, b.b) && sameAspect(r, model.DiffSeverity, a.b, b.b)
+// sameVerdict is whether the bindings are the same in value and severity.
+func sameVerdict(r Rank, a, b held) bool {
+	return sameAspect(r, model.DiffValue, a.b, b.b) && sameAspect(r, model.DiffSeverity, a.b, b.b)
 }
 
 // aspectDiffers says whether any two of the bindings differ in the aspect.

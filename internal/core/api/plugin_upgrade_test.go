@@ -26,7 +26,7 @@ const (
 func upBundle(version, grants string) map[string]string {
 	mod := "\x00asm\x01\x00\x00\x00standin"
 	man := "{\"contract\": 3, \"needs\": [], \"kind\": \"tool\", \"name\": \"standin\", \"version\": \"" + version + "\", \"tool\": \"standin\", \"tool_versions\": \">=1.0.0 <2.0.0\", \"targets\": [\"source\"], \"provides\": [\"entries\"], \"delivery\": \"none\", \"extends\": false, \"warning\": false, " + "\"programs\": [" + grants + "], \"wasm\": \"" + string(digest.Prefixed([]byte(mod))) + "\"}\n"
-	return map[string]string{"plugin.wasm": mod, "manifest.json": man}
+	return map[string]string{"plugin.wasm": mod, "plugin.json": man}
 }
 
 // upSource seeds the folder at as a source holding each version's bundle,
@@ -142,9 +142,9 @@ func TestPluginUpgradeShowsTheGrantsWritesTheNewAndRemovesTheOld(t *testing.T) {
 		"to standin@1.1.0: sha256:",
 		"grant standin changed: its version is asked with version (was --version)",
 		"grant standin-lint added: its version is asked with version",
-		"file:plugins/standin/1.1.0/manifest.json: added",
+		"file:plugins/standin/1.1.0/plugin.json: added",
 		"plugin:standin@1.0.0: lock entry removed",
-		"file:plugins/standin/1.0.0/manifest.json: removed",
+		"file:plugins/standin/1.0.0/plugin.json: removed",
 		"this approves nothing: standin@1.1.0 is installed and not approved by this upgrade",
 	} {
 		if !strings.Contains(plan, want) {
@@ -154,12 +154,12 @@ func TestPluginUpgradeShowsTheGrantsWritesTheNewAndRemovesTheOld(t *testing.T) {
 	if out := c.Apply(ctx, ""); out.Word != model.Done || out.Nothing {
 		t.Fatalf("apply ended %q, nothing %v (%v)", out.Word, out.Nothing, out.Cause)
 	}
-	for _, p := range []string{"plugins/standin/1.0.0/manifest.json", "plugins/standin/1.0.0/plugin.wasm"} {
+	for _, p := range []string{"plugins/standin/1.0.0/plugin.json", "plugins/standin/1.0.0/plugin.wasm"} {
 		if read(t, w, root, p) != "" {
 			t.Errorf("%s is still there", p)
 		}
 	}
-	if read(t, w, root, "plugins/standin/1.1.0/manifest.json") == "" {
+	if read(t, w, root, "plugins/standin/1.1.0/plugin.json") == "" {
 		t.Error("the new manifest was not written")
 	}
 	entries, err := pluginbundle.DecodePluginLock([]byte(read(t, w, root, pluginbundle.PluginLockPath)))
@@ -203,7 +203,7 @@ func TestPluginUpgradeTakesTheNewestVersionFolderByVersionNotByBytes(t *testing.
 	upSource(w, "/work/src", held)
 	// a seed replaces the root: the source again, with notes beside the
 	// versions
-	files := map[string]string{"standin/notes/manifest.json": "not a version\n"}
+	files := map[string]string{"standin/notes/plugin.json": "not a version\n"}
 	for _, v := range versions {
 		for p, data := range upBundle(v, grantsOld) {
 			files["standin/"+v+"/"+p] = data
@@ -246,7 +246,7 @@ func TestPluginUpgradeLeavesTheOtherVersionsTheLockNames(t *testing.T) {
 	if out := c.Apply(ctx, ""); out.Word != model.Done {
 		t.Fatalf("apply ended %q (%v)", out.Word, out.Cause)
 	}
-	if read(t, w, root, "plugins/standin/0.9.0/manifest.json") == "" || read(t, w, root, "plugins/standin/1.0.0/manifest.json") != "" {
+	if read(t, w, root, "plugins/standin/0.9.0/plugin.json") == "" || read(t, w, root, "plugins/standin/1.0.0/plugin.json") != "" {
 		t.Error("0.9.0 is gone or 1.0.0 is still there")
 	}
 	lock := read(t, w, root, pluginbundle.PluginLockPath)
@@ -323,9 +323,9 @@ func TestPluginUpgradeRefusalsSayTheLineToType(t *testing.T) {
 	installUp(t, w, first, "/work/src", "1.0.0")
 	changed := upBundle("1.0.0", grantsNew)
 	tampered := w.Seed("/work/tampered", map[string]string{
-		pluginbundle.PluginLockPath:           read(t, w, first, pluginbundle.PluginLockPath),
-		"plugins/standin/1.0.0/plugin.wasm":   changed["plugin.wasm"],
-		"plugins/standin/1.0.0/manifest.json": changed["manifest.json"],
+		pluginbundle.PluginLockPath:         read(t, w, first, pluginbundle.PluginLockPath),
+		"plugins/standin/1.0.0/plugin.wasm": changed["plugin.wasm"],
+		"plugins/standin/1.0.0/plugin.json": changed["plugin.json"],
 	})
 	if r := refusal(tampered, "/work/src", "standin"); r.Word() != model.Refused || r.Hint() != "gragas plugin list" || !strings.Contains(r.Observed(), "not what the lock pins") || strings.Contains(r.Observed(), "grant standin") {
 		t.Errorf("not pinned: %q, %q, next %q", r.Word(), r.Observed(), r.Hint())
@@ -342,7 +342,7 @@ func TestPluginUpgradeRefusalsSayTheLineToType(t *testing.T) {
 // before its programs.
 func upBundleWith(version, grants, more string) map[string]string {
 	b := upBundle(version, grants)
-	b["manifest.json"] = strings.Replace(b["manifest.json"], `"programs":`, more+`"programs":`, 1)
+	b["plugin.json"] = strings.Replace(b["plugin.json"], `"programs":`, more+`"programs":`, 1)
 	return b
 }
 

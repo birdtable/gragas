@@ -13,18 +13,23 @@ import (
 	porttesting "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// stepRule is one rule of the tables with the given strength and status.
+// stepSources and stepPairs are what a step needs of a rule's line.
+const (
+	stepSources = `,"sources":[{"ref":"go-blog"}]`
+	stepPairs   = `,"pairs":[{"number":1}]`
+)
+
+// stepRule is one rule's line with the given strength and status, a source and
+// a pair.
 func stepRule(strength model.Strength, status model.Status) string {
-	return `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.style.1","statement":"Wrap errors.","status":"` + string(status) + `","strength":"` + string(strength) + `"}` + "\n"
+	return `{"id":"go.style.1","statement":"Wrap errors.","strength":"` + string(strength) + `","status":"` + string(status) + `","origin":"authored","tags":["go","lang"]` + stepSources + stepPairs + "}\n"
 }
 
-// stepBook is a rulebook with one rule that holds what a step needs.
+// stepBook is a rulebook with one rule, and the decision a step stands on.
 func stepBook(rule string) map[string]string {
 	return map[string]string{
-		"history.jsonl": "", "rulebook.jsonl": `{"trial_releases":2}` + "\n", "rules.jsonl": rule,
-		"rule_sources.jsonl":  `{"rule_id":"go.style.1","source_id":"go-blog"}` + "\n",
-		"example_pairs.jsonl": `{"rule_id":"go.style.1","number":1}` + "\n",
-		"decisions.jsonl":     `{"decision_id":"wrap"}` + "\n",
+		"history.jsonl": "", "rulebook.json": `{"trial_releases":2}` + "\n", rulesAt: rule,
+		"decisions.jsonl": `{"decision_id":"wrap"}` + "\n",
 	}
 }
 
@@ -64,8 +69,7 @@ func TestAPromoteNamesWhatTheRuleLacks(t *testing.T) {
 			t.Parallel()
 			files := stepBook(stepRule(model.Must, model.Proposed))
 			if tc.drop == "both" {
-				delete(files, "rule_sources.jsonl")
-				delete(files, "example_pairs.jsonl")
+				files[rulesAt] = strings.Replace(files[rulesAt], stepSources+stepPairs, "", 1)
 			}
 			_, p, root := stepWorld(t, files, nil)
 			_, err := coreapi.PlanRulePromote(context.Background(), p, model.ChangeAsk{Root: root}, "me", barred, model.PromoteStoredRule{ID: "go.style.1", Decision: tc.decision})
@@ -81,7 +85,7 @@ func TestAPromoteNamesWhatTheRuleLacks(t *testing.T) {
 	t.Run("a may with no binding", func(t *testing.T) {
 		t.Parallel()
 		files := stepBook(stepRule(model.May, model.Proposed))
-		delete(files, "example_pairs.jsonl")
+		files[rulesAt] = strings.Replace(files[rulesAt], stepPairs, "", 1)
 		_, p, root := stepWorld(t, files, nil)
 		plan, err := promote(t, p, root)
 		if err != nil || plan.Rule.Status != model.Active || plan.Entry.Decision != "wrap" {
@@ -104,7 +108,7 @@ func TestATrialEndsOnlyAfterAReleaseThatHoldsIt(t *testing.T) {
 		t.Fatalf("the first step leaves %q", plan.Rule.Status)
 	}
 	trial, _ := w.File(root, "history.jsonl")
-	rules, _ := w.File(root, "rules.jsonl")
+	rules, _ := w.File(root, rulesAt)
 
 	for name, tc := range map[string]struct {
 		tags     map[string]porttesting.Rev

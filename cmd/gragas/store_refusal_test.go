@@ -13,11 +13,14 @@ import (
 func TestAStoreRefusalIsSaidOnOneLine(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
+	// The rule holds all a promotion needs, so that both commands reach the
+	// load, and the tag lacks columns the store needs.
 	for name, row := range map[string]string{
 		"sources.jsonl":       `{"source_id":"s1","kind":"own-decision","title":"t","locator":"decision:d1"}`,
 		"rule_sources.jsonl":  `{"rule_id":"base.general.1","source_id":"s1","backs":"statement","n":1}`,
-		"decisions.jsonl":     `{"decision_id":"d1","title":"t","text":"x","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"me","decided_on":"2026-12-01"}`,
-		"example_pairs.jsonl": `{"number":1,"rule_id":"base.general.1"}`,
+		"example_pairs.jsonl": `{"rule_id":"base.general.1","number":1,"target":"go"}`,
+		"decisions.jsonl":     `{"decision_id":"d1","text":"x","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"me","decided_on":"2026-12-01"}`,
+		"tags.jsonl":          `{"tag_id":"t1"}`,
 	} {
 		writeIn(t, dir, name, row+"\n")
 	}

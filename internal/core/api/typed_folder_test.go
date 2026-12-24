@@ -217,7 +217,7 @@ func TestAReleasesFileThatIsNotPlainIsSaidForAnyFolder(t *testing.T) {
 		for _, typed := range []string{"/out/1.0.0", "someone:made-up@host.example/r"} {
 			w, root := recordWorld(t, func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil })
 			p := w.Ports()
-			p.Tree = typedAs{Tree: unplain{p.Tree, err}, typed: typed, at: w.Seed("/folder", map[string]string{"rulebook.jsonl": "{}\n"})}
+			p.Tree = typedAs{Tree: unplain{p.Tree, err}, typed: typed, at: w.Seed("/folder", map[string]string{"rulebook.json": "{}\n"})}
 			_, got := coreapi.PlanReleaseTag(t.Context(), p, coreapi.TagAsk{Root: root, Folder: typed})
 			r, ok, _ := coreapi.RefusalOf(got)
 			if !ok {

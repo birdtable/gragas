@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/go-sql/ddl"
@@ -68,13 +69,26 @@ func runAll(ctx context.Context, db *sql.DB, what string, stmts []string) (err e
 	}()
 	for _, s := range stmts {
 		if _, err := tx.ExecContext(ctx, s); err != nil {
-			return fmt.Errorf("store: %s: %w", what, err)
+			return fmt.Errorf("store: %s: %w", what, refusedRow(s, err))
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("store: %s: %w", what, err)
 	}
 	return nil
+}
+
+// refusedRow is err, a statement that failed. Where a key or another constraint
+// of a table refused what s writes into it, the rulebook's rows are at fault,
+// said by the table and never in the database's words, which quote the row.
+func refusedRow(s string, err error) error {
+	into, inserts := strings.CutPrefix(s, "INSERT INTO ")
+	de, ofDB := errors.AsType[*duckdb.Error](err)
+	if !inserts || !ofDB || de.Type != duckdb.ErrorTypeConstraint {
+		return err
+	}
+	table, _, _ := strings.Cut(into, " ")
+	return fmt.Errorf("%w: %w", port.ErrRulebookRefused, &unsaidError{where: "a row of " + table, why: whyNotLoaded(err), err: err})
 }
 
 // filesByName is the handed files by name, refused when one is handed twice or
@@ -94,8 +108,9 @@ func filesByName(tables []ddl.Table, tableFiles map[string]string, files []model
 		if !named[f.Name] {
 			return nil, fmt.Errorf("store: the file %q names no table: %w", f.Name, port.ErrRulebookRefused)
 		}
-		if bytes.Contains(f.Data, []byte("\r\n")) {
-			return nil, crlfRefusal(f.Name)
+		if i := bytes.Index(f.Data, []byte("\r\n")); i >= 0 {
+			name, _ := f.Place(bytes.Count(f.Data[:i], []byte("\n")) + 1)
+			return nil, crlfRefusal(name)
 		}
 		byName[f.Name] = f.Data
 	}
@@ -149,7 +164,11 @@ func loadFiles(ctx context.Context, db *sql.DB, tables []ddl.Table, tableFiles m
 	if err != nil {
 		return err
 	}
-	return loadTwice(ctx, tableData{db, tables, tableFiles, byName}, load.Bulk, load.Lines)
+	handed := make(map[string]model.StoreFile, len(files))
+	for _, f := range files {
+		handed[f.Name] = f
+	}
+	return loadTwice(ctx, tableData{db, tables, tableFiles, byName, handed}, load.Bulk, load.Lines)
 }
 
 // tableData is what one load writes: the tables of db, and the bytes of the files
@@ -159,6 +178,7 @@ type tableData struct {
 	tables []ddl.Table
 	names  map[string]string
 	byName map[string][]byte
+	handed map[string]model.StoreFile
 }
 
 // loadTwice loads the files with fast, which may send many rows a statement
@@ -200,17 +220,32 @@ func loadAll(ctx context.Context, in tableData, lines loader) (refused bool, err
 		}
 		if _, err := lines(ctx, tx, ddl.DuckDB, t, data); err != nil {
 			refused = refusesTheRulebook(err, data)
-			err = sayable(err)
+			said := sayable(err)
+			at := saidAt(in.handed[name], name, said, err)
+			err = said
 			if refused {
 				err = fmt.Errorf("%w: %w", port.ErrRulebookRefused, err)
 			}
-			return refused, fmt.Errorf("store: the file %q: %w", name, err)
+			return refused, fmt.Errorf("store: the file %q: %w", at, err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		return false, fmt.Errorf("store: the files: %w", err)
 	}
 	return false, nil
+}
+
+// saidAt is the file a refused line of f is said in, name where f is not joined:
+// for a joined one the file the line came from, whose number said then gives.
+func saidAt(f model.StoreFile, name string, said, err error) string {
+	line, ok := errors.AsType[*jsonl.LineError](err)
+	u, unsaid := errors.AsType[*unsaidError](said)
+	if !ok || !unsaid || len(f.From) == 0 {
+		return name
+	}
+	at, n := f.Place(line.Line)
+	u.where = fmt.Sprintf("line %d", n)
+	return at
 }
 
 // verify runs every check after the load, the dangling-key queries of the

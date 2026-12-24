@@ -18,17 +18,17 @@ package model
 const FormatVersion = 3
 
 // DocumentsEngine is the oldest gragas that reads the documents this one
-// writes, contract 2.6's. An older one meets a bundle it can't read, so no
+// writes, contract 3.0's. An older one meets a bundle it can't read, so no
 // release names a minimum below it.
-// The number stands while the release that first writes 2.6 is not yet named.
-const DocumentsEngine = "0.6.0"
+// The number stands while the release that first writes 3.0 is not yet named.
+const DocumentsEngine = "0.7.0"
 
 // ContractVersion is the version of the contract, the documents gragas emits
 // under --json: the one place it is written. Every document names it in one
 // top-level field (cli.output.1), but SARIF in properties.contract, and the
 // schemas under
 // internal/host/assets/contract/schema/ are those of this version.
-const ContractVersion = "2.6"
+const ContractVersion = "3.0"
 
 // RuleID is a rule's id, part.concern.number, frozen at birth and never
 // reused. Decides: it is the key every reference to a rule uses.
@@ -67,6 +67,12 @@ type Book struct {
 	RuleMaps []RuleMapDecl
 	// History is history.jsonl, in the order of its lines.
 	History []HistoryEntry
+	// ToolParts are, by tool, the parts the book's tools table says it is for.
+	// A tool with none is for every project.
+	ToolParts map[string][]string `json:"-"`
+	// Signs are the files that show a part in a project: the path and
+	// file_present matchers of the parts' tags, ordered by part and row.
+	Signs []Sign `json:"-"`
 	// Vocabulary is what a tag can be, in a book loaded from the tables.
 	Vocabulary Vocabulary `json:"-"`
 }
@@ -99,4 +105,12 @@ type Opaque struct {
 	Digest Digest
 	// Data is the file's whole content.
 	Data []byte
+}
+
+// A Sign is one way a part shows in a project: a file whose path matches
+// Pattern, or a dependency named Dependency in a manifest. One of the two is set.
+type Sign struct {
+	Part       string
+	Pattern    string
+	Dependency string
 }

@@ -2,9 +2,9 @@ $ gragas rule edit go.errors.1 --statement Wrap every error.
 --- exit 6
 --- stdout
 gragas  v0.0.0-crash (ccccccc) go<version>
-rules.jsonl before: {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap errors.","status":"proposed","strength":"must"}
-rules.jsonl after:  {"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.errors.1","statement":"Wrap every error.","status":"proposed","strength":"must"}
-history.jsonl adds: {"after":{"status":"proposed"},"before":{"status":"proposed"},"changed":[{"after":"sha256:b810f321008dffef58a3ed8f3f17b44aa345c4f8577beffc8b48b1f5d394a108","before":"sha256:676f37cef6eab4001b2ca010ee8e7d4c3716ee61e9f4e150618f2752dcd837ad","field":"statement"}],"command":"gragas rule edit go.errors.1 --statement 'Wrap every error.'","entity":"rule:go.errors.1","format":3,"kind":"edit","number":4,"plan":"sha256:d45c059e0b1369c5f735bbad8a422a61f5101ce76abcbc9d31246550f658ca5d","previous":"sha256:e30a33d29f32480a15d740bc1e91dedd19ed185ebaf9361f5fa32bdfdd0b3fb6","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+core/go/rules/errors.jsonl before: {"id":"go.errors.1","statement":"Wrap errors.","strength":"must","status":"proposed","origin":"authored","tags":["core","go"]}
+core/go/rules/errors.jsonl after:  {"id":"go.errors.1","statement":"Wrap every error.","strength":"must","status":"proposed","origin":"authored","tags":["core","go"]}
+history.jsonl adds: {"after":{"status":"proposed"},"before":{"status":"proposed"},"changed":[{"after":"sha256:b810f321008dffef58a3ed8f3f17b44aa345c4f8577beffc8b48b1f5d394a108","before":"sha256:676f37cef6eab4001b2ca010ee8e7d4c3716ee61e9f4e150618f2752dcd837ad","field":"statement"}],"command":"gragas rule edit go.errors.1 --statement 'Wrap every error.'","entity":"rule:go.errors.1","format":3,"kind":"edit","number":4,"plan":"sha256:9a177e306af3f0b92fe35e55c79c62c882763b824d3ba1970ae76ad39cc9468d","previous":"sha256:d84c85aadc52b8202a919bbb2cc4889953708e39922ddc647089dde7639e1d90","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   declined   edit go.errors.1: nothing was written
     gragas rule edit go.errors.1 --statement 'Wrap every error.' --apply

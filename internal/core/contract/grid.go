@@ -68,6 +68,9 @@ func cellOf(r mc.ProofResult) model.Cell {
 		Adapter:     string(r.AdapterVersion),
 		Reason:      model.Reason(orElse(r.Reason, "")),
 		Inputs:      model.Digest(r.Inputs),
+		Rule:        model.RuleID(r.Rule),
+		Target:      model.TargetType(r.Target),
+		Entry:       string(r.Entry),
 		Tool:        string(r.Tool),
 	}
 	if r.ReachedLevel != nil {
@@ -88,6 +91,9 @@ func resultOf(c model.Cell) mc.ProofResult {
 		AdapterVersion: mc.TextOrEmpty(c.Adapter),
 		Inputs:         mc.DigestOrEmpty(c.Inputs),
 		Tool:           mc.TextOrEmpty(c.Tool),
+		Rule:           mc.TextOrEmpty(c.Rule),
+		Target:         mc.TextOrEmpty(c.Target),
+		Entry:          mc.TextOrEmpty(c.Entry),
 	}
 	if c.Reason != "" {
 		why := mc.ProofResultReason(c.Reason)

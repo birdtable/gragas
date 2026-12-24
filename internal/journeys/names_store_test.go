@@ -19,17 +19,11 @@ func TestTheStoresRowsAreSaidUnderTheNamesMask(t *testing.T) {
 		t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	// the check refuses a source cited twice with no place, and names the rule
-	rule := `{"rule_id":"` + listed + `.errors.1","statement":"x","strength":"must","status":"active","origin":"authored"}`
-	cite := `{"rule_id":"` + listed + `.errors.1","source_id":"s1","backs":"statement","n":`
-	for name, data := range map[string]string{
-		"rules.jsonl":        rule + "\n",
-		"sources.jsonl":      `{"source_id":"s1","kind":"own-decision","title":"t","locator":"decision:d1"}` + "\n",
-		"rule_sources.jsonl": cite + "1}\n" + cite + "2}\n",
-	} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	cite := `{"ref":"s1","backs":"statement"}`
+	files := ruleFiles(t, "core", `{"id":"`+listed+`.errors.1","statement":"x","strength":"must","status":"active","origin":"authored",`+
+		`"sources":[`+cite+`,`+cite+`]}`)
+	files["sources.jsonl"] = `{"source_id":"s1","kind":"own-decision","title":"t","locator":"decision:d1"}` + "\n"
+	put(t, dir, files)
 	list := filepath.Join(t.TempDir(), "names")
 	if err := os.WriteFile(list, []byte(listed+"\n"), 0o600); err != nil {
 		t.Fatal(err)

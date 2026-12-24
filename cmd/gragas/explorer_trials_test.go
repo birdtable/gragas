@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -29,18 +28,12 @@ func TestThePublishedPageNamesNoFolderOfAGitError(t *testing.T) {
 	t.Parallel()
 	w, root, dir := explorerBook(t)
 	w.Assets = builtFor(w.Assets, "v1.2.3")
-	rules := filepath.Join(dir, "rules.jsonl")
-	data, err := os.ReadFile(rules)
-	if err != nil {
-		t.Fatal(err)
-	}
-	trial := strings.Replace(string(data), `"status":"proposed"`, `"status":"trial"`, 1)
-	if trial == string(data) {
+	data := readIn(t, dir, "rules.jsonl")
+	trial := strings.Replace(data, `"status":"proposed"`, `"status":"trial"`, 1)
+	if trial == data {
 		t.Fatalf("no proposed rule to put on trial:\n%s", data)
 	}
-	if err := os.WriteFile(rules, []byte(trial), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	writeIn(t, dir, "rules.jsonl", trial)
 	const folder = "folder-below-the-root"
 	for want, cause := range map[string]error{
 		"git did not answer for the repository's history": port.ErrUnavailable,

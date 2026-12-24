@@ -12,11 +12,15 @@ import (
 func taskBound(t *testing.T, s builtSource) {
 	t.Helper()
 	const (
-		errs = "core/base/rules/errors.yaml"
-		grid = "proof/grid.json"
+		errs  = "core/base/rules/errors.jsonl"
+		grid  = "proof/grid.json"
+		tools = "tools.jsonl"
+		last  = `{"description":"workflow-lint"`
 	)
-	write(t, s.book, errs, replaced(t, read(t, s.book, errs), "- tool: golangci-lint\n        target: config\n        key: errorlint\n",
-		"- tool: task\n        target: config\n        key: gate\n", 1))
+	write(t, s.book, tools, replaced(t, read(t, s.book, tools), last,
+		`{"description":"task","hand_written_presets":false,"tool_id":"task"}`+"\n"+last, 1))
+	write(t, s.book, errs, replaced(t, read(t, s.book, errs), `"tool":"golangci-lint","target":"config","entry":"errorlint"`,
+		`"tool":"task","target":"config","entry":"gate"`, 1))
 	write(t, s.book, grid, replaced(t, read(t, s.book, grid), "base.errors.1/golangci-lint/errorlint", "base.errors.1/task/gate", 1))
 	commitAll(t, s.book, s.env)
 }

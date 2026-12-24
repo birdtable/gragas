@@ -17,7 +17,7 @@ func promoteCmd(s kit.Session) *cobra.Command {
 decisions.jsonl holds. A must or a should goes from proposed to
 trial, and from trial to active once a release tag holds it on
 trial, and no more tags than the rulebook's trial_releases; a may
-goes straight to active. A rule with no line in rule_sources.jsonl,
+goes straight to active. A rule that cites no source,
 or with no example pair where it needs one, is refused, naming
 what is missing.
 

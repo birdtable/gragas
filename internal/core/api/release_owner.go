@@ -24,8 +24,11 @@ type OwnerInputs struct {
 	// Package is the package file, written at the folder's root by its name.
 	// The zero value is none.
 	Package OwnerFile
+	// CheckersDir is the folder of the built checkers, one folder for each row
+	// of the rulebook's checkers.jsonl; "" is none.
+	CheckersDir string
 	// Checkers are the checker code the owner built, each folder written under
-	// checkers/<name>/.
+	// checkers/<name>/. A plan fills it from CheckersDir.
 	Checkers []OwnerFolder
 	// GoAnalyzers is the folder of the Go analyzers' source, written under
 	// checkers/go-analyzers/; "" is none.

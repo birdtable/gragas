@@ -41,13 +41,16 @@ rules:
         target: config
         key: wrapcheck
         value: true
-        options: {ignoreSigs: [".Errorf("], ignorePackageGlobs: ["example.com/*"]}
+        options: {ignoreSigs: [".Errorf("], ignorePackageGlobs: ["example.com/*", null]}
         severity: error
         rung: 1
         run_point: push
         remedy: Wrap the error with fmt.Errorf and %w.
         pair: 1
         pair_path: pkg/a.go
+        misses: An error that is only logged and then returned.
+        fills:
+          /ignorePackageGlobs/1: module-root
         tightens: std.errors.1
       - tool: golangci-lint
         target: config

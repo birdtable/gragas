@@ -1,8 +1,6 @@
 package main
 
 import (
-	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -18,16 +16,28 @@ import (
 // added to its tables.
 func fixturePages(t *testing.T, name string, more map[string]string) []model.DocsPage {
 	t.Helper()
-	var files []model.StoreFile
-	for _, table := range []string{"rulebook", "rules", "rule_reasoning", "dimensions", "tags", "rule_tags", "sources", "rule_sources", "documents", "document_sections", "decisions", "terms"} {
-		data, err := os.ReadFile(filepath.Join("testdata", "docs-export", table+".jsonl"))
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			t.Fatal(err)
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, os.DirFS(filepath.Join("testdata", "docs-export", "book"))); err != nil {
+		t.Fatal(err)
+	}
+	// Rows of rules go into the rule lines and rows of a table into its file.
+	// A book holds no terms, so theirs go to the store beside its files.
+	write := map[string]string{}
+	for table, rows := range more {
+		if file := table + ".jsonl"; table != "terms" {
+			if isRows(file) || file == "sources.jsonl" {
+				rows = readIn(t, dir, file) + rows
+			}
+			write[file] = rows
 		}
-		files = append(files, model.StoreFile{Name: table + ".jsonl", Data: append(data, more[table]...)})
+	}
+	writeFiles(t, dir, write)
+	files := bookFiles(t, dir)
+	if rows, ok := more["terms"]; ok {
+		files = append(files, model.StoreFile{Name: "terms.jsonl", Data: []byte(rows)})
 	}
 	p := testWorld(t, nil, config.Config{})
-	rb, err := p.Store.Load(t.Context(), slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables()), nil, standingViews(t), files)
+	rb, err := p.Store.Load(t.Context(), slices.Concat(contract.Tables(), contract.CopyTables(), contract.StandingTables(), contract.LineTables()), nil, standingViews(t), files)
 	if err != nil {
 		t.Fatal(err)
 	}

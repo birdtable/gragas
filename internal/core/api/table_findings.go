@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -27,7 +28,7 @@ func checkRows(query string) (string, []string) {
 		return "", nil
 	}
 	// A query over a list reads it from a subquery of the list's own table.
-	if strings.HasPrefix(after, "(") {
+	for strings.HasPrefix(after, "(") {
 		_, after, _ = strings.Cut(after, " FROM ")
 	}
 	table := strings.TrimPrefix(after, `"`)
@@ -137,9 +138,10 @@ func tableFinding(dir, name string, line int, msg, fix string) model.Finding {
 }
 
 // refusedTables are the findings of a rulebook the store refused. Each row a
-// check found is one, on the line that holds it. Any other refusal, and a row
-// that is found on no line, is one finding in the store's words.
-func refusedTables(dir string, files []model.StoreFile, checks []port.TableCheck, refusal error) []model.Finding {
+// check found is one, on the line that holds it: of its table's file, or, for a
+// table filled from the rule files, of its rule's (sites). Any other refusal,
+// and a row that is found on no line, is one finding in the store's words.
+func refusedTables(dir string, files []model.StoreFile, sites map[string]format.Site, checks []port.TableCheck, refusal error) []model.Finding {
 	words := refusal.Error()
 	if dir != "" {
 		words = dir + ": " + words
@@ -162,17 +164,36 @@ func refusedTables(dir string, files []model.StoreFile, checks []port.TableCheck
 		table, columns := checkRows(queries[b.Check])
 		name := contract.TableFiles()[table]
 		for _, row := range b.Rows {
-			line := lineOfRow(data[name], nullUnwritten(table), columns, row)
-			if line == 0 {
+			at := format.Site{File: path.Join(dir, name), Line: lineOfRow(data[name], nullUnwritten(table), columns, row)}
+			if data[name] == nil {
+				at = sites["rule:"+ruleOfRow(columns, row)]
+			}
+			if at.Line == 0 {
 				return whole
 			}
-			out = append(out, tableFinding(dir, name, line, fmt.Sprintf("the check %q found this row: %s", b.Check, model.ShownRow(row)), ""))
+			out = append(out, tableFinding("", at.File, at.Line, fmt.Sprintf("the check %q found this row: %s", b.Check, model.ShownRow(row)), ""))
 		}
-		if b.More > 0 {
+		if b.More > 0 && data[name] == nil {
+			// no table file holds these rows: the rulebook's folder is what is said
+			out = append(out, model.Finding{Entity: TablesEntity, File: dir, Msg: fmt.Sprintf("the check %q found %d more rows", b.Check, b.More)})
+		} else if b.More > 0 {
 			out = append(out, tableFinding(dir, name, 0, fmt.Sprintf("the check %q found %d more rows", b.Check, b.More), ""))
 		}
 	}
 	return out
+}
+
+// ruleOfRow is the rule a row of a check is of, "" when no column says one.
+func ruleOfRow(columns, row []string) string {
+	i := slices.Index(columns, "rule_id")
+	if i < 0 || i >= len(row) {
+		return ""
+	}
+	id, err := strconv.Unquote(row[i])
+	if err != nil {
+		return ""
+	}
+	return id
 }
 
 // writtenTables are what validate says of the table files as they are written,
@@ -183,9 +204,12 @@ func writtenTables(dir string, files []model.StoreFile) []model.Finding {
 	var out []model.Finding
 	for _, f := range files {
 		for i, line := range fileLines(f.Data) {
-			if handEdited(line) {
-				out = append(out, tableFinding(dir, f.Name, i+1, "the line was edited by hand: it is not in its canonical form",
-					"write its members in order, with no space between them and a newline at its end"))
+			if _, edited := lineForm(f.Name, line); edited {
+				fix := "write its members in order, with no space between them and a newline at its end"
+				if format.RuleFile("", f.Name) {
+					fix = "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
+				}
+				out = append(out, tableFinding(dir, f.Name, i+1, "the line was edited by hand: it is not in its canonical form", fix))
 			}
 			if f.Name != matchers {
 				continue

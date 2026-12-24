@@ -10,12 +10,19 @@ import (
 )
 
 // namesBound adds to base.errors.1 the binding the names check is judged
-// under.
+// under, and the row of the tool it names.
 func namesBound(t *testing.T, s builtSource) {
 	t.Helper()
-	const errs = "core/base/rules/errors.yaml"
-	write(t, s.book, errs, replaced(t, read(t, s.book, errs), "        run_point: edit\n",
-		"        run_point: edit\n      - {tool: gragas, target: config, key: names, severity: error, rung: 0, run_point: push}\n", 1))
+	const (
+		errs  = "core/base/rules/errors.jsonl"
+		tools = "tools.jsonl"
+		next  = `{"description":"iac-lint"`
+		last  = `"rung":0,"run_point":"edit"}`
+	)
+	write(t, s.book, tools, replaced(t, read(t, s.book, tools), next,
+		`{"description":"gragas","hand_written_presets":false,"tool_id":"gragas"}`+"\n"+next, 1))
+	write(t, s.book, errs, replaced(t, read(t, s.book, errs), last,
+		last+`,{"tool":"gragas","target":"config","entry":"names","severity":"error","rung":0,"run_point":"push"}`, 1))
 	commitAll(t, s.book, s.env)
 }
 

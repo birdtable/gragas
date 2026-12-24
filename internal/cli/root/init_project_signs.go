@@ -1,0 +1,65 @@
+package root
+
+// The parts init proposes from the tracked files, said part by part: ticked in
+// the picker, and where there is nobody to ask, named in the plan's line to
+// apply. A person says yes to them either way.
+
+import (
+	"context"
+	"strings"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// seeParts says what the tracked files show of the release's parts, and
+// answers the picker's choices with those ticked and, where a part was seen,
+// the lines said with names hidden.
+func (s *session) seeParts(ctx context.Context, c coreapi.ProjectChoices) ([]model.LayerChoice, []string) {
+	root, ok := s.folder()
+	if !ok {
+		return c.Layers, nil
+	}
+	// where the list cannot be read, nothing is said and nothing is proposed
+	say, err := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
+	if err != nil {
+		return c.Layers, nil
+	}
+	choices, lines, found := coreapi.SeeParts(ctx, root, func() (port.History, error) { return s.p.History(dryRun) }, s.p.World.Dependencies, c, say)
+	for i, line := range lines {
+		lines[i] = say(line)
+		s.sayReport(line)
+	}
+	if !found {
+		return choices, nil
+	}
+	return choices, lines
+}
+
+// planParts is the plan of a project form, or its refusal: a proposal is a
+// person's to take, so where nobody was asked it is planned and not applied.
+func (s *session) planParts(ctx context.Context, pr planRun, parts []string) int {
+	if s.proposed != nil && s.applied {
+		return s.usage("no --parts was named and nobody can be asked: the tracked files propose "+strings.Join(parts, ", ")+"; apply with --parts", pr.next)
+	}
+	return s.plan(ctx, pr)
+}
+
+// proposeParts is the parts of a form that names none where nobody can be
+// asked: those the files show, with the ones always on, nil where the files
+// show none or the release cannot be read, as the plan then says.
+func (s *session) proposeParts(ctx context.Context, f initFlags, read readChoices) []string {
+	got, err := read(f, f.kinds)
+	if err != nil {
+		return nil
+	}
+	choices, seen := s.seeParts(ctx, got)
+	if len(seen) == 0 {
+		return nil
+	}
+	s.proposed = seen
+	parts := coreapi.TickedParts(choices)
+	s.sayReport("the parts proposed: " + strings.Join(parts, ", ") + "; --parts decides")
+	return parts
+}

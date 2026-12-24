@@ -284,8 +284,8 @@ func TestTheFormatSchemasHoldTheirExamples(t *testing.T) {
 // TestEveryFormatFieldIsInItsValidExample: each field a file kind's schema
 // declares is a key of that kind's valid example, so no field of the book
 // stands untried by the examples that are to hold it; the sibling of
-// TestEveryPluginFieldIsInAValidExample. The fields of
-// common.schema.json are each kind's own where it refers to them.
+// the plugin schemas' tests. The fields of
+// defs.schema.json are each kind's own where it refers to them.
 func TestEveryFormatFieldIsInItsValidExample(t *testing.T) {
 	t.Parallel()
 	for _, kind := range kindNames() {

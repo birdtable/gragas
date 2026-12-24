@@ -321,11 +321,9 @@ source it came from.
 A rulebook sets one in a column of that name in its `rulebook` row, and leaves out the ones it does not set. A project's file is one
 JSON object on one line, such as `{"size_guard_tokens":2000}`. Each value is a whole number of 1 or more.
 `agents_max_file_bytes`, the most bytes of the agent index and of each rule file for agents, is the
-rulebook's alone: it is authored in `rulebook.yaml` under `settings`, a release's `bundle.json` carries
-it, and left out it is gragas's own 4096.
+rulebook's alone: it is set in the `rulebook` row of `rulebook.json`, a release carries that row, and
+left out it is gragas's own 4096.
 
-A release's `bundle.json` does not carry the rulebook's values, so a project that reads a release by
-its `bundle.json` alone gets gragas's own.
 A rulebook row naming a setting there is not is refused when the rulebook loads. In a project's file
 such a name is a finding with the file, the name and the known names, printed by each command that
 reads the file, and the rest of the file counts. A value of another kind or below 1 is refused, and

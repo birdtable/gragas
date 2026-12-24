@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  A plugin's manifest is the file `plugin.json`. A bundle that holds `manifest.json` in its place is not read: build the plugin again.
+time: 2026-12-23T20:18:00Z

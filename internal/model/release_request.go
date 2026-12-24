@@ -13,9 +13,9 @@ type ReleaseRequest struct {
 	// Package is the path of the package file, held at the folder's root;
 	// empty for none.
 	Package string
-	// Checkers are the built checkers, each name=folder, held under
-	// checkers/<name>/.
-	Checkers []string
+	// Checkers is the folder of the built checkers, one folder for each, held
+	// under checkers/<name>/; empty for none.
+	Checkers string
 	// GoAnalyzers is the folder of the Go analyzers' source, held under
 	// checkers/go-analyzers/; empty for none.
 	GoAnalyzers string

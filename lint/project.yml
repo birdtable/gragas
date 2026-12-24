@@ -290,6 +290,11 @@ overrides: |
         - path: ^internal/cli/root/answer\.go$
           linters: [forbidigo]
           text: "cli\\.output\\.2:"
+        # cli.output.2 is about what a command prints; what a test of cmd/ writes as
+        # JSON is its own data and no output.
+        - path: ^cmd/.*_test\.go$
+          linters: [forbidigo]
+          text: "cli\\.output\\.2:"
         # go.errors.3: ordered.JSON returns a string and its jsontext writes into
         # a buffer fail only on a malformed token sequence, which its one switch
         # cannot produce: a failure is a programmer error.

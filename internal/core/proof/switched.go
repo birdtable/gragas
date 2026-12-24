@@ -3,6 +3,7 @@ package proof
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -76,16 +77,62 @@ func said(codes []string) string {
 func settled(ctx context.Context, ports port.Ports, req Request, j Job, batch []placed, got sides) ([]verdict, error) {
 	out := got.verdicts(batch)
 	for k, p := range batch {
-		if out[k].truth != model.TruthFail {
-			continue
+		if out[k].truth == model.TruthFail {
+			v, err := again(ctx, ports, req, j, p, got)
+			if err != nil {
+				return nil, err
+			}
+			out[k] = v
 		}
-		v, err := again(ctx, ports, req, j, p, got)
-		if err != nil {
-			return nil, err
+		if out[k].truth == model.TruthPass {
+			v, err := further(ctx, ports, req, j, p, got.good)
+			if err != nil {
+				return nil, err
+			}
+			if v.truth != model.TruthPass {
+				out[k] = v
+			}
 		}
-		out[k] = v
 	}
 	return out, nil
+}
+
+// further runs each further bad example of a case that passed on its first, in
+// a folder of its own, and judges it the same way, option off included. The
+// first one that does not pass decides the case, and an error or a fail says
+// which file it was.
+func further(ctx context.Context, ports port.Ports, req Request, j Job, p placed, good []found) (verdict, error) {
+	for i, files := range p.pl.MoreBad {
+		name := clip(req.Say, p.c.Pair.MoreBad[i].Name)
+		alone := req
+		if failed := req.Failed; failed != nil {
+			alone.Failed = func(j Job, err error) { failed(j, fmt.Errorf("%s: %w", name, err)) }
+		}
+		one := p
+		one.pl.Bad, one.pl.MoreBad = files, nil
+		bad, why, err := runSide(ctx, ports, alone, j, []placed{one}, func(p placed) []model.File { return p.pl.Bad })
+		if err != nil {
+			return uncountable(alone, j, p, err)
+		}
+		v := judge(one.c.Binding, false, good, bad, why)
+		if v.truth == model.TruthFail {
+			if v, err = again(ctx, ports, alone, j, one, sides{good: good, bad: bad}); err != nil {
+				return verdict{}, err
+			}
+		}
+		switch v.truth {
+		case model.TruthPass:
+			continue
+		case model.TruthFail:
+			v.why = strings.TrimSuffix(name+": "+v.why, ": ")
+			if req.Named != nil {
+				req.Named(j, ofCase(p, errors.New(v.why)))
+			}
+		case model.TruthNotRun, model.TruthReviewed:
+		}
+		return v, nil
+	}
+	return verdict{truth: model.TruthPass}, nil
 }
 
 // again is the verdict on a case that judge failed. A tool that reports under

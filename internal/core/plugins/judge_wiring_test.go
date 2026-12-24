@@ -28,7 +28,7 @@ func extending() plugin.Tool {
 func placing() plugin.Tool {
 	m := good()
 	m.Delivery = plugin.DeliveryPlace
-	m.Place = []string{"lintel.yaml", "lintel-extra.yaml"}
+	m.Place = []string{"lintel.yaml", "lintel-extra.yaml", ".lintel.yml"}
 	m.Setting = &plugin.Setting{Argv: &plugin.SettingArgv{File: "lintel.yaml", Argv: []string{"--config={file}"}}}
 	m.Locate = &plugin.Locate{GoTool: &plugin.LocateGoTool{Modfile: "tools/go.mod", Module: "example.com/lintel/v2"}}
 	return m
@@ -77,6 +77,11 @@ func TestJudgeRefusesWiringTheSchemaCannotHold(t *testing.T) {
 		{"a name with a backslash", func(m *plugin.Tool) { m.Place[1] = "a" + `\` + "b" }, placing, "/place/1", "is not one name"},
 		{"an absolute name", func(m *plugin.Tool) { m.Place[1] = "/lintel" }, placing, "/place/1", "is not one name"},
 		{"a name ending in a dot", func(m *plugin.Tool) { m.Place[1] = "lintel." }, placing, "/place/1", "not ending in a dot"},
+		{"a name of two leading dots", func(m *plugin.Tool) { m.Place[1] = "..lintel" }, placing, "/place/1", "is not one name"},
+		{"the name .git", func(m *plugin.Tool) { m.Place[1] = ".git" }, placing, "/place/1", "git reads as its own"},
+		{"the name .git in capitals", func(m *plugin.Tool) { m.Place[1] = ".GIT" }, placing, "/place/1", "git reads as its own"},
+		{"the name .gitattributes", func(m *plugin.Tool) { m.Place[1] = ".gitattributes" }, placing, "/place/1", "git reads as its own"},
+		{"the config name git would read as its own", func(m *plugin.Tool) { m.Place[1] = ".gitleaks.toml" }, placing, "/place/1", "git reads as its own"},
 		{"a name past 128 bytes", func(m *plugin.Tool) { m.Place[1] = strings.Repeat("a", 129) }, placing, "/place/1", "at most 128 bytes"},
 		{"a name a folding disk holds as an earlier one", func(m *plugin.Tool) { m.Place[1] = "LINTEL.yaml" }, placing, "/place/1", "is place 0's name"},
 		{"a merge into a file that is not placed", func(m *plugin.Tool) { m.Merge = &plugin.Merge{Project: "project.yaml", File: "other.yaml"} }, placing, "/merge/file", "is not one of place"},

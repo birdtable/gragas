@@ -21,7 +21,7 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
 // realSchemas is the folder the Assets adapter embeds the contract schemas
 // from, read here as files only to seed the fake Assets port with them.
-const realSchemas = "../../host/assets/contract/schema/v2"
+const realSchemas = "../../host/assets/contract/schema/v3"
 
 // golden is the minimal document of kind k, by hand: the fewest fields its
 // schema of contract 2.0 takes, in canon's Document layout. The fixture
@@ -35,7 +35,7 @@ func golden(t testing.TB, k Kind) []byte {
 	return b
 }
 
-// schemaFiles is the real contract schemas of v2, by their path in the
+// schemaFiles is the real contract schemas of v3, by their path in the
 // Assets port.
 func schemaFiles(t testing.TB) map[string]string {
 	t.Helper()
@@ -49,7 +49,7 @@ func schemaFiles(t testing.TB) map[string]string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out[SchemaDir+"/v2/"+e.Name()] = string(b)
+		out[SchemaDir+"/v3/"+e.Name()] = string(b)
 	}
 	if len(out) < len(Kinds()) {
 		t.Fatalf("%s holds %d schemas, fewer than the documents", realSchemas, len(out))
@@ -57,13 +57,13 @@ func schemaFiles(t testing.TB) map[string]string {
 	return out
 }
 
-// world is a fake whose Schema port compiled every document's schema of v2
+// world is a fake whose Schema port compiled every document's schema of v3
 // and passes what no Plant names, and whose Assets port holds files.
 func world(t testing.TB, files map[string]string) (*porttest.World, Schemas) {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	for _, k := range Kinds() {
-		w.SeedSchemas(k.schema(2))
+		w.SeedSchemas(k.schema(3))
 	}
 	w.SeedAssets(files)
 	p := w.Ports()
@@ -89,8 +89,6 @@ func newOf(k Kind) any {
 		return &mc.GridDocument{}
 	case RenderingManifest:
 		return &mc.RenderingManifestDocument{}
-	case Trials:
-		return &mc.TrialsDocument{}
 	}
 	return nil
 }
@@ -189,9 +187,9 @@ func TestEncodeRefusesAValueThatIsNotTheDocument(t *testing.T) {
 		want string
 	}{
 		{"another document", Bundle, &mc.PlanDocument{}, "encode a bundle: the value is a plan"},
-		{"no document", Plan, map[string]any{"contract": "2.0"}, "the value is not a document of the contract"},
+		{"no document", Plan, map[string]any{"contract": "3.0"}, "the value is not a document of the contract"},
 		{"an unknown kind", "memo", &mc.PlanDocument{}, `"memo" is not a document of the contract`},
-		{"another contract", Plan, &mc.PlanDocument{Contract: "3.0"}, `it names contract "3.0", and this engine writes contract 2.6`},
+		{"another contract", Plan, &mc.PlanDocument{Contract: "4.0"}, `it names contract "4.0", and this engine writes contract 3.0`},
 		{"a nil pointer", Plan, (*mc.PlanDocument)(nil), "the value is not a JSON object"},
 		{"SARIF's contract at the top", SARIF, &mc.SarifDocument{Contract: &atTop}, "it names its contract at the top"},
 	}
@@ -211,7 +209,7 @@ func TestValidateNamesBothVersionsOfANewerMajorAndEndsNotReady(t *testing.T) {
 	t.Parallel()
 	_, s := world(t, schemaFiles(t))
 	for _, k := range Kinds() {
-		for _, found := range []string{"3.0", "10.3"} {
+		for _, found := range []string{"4.0", "10.3"} {
 			doc := []byte(`{"contract": "` + found + `", "anything": ["a later major may hold"]}`)
 			got, err := Validate(k, doc, s)
 			var nr *NotReady
@@ -220,7 +218,7 @@ func TestValidateNamesBothVersionsOfANewerMajorAndEndsNotReady(t *testing.T) {
 			}
 			msg := err.Error()
 			if nr.Found.String() != found || nr.Reads != Current() || !strings.Contains(msg, "contract "+found) ||
-				!strings.Contains(msg, "up to contract 2.6") || nr.Word() != model.NotReady || nr.Kind != k {
+				!strings.Contains(msg, "up to contract 3.0") || nr.Word() != model.NotReady || nr.Kind != k {
 				t.Errorf("Validate(%s, %s): %+v, %q, word %q", k, found, nr, msg, nr.Word())
 			}
 		}
@@ -246,7 +244,7 @@ func TestValidateEndsAnOlderMajorNotReadyAsUnsupported(t *testing.T) {
 			}
 			msg := err.Error()
 			if nr.Found.String() != found || nr.Reads != Current() || nr.Word() != model.NotReady || nr.Kind != k ||
-				!strings.Contains(msg, "contract "+found+", which this engine does not support") || !strings.Contains(msg, "reads contract 2 only") {
+				!strings.Contains(msg, "contract "+found+", which this engine does not support") || !strings.Contains(msg, "reads contract 3 only") {
 				t.Errorf("Validate(%s, %s): %+v, %q, word %q", k, found, nr, msg, nr.Word())
 			}
 		}
@@ -267,14 +265,14 @@ func TestValidateFindsWhatIsWrongWithADocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Plant(Plan.schema(2), body, model.Problem{Line: 3, Msg: "schema at /plan: planted"})
+	w.Plant(Plan.schema(3), body, model.Problem{Line: 3, Msg: "schema at /plan: planted"})
 	cases := []struct {
 		name string
 		k    Kind
 		doc  []byte
 		want string
 	}{
-		{"a repeated key", Changelog, []byte(`{"contract": "2.0", "contract": "2.0", "releases": [], "rulebook": "x"}`), "not one JSON value every reader reads alike (duplicate"},
+		{"a repeated key", Changelog, []byte(`{"contract": "3.0", "contract": "3.0", "releases": [], "rulebook": "x"}`), "not one JSON value every reader reads alike (duplicate"},
 		{"not an object", Changelog, []byte(`["contract", "2.0"]`), "the changelog is not a JSON object"},
 		{"no contract", Changelog, []byte(`{"releases": [], "rulebook": "x"}`), "it has no contract field"},
 		{"a contract that is a number", Changelog, []byte(`{"contract": 2.0}`), "contract field is not a string"},
@@ -300,31 +298,31 @@ func TestValidateFindsWhatIsWrongWithADocument(t *testing.T) {
 	}
 }
 
-// deprecatedFiles is a contract of v2 whose plan schema marks a shape
+// deprecatedFiles is a contract of v3 whose plan schema marks a shape
 // deprecated at each place the walk reaches one: a property, an item through
 // a reference into another file, and a member of a map through allOf, a
 // reference that comes back to itself, and anyOf. The root marks old twice,
 // once in its properties and once through allOf, and it is one finding.
 func deprecatedFiles() map[string]string {
 	return map[string]string{
-		SchemaDir + "/v2/document-plan.schema.json": `{
-  "allOf": [{"properties": {"old": {"x-deprecated": {"since": "2.0", "removed_in": "3.0"}}}}],
+		SchemaDir + "/v3/document-plan.schema.json": `{
+  "allOf": [{"properties": {"old": {"x-deprecated": {"since": "3.0", "removed_in": "4.0"}}}}],
   "properties": {
     "contract": {},
-    "old": {"x-deprecated": {"since": "2.0", "removed_in": "3.0"}},
+    "old": {"x-deprecated": {"since": "3.0", "removed_in": "4.0"}},
     "list": {"items": {"$ref": "common.schema.json#/$defs/thing"}},
     "map": {"additionalProperties": {"allOf": [{"$ref": "#/$defs/loop"}]}}
   },
   "$defs": {
     "loop": {"$ref": "#/$defs/again"},
-    "again": {"anyOf": [{"$ref": "#/$defs/loop"}, {"properties": {"gone": {"x-deprecated": {"since": "2.0", "removed_in": "3.0"}}}}]}
+    "again": {"anyOf": [{"$ref": "#/$defs/loop"}, {"properties": {"gone": {"x-deprecated": {"since": "3.0", "removed_in": "4.0"}}}}]}
   }
 }`,
-		SchemaDir + "/v2/common.schema.json": `{"$defs": {"thing": {"properties": {"was": {"$ref": "#/$defs/marked"}}}, "marked": {"x-deprecated": {"since": "2.1", "removed_in": "3.0"}}}}`,
+		SchemaDir + "/v3/common.schema.json": `{"$defs": {"thing": {"properties": {"was": {"$ref": "#/$defs/marked"}}}, "marked": {"x-deprecated": {"since": "3.1", "removed_in": "4.0"}}}}`,
 	}
 }
 
-// TestADeprecatedShapePastItsWindowIsAFinding: a shape deprecated since 2.x
+// TestADeprecatedShapePastItsWindowIsAFinding: a shape deprecated since 3.x
 // is emitted beside the new one for two minors; in a document naming a later
 // minor it is a finding, named by its place, and inside its window it is none.
 func TestADeprecatedShapePastItsWindowIsAFinding(t *testing.T) {
@@ -334,12 +332,12 @@ func TestADeprecatedShapePastItsWindowIsAFinding(t *testing.T) {
 		doc  string
 		want []string
 	}{
-		{`{"contract": "2.1", "old": 1}`, nil},
-		{`{"contract": "2.2", "old": 1}`, []string{"plan /old"}},
-		{`{"contract": "2.2", "list": [{"was": 1}]}`, nil},
-		{`{"contract": "2.6", "list": [{"was": 1}, {"was": 2}, {}]}`, []string{"plan /list/0/was", "plan /list/1/was"}},
-		{`{"contract": "2.2", "map": {"a/b": {"gone": 1}, "c": {}}}`, []string{"plan /map/a~1b/gone"}},
-		{`{"contract": "2.2", "old": 1, "map": {"x": {"gone": 1}}}`, []string{"plan /map/x/gone", "plan /old"}},
+		{`{"contract": "3.1", "old": 1}`, nil},
+		{`{"contract": "3.2", "old": 1}`, []string{"plan /old"}},
+		{`{"contract": "3.2", "list": [{"was": 1}]}`, nil},
+		{`{"contract": "3.6", "list": [{"was": 1}, {"was": 2}, {}]}`, []string{"plan /list/0/was", "plan /list/1/was"}},
+		{`{"contract": "3.2", "map": {"a/b": {"gone": 1}, "c": {}}}`, []string{"plan /map/a~1b/gone"}},
+		{`{"contract": "3.2", "old": 1, "map": {"x": {"gone": 1}}}`, []string{"plan /map/x/gone", "plan /old"}},
 	}
 	for _, c := range cases {
 		got, err := Validate(Plan, []byte(c.doc), s)
@@ -351,9 +349,9 @@ func TestADeprecatedShapePastItsWindowIsAFinding(t *testing.T) {
 			t.Errorf("Validate(%s) = %+v, %v, want findings at %q", c.doc, got.Findings, err, c.want)
 		}
 	}
-	got, _ := Validate(Plan, []byte(`{"contract": "2.2", "old": 1}`), s)
-	if len(got.Findings) == 1 && (!strings.Contains(got.Findings[0].Msg, "deprecated since contract 2.0, and its window of 2 minors ended before 2.2") ||
-		!strings.Contains(got.Findings[0].Fix, "contract 3.0 removes this one")) {
+	got, _ := Validate(Plan, []byte(`{"contract": "3.2", "old": 1}`), s)
+	if len(got.Findings) == 1 && (!strings.Contains(got.Findings[0].Msg, "deprecated since contract 3.0, and its window of 2 minors ended before 3.2") ||
+		!strings.Contains(got.Findings[0].Fix, "contract 4.0 removes this one")) {
 		t.Errorf("the finding reads %+v", got.Findings[0])
 	}
 }
@@ -388,7 +386,7 @@ func TestAShapeIsPastItsWindowTwoMinorsOnOrAtTheMajorThatRemovesIt(t *testing.T)
 // cannot read all of is an error, never a walk that quietly misses a mark.
 func TestTheDeprecationWalkFailsOnASchemaItCannotFollow(t *testing.T) {
 	t.Parallel()
-	file := SchemaDir + "/v2/document-plan.schema.json"
+	file := SchemaDir + "/v3/document-plan.schema.json"
 	cases := []struct {
 		name, schema, want string
 	}{
@@ -402,7 +400,7 @@ func TestTheDeprecationWalkFailsOnASchemaItCannotFollow(t *testing.T) {
 	}
 	for _, c := range cases {
 		_, s := world(t, map[string]string{file: c.schema})
-		_, err := Validate(Plan, []byte(`{"contract": "2.0", "x": {}}`), s)
+		_, err := Validate(Plan, []byte(`{"contract": "3.0", "x": {}}`), s)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: Validate = %v, want an error with %q", c.name, err, c.want)
 		}
@@ -419,7 +417,7 @@ func TestReadBundleReadsTheMinimalBundle(t *testing.T) {
 	t.Parallel()
 	_, s := world(t, schemaFiles(t))
 	got, err := ReadBundle(golden(t, Bundle), s)
-	if err != nil || got.Contract != "2.6" || got.Identity.Name != "example" || len(got.Health.Numbers) != 7 || got.Rules == nil {
+	if err != nil || got.Contract != "3.0" || got.Identity.Name != "example" || len(got.Health.Numbers) != 7 || got.Rules == nil {
 		t.Fatalf("ReadBundle(minimal) = %+v, %v", got, err)
 	}
 	again, err := Encode(Bundle, got)
@@ -478,7 +476,7 @@ func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Plant(Bundle.schema(2), body, model.Problem{Msg: "schema at /identity/name: planted"})
+	w.Plant(Bundle.schema(3), body, model.Problem{Msg: "schema at /identity/name: planted"})
 	cases := []struct {
 		name, step string
 		doc        []byte
@@ -513,21 +511,21 @@ func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
 			t.Errorf("%s (step %s): ReadBundle = %v, want refused with %q", c.name, c.step, err, c.want)
 		}
 	}
-	for _, found := range []string{"3.0", "2.7", "1.5"} {
+	for _, found := range []string{"4.0", "3.1", "1.5"} {
 		var nr *NotReady
-		_, err := ReadBundle(with(t, `"contract": "2.6",
+		_, err := ReadBundle(with(t, `"contract": "3.0",
   "decisions"`, `"contract": "`+found+`",
   "decisions"`), s)
 		if !errors.As(err, &nr) || nr.Found.String() != found || nr.Reads != Current() {
 			t.Errorf("ReadBundle of contract %s = %v, want not ready naming both versions", found, err)
 		}
 	}
-	// A later minor's new field fails the 2.6 schema, which closes every
+	// A later minor's new field fails the 3.0 schema, which closes every
 	// object; the bundle is still not ready, naming both versions, and not
 	// refused for the field it adds.
-	later := with(t, `"contract": "2.6",
-  "decisions"`, `"contract": "2.7",
-  "added_in_2_7": true,
+	later := with(t, `"contract": "3.0",
+  "decisions"`, `"contract": "3.1",
+  "added_in_3_1": true,
   "decisions"`)
 	lv, err := canon.Decode(later)
 	if err != nil {
@@ -537,17 +535,17 @@ func TestReadBundleRefusesEachPlantedInputAtItsStep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Plant(Bundle.schema(2), lb, model.Problem{Msg: "schema at /added_in_2_7: planted"})
+	w.Plant(Bundle.schema(3), lb, model.Problem{Msg: "schema at /added_in_3_1: planted"})
 	if got, err := Validate(Bundle, later, s); err != nil || len(got.Findings) == 0 {
 		t.Fatalf("Validate of the later minor's bundle = %+v, %v, want the planted finding", got, err)
 	}
 	var nr *NotReady
-	if _, err := ReadBundle(later, s); !errors.As(err, &nr) || nr.Found.String() != "2.7" || nr.Reads != Current() || !strings.Contains(err.Error(), "contract 2.7") || !strings.Contains(err.Error(), "contract 2.6") {
-		t.Errorf("ReadBundle of a 2.7 bundle with a field 2.6 lacks = %v, want not ready naming 2.7 and 2.6", err)
+	if _, err := ReadBundle(later, s); !errors.As(err, &nr) || nr.Found.String() != "3.1" || nr.Reads != Current() || !strings.Contains(err.Error(), "contract 3.1") || !strings.Contains(err.Error(), "contract 3.0") {
+		t.Errorf("ReadBundle of a 3.1 bundle with a field 3.0 lacks = %v, want not ready naming 3.1 and 3.0", err)
 	}
 	// Validate reads a newer minor against its major's schema.
-	if got, err := Validate(Changelog, []byte(`{"contract": "2.7", "releases": [], "rulebook": "example"}`), s); err != nil || len(got.Findings) != 0 || got.Contract.String() != "2.7" {
-		t.Errorf("Validate of a changelog in contract 2.7 =%+v, %v, want valid", got, err)
+	if got, err := Validate(Changelog, []byte(`{"contract": "3.1", "releases": [], "rulebook": "example"}`), s); err != nil || len(got.Findings) != 0 || got.Contract.String() != "3.1" {
+		t.Errorf("Validate of a changelog in contract 3.1 =%+v, %v, want valid", got, err)
 	}
 }
 
@@ -599,13 +597,13 @@ func TestReadBundleRefusesAContractItWouldNotWrite(t *testing.T) {
 	}
 }
 
-// keptBundle is a whole bundle written in contract 2.0, kept as it was: a
+// keptBundle is a whole bundle written in contract 3.0, kept as it was: a
 // later minor's engine reads it as the pin or the parent it is. It is never
 // written again.
-const keptBundle = "testdata/bundle-2.0.json"
+const keptBundle = "testdata/bundle-3.0.json"
 
 // TestReadBundleReadsAnOlderMinor: an engine of a later minor reads the kept
-// 2.0 bundle, which keeps the contract it names.
+// 3.0 bundle, which keeps the contract it names.
 func TestReadBundleReadsAnOlderMinor(t *testing.T) {
 	t.Parallel()
 	_, s := world(t, schemaFiles(t))
@@ -613,10 +611,10 @@ func TestReadBundleReadsAnOlderMinor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, cur := range []Version{{Major: 2}, {Major: 2, Minor: 1}, {Major: 2, Minor: 9}} {
+	for _, cur := range []Version{{Major: 3}, {Major: 3, Minor: 1}, {Major: 3, Minor: 9}} {
 		doc, err := readBundle(data, s, cur)
-		if err != nil || doc.Contract != "2.0" || len(doc.Rules) == 0 {
-			t.Errorf("the 2.0 bundle read by an engine of contract %s: contract %q, %d rules, %v, want read", cur, doc.Contract, len(doc.Rules), err)
+		if err != nil || doc.Contract != "3.0" || len(doc.Rules) == 0 {
+			t.Errorf("the 3.0 bundle read by an engine of contract %s: contract %q, %d rules, %v, want read", cur, doc.Contract, len(doc.Rules), err)
 		}
 	}
 }
@@ -627,15 +625,15 @@ func FuzzReadBundle(f *testing.F) {
 	files := schemaFiles(f)
 	f.Add(golden(f, Bundle))
 	f.Add(bundleNaming(f, "1.5")) // an older major, whole: never decoded
-	f.Add([]byte(`{"contract": "2.0", "rules": [], "Rules": [{}]}`))
-	f.Add([]byte(`{"contract": "2.0", "identity": {"name": "a", "Name": "b"}}`))
+	f.Add([]byte(`{"contract": "3.0", "rules": [], "Rules": [{}]}`))
+	f.Add([]byte(`{"contract": "3.0", "identity": {"name": "a", "Name": "b"}}`))
 	f.Add([]byte(`{"contract": "3.0"}`))
-	f.Add([]byte(`{"contract": "2.0", "health": {"numbers": [{"name": "a", "value": 1.5e300}]}}`))
+	f.Add([]byte(`{"contract": "3.0", "health": {"numbers": [{"name": "a", "value": 1.5e300}]}}`))
 	// a parent that pins a parent of its own (a third layer), and exclusions
 	hash := "sha256:" + strings.Repeat("a", 64)
-	f.Add([]byte(`{"contract": "2.0", "identity": {"kind": "overlay", "extends": {"rulebook": "p", "version": "1.0.0", "content_hash": "` + hash + `"}}, "exclusions": [{"overlay": "o", "rule": "p.a.1", "number": 1, "decision": "d"}]}`))
-	f.Add([]byte(`{"contract": "2.0", "identity": {"extends": {"rulebook": "p\u001b", "version": "1.0.0", "content_hash": "md5:0", "source": "../x"}}}`))
-	f.Add([]byte(`{"contract": "2.0", "identity": {"extends": null}, "exclusions": [{"overlay": "o", "rule": "p.a.1", "number": 1, "decision": "d", "lifted": {"decision": "e"}}]}`))
+	f.Add([]byte(`{"contract": "3.0", "identity": {"kind": "overlay", "extends": {"rulebook": "p", "version": "1.0.0", "content_hash": "` + hash + `"}}, "exclusions": [{"overlay": "o", "rule": "p.a.1", "number": 1, "decision": "d"}]}`))
+	f.Add([]byte(`{"contract": "3.0", "identity": {"extends": {"rulebook": "p\u001b", "version": "1.0.0", "content_hash": "md5:0", "source": "../x"}}}`))
+	f.Add([]byte(`{"contract": "3.0", "identity": {"extends": null}, "exclusions": [{"overlay": "o", "rule": "p.a.1", "number": 1, "decision": "d", "lifted": {"decision": "e"}}]}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		_, s := world(t, files)
 		first, err := ReadBundle(data, s)
@@ -671,7 +669,7 @@ func FuzzValidate(f *testing.F) {
 	for i, k := range Kinds() {
 		f.Add(uint8(i), golden(f, k))
 	}
-	f.Add(uint8(0), []byte(`{"contract": "2.9", "rules": [{"Id": 1}]}`))
+	f.Add(uint8(0), []byte(`{"contract": "3.0", "rules": [{"Id": 1}]}`))
 	f.Add(uint8(4), []byte(`{"contract": "3.0"}`))
 	f.Fuzz(func(t *testing.T, which uint8, data []byte) {
 		_, s := world(t, files)

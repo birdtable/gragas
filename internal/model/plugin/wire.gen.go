@@ -2879,10 +2879,12 @@ func (x *Response) read(v canon.Value, p string) error {
 // MergeRequest is a message or part of one of plugin contract 2.
 type MergeRequest struct {
 	ToolVersion string `json:"tool_version"`
-	// Preset is the preset as shipped, the files of place.
+	// Preset is the preset as shipped, the files of place; empty for a tool that extends, whose placed file holds the entries alone.
 	Preset []File `json:"preset"`
 	// Project is the project's own file, sent at the path of the manifest's merge.file (the place file it merges into), not at the path of merge.project; absent or empty, the merge uses an empty one.
 	Project []File `json:"project"`
+	// Entries is entries the project's own values complete, written into the merged file as preset writes one; one the plugin cannot write is refused with code refused and the entry's path.
+	Entries []PresetEntry `json:"entries"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -2893,6 +2895,9 @@ func (x MergeRequest) ToCanon() canon.Value {
 	o["preset"] = listOf(x.Preset, func(x0 File) canon.Value { return x0.ToCanon() })
 	if x.Project != nil {
 		o["project"] = listOf(x.Project, func(x0 File) canon.Value { return x0.ToCanon() })
+	}
+	if x.Entries != nil {
+		o["entries"] = listOf(x.Entries, func(x0 PresetEntry) canon.Value { return x0.ToCanon() })
 	}
 	return o
 }
@@ -2925,7 +2930,7 @@ func (x *MergeRequest) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member preset")
 		}
-		a1, err := array(m, pointer(p, "preset"), 1, 16)
+		a1, err := array(m, pointer(p, "preset"), 0, 16)
 		if err != nil {
 			return err
 		}
@@ -2946,6 +2951,21 @@ func (x *MergeRequest) read(v canon.Value, p string) error {
 			x.Project = make([]File, len(a1))
 			for i1, e1 := range a1 {
 				if err := x.Project[i1].read(e1, index(pointer(p, "project"), i1)); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	{
+		m, ok := o["entries"]
+		if ok {
+			a1, err := array(m, pointer(p, "entries"), 0, 100000)
+			if err != nil {
+				return err
+			}
+			x.Entries = make([]PresetEntry, len(a1))
+			for i1, e1 := range a1 {
+				if err := x.Entries[i1].read(e1, index(pointer(p, "entries"), i1)); err != nil {
 					return err
 				}
 			}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -64,7 +65,8 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	}
 	maps.Copy(files, c.files)
 	w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
-	w.SeedSchemas("v2/document-bundle.schema.json")
+	readDocs(w.World)
+	w.SeedSchemas("v3/document-bundle.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	w.Seed(releasesCache, nil)
 	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
@@ -82,14 +84,15 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 
 	tree := releaseBook(testedAt("0.1.0"), "k")
 	maps.Copy(tree, upRelease(t, "1.0.0"))
-	tree[coreapi.BundlePath] = strings.ReplaceAll(tree[coreapi.BundlePath], `"fixture-parent"`, `"example"`)
+	tree[format.RulebookFile] = strings.ReplaceAll(tree[format.RulebookFile], `"fixture-parent"`, `"example"`)
 	const partless = "\"layers\": [],\n    \"parts\": []"
-	if !strings.Contains(tree[coreapi.BundlePath], partless) {
+	if !strings.Contains(tree[format.RulebookFile], partless) {
 		t.Fatal("the stand-in bundle has a part now: pin that one")
 	}
-	tree[coreapi.BundlePath] = strings.Replace(tree[coreapi.BundlePath], partless,
+	tree[format.RulebookFile] = strings.Replace(tree[format.RulebookFile], partless,
 		`"layers": [{"name": "Language", "order": 1, "slug": "language"}],
     "parts": [{"concerns": [], "layer": "language", "name": "Go", "order": 1, "slug": "go"}]`, 1)
+	tree[format.RulebookFile] = releaseJSON(tree[format.RulebookFile])
 	spoil := mergesOwn()
 	if c.noMerge {
 		spoil = nil
@@ -113,7 +116,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	if err != nil {
 		t.Fatal(err)
 	}
-	lock := lockOfRelease("1.0.0", digest.Prefixed([]byte(tree[coreapi.BundlePath])), sum)
+	lock := lockOfRelease("1.0.0", digest.Prefixed([]byte(tree[format.RulebookFile])), sum)
 	if !c.bare {
 		held := c.held
 		if held == "" {

@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v2/document-plan.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v3/document-plan.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
 import { Contract } from "./common.gen.js";

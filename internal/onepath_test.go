@@ -3,13 +3,13 @@ package internal
 // One path to a pinned release: every command that reads the parent
 // or an import a rulebook pins reads it through one function, coreapi's
 // readPinned. It alone fetches a release (release.Fetch), reads the cache
-// alone (release.Held) and reads a bundle (contract.ReadBundle), so each
-// read is held to the pin's content hash and the release's digest list the
-// same way. This test type-checks every non-test package of the module that
+// alone (release.Held) and reads what the release's files say (tableContent),
+// so each read is held to the pin's content hash and the release's digest list
+// the same way. This test type-checks every non-test package of the module that
 // depends on the release or the contract package, and fails on each use of
-// those three outside readPinned; then, in coreapi, it follows the calls
-// from each command that reads a pinned bundle and fails on one that does
-// not reach readPinned.
+// those three, or of the bundle's reader (contract.ReadBundle), outside
+// readPinned; then, in coreapi, it follows the calls from each command that
+// reads a pinned release and fails on one that does not reach readPinned.
 
 import (
 	"encoding/json"
@@ -31,16 +31,16 @@ const (
 	pinnedFunc = "readPinned"
 	// pinnedReader is pinnedFunc as a use names it.
 	pinnedReader = pinnedPkg + "." + pinnedFunc
-	// previousReader is the one other function that reads a bundle: it reads the
-	// last release's own bundle, which is no pin's, so no hash is held to it.
-	previousReader = pinnedPkg + ".bundleDerivationOf"
+	// contentReader is coreapi's reader of what a held release's files say.
+	contentReader = "tableContent"
 	// devReader reads the bundle of the release the repository's own tools pin.
 	// BookIn has held every byte of that folder to the pin's hash, and the
 	// package is a dev tool's, which ships in nothing.
 	devReader = "internal/dev/pinned.Release.Stated"
 )
 
-// pinnedSinks is the functions only readPinned may use, by package.
+// pinnedSinks is the functions of other packages only readPinned may use, by
+// package.
 func pinnedSinks() map[string][]string {
 	return map[string][]string{
 		"internal/core/release":  {"Fetch", "Held"},
@@ -48,8 +48,13 @@ func pinnedSinks() map[string][]string {
 	}
 }
 
+// pinnedUses is each function readPinned has to use, as a use names it.
+func pinnedUses() []string {
+	return []string{"(release.Fetch)", "(release.Held)", "(coreapi." + contentReader + ")"}
+}
+
 // bundleReaders is coreapi's operations of the commands that read a pinned
-// bundle: rule exclude and include, bind, rebind and unbind, resolve,
+// release: rule exclude and include, bind, rebind and unbind, resolve,
 // validate and check.
 func bundleReaders() []string {
 	return []string{"ResolveChain", "ValidateReleased", "CheckRulebook"}
@@ -140,13 +145,13 @@ func (w *pinnedWalk) parsedFiles(rel string) ([]*ast.File, error) {
 }
 
 // sink is whether fn is one of the sinks: a func, no method, of a sink's
-// package, by its name.
+// package, by its name, or coreapi's contentReader.
 func (w *pinnedWalk) sink(fn *types.Func) bool {
 	if fn.Pkg() == nil || fn.Signature().Recv() != nil {
 		return false
 	}
-	names, ok := pinnedSinks()[strings.TrimPrefix(fn.Pkg().Path(), w.module+"/")]
-	return ok && slices.Contains(names, fn.Name())
+	rel := strings.TrimPrefix(fn.Pkg().Path(), w.module+"/")
+	return rel == pinnedPkg && fn.Name() == contentReader || slices.Contains(pinnedSinks()[rel], fn.Name())
 }
 
 // read type-checks files as the package rel and answers each use of a sink,
@@ -209,13 +214,6 @@ func callsReach(calls map[*types.Func][]*types.Func, from, to *types.Func) bool 
 	return false
 }
 
-// lastReleaseRead says a use is bundleDerivationOf's read of the last release's bundle
-// (contract.ReadBundle alone), which the derivation compares the next release
-// with.
-func lastReleaseRead(at string) bool {
-	return strings.HasPrefix(at, previousReader+" at ") && strings.HasSuffix(at, "(contract.ReadBundle)")
-}
-
 // devRead is a use of contract.ReadBundle in devReader: that sink alone.
 func devRead(at string) bool {
 	return strings.HasPrefix(at, devReader+" at ") && strings.HasSuffix(at, "(contract.ReadBundle)")
@@ -225,7 +223,7 @@ func devRead(at string) bool {
 func strayUses(uses []string) []string {
 	var out []string
 	for _, at := range uses {
-		if !strings.HasPrefix(at, pinnedReader+" at ") && !lastReleaseRead(at) && !devRead(at) {
+		if !strings.HasPrefix(at, pinnedReader+" at ") && !devRead(at) {
 			out = append(out, at+" reads a pinned release outside "+pinnedReader+", so it is not held to the pin's hash and the digest list the one path holds it to")
 		}
 	}
@@ -233,10 +231,10 @@ func strayUses(uses []string) []string {
 }
 
 // TestOnePathReadsAPinnedRelease: across the module, release.Fetch,
-// release.Held and contract.ReadBundle are used in coreapi's readPinned and
-// nowhere else (but for previousReader's and devReader's ReadBundle), each
-// of them at least once there; and every command that
-// reads a pinned bundle reaches readPinned. Risk: a command that reads a
+// release.Held and tableContent are used in coreapi's readPinned and nowhere
+// else, each of them at least once there; contract.ReadBundle is used in
+// devReader alone; and every command that reads a pinned release reaches
+// readPinned. Risk: a command that reads a
 // parent or an import some other way, unheld to its content hash, or one
 // that fetches where it should read the cache alone.
 func TestOnePathReadsAPinnedRelease(t *testing.T) {
@@ -269,12 +267,9 @@ func TestOnePathReadsAPinnedRelease(t *testing.T) {
 	for _, e := range strayUses(uses) {
 		t.Error(e)
 	}
-	for p, names := range pinnedSinks() {
-		for _, n := range names {
-			at := "(" + filepath.Base(p) + "." + n + ")"
-			if !slices.ContainsFunc(uses, func(u string) bool { return strings.HasPrefix(u, pinnedReader+" at ") && strings.HasSuffix(u, at) }) {
-				t.Errorf("%s does not use %s: the guard holds nothing; name the one path again", pinnedReader, at)
-			}
+	for _, at := range pinnedUses() {
+		if !slices.ContainsFunc(uses, func(u string) bool { return strings.HasPrefix(u, pinnedReader+" at ") && strings.HasSuffix(u, at) }) {
+			t.Errorf("%s does not use %s: the guard holds nothing; name the one path again", pinnedReader, at)
 		}
 	}
 	one, ok := api.pkg.Scope().Lookup(pinnedFunc).(*types.Func)
@@ -284,11 +279,11 @@ func TestOnePathReadsAPinnedRelease(t *testing.T) {
 	for _, name := range bundleReaders() {
 		op, ok := api.pkg.Scope().Lookup(name).(*types.Func)
 		if !ok {
-			t.Errorf("%s has no operation %s: a command that reads a pinned bundle was renamed; name it again here", pinnedPkg, name)
+			t.Errorf("%s has no operation %s: a command that reads a pinned release was renamed; name it again here", pinnedPkg, name)
 			continue
 		}
 		if !callsReach(api.calls, op, one) {
-			t.Errorf("%s.%s does not reach %s: the command reads its pinned bundle some other way, or not at all", pinnedPkg, name, pinnedFunc)
+			t.Errorf("%s.%s does not reach %s: the command reads its pinned release some other way, or not at all", pinnedPkg, name, pinnedFunc)
 		}
 	}
 	t.Logf("read %d packages that depend on the release or the contract package; the sinks are used %d times", len(scope), len(uses))
@@ -302,17 +297,16 @@ func TestAPlantedReadOfAReleaseIsFound(t *testing.T) {
 	t.Parallel()
 	module := table(t).Module
 	w := newPinnedWalk(t, module, []string{"internal/port", "internal/model/contract"})
-	head := "package planted\n\nimport (\n\t\"context\"\n\n\t\"" + module + "/internal/core/contract\"\n\t\"" + module + "/internal/core/release\"\n\t\"" + module + "/internal/port\"\n)\n\nvar _ context.Context\nvar _ port.Ports\ntype Release struct{}\nvar _ = contract.ReadBundle\nvar _ = release.Fetch\n\n"
-	body := "func f(ctx context.Context, p port.Ports) {\n\t_, _ = release.Fetch(ctx, port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, \"\", release.Want{}, nil)\n\t_, _ = release.Held(ctx, p.Medium, p.Remote, p.Tree, \"\", release.Want{})\n\tg := contract.ReadBundle\n\t_ = g\n}\n"
+	head := "package planted\n\nimport (\n\t\"context\"\n\n\t\"" + module + "/internal/core/contract\"\n\t\"" + module + "/internal/core/release\"\n\t\"" + module + "/internal/port\"\n)\n\nvar _ context.Context\nvar _ port.Ports\ntype Release struct{}\nvar _ = contract.ReadBundle\nvar _ = release.Fetch\nfunc tableContent() {}\n\n"
+	body := "func f(ctx context.Context, p port.Ports) {\n\t_, _ = release.Fetch(ctx, port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, \"\", release.Want{}, nil)\n\t_, _ = release.Held(ctx, p.Medium, p.Remote, p.Tree, \"\", release.Want{})\n\tg := contract.ReadBundle\n\t_ = g\n\ttableContent()\n}\n"
 	for _, c := range []struct {
 		name, path, fn string
-		want           int
+		want, uses     int
 	}{
-		{"another package", "internal/planted", "f", 3},
-		{"another coreapi function", pinnedPkg, "f", 3},
-		{"readPinned itself", pinnedPkg, pinnedFunc, 0},
-		{"the last release's reader", pinnedPkg, "bundleDerivationOf", 2},
-		{"the dev tools' reader", "internal/dev/pinned", "(Release) Stated", 2},
+		{"another package", "internal/planted", "f", 3, 3},
+		{"another coreapi function", pinnedPkg, "f", 4, 4},
+		{"readPinned itself", pinnedPkg, pinnedFunc, 0, 4},
+		{"the dev tools' reader", "internal/dev/pinned", "(Release) Stated", 2, 3},
 	} {
 		src := head + strings.Replace(body, "func f(", "func "+c.fn+"(", 1)
 		f, err := parser.ParseFile(w.fset, "planted.go", src, 0)
@@ -325,7 +319,7 @@ func TestAPlantedReadOfAReleaseIsFound(t *testing.T) {
 		}
 		// the package-level vars of the head are uses outside any function
 		got := strayUses(r.uses)
-		if len(got) != c.want+2 || len(r.uses) != 5 {
+		if len(got) != c.want+2 || len(r.uses) != c.uses+2 {
 			t.Errorf("%s: found %v of %v; want %d strays in %s and the head's 2", c.name, got, r.uses, c.want, c.fn)
 		}
 	}

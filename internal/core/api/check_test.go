@@ -242,10 +242,10 @@ func TestARulebookTheBaseHeldIsNeverSwitchedOffByTheBranch(t *testing.T) {
 		folder, head map[string]string
 		says         string
 	}{
-		"the folder's removed":   {none, none, "the working folder holds no rulebook.yaml"},
-		"a second in the folder": {two, two, "the working folder holds more than one rulebook.yaml"},
-		"HEAD's removed":         {book, none, "HEAD holds no rulebook.yaml"},
-		"a second committed":     {book, two, "HEAD holds more than one rulebook.yaml"},
+		"the folder's removed":   {none, none, "the working folder holds no rulebook.json"},
+		"a second in the folder": {two, two, "the working folder holds more than one rulebook.json"},
+		"HEAD's removed":         {book, none, "HEAD holds no rulebook.json"},
+		"a second committed":     {book, two, "HEAD holds more than one rulebook.json"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

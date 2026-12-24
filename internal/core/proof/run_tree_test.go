@@ -12,8 +12,8 @@ import (
 
 func treeCase(at string) proof.Case {
 	c := theCase(3, at)
-	c.Pair.Good = proof.Example{Name: "good", Files: []model.File{{Path: "main.go", Data: []byte("ok")}, {Path: "pkg/u.go", Data: []byte("ok")}}}
-	c.Pair.Bad = proof.Example{Name: "bad", Files: []model.File{{Path: "main.go", Data: []byte("bad")}}}
+	c.Pair.Good = proof.Example{Name: "good", Files: []model.File{{Path: at + "/main.go", Data: []byte("ok")}, {Path: at + "/pkg/u.go", Data: []byte("ok")}}}
+	c.Pair.Bad = proof.Example{Name: "bad", Files: []model.File{{Path: at + "/main.go", Data: []byte("bad")}}}
 	return c
 }
 
@@ -32,7 +32,7 @@ func (r *rig) trees(t *testing.T, takes bool, config []model.File, cases ...proo
 	return got, strings.Join(told, "\n")
 }
 
-func TestATreeIsPlacedUnderItsFolderAndAFindingAnywhereInItCounts(t *testing.T) {
+func TestAFindingBelowTheDeclaredFolderCounts(t *testing.T) {
 	t.Parallel()
 	for _, p := range []struct {
 		name, good, bad string
@@ -101,7 +101,7 @@ func TestATreeThatStandsWhereTheConfigIsWrittenIsRefused(t *testing.T) {
 func TestAPairTheSandboxCouldNotPlaceIsRefusedForItAlone(t *testing.T) {
 	t.Parallel()
 	twice := treeCase("src")
-	twice.Pair.Good.Files = append(twice.Pair.Good.Files, model.File{Path: "Main.go", Data: []byte("ok")})
+	twice.Pair.Good.Files = append(twice.Pair.Good.Files, model.File{Path: "src/Main.go", Data: []byte("ok")})
 	for name, p := range map[string]struct {
 		bad  proof.Case
 		link string
@@ -128,6 +128,76 @@ func TestAPairTheSandboxCouldNotPlaceIsRefusedForItAlone(t *testing.T) {
 			got, err := proof.Run(t.Context(), r.w.Ports(), req)
 			if err != nil || len(got) != 2 || !notRun(got[0], model.ReasonToolFailed) || got[1].Result != model.TruthPass {
 				t.Fatalf("Run = %+v, %v; want the first pair not run and the second passed", got, err)
+			}
+			if said := strings.Join(told, "\n"); !strings.Contains(said, p.says) {
+				t.Errorf("told %q, want %q", said, p.says)
+			}
+		})
+	}
+}
+
+// rootCase is a pair of trees that are each a project's root, judged at at.
+func rootCase(at string) proof.Case {
+	c := theCase(3, at)
+	files := func(body string) []model.File {
+		return []model.File{{Path: ".gragas/project.yml", Data: []byte("p")}, {Path: "src/main.go", Data: []byte(body)}}
+	}
+	c.Pair.Good = proof.Example{Name: "good", Files: files("ok")}
+	c.Pair.Bad = proof.Example{Name: "bad", Files: files("bad")}
+	return c
+}
+
+func TestATreeLiesAtTheRootAndThePathSaysWhereTheFindingIs(t *testing.T) {
+	t.Parallel()
+	for _, p := range []struct {
+		name, at, found string
+		want            model.Truth
+	}{
+		{"at the file", "src/main.go", "no-x src/main.go", model.TruthPass},
+		{"below the folder", "src", "no-x src/main.go", model.TruthPass},
+		{"at a file whose name begins with a dot", ".gragas/project.yml", "no-x .gragas/project.yml", model.TruthPass},
+		{"elsewhere in the tree", "src/main.go", "no-x .gragas/project.yml", model.TruthFail},
+		{"below another folder of like name", "sr", "no-x src/main.go", model.TruthFail},
+	} {
+		r := newRig(t)
+		r.say(1, "")
+		r.say(2, p.found)
+		got, told := r.trees(t, true, nil, rootCase(p.at))
+		if len(got) != 1 || got[0].Result != p.want || told != "" {
+			t.Errorf("%s: cells = %+v, told %q; want %s", p.name, got, told, p.want)
+		}
+		if len(r.calls) != 2 || !slices.Equal(r.calls[0].fixtures, []string{".gragas/project.yml", "src/main.go"}) {
+			t.Errorf("%s: calls = %+v", p.name, r.calls)
+		}
+	}
+}
+
+// A tree at the root can reach the run's own config and the linked folder from
+// any of its files.
+func TestARootTreeStaysOffTheConfigAndTheLinkedFolder(t *testing.T) {
+	t.Parallel()
+	for name, p := range map[string]struct {
+		config, link, says string
+	}{
+		"the config at the root": {config: ".gragas/project.yml", says: "the run places itself"},
+		"a file below the link":  {link: "src", says: "is linked"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRig(t)
+			req := r.request(model.Isolated, rootCase("src"))
+			req.Jobs[0].Trees = true
+			if p.config != "" {
+				req.Jobs[0].Config = []model.File{{Path: p.config, Data: []byte("cfg")}}
+			}
+			if p.link != "" {
+				req.Resolve = model.Link{Path: p.link, Dir: t.TempDir()}
+			}
+			var told []string
+			req.Failed = func(_ proof.Job, err error) { told = append(told, err.Error()) }
+			got, err := proof.Run(t.Context(), r.w.Ports(), req)
+			if err != nil || len(got) != 1 || !notRun(got[0], model.ReasonToolFailed) || len(r.calls) != 0 {
+				t.Fatalf("Run = %+v, %v after %d reads", got, err, len(r.calls))
 			}
 			if said := strings.Join(told, "\n"); !strings.Contains(said, p.says) {
 				t.Errorf("told %q, want %q", said, p.says)

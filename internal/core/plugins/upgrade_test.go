@@ -43,7 +43,7 @@ func upFiles(version, programs string) []model.File {
 `
 	return []model.File{
 		{Path: "plugin.wasm", Data: addModule()},
-		{Path: "manifest.json", Data: []byte(manifest)},
+		{Path: "plugin.json", Data: []byte(manifest)},
 	}
 }
 
@@ -101,7 +101,7 @@ func TestPlanUpgradeWritesTheNewThenTheLockThenRemovesTheOld(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PlanUpgrade = %v", err)
 	}
-	want := "write plugins/standin/1.1.0/manifest.json, write plugins/standin/1.1.0/plugin.wasm, write plugins/lock.json, remove plugins/standin/1.0.0/manifest.json, remove plugins/standin/1.0.0/plugin.wasm"
+	want := "write plugins/standin/1.1.0/plugin.json, write plugins/standin/1.1.0/plugin.wasm, write plugins/lock.json, remove plugins/standin/1.0.0/plugin.json, remove plugins/standin/1.0.0/plugin.wasm"
 	if got := targetPaths(u.Targets); got != want {
 		t.Fatalf("targets = %s\nwant      %s", got, want)
 	}
@@ -154,7 +154,7 @@ func TestPlanUpgradeKeepsTheOtherVersionsTheLockHolds(t *testing.T) {
 func TestPlanUpgradeToTheVersionInstalledIsNothingToDo(t *testing.T) {
 	t.Parallel()
 	in := upInput(t, upLock("1.0.0"), "1.0.0", upGrant, false)
-	in.Add.Present = []string{"plugins/standin/1.0.0/plugin.wasm", "plugins/standin/1.0.0/manifest.json"}
+	in.Add.Present = []string{"plugins/standin/1.0.0/plugin.wasm", "plugins/standin/1.0.0/plugin.json"}
 	u, err := plugins.PlanUpgrade(in)
 	if err != nil || !u.Nothing || len(u.Targets) != 0 {
 		t.Errorf("PlanUpgrade = nothing %v, %d targets, %v; want nothing to do", u.Nothing, len(u.Targets), err)

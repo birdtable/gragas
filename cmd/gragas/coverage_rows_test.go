@@ -2,10 +2,9 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/host/assets"
@@ -21,6 +21,7 @@ import (
 	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/host/term"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // provenCell is the text a grid holds for the first binding of base.general.2
@@ -67,7 +68,14 @@ func coverageTables() map[string][]string {
 func TestThePageRowsCountCoverageAsTheBundleDoes(t *testing.T) {
 	t.Parallel()
 	cfg, dir, _, _ := tablesProject(t)
+	// the rows of the rule tables go into the rule lines together, so that a
+	// binding's rule is there when it is written
+	ruleRowsOf := map[string]string{}
 	for name, rows := range coverageTables() {
+		if isRows(name) {
+			ruleRowsOf[name] = readIn(t, dir, name) + strings.Join(rows, "\n") + "\n"
+			continue
+		}
 		f, err := os.OpenFile(filepath.Join(dir, name), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		if err != nil {
 			t.Fatal(err)
@@ -77,12 +85,13 @@ func TestThePageRowsCountCoverageAsTheBundleDoes(t *testing.T) {
 			t.Fatal(werr, err)
 		}
 	}
+	writeRows(t, dir, ruleRowsOf)
 	writeIn(t, dir, "upstream/t.flat.json", `{"version":1,"tool":"t","sets":[{"preset":"preset","entries":["member","unexplained"]}],"observed":["member","unexplained"]}`)
 	w := testWorld(t, term.New(term.Options{Out: &bytes.Buffer{}}), cfg)
 	host := w.Tree.(*hostfs.Tree)
 	t.Cleanup(func() { _ = host.Close() })
 	w.Tree = inFolder{Tree: w.Tree, dir: dir}
-	w.Store = hoststore.New(contract.TableFiles(), nil)
+	w.Store = hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)
 	root, err := w.Tree.Open(".")
 	if err != nil {
 		t.Fatal(err)
@@ -172,20 +181,10 @@ func coverageRows(t *testing.T, dir string, proven []model.BindingPlace) coverag
 // dirRows is the rows.json of the tables in dir beside a release's files.
 func dirRows(t *testing.T, dir string, release []model.File, proven []model.BindingPlace) []byte {
 	t.Helper()
+	files := bookFiles(t, dir)
 	names := contract.TableFiles()
-	var files []model.StoreFile
-	for _, name := range names {
-		data, err := os.ReadFile(filepath.Join(dir, name))
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		files = append(files, model.StoreFile{Name: name, Data: data})
-	}
 	maps.Copy(names, contract.StandingTableFiles())
-	rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names, nil), files, model.PageStanding{Proven: proven})
+	rb, err := coreapi.PageRulebook(t.Context(), hoststore.New(names, nil, coreapi.StoreFill()...), files, model.PageStanding{Proven: proven})
 	if err != nil {
 		t.Fatalf("load: %v", err)
 	}
@@ -195,6 +194,34 @@ func dirRows(t *testing.T, dir string, release []model.File, proven []model.Bind
 		t.Fatal(err)
 	}
 	return doc
+}
+
+// loadedFiles keeps the files a store is loaded with.
+type loadedFiles struct {
+	port.Store
+	files *[]model.StoreFile
+}
+
+func (s loadedFiles) Load(ctx context.Context, tables []contract.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
+	*s.files = files
+	return s.Store.Load(ctx, tables, checks, definitions, files)
+}
+
+// bookFiles are the files of the rulebook folder dir as the program hands them
+// to the store, the rule files' lines among them.
+func bookFiles(t *testing.T, dir string) []model.StoreFile {
+	t.Helper()
+	var files []model.StoreFile
+	w := testWorld(t, nil, config.Config{})
+	w.Store = loadedFiles{Store: hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...), files: &files}
+	root, err := w.Tree.(*hostfs.Tree).Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := coreapi.ValidateTables(t.Context(), w, root, ""); err != nil {
+		t.Fatalf("read %s: %v", dir, err)
+	}
+	return files
 }
 
 // same compares the page's lists with the bundle's: which rules are held, which

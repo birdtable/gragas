@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -43,7 +44,16 @@ func factsBook() []model.StoreFile {
 
 func writeFiles(t *testing.T, dir string, files map[string]string) {
 	t.Helper()
+	rows := map[string]map[string]string{}
 	for name, body := range files {
+		if isRows(name) {
+			book := filepath.Join(dir, filepath.FromSlash(path.Dir(name)))
+			if rows[book] == nil {
+				rows[book] = map[string]string{}
+			}
+			rows[book][path.Base(name)] = body
+			continue
+		}
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 			t.Fatal(err)
@@ -51,6 +61,9 @@ func writeFiles(t *testing.T, dir string, files map[string]string) {
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	for book, tables := range rows {
+		writeRows(t, book, tables)
 	}
 }
 

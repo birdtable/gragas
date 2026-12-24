@@ -150,10 +150,10 @@ func TestAProjectsExplorerIsMadeFromThePinnedRelease(t *testing.T) {
 	if rows := outFile(t, out, "rows.json"); !strings.Contains(rows, `"released":true`) || !strings.Contains(rows, "base.general.1") {
 		t.Errorf("the rows are not the release's:\n%s", rows)
 	}
-	if !strings.Contains(outFile(t, out, "rulebook/rules.jsonl"), "base.general.1") {
+	if !strings.Contains(outFile(t, out, "rulebook/"+ruleRows), "base.general.1") {
 		t.Error("the release's rules are not beside the page")
 	}
-	if _, err := os.Stat(filepath.Join(out, "rulebook", "bundle.json")); err == nil {
-		t.Error("the release's bundle is in the folder")
+	if _, err := os.Stat(filepath.Join(out, "rulebook", "rulebook.json")); err != nil {
+		t.Errorf("the release's rulebook.json is not beside the page: %v", err)
 	}
 }

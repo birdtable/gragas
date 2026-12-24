@@ -30,7 +30,7 @@ func waiverOf(id, rule, path string, state model.WaiverState) model.Waiver {
 
 // TestAWaiverOfAMustRuleIsRecordedWithTheCommandAsItsMaker: a must rule is
 // waived like any other; the waiver is active, made by the command today,
-// and the file it makes is one waivers.json reads back.
+// and the file it makes is one waivers.jsonl reads back.
 // Risk: a waiver of a must rule refused, or one recorded as made by a person
 // read from somewhere.
 func TestAWaiverOfAMustRuleIsRecordedWithTheCommandAsItsMaker(t *testing.T) {
@@ -43,7 +43,7 @@ func TestAWaiverOfAMustRuleIsRecordedWithTheCommandAsItsMaker(t *testing.T) {
 	if got.Already || w.ID != "w-1" || w.State != model.WaiverActive || w.Created != (model.Stamp{By: "gragas waive", On: waiveToday}) {
 		t.Fatalf("got %+v, want w-1, active, made by gragas waive today", got)
 	}
-	back, err := project.ParseWaivers(".gragas/waivers.json", written(project.RenderWaivers(got.Next)))
+	back, err := project.ParseWaivers(".gragas/waivers.jsonl", written(project.RenderWaivers(got.Next)))
 	if err != nil || len(back.Waivers) != 1 || back.Waivers[0] != w {
 		t.Fatalf("read back %+v, %v; want the one waiver", back, err)
 	}
@@ -187,7 +187,7 @@ func TestAWaiversFileNotInGragasFormIsRefusedAtItsFirstOtherLine(t *testing.T) {
 	t.Parallel()
 	have := model.Waivers{Format: project.WaiversFormat, Waivers: []model.Waiver{waiverOf("w-1", "go.errors.1", "internal/legacy", model.WaiverActive)}}
 	form := string(written(project.RenderWaivers(have)))
-	if err := project.WaiversInForm(".gragas/waivers.json", []byte(form), have); err != nil {
+	if err := project.WaiversInForm(".gragas/waivers.jsonl", []byte(form), have); err != nil {
 		t.Fatalf("the file as gragas writes it: %v", err)
 	}
 	for _, tc := range []struct {
@@ -198,7 +198,7 @@ func TestAWaiversFileNotInGragasFormIsRefusedAtItsFirstOtherLine(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			err := project.WaiversInForm(".gragas/waivers.json", []byte(tc.data), have)
+			err := project.WaiversInForm(".gragas/waivers.jsonl", []byte(tc.data), have)
 			if !refusedSaying(err, tc.says) || !refusedSaying(err, "nothing is written") {
 				t.Fatalf("got %v, want a refusal saying %q", err, tc.says)
 			}

@@ -42,6 +42,7 @@ internal/core/api/page_documents.go	readJSON	FuzzPageDocuments
 internal/core/api/page_mask.go	saidJSON	FuzzMaskedJSON
 internal/core/api/page_mask.go	spelt	FuzzMaskedJSON
 internal/core/api/query_tables.go	placeBindings	FuzzPlaceBindings
+internal/core/api/rule_line.go	readRuleLine	FuzzRuleLine
 internal/core/project/held_checks.go	packageScripts	FuzzHeldWiring
 internal/core/project/held_install.go	leftOut	FuzzHeldWiring
 internal/core/project/layout.go	BoundSets	FuzzBoundSets

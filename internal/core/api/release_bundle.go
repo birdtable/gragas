@@ -51,15 +51,17 @@ type BundleAsk struct {
 	// from Previous, Words and Toward. Without it the bundle names them as gaps,
 	// for a caller that derives them itself.
 	Derive bool
-	// Previous is the last release's bundle, as its bytes, nil for a first
-	// release. The caller reads it from the last release's folder; nothing
-	// here opens it.
-	Previous []byte
+	// Previous is what the last release holds, nil for a first release. The
+	// caller reads it from the last release's folder; nothing here opens it.
+	Previous *model.Bundle
 	// Shipped is the versions that shipped each rule on trial before this
-	// release, by its id, as the last release's bundle lists them.
+	// release, by its id, as the last release's changelog lists them.
 	Shipped map[model.RuleID][]string
 	// Words is the person's note and sentences over the proposed changelog.
 	Words BundleWords
+	// Code is the built checkers the release holds beside the ones the book
+	// declares.
+	Code []model.CheckerRecord
 	// Toward are the books of the rulebooks the book declares a rule map
 	// toward, by their own names; the caller reads each.
 	Toward []model.Book
@@ -157,7 +159,8 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 	if err != nil {
 		return model.Bundle{}, err
 	}
-	return release.AssembleBundle(release.Inputs{
+	g.Cells = proof.Named(book, g.Cells)
+	bundle := release.AssembleBundle(release.Inputs{
 		ProofComplete: len(g.Cells) == written,
 		Book:          book,
 		Contract:      model.ContractVersion,
@@ -180,7 +183,9 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		Presets:      presets,
 		TrialShipped: trial,
 		Derive:       derive,
-	}), nil
+	})
+	bundle.Code = append(bundle.Code, ask.Code...)
+	return bundle, nil
 }
 
 // checkerFiles are the files of each of the rulebook's own checker code

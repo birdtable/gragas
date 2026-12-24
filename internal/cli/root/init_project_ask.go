@@ -19,11 +19,13 @@ import (
 // asks nothing when nobody can answer. A question that is not answered is
 // left empty, and the form's check names its flag. The answers come back by
 // flag, as commandArgv fills them in, so the plan's lines say what was
-// answered; an answer a flag or a replaced pin gave is not among them.
-func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFlags, read readChoices) map[string][]string {
+// answered; an answer a flag or a replaced pin gave is not among them. The
+// error is of a release that asks for a newer gragas: its parts and kinds are
+// not asked for.
+func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFlags, read readChoices) (map[string][]string, error) {
 	answered := map[string][]string{}
 	if !s.canAsk() {
-		return answered
+		return answered, nil
 	}
 	ask := func(to *string, flag, question string) {
 		if got, ok := s.askFor(ctx, cmd, question, "--"+flag); ok {
@@ -42,6 +44,12 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFla
 	if f.contentHash == "" {
 		ask(&f.contentHash, "content-hash", "The hash the release's tree must have, t2: and 64 hex digits; leave it empty when the tag's message states it, or to be shown the one a versions folder computes")
 	}
+	if read != nil && (len(f.parts) == 0 || len(f.kinds) == 0) {
+		_, err := read(*f, f.kinds)
+		if _, _, older := coreapi.NewerEngine(err); older {
+			return answered, err
+		}
+	}
 	if len(f.parts) == 0 {
 		if f.parts = s.askParts(ctx, cmd, *f, read); len(f.parts) > 0 {
 			answered["parts"] = f.parts
@@ -52,7 +60,7 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFla
 			answered["kinds"] = f.kinds
 		}
 	}
-	return answered
+	return answered, nil
 }
 
 // askKinds asks for the kinds of the project's files, offering none ticked: the

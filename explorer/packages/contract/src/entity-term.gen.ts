@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v2/entity-term.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v3/entity-term.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
 import { Slug, Text, TextOrEmpty } from "./common.gen.js";

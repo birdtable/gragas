@@ -640,46 +640,7 @@
      "type": "array",
      "maxItems": 100000,
      "items": {
-      "type": "object",
-      "required": [
-       "key",
-       "target",
-       "trial",
-       "rules"
-      ],
-      "properties": {
-       "key": {
-        "$ref": "#/$defs/key"
-       },
-       "target": {
-        "$ref": "#/$defs/target"
-       },
-       "severity": {
-        "$ref": "#/$defs/severity"
-       },
-       "off": {
-        "type": "boolean",
-        "description": "the entry is switched off and has no severity; sent only to a plugin whose manifest needs off-entries"
-       },
-       "value": {
-        "$ref": "#/$defs/value"
-       },
-       "options": {
-        "$ref": "#/$defs/value"
-       },
-       "trial": {
-        "type": "boolean"
-       },
-       "rules": {
-        "type": "array",
-        "minItems": 1,
-        "maxItems": 4096,
-        "items": {
-         "type": "string",
-         "maxLength": 128
-        }
-       }
-      }
+      "$ref": "#/$defs/preset_entry"
      }
     }
    }
@@ -843,12 +804,11 @@
     },
     "preset": {
      "type": "array",
-     "minItems": 1,
      "maxItems": 16,
      "items": {
       "$ref": "#/$defs/file"
      },
-     "description": "the preset as shipped, the files of place"
+     "description": "the preset as shipped, the files of place; empty for a tool that extends, whose placed file holds the entries alone"
     },
     "project": {
      "type": "array",
@@ -857,6 +817,14 @@
       "$ref": "#/$defs/file"
      },
      "description": "the project's own file, sent at the path of the manifest's merge.file (the place file it merges into), not at the path of merge.project; absent or empty, the merge uses an empty one"
+    },
+    "entries": {
+     "type": "array",
+     "maxItems": 100000,
+     "description": "entries the project's own values complete, written into the merged file as preset writes one; one the plugin cannot write is refused with code refused and the entry's path",
+     "items": {
+      "$ref": "#/$defs/preset_entry"
+     }
     }
    }
   },
@@ -913,6 +881,48 @@
     "required": [
      "files"
     ]
+   }
+  },
+  "preset_entry": {
+   "type": "object",
+   "required": [
+    "key",
+    "target",
+    "trial",
+    "rules"
+   ],
+   "properties": {
+    "key": {
+     "$ref": "#/$defs/key"
+    },
+    "target": {
+     "$ref": "#/$defs/target"
+    },
+    "severity": {
+     "$ref": "#/$defs/severity"
+    },
+    "off": {
+     "type": "boolean",
+     "description": "the entry is switched off and has no severity; sent only to a plugin whose manifest needs off-entries"
+    },
+    "value": {
+     "$ref": "#/$defs/value"
+    },
+    "options": {
+     "$ref": "#/$defs/value"
+    },
+    "trial": {
+     "type": "boolean"
+    },
+    "rules": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 4096,
+     "items": {
+      "type": "string",
+      "maxLength": 128
+     }
+    }
    }
   }
  }

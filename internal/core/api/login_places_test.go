@@ -23,7 +23,7 @@ func TestARuleCommandShowsNoLoginWithNoNamesList(t *testing.T) {
 	if shown := strings.Join(plan.Shown, "\n"); strings.Contains(shown, "zq12pw") {
 		t.Errorf("the plan shows the login:\n%s", shown)
 	}
-	if rules, _ := w.File(root, "rules.jsonl"); !strings.Contains(rules, login) {
+	if rules, _ := w.File(root, rulesAt); !strings.Contains(rules, login) {
 		t.Errorf("the rule is not written as given:\n%s", rules)
 	}
 }

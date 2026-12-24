@@ -1,0 +1,248 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common.schema.json",
+  "title": "Shapes shared by the contract's schemas (contract v1)",
+  "$defs": {
+    "contract": {
+      "type": "string",
+      "pattern": "^3\\.(0|[1-9][0-9]*)$",
+      "description": "the contract version a document is written in: the major is this folder's, the minor is the document's; a reader that finds another major stops and names both versions"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?$"
+    },
+    "versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "engine"
+      ],
+      "properties": {
+        "contract": {
+          "$ref": "#/$defs/contract",
+          "x-introduced": "1.0",
+          "x-decides": "which contract version's schema reads the document, and whether it is read or ends not ready on another major"
+        },
+        "engine": {
+          "$ref": "#/$defs/semver",
+          "x-introduced": "1.0"
+        }
+      },
+      "description": "the versions every report and bundle carries; the format is the document's own top-level key"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z]+\\.[a-z0-9]+(-[a-z0-9]+)*\\.[1-9][0-9]*$"
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "description": "UTC, to the second"
+    },
+    "semver": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "language": {
+      "type": "string",
+      "pattern": "^[a-z]{2,3}(-[A-Za-z0-9]+)*$"
+    },
+    "url": {
+      "type": "string",
+      "pattern": "^https://[^\\s]+$"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "description": "plain words, display only"
+    },
+    "strength": {
+      "type": "string",
+      "enum": [
+        "must",
+        "should",
+        "may"
+      ]
+    },
+    "bump": {
+      "type": "string",
+      "enum": [
+        "major",
+        "minor",
+        "patch"
+      ]
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "trial",
+        "active",
+        "retired"
+      ]
+    },
+    "origin": {
+      "type": "string",
+      "enum": [
+        "authored",
+        "imported",
+        "migrated"
+      ]
+    },
+    "rung": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 6
+    },
+    "runPoint": {
+      "type": "string",
+      "enum": [
+        "edit",
+        "commit",
+        "push",
+        "land",
+        "review",
+        "release",
+        "deploy"
+      ]
+    },
+    "targetType": {
+      "type": "string",
+      "enum": [
+        "source",
+        "config",
+        "migration",
+        "container",
+        "workflow",
+        "iac",
+        "api-spec",
+        "prose",
+        "commit",
+        "telemetry-registry",
+        "dependency",
+        "package"
+      ]
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "error",
+        "warning",
+        "info"
+      ]
+    },
+    "bindingSeverity": {
+      "type": "string",
+      "enum": [
+        "error",
+        "warning",
+        "info",
+        "off"
+      ],
+      "description": "how loudly the tool reports the entry; off switches it off, with a reason"
+    },
+    "standing": {
+      "type": "string",
+      "enum": [
+        "proposed",
+        "enforced",
+        "reviewed",
+        "planned",
+        "advisory",
+        "retired"
+      ],
+      "description": "derived from status, bindings and proof; a document carries it, no person types it"
+    },
+    "standingMark": {
+      "type": "string",
+      "enum": [
+        "trial",
+        "blocked",
+        "unproven"
+      ],
+      "description": "a mark beside a standing, derived like it and never replacing it (S32)"
+    },
+    "deprecation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "since",
+        "removed_in"
+      ],
+      "properties": {
+        "since": {
+          "$ref": "#/$defs/contract",
+          "x-introduced": "1.0"
+        },
+        "removed_in": {
+          "type": "string",
+          "pattern": "^[2-9][0-9]*\\.0$",
+          "x-introduced": "1.0",
+          "description": "the major that removes the old shape, two minors after both shapes were first emitted"
+        }
+      },
+      "description": "the window of a deprecated shape: x-deprecated on a field carries this"
+    },
+    "mark": {
+      "type": "string",
+      "enum": [
+        "same",
+        "tighter",
+        "weaker",
+        "none"
+      ]
+    },
+    "result": {
+      "type": "string",
+      "enum": [
+        "pass",
+        "fail",
+        "not run",
+        "reviewed"
+      ]
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?:(?:[^/.A-Za-z][^/]*|[A-Za-z](?:[^/:][^/]*)?|\\.(?:[^/.][^/]*)?|\\.\\.[^/]+)(?:/(?:[^/.][^/]*|\\.(?:[^/.][^/]*)?|\\.\\.[^/]+)?)*)?$",
+      "description": "a path of the repository, relative to it, with slashes; never absolute and with no .. segment"
+    },
+    "pathOrEmpty": {
+      "type": "string",
+      "pattern": "^(?:(?:[^/.A-Za-z][^/]*|[A-Za-z](?:[^/:][^/]*)?|\\.(?:[^/.][^/]*)?|\\.\\.[^/]+)(?:/(?:[^/.][^/]*|\\.(?:[^/.][^/]*)?|\\.\\.[^/]+)?)*)?$",
+      "description": "a path whose absence means empty: none is given"
+    },
+    "textOrEmpty": {
+      "type": "string",
+      "description": "text whose absence means empty: the one text shape that takes the empty string"
+    },
+    "contentHashOrEmpty": {
+      "type": "string",
+      "pattern": "^(t2:[0-9a-f]{64})?$",
+      "description": "a release's content hash, its tree fingerprint, whose absence means empty: none is given"
+    },
+    "digestOrEmpty": {
+      "type": "string",
+      "pattern": "^(sha256:[0-9a-f]{64})?$",
+      "description": "a digest whose absence means empty: no digest"
+    }
+  }
+}

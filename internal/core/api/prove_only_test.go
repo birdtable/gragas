@@ -271,7 +271,7 @@ func TestProveWritesNoGridItCouldNotReadBack(t *testing.T) {
 	}
 	grid := read(t, first.w, first.root, proveGrid)
 	pw := newProveWorld(t, proveRules(), nil)
-	pw.w.Plant("v2/document-grid.schema.json", []byte(grid), model.Problem{Msg: "minimum_engine is not a semver"})
+	pw.w.Plant("v3/document-grid.schema.json", []byte(grid), model.Problem{Msg: "minimum_engine is not a semver"})
 	_, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err == nil || !strings.Contains(err.Error(), "not one it could read back") {
 		t.Fatalf("err = %v, want the grid refused before it is written", err)

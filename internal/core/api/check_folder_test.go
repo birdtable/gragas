@@ -162,7 +162,7 @@ func TestACheckOfAProjectThatGoesAwayIsNeverAnAnswer(t *testing.T) {
 				files := map[string]string{"a.go": "package p\n", c.file: c.data}
 				w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
 				w.Seed("/book", releaseBook(testedAt("0.1.0"), "k"))
-				a.Files.Waivers, a.Files.State = ".gragas/waivers.json", ".gragas/state.json"
+				a.Files.Waivers, a.Files.State = ".gragas/waivers.jsonl", ".gragas/state.json"
 				p := w.Ports()
 				if goes {
 					p.Tree = atState{p.Tree, l.Root, new(bool)}

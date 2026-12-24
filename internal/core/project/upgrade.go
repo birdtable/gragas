@@ -40,6 +40,9 @@ type UpgradeInput struct {
 	Changelog *model.Changelog
 	// Withdrawn is what the withdrawn list says of To, in the plan's words.
 	Withdrawn string
+	// Engine is the line on To's engine minimum, where this build could not be
+	// held to it.
+	Engine []string
 	// Chosen is how To was chosen, in the plan's words after "release <To>
 	// is the target: ".
 	Chosen string
@@ -159,6 +162,9 @@ func (in UpgradeInput) changes(say func(string) string) []string {
 	}
 	if in.Withdrawn != "" {
 		out = append(out, say(in.Withdrawn))
+	}
+	for _, line := range in.Engine {
+		out = append(out, say(line))
 	}
 	if in.Newer != "" {
 		out = append(out, NewerLine(say(in.Newer), to))

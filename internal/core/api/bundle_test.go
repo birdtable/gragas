@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -129,7 +130,7 @@ func TestARefusedParentIsAFindingAndOneNotReachedANotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	tag, _ := parentRelease(standIn(t))
-	tag[coreapi.BundlePath] += "\n"
+	tag[format.RulebookFile] += "\n"
 	changed.Seed(string(at), tag)
 	v, err = coreapi.ValidateReleased(ctx, changed.Ports(), croot, "", coreapi.Releases{Cache: releasesCache, Contracts: changed.Ports().Schema})
 	if err != nil {
@@ -217,7 +218,7 @@ func TestABundleThatChangesAfterItsDigestIsCheckedIsRefused(t *testing.T) {
 	ctx := context.Background()
 	w, root := completed(t)
 	p := w.Ports()
-	tree := &swapped{Tree: p.Tree, at: coreapi.BundlePath}
+	tree := &swapped{Tree: p.Tree, at: format.RulebookFile}
 	p.Tree = tree
 	v, err := coreapi.ValidateReleased(ctx, p, root, "", coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true, Again: "gragas validate"})
 	if err != nil {

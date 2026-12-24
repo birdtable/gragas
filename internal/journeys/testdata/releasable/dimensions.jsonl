@@ -1,0 +1,6 @@
+{"description":"Layer","dimension_id":"layer","when_missing":"nothing"}
+{"description":"Part","dimension_id":"part","when_missing":"nothing"}
+{"description":"Concern","dimension_id":"concern","when_missing":"nothing"}
+{"description":"Program kind","dimension_id":"kind","when_missing":"nothing"}
+{"description":"Where a file is","dimension_id":"path","when_missing":"nothing"}
+{"description":"Who answers for a rule","dimension_id":"owner","when_missing":"nothing"}

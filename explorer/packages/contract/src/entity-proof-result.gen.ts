@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v2/entity-proof-result.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v3/entity-proof-result.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
 import { DigestOrEmpty, Result, Rung, Text, TextOrEmpty } from "./common.gen.js";
@@ -24,5 +24,8 @@ export const ProofResult = z.strictObject({
   inputs: DigestOrEmpty.default(""),
   tool: TextOrEmpty.default(""),
   reached_level: ProofResultReachedLevel.nullable().default(null),
+  rule: TextOrEmpty.default(""),
+  target: TextOrEmpty.default(""),
+  entry: TextOrEmpty.default(""),
 });
 export type ProofResult = z.infer<typeof ProofResult>;

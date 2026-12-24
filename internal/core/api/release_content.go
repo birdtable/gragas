@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -9,29 +10,21 @@ import (
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// releaseContent is what a release says, in whichever form it is read by
-// (release.Form).
+// releaseContent is what a release says.
 type releaseContent struct {
 	// book holds each rule with its released bindings.
 	book model.Book
-	code []mc.CheckerCode
+	code []model.ListedChecker
 	maps []model.BundleRuleMap
-	// trials and history are what the bundle holds of each rule's releases on
-	// trial and of the rulebook's history. The tables hold neither.
+	// trials and history are each rule's releases on trial, as the changelog
+	// lists them, and the rulebook's history, which a release does not hold.
 	trials  map[model.RuleID][]string
 	history []historyRow
-	// fromTables says the release has no bundle.
+	// fromTables says the history is not held.
 	fromTables bool
-}
-
-// bundleContent is the content a release's bundle says.
-func bundleContent(doc mc.BundleDocument) releaseContent {
-	return releaseContent{book: bundleBook(doc), code: doc.CheckerCode, maps: contract.RuleMapsOf(doc),
-		trials: contract.TrialShippedOf(doc), history: bundleHistory(doc.History)}
 }
 
 // keptTable is a release's tree that answers the read of its rulebook table
@@ -50,23 +43,17 @@ func (k keptTable) ReadWithin(root model.Root, p string, limit int64, names port
 	return k.Tree.ReadWithin(root, p, limit, names)
 }
 
-// tableContent is the content of a release read from its table files, each
-// held, as it is read, to the digest the release's list gives it. The tables
-// hold no record of checker code and no rule map, so a release that holds
-// either and no bundle is refused: read as having none, it would hide them.
-func tableContent(ctx context.Context, p port.Ports, got release.Fetched) (releaseContent, error) {
-	for _, e := range got.List.Files {
-		if strings.HasPrefix(e.Path, folderCheckers+"/") || strings.HasPrefix(e.Path, release.RuleMapDir+"/") {
-			return releaseContent{}, &release.Refused{Cause: release.FileMissing,
-				Msg: fmt.Sprintf("the release holds %s and no %s: its tables say nothing of checker code or of a rule map, so it is not used", e.Path, BundlePath)}
-		}
-	}
+// tableContent is the content of a release read from its files, each held, as
+// it is read, to the digest the release's list gives it: the book from the
+// rulebook's files, the checker code and the trials from changelog.json and the
+// rule maps from rulemap/.
+func tableContent(ctx context.Context, p port.Ports, rs Releases, got release.Fetched) (releaseContent, error) {
 	sum := map[string]string{}
 	for _, e := range got.List.Files {
 		sum[e.Path] = e.Digest
 	}
 	tree := &heldTree{Tree: keptTable{Tree: p.Tree, root: got.Root, data: got.List.FormBytes}, root: got.Root, sum: sum}
-	l, err := format.LoadTables(ctx, tree, got.Root, "", format.TableStore{Load: storeLoad(p), Value: jsonValue}, contract.MaxDocument)
+	l, err := format.LoadTables(ctx, tree, got.Root, "", format.TableStore{Load: storeLoad(p), OfRelease: standingTables(), Value: jsonValue}, contract.MaxDocument)
 	if err == nil && tree.refused != nil {
 		// the load answered the refused read with a finding, which is not read here
 		err = tree.refused
@@ -74,5 +61,40 @@ func tableContent(ctx context.Context, p port.Ports, got release.Fetched) (relea
 	if err != nil {
 		return releaseContent{}, fmt.Errorf("read the release's tables: %w", err)
 	}
-	return releaseContent{book: l.Book, fromTables: true}, nil
+	out := releaseContent{book: l.Book, fromTables: true}
+	if _, listed := sum[FolderChangelog]; listed {
+		data, err := tree.ReadWithin(got.Root, FolderChangelog, contract.MaxDocument, port.AnyName)
+		if err != nil {
+			return releaseContent{}, fmt.Errorf("read the release's %s: %w", FolderChangelog, err)
+		}
+		log, err := contract.ReadChangelog(data, contract.Schemas{Check: rs.Contracts, Files: p.Assets})
+		if _, newer := errors.AsType[*contract.NotReady](err); newer {
+			return releaseContent{}, fmt.Errorf("read the release's %s: %w", FolderChangelog, err)
+		}
+		if err != nil {
+			// a changelog that is none is the release's fault: a run that called
+			// it unreadable would send a person to their own disk
+			return releaseContent{}, &release.Refused{Cause: release.FileNotPlain,
+				Msg: fmt.Sprintf("read the release's %s: %v", FolderChangelog, err)}
+		}
+		if len(log.Releases) > 0 {
+			out.code = log.Releases[0].Code
+		}
+		out.trials = trialsListed(log)
+	}
+	for _, e := range got.List.Files {
+		if !strings.HasPrefix(e.Path, release.RuleMapDir+"/") {
+			continue
+		}
+		data, err := tree.ReadWithin(got.Root, e.Path, contract.MaxDocument, port.AnyName)
+		if err != nil {
+			return releaseContent{}, fmt.Errorf("read the release's %s: %w", e.Path, err)
+		}
+		m, err := release.ReadRuleMap(data)
+		if err != nil {
+			return releaseContent{}, fmt.Errorf("read the release's %s: %w", e.Path, err)
+		}
+		out.maps = append(out.maps, m)
+	}
+	return out, nil
 }

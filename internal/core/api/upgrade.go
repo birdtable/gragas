@@ -274,6 +274,7 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 		OldCode: codeOf(from.code), NewCode: codeOf(to.code), Changelog: log,
 		Withdrawn: "release " + t.version + " is not withdrawn, as the source's list says now",
 		Chosen:    t.how.String(), ChosenSaid: t.how.said, Newer: newer, Say: r.say,
+		Engine: engineLines(to.held, r.ask.Engine, r.said.say),
 	}
 	if r.l.Pin.Version != t.version {
 		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version, FromHash: r.l.Pin.ContentHash, Hash: to.held.Hash, By: project.BySource}

@@ -195,7 +195,7 @@ func texts(v canon.Value, what string) error {
 	return nil
 }
 
-// slugPattern is common.schema.json's slug: words of lower-case letters and
+// slugPattern is defs.schema.json's slug: words of lower-case letters and
 // digits joined by single hyphens.
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 

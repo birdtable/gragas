@@ -1,0 +1,11 @@
+{"description":"container-lint","hand_written_presets":false,"tool_id":"container-lint"}
+{"description":"golangci-lint","hand_written_presets":false,"tool_id":"golangci-lint"}
+{"description":"iac-lint","hand_written_presets":false,"tool_id":"iac-lint"}
+{"description":"message-lint","hand_written_presets":false,"tool_id":"message-lint"}
+{"description":"package-lint","hand_written_presets":false,"tool_id":"package-lint"}
+{"description":"registry-lint","hand_written_presets":false,"tool_id":"registry-lint"}
+{"description":"review","hand_written_presets":false,"tool_id":"review"}
+{"description":"spec-lint","hand_written_presets":false,"tool_id":"spec-lint"}
+{"description":"sqlfluff","hand_written_presets":true,"tool_id":"sqlfluff"}
+{"description":"stylelint","hand_written_presets":false,"tool_id":"stylelint"}
+{"description":"workflow-lint","hand_written_presets":false,"tool_id":"workflow-lint"}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/host/clock"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
@@ -35,8 +36,8 @@ func TestOnlyAReadCommandLoadsTheSpeedCopy(t *testing.T) {
 	// loaded answers how often one command loaded by each store.
 	loaded := func(cfg config.Config, args ...string) (int, int, int, string) {
 		t.Helper()
-		plain, plainLoads := porttest.CountLoads(hoststore.New(contract.TableFiles(), nil))
-		copied, copiedLoads := porttest.CountLoads(hoststore.New(contract.TableFiles(), nil))
+		plain, plainLoads := porttest.CountLoads(hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...))
+		copied, copiedLoads := porttest.CountLoads(hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...))
 		read := hoststore.Once(copied)
 		defer func() {
 			if err := read.Close(); err != nil {

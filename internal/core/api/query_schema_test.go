@@ -26,7 +26,7 @@ func TestTheSchemaListsEveryTableAQueryCanName(t *testing.T) {
 	for _, table := range got.Tables {
 		listed[table.Name] = table
 	}
-	for from, tables := range map[string][]contract.Table{model.SchemaOfRulebook: slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables()), model.SchemaOfProject: contract.ProjectTables()} {
+	for from, tables := range map[string][]contract.Table{model.SchemaOfRulebook: slices.Concat(append(slices.Clone(contract.Tables()), contract.Checkers()), contract.StandingTables(), contract.HistoryTables()), model.SchemaOfProject: contract.ProjectTables()} {
 		for _, want := range tables {
 			table, ok := listed[want.Name]
 			delete(listed, want.Name)
@@ -41,7 +41,7 @@ func TestTheSchemaListsEveryTableAQueryCanName(t *testing.T) {
 			}
 		}
 	}
-	if len(listed) != 0 || len(got.Tables) != len(contract.Tables())+len(contract.StandingTables())+len(contract.HistoryTables())+len(contract.ProjectTables()) {
+	if len(listed) != 0 || len(got.Tables) != len(contract.Tables())+1+len(contract.StandingTables())+len(contract.HistoryTables())+len(contract.ProjectTables()) {
 		t.Errorf("%d tables, and none knows %v, want each table once", len(got.Tables), listed)
 	}
 }

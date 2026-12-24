@@ -34,7 +34,7 @@ func formatLater() map[string]string {
 }
 
 // formatShared are the schemas that are no file kind: shapes the others share.
-func formatShared() []string { return []string{"common.schema.json"} }
+func formatShared() []string { return []string{"defs.schema.json"} }
 
 // schemaField is one field of a schema: where it stands in the document and
 // whether its object requires it.

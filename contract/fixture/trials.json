@@ -1,9 +1,0 @@
-{
-  "contract": "2.6",
-  "trials": [
-    {
-      "release": "1.2.0",
-      "rule_id": "go.errors.3"
-    }
-  ]
-}

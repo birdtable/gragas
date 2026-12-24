@@ -36,6 +36,9 @@ func MergeProjectFile(ctx context.Context, pl port.Plugin, name string, data []b
 	if m.Merge == nil {
 		return "", nil, &notMergedError{why: name + " cannot be merged: the plugin of " + m.Tool + " merges no file of a project's"}
 	}
+	if len(preset) == 0 && !m.Extends {
+		return "", nil, &notMergedError{why: name + " was not merged: there is no preset of " + m.Tool + " to merge it into, and without one the book's rules are lost"}
+	}
 	vr, err := model.ParseRange(m.ToolVersions)
 	if err != nil {
 		return "", nil, fmt.Errorf("%s: the manifest's tool_versions is not a range: %w", m.Tool, err)

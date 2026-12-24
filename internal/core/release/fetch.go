@@ -19,7 +19,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -87,6 +86,8 @@ type Fetched struct {
 	// Moved is set when the lock held the tag at another commit. It warns;
 	// it never refuses the release by itself.
 	Moved *Moved
+	// Tag is what the reading the hash was held with said of the tag (TagStates).
+	Tag model.TagInfo
 	// List is its digest list.
 	List List
 	// Fresh is true when the release was fetched now, and false when the
@@ -279,7 +280,7 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 	if err != nil {
 		return Fetched{}, err
 	}
-	out := Fetched{Root: book, Hash: got, List: list, Commit: info.Commit}
+	out := Fetched{Root: book, Hash: got, List: list, Commit: info.Commit, Tag: info}
 	if want.Commit != "" && want.Commit != info.Commit {
 		out.Moved = &Moved{Locked: want.Commit, Now: info.Commit}
 	}
@@ -362,11 +363,8 @@ func listTree(tree port.Tree, book model.Root, walked map[string]string) (List, 
 		return List{}, fmt.Errorf("list the release's files: %w", err)
 	}
 	out := List{}
-	// the bytes of the files a release is read by, whichever form wins
+	// the bytes of the file a release is read by
 	heads := map[string][]byte{}
-	if slices.ContainsFunc(entries, func(e model.Entry) bool { return e.Path == BundlePath && !e.Dir }) {
-		heads[BundlePath] = nil // known before the table is read; its bytes come with it
-	}
 	for _, e := range entries {
 		switch {
 		case e.Special || e.Link:
@@ -387,43 +385,38 @@ func listTree(tree port.Tree, book model.Root, walked map[string]string) (List, 
 	// are never read as a contract
 	if walked != nil {
 		if at := Unlike(walked, out.Files); at != "" {
-			return List{}, changedSince(at)
+			_, was := walked[at]
+			return List{}, SinceWalk(at, was, slices.ContainsFunc(out.Files, func(f Entry) bool { return f.Path == at }))
 		}
 	}
 	at := Form(out)
-	switch at {
-	case BundlePath:
-		if err := contractOf(heads[at], &out); err != nil {
-			return List{}, err
-		}
-	case RulebookTable:
-		line, err := rulebookOf(heads[at])
-		if err != nil {
-			return List{}, err
-		}
-		out.Contract = line.contract
-	default:
-		return List{}, notBuilt(FileMissing, "the release holds no %s and no %s, so no contract it is written to is known and none of its rules can be read", BundlePath, RulebookTable)
+	if at == "" {
+		return List{}, notBuilt(FileMissing, "the release holds no %s, so no contract it is written to is known and none of its rules can be read", RulebookTable)
 	}
+	line, err := rulebookOf(heads[at])
+	if err != nil {
+		return List{}, err
+	}
+	out.Contract, out.MinEngine = line.contract, line.minEngine
 	if _, listed := walked[at]; listed {
 		out.FormBytes = heads[at]
 	}
-	return out, contractReads(out.Contract)
+	return out, contractReads(out.Contract, out.MinEngine)
 }
 
 // listFile adds the file at of the tree at book to out, as listTree says, and
 // puts its bytes in heads when it is a file a release is read by.
 func listFile(tree port.Tree, book model.Root, at string, walked map[string]string, out *List, heads map[string][]byte) error {
 	sum, listed := walked[at]
-	head := at == BundlePath || at == RulebookTable
+	head := at == RulebookTable
 	if listed && !head {
 		out.Files = append(out.Files, Entry{Path: at, Digest: sum})
 		return nil
 	}
-	// a release with no bundle is loaded from the table's bytes read here, and
-	// a table it is loaded from is a file by its one name
+	// the release is loaded from these bytes, and a file it is loaded from is
+	// a file by its one name
 	names := port.AnyName
-	if _, bundled := heads[BundlePath]; at == RulebookTable && !bundled {
+	if head {
 		names = port.SoleName
 	}
 	data, err := tree.ReadWithin(book, at, MaxFile, names)
@@ -435,7 +428,7 @@ func listFile(tree port.Tree, book model.Root, at string, walked map[string]stri
 	}
 	got := digest.Hex(data)
 	if walked != nil && got != sum && !unsummed(at) {
-		return changedSince(at)
+		return SinceWalk(at, listed, true)
 	}
 	out.Files = append(out.Files, Entry{Path: at, Digest: got})
 	if head {
@@ -444,10 +437,18 @@ func listFile(tree port.Tree, book model.Root, at string, walked map[string]stri
 	return nil
 }
 
-// changedSince refuses the release's file at, which is not as the walk that
-// gave the release its fingerprint found it.
-func changedSince(at string) error {
-	return refuse(FileChanged, "%s changed after the release was held to its fingerprint, and it is not read", cut(at))
+// SinceWalk refuses the release's file at, which is not as the walk that gave
+// the release its fingerprint found it: walked says the walk had it, and there
+// that it is there now.
+func SinceWalk(at string, walked, there bool) *Refused {
+	switch {
+	case !walked:
+		return refuse(FileChanged, "%s was put in the release after it was held to its fingerprint, and it is not read", cut(at))
+	case !there:
+		return refuse(FileChanged, "%s is gone since the release was held to its fingerprint, and the release is not read", cut(at))
+	default:
+		return refuse(FileChanged, "%s changed after the release was held to its fingerprint, and it is not read", cut(at))
+	}
 }
 
 // unsummed says whether at, a path from the folder walked, is one no
@@ -479,37 +480,10 @@ func Unlike(walked map[string]string, files []Entry) string {
 	return first
 }
 
-// BundlePath is the release's bundle, relative to its root: the file whose
-// contract field names the contract the release is written to.
-const BundlePath = "bundle.json"
-
-// contractOf sets on out the contract version of the bundle's bytes, its own
-// top-level "contract" member, the rulebook format, its top-level "format"
-// member (0 when the bundle states none yet), and the parsed bundle.
-func contractOf(bundle []byte, out *List) error {
-	doc, err := ordered.ParseStrict(bundle)
-	head, ok := doc.(*ordered.Map)
-	if err != nil || !ok {
-		return refuse(FileNotPlain, "%s is not a JSON document with a \"contract\" member", BundlePath)
-	}
-	contract, isText := head.Val("contract").(string)
-	if !isText || !contractForm(contract) {
-		return refuse(FileNotPlain, "%s: contract %s is not a version major.minor", BundlePath, word(contract))
-	}
-	if v, has := head.Get("format"); has {
-		n, ok := v.(int64)
-		if !ok || n < 0 || n >= 1<<31 {
-			return refuse(FileNotPlain, "%s: format %s is not a whole number", BundlePath, value{v})
-		}
-		out.Format = int(n)
-	}
-	out.Contract, out.Bundle = contract, doc
-	return nil
-}
-
 // contractReads ends not ready on a contract of any other major than this
-// engine's: it reads its own alone.
-func contractReads(contract string) error {
+// engine's: it reads its own alone. The error carries minEngine, the oldest
+// gragas the release asks for.
+func contractReads(contract, minEngine string) error {
 	theirs, _, _ := strings.Cut(contract, ".")
 	mine, _, _ := strings.Cut(model.ContractVersion, ".")
 	t, err := strconv.Atoi(theirs)
@@ -521,7 +495,7 @@ func contractReads(contract string) error {
 		return fmt.Errorf("this engine's contract %q has no whole major: %w", model.ContractVersion, err)
 	}
 	if t != m {
-		return &NotReady{What: "contract", Theirs: contract, Ours: model.ContractVersion,
+		return &NotReady{What: "contract", Theirs: contract, Ours: model.ContractVersion, MinEngine: minEngine,
 			Msg: "the release is written to contract " + contract + ", another major than this engine reads (contract " + model.ContractVersion + "): not ready"}
 	}
 	return nil

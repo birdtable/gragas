@@ -28,7 +28,8 @@ type PluginCheck struct {
 	Name string `json:"name"`
 	// Status is passed, failed or not run.
 	Status string `json:"status"`
-	// What is what is wrong, or why the check did not run; empty when it passed.
+	// What is what is wrong, or why the check did not run. A check that passed
+	// holds here only what it says it did not compare.
 	What []string `json:"what,omitempty"`
 }
 

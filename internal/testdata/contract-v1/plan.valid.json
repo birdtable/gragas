@@ -1,6 +1,6 @@
 [
   {
-    "contract": "2.0",
+    "contract": "3.0",
     "plan": {
       "digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "command": "upgrade",

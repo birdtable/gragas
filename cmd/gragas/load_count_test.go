@@ -29,7 +29,7 @@ import (
 // often it loaded a rulebook, with what it said.
 func loadsOf(t *testing.T, cfg config.Config, dir string, args ...string) (int, int, string) {
 	t.Helper()
-	counted, loads := porttest.CountLoads(hoststore.New(contract.TableFiles(), nil))
+	counted, loads := porttest.CountLoads(hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...))
 	code, said := ranOver(t.Context(), t, cfg, dir, counted, args...)
 	return loads(), code, said
 }
@@ -192,7 +192,7 @@ func TestACommandLeavesNoLoadedRulebook(t *testing.T) {
 	} {
 		ctx, stop := context.WithCancel(t.Context())
 		var seen []string
-		watched := porttest.AfterLoad(hoststore.New(contract.TableFiles(), nil), func() {
+		watched := porttest.AfterLoad(hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...), func() {
 			seen = append(seen, storeFolders(temp)...)
 			if c.interrupted {
 				stop()

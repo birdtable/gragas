@@ -8,11 +8,12 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	mc "github.com/birdtable/gragas/internal/model/contract"
-	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // seedRelease makes release version of bookFrom: the book whose one rule
@@ -25,7 +26,8 @@ func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (su
 	t.Helper()
 	b := boundBundle(t, version, key)
 	files := releaseBook(testedAt("0.1.0"), key)
-	files[coreapi.BundlePath] = b
+	files[format.RulebookFile] = b
+	readDocs(w.World)
 	w.SeedRelease(bookFrom, "v"+version, files)
 	if !fetch {
 		return "", digest.Prefixed([]byte(b))
@@ -62,7 +64,7 @@ func boundBundle(t *testing.T, version, key string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(data)
+	return releaseJSON(string(data))
 }
 
 // lockOfRelease is a lock that holds release version of the book, with the
@@ -76,7 +78,7 @@ func lockOfRelease(version, bundle, fingerprint string) string {
 func lockJSON(rulebook, version, bundle, commit, fingerprint string) string {
 	data, err := project.WriteLockRecord(model.LockRecord{
 		Release: rulebook, Version: version, Commit: commit, Fingerprint: fingerprint,
-		Files: []model.LockFile{{Path: coreapi.BundlePath, Digest: bundle}}, Tools: []model.LockFile{},
+		Files: []model.LockFile{{Path: format.RulebookFile, Digest: bundle}}, Tools: []model.LockFile{},
 		Plugins: []model.LockPlugin{},
 	})
 	if err != nil {
@@ -126,7 +128,7 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
 			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
-			w.SeedSchemas("v2/document-bundle.schema.json")
+			w.SeedSchemas("v3/document-bundle.schema.json")
 			w.SeedAssets(realContractSchemas(t))
 			w.Seed(releasesCache, nil)
 			a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
@@ -239,10 +241,11 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
 			// the release is read by the one path that reads a pinned release, so its bundle is a real one
 			bundleJSON := boundBundle(t, "1.1.0", "absent")
-			w.SeedSchemas("v2/document-bundle.schema.json")
+			w.SeedSchemas("v3/document-bundle.schema.json")
 			w.SeedAssets(realContractSchemas(t))
 			rel := releaseBook(testedAt("0.1.0"), "absent")
-			rel[coreapi.BundlePath] = bundleJSON
+			rel[format.RulebookFile] = bundleJSON
+			readDocs(w.World)
 			w.SeedRelease(bookFrom, "v1.1.0", rel)
 			copied, err := releasedRoot(t.Context(), w.Ports().Medium, bookFrom, "v1.1.0")
 			if err != nil {
@@ -258,14 +261,13 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			files[".gragas/lock.json"] = lockJSON("example", "1.1.0", bundle, locked, sum)
 			w.Seed(string(l.Root), files)
 			w.Seed(releasesCache, nil)
-			reads := &bundleReads{Schema: w.Ports().Schema}
-			a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: reads}
+			a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
 			got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(l.Root), ".gragas/pin.json", a)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if reads.n != 1 {
-				t.Errorf("the check read the release's bundle %d times, want once", reads.n)
+			if n := loadsOf(w.World, bundleJSON); n != 1 {
+				t.Errorf("the check loaded the release's rulebook.json %d times, want once", n)
 			}
 			var warned string
 			for _, n := range got.NotChecked {
@@ -283,15 +285,18 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 	}
 }
 
-// bundleReads counts the bundles read through the contract's schemas.
-type bundleReads struct {
-	port.Schema
-	n int
-}
+// flat is a release file as the store takes it, on one line.
+func flat(s string) string { return strings.TrimSpace(strings.ReplaceAll(s, "\n", " ")) }
 
-func (r *bundleReads) Check(name string, doc []byte, say func(string) string) ([]model.Problem, error) {
-	if strings.HasSuffix(name, "document-bundle.schema.json") {
-		r.n++
+// loadsOf counts the loads of the store that took a file of text's bytes.
+func loadsOf(w *porttest.World, text string) int {
+	n := 0
+	for _, load := range w.StoreLoaded() {
+		if slices.ContainsFunc(load.Files, func(f model.StoreFile) bool {
+			return flat(string(f.Data)) == flat(text)
+		}) {
+			n++
+		}
 	}
-	return r.Schema.Check(name, doc, say)
+	return n
 }

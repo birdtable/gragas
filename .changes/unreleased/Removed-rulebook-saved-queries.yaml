@@ -1,0 +1,3 @@
+kind: Removed
+body: "A rulebook's folder holds no saved_queries.jsonl, no terms.jsonl and no search terms of its tags (tag_terms.jsonl): a folder that keeps any of them is refused. Take them out. The saved queries gragas ships stay."
+time: 2026-12-23T22:58:00.000000000Z

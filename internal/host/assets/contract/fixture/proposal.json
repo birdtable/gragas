@@ -1,5 +1,5 @@
 {
-  "contract": "2.6",
+  "contract": "3.0",
   "proposal": {
     "change": {
       "anatomy": "binding",

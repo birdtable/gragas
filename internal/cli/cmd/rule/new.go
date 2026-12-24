@@ -17,7 +17,7 @@ func newCmd(s kit.Session) *cobra.Command {
 		Short: "Add a draft rule to a concern",
 		Long: `Add a rule to a concern as a draft: it takes the next number of
 its concern, is proposed, and is authored here. The plan is one line
-of rules.jsonl and one entry of history.jsonl. At a terminal the
+of the concern's file and one entry of history.jsonl. At a terminal the
 missing answers are asked, each with the flag that gives it in a
 script.
 

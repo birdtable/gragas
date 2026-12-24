@@ -290,10 +290,10 @@ func installLegProblems(leg string) []string {
 		`if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then`,
 		`if [ "$got" != "$want" ]; then`, `printf '%s\n' "$digest" > "$DIGEST_FILE"`,
 		// The tool installed is the one the bundle's manifest of contract 3 names.
-		`done < <(jq -r '.wiring.install[]?' "$bundle/manifest.json" | tr -d '\r')`,
+		`done < <(jq -r '.wiring.install[]?' "$bundle/plugin.json" | tr -d '\r')`,
 		// The bundle is the pinned version's folder, and a tree without it is refused by name.
 		`source="plugins/golangci-lint/$plugin_version"`,
-		`[ -d "$source" ] || fail`, `[ -f "$source/manifest.json" ] || fail`,
+		`[ -d "$source" ] || fail`, `[ -f "$source/plugin.json" ] || fail`,
 	} {
 		if !strings.Contains(leg, want) {
 			out = append(out, "install-leg.sh lacks "+strings.TrimSpace(want))
@@ -450,10 +450,10 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"any runner taken":                 {plant(leg, `if [ -n "$ARCHIVE" ] && [ "$ARCHIVE" != "${os}_${arch}.tar.gz" ]; then`, `if false; then`), "lacks if [ -n \"$ARCHIVE\" ]"},
 		"the sum unchecked":                {plant(leg, `if [ "$got" != "$want" ]; then`, `if false; then`), "lacks if [ \"$got\" != \"$want\" ]"},
 		"the digest unwritten":             {plant(leg, `printf '%s\n' "$digest" > "$DIGEST_FILE"`, `true`), "lacks printf"},
-		"the install line of another file": {plant(leg, `"$bundle/manifest.json"`, `"$bundle/plugin.yaml"`), "lacks done < <(jq"},
+		"the install line of another file": {plant(leg, `"$bundle/plugin.json"`, `"$bundle/plugin.yaml"`), "lacks done < <(jq"},
 		"a version written in the script":  {plant(leg, `source="plugins/golangci-lint/$plugin_version"`, `source="plugins/golangci-lint/3.0.0"`), "lacks source="},
 		"a folder not looked for":          {plant(leg, `[ -d "$source" ] || fail`, `true`), "lacks [ -d"},
-		"a manifest not looked for":        {plant(leg, `[ -f "$source/manifest.json" ] || fail`, `true`), "lacks [ -f"},
+		"a manifest not looked for":        {plant(leg, `[ -f "$source/plugin.json" ] || fail`, `true`), "lacks [ -f"},
 	} {
 		got := strings.Join(installLegProblems(c.leg), "\n")
 		if !strings.Contains(got, c.says) {

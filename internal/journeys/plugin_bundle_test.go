@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/go-files/filestest"
 )
 
-// The module every journey bundle holds, and its digest as manifest.json names
+// The module every journey bundle holds, and its digest as plugin.json names
 // it. A journey of the list and approve commands runs no module: the commands
 // read a bundle and judge it, so any bytes do.
 const (
@@ -37,7 +37,7 @@ func bundleOf(t *testing.T, name, version string) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return map[string]string{"manifest.json": string(y) + "\n", "plugin.wasm": bundleModule}
+	return map[string]string{"plugin.json": string(y) + "\n", "plugin.wasm": bundleModule}
 }
 
 // lockRow is one entry of a plugin lock a journey writes.

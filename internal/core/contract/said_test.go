@@ -86,7 +86,7 @@ func TestADeprecatedPlaceDoesNotSayALogin(t *testing.T) {
 	} {
 		in := s
 		in.Say = c.say
-		got, err := Validate(Plan, []byte(`{"contract": "2.2", "map": {"`+login+`": {"gone": 1}}}`), in)
+		got, err := Validate(Plan, []byte(`{"contract": "3.2", "map": {"`+login+`": {"gone": 1}}}`), in)
 		if err != nil {
 			t.Fatal(name, err)
 		}

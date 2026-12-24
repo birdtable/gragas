@@ -2,15 +2,6 @@
 
 /** Each table's columns and their DuckDB types, those of a load with a project's facts. */
 export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  binding_options: {
-    rule_id: "VARCHAR",
-    n: "BIGINT",
-    name: "VARCHAR",
-    value_type: "VARCHAR",
-    is_required: "BOOLEAN",
-    config_key: "VARCHAR",
-    stricter: "VARCHAR",
-  },
   binding_proofs: {
     rule_id: "VARCHAR",
     n: "BIGINT",
@@ -25,6 +16,8 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     options: "JSON",
     severity: "VARCHAR",
     reason: "VARCHAR",
+    misses: "VARCHAR",
+    fills: "JSON",
     rung: "BIGINT",
     run_point: "VARCHAR",
     remedy: "VARCHAR",
@@ -145,6 +138,21 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     package_id: "BIGINT",
     path: "VARCHAR",
   },
+  places: {
+    place_id: "VARCHAR",
+    shape: "VARCHAR",
+    line: "VARCHAR",
+    example: "JSON",
+  },
+  proof_cells: {
+    rule_id: "VARCHAR",
+    tool_id: "VARCHAR",
+    target: "VARCHAR",
+    entry: "VARCHAR",
+    tool_version: "VARCHAR",
+    rung: "BIGINT",
+    result: "VARCHAR",
+  },
   reports: {
     project: "VARCHAR",
     body: "JSON",
@@ -246,6 +254,7 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     replaced_by_rule_id: "VARCHAR",
     review_by: "VARCHAR",
     zero_by: "VARCHAR",
+    files: "VARCHAR[]",
   },
   saved_queries: {
     name: "VARCHAR",
@@ -291,6 +300,7 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     description: "VARCHAR",
     position: "BIGINT",
     name: "VARCHAR",
+    line: "VARCHAR",
   },
   terms: {
     term_id: "VARCHAR",
@@ -314,6 +324,7 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     tool_id: "VARCHAR",
     description: "VARCHAR",
     hand_written_presets: "BOOLEAN",
+    parts: "VARCHAR[]",
   },
   words: {
     item_id: "VARCHAR",

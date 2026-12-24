@@ -10,13 +10,13 @@ import { setupWorker } from "msw/browser";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { commands } from "vitest/browser";
 
-const src = `${location.origin}/hosted-built/bundle.json`;
+const src = `${location.origin}/hosted-built/`;
 // The worker reports each request after the page makes it, in order: a request
 // for this, made after the import, is reported after any the import made.
 const sentinel = `${location.origin}/hosted-built/sentinel`;
 const worker = setupWorker(
   ...fixtureDocuments().map(({ file, text }) =>
-    answers(`${new URL(".", src).href}${file}`, { text }),
+    answers(`${src}${file}`, { text }),
   ),
   answers(sentinel, { status: 204 }),
 );

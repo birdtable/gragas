@@ -1,0 +1,62 @@
+package project_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// TestSeenNamesThePartsTheFilesShow: a part is seen where a file matches one of
+// its signs, a file counts once, and no sign that matches nothing names a part.
+// Risk: init proposes a part a project has no file of, or misses one it has.
+func TestSeenNamesThePartsTheFilesShow(t *testing.T) {
+	t.Parallel()
+	signs := []model.Sign{
+		{Part: "web", Pattern: "**/*.tsx"},
+		{Part: "go", Pattern: "**/go.mod"},
+		{Part: "go", Pattern: "**/*.mod"},
+		{Part: "sql", Pattern: "**/*.sql"},
+	}
+	got := project.Seen(signs, []string{"ui/b.tsx", "svc/go.mod", "go.mod", "ui/a.tsx"}, nil)
+	want := []project.SeenPart{{Part: "go", File: "go.mod", More: 1}, {Part: "web", File: "ui/a.tsx", More: 1}}
+	if !slices.Equal(got, want) {
+		t.Errorf("Seen = %+v, want %+v", got, want)
+	}
+}
+
+// TestSeenNamesThePartsTheDependenciesShow: a dependency of a manifest shows a
+// part, the line names it, and a manifest that shows a part twice counts once.
+// Risk: a part with no file of its own is never proposed.
+func TestSeenNamesThePartsTheDependenciesShow(t *testing.T) {
+	t.Parallel()
+	signs := []model.Sign{
+		{Part: "react", Dependency: "react"},
+		{Part: "react", Dependency: "react-dom"},
+		{Part: "ts", Dependency: "typescript"},
+		{Part: "ts", Pattern: "**/package.json"},
+	}
+	got := project.Seen(signs, []string{"package.json"}, []project.Dependency{
+		{Name: "react-dom", Manifest: "package.json"},
+		{Name: "react", Manifest: "package.json"},
+		{Name: "typescript", Manifest: "package.json"},
+		{Name: "reactive", Manifest: "a/package.json"},
+	})
+	want := []project.SeenPart{{Part: "react", File: "package.json", Dependency: "react-dom"}, {Part: "ts", File: "package.json"}}
+	if !slices.Equal(got, want) {
+		t.Errorf("Seen = %+v, want %+v", got, want)
+	}
+}
+
+func TestTickAddsTheSeenPartsAndTakesNoneOff(t *testing.T) {
+	t.Parallel()
+	cs := []model.LayerChoice{{Slug: "l", Parts: []model.PartChoice{{Slug: "go"}, {Slug: "ts", On: true}, {Slug: "sql"}}}}
+	got := project.Ticked(project.Tick(cs, []project.SeenPart{{Part: "go"}}))
+	if !slices.Equal(got, []string{"go", "ts"}) {
+		t.Errorf("Tick then Ticked = %v, want go and ts", got)
+	}
+	if cs[0].Parts[0].On {
+		t.Error("Tick changed the picker given")
+	}
+}

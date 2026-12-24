@@ -33,11 +33,13 @@ func TestADeclaredVersionIsTheLastReleasesOrTheNextOnes(t *testing.T) {
 			t.Parallel()
 			w, ask := ownerWorld(t, "package wrap\n")
 			w.Seed(string(ask.Root), chainBook(t, "1.3.0"))
+			keptAsTables(t, w, ask.Root)
 			if err := coreapi.WriteRelease(t.Context(), w.Ports(), releaseOut, plannedOf(t, w, ask)); err != nil {
 				t.Fatalf("WriteRelease of the first release: %v", err)
 			}
 			ask.Previous = path.Join(releaseOut, "1.3.0")
 			w.Seed(string(ask.Root), chainBook(t, tc.declared, added))
+			keptAsTables(t, w, ask.Root)
 			got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
 			if err != nil {
 				t.Fatalf("PlanRelease: %v", err)
@@ -51,8 +53,8 @@ func TestADeclaredVersionIsTheLastReleasesOrTheNextOnes(t *testing.T) {
 				}
 				return
 			}
-			if len(got.Refused) != 1 || got.Refused[0].Subject != "rulebook.yaml" || got.Files != nil || got.Fingerprint != "" {
-				t.Fatalf("refused %v, %d files, fingerprint %q; want rulebook.yaml alone refused and no folder", got.Refused, len(got.Files), got.Fingerprint)
+			if len(got.Refused) != 1 || got.Refused[0].Subject != "rulebook.json" || got.Files != nil || got.Fingerprint != "" {
+				t.Fatalf("refused %v, %d files, fingerprint %q; want rulebook.json alone refused and no folder", got.Refused, len(got.Files), got.Fingerprint)
 			}
 			for _, want := range []string{"version " + tc.declared, "1.3.0, the last release", "set it to 1.4.0"} {
 				if !strings.Contains(got.Refused[0].Why, want) {

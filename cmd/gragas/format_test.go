@@ -48,7 +48,7 @@ func kinds() map[string]string {
 // schemaNames are the schemas the Schema port is handed: the file kinds, the
 // rule they share and the shapes they all use.
 func schemaNames() []string {
-	out := []string{"v3/common.schema.json", "v3/rule.schema.json"}
+	out := []string{"v3/defs.schema.json", "v3/rule.schema.json"}
 	for _, n := range kinds() {
 		out = append(out, n)
 	}

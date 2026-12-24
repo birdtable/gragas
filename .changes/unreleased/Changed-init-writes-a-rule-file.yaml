@@ -1,0 +1,3 @@
+kind: Changed
+body: "`init` of a rulebook writes the first part's rule file, `<layer>/<part>/rules/general.jsonl`, empty, so `rule new` has a place for a first rule with no file made by hand."
+time: 2026-12-23T22:15:00.000000000Z

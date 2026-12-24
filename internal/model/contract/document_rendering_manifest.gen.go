@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v2/document-rendering-manifest.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v3/document-rendering-manifest.schema.json; edits are lost, so edit the source and run task gen.
 
 package contract
 

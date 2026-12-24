@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -19,11 +20,20 @@ import (
 // context declares, the derived tables among them, and the views the link
 // context keeps, which only core/api may bring together (arch.ports.6).
 func loadTables(ctx context.Context, s port.Store, files []model.StoreFile) (port.Rulebook, error) {
+	if err := readRuleLines(files); err != nil {
+		return nil, err
+	}
 	checks, err := loadChecks()
 	if err != nil {
 		return nil, err
 	}
-	return s.Load(ctx, slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables()), checks, link.StandingDefinitions(), files)
+	book, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), checks, link.StandingDefinitions(), files)
+	if errors.Is(err, port.ErrRulebookRefused) {
+		if short := readRulebookRow(files); short != nil {
+			return nil, short
+		}
+	}
+	return book, err
 }
 
 // storeLoad binds format.StoreLoad to the Store port p holds.
@@ -33,10 +43,13 @@ func storeLoad(p port.Ports) format.StoreLoad {
 	}
 }
 
-// StoreFill is what fills the derived tables on every load: the statements the
-// wiring makes the store with. The contract context declares the word table
-// and the link context says what text its words are read from.
-func StoreFill() []string { return []string{link.FillWords()} }
+// StoreFill is what fills the derived tables on every load, and then drops the
+// tables that only read files in: the statements the wiring makes the store
+// with. The contract context declares the word table and the link context says
+// what text its words are read from.
+func StoreFill() []string {
+	return slices.Concat(contract.FillRulebookFile(), contract.FillRuleLines(), []string{link.FillWords()}, contract.DropReadIn())
+}
 
 // loadChecks are the checks every load of a rulebook runs: every rule of the
 // tables, and those the reader of the YAML form made that rows can hold.
@@ -45,7 +58,7 @@ func loadChecks() ([]port.TableCheck, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the checks of a load: %w", err)
 	}
-	return slices.Concat(contract.TableChecks(), held), nil
+	return slices.Concat(contract.TableChecks(), held, contract.RulebookFileChecks()), nil
 }
 
 // jsonValue is the decoder of the tables' JSON cells (format.JSONDecoder).
@@ -84,4 +97,26 @@ func plainNumbers(v any) any {
 		}
 	}
 	return v
+}
+
+// readRulebookRow refuses a rulebook.json that leaves out a key it cannot do
+// without, in place of the store's words about a column once a load is refused.
+// A row that is no JSON object is the load's to say.
+func readRulebookRow(files []model.StoreFile) error {
+	for _, f := range files {
+		if f.Name != format.RulebookRowFile {
+			continue
+		}
+		v, err := jsonValue(string(f.Data))
+		row, object := v.(map[string]any)
+		if err != nil || !object {
+			continue
+		}
+		for _, key := range contract.RulebookRequired() {
+			if row[key] == nil {
+				return fmt.Errorf("%w: %s holds no %s: write it there", port.ErrRulebookRefused, format.RulebookFile, key)
+			}
+		}
+	}
+	return nil
 }

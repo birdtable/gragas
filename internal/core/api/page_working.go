@@ -109,7 +109,7 @@ func releasePage(ctx context.Context, p port.Ports, root model.Root, listed map[
 	}
 	// each table is held, as it is read, to the digest the list gives it
 	held := &heldTree{Tree: p.Tree, root: got.Root, sum: listed}
-	_, err = format.LoadTables(ctx, held, got.Root, "", format.TableStore{Load: keep, Value: jsonValue}, contract.MaxDocument)
+	_, err = format.LoadTables(ctx, held, got.Root, "", format.TableStore{Load: keep, OfRelease: standingTables(), Value: jsonValue}, contract.MaxDocument)
 	if err == nil && held.refused != nil {
 		// the load answered the refused read with a finding, which is not read here
 		err = held.refused
@@ -189,7 +189,7 @@ func standingPageRows(ctx context.Context, p port.Ports, facts pageFacts) (out [
 	if facts.names != nil {
 		trials.NotCounted = facts.names.Mask(trials.NotCounted)
 	}
-	rb, err := PageRulebook(ctx, p.Store, facts.tables, model.PageStanding{Proven: proven, Blocked: blocked, Open: chain.Conflicts, Trials: trials})
+	rb, err := PageRulebook(ctx, p.Store, facts.tables, model.PageStanding{Cells: PageCells(facts.book, facts.cells), Proven: proven, Blocked: blocked, Open: chain.Conflicts, Trials: trials})
 	if err != nil {
 		return nil, err
 	}

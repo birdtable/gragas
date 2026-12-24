@@ -13,14 +13,14 @@ import { themes } from "../../core/test/render.tsx";
 import { measured } from "../../core/test/contrast.ts";
 import { memoryHistory, openSite, siteInk } from "./sample-site.tsx";
 
-const src = `${location.origin}/docs-site/bundle.json`;
+const src = `${location.origin}/docs-site/`;
 const route = "/standards/explorer";
 const ruleId = "go.errors.1";
 const start = `${window.location.pathname}${window.location.search}`;
 
 const worker = setupWorker(
   ...fixtureDocuments().map(({ file, text }) =>
-    answers(`${new URL(".", src).href}${file}`, { text }),
+    answers(`${src}${file}`, { text }),
   ),
 );
 const open: { close(): void }[] = [];

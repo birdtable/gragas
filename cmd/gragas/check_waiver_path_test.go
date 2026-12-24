@@ -16,14 +16,14 @@ func TestNoWaiverFindingSaysTheWaiversPath(t *testing.T) {
 	dir, run := queryProject(t)
 	const planted = "zz-planted/waived-plan.go"
 	row := func(id, state, expiry, suppression string) string {
-		return `{"created":{"when":"2026-01-01","who":"o"},"expiry":"` + expiry + `","id":"` + id + `","kind":"legacy","owner":"o","path":"` + planted +
+		return `{"created":{"when":"2026-01-01","who":"o"},"expiry":"` + expiry + `","format":1,"id":"` + id + `","kind":"legacy","owner":"o","path":"` + planted +
 			`","reason":"Why.","rule":"go.a.1","state":"` + state + `","suppression":"` + suppression + `"}`
 	}
-	writeFiles(t, dir, map[string]string{".gragas/waivers.json": `{"format":1,"waivers":[` + strings.Join([]string{
+	writeFiles(t, dir, map[string]string{".gragas/waivers.jsonl": strings.Join([]string{
 		row("w-1", "orphaned", "2099-01-01", "nolint:errcheck // w-1"),
 		row("w-2", "active", "2099-01-01", "nolint:errcheck"),
 		row("w-3", "expired", "2026-01-01", "nolint:errcheck // w-3"),
-	}, ",") + "]}\n"})
+	}, "\n") + "\n"})
 	configtest.MustGit(t, dir, nil, "add", "-A")
 	configtest.MustGit(t, dir, nil, "commit", "-q", "-m", "three waivers")
 	for _, args := range [][]string{{"check"}, {"check", "--json"}} {

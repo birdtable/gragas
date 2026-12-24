@@ -26,17 +26,12 @@ func queryBook(t *testing.T) string {
 	if r := initRun(t, dir, "80", append(initFlags(), "--apply")...); r.code != 0 {
 		t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	for name, data := range map[string]string{
-		"rules.jsonl": `{"rule_id":"go.errors.1","statement":"Wrap errors.","strength":"must","status":"active","origin":"authored"}` + "\n" +
-			`{"rule_id":"go.errors.2","statement":"Name errors.","strength":"should","status":"active","origin":"authored"}` + "\n",
-		"sources.jsonl": `{"source_id":"s1","kind":"guide","title":"t","locator":"https://example.test/guide"}` + "\n",
-		"rule_sources.jsonl": `{"rule_id":"go.errors.1","source_id":"s1","backs":"statement","n":1}` + "\n" +
-			`{"rule_id":"go.errors.2","source_id":"s1","backs":"statement","n":1}` + "\n",
-	} {
-		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	cited := `"sources":[{"ref":"s1","backs":"statement"}]`
+	files := ruleFiles(t, "core",
+		`{"id":"go.errors.1","statement":"Wrap errors.","strength":"must","status":"active","origin":"authored",`+cited+`}`,
+		`{"id":"go.errors.2","statement":"Name errors.","strength":"should","status":"active","origin":"authored",`+cited+`}`)
+	files["sources.jsonl"] = `{"source_id":"s1","kind":"guide","title":"t","locator":"https://example.test/guide"}` + "\n"
+	put(t, dir, files)
 	return dir
 }
 
@@ -53,7 +48,6 @@ func kindlessProject(t *testing.T, when string, more map[string]string) string {
 		"book/tag_relations.jsonl": `{"tag_id":"go","relation":"implies","related_tag_id":"core"}` + "\n",
 		"book/scopes.jsonl":        `{"scope_id":"command","description":"A command."}` + "\n",
 		"book/scope_tags.jsonl":    `{"scope_id":"command","tag_id":"kind.cli","is_excluded":false}` + "\n",
-		"book/rule_scopes.jsonl":   `{"rule_id":"go.errors.1","scope_id":"command"}` + "\n",
 		".gragas/pin.json":         `{"format":1,"rulebook":"demo","source":"book","tags":["part:go"]}` + "\n",
 		"main.go":                  "package main\n",
 	}
@@ -72,6 +66,7 @@ func kindlessProject(t *testing.T, when string, more map[string]string) string {
 			t.Fatal(err)
 		}
 	}
+	editRule(t, filepath.Join(dir, "book"), "go.errors.1", map[string]any{"scopes": []string{"command"}})
 	for _, args := range [][]string{{"add", "-A"}, {"commit", "-q", "-m", "a project"}} {
 		configtest.MustGit(t, dir, configtest.Inherited(), args...)
 	}
@@ -92,33 +87,29 @@ func queryRulesProject(t *testing.T) string {
 		t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	lines := func(rows ...string) string { return strings.Join(rows, "\n") + "\n" }
-	rule := func(id, statement, status string) string {
-		return `{"rule_id":"` + id + `","statement":"` + statement + `","strength":"must","status":"` + status + `","origin":"authored"}`
+	rule := func(id, statement, status, more string) string {
+		return `{"id":"` + id + `","statement":"` + statement + `","strength":"must","status":"` + status + `","origin":"authored"` + more + `}`
 	}
-	backs := func(id string) string { return `{"rule_id":"` + id + `","source_id":"s1","backs":"statement","n":1}` }
+	const cited = `,"sources":[{"ref":"s1","backs":"statement"}]`
 	for name, data := range map[string]string{
 		"book/tags.jsonl": lines(`{"description":"d","dimension_id":"kind","tag_id":"kind.cli"}`,
 			`{"description":"d","dimension_id":"part","tag_id":"go"}`, `{"description":"d","dimension_id":"layer","tag_id":"base"}`),
 		// A part is one of a layer, and init wrote relations of tags this book does not keep.
 		"book/tag_relations.jsonl": lines(`{"related_tag_id":"base","relation":"implies","tag_id":"go"}`),
-		"book/rules.jsonl": lines(rule("go.errors.1", "Wrap errors.", "active"), rule("go.errors.2", "Name errors.", "active"),
-			rule("go.errors.3", "Log errors once.", "proposed")),
-		"book/sources.jsonl":      lines(`{"source_id":"s1","kind":"guide","title":"t","locator":"https://example.test/guide"}`),
-		"book/rule_sources.jsonl": lines(backs("go.errors.1"), backs("go.errors.2")),
-		"book/scopes.jsonl":       lines(`{"description":"a command","scope_id":"command"}`),
-		"book/scope_tags.jsonl":   lines(`{"is_excluded":false,"scope_id":"command","tag_id":"kind.cli"}`),
-		"book/rule_scopes.jsonl":  lines(`{"rule_id":"go.errors.1","scope_id":"command"}`),
-		".gragas/pin.json":        `{"format":1,"rulebook":"demo","source":"book","tags":["kind:cli","part:go"]}` + "\n",
-		"a/.gragas/manifest.yaml": "format: 1\nparts: [go]\nkinds: [cli]\n",
-		"a/main.go":               "package main\n",
+		"book/sources.jsonl":       lines(`{"source_id":"s1","kind":"guide","title":"t","locator":"https://example.test/guide"}`),
+		"book/scopes.jsonl":        lines(`{"description":"a command","scope_id":"command"}`),
+		"book/scope_tags.jsonl":    lines(`{"is_excluded":false,"scope_id":"command","tag_id":"kind.cli"}`),
+		".gragas/pin.json":         `{"format":1,"rulebook":"demo","source":"book","tags":["kind:cli","part:go"]}` + "\n",
+		"a/.gragas/manifest.yaml":  "format: 1\nparts: [go]\nkinds: [cli]\n",
+		"a/main.go":                "package main\n",
 	} {
-		p := filepath.Join(dir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(p, []byte(data), 0o600); err != nil {
-			t.Fatal(err)
-		}
+		put(t, dir, map[string]string{name: data})
+	}
+	for name, data := range ruleFiles(t, "base",
+		rule("go.errors.1", "Wrap errors.", "active", cited+`,"scopes":["command"]`),
+		rule("go.errors.2", "Name errors.", "active", cited),
+		rule("go.errors.3", "Log errors once.", "proposed", "")) {
+		put(t, book, map[string]string{name: data})
 	}
 	return dir
 }
@@ -228,7 +219,7 @@ func TestAHostileQueryIsRefusedAndLeavesTheRulebookAsItWas(t *testing.T) {
 		},
 		"a file read": {
 			"SELECT * FROM read_csv('" + csv + "')", "SELECT * FROM read_text('" + csv + "')", "SELECT * FROM '" + csv + "'",
-			"SELECT * FROM glob('" + csv + "')", "SELECT * FROM read_text('rules.jsonl')", "ATTACH '" + csv + "' AS other",
+			"SELECT * FROM glob('" + csv + "')", "SELECT * FROM read_text('core/go/rules/errors.jsonl')", "ATTACH '" + csv + "' AS other",
 		},
 		"a network read": {
 			"SELECT * FROM read_csv('" + url + "/x.csv')", "SELECT * FROM read_text('" + url + "/x')", "SELECT * FROM '" + url + "/x.parquet'",

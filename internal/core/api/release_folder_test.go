@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"path"
 	"strings"
 	"testing"
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -60,7 +62,10 @@ func ownerWorld(t *testing.T, analyzer string) (*porttest.World, coreapi.Release
 // ownerWorldOf is ownerWorld with the rulebook's files of change added.
 func ownerWorldOf(t *testing.T, analyzer string, change map[string]string) (*porttest.World, coreapi.ReleaseAsk) {
 	t.Helper()
-	w, root := fixtureWorldOf(t, "repo", unblocked(t, change), porttest.Repo{})
+	// the analyzers are given by --go-analyzers, which the row of their name asks for
+	rows := map[string]string{"checkers.jsonl": `{"name":"go-analyzers","tool":"golangci-lint","publisher":"house","licence":"MIT"}` + "\n"}
+	maps.Copy(rows, change)
+	w, root := releasableWorld(t, "repo", unblocked(t, rows), porttest.Repo{})
 	w.Seed("/owner", map[string]string{"package.json": "{\"name\":\"house\"}\n"})
 	w.Seed("/owner/eslint/dist", map[string]string{"index.js": "export default {}\n", "rules/no-x.js": "export const x = 1\n"})
 	w.Seed("/owner/analyzers", map[string]string{"go.mod": "module house/analyzers\n", "wrap/wrap.go": analyzer})
@@ -109,7 +114,7 @@ func TestAReleaseIsWrittenAtItsVersionAndSumsToThePlannedFingerprint(t *testing.
 	t.Parallel()
 	w, ask := ownerWorld(t, "package wrap\n")
 	plan := plannedOf(t, w, ask)
-	if _, ok := w.File(releaseOut, path.Join(plan.Version, coreapi.FolderBundle)); ok {
+	if _, ok := w.File(releaseOut, path.Join(plan.Version, format.RulebookFile)); ok {
 		t.Fatal("the plan wrote the release folder; a plan writes nothing")
 	}
 	p := w.Ports()
@@ -131,7 +136,7 @@ func TestAReleaseIsWrittenAtItsVersionAndSumsToThePlannedFingerprint(t *testing.
 		"checkers/house-eslint/rules/no-x.js": "export const x = 1\n",
 		"checkers/go-analyzers/go.mod":        "module house/analyzers\n",
 		"checkers/go-analyzers/wrap/wrap.go":  "package wrap\n",
-		coreapi.FolderBundle:                  "",
+		format.RulebookFile:                   "",
 		coreapi.FolderChangelog:               "",
 		coreapi.FolderHealth:                  "",
 		coreapi.FolderProof:                   "",
@@ -217,7 +222,7 @@ func TestAReleaseIsRefusedWhereItCannotBeWritten(t *testing.T) {
 	if _, ok := errors.AsType[*release.Refusal](coreapi.WriteRelease(t.Context(), w.Ports(), releaseOut, empty)); !ok {
 		t.Error("a plan with no fingerprint was written")
 	}
-	if _, ok := w.File(releaseOut, path.Join(plan.Version, coreapi.FolderBundle)); ok {
+	if _, ok := w.File(releaseOut, path.Join(plan.Version, format.RulebookFile)); ok {
 		t.Error("a refused write wrote the release")
 	}
 }
@@ -267,9 +272,10 @@ func TestACheckerCutInItsLoginIsNotShown(t *testing.T) {
 }
 
 // TestALaterReleaseReadsItsVersionFromThePreviousFolder: the previous
-// release is the folder the last apply wrote, read by its bundle.json, not
-// by any history; with no change since, there is nothing to release, and a
-// folder that holds no bundle.json is refused.
+// release is the folder the last apply wrote, its version read from its
+// changelog.json, not from any history; with no change since, there is nothing
+// to release. A folder that holds no rulebook.json is refused, and one whose
+// changelog.json does not read ends the plan.
 func TestALaterReleaseReadsItsVersionFromThePreviousFolder(t *testing.T) {
 	t.Parallel()
 	w, ask := ownerWorld(t, "package wrap\n")
@@ -280,19 +286,23 @@ func TestALaterReleaseReadsItsVersionFromThePreviousFolder(t *testing.T) {
 	}
 	const other = "7.1.0"
 	var doc map[string]any
-	if err := json.Unmarshal([]byte(prev[coreapi.FolderBundle]), &doc); err != nil {
+	if err := json.Unmarshal([]byte(prev[coreapi.FolderChangelog]), &doc); err != nil {
 		t.Fatal(err)
 	}
-	rel, ok := doc["release"].(map[string]any)
+	releases, ok := doc["releases"].([]any)
+	if !ok || len(releases) != 1 {
+		t.Fatalf("control: the first changelog lists %v; want one release", doc["releases"])
+	}
+	rel, ok := releases[0].(map[string]any)
 	if !ok || rel["version"] != first.Version {
-		t.Fatalf("control: the first bundle's release is %v; want its version %s", doc["release"], first.Version)
+		t.Fatalf("control: the first changelog's release is %v; want its version %s", releases[0], first.Version)
 	}
 	rel["version"] = other
 	data, err := json.Marshal(doc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	prev[coreapi.FolderBundle] = string(data)
+	prev[coreapi.FolderChangelog] = string(data)
 	w.Seed("/releases/last", prev)
 	ask.Previous = "/releases/last"
 	got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
@@ -300,13 +310,20 @@ func TestALaterReleaseReadsItsVersionFromThePreviousFolder(t *testing.T) {
 		t.Fatalf("PlanRelease after a release: %v", err)
 	}
 	if got.First || got.Previous != other || !got.Nothing {
-		t.Errorf("plan = first %v, previous %q, nothing %v; want the previous %s read from its bundle and nothing to release", got.First, got.Previous, got.Nothing, other)
+		t.Errorf("plan = first %v, previous %q, nothing %v; want the previous %s read from its changelog and nothing to release", got.First, got.Previous, got.Nothing, other)
 	}
 	w.Seed("/releases/none", map[string]string{"notes.md": "x\n"})
 	ask.Previous = "/releases/none"
 	_, err = coreapi.PlanRelease(t.Context(), w.Ports(), ask)
 	if r, ok := errors.AsType[*release.Refusal](err); !ok || !strings.Contains(r.Msg, "not a release folder") {
-		t.Errorf("a previous folder with no bundle.json: %v; want it refused", err)
+		t.Errorf("a previous folder with no rulebook.json: %v; want it refused", err)
+	}
+	prev[coreapi.FolderChangelog] = "{}"
+	w.Seed("/releases/broken", prev)
+	ask.Previous = "/releases/broken"
+	_, err = coreapi.PlanRelease(t.Context(), w.Ports(), ask)
+	if err == nil || !strings.Contains(err.Error(), "read the previous release's "+coreapi.FolderChangelog) {
+		t.Errorf("a previous folder whose changelog does not read: %v; want it refused naming it", err)
 	}
 }
 
@@ -328,7 +345,7 @@ func TestAReleaseReachesNoGit(t *testing.T) {
 	if err := coreapi.WriteRelease(t.Context(), p, releaseOut, plan); err != nil {
 		t.Fatalf("WriteRelease with no git: %v", err)
 	}
-	if _, ok := w.File(releaseOut, path.Join(plan.Version, coreapi.FolderBundle)); !ok {
+	if _, ok := w.File(releaseOut, path.Join(plan.Version, format.RulebookFile)); !ok {
 		t.Error("the release was not written")
 	}
 }

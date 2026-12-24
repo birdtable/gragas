@@ -1,4 +1,4 @@
-// Written by gragas-generate from internal/host/assets/contract/schema/v2/entity-binding.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from internal/host/assets/contract/schema/v3/entity-binding.schema.json; edits are lost, so edit the source and run task gen.
 
 import { z } from "zod";
 import { BindingSeverity, Id, PathOrEmpty, RunPoint, Rung, Slug, TargetType, Text, TextOrEmpty } from "./common.gen.js";

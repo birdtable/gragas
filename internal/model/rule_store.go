@@ -1,6 +1,6 @@
 package model
 
-// StoredRule is one row of rules.jsonl, the row a rule is in the published
+// StoredRule is one row of the rules table, the row a rule is in the published
 // tables: its id, its statement and strength, where it is in its life, and
 // where it came from. The words of its reasoning, its tags, scopes, sources
 // and bindings are rows of tables of their own and have commands of their own.

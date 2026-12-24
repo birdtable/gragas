@@ -5,22 +5,23 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
 
-	"github.com/birdtable/go-files/jsonl"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// The two tables a rule command changes; rule new adds to ids.lock too, where
-// the rulebook has it.
-const (
-	ruleStoreRules   = "rules.jsonl"
-	ruleStoreHistory = "history.jsonl"
-)
+// The history a rule command adds its entry to, beside the rule's line; rule new
+// adds to ids.lock too, where the rulebook has it.
+const ruleStoreHistory = "history.jsonl"
+
+// concernDimension is the dimension a rule's concern tag is of.
+const concernDimension = "concern"
 
 // isRuleSlug is whether s is a lower-case letter, then lower-case letters,
 // digits and hyphens: the form of a part's and a concern's name.
@@ -76,25 +77,25 @@ type movedLine struct {
 	was, is []byte
 }
 
-// ruleStoreBook is the rulebook as a rule command reads it: the bytes of the
-// two tables it may change, the store loaded over every file of the book, and
-// the names list its plan is shown through, nil for none. who makes the
-// change, and record makes the line its plan and its entry keep.
+// ruleStoreBook is the rulebook as a rule command reads it: the files the store
+// loads it from, each rule file by its path below the book, the history, and the
+// names list its plan is shown through, nil for none. who makes the change, and
+// record makes the line its plan and its entry keep.
 type ruleStoreBook struct {
 	root model.Root
 	// dir is the rulebook's folder below root, "" for root itself.
 	dir     string
 	who     string
 	record  Liner
-	files   map[string][]byte
-	rules   []byte
+	files   []model.StoreFile
+	rules   map[string][]byte
 	history []byte
 	names   *format.Names
 	notice  string
 }
 
-// PlanRuleNew plans a draft rule, the next of its concern: one line for
-// rules.jsonl and one entry for history.jsonl. The rulebook with the line is
+// PlanRuleNew plans a draft rule, the next of its concern: one line for its
+// concern's file and one entry for history.jsonl. The rulebook with the line is
 // loaded through the store before the plan is answered, so a plan that would
 // break the rulebook is refused here and never shown.
 //
@@ -121,31 +122,28 @@ func PlanRuleNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, who str
 	if err := b.hasPart(req.Part); err != nil {
 		return nil, err
 	}
-	rows, err := b.rows()
-	if err != nil {
-		return nil, err
-	}
 	locked, hasLock, err := b.issued(p, ask.Root)
 	if err != nil {
 		return nil, err
 	}
-	prefix := req.Part + "." + req.Concern + "."
-	next := nextNumber(prefix, rows, strings.Fields(string(locked)))
-	rule := model.StoredRule{RuleID: model.RuleID(prefix + strconv.Itoa(next)), Statement: req.Statement, Strength: req.Strength, Status: model.Proposed, Origin: model.Authored}
-	line, err := jsonl.Marshal(rule)
+	rule, file, err := b.draft(req, strings.Fields(string(locked)))
 	if err != nil {
-		return nil, fmt.Errorf("write the rule's line: %w", err)
+		return nil, err
 	}
-	entry := model.HistoryEntry{Kind: "new", Entity: "rule:" + string(rule.RuleID), After: model.Lifecycle{Status: rule.Status}, Changed: changedWords(model.StoredRule{}, rule)}
-	w := model.RuleWrite{Path: below(b.dir, ruleStoreRules), Data: line, Append: true, Before: digestOrNone(b.rules)}
+	line, err := writeRuleLine(rule)
+	if err != nil {
+		return nil, err
+	}
+	entry := model.HistoryEntry{Kind: "new", Entity: "rule:" + string(rule.ID), After: model.Lifecycle{Status: rule.Status}, Changed: changedWords(ruleLine{}, rule)}
+	w := model.RuleWrite{Path: below(b.dir, file), Data: line, Append: true, Before: digestOrNone(b.rules[file])}
 	argv := []string{"gragas", "rule", "new", "--concern", req.Part + "." + req.Concern, "--statement", req.Statement, "--strength", string(req.Strength)}
-	writes, moved := []model.RuleWrite{w}, []movedLine{{file: ruleStoreRules, is: line}}
+	writes, moved := []model.RuleWrite{w}, []movedLine{{file: file, is: line}}
 	if hasLock {
-		listed := []byte(string(rule.RuleID) + "\n")
+		listed := []byte(string(rule.ID) + "\n")
 		writes = append(writes, model.RuleWrite{Path: below(b.dir, format.LockFile), Data: listed, Append: true, Before: digestOrNone(locked)})
 		moved = append(moved, movedLine{file: format.LockFile, is: listed})
 	}
-	return b.plan(ctx, p, ruleChange{argv: argv, summary: "add the draft rule " + string(rule.RuleID), rule: rule, entry: entry, writes: writes, moved: moved})
+	return b.plan(ctx, p, ruleChange{argv: argv, summary: "add the draft rule " + string(rule.ID), rule: storedOf(rule), entry: entry, writes: writes, moved: moved})
 }
 
 // issued is the book's ids file, and whether the book has one.
@@ -160,13 +158,18 @@ func (b *ruleStoreBook) issued(p port.Ports, root model.Root) ([]byte, bool, err
 	return data, true, nil
 }
 
-// nextNumber is the number after the highest that an id of prefix has, among
-// the rules and the listed ids: an id listed is issued, whether a rule still
-// has its line or not.
-func nextNumber(prefix string, rows []model.StoredRule, listed []string) int {
-	for _, r := range rows {
-		listed = append(listed, string(r.RuleID))
+// draft is the new rule req asks for and the file its line goes to: the next
+// number of its concern after every rule's and every id of listed, which is
+// issued whether a rule still has its line or not. The part's folder says the
+// layer, so a part with no rule file has no place yet.
+func (b *ruleStoreBook) draft(req model.NewStoredRule, listed []string) (ruleLine, string, error) {
+	if err := b.eachLine(func(r ruleAt) bool {
+		listed = append(listed, string(r.rule.ID))
+		return false
+	}); err != nil {
+		return ruleLine{}, "", err
 	}
+	prefix := req.Part + "." + req.Concern + "."
 	next := 1
 	for _, id := range listed {
 		if n, ok := strings.CutPrefix(id, prefix); ok {
@@ -175,13 +178,35 @@ func nextNumber(prefix string, rows []model.StoredRule, listed []string) int {
 			}
 		}
 	}
-	return next
+	layer := ""
+	for _, p := range slices.Sorted(maps.Keys(b.rules)) {
+		if steps := strings.Split(p, "/"); steps[1] == req.Part {
+			layer = steps[0]
+			break
+		}
+	}
+	if layer == "" {
+		return ruleLine{}, "", &model.RuleRefused{
+			Msg:  textSaid(b.names, fmt.Sprintf("the part %q has no rule file yet, so its layer is not known", req.Part)),
+			Hint: "add the empty file <layer>/" + b.names.Mask(req.Part) + "/rules/<concern>.jsonl, then run this again",
+		}
+	}
+	concerns, err := b.tagsOf(concernDimension)
+	if err != nil {
+		return ruleLine{}, "", err
+	}
+	tags := []string{layer, req.Part}
+	if concern := req.Part + "." + req.Concern; concerns[concern] {
+		tags = append(tags, concern)
+	}
+	slices.Sort(tags)
+	rule := ruleLine{ID: model.RuleID(prefix + strconv.Itoa(next)), Statement: req.Statement, Strength: req.Strength, Status: model.Proposed, Origin: model.Authored, Tags: tags}
+	return rule, path.Join(layer, req.Part, "rules", req.Concern+".jsonl"), nil
 }
 
 // PlanRuleEdit plans a change of a rule's statement, strength, owner or dates:
-// the rule's line in rules.jsonl, or for the owner its line in rule_tags.jsonl,
-// is rewritten where it is, every other line stays byte for byte, and one entry
-// records it.
+// the rule's line is rewritten where it is, the owner among its tags, every other
+// line stays byte for byte, and one entry records it.
 func PlanRuleEdit(ctx context.Context, p port.Ports, ask model.ChangeAsk, who string, record Liner, req model.EditStoredRule) (*model.RuleStorePlan, error) {
 	if req.Statement == nil && req.Strength == nil && req.Owner == nil && req.ReviewBy == nil && req.ZeroBy == nil {
 		return nil, &model.RuleRefused{Msg: "nothing to change", Hint: "give --statement, --strength, --rule-owner, --review-by or --zero-by"}
@@ -200,7 +225,7 @@ func PlanRuleEdit(ctx context.Context, p port.Ports, ask model.ChangeAsk, who st
 			argv = append(argv, f.flag, *f.give)
 		}
 	}
-	return b.rewrite(ctx, p, ruleTarget{id: req.ID, kind: "edit", argv: argv, owner: req.Owner}, func(r *model.StoredRule) error {
+	return b.rewrite(ctx, p, ruleTarget{id: req.ID, kind: "edit", argv: argv, owner: req.Owner}, func(r *ruleLine) error {
 		return editRow(r, &req)
 	})
 }
@@ -223,13 +248,13 @@ func PlanRuleRetire(ctx context.Context, p port.Ports, ask model.ChangeAsk, who 
 	if req.Reason != "" {
 		argv = append(argv, "--reason", req.Reason)
 	}
-	return b.rewrite(ctx, p, ruleTarget{id: req.ID, kind: "retire", argv: argv}, func(r *model.StoredRule) error {
+	return b.rewrite(ctx, p, ruleTarget{id: req.ID, kind: "retire", argv: argv}, func(r *ruleLine) error {
 		if r.Status == model.Retired {
-			return &model.RuleRefused{Msg: fmt.Sprintf("%s is retired already", r.RuleID), Hint: "nothing to do"}
+			return &model.RuleRefused{Msg: fmt.Sprintf("%s is retired already", r.ID), Hint: "nothing to do"}
 		}
 		r.Status = model.Retired
 		if req.ReplacedBy != "" {
-			r.ReplacedBy = &req.ReplacedBy
+			r.ReplacedBy = req.ReplacedBy
 		}
 		return nil
 	})

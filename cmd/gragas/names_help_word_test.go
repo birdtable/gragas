@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/config"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
 )
@@ -25,7 +26,7 @@ func helpSaid(t *testing.T, line string, args ...string) (int, string, string) {
 
 func ranHelp(t *testing.T, cfg config.Config, dir string, args ...string) (int, string, string) {
 	t.Helper()
-	return ranApart(t.Context(), t, cfg, dir, runStores{plain: hoststore.New(contract.TableFiles(), nil)}, append([]string{"help"}, args...)...)
+	return ranApart(t.Context(), t, cfg, dir, runStores{plain: hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)}, append([]string{"help"}, args...)...)
 }
 
 // TestHelpOfAWordThatIsNoTopicHidesAListedName: help says back a word that is

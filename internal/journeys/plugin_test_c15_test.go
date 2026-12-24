@@ -21,7 +21,7 @@ func standinWithout(t *testing.T, op string) (dir, bundle string) {
 	}
 	dir = t.TempDir()
 	files := map[string]string{
-		"plugins/standin/1.0.0/manifest.json":                     manifest + wasmLine(module),
+		"plugins/standin/1.0.0/plugin.json":                       manifest + wasmLine(module),
 		"plugins/standin/1.0.0/plugin.wasm":                       string(module),
 		"plugins/standin/1.0.0/testdata/recordings/1.0.0/out.txt": "raw output",
 	}

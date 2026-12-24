@@ -68,6 +68,7 @@ func TestProjectInitSaysWhatTheFirstPinChangesForCheck(t *testing.T) {
 		pinned bool
 		want   string
 	}{
+		"the new form":        {book: "rulebook/rulebook.json", want: reads + ", and the rulebook from inside rulebook/"},
 		"tables":              {book: "rulebook/rulebook.jsonl", want: reads + ", and the rulebook from inside rulebook/"},
 		"YAML":                {book: "rulebook/rulebook.yaml", want: reads + ", and the rulebook from inside rulebook/"},
 		"the old layout":      {book: "rulebook/parts.yaml", want: reads + ", and not the rulebook in rulebook/"},

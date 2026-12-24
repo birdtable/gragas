@@ -18,19 +18,18 @@ import (
 
 func ruleStoreAt() time.Time { return time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC) }
 
-const ruleLineA = `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.style.1","statement":"Wrap errors.","status":"active","strength":"must"}` + "\n"
-const ruleLineB = `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.style.2","statement":"Name returns.","status":"active","strength":"should"}` + "\n"
+// rulesAt is the file the tests' rules are in.
+const rulesAt = "lang/go/rules/style.jsonl"
+
+const ruleLineA = `{"id":"go.style.1","statement":"Wrap errors.","strength":"must","status":"active","origin":"authored","tags":["go","lang"]}` + "\n"
+const ruleLineB = `{"id":"go.style.2","statement":"Name returns.","strength":"should","status":"active","origin":"authored","tags":["go","lang"]}` + "\n"
 
 func ruleStoreWorld(t *testing.T, rules string) (*porttesting.World, port.Ports, model.Root) {
 	t.Helper()
 	w := porttesting.NewWorld(t)
 	w.SeedStore(porttesting.StoreSeed{})
 	w.Instant(ruleStoreAt())
-	files := map[string]string{"history.jsonl": "", "rulebook.jsonl": "{}\n"}
-	if rules != "" {
-		files["rules.jsonl"] = rules
-	}
-	return w, w.Ports(), w.Seed("/book", files)
+	return w, w.Ports(), w.Seed("/book", map[string]string{"history.jsonl": "", "rulebook.json": "{}\n", rulesAt: rules})
 }
 
 // barred is the record the tests plan with: it joins the words by a bar, so a
@@ -48,7 +47,7 @@ func ruleApplied(t *testing.T, p port.Ports, root model.Root, plan *model.RuleSt
 }
 
 // TestRuleNewAddsOneRuleLineAndOneHistoryEntry: a new rule is the next of its
-// concern, proposed and authored, and the plan writes one line to rules.jsonl
+// concern, proposed and authored, and the plan writes one line to the concern's file
 // and one entry to history.jsonl; the store was loaded with both.
 // Risk: the plan rewrites the rules file, takes a number already in use, or
 // writes no entry, so the diff is more than one rule line and one entry.
@@ -57,8 +56,8 @@ func TestRuleNewAddsOneRuleLineAndOneHistoryEntry(t *testing.T) {
 	w, p, root := ruleStoreWorld(t, ruleLineA+ruleLineB)
 	plan, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me@example.org", barred, model.NewStoredRule{Part: "go", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
 	ruleApplied(t, p, root, plan, err)
-	rules, _ := w.File(root, "rules.jsonl")
-	want := ruleLineA + ruleLineB + `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"go.style.3","statement":"Wrap errors.","status":"proposed","strength":"must"}` + "\n"
+	rules, _ := w.File(root, rulesAt)
+	want := ruleLineA + ruleLineB + `{"id":"go.style.3","statement":"Wrap errors.","strength":"must","status":"proposed","origin":"authored","tags":["go","lang"]}` + "\n"
 	if rules != want {
 		t.Errorf("rules.jsonl is\n%s\nwant\n%s", rules, want)
 	}
@@ -90,9 +89,9 @@ func TestRuleEditAndRetireEachAppendTheirEntryAndTouchOneLine(t *testing.T) {
 	ruleApplied(t, p, root, plan, err)
 	plan, err = coreapi.PlanRuleRetire(ctx, p, model.ChangeAsk{Root: root}, "me", barred, model.RetireStoredRule{ID: "go.style.2", ReplacedBy: "go.style.1"})
 	ruleApplied(t, p, root, plan, err)
-	rules, _ := w.File(root, "rules.jsonl")
+	rules, _ := w.File(root, rulesAt)
 	lines := strings.SplitAfter(rules, "\n")
-	if len(lines) != 3 || !strings.Contains(lines[0], `"statement":"Wrap every error."`) || !strings.Contains(lines[1], `"status":"retired"`) || !strings.Contains(lines[1], `"replaced_by_rule_id":"go.style.1"`) {
+	if len(lines) != 3 || !strings.Contains(lines[0], `"statement":"Wrap every error."`) || !strings.Contains(lines[1], `"status":"retired"`) || !strings.Contains(lines[1], `"replaced_by":"go.style.1"`) {
 		t.Fatalf("rules.jsonl is\n%s", rules)
 	}
 	hist, _ := w.File(root, "history.jsonl")
@@ -126,10 +125,11 @@ func TestARulePlanSaysItsCommandAndItsRows(t *testing.T) {
 	if err := errors.Join(e1, e2, e3); err != nil {
 		t.Fatal(err)
 	}
+	// a row that hides a name is written again, its keys sorted
 	row := func(id, by, statement, status, strength string) string {
-		return `{"origin":"authored","replaced_by_rule_id":` + by + `,"rule_id":"` + id + `","statement":"` + statement + `","status":"` + status + `","strength":"` + strength + `"}`
+		return `{"id":"` + id + `","origin":"authored",` + by + `"statement":"` + statement + `","status":"` + status + `","strength":"` + strength + `","tags":["go","lang"]}`
 	}
-	was := "rules.jsonl before: " + row("go.style.2", "null", "Ask <name>.", "active", "should")
+	was := rulesAt + " before: " + row("go.style.2", "", "Ask <name>.", "active", "should")
 	for _, tc := range []struct {
 		name string
 		plan *model.RuleStorePlan
@@ -137,11 +137,11 @@ func TestARulePlanSaysItsCommandAndItsRows(t *testing.T) {
 		rows []string
 	}{
 		{"new", made, []string{"gragas", "rule", "new", "--concern", "go.style", "--statement", st, "--strength", "may"},
-			[]string{"rules.jsonl adds: " + row("go.style.3", "null", "Tell <name>.", "proposed", "may")}},
+			[]string{rulesAt + " adds: " + row("go.style.3", "", "Tell <name>.", "proposed", "may")}},
 		{"edit", edited, []string{"gragas", "rule", "edit", "go.style.2", "--statement", st, "--strength", "may"},
-			[]string{was, "rules.jsonl after:  " + row("go.style.2", "null", "Tell <name>.", "active", "may")}},
+			[]string{was, rulesAt + " after:  " + row("go.style.2", "", "Tell <name>.", "active", "may")}},
 		{"retire", retired, []string{"gragas", "rule", "retire", "go.style.2", "--replaced-by", "go.style.1"},
-			[]string{was, "rules.jsonl after:  " + row("go.style.2", `"go.style.1"`, "Ask <name>.", "retired", "should")}},
+			[]string{was, rulesAt + " after:  " + row("go.style.2", `"replaced_by":"go.style.1",`, "Ask <name>.", "retired", "should")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -173,12 +173,12 @@ func TestARulePlanIsAppliedOnlyToTheFilesItRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.Seed("/book", map[string]string{"history.jsonl": "", "rules.jsonl": ruleLineA + ruleLineB})
+	w.Seed("/book", map[string]string{"history.jsonl": "", rulesAt: ruleLineA + ruleLineB})
 	var refused *model.RuleRefused
 	if err := coreapi.ApplyRuleStore(context.Background(), p, root, plan); !errors.As(err, &refused) {
 		t.Fatalf("apply answered %v, want a refusal", err)
 	}
-	if got, _ := w.File(root, "rules.jsonl"); got != ruleLineA+ruleLineB {
+	if got, _ := w.File(root, rulesAt); got != ruleLineA+ruleLineB {
 		t.Errorf("rules.jsonl was written: %s", got)
 	}
 }
@@ -224,7 +224,7 @@ func TestAFailedSecondWritePutsTheRuleLineBack(t *testing.T) {
 	if !errors.Is(err, disk) {
 		t.Fatalf("the apply answered %v, want the write's own error", err)
 	}
-	if rules, _ := w.File(root, "rules.jsonl"); rules != ruleLineA {
+	if rules, _ := w.File(root, rulesAt); rules != ruleLineA {
 		t.Errorf("rules.jsonl is\n%s\nwant it as the plan read it\n%s", rules, ruleLineA)
 	}
 	if hist, _ := w.File(root, "history.jsonl"); hist != "" {
@@ -256,12 +256,12 @@ func TestARuleApplyIsOneRunOfTheFileJournal(t *testing.T) {
 // drops a date, and its finding with it, or refuses the line.
 func TestRuleEditKeepsTheDatesOfTheLine(t *testing.T) {
 	t.Parallel()
-	dated := `{"origin":"authored","replaced_by_rule_id":null,"review_by":"2027-03-01","rule_id":"go.style.1","statement":"Wrap errors.","status":"active","strength":"must","zero_by":"2027-06-01"}` + "\n"
+	dated := `{"id":"go.style.1","statement":"Wrap errors.","strength":"must","status":"active","review_by":"2027-03-01","zero_by":"2027-06-01","origin":"authored"}` + "\n"
 	w, p, root := ruleStoreWorld(t, dated)
 	st := "Wrap every error."
 	plan, err := coreapi.PlanRuleEdit(context.Background(), p, model.ChangeAsk{Root: root}, "me", barred, model.EditStoredRule{ID: "go.style.1", Statement: &st})
 	ruleApplied(t, p, root, plan, err)
-	rules, _ := w.File(root, "rules.jsonl")
+	rules, _ := w.File(root, rulesAt)
 	if want := strings.Replace(dated, "Wrap errors.", st, 1); rules != want {
 		t.Errorf("rules.jsonl is\n%s\nwant\n%s", rules, want)
 	}
@@ -269,17 +269,17 @@ func TestRuleEditKeepsTheDatesOfTheLine(t *testing.T) {
 
 // TestRuleEditSaysWhatMoved: the entry of an edit carries the rule's whole
 // lifecycle before and after, the owner among it, and the digests of the words
-// that moved; the owner is changed in rule_tags.jsonl alone.
+// that moved; the owner is changed among the line's tags alone.
 // Risk: an edit leaves "proposed -> proposed" behind, so no guard can tell
 // which fields it covers.
 func TestRuleEditSaysWhatMoved(t *testing.T) {
 	t.Parallel()
 	const (
 		tagRows = `{"dimension_id":"owner","tag_id":"owner.ann"}` + "\n" + `{"dimension_id":"owner","tag_id":"owner.bo"}` + "\n" + `{"dimension_id":"kind","tag_id":"kind.cli"}` + "\n"
-		filed   = `{"rule_id":"go.style.1","tag_id":"kind.cli"}` + "\n" + `{"rule_id":"go.style.1","tag_id":"owner.ann"}` + "\n" + `{"rule_id":"go.style.2","tag_id":"owner.ann"}` + "\n"
 	)
-	w, p, root := ruleStoreWorld(t, ruleLineA+ruleLineB)
-	w.Seed("/book", map[string]string{"history.jsonl": "", "rulebook.jsonl": "{}\n", "rules.jsonl": ruleLineA + ruleLineB, "tags.jsonl": tagRows, "rule_tags.jsonl": filed})
+	filed := strings.Replace(ruleLineA, `["go","lang"]`, `["go","kind.cli","lang","owner.ann"]`, 1)
+	w, p, root := ruleStoreWorld(t, filed+ruleLineB)
+	w.Seed("/book", map[string]string{"history.jsonl": "", "rulebook.json": "{}\n", rulesAt: filed + ruleLineB, "tags.jsonl": tagRows})
 	st, owner, day, none := "Wrap every error.", "bo", "2027-06-01", ""
 	entry := func() release.HistoryEntry {
 		t.Helper()
@@ -307,8 +307,8 @@ func TestRuleEditSaysWhatMoved(t *testing.T) {
 	if want := (model.Lifecycle{Status: model.Active, Owner: "bo", ReviewBy: day, ZeroBy: day}); e.After != want || *e.Before != kept || e.Changed != nil {
 		t.Errorf("an owner and date edit left %+v, %+v, %+v", e.Changed, *e.Before, e.After)
 	}
-	if got, _ := w.File(root, "rule_tags.jsonl"); got != strings.Replace(filed, `"go.style.1","tag_id":"owner.ann"`, `"go.style.1","tag_id":"owner.bo"`, 1) {
-		t.Errorf("rule_tags.jsonl is\n%s", got)
+	if got, _ := w.File(root, rulesAt); !strings.Contains(got, `["go","kind.cli","lang","owner.bo"]`) || strings.Contains(got, "owner.ann") || !strings.HasSuffix(got, ruleLineB) {
+		t.Errorf("the rules are\n%s", got)
 	}
 	if want := `gragas|rule|edit|go.style.1|--rule-owner|bo|--review-by|2027-06-01|--zero-by|2027-06-01`; e.Command != want {
 		t.Errorf("the command is %q, want %q", e.Command, want)
@@ -335,7 +335,7 @@ func TestRuleEditSaysWhatMoved(t *testing.T) {
 func TestRuleNewRefusesAPartNoTagNames(t *testing.T) {
 	t.Parallel()
 	w, p, root := ruleStoreWorld(t, ruleLineA)
-	w.Seed("/book", map[string]string{"history.jsonl": "", "rulebook.jsonl": "{}\n", "rules.jsonl": ruleLineA, "tags.jsonl": `{"description":"Go","dimension_id":"part","position":1,"tag_id":"go"}` + "\n"})
+	w.Seed("/book", map[string]string{"history.jsonl": "", "rulebook.json": "{}\n", rulesAt: ruleLineA, "tags.jsonl": `{"description":"Go","dimension_id":"part","position":1,"tag_id":"go"}` + "\n"})
 	_, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me@example.org", barred, model.NewStoredRule{Part: "og", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
 	var refused *model.RuleRefused
 	if !errors.As(err, &refused) || !strings.Contains(refused.Msg, `no part "og"`) {
@@ -343,14 +343,28 @@ func TestRuleNewRefusesAPartNoTagNames(t *testing.T) {
 	}
 }
 
+// TestRuleNewNeedsAPartThatHasARuleFile: a part's folder says its layer, so a
+// new rule of a part with no rule file has no place, and the hint says what to
+// add.
+// Risk: a rule is written under a layer that was guessed.
+func TestRuleNewNeedsAPartThatHasARuleFile(t *testing.T) {
+	t.Parallel()
+	_, p, root := ruleStoreWorld(t, ruleLineA)
+	_, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me", barred, model.NewStoredRule{Part: "rust", Concern: "style", Statement: "S.", Strength: model.May})
+	var refused *model.RuleRefused
+	if !errors.As(err, &refused) || !strings.Contains(refused.Hint, "<layer>/rust/rules/") {
+		t.Fatalf("the plan answered %v, want a refusal that says what to add", err)
+	}
+}
+
 // TestRuleNewAddsItsIDToTheIDsFile: a rulebook with ids.lock gets the new id
 // there in the same plan, and an id listed there is not taken again, though no
-// line of rules.jsonl has it.
+// line of a rule line has it.
 // Risk: the file falls behind the rules, or a removed rule's id is reused.
 func TestRuleNewAddsItsIDToTheIDsFile(t *testing.T) {
 	t.Parallel()
 	w, p, root := ruleStoreWorld(t, ruleLineA)
-	w.Seed("/book", map[string]string{"history.jsonl": "", "rulebook.jsonl": "{}\n", "rules.jsonl": ruleLineA, "ids.lock": "go.style.1\ngo.style.2"})
+	w.Seed("/book", map[string]string{"history.jsonl": "", "rulebook.json": "{}\n", rulesAt: ruleLineA, "ids.lock": "go.style.1\ngo.style.2"})
 	plan, err := coreapi.PlanRuleNew(context.Background(), p, model.ChangeAsk{Root: root}, "me@example.org", barred, model.NewStoredRule{Part: "go", Concern: "style", Statement: "Wrap errors.", Strength: model.Must})
 	ruleApplied(t, p, root, plan, err)
 	if got, _ := w.File(root, "ids.lock"); got != "go.style.1\ngo.style.2\ngo.style.3\n" {

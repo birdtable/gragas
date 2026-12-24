@@ -113,7 +113,7 @@ func TestAPluginUpgradesPlanHidesAListedName(t *testing.T) {
 	t.Parallel()
 	of := func(version, grants, more string) map[string]string {
 		b := upBundleWith(version, grants, more)
-		b["manifest.json"] = strings.Replace(b["manifest.json"], `"name": "standin"`, `"name": "`+madeUpName+`"`, 1)
+		b["plugin.json"] = strings.Replace(b["plugin.json"], `"name": "standin"`, `"name": "`+madeUpName+`"`, 1)
 		b["testdata/"+madeUpName+".txt"] = "a"
 		return b
 	}
@@ -135,13 +135,13 @@ func TestAPluginUpgradesPlanHidesAListedName(t *testing.T) {
 		"file:plugins/<name>/1.1.0/testdata/<name>: added",
 		"plugin:<name>@1.1.0: sha256:",
 		"plugin:<name>@1.0.0: lock entry removed",
-		"file:plugins/<name>/1.0.0/manifest.json: removed",
+		"file:plugins/<name>/1.0.0/plugin.json: removed",
 		"this approves nothing: <name>@1.1.0 is installed and not approved by this upgrade; gragas plugin approve shows what an approval covers",
 	)
 	harness := func(version, folder, matcher string) map[string]string {
 		m := string(harnessManifest(madeUpName, version))
 		m = strings.Replace(m, ".harness/rules", folder, 1)
-		return map[string]string{"plugin.wasm": string(listWasm()), "manifest.json": strings.Replace(m, "Edit|Write", matcher, 1)}
+		return map[string]string{"plugin.wasm": string(listWasm()), "plugin.json": strings.Replace(m, "Edit|Write", matcher, 1)}
 	}
 	holdsUnder(t, func(list string) *coreapi.Change {
 		return namedUp(t, list, harness("1.0.0", ".harness/rules", "Edit"), harness("1.1.0", ".harness/"+madeUpName, "Edit|"+madeUpName))
@@ -218,7 +218,7 @@ func addNamed(t *testing.T, list string) (*porttest.World, model.Root, coreapi.P
 	root := w.Seed("/work/repo", map[string]string{"keep": "k"})
 	ask := addAsk(root, "run-1")
 	ask.Ref.Name, ask.Bounds = madeUpName, pluginbundle.DefaultBounds()
-	ask.Files = []model.File{{Path: "plugin.wasm", Data: listWasm()}, {Path: "manifest.json", Data: listManifest(madeUpName, "1.0.0")}, {Path: "testdata/" + madeUpName, Data: []byte("a")}}
+	ask.Files = []model.File{{Path: "plugin.wasm", Data: listWasm()}, {Path: "plugin.json", Data: listManifest(madeUpName, "1.0.0")}, {Path: "testdata/" + madeUpName, Data: []byte("a")}}
 	if list != "" {
 		w.SeedOutside("/names", list)
 		ask.Ask.NamesFile = "/names"
@@ -241,7 +241,7 @@ func TestAPluginAddsPlanHidesAListedName(t *testing.T) {
 		}
 		return c
 	}, "Plugin <name>@1.0.0",
-		"file:plugins/<name>/1.0.0/manifest.json: added",
+		"file:plugins/<name>/1.0.0/plugin.json: added",
 		"file:plugins/<name>/1.0.0/testdata/<name>: added",
 		"plugin:<name>@1.0.0: sha256:",
 		"this approves nothing: gragas plugin approve shows what an approval covers",
@@ -259,7 +259,7 @@ func TestAPluginIsNotPlannedUnderAListThatCannotBeRead(t *testing.T) {
 	if ref != nil || err == nil || !strings.Contains(err.Error(), "the names file") || strings.Contains(err.Error(), madeUpName) {
 		t.Errorf("the add = %v, %v; want the list's fault", ref, err)
 	}
-	w.Seed("/work/src", map[string]string{madeUpName + "/1.1.0/manifest.json": "{}"})
+	w.Seed("/work/src", map[string]string{madeUpName + "/1.1.0/plugin.json": "{}"})
 	up := upAsk(root, "gragas plugin upgrade", "up-1")
 	up.NamesFile = "/names"
 	_, ref, err = coreapi.PluginUpgradeFrom(t.Context(), w.Ports(), "/work/src", madeUpName, up)

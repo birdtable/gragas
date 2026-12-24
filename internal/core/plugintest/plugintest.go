@@ -76,7 +76,7 @@ type Recording struct {
 type Bundle struct {
 	// Name and Version are the folders the bundle sits in.
 	Name, Version string
-	// Manifest is manifest.json, nil when the bundle has none.
+	// Manifest is plugin.json, nil when the bundle has none.
 	Manifest []byte
 	// Wasm is plugin.wasm and HasWasm says it is there.
 	Wasm    []byte
@@ -199,15 +199,15 @@ const unread = "the manifest was not read (see C1)"
 // type reads, so a manifest that breaks one of them fails that check and not C1.
 func readManifest(b Bundle) (canon.Object, model.PluginCheck) {
 	if b.Manifest == nil {
-		return nil, result(1, []string{"manifest.json is not in the bundle"})
+		return nil, result(1, []string{"plugin.json is not in the bundle"})
 	}
 	v, err := canon.Decode(b.Manifest)
 	if err != nil {
-		return nil, result(1, []string{"manifest.json is not one JSON document: " + err.Error()})
+		return nil, result(1, []string{"plugin.json is not one JSON document: " + err.Error()})
 	}
 	o, ok := v.(canon.Object)
 	if !ok {
-		return nil, result(1, []string{"manifest.json is not an object"})
+		return nil, result(1, []string{"plugin.json is not an object"})
 	}
 	read := canon.Object{}
 	maps.Copy(read, o)

@@ -143,7 +143,7 @@ func ProjectPath(f ProjectFile, of string) string {
 	case ProjectHistory:
 		return path.Join(ProjectDir, "history.jsonl")
 	case ProjectWaivers:
-		return path.Join(ProjectDir, "waivers.json")
+		return path.Join(ProjectDir, "waivers.jsonl")
 	case ProjectBaselines:
 		return path.Join(ProjectDir, "baselines.json")
 	case ProjectChecks:

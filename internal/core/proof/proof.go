@@ -119,6 +119,30 @@ func BindingText(ref model.BindingRef) string {
 	return string(ref.Rule) + "#" + digest.Hex([]byte(ref.Binding))
 }
 
+// Named is cells with each one's binding named by rule, tool, target and
+// entry, as book holds them: a book holds no two bindings alike in the four.
+// The four are taken from the digest match each time and never from what a
+// cell already says, so a cell kept from before a binding changed matches
+// none, has none of the four and proves nothing.
+func Named(book model.Book, cells []model.Cell) []model.Cell {
+	type name struct {
+		rule model.RuleID
+		b    model.Binding
+	}
+	names := map[string]name{}
+	for _, r := range book.Rules {
+		for _, b := range r.Bindings {
+			names[BindingText(b.Ref(r.ID))] = name{r.ID, b}
+		}
+	}
+	out := slices.Clone(cells)
+	for i := range out {
+		n := names[out[i].Binding]
+		out[i].Rule, out[i].Tool, out[i].Target, out[i].Entry = n.rule, n.b.Tool, n.b.Target, n.b.Key
+	}
+	return out
+}
+
 // Truths is the grid the standing derivation reads: for each binding of the
 // book that has a cell, or a tested version with none, the truth the cells
 // give it across every tool version. One failing cell makes the binding fail,

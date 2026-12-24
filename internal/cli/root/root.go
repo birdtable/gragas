@@ -144,6 +144,9 @@ type session struct {
 	sarif bool
 	// applied is whether the run was given --apply to write.
 	applied bool
+	// proposed say the parts init proposed where nobody could be asked, each
+	// with what it was seen by, names hidden.
+	proposed []string
 	// printed is whether a command wrote a document of its own.
 	printed bool
 	// unsaid is the word a run whose answer could not be given ends on at

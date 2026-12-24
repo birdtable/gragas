@@ -32,8 +32,8 @@ func TestAQuerysRuleTrialsAreTheReleasesThatShippedARuleOnTrial(t *testing.T) {
 			`"previous":"%s","who":"a b","when":"2026-01-02T00:00:00Z","plan":"%s"}`, model.FormatVersion, number, rule, digest, digest) + "\n"
 	}
 	history := readIn(t, dir, "book/history.jsonl")
-	rules := strings.NewReplacer(`"go.a.1","statement":"Say why.","strength":"must","status":"active"`, `"go.a.1","statement":"Say why.","strength":"must","status":"trial"`,
-		`"go.a.2","statement":"Say how.","strength":"should","status":"active"`, `"go.a.2","statement":"Say how.","strength":"should","status":"trial"`).
+	rules := strings.NewReplacer(`"go.a.1","statement":"Say why.","status":"active","strength":"must"`, `"go.a.1","statement":"Say why.","status":"trial","strength":"must"`,
+		`"go.a.2","statement":"Say how.","status":"active","strength":"should"`, `"go.a.2","statement":"Say how.","status":"trial","strength":"should"`).
 		Replace(readIn(t, dir, "book/rules.jsonl"))
 	// The rulebook is the top of its own repository, as a released one is.
 	book := filepath.Join(dir, "book")
@@ -115,7 +115,7 @@ func TestAQuerySaysWhereTheReleasesOfARuleOnTrialWereNotCounted(t *testing.T) {
 	}
 	silent("book", all) // no rule is on trial
 	writeFiles(t, dir, map[string]string{"book/rules.jsonl": strings.Replace(readIn(t, dir, "book/rules.jsonl"),
-		`"strength":"should","status":"active"`, `"strength":"should","status":"trial"`, 1)})
+		`"status":"active","strength":"should"`, `"status":"trial","strength":"should"`, 1)})
 	says("book", "this folder is not the top of a git repository")
 	silent("book", "SELECT rule_id FROM rules")
 	says(".", "the project pins a folder")
@@ -189,7 +189,7 @@ func TestThePageRowsSayWhereTheReleasesWereNotCounted(t *testing.T) {
 
 // TestAPinnedReleasesRuleTrialsAreWhatItsBundleLists: in a project pinned to a
 // release, rule_trials holds what the release lists of each rule on trial, in
-// its trials.json or else its bundle.
+// its changelog.json.
 // Risk: a project's page shows no release for a trial, or counts the tags of
 // the project's own repository.
 func TestAPinnedReleasesRuleTrialsAreWhatItsBundleLists(t *testing.T) {
@@ -197,11 +197,11 @@ func TestAPinnedReleasesRuleTrialsAreWhatItsBundleLists(t *testing.T) {
 	dir, run := queryProject(t)
 	writeFiles(t, dir, map[string]string{
 		"book/rules.jsonl": strings.Replace(readIn(t, dir, "book/rules.jsonl"),
-			`"strength":"should","status":"active"`, `"strength":"should","status":"proposed"`, 1),
+			`"status":"active","strength":"should"`, `"status":"proposed","strength":"should"`, 1),
 		"book/example_pairs.jsonl": `{"rule_id":"go.a.2","number":1,"target":"source"}` + "\n",
 		"book/decisions.jsonl":     `{"decision_id":"why","title":"Why","text":"Reasons are kept.","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"a","decided_on":"2026-11-01"}` + "\n",
 	})
-	project, in, _ := pinnedToARelease(t, dir, run, func(source string, in func(string, ...string) string) {
+	project, in := pinnedToARelease(t, dir, run, func(source string, in func(string, ...string) string) {
 		in(source, "rule", "promote", "go.a.2", "--decision", "why", "--apply")
 		for _, args := range [][]string{{"add", "-A"}, {"commit", "-qm", "a trial"}} {
 			configtest.MustGit(t, source, nil, args...)
@@ -219,6 +219,6 @@ func TestAPinnedReleasesRuleTrialsAreWhatItsBundleLists(t *testing.T) {
 		t.Errorf("rule_trials = %s, want go.a.2 shipped on trial by 1.0.0", got)
 	}
 	if len(doc.NotChecked) != 0 {
-		t.Errorf("a release with a bundle says %q, want nothing", doc.NotChecked)
+		t.Errorf("a release that lists its trials says %q, want nothing", doc.NotChecked)
 	}
 }

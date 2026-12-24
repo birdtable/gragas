@@ -108,7 +108,7 @@ func serveProofWith(t *testing.T, dir, config string, by proofBy, do func(args .
 	}
 	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "findings", "preset"], "delivery": "none", "extends": false, "warning": false, ` + configs + by.members +
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "preset": {"path": "standin.conf", "inputs": [], "mark": true}, "wasm": "` + sha256Of(module) + `"}` + "\n"
-	put(t, filepath.Join(dir, authorFolder), map[string]string{"manifest.json": manifest, "plugin.wasm": string(module)})
+	put(t, filepath.Join(dir, authorFolder), map[string]string{"plugin.json": manifest, "plugin.wasm": string(module)})
 	pair := provePair(by.bad)
 	pair["pairs/go.errors.1/1/good.txt"] = by.good
 	put(t, dir, pair)
