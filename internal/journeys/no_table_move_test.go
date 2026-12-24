@@ -61,6 +61,10 @@ func TestAProjectWithAHarnessIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold(
 	}
 	takeOutTheLock(t, dir)
 	asPlanned(t, dir, env, "init of the newer release", "init", "--version", next.version, "--parts", "base")
+	// each line's plan is read first; approve's, with no --apply, is all it needs
+	if plan := run(t, dir, env, "plugin", "add", folder); plan.code != 0 && plan.code != 6 {
+		t.Fatalf("plugin add again, its plan: exit %d\n%s%s", plan.code, plan.stdout, plan.stderr)
+	}
 	ends(t, "plugin add again", run(t, dir, env, "plugin", "add", folder, "--apply"), 0)
 	ends(t, "plugin approve again", run(t, dir, env, "plugin", "approve", moveHarness+"@"+moveHarnessVersion), 0, "already approved")
 	asPlanned(t, dir, env, "init --agents again", "init", "--agents", moveHarness)
@@ -70,6 +74,45 @@ func TestAProjectWithAHarnessIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold(
 		t.Errorf("init --agents wrote no index again: %v", err)
 	}
 	checked(t, dir, env, "after the move")
+}
+
+// TestAProjectWithAPlacedPresetIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold:
+// the same move with a preset the release placed in the project, which the
+// newer release changes. With the lock gone nothing says gragas placed the
+// file, so init refuses and names it; it is moved out of the project and the
+// step runs again. No plugin reads golangci-lint here, so check ends not ready
+// for it before the move and after. Risk: a project told two steps of which
+// the second is refused, with no word of what to do.
+func TestAProjectWithAPlacedPresetIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold(t *testing.T) {
+	t.Parallel()
+	const noReader = "golangci-lint: no reader is held for this tool"
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := newPlacingSource(t, env)
+	first := source.release(t, "")
+	dir := newFolder(t)
+	ends(t, "init on the first release", run(t, dir, env, append(source.initArgs(first), "--apply")...), 0, "done")
+	ends(t, "check after init", run(t, dir, env, "check"), 4, noReader)
+	commitAll(t, dir, env)
+	next := movedRelease(t, source, first)
+	if next.files[releasedPreset] == first.files[releasedPreset] {
+		t.Fatalf("release %s ships the preset of %s; want another", next.version, first.version)
+	}
+	ontoNoTable(t, source, first, dir)
+
+	takeOutTheLock(t, dir)
+	args := []string{"init", "--version", next.version, "--parts", "base"}
+	ends(t, "init over the placed preset", run(t, dir, env, args...), 5, placedPreset, "gragas did not place it")
+	if err := os.Rename(filepath.Join(dir, filepath.FromSlash(placedPreset)), filepath.Join(t.TempDir(), presetFile)); err != nil {
+		t.Fatal(err)
+	}
+	asPlanned(t, dir, env, "init of the newer release", args...)
+
+	onRelease(t, dir, next)
+	if got := read(t, dir, placedPreset); got != next.files[releasedPreset] {
+		t.Errorf("init placed\n%s\nwant the newer release's\n%s", got, next.files[releasedPreset])
+	}
+	ends(t, "check after the move", run(t, dir, env, "check"), 4, noReader)
 }
 
 // onBuiltRelease is a project on the first release of a source of its own,
@@ -132,6 +175,9 @@ func ontoNoTable(t *testing.T, source builtSource, first builtRelease, dir strin
 		body := replaced(t, read(t, dir, at), `"version":"`+first.version+`"`, `"version":"`+version+`"`, 1)
 		write(t, dir, at, replaced(t, body, `"`+hashKey+`":"`+first.fingerprint+`"`, `"`+hashKey+`":"`+sum+`"`, 1))
 	}
+	// check fetches nothing, so the release is brought to the cache first, as
+	// a project on it has it there.
+	ends(t, "fetch of the release with no rulebook.json", run(t, dir, source.env, "fetch", "--apply"), 0, "is fetched")
 	ends(t, "check on the release with no rulebook.json", run(t, dir, source.env, "check"), 4, "holds no rulebook.json")
 	commitAll(t, dir, source.env)
 }
