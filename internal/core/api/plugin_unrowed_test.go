@@ -2,6 +2,8 @@ package coreapi_test
 
 import (
 	"errors"
+	"fmt"
+	"maps"
 	"strings"
 	"testing"
 
@@ -105,5 +107,62 @@ func TestNoApprovalFillsARowTheLockLacks(t *testing.T) {
 	}
 	if len(shown) != 0 || len(held.Approvals()) != had {
 		t.Errorf("shown %v, approvals %v; want none shown and none recorded", shown, held.Approvals())
+	}
+}
+
+// TestInitLeavesALockItCannotAddTheRowsTo: over a lock that lacks the row of a
+// plugin, an init that says something else than the pin is refused by its flag,
+// and one over a lock of another release than the pin's ends as over any file
+// that says something else. Neither changes a file.
+//
+// Risk: a release or a key changed under the name of a missing row. Planted: a
+// kept pin not compared with the answers; the lock's release not compared with
+// the pin's.
+func TestInitLeavesALockItCannotAddTheRowsTo(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		lock func(*model.LockRecord)
+		form func(*coreapi.ProjectInit)
+		says string
+	}{
+		"another answer than the pin": {
+			lock: func(*model.LockRecord) {},
+			form: func(f *coreapi.ProjectInit) { f.Kinds = []string{"service"} },
+			says: "something else with --kinds",
+		},
+		"a lock of another release": {
+			lock: func(l *model.LockRecord) { l.Version = "0.8.0" },
+			form: func(*coreapi.ProjectInit) {},
+			says: unrowedLock + " is already there and says something else",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, root, f := unlocked(t, func(string) map[string]string { return map[string]string{} })
+			if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done || out.Nothing {
+				t.Fatalf("the first init ends %s: %+v, %v", out.Word, out.Refusal, out.Cause)
+			}
+			first, _ := w.File(root, unrowedLock)
+			older := lockWith(t, first, func(l *model.LockRecord) {
+				l.Files = append(l.Files, model.LockFile{Path: "plugins/yan/2.0.0/plugin.json", Digest: "sha256:" + strings.Repeat("0", 64)})
+				c.lock(l)
+			})
+			if err := w.Ports().Writer.Replace(root, unrowedLock, []byte(older)); err != nil {
+				t.Fatal(err)
+			}
+			before := heldFiles(t, w, root)
+			c.form(&f)
+			out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+			said := fmt.Sprint(out.Cause)
+			if out.Refusal != nil {
+				said = out.Refusal.Observed()
+			}
+			if out.Word == model.Done || !strings.Contains(said, c.says) {
+				t.Errorf("ends %s, saying %q; want it stopped with %q", out.Word, said, c.says)
+			}
+			if !maps.Equal(heldFiles(t, w, root), before) {
+				t.Error("the refused init changed the project's files")
+			}
+		})
 	}
 }
