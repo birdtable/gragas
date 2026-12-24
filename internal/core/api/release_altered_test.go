@@ -262,36 +262,39 @@ func TestAReleaseFolderAlteredAfterItsWalkIsNotTagged(t *testing.T) {
 // TestACheckerFolderWithAGitInItIsRefused: a folder of checker code that holds
 // a .git, a repository's folder or a linked checkout's file, at its root or
 // below, in any case, is refused by the path before any of it is read. A name
-// that only begins so is a file like another.
+// that only begins so is a file like another; a .gitignore is no .git, and is
+// refused as a file no installer takes.
 //
 // Risk: a release that ships a repository's own files, its settings and its
 // history, which the digest stated for the folder leaves out.
 func TestACheckerFolderWithAGitInItIsRefused(t *testing.T) {
 	t.Parallel()
-	for file, at := range map[string]string{
-		".git/config":          ".git",
-		".git":                 ".git",
-		"rules/.git/HEAD":      "rules/.git",
-		"rules/.GIT":           "rules/.GIT",
-		".gitignore":           "",
+	const dir = "/owner/linted"
+	git := func(at string) string { return "the checker folder " + dir + " holds " + at + "," }
+	for file, refused := range map[string]string{
+		".git/config":          git(".git"),
+		".git":                 git(".git"),
+		"rules/.git/HEAD":      git("rules/.git"),
+		"rules/.GIT":           git("rules/.GIT"),
+		".gitignore":           "the release holds checkers/house-eslint/.gitignore,",
 		"rules/x.git/index.js": "",
+		".gitkeep":             "",
 	} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
 			w, ask := ownerWorld(t, "package wrap\n")
-			const dir = "/owner/linted"
 			w.Seed(dir, map[string]string{"index.js": "export default {}\n", file: "plain\n"})
 			ask.Inputs.Checkers = []coreapi.OwnerFolder{{Name: "house-eslint", Dir: dir}}
 			plan, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
-			if at == "" {
+			if refused == "" {
 				if err != nil || plan.Fingerprint == "" {
 					t.Errorf("PlanRelease = %+v, %v; want a release to write", plan, err)
 				}
 				return
 			}
 			r, ok := errors.AsType[*release.Refusal](err)
-			if !ok || !strings.HasPrefix(r.Msg, "the checker folder "+dir+" holds "+at+",") || r.Hint == "" {
-				t.Errorf("PlanRelease: %v; want %s of %s refused", err, at, dir)
+			if !ok || !strings.HasPrefix(r.Msg, refused) || r.Hint == "" {
+				t.Errorf("PlanRelease: %v; want a refusal that begins %q", err, refused)
 			}
 		})
 	}
