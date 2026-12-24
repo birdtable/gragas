@@ -1,0 +1,30 @@
+# One proof, on this branch alone and not for main: a release of the public rulebook installed by
+# npm and by pnpm, every installed file held to the fingerprint the release's tag states. The steps
+# are in .github/scripts/package-install.sh. It reads public repositories and writes nothing.
+name: package-install-run
+
+on:
+  push:
+    branches: [package-install-run]
+
+concurrency:
+  group: package-install-run-${{ github.run_id }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: install and compare
+        shell: bash
+        run: |
+          git init -q tree
+          git -C tree fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C tree checkout -q FETCH_HEAD
+          go build -C tree -o "$RUNNER_TEMP/treesum" ./.github/scripts/treesum
+          PNPM=$(jq -r '.packageManager | capture("^pnpm@(?<v>[0-9.]+)").v' tree/explorer/package.json)
+          SUM="$RUNNER_TEMP/treesum" PNPM="$PNPM" bash tree/.github/scripts/package-install.sh
