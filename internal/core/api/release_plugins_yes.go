@@ -198,17 +198,23 @@ func (y *pluginsYes) lines(say func(string) string) []string {
 }
 
 // unanswered is why the plan can't be applied, and the line that approves the
-// plugins, "" where it can: every plugin is approved, or none is needed.
+// plugins, "" where it can: every plugin is approved, or none is needed. It
+// names each file left out with its tool, for the document of --json holds this
+// and none of the plan's sections.
 func (y *pluginsYes) unanswered() (why string, way wayOn) {
 	if y == nil || len(y.unshown) == 0 {
 		return "", wayOn{}
 	}
-	files := make([]string, 0, len(y.unshown))
+	own, out := make([]string, 0, len(y.unshown)), make([]string, 0, len(y.unshown))
 	for _, f := range y.unshown {
-		files = append(files, f.waits(y.say))
+		own = append(own, f.waits(y.say))
+		// a file that waits for the settings and for the places is named once
+		if at := saidFolder(f.shown, y.say) + " of the tool " + y.say(f.tool); !slices.Contains(out, at) {
+			out = append(out, at)
+		}
 	}
 	return "release " + y.say(y.to.version) + " of " + y.say(y.to.rulebook) + " has " + model.Plural(len(y.open), "plugin") +
-		" not approved on this machine, and " + strings.Join(files, ", ") + " can't be merged without them", y.way()
+		" not approved on this machine, and " + strings.Join(own, ", ") + " can't be merged without them; not shown and not written: " + strings.Join(out, ", "), y.way()
 }
 
 // refusal is unanswered as the answer to a plan, nil where it can be applied.
