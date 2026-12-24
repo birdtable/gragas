@@ -59,7 +59,8 @@ func TestEverySeedIsRepeatedForItsFolder(t *testing.T) {
 	want := map[string]int{}
 	for p, data := range seedFiles(t) {
 		folder := path.Base(path.Dir(p))
-		copies, ok := map[string]int{"once": 1, "area": 3, "rule": n}[folder]
+		// Of rules 1 to 45, 10 have pairs and 9 relate to their area's first.
+		copies, ok := map[string]int{"once": 1, "area": 3, "rule": n, "paired": 10, "related": 9}[folder]
 		if !ok {
 			t.Fatalf("%s is in no folder the generator reads", p)
 		}
@@ -103,8 +104,8 @@ func TestABookIsTheSameEachTimeAndHoldsARule(t *testing.T) {
 	if !reflect.DeepEqual(a, b) {
 		t.Error("two books of 21 rules differ")
 	}
-	if got := []int{a.Applying(), a.areas()}; !slices.Equal(got, []int{22, 2}) {
-		t.Errorf("a book of 21 rules has %v applying rules and areas, want 22 and 2", got)
+	if got := []int{a.Applying(), a.areas()}; !slices.Equal(got, []int{13, 2}) {
+		t.Errorf("a book of 21 rules has %v applying rules and areas, want 13 and 2", got)
 	}
 	if _, err := Rules(0); err == nil {
 		t.Error("a book of no rules was made")

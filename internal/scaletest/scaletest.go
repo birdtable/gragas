@@ -28,9 +28,11 @@ import (
 )
 
 // seeds are the rows a rulebook is made of: once/ is written one time, area/
-// once for each area and rule/ once for each rule. In a row {area} is the
-// area's number, {rule} the rule's (in area/ the area's first rule's) and
-// {matcher} the number the database gives the area's matcher.
+// once for each area, rule/ once for each rule, paired/ for 22 rules of each
+// 100 and related/ for 27. In a row {area} is the area's number, {rule} the
+// rule's (in area/ the area's first rule's), {first} the area's first rule's,
+// {matcher} the number the database gives the area's matcher, and {strength}
+// and {status} the rule's.
 //
 //go:embed testdata
 var seeds embed.FS
@@ -39,6 +41,10 @@ const (
 	// rulesPerArea is how many rules one area holds. A file has its area's
 	// rules and the first rule of every area, so 1 rule in 20 applies to all.
 	rulesPerArea = 20
+	// Of an area's rules the first activeRules are active, the next trialRules
+	// on trial and the rest proposed, which apply to no file.
+	activeRules = 9
+	trialRules  = 2
 	// onceMatchers is the number of matchers once/ holds, which the database
 	// numbers before the first area's.
 	onceMatchers = 3
@@ -151,8 +157,8 @@ func (b Book) Written() string { return "src/area-1/view.ts" }
 func (b Book) Generated() string { return "src/area-1/client.gen.ts" }
 
 // Applying is the number of rows that answer which rules apply to Written: the
-// first area's rules, and the first rule of each area.
-func (b Book) Applying() int { return min(b.rules, rulesPerArea) + b.areas() }
+// first area's rules in force, and the first rule of each area.
+func (b Book) Applying() int { return min(b.rules, activeRules+trialRules) + b.areas() }
 
 func (b Book) areas() int { return (b.rules + rulesPerArea - 1) / rulesPerArea }
 
@@ -164,7 +170,14 @@ func (b Book) table(name string) ([]byte, error) {
 	for _, part := range []struct {
 		folder       string
 		copies, step int // step is the rules from one copy's first to the next's
-	}{{"once", 1, 1}, {"area", b.areas(), rulesPerArea}, {"rule", b.rules, 1}} {
+		of           func(rule int) bool
+	}{
+		{"once", 1, 1, every},
+		{"area", b.areas(), rulesPerArea, every},
+		{"rule", b.rules, 1, every},
+		{"paired", b.rules, 1, paired},
+		{"related", b.rules, 1, related},
+	} {
 		seed, err := seeds.ReadFile("testdata/" + part.folder + "/" + name)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -173,12 +186,46 @@ func (b Book) table(name string) ([]byte, error) {
 			return nil, fmt.Errorf("%s: %w", part.folder, err)
 		}
 		for i := range part.copies {
-			if err := write(w, string(seed), i*part.step+1); err != nil {
+			rule := i*part.step + 1
+			if !part.of(rule) {
+				continue
+			}
+			if err := write(w, string(seed), rule); err != nil {
 				return nil, fmt.Errorf("%s: %w", part.folder, err)
 			}
 		}
 	}
 	return out.Bytes(), nil
+}
+
+// The shares are by the rule's number and no random one, so the same n makes
+// the same bytes.
+func every(int) bool { return true }
+
+func paired(rule int) bool { return rule*13%100 < 22 }
+
+// An area's first rule relates to none: it is the one the others relate to.
+func related(rule int) bool { return rule%rulesPerArea != 1 && rule*11%100 < 27 }
+
+// strengthOf is must for 80 rules of each 100, should for 10 and may for 10.
+func strengthOf(rule int) string {
+	switch rule % 10 {
+	case 8:
+		return "should"
+	case 9:
+		return "may"
+	}
+	return "must"
+}
+
+func statusOf(rule int) string {
+	switch at := (rule - 1) % rulesPerArea; {
+	case at < activeRules:
+		return "active"
+	case at < activeRules+trialRules:
+		return "trial"
+	}
+	return "proposed"
 }
 
 // write writes each row of seed for the rule numbered rule.
@@ -187,6 +234,9 @@ func write(w *jsonl.Writer, seed string, rule int) error {
 	rows := strings.NewReplacer(
 		"{area}", strconv.Itoa(area),
 		"{rule}", strconv.Itoa(rule),
+		"{first}", strconv.Itoa((area-1)*rulesPerArea+1),
+		"{strength}", strengthOf(rule),
+		"{status}", statusOf(rule),
 		"{matcher}", strconv.Itoa(area+onceMatchers),
 	).Replace(seed)
 	r := jsonl.NewReader(strings.NewReader(rows))
