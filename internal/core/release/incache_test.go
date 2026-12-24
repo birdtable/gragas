@@ -11,9 +11,9 @@ import (
 
 // TestInCacheMarksOnlyWhatTheCacheIsAtFaultFor: a failure to read the cache's
 // copy is marked, saying its cause's words and matching it, so what a command
-// prints of it does not change. A release refused, one this run cannot read
-// a source in no form and a source not looked at stay as they are. Planted failure: every error
-// marked.
+// prints of it does not change. A release refused, one this run cannot read, a
+// source in no form and a source not looked at stay as they are. Planted
+// failure: every error marked.
 func TestInCacheMarksOnlyWhatTheCacheIsAtFaultFor(t *testing.T) {
 	t.Parallel()
 	cause := errors.New("no leave to read")

@@ -55,10 +55,17 @@ func (s installSide) packages(tool string) (map[string]string, bool, error) {
 	return out, true, nil
 }
 
+// targetPackages are the packages of all the target's lines, by name. all is
+// false where a line does not give each of its own.
+type targetPackages struct {
+	at  map[string]string
+	all bool
+}
+
 // packageMoves are the packages that differ between the two, by name. One
 // that left a tool's line is gone only where no line of the target, whose
-// packages all are, holds it.
-func packageMoves(was, is, all map[string]string) []string {
+// packages all are, holds it, and each line gives its packages.
+func packageMoves(was, is map[string]string, all targetPackages) []string {
 	var changed, added, gone []string
 	for _, name := range slices.Sorted(maps.Keys(is)) {
 		switch old, had := was[name]; {
@@ -69,8 +76,12 @@ func packageMoves(was, is, all map[string]string) []string {
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(was)) {
-		if _, has := all[name]; !has {
+		switch _, has := all.at[name]; {
+		case has:
+		case all.all:
 			gone = append(gone, "gone: "+name+" "+was[name])
+		default:
+			gone = append(gone, "not known whether gone: "+name+" "+was[name]+", since a line of the new release names a package with no version")
 		}
 	}
 	return slices.Concat(changed, added, gone)
@@ -80,15 +91,18 @@ func packageMoves(was, is, all map[string]string) []string {
 // for each tool that differs, the target's line as init prints it and under it
 // what changed, was added and is gone. was.ask.Released is nil where the held
 // release's manifests could not be read: then each line stands whole, and one
-// sentence says that the difference is not known. No line where nothing differs.
+// sentence says that the difference is not known, also where the target has no
+// line and only packages of the held release may be left. No line where nothing
+// differs.
 func installMoves(was, is installSide, manager packageManager) ([]string, error) {
-	all := map[string]string{}
+	all := targetPackages{at: map[string]string{}, all: true}
 	for _, tool := range is.tools {
-		of, _, err := is.packages(tool)
+		of, each, err := is.packages(tool)
 		if err != nil {
 			return nil, err
 		}
-		maps.Copy(all, of)
+		maps.Copy(all.at, of)
+		all.all = all.all && each
 	}
 	var out []string
 	for _, tool := range slices.Compact(slices.Sorted(slices.Values(slices.Concat(was.tools, is.tools)))) {
@@ -98,7 +112,7 @@ func installMoves(was, is installSide, manager packageManager) ([]string, error)
 		}
 		out = append(out, lines...)
 	}
-	if was.ask.Released == nil && len(out) > 0 {
+	if was.ask.Released == nil && len(was.tools)+len(out) > 0 {
 		out = append(out, "what changed since release "+modelplugin.Shown(was.ask.Version)+" is not known: its plugins' manifests could not be read")
 	}
 	return out, nil
@@ -117,47 +131,90 @@ func (s installSide) text(tool string, manager packageManager) (string, error) {
 	return text, nil
 }
 
-// line sets the packages and the install line of tool as s gives them, and is
-// false where one of them cannot be made.
-func (s installSide) line(tool string, manager packageManager, packages *map[string]string, all *bool, text *string) bool {
-	var unfilled, unmade error
-	*packages, *all, unfilled = s.packages(tool)
-	*text, unmade = s.text(tool, manager)
-	return unfilled == nil && unmade == nil
+// toolLine is the install line of one tool in one release: its words, filled in
+// where the release fills them, its packages, whether they are all known, and
+// its text as init prints it.
+type toolLine struct {
+	words    []string
+	packages map[string]string
+	all      bool
+	text     string
+}
+
+// made is the line of tool, with no words where the release has none.
+func (s installSide) made(tool string, manager packageManager) (toolLine, error) {
+	out := toolLine{words: s.words(tool)}
+	filled, why, err := filledWords(out.words, s.ask)
+	if err != nil {
+		return toolLine{}, fmt.Errorf("the words of %s: %w", tool, err)
+	}
+	if why == "" {
+		out.words = filled
+	}
+	if out.packages, out.all, err = s.packages(tool); err != nil {
+		return toolLine{}, err
+	}
+	out.text, err = s.text(tool, manager)
+	return out, err
+}
+
+// line sets out to the line of tool, and is false where it cannot be made.
+func (s installSide) line(tool string, manager packageManager, out *toolLine) bool {
+	var unmade error
+	*out, unmade = s.made(tool, manager)
+	return unmade == nil
+}
+
+// others are the words of the line that name no package: the command and its flags.
+func (l toolLine) others() []string {
+	var out []string
+	for i, w := range l.words {
+		if i < 2 || strings.HasPrefix(w, "-") {
+			out = append(out, w)
+		}
+	}
+	return out
+}
+
+// lineMoves are the sentences on what differs between tool's line in the held
+// release and in the target. A word that names no package is said to have changed
+// and not shown: the packages alone would read as the whole difference.
+func lineMoves(tool string, was, is toolLine, all targetPackages) []string {
+	var out []string
+	if was.all && is.all {
+		out = packageMoves(was.packages, is.packages, all)
+	}
+	if len(was.words) > 0 && len(is.words) > 0 && !slices.Equal(was.others(), is.others()) {
+		out = append(out, "the line's other words changed: compare it with the one you ran before")
+	}
+	if !was.all || !is.all {
+		out = append(out, "what changed of the packages of "+tool+" is not known: a line of it names one with no version")
+	}
+	return out
 }
 
 // toolMoves are the lines of installMoves about tool.
-func toolMoves(tool string, was, is installSide, all map[string]string, manager packageManager) ([]string, error) {
-	now, nowAll, err := is.packages(tool)
+func toolMoves(tool string, was, is installSide, all targetPackages, manager packageManager) ([]string, error) {
+	now, err := is.made(tool, manager)
 	if err != nil {
 		return nil, err
 	}
-	text, err := is.text(tool, manager)
-	if err != nil {
-		return nil, err
-	}
-	known := was.ask.Released != nil
-	var old map[string]string
-	var oldAll bool
-	var before string
-	var moves, unmade []string
-	// the held release's line is only what the target's is compared with, so
-	// one that cannot be made does not stop the move away from it
-	if known && !was.line(tool, manager, &old, &oldAll, &before) {
-		known = false
-		unmade = []string{"what changed of the packages of " + tool + " is not known: the install line of release " + modelplugin.Shown(was.ask.Version) + " could not be made"}
-	}
-	if known {
-		if oldAll && nowAll {
-			moves = packageMoves(old, now, all)
-		}
-		if len(moves) == 0 && text == before {
-			return nil, nil
-		}
+	var old toolLine
+	var moves []string
+	switch {
+	case was.ask.Released == nil:
+	case !was.line(tool, manager, &old):
+		// the held release's line is only what the target's is compared with, so
+		// one that cannot be made does not stop the move away from it
+		moves = []string{"what changed of the packages of " + tool + " is not known: the install line of release " + modelplugin.Shown(was.ask.Version) + " could not be made"}
+	case now.text == old.text && slices.Equal(now.words, old.words):
+		return nil, nil
+	default:
+		moves = lineMoves(tool, old, now, all)
 	}
 	words := is.words(tool)
 	if len(words) == 0 {
-		return append(moves, unmade...), nil
+		return moves, nil
 	}
 	// the steps are said whether or not the file is there: a person runs the
 	// lines before the yes, and the plan must still read the same then
@@ -170,19 +227,15 @@ func toolMoves(tool string, was, is installSide, all map[string]string, manager 
 		out = append(out, "where the line's module file is not there yet, first: "+s.Text)
 	}
 	// the command stands alone on its line, so that what is copied is the command
-	out = append(out, text)
-	// text is not "" here, so the target has a line of tool and its wiring
+	out = append(out, now.text)
+	// the target has a line of tool here, and so its wiring
 	if raises := installRaises(is.ask.Released[tool].Wiring); raises != "" {
 		out = append(out, raises)
 	}
 	if waivesPeers(words, is.ask, manager) {
 		out = append(out, peersWaived)
 	}
-	out = append(append(out, moves...), unmade...)
-	if known && (!oldAll || !nowAll) {
-		out = append(out, "what changed of the packages of "+tool+" is not known: a line of it names one with no version")
-	}
-	return out, nil
+	return append(out, moves...), nil
 }
 
 // manifestsUnread ends an upgrade whose target's plugin manifests gave err. A

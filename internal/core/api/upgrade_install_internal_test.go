@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -68,6 +69,91 @@ func TestAnUpgradeNamesTheInstallLineOfWhatMoved(t *testing.T) {
 		}},
 	} {
 		got, err := installMoves(c.was, c.is, c.manager)
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, %v; want %q", name, got, err, c.want)
+		}
+	}
+}
+
+// Planted failure: a flag that changed is not said, so the packages named under
+// the line read as the whole difference.
+func TestAnUpgradeSaysAChangedWordThatIsNoPackage(t *testing.T) {
+	t.Parallel()
+	const said = "the line's other words changed: compare it with the one you ran before"
+	line := func(argv []string) (string, error) { return strings.Join(argv, " "), nil }
+	side := func(words ...string) installSide {
+		w := &modelplugin.Wiring{Install: words}
+		ask := ProjectWiringAsk{Line: line, Released: map[string]modelplugin.Tool{"lint": {Wiring: w}}}
+		return installSide{ask: ask, tools: []string{"lint"}}
+	}
+	for name, c := range map[string]struct {
+		was, is installSide
+		want    []string
+	}{
+		"a flag alone": {
+			side("npm", "install", "--ignore-scripts", "a@1.0.0"),
+			side("npm", "install", "--registry=https://r.example.test", "a@1.0.0"),
+			[]string{"npm install --registry=https://r.example.test a@1.0.0", said},
+		},
+		"a flag beside a package": {
+			side("npm", "install", "--ignore-scripts", "a@1.0.0"),
+			side("npm", "install", "--registry=https://r.example.test", "a@1.1.0"),
+			[]string{"npm install --registry=https://r.example.test a@1.1.0", "changed: a 1.0.0 to 1.1.0", said},
+		},
+		"a flag that is gone": {
+			side("npm", "install", "--ignore-scripts", "a@1.0.0"),
+			side("npm", "install", "a@1.0.0"),
+			[]string{"npm install a@1.0.0", said},
+		},
+		"a package alone": {
+			side("npm", "install", "--ignore-scripts", "a@1.0.0"),
+			side("npm", "install", "--ignore-scripts", "a@1.1.0"),
+			[]string{"npm install --ignore-scripts a@1.1.0", "changed: a 1.0.0 to 1.1.0"},
+		},
+	} {
+		got, err := installMoves(c.was, c.is, packageManager{})
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, %v; want %q", name, got, err, c.want)
+		}
+	}
+}
+
+// Planted failure: a package is said to be gone while a line of the target that
+// names a package with no version may hold it, or a tool that left with such a
+// line, or with manifests that could not be read, is not said at all.
+func TestAPackageIsGoneOnlyWhereEveryLineIsKnown(t *testing.T) {
+	t.Parallel()
+	line := func(argv []string) (string, error) { return strings.Join(argv, " "), nil }
+	side := func(packages map[string][]string) installSide {
+		s := installSide{ask: ProjectWiringAsk{Line: line, Version: "1.0.0", Released: map[string]modelplugin.Tool{}}}
+		for _, tool := range slices.Sorted(maps.Keys(packages)) {
+			w := &modelplugin.Wiring{Install: append([]string{"npm", "install"}, packages[tool]...)}
+			s.ask.Released[tool] = modelplugin.Tool{Wiring: w}
+			s.tools = append(s.tools, tool)
+		}
+		return s
+	}
+	unread := side(map[string][]string{"lint": {"a@1.0.0"}})
+	unread.ask.Released = nil
+	for name, c := range map[string]struct {
+		was, is installSide
+		want    []string
+	}{
+		"moved to a line with no version": {
+			side(map[string][]string{"lint": {"a@1.0.0", "t@6.0.0"}, "types": {"t"}}),
+			side(map[string][]string{"lint": {"a@1.0.0"}, "types": {"t"}}),
+			[]string{"npm install a@1.0.0", "not known whether gone: t 6.0.0, since a line of the new release names a package with no version"},
+		},
+		"a tool gone that named no version": {
+			side(map[string][]string{"lint": {"a"}}), side(nil),
+			[]string{"what changed of the packages of lint is not known: a line of it names one with no version"},
+		},
+		"a tool gone whose manifests are unread": {
+			unread, side(nil),
+			[]string{"what changed since release 1.0.0 is not known: its plugins' manifests could not be read"},
+		},
+	} {
+		got, err := installMoves(c.was, c.is, packageManager{})
 		if err != nil || !slices.Equal(got, c.want) {
 			t.Errorf("%s: %q, %v; want %q", name, got, err, c.want)
 		}
