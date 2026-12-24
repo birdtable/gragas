@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
@@ -46,7 +47,7 @@ func TestAProjectOnAReleaseWithNoRulebookIsMovedByTheStepsItIsTold(t *testing.T)
 // will not write over.
 func TestAProjectWithAHarnessIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold(t *testing.T) {
 	t.Parallel()
-	env, source, first, dir := onBuiltRelease(t)
+	env, source, first, dir := onBuiltRelease(t, takesFromNone)
 	folder := harnessAdded(t, dir, env)
 	asPlanned(t, dir, env, "init --agents", "init", "--agents", moveHarness)
 	index := filepath.Join(dir, ".helper", "RULES.md")
@@ -120,13 +121,16 @@ func TestAProjectWithAPlacedPresetIsMovedOffAReleaseWithNoRulebookByTheStepsItIs
 
 // onBuiltRelease is a project on the first release of a source of its own,
 // which check ends done on.
-func onBuiltRelease(t *testing.T) (map[string]string, builtSource, builtRelease, string) {
+func onBuiltRelease(t *testing.T, edits ...func(*testing.T, builtSource)) (map[string]string, builtSource, builtRelease, string) {
 	t.Helper()
 	env := ruleEnv(t)
 	shortFolders(t, env)
 	source := newBuiltSource(t, env)
 	taskBound(t, source)
 	judgedAlone(t, source)
+	for _, edit := range edits {
+		edit(t, source)
+	}
 	commitAll(t, source.book, env)
 	first := source.release(t, "")
 	dir := newFolder(t)
@@ -135,6 +139,19 @@ func onBuiltRelease(t *testing.T) (map[string]string, builtSource, builtRelease,
 	checked(t, dir, env, "after init")
 	commitAll(t, dir, env)
 	return env, source, first, dir
+}
+
+// takesFromNone takes the extends and the imports out of the source's rulebook:
+// gragas writes no files for agents for a rulebook that takes rules from
+// another, whose own tables hold a part of its rules.
+func takesFromNone(t *testing.T, s builtSource) {
+	t.Helper()
+	body := read(t, s.book, "rulebook.json")
+	from, to := strings.Index(body, `  "extends": [`), strings.Index(body, `  "tested_tools": [`)
+	if from < 0 || to < from {
+		t.Fatalf("rulebook.json holds no extends before its tested_tools:\n%s", body)
+	}
+	write(t, s.book, "rulebook.json", body[:from]+body[to:])
 }
 
 // movedRelease releases the source again, after its rules moved on.
