@@ -3,12 +3,15 @@ package coreapi_test
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -131,5 +134,25 @@ func TestABadTableIsTakenByNoRoadOverAPin(t *testing.T) {
 				t.Errorf("got built %v and %v; want a refusal saying %q and no %q", built, err, c.says, c.not)
 			}
 		})
+	}
+}
+
+// TestARefusedTableLeavesOnlyTheTag: beside a checker table refusal the pinned
+// read answers the tag and nothing else. Risk: a caller takes the files or the
+// hash of a refused release.
+func TestARefusedTableLeavesOnlyTheTag(t *testing.T) {
+	t.Parallel()
+	tree := badRowTree(t)
+	sum := porttest.TreeSum(tree)
+	w, _, _ := pinnedByHand(t, tree, map[string]string{pinFile: handPin(sum)})
+	w.SeedTag(bookFrom, "v0.8.0", strings.Repeat("ab", 20), "the source at 0.8.0\n")
+	pin := model.Pin{Rulebook: "fixture-parent", Version: "0.8.0", Source: bookFrom, ContentHash: sum}
+	held, bare, err := coreapi.ReadPinnedAnswer(t.Context(), w.Ports(), releasesCache, pin)
+	if ref, ok := errors.AsType[*release.Refused](err); !ok || ref.Cause != release.CheckerBad {
+		t.Fatalf("got %v, want the table refused", err)
+	}
+	only := release.Fetched{Tag: held.Tag}
+	if !bare || !reflect.DeepEqual(held, only) || held.Tag.Message == "" {
+		t.Errorf("bare %v, held %+v: want the tag and nothing else", bare, held)
 	}
 }

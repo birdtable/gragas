@@ -11,7 +11,7 @@ Holds: [entity-changelog-entry](#entity-changelog-entry), [entity-checker-code](
 | contract | contract | 1.0 | required | the version of the contract the document is written in ([shown](fixture/changelog.json)) |
 | releases | array | 1.0 | required | one item per release, newest first ([shown](fixture/changelog.json)) |
 | releases[].bump |  | 1.1 | `null` | the bump of that release, as `entity-release` `bump` says; a first release has none ([shown](fixture/changelog.json)) |
-| releases[].checker_code | array | 2.1 | `[]` | the checker code that release shipped |
+| releases[].checker_code | array | 2.1 | `[]` | the checker code that release shipped ([shown](fixture/changelog.json)) |
 | releases[].date | date | 1.0 | required | the release's date ([shown](fixture/changelog.json)) |
 | releases[].entries | array | 1.0 | required | the entries of that release, rules first, then presets, then checker code: `entity-changelog-entry` ([shown](fixture/changelog.json)) |
 | releases[].on_trial | array | 2.1 | `[]` | the rules that release shipped on trial ([shown](fixture/changelog.json)) |
@@ -187,13 +187,13 @@ Held by: [document-changelog](#document-changelog).
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| by_reference | boolean | 1.0 | `false` | true for an artifact of a parent or an import, which the release names and does not carry |
-| digest | digest | 1.0 | required | the digest its rulebook lists |
-| licence | textOrEmpty | 1.0 | `""` | the licence the rulebook gives it |
-| name | slug | 1.0 | required | the artifact's name |
-| publisher | text | 1.0 | required | the publisher the rulebook lists for it |
-| tests_present | boolean | 1.0 | required | whether the artifact holds tests |
-| tool | text | 1.0 | required | the tool the code runs under |
+| by_reference | boolean | 1.0 | `false` | true for an artifact of a parent or an import, which the release names and does not carry ([shown](fixture/changelog.json)) |
+| digest | digest | 1.0 | required | the digest its rulebook lists ([shown](fixture/changelog.json)) |
+| licence | textOrEmpty | 1.0 | `""` | the licence the rulebook gives it ([shown](fixture/changelog.json)) |
+| name | slug | 1.0 | required | the artifact's name ([shown](fixture/changelog.json)) |
+| publisher | text | 1.0 | required | the publisher the rulebook lists for it ([shown](fixture/changelog.json)) |
+| tests_present | boolean | 1.0 | required | whether the artifact holds tests ([shown](fixture/changelog.json)) |
+| tool | text | 1.0 | required | the tool the code runs under ([shown](fixture/changelog.json)) |
 
 ## entity-decision
 

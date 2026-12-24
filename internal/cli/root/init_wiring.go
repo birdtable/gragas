@@ -16,25 +16,26 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // projectWiring is the wiring of the form, made by the session's one line
 // maker. The adapters are read from the release's manifests, and no plugin is
 // opened; a tool with none is named in the value, and the plan says so. behind
 // are the tools that run only behind the network block.
-func (s *session) projectWiring(ctx context.Context, form coreapi.ProjectInit, root model.Root, tools []string) (w model.ProjectWiring, behind []string, err error) {
+func (s *session) projectWiring(ctx context.Context, world port.Ports, form coreapi.ProjectInit, root model.Root, tools []string) (w model.ProjectWiring, behind []string, err error) {
 	ask := coreapi.ProjectWiringAsk{Root: root, Tools: tools, Ignore: config.StateFile, Line: s.line, Tiers: s.p.Tiers, Words: s.p.Readers.Words}
 	ask.Unused = func(tool string) {
 		s.sayReport(tool + ": no part of this project uses it, so no line is printed for it")
 	}
 	// without --tools the release says which tools the parts use
-	ask = form.Releasing(ctx, s.p.World, root, ask)
+	ask = form.Releasing(ctx, world, root, ask)
 	if ask.Unread != nil {
 		// the plan reads the release again and ends refused over it
 		ask.Tools, ask.FromRules, ask.Unread, ask.From = nil, nil, nil, ""
 	}
 	ask.Behind = func(tool string) { behind = append(behind, tool) }
-	w, err = coreapi.ProjectWiringOf(ctx, s.p.World, ask)
+	w, err = coreapi.ProjectWiringOf(ctx, world, ask)
 	if err != nil {
 		return w, nil, fmt.Errorf("the wiring of the project could not be made: %w", err)
 	}

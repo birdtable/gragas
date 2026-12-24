@@ -250,3 +250,23 @@ func readStandIns(w *porttest.World) {
 func seedCacheParent(j *journalProcess) {
 	j.sc.out.Seed(filepath.Dir(j.p.Config.CacheDir), nil)
 }
+
+// TestInitReadsTheReleaseOfItsLinesByTheRunsOwnGit: the process's world holds
+// no git, as main fills it, and the run makes its own; the lines to add are
+// still said to be from the release. Risk: init names no tool's line in the
+// shipped binary, silently.
+func TestInitReadsTheReleaseOfItsLinesByTheRunsOwnGit(t *testing.T) {
+	t.Parallel()
+	j, _ := releasedInit(t, shippedPlugins(t, []string{"standin@1.0.0"}, false),
+		"--rulebook", "demo", "--from", lineFrom, "--parts", "base", "--version", "1.0.0", "--tools", "standin")
+	j.p.World.Remote, j.p.World.Medium = NoRemote{}, NoMedium{}
+	// the release's line, then the line of the tool's own setting
+	want := []string{"from the manifests of demo 1.0.0; no plugin was run", "--config .gragas/presets/standin/standin.conf"}
+	code := j.run()
+	told := j.told()
+	for _, w := range want {
+		if code != exit.Declined || !strings.Contains(told, w) {
+			t.Errorf("exit %d, want the plan declined and %q:\n%s", code, w, told)
+		}
+	}
+}

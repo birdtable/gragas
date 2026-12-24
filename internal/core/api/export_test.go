@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"io/fs"
+	"reflect"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -189,6 +190,16 @@ func NestedNamedAt(p port.Ports, root model.Root, names, asked string) error {
 func ReadPinnedParent(ctx context.Context, p port.Ports, cache, from, version, hash string) error {
 	_, err := readPinned(ctx, p, Releases{Cache: cache}, pinned{role: "parent", rulebook: "example", version: version, source: from, hash: hash, field: "content_hash"})
 	return err
+}
+
+// ReadPinnedAnswer is what readPinned answers beside its error for the project
+// pin of version at from, fetched into cache: the release it holds, and whether
+// every other field is empty.
+func ReadPinnedAnswer(ctx context.Context, p port.Ports, cache string, pin model.Pin) (held release.Fetched, bare bool, err error) {
+	got, err := readPinned(ctx, p, Releases{Cache: cache, Fetch: true}, sourceOf(pin, "pin.json"))
+	held = got.held
+	got.held = release.Fetched{}
+	return held, reflect.ValueOf(got).IsZero(), err
 }
 
 // StatHeld asks for at of the release at root as a reader of a pinned release
