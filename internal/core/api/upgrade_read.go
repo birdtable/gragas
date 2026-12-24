@@ -258,10 +258,6 @@ func (r upgradeRead) kept(ctx context.Context) (machineState, error) {
 // which release it is moving to.
 func (r upgradeRead) installed(ctx context.Context, old pinnedRelease) ([]installedBuild, error) {
 	locates, err := installLocates(ctx, atRelease(r.p.Tree, old.held.Root, &old), r.ask.Plugins, old.book.Identity.Tested)
-	if _, ok := errors.AsType[*UnapprovedPlugin](err); ok && ctx.Err() == nil {
-		// the lock's plugins are approved once, all by one digest
-		return nil, notReadyUpgrade(toType("gragas plugin approve --from-lock"), "%v", err)
-	}
 	if err != nil {
 		if _, byPlugin := PluginNext(err); byPlugin || ctx.Err() != nil {
 			return nil, err

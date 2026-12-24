@@ -8,7 +8,6 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -65,12 +64,14 @@ func TestCheckSaysHowTheFolderComesByAPlugin(t *testing.T) {
 // on the next. Planted: the line of the one plugin that did not open.
 func TestAnUpgradeOverPluginsNotApprovedAsksForTheLocks(t *testing.T) {
 	t.Parallel()
+	un := &coreapi.UnapprovedLock{Plugins: []model.PluginRef{{Name: "standin", Version: "1.0.0"}, {Name: "zed", Version: "1.0.0"}}}
 	_, _, r, err := upgraded(t, upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.0.0", lock: "1.0.0",
-		plant: func(_ *testing.T, _ *porttest.World, pl *porttest.StandinPlugin) { pl.OpenErr = port.ErrNotApproved }})
-	if err != nil || r == nil {
-		t.Fatalf("Upgrade = %v, %v; want a stop", r, err)
+		plant: func(_ *testing.T, _ *porttest.World, pl *porttest.StandinPlugin) { pl.OpenErr = un }})
+	if r != nil || err == nil {
+		t.Fatalf("Upgrade = %v, %v; want the error of the plugins", r, err)
 	}
-	if r.Word() != model.NotReady || r.Hint() != "gragas plugin approve --from-lock" || !strings.Contains(r.Observed(), "standin") {
-		t.Errorf("ends %s on %q, saying %q; want not ready on the lock's line, with the plugin named", r.Word(), r.Hint(), r.Observed())
+	next, ok := coreapi.PluginNext(err)
+	if !ok || next != "gragas plugin approve --from-lock" || !strings.Contains(err.Error(), "standin 1.0.0, zed 1.0.0") {
+		t.Errorf("ends on %q, saying %q; want the lock's line, with both plugins named", next, err)
 	}
 }

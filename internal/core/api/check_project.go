@@ -80,6 +80,9 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
+	if err := lockApproved(ctx, p, ask.Plugins.Root); err != nil {
+		return model.ProjectCheck{}, nil, err
+	}
 	keepIndex(ctx, p, l, ask, rep.Book)
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
