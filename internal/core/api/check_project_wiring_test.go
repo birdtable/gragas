@@ -136,6 +136,16 @@ func TestCheckSaysWhichHookAndCILinesAreMissing(t *testing.T) {
 
 // TestCheckReadsTheWiringBelowTheFolderOfThePinToo: a project below the
 // repository's root has its files looked for in both places.
+func TestCheckListsASetEATrackedHookLacksAndFailsNothing(t *testing.T) {
+	t.Parallel()
+	files := wired()
+	files[wiredPrePush] = "gragas check\n"
+	missing := ofKind(wiringOf(t, files), model.GateWiringMissing)
+	if len(missing) != 1 || !strings.HasSuffix(missing[0].Fix, ": set -e") || missing[0].Fails() {
+		t.Errorf("one row asks set -e of the hook and fails nothing: %+v", missing)
+	}
+}
+
 func TestCheckReadsTheWiringBelowTheFolderOfThePinToo(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{}
