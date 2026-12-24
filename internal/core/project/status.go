@@ -3,7 +3,6 @@ package project
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -152,25 +151,9 @@ func applying(book model.Book, held []model.Held, parts, kinds []string) []model
 }
 
 // Applies is whether the rule applies to a project of these parts and kinds
-// as a whole: its part, the first word of its id, is one of the parts; a
-// scope that names parts or kinds names one of the project's; and no
-// exemption by kind alone names one of the project's kinds (S73). A scope or
-// an exemption by path is judged at a path, never here.
+// as a whole: Scope.Applies says InScope. An undecided rule does not.
 func Applies(r model.Rule, parts, kinds []string) bool {
-	if part, _, _ := strings.Cut(string(r.ID), "."); !slices.Contains(parts, part) {
-		return false
-	}
-	if s := r.Scope; s != nil {
-		if len(s.Parts) > 0 && !shares(s.Parts, parts) || len(s.Kinds) > 0 && !shares(s.Kinds, kinds) {
-			return false
-		}
-	}
-	return !slices.ContainsFunc(r.Exemptions, func(e model.Exemption) bool { return len(e.Paths) == 0 && shares(e.Kinds, kinds) })
-}
-
-// shares is whether a and b hold a word in common.
-func shares(a, b []string) bool {
-	return slices.ContainsFunc(a, func(w string) bool { return slices.Contains(b, w) })
+	return Scope{Parts: parts, Kinds: kinds}.Applies(r).Verdict == InScope
 }
 
 // toolRows are the tools of the tested set and of the state file, by name.
