@@ -968,3 +968,5 @@ changes:
     reason: "model.ProjectStatus gains RulesLeft, the two numbers of rules nothing checks, model.RulesLeft gains OtherParts, and ProjectCheck.Left counts one of the two. Experimental. docs/surface.md also takes up what had landed since it was last generated."
   - step: "df98e11aaee0bfebe49ac8d55c91ed68e187a2e1272a60ce5aa0aa236375ce13"
     reason: "model.NotChecked gains Left, the rules left unchecked, and model.RulesLeft, StatusLeft, ProjectStatus.RulesLeft and ProjectCheck.Left count them. Experimental."
+  - step: "4aee3dba6d1191fb5fafacfe43f667a451f026c6aae0f503ecb99294803cc3e6"
+    reason: "model.ProjectCheck gains MustNotInCI, the number of must rules CI is not known to run. Experimental."

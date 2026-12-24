@@ -129,7 +129,7 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 	if len(places) == 0 || in.ask.Readers.Words.Missing() != "" {
 		return out
 	}
-	out = c.unplugged(in, places, mask, out)
+	out, unknown := c.unplugged(ctx, in, places, mask, out)
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
 		must := mustHeldBy(c.book, c.inPlay, []string{tool}, c.waived)
 		if len(must) == 0 {
@@ -137,11 +137,9 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 		}
 		command := commandInCI(tool, c.manifests[tool])
 		if command == "" {
-			if open := c.unwaived(ctx, in, "", must); len(open) > 0 {
-				out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether CI runs " + mask(tool) + ", which holds " + joinRules(open) + ", was not checked: its plugin gives no command that reads the whole tree"})
-			} else {
-				out.Exempt = append(out.Exempt, "the CI step of "+mask(tool)+": waived")
-			}
+			var open []model.RuleID
+			out, open = c.noCommand(ctx, in, mask(tool), must, out)
+			unknown = append(unknown, open...)
 			continue
 		}
 		seen, called := followedCI(in, places, command)
@@ -155,38 +153,31 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 			continue
 		}
 		if at, ok := unknownInCI(in.ask.Readers.Words.read, in.repo, in.l.Folder, seen.read, ownName(tool, c.manifests[tool])); ok {
-			out = cannotTell(ctx, in, mask, untold{tool, command, open, places, at}, out)
+			found := len(out.Findings)
+			if out = cannotTell(ctx, in, mask, untold{tool, command, open, places, at}, out); len(out.Findings) == found {
+				unknown = append(unknown, open...)
+			}
 			continue
 		}
-		why := "no file it is looked for in is there"
-		switch {
-		case seen.fault != "":
-			why = seen.fault
-		case called.Why != "":
-			why = "the call " + strconv.Quote(shownWiring(mask, called.Call)) + " is not followed: " + called.Why
-		case len(seen.why) > 0:
-			why = strings.Join(seen.why, "; ")
-		case len(seen.read) > 0:
-			why = "not run by " + strings.Join(seen.read, ", ")
-		}
-		shown := shownWiring(mask, command)
-		f := gateFinding(model.GateWiringMissing, "the CI step of "+mask(tool), "", 0,
-			mask(tool)+" holds "+joinRules(open)+", and no CI step runs "+strconv.Quote(shown)+": "+mask(why),
-			"add the step to your CI: "+shown+"; or, where a script of yours runs "+mask(tool)+", write a waiver of the rule whose path is that script")
+		f := missingStep(mask, tool, command, open, seen, called)
 		// with no workflow gragas reads it is printed and not failed
 		f.Advisory = !slices.ContainsFunc(seen.read, isWorkflow) && len(seen.broken) == 0
+		if f.Advisory {
+			unknown = append(unknown, open...)
+		}
 		out.Findings = append(out.Findings, ruleFinding(string(open[0]), f))
 	}
+	out.MustNotInCI = unknownMust(out, unknown)
 	return out
 }
 
 // unplugged says of each tool that holds a must rule, and has no approved
 // plugin to say how it is run, that CI was not looked at for it. A tool whose
-// rules are said to be unchecked already is not said again.
-func (c ciTools) unplugged(in wiredProject, places []string, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
-	if files, _ := wiredFiles(in.repo, in.l.Folder, places); !slices.ContainsFunc(files, isWorkflow) {
-		return out
-	}
+// rules are said to be unchecked already is not said again. unknown are the
+// rules of the rows it adds that no waiver clears.
+func (c ciTools) unplugged(ctx context.Context, in wiredProject, places []string, mask func(string) string, out model.ProjectCheck) (_ model.ProjectCheck, unknown []model.RuleID) {
+	files, _ := wiredFiles(in.repo, in.l.Folder, places)
+	flows := slices.ContainsFunc(files, isWorkflow)
 	var tools []string
 	for _, b := range c.inPlay {
 		if _, ok := c.manifests[b.Tool]; !ok && b.Tool != audit.Program {
@@ -195,12 +186,16 @@ func (c ciTools) unplugged(in wiredProject, places []string, mask func(string) s
 	}
 	slices.Sort(tools)
 	for _, tool := range slices.Compact(tools) {
-		said := slices.ContainsFunc(out.NotChecked, func(n model.NotChecked) bool { return n.Tool == tool })
-		if must := mustHeldBy(c.book, c.inPlay, []string{tool}, c.waived); !said && len(must) > 0 {
+		must := mustHeldBy(c.book, c.inPlay, []string{tool}, c.waived)
+		if len(must) == 0 {
+			continue
+		}
+		unknown = append(unknown, c.unwaived(ctx, in, "", must)...)
+		if said := slices.ContainsFunc(out.NotChecked, func(n model.NotChecked) bool { return n.Tool == tool }); flows && !said {
 			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether CI runs " + mask(tool) + ", which holds " + joinRules(must) + ", was not checked: no approved plugin of it says how it is run"})
 		}
 	}
-	return out
+	return out, unknown
 }
 
 // joinRules is the ids as one list.
