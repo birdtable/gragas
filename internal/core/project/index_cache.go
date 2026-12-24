@@ -44,7 +44,7 @@ import (
 
 // CacheFormat is the layout of the files this build writes. A file of any
 // other format, or written by another gragas version, is rebuilt.
-const CacheFormat = 2
+const CacheFormat = 3
 
 // The two kinds of file, as the first line of each names it.
 const (
