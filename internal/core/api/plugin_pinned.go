@@ -128,6 +128,9 @@ type pluginsAt struct {
 	own    string
 	here   string
 	loaded project.Loaded
+	// of is the folder the project pins, from the repository's root, where that
+	// is another folder than the one asked for; "" for every other answer.
+	of string
 }
 
 func (at pluginsAt) rows() []model.LockPlugin {
@@ -172,7 +175,10 @@ func (b *PinnedBundles) at(ctx context.Context, root string) (pluginsAt, error) 
 	if l, err = loadProject(ctx, p, b.from.NamesFile, string(here), b.from.PinFile); err != nil {
 		return pluginsAt{}, projectNotReady(err)
 	}
-	return pluginsAt{own: string(l.Rulebook)}, nil
+	if l.Rulebook == here { // a tree names a folder's root one way
+		return pluginsAt{own: root}, nil
+	}
+	return pluginsAt{own: string(l.Rulebook), of: path.Join(l.Folder, l.Pin.Source)}, nil
 }
 
 // ofRelease is where the plugins of here are when l, the pin found for it,

@@ -66,7 +66,10 @@ func pinnedWith(t *testing.T, ships map[string]string, rows []model.LockPlugin, 
 	if edit != nil {
 		edit(files)
 	}
-	w.Seed("/proj", files)
+	// the folder below is a root of its own, as one a command runs in is
+	if _, err := w.Ports().Tree.OpenIn(w.Seed("/proj", files), "sub"); err != nil {
+		t.Fatal(err)
+	}
 	own := &porttest.Bundles{}
 	for _, root := range []string{"/proj", "/proj/sub"} {
 		own.Put(root, model.PluginRef{Name: "own", Version: "1.0.0"}, listManifest("own", "1.0.0"), listWasm())

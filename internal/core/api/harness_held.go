@@ -28,6 +28,8 @@ type projectHeld struct {
 // folder that is no project of a pinned release has none, a nil answer.
 type heldReader interface {
 	projectHeld(ctx context.Context, root string) (*projectHeld, error)
+	// at is where the plugins of the folder root are.
+	at(ctx context.Context, root string) (pluginsAt, error)
 }
 
 var _ heldReader = (*PinnedBundles)(nil)

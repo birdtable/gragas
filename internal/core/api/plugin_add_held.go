@@ -1,0 +1,59 @@
+package coreapi
+
+// A plugin is added to a rulebook. A project's plugins are those of the rulebook
+// it pins, so none is written into a project's folder, where no command reads
+// one.
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// addedElsewhere is the refusal of a plugin written into the folder ask.Root,
+// where the plugins of that folder are another's: those of the release its
+// project pins, or of the folder it pins. next is the way on for a release. It
+// is nil where the plugins are the folder's own: a rulebook's, or a folder's of
+// no project. A pin or a lock that cannot be read is an error, never a reason to
+// write.
+func addedElsewhere(ctx context.Context, p port.Ports, ask model.ChangeAsk, next wayOn) (*model.Refusal, error) {
+	b, ok := p.Bundles.(heldReader)
+	if !ok {
+		return nil, nil
+	}
+	at, err := b.at(ctx, string(ask.Root))
+	if err != nil {
+		return nil, unreadNotReady(maskedRefusal(p.Owned, ask.NamesFile, err))
+	}
+	if !at.pinned && at.of == "" {
+		return nil, nil
+	}
+	say, err := planWords(p.Owned, ask.NamesFile)
+	if err != nil {
+		return nil, err
+	}
+	var why string
+	if at.pinned {
+		rulebook, version := at.release()
+		why = fmt.Sprintf("this project pins release %s of %s, and its plugins are the ones that release ships, read from gragas's own store: a plugin is added to a rulebook, never to a project", say(version), say(rulebook))
+	} else {
+		why = fmt.Sprintf("this project pins the rulebook in the folder %s of its repository, and its plugins are the ones that folder holds: a plugin is added there, never to a project", saidFolder(shownFolder(at.of), say))
+		next = advise("run the command in the rulebook's folder")
+	}
+	out, _, err := next.refusal(model.Refused, why)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// release is the rulebook and the version of the release a pinned project holds,
+// by its lock, and by its pin where it has no lock yet.
+func (at pluginsAt) release() (rulebook, version string) {
+	if lock := at.loaded.Records.Lock; lock != nil {
+		return lock.Release, lock.Version
+	}
+	return at.loaded.Pin.Rulebook, at.loaded.Pin.Version
+}

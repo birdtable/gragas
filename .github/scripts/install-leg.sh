@@ -243,11 +243,12 @@ fi
 
 cd "$project"
 
-# plugin add, by path: the dry run ends 6, then --apply.
+# plugin add, by path, in the folder of the rulebook the project pins, since a project itself is
+# refused one: the dry run ends 6, then --apply.
 c=0
-gragas plugin add "$bundle" || c=$?
+(cd book && gragas plugin add "$bundle") || c=$?
 [ "$c" -eq 6 ] || fail "the dry run of plugin add ended $c, not 6"
-gragas plugin add "$bundle" --apply
+(cd book && gragas plugin add "$bundle" --apply)
 
 # Nothing is approved before the one approval below: a leg where the plugin, or any other, reads as
 # approved now does not count.
