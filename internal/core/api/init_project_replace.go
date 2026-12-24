@@ -2,7 +2,6 @@ package coreapi
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -111,8 +110,11 @@ func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, 
 		}
 		tableErr, tag, err = err, fetched.Tag, nil
 	}
-	if err != nil || tag.Folder {
-		return "", cmp.Or(err, tableErr)
+	if err != nil {
+		return "", err
+	}
+	if tag.Folder {
+		return "", tableErr
 	}
 	stated, err := release.TagStates(tag, pin.Rulebook, pin.Version)
 	if err != nil {
