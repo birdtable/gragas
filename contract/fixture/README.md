@@ -140,10 +140,8 @@ under.
 - No document holds `deprecation.since` or `removed_in`, because v1.0 has
   deprecated no shape. Nor does one hold `withdrawn`, as none of the releases
   here is withdrawn. Each of these fields is listed in the test.
-- No document holds `kits`, `kit`, `plugins`, `adapters`, `adapter`,
-  `by_reference`, `tests_present`, the `plugin` of a tested set, the
-  `publisher` of checker code or `engine`: only the bundle document carried
-  them, which the contract no longer has. Each is listed in the test.
+- No document holds `engine`: no contract schema refers to the definition
+  that declares it. It is listed in the test.
 - Each project's `.gragas/lock.json` still lists a `bundle.json`, which no
   release holds. This change leaves the lock rows, an input of the fixture,
   as they were.

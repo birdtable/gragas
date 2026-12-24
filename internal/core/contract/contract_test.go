@@ -622,3 +622,25 @@ func TestAContractVersionsNumbersAreReadUpToNineDigits(t *testing.T) {
 		}
 	}
 }
+
+func TestAChangelogsCheckerCodeIsReadAsItWasWritten(t *testing.T) {
+	t.Parallel()
+	_, s := world(t, schemaFiles(t))
+	code := []model.ListedChecker{
+		{Name: "own", Publisher: "demo-org", Tool: "lint", Licence: "MIT", Digest: "sha256:" + strings.Repeat("c", 64), TestsPresent: true},
+		{Name: "parents", Publisher: "parent-org", Tool: "lint", Digest: "sha256:" + strings.Repeat("d", 64), ByReference: true},
+	}
+	b, err := EncodeChangelog(model.Changelog{Rulebook: "demo", Releases: []model.ChangelogRelease{{
+		Version: "1.1.0", Date: "2026-12-06", Bump: "minor", Note: "A note.", Code: code,
+	}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadChangelog(b, s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Releases) != 1 || !slices.Equal(got.Releases[0].Code, code) {
+		t.Errorf("read %+v, wrote %+v", got.Releases, code)
+	}
+}
