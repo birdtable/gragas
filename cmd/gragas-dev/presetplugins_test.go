@@ -76,7 +76,7 @@ func main() {
 // fakeReport is the fake's answer to --json preset --check: the tree's
 // presets, the three the pinned plugins' manifests name, compared and the same.
 const fakeReport = `{"schema": "gragas.result/v1", "command": "preset", "ended": "done", "msg": "the fake: 1 preset file compared",
-"data": {"files": [{"path": "presets/golangci-lint/golangci.json","tool": "golangci-lint", "state": "same"}, {"path": "presets/eslint/eslint.config.js", "tool": "eslint", "state": "same"}, {"path": "presets/tsc/tsconfig.json", "tool": "tsc", "state": "same"}], "compared": 3}}`
+"data": {"files": [{"path": "presets/golangci-lint/.golangci.yml","tool": "golangci-lint", "state": "same"}, {"path": "presets/eslint/eslint.config.js", "tool": "eslint", "state": "same"}, {"path": "presets/tsc/tsconfig.json", "tool": "tsc", "state": "same"}], "compared": 3}}`
 
 // TestTheApprovalStaysOutOfTheAccountsStateFolder: the member runs with the state folder's variable
 // set, as an account's own may be, to a folder that stands in for the
@@ -157,7 +157,7 @@ func contract3Root(t *testing.T, environ []string) (string, []string) {
 	// Until the tree's bundles are at contract 3, their manifests are
 	// written here too, each with the preset its plugin makes.
 	for _, p := range pins {
-		file, ok := map[string]string{"ast-grep": "rules.yml", "conftest": "", "eslint": "eslint.config.js", "golangci-lint": "golangci.json", "tsc": "tsconfig.json"}[p.name]
+		file, ok := map[string]string{"ast-grep": "rules.yml", "conftest": "", "eslint": "eslint.config.js", "golangci-lint": ".golangci.yml", "tsc": "tsconfig.json"}[p.name]
 		if !ok {
 			t.Fatalf("%s is pinned, and this root does not say its preset", p.ref())
 		}
