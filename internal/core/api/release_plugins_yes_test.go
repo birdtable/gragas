@@ -33,6 +33,12 @@ type bringing struct {
 // release that ships the plugin that merges the project's settings. names is
 // where the names list lies, "" for none, and list what it holds.
 func bringers(names, list string) map[string]func(t *testing.T, files map[string]string) bringing {
+	return bringersOf(names, list, false)
+}
+
+// bringersOf is bringers, with byTag of a release that a tag alone names: no
+// content hash is given with it.
+func bringersOf(names, list string, byTag bool) map[string]func(t *testing.T, files map[string]string) bringing {
 	listed := func(w *porttest.World) {
 		if names != "" {
 			w.SeedOutside(names, list)
@@ -50,8 +56,11 @@ func bringers(names, list string) map[string]func(t *testing.T, files map[string
 			root := w.Seed("own", files)
 			joins(w, root)
 			servedBy(w, root, "other", "1.0.0", "other")
-			runs := 0
-			return bringing{w: w, root: root, tree: tree, source: f.Source, hash: f.ContentHash, ver: f.Version, change: func(t *testing.T) *coreapi.Change {
+			hash, runs := f.ContentHash, 0
+			if byTag {
+				f.ContentHash = ""
+			}
+			return bringing{w: w, root: root, tree: tree, source: f.Source, hash: hash, ver: f.Version, change: func(t *testing.T) *coreapi.Change {
 				t.Helper()
 				runs++
 				l := coreapi.Lines{Command: "gragas init --kind project", Applies: "gragas init --kind project --apply", Who: "gragas init", Line: spaced}
@@ -64,7 +73,7 @@ func bringers(names, list string) map[string]func(t *testing.T, files map[string
 		},
 		"upgrade": func(t *testing.T, files map[string]string) bringing {
 			t.Helper()
-			u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.1.0": placedText}, spoil: mergesOwn(), files: files,
+			u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.1.0": placedText}, spoil: mergesOwn(), files: files, git: byTag,
 				ask: func(a *coreapi.ProjectAsk) { a.NamesFile, a.Line = names, spaced }}
 			u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 				t.Helper()
