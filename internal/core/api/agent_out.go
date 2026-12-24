@@ -31,16 +31,13 @@ func AgentsOut(p port.Ports, root model.Root, names []string, l Lines, run, engi
 	names = slices.Compact(slices.Sorted(slices.Values(names)))
 	var targets []model.Target
 	var entries []format.Entry
-	var scope, kept []string
-	// the lock names what may be written; a lock that cannot be read is
-	// refused by the plan
-	if lock, _, err := projectLockRecord(p.Tree, root); err == nil {
-		for _, w := range lock.Written {
-			scope = append(scope, w.Path)
-		}
-	}
+	var kept []string
 	plan := func(ctx context.Context) (model.Plan, error) {
 		who, err := recorded(l.Who)
+		if err != nil {
+			return model.Plan{}, err
+		}
+		say, err := planWords(p.Owned, l.NamesFile)
 		if err != nil {
 			return model.Plan{}, err
 		}
@@ -64,7 +61,12 @@ func AgentsOut(p port.Ports, root model.Root, names []string, l Lines, run, engi
 		removal := project.PlanAgentRemoval(listed, names, held, at)
 		lock.Written = removal.Written
 		var stay []string
+		was := lock.Plugins
 		lock.Plugins, stay = rowsLeft(lock, names)
+		onCI, err := harnessOnCI(was, lock, say)
+		if err != nil {
+			return model.Plan{}, err
+		}
 		data, err := project.WriteLockRecord(lock)
 		if err != nil {
 			return model.Plan{}, fmt.Errorf("the lock without %s: %w", strings.Join(names, ", "), err)
@@ -76,6 +78,7 @@ func AgentsOut(p port.Ports, root model.Root, names []string, l Lines, run, engi
 		}
 		var pl model.Plan
 		pl, kept = removalPlan(names, stay, listed, removal, at, left)
+		pl.Sections = append(pl.Sections, onCI...)
 		pl.Inputs = append(inputs, model.Input{Path: projectLockPath, Digest: before})
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
 		return pl, nil
@@ -85,13 +88,28 @@ func AgentsOut(p port.Ports, root model.Root, names []string, l Lines, run, engi
 	}
 	ch := NewChange(p, root, Spec{
 		Command: l.Command, Applies: l.Applies, Engine: engine, Run: run, Name: strings.Join(names, ","),
-		Scope:  append(scope, projectLockPath, format.ProjectHistoryFile),
+		Scope:  append(writtenPaths(p.Tree, root), projectLockPath, format.ProjectHistoryFile),
 		Plan:   plan,
 		Render: func(model.Delta) ([]model.Target, error) { return targets, nil },
 		Record: record,
 	})
 	ch.closing = func() (string, string) { return strings.TrimPrefix(alsoLeft(kept), "; "), "" }
 	return ch
+}
+
+// writtenPaths are the files the project's lock says gragas wrote, which are what
+// an opt-out may write. There is none where the lock cannot be read, which the
+// plan refuses.
+func writtenPaths(tree port.Tree, root model.Root) []string {
+	lock, _, err := projectLockRecord(tree, root)
+	if err != nil {
+		return nil
+	}
+	paths := make([]string, 0, len(lock.Written))
+	for _, w := range lock.Written {
+		paths = append(paths, w.Path)
+	}
+	return paths
 }
 
 // projectLockRecord is the project's lock and the digest of its bytes.

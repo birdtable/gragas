@@ -161,7 +161,12 @@ func (o opened) change(p port.Ports, root model.Root, ask ProjectAsk, l Lines, r
 		if err != nil {
 			return model.Plan{}, saidRefused(err, say)
 		}
+		was := lock.Plugins
 		lock.Plugins, lock.Written = files.plugins, files.written
+		onCI, err := harnessOnCI(was, lock, say)
+		if err != nil {
+			return model.Plan{}, err
+		}
 		data, err := project.WriteLockRecord(lock)
 		if err != nil {
 			return model.Plan{}, fmt.Errorf("the lock with %s: %w", strings.Join(o.names, ", "), err)
@@ -175,6 +180,7 @@ func (o opened) change(p port.Ports, root model.Root, ask ProjectAsk, l Lines, r
 		}
 		kept, hooks = keptLines(files, o.from.line, say, o.names...), hookLines(o.open, o.from.line, say)
 		pl := agentsInPlan(o.open, targets, files, o.from.line, say)
+		pl.Sections = append(pl.Sections, onCI...)
 		pl.Inputs = append(files.inputs, model.Input{Path: projectLockPath, Digest: before})
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
 		return pl, nil

@@ -26,12 +26,12 @@ func TestCheckHoldsCIsApprovalToTheLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const ci, second, look = ".ci/a.yml", ".ci/b.yml", "shows what those plugins may do: look there first"
+	const ci, second, one, look = ".ci/a.yml", ".ci/b.yml", ".ci.yml", "shows what those plugins may do: look there first"
 	lacks := []model.LockFile{{Path: "rulebook.json"}, {Path: "plugins/alpha/1.0.0/plugin.json"}, {Path: "plugins/beta/1.0.0/plugin.json"}}
 	now := "gragas plugin approve --from-lock --digest " + string(sum) + " --apply"
 	old := "gragas plugin approve --from-lock --digest sha256:" + strings.Repeat("b", 64) + " --apply"
 	tiers := TierTable{}
-	tiers.table.Wired = map[string][]string{string(model.WiringCI): {".ci/*.yml"}}
+	tiers.table.Wired = map[string][]string{string(model.WiringCI): {".ci/*.yml", one}}
 	for name, c := range map[string]struct {
 		files     map[string]string
 		rows      []model.LockPlugin
@@ -56,6 +56,8 @@ func TestCheckHoldsCIsApprovalToTheLock(t *testing.T) {
 			row: []string{"the digest of others than the lock names now: in " + ci, "no digest can be read on the line in " + second, now}},
 		"an older digest beside a file past the cap": {files: map[string]string{ci: old, second: strings.Repeat("#", maxRead+1)}, rows: rows,
 			row: []string{"the digest of others than the lock names now: in " + ci, second + " is larger than the read cap", now}},
+		"an older digest beside a file that can't be read": {files: map[string]string{ci: old, one + "/a.txt": "a"}, rows: rows,
+			row: []string{"the digest of others than the lock names now: in " + ci, one, now}},
 		"a lock that lacks a row":                {files: map[string]string{ci: old}, rows: rows, lists: lacks, row: []string{"no row for each plugin", "next: gragas init"}, never: "sha256:"},
 		"a lock that lacks every row":            {files: map[string]string{ci: old}, lists: lacks, row: []string{"no row for each plugin", "next: gragas init"}, never: "sha256:"},
 		"a lock that lacks a row, the pin moved": {files: map[string]string{ci: now}, rows: rows, lists: lacks, moved: true, row: []string{"no row for each plugin", "next: put .gragas/pin.json back to the release the lock holds"}, never: string(sum)},

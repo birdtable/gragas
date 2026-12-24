@@ -65,6 +65,17 @@ func ciSections(was, now []model.LockPlugin, say func(string) string) ([]model.S
 	return []model.Section{{Title: title, Lines: lines(step), Shown: &model.Section{Title: title, Lines: lines(shown)}}}, nil
 }
 
+// harnessOnCI is ciSections for a plan that takes a harness into lock or out of
+// it, whose rows were was. There is none over a lock that lacks a row of its
+// release: no digest over it is the one CI needs, and check says the step that
+// writes the rows.
+func harnessOnCI(was []model.LockPlugin, lock model.LockRecord, say func(string) string) ([]model.Section, error) {
+	if gapOf(project.Loaded{Records: project.Records{Lock: &lock}}) != nil {
+		return nil, nil
+	}
+	return ciSections(was, lock.Plugins, say)
+}
+
 // ciApprovals are the lines that approve a lock's plugins in the CI files that
 // were read: whether one holds the digest looked for, the files with one that
 // holds another, and those with one whose digest can't be read.
