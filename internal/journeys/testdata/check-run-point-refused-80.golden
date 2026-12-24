@@ -1,9 +1,9 @@
 $ gragas check --run-point never
---- exit 5
+--- exit 2
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  refused    check rulebook: find the rulebook: no rulebook.json here. check
-  reads a rulebook, or a project below a .gragas/pin.json
-    gragas init
+  usage      --run-point names "never", which is no run point: the run points
+  are edit, commit, push, land, review, release, deploy
+    gragas help check
 --- stderr

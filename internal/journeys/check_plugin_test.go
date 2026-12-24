@@ -42,7 +42,7 @@ func standinBound(t *testing.T, s builtSource) {
 	write(t, s.book, tools, replaced(t, read(t, s.book, tools), task,
 		`{"description":"standin","hand_written_presets":false,"tool_id":"standin"}`+"\n"+task, 1))
 	write(t, s.book, errs, replaced(t, read(t, s.book, errs), bound,
-		`{"tool":"standin","target":"source","entry":"bug","severity":"error","rung":2,"run_point":"push"},`+bound, 1))
+		`{"tool":"standin","target":"source","entry":"errcheck","severity":"error","rung":2,"run_point":"push"},`+bound, 1))
 	standinAdded(t, s.book, s.env)
 	commitAll(t, s.book, s.env)
 }
@@ -61,9 +61,9 @@ func TestCheckJudgesAConfigByItsPluginAgainstTheReleasesPreset(t *testing.T) {
 		code         int
 		wants        []string
 	}{
-		{"held, with more of its own", "bug error\nown\n", 0, []string{"done"}},
-		{"weaker", "bug info\n", 1, []string{"base.errors.1", "bug"}},
-		{"gone", "own\n", 1, []string{"base.errors.1", "bug"}},
+		{"held, with more of its own", "errcheck error\nown\n", 0, []string{"done"}},
+		{"weaker", "errcheck info\n", 1, []string{"base.errors.1", "errcheck"}},
+		{"gone", "own\n", 1, []string{"base.errors.1", "errcheck"}},
 	} {
 		filestest.WriteFile(t, filepath.Join(dir, "standin.conf"), []byte(c.config))
 		ends(t, c.name, run(t, dir, env, "check"), c.code, c.wants...)

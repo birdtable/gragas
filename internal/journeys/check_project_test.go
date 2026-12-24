@@ -138,16 +138,25 @@ func TestCheckOfAReleaseNotFetchedIsNotReady(t *testing.T) {
 func TestTheProjectCheckScreensAreGoldensAtThreeWidths(t *testing.T) {
 	t.Parallel()
 	for _, cols := range []string{"80", "60", "40"} {
-		for _, tc := range []struct{ name, task string }{
-			{"project-findings", "lint"},
-			{"project-done", "gate"},
+		for _, tc := range []struct {
+			name, task string
+			code       int
+		}{
+			{"project-findings", "lint", 1},
+			{"project-done", "gate", 0},
 		} {
 			t.Run(tc.name+"-"+cols, func(t *testing.T) {
 				t.Parallel()
 				env := ruleEnv(t)
 				env["COLUMNS"] = cols
 				dir := projectRepo(t, tc.task)
+				if tc.code == 0 {
+					holdTiers(t, dir, tc.task)
+				}
 				r := run(t, dir, env, "check")
+				if r.code != tc.code {
+					t.Errorf("%s: exit %d, want %d\n%s%s", tc.name, r.code, tc.code, r.stdout, r.stderr)
+				}
 				got := fmt.Sprintf("$ gragas check\n--- stdout\n%s--- stderr\n%s", r.stdout, r.stderr)
 				uitest.Golden(t, tc.name+"-"+cols, scrub(got, dir))
 			})
@@ -212,7 +221,7 @@ func TestTheProjectCheckOfTheWiringIsAGoldenAt80Columns(t *testing.T) {
 	for name, body := range map[string]string{
 		".githooks/pre-commit":     "gragas check\n",
 		".githooks/pre-push/notes": "",
-		".github/workflows/ci.yml": "- run: task test\n",
+		".github/workflows/ci.yml": "on:\n  pull_request:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: task test\n",
 	} {
 		p := filepath.Join(dir, filepath.FromSlash(name))
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -225,6 +234,11 @@ func TestTheProjectCheckOfTheWiringIsAGoldenAt80Columns(t *testing.T) {
 	r := run(t, dir, env, "check")
 	if r.code != 1 {
 		t.Errorf("exit %d, want 1: a CI that is read and runs no check ends the run\n%s%s", r.code, r.stdout, r.stderr)
+	}
+	for _, want := range []string{"wiring-missing", "is missing"} {
+		if !strings.Contains(flat(r.stdout), want) {
+			t.Errorf("a CI that runs no check: the screen lacks %q\n%s%s", want, r.stdout, r.stderr)
+		}
 	}
 	got := fmt.Sprintf("$ gragas check\n--- stdout\n%s--- stderr\n%s", r.stdout, r.stderr)
 	uitest.Golden(t, "project-wiring-80", scrub(got, dir))
