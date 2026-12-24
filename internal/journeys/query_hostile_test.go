@@ -300,28 +300,37 @@ func TestAQueryPastEachLimitIsRefusedByTheBinary(t *testing.T) {
 	dir, env := queryBook(t), ruleEnv(t)
 	before := readTree(t, dir)
 	const tooLong = "ran longer than a query may"
-	t.Run("limits", func(t *testing.T) {
-		for name, c := range map[string]struct {
-			sql  string
-			says []string
-		}{
-			"rows":   {"SELECT range AS n FROM range(100001)", []string{"more rows than a query may give"}},
-			"bytes":  {"SELECT repeat('x', 67108864) AS n", []string{"larger than a query may give"}},
-			"time":   {"SELECT sum(hash(range)) AS n FROM range(1000000000000000)", []string{tooLong}},
-			"memory": {"SELECT list(range) AS n FROM range(500000000)", []string{"memory", tooLong}},
-		} {
-			t.Run(name, func(t *testing.T) {
-				t.Parallel()
-				r := queryRun(t, dir, env, "", c.sql, "--json")
-				said := strings.Join(strings.Fields(r.stdout+r.stderr), " ")
-				if len(said) > 4000 {
-					t.Fatalf("exit %d with %d bytes said, want a refusal alone", r.code, len(said))
-				}
-				if r.code != 5 || !slices.ContainsFunc(c.says, func(s string) bool { return strings.Contains(said, s) }) {
-					t.Errorf("exit %d, want 5 saying one of %q\n%s", r.code, c.says, said)
-				}
-			})
-		}
+	type past struct {
+		sql  string
+		says []string
+	}
+	held := func(t *testing.T, group string, cases map[string]past) {
+		t.Helper()
+		t.Run(group, func(t *testing.T) {
+			for name, c := range cases {
+				t.Run(name, func(t *testing.T) {
+					t.Parallel()
+					r := queryRun(t, dir, env, "", c.sql, "--json")
+					said := strings.Join(strings.Fields(r.stdout+r.stderr), " ")
+					if len(said) > 4000 {
+						t.Fatalf("exit %d with %d bytes said, want a refusal alone", r.code, len(said))
+					}
+					if r.code != 5 || !slices.ContainsFunc(c.says, func(s string) bool { return strings.Contains(said, s) }) {
+						t.Errorf("exit %d, want 5 saying one of %q\n%s", r.code, c.says, said)
+					}
+				})
+			}
+		})
+	}
+	// rows and bytes end before the other two start: those take the whole
+	// machine, and a slow one then runs out of time before the size is seen.
+	held(t, "size", map[string]past{
+		"rows":  {"SELECT range AS n FROM range(100001)", []string{"more rows than a query may give"}},
+		"bytes": {"SELECT repeat('x', 67108864) AS n", []string{"larger than a query may give"}},
+	})
+	held(t, "work", map[string]past{
+		"time":   {"SELECT sum(hash(range)) AS n FROM range(1000000000000000)", []string{tooLong}},
+		"memory": {"SELECT list(range) AS n FROM range(500000000)", []string{"memory", tooLong}},
 	})
 	if changed := changedFiles(before, readTree(t, dir)); len(changed) != 0 {
 		t.Errorf("the rulebook changed under the queries past a limit: %v", changed)

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -106,12 +107,13 @@ func TestAReleaseAfterOneThatHoldsAListedNameIsRefused(t *testing.T) {
 }
 
 // TestAReleasePlanSaysWhatTheNamesListWasAskedOf: a plan under a list says how
-// many files are no text and were not judged, and with no list nothing.
+// many files are no text and were not judged, and with no list that the names
+// check did not run.
 func TestAReleasePlanSaysWhatTheNamesListWasAskedOf(t *testing.T) {
 	t.Parallel()
 	for label, c := range map[string]struct{ file, list, want string }{
 		"a list":      {releaseList, listedWord + "\n", "not judged: 1 file"},
-		"no list set": {"", listedWord + "\n", ""},
+		"no list set": {"", listedWord + "\n", format.NamesUnlisted},
 	} {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
@@ -120,7 +122,7 @@ func TestAReleasePlanSaysWhatTheNamesListWasAskedOf(t *testing.T) {
 			w.SeedOutside(releaseList, c.list)
 			ask.NamesFile = c.file
 			plan := plannedOf(t, w, ask)
-			if !strings.Contains(plan.Names, c.want) || c.want == "" && plan.Names != "" {
+			if !strings.Contains(plan.Names, c.want) {
 				t.Errorf("the plan says %q of the names list; want %q", plan.Names, c.want)
 			}
 		})
@@ -138,8 +140,8 @@ func TestAReleaseFolderWithAListedNameIsNotTagged(t *testing.T) {
 	files["go/errors/note.txt"], files["go/a.bin"] = listedWord+"\n", "\x00asm"
 	w.Seed(tagFolder, files)
 	plan, err := coreapi.PlanReleaseTag(t.Context(), w.Ports(), ask)
-	if err != nil || plan.Names != "" {
-		t.Fatalf("with no list: %q, %v; want a plan and nothing asked", plan.Names, err)
+	if err != nil || plan.Names != format.NamesUnlisted {
+		t.Fatalf("with no list: %q, %v; want a plan that says the check did not run", plan.Names, err)
 	}
 	ask.NamesFile = releaseList
 	w.SeedOutside(releaseList, listedWord+"\n")

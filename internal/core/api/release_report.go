@@ -73,3 +73,23 @@ func (p ReleasePlan) ReportOf(folder string) ReleaseReport {
 	}
 	return r
 }
+
+// TagReport is release tag's answer under --json.
+type TagReport struct {
+	Tag         string `json:"tag"`
+	Folder      string `json:"folder"`
+	Fingerprint string `json:"fingerprint"`
+	Names       string `json:"names"`
+}
+
+// MaskTag is the report of plan as the names list lets it be said, with each
+// login hidden. A list that cannot be read is an error that is not ready, and
+// there is nothing to show.
+func MaskTag(owned port.Owned, namesFile string, plan TagPlan) (TagReport, error) {
+	say, err := planWords(owned, namesFile)
+	if err != nil {
+		return TagReport{}, err
+	}
+	return TagReport{Tag: say(plan.Tag), Folder: saidSentence(saidFolder(SaidPath(plan.Named), say), say),
+		Fingerprint: say(plan.Fingerprint), Names: plan.Names}, nil
+}

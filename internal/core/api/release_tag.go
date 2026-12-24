@@ -50,7 +50,8 @@ type TagPlan struct {
 	Message string
 	// Files is how many files the folder holds, each in the tag's tree.
 	Files int
-	// Names is what the names list was asked of, "" where none is set.
+	// Names is what the names list was asked of, or that the names check did not
+	// run.
 	Names  string
 	Root   model.Root
 	Folder string

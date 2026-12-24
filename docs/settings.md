@@ -258,7 +258,10 @@ needs no block when none does:
 
 - **The plugin's manifest names a dependency folder** (`resolve_from`), which gragas links into the
   read's folder. The `tsc` plugin names `node_modules`, so its read needs the block for that link
-  alone: its TypeScript config is stated as data.
+  alone: its TypeScript config is stated as data. Nothing is linked, and the folder is no reason for
+  the block, where the manifest says that its config loads no code (`config_loads_code: false`) and
+  that the config's rules are files of their own: gragas reads those files itself. The other two
+  reasons still hold, so this covers a config whose name ends in json, yml or yaml.
 - **The manifest says the config can load code** (`config_loads_code: true`), or does not say. The
   `conftest` plugin says that it can. `golangci-lint` 2.0.0 does not say, so its read needs the block
   whatever the config is called.

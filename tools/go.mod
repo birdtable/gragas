@@ -59,7 +59,7 @@ require (
 	github.com/birdtable/go-files v0.32.2 // indirect
 	github.com/birdtable/go-gitrun v0.9.1 // indirect
 	github.com/birdtable/go-proc v0.49.0 // indirect
-	github.com/birdtable/hatch v0.28.0 // indirect
+	github.com/birdtable/hatch v0.28.1 // indirect
 	github.com/bitfield/gotestdox v0.2.2 // indirect
 	github.com/bodgit/plumbing v1.3.0 // indirect
 	github.com/bodgit/sevenzip v1.6.1 // indirect

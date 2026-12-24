@@ -42,6 +42,52 @@ The name is from *Grágás*, "grey goose", the old Icelandic law book.
 
 It is not a linter, a hook manager, a CI system or a tool installer. Projects keep running their own tools in their own hooks. Gragas supplies the presets and one extra check.
 
+## Install
+
+A release holds one archive for each system, `gragas_<version>_<system>_<arch>.tar.gz`, and `checksums.txt`, the SHA-256 of each. Take both from the [release page](https://github.com/birdtable/gragas/releases), check the sum, and put the program in a folder on your `PATH`. There is no installer and no package manager. Set `VERSION` to the release's version without its `v`.
+
+Linux (`linux_amd64`; on arm, write `linux_arm64`):
+
+```sh
+curl -fsSLO "https://github.com/birdtable/gragas/releases/download/v${VERSION}/gragas_${VERSION}_linux_amd64.tar.gz"
+curl -fsSLO "https://github.com/birdtable/gragas/releases/download/v${VERSION}/checksums.txt"
+sha256sum --check --ignore-missing checksums.txt &&
+  tar -xzf "gragas_${VERSION}_linux_amd64.tar.gz" &&
+  install -D "gragas_${VERSION}_linux_amd64/gragas" "$HOME/.local/bin/gragas"
+```
+
+macOS (Apple silicon):
+
+```sh
+curl -fsSLO "https://github.com/birdtable/gragas/releases/download/v${VERSION}/gragas_${VERSION}_darwin_arm64.tar.gz"
+curl -fsSLO "https://github.com/birdtable/gragas/releases/download/v${VERSION}/checksums.txt"
+shasum -a 256 --check --ignore-missing checksums.txt &&
+  tar -xzf "gragas_${VERSION}_darwin_arm64.tar.gz" &&
+  mkdir -p "$HOME/.local/bin" &&
+  install "gragas_${VERSION}_darwin_arm64/gragas" "$HOME/.local/bin/gragas"
+```
+
+Windows (PowerShell):
+
+```powershell
+$name = "gragas_${env:VERSION}_windows_amd64"
+$release = "https://github.com/birdtable/gragas/releases/download/v${env:VERSION}"
+Invoke-WebRequest "$release/$name.tar.gz" -OutFile "$name.tar.gz"
+Invoke-WebRequest "$release/checksums.txt" -OutFile checksums.txt
+$sum = (Get-FileHash "$name.tar.gz" -Algorithm SHA256).Hash.ToLower()
+if ($sum -and (Select-String -Quiet -SimpleMatch "$sum  $name.tar.gz" checksums.txt)) {
+  tar -xzf "$name.tar.gz"
+  New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\Programs\gragas" | Out-Null
+  Copy-Item "$name\gragas.exe" "$env:LOCALAPPDATA\Programs\gragas\"
+} else {
+  throw "the sum of $name.tar.gz is not the release's"
+}
+```
+
+The folder on Linux and macOS is `~/.local/bin`, and on Windows `%LOCALAPPDATA%\Programs\gragas`. Add it to your `PATH` where it is not on it.
+
+In CI, install gragas the same way and run `gragas check`. gragas runs no linter on your code, so your CI has to run your linters itself, over the whole tree.
+
 ## Plugins
 
 Gragas knows no tool. A tool is a plugin: code that implements gragas's plugin interface (five operations, plan, entries, findings, rank and preset) and says how to read and run that one tool. A person installs a plugin with `gragas plugin add`, approves it once on a machine, by its digest and its grants, and may write their own for any tool, in any language that builds to WebAssembly. The plugins for golangci-lint, ESLint, the TypeScript compiler and ast-grep, and the SDK, live in a repository of their own, birdtable/gragas-plugins; the engine, the contract and one fake plugin, `standin`, live here. Of those four, `gragas check` today compares with a project's config only the rules bound at rung 0: for golangci-lint, for ast-grep (its rule files; a nested `sgconfig.yml` is not read), and for ESLint and the TypeScript compiler when the settings file's `sandbox` key names an adapter. Every other rule bound to a tool holds only where the project runs that tool with the files gragas placed, their rules left on; `check` doesn't look at whether they are left on, and says so when nothing it looks at names a placed file or the tool's config doesn't list it. A plugin that reads files beside a tool's config is given the ones git tracks. That needs the project to be the top folder of its git repository, with none of those files in a submodule; otherwise `gragas check` says that tool's rules were not checked, and why. A plugin proves itself with `gragas plugin test`. The design is in [the architecture](docs/architecture.md), section 4.1.

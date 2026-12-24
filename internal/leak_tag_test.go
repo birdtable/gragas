@@ -13,10 +13,13 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
-// TestThePushHookRefusesPrivateTextInATagMessage pushes annotated tags through hooks/pre-push in a repository of
-// the test's own, whose pre-push task is the leak member's hatch leak and nothing else. A tag whose message holds a
-// word of the names list is refused, and a tag with a clean message passes. No hook is armed: the script is run by name.
-func TestThePushHookRefusesPrivateTextInATagMessage(t *testing.T) {
+// TestThePushHookRefusesPrivateTextInATagAndInABranchName pushes tags and branches through hooks/pre-push in a
+// repository of the test's own, whose pre-push task is the leak member's hatch leak and nothing else. An annotated
+// tag whose message holds a word of the names list is refused, and one with a clean message passes. A lightweight
+// tag, which has no object and publishes its name alone, is refused where the name holds such a word. A branch is
+// pushed by its sha to another name, from a checkout whose own branch is clean, so the pushed name alone is what
+// can be refused: with such a word it is, and a clean one passes. No hook is armed: the script is run by name.
+func TestThePushHookRefusesPrivateTextInATagAndInABranchName(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	mustGit(t, dir, "init", "-q", "-b", "main")
@@ -54,16 +57,23 @@ func TestThePushHookRefusesPrivateTextInATagMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	push := func(tag, message string) (string, error) {
-		mustGit(t, dir, "tag", "-a", "-m", message, tag)
-		sha := strings.TrimSpace(mustGit(t, dir, "rev-parse", tag))
+	hook := func(local, sha, remote string) (string, error) {
 		cmd := exec.CommandContext(t.Context(), "sh", "hooks/pre-push", "origin", "none")
 		cmd.Dir = dir
 		cmd.Env = append(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
 			"GOPROXY="+moduleProxy(t), "GRAGAS_NAMES_FILE="+names, "HATCH_HOOK_REFS=", "HATCH_ALLOW_HOOKS=", "HATCH_ALLOW_LEAK_RULES=")
-		cmd.Stdin = strings.NewReader("refs/tags/" + tag + " " + sha + " refs/tags/" + tag + " " + strings.Repeat("0", 40) + "\n")
+		cmd.Stdin = strings.NewReader(local + " " + sha + " " + remote + " " + strings.Repeat("0", 40) + "\n")
 		out, err := cmd.CombinedOutput()
 		return string(out), err
+	}
+	// An empty message makes a lightweight tag.
+	push := func(tag, message string) (string, error) {
+		if message == "" {
+			mustGit(t, dir, "tag", tag)
+		} else {
+			mustGit(t, dir, "tag", "-a", "-m", message, tag)
+		}
+		return hook("refs/tags/"+tag, strings.TrimSpace(mustGit(t, dir, "rev-parse", tag)), "refs/tags/"+tag)
 	}
 	if out, err := push("v0.0.0-clean", "a clean message"); err != nil {
 		t.Fatalf("a tag with a clean message is refused: %v\n%s", err, out)
@@ -71,5 +81,15 @@ func TestThePushHookRefusesPrivateTextInATagMessage(t *testing.T) {
 	// The word of the names file made above, which stands for private text and names nothing.
 	if out, err := push("v0.0.0-plant", "about zzdummyword"); err == nil || !strings.Contains(out, "names refused") {
 		t.Errorf("a tag whose message holds a listed word: %v\n%s\nwant names refused", err, out)
+	}
+	if out, err := push("v0.0.0-zzdummyword", ""); err == nil || !strings.Contains(out, "names refused") || !strings.Contains(out, "the pushed ref name") {
+		t.Errorf("a tag whose name holds a listed word: %v\n%s\nwant names refused for the pushed ref name", err, out)
+	}
+	head := strings.TrimSpace(mustGit(t, dir, "rev-parse", "HEAD"))
+	if out, err := hook(head, head, "refs/heads/topic-clean"); err != nil {
+		t.Fatalf("a branch with a clean name is refused: %v\n%s", err, out)
+	}
+	if out, err := hook(head, head, "refs/heads/topic-zzdummyword"); err == nil || !strings.Contains(out, "names refused") || !strings.Contains(out, "the pushed ref name") {
+		t.Errorf("a branch whose name holds a listed word: %v\n%s\nwant names refused for the pushed ref name", err, out)
 	}
 }
