@@ -3027,7 +3027,7 @@ func (x *Tool) read(v canon.Value, p string) error {
 				return err
 			}
 			if !Op(s2).Valid() {
-				return fault(index(pointer(p, "provides"), i1), "is not one of plan, entries, findings, rank, preset, merge")
+				return fault(index(pointer(p, "provides"), i1), "is not one of plan, entries, findings, rank, preset, merge, build, compare, report, comments")
 			}
 			x.Provides[i1] = Op(s2)
 		}

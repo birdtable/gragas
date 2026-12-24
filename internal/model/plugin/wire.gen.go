@@ -2704,7 +2704,7 @@ func (x *Error) read(v canon.Value, p string) error {
 	return nil
 }
 
-// Op is one of the strings plan, entries, findings, rank, preset, merge lists.
+// Op is one of the strings plan, entries, findings, rank, preset, merge, build, compare, report, comments lists.
 type Op string
 
 const (
@@ -2720,12 +2720,20 @@ const (
 	OpPreset Op = "preset"
 	// OpMerge is "merge".
 	OpMerge Op = "merge"
+	// OpBuild is "build".
+	OpBuild Op = "build"
+	// OpCompare is "compare".
+	OpCompare Op = "compare"
+	// OpReport is "report".
+	OpReport Op = "report"
+	// OpComments is "comments".
+	OpComments Op = "comments"
 )
 
 // Valid says whether Op is one of the values.
 func (e Op) Valid() bool {
 	switch e {
-	case OpPlan, OpEntries, OpFindings, OpRank, OpPreset, OpMerge:
+	case OpPlan, OpEntries, OpFindings, OpRank, OpPreset, OpMerge, OpBuild, OpCompare, OpReport, OpComments:
 		return true
 	}
 	return false
@@ -2798,7 +2806,7 @@ func (x *Request) read(v canon.Value, p string) error {
 			return err
 		}
 		if !Op(s1).Valid() {
-			return fault(pointer(p, "op"), "is not one of plan, entries, findings, rank, preset, merge")
+			return fault(pointer(p, "op"), "is not one of plan, entries, findings, rank, preset, merge, build, compare, report, comments")
 		}
 		x.Op = Op(s1)
 	}
@@ -3110,6 +3118,2191 @@ func (x *MergeResponse) read(v canon.Value, p string) error {
 					return err
 				}
 				x.Notes[i1] = s2
+			}
+		}
+	}
+	return nil
+}
+
+// BuildEntry is a message or part of one of plugin contract 2.
+type BuildEntry struct {
+	Key      string    `json:"key"`
+	Target   Target    `json:"target"`
+	Severity *Severity `json:"severity"`
+	// Off is the entry is switched off and has no severity; sent only to a plugin whose manifest needs off-entries.
+	Off     *bool       `json:"off"`
+	Value   canon.Value `json:"value"`
+	Options canon.Value `json:"options"`
+	Trial   bool        `json:"trial"`
+	Rules   []string    `json:"rules"`
+	// Files is the globs, from the repository's root, of the files the entry's rules hold in.
+	Files []string `json:"files"`
+	// Exempt is the globs, from the repository's root, of the files left out of them.
+	Exempt []string `json:"exempt"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x BuildEntry) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["key"] = canon.String(x.Key)
+	o["target"] = canon.String(x.Target)
+	if x.Severity != nil {
+		o["severity"] = canon.String((*x.Severity))
+	}
+	if x.Off != nil {
+		o["off"] = canon.Bool((*x.Off))
+	}
+	if x.Value != nil {
+		o["value"] = x.Value
+	}
+	if x.Options != nil {
+		o["options"] = x.Options
+	}
+	o["trial"] = canon.Bool(x.Trial)
+	o["rules"] = listOf(x.Rules, func(x0 string) canon.Value { return canon.String(x0) })
+	o["files"] = listOf(x.Files, func(x0 string) canon.Value { return canon.String(x0) })
+	o["exempt"] = listOf(x.Exempt, func(x0 string) canon.Value { return canon.String(x0) })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *BuildEntry) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *BuildEntry) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	{
+		m, ok := o["key"]
+		if !ok {
+			return fault(p, "has no member key")
+		}
+		s1, err := text(m, pointer(p, "key"), 1, 512, nil)
+		if err != nil {
+			return err
+		}
+		x.Key = s1
+	}
+	{
+		m, ok := o["target"]
+		if !ok {
+			return fault(p, "has no member target")
+		}
+		s1, err := text(m, pointer(p, "target"), 0, -1, nil)
+		if err != nil {
+			return err
+		}
+		if !Target(s1).Valid() {
+			return fault(pointer(p, "target"), "is not one of source, config, migration, container, workflow, iac, api-spec, prose, commit, telemetry-registry, dependency, package")
+		}
+		x.Target = Target(s1)
+	}
+	{
+		m, ok := o["severity"]
+		if ok {
+			var s Severity
+			s1, err := text(m, pointer(p, "severity"), 0, -1, nil)
+			if err != nil {
+				return err
+			}
+			if !Severity(s1).Valid() {
+				return fault(pointer(p, "severity"), "is not one of error, warning, info")
+			}
+			s = Severity(s1)
+			x.Severity = &s
+		}
+	}
+	{
+		m, ok := o["off"]
+		if ok {
+			var s bool
+			t1, err := truth(m, pointer(p, "off"))
+			if err != nil {
+				return err
+			}
+			s = t1
+			x.Off = &s
+		}
+	}
+	{
+		m, ok := o["value"]
+		if ok {
+			x.Value = m
+		}
+	}
+	{
+		m, ok := o["options"]
+		if ok {
+			x.Options = m
+		}
+	}
+	{
+		m, ok := o["trial"]
+		if !ok {
+			return fault(p, "has no member trial")
+		}
+		t1, err := truth(m, pointer(p, "trial"))
+		if err != nil {
+			return err
+		}
+		x.Trial = t1
+	}
+	{
+		m, ok := o["rules"]
+		if !ok {
+			return fault(p, "has no member rules")
+		}
+		a1, err := array(m, pointer(p, "rules"), 1, 4096)
+		if err != nil {
+			return err
+		}
+		x.Rules = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "rules"), i1), 0, 128, nil)
+			if err != nil {
+				return err
+			}
+			x.Rules[i1] = s2
+		}
+	}
+	{
+		m, ok := o["files"]
+		if !ok {
+			return fault(p, "has no member files")
+		}
+		a1, err := array(m, pointer(p, "files"), 0, 4096)
+		if err != nil {
+			return err
+		}
+		x.Files = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "files"), i1), 1, 4096, nil)
+			if err != nil {
+				return err
+			}
+			x.Files[i1] = s2
+		}
+	}
+	{
+		m, ok := o["exempt"]
+		if !ok {
+			return fault(p, "has no member exempt")
+		}
+		a1, err := array(m, pointer(p, "exempt"), 0, 4096)
+		if err != nil {
+			return err
+		}
+		x.Exempt = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "exempt"), i1), 1, 4096, nil)
+			if err != nil {
+				return err
+			}
+			x.Exempt[i1] = s2
+		}
+	}
+	return nil
+}
+
+// BuildPackage is a message or part of one of plugin contract 2.
+type BuildPackage struct {
+	// Folder is from the repository's root; empty is the root.
+	Folder string `json:"folder"`
+	// Tags is the package's value of every dimension the rulebook declares.
+	Tags    []string     `json:"tags"`
+	Entries []BuildEntry `json:"entries"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x BuildPackage) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["folder"] = canon.String(x.Folder)
+	o["tags"] = listOf(x.Tags, func(x0 string) canon.Value { return canon.String(x0) })
+	o["entries"] = listOf(x.Entries, func(x0 BuildEntry) canon.Value { return x0.ToCanon() })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *BuildPackage) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *BuildPackage) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "folder", "tags", "entries"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["folder"]
+		if !ok {
+			return fault(p, "has no member folder")
+		}
+		s1, err := text(m, pointer(p, "folder"), 0, 4096, nil)
+		if err != nil {
+			return err
+		}
+		x.Folder = s1
+	}
+	{
+		m, ok := o["tags"]
+		if !ok {
+			return fault(p, "has no member tags")
+		}
+		a1, err := array(m, pointer(p, "tags"), 0, 1024)
+		if err != nil {
+			return err
+		}
+		x.Tags = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "tags"), i1), 1, 128, nil)
+			if err != nil {
+				return err
+			}
+			x.Tags[i1] = s2
+		}
+	}
+	{
+		m, ok := o["entries"]
+		if !ok {
+			return fault(p, "has no member entries")
+		}
+		a1, err := array(m, pointer(p, "entries"), 0, 100000)
+		if err != nil {
+			return err
+		}
+		x.Entries = make([]BuildEntry, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Entries[i1].read(e1, index(pointer(p, "entries"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// RuleLeftOut is a message or part of one of plugin contract 2.
+type RuleLeftOut struct {
+	Rule    string   `json:"rule"`
+	Folders []string `json:"folders"`
+	// Until is the day it ends, 2027-03-01; empty means none. gragas sends no line that has ended.
+	Until string `json:"until"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x RuleLeftOut) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["rule"] = canon.String(x.Rule)
+	o["folders"] = listOf(x.Folders, func(x0 string) canon.Value { return canon.String(x0) })
+	o["until"] = canon.String(x.Until)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *RuleLeftOut) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *RuleLeftOut) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "rule", "folders", "until"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["rule"]
+		if !ok {
+			return fault(p, "has no member rule")
+		}
+		s1, err := text(m, pointer(p, "rule"), 1, 128, nil)
+		if err != nil {
+			return err
+		}
+		x.Rule = s1
+	}
+	{
+		m, ok := o["folders"]
+		if !ok {
+			return fault(p, "has no member folders")
+		}
+		a1, err := array(m, pointer(p, "folders"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Folders = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "folders"), i1), 0, 4096, nil)
+			if err != nil {
+				return err
+			}
+			x.Folders[i1] = s2
+		}
+	}
+	{
+		m, ok := o["until"]
+		if !ok {
+			return fault(p, "has no member until")
+		}
+		s1, err := text(m, pointer(p, "until"), 0, 10, nil)
+		if err != nil {
+			return err
+		}
+		x.Until = s1
+	}
+	return nil
+}
+
+// LevelWord is one of the strings report, warn lists.
+type LevelWord string
+
+const (
+	// LevelWordReport is "report".
+	LevelWordReport LevelWord = "report"
+	// LevelWordWarn is "warn".
+	LevelWordWarn LevelWord = "warn"
+)
+
+// Valid says whether LevelWord is one of the values.
+func (e LevelWord) Valid() bool {
+	switch e {
+	case LevelWordReport, LevelWordWarn:
+		return true
+	}
+	return false
+}
+
+// RuleLevel is a message or part of one of plugin contract 2.
+type RuleLevel struct {
+	Rule    string    `json:"rule"`
+	Level   LevelWord `json:"level"`
+	Folders []string  `json:"folders"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x RuleLevel) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["rule"] = canon.String(x.Rule)
+	o["level"] = canon.String(x.Level)
+	o["folders"] = listOf(x.Folders, func(x0 string) canon.Value { return canon.String(x0) })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *RuleLevel) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *RuleLevel) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "rule", "level", "folders"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["rule"]
+		if !ok {
+			return fault(p, "has no member rule")
+		}
+		s1, err := text(m, pointer(p, "rule"), 1, 128, nil)
+		if err != nil {
+			return err
+		}
+		x.Rule = s1
+	}
+	{
+		m, ok := o["level"]
+		if !ok {
+			return fault(p, "has no member level")
+		}
+		s1, err := text(m, pointer(p, "level"), 0, -1, nil)
+		if err != nil {
+			return err
+		}
+		if !LevelWord(s1).Valid() {
+			return fault(pointer(p, "level"), "is not one of report, warn")
+		}
+		x.Level = LevelWord(s1)
+	}
+	{
+		m, ok := o["folders"]
+		if !ok {
+			return fault(p, "has no member folders")
+		}
+		a1, err := array(m, pointer(p, "folders"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Folders = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "folders"), i1), 0, 4096, nil)
+			if err != nil {
+				return err
+			}
+			x.Folders[i1] = s2
+		}
+	}
+	return nil
+}
+
+// RuleChange is a message or part of one of plugin contract 2.
+type RuleChange struct {
+	Rule    string      `json:"rule"`
+	Key     string      `json:"key"`
+	Target  Target      `json:"target"`
+	Value   canon.Value `json:"value"`
+	Folders []string    `json:"folders"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x RuleChange) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["rule"] = canon.String(x.Rule)
+	o["key"] = canon.String(x.Key)
+	o["target"] = canon.String(x.Target)
+	o["value"] = x.Value
+	o["folders"] = listOf(x.Folders, func(x0 string) canon.Value { return canon.String(x0) })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *RuleChange) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *RuleChange) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "rule", "key", "target", "value", "folders"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["rule"]
+		if !ok {
+			return fault(p, "has no member rule")
+		}
+		s1, err := text(m, pointer(p, "rule"), 1, 128, nil)
+		if err != nil {
+			return err
+		}
+		x.Rule = s1
+	}
+	{
+		m, ok := o["key"]
+		if !ok {
+			return fault(p, "has no member key")
+		}
+		s1, err := text(m, pointer(p, "key"), 1, 512, nil)
+		if err != nil {
+			return err
+		}
+		x.Key = s1
+	}
+	{
+		m, ok := o["target"]
+		if !ok {
+			return fault(p, "has no member target")
+		}
+		s1, err := text(m, pointer(p, "target"), 0, -1, nil)
+		if err != nil {
+			return err
+		}
+		if !Target(s1).Valid() {
+			return fault(pointer(p, "target"), "is not one of source, config, migration, container, workflow, iac, api-spec, prose, commit, telemetry-registry, dependency, package")
+		}
+		x.Target = Target(s1)
+	}
+	{
+		m, ok := o["value"]
+		if !ok {
+			return fault(p, "has no member value")
+		}
+		x.Value = m
+	}
+	{
+		m, ok := o["folders"]
+		if !ok {
+			return fault(p, "has no member folders")
+		}
+		a1, err := array(m, pointer(p, "folders"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Folders = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "folders"), i1), 0, 4096, nil)
+			if err != nil {
+				return err
+			}
+			x.Folders[i1] = s2
+		}
+	}
+	return nil
+}
+
+// VersionFrom is one of the strings installed, manifest lists.
+type VersionFrom string
+
+const (
+	// VersionFromInstalled is "installed".
+	VersionFromInstalled VersionFrom = "installed"
+	// VersionFromManifest is "manifest".
+	VersionFromManifest VersionFrom = "manifest"
+)
+
+// Valid says whether VersionFrom is one of the values.
+func (e VersionFrom) Valid() bool {
+	switch e {
+	case VersionFromInstalled, VersionFromManifest:
+		return true
+	}
+	return false
+}
+
+// BuildRequest is a message or part of one of plugin contract 2.
+type BuildRequest struct {
+	ToolVersion string `json:"tool_version"`
+	// VersionFrom is installed: the version locate read; manifest: the lowest the plugin serves.
+	VersionFrom VersionFrom `json:"version_from"`
+	Mark        *string     `json:"mark"`
+	Inputs      []File      `json:"inputs"`
+	// Places is the names a project fills in once, each with what it filled in.
+	Places   canon.Object   `json:"places"`
+	Packages []BuildPackage `json:"packages"`
+	// Own is the project's own linter files as they are now.
+	Own     []File        `json:"own"`
+	LeftOut []RuleLeftOut `json:"left_out"`
+	Level   []RuleLevel   `json:"level"`
+	Changed []RuleChange  `json:"changed"`
+	// Shown is values that wait for a person: they stand in the shown files and in no built file.
+	Shown []RuleChange `json:"shown"`
+	// StandsAt is where gragas will place a built file, for that file's relative paths; empty: where it is built.
+	StandsAt *string `json:"stands_at"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x BuildRequest) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["tool_version"] = canon.String(x.ToolVersion)
+	o["version_from"] = canon.String(x.VersionFrom)
+	if x.Mark != nil {
+		o["mark"] = canon.String((*x.Mark))
+	}
+	o["inputs"] = listOf(x.Inputs, func(x0 File) canon.Value { return x0.ToCanon() })
+	o["places"] = x.Places
+	o["packages"] = listOf(x.Packages, func(x0 BuildPackage) canon.Value { return x0.ToCanon() })
+	o["own"] = listOf(x.Own, func(x0 File) canon.Value { return x0.ToCanon() })
+	o["left_out"] = listOf(x.LeftOut, func(x0 RuleLeftOut) canon.Value { return x0.ToCanon() })
+	o["level"] = listOf(x.Level, func(x0 RuleLevel) canon.Value { return x0.ToCanon() })
+	o["changed"] = listOf(x.Changed, func(x0 RuleChange) canon.Value { return x0.ToCanon() })
+	o["shown"] = listOf(x.Shown, func(x0 RuleChange) canon.Value { return x0.ToCanon() })
+	if x.StandsAt != nil {
+		o["stands_at"] = canon.String((*x.StandsAt))
+	}
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *BuildRequest) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *BuildRequest) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	{
+		m, ok := o["tool_version"]
+		if !ok {
+			return fault(p, "has no member tool_version")
+		}
+		s1, err := text(m, pointer(p, "tool_version"), 0, 256, pattern0)
+		if err != nil {
+			return err
+		}
+		x.ToolVersion = s1
+	}
+	{
+		m, ok := o["version_from"]
+		if !ok {
+			return fault(p, "has no member version_from")
+		}
+		s1, err := text(m, pointer(p, "version_from"), 0, -1, nil)
+		if err != nil {
+			return err
+		}
+		if !VersionFrom(s1).Valid() {
+			return fault(pointer(p, "version_from"), "is not one of installed, manifest")
+		}
+		x.VersionFrom = VersionFrom(s1)
+	}
+	{
+		m, ok := o["mark"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "mark"), 0, 256, nil)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.Mark = &s
+		}
+	}
+	{
+		m, ok := o["inputs"]
+		if !ok {
+			return fault(p, "has no member inputs")
+		}
+		a1, err := array(m, pointer(p, "inputs"), 0, 16)
+		if err != nil {
+			return err
+		}
+		x.Inputs = make([]File, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Inputs[i1].read(e1, index(pointer(p, "inputs"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["places"]
+		if !ok {
+			return fault(p, "has no member places")
+		}
+		o1, err := object(m, pointer(p, "places"))
+		if err != nil {
+			return err
+		}
+		x.Places = o1
+	}
+	{
+		m, ok := o["packages"]
+		if !ok {
+			return fault(p, "has no member packages")
+		}
+		a1, err := array(m, pointer(p, "packages"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Packages = make([]BuildPackage, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Packages[i1].read(e1, index(pointer(p, "packages"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["own"]
+		if !ok {
+			return fault(p, "has no member own")
+		}
+		a1, err := array(m, pointer(p, "own"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Own = make([]File, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Own[i1].read(e1, index(pointer(p, "own"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["left_out"]
+		if !ok {
+			return fault(p, "has no member left_out")
+		}
+		a1, err := array(m, pointer(p, "left_out"), 0, 100000)
+		if err != nil {
+			return err
+		}
+		x.LeftOut = make([]RuleLeftOut, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.LeftOut[i1].read(e1, index(pointer(p, "left_out"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["level"]
+		if !ok {
+			return fault(p, "has no member level")
+		}
+		a1, err := array(m, pointer(p, "level"), 0, 100000)
+		if err != nil {
+			return err
+		}
+		x.Level = make([]RuleLevel, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Level[i1].read(e1, index(pointer(p, "level"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["changed"]
+		if !ok {
+			return fault(p, "has no member changed")
+		}
+		a1, err := array(m, pointer(p, "changed"), 0, 100000)
+		if err != nil {
+			return err
+		}
+		x.Changed = make([]RuleChange, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Changed[i1].read(e1, index(pointer(p, "changed"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["shown"]
+		if !ok {
+			return fault(p, "has no member shown")
+		}
+		a1, err := array(m, pointer(p, "shown"), 0, 100000)
+		if err != nil {
+			return err
+		}
+		x.Shown = make([]RuleChange, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Shown[i1].read(e1, index(pointer(p, "shown"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["stands_at"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "stands_at"), 0, 4096, nil)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.StandsAt = &s
+		}
+	}
+	return nil
+}
+
+// Role is one of the strings built, shown lists.
+type Role string
+
+const (
+	// RoleBuilt is "built".
+	RoleBuilt Role = "built"
+	// RoleShown is "shown".
+	RoleShown Role = "shown"
+)
+
+// Valid says whether Role is one of the values.
+func (e Role) Valid() bool {
+	switch e {
+	case RoleBuilt, RoleShown:
+		return true
+	}
+	return false
+}
+
+// BuiltFile is a message or part of one of plugin contract 2.
+type BuiltFile struct {
+	Path string `json:"path"`
+	Text string `json:"text"`
+	// Role is shown is never loaded by the build.
+	Role   Role   `json:"role"`
+	Folder string `json:"folder"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x BuiltFile) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["path"] = canon.String(x.Path)
+	o["text"] = canon.String(x.Text)
+	o["role"] = canon.String(x.Role)
+	o["folder"] = canon.String(x.Folder)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *BuiltFile) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *BuiltFile) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "path", "text", "role", "folder"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["path"]
+		if !ok {
+			return fault(p, "has no member path")
+		}
+		s1, err := text(m, pointer(p, "path"), 1, 4096, nil)
+		if err != nil {
+			return err
+		}
+		x.Path = s1
+	}
+	{
+		m, ok := o["text"]
+		if !ok {
+			return fault(p, "has no member text")
+		}
+		s1, err := text(m, pointer(p, "text"), 0, -1, nil)
+		if err != nil {
+			return err
+		}
+		x.Text = s1
+	}
+	{
+		m, ok := o["role"]
+		if !ok {
+			return fault(p, "has no member role")
+		}
+		s1, err := text(m, pointer(p, "role"), 0, -1, nil)
+		if err != nil {
+			return err
+		}
+		if !Role(s1).Valid() {
+			return fault(pointer(p, "role"), "is not one of built, shown")
+		}
+		x.Role = Role(s1)
+	}
+	{
+		m, ok := o["folder"]
+		if !ok {
+			return fault(p, "has no member folder")
+		}
+		s1, err := text(m, pointer(p, "folder"), 0, 4096, nil)
+		if err != nil {
+			return err
+		}
+		x.Folder = s1
+	}
+	return nil
+}
+
+// Requirement is a message or part of one of plugin contract 2.
+type Requirement struct {
+	Name     string   `json:"name"`
+	Versions string   `json:"versions"`
+	Rules    []string `json:"rules"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x Requirement) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["name"] = canon.String(x.Name)
+	o["versions"] = canon.String(x.Versions)
+	o["rules"] = listOf(x.Rules, func(x0 string) canon.Value { return canon.String(x0) })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *Requirement) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *Requirement) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "name", "versions", "rules"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["name"]
+		if !ok {
+			return fault(p, "has no member name")
+		}
+		s1, err := text(m, pointer(p, "name"), 1, 256, nil)
+		if err != nil {
+			return err
+		}
+		x.Name = s1
+	}
+	{
+		m, ok := o["versions"]
+		if !ok {
+			return fault(p, "has no member versions")
+		}
+		s1, err := text(m, pointer(p, "versions"), 0, 256, nil)
+		if err != nil {
+			return err
+		}
+		x.Versions = s1
+	}
+	{
+		m, ok := o["rules"]
+		if !ok {
+			return fault(p, "has no member rules")
+		}
+		a1, err := array(m, pointer(p, "rules"), 1, 4096)
+		if err != nil {
+			return err
+		}
+		x.Rules = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "rules"), i1), 0, 128, nil)
+			if err != nil {
+				return err
+			}
+			x.Rules[i1] = s2
+		}
+	}
+	return nil
+}
+
+// AddLine is what the project adds to a file of its own; data, never a command.
+type AddLine struct {
+	Folder string `json:"folder"`
+	File   string `json:"file"`
+	At     string `json:"at"`
+	Form   string `json:"form"`
+	Target string `json:"target"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x AddLine) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["folder"] = canon.String(x.Folder)
+	o["file"] = canon.String(x.File)
+	o["at"] = canon.String(x.At)
+	o["form"] = canon.String(x.Form)
+	o["target"] = canon.String(x.Target)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *AddLine) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *AddLine) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "folder", "file", "at", "form", "target"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["folder"]
+		if !ok {
+			return fault(p, "has no member folder")
+		}
+		s1, err := text(m, pointer(p, "folder"), 0, 4096, nil)
+		if err != nil {
+			return err
+		}
+		x.Folder = s1
+	}
+	{
+		m, ok := o["file"]
+		if !ok {
+			return fault(p, "has no member file")
+		}
+		s1, err := text(m, pointer(p, "file"), 1, 4096, nil)
+		if err != nil {
+			return err
+		}
+		x.File = s1
+	}
+	{
+		m, ok := o["at"]
+		if !ok {
+			return fault(p, "has no member at")
+		}
+		s1, err := text(m, pointer(p, "at"), 0, 1024, nil)
+		if err != nil {
+			return err
+		}
+		x.At = s1
+	}
+	{
+		m, ok := o["form"]
+		if !ok {
+			return fault(p, "has no member form")
+		}
+		s1, err := text(m, pointer(p, "form"), 1, 64, nil)
+		if err != nil {
+			return err
+		}
+		x.Form = s1
+	}
+	{
+		m, ok := o["target"]
+		if !ok {
+			return fault(p, "has no member target")
+		}
+		s1, err := text(m, pointer(p, "target"), 1, 4096, nil)
+		if err != nil {
+			return err
+		}
+		x.Target = s1
+	}
+	return nil
+}
+
+// NotDone is a message or part of one of plugin contract 2.
+type NotDone struct {
+	Rule    string   `json:"rule"`
+	What    string   `json:"what"`
+	Folders []string `json:"folders"`
+	Why     string   `json:"why"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x NotDone) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["rule"] = canon.String(x.Rule)
+	o["what"] = canon.String(x.What)
+	o["folders"] = listOf(x.Folders, func(x0 string) canon.Value { return canon.String(x0) })
+	o["why"] = canon.String(x.Why)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *NotDone) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *NotDone) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "rule", "what", "folders", "why"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["rule"]
+		if !ok {
+			return fault(p, "has no member rule")
+		}
+		s1, err := text(m, pointer(p, "rule"), 1, 128, nil)
+		if err != nil {
+			return err
+		}
+		x.Rule = s1
+	}
+	{
+		m, ok := o["what"]
+		if !ok {
+			return fault(p, "has no member what")
+		}
+		s1, err := text(m, pointer(p, "what"), 1, 64, nil)
+		if err != nil {
+			return err
+		}
+		x.What = s1
+	}
+	{
+		m, ok := o["folders"]
+		if !ok {
+			return fault(p, "has no member folders")
+		}
+		a1, err := array(m, pointer(p, "folders"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Folders = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "folders"), i1), 0, 4096, nil)
+			if err != nil {
+				return err
+			}
+			x.Folders[i1] = s2
+		}
+	}
+	{
+		m, ok := o["why"]
+		if !ok {
+			return fault(p, "has no member why")
+		}
+		s1, err := text(m, pointer(p, "why"), 1, 1024, nil)
+		if err != nil {
+			return err
+		}
+		x.Why = s1
+	}
+	return nil
+}
+
+// BuildResponse is a message or part of one of plugin contract 2.
+type BuildResponse struct {
+	Files    []BuiltFile   `json:"files"`
+	Requires []Requirement `json:"requires"`
+	Lines    []AddLine     `json:"lines"`
+	NotDone  []NotDone     `json:"not_done"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x BuildResponse) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["files"] = listOf(x.Files, func(x0 BuiltFile) canon.Value { return x0.ToCanon() })
+	o["requires"] = listOf(x.Requires, func(x0 Requirement) canon.Value { return x0.ToCanon() })
+	o["lines"] = listOf(x.Lines, func(x0 AddLine) canon.Value { return x0.ToCanon() })
+	o["not_done"] = listOf(x.NotDone, func(x0 NotDone) canon.Value { return x0.ToCanon() })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *BuildResponse) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *BuildResponse) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "files", "requires", "lines", "not_done"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["files"]
+		if !ok {
+			return fault(p, "has no member files")
+		}
+		a1, err := array(m, pointer(p, "files"), 1, 10000)
+		if err != nil {
+			return err
+		}
+		x.Files = make([]BuiltFile, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Files[i1].read(e1, index(pointer(p, "files"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["requires"]
+		if !ok {
+			return fault(p, "has no member requires")
+		}
+		a1, err := array(m, pointer(p, "requires"), 0, 1024)
+		if err != nil {
+			return err
+		}
+		x.Requires = make([]Requirement, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Requires[i1].read(e1, index(pointer(p, "requires"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["lines"]
+		if !ok {
+			return fault(p, "has no member lines")
+		}
+		a1, err := array(m, pointer(p, "lines"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Lines = make([]AddLine, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Lines[i1].read(e1, index(pointer(p, "lines"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["not_done"]
+		if !ok {
+			return fault(p, "has no member not_done")
+		}
+		a1, err := array(m, pointer(p, "not_done"), 0, 100000)
+		if err != nil {
+			return err
+		}
+		x.NotDone = make([]NotDone, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.NotDone[i1].read(e1, index(pointer(p, "not_done"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// CompareRequest is a message or part of one of plugin contract 2.
+type CompareRequest struct {
+	ToolVersion string         `json:"tool_version"`
+	Packages    []BuildPackage `json:"packages"`
+	Built       []File         `json:"built"`
+	Own         []File         `json:"own"`
+	Results     []Result       `json:"results"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x CompareRequest) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["tool_version"] = canon.String(x.ToolVersion)
+	o["packages"] = listOf(x.Packages, func(x0 BuildPackage) canon.Value { return x0.ToCanon() })
+	o["built"] = listOf(x.Built, func(x0 File) canon.Value { return x0.ToCanon() })
+	o["own"] = listOf(x.Own, func(x0 File) canon.Value { return x0.ToCanon() })
+	o["results"] = listOf(x.Results, func(x0 Result) canon.Value { return x0.ToCanon() })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *CompareRequest) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *CompareRequest) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	{
+		m, ok := o["tool_version"]
+		if !ok {
+			return fault(p, "has no member tool_version")
+		}
+		s1, err := text(m, pointer(p, "tool_version"), 0, 256, pattern0)
+		if err != nil {
+			return err
+		}
+		x.ToolVersion = s1
+	}
+	{
+		m, ok := o["packages"]
+		if !ok {
+			return fault(p, "has no member packages")
+		}
+		a1, err := array(m, pointer(p, "packages"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Packages = make([]BuildPackage, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Packages[i1].read(e1, index(pointer(p, "packages"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["built"]
+		if !ok {
+			return fault(p, "has no member built")
+		}
+		a1, err := array(m, pointer(p, "built"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Built = make([]File, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Built[i1].read(e1, index(pointer(p, "built"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["own"]
+		if !ok {
+			return fault(p, "has no member own")
+		}
+		a1, err := array(m, pointer(p, "own"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Own = make([]File, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Own[i1].read(e1, index(pointer(p, "own"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["results"]
+		if !ok {
+			return fault(p, "has no member results")
+		}
+		a1, err := array(m, pointer(p, "results"), 0, 256)
+		if err != nil {
+			return err
+		}
+		x.Results = make([]Result, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Results[i1].read(e1, index(pointer(p, "results"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// Verdict is one of the strings covered, stricter, weaker, extra, twice lists.
+type Verdict string
+
+const (
+	// VerdictCovered is "covered".
+	VerdictCovered Verdict = "covered"
+	// VerdictStricter is "stricter".
+	VerdictStricter Verdict = "stricter"
+	// VerdictWeaker is "weaker".
+	VerdictWeaker Verdict = "weaker"
+	// VerdictExtra is "extra".
+	VerdictExtra Verdict = "extra"
+	// VerdictTwice is "twice".
+	VerdictTwice Verdict = "twice"
+)
+
+// Valid says whether Verdict is one of the values.
+func (e Verdict) Valid() bool {
+	switch e {
+	case VerdictCovered, VerdictStricter, VerdictWeaker, VerdictExtra, VerdictTwice:
+		return true
+	}
+	return false
+}
+
+// CompareLine is a message or part of one of plugin contract 2.
+type CompareLine struct {
+	File    string      `json:"file"`
+	Line    int         `json:"line"`
+	EndLine int         `json:"end_line"`
+	Rule    string      `json:"rule"`
+	Folders []string    `json:"folders"`
+	Verdict Verdict     `json:"verdict"`
+	Ours    canon.Value `json:"ours"`
+	Theirs  canon.Value `json:"theirs"`
+	Looser  *bool       `json:"looser"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x CompareLine) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["file"] = canon.String(x.File)
+	o["line"] = canon.Int(x.Line)
+	o["end_line"] = canon.Int(x.EndLine)
+	o["rule"] = canon.String(x.Rule)
+	o["folders"] = listOf(x.Folders, func(x0 string) canon.Value { return canon.String(x0) })
+	o["verdict"] = canon.String(x.Verdict)
+	if x.Ours != nil {
+		o["ours"] = x.Ours
+	}
+	if x.Theirs != nil {
+		o["theirs"] = x.Theirs
+	}
+	if x.Looser != nil {
+		o["looser"] = canon.Bool((*x.Looser))
+	}
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *CompareLine) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *CompareLine) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "file", "line", "end_line", "rule", "folders", "verdict", "ours", "theirs", "looser"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["file"]
+		if !ok {
+			return fault(p, "has no member file")
+		}
+		s1, err := text(m, pointer(p, "file"), 1, 4096, nil)
+		if err != nil {
+			return err
+		}
+		x.File = s1
+	}
+	{
+		m, ok := o["line"]
+		if !ok {
+			return fault(p, "has no member line")
+		}
+		n1, err := whole(m, pointer(p, "line"), 0, 100000000)
+		if err != nil {
+			return err
+		}
+		x.Line = n1
+	}
+	{
+		m, ok := o["end_line"]
+		if !ok {
+			return fault(p, "has no member end_line")
+		}
+		n1, err := whole(m, pointer(p, "end_line"), 0, 100000000)
+		if err != nil {
+			return err
+		}
+		x.EndLine = n1
+	}
+	{
+		m, ok := o["rule"]
+		if !ok {
+			return fault(p, "has no member rule")
+		}
+		s1, err := text(m, pointer(p, "rule"), 0, 128, nil)
+		if err != nil {
+			return err
+		}
+		x.Rule = s1
+	}
+	{
+		m, ok := o["folders"]
+		if !ok {
+			return fault(p, "has no member folders")
+		}
+		a1, err := array(m, pointer(p, "folders"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Folders = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "folders"), i1), 0, 4096, nil)
+			if err != nil {
+				return err
+			}
+			x.Folders[i1] = s2
+		}
+	}
+	{
+		m, ok := o["verdict"]
+		if !ok {
+			return fault(p, "has no member verdict")
+		}
+		s1, err := text(m, pointer(p, "verdict"), 0, -1, nil)
+		if err != nil {
+			return err
+		}
+		if !Verdict(s1).Valid() {
+			return fault(pointer(p, "verdict"), "is not one of covered, stricter, weaker, extra, twice")
+		}
+		x.Verdict = Verdict(s1)
+	}
+	{
+		m, ok := o["ours"]
+		if ok {
+			x.Ours = m
+		}
+	}
+	{
+		m, ok := o["theirs"]
+		if ok {
+			x.Theirs = m
+		}
+	}
+	{
+		m, ok := o["looser"]
+		if ok {
+			var s bool
+			t1, err := truth(m, pointer(p, "looser"))
+			if err != nil {
+				return err
+			}
+			s = t1
+			x.Looser = &s
+		}
+	}
+	return nil
+}
+
+// Missing is a message or part of one of plugin contract 2.
+type Missing struct {
+	Rule    string   `json:"rule"`
+	Folders []string `json:"folders"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x Missing) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["rule"] = canon.String(x.Rule)
+	o["folders"] = listOf(x.Folders, func(x0 string) canon.Value { return canon.String(x0) })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *Missing) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *Missing) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "rule", "folders"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["rule"]
+		if !ok {
+			return fault(p, "has no member rule")
+		}
+		s1, err := text(m, pointer(p, "rule"), 1, 128, nil)
+		if err != nil {
+			return err
+		}
+		x.Rule = s1
+	}
+	{
+		m, ok := o["folders"]
+		if !ok {
+			return fault(p, "has no member folders")
+		}
+		a1, err := array(m, pointer(p, "folders"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Folders = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "folders"), i1), 0, 4096, nil)
+			if err != nil {
+				return err
+			}
+			x.Folders[i1] = s2
+		}
+	}
+	return nil
+}
+
+// Unread is a message or part of one of plugin contract 2.
+type Unread struct {
+	File string `json:"file"`
+	Why  string `json:"why"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x Unread) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["file"] = canon.String(x.File)
+	o["why"] = canon.String(x.Why)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *Unread) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *Unread) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "file", "why"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["file"]
+		if !ok {
+			return fault(p, "has no member file")
+		}
+		s1, err := text(m, pointer(p, "file"), 1, 4096, nil)
+		if err != nil {
+			return err
+		}
+		x.File = s1
+	}
+	{
+		m, ok := o["why"]
+		if !ok {
+			return fault(p, "has no member why")
+		}
+		s1, err := text(m, pointer(p, "why"), 1, 1024, nil)
+		if err != nil {
+			return err
+		}
+		x.Why = s1
+	}
+	return nil
+}
+
+// CompareResponse is a message or part of one of plugin contract 2.
+type CompareResponse struct {
+	Lines   []CompareLine `json:"lines"`
+	Missing []Missing     `json:"missing"`
+	Unread  []Unread      `json:"unread"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x CompareResponse) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["lines"] = listOf(x.Lines, func(x0 CompareLine) canon.Value { return x0.ToCanon() })
+	o["missing"] = listOf(x.Missing, func(x0 Missing) canon.Value { return x0.ToCanon() })
+	o["unread"] = listOf(x.Unread, func(x0 Unread) canon.Value { return x0.ToCanon() })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *CompareResponse) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *CompareResponse) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "lines", "missing", "unread"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["lines"]
+		if !ok {
+			return fault(p, "has no member lines")
+		}
+		a1, err := array(m, pointer(p, "lines"), 0, 100000)
+		if err != nil {
+			return err
+		}
+		x.Lines = make([]CompareLine, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Lines[i1].read(e1, index(pointer(p, "lines"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["missing"]
+		if !ok {
+			return fault(p, "has no member missing")
+		}
+		a1, err := array(m, pointer(p, "missing"), 0, 100000)
+		if err != nil {
+			return err
+		}
+		x.Missing = make([]Missing, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Missing[i1].read(e1, index(pointer(p, "missing"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["unread"]
+		if !ok {
+			return fault(p, "has no member unread")
+		}
+		a1, err := array(m, pointer(p, "unread"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Unread = make([]Unread, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Unread[i1].read(e1, index(pointer(p, "unread"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// ReportRequest is a message or part of one of plugin contract 2.
+type ReportRequest struct {
+	ToolVersion string `json:"tool_version"`
+	Report      File   `json:"report"`
+	// Root is the project root's path, to shorten paths with; it comes back in no answer.
+	Root     string         `json:"root"`
+	Packages []BuildPackage `json:"packages"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x ReportRequest) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["tool_version"] = canon.String(x.ToolVersion)
+	o["report"] = x.Report.ToCanon()
+	o["root"] = canon.String(x.Root)
+	o["packages"] = listOf(x.Packages, func(x0 BuildPackage) canon.Value { return x0.ToCanon() })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *ReportRequest) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *ReportRequest) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	{
+		m, ok := o["tool_version"]
+		if !ok {
+			return fault(p, "has no member tool_version")
+		}
+		s1, err := text(m, pointer(p, "tool_version"), 0, 256, pattern0)
+		if err != nil {
+			return err
+		}
+		x.ToolVersion = s1
+	}
+	{
+		m, ok := o["report"]
+		if !ok {
+			return fault(p, "has no member report")
+		}
+		if err := x.Report.read(m, pointer(p, "report")); err != nil {
+			return err
+		}
+	}
+	{
+		m, ok := o["root"]
+		if !ok {
+			return fault(p, "has no member root")
+		}
+		s1, err := text(m, pointer(p, "root"), 0, 4096, nil)
+		if err != nil {
+			return err
+		}
+		x.Root = s1
+	}
+	{
+		m, ok := o["packages"]
+		if !ok {
+			return fault(p, "has no member packages")
+		}
+		a1, err := array(m, pointer(p, "packages"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Packages = make([]BuildPackage, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Packages[i1].read(e1, index(pointer(p, "packages"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// RuleCount is a message or part of one of plugin contract 2.
+type RuleCount struct {
+	Rule  string `json:"rule"`
+	Path  string `json:"path"`
+	Count int    `json:"count"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x RuleCount) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["rule"] = canon.String(x.Rule)
+	o["path"] = canon.String(x.Path)
+	o["count"] = canon.Int(x.Count)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *RuleCount) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *RuleCount) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "rule", "path", "count"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["rule"]
+		if !ok {
+			return fault(p, "has no member rule")
+		}
+		s1, err := text(m, pointer(p, "rule"), 1, 128, nil)
+		if err != nil {
+			return err
+		}
+		x.Rule = s1
+	}
+	{
+		m, ok := o["path"]
+		if !ok {
+			return fault(p, "has no member path")
+		}
+		s1, err := text(m, pointer(p, "path"), 1, 4096, nil)
+		if err != nil {
+			return err
+		}
+		x.Path = s1
+	}
+	{
+		m, ok := o["count"]
+		if !ok {
+			return fault(p, "has no member count")
+		}
+		n1, err := whole(m, pointer(p, "count"), 1, 100000000)
+		if err != nil {
+			return err
+		}
+		x.Count = n1
+	}
+	return nil
+}
+
+// ReportResponse is a message or part of one of plugin contract 2.
+type ReportResponse struct {
+	Counts  []RuleCount `json:"counts"`
+	Unknown []string    `json:"unknown"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x ReportResponse) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["counts"] = listOf(x.Counts, func(x0 RuleCount) canon.Value { return x0.ToCanon() })
+	o["unknown"] = listOf(x.Unknown, func(x0 string) canon.Value { return canon.String(x0) })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *ReportResponse) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *ReportResponse) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "counts", "unknown"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["counts"]
+		if !ok {
+			return fault(p, "has no member counts")
+		}
+		a1, err := array(m, pointer(p, "counts"), 0, 100000)
+		if err != nil {
+			return err
+		}
+		x.Counts = make([]RuleCount, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Counts[i1].read(e1, index(pointer(p, "counts"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["unknown"]
+		if !ok {
+			return fault(p, "has no member unknown")
+		}
+		a1, err := array(m, pointer(p, "unknown"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Unknown = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "unknown"), i1), 0, 512, nil)
+			if err != nil {
+				return err
+			}
+			x.Unknown[i1] = s2
+		}
+	}
+	return nil
+}
+
+// CommentsRequest is a message or part of one of plugin contract 2.
+type CommentsRequest struct {
+	ToolVersion string `json:"tool_version"`
+	Files       []File `json:"files"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x CommentsRequest) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["tool_version"] = canon.String(x.ToolVersion)
+	o["files"] = listOf(x.Files, func(x0 File) canon.Value { return x0.ToCanon() })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *CommentsRequest) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *CommentsRequest) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	{
+		m, ok := o["tool_version"]
+		if !ok {
+			return fault(p, "has no member tool_version")
+		}
+		s1, err := text(m, pointer(p, "tool_version"), 0, 256, pattern0)
+		if err != nil {
+			return err
+		}
+		x.ToolVersion = s1
+	}
+	{
+		m, ok := o["files"]
+		if !ok {
+			return fault(p, "has no member files")
+		}
+		a1, err := array(m, pointer(p, "files"), 0, 10000)
+		if err != nil {
+			return err
+		}
+		x.Files = make([]File, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Files[i1].read(e1, index(pointer(p, "files"), i1)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// Comment is a message or part of one of plugin contract 2.
+type Comment struct {
+	Path    string `json:"path"`
+	Line    int    `json:"line"`
+	EndLine int    `json:"end_line"`
+	// Keys is empty: every rule.
+	Keys  []string `json:"keys"`
+	Rules []string `json:"rules"`
+	Text  string   `json:"text"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x Comment) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["path"] = canon.String(x.Path)
+	o["line"] = canon.Int(x.Line)
+	o["end_line"] = canon.Int(x.EndLine)
+	o["keys"] = listOf(x.Keys, func(x0 string) canon.Value { return canon.String(x0) })
+	o["rules"] = listOf(x.Rules, func(x0 string) canon.Value { return canon.String(x0) })
+	o["text"] = canon.String(x.Text)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *Comment) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *Comment) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "path", "line", "end_line", "keys", "rules", "text"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["path"]
+		if !ok {
+			return fault(p, "has no member path")
+		}
+		s1, err := text(m, pointer(p, "path"), 1, 4096, nil)
+		if err != nil {
+			return err
+		}
+		x.Path = s1
+	}
+	{
+		m, ok := o["line"]
+		if !ok {
+			return fault(p, "has no member line")
+		}
+		n1, err := whole(m, pointer(p, "line"), 0, 100000000)
+		if err != nil {
+			return err
+		}
+		x.Line = n1
+	}
+	{
+		m, ok := o["end_line"]
+		if !ok {
+			return fault(p, "has no member end_line")
+		}
+		n1, err := whole(m, pointer(p, "end_line"), 0, 100000000)
+		if err != nil {
+			return err
+		}
+		x.EndLine = n1
+	}
+	{
+		m, ok := o["keys"]
+		if !ok {
+			return fault(p, "has no member keys")
+		}
+		a1, err := array(m, pointer(p, "keys"), 0, 1024)
+		if err != nil {
+			return err
+		}
+		x.Keys = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "keys"), i1), 1, 512, nil)
+			if err != nil {
+				return err
+			}
+			x.Keys[i1] = s2
+		}
+	}
+	{
+		m, ok := o["rules"]
+		if !ok {
+			return fault(p, "has no member rules")
+		}
+		a1, err := array(m, pointer(p, "rules"), 0, 4096)
+		if err != nil {
+			return err
+		}
+		x.Rules = make([]string, len(a1))
+		for i1, e1 := range a1 {
+			s2, err := text(e1, index(pointer(p, "rules"), i1), 0, 128, nil)
+			if err != nil {
+				return err
+			}
+			x.Rules[i1] = s2
+		}
+	}
+	{
+		m, ok := o["text"]
+		if !ok {
+			return fault(p, "has no member text")
+		}
+		s1, err := text(m, pointer(p, "text"), 0, 4096, nil)
+		if err != nil {
+			return err
+		}
+		x.Text = s1
+	}
+	return nil
+}
+
+// CommentsResponse is a message or part of one of plugin contract 2.
+type CommentsResponse struct {
+	Comments []Comment `json:"comments"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x CommentsResponse) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["comments"] = listOf(x.Comments, func(x0 Comment) canon.Value { return x0.ToCanon() })
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *CommentsResponse) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *CommentsResponse) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "comments"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["comments"]
+		if !ok {
+			return fault(p, "has no member comments")
+		}
+		a1, err := array(m, pointer(p, "comments"), 0, 100000)
+		if err != nil {
+			return err
+		}
+		x.Comments = make([]Comment, len(a1))
+		for i1, e1 := range a1 {
+			if err := x.Comments[i1].read(e1, index(pointer(p, "comments"), i1)); err != nil {
+				return err
 			}
 		}
 	}

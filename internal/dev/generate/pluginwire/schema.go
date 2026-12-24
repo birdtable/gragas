@@ -195,6 +195,10 @@ func names() map[string]string {
 		"tool/locate/oneOf1":               "LocateGoTool",
 		"tool/delivery":                    "Delivery",
 		"tool/merge":                       "Merge",
+		"build.request/version_from":       "VersionFrom",
+		"rule_level/level":                 "LevelWord",
+		"built_file/role":                  "Role",
+		"compare_line/verdict":             "Verdict",
 		"tool/wiring/install_raises/[]":    "InstallRaise",
 		"tool/waive":                       "Waive",
 	}

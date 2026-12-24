@@ -106,7 +106,11 @@
               "findings",
               "rank",
               "preset",
-              "merge"
+              "merge",
+              "build",
+              "compare",
+              "report",
+              "comments"
             ]
           },
           "description": "at least one; an op outside it is answered unsupported (C15). merge is the operation that merges the preset with the project's own file (a manifest that provides it holds merge, and one that holds merge provides it, or the opener refuses it)"
