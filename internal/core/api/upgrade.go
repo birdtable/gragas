@@ -33,6 +33,9 @@ type UpgradeAsk struct {
 	// Publishers are the publishers of checks the command says yes to.
 	Publishers []string
 	Project    ProjectAsk
+	// Line makes a command line of the plan; without it the plan names no
+	// install line.
+	Line LineMaker
 }
 
 // ErrNothingToUpgrade is an upgrade whose lock already holds its target, or
@@ -213,7 +216,7 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	if old, there := oldRecord(p.Tree, l, pask.Files.Waivers); there {
 		return upgrading{}, refusedUpgrade(advise(carryOver(old, besidePin(l, pask.Files.Waivers))), "%s, so the waivers in it are not among those the upgrade re-keys or closes", unread(old))
 	}
-	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash, publishers: ua.Publishers, said: said, say: say}
+	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash, publishers: ua.Publishers, said: said, say: say, line: ua.Line}
 	w := upgradeWrite{r: r, by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)}, waivers: rec.Waivers}
 	if err := w.read(); err != nil {
 		return upgrading{}, err
@@ -273,14 +276,19 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 	if err != nil {
 		return upgradeGot{}, err
 	}
+	install, err := r.upgradeInstall(from, to, t.version)
+	if err != nil {
+		return upgradeGot{}, err
+	}
 	in := project.UpgradeInput{
 		Rulebook: r.l.Pin.Rulebook, From: r.lock.ReleaseVersion(), To: t.version,
 		Old: from.book.Rules, New: to.book.Rules,
 		OldCode: code.ask.Was, NewCode: code.ask.Code, Changelog: log,
 		Withdrawn: "release " + t.version + " is not withdrawn, as the source's list says now",
 		Chosen:    t.how.String(), ChosenSaid: t.how.said, Newer: newer, Say: r.say,
-		Engine: engineLines(to.held, r.ask.Engine, r.said.say),
-		Taken:  len(code.answer.Taken),
+		Engine:  engineLines(to.held, r.ask.Engine, r.said.say),
+		Taken:   len(code.answer.Taken),
+		Install: install,
 	}
 	if r.l.Pin.Version != t.version {
 		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version, FromHash: r.l.Pin.ContentHash, Hash: to.held.Hash, By: project.BySource}

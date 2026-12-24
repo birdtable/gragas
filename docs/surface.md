@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f39269c5185f5bdb80c9823a84ae368270d6eca84b2e193b279d493a212351f6`
+Listing digest: `sha256:21c50564dff4e2ce871c34a1c82e55eda4c20d4f06052f1eecaa1d873d5a044a`
 
-Listing sum: `d8183646dc7980cb2e543d6235cbb2fc2cc8a65023e3aafba2d36254790e46bb`
+Listing sum: `13b29c824ca12992bba3114aa05005ab87ae1c8ef8c699dcef7d04e4e8e2a464`
 
 ## internal/port
 
-181 exported names.
+183 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -71,6 +71,8 @@ Listing sum: `d8183646dc7980cb2e543d6235cbb2fc2cc8a65023e3aafba2d36254790e46bb`
 - `ErrRefused` (var) **internal** - ErrRefused is what a run's error matches, a step's through Steps or a folder Sandbox would not prepare, when what was asked does not fit, and so nothing was started.
 - `ErrRulebookRefused` (var) **internal** - ErrRulebookRefused is what Store.Load's error matches when it refuses the rulebook itself: no tables, a file not in the form a table names, a row that breaks a key, a check that returns a row.
 - `ErrRunOpen` (var) **internal** - ErrRunOpen is a file journal that holds an open run: one a killed process, or a roll-back that failed, left.
+- `ErrSourceForm` (var) **internal** - ErrSourceForm is what an error of Medium's Release, Held and Versions matches when the source is in no form this machine fetches a release from.
+- `ErrSourceUnread` (var) **internal** - ErrSourceUnread is what an error of Medium's Release, Held and Versions matches when the source is a path that could not be looked at, so whether it is a versions folder is not known.
 - `ErrStepNotReady` (var) **internal** - ErrStepNotReady is what a step's error matches when the tool it runs or the sandbox level it needs is missing on this machine: not ready, and no failure of the plugin's (host's step runner answers it).
 - `ErrTrap` (var) **internal** - ErrTrap is what a call's error matches when the module crashed or left with a non-zero code.
 - `ErrUnavailable` (var) **internal** - ErrUnavailable is what every method of a port answers, matching this, when the platform cannot serve that port, such as no sandbox.
@@ -106,7 +108,7 @@ Listing sum: `d8183646dc7980cb2e543d6235cbb2fc2cc8a65023e3aafba2d36254790e46bb`
 - `Lock.Wait` (method) **internal**: `func(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error)` - Wait takes the lock as Take does, with the same checks and the same order, and waits for another process that holds it until ctx ends.
 - `ManifestJudge` (type) **internal**: `func(m plugin.Tool) error` - ManifestJudge is the judgement of a plugin's manifest: nil for a manifest it has nothing against, and the refusal for one that holds what the manifest schema cannot.
 - `Medium` (type) **internal**: `interface{}` - Medium is where a rulebook's releases are kept, and answers three things of a source: which versions it holds, one release, and its withdrawn list.
-- `Medium.Held` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Held answers what Release answered, an absolute folder and what the source says, for the version of from, reading the releases cache alone: it never reaches from and never writes.
+- `Medium.Held` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Held answers what Release answered, an absolute folder and what the source says, for the version of from, from the releases cache: it never reaches a URL and never writes.
 - `Medium.Release` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Release brings the version of the source at from into the releases cache and answers what it placed: its absolute folder and what the source says of it.
 - `Medium.Versions` (method) **internal**: `func(ctx context.Context, from string) (versions []string, notes []string, err error)` - Versions answers the versions the source at from holds, each major.minor.patch with no v, sorted by number; none is an empty list.
 - `Medium.Withdrawn` (method) **internal**: `func(ctx context.Context, from string) (model.TipFile, error)` - Withdrawn answers the file withdrawn.yaml of the source: at the tip of a git source's default branch, beside the versions of a folder.
@@ -2448,3 +2450,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `49f3e63beb66fe86d77c2437374960a805cb3364f3a81bdf5fbcc70c1b251a0b` the waiver and baseline entities were used by the removed report alone; their types and schemas leave with it. Experimental.
 - step `933dbc8891259ef0e7ecb685233d8a23d8099db3d370c32676ff1906d357b65c` the bundle document leaves contract 3.0 and its types leave with it, and the checker code a changelog lists drops reviewed_by, which was written empty. Experimental.
 - step `75456ccbcddc7caeaf3c05802e3e5e6e0d31a2cb8c1f0a3d8806b8ad374e33a1` the publishers a pin names, the holds record and what status reads of it, and how a wiring line goes into its place, now together with the recorded runs and unchecked-rule counts of model. Internal and experimental.
+- step `8307f7402ebcf21e7c010f34f395fee055ea3d84e5ffc5fe09e087e376a755d0` port gains ErrSourceForm, a source in no form this machine fetches a release from, so an upgrade names the source to correct and not a path to make readable. Experimental.
+- step `b8926efb416ab6a9114dc4b376ee53cf04fb38b9eee328e342c91aacf92d07d9` port gains ErrSourceUnread, a source path that could not be looked at, so an upgrade does not blame the releases cache for it. Experimental.

@@ -643,7 +643,7 @@ These five are the project's reading set; check also runs in a rulebook, where i
 
 ### 15.3 Plans and the yes
 
-Every plan has the same sections, in this order: what changes (rules, bindings, tool entries, with standing before and after); consumer actions; what is written where, file by file; what is re-keyed or orphaned (waivers, baselines); renderings rewritten (agent files, review file, placed presets, and pages where a rendering manifest exists); checker-code changes with a diff link; the question. A yes writes a history entry in a rulebook and a lock entry in a project, each with who, when and the plan's digest. A script passes the yes flag. Without a terminal and without the flag, the plan prints and the command ends "declined", exit 6. An unpinned release is accepted only through this form, and the yes names it.
+Every plan has the same sections, in this order: what changes (rules, bindings, tool entries, with standing before and after); consumer actions; what is written where, file by file; what is re-keyed or orphaned (waivers, baselines); renderings rewritten (agent files, review file, placed presets, and pages where a rendering manifest exists); checker-code changes with a diff link; what to install, where an upgrade moves a package that a tool's install line names; the question. A yes writes a history entry in a rulebook and a lock entry in a project, each with who, when and the plan's digest. A script passes the yes flag. Without a terminal and without the flag, the plan prints and the command ends "declined", exit 6. An unpinned release is accepted only through this form, and the yes names it.
 
 ### 15.4 Closing words and exit codes
 
