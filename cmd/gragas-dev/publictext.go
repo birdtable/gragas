@@ -17,7 +17,7 @@ import (
 )
 
 // publicTextFiles are the files of birdtable/ci's public-text/ folder kept as byte copies under gate/public-text.
-func publicTextFiles() []string { return []string{"patterns.json", "check.mjs"} }
+func publicTextFiles() []string { return []string{"patterns.json", "check.mjs", "exceptions.json"} }
 
 // publicTextFetch answers the bytes of one file of ci's public-text/ folder at sha.
 type publicTextFetch func(ctx context.Context, sha, name string) ([]byte, error)
@@ -50,7 +50,7 @@ func publicTextPin(sha string, copies map[string][]byte) []byte {
 
 // runPublicTextPatterns is `public-text-patterns [--apply] [-C dir]`: it fetches ci's public-text files at the
 // commit gate/public-text-commit.txt names and, with --apply, writes the copies and then the pin under
-// gate/public-text, each through Writer.Replace. Both files are fetched, and none is empty, before anything is
+// gate/public-text, each through Writer.Replace. Every file is fetched, and none is empty, before anything is
 // written; a fetch that fails leaves every copy and the pin as they were and the run red. Without --apply it
 // writes nothing and ends on the line to run.
 func runPublicTextPatterns(ctx context.Context, environ, args []string, stdout, stderr io.Writer) int {

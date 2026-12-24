@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -36,11 +37,7 @@ func shapesGit(ctx context.Context, environ []string, dir string, words ...strin
 // line: the remote's refs are any number, and a command line is not (Windows takes 32,767 characters). A rev that is
 // left out is written ^<sha>. Git reads them as it reads arguments, and a run that fails is an error as any other.
 func shapesGitRevs(ctx context.Context, environ []string, dir string, revs []string, words ...string) (string, error) {
-	var in strings.Builder
-	for _, r := range revs {
-		in.WriteString(r + "\n")
-	}
-	out, err := outputOf(ctx, progRun{name: "git", dir: dir, args: append(words, "--stdin"), env: overVars(environ, shapesGitEnv()), stdin: strings.NewReader(in.String()), timeout: outputTimeout})
+	out, err := outputOf(ctx, progRun{name: "git", dir: dir, args: append(words, "--stdin"), env: overVars(environ, shapesGitEnv()), stdin: strings.NewReader(strings.Join(slices.Concat(revs, []string{""}), "\n")), timeout: outputTimeout})
 	return strings.TrimSpace(string(out)), err
 }
 
@@ -171,7 +168,7 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		return exitUsage
 	}
 	if *check {
-		return shapesCheck(ctx, environ, shapesPush{dir: *dir, tools: *tools, not: not}, texts, stderr)
+		return shapesCheck(ctx, environ, shapesPush{dir: *dir, remote: *remote, tools: *tools, not: not}, texts, stderr)
 	}
 	if err := os.WriteFile(*outFile, shapesJSON(texts), 0o600); err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))
@@ -183,42 +180,49 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 // shapesJSON writes texts as a JSON list of {place, text}: quotes, backslashes and controls escaped, bytes that
 // are no UTF-8 as U+FFFD, so what the reader parses is the text it was given and no file is ever unreadable.
 func shapesJSON(texts []shapesText) []byte {
-	var b strings.Builder
-	str := func(s string) {
-		b.WriteByte('"')
+	str := func(s string) string {
+		var b strings.Builder
 		for _, r := range s {
-			switch {
-			case r == '"' || r == '\\':
-				b.WriteByte('\\')
-				b.WriteRune(r)
-			case r < 0x20:
+			if r < 0x20 || r == '"' || r == '\\' {
 				fmt.Fprintf(&b, "\\u%04x", r)
-			default:
+			} else {
 				b.WriteRune(r)
 			}
 		}
-		b.WriteByte('"')
+		return `"` + b.String() + `"`
 	}
-	b.WriteByte('[')
+	list := make([]string, len(texts))
 	for i, t := range texts {
-		if i > 0 {
-			b.WriteByte(',')
-		}
-		b.WriteString(`{"place":`)
-		str(t.Place)
-		b.WriteString(`,"text":`)
-		str(t.Text)
-		b.WriteByte('}')
+		list[i] = `{"place":` + str(t.Place) + `,"text":` + str(t.Text) + "}"
 	}
-	b.WriteByte(']')
-	return []byte(b.String())
+	return []byte("[" + strings.Join(list, ",") + "]")
 }
 
-// shapesPush is where a push is read: the repository, the folder of the pinned node and the rev-list lines that leave
-// out what is public already (shapesPublished).
+// shapesExceptions is the pinned copy of the recorded exceptions, from the repository's root: a file of one
+// repository at one sha256 whose added lines check.mjs does not read.
+const shapesExceptions = "gate/public-text/exceptions.json"
+
+// shapesGitHubURL takes the owner/name from a url of a GitHub repository, in the forms git pushes to.
+var shapesGitHubURL = regexp.MustCompile(`^(?:https://(?:[^/@]*@)?github\.com/|ssh://git@github\.com/|git@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?$`)
+
+// shapesRepoName is the owner/name of the repository the remote is pushed to, or "" when its push url names none:
+// another host, a path, more than one url or no such remote. With no name no exception applies.
+func shapesRepoName(ctx context.Context, environ []string, dir, remote string) string {
+	url, err := shapesGit(ctx, environ, dir, "remote", "get-url", "--push", "--all", remote)
+	if err != nil {
+		return ""
+	}
+	if m := shapesGitHubURL.FindStringSubmatch(url); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// shapesPush is where a push is read: the repository, the remote it goes to, the folder of the pinned node and the
+// rev-list lines that leave out what is public already (shapesPublished).
 type shapesPush struct {
-	dir, tools string
-	not        []string
+	dir, remote, tools string
+	not                []string
 }
 
 // shapesCheck writes texts to a private temp file, runs the pinned node on gate/public-text/check.mjs in texts mode
@@ -257,12 +261,11 @@ func shapesCheck(ctx context.Context, environ []string, push shapesPush, texts [
 	// the pushed range, which reads the lines each commit's patch adds (a line a later commit removes is still
 	// public on the commit that added it) and the head diff. The repository mode is given the range and no branch,
 	// title or body (the texts hold the branch), no names list and no gitleaks (the leak step reads both).
-	headSha, err := shapesGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+	head, err := shapesGit(ctx, environ, dir, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
 	if err != nil {
 		talk.Text(fmt.Sprintf("shapes: HEAD is no commit, so no added line was read: %v\n", err))
 		return exitFailed
 	}
-	head := strings.TrimSpace(headSha)
 	// The reader decides what it is from its environment (Actions' variables make it fetch a pull request's revisions
 	// and read its event file), so both runs get the caller's environment without those names, and the range is given
 	// by BASE_SHA and HEAD_SHA alone.
@@ -280,17 +283,12 @@ func shapesCheck(ctx context.Context, environ []string, push shapesPush, texts [
 // shapesReaderEnv is environ without the names check.mjs reads to decide what it is: every GITHUB_ name (Actions, the
 // event file, the token), the PR_ names and BASE_SHA and HEAD_SHA, which shapesCheck sets itself.
 func shapesReaderEnv(environ []string) []string {
-	var out []string
-	for _, kv := range environ {
+	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
 		name, _, _ := strings.Cut(kv, "=")
 		// Compared in upper case everywhere: a name may be held without case, and node reads it so.
 		name = strings.ToUpper(name)
-		if strings.HasPrefix(name, "GITHUB_") || strings.HasPrefix(name, "PR_") || name == "BASE_SHA" || name == "HEAD_SHA" {
-			continue
-		}
-		out = append(out, kv)
-	}
-	return out
+		return strings.HasPrefix(name, "GITHUB_") || strings.HasPrefix(name, "PR_") || name == "BASE_SHA" || name == "HEAD_SHA"
+	})
 }
 
 // shapesReader runs check.mjs once, with the pinned patterns and the given mode's flag and value (mode), and returns its
@@ -315,19 +313,24 @@ func shapesReader(ctx context.Context, node, dir string, env []string, stderr io
 // The hook is the one reader of git's stdin; this reads what it hands on, and never git's lines itself.
 const shapesRefsVar = "HATCH_HOOK_REFS"
 
-// shapesPushedRefs turns the hook's refs into one text each, placed "pushed ref name": a push may name any remote ref
-// (git push origin HEAD:<name>), whatever the checked-out branch is called. A run without the variable (by hand)
-// reads none; an entry that is not three fields with a hex name of valid UTF-8 is an error, so a push the check
-// cannot read is red.
-func shapesPushedRefs(environ []string) ([]shapesText, error) {
+// shapesHookEntries is the entries of the hook's refs variable, the last one set, as a process reads it.
+func shapesHookEntries(environ []string) []string {
 	var raw string
 	for _, kv := range environ {
 		if v, ok := strings.CutPrefix(kv, shapesRefsVar+"="); ok {
 			raw = v
 		}
 	}
+	return strings.Split(raw, ",")
+}
+
+// shapesPushedRefs turns the hook's refs into one text each, placed "pushed ref name": a push may name any remote ref
+// (git push origin HEAD:<name>), whatever the checked-out branch is called. A run without the variable (by hand)
+// reads none; an entry that is not three fields with a hex name of valid UTF-8 is an error, so a push the check
+// cannot read is red.
+func shapesPushedRefs(environ []string) ([]shapesText, error) {
 	var out []shapesText
-	for entry := range strings.SplitSeq(raw, ",") {
+	for _, entry := range shapesHookEntries(environ) {
 		if entry == "" {
 			continue
 		}
@@ -376,15 +379,9 @@ func shapesPushedLog(ctx context.Context, environ []string, dir string, not []st
 // first, so each is well formed; a run without the variable has none.
 func shapesPushedLocals(environ []string) []string {
 	var out []string
-	for _, kv := range environ {
-		raw, ok := strings.CutPrefix(kv, shapesRefsVar+"=")
-		if !ok {
-			continue
-		}
-		for entry := range strings.SplitSeq(raw, ",") {
-			if f := strings.Split(entry, ":"); len(f) == 3 && shapesFullSha(f[0]) && !slices.Contains(out, f[0]) {
-				out = append(out, f[0])
-			}
+	for _, entry := range shapesHookEntries(environ) {
+		if f := strings.Split(entry, ":"); len(f) == 3 && shapesFullSha(f[0]) && !slices.Contains(out, f[0]) {
+			out = append(out, f[0])
 		}
 	}
 	return out
@@ -412,13 +409,7 @@ func shapesPublished(ctx context.Context, environ []string, stderr io.Writer, di
 			live = append(live, sha)
 		}
 	}
-	var raw string
-	for _, kv := range environ {
-		if v, ok := strings.CutPrefix(kv, shapesRefsVar+"="); ok {
-			raw = v
-		}
-	}
-	for entry := range strings.SplitSeq(raw, ",") {
+	for _, entry := range shapesHookEntries(environ) {
 		if f := strings.Split(entry, ":"); len(f) == 3 {
 			add(f[1])
 		}
@@ -486,6 +477,9 @@ type shapesRead struct {
 // automatic merge, so a merge reads what it changes from that, as the reader's remerge diff does, and none of the
 // merged branch's lines), the head holds the commit's tree and its author and committer. The reader's range is that one
 // commit, and its patch is the commit's own. The message is read in the texts run, and is empty here.
+//
+// The reader is also given the recorded exceptions and, as GITHUB_REPOSITORY, the name the push url holds, as CI
+// gives them; without a name or without the file it is given neither, and reads every line.
 func shapesPatches(ctx context.Context, environ []string, push shapesPush, read shapesRead, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	dir := push.dir
@@ -519,6 +513,13 @@ func shapesPatches(ctx context.Context, environ []string, push shapesPush, read 
 	if err := os.WriteFile(empty, nil, 0o600); err != nil {
 		return fail(err)
 	}
+	mode, named := []string{"--repo", "."}, []string(nil)
+	if name := shapesRepoName(ctx, environ, dir, push.remote); name != "" {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(shapesExceptions))); err == nil {
+			mode = append(mode, "--exceptions", shapesExceptions)
+			named = []string{"GITHUB_REPOSITORY=" + name}
+		}
+	}
 	code := exitDone
 	for sha := range strings.FieldsSeq(list) {
 		base, tip, err := shapesPatchPair(ctx, environ, store, dir, empty, sha)
@@ -526,8 +527,8 @@ func shapesPatches(ctx context.Context, environ []string, push shapesPush, read 
 			return fail(err)
 		}
 		env := append(slices.Clone(read.env), store...)
-		env = append(env, "BASE_SHA="+base, "HEAD_SHA="+tip)
-		if c := shapesReader(ctx, read.node, dir, env, stderr, "--repo", "."); c > code {
+		env = append(append(env, named...), "BASE_SHA="+base, "HEAD_SHA="+tip)
+		if c := shapesReader(ctx, read.node, dir, env, stderr, mode...); c > code {
 			code = c
 		}
 	}

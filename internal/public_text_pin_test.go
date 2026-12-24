@@ -30,7 +30,7 @@ func publicTextPinProblems(commit, pin string, copies map[string][]byte) []strin
 	if have["sha"] != called {
 		bad = append(bad, "gate/public-text/pin names a ci commit other than gate/public-text-commit.txt does: run task public-text-patterns")
 	}
-	for _, name := range []string{"patterns.json", "check.mjs"} {
+	for _, name := range []string{"patterns.json", "check.mjs", "exceptions.json"} {
 		b, ok := copies[name]
 		switch {
 		case !ok:
@@ -50,7 +50,7 @@ func TestPublicTextCopiesHoldToThePin(t *testing.T) {
 	t.Parallel()
 	commit, pin := read(t, pinned.PublicTextCommitFile), read(t, "gate/public-text/pin")
 	copies := map[string][]byte{}
-	for _, name := range []string{"patterns.json", "check.mjs"} {
+	for _, name := range []string{"patterns.json", "check.mjs", "exceptions.json"} {
 		b, err := os.ReadFile(root + "/gate/public-text/" + name)
 		if err != nil {
 			t.Fatal(err)
