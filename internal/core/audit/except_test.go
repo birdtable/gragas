@@ -78,6 +78,38 @@ func TestAnExceptionIsJudgedByWhatItReaches(t *testing.T) {
 	}
 }
 
+// TestAKeyHeldTwiceWithNoWaiverHasNoWord: a weaker entry before one that
+// holds leaves the key with no word, and the line says why.
+//
+// Risk: the run ends done over a key that two entries set differently.
+func TestAKeyHeldTwiceWithNoWaiverHasNoWord(t *testing.T) {
+	t.Parallel()
+	warn, loud := plugin.Severity("warn"), plugin.Severity("error")
+	entries := []plugin.Entry{{Key: "k", On: true, Severity: &warn}, {Key: "k", On: true, Severity: &loud}}
+	res := audit.Check(t.Context(), audit.Input{
+		Repo:     fstest.MapFS{"t.yml": {Data: []byte("x")}},
+		Sources:  []audit.Source{{Tool: "t", Kind: audit.KindEntries, Files: []string{"t.yml"}}},
+		Bindings: []audit.Binding{{Rule: "go.a.1", Tool: "t", Key: "k"}},
+		Entries: func(string) (audit.EntriesCall, string, string) {
+			return func(context.Context, plugin.PlanRequest) (plugin.EntriesResponse, error) {
+				return plugin.EntriesResponse{Entries: entries}, nil
+			}, "1.0.0", ""
+		},
+		Against: func(_ audit.Binding, e plugin.Entry) (string, string) {
+			if *e.Severity == warn {
+				return "is weaker", ""
+			}
+			return "", ""
+		},
+		Tracked: audit.TrackedFiles{Known: true, Paths: []string{"a.go"}},
+		Exempt:  func(string) (string, bool) { return "", false },
+	})
+	const says = "k has entries that differ in their setting"
+	if len(res.Unjudged) != 1 || res.Unjudged[0].Missing != says || len(res.Findings) != 0 || len(res.Exempt) != 0 {
+		t.Fatalf("unjudged = %v, findings = %v, exempt = %v; want one with no word: %s", res.Unjudged, res.Findings, res.Exempt, says)
+	}
+}
+
 // TestAnExemptRowAndAKeyHeldTwiceAreSaidAsTheRestIs: a waived exception is a
 // row. Of two entries of one key, an off or weaker last one stays a finding;
 // an off or weaker earlier one before one that holds leaves no word.

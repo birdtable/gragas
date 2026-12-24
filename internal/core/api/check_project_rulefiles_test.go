@@ -2,6 +2,8 @@ package coreapi_test
 
 import (
 	"errors"
+	"path"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -9,8 +11,14 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -84,6 +92,56 @@ func astGrepCheck(t *testing.T, files map[string]string) model.ProjectCheck {
 	return astGrepCheckOf(t, goRules(evalRule), files)
 }
 
+// pinAstGrepRelease pins l to a release that binds go.errors.1 to ast-grep's
+// no-eval with the body given and holds that rule as the tool's preset: a
+// preset is read only from a release.
+func pinAstGrepRelease(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.ProjectAsk, body string) {
+	t.Helper()
+	doc := fixtureBundleDoc(t)
+	parentless(&doc)
+	at := slices.IndexFunc(doc.Bindings, func(b mc.Binding) bool { return b.Rule == "go.errors.1" })
+	rule := slices.IndexFunc(doc.Rules, func(r mc.Rule) bool { return r.ID == "go.errors.1" })
+	if at < 0 || rule < 0 {
+		t.Fatal("the fixture bundle binds nothing of go.errors.1")
+	}
+	b := doc.Bindings[at]
+	b.Tool, b.Key, b.Rung, b.Proof, b.Severity = "ast-grep", "no-eval", 0, nil, "warning"
+	b.Value = canon.Object{"pattern": canon.String("eval($A)")}
+	if body == "helper" {
+		b.Value = canon.Object{"matches": canon.String(body)}
+	}
+	b.Options = canon.Object{"language": canon.String("JavaScript")}
+	doc.Bindings = []mc.Binding{b}
+	doc.Rules[rule].Scope = nil
+	data, err := contract.Encode(contract.Bundle, doc)
+	if err != nil {
+		t.Fatalf("Encode the document: %v", err)
+	}
+	preset := asSet
+	if body == "helper" {
+		preset = strings.Replace(asSet, "{pattern: eval($A)}", "{matches: helper}", 1)
+	}
+	tag := map[string]string{format.RulebookFile: releaseJSON(string(data)), "presets/ast-grep/rules.yml": preset}
+	hash := porttest.TreeSum(tag)
+	readDocs(w.World)
+	w.SeedSchemas("v3/document-bundle.schema.json", "v3/identity.schema.json")
+	assets := map[string]string{}
+	for name, content := range filesBelow(t, bundleSchemas) {
+		assets[path.Join(contract.SchemaDir, "v3", name)] = content
+	}
+	w.SeedAssets(assets)
+	w.Seed(releasesCache, nil)
+	w.SeedRelease(parentSource, parentTag, tag)
+	got, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache,
+		release.Want{Source: parentSource, Version: "0.9.0", ContentHash: hash}, nil)
+	if err != nil {
+		t.Fatalf("Fetch the release: %v", err)
+	}
+	l.Rulebook = got.Root
+	l.Pin.Source, l.Pin.Version, l.Pin.ContentHash = parentSource, "0.9.0", hash
+	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
+}
+
 // astGrepCheckOf is astGrepCheck with the go rules of goFile.
 func astGrepCheckOf(t *testing.T, goFile string, files map[string]string, links ...[2]string) model.ProjectCheck {
 	t.Helper()
@@ -95,12 +153,18 @@ func astGrepCheckOf(t *testing.T, goFile string, files map[string]string, links 
 	}
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = tool
+	utils := "utilDirs"
+	p.Facts.Config = &plugin.ToolConfig{Files: []string{"sgconfig.yml", "sgconfig.yaml"}, Beside: []string{}, RuleFiles: &plugin.ConfigRules{
+		Dirs: "ruleDirs", Utils: &utils, Ext: []string{".yml", ".yaml"}, As: "rules.yml", Unsure: []string{"languageGlobs", "customLanguages", "languageInjections"},
+	}}
 	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "1.1.0"})
 	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
 	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
 	p.OnEntries = ruleEntries
+	p.Facts.Place = []string{"rules.yml"}
+	p.Facts.Preset = &plugin.ManifestPreset{Path: "rules.yml"}
 	w.PluginsOf().Install(string(l.Root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
 	ports := w.Ports()
 	a := asked()
@@ -110,6 +174,11 @@ func astGrepCheckOf(t *testing.T, goFile string, files map[string]string, links 
 	}
 	a.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: &scriptedSandbox{level: model.Isolated},
 		FileJournal: ports.FileJournal, Clock: &tickingClock{}, Root: l.Root, Command: "check", Engine: "v0.0.0-test"}
+	body := "pattern"
+	if strings.Contains(goFile, "{matches: helper}") {
+		body = "helper"
+	}
+	pinAstGrepRelease(t, w, &l, &a, body)
 	got, err := checkIn(t, w, l, a)
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +207,7 @@ func astGrepSays(got model.ProjectCheck) (findings, rows []string) {
 // or narrows it passes.
 func TestCheckProjectReadsAstGrepsRuleFiles(t *testing.T) {
 	t.Parallel()
-	const absent = "sgconfig.yml: go.errors.1 (ast-grep no-eval): no rule file has the id no-eval"
+	const absent = "sgconfig.yml: go.errors.1 (ast-grep no-eval): no-eval is not set"
 	const differs = "rules/a.yml: go.errors.1 (ast-grep no-eval): no-eval differs from the rulebook's rule: "
 	for name, c := range map[string]struct {
 		files   map[string]string
@@ -163,7 +232,7 @@ func TestCheckProjectReadsAstGrepsRuleFiles(t *testing.T) {
 		"another pattern":          {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": strings.Replace(asSet, "eval($A)", "zzz", 1)}, finding: differs + "the value"},
 		"narrowed":                 {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": asSet + "ignores: src\n"}, finding: differs + "the options"},
 		"a second file broken":     {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": asSet, "rules/b.yml": "x\n"}, row: "ast-grep: rules/b.yml was not read: "},
-		"a broken file alone":      {files: map[string]string{"sgconfig.yml": sgconfig, "rules/b.yml": "x\n"}, row: "ast-grep: go.errors.1 was not checked: no-eval was not found, and not every rule file was read"},
+		"a broken file alone":      {files: map[string]string{"sgconfig.yml": sgconfig, "rules/b.yml": "x\n"}, row: "ast-grep: go.errors.1: no-eval: it is in no file that was read, and rules/b.yml was not read: "},
 		"used twice":               {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": asSet, "rules/b.yml": asSet}, row: "no-eval is in rules/a.yml and rules/b.yml"},
 		"an ignore file":           {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": asSet, "rules/.gitignore": "a.yml\n"}, row: "the folder rules was not read: it holds .gitignore"},
 		"a folder outside":         {files: map[string]string{"sgconfig.yml": "ruleDirs: [../x]\n"}, row: "the folder ../x was not read: it is not a folder inside the project"},
@@ -178,7 +247,18 @@ func TestCheckProjectReadsAstGrepsRuleFiles(t *testing.T) {
 			if c.link[0] != "" {
 				links = append(links, c.link)
 			}
-			findings, rows := astGrepSays(astGrepCheckOf(t, goRules(evalRule), c.files, links...))
+			got := astGrepCheckOf(t, goRules(evalRule), c.files, links...)
+			// an absent rule beside an unread file is left unchecked, which
+			// ends the run not ready
+			if name == "a broken file alone" && !slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool {
+				return n.Tool == "ast-grep" && n.Left == nil && n.Bindings > 0 && strings.Contains(n.Msg, c.row)
+			}) {
+				t.Errorf("no row of a binding left unchecked: %+v", got.NotChecked)
+			}
+			if name == "a broken file alone" && got.Word() != model.NotReady {
+				t.Errorf("ends %s, want not ready", got.Word())
+			}
+			findings, rows := astGrepSays(got)
 			for what, want := range map[string]struct {
 				got  []string
 				part string

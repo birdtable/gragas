@@ -57,7 +57,7 @@ func TestTheShippedReadersListTheToolsCheckKnows(t *testing.T) {
 		got = append(got, r.Tool+" "+r.Kind)
 	}
 	want := []string{
-		"golangci-lint count-only", "tsc count-only", "eslint entries", "go no-config", "ast-grep entries", "conftest entries", "gitleaks count-only",
+		"golangci-lint count-only", "tsc count-only", "eslint entries", "go no-config", "ast-grep count-only", "conftest entries", "gitleaks count-only",
 		"prettier count-only", "stylelint count-only", "html-validate count-only",
 		"task task-names", "goreleaser yaml-keys", "changie yaml-keys", "gragas os-files", "gragas os-boundary",
 	}

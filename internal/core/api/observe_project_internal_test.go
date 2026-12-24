@@ -150,19 +150,34 @@ func TestHeldFindingsNeverSayHeldWhereNothingWasRead(t *testing.T) {
 	bound := func(isOn bool) []boundEntry {
 		return []boundEntry{{Tool: "lint", Key: "k", On: isOn, Rules: []model.RuleID{"a.b.1"}}}
 	}
+	// an entry that refers to a utility, by the file or by itself
+	uses := func(severity plugin.Severity, local canon.Value) []plugin.Entry {
+		o := canon.Object{"matches": canon.String("helper")}
+		if local != nil {
+			o["utils"] = local
+		}
+		return []plugin.Entry{{Key: "k", On: true, Severity: &severity, Options: o}}
+	}
+	ref, own := uses(plugin.SeverityError, nil), uses(plugin.SeverityError, canon.Object{"helper": canon.Object{}})
+	in := func(entries []plugin.Entry) toolConfig {
+		return toolConfig{Entries: entries, Utils: "utilDirs", Files: []string{"sgconfig.yml"}}
+	}
 	for name, c := range map[string]struct {
 		boundOn            bool
 		want, got          toolConfig
 		finding, unchecked string
 	}{
-		"held":                     {boundOn: true, want: toolConfig{Entries: on}, got: toolConfig{Entries: on}},
-		"off":                      {boundOn: true, want: toolConfig{Entries: on}, got: toolConfig{Entries: off}, finding: "k is off"},
-		"absent":                   {boundOn: true, want: toolConfig{Entries: on}, finding: "k is not set"},
-		"absent beside unread":     {boundOn: true, want: toolConfig{Entries: on}, got: toolConfig{Unread: []string{"x was not read"}}, unchecked: "x was not read"},
-		"held in an unsure config": {boundOn: true, want: toolConfig{Entries: on}, got: toolConfig{Entries: on, Unsure: "c sets o"}, unchecked: "c sets o"},
-		"bound off, on":            {want: toolConfig{Entries: off}, got: toolConfig{Entries: on}, finding: "binds it off"},
-		"project not read":         {boundOn: true, want: toolConfig{Entries: on}, got: toolConfig{Uncompared: "no config"}, unchecked: "no config"},
-		"release not read":         {boundOn: true, want: toolConfig{Uncompared: "no preset"}, got: toolConfig{Entries: on}, unchecked: "no preset"},
+		"a utility of the project's": {boundOn: true, want: toolConfig{Entries: ref}, got: in(ref), unchecked: "k refers to helper"},
+		"its own utility":            {boundOn: true, want: toolConfig{Entries: own}, got: in(own)},
+		"weaker with a utility":      {boundOn: true, want: toolConfig{Entries: ref}, got: in(uses(plugin.SeverityWarning, nil)), finding: "k is weaker"},
+		"held":                       {boundOn: true, want: toolConfig{Entries: on}, got: toolConfig{Entries: on}},
+		"off":                        {boundOn: true, want: toolConfig{Entries: on}, got: toolConfig{Entries: off}, finding: "k is off"},
+		"absent":                     {boundOn: true, want: toolConfig{Entries: on}, finding: "k is not set"},
+		"absent beside unread":       {boundOn: true, want: toolConfig{Entries: on}, got: toolConfig{Unread: []string{"x was not read"}}, unchecked: "x was not read"},
+		"held in an unsure config":   {boundOn: true, want: toolConfig{Entries: on}, got: toolConfig{Entries: on, Unsure: "c sets o"}, unchecked: "c sets o"},
+		"bound off, on":              {want: toolConfig{Entries: off}, got: toolConfig{Entries: on}, finding: "binds it off"},
+		"project not read":           {boundOn: true, want: toolConfig{Entries: on}, got: toolConfig{Uncompared: "no config"}, unchecked: "no config"},
+		"release not read":           {boundOn: true, want: toolConfig{Uncompared: "no preset"}, got: toolConfig{Entries: on}, unchecked: "no preset"},
 	} {
 		findings, unchecked := heldFindings("lint", "lint.yml", bound(c.boundOn), c.want, c.got, noWaiver)
 		if (c.finding == "") != (len(findings) == 0) || c.finding != "" && !strings.Contains(findings[0].Missing, c.finding) ||

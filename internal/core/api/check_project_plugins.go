@@ -18,6 +18,9 @@ import (
 // readers row: those whose manifest names a config or a file the tool is run
 // with. The zero value holds none.
 type pluginTools struct {
+	// broken is that an installed plugin failed for another cause than that
+	// nobody approved it
+	broken    bool
 	book      model.Book
 	manifests map[string]plugin.Tool
 	// bound are the manifests of every bound tool with an approved plugin,
@@ -109,6 +112,11 @@ func (p pluginTools) sources(rows []audit.Source) (out []audit.Source, both []st
 		s := audit.Source{Tool: tool, Kind: audit.KindEntries}
 		if c := p.manifests[tool].Config; c != nil {
 			s.Files, s.Beside = c.Files, c.Beside
+			// a finding's fix then names a rule file, not a key of the config
+			if c.RuleFiles != nil {
+				files := ruleFilesModel(*c.RuleFiles)
+				s.RuleFiles = &files
+			}
 		}
 		out = append(out, s)
 	}
@@ -233,7 +241,10 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 	opened, err := p.pluginManifests(ctx, tree, a, from, bs, fill)
 	if err != nil {
 		why := p.show(err.Error())
-		if unapproved, ok := errors.AsType[*UnapprovedPlugin](err); ok {
+		unapproved, ok := errors.AsType[*UnapprovedPlugin](err)
+		_, more := errors.AsType[otherFailure](err)
+		p.broken = more || !errors.Is(err, port.ErrNotInstalled)
+		if ok {
 			// The approval is the person's: it is said and never run.
 			if line, given := approveLine(unapproved.Ref, p.show); given {
 				why += "; to approve it, run: " + line
