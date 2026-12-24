@@ -100,9 +100,7 @@ func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, 
 		return release.NoTable, nil
 	}
 	tag := got.held.Tag
-	// a source's checker rows carry no digest, so its table is refused before
-	// its tag is asked: a tag that states nothing is said ahead of the table
-	var tableErr error
+	var tableErr error // a source's rows carry no digest: its silent tag is said first
 	if bad, ok := errors.AsType[*release.Refused](err); ok && bad.Cause == release.CheckerBad {
 		fetched, ferr := release.Fetch(ctx, port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, rs.Cache, want.want(), nil)
 		if ferr != nil {
