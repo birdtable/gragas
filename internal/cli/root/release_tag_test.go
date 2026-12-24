@@ -82,13 +82,13 @@ func TestAReleaseTagsDocumentSaysWhatTheNamesListWasAskedOf(t *testing.T) {
 				if tagged := !c.refused && slices.Contains(mode, "--apply"); tagged != (len(tags) == 1 && tags[0].Name == "v1.2.0") || !tagged && len(tags) != 0 {
 					t.Errorf("the repository holds the tags %+v, want v1.2.0 alone: %t", tags, tagged)
 				}
-				var data tagReport
+				var data coreapi.TagReport
 				got := coreapi.Result{Data: &data}
 				if err := json.Unmarshal([]byte(r.out.String()), &got); err != nil {
 					t.Fatalf("%v in:\n%s", err, said)
 				}
 				if c.refused {
-					if data != (tagReport{}) || !strings.Contains(said, "a name on the names list stands in the release folder") || strings.Contains(said, "go.errors.1") {
+					if data != (coreapi.TagReport{}) || !strings.Contains(said, "a name on the names list stands in the release folder") || strings.Contains(said, "go.errors.1") {
 						t.Errorf("want a refusal with no report, no name and no path:\n%s", said)
 					}
 					return

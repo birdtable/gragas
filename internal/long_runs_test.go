@@ -534,8 +534,8 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 		{"the heavy part left out", "      - task: test-heavy\n\n  release-checks-part:", "\n  release-checks-part:"},
 		{"a member in two parts", testsMembers, testsMembers + "      - task: names\n"},
 		{"a task only the checks part runs", checksMembers, checksMembers + "      - task: lint-extra\n"},
-		{"the self-check left out of the checks part", "      - task: release-checks-members\n      - task: self-check\n", "      - task: release-checks-members\n"},
-		{"the deferred self-check left out of the checks part", "      - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'\n      - task: release-checks-members\n", "      - task: release-checks-members\n"},
+		{"the self-check left out of the checks part", "      - task: release-checks-members\n        timeout: 60m\n      - task: self-check\n", "      - task: release-checks-members\n        timeout: 60m\n"},
+		{"the deferred self-check left out of the checks part", "      - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'\n        timeout: 10m\n      - task: release-checks-members\n", "      - task: release-checks-members\n"},
 	} {
 		planted := strings.Replace(taskfile, plant.from, plant.to, 1)
 		if planted == taskfile {

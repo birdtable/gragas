@@ -110,6 +110,9 @@ SwitchAsk
 TOML
 TagAsk
 TagPlan
+# TagReport: release tag's answer under --json; a result type with json names
+# stands here and not in the command tree.
+TagReport
 TestedNote
 TestedProposal
 TierTable

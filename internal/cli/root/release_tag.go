@@ -14,14 +14,6 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// tagReport is release tag's answer under --json.
-type tagReport struct {
-	Tag         string `json:"tag"`
-	Folder      string `json:"folder"`
-	Fingerprint string `json:"fingerprint"`
-	Names       string `json:"names"`
-}
-
 // ReleaseTag stores the release folder in the working folder's repository as
 // one commit and the annotated tag v<version>. The dry run reads the folder,
 // sums it, and ends declined on the apply line, with every refusal the apply
@@ -47,12 +39,12 @@ func (k kitSession) ReleaseTag(ctx context.Context, cmd kit.Cmd, folder string) 
 	if err != nil {
 		return s.tagFailed(err)
 	}
-	said, err := coreapi.MaskTag(world.Owned, s.p.Config.NamesFile, plan)
+	report, err := coreapi.MaskTag(world.Owned, s.p.Config.NamesFile, plan)
 	if err != nil {
 		s.applied = false // the flag alone set it
 		return s.proveNotReady(err)
 	}
-	s.data = tagReport{Tag: said.Tag, Folder: said.Named, Fingerprint: said.Fingerprint, Names: said.Names}
+	s.data = report
 	blocks := tagBlocks(plan)
 	if !s.applied {
 		s.change("make", "the tag "+plan.Tag+" and its commit")
