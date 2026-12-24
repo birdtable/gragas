@@ -152,9 +152,11 @@ func copiedFiles(p port.Ports, root model.Root, dir string) ([]model.File, error
 // presetFolder is the preset files of the plugins that write one, at
 // presets/<tool>/, and each such plugin as the lock holds it, its manifest and
 // module at plugins/<tool>/<version>/. A plugin whose files are not the lock's
-// digest is refused: the folder holds only what the lock names.
+// digest is refused: the folder holds only what the lock names. So is a plugin
+// that writes no preset for a tool whose config gragas has no reader of
+// (unreadPlugins).
 func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain) (presets, plugins []model.File, err error) {
-	served, refs, err := presetChoice(ctx, p, root, book.Identity.Tested)
+	served, refs, bare, err := presetChoice(ctx, p, root, book.Identity.Tested)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -163,6 +165,9 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 			presets, plugins, err = nil, nil, cerr
 		}
 	}()
+	if err := unreadPlugins(LoadReaders(p.Assets), bare); err != nil {
+		return nil, nil, err
+	}
 	gen, err := generatePresets(ctx, p, root, book, chain, served)
 	if err != nil {
 		return nil, nil, err
@@ -187,6 +192,28 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 			model.File{Path: path.Join(at, "plugin.wasm"), Data: pb.Module})
 	}
 	return presets, plugins, nil
+}
+
+// unreadPlugins refuses the first tool of bare, the plugins that write no
+// preset, whose config no row of readers reads: a release holds only the
+// plugins that write a preset, so check would find none for that tool. A row
+// that reads no config, of the kind count-only or no-config, is no reader.
+func unreadPlugins(readers Readers, bare map[string]model.PluginRef) error {
+	for _, tool := range slices.Sorted(maps.Keys(bare)) {
+		if slices.ContainsFunc(readers.Rows, func(r Reader) bool {
+			return r.Tool == tool && len(r.Files) > 0 && r.Kind != kindCountOnly
+		}) {
+			continue
+		}
+		if readers.Refused != "" {
+			return &release.Refusal{Msg: readers.Refused, Hint: "a release with a plugin that writes no preset needs the readers file read", Advice: true}
+		}
+		return &release.Refusal{
+			Msg:  fmt.Sprintf("the plugin %s %s of %s writes no preset, and gragas has no reader of %s's config, so the release would not hold it", bare[tool].Name, bare[tool].Version, tool, tool),
+			Hint: fmt.Sprintf("lock a plugin of %s that writes a preset, or take %s out of the lock", tool, bare[tool].Name), Advice: true,
+		}
+	}
+	return nil
 }
 
 // fingerprintOf is the treesum the folder of files has: the files are staged

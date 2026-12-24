@@ -1,0 +1,3 @@
+kind: Changed
+body: "`gragas release` refuses a locked plugin that writes no preset where gragas reads no config of its tool: the release folder would not hold it, and `check` would find no plugin for that tool. Consumer action: lock a plugin of that tool that writes a preset, or take the plugin out of the lock."
+time: 2026-12-24T04:43:00Z
