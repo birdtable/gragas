@@ -73,7 +73,7 @@ func scaleAsks(wholeBook func(context.Context) (int, error)) map[string]func(con
 			}
 			return len(found.Groups), err
 		},
-		// What explain, status and check ask: the whole book, row by row.
+		// What explain, status and check ask: the whole book, read from its folder.
 		"store-whole-book": func(ctx context.Context, _ scaletest.Book, _ port.Rulebook) (int, error) {
 			return wholeBook(ctx)
 		},
