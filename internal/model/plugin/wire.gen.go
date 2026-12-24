@@ -4520,11 +4520,11 @@ type CompareLine struct {
 	EndLine int      `json:"end_line"`
 	Rule    string   `json:"rule"`
 	Folders []string `json:"folders"`
-	// Verdict is twice: the project's own files set the rule twice for the same folders.
+	// Verdict is twice: the project's own files set the same thing more than once, and this line is without effect; the rulebook and the project both setting it is covered, stricter or weaker. The line in force keeps its own verdict, and so do both where the plugin can't tell which takes effect.
 	Verdict Verdict     `json:"verdict"`
 	Ours    canon.Value `json:"ours"`
 	Theirs  canon.Value `json:"theirs"`
-	// Looser is true: theirs, the value of the project's own line, is the looser; false: ours is. Left out: equal or not known.
+	// Looser is true: theirs, the project's value on this line, is the looser; false: ours is. Left out: the plugin can't tell, and then the verdict is never covered.
 	Looser *bool `json:"looser"`
 }
 
