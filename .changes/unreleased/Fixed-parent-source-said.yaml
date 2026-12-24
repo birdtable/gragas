@@ -1,3 +1,0 @@
-kind: Fixed
-body: "A release's rulebook.json names a source for a parent or an import only where it is an https:// or ssh:// address. `gragas release` says which it left out, and that others need an address to fetch it."
-time: 2026-12-24T05:01:00Z

@@ -1,3 +1,0 @@
-kind: Changed
-body: "A project keeps its waivers in `.gragas/waivers.jsonl`, one waiver a line, where it kept one document in `.gragas/waivers.json`. Consumer action: write each waiver of `.gragas/waivers.json` as a line of `.gragas/waivers.jsonl`, and remove the old file."
-time: 2026-12-23T22:13:00Z

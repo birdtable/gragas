@@ -1,5 +1,0 @@
-kind: Fixed
-body: >-
-  In the explorer's rules table, an arrow key pressed before a filter's open list
-  has the focus does nothing, where it jumped to the first or last option.
-time: 2026-12-23T15:30:00Z

@@ -1,3 +1,0 @@
-kind: Changed
-body: "Script check: a glob a script names is followed when it is at most 200 bytes, as a file set's `in` is. With a longer one, `gragas check` says it did not follow it and judges no script."
-time: 2026-12-23T17:05:00.000000000Z

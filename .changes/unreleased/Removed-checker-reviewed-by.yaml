@@ -1,3 +1,0 @@
-kind: Removed
-body: "Contract 3.0 drops `reviewed_by` from the checker code `changelog.json` lists, which was always written empty. A review is a `checker-review` entry of the release's `history.jsonl`."
-time: 2026-12-24T05:05:00Z

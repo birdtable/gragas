@@ -1,3 +1,0 @@
-kind: Added
-body: "`status` says how many rules `check` leaves unchecked without ending the run, and how many of them are a MUST: apart, those no plugin of the release serves and those not for the project's parts. The JSON has them in `rules_not_checked`. Consumer action: none."
-time: 2026-12-24T04:47:00.000000000Z

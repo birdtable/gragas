@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'A command that plans a change refuses an address with a login wherever in an argument or a flag it stands, the second of two addresses too: a user or a password in an `https://` or `http://` address, and a user with a password after any other scheme. Consumer action: none.'
-time: 2026-12-23T15:20:00Z

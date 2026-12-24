@@ -1,3 +1,0 @@
-kind: Fixed
-body: "An example pair whose sides are folders is now proven with each folder as the root of the project: its files lie at their own paths, and `pair_path`, a file or a folder, says where the finding has to be. Before, the folder was placed below `pair_path`, so a file like `.gragas/project.yml` could never lie at the root. Every kept proof result is run again."
-time: 2026-12-23T21:40:00.000000000Z

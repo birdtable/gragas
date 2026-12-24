@@ -1,4 +1,0 @@
-kind: Added
-body: >-
-  `gragas init --parts` in a project that is set up moves its parts: it plans the pin with the new ones, the files the release places and the lock, at the same release, and prints the lines of the tools that are newly needed.
-time: 2026-12-23T23:27:00Z

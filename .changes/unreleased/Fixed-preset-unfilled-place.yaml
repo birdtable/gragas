@@ -1,3 +1,0 @@
-kind: Fixed
-body: '`gragas preset` writes no preset from a binding with a place that nobody filled, or with a null in its options or value, and names the binding. Consumer action: fill the place the refusal names.'
-time: 2026-12-24T01:25:00Z
