@@ -9,6 +9,7 @@ gragas  v1.2.3 (abc1234) go<version>
   proposal
   grid
   rendering-manifest
+  holds
 
   usage      "nope" is not a kind of document. The kinds are listed above
     gragas contract validate changelog.json --as changelog

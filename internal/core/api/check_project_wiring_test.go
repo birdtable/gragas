@@ -136,16 +136,6 @@ func TestCheckSaysWhichHookAndCILinesAreMissing(t *testing.T) {
 
 // TestCheckReadsTheWiringBelowTheFolderOfThePinToo: a project below the
 // repository's root has its files looked for in both places.
-func TestCheckListsASetEATrackedHookLacksAndFailsNothing(t *testing.T) {
-	t.Parallel()
-	files := wired()
-	files[wiredPrePush] = "gragas check\n"
-	missing := ofKind(wiringOf(t, files), model.GateWiringMissing)
-	if len(missing) != 1 || !strings.HasSuffix(missing[0].Fix, ": set -e") || missing[0].Fails() {
-		t.Errorf("one row asks set -e of the hook and fails nothing: %+v", missing)
-	}
-}
-
 func TestCheckReadsTheWiringBelowTheFolderOfThePinToo(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{}
@@ -162,6 +152,18 @@ func TestCheckReadsTheWiringBelowTheFolderOfThePinToo(t *testing.T) {
 	}
 	if f := ofKind(got, model.GateWiringMissing); len(f) != 0 {
 		t.Errorf("wiring-missing %+v of files below the pin's folder", f)
+	}
+}
+
+// TestCheckListsASetEATrackedHookLacksAndFailsNothing: a tracked pre-push hook
+// with no set -e gets a row that asks for it, and the row fails no run.
+func TestCheckListsASetEATrackedHookLacksAndFailsNothing(t *testing.T) {
+	t.Parallel()
+	files := wired()
+	files[wiredPrePush] = "gragas check\n"
+	missing := ofKind(wiringOf(t, files), model.GateWiringMissing)
+	if len(missing) != 1 || !strings.HasSuffix(missing[0].Fix, ": set -e") || missing[0].Fails() {
+		t.Errorf("one row asks set -e of the hook and fails nothing: %+v", missing)
 	}
 }
 
