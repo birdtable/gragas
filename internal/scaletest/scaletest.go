@@ -151,8 +151,13 @@ func (b Book) Written() string { return "src/area-1/view.ts" }
 func (b Book) Generated() string { return "src/area-1/client.gen.ts" }
 
 // Applying is the number of rows that answer which rules apply to Written: the
-// first area's rules, and the first rule of each area.
-func (b Book) Applying() int { return min(b.rules, rulesPerArea) + b.areas() }
+// first area's rules, and the first rule of each area, which has two scopes and
+// so a row for each.
+func (b Book) Applying() int { return min(b.rules, rulesPerArea) + 2*b.areas() - 1 }
+
+// ApplyingGenerated is that number for Generated: the first area's rules but
+// its first, which its exemption lifts there as it does each area's first.
+func (b Book) ApplyingGenerated() int { return min(b.rules, rulesPerArea) - 1 }
 
 func (b Book) areas() int { return (b.rules + rulesPerArea - 1) / rulesPerArea }
 

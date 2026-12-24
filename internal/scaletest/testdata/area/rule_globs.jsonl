@@ -1,0 +1,2 @@
+{"package_id":1,"rule_id":"area-{area}.rule-{rule}","glob":"**/*.ts","is_exemption":false}
+{"package_id":1,"rule_id":"area-{area}.rule-{rule}","glob":"**/*.gen.ts","is_exemption":true}
