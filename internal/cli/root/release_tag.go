@@ -39,6 +39,12 @@ func (k kitSession) ReleaseTag(ctx context.Context, cmd kit.Cmd, folder string) 
 	if err != nil {
 		return s.tagFailed(err)
 	}
+	report, err := coreapi.MaskTag(world.Owned, s.p.Config.NamesFile, plan)
+	if err != nil {
+		s.applied = false // the flag alone set it
+		return s.proveNotReady(err)
+	}
+	s.data = report
 	blocks := tagBlocks(plan)
 	if !s.applied {
 		s.change("make", "the tag "+plan.Tag+" and its commit")
