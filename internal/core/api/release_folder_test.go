@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"path"
@@ -389,14 +390,48 @@ func TestAReleaseReadsOnlyHeadOfGit(t *testing.T) {
 	}
 }
 
+// TestAReleaseIsRefusedWhereAPluginsInputIsOneNameWithAnotherFile: an input
+// that is one name with a preset file of its plugin, or with another of its
+// inputs, is refused, so no disk keeps one file where the release holds two.
+func TestAReleaseIsRefusedWhereAPluginsInputIsOneNameWithAnotherFile(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		inputs []string
+		other  string
+	}{
+		"the preset's path":          {[]string{"standin.conf"}, "standin.conf"},
+		"the preset's, but for case": {[]string{"Standin.conf"}, "standin.conf"},
+		"two inputs but for case":    {[]string{"settings.yml", "Settings.yml"}, "settings.yml"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{}
+			for _, in := range c.inputs {
+				files["presets/golangci-lint/"+in] = "linters: {}\n"
+			}
+			w, ask := inputWorld(t, files, c.inputs...)
+			got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
+			r, ok := errors.AsType[*release.Refusal](err)
+			named := fmt.Sprintf("golangci-lint names the input %s and the file %s", c.inputs[len(c.inputs)-1], c.other)
+			if !ok || !strings.Contains(r.Msg, named) {
+				t.Errorf("PlanRelease = fingerprint %q, %v; want it refused naming the tool and the paths", got.Fingerprint, err)
+			}
+		})
+	}
+}
+
 // inputWorld is ownerWorld with the files of change, and a plugin of
-// golangci-lint whose preset is built from the input settings.yml.
-func inputWorld(t *testing.T, change map[string]string) (*porttest.World, coreapi.ReleaseAsk) {
+// golangci-lint whose preset is built from inputs, settings.yml where none is
+// given.
+func inputWorld(t *testing.T, change map[string]string, inputs ...string) (*porttest.World, coreapi.ReleaseAsk) {
 	t.Helper()
 	w, ask := ownerWorldOf(t, "package wrap\n", change)
+	if len(inputs) == 0 {
+		inputs = []string{"settings.yml"}
+	}
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends = "golangci-lint", true
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Inputs: []string{"settings.yml"}}
+	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Inputs: inputs}
 	p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
 		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "a\n"}}}, nil
 	}

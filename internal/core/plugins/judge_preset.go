@@ -21,6 +21,25 @@ func PresetPaths(m plugin.Tool) []string {
 	return out
 }
 
+// InputClash is the first input of m that is one name, on a disk that folds
+// case, with a preset file m declares or an input before it, or a folder of or
+// under one, and that other path; ok is false where each is a file of its own.
+func InputClash(m plugin.Tool) (input, other string, ok bool) {
+	if m.Preset == nil {
+		return "", "", false
+	}
+	held := PresetPaths(m)
+	for _, in := range m.Preset.Inputs {
+		for _, before := range held {
+			if sameOrUnder(in, before) {
+				return in, before, true
+			}
+		}
+		held = append(held, in)
+	}
+	return "", "", false
+}
+
 // JudgePreset holds a plugin's preset answer to its manifest: the answer is
 // exactly the files the manifest declares (PresetPaths), each once, each path
 // alike byte for byte. A path that differs by case, by a leading ./,

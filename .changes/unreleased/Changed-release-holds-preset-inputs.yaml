@@ -1,4 +1,4 @@
 kind: Changed
 body: >-
-  A release folder holds each input a plugin's preset names, at `presets/<tool>/`, beside the preset, so a project that imports the release can build the preset from it. A release is refused where a named input is missing.
+  A release folder holds each input a plugin's preset names, at `presets/<tool>/`, beside the preset, so a project that imports the release can build the preset from it. A release is refused where a named input is missing, or is one file with another of that plugin's preset files or inputs on a disk that folds case.
 time: 2026-12-25T00:00:00Z

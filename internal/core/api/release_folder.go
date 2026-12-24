@@ -19,9 +19,11 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -160,6 +162,21 @@ func copiedFiles(p port.Ports, root model.Root, dir string) ([]model.File, error
 	return slices.Concat(pairs, lists, license), nil
 }
 
+// inputsApart refuses a plugin of served that names an input which is one file
+// with another of its preset files or inputs (plugins.InputClash): the folder
+// holds both, and a disk that folds case would keep one.
+func inputsApart(served map[string]port.Plugin) error {
+	for _, tool := range slices.Sorted(maps.Keys(served)) {
+		if in, other, ok := plugins.InputClash(served[tool].Manifest()); ok {
+			return &release.Refusal{
+				Msg:  fmt.Sprintf("the plugin of %s names the input %s and the file %s, which are one name on a disk that folds case, or one is a folder of the other", tool, plugin.Shown(in), plugin.Shown(other)),
+				Hint: "install a release of the plugin whose manifest names each preset file and input apart", Advice: true,
+			}
+		}
+	}
+	return nil
+}
+
 // presetFolder is the preset files of the plugins that write one and each input
 // their manifests name, as the rulebook holds it, at presets/<tool>/, and each
 // such plugin as the lock holds it, its manifest and module at
@@ -178,6 +195,9 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 		}
 	}()
 	if err := unreadPlugins(LoadReaders(p.Assets), bare); err != nil {
+		return nil, nil, err
+	}
+	if err := inputsApart(served); err != nil {
 		return nil, nil, err
 	}
 	gen, err := generatePresets(ctx, p, root, book, chain, served)
