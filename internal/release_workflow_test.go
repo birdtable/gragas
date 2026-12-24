@@ -296,8 +296,8 @@ func installLegProblems(leg string) []string {
 		`[ -d "$source" ] || fail`, `[ -f "$source/plugin.json" ] || fail`,
 		// check judges the project against a release the leg makes, ends green, and then ends on
 		// a finding with govet switched off.
-		`gragas release tag "$work/releases/1.0.0" --apply`, `[ "$code" -eq 0 ] || fail`, `[ "$off" -eq 1 ] || fail`,
-		`grep -q 'go\.general\.1' || fail`,
+		`gragas release tag "$work/releases/1.0.0" --apply`, `[ "$code" -eq 0 ] || bad`, `[ "$off" -eq 1 ] || bad`,
+		`grep -q 'go\.general\.1 (golangci-lint govet)' || bad`,
 	} {
 		if !strings.Contains(leg, want) {
 			out = append(out, "install-leg.sh lacks "+strings.TrimSpace(want))
@@ -460,9 +460,9 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a folder not looked for":          {plant(leg, `[ -d "$source" ] || fail`, `true`), "lacks [ -d"},
 		"a manifest not looked for":        {plant(leg, `[ -f "$source/plugin.json" ] || fail`, `true`), "lacks [ -f"},
 		"no release tagged":                {plant(leg, `gragas release tag "$work/releases/1.0.0" --apply`, `true`), "lacks gragas release tag"},
-		"a check that need not be green":   {plant(leg, `[ "$code" -eq 0 ] || fail`, `true`), "lacks [ \"$code\""},
-		"a finding of no named rule":       {plant(leg, `grep -q 'go\.general\.1' || fail`, `true`), "lacks grep -q"},
-		"govet off passes":                 {plant(leg, `[ "$off" -eq 1 ] || fail`, `true`), "lacks [ \"$off\""},
+		"a check that need not be green":   {plant(leg, `[ "$code" -eq 0 ] || bad`, `true`), "lacks [ \"$code\""},
+		"a finding of no named rule":       {plant(leg, `grep -q 'go\.general\.1 (golangci-lint govet)' || bad`, `true`), "lacks grep -q"},
+		"govet off passes":                 {plant(leg, `[ "$off" -eq 1 ] || bad`, `true`), "lacks [ \"$off\""},
 	} {
 		got := strings.Join(installLegProblems(c.leg), "\n")
 		if !strings.Contains(got, c.says) {

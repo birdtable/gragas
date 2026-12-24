@@ -131,8 +131,8 @@ echo "gragas is $where"
 [ "$(dirname "$where")" = "$gragas_dir" ] || fail "gragas on the PATH is not the release archive's, which is in $gragas_dir"
 gragas version
 
-# The project the check runs over: a repository with a .golangci.yml, a module of one file and the
-# four tiers' Taskfile and hook, pinned to a release made below of one part, go, with one active rule
+# The project the check runs over: a repository with no .golangci.yml of its own, a module of one file
+# and the four tiers' Taskfile and hook, pinned to a release made below of one part, go, with one active rule
 # bound to golangci-lint at target source. Its golangci-lint is the plugin manifest's own install
 # line, into a folder of the run's outside the project: every find of a release binary is pinned, so
 # a place below the project is never taken, and the settings name this one under tool-paths for the
@@ -147,7 +147,6 @@ mkdir "$book"
 git init -q -b main "$book"
 git -C "$book" config user.name 'install leg'
 git -C "$book" config user.email 'install-leg@example.test'
-printf 'version: "2"\nlinters:\n  default: standard\n' > "$project/.golangci.yml"
 printf 'module example.test/project\n\ngo 1.25\n' > "$project/go.mod"
 printf 'package project\n\n// Answer is the answer.\nconst Answer = 42\n' > "$project/project.go"
 # A go.mod at the root asks for the four tiers' Taskfile and its hook, taken whole from the fixture
@@ -253,6 +252,7 @@ gragas release tag "$work/releases/1.0.0" --apply
 # The release's own preset holds govet, or a green check would have been held to nothing.
 preset="$work/releases/1.0.0/presets/golangci-lint/.golangci.yml"
 [ -f "$preset" ] || fail "the release made no golangci-lint preset"
+cat "$preset"
 grep -qw govet "$preset" || fail "the release's golangci-lint preset holds no govet"
 git clone -q --bare "$book" "$work/book.git"
 git -C "$work/book.git" fetch -q "$book" refs/tags/v1.0.0:refs/tags/v1.0.0
@@ -264,17 +264,28 @@ approved=$(gragas plugin list --json | jq '[.rows[] | select(.name == "golangci-
 
 # gragas check, run in the project with no -C: check's -C names a repository holding rulebook/ and
 # takes the old rulebook check. Below the pin, a bare check is the project's.
+# Both checks run and print whole before either is judged, so one red run shows every cause.
+placed="$project/.gragas/presets/golangci-lint/.golangci.yml"
+held=1
+cat "$placed" || held=0
 code=0
 out=$(gragas check 2>&1) || code=$?
 printf '%s\n' "$out"
 word=$(printf '%s\n' "$out" | tr -d '\r' | grep -oE '\b(done|clean|findings|not ready|refused|failed)\b' | tail -n 1 || true)
-[ "$code" -eq 0 ] || fail "gragas check ended $code ($word), not green"
 
-# One case more: govet switched off in the project's .golangci.yml is a finding, so the green above
-# was judged by the real golangci-lint against the release's rule, not passed over.
-printf 'version: "2"\nlinters:\n  default: standard\n  disable:\n    - govet\n' > "$project/.golangci.yml"
+# One case more: govet switched off in the placed .golangci.yml is the rule's own finding, so the
+# green above was judged by the real golangci-lint against the release's preset, not passed over.
+mkdir -p "$(dirname "$placed")"
+printf 'version: "2"\nlinters:\n  default: standard\n  disable:\n    - govet\n' > "$placed"
 off=0
 out=$(gragas check 2>&1) || off=$?
 printf '%s\n' "$out"
-[ "$off" -eq 1 ] || fail "with govet off, gragas check ended $off, not 1 (findings)"
-printf '%s\n' "$out" | grep -q 'go\.general\.1' || fail "with govet off, gragas check names no go.general.1"
+
+red=0
+bad() { echo "$1"; red=1; }
+[ "$held" -eq 1 ] || bad "the project holds no placed golangci-lint preset"
+[ "$code" -eq 0 ] || bad "gragas check ended $code ($word), not green"
+[ "$off" -eq 1 ] || bad "with govet off, gragas check ended $off, not 1 (findings)"
+# The screen may break the finding's line at a space, so the output is joined first.
+printf '%s\n' "$out" | tr -d '\r' | tr '\n' ' ' | tr -s ' ' | grep -q 'go\.general\.1 (golangci-lint govet)' || bad "with govet off, gragas check names no go.general.1 (golangci-lint govet)"
+[ "$red" -eq 0 ] || exit 1
