@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -15,7 +16,7 @@ import (
 func TestAGuideSectionIsHeadedByItsWordsAlone(t *testing.T) {
 	t.Parallel()
 	store := hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)
-	rb, err := store.Load(t.Context(), append(contract.Tables(), contract.LineTables()...), nil, nil, []model.StoreFile{
+	rb, err := store.Load(t.Context(), slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), nil, nil, []model.StoreFile{
 		{Name: "guide_files.jsonl", Data: []byte(`{"part":"go","body":"# Guide\n\n## Wrapping\n\nProse.\n"}` + "\n")},
 	})
 	if err != nil {

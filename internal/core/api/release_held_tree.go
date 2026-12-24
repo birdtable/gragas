@@ -30,31 +30,28 @@ type heldTree struct {
 }
 
 func (h *heldTree) refuse(cause release.Cause, msg string) error {
-	r := &release.Refused{Cause: cause, Msg: msg}
+	return h.keep(&release.Refused{Cause: cause, Msg: msg})
+}
+
+// keep remembers r when it is the first refusal, and answers it.
+func (h *heldTree) keep(r *release.Refused) error {
 	if h.refused == nil {
 		h.refused = r
 	}
 	return r
 }
 
+// sinceWalk is release.SinceWalk as a refusal of this package.
+func sinceWalk(at string, walked, there bool) *release.Refused {
+	return release.SinceWalk(at, walked, there)
+}
+
 func (h *heldTree) gone(at string) error {
-	r := goneSince(at)
-	return h.refuse(r.Cause, r.Msg)
+	return h.keep(sinceWalk(at, true, false))
 }
 
 func (h *heldTree) added(at string) error {
-	r := putIn(at)
-	return h.refuse(r.Cause, r.Msg)
-}
-
-// goneSince refuses the file at of a held release that is there no longer.
-func goneSince(at string) *release.Refused {
-	return &release.Refused{Cause: release.FileMissing, Msg: at + " is gone since the release was held to its fingerprint, and the release is not read"}
-}
-
-// putIn refuses the file at, which the held release did not have.
-func putIn(at string) *release.Refused {
-	return &release.Refused{Cause: release.FileChanged, Msg: at + " was put in the release after it was held to its fingerprint, and it is not read"}
+	return h.keep(sinceWalk(at, false, true))
 }
 
 func (h *heldTree) judge(at string, data []byte, err error) ([]byte, error) {
@@ -74,7 +71,7 @@ func (h *heldTree) judge(at string, data []byte, err error) ([]byte, error) {
 	case !walked:
 		return nil, h.added(at)
 	case digest.Hex(data) != want:
-		return nil, h.refuse(release.FileChanged, at+" changed after the release was held to its fingerprint, and it is not read")
+		return nil, h.keep(sinceWalk(at, true, true))
 	}
 	return data, nil
 }

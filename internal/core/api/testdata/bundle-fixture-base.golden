@@ -116,7 +116,8 @@
       "key": "wrapcheck",
       "options": {
         "ignorePackageGlobs": [
-          "example.com/*"
+          "example.com/*",
+          null
         ],
         "ignoreSigs": [
           ".Errorf("

@@ -6,8 +6,10 @@ gragas  v1.2.3 (abc1234) go<version>
   Every change to a rule goes through
   one of these words. Each
   shows a plan and writes only with
-  --apply: one line of
-  rules.jsonl and one entry of
+  --apply: the rule's line
+  in
+  <layer>/<part>/rules/<concern>.jsonl
+  and one entry of
   history.jsonl, and a new rule's id in
   ids.lock where the rulebook has it. A
   rule is retired, never

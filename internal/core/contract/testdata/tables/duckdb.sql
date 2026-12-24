@@ -391,7 +391,7 @@ CREATE TABLE IF NOT EXISTS saved_queries (
   sql VARCHAR NOT NULL CHECK (sql <> ''),
   PRIMARY KEY (name)
 );
-COMMENT ON TABLE saved_queries IS 'saved_queries are the queries the rulebook adds to gragas''s own, each run by its name.';
+COMMENT ON TABLE saved_queries IS 'saved_queries is the row of a query run by its name. No file of a rulebook''s folder fills it.';
 COMMENT ON COLUMN saved_queries.name IS 'what the query is run by';
 COMMENT ON COLUMN saved_queries.description IS 'what the query answers';
 COMMENT ON COLUMN saved_queries.sql IS 'the one SELECT that answers it';
@@ -459,7 +459,7 @@ CREATE TABLE IF NOT EXISTS tag_terms (
   term VARCHAR NOT NULL CHECK (term <> ''),
   PRIMARY KEY (tag_id, term)
 );
-COMMENT ON TABLE tag_terms IS 'tag_terms are the words a search for a tag also matches: free text, one row a word.';
+COMMENT ON TABLE tag_terms IS 'tag_terms are the words a search for a tag also matches: free text, one row a word. No file of a rulebook''s folder fills it.';
 COMMENT ON COLUMN tag_terms.tag_id IS 'the tag the word finds';
 COMMENT ON COLUMN tag_terms.term IS 'the word';
 CREATE TABLE IF NOT EXISTS tags (

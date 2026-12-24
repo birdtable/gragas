@@ -554,7 +554,7 @@ React 19, the unstyled accessible primitive library (Base UI) for every interact
 | Build entry | Source | Views | Output |
 |---|---|---|---|
 | standalone | `standalone/entry-standalone.ts`, composed by `standalone/compose.ts` | the eleven and here | `index.html`, one classic script, one stylesheet, the data blocks (8.4) |
-| iframe | `standalone/entry-embed.ts`, composed by `standalone/compose-embed.ts`; route `#/…?embed=1` hides the chrome and posts the page height | the eleven, no here | the page and its split scripts, fetching `bundle.json` where hosted |
+| iframe | `standalone/entry-embed.ts`, composed by `standalone/compose-embed.ts`; route `#/…?embed=1` hides the chrome and posts the page height | the eleven, no here | the page and its split scripts, fetching `rows.json` where hosted |
 | element | `element/entry.ts`, composed by `element/compose.ts` | the eleven | the module that exports `define(name?)` |
 | plugin-docs, plugin-portal | their own entries, each mounting `element` | the eleven | the plugin shapes |
 

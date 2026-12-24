@@ -86,6 +86,8 @@ type Fetched struct {
 	// Moved is set when the lock held the tag at another commit. It warns;
 	// it never refuses the release by itself.
 	Moved *Moved
+	// Tag is what the reading the hash was held with said of the tag (TagStates).
+	Tag model.TagInfo
 	// List is its digest list.
 	List List
 	// Fresh is true when the release was fetched now, and false when the
@@ -278,7 +280,7 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 	if err != nil {
 		return Fetched{}, err
 	}
-	out := Fetched{Root: book, Hash: got, List: list, Commit: info.Commit}
+	out := Fetched{Root: book, Hash: got, List: list, Commit: info.Commit, Tag: info}
 	if want.Commit != "" && want.Commit != info.Commit {
 		out.Moved = &Moved{Locked: want.Commit, Now: info.Commit}
 	}
@@ -383,7 +385,8 @@ func listTree(tree port.Tree, book model.Root, walked map[string]string) (List, 
 	// are never read as a contract
 	if walked != nil {
 		if at := Unlike(walked, out.Files); at != "" {
-			return List{}, changedSince(at)
+			_, was := walked[at]
+			return List{}, SinceWalk(at, was, slices.ContainsFunc(out.Files, func(f Entry) bool { return f.Path == at }))
 		}
 	}
 	at := Form(out)
@@ -425,7 +428,7 @@ func listFile(tree port.Tree, book model.Root, at string, walked map[string]stri
 	}
 	got := digest.Hex(data)
 	if walked != nil && got != sum && !unsummed(at) {
-		return changedSince(at)
+		return SinceWalk(at, listed, true)
 	}
 	out.Files = append(out.Files, Entry{Path: at, Digest: got})
 	if head {
@@ -434,10 +437,18 @@ func listFile(tree port.Tree, book model.Root, at string, walked map[string]stri
 	return nil
 }
 
-// changedSince refuses the release's file at, which is not as the walk that
-// gave the release its fingerprint found it.
-func changedSince(at string) error {
-	return refuse(FileChanged, "%s changed after the release was held to its fingerprint, and it is not read", cut(at))
+// SinceWalk refuses the release's file at, which is not as the walk that gave
+// the release its fingerprint found it: walked says the walk had it, and there
+// that it is there now.
+func SinceWalk(at string, walked, there bool) *Refused {
+	switch {
+	case !walked:
+		return refuse(FileChanged, "%s was put in the release after it was held to its fingerprint, and it is not read", cut(at))
+	case !there:
+		return refuse(FileChanged, "%s is gone since the release was held to its fingerprint, and the release is not read", cut(at))
+	default:
+		return refuse(FileChanged, "%s changed after the release was held to its fingerprint, and it is not read", cut(at))
+	}
 }
 
 // unsummed says whether at, a path from the folder walked, is one no

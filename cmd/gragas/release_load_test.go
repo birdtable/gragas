@@ -45,7 +45,7 @@ func (c cachedRemote) SumFiles(_ context.Context, root model.Root) (model.TreeSu
 // it opened, and the copy the Medium names is a folder of the releases cache,
 // outside the repository. A check in a project pinned to a release reads that
 // copy through the same Tree as a folder source, so it reaches the rulebook's
-// own words (here, that it holds no rulebook.yaml), not the Tree's refusal of a root
+// own words (here, that it holds no rulebook.json), not the Tree's refusal of a root
 // it did not open.
 func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 	t.Parallel()
@@ -71,6 +71,6 @@ func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 	p.Remote = cachedRemote{sum: sum}
 	_, err := coreapi.CheckProjectAt(t.Context(), p, repo, ".gragas/pin.json", coreapi.ProjectAsk{})
 	if err == nil || !strings.Contains(err.Error(), "no rulebook.json here") {
-		t.Errorf("check in a project pinned to a release = %v, want the copy read through the Tree, saying it holds no rulebook.yaml", err)
+		t.Errorf("check in a project pinned to a release = %v, want the copy read through the Tree, saying it holds no rulebook.json", err)
 	}
 }

@@ -237,7 +237,7 @@ func TestCheckListsARulebookTheBranchRemoved(t *testing.T) {
 		"removed": {func(t *testing.T, dir string, env map[string]string) {
 			t.Helper()
 			gitIn(t, dir, env, "rm", "-q", "rulebook.yaml")
-		}, "the working folder holds no rulebook.yaml"},
+		}, "the working folder holds no rulebook.json"},
 	} {
 		dir, env := gateRepo(t)
 		c.change(t, dir, env)

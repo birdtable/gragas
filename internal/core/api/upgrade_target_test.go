@@ -347,7 +347,7 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"no lock, the pin at the source": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.1.0", porttest.TreeSum(sourceTree()))},
 			plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 				w.SeedFolderRelease(upFrom, "v1.1.0", sourceTree())
-			}}, word: model.NotReady, says: []string{"release 1.1.0 of fixture-parent", pinFile, "holds no bundle", "made with gragas release"}, hint: project.InitLine},
+			}}, word: model.NotReady, says: []string{"release 1.1.0 of fixture-parent", pinFile, "was not made with gragas release", "made with gragas release"}, hint: project.InitLine},
 		"no lock, the pin at another tree": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", other)}},
 			word: model.Refused, says: []string{"hash-mismatch", other}, hint: "content hash the maintainer"},
 		"no lock, the release not there": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.9", other)}},

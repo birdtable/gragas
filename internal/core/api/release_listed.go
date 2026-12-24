@@ -25,7 +25,7 @@ func listedFile(tree port.Tree, got release.Fetched, at, follows string) ([]byte
 		return nil, fmt.Errorf("read %s of the release: %w", at, err)
 	}
 	if digest.Hex(data) != want {
-		return nil, &release.Refused{Cause: release.FileChanged, Msg: at + " changed after the release was held to its fingerprint, and it is not read"}
+		return nil, sinceWalk(at, true, true)
 	}
 	return data, nil
 }

@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	porttesting "github.com/birdtable/gragas/internal/port/testing"
@@ -22,7 +24,7 @@ func TestARefusedStoreFormBookIsOneFindingThatNamesItsFolder(t *testing.T) {
 	t.Parallel()
 	w := porttesting.NewWorld(t)
 	w.SeedStore(porttesting.StoreSeed{Refuses: errors.New("rules.jsonl line 2")})
-	root := w.Seed("/book", map[string]string{"book/rulebook.json": "{}\n", "book/lang/go/rules/style.jsonl": "{}\n"})
+	root := w.Seed("/book", map[string]string{"book/rulebook.json": WholeRulebookRow(), "book/lang/go/rules/style.jsonl": "{}\n"})
 	got, err := LoadBook(context.Background(), w.Ports(), root)
 	if err != nil {
 		t.Fatal(err)
@@ -118,4 +120,14 @@ func TestAFindingOfARuleInTheSecondRuleFileNamesThatFile(t *testing.T) {
 	if _, err := ruleSites("book", []model.StoreFile{lines}); err == nil || !strings.Contains(err.Error(), two+":2:") {
 		t.Errorf("err %v, want line 2 of %s", err, two)
 	}
+}
+
+// WholeRulebookRow is a rulebook.json with every key it cannot do without, so
+// that what a load says of it is the store's.
+func WholeRulebookRow() string {
+	var keys []string
+	for _, key := range contract.RulebookRequired() {
+		keys = append(keys, strconv.Quote(key)+":0")
+	}
+	return "{" + strings.Join(keys, ",") + "}\n"
 }

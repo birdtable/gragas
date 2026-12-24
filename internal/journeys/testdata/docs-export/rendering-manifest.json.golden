@@ -58,7 +58,7 @@
           "standing": "planned"
         }
       ],
-      "source_hash": "sha256:0d4e617e7d7f1d98a9356b3fb2281398df7abd6dc4ae1eb14a62987f3b7e803f",
+      "source_hash": "sha256:770920161685fece68e79e8e87259d4e8ee7c5720132e572269cc8161a38c632",
       "written_hash": "sha256:3d28c9bcc666e0b96c93888c6383fe21e559556d52979257b3f5fa3391fe6cae"
     },
     {
@@ -222,8 +222,8 @@
       "omitted": [],
       "path": "handbook/releasing-a-rulebook.md",
       "rules": [],
-      "source_hash": "sha256:7276469ab2666d3f1c0d7cf0411cf3a14e9a7aedc4ee2ad55318d17d75e9473c",
-      "written_hash": "sha256:7276469ab2666d3f1c0d7cf0411cf3a14e9a7aedc4ee2ad55318d17d75e9473c"
+      "source_hash": "sha256:515f7e08110d2a9d8671650371cc78bb91a56b71a0009acf9ae81668a6ce9496",
+      "written_hash": "sha256:515f7e08110d2a9d8671650371cc78bb91a56b71a0009acf9ae81668a6ce9496"
     },
     {
       "anchors": [

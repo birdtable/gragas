@@ -25,8 +25,9 @@ import (
 // cache and held to the pin's own content hash first: a tree that is not the
 // one pinned is a refusal (RefusalOf), and one that cannot be read is an error.
 // rulebook is the one the project is to follow in place of a pin that goes, ""
-// for the pin's: another is refused, as that is a switch.
-func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases, rulebook string) (old *model.Pin, built bool, err error) {
+// for the pin's: another is refused, as that is a switch. typed is the content
+// hash the person gave, "" for none (holdsSource).
+func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases, rulebook, typed string) (old *model.Pin, built bool, err error) {
 	if _, err := p.Tree.Stat(root, projectLockPath); err == nil {
 		return nil, false, nil
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -43,7 +44,7 @@ func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases
 	if !ok {
 		return nil, false, nil
 	}
-	source, err := holdsSource(ctx, p, rs, pin, projectPinPath)
+	source, err := holdsSource(ctx, p, rs, pin, projectPinPath, typed)
 	if err != nil {
 		return nil, false, planRefusal(err, sourceOf(pin, projectPinPath), "")
 	}
@@ -72,16 +73,29 @@ func sourceOf(pin model.Pin, at string) pinned {
 }
 
 // holdsSource reports whether the release pin names, in the file at, is the
-// rulebook's source and no built release: its tree has the pin's content hash
-// and holds no bundle. A release that is refused for anything else, or that
-// cannot be read, is readPinned's error.
-func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, at string) (bool, error) {
+// rulebook's source and no release made with gragas release: its tree has the
+// pin's content hash, and holds no rulebook or has a tag that states no
+// fingerprint. A release holds the source's own files, so only the tag's message
+// tells the two apart (release.TagStates); a versions folder has no tag and is
+// no source. typed, the pin's hash given by a person who has it from the owner,
+// stands for a fingerprint the tag does not state. A release that is refused,
+// its tag's message included, or that cannot be read is an error.
+func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, at, typed string) (bool, error) {
 	rs.Fetch = true
-	_, err := readPinned(ctx, p, rs, sourceOf(pin, at))
+	want := sourceOf(pin, at)
+	got, err := readPinned(ctx, p, rs, want)
 	if ref, ok := errors.AsType[*release.Refused](err); ok && ref.Cause == release.FileMissing {
 		return true, nil
 	}
-	return false, err
+	if err != nil || got.held.Tag.Folder {
+		return false, err
+	}
+	stated, err := release.TagStates(got.held.Tag, pin.Rulebook, pin.Version)
+	if err != nil {
+		want.say = rs.Say
+		return false, want.unread(err, rs.Again)
+	}
+	return stated == "" && typed != pin.ContentHash, nil
 }
 
 // overPin is the form f over the pin of the project at root that has no lock:
@@ -89,7 +103,7 @@ func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, 
 // is none. The pinned release again, in place of a pin that goes, is not ready,
 // as it is no built release.
 func (f ProjectInit) overPin(ctx context.Context, p port.Ports, root model.Root) (ProjectInit, error) {
-	old, built, err := UnlockedPin(ctx, p, root, f.Releases, f.Rulebook)
+	old, built, err := UnlockedPin(ctx, p, root, f.Releases, f.Rulebook, f.ContentHash)
 	if err != nil || old == nil {
 		return f, err
 	}
@@ -98,7 +112,7 @@ func (f ProjectInit) overPin(ctx context.Context, p port.Ports, root model.Root)
 	}
 	if old.Version == f.Version && old.Source == f.Source {
 		return f, &apply.NotReadyError{
-			Reason: fmt.Sprintf("release %s of %s holds no bundle, and it is the one %s names already: %s", f.Version, f.Rulebook, projectPinPath, release.MadeFirst),
+			Reason: fmt.Sprintf("release %s of %s was not made with gragas release, and it is the one %s names already: %s", f.Version, f.Rulebook, projectPinPath, release.MadeFirst),
 			Hint:   "gragas init --version <a built release>, once the maintainer of " + f.Rulebook + " has made one",
 		}
 	}

@@ -171,7 +171,7 @@ type listedTree struct {
 func everyListedRead(held release.Fetched, read map[string]bool) error {
 	for _, e := range held.List.Files {
 		if bookFile(e.Path) && !read[e.Path] {
-			return goneSince(e.Path)
+			return sinceWalk(e.Path, true, false)
 		}
 	}
 	return nil
@@ -197,9 +197,9 @@ func (t listedTree) ReadWithin(root model.Root, at string, maxBytes int64, names
 	}
 	switch want := listedDigest(t.held, at); {
 	case want == "":
-		return nil, putIn(at)
+		return nil, sinceWalk(at, false, true)
 	case digest.Hex(data) != want:
-		return nil, &release.Refused{Cause: release.FileChanged, Msg: at + " changed after the release was held to its fingerprint, and it is not read"}
+		return nil, sinceWalk(at, true, true)
 	}
 	t.read[at] = true
 	return data, nil

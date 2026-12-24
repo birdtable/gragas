@@ -56,12 +56,13 @@ func judgeConfig(c *plugin.ToolConfig) error {
 }
 
 // judgeConfigName refuses a name that is not one plain name of a folder, or
-// that git or gragas reads as its own.
+// that git or gragas reads as its own. The one name .gitleaks.toml passes, byte
+// for byte: gragas reads that file to compare it, and git gives it no meaning.
 func judgeConfigName(at, name string) error {
 	if len(name) > maxPlaceName || !placeName.MatchString(name) {
 		return &ManifestError{Path: at, Why: plugin.Shown(name) + " is not one plain name of a file"}
 	}
-	if gitsOwn(name) || strings.EqualFold(name, ".gragas") {
+	if name != ".gitleaks.toml" && gitsOwn(name) || strings.EqualFold(name, ".gragas") {
 		return &ManifestError{Path: at, Why: plugin.Shown(name) + " is a name git or gragas reads as its own"}
 	}
 	return nil

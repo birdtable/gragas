@@ -141,7 +141,7 @@ func TestTheValidateGoldens(t *testing.T) {
 		if r := initRun(t, dir, "80", append(initFlags(), "--apply")...); r.code != 0 {
 			t.Fatalf("init --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 		}
-		path := filepath.Join(dir, "rulebook.json")
+		path := filepath.Join(dir, "dimensions.jsonl")
 		was, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)

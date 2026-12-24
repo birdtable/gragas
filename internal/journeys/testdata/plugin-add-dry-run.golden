@@ -4,13 +4,13 @@ $ gragas plugin add <bundles>/lint-a/1.0.0
 gragas  v1.2.3 (abc1234) go<version>
 
 Plugin lint-a@1.0.0
-  file:plugins/lint-a/1.0.0/manifest.json: added
+  file:plugins/lint-a/1.0.0/plugin.json: added
   file:plugins/lint-a/1.0.0/plugin.wasm: added
-  plugin:lint-a@1.0.0: sha256:b1fa1b756e89e9a276dffcedbc42efc3fb21c03ff7192d5d2c8dc144acbfc75e
+  plugin:lint-a@1.0.0: sha256:c6a66c6a95c32a96a50f828e05bca3a29b65bd6eb98efb88db677cd48f7f38ba
   this approves nothing: gragas plugin approve lint-a@1.0.0 shows what an approval covers
 
 what is written where
-  make plugins/lint-a/1.0.0/manifest.json
+  make plugins/lint-a/1.0.0/plugin.json
   make plugins/lint-a/1.0.0/plugin.wasm
   make plugins/lock.json
 This was a dry run and nothing was changed. Add --apply to make these changes.

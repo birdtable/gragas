@@ -1,11 +1,13 @@
 package journeys
 
 import (
+	"encoding/json"
 	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -198,13 +200,12 @@ func TestTheRulePromoteAndDemoteGoldens(t *testing.T) {
 		t.Fatalf("rule new --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	for name, row := range map[string]string{
-		"sources.jsonl":       `{"source_id":"go-blog","kind":"standard","title":"The Go blog","locator":"https://go.dev/blog","verified":"2026-11-02"}`,
-		"rule_sources.jsonl":  `{"rule_id":"go.errors.1","n":1,"source_id":"go-blog","backs":"statement"}`,
-		"example_pairs.jsonl": `{"rule_id":"go.errors.1","number":1,"target":"source"}`,
-		"decisions.jsonl":     `{"decision_id":"wrap","title":"Wrap","text":"Wrap errors.","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"sam","decided_on":"2026-11-02"}`,
+		"sources.jsonl":   `{"source_id":"go-blog","kind":"standard","title":"The Go blog","locator":"https://go.dev/blog","verified":"2026-11-02"}`,
+		"decisions.jsonl": `{"decision_id":"wrap","title":"Wrap","text":"Wrap errors.","rejected":[],"cited_sources":[],"cited_rules":[],"cited_bindings":[],"who":"sam","decided_on":"2026-11-02"}`,
 	} {
 		filestest.WriteFile(t, filepath.Join(dir, name), []byte(row+"\n"))
 	}
+	backAndPair(t, dir, "go.errors.1", "go-blog")
 	for _, tc := range []struct {
 		name string
 		args []string
@@ -248,4 +249,36 @@ func TestValidateNamesTheFileAndLineOfASecondRowOfOneKey(t *testing.T) {
 	if v.code == 0 || !strings.Contains(out, "core/go/rules/errors.jsonl") || !strings.Contains(out, "line 2") {
 		t.Errorf("validate: exit %d\n%s%s\nwant it red, naming the rule file and line 2", v.code, v.stdout, v.stderr)
 	}
+}
+
+// backAndPair writes on the line of the rule that the source backs its
+// statement and that an example pair shows it.
+func backAndPair(t *testing.T, dir, rule, source string) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(dir, "*", "*", "rules", "*.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		lines := strings.Split(read(t, filepath.Dir(file), filepath.Base(file)), "\n")
+		for i, line := range lines {
+			if !strings.Contains(line, strconv.Quote(rule)) {
+				continue
+			}
+			row := map[string]any{}
+			if err := json.Unmarshal([]byte(line), &row); err != nil {
+				t.Fatal(err)
+			}
+			row["sources"] = []map[string]any{{"ref": source, "backs": "statement"}}
+			row["pairs"] = []map[string]any{{"number": 1, "target": "source"}}
+			out, err := json.Marshal(row)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines[i] = string(out)
+			filestest.WriteFile(t, file, []byte(strings.Join(lines, "\n")))
+			return
+		}
+	}
+	t.Fatalf("no rule file holds %s", rule)
 }

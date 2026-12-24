@@ -60,7 +60,7 @@ func TestCheckKnowsEveryIDARulebookHasIssued(t *testing.T) {
 	if r := ruleRun(t, dir, "retire", "go.errors.2", "--apply"); r.code != 0 {
 		t.Fatalf("rule retire: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	write(t, dir, "notes.md", "Kept `go.errors.1`, retired `go.errors.2`, never `go.errors.99`.\n")
+	put(t, dir, map[string]string{"docs/notes.md": "Kept `go.errors.1`, retired `go.errors.2`, never `go.errors.99`.\n"})
 	gitIn(t, dir, env, "init", "-q", "-b", "main")
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")

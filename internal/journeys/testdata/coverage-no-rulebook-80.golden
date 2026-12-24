@@ -3,6 +3,6 @@ $ gragas coverage
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  not ready  no rulebook.yaml here. coverage lists a rulebook's here
+  not ready  no rulebook.json here. coverage lists a rulebook's here
     gragas init
 --- stderr
