@@ -82,6 +82,9 @@ func projectSaid(p model.ProjectCheck) string {
 	if n, must := p.Left(true); n > 0 {
 		said += fmt.Sprintf(", %s not for this project's parts, %s of them MUST", model.Plural(n, "rule"), model.Count(must))
 	}
+	if n := p.MustNotInCI; n > 0 {
+		said += ", " + model.Plural(n, "MUST rule") + " not known to run in CI"
+	}
 	switch n := len(p.Unmatched); n {
 	case 0:
 	case 1:

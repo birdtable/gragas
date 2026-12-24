@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:96f2882f85249d51370d27910ed7608b6068697e349bacdaf48591308d4f42ce`
+Listing digest: `sha256:7614ffc9e85bf066bc701304367d5281d59e4b5fc1e918766a90a94c0461657a`
 
-Listing sum: `6dba393ef5d422bf298d7326b485d0bc1a9f35d3d6ce06787e05ac4bd7cf453e`
+Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 
 ## internal/port
 
@@ -835,7 +835,7 @@ Listing sum: `6dba393ef5d422bf298d7326b485d0bc1a9f35d3d6ce06787e05ac4bd7cf453e`
 - `PresetYAML` (const) **internal**: `PresetFormat = "yaml"` - The three preset formats.
 - `Problem` (type) **internal**: `struct{Line int; Msg string}` - Problem is one way a document fails a schema: the line of the place in the document that failed (0 when unknown) and a sentence saying how.
 - `ProgramKind` (type) **internal**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Description string `json:"description,omitempty"`} `` - ProgramKind is a named trait of a program, such as service or library.
-- `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
+- `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.HeldByOwnCheck` (method) **internal**: `func() []string` - HeldByOwnCheck is HeldByOwnCheck of the check's rows.
 - `ProjectCheck.Left` (method) **internal**: `func(otherParts bool) (rules, must int)` - Left is how many rules the rows of p leave unchecked for the one reason, otherParts, and how many of those are a must.
 - `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, and each must rule a missing build left unread.
@@ -2503,3 +2503,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `20671ee5511f40141b65372aa36e12971e785d1ed8d59f31a55f55dc9c8a31ed` model gains what a recorded run is told with, what a check did not judge and a warns mark; a project or rulebook check no longer has a setting that ends it on findings, and the gate kind for renderings is gone. Experimental.
 - step `da54fe279f98eb46be5cdecbbcadb6ed20a743f492f9947af5fc484606194da4` model.ProjectStatus gains RulesLeft, the two numbers of rules nothing checks, model.RulesLeft gains OtherParts, and ProjectCheck.Left counts one of the two. Experimental. docs/surface.md also takes up what had landed since it was last generated.
 - step `df98e11aaee0bfebe49ac8d55c91ed68e187a2e1272a60ce5aa0aa236375ce13` model.NotChecked gains Left, the rules left unchecked, and model.RulesLeft, StatusLeft, ProjectStatus.RulesLeft and ProjectCheck.Left count them. Experimental.
+- step `4aee3dba6d1191fb5fafacfe43f667a451f026c6aae0f503ecb99294803cc3e6` model.ProjectCheck gains MustNotInCI, the number of must rules CI is not known to run. Experimental.

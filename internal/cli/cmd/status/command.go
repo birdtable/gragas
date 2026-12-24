@@ -119,6 +119,10 @@ func summary(p model.ProjectStatus) string {
 	if left := p.RulesLeft; left.OtherParts > 0 {
 		said += fmt.Sprintf(", %s not for this project's parts, %s of them MUST", model.Plural(left.OtherParts, "rule"), model.Count(left.OtherPartsMust))
 	}
+	// status opens no plugin, so it cannot look for a tool's command in CI
+	if len(p.Tools) > 0 {
+		said += ", gragas check tells how many MUST rules are not known to run in CI"
+	}
 	return said
 }
 

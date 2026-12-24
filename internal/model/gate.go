@@ -422,6 +422,9 @@ type ProjectCheck struct {
 	Exempt []string `json:"exempt"`
 	// NotChecked are the rows that say something was not judged.
 	NotChecked []NotChecked `json:"not_checked"`
+	// MustNotInCI counts the must rules CI is not known to run: the tool that
+	// holds one could not be looked for, or no workflow gragas reads is there.
+	MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`
 	// Wiring are the printed wiring lines the check read the project's files
 	// for, whether present or not, none when no line names a file it reads.
 	Wiring []WiringSeen `json:"wiring,omitempty"`
