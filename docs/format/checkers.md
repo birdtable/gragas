@@ -111,7 +111,7 @@ A release's `rulebook.json` can hold `checker_modules`, a list with one item for
 | `checker` | The checker's name, as `checkers.jsonl` holds it |
 | `module` | The module's path |
 | `version` | The module's version |
-| `sum` | The module's `h1:` checksum, as `go.sum` writes it |
+| `sum` | The module's `h1:` checksum, as Go's sum file writes it |
 | `requires` | The modules it is built from, a list that can be empty, each with its own `module`, `version` and `sum` |
 
 `gragas release` is to write the list, and no person writes it by hand. It does not write it yet, and no command reads it beyond the load, so a release without it is an ordinary release. A load refuses an item with another key or with a field left out, an item whose checker `checkers.jsonl` does not hold, and two items for one checker. It holds each module of `requires` to the same: no other key, no field left out, and no module twice in one item.

@@ -85,6 +85,8 @@ func newOf(k Kind) any {
 		return &mc.GridDocument{}
 	case RenderingManifest:
 		return &mc.RenderingManifestDocument{}
+	case Holds:
+		return &mc.HoldsDocument{}
 	}
 	return nil
 }

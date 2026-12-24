@@ -186,7 +186,17 @@ func notInTheFixture() map[string]string {
 		"review_max_file_bytes":                "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
 		"no_pair":                              "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
 		"pair_path_bad":                        "contract 2.1's schema is ahead of its writer: the commit that writes it puts it in the fixture",
-		"entity-release.schema.json:withdrawn": "no release in the fixture is withdrawn",
+		"kits":                                 "only the bundle document carried it, which the contract no longer has",
+		"kit":                                  "only the bundle document carried it, which the contract no longer has",
+		"plugins":                              "only the bundle document carried it, which the contract no longer has",
+		"adapters":                             "only the bundle document carried it, which the contract no longer has",
+		"adapter":                              "only the bundle document carried it, which the contract no longer has",
+		"by_reference":                         "only the bundle document carried it, which the contract no longer has",
+		"tests_present":                        "only the bundle document carried it, which the contract no longer has",
+		"entity-tested-set.schema.json:plugin": "only the bundle document carried it, which the contract no longer has",
+		"entity-checker-code.schema.json:publisher": "only the bundle document carried it, which the contract no longer has",
+		"common.schema.json:engine":                 "only the bundle document carried it, which the contract no longer has",
+		"entity-release.schema.json:withdrawn":      "no release in the fixture is withdrawn",
 	}
 }
 

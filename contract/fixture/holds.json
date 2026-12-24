@@ -35,7 +35,13 @@
       ]
     }
   ],
-  "unjudged": [],
+  "unjudged": [
+    {
+      "as": "parent",
+      "rulebook": "fixture-org",
+      "rules": 1
+    }
+  ],
   "waivers": [
     {
       "path": "legacy/**",

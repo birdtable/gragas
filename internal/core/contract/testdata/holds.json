@@ -1,0 +1,18 @@
+{
+  "contract": "3.0",
+  "format": 3,
+  "holds": {
+    "half": 0,
+    "held": 0,
+    "open": [],
+    "reader": 0
+  },
+  "lock_digest": "",
+  "made_over": [],
+  "pin": {
+    "rulebook": "example",
+    "version": ""
+  },
+  "unjudged": [],
+  "waivers": []
+}

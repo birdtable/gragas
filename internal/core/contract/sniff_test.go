@@ -27,7 +27,7 @@ func TestSniffKindTellsEachGoldenFromItsOneField(t *testing.T) {
 			t.Errorf("%s: kind %q (%v), want %q", name, got, ok, want)
 		}
 	}
-	for _, doc := range []string{`{}`, `{"rules":[],"runs":[]}`, `[]`, `not json`, ``, `{"rules":` + strings.Repeat("[", 3)} {
+	for _, doc := range []string{`{}`, `{"releases":[],"runs":[]}`, `[]`, `not json`, ``, `{"rules":` + strings.Repeat("[", 3)} {
 		if got, ok := contract.SniffKind([]byte(doc)); ok {
 			t.Errorf("%q was read as %q", doc, got)
 		}

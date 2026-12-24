@@ -1265,14 +1265,12 @@
           },
           "properties": {
             "gragas": {
-              "fix": "mend it",
-              "notice": true
+              "fix": "mend it"
             }
           },
           "ruleId": "gragas.project.27"
         },
         {
-          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -1288,7 +1286,6 @@
           "ruleId": "gragas.project.27"
         },
         {
-          "level": "note",
           "message": {
             "text": "a finding with no file"
           },
@@ -1425,6 +1422,50 @@
             "text": "a finding with no file"
           },
           "ruleId": "gragas.project.30"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it"
+            }
+          },
+          "ruleId": "gragas.project.31"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "ruleId": "gragas.project.31"
+        },
+        {
+          "message": {
+            "text": "a finding with no file"
+          },
+          "ruleId": "gragas.project.31"
         }
       ],
       "tool": {
@@ -1609,6 +1650,12 @@
               "id": "gragas.project.30",
               "shortDescription": {
                 "text": "A row of the checks file asks less of its recorded run than it does at the merge base"
+              }
+            },
+            {
+              "id": "gragas.project.31",
+              "shortDescription": {
+                "text": "A check of the release is by a publisher the project's pin does not name, or the release's checks could not be held to it"
               }
             }
           ],

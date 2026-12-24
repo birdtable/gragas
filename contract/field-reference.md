@@ -33,33 +33,33 @@ Holds: [entity-proof-result](#entity-proof-result), [entity-tested-set](#entity-
 
 | Field | Type | Since | Default | Derivation |
 |---|---|---|---|---|
-| contract | contract | 3.0 | required | to be written |
-| format | integer | 3.0 | required | to be written |
-| holds | object | 3.0 | required | to be written |
-| holds.half | integer | 3.0 | required | to be written |
-| holds.held | integer | 3.0 | required | to be written |
-| holds.open | array | 3.0 | required | to be written |
-| holds.open[].rule | id | 3.0 | required | to be written |
-| holds.open[].why | text | 3.0 | required | to be written |
-| holds.reader | integer | 3.0 | required | to be written |
-| lock_digest | digestOrEmpty | 3.0 | required | to be written |
-| made_over | array | 3.0 | required | to be written |
-| made_over[].digest | digestOrEmpty | 3.0 | required | to be written |
-| made_over[].path | path | 3.0 | required | to be written |
-| pin | object | 3.0 | required | to be written |
-| pin.rulebook | text | 3.0 | required | to be written |
-| pin.version | textOrEmpty | 3.0 | required | to be written |
-| places | array | 3.0 | `[]` | to be written |
-| places[].place | text | 3.0 | required | to be written |
-| places[].values | array | 3.0 | required | to be written |
-| unjudged | array | 3.0 | required | to be written |
-| unjudged[].as | enum | 3.0 | required | to be written |
-| unjudged[].rulebook | text | 3.0 | required | to be written |
-| unjudged[].rules |  | 3.0 | required | to be written |
-| waivers | array | 3.0 | required | to be written |
-| waivers[].path | textOrEmpty | 3.0 | required | to be written |
-| waivers[].rule | id | 3.0 | required | to be written |
-| waivers[].until | date | 3.0 | required | to be written |
+| contract | contract | 3.0 | required | the version of the contract the document is written in ([shown](fixture/holds.json)) |
+| format | integer | 3.0 | required | the format of the rulebook the check read ([shown](fixture/holds.json)) |
+| holds | object | 3.0 | required | the four counts of the rules that apply ([shown](fixture/holds.json)) |
+| holds.half | integer | 3.0 | required | the rules a tool holds only in part ([shown](fixture/holds.json)) |
+| holds.held | integer | 3.0 | required | the rules a tool holds ([shown](fixture/holds.json)) |
+| holds.open | array | 3.0 | required | the rules nothing holds, by id ([shown](fixture/holds.json)) |
+| holds.open[].rule | id | 3.0 | required | the rule's id ([shown](fixture/holds.json)) |
+| holds.open[].why | text | 3.0 | required | why nothing holds it, in gragas's own words ([shown](fixture/holds.json)) |
+| holds.reader | integer | 3.0 | required | the rules a reader holds ([shown](fixture/holds.json)) |
+| lock_digest | digestOrEmpty | 3.0 | required | the digest of the lock the counts were made at ([shown](fixture/holds.json)) |
+| made_over | array | 3.0 | required | each project file the rules were judged by ([shown](fixture/holds.json)) |
+| made_over[].digest | digestOrEmpty | 3.0 | required | the file's digest; empty for one that is not there ([shown](fixture/holds.json)) |
+| made_over[].path | path | 3.0 | required | the file's path ([shown](fixture/holds.json)) |
+| pin | object | 3.0 | required | the pin the counts were made at ([shown](fixture/holds.json)) |
+| pin.rulebook | text | 3.0 | required | the pinned rulebook ([shown](fixture/holds.json)) |
+| pin.version | textOrEmpty | 3.0 | required | the pinned version; empty where the pin follows a folder ([shown](fixture/holds.json)) |
+| places | array | 3.0 | `[]` | the places the project filled ([shown](fixture/holds.json)) |
+| places[].place | text | 3.0 | required | the place ([shown](fixture/holds.json)) |
+| places[].values | array | 3.0 | required | what the project named there ([shown](fixture/holds.json)) |
+| unjudged | array | 3.0 | required | the other rulebooks with rules the check did not judge ([shown](fixture/holds.json)) |
+| unjudged[].as | enum | 3.0 | required | `parent` or `import` ([shown](fixture/holds.json)) |
+| unjudged[].rulebook | text | 3.0 | required | that rulebook ([shown](fixture/holds.json)) |
+| unjudged[].rules |  | 3.0 | required | how many of its rules; null where its release could not be read ([shown](fixture/holds.json)) |
+| waivers | array | 3.0 | required | the open waivers the counts were made under ([shown](fixture/holds.json)) |
+| waivers[].path | textOrEmpty | 3.0 | required | the paths it covers, empty for all ([shown](fixture/holds.json)) |
+| waivers[].rule | id | 3.0 | required | the waived rule ([shown](fixture/holds.json)) |
+| waivers[].until | date | 3.0 | required | its last day ([shown](fixture/holds.json)) |
 
 ## document-plan
 

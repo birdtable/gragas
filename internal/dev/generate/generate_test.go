@@ -297,17 +297,17 @@ func TestAConsumerFieldTheSchemaLacksFailsGenerating(t *testing.T) {
 	if _, err := generate.Generate(in); err != nil {
 		t.Fatalf("setup: %v", err)
 	}
-	in.Consumers = map[string][]byte{"explorer.json": []byte(`{"consumer":"explorer","reads":[{"document":"bundle","fields":["rules[].id","rules[].colour","released[]","nothing"]}]}`)}
+	in.Consumers = map[string][]byte{"explorer.json": []byte(`{"consumer":"explorer","reads":[{"document":"changelog","fields":["releases[].version","releases[].colour","released[]","nothing"]}]}`)}
 	_, err := generate.Generate(in)
 	if err == nil {
 		t.Fatal("the consumer list was taken")
 	}
-	for _, f := range []string{"rules[].colour", "released[]", "nothing"} {
+	for _, f := range []string{"releases[].colour", "released[]", "nothing"} {
 		if !strings.Contains(err.Error(), f) {
 			t.Errorf("err does not name %s: %v", f, err)
 		}
 	}
-	if strings.Contains(err.Error(), "rules[].id,") {
+	if strings.Contains(err.Error(), "releases[].version,") {
 		t.Errorf("err names a field that is there: %v", err)
 	}
 }
