@@ -133,7 +133,7 @@ type StandinPlugin struct {
 	// ErrFeature or ErrModule.
 	OpenErr error
 
-	// The six operations, each the answer to a request: a value or an error
+	// The operations, each the answer to a request: a value or an error
 	// of the host's or the plugin's (port.PluginError, port.LimitError,
 	// port.AnswerError, port.ErrTrap and the others).
 	OnPlan     func(plugin.PlanRequest) (plugin.PlanResponse, error)
@@ -142,6 +142,10 @@ type StandinPlugin struct {
 	OnRank     func(plugin.RankRequest) (plugin.RankResponse, error)
 	OnPreset   func(plugin.PresetRequest) (plugin.PresetResponse, error)
 	OnMerge    func(plugin.MergeRequest) (plugin.MergeResponse, error)
+	OnBuild    func(plugin.BuildRequest) (plugin.BuildResponse, error)
+	OnCompare  func(plugin.CompareRequest) (plugin.CompareResponse, error)
+	OnReport   func(plugin.ReportRequest) (plugin.ReportResponse, error)
+	OnComments func(plugin.CommentsRequest) (plugin.CommentsResponse, error)
 	// OnRaw, when set, is every raw call's answer (port.Trial.Raw): the bytes
 	// of a request in, what the module wrote out. With none scripted, a raw
 	// call is answered by the operation's own scripted answer (raw.go).
@@ -248,6 +252,22 @@ func (o *opened) Preset(ctx context.Context, in plugin.PresetRequest) (plugin.Pr
 
 func (o *opened) Merge(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error) {
 	return serve(ctx, o, plugin.OpMerge, o.p.OnMerge, in)
+}
+
+func (o *opened) Build(ctx context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error) {
+	return serve(ctx, o, plugin.OpBuild, o.p.OnBuild, in)
+}
+
+func (o *opened) Compare(ctx context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error) {
+	return serve(ctx, o, plugin.OpCompare, o.p.OnCompare, in)
+}
+
+func (o *opened) Report(ctx context.Context, in plugin.ReportRequest) (plugin.ReportResponse, error) {
+	return serve(ctx, o, plugin.OpReport, o.p.OnReport, in)
+}
+
+func (o *opened) Comments(ctx context.Context, in plugin.CommentsRequest) (plugin.CommentsResponse, error) {
+	return serve(ctx, o, plugin.OpComments, o.p.OnComments, in)
 }
 
 // Close ends this opening; a second Close is no error.

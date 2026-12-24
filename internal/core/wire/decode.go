@@ -34,6 +34,10 @@ func answers(op plugin.Op) []plugin.Code {
 		plugin.OpRank:     {plugin.CodeUnsupported, plugin.CodeBug},
 		plugin.OpPreset:   {plugin.CodeUnsupported, plugin.CodeRefused, plugin.CodeBug},
 		plugin.OpMerge:    {plugin.CodeUnsupported, plugin.CodeRefused, plugin.CodeBug},
+		plugin.OpBuild:    {plugin.CodeUnsupported, plugin.CodeRefused, plugin.CodeBug},
+		plugin.OpCompare:  {plugin.CodeUnsupported, plugin.CodeUnreadable, plugin.CodeBug},
+		plugin.OpReport:   {plugin.CodeUnsupported, plugin.CodeUnreadable, plugin.CodeBug},
+		plugin.OpComments: {plugin.CodeUnsupported, plugin.CodeUnreadable, plugin.CodeBug},
 	}[op]
 }
 
@@ -268,6 +272,53 @@ func (c *Codec) DecodePreset(data []byte, mark string) (plugin.PresetResponse, e
 		}
 	}
 	return out, nil
+}
+
+// DecodeBuild reads the answer to a build request that gave mark, "" for none:
+// each path one of the contract and answered once, also by case, so a built and
+// a shown file never share one; the mark in the first line of each built file;
+// and each file a line is added to one of the contract.
+func (c *Codec) DecodeBuild(data []byte, mark string) (plugin.BuildResponse, error) {
+	out, err := answer[plugin.BuildResponse](c, data, plugin.OpBuild, 0)
+	if err != nil {
+		return out, err
+	}
+	seen := map[string]bool{}
+	for i, f := range out.Files {
+		at := "/ok/files/" + strconv.Itoa(i)
+		if why := c.rules.pathFault(f.Path); why != "" {
+			return out, &plugin.AnswerError{Path: at + "/path", Why: why}
+		}
+		folded := strings.ToLower(f.Path)
+		if seen[folded] {
+			return out, &plugin.AnswerError{Path: at + "/path", Why: "repeats the path of a file before it"}
+		}
+		seen[folded] = true
+		if mark != "" && f.Role == plugin.RoleBuilt && !strings.Contains(firstLine(f.Text), mark) {
+			return out, &plugin.AnswerError{Path: at + "/text", Why: "does not hold the mark in its first line"}
+		}
+	}
+	for i, l := range out.Lines {
+		if why := c.rules.pathFault(l.File); why != "" {
+			return out, &plugin.AnswerError{Path: "/ok/lines/" + strconv.Itoa(i) + "/file", Why: why}
+		}
+	}
+	return out, nil
+}
+
+// DecodeCompare reads the answer to a compare request.
+func (c *Codec) DecodeCompare(data []byte) (plugin.CompareResponse, error) {
+	return answer[plugin.CompareResponse](c, data, plugin.OpCompare, 0)
+}
+
+// DecodeReport reads the answer to a report request.
+func (c *Codec) DecodeReport(data []byte) (plugin.ReportResponse, error) {
+	return answer[plugin.ReportResponse](c, data, plugin.OpReport, 0)
+}
+
+// DecodeComments reads the answer to a comments request.
+func (c *Codec) DecodeComments(data []byte) (plugin.CommentsResponse, error) {
+	return answer[plugin.CommentsResponse](c, data, plugin.OpComments, 0)
 }
 
 // DecodeMerge reads the answer to a merge request: the files sorted by path,

@@ -83,6 +83,28 @@ func (o *opened) Merge(ctx context.Context, in plugin.MergeRequest) (plugin.Merg
 	return answer(ctx, o, plugin.OpMerge, in.ToCanon(), o.host.cfg.Codec.DecodeMerge)
 }
 
+func (o *opened) Build(ctx context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error) {
+	mark := ""
+	if in.Mark != nil {
+		mark = *in.Mark
+	}
+	return answer(ctx, o, plugin.OpBuild, in.ToCanon(), func(out []byte) (plugin.BuildResponse, error) {
+		return o.host.cfg.Codec.DecodeBuild(out, mark)
+	})
+}
+
+func (o *opened) Compare(ctx context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error) {
+	return answer(ctx, o, plugin.OpCompare, in.ToCanon(), o.host.cfg.Codec.DecodeCompare)
+}
+
+func (o *opened) Report(ctx context.Context, in plugin.ReportRequest) (plugin.ReportResponse, error) {
+	return answer(ctx, o, plugin.OpReport, in.ToCanon(), o.host.cfg.Codec.DecodeReport)
+}
+
+func (o *opened) Comments(ctx context.Context, in plugin.CommentsRequest) (plugin.CommentsResponse, error) {
+	return answer(ctx, o, plugin.OpComments, in.ToCanon(), o.host.cfg.Codec.DecodeComments)
+}
+
 // answer is one call of op with body, its answer read by decode, the codec's;
 // a refusal of the call or of the codec is passed on as it is.
 func answer[T any](ctx context.Context, o *opened, op plugin.Op, body canon.Value, decode func([]byte) (T, error)) (T, error) {
