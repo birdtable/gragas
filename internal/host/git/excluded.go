@@ -20,32 +20,50 @@ import (
 // matches by.
 const patternsFile = "patterns"
 
+// matchFolder is the folder of a work folder that holds the repository the
+// patterns are matched in, and matchConfig its whole config, by its object
+// format. It reads git's case exactly and leaves every protection at git's
+// default.
+const (
+	matchFolder       = "match"
+	matchConfig       = "[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tignorecase = false\n"
+	matchConfigSHA256 = "[core]\n\trepositoryformatversion = 1\n\tbare = false\n\tignorecase = false\n" +
+		"[extensions]\n\tobjectformat = sha256\n"
+)
+
+// verbMatchIndex sets the files to match in the run's own index.
+func verbMatchIndex() verb {
+	return verb{v: gitrun.Verb{Name: "match-index", Args: words("update-index", "-z", "--index-info"),
+		Max: maxStdout, Objects: true, Stdin: true, Index: true, Writes: true, NoAccount: true}}
+}
+
+// verbListTaken lists every path of the run's own index. It has the bound of
+// the listing Files starts from, which prints these paths or more, and each
+// with its mode and object name, so Files meets the bound first.
+func verbListTaken() verb {
+	return verb{v: gitrun.Verb{Name: "taken", Args: words("ls-files", "-z", "--cached"),
+		Max: maxListing, Objects: true, Index: true, NoAccount: true}}
+}
+
 // verbListExcluded lists the files of the run's own index that the patterns
 // of the file match.
 func verbListExcluded() verb {
 	return verb{v: gitrun.Verb{Name: "excluded", Args: append(words("ls-files", "-z", "--cached", "--ignored"),
 		gitrun.Joined("--exclude-from=", gitrun.Path())),
-		Max: maxListing, Objects: true, Index: true}, kinds: []gitrun.Kind{gitrun.Path()}}
-}
-
-// verbIgnoreCase is core.ignorecase as git reads it in a run. git config
-// takes its action anywhere among its arguments, so gitrun runs it only as a
-// write.
-func verbIgnoreCase() verb {
-	return verb{v: gitrun.Verb{Name: "config-ignorecase", Args: words("config", "--type=bool", "--get", "core.ignorecase"),
-		Max: maxStdout, Writes: true}}
+		Max: maxListing, Objects: true, Index: true, NoAccount: true}, kinds: []gitrun.Kind{gitrun.Path()}}
 }
 
 // Excluded answers the files of the index below folder ("" for the whole of
 // root) that git takes patterns, the text of an ignore file of folder, to
 // leave out, each by its path from root. Git anchors a pattern at the top of
-// an index, so the files are set into an index of the run's own by their
-// paths from folder: the repository's index is not written, and no object is.
+// an index, so the files are set, by their paths from folder, into the index
+// of a repository of the run's own: the project's repository is not
+// written, and its config has no say in the match.
 //
 // With fold, ASCII letters of either case are alike: they are made small in
-// the patterns and in the index's paths. Without fold the case is exact,
-// also where git reads core.ignorecase as true (spell). Every file behind a
-// matched path is answered.
+// the patterns and in the index's paths. Without fold the case is exact.
+// gitrun sets LC_ALL=C for every run, so git folds no other letter. Every
+// file behind a matched path is answered.
 func (g *Git) Excluded(ctx context.Context, root model.Root, folder string, patterns []byte, fold bool) (_ []string, err error) {
 	dir, err := dirOf(root)
 	if err != nil {
@@ -70,11 +88,15 @@ func (g *Git) Excluded(ctx context.Context, root model.Root, folder string, patt
 		return nil, g.failed("the patterns' folder could not be made", err)
 	}
 	defer g.done(w, &err)
-	set, noCase, patterns, err := g.spell(ctx, dir, w, patterns, fold)
+	set, patterns, err := g.spell(patterns, fold)
 	if err != nil {
 		return nil, err
 	}
-	info, err := g.indexInfo(files, prefix, set, noCase)
+	info, err := g.indexInfo(files, prefix, set)
+	if err != nil {
+		return nil, err
+	}
+	repo, err := g.matchRepo(ctx, w, files)
 	if err != nil {
 		return nil, err
 	}
@@ -82,10 +104,13 @@ func (g *Git) Excluded(ctx context.Context, root model.Root, folder string, patt
 	if err != nil {
 		return nil, g.failed("the patterns could not be written", err)
 	}
-	if _, err := g.run(ctx, dir, verbIndexInfo(), input{index: w.index, hooks: w.hooks, stdin: info}); err != nil {
+	if _, err := g.run(ctx, repo, verbMatchIndex(), input{index: w.index, hooks: w.hooks, stdin: info}); err != nil {
 		return nil, g.answer("git update-index failed", err)
 	}
-	listed, err := g.run(ctx, dir, verbListExcluded(), input{index: w.index}, from)
+	if err := g.allTaken(ctx, repo, w, files, prefix, set); err != nil {
+		return nil, err
+	}
+	listed, err := g.run(ctx, repo, verbListExcluded(), input{index: w.index}, from)
 	if err != nil {
 		return nil, g.answer("git ls-files failed", err)
 	}
@@ -102,6 +127,47 @@ func (g *Git) Excluded(ctx context.Context, root model.Root, folder string, patt
 	return slices.Compact(out), nil
 }
 
+// allTaken is an error unless the run's own index holds every file below
+// prefix that was handed to it. git update-index --index-info skips a path it
+// does not take, as git does git~1 under core.protectNTFS, and still
+// exits 0: the file would be matched by no pattern, and left out of the
+// answer without a word.
+func (g *Git) allTaken(ctx context.Context, repo string, w work, files []model.Entry, prefix string, set speller) error {
+	out, err := g.run(ctx, repo, verbListTaken(), input{index: w.index})
+	if err != nil {
+		return g.answer("git ls-files failed", err)
+	}
+	taken := map[string]bool{}
+	for p := range strings.SplitSeq(string(out), "\x00") {
+		taken[p] = true
+	}
+	var missing []string
+	for _, f := range files {
+		if below(f, prefix) && !taken[set(f.Path[len(prefix):])] {
+			missing = append(missing, f.Path)
+		}
+	}
+	if len(missing) > 0 {
+		return g.failed("files could not be matched against the patterns",
+			&notTaken{count: len(missing), first: clip(g.cfg.Say, []byte(missing[0]))})
+	}
+	return nil
+}
+
+// notTaken is the cause of a question left unanswered because git did not take
+// the paths of count files; first is the first of them, masked and cut.
+type notTaken struct {
+	count int
+	first string
+}
+
+func (e *notTaken) Error() string {
+	return fmt.Sprintf("git did not take %d of them, the first %q", e.count, e.first)
+}
+
+// PathNotTaken is the first path, for a caller that says its own way out.
+func (e *notTaken) PathNotTaken() string { return e.first }
+
 // below says whether f is a file, no submodule, under prefix.
 func below(f model.Entry, prefix string) bool {
 	return !f.Submodule && strings.HasPrefix(f.Path, prefix)
@@ -111,34 +177,48 @@ func below(f model.Entry, prefix string) bool {
 type speller func(string) string
 
 // spell is how paths and patterns are written for git to match them: as they
-// are, by exact case; made small with fold; and without capitals (noCase) by
-// exact case where git reads core.ignorecase as true, each capital a byte
-// that has no case, so that no two letters are alike whatever the setting
-// says. gitrun sets LC_ALL=C for every run, so git folds no other letter.
-func (g *Git) spell(ctx context.Context, dir string, w work, patterns []byte, fold bool) (set speller, noCase bool, _ []byte, _ error) {
-	var ok bool
-	if fold {
-		set = lowerASCII
-		patterns, ok = foldPatterns(patterns)
-	} else {
-		alike, err := g.caseAlike(ctx, dir, w)
-		if err != nil || !alike {
-			return func(s string) string { return s }, false, patterns, err
-		}
-		set, noCase = caseless, true
-		patterns, ok = caselessPatterns(patterns)
+// are, by exact case; made small with fold.
+func (g *Git) spell(patterns []byte, fold bool) (speller, []byte, error) {
+	if !fold {
+		return func(s string) string { return s }, patterns, nil
 	}
+	folded, ok := foldPatterns(patterns)
 	if !ok {
-		return nil, false, nil, g.failed("the patterns cannot be matched as asked",
-			errors.New("a class, a range or a control byte that cannot be written another way"))
+		return nil, nil, g.failed("the patterns cannot be matched as asked",
+			errors.New("a range that cannot be written without case"))
 	}
-	return set, noCase, patterns, nil
+	return lowerASCII, folded, nil
+}
+
+// matchRepo makes the repository of the run's own in w, of the object
+// format of files, and answers its folder. It is not bare: git lists what
+// patterns match in a work tree alone, and this one stays empty.
+func (g *Git) matchRepo(ctx context.Context, w work, files []model.Entry) (string, error) {
+	repo := filepath.Join(w.dir, matchFolder)
+	if err := os.Mkdir(repo, 0o700); err != nil {
+		return "", g.failed("the patterns' repository could not be made", err)
+	}
+	if _, err := g.run(ctx, repo, verbInitPlace(), input{hooks: w.hooks}); err != nil {
+		return "", g.answer("git init of the patterns' repository failed", err)
+	}
+	config := matchConfig
+	if len(files[0].Object) == 64 {
+		config = matchConfigSHA256
+	}
+	top, err := os.OpenRoot(filepath.Join(repo, ".git"))
+	if err != nil {
+		return "", g.failed("the patterns' repository could not be opened", err)
+	}
+	err = top.WriteFile("config", []byte(config), 0o600)
+	if err = errors.Join(err, top.Close()); err != nil {
+		return "", g.failed("the patterns' repository could not be set up", err)
+	}
+	return repo, nil
 }
 
 // indexInfo is what sets the files below prefix in an index of their own, by
-// their paths from it, each written by set. With noCase no path holds a
-// control byte: a range of capitals written without case would take it in.
-func (g *Git) indexInfo(files []model.Entry, prefix string, set speller, noCase bool) ([]byte, error) {
+// their paths from it, each written by set.
+func (g *Git) indexInfo(files []model.Entry, prefix string, set speller) ([]byte, error) {
 	var info bytes.Buffer
 	in := map[string]bool{}
 	for _, f := range files {
@@ -146,9 +226,6 @@ func (g *Git) indexInfo(files []model.Entry, prefix string, set speller, noCase 
 			continue
 		}
 		rel := f.Path[len(prefix):]
-		if noCase && strings.ContainsFunc(rel, func(r rune) bool { return r < 0x20 }) {
-			return nil, g.failed("files could not be matched by exact case", fmt.Errorf("%q holds a control byte", clip(g.cfg.Say, []byte(rel))))
-		}
 		in[set(rel)] = true
 		info.WriteString("100644 " + f.Object + "\t" + set(rel) + "\x00")
 	}
@@ -163,55 +240,6 @@ func (g *Git) indexInfo(files []model.Entry, prefix string, set speller, noCase 
 		}
 	}
 	return info.Bytes(), nil
-}
-
-// caseAlike says whether git reads core.ignorecase as true in a run in dir.
-// Not set, git config exits 1 and prints nothing.
-func (g *Git) caseAlike(ctx context.Context, dir string, w work) (bool, error) {
-	out, err := g.run(ctx, dir, verbIgnoreCase(), input{hooks: w.hooks})
-	if ex, ok := errors.AsType[*gitrun.Exited](err); ok && ex.Code == 1 && len(ex.Stderr) == 0 {
-		return false, nil
-	}
-	if err != nil {
-		return false, g.answer("git config could not be read", err)
-	}
-	return string(out) != "false\n", nil
-}
-
-// isStandIn says whether r is one of the bytes that stand for a capital: the
-// control bytes but for tab, line feed and carriage return among them.
-func isStandIn(r rune) bool { return r >= 0x01 && r <= 0x08 || r >= 0x0e && r <= 0x1f }
-
-// caseless is s with each ASCII capital as its stand-in: A to H as 0x01 to
-// 0x08, I to Z as 0x0e to 0x1f, so their order holds and a range stays one.
-func caseless(s string) string {
-	b := []byte(s)
-	for i, c := range b {
-		switch {
-		case c >= 'A' && c <= 'H':
-			b[i] = c - 'A' + 0x01
-		case isCapital(c):
-			b[i] = c - 'I' + 0x0e
-		}
-	}
-	return string(b)
-}
-
-// caselessPatterns is patterns for paths written by caseless. It is false
-// where they hold a stand-in already, a named class, a range that holds
-// capitals and other bytes, or a tab, a vertical tab, a form feed or a
-// carriage return in brackets: a range from one would take the stand-ins in.
-func caselessPatterns(patterns []byte) ([]byte, bool) {
-	p := string(patterns)
-	if strings.ContainsFunc(p, isStandIn) || strings.Contains(p, "[:") || !rangesKeep(p) {
-		return nil, false
-	}
-	for line := range strings.SplitSeq(p, "\n") {
-		if sets, _ := brackets(line); slices.ContainsFunc(sets, func(set string) bool { return strings.ContainsAny(set, "\t\v\f\r") }) {
-			return nil, false
-		}
-	}
-	return []byte(caseless(p)), true
 }
 
 // lowerASCII is s with its ASCII capitals made small, the letters git folds.

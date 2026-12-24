@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"slices"
@@ -26,7 +27,15 @@ type patternHistory struct {
 	base  map[string]string
 	asked *int
 	fails bool
+	err   error
 }
+
+// nameNotTaken is a History's error for a path git did not take.
+type nameNotTaken struct{}
+
+func (nameNotTaken) Error() string { return "git did not take a path" }
+
+func (nameNotTaken) PathNotTaken() string { return "git~1" }
 
 func (h patternHistory) Files(context.Context, model.Root, string) ([]model.Entry, error) {
 	var out []model.Entry
@@ -47,6 +56,9 @@ func (h patternHistory) Blob(_ context.Context, _ model.Root, _, path string) ([
 func (h patternHistory) Excluded(_ context.Context, _ model.Root, folder string, patterns []byte, fold bool) ([]string, error) {
 	if h.asked != nil {
 		*h.asked++
+	}
+	if h.err != nil {
+		return nil, h.err
 	}
 	if h.fails {
 		return nil, errors.New("no answer")
@@ -319,15 +331,18 @@ func TestWhatIsNotKnownNamesItsOwnWayOut(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		files []string
+		err   error
 		way   string
 	}{
-		"a link":    {[]string{"link/.gitignore", "a.js"}, "put a plain file"},
-		"no answer": {[]string{".gitignore", "a.js"}, "as [A-Za-z] for [A-z]"},
+		"a link":    {[]string{"link/.gitignore", "a.js"}, nil, "put a plain file"},
+		"no answer": {[]string{".gitignore", "a.js"}, nil, "as [A-Za-z] for [A-z]"},
+		"a path git did not take": {[]string{".gitignore", "a.js"},
+			fmt.Errorf("asked: %w", nameNotTaken{}), "rename that file"},
 	} {
 		lines := &ignoreLines{}
 		lines.patterned(t.Context(), RepoAudit{
 			Counting: []Counting{{Tool: "scan", Patterns: patternFiles{Nested: []string{".gitignore"}}}},
-			History:  patternHistory{files: c.files, fails: true},
+			History:  patternHistory{files: c.files, fails: true, err: c.err},
 			Src:      fstest.MapFS{".gitignore": {Data: []byte("a.js\n")}},
 		}, "base", nil)
 		if len(lines.leftOut) != 1 {

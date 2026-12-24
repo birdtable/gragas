@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"path"
 	"slices"
@@ -253,6 +254,16 @@ func (p *patternRead) takenBack(file, text string) string {
 	return out.String()
 }
 
+// pathNotTaken is an excluder's error for a tracked file whose path git did
+// not take, so that no pattern was matched against it.
+type pathNotTaken interface {
+	error
+	PathNotTaken() string
+}
+
+// notTakenWhy begins what a hit holds as unread for a pathNotTaken.
+const notTakenWhy = "git on this system takes no such file name"
+
 // ask is the files patterns leave out from folder; where git does not say, it
 // notes that of file and answers none.
 func (p *patternRead) ask(ctx context.Context, folder, file, patterns string, fold bool) (map[string]bool, bool) {
@@ -261,6 +272,9 @@ func (p *patternRead) ask(ctx context.Context, folder, file, patterns string, fo
 		why := "git could not say what it leaves out"
 		if !fold {
 			why += " by exact case"
+		}
+		if e, ok := errors.AsType[pathNotTaken](err); ok {
+			why = fmt.Sprintf("%s as %q", notTakenWhy, e.PathNotTaken())
 		}
 		p.cannot(file, why)
 		return nil, false

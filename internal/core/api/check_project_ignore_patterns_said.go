@@ -55,6 +55,9 @@ func (s suppressions) patternSaid(h leftOutHit, id, over string) (said, way stri
 			way = "write a range or a class of the ignore file apart, as [A-Za-z] for [A-z] or for [[:alpha:]]; " +
 				"where a file and a folder differ by case alone, rename one"
 		}
+		if strings.HasPrefix(h.unread, notTakenWhy) {
+			way = "rename that file; the ignore file is not at fault"
+		}
 		return "what the ignore file leaves out is not known: " + h.unread + ", which no waiver clears", way
 	}
 	what, later := s.say(h.path), ""
