@@ -19,6 +19,9 @@
 # Out: the leg's record in the step summary, written once the archive is installed, however the leg
 # ends after it, and the approved digest in DIGEST_FILE, once the plugin is approved.
 set -euo pipefail
+# gragas refuses a source, a release or a tool below a folder its group or others can write, and a
+# runner's own umask may leave one so.
+umask 022
 
 fail() { echo "$1"; exit 1; }
 
@@ -105,6 +108,10 @@ export PATH
 commit=$(git rev-parse HEAD)
 digest='' code='' word='' plugin_version='' off=''
 record() {
+  # A red leg lists what the release and the project hold, so that one run says more.
+  if [ "$?" -ne 0 ]; then
+    find "$work/releases" "$work/project/.gragas" -maxdepth 6 2>/dev/null || true
+  fi
   {
     echo "### $RUNNER_OS $RUNNER_ARCH"
     echo
@@ -207,6 +214,10 @@ printf '%s\n' '{"attribution":"The Go authors","kind":"guide","locator":"https:/
 printf '%s\n' '{"description":"General","dimension_id":"concern","position":1,"tag_id":"go.general"}' >> tags.jsonl
 printf '%s\n' '{"related_tag_id":"go","relation":"implies","tag_id":"go.general"}' >> tag_relations.jsonl
 printf '%s\n' '{"id":"go.general.1","statement":"Run go vet.","strength":"must","status":"active","review_by":"2028-01-01","origin":"authored","tags":["go","go.general","language"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":"golangci-lint","target":"source","entry":"govet","severity":"error","rung":1,"run_point":"commit"}]}' > language/go/rules/general.jsonl
+# The plugin's manifest names settings.yml as a preset input, so the release needs the book to have
+# it. No linter in it: govet comes from the rule alone.
+mkdir -p presets/golangci-lint
+printf 'run:\n  tests: true\n' > presets/golangci-lint/settings.yml
 
 # plugin add, by path, in the book, whose release takes its preset from the plugin: the dry run
 # ends 6, then --apply.
