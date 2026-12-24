@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -171,7 +172,7 @@ func runShapes(ctx context.Context, environ, args []string, _, stderr io.Writer)
 		return exitUsage
 	}
 	if *check {
-		return shapesCheck(ctx, environ, shapesPush{dir: *dir, tools: *tools, not: not}, texts, stderr)
+		return shapesCheck(ctx, environ, shapesPush{dir: *dir, remote: *remote, tools: *tools, not: not}, texts, stderr)
 	}
 	if err := os.WriteFile(*outFile, shapesJSON(texts), 0o600); err != nil {
 		talk.Text(fmt.Sprintf("shapes: %v\n", err))
@@ -214,11 +215,31 @@ func shapesJSON(texts []shapesText) []byte {
 	return []byte(b.String())
 }
 
-// shapesPush is where a push is read: the repository, the folder of the pinned node and the rev-list lines that leave
-// out what is public already (shapesPublished).
+// shapesExceptions is the pinned copy of the recorded exceptions, from the repository's root: a file of one
+// repository at one sha256 whose added lines check.mjs does not read.
+const shapesExceptions = "gate/public-text/exceptions.json"
+
+// shapesGitHubURL takes the owner/name from a url of a GitHub repository, in the forms git pushes to.
+var shapesGitHubURL = regexp.MustCompile(`^(?:https://(?:[^/@]*@)?github\.com/|ssh://git@github\.com/|git@github\.com:)([\w.-]+/[\w.-]+?)(?:\.git)?/?$`)
+
+// shapesRepoName is the owner/name of the repository the remote is pushed to, or "" when its push url names none:
+// another host, a path, more than one url or no such remote. With no name no exception applies.
+func shapesRepoName(ctx context.Context, environ []string, dir, remote string) string {
+	url, err := shapesGit(ctx, environ, dir, "remote", "get-url", "--push", "--all", remote)
+	if err != nil {
+		return ""
+	}
+	if m := shapesGitHubURL.FindStringSubmatch(url); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// shapesPush is where a push is read: the repository, the remote it goes to, the folder of the pinned node and the
+// rev-list lines that leave out what is public already (shapesPublished).
 type shapesPush struct {
-	dir, tools string
-	not        []string
+	dir, remote, tools string
+	not                []string
 }
 
 // shapesCheck writes texts to a private temp file, runs the pinned node on gate/public-text/check.mjs in texts mode
@@ -486,6 +507,9 @@ type shapesRead struct {
 // automatic merge, so a merge reads what it changes from that, as the reader's remerge diff does, and none of the
 // merged branch's lines), the head holds the commit's tree and its author and committer. The reader's range is that one
 // commit, and its patch is the commit's own. The message is read in the texts run, and is empty here.
+//
+// The reader is also given the recorded exceptions and, as GITHUB_REPOSITORY, the name the push url holds, as CI
+// gives them; without a name or without the file it is given neither, and reads every line.
 func shapesPatches(ctx context.Context, environ []string, push shapesPush, read shapesRead, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	dir := push.dir
@@ -519,6 +543,13 @@ func shapesPatches(ctx context.Context, environ []string, push shapesPush, read 
 	if err := os.WriteFile(empty, nil, 0o600); err != nil {
 		return fail(err)
 	}
+	mode, named := []string{"--repo", "."}, []string(nil)
+	if name := shapesRepoName(ctx, environ, dir, push.remote); name != "" {
+		if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(shapesExceptions))); err == nil {
+			mode = append(mode, "--exceptions", shapesExceptions)
+			named = []string{"GITHUB_REPOSITORY=" + name}
+		}
+	}
 	code := exitDone
 	for sha := range strings.FieldsSeq(list) {
 		base, tip, err := shapesPatchPair(ctx, environ, store, dir, empty, sha)
@@ -526,8 +557,8 @@ func shapesPatches(ctx context.Context, environ []string, push shapesPush, read 
 			return fail(err)
 		}
 		env := append(slices.Clone(read.env), store...)
-		env = append(env, "BASE_SHA="+base, "HEAD_SHA="+tip)
-		if c := shapesReader(ctx, read.node, dir, env, stderr, "--repo", "."); c > code {
+		env = append(append(env, named...), "BASE_SHA="+base, "HEAD_SHA="+tip)
+		if c := shapesReader(ctx, read.node, dir, env, stderr, mode...); c > code {
 			code = c
 		}
 	}
