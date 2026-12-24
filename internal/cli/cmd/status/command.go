@@ -47,7 +47,9 @@ func New(s kit.Session) *cobra.Command {
 		Short: "Say what applies to this project and which versions are in play",
 		Long: `Says what applies to the project the working folder is
 in: the rulebook and release its pin names, the rules of
-its parts and kinds by standing, with their marks, each
+its parts and kinds that a tool holds, holds in part, or
+leaves to a reader, and those nothing holds, as the last
+whole gragas check found them, each
 tool of the release's tested set beside the version this
 machine last found, and the last fetch. It warns of an
 archived rulebook, a withdrawn release, a gragas below
@@ -127,7 +129,7 @@ func summary(p model.ProjectStatus) string {
 }
 
 // lead is the listing above the closing word: the warnings first, then the
-// project, its rules by standing, its tools, and what was not checked.
+// project, how far its rules are held, its tools, and what was not checked.
 func lead(p model.ProjectStatus) []model.Block {
 	var out []model.Block
 	if len(p.Warnings) > 0 {
@@ -145,16 +147,7 @@ func lead(p model.ProjectStatus) []model.Block {
 		"kinds: " + words(p.Kinds),
 		"last fetch: " + toldOf(p.LastFetch),
 	}})
-	if len(p.Groups) == 0 {
-		out = append(out, model.Heading{Text: "Rules"}, model.Note{Text: "No rule of the rulebook applies to these parts and kinds."})
-	}
-	for _, g := range p.Groups {
-		t := model.Table{Columns: []model.Column{{Title: "rule", Priority: 9}, {Title: "marks", Priority: 3}, {Title: "what it says", Priority: 5}}}
-		for _, r := range g.Rules {
-			t.Rows = append(t.Rows, []string{string(r.ID), marks(r.Marks), r.Statement})
-		}
-		out = append(out, model.Heading{Text: fmt.Sprintf("%s (%d)", g.Standing, len(g.Rules))}, t)
-	}
+	out = append(out, held(p)...)
 	out = append(out, kit.HeldBlocks(p.ProjectChecks)...)
 	if len(p.Tools) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "tool", Priority: 9}, {Title: "tested", Priority: 5}, {Title: "found here", Priority: 7}}}
@@ -167,6 +160,35 @@ func lead(p model.ProjectStatus) []model.Block {
 		out = append(out, model.Heading{Text: "Not checked"}, model.List{Items: append([]string{}, p.NotChecked...)})
 	}
 	return out
+}
+
+// held is how many of the rules that apply are held, and the open ones: what
+// the last whole check found, or why there is no count.
+func held(p model.ProjectStatus) []model.Block {
+	out := []model.Block{model.Heading{Text: "Rules"}}
+	switch {
+	case len(p.Groups) == 0:
+		return append(out, model.Note{Text: "No rule of the rulebook applies to these parts and kinds."})
+	case p.Holds == nil:
+		return nil
+	case p.Holds.Counts == nil:
+		return append(out, model.Note{Text: "How many rules hold is " + p.Holds.Reason + ". Run gragas check."})
+	}
+	n := p.Holds.Counts
+	out = append(out, model.List{Items: []string{
+		fmt.Sprintf("held by a tool: %d", n.Held),
+		fmt.Sprintf("held in part: %d", n.Half),
+		fmt.Sprintf("a reader judges: %d", n.Reader),
+		fmt.Sprintf("open: %d", len(n.Open)),
+	}})
+	if len(n.Open) == 0 {
+		return out
+	}
+	t := model.Table{Columns: []model.Column{{Title: "open rule", Priority: 9}, {Title: "why", Priority: 7}}}
+	for _, o := range n.Open {
+		t.Rows = append(t.Rows, []string{string(o.Rule), o.Why})
+	}
+	return append(out, t)
 }
 
 // toldOf is a value, or "none" and why.
@@ -187,15 +209,6 @@ func found(r model.StatusTool) string {
 		return *r.Found.Value + ", not in the tested set"
 	}
 	return *r.Found.Value
-}
-
-// marks are a rule's marks as words, "none" for none.
-func marks(m []model.Mark) string {
-	w := make([]string, len(m))
-	for i, k := range m {
-		w[i] = string(k)
-	}
-	return words(w)
 }
 
 // words joins w with commas, "none" for none.

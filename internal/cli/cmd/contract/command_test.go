@@ -154,7 +154,7 @@ func TestTheRowIsOneThatTheRegistryTakes(t *testing.T) {
 // findings, or a bad kind as a failure.
 func TestValidateEndsOnTheWordTheCheckGives(t *testing.T) {
 	t.Parallel()
-	kinds := []string{"bundle", "report"}
+	kinds := []string{"bundle", "changelog"}
 	for _, tc := range []struct {
 		name  string
 		check model.ContractCheck
@@ -164,7 +164,7 @@ func TestValidateEndsOnTheWordTheCheckGives(t *testing.T) {
 		{"valid", model.ContractCheck{Kind: "bundle", Contract: "1.0"}, model.Done, []string{"bundle", "0 findings"}},
 		{"findings", model.ContractCheck{Kind: "bundle", Contract: "1.0", Findings: []model.Finding{{Entity: "rules[0]", Msg: "bad"}}}, model.Findings, []string{"1 finding"}},
 		{"unknown kind", model.ContractCheck{Usage: `"x" is not a kind of document`, Known: kinds}, model.Usage, []string{"kinds are listed above"}},
-		{"newer major", model.ContractCheck{Kind: "report", NotReady: &model.ContractNotReady{Found: "2.0", Reads: "1.0"}}, model.NotReady, []string{"2.0", "1.0"}},
+		{"newer major", model.ContractCheck{Kind: "changelog", NotReady: &model.ContractNotReady{Found: "2.0", Reads: "1.0"}}, model.NotReady, []string{"2.0", "1.0"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

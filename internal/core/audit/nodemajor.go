@@ -122,7 +122,7 @@ func CheckNodeMajor(rules RepoRules, files []NodeFile) ([]Finding, []NotChecked)
 	}
 	if len(r.said) < 2 {
 		rows = append(rows, Unjudged(KeyNodeMajor, fmt.Sprintf(
-			"fewer than two declarations of a Node version were read (%d), so no two were compared; a host's deploy settings are not read", len(r.said))))
+			"%s (%d), so no two were compared; a host's deploy settings are not read", fewNode, len(r.said))))
 	}
 	return sorted(out), rows
 }

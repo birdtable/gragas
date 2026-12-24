@@ -563,14 +563,12 @@ rules:
     check: explorer/test/web-rules.test.ts
   - id: web.structure.11
     status: active
-    # Held: the here view, which alone reads a report, is drawn over the two
-    # fixture reports recording its reads, and a read that the list
-    # (contract/consumers/explorer.json) does not name is red; a listed field
-    # is in the schema (contract/test/fields.test.ts). The rows are typed by a
-    # schema generated from the queries, so a renamed column does not compile.
-    # Not held: a read behind an interaction or of a field neither fixture
-    # carries, and a list of the rows' fields each view reads.
-    check: explorer/packages/standalone/test/here-reads.test.tsx
+    # Held: a listed field is in the schema (contract/test/fields.test.ts).
+    # The rows are typed by a schema generated from the queries, so a renamed
+    # column does not compile.
+    # Not held: a read that the list (contract/consumers/explorer.json) does
+    # not name, and a list of the rows' fields each view reads.
+    check: explorer/packages/contract/test/fields.test.ts
   - id: web.structure.12
     status: proposed
     not-this-product: "no new site is started from the explorer"
@@ -637,8 +635,7 @@ rules:
     task: on the private tracker
   - id: web.testing.14
     status: proposed
-    # core/views/canary.test.tsx and here-states.test.tsx hold the same of the
-    # views' and the here page's stories.
+    # core/views/canary.test.tsx holds the same of the views' stories.
     check: explorer/packages/core/parts/canary.test.tsx
   - id: web.testing.15
     status: active

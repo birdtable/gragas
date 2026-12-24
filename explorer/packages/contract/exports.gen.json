@@ -210,6 +210,60 @@
     "summary": "The proof grid, binding by tool version (document, spec S57)"
   },
   {
+    "name": "HoldsDocument",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": "How far a project holds its rules (document)"
+  },
+  {
+    "name": "HoldsDocumentPin",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "HoldsDocumentMadeOver",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "HoldsDocumentHoldsOpen",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "HoldsDocumentHolds",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "HoldsDocumentPlaces",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "HoldsDocumentUnjudgedAs",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "HoldsDocumentUnjudged",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
+    "name": "HoldsDocumentWaivers",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "PlanDocument",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
@@ -253,126 +307,6 @@
   },
   {
     "name": "RenderingManifestDocumentRenderings",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocument",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": "The project report (document, spec 16.8): carries no project name, path, remote or author"
-  },
-  {
-    "name": "ReportDocumentPin",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentSectionsPerRuleObservation",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentSectionsPerRuleProvenance",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentSectionsPerRule",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentSections",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentDriftKind",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentDrift",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentMismatchesWhat",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentMismatches",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentRenderingsState",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentRenderings",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentProjectChecksState",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentProjectChecks",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentWiring",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentTrustSignature",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentTrustReleaseState",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentTrust",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentLastChangeKind",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "ReportDocumentLastChange",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
     "summary": ""
@@ -472,12 +406,6 @@
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
     "summary": ""
-  },
-  {
-    "name": "Baseline",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": "Baseline as a report counts it (entity, spec 16.7)"
   },
   {
     "name": "Binding",
@@ -949,18 +877,6 @@
   },
   {
     "name": "UpstreamSetSets",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": ""
-  },
-  {
-    "name": "Waiver",
-    "kind": "const",
-    "signature": "zod schema; z.infer of it is the type of the same name",
-    "summary": "Waiver as a report counts it (entity, spec 16.6): never the path"
-  },
-  {
-    "name": "WaiverKind",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",
     "summary": ""

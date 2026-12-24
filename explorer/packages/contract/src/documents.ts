@@ -1,13 +1,11 @@
-// The five documents the contract defines, by the name the field list and the
-// fixtures use for them.
+// A key here for each of the contract's document kinds, four in all: the name
+// that both the field list and the fixtures know it by.
 import { ChangelogDocument } from "./document-changelog.gen.js";
 import { PlanDocument } from "./document-plan.gen.js";
 import { ProposalDocument } from "./document-proposal.gen.js";
-import { ReportDocument } from "./document-report.gen.js";
 import { SarifDocument } from "./document-sarif.gen.js";
 
 export const documents = {
-  report: ReportDocument,
   changelog: ChangelogDocument,
   sarif: SarifDocument,
   plan: PlanDocument,
@@ -17,7 +15,6 @@ export const documents = {
 export type DocumentName = keyof typeof documents;
 
 export const documentNames = [
-  "report",
   "changelog",
   "sarif",
   "plan",

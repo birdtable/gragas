@@ -7,10 +7,8 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/digest"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 )
 
 // digestList is the list of its files that a release of the old layout held:
@@ -35,28 +33,22 @@ func TestAnEditOfACachedReleaseIsNeverRead(t *testing.T) {
 	t.Parallel()
 	const edited = "edited in the cache"
 	const listPath, rulePath = "release/digests.txt", "language/go/rules/errors.yaml"
-	doc := fixtureBundleDoc(t)
+	doc := releasedBook(t)
 	parentless(&doc)
-	data, err := contract.Encode(contract.Bundle, doc)
-	if err != nil {
-		t.Fatalf("Encode the bundle: %v", err)
-	}
-	published := map[string]string{format.RulebookFile: releaseJSON(string(data)), rulePath: goRules(rule("go.errors.1", "active", "lint-a", "k"))}
+	data := bookText(t, doc)
+	published := map[string]string{format.RulebookFile: releaseJSON(data), rulePath: goRules(rule("go.errors.1", "active", "lint-a", "k"))}
 	changed := doc
 	changed.Rules = slices.Clone(doc.Rules)
-	changed.Rules[0].Statement = mc.Text(edited)
-	editedBundle, err := contract.Encode(contract.Bundle, changed)
-	if err != nil {
-		t.Fatalf("Encode the edited bundle: %v", err)
-	}
+	changed.Rules[0].Statement = edited
+	editedBundle := bookText(t, changed)
 	for _, c := range []struct {
 		name, file, body string
 		listed           bool
 	}{
 		{name: "a rule file", file: rulePath, body: goRules(rule("go.errors.1", "active", "lint-a", edited))},
 		{name: "a rule file and the list", file: rulePath, body: goRules(rule("go.errors.1", "active", "lint-a", edited)), listed: true},
-		{name: "the bundle", file: format.RulebookFile, body: releaseJSON(string(editedBundle))},
-		{name: "the bundle and the list", file: format.RulebookFile, body: releaseJSON(string(editedBundle)), listed: true},
+		{name: "the bundle", file: format.RulebookFile, body: releaseJSON(editedBundle)},
+		{name: "the bundle and the list", file: format.RulebookFile, body: releaseJSON(editedBundle), listed: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

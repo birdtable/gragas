@@ -370,8 +370,8 @@ func reasonText(r model.Rule) string {
 
 // sameScope says whether two rules apply where they did: the scope and the
 // exemptions, an absent list being an empty one. An exemption that holds both
-// paths and kinds means a path and a kind together, and a bundle lists each on
-// its own, which reads back as either. So two lists written differently, while
+// paths and kinds means a path and a kind together, and a rulebook's tables
+// take one of the two to an exemption. So two lists written differently, while
 // either holds such an exemption, are not the same scope: the release may have
 // widened it, and the diff fails closed.
 func sameScope(a, b model.Rule) bool {
@@ -408,9 +408,8 @@ func together(es []model.Exemption) bool {
 }
 
 // exempted are the paths and the kinds a rule is exempt from, each in the order
-// the rule lists them, whichever exemption lists it: a bundle lists each path
-// and each kind on an exemption of its own, so how a book groups them is not
-// what a release changed.
+// the rule lists them, whichever exemption lists it: how they are grouped into
+// exemptions is not what a release changed.
 func exempted(r model.Rule) (paths, kinds []string) {
 	for _, e := range r.Exemptions {
 		paths = append(paths, e.Paths...)

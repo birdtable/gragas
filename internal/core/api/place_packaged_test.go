@@ -67,7 +67,7 @@ func TestRulesAreReadFromThePackageWhereItIsInstalled(t *testing.T) {
 			if c.packaged {
 				want = inPackage + "/standin.yml"
 			}
-			lines, err := settingLines("standin", out.settings["standin"], plainWords, out.packaged)
+			lines, err := settingLines("standin", out.settings["standin"], nil, plainWords, wired{}, out.packaged)
 			if err != nil {
 				t.Fatal(err)
 			}

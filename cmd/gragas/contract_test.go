@@ -22,7 +22,7 @@ const minimalDocs = "../../internal/core/contract/testdata"
 
 // TestEveryMinimalContractDocumentPassesItsRealSchema: the golden bytes core/
 // contract's Encode is held to are documents the real schema of contract 1.0
-// takes, and the schema refuses the inputs ReadBundle's steps plant.
+// takes, and the schema refuses the inputs a reading's steps plant.
 func TestEveryMinimalContractDocumentPassesItsRealSchema(t *testing.T) {
 	t.Parallel()
 	s := jsonschema.Embedded(assets.New(), "contract/schema")
@@ -34,7 +34,7 @@ func TestEveryMinimalContractDocumentPassesItsRealSchema(t *testing.T) {
 		}
 		return b
 	}
-	for _, kind := range []string{"bundle", "report", "changelog", "sarif", "plan", "proposal"} {
+	for _, kind := range []string{"changelog", "sarif", "plan", "proposal"} {
 		got, err := s.Check("v3/document-"+kind+".schema.json", read(kind), nil)
 		if err != nil || len(got) != 0 {
 			t.Errorf("Check(minimal %s) = %v, %v, want none", kind, got, err)
@@ -45,22 +45,21 @@ func TestEveryMinimalContractDocumentPassesItsRealSchema(t *testing.T) {
 	if got, err := s.Check("v3/document-sarif.schema.json", read("findings.sarif"), nil); err != nil || len(got) != 0 {
 		t.Errorf("Check(EncodeFindings' golden) = %v, %v, want none", got, err)
 	}
-	bundle := read("bundle")
+	changelog := read("changelog")
 	planted := map[string][]byte{
-		"a bundle with no fields but its contract": []byte(`{"contract": "3.0"}`),
-		"a key that differs only in case":          bytes.Replace(bundle, []byte(`"released": false,`), []byte(`"released": false, "Rules": [],`), 1),
-		"an unknown field":                         bytes.Replace(bundle, []byte(`"released": false,`), []byte(`"released": false, "trusted": true,`), 1),
-		// ReadBundle's drift check passes a lone empty key that differs from
-		// an omitempty field's name only in case; the schema refuses it.
-		"a lone empty case variant of exclusions": bytes.Replace(bundle, []byte(`"released": false,`), []byte(`"released": false, "Exclusions": [],`), 1),
-		"a lone null case variant of conflicts":   bytes.Replace(bundle, []byte(`"released": false,`), []byte(`"released": false, "Conflicts": null,`), 1),
-		"a lone empty case variant of presets":    bytes.Replace(bundle, []byte(`"released": false,`), []byte(`"released": false, "PRESETS": [],`), 1),
+		"a changelog with no fields but its contract": []byte(`{"contract": "3.0"}`),
+		"a key that differs only in case":             bytes.Replace(changelog, []byte(`"releases": [],`), []byte(`"releases": [], "Releases": [{}],`), 1),
+		"an unknown field":                            bytes.Replace(changelog, []byte(`"releases": [],`), []byte(`"releases": [], "trusted": true,`), 1),
+		// the reading's drift check passes a lone empty key that differs from
+		// a field's name only in case; the schema refuses it.
+		"a lone empty case variant of releases": bytes.Replace(changelog, []byte(`"releases": [],`), []byte(`"releases": [], "Releases": [],`), 1),
+		"a lone null case variant of releases":  bytes.Replace(changelog, []byte(`"releases": [],`), []byte(`"releases": [], "RELEASES": null,`), 1),
 	}
 	for name, doc := range planted {
-		if bytes.Equal(doc, bundle) {
-			t.Fatalf("%s: the plant did not change the bundle", name)
+		if bytes.Equal(doc, changelog) {
+			t.Fatalf("%s: the plant did not change the changelog", name)
 		}
-		if got, err := s.Check("v3/document-bundle.schema.json", doc, nil); err != nil || len(got) == 0 {
+		if got, err := s.Check("v3/document-changelog.schema.json", doc, nil); err != nil || len(got) == 0 {
 			t.Errorf("Check(%s) = %v, %v, want problems", name, got, err)
 		}
 	}

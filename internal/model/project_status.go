@@ -23,6 +23,9 @@ type ProjectStatus struct {
 	// standing that has a rule, in the order of Standings. A retired rule
 	// applies to nothing and is in none.
 	Groups []StatusGroup `json:"standings"`
+	// Holds is how far the project holds those rules, as the last whole check
+	// found it.
+	Holds *StatusHolds `json:"holds,omitzero"`
 	// Tools are the tools of the tested set and those the state file records,
 	// by name.
 	Tools []StatusTool `json:"tools"`
@@ -47,6 +50,28 @@ type StatusLeft struct {
 	NoPluginMust   int `json:"no_plugin_must,omitempty"`
 	OtherParts     int `json:"other_parts,omitempty"`
 	OtherPartsMust int `json:"other_parts_must,omitempty"`
+}
+
+// StatusHolds is the four counts of the last whole check, or why there are
+// none. Exactly one of the two is set.
+type StatusHolds struct {
+	Counts *HoldsCounts `json:"counts,omitzero"`
+	Reason string       `json:"reason,omitzero"`
+}
+
+// HoldsCounts add up to the rules that apply: those a tool holds, holds in
+// part, a reader judges, and those nothing holds, each with why.
+type HoldsCounts struct {
+	Held   int          `json:"held"`
+	Half   int          `json:"half"`
+	Reader int          `json:"reader"`
+	Open   []StatusOpen `json:"open"`
+}
+
+// StatusOpen is a rule nothing holds, with why.
+type StatusOpen struct {
+	Rule RuleID `json:"rule"`
+	Why  string `json:"why"`
 }
 
 // StatusGroup is the applying rules of one standing.
@@ -82,6 +107,9 @@ const (
 	WarnWithdrawn    StatusWarningKind = "withdrawn"
 	WarnEngine       StatusWarningKind = "engine"
 	WarnLockMismatch StatusWarningKind = "lock"
+	// WarnPublisher is a check of the release by a publisher the pin does not
+	// name.
+	WarnPublisher StatusWarningKind = "publisher"
 )
 
 // StatusWarning is one warning, in a sentence.

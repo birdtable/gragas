@@ -1,6 +1,7 @@
 package audit_test
 
 import (
+	"fmt"
 	"io/fs"
 	"slices"
 	"strings"
@@ -364,5 +365,33 @@ func TestASentenceThatQuotesARunnerTurnsNothingOff(t *testing.T) {
 		if _, why := row(line); why != want {
 			t.Errorf("%s: rows %q", name, why)
 		}
+	}
+}
+
+// TestAScriptsGlobTakesTheLengthBoundOfAFileSet: a glob of 200 bytes is
+// followed, and one of 201 is said as not followed. Risk: a longer one is
+// passed over without a word.
+func TestAScriptsGlobTakesTheLengthBoundOfAFileSet(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		length int
+		row    string
+	}{
+		"at the bound":   {200, ""},
+		"over the bound": {201, "names a glob of more than 200 bytes, which is not followed"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			file := "gate/" + strings.Repeat("a", c.length-len("gate/*"))
+			found, rows := audit.CheckScripts(audit.RepoRules{}, audit.ScriptInput{
+				Folders: []string{"gate"}, Src: fstest.MapFS{}, TaskFiles: []string{"Taskfile.yml"},
+				Tracked: []string{".githooks/pre-commit", file + ".sh"}, Hooks: []string{".githooks/pre-commit"},
+				Read: func(string) (string, error) { return "run " + file + "*\n", nil },
+			})
+			said := fmt.Sprint(rows)
+			if len(found) != 0 || (c.row == "") != (len(rows) == 0) || !strings.Contains(said, c.row) {
+				t.Errorf("found %v, rows %v, want the row %q", found, rows, c.row)
+			}
+		})
 	}
 }

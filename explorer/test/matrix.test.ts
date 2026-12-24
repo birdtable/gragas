@@ -47,7 +47,6 @@ const files: Readonly<Record<keyof Matrix["sweeps"], string>> = {
   "focus-sweep": "packages/standalone/test/focus-sweep.test.tsx",
   stories: "packages/core/views/stories.test.tsx",
   narrow: "packages/core/views/narrow.test.tsx",
-  "here-states": "packages/standalone/test/here-states.test.tsx",
 };
 
 function screenFaults(
@@ -96,9 +95,7 @@ function sizeFaults(file: string, text: string): string[] {
 describe("the matrix", () => {
   it("has every screen and every state's story, and no other", () => {
     expect(screenFaults(matrix.screens, stories)).toEqual([]);
-    expect(Object.keys(matrix.screens).sort()).toEqual(
-      [...viewIds, "here"].sort(),
-    );
+    expect(Object.keys(matrix.screens).sort()).toEqual([...viewIds].sort());
   });
 
   it("is where every sweep's sizes are from", () => {

@@ -3,8 +3,8 @@
 // the explorer as a host would. The host receives a ready message and height
 // messages from the frame only, the frame grows to fit, focus and title follow
 // a route change inside it, the eleven rulebook views open in embed mode with
-// no chrome, and #/here says it is not in this packaging. A test server stands
-// in for the host's; the engine serves nothing.
+// no chrome. A test server stands in for the host's; the engine serves
+// nothing.
 import { readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -287,15 +287,6 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
       await o.frame.locator('main [data-part="error-frame"]').count(),
     ).toBe(0);
     expect(await o.frame.locator("[data-shell][data-embed]").count()).toBe(1);
-    expect(o.problems).toEqual([]);
-    await o.page.close();
-  });
-
-  test("#/here says the view is not in this packaging", async () => {
-    const o = await open("/here");
-    const view = o.frame.locator('[data-view="here"][data-absent="packaging"]');
-    expect(await view.count()).toBe(1);
-    expect(await view.textContent()).toContain("not in this packaging");
     expect(o.problems).toEqual([]);
     await o.page.close();
   });

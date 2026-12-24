@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -20,8 +21,8 @@ const (
 // words the check must never say.
 func wired() map[string]string {
 	return map[string]string{
-		wiredPreCommit: "export TOKEN=s3cret-in-hook\ngragas check\n",
-		wiredPrePush:   "gragas check",
+		wiredPreCommit: "export TOKEN=s3cret-in-hook\nset -e\ngragas check\n",
+		wiredPrePush:   "set -e\ngragas check",
 		wiredCI:        ciFile("      - run: " + wiredCILine + "\n"),
 	}
 }
@@ -73,7 +74,8 @@ func TestCheckSaysWhichHookAndCILinesAreMissing(t *testing.T) {
 		{"the pre-commit line taken out", func(f map[string]string) { f[wiredPreCommit] = "true\n" }, []string{"the pre-commit hook"}, ""},
 		{"the line only in a comment", func(f map[string]string) { f[wiredPrePush] = "  # gragas check\n" }, []string{"the pre-push hook"}, ""},
 		{"the CI line taken out", func(f map[string]string) { f[wiredCI] = ciFile("      - run: true\n") }, []string{"the CI line"}, ""},
-		{"no file at all", func(f map[string]string) { clear(f) }, []string{"the pre-commit hook", "the pre-push hook", "the CI line"}, ""},
+		// git's own hooks are no part of the repository, so no hook is missed there
+		{"no file at all", func(f map[string]string) { clear(f) }, []string{"the CI line"}, ""},
 		{"a hook manager holds both", func(f map[string]string) {
 			delete(f, wiredPreCommit)
 			delete(f, wiredPrePush)
@@ -95,6 +97,13 @@ func TestCheckSaysWhichHookAndCILinesAreMissing(t *testing.T) {
 		got := wiringOf(t, files)
 		var missing []string
 		for _, f := range ofKind(got, model.GateWiringMissing) {
+			// a tracked script is held to set -e too, which is said and fails nothing
+			if strings.HasSuffix(f.Fix, ": set -e") {
+				if f.Fails() {
+					t.Errorf("%s: a missing set -e fails: %+v", c.name, f)
+				}
+				continue
+			}
 			missing = append(missing, f.Entity)
 			line := wiredCILine
 			// the CI line of a CI gragas reads alone fails the check
@@ -143,5 +152,34 @@ func TestCheckReadsTheWiringBelowTheFolderOfThePinToo(t *testing.T) {
 	}
 	if f := ofKind(got, model.GateWiringMissing); len(f) != 0 {
 		t.Errorf("wiring-missing %+v of files below the pin's folder", f)
+	}
+}
+
+// TestCheckListsASetEATrackedHookLacksAndFailsNothing: a tracked pre-push hook
+// with no set -e gets a row that asks for it, and the row fails no run.
+func TestCheckListsASetEATrackedHookLacksAndFailsNothing(t *testing.T) {
+	t.Parallel()
+	files := wired()
+	files[wiredPrePush] = "gragas check\n"
+	missing := ofKind(wiringOf(t, files), model.GateWiringMissing)
+	if len(missing) != 1 || !strings.HasSuffix(missing[0].Fix, ": set -e") || missing[0].Fails() {
+		t.Errorf("one row asks set -e of the hook and fails nothing: %+v", missing)
+	}
+}
+
+// TestCheckSaysThatAHookLineFoundNowhereWasNotLookedFor: a hook whose line is
+// in no file of the repository, and whose own place is git's, has a row that
+// says so, one for each hook.
+// Risk: the hooks pass in silence in a project that keeps none in its files.
+func TestCheckSaysThatAHookLineFoundNowhereWasNotLookedFor(t *testing.T) {
+	t.Parallel()
+	files := wired()
+	clear(files)
+	rows := wiringOf(t, files).NotChecked
+	for _, hook := range []string{"pre-commit", "pre-push"} {
+		want := "the line of the " + hook + " hook was not looked for: git's own hook is not in the repository"
+		if !slices.ContainsFunc(rows, func(r model.NotChecked) bool { return r.Msg == want }) {
+			t.Errorf("no row says %q: %+v", want, rows)
+		}
 	}
 }

@@ -8,6 +8,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -19,7 +20,12 @@ import (
 // released, never a project that uses a finished one.
 func TestAProjectOnAReleaseIsNeverRefusedForItsCheckersRows(t *testing.T) {
 	t.Parallel()
-	const row = `{"name":"house","tool":"golangci-lint","publisher":"nobody","licence":"MIT"}` + "\n"
+	const code = "package house\n"
+	sum, err := release.CodeDigest([]model.File{{Path: "check.go", Data: []byte(code)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := `{"name":"house","tool":"golangci-lint","publisher":"nobody","licence":"MIT","digest":"` + sum + `"}` + "\n"
 	refused := []string{"it has no tests", "checker publishers", "second reviewer"}
 	unsaid := func(when string, got any) {
 		t.Helper()
@@ -35,36 +41,38 @@ func TestAProjectOnAReleaseIsNeverRefusedForItsCheckersRows(t *testing.T) {
 	}
 
 	// init, which fetches the release
-	w, root, f := projectInitWorldOf(t, map[string]string{format.RulebookFile: releaseJSON(followed(t)), "checkers.jsonl": row}, "")
+	w, root, f := projectInitWorldOf(t, map[string]string{format.RulebookFile: releaseJSON(followed(t)), "checkers.jsonl": row, "checkers/house/check.go": code}, "")
+	// a check by a publisher the project has not said yes to is refused
+	f.Publishers = []string{"nobody"}
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.Done {
-		t.Fatalf("init = %+v; want it done", out)
+		t.Fatalf("init = %+v; want it done: %+v", out, out.Refusal)
 	}
 
 	// check
 	files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
 	pw, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
-	pw.SeedSchemas("v3/document-bundle.schema.json")
 	pw.SeedAssets(realContractSchemas(t))
 	pw.Seed(releasesCache, nil)
 	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: pw.Ports().Schema}
 	bundle := boundBundle(t, "1.1.0", "k")
 	tree := releaseBook(testedAt("0.1.0"), "k")
 	tree[format.RulebookFile], tree["checkers.jsonl"] = bundle, row
-	readDocs(pw.World)
+	tree["checkers/house/check.go"] = code
+	readStandIns(pw.World)
 	pw.SeedRelease(bookFrom, "v1.1.0", tree)
 	copied, err := releasedRoot(t.Context(), pw.Ports().Medium, bookFrom, "v1.1.0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	sum, err := pw.Ports().Remote.Sum(t.Context(), copied)
+	treeSum, err := pw.Ports().Remote.Sum(t.Context(), copied)
 	if err != nil {
 		t.Fatal(err)
 	}
-	files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
+	files[".gragas/pin.json"] = `{"content_hash":"` + treeSum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
 	const locked = "1111111111111111111111111111111111111111"
-	pw.SeedTag(bookFrom, "v1.1.0", "2222222222222222222222222222222222222222", "release example 1.1.0\n\nfingerprint: "+sum+"\n")
-	files[".gragas/lock.json"] = lockJSON("example", "1.1.0", digest.Prefixed([]byte(bundle)), locked, sum)
+	pw.SeedTag(bookFrom, "v1.1.0", "2222222222222222222222222222222222222222", "release example 1.1.0\n\nfingerprint: "+treeSum+"\n")
+	files[".gragas/lock.json"] = lockJSON("example", "1.1.0", digest.Prefixed([]byte(bundle)), locked, treeSum)
 	pw.Seed(string(l.Root), files)
 	got, err := coreapi.CheckProjectAt(t.Context(), pw.Ports(), string(l.Root), ".gragas/pin.json", a)
 	if err != nil {

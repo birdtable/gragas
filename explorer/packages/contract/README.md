@@ -7,13 +7,13 @@ the engine's own Go types are generated from.
 ```ts
 import { documents, parse } from "@gragas/contract";
 
-const result = parse(documents.report, await response.json());
+const result = parse(documents.changelog, await response.json());
 if (result.status === "ok") use(result.value);
 ```
 
 `parse` never throws on a document. It returns `ok` with the value, `not-ready`
 with the document's version and this package's, or `error` with the problems
-found. `documents` holds the schemas of the report, changelog, SARIF, plan and
+found. `documents` holds the schemas of the changelog, SARIF, plan and
 proposal. The package is an ES module, and importing it only defines
 these.
 

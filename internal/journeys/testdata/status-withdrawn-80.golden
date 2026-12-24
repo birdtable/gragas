@@ -13,9 +13,9 @@ Project
   kinds: none
   last fetch: 2026-12-01
 
-planned (1)
-rule         marks     what it says
-go.errors.1  unproven  Hold the gate task.
+Rules
+How many rules hold is not compared: no gragas check has written it here. Run
+gragas check.
 
 Not checked
   archived: not checked on this machine: no later release of the rulebook is

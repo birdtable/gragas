@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -29,9 +30,15 @@ func projectInitWorld(t *testing.T, bundle string) (*porttest.World, model.Root,
 // std for a project to follow.
 func followed(t *testing.T) string {
 	t.Helper()
-	return strings.Replace(standIn(t), `"layers": [],
-    "parts": []`, `"layers": [{"slug": "base", "name": "Base", "order": 1}],
-    "parts": [{"slug": "base", "name": "Base", "layer": "base", "order": 1}, {"slug": "std", "name": "Standard", "layer": "base", "order": 2}]`, 1)
+	return bookText(t, followedBook(t))
+}
+
+// followedBook is followed before it is written.
+func followedBook(t *testing.T) model.Book {
+	t.Helper()
+	book := standInBook(t)
+	book.Structure.Layers = []model.Layer{{Slug: "base", Name: "Base", Parts: []model.Part{{Slug: "base", Name: "Base"}, {Slug: "std", Name: "Standard"}}}}
+	return book
 }
 
 // projectInitWorldOf is projectInitWorld over the release tree given, whose
@@ -40,8 +47,8 @@ func followed(t *testing.T) string {
 func projectInitWorldOf(t *testing.T, tree map[string]string, commit string) (*porttest.World, model.Root, coreapi.ProjectInit) {
 	t.Helper()
 	w := porttest.NewWorld(t)
-	w.SeedSchemas("v3/document-bundle.schema.json", "v3/history.schema.json")
-	readDocs(w)
+	w.SeedSchemas("v3/history.schema.json")
+	readStandIns(w)
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC))
 	w.Seed(releasesCache, nil)
@@ -59,7 +66,9 @@ func newProjectInit(t *testing.T, w *porttest.World, root model.Root, f coreapi.
 	t.Helper()
 	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: fetch}
 	l := coreapi.Lines{Command: "gragas init --kind project", Applies: "gragas init --kind project --apply", Who: "gragas init"}
-	c, err := coreapi.InitProject(w.Ports(), root, f, l, "run-1", "v0.0.0-test")
+	// a run id names one run: a second command of one project takes the next
+	runs, _ := w.Ports().FileJournal.Runs(root)
+	c, err := coreapi.InitProject(w.Ports(), root, f, l, "run-"+strconv.Itoa(len(runs)+1), "v0.0.0-test")
 	if err != nil {
 		t.Fatalf("InitProject: %v", err)
 	}

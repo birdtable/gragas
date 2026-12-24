@@ -1,0 +1,3 @@
+kind: Added
+body: "A project says yes to the publishers of a release's checks. `gragas init` and `gragas upgrade` name each check by a publisher the pin doesn't name, with its digest and the line that says yes, `--publisher <name>`, and write nothing without it; the yes is kept in the pin's `publishers`, and each check with its digest in the history. `gragas init --publisher <name>` alone gives it in a project that is set up. `gragas check` ends on findings for a check by a publisher the pin doesn't name, and for a release whose checks it could not hold to the pin, always, and `gragas status` warns of it. Consumer action: none."
+time: 2026-12-24T00:05:00.000000000Z

@@ -9,6 +9,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -38,6 +39,23 @@ func pinnedByHand(t *testing.T, tree, files map[string]string) (*porttest.World,
 	return w, w.Seed("proj", files), f
 }
 
+// namedViews is what a pin holds that names the place views.
+const namedViews = `"places":{"views":["a/**"]},`
+
+// handPinNaming is handPin to the rulebook's source, with namedViews.
+func handPinNaming() string {
+	return strings.Replace(handPin(porttest.TreeSum(sourceTree())), `"rulebook"`, namedViews+`"rulebook"`, 1)
+}
+
+// declareViews has each release w holds declare the place views.
+func declareViews(w *porttest.World) {
+	w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
+		book, ok := bookIn(data)
+		book.Vocabulary.Places = []model.Place{{ID: "views", Shape: "paths", Line: "where the views lie", Example: `["a/**"]`}}
+		return book, ok
+	})
+}
+
 func heldFiles(t *testing.T, w *porttest.World, root model.Root) map[string]string {
 	t.Helper()
 	held := map[string]string{}
@@ -56,26 +74,18 @@ func heldFiles(t *testing.T, w *porttest.World, root model.Root) map[string]stri
 func TestProjectInitReplacesAPinOfTheRulebooksSource(t *testing.T) {
 	t.Parallel()
 	const state = `{"format": 1, "kept": true}` + "\n"
-	const named = `"places":{"views":["a/**"]},`
-	w, root, f := pinnedByHand(t, sourceTree(), map[string]string{
-		".gragas/pin.json": strings.Replace(handPin(porttest.TreeSum(sourceTree())), `"rulebook"`, named+`"rulebook"`, 1), ".gragas/state.json": state,
-	})
-	// the release declares the place the pin names
-	w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
-		book, ok := docBook(data)
-		book.Vocabulary.Places = []model.Place{{ID: "views", Shape: "paths", Line: "where the views lie", Example: `["a/**"]`}}
-		return book, ok
-	})
+	w, root, f := pinnedByHand(t, sourceTree(), map[string]string{".gragas/pin.json": handPinNaming(), ".gragas/state.json": state})
+	declareViews(w)
 	before := heldFiles(t, w, root)
 	out, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
 	if !ok {
-		t.Fatalf("no plan: %+v", out)
+		t.Fatalf("no plan: %s, %v, %v", out.Word, out.Refusal, out.Cause)
 	}
 	var said strings.Builder
 	for _, s := range out.Plan.Sections {
 		said.WriteString(strings.Join(s.Lines, "\n") + "\n")
 	}
-	for _, want := range []string{"the pin it replaces: fixture-parent 0.8.0", "its parts base", "its kinds library", "no bundle", signingKey} {
+	for _, want := range []string{"the pin it replaces: fixture-parent 0.8.0", "its parts base", "its kinds library", "holds no rulebook.json", signingKey} {
 		if !strings.Contains(said.String(), want) {
 			t.Errorf("the plan lacks %q:\n%s", want, said.String())
 		}
@@ -91,7 +101,7 @@ func TestProjectInitReplacesAPinOfTheRulebooksSource(t *testing.T) {
 	if err != nil || pin.Version != "0.9.0" || pin.ContentHash != f.ContentHash || pin.KeyFingerprint != signingKey {
 		t.Errorf("the pin written = %+v, %v", pin, err)
 	}
-	if !strings.Contains(now[".gragas/pin.json"], named) {
+	if !strings.Contains(now[".gragas/pin.json"], namedViews) {
 		t.Errorf("the pin lost what the project named: %s", now[".gragas/pin.json"])
 	}
 	lock, err := project.ReadLockRecord(".gragas/lock.json", []byte(now[".gragas/lock.json"]))
@@ -100,6 +110,28 @@ func TestProjectInitReplacesAPinOfTheRulebooksSource(t *testing.T) {
 	}
 	if now[".gragas/state.json"] != state {
 		t.Errorf("the state file is now %q", now[".gragas/state.json"])
+	}
+}
+
+// TestProjectInitStopsAtAPlaceTheNewReleaseDoesNotDeclare: a place the pin that
+// goes names, and the built release does not declare, ends the plan and the yes
+// not ready with the place named, and the project's files stay as they are.
+// Risk: a place dropped from a project's pin in silence.
+func TestProjectInitStopsAtAPlaceTheNewReleaseDoesNotDeclare(t *testing.T) {
+	t.Parallel()
+	w, root, f := pinnedByHand(t, sourceTree(), map[string]string{".gragas/pin.json": handPinNaming()})
+	before := heldFiles(t, w, root)
+	planned, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
+	if ok {
+		t.Error("there is a plan over a place the release does not declare")
+	}
+	for name, out := range map[string]coreapi.Outcome{"the plan": planned, "the yes": newProjectInit(t, w, root, f, true).Apply(t.Context(), "")} {
+		if out.Word != model.NotReady || out.Refusal == nil || !strings.Contains(out.Refusal.Observed(), "the place views, which this release does not know") {
+			t.Errorf("%s ends %s, %v, %v; want it not ready with the place named", name, out.Word, out.Refusal, out.Cause)
+		}
+	}
+	if now := heldFiles(t, w, root); !maps.Equal(now, before) {
+		t.Errorf("the project now holds %v", now)
 	}
 }
 
@@ -172,7 +204,7 @@ func TestProjectInitReplacesNoOtherPin(t *testing.T) {
 		"a folder":            {tree: sourceTree(), pin: `{"format":1,"rulebook":"fixture-parent","source":"book","tags":["part:base"]}` + "\n", says: "already there"},
 		"a pin refused":       {tree: sourceTree(), pin: "x", says: "already there"},
 		"another rulebook":    {tree: sourceTree(), pin: handPin(sum), other: "elsewhere", says: "is a switch"},
-		"the same release":    {tree: sourceTree(), pin: handPin(sum), again: true, says: "is set up on a release made with gragas release"},
+		"the same release":    {tree: sourceTree(), pin: handPin(sum), again: true, says: "release 0.8.0 of fixture-parent " + release.NoTable},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

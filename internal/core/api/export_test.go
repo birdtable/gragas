@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"io/fs"
+	"reflect"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -12,7 +13,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -103,15 +103,14 @@ func RevTreeOver(ctx context.Context, tree port.Tree, h port.History, root model
 // with: a host path's place in it, a root below it, its walk as an fs.FS.
 var ErrNotAtRev = errNotAtRev
 
+// RuleByDigest is ruleByDigest, for the test of which finding takes which rule.
+func RuleByDigest(found []model.GateFinding, rules map[string]string) { ruleByDigest(found, rules) }
+
 // HeldToLock is the check AtLock makes of a cached release against lock's
 // file digests, for the tests of what it refuses.
 func HeldToLock(tree port.Tree, lock *model.LockRecord, book model.Root, sum model.TreeSum) error {
 	return heldToLock(tree, lock)(book, sum)
 }
-
-// BundleBook is the book a release's bundle says, for the tests of what it
-// carries.
-func BundleBook(doc mc.BundleDocument) model.Book { return bundleBook(doc) }
 
 // BookAtLock is the book explain and tools read for l, for the tests of where
 // a release pin's book comes from.
@@ -191,6 +190,16 @@ func NestedNamedAt(p port.Ports, root model.Root, names, asked string) error {
 func ReadPinnedParent(ctx context.Context, p port.Ports, cache, from, version, hash string) error {
 	_, err := readPinned(ctx, p, Releases{Cache: cache}, pinned{role: "parent", rulebook: "example", version: version, source: from, hash: hash, field: "content_hash"})
 	return err
+}
+
+// ReadPinnedAnswer is what readPinned answers beside its error for the project
+// pin of version at from, fetched into cache: the release it holds, and whether
+// every other field is empty.
+func ReadPinnedAnswer(ctx context.Context, p port.Ports, cache string, pin model.Pin) (held release.Fetched, bare bool, err error) {
+	got, err := readPinned(ctx, p, Releases{Cache: cache, Fetch: true}, sourceOf(pin, "pin.json"))
+	held = got.held
+	got.held = release.Fetched{}
+	return held, reflect.ValueOf(got).IsZero(), err
 }
 
 // StatHeld asks for at of the release at root as a reader of a pinned release
@@ -288,4 +297,18 @@ func OwnFiles(p port.Ports, l project.Loaded, q model.QueryAsk, files []string) 
 // FollowIn is followIn.
 func FollowIn(tree port.Tree, root model.Root) func(string) (string, error) {
 	return followIn(tree, root)
+}
+
+// ApprovalLines is what an approval takes of a tool's two lines and baseline.
+func ApprovalLines(m plugin.Tool) []string {
+	command, at, value := baselineShown(m)
+	return []string{runShown(m), runAllShown(m), command, at, value}
+}
+
+// LinkLines is linkLines with nothing masked.
+func LinkLines(old, now plugin.Tool) []string { return linkLines(old, now, asIs) }
+
+// ReadExample is one side of a pair as a bind reads it.
+func ReadExample(p port.Ports, side, typed string) ([]model.File, error) {
+	return readExample(p, side, typed)
 }

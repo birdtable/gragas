@@ -48,7 +48,11 @@ func (r noCommitRemote) TagFolder(context.Context, model.Root, string, string, s
 	return model.FolderTag{}, errors.New("no tag")
 }
 
-const releaseOut = "/out"
+// ownerESLint is the folder of the built ESLint check, inside --checkers.
+const (
+	releaseOut  = "/out"
+	ownerESLint = builtCheckers + "/house-eslint"
+)
 
 // ownerWorld is the base fixture with its blocked entry set apart, an empty
 // folder to write releases in, and the owner's inputs: a package file, the
@@ -62,21 +66,35 @@ func ownerWorld(t *testing.T, analyzer string) (*porttest.World, coreapi.Release
 // ownerWorldOf is ownerWorld with the rulebook's files of change added.
 func ownerWorldOf(t *testing.T, analyzer string, change map[string]string) (*porttest.World, coreapi.ReleaseAsk) {
 	t.Helper()
-	// the analyzers are given by --go-analyzers, which the row of their name asks for
+	// the analyzers are given by --go-analyzers, which the row of their name asks for,
+	// and the built check of the fixture by --checkers
 	rows := map[string]string{"checkers.jsonl": `{"name":"go-analyzers","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"wrap_test.go"}` + "\n",
-		"checkers/go-analyzers/wrap_test.go": "package wrap\n"}
+		"checkers/go-analyzers/wrap_test.go": "package wrap\n",
+		"checkers/house-eslint/no-x.test.js": "test\n"}
 	maps.Copy(rows, change)
+	// each built check of the fixture has its row, in a changed table too
+	for _, row := range []string{
+		`{"name":"wrapcheck-plugin","tool":"golangci-lint","publisher":"alex","licence":"MIT","tests":"checker.yaml"}`,
+		`{"name":"house-eslint","tool":"eslint","publisher":"alex","licence":"MIT","tests":"no-x.test.js"}`,
+	} {
+		if name, _, _ := strings.Cut(row, ","); !strings.Contains(rows["checkers.jsonl"], name) {
+			rows["checkers.jsonl"] += row + "\n"
+		}
+	}
 	w, root := releasableWorld(t, "repo", unblocked(t, rows), porttest.Repo{})
 	w.Seed("/owner", map[string]string{"house.pkg": "house\n"})
-	w.Seed("/owner/eslint/dist", map[string]string{"index.js": "export default {}\n", "rules/no-x.js": "export const x = 1\n"})
+	w.Seed(ownerESLint, map[string]string{"index.js": "export default {}\n", "rules/no-x.js": "export const x = 1\n"})
 	w.Seed("/owner/analyzers", map[string]string{"go.mod": "module house/analyzers\n", "wrap/wrap.go": analyzer})
+	w.Seed(builtCheckers+"/wrapcheck-plugin", map[string]string{"run.wasm": "built\n"})
+	w.Seed(builtCheckers, map[string]string{"wrapcheck-plugin/run.wasm": "built\n",
+		"house-eslint/index.js": "export default {}\n", "house-eslint/rules/no-x.js": "export const x = 1\n"})
 	w.Seed(releaseOut, map[string]string{})
 	w.Instant(time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC))
 	ask := planAsk(t, root, coreapi.Releases{Contracts: w.Ports().Schema})
 	ask.Inputs = coreapi.OwnerInputs{
 		Package:     coreapi.OwnerFile{Dir: "/owner", Name: "house.pkg"},
-		Checkers:    []coreapi.OwnerFolder{{Name: "house-eslint", Dir: "/owner/eslint/dist"}},
 		GoAnalyzers: "/owner/analyzers",
+		CheckersDir: builtCheckers,
 	}
 	return w, ask
 }
@@ -159,8 +177,8 @@ func TestAReleaseIsWrittenAtItsVersionAndSumsToThePlannedFingerprint(t *testing.
 	if pairs == 0 {
 		t.Error("the release holds no pairs/ files")
 	}
-	if len(plan.Inputs) != 3 {
-		t.Errorf("the plan states the inputs %+v; want the package file and two folders", plan.Inputs)
+	if len(plan.Inputs) != 4 {
+		t.Errorf("the plan states the inputs %+v; want the package file and three folders", plan.Inputs)
 	}
 	for _, in := range plan.Inputs {
 		if in.Digest == "" || in.At == "" || in.From == "" {
@@ -248,6 +266,7 @@ func TestAnOwnerInputNamedOutsideItsPlaceIsRefused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w, ask := ownerWorld(t, "package wrap\n")
+			ask.Inputs.Checkers = []coreapi.OwnerFolder{{Name: "house-eslint", Dir: ownerESLint}}
 			change(&ask.Inputs)
 			got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
 			if _, ok := errors.AsType[*release.Refusal](err); !ok {
@@ -268,7 +287,7 @@ func TestACheckerCutInItsLoginIsNotShown(t *testing.T) {
 		{"Made-up", "/@host.example", "(not shown)"},
 	} {
 		w, ask := ownerWorld(t, "package wrap\n")
-		ask.Inputs.Checkers[0] = coreapi.OwnerFolder{Name: c.name, Dir: c.dir}
+		ask.Inputs.Checkers = []coreapi.OwnerFolder{{Name: c.name, Dir: c.dir}}
 		_, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
 		if err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(strings.ToLower(err.Error()), "made-up") {
 			t.Errorf("--checker %s=%s: %v, want a refusal that says %s", c.name, c.dir, err, c.want)

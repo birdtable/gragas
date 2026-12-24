@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A plugin's manifest may name `run_line_all` under `wiring`, the run line over the whole tree for CI, where `run_line` has `--staged`. An earlier gragas refuses a manifest that holds it.
+time: 2026-12-23T23:15:00Z

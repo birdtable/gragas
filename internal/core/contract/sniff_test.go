@@ -16,9 +16,9 @@ import (
 func TestSniffKindTellsEachGoldenFromItsOneField(t *testing.T) {
 	t.Parallel()
 	for name, want := range map[string]contract.Kind{
-		"bundle.json": contract.Bundle, "report-clean.json": contract.Report, "report-weakened.json": contract.Report,
 		"changelog.json": contract.Changelog, "sarif.json": contract.SARIF, "plan.json": contract.Plan, "proposal.json": contract.Proposal,
 		"grid.json": contract.Grid, "rendering-manifest.json": contract.RenderingManifest,
+		"holds.json": contract.Holds,
 	} {
 		doc, err := os.ReadFile(filepath.Join("..", "..", "..", "contract", "fixture", name))
 		if err != nil {
@@ -28,15 +28,15 @@ func TestSniffKindTellsEachGoldenFromItsOneField(t *testing.T) {
 			t.Errorf("%s: kind %q (%v), want %q", name, got, ok, want)
 		}
 	}
-	for _, doc := range []string{`{}`, `{"rules":[],"runs":[]}`, `[]`, `not json`, ``, `{"rules":` + strings.Repeat("[", 3)} {
+	for _, doc := range []string{`{}`, `{"releases":[],"runs":[]}`, `[]`, `not json`, ``, `{"rules":` + strings.Repeat("[", 3)} {
 		if got, ok := contract.SniffKind([]byte(doc)); ok {
 			t.Errorf("%q was read as %q", doc, got)
 		}
 	}
 }
 
-// TestParseKindKnowsTheSixAndNothingElse.
-func TestParseKindKnowsTheSixAndNothingElse(t *testing.T) {
+// TestParseKindKnowsEachKindAndNothingElse.
+func TestParseKindKnowsEachKindAndNothingElse(t *testing.T) {
 	t.Parallel()
 	for _, k := range contract.Kinds() {
 		if got, ok := contract.ParseKind(string(k)); !ok || got != k {

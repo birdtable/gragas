@@ -76,6 +76,9 @@ type ListedChecker struct {
 	// ByReference says it is a parent's or an import's. Decides: nothing of it
 	// is copied into the release.
 	ByReference bool
+	// From is the rulebook it is from, by name, "" for the release's own and
+	// where the release doesn't name it. Display only.
+	From string
 }
 
 // Changelog is the changelog of a rulebook across releases.

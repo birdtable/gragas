@@ -8,7 +8,7 @@ import { setupServer } from "msw/node";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as z from "zod";
 import { fixtureDocuments, fixtureHandlers } from "../src/fixtures/index.js";
-import { ChangelogDocument, ReportDocument, parse } from "../src/main.js";
+import { ChangelogDocument, PlanDocument, parse } from "../src/main.js";
 
 const base = "https://explorer.test/";
 const server = setupServer(...fixtureHandlers(base));
@@ -35,11 +35,11 @@ describe("the fixture handlers", () => {
         ChangelogDocument,
         await (await fetch(`${base}changelog.json`)).json(),
       );
-      const report = parse(
-        ReportDocument,
-        await (await fetch(`${base}report-weakened.json`)).json(),
+      const plan = parse(
+        PlanDocument,
+        await (await fetch(`${base}plan.json`)).json(),
       );
-      expect([changelog.status, report.status]).toEqual(["ok", "ok"]);
+      expect([changelog.status, plan.status]).toEqual(["ok", "ok"]);
     },
   );
 

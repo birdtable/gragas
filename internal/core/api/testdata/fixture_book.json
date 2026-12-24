@@ -1,0 +1,622 @@
+{
+  "identity": {
+    "format": 0,
+    "name": "fixture-base",
+    "version": "1.2.0",
+    "kind": "overlay",
+    "licences": {},
+    "docs_url": "https://example.com/fixture-base/",
+    "explorer_url": "https://example.org/fixture-base/explorer/",
+    "docs_profile": "markdown",
+    "extends": {
+      "rulebook": "fixture-parent",
+      "version": "0.9.0",
+      "source": "https://example.com/fixture-parent.git",
+      "content_hash": "t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640"
+    },
+    "governance": {
+      "decision_required": false,
+      "trial_releases": 0,
+      "review_days": 0
+    },
+    "tested": {
+      "tools": [
+        {
+          "name": "golangci-lint",
+          "version": "2.1.0"
+        },
+        {
+          "name": "stylelint",
+          "version": "16.0.0"
+        }
+      ],
+      "plugins": [
+        {
+          "name": "wrapcheck-plugin",
+          "version": "1.4.0"
+        }
+      ],
+      "kits": [
+        {
+          "name": "fixture-kit",
+          "version": "0.2.0"
+        }
+      ],
+      "adapters": [
+        {
+          "name": "golangci-lint",
+          "version": "1.0.0"
+        }
+      ],
+      "min_engine": "0.7.0"
+    },
+    "hand_written_presets": [
+      "sqlfluff"
+    ]
+  },
+  "structure": {
+    "format": 0,
+    "layers": [
+      {
+        "slug": "core",
+        "name": "Core",
+        "parts": [
+          {
+            "slug": "base",
+            "name": "Base"
+          }
+        ]
+      },
+      {
+        "slug": "language",
+        "name": "Language",
+        "parts": [
+          {
+            "slug": "go",
+            "name": "Go"
+          },
+          {
+            "slug": "web",
+            "name": "Web"
+          }
+        ]
+      }
+    ],
+    "kinds": [
+      {
+        "slug": "service",
+        "name": "Service"
+      },
+      {
+        "slug": "library",
+        "name": "Library"
+      }
+    ]
+  },
+  "rules": [
+    {
+      "id": "base.errors.1",
+      "statement": "Return an error with the step that failed in it.",
+      "strength": "must",
+      "status": "active",
+      "reasoning": {},
+      "origin": "imported",
+      "bindings": [
+        {
+          "tool": "golangci-lint",
+          "target": "config",
+          "key": "errorlint",
+          "value": true,
+          "severity": "error",
+          "rung": 0,
+          "run_point": "edit"
+        }
+      ]
+    },
+    {
+      "id": "base.errors.2",
+      "statement": "Name the cause of an error and not only its symptom.",
+      "strength": "should",
+      "status": "trial",
+      "reasoning": {},
+      "origin": "authored",
+      "bindings": [
+        {
+          "tool": "golangci-lint",
+          "target": "config",
+          "key": "nilerr",
+          "value": true,
+          "severity": "warning",
+          "rung": 1,
+          "run_point": "commit",
+          "remedy": "Return the error you were given."
+        }
+      ]
+    },
+    {
+      "id": "base.naming.1",
+      "statement": "Name a thing for what it holds.",
+      "strength": "may",
+      "status": "active",
+      "reasoning": {},
+      "origin": "authored",
+      "bindings": [
+        {
+          "tool": "golangci-lint",
+          "target": "config",
+          "key": "revive.var-naming",
+          "value": [
+            {
+              "name": "var-naming"
+            }
+          ],
+          "severity": "info",
+          "rung": 1,
+          "run_point": "edit"
+        }
+      ]
+    },
+    {
+      "id": "base.naming.2",
+      "statement": "Name a thing for what it is.",
+      "strength": "may",
+      "status": "retired",
+      "reasoning": {},
+      "origin": "authored",
+      "replaced_by": "base.naming.1"
+    },
+    {
+      "id": "base.targets.1",
+      "statement": "Keep a change to a schema in a migration of its own.",
+      "strength": "should",
+      "status": "active",
+      "reasoning": {},
+      "pairs": [
+        {
+          "number": 1,
+          "target": "migration"
+        },
+        {
+          "number": 2,
+          "target": "workflow"
+        }
+      ],
+      "origin": "authored",
+      "bindings": [
+        {
+          "tool": "sqlfluff",
+          "target": "migration",
+          "key": "one-change",
+          "value": 1,
+          "severity": "warning",
+          "rung": 3,
+          "run_point": "commit",
+          "pair": 1,
+          "pair_path": "db/001.sql"
+        },
+        {
+          "tool": "workflow-lint",
+          "target": "workflow",
+          "key": "pinned-actions",
+          "value": true,
+          "severity": "error",
+          "rung": 2,
+          "run_point": "push",
+          "pair": 2,
+          "pair_path": ".ci/build.yml"
+        }
+      ]
+    },
+    {
+      "id": "base.targets.2",
+      "statement": "Describe a resource in code and an interface in a spec.",
+      "strength": "should",
+      "status": "active",
+      "reasoning": {},
+      "origin": "authored",
+      "bindings": [
+        {
+          "tool": "iac-lint",
+          "target": "iac",
+          "key": "tagged",
+          "value": [
+            "owner",
+            "team"
+          ],
+          "severity": "info",
+          "rung": 4,
+          "run_point": "release"
+        },
+        {
+          "tool": "spec-lint",
+          "target": "api-spec",
+          "key": "documented",
+          "value": true,
+          "severity": "warning",
+          "rung": 2,
+          "run_point": "review"
+        },
+        {
+          "tool": "message-lint",
+          "target": "commit",
+          "key": "subject-length",
+          "value": 72,
+          "severity": "info",
+          "rung": 2,
+          "run_point": "commit"
+        },
+        {
+          "tool": "registry-lint",
+          "target": "telemetry-registry",
+          "key": "named",
+          "value": true,
+          "severity": "info",
+          "rung": 5,
+          "run_point": "land"
+        },
+        {
+          "tool": "package-lint",
+          "target": "package",
+          "key": "licence-listed",
+          "value": true,
+          "severity": "warning",
+          "rung": 3,
+          "run_point": "deploy"
+        }
+      ]
+    },
+    {
+      "id": "go.errors.1",
+      "aliases": [
+        "go.errs.1"
+      ],
+      "statement": "Wrap an error with what was being done.",
+      "strength": "must",
+      "status": "active",
+      "scope": {
+        "parts": [
+          "go"
+        ],
+        "paths": [
+          "**/*.go"
+        ],
+        "kinds": [
+          "service"
+        ]
+      },
+      "exemptions": [
+        {
+          "paths": [
+            "testdata/**"
+          ],
+          "reason": "Fixtures hold planted code."
+        },
+        {
+          "kinds": [
+            "library"
+          ],
+          "reason": "A library returns the error it was given."
+        }
+      ],
+      "reasoning": {
+        "definition": "An error says what failed and what was being done.",
+        "pros": [
+          "A reader of the log sees what was being done when it failed.",
+          "errors.Is and errors.As still find the cause."
+        ],
+        "cons": [
+          "A wrapped error costs a line at every return."
+        ],
+        "decision": "wrap-errors"
+      },
+      "pairs": [
+        {
+          "number": 1,
+          "target": "source"
+        },
+        {
+          "number": 2,
+          "target": "config"
+        }
+      ],
+      "relations": {
+        "relates": [
+          "go.layout.1",
+          "base.errors.1"
+        ],
+        "conflicts": [
+          "go.layout.2"
+        ],
+        "covers": [
+          "go.errors.2"
+        ]
+      },
+      "origin": "authored",
+      "bindings": [
+        {
+          "tool": "golangci-lint",
+          "target": "config",
+          "key": "wrapcheck",
+          "value": true,
+          "options": {
+            "ignorePackageGlobs": [
+              "example.com/*"
+            ],
+            "ignoreSigs": [
+              ".Errorf("
+            ]
+          },
+          "severity": "error",
+          "rung": 1,
+          "run_point": "push",
+          "remedy": "Wrap the error with fmt.Errorf and %w.",
+          "pair": 1,
+          "pair_path": "pkg/a.go",
+          "tightens": "std.errors.1"
+        },
+        {
+          "tool": "golangci-lint",
+          "target": "config",
+          "key": "errorlint",
+          "value": true,
+          "severity": "error",
+          "rung": 0,
+          "run_point": "land",
+          "pair": 2,
+          "pair_path": ".golangci.yml"
+        }
+      ]
+    },
+    {
+      "id": "go.errors.2",
+      "statement": "Return an error and never panic in a library.",
+      "strength": "should",
+      "status": "proposed",
+      "reasoning": {},
+      "origin": "migrated",
+      "bindings": [
+        {
+          "tool": "golangci-lint",
+          "target": "source",
+          "key": "forcetypeassert",
+          "severity": "off",
+          "reason": "A library returns the error and never asserts a type it was not given.",
+          "rung": 1,
+          "run_point": "commit"
+        }
+      ]
+    },
+    {
+      "id": "go.errors.3",
+      "statement": "Check an error before the value it came with.",
+      "strength": "must",
+      "status": "trial",
+      "reasoning": {},
+      "pairs": [
+        {
+          "number": 1,
+          "target": "source"
+        }
+      ],
+      "zero_by": "2027-06-01",
+      "origin": "authored",
+      "bindings": [
+        {
+          "tool": "golangci-lint",
+          "target": "source",
+          "key": "staticcheck.SA4006",
+          "value": 3.5,
+          "severity": "error",
+          "rung": 3,
+          "run_point": "review",
+          "pair": 1,
+          "pair_path": "pkg/b.go",
+          "checker": "wrapcheck-plugin",
+          "owner": {
+            "what": "the one file that reads a key",
+            "place": "file",
+            "per": "repository"
+          }
+        }
+      ]
+    },
+    {
+      "id": "go.layout.1",
+      "statement": "Keep the program under cmd and everything else under internal.",
+      "strength": "must",
+      "status": "active",
+      "reasoning": {},
+      "pairs": [
+        {
+          "number": 1,
+          "target": "prose"
+        }
+      ],
+      "origin": "authored",
+      "bindings": [
+        {
+          "tool": "review",
+          "target": "prose",
+          "key": "layout-reviewed",
+          "value": "a person looks",
+          "severity": "warning",
+          "rung": 6,
+          "run_point": "review",
+          "pair": 1,
+          "pair_path": "README.md"
+        }
+      ]
+    },
+    {
+      "id": "go.layout.2",
+      "statement": "Put every package in one folder of its own.",
+      "strength": "must",
+      "status": "active",
+      "reasoning": {},
+      "origin": "authored",
+      "bindings": [
+        {
+          "tool": "golangci-lint",
+          "target": "config",
+          "key": "wrapcheck",
+          "value": false,
+          "severity": "error",
+          "rung": 2,
+          "run_point": "push"
+        },
+        {
+          "tool": "golangci-lint",
+          "target": "dependency",
+          "key": "depguard",
+          "value": {
+            "list-mode": "lax"
+          },
+          "severity": "warning",
+          "rung": 4,
+          "run_point": "deploy"
+        }
+      ]
+    },
+    {
+      "id": "go.layout.3",
+      "statement": "Keep a container image to one program.",
+      "strength": "should",
+      "status": "active",
+      "reasoning": {},
+      "origin": "authored",
+      "bindings": [
+        {
+          "tool": "container-lint",
+          "target": "container",
+          "key": "one-process",
+          "severity": "info",
+          "rung": 5,
+          "run_point": "release"
+        }
+      ]
+    },
+    {
+      "id": "web.forms.1",
+      "statement": "Give every form field a label.",
+      "strength": "must",
+      "status": "active",
+      "reasoning": {},
+      "pairs": [
+        {
+          "number": 1,
+          "target": "source"
+        }
+      ],
+      "origin": "authored",
+      "bindings": [
+        {
+          "tool": "stylelint",
+          "target": "source",
+          "key": "field-label",
+          "value": true,
+          "severity": "error",
+          "rung": 2,
+          "run_point": "commit",
+          "pair": 1,
+          "pair_path": "src/form.html"
+        }
+      ]
+    },
+    {
+      "id": "web.forms.2",
+      "statement": "Say what a field is for in its label.",
+      "strength": "should",
+      "status": "active",
+      "reasoning": {},
+      "origin": "authored"
+    },
+    {
+      "id": "web.forms.3",
+      "statement": "Show an error beside the field it is about.",
+      "strength": "should",
+      "status": "active",
+      "reasoning": {},
+      "origin": "imported"
+    }
+  ],
+  "terms": [
+    {
+      "slug": "gate",
+      "definition": "A check that stops a push when it fails.",
+      "literal": "make check"
+    },
+    {
+      "slug": "wrap",
+      "definition": "Add what was being done to an error before it is returned."
+    }
+  ],
+  "decisions": [
+    {
+      "slug": "wrap-errors",
+      "title": "Wrap every error",
+      "text": "Wrapping keeps the cause and adds the step that failed.",
+      "rejected": [
+        "return errors bare",
+        "log and return"
+      ],
+      "cites": {
+        "sources": [
+          "effective-go",
+          "error-study"
+        ],
+        "rules": [
+          "go.errors.1"
+        ],
+        "bindings": [
+          "golangci-lint/wrapcheck"
+        ]
+      },
+      "who": "alex",
+      "date": "2026-09-02",
+      "superseded_by": "wrap-errors-again"
+    },
+    {
+      "slug": "wrap-errors-again",
+      "title": "Wrap every error, with the step named",
+      "text": "The step is named in the message, not only the call.",
+      "cites": {
+        "rules": [
+          "go.errors.1"
+        ]
+      },
+      "who": "alex",
+      "date": "2026-10-03",
+      "supersedes": "wrap-errors"
+    },
+    {
+      "slug": "house-call",
+      "title": "Forms are labelled",
+      "text": "Every form field has a label the reader can see.",
+      "who": "alex",
+      "date": "2026-10-20"
+    }
+  ],
+  "exclusions": [
+    {
+      "overlay": "fixture-base",
+      "rule": "std.errors.2",
+      "number": 1,
+      "decision": "house-call",
+      "who": "alex",
+      "when": "2026-10-21T09:00:00Z"
+    },
+    {
+      "overlay": "fixture-base",
+      "rule": "std.errors.3",
+      "number": 1,
+      "decision": "house-call",
+      "who": "alex",
+      "when": "2026-10-22T09:00:00Z",
+      "lifted": {
+        "decision": "wrap-errors-again",
+        "who": "alex",
+        "when": "2026-11-02T09:00:00Z"
+      }
+    }
+  ]
+}

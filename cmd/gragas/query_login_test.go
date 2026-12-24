@@ -5,6 +5,21 @@ import (
 	"testing"
 )
 
+// TestAQuerysRowsShowNoLoginInAnAddress: a row of a rulebook that holds one is
+// answered without it, in the table and under --json.
+// Risk: a query prints a password a rulebook's row holds.
+func TestAQuerysRowsShowNoLoginInAnAddress(t *testing.T) {
+	t.Parallel()
+	dir, run := queryProject(t)
+	edit(t, dir, "book/rules.jsonl", `"statement":"Say why."`, `"statement":"see https://someone:kumquat@host.example/r or ssh://git@host.example/r"`)
+	for _, args := range [][]string{nil, {"--json"}} {
+		code, said := run("book", append([]string{"query", "SELECT statement FROM rules WHERE rule_id = 'go.a.1'"}, args...)...)
+		if code != 0 || strings.Contains(said, "quat") || !strings.Contains(said, "see (not shown: it may hold a login) or ssh://git@host.example/r") {
+			t.Errorf("%q: exit %d, want the row with no login\n%s", args, code, said)
+		}
+	}
+}
+
 // TestAQueryWithALoginIsAnsweredWithoutIt: over the store the program has, a
 // refusal that quotes a login of the SELECT, of a value or of a rulebook's row
 // says its kind and not the login, on the screen and under --json, also where the

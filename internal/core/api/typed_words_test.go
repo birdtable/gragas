@@ -92,9 +92,15 @@ func TestAReleasesFoldersNameNoAddress(t *testing.T) {
 	for _, typed := range []string{"https://someone:made-up@host.example/r", "https://someone:made-up@host.example", "someone:made-up@host.example/r", "/none/made-up"} {
 		dir, name := path.Dir(typed), path.Base(typed)
 		for flag, change := range map[string]func(*coreapi.OwnerInputs) string{
-			"--releases":              nil,
-			"--checker":               func(in *coreapi.OwnerInputs) string { in.Checkers[0].Dir = typed; return typed },
-			"--checker, by its name":  func(in *coreapi.OwnerInputs) string { in.Checkers[0].Name = typed; return "" },
+			"--releases": nil,
+			"--checker": func(in *coreapi.OwnerInputs) string {
+				in.Checkers = []coreapi.OwnerFolder{{Name: "extra", Dir: typed}}
+				return typed
+			},
+			"--checker, by its name": func(in *coreapi.OwnerInputs) string {
+				in.Checkers = []coreapi.OwnerFolder{{Name: typed, Dir: ownerESLint}}
+				return ""
+			},
 			"--go-analyzers":          func(in *coreapi.OwnerInputs) string { in.GoAnalyzers = typed; return typed },
 			"--package":               func(in *coreapi.OwnerInputs) string { in.Package = coreapi.OwnerFile{Dir: dir, Name: name}; return dir },
 			"--package, not one name": func(in *coreapi.OwnerInputs) string { in.Package.Name = typed; return "" },
@@ -178,6 +184,9 @@ func (f *failsBelow) SumFiles(ctx context.Context, root model.Root) (model.TreeS
 	return f.Remote.SumFiles(ctx, root)
 }
 
+// ownerExtra is a checker folder given beside the ones --checkers holds.
+const ownerExtra = "/owner/extra"
+
 // TestACheckerFolderThatOpensAndCannotBeReadIsNamedAsTyped: a checker's folder
 // that is there and then can't be listed, read or summed is named with the
 // system's error where it is a path, and is not repeated where it is an
@@ -189,9 +198,9 @@ func TestACheckerFolderThatOpensAndCannotBeReadIsNamedAsTyped(t *testing.T) {
 		for _, step := range []string{"list 1", "list 2", "read", "sum"} {
 			w, ask := ownerWorld(t, "package wrap\n")
 			p := w.Ports()
-			f := &failsBelow{Tree: p.Tree, Remote: p.Remote, typed: typed, step: step, at: model.Root(ask.Inputs.Checkers[0].Dir)}
+			f := &failsBelow{Tree: p.Tree, Remote: p.Remote, typed: typed, step: step, at: model.Root(w.Seed(ownerExtra, map[string]string{"index.js": "export default {}\n"}))}
 			p.Tree, p.Remote = f, f
-			ask.Inputs.Checkers[0].Dir = typed
+			ask.Inputs.Checkers = []coreapi.OwnerFolder{{Name: "extra", Dir: typed}}
 			_, err := coreapi.PlanRelease(t.Context(), p, ask)
 			if !errors.Is(err, fs.ErrPermission) || strings.Contains(err.Error(), "made-up") != shown {
 				t.Errorf("%s fails below %s: %v, want the cause, and the folder named: %t", step, typed, err, shown)

@@ -5,7 +5,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 )
 
 // parentLayer is the parent's release as a layer of a chain: its name, and the
@@ -20,77 +19,6 @@ func parentLayer(name string, released []model.Rule) model.ChainLayer {
 		rules = append(rules, model.Rule{ID: r.ID, Status: r.Status, Strength: r.Strength, Bindings: r.Bindings})
 	}
 	return model.ChainLayer{Name: name, Book: model.Book{Identity: model.RulebookIdentity{Name: name}, Rules: rules}}
-}
-
-// attach puts each released binding on the rule it binds, at its place in rules.
-func attach(rules []model.Rule, at map[model.RuleID]int, released []mc.Binding) {
-	for _, b := range released {
-		id, bound := bindingOf(b)
-		if i, ok := at[id]; ok {
-			rules[i].Bindings = append(rules[i].Bindings, bound)
-		}
-	}
-}
-
-// bindingOf is a released binding as a model binding, and the rule it binds.
-func bindingOf(b mc.Binding) (model.RuleID, model.Binding) {
-	return model.RuleID(b.Rule), model.Binding{
-		Tool: string(b.Tool), Target: model.TargetType(b.TargetType), Key: string(b.Key), Value: plain(b.Value),
-		Options: options(b.Options), Severity: model.Severity(b.Severity), Rung: model.Rung(b.Rung),
-		RunPoint: model.RunPoint(b.RunPoint), Remedy: string(b.Remedy), Pair: number(b.Pair), PairPath: string(b.PairPath),
-		Tightens: tightens(b.Tightens), Reason: reasonOf(b.Reason), Checker: checkerOf(b.Checker),
-		Owner: ownerOf(b.Owner),
-	}
-}
-
-func ownerOf(o *mc.BindingOwner) *model.BindingOwner {
-	if o == nil {
-		return nil
-	}
-	out := &model.BindingOwner{What: string(o.What)}
-	if o.Place != nil {
-		out.Place = string(*o.Place)
-	}
-	if o.Per != nil {
-		out.Per = string(*o.Per)
-	}
-	return out
-}
-
-func checkerOf(c *mc.Slug) string {
-	if c == nil {
-		return ""
-	}
-	return string(*c)
-}
-
-func reasonOf(t *mc.Text) string {
-	if t == nil {
-		return ""
-	}
-	return string(*t)
-}
-
-func number(n *int) int {
-	if n == nil {
-		return 0
-	}
-	return *n
-}
-
-func tightens(id *mc.ID) model.RuleID {
-	if id == nil {
-		return ""
-	}
-	return model.RuleID(*id)
-}
-
-func options(o canon.Object) map[string]any {
-	m, ok := plain(o).(map[string]any)
-	if !ok || len(m) == 0 {
-		return nil
-	}
-	return m
 }
 
 // ValueOf is the value text writes as JSON, in the types encoding/json gives

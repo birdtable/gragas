@@ -27,13 +27,8 @@ const (
 // config may load code, and data, whose config loads none.
 func blockInit(t *testing.T, tools string, args ...string) *journalProcess {
 	t.Helper()
-	j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--tools", tools}, args...)...)
+	j, _ := releasedInit(t, blockTree(t), append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--tools", tools}, args...)...)
 	j.p.Config.SettingsFile = blockSettings
-	for tool, code := range map[string]bool{"loads": true, "data": false} {
-		p := porttest.NewStandinPlugin()
-		p.Facts.Name, p.Facts.Tool, p.Facts.ConfigLoadsCode = tool, tool, new(code)
-		j.sc.out.PluginsOf().Install(string(j.root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
-	}
 	return j
 }
 
@@ -134,7 +129,7 @@ func blockUntouched(t *testing.T, j *journalProcess, asked int) {
 // and the questions are the two of a run without it: the kinds, and the yes.
 func TestInitAsksNothingAboutTheBlockAtATerminal(t *testing.T) {
 	t.Parallel()
-	_, hash := releasedInit(t, nil)
+	_, hash := releasedInit(t, blockTree(t))
 	j := blockInit(t, "loads", "--content-hash", hash)
 	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"", "y"}})
 	if code := j.run(); code != exit.Done {
@@ -192,4 +187,13 @@ func TestNoFlagOfInitTurnsTheBlockOn(t *testing.T) {
 			t.Errorf("%s: exit %d, sandbox %q; want usage and the setting as it was", flag, code, j.p.Config.Settings.Sandbox)
 		}
 	}
+}
+
+// blockTree is the release of blockInit: init reads each tool's manifest there
+// and runs no plugin. loads says its config is code, data says it is not.
+func blockTree(t *testing.T) map[string]string {
+	t.Helper()
+	files := shippedPlugins(t, []string{"loads@1.0.0"}, true)
+	maps.Copy(files, shippedPlugins(t, []string{"data@1.0.0"}, false))
+	return files
 }

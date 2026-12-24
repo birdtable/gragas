@@ -71,6 +71,18 @@ func unbased(list NameList, why string, out model.ProjectCheck) model.ProjectChe
 	return out
 }
 
+// refusedAtBase is err, the refusal of a project file as the merge base has it,
+// on a line: each login and each name of the list is hidden in what it quotes
+// before that is escaped, and then in the whole.
+func refusedAtBase(list NameList, err error) string {
+	say := loginsThen(func(text string) string { return maskName(list, text) })
+	quotes, _ := apart(err)
+	for _, q := range quotes {
+		q.Mask(say)
+	}
+	return model.Shown(say(err.Error()))
+}
+
 // mergeBase is the history and the merge base of HEAD and the base ref, or why
 // there is none.
 func mergeBase(ctx context.Context, l project.Loaded, ask ProjectAsk) (h port.History, base, why string) {

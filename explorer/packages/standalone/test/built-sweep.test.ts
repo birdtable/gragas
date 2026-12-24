@@ -43,15 +43,6 @@ const elementDir = fileURLToPath(new URL("../../element/", import.meta.url));
 const embedConfig = fileURLToPath(
   new URL("../vite.embed.config.ts", import.meta.url),
 );
-const report = readFileSync(
-  fileURLToPath(
-    new URL(
-      "../../../../internal/host/assets/contract/fixture/report-weakened.json",
-      import.meta.url,
-    ),
-  ),
-  "utf8",
-);
 const rows = JSON.stringify(rowsOf());
 
 /** A block's text, as the program writes it: nothing can close the tag early. */
@@ -138,8 +129,6 @@ type Theme = "light" | "dark";
 
 const isView = (name: string): name is View => name in addresses;
 const all = Object.keys(addresses).filter(isView);
-// The iframe and the element hold no here view.
-const elsewhere = all.filter((view) => view !== "here");
 
 async function shows(page: Page, view: View): Promise<void> {
   await page.waitForSelector(
@@ -181,14 +170,14 @@ const packagings: readonly Packaging[] = [
   },
   {
     name: "iframe",
-    views: elsewhere,
+    views: all,
     url: () => iframeUrl,
     page: true,
     ...byAddress,
   },
   {
     name: "element",
-    views: elsewhere,
+    views: all,
     url: () => elementUrl,
     page: false,
     draw: async (page, view) => {
@@ -226,7 +215,6 @@ beforeAll(async () => {
     index,
     filled(readFileSync(index, "utf8"), {
       "rows.json": rows,
-      "report.json": report,
     }),
   );
   standaloneUrl = pathToFileURL(index).href;

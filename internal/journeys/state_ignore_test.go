@@ -78,14 +78,14 @@ func TestInitAsksForTheIgnoreLineWhereGitWouldTakeTheStateFile(t *testing.T) {
 		}
 		filestest.WriteFile(t, filepath.Join(dir, ".gragas", ".gitignore"), []byte(there))
 		got := run(t, dir, env, source.initArgs(built)...)
-		ends(t, "init, not applied", got, 6, "goes in AGENTS.md")
+		ends(t, "init, not applied", got, 6, "a line of AGENTS.md")
 
 		filestest.WriteFile(t, filepath.Join(dir, ".gragas", "state.json"), []byte("{}\n"))
 		recordedRun(t, dir)
 		untracked := strings.Fields(gitIn(t, dir, env, "ls-files", "--others", "--exclude-standard", "--", ".gragas"))
 		for file, line := range map[string]string{".gragas/state.json": ".gragas/state.json", ".gragas/runs/first/run.json": ".gragas/runs/"} {
 			takes := slices.Contains(untracked, file)
-			if says := strings.Contains(got.stdout, " "+line+"\n    goes in .gitignore"); says != takes {
+			if says := strings.Contains(got.stdout, " "+line+"\n    goes in a line of .gitignore"); says != takes {
 				t.Errorf("over %q git takes %s: %v, and init asks for the line: %v\n%s%s", there, file, takes, says, got.stdout, got.stderr)
 			}
 		}

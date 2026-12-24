@@ -7,7 +7,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import * as z from "zod";
 import atlasText from "../../../conformance/atlas.json?raw";
-import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
 import { addresses, type View } from "./addresses.ts";
 import type { RowsDocumentValue } from "../data/index.ts";
 import { fixtureDocuments, keepRules, rowsOf } from "./rows.ts";
@@ -125,8 +124,6 @@ type SetName = keyof typeof sets;
 export interface Given {
   readonly address?: string;
   readonly set?: SetName;
-  /** The report beside the page, which only the standalone page reads. */
-  readonly report?: string | null;
   /** The address in the page's own address bar, for a case that reads it. */
   readonly paged?: boolean;
 }
@@ -152,8 +149,6 @@ export interface Page {
 export interface Host {
   readonly name:
     "standalone" | "iframe" | "element" | "plugin-docs" | "plugin-portal";
-  /** What the here view's address gets instead, in a packaging without it. */
-  readonly refuses: { readonly selector: string; readonly says: string };
   readonly load: (given: Loaded) => Promise<Page>;
   /** Takes the last page down; safe to call with none. */
   readonly close: () => void;
@@ -181,7 +176,7 @@ async function open(host: Host, view: View, given: Given = {}): Promise<Page> {
     .poll(() => page.root.querySelector(drawn)?.getAttribute("data-state"), {
       timeout: 10_000,
     })
-    // A view with no rule to draw, or a page with no report, says it is empty.
+    // A view with no rule to draw says it is empty.
     .toMatch(/^(ready|empty)$/);
   return page;
 }
@@ -232,30 +227,6 @@ const paintedStandings = (page: Page): string[] => [
   ...new Set(all(page, "[data-standing]").map(standingOf)),
 ];
 
-// The parts of the fixture report a case changes; the rest is kept as it is.
-const reportSchema = z.looseObject({
-  release: z.looseObject({ version: z.string() }),
-  sections: z.array(
-    z.looseObject({
-      per_rule: z.array(z.looseObject({ rule: z.string() })),
-    }),
-  ),
-});
-
-/** The fixture report as another release's, with a rule the page has not. */
-function otherRelease(added: boolean): string {
-  const report = reportSchema.parse(JSON.parse(reportText));
-  report.release.version = "9.9.9";
-  if (added) {
-    report.sections[0]?.per_rule.push({
-      rule: "zz.new.1",
-      standing: "planned",
-      observation: "not observed",
-    });
-  }
-  return JSON.stringify(report);
-}
-
 const tile = (page: Page, label: string): Element | undefined =>
   all(page, '[data-part="health-tile"]').find((t) =>
     t.textContent.startsWith(label),
@@ -263,25 +234,9 @@ const tile = (page: Page, label: string): Element | undefined =>
 
 const kindOf = (e: Element): string | null => e.getAttribute("data-kind");
 
-const found = (page: Page, selector: string) => (): Element | null =>
-  page.root.querySelector(selector);
-
 /** The elements that paint one of the standings, not another state. */
 const painted = (page: Page): Element[] =>
   all(page, "[data-standing]").filter((e) => standings.includes(standingOf(e)));
-
-/** The fixture report with go.errors.1 dropped by an overlay. */
-function excluded(): string {
-  const report = reportSchema.parse(JSON.parse(reportText));
-  const rule = report.sections[0]?.per_rule.find(
-    (r) => r.rule === "go.errors.1",
-  );
-  Object.assign(rule ?? {}, { observation: "excluded" });
-  return JSON.stringify(report);
-}
-
-const colourOf = (e: Element | null): string =>
-  e === null ? "" : getComputedStyle(e).color;
 
 type Case = (host: Host) => Promise<void>;
 
@@ -442,13 +397,6 @@ const cases: Readonly<Record<string, Case>> = {
     expect(missing?.querySelector('[data-part="dash"]')).not.toBeNull();
     expect(missing?.textContent).not.toContain("%");
   },
-  "health/names-a-project": async (p) => {
-    // Only a report names a project: the page beside one says what it says
-    // without one.
-    const beside = textOf(await open(p, "health"));
-    p.close();
-    expect(textOf(await open(p, "health", { report: null }))).toBe(beside);
-  },
   "changelog/per-release": async (p) => {
     const page = await open(p, "changelog");
     expect(all(page, '[data-part="changelog-release"]')).toHaveLength(3);
@@ -500,37 +448,6 @@ const cases: Readonly<Record<string, Case>> = {
       ),
     ).toEqual([]);
   },
-  "here/no-report": async (p) => {
-    const page = await open(p, "here", { report: null });
-    expect(part(page, "here-empty")).toContain("run report");
-    expect(page.root.querySelector('[data-part="here-open"]')).not.toBeNull();
-  },
-  "here/other-release-banner": async (p) => {
-    const page = await open(p, "here", { report: otherRelease(false) });
-    expect(textOf(page)).toContain("9.9.9");
-  },
-  "here/other-release-rows": async (p) => {
-    const page = await open(p, "here", { report: otherRelease(true) });
-    const marked = '[data-part="here-other-release"]';
-    expect(row(page, "zz.new.1").querySelector(marked)).not.toBeNull();
-    expect(row(page, "go.errors.1").querySelector(marked)).toBeNull();
-  },
-  "here/excluded": async (p) => {
-    const page = await open(p, "here", { report: excluded() });
-    const dropped = row(page, "go.errors.1");
-    expect(dropped.textContent).toContain("excluded");
-    expect(dropped.textContent).toContain("decision wrap-errors");
-    const muted = colourOf(dropped.querySelector(".gr-here-from"));
-    expect(colourOf(dropped)).toBe(muted);
-    expect(colourOf(dropped.querySelector('[data-part="status-mark"]'))).toBe(
-      muted,
-    );
-  },
-  "here/outside-standalone": async (p) => {
-    const page = await load(p, { address: "#/here" });
-    await expect.poll(found(page, p.refuses.selector)).not.toBeNull();
-    expect(page.root.querySelector('[data-part="here-open"]')).toBeNull();
-  },
 };
 
 // The lines every view holds, each a case for each view it is seen in. Which
@@ -574,7 +491,6 @@ const paints: readonly View[] = [
   "tools",
   "coverage",
   "standing",
-  "here",
 ];
 
 type ViewCase = (host: Host, view: View) => Promise<void>;
@@ -618,13 +534,6 @@ const every: Readonly<
       expect(page.text()).toContain(
         "Unreleased rulebook: not a published release.",
       );
-    },
-  },
-  "says-packaging": {
-    in: (p, v) => p.name !== "standalone" && v === "rules",
-    run: async (p) => {
-      const page = await load(p, { address: "#/here" });
-      await expect.poll(page.text).toContain(p.refuses.says);
     },
   },
   "computes-nothing-else": {

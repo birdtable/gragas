@@ -4,10 +4,13 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -15,15 +18,26 @@ import (
 // pinnedBook reads the rulebook the pin of l names, once no run is left open
 // in it (refuseOpenRun). A book that cannot judge the project (bookReady) is
 // ErrNotReady: nothing can be said against it. A pinned release's files are
-// read as Load walked them (heldTree), and one that is not is refused.
+// read as Load walked them (heldTree), and one that is not is refused. A
+// release is asked for here once it is known to hold no rulebook.json
+// (projectBook), so one that holds the table of an older gragas at its top is
+// not loaded: the finder would take that table for a book.
 func pinnedBook(ctx context.Context, p port.Ports, l project.Loaded, namesFile string) (BookReport, error) {
 	if err := refuseOpenRun(ctx, p, l.Rulebook); err != nil {
 		return BookReport{}, err
 	}
 	read, refused := heldRulebook(p, l)
+	if l.Pin.Version != "" {
+		if e, err := read.Tree.Stat(l.Rulebook, contract.TableFiles()["rulebook"]); err == nil && !e.Dir {
+			return BookReport{}, noTable(l, ErrNoBook)
+		}
+	}
 	rep, err := LoadBookNamed(ctx, read, l.Rulebook, namesFile)
 	if r := refused(); r != nil {
 		return BookReport{}, r
+	}
+	if errors.Is(err, ErrNoBook) && l.Pin.Version != "" {
+		return BookReport{}, noTable(l, err)
 	}
 	if err != nil {
 		return BookReport{}, err
@@ -35,6 +49,16 @@ func pinnedBook(ctx context.Context, p port.Ports, l project.Loaded, namesFile s
 		return BookReport{}, err
 	}
 	return rep, nil
+}
+
+// noTable is the release l pins with no rulebook in it that this gragas reads,
+// err saying what was looked for: not ready, with wayOut's words for the way on.
+func noTable(l project.Loaded, err error) error {
+	return projectNotReady(&project.NotReady{
+		Why:  "release " + l.Pin.Version + " of " + l.Pin.Rulebook + ", which " + l.PinPath + " names, " + release.NoTable,
+		Err:  err,
+		Next: newerRelease(sourceOf(l.Pin, l.PinPath)),
+	})
 }
 
 // releasedParent holds the parent a release's book names to what is read of

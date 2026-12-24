@@ -7,7 +7,9 @@ package coreapi
 import (
 	"context"
 	"fmt"
+	"slices"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -26,27 +28,61 @@ func SeeParts(ctx context.Context, root model.Root, open func() (port.History, e
 	if !tracked.Known {
 		return c.Layers, []string{"the tracked files could not be listed, so no part is proposed from them"}, false
 	}
-	shown := func(text string) string { return saidBy("/", model.Shown(text), say) }
-	var named []project.Dependency
-	for _, p := range tracked.Paths {
-		// one path a call, so a manifest that cannot be read costs its own only
-		got, err := project.Gather(deps, root, []string{p}, nil)
-		if err != nil {
-			lines = append(lines, shown(err.Error())+"; no part is proposed from it")
-			continue
-		}
-		named = append(named, got.Dependencies...)
+	seen, shown, unread := seenParts(root, deps, c.Book.Signs, tracked, say)
+	for _, why := range unread {
+		lines = append(lines, why+"; no part is proposed from it")
 	}
-	seen := project.Seen(c.Book.Signs, tracked.Paths, named)
-	for _, s := range seen {
-		line := fmt.Sprintf("%s: seen in %s", s.Part, shown(s.File))
-		if s.Dependency != "" {
-			line += " (depends on " + shown(s.Dependency) + ")"
-		}
+	for i, s := range seen {
+		line := fmt.Sprintf("%s: seen in %s", s.Part, shown[i])
 		if s.More > 0 {
 			line += fmt.Sprintf(" and %d more", s.More)
 		}
 		lines = append(lines, line)
 	}
 	return project.Tick(c.Layers, seen), lines, len(seen) > 0
+}
+
+// seenParts are the parts the tracked files show by signs, with where each is
+// said to be seen, and why each manifest that was not read was not.
+func seenParts(root model.Root, deps port.Dependencies, signs []model.Sign, tracked audit.TrackedFiles, say func(string) string) (seen []project.SeenPart, where, unread []string) {
+	shown := func(text string) string { return saidBy("/", model.Shown(text), say) }
+	var named []project.Dependency
+	for _, p := range tracked.Paths {
+		// one path a call, so a manifest that cannot be read costs its own only
+		got, err := project.Gather(deps, root, []string{p}, nil)
+		if err != nil {
+			unread = append(unread, shown(err.Error()))
+			continue
+		}
+		named = append(named, got.Dependencies...)
+	}
+	seen = project.Seen(signs, tracked.Paths, named)
+	for _, s := range seen {
+		at := shown(s.File)
+		if s.Dependency != "" {
+			at += " (depends on " + shown(s.Dependency) + ")"
+		}
+		where = append(where, at)
+	}
+	return seen, where, unread
+}
+
+// unfollowedParts is a row for each part the tracked files show that the pin
+// does not hold: none of its rules applies to anybody.
+func unfollowedParts(l project.Loaded, deps port.Dependencies, signs []model.Sign, tracked audit.TrackedFiles, say func(string) string) []model.NotChecked {
+	if len(signs) == 0 || deps == nil || !tracked.Known {
+		return nil
+	}
+	var out []model.NotChecked
+	seen, where, unread := seenParts(l.Root, deps, signs, tracked, say)
+	for _, why := range unread {
+		out = append(out, model.NotChecked{Msg: why + "; no part was looked for in it"})
+	}
+	pinned := l.Pin.Parts()
+	for i, s := range seen {
+		if !slices.Contains(pinned, s.Part) {
+			out = append(out, model.NotChecked{Msg: s.Part + ": seen in " + where[i] + "; the pin does not follow it, so none of its rules applies: add part:" + s.Part + " to tags in " + l.PinPath})
+		}
+	}
+	return out
 }

@@ -11,21 +11,23 @@ import (
 // QueryHelp is the line to type after a query that is refused.
 const QueryHelp = "gragas query --help"
 
-// maskAnswer is a with each name of the list hidden in every text it holds, as
-// a report's findings are: a row can quote a rule, a title or a path that
-// holds one. No list leaves it as it is.
+// maskAnswer is a with a login in an address hidden in its rows, and each name
+// of the list hidden in every text it holds, as a report's findings are: a row
+// can quote a rule, a title or a path that holds one. No list leaves all but
+// the rows as it is.
 func maskAnswer(names *format.Names, a model.QueryAnswer) model.QueryAnswer {
+	say := rowSay(names)
+	for _, r := range a.Rows.Rows {
+		for i, c := range r {
+			r[i] = maskValue(say, c)
+		}
+	}
 	if names == nil {
 		return a
 	}
 	a.Dir, a.Release = names.Mask(a.Dir), names.Mask(a.Release)
 	for i, c := range a.Rows.Columns {
 		a.Rows.Columns[i] = names.Mask(c)
-	}
-	for _, r := range a.Rows.Rows {
-		for i, c := range r {
-			r[i] = maskValue(names, c)
-		}
 	}
 	all := func(texts []string) {
 		for i, t := range texts {

@@ -2,7 +2,7 @@
 // from the tokens, logical properties, prefixed classes, no 100vh (dvh instead),
 // reduced motion honoured, a 44 px target where the pointer is coarse, and one
 // focus ring token, never removed without it. A part's folder has its closed
-// shape. Core imports no here view.
+// shape.
 // Holds part of web.accessibility.5 and web.layout.7.
 import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -306,17 +306,6 @@ describe("the parts' stylesheets", () => {
       .filter(([key]) => key !== "base.css")
       .filter(([, f]) => /:focus-visible/.test(strip(read(f))));
     expect(outside).toEqual([]);
-  });
-});
-
-describe("core", () => {
-  it("imports no here view", () => {
-    const code = sourceFiles(core, [".ts", ".tsx"]).filter(
-      (f) => !f.includes("node_modules"),
-    );
-    expect(
-      code.filter((f) => /standalone\/here|views\/here/.test(read(f))),
-    ).toEqual([]);
   });
 });
 

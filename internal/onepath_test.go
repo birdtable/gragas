@@ -7,7 +7,7 @@ package internal
 // so each read is held to the pin's content hash and the release's digest list
 // the same way. This test type-checks every non-test package of the module that
 // depends on the release or the contract package, and fails on each use of
-// those three, or of the bundle's reader (contract.ReadBundle), outside
+// those three outside
 // readPinned; then, in coreapi, it follows the calls from each command that
 // reads a pinned release and fails on one that does not reach readPinned.
 
@@ -33,18 +33,13 @@ const (
 	pinnedReader = pinnedPkg + "." + pinnedFunc
 	// contentReader is coreapi's reader of what a held release's files say.
 	contentReader = "tableContent"
-	// devReader reads the bundle of the release the repository's own tools pin.
-	// BookIn has held every byte of that folder to the pin's hash, and the
-	// package is a dev tool's, which ships in nothing.
-	devReader = "internal/dev/pinned.Release.Stated"
 )
 
 // pinnedSinks is the functions of other packages only readPinned may use, by
 // package.
 func pinnedSinks() map[string][]string {
 	return map[string][]string{
-		"internal/core/release":  {"Fetch", "Held"},
-		"internal/core/contract": {"ReadBundle"},
+		"internal/core/release": {"Fetch", "Held"},
 	}
 }
 
@@ -214,16 +209,11 @@ func callsReach(calls map[*types.Func][]*types.Func, from, to *types.Func) bool 
 	return false
 }
 
-// devRead is a use of contract.ReadBundle in devReader: that sink alone.
-func devRead(at string) bool {
-	return strings.HasPrefix(at, devReader+" at ") && strings.HasSuffix(at, "(contract.ReadBundle)")
-}
-
 // strayUses is each use that is not in readPinned, as the error that says so.
 func strayUses(uses []string) []string {
 	var out []string
 	for _, at := range uses {
-		if !strings.HasPrefix(at, pinnedReader+" at ") && !devRead(at) {
+		if !strings.HasPrefix(at, pinnedReader+" at ") {
 			out = append(out, at+" reads a pinned release outside "+pinnedReader+", so it is not held to the pin's hash and the digest list the one path holds it to")
 		}
 	}
@@ -232,8 +222,7 @@ func strayUses(uses []string) []string {
 
 // TestOnePathReadsAPinnedRelease: across the module, release.Fetch,
 // release.Held and tableContent are used in coreapi's readPinned and nowhere
-// else, each of them at least once there; contract.ReadBundle is used in
-// devReader alone; and every command that reads a pinned release reaches
+// else, each of them at least once there; and every command that reads a pinned release reaches
 // readPinned. Risk: a command that reads a
 // parent or an import some other way, unheld to its content hash, or one
 // that fetches where it should read the cache alone.
@@ -297,16 +286,15 @@ func TestAPlantedReadOfAReleaseIsFound(t *testing.T) {
 	t.Parallel()
 	module := table(t).Module
 	w := newPinnedWalk(t, module, []string{"internal/port", "internal/model/contract"})
-	head := "package planted\n\nimport (\n\t\"context\"\n\n\t\"" + module + "/internal/core/contract\"\n\t\"" + module + "/internal/core/release\"\n\t\"" + module + "/internal/port\"\n)\n\nvar _ context.Context\nvar _ port.Ports\ntype Release struct{}\nvar _ = contract.ReadBundle\nvar _ = release.Fetch\nfunc tableContent() {}\n\n"
-	body := "func f(ctx context.Context, p port.Ports) {\n\t_, _ = release.Fetch(ctx, port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, \"\", release.Want{}, nil)\n\t_, _ = release.Held(ctx, p.Medium, p.Remote, p.Tree, \"\", release.Want{})\n\tg := contract.ReadBundle\n\t_ = g\n\ttableContent()\n}\n"
+	head := "package planted\n\nimport (\n\t\"context\"\n\n\t\"" + module + "/internal/core/release\"\n\t\"" + module + "/internal/port\"\n)\n\nvar _ context.Context\nvar _ port.Ports\ntype Release struct{}\nvar _ = release.Fetch\nfunc tableContent() {}\n\n"
+	body := "func f(ctx context.Context, p port.Ports) {\n\t_, _ = release.Fetch(ctx, port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, \"\", release.Want{}, nil)\n\t_, _ = release.Held(ctx, p.Medium, p.Remote, p.Tree, \"\", release.Want{})\n\ttableContent()\n}\n"
 	for _, c := range []struct {
 		name, path, fn string
 		want, uses     int
 	}{
-		{"another package", "internal/planted", "f", 3, 3},
-		{"another coreapi function", pinnedPkg, "f", 4, 4},
-		{"readPinned itself", pinnedPkg, pinnedFunc, 0, 4},
-		{"the dev tools' reader", "internal/dev/pinned", "(Release) Stated", 2, 3},
+		{"another package", "internal/planted", "f", 2, 2},
+		{"another coreapi function", pinnedPkg, "f", 3, 3},
+		{"readPinned itself", pinnedPkg, pinnedFunc, 0, 3},
 	} {
 		src := head + strings.Replace(body, "func f(", "func "+c.fn+"(", 1)
 		f, err := parser.ParseFile(w.fset, "planted.go", src, 0)
@@ -319,8 +307,8 @@ func TestAPlantedReadOfAReleaseIsFound(t *testing.T) {
 		}
 		// the package-level vars of the head are uses outside any function
 		got := strayUses(r.uses)
-		if len(got) != c.want+2 || len(r.uses) != c.uses+2 {
-			t.Errorf("%s: found %v of %v; want %d strays in %s and the head's 2", c.name, got, r.uses, c.want, c.fn)
+		if len(got) != c.want+1 || len(r.uses) != c.uses+1 {
+			t.Errorf("%s: found %v of %v; want %d strays in %s and the head's 1", c.name, got, r.uses, c.want, c.fn)
 		}
 	}
 }

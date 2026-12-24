@@ -14,6 +14,8 @@ import (
 // caller's one path function makes them. An empty name is a file not read.
 type Names struct {
 	Lock, Waivers, Baselines, Checks, Layout, Owners, State string
+	// Holds is where check writes how far the project holds its rules.
+	Holds string
 	// Manifest is a package's manifest, relative to the package's folder.
 	Manifest string
 }

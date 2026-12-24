@@ -48,6 +48,9 @@ func TestACommandHoldsOnlyWhereItsFailingCounts(t *testing.T) {
 		{"set -eu", "set -eu\nnpm run authz\necho done\n", ""},
 		{"set -euo pipefail", "#!tools/env bash\nset -euo pipefail\nnpm run authz\necho done\n", ""},
 		{"set -o errexit", "set -o errexit\nnpm run authz\necho done\n", ""},
+		{"sh -e on the first line", hookStart(t, "sh-e") + "\nnpm run authz\necho done\n", ""},
+		{"bash -e through env", "#!tools/env bash -e\nnpm run authz\necho done\n", ""},
+		{"sh -u on the first line", hookStart(t, "sh-u") + "\nnpm run authz\necho done\n", last},
 		{"a line before that fails the hook itself", "test -d docs || exit 1\nnpm run authz\n", ""},
 		{"run twice, last too", "npm run authz\nnpm run authz\n", ""},
 

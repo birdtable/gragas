@@ -156,8 +156,7 @@ func RowCode(rows []model.CheckerRecord, gov model.Governance, owners []string, 
 
 // ownWhys are the reasons the rulebook's own artifact c, at the digest d and
 // reviewed by reviewers, is refused: no tests named, a publisher the
-// governance does not name, and no second reviewer where it requires one. The
-// one place these are worded, for the assembler and the writer both.
+// governance does not name, and no second reviewer where it requires one.
 func ownWhys(c model.Checker, d string, gov model.Governance, owners, reviewers []string) []string {
 	var out []string
 	if c.Tests == "" {
@@ -172,77 +171,17 @@ func ownWhys(c model.Checker, d string, gov model.Governance, owners, reviewers 
 	return out
 }
 
-// RecheckCode is what a bundle's checker code is refused over, judged again
-// from the bundle alone: its declarations, the governance and the history it
-// holds, and the records it lists. The files are not in a bundle, so a digest
-// is taken as listed, and the rest is judged as CheckerCode judges it: a
-// record the declarations do not name, a declaration with no record, a record
-// that says what its declaration does not (another publisher, tests its
-// declaration does not name, reviewers the history does not record at its
-// digest), a digest that is not one, and the refusals CheckerCode gives. The
-// writer calls it, so a list of refusals handed with a bundle is never the
-// only judge.
-func RecheckCode(b model.Bundle) []model.BundleRefusal {
-	var refused []model.BundleRefusal
-	refuse := func(name, why string) {
-		refused = append(refused, model.BundleRefusal{Subject: "checker code " + name, Why: why})
-	}
-	gov, owners, history := b.Book.Identity.Governance, b.Book.Identity.Owners, b.Book.History
-	for _, c := range b.Checkers {
-		i := slices.IndexFunc(b.Code, func(r model.CheckerRecord) bool { return r.Name == c.Name })
-		if i < 0 {
-			refuse(c.Name, "it is declared, and the bundle lists no code for it")
-			continue
-		}
-		r := b.Code[i]
-		if r.Publisher != c.Publisher || r.From != c.From || r.Tool != c.Tool {
-			refuse(c.Name, "its record names a publisher, tool or source other than its declaration's")
-		}
-		if !IsDigest(r.Digest) {
-			refuse(c.Name, "the bundle gives no digest for it, so the release cannot say which code a consumer's tools would load")
-			continue
-		}
-		if c.From != "" {
-			continue
-		}
-		reviewers := reviewersOf(history, c.Name, r.Digest)
-		if r.TestsPresent != (c.Tests != "") || !slices.Equal(r.ReviewedBy, reviewers) {
-			refuse(c.Name, "its record says tests or reviewers that the declaration and the history do not")
-		}
-		for _, why := range ownWhys(c, r.Digest, gov, owners, reviewers) {
-			refuse(c.Name, why)
-		}
-	}
-	for _, r := range b.Code {
-		if !slices.ContainsFunc(b.Checkers, func(c model.Checker) bool { return c.Name == r.Name }) {
-			refuse(r.Name, "the bundle lists code no declaration names")
-		}
-	}
-	return refused
-}
-
 // CodeDigest is the digest of an artifact's files, each path relative to its
 // folder: the digest, in the prefixed form, of one line per file, its bytes'
 // digest and its path, sorted bytewise by path. The same files are the same
 // digest from any folder. An artifact with no file, two files of one path, or
 // a path a line could not hold as written, is refused.
 func CodeDigest(files []model.File) (string, error) {
-	if len(files) == 0 {
-		return "", fmt.Errorf("it has no files to digest")
+	lines := make([]codeLine, len(files))
+	for i, f := range files {
+		lines[i] = codeLine{path: f.Path, digest: digest.Prefixed(f.Data)}
 	}
-	sorted := slices.Clone(files)
-	slices.SortFunc(sorted, func(a, b model.File) int { return strings.Compare(a.Path, b.Path) })
-	var b strings.Builder
-	for i, f := range sorted {
-		if i > 0 && f.Path == sorted[i-1].Path {
-			return "", fmt.Errorf("it has two files at %s", model.ShownApart(f.Path))
-		}
-		if err := lastField(f.Path); err != nil {
-			return "", fmt.Errorf("the path \"%s\": %w", model.ShownApart(f.Path), err)
-		}
-		b.WriteString(digest.Prefixed(f.Data) + " " + f.Path + "\n")
-	}
-	return digest.Prefixed([]byte(b.String())), nil
+	return linesDigest(lines)
 }
 
 // IsDigest says d is a digest in the prefixed form: sha256: and 64 lowercase

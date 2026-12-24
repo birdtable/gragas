@@ -7,19 +7,37 @@ Add these to the project, which init prints and does not write:
     goes in a shell, run once, to get stylist
   run vet          $(go tool vet) run
     goes in a shell in the project, to run vet yourself
+  hook pre-commit  #!/bin/sh
+    goes in the first line of .git/hooks/pre-commit, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; git skips a hook that may not be executed
+  hook pre-commit  set -e
+    goes in a line of .git/hooks/pre-commit before every command, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; so that a failing command fails the hook
   hook pre-commit  git -c core.quotePath=false diff --cached --name-only --relative --diff-filter=ACMR | gragas query rules-for-files --files-from - --hook
-    goes in the pre-commit hook too, above check's line so that check's result is the hook's, if you want the rules of the staged files printed: it ends 0, and check does not ask for it
+    goes in a line of .git/hooks/pre-commit, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; above check's line so that check's result is the hook's, if you want the rules of the staged files printed: it ends 0, and check does not ask for it. git's own hook is not in the repository, so check cannot see it
   hook pre-commit  gragas check
-    goes in the pre-commit hook
+    goes in a line of .git/hooks/pre-commit, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; git's own hook is not in the repository, so check cannot see it
+  hook pre-push    #!/bin/sh
+    goes in the first line of .git/hooks/pre-push, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; git skips a hook that may not be executed
+  hook pre-push    set -e
+    goes in a line of .git/hooks/pre-push before every command, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; so that a failing command fails the hook
   hook pre-push    gragas check
-    goes in the pre-push hook
+    goes in a line of .git/hooks/pre-push, which is not there yet and has to be executable; git does not read it where core.hooksPath names another folder, so put the line there then; git's own hook is not in the repository, so check cannot see it
   ci               gragas check
-    goes in one step of your CI, after the install
+    goes in no file gragas can name: no CI gragas knows is set up here; after the install
   pointer          This project's rules come from gragas: `gragas query` answers a question over them, `gragas schema` says what a query can ask, `gragas status` says where the project stands, and `gragas explain <id>` explains one rule.
-    goes in AGENTS.md, as the line that points the agent at the rules
+    goes in a line of AGENTS.md, which is not there yet; the line that points the agent at the rules
   ignore           .gragas/state.json
-    goes in .gitignore
+    goes in a line of .gitignore
+  ignore           .gragas/holds.json
+    goes in a line of .gitignore
   ignore           .gragas/runs/
-    goes in .gitignore
+    goes in a line of .gitignore
+Or save .git/hooks/pre-commit whole, and make it executable:
+  | #!/bin/sh
+  | set -e
+  | gragas check
+Or save .git/hooks/pre-push whole, and make it executable:
+  | #!/bin/sh
+  | set -e
+  | gragas check
 Take these out, since gragas has no guard command and each now fails:
   .githooks/pre-commit:12: gragas guard staged

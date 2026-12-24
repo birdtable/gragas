@@ -178,16 +178,10 @@ func PageRows(ctx context.Context, assets port.Assets, rb port.Rulebook, files [
 // so no text of a rulebook can end the block or open another tag. In JSON a
 // "<" stands only inside a string, where the escape is allowed.
 func PutRows(page, document []byte) ([]byte, error) {
-	return putBlock(page, RowsFile, document)
-}
-
-// putBlock is page with document in its empty block for file, escaped as
-// PutRows says.
-func putBlock(page []byte, file string, document []byte) ([]byte, error) {
 	if !json.Valid(document) {
-		return nil, fmt.Errorf("the page's %s is not JSON", file)
+		return nil, fmt.Errorf("the rows for the page, %s, are not valid JSON", RowsFile)
 	}
-	open := []byte(`<script type="application/json" data-file="` + file + `">`)
+	open := fmt.Appendf(nil, `<script type="application/json" data-file="%s">`, RowsFile)
 	empty := append(bytes.Clone(open), "</script>"...)
 	if bytes.Count(page, open) != 1 || bytes.Count(page, empty) != 1 {
 		return nil, ErrPageBlock

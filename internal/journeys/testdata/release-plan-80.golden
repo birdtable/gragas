@@ -64,13 +64,16 @@ owner inputs
   checkers/sample/ from
   <repo>/owner/checkers/sample
   at t2:<sum>
+  checkers/wrapcheck-plugin/ from
+  <repo>/owner/checkers/wrapcheck-plugin
+  at t2:<sum>
   checkers/go-analyzers/ from
   <repo>/owner/analyzers
   at t2:<sum>
 
 folder
   <repo>/out/1.2.0,
-  37 files
+  38 files
   the names check did not run: no names list was given; set the names-file key
   or GRAGAS_NAMES_FILE
 

@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// maskedBook is a store whose every text cell has the listed names hidden.
+// maskedBook is a store whose every text cell is said as rowSay has it.
 type maskedBook struct {
 	port.Rulebook
 	names *format.Names
@@ -22,10 +22,11 @@ func (m maskedBook) Select(ctx context.Context, query string, params ...any) (mo
 	if err != nil {
 		return rows, maskErr(m.names, err)
 	}
+	say := rowSay(m.names)
 	for _, row := range rows.Rows {
 		for i, cell := range row {
 			if s, ok := cell.(string); ok {
-				row[i] = m.names.Mask(s)
+				row[i] = say(s)
 			}
 		}
 	}

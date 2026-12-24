@@ -309,6 +309,52 @@
               "pattern": "^([A-Za-z0-9@._/:,=+ -]|\\{tool\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+$",
               "description": "the run line gragas prints for a person to read, never runs: words, a space between them, and one command substitution such as $(go tool {tool}); {tool} is the tool's name, which gragas fills. Where the plugin's own run is not what a person is shown (go vet)"
             },
+            "run_line_all": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^([A-Za-z0-9@._/:,=+ -]|\\{tool\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+$",
+              "description": "the run line over the whole tree, for CI, where nothing is staged: the words of run_line, printed and never run by gragas. Allowed only where run_line has --staged"
+            },
+            "baseline": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "^([A-Za-z0-9@._/:,=+ -]|\\{tool\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+$",
+                  "description": "the line that records what the tool finds today, in the words of run_line, printed and never run by gragas"
+                },
+                "setting": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "at",
+                    "value"
+                  ],
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1024,
+                      "pattern": "^(/([^~/{}$`\\\\]|~[01])*)*$",
+                      "$ref": "#/$defs/ascii"
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9@._/:,=+-]+$"
+                    }
+                  },
+                  "description": "a key of the project's own settings file of the tool, a JSON pointer, and the value a person writes there so that only new findings count"
+                }
+              },
+              "description": "how the tool starts on old code, one of the two forms and not both: command, a line a person runs once, or setting. gragas prints it for a person and neither runs nor writes it"
+            },
             "install_raises": {
               "type": "array",
               "minItems": 1,
@@ -497,19 +543,19 @@
             "files": {
               "type": "array",
               "minItems": 1,
-              "maxItems": 8,
-              "description": "the names the tool looks for in one folder, in the tool's own order",
+              "maxItems": 128,
+              "description": "the names the tool looks for in one folder, in the tool's own order; a name may be a path below that folder",
               "items": {
-                "$ref": "#/$defs/placeName"
+                "$ref": "#/$defs/configName"
               }
             },
             "beside": {
               "type": "array",
               "minItems": 1,
-              "maxItems": 32,
+              "maxItems": 128,
               "description": "names the tool may read in place of files: with one there, nothing is compared and check says so",
               "items": {
-                "$ref": "#/$defs/placeName"
+                "$ref": "#/$defs/configName"
               }
             },
             "rule_files": {
@@ -1195,6 +1241,13 @@
           "maxLength": 71
         }
       }
+    },
+    "configName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^\\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?(/\\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$",
+      "description": "one file below the project's folder: a name, or names joined by /, each as placeName, so never . or .., no pattern and no backslash"
     },
     "placeName": {
       "type": "string",

@@ -44,6 +44,7 @@ func repoProject(t *testing.T) (dir string, env map[string]string) {
 		".gragas/pin.json": bookPin,
 		"a.go":             "package p\n",
 		"notes.md":         "Notes of the project.\n",
+		"hooks/pre-push":   heldHook(t),
 	}
 	for name, body := range repoBook() {
 		files["book/"+name] = body

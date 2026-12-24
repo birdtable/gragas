@@ -18,6 +18,11 @@ const WritesAlways = "always"
 // with no --apply and a form that writes only with it.
 const WritesBoth = "always, and with --apply"
 
+// WritesOwnFiles is the annotation's value for a command that writes files of
+// its own, each replaced whole: it claims no recorded run and takes no lock, so
+// it never waits for another run and needs no state folder.
+const WritesOwnFiles = "files of its own"
+
 // Contracts are the operations of the contract commands, each one operation of
 // the core, called once. A kind or an entity that is none, and a document in a
 // newer major, are told in the answer and are no error; an error is a read or

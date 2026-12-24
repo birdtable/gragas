@@ -868,6 +868,12 @@
           "usage": "The licence of the presets"
         },
         {
+          "name": "publisher",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A publisher whose checks the project takes, as the plan names it (repeat for more)"
+        },
+        {
           "name": "rulebook",
           "type": "string",
           "default": "",
@@ -883,7 +889,7 @@
           "name": "tools",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "A project: the tools whose config the printed wiring is made for (comma separated)"
+          "usage": "A project: only these tools in the printed wiring (comma separated); without it, those the rules of its parts use"
         },
         {
           "name": "version",
@@ -2147,6 +2153,12 @@
           "type": "string",
           "default": "",
           "usage": "The hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none"
+        },
+        {
+          "name": "publisher",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A publisher whose checks the project takes, as the plan names it (repeat for more)"
         },
         {
           "name": "to",

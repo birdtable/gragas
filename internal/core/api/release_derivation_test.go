@@ -1,12 +1,10 @@
 package coreapi_test
 
 import (
-	"errors"
 	"maps"
 	"strings"
 	"testing"
 
-	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/proof"
@@ -19,12 +17,12 @@ import (
 // the base fixture's.
 func nextRelease(t *testing.T, previous *model.Bundle, version string, change map[string]string) (model.Bundle, error) {
 	t.Helper()
-	golden := fixtureBundleDoc(t)
+	golden := fixtureFacts(t)
 	w := porttest.NewWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/block.schema.json", "v3/checker.schema.json",
-		"v3/rulemap.schema.json", "v3/document-grid.schema.json", "v3/document-bundle.schema.json")
+		"v3/rulemap.schema.json", "v3/document-grid.schema.json")
 	assets := map[string]string{"release/actions.json": actionsTable(t)}
 	for name, body := range filesBelow(t, bundleSchemas) {
 		assets[contract.SchemaDir+"/v3/"+name] = body
@@ -83,45 +81,4 @@ func hasRefusal(b model.Bundle, subject, why string) bool {
 		}
 	}
 	return false
-}
-
-// TestTheWriterJudgesCheckerCodeItself: a bundle handed in with no refusal
-// and a checker record that claims a review the history does not hold is
-// refused by the writer, naming the artifact; the same bundle with its record
-// as assembled is written. Planted failure: a writer that takes the bundle's
-// own refusals as the whole of them.
-func TestTheWriterJudgesCheckerCodeItself(t *testing.T) {
-	t.Parallel()
-	b, p := fixtureAssembled(t, "repo", true)
-	if len(b.Refusals) != 0 {
-		t.Fatalf("control: the fixture's refusals are %v; want none", b.Refusals)
-	}
-	if _, err := coreapi.EncodeBundle(p, b, p.Schema); err != nil {
-		t.Fatalf("control: the fixture as assembled is not written: %v", err)
-	}
-	forged := b
-	forged.Code = append([]model.CheckerRecord(nil), b.Code...)
-	forged.Code[0].ReviewedBy = []string{"alex", "box"}
-	out, err := coreapi.EncodeBundle(p, forged, p.Schema)
-	r, ok := errors.AsType[*contract.Refused](err)
-	if !ok || out != nil || !strings.Contains(r.Why, "checker code wrapcheck-plugin: its record says tests or reviewers") {
-		t.Errorf("EncodeBundle of a forged review: %d bytes, %v; want it refused naming wrapcheck-plugin", len(out), err)
-	}
-}
-
-// TestTheBundleWrittenFromTheBaseFixtureIsTheGolden: the base fixture, written
-// as a first release, is the committed golden byte for byte, and the golden
-// reads back under the contract's schema. The golden is the engine's own
-// bundle of the fixture, bump, changelog and rule map included.
-func TestTheBundleWrittenFromTheBaseFixtureIsTheGolden(t *testing.T) {
-	t.Parallel()
-	b, p := fixtureAssembled(t, "repo", true)
-	data, err := coreapi.EncodeBundle(p, b, p.Schema)
-	if err != nil {
-		t.Fatalf("the base fixture's bundle is not written: %v", err)
-	}
-	if _, err := contract.ReadBundle(data, contract.Schemas{Check: p.Schema, Files: p.Assets}); err != nil {
-		t.Fatalf("the written bundle fails its contract: %v", err)
-	}
-	configtest.Golden(t, "bundle-fixture-base.golden", data)
 }

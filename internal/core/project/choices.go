@@ -84,20 +84,8 @@ func Pick(cs []model.LayerChoice, answer []int) ([]model.LayerChoice, int) {
 func Count(book model.Book, parts, kinds []string) model.Counts {
 	var c model.Counts
 	for _, r := range book.Rules {
-		if r.Status != model.Active {
+		if !InForce(r, parts, kinds) {
 			continue
-		}
-		part, _, _ := strings.Cut(string(r.ID), ".")
-		if !slices.Contains(parts, part) {
-			continue
-		}
-		if sc := r.Scope; sc != nil {
-			if len(sc.Parts) > 0 && !sharesOne(sc.Parts, parts) {
-				continue
-			}
-			if len(sc.Kinds) > 0 && len(kinds) > 0 && !sharesOne(sc.Kinds, kinds) {
-				continue
-			}
 		}
 		c.Apply++
 		if heldByATool(r) {
@@ -107,6 +95,17 @@ func Count(book model.Book, parts, kinds []string) model.Counts {
 		}
 	}
 	return c
+}
+
+// InForce says whether r holds in a project that follows parts and declares kinds, as Count counts it.
+func InForce(r model.Rule, parts, kinds []string) bool {
+	part, _, _ := strings.Cut(string(r.ID), ".")
+	if r.Status != model.Active || !slices.Contains(parts, part) {
+		return false
+	}
+	sc := r.Scope
+	return sc == nil ||
+		(len(sc.Parts) == 0 || sharesOne(sc.Parts, parts)) && (len(sc.Kinds) == 0 || len(kinds) == 0 || sharesOne(sc.Kinds, kinds))
 }
 
 func sharesOne(a, b []string) bool {

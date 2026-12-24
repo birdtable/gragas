@@ -3,7 +3,7 @@ $ gragas contract validate newer.json
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  not ready  the report is written in contract 4.0 and this engine reads up to
-  contract 3.0
+  not ready  the changelog is written in contract 4.0 and this engine reads up
+  to contract 3.0
     gragas version
 --- stderr

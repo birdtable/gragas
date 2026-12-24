@@ -1,4 +1,4 @@
-// The standalone app's twelve views by their addresses, for the tests that walk
+// The standalone app's eleven views by their addresses, for the tests that walk
 // every one of them: each drawn over the fixture release, and taken down again.
 import { addresses as walked } from "../../core/test/addresses.ts";
 import { fixtureDocuments } from "../../core/test/rows.ts";
@@ -8,12 +8,11 @@ import {
   type DataSource,
 } from "@gragas/core";
 import { expect } from "vitest";
-import reportText from "../../../../internal/host/assets/contract/fixture/report-weakened.json?raw";
 import { createPageHistory } from "../src/router.tsx";
 import { viewIds } from "../src/views.ts";
 import { mount, unmount } from "./app.tsx";
 
-export const views = [...viewIds, "here"] as const;
+export const views = viewIds;
 export type View = (typeof views)[number];
 
 /** Each view at one address that draws it: a view with none does not compile. */
@@ -55,7 +54,6 @@ export function draw(
   {
     embed = false,
     documents = fixtureDocuments(),
-    report = reportText,
     base = "http://127.0.0.1:9/",
     paged = false,
     client = createExplorerClient(),
@@ -71,12 +69,9 @@ export function draw(
     /** Told of every commit of the app. */
     onCommit?: () => void;
     documents?: readonly { file: string; text: string }[];
-    /** The report beside the page; null for none. */
-    report?: string | null;
   }> = {},
 ): void {
   for (const { file, text } of documents) inline(file, text);
-  if (report !== null) inline("report.json", report);
   const joined = address.includes("?") ? "&" : "?";
   if (embed) window.location.hash = `${address}${joined}embed=1`;
   else if (paged) window.location.hash = address;

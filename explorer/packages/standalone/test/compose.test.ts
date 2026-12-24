@@ -5,10 +5,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { here as hereView, manifests, registered } from "../src/compose.ts";
+import { manifests, registered } from "../src/compose.ts";
 import * as embed from "../src/compose-embed.ts";
-import { HereUnavailablePage } from "../src/here-absent.tsx";
-import { HerePage } from "../src/here/here.container.tsx";
 import { viewIds } from "../src/views.ts";
 
 const here = fileURLToPath(new URL("..", import.meta.url));
@@ -61,9 +59,8 @@ test("only the composition files and the routes import a view", () => {
   expect(offenders).toEqual([]);
 });
 
-// The iframe entry's composition (A53) repeats compose.ts's eleven rows, since
-// importing compose.ts would carry the here view into that entry. Each row is
-// the same view: the same page and the same search schema.
+// The iframe entry's composition (A53) repeats compose.ts's eleven rows. Each
+// row is the same view: the same page and the same search schema.
 test("compose-embed.ts holds the same eleven views as compose.ts", () => {
   expect(Object.keys(embed.manifests)).toEqual(Object.keys(manifests));
   for (const id of viewIds) {
@@ -71,12 +68,6 @@ test("compose-embed.ts holds the same eleven views as compose.ts", () => {
     expect(embed.manifests[id].search).toBe(manifests[id].search);
   }
   expect(embed.registered).toEqual(registered);
-  expect(embed.readsReport).toBe(false);
-});
-
-test("here is the here view in compose.ts and unavailable in compose-embed.ts", () => {
-  expect(hereView.Page).toBe(HerePage);
-  expect(embed.here.Page).toBe(HereUnavailablePage);
 });
 
 test("compose-embed.ts never imports compose.ts", () => {

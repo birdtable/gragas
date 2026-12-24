@@ -14,7 +14,6 @@ import { Route as AttentionRouteImport } from "./routes/attention";
 import { Route as ChangelogRouteImport } from "./routes/changelog";
 import { Route as CoverageRouteImport } from "./routes/coverage";
 import { Route as HealthRouteImport } from "./routes/health";
-import { Route as HereRouteImport } from "./routes/here";
 import { Route as RulebooksRouteImport } from "./routes/rulebooks";
 import { Route as StandingRouteImport } from "./routes/standing";
 import { Route as TermsRouteImport } from "./routes/terms";
@@ -46,11 +45,6 @@ const CoverageRoute = CoverageRouteImport.update({
 const HealthRoute = HealthRouteImport.update({
   id: "/health",
   path: "/health",
-  getParentRoute: () => rootRouteImport,
-} as any);
-const HereRoute = HereRouteImport.update({
-  id: "/here",
-  path: "/here",
   getParentRoute: () => rootRouteImport,
 } as any);
 const RulebooksRoute = RulebooksRouteImport.update({
@@ -95,7 +89,6 @@ export interface FileRoutesByFullPath {
   "/changelog": typeof ChangelogRoute;
   "/coverage": typeof CoverageRoute;
   "/health": typeof HealthRoute;
-  "/here": typeof HereRoute;
   "/rulebooks": typeof RulebooksRoute;
   "/standing": typeof StandingRoute;
   "/terms": typeof TermsRoute;
@@ -110,7 +103,6 @@ export interface FileRoutesByTo {
   "/changelog": typeof ChangelogRoute;
   "/coverage": typeof CoverageRoute;
   "/health": typeof HealthRoute;
-  "/here": typeof HereRoute;
   "/rulebooks": typeof RulebooksRoute;
   "/standing": typeof StandingRoute;
   "/terms": typeof TermsRoute;
@@ -126,7 +118,6 @@ export interface FileRoutesById {
   "/changelog": typeof ChangelogRoute;
   "/coverage": typeof CoverageRoute;
   "/health": typeof HealthRoute;
-  "/here": typeof HereRoute;
   "/rulebooks": typeof RulebooksRoute;
   "/standing": typeof StandingRoute;
   "/terms": typeof TermsRoute;
@@ -143,7 +134,6 @@ export interface FileRouteTypes {
     | "/changelog"
     | "/coverage"
     | "/health"
-    | "/here"
     | "/rulebooks"
     | "/standing"
     | "/terms"
@@ -158,7 +148,6 @@ export interface FileRouteTypes {
     | "/changelog"
     | "/coverage"
     | "/health"
-    | "/here"
     | "/rulebooks"
     | "/standing"
     | "/terms"
@@ -173,7 +162,6 @@ export interface FileRouteTypes {
     | "/changelog"
     | "/coverage"
     | "/health"
-    | "/here"
     | "/rulebooks"
     | "/standing"
     | "/terms"
@@ -189,7 +177,6 @@ export interface RootRouteChildren {
   ChangelogRoute: typeof ChangelogRoute;
   CoverageRoute: typeof CoverageRoute;
   HealthRoute: typeof HealthRoute;
-  HereRoute: typeof HereRoute;
   RulebooksRoute: typeof RulebooksRoute;
   StandingRoute: typeof StandingRoute;
   TermsRoute: typeof TermsRoute;
@@ -234,13 +221,6 @@ declare module "@tanstack/react-router" {
       path: "/health";
       fullPath: "/health";
       preLoaderRoute: typeof HealthRouteImport;
-      parentRoute: typeof rootRouteImport;
-    };
-    "/here": {
-      id: "/here";
-      path: "/here";
-      fullPath: "/here";
-      preLoaderRoute: typeof HereRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     "/rulebooks": {
@@ -301,7 +281,6 @@ const rootRouteChildren: RootRouteChildren = {
   ChangelogRoute: ChangelogRoute,
   CoverageRoute: CoverageRoute,
   HealthRoute: HealthRoute,
-  HereRoute: HereRoute,
   RulebooksRoute: RulebooksRoute,
   StandingRoute: StandingRoute,
   TermsRoute: TermsRoute,

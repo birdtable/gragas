@@ -2,10 +2,12 @@ package coreapi
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/birdtable/go-files/jsonl"
 
@@ -70,20 +72,65 @@ func saidValue(names *format.Names, v any) (any, bool) {
 	return v, changed
 }
 
-// maskValue is v, a value of a row, with each name of the list hidden in the
-// texts it holds.
-func maskValue(names *format.Names, v any) any {
+// maskValue is v, a value of a row, with each text it holds as say gives it.
+func maskValue(say func(string) string, v any) any {
 	switch v := v.(type) {
 	case string:
-		return names.Mask(v)
+		return say(v)
 	case []any:
 		for i := range v {
-			v[i] = maskValue(names, v[i])
+			v[i] = maskValue(say, v[i])
 		}
 	case map[string]any:
 		for k := range v {
-			v[k] = maskValue(names, v[k])
+			v[k] = maskValue(say, v[k])
 		}
 	}
 	return v
+}
+
+// rowSay is how a text a query or a page reads from a row is said: a login in
+// an address hidden, and then each name of the list.
+func rowSay(names *format.Names) func(string) string {
+	return func(text string) string { return names.Mask(cellSaid(text)) }
+}
+
+// cellSaid is a cell's text with each login in an address not shown. A cell that
+// holds JSON, a binding's value say, is read as JSON by the page: it is said
+// string by string and key by key, stays JSON, and keeps its bytes where none of
+// them holds a login. Keys that are said alike are all kept, each later one
+// numbered. Any other text is judged word by word.
+func cellSaid(text string) string {
+	if json.Valid([]byte(text)) {
+		walk := masking{say: addressSaid, numbered: true}
+		out, err := walkedJSON([]byte(text), walk, func(s string) string { return s })
+		// compared before the line end goes: a cell's own is kept
+		if err == nil && string(out) == text {
+			return text
+		}
+		if err == nil {
+			return strings.TrimSuffix(string(out), "\n")
+		}
+	}
+	return addressSaid(text)
+}
+
+// addressSaid is text with each word that holds a login in an address not
+// shown. It asks less than sayNoLogin: a row holds patterns and the names of
+// packages, which a reader needs whole.
+func addressSaid(text string) string {
+	if !strings.Contains(text, ":") {
+		return text
+	}
+	var said strings.Builder
+	rest := text
+	for word := range strings.FieldsSeq(text) {
+		space, after, _ := strings.Cut(rest, word)
+		if holdsLogin(withoutNoSecret(word)) {
+			word = loginNotShown
+		}
+		said.WriteString(space + word)
+		rest = after
+	}
+	return said.String() + rest
 }

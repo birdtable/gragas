@@ -6,10 +6,6 @@ import "github.com/birdtable/gragas/internal/canon"
 // document carries its contract version and no kind.
 func own(k Kind) string {
 	switch k {
-	case Bundle:
-		return "rules"
-	case Report:
-		return "sections"
 	case Changelog:
 		return "releases"
 	case SARIF:
@@ -22,6 +18,8 @@ func own(k Kind) string {
 		return "cells"
 	case RenderingManifest:
 		return "accepted"
+	case Holds:
+		return "made_over"
 	}
 	return ""
 }

@@ -4,10 +4,10 @@ $ gragas contract validate bad.json
 gragas  v1.2.3 (abc1234) go<version>
 
 Findings
-about   what is wrong, and the fix
-bundle  schema at top: Additional properties are not allowed ('was' was
-        unexpected)
-bundle  schema at adapters_used: 'none' is not of type 'array'
+about      what is wrong, and the fix
+changelog  schema at top: Additional properties are not allowed ('was' was
+           unexpected)
+changelog  schema at releases: 'none' is not of type 'array'
 
-  findings   bundle, contract 3.0, 2 findings
+  findings   changelog, contract 3.0, 2 findings
 --- stderr

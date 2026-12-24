@@ -1,0 +1,57 @@
+package coreapi
+
+import (
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// ProjectAsk is what the layer above gives check in a project: the tables and
+// the program's answers the read needs, the clock, and the names list's path.
+// Nothing in it is read from the repository.
+type ProjectAsk struct {
+	// Publishers are the publishers PublishersIn gives a yes to.
+	Publishers []string
+	Readers    Readers
+	Tiers      TierTable
+	// Plugins is the ports the tools' installed plugins are read through; its
+	// zero value reads no tool (ErrNoPlugin).
+	Plugins AuditPlugins
+	TOML    TOML
+	// Today is the date, YYYY-MM-DD; nil gives no date.
+	Today func() string
+	// NamesFile is the private names list's path; "" when none is named.
+	NamesFile string
+	// OpenHistory opens the repository's history for the names, tracked-files
+	// and counts checks, nil in a build with no git; BaseRef is the ref whose
+	// merge base with HEAD the counts are taken against, "" for DefaultBase.
+	OpenHistory func() (port.History, error)
+	BaseRef     string
+	// CI is true where the run is a CI's: no merge base is then a finding.
+	CI bool
+	// Files names the project's files beside the pin; a file with no name is
+	// not read.
+	Files ProjectNames
+	// WithdrawnDays is the last fetch's age past which the list is read again.
+	WithdrawnDays int
+	// Kept is where the explain index is kept; its zero value keeps none.
+	Kept Kept
+	// Releases is the releases cache a book's parent is read from, to resolve
+	// the chain the explain index keeps its preset of.
+	Releases       Releases
+	start, pinFile string // where the pin was found from, to make exports again
+	// atPin is the project at the release its pin's file names, which the run
+	// reads the checks of where the lock holds another one.
+	atPin project.Loaded
+	// read gathers what the check reads to judge, nil where no record is kept
+	read *heldInputs
+	// Engine is this build's version, as the build recorded it; "" when it
+	// recorded none. A pinned release's engine minimum is held to it.
+	Engine string
+	// Line makes the wiring's command lines, as init's; nil says them in words.
+	Line LineMaker
+	// RunPoint is where in the work this check runs, as its command line names
+	// it; "" for a check told none, as at a desk. A recorded run is asked for
+	// from its rule's own run point on.
+	RunPoint model.RunPoint
+}

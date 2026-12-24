@@ -38,8 +38,8 @@ func TestAnUpgradeOfAnSSHSourceGoesThroughACloneAndBack(t *testing.T) {
 	const ssh, clone = "ssh://git@example.test/book.git", "/work/book"
 	u := upProject{pin: "1.0.0", lock: "1.0.0"}
 	// check reads the part the pin names, so the stand-in is given one.
-	const partless, parted = "\"layers\": [],\n    \"parts\": []", `"layers": [{"name": "Language", "order": 1, "slug": "language"}],
-    "parts": [{"concerns": [], "layer": "language", "name": "Go", "order": 1, "slug": "go"}]`
+	const partless, parted = "\"structure\": {\n    \"format\": 0\n  }", `"structure": {"format": 0, "layers": [{"name": "Language", "order": 1, "slug": "language",
+    "parts": [{"concerns": [], "layer": "language", "name": "Go", "order": 1, "slug": "go"}]}]}`
 	files := func(v string) map[string]string {
 		tree := u.release(t, v)
 		if !strings.Contains(tree[format.RulebookFile], partless) {

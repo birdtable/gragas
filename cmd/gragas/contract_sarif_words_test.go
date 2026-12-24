@@ -20,17 +20,17 @@ import (
 // Risk: the SARIF document is uploaded, and it says a listed name.
 func TestContractValidateSARIFHidesAListedNameInItsMessages(t *testing.T) {
 	t.Parallel()
-	bundle, err := os.ReadFile(path.Join(minimalDocs, "bundle.json"))
+	changelog, err := os.ReadFile(path.Join(minimalDocs, "changelog.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, tc := range map[string]struct{ with, want string }{
-		"a key":   {`"released": false, "` + listedName + `": 1,`, "('%s' was unexpected)"},
-		"a value": {`"released": "` + listedName + `",`, "at released: '%s' is not of type"},
+		"a key":   {`"releases": [], "` + listedName + `": 1,`, "('%s' was unexpected)"},
+		"a value": {`"releases": "` + listedName + `",`, "at releases: '%s' is not of type"},
 	} {
-		text := strings.Replace(string(bundle), `"released": false,`, tc.with, 1)
-		if text == string(bundle) {
-			t.Fatalf("%s: the plant did not change the bundle", name)
+		text := strings.Replace(string(changelog), `"releases": [],`, tc.with, 1)
+		if text == string(changelog) {
+			t.Fatalf("%s: the plant did not change the changelog", name)
 		}
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

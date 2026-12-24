@@ -205,3 +205,30 @@ func TestARulebookBelowTheTopReleasesItsBuiltCheckers(t *testing.T) {
 		t.Errorf("refused %+v; want nothing", refused)
 	}
 }
+
+// TestCheckersNobodyReleasesTakeAnEmptyFolder: the rulebook in rulebook/, a
+// folder in checkers/ at the repository's root and no row: given an empty
+// --checkers folder, the release holds no checker and finds nothing; given
+// none, it is refused. Risk: a rulebook that releases none of its checkers
+// cannot be released.
+func TestCheckersNobodyReleasesTakeAnEmptyFolder(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("/book", map[string]string{"checkers/house/README.md": "not released\n"})
+	empty := string(w.Seed("/built", map[string]string{}))
+	folders, code, err := compiledCheckers(t.Context(), w.Ports(), root, "rulebook", empty, "")
+	if err != nil || len(folders) != 0 || len(code) != 0 {
+		t.Errorf("an empty folder: %v, %+v, %v; want no checker and no refusal", folders, code, err)
+	}
+	in, err := checkerCode(w.Ports(), root, "rulebook", model.Book{}, format.Composed{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, found := link.Checkers(w.Ports().Schema, in); len(found) != 0 {
+		t.Errorf("found %v; want nothing", found)
+	}
+	_, _, err = compiledCheckers(t.Context(), w.Ports(), root, "rulebook", "", "")
+	if refused, ok := errors.AsType[*release.Refusal](err); !ok || !strings.Contains(refused.Msg, "no --checkers folder") {
+		t.Errorf("no folder: %v; want it refused saying no --checkers folder is given", err)
+	}
+}

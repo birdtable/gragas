@@ -22,7 +22,7 @@ const CommonFile = "common.schema.json"
 func FieldReference(all map[string]*ordered.Map, dir string, shown map[string]string) string {
 	var b strings.Builder
 	major := fmt.Sprint(Current().Major)
-	b.WriteString("# The contract's field reference, v" + major + "\n\nThe fields of contract " + major + ", written from the schemas under `" + dir + "` by `gragas-generate`. A field is derived, with its rule, or authored, or nothing writes it yet. The explorer's own list of the fields it reads, [fields.json](../explorer/contract/fields.json), is a worked example of a consumer. Edit the schemas and run `task gen`; a hand edit is lost.\n")
+	b.WriteString("# The contract's field reference, v" + major + "\n\nThe fields of contract " + major + ", written from the schemas under `" + dir + "` by `gragas-generate`. A field is derived, with its rule, or authored, or nothing writes it yet. The explorer's own list of the fields it reads, [fields.json](../explorer/contract/fields.json), is a worked example of a consumer. Edit the schemas and run `task gen`; a hand edit is lost. An entity that no document carries describes a word of the contract and is promised to nobody until a document carries it.\n")
 	names := make([]string, 0, len(all))
 	for n := range all {
 		if n != CommonFile {

@@ -14,7 +14,7 @@ import (
 )
 
 // inProject runs the project form when the working folder holds no
-// rulebook.yaml of its own and a pin lies in it or above it, and says whether
+// rulebook of its own and a pin lies in it or above it, and says whether
 // it did; the code is the run's.
 func inProject(c *cobra.Command, s kit.Session, args []string) (bool, int) {
 	ctx := c.Context()

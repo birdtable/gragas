@@ -1,0 +1,373 @@
+// Written by gragas-generate from internal/host/assets/contract/schema/v3/document-holds.schema.json; edits are lost, so edit the source and run task gen.
+
+package contract
+
+import "github.com/birdtable/gragas/internal/canon"
+
+// HoldsDocument is how far a project holds the rules that apply to it, as the last whole check found it; the document came after v0.2.0, which ships without it.
+type HoldsDocument struct {
+	// Decides: which contract version's schema reads the document, and whether it is read or ends not ready on a newer major.
+	// Since contract 3.0.
+	Contract Contract `json:"contract"`
+	// Display only.
+	// Since contract 3.0.
+	// Constraints: at least 1.
+	Format int `json:"format"`
+	// Decides: whether the counts are of what is there now.
+	// Since contract 3.0.
+	Pin HoldsDocumentPin `json:"pin"`
+	// Decides: whether the counts are of what is there now.
+	// Since contract 3.0.
+	LockDigest DigestOrEmpty `json:"lock_digest"`
+	// each project file the rules were judged by, empty digest for one that is not there.
+	// Decides: whether the counts are of what is there now.
+	// Since contract 3.0.
+	MadeOver []HoldsDocumentMadeOver `json:"made_over"`
+	// Display only.
+	// Since contract 3.0.
+	Holds HoldsDocumentHolds `json:"holds"`
+	// the places the project filled, with what it named there.
+	// Display only.
+	// Since contract 3.0.
+	// Absent means [].
+	Places []HoldsDocumentPlaces `json:"places,omitempty"`
+	// the other rulebooks with rules in force that the check did not judge: a parent's release counts what no nearer layer holds or excludes, an import's what the pinned rulebook neither holds nor excludes in the parts it takes; empty where every rule was judged.
+	// Display only.
+	// Since contract 3.0.
+	Unjudged []HoldsDocumentUnjudged `json:"unjudged"`
+	// Display only.
+	// Since contract 3.0.
+	Waivers []HoldsDocumentWaivers `json:"waivers"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocument.
+func (v HoldsDocument) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["contract"] = v.Contract.ToCanon()
+	o["format"] = wholeOf(v.Format)
+	o["pin"] = v.Pin.ToCanon()
+	o["lock_digest"] = v.LockDigest.ToCanon()
+	o["made_over"] = listOf(v.MadeOver, HoldsDocumentMadeOver.ToCanon)
+	o["holds"] = v.Holds.ToCanon()
+	keep(o, "places", listOf(v.Places, HoldsDocumentPlaces.ToCanon), len(v.Places) > 0)
+	o["unjudged"] = listOf(v.Unjudged, HoldsDocumentUnjudged.ToCanon)
+	o["waivers"] = listOf(v.Waivers, HoldsDocumentWaivers.ToCanon)
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member HoldsDocument has no
+// field for, under its exact name, is refused.
+func (v *HoldsDocument) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *HoldsDocument) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "contract", "format", "pin", "lock_digest", "made_over", "holds", "places", "unjudged", "waivers")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "contract", &v.Contract, readVia[Contract]),
+		field(o, at, "format", &v.Format, readWhole),
+		field(o, at, "pin", &v.Pin, readVia[HoldsDocumentPin]),
+		field(o, at, "lock_digest", &v.LockDigest, readVia[DigestOrEmpty]),
+		field(o, at, "made_over", &v.MadeOver, listRead(readVia[HoldsDocumentMadeOver])),
+		field(o, at, "holds", &v.Holds, readVia[HoldsDocumentHolds]),
+		field(o, at, "places", &v.Places, listRead(readVia[HoldsDocumentPlaces])),
+		field(o, at, "unjudged", &v.Unjudged, listRead(readVia[HoldsDocumentUnjudged])),
+		field(o, at, "waivers", &v.Waivers, listRead(readVia[HoldsDocumentWaivers])),
+	)
+}
+
+// HoldsDocumentPin is has the shape the schema gives it.
+type HoldsDocumentPin struct {
+	// Decides: whether the counts are of what is there now.
+	// Since contract 3.0.
+	Rulebook Text `json:"rulebook"`
+	// empty where the pin follows a folder and no release.
+	// Decides: whether the counts are of what is there now.
+	// Since contract 3.0.
+	Version TextOrEmpty `json:"version"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentPin.
+func (v HoldsDocumentPin) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["rulebook"] = v.Rulebook.ToCanon()
+	o["version"] = v.Version.ToCanon()
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentPin has no
+// field for, under its exact name, is refused.
+func (v *HoldsDocumentPin) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *HoldsDocumentPin) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "rulebook", "version")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "rulebook", &v.Rulebook, readVia[Text]),
+		field(o, at, "version", &v.Version, readVia[TextOrEmpty]),
+	)
+}
+
+// HoldsDocumentMadeOver is has the shape the schema gives it.
+type HoldsDocumentMadeOver struct {
+	// Decides: whether the counts are of what is there now.
+	// Since contract 3.0.
+	Path Path `json:"path"`
+	// Decides: whether the counts are of what is there now.
+	// Since contract 3.0.
+	Digest DigestOrEmpty `json:"digest"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentMadeOver.
+func (v HoldsDocumentMadeOver) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["path"] = v.Path.ToCanon()
+	o["digest"] = v.Digest.ToCanon()
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentMadeOver has no
+// field for, under its exact name, is refused.
+func (v *HoldsDocumentMadeOver) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *HoldsDocumentMadeOver) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "path", "digest")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "path", &v.Path, readVia[Path]),
+		field(o, at, "digest", &v.Digest, readVia[DigestOrEmpty]),
+	)
+}
+
+// HoldsDocumentHoldsOpen is has the shape the schema gives it.
+type HoldsDocumentHoldsOpen struct {
+	// Display only.
+	// Since contract 3.0.
+	Rule ID `json:"rule"`
+	// one of gragas's own sentences, never the project's words.
+	// Display only.
+	// Since contract 3.0.
+	Why Text `json:"why"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentHoldsOpen.
+func (v HoldsDocumentHoldsOpen) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["rule"] = v.Rule.ToCanon()
+	o["why"] = v.Why.ToCanon()
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentHoldsOpen has no
+// field for, under its exact name, is refused.
+func (v *HoldsDocumentHoldsOpen) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *HoldsDocumentHoldsOpen) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "rule", "why")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "rule", &v.Rule, readVia[ID]),
+		field(o, at, "why", &v.Why, readVia[Text]),
+	)
+}
+
+// HoldsDocumentHolds is has the shape the schema gives it.
+type HoldsDocumentHolds struct {
+	// rules a tool holds.
+	// Display only.
+	// Since contract 3.0.
+	// Constraints: at least 0.
+	Held int `json:"held"`
+	// rules a tool holds only in part.
+	// Display only.
+	// Since contract 3.0.
+	// Constraints: at least 0.
+	Half int `json:"half"`
+	// rules a reader holds.
+	// Display only.
+	// Since contract 3.0.
+	// Constraints: at least 0.
+	Reader int `json:"reader"`
+	// Display only.
+	// Since contract 3.0.
+	Open []HoldsDocumentHoldsOpen `json:"open"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentHolds.
+func (v HoldsDocumentHolds) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["held"] = wholeOf(v.Held)
+	o["half"] = wholeOf(v.Half)
+	o["reader"] = wholeOf(v.Reader)
+	o["open"] = listOf(v.Open, HoldsDocumentHoldsOpen.ToCanon)
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentHolds has no
+// field for, under its exact name, is refused.
+func (v *HoldsDocumentHolds) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *HoldsDocumentHolds) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "held", "half", "reader", "open")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "held", &v.Held, readWhole),
+		field(o, at, "half", &v.Half, readWhole),
+		field(o, at, "reader", &v.Reader, readWhole),
+		field(o, at, "open", &v.Open, listRead(readVia[HoldsDocumentHoldsOpen])),
+	)
+}
+
+// HoldsDocumentPlaces is has the shape the schema gives it.
+type HoldsDocumentPlaces struct {
+	// Display only.
+	// Since contract 3.0.
+	Place Text `json:"place"`
+	// Display only.
+	// Since contract 3.0.
+	Values []Text `json:"values"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentPlaces.
+func (v HoldsDocumentPlaces) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["place"] = v.Place.ToCanon()
+	o["values"] = listOf(v.Values, Text.ToCanon)
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentPlaces has no
+// field for, under its exact name, is refused.
+func (v *HoldsDocumentPlaces) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *HoldsDocumentPlaces) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "place", "values")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "place", &v.Place, readVia[Text]),
+		field(o, at, "values", &v.Values, listRead(readVia[Text])),
+	)
+}
+
+// HoldsDocumentUnjudgedAs is has the shape the schema gives it.
+type HoldsDocumentUnjudgedAs string
+
+// The values of HoldsDocumentUnjudgedAs.
+const (
+	HoldsDocumentUnjudgedAsParent HoldsDocumentUnjudgedAs = "parent"
+	HoldsDocumentUnjudgedAsImport HoldsDocumentUnjudgedAs = "import"
+)
+
+// ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentUnjudgedAs.
+func (v HoldsDocumentUnjudgedAs) ToCanon() canon.Value {
+	return textOf(string(v))
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentUnjudgedAs has no
+// field for, under its exact name, is refused.
+func (v *HoldsDocumentUnjudgedAs) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *HoldsDocumentUnjudgedAs) fromAt(c canon.Value, at string) error {
+	x, err := readText(c, at)
+	*v = HoldsDocumentUnjudgedAs(x)
+	return err
+}
+
+// HoldsDocumentUnjudged is has the shape the schema gives it.
+type HoldsDocumentUnjudged struct {
+	// Display only.
+	// Since contract 3.0.
+	Rulebook Text `json:"rulebook"`
+	// Display only.
+	// Since contract 3.0.
+	As HoldsDocumentUnjudgedAs `json:"as"`
+	// null means not known, since the release could not be read here.
+	// Display only.
+	// Since contract 3.0.
+	// Constraints: at least 1.
+	Rules *int `json:"rules"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentUnjudged.
+func (v HoldsDocumentUnjudged) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["rulebook"] = v.Rulebook.ToCanon()
+	o["as"] = v.As.ToCanon()
+	o["rules"] = canon.Null{}
+	keepPtr(o, "rules", v.Rules, wholeOf)
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentUnjudged has no
+// field for, under its exact name, is refused.
+func (v *HoldsDocumentUnjudged) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *HoldsDocumentUnjudged) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "rulebook", "as", "rules")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "rulebook", &v.Rulebook, readVia[Text]),
+		field(o, at, "as", &v.As, readVia[HoldsDocumentUnjudgedAs]),
+		field(o, at, "rules", &v.Rules, ptrRead(readWhole)),
+	)
+}
+
+// HoldsDocumentWaivers is has the shape the schema gives it.
+type HoldsDocumentWaivers struct {
+	// Display only.
+	// Since contract 3.0.
+	Rule ID `json:"rule"`
+	// Display only.
+	// Since contract 3.0.
+	Path TextOrEmpty `json:"path"`
+	// Display only.
+	// Since contract 3.0.
+	Until Date `json:"until"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentWaivers.
+func (v HoldsDocumentWaivers) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["rule"] = v.Rule.ToCanon()
+	o["path"] = v.Path.ToCanon()
+	o["until"] = v.Until.ToCanon()
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentWaivers has no
+// field for, under its exact name, is refused.
+func (v *HoldsDocumentWaivers) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *HoldsDocumentWaivers) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "rule", "path", "until")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "rule", &v.Rule, readVia[ID]),
+		field(o, at, "path", &v.Path, readVia[TextOrEmpty]),
+		field(o, at, "until", &v.Until, readVia[Date]),
+	)
+}

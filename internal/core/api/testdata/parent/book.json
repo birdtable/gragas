@@ -1,0 +1,84 @@
+{
+  "identity": {
+    "format": 0,
+    "name": "fixture-parent",
+    "version": "0.9.0",
+    "kind": "base",
+    "licences": {},
+    "governance": {
+      "decision_required": false,
+      "trial_releases": 0,
+      "review_days": 0
+    },
+    "tested": {
+      "min_engine": "0.0.0"
+    }
+  },
+  "structure": {
+    "format": 0
+  },
+  "rules": [
+    {
+      "id": "std.errors.1",
+      "statement": "Return an error; do not stop the program.",
+      "strength": "must",
+      "status": "active",
+      "reasoning": {},
+      "origin": "authored",
+      "bindings": [
+        {
+          "tool": "golangci-lint",
+          "target": "source",
+          "key": "wrapcheck",
+          "value": true,
+          "severity": "warning",
+          "rung": 1,
+          "run_point": "commit"
+        }
+      ]
+    },
+    {
+      "id": "std.errors.2",
+      "statement": "Name the operation that failed in the message.",
+      "strength": "should",
+      "status": "active",
+      "reasoning": {},
+      "origin": "authored"
+    },
+    {
+      "id": "std.errors.3",
+      "statement": "Wrap an error with the call that failed.",
+      "strength": "should",
+      "status": "active",
+      "reasoning": {},
+      "origin": "authored"
+    },
+    {
+      "id": "std.errors.4",
+      "statement": "Check every error a call returns.",
+      "strength": "must",
+      "status": "active",
+      "reasoning": {},
+      "origin": "authored",
+      "bindings": [
+        {
+          "tool": "golangci-lint",
+          "target": "source",
+          "key": "errorlint",
+          "value": true,
+          "severity": "error",
+          "rung": 1,
+          "run_point": "commit"
+        }
+      ]
+    },
+    {
+      "id": "std.errors.5",
+      "statement": "Log an error where it is handled, once.",
+      "strength": "should",
+      "status": "retired",
+      "reasoning": {},
+      "origin": "authored"
+    }
+  ]
+}

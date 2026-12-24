@@ -56,7 +56,8 @@ type NotReady struct {
 	Why string
 	// Err is the cause, when there is one.
 	Err error
-	// Next is the line to type that cures it, "" when no one line does.
+	// Next is the line to type that cures it, or what to do where no one line
+	// does, "" when neither is known.
 	Next string
 }
 

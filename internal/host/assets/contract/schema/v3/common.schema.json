@@ -30,7 +30,7 @@
           "x-introduced": "1.0"
         }
       },
-      "description": "the versions every report and bundle carries; the format is the document's own top-level key"
+      "description": "which versions a bundle was made with; its format stands apart, as a key at the top of the document"
     },
     "id": {
       "type": "string",

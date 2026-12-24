@@ -25,13 +25,13 @@ import (
 // list not held to it.
 func TestContractValidateSARIFPlacesItsDocumentInTheProject(t *testing.T) {
 	t.Parallel()
-	minimal, err := os.ReadFile(path.Join(minimalDocs, "bundle.json"))
+	minimal, err := os.ReadFile(path.Join(minimalDocs, "changelog.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	faulty := strings.Replace(string(minimal), `"released": false,`, `"released": false, "trusted": true,`, 1)
+	faulty := strings.Replace(string(minimal), `"releases": [],`, `"releases": [], "trusted": true,`, 1)
 	if faulty == string(minimal) {
-		t.Fatal("the bundle has no released member to plant beside")
+		t.Fatal("the changelog has no releases member to plant beside")
 	}
 	const above = "folderabove"
 	top := filepath.Join(t.TempDir(), above)

@@ -1,0 +1,120 @@
+package journeys
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
+)
+
+// prettierRepo is a project that pins a book with a rule that binds Prettier,
+// committed once and branched as gateBase. Its two ignore files each name a
+// tracked file in another case. Where fold is true, the clone's own config says
+// core.ignorecase=true.
+func prettierRepo(t *testing.T, fold bool) (dir string, env map[string]string) {
+	t.Helper()
+	book := projectBook()
+	book["language/go/rules/errors.yaml"] += "  - id: go.errors.2\n    statement: Format with Prettier.\n    strength: must\n    status: active\n    origin: authored\n    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n      - {tool: prettier, target: config, key: semi, severity: error, rung: 0, run_point: push}\n"
+	dir = projectRepoOf(t, book, bookPin, "gate")
+	if err := os.Remove(filepath.Join(dir, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		".gitignore": "NOTES.md\n", ".prettierignore": "Draft.md\n",
+		"notes.md": "notes\n", "draft.md": "draft\n", "extra.md": "extra\n",
+	} {
+		filestest.WriteFile(t, filepath.Join(dir, name), []byte(body))
+	}
+	env = ruleEnv(t)
+	env["GRAGAS_BASE_REF"] = gateBase
+	gitIn(t, dir, env, "init", "-q")
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
+	if fold {
+		gittest.SetConfig(t, dir, "core.ignorecase", "true")
+	}
+	gitIn(t, dir, env, "add", "-f", "notes.md", "draft.md")
+	commitAll(t, dir, env)
+	gitIn(t, dir, env, "branch", gateBase)
+	return dir, env
+}
+
+// ignoreSaid is what check printed in the project, its wrapped lines joined.
+// It fails the test where check did not come as far as the Prettier rule.
+func ignoreSaid(t *testing.T, dir string, env map[string]string) string {
+	t.Helper()
+	got := gateCheck(t, dir, env)
+	said := strings.Join(strings.Fields(got.stdout+got.stderr), " ")
+	if !strings.Contains(said, "prettier: 1 binding not judged") {
+		t.Fatalf("check did not reach the Prettier rule: exit %d\n%s%s", got.code, got.stdout, got.stderr)
+	}
+	return said
+}
+
+// unchangedNotesNothing commits one file past the merge base, no ignore file.
+func unchangedNotesNothing(t *testing.T, fold bool) {
+	t.Helper()
+	dir, env := prettierRepo(t, fold)
+	filestest.WriteFile(t, filepath.Join(dir, "later.md"), []byte("later\n"))
+	commitAll(t, dir, env)
+	said := ignoreSaid(t, dir, env)
+	for _, no := range []string{"leaves out is not known", "now left out"} {
+		if strings.Contains(said, no) {
+			t.Errorf("unchanged ignore files: check says %q\n%s", no, said)
+		}
+	}
+}
+
+// newLineIsNoted commits one new line that leaves out a tracked file.
+func newLineIsNoted(t *testing.T, fold bool) {
+	t.Helper()
+	dir, env := prettierRepo(t, fold)
+	edit(t, dir, ".prettierignore", "Draft.md\n", "Draft.md\nextra.md\n")
+	commitAll(t, dir, env)
+	said := ignoreSaid(t, dir, env)
+	for _, want := range []string{".prettierignore:2", "extra.md", "now left out"} {
+		if !strings.Contains(said, want) {
+			t.Errorf("a new ignore line: check does not say %q\n%s", want, said)
+		}
+	}
+}
+
+// TestCheckWithUnchangedIgnoreFilesNotesNoFileLeftOut: in a clone whose own
+// config says core.ignorecase=true, check notes no file as left out where no
+// ignore file changed since the merge base.
+// Risk: a pattern read by case at one end alone notes a file nobody left out.
+// Cheaper: a unit test's stand-in for git is no git with that config.
+func TestCheckWithUnchangedIgnoreFilesNotesNoFileLeftOut(t *testing.T) {
+	t.Parallel()
+	unchangedNotesNothing(t, true)
+}
+
+// TestCheckWithUnchangedIgnoreFilesInACaseExactClone: the same in a clone that
+// matches by exact case.
+// Risk: the question by exact case fails in the built program on any clone.
+// Cheaper: a unit test's stand-in for git runs no git.
+func TestCheckWithUnchangedIgnoreFilesInACaseExactClone(t *testing.T) {
+	t.Parallel()
+	unchangedNotesNothing(t, false)
+}
+
+// TestCheckNotesAFileANewIgnoreLineLeavesOut: in a clone that ignores case, one
+// new line that leaves out a tracked file is a finding at that ignore file.
+// Risk: the rule for unchanged ignore files passes a changed one too.
+// Cheaper: a unit test's stand-in for git is no git with that config.
+func TestCheckNotesAFileANewIgnoreLineLeavesOut(t *testing.T) {
+	t.Parallel()
+	newLineIsNoted(t, true)
+}
+
+// TestCheckNotesANewIgnoreLineInACaseExactClone: the same in a clone that
+// matches by exact case.
+// Risk: a new line is passed, or not read, in an ordinary clone.
+// Cheaper: a unit test's stand-in for git runs no git.
+func TestCheckNotesANewIgnoreLineInACaseExactClone(t *testing.T) {
+	t.Parallel()
+	newLineIsNoted(t, false)
+}

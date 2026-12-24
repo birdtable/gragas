@@ -13,16 +13,16 @@ const contract = "packages/contract/";
 
 /** Fields of the plants, none of them a file on disk. */
 const plantPath = "packages/core/planted-shapes.ts";
-const plants = `import type { ReportDocumentDrift as Drift } from "@gragas/contract";
-export interface Whole { readonly entry: string; readonly kind: Drift["kind"] }
+const plants = `import type { PlanRenderings as Written } from "@gragas/contract";
+export interface Whole { readonly path: string; readonly what: Written["what"] }
 export interface Part { rule: string; tool: string; key: string | null }
 export function taken(row: { rule: string; tool: string; key?: string }): string { return row.rule; }
-export type Derived = Readonly<Pick<Drift, "entry" | "kind">>;
-export interface Added { entry: string; kind: string; destination: string }
-export interface Other { entry: number; kind: string }
-export interface Loose { entry: unknown; kind: unknown }
+export type Derived = Readonly<Pick<Written, "path" | "what">>;
+export interface Added { path: string; what: string; destination: string }
+export interface Other { path: number; what: string }
+export interface Loose { path: unknown; what: unknown }
 export interface Short { rule: string; reason: string }
-export interface Behaves { entry: string; kind: string; open(): void }
+export interface Behaves { path: string; what: string; open(): void }
 export interface Chip { kind: string; text: string }
 `;
 

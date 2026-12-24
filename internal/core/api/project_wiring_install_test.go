@@ -27,9 +27,9 @@ func TestAnInstallLineNamesAModuleNotAnAddress(t *testing.T) {
 		root := w.Seed("proj", map[string]string{})
 		p := wiringPlugin("vet", &plugin.Wiring{Install: []string{"go", "get", "-tool", "{source}@v{version}"}})
 		w.PluginsOf().Install(string(root), model.PluginRef{Name: "vet", Version: "1.0.0"}, p)
-		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 			Root: root, Tools: []string{"vet"}, Line: markedLine, Source: c.source, Version: c.version,
-		})
+		}))
 		if err != nil {
 			t.Fatal(err)
 		}

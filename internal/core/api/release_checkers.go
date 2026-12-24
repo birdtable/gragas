@@ -84,7 +84,7 @@ func needsNoFolder(tree port.Tree, root model.Root, rows, code []model.CheckerRe
 	}
 	// a checkers/ whose one row is the analyzers' needs no --checkers
 	if len(rows) > 0 || err == nil && held.Dir && len(code) == 0 {
-		return checkerRefusal("give each checker a row in "+checkersTable+", build the checkers, then give --checkers the folder that holds one folder for each",
+		return checkerRefusal("give each checker a row in "+checkersTable+", build the checkers, then give --checkers the folder that holds one folder for each, an empty one where none is to be released",
 			"the rulebook holds checkers, and no --checkers folder is given")
 	}
 	return nil
@@ -242,7 +242,7 @@ func builtCheckerRows(ctx context.Context, p port.Ports, root model.Root, bookDi
 		if err != nil || !ok || !checkerName(row.Str("name")) {
 			return nil, &release.Refusal{Msg: at + " holds a line that names no checker a release can hold", Hint: "run gragas check", Advice: true}
 		}
-		r := model.CheckerRecord{Name: row.Str("name"), Tool: row.Str("tool"), Publisher: row.Str("publisher"), Licence: row.Str("licence")}
+		r := model.CheckerRecord{Name: row.Str("name"), Tool: row.Str("tool"), Publisher: row.Str("publisher"), Licence: row.Str("licence"), From: row.Str("from")}
 		if r.TestsPresent, err = rowTested(ctx, p.History, root, r.Name, row.Str("tests")); err != nil {
 			return nil, err
 		}

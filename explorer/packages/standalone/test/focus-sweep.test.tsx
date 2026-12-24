@@ -73,7 +73,6 @@ const table: Readonly<Record<View, Readonly<Record<string, string>>>> = {
     option: "[data-part='attention-filter'] li a",
     clear: "[data-part='attention-filter'] p > a",
   },
-  here: { file: "[data-part='here-open'] input" },
 };
 /** The shell's own controls, on every page but an embed. A link of the
  * navigation to the page it is on drops its search; the skip button moves focus
@@ -456,7 +455,6 @@ const journeys: Readonly<Record<View, (narrow: boolean) => Promise<void>>> = {
   rule: () => Promise.resolve(),
   rulebooks: () => Promise.resolve(),
   health: () => Promise.resolve(),
-  here: () => Promise.resolve(),
 };
 
 afterEach(async () => {

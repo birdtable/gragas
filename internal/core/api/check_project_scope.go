@@ -23,6 +23,7 @@ type scoped struct {
 	// unnarrowed counts the rules scoped or exempted by kind that a pin with
 	// no kinds left as they are.
 	unnarrowed int
+	read       *heldInputs
 }
 
 // scopeBook holds each active and trial rule with a config binding below the review rung to

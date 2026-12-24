@@ -134,6 +134,33 @@ func TestATaskAJobCallsCarriesNoCondition(t *testing.T) {
 	}
 }
 
+// TestATaskfilesSetHoldsNothing: only a list of options that never hide a
+// failure passes. Risk: a task that sets pipefail reads as not held.
+func TestATaskfilesSetHoldsNothing(t *testing.T) {
+	t.Parallel()
+	judge := func(taskfile string) project.HeldVerdict {
+		files := heldFiles(map[string]string{heldHook: "task x\n", "Taskfile.yml": taskfile})
+		return ciWords(t).JudgeHeld(files, []model.HeldCheck{{Rule: "a.b.1", Command: "task x", Wired: model.HeldWired{File: heldHook}}}, func(string) project.Seat { return project.Seat{} })
+	}
+	for _, taskfile := range []string{
+		"set: [noexec]\ntasks: {x: {cmds: [node a.js]}}\n",
+		"tasks: {x: {set: [noexec], cmds: [node a.js]}}\n",
+		"tasks: {x: {cmds: [{cmd: node a.js, set: [noexec]}]}}\n",
+		"set: [n]\ntasks: {x: {cmds: [node a.js]}}\n",
+		"set: noexec\ntasks: {x: {cmds: [node a.js]}}\n",
+		"set: ['{{.OPTS}}']\ntasks: {x: {cmds: [node a.js]}}\n",
+	} {
+		wantFault(t, taskfile, judge(taskfile), "runs under a set")
+	}
+	for _, taskfile := range []string{
+		"set: [pipefail]\ntasks: {x: {cmds: [node a.js]}}\n",
+		"tasks: {x: {set: [errexit, nounset, pipefail], cmds: [node a.js]}}\n",
+		"tasks: {x: {cmds: [{cmd: node a.js, set: [e, u, x, xtrace]}]}}\n",
+	} {
+		wantHeld(t, taskfile, judge(taskfile))
+	}
+}
+
 // TestAWorkflowIsNamedAtTheRootWithItsJob: the CI starts no workflow of
 // another folder.
 // Risk: an entry that names a file nothing runs.

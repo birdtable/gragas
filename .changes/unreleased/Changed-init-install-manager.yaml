@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `gragas init` prints an install line with the package manager the project already uses (npm, pnpm, yarn or bun), and where it cannot give that manager's line, says to add by hand and names the packages with their versions. Under an npm line that keeps `--legacy-peer-deps` it says that later installs need the flag too.
+time: 2026-12-23T23:47:05Z

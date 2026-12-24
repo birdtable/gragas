@@ -43,16 +43,15 @@ describe("the built output", () => {
     expect(html).not.toContain("%TITLE%");
   });
 
-  test("the three data blocks stand empty, named by data-file", () => {
+  test("the two data blocks stand empty, named by data-file", () => {
     const blocks = tags(html, "script").filter(
       (s) => s.attrs["type"] === "application/json",
     );
     expect(blocks.map((b) => b.attrs["data-file"])).toEqual([
-      "report.json",
       "proof.json",
       "rows.json",
     ]);
-    expect(blocks.map((b) => b.text)).toEqual(["", "", ""]);
+    expect(blocks.map((b) => b.text)).toEqual(["", ""]);
   });
 
   test("the policy has no unsafe-inline, no origin, and trusted types", () => {

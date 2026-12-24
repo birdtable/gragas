@@ -104,7 +104,15 @@ type Result struct {
 	Unmatched []Finding `json:"unmatched"`
 	// Given are the exceptions held because they lie inside the named owner.
 	Given []Finding `json:"given,omitempty"`
-	Halt  error     `json:"-"`
+	// Judged is what was found of each binding a tool's plugin judged.
+	Judged []Judged `json:"-"`
+	Halt   error    `json:"-"`
+}
+
+// Judged is what one read found of one binding: Why is why it does not hold,
+// "" for one that does. A binding with no Judged was judged by nothing.
+type Judged struct {
+	Rule, Tool, Key, Why string
 }
 
 // EntriesCall asks a tool's plugin for the entries of a config: the plan
@@ -399,7 +407,9 @@ func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *R
 			res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: b.Rule + " binds " + b.Key + " off, and only a plugin's entries tell an entry that is off"})
 			continue
 		}
+		said := saidSoFar(res)
 		missing := judge(b)
+		res.Judged = append(res.Judged, judgedRow(in, src, b, missing, said, res))
 		if missing == "" {
 			continue
 		}
@@ -412,6 +422,46 @@ func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *R
 		}
 		res.Findings = append(res.Findings, f)
 	}
+}
+
+// The reasons a binding does not hold. Each is a fixed sentence, since it is
+// kept where nothing of the project is quoted.
+const (
+	whyNotHeld    = "its tool config does not hold it"
+	whyNotJudged  = "a setting of it was not judged"
+	whyUncompared = "it could not be compared"
+	whyWaived     = "waived until "
+)
+
+// saidCounts is how much a result said at one moment.
+type saidCounts struct{ findings, unjudged, exempt int }
+
+func saidSoFar(res *Result) saidCounts {
+	return saidCounts{len(res.Findings), len(res.Unjudged), len(res.Exempt)}
+}
+
+// judgedRow is what a reader found of b: what it says is missing, else what
+// was said of b while it was judged, a weaker or an unjudged setting or a
+// waived one.
+func judgedRow(in Input, src Source, b Binding, missing string, before saidCounts, res *Result) Judged {
+	out := Judged{Rule: b.Rule, Tool: b.Tool, Key: b.Key}
+	of := func(f Finding) bool { return f.Rule == b.Rule && f.Tool == b.Tool && f.Key == b.Key }
+	switch {
+	case missing != "":
+		out.Why = whyNotHeld
+		if until, ok := lookup(in, b.Rule); ok && !byPath(src.Kind) {
+			out.Why = whyWaived + until
+		}
+	case slices.ContainsFunc(res.Findings[before.findings:], of):
+		out.Why = whyNotHeld
+	case slices.ContainsFunc(res.Unjudged[before.unjudged:], of):
+		out.Why = whyNotJudged
+	default:
+		if i := slices.IndexFunc(res.Exempt[before.exempt:], func(e Exempt) bool { return of(e.Finding) }); i >= 0 {
+			out.Why = whyWaived + res.Exempt[before.exempt+i].Until
+		}
+	}
+	return out
 }
 
 func lookup(in Input, rule string) (string, bool) {

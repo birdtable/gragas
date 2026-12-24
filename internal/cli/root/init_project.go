@@ -11,10 +11,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
@@ -53,8 +55,19 @@ func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Po
 		return nil, s.end(ending{word: model.NotReady, what: err.Error(), next: coreapi.NextOf(err, "gragas status")}), false
 	case err != nil:
 		return nil, s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)}), false
+	case old == nil && publishersAlone(cmd):
+		return nil, s.initPublishers(ctx, cmd, world, root, *f), false
 	case old == nil:
-		return nil, s.alreadyPinned(ctx), false
+		pin, moves := coreapi.PartsToMove(world, root, f.parts)
+		if !moves || !cmd.Flags().Changed("parts") {
+			return nil, s.alreadyPinned(ctx), false
+		}
+		if other := notAMoves(cmd); len(other) > 0 {
+			what := "a move of the parts of a set up project does not take " + strings.Join(other, ", ") + ": leave it out"
+			return nil, s.usage(what, helpLine(cmd)), false
+		}
+		f.moves = true
+		return f.atPin(cmd, pin), 0, true
 	case built:
 		return f.atPin(cmd, *old), 0, true
 	}
@@ -66,6 +79,20 @@ func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Po
 		f.kinds = old.Kinds()
 	}
 	return nil, 0, true
+}
+
+// notAMoves is the flags given of init that a move of the parts does not take,
+// by name. A move takes the parts, the yes to code, the tools of the printed
+// wiring, and the pin's release said again, which the plan holds to the pin.
+func notAMoves(cmd *cobra.Command) []string {
+	takes := []string{"kind", "parts", "publisher", "tools", "apply", "confirm", "rulebook", "from", "version", "content-hash"}
+	var other []string
+	cmd.Flags().Visit(func(f *pflag.Flag) {
+		if cmd.LocalFlags().Lookup(f.Name) != nil && !slices.Contains(takes, f.Name) {
+			other = append(other, "--"+f.Name)
+		}
+	})
+	return other
 }
 
 // atPin sets each answer of f no flag gave to what pin says, so nothing is
@@ -195,7 +222,8 @@ func (s *session) projectForm(cmd *cobra.Command, f initFlags, fill map[string][
 	return coreapi.ProjectInit{
 		Places:   places,
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
-		Parts: f.parts, Kinds: f.kinds, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
+		Parts: f.parts, Kinds: f.kinds, Publishers: f.publishers, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
+		Moves: f.moves,
 	}, err
 }
 
@@ -265,7 +293,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		return code
 	}
 	var behind []string
-	if form.Wiring, behind, err = s.projectWiring(ctx, form, root, f.tools); err != nil {
+	if form.Wiring, behind, err = s.projectWiring(ctx, world, form, root, f.tools); err != nil {
 		return s.wiringEnded(cmd, err)
 	}
 	change, err := coreapi.InitProject(world, root, form, coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}, run, s.build.Version)

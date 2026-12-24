@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'gragas: a held check that calls a task counts as held only where each set the Taskfile writes, at its top, on the task or on a command, is a list of e, errexit, u, nounset, x, xtrace and pipefail alone.'
+time: 2026-12-24T01:20:00Z

@@ -4,12 +4,10 @@ import { createElement, type ReactElement } from "react";
 import { afterEach, describe, expect, test } from "vitest";
 import { render, type Rendered } from "../test/render.tsx";
 import { viewStories } from "../test/view-stories.ts";
-import * as here from "../../standalone/src/here/here.stories.tsx";
 import { createFormatter } from "../formatter/index.ts";
 
 const views: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   ...viewStories,
-  here,
 };
 
 const at = Date.UTC(2026, 2, 3, 14, 5);

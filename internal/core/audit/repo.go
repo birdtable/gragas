@@ -3,6 +3,7 @@ package audit
 import (
 	"cmp"
 	"slices"
+	"strings"
 )
 
 // The checks of this file's neighbours read a repository's tracked files, its
@@ -25,6 +26,12 @@ const (
 	KeyRace      = "go-race"
 	KeyScripts   = "uncalled-scripts"
 	// KeyLayout is declared with the file sets.
+
+	// KeyInstalled and KeyPlaced name findings check makes by digest: of a
+	// release's installed file or an agent file gragas wrote, and of a file
+	// gragas placed. check puts the key's rule on such a finding.
+	KeyInstalled = "installed"
+	KeyPlaced    = "placed"
 )
 
 // The names a check is called by when it could not be made: not a rule's key,
@@ -45,7 +52,7 @@ func Computed(key string) bool {
 // ComputedKeys are the keys Computed says yes to, in the order they are
 // declared: the list the gragas preset's computes keys are held equal to.
 func ComputedKeys() []string {
-	return []string{KeyLink, KeyFold, KeyNames, KeyReplace, KeyDebt, KeyDirective, KeyNodeMajor, KeyRace, KeyScripts, KeyLayout}
+	return []string{KeyLink, KeyFold, KeyNames, KeyReplace, KeyDebt, KeyDirective, KeyNodeMajor, KeyRace, KeyScripts, KeyLayout, KeyInstalled, KeyPlaced}
 }
 
 // RepoRules are the rule ids the checks report under, by the key of the gragas
@@ -84,4 +91,17 @@ func sorted(fs []Finding) []Finding {
 		return cmp.Or(cmp.Compare(a.File, b.File), cmp.Compare(a.Line, b.Line), cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.Missing, b.Missing))
 	})
 	return fs
+}
+
+// How a row begins that says a check was not made at all.
+const (
+	noFolders = "the checks file names no check_folders, so no script was asked for a caller"
+	noScript  = "no script was judged: "
+	noRace    = "a race run was not checked: "
+)
+
+// NotMadeAtAll says whether the row of the script or the race check says the
+// whole check was not made, and no part of it.
+func NotMadeAtAll(n NotChecked) bool {
+	return slices.ContainsFunc([]string{noFolders, noScript, noRace}, func(s string) bool { return strings.HasPrefix(n.Why, s) })
 }

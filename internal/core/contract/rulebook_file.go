@@ -11,7 +11,58 @@ import (
 
 // rulebookLists are the keys of rulebook.json that hold lists and objects.
 func rulebookLists() []string {
-	return []string{"owners", "extends", "imports", "tested_tools", "tested_plugins", "tested_adapters", "guides", "layers", "parts", "waivers"}
+	return []string{"owners", "extends", "imports", "tested_tools", "tested_plugins", "tested_adapters", "checker_modules", "guides", "layers", "parts", "waivers"}
+}
+
+// checkerModuleChecks judge the list checker_modules, the module each Go
+// checker of a release is run from. No table is filled from it yet, so they
+// are all that reads it: an item they let through is one a reader can take
+// whole.
+func checkerModuleChecks() []port.TableCheck {
+	const items = "(SELECT unnest(from_json(checker_modules, '[\"json\"]')) AS v FROM rulebook_file)"
+	// one row each module an item requires, with the item's checker
+	const required = "(SELECT unnest(from_json(v->'$.requires', '[\"json\"]')) AS r, v->>'$.checker' AS c FROM " + items + ")"
+	return []port.TableCheck{
+		{
+			Name:    "a module a row of checker_modules requires holds module, version and sum and no more",
+			Comment: "A key the load does not read would be lost without a word.",
+			Query:   "SELECT k FROM (SELECT unnest(json_keys(r)) AS k FROM " + required + ") WHERE k NOT IN ('module', 'version', 'sum') ORDER BY k;",
+		},
+		{
+			Name:    "a module a row of checker_modules requires leaves none of module, version and sum out",
+			Comment: "A checker is built from these too, so a project's go.sum is held to each sum.",
+			Query: "SELECT c FROM " + required + " WHERE coalesce(r->>'$.module', '') = '' OR coalesce(r->>'$.version', '') = ''" +
+				" OR coalesce(r->>'$.sum', '') = '' ORDER BY c;",
+		},
+		{
+			Name:    "a row of checker_modules requires a module once",
+			Comment: "Of two sums for one module, neither is the one the checker was built with.",
+			Query:   "SELECT r->>'$.module' AS m FROM " + required + " WHERE r->>'$.module' IS NOT NULL GROUP BY c, m HAVING count(*) > 1 ORDER BY m;",
+		},
+		{
+			Name:    "a row of checker_modules holds checker, module, version, sum and requires and no more",
+			Comment: "A key the load does not read would be lost without a word.",
+			Query: "SELECT k FROM (SELECT unnest(json_keys(v)) AS k FROM " + items +
+				") WHERE k NOT IN ('checker', 'module', 'version', 'sum', 'requires') ORDER BY k;",
+		},
+		{
+			Name:    "a row of checker_modules leaves none of checker, module, version, sum and requires out",
+			Comment: "A module not named whole cannot be held against a project's own.",
+			Query: "SELECT coalesce(v->>'$.checker', '') AS c FROM " + items +
+				" WHERE coalesce(v->>'$.checker', '') = '' OR coalesce(v->>'$.module', '') = '' OR coalesce(v->>'$.version', '') = ''" +
+				" OR coalesce(v->>'$.sum', '') = '' OR coalesce(json_type(v->'$.requires'), '') <> 'ARRAY' ORDER BY c;",
+		},
+		{
+			Name:    "a row of checker_modules names a checker checkers.jsonl holds",
+			Comment: "A module of no checker is one nothing would run.",
+			Query:   "SELECT v->>'$.checker' AS c FROM " + items + " WHERE v->>'$.checker' NOT IN (SELECT name FROM checkers) ORDER BY c;",
+		},
+		{
+			Name:    "checker_modules holds one row for a checker",
+			Comment: "Of two modules for one checker, neither is the one the release was made with.",
+			Query:   "SELECT v->>'$.checker' AS c FROM " + items + " WHERE v->>'$.checker' IS NOT NULL GROUP BY c HAVING count(*) > 1 ORDER BY c;",
+		},
+	}
 }
 
 // RulebookFile is the table rulebook.json is read into, one row: a column for
@@ -63,7 +114,7 @@ func RulebookFileChecks() []port.TableCheck {
 				", '[\"json\"]')) AS v FROM rulebook_file)) WHERE k NOT IN ('" + l.id + "', 'version') ORDER BY k;",
 		})
 	}
-	return out
+	return append(out, checkerModuleChecks()...)
 }
 
 // GuideFiles is the table the guides are read into, one row a part's guide.md,
@@ -120,8 +171,8 @@ sections AS (SELECT part, line, i, head, count(*) FILTER (head) OVER (PARTITION 
 SELECT part, n, regexp_replace(max(line) FILTER (head), '^##? +', ''), coalesce(string_agg(line, chr(10) ORDER BY i) FILTER (NOT head), '') || chr(10)
 FROM sections WHERE n > 0 GROUP BY part, n`
 
-// Checkers is the table of checkers.jsonl, a row each checker the rulebook's
-// own repository holds under checkers/.
+// Checkers is the table of checkers.jsonl, a row each folder of checkers/. A
+// rulebook's repository writes no digest: its release does, from the files.
 func Checkers() ddl.Table {
 	return ddl.Table{
 		Name:    "checkers",
@@ -131,8 +182,10 @@ func Checkers() ddl.Table {
 			{Name: "name", Type: ddl.Text, Check: "regexp_full_match(name, '[a-z0-9][a-z0-9-]*')", Comment: "the checker's name, its folder under checkers/"},
 			required("tool", "the tool that runs it"),
 			required("publisher", "who the checker is published by"),
+			{Name: "from", Type: ddl.Text, Nullable: true, Check: `"from" <> ''`, Comment: "the rulebook it is taken from, null for the rulebook's own"},
 			required("licence", "the licence it is held under"),
 			{Name: "tests", Type: ddl.Text, Nullable: true, Comment: "the checker's tests, a path below its folder; a release refuses a row without them"},
+			optional("digest", "the digest of the files in its folder, which a release gives"),
 		},
 		PrimaryKey: []string{"name"},
 	}

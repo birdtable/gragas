@@ -26,6 +26,7 @@ func TestANewIgnoreCommentWantsAWaiverThatClearsItsRule(t *testing.T) {
 		open("w-3", "go.a.1", "other.go", "2027-01-01"),
 		open("w-4", "go.a.1", "a.go", "2026-01-01"),
 		open("w-5", "go.old.1", "a.go", "2027-01-01"),
+		{ID: "w-6", Rule: "go.a.1", Path: "a.go", Expiry: "2027-01-01", State: model.WaiverClosed},
 	}
 	rules := []model.Rule{
 		{ID: "go.a.1", Strength: model.Must, Status: model.Active},
@@ -51,9 +52,10 @@ func TestANewIgnoreCommentWantsAWaiverThatClearsItsRule(t *testing.T) {
 		line(11, "a.go", "x() //nolint // w-1"),
 		line(12, "a.go", "x() //nolint"),
 		line(13, "a.go", "x() //nolint // w-2"),
+		line(14, "a.go", "x() //nolint:aa // w-6"),
 	})
 	// the counts are not given what a waiver clears: lines 3 and 11
-	if len(kept) != 10 || slices.ContainsFunc(kept, func(c audit.Counted) bool { return c.Line == 3 || c.Line == 11 }) {
+	if len(kept) != 11 || slices.ContainsFunc(kept, func(c audit.Counted) bool { return c.Line == 3 || c.Line == 11 }) {
 		t.Errorf("left for the counts: %v", kept)
 	}
 	got := suppressionChecks(s, lines, model.ProjectCheck{})
@@ -66,11 +68,18 @@ func TestANewIgnoreCommentWantsAWaiverThatClearsItsRule(t *testing.T) {
 		8:  "cites no open waiver's id", // a should rule, printed
 		12: "cites no open waiver's id", // a bare line wants a must rule's waiver
 		13: "cites w-2, which is of another rule",
+		14: "cites w-6, which is not open",
 	}
 	red := map[int]string{}
 	for _, f := range got.Findings {
 		if f.Advisory != (f.Rule == "go.b.1") {
 			t.Errorf("line %d, %s: advisory %t", f.Line, f.Rule, f.Advisory)
+		}
+		if f.Fails() != (f.Rule != "go.b.1") {
+			t.Errorf("line %d, %s: fails %t", f.Line, f.Rule, f.Fails())
+		}
+		if (f.Kind == model.GateWaiverSuppression) != (f.Rule != "go.b.1") {
+			t.Errorf("line %d, %s: kind %s", f.Line, f.Rule, f.Kind)
 		}
 		red[f.Line] = f.Msg
 		if !strings.Contains(f.Fix, "gragas waive "+string(f.Rule)+" --path a.go") {
@@ -98,6 +107,74 @@ func TestANewIgnoreCommentWantsAWaiverThatClearsItsRule(t *testing.T) {
 	ignoreFormsSilence(t)
 	ignoreLinesPairByFile(t)
 	ignoreKindsShareALine(t)
+	ignoreIDHidesNoRule(t)
+	ignoreIsOfItsUnit(t)
+}
+
+// ignoreIDHidesNoRule: a name a binding answers to stays a name, though a
+// waiver of any state has it as its id.
+func ignoreIDHidesNoRule(t *testing.T) {
+	t.Helper()
+	s := suppressions{
+		rows:  []Reader{{Tool: "lint", Directive: "nolint", Lists: map[string]string{"nolint": listColon}}},
+		rules: []model.Rule{{ID: "go.a.1", Strength: model.Must, Status: model.Active}},
+		waivers: []model.Waiver{
+			{ID: "aa", Rule: "go.a.1", Path: "a.go", Expiry: "2027-01-01", State: model.WaiverClosed},
+			{ID: "AA", Rule: "go.a.1", Path: "a.go", Expiry: "2027-01-01", State: model.WaiverClosed},
+		},
+		bound: []audit.Binding{{Rule: "go.a.1", Tool: "lint", Key: "aa"}},
+		today: "2026-12-24", say: func(s string) string { return s },
+	}
+	for _, text := range []string{"x() //nolint:aa,unbound", "x() //nolint:AA,unbound"} {
+		got := suppressionChecks(s, &ignoreLines{New: []audit.Counted{{Kind: audit.DirectiveKind("nolint"), File: "a.go", Line: 1, Text: text}}}, model.ProjectCheck{})
+		if len(got.Findings) != 1 || got.Findings[0].Rule != "go.a.1" || !got.Findings[0].Fails() {
+			t.Errorf("%q: %+v, want one finding of go.a.1 that fails", text, got.Findings)
+		}
+	}
+}
+
+// ignoreIsOfItsUnit: a must rule ends the check only where it is judged in
+// the unit of the comment's file, asked by the path from the repository's
+// root. Elsewhere the comment is listed.
+func ignoreIsOfItsUnit(t *testing.T) {
+	t.Helper()
+	must := func(id string) model.Rule {
+		return model.Rule{ID: model.RuleID(id), Strength: model.Must, Status: model.Active}
+	}
+	s := suppressions{
+		rows:   []Reader{{Tool: "lint", Directive: "nolint", Lists: map[string]string{"nolint": listColon}}},
+		rules:  []model.Rule{must("go.a.1"), must("go.c.1")},
+		bound:  []audit.Binding{{Rule: "go.a.1", Tool: "lint", Key: "aa"}, {Rule: "go.c.1", Tool: "lint", Key: "cc"}},
+		folder: "p", today: "2026-12-24", say: func(s string) string { return s },
+		unitOf: func(rule, file string) audit.Unit {
+			switch {
+			case rule == "go.a.1" && strings.HasPrefix(file, "p/b/"):
+				return audit.UnitOutside
+			case rule == "go.a.1" && strings.HasPrefix(file, "p/c/"):
+				return audit.UnitLifted
+			}
+			return audit.UnitJudged
+		},
+	}
+	for _, tc := range []struct {
+		file, text, rule string
+		fails            bool
+	}{
+		{"p/a/x.go", "x() //nolint:aa", "go.a.1", true},
+		{"p/b/x.go", "x() //nolint:aa", "go.a.1", false},
+		{"p/c/x.go", "x() //nolint:aa", "go.a.1", false},
+		{"p/b/x.go", "x() //nolint", "go.c.1", true},
+	} {
+		got := suppressionChecks(s, &ignoreLines{New: []audit.Counted{{Kind: audit.DirectiveKind("nolint"), File: tc.file, Line: 1, Text: tc.text}}}, model.ProjectCheck{})
+		if len(got.Findings) != 1 {
+			t.Errorf("%s %q: findings %+v, want one", tc.file, tc.text, got.Findings)
+			continue
+		}
+		f := got.Findings[0]
+		if string(f.Rule) != tc.rule || f.Fails() != tc.fails || f.Advisory == tc.fails || (f.Kind == model.GateWaiverSuppression) != tc.fails {
+			t.Errorf("%s %q: %s, kind %s, advisory %t, fails %t, want %s, fails %t", tc.file, tc.text, f.Rule, f.Kind, f.Advisory, f.Fails(), tc.rule, tc.fails)
+		}
+	}
 }
 
 // ignoreFormsSilence is what each kind of comment silences, as its tool reads

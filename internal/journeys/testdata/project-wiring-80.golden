@@ -35,9 +35,10 @@ tier-contract   .githooks/pre-push  gates.hooks.1 (task pre-push hook): the hook
                                     for the rule with its end day in
                                     gate/exemptions.yaml
 wiring-missing  the CI line         the line "gragas check" is missing: not run
-                                    by .github/workflows/ci.yml Fix: add to one
-                                    step of your CI, after the install: gragas
-                                    check
+                                    by .github/workflows/ci.yml Fix: add to an
+                                    entry of the list at /jobs/gragas/steps in
+                                    .github/workflows/gragas.yml, which is not
+                                    there yet; after the install: gragas check
 
 Not checked
   systems: none declared in .gragas/systems, so one build and one lint member

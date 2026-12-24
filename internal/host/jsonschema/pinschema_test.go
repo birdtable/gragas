@@ -39,6 +39,7 @@ func TestPinSchema(t *testing.T) {
 		`{"rulebook": "rulebook", "source": "/mirrors/r.git", "tags": ["part:base"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000"}`,
 		`{"rulebook": "fixture-base", "source": "rulebook", "tags": ["part:base"], "format": 1, "tags": ["part:base", "kind:service"]}`,
 		`{"rulebook": "rulebook", "source": "https://example.com/r.git", "tags": ["part:base", "kind:service", "kind:library"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000", "key": "SHA256:IO3hwopf6CEo8MIkiWWZ/yfXqJ/prEGFU6WEg0el+wA"}`,
+		`{"rulebook": "r", "source": "https://example.com/r.git", "tags": ["part:base"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000", "publishers": ["@oak", "birch.2"]}`,
 	} {
 		if probs, err := s.Check(pinSchema, []byte(doc), nil); err != nil || len(probs) != 0 {
 			t.Errorf("the pin schema refuses %s: %v, %v", doc, probs, err)
@@ -73,6 +74,12 @@ func TestPinSchema(t *testing.T) {
 		"format zero":           `{"rulebook": "fixture-base", "source": "rulebook", "tags": ["part:base"], "format": 0}`,
 		"format a string":       `{"rulebook": "fixture-base", "source": "rulebook", "tags": ["part:base"], "format": "1"}`,
 		"a tag twice":           `{"rulebook": "fixture-base", "source": "rulebook", "tags": ["part:base", "part:base"], "format": 1}`,
+		"publishers alone":      `{"rulebook": "r", "source": "rulebook", "tags": ["part:base"], "format": 1, "publishers": ["@oak"]}`,
+		"publishers a string":   `{"rulebook": "r", "source": "https://example.com/r.git", "tags": ["part:base"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000", "publishers": "@oak"}`,
+		"publishers empty":      `{"rulebook": "r", "source": "https://example.com/r.git", "tags": ["part:base"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000", "publishers": []}`,
+		"a publisher twice":     `{"rulebook": "r", "source": "https://example.com/r.git", "tags": ["part:base"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000", "publishers": ["@oak", "@oak"]}`,
+		"a publisher in caps":   `{"rulebook": "r", "source": "https://example.com/r.git", "tags": ["part:base"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000", "publishers": ["Oak"]}`,
+		"a publisher too long":  `{"rulebook": "r", "source": "https://example.com/r.git", "tags": ["part:base"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000", "publishers": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}`,
 		"a key with no version": `{"rulebook": "fixture-base", "source": "rulebook", "tags": ["part:base"], "format": 1, "key": "SHA256:IO3hwopf6CEo8MIkiWWZ/yfXqJ/prEGFU6WEg0el+wA"}`,
 		"a key cut short":       `{"rulebook": "r", "source": "https://example.com/r.git", "tags": ["part:base"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000", "key": "SHA256:IO3hwopf6CEo8MIkiWWZ"}`,
 		"a key of stray bits":   `{"rulebook": "r", "source": "https://example.com/r.git", "tags": ["part:base"], "format": 1, "version": "1.0.0", "content_hash": "t2:0000000000000000000000000000000000000000000000000000000000000000", "key": "SHA256:IO3hwopf6CEo8MIkiWWZ/yfXqJ/prEGFU6WEg0el+wB"}`,

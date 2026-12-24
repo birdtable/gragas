@@ -73,7 +73,7 @@ func TestFolderSourceRefusesWhatIsNoVersionsFolder(t *testing.T) {
 	w := newRemote(t, map[string]string{"a": "a"})
 	g := w.adapter(t)
 	one := versions(t, nil)
-	write(t, one, map[string]string{"bundle.json": "{}"})
+	write(t, one, map[string]string{"rulebook.json": "{}"})
 	cases := map[string]struct{ from, tag, want string }{
 		"a path that is itself one release": {one, "v1.2.3", "itself one release"},
 		"a version it holds no folder of":   {versions(t, map[string]string{"a": "a"}), "v9.9.9", "holds no folder 9.9.9"},
@@ -94,7 +94,7 @@ func TestFolderSourceRefusesWhatIsNoVersionsFolder(t *testing.T) {
 func TestASlashFormRootIsSummedAndDiscardedAsTheFolderItNames(t *testing.T) {
 	w := newRemote(t, map[string]string{"a": "a"})
 	g := w.adapter(t)
-	dir := versions(t, map[string]string{"bundle.json": "{}"})
+	dir := versions(t, map[string]string{"rulebook.json": "{}"})
 	ctx := t.Context()
 	root, err := g.Fetch(ctx, dir, "v1.2.3")
 	if err != nil {

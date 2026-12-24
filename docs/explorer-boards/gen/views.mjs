@@ -10,5 +10,4 @@ export const VIEWS = [
   "health",
   "changelog",
   "attention",
-  "here",
 ];

@@ -9,6 +9,8 @@
   {"name": "no delivery", "patch": [{"op": "remove", "path": "/1/delivery"}], "problem": "'delivery' is a required property"},
   {"name": "a delivery that is not one", "patch": [{"op": "replace", "path": "/1/delivery", "value": "copy"}], "problem": "is not one of"},
   {"name": "a run line with a semicolon", "patch": [{"op": "replace", "path": "/1/wiring/run_line", "value": "go vet; rm x"}], "problem": "does not match"},
+  {"name": "a baseline command with a semicolon", "patch": [{"op": "add", "path": "/1/wiring/baseline", "value": {"command": "go vet; rm x"}}], "problem": "does not match"},
+  {"name": "a baseline setting with no value", "patch": [{"op": "add", "path": "/1/wiring/baseline", "value": {"setting": {"at": "/since"}}}], "problem": "'value' is a required property"},
   {"name": "an install that raises what is not named", "patch": [{"op": "replace", "path": "/1/wiring/install_raises/0", "value": "node"}], "problem": "is not one of"},
   {"name": "merge with no project file", "patch": [{"op": "remove", "path": "/2/merge/project"}], "problem": "'project' is a required property"},
   {"name": "a harness with no folder", "patch": [{"op": "remove", "path": "/3/harness/folder"}], "problem": "'folder' is a required property"},

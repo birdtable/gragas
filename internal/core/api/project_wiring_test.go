@@ -10,7 +10,6 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -51,9 +50,9 @@ func wiringWorld(t *testing.T) (*porttest.World, model.Root) {
 func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 	t.Parallel()
 	w, root := wiringWorld(t)
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 		Root: root, Tools: []string{"eslint", "bare"}, Ignore: ".gragas/state.json", Line: markedLine,
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,13 +65,21 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 		{Kind: model.WiringCI, Text: "line<gragas check>", Where: "one step of your CI, after the install"},
 		{Kind: model.WiringPointer, Text: coreapi.PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
 		{Kind: model.WiringIgnore, Text: ".gragas/state.json", Where: ".gitignore"},
+		{Kind: model.WiringIgnore, Text: ".gragas/holds.json", Where: ".gitignore"},
 	}
-	if len(got.Lines) != len(want) {
+	// where a line goes is the places tests' to hold, and so are the lines a script begins with
+	var lines []model.WiringLine
+	for _, l := range got.Lines {
+		if l.Text != "set -e" && l.Text != coreapi.HookStart(t) {
+			lines = append(lines, model.WiringLine{Kind: l.Kind, Tool: l.Tool, Tier: l.Tier, Text: l.Text})
+		}
+	}
+	if len(lines) != len(want) {
 		t.Fatalf("lines = %+v", got.Lines)
 	}
-	for i := range want {
-		if !reflect.DeepEqual(got.Lines[i], want[i]) {
-			t.Errorf("line %d = %+v, want %+v", i, got.Lines[i], want[i])
+	for i, w := range want {
+		if w := (model.WiringLine{Kind: w.Kind, Tool: w.Tool, Tier: w.Tier, Text: w.Text}); !reflect.DeepEqual(lines[i], w) {
+			t.Errorf("line %d = %+v, want %+v", i, lines[i], w)
 		}
 	}
 	if len(got.Without) != 0 {
@@ -86,9 +93,9 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 func TestAToolWithNoAdapterGetsNoLineAndTheValueNamesIt(t *testing.T) {
 	t.Parallel()
 	w, root := wiringWorld(t)
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 		Root: root, Tools: []string{"nosuch", "nosuch"}, Ignore: ".gragas/state.json", Line: markedLine,
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,18 +112,26 @@ func TestAToolWithNoAdapterGetsNoLineAndTheValueNamesIt(t *testing.T) {
 	}
 }
 
+// unscripted are lines without the two a new hook script begins with, which
+// the places tests hold.
+func unscripted(t *testing.T, lines []model.WiringLine) []model.WiringLine {
+	t.Helper()
+	head := coreapi.HookStart(t)
+	return slices.DeleteFunc(slices.Clone(lines), func(l model.WiringLine) bool { return l.Text == "set -e" || l.Text == head })
+}
+
 // TestAnAdapterWithNoWiringGetsNoLine: a tool whose manifest names no wiring is
 // known and has no line, and is not said to lack an adapter.
 func TestAnAdapterWithNoWiringGetsNoLine(t *testing.T) {
 	t.Parallel()
 	w, root := wiringWorld(t)
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 		Root: root, Tools: []string{"bare"}, Ignore: ".gragas/state.json", Line: markedLine,
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Without) != 0 || len(got.Lines) != 6 {
+	if len(got.Without) != 0 || len(unscripted(t, got.Lines)) != 7 {
 		t.Errorf("value = %+v", got)
 	}
 }
@@ -135,43 +150,18 @@ func TestAShellThatGivesNoLineForTheInstallStepGetsItInWords(t *testing.T) {
 		}
 		return markedLine(argv)
 	}
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 		Root: root, Tools: []string{"eslint"}, Ignore: ".gragas/state.json", Line: onlyGragas,
-	})
-	if err != nil || len(got.Lines) != 7 {
+	}))
+	if err != nil || len(unscripted(t, got.Lines)) != 8 {
 		t.Fatalf("got %+v, err %v; want the whole wiring", got, err)
 	}
 	want := `run the program "npm" "install" "--save-dev" "eslint" (the program, then its words), by hand`
 	if l := got.Lines[1]; l.Kind != model.WiringInstall || l.Text != want {
 		t.Errorf("install line = %+v; want its words %s", l, want)
 	}
-	if l := got.Lines[3]; l.Text != "line<gragas check>" {
+	if l := unscripted(t, got.Lines)[3]; l.Text != "line<gragas check>" {
 		t.Errorf("a gragas line = %+v; want the maker's", l)
-	}
-}
-
-// TestAFormThatNamesNoToolReadsNoPlugin: with no tool named no plugin is
-// opened, so a plugin not approved ends nothing; with a tool named it ends the
-// run as an UnapprovedPlugin the caller says as not ready. Planted failure:
-// the plugins are opened for a form that names none.
-func TestAFormThatNamesNoToolReadsNoPlugin(t *testing.T) {
-	t.Parallel()
-	w, root := wiringWorld(t)
-	w.PluginsOf().Install(string(root), model.PluginRef{Name: "held", Version: "1.0.0"}, func() *porttest.StandinPlugin {
-		p := wiringPlugin("held", nil)
-		p.OpenErr = port.ErrNotApproved
-		return p
-	}())
-	ask := coreapi.ProjectWiringAsk{Root: root, Ignore: ".gragas/state.json", Line: markedLine}
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), ask)
-	if err != nil || len(got.Lines) != 6 || len(got.Without) != 0 {
-		t.Fatalf("no tool named: %+v, %v; want the six own lines and no error", got, err)
-	}
-	ask.Tools = []string{"eslint"}
-	if _, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), ask); !errors.Is(err, port.ErrNotApproved) {
-		t.Errorf("a tool named, a plugin not approved: %v; want ErrNotApproved", err)
-	} else if _, ok := errors.AsType[*coreapi.UnapprovedPlugin](err); !ok {
-		t.Errorf("got %v; want an UnapprovedPlugin", err)
 	}
 }
 
@@ -181,10 +171,10 @@ func TestAWordNoLineCanCarryEndsTheWiringNamingTheLine(t *testing.T) {
 	t.Parallel()
 	w, root := wiringWorld(t)
 	refuse := errors.New("a word no line can carry")
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 		Root: root, Tools: []string{"eslint"}, Ignore: ".gragas/state.json",
 		Line: func([]string) (string, error) { return "", refuse },
-	})
+	}))
 	if !errors.Is(err, refuse) || !strings.Contains(err.Error(), "install line of eslint") || len(got.Lines) != 0 {
 		t.Errorf("got %+v, err %v", got, err)
 	}
@@ -254,9 +244,9 @@ func TestAnInstallIntoTheProjectSaysGragasNeedsOneOutside(t *testing.T) {
 			p := wiringPlugin("tool-a", &plugin.Wiring{Install: []string{"get", "tool-a"}})
 			p.Facts.Programs = []plugin.Program{c.grant}
 			w.PluginsOf().Install(string(root), model.PluginRef{Name: "tool-a", Version: "1.0.0"}, p)
-			got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+			got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 				Root: root, Tools: []string{"tool-a"}, Ignore: ".gragas/state.yaml", Line: markedLine,
-			})
+			}))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -288,10 +278,10 @@ func TestProjectWiringTellsTheToolsThatRunOnlyBehindTheBlock(t *testing.T) {
 		w.PluginsOf().Install(string(root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
 	}
 	var got []string
-	_, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+	_, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 		Root: root, Tools: []string{"says", "none", "left", "deps", "data"}, Ignore: ".gragas/state.json", Line: markedLine,
 		Behind: func(tool string) { got = append(got, tool) },
-	})
+	}))
 	if want := []string{"deps", "left", "says"}; err != nil || !slices.Equal(got, want) {
 		t.Errorf("told %q, %v; want %q", got, err, want)
 	}
@@ -313,11 +303,11 @@ func TestAnInstallStepWithAnAddressIsSaidWithoutIt(t *testing.T) {
 		w, root := wiringWorld(t)
 		p := wiringPlugin("tool-a", &plugin.Wiring{Install: []string{"get", address}})
 		w.PluginsOf().Install(string(root), model.PluginRef{Name: "tool-a", Version: "1.0.0"}, p)
-		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 			Root: root, Tools: []string{"tool-a", "eslint"}, Ignore: ".gragas/state.json", Line: refusing,
-		})
-		if err != nil || len(got.Lines) != 9 {
-			t.Fatalf("%s: %+v, %v, want the nine lines of two tools", address, got.Lines, err)
+		}))
+		if err != nil || len(unscripted(t, got.Lines)) != 10 {
+			t.Fatalf("%s: %+v, %v, want the ten lines of two tools", address, got.Lines, err)
 		}
 		if l := got.Lines[2]; l.Kind != model.WiringInstall || !strings.HasPrefix(l.Text, "install tool-a by hand") || !strings.HasSuffix(l.Text, "so it is not shown") || strings.Contains(l.Text, "host.example") {
 			t.Errorf("%s: %+v, want the step in words without the address", address, l)
@@ -334,9 +324,9 @@ func TestAnInstallStepWithAnAddressIsSaidWithoutIt(t *testing.T) {
 func TestAToolCutInALoginIsNotNamed(t *testing.T) {
 	t.Parallel()
 	w, root := wiringWorld(t)
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 		Root: root, Tools: []string{"https://someone:made", "up", "too@host.example"}, Ignore: ".gragas/state.json", Line: markedLine,
-	})
+	}))
 	if err != nil || len(got.Without) != 1 || got.Without[0] != "(not shown)" {
 		t.Errorf("Without = %q, %v, want one that is not shown", got.Without, err)
 	}
@@ -360,11 +350,11 @@ func TestAPluginsSettingRunLineAndBuildAreFilled(t *testing.T) {
 	p.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
 	p.Facts.Setting = &plugin.Setting{Argv: &plugin.SettingArgv{File: "vet.conf", Argv: []string{"--config", "{file}"}}}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "vet", Version: "1.0.0"}, p)
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 		Root: root, Tools: []string{"vet"}, Ignore: ".gragas/state.json", Line: markedLine,
 		Source: "https://example.test/acme/book.git", Version: "0.9.0",
 		Package: func(plugin.LocateNpm) (string, error) { return "@acme/rules", nil },
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -424,8 +414,11 @@ func TestThePrintedExtendsLineResolvesAfterTheFixtureInstall(t *testing.T) {
 	})
 	p.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "lint", Version: "1.0.0"}, p)
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), f.Releasing(t.Context(), w.Ports(), root,
-		coreapi.ProjectWiringAsk{Root: root, Tools: []string{"lint"}, Ignore: ".gragas/state.json", Line: markedLine}))
+	ask := f.Releasing(t.Context(), w.Ports(), root,
+		coreapi.ProjectWiringAsk{Root: root, Tools: []string{"lint"}, Ignore: ".gragas/state.json", Line: markedLine})
+	// the release of this fixture ships no plugin: the one installed stands for it
+	ask.Released = nil
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, ask))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -459,7 +452,7 @@ func TestAFurtherPresetFilesImportLineIsFilled(t *testing.T) {
 		{Path: "unnamed.json"},
 	}}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "vet", Version: "1.0.0"}, p)
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{Root: root, Tools: []string{"vet"}, Line: markedLine})
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{Root: root, Tools: []string{"vet"}, Line: markedLine}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -489,27 +482,32 @@ func TestAModuleImportIsTwoLines(t *testing.T) {
 	p.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
 	p.Facts.Preset.More = []plugin.PresetExtra{{Path: "presets/app.json", Import: &plugin.PresetImport{Form: plugin.WiringFormModule, Target: "{build}/presets/app.js"}}}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "lint", Version: "1.0.0"}, p)
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 		Root: root, Tools: []string{"lint"}, Ignore: ".gragas/state.json", Line: markedLine,
 		Package: func(plugin.LocateNpm) (string, error) { return "@acme/rules", nil },
-	})
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	top, list := "the top of the config of lint, among its imports", "the list the config of lint exports"
-	want := []model.WiringLine{
-		{Kind: model.WiringImport, Tool: "lint", Text: `import gragas from "@acme/rules/presets/base.js";`, Where: top},
-		{Kind: model.WiringImport, Tool: "lint", Text: "...gragas,", Where: list},
-		{Kind: model.WiringImport, Tool: "lint", Text: `import gragas2 from "@acme/rules/presets/app.js";`, Where: top},
-		{Kind: model.WiringImport, Tool: "lint", Text: "...gragas2,", Where: list},
+	// what each line says and how it goes into the config; the sentence that
+	// says where is the places tests' to hold
+	type line struct {
+		text string
+		how  model.WiringHow
 	}
-	var imports []model.WiringLine
+	want := []line{
+		{`import gragas from "@acme/rules/presets/base.js";`, model.WiringAsImport},
+		{"...gragas,", model.WiringAsExported},
+		{`import gragas2 from "@acme/rules/presets/app.js";`, model.WiringAsImport},
+		{"...gragas2,", model.WiringAsExported},
+	}
+	var imports []line
 	for _, l := range got.Lines {
-		if l.Kind == model.WiringImport {
-			imports = append(imports, l)
+		if l.Kind == model.WiringImport && l.Tool == "lint" {
+			imports = append(imports, line{l.Text, l.Place.How})
 		}
 	}
-	if !reflect.DeepEqual(imports, want) {
+	if !slices.Equal(imports, want) {
 		t.Errorf("import lines = %+v, want %+v", imports, want)
 	}
 }

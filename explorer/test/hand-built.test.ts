@@ -17,7 +17,6 @@ const known = [
   "nav aria-label",
   "p role=note",
   "p role=status",
-  "section aria-label",
   "section aria-labelledby",
   "span aria-current",
   "span aria-hidden",

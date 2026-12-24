@@ -1,16 +1,13 @@
 package coreapi_test
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -22,28 +19,25 @@ import (
 func TestAReleaseResolvesThroughTheParentItsBundleNames(t *testing.T) {
 	t.Parallel()
 	const source = "https://example.com/parent.git"
-	parent := fixtureBundleDoc(t)
+	parent := releasedBook(t)
 	// a parent that holds no rule, so no id or part of the child's meets one of
 	// its own
-	parent.Identity.Extends, parent.Rules, parent.Exclusions, parent.Bindings = nil, []mc.Rule{}, []mc.Exclusion{}, []mc.Binding{}
-	data, err := contract.Encode(contract.Bundle, parent)
-	if err != nil {
-		t.Fatalf("Encode the parent: %v", err)
-	}
-	tag := map[string]string{format.RulebookFile: releaseJSON(string(data))}
+	parent.Identity.Extends, parent.Rules, parent.Exclusions = nil, []model.Rule{}, []model.Exclusion{}
+	data := bookText(t, parent)
+	tag := map[string]string{format.RulebookFile: releaseJSON(data)}
 	hash := porttest.TreeSum(tag)
 	for name, named := range map[string]string{"named": source, "not named": "", "a path on a machine": "../parent.git"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
-				d.Identity.Extends.Source = mc.TextOrEmpty(named)
-				d.Exclusions = []mc.Exclusion{}
-				d.Identity.Extends.ContentHash = mc.ContentHashOrEmpty(hash)
+			w, l, ask := releasePin(t, func(d *model.Book) {
+				d.Identity.Extends.Source = named
+				d.Exclusions = []model.Exclusion{}
+				d.Identity.Extends.ContentHash = model.Digest(hash)
 			}, nil)
-			e := fixtureBundleDoc(t).Identity.Extends
-			w.SeedRelease(source, "v"+string(e.Version), tag)
+			e := releasedBook(t).Identity.Extends
+			w.SeedRelease(source, "v"+e.Version, tag)
 			if _, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache,
-				release.Want{Source: source, Version: string(e.Version), ContentHash: hash}, nil); err != nil {
+				release.Want{Source: source, Version: e.Version, ContentHash: hash}, nil); err != nil {
 				t.Fatalf("Fetch the parent: %v", err)
 			}
 			book, err := coreapi.BookAtLock(t.Context(), w.Ports(), l, ask)
@@ -70,34 +64,31 @@ func TestAReleaseResolvesThroughTheParentItsBundleNames(t *testing.T) {
 // cache is read, or the name fetched from.
 func TestAParentWithNoSourceIsReadFromTheCacheAndNeverFetched(t *testing.T) {
 	t.Parallel()
-	parent := fixtureBundleDoc(t)
-	parent.Identity.Extends, parent.Rules, parent.Exclusions, parent.Bindings = nil, []mc.Rule{}, []mc.Exclusion{}, []mc.Binding{}
-	data, err := contract.Encode(contract.Bundle, parent)
-	if err != nil {
-		t.Fatalf("Encode the parent: %v", err)
-	}
-	tag := map[string]string{format.RulebookFile: releaseJSON(string(data))}
+	parent := releasedBook(t)
+	parent.Identity.Extends, parent.Rules, parent.Exclusions = nil, []model.Rule{}, []model.Exclusion{}
+	data := bookText(t, parent)
+	tag := map[string]string{format.RulebookFile: releaseJSON(data)}
 	hash := porttest.TreeSum(tag)
-	for name, held := range map[string]string{"cached": hash, "not cached": "", "cached with other content": porttest.TreeSum(map[string]string{format.RulebookFile: releaseJSON(string(data) + "\n")})} {
+	for name, held := range map[string]string{"cached": hash, "not cached": "", "cached with other content": porttest.TreeSum(map[string]string{format.RulebookFile: releaseJSON(data + "\n")})} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, l, ask := releasePin(t, func(d *mc.BundleDocument) {
+			w, l, ask := releasePin(t, func(d *model.Book) {
 				d.Identity.Extends.Source = ""
 				// a name the child's own release is not cached under
 				d.Identity.Extends.Rulebook = "base"
-				d.Exclusions = []mc.Exclusion{}
-				d.Identity.Extends.ContentHash = mc.ContentHashOrEmpty(hash)
+				d.Exclusions = []model.Exclusion{}
+				d.Identity.Extends.ContentHash = model.Digest(hash)
 			}, nil)
-			e := fixtureBundleDoc(t).Identity.Extends
+			e := releasedBook(t).Identity.Extends
 			const named = "base"
 			seeded := tag
 			if held != "" && held != hash {
-				seeded = map[string]string{format.RulebookFile: releaseJSON(string(data) + "\n")}
+				seeded = map[string]string{format.RulebookFile: releaseJSON(data + "\n")}
 			}
-			w.SeedRelease(named, "v"+string(e.Version), seeded)
+			w.SeedRelease(named, "v"+e.Version, seeded)
 			if held != "" {
 				if _, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache,
-					release.Want{Source: named, Version: string(e.Version), ContentHash: held}, nil); err != nil {
+					release.Want{Source: named, Version: e.Version, ContentHash: held}, nil); err != nil {
 					t.Fatalf("Fetch the parent: %v", err)
 				}
 			}
@@ -119,28 +110,5 @@ func TestAParentWithNoSourceIsReadFromTheCacheAndNeverFetched(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-// TestAParentByLocalPathIsNotInTheBundle: a release of a rulebook that names
-// its parent by a path on a machine carries no source, and says so.
-// Risk: a release that publishes somebody's folders.
-func TestAParentByLocalPathIsNotInTheBundle(t *testing.T) {
-	t.Parallel()
-	for source, carried := range map[string]string{"../parent.git": "", "https://example.com/parent.git": "https://example.com/parent.git"} {
-		b, _ := fixtureAssembled(t, "parity/repo", true)
-		b.Book.Identity.Kind = model.KindOverlay
-		b.Book.Identity.Extends = &model.Extends{Rulebook: "base", Version: "1.0.0", Source: source}
-		doc, err := contract.BundleDoc(b)
-		if err != nil {
-			t.Fatalf("BundleDoc: %v", err)
-		}
-		if got := string(doc.Identity.Extends.Source); got != carried {
-			t.Errorf("the bundle's source for %q = %q, want %q", source, got, carried)
-		}
-		said := slices.ContainsFunc(coreapi.Told(b), func(s string) bool { return strings.Contains(s, "no source for its parent") })
-		if said != (carried == "") {
-			t.Errorf("the release says it names no source for %q: %v", source, said)
-		}
 	}
 }

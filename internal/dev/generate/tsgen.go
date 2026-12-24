@@ -26,9 +26,7 @@ func tsFile(file string) string { return TSDir + stem(file) + ".gen.ts" }
 // NoZod names the schemas the contract package takes no zod file of, each
 // with its reason. Every other schema makes one.
 func NoZod() map[string]string {
-	return map[string]string{
-		"document-bundle.schema.json": "the explorer's page reads its rows, never the bundle; the document stays the engine's",
-	}
+	return map[string]string{}
 }
 
 // zodFiles are the schema files that make a zod file.

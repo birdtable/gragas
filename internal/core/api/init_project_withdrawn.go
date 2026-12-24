@@ -91,7 +91,7 @@ func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.R
 	}
 	switch {
 	case w.Release == nil:
-	case f.kept:
+	case f.kept || f.moved != nil:
 		f.list.rows = append(f.list.rows, withdrawnWarning(f.Version, asOf))
 	default:
 		return f, &apply.RefusedError{Reason: withdrawnTarget(f.Version, w.Release.Date, "given on the command", memberSaid(names, w.Release.Reason)), Hint: "name another release with --version", Advice: true}

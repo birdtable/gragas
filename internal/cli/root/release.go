@@ -129,8 +129,8 @@ func (s *session) releaseEnded(ctx context.Context, c *cobra.Command, world port
 }
 
 // releaseRecords writes the release's records to the rulebook once its
-// folder is written: the version and the tested set in rulebook.yaml and
-// one history entry, through the one write path, with no commit. ok is
+// folder is written: the version and the tested set in the rulebook's identity
+// and one history entry, through the one write path, with no commit. ok is
 // false with the ending of a run whose records were not written: the folder
 // stands, and the owner removes it before releasing again.
 func (s *session) releaseRecords(ctx context.Context, c *cobra.Command, world port.Ports, plan coreapi.ReleasePlan, shown coreapi.ReleaseShown) (ending, bool) {

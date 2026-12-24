@@ -26,8 +26,8 @@ gragas  v1.2.3 (abc1234) go<version>
   package_tags
   packages
   places
+  project_holds
   proof_cells
-  reports
   rule_history
   rule_reasoning
   rule_relations

@@ -121,6 +121,13 @@ type Plan struct {
 	Mask func(string) string
 }
 
+// answerer is a Changer whose plan may hold something a yes to it alone doesn't
+// take: why, "" for a plan that holds none, and the way on, a line to type or
+// with advice words to act on. core/api's Change is one.
+type answerer interface {
+	Unanswered() (why, next string, advice bool)
+}
+
 // confirmer is a Changer that takes the name a person gave for what it
 // removes, which its apply holds to its own: core/api's Change.
 type confirmer interface{ Confirm(name string) }
@@ -136,7 +143,8 @@ type confirmer interface{ Confirm(name string) }
 //     other: the plan is made again under the lock, and one that moved while
 //     the person read is shown again and asked of again. Anything else, or
 //     the end of the input, is "declined". A plan with a line the names list
-//     hides is shown and not asked of: it ends "declined" too.
+//     hides is shown and not asked of: it ends "declined" too. So does one
+//     with something a yes to it alone doesn't take (answerer).
 //
 // No lock is held while a person reads: the change takes it inside Apply and
 // puts it back before it answers.
@@ -156,13 +164,15 @@ func Run(ctx context.Context, h Host, p Plan) int {
 		return endOutcome(h, p, out)
 	}
 	if !p.Ask {
-		h.SetChanges(p.wouldWrite(out.Plan))
-		blocks, _ := p.planBlocks(out.Plan)
-		return h.End(p.declined("nothing was changed"), append(blocks, model.DryRunFooter{Flag: f.flag})...)
+		return unasked(h, p, out.Plan, f.flag)
 	}
 	for {
 		blocks, hidden := p.planBlocks(out.Plan)
 		show(h, blocks)
+		if end, open := p.unanswered(); open {
+			h.SetChanges(p.wouldWrite(out.Plan))
+			return h.End(end)
+		}
 		if why := p.unaskable(hidden); why != "" {
 			h.SetChanges(p.wouldWrite(out.Plan))
 			return h.End(p.declined(why), model.DryRunFooter{Flag: f.flag})
@@ -184,6 +194,17 @@ func Run(ctx context.Context, h Host, p Plan) int {
 		}
 		h.Say("The plan changed while you read it, and nothing was written. This is the plan now:")
 	}
+}
+
+// unasked ends a run that nobody is asked in: with the plan shown, and the flag
+// that applies it or what the plan still wants a yes to.
+func unasked(h Host, p Plan, plan model.Plan, flag string) int {
+	h.SetChanges(p.wouldWrite(plan))
+	blocks, _ := p.planBlocks(plan)
+	if end, open := p.unanswered(); open {
+		return h.End(end, blocks...)
+	}
+	return h.End(p.declined("nothing was changed"), append(blocks, model.DryRunFooter{Flag: flag})...)
 }
 
 // applying runs p given --apply: a plan that names what it removes is

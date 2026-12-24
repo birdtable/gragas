@@ -57,9 +57,6 @@ export const defaultMessages = {
     "{file} is contract {written}, and this explorer reads {reader}. Use the explorer that matches the release.",
   "frame.not-ready.rows":
     "{file} was written by gragas {written}, and this page is {reader}. Open the page that program writes.",
-  "frame.other-release":
-    "The report is from release {report}; the rulebook is {rulebook}.",
-  "frame.other-release.mark": "Not in this report's release.",
   "frame.stale": {
     one: "Showing data from {count} min ago: the last refresh failed.",
     other: "Showing data from {count} min ago: the last refresh failed.",
@@ -147,8 +144,6 @@ export const defaultMessages = {
 
   // The words of the element (<gragas-explorer>): its refusals and its link
   // to the full explorer for a view wider than a part page's slot.
-  "element.view.here":
-    "The here view is not offered in an embedded explorer. Pick another view.",
   "element.view.unknown": "{view} is not one of the explorer's views.",
   "element.view.needs-rule": "The {view} view needs a rule attribute.",
   "element.open-full": "Open in the full explorer",
@@ -160,9 +155,6 @@ export const defaultMessages = {
   "shell.view.coverage": "Coverage",
   "shell.view.standing": "Standing",
   "shell.view.health": "Health",
-  "shell.view.here": "Here",
-  "shell.here.unavailable":
-    "The here view is not in this packaging. It shows a project's own report, which only the standalone page carries.",
 
   // The health view: the seven numbers, how each is derived, the
   // change of the release, and the two sets of an overlay (S29, S54).
@@ -581,37 +573,6 @@ export const defaultMessages = {
     "The release could not be read again; this is the last good copy, {age} old.",
   "tools.loading": "Loading the tools",
   "tools.error": "The tools could not be drawn.",
-
-  "here.heading": "Here",
-  "here.question": "What does this project's last report say about its rules?",
-  "here.counts": "Observations",
-  "here.count": "{word}: {count}",
-  "here.count.absent": "not in this report",
-  "here.observation.edited-copy": "edited copy",
-  "here.entries": "Entries",
-  "here.entries.none":
-    "The report names no entry that differs from the rulebook.",
-  "here.rules": "Rules in section {section}",
-  "here.rule.as-set": "as-set",
-  "here.rule.excluded": "excluded",
-  "here.rule.held": "held",
-  "here.rule.not-held": "not held",
-  "here.rule.not-observed": "not observed",
-  "here.rule.from": "from layer {layer}, decision {decision}",
-  "here.waivers": "Waivers",
-  "here.waiver": "{slug} on {rule}, {age}, expires {expires}",
-  "here.waiver.age": { one: "{count} day old", other: "{count} days old" },
-  "here.source": "Report",
-  "here.source.written": "Written {when}",
-  "here.source.rulebook": "Rulebook {rulebook} {version}",
-  "here.source.lock": "Lock",
-  "here.source.local": "Read from a file on this machine; nothing was sent.",
-  "here.open": "Open another report",
-  "here.empty": "There is no report to show",
-  "here.empty.hint":
-    "no report; run report in a project and point here at the file (.gragas/report.json).",
-  "here.empty.open": "Open a report file",
-  "here.error": "This file is not a gragas report.",
 } as const satisfies Readonly<Record<string, Entry>>;
 
 export type PluralForms = Readonly<

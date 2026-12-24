@@ -65,6 +65,17 @@ type PluginApproval struct {
 	Reads       []string `json:"reads,omitempty"`
 	ResolveFrom string   `json:"resolve_from"`
 	Install     []string `json:"install"`
+	// RunLine is the tool's own command, which the engine prints for a hook and never runs; "" for none.
+	RunLine string `json:"run_line,omitempty"`
+	// RunLineAll is that command over the whole tree, for CI; "" for none.
+	RunLineAll string `json:"run_line_all,omitempty"`
+	// BaselineCommand is the command a person runs once, so that only new
+	// findings count; BaselineAt and BaselineValue are the key of the tool's
+	// settings and the value a person writes there for the same. A manifest
+	// holds one of the two forms or neither, and the engine does neither.
+	BaselineCommand string `json:"baseline_command,omitempty"`
+	BaselineAt      string `json:"baseline_at,omitempty"`
+	BaselineValue   string `json:"baseline_value,omitempty"`
 	// Harness is set for a harness plugin alone, which has no tool, grant,
 	// preset or install words.
 	Harness *PluginHarness `json:"harness,omitempty"`

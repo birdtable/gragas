@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -15,10 +16,11 @@ import (
 // ownersSinceBase marks each owner that is not the merge base's, for the
 // listing, and finds each such folder: it gives more than one file, so it
 // holds no run green until the base has it. One file for another does not.
-func ownersSinceBase(ctx context.Context, l project.Loaded, ask ProjectAsk, held []audit.Owned, show func(string) string) (marked []audit.Owned, findings []model.GateFinding, open []model.NotChecked) {
+func ownersSinceBase(ctx context.Context, l project.Loaded, ask ProjectAsk, held []audit.Owned, names *format.Names) (marked []audit.Owned, findings []model.GateFinding, open []model.NotChecked) {
 	if len(held) == 0 {
 		return held, nil, nil
 	}
+	show := maskedShown(names)
 	file := path.Join(l.Folder, ask.Files.Owners)
 	unchecked := func(why string) ([]audit.Owned, []model.GateFinding, []model.NotChecked) {
 		return held, nil, []model.NotChecked{{Msg: "whether an owner is new or changed since the merge base was not checked: " + why}}
@@ -34,7 +36,7 @@ func ownersSinceBase(ctx context.Context, l project.Loaded, ask ProjectAsk, held
 	if data != nil {
 		old, err := project.ParseOwners(file+" at the merge base", data)
 		if err != nil {
-			return unchecked(show(err.Error()))
+			return unchecked(refusedAtBase(names, err))
 		}
 		was = old.Owners
 	}

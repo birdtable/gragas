@@ -36,7 +36,7 @@ const (
 	Legacy Cause = "legacy-layout"
 	// FileChanged is a file whose bytes are not those the release was held to.
 	FileChanged Cause = "file-changed"
-	// FileMissing is a release that holds no bundle: its tree has the
+	// FileMissing is a release that holds no rulebook.json: its tree has the
 	// fingerprint stated or given, and init may replace a pin that names it.
 	FileMissing Cause = "file-missing"
 	// FileNotPlain is an entry of the tag that is no plain file: a link, a
@@ -52,6 +52,9 @@ const (
 	// ListedName is a release that holds a name on the names list, in a path
 	// or in the text of a file. Its words say neither which name nor where.
 	ListedName Cause = "listed-name"
+	// CheckerBad is a release whose checker table and the files under checkers/
+	// do not agree, or a row of it whose words are not of the form they have.
+	CheckerBad Cause = "checker-bad"
 	// Outside is a fetched folder that is not below the releases cache.
 	Outside Cause = "outside"
 	// WithdrawnMalformed is a withdrawn list that breaks its format.
@@ -70,7 +73,8 @@ type Refused struct {
 	// Msg is the sentence that names what was seen.
 	Msg string
 	// NotBuilt says nothing in the release shows that it was made with
-	// gragas release. Msg then holds MadeFirst.
+	// gragas release. Msg then holds MadeFirst, or NoTable where the release
+	// holds no rulebook.json (FileMissing).
 	NotBuilt bool
 	// Given says, of a HashMismatch, that the hash the tree does not have is
 	// the one Want gives, and not the one the tag's message states.
@@ -81,8 +85,14 @@ type Refused struct {
 }
 
 // MadeFirst is the next step over a release that does not show it was made
-// with gragas release. Every refusal of such a release says it.
+// with gragas release. Every refusal of such a release says it, but one that
+// says NoTable.
 const MadeFirst = "a project is set up on a release made with gragas release, and this version states none, so the rulebook's owner makes one first"
+
+// NoTable is what is known of a release that holds no rulebook.json, as it
+// follows the release's name. It may have been made with gragas release, so
+// nothing here says that it was not.
+const NoTable = "holds no " + RulebookTable + ", so it was made for an older gragas or is not a built release, and this gragas does not read it"
 
 func (e *Refused) Error() string { return e.Msg }
 
@@ -174,6 +184,13 @@ func refuse(c Cause, format string, args ...any) *Refused {
 // release: what was seen, then MadeFirst.
 func notBuilt(c Cause, format string, args ...any) *Refused {
 	r := refuse(c, format+": "+MadeFirst, args...)
+	r.NotBuilt = true
+	return r
+}
+
+// noTable refuses a release that holds no rulebook.json.
+func noTable() *Refused {
+	r := refuse(FileMissing, "the release "+NoTable)
 	r.NotBuilt = true
 	return r
 }

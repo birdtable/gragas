@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:7614ffc9e85bf066bc701304367d5281d59e4b5fc1e918766a90a94c0461657a`
+Listing digest: `sha256:f39269c5185f5bdb80c9823a84ae368270d6eca84b2e193b279d493a212351f6`
 
-Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
+Listing sum: `d8183646dc7980cb2e543d6235cbb2fc2cc8a65023e3aafba2d36254790e46bb`
 
 ## internal/port
 
@@ -208,7 +208,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 
 ## internal/model
 
-986 exported names.
+1015 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -461,12 +461,12 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `ExplainedCell` (type) **internal**: `` struct{ToolVersion string `json:"tool_version"`; Result Truth `json:"result"`; Rung int `json:"rung"`; Level RunLevel `json:"level"`; Reason Reason `json:"reason,omitempty"`} `` - ExplainedCell is one cell of the proof grid as explain tells it: the result of a binding under one tool version.
 - `ExplainedRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`; Demoted string `json:"demoted,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
 - `ExplorerCopy` (type) **internal**: `` struct{Version string `json:"version"`; Digest string `json:"digest"`; Packagings []ExplorerPackaging `json:"packagings"`} `` - ExplorerCopy is the manifest of the explorer the program embeds.
-- `ExplorerExport` (type) **internal**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Released bool `json:"released"`; Version string `json:"version,omitempty"`; Report bool `json:"report"`; Written []string `json:"written"`; Removed []string `json:"removed"`; Edited []string `json:"edited"`; Left []string `json:"left"`; Why string `json:"why,omitempty"`; Hint string `json:"hint,omitempty"`; OverInline bool `json:"-"`} `` - ExplorerExport is how a write of the explorer ended.
+- `ExplorerExport` (type) **internal**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Released bool `json:"released"`; Version string `json:"version,omitempty"`; Written []string `json:"written"`; Removed []string `json:"removed"`; Edited []string `json:"edited"`; Left []string `json:"left"`; Why string `json:"why,omitempty"`; Hint string `json:"hint,omitempty"`; OverInline bool `json:"-"`} `` - ExplorerExport is how a write of the explorer ended.
 - `ExplorerExportSchema` (const) **internal**: `= 1` - ExplorerExportSchema is the schema number of ExplorerExport.
 - `ExplorerFile` (type) **internal**: `` struct{Path string `json:"path"`; Digest string `json:"digest"`} `` - ExplorerFile is one file: its path below the packaging's folder, with "/", and the digest of its bytes.
 - `ExplorerLink` (func) **internal**: `func(base string, id RuleID) string` - ExplorerLink is the address of the rule's view in the explorer that is at base: the explorer's routes are hashes, so the route follows the address as the rulebook writes it, since a host may not take a slash it did not give.
 - `ExplorerPackaging` (type) **internal**: `` struct{Name string `json:"name"`; Files []ExplorerFile `json:"files"`} `` - ExplorerPackaging is one packaging's files.
-- `ExplorerRequest` (type) **internal**: `struct{Packaging string; Out, Below string; Here Root; Pinned bool; PinFile string; Report string; NamesFile string; Engine, Run string}` - ExplorerRequest is the request of explorer: the packaging, the folder the explorer goes into, and where the command runs.
+- `ExplorerRequest` (type) **internal**: `struct{Packaging string; Out, Below string; Here Root; Pinned bool; PinFile string; NamesFile string; Engine, Run string}` - ExplorerRequest is the request of explorer: the packaging, the folder the explorer goes into, and where the command runs.
 - `Extends` (type) **internal**: `` struct{Rulebook string `json:"rulebook"`; Version string `json:"version"`; Source string `json:"source,omitempty"`; SourceRefused bool `json:"-"`; ContentHash Digest `json:"content_hash,omitempty"`} `` - Extends is a parent rulebook at a pin.
 - `Failed` (const) **internal**: `Word = "failed"` - The eight closing words.
 - `Failure` (type) **internal**: `struct{}` - A Failure is the engine itself failing: an unreadable settings file, a child that dies, a torn journal.
@@ -505,6 +505,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `FileRead` (type) **internal**: `` struct{Config string `json:"config"`; Dirs string `json:"dirs"`; Ext []string `json:"ext"`} `` - FileRead is a config read of a tool that prints no effective config and keeps each entry in a file of its own, in folders its project config names ast-grep's rule files, which ruleDirs of sgconfig.yml names.
 - `FileRun` (type) **internal**: `struct{ID string; Outcome string; Began int64; Extra []byte; Kept []FileKept}` - FileRun is one run of writes as the file journal holds it.
 - `FileSetRow` (type) **internal**: `` struct{Rule string `json:"rule"`; In string `json:"in"`; Folders int `json:"folders"`} `` - FileSetRow is one set the project check judged, and how many folders its glob matched: none is a set that held nothing.
+- `FilledPlace` (type) **internal**: `struct{Place string; Values []string}` - FilledPlace is a place the project filled, with what it named there.
 - `Finding` (type) **internal**: `` struct{Entity string `json:"entity"`; Msg string `json:"msg"`; Fix string `json:"fix,omitempty"`; File string `json:"-"`; Line int `json:"-"`} `` - A Finding is one thing a check, validation or proof says is wrong: the entity it names and the fix it offers.
 - `Findings` (const) **internal**: `Word = "findings"` - The eight closing words.
 - `FixMenu` (type) **internal**: `` struct{Offers []FixOffer `json:"offers"`; Unoffered []FixUnoffered `json:"unoffered"`} `` - FixMenu is what fix offers over one book, as of one day.
@@ -530,6 +531,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `GateBroken` (const) **internal**: `GateKind = "history chain broken"` - GateBroken is an entry whose previous digest names no entry before it, or an entry after the first that names none.
 - `GateCause` (type) **internal**: `string` - GateCause is why a row of the project check ends the run "not ready", as a word a caller switches on: what cures the run follows the cause.
 - `GateCauses` (func) **internal**: `func() []GateCause` - GateCauses is every cause, so that a table with a line for each is whole.
+- `GateCheckPublisher` (const) **internal**: `GateKind = "check-publisher"` - GateCheckPublisher is a check of the release by a publisher the pin does not name, or a release whose checks could not be held to it.
 - `GateCitedRuleMissing` (const) **internal**: `GateKind = "cited-rule-missing"` - GateCitedRuleMissing is a rule id a Markdown file cites that no rule has.
 - `GateConflict` (const) **internal**: `GateKind = "entry conflict"` - GateConflict is a tool entry two bindings name with different values, options, severity or owner, which no decision settles (S8).
 - `GateCounts` (const) **internal**: `GateKind = "counts"` - GateCounts is a debt marker or a lint directive that is new since the merge base, when the count of its kind rose.
@@ -579,7 +581,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `GateUnrecorded` (const) **internal**: `GateKind = "change with no entry"` - GateUnrecorded is a rule added or gone, a field of a rule or a release of the withdrawn list that the history's entries do not account for.
 - `GateUntestedVersion` (const) **internal**: `GateKind = "untested-version"` - GateUntestedVersion is a tool the run found at a version the pinned release's tested set does not hold.
 - `GateUpgradeOwed` (const) **internal**: `GateKind = "upgrade-owed"` - GateUpgradeOwed is a lock that holds another release than the pin's, or than an installed build's: the pin or the package moved and no upgrade's yes has moved the lock with it.
-- `GateWaiverSuppression` (const) **internal**: `GateKind = "waiver-suppression"` - GateWaiverSuppression is a waiver whose suppression text does not carry its id, so the tool's comment or entry cannot be traced to it.
+- `GateWaiverSuppression` (const) **internal**: `GateKind = "waiver-suppression"` - GateWaiverSuppression is a suppression that no waiver is traced to: a waiver whose suppression text does not carry its id, or a new ignore comment on a must rule that cites no open waiver's id.
 - `GateWiringMissing` (const) **internal**: `GateKind = "wiring-missing"` - GateWiringMissing is a hook or CI line init prints that no file the check looks for it in holds.
 - `GateWithdrawn` (const) **internal**: `GateKind = "withdrawn"` - GateWithdrawn is a pinned release that the rulebook's withdrawn list names, as fetched on this machine.
 - `GateZeroBy` (const) **internal**: `GateKind = "planned past its zero-by"` - GateZeroBy is a must or should rule that no effective binding holds (planned) past the zero-by date it names.
@@ -639,6 +641,8 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `HistoryRow` (type) **internal**: `` struct{Number int `json:"number"`; Previous *string `json:"previous"`; Kind string `json:"kind"`; Entity string `json:"entity"`; Before *Lifecycle `json:"before"`; After Lifecycle `json:"after"`; Who string `json:"who"`; When string `json:"when"`; Plan string `json:"plan"`; Decision *string `json:"decision"`} `` - HistoryRow is one entry.
 - `HistorySkipped` (type) **internal**: `` struct{Line int `json:"line"`; Why string `json:"why"`} `` - HistorySkipped is a line that could not be read, and why.
 - `Hold` (type) **internal**: `struct{Root Root; Which Lock; Since int64}` - Hold is a lock that was taken, for Lock.Release to put back.
+- `HoldsCounts` (type) **internal**: `` struct{Held int `json:"held"`; Half int `json:"half"`; Reader int `json:"reader"`; Open []StatusOpen `json:"open"`} `` - HoldsCounts add up to the rules that apply: those a tool holds, holds in part, a reader judges, and those nothing holds, each with why.
+- `HoldsRecord` (type) **internal**: `struct{Format int; Rulebook string; Version string; LockDigest string; MadeOver []JudgedBy; Held, Half, Reader int; Open []OpenRuleRecord; Waivers []WaivedRule; Places []FilledPlace; Unjudged []UnjudgedRulebook}` - HoldsRecord is how far a project holds the rules that apply to it, as a whole check found it: what .gragas/holds.json says.
 - `HookWord` (type) **internal**: `struct{At []string; Word string}` - HookWord is a constant string of the document a hook answers in, at its key.
 - `Identity` (type) **internal**: `struct{Name, Email string}` - Identity is the name and address a repository commits as.
 - `IdentityKind` (type) **internal**: `string` - IdentityKind is what a rulebook is to other rulebooks.
@@ -663,6 +667,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `Isolated` (const) **internal**: `Level = "isolated"` - Isolated is a scratch folder with a scrubbed environment and limits.
 - `JournalListing` (type) **internal**: `` struct{Schema int `json:"schema"`; Root string `json:"root"`; Runs []JournalRun `json:"runs"`} `` - JournalListing is the runs of one root, oldest first.
 - `JournalRun` (type) **internal**: `` struct{Run string `json:"run"`; Command string `json:"command"`; Plan string `json:"plan"`; State string `json:"state"`; Began int64 `json:"began"`; Files []string `json:"files"`} `` - JournalRun is one run of the file journal, as it holds it.
+- `JudgedBy` (type) **internal**: `struct{Path, Digest string}` - JudgedBy is one project file the rules were judged by, with the digest of its bytes, empty for one that was not there.
 - `KeyForm` (type) **internal**: `string` - KeyForm is whether a key place holds one text or a list of texts.
 - `KeyForms` (func) **internal**: `func() []KeyForm` - KeyForms is the closed set.
 - `KeyList` (const) **internal**: `KeyForm = "list"` - KeyList is a list of texts.
@@ -692,7 +697,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `LinkedError.Error` (method) **internal**: `func() string`
 - `LinkedError.Unwrap` (method) **internal**: `func() error` - Unwrap makes the error match Err.
 - `List` (type) **internal**: `struct{Items []string}` - List is lines under one another, one item each.
-- `ListedChecker` (type) **internal**: `struct{Name string; Publisher string; Tool string; Licence string; Digest string; TestsPresent bool; ByReference bool}` - ListedChecker is one artifact of checker code as a release lists it.
+- `ListedChecker` (type) **internal**: `struct{Name string; Publisher string; Tool string; Licence string; Digest string; TestsPresent bool; ByReference bool; From string}` - ListedChecker is one artifact of checker code as a release lists it.
 - `LiveRule` (func) **internal**: `func(r Rule) bool` - LiveRule says whether a rule is a rule of the release: active or trial.
 - `Lock` (type) **internal**: `string` - Lock names one of the three locks a run takes.
 - `LockFile` (type) **internal**: `` struct{Path string `json:"path"`; Digest string `json:"digest"`} `` - LockFile is a file the lock holds by digest.
@@ -718,6 +723,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `Message` (type) **internal**: `struct{Commit string; Text string}` - Message is one commit's message, as its object stores it.
 - `Migrated` (const) **internal**: `Origin = "migrated"` - The three origins.
 - `MissingTag` (type) **internal**: `struct{Package string; Dimension string; Warns bool}` - A MissingTag is a package that declares no tag of a dimension that asks for one: it refuses an answer about the package, or warns of it.
+- `MostPublisherName` (const) **internal**: `= 64` - MostPublisherName is the most characters a publisher's name holds.
 - `Moved` (type) **internal**: `` struct{Path string `json:"path"`; Now string `json:"now"`; Expected string `json:"expected"`; By []string `json:"by"`} `` - Moved is a file that does not hold what the run left, so putting its copy back would undo something else.
 - `Must` (const) **internal**: `Strength = "must"` - The three strengths.
 - `Named` (type) **internal**: `struct{Slug, Name string}` - Named is a slug with the name shown for it.
@@ -750,6 +756,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `ObservedUnmapped` (const) **internal**: `ObservationWord = "unmapped"` - ObservedUnmapped is an entry in the effective config that no rule explains.
 - `ObservedWeaker` (const) **internal**: `ObservationWord = "weaker"` - ObservedWeaker is an entry the project set looser, or turned off.
 - `Opaque` (type) **internal**: `struct{Path string; Digest Digest; Data []byte}` - Opaque is a file kept opaque: its path below the book's folder, the digest of its bytes ("sha256:" and the sum in lower-case hex) and the bytes as they are.
+- `OpenRuleRecord` (type) **internal**: `struct{Rule RuleID; Why string}` - OpenRuleRecord is a rule no tool and no reader holds, with why in gragas's own words.
 - `Origin` (type) **internal**: `string` - Origin is how a rule came to be.
 - `Origins` (func) **internal**: `func() []Origin` - Origins is the closed set.
 - `Output` (type) **internal**: `struct{Code int; Stdout []byte; Stderr []byte; Cut bool; JudgedAfter bool}` - Output is what a tool printed.
@@ -784,7 +791,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `PathRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; HeldBy []HeldBy `json:"held_by"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`} `` - PathRule is a rule that applies to a path, and how it is held.
 - `PathsOverlap` (func) **internal**: `func(a, b string) bool` - PathsOverlap says whether two slash-separated paths are one file on some file system gragas runs on, or one stands above the other: each step they share is the SameName.
 - `PerRepository` (const) **internal**: `= "repository"` - The values of a BindingOwner's Place and Per.
-- `Pin` (type) **internal**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; ContentHash string `json:"content_hash,omitzero"`; KeyFingerprint string `json:"key,omitzero"`; Places map[string]any `json:"places,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
+- `Pin` (type) **internal**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; ContentHash string `json:"content_hash,omitzero"`; KeyFingerprint string `json:"key,omitzero"`; Places map[string]any `json:"places,omitzero"`; Publishers []string `json:"publishers,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
 - `Pin.Kinds` (method) **internal**: `func() []string` - Kinds are the names of the pin's kind tags, in its order; nil when none.
 - `Pin.Parts` (method) **internal**: `func() []string` - Parts are the names of the pin's part tags, in its order.
 - `Place` (type) **internal**: `struct{ID string; Shape string; Line string; Example string; Exempts bool; One bool}` - Place is one thing a project says about itself, for the options of a binding.
@@ -802,7 +809,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `PlanFiles` (type) **internal**: `struct{Rules, Sources, Decisions, History string; Terms string; RuleFiles string; RuleSites string; Exclusions string; Bindings string}` - PlanFiles are the paths a rule plan writes to, relative to the root: the file the rule is written in, the terms, the files of sources and decisions, the history and an overlay's exclusions.
 - `PlanFiles.RuleFileList` (method) **internal**: `func() []string` - RuleFileList is RuleFiles as a list of paths.
 - `PlanFiles.RuleFilesOf` (method) **internal**: `func(ids []RuleID) []string` - RuleFilesOf are the rules files of the given rules, each once, in the order of the rules; a rule RuleSites does not place adds none.
-- `PluginApproval` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest Digest `json:"digest"`; GrantsDigest Digest `json:"grants_digest"`; Held []GrantHeld `json:"-"`; Since GrantsSince `json:"since"`; Tool string `json:"tool"`; ToolVersions string `json:"tool_versions"`; Grants []PluginGrant `json:"grants"`; Preset string `json:"preset"`; PresetMore []string `json:"preset_more,omitempty"`; Reads []string `json:"reads,omitempty"`; ResolveFrom string `json:"resolve_from"`; Install []string `json:"install"`; Harness *PluginHarness `json:"harness,omitempty"`; Approved bool `json:"approved"`; Recorded bool `json:"recorded"`} `` - PluginApproval is what an approval of one installed plugin covers, read from its manifest alone: the screen before the yes, and the record of it once given.
+- `PluginApproval` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest Digest `json:"digest"`; GrantsDigest Digest `json:"grants_digest"`; Held []GrantHeld `json:"-"`; Since GrantsSince `json:"since"`; Tool string `json:"tool"`; ToolVersions string `json:"tool_versions"`; Grants []PluginGrant `json:"grants"`; Preset string `json:"preset"`; PresetMore []string `json:"preset_more,omitempty"`; Reads []string `json:"reads,omitempty"`; ResolveFrom string `json:"resolve_from"`; Install []string `json:"install"`; RunLine string `json:"run_line,omitempty"`; RunLineAll string `json:"run_line_all,omitempty"`; BaselineCommand string `json:"baseline_command,omitempty"`; BaselineAt string `json:"baseline_at,omitempty"`; BaselineValue string `json:"baseline_value,omitempty"`; Harness *PluginHarness `json:"harness,omitempty"`; Approved bool `json:"approved"`; Recorded bool `json:"recorded"`} `` - PluginApproval is what an approval of one installed plugin covers, read from its manifest alone: the screen before the yes, and the record of it once given.
 - `PluginBundle` (type) **internal**: `struct{Locked Digest; Read Digest; Manifest []byte; Module []byte; Other []File}` - PluginBundle is one installed plugin's bundle as port.Bundles read it: the digests the opener holds the files to, the two files it judges and runs, and every other file of the folder, which the digest covers.
 - `PluginCheck` (type) **internal**: `` struct{N int `json:"n"`; Name string `json:"name"`; Status string `json:"status"`; What []string `json:"what,omitempty"`} `` - PluginCheck is one numbered check of the plugin design's 24, with where it stands over the bundle.
 - `PluginChecks` (const) **internal**: `= 24` - PluginChecks is the number of checks that `plugin test` holds a bundle to, C1 to C23 and C25; done is said only when each of them passed once.
@@ -835,7 +842,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `PresetYAML` (const) **internal**: `PresetFormat = "yaml"` - The three preset formats.
 - `Problem` (type) **internal**: `struct{Line int; Msg string}` - Problem is one way a document fails a schema: the line of the place in the document that failed (0 when unknown) and a sentence saying how.
 - `ProgramKind` (type) **internal**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Description string `json:"description,omitempty"`} `` - ProgramKind is a named trait of a program, such as service or library.
-- `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
+- `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`; Holds *HoldsRecord `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.HeldByOwnCheck` (method) **internal**: `func() []string` - HeldByOwnCheck is HeldByOwnCheck of the check's rows.
 - `ProjectCheck.Left` (method) **internal**: `func(otherParts bool) (rules, must int)` - Left is how many rules the rows of p leave unchecked for the one reason, otherParts, and how many of those are a must.
 - `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, and each must rule a missing build left unread.
@@ -851,11 +858,11 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `ProjectState.List` (method) **internal**: `func(source string) WithdrawnList` - List is the list of source as it was last read, the zero list for a source the file holds no list of.
 - `ProjectState.Read` (method) **internal**: `func(source, day string, releases []string, archived *StateArchive) ProjectState` - Read is s with the list of source made the releases and the archive read on day: the list of another source stays, the rows are sorted by source, and the last fetch is the latest day any of them was read.
 - `ProjectState.Releases` (method) **internal**: `func(source string) []string` - Releases are the releases source's list withdrew when it was last read, none for a source the file holds no list of.
-- `ProjectStatus` (type) **internal**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; NotChecked []string `json:"not_checked"`; RulesLeft StatusLeft `json:"rules_not_checked,omitzero"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
+- `ProjectStatus` (type) **internal**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Holds *StatusHolds `json:"holds,omitzero"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; NotChecked []string `json:"not_checked"`; RulesLeft StatusLeft `json:"rules_not_checked,omitzero"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
 - `ProjectTool` (type) **internal**: `` struct{Tool string `json:"tool"`; Files []string `json:"files"`; Observations []ObservedEntry `json:"observations"`; Unknown string `json:"unknown,omitempty"`} `` - ProjectTool is one tool of a project: its config files and the observation of each entry, the entries no rule explains among them.
 - `ProjectTools` (type) **internal**: `` struct{Release string `json:"release"`; Tools []ProjectTool `json:"tools"`} `` - ProjectTools is the tools of a project, against the release its lock names.
-- `ProjectWiring` (type) **internal**: `` struct{Schema int `json:"schema"`; Lines []WiringLine `json:"lines"`; Without []string `json:"without,omitempty"`; Proposed []string `json:"proposed,omitempty"`; Remove []WiringRemoved `json:"remove,omitempty"`} `` - ProjectWiring is every line the project form of init prints, in one value: the lines a check of the project reads to say which are present.
-- `ProjectWiringSchema` (const) **internal**: `= 1` - ProjectWiringSchema is the schema number of ProjectWiring, the document the project form of init answers with under --json.
+- `ProjectWiring` (type) **internal**: `` struct{Schema int `json:"schema"`; Lines []WiringLine `json:"lines"`; From string `json:"from,omitempty"`; Without []string `json:"without,omitempty"`; NoHook []WiringNoHook `json:"no_hook,omitempty"`; Files []WiringFile `json:"files,omitempty"`; FromRules []string `json:"from_rules,omitempty"`; Proposed []string `json:"proposed,omitempty"`; Remove []WiringRemoved `json:"remove,omitempty"`} `` - ProjectWiring is every line the project form of init prints, in one value: the lines a check of the project reads to say which are present.
+- `ProjectWiringSchema` (const) **internal**: `= 2` - ProjectWiringSchema is the schema number of ProjectWiring, the document the project form of init answers with under --json.
 - `PromoteRule` (type) **internal**: `struct{ID string; Why Why; Releases int; PresetDiff string; Files PlanFiles}` - PromoteRule is the request of rule promote: a rule moves up one step of its life, proposed to trial for a must or a should, trial to active once a release has gone by, proposed to active for a may.
 - `PromoteStoredRule` (type) **internal**: `struct{ID RuleID; Decision string}` - PromoteStoredRule is the request of rule promote over the store: the rule moves one step up, on Decision, a decision the rulebook holds.
 - `ProofCheck` (func) **internal**: `func(k GateKind) string` - ProofCheck is the id SARIF names a proof finding of kind k by, one for each kind, and "" for a kind that is not a proof kind.
@@ -869,6 +876,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `ProveLink` (type) **internal**: `struct{Tool, Folder string; Unlisted bool; Unnamed bool; Stands bool}` - ProveLink is a tool whose cases are run at the isolated level only when the person named it: they link a folder of the project, Folder, empty for none, or Unlisted is set.
 - `ProveRequest` (type) **internal**: `struct{Only []string; Level Level; LevelNamed bool; Force bool; Show bool}` - ProveRequest is the request of prove: which rules it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid.
 - `Provenance` (type) **internal**: `` struct{Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; ExcludedBy *ExcludedBy `json:"excluded_by,omitempty"`} `` - Provenance is where an observed entry comes from: the layer and decision of the preset entry, and the overlay and decision that dropped it.
+- `PublisherName` (func) **internal**: `func(name string) bool` - PublisherName says whether name is one a publisher of checker code may have: small ASCII letters, digits, dots, underscores and hyphens, after one leading @ or none, not beginning with a hyphen or a dot, and at most MostPublisherName long with its @.
 - `QueryAnswer` (type) **internal**: `struct{Dir string; Release string; Rows StoreRows; Undeclared []Undeclared; Unaged bool; TrialsUncounted string; NoHistory bool; Undecided int; Nested []string; Refused string; Findings []Finding; Cut *QueryCut; Guard int; Rules *QueryRules}` - QueryAnswer is what the store answered.
 - `QueryAsk` (type) **internal**: `struct{SQL string; Files []string; Params []QueryParam; Flags map[string]int; Offset int; Rules bool; All bool; JSON bool; Next func(offset int) string; Printed func(QueryAnswer) string}` - QueryAsk is one query as it was typed: the SELECT, and the values bound to the names in it.
 - `QueryCut` (type) **internal**: `struct{From, Total int; Tokens, Limit int; NextHidden bool}` - QueryCut is the part of an answer that the size guard let through.
@@ -1068,7 +1076,9 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `StateTool` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Tested bool `json:"tested"`; Step string `json:"step,omitzero"`} `` - StateTool is one tool's version as found, against the tested set.
 - `Status` (type) **internal**: `string` - Status is the state of a rule that people type.
 - `StatusGroup` (type) **internal**: `` struct{Standing Standing `json:"standing"`; Rules []StatusRule `json:"rules"`} `` - StatusGroup is the applying rules of one standing.
+- `StatusHolds` (type) **internal**: `` struct{Counts *HoldsCounts `json:"counts,omitzero"`; Reason string `json:"reason,omitzero"`} `` - StatusHolds is the four counts of the last whole check, or why there are none.
 - `StatusLeft` (type) **internal**: `` struct{NoPlugin int `json:"no_plugin,omitempty"`; NoPluginMust int `json:"no_plugin_must,omitempty"`; OtherParts int `json:"other_parts,omitempty"`; OtherPartsMust int `json:"other_parts_must,omitempty"`} `` - StatusLeft is check's two numbers of rules that nothing checks, never summed: for want of a plugin in the release, and not for the project's parts.
+- `StatusOpen` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Why string `json:"why"`} `` - StatusOpen is a rule nothing holds, with why.
 - `StatusRule` (type) **internal**: `` struct{ID RuleID `json:"id"`; Marks []Mark `json:"marks"`; Statement string `json:"statement"`} `` - StatusRule is one applying rule: its id, its marks, and its statement.
 - `StatusTool` (type) **internal**: `` struct{Name string `json:"name"`; Tested []string `json:"tested"`; Found Told `json:"found"`; InTested *bool `json:"in_tested_set"`} `` - StatusTool is one tool's versions: those the release was proven on, and the one last found on this machine.
 - `StatusWarning` (type) **internal**: `` struct{Kind StatusWarningKind `json:"kind"`; Msg string `json:"message"`} `` - StatusWarning is one warning, in a sentence.
@@ -1135,6 +1145,9 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `UnbindRule` (type) **internal**: `struct{ID string; Tool string; Target TargetType; Key string; Files PlanFiles}` - UnbindRule is the request of unbind: the binding of the rule at Tool, Target and Key is taken out of it.
 - `UncalledScript` (type) **internal**: `` struct{Path string `json:"path"`; Reason string `json:"reason"`; Until string `json:"until"`} `` - UncalledScript is a file that only people or another system call: why, and the last day the row holds.
 - `Undeclared` (type) **internal**: `struct{Dimension string; Warns bool; Tags []string; DeclaredIn string}` - Undeclared is one dimension that a project declares no tag of.
+- `UnjudgedImport` (const) **internal**: `= "import"` - What an unjudged rulebook is to the pinned one.
+- `UnjudgedParent` (const) **internal**: `= "parent"` - What an unjudged rulebook is to the pinned one.
+- `UnjudgedRulebook` (type) **internal**: `struct{Rulebook, As string; Rules int}` - UnjudgedRulebook is another rulebook with rules in force that no run of a project judges.
 - `Unshowable` (func) **internal**: `func(r rune) bool` - Unshowable says whether the screen does not show r as written: a control character (unicode.IsControl), a bidi control (unicode.Bidi_Control), which turns the text around it, or a character drawn as nothing.
 - `Untracked` (const) **internal**: `Scope = "untracked"` - Untracked is the files on disk its history does not hold.
 - `Upstream` (type) **internal**: `` struct{Tool string `json:"tool"`; ToolVersion string `json:"tool_version,omitempty"`; Sets []UpstreamSet `json:"sets"`; Observed []string `json:"observed"`} `` - Upstream is the flattened upstream set of one tool, read from the rulebook's tree.
@@ -1153,6 +1166,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `VocabularyTag` (type) **internal**: `struct{ID string; Dimension string; Description string; Name string; Implies []string}` - VocabularyTag is one value of a dimension.
 - `VocabularyTag.Title` (method) **internal**: `func() string` - Title is what the tag is called: its name, or its description when it has none.
 - `WaiveRule` (type) **internal**: `struct{Rule string; Path string; Reason string; Kind WaiverKind; Owner string; Expiry string; Ticket string}` - WaiveRule is the request of gragas waive: one rule waived for one path of the project, with why, who answers for it and until when (spec 16.6).
+- `WaivedRule` (type) **internal**: `struct{Rule, Path, Until string}` - WaivedRule is a live waiver: the rule, where, and until which day.
 - `Waiver` (type) **internal**: `` struct{ID string `json:"id"`; Rule string `json:"rule"`; Path string `json:"path"`; Reason string `json:"reason"`; Kind WaiverKind `json:"kind"`; Owner string `json:"owner"`; Expiry string `json:"expiry"`; Ticket string `json:"ticket,omitzero"`; Created Stamp `json:"created"`; Suppression string `json:"suppression,omitzero"`; State WaiverState `json:"state"`; Closed *WaiverClosing `json:"closed,omitzero"`} `` - Waiver is one waived rule (spec 16.6).
 - `WaiverAcceptedRisk` (const) **internal**: `WaiverKind = "accepted-risk"` - The four kinds of waiver.
 - `WaiverActive` (const) **internal**: `WaiverState = "active"` - The four states of a waiver.
@@ -1173,17 +1187,32 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `WarnArchived` (const) **internal**: `StatusWarningKind = "archived"` - The kinds of warning.
 - `WarnEngine` (const) **internal**: `StatusWarningKind = "engine"` - The kinds of warning.
 - `WarnLockMismatch` (const) **internal**: `StatusWarningKind = "lock"` - The kinds of warning.
+- `WarnPublisher` (const) **internal**: `StatusWarningKind = "publisher"` - WarnPublisher is a check of the release by a publisher the pin does not name.
 - `WarnWithdrawn` (const) **internal**: `StatusWarningKind = "withdrawn"` - The kinds of warning.
 - `Why` (type) **internal**: `struct{Cite string; New *NewDecision}` - Why is the decision a change of a rule's life stands on: one already in the book, cited by its slug, or a new one taken with the change.
 - `Wiring` (type) **internal**: `` struct{Import *ImportAt `json:"import,omitempty"`; Install []string `json:"install,omitempty"`} `` - Wiring is how a project comes to use a preset.
+- `WiringAsCommand` (const) **internal**: `WiringHow = "command"` - WiringAsCommand is run once in a shell and goes in no file.
+- `WiringAsEntry` (const) **internal**: `WiringHow = "entry"` - WiringAsEntry adds the text as one entry of a list in the file.
+- `WiringAsExported` (const) **internal**: `WiringHow = "exported"` - WiringAsExported adds the text as an entry of the list such a config exports.
+- `WiringAsFirst` (const) **internal**: `WiringHow = "first"` - WiringAsFirst adds the text as a line before every other command of the file, after a #! line.
+- `WiringAsHead` (const) **internal**: `WiringHow = "head"` - WiringAsHead adds the text as the very first line of the file.
+- `WiringAsImport` (const) **internal**: `WiringHow = "import"` - WiringAsImport adds the text among the imports at the top of a config that is a program.
+- `WiringAsLine` (const) **internal**: `WiringHow = "line"` - WiringAsLine adds the text as a line of the file.
+- `WiringAsValue` (const) **internal**: `WiringHow = "value"` - WiringAsValue sets the value at a place in the file to the text.
+- `WiringAsWords` (const) **internal**: `WiringHow = "words"` - WiringAsWords joins the words of the command line that runs the tool.
 - `WiringCI` (const) **internal**: `WiringKind = "ci"` - WiringCI is the step the CI runs.
+- `WiringFile` (type) **internal**: `` struct{File string `json:"file"`; Text string `json:"text,omitempty"`; Executable bool `json:"executable,omitempty"`; Unknown string `json:"unknown,omitempty"`} `` - WiringFile is a file that is not there yet, whole, made of the lines that go into it.
 - `WiringHook` (const) **internal**: `WiringKind = "hook"` - WiringHook is a line a hook runs.
-- `WiringIgnore` (const) **internal**: `WiringKind = "ignore"` - WiringIgnore is a line that keeps the state file, or the recorded runs, out of git.
+- `WiringHow` (type) **internal**: `string` - WiringHow is how a line goes into its place.
+- `WiringIgnore` (const) **internal**: `WiringKind = "ignore"` - WiringIgnore is a line that keeps the state file, the holds file or the recorded runs out of git.
 - `WiringImport` (const) **internal**: `WiringKind = "import"` - WiringImport is the reference a tool's own config gets to the preset.
 - `WiringInstall` (const) **internal**: `WiringKind = "install"` - WiringInstall is the line that installs a tool.
 - `WiringKind` (type) **internal**: `string` - WiringKind is what one printed wiring line is for.
 - `WiringKinds` (func) **internal**: `func() []WiringKind` - WiringKinds is the closed set, in the order the lines are printed.
-- `WiringLine` (type) **internal**: `` struct{Kind WiringKind `json:"kind"`; Tool string `json:"tool,omitempty"`; Tier string `json:"tier,omitempty"`; Text string `json:"text"`; Where string `json:"where"`; Files []string `json:"files,omitempty"`; Optional bool `json:"optional,omitempty"`} `` - WiringLine is one line init prints for a person to add.
+- `WiringLine` (type) **internal**: `` struct{Kind WiringKind `json:"kind"`; Tool string `json:"tool,omitempty"`; Tier string `json:"tier,omitempty"`; Text string `json:"text"`; Where string `json:"where"`; Place WiringPlace `json:"place"`; Optional bool `json:"optional,omitempty"`} `` - WiringLine is one line init prints for a person to add.
+- `WiringNoHook` (type) **internal**: `` struct{Tool string `json:"tool"`; Why string `json:"why"`} `` - WiringNoHook is a wired tool that no hook runs.
+- `WiringPlace` (type) **internal**: `` struct{How WiringHow `json:"how"`; File string `json:"file,omitempty"`; New bool `json:"new,omitempty"`; At string `json:"at,omitempty"`; Unknown string `json:"unknown,omitempty"`; Executable bool `json:"executable,omitempty"`} `` - WiringPlace is the place a wiring line goes.
+- `WiringPlace.Words` (method) **internal**: `func() string` - Words is the place as a person reads it.
 - `WiringPointer` (const) **internal**: `WiringKind = "pointer"` - WiringPointer is the one line AGENTS.md carries to point at the rules.
 - `WiringRemoved` (type) **internal**: `` struct{File string `json:"file"`; Line int `json:"line"`; Command string `json:"command"`} `` - WiringRemoved is a place in a hook file that runs a command gragas has no more.
 - `WiringRun` (const) **internal**: `WiringKind = "run"` - WiringRun is how a person runs a tool whose plugin says it apart.
@@ -1199,11 +1228,8 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 
 ## internal/model/contract
 
-661 exported names.
+581 exported names.
 
-- `Baseline` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Tool Text `json:"tool"`; Count int `json:"count"`; Owner Text `json:"owner"`; ZeroBy Date `json:"zero_by"`; AgeDays int `json:"age_days,omitempty"`} `` - Baseline is Baseline as a report counts it (entity, spec 16.7).
-- `Baseline.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Baseline has no field for, under its exact name, is refused.
-- `Baseline.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Baseline.
 - `Binding` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Tool Text `json:"tool"`; Key Text `json:"key"`; TargetType TargetType `json:"target_type"`; Value canon.Value `json:"value,omitempty"`; Options canon.Object `json:"options,omitempty"`; Severity BindingSeverity `json:"severity"`; Reason *Text `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy TextOrEmpty `json:"remedy,omitempty"`; Pair *int `json:"pair,omitempty"`; NoPair *Text `json:"no_pair,omitempty"`; PairPath PathOrEmpty `json:"pair_path,omitempty"`; PairPathBad PathOrEmpty `json:"pair_path_bad,omitempty"`; Proof *ProofResult `json:"proof,omitempty"`; Tightens *ID `json:"tightens,omitempty"`; Checker *Slug `json:"checker,omitempty"`; Owner *BindingOwner `json:"owner,omitempty"`} `` - Binding is Binding of a rule to a tool key (entity, spec 16.1).
 - `Binding.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Binding has no field for, under its exact name, is refused.
 - `Binding.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Binding.
@@ -1232,15 +1258,6 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `BumpMajor` (const) **experimental**: `Bump = "major"` - The values of Bump.
 - `BumpMinor` (const) **experimental**: `Bump = "minor"` - The values of Bump.
 - `BumpPatch` (const) **experimental**: `Bump = "patch"` - The values of Bump.
-- `BundleDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Format int `json:"format"`; Versions Versions `json:"versions"`; Release Release `json:"release"`; Released bool `json:"released"`; Identity Rulebook `json:"identity"`; Structure Structure `json:"structure"`; Terms []Term `json:"terms"`; Rules []Rule `json:"rules"`; Exclusions []Exclusion `json:"exclusions,omitempty"`; Bindings []Binding `json:"bindings"`; AdaptersUsed []BundleDocumentAdaptersUsed `json:"adapters_used,omitempty"`; Presets []Preset `json:"presets,omitempty"`; CheckerCode []CheckerCode `json:"checker_code,omitempty"`; ProofGrid []ProofResult `json:"proof_grid,omitempty"`; Coverage *BundleDocumentCoverage `json:"coverage,omitempty"`; Conflicts []Finding `json:"conflicts,omitempty"`; Decisions []Decision `json:"decisions"`; Sources []Source `json:"sources"`; History []HistoryEntry `json:"history"`; Changelog []ChangelogEntry `json:"changelog"`; TestedSet TestedSet `json:"tested_set"`; Health Health `json:"health"`; RuleMap []RuleMap `json:"rule_map,omitempty"`; RenderingManifest []RenderingManifest `json:"rendering_manifest,omitempty"`} `` - BundleDocument is The rulebook bundle (document, spec 16.9).
-- `BundleDocument.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member BundleDocument has no field for, under its exact name, is refused.
-- `BundleDocument.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote BundleDocument.
-- `BundleDocumentAdaptersUsed` (type) **experimental**: `` struct{Tool Text `json:"tool"`; AdapterVersion Text `json:"adapter_version"`; WaiverSyntax *Text `json:"waiver_syntax,omitempty"`} `` - BundleDocumentAdaptersUsed is has the shape the schema gives it.
-- `BundleDocumentAdaptersUsed.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member BundleDocumentAdaptersUsed has no field for, under its exact name, is refused.
-- `BundleDocumentAdaptersUsed.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote BundleDocumentAdaptersUsed.
-- `BundleDocumentCoverage` (type) **experimental**: `` struct{RulesToBindings []ID `json:"rules_to_bindings,omitempty"`; BindingsToRules []Text `json:"bindings_to_rules,omitempty"`} `` - BundleDocumentCoverage is has the shape the schema gives it.
-- `BundleDocumentCoverage.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member BundleDocumentCoverage has no field for, under its exact name, is refused.
-- `BundleDocumentCoverage.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote BundleDocumentCoverage.
 - `ChangelogDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Rulebook Slug `json:"rulebook"`; Releases []ChangelogDocumentReleases `json:"releases"`} `` - ChangelogDocument is The changelog across releases (document).
 - `ChangelogDocument.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ChangelogDocument has no field for, under its exact name, is refused.
 - `ChangelogDocument.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ChangelogDocument.
@@ -1260,7 +1277,7 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `ChangelogEntryChangeRetired` (const) **experimental**: `ChangelogEntryChange = "retired"` - The values of ChangelogEntryChange.
 - `ChangelogEntryChangeTightened` (const) **experimental**: `ChangelogEntryChange = "tightened"` - The values of ChangelogEntryChange.
 - `ChangelogEntryChangeWeakened` (const) **experimental**: `ChangelogEntryChange = "weakened"` - The values of ChangelogEntryChange.
-- `CheckerCode` (type) **experimental**: `` struct{Name Slug `json:"name"`; Publisher Text `json:"publisher"`; Digest Digest `json:"digest"`; Tool Text `json:"tool"`; TestsPresent bool `json:"tests_present"`; ReviewedBy []Text `json:"reviewed_by,omitempty"`; Licence TextOrEmpty `json:"licence,omitempty"`; ByReference bool `json:"by_reference,omitempty"`} `` - CheckerCode is Checker-code artifact (entity, spec 16.1).
+- `CheckerCode` (type) **experimental**: `` struct{Name Slug `json:"name"`; Publisher Text `json:"publisher"`; Digest Digest `json:"digest"`; Tool Text `json:"tool"`; TestsPresent bool `json:"tests_present"`; Licence TextOrEmpty `json:"licence,omitempty"`; ByReference bool `json:"by_reference,omitempty"`} `` - CheckerCode is Checker-code artifact (entity, spec 16.1).
 - `CheckerCode.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member CheckerCode has no field for, under its exact name, is refused.
 - `CheckerCode.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote CheckerCode.
 - `ContentHashOrEmpty` (type) **experimental**: `string` - ContentHashOrEmpty is a release's content hash, its tree fingerprint, whose absence means empty: none is given.
@@ -1329,6 +1346,35 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `HistoryEntry` (type) **experimental**: `` struct{Number int `json:"number"`; Kind Slug `json:"kind"`; Entity Text `json:"entity"`; Before canon.Object `json:"before,omitempty"`; After canon.Object `json:"after"`; Who Text `json:"who"`; When Timestamp `json:"when"`; Plan Digest `json:"plan"`; Command *Text `json:"command,omitempty"`; Decision *Slug `json:"decision,omitempty"`; Status *Status `json:"status,omitempty"`} `` - HistoryEntry is History entry (entity, spec 16.1).
 - `HistoryEntry.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HistoryEntry has no field for, under its exact name, is refused.
 - `HistoryEntry.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HistoryEntry.
+- `HoldsDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Format int `json:"format"`; Pin HoldsDocumentPin `json:"pin"`; LockDigest DigestOrEmpty `json:"lock_digest"`; MadeOver []HoldsDocumentMadeOver `json:"made_over"`; Holds HoldsDocumentHolds `json:"holds"`; Places []HoldsDocumentPlaces `json:"places,omitempty"`; Unjudged []HoldsDocumentUnjudged `json:"unjudged"`; Waivers []HoldsDocumentWaivers `json:"waivers"`} `` - HoldsDocument is how far a project holds the rules that apply to it, as the last whole check found it; the document came after v0.2.0, which ships without it.
+- `HoldsDocument.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocument has no field for, under its exact name, is refused.
+- `HoldsDocument.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocument.
+- `HoldsDocumentHolds` (type) **experimental**: `` struct{Held int `json:"held"`; Half int `json:"half"`; Reader int `json:"reader"`; Open []HoldsDocumentHoldsOpen `json:"open"`} `` - HoldsDocumentHolds is has the shape the schema gives it.
+- `HoldsDocumentHolds.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentHolds has no field for, under its exact name, is refused.
+- `HoldsDocumentHolds.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentHolds.
+- `HoldsDocumentHoldsOpen` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Why Text `json:"why"`} `` - HoldsDocumentHoldsOpen is has the shape the schema gives it.
+- `HoldsDocumentHoldsOpen.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentHoldsOpen has no field for, under its exact name, is refused.
+- `HoldsDocumentHoldsOpen.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentHoldsOpen.
+- `HoldsDocumentMadeOver` (type) **experimental**: `` struct{Path Path `json:"path"`; Digest DigestOrEmpty `json:"digest"`} `` - HoldsDocumentMadeOver is has the shape the schema gives it.
+- `HoldsDocumentMadeOver.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentMadeOver has no field for, under its exact name, is refused.
+- `HoldsDocumentMadeOver.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentMadeOver.
+- `HoldsDocumentPin` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version TextOrEmpty `json:"version"`} `` - HoldsDocumentPin is has the shape the schema gives it.
+- `HoldsDocumentPin.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentPin has no field for, under its exact name, is refused.
+- `HoldsDocumentPin.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentPin.
+- `HoldsDocumentPlaces` (type) **experimental**: `` struct{Place Text `json:"place"`; Values []Text `json:"values"`} `` - HoldsDocumentPlaces is has the shape the schema gives it.
+- `HoldsDocumentPlaces.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentPlaces has no field for, under its exact name, is refused.
+- `HoldsDocumentPlaces.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentPlaces.
+- `HoldsDocumentUnjudged` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; As HoldsDocumentUnjudgedAs `json:"as"`; Rules *int `json:"rules"`} `` - HoldsDocumentUnjudged is has the shape the schema gives it.
+- `HoldsDocumentUnjudged.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentUnjudged has no field for, under its exact name, is refused.
+- `HoldsDocumentUnjudged.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentUnjudged.
+- `HoldsDocumentUnjudgedAs` (type) **experimental**: `string` - HoldsDocumentUnjudgedAs is has the shape the schema gives it.
+- `HoldsDocumentUnjudgedAs.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentUnjudgedAs has no field for, under its exact name, is refused.
+- `HoldsDocumentUnjudgedAs.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentUnjudgedAs.
+- `HoldsDocumentUnjudgedAsImport` (const) **experimental**: `HoldsDocumentUnjudgedAs = "import"` - The values of HoldsDocumentUnjudgedAs.
+- `HoldsDocumentUnjudgedAsParent` (const) **experimental**: `HoldsDocumentUnjudgedAs = "parent"` - The values of HoldsDocumentUnjudgedAs.
+- `HoldsDocumentWaivers` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Path TextOrEmpty `json:"path"`; Until Date `json:"until"`} `` - HoldsDocumentWaivers is has the shape the schema gives it.
+- `HoldsDocumentWaivers.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentWaivers has no field for, under its exact name, is refused.
+- `HoldsDocumentWaivers.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentWaivers.
 - `ID` (type) **experimental**: `string` - ID is has the shape the schema gives it.
 - `ID.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ID has no field for, under its exact name, is refused.
 - `ID.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ID.
@@ -1499,94 +1545,6 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `RenderingManifestRenderingsRules` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Standing Standing `json:"standing"`} `` - RenderingManifestRenderingsRules is has the shape the schema gives it.
 - `RenderingManifestRenderingsRules.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member RenderingManifestRenderingsRules has no field for, under its exact name, is refused.
 - `RenderingManifestRenderingsRules.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote RenderingManifestRenderingsRules.
-- `ReportDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Format int `json:"format"`; Versions Versions `json:"versions"`; Pin ReportDocumentPin `json:"pin"`; Release Release `json:"release"`; RunTime Timestamp `json:"run_time"`; LockDigest Digest `json:"lock_digest"`; Sections []ReportDocumentSections `json:"sections"`; Waivers []Waiver `json:"waivers,omitempty"`; Baselines []Baseline `json:"baselines,omitempty"`; Drift []ReportDocumentDrift `json:"drift,omitempty"`; Mismatches []ReportDocumentMismatches `json:"mismatches,omitempty"`; Renderings []ReportDocumentRenderings `json:"renderings,omitempty"`; ProjectChecks []ReportDocumentProjectChecks `json:"project_checks,omitempty"`; Wiring []ReportDocumentWiring `json:"wiring,omitempty"`; Trust ReportDocumentTrust `json:"trust"`; LastChange *ReportDocumentLastChange `json:"last_change,omitempty"`} `` - ReportDocument is The project report (document, spec 16.8): carries no project name, path, remote or author.
-- `ReportDocument.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocument has no field for, under its exact name, is refused.
-- `ReportDocument.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocument.
-- `ReportDocumentDrift` (type) **experimental**: `` struct{Entry Text `json:"entry"`; Kind ReportDocumentDriftKind `json:"kind"`} `` - ReportDocumentDrift is has the shape the schema gives it.
-- `ReportDocumentDrift.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentDrift has no field for, under its exact name, is refused.
-- `ReportDocumentDrift.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentDrift.
-- `ReportDocumentDriftKind` (type) **experimental**: `string` - ReportDocumentDriftKind is has the shape the schema gives it.
-- `ReportDocumentDriftKind.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentDriftKind has no field for, under its exact name, is refused.
-- `ReportDocumentDriftKind.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentDriftKind.
-- `ReportDocumentDriftKindAbsent` (const) **experimental**: `ReportDocumentDriftKind = "absent"` - The values of ReportDocumentDriftKind.
-- `ReportDocumentDriftKindEditedCopy` (const) **experimental**: `ReportDocumentDriftKind = "edited copy"` - The values of ReportDocumentDriftKind.
-- `ReportDocumentDriftKindTighter` (const) **experimental**: `ReportDocumentDriftKind = "tighter"` - The values of ReportDocumentDriftKind.
-- `ReportDocumentDriftKindUnmapped` (const) **experimental**: `ReportDocumentDriftKind = "unmapped"` - The values of ReportDocumentDriftKind.
-- `ReportDocumentDriftKindWeaker` (const) **experimental**: `ReportDocumentDriftKind = "weaker"` - The values of ReportDocumentDriftKind.
-- `ReportDocumentLastChange` (type) **experimental**: `` struct{Kind ReportDocumentLastChangeKind `json:"kind"`; When Timestamp `json:"when"`} `` - ReportDocumentLastChange is has the shape the schema gives it.
-- `ReportDocumentLastChange.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentLastChange has no field for, under its exact name, is refused.
-- `ReportDocumentLastChange.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentLastChange.
-- `ReportDocumentLastChangeKind` (type) **experimental**: `string` - ReportDocumentLastChangeKind is has the shape the schema gives it.
-- `ReportDocumentLastChangeKind.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentLastChangeKind has no field for, under its exact name, is refused.
-- `ReportDocumentLastChangeKind.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentLastChangeKind.
-- `ReportDocumentLastChangeKindSwitch` (const) **experimental**: `ReportDocumentLastChangeKind = "switch"` - The values of ReportDocumentLastChangeKind.
-- `ReportDocumentLastChangeKindUpgrade` (const) **experimental**: `ReportDocumentLastChangeKind = "upgrade"` - The values of ReportDocumentLastChangeKind.
-- `ReportDocumentMismatches` (type) **experimental**: `` struct{What ReportDocumentMismatchesWhat `json:"what"`; Found Text `json:"found"`; Expected Text `json:"expected"`} `` - ReportDocumentMismatches is has the shape the schema gives it.
-- `ReportDocumentMismatches.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentMismatches has no field for, under its exact name, is refused.
-- `ReportDocumentMismatches.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentMismatches.
-- `ReportDocumentMismatchesWhat` (type) **experimental**: `string` - ReportDocumentMismatchesWhat is has the shape the schema gives it.
-- `ReportDocumentMismatchesWhat.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentMismatchesWhat has no field for, under its exact name, is refused.
-- `ReportDocumentMismatchesWhat.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentMismatchesWhat.
-- `ReportDocumentMismatchesWhatAdapter` (const) **experimental**: `ReportDocumentMismatchesWhat = "adapter"` - The values of ReportDocumentMismatchesWhat.
-- `ReportDocumentMismatchesWhatEngine` (const) **experimental**: `ReportDocumentMismatchesWhat = "engine"` - The values of ReportDocumentMismatchesWhat.
-- `ReportDocumentMismatchesWhatPreset` (const) **experimental**: `ReportDocumentMismatchesWhat = "preset"` - The values of ReportDocumentMismatchesWhat.
-- `ReportDocumentMismatchesWhatTool` (const) **experimental**: `ReportDocumentMismatchesWhat = "tool"` - The values of ReportDocumentMismatchesWhat.
-- `ReportDocumentPin` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; Version Semver `json:"version"`} `` - ReportDocumentPin is has the shape the schema gives it.
-- `ReportDocumentPin.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentPin has no field for, under its exact name, is refused.
-- `ReportDocumentPin.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentPin.
-- `ReportDocumentProjectChecks` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Command Text `json:"command"`; File Path `json:"file"`; Name TextOrEmpty `json:"name,omitempty"`; State ReportDocumentProjectChecksState `json:"state"`; Why TextOrEmpty `json:"why,omitempty"`} `` - ReportDocumentProjectChecks is has the shape the schema gives it.
-- `ReportDocumentProjectChecks.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentProjectChecks has no field for, under its exact name, is refused.
-- `ReportDocumentProjectChecks.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentProjectChecks.
-- `ReportDocumentProjectChecksState` (type) **experimental**: `string` - ReportDocumentProjectChecksState is outside: the rule's part is not in play; no-effect: a tool holds the rule already.
-- `ReportDocumentProjectChecksState.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentProjectChecksState has no field for, under its exact name, is refused.
-- `ReportDocumentProjectChecksState.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentProjectChecksState.
-- `ReportDocumentProjectChecksStateMissing` (const) **experimental**: `ReportDocumentProjectChecksState = "missing"` - The values of ReportDocumentProjectChecksState.
-- `ReportDocumentProjectChecksStateNoEffect` (const) **experimental**: `ReportDocumentProjectChecksState = "no-effect"` - The values of ReportDocumentProjectChecksState.
-- `ReportDocumentProjectChecksStateOutside` (const) **experimental**: `ReportDocumentProjectChecksState = "outside"` - The values of ReportDocumentProjectChecksState.
-- `ReportDocumentProjectChecksStateWired` (const) **experimental**: `ReportDocumentProjectChecksState = "wired"` - The values of ReportDocumentProjectChecksState.
-- `ReportDocumentRenderings` (type) **experimental**: `` struct{Path Path `json:"path"`; State ReportDocumentRenderingsState `json:"state"`} `` - ReportDocumentRenderings is has the shape the schema gives it.
-- `ReportDocumentRenderings.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentRenderings has no field for, under its exact name, is refused.
-- `ReportDocumentRenderings.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentRenderings.
-- `ReportDocumentRenderingsState` (type) **experimental**: `string` - ReportDocumentRenderingsState is has the shape the schema gives it.
-- `ReportDocumentRenderingsState.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentRenderingsState has no field for, under its exact name, is refused.
-- `ReportDocumentRenderingsState.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentRenderingsState.
-- `ReportDocumentRenderingsStateEdited` (const) **experimental**: `ReportDocumentRenderingsState = "edited"` - The values of ReportDocumentRenderingsState.
-- `ReportDocumentRenderingsStateMissing` (const) **experimental**: `ReportDocumentRenderingsState = "missing"` - The values of ReportDocumentRenderingsState.
-- `ReportDocumentRenderingsStateStale` (const) **experimental**: `ReportDocumentRenderingsState = "stale"` - The values of ReportDocumentRenderingsState.
-- `ReportDocumentSections` (type) **experimental**: `` struct{Manifest Digest `json:"manifest"`; Name TextOrEmpty `json:"name,omitempty"`; PerRule []ReportDocumentSectionsPerRule `json:"per_rule"`} `` - ReportDocumentSections is has the shape the schema gives it.
-- `ReportDocumentSections.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentSections has no field for, under its exact name, is refused.
-- `ReportDocumentSections.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentSections.
-- `ReportDocumentSectionsPerRule` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Standing Standing `json:"standing"`; Marks []Slug `json:"marks,omitempty"`; Observation *ReportDocumentSectionsPerRuleObservation `json:"observation,omitempty"`; Provenance *ReportDocumentSectionsPerRuleProvenance `json:"provenance,omitempty"`; Bindings []Text `json:"bindings,omitempty"`} `` - ReportDocumentSectionsPerRule is has the shape the schema gives it.
-- `ReportDocumentSectionsPerRule.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentSectionsPerRule has no field for, under its exact name, is refused.
-- `ReportDocumentSectionsPerRule.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentSectionsPerRule.
-- `ReportDocumentSectionsPerRuleObservation` (type) **experimental**: `string` - ReportDocumentSectionsPerRuleObservation is how the project's config stands for the rule.
-- `ReportDocumentSectionsPerRuleObservation.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentSectionsPerRuleObservation has no field for, under its exact name, is refused.
-- `ReportDocumentSectionsPerRuleObservation.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentSectionsPerRuleObservation.
-- `ReportDocumentSectionsPerRuleObservationAsSet` (const) **experimental**: `ReportDocumentSectionsPerRuleObservation = "as-set"` - The values of ReportDocumentSectionsPerRuleObservation.
-- `ReportDocumentSectionsPerRuleObservationExcluded` (const) **experimental**: `ReportDocumentSectionsPerRuleObservation = "excluded"` - The values of ReportDocumentSectionsPerRuleObservation.
-- `ReportDocumentSectionsPerRuleObservationHeld` (const) **experimental**: `ReportDocumentSectionsPerRuleObservation = "held"` - The values of ReportDocumentSectionsPerRuleObservation.
-- `ReportDocumentSectionsPerRuleObservationNotHeld` (const) **experimental**: `ReportDocumentSectionsPerRuleObservation = "not held"` - The values of ReportDocumentSectionsPerRuleObservation.
-- `ReportDocumentSectionsPerRuleObservationNotObserved` (const) **experimental**: `ReportDocumentSectionsPerRuleObservation = "not observed"` - The values of ReportDocumentSectionsPerRuleObservation.
-- `ReportDocumentSectionsPerRuleProvenance` (type) **experimental**: `` struct{Layer *Slug `json:"layer,omitempty"`; Decision *Slug `json:"decision,omitempty"`; Switch *Slug `json:"switch,omitempty"`} `` - ReportDocumentSectionsPerRuleProvenance is has the shape the schema gives it.
-- `ReportDocumentSectionsPerRuleProvenance.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentSectionsPerRuleProvenance has no field for, under its exact name, is refused.
-- `ReportDocumentSectionsPerRuleProvenance.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentSectionsPerRuleProvenance.
-- `ReportDocumentTrust` (type) **experimental**: `` struct{Signature ReportDocumentTrustSignature `json:"signature"`; DigestsMatched bool `json:"digests_matched"`; ReleaseState ReportDocumentTrustReleaseState `json:"release_state"`} `` - ReportDocumentTrust is has the shape the schema gives it.
-- `ReportDocumentTrust.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentTrust has no field for, under its exact name, is refused.
-- `ReportDocumentTrust.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentTrust.
-- `ReportDocumentTrustReleaseState` (type) **experimental**: `string` - ReportDocumentTrustReleaseState is has the shape the schema gives it.
-- `ReportDocumentTrustReleaseState.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentTrustReleaseState has no field for, under its exact name, is refused.
-- `ReportDocumentTrustReleaseState.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentTrustReleaseState.
-- `ReportDocumentTrustReleaseStateArchived` (const) **experimental**: `ReportDocumentTrustReleaseState = "archived"` - The values of ReportDocumentTrustReleaseState.
-- `ReportDocumentTrustReleaseStateCurrent` (const) **experimental**: `ReportDocumentTrustReleaseState = "current"` - The values of ReportDocumentTrustReleaseState.
-- `ReportDocumentTrustReleaseStateWithdrawn` (const) **experimental**: `ReportDocumentTrustReleaseState = "withdrawn"` - The values of ReportDocumentTrustReleaseState.
-- `ReportDocumentTrustSignature` (type) **experimental**: `string` - ReportDocumentTrustSignature is has the shape the schema gives it.
-- `ReportDocumentTrustSignature.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentTrustSignature has no field for, under its exact name, is refused.
-- `ReportDocumentTrustSignature.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentTrustSignature.
-- `ReportDocumentTrustSignatureUnsignedAccepted` (const) **experimental**: `ReportDocumentTrustSignature = "unsigned-accepted"` - The values of ReportDocumentTrustSignature.
-- `ReportDocumentTrustSignatureVerified` (const) **experimental**: `ReportDocumentTrustSignature = "verified"` - The values of ReportDocumentTrustSignature.
-- `ReportDocumentWiring` (type) **experimental**: `` struct{Line Text `json:"line"`; Present bool `json:"present"`} `` - ReportDocumentWiring is has the shape the schema gives it.
-- `ReportDocumentWiring.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member ReportDocumentWiring has no field for, under its exact name, is refused.
-- `ReportDocumentWiring.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote ReportDocumentWiring.
 - `Result` (type) **experimental**: `string` - Result is has the shape the schema gives it.
 - `Result.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Result has no field for, under its exact name, is refused.
 - `Result.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Result.
@@ -1850,24 +1808,14 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `Version` (type) **experimental**: `string` - Version is has the shape the schema gives it.
 - `Version.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Version has no field for, under its exact name, is refused.
 - `Version.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Version.
-- `Versions` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Engine Semver `json:"engine"`} `` - Versions is the versions every report and bundle carries; the format is the document's own top-level key.
+- `Versions` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Engine Semver `json:"engine"`} `` - Versions is which versions a bundle was made with; its format stands apart, as a key at the top of the document.
 - `Versions.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Versions has no field for, under its exact name, is refused.
 - `Versions.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Versions.
-- `Waiver` (type) **experimental**: `` struct{Slug Slug `json:"slug"`; Rule ID `json:"rule"`; Kind WaiverKind `json:"kind"`; AgeDays int `json:"age_days"`; Expires Date `json:"expires"`; OwnerPresent bool `json:"owner_present"`} `` - Waiver is Waiver as a report counts it (entity, spec 16.6): never the path.
-- `Waiver.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Waiver has no field for, under its exact name, is refused.
-- `Waiver.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote Waiver.
-- `WaiverKind` (type) **experimental**: `string` - WaiverKind is has the shape the schema gives it.
-- `WaiverKind.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member WaiverKind has no field for, under its exact name, is refused.
-- `WaiverKind.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote WaiverKind.
-- `WaiverKindKind` (const) **experimental**: `WaiverKind = "kind"` - The values of WaiverKind.
-- `WaiverKindPath` (const) **experimental**: `WaiverKind = "path"` - The values of WaiverKind.
-- `WaiverKindRule` (const) **experimental**: `WaiverKind = "rule"` - The values of WaiverKind.
 
 ## explorer/packages/contract
 
-162 exported names.
+148 exported names.
 
-- `Baseline` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Baseline as a report counts it (entity, spec 16.7)
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
 - `BindingOwner` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `BindingOwnerPer` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -1896,6 +1844,15 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `HealthNumbersName` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HealthNumbersReason` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HistoryEntry` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - History entry (entity, spec 16.1)
+- `HoldsDocument` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - How far a project holds its rules (document)
+- `HoldsDocumentHolds` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HoldsDocumentHoldsOpen` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HoldsDocumentMadeOver` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HoldsDocumentPin` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HoldsDocumentPlaces` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HoldsDocumentUnjudged` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HoldsDocumentUnjudgedAs` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HoldsDocumentWaivers` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Id` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Language` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Mark` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -1940,26 +1897,6 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `RenderingManifestRenderings` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `RenderingManifestRenderingsOmissions` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `RenderingManifestRenderingsRules` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocument` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - The project report (document, spec 16.8): carries no project name, path, remote or author
-- `ReportDocumentDrift` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentDriftKind` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentLastChange` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentLastChangeKind` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentMismatches` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentMismatchesWhat` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentPin` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentProjectChecks` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentProjectChecksState` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentRenderings` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentRenderingsState` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentSections` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentSectionsPerRule` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentSectionsPerRuleObservation` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentSectionsPerRuleProvenance` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentTrust` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentTrustReleaseState` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentTrustSignature` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `ReportDocumentWiring` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Result` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Rule` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Rule (entity, spec 16.1)
 - `RuleExemptions` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -2026,8 +1963,6 @@ Listing sum: `b8a876f962e5b4ba893d2024f87c38606c8f5c9a81aefb7c6abf3ee0580c0924`
 - `Url` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Version` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `Versions` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
-- `Waiver` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Waiver as a report counts it (entity, spec 16.6): never the path
-- `WaiverKind` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `explorerReads` (const) **experimental**: `the fields of each document the explorer reads`
 
 ## Change record
@@ -2504,3 +2439,12 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `da54fe279f98eb46be5cdecbbcadb6ed20a743f492f9947af5fc484606194da4` model.ProjectStatus gains RulesLeft, the two numbers of rules nothing checks, model.RulesLeft gains OtherParts, and ProjectCheck.Left counts one of the two. Experimental. docs/surface.md also takes up what had landed since it was last generated.
 - step `df98e11aaee0bfebe49ac8d55c91ed68e187a2e1272a60ce5aa0aa236375ce13` model.NotChecked gains Left, the rules left unchecked, and model.RulesLeft, StatusLeft, ProjectStatus.RulesLeft and ProjectCheck.Left count them. Experimental.
 - step `4aee3dba6d1191fb5fafacfe43f667a451f026c6aae0f503ecb99294803cc3e6` model.ProjectCheck gains MustNotInCI, the number of must rules CI is not known to run. Experimental.
+- step `e2e43655859fec0586e74c4d905d619bd649b02f1164610445fcf0dd7d27171c` model.Pin names the publishers whose checks a project takes, held to model.PublisherName, model.ListedChecker says which rulebook a check comes from, and the check and status name a check by a publisher the pin doesn't name. Internal.
+- step `e097037398db93f26ab5dffbc9e9e88f5c5796a398a828fa9b37afb4119c9909` model.Pin names the publishers of a release's checks beside a project's places, and check-publisher is one of the kinds that fail a project's check. Internal.
+- step `4a5d0f26a3f8519cc21acb23b7e227205f80e42c0b163f044e6cd0e0dfd3fb3e` the holds file: model.HoldsRecord and what it says, what status reads of it, and the contract types of its schema, all internal or experimental
+- step `1b91095025d594c41aebed6eb2fd60b55770e6c4ff214264de024078f6993c4c` model.ProjectWiring is schema 2: each line says how it goes into its place, and it names where the tools came from and the tools no hook runs. Internal.
+- step `358c6e46feade657ec43d214e8b195a9e82e21c55addabedcafa1c6e1d0843dd` the holds file says which other rulebooks have rules the check did not judge: model.UnjudgedRulebook and the contract types of the member, all internal or experimental
+- step `6e02ef36483365397b8a861006b1c9b70371a2483fdb0ee600b3bc5a78fe0e03` gragas never wrote a report, so the types of that document leave the model and the packages, config drops ProjectReport and the explorer's answer drops its report member. Experimental.
+- step `49f3e63beb66fe86d77c2437374960a805cb3364f3a81bdf5fbcc70c1b251a0b` the waiver and baseline entities were used by the removed report alone; their types and schemas leave with it. Experimental.
+- step `933dbc8891259ef0e7ecb685233d8a23d8099db3d370c32676ff1906d357b65c` the bundle document leaves contract 3.0 and its types leave with it, and the checker code a changelog lists drops reviewed_by, which was written empty. Experimental.
+- step `75456ccbcddc7caeaf3c05802e3e5e6e0d31a2cb8c1f0a3d8806b8ad374e33a1` the publishers a pin names, the holds record and what status reads of it, and how a wiring line goes into its place, now together with the recorded runs and unchecked-rule counts of model. Internal and experimental.

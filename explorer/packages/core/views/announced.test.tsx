@@ -5,7 +5,6 @@
 import { createElement, useEffect, useState, type ReactElement } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { render, type Rendered } from "../test/render.tsx";
-import * as here from "../../standalone/src/here/here.stories.tsx";
 import { viewStories } from "../test/view-stories.ts";
 import * as rules from "./rules/rules-view.stories.tsx";
 import * as standing from "./standing/standing.stories.tsx";
@@ -13,7 +12,6 @@ import * as tools from "./tools/tools.stories.tsx";
 
 const views: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   ...viewStories,
-  here,
 };
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

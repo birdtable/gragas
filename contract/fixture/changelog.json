@@ -3,6 +3,26 @@
   "releases": [
     {
       "bump": "major",
+      "checker_code": [
+        {
+          "by_reference": false,
+          "digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "licence": "Apache-2.0",
+          "name": "wrapcheck-plugin",
+          "publisher": "fixture-org",
+          "tests_present": true,
+          "tool": "golangci-lint"
+        },
+        {
+          "by_reference": true,
+          "digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "licence": "",
+          "name": "one-process",
+          "publisher": "parent-org",
+          "tests_present": false,
+          "tool": "container-lint"
+        }
+      ],
       "date": "2026-09-30",
       "entries": [
         {

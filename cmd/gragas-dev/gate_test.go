@@ -141,9 +141,9 @@ func TestAMalformedRowInEachRegistryFileFailsTheGate(t *testing.T) {
 		{gate.Exemptions, `expires: "2027-03-31"`, `expires: soon`, "expires"},
 		{gate.Standins, "example.org  # the second domain, for a library or a mirror", "example.org  # short", "reason"},
 		{gate.ClosureList, "go.yaml.in/yaml/v3", "NOT A MODULE", "value"},
-		{gate.Crash, `"exit": "when contract fixture and cache clear write through the journalled path"`, `"exit": "soon"`, "crash/4"},
-		{gate.Crash, `"exit": "when contract fixture and cache clear write through the journalled path"`, `"exit": "owner/repo#12"`, "crash/4/exit: 'owner/repo#12' does not match"},
-		{gate.Crash, `"exit": "when contract fixture and cache clear write through the journalled path"`, `"exit": "when the journalled path takes it, as #12 says"`, "crash/4/exit: 'when the journalled path takes it, as #12 says' does not match"},
+		{gate.Crash, `"exit": "when contract fixture and cache clear write through the journalled path"`, `"exit": "soon"`, "crash/5"},
+		{gate.Crash, `"exit": "when contract fixture and cache clear write through the journalled path"`, `"exit": "owner/repo#12"`, "crash/5/exit: 'owner/repo#12' does not match"},
+		{gate.Crash, `"exit": "when contract fixture and cache clear write through the journalled path"`, `"exit": "when the journalled path takes it, as #12 says"`, "crash/5/exit: 'when the journalled path takes it, as #12 says' does not match"},
 		{gate.Crash, `"points": 6`, `"points": 6, "outside": "a command run outside the write path"`, "crash/0"},
 		{gate.Subsets, `"decision": "explorer-iframe-build-entry",`, `"decision": "explorer-iframe-build-entry", "no_embeds": true,`, "subsets/1"},
 		{gate.Subsets, `"decision": "embedded-data-folders",`, `"decision": "A999",`, "docs/reasons holds no file named A999.md"},
@@ -303,9 +303,9 @@ func TestTheSubsetListIsHeldToARealGitBase(t *testing.T) {
 	widen := func(decision string) func(string) string {
 		return func(s string) string {
 			return strings.Replace(s, `"decision": "explorer-iframe-build-entry",
-      "why": "the web component is built without the standalone package, so no here view and no shell travel with it",
+      "why": "the web component is built without the standalone package, so no shell travels with it",
       "forbidden": ["@gragas/standalone"]`, `"decision": "`+decision+`",
-      "why": "the web component is built without the standalone package, so no here view and no shell travel with it",
+      "why": "the web component is built without the standalone package, so no shell travels with it",
       "forbidden": ["@gragas/tokens"]`, 1)
 		}
 	}

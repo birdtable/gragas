@@ -7,7 +7,7 @@ import (
 	"github.com/birdtable/gragas/internal/dev/generate"
 )
 
-const consumerSeed = `{"consumer":"explorer","reads":[{"document":"bundle","fields":["rules[].id"]}]}`
+const consumerSeed = `{"consumer":"explorer","reads":[{"document":"changelog","fields":["releases[].version"]}]}`
 
 // FuzzGenerateConsumer (tests.generated.1): a consumer's list of the fields it
 // reads is a file a person writes, and the generator reads it as input. Whatever
@@ -15,7 +15,7 @@ const consumerSeed = `{"consumer":"explorer","reads":[{"document":"bundle","fiel
 // error names the consumer file when the bytes are the cause.
 func FuzzGenerateConsumer(f *testing.F) {
 	for _, s := range []string{consumerSeed, `{}`, ``, `null`, `[]`, `{"consumer":"x","reads":null}`, `{"consumer":"x","reads":[{"document":"nothing","fields":["a.b"]}]}`,
-		`{"consumer":"x","reads":[{"document":"bundle","fields":["","."," a","rules[]."]}]}`, consumerSeed[:len(consumerSeed)-1], `{"consumer":7}`} {
+		`{"consumer":"x","reads":[{"document":"changelog","fields":["","."," a","releases[]."]}]}`, consumerSeed[:len(consumerSeed)-1], `{"consumer":7}`} {
 		f.Add([]byte(s))
 	}
 	f.Fuzz(func(t *testing.T, consumer []byte) {
@@ -41,8 +41,8 @@ func TestTheConsumerSeedReachesTheGenerator(t *testing.T) {
 	if _, err := generate.Generate(in); err != nil {
 		t.Fatalf("the seed: %v", err)
 	}
-	in.Consumers["c.json"] = []byte(strings.Replace(consumerSeed, "rules[].id", "rules[].nope", 1))
-	if _, err := generate.Generate(in); err == nil || !strings.Contains(err.Error(), "rules[].nope") {
+	in.Consumers["c.json"] = []byte(strings.Replace(consumerSeed, "releases[].version", "releases[].nope", 1))
+	if _, err := generate.Generate(in); err == nil || !strings.Contains(err.Error(), "releases[].nope") {
 		t.Errorf("a field the schema lacks: %v", err)
 	}
 	in.Consumers["c.json"] = []byte(consumerSeed[:len(consumerSeed)-1])

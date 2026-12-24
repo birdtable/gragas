@@ -72,14 +72,6 @@ func propertiesOf(obj canon.Object) canon.Object {
 // to a document's type is no tree.
 func treeOf(v any) (canon.Value, Kind) {
 	switch x := v.(type) {
-	case mc.BundleDocument:
-		return x.ToCanon(), Bundle
-	case *mc.BundleDocument:
-		return deref(x), Bundle
-	case mc.ReportDocument:
-		return x.ToCanon(), Report
-	case *mc.ReportDocument:
-		return deref(x), Report
 	case mc.ChangelogDocument:
 		return x.ToCanon(), Changelog
 	case *mc.ChangelogDocument:
@@ -104,6 +96,10 @@ func treeOf(v any) (canon.Value, Kind) {
 		return x.ToCanon(), RenderingManifest
 	case *mc.RenderingManifestDocument:
 		return deref(x), RenderingManifest
+	case mc.HoldsDocument:
+		return x.ToCanon(), Holds
+	case *mc.HoldsDocument:
+		return deref(x), Holds
 	}
 	return nil, ""
 }
@@ -142,7 +138,7 @@ func EncodeChangelog(c model.Changelog) ([]byte, error) {
 			CheckerCode: mapped(r.Code, func(c model.ListedChecker) mc.CheckerCode {
 				return mc.CheckerCode{
 					Name: mc.Slug(c.Name), Publisher: mc.Text(c.Publisher), Tool: mc.Text(c.Tool), Licence: mc.TextOrEmpty(c.Licence),
-					Digest: mc.Digest(c.Digest), TestsPresent: c.TestsPresent, ByReference: c.ByReference, ReviewedBy: []mc.Text{},
+					Digest: mc.Digest(c.Digest), TestsPresent: c.TestsPresent, ByReference: c.ByReference,
 				}
 			}),
 		}

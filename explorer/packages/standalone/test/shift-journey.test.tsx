@@ -1,6 +1,6 @@
 // Layout shift through the shell, in a real browser, both engines
 // (web.layout.3, web.layout.1): each view's address opened in a viewport of
-// 390, 900 and 1440 pixels in both themes, with the fixture release and report
+// 390, 900 and 1440 pixels in both themes, with the fixture release
 // inlined. Every box a reader can see at first paint (not one clipped away) is
 // measured again once the view is ready, and none has moved more than 8
 // pixels. Where the engine reports layout shifts (the Layout Instability API,
@@ -11,7 +11,6 @@ import { documentBlocks, type DataSource } from "@gragas/core";
 import { page } from "vitest/browser";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
 import * as z from "zod";
-import reportText from "../../../../internal/host/assets/contract/fixture/report-clean.json?raw";
 import { mount, unmount } from "./app.tsx";
 
 const blocks: HTMLScriptElement[] = [];
@@ -27,7 +26,6 @@ function inline(file: string, text: string): void {
 
 function open(hash: string): void {
   for (const { file, text } of fixtureDocuments()) inline(file, text);
-  inline("report.json", reportText);
   window.location.hash = hash;
   const source: DataSource = {
     base: "http://127.0.0.1:9/",

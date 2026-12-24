@@ -133,7 +133,7 @@ func TestFixtureWritesTheGoldensAndTheGateComparesThemWithoutWriting(t *testing.
 }
 
 // TestValidateOnEachGoldenEndsDoneAndOnAPlantedOneFindings: each document of the
-// fixture is read as the kind its fields name and ends done; a bundle with a
+// fixture is read as the kind its fields name and ends done; a changelog with a
 // field of the wrong type ends findings; a kind that is none ends usage and
 // lists the kinds; a document in a newer major ends not ready and names both
 // versions. Risk: a schema the fixture breaks, a kind guessed wrong, or a
@@ -156,9 +156,9 @@ func TestValidateOnEachGoldenEndsDoneAndOnAPlantedOneFindings(t *testing.T) {
 			t.Errorf("%s: exit %d, %d findings, %v\n%s%s", name, r.code, len(d.Findings), err, r.stdout, r.stderr)
 		}
 	}
-	bad := strings.Replace(files["bundle.json"], `"adapters_used": [`, `"adapters_used": "none", "was": [`, 1)
-	newer := strings.Replace(files["report-clean.json"], "\n  \"contract\": \"3.0\"", "\n  \"contract\": \"4.0\"", 1)
-	if bad == files["bundle.json"] || newer == files["report-clean.json"] {
+	bad := strings.Replace(files["changelog.json"], `"releases": [`, `"releases": "none", "was": [`, 1)
+	newer := strings.Replace(files["changelog.json"], "\n  \"contract\": \"3.0\"", "\n  \"contract\": \"4.0\"", 1)
+	if bad == files["changelog.json"] || newer == files["changelog.json"] {
 		t.Fatal("a plant did not change its document")
 	}
 	put(t, dir, map[string]string{"bad.json": bad, "newer.json": newer, "nokind.json": `{"hello": 1}`})
@@ -168,9 +168,9 @@ func TestValidateOnEachGoldenEndsDoneAndOnAPlantedOneFindings(t *testing.T) {
 		code  int
 		wants []string
 	}{
-		{"contract-validate-findings", []string{"validate", "bad.json"}, 1, []string{"adapters_used"}},
-		{"contract-validate-usage", []string{"validate", "nokind.json"}, 2, []string{"bundle", "report", "changelog", "sarif", "plan", "proposal"}},
-		{"contract-validate-bad-kind", []string{"validate", "bundle.json", "--as", "nope"}, 2, []string{"bundle", "proposal"}},
+		{"contract-validate-findings", []string{"validate", "bad.json"}, 1, []string{"releases"}},
+		{"contract-validate-usage", []string{"validate", "nokind.json"}, 2, []string{"changelog", "sarif", "plan", "proposal"}},
+		{"contract-validate-bad-kind", []string{"validate", "changelog.json", "--as", "nope"}, 2, []string{"changelog", "proposal"}},
 		{"contract-validate-not-ready", []string{"validate", "newer.json"}, 4, []string{"4.0", "3.0"}},
 	}
 	for _, tc := range cases {

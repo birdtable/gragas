@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/gragas/internal/canon"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -16,7 +15,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
-	mc "github.com/birdtable/gragas/internal/model/contract"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -59,41 +57,37 @@ func linterPinned(t *testing.T, part string, files map[string]string, prose bool
 	// which the project pins beside its own part
 	const held, byProse = "base.errors.1", "base.naming.1"
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", tool, "errcheck")), files, "base", part)
-	doc := fixtureBundleDoc(t)
+	doc := releasedBook(t)
 	parentless(&doc)
-	at := slices.IndexFunc(doc.Bindings, func(b mc.Binding) bool { return b.Rule == held })
-	ruleAt := slices.IndexFunc(doc.Rules, func(r mc.Rule) bool { return r.ID == held })
-	if at < 0 || ruleAt < 0 {
-		t.Fatal("the fixture bundle binds nothing of " + held)
+	ruleAt := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == held })
+	if ruleAt < 0 || len(doc.Rules[ruleAt].Bindings) == 0 {
+		t.Fatal("the fixture book binds nothing of " + held)
 	}
-	b := doc.Bindings[at]
-	b.Tool, b.Key, b.Rung, b.Proof = mc.Text(sh.bound), "errcheck", 1, nil
-	b.Value, b.Options = canon.Object{}, canon.Object{}
-	doc.Bindings = []mc.Binding{b}
-	doc.Rules[ruleAt].Scope = nil
+	b := doc.Rules[ruleAt].Bindings[0]
+	b.Tool, b.Key, b.Rung = sh.bound, "errcheck", 1
+	b.Value, b.Options = map[string]any{}, map[string]any{}
+	for i := range doc.Rules {
+		doc.Rules[i].Bindings = nil
+	}
+	doc.Rules[ruleAt].Bindings, doc.Rules[ruleAt].Scope = []model.Binding{b}, nil
 	// the release has the part a TypeScript project's pin names
-	ts := doc.Structure.Parts[0]
+	layer := &doc.Structure.Layers[len(doc.Structure.Layers)-1]
+	ts := layer.Parts[0]
 	ts.Slug, ts.Name = "ts", "ts"
-	doc.Structure.Parts = append(doc.Structure.Parts, ts)
+	layer.Parts = append(layer.Parts, ts)
 	if prose {
-		other := slices.IndexFunc(doc.Rules, func(r mc.Rule) bool { return r.ID == byProse })
+		other := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == byProse })
 		if other < 0 {
-			t.Fatal("the fixture bundle holds no " + byProse)
+			t.Fatal("the fixture book holds no " + byProse)
 		}
-		doc.Rules[other].Scope = nil
 		p := b
-		p.Rule, p.Tool, p.Key = byProse, "vale", "Base.Words"
-		doc.Bindings = append(doc.Bindings, p)
-		slices.SortFunc(doc.Bindings, func(x, y mc.Binding) int { return strings.Compare(string(x.Rule), string(y.Rule)) })
-	}
-	data, err := contract.Encode(contract.Bundle, doc)
-	if err != nil {
-		t.Fatalf("Encode the document: %v", err)
+		p.Tool, p.Key = "vale", "Base.Words"
+		doc.Rules[other].Bindings, doc.Rules[other].Scope = []model.Binding{p}, nil
 	}
 	mod := "\x00asm\x01\x00\x00\x00"
 	folder := "plugins/" + tool + "/1.0.0/"
 	tag := map[string]string{
-		format.RulebookFile:    releaseJSON(string(data)),
+		format.RulebookFile:    releaseJSON(bookText(t, doc)),
 		folder + "plugin.wasm": mod,
 		folder + "plugin.json": `{"contract": 3, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "1.0.0", "tool": "` + tool +
 			`", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "place", "extends": false, "place": ["standin.conf"], ` +
@@ -104,12 +98,12 @@ func linterPinned(t *testing.T, part string, files map[string]string, prose bool
 	maps.Copy(tag, sh.beside)
 	hash := porttest.TreeSum(tag)
 	w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
-		book, ok := docBook(data)
+		book, ok := bookIn(data)
 		book.ToolParts = map[string][]string{tool: {"go"}}
 		book.Signs = []model.Sign{{Part: "go", Pattern: "go.mod"}}
 		return book, ok
 	})
-	w.SeedSchemas("v3/document-bundle.schema.json", "v3/identity.schema.json")
+	w.SeedSchemas("v3/identity.schema.json")
 	assets := map[string]string{}
 	for name, content := range filesBelow(t, bundleSchemas) {
 		assets[path.Join(contract.SchemaDir, "v3", name)] = content

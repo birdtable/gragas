@@ -26,6 +26,8 @@ type patternHistory struct {
 	base  map[string]string
 	asked *int
 	fails bool
+	// refuses makes every ask by exact case fail.
+	refuses bool
 }
 
 func (h patternHistory) Files(context.Context, model.Root, string) ([]model.Entry, error) {
@@ -50,6 +52,9 @@ func (h patternHistory) Excluded(_ context.Context, _ model.Root, folder string,
 	}
 	if h.fails {
 		return nil, errors.New("no answer")
+	}
+	if h.refuses && !fold {
+		return nil, errors.New("not by exact case")
 	}
 	if folder != "" {
 		folder += "/"
@@ -139,6 +144,7 @@ func TestAFileAnIgnoreFileNewlyLeavesOutIsNoted(t *testing.T) {
 	said := func(file string, line int, at string) string { return at + " by " + file + ":" + strconv.Itoa(line) }
 	for name, c := range map[string]struct {
 		named      patternFiles
+		refuses    bool
 		folder     string
 		files      []string
 		base, head map[string]string
@@ -211,6 +217,19 @@ func TestAFileAnIgnoreFileNewlyLeavesOutIsNoted(t *testing.T) {
 			head:  map[string]string{".gitignore": "x/y/dist/\n", "x/.gitignore": "!y/dist/\n", "x/y/.gitignore": "dist/\n"},
 			want:  []string{said("x/y/.gitignore", 1, "x/y/dist/a.js")},
 		},
+		"a new file that a nested line takes back is noted, as before": {
+			named: nested,
+			files: []string{".gitignore", "sub/.gitignore", "sub/keep.gen.ts"},
+			base:  map[string]string{".gitignore": "sub/keep.gen.ts\n", "sub/.gitignore": "!keep.gen.ts\n"},
+			head:  map[string]string{".gitignore": "sub/keep.gen.ts\n", "sub/.gitignore": "!keep.gen.ts\n"},
+			want:  []string{said(".gitignore", 1, "sub/keep.gen.ts")},
+		},
+		"unchanged nested files ask nothing by exact case": {
+			named: nested, refuses: true,
+			files: []string{".gitignore", "x/.gitignore", "x/dist/a.js"},
+			base:  map[string]string{".gitignore": "x/dist/\n", "x/.gitignore": "!dist/\n", "x/dist/a.js": ""},
+			head:  map[string]string{".gitignore": "x/dist/\n", "x/.gitignore": "!dist/\n"},
+		},
 		"a file above the project": {
 			named: nested, folder: "web",
 			files: []string{".gitignore", "web/a.js", "other.js", "web/b.js"},
@@ -237,7 +256,7 @@ func TestAFileAnIgnoreFileNewlyLeavesOutIsNoted(t *testing.T) {
 		a := RepoAudit{
 			Folder:   c.folder,
 			Counting: []Counting{{Tool: "scan", Patterns: c.named}},
-			History:  patternHistory{files: c.files, base: c.base},
+			History:  patternHistory{files: c.files, base: c.base, refuses: c.refuses},
 			Src:      src,
 		}
 		lines := &ignoreLines{}

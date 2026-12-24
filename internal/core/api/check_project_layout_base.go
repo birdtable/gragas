@@ -29,7 +29,7 @@ func layoutBaseChecks(ctx context.Context, l project.Loaded, rules baseRules, as
 	}
 	file := path.Join(l.Folder, ask.Files.Layout)
 	show := func(s string) string { return setShown(rules.list, s) }
-	base, why, there, linked := layoutAtBase(ctx, l, file, ask)
+	base, why, there, linked := layoutAtBase(ctx, l, file, rules.list, ask)
 	switch {
 	case linked != "":
 		out.Findings = append(out.Findings, gateFinding(model.GateTrackedFiles, "layout sets", file, 0,
@@ -91,7 +91,7 @@ func loosened(was model.FolderSet, now []model.FolderSet) string {
 // layoutAtBase reads the layout file as the merge base holds it: no set when
 // the base lacks the file, or why it could not be compared, and whether the
 // base has it.
-func layoutAtBase(ctx context.Context, l project.Loaded, file string, ask ProjectAsk) (held model.ProjectLayout, why string, there bool, linked string) {
+func layoutAtBase(ctx context.Context, l project.Loaded, file string, list NameList, ask ProjectAsk) (held model.ProjectLayout, why string, there bool, linked string) {
 	data, why, there, linked := fileAtBase(ctx, l, file, ask)
 	if data == nil {
 		return model.ProjectLayout{}, why, there, linked
@@ -99,7 +99,7 @@ func layoutAtBase(ctx context.Context, l project.Loaded, file string, ask Projec
 	held, err := project.ParseLayout(file+" at the merge base", data)
 	switch {
 	case err != nil:
-		return model.ProjectLayout{}, err.Error(), true, ""
+		return model.ProjectLayout{}, refusedAtBase(list, err), true, ""
 	case len(held.Sets) > audit.MaxFolderSets:
 		return model.ProjectLayout{}, fmt.Sprintf("%s at the merge base has more than %d sets", file, audit.MaxFolderSets), true, ""
 	}

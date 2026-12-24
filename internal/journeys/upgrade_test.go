@@ -186,7 +186,7 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 		}
 	}
 	goldenShown(t, "upgrade-plan-80", scrub(transcript(args, plan), dir))
-	otherHash := []string{"upgrade", "--content-hash", "t2:" + strings.Repeat("0", 64)}
+	otherHash := []string{"upgrade", "--content-hash", "t2:" + strings.Repeat("0", 64), "--publisher", "acme"}
 	held := run(t, dir, env, otherHash...)
 	ends(t, "upgrade with a hash that is not the pin's", held, 5, "refused", "leave --content-hash out")
 	// the hash is the fixture's own and moves with it, so the golden says where it stands

@@ -59,7 +59,7 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 		Sets:   sets, Folder: l.Folder, Apart: ask.apart,
 		Lines: ask.lines,
 	})
-	out.Unjudged = append(out.Unjudged, unjudgedKeys(rules)...)
+	out.Unjudged = append(out.Unjudged, unjudgedKeys(rules, l.Pin.Version != "" && l.Records.Lock.ReleaseVersion() != "")...)
 	for _, why := range idle {
 		out.Unjudged = append(out.Unjudged, model.NotChecked{Msg: audit.Unjudged(audit.KeyLayout, model.Shown(maskName(rep.listed(), why))).String()})
 	}
@@ -94,15 +94,24 @@ func repoJudged(ctx context.Context, open func() (port.History, error), a RepoAu
 }
 
 // unjudgedKeys is a row for each key of the program that a rule of the pinned
-// parts binds and none of the three checks judges, replace among them: the
-// row names the key and the rule, so the run says the rule was not checked
+// parts binds and none of the three checks judges, replace among them. The
+// installed and placed keys are not of these where the project has a lock of a
+// release (released), since check then judges the files they name outside the
+// repository checks; with no such lock nobody judges them, so each has its row.
+// The row names the key and the rule, so the run says the rule was not checked
 // and never passes it in silence. It leaves the ending as it is, since the
 // project cannot cure it.
-func unjudgedKeys(rules map[string]string) []model.NotChecked {
+func unjudgedKeys(rules map[string]string, released bool) []model.NotChecked {
 	var out []model.NotChecked
 	for _, k := range slices.Sorted(maps.Keys(rules)) {
+		if released && (k == audit.KeyInstalled || k == audit.KeyPlaced) {
+			continue
+		}
 		if !slices.Contains(repoKeys(), k) {
 			why := rules[k] + " binds the " + k + " key, which no check below a pin judges"
+			if k == audit.KeyInstalled || k == audit.KeyPlaced {
+				why = rules[k] + " binds the " + k + " key, and the project has no lock of a release"
+			}
 			out = append(out, model.NotChecked{Msg: audit.Unjudged(k, why).String()})
 		}
 	}

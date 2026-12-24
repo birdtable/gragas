@@ -36,6 +36,10 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 		}
 		given[f.name] = v
 	}
+	publishers, err := c.Flags().GetStringArray("publisher")
+	if err != nil {
+		return s.die("the upgrade command has no --publisher: %v", err)
+	}
 	here, err := s.p.World.Tree.Open("")
 	if err != nil {
 		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error(), steps: model.StepsOf(err)})
@@ -52,6 +56,6 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 		if err != nil {
 			return nil, nil, err
 		}
-		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Version: given["to"], ContentHash: given["content-hash"], Project: pask})
+		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Version: given["to"], ContentHash: given["content-hash"], Publishers: publishers, Project: pask})
 	})
 }

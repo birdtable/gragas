@@ -1,16 +1,14 @@
--- The rules in force that a project's configuration does not hold.
--- Reads the relation reports(project, body JSON), one row a project's report.json.
+-- The rules in force that a project leaves open: no tool and no reader holds
+-- them. A rule held in part is not listed.
+-- Reads the relation project_holds(project, body JSON), one row a project's
+-- .gragas/holds.json, by its member holds.open.
 -- A rule is in force by the shared view rules_in_force (the rulebook's own
--- reading: active and trial rules); the report says only what each project
--- observed. A project does not hold a rule observed "not held" (weakened) or
--- "excluded" (an overlay dropped it).
+-- reading: active and trial rules).
 SELECT
-    r.project AS project,
+    h.project AS project,
     p.entry->>'rule' AS rule,
-    p.entry->>'standing' AS standing
-FROM reports AS r,
-    unnest(from_json(r.body->'sections', '["JSON"]')) AS s(section),
-    unnest(from_json(s.section->'per_rule', '["JSON"]')) AS p(entry)
+    p.entry->>'why' AS why
+FROM project_holds AS h,
+    unnest(from_json(h.body->'holds'->'open', '["JSON"]')) AS p(entry)
 JOIN rules_in_force AS f ON f.rule_id = p.entry->>'rule'
-WHERE p.entry->>'observation' IN ('not held', 'excluded')
-ORDER BY r.project, rule;
+ORDER BY h.project, rule;

@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'Where `gragas check` in a project refuses the layout, checks or owners file of the merge base, the line that says why hides a listed name in the word it quotes. Consumer action: none.'
+time: 2026-12-23T18:20:00Z

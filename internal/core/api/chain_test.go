@@ -26,8 +26,8 @@ func chainWorld(t *testing.T, bundle, pin string) (*porttest.World, model.Root) 
 		pin = hash
 	}
 	w := porttest.NewWorld(t)
-	readDocs(w)
-	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json", "v3/document-bundle.schema.json")...)
+	readStandIns(w)
+	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json")...)
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
 	root := w.Seed("book", map[string]string{
@@ -46,13 +46,13 @@ func chainWorld(t *testing.T, bundle, pin string) (*porttest.World, model.Root) 
 // own: a third layer.
 func grandparent(t *testing.T) string {
 	t.Helper()
-	const at = "\"identity\": {\n    \"format\": 1,"
+	const at = "\"identity\": {\n    \"format\": 0,"
 	b := standIn(t)
 	if !strings.Contains(b, at) {
 		t.Fatalf("the stand-in's identity no longer opens with %q", at)
 	}
 	return strings.Replace(b, at, "\"identity\": {\n    \"extends\": {\n      \"content_hash\": \"sha256:"+strings.Repeat("a", 64)+
-		"\",\n      \"rulebook\": \"fixture-grand\",\n      \"version\": \"2.0.0\"\n    },\n    \"format\": 1,", 1)
+		"\",\n      \"rulebook\": \"fixture-grand\",\n      \"version\": \"2.0.0\"\n    },\n    \"format\": 0,", 1)
 }
 
 // offline is a Remote with the network off: it reads the releases cache, and

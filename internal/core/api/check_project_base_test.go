@@ -31,8 +31,8 @@ type basedCase struct {
 
 const basedLayout, basedChecks = ".gragas/layout.json", ".gragas/checks.json"
 
-// said is the findings at the merge base and the not-checked lines of c.
-func (c basedCase) said(t *testing.T) (found, notes []string) {
+// checked is what the project check of c comes to.
+func (c basedCase) checked(t *testing.T) model.ProjectCheck {
 	t.Helper()
 	files := map[string]string{"a.go": "package p\n", ".husky/pre-push": "sh run.sh\n"}
 	w, l := projectOf(t, c.rules, files, cmp.Or(c.part, "go"))
@@ -65,6 +65,13 @@ func (c basedCase) said(t *testing.T) (found, notes []string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	return got
+}
+
+// said is the findings at the merge base and the not-checked lines of c.
+func (c basedCase) said(t *testing.T) (found, notes []string) {
+	t.Helper()
+	got := c.checked(t)
 	for _, f := range got.Findings {
 		if strings.Contains(f.Msg, "at the merge base") {
 			found = append(found, f.Msg)

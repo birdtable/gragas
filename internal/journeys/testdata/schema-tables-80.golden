@@ -62,10 +62,10 @@ packages           project   packages are the folders of the project that hold a
                              manifest.
 places             rulebook  places are what a project fills in about itself,
                              for the options of a binding.
+project_holds      rulebook  project_holds are the projects' holds.json files,
+                             one row a project.
 proof_cells        rulebook  proof_cells are the cells of the proof grid, each
                              naming its binding by rule, tool, target and entry.
-reports            rulebook  reports are the projects' report.json files, one
-                             row a project.
 rule_history       rulebook  rule_history is the history, one row a line of
                              history.jsonl; it is empty in a project whose
                              release holds no bundle.

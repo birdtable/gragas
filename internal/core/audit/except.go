@@ -2,6 +2,7 @@ package audit
 
 import (
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -186,6 +187,10 @@ func Says(t TrackedFiles, base string, x plugin.Except, setting string, show fun
 	return out
 }
 
+// choiceForm is the start of an extended form, @(a|b) or one like it, which a
+// tool may read as a choice where the engine's grammar reads letters.
+var choiceForm = regexp.MustCompile(`[@+?!*]\(`)
+
 // reaches is whether x holds for a tracked file below base, or why that is not
 // known.
 func reaches(t TrackedFiles, base string, x plugin.Except, show func(string) string) (bool, string) {
@@ -199,7 +204,7 @@ func reaches(t TrackedFiles, base string, x plugin.Except, show func(string) str
 	parsed := make([]pathglob.Glob, len(globs))
 	for i, g := range globs {
 		p, err := pathglob.Parse(g)
-		if err != nil {
+		if err != nil || choiceForm.MatchString(g) {
 			return false, "the glob " + show(g) + " is none the engine reads"
 		}
 		parsed[i] = p

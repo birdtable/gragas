@@ -52,7 +52,7 @@ Every board for a view carries these. A board that lacks one is not reviewed.
 | Item | Value |
 |---|---|
 | Widths | three named breakpoints: phone 390, tablet 900, desktop 1440 |
-| States | Default, Loading, Empty, Error, Stale; the here view also draws no report |
+| States | Default, Loading, Empty, Error, Stale |
 | Themes | light and dark |
 | Pointer targets | at least 24 by 24 CSS px, and 44 on touch (web.layout.5) |
 | Horizontal scroll | none at 390 or 320, in any state and both themes (web.layout.1) |

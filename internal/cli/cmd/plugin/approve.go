@@ -159,6 +159,18 @@ func approvalScreen(a model.PluginApproval) []model.Block {
 	if len(a.Install) > 0 {
 		facts = append(facts, "install      "+strings.Join(a.Install, " ")+" (printed, never run)")
 	}
+	if a.RunLine != "" {
+		facts = append(facts, "hook line    "+a.RunLine+" (printed, never run)")
+	}
+	if a.RunLineAll != "" {
+		facts = append(facts, "CI line      "+a.RunLineAll+" (printed, never run)")
+	}
+	if a.BaselineCommand != "" {
+		facts = append(facts, "baseline     "+a.BaselineCommand+" (printed, never run)")
+	}
+	if a.BaselineAt != "" || a.BaselineValue != "" {
+		facts = append(facts, "baseline     set "+a.BaselineAt+" to "+a.BaselineValue+" (printed, never written)")
+	}
 	out := []model.Block{model.Heading{Text: "gragas plugin approve " + a.Name + "@" + a.Version}, model.List{Items: facts},
 		model.Heading{Text: "grants since the last approval"}, model.List{Items: sinceLines(a)}}
 	// A grant is a block of rows, not a table: a table drops its low-priority

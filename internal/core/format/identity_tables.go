@@ -85,32 +85,9 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 	if len(got.Rows) != 1 {
 		return none, fmt.Errorf("%w: rulebook has %d rows, want one", ErrBadTables, len(got.Rows))
 	}
-	text := map[string]string{}
-	number := map[string]int{}
-	flag := map[string]bool{}
-	for i, c := range got.Rows[0] {
-		var ok bool
-		switch name := want[i]; {
-		case i < len(texts):
-			var v string
-			v, ok = c.(string)
-			ok = ok || c == nil && slices.Contains(rulebookNullable(), name)
-			text[name] = v
-		case i < len(texts)+len(numbers):
-			var v int64
-			v, ok = c.(int64)
-			ok = ok || c == nil && name == "agents_max_file_bytes"
-			number[name] = int(v)
-		default:
-			// left out, the key stays left out
-			if c == nil && name == "presets_in_tree" {
-				continue
-			}
-			flag[name], ok = c.(bool)
-		}
-		if !ok {
-			return none, fmt.Errorf("%w: rulebook has %T in %s", ErrBadTables, c, want[i])
-		}
+	text, number, flag, err := rulebookValues(got.Rows[0])
+	if err != nil {
+		return none, err
 	}
 	if !langRE.MatchString(text["language"]) {
 		return none, fmt.Errorf("%w: rulebook has the language %q, which is not a language tag such as en", ErrBadTables, text["language"])
@@ -137,6 +114,43 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 		id.Budgets = &model.Budgets{StatementWords: s, ReasoningWords: r}
 	}
 	return id, nil
+}
+
+// rulebookValues are the values of the rulebook's one row, by the column, in
+// the three types rulebookColumns gives them.
+func rulebookValues(row []any) (text map[string]string, number map[string]int, flag map[string]bool, err error) {
+	texts, numbers, flags := rulebookColumns()
+	want := slices.Concat(texts, numbers, flags)
+	text, number, flag = map[string]string{}, map[string]int{}, map[string]bool{}
+	for i, c := range row {
+		var ok bool
+		switch name := want[i]; {
+		case i < len(texts):
+			var v string
+			v, ok = c.(string)
+			ok = ok || c == nil && slices.Contains(rulebookNullable(), name)
+			text[name] = v
+		case i < len(texts)+len(numbers):
+			var v int64
+			v, ok = c.(int64)
+			ok = ok || c == nil && name == "agents_max_file_bytes"
+			number[name] = int(v)
+		default:
+			// left out, the key stays left out
+			if c == nil && name == "presets_in_tree" {
+				continue
+			}
+			flag[name], ok = c.(bool)
+			// left out, the key is true
+			if c == nil && name == "presets_in_tree" {
+				flag[name], ok = true, true
+			}
+		}
+		if !ok {
+			return nil, nil, nil, fmt.Errorf("%w: rulebook has %T in %s", ErrBadTables, c, want[i])
+		}
+	}
+	return text, number, flag, nil
 }
 
 func readOwners(ctx context.Context, rb port.Rulebook, id *model.RulebookIdentity) error {

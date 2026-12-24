@@ -6,22 +6,15 @@ import { commands } from "vitest/browser";
 import { walk, type Host } from "../../core/test/atlas-walk.ts";
 import { close, draw, where } from "./open-view.tsx";
 
-const refuses = {
-  selector: '[data-absent="packaging"]',
-  says: "which only the standalone page carries",
-};
-
 const standalone: Host = {
   name: "standalone",
-  refuses,
-  load: ({ address, documents, paged = false, report }) => {
+  load: ({ address, documents, paged = false }) => {
     const asked = vi.spyOn(window, "fetch");
     draw(address, {
       documents,
-      // Nothing is served there, so a report not beside the page is not found.
+      // Nothing is served there, so a file not beside the page is not found.
       base: new URL("/__embed/none/", window.location.href).href,
       paged,
-      ...(report === undefined ? {} : { report }),
     });
     return Promise.resolve({
       root: document,
@@ -38,7 +31,6 @@ let frame: HTMLIFrameElement | undefined;
 
 const iframe: Host = {
   name: "iframe",
-  refuses,
   load: async ({ address, set, documents }) => {
     const path = await commands.builtEmbed(set, documents);
     const shown = document.createElement("iframe");

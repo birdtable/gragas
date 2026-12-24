@@ -68,7 +68,12 @@ ready. --sarif writes every finding as one SARIF document.`
 const elsewhereLong = `
 
 Anywhere else it is refused: there is nothing to check.
-It writes nothing.
+It writes nothing there. In a project a check writes at most two
+files, each replaced whole and neither rewritten with the same
+bytes, and neither where git tracks it: .gragas/holds.json, how
+far the rules are held, when every tool could be compared; and
+.gragas/state.json, what this machine found, when there is
+something new.
 
   gragas check
   gragas check --json`
@@ -88,7 +93,11 @@ func Row() kit.Command {
 		Exits:    []model.Word{model.Done, model.Findings, model.Refused},
 		JSONKind: "check",
 		SARIF:    true,
-		Menu:     kit.Menu{Offered: true},
+		Writes: []string{
+			"in a project, .gragas/holds.json when every tool could be compared and git does not track it",
+			".gragas/state.json where git does not track it and there is something new",
+		},
+		Menu: kit.Menu{Offered: true},
 	}
 }
 
@@ -99,6 +108,8 @@ func New(s kit.Session) *cobra.Command {
 		Short: "Check a project against its rules, or a rulebook against its gate",
 		Long:  rulebookLong + projectLong + elsewhereLong,
 		Args:  cobra.NoArgs,
+		// A check must never wait for another run, in a hook or in CI.
+		Annotations: map[string]string{kit.Writes: kit.WritesOwnFiles},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if ran, err := inProject(cmd, s); ran {
 				return err
@@ -139,7 +150,7 @@ func run(s kit.Session, r model.RulebookCheck, ref *model.Refusal, err error) in
 }
 
 // inProject runs the project check when the working folder holds no
-// rulebook.yaml of its own and a pin lies in it or above it, up to the
+// rulebook of its own and a pin lies in it or above it, up to the
 // repository's root, and says whether it did; the error is what the run
 // returns.
 func inProject(cmd *cobra.Command, s kit.Session) (bool, error) {

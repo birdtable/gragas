@@ -32,6 +32,8 @@ type SwitchAsk struct {
 	Source         string
 	Version        string
 	ContentHash    string
+	// Publishers are those whose checks in the target the command says yes to.
+	Publishers []string
 }
 
 // switchStop is a project a switch will not plan for: the word it ends on,
@@ -53,13 +55,16 @@ type switching struct {
 	pin    string
 	inputs []model.Input
 	in     project.SwitchInput
+	code   codeYes
 }
 
 // Switch is the change that plans moving the project sa names to the
 // release sa names. A pin that names a folder, a target of the rulebook the
 // project pins already, and a target that is not a version are refused; a
 // release the cache does not hold, or holds unlike its content hash, is
-// refused as readPinned says. The thing a switch removes is the rulebook the
+// refused as readPinned says. A yes to a publisher counts for the rulebook it
+// was said for, so each check of the target wants one, and an apply without it
+// is refused. The thing a switch removes is the rulebook the
 // project leaves for the target, so the apply asks for the target's name
 // (cli.commands.3); this build plans and writes nothing.
 func Switch(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk) (*Change, *model.Refusal, error) {
@@ -67,18 +72,29 @@ func Switch(ctx context.Context, p port.Ports, ask model.ChangeAsk, sa SwitchAsk
 	if r, stopped, err := switchEnding(err); stopped || err != nil {
 		return nil, r, err
 	}
+	cur := first
+	var ch *Change
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run, Line: ask.Line,
 		Scope: []string{first.pin},
 		Name:  sa.Rulebook,
 		Plan: planRead(ask.Command, func(ctx context.Context) (project.SwitchInput, []model.Input, error) {
 			s, err := readSwitch(ctx, p, sa)
-			return s.in, s.inputs, err
-		}, project.PlanSwitch),
+			if err != nil {
+				return project.SwitchInput{}, nil, err
+			}
+			cur = s
+			return s.in, s.inputs, s.code.refused(ch)
+		}, func(in project.SwitchInput) (model.Delta, []model.Section) {
+			delta, sections := project.PlanSwitch(in)
+			return delta, append(sections, cur.code.sections()...)
+		}),
 		// the plan writes nothing in this build
 		Render: func(model.Delta) ([]model.Target, error) { return nil, nil },
 	}
-	return NewChange(p, first.root, spec), nil, nil
+	ch = NewChange(p, first.root, spec)
+	ch.unanswered = func() (string, wayOn) { return cur.code.unanswered(ask.Applies) }
+	return ch, nil, nil
 }
 
 // switchEnding is err as the refusal a switch ends on: a stop in its own
@@ -136,8 +152,15 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	if err := heldAs(toBook.Identity.Name, toPin); err != nil {
 		return switching{}, err
 	}
+	code, err := answerCode(sa.Rulebook, sa.Version, project.CodeAsk{Given: sa.Publishers, Code: codeOf(to.code)}, sayer(rs.Say).say)
+	if refused, ok := errors.AsType[*apply.RefusedError](err); ok {
+		return switching{}, &switchStop{word: model.Refused, msg: refused.Reason, hint: refused.Hint, advice: refused.Advice, cause: err}
+	}
+	if err != nil {
+		return switching{}, err
+	}
 	rank := newRankers(p.Plugins, l.Root).reading(fromBook.Identity).of(ctx)
-	s := switching{root: l.Root, pin: l.PinPath, in: project.SwitchInput{
+	s := switching{root: l.Root, pin: l.PinPath, code: code, in: project.SwitchInput{
 		From: project.SwitchSide{Rulebook: l.Pin.Rulebook, Version: l.Pin.Version, Rules: fromBook.Rules, Maps: from.maps},
 		To:   project.SwitchSide{Rulebook: sa.Rulebook, Version: sa.Version, Rules: toBook.Rules, Maps: to.maps},
 		Guess: func(left model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool) {
@@ -167,14 +190,14 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 // heldOr is err as a switch ends on it: a release refused, one whose copy
 // is not held to pin's content hash or whose bundle changed after it was,
 // ends refused, naming the field to hold to its maintainer's hash, since
-// fetching it again does not mend it; one that holds no bundle ends refused
-// on wayOut's words. Any other error is itself.
+// fetching it again does not mend it; one that does not show it was
+// built ends refused on wayOut's words. Any other error is itself.
 func heldOr(err error, pin pinned) error {
 	if !RefusedRelease(err) {
 		return err
 	}
 	return &switchStop{word: model.Refused, msg: err.Error(), cause: err,
-		wayOn: advise(wayOut(err, pin.rulebook, holdHint(pin)))}
+		wayOn: advise(wayOut(err, pin, holdHint(pin)))}
 }
 
 // heldAs is nil when the release read for pin is the rulebook pin names: a

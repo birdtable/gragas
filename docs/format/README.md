@@ -38,7 +38,7 @@ In neither form is `exclusions.yaml`, a proposals folder or a bindings folder re
 | [decisions](decisions.md) | `decisions.yaml`: what was decided and why |
 | [exclusions](exclusions.md) | `exclusions.yaml`: the parent rules an overlay drops |
 | [history](history.md) | `history.jsonl`: the append-only history |
-| [checkers](checkers.md) | `checkers/<name>/checker.yaml`: the declaration of an artifact of checker code, by name and publisher |
+| [checkers](checkers.md) | `checkers/<name>/checker.yaml`, or the table `checkers.jsonl`: the declaration of an artifact of checker code, by name and publisher |
 | [rule maps](rulemap.md) | `rulemap/<name>.yaml`: what each rule becomes in another rulebook, read in one direction |
 | [ids](ids.md) | how a rule's id is made and kept |
 | [overlays and imports](composition.md) | how a rulebook builds on another, and what is checked |

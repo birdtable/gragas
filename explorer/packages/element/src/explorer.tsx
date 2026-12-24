@@ -83,7 +83,6 @@ function adopt(root: ShadowRoot): void {
 }
 
 function refusalText(refusal: Refusal): string {
-  if (refusal.kind === "here") return say("element.view.here");
   if (refusal.kind === "unknown")
     return say("element.view.unknown", { view: refusal.view });
   return say("element.view.needs-rule", { view: refusal.view });

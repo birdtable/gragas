@@ -26,15 +26,13 @@ func RulebookPageRows(ctx context.Context, p port.Ports, root model.Root, contra
 }
 
 // pageMade is a page's rows.json and the files they were made from, each name
-// of the list hidden. names is that list, nil for none, and version the
-// pinned release's, "" for working files. report is the project's report for
-// the here view, nil for none.
+// of the list hidden. names is that list, nil for none. version says which
+// release the pin names, and is empty where working files made the page.
 type pageMade struct {
 	rows    []byte
 	files   []model.File
 	names   *format.Names
 	version string
-	report  []byte
 }
 
 // rulebookPage is RulebookPageRows with the rulebook's table files.
@@ -194,12 +192,10 @@ func standingPageRows(ctx context.Context, p port.Ports, facts pageFacts) (out [
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, rb.Close()) }()
-	shown, files := rb, facts.files
-	if facts.names != nil {
-		shown = maskedPage(rb, facts.names)
-		if files, err = maskedFiles(files, facts.names); err != nil {
-			return nil, err
-		}
+	// the rows hide a login in an address with no list too
+	files, err := shownFiles(facts.files, facts.names)
+	if err != nil {
+		return nil, err
 	}
-	return PageRows(ctx, p.Assets, shown, files, facts.program, facts.released)
+	return PageRows(ctx, p.Assets, maskedPage(rb, facts.names), files, facts.program, facts.released)
 }

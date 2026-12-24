@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -78,20 +77,6 @@ func TestAnAddressNotShownStopsEveryReadOfThePins(t *testing.T) {
 					t.Errorf("an answer holds a part of the address, or does not write: %v", err)
 				}
 			})
-		}
-	}
-}
-
-// TestABundleCarriesNoAddressNotShown: the parent's source is left out of the
-// bundle when it is one of hiddenAddresses. Planted failure: a portable
-// source judged up to its first slash alone.
-func TestABundleCarriesNoAddressNotShown(t *testing.T) {
-	t.Parallel()
-	for spelt, source := range hiddenAddresses() {
-		b, _ := fixtureAssembled(t, "parity/repo", true)
-		b.Book.Identity.Extends = &model.Extends{Rulebook: "base", Version: "1.0.0", Source: source}
-		if doc, err := contract.BundleDoc(b); err != nil || doc.Identity.Extends.Source != "" {
-			t.Errorf("%s: the bundle carries the parent's source, or fails: %v", spelt, err)
 		}
 	}
 }

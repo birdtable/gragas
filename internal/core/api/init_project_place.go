@@ -29,10 +29,15 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		return nil, model.Plan{}, err
 	}
 	book := releaseBook(got)
-	if digestIn(own, projectPinPath) == "" || f.replaced != nil {
+	if digestIn(own, projectPinPath) == "" || f.replaced != nil || f.moved != nil {
 		if err := f.unknownNames(book); err != nil {
 			return nil, model.Plan{}, err
 		}
+	}
+	// init's plan alone refuses two versions of one tool's plugin: check,
+	// preset and upgrade take such a release where they read its places
+	if _, err := releasedTools(o.tree, got.held); err != nil {
+		return nil, model.Plan{}, err
 	}
 	files, err := placesOf(o.tree, got, f.Parts, placedProject{root: o.root})
 	if err != nil {
@@ -50,9 +55,14 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
+	f.gone = f.goneTools(book)
 	targets, pl, err := projectPlan(f, got.held, made, placed, lock)
 	if err != nil {
 		return nil, model.Plan{}, err
+	}
+	// a move writes over the lock it read; every other plan makes one
+	if f.moved != nil {
+		targets[slices.IndexFunc(targets, isLock)].Before = digestIn(own, projectLockPath)
 	}
 	if digestIn(own, projectPinPath) == "" {
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, besideBook(o.tree, o.root)...)
@@ -74,9 +84,16 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if same {
 		// only what is gone is written, and with nothing gone the run ends
 		// done and writes no yes
-		pl.Delta.Changes, pl.Sections = placed.Changes, placedSection(placed)
+		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed), f.code.sections())
 		targets = placed.Targets
 	}
+	targets, pl = withOwnWrites(o, targets, pl)
+	return targets, pl, nil
+}
+
+// withOwnWrites is targets and pl with each of the files gragas keeps of its own
+// that is to be written.
+func withOwnWrites(o ownSettings, targets []model.Target, pl model.Plan) ([]model.Target, model.Plan) {
 	for _, write := range ownWrites() {
 		if t, c, ok := write(o.tree, o.root, ""); ok {
 			targets = slices.Insert(targets, 0, t)
@@ -84,7 +101,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 			pl.Inputs = append(pl.Inputs, model.Input{Path: t.Path})
 		}
 	}
-	return targets, pl, nil
+	return targets, pl
 }
 
 // besideBook is what a first pin changes in a folder that keeps a rulebook in
@@ -129,3 +146,5 @@ func placedSection(placed project.Placing) []model.Section {
 	}
 	return []model.Section{{Title: "files the release places", Lines: placed.Lines}}
 }
+
+func isLock(t model.Target) bool { return t.Path == projectLockPath }

@@ -18,7 +18,7 @@ func TestCheckNamesARefusedPlaceAndStillHoldsAPlacedFile(t *testing.T) {
 	dir := newFolder(t)
 	ends(t, "init --apply", run(t, dir, env, append(source.initArgs(built), "--apply")...), 0, "done")
 	const pin = ".gragas/pin.json"
-	write(t, dir, pin, replaced(t, read(t, dir, pin), `"rulebook":`, `"places":{"made-up":["zorb"]},"rulebook":`, 1))
+	write(t, dir, pin, replaced(t, read(t, dir, pin), `"publishers":`, `"places":{"made-up":["zorb"]},"publishers":`, 1))
 	write(t, dir, placedPreset, read(t, dir, placedPreset)+"a line of the team's own\n")
 	r := run(t, dir, env, "check")
 	// the placed tool has no approved plugin here, so the run is not ready
