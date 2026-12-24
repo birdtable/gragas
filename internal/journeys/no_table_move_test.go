@@ -152,6 +152,8 @@ func takesFromNone(t *testing.T, s builtSource) {
 		t.Fatalf("rulebook.json holds no extends before its tested_tools:\n%s", body)
 	}
 	write(t, s.book, "rulebook.json", body[:from]+body[to:])
+	const errs = "language/go/rules/errors.jsonl"
+	write(t, s.book, errs, replaced(t, read(t, s.book, errs), `,"tightens":"std.errors.1"`, "", 1))
 }
 
 // movedRelease releases the source again, after its rules moved on.
