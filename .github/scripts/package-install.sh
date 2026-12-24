@@ -50,10 +50,13 @@ judge() {
   else
     at="refused: $(head -n 1 "$4/place.err" | cut -c1-200)"
   fi
-  # The copy leaves out a node_modules and a .git at the package's root, and nothing else.
+  # The copy leaves out a node_modules and a .git at the package's root, and nothing else. Each file is
+  # copied by its bytes: pnpm gives two files of the same bytes one inode, and tar would keep that link.
   mkdir "$4/copy"
-  tar -C "$place/" --exclude=./node_modules --exclude=./.git -cf - . | tar -C "$4/copy" -xf -
-  "$SUM" "$4/copy" > "$4/copy.sum"
+  tar -C "$place/" --hard-dereference --exclude=./node_modules --exclude=./.git -cf - . | tar -C "$4/copy" -xf -
+  if ! "$SUM" "$4/copy" > "$4/copy.sum"; then
+    say "| $1 | $2 | $3 | $kind | $files | $linked | $at | the copy has no sum | |"; red=1; return
+  fi
   copied=other; if [ "$(head -n 1 "$4/copy.sum")" = "$want" ]; then copied=same; else red=1; fi
   tail -n +2 "$4/copy.sum" > "$4/copy.list"
   lines=$(differing "$4/copy.list")
@@ -75,7 +78,7 @@ try() { # try <manager> <short name> <source>
     (cd "$first" && "$pnpm" add --save-dev "$3") || ok=0
   fi
   if [ "$ok" -eq 0 ]; then say "| $1 | $2 | install | the install failed | | | | | |"; red=1; return; fi
-  cat "$first/package.json"
+  cat "$first/package.json"; echo
   judge "$1" "$2" install "$first"
   # The same from the lock file alone, as a CI job installs it.
   cp "$first/package.json" "$again/"
