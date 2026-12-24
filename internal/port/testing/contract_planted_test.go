@@ -29,6 +29,7 @@ func wants() map[string]string {
 	return map[string]string{
 		"a suite that passes":                                 "unused",
 		"a suite that fails":                                  "the reason it fails",
+		"patterns that leave nothing out":                     "Excluded(",
 		"frozen":                                              "Now is 1970-01-01",
 		"ahead":                                               "Now is 2100-01-01",
 		"a relative path":                                     "the relative path \"",
@@ -365,6 +366,30 @@ type planted struct {
 	msgs    func(ctx context.Context, root model.Root, base, head string) ([]model.Message, error)
 	work    func(ctx context.Context, root model.Root, paths []string) ([]string, error)
 	bases   func(ctx context.Context, root model.Root, a, b string) ([]string, error)
+	// excluded stands for History.Excluded.
+	excluded func(ctx context.Context, root model.Root, folder string, patterns []byte, fold bool) ([]string, error)
+	head     func(ctx context.Context, root model.Root) (model.HeadTree, error)
+}
+
+// headTree is History's capability HeadTree.
+type headTree interface {
+	HeadTree(ctx context.Context, root model.Root) (model.HeadTree, error)
+}
+
+func (p planted) HeadTree(ctx context.Context, root model.Root) (model.HeadTree, error) {
+	if p.head != nil {
+		return p.head(ctx, root)
+	}
+	return p.History.(headTree).HeadTree(ctx, root)
+}
+
+func (p planted) Excluded(ctx context.Context, root model.Root, folder string, patterns []byte, fold bool) ([]string, error) {
+	if p.excluded != nil {
+		return p.excluded(ctx, root, folder, patterns, fold)
+	}
+	return p.History.(interface {
+		Excluded(ctx context.Context, root model.Root, folder string, patterns []byte, fold bool) ([]string, error)
+	}).Excluded(ctx, root, folder, patterns, fold)
 }
 
 func (p planted) Bases(ctx context.Context, root model.Root, a, b string) ([]string, error) {
@@ -427,6 +452,25 @@ func (p planted) Messages(ctx context.Context, root model.Root, base, head strin
 		return p.msgs(ctx, root, base, head)
 	}
 	return p.History.Messages(ctx, root, base, head)
+}
+
+// headPlants are the Histories that answer HEAD's tree wrongly: another tree, a work tree with no change, and untracked
+// files left out.
+func headPlants() map[string]func(h port.History) port.History {
+	plant := func(with func(*model.HeadTree)) func(h port.History) port.History {
+		return func(h port.History) port.History {
+			return planted{History: h, head: func(ctx context.Context, root model.Root) (model.HeadTree, error) {
+				got, err := h.(headTree).HeadTree(ctx, root)
+				with(&got)
+				return got, err
+			}}
+		}
+	}
+	return map[string]func(h port.History) port.History{
+		"the commit as its tree":       plant(func(t *model.HeadTree) { t.Tree = t.Commit }),
+		"changes that are not counted": plant(func(t *model.HeadTree) { t.Changes = 0 }),
+		"untracked files left out":     plant(func(t *model.HeadTree) { t.Untracked = []string{} }),
+	}
 }
 
 // objectPlants are the Histories that answer an object id wrongly: one id for every content, an entry with no id, the index's
@@ -498,6 +542,11 @@ func objectPlants() map[string]func(h port.History) port.History {
 func TestAHistoryThatReadsTheWrongTreeFailsTheHistorySuite(t *testing.T) {
 	t.Parallel()
 	plants := map[string]func(h port.History) port.History{
+		"patterns that leave nothing out": func(h port.History) port.History {
+			return planted{History: h, excluded: func(context.Context, model.Root, string, []byte, bool) ([]string, error) {
+				return []string{}, nil
+			}}
+		},
 		"the index as the branch's tree": func(h port.History) port.History {
 			return planted{History: h, files: func(ctx context.Context, root model.Root, rev string) ([]model.Entry, error) {
 				if rev == "" {
@@ -653,6 +702,7 @@ func TestAHistoryThatReadsTheWrongTreeFailsTheHistorySuite(t *testing.T) {
 		},
 	}
 	maps.Copy(plants, objectPlants())
+	maps.Copy(plants, headPlants())
 	seeds := map[string]func(r *porttest.Repo){
 		"a message cut at its NUL": func(r *porttest.Repo) {
 			for k, msgs := range r.Logs {

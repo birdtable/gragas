@@ -78,6 +78,8 @@ type HistoryFixture struct {
 	// files, one changed on disk and not staged, and WorkLinks its symbolic
 	// links, none of them staged. A builder writes it over the index's.
 	Work, WorkLinks map[string]string
+	// Head is what HeadTree answers of the whole: the counts git makes of it.
+	Head model.HeadTree
 }
 
 // FixtureWho is the author and committer of every commit and tag of the
@@ -104,6 +106,9 @@ const (
 	commitHidden = "86e5827dd06849a84609b682e4ed09d28ca8cc62"
 	commitBig    = "3b36ac60cffd04ccb9da067935f8697562ff9645"
 )
+
+// treeTwo is the full object name of two's tree, under SHA-1.
+const treeTwo = "1bc81eeb475ab99adb8e26129e609ef55de0995a"
 
 // joined is the tree of join, side merged with two, and of odd.
 func joined() map[string]string {
@@ -155,6 +160,9 @@ func TheHistory() HistoryFixture {
 		// link to a folder, are on disk and not staged
 		Work:      map[string]string{"rules/a.yaml": "thr3e\n", "README": "read me\n", "empty": "", "new.txt": "new\n"},
 		WorkLinks: map[string]string{"wl": "README", "dl": "rules"},
+		// staged: rules/a.yaml, new.txt and ln; on disk otherwise than staged:
+		// rules/a.yaml and ln; sub is a submodule, which is not read
+		Head: model.HeadTree{Commit: commitTwo, Tree: treeTwo, Changes: 5, Untracked: []string{"dl", "wl"}},
 	}
 }
 
@@ -175,6 +183,8 @@ func History(t *testing.T, build HistoryMaker) {
 	historyBlobs(t, h, root)
 	historyCommits(t, h, root)
 	historyLinks(t, h, root)
+	historyExcluded(t, h, root)
+	historyHead(t, h, root)
 	historyMessages(t, h, root)
 	historyPastCap(t, build)
 	t.Run("the tags are every tag by name with its commit", func(t *testing.T) {
@@ -237,6 +247,27 @@ type mergeBases interface {
 // type assertion (port.History).
 type linkTexts interface {
 	LinkTexts(ctx context.Context, root model.Root, rev string) (map[string]string, error)
+}
+
+// headTree is History's capability HeadTree, which a caller tests for by type
+// assertion (port.History).
+type headTree interface {
+	HeadTree(ctx context.Context, root model.Root) (model.HeadTree, error)
+}
+
+// historyHead holds HeadTree to HEAD's commit and tree, the changes beside it
+// and the untracked files.
+func historyHead(t *testing.T, h port.History, root model.Root) {
+	t.Helper()
+	ht, ok := h.(headTree)
+	if !ok {
+		t.Fatalf("the History %T does not answer HEAD's tree (History.HeadTree)", h)
+	}
+	t.Run("HEAD's tree comes with what stands beside it", func(t *testing.T) {
+		if got, err := ht.HeadTree(t.Context(), root); err != nil || !reflect.DeepEqual(got, TheHistory().Head) {
+			t.Errorf("HeadTree = %+v, %v; want %+v", got, err, TheHistory().Head)
+		}
+	})
 }
 
 // linkTextsOf is h's capability LinkTexts, which every History of this module

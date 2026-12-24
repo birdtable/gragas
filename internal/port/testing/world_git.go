@@ -59,6 +59,9 @@ type Repo struct {
 	// Parents are each commit's parents, in its order, by commit; Commits
 	// walks them, and a commit it meets that is not here is unseeded.
 	Parents map[string][]string
+	// Head is what HeadTree answers; nil is a repository no test seeded it
+	// for, and the call fails.
+	Head *model.HeadTree
 	// Merging are the commits a merge in progress brings in; nil is none.
 	Merging []string
 	// Logs are the messages of each range the test seeded, by its base and
@@ -393,6 +396,21 @@ func (x historyPort) LinkTexts(_ context.Context, root model.Root, rev string) (
 	}
 	out := map[string]string{}
 	maps.Copy(out, at.Links)
+	return out, nil
+}
+
+func (x historyPort) HeadTree(_ context.Context, root model.Root) (model.HeadTree, error) {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	r, err := x.w.repoOf("History.HeadTree", root)
+	if err != nil {
+		return model.HeadTree{}, err
+	}
+	if r.Head == nil {
+		return model.HeadTree{}, x.w.unseeded("History.HeadTree", "the root %q holds no seeded HEAD; set Repo.Head", root)
+	}
+	out := *r.Head
+	out.Untracked = append([]string{}, r.Head.Untracked...)
 	return out, nil
 }
 

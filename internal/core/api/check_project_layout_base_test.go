@@ -31,7 +31,7 @@ func TestAFileSetTakenOutOrLoosenedSinceTheMergeBaseIsAFinding(t *testing.T) {
 		w, l := projectOf(t, layoutRule(`[]`), files, "go")
 		l.Records.Layout = c.now
 		w.SeedRepo(l.Root, porttest.Repo{Index: files,
-			Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"},
+			Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"},
 			Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: map[string]string{file: base}}}})
 		w.SeedOutside("/names", "zorbquux\n")
 		a := asked()

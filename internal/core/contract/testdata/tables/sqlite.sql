@@ -133,6 +133,8 @@ CREATE TABLE IF NOT EXISTS places (
   shape TEXT NOT NULL CHECK (shape IN ('paths', 'sets', 'words')),
   line TEXT NOT NULL CHECK (line <> ''),
   example TEXT,
+  exempts INTEGER CHECK (exempts IN (0, 1)),
+  one INTEGER CHECK (one IN (0, 1)),
   PRIMARY KEY (place_id)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS reports (
@@ -203,6 +205,7 @@ CREATE TABLE IF NOT EXISTS rulebook (
   decision_required INTEGER NOT NULL CHECK (decision_required IN (0, 1)),
   trial_releases INTEGER NOT NULL CHECK (trial_releases >= 1),
   review_days INTEGER NOT NULL CHECK (review_days >= 1),
+  presets_in_tree INTEGER CHECK (presets_in_tree IN (0, 1)),
   size_guard_tokens INTEGER CHECK (size_guard_tokens >= 1),
   copy_threshold_rows INTEGER CHECK (copy_threshold_rows >= 1),
   agents_max_file_bytes INTEGER CHECK (agents_max_file_bytes >= 1),

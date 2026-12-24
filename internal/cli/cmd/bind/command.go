@@ -1,0 +1,110 @@
+// Package bind is the bind command: it records the tool entry that holds a
+// rule, a plan shown first and written only with --apply. It lives in a package
+// of its own below internal/cli/cmd; the root joins it from the generated
+// join_gen.go.
+package bind
+
+import (
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/birdtable/gragas/internal/cli/kit"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// Order is the row's place in the command table, after rule.
+const Order = 31
+
+// Row is the one declaration of bind (cli.commands.20, .26).
+func Row() kit.Command {
+	return kit.Command{
+		Name: "bind", Order: Order, Context: kit.InRulebook, Ends: kit.EndsPlan, State: kit.Built, Spec: true,
+		Summary: "Bind a rule to the tool entry that holds it",
+		Examples: [2]kit.Example{
+			{Line: "gragas bind <id> <tool> <entry> ...", Does: "plan the binding"},
+			{Line: "gragas bind <id> <tool> <entry> ... --apply", Does: "write it"},
+		},
+		Writes:   []string{"<layer>/<part>/rules/<concern>.jsonl", "pairs/<rule-id>/<n>/", "history.jsonl"},
+		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
+		JSONKind: "plan",
+	}
+}
+
+// New is the cobra command, drawn through the session of the run.
+func New(s kit.Session) *cobra.Command {
+	var target, severity, runPoint, pairPath, bad, good string
+	var options []string
+	var rung, pair int
+	c := &cobra.Command{
+		Use:   "bind <rule-id> <tool> <entry>",
+		Short: "Bind a rule to the tool entry that holds it",
+		Long: `Record the tool entry that holds a rule. The tool's plugin,
+added with gragas plugin add and approved with gragas plugin
+approve, writes a preset of this one binding, and the entry is
+looked for in what the plugin reads back from it. An unknown rule,
+an entry not found there or read there as off, an entry the rule is
+bound to already and a rule with no example pair are refused.
+
+A rule with no pair takes one from --bad and --good, two files or
+two folders, which bind copies below pairs/ and names on the
+rule's line in the same plan.
+
+  gragas bind <rule-id> <tool> <entry> --rung 1 --run-point commit
+  gragas bind <rule-id> <tool> <entry> --rung 1 --run-point commit --apply`,
+		Args:        cobra.ExactArgs(3),
+		Annotations: map[string]string{"writes": "with --apply"},
+	}
+	c.RunE = func(cmd *cobra.Command, args []string) error {
+		if !c.Flags().Changed("rung") || runPoint == "" {
+			return s.Exit(s.End(kit.Ending{Word: model.Usage, What: "bind needs --rung and --run-point", Next: "gragas bind --help"}))
+		}
+		if (bad == "") != (good == "") || (bad != "" && pair != 0) {
+			return s.Exit(s.End(kit.Ending{Word: model.Usage, What: "--bad and --good come together, and without --pair", Next: "gragas bind --help"}))
+		}
+		bound := model.Binding{Tool: args[1], Key: args[2], Target: model.TargetType(target), Severity: model.Severity(severity), Rung: model.Rung(rung), RunPoint: model.RunPoint(runPoint), Pair: pair, PairPath: pairPath}
+		var err error
+		if bound.Options, err = optionsOf(options); err != nil {
+			return s.Exit(s.End(kit.Ending{Word: model.Usage, What: err.Error(), Next: "gragas bind --help"}))
+		}
+		return s.Exit(s.Bind(cmd.Context(), cmd, model.BindStoredRule{ID: model.RuleID(args[0]), Binding: bound, Bad: filepath.ToSlash(bad), Good: filepath.ToSlash(good)}))
+	}
+	c.Flags().StringVar(&target, "target", "source", "What the entry is about")
+	c.Flags().StringVar(&severity, "severity", "error", "How loudly the tool reports it")
+	c.Flags().IntVar(&rung, "rung", 0, "How the entry holds the rule")
+	c.Flags().StringVar(&runPoint, "run-point", "", "Where in the work it runs")
+	c.Flags().StringArrayVar(&options, "option", nil, "An option of the entry as name=value; repeat it for each")
+	c.Flags().IntVar(&pair, "pair", 0, "The number of the pair that proves the binding")
+	c.Flags().StringVar(&pairPath, "pair-path", "", "The path the pair stands at where it is run")
+	c.Flags().StringVar(&bad, "bad", "", "A file or folder the entry reports, for a rule with no pair")
+	c.Flags().StringVar(&good, "good", "", "The same code made right, for a rule with no pair")
+	c.Flags().Bool("apply", false, "Write the files")
+	return c
+}
+
+// optionsOf is the options of the --option words: each name=value, the value
+// read as JSON where it is JSON (a number, a list) and as text where it is not.
+func optionsOf(words []string) (map[string]any, error) {
+	if len(words) == 0 {
+		return nil, nil
+	}
+	out := map[string]any{}
+	for _, w := range words {
+		name, text, found := strings.Cut(w, "=")
+		if !found || name == "" {
+			return nil, fmt.Errorf("--option %q is not name=value", w)
+		}
+		if _, twice := out[name]; twice {
+			return nil, fmt.Errorf("--option %s is given twice", name)
+		}
+		var value any
+		if err := json.Unmarshal([]byte(text), &value); err != nil {
+			value = text
+		}
+		out[name] = value
+	}
+	return out, nil
+}

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -20,6 +21,8 @@ type baseRules struct {
 	// bare is seat without the project's own file sets.
 	bare func(string) project.Seat
 	list NameList
+	// names is what the words of the project's own checks are said through.
+	names *format.Names
 }
 
 // inForce is whether a set of the rule id is held here.
@@ -41,6 +44,7 @@ func wentOut(what, rule, did string) model.NotChecked {
 // both, also with neither file there: without the base nobody can say that
 // none was taken out.
 func baseChecks(ctx context.Context, l project.Loaded, rules baseRules, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
+	out = placesBaseChecks(ctx, l, rules, ask, out)
 	if ask.Files.Layout == "" && ask.Files.Checks == "" {
 		return out
 	}

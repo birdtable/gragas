@@ -5,5 +5,6 @@
   {"name": "the status later of format v2", "patch": [{"op": "replace", "path": "/0/rules/1/status", "value": "later"}], "problem": "is not one of"},
   {"name": "a standing written as a field", "patch": [{"op": "add", "path": "/0/rules/0/standing", "value": "enforced"}], "problem": "Additional properties are not allowed ('standing' was unexpected)"},
   {"name": "a tier written beside the rung", "patch": [{"op": "add", "path": "/0/rules/0/bindings/0/tier", "value": "E"}], "problem": "Additional properties are not allowed ('tier' was unexpected)"},
+  {"name": "fills written as a list", "patch": [{"op": "add", "path": "/0/rules/0/bindings/0/fills", "value": ["views"]}], "problem": "is not of type 'object'"},
   {"name": "a rung above six", "patch": [{"op": "replace", "path": "/0/rules/0/bindings/0/rung", "value": 7}], "problem": "maximum"}
 ]

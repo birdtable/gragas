@@ -103,7 +103,7 @@ export const RowsDocument = z.strictObject({
     "marks": z.array(
       z.strictObject({
         "id": z.string(),
-        "mark": z.enum(["trial", "blocked", "unproven"]),
+        "mark": z.enum(["trial", "blocked", "unproven", "warns"]),
       }),
     ),
     "rule-pairs": z.array(

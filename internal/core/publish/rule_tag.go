@@ -27,9 +27,9 @@ type docsValue struct {
 
 func (b *docsBook) rulePages(ctx context.Context, rb port.Rulebook) ([]model.DocsPage, error) {
 	rows, err := ask(ctx, rb, "rule_standing", `SELECT r.rule_id, r.replaced_by_rule_id, s.standing,
-CAST(s.is_trial AS VARCHAR) AS is_trial, CAST(s.is_blocked AS VARCHAR) AS is_blocked, CAST(s.is_unproven AS VARCHAR) AS is_unproven
+CAST(s.is_trial AS VARCHAR) AS is_trial, CAST(s.is_blocked AS VARCHAR) AS is_blocked, CAST(s.is_unproven AS VARCHAR) AS is_unproven, CAST(s.is_warns AS VARCHAR) AS is_warns
 FROM rules r JOIN rule_standing s USING (rule_id) ORDER BY r.rule_id`,
-		"rule_id", "replaced_by_rule_id", "standing", "is_trial", "is_blocked", "is_unproven")
+		"rule_id", "replaced_by_rule_id", "standing", "is_trial", "is_blocked", "is_unproven", "is_warns")
 	if err != nil {
 		return nil, err
 	}
@@ -47,9 +47,10 @@ FROM rules r JOIN rule_standing s USING (rule_id) ORDER BY r.rule_id`,
 	return pages, nil
 }
 
-// standingOf reads the four cells standing, is_trial, is_blocked, is_unproven.
+// standingOf reads the five cells standing, is_trial, is_blocked, is_unproven,
+// is_warns.
 func standingOf(cells []string) docsStanding {
-	return docsStanding{Word: cells[0], Trial: cells[1] == "true", Blocked: cells[2] == "true", Unproven: cells[3] == "true"}
+	return docsStanding{Word: cells[0], Trial: cells[1] == "true", Blocked: cells[2] == "true", Unproven: cells[3] == "true", Warns: cells[4] == "true"}
 }
 
 // rulePage is a rule's page. A replaced rule's page holds its id and the way to
@@ -166,10 +167,10 @@ func (b *docsBook) tagPages(ctx context.Context, rb port.Rulebook) ([]model.Docs
 		return nil, err
 	}
 	rows, err := ask(ctx, rb, "rule_tags", `SELECT t.tag_id, r.rule_id, r.statement, r.strength, s.standing,
-CAST(s.is_trial AS VARCHAR) AS is_trial, CAST(s.is_blocked AS VARCHAR) AS is_blocked, CAST(s.is_unproven AS VARCHAR) AS is_unproven
+CAST(s.is_trial AS VARCHAR) AS is_trial, CAST(s.is_blocked AS VARCHAR) AS is_blocked, CAST(s.is_unproven AS VARCHAR) AS is_unproven, CAST(s.is_warns AS VARCHAR) AS is_warns
 FROM rule_tags t JOIN rules_in_force f USING (rule_id) JOIN rule_standing s USING (rule_id) JOIN rules r USING (rule_id)
 ORDER BY t.tag_id, r.rule_id`,
-		"tag_id", "rule_id", "statement", "strength", "standing", "is_trial", "is_blocked", "is_unproven")
+		"tag_id", "rule_id", "statement", "strength", "standing", "is_trial", "is_blocked", "is_unproven", "is_warns")
 	if err != nil {
 		return nil, err
 	}

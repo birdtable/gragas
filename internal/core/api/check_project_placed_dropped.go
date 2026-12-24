@@ -41,6 +41,9 @@ func (c *placedCheck) beside(at string) string {
 	tool, name := path.Base(path.Dir(at)), path.Base(at)
 	version := "release " + c.l.Pin.Version
 	merge, merges := c.from.merges[tool]
+	if _, packaged := c.from.packaged[tool]; packaged && merges && merge.Project == name {
+		return "the rules of " + tool + " are read from the installed package, which takes no settings of the project's own: " + placeAgain
+	}
 	switch {
 	case slices.ContainsFunc(c.from.files, func(f project.PlaceFile) bool { return f.Path() == at }), c.holds(at), merges && merge.Project == name:
 		return ""

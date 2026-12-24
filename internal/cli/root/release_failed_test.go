@@ -127,13 +127,13 @@ func TestAReleaseThatCannotBeWrittenHidesAListedName(t *testing.T) {
 }
 
 // TestARefusedReleaseHidesAListedChecker: a release refused for a checker's
-// code says the checker's name as the names list lets it be said. Risk: a
-// private checker read from the refusal. Planted: the list of what is refused as
-// the core made it.
+// code says the checker's name, and one whose checker is on the names list is
+// refused for that, with no name said. Risk: a private checker read from the
+// refusal.
 func TestARefusedReleaseHidesAListedChecker(t *testing.T) {
 	t.Parallel()
 	const checker = "wrapcheck-plugin"
-	for list, says := range map[string]string{"^" + checker + "$\n": "checker code <name>: ", "elsewhere\n": "checker code " + checker + ": "} {
+	for list, says := range map[string]string{"^" + checker + "$\n": "a name on the names list stands in what the release would write", "elsewhere\n": "checker code " + checker + ": "} {
 		r := releasing(t, "/out/a", "release", "--releases", "/out/a")
 		if err := r.p.World.Writer.Replace(r.root, "checkers/"+checker+"/a\nb.go", []byte("package a\n")); err != nil {
 			t.Fatal(err)
@@ -353,12 +353,12 @@ func TestAReleaseThatIsNotPlannedDoesNotSayAChangeMayBeMade(t *testing.T) {
 			if err := r.p.World.Writer.Replace(r.root, "rulebook.yaml", []byte("x: 1\n")); err != nil {
 				r.t.Fatal(err)
 			}
-		}, 1, false},
-		"a folder that is not there":   {func(r *typedRun) { r.p.World.Tree = folderGone{r.p.World.Tree, "/out/a", fs.ErrNotExist} }, 2, false},
-		"a folder that is held":        {func(r *typedRun) { r.sc.out.HoldLock(typedRoot, model.RootLock, clock) }, 2, false},
-		"a release that is there":      {func(r *typedRun) { planted(r, "1.2.0/a") }, 2, false},
-		"a write that fails":           {func(r *typedRun) { r.sc.out.WriteFails("1.2.0/"+rulebookFile, errors.New("no room")) }, 2, true},
-		"records that are not planned": {func(*typedRun) {}, 2, true},
+		}, 2, false},
+		"a folder that is not there":   {func(r *typedRun) { r.p.World.Tree = folderGone{r.p.World.Tree, "/out/a", fs.ErrNotExist} }, 3, false},
+		"a folder that is held":        {func(r *typedRun) { r.sc.out.HoldLock(typedRoot, model.RootLock, clock) }, 3, false},
+		"a release that is there":      {func(r *typedRun) { planted(r, "1.2.0/a") }, 3, false},
+		"a write that fails":           {func(r *typedRun) { r.sc.out.WriteFails("1.2.0/"+rulebookFile, errors.New("no room")) }, 3, true},
+		"records that are not planned": {func(*typedRun) {}, 3, true},
 	} {
 		r := releasing(t, "/out/a", "release", "--releases", "/out/a", "--apply")
 		names, read := filepath.Join(t.TempDir(), "names"), 0

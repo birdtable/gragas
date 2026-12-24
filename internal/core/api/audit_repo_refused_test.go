@@ -90,7 +90,8 @@ func TestAPathNotComparedSaysNoNameOfTheList(t *testing.T) {
 // that holds a name no system can hold and a name of the list, the project
 // check gives each tracked path its key through the session's FileNames port
 // and says the one row: a part of the tracked-files check, the name hidden on
-// screen and in the document, the run ending done.
+// screen and in the document, the run ending on its findings, not as not
+// ready.
 // Risk: the project check calls a port it was never handed, on the first
 // tracked path of every project; or the row says a name of the list.
 // Planted failure: checkProject hands repoChecks no FileNames.
@@ -110,8 +111,8 @@ func TestCheckProjectAsksTheSessionsFileNames(t *testing.T) {
 	if fold := ofKind(got, model.GateTrackedFiles); len(fold) != 1 || fold[0].Entity != "notes/B.md" {
 		t.Errorf("tracked-files findings %+v; want the pair, found by the port's keys", fold)
 	}
-	if got.Word() != model.Done {
-		t.Errorf("ended %q, want done\n%+v", got.Word(), got.NotChecked)
+	if got.Word() != model.Findings {
+		t.Errorf("ended %q, want findings\n%+v", got.Word(), got.NotChecked)
 	}
 	doc, err := json.Marshal(coreapi.ProjectDocOf(got, got.Word()))
 	if err != nil {

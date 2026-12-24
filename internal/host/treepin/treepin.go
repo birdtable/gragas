@@ -37,18 +37,9 @@ const (
 )
 
 // Prefix opens a digest of this package: the sum of the browser folders' own
-// treesum digests, each with its name. It is browsers2: since go-files
-// v0.4.0, whose treesum lines start with t2:, so a folder's digest is
-// another number than the one browsers1: pinned, which no longer covers the
-// executable bit, so a pin of the older format is refused by name (Older).
+// treesum digests, each with its name. A treesum line starts with t2: and does
+// not cover the executable bit.
 const Prefix = "browsers2:"
-
-// Older is the prefixes of the formats before Prefix, which Check refuses
-// as such: the tree must be measured again.
-func Older() []string { return []string{"browsers1:"} }
-
-// ErrOlder is a pin of an older format than Prefix.
-var ErrOlder = errors.New("the pin is of an older format than " + Prefix + ": measure the folder again")
 
 // metadata is the folder Playwright keeps beside the browsers: a file named for
 // the hash of the checkout's path that holds that absolute path. It differs
@@ -139,14 +130,8 @@ func plainName(name string) bool {
 
 // Check refuses the folder at dir unless its digest is the one pinned. The
 // refusal names both digests, so a person who bumped the browsers reads the
-// new one from it. A pin of an older format is refused before the walk, with
-// ErrOlder: it could never match, and a plain mismatch would hide why.
+// new one from it.
 func Check(dir, pinned string) error {
-	for _, old := range Older() {
-		if strings.HasPrefix(pinned, old) {
-			return fmt.Errorf("treepin: tools.yaml pins %s: %w", pinned, ErrOlder)
-		}
-	}
 	got, err := Sum(dir)
 	if err != nil {
 		return err

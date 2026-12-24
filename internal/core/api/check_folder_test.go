@@ -171,7 +171,7 @@ func TestACheckOfAProjectThatGoesAwayIsNeverAnAnswer(t *testing.T) {
 				switch {
 				case goes && (err == nil || !strings.Contains(err.Error(), "went away or was replaced while it was checked")):
 					t.Fatalf("check ended %s, error %v; want the last look's", got.Word(), err)
-				case !goes && (err != nil || !got.FailOn([]model.GateKind{c.kind})):
+				case !goes && (err != nil || len(ofKind(got, c.kind)) == 0):
 					t.Fatalf("findings %+v, error %v", got.Findings, err)
 				}
 			})

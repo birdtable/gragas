@@ -12,7 +12,7 @@ import (
 )
 
 // weigh is the check's audit.Weigh over the book's bindings: the word
-// link.Observe gives the entry against the rule's own binding of the key.
+// link.Observe gives the entry against the key as the preset sets it, every rule's options joined.
 // Weaker is a finding, and so is a difference it gives no word to, since a
 // rule that differs may be one that finds nothing.
 func weigh(book model.Book, show func(string) string) audit.Weigh {
@@ -22,10 +22,10 @@ func weigh(book model.Book, show func(string) string) audit.Weigh {
 				continue
 			}
 			for _, bd := range r.Bindings {
-				if bd.Rung != 0 || bd.Tool != b.Tool || bd.Key != b.Key {
+				if bd.Rung >= model.MaxRung || bd.Tool != b.Tool || bd.Key != b.Key {
 					continue
 				}
-				got := link.Observe(bd.Tool, bd.Target, []plugin.Entry{e}, []model.PresetEntry{{Binding: bd}}).Entries[0]
+				got := link.Observe(bd.Tool, bd.Target, []plugin.Entry{e}, []model.PresetEntry{{Binding: link.Joined(bd, behind(book, bd))}}).Entries[0]
 				switch {
 				case got.Word == model.ObservedWeaker && !e.On:
 					return b.Key + " is off", nil

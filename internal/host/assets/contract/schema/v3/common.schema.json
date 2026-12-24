@@ -176,7 +176,8 @@
       "enum": [
         "trial",
         "blocked",
-        "unproven"
+        "unproven",
+        "warns"
       ],
       "description": "a mark beside a standing, derived like it and never replacing it (S32)"
     },

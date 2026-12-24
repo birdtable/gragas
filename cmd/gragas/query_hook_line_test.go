@@ -83,7 +83,8 @@ func TestAHookOfThePrintedLinesEndsAsCheckDoes(t *testing.T) {
 	}
 	gitArgs, queryArgs := printedHookLine(t)
 	dir, cfg, run := queryProjectOver(t)
-	writeFiles(t, dir, map[string]string{"a/main.go": "package main\n\n// more\n"})
+	// the CI file holds no line of check, a finding check fails on
+	writeFiles(t, dir, map[string]string{"a/main.go": "package main\n\n// more\n", ".github/workflows/ci.yml": "jobs: {}\n"})
 	configtest.MustGit(t, dir, nil, "add", "a/main.go")
 	staged := configtest.MustGit(t, dir, nil, gitArgs...)
 	checkCode, hookCode, last := 0, 0, ""
@@ -93,7 +94,7 @@ func TestAHookOfThePrintedLinesEndsAsCheckDoes(t *testing.T) {
 			continue
 		}
 		if line == "gragas check" {
-			checkCode, last = run(".", "check", "--fail-on", "wiring-missing")
+			checkCode, last = run(".", "check")
 			hookCode = checkCode
 			continue
 		}

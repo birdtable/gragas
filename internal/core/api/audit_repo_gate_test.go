@@ -197,8 +197,8 @@ func TestEachFindingIsListedUnderItsKindInTheOrderOfTheKinds(t *testing.T) {
 	if f := p.Findings[3]; f.File != "a.go" || f.Line != 3 || f.Entity != "a.go:3" {
 		t.Errorf("the directive's finding is at %q line %d (%q); want a.go:3", f.File, f.Line, f.Entity)
 	}
-	if !p.FailOn([]model.GateKind{model.GateCounts}) || p.FailOn([]model.GateKind{model.GateToolConfig}) {
-		t.Errorf("--fail-on counts does not end on the counts, or tool-config does")
+	if failsOn(p, []model.GateKind{model.GateCounts}) || !failsOn(p, []model.GateKind{model.GateNames}) || !failsOn(p, []model.GateKind{model.GateTrackedFiles}) {
+		t.Errorf("the names and the tracked files are to fail the check, and the counts only be listed: %+v", p.Findings)
 	}
 }
 

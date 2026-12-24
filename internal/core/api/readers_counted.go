@@ -22,6 +22,11 @@ type Counting struct {
 	Directive  string
 	Forms      []model.CommentForm
 	FoldKeys   bool
+	Ignores    []string
+	Patterns   patternFiles
+	// IgnoreFlags are the flags of Tool that name another ignore list.
+	Tool        string
+	IgnoreFlags []string
 	// sets is how the tool's config switches its linters, nil where the row
 	// says nothing of it.
 	sets *audit.Sets
@@ -46,7 +51,7 @@ func countings(cs []Counting) []audit.Counting {
 		for _, s := range c.Loosening {
 			l = append(l, audit.Loosening{At: s.At, Values: s.Values, Unless: s.Unless})
 		}
-		out[i] = audit.Counting{Configs: c.Configs, Exclusions: c.Exclusions, Loosening: l, Directive: c.Directive, Forms: c.Forms, FoldKeys: c.FoldKeys, Sets: c.sets}
+		out[i] = audit.Counting{Configs: c.Configs, Exclusions: c.Exclusions, Loosening: l, Directive: c.Directive, Forms: c.Forms, FoldKeys: c.FoldKeys, Sets: c.sets, Ignores: c.Ignores}
 	}
 	return out
 }
@@ -121,6 +126,12 @@ func countedOf(r *Reader, m *ordered.Map) error {
 		}
 		r.Directive = word
 	}
+	return countedListsOf(r, c)
+}
+
+// countedListsOf reads the lists of counted c into r: directives, exclusions
+// and ignore_files.
+func countedListsOf(r *Reader, c *ordered.Map) error {
 	if _, has := c.Get("directives"); has {
 		forms, err := formsOf(c.List("directives"))
 		if err != nil {
@@ -135,7 +146,21 @@ func countedOf(r *Reader, m *ordered.Map) error {
 		}
 		r.Exclusions = paths
 	}
-	return nil
+	if _, has := c.Get("ignore_files"); has {
+		names, err := ignoreFilesOf(c.List("ignore_files"))
+		if err != nil {
+			return err
+		}
+		r.Ignores = names
+	}
+	if _, has := c.Get("ignore_flags"); has {
+		flags, err := ignoreFlagsOf(c.List("ignore_flags"))
+		if err != nil {
+			return err
+		}
+		r.IgnoreFlags = flags
+	}
+	return patternListsOf(r, c)
 }
 
 // countedKeys refuses a counted that counts nothing, and a key it does not hold.
@@ -143,15 +168,15 @@ func countedKeys(c *ordered.Map) error {
 	counts := false
 	for _, k := range c.Keys() {
 		switch k {
-		case "exclusions", "loosening", "directive", "directives":
+		case "exclusions", "loosening", "directive", "directives", "ignore_files", "ignore_flags", "ignore_patterns", "nested_patterns":
 			counts = true
 		case "fold_keys":
 		default:
-			return fmt.Errorf("counted has the key %q, and holds only exclusions, loosening, directive, directives and fold_keys", k)
+			return fmt.Errorf("counted has the key %q, and holds only exclusions, loosening, directive, directives, ignore_files, ignore_flags, ignore_patterns, nested_patterns and fold_keys", k)
 		}
 	}
 	if !counts {
-		return errors.New("counted holds none of exclusions, loosening, directive and directives, so it counts nothing")
+		return errors.New("counted holds none of exclusions, loosening, directive, directives, ignore_files, ignore_flags, ignore_patterns and nested_patterns, so it counts nothing")
 	}
 	return nil
 }

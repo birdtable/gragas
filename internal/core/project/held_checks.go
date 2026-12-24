@@ -106,6 +106,7 @@ func ParseHeldChecks(file string, data []byte) (model.HeldChecks, error) {
 		case kind != wiredHook:
 			c.str(what, "wired.name", h.Wired.Name)
 		}
+		c.recorded(what, h, members, i)
 	}
 	for _, f := range out.CheckFolders {
 		c.str("check_folders", "folder", f)
@@ -137,6 +138,8 @@ type Seat struct {
 	// ByTool is a rule a tool already holds by a binding gragas reads, or
 	// gragas itself by the tier contract, where that is in play.
 	ByTool bool
+	// Recorded is a rule that a recorded run of the project's own command shows.
+	Recorded bool
 }
 
 // HeldFault is a check that holds nothing, and why.

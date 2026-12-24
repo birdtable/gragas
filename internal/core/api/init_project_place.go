@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -33,12 +34,15 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 			return nil, model.Plan{}, err
 		}
 	}
-	files, err := placesOf(o.tree, got, f.Parts)
+	files, err := placesOf(o.tree, got, f.Parts, placedProject{root: o.root})
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
 	lock := heldLock(o.tree, o.root)
 	locked := lock.Tools
+	if files, err = o.fill(ctx, files, book, f.pin().Places); err != nil {
+		return nil, model.Plan{}, err
+	}
 	if files, err = o.into(ctx, files, locked); err != nil {
 		return nil, model.Plan{}, err
 	}
@@ -56,6 +60,13 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, engineLines(got.held, f.Engine, o.say)...)
 	pl.Inputs = slices.Concat(own, inputs)
 	pl.Sections = append(pl.Sections, summarySection(f, book))
+	if len(book.Vocabulary.Places) > 0 {
+		places, err := placesSection(book, nil, f.pin().Places, nil, o.say)
+		if err != nil {
+			return nil, model.Plan{}, &apply.RefusedError{Reason: saidSentence(err.Error(), o.say)}
+		}
+		pl.Sections = append(pl.Sections, places)
+	}
 	same, err := f.held(own, targets)
 	if err != nil {
 		return nil, model.Plan{}, err

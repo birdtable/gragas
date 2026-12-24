@@ -24,7 +24,7 @@ func goldenJSON(t *testing.T, name string, v any) {
 // base addresses the identity gives, so each word is said with its text and links.
 func goldenRead() *projectRead {
 	pre := func(key string) project.IndexBinding {
-		b := boundEntry("go.errors.1", key)
+		b := indexEntry("go.errors.1", key)
 		b.Layer, b.Decision = "base", "d1"
 		return b
 	}

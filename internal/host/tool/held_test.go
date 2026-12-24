@@ -131,7 +131,8 @@ func fakeChild(args []string) int {
 	case answer == string(exit.HeldArmed):
 		// The exec, as near as a test comes without the block: the tool with
 		// the argv's words, this process's environment with the fake block
-		// marked, and its stdio.
+		// marked, and its stdio. It hands on all that gragas gave it, else no
+		// test could see a variable too many.
 		res, err := proc.Run(context.Background(), proc.Cmd{Path: h.Path, Args: h.Args, Env: append(os.Environ(), fakeBlocked+"=1"),
 			Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Timeout: time.Minute, MaxOutput: 1 << 20, Drain: 10 * time.Second})
 		if err != nil {

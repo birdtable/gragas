@@ -59,6 +59,7 @@ type ReleaseReport struct {
 	Fingerprint string         `json:"fingerprint"`
 	Inputs      []ReleaseInput `json:"inputs"`
 	Files       []string       `json:"files"`
+	Names       string         `json:"names,omitempty"`
 	Written     bool           `json:"written"`
 }
 
@@ -66,7 +67,7 @@ type ReleaseReport struct {
 // it names, not yet written.
 func (p ReleasePlan) ReportOf(folder string) ReleaseReport {
 	r := ReleaseReport{Version: p.Version, Previous: p.Previous, Level: p.Level, Folder: folder,
-		Fingerprint: p.Fingerprint, Inputs: p.Inputs}
+		Fingerprint: p.Fingerprint, Inputs: p.Inputs, Names: p.Names}
 	for _, f := range p.Files {
 		r.Files = append(r.Files, f.Path)
 	}

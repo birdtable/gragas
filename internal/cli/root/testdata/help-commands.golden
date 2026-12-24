@@ -2,6 +2,8 @@
   gragas validate --json                                 as one JSON document
   gragas rule new                                        add a draft rule
   gragas rule retire <id>                                retire a rule and keep its id
+  gragas bind <id> <tool> <entry> ...                    plan the binding
+  gragas bind <id> <tool> <entry> ... --apply            write it
   gragas coverage                                        list it
   gragas coverage --json                                 as one JSON document
   gragas tools                                           list them

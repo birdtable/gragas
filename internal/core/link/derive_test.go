@@ -24,6 +24,12 @@ func offBind(b model.Binding) model.Binding {
 	return b
 }
 
+// at is b reporting at the severity s.
+func at(s model.Severity, b model.Binding) model.Binding {
+	b.Severity = s
+	return b
+}
+
 func rule(id string, st model.Status, s model.Strength, bs ...model.Binding) model.Rule {
 	r := model.Rule{ID: model.RuleID(id), Status: st, Strength: s, Bindings: bs}
 	r.Pairs = []model.Pair{{Number: 1}}
@@ -72,6 +78,14 @@ func TestDeriveSaysWhatSpec17PrintsForEachCase(t *testing.T) {
 		{"advisory, only off", rule("a.b.1", model.Active, model.May, offBind(bind(1, 0))), nil, nil, "advisory"},
 		{"enforced beside an off one", rule("a.b.1", model.Active, model.Must, offBind(bind(1, 0)), bind(2, 0)), []int{1}, nil, "enforced"},
 		{"enforced with one failing binding", rule("a.b.1", model.Active, model.Must, bind(1, 0), bind(2, 0)), []int{1}, []int{0}, "enforced, unproven"},
+		{"planned, warns", rule("a.b.1", model.Active, model.Must, at(model.SeverityWarning, bind(1, 0))), []int{0}, nil, "planned, warns"},
+		{"planned, warns: info", rule("a.b.1", model.Active, model.Must, at(model.SeverityInfo, bind(1, 0))), []int{0}, nil, "planned, warns"},
+		{"reviewed, warns", rule("a.b.1", model.Active, model.Must, at(model.SeverityWarning, bind(1, 0)), bind(6, 1)), []int{0}, nil, "reviewed, warns"},
+		{"enforced beside a warning", rule("a.b.1", model.Active, model.Must, at(model.SeverityWarning, bind(1, 0)), at(model.SeverityError, bind(2, 0))), []int{0, 1}, nil, "enforced"},
+		{"a warning unproven does not warn", rule("a.b.1", model.Active, model.Must, at(model.SeverityWarning, bind(1, 0))), nil, nil, "planned, unproven"},
+		{"a warning holds a trial", rule("a.b.1", model.Trial, model.Must, at(model.SeverityWarning, bind(1, 0))), []int{0}, nil, "enforced, trial"},
+		{"a warning holds a should", rule("a.b.1", model.Active, model.Should, at(model.SeverityWarning, bind(1, 0))), []int{0}, nil, "enforced"},
+		{"a warning holds a may", rule("a.b.1", model.Active, model.May, at(model.SeverityInfo, bind(1, 0))), []int{0}, nil, "enforced"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

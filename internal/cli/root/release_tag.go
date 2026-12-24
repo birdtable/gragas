@@ -35,7 +35,7 @@ func (k kitSession) ReleaseTag(ctx context.Context, cmd kit.Cmd, folder string) 
 	if !ok {
 		return code
 	}
-	plan, err := coreapi.PlanReleaseTag(ctx, world, coreapi.TagAsk{Root: root, Folder: folder, Say: s.releases(false, "").Say})
+	plan, err := coreapi.PlanReleaseTag(ctx, world, coreapi.TagAsk{Root: root, Folder: folder, Say: s.releases(false, "").Say, NamesFile: s.p.Config.NamesFile})
 	if err != nil {
 		return s.tagFailed(err)
 	}
@@ -82,13 +82,16 @@ func (s *session) tagWorld() (world port.Ports, code int, ok bool) {
 // tagBlocks is the tag as a person reads it before it is made: its name,
 // the commit it is on and the message it states.
 func tagBlocks(plan coreapi.TagPlan) []model.Block {
+	tree := []string{fmt.Sprintf("the tree of %s, %s", plan.Named, model.Plural(plan.Files, "file"))}
+	if plan.Names != "" {
+		tree = append(tree, plan.Names)
+	}
 	return []model.Block{
 		model.Heading{Text: "tag"}, model.List{Items: []string{plan.Tag + ", annotated, in " + string(plan.Root)}},
-		model.Heading{Text: "commit"}, model.List{Items: []string{
-			fmt.Sprintf("the tree of %s, %s", plan.Named, model.Plural(plan.Files, "file")),
+		model.Heading{Text: "commit"}, model.List{Items: append(tree,
 			"its parent the commit HEAD names, or none when there is no commit",
 			"no branch, work tree or HEAD moves, no hook runs, nothing is pushed",
-		}},
+		)},
 		model.Heading{Text: "message"}, model.List{Items: []string{
 			"release " + plan.Rulebook + " " + plan.Version,
 			"fingerprint: " + plan.Fingerprint,

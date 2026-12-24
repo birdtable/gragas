@@ -94,8 +94,8 @@ func TestTheGuideListAndIncludeFiles(t *testing.T) {
 		"FROM documents d JOIN sources": table("document_id source_id title attribution", "g;s;Guide;"),
 		"FROM document_sections":        table("document_id heading body", "g;Errors;Prose."),
 		"FROM rule_sources":             table("source_id rule_id location", "s;a.1;errors"),
-		"FROM rules r JOIN rule_standing": table("rule_id statement strength replaced_by_rule_id standing is_trial is_blocked is_unproven",
-			"a.1;One.;MUST;;enforced;false;false;false"),
+		"FROM rules r JOIN rule_standing": table("rule_id statement strength replaced_by_rule_id standing is_trial is_blocked is_unproven is_warns",
+			"a.1;One.;MUST;;enforced;false;false;false;false"),
 		"FROM tags":            table("tag_id dimension_id", "go;"+model.PartDimension, "sql;"+model.PartDimension, "style;topic"),
 		"FROM document_tags t": table("tag_id document_id title", "go;g;Guide"),
 	}}

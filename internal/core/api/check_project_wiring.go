@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -9,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/pathglob"
 )
@@ -23,16 +25,26 @@ import (
 // is a wiring-missing finding whose fix is the line to paste. When none holds
 // it and one could not be read, whether it is there is not known: a row says
 // why, and there is no finding. A table with no row for a line reads none.
-func wiringChecks(repo fs.FS, folder string, t TierTable, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
-	lines, err := ownLines(ProjectWiringAsk{Line: plainWords}, false)
+//
+// That is the hook lines'. The CI line is read as a step a workflow runs and
+// is held to the merge base besides (ciLine): one that was run there and is not
+// now fails, whatever the reason, and so does one found nowhere while a CI file
+// git tracks could not be read.
+func wiringChecks(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
+	lines, err := ownLines(ProjectWiringAsk{Line: plainWords}, nil)
 	if err != nil {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the wiring was not checked: " + err.Error()})
 		return out
 	}
 	for _, wl := range lines {
 		key, what := wiredAs(wl)
-		if places := t.table.Wired[key]; len(places) > 0 && !wl.Optional {
-			out = wiringLine(repo, folder, places, soughtLine{wl, what, mask}, out)
+		if places := in.ask.Tiers.table.Wired[key]; len(places) > 0 && !wl.Optional {
+			sought := soughtLine{wl, what, mask, places}
+			if wl.Kind == model.WiringCI {
+				out = ciLine(ctx, in, sought, out)
+				continue
+			}
+			out = wiringLine(in, sought, out)
 		}
 	}
 	return out
@@ -55,23 +67,32 @@ func wiredAs(wl model.WiringLine) (key, what string) {
 	}
 }
 
-// soughtLine is one wiring line a check looks for, the name its rows call it by
-// and the names mask.
-type soughtLine struct {
-	line model.WiringLine
-	what string
-	mask func(string) string
+// wiredProject is the project whose files are looked in.
+type wiredProject struct {
+	l    project.Loaded
+	ask  ProjectAsk
+	repo fs.FS
 }
 
-// wiringLine looks for wl in the files places name and adds what it saw.
-func wiringLine(repo fs.FS, folder string, places []string, sought soughtLine, out model.ProjectCheck) model.ProjectCheck {
+// soughtLine is one wiring line a check looks for, the name its rows call it
+// by, the names mask and the places it is looked for in.
+type soughtLine struct {
+	line   model.WiringLine
+	what   string
+	mask   func(string) string
+	places []string
+}
+
+// wiringLine looks for a hook's line in the files its places name and adds
+// what it saw.
+func wiringLine(in wiredProject, sought soughtLine, out model.ProjectCheck) model.ProjectCheck {
 	wl, what, mask := sought.line, sought.what, sought.mask
-	files, unread := wiredFiles(repo, folder, places)
+	files, unread := wiredFiles(in.repo, in.l.Folder, sought.places)
 	var read []string
 	for _, file := range files {
-		text, err := readCapped(repo, file)
+		text, err := readCapped(in.repo, file)
 		switch {
-		case errors.Is(err, fs.ErrNotExist) || err != nil && underAFile(repo, file):
+		case errors.Is(err, fs.ErrNotExist) || err != nil && underAFile(in.repo, file):
 		case errors.Is(err, errPastCap):
 			unread = append(unread, file+" is larger than the read cap")
 		case err != nil:
@@ -85,7 +106,7 @@ func wiringLine(repo fs.FS, folder string, places []string, sought soughtLine, o
 	}
 	if len(unread) > 0 {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{
-			Msg: "whether the line of " + what + " is there is not known: " + strings.Join(unread, "; ")})
+			Msg: "whether the line of " + what + " is there is not known: " + mask(strings.Join(unread, "; "))})
 		return out
 	}
 	first, msg := "", "no file it is looked for in is there"
@@ -93,9 +114,12 @@ func wiringLine(repo fs.FS, folder string, places []string, sought soughtLine, o
 		first, msg = read[0], "not in "+strings.Join(read, ", ")
 	}
 	out.Wiring = append(out.Wiring, model.WiringSeen{Line: wl.Text, File: first})
-	out.Findings = append(out.Findings, gateFinding(model.GateWiringMissing, what, first, 0,
+	f := gateFinding(model.GateWiringMissing, what, first, 0,
 		"the line "+strconv.Quote(shownWiring(mask, wl.Text))+" is missing: "+msg,
-		"add to "+wl.Where+": "+shownWiring(mask, wl.Text)))
+		"add to "+wl.Where+": "+shownWiring(mask, wl.Text))
+	// a hook is each person's own and CI holds, so a missing hook line is printed
+	f.Advisory = true
+	out.Findings = append(out.Findings, f)
 	return out
 }
 

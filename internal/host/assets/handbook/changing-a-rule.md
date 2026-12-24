@@ -44,4 +44,4 @@ It ends findings, with exit code 1, when it finds that or anything else it count
 
 No run of the check flags a review date that has passed, and the trial window is counted in releases, not in days.
 
-A project's waivers, baselines and written exceptions also run out by date. The check there lists them but still ends done, unless `gragas check --fail-on` names their kinds.
+A project's waivers, baselines and written exceptions also run out by date. The check there ends findings on a waiver or a written exception past its day, and on a baseline past its zero-by.

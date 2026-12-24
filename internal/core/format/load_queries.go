@@ -13,6 +13,6 @@ func LoadQueries() map[string]string {
 		"extends": extendsQuery, "imports": importsQuery, "takes": takesQuery,
 		"testedTools": testedToolsQuery, "testedPlugins": testedPluginsQuery, "testedAdapters": testedAdaptersQuery,
 		"handPresetTool": handPresetToolQuery, "toolParts": toolPartsQuery, "signs": signsQuery,
-		"dimensions": dimensionsQuery, "values": valuesQuery, "implies": impliesQuery, "ruleFile": ruleFileQuery,
+		"dimensions": dimensionsQuery, "values": valuesQuery, "implies": impliesQuery, "ruleFile": ruleFileQuery, "places": placesQuery,
 	}
 }

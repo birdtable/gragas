@@ -52,6 +52,7 @@ func checksBaseChecks(ctx context.Context, l project.Loaded, rules baseRules, as
 	if l.Records.Checks != nil {
 		now = l.Records.Checks.Checks
 	}
+	out = recordedBaseChecks(l, base.Checks, now, rules, ask, out)
 	seen := map[string]bool{}
 	for _, was := range base.Checks {
 		of := func(c model.HeldCheck) bool { return c.Rule == was.Rule }
@@ -71,9 +72,9 @@ func checksBaseChecks(ctx context.Context, l project.Loaded, rules baseRules, as
 			}
 			continue
 		}
-		out.Findings = append(out.Findings, gateFinding(model.GateProjectCheckMissing, show(was.Rule), file, 0,
+		out.Findings = append(out.Findings, ruleFinding(was.Rule, gateFinding(model.GateProjectCheckMissing, show(was.Rule), file, 0,
 			show(was.Rule)+" had "+strconv.Itoa(had)+" of the project's own checks at the merge base and has "+strconv.Itoa(has),
-			"write the check back in "+file))
+			"write the check back in "+file+withoutTheRun(base.Checks, was.Rule, ask.Files.Checks))))
 	}
 	return out
 }

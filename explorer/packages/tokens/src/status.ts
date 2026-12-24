@@ -30,6 +30,7 @@ export const marks = [
   { mark: "trial", symbol: "^" },
   { mark: "blocked", symbol: "!" },
   { mark: "unproven", symbol: "*" },
+  { mark: "warns", symbol: "%" },
 ] as const;
 
 /** 17.4: a project's view of an entry; its colour is the token of its own name. */

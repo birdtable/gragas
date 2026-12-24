@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -139,6 +140,7 @@ func (f ProjectInit) keeping(pin model.Pin) (ProjectInit, error) {
 		{contentHashFlag, f.ContentHash == pin.ContentHash},
 		{"--parts", sameWords(f.Parts, pin.Parts())},
 		{"--kinds", sameWords(f.Kinds, pin.Kinds())},
+		{"--places", f.Places == nil || samePlaces(f, pin)},
 	} {
 		if !a.same {
 			other = append(other, a.flag)
@@ -153,6 +155,16 @@ func (f ProjectInit) keeping(pin model.Pin) (ProjectInit, error) {
 	}
 	f.kept = true
 	return f, nil
+}
+
+// samePlaces reports whether the places f names are those pin holds: the two
+// render as one pin.
+func samePlaces(f ProjectInit, pin model.Pin) bool {
+	named := pin
+	named.Places = f.Places
+	a, errA := project.RenderPin(named)
+	b, errB := project.RenderPin(pin)
+	return errA == nil && errB == nil && bytes.Equal(a, b)
 }
 
 // sameWords reports whether a and b hold the same words, in any order.

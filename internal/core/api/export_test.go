@@ -284,3 +284,8 @@ func AsWritten(name string, data []byte) []byte { return asWritten(name, data) }
 func OwnFiles(p port.Ports, l project.Loaded, q model.QueryAsk, files []string) (own, notes []string, err error) {
 	return ownFiles(p, l, q, files, nil)
 }
+
+// FollowIn is followIn.
+func FollowIn(tree port.Tree, root model.Root) func(string) (string, error) {
+	return followIn(tree, root)
+}

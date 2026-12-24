@@ -37,7 +37,8 @@
 # directives are a tool's ignore comments in other files, each counted by its
 # kind wherever its words stand in the text after one of after (line is the
 # start of a line, any is anything), in a file whose name matches files. A
-# row of the kind count-only holds them alone: no config of its tool is read.
+# row of the kind count-only only counts: its tool's config is not judged by
+# it, and files are read for their counted keys alone.
 # fold_keys says the tool reads a config's keys without their case: each step
 # of a path then matches a key in any case, and two keys of one mapping that
 # differ only in case are a loosening row. The row holds them
@@ -60,7 +61,9 @@ readers:
   # file the tool would; one it cannot parse as the tool does is not checked.
   - tool: golangci-lint
     files: [.golangci.json, .golangci.toml, .golangci.yaml, .golangci.yml, .golangci.properties, .golangci.props, .golangci.prop, .golangci.hcl, .golangci.tfvars, .golangci.dotenv, .golangci.env, .golangci.ini]
-    kind: entries
+    # golangci-lint's plugin names and judges its config; the row only
+    # counts, in these files.
+    kind: count-only
     # golangci-lint's exclusion lists and its //nolint, as read from
     # golangci-lint 2.15.0's own source. linters.exclusions
     # rules and paths and formatters.exclusions paths each drop what an item
@@ -117,6 +120,10 @@ readers:
         - at: [issues, new-from-patch]
           unless: ""
       directive: nolint
+    # golangci-lint 2.15.0 takes names only after "nolint:", in any case:
+    # https://github.com/golangci/golangci-lint/blob/v2.15.0/pkg/result/processors/nolint_filter.go
+    comment_lists:
+      nolint: colon
     # Which linters golangci-lint 2.15.0 runs: the set linters.default names
     # (standard when absent), with linters.enable added and linters.disable
     # taken out, by exact name. A linter that ran at the merge base and does
@@ -150,9 +157,10 @@ readers:
   # tsc reads tsconfig.json, the one file its plugin reads (it runs tsc
   # --showConfig on it). A tsconfig that extends another file is not checked,
   # never passed: the plugin places only the one file and refuses the rest.
+  # tsc's and gitleaks' config is named and judged by their plugins, so
+  # their rows only count.
   - tool: tsc
-    files: [tsconfig.json]
-    kind: entries
+    kind: count-only
     # TypeScript 6.0.3, src/compiler/scanner.ts: @ts-ignore and
     # @ts-expect-error after // or ///, or on the last line of a block
     # comment. parser.ts takes @ts-nocheck as a // pragma of the file's first
@@ -212,13 +220,18 @@ readers:
           words: ["eslint "]
           after: ["/*"]
           files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro"]
+    # https://eslint.org/docs/latest/use/configure/rules
+    comment_lists:
+      eslint-disable: space
+      eslint rule: settings
   # go vet takes no config file, so nothing of a project is read for it.
   - tool: go
     kind: no-config
   # ast-grep 0.51.0 finds sgconfig.yml, else sgconfig.yaml, and reads every
   # .yml and .yaml file below each of its ruleDirs, passing over hidden ones
-  # and links and honoring ignore files. The entries do not read a file's
-  # ast-grep-ignore comments: they are only counted.
+  # and links. What an ignore file outside a rule folder names is loaded all
+  # the same. The entries do not read a file's ast-grep-ignore comments: they
+  # are only counted.
   - tool: ast-grep
     files: [sgconfig.yml, sgconfig.yaml]
     kind: entries
@@ -237,6 +250,15 @@ readers:
           after: ["//", "/*", "#", "<!--"]
           between: non-letters
           files: ["*.js", "*.jsx", "*.mjs", "*.cjs", "*.ts", "*.tsx", "*.mts", "*.cts", "*.vue", "*.svelte", "*.astro", "*.go", "*.html", "*.htm", "*.css", "*.sh", "*.bash", "*.yml", "*.yaml"]
+      # ast-grep leaves out what these match, in any folder:
+      # https://ast-grep.github.io/reference/cli/scan.html. Not read: --globs,
+      # git's own exclude files. Each file is asked apart, so what a nested "!"
+      # line takes back is asked for too, once more than needed.
+      nested_patterns: [.gitignore, .ignore]
+    # Without the colon every rule is silenced:
+    # https://ast-grep.github.io/guide/project/severity.html
+    comment_lists:
+      ast-grep-ignore: colon
   # Conftest reads its config through viper, as a file named conftest with any
   # of viper's extensions in the folder it runs in, and only conftest.toml is
   # read here: with any other there, its rules are not checked, since viper
@@ -251,8 +273,7 @@ readers:
     project: true
     target: config
   - tool: gitleaks
-    files: [.gitleaks.toml]
-    kind: toml-keys
+    kind: count-only
     # gitleaks 8.30.1, detect/detect.go: a finding whose line holds the words
     # is skipped, in any file. A form that reads any file passes over a file
     # with a NUL byte, which is binary.
@@ -263,6 +284,38 @@ readers:
           words: ["gitleaks\x3aallow"]
           after: [any]
           files: ["*"]
+      # gitleaks 8.30.1, cmd/root.go: .gitleaksignore is read at the folder it
+      # runs in and at the source it scans; detect/detect.go: each line but a
+      # blank one and a # comment is the fingerprint of a finding to pass over.
+      ignore_files: [.gitleaksignore]
+      # gitleaks 8.30.1, cmd/root.go: each of these, in either form, has it
+      # read another list of findings to pass over.
+      # Not read: included task files, scripts a hook calls, `args:` of a
+      # pre-commit config, an action's env, untracked hooks.
+      # Limits: a waiver at lefthook.yml also clears a later ignore line for a
+      # secret in lefthook.yml; a folder's waiver covers files added there
+      # later.
+      ignore_flags: [--gitleaks-ignore-path, --baseline-path, -i, -b]
+    comment_lists: {".gitleaksignore": fingerprint}
+  # Ignore files of patterns, each written as git writes .gitignore. Lychee's
+  # .lycheeignore holds expressions over links, so it is not read here.
+  # https://prettier.io/docs/ignore: both, in the folder it runs in.
+  - tool: prettier
+    kind: count-only
+    counted:
+      ignore_patterns: [.prettierignore, .gitignore]
+      ignore_flags: [--ignore-path]
+  # https://stylelint.io/user-guide/ignore-code: in the folder it runs in.
+  - tool: stylelint
+    kind: count-only
+    counted:
+      ignore_patterns: [.stylelintignore]
+      ignore_flags: [--ignore-path, -i, --ignore-pattern]
+  # https://html-validate.org/usage/: the file of a folder and of those above.
+  - tool: html-validate
+    kind: count-only
+    counted:
+      nested_patterns: [.htmlvalidateignore]
   - tool: task
     files: [Taskfile.yml, taskfile.yml, Taskfile.yaml, taskfile.yaml, Taskfile.dist.yml, taskfile.dist.yml, Taskfile.dist.yaml, taskfile.dist.yaml]
     kind: task-names

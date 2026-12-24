@@ -100,6 +100,16 @@ func (h NoHistory) LinkTexts(context.Context, model.Root, string) (map[string]st
 	return nil, h.fail()
 }
 
+// Excluded answers the error of the history.
+func (h NoHistory) Excluded(context.Context, model.Root, string, []byte, bool) ([]string, error) {
+	return nil, h.fail()
+}
+
+// HeadTree answers the error of the history.
+func (h NoHistory) HeadTree(context.Context, model.Root) (model.HeadTree, error) {
+	return model.HeadTree{}, h.fail()
+}
+
 // Tags answers the error of the history.
 func (h NoHistory) Tags(context.Context, model.Root) ([]model.Tag, error) { return nil, h.fail() }
 

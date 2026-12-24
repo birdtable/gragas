@@ -23,6 +23,12 @@
       "torn": "TestACrashCutsAnAppendAtEveryByte"
     },
     {
+      "command": "bind",
+      "covers": ["bind"],
+      "outside": "bind --apply writes the rule's line and the history line through the journalled path the rule verbs write by, but it first asks the tool's approved plugin for the entry, which no workload seeds yet",
+      "exit": "when a workload seeds a rulebook with an approved plugin"
+    },
+    {
       "command": "contract",
       "covers": ["contract fixture"],
       "outside": "contract fixture --apply writes the fixture's documents under the folder lock with no journal record",

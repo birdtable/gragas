@@ -123,7 +123,25 @@ type GateFinding struct {
 	Kind GateKind `json:"kind"`
 	Rule RuleID   `json:"rule,omitempty"`
 	Finding
+	// Advisory says this one finding of a kind that fails a project's check
+	// is only printed: its rule is no must rule in force, or what it says is
+	// missing is not what holds the project.
+	Advisory bool `json:"-"`
 }
+
+// failingKinds are the kinds of a project's check that end it on findings;
+// every other kind of ProjectKinds it lists and ends done on (S40). A test
+// names each kind's side, so a new kind cannot pass in silence.
+func failingKinds() []GateKind {
+	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles,
+		GateWithdrawn, GateExpiredWaiver, GateOrphanedWaiver, GateWaiverSuppression, GateUpgradeOwed,
+		GateInstalledFileDiffers, GateBaselinePastZeroBy, GateBaselineGrown, GateProjectCheckMissing,
+		GateRenderingEdited, GateRenderingMissing, GateWiringMissing, GatePlacedOutOfDate, GateNotJudged,
+		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened}
+}
+
+// Fails says whether f ends a project's check on findings.
+func (f GateFinding) Fails() bool { return !f.Advisory && slices.Contains(failingKinds(), f.Kind) }
 
 // Unavailable is a value the gate does not give, null with the reason
 // (cli.output.9).
@@ -152,6 +170,9 @@ type RulebookCheck struct {
 	// Presets is how many committed preset files the link compared with what
 	// the book generates; 0 is a book that generates none, said so.
 	Presets int
+	// NoPresetsKept says the rulebook keeps no generated preset in its tree,
+	// so Presets counts no comparison.
+	NoPresetsKept bool
 	// Gate is the gate's findings, in the order of GateKinds.
 	Gate []GateFinding
 	// Proof is the proof findings of the rulebook's proof grid, ordered by
@@ -162,18 +183,18 @@ type RulebookCheck struct {
 }
 
 // Word is how check ends in a rulebook: findings when validate, the gate or
-// the proof grid found one, otherwise done. A notice never changes it (S40),
-// and nor does a finding of an exported file.
+// the proof grid found one, otherwise done. A notice never changes it, and nor
+// does a stale export, which is listed (S40).
 func (c RulebookCheck) Word() Word {
-	if slices.ContainsFunc(c.Gate, func(f GateFinding) bool { return !f.Kind.Rendering() && f.Kind != GateCitedRuleMissing }) || len(c.Proof) > 0 {
+	if slices.ContainsFunc(c.Gate, func(f GateFinding) bool { return f.Kind != GateRenderingStale }) || len(c.Proof) > 0 {
 		return Findings
 	}
 	return c.Validation.Word()
 }
 
 // The kinds of a finding of the project check: a closed set,
-// declared once here and listed by ProjectKinds, which check's --fail-on and
-// the tests read. They are the kinds of GateFinding that CheckProject sets;
+// declared once here and listed by ProjectKinds, which the lists of what
+// fails a check and the tests read. They are the kinds of GateFinding that CheckProject sets;
 // the rulebook's gate keeps GateKinds.
 const (
 	// GateToolConfig is a tool's config that holds a rule's binding weaker than
@@ -255,7 +276,7 @@ const (
 	GateWiringMissing GateKind = "wiring-missing"
 	// GatePlacedOutOfDate is a placed file that is as the lock holds it, where
 	// the lock's release with the project's own settings would now write
-	// another. --fail-on installed-file-differs takes it in.
+	// another.
 	GatePlacedOutOfDate GateKind = "placed-file-out-of-date"
 	// GateNotJudged is a setting of a tool's config that differs from the
 	// rulebook's where no direction is known, or that was not read whole.
@@ -263,14 +284,20 @@ const (
 	// GateCitedRuleMissing is a rule id a Markdown file cites that no rule
 	// has. A made-up concern is not seen, nor an id outside a code span.
 	GateCitedRuleMissing GateKind = "cited-rule-missing"
+	// GateRecordedRunRefused is a recorded run that does not show its command
+	// ran on HEAD's tree and passed, or a row of the checks file that asks for
+	// what no run can be held to.
+	GateRecordedRunRefused GateKind = "recorded-run-refused"
+	// GateRecordedRunFault is a recorded run that shows the fault its rule is
+	// about.
+	GateRecordedRunFault GateKind = "recorded-run-fault"
+	// GateRecordedRunMissing is a must rule the project asks a recorded run
+	// for and no run shows, from the run point the rule is held from.
+	GateRecordedRunMissing GateKind = "recorded-run-missing"
+	// GateRecordedAskWeakened is a row of the checks file that asks less of
+	// its recorded run than it does at the merge base.
+	GateRecordedAskWeakened GateKind = "recorded-ask-weakened"
 )
-
-// Rendering is whether k is a kind of an exported file: check says one in a
-// rulebook as in a project, and it ends neither on findings unless --fail-on
-// names it.
-func (k GateKind) Rendering() bool {
-	return k == GateRenderingStale || k == GateRenderingEdited || k == GateRenderingMissing
-}
 
 // ProjectKinds are the kinds of the project check, in the order a listing
 // groups them.
@@ -280,7 +307,8 @@ func ProjectKinds() []GateKind {
 		GateArchived, GateUpgradeOwed, GateInstalledFileDiffers, GateUntestedVersion,
 		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord, GateProjectCheckMissing,
 		GateRenderingStale, GateRenderingEdited, GateRenderingMissing, GateWiringMissing,
-		GatePlacedOutOfDate, GateNotJudged, GateCitedRuleMissing}
+		GatePlacedOutOfDate, GateNotJudged, GateCitedRuleMissing,
+		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -403,6 +431,9 @@ type ProjectCheck struct {
 	// ProjectChecks are the entries of the project's checks file, nil when it
 	// has none.
 	ProjectChecks []HeldRow `json:"project_checks,omitzero"`
+	// Recorded are the rules held to the project's recorded runs, nil when the
+	// rulebook has none a run shows.
+	Recorded []RecordedRow `json:"-"`
 	// FileSets are the file sets the check judged, nil when there is none.
 	FileSets []FileSetRow `json:"file_sets,omitempty"`
 	// Unmatched are the exceptions of a tool's config that are weaker than the
@@ -415,6 +446,9 @@ type ProjectCheck struct {
 	// which the check read no manifest or config set of. The document names
 	// each in a row of NotChecked; this is what the closing line counts.
 	Nested []string `json:"-"`
+	// Unread are the must rules a check could not judge for want of an
+	// installed build, which the closing line counts.
+	Unread []RuleID `json:"-"`
 }
 
 // OwnWord is how an entry of a project's own settings stands to the release's.
@@ -463,30 +497,28 @@ func (p ProjectCheck) Unjudged() []NotChecked {
 	return out
 }
 
-// Word is how check ends in a project, before --fail-on: not ready when a
-// tool with bindings was not checked, whatever else was found, otherwise
-// done. A finding ends the run only when the kind is named by --fail-on, so
-// the caller decides findings (FailOn).
+// Word is how check ends in a project: not ready when a tool with bindings
+// was not checked, whatever else was found; findings when one of them fails it
+// (GateFinding.Fails); otherwise done.
 func (p ProjectCheck) Word() Word {
-	if len(p.Unjudged()) > 0 {
+	switch {
+	case len(p.Unjudged()) > 0:
 		return NotReady
+	case slices.ContainsFunc(p.Findings, GateFinding.Fails):
+		return Findings
 	}
 	return Done
 }
 
-// FailOn is whether a finding of one of the kinds listed is in the check.
-func (c RulebookCheck) FailOn(kinds []GateKind) bool {
-	return slices.ContainsFunc(c.Gate, func(f GateFinding) bool { return slices.Contains(kinds, f.Kind) })
-}
-
-// FailOn is whether a finding of one of the kinds listed is in the check. A
-// placed file out of date was an installed file that differs, so that kind
-// still takes it in.
-func (p ProjectCheck) FailOn(kinds []GateKind) bool {
+// NotJudged is how much the check did not judge, the last line's own number:
+// each setting that differs in no known direction, and each must rule a
+// missing build left unread.
+func (p ProjectCheck) NotJudged() int {
+	n := len(p.Unread)
 	for _, f := range p.Findings {
-		if slices.Contains(kinds, f.Kind) || f.Kind == GatePlacedOutOfDate && slices.Contains(kinds, GateInstalledFileDiffers) {
-			return true
+		if f.Kind == GateNotJudged {
+			n++
 		}
 	}
-	return false
+	return n
 }

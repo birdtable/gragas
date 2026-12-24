@@ -47,6 +47,8 @@ type ReleaseAsk struct {
 	Previous string
 	// Inputs are what the owner built for the release.
 	Inputs OwnerInputs
+	// NamesFile is the names list the release may hold no name of, "" for none.
+	NamesFile string
 }
 
 // ReleasePlan is a release as a yes would publish it.
@@ -82,6 +84,8 @@ type ReleasePlan struct {
 	LeftOut int
 	// Inputs are the owner's inputs, each with its digest.
 	Inputs []ReleaseInput
+	// Names is what the names list was asked of, "" where none is set.
+	Names string
 	// Files are the files of the release folder, sorted by path.
 	Files []model.File
 	// Fingerprint is go-files' treesum of the folder Files make: the
@@ -97,7 +101,9 @@ type ReleasePlan struct {
 // blocked entry, an entry conflict a decision settles (the bundle does not say
 // which rule won), what the bundle's checker code is refused over, a version
 // that cannot be the bump's, and a declared version that is neither the
-// previous release's nor this one's. A refused release has no files and no
+// previous release's nor this one's. A name on the names list, in the rulebook or
+// in a file the release would write, is an error that refuses it, and a list that
+// is set and cannot be read or holds no name is one that is not ready. A refused release has no files and no
 // fingerprint. Told: a binding that ships unproven, a bump larger than
 // expected, and a tested-set version no proof column holds.
 func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan, error) {
@@ -115,7 +121,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	if before, err = releasedBefore(ctx, p, ask); err != nil {
 		return ReleasePlan{}, err
 	}
-	rep, err := LoadBook(ctx, p, ask.Root)
+	rep, err := bookToRelease(ctx, p, ask)
 	if err != nil {
 		return ReleasePlan{}, err
 	}
@@ -187,6 +193,9 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	}
 	f := folderAsk{ask: ask, dir: rep.Dir, maps: got.Maps, before: before.changelog}
 	if plan.Files, plan.Inputs, err = folderFiles(ctx, p, plan, f); err != nil {
+		return ReleasePlan{}, err
+	}
+	if plan.Names, err = holdsNoName(rep, plan.Files); err != nil {
 		return ReleasePlan{}, err
 	}
 	if plan.Fingerprint, err = fingerprintOf(ctx, p, plan.Files); err != nil {

@@ -143,3 +143,43 @@ func joinShipped(entries []Entry, options [][]map[string]any, byTarget bool) {
 		}
 	}
 }
+
+// Joined is b with the options of behind, the bindings that hold its entry,
+// joined into it as a preset sets them; b itself where they do not join.
+func Joined(b model.Binding, behind []model.Binding) model.Binding {
+	if b.Severity == model.SeverityOff {
+		return b
+	}
+	var options []map[string]any
+	for _, o := range behind {
+		options = append(options, takingOptions(o)...)
+	}
+	if joined, clash := JoinOptions(options...); clash == "" && len(joined) > 0 {
+		b.Options = joined
+	}
+	return b
+}
+
+// JoinedPreset is preset with the options of each entry joined with those of
+// every other of its tool and key that the preset sets.
+func JoinedPreset(preset []model.PresetEntry, byTarget []string) []model.PresetEntry {
+	of := func(b model.Binding) [3]string {
+		if slices.Contains(byTarget, b.Tool) {
+			return [3]string{b.Tool, b.Key, string(b.Target)}
+		}
+		return [3]string{b.Tool, b.Key}
+	}
+	behind := map[[3]string][]model.Binding{}
+	for _, e := range preset {
+		if e.Excluded == nil {
+			behind[of(e.Binding)] = append(behind[of(e.Binding)], e.Binding)
+		}
+	}
+	out := slices.Clone(preset)
+	for i, e := range out {
+		if e.Excluded == nil {
+			out[i].Binding = Joined(e.Binding, behind[of(e.Binding)])
+		}
+	}
+	return out
+}

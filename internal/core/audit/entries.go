@@ -69,7 +69,7 @@ func readEntries(ctx context.Context, in Input, c config) (verdict, string, erro
 			// the last one's finding stands; where it holds and an earlier one
 			// does not, no one of them is the one that runs
 			if entryHolds(in, b, e) && slices.ContainsFunc(each[b.Key], func(x plugin.Entry) bool { return !entryHolds(in, b, x) }) {
-				in.notes.Unjudged = append(in.notes.Unjudged, settingSays(c, b, b.Key+" has entries that differ in their setting"))
+				saysUnjudged(in, c, b, b.Key+" has entries that differ in their setting", in.notes)
 			}
 		}
 		return judgeEntry(on, c, b)

@@ -253,3 +253,38 @@ func TestALinkInsideTheRepositoryIsNotFollowed(t *testing.T) {
 		t.Errorf("the control: ReadFile(real/a.yaml) = %q, %v, want the file", got, err)
 	}
 }
+
+// TestAViewOpensNoLinkToAFolder: the view's Open refuses a link to a folder,
+// to an empty one too, which its Stat follows, so a caller that must not read
+// through a link asks the open handle.
+// Risk: a bind's example, given as a link to a folder, listed and copied.
+func TestAViewOpensNoLinkToAFolder(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for _, d := range []string{"full", "empty"} {
+		if err := os.Mkdir(filepath.Join(dir, d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	testenv.Link(t, "full", filepath.Join(dir, "folder"))
+	testenv.Link(t, "empty", filepath.Join(dir, "none"))
+	src, err := hostfs.Open(dir)
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(func() { _ = src.Close() })
+	for _, name := range []string{"folder", "none"} {
+		f, err := src.Open(name)
+		if err == nil {
+			_ = f.Close()
+			t.Errorf("Open(%s) opened a folder through a link", name)
+		} else if !errors.Is(err, port.ErrOutside) {
+			t.Errorf("Open(%s) = %v, want port.ErrOutside", name, err)
+		}
+	}
+	if f, err := src.Open("full"); err != nil {
+		t.Errorf("the control: Open(full) = %v", err)
+	} else {
+		_ = f.Close()
+	}
+}

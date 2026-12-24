@@ -65,5 +65,5 @@ func workflowRun(repo fs.FS, file, command string) project.CIRun {
 	if err != nil {
 		return project.CIRun{Unread: file + " cannot be read"}
 	}
-	return project.ReadCIRun(file, data, command)
+	return project.ReadCIRun(file, data, command, ".")
 }

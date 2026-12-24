@@ -12,6 +12,25 @@ type Vocabulary struct {
 	// RuleFileDimensions are the dimensions whose tag names a rule's folder and
 	// file, in order.
 	RuleFileDimensions []string
+	// Places are what a project fills in about itself, in id order.
+	Places []Place
+}
+
+// Place is one thing a project says about itself, for the options of a
+// binding.
+type Place struct {
+	ID string
+	// Shape is what the project gives: paths, sets or words.
+	Shape string
+	// Line is what the project is asked for.
+	Line string
+	// Example is the JSON text of values a prove run fills the place with;
+	// "" for none.
+	Example string
+	// Exempts is true where the rule does not hold in the place.
+	Exempts bool
+	// One is true where the project names exactly one thing.
+	One bool
 }
 
 // Dimension is one way a tag says what a thing is.

@@ -62,7 +62,7 @@ func TestEveryProjectCommandReadsABuiltRelease(t *testing.T) {
 	dir, env := builtProject(t)
 	// check says so itself where no package name leads to an installed build.
 	ends(t, "check after init", run(t, dir, env, "check"), 0, "done", "no-build-installed")
-	ends(t, "check with no breach", run(t, dir, env, "check", "--fail-on", "tool-config"), 0, "done")
+	ends(t, "check with no breach", run(t, dir, env, "check"), 0, "done")
 	ends(t, "status", run(t, dir, env, "status"), 0, "base.errors.1")
 	// the bundle names where the parent is fetched from, so explain asks for it
 	// by name and says it is not fetched; no journey can fetch an https:// address
@@ -82,5 +82,5 @@ func TestEveryProjectCommandReadsABuiltRelease(t *testing.T) {
 		"--count", "12", "--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--apply"), 0, "done")
 
 	write(t, dir, "Taskfile.yml", noGateTaskfile)
-	ends(t, "check of the breach", run(t, dir, env, "check", "--fail-on", "tool-config"), 1, "tool-config", "base.errors.1")
+	ends(t, "check of the breach", run(t, dir, env, "check"), 1, "tool-config", "base.errors.1")
 }

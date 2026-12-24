@@ -54,8 +54,9 @@ const WaiveLine = `gragas waive <rule> --path <path> --reason "<one sentence>" -
 // outside the project and a rule no id or alias of the release names are each
 // a *WaiveRefused. A rule's strength is never asked: a waiver of a must rule
 // is recorded like any other, since it is the team's record of the exception.
-// An active waiver of the same rule, its alias resolved, and the same path,
-// not past its expiry, is Already, and nothing is added. A new waiver's id is w-<n>, n one more than
+// An active waiver stored under the rule's own id, of the same path,
+// not past its expiry, is Already, and nothing is added: one stored under an
+// alias clears no finding, so it is no reason to add none. A new waiver's id is w-<n>, n one more than
 // the highest the file holds, so an id a suppression comment still cites is
 // never given to another waiver.
 func Waive(w model.Waivers, req model.WaiveRule, rules []model.Rule, today, who string) (Waived, error) {
@@ -73,7 +74,7 @@ func Waive(w model.Waivers, req model.WaiveRule, rules []model.Rule, today, who 
 		if x.State != model.WaiverActive || x.Path != req.Path || x.Expiry < today {
 			continue
 		}
-		if r, ok := ruleNamed(rules, x.Rule); x.Rule == req.Rule || ok && r.ID == rule.ID {
+		if x.Rule == string(rule.ID) {
 			return Waived{Next: w, Waiver: x, Already: true, Bindings: rule.Bindings}, nil
 		}
 	}
@@ -81,8 +82,10 @@ func Waive(w model.Waivers, req model.WaiveRule, rules []model.Rule, today, who 
 	if err != nil {
 		return Waived{}, err
 	}
+	// the rule's own id is stored, never the word typed: a finding is cleared
+	// by id alone
 	add := model.Waiver{
-		ID: id, Rule: req.Rule, Path: req.Path, Reason: req.Reason, Kind: req.Kind, Owner: req.Owner,
+		ID: id, Rule: string(rule.ID), Path: req.Path, Reason: req.Reason, Kind: req.Kind, Owner: req.Owner,
 		Expiry: req.Expiry, Ticket: req.Ticket, Created: model.Stamp{By: who, On: today}, State: model.WaiverActive,
 	}
 	next := model.Waivers{Format: WaiversFormat, Waivers: append(slices.Clone(w.Waivers), add)}

@@ -18,6 +18,8 @@ import (
 type linkChecked struct {
 	findings []model.GateFinding
 	presets  int
+	// noneKept: the rulebook keeps no generated preset, so none was compared
+	noneKept bool
 	// unchecked are the rows of the presets a refusal left unjudged
 	unchecked []model.Unavailable
 }
@@ -36,7 +38,7 @@ func gateLink(ctx context.Context, p port.Ports, root model.Root, rep BookReport
 		if err != nil {
 			return err
 		}
-		in.Link, out.Presets = l.findings, l.presets
+		in.Link, out.Presets, out.NoPresetsKept = l.findings, l.presets, l.noneKept
 		out.Unavailable = append(out.Unavailable, l.unchecked...)
 	}
 	return nil
@@ -108,7 +110,7 @@ func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 		unchecked = append(unchecked, model.Unavailable{Name: "the preset of " + r.Tool,
 			Reason: "its plugin refused an entry, so it was not generated or compared"})
 	}
-	return linkChecked{findings: link.Findings(f), presets: n, unchecked: unchecked}, nil
+	return linkChecked{findings: link.Findings(f), presets: n, noneKept: book.Identity.NoGeneratedPresets, unchecked: unchecked}, nil
 }
 
 // allIn says whether every one of tools is in of.
@@ -152,14 +154,15 @@ func stalePresets(ctx context.Context, p port.Ports, root model.Root, rep BookRe
 	for _, f := range gen.Files {
 		made.files = append(made.files, PresetFile{Tool: f.Tool, Path: path.Join(presetsDir, f.Tool, f.File.Path), Data: f.File.Data, CopyOnce: f.CopyOnce, Mark: f.Mark})
 	}
-	r, err := comparePresets(p, root, made)
+	made.noneKept = rep.Book.Identity.NoGeneratedPresets
+	r, err := compareMade(p, root, made)
 	if err != nil {
 		return nil, 0, err
 	}
 	var out []link.StalePreset
 	for _, f := range r.Files {
-		if f.State == PresetDiffers {
-			out = append(out, link.StalePreset{Tool: f.Tool, Path: f.Path, First: r.firsts[f.Path](rep.names.Mask)})
+		if f.State == PresetDiffers || f.State == PresetUnwanted {
+			out = append(out, link.StalePreset{Tool: f.Tool, Path: f.Path, First: r.firsts[f.Path](rep.names.Mask), Unwanted: f.State == PresetUnwanted})
 		}
 	}
 	return out, r.Compared, refused

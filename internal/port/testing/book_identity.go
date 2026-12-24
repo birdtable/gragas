@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"maps"
 	"slices"
+	"strconv"
 
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -26,10 +27,14 @@ func (t bookTables) identity(book model.Book) {
 		file = agents
 	}
 	g := id.Governance
+	var presetsInTree any
+	if id.NoGeneratedPresets {
+		presetsInTree = false
+	}
 	t.add("rulebook", cmp.Or(string(id.Kind), "base"), id.Name, id.Version, cmp.Or(id.Language, "en"), nullable(tested.MinEngine),
 		nullable(id.DocsURL), nullable(id.ExplorerURL), nullable(id.DocsProfile), string(g.Contribution), nullable(string(g.CheckerProof)),
 		id.Licences.Rules, nullable(id.Licences.CheckerCode), nullable(id.Licences.Presets),
-		words, reasoning, int64(g.TrialReleases), int64(g.ReviewDays), file, g.CheckerSecondReviewer, g.DecisionRequired)
+		words, reasoning, int64(g.TrialReleases), int64(g.ReviewDays), file, g.CheckerSecondReviewer, g.DecisionRequired, presetsInTree)
 	for _, o := range id.Owners {
 		t.add("owners", o, slices.Contains(g.CheckerPublishers, o))
 	}
@@ -106,6 +111,9 @@ func (t bookTables) vocabulary(book model.Book) {
 	}
 	for i, d := range v.RuleFileDimensions {
 		t.add("ruleFile", int64(i+1), d)
+	}
+	for _, p := range v.Places {
+		t.add("places", p.ID, p.Shape, p.Line, p.Example, strconv.FormatBool(p.Exempts), strconv.FormatBool(p.One))
 	}
 }
 

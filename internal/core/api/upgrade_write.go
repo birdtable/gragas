@@ -97,12 +97,16 @@ func (w *upgradeWrite) read() error {
 // preset do. A file someone changed or wrote is refused by name.
 func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	r, l, held := w.r, w.r.l, w.r.lock.Tools
-	files, err := placesOf(r.p.Tree, to, l.Pin.Parts())
+	files, err := placesOf(r.p.Tree, to, l.Pin.Parts(), placedProject{root: l.Root, folder: l.Folder})
 	if err != nil {
 		return refusedOver(err, advise(r.maintainer("to mend release "+to.pin.version)), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
 	}
 	words := placeWords{"gragas upgrade", r.say}
-	if files, err = r.ask.own(r.p.Tree, l.Root, l.Folder, words).into(ctx, files, held); err != nil {
+	own := r.ask.own(r.p.Tree, l.Root, l.Folder, words)
+	if files, err = own.fill(ctx, files, to.book, l.Pin.Places); err != nil {
+		return err
+	}
+	if files, err = own.into(ctx, files, held); err != nil {
 		return err
 	}
 	w.placed, w.placedFrom, err = placing(r.p.Tree, l.Root, l.Folder, files, held, words)

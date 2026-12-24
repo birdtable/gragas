@@ -25,7 +25,7 @@ type exclusion struct {
 // exclusions reads the exclusion rules of the lint config.
 func exclusions(t *testing.T) []exclusion {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(root, ".golangci.yml"))
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(repoLintConfig)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func silencersHeld(doc *ordered.Map) []string {
 // or true is refused, and false is not.
 func TestNoSilencerSettingIsHeld(t *testing.T) {
 	t.Parallel()
-	for _, rel := range []string{".golangci.yml", "presets/golangci-lint/golangci.yml"} {
+	for _, rel := range []string{repoLintConfig, "presets/golangci-lint/golangci.yml"} {
 		doc := lintDoc(t, rel)
 		for _, p := range append(silencersHeld(doc), offNotHeld(doc)...) {
 			t.Error(rel + ": " + p)
@@ -413,7 +413,7 @@ func presetDrift(base, repo *ordered.Map) []string {
 // it reads no gosec suppression comment and no generated-file header either.
 func TestThePresetSilencesWhatTheRepositorySilences(t *testing.T) {
 	t.Parallel()
-	base, repo := lintDoc(t, "presets/golangci-lint/golangci.yml"), lintDoc(t, ".golangci.yml")
+	base, repo := lintDoc(t, "presets/golangci-lint/golangci.yml"), lintDoc(t, repoLintConfig)
 	for _, p := range []string{"linters.enable", "linters.exclusions.rules"} {
 		if len(items(base, p)) == 0 {
 			t.Fatalf("the preset holds no %s, so nothing is compared", p)

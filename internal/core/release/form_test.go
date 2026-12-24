@@ -19,9 +19,10 @@ func TestAReleaseIsNamedByItsRulebookTable(t *testing.T) {
 	w := porttest.NewWorld(t)
 	files := releaseFiles()
 	files[release.RulebookTable] = aTable("tabled", version)
+	asPackage(t, files, "tabled")
 	root := w.Seed("/releases/"+version, files)
 	reads := &readsOf{Tree: w.Ports().Tree, of: map[string]int{}}
-	plan, err := release.PlanTag(reads, root, walkedAs(t, w, root, aSum))
+	plan, err := release.PlanTag(reads, root, walkedAs(t, w, root, aSum), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +58,7 @@ func TestARulebookTableAlteredAfterItsWalkIsRefusedUnparsed(t *testing.T) {
 	walked := walkedAs(t, w, root, aSum)
 	files[release.RulebookTable] = "{"
 	w.Seed(string(root), files)
-	_, err := release.PlanTag(w.Ports().Tree, root, walked)
+	_, err := release.PlanTag(w.Ports().Tree, root, walked, nil)
 	refusedAs(t, err, release.FileChanged)
 }
 
@@ -69,7 +70,7 @@ func TestARulebookTableOfTwoNamesIsRefused(t *testing.T) {
 	w := porttest.NewWorld(t)
 	root := w.Seed("/releases/"+version, releaseFiles())
 	w.Name(root, release.RulebookTable, "rulebook.copy")
-	_, err := release.PlanTag(w.Ports().Tree, root, walkedAs(t, w, root, aSum))
+	_, err := release.PlanTag(w.Ports().Tree, root, walkedAs(t, w, root, aSum), nil)
 	refusedAs(t, err, release.FileNotPlain)
 }
 
@@ -89,7 +90,7 @@ func TestARulebookTableThatDoesNotSayItsReleaseIsRefused(t *testing.T) {
 		files[release.RulebookTable] = c.table
 		w := porttest.NewWorld(t)
 		root := w.Seed("/releases/"+version, files)
-		_, err := release.PlanTag(w.Ports().Tree, root, walkedAs(t, w, root, aSum))
+		_, err := release.PlanTag(w.Ports().Tree, root, walkedAs(t, w, root, aSum), nil)
 		if err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: PlanTag = %v, want it refused saying %q", name, err, c.says)
 		}

@@ -81,6 +81,11 @@ func (oneCommit) LinkTexts(context.Context, model.Root, string) (map[string]stri
 	return map[string]string{}, nil
 }
 
+// Excluded answers no file: the crash journeys' trees hold no ignore file.
+func (oneCommit) Excluded(context.Context, model.Root, string, []byte, bool) ([]string, error) {
+	return []string{}, nil
+}
+
 func (h oneCommit) Blob(_ context.Context, root model.Root, _, p string) ([]byte, error) {
 	return h.tree.Read(root, p)
 }

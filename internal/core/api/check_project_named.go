@@ -12,11 +12,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/ordered"
 )
@@ -39,7 +39,7 @@ func (c *placedCheck) namedFiles(repo fs.FS) {
 	places = append(places, npmScriptsFile)
 	slices.Sort(places)
 	places = slices.Compact(places)
-	for _, tool := range c.tools() {
+	for _, tool := range append(c.tools(), slices.Sorted(maps.Keys(c.from.packaged))...) {
 		s := c.from.settings[tool]
 		var file string
 		switch {
@@ -52,8 +52,8 @@ func (c *placedCheck) namedFiles(repo fs.FS) {
 		default:
 			continue
 		}
-		rel := project.PlaceFile{Tool: tool, Name: file}.Path()
-		if !c.holds(rel) {
+		rel := wiredFile(c.from.packaged, tool, file)
+		if _, packaged := c.from.packaged[tool]; !packaged && !c.holds(rel) {
 			continue
 		}
 		if _, err := fs.Stat(repo, path.Join(c.l.Folder, rel)); err != nil {
@@ -74,7 +74,7 @@ func (c *placedCheck) namedFile(repo fs.FS, places []string, tool string, s *plu
 	if line == nil {
 		line = plainWords
 	}
-	lines, err := settingLines(tool, s, line)
+	lines, err := settingLines(tool, s, line, c.from.packaged)
 	if err != nil {
 		c.unchecked(tool + ": whether " + at + " is named was not checked: " + err.Error())
 		return
@@ -133,7 +133,8 @@ func (c *placedCheck) loadedAt(repo fs.FS, tool string, at *plugin.SettingAt, pl
 		c.unchecked(tool + ": whether " + placed + " is loaded is not known: " + why)
 	}
 	var names []string
-	for _, r := range c.ask.Readers.Rows {
+	// The sources hold a plugin-read tool's names too.
+	for _, r := range c.sources {
 		if r.Tool == tool {
 			names = append(names, r.Files...)
 		}

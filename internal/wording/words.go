@@ -8,6 +8,7 @@ func Words() map[string]string {
 		"mark.blocked":      "blocked",
 		"mark.trial":        "trial",
 		"mark.unproven":     "unproven",
+		"mark.warns":        "warns",
 		"standing.advisory": "advisory",
 		"standing.enforced": "enforced",
 		"standing.marked":   "{standing}, {mark}",

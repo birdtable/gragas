@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas bind <rule-id> <tool> <entry>` binds a rule to the tool entry that holds it: it writes the binding into the rule's line and the history line, with `--apply`."
+time: 2026-12-23T21:50:00.000000000Z

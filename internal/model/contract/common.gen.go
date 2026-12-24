@@ -558,6 +558,7 @@ const (
 	StandingMarkTrial    StandingMark = "trial"
 	StandingMarkBlocked  StandingMark = "blocked"
 	StandingMarkUnproven StandingMark = "unproven"
+	StandingMarkWarns    StandingMark = "warns"
 )
 
 // ToCanon is v as canon's value tree, as encoding/json wrote StandingMark.

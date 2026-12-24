@@ -136,7 +136,10 @@ func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin
 // extend.
 func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.PresetFile, []project.Said, error) {
 	shipped, unshipped := shippableBy(book, chain, served)
-	notes := byWords(unshipped)
+	notes, err := unplaced(book, shipped, unshipped)
+	if err != nil {
+		return nil, nil, err
+	}
 	var out []link.PresetFile
 	asked := askPresets(ctx, p, root, served, shipped)
 	var refused presetsRefused
@@ -206,6 +209,9 @@ func presetRequest(p port.Ports, root model.Root, tool string, m plugin.Tool, es
 		return plugin.PresetRequest{}, err
 	}
 	for _, e := range es {
+		if err := unfilled(tool, e); err != nil {
+			return plugin.PresetRequest{}, err
+		}
 		if e.Binding.Severity == model.SeverityOff && !slices.Contains(m.Needs, plugin.FeatureOffEntries) {
 			return plugin.PresetRequest{}, fmt.Errorf("%s: %s is bound off, and the plugin %s@%s does not need %s, so it would write the entry on: use a release of it whose manifest needs %s", tool, e.Binding.Key, m.Name, m.Version, plugin.FeatureOffEntries, plugin.FeatureOffEntries)
 		}

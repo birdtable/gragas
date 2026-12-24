@@ -54,6 +54,8 @@ type inBook struct {
 	projectRef   *model.Refusal
 	projectErr   error
 	projectAsked *bool
+	// point is the run point the check was told
+	point *model.RunPoint
 }
 
 func (s inBook) JSON() bool                                  { return s.json }
@@ -65,8 +67,8 @@ func (s inBook) Exit(int) error                              { return nil }
 func (s inBook) End(e kit.Ending) int                        { *s.ended = e; return 0 }
 func (s inBook) HoldsRulebook(context.Context) (bool, error) { return s.here, nil }
 func (s inBook) HoldsPin(context.Context) (bool, error)      { return s.pinned, nil }
-func (s inBook) CheckProject(context.Context) (model.ProjectCheck, *model.Refusal, error) {
-	*s.projectAsked = true
+func (s inBook) CheckProject(_ context.Context, at model.RunPoint) (model.ProjectCheck, *model.Refusal, error) {
+	*s.projectAsked, *s.point = true, at
 	return s.project, s.projectRef, s.projectErr
 }
 func (s inBook) CheckRulebook(context.Context) (model.RulebookCheck, *model.Refusal, error) {
@@ -76,7 +78,7 @@ func (s inBook) CheckRulebook(context.Context) (model.RulebookCheck, *model.Refu
 
 // newInBook is an inBook whose rulebook's check answers with nothing found.
 func newInBook() inBook {
-	return inBook{asked: new(bool), ended: &kit.Ending{}, written: new(any), encoded: new([]byte), projectAsked: new(bool)}
+	return inBook{asked: new(bool), ended: &kit.Ending{}, written: new(any), encoded: new([]byte), projectAsked: new(bool), point: new(model.RunPoint)}
 }
 
 // runCheck runs check over s with args.
@@ -255,9 +257,9 @@ func TestUnderSARIFTheDocumentIsEveryFinding(t *testing.T) {
 	}
 }
 
-// TestUnderSARIFAProjectWritesEveryFindingWhateverFailOnNames: --sarif below
+// TestUnderSARIFAProjectWritesEveryFindingWhateverEndsIt: --sarif below
 // a pin writes one SARIF document holding every finding under the check of
-// its kind and draws nothing; --fail-on still decides the closing word, and
+// its kind and draws nothing; the findings still decide the closing word, and
 // with no rulebook and no pin there is nothing to check, so the run ends
 // refused and writes nothing.
 func TestUnderSARIFAProjectWritesEveryFindingWhateverFailOnNames(t *testing.T) {
@@ -267,7 +269,7 @@ func TestUnderSARIFAProjectWritesEveryFindingWhateverFailOnNames(t *testing.T) {
 	project.project = model.ProjectCheck{Findings: []model.GateFinding{
 		{Kind: model.GateToolConfig, Msg: "lint holds the rule weaker", File: ".golangci.yml", Line: 4},
 		{Kind: model.GateCounts, Msg: "a debt marker is new", File: "main.go", Line: 9}}}
-	runCheck(t, project, "--fail-on", string(model.GateCounts))
+	runCheck(t, project)
 	doc := string(*project.encoded)
 	for _, want := range []string{model.ProjectCheckID(model.GateToolConfig), model.ProjectCheckID(model.GateCounts), ".golangci.yml", "a debt marker is new"} {
 		if !strings.Contains(doc, want) {
@@ -275,7 +277,7 @@ func TestUnderSARIFAProjectWritesEveryFindingWhateverFailOnNames(t *testing.T) {
 		}
 	}
 	if e := *project.ended; e.Word != model.Findings || len(e.Lead) != 0 {
-		t.Errorf("ended %+v; want findings (--fail-on names counts), and nothing drawn", e)
+		t.Errorf("ended %+v; want findings (tool-config), and nothing drawn", e)
 	}
 	none := newInBook()
 	none.sarif, none.err = true, coreapi.ErrNoBook

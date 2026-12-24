@@ -3,7 +3,6 @@ package coreapi
 import (
 	"context"
 	"errors"
-	"path"
 	"slices"
 	"strings"
 
@@ -125,14 +124,6 @@ func (a RepoAudit) messages(ctx context.Context, base string, baseErr error) ([]
 	return out, nil
 }
 
-// counted is the files whose lines the count check reads: Go files and the
-// tools' configs, in the tracked list.
-func (a RepoAudit) counted(p string) bool {
-	return strings.HasSuffix(p, ".go") || slices.ContainsFunc(a.Counting, func(c Counting) bool {
-		return slices.Contains(c.Configs, path.Base(p)) || slices.ContainsFunc(c.Forms, func(f model.CommentForm) bool { return audit.ReadsForm(f, p) })
-	})
-}
-
 // counts reads the three counts of the work tree against the merge base.
 // "Now" is the work tree: each file's text as its take read it through Src,
 // staged or not. The base side reads a blob for each counted file of the
@@ -160,12 +151,20 @@ func (a RepoAudit) counted(p string) bool {
 // read: a gap only a tree edited during the run opens, and a landing tree
 // nobody edits closes it.
 func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, lost map[string]string, base string, baseErr error) {
-	if rules := audit.RepoRules(a.Rules); !rules.Has(audit.KeyDebt) && !rules.Has(audit.KeyDirective) {
+	rules := audit.RepoRules(a.Rules)
+	keyed := rules.Has(audit.KeyDebt) || rules.Has(audit.KeyDirective)
+	if !keyed {
 		r.row(audit.KeyCounts, noCountRule(a.Parts))
-		return
+		if a.Lines == nil {
+			return
+		}
 	}
 	if baseErr != nil {
-		r.noBase(a, baseErr)
+		// with no rule of the counts, the ignore comments alone are not judged,
+		// and the run says so of the merge base where it judges the waivers
+		if keyed {
+			r.noBase(a, baseErr)
+		}
 		return
 	}
 	files, err := a.History.Files(ctx, a.Root, base)
@@ -173,28 +172,12 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, lost ma
 		r.cannot(audit.KeyCounts, model.CauseHistory, "the files at the merge base could not be read: "+err.Error())
 		return
 	}
-	object := map[string]string{}
-	for _, f := range files {
-		if !f.Dir && !f.Link && a.counted(f.Path) {
-			object[f.Path] = f.Object
-		}
-	}
-	var head []audit.Counted
-	for _, t := range takes {
-		if a.counted(t.Path) {
-			head = append(head, t.Counted...)
-		}
-	}
+	object, head := a.countedIn(files, takes)
 	r.leaveOut(ctx, a, lost, object)
 	r.passedOver(takes)
 	adopting := a.Pin != "" && !slices.ContainsFunc(files, func(f model.Entry) bool { return f.Path == a.Pin })
 	was, ran := unchanged(ctx, a, takes, object)
-	holds := map[string]bool{}
-	for _, c := range head {
-		if audit.RepoRules(a.Rules).Counts(c) {
-			holds[c.File] = true
-		}
-	}
+	holds := a.holding(rules, head)
 	counted, switches, left, ok := r.baseCounts(ctx, a, base, object, holds)
 	if !ok {
 		return
@@ -202,8 +185,11 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, lost ma
 	was = append(was, counted...)
 	ran = append(ran, switches...)
 	head = slices.DeleteFunc(head, func(c audit.Counted) bool { return left[c.File] })
+	a.Lines.holds(takes)
+	a.Lines.unread(a, lost)
+	a.Lines.patterned(ctx, a, base, files)
 	r.Findings = append(r.Findings, a.compare(was, head, adopting)...)
-	if !adopting {
+	if !adopting && keyed {
 		r.switched(a, ran, r.headRuns(a, takes, left))
 	}
 }
@@ -239,6 +225,7 @@ func (a RepoAudit) compare(was, head []audit.Counted, adopting bool) []audit.Fin
 	if adopting {
 		head = audit.WithoutLoosening(head)
 	}
+	head = a.Lines.take(was, head)
 	return audit.CheckCounts(audit.RepoRules(a.Rules), was, head, a.said)
 }
 

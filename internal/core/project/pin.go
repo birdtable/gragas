@@ -30,7 +30,7 @@ func releaseKeys() []string { return []string{"version", "content_hash"} }
 
 // declaredKeys are the members each on its own: the fingerprint of the key
 // its releases are signed with, written key as the spec's pins write it.
-func declaredKeys() []string { return []string{"key"} }
+func declaredKeys() []string { return []string{"key", "places"} }
 
 // allKeys is every member a pin may hold.
 func allKeys() []string { return slices.Concat(pinKeys(), releaseKeys(), declaredKeys()) }
@@ -335,7 +335,11 @@ func (r pinReader) values() (model.Pin, error) {
 	if err != nil {
 		return model.Pin{}, err
 	}
-	return model.Pin{Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, ContentHash: hash, KeyFingerprint: key}, nil
+	places, err := r.places()
+	if err != nil {
+		return model.Pin{}, err
+	}
+	return model.Pin{Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, ContentHash: hash, KeyFingerprint: key, Places: places}, nil
 }
 
 // tags is the pin's list of declared tags: each dimension:name, neither half

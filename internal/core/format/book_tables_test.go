@@ -609,6 +609,7 @@ func TestLoadTablesReadsTheTermsSourcesAndDecisions(t *testing.T) {
 // which one implies the other, and the dimensions of a rule's file.
 func vocabularyRows() map[string]model.StoreRows {
 	return map[string]model.StoreRows{
+		placesQuery:     {Columns: []string{"place_id", "shape", "line", "example", "exempts", "one"}, Rows: [][]any{{"views", "paths", "where the views lie", nil, "true", nil}}},
 		dimensionsQuery: {Columns: []string{"dimension_id", "description", "when_missing"}, Rows: [][]any{{"alpha", "a", "refuse"}, {"beta", "b", "nothing"}}},
 		valuesQuery:     {Columns: []string{"tag_id", "dimension_id", "description", "name"}, Rows: [][]any{{"one", "alpha", "first", "One"}, {"two", "beta", "second", nil}}},
 		impliesQuery:    {Columns: []string{"tag_id", "related_tag_id"}, Rows: [][]any{{"one", "two"}}},
@@ -630,6 +631,7 @@ func TestLoadTablesReadsTheVocabulary(t *testing.T) {
 		Tags: []model.VocabularyTag{{ID: "one", Dimension: "alpha", Description: "first", Name: "One", Implies: []string{"two"}},
 			{ID: "two", Dimension: "beta", Description: "second"}},
 		RuleFileDimensions: []string{"beta", "alpha"},
+		Places:             []model.Place{{ID: "views", Shape: "paths", Line: "where the views lie", Exempts: true}},
 	}
 	if !reflect.DeepEqual(got.Vocabulary, want) {
 		t.Errorf("vocabulary:\n got %+v\nwant %+v", got.Vocabulary, want)

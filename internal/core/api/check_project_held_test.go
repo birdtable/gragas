@@ -17,14 +17,20 @@ const checksFile = ".gragas/checks.json"
 // so a check that ran a command would fail the test.
 func heldCheck(t *testing.T, files map[string]string, entries ...string) model.ProjectCheck {
 	t.Helper()
+	book := goRules(rule("go.errors.1", "active", "task", "lint"), rule("go.errors.2", "active", "vet", "unread"),
+		rule("go.errors.3", "retired", "task", "lint"), rule("go.errors.4", "proposed", "task", "lint"))
+	return heldOver(t, book, files, entries...)
+}
+
+// heldOver is heldCheck over the go rules of book.
+func heldOver(t *testing.T, book string, files map[string]string, entries ...string) model.ProjectCheck {
+	t.Helper()
 	rows := make([]string, len(entries))
 	for i, e := range entries {
 		p := strings.Split(e, "|")
 		rows[i] = `{"rule":"` + p[0] + `","command":"` + p[1] + `","wired":{"file":"` + p[2] + `","name":"` + p[3] + `"}}`
 	}
 	files[checksFile] = jsonLine(`{"format":1,"checks":[` + strings.Join(rows, ",") + `]}`)
-	book := goRules(rule("go.errors.1", "active", "task", "lint"), rule("go.errors.2", "active", "vet", "unread"),
-		rule("go.errors.3", "retired", "task", "lint"), rule("go.errors.4", "proposed", "task", "lint"))
 	w, l := projectOf(t, book, files, "go")
 	names := coreapi.ProjectNames{Checks: checksFile}
 	var err error

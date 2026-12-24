@@ -23,8 +23,9 @@ type CIRun struct {
 
 // ReadCIRun reads the workflow data in file for a job that runs command, by the
 // conditions a project's own check in a job is held to. It runs nothing, and
-// what the command itself calls is not read.
-func ReadCIRun(file string, data []byte, command string) CIRun {
+// what the command itself calls is not read. The command has to run in folder,
+// a slash path from the tree's root, "." the root itself.
+func ReadCIRun(file string, data []byte, command, folder string) CIRun {
 	v, err := ordered.ParseTextKeys(data)
 	top, ok := v.(*ordered.Map)
 	if err != nil || !ok {
@@ -45,7 +46,7 @@ func ReadCIRun(file string, data []byte, command string) CIRun {
 		if !namedInAStep(job, command) {
 			continue
 		}
-		why := jobRuns(model.HeldCheck{Command: command, Wired: model.HeldWired{File: file, Name: name}}, data)
+		why := jobRuns(model.HeldCheck{Command: command, Wired: model.HeldWired{File: file, Name: name}}, data, folder)
 		if why == "" {
 			return CIRun{Held: true}
 		}
@@ -56,8 +57,8 @@ func ReadCIRun(file string, data []byte, command string) CIRun {
 
 // jobRuns is why the job h names does not run its command so that the
 // command's failing fails the job, empty where it does.
-func jobRuns(h model.HeldCheck, data []byte) string {
-	texts, err := jobTexts(h, data)
+func jobRuns(h model.HeldCheck, data []byte, folder string) string {
+	texts, err := jobTexts(h, data, folder)
 	if err != nil {
 		return err.Error()
 	}

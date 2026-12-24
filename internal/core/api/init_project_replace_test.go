@@ -55,8 +55,9 @@ func heldFiles(t *testing.T, w *porttest.World, root model.Root) map[string]stri
 func TestProjectInitReplacesAPinOfTheRulebooksSource(t *testing.T) {
 	t.Parallel()
 	const state = `{"format": 1, "kept": true}` + "\n"
+	const named = `"places":{"views":["a/**"]},`
 	w, root, f := pinnedByHand(t, sourceTree(), map[string]string{
-		".gragas/pin.json": handPin(porttest.TreeSum(sourceTree())), ".gragas/state.json": state,
+		".gragas/pin.json": strings.Replace(handPin(porttest.TreeSum(sourceTree())), `"rulebook"`, named+`"rulebook"`, 1), ".gragas/state.json": state,
 	})
 	before := heldFiles(t, w, root)
 	out, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
@@ -82,6 +83,9 @@ func TestProjectInitReplacesAPinOfTheRulebooksSource(t *testing.T) {
 	pin, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.json", []byte(now[".gragas/pin.json"]))
 	if err != nil || pin.Version != "0.9.0" || pin.ContentHash != f.ContentHash || pin.KeyFingerprint != signingKey {
 		t.Errorf("the pin written = %+v, %v", pin, err)
+	}
+	if !strings.Contains(now[".gragas/pin.json"], named) {
+		t.Errorf("the pin lost what the project named: %s", now[".gragas/pin.json"])
 	}
 	lock, err := project.ReadLockRecord(".gragas/lock.json", []byte(now[".gragas/lock.json"]))
 	if err != nil || lock.Version != "0.9.0" {

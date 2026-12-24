@@ -28,6 +28,7 @@ export const defaultMessages = {
   "mark.trial": "trial",
   "mark.blocked": "blocked",
   "mark.unproven": "unproven",
+  "mark.warns": "warns",
   "standing.marked": "{standing}, {mark}",
 
   "observation.as-set": "as-set",

@@ -77,6 +77,10 @@
   border-width: 2px;
 }
 
+.gr-status-mark[data-mark="warns"] {
+  color: var(--gr-mark-warns);
+}
+
 .gr-status-mark[data-mark="unproven"] {
   color: var(--gr-mark-unproven);
   border-style: dotted;

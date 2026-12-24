@@ -30,9 +30,9 @@ WHERE s.kind = 'own-decision') ORDER BY ALL`)
 	}
 	// every rule's words, whatever its status, with its standing
 	prose, err := ask(ctx, rb, "rules", `SELECT r.rule_id, concat_ws(' ', r.statement, g.definition) AS prose, s.standing,
-CAST(s.is_trial AS VARCHAR) AS is_trial, CAST(s.is_blocked AS VARCHAR) AS is_blocked, CAST(s.is_unproven AS VARCHAR) AS is_unproven
+CAST(s.is_trial AS VARCHAR) AS is_trial, CAST(s.is_blocked AS VARCHAR) AS is_blocked, CAST(s.is_unproven AS VARCHAR) AS is_unproven, CAST(s.is_warns AS VARCHAR) AS is_warns
 FROM rules r JOIN rule_standing s USING (rule_id) LEFT JOIN rule_reasoning g USING (rule_id) ORDER BY r.rule_id`,
-		"rule_id", "prose", "standing", "is_trial", "is_blocked", "is_unproven")
+		"rule_id", "prose", "standing", "is_trial", "is_blocked", "is_unproven", "is_warns")
 	if err != nil {
 		return nil, err
 	}

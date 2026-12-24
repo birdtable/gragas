@@ -84,7 +84,7 @@ func TestARowsCountedIsHeldToTheManifestsShape(t *testing.T) {
 		"a value twice":                {"\n      loosening: [{at: [a], values: [x, x]}]", "a value that is not a word given once"},
 		"a value of two words":         {"\n      loosening: [{at: [a], values: [lax mode]}]", "a value that is not a word given once"},
 		"fold_keys that is no boolean": {"\n      exclusions: [[a]]\n      fold_keys: yes-please", "counted.fold_keys is not true or false"},
-		"fold_keys alone":              {"\n      fold_keys: true", "counted holds none of exclusions, loosening, directive and directives, so it counts nothing"},
+		"fold_keys alone":              {"\n      fold_keys: true", "counted holds none of exclusions, loosening, directive, directives, ignore_files, ignore_flags, ignore_patterns and nested_patterns, so it counts nothing"},
 		"values and unless":            {"\n      loosening: [{at: [a], values: [x], unless: \"\"}]", "is not a mapping of at and one of values and unless"},
 		"an unless that is a list":     {"\n      loosening: [{at: [a], unless: []}]", "counted.loosening[0].unless is not a default's text"},
 		"an unless of capitals":        {"\n      loosening: [{at: [a], unless: None}]", "counted.loosening[0].unless is not a default's text"},

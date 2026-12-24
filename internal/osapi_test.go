@@ -233,7 +233,7 @@ path/filepath.ToSlash path/filepath.VolumeName runtime.GOOS
 			t.Errorf("the census does not find %s to differ by system, and a ban names it", name)
 		}
 	}
-	lint, err := lintRows(lintDoc(t, ".golangci.yml"))
+	lint, err := lintRows(lintDoc(t, repoLintConfig))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ path/filepath.ToSlash path/filepath.VolumeName runtime.GOOS
 func theListIsDecided(t *testing.T, c *census.Census) {
 	t.Helper()
 	ds := osAPIDecisions(t)
-	lint, err := lintRows(lintDoc(t, ".golangci.yml"))
+	lint, err := lintRows(lintDoc(t, repoLintConfig))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func theListIsDecided(t *testing.T, c *census.Census) {
 func theDecisionsFailOnTheirPlants(t *testing.T, c *census.Census) {
 	t.Helper()
 	ds := osAPIDecisions(t)
-	doc := lintDoc(t, ".golangci.yml")
+	doc := lintDoc(t, repoLintConfig)
 	lint, err := lintRows(doc)
 	if err != nil {
 		t.Fatal(err)

@@ -88,6 +88,9 @@ type RepoAudit struct {
 	// a first adoption is not a loosening.
 	Shipped []ShippedFile
 	Pin     string
+	// Lines, when it is there, is given the ignore comments of the work tree,
+	// new since the merge base and from before it (suppressionChecks).
+	Lines *ignoreLines
 }
 
 // ShippedFile is a config file the pinned preset ships: its name as a
@@ -201,6 +204,8 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 	out.unfolded(unchecked)
 	out.layout(a, listed)
 
+	a.Lines.linked(a, tracked)
+	a.Lines.flagged(ctx, a, tracked)
 	takes, skipped, unread, lost := a.readTracked(tracked)
 	for _, p := range skipped {
 		out.part(audit.KeyNames, p+" is larger than "+fmt.Sprint(maxRead>>20)+" MiB and was not read")

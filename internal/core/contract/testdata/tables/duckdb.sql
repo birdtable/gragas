@@ -201,6 +201,8 @@ CREATE TABLE IF NOT EXISTS places (
   shape VARCHAR NOT NULL CHECK (shape IN ('paths', 'sets', 'words')),
   line VARCHAR NOT NULL CHECK (line <> ''),
   example JSON,
+  exempts BOOLEAN,
+  one BOOLEAN,
   PRIMARY KEY (place_id)
 );
 COMMENT ON TABLE places IS 'places are what a project fills in about itself, for the options of a binding.';
@@ -208,6 +210,8 @@ COMMENT ON COLUMN places.place_id IS 'the place''s own name, assigned in the rul
 COMMENT ON COLUMN places.shape IS 'what the project gives: a list of paths, named groups of paths, or words';
 COMMENT ON COLUMN places.line IS 'what the project is asked for, in one line';
 COMMENT ON COLUMN places.example IS 'values in the place''s own shape that a prove run fills it with; never offered to a project';
+COMMENT ON COLUMN places.exempts IS 'true where the rule does not hold in the place; missing otherwise';
+COMMENT ON COLUMN places.one IS 'true where the project names exactly one thing; missing otherwise';
 CREATE TABLE IF NOT EXISTS reports (
   project VARCHAR NOT NULL CHECK (project <> ''),
   body JSON NOT NULL,
@@ -293,6 +297,7 @@ CREATE TABLE IF NOT EXISTS rulebook (
   decision_required BOOLEAN NOT NULL,
   trial_releases BIGINT NOT NULL CHECK (trial_releases >= 1),
   review_days BIGINT NOT NULL CHECK (review_days >= 1),
+  presets_in_tree BOOLEAN,
   size_guard_tokens BIGINT CHECK (size_guard_tokens >= 1),
   copy_threshold_rows BIGINT CHECK (copy_threshold_rows >= 1),
   agents_max_file_bytes BIGINT CHECK (agents_max_file_bytes >= 1),
@@ -322,6 +327,7 @@ COMMENT ON COLUMN rulebook.checker_proof IS 'the level checker code is asked to 
 COMMENT ON COLUMN rulebook.decision_required IS 'true: a change of a rule names a decision';
 COMMENT ON COLUMN rulebook.trial_releases IS 'the releases a rule is on trial for';
 COMMENT ON COLUMN rulebook.review_days IS 'the days between reviews of a rule';
+COMMENT ON COLUMN rulebook.presets_in_tree IS 'false: the release makes the generated presets and none lies in the tree; left out or true: they lie in the tree';
 COMMENT ON COLUMN rulebook.size_guard_tokens IS 'the size guard of an answer, in tokens; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.copy_threshold_rows IS 'the rows of a rulebook from which the store keeps a copy of it; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.agents_max_file_bytes IS 'the most bytes of the agent index and of each rule file for agents; left out: gragas''s own';

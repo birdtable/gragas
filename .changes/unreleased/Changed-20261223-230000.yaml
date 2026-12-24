@@ -1,0 +1,8 @@
+kind: Changed
+body: >-
+  In a project, `gragas check` ends findings, exit 1, on a fixed set with no flag, in hook and CI alike, and
+  `--fail-on` is gone. Take the flag out of your hook and CI lines. A project's check may now end findings on what it only
+  listed before. The CI line counts where a workflow step runs it so that its failing fails the job. It also ends findings for a CI line that was there
+  at the merge base and is gone, and in CI for a clone with no merge base: fetch the whole history there. In a
+  rulebook an edited or missing export and a cited rule that does not exist end it too.
+time: 2026-12-23T23:00:00Z

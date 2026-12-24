@@ -119,7 +119,7 @@ func TestThePresetCarriesTheModuleRowsOfTheRegisterAndNothingMore(t *testing.T) 
 	}
 	// The pinned book's preset does not enable gomodguard_v2 yet; gragas's own
 	// lint file does, from lint/project.yml.
-	enabled := ordered.Strings(lintDoc(t, ".golangci.yml").Sub("linters").List("enable"))
+	enabled := ordered.Strings(lintDoc(t, repoLintConfig).Sub("linters").List("enable"))
 	for _, l := range []string{layers.LinterGomodguard, layers.LinterGomoddirective} {
 		if !slices.Contains(enabled, l) {
 			t.Errorf("the lint file does not enable %s", l)
@@ -804,7 +804,7 @@ func TestSyscallSigtermIsRefusedEverywhere(t *testing.T) {
 	t.Parallel()
 	bin := pinnedLint(t)
 	const body = "import \"syscall\"\n\n// Stop is the signal.\nvar Stop = syscall.SIGTERM\n"
-	for name, cfg := range map[string]string{"the preset": filepath.Join("presets", "golangci-lint", "golangci.yml"), "gragas's config": ".golangci.yml"} {
+	for name, cfg := range map[string]string{"the preset": filepath.Join("presets", "golangci-lint", "golangci.yml"), "gragas's config": filepath.FromSlash(repoLintConfig)} {
 		conf, err := os.ReadFile(filepath.Join(root, cfg))
 		if err != nil {
 			t.Fatal(err)
@@ -860,7 +860,7 @@ func TestSyscallAndXSysAreRefusedInEveryFile(t *testing.T) {
 		"internal/journeys/more_test.go":                 "syscall",
 		"internal/more_test.go":                          "syscall",
 	}
-	for name, cfg := range map[string]string{"the preset": filepath.Join("presets", "golangci-lint", "golangci.yml"), "gragas's config": ".golangci.yml"} {
+	for name, cfg := range map[string]string{"the preset": filepath.Join("presets", "golangci-lint", "golangci.yml"), "gragas's config": filepath.FromSlash(repoLintConfig)} {
 		conf, err := os.ReadFile(filepath.Join(root, cfg))
 		if err != nil {
 			t.Fatal(err)

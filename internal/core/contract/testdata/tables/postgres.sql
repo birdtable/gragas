@@ -201,6 +201,8 @@ CREATE TABLE IF NOT EXISTS places (
   shape TEXT NOT NULL CHECK (shape IN ('paths', 'sets', 'words')),
   line TEXT NOT NULL CHECK (line <> ''),
   example TEXT,
+  exempts BIGINT CHECK (exempts IN (0, 1)),
+  one BIGINT CHECK (one IN (0, 1)),
   PRIMARY KEY (place_id)
 );
 COMMENT ON TABLE places IS E'places are what a project fills in about itself, for the options of a binding.';
@@ -208,6 +210,8 @@ COMMENT ON COLUMN places.place_id IS E'the place''s own name, assigned in the ru
 COMMENT ON COLUMN places.shape IS E'what the project gives: a list of paths, named groups of paths, or words';
 COMMENT ON COLUMN places.line IS E'what the project is asked for, in one line';
 COMMENT ON COLUMN places.example IS E'values in the place''s own shape that a prove run fills it with; never offered to a project';
+COMMENT ON COLUMN places.exempts IS E'true where the rule does not hold in the place; missing otherwise';
+COMMENT ON COLUMN places.one IS E'true where the project names exactly one thing; missing otherwise';
 CREATE TABLE IF NOT EXISTS reports (
   project TEXT NOT NULL CHECK (project <> ''),
   body TEXT NOT NULL,
@@ -293,6 +297,7 @@ CREATE TABLE IF NOT EXISTS rulebook (
   decision_required BIGINT NOT NULL CHECK (decision_required IN (0, 1)),
   trial_releases BIGINT NOT NULL CHECK (trial_releases >= 1),
   review_days BIGINT NOT NULL CHECK (review_days >= 1),
+  presets_in_tree BIGINT CHECK (presets_in_tree IN (0, 1)),
   size_guard_tokens BIGINT CHECK (size_guard_tokens >= 1),
   copy_threshold_rows BIGINT CHECK (copy_threshold_rows >= 1),
   agents_max_file_bytes BIGINT CHECK (agents_max_file_bytes >= 1),
@@ -322,6 +327,7 @@ COMMENT ON COLUMN rulebook.checker_proof IS E'the level checker code is asked to
 COMMENT ON COLUMN rulebook.decision_required IS E'true: a change of a rule names a decision';
 COMMENT ON COLUMN rulebook.trial_releases IS E'the releases a rule is on trial for';
 COMMENT ON COLUMN rulebook.review_days IS E'the days between reviews of a rule';
+COMMENT ON COLUMN rulebook.presets_in_tree IS E'false: the release makes the generated presets and none lies in the tree; left out or true: they lie in the tree';
 COMMENT ON COLUMN rulebook.size_guard_tokens IS E'the size guard of an answer, in tokens; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.copy_threshold_rows IS E'the rows of a rulebook from which the store keeps a copy of it; left out: gragas''s own';
 COMMENT ON COLUMN rulebook.agents_max_file_bytes IS E'the most bytes of the agent index and of each rule file for agents; left out: gragas''s own';

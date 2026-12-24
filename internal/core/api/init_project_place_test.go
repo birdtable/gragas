@@ -18,7 +18,7 @@ const (
 	placedAt   = ".gragas/presets/standin/standin.conf"
 	placedText = "the release's own lines\n"
 	places     = `"delivery": "place", "extends": false, "place": ["standin.conf"], "setting": {"file": "standin.conf", "argv": ["--config", "{file}"]}`
-	extending  = `"delivery": "none", "extends": true, "place": ["other.conf"], "setting": {"file": "other.conf", "argv": ["--config", "{file}"]}`
+	extending  = `"delivery": "place", "extends": true, "place": ["other.conf"], "setting": {"file": "other.conf", "argv": ["--config", "{file}"]}`
 )
 
 // shipsPlugin adds the plugin of tool as a built release ships it: its

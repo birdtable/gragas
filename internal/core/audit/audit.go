@@ -261,6 +261,10 @@ type Input struct {
 	// Root is the repository Repo is the folder Dir of, set where Repo is a
 	// package's folder: its project config may name folders above.
 	Root fs.FS
+	// Follow is where the folder at a path of the repository leads once every
+	// link on the way to it is followed, an error for one that leads out. A nil
+	// Follow follows none, and a rule folder behind a link is not read.
+	Follow func(dir string) (string, error)
 }
 
 // unitOf is what the book makes of rule in the unit of file: judged when in

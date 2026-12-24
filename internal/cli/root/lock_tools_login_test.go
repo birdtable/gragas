@@ -38,8 +38,8 @@ func TestCheckSaysNoLoginThatStandsInTheToolsOfTheLock(t *testing.T) {
 				if flag == "" {
 					answer = screen
 				}
-				if code != exit.Done || strings.Count(answer, "the installed file ") != 2 {
-					t.Errorf("exit %d, want 0 as with any finding no --fail-on names, and a finding for each of the two files:\n%s", code, said)
+				if code != exit.Findings || strings.Count(answer, "the installed file ") != 2 {
+					t.Errorf("exit %d, want findings on an installed file that differs, and a finding for each of the two files:\n%s", code, said)
 				}
 				for _, part := range []string{"zq12pw", "zq34pw", "someone", "host.example"} {
 					if strings.Contains(said, part) {

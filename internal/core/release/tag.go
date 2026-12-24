@@ -19,6 +19,9 @@ type TagPlan struct {
 	// Files is how many files the folder holds, every one of them in the
 	// tag's tree.
 	Files int
+	// Unjudged is how many of them are no text, so the names list was not
+	// asked of them; 0 where there is no list.
+	Unjudged int
 }
 
 // PlanTag reads the release folder at book as a fetched release is read
@@ -29,9 +32,11 @@ type TagPlan struct {
 // by the caller from the folder itself, and its fingerprint is the one
 // stated, never one read from a file in the folder. The files counted and the
 // rulebook.json read are held to that walk, so one that changed, came or went since
-// is refused. The message is WriteTagMessage's, so it is the one form
+// is refused, and so is a folder that is no package an installer takes as it
+// stands (Package.Holds), or that holds a name say hides (Unlisted; a nil say is
+// no names list). The message is WriteTagMessage's, so it is the one form
 // ParseTagMessage reads back.
-func PlanTag(tree port.Tree, book model.Root, walked model.TreeSum) (TagPlan, error) {
+func PlanTag(tree port.Tree, book model.Root, walked model.TreeSum, say func(string) string) (TagPlan, error) {
 	if err := noLegacy(tree, book); err != nil {
 		return TagPlan{}, err
 	}
@@ -43,34 +48,42 @@ func PlanTag(tree port.Tree, book model.Root, walked model.TreeSum) (TagPlan, er
 	if err != nil {
 		return TagPlan{}, err
 	}
-	name, version, err := tableNames(list.FormBytes)
+	line, err := tableNames(list.FormBytes)
 	if err != nil {
 		return TagPlan{}, err
 	}
-	stated := TagMessage{Rulebook: name, Version: version, Fingerprint: walked.Fingerprint}
+	stated := TagMessage{Rulebook: line.name, Version: line.version, Fingerprint: walked.Fingerprint}
 	msg, err := WriteTagMessage(stated)
 	if err != nil {
 		return TagPlan{}, err
 	}
-	return TagPlan{Tag: "v" + version, Stated: stated, Message: msg, Files: len(list.Files)}, nil
+	paths, read := summedFiles(tree, book, list)
+	if err := (Package{Name: line.name, Version: line.version, License: line.license}).Holds(paths, read); err != nil {
+		return TagPlan{}, err
+	}
+	unjudged, err := Unlisted(paths, read, say)
+	if err != nil {
+		return TagPlan{}, err
+	}
+	return TagPlan{Tag: "v" + line.version, Stated: stated, Message: msg, Files: len(list.Files), Unjudged: unjudged}, nil
 }
 
-// tableNames is the rulebook's name and the release's version, as the
-// rulebook table states them.
-func tableNames(table []byte) (name, version string, err error) {
+// tableNames is the rulebook table's line, which names the rulebook and the
+// release's version.
+func tableNames(table []byte) (rulebookLine, error) {
 	line, err := rulebookOf(table)
 	if err != nil {
-		return "", "", err
+		return rulebookLine{}, err
 	}
 	if line.name == "" || line.version == "" {
-		return "", "", refuse(FileNotPlain, "%s states no name or no version, so the release it is cannot be named", RulebookTable)
+		return rulebookLine{}, refuse(FileNotPlain, "%s states no name or no version, so the release it is cannot be named", RulebookTable)
 	}
-	return line.name, line.version, nil
+	return line, nil
 }
 
 // TableVersion is the version a release's rulebook.json states, read as the
 // tag step reads it; false where it states no one.
 func TableVersion(table []byte) (string, bool) {
-	_, version, err := tableNames(table)
-	return version, err == nil
+	line, err := tableNames(table)
+	return line.version, err == nil
 }
