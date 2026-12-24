@@ -4,6 +4,12 @@ $ gragas release --releases <repo>/out --checkers <repo>/checkers --apply
 gragas  v1.2.3 (abc1234) go<version>
 
 refused
+  checker code wrapcheck-plugin: the governance requires a second reviewer, and
+  no checker-review entry that counts (the one by sam is by no owner of the
+  rulebook) records one at
+  sha256:<sum>; this
+  gragas cannot record a review, so what can be changed is
+  checker_second_reviewer in rulebook.json
   entry:golangci-lint config: wrapcheck: a settled conflict: golangci-lint
   config: wrapcheck is set differently by go.errors.1 and go.layout.2 (value,
   options), and the bundle of release 1.2.0 does not say which of them ships;
