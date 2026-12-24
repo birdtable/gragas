@@ -103,7 +103,7 @@ export PATH
 
 # The record, once the archive is installed, however the leg ends after it.
 commit=$(git rev-parse HEAD)
-digest='' code='' word='' plugin_version=''
+digest='' code='' word='' plugin_version='' off=''
 record() {
   {
     echo "### $RUNNER_OS $RUNNER_ARCH"
@@ -117,6 +117,7 @@ record() {
     echo "| plugin | golangci-lint@${plugin_version:-unknown}, from plugins/golangci-lint/${plugin_version:-unknown} |"
     echo "| approved digest | \`${digest:-none}\` |"
     echo "| gragas check | ${word:-not run}, exit ${code:-none} |"
+    echo "| gragas check, govet off | exit ${off:-not run} |"
   } >> "$GITHUB_STEP_SUMMARY"
   if [ -n "${DIGEST_FILE:-}" ] && [ -n "$digest" ]; then
     printf '%s\n' "$digest" > "$DIGEST_FILE"
@@ -206,7 +207,7 @@ printf '%s\n' '{"description":"golangci-lint","hand_written_presets":false,"tool
 printf '%s\n' '{"attribution":"The Go authors","kind":"guide","locator":"https://go.dev/doc/effective_go","source_id":"effective-go","title":"Effective Go","verified":"2026-11-01"}' > sources.jsonl
 printf '%s\n' '{"description":"General","dimension_id":"concern","position":1,"tag_id":"go.general"}' >> tags.jsonl
 printf '%s\n' '{"related_tag_id":"go","relation":"implies","tag_id":"go.general"}' >> tag_relations.jsonl
-printf '%s\n' '{"id":"go.general.1","statement":"Run go vet.","strength":"must","status":"active","review_by":"2028-01-01","origin":"authored","tags":["go","go.general","language"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":"golangci-lint","target":"source","entry":"govet","value":true,"severity":"error","rung":0,"run_point":"push"}]}' > language/go/rules/general.jsonl
+printf '%s\n' '{"id":"go.general.1","statement":"Run go vet.","strength":"must","status":"active","review_by":"2028-01-01","origin":"authored","tags":["go","go.general","language"],"sources":[{"ref":"effective-go","backs":"statement"}],"bindings":[{"tool":"golangci-lint","target":"source","entry":"govet","severity":"error","rung":1,"run_point":"commit"}]}' > language/go/rules/general.jsonl
 
 # plugin add, by path, in the book, whose release takes its preset from the plugin: the dry run
 # ends 6, then --apply.
@@ -249,6 +250,10 @@ git commit -q -m 'the book'
 mkdir "$work/releases"
 gragas release --releases "$work/releases" --apply
 gragas release tag "$work/releases/1.0.0" --apply
+# The release's own preset holds govet, or a green check would have been held to nothing.
+preset="$work/releases/1.0.0/presets/golangci-lint/.golangci.yml"
+[ -f "$preset" ] || fail "the release made no golangci-lint preset"
+grep -qw govet "$preset" || fail "the release's golangci-lint preset holds no govet"
 git clone -q --bare "$book" "$work/book.git"
 git -C "$work/book.git" fetch -q "$book" refs/tags/v1.0.0:refs/tags/v1.0.0
 cd "$project"
@@ -266,7 +271,7 @@ word=$(printf '%s\n' "$out" | tr -d '\r' | grep -oE '\b(done|clean|findings|not 
 [ "$code" -eq 0 ] || fail "gragas check ended $code ($word), not green"
 
 # One case more: govet switched off in the project's .golangci.yml is a finding, so the green above
-# was judged by the real golangci-lint against the release's preset, not passed over.
+# was judged by the real golangci-lint against the release's rule, not passed over.
 printf 'version: "2"\nlinters:\n  default: standard\n  disable:\n    - govet\n' > "$project/.golangci.yml"
 off=0
 out=$(gragas check 2>&1) || off=$?
