@@ -210,6 +210,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `golang.org/x/mod/modfile` | a Go library | a package the gomod adapter reads a go.mod with (4) |
 | `internal/host/assets/contract/schema/vN/` | this repository | a pattern: one folder per contract major version |
 | `plugins/lock.json` | a rulebook or a project | the plugin lock of the rulebook or project the engine works on |
+| `.gragas/runs/` | a project | the folder a command of the project writes its recorded runs into |
 | `.githooks/pre-push` | a project | a pre-push hook the project tracks, run where `core.hooksPath` names its folder |
 | `.husky/pre-push` | a project | the pre-push hook of a project that uses husky |
 | `package.json` | a project | the npm manifest of a folder of the project, whose scripts a command of a hook or a CI job can name |

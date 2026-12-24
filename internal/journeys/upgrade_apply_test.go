@@ -75,6 +75,8 @@ func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 	shortFolders(t, env)
 	source := newBuiltSource(t, env)
 	taskBound(t, source)
+	judgedAlone(t, source)
+	commitAll(t, source.book, env)
 	first := source.release(t, "")
 	dir := source.initOn(t, first)
 	onRelease(t, dir, first)

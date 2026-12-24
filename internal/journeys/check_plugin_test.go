@@ -6,8 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-proc/sandbox"
+	testenv "github.com/birdtable/go-testkit"
 )
 
 // standinAdded puts the standin plugin, which says its config is standin.conf,
@@ -60,16 +62,27 @@ func TestCheckJudgesAConfigByItsPluginAgainstTheReleasesPreset(t *testing.T) {
 	standinAdded(t, dir, env)
 	// check reads a config by its plugin only behind the network block, which
 	// the settings turn on and a host may not give.
+	// The program that says its version lies outside the project, where the
+	// settings name it. A host that sets no block where its system has one is
+	// red, by intent.
+	tools, err := confine.Resolve(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	program := testenv.Build("./internal/host/tool/testdata/standin/prog").Install(t, tools, "standin")
 	settings := env["GRAGAS_CONFIG"]
 	before := read(t, filepath.Dir(settings), filepath.Base(settings))
-	filestest.WriteFile(t, settings, []byte(before+"sandbox: netblock\n"))
+	filestest.WriteFile(t, settings, []byte(before+"sandbox: netblock\ntool-paths:\n  "+rootName(t, dir)+":\n    standin@1.4.2: "+program+"\n"))
 	block, err := sandbox.Check(sandbox.Folders{}, "")
-	if err != nil && !errors.Is(err, sandbox.ErrNoBlock) {
-		t.Fatalf("sandbox.Check: %v, want a block or ErrNoBlock", err)
-	}
-	if err != nil || !block.Network {
+	if err != nil {
+		if !errors.Is(err, sandbox.ErrNoSystem) {
+			t.Fatalf("sandbox.Check: %v, want a block, or a system that has none", err)
+		}
 		ends(t, "with no block", run(t, dir, env, "check"), 4, "standin rules were not checked")
 		return
+	}
+	if !block.Network {
+		t.Fatalf("sandbox.Check: a block that leaves the network, %+v", block)
 	}
 	for _, c := range []struct {
 		name, config string
