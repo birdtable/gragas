@@ -101,6 +101,14 @@ func (f harnessesFrom) missing(ctx context.Context, root model.Root, name string
 		}
 		return &apply.NotReadyError{Reason: "no plugin " + name + " is installed in this project: install it with gragas plugin add <folder>", Hint: "gragas plugin add <folder>"}
 	}
+	// a plugin whose row the lock lacks is shipped, and is not said to be missing
+	err = wholeLock(ctx, f.bundles, root)
+	if gap, ok := errors.AsType[*UnrowedLock](err); ok {
+		return &apply.NotReadyError{Reason: gap.Error(), Hint: lockAnew, Advice: true}
+	}
+	if err != nil {
+		return unasked{err}
+	}
 	return &apply.NotReadyError{Reason: releasesSaid(held.books, func(s string) string { return s }) + " ships no harness plugin " + name + "; one that does comes by gragas upgrade", Hint: "gragas upgrade"}
 }
 
