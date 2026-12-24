@@ -446,7 +446,7 @@ func identityRows() map[string]model.StoreRows {
 	return map[string]model.StoreRows{
 		rulebookQuery: {Columns: slices.Concat(rulebookColumns()), Rows: [][]any{{
 			"base", "base", "1.2.0", "de-CH", "0.9.0", "https://docs.example", nil, "house-style", "open", "tested", "CC-BY-4.0", "Apache-2.0", "MIT",
-			int64(40), int64(0), int64(2), int64(180), int64(8192), true, false}}},
+			int64(40), int64(0), int64(2), int64(180), int64(8192), true, false, nil}}},
 		ownersQuery:         {Columns: []string{"owner_id", "checker_publishers"}, Rows: [][]any{{"ann", true}, {"bo", false}}},
 		extendsQuery:        {Columns: []string{"other_rulebook", "version", "source", "content_hash"}, Rows: [][]any{{"root", "2.0.0", "dir:../root", "sha256:aa"}}},
 		importsQuery:        {Columns: []string{"other_rulebook", "version", "source", "content_hash"}, Rows: [][]any{{"web", "1.0.0", nil, "sha256:bb"}}},
@@ -495,7 +495,23 @@ func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 	}
 }
 
-// TestAnAddressWithAPortIsReadFromTheTables: a parent and an import whose address
+// TestARulebookTableThatSaysItsPresetsAreNotInTheTreeIsReadSo: a false cell in
+// presets_in_tree is read as said. Risk: it is taken for a cell left out, and the
+// tree is held to presets the rulebook does not keep.
+func TestARulebookTableThatSaysItsPresetsAreNotInTheTreeIsReadSo(t *testing.T) {
+	t.Parallel()
+	rows := tablesOf(model.Book{}, "", nil)
+	rows[rulebookQuery].Rows[0][slices.Index(rows[rulebookQuery].Columns, "presets_in_tree")] = false
+	got, _, err := loadTables(t, map[string]string{"tags.jsonl": "{}\n"}, rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Identity.NoGeneratedPresets {
+		t.Error("presets_in_tree false was read as presets in the tree")
+	}
+}
+
+// TestAnAddressWithAPortIsReadFromTheTables:a parent and an import whose address
 // has a port, after a name or an IPv6 address, are read as they are. Risk: a colon
 // alone is read as a login's.
 func TestAnAddressWithAPortIsReadFromTheTables(t *testing.T) {
