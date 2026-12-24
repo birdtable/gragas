@@ -146,7 +146,7 @@ func TestThePageSaysNoLoginOfAPairItDoesNotShow(t *testing.T) {
 func TestARowOnCINamesAWorkflowWithoutItsLogin(t *testing.T) {
 	t.Parallel()
 	repo := fstest.MapFS{workflowsFolder + "/someone:zq12pw@host.example nightly.yml": {Data: []byte("on: [pull_request]\njobs:\n  ci:\n    if: false\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm test\n")}}
-	got := ciRuns(repo, nil)("npm test")
+	got := ciRuns(ShippedWords().read, repo, nil)("npm test")
 	if got.File == "" || strings.Contains(got.File, "zq12pw") {
 		t.Errorf("the row names %q: %+v", got.File, got)
 	}

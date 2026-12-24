@@ -21,6 +21,7 @@
   --color-mark-blocked: var(--gr-mark-blocked);
   --color-mark-trial: var(--gr-mark-trial);
   --color-mark-unproven: var(--gr-mark-unproven);
+  --color-mark-warns: var(--gr-mark-warns);
   --color-observation-absent: var(--gr-observation-absent);
   --color-observation-as-set: var(--gr-observation-as-set);
   --color-observation-excluded: var(--gr-observation-excluded);

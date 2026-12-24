@@ -93,7 +93,7 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	}
 	presets := maps.Clone(served)
 	maps.DeleteFunc(presets, func(tool string, _ port.Plugin) bool { return noPreset[tool] })
-	gen, err := generatePresets(ctx, p, root, book, chain, presets)
+	_, gen, err := proofPresets(ctx, p, root, book, chain, presets)
 	if err != nil {
 		return nil, nil, err
 	}

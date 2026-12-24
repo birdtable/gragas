@@ -44,6 +44,18 @@ func gateLink(ctx context.Context, p port.Ports, root model.Root, rep BookReport
 	return nil
 }
 
+// missingPlugins are the tools book asks a plugin for that none of served is,
+// less those it writes the presets of by hand.
+func missingPlugins(book model.Book, served map[string]port.Plugin, answered func(model.Binding) bool) []string {
+	var out []string
+	for _, tool := range link.Unserved(book, func(tool string) bool { _, ok := served[tool]; return ok }, answered) {
+		if !slices.Contains(book.Identity.HandWrittenPresets, tool) {
+			out = append(out, tool)
+		}
+	}
+	return out
+}
+
 // checkLink is the link's part of check in a rulebook (S14, S8, S7): the
 // facts the link judges, read from the working folder and the plugins, and
 // the findings link.Findings makes of them. The book is the one validate read,
@@ -68,16 +80,13 @@ func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 			out, err = linkChecked{}, cerr
 		}
 	}()
-	var unserved []string
-	for _, tool := range link.Unserved(book, func(tool string) bool { _, ok := served[tool]; return ok }) {
-		if !slices.Contains(book.Identity.HandWrittenPresets, tool) {
-			unserved = append(unserved, tool)
-		}
-	}
+	// unranked also holds what gragas answers itself, which no plugin ranks
+	unserved := missingPlugins(book, served, answeredByGragas)
+	unranked := missingPlugins(book, served, func(model.Binding) bool { return false })
 	if err := rk.close(); err != nil {
 		// a tool no plugin serves cannot be ranked: that is its finding
 		// below, never a refusal; any other error ends the run
-		if u, ok := errors.AsType[*UnservedTools](err); !ok || !allIn(u.Tools, unserved) {
+		if u, ok := errors.AsType[*UnservedTools](err); !ok || !allIn(u.Tools, unranked) {
 			return out, err
 		}
 	}

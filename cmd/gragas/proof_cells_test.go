@@ -67,7 +67,7 @@ func TestTheProvenQueryOnThePagesProofRows(t *testing.T) {
 		}
 		lines[table] = fmt.Appendf(lines[table], "{%s}\n", strings.Join(members, ","))
 	}
-	for _, tool := range []string{"linter", "other"} {
+	for _, tool := range []string{"linter", "other", "gragas"} {
 		row("tools", map[string]any{"tool_id": tool, "description": "A made-up tool.", "hand_written_presets": false})
 	}
 	var cells []model.Cell

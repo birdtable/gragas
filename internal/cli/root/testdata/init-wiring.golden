@@ -10,14 +10,16 @@ Add these to the project, which init prints and does not write:
   hook pre-commit  git -c core.quotePath=false diff --cached --name-only --relative --diff-filter=ACMR | gragas query rules-for-files --files-from - --hook
     goes in the pre-commit hook too, above check's line so that check's result is the hook's, if you want the rules of the staged files printed: it ends 0, and check does not ask for it
   hook pre-commit  gragas check
-    goes in the pre-commit hook, where check lists the findings and ends 0: name with --fail-on the kinds to stop on
+    goes in the pre-commit hook
   hook pre-push    gragas check
-    goes in the pre-push hook, where check lists the findings and ends 0: name with --fail-on the kinds to stop on
-  ci               gragas check --fail-on upgrade-owed --fail-on installed-file-differs
+    goes in the pre-push hook
+  ci               gragas check
     goes in one step of your CI, after the install
   pointer          This project's rules come from gragas: `gragas query` answers a question over them, `gragas schema` says what a query can ask, `gragas status` says where the project stands, and `gragas explain <id>` explains one rule.
     goes in AGENTS.md, as the line that points the agent at the rules
   ignore           .gragas/state.json
+    goes in .gitignore
+  ignore           .gragas/runs/
     goes in .gitignore
 Take these out, since gragas has no guard command and each now fails:
   .githooks/pre-commit:12: gragas guard staged

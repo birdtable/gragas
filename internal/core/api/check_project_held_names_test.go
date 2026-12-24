@@ -162,7 +162,7 @@ func TestStatusAndExplainHideAListedNameOfTheChecksFile(t *testing.T) {
 
 	status := func() (model.ProjectStatus, error) {
 		return coreapi.StatusAt(t.Context(), e.Ports(), path.Join(string(e.root)), ".gragas/pin.json",
-			coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, Releases: e.ask.Releases, Contracts: e.Ports().Schema, NamesFile: "/names"})
+			coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, Readers: e.ask.Readers, Releases: e.ask.Releases, Contracts: e.Ports().Schema, NamesFile: "/names"})
 	}
 	said, err := status()
 	if err != nil {

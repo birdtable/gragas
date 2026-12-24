@@ -1,0 +1,9 @@
+$ gragas init --places the old code
+--- exit 2
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  usage      --places: the file could not be read: read the old code: it is
+  missing: read the old code: file does not exist
+    gragas help init
+--- stderr

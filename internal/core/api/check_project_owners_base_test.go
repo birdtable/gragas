@@ -87,7 +87,7 @@ func TestCheckSaysWhichOwnerIsNewSinceTheMergeBase(t *testing.T) {
 				links[c.at] = "a.go"
 			}
 			w.SeedRepo(l.Root, porttest.Repo{Index: files,
-				Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"},
+				Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"},
 				Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: base, Links: links}}})
 			w.SeedOutside("/names", "zorbquux\n")
 			a.Files.Owners = owners

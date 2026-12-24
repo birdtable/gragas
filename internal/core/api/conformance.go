@@ -248,9 +248,9 @@ func declaredSystems(src fs.FS) []audit.Declared {
 // CheckConformance adds to its report, without the part rules. It runs no tool
 // and writes no file. It has no names list, so its rows hide none: what a
 // person is told goes by CheckProjectAt.
-func TierContract(src fs.FS, rs []Reader, t TierTable, today string) Conformance {
+func TierContract(src fs.FS, rd Readers, t TierTable, today string) Conformance {
 	return conformanceOf(nil, audit.CheckTiers(audit.TierInput{
-		Repo: src, Sources: sourcesOf(rs), Tiers: t.table, SystemsFile: SystemsFile,
-		Systems: declaredSystems(src), Exempt: liveRows(src, today), CI: ciRuns(src, nil), PushHook: pushHook(src, nil), Say: sayBy(nil),
+		Repo: src, Sources: sourcesOf(rd.Rows), Tiers: t.table, SystemsFile: SystemsFile,
+		Systems: declaredSystems(src), Exempt: liveRows(src, today), CI: ciRuns(rd.Words.read, src, nil), PushHook: pushHook(src, nil), Say: sayBy(nil),
 	}))
 }

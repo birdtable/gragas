@@ -51,7 +51,7 @@ func TestACheckHoldsARuleOnlyWhereItIsWired(t *testing.T) {
 		{"a hook below the root", "npm run check", "svc/.husky/pre-push", "", "no hook git starts"},
 	} {
 		h := model.HeldCheck{Rule: "a.b.1", Command: c.command, Wired: model.HeldWired{File: c.file, Name: c.entry}}
-		got := project.JudgeHeld(heldFiles(files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		got := ciWords(t).JudgeHeld(heldFiles(files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
 		switch {
 		case c.fault == "" && (len(got.Faults) != 0 || !slices.Equal(got.Held, []string{"a.b.1"})):
 			t.Errorf("%s: %+v, want the rule held", c.name, got)
@@ -67,7 +67,7 @@ func TestACheckHoldsARuleOnlyWhereItIsWired(t *testing.T) {
 	} {
 		called := map[string]string{".husky/pre-push": "task a\n", "Taskfile.yml": "tasks:\n  a:\n    " + task + "\n"}
 		h := model.HeldCheck{Rule: "a.b.1", Command: "task a", Wired: model.HeldWired{File: ".husky/pre-push"}}
-		got := project.JudgeHeld(heldFiles(called), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		got := ciWords(t).JudgeHeld(heldFiles(called), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
 		if len(got.Held) != 0 || len(got.Faults) != 1 || !strings.Contains(got.Faults[0].Msg, "condition ("+by+")") {
 			t.Errorf("a followed task with %s: %+v, want it missing", by, got)
 		}
@@ -108,7 +108,7 @@ func TestACheckHoldsARuleOnlyWhereItIsWired(t *testing.T) {
 	} {
 		h := model.HeldCheck{Rule: "a.b.1", Command: run, Wired: model.HeldWired{File: c.file, Name: c.entry}}
 		read := heldFiles(map[string]string{"package.json": `{"scripts": {"authz": "node authz.js"}}`, c.file: c.data})
-		got := project.JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		got := ciWords(t).JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
 		switch {
 		case c.fault == "" && (len(got.Faults) != 0 || len(got.Held) != 1):
 			t.Errorf("%s holding %q: %+v, want the rule held", c.file, c.data, got)
@@ -120,7 +120,7 @@ func TestACheckHoldsARuleOnlyWhereItIsWired(t *testing.T) {
 	for _, other := range []string{"lefthook-local.yml", ".lefthook-local.toml", ".lefthook.yml", ".config/lefthook.yml"} {
 		h := model.HeldCheck{Rule: "a.b.1", Command: "node authz.js", Wired: model.HeldWired{File: "lefthook.yml", Name: "pre-commit"}}
 		read := heldFiles(map[string]string{"lefthook.yml": "pre-commit: {jobs: [{run: node authz.js}]}", other: ""})
-		got := project.JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		got := ciWords(t).JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
 		if len(got.Held) != 0 || len(got.Faults) != 1 || !strings.Contains(got.Faults[0].Msg, other+" stands beside") {
 			t.Errorf("%s beside lefthook.yml: %+v, want a fault naming it", other, got)
 		}
@@ -135,7 +135,7 @@ func TestACheckHoldsARuleOnlyWhereItIsWired(t *testing.T) {
 			}
 			return files(name)
 		}
-		got := project.JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		got := ciWords(t).JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
 		if len(got.Held) != 0 || len(got.Faults) != 1 || !strings.Contains(got.Faults[0].Msg, "could not be read") {
 			t.Errorf("an unreadable file beside lefthook.yml: %+v, want a fault saying so", got)
 		}
@@ -143,7 +143,7 @@ func TestACheckHoldsARuleOnlyWhereItIsWired(t *testing.T) {
 	// A job's args written in the command, word for word, are held.
 	h := model.HeldCheck{Rule: "a.b.1", Command: "node authz.js --strict", Wired: model.HeldWired{File: "lefthook.yml", Name: "pre-commit"}}
 	read := heldFiles(map[string]string{"lefthook.yml": "pre-commit: {jobs: [{run: node authz.js, args: --strict}]}"})
-	if got := project.JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} }); len(got.Held) != 1 {
+	if got := ciWords(t).JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} }); len(got.Held) != 1 {
 		t.Errorf("args written in the command: %+v, want the rule held", got)
 	}
 }
@@ -162,7 +162,7 @@ func TestACheckNeverReplacesATool(t *testing.T) {
 		{Rule: "own.two.1", Command: "b", Wired: wired},
 	}
 	seats := map[string]project.Seat{"by.tool.1": {ByTool: true}, "gone.rule.1": {Gone: "no rule has this id"}, "out.side.1": {Outside: true}}
-	got := project.JudgeHeld(heldFiles(map[string]string{".husky/pre-commit": "a\n"}), checks, func(r string) project.Seat { return seats[r] })
+	got := ciWords(t).JudgeHeld(heldFiles(map[string]string{".husky/pre-commit": "a\n"}), checks, func(r string) project.Seat { return seats[r] })
 	if len(got.Held) != 0 || !slices.Equal(got.Outside, []string{"out.side.1"}) || len(got.Faults) != 2 || !slices.Equal(got.NoEffect, []string{"by.tool.1"}) {
 		t.Errorf("verdict = %+v, want none held, one outside, two faults and the tool rule named", got)
 	}
@@ -245,7 +245,7 @@ func FuzzHeldWiring(f *testing.F) {
 		file := files[int(kind)%len(files)]
 		h := model.HeldCheck{Rule: "a.b.1", Command: command, Wired: model.HeldWired{File: file, Name: name}}
 		read := heldFiles(map[string]string{file: string(data), "package.json": string(data)})
-		got := project.JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		got := ciWords(t).JudgeHeld(read, []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
 		if len(got.Held)+len(got.Faults) != 1 {
 			t.Fatalf("%s holding %q, command %q, name %q: %+v", file, data, command, name, got)
 		}

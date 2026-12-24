@@ -16,6 +16,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -34,10 +35,15 @@ type placedCheck struct {
 	// read is the release the check read and verified, nil where the book was
 	// read from source files
 	read *pinnedRelease
+	// unheld are the tools whose placed files are not held, since the release
+	// refuses the pin's places
+	unheld map[string]bool
 	// book is that release's identity, whose tested set a value is ranked at
 	book model.RulebookIdentity
 	// names is the list a listed name is masked by
 	names *format.Names
+	// sources are the tools check reads configs of, rows and plugins.
+	sources []audit.Source
 }
 
 // placedChecks adds to out what is wrong with the files the lock's release
@@ -83,6 +89,13 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		c.book = read.book.Identity
 		c.from, err = placesOf(p.Tree, *read, l.Pin.Parts(), placedProject{root: l.Root, folder: l.Folder, byLock: true, lock: rec.Tools})
 	}
+	if err == nil {
+		pinned := l.Pin.Places
+		if _, refused := newPlaceFill(read.book, pinned); refused != nil {
+			c.unheld, pinned = toolsWithPlaces(read.book), nil
+		}
+		c.from, err = ask.own(p.Tree, l.Root, l.Folder, placeWords{presetLine, c.say}).fill(ctx, c.from, read.book, pinned)
+	}
 	if err != nil {
 		c.unchecked("the placed files were not held to release " + l.Pin.Version + ": " + err.Error())
 		return c.out, nil
@@ -92,12 +105,30 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	}
 	var halt error
 	for _, tool := range c.tools() {
-		halt = errors.Join(halt, c.tool(ctx, tool))
+		if c.unheld[tool] {
+			c.unchecked("the files placed for " + tool + " were not held: the release refuses the pin's places, and rules of " + tool + " fill from places")
+		} else {
+			halt = errors.Join(halt, c.tool(ctx, tool))
+		}
+		c.second(repo, tool)
 	}
 	c.namedFiles(repo)
 	c.dropped()
 	c.unread(kept, c.beside)
 	return c.out, halt
+}
+
+// toolsWithPlaces are the tools a binding of book fills from a place.
+func toolsWithPlaces(book model.Book) map[string]bool {
+	out := map[string]bool{}
+	for _, rule := range book.Rules {
+		for _, bd := range rule.Bindings {
+			if bd.Fills != nil {
+				out[bd.Tool] = true
+			}
+		}
+	}
+	return out
 }
 
 // keptBelow is each file and folder in a tool's folder of the project's presets

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/model"
@@ -135,4 +136,55 @@ func TestEachLoaderCheckRefusesItsBrokenRow(t *testing.T) {
 			})
 		}
 	}
+}
+
+// TestTwoRulesOnOneKeyOfGragasAreRefused: a key check computes is bound by one
+// rule, and both are named. Risk: the later rule takes the key and the first is
+// lost without a word.
+func TestTwoRulesOnOneKeyOfGragasAreRefused(t *testing.T) {
+	t.Parallel()
+	two := func(status, first, second string) storeRows {
+		return storeRows{
+			"rules":    {ruleOfStatus("go.errors.1", "active"), ruleOfStatus("go.errors.2", status)},
+			"bindings": {onKey("go.errors.1", first), onKey("go.errors.2", second)},
+		}
+	}
+	for name, rows := range map[string]storeRows{"two keys": two("active", "debt", "fold"), "the layout": two("active", "layout", "layout"), "a proposed rule": two("proposed", "debt", "debt")} {
+		if err := loadRows(t, coreapi.OneRuleAKey(), rows); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for _, status := range []string{"active", "trial"} {
+		err := loadRows(t, coreapi.OneRuleAKey(), two(status, "debt", "debt"))
+		if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), "go.errors.1") || !strings.Contains(err.Error(), "go.errors.2") {
+			t.Errorf("two rules, the second %s, on one key: %v", status, err)
+		}
+	}
+}
+
+// TestValidateSaysTwoRulesOnOneKeyAtEachRule: validate says the refusal of two
+// rules on one key at the line of each. Risk: an author is told of one of the
+// two, or of neither one's place.
+func TestValidateSaysTwoRulesOnOneKeyAtEachRule(t *testing.T) {
+	t.Parallel()
+	_, dir, run, commit := tablesProject(t)
+	rows := []string{ruleOfStatus("base.general.2", "active"), ruleOfStatus("base.general.3", "active")}
+	writeIn(t, dir, "tools.jsonl", `{"tool_id":"gragas","description":"The checker.","hand_written_presets":false}`+"\n")
+	writeIn(t, dir, "rules.jsonl", readIn(t, dir, "rules.jsonl")+strings.Join(rows, "\n")+"\n")
+	writeIn(t, dir, "bindings.jsonl", onKey("base.general.2", "debt")+"\n"+onKey("base.general.3", "debt")+"\n")
+	commit()
+	code, said := run("validate")
+	if code != 1 || !strings.Contains(said, "are not checked by one key") || !strings.Contains(said, ruleRows+":2") || !strings.Contains(said, ruleRows+":3") {
+		t.Errorf("validate over two rules on one key: exit %d\n%s", code, said)
+	}
+}
+
+// ruleOfStatus is a row of rules for id, of the status.
+func ruleOfStatus(id, status string) string {
+	return strings.Replace(strings.Replace(heldRule, "go.errors.1", id, 1), "active", status, 1)
+}
+
+// onKey is a row of bindings: the rule id is checked by the key of gragas.
+func onKey(id, key string) string {
+	return `{"rule_id":"` + id + `","n":1,"tool_id":"gragas","target":"source","entry":"` + key + `","severity":"error","rung":0,"run_point":"push"}`
 }

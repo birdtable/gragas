@@ -80,6 +80,10 @@
     "unproven": {
       "light": "#5a5850",
       "dark": "#aba99f"
+    },
+    "warns": {
+      "light": "#5a5850",
+      "dark": "#aba99f"
     }
   },
   "observations": {

@@ -134,15 +134,17 @@ func Shippable(book model.Book, chain model.Chain, wanted func(tool string) bool
 
 // Unserved is, in canon order, the tools that an active or trial rule of the
 // book binds below the last rung and that served says nothing holds: the tools
-// whose entries Shippable would not hand to any plugin.
-func Unserved(book model.Book, served func(tool string) bool) []string {
+// whose entries Shippable would not hand to any plugin. A binding that
+// answered says gragas answers itself asks for no plugin; it is asked of each
+// binding, so another of the same tool still names it.
+func Unserved(book model.Book, served func(tool string) bool, answered func(model.Binding) bool) []string {
 	seen := map[string]bool{}
 	for _, r := range book.Rules {
 		if r.Status != model.Active && r.Status != model.Trial {
 			continue
 		}
 		for _, b := range r.Bindings {
-			if b.Rung < model.MaxRung && !served(b.Tool) {
+			if b.Rung < model.MaxRung && !served(b.Tool) && !answered(b) {
 				seen[b.Tool] = true
 			}
 		}

@@ -133,7 +133,8 @@ func (c *placedCheck) loadedAt(repo fs.FS, tool string, at *plugin.SettingAt, pl
 		c.unchecked(tool + ": whether " + placed + " is loaded is not known: " + why)
 	}
 	var names []string
-	for _, r := range c.ask.Readers.Rows {
+	// The sources hold a plugin-read tool's names too.
+	for _, r := range c.sources {
 		if r.Tool == tool {
 			names = append(names, r.Files...)
 		}

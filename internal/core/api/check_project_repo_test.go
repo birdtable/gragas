@@ -40,7 +40,7 @@ func repoFiles() map[string]string {
 func tracked(t *testing.T, w projWorld, l project.Loaded, files map[string]string) coreapi.ProjectAsk {
 	t.Helper()
 	w.SeedRepo(l.Root, porttest.Repo{Index: files,
-		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0"},
+		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"},
 		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: map[string]string{"a.go": "package p\n"}}}})
 	w.SeedOutside("/names", "zorbquux\n")
 	a := asked()
@@ -81,8 +81,8 @@ func kindsOf(p model.ProjectCheck) []model.GateKind {
 // TestCheckProjectListsTheThreeRepositoryChecksAfterItsOwn: below a pin, the
 // names, the tracked files and the counts are judged over the project's own
 // tree and history, under the rules of the pinned parts, and listed after the
-// project's own findings in the order of the kinds. The run still ends done,
-// and --fail-on ends it on each of the three kinds.
+// project's own findings in the order of the kinds. The names and the tracked
+// files end it on findings, the counts are only listed.
 // Planted failure: checkProject returns its own findings without repoChecks'.
 func TestCheckProjectListsTheThreeRepositoryChecksAfterItsOwn(t *testing.T) {
 	t.Parallel()
@@ -100,16 +100,19 @@ func TestCheckProjectListsTheThreeRepositoryChecksAfterItsOwn(t *testing.T) {
 			t.Errorf("finding %d is %+v; want it at %s, under its rule, with its fix", i, f, at)
 		}
 	}
-	if got.Word() != model.Done {
-		t.Errorf("ended %q, want done: a finding ends the run only under --fail-on\n%+v", got.Word(), got.NotChecked)
+	if got.Word() != model.Findings {
+		t.Errorf("ended %q, want findings\n%+v", got.Word(), got.NotChecked)
 	}
 	for _, k := range want {
-		if !got.FailOn([]model.GateKind{k}) {
-			t.Errorf("--fail-on %s does not end the run on findings", k)
+		if failsOn(got, []model.GateKind{k}) == (k == model.GateCounts) {
+			t.Errorf("a finding of %s fails: %t", k, k == model.GateCounts)
 		}
 	}
 	doc := coreapi.ProjectDocOf(got, got.Word())
-	if !slices.Equal(doc.Findings, got.Findings) {
+	same := func(d coreapi.DocFinding, f model.GateFinding) bool {
+		return d.GateFinding == f && d.Fails == f.Fails()
+	}
+	if !slices.EqualFunc(doc.Findings, got.Findings, same) {
 		t.Errorf("the document's findings are %+v; want the four", doc.Findings)
 	}
 }

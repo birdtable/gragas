@@ -31,8 +31,8 @@ func RepoRulesOf(bs []RepoBinding) map[string]string {
 func Countings(rows []Reader) []Counting {
 	var out []Counting
 	for _, r := range rows {
-		if len(r.Exclusions) > 0 || len(r.Loosening) > 0 || r.Directive != "" || len(r.Forms) > 0 || r.sets != nil {
-			out = append(out, Counting{Configs: r.Files, Exclusions: r.Exclusions, Loosening: r.Loosening, Directive: r.Directive, Forms: r.Forms, FoldKeys: r.FoldKeys, sets: r.sets})
+		if len(r.Exclusions) > 0 || len(r.Loosening) > 0 || r.Directive != "" || len(r.Forms) > 0 || len(r.Ignores) > 0 || len(r.IgnoreFlags) > 0 || r.Patterns.named() || r.sets != nil {
+			out = append(out, Counting{Configs: r.Files, Exclusions: r.Exclusions, Loosening: r.Loosening, Directive: r.Directive, Forms: r.Forms, FoldKeys: r.FoldKeys, sets: r.sets, Ignores: r.Ignores, Tool: r.Tool, IgnoreFlags: r.IgnoreFlags, Patterns: r.Patterns})
 		}
 	}
 	return out

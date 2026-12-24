@@ -13,6 +13,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 |---|---|---|---|---|---|
 | validate | R | listing | the rulebook's table files, in canonical form (--apply) | done, findings | validate |
 | rule (new, edit, promote, demote, retire) | R | plan | <layer>/<part>/rules/<concern>.jsonl, history.jsonl, ids.lock | done, declined, refused | plan |
+| bind | R | plan | <layer>/<part>/rules/<concern>.jsonl, pairs/<rule-id>/<n>/, history.jsonl | done, declined, refused, not ready | plan |
 | coverage | B | listing | nothing | done | coverage |
 | tools | B | listing | nothing | done | tools |
 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing | this machine's record of approvals (approve, and approve --from-lock for every plugin the lock names), plugins/<name>/<version>/ files and plugins/lock.json (add), plugins/<name>/<version>/ files and plugins/lock.json, and the replaced version's files removed (upgrade), plugins/<name>/<version>/testdata/ recordings and cases (record) | done, findings, not ready, refused, declined | plugin |

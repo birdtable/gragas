@@ -83,6 +83,15 @@ func projectSaid(e model.ProjectExplained) string {
 	return fmt.Sprintf("%s: %s, against release %s", e.Asked, model.Plural(len(e.Observations), "entry"), e.Release)
 }
 
+// notes is a note for each line.
+func notes(lines []string) []model.Block {
+	out := make([]model.Block, len(lines))
+	for i, line := range lines {
+		out[i] = model.Note{Text: line}
+	}
+	return out
+}
+
 // projectLead is the explanation above the closing word: what a rule says, with
 // its reasoning and one example pair, a table of the observations, then each
 // unmapped or excluded entry's sentence, the links and the tools whose config
@@ -93,6 +102,7 @@ func projectLead(e model.ProjectExplained) []model.Block {
 		out = append(out, model.Note{Text: fmt.Sprintf("%s is now %s", e.Asked, e.Rule)})
 	}
 	out = append(out, ruleBlocks(e.Says)...)
+	out = append(out, notes(e.Places)...)
 	if e.NoProject != "" {
 		out = append(out, model.Note{Text: e.NoProject})
 	}
@@ -180,7 +190,7 @@ func ownCheckNotes(rows []model.HeldRow) []model.Block {
 	for _, r := range rows {
 		switch {
 		case held:
-			out = append(out, model.Note{Text: "held by the project's own check: " + r.Command + "; gragas does not run it or prove it"})
+			out = append(out, model.Note{Text: "held by the project's own check: " + r.Command + "; gragas does not run it or prove it" + kit.ByWord(r)})
 		case r.State == model.HeldIsMissing:
 			out = append(out, model.Note{Text: "not held by the project's own check: " + r.Why})
 		case r.State == model.HeldIsNoEffect:

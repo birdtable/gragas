@@ -62,12 +62,16 @@ type ruleTarget struct {
 // summary, the rule's row, the entry that records it, the file writes that
 // make it, and the lines of the tables that change.
 type ruleChange struct {
-	argv    []string
+	argv []string
+	// kept is the words the history keeps, where they are not argv.
+	kept    []string
 	summary string
 	rule    model.StoredRule
 	entry   model.HistoryEntry
 	writes  []model.RuleWrite
 	moved   []movedLine
+	// copies is set where the writes hold files copied from outside.
+	copies bool
 }
 
 // movedLine is one line of a table as a change finds it and leaves it: was is

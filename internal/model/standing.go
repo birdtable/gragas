@@ -44,18 +44,19 @@ func Standings() []Standing {
 }
 
 // Mark is shown beside a standing and never replaces it (spec 17.3). It has
-// three values.
+// four values.
 type Mark string
 
-// The three marks.
+// The four marks.
 const (
 	MarkTrial    Mark = "trial"
 	MarkBlocked  Mark = "blocked"
 	MarkUnproven Mark = "unproven"
+	MarkWarns    Mark = "warns"
 )
 
 // Marks is the closed set, in the order spec 17.3 lists them.
-func Marks() []Mark { return []Mark{MarkTrial, MarkBlocked, MarkUnproven} }
+func Marks() []Mark { return []Mark{MarkTrial, MarkBlocked, MarkUnproven, MarkWarns} }
 
 // BindingRef names one binding of a rule by what decides it: the rule and
 // the binding's deciding fields (every field but the remedy, which is display

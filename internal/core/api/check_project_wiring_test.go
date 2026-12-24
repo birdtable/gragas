@@ -13,7 +13,7 @@ const (
 	wiredPreCommit = ".githooks/pre-commit"
 	wiredPrePush   = ".githooks/pre-push"
 	wiredCI        = ".github/workflows/ci.yml"
-	wiredCILine    = "gragas check --fail-on upgrade-owed --fail-on installed-file-differs"
+	wiredCILine    = "gragas check"
 )
 
 // wired is a project whose two hooks and whose CI hold init's lines, among
@@ -21,8 +21,8 @@ const (
 func wired() map[string]string {
 	return map[string]string{
 		wiredPreCommit: "export TOKEN=s3cret-in-hook\ngragas check\n",
-		wiredPrePush:   "gragas check --fail-on counts",
-		wiredCI:        "jobs:\n  a:\n    steps:\n      - run: " + wiredCILine + "\n",
+		wiredPrePush:   "gragas check",
+		wiredCI:        ciFile("      - run: " + wiredCILine + "\n"),
 	}
 }
 
@@ -72,7 +72,7 @@ func TestCheckSaysWhichHookAndCILinesAreMissing(t *testing.T) {
 		{"wired", func(map[string]string) {}, nil, ""},
 		{"the pre-commit line taken out", func(f map[string]string) { f[wiredPreCommit] = "true\n" }, []string{"the pre-commit hook"}, ""},
 		{"the line only in a comment", func(f map[string]string) { f[wiredPrePush] = "  # gragas check\n" }, []string{"the pre-push hook"}, ""},
-		{"CI runs check without its kinds", func(f map[string]string) { f[wiredCI] = "- run: gragas check\n" }, []string{"the CI line"}, ""},
+		{"the CI line taken out", func(f map[string]string) { f[wiredCI] = ciFile("      - run: true\n") }, []string{"the CI line"}, ""},
 		{"no file at all", func(f map[string]string) { clear(f) }, []string{"the pre-commit hook", "the pre-push hook", "the CI line"}, ""},
 		{"a hook manager holds both", func(f map[string]string) {
 			delete(f, wiredPreCommit)
@@ -96,9 +96,14 @@ func TestCheckSaysWhichHookAndCILinesAreMissing(t *testing.T) {
 		var missing []string
 		for _, f := range ofKind(got, model.GateWiringMissing) {
 			missing = append(missing, f.Entity)
-			line := "gragas check"
-			if f.Entity == "the CI line" {
-				line = wiredCILine
+			line := wiredCILine
+			// the CI line of a CI gragas reads alone fails the check
+			ci := f.Entity == "the CI line"
+			if fails := ci && c.name != "no file at all"; f.Fails() != fails {
+				t.Errorf("%s: the finding of %s fails: %t, want %t", c.name, f.Entity, f.Fails(), fails)
+			}
+			if ci && c.name == "no file at all" && !strings.Contains(f.Msg, "was not looked for") {
+				t.Errorf("%s: a CI gragas reads no file of is said %q", c.name, f.Msg)
 			}
 			if !strings.HasPrefix(f.Fix, "add to ") || !strings.HasSuffix(f.Fix, ": "+line) {
 				t.Errorf("%s: the fix %q does not carry the line %q", c.name, f.Fix, line)

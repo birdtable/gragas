@@ -153,7 +153,13 @@ func builtIndex(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	if err != nil {
 		return project.Index{}, err
 	}
-	return project.IndexOf(book, ms, resolved), nil
+	idx := project.IndexOf(book, ms, resolved)
+	for i, e := range link.JoinedPreset(idx.PresetEntries(), book.Identity.HandWrittenPresets) {
+		if len(e.Binding.Options) > 0 {
+			idx.Preset[i].Options = e.Binding.Options
+		}
+	}
+	return idx, nil
 }
 
 // keepIndex builds the explain index of l on its first need: when no index is

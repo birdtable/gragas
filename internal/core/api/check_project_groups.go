@@ -111,7 +111,12 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 		groups, r := configGroups(tree, l, src, units, sc)
 		rows = append(rows, r...)
 		for _, g := range groups {
-			got := checkGroup(ctx, in, src, g)
+			var got audit.Result
+			if _, ok := sc.by.manifests[src.Tool]; ok {
+				got = sc.by.group(ctx, tree, l, src, g)
+			} else {
+				got = checkGroup(ctx, in, src, g)
+			}
 			// Two packages' configs may name one rule file, and what is said
 			// of it is said once.
 			res.Findings = addNew(res.Findings, got.Findings)

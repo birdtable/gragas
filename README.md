@@ -102,6 +102,7 @@ Every command gragas has, from one registry. The full table, with where each run
 |---|---|
 | `gragas validate` | Check a rulebook and list what is wrong in it |
 | `gragas rule` | Add or change a rule, with its history. Takes new, edit, promote, demote, retire |
+| `gragas bind` | Bind a rule to the tool entry that holds it |
 | `gragas coverage` | List the rules bound to a tool and those bound to none |
 | `gragas tools` | List the tools the rules bind to |
 | `gragas plugin` | Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks. Takes test, contract, list, approve, add, upgrade, record |

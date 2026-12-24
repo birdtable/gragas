@@ -75,6 +75,9 @@ type Counting struct {
 	FoldKeys bool
 	// Sets is how the tool's config switches its linters, nil for none.
 	Sets *Sets
+	// Ignores are the names of the tool's ignore files, at any depth and in
+	// any case: each line of one that the tool reads leaves something out.
+	Ignores []string
 }
 
 // Loosening is a value of a tool's config that excludes more than the tool's
@@ -167,8 +170,31 @@ func NewCounter(tools []Counting) func(f Doc) []Counted {
 	}
 	forms := compileForms(tools)
 	return func(f Doc) []Counted {
-		return append(countedBy(f, tools, directives, kinds), formCounted(f, forms)...)
+		out := append(countedBy(f, tools, directives, kinds), formCounted(f, forms)...)
+		return append(out, ignoreCounted(f, tools)...)
 	}
+}
+
+// ignoreCounted is the lines of f where it is a tool's ignore file: each line
+// but a blank one and one that starts with #, trimmed, counted as a directive
+// of the file's name.
+func ignoreCounted(f Doc, tools []Counting) []Counted {
+	var out []Counted
+	for _, c := range tools {
+		for _, name := range c.Ignores {
+			if !strings.EqualFold(path.Base(f.Path), name) {
+				continue
+			}
+			n := 0
+			for line := range strings.SplitSeq(f.Text, "\n") {
+				n++
+				if line = strings.TrimSpace(line); line != "" && !strings.HasPrefix(line, "#") {
+					out = append(out, Counted{Kind: DirectiveKind(name), File: f.Path, Line: n, Text: line})
+				}
+			}
+		}
+	}
+	return out
 }
 
 // countedBy is the counted lines of f, with the directives of the tools

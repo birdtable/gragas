@@ -50,7 +50,7 @@ func judgeSettings(in Input, c config, b Binding, e plugin.Entry, res *Result) {
 		case w != "":
 			saysWeaker(in, c, b, w, res)
 		case u != "":
-			res.Unjudged = append(res.Unjudged, settingSays(c, b, u))
+			saysUnjudged(in, c, b, u, res)
 		}
 	}
 	judgeExcepts(in, c, b, e, res)
@@ -62,11 +62,23 @@ func settingSays(c config, b Binding, missing string) Finding {
 
 // saysWeaker adds a weaker setting to res, as waived where its rule is.
 func saysWeaker(in Input, c config, b Binding, missing string, res *Result) {
-	if until, ok := lookup(in, b.Rule); ok {
-		res.Exempt = append(res.Exempt, Exempt{settingSays(c, b, missing), until})
+	unlessWaived(in, b.Rule, settingSays(c, b, missing), res, &res.Findings)
+}
+
+// saysUnjudged adds what of a setting could not be judged to res, as waived
+// where its rule is: a waiver is the way out for a setting with a good reason.
+func saysUnjudged(in Input, c config, b Binding, missing string, res *Result) {
+	unlessWaived(in, b.Rule, settingSays(c, b, missing), res, &res.Unjudged)
+}
+
+// unlessWaived adds f to the list into, or to res's exempt where rule is
+// waived.
+func unlessWaived(in Input, rule string, f Finding, res *Result, into *[]Finding) {
+	if until, ok := lookup(in, rule); ok {
+		res.Exempt = append(res.Exempt, Exempt{f, until})
 		return
 	}
-	res.Findings = append(res.Findings, settingSays(c, b, missing))
+	*into = append(*into, f)
 }
 
 // judgeExcepts is judgeSettings of the exceptions alone.
@@ -76,7 +88,7 @@ func judgeExcepts(in Input, c config, b Binding, e plugin.Entry, res *Result) {
 	}
 	say := func(missing string) Finding { return settingSays(c, b, missing) }
 	weaker := func(missing string) { saysWeaker(in, c, b, missing, res) }
-	unjudged := func(why string) { res.Unjudged = append(res.Unjudged, say(why)) }
+	unjudged := func(why string) { saysUnjudged(in, c, b, why, res) }
 	base := path.Join(in.Dir, path.Dir(c.File))
 	if base == "." {
 		base = ""

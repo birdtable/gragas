@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -67,6 +69,7 @@ func ListTools(ctx context.Context, p port.Ports, root model.Root) (model.ToolsL
 		return model.ToolsListing{}, &FindingsError{Count: n}
 	}
 	held, bound := heldEntries(in.rep.Book.Rules)
+	asks := askingTools(in.rep.Book.Rules)
 	tested := map[string]string{}
 	if in.tested != nil {
 		for _, v := range in.tested.Tools {
@@ -77,7 +80,7 @@ func ListTools(ctx context.Context, p port.Ports, root model.Root) (model.ToolsL
 	if err != nil {
 		return model.ToolsListing{}, err
 	}
-	return model.ToolsListing{Dir: in.rep.Dir, Rules: bound, Rows: toolRows(held, tested, served),
+	return model.ToolsListing{Dir: in.rep.Dir, Rules: bound, Rows: toolRows(held, asks, tested, served),
 		Checkers: checkerRows(in.rep.Book.Identity.Name, in.rep.Checkers)}, nil
 }
 
@@ -107,11 +110,12 @@ func servingPlugins(ctx context.Context, plugins port.Plugins, root model.Root, 
 // Unserved is the tools a rule of l binds to that no installed plugin
 // serves, by name: while there is one, the listing is not ready, for no check
 // of the rulebook reads that tool's config. A tool only the
-// tested set names is not one.
+// tested set names is not one, and neither is one whose every binding gragas
+// answers itself.
 func Unserved(l model.ToolsListing) []string {
 	var out []string
 	for _, r := range l.Rows {
-		if r.Plugin == nil && len(r.Entries) > 0 {
+		if r.Plugin == nil && len(r.Entries) > 0 && !r.Answered {
 			out = append(out, r.Tool)
 		}
 	}
@@ -166,9 +170,29 @@ func heldEntries(rules []model.Rule) (map[string]map[entryKey][]model.RuleID, in
 	return held, bound
 }
 
+// askingTools are the tools with a binding that gragas does not answer itself.
+func askingTools(rules []model.Rule) map[string]bool {
+	asks := map[string]bool{}
+	for _, r := range rules {
+		for _, b := range r.Bindings {
+			if !answeredByGragas(b) {
+				asks[b.Tool] = true
+			}
+		}
+	}
+	return asks
+}
+
+// answeredByGragas says whether gragas answers b itself, so that no plugin is
+// asked for it: a key its checks compute, at rung 0 alone as check reads them,
+// or a recorded run.
+func answeredByGragas(b model.Binding) bool {
+	return b.Tool == audit.Program && b.Rung == 0 && audit.Computed(b.Key) || proof.IsRecorded(b)
+}
+
 // toolRows is a row for each tool a rule binds to or the tested set names, by
 // name, with its tested version, the plugin that serves it and its entries.
-func toolRows(held map[string]map[entryKey][]model.RuleID, tested map[string]string, served map[string]model.ToolPlugin) []model.ToolRow {
+func toolRows(held map[string]map[entryKey][]model.RuleID, asks map[string]bool, tested map[string]string, served map[string]model.ToolPlugin) []model.ToolRow {
 	names := make([]string, 0, len(held)+len(tested))
 	for n := range held {
 		names = append(names, n)
@@ -181,7 +205,7 @@ func toolRows(held map[string]map[entryKey][]model.RuleID, tested map[string]str
 	slices.Sort(names)
 	var rows []model.ToolRow
 	for _, n := range names {
-		row := model.ToolRow{Tool: n, Tested: tested[n], Entries: entryRows(held[n])}
+		row := model.ToolRow{Tool: n, Tested: tested[n], Entries: entryRows(held[n]), Answered: !asks[n]}
 		if pl, ok := served[n]; ok {
 			row.Plugin = &pl
 		}

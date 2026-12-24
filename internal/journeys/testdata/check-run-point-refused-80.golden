@@ -1,0 +1,9 @@
+$ gragas check --run-point never
+--- exit 2
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  usage      --run-point names "never", which is no run point: the run points
+  are edit, commit, push, land, review, release, deploy
+    gragas help check
+--- stderr

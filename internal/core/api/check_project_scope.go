@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -14,6 +15,8 @@ import (
 // the bindings in scope in each unit, and a line for each rule an exemption
 // lifts in a unit.
 type scoped struct {
+	// by judges the tools read by their plugin.
+	by     pluginTools
 	all    []audit.Binding
 	inUnit [][]audit.Binding
 	exempt []string
@@ -22,7 +25,7 @@ type scoped struct {
 	unnarrowed int
 }
 
-// scopeBook holds each active and trial rule with a rung 0 config binding to
+// scopeBook holds each active and trial rule with a config binding below the review rung to
 // each unit (project.Scope.Applies).
 func scopeBook(b model.Book, units []unit, pinKinds []string) scoped {
 	out := scoped{inUnit: make([][]audit.Binding, len(units))}
@@ -118,13 +121,13 @@ func deepestUnit(units []unit, file string) int {
 	return at
 }
 
-// configBindings are r's rung 0 (tool, key) bindings that a config is judged
-// against: the program's computed keys are not, since the program computes
-// them.
+// configBindings are r's (tool, key) bindings below the review rung that a config is judged
+// against: the program's own keys are not, since it computes them or a
+// recorded run shows them.
 func configBindings(r model.Rule) []audit.Binding {
 	var out []audit.Binding
 	for _, bd := range r.Bindings {
-		if bd.Rung != 0 || bd.Tool == "" || bd.Key == "" || bd.Tool == audit.Program && audit.Computed(bd.Key) {
+		if bd.Rung >= model.MaxRung || bd.Tool == "" || bd.Key == "" || bd.Tool == audit.Program && audit.Computed(bd.Key) || proof.IsRecorded(bd) {
 			continue
 		}
 		out = append(out, audit.Binding{Rule: string(r.ID), Tool: bd.Tool, Key: bd.Key, Off: bd.Severity == model.SeverityOff, Reason: bd.Reason, Owner: ownerPlace(bd.Owner)})

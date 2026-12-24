@@ -625,6 +625,7 @@ func TestLoadTablesReadsTheTermsSourcesAndDecisions(t *testing.T) {
 // which one implies the other, and the dimensions of a rule's file.
 func vocabularyRows() map[string]model.StoreRows {
 	return map[string]model.StoreRows{
+		placesQuery:     {Columns: []string{"place_id", "shape", "line", "example", "exempts", "one"}, Rows: [][]any{{"views", "paths", "where the views lie", nil, "true", nil}}},
 		dimensionsQuery: {Columns: []string{"dimension_id", "description", "when_missing"}, Rows: [][]any{{"alpha", "a", "refuse"}, {"beta", "b", "nothing"}}},
 		valuesQuery:     {Columns: []string{"tag_id", "dimension_id", "description", "name"}, Rows: [][]any{{"one", "alpha", "first", "One"}, {"two", "beta", "second", nil}}},
 		impliesQuery:    {Columns: []string{"tag_id", "related_tag_id"}, Rows: [][]any{{"one", "two"}}},
@@ -646,6 +647,7 @@ func TestLoadTablesReadsTheVocabulary(t *testing.T) {
 		Tags: []model.VocabularyTag{{ID: "one", Dimension: "alpha", Description: "first", Name: "One", Implies: []string{"two"}},
 			{ID: "two", Dimension: "beta", Description: "second"}},
 		RuleFileDimensions: []string{"beta", "alpha"},
+		Places:             []model.Place{{ID: "views", Shape: "paths", Line: "where the views lie", Exempts: true}},
 	}
 	if !reflect.DeepEqual(got.Vocabulary, want) {
 		t.Errorf("vocabulary:\n got %+v\nwant %+v", got.Vocabulary, want)
@@ -879,6 +881,17 @@ func TestARuleOfAPartNoTagNamesIsAFinding(t *testing.T) {
 	want := []Finding{{File: "rules.jsonl", Msg: `rule og.style.1 is of the part "og", which no part tag names, so it applies to no project: give it a part of tags.jsonl`}}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings %v, want %v", got, want)
+	}
+}
+
+// TestAPlaceExampleNotReadIsAFinding: a place's example that names a key
+// twice is a finding, and one that reads, or none, is not.
+// Risk: the place is filled with nothing and validate says nothing.
+func TestAPlaceExampleNotReadIsAFinding(t *testing.T) {
+	t.Parallel()
+	got := unread("places.jsonl", []model.Place{{ID: "a", Example: `{"k":[1]}`}, {ID: "b"}, {ID: "c", Example: `{"k":1,"k":2}`}})
+	if len(got) != 1 || got[0].File != "places.jsonl" || !strings.Contains(got[0].Msg, "place c cannot be read") {
+		t.Errorf("findings %v, want one of the place c", got)
 	}
 }
 

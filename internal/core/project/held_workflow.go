@@ -14,13 +14,16 @@ import (
 type heldText struct {
 	text string
 	ends bool
+	// goPath is the usual PATH lines where a shell reads the text and nothing says where GOPATH
+	// is, so that a Go project's own PATH line changes nothing gragas reads.
+	goPath []string
 }
 
 // wiredTexts are the texts of the entry h is wired in, and apart from them
 // those git runs only under a condition.
-func wiredTexts(h model.HeldCheck, data []byte) ([]heldText, []conditioned, error) {
+func (ws Words) wiredTexts(h model.HeldCheck, data []byte) ([]heldText, []conditioned, error) {
 	if kindOfWired(h.Wired.File) == wiredWorkflow {
-		texts, err := jobTexts(h, data)
+		texts, err := ws.jobTexts(h, data, "")
 		return texts, nil, err
 	}
 	r, err := entryTexts(h.Wired, data)
@@ -35,11 +38,12 @@ func wiredTexts(h model.HeldCheck, data []byte) ([]heldText, []conditioned, erro
 }
 
 // jobTexts are the run texts of the job h names in a CI workflow: of each step
-// that every run of the job runs, in the root's folder. The error says why the
+// that every run of the job runs, in the root's folder, or, where folder is not
+// empty, in that folder of the tree and no other. The error says why the
 // job holds nothing: no change starts it, it can be skipped, or it can be
 // green when a step fails. Whether the forge asks for the job before a merge
 // is no fact of the file, and is not read.
-func jobTexts(h model.HeldCheck, data []byte) ([]heldText, error) {
+func (ws Words) jobTexts(h model.HeldCheck, data []byte, folder string) ([]heldText, error) {
 	file, name := h.Wired.File, h.Wired.Name
 	v, err := ordered.ParseTextKeys(data)
 	if err != nil {
@@ -63,23 +67,29 @@ func jobTexts(h model.HeldCheck, data []byte) ([]heldText, error) {
 	fault := func(why string) error {
 		return fmt.Errorf("%s in %s does not run %q so that its failing counts: %s", name, file, h.Command, why)
 	}
-	if why := jobPasses(top, jobs, job); why != "" {
+	if why := jobPasses(top, jobs, job, folder); why != "" {
 		return nil, fault(why)
 	}
 	var out []heldText
-	skipped, named := "", false
+	skipped, named, wrote := "", false, false
+	moved := ws.movesGoPath(top, job)
 	for _, step := range ordered.Maps(job.List("steps")) {
 		text, ok := step.Val("run").(string)
 		if !ok {
 			continue
 		}
-		why := first(carried(step, "its step has ", "if", "continue-on-error", "working-directory"), stepShell(top, job, step))
+		why := first(onCondition(step), carried(step, "its step has ", "continue-on-error"))
+		why = first(why, first(elsewhere(top, job, step, folder), stepShell(top, job, step)))
+		if wrote {
+			why = first(why, written)
+		}
+		wrote = wrote || ws.writesEnv(step, moved)
 		if why = first(why, shellEnv(step)); why == "" && strings.Contains(text, "${{") {
 			why = "its step's text holds a ${{ }}, which the CI fills in before a shell reads it, with whatever stands there: hand the value over in env"
 		}
 		switch holds := strings.Contains(text, h.Command); {
 		case why == "":
-			out = append(out, heldText{text: text, ends: true})
+			out = append(out, heldText{text: text, ends: true, goPath: ws.goPath(!moved)})
 			named = named || holds
 		case holds:
 			skipped = first(skipped, why)
@@ -157,11 +167,14 @@ func changeEvent(name string, with *ordered.Map) bool {
 
 // jobPasses is why a run of the workflow can skip job, run it in another
 // folder or call it green when a step fails, empty where it cannot.
-func jobPasses(top, jobs, job *ordered.Map) string {
+func jobPasses(top, jobs, job *ordered.Map, folder string) string {
 	if why := carried(job, "the job has ", "if", "continue-on-error"); why != "" {
 		return why
 	}
 	for _, m := range []*ordered.Map{top, job} {
+		if folder != "" {
+			break // each step is held to the folder itself
+		}
 		if why := carried(sub(sub(m, "defaults"), "run"), "its defaults have ", "working-directory"); why != "" {
 			return why
 		}
@@ -191,6 +204,64 @@ func jobPasses(top, jobs, job *ordered.Map) string {
 			return why
 		}
 		next = append(next, needs(needed)...)
+	}
+	return ""
+}
+
+// stringValue is v where it is a text, and empty where it is anything else.
+func stringValue(v any) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return ""
+}
+
+// onCondition is why a step may be skipped, empty where it has no if, or one
+// that only runs it in more cases.
+func onCondition(step *ordered.Map) string {
+	v, ok := step.Get("if")
+	if !ok {
+		return ""
+	}
+	text := stringValue(v)
+	if in, ok := strings.CutPrefix(strings.TrimSpace(text), "${{"); ok {
+		text, _ = strings.CutSuffix(in, "}}")
+	}
+	if text = strings.TrimSpace(text); text == "!cancelled()" || text == "always()" {
+		return ""
+	}
+	return "its step has if"
+}
+
+// elsewhere is why a step does not run in folder, a slash path from the tree's
+// root and "." the root itself, empty where it does. With no folder given a
+// step that names one at all is refused.
+func elsewhere(top, job, step *ordered.Map, folder string) string {
+	if folder == "" {
+		return carried(step, "its step has ", "working-directory")
+	}
+	for _, at := range []struct {
+		m    *ordered.Map
+		lead string
+	}{
+		{step, "its step has"},
+		{sub(sub(job, "defaults"), "run"), "its defaults have"},
+		{sub(sub(top, "defaults"), "run"), "its defaults have"},
+	} {
+		v, ok := at.m.Get("working-directory")
+		if !ok {
+			continue
+		}
+		// only a text names a folder: a number or a list is not the project's
+		named := stringValue(v)
+		dir := strings.TrimSuffix(strings.TrimPrefix(named, "./"), "/")
+		if named != "" && (dir == folder || folder == "." && dir == "") {
+			return ""
+		}
+		return at.lead + " a working-directory that is not the project's folder, " + folder
+	}
+	if folder != "." {
+		return "its step runs at the tree's root and the project is in " + folder + ": write working-directory: " + folder
 	}
 	return ""
 }

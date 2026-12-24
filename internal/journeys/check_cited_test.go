@@ -40,9 +40,8 @@ func TestCheckListsACitedRuleThatIsNotThere(t *testing.T) {
 		}
 	}
 	if r.code != 0 {
-		t.Errorf("a finding not named by --fail-on: exit %d, want 0", r.code)
+		t.Errorf("a cited rule that is not there is printed and fails nothing: exit %d, want 0", r.code)
 	}
-	ends(t, "--fail-on", run(t, dir, env, "check", "--fail-on", citedKind), 1, citedKind)
 }
 
 // Risk: a retired or renumbered rule's id listed as missing, or every id of a
@@ -69,7 +68,7 @@ func TestCheckKnowsEveryIDARulebookHasIssued(t *testing.T) {
 	env["GRAGAS_BASE_REF"] = gateBase
 
 	r := run(t, dir, env, "check", "--json")
-	if !strings.Contains(r.stdout, "go.errors.99") || strings.Contains(r.stdout, "go.errors.2 is cited") {
+	if r.code != 1 || !strings.Contains(r.stdout, "go.errors.99") || strings.Contains(r.stdout, "go.errors.2 is cited") {
 		t.Errorf("exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 
@@ -93,6 +92,8 @@ func TestCheckBelowAPinListsACitedRuleThatIsNotThere(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "sub", ".gragas"), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	// a tier finding fails a check, so the project holds the contract
+	holdTiers(t, dir, "gate")
 	write(t, dir, "loud.md", "See `go.errors.99`.\n")
 	write(t, dir, "sub/.gragas/pin.json", bookPin)
 	write(t, dir, "sub/inner.md", "See `go.errors.97`.\n")
@@ -105,5 +106,4 @@ func TestCheckBelowAPinListsACitedRuleThatIsNotThere(t *testing.T) {
 	if r.code != 0 || !strings.Contains(r.stdout, citedKind) || !strings.Contains(r.stdout, "go.errors.99") || strings.Contains(r.stdout, "go.errors.97") {
 		t.Errorf("exit %d, want 0 listing go.errors.99 and not go.errors.97\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	ends(t, "--fail-on", run(t, dir, env, "check", "--fail-on", citedKind), 1, citedKind)
 }

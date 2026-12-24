@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
@@ -37,6 +36,18 @@ type Reader struct {
 	Exclusions [][]string
 	Directive  string
 	Forms      []model.CommentForm
+	// Ignores is the row's counted.ignore_files: the names of the files
+	// whose lines leave things out of what the tool reads.
+	Ignores []string
+	// Patterns is the row's counted.ignore_patterns and nested_patterns.
+	Patterns patternFiles
+	// IgnoreFlags is the row's counted.ignore_flags: the flags of the tool
+	// that name another ignore list.
+	IgnoreFlags []string
+	// Lists is the row's comment_lists: by a form's kind, how the list of
+	// entries follows its word. It is gragas's own knowledge of the tool, no
+	// plugin's: a form with none silences everything of the tool.
+	Lists map[string]string
 	// Loosening is the row's counted scalars: each a key path
 	// and the values at it that exclude more than the tool's default.
 	Loosening []Loosening
@@ -63,6 +74,9 @@ type Reader struct {
 type Readers struct {
 	Rows    []Reader
 	Refused string
+	// Words are what the check looks for in a project's own files
+	// (LoadCIWords).
+	Words CIWords
 }
 
 // LoadReaders reads the readers file from the Assets port.
@@ -72,13 +86,13 @@ func LoadReaders(a port.Assets) Readers {
 	case errors.Is(err, port.ErrUnavailable):
 		return Readers{}
 	case err != nil:
-		return Readers{Refused: fmt.Sprintf("%s could not be read: %v", ReadersFile, err)}
+		return Readers{Refused: fmt.Sprintf("%s could not be read: %v", ReadersFile, err), Words: LoadCIWords(a)}
 	}
 	rows, err := readerRows(data)
 	if err != nil {
-		return Readers{Refused: fmt.Sprintf("%s: %v", ReadersFile, err)}
+		return Readers{Refused: fmt.Sprintf("%s: %v", ReadersFile, err), Words: LoadCIWords(a)}
 	}
-	return Readers{Rows: rows}
+	return Readers{Rows: rows, Words: LoadCIWords(a)}
 }
 
 // readerRows is the rows of the document: each names a tool, a kind and one or
@@ -138,10 +152,41 @@ func readerRow(m *ordered.Map) (Reader, error) {
 	if err := countedOf(&r, m); err != nil {
 		return Reader{}, err
 	}
+	if err := listsOf(&r, m); err != nil {
+		return Reader{}, err
+	}
 	if err := setsOf(&r, m); err != nil {
 		return Reader{}, err
 	}
 	return r, checkReader(r)
+}
+
+// How a comment's list follows its word, in a row's comment_lists.
+const (
+	listColon    = "colon"
+	listSpace    = "space"
+	listSettings = "settings"
+	// listFingerprint is an ignore file's line of one finding:
+	// [<commit>:]<file>:<rule>:<line>.
+	listFingerprint = "fingerprint"
+)
+
+// listsOf reads a row's comment_lists.
+func listsOf(r *Reader, m *ordered.Map) error {
+	l := m.Sub("comment_lists")
+	if l == nil {
+		return nil
+	}
+	r.Lists = map[string]string{}
+	for _, kind := range l.Keys() {
+		switch how := l.Str(kind); how {
+		case listColon, listSpace, listSettings, listFingerprint:
+			r.Lists[kind] = how
+		default:
+			return errors.New("comment_lists holds colon, space, settings or fingerprint")
+		}
+	}
+	return nil
 }
 
 // projectOf reads a row's project, beside and target. A project that is no
@@ -182,7 +227,7 @@ func texts(list []any) []string {
 // at all, and only on a kind that reads the whole repository.
 func checkReader(r Reader) error {
 	if r.Kind == audit.KindNoConfig {
-		if r.Tool == "" || len(r.Files) > 0 || r.Host != "" || len(r.Slots) > 0 || r.SlotKind != "" || len(r.Exclusions) > 0 || len(r.Loosening) > 0 || r.Directive != "" || len(r.Forms) > 0 || r.sets != nil {
+		if r.Tool == "" || len(r.Files) > 0 || r.Host != "" || len(r.Slots) > 0 || r.SlotKind != "" || len(r.Exclusions) > 0 || len(r.Loosening) > 0 || r.Directive != "" || len(r.Forms) > 0 || len(r.Ignores) > 0 || len(r.IgnoreFlags) > 0 || r.Patterns.named() || r.sets != nil {
 			return fmt.Errorf("a row of the kind %s names a tool and names no file, key or count", r.Kind)
 		}
 		return nil
@@ -202,12 +247,7 @@ func checkReader(r Reader) error {
 	if err := checkEntriesKeys(r); err != nil {
 		return err
 	}
-	for _, f := range slices.Concat(r.Files, r.Beside) {
-		if f == "" || f == "." || f == ".." || strings.ContainsAny(f, `/\`) {
-			return fmt.Errorf("the file %q is not a name at the root", f)
-		}
-	}
-	return nil
+	return rootNames(slices.Concat(r.Files, r.Beside))
 }
 
 // checkEntriesKeys holds the row's keys that only the kind entries takes.

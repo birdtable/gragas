@@ -136,7 +136,10 @@ func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin
 // extend.
 func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.PresetFile, []project.Said, error) {
 	shipped, unshipped := shippableBy(book, chain, served)
-	notes := byWords(unshipped)
+	notes, err := unplaced(book, shipped, unshipped)
+	if err != nil {
+		return nil, nil, err
+	}
 	var out []link.PresetFile
 	asked := askPresets(ctx, p, root, served, shipped)
 	var refused presetsRefused

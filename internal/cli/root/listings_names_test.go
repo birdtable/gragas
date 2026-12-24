@@ -211,7 +211,7 @@ func TestAListingHidesAListedNameOfTheRelease(t *testing.T) {
 		"tools, a tool":               {project, []string{"tools"}, "^" + tool + "$\n", tool, exit.Done},
 		"explain, a plugin":           {project, []string{"explain", "std.errors.1"}, "^standin$\n", "standin", exit.Done},
 		"tools, a plugin":             {project, []string{"tools"}, "^standin$\n", "standin", exit.Done},
-		"check, a plugin":             {project, []string{"check"}, "^standin$\n", "standin", exit.Done},
+		"check, a plugin":             {project, []string{"check"}, "^standin$\n", "standin", exit.NotReady},
 		"explain, a path of the lock": {inLock, []string{"explain", "std.errors.2"}, endingsList, "zorbquux", exit.NotReady},
 		"tools, a path of the lock":   {inLock, []string{"tools"}, endingsList, "zorbquux", exit.NotReady},
 		"check, a path of the lock":   {inLock, []string{"check"}, endingsList, "zorbquux", exit.NotReady},

@@ -42,6 +42,11 @@ type toPlace struct {
 	// absent says, a line each, what of a package the lock's way reads could
 	// not be held: a file not installed, or a package with no name.
 	absent []string
+	// configs are, by tool, the names of the config the tool takes by itself in
+	// a folder, as its plugin lists them.
+	configs map[string][]string
+	// beside are, by tool, the names it may read in place of those.
+	beside map[string][]string
 	// tested is the release's tested set, which chooses a tool's plugin.
 	tested *model.Tested
 	// inputs are the project's own files that were looked for, one that is

@@ -46,3 +46,32 @@ func TestAPlaceNobodyFilledWritesNoPreset(t *testing.T) {
 		}
 	}
 }
+
+// TestCheckFillsRefusesWhatNoProjectCouldFill: each binding is filled once with
+// the places' examples. Risk: a release ships a spot or a group that is not
+// there, and the first project to name the place finds it.
+func TestCheckFillsRefusesWhatNoProjectCouldFill(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		fills, refused string
+	}{
+		"a group of the example":   {fills: "layers.core"},
+		"a group it has not":       {fills: "layers.shell", refused: "a group the place's example has not"},
+		"a place the book has not": {fills: "gone", refused: "has not"},
+		"a place with no example":  {fills: "views"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			book := model.Book{Vocabulary: model.Vocabulary{Places: []model.Place{
+				{ID: "layers", Shape: "sets", Example: `{"core":["core/**"]}`},
+				{ID: "views", Shape: "paths"},
+			}}, Rules: []model.Rule{{ID: "go.a.1", Status: model.Active, Bindings: []model.Binding{
+				{Key: "k", Options: map[string]any{"deny": []any{nil}}, Fills: map[string]any{"/deny/0": c.fills}},
+			}}}}
+			err := checkFills(book)
+			if c.refused == "" && err != nil || c.refused != "" && (err == nil || !strings.Contains(err.Error(), c.refused)) {
+				t.Errorf("err %v, want %q", err, c.refused)
+			}
+		})
+	}
+}

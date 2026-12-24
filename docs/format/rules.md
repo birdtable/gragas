@@ -126,7 +126,7 @@ The schema takes a rule with only `id`, `statement`, `strength`, `status` and `o
 
 ## Standing and marks
 
-Standing is never written. It is derived from `status`, the bindings and their proof: `proposed` and `retired` mirror the status, and `enforced`, `reviewed`, `planned` and `advisory` come from the effective bindings. Three marks sit beside a standing and never replace it: trial, blocked and unproven. S32 gives the whole table; the fixture's [README](../../internal/host/assets/fixture/README.md) lists the input of each.
+Standing is never written. It is derived from `status`, the bindings and their proof: `proposed` and `retired` mirror the status, and `enforced`, `reviewed`, `planned` and `advisory` come from the effective bindings; a binding of an active must is effective at rung 0 to 5 only at severity `error`. Four marks sit beside a standing and never replace it: trial, blocked, unproven and warns. S32 gives the whole table; the fixture's [README](../../internal/host/assets/fixture/README.md) lists the input of each.
 
 ## Examples
 

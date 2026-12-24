@@ -91,7 +91,7 @@ func TestAReviewerHasItsReviewFileAndKeepsItCurrent(t *testing.T) {
 	}
 	// check looks above the project too
 	w.Seed(filepath.FromSlash("/"), nil)
-	if said := run(exit.Done, "check"); !strings.Contains(said, file+" was edited since gragas wrote it") {
+	if said := run(exit.Findings, "check"); !strings.Contains(said, file+" was edited since gragas wrote it") {
 		t.Errorf("check:\n%s", said)
 	}
 	run(exit.Done, "init", "--agents", "helper", "--apply")

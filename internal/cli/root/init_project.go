@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -24,14 +25,18 @@ const initProject = "gragas init --kind project"
 
 // alreadyPinned ends an init in a folder whose pin is not init's to change. A
 // pin left in YAML ends it as it ends check: with the way to set the project
-// up again.
-func (s *session) alreadyPinned() int {
+// up again. It says how many places are open, which status lists.
+func (s *session) alreadyPinned(ctx context.Context) int {
+	what := "already pinned: this folder follows a rulebook; --agents and --no-agents opt a harness in or out"
 	if here, err := s.p.World.Tree.Open(""); err == nil {
 		if old := coreapi.OldPin(s.p.World, s.p.Config.NamesFile, string(here)); old != nil {
 			return s.end(ending{word: model.NotReady, what: coreapi.Reason(old), next: cmp.Or(coreapi.OldPinNext(old, "gragas check", s.line), "gragas status")})
 		}
+		if open := coreapi.OpenPlaces(ctx, s.p.World, string(here), pinPath, kitSession{s}.projectAsk(string(here))); open > 0 {
+			what += "; places not named: " + strconv.Itoa(open) + ", listed by gragas status"
+		}
 	}
-	return s.end(ending{word: model.NotReady, what: "already pinned: this folder follows a rulebook; --agents and --no-agents opt a harness in or out", next: "gragas status"})
+	return s.end(ending{word: model.NotReady, what: what, next: "gragas status"})
 }
 
 // overPin sets what no flag gave of f, in a folder that has a pin: one init
@@ -49,7 +54,7 @@ func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Po
 	case err != nil:
 		return nil, s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)}), false
 	case old == nil:
-		return nil, s.alreadyPinned(), false
+		return nil, s.alreadyPinned(ctx), false
 	case built:
 		return f.atPin(cmd, *old), 0, true
 	}
@@ -178,6 +183,22 @@ func (s *session) olderBuild(err error) (code int, ended bool) {
 	return s.end(ending{word: model.NotReady, what: what, next: "install gragas " + asks + " or later", prose: true}), true
 }
 
+// projectForm is the project form the flags and the answers give.
+func (s *session) projectForm(cmd *cobra.Command, f initFlags, fill map[string][]string) (coreapi.ProjectInit, error) {
+	// the version is the release's, so a default of the rulebook form is no
+	// answer: only one given is read
+	version := ""
+	if _, filled := fill["version"]; filled || cmd.Flags().Changed("version") {
+		version = f.version
+	}
+	places, err := s.placesFile(cmd, f.places)
+	return coreapi.ProjectInit{
+		Places:   places,
+		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
+		Parts: f.parts, Kinds: f.kinds, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
+	}, err
+}
+
 // initProject runs the project form; pinned says the folder has a pin.
 func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFlags, pinned bool) int {
 	root, ok := s.folder()
@@ -206,15 +227,9 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		}
 	}
 	s.applied = applyGiven(cmd)
-	// the version is the release's, so a default of the rulebook form is no
-	// answer: only one given is read
-	version := ""
-	if _, filled := fill["version"]; filled || cmd.Flags().Changed("version") {
-		version = f.version
-	}
-	form := coreapi.ProjectInit{
-		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
-		Parts: f.parts, Kinds: f.kinds, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
+	form, err := s.projectForm(cmd, f, fill)
+	if err != nil {
+		return s.usage(err.Error(), helpLine(cmd))
 	}
 	// A list was cut at its commas, and an address with one in its login is told
 	// only as it was typed.

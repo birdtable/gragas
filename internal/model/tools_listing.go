@@ -42,6 +42,9 @@ type ToolRow struct {
 	// Entries are the entries the rulebook's bindings hold in the tool, by
 	// target and key. Decides: which entries the listing says are held.
 	Entries []ToolEntryRow `json:"entries"`
+	// Answered is whether gragas answers every binding of the tool itself.
+	// Decides: whether a tool with no plugin leaves the listing not ready.
+	Answered bool `json:"-"`
 }
 
 // ToolsListing is the tools of a rulebook.

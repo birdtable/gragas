@@ -1,0 +1,44 @@
+$ gragas bind --help
+--- exit 0
+--- stdout
+
+  Record the tool entry that holds a rule. The tool's plugin,
+  added with gragas plugin add and approved with gragas plugin
+  approve, writes a preset of this one binding, and the entry is
+  looked for in what the plugin reads back from it. An unknown rule,
+  an entry not found there or read there as off, an entry the rule is
+  bound to already and a rule with no example pair are refused.
+
+  A rule with no pair takes one from --bad and --good, two files or
+  two folders, which bind copies below pairs/ and names on the
+  rule's line in the same plan.
+
+    gragas bind <rule-id> <tool> <entry> --rung 1 --run-point commit
+    gragas bind <rule-id> <tool> <entry> --rung 1 --run-point commit --apply
+
+  USAGE
+
+    gragas bind <id> <tool> <entry> [--flags]
+
+  FLAGS
+
+    --accessible  Plain questions (ACCESSIBLE)
+    --all         Help lists every command, not only those that run here
+    --apply       Write the files
+    --bad         A file or folder the entry reports, for a rule with no pair
+    --config      The settings file (GRAGAS_CONFIG)
+    --good        The same code made right, for a rule with no pair
+    -h --help     Help for bind
+    --json        Answer in one JSON document
+    --no-color    No colour (NO_COLOR)
+    --option      An option of the entry as name=value; repeat it for each
+    --pair        The number of the pair that proves the binding
+    --pair-path   The path the pair stands at where it is run
+    --plain       Print plainly: nothing moves
+    --run-point   Say where in the work the check runs (the run points are edit,
+                  commit, push, land, review, release, deploy)
+    --rung        How the entry holds the rule
+    --severity    How loudly the tool reports it (error)
+    --target      What the entry is about (source)
+
+--- stderr

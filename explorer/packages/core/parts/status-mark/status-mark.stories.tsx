@@ -34,5 +34,8 @@ export const Blocked: S = {
 export const Unproven: S = {
   args: { standings, standing: "reviewed", mark: "unproven" },
 };
+export const Warns: S = {
+  args: { standings, standing: "planned", mark: "warns" },
+};
 export const Status: S = { args: { status: "active" } };
 export const Observation: S = { args: { observation: "tighter" } };

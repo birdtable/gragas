@@ -14,6 +14,10 @@ $ gragas --help --all
   add a draft rule
     gragas rule retire <id>
   retire a rule and keep its id
+    gragas bind <id> <tool> <entry> ...
+  plan the binding
+    gragas bind <id> <tool> <entry> ... --apply
+  write it
     gragas coverage
   list it
     gragas coverage --json
@@ -133,6 +137,9 @@ $ gragas --help --all
     baseline <id> [--flags]               Record today's
                                           findings so only
                                           new ones fail
+    bind <id> <tool> <entry> [--flags]    Bind a rule to the
+                                          tool entry that
+                                          holds it
     cache [command]                       List or clear what
                                           gragas keeps in
                                           its cache

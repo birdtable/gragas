@@ -6,6 +6,7 @@ import (
 	"testing/fstest"
 
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -60,9 +61,26 @@ func TestAMissingWiringLineTheMaskWouldChangeIsNotInItsFix(t *testing.T) {
 	}
 	for text, given := range map[string]bool{"run zorbquux": false, "run plain": true} {
 		wl := model.WiringLine{Text: text, Where: "a hook"}
-		got := wiringLine(fstest.MapFS{}, ".", []string{"x"}, soughtLine{wl, "the hook", names.Mask}, model.ProjectCheck{})
+		got := wiringLine(wiredProject{l: project.Loaded{Folder: "."}, repo: fstest.MapFS{}},
+			soughtLine{wl, "the hook", names.Mask, []string{"x"}}, model.ProjectCheck{})
 		if f := got.Findings[0]; strings.Contains(f.Fix, text) != given || strings.Contains(f.Msg, text) != given {
 			t.Errorf("%s: %q, %q", text, f.Msg, f.Fix)
 		}
+	}
+}
+
+// TestAnUnreadHookFileIsNamedThroughTheMask: the row of a hook line that could
+// not be looked for names the file with a listed word masked.
+func TestAnUnreadHookFileIsNamedThroughTheMask(t *testing.T) {
+	t.Parallel()
+	names, err := format.ParseNames([]byte("zorbquux\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := fstest.MapFS{"zorbquux.sh": &fstest.MapFile{Data: []byte(strings.Repeat("a\n", 5<<20))}}
+	got := wiringLine(wiredProject{l: project.Loaded{Folder: "."}, repo: repo},
+		soughtLine{model.WiringLine{Text: "run", Where: "a hook"}, "the hook", names.Mask, []string{"zorbquux.sh"}}, model.ProjectCheck{})
+	if len(got.NotChecked) != 1 || strings.Contains(got.NotChecked[0].Msg, "zorbquux") || !strings.Contains(got.NotChecked[0].Msg, "read cap") {
+		t.Errorf("rows = %+v", got.NotChecked)
 	}
 }

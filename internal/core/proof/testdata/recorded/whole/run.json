@@ -1,0 +1,1 @@
+{"format":1,"tree":"0123456789abcdef0123456789abcdef01234567","os":"linux","commands":[{"tool":"shelf","version":"1.0.0","args":["list"],"exit":0,"env":{"NO_COLOR":"1","TERM":"xterm"},"outputs":[{"name":"list.out","size":18,"sha256":"cc60bfc6bf6f629241d3878f769521d2d9a996583c3278533e12ea72280f1cec"}]}]}

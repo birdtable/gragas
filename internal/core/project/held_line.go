@@ -212,6 +212,15 @@ func pastOne(line string, i int) int {
 // shellWords are the words of one command as they are written, without the
 // variables set for it and a ! before it. A blank in quotes ends no word.
 func shellWords(part string) []string {
+	words := rawWords(part)
+	for len(words) > 0 && (words[0] == "!" || isAssignment(words[0])) {
+		words = words[1:]
+	}
+	return words
+}
+
+// rawWords are the words of part, its assignments among them.
+func rawWords(part string) []string {
 	var words []string
 	start := 0
 	for i := 0; i < len(part); {
@@ -229,9 +238,6 @@ func shellWords(part string) []string {
 	}
 	if start < len(part) {
 		words = append(words, part[start:])
-	}
-	for len(words) > 0 && (words[0] == "!" || isAssignment(words[0])) {
-		words = words[1:]
 	}
 	return words
 }

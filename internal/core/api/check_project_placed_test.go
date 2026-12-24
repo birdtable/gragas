@@ -141,6 +141,12 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	return got, pl, err
 }
 
+// ownConfig is the manifest change that has standin take standin.yml by
+// itself, and maybe package.json in its place.
+func ownConfig() []string {
+	return []string{`"warning": false, `, `"warning": false, "config": {"files": ["standin.yml"], "beside": ["package.json"]}, `}
+}
+
 // reads installs the plugin of standin that merges as joins does and reads the
 // entries of a file by its lines, a later line of a key over an earlier one.
 func reads(w *porttest.World, root model.Root) *porttest.StandinPlugin {
@@ -184,17 +190,45 @@ func entriesIn(text string) []plugin.Entry {
 	return out
 }
 
+// TestCheckSaysAPluginThatNamesNoConfigOfItsTool: a tool whose setting is
+// words of a command, with no config named for it, is one row and no finding.
+func TestCheckSaysAPluginThatNamesNoConfigOfItsTool(t *testing.T) {
+	t.Parallel()
+	const row = "the plugin for standin doesn't say which config standin takes by itself, so none was looked for"
+	for name, c := range map[string]struct {
+		manifest []string
+		want     int
+	}{"none named": {want: 1}, "one named": {manifest: ownConfig()}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, _, err := (placedProject{manifest: c.manifest}).check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			said := 0
+			for _, n := range got.NotChecked {
+				if n.Msg == row {
+					said++
+				}
+			}
+			if said != c.want {
+				t.Errorf("check says %q %d times, want %d: %+v", row, said, c.want, got.NotChecked)
+			}
+		})
+	}
+}
+
 // placedSaid is the findings and the not checked rows of p that say something
 // of the placed files, a line each.
 func placedSaid(p model.ProjectCheck) string {
 	var out []string
 	for _, f := range p.Findings {
-		if strings.Contains(f.File, ".gragas/presets/") {
+		if strings.Contains(f.File, ".gragas/presets/") || f.File == "standin.yml" {
 			out = append(out, fmt.Sprintf("%s %s: %s | %s", f.Kind, f.File, f.Msg, f.Fix))
 		}
 	}
 	for _, n := range p.NotChecked {
-		if strings.Contains(n.Msg, "presets/") || strings.Contains(n.Msg, "placed") {
+		if strings.Contains(n.Msg, "presets/") || strings.Contains(n.Msg, "placed") || strings.Contains(n.Msg, "its config") {
 			out = append(out, "not checked "+n.Tool+": "+n.Msg)
 		}
 	}
@@ -229,8 +263,17 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 		"edited, and the lock changed to it": {in: placedProject{have: "a off\n"}, want: []string{stale, "release 1.0.0 writes another: ", again}},
 		"gone":                               {in: placedProject{gone: true, held: presetKeys}, want: []string{differs, "is gone", again}},
 		"not in the lock, and the release's": {in: placedProject{bare: true}},
-		"not in the lock, and a person's":    {in: placedProject{bare: true, have: "mine\n"}, want: []string{differs, "is not release 1.0.0's: ", "move it away"}},
-		"the release does not ship the file": {in: placedProject{own: "d on\n", unshipped: true}, want: []string{"not checked : the placed files were not held to release 1.0.0: ", "presets/standin/standin.conf"}},
+		"a config of the tool's own beside it": {in: placedProject{manifest: ownConfig(), files: map[string]string{"standin.yml": "x\n"}},
+			want: []string{"tool-config standin.yml: standin takes standin.yml when it runs without --config", "move its lines to " + ownAt + " and delete it"}},
+		"a file it may read in that one's place": {in: placedProject{manifest: ownConfig(), files: map[string]string{"package.json": "{}\n"}},
+			want: []string{"not checked : standin may take its config from package.json when it runs without --config; gragas didn't look inside"}},
+		"its config is a link out of the project": {in: placedProject{manifest: ownConfig(), links: map[string]string{"standin.yml": "../elsewhere"}},
+			want: []string{"tool-config standin.yml: standin takes standin.yml when it runs without --config"}},
+		"its config is a link to nothing": {in: placedProject{manifest: ownConfig(), links: map[string]string{"standin.yml": "gone"}},
+			want: []string{"tool-config standin.yml: standin takes standin.yml when it runs without --config"}},
+		"its plugin names a config and none is there": {in: placedProject{manifest: ownConfig()}},
+		"not in the lock, and a person's":             {in: placedProject{bare: true, have: "mine\n"}, want: []string{differs, "is not release 1.0.0's: ", "move it away"}},
+		"the release does not ship the file":          {in: placedProject{own: "d on\n", unshipped: true}, want: []string{"not checked : the placed files were not held to release 1.0.0: ", "presets/standin/standin.conf"}},
 		"settings no plugin is there to merge": {in: placedProject{own: "d on\n", install: func(*porttest.World, model.Root) *porttest.StandinPlugin { return nil }},
 			want: []string{"not checked : the files placed for standin were not held to the project's own settings: no plugin is installed for standin", "gragas plugin add"}},
 		"settings the plugin refuses": {in: placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {

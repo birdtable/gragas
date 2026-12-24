@@ -43,7 +43,7 @@ func TestALineIsReadAsTheShellReadsIt(t *testing.T) {
 		{"a shell with other words", "#!tools/zsh\nnpm run authz\n", "no shell script"},
 	} {
 		files := map[string]string{heldHook: c.text, "package.json": `{"scripts": {"authz": "node authz.js"}}`}
-		got := heldIn(files, "npm run authz")
+		got := heldIn(t, files, "npm run authz")
 		if c.fault == "" {
 			wantHeld(t, c.name, got)
 			continue
@@ -52,7 +52,7 @@ func TestALineIsReadAsTheShellReadsIt(t *testing.T) {
 	}
 	for _, line := range []string{"npm ci || npm run authz", "npm ci | npm run authz", "npm ci & npm run authz", "npm ci; npm run authz"} {
 		files := map[string]string{heldHook: line + "\n", "package.json": `{"scripts": {"authz": "node authz.js"}}`}
-		wantFault(t, line, heldIn(files, "npm ci && npm run authz"), "word for word")
+		wantFault(t, line, heldIn(t, files, "npm ci && npm run authz"), "word for word")
 	}
 }
 
@@ -81,13 +81,13 @@ func TestNothingBeforeAScriptsNameHidesIt(t *testing.T) {
 		"npm run authz -- $x --prefix docs", "npm run authz >log 2>&1", "grep -rn task docs && npm run authz",
 	} {
 		files := map[string]string{heldHook: command + "\n", "package.json": fill("node authz.js")}
-		wantHeld(t, command, heldIn(files, command))
+		wantHeld(t, command, heldIn(t, files, command))
 		files["package.json"] = fill("true")
-		wantFault(t, command+", true", heldIn(files, command), "never fails")
+		wantFault(t, command+", true", heldIn(t, files, command), "never fails")
 		files["package.json"] = fill(`X=\"a b\" true`)
-		wantFault(t, command+", true behind a variable", heldIn(files, command), "never fails")
+		wantFault(t, command+", true behind a variable", heldIn(t, files, command), "never fails")
 		files["package.json"] = fill("x=1")
-		wantFault(t, command+", a variable alone", heldIn(files, command), "runs no command")
+		wantFault(t, command+", a variable alone", heldIn(t, files, command), "runs no command")
 	}
 	for command, fault := range map[string]string{
 		"npm --prefix . run authz":         "option",
@@ -128,7 +128,7 @@ func TestNothingBeforeAScriptsNameHidesIt(t *testing.T) {
 		"task --taskfile docs/T.yml authz": "--taskfile",
 	} {
 		files := map[string]string{heldHook: command + "\n", "package.json": fill("node authz.js"), "Taskfile.yml": "tasks: {authz: node authz.js}\n"}
-		wantFault(t, command, heldIn(files, command), fault)
+		wantFault(t, command, heldIn(t, files, command), fault)
 	}
 }
 
@@ -159,7 +159,7 @@ func TestACalledFileIsTheOneTheCommandWouldRead(t *testing.T) {
 		{"a lefthook file with CRLF line ends", "npm run authz", model.HeldWired{File: "lefthook.yml", Name: "pre-push"}, map[string]string{"lefthook.yml": "pre-push:\r\n  jobs:\r\n    - run: |\r\n        set -e\r\n        npm run authz\r\n        echo done\r\n", "package.json": good}, ""},
 	} {
 		h := model.HeldCheck{Rule: "a.b.1", Command: c.command, Wired: c.wired}
-		got := project.JudgeHeld(heldFiles(c.files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
+		got := ciWords(t).JudgeHeld(heldFiles(c.files), []model.HeldCheck{h}, func(string) project.Seat { return project.Seat{} })
 		if c.fault == "" {
 			wantHeld(t, c.name, got)
 			continue

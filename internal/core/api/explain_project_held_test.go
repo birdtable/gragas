@@ -56,7 +56,7 @@ func TestStatusAndExplainSayARuleTheProjectsOwnCheckHolds(t *testing.T) {
 		}
 
 		status, err := coreapi.StatusAt(t.Context(), e.Ports(), path.Join(string(e.root)), ".gragas/pin.json",
-			coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, Releases: e.ask.Releases, Contracts: e.Ports().Schema})
+			coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, Readers: e.ask.Readers, Releases: e.ask.Releases, Contracts: e.Ports().Schema})
 		if err != nil {
 			t.Fatalf("%s: status: %v", c.name, err)
 		}
@@ -108,7 +108,7 @@ func TestStatusAndExplainSayAnEntryForATierRuleHasNoEffect(t *testing.T) {
 		}
 
 		status, err := coreapi.StatusAt(t.Context(), e.Ports(), path.Join(string(e.root)), ".gragas/pin.json",
-			coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, Tiers: e.ask.Tiers, Releases: e.ask.Releases, Contracts: e.Ports().Schema})
+			coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, Readers: e.ask.Readers, Tiers: e.ask.Tiers, Releases: e.ask.Releases, Contracts: e.Ports().Schema})
 		if err != nil {
 			t.Fatalf("%s: status: %v", name, err)
 		}

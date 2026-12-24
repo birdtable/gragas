@@ -140,7 +140,7 @@ func sayNotEach(t *testing.T, p named, onceOnly bool) {
 	out := t.TempDir()
 	// The arguments each command needs to get as far as it can.
 	runs := map[string][]string{
-		"gragas baseline": {"base.general.1"}, "gragas check": nil, "gragas coverage": nil,
+		"gragas baseline": {"base.general.1"}, "gragas bind": {"base.general.1", "ruff", "E1", "--rung", "1", "--run-point", "commit"}, "gragas check": nil, "gragas coverage": nil,
 		"gragas explain": {"base.general.1"}, "gragas fetch": nil, "gragas plugin": nil, "gragas handbook": nil,
 		"gragas plugin add": {out}, "gragas plugin approve": {name + "-other"}, "gragas plugin contract": nil,
 		"gragas plugin list": nil, "gragas plugin record": {out}, "gragas plugin test": {out},

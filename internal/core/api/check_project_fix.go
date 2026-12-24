@@ -41,6 +41,19 @@ func toolFix(kind string, f audit.Finding) string {
 	return "set " + f.Key + " in " + f.File + " as the rule says"
 }
 
+// unjudgedFix is the edit that mends a setting nobody could judge.
+func unjudgedFix(f audit.Finding) string {
+	return "write " + f.Key + " in " + f.File + " so that it can be read whole and compared, or add under exemptions: in " +
+		project.ExemptionsFile + " the row " + exemptionRow(f.Rule, "")
+}
+
+// ruleFinding is f as a finding of the rule, which says whether it fails the
+// check (mustOnly).
+func ruleFinding(rule string, f model.GateFinding) model.GateFinding {
+	f.Rule = model.RuleID(rule)
+	return f
+}
+
 // kindRuleFiles is toolKind's word for a tool that keeps its rules in files of
 // their own, whose fix is in a rule file and not a key of its config.
 const kindRuleFiles = "rule-files"

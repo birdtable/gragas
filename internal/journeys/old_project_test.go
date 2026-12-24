@@ -91,7 +91,14 @@ func TestAProjectWithAYAMLPinIsSetUpAgainByTheLineItIsGiven(t *testing.T) {
 	if got := read(t, dir, placedPreset); got != placed {
 		t.Errorf("init placed\n%s\nwant the release's\n%s", got, placed)
 	}
-	ends(t, "check", run(t, dir, env, "check"), 0, "done")
+	// no finding ends the check, and not ready for the two tools no approved
+	// plugin reads
+	holdTiers(t, dir, "gate")
+	r := run(t, dir, env, "check")
+	ends(t, "check", r, 4, "golangci-lint: no reader is held for this tool", "container-lint: no reader is held for this tool")
+	if strings.Contains(flat(r.stdout), "Findings that end the check") {
+		t.Errorf("check after init holds a finding that ends it:\n%s%s", r.stdout, r.stderr)
+	}
 	ends(t, "preset --check", run(t, dir, env, "preset", "--check"), 0, "none differs")
 	if got := read(t, dir, moved); got != changed {
 		t.Errorf("the moved file is\n%s\nwant it as the person left it\n%s", got, changed)

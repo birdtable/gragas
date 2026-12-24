@@ -1,7 +1,11 @@
 package journeys
 
 import (
+	"encoding/json"
+	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -25,6 +29,73 @@ func taskBound(t *testing.T, s builtSource) {
 	commitAll(t, s.book, s.env)
 }
 
+// judgedAlone takes out of the base part every binding of a tool check can't
+// judge without a plugin, with its proof cell, so that a project on the release
+// can end 0. It keeps task and review: an edit after it binds what that edit
+// gives a plugin or a reader for.
+func judgedAlone(t *testing.T, s builtSource) {
+	t.Helper()
+	const rules, grid = "core/base/rules", "proof/grid.json"
+	kept := []string{"task", "review"}
+	// sqlfluff keeps its row and loses its bindings, so its preset is no
+	// longer one the rulebook writes by hand: a release refuses that.
+	const catalog = "tools.jsonl"
+	write(t, s.book, catalog, replaced(t, read(t, s.book, catalog),
+		`"hand_written_presets":true,"tool_id":"sqlfluff"`, `"hand_written_presets":false,"tool_id":"sqlfluff"`, 1))
+	bound := regexp.MustCompile(`"tool":"([^"]*)"`)
+	files, err := os.ReadDir(filepath.Join(s.book, filepath.FromSlash(rules)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		name := rules + "/" + f.Name()
+		lines := strings.SplitAfter(read(t, s.book, name), "\n")
+		for i, line := range lines {
+			head, bindings, found := strings.Cut(line, `,"bindings":[`)
+			if !found {
+				continue
+			}
+			tools := bound.FindAllStringSubmatch(bindings, -1)
+			stay := 0
+			for _, m := range tools {
+				if slices.Contains(kept, m[1]) {
+					stay++
+				}
+			}
+			switch stay {
+			case len(tools):
+			case 0:
+				// a pair is of a binding, so it goes with them
+				head, _, _ = strings.Cut(head, `,"pairs":[`)
+				lines[i] = head + "}\n"
+			default:
+				t.Fatalf("%s binds a tool to keep and one to drop in one rule: %s", name, line)
+			}
+		}
+		write(t, s.book, name, strings.Join(lines, ""))
+	}
+
+	var proof map[string]any
+	if err := json.Unmarshal([]byte(read(t, s.book, grid)), &proof); err != nil {
+		t.Fatalf("read the proof grid: %v", err)
+	}
+	cells, ok := proof["cells"].([]any)
+	if !ok {
+		t.Fatal("the proof grid holds no list of cells")
+	}
+	proof["cells"] = slices.DeleteFunc(cells, func(c any) bool {
+		cell, _ := c.(map[string]any)
+		binding, _ := cell["binding"].(string)
+		tool := strings.Split(binding+"//", "/")[1]
+		return strings.HasPrefix(binding, "base.") && !slices.Contains(kept, tool)
+	})
+	body, err := json.MarshalIndent(proof, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, s.book, grid, string(body)+"\n")
+}
+
 // gateTaskfile is a Taskfile that holds the task taskBound binds, and
 // noGateTaskfile is one that does not.
 const (
@@ -41,6 +112,8 @@ func builtProject(t *testing.T, edits ...func(*testing.T, builtSource)) (dir str
 	shortFolders(t, env)
 	source := newBuiltSource(t, env)
 	taskBound(t, source)
+	judgedAlone(t, source)
+	commitAll(t, source.book, env)
 	for _, edit := range edits {
 		edit(t, source)
 	}
@@ -62,7 +135,7 @@ func TestEveryProjectCommandReadsABuiltRelease(t *testing.T) {
 	dir, env := builtProject(t)
 	// check says so itself where no package name leads to an installed build.
 	ends(t, "check after init", run(t, dir, env, "check"), 0, "done", "no-build-installed")
-	ends(t, "check with no breach", run(t, dir, env, "check", "--fail-on", "tool-config"), 0, "done")
+	ends(t, "check with no breach", run(t, dir, env, "check"), 0, "done")
 	ends(t, "status", run(t, dir, env, "status"), 0, "base.errors.1")
 	// the bundle names where the parent is fetched from, so explain asks for it
 	// by name and says it is not fetched; no journey can fetch an https:// address
@@ -82,5 +155,5 @@ func TestEveryProjectCommandReadsABuiltRelease(t *testing.T) {
 		"--count", "12", "--baseline-owner", "team-a", "--zero-by", "2099-12-31", "--apply"), 0, "done")
 
 	write(t, dir, "Taskfile.yml", noGateTaskfile)
-	ends(t, "check of the breach", run(t, dir, env, "check", "--fail-on", "tool-config"), 1, "tool-config", "base.errors.1")
+	ends(t, "check of the breach", run(t, dir, env, "check"), 1, "tool-config", "base.errors.1")
 }

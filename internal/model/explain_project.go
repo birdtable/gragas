@@ -83,6 +83,10 @@ type ProjectExplained struct {
 	// Says is, for a rule, what the release says of it and one example pair,
 	// whether a tool holds the rule or not. Nil for another subject.
 	Says *RuleText `json:"says,omitempty"`
+	// Places are what the pin's places leave of the rules named above: one
+	// sentence for each that is not held somewhere, held everywhere for want of
+	// a name, or waiting.
+	Places []string `json:"places,omitempty"`
 }
 
 // RuleText is what a release says of one rule. Display only.

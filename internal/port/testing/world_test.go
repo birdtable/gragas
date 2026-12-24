@@ -719,7 +719,7 @@ func repoOf(f contracttest.HistoryFixture) porttest.Repo {
 	}
 	r := porttest.Repo{
 		Tags: map[string]porttest.Rev{}, Heads: map[string]porttest.Rev{}, Index: f.Index, IndexLinks: f.IndexLinks,
-		Bases: map[[2]string]string{}, Many: map[[2]string][]string{}, Logs: map[[2]string][]model.Message{}, Encodings: map[string]string{},
+		Head: &f.Head, Bases: map[[2]string]string{}, Many: map[[2]string][]string{}, Logs: map[[2]string][]model.Message{}, Encodings: map[string]string{},
 	}
 	r.IndexSubmodules = map[string]string{}
 	for p, name := range f.IndexSubmodules {

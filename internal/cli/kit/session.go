@@ -197,6 +197,8 @@ type Sources interface {
 	RuleDemote(ctx context.Context, cmd Cmd, req model.DemoteStoredRule) int
 	// RuleRetire plans the retirement of a rule, its id kept.
 	RuleRetire(ctx context.Context, cmd Cmd, req model.RetireStoredRule) int
+	// Bind plans one more binding of a rule, its entry asked of the tool's plugin.
+	Bind(ctx context.Context, cmd Cmd, req model.BindStoredRule) int
 }
 
 // Presets are the write of the tools' presets and the proof run of the

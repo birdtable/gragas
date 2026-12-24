@@ -127,6 +127,7 @@ func TestFetchKeepsAReleaseAtThePinsHashAndFetchesAChangedCopyAgain(t *testing.T
 	shortFolders(t, env)
 	source := releaseRepo(t, env)
 	dir := projectRepo(t, "gate")
+	holdTiers(t, dir, "gate")
 	releasePin(t, dir, source, "")
 
 	first := run(t, dir, env, "fetch", "--apply")
@@ -147,7 +148,7 @@ func TestFetchKeepsAReleaseAtThePinsHashAndFetchesAChangedCopyAgain(t *testing.T
 	ends(t, "check before the fetch", run(t, dir, env, "check"), 4, "not ready", "gragas fetch --apply")
 	ends(t, "fetch without --apply", run(t, dir, env, "fetch"), 0, "nothing was fetched yet", "gragas fetch --apply")
 	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched", m[1])
-	ends(t, "check of the fetched release", run(t, dir, env, "check", "--fail-on", "tool-config"), 0, "done")
+	ends(t, "check of the fetched release", run(t, dir, env, "check"), 0, "done")
 
 	book := cachedBook(t, env)
 	if err := os.Chmod(book, 0o644); err != nil {
@@ -163,7 +164,7 @@ func TestFetchKeepsAReleaseAtThePinsHashAndFetchesAChangedCopyAgain(t *testing.T
 	}
 	ends(t, "fetch without --apply of a changed copy", run(t, dir, env, "fetch"), 0, "remove", "fetch")
 	ends(t, "fetch --apply of a changed copy", run(t, dir, env, "fetch", "--apply"), 0, "remove", "is fetched")
-	ends(t, "check after the fetch again", run(t, dir, env, "check", "--fail-on", "tool-config"), 0, "done")
+	ends(t, "check after the fetch again", run(t, dir, env, "check"), 0, "done")
 	ends(t, "a second fetch", run(t, dir, env, "fetch", "--apply"), 0, "nothing to do")
 	if got, err := os.ReadFile(cachedBook(t, env)); err != nil || string(got) != string(body) {
 		t.Errorf("the copy fetched again is %q, %v; want the release's %q", got, err, body)

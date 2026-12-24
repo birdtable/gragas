@@ -403,13 +403,16 @@ func TestCheckReportsAStaleRendering(t *testing.T) {
 		change func(j *journalProcess)
 		says   string
 		mend   string
+		// ends is check's exit: an edited or missing file ends it on findings,
+		// a stale one is listed and ends done.
+		ends int
 	}{
-		"fresh": {func(*journalProcess) {}, "", ""},
+		"fresh": {func(*journalProcess) {}, "", "", exit.Done},
 		"edited": {func(j *journalProcess) {
 			if err := j.sc.out.Ports().Writer.Replace(j.root, file, []byte("mine\n")); err != nil {
 				t.Fatal(err)
 			}
-		}, file + " was edited since gragas wrote it", "move " + file + " away, then type gragas init --agents helper --apply"},
+		}, file + " was edited since gragas wrote it", "move " + file + " away, then type gragas init --agents helper --apply", exit.Findings},
 		"a folder": {func(j *journalProcess) {
 			if err := j.sc.out.Ports().Writer.Remove(j.root, file); err != nil {
 				t.Fatal(err)
@@ -417,24 +420,24 @@ func TestCheckReportsAStaleRendering(t *testing.T) {
 			if err := j.sc.out.Ports().Writer.Replace(j.root, file+"/kept", []byte("x\n")); err != nil {
 				t.Fatal(err)
 			}
-		}, file + " is a folder", "move " + file + " away, then type gragas init"},
+		}, file + " is a folder", "move " + file + " away, then type gragas init", exit.Findings},
 		"gone": {func(j *journalProcess) {
 			if err := j.sc.out.Ports().Writer.Remove(j.root, file); err != nil {
 				t.Fatal(err)
 			}
-		}, file + " is not there, and gragas wrote it", ""},
+		}, file + " is not there, and gragas wrote it", "", exit.Findings},
 		"a name that is a command": {func(j *journalProcess) {
 			relock(t, j, `"helper"`, `"helper; echo made-up #"`)
 			if err := j.sc.out.Ports().Writer.Remove(j.root, file); err != nil {
 				t.Fatal(err)
 			}
-		}, file + " is not there", "type gragas init --agents 'helper; echo made-up #' --apply"},
+		}, file + " is not there", "type gragas init --agents 'helper; echo made-up #' --apply", exit.Findings},
 		"a path that is a command": {func(j *journalProcess) {
 			relock(t, j, file, ".helper/a b;c.md")
 			if err := j.sc.out.Ports().Writer.Replace(j.root, ".helper/a b;c.md", []byte("mine\n")); err != nil {
 				t.Fatal(err)
 			}
-		}, "was edited since gragas wrote it", "move '.helper/a b;c.md' away, then"},
+		}, "was edited since gragas wrote it", "move '.helper/a b;c.md' away, then", exit.Findings},
 		"out of date": {func(j *journalProcess) {
 			seed := agentStore(t)
 			for q, rows := range seed.Selects {
@@ -444,7 +447,7 @@ func TestCheckReportsAStaleRendering(t *testing.T) {
 				}
 			}
 			j.sc.out.SeedStore(seed)
-		}, file + " is out of date", ""},
+		}, file + " is out of date", "", exit.Done},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -459,8 +462,8 @@ func TestCheckReportsAStaleRendering(t *testing.T) {
 			j.p.Args = []string{"check"}
 			code := j.run()
 			got := j.told() + sayOf(j)
-			if code != exit.Done {
-				t.Fatalf("exit %d, want done\n%s", code, got)
+			if code != c.ends {
+				t.Fatalf("exit %d, want %d\n%s", code, c.ends, got)
 			}
 			if c.says == "" && (strings.Contains(got, ".helper/") || strings.Contains(got, "agent files")) {
 				t.Errorf("fresh files are reported: %s", got)

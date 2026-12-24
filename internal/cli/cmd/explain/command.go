@@ -182,7 +182,8 @@ func lead(e model.Explained) []model.Block {
 
 // cells is the table of the proof grid's cells behind the bindings' proof:
 // each cell of each binding, then each version of its tool the tested set
-// names and no cell has, which reads as not run. False when the grid holds
+// names and no cell has, which reads as not run, and what gragas computes, of
+// which no pair is run. False when the grid holds
 // nothing of any of them, so a rulebook that has proved nothing shows no
 // table.
 func cells(bs []model.ExplainedBinding) (model.Table, bool) {
@@ -197,6 +198,9 @@ func cells(bs []model.ExplainedBinding) (model.Table, bool) {
 		}
 		if b.OutsideTested {
 			t.Rows = append(t.Rows, []string{entry, "-", string(model.TruthNotRun), "-", "-", "tool not in the tested set"})
+		}
+		if b.Computed {
+			t.Rows = append(t.Rows, []string{entry, "-", string(model.TruthNotRun), "-", "-", "computed by gragas, no pair is run"})
 		}
 	}
 	return t, len(t.Rows) > 0

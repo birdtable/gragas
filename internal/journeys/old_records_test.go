@@ -3,7 +3,6 @@ package journeys
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -14,6 +13,7 @@ func oldRecord(t *testing.T, name string) (string, map[string]string) {
 	env := ruleEnv(t)
 	env["GRAGAS_NAMES_FILE"] = ""
 	dir := projectRepo(t, "gate")
+	holdTiers(t, dir, "gate")
 	if err := os.WriteFile(filepath.Join(dir, ".gragas", name), []byte("\tnot: [read\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func refusedBeside(t *testing.T, dir string, env map[string]string, old, record 
 func TestAnOldWaiversFileIsNamedAndWaiveRefuses(t *testing.T) {
 	t.Parallel()
 	dir, env := oldRecord(t, "waivers.yaml")
-	ends(t, "check --fail-on", run(t, dir, env, "check", "--fail-on", "unread-record"), 1,
+	ends(t, "check", run(t, dir, env, "check"), 0,
 		".gragas/waivers.yaml", "is not read any more", ".gragas/waivers.jsonl")
 	refusedBeside(t, dir, env, "waivers.yaml", "waivers.jsonl", waiveArgs("2099-12-31", "--apply")...)
 }
@@ -47,7 +47,7 @@ func TestAnOldWaiversFileIsNamedAndWaiveRefuses(t *testing.T) {
 func TestAnOldBaselinesFileIsNamedAndBaselineRefuses(t *testing.T) {
 	t.Parallel()
 	dir, env := oldRecord(t, "baselines.yaml")
-	ends(t, "check --fail-on", run(t, dir, env, "check", "--fail-on", "unread-record"), 1,
+	ends(t, "check", run(t, dir, env, "check"), 0,
 		".gragas/baselines.yaml", "is not read any more", ".gragas/baselines.json")
 	refusedBeside(t, dir, env, "baselines.yaml", "baselines.json", baselineArgs("12", "--apply")...)
 }
@@ -58,7 +58,7 @@ func TestAnOldBaselinesFileIsNamedAndBaselineRefuses(t *testing.T) {
 func TestAnOldStateFileIsNamedAsALeftover(t *testing.T) {
 	t.Parallel()
 	dir, env := oldRecord(t, "state.yaml")
-	ends(t, "check --fail-on", run(t, dir, env, "check", "--fail-on", "unread-record"), 0,
+	ends(t, "check", run(t, dir, env, "check"), 0,
 		".gragas/state.yaml", "is left over")
 }
 
@@ -76,22 +76,8 @@ func TestAnOldManifestIsNamed(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(below, "manifest.yaml"), []byte("\tnot: [read\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ends(t, "check --fail-on", run(t, dir, env, "check", "--fail-on", "unread-record"), 1,
+	ends(t, "check", run(t, dir, env, "check"), 0,
 		".gragas/manifest.yaml", "lib/.gragas/manifest.yaml", "is not read any more", "lib/.gragas/manifest.json")
 	ends(t, "explain below a package", run(t, dir, env, "explain", "lib/main.go"), 4, "lib/.gragas/manifest.yaml", "is not read any more")
 	ends(t, "explain below the root", run(t, dir, env, "explain", "main.go"), 4, ".gragas/manifest.yaml", "is not read any more")
-}
-
-// TestAFailOnThatNamesNoKindIsAUsageError: the run says which kinds there are
-// and what to type, and nothing about its own closing.
-// Risk: a typed flag ends in an error that reads as a fault of gragas.
-func TestAFailOnThatNamesNoKindIsAUsageError(t *testing.T) {
-	t.Parallel()
-	env := ruleEnv(t)
-	dir := projectRepo(t, "gate")
-	r := run(t, dir, env, "check", "--fail-on", "no-such-kind")
-	ends(t, "check --fail-on no-such-kind", r, 2, `"no-such-kind"`, "which is no kind of finding", "unread-record", "gragas help check")
-	if strings.Contains(flat(r.stdout+r.stderr), "could not say how it ended") {
-		t.Errorf("the run speaks of its own closing:\n%s%s", r.stdout, r.stderr)
-	}
 }

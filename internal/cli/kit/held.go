@@ -17,7 +17,7 @@ func HeldBlocks(checks []model.HeldRow) []model.Block {
 		at := WiredAt(r)
 		switch {
 		case slices.Contains(rules, r.Rule):
-			held = append(held, fmt.Sprintf("%s: %s, run by %s", r.Rule, r.Command, at))
+			held = append(held, fmt.Sprintf("%s: %s, run by %s", r.Rule, r.Command, at)+ByWord(r))
 		case r.State == model.HeldIsNoEffect:
 			idle = append(idle, fmt.Sprintf("%s: the entry for %s has no effect: a tool holds the rule", r.Rule, at))
 		}
@@ -30,6 +30,15 @@ func HeldBlocks(checks []model.HeldRow) []model.Block {
 		out = append(out, model.Heading{Text: "Checks with no effect"}, model.List{Items: idle})
 	}
 	return out
+}
+
+// ByWord is what is said after an entry that asks for no recorded run, where
+// its rule is shown by one; empty for any other.
+func ByWord(r model.HeldRow) string {
+	if !r.WordAlone {
+		return ""
+	}
+	return "; the entry asks for no recorded run, so the project's word alone holds the rule"
 }
 
 // WiredAt is where a row's command is run from.

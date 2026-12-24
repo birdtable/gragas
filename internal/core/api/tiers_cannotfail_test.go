@@ -37,7 +37,7 @@ func cleanWith(t *testing.T, with string) coreapi.Conformance {
 	if tt.Refused != "" || rd.Refused != "" {
 		t.Fatalf("the embedded data is refused: %q %q", tt.Refused, rd.Refused)
 	}
-	return coreapi.TierContract(os.DirFS(dir).(fs.ReadFileFS), rd.Rows, tt, "2026-11-15")
+	return coreapi.TierContract(os.DirFS(dir).(fs.ReadFileFS), rd, tt, "2026-11-15")
 }
 
 // TestAMemberThatCannotFailIsARunsFindingNamingTheTaskfileTheTaskAndTheMember:

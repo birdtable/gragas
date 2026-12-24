@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas check` wants a waiver for what a tool is newly told to pass over outside its config: a line of an ignore file, a file an ignore file's pattern leaves out, and a flag in a hook or CI file that names another ignore list. Consumer action: record a waiver at the path the finding names, or take the line or flag out.
+time: 2026-12-24T01:00:00Z

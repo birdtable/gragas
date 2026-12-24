@@ -32,9 +32,14 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 	p.Findings = saidFindings(p.Findings, say)
 	p.Exempt = slices.Clone(p.Exempt)
 	p.NotChecked, p.Own, p.ProjectChecks = slices.Clone(p.NotChecked), slices.Clone(p.Own), slices.Clone(p.ProjectChecks)
+	p.Recorded = slices.Clone(p.Recorded)
 	p.Given, p.FileSets = slices.Clone(p.Given), slices.Clone(p.FileSets)
 	for i := range p.Exempt {
 		text(&p.Exempt[i])
+	}
+	p.Unread = slices.Clone(p.Unread)
+	for i := range p.Unread {
+		p.Unread[i] = model.RuleID(say(string(p.Unread[i])))
 	}
 	for i := range p.Given {
 		text(&p.Given[i])
@@ -62,7 +67,21 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 		r.File = copyPath(r.File)
 		text(&r.Rule, &r.Command, &r.File, &r.Name, &r.Why)
 	}
+	for i := range p.Recorded {
+		r := &p.Recorded[i]
+		text(&r.Rule, &r.Run)
+		r.Why, r.Own = maskedAll(r.Why, say), maskedAll(r.Own, say)
+	}
 	return p
+}
+
+// maskedAll is each text of all as say lets it be said, in a list of its own.
+func maskedAll(all []string, say func(string) string) []string {
+	out := slices.Clone(all)
+	for i := range out {
+		out[i] = say(out[i])
+	}
+	return out
 }
 
 // maskedValue is the canonical JSON held with each login and each listed name

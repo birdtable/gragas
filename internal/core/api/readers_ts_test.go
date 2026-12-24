@@ -26,8 +26,8 @@ func TestTheShippedReadersHoldARowForTscAndForEslint(t *testing.T) {
 		return rd.Rows[i], true
 	}
 	tsc, ok := row("tsc")
-	if !ok || tsc.Kind != "entries" || !slices.Equal(tsc.Files, []string{"tsconfig.json"}) {
-		t.Errorf("the tsc row = %+v, %v; want kind entries on tsconfig.json", tsc, ok)
+	if !ok || tsc.Kind != "count-only" || len(tsc.Files) > 0 {
+		t.Errorf("the tsc row = %+v, %v; want a row that counts only: its plugin names the config", tsc, ok)
 	}
 	es, ok := row("eslint")
 	if !ok || es.Kind != "entries" {
@@ -57,7 +57,8 @@ func TestTheShippedReadersListTheToolsCheckKnows(t *testing.T) {
 		got = append(got, r.Tool+" "+r.Kind)
 	}
 	want := []string{
-		"golangci-lint entries", "tsc entries", "eslint entries", "go no-config", "ast-grep entries", "conftest entries", "gitleaks toml-keys",
+		"golangci-lint count-only", "tsc count-only", "eslint entries", "go no-config", "ast-grep entries", "conftest entries", "gitleaks count-only",
+		"prettier count-only", "stylelint count-only", "html-validate count-only",
 		"task task-names", "goreleaser yaml-keys", "changie yaml-keys", "gragas os-files", "gragas os-boundary",
 	}
 	if !slices.Equal(got, want) {

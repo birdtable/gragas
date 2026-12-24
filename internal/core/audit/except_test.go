@@ -91,15 +91,14 @@ func TestAnExemptRowAndAKeyHeldTwiceAreSaidAsTheRestIs(t *testing.T) {
 	quiet := plugin.Entry{Key: "k", On: true, Severity: &warn}
 	out := plugin.Entry{Key: "k"}
 	set := plugin.Entry{Key: "k", On: true, Severity: &loud, Except: []plugin.Except{{Files: []string{"a.go"}, On: &off}}}
-	// the findings are all waived, so each is an exempt row: the exception's,
-	// and the key's own where its last entry is one
+	// all is waived, so each is an exempt row: the exception's, and the key's own
 	for name, c := range map[string]struct {
 		entries        []plugin.Entry
 		unjudged, rows int
 	}{
-		"weaker then held": {[]plugin.Entry{quiet, set}, 1, 1},
+		"weaker then held": {[]plugin.Entry{quiet, set}, 0, 2},
 		"held then weaker": {[]plugin.Entry{set, quiet}, 0, 2},
-		"off then held":    {[]plugin.Entry{out, set}, 1, 1},
+		"off then held":    {[]plugin.Entry{out, set}, 0, 2},
 		"held then off":    {[]plugin.Entry{set, out}, 0, 2},
 	} {
 		t.Run(name, func(t *testing.T) {

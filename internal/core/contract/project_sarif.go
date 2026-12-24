@@ -59,6 +59,22 @@ func projectText(k model.GateKind) string {
 	case model.GateWiringMissing:
 		return "A hook or CI line that init prints is in none of the files it is looked for in"
 	default:
+		return recordedText(k)
+	}
+}
+
+// recordedText is projectText for the kinds of a recorded run, and empty for a kind that has no sentence.
+func recordedText(k model.GateKind) string {
+	switch k {
+	case model.GateRecordedRunRefused:
+		return "A recorded run does not show that its command ran on HEAD's tree and passed, or a row of the checks file asks for what no run can be held to"
+	case model.GateRecordedRunFault:
+		return "A recorded run shows the fault its rule is about"
+	case model.GateRecordedRunMissing:
+		return "The project asks for a recorded run of a rule, and no run shows the rule"
+	case model.GateRecordedAskWeakened:
+		return "A row of the checks file asks less of its recorded run than it does at the merge base"
+	default:
 		return ""
 	}
 }
@@ -76,8 +92,12 @@ func ProjectChecks() []Check {
 
 // ProjectResults are the findings of the project check as SARIF results:
 // each under the check of its kind, at its file and line, with its message
-// and fix. A finding of a kind that is not a project kind names no check, and
+// and fix, and one the check only lists as a notice. A finding of a kind that is not a project kind names no check, and
 // EncodeFindings refuses it.
 func ProjectResults(found []model.GateFinding) []Result {
-	return kindResults(found, model.ProjectCheckID)
+	out := kindResults(found, model.ProjectCheckID)
+	for i, f := range found {
+		out[i].Notice = !f.Fails()
+	}
+	return out
 }

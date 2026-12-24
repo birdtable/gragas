@@ -157,21 +157,6 @@ func (r *projectRead) toolsOf() []string {
 	return out
 }
 
-// configOf is the config files of tool at the project's root: the nearest of
-// the names its reader gives, none when the project has none.
-func (r *projectRead) configOf(tool string) ([]project.ConfigFile, error) {
-	for _, rd := range r.ask.Readers.Rows {
-		if rd.Tool == tool && len(rd.Files) > 0 {
-			files, err := project.ConfigSet(r.p.Tree, r.l, []project.ToolFiles{{Tool: tool, Files: rd.Files}}, "")
-			if err != nil {
-				return nil, fmt.Errorf("find the config of %s: %w", tool, err)
-			}
-			return files, nil
-		}
-	}
-	return nil, nil
-}
-
 // entriesOf are the entries of tool's effective config at target: the kept
 // ones where the config set is the one they were read for, else its plugin's
 // answer, kept.
@@ -231,7 +216,7 @@ func (r *projectRead) toolRow(ctx context.Context, tool string) model.ProjectToo
 		row.Unknown = "the tool keeps its rules in files of their own, which explain does not read yet; gragas check compares only its rules bound at rung 0"
 		return row
 	}
-	files, err := r.configOf(tool)
+	files, err := r.configOf(ctx, tool)
 	if err != nil {
 		row.Unknown = err.Error()
 		return row

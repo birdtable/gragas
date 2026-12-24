@@ -1,7 +1,7 @@
 $ gragas baseline legacy-errors --rule go.errors.1 --tool linter --count 3 --baseline-owner team-a --zero-by 2099-12-31 --apply
 --- before
 1b16be93a52e77e60f177cc94104aa7c61151d3a654e35a335e6be39a5fada86 .git
-0113da35677eac8cd24abcb6ae5d7ec7f81ca625b452d3b26d75809607aa35fa .github/workflows/ci.yml
+15a6d2996a159bf3fa9bbeb3a0f571da02a841b8c313eb82ab69cb1a2e9636e2 .github/workflows/ci.yml
 8f7213f3ee8a2ccdf67c26dda1b867d98ed2892b6b61d4dc1ed0a6bbadb74816 .gragas/pin.json
 a73cc08b6be57908ac5b19833ef0dd6b71dae9c2477933a9cd2de39ce4d252b4 Taskfile.yml
 20e0cfe4cca58ac52bfea77899a209a821232752701ca5b2989a704d742550eb book/language/go/rules/errors.yaml
@@ -12,7 +12,7 @@ f13799d4d0ee0486885b41df2273f2ecb837a78720cf6ababa6f13410a0605d3 go.mod
 a21e82cba42cd24d9737c86a35aa954551a1aa608de203ecbfb571c6d89e917d lefthook.yml
 --- after
 1b16be93a52e77e60f177cc94104aa7c61151d3a654e35a335e6be39a5fada86 .git
-0113da35677eac8cd24abcb6ae5d7ec7f81ca625b452d3b26d75809607aa35fa .github/workflows/ci.yml
+15a6d2996a159bf3fa9bbeb3a0f571da02a841b8c313eb82ab69cb1a2e9636e2 .github/workflows/ci.yml
 8a370446dcff4eea349cd20cac41c109b9b32108925dad5cba0e6b8b516d6274 .gragas/baselines.json
 8f7213f3ee8a2ccdf67c26dda1b867d98ed2892b6b61d4dc1ed0a6bbadb74816 .gragas/pin.json
 a73cc08b6be57908ac5b19833ef0dd6b71dae9c2477933a9cd2de39ce4d252b4 Taskfile.yml

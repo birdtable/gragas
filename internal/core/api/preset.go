@@ -92,7 +92,7 @@ func presetFiles(ctx context.Context, p port.Ports, root model.Root) (made prese
 	}()
 	listed := in.rep.Book.Identity.HandWrittenPresets
 	var missing []string
-	for _, tool := range link.Unserved(in.rep.Book, func(tool string) bool { _, ok := served[tool]; return ok }) {
+	for _, tool := range link.Unserved(in.rep.Book, func(tool string) bool { _, ok := served[tool]; return ok }, answeredByGragas) {
 		if !slices.Contains(listed, tool) {
 			missing = append(missing, tool)
 		}

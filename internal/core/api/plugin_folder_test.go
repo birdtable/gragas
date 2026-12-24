@@ -56,7 +56,7 @@ func TestCheckReadsAPackagesConfigFromItsOwnFolder(t *testing.T) {
 	a.Plugins, a.Steps, a.Tree, a.FileJournal, a.Writer, a.Clock = ports.Plugins, ports.Steps, ports.Tree, ports.FileJournal, ports.Writer, &secondClock{}
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
 	ask := packages()
-	ask.Readers = coreapi.Readers{Rows: []coreapi.Reader{{Tool: "ast-grep", Files: []string{"sgconfig.js"}, Kind: "entries"}}}
+	ask.Readers = coreapi.Readers{Words: coreapi.ShippedWords(), Rows: []coreapi.Reader{{Tool: "ast-grep", Files: []string{"sgconfig.js"}, Kind: "entries"}}}
 	ask.Plugins = a
 	got, err := checkIn(t, w, l, ask)
 	if err != nil {

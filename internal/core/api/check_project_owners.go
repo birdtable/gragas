@@ -22,8 +22,8 @@ func ownerChecks(repo fs.FS, l project.Loaded, bs []audit.Binding, tracked func(
 	for _, r := range refused {
 		said := show(r.Line.Rule) + " (" + show(r.Line.Key) + "): the owner " + show(r.Line.At) + " holds nothing: " + r.Why
 		if r.Finding {
-			findings = append(findings, gateFinding(model.GateToolConfig, "owner "+show(r.Line.Rule)+" "+show(r.Line.Key), file, 0, said,
-				"name the one file in "+file))
+			findings = append(findings, ruleFinding(r.Line.Rule, gateFinding(model.GateToolConfig, "owner "+show(r.Line.Rule)+" "+show(r.Line.Key), file, 0, said,
+				"name the one file in "+file)))
 			continue
 		}
 		open = append(open, model.NotChecked{Msg: said})

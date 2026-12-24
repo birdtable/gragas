@@ -53,10 +53,11 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 		Root: l.Root, Src: readFS{src}, TasksRead: ask.tasksRead, Raced: ask.race.Raced, RaceUnread: ask.race.Unread,
 		CheckFolders: checks.CheckFolders, Uncalled: checks.Uncalled, Today: dateOf(ask.Today),
 		TaskFiles: ask.Tiers.table.Taskfiles, Tiers: tiers, Hooks: ask.Tiers.hookAndCIFiles(), FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
-		Rules: rules, Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows),
+		Rules: rules, Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows), ProgramEnds: ask.Readers.Words.read.ProgramEnds,
 		Shipped: shipped, Pin: l.PinPath, TOML: audit.TOML(ask.TOML),
 		Exempt: liveRowsAt(src, dateOf(ask.Today)),
 		Sets:   sets, Folder: l.Folder, Apart: ask.apart,
+		Lines: ask.lines,
 	})
 	out.Unjudged = append(out.Unjudged, unjudgedKeys(rules)...)
 	for _, why := range idle {
@@ -75,7 +76,7 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 // repoJudged is what the three checks found in the run a describes, and their
 // rows: a's history is the one open opens, and only when a rule binds a check.
 func repoJudged(ctx context.Context, open func() (port.History, error), a RepoAudit) RepoFindings {
-	if len(a.Sets) == 0 && !slices.ContainsFunc(repoKeys(), func(k string) bool { return a.Rules[k] != "" }) {
+	if len(a.Sets) == 0 && a.Lines == nil && !slices.ContainsFunc(repoKeys(), func(k string) bool { return a.Rules[k] != "" }) {
 		r := repoRun{}
 		r.row(audit.KeyNames, noNamesRule(a.Parts))
 		r.row(audit.KeyCounts, noCountRule(a.Parts))
@@ -171,7 +172,7 @@ func shippedRows(rulebook releaseAt, rows []Reader) ([]ShippedFile, error) {
 		if len(Countings([]Reader{r})) == 0 {
 			continue
 		}
-		for _, name := range r.Files {
+		for _, name := range slices.Concat(r.Files, r.Ignores) {
 			b, err := rulebook.read(path.Join(presetsDir, r.Tool, name))
 			if errors.Is(err, errNotListed) {
 				continue
@@ -195,6 +196,8 @@ type repoAsk struct {
 	race      audit.RaceRead
 	// apart are the projects of their own below this one.
 	apart []string
+	// lines is given the tools' ignore comments, for suppressionChecks
+	lines *ignoreLines
 }
 
 // listed is the names list the book's load read, nil for none.

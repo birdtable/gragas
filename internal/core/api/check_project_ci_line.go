@@ -1,0 +1,154 @@
+package coreapi
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// The CI line is read as a step a workflow runs (project.ReadCIRun), not as
+// text: a step's name, a comment or a command whose failing does not count is
+// not the line. The merge base is read the same way (S40).
+
+// ciSeen is what the CI files of a project's places say of the line.
+type ciSeen struct {
+	// held is the file whose job runs it, "" where none does.
+	held string
+	// read are the files there are.
+	read []string
+	// fault is why the first job that names it does not run it so that its
+	// failing counts.
+	fault string
+	// broken are the files that could not be read, as paths, and why all that
+	// leaves the answer unknown.
+	broken, why []string
+}
+
+// isWorkflow says whether GitHub runs file: the one kind of CI file gragas
+// reads for the line.
+func isWorkflow(file string) bool {
+	return path.Dir(file) == workflowsFolder && slices.Contains([]string{".yml", ".yaml"}, path.Ext(file))
+}
+
+// seeCI reads the CI files places name for command.
+func seeCI(words project.Words, repo fs.FS, folder string, places []string, command string) ciSeen {
+	files, unlisted := wiredFiles(repo, folder, places)
+	out := ciSeen{why: unlisted}
+	if len(unlisted) > 0 {
+		out.broken = []string{workflowsFolder}
+	}
+	for _, file := range files {
+		text, err := readCapped(repo, file)
+		switch {
+		case errors.Is(err, fs.ErrNotExist) || err != nil && underAFile(repo, file):
+			continue
+		case errors.Is(err, errPastCap):
+			out.broken, out.why = append(out.broken, file), append(out.why, file+" is larger than the read cap")
+		case err != nil:
+			out.broken, out.why = append(out.broken, file), append(out.why, err.Error())
+		case !isWorkflow(file):
+			out.why = append(out.why, file+" is no GitHub workflow, the one kind of CI file gragas reads for the line")
+		default:
+			run := words.ReadCIRun(file, []byte(text), command, folder)
+			if run.Held {
+				out.held = file
+				return out
+			}
+			if run.Unread != "" {
+				out.why = append(out.why, run.Unread)
+			}
+			out.fault = firstSaid(out.fault, run.Fault)
+		}
+		out.read = append(out.read, file)
+	}
+	return out
+}
+
+func firstSaid(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// ciLine looks for the CI line and adds what it saw: held, missing or not
+// known, and whether it was held at the merge base.
+func ciLine(ctx context.Context, in wiredProject, sought soughtLine, out model.ProjectCheck) model.ProjectCheck {
+	wl, what, mask := sought.line, sought.what, sought.mask
+	seen := seeCI(in.ask.Readers.Words.read, in.repo, in.l.Folder, sought.places, wl.Text)
+	if seen.held != "" {
+		out.Wiring = append(out.Wiring, model.WiringSeen{Line: wl.Text, File: seen.held, Present: true})
+		return out
+	}
+	was, err := lineAtBase(ctx, in.l, in.ask, sought.places, wl.Text)
+	if err != nil {
+		seen.why = append(seen.why, "at the merge base, "+err.Error())
+	}
+	paste := "add to " + wl.Where + ": " + shownWiring(mask, wl.Text)
+	line := "the line " + strconv.Quote(shownWiring(mask, wl.Text))
+	since := ""
+	if was {
+		since = " was there at the merge base and"
+	}
+	if len(seen.why) > 0 {
+		why := seen.why
+		// a job that names the line and does not count is said beside what was not read
+		if seen.fault != "" {
+			why = append(slices.Clone(why), seen.fault)
+		}
+		msg := "whether " + line + " is run is not known: " + mask(strings.Join(why, "; "))
+		if !was && !tracked(ctx, in, seen.broken) {
+			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: msg})
+			return out
+		}
+		if was {
+			msg = line + since + " is not found now: " + mask(strings.Join(why, "; "))
+		}
+		out.Findings = append(out.Findings, gateFinding(model.GateWiringMissing, what, "", 0, msg,
+			"make the CI file readable to gragas, or "+paste))
+		return out
+	}
+	first, msg := "", "no file it is looked for in is there"
+	if len(seen.read) > 0 {
+		first, msg = seen.read[0], "not run by "+strings.Join(seen.read, ", ")
+	}
+	if seen.fault != "" {
+		msg = mask(seen.fault)
+	}
+	out.Wiring = append(out.Wiring, model.WiringSeen{Line: wl.Text, File: first})
+	// a CI gragas reads no file of is not looked for: printed, never green,
+	// unless the line was there at the merge base
+	unsought := len(seen.read) == 0 && !was
+	said := since + " is missing: "
+	if unsought {
+		said = " was not looked for: "
+	}
+	f := gateFinding(model.GateWiringMissing, what, first, 0, line+said+msg, paste)
+	f.Advisory = unsought
+	out.Findings = append(out.Findings, f)
+	return out
+}
+
+// tracked says whether git tracks one of the CI files that could not be read,
+// or a file under a folder that could not be listed: it may then be the one
+// that runs the line. A history that cannot be asked says no.
+func tracked(ctx context.Context, in wiredProject, broken []string) bool {
+	if len(broken) == 0 || in.ask.OpenHistory == nil {
+		return false
+	}
+	h, err := in.ask.OpenHistory()
+	if err != nil {
+		return false
+	}
+	entries, err := h.Files(ctx, in.l.Root, "")
+	return err == nil && slices.ContainsFunc(entries, func(e model.Entry) bool {
+		return slices.Contains(broken, e.Path) || slices.Contains(broken, path.Dir(e.Path))
+	})
+}

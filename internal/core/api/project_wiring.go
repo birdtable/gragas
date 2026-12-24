@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -89,10 +90,18 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 	if err := closePresetPlugins(by); err != nil {
 		return model.ProjectWiring{}, err
 	}
-	// gragas writes the .gitignore of the state file where it is missing, so
-	// the line is the person's only where a file there does not say it
-	missing, names := stateIgnore(p.Tree, ask.Root, "")
-	own, err := ownLines(ask, !missing && !names)
+	// gragas writes the .gitignore of the state file and the recorded runs
+	// where it is missing, so a line is the person's only where a file there
+	// does not say it
+	missing, state, runs := stateIgnore(p.Tree, ask.Root, "")
+	var ignore []string
+	if !missing && !state {
+		ignore = append(ignore, ask.Ignore)
+	}
+	if !missing && !runs {
+		ignore = append(ignore, proof.RunsDir+"/")
+	}
+	own, err := ownLines(ask, ignore)
 	if err != nil {
 		return model.ProjectWiring{}, err
 	}
@@ -229,24 +238,13 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 // maker quotes it; <id> is what the agent fills in.
 const PointerLine = "This project's rules come from gragas: `gragas query` answers a question over them, `gragas schema` says what a query can ask, `gragas status` says where the project stands, and `gragas explain <id>` explains one rule."
 
-// hookSays is what a hook line's place adds: check ends 0 on findings (S40),
-// so a hook that runs it as printed stops nothing.
-const hookSays = ", where check lists the findings and ends 0: name with --fail-on the kinds to stop on"
-
 // ownLines are gragas's own lines: the hook per tier, the CI step, the
-// pointer and, when ignore says so, the ignore line. The CI step alone names
-// kinds to fail on: a pin moved with no lock, and an installed file that
-// differs.
-func ownLines(ask ProjectWiringAsk, ignore bool) ([]model.WiringLine, error) {
+// pointer and a line for each path of ignore.
+func ownLines(ask ProjectWiringAsk, ignore []string) ([]model.WiringLine, error) {
 	// the words the printed lines run are gragas's own, made by the line maker
 	check, err := lineOrWords(ask.Line, []string{"gragas", "check"})
 	if err != nil {
 		return nil, fmt.Errorf("the line that runs check: %w", err)
-	}
-	ci, err := lineOrWords(ask.Line, []string{"gragas", "check",
-		"--fail-on", string(model.GateUpgradeOwed), "--fail-on", string(model.GateInstalledFileDiffers)})
-	if err != nil {
-		return nil, fmt.Errorf("the line that runs check in CI: %w", err)
 	}
 	rules, err := stagedRulesLine(ask.Line)
 	if err != nil {
@@ -256,17 +254,17 @@ func ownLines(ask ProjectWiringAsk, ignore bool) ([]model.WiringLine, error) {
 		return model.WiringLine{Kind: model.WiringHook, Tier: tier, Text: text, Where: where}
 	}
 	out := []model.WiringLine{
-		hook(model.TierPreCommit, check, "the pre-commit hook"+hookSays),
-		hook(model.TierPrePush, check, "the pre-push hook"+hookSays),
-		{Kind: model.WiringCI, Text: ci, Where: "one step of your CI, after the install"},
+		hook(model.TierPreCommit, check, "the pre-commit hook"),
+		hook(model.TierPrePush, check, "the pre-push hook"),
+		{Kind: model.WiringCI, Text: check, Where: "one step of your CI, after the install"},
 		{Kind: model.WiringPointer, Text: PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
 	}
 	if rules != "" {
 		// above check: a hook ends with its last command's code, which has to be check's
 		out = slices.Insert(out, 0, model.WiringLine{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: rules, Where: rulesSays, Optional: true})
 	}
-	if ignore {
-		out = append(out, model.WiringLine{Kind: model.WiringIgnore, Text: ask.Ignore, Where: ".gitignore"})
+	for _, line := range ignore {
+		out = append(out, model.WiringLine{Kind: model.WiringIgnore, Text: line, Where: ".gitignore"})
 	}
 	return out, nil
 }

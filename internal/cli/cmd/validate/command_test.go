@@ -234,7 +234,7 @@ func (s *session) RuleDemote(context.Context, kit.Cmd, model.DemoteStoredRule) i
 func (s *session) RuleRetire(context.Context, kit.Cmd, model.RetireStoredRule) int         { return 0 }
 func (s *session) DecisionSupersede(context.Context, kit.Cmd, model.SupersedeDecision) int { return 0 }
 func (s *session) Undo(context.Context, kit.Cmd) int                                       { return 0 }
-func (s *session) Bind(context.Context, kit.Cmd, model.BindRule) int                       { return 0 }
+func (s *session) Bind(context.Context, kit.Cmd, model.BindStoredRule) int                 { return 0 }
 func (s *session) Rebind(context.Context, kit.Cmd, model.RebindRule) int                   { return 0 }
 func (s *session) Unbind(context.Context, kit.Cmd, model.UnbindRule) int                   { return 0 }
 

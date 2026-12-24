@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"form\":1,\"kind\":\"gate\",\"id\":\"r-1\",\"items\":1,\"commit\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"began\":\"2030-01-02T03:04:05Z\",\"ended\":\"2030-01-02T03:09:05Z\",\"result\":\"pass\",\"where\":{\"host\":\"hosted\",\"repository\":\"owner/repo\",\"workflow\":\"ci.yml\",\"run\":1,\"attempt\":1,\"job\":\"1\",\"clean_clone\":true,\"network_after_deps\":\"blocked\"}}\n{\"item\":\"check\",\"id\":\"lint\",\"tier\":\"full\",\"scope\":\"whole\",\"result\":\"pass\",\"inputs\":3,\"system\":\"linux\"}\n")

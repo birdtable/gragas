@@ -27,6 +27,12 @@ import (
 // blocked mark, so a must whose only binding is in a conflict is "planned,
 // blocked".
 //
+// An active must is not held by a warning: a proven binding of it at severity
+// warning or info is not effective for it, and no unproven one. Such a rule reads from its
+// other bindings, and where none of them holds it at rung 0 to 5 it carries the
+// warns mark. A trial, a should and a may hold at any severity but off, and so
+// does a binding at rung 6.
+//
 // A rule whose status and strength cannot be held (a trial on a may, which goes
 // to active at once; a strength that is none of the three) is refused as
 // invalid input from its status and strength alone, whatever the bindings and
@@ -66,7 +72,7 @@ func derive(r model.Rule, grid model.Grid, chain model.Chain) (model.Held, error
 	default:
 		return model.Held{}, fmt.Errorf("rule %s: strength %q is not one of must, should, may", r.ID, r.Strength)
 	}
-	var strong, reviewed, unproven, blocked bool
+	var strong, reviewed, unproven, blocked, warns bool
 	for _, b := range r.Bindings {
 		switch {
 		case b.Severity == model.SeverityOff:
@@ -76,6 +82,8 @@ func derive(r model.Rule, grid model.Grid, chain model.Chain) (model.Held, error
 			unproven = true
 		case b.Rung == model.MaxRung:
 			reviewed = true
+		case r.Status == model.Active && r.Strength == model.Must && warnsOnly(b):
+			warns = true
 		default:
 			strong = true
 		}
@@ -101,7 +109,16 @@ func derive(r model.Rule, grid model.Grid, chain model.Chain) (model.Held, error
 	if unproven {
 		h.Marks = append(h.Marks, model.MarkUnproven)
 	}
+	if warns && !strong {
+		h.Marks = append(h.Marks, model.MarkWarns)
+	}
 	return h, nil
+}
+
+// warnsOnly says whether the binding's tool only warns of it. A binding with no
+// severity is one of a tool that has none, and does not.
+func warnsOnly(b model.Binding) bool {
+	return b.Severity == model.SeverityWarning || b.Severity == model.SeverityInfo
 }
 
 // effective says whether the binding holds its rule: proven at rung 0 to 5,

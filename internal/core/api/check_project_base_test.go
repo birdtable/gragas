@@ -46,13 +46,13 @@ func (c basedCase) said(t *testing.T) (found, notes []string) {
 		}
 	}
 	l.Records.Layout, l.Records.Checks = c.layout, c.checks
-	repo := porttest.Repo{Index: files, Bases: map[[2]string]string{{"origin/main", "HEAD"}: ""}}
+	repo := porttest.Repo{Index: files, Bases: map[[2]string]string{{"origin/main", "HEAD"}: "", {"HEAD", "HEAD"}: "head"}}
 	if !c.unbased {
 		at := map[string]string{}
 		if c.file != "" {
 			at[c.file] = c.base
 		}
-		repo.Bases = map[[2]string]string{{"origin/main", "HEAD"}: "c0"}
+		repo.Bases = map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"}
 		repo.Heads = map[string]porttest.Rev{"base": {Commit: "c0", Files: at}}
 	}
 	w.SeedRepo(l.Root, repo)

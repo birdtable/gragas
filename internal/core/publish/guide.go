@@ -117,9 +117,9 @@ FROM documents d JOIN sources s USING (source_id) ORDER BY d.document_id`,
 		read.cites[c[0]] = append(read.cites[c[0]], guideCite{Rule: c[1], Location: c[2]})
 	}
 	rules, err := ask(ctx, rb, "rule_standing", `SELECT r.rule_id, r.statement, r.strength, r.replaced_by_rule_id, s.standing,
-CAST(s.is_trial AS VARCHAR) AS is_trial, CAST(s.is_blocked AS VARCHAR) AS is_blocked, CAST(s.is_unproven AS VARCHAR) AS is_unproven
+CAST(s.is_trial AS VARCHAR) AS is_trial, CAST(s.is_blocked AS VARCHAR) AS is_blocked, CAST(s.is_unproven AS VARCHAR) AS is_unproven, CAST(s.is_warns AS VARCHAR) AS is_warns
 FROM rules r JOIN rule_standing s USING (rule_id) ORDER BY r.rule_id`,
-		"rule_id", "statement", "strength", "replaced_by_rule_id", "standing", "is_trial", "is_blocked", "is_unproven")
+		"rule_id", "statement", "strength", "replaced_by_rule_id", "standing", "is_trial", "is_blocked", "is_unproven", "is_warns")
 	if err != nil {
 		return read, err
 	}

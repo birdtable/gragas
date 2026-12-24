@@ -64,7 +64,7 @@ func below(dir string, files map[string]string) map[string]string {
 
 // TestCheckHoldsEachInstalledFileToTheLock: a clean install finds nothing; a
 // file edited, gone, or led out of the project is one installed-file-differs
-// at its path, on which a fail-on of that id fails; a hard link and a link that
+// at its path, which fails the check; a hard link and a link that
 // stays in the project are read, and their bytes held; a file the lock does not
 // name is not looked for. No case writes a file or ends the run in an error.
 //
@@ -149,8 +149,8 @@ func TestCheckHoldsEachInstalledFileToTheLock(t *testing.T) {
 			if len(f) != 1 || f[0].File != c.at || !strings.Contains(f[0].Msg, c.says) {
 				t.Fatalf("findings = %+v, want one at %s saying %q", f, c.at, c.says)
 			}
-			if !got.FailOn([]model.GateKind{model.GateInstalledFileDiffers}) || got.FailOn([]model.GateKind{model.GateUpgradeOwed}) {
-				t.Errorf("a fail-on of the finding's id must fail on it, and one of another must not")
+			if !failsOn(got, []model.GateKind{model.GateInstalledFileDiffers}) || failsOn(got, []model.GateKind{model.GateUpgradeOwed}) {
+				t.Errorf("the finding must fail the check, and be of no other kind")
 			}
 		})
 	}
@@ -191,7 +191,7 @@ func TestCheckSaysThatNoBuildIsInstalled(t *testing.T) {
 			if c.want == 1 && (f[0].File != ".gragas/lock.json" || !strings.Contains(f[0].Msg, "no installed build of release 1.0.0")) {
 				t.Errorf("finding = %+v, want it at the lock, naming its release", f[0])
 			}
-			if got.FailOn([]model.GateKind{model.GateInstalledFileDiffers, model.GateUpgradeOwed}) || got.Word() == model.NotReady {
+			if failsOn(got, []model.GateKind{model.GateInstalledFileDiffers, model.GateUpgradeOwed}) || got.Word() == model.NotReady {
 				t.Errorf("a project with no build installed fails on the ids CI names, or is not ready")
 			}
 		})
@@ -218,13 +218,17 @@ func TestPluginsThatCannotBeOpenedLeaveTheInstalledBuildNotChecked(t *testing.T)
 	if f := ofKind(got, model.GateNoBuildInstalled); len(f) != 0 {
 		t.Errorf("findings = %+v, want none that no build is installed", f)
 	}
+	// a must rule a tool holds is not judged, which ends the check
+	if f := ofKind(got, model.GateNotJudged); len(f) == 0 || !f[0].Fails() || f[0].Rule != "go.errors.1" {
+		t.Errorf("findings = %+v, want the rule not judged", got.Findings)
+	}
 }
 
 // TestCheckSaysThatAnInstalledBuildIsAtAnotherReleaseThanTheLock: an installed
 // build whose own manifest gives another version than the lock's is one
 // upgrade-owed that names both, and none of its files is held to a lock of
-// another release; a fail-on of that id fails on it and one of another does
-// not. A manifest that gives no version that can be read is no such finding:
+// another release; the finding fails the check.
+// A manifest that gives no version that can be read is no such finding:
 // the files are held to the lock, and the manifest is the one that differs.
 //
 // Risk: a dependency bumped with no upgrade run changes the rules the tools
@@ -263,8 +267,8 @@ func TestCheckSaysThatAnInstalledBuildIsAtAnotherReleaseThanTheLock(t *testing.T
 			if len(owed) != 1 || len(differs) != 0 || owed[0].File != manifest || !strings.Contains(owed[0].Msg, c.says) || !strings.HasPrefix(owed[0].Fix, c.fix) {
 				t.Fatalf("findings = %+v, want one upgrade owed at %s saying %q, with the fix %q", got.Findings, manifest, c.says, c.fix)
 			}
-			if !got.FailOn([]model.GateKind{model.GateUpgradeOwed}) || got.FailOn([]model.GateKind{model.GateInstalledFileDiffers}) || got.Word() != model.Done {
-				t.Errorf("a fail-on of upgrade-owed must fail on it, one of another id must not, and the run is done")
+			if !failsOn(got, []model.GateKind{model.GateUpgradeOwed}) || failsOn(got, []model.GateKind{model.GateInstalledFileDiffers}) || got.Word() != model.Findings {
+				t.Errorf("an upgrade owed must fail the check, and no installed file with it: %q", got.Word())
 			}
 		})
 	}
@@ -335,10 +339,10 @@ func TestCheckHoldsEveryInstalledCopyOfAMonorepoToTheOneLock(t *testing.T) {
 	}
 }
 
-// TestTheCILineFailsOnAnEditedInstalledFile: the kinds the printed CI line
-// names fail a check of a project with an edited installed file, and pass one
-// whose files are as released. Risk: a CI step that can never fail.
-func TestTheCILineFailsOnAnEditedInstalledFile(t *testing.T) {
+// TestACheckFailsOnAnEditedInstalledFile: a project with an edited installed
+// file fails its check, and one whose files are as released does not.
+// Risk: a CI step that can never fail.
+func TestACheckFailsOnAnEditedInstalledFile(t *testing.T) {
 	t.Parallel()
 	for name, edited := range map[string]bool{"edited": true, "as released": false} {
 		t.Run(name, func(t *testing.T) {
@@ -352,24 +356,9 @@ func TestTheCILineFailsOnAnEditedInstalledFile(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wiring, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{Root: l.Root, Line: markedLine})
-			if err != nil {
-				t.Fatal(err)
-			}
-			var named []model.GateKind
-			for _, line := range wiring.Lines {
-				if line.Kind != model.WiringCI {
-					continue
-				}
-				words := strings.Fields(strings.TrimSuffix(line.Text, ">"))
-				for i, word := range words {
-					if word == "--fail-on" && i+1 < len(words) {
-						named = append(named, model.GateKind(words[i+1]))
-					}
-				}
-			}
-			if got.FailOn(named) != edited {
-				t.Errorf("a check that fails on %q fails: %t, want %t; findings %+v", named, !edited, edited, got.Findings)
+			kinds := []model.GateKind{model.GateInstalledFileDiffers, model.GateUpgradeOwed}
+			if failsOn(got, kinds) != edited {
+				t.Errorf("the check fails on an installed file: %t, want %t; findings %+v", !edited, edited, got.Findings)
 			}
 		})
 	}

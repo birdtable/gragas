@@ -59,7 +59,7 @@ func TestTheLandTaskIsHeldToACIJob(t *testing.T) {
 			repo[".github/workflows/"+file] = &fstest.MapFile{Data: []byte(text)}
 		}
 		res := audit.CheckTiers(audit.TierInput{
-			Repo: repo, Sources: []audit.Source{{Tool: audit.TaskTool, Files: []string{"Taskfile.yml"}}}, Tiers: tiers, CI: ciRuns(repo, nil),
+			Repo: repo, Sources: []audit.Source{{Tool: audit.TaskTool, Files: []string{"Taskfile.yml"}}}, Tiers: tiers, CI: ciRuns(ShippedWords().read, repo, nil),
 		})
 		var found, unread []string
 		for _, f := range res.Findings {

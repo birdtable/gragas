@@ -80,6 +80,7 @@ export const markOrder = [
   "trial",
   "blocked",
   "unproven",
+  "warns",
 ] as const satisfies readonly Mark[];
 
 /** A rule's part: the first segment of its id, which is how the rulebook names a part. */

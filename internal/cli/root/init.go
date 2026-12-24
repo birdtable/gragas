@@ -40,7 +40,7 @@ type initFlags struct {
 	rulebook, source, contentHash string
 	parts, kinds, tools           []string
 	agents, noAgents              []string
-	confirm                       string
+	places, confirm               string
 }
 
 func (s *session) initCmd(ctx context.Context) *cobra.Command {
@@ -95,6 +95,7 @@ discarded.
 	fl.StringSliceVar(&f.tools, "tools", nil, "A project: the tools whose config the printed wiring is made for (comma separated)")
 	fl.StringSliceVar(&f.agents, "agents", nil, "A pinned project: the harness plugins to write files for agents through, or to bring up to date (comma separated)")
 	fl.StringSliceVar(&f.noAgents, "no-agents", nil, "A pinned project: the harness plugins to opt out of, whose written files are removed (comma separated)")
+	fl.StringVar(&f.places, "places", "", "A project: a file naming its places, in the pin's own shape: {\"places\":{...}}")
 	fl.StringVar(&f.confirm, "confirm", "", kit.ConfirmUsage)
 	fl.Bool("apply", false, "Write the files")
 	c.RunE = func(cmd *cobra.Command, _ []string) error { return exitErr(s.init(ctx, cmd, f)) }
@@ -131,12 +132,14 @@ func (s *session) initHere(ctx context.Context, cmd *cobra.Command, f initFlags)
 		return s.end(ending{word: model.NotReady, what: "already a rulebook: this folder holds its identity file", next: "gragas validate"}), true
 	case project && pinned && agentsAlone(cmd):
 		return s.initAgents(ctx, cmd, f), true
+	case project && pinned && placesAlone(cmd):
+		return s.initPlaces(ctx, cmd, f), true
 	case cmd.Flags().Changed("agents") || cmd.Flags().Changed("no-agents"):
 		return s.usage("--agents and --no-agents are for a pinned project, and go with no other answer", helpLine(cmd)), true
 	case project:
 		return s.initProject(ctx, cmd, f, pinned), true
 	case pinned:
-		return s.alreadyPinned(), true
+		return s.alreadyPinned(ctx), true
 	}
 	return 0, false
 }
@@ -155,7 +158,7 @@ func (s *session) besideOldLayout(old string) int {
 // their base holds, and those only a project reads. Nothing judges what one of
 // them is given in this form, so no line repeats it.
 func projectOnly() []string {
-	return []string{"kind", "from", "rulebook", "content-hash", "parts", "kinds", "tools", "confirm"}
+	return []string{"kind", "from", "rulebook", "content-hash", "parts", "kinds", "tools", "places", "confirm"}
 }
 
 // rulebookOnly is the same for the project form's lines.

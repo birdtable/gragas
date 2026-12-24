@@ -20,6 +20,9 @@ func Within(dir string, paths []string) ([]string, error) {
 	return out, nil
 }
 
+// MaxRuns is maxRuns, for the test of the runs folder's bound.
+const MaxRuns = maxRuns
+
 // Clip is clip, for the row of where it cuts.
 func Clip(s string) string { return clip(nil, s) }
 

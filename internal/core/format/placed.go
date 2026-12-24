@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -31,6 +32,21 @@ func placed(file string, rules []model.Rule, v model.Vocabulary) []Finding {
 	for i := range rules {
 		if part, none := NoPart(rules[i].ID, parts); none {
 			out = append(out, Finding{File: file, Msg: fmt.Sprintf("rule %s is of the part %q, which no part tag names, so it applies to no project: give it a part of tags.jsonl", rules[i].ID, part)})
+		}
+	}
+	return out
+}
+
+// unread is a finding in file for each place whose example cannot be read: a
+// check and a proof fill the place with nothing, and say nothing of it.
+func unread(file string, places []model.Place) []Finding {
+	var out []Finding
+	for _, p := range places {
+		if p.Example == "" {
+			continue
+		}
+		if _, err := canon.Decode([]byte(p.Example)); err != nil {
+			out = append(out, Finding{File: file, Msg: fmt.Sprintf("the example of the place %s cannot be read: %v", p.ID, err)})
 		}
 	}
 	return out

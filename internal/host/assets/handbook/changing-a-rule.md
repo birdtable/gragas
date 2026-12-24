@@ -16,6 +16,7 @@ gragas rule edit <rule-id> --strength should --apply             its words, stre
 gragas rule promote <rule-id> --decision <slug> --apply          one step up: proposed, trial, active
 gragas rule demote <rule-id> --reason "no source holds" --apply  back to proposed
 gragas rule retire <rule-id> --replaced-by <other-id> --apply    the rule and its id stay
+gragas bind <id> <tool> <entry> --rung 1 --run-point commit      the tool entry that holds the rule
 ```
 
 A new rule starts as proposed. Promoting it needs a recorded decision, a source and, where the rulebook asks for one, an example pair. A must or a should also stays on trial until a release holds it, before it is active. The command names what is missing. A rule is never deleted: retire it, and its id is not given to another rule.
@@ -44,4 +45,4 @@ It ends findings, with exit code 1, when it finds that or anything else it count
 
 No run of the check flags a review date that has passed, and the trial window is counted in releases, not in days.
 
-A project's waivers, baselines and written exceptions also run out by date. The check there lists them but still ends done, unless `gragas check --fail-on` names their kinds.
+A project's waivers, baselines and written exceptions also run out by date. The check there ends findings on a waiver or a written exception past its day, and on a baseline past its zero-by.

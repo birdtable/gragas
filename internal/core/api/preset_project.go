@@ -11,7 +11,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"path"
 	"slices"
 
@@ -31,12 +30,19 @@ type projectPlaces struct {
 	// inputs are the pin and the lock, digested before anything was read by
 	// them, so a change to either after that refuses the write.
 	inputs []model.Input
+	// book is the release's, was the places the pin names and named those init
+	// --places writes, nil for preset.
+	book       model.Book
+	was, named map[string]any
+	// tracked is the project's tracked files, for init --places to count.
+	tracked []string
 }
 
 // readProjectPlaces reads the project at start and what the release its lock
 // names places in it. A refusal of the project's own settings is said as say has
 // its words.
-func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk, say func(string) string) (projectPlaces, error) {
+func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func(string) string) (projectPlaces, error) {
+	start, pinFile, ask, named := of.Start, of.PinFile, of.Project, of.Named
 	if err := ctx.Err(); err != nil {
 		return projectPlaces{}, err
 	}
@@ -73,15 +79,27 @@ func readProjectPlaces(ctx context.Context, p port.Ports, start, pinFile string,
 	if err != nil {
 		return projectPlaces{}, err
 	}
+	// what the project is about to name stands for what the pin names
+	out.book, out.was, out.named = got.book, out.l.Pin.Places, named
+	if named != nil {
+		out.l.Pin.Places = named
+		if files, known := filesUnder(trackedFiles(ctx, out.l.Root, ask.OpenHistory), out.l.Folder); known {
+			out.tracked = append([]string{}, files...)
+		}
+	}
 	pin := out.l.Pin
 	if out.files, err = placesOf(p.Tree, got, pin.Parts(), placedProject{root: out.l.Root, folder: out.l.Folder}); err != nil {
 		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
 			Next: "ask the maintainer of " + pin.Rulebook + " to mend release " + pin.Version, Advice: true, Cause: err}
 	}
-	if len(out.files.files) == 0 && !held {
+	if len(out.files.files) == 0 && !held && named == nil {
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
-	if out.files, err = ask.own(p.Tree, out.l.Root, out.l.Folder, placeWords{presetLine, say}).into(ctx, out.files, out.l.Records.Lock.Tools); err != nil {
+	own := ask.own(p.Tree, out.l.Root, out.l.Folder, placeWords{presetLine, say})
+	if out.files, err = own.fill(ctx, out.files, got.book, pin.Places); err != nil {
+		return projectPlaces{}, err
+	}
+	if out.files, err = own.into(ctx, out.files, out.l.Records.Lock.Tools); err != nil {
 		return projectPlaces{}, err
 	}
 	return out, nil
@@ -120,28 +138,6 @@ func presetRefused(err error) (*Change, *model.Refusal, error) {
 	return nil, &r, nil
 }
 
-// heldPlaces reports whether lock, read from file, holds a placed file, and
-// stops where the project has no lock.
-func heldPlaces(lock *model.LockRecord, file string) (bool, error) {
-	if lock == nil {
-		return false, &model.PresetStop{Word: model.NotReady, Why: "the project has no " + file + ", which holds each placed file by its digest", Next: "gragas init"}
-	}
-	return slices.ContainsFunc(lock.Tools, func(f model.LockFile) bool { return project.Placed(f.Path) }), nil
-}
-
-// inputOf is the file at name as a plan's input, with no digest for one that
-// is not there.
-func inputOf(tree port.Tree, root model.Root, name string) (model.Input, error) {
-	data, err := tree.Read(root, name)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return model.Input{Path: name}, nil
-	case err != nil:
-		return model.Input{}, fmt.Errorf("%s could not be read: %w", name, err)
-	}
-	return model.Input{Path: name, Digest: apply.DigestBytes(data)}, nil
-}
-
 // ProjectPresetCheck compares each file the release of the lock places with
 // the one the project has, and writes nothing. The version is that release's.
 // What is no plain file differs, and the report says why. A file the lock
@@ -152,7 +148,7 @@ func ProjectPresetCheck(ctx context.Context, p port.Ports, start, pinFile string
 	if err != nil {
 		return PresetReport{}, "", err
 	}
-	r, err := readProjectPlaces(ctx, p, start, pinFile, ask, mask)
+	r, err := readProjectPlaces(ctx, p, PlacesAsk{Start: start, PinFile: pinFile, Project: ask}, mask)
 	if err != nil {
 		return PresetReport{}, "", presetStop(err)
 	}
@@ -225,11 +221,17 @@ func (r projectPlaces) dropped(tree port.Tree) (PresetReport, error) {
 // yes is one line of the project's history, the run's last step. A names list
 // that cannot be read ends it before a plan.
 func PresetProject(ctx context.Context, p port.Ports, ask model.ChangeAsk, start, pinFile string, pask ProjectAsk) (*Change, *model.Refusal, error) {
-	mask, err := planWords(p.Owned, pask.NamesFile)
+	return projectPlacing(ctx, p, ask, PlacesAsk{Start: start, PinFile: pinFile, Project: pask})
+}
+
+// projectPlacing is PresetProject, and with places named the change that writes those
+// places into the pin beside the files they make.
+func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at PlacesAsk) (*Change, *model.Refusal, error) {
+	mask, err := planWords(p.Owned, at.Project.NamesFile)
 	if err != nil {
 		return nil, nil, err
 	}
-	first, err := readProjectPlaces(ctx, p, start, pinFile, pask, mask)
+	first, err := readProjectPlaces(ctx, p, at, mask)
 	if err != nil {
 		return presetRefused(presetStop(err))
 	}
@@ -239,21 +241,28 @@ func PresetProject(ctx context.Context, p port.Ports, ask model.ChangeAsk, start
 	}
 	var targets []model.Target
 	folder, pin := first.l.Folder, first.l.Pin
+	kind, scope := "preset", []string{placeScope(folder), first.lock, path.Join(folder, format.ProjectHistoryFile)}
+	if at.Named != nil {
+		kind, scope = "init", append(scope, first.l.PinPath)
+	}
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
-		Scope: []string{placeScope(folder), first.lock, path.Join(folder, format.ProjectHistoryFile)},
+		Scope: scope,
 		Plan: func(ctx context.Context) (model.Plan, error) {
-			r, err := readProjectPlaces(ctx, p, start, pinFile, pask, mask)
+			r, err := readProjectPlaces(ctx, p, at, mask)
 			if err != nil {
 				return model.Plan{}, err
 			}
 			var plan model.Plan
 			targets, plan, err = r.plan(p.Tree, mask)
+			if err == nil && r.named != nil {
+				targets, plan, err = r.naming(targets, plan, mask)
+			}
 			plan.Command, plan.Yes = ask.Command, &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: ask.Command}
 			return plan, err
 		},
 		Render: func(model.Delta) ([]model.Target, error) { return targets, nil },
-		Record: format.ProjectRecord(p.Tree, p.Schema, first.l.Root, folder, format.Entry{Kind: "preset", Entity: "release:" + pin.Rulebook + "@" + pin.Version}),
+		Record: format.ProjectRecord(p.Tree, p.Schema, first.l.Root, folder, format.Entry{Kind: kind, Entity: "release:" + pin.Rulebook + "@" + pin.Version}),
 	}
 	return NewChange(p, first.l.Root, spec), nil, nil
 }

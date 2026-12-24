@@ -17,7 +17,7 @@ const workflowsFolder = ".github/workflows"
 
 // ciRuns answers what the workflows of repo say of a command: that one holds
 // it, else the first reason none does, as a row or a finding may say it.
-func ciRuns(repo fs.FS, names *format.Names) func(command string) audit.CIRead {
+func ciRuns(words project.Words, repo fs.FS, names *format.Names) func(command string) audit.CIRead {
 	return func(command string) audit.CIRead {
 		entries, err := fs.ReadDir(repo, workflowsFolder)
 		if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -30,7 +30,7 @@ func ciRuns(repo fs.FS, names *format.Names) func(command string) audit.CIRead {
 			}
 			out.Files++
 			file := path.Join(workflowsFolder, e.Name())
-			run := workflowRun(repo, file, command)
+			run := workflowRun(words, repo, file, command)
 			if run.Fault != "" && out.Fault == "" {
 				out.Fault, out.File = whyShown(names, run.Fault, command), model.Shown(textSaid(names, copyPath(file)))
 			}
@@ -60,10 +60,10 @@ func pushHook(repo fs.FS, names *format.Names) *audit.PushRead {
 }
 
 // workflowRun is what the workflow file of repo says of command.
-func workflowRun(repo fs.FS, file, command string) project.CIRun {
+func workflowRun(words project.Words, repo fs.FS, file, command string) project.CIRun {
 	data, err := fs.ReadFile(repo, file)
 	if err != nil {
 		return project.CIRun{Unread: file + " cannot be read"}
 	}
-	return project.ReadCIRun(file, data, command)
+	return words.ReadCIRun(file, data, command, ".")
 }

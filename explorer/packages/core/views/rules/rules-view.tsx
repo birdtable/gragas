@@ -101,7 +101,7 @@ const standingWords = [
   "advisory",
   "retired",
 ] as const;
-const markWords = ["trial", "blocked", "unproven"] as const;
+const markWords = ["trial", "blocked", "unproven", "warns"] as const;
 const statusWords = ["proposed", "trial", "active", "retired"] as const;
 
 /** A value of a facet in words: a standing, a mark or a status says its word. */

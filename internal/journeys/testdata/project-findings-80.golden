@@ -1,22 +1,36 @@
-$ gragas check --fail-on tool-config
+$ gragas check
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-Findings
+Findings that end the check
 kind           about           what is wrong, and the fix
 tool-config    Taskfile.yml    go.errors.1 (task gate): no task gate Fix: set
                                gate in Taskfile.yml as the rule says
 tier-contract  Taskfile.yml:2  gates.command.1 (task pre-commit): no task
-                               pre-commit
+                               pre-commit Fix: mend what this names, or write an
+                               exception for the rule with its end day in
+                               gate/exemptions.yaml
 tier-contract  Taskfile.yml:2  gates.command.1 (task pre-push): no task pre-push
-tier-contract  Taskfile.yml:2  gates.command.1 (task full): no task full
+                               Fix: mend what this names, or write an exception
+                               for the rule with its end day in
+                               gate/exemptions.yaml
+tier-contract  Taskfile.yml:2  gates.command.1 (task full): no task full Fix:
+                               mend what this names, or write an exception for
+                               the rule with its end day in gate/exemptions.yaml
 tier-contract  Taskfile.yml:2  gates.command.1 (task release): no task release
+                               Fix: mend what this names, or write an exception
+                               for the rule with its end day in
+                               gate/exemptions.yaml
 tier-contract  Taskfile.yml:2  gates.command.1 (task land landing): no task
                                landing: the land job, which runs pre-push then
-                               full on the merged tree before main
+                               full on the merged tree before main Fix: mend
+                               what this names, or write an exception for the
+                               rule with its end day in gate/exemptions.yaml
 tier-contract  hooks/pre-push  gates.hooks.1 (task pre-push hook): there is no
                                pre-push hook file (hooks/pre-push,
-                               .githooks/pre-push, .husky/pre-push)
+                               .githooks/pre-push, .husky/pre-push) Fix: mend
+                               what this names, or write an exception for the
+                               rule with its end day in gate/exemptions.yaml
 
 Not checked
   systems: none declared in .gragas/systems, so one build and one lint member
@@ -27,6 +41,12 @@ Not checked
   gragas counts rules were not checked: none of the rules of the part go binds a
   count key, so the counts did not run
   cited rule ids were not checked: git's index could not be listed
+  what judged a must rule at the merge base was not compared: no base ref is
+  named: set base-ref in the settings file, or GRAGAS_BASE_REF; fetch the whole
+  history (fetch-depth: 0 in actions/checkout, or git fetch --unshallow), or set
+  GRAGAS_BASE_REF to a ref this clone has
+  whether CI runs task, which holds go.errors.1, was not checked: no approved
+  plugin of it says how it is run
 
-  findings   7 findings, 0 exempt, 5 not checked
+  findings   7 findings, 0 exempt, 7 not checked, 0 not judged
 --- stderr

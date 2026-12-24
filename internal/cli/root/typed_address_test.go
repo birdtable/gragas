@@ -42,7 +42,7 @@ func typedLogins() []string {
 // no plan.
 func writingOtherwise() map[string][]string {
 	return map[string][]string{
-		"init": nil, "cache clear": nil, "contract fixture": {"finding"}, "docs": nil, "explorer": nil, "fetch": nil, "journal recover": nil,
+		"init": nil, "bind": {"go.style.1", "lint", "x", "--rung", "1", "--run-point", "commit"}, "cache clear": nil, "contract fixture": {"finding"}, "docs": nil, "explorer": nil, "fetch": nil, "journal recover": nil,
 		"plugin approve": {"bundle"}, "prove": {"go.style.1"}, "release tag": {"out"}, "validate": nil,
 	}
 }
@@ -412,7 +412,8 @@ func TestAUsageErrorRepeatsNoAddress(t *testing.T) {
 	t.Parallel()
 	for _, args := range [][]string{
 		{typedLogin}, {"--" + typedLogin}, {"check", "--" + typedLogin}, {"check", "-" + typedLogin}, {"check", "--" + typedLogin + "?a=b"},
-		{"baseline", "old", "--count", typedLogin}, {"baseline", "old", "--count=" + typedLogin}, {"rule", typedLogin}, {"check", "--jsn", typedLogin},
+		{"baseline", "old", "--count", typedLogin}, {"baseline", "old", "--count=" + typedLogin}, {"rule", typedLogin}, {"bind", typedLogin}, {"check", "--jsn", typedLogin},
+		{"bind", "go.style.1", "lint", "x", "--rung", "1", "--run-point", "commit", "--option", typedLogin},
 	} {
 		for _, form := range [][]string{nil, {"--json"}} {
 			j := newJournal(t, nil, slices.Concat(args, form)...)

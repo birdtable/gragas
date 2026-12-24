@@ -31,6 +31,9 @@ type ExplainedBinding struct {
 	// tool: the binding reads not run, its tool outside the set, whatever its
 	// cells (fail closed). Display only.
 	OutsideTested bool `json:"outside_tested,omitempty"`
+	// Computed is a binding whose answer gragas computes: no pair of it is
+	// run, so it reads not run, whatever the tested set names. Display only.
+	Computed bool `json:"computed,omitempty"`
 	// Preset is the preset file the entry is written to, "" where the binding
 	// is not shipped. Display only.
 	Preset string `json:"preset,omitempty"`

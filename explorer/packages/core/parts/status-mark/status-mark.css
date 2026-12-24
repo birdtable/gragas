@@ -69,12 +69,15 @@
 
 .gr-status-mark[data-mark="trial"] {
   color: var(--gr-mark-trial);
-  background: transparent;
 }
 
 .gr-status-mark[data-mark="blocked"] {
   color: var(--gr-mark-blocked);
   border-width: 2px;
+}
+
+.gr-status-mark[data-mark="warns"] {
+  color: var(--gr-mark-warns);
 }
 
 .gr-status-mark[data-mark="unproven"] {

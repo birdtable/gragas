@@ -59,7 +59,7 @@
         {
           "id": "marks",
           "says": "Each rule's marks beside its standing",
-          "spec": "Three marks sit beside a standing and never replace it"
+          "spec": "Four marks sit beside a standing and never replace it"
         },
         {
           "id": "no-rules",
@@ -136,7 +136,7 @@
         {
           "id": "marks",
           "says": "The rule's marks beside its standing",
-          "spec": "Three marks sit beside a standing and never replace it"
+          "spec": "Four marks sit beside a standing and never replace it"
         },
         {
           "id": "translations",

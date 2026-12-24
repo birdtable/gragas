@@ -43,7 +43,7 @@ func placeScope(folder string) string { return path.Join(folder, ".gragas/preset
 // the pin's, hold one of them.
 func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProject) (toPlace, error) {
 	got := from.held
-	out := toPlace{unused: map[string]bool{}, merges: map[string]plugin.Merge{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, packaged: map[string]string{}, tested: from.book.Identity.Tested}
+	out := toPlace{unused: map[string]bool{}, merges: map[string]plugin.Merge{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, packaged: map[string]string{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book.Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -72,6 +72,9 @@ func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProje
 func placeTool(tree port.Tree, from pinnedRelease, in placedProject, m plugin.Tool, out *toPlace) error {
 	out.targets[m.Tool] = m.Targets
 	out.settings[m.Tool] = m.Setting
+	if m.Config != nil {
+		out.configs[m.Tool], out.beside[m.Tool] = m.Config.Files, m.Config.Beside
+	}
 	if m.Merge != nil {
 		out.merges[m.Tool] = *m.Merge
 	}

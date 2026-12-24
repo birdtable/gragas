@@ -29,6 +29,9 @@ type ProjectInit struct {
 	Version, ContentHash string
 	// Parts and Kinds are what the pin declares.
 	Parts, Kinds []string
+	// Places is what the project names, as a places file holds it, nil for
+	// none: a pin replaced then keeps its own.
+	Places map[string]any
 	// Releases is where the release is read from or fetched into.
 	Releases Releases
 	// Engine is this build's version, as the build recorded it: the release's
@@ -60,9 +63,13 @@ const (
 
 // pin is the pin this form writes.
 func (f ProjectInit) pin() model.Pin {
-	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: model.DeclaredTags(f.Parts, f.Kinds), Version: f.Version, ContentHash: f.ContentHash}
+	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: model.DeclaredTags(f.Parts, f.Kinds), Version: f.Version, ContentHash: f.ContentHash, Places: f.Places}
 	if f.replaced != nil {
+		// a pin replaced keeps what the project named about itself
 		pin.KeyFingerprint = f.replaced.KeyFingerprint
+		if pin.Places == nil {
+			pin.Places = f.replaced.Places
+		}
 	}
 	return pin
 }

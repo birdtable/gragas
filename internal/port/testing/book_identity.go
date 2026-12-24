@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"maps"
 	"slices"
+	"strconv"
 
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -110,6 +111,9 @@ func (t bookTables) vocabulary(book model.Book) {
 	}
 	for i, d := range v.RuleFileDimensions {
 		t.add("ruleFile", int64(i+1), d)
+	}
+	for _, p := range v.Places {
+		t.add("places", p.ID, p.Shape, p.Line, p.Example, strconv.FormatBool(p.Exempts), strconv.FormatBool(p.One))
 	}
 }
 

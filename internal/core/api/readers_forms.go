@@ -22,8 +22,21 @@ const (
 
 // countOnly holds a count-only row to its shape.
 func countOnly(r Reader) error {
-	if r.Tool == "" || len(r.Forms) == 0 || len(r.Files) > 0 || r.Host != "" || len(r.Slots) > 0 || r.SlotKind != "" || len(r.Exclusions) > 0 || len(r.Loosening) > 0 || r.Directive != "" {
-		return fmt.Errorf("a row of the kind %s names a tool and counted.directives, and nothing else", r.Kind)
+	// The keys of a config are counted in the files the row names.
+	keyed := len(r.Exclusions) > 0 || len(r.Loosening) > 0 || r.sets != nil
+	counted := keyed || len(r.Forms) > 0 || r.Directive != "" || len(r.Ignores) > 0 || len(r.IgnoreFlags) > 0 || r.Patterns.named()
+	if r.Tool == "" || !counted || keyed != (len(r.Files) > 0) || r.Host != "" || len(r.Slots) > 0 || r.SlotKind != "" || r.RuleFiles != nil || r.Project || len(r.Beside) > 0 || r.Target != "" {
+		return fmt.Errorf("a row of the kind %s names a tool and what is counted, with files where a config's keys are, and nothing else", r.Kind)
+	}
+	return rootNames(r.Files)
+}
+
+// rootNames refuses a file that is not a name at the root.
+func rootNames(files []string) error {
+	for _, f := range files {
+		if f == "" || f == "." || f == ".." || strings.ContainsAny(f, `/\`) {
+			return fmt.Errorf("the file %q is not a name at the root", f)
+		}
 	}
 	return nil
 }
@@ -81,4 +94,65 @@ func formStrings(items []any, limit int) ([]string, bool) {
 		out = append(out, s)
 	}
 	return out, len(out) > 0 && len(out) <= limit
+}
+
+// ignoreFilesOf is the names of counted.ignore_files: one to 16 file names,
+// none a path.
+func ignoreFilesOf(items []any) ([]string, error) {
+	if len(items) == 0 || len(items) > maxValues {
+		return nil, fmt.Errorf("counted.ignore_files holds %d names, and holds one to %d", len(items), maxValues)
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		name, ok := item.(string)
+		if !ok || len(name) > maxSegment {
+			return nil, fmt.Errorf("counted.ignore_files has a value that is not a file name of at most %d bytes", maxSegment)
+		}
+		out = append(out, name)
+	}
+	return out, rootNames(out)
+}
+
+// patternFiles are a row's ignore files of patterns, written as git writes
+// .gitignore: Files are read at the project's folder alone, Nested in every
+// folder.
+type patternFiles struct{ Files, Nested []string }
+
+// named says whether the row names any.
+func (p patternFiles) named() bool { return len(p.Files) > 0 || len(p.Nested) > 0 }
+
+// patternListsOf reads counted.ignore_patterns and counted.nested_patterns
+// of c into r, each as ignore_files is written.
+func patternListsOf(r *Reader, c *ordered.Map) error {
+	for key, to := range map[string]*[]string{"ignore_patterns": &r.Patterns.Files, "nested_patterns": &r.Patterns.Nested} {
+		if _, has := c.Get(key); !has {
+			continue
+		}
+		names, err := ignoreFilesOf(c.List(key))
+		if err != nil {
+			return fmt.Errorf("counted.%s: %w", key, err)
+		}
+		*to = names
+	}
+	return nil
+}
+
+// ignoreFlagsOf is the flags of counted.ignore_flags: one to 16 of them, each
+// "-" and a letter, or "--" and a word.
+func ignoreFlagsOf(items []any) ([]string, error) {
+	if len(items) == 0 || len(items) > maxValues {
+		return nil, fmt.Errorf("counted.ignore_flags holds %d flags, and holds one to %d", len(items), maxValues)
+	}
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		flag, ok := item.(string)
+		long, isLong := strings.CutPrefix(flag, "--")
+		short, isShort := strings.CutPrefix(flag, "-")
+		named := isLong && isDirectiveWord(long) || isShort && len(short) == 1 && isDirectiveWord(short)
+		if !ok || !named || len(flag) > maxSegment {
+			return nil, fmt.Errorf("counted.ignore_flags has a value that is not a flag")
+		}
+		out = append(out, flag)
+	}
+	return out, nil
 }
