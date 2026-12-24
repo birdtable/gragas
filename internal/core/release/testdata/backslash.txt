@@ -1,0 +1,4 @@
+# Values a person on another system could write, which this system's paths do
+# not hold: a line is "key value", and \\ is a backslash.
+name a\\b
+path node_modules\\rules

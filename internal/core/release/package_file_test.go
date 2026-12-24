@@ -241,7 +241,7 @@ func TestAPackageNameAndAnExactVersionAreJudgedNarrowly(t *testing.T) {
 		"example": true, "@house/rules": true, "a.b_c-d": true, "0rules": true, long: true,
 		"Example": false, "~example": false, "_example": false, "-example": false, ".example": false, "..": false,
 		"@a/@b/c": false, "@a/b/c": false, "a/b": false, "@/a": false, "@a/": false, "@a": false, "@a/.b": false, "@_a/b": false,
-		long + "a": false, "a b": false, "a\n": false, "a\\b": false, "a@1": false, "git:a": false, "\u00e9": false,
+		long + "a": false, "a b": false, "a\n": false, backslashed(t, "name"): false, "a@1": false, "git:a": false, "\u00e9": false,
 		"node_modules": false, "@a/node_modules": false,
 	}
 	versions := map[string]bool{
