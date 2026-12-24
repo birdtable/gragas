@@ -49,7 +49,7 @@ A built checker, a row of `checkers.jsonl` at the rulebook's own, is refused the
 
 - a row whose `tests` is not given, or names a path below `checkers/<name>/` at the repository's root that holds no committed file with more than white space in it; a path that is not below that folder is refused outright. Committed means held by HEAD, so `gragas release` has to run at the top of the git repository; the rulebook's folder may lie below it;
 - a row whose `publisher` is not an `owner_id`, letter for letter, of an owner who may publish checker code;
-- a row with no review that counts, as above, at the digest the release lists, where `governance.checker_second_reviewer` is true. No command of gragas records a review yet.
+- a row with no review that counts, as above, at the digest the release lists, where `governance.checker_second_reviewer` is true. No command of gragas records a review.
 
 A checker folder the owner hands the release is refused, by the path, where a `.git` stands anywhere in it.
 
