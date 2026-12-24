@@ -91,7 +91,8 @@ const overAChecker = 8<<20 + 1
 // What prove, explain and a release say of a path too long to say whole hides
 // a listed name that stands across the cut. With no names list the part of the
 // name before the cut is shown, which holds the row to its place, and
-// with a list that cannot be read nothing of the path is.
+// with a list that cannot be read nothing of the path is. A release refuses a
+// listed name in what it would write before it says any path.
 // Risk: a listed name is shown in part.
 func TestProveExplainAndReleaseCommandsHideAListedNameBeforeTheCut(t *testing.T) {
 	t.Parallel()
@@ -113,7 +114,14 @@ func TestProveExplainAndReleaseCommandsHideAListedNameBeforeTheCut(t *testing.T)
 				}
 				r.run()
 				said := r.sc.output() + strings.Join(r.sc.diag.Said, "\n")
-				if strings.Contains(said, "checkers/wrapcheck-plugin/aaaaaaaa") == strings.HasPrefix(list, "re:") {
+				hidden := strings.HasPrefix(list, "re:")
+				if args[0] == "release" && list == "zorb quux\n" {
+					hidden = true
+					if !strings.Contains(said, "a name on the names list stands in what the release would write") {
+						t.Fatalf("%s: the release is not refused for the name:\n%s", name, said)
+					}
+				}
+				if strings.Contains(said, "checkers/wrapcheck-plugin/aaaaaaaa") == hidden {
 					t.Fatalf("%s: the path is said or left out against the list:\n%s", name, said)
 				}
 				if strings.Contains(said, "zorb") != (list == "") {
