@@ -136,7 +136,7 @@ func followIn(tree port.Tree, root model.Root) func(string) (string, error) {
 	return func(dir string) (string, error) {
 		for range maxLinksFollowed {
 			// the root itself is no link, and Within answers no name for it
-			if path.Clean(dir) == "." {
+			if path.Join(".", dir) == "." {
 				return ".", nil
 			}
 			to, err := tree.Within(root, path.Join(string(root), dir))

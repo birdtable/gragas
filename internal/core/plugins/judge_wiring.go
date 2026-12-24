@@ -68,20 +68,8 @@ func judgeWiring(m plugin.Tool) error {
 	if err := judgeMerge(m); err != nil {
 		return err
 	}
-	if w := m.Wiring; w != nil {
-		if w.Import != nil {
-			if w.Import.Target == "" {
-				return &ManifestError{Path: "/wiring/import/target", Why: "an import names its target, which is what the extends line names"}
-			}
-			if _, err := plugin.Holes(w.Import.Target, plugin.HoleBuild); err != nil {
-				return &ManifestError{Path: "/wiring/import/target", Why: err.Error()}
-			}
-		}
-		for i, word := range w.Install {
-			if _, err := plugin.Holes(word, plugin.HoleSource, plugin.HoleVersion); err != nil {
-				return &ManifestError{Path: fmt.Sprintf("/wiring/install/%d", i), Why: err.Error()}
-			}
-		}
+	if err := judgeWords(m); err != nil {
+		return err
 	}
 	if err := judgeLocate(m); err != nil {
 		return err
@@ -96,6 +84,29 @@ func judgeWiring(m plugin.Tool) error {
 		return err
 	}
 	return judgeDelivery(m)
+}
+
+// judgeWords holds the import's target and each install word to the
+// placeholders they may hold.
+func judgeWords(m plugin.Tool) error {
+	w := m.Wiring
+	if w == nil {
+		return nil
+	}
+	if w.Import != nil {
+		if w.Import.Target == "" {
+			return &ManifestError{Path: "/wiring/import/target", Why: "an import names its target, which is what the extends line names"}
+		}
+		if _, err := plugin.Holes(w.Import.Target, plugin.HoleBuild); err != nil {
+			return &ManifestError{Path: "/wiring/import/target", Why: err.Error()}
+		}
+	}
+	for i, word := range w.Install {
+		if _, err := plugin.Holes(word, plugin.HoleSource, plugin.HoleVersion); err != nil {
+			return &ManifestError{Path: fmt.Sprintf("/wiring/install/%d", i), Why: err.Error()}
+		}
+	}
+	return nil
 }
 
 // judgeDelivery holds delivery to place and extends: a place list is

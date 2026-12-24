@@ -60,23 +60,32 @@ func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProje
 			out.unused[m.Tool] = true
 			continue
 		}
-		out.targets[m.Tool] = m.Targets
-		out.settings[m.Tool] = m.Setting
-		if m.Merge != nil {
-			out.merges[m.Tool] = *m.Merge
-		}
-		if m.Extends && takePackaged(tree, in, from, *m, &out) {
-			continue
-		}
-		for _, name := range m.Place {
-			data, err := listedFile(tree, got, path.Join(presetsDir, m.Tool, name), "the file its plugin places for "+m.Tool+" cannot be placed")
-			if err != nil {
-				return toPlace{}, err
-			}
-			out.files = append(out.files, project.PlaceFile{Tool: m.Tool, Name: name, Data: data})
+		if err := placeTool(tree, from, in, *m, &out); err != nil {
+			return toPlace{}, err
 		}
 	}
 	return out, nil
+}
+
+// placeTool adds to out what the manifest m says of its tool, and the files
+// the release places for it.
+func placeTool(tree port.Tree, from pinnedRelease, in placedProject, m plugin.Tool, out *toPlace) error {
+	out.targets[m.Tool] = m.Targets
+	out.settings[m.Tool] = m.Setting
+	if m.Merge != nil {
+		out.merges[m.Tool] = *m.Merge
+	}
+	if m.Extends && takePackaged(tree, in, from, m, out) {
+		return nil
+	}
+	for _, name := range m.Place {
+		data, err := listedFile(tree, from.held, path.Join(presetsDir, m.Tool, name), "the file its plugin places for "+m.Tool+" cannot be placed")
+		if err != nil {
+			return err
+		}
+		out.files = append(out.files, project.PlaceFile{Tool: m.Tool, Name: name, Data: data})
+	}
+	return nil
 }
 
 // toolUnused says the book gives tool parts and parts holds none of them, so a
