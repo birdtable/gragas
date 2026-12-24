@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -385,5 +386,50 @@ func TestAReleaseReadsOnlyHeadOfGit(t *testing.T) {
 	}
 	if _, ok := w.File(releaseOut, path.Join(plan.Version, format.RulebookFile)); !ok {
 		t.Error("the release was not written")
+	}
+}
+
+// inputWorld is ownerWorld with the files of change, and a plugin of
+// golangci-lint whose preset is built from the input settings.yml.
+func inputWorld(t *testing.T, change map[string]string) (*porttest.World, coreapi.ReleaseAsk) {
+	t.Helper()
+	w, ask := ownerWorldOf(t, "package wrap\n", change)
+	p := porttest.NewStandinPlugin()
+	p.Facts.Tool, p.Facts.Extends = "golangci-lint", true
+	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Inputs: []string{"settings.yml"}}
+	p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
+		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "a\n"}}}, nil
+	}
+	ref := model.PluginRef{Name: "standin", Version: "1.0.0"}
+	w.PluginsOf().Install(string(ask.Root), ref, p)
+	w.SeedBundles(string(ask.Root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})
+	return w, ask
+}
+
+// TestAReleaseFolderHoldsEachInputItsPluginsName: the folder written holds the
+// input a preset plugin names, as the rulebook holds it, beside the preset.
+// Risk: an importer's preset has nothing to be built from.
+func TestAReleaseFolderHoldsEachInputItsPluginsName(t *testing.T) {
+	t.Parallel()
+	const at, input = "presets/golangci-lint/settings.yml", "linters:\n  enable: [errcheck]\n"
+	w, ask := inputWorld(t, map[string]string{at: input})
+	plan := plannedOf(t, w, ask)
+	if err := coreapi.WriteRelease(t.Context(), w.Ports(), releaseOut, plan); err != nil {
+		t.Fatalf("WriteRelease: %v", err)
+	}
+	if got, ok := w.File(releaseOut, path.Join(plan.Version, at)); !ok || got != input {
+		t.Errorf("%s/%s is %q, written %v; want the rulebook's input", plan.Version, at, got, ok)
+	}
+}
+
+// TestAReleaseIsRefusedWhereAPluginsInputIsMissing: a rulebook that lacks an
+// input its plugin names is not released, and the refusal names the file.
+func TestAReleaseIsRefusedWhereAPluginsInputIsMissing(t *testing.T) {
+	t.Parallel()
+	// the base fixture holds the input; an empty entry drops the file
+	w, ask := inputWorld(t, map[string]string{"presets/golangci-lint/settings.yml": ""})
+	got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
+	if !errors.Is(err, coreapi.ErrSettingsInputMissing) || !strings.Contains(err.Error(), "presets/golangci-lint/settings.yml") {
+		t.Errorf("PlanRelease = fingerprint %q, %v; want it refused naming the input", got.Fingerprint, err)
 	}
 }

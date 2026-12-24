@@ -160,12 +160,13 @@ func copiedFiles(p port.Ports, root model.Root, dir string) ([]model.File, error
 	return slices.Concat(pairs, lists, license), nil
 }
 
-// presetFolder is the preset files of the plugins that write one, at
-// presets/<tool>/, and each such plugin as the lock holds it, its manifest and
-// module at plugins/<tool>/<version>/. A plugin whose files are not the lock's
-// digest is refused: the folder holds only what the lock names. So is a plugin
-// that writes no preset for a tool whose config gragas has no reader of
-// (unreadPlugins).
+// presetFolder is the preset files of the plugins that write one and each input
+// their manifests name, as the rulebook holds it, at presets/<tool>/, and each
+// such plugin as the lock holds it, its manifest and module at
+// plugins/<tool>/<version>/. A plugin whose files are not the lock's digest is
+// refused: the folder holds only what the lock names. So is a plugin that writes
+// no preset for a tool whose config gragas has no reader of (unreadPlugins),
+// and a rulebook that lacks a named input (presetInputs).
 func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain) (presets, plugins []model.File, err error) {
 	served, refs, bare, err := presetChoice(ctx, p, root, book.Identity.Tested)
 	if err != nil {
@@ -185,6 +186,17 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 	}
 	for _, f := range gen.Files {
 		presets = append(presets, model.File{Path: path.Join(presetsDir, f.Tool, f.File.Path), Data: f.File.Data})
+	}
+	// an importer's preset is built from the same inputs, so the release carries
+	// them, for a tool with no entry to ship too
+	for _, tool := range slices.Sorted(maps.Keys(served)) {
+		inputs, err := presetInputs(p, root, tool, served[tool].Manifest())
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, in := range inputs {
+			presets = append(presets, model.File{Path: path.Join(presetsDir, tool, in.Path), Data: []byte(*in.Data.Text)})
+		}
 	}
 	for _, tool := range slices.Sorted(maps.Keys(refs)) {
 		ref := refs[tool]
