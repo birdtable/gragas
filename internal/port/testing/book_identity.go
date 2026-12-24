@@ -27,8 +27,8 @@ func (t bookTables) identity(book model.Book) {
 	}
 	g := id.Governance
 	var presetsInTree any
-	if id.NoGeneratedPresets {
-		presetsInTree = false
+	if id.PresetsInTree != nil {
+		presetsInTree = *id.PresetsInTree
 	}
 	t.add("rulebook", cmp.Or(string(id.Kind), "base"), id.Name, id.Version, cmp.Or(id.Language, "en"), nullable(tested.MinEngine),
 		nullable(id.DocsURL), nullable(id.ExplorerURL), nullable(id.DocsProfile), string(g.Contribution), nullable(string(g.CheckerProof)),

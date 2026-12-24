@@ -110,7 +110,7 @@ func checkLink(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 		unchecked = append(unchecked, model.Unavailable{Name: "the preset of " + r.Tool,
 			Reason: "its plugin refused an entry, so it was not generated or compared"})
 	}
-	return linkChecked{findings: link.Findings(f), presets: n, noneKept: book.Identity.NoGeneratedPresets, unchecked: unchecked}, nil
+	return linkChecked{findings: link.Findings(f), presets: n, noneKept: book.Identity.NoGeneratedPresets(), unchecked: unchecked}, nil
 }
 
 // allIn says whether every one of tools is in of.
@@ -154,7 +154,7 @@ func stalePresets(ctx context.Context, p port.Ports, root model.Root, rep BookRe
 	for _, f := range gen.Files {
 		made.files = append(made.files, PresetFile{Tool: f.Tool, Path: path.Join(presetsDir, f.Tool, f.File.Path), Data: f.File.Data, CopyOnce: f.CopyOnce, Mark: f.Mark})
 	}
-	made.noneKept = rep.Book.Identity.NoGeneratedPresets
+	made.noneKept = rep.Book.Identity.NoGeneratedPresets()
 	r, err := compareMade(p, root, made)
 	if err != nil {
 		return nil, 0, err

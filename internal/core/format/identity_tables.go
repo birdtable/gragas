@@ -35,6 +35,15 @@ func rulebookColumns() (text, numbers, flags []string) {
 		[]string{"checker_second_reviewer", "decision_required", "presets_in_tree"}
 }
 
+// saidFlag is the flag of that name, nil where its cell was left out.
+func saidFlag(flags map[string]bool, name string) *bool {
+	v, ok := flags[name]
+	if !ok {
+		return nil
+	}
+	return &v
+}
+
 // rulebookNullable are the text columns of the rulebook table that may be NULL,
 // each read as "".
 func rulebookNullable() []string {
@@ -93,11 +102,11 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 			ok = ok || c == nil && name == "agents_max_file_bytes"
 			number[name] = int(v)
 		default:
-			flag[name], ok = c.(bool)
-			// left out, the key is true
+			// left out, the key stays left out
 			if c == nil && name == "presets_in_tree" {
-				flag[name], ok = true, true
+				continue
 			}
+			flag[name], ok = c.(bool)
 		}
 		if !ok {
 			return none, fmt.Errorf("%w: rulebook has %T in %s", ErrBadTables, c, want[i])
@@ -117,8 +126,8 @@ func readRulebookRow(ctx context.Context, rb port.Rulebook) (model.RulebookIdent
 			CheckerSecondReviewer: flag["checker_second_reviewer"], DecisionRequired: flag["decision_required"],
 			TrialReleases: number["trial_releases"], ReviewDays: number["review_days"],
 		},
-		Tested:             &model.Tested{MinEngine: text["min_engine"]},
-		NoGeneratedPresets: !flag["presets_in_tree"],
+		Tested:        &model.Tested{MinEngine: text["min_engine"]},
+		PresetsInTree: saidFlag(flag, "presets_in_tree"),
 	}
 	if n := number["agents_max_file_bytes"]; n != 0 {
 		id.Settings = &model.AuthoredSettings{AgentsMaxFileBytes: n}

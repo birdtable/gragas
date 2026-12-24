@@ -948,3 +948,5 @@ changes:
     reason: "model.StoreFile gains From and Place, with model.FileLines: which file and line a line of a joined table stands on. Experimental."
   - step: "d94902964b04cadb463cd44c33cfb7ff7d10ac2f8d3e58cbe81a958d4081246f"
     reason: "model.RulebookIdentity gains NoGeneratedPresets (the key presets_in_tree) and model.RulebookCheck NoPresetsKept: a rulebook whose release makes the generated presets keeps none in its tree. Internal."
+  - step: "6747ac6f707f6c569b6f9e7766f1e21ac1a30c151ace738d02306eada6b5f8c1"
+    reason: "model.RulebookIdentity holds PresetsInTree under the key's own name and meaning, and NoGeneratedPresets is a method that reads it. Internal."

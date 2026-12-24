@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:0efd538d512aae7a96cfd051e4bea2dc5c7a08725b047793c49b83470737e776`
+Listing digest: `sha256:c4eb3ab996663d9636c5b6848e48c905b93cec37286b63ee72d3e2c0ba58e8be`
 
-Listing sum: `7544917fdf6aeb5e75fcb4649cedecfef68581e86a0e6a54a60955528ccca307`
+Listing sum: `dc8c3def4fea57b5116c52dc03dfcf19b8288dfd84dcdde1a839c40033829bc8`
 
 ## internal/port
 
@@ -208,7 +208,7 @@ Listing sum: `7544917fdf6aeb5e75fcb4649cedecfef68581e86a0e6a54a60955528ccca307`
 
 ## internal/model
 
-965 exported names.
+966 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -959,7 +959,8 @@ Listing sum: `7544917fdf6aeb5e75fcb4649cedecfef68581e86a0e6a54a60955528ccca307`
 - `RulebookCheck` (type) **internal**: `struct{Validation Validation; BaseRef, Base string; Releases int; Presets int; NoPresetsKept bool; Gate []GateFinding; Proof []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
 - `RulebookCheck.FailOn` (method) **internal**: `func(kinds []GateKind) bool` - FailOn is whether a finding of one of the kinds listed is in the check.
 - `RulebookCheck.Word` (method) **internal**: `func() Word` - Word is how check ends in a rulebook: findings when validate, the gate or the proof grid found one, otherwise done.
-- `RulebookIdentity` (type) **internal**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; DocsProfile string `json:"docs_profile,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; Settings *AuthoredSettings `json:"settings,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`; NoGeneratedPresets bool `json:"no_generated_presets,omitempty"`; CommittedGenerated []string `json:"committed_generated,omitempty"`} `` - RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
+- `RulebookIdentity` (type) **internal**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; DocsProfile string `json:"docs_profile,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; Settings *AuthoredSettings `json:"settings,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`; PresetsInTree *bool `json:"presets_in_tree,omitempty"`; CommittedGenerated []string `json:"committed_generated,omitempty"`} `` - RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
+- `RulebookIdentity.NoGeneratedPresets` (method) **internal**: `func() bool` - NoGeneratedPresets is true where the rulebook says no generated preset lies in its tree.
 - `RunCommit` (const) **internal**: `RunPoint = "commit"` - The seven run points.
 - `RunDeploy` (const) **internal**: `RunPoint = "deploy"` - The seven run points.
 - `RunDone` (const) **internal**: `= "done"` - The outcomes of a run of the file journal; an open run has none.
@@ -2471,3 +2472,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `f323f60261de01a02bc48026a4be5a4b9986ffeb5441cdc3c7045b27d1417602` The joins of the new rulebook format: contract 3.0, the load query list and the store seeding of the testing port, the joined options and the signs of parts. Experimental.
 - step `fedd593c0f44e1c19bf39d21b4da07060a3e3bf8809f7977874d678a42ac7dd5` model.StoreFile gains From and Place, with model.FileLines: which file and line a line of a joined table stands on. Experimental.
 - step `d94902964b04cadb463cd44c33cfb7ff7d10ac2f8d3e58cbe81a958d4081246f` model.RulebookIdentity gains NoGeneratedPresets (the key presets_in_tree) and model.RulebookCheck NoPresetsKept: a rulebook whose release makes the generated presets keeps none in its tree. Internal.
+- step `6747ac6f707f6c569b6f9e7766f1e21ac1a30c151ace738d02306eada6b5f8c1` model.RulebookIdentity holds PresetsInTree under the key's own name and meaning, and NoGeneratedPresets is a method that reads it. Internal.

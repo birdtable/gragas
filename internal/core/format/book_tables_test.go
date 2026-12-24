@@ -506,7 +506,7 @@ func TestARulebookTableThatSaysItsPresetsAreNotInTheTreeIsReadSo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Identity.NoGeneratedPresets {
+	if !got.Identity.NoGeneratedPresets() {
 		t.Error("presets_in_tree false was read as presets in the tree")
 	}
 }

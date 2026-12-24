@@ -108,7 +108,7 @@ func presetFiles(ctx context.Context, p port.Ports, root model.Root) (made prese
 	if err != nil {
 		return presetsMade{}, err
 	}
-	made.dir, made.noneKept = in.rep.Dir, in.rep.Book.Identity.NoGeneratedPresets
+	made.dir, made.noneKept = in.rep.Dir, in.rep.Book.Identity.NoGeneratedPresets()
 	for _, note := range gen.Said {
 		made.notes = append(made.notes, note)
 	}

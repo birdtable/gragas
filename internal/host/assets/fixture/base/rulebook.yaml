@@ -46,3 +46,4 @@ budgets:
   reasoning_words: 80
 hand_written_presets: [sqlfluff]
 committed_generated: [ids.lock, rules.json]
+presets_in_tree: true
