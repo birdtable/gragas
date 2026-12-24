@@ -73,7 +73,7 @@ owner inputs
 
 folder
   <repo>/out/1.2.0,
-  37 files
+  38 files
   the names check did not run: no names list was given; set the names-file key
   or GRAGAS_NAMES_FILE
 
