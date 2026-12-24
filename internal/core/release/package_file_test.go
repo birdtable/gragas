@@ -232,21 +232,26 @@ func TestAFileOfTheRepositorysOwnIsNoFileOfThePackage(t *testing.T) {
 // TestAPackageNameAndAnExactVersionAreJudgedNarrowly: one judge for what an
 // installer is told to take, so that no name is a path or an address and no
 // version is a range.
+// boundary: maxPackageName
+// boundary: maxPackageVersion
 func TestAPackageNameAndAnExactVersionAreJudgedNarrowly(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("a", 214)
 	names := map[string]bool{
 		"example": true, "@house/rules": true, "a.b_c-d": true, "0rules": true, long: true,
-		"": false, "Example": false, "~example": false, "_example": false, "-example": false, ".example": false, "..": false,
+		"Example": false, "~example": false, "_example": false, "-example": false, ".example": false, "..": false,
 		"@a/@b/c": false, "@a/b/c": false, "a/b": false, "@/a": false, "@a/": false, "@a": false, "@a/.b": false, "@_a/b": false,
 		long + "a": false, "a b": false, "a\n": false, "a\\b": false, "a@1": false, "git:a": false, "\u00e9": false,
 		"node_modules": false, "@a/node_modules": false,
 	}
 	versions := map[string]bool{
-		"1.4.0": true, "0.0.1": true, "1.4.0-rc.1": true, "1.4.0-a-b": true, "1.4.0-0": true, "1.4.0-0a": true, "1.4.0-rc.10": true, "1.4.0-01-": true,
-		"": false, "1.4": false, "v1.4.0": false, "01.4.0": false, "^1.4.0": false, "1.x": false, "1.4.0 ": false, "1.4.0\n": false,
+		"1.4.0": true, "0.0.1": true, "1.4.0-rc.1": true, "1.4.0-a-b": true, "1.4.0-0": true, "1.4.0-0a": true, "1.4.0-rc.10": true, "1.4.0-01-": true, "1.4.0-" + strings.Repeat("a", 250): true,
+		"1.4": false, "v1.4.0": false, "01.4.0": false, "^1.4.0": false, "1.x": false, "1.4.0 ": false, "1.4.0\n": false,
 		"latest": false, "1.4.0-": false, "1.4.0-a..b": false, "1.4.0-01": false, "1.4.0-rc.01": false, "1.4.0-00": false, "1.4.0+b": false, "npm:a@1.4.0": false, "file:a": false,
 		"git:a": false, "https://example.com/a": false, "../a": false, "1.4.0 || 2.0.0": false, "1.4.0-" + strings.Repeat("a", 251): false,
+	}
+	if release.PackageName("") || release.ExactVersion("") {
+		t.Error("an empty text is taken; want it refused as a name and as a version")
 	}
 	for in, want := range names {
 		if got := release.PackageName(in); got != want {
