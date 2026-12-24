@@ -18,9 +18,9 @@ import (
 // noPresetsIdentity is bookIdentity of a rulebook that keeps no generated preset.
 const noPresetsIdentity = bookIdentity + "presets_in_tree: false\n"
 
-// unkeptWorld is markedWorld, its plugin's preset copied once, in a rulebook
-// that keeps no generated preset.
-func unkeptWorld(t *testing.T, have string) (*porttest.World, model.Root) {
+// unkeptWorld is markedWorld in a rulebook that keeps no generated preset.
+// extends is the plugin's own fact: without it its preset is copied once.
+func unkeptWorld(t *testing.T, have string, extends bool) (*porttest.World, model.Root) {
 	t.Helper()
 	more := map[string]string{"book/rulebook.yaml": noPresetsIdentity}
 	if have != "" {
@@ -29,6 +29,7 @@ func unkeptWorld(t *testing.T, have string) (*porttest.World, model.Root) {
 	w, root := presetBook(t, presetRulesActive(), more)
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"
+	p.Facts.Extends = extends
 	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	return w, root
@@ -37,22 +38,24 @@ func unkeptWorld(t *testing.T, have string) (*porttest.World, model.Root) {
 // TestARulebookThatKeepsNoGeneratedPresetHoldsItsTreeToNone: with
 // presets_in_tree false a generated preset that is not there is no finding,
 // one that is there is one whatever it holds, and a copy its owner unmarked
-// stays theirs. Risk: a stale preset left beside a release that makes its own.
+// stays theirs where the preset is copied once. Risk: a stale preset left beside a release that makes its own.
 func TestARulebookThatKeepsNoGeneratedPresetHoldsItsTreeToNone(t *testing.T) {
 	t.Parallel()
 	marked := "# " + link.Mark() + "\n"
 	for name, c := range map[string]struct {
 		have            string
+		extends         bool
 		unwanted, owned int
 	}{
-		"not there":        {"", 0, 0},
-		"as the book made": {marked + "wrap-errors error\n", 1, 0},
-		"stale":            {marked, 1, 0},
-		"the mark removed": {"wrap-errors warning\n", 0, 1},
+		"not there":                       {"", false, 0, 0},
+		"as the book made":                {marked + "wrap-errors error\n", false, 1, 0},
+		"stale":                           {marked, false, 1, 0},
+		"the mark removed":                {"wrap-errors warning\n", false, 0, 1},
+		"the mark removed, one to extend": {"wrap-errors warning\n", true, 1, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, root := unkeptWorld(t, c.have)
+			w, root := unkeptWorld(t, c.have, c.extends)
 			rep, err := coreapi.PresetCheck(context.Background(), w.Ports(), root)
 			if err != nil || !rep.NoneKept || len(rep.Files) != c.unwanted || rep.Compared != c.unwanted || len(rep.Owned) != c.owned {
 				t.Fatalf("check = %+v, %v; want %d unwanted and %d owned", rep, err, c.unwanted, c.owned)
@@ -71,7 +74,7 @@ func TestARulebookThatKeepsNoGeneratedPresetHoldsItsTreeToNone(t *testing.T) {
 // check then reports.
 func TestPresetWritesNoneWhereTheRulebookKeepsNone(t *testing.T) {
 	t.Parallel()
-	w, root := unkeptWorld(t, "")
+	w, root := unkeptWorld(t, "", false)
 	ctx := context.Background()
 	c, ref, err := coreapi.Preset(ctx, w.Ports(), changeAsk(root, "gragas preset"))
 	if err != nil || ref != nil {
