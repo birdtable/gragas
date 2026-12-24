@@ -1,0 +1,174 @@
+package journeys
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+)
+
+// The harness plugin of these journeys. Its version is one no release has, so
+// a release's version stands in the lock once.
+const (
+	moveHarness        = "helper"
+	moveHarnessVersion = "9.9.0"
+)
+
+// TestAProjectOnAReleaseWithNoRulebookIsMovedByTheStepsItIsTold: a project
+// with no files for agents, pinned on a release that holds no rulebook.json,
+// takes the lock out, keeps the pin and runs init with a newer release, its
+// parts and no --kinds, as it has none. Each gragas line is run first without
+// --apply and then as its plan gives it. check ends not ready before, and done
+// after. Risk: a project told to delete its lock by steps that then refuse its
+// pin.
+func TestAProjectOnAReleaseWithNoRulebookIsMovedByTheStepsItIsTold(t *testing.T) {
+	t.Parallel()
+	env, source, first, dir := onBuiltRelease(t)
+	next := movedRelease(t, source, first)
+	ontoNoTable(t, source, first, dir)
+
+	takeOutTheLock(t, dir)
+	asPlanned(t, dir, env, "init of the newer release", "init", "--version", next.version, "--parts", "base")
+
+	onRelease(t, dir, next)
+	checked(t, dir, env, "after the move")
+}
+
+// TestAProjectWithAHarnessIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold:
+// the same move with a harness plugin's files for agents in the project, which
+// takes all four steps: opt the harness out, take the lock out, init on the
+// newer release, then add and approve the plugin again and opt it back in. The
+// approval is of the bytes, so the second one finds its digest approved.
+// Risk: a project left with files for agents no lock lists, which init then
+// will not write over.
+func TestAProjectWithAHarnessIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold(t *testing.T) {
+	t.Parallel()
+	env, source, first, dir := onBuiltRelease(t)
+	folder := harnessAdded(t, dir, env)
+	asPlanned(t, dir, env, "init --agents", "init", "--agents", moveHarness)
+	index := filepath.Join(dir, ".helper", "RULES.md")
+	if _, err := os.Stat(index); err != nil {
+		t.Fatalf("init --agents wrote no index: %v", err)
+	}
+	checked(t, dir, env, "with the files for agents")
+	commitAll(t, dir, env)
+	next := movedRelease(t, source, first)
+	ontoNoTable(t, source, first, dir)
+
+	asPlanned(t, dir, env, "init --no-agents", "init", "--no-agents", moveHarness)
+	if _, err := os.Stat(index); !os.IsNotExist(err) {
+		t.Errorf("init --no-agents left the index: %v", err)
+	}
+	takeOutTheLock(t, dir)
+	asPlanned(t, dir, env, "init of the newer release", "init", "--version", next.version, "--parts", "base")
+	ends(t, "plugin add again", run(t, dir, env, "plugin", "add", folder, "--apply"), 0)
+	ends(t, "plugin approve again", run(t, dir, env, "plugin", "approve", moveHarness+"@"+moveHarnessVersion), 0, "already approved")
+	asPlanned(t, dir, env, "init --agents again", "init", "--agents", moveHarness)
+
+	onRelease(t, dir, next)
+	if _, err := os.Stat(index); err != nil {
+		t.Errorf("init --agents wrote no index again: %v", err)
+	}
+	checked(t, dir, env, "after the move")
+}
+
+// onBuiltRelease is a project on the first release of a source of its own,
+// which check ends done on.
+func onBuiltRelease(t *testing.T) (map[string]string, builtSource, builtRelease, string) {
+	t.Helper()
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := newBuiltSource(t, env)
+	taskBound(t, source)
+	judgedAlone(t, source)
+	commitAll(t, source.book, env)
+	first := source.release(t, "")
+	dir := newFolder(t)
+	ends(t, "init on the first release", run(t, dir, env, append(source.initArgs(first), "--apply")...), 0, "done")
+	write(t, dir, "Taskfile.yml", gateTaskfile)
+	checked(t, dir, env, "after init")
+	commitAll(t, dir, env)
+	return env, source, first, dir
+}
+
+// movedRelease releases the source again, after its rules moved on.
+func movedRelease(t *testing.T, source builtSource, first builtRelease) builtRelease {
+	t.Helper()
+	source.moveOn(t, "2.0.0")
+	return source.release(t, first.folder)
+}
+
+// ontoNoTable leaves the project in dir as one on an older release: release
+// 0.0.1 is first without its rulebook.json, under a tag that states its
+// fingerprint as release tag does, and the pin and the lock name it. No gragas
+// here sets a project up on such a release, so the two records are rewritten.
+func ontoNoTable(t *testing.T, source builtSource, first builtRelease, dir string) {
+	t.Helper()
+	const version = "0.0.1"
+	files := map[string]string{}
+	for name, body := range first.files {
+		if name != "rulebook.json" {
+			files[name] = body
+		}
+	}
+	sum := fingerprintOf(t, files)
+
+	message := gitIn(t, source.bare, source.env, "tag", "-l", "--format=%(contents)", "v"+first.version)
+	message = replaced(t, message, first.version, version, 1)
+	message = replaced(t, message, first.fingerprint, sum, 1)
+	note := t.TempDir()
+	put(t, note, map[string]string{"message": message})
+
+	old := t.TempDir()
+	put(t, old, files)
+	gitIn(t, old, source.env, "init", "-q", "-b", "main")
+	commitAll(t, old, source.env)
+	gitIn(t, old, source.env, "tag", "-a", "-F", filepath.Join(note, "message"), "v"+version)
+	ref := "refs/tags/v" + version
+	gitIn(t, source.bare, source.env, "fetch", "-q", old, ref+":"+ref)
+
+	for name, hashKey := range map[string]string{"pin.json": "content_hash", "lock.json": "fingerprint"} {
+		at := filepath.Join(".gragas", name)
+		body := replaced(t, read(t, dir, at), `"version":"`+first.version+`"`, `"version":"`+version+`"`, 1)
+		write(t, dir, at, replaced(t, body, `"`+hashKey+`":"`+first.fingerprint+`"`, `"`+hashKey+`":"`+sum+`"`, 1))
+	}
+	ends(t, "check on the release with no rulebook.json", run(t, dir, source.env, "check"), 4, "holds no rulebook.json")
+	commitAll(t, dir, source.env)
+}
+
+// harnessAdded adds the harness plugin to the project in dir and approves it,
+// and answers the folder it was added from. It has no hook, so it asks for no
+// line in a settings file. A harness runs no program: its module is empty.
+func harnessAdded(t *testing.T, dir string, env map[string]string) string {
+	t.Helper()
+	folder := filepath.Join("vendor", moveHarness, moveHarnessVersion)
+	manifest := `{"contract":3,"harness":{"folder":".helper","index":"RULES.md"},"kind":"harness","name":"` + moveHarness +
+		`","needs":[],"version":"` + moveHarnessVersion + `","wasm":"` + sha256Of([]byte(pluginWasm)) + `"}` + "\n"
+	put(t, filepath.Join(dir, folder), map[string]string{"plugin.json": manifest, "plugin.wasm": pluginWasm})
+	ends(t, "plugin add", run(t, dir, env, "plugin", "add", folder, "--apply"), 0, "done")
+	ref := moveHarness + "@" + moveHarnessVersion
+	shown := run(t, dir, env, "plugin", "approve", ref)
+	digest := recordDigest.FindString(shown.stdout + shown.stderr)
+	if digest == "" {
+		t.Fatalf("plugin approve shows no digest\n%s%s", shown.stdout, shown.stderr)
+	}
+	ends(t, "plugin approve", run(t, dir, env, "plugin", "approve", ref, "--digest", digest, "--apply"), 0, "done")
+	return folder
+}
+
+// takeOutTheLock is the step that deletes the lock and leaves the pin.
+func takeOutTheLock(t *testing.T, dir string) {
+	t.Helper()
+	if err := os.Remove(filepath.Join(dir, ".gragas", "lock.json")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// asPlanned runs a gragas line of the steps as they say to: without --apply,
+// to read its plan, and then as the plan gives it.
+func asPlanned(t *testing.T, dir string, env map[string]string, what string, args ...string) {
+	t.Helper()
+	ends(t, what+", its plan", run(t, dir, env, args...), 6, "nothing was changed")
+	_, apply := nextLine(t, run(t, dir, env, append(slices.Clone(args), "--json")...))
+	ends(t, what+", as the plan gives it", run(t, dir, env, apply...), 0, "done")
+}
