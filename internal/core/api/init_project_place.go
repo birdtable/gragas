@@ -70,8 +70,9 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
-	// a move writes over the lock it read; every other plan makes one
-	if f.moved != nil {
+	// a move writes over the lock it read, and so does a kept pin whose lock
+	// lacks rows; every other plan makes one
+	if f.moved != nil || f.kept {
 		targets[slices.IndexFunc(targets, isLock)].Before = digestIn(own, projectLockPath)
 	}
 	if digestIn(own, projectPinPath) == "" {

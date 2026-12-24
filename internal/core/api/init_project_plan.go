@@ -85,8 +85,8 @@ func projectOwn(f ProjectInit, inputs []model.Input) ([]model.Target, error) {
 }
 
 // keptLine says what becomes of a pin that stays, and which files of own are
-// made beside it.
-func (f ProjectInit) keptLine(own []model.Target) string {
+// made beside it, or that the lock there, locked, is written anew.
+func (f ProjectInit) keptLine(own []model.Target, locked bool) string {
 	made := lockPath()
 	if slices.ContainsFunc(own, func(t model.Target) bool { return t.Path == projectStatePath }) {
 		made = projectStatePath + " and " + made
@@ -94,6 +94,9 @@ func (f ProjectInit) keptLine(own []model.Target) string {
 	stays := "stays as it is"
 	if f.code.moves() {
 		stays = "gains only the publishers this yes takes"
+	}
+	if locked {
+		return projectPinPath + " says so already and " + stays + ": " + lockPath() + " lacks the row of a plugin of the release, and this writes it with a row for each"
 	}
 	return projectPinPath + " says so already and " + stays + ": it has no lock, and this makes " + made + " beside it"
 }
@@ -185,7 +188,7 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	}
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.movedLines(was)...)
 	if f.kept {
-		pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.keptLine(own))
+		pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.keptLine(own, was.Release != ""))
 	}
 	pl.Sections = append(pl.Sections, placedSection(placed)...)
 	pl.Sections = append(pl.Sections, f.code.sections()...)

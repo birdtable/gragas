@@ -200,3 +200,21 @@ func TestAWithheldDigestLeavesNoApprovingLine(t *testing.T) {
 		t.Errorf("ending %+v, want next %q", s.ending, want)
 	}
 }
+
+// TestApproveFromLockEndsOnWhatWritesTheRowsItLacks: over a lock with no row for
+// a plugin of its release, the plan and --apply end not ready on the line that
+// writes the row, and no digest is said.
+//
+// Risk: a person sent to a listing that cannot help. Planted: the one next step
+// for whatever is not ready.
+func TestApproveFromLockEndsOnWhatWritesTheRowsItLacks(t *testing.T) {
+	t.Parallel()
+	for _, apply := range []bool{false, true} {
+		gap := &coreapi.UnrowedLock{Plugins: []model.PluginRef{{Name: "beta", Version: "1.0.0"}}, Next: "gragas init"}
+		s := &session{lock: lockOf("alpha"), apply: apply, err: gap}
+		run(t, s, "approve", "--from-lock")
+		if s.ending == nil || s.ending.Word != model.NotReady || s.ending.Next != "gragas init" || !strings.Contains(s.ending.What, "beta 1.0.0") || strings.Contains(s.ending.What, "sha256:") {
+			t.Errorf("apply %v: ending %+v, want not ready on gragas init, naming beta", apply, s.ending)
+		}
+	}
+}

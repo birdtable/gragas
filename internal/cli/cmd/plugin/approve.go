@@ -186,7 +186,11 @@ func approveEnding(s kit.Session, plan string, err error) int {
 		return s.End(kit.Ending{Word: model.Refused, What: err.Error(), Next: next})
 	}
 	if errors.Is(err, coreapi.ErrNotReady) {
-		return s.End(kit.Ending{Word: model.NotReady, What: "nothing was recorded: " + err.Error(), Next: "gragas plugin list"})
+		next := "gragas plugin list"
+		if line, ok := coreapi.PluginNext(err); ok {
+			next = line
+		}
+		return s.End(kit.Ending{Word: model.NotReady, What: "nothing was recorded: " + err.Error(), Next: next})
 	}
 	return s.End(kit.Ending{Word: model.Failed, What: "the plugin could not be approved: " + err.Error(), Steps: model.StepsOf(err)})
 }

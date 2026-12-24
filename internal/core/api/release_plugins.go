@@ -31,8 +31,7 @@ type releasedPlugin struct {
 func releasedPlugins(tree port.Tree, got release.Fetched) ([]releasedPlugin, error) {
 	folders := map[string][]string{}
 	for _, e := range got.List.Files {
-		if steps := strings.Split(e.Path, "/"); len(steps) > 3 && steps[0] == folderPlugins {
-			at := path.Join(steps[:3]...)
+		if at, ok := pluginFolder(e.Path); ok {
 			folders[at] = append(folders[at], e.Path)
 		}
 	}

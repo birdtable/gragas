@@ -35,13 +35,17 @@ func (e *UnservedTools) Error() string {
 func (e *UnservedTools) Unwrap() error { return ErrNotReady }
 
 // PluginNext is the line to type after a read ended by the plugins: the
-// install of a tool no plugin serves, the one approval of a project's plugins,
+// install of a tool no plugin serves, what writes the rows a lock lacks, the one
+// approval of a project's plugins,
 // the approval of one Open refuses anywhere else, or the listing where the
 // newest version of one is not known or does not open; false for any other
 // error.
 func PluginNext(err error) (string, bool) {
 	if _, ok := errors.AsType[*UnservedTools](err); ok {
 		return "gragas plugin add <folder>", true
+	}
+	if gap, ok := errors.AsType[*UnrowedLock](err); ok {
+		return gap.Next, true
 	}
 	if _, ok := errors.AsType[*UnapprovedLock](err); ok {
 		return "gragas plugin approve --from-lock", true

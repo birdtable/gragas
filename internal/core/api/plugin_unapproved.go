@@ -80,13 +80,16 @@ func unapprovedLock(ctx context.Context, b port.Bundles, t port.Trust, root mode
 }
 
 // lockApproved is nil where this machine has approved every plugin of a tool
-// that the lock of the project at root names, and the UnapprovedLock where it has
-// not, so that a check ends once on the one step and not on a row for each tool.
+// that the lock of the project at root names, the UnrowedLock where the lock
+// lacks a row, and the UnapprovedLock where one is not approved, so that a check ends once on the one step and not on a row for each tool.
 // A harness's plugin alone ends none: a check opens none. Nor does a plugin whose
 // bundle is refused, which no approval opens: what needs it says why.
 func lockApproved(ctx context.Context, p port.Ports, root model.Root) error {
 	if root == "" {
 		return nil
+	}
+	if err := wholeLock(ctx, p.Bundles, root); err != nil {
+		return err
 	}
 	un, err := unapprovedLock(ctx, p.Bundles, p.Trust, root)
 	if err != nil || un == nil {
@@ -108,8 +111,8 @@ func lockApproved(ctx context.Context, p port.Ports, root model.Root) error {
 }
 
 // LockedPlugins is Plugins whose refusal of a plugin that is not approved is, in
-// a project that pins a release, the UnapprovedLock of that project. It approves
-// nothing and opens nothing that Plugins does not.
+// a project that pins a release, the UnapprovedLock of that project, or the
+// UnrowedLock where its lock lacks a row. It approves nothing and opens nothing that Plugins does not.
 type LockedPlugins struct {
 	port.Plugins
 	Bundles port.Bundles
@@ -124,6 +127,9 @@ func (l LockedPlugins) Open(ctx context.Context, root string, ref model.PluginRe
 	}
 	if !errors.Is(err, port.ErrNotApproved) {
 		return nil, err
+	}
+	if gap, ok := errors.AsType[*UnrowedLock](wholeLock(ctx, l.Bundles, model.Root(root))); ok {
+		return nil, gap
 	}
 	un, unread := unapprovedLock(ctx, l.Bundles, l.Trust, model.Root(root))
 	if unread != nil {

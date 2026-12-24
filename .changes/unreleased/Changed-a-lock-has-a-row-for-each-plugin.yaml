@@ -1,0 +1,3 @@
+kind: Changed
+body: "In a project that pins a release, `gragas check` and `gragas plugin approve --from-lock` end not ready where the project's lock has no row for some plugin of the release it holds, and name each plugin that has none. `gragas init` over such a project keeps the pin and writes the lock with a row for each plugin. Consumer action: where a run ends so, type the line it ends on, `gragas init`, or `gragas upgrade` where the pin names another release than the lock holds, commit the lock, and then approve the release's plugins with `gragas plugin approve --from-lock`."
+time: 2026-12-24T06:32:00.000000000Z
