@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // The harness plugin of these journeys. Its version is one no release has, so
@@ -165,6 +167,8 @@ func ontoNoTable(t *testing.T, source builtSource, first builtRelease, dir strin
 	old := t.TempDir()
 	put(t, old, files)
 	gitIn(t, old, source.env, "init", "-q", "-b", "main")
+	gittest.SetConfig(t, old, "gc.auto", "0")
+	gittest.SetConfig(t, old, "maintenance.auto", "false")
 	commitAll(t, old, source.env)
 	gitIn(t, old, source.env, "tag", "-a", "-F", filepath.Join(note, "message"), "v"+version)
 	ref := "refs/tags/v" + version
