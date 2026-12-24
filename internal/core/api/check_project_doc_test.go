@@ -54,3 +54,23 @@ func jsonEqual(a, b any) bool {
 	y, _ := json.Marshal(b)
 	return string(x) == string(y)
 }
+
+// TestTheProjectDocumentGivesTheMustRulesNotKnownToRunInCI: the number is in
+// the document under its key, and no key is there at 0. Risk: the closing line
+// says a number that a reader of --json never gets.
+func TestTheProjectDocumentGivesTheMustRulesNotKnownToRunInCI(t *testing.T) {
+	t.Parallel()
+	for n, want := range map[int]string{0: "", 3: "3"} {
+		raw, err := json.Marshal(coreapi.ProjectDocOf(model.ProjectCheck{MustNotInCI: n}, model.Done))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			t.Fatal(err)
+		}
+		if got := string(doc["must_rules_not_known_in_ci"]); got != want {
+			t.Errorf("%d rules: the key holds %q, want %q in %s", n, got, want, raw)
+		}
+	}
+}
