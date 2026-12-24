@@ -52,7 +52,6 @@ func unmaskedPlaces() map[string]string {
 		"internal/core/api.LoadBook: loads a book with no names list":              whyGivenLater,
 		"internal/core/api.readBook: loads a book with no names list":              whyGivenLater,
 		"internal/core/api.AssembleBundle: loads a book with no names list":        whyGivenLater,
-		"internal/core/api.PlanRelease: loads a book with no names list":           whyNoMessage,
 		"internal/core/api.bookAsRead: coreapi.BookReport with no say":             whyGivenLater,
 		"internal/core/api.loadTableBook: coreapi.BookReport with no say":          whyGivenLater,
 		"internal/core/api.refusedBook: coreapi.BookReport with no say":            whyOnError,

@@ -60,15 +60,17 @@ const (
 // bookToRelease is the rulebook a release is made of, held to the names list as
 // validate holds it, and the words given for its release note with it.
 func bookToRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (BookReport, error) {
+	say := ask.Releases.Say
+	none := BookReport{say: say}
 	rep, err := LoadBookNamed(ctx, p, ask.Root, ask.NamesFile)
 	if err != nil {
-		return BookReport{}, listNotReady(err)
+		return none, listNotReady(err)
 	}
 	if err := listThere(rep.NamesOff); err != nil {
-		return BookReport{}, err
+		return none, err
 	}
 	if len(rep.NamesFound()) > 0 {
-		return BookReport{}, listedInRelease(inRulebook)
+		return none, listedInRelease(inRulebook)
 	}
 	if rep.names != nil {
 		note := []string{ask.Note}
@@ -77,11 +79,11 @@ func bookToRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (BookRepor
 		}
 		for _, text := range note {
 			if rep.names.Mask(text) != text {
-				return BookReport{}, listedInRelease(inNote)
+				return none, listedInRelease(inNote)
 			}
 		}
 	}
-	return rep, nil
+	return rep.saying(say), nil
 }
 
 // holdsNoName holds the finished files of a release to the names list its
