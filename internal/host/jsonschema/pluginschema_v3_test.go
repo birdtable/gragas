@@ -33,7 +33,7 @@ func pluginKindsV3() map[string]string {
 		"lock":     "contract/plugin/v4/lock.schema.json",
 	}
 	messages := []string{"request", "response", "error"}
-	for _, op := range []string{"plan", "entries", "findings", "rank", "preset", "merge"} {
+	for _, op := range []string{"plan", "entries", "findings", "rank"} {
 		messages = append(messages, op+".request", op+".response")
 	}
 	for _, k := range messages {
@@ -98,14 +98,13 @@ func TestThePluginContract3SchemasUseOnlyShapesWITCanSay(t *testing.T) {
 // cap, each with the reason it is open.
 func uncappedV3() map[string]string {
 	return map[string]string{
-		"wire.schema.json/$defs/bytes/properties/text":                                  "the codec's cap in bytes",
-		"wire.schema.json/$defs/bytes/properties/base64":                                "the codec's cap in bytes",
-		"wire.schema.json/$defs/merge.response/properties/files/items/properties/text":  "the codec's cap in bytes",
-		"wire.schema.json/$defs/preset.response/properties/files/items/properties/text": "the codec's cap in bytes",
-		"wire.schema.json/$defs/request/properties/features/items":                      "a feature name the engine writes; the list is capped",
-		"manifest.schema.json/$defs/ascii":                                              "a fragment; each field that refers to it has its own maxLength",
-		"manifest.schema.json/$defs/shown":                                              "a fragment; each field that refers to it has its own maxLength",
-		"lock.schema.json/$defs/shown":                                                  "a fragment; each field that refers to it has its own maxLength",
+		"wire.schema.json/$defs/built_file/properties/text":        "the codec's cap on the whole answer",
+		"wire.schema.json/$defs/bytes/properties/text":             "the codec's cap in bytes",
+		"wire.schema.json/$defs/bytes/properties/base64":           "the codec's cap in bytes",
+		"wire.schema.json/$defs/request/properties/features/items": "a feature name the engine writes; the list is capped",
+		"manifest.schema.json/$defs/ascii":                         "a fragment; each field that refers to it has its own maxLength",
+		"manifest.schema.json/$defs/shown":                         "a fragment; each field that refers to it has its own maxLength",
+		"lock.schema.json/$defs/shown":                             "a fragment; each field that refers to it has its own maxLength",
 	}
 }
 

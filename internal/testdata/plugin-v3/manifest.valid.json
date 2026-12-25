@@ -14,7 +14,7 @@
    "entries",
    "findings",
    "rank",
-   "preset"
+   "build"
   ],
   "extends": true,
   "warning": true,
@@ -23,8 +23,11 @@
    "lint-a.config.js",
    ".lint-arc.js"
   ],
-  "preset": {
-   "path": "lint-a.config.js",
+  "build": {
+   "requires": [],
+   "names": [
+    "lint-a.config.js"
+   ],
    "inputs": [],
    "mark": true,
    "readback": {
@@ -37,11 +40,6 @@
    }
   },
   "wiring": {
-   "import": {
-    "at": "/extends",
-    "form": "list",
-    "target": "{build}"
-   },
    "install": [
     "npm",
     "install",
@@ -223,7 +221,7 @@
    "entries",
    "findings",
    "rank",
-   "preset"
+   "build"
   ],
   "extends": false,
   "warning": true,
@@ -332,8 +330,7 @@
    "entries",
    "findings",
    "rank",
-   "preset",
-   "merge"
+   "build"
   ],
   "extends": false,
   "warning": true,
@@ -420,9 +417,14 @@
     "{file}"
    ]
   },
-  "merge": {
-   "project": "project.yml",
-   "file": "merge-a.yml"
+  "build": {
+   "requires": [],
+   "names": [
+    "merge-a.yml"
+   ],
+   "inputs": [],
+   "mark": false,
+   "own": "project.yml"
   }
  },
  {
