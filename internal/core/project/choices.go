@@ -74,14 +74,14 @@ func Pick(cs []model.LayerChoice, answer []int) ([]model.LayerChoice, int) {
 	return out, 0
 }
 
-// Count is the rules of book that apply to a project of this scope: the active ones that Applies. A rule a tool holds has a
+// Count is the rules of book that apply to a project whose packages have these scopes: the active ones that are InForce. A rule a tool holds has a
 // binding that is on and below the review rung; any other applying rule is held
 // by review text alone. A rule scoped to some files
 // applies to the project, and where it is judged is the check's.
-func Count(book model.Book, project Scope) model.Counts {
+func Count(book model.Book, scopes ...Scope) model.Counts {
 	var c model.Counts
 	for _, r := range book.Rules {
-		if !InForce(r, project) {
+		if !InForce(r, scopes...) {
 			continue
 		}
 		c.Apply++
@@ -94,21 +94,22 @@ func Count(book model.Book, project Scope) model.Counts {
 	return c
 }
 
-// UndecidedRules is how many active rules of the book turn on a kind where the
+// UndecidedRules is how many active rules of the book turn on a kind where a
 // scope names none.
-func UndecidedRules(book model.Book, project Scope) int {
+func UndecidedRules(book model.Book, scopes ...Scope) int {
 	n := 0
 	for _, r := range book.Rules {
-		if r.Status == model.Active && project.Applies(r).Verdict == Undecided {
+		if r.Status == model.Active && slices.ContainsFunc(scopes, func(s Scope) bool { return s.Applies(r).Verdict == Undecided }) {
 			n++
 		}
 	}
 	return n
 }
 
-// InForce says whether r holds in a project of this scope, as Count counts it.
-func InForce(r model.Rule, project Scope) bool {
-	return r.Status == model.Active && Applies(r, project)
+// InForce says whether r holds in a project whose packages have these scopes: an
+// active rule that applies in one of them.
+func InForce(r model.Rule, scopes ...Scope) bool {
+	return r.Status == model.Active && slices.ContainsFunc(scopes, func(s Scope) bool { return Applies(r, s) })
 }
 
 func heldByATool(r model.Rule) bool {

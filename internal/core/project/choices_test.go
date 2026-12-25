@@ -78,3 +78,25 @@ func TestTheCountsSplitWhatAToolHoldsFromWhatReviewHolds(t *testing.T) {
 		t.Errorf("a rule scoped to a declared kind is out: %+v", got)
 	}
 }
+
+// A rule is in force for a project when it is in force in one of its packages:
+// an exemption of one package's kind lifts it from no other.
+func TestARuleExemptInOnePackageIsCountedForTheOthers(t *testing.T) {
+	t.Parallel()
+	rule := model.Rule{ID: "go.errors.1", Status: model.Active,
+		Scope:      &model.RuleScope{Parts: []string{"go"}},
+		Exemptions: []model.Exemption{{Kinds: []string{"library"}, Reason: "It has no main package."}}}
+	book := model.Book{Rules: []model.Rule{rule}}
+	library, tool := project.Scope{Parts: []string{"go"}, Kinds: []string{"library"}}, project.Scope{Parts: []string{"go"}, Kinds: []string{"tool"}}
+	for name, c := range map[string]struct {
+		scopes []project.Scope
+		apply  int
+	}{
+		"the library alone":  {[]project.Scope{library}, 0},
+		"the tool beside it": {[]project.Scope{library, tool}, 1},
+	} {
+		if got := project.Count(book, c.scopes...).Apply; got != c.apply {
+			t.Errorf("%s: %d rules apply, want %d", name, got, c.apply)
+		}
+	}
+}

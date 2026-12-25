@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -140,4 +141,22 @@ func (f ProjectInit) tags() []string {
 		return append(model.DeclaredTags(f.Parts, f.Kinds), other(*f.replaced)...)
 	}
 	return model.DeclaredTags(f.Parts, f.Kinds)
+}
+
+// overPackages is f reading the scopes of the packages of the project at root.
+func (f ProjectInit) overPackages(ctx context.Context, p port.Ports, root model.Root) ProjectInit {
+	f.packages = func(book model.Book, tags []string) []project.Scope {
+		l := project.Loaded{Root: root, Pin: model.Pin{Tags: tags}}
+		return packageScopes(ctx, p, l, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile}, book)
+	}
+	return f
+}
+
+// scopes are the scopes of the project's packages under tags, or the scope of
+// tags alone where the packages are not read.
+func (f ProjectInit) scopes(book model.Book, tags []string) []project.Scope {
+	if f.packages == nil {
+		return []project.Scope{project.DeclaredScope(book, tags)}
+	}
+	return f.packages(book, tags)
 }

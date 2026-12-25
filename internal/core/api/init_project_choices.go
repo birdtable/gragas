@@ -52,15 +52,15 @@ func (c ProjectChoices) Summary(parts, kinds []string) model.Counts {
 // summarySection is the plan's line of how many rules apply, how many are bound to
 // a tool and how many only review text holds.
 func summarySection(f ProjectInit, book model.Book) model.Section {
-	scope := project.DeclaredScope(book, f.tags())
-	c := project.Count(book, scope)
+	scopes := f.scopes(book, f.tags())
+	c := project.Count(book, scopes...)
 	lines := []string{
 		fmt.Sprintf("%d rules apply to the parts followed", c.Apply),
 		fmt.Sprintf("%d are bound to a tool, which enforces them when the project runs it", c.Tool),
 		fmt.Sprintf("%d are held only by review text", c.Review),
 		"the release is placed in the releases cache, outside this folder, then verified before any use; a mismatch is discarded",
 	}
-	if n := project.UndecidedRules(book, scope); n > 0 {
+	if n := project.UndecidedRules(book, scopes...); n > 0 {
 		lines = append(lines, fmt.Sprintf("no kind is named and %d rule(s) depend on one, so check will end red: name the project's kinds with --kinds", n))
 	}
 	return model.Section{Title: "the rules that apply", Lines: lines}
