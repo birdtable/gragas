@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"strings"
 
@@ -18,11 +19,15 @@ import (
 type unit struct {
 	dir   string
 	scope project.Scope
+	// files are the files of the folder that no deeper unit holds, from the
+	// repository's root: nil where none were listed.
+	files []string
 }
 
 // projectUnits are the project's units, the pin's folder first, then the
 // packages in path order, each with its scope (project.ScopeOf). With no
-// manifest name there is one unit, of the pin's parts and kinds. A manifest
+// manifest name there is one unit, of the pin's parts and kinds. Each scope has
+// what imp says its tags imply. A manifest
 // that cannot be read, is refused or widens the pin is the error ScopeOf
 // answers, which the caller reads as not ready, as it reads a pin it refuses.
 // The packages are found among the files git tracks; with no git, or a
@@ -32,12 +37,12 @@ type unit struct {
 // manifest git does not track. A walk that finds none found what the index
 // would have, so it is 0 too. A nested project's folders are no units, and the
 // last answer says which folders those projects are (project.NestedOf).
-func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, ask ProjectAsk) ([]unit, int, project.Nested, error) {
+func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, ask ProjectAsk, imp project.Implications) ([]unit, int, project.Nested, error) {
 	names := project.Names(ask.Files)
 	if names.Manifest == "" {
-		return []unit{{dir: l.Folder, scope: project.Scope{Parts: slices.Clone(l.Pin.Parts()), Kinds: slices.Clone(l.Pin.Kinds())}}}, 0, project.Nested{}, nil
+		return []unit{{dir: l.Folder, scope: project.ScopeFrom(l.Pin.Tags).Implying(imp)}}, 0, project.Nested{}, nil
 	}
-	dirs, nested, walked, err := manifestDirs(ctx, p, repo, l, names.Manifest, ask.OpenHistory)
+	dirs, paths, nested, walked, err := manifestDirs(ctx, p, repo, l, names.Manifest, ask.OpenHistory)
 	if err != nil {
 		return nil, 0, nested, err
 	}
@@ -50,7 +55,12 @@ func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 		if len(s.Widened) > 0 {
 			return nil, 0, nested, maskedRefusal(p.Owned, ask.NamesFile, &project.FileError{Finding: s.Widened[0]})
 		}
-		out = append(out, unit{dir: dir, scope: s})
+		out = append(out, unit{dir: dir, scope: s.Implying(imp), files: []string{}})
+	}
+	for _, f := range paths {
+		if i := deepestUnit(out, f); i >= 0 && !nested.Holds(path.Dir(f)) {
+			out[i].files = append(out[i].files, f)
+		}
 	}
 	if !walked {
 		return out, 0, nested, nil
@@ -62,11 +72,11 @@ func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loade
 // hold a manifest named manifest: from the index when the history opens and
 // reads, else from a walk of the work tree, and whether they came from the
 // walk. A folder of a nested project is left out, and the nested projects are
-// answered too.
-func manifestDirs(ctx context.Context, ports port.Ports, repo fs.FS, l project.Loaded, manifest string, open func() (port.History, error)) ([]string, project.Nested, bool, error) {
+// answered too, with the paths they were found among.
+func manifestDirs(ctx context.Context, ports port.Ports, repo fs.FS, l project.Loaded, manifest string, open func() (port.History, error)) ([]string, []string, project.Nested, bool, error) {
 	paths, walked, err := repoPaths(ctx, repo, l.Root, l.Folder, open)
 	if err != nil {
-		return nil, project.Nested{}, false, fmt.Errorf("look for the packages' manifests: %w", err)
+		return nil, nil, project.Nested{}, false, fmt.Errorf("look for the packages' manifests: %w", err)
 	}
 	nested := project.NestedOf(ports.Tree, ports.FileNames, l, paths)
 	var out []string
@@ -78,7 +88,7 @@ func manifestDirs(ctx context.Context, ports port.Ports, repo fs.FS, l project.L
 		out = append(out, dir)
 	}
 	slices.Sort(out)
-	return slices.Compact(out), nested, walked, nil
+	return slices.Compact(out), paths, nested, walked, nil
 }
 
 // repoPaths are the files check looks among: those git's index holds when the
@@ -110,15 +120,16 @@ func repoPaths(ctx context.Context, repo fs.FS, root model.Root, folder string, 
 	return paths, true, nil
 }
 
-// unitRows are the not-checked rows of the units: the kinds row when the pin
-// declares no kinds and a rule in scope is scoped or exempted by kind, then
-// the walk's row when the packages were found by a walk of the work tree.
+// unitRows are the not-checked rows of the units: a row for each unit that
+// declares no kind while a rule there turns on one, then the walk's row when the packages were found by a walk of the work tree.
 // Each names what the check could not narrow or vouch for, so neither passes
 // in silence.
-func unitRows(sc scoped, pinPath string, walked int) []model.NotChecked {
+func unitRows(sc scoped, units []unit, pinPath string, walked int) []model.NotChecked {
 	var out []model.NotChecked
-	if sc.unnarrowed > 0 {
-		out = append(out, model.NotChecked{Msg: fmt.Sprintf("kinds: %s declares no kinds, so %d rule(s) scoped or exempted by kind were not narrowed by kind", pinPath, sc.unnarrowed)})
+	for i, ids := range sc.undecided {
+		if len(ids) > 0 {
+			out = append(out, model.NotChecked{Msg: fmt.Sprintf("kinds: %s names no kind, so these rules are undecided: %s", unitName(units[i], pinPath), strings.Join(ids, ", "))})
+		}
 	}
 	if walked > 0 {
 		out = append(out, model.NotChecked{Msg: walkedRow(walked)})
@@ -200,3 +211,24 @@ func trackedPaths(ctx context.Context, root model.Root, open func() (port.Histor
 // folderGlob is the matcher check judges a folder with. No glob outside the
 // grammar reaches it: bookReady refuses the book first (globsUnread).
 func folderGlob(glob, dir string) bool { return project.PathGlob(glob, dir) }
+
+// noKindFindings are one red finding for each unit that names no kind while a
+// rule there depends on one, with the line that declares it.
+func noKindFindings(sc scoped, units []unit, pinPath string) []model.GateFinding {
+	var out []model.GateFinding
+	for i, ids := range sc.undecided {
+		if len(ids) > 0 {
+			at := unitName(units[i], pinPath)
+			out = append(out, gateFinding(model.GateTierContract, at, pinPath, 0, fmt.Sprintf("%s names no kind, and %d rule(s) depend on it", at, len(ids)), "add kind:<name> to the tags in "+pinPath+", naming a kind of the rulebook"))
+		}
+	}
+	return out
+}
+
+// unitName is what a finding calls u: its folder, or the pin for the root.
+func unitName(u unit, pinPath string) string {
+	if u.dir == "" {
+		return pinPath
+	}
+	return u.dir
+}

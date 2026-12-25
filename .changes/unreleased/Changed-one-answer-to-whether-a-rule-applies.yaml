@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `check`, `explain`, `status` and `query` answer whether a rule applies in one way. File globs count from the repository's root and take away files, never a whole package. A rule that depends on the kind, in a package that names none, is not judged, and `check` ends red for that package. A scope and a pin take tags of every dimension the rulebook declares, and a tag counts with the tags it implies. An index made by an older version is built again.
+time: 2026-12-25T02:00:00Z

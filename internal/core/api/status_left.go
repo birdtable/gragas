@@ -28,7 +28,7 @@ func statusLeft(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	if err != nil {
 		return none, nil, fmt.Errorf("open the project to read: %w", err)
 	}
-	units, _, nested, err := projectUnits(ctx, p, repo, l, ask)
+	units, _, nested, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
 	if err != nil {
 		// status answered over such a package before it counted, and still does
 		return none, []string{"the rules nothing checks were not counted: " + err.Error()}, nil
@@ -38,7 +38,7 @@ func statusLeft(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 		return none, []string{"the rules nothing checks were not counted: " + refused[0].said()}, nil
 	}
 	sources, _ := withReleased(manifests, sourcesOf(ask.Readers.Rows))
-	sc := scopeBook(book, units, l.Pin.Kinds())
+	sc := scopeBook(book, units)
 	tracked := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, l.Root, ask.OpenHistory) })
 	_, rows := ofOtherParts(book, units, sc, sources, configIn(repo),
 		signsOf(book.Signs, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root)))
@@ -155,4 +155,22 @@ func absentManifests(tree port.Tree, got *pinnedRelease, bound map[string]plugin
 		_, opened := bound[r.tool]
 		return opened
 	})
+}
+
+// unitScopes are the scopes of the project's packages, none where they cannot
+// be read: status then answers by the pin's scope, as statusLeft says why.
+func unitScopes(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) []project.Scope {
+	repo, err := p.Tree.FS(l.Root)
+	if err != nil {
+		return nil
+	}
+	units, _, _, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
+	if err != nil {
+		return nil
+	}
+	out := make([]project.Scope, len(units))
+	for i, u := range units {
+		out[i] = u.scope
+	}
+	return out
 }

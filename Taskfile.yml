@@ -156,6 +156,8 @@ vars:
   SECRETS_DIR: "{{.ROOT_DIR}}"
   # The heavy packages, by import path: hatch tests packages drops an exact import path, and go test takes one as it takes ./x.
   HEAVY: github.com/birdtable/gragas/internal/journeys github.com/birdtable/gragas/cmd/gragas-new github.com/birdtable/gragas/cmd/gragas-dev
+  # HEAVY without the journeys, which test-heavy runs in two halves of their own.
+  HEAVY_CMDS: github.com/birdtable/gragas/cmd/gragas-new github.com/birdtable/gragas/cmd/gragas-dev
   # The package the night's release tier tests in a job of its own, by import path (release-gragas-part).
   GRAGAS_CMD: github.com/birdtable/gragas/cmd/gragas
   # The package that job tests after cmd/gragas has ended: its large-file test holds its own two minutes, which it
@@ -632,6 +634,8 @@ tasks:
   # secrets-full scans is the same on every system, so Linux alone runs that part, and push-checks' secrets proves the scan works
   # on the other systems. The budget line of the tier (hatch budget --tier release) wraps none of the parts, since it judges the sum
   # of the rows of a system as one tier, which hatch does not yet; a person's `task release` still runs under it.
+  # warm compiles the tree's tests with -race, which only this part runs over the tree: a part that runs none would pay that
+  # compile for nothing under warm's budget line, and cmd/gragas's part compiles its two packages in their own test run.
   release-tests-part:
     desc: "A part of the release tier: warm, then the tests (test-uncached but cmd/gragas and internal/core/api, gate-tests, pty); the night's ci-release-tests runs it"
     cmds:
@@ -649,12 +653,12 @@ tasks:
       - task: pty
 
   release-gragas-part:
-    desc: "A part of the release tier: warm, then test-uncached's cmd/gragas, and after it internal/core/api; the night's ci-release-gragas runs it"
+    desc: "A part of the release tier: test-uncached's cmd/gragas, and after it internal/core/api; the night's ci-release-gragas runs it"
     cmds:
       - task: gate-build
         timeout: 5m
-      - task: warm
-        timeout: 17m
+      - task: tools-check
+        timeout: 1m
       - task: test-uncached-gragas
 
   release-secrets-part:
@@ -667,16 +671,16 @@ tasks:
       - task: secrets-full
 
   release-heavy-part:
-    desc: "A part of the release tier: warm, then test-heavy; the night's ci-release-heavy runs it"
+    desc: "A part of the release tier: test-heavy; the night's ci-release-heavy runs it"
     cmds:
       - task: gate-build
         timeout: 5m
-      - task: warm
-        timeout: 17m
+      - task: tools-check
+        timeout: 1m
       - task: test-heavy
 
   release-checks-part:
-    desc: "A part of the release tier: the guard, warm, the checks (push-checks, full-checks, names) and the self-check; the night's ci-release-checks runs it"
+    desc: "A part of the release tier: the guard, the checks (push-checks, full-checks, names) and the self-check; the night's ci-release-checks runs it"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -684,8 +688,6 @@ tasks:
         timeout: 1m
       - task: release-guard
         timeout: 2m
-      - task: warm
-        timeout: 17m
       # A red step before self-check leaves it unrun, so a failed run runs it here (red again if self-check was the red one).
       - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'
         timeout: 10m
@@ -1752,7 +1754,13 @@ tasks:
     desc: The heavy packages' tests, -count=1, shuffled
     cmds:
       # One package a command, one after another: side by side on a hosted Windows runner, all three went over their time.
-      - for: {var: HEAVY}
+      # The journeys alone go over go test's limit on a hosted Windows runner, so two runs cut them: what the first
+      # runs by name, the second skips.
+      - cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -run '^TestA' {{.JOURNEYS}}"
+        timeout: 30m
+      - cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} -skip '^TestA' {{.JOURNEYS}}"
+        timeout: 30m
+      - for: {var: HEAVY_CMDS}
         cmd: "{{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.ITEM}}"
         timeout: 30m
 
@@ -1995,3 +2003,11 @@ tasks:
     cmds:
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} secrets CALL_LIMIT={{shellQuote .CALL_LIMIT}}
         timeout: 59m
+
+  # The night's try (long-runs.yml's go-nightly extra-checks). It approves plugins, so its script refuses to run anywhere but
+  # on a hosted runner.
+  ci-try-empty:
+    desc: this commit tried in empty projects, as the night's extra check on Linux
+    cmds:
+      - cmd: sh gate/ci-try-empty.sh
+        timeout: 44m

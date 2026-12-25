@@ -20,47 +20,75 @@ type scoped struct {
 	all    []audit.Binding
 	inUnit [][]audit.Binding
 	exempt []string
-	// unnarrowed counts the rules scoped or exempted by kind that a pin with
-	// no kinds left as they are.
-	unnarrowed int
-	read       *heldInputs
+	// undecided are, for each unit, the rules whose answer turns on a kind the
+	// unit does not declare: none of them is judged there.
+	undecided [][]string
+	read      *heldInputs
 	// shared is the run of the plugin reads, ended once the configs are
 	// judged.
 	shared *sharedRead
 }
 
 // scopeBook holds each active and trial rule with a config binding below the review rung to
-// each unit (project.Scope.Applies).
-func scopeBook(b model.Book, units []unit, pinKinds []string) scoped {
-	out := scoped{inUnit: make([][]audit.Binding, len(units))}
+// each unit (project.Scope.Applies) whose files its globs leave it one of.
+func scopeBook(b model.Book, units []unit) scoped {
+	out := scoped{inUnit: make([][]audit.Binding, len(units)), undecided: make([][]string, len(units))}
 	for _, r := range b.Rules {
 		if r.Status != model.Active && r.Status != model.Trial {
 			continue
 		}
-		bs := configBindings(r)
+		out.add(r, units)
+	}
+	return out
+}
+
+// add holds the rule r to each of units.
+func (out *scoped) add(r model.Rule, units []unit) {
+	bs := configBindings(r)
+	in := false
+	for i, u := range units {
+		a := u.scope.Applies(r)
+		if a.Verdict == project.Undecided {
+			out.undecided[i] = append(out.undecided[i], string(r.ID))
+			continue
+		}
 		if len(bs) == 0 {
 			continue
 		}
-		in := false
-		for i, u := range units {
-			a := u.scope.Applies(r, u.dir, folderGlob)
-			switch a.Verdict {
-			case project.InScope:
+		switch a.Verdict {
+		case project.InScope:
+			if u.holds(a) {
 				in = true
 				out.inUnit[i] = append(out.inUnit[i], bs...)
-			case project.Exempt:
-				out.exempt = append(out.exempt, exemptLine(string(r.ID), u.dir, a))
-			case project.OutOfScope:
 			}
-		}
-		if in {
-			out.all = append(out.all, bs...)
-			if len(pinKinds) == 0 && byKind(r) {
-				out.unnarrowed++
-			}
+			out.exceptLines(string(r.ID), a.Except)
+		case project.Exempt:
+			out.exempt = append(out.exempt, exemptLine(string(r.ID), u.dir, a))
+		case project.OutOfScope, project.Undecided:
 		}
 	}
-	return out
+	if in {
+		out.all = append(out.all, bs...)
+	}
+}
+
+// exceptLines says, once each, the files an exemption takes away from a rule.
+func (out *scoped) exceptLines(rule string, except []model.Exemption) {
+	for _, e := range except {
+		line := rule + ": exempt in the files " + strings.Join(e.Paths, ", ") + ": " + e.Reason
+		if !slices.Contains(out.exempt, line) {
+			out.exempt = append(out.exempt, line)
+		}
+	}
+}
+
+// holds is whether u's config is asked to hold a rule answered a: one with no
+// globs, or one that reaches a file of u.
+func (u unit) holds(a project.Applied) bool {
+	if u.files == nil || len(a.Files) == 0 && len(a.Except) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(u.files, func(f string) bool { return a.File(f, folderGlob) == project.InScope })
 }
 
 // unitKinds is the kinds the units declare, each once, in the units' order.
@@ -91,10 +119,10 @@ func unitVerdicts(b model.Book, units []unit) func(rule, file string) audit.Unit
 		if !ok || at < 0 {
 			return audit.UnitJudged
 		}
-		switch units[at].scope.Applies(r, units[at].dir, folderGlob).Verdict {
+		switch units[at].scope.Applies(r).File(file, folderGlob) {
 		case project.Exempt:
 			return audit.UnitLifted
-		case project.OutOfScope:
+		case project.OutOfScope, project.Undecided:
 			return audit.UnitOutside
 		case project.InScope:
 		}
@@ -147,14 +175,6 @@ func ownerPlace(o *model.BindingOwner) string {
 	return o.Filled().Place
 }
 
-// byKind is whether r's scope or one of its exemptions names a kind.
-func byKind(r model.Rule) bool {
-	if r.Scope != nil && len(r.Scope.Kinds) > 0 {
-		return true
-	}
-	return slices.ContainsFunc(r.Exemptions, func(e model.Exemption) bool { return len(e.Kinds) > 0 })
-}
-
 // exemptLine is the line of the Exempt block for a rule an exemption lifts in
 // the unit at dir: "go.errors.4: exempt in pkg-lib (kind library): It has no
 // main package."
@@ -162,9 +182,6 @@ func exemptLine(rule, dir string, a project.Applied) string {
 	var why []string
 	if a.Kind != "" {
 		why = append(why, "kind "+a.Kind)
-	}
-	if a.Path != "" {
-		why = append(why, "path "+a.Path)
 	}
 	where := dir
 	if where == "" {

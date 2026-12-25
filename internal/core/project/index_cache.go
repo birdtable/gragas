@@ -44,7 +44,7 @@ import (
 
 // CacheFormat is the layout of the files this build writes. A file of any
 // other format, or written by another gragas version, is rebuilt.
-const CacheFormat = 2
+const CacheFormat = 3
 
 // The two kinds of file, as the first line of each names it.
 const (
@@ -96,14 +96,14 @@ type IndexRow struct {
 	// ScopeParts and ScopeKinds are the parts and kinds the rule's scope
 	// names, and Exemptions the exceptions it carries: what a path is judged
 	// against to say whether the rule applies to it.
-	ScopeParts, ScopeKinds []string
-	Exemptions             []IndexExemption
+	ScopeParts, ScopeKinds, ScopeTags []string
+	Exemptions                        []IndexExemption
 }
 
-// IndexExemption is one exemption of a rule: the paths and kinds it lifts the
-// rule for.
+// IndexExemption is one exemption of a rule: the paths, kinds and tags it
+// lifts the rule for.
 type IndexExemption struct {
-	Paths, Kinds []string
+	Paths, Kinds, Tags []string
 }
 
 // Index is the explain index of one root: the lock digest, the book's key
@@ -117,6 +117,9 @@ type Index struct {
 	// Preset is the book's resolved chain, each entry with its provenance,
 	// which link.Observe reads (index_preset.go).
 	Preset []IndexBinding
+	// Implies is what each tag of the book implies, which widens what a path
+	// declares.
+	Implies Implications
 	// DocsURL and ExplorerURL are the book identity's base addresses of a
 	// rule's page and explorer, "" for none: a link is made only from one.
 	DocsURL, ExplorerURL string

@@ -1,0 +1,6 @@
+{"pattern":"**/*.ts","path":"app/view.ts"}
+{"pattern":"**/*.ts","path":"app/client.gen.ts"}
+{"pattern":"**/*.ts","path":"library/index.ts"}
+{"pattern":"**/*.ts","path":"script.ts"}
+{"pattern":"**/*.gen.ts","path":"app/client.gen.ts"}
+{"pattern":"library","path":"library/index.ts"}

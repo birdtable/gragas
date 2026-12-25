@@ -1,0 +1,9 @@
+{"package_id":1,"rule_id":"ts.errors.1","verdict":"applies"}
+{"package_id":1,"rule_id":"ts.errors.2","verdict":"applies"}
+{"package_id":1,"rule_id":"ts.naming.1","verdict":"exempt"}
+{"package_id":1,"rule_id":"ts.naming.2","verdict":"applies"}
+{"package_id":1,"rule_id":"ui.structure.1","verdict":"applies"}
+{"package_id":2,"rule_id":"ts.errors.1","verdict":"applies"}
+{"package_id":2,"rule_id":"ts.errors.2","verdict":"applies"}
+{"package_id":2,"rule_id":"ts.naming.1","verdict":"applies"}
+{"package_id":2,"rule_id":"ts.naming.2","verdict":"applies"}
