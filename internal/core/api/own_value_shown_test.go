@@ -11,10 +11,9 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// TestAnOrdinaryValueIsShownAsItIs: with no names list, the value and the
-// options of a project's own entry are shown as the canonical JSON of what the
-// plugin gave, byte for byte, for each kind a value has, and an entry with
-// neither shows none.
+// TestAnOrdinaryValueIsShownAsItIs: with no names list, the value of a
+// project's own line is shown as the canonical JSON of what the plugin gave,
+// byte for byte, for each kind a value has, and a line with none shows none.
 //
 // Risk: a setting a person cannot find again in their file.
 func TestAnOrdinaryValueIsShownAsItIs(t *testing.T) {
@@ -35,21 +34,19 @@ func TestAnOrdinaryValueIsShownAsItIs(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			entry := plugin.Entry{Key: "k", On: true}
+			var theirs canon.Value
 			if c.given != "" {
 				v, err := canon.Decode([]byte(c.given))
 				if err != nil {
 					t.Fatal(err)
 				}
-				entry.Value, entry.Options = v, v
+				theirs = v
 			}
 			got, _, err := placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 				p := reads(w, root)
-				p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-					if *in.Config[0].Data.Text == presetKeys {
-						return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "a", On: true}}}, nil
-					}
-					return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "a", On: true}, entry}}, nil
+				p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+					return plugin.CompareResponse{Lines: []plugin.CompareLine{{File: ownAt, Line: 1, EndLine: 1, Rule: "k",
+						Folders: []string{}, Verdict: plugin.VerdictExtra, Theirs: theirs}}}, nil
 				}
 				return p
 			}}.check(t)
@@ -60,8 +57,8 @@ func TestAnOrdinaryValueIsShownAsItIs(t *testing.T) {
 			if len(shown.Own) != 1 {
 				t.Fatalf("the project's own are %+v, want one", shown.Own)
 			}
-			if own := shown.Own[0]; own.Value != c.want || own.Options != c.want {
-				t.Errorf("the value is shown as %s and the options as %s, want %s", own.Value, own.Options, c.want)
+			if own := shown.Own[0]; own.Value != c.want {
+				t.Errorf("the value is shown as %s, want %s", own.Value, c.want)
 			}
 			if c.want == "" && strings.Contains(shown.Own[0].Msg, "value") {
 				t.Errorf("check says a value where there is none: %s", shown.Own[0].Msg)
