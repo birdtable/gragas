@@ -43,16 +43,6 @@ type ciTools struct {
 // without having looked. A run line with {table} is filled from the release as
 // init prints it, and "" where it cannot be, with the reason the release gives.
 func commandInCI(tool string, m plugin.Tool, from runWords) (command, why string) {
-	if takesTable(m) {
-		line, unfilled, err := filledRunLine(tool, m, from)
-		switch {
-		case err != nil:
-			return "", plugin.Shown(err.Error())
-		case slices.Contains(strings.Fields(line), "--staged"):
-			return "", ""
-		}
-		return line, unfilled
-	}
 	setting := []string{}
 	if s := m.Setting; s != nil && s.Argv != nil {
 		words, err := filled(s.Argv.Argv, map[string]string{plugin.HoleFile: project.PlaceFile{Tool: tool, Name: s.Argv.File}.Path()})
@@ -61,12 +51,15 @@ func commandInCI(tool string, m plugin.Tool, from runWords) (command, why string
 		}
 		setting = words
 	}
+	if takesTable(m) {
+		return tabledInCI(tool, m, from, setting)
+	}
 	if w := m.Wiring; w != nil && w.RunLine != nil {
 		line, err := plugin.Fill(*w.RunLine, map[string]string{"tool": tool})
 		if err != nil || slices.Contains(strings.Fields(line), "--staged") {
 			return "", ""
 		}
-		if strings.Contains(" "+line+" ", " "+strings.Join(setting, " ")+" ") || len(setting) == 0 {
+		if holdsSetting(line, setting) {
 			return line, ""
 		}
 	}
@@ -78,6 +71,28 @@ func commandInCI(tool string, m plugin.Tool, from runWords) (command, why string
 		return "", ""
 	}
 	return name + " " + strings.Join(setting, " "), ""
+}
+
+// tabledInCI is commandInCI for a run line with {table}, held to the plugin's
+// setting as every other line is. No other line stands in for it.
+func tabledInCI(tool string, m plugin.Tool, from runWords, setting []string) (command, why string) {
+	line, unfilled, err := filledRunLine(tool, m, from)
+	switch {
+	case err != nil:
+		return "", plugin.Shown(err.Error())
+	case line == "":
+		return "", unfilled
+	case slices.Contains(strings.Fields(line), "--staged"):
+		return "", ""
+	case !holdsSetting(line, setting):
+		return "", "no run line: it leaves out the words that point the tool at its setting"
+	}
+	return line, ""
+}
+
+// holdsSetting says that line holds the words of a setting, where there are any.
+func holdsSetting(line string, setting []string) bool {
+	return len(setting) == 0 || strings.Contains(" "+line+" ", " "+strings.Join(setting, " ")+" ")
 }
 
 // programName is the id of p, the name its command line starts with.

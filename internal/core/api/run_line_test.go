@@ -120,3 +120,24 @@ func TestTheApprovalShowsTheWordsItCannotFill(t *testing.T) {
 		t.Errorf("the approval shows %q, want %q", shown, tabledLine)
 	}
 }
+
+// TestUpgradeSaysNoRunLineForTwoVersions: a release with two versions of one
+// tool's plugin is upgraded to as before, and the plan says why that tool has
+// no line. Planted failure: the upgrade refused over the two.
+func TestUpgradeSaysNoRunLineForTwoVersions(t *testing.T) {
+	t.Parallel()
+	u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", ships: func(files map[string]string) {
+		shipsPlugin(t, files, "lint-b", strings.ReplaceAll(tabledWiring, "standin", "lint-b"))
+		files["plugins/lint-b/2.0.0/plugin.json"] = strings.Replace(files["plugins/lint-b/1.0.0/plugin.json"], `"version": "1.0.0"`, `"version": "2.0.0"`, 1)
+		files["plugins/lint-b/2.0.0/plugin.wasm"] = files["plugins/lint-b/1.0.0/plugin.wasm"]
+		files["presets/lint-b/lint-b.conf"], files["checkers.jsonl"] = placedText, ""
+	}}
+	_, plan, refused, err := upgraded(t, u)
+	if refused != nil || err != nil {
+		t.Fatalf("%+v, %v", refused, err)
+	}
+	want := "lint-b: no run line: the release ships more than one version of its plugin"
+	if !slices.ContainsFunc(plan.Sections, func(s model.Section) bool { return slices.Equal(s.Lines, []string{want}) }) {
+		t.Errorf("sections %+v; want one holding %q", plan.Sections, want)
+	}
+}

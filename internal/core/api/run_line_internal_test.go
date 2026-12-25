@@ -106,3 +106,22 @@ func TestCheckLooksForTheFilledRunLine(t *testing.T) {
 		t.Errorf("no table: %+v", got)
 	}
 }
+
+// TestATabledLineIsHeldToThePluginsSetting: a line with {table} that leaves out
+// the plugin's setting is no command for CI. Planted failure: the line taken
+// without the words.
+func TestATabledLineIsHeldToThePluginsSetting(t *testing.T) {
+	t.Parallel()
+	m := tabled()
+	m.Setting = &plugin.Setting{Argv: &plugin.SettingArgv{File: "c.json", Argv: []string{"--config", "{file}"}}}
+	from := runWords{Table: "sha256:22", Package: publishedAs("@example/rules")}
+	if got, why := commandInCI("lint", m, from); got != "" || why == "" {
+		t.Errorf("without the words: %q, %q; want no command and why", got, why)
+	}
+	line := *m.Wiring.RunLine + " --config .gragas/presets/lint/c.json"
+	m.Wiring = &plugin.Wiring{RunLine: &line}
+	want := "runner node_modules/@example/rules/checks/start.x --table sha256:22 --config .gragas/presets/lint/c.json"
+	if got, why := commandInCI("lint", m, from); got != want || why != "" {
+		t.Errorf("with the words: %q, %q; want %q", got, why, want)
+	}
+}

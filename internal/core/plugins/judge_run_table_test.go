@@ -67,6 +67,7 @@ func TestOnlyTheRunLineTakesTheTable(t *testing.T) {
 		"run_line_all": {func(w *plugin.Wiring) { w.RunLine, w.RunLineAll = new("runner --staged"), new("runner {table}") }, "/wiring/run_line_all"},
 		"the baseline": {func(w *plugin.Wiring) { w.Baseline = &plugin.WiringBaseline{Command: new("runner {build}")} }, "/wiring/baseline/command"},
 		"in $( )":      {func(w *plugin.Wiring) { w.RunLine = new(tableLine + " $(runner {table})") }, "/wiring/run_line"},
+		"beside $( )":  {func(w *plugin.Wiring) { w.RunLine = new(tableLine + " $(runner list)") }, "/wiring/run_line"},
 	} {
 		m := extending()
 		from := "node_modules"

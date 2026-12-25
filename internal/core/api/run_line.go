@@ -84,18 +84,26 @@ func filledRunLine(tool string, m modelplugin.Tool, from runWords) (line, why st
 // line holds a table.
 func upgradedRunLines(tree port.Tree, to pinnedRelease, parts, kinds []string, say func(string) string) (model.Section, error) {
 	out := model.Section{Title: "the line of a CI job, which you change by hand; gragas never runs it"}
-	released, err := releasedTools(tree, to.held)
+	all, err := releasedManifests(tree, to.held)
 	if err != nil {
 		return out, err
 	}
 	used := usedTools(to.book, parts, kinds)
 	from := atRelease(tree, "", &to).words()
-	for _, tool := range slices.Sorted(maps.Keys(released)) {
-		m := released[tool]
-		if !takesTable(m) || !slices.Contains(used, tool) {
+	shipped := map[string][]modelplugin.Tool{}
+	for _, m := range all {
+		shipped[m.Tool] = append(shipped[m.Tool], m)
+	}
+	for _, tool := range slices.Sorted(maps.Keys(shipped)) {
+		of := shipped[tool]
+		if !slices.ContainsFunc(of, takesTable) || !slices.Contains(used, tool) {
 			continue
 		}
-		line, why, err := filledRunLine(tool, m, from)
+		if len(of) > 1 {
+			out.Lines = append(out.Lines, tool+": no run line: the release ships more than one version of its plugin")
+			continue
+		}
+		line, why, err := filledRunLine(tool, of[0], from)
 		if err != nil {
 			return out, err
 		}
