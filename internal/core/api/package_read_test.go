@@ -176,8 +176,15 @@ func (e *packageProject) run(t *testing.T, command string) packageRun {
 		_, out.err = coreapi.ExplainProject(t.Context(), p, start, pinFile, []string{untooled}, e.ask)
 	case "query":
 		// the facts of the project are read with the release's own tag tables
-		e.SeedStore(porttest.StoreSeed{Others: emptyTables, Selects: map[string]model.StoreRows{"select 1": {Columns: []string{"1"}, Rows: [][]any{{int64(1)}}}}})
-		_, out.err = coreapi.QueryProject(t.Context(), p, start, pinFile, model.QueryAsk{SQL: "select 1"}, e.ask)
+		// and its settings, of which this one sets none
+		settings := model.SettingNames()
+		e.SeedStore(porttest.StoreSeed{Others: emptyTables, Selects: map[string]model.StoreRows{
+			"SELECT " + strings.Join(settings, ", ") + " FROM rulebook": {Columns: settings},
+			"select 1": {Columns: []string{"1"}, Rows: [][]any{{int64(1)}}},
+		}})
+		ask := e.ask // query looks for the manifests that narrow the pin
+		ask.Files.Manifest = ".gragas/manifest.json"
+		_, out.err = coreapi.QueryProject(t.Context(), p, start, pinFile, model.QueryAsk{SQL: "select 1"}, ask)
 	case "status":
 		out.status, out.err = coreapi.StatusAt(t.Context(), p, start, pinFile, coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, WithdrawnDays: e.ask.WithdrawnDays,
 			Readers: e.ask.Readers, Releases: e.ask.Releases, Contracts: p.Schema, OpenHistory: e.ask.OpenHistory})
