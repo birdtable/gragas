@@ -94,11 +94,18 @@ func standsFor(rule model.RuleID, bd model.Binding, tool string, bs []audit.Bind
 	})
 }
 
+// releaseSide is one tool's side of the comparison that the release holds: its
+// presets by name, and why each that is not compared is left.
+type releaseSide struct {
+	presets  map[string][]byte
+	unlisted map[string]string
+}
+
 // complete merges the entries the places complete into the tool's release
-// preset, presets, so that the release's side of the comparison holds them. A
-// preset that cannot be completed is said in unlisted and not compared. A tool
+// preset, side's presets, so that the release's side of the comparison holds them. A
+// preset that cannot be completed is said in side's unlisted and not compared. A tool
 // that extends ships no file to merge into, and its presets are left.
-func (f *placeFill) complete(ctx context.Context, tree port.Tree, root model.Root, pl port.Plugin, bs []audit.Binding, presets map[string][]byte, unlisted map[string]string) {
+func (f *placeFill) complete(ctx context.Context, tree port.Tree, root model.Root, pl port.Plugin, bs []audit.Binding, side releaseSide) {
 	if f == nil {
 		return
 	}
@@ -112,12 +119,12 @@ func (f *placeFill) complete(ctx context.Context, tree port.Tree, root model.Roo
 		return
 	}
 	if f.unchained != nil {
-		f.uncompared(m, presets, unlisted, f.unchained)
+		f.uncompared(m, side.presets, side.unlisted, f.unchained)
 		return
 	}
 	done, err := link.Complete(entries, f.places, slices.Contains(f.book.Identity.HandWrittenPresets, m.Tool), f.onTrial)
 	if err != nil {
-		f.uncompared(m, presets, unlisted, err)
+		f.uncompared(m, side.presets, side.unlisted, err)
 		return
 	}
 	for _, w := range done.Waits {
@@ -139,10 +146,10 @@ func (f *placeFill) complete(ctx context.Context, tree port.Tree, root model.Roo
 	all := append(slices.DeleteFunc(entries, func(e link.Entry) bool { return e.Binding.Fills != nil }), done.Entries...)
 	built, err := completedPreset(ctx, tree, root, f.book, pl, all)
 	if err != nil {
-		f.uncompared(m, presets, unlisted, err)
+		f.uncompared(m, side.presets, side.unlisted, err)
 		return
 	}
-	maps.Copy(presets, built)
+	maps.Copy(side.presets, built)
 }
 
 // tell says what the pin's places leave of one binding of rule.

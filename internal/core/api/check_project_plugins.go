@@ -80,7 +80,7 @@ func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a Audi
 			}
 			presets[tool][name] = data
 		}
-		fill.complete(ctx, tree, from.held.Root, pl, bs, presets[tool], unlisted[tool])
+		fill.complete(ctx, tree, from.held.Root, pl, bs, releaseSide{presets[tool], unlisted[tool]})
 	}
 	return out, closePresetPlugins(chosen)
 }

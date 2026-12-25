@@ -23,8 +23,6 @@ const (
 	ownText = "{\"mine\": 1}\n"
 	// joined is what the stand-in plugin merges ownText into placedText as.
 	joined = placedText + ownText
-	// mergeSaid is what it says of the merge, with a control character.
-	mergeSaid = "mine is weaker\x1b[2J"
 	// approveWords and mendWords begin the ways on of init and upgrade over
 	// the plugins of a release: to approve them, and to have one mended.
 	approveWords = "approve them with gragas plugin approve and --from"

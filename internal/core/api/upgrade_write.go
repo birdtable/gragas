@@ -114,7 +114,7 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 		return err
 	}
 	own := r.ask.own(r.p.Tree, l.Root, l.Folder, words).over(w.shipped, w.brings)
-	in, err := bookedAt(ctx, r.p, l, r.ask, to, l.Pin.Places, held)
+	in, err := bookedAt(ctx, r.p, l, r.ask, to, projectBooked{pinned: l.Pin.Places, held: held})
 	if err != nil {
 		return err
 	}

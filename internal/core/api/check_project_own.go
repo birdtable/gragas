@@ -206,14 +206,6 @@ func (a ProjectAsk) entriesOf(ctx context.Context, tested *model.Tested, tool st
 	return got.Entries, err
 }
 
-// severityOf is e's severity, "" for none.
-func severityOf(e plugin.Entry) string {
-	if e.Severity == nil {
-		return ""
-	}
-	return string(*e.Severity)
-}
-
 // canonText is v as canonical JSON, so that equal values have one text, and ""
 // for a null or no value.
 func canonText(v canon.Value) string {

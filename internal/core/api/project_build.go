@@ -32,9 +32,10 @@ type projectBooked struct {
 	held    []model.LockFile
 }
 
-// bookedAt is what the build of the project at l is made from, with the release
-// got, the places pinned names and the files its lock holds.
-func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, got pinnedRelease, pinned map[string]any, held []model.LockFile) (projectBooked, error) {
+// bookedAt is what the build of the project at l is made from: of, which holds
+// the places its pin names and the files its lock holds, filled from the release
+// got and the project's packages.
+func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, got pinnedRelease, of projectBooked) (projectBooked, error) {
 	repo, err := p.Tree.FS(l.Root)
 	if err != nil {
 		return projectBooked{}, projectNotReady(err)
@@ -43,7 +44,8 @@ func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAs
 	if err != nil {
 		return projectBooked{}, projectNotReady(err)
 	}
-	return projectBooked{release: got.held, book: got.book, units: units, pinned: pinned, held: held}, nil
+	of.release, of.book, of.units = got.held, got.book, units
+	return of, nil
 }
 
 // built is from with the files of each tool replaced by those its plugin's
@@ -146,26 +148,31 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 			to.files = append(to.files, project.PlaceFile{Tool: m.Tool, Name: f.Path, Data: []byte(f.Text), Own: own.path})
 		}
 	}
-	// Nothing of an answer is dropped in silence: what no command acts on yet
-	// is a note of the plan.
+	noteUnacted(m.Tool, got, to)
+	return nil
+}
+
+// noteUnacted adds to to's notes what got, the build answer of tool, holds that
+// no command acts on yet: nothing of an answer is dropped in silence.
+func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 	note := func(said func(say func(string) string) string) {
 		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
 	}
 	for _, f := range got.Files {
 		if f.Role != plugin.RoleBuilt {
 			note(func(say func(string) string) string {
-				return fmt.Sprintf("%s shows %s, which is not written", say(m.Tool), say(f.Path))
+				return fmt.Sprintf("%s shows %s, which is not written", say(tool), say(f.Path))
 			})
 		}
 	}
 	for _, q := range got.Requires {
 		note(func(say func(string) string) string {
-			return fmt.Sprintf("the file of %s needs the package %s, for %s", say(m.Tool), say(q.Name), say(strings.Join(q.Rules, ", ")))
+			return fmt.Sprintf("the file of %s needs the package %s, for %s", say(tool), say(q.Name), say(strings.Join(q.Rules, ", ")))
 		})
 	}
 	for _, l := range got.Lines {
 		note(func(say func(string) string) string {
-			return fmt.Sprintf("%s needs a line in %s at %s that takes in %s", say(m.Tool), say(path.Join(l.Folder, l.File)), say(l.At), say(l.Target))
+			return fmt.Sprintf("%s needs a line in %s at %s that takes in %s", say(tool), say(path.Join(l.Folder, l.File)), say(l.At), say(l.Target))
 		})
 	}
 	for _, n := range got.NotDone {
@@ -174,10 +181,9 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 			if len(n.Folders) > 0 {
 				where = " in " + say(strings.Join(n.Folders, ", "))
 			}
-			return fmt.Sprintf("%s can't do %s of %s%s: %s", say(m.Tool), say(n.What), say(n.Rule), where, plugin.Shown(saidWords(n.Why, say)))
+			return fmt.Sprintf("%s can't do %s of %s%s: %s", say(tool), say(n.What), say(n.Rule), where, plugin.Shown(saidWords(n.Why, say)))
 		})
 	}
-	return nil
 }
 
 // completedEntries is the entries of tool's bindings, those that fill from
@@ -199,7 +205,7 @@ func completedEntries(ctx context.Context, installed port.Plugins, at model.Root
 	}
 	done, err := link.Complete(all, f.places, slices.Contains(book.Identity.HandWrittenPresets, tool), f.onTrial)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("the entries of %s could not be completed: %w", tool, err)
 	}
 	return append(slices.DeleteFunc(all, func(e link.Entry) bool { return e.Binding.Fills != nil }), done.Entries...), nil
 }

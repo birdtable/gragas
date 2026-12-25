@@ -186,9 +186,10 @@ func judgeBuild(m plugin.Tool, got plugin.BuildResponse) error {
 			names = append(names, g)
 		}
 	}
-	return plugins.JudgeBuild(m, got, func(path string) bool {
+	// Join keeps the refusal's own words and its type.
+	return errors.Join(plugins.JudgeBuild(m, got, func(path string) bool {
 		return slices.ContainsFunc(names, func(g pathglob.Glob) bool { return g.Match(path) })
-	})
+	}))
 }
 
 // judgeReleaseBuild is judgeBuild of a release's build, which is always

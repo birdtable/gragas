@@ -96,7 +96,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
 	own := ask.own(p.Tree, out.l.Root, out.l.Folder, placeWords{presetLine, say})
-	in, err := bookedAt(ctx, p, out.l, ask, got, pin.Places, out.l.Records.Lock.Tools)
+	in, err := bookedAt(ctx, p, out.l, ask, got, projectBooked{pinned: pin.Places, held: out.l.Records.Lock.Tools})
 	if err != nil {
 		return projectPlaces{}, err
 	}
