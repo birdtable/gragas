@@ -112,7 +112,7 @@ func (p installedPackage) open() (model.Root, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return "", fmt.Errorf("%w: %w", errNotThere, err)
 	} else if err != nil {
-		return "", err
+		return "", fmt.Errorf("open its folder: %w", err)
 	}
 	in, err := p.tree.Within(p.root, string(dir))
 	if err != nil {
@@ -138,7 +138,10 @@ func (p installedPackage) differs(ctx context.Context, held map[string]string) e
 	if err != nil {
 		return err
 	}
-	return release.PackageDiffers(ctx, p.tree, dir, held)
+	if err := release.PackageDiffers(ctx, p.tree, dir, held); err != nil {
+		return fmt.Errorf("compare its files: %w", err)
+	}
+	return nil
 }
 
 // packageReason is why, for which the installed package at at is not taken, as

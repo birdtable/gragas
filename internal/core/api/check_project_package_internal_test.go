@@ -90,15 +90,16 @@ func TestAStoppedRunSaysNothingOfThePackage(t *testing.T) {
 func TestThePackageReasonShowsNoLogin(t *testing.T) {
 	t.Parallel()
 	const login = "node_modules/someone:zq12pw@host.example"
+	folder := t.TempDir()
 	for _, at := range []string{packagePlace, login} {
 		for name, why := range map[string]error{
-			"not there":      fmt.Errorf("%w: open /srv/zorbquux/%s", errNotThere, at),
-			"other files":    fmt.Errorf("%w: /srv/zorbquux/%s", port.ErrOtherFiles, at),
-			"a link out":     fmt.Errorf("%w: /srv/zorbquux/%s", port.ErrOutside, at),
-			"git's own":      fmt.Errorf("%w: /srv/zorbquux/%s", errInstalledIn, at),
-			"no plain path":  fmt.Errorf("%w: /srv/zorbquux/%s", errInstalledAt, at),
-			"not the lock's": fmt.Errorf("%w: /srv/zorbquux/%s", errNotTheLocks, at),
-			"any other":      fmt.Errorf("open /srv/zorbquux/%s: failed", at),
+			"not there":      fmt.Errorf("%w: open %s/zorbquux/%s", errNotThere, folder, at),
+			"other files":    fmt.Errorf("%w: %s/zorbquux/%s", port.ErrOtherFiles, folder, at),
+			"a link out":     fmt.Errorf("%w: %s/zorbquux/%s", port.ErrOutside, folder, at),
+			"git's own":      fmt.Errorf("%w: %s/zorbquux/%s", errInstalledIn, folder, at),
+			"no plain path":  fmt.Errorf("%w: %s/zorbquux/%s", errInstalledAt, folder, at),
+			"not the lock's": fmt.Errorf("%w: %s/zorbquux/%s", errNotTheLocks, folder, at),
+			"any other":      fmt.Errorf("open %s/zorbquux/%s: failed", folder, at),
 		} {
 			t.Run(name+"/"+at, func(t *testing.T) {
 				t.Parallel()

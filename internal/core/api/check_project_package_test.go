@@ -165,6 +165,29 @@ func (e *packageProject) bump(t *testing.T) map[string]string {
 	return next
 }
 
+// TestABumpedPinShowsTheLocksReleaseAndNamesNoFetch: with the pin past the lock,
+// its release fetched and the lock's filled alone, explain and query answer from
+// the lock's, and say that the source was not asked for it. They name no fetch.
+//
+// Risk: a person is told to fetch, which asks the source for the pin's release
+// and never for the one shown.
+func TestABumpedPinShowsTheLocksReleaseAndNamesNoFetch(t *testing.T) {
+	t.Parallel()
+	e := packageProjectOf(t)
+	e.bump(t)
+	e.install(nil)
+	filled := e.fillCopy(t)
+	for _, command := range []string{"explain", "query"} {
+		got := e.run(t, command)
+		if got.err != nil || !got.bookRead(filled) {
+			t.Fatalf("%s: err = %v, want an answer from the filled copy", command, got.err)
+		}
+		if said := strings.Join(got.said, "\n"); !strings.Contains(said, "the source: not asked") || strings.Contains(said, "fetch") {
+			t.Errorf("%s says %q, want that the source was not asked, and no fetch", command, said)
+		}
+	}
+}
+
 // TestABumpedPinWithABadPackageSaysWhy: with the pin past the lock, no copy of
 // the lock's release in the cache and a changed package, query and check are not
 // ready. query, which looked at the package, says why it was not taken. Neither

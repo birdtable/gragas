@@ -163,11 +163,12 @@ func TestAFilledCopyChangedInTheCacheIsRefused(t *testing.T) {
 	}
 }
 
-// TestARefusedCopyGivesWayToThePackage: Fetch removes a fetched copy that
-// changed, and takes the installed package's in its place, so the source is
-// asked for nothing. A filled copy that changed is made anew the same way.
-// Planted failure: Release called once the first copy is removed.
-func TestARefusedCopyGivesWayToThePackage(t *testing.T) {
+// TestARefusedCopyGivesWayToTheSource: Fetch removes a copy that changed,
+// fetched or filled, and asks the source for the release, also where the
+// installed package could fill one.
+//
+// Risk: fetch says a release is fetched that no source was asked for.
+func TestARefusedCopyGivesWayToTheSource(t *testing.T) {
 	t.Parallel()
 	hash := fingerprintOf(releaseFiles())
 	changed := releaseFiles()
@@ -196,10 +197,10 @@ func TestARefusedCopyGivesWayToThePackage(t *testing.T) {
 			w.Seed(string(c.first(t, m)), changed)
 			got, err := release.Fetch(t.Context(), port.Readers{Medium: m, Remote: p.Remote}, p.Tree, cache, m.want, nil)
 			if err != nil {
-				t.Fatalf("Fetch = %v; want the package's copy", err)
+				t.Fatalf("Fetch = %v; want the source's copy", err)
 			}
-			if !got.Filled || got.Fresh || got.Hash != hash || m.released != 0 {
-				t.Errorf("Fetch = %+v after %d calls of Release; want the filled copy and no call", got, m.released)
+			if got.Filled || !got.Fresh || got.Hash != hash || m.released != 1 {
+				t.Errorf("Fetch = %+v after %d calls of Release; want the source's copy after one call", got, m.released)
 			}
 		})
 	}

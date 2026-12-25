@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"maps"
 	"slices"
 	"strings"
 
@@ -112,10 +111,14 @@ func PackageDiffers(ctx context.Context, tree port.Tree, pkg model.Root, held ma
 			return otherFiles(refuse(FileChanged, "the installed package's %s is not the release's file", cut(at)))
 		}
 	}
-	for _, at := range slices.Sorted(maps.Keys(held)) {
+	var gone []string
+	for at := range held {
 		if !found[at] {
-			return otherFiles(refuse(FileMissing, "the installed package has no %s, which the release holds", cut(at)))
+			gone = append(gone, at)
 		}
+	}
+	if len(gone) > 0 {
+		return otherFiles(refuse(FileMissing, "the installed package has no %s, which the release holds", cut(slices.Min(gone))))
 	}
 	return nil
 }

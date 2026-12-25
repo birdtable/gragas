@@ -20,8 +20,12 @@ import (
 // the message of the release's tag, each on the one commit. No git is started,
 // so a pin can name one fixed URL and each root of the crash journey ends in
 // the same bytes. A release is copied into cache, the releases cache of the
-// run's account, the one place gragas reads one from.
-type heldReleases struct{ dir, cache string }
+// run's account, the one place gragas reads one from. It fills none from an
+// installed package: the crash journey's project has none.
+type heldReleases struct {
+	root.NoMedium
+	dir, cache string
+}
 
 var _ port.Medium = heldReleases{}
 
@@ -93,15 +97,6 @@ func (h heldReleases) Held(_ context.Context, _, version string) (model.Placed, 
 	}
 	return model.Placed{Root: model.Root(filepath.ToSlash(folder)),
 		Info: model.TagInfo{Commit: theCommit, Message: string(message), Annotated: true}}, nil
-}
-
-// Filled holds no copy: the crash journey's project has no installed package.
-func (heldReleases) Filled(_ context.Context, hash string) (model.Root, error) {
-	return "", fmt.Errorf("%w: no copy of %s was filled", port.ErrNotFetched, hash)
-}
-
-func (heldReleases) Fill(context.Context, string, func(put func(path string, data []byte) error) error) (model.Root, error) {
-	return "", fmt.Errorf("fill a release from an installed package: %w", port.ErrUnavailable)
 }
 
 func (heldReleases) Withdrawn(context.Context, string) (model.TipFile, error) {

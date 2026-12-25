@@ -309,8 +309,7 @@ func TestEveryReaderLooksInTheOneOrder(t *testing.T) {
 // source is asked for nothing.
 //
 // Risk: a plugin that a pull request committed runs, or is offered for approval,
-// by the package's word alone. Planted: readersOf answering the looking medium
-// gives the bundle in the first two rows.
+// by the package's word alone.
 func TestNoPluginComesFromTheInstalledPackage(t *testing.T) {
 	t.Parallel()
 	const module = "plugins/zed/1.0.0/plugin.wasm"

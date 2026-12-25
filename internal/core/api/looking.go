@@ -114,5 +114,6 @@ func (e *packageLeft) Unwrap() error { return e.err }
 func (e *packageLeft) PackageLeft() string { return packageReason(e.at, e.why) }
 
 // sourceUnasked is what explain and query say of a release they read from the
-// installed package.
-const sourceUnasked = "the source: not asked whether it has this release, which was read from the installed package; " + project.FetchLine + " asks it"
+// installed package. It names no fetch: one asks for the release the pin names,
+// which is another than the one shown where the pin is past the lock.
+const sourceUnasked = "the source: not asked whether it has this release, which was read from the installed package"

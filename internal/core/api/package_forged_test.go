@@ -164,6 +164,11 @@ func (e *packageProject) closed(t *testing.T) {
 	if _, err := coreapi.CoverageProject(t.Context(), p, start, pinFile, e.ask); !errors.Is(err, coreapi.ErrNotReady) {
 		t.Errorf("coverage = %v, want not ready", err)
 	}
+	// an opt-in of no harness opens no plugin, and its plan reads the release
+	agents := coreapi.AgentsIn(t.Context(), p, e.root, nil, e.ask)(coreapi.Lines{Command: "gragas init --agents", Applies: "gragas init --agents --apply", Who: "gragas init"}, "run-1", "v1.0.0")
+	if got, _ := agents.Preview(t.Context()); got.Word != model.NotReady || !errors.Is(got.Cause, port.ErrNotFetched) {
+		t.Errorf("the agent files end %q, %v; want not ready over a release that is not fetched", got.Word, got.Cause)
+	}
 	if now := e.filled(t); now != had {
 		t.Errorf("the filled copy is %q, want it left as it was, %q", now, had)
 	}
