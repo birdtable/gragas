@@ -22,8 +22,9 @@ func lockedIn(lock model.LockRecord) []string {
 }
 
 // harnesses plans the files of every harness the lock is opted in to from the
-// release to. One that cannot be opened ends the upgrade before it writes, as
-// a tool's plugin does. A project opted in to none opens no plugin.
+// release to, through the plugins that release ships, which place read. One it
+// does not ship, or that is not approved, ends the upgrade before it writes, as a
+// tool's plugin does. A project opted in to none opens no plugin.
 func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
 	r, l := w.r, w.r.l
 	names := lockedIn(*r.lock)
@@ -35,7 +36,8 @@ func (w *upgradeWrite) harnesses(ctx context.Context, to pinnedRelease) error {
 	if err != nil {
 		return projectNotReady(err)
 	}
-	o := openHarnesses(ctx, r.p, root, names, r.ask.Line)
+	from := harnessesFrom{bundles: shippedBundles(w.shipped), line: r.ask.Line, to: &w.brings.to}
+	o := openHarnesses(ctx, r.p.Trust, from, root, names)
 	if o.refused != nil {
 		return o.refused
 	}

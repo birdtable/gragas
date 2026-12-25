@@ -6,7 +6,7 @@ as-of: 2026-11-08
 
 # Plan screen
 
-A plan has the same sections in every command, in this order: what changes, consumer actions, what is written where, what is re-keyed or orphaned, renderings rewritten, checker-code changes, the question. A section with nothing to say is left out, never printed empty. The first screen is a plan at a terminal where the person says yes. The second is the same plan with no terminal and no flag.
+A plan has the same sections in every command, in this order: what changes, consumer actions, what is written where, what is re-keyed or orphaned, renderings rewritten, checker-code changes, what to install (an upgrade's alone), the question. A section with nothing to say is left out, never printed empty. The first screen is a plan at a terminal where the person says yes. The second is the same plan with no terminal and no flag.
 
 ## The plan at a terminal
 

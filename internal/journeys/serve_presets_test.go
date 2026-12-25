@@ -2,6 +2,7 @@ package journeys
 
 import (
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"testing"
@@ -34,7 +35,7 @@ func servePresets(t *testing.T, dir string, do func(args ...string) result) {
 // does not has its file copied once, which a project's preset does not make.
 func servePresetsExtending(t *testing.T, dir string, do func(args ...string) result, extends bool) {
 	t.Helper()
-	servePresetsWired(t, dir, do, `"delivery": "none", "extends": `+strconv.FormatBool(extends))
+	servePresetsWired(t, dir, do, "standin", `"delivery": "none", "extends": `+strconv.FormatBool(extends))
 }
 
 // placedWiring is the wiring of a tool that cannot extend an installed build:
@@ -42,26 +43,29 @@ func servePresetsExtending(t *testing.T, dir string, do func(args ...string) res
 const placedWiring = `"delivery": "place", "extends": false, "place": ["` + presetFile + `"], "setting": {"file": "` + presetFile + `", "argv": ["--config", "{file}"]}`
 
 // servePresetsWired is servePresets with the manifest's members that say how a
-// project takes the preset, as JSON members with no comma around them.
-func servePresetsWired(t *testing.T, dir string, do func(args ...string) result, wiring string) {
+// project takes the preset, as JSON members with no comma around them, and the
+// plugin's name: a release ships a plugin under its tool's name alone.
+func servePresetsWired(t *testing.T, dir string, do func(args ...string) result, name, wiring string) {
 	t.Helper()
 	module := configtest.StandinWasm(t)
-	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "golangci-lint", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["preset"], ` + wiring + `, "warning": false, ` +
+	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "` + name + `", "version": "1.0.0", "tool": "golangci-lint", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["preset"], ` + wiring + `, "warning": false, ` +
 		`"programs": [{"id": "golangci-lint", "path": "bin/golangci-lint", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "preset": {"path": "` + presetFile + `", "inputs": [], "mark": true}, "wasm": "` + sha256Of(module) + `"}` + "\n"
-	folder := filepath.Join(dir, authorFolder)
+	from := path.Join("author", name, "1.0.0")
+	folder := filepath.Join(dir, filepath.FromSlash(from))
 	if err := os.MkdirAll(folder, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	put(t, folder, map[string]string{"plugin.json": manifest, "plugin.wasm": string(module)})
-	if r := do("plugin", "add", authorFolder, "--apply"); r.code != 0 {
+	if r := do("plugin", "add", from, "--apply"); r.code != 0 {
 		t.Fatalf("plugin add: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	shown := do("plugin", "approve", "standin@1.0.0")
+	ref := name + "@1.0.0"
+	shown := do("plugin", "approve", ref)
 	m := recordDigest.FindString(shown.stdout + shown.stderr)
 	if m == "" {
 		t.Fatalf("plugin approve shows no digest\n%s%s", shown.stdout, shown.stderr)
 	}
-	if r := do("plugin", "approve", "standin@1.0.0", "--digest", m, "--apply"); r.code != 0 {
+	if r := do("plugin", "approve", ref, "--digest", m, "--apply"); r.code != 0 {
 		t.Fatalf("plugin approve: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}
 }

@@ -1,0 +1,3 @@
+kind: Fixed
+body: "Where `upgrade` cannot read the copy of a release that the releases cache holds, its next step now says to make the releases cache readable, not the source. Where the source is in no form this machine fetches from, it says to correct source in the pin's file, and where the release's tables are refused, to ask the maintainer. How a run ends does not change."
+time: 2026-12-24T06:56:00.000000000Z

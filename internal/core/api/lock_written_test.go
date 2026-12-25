@@ -14,13 +14,15 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// withWritten is the lock data with one file written through a plugin.
+// withWritten is the lock data with one file written through a plugin, and the
+// place of an installed package.
 func withWritten(t *testing.T, data string) string {
 	t.Helper()
 	l := lockOf(t, data)
 	sum := digest.Prefixed([]byte("x"))
 	l.Plugins = append(l.Plugins, model.LockPlugin{Name: "zz-helper", Version: "1.0.0", Digest: sum})
 	l.Written = []model.WrittenFile{{Path: "AGENTS.md", Digest: model.Digest(sum), Plugin: "zz-helper"}}
+	l.Package = "node_modules/house-rules"
 	out, err := project.WriteLockRecord(l)
 	if err != nil {
 		t.Fatal(err)
@@ -37,15 +39,19 @@ func lockOf(t *testing.T, data string) model.LockRecord {
 	return l
 }
 
-// carried fails unless the lock after was rewritten and lists what before did.
+// carried fails unless the lock after was rewritten, lists what before did and
+// names the package's place before did.
 func carried(t *testing.T, before, after string) {
 	t.Helper()
 	if after == before {
 		t.Fatalf("the lock was not rewritten, so the list was not put to the test:\n%s", after)
 	}
 	was, is := lockOf(t, before), lockOf(t, after)
-	if !slices.Equal(is.Written, was.Written) || is.Format != 2 {
-		t.Errorf("the lock lists %v in format %d, want %v in format 2", is.Written, is.Format, was.Written)
+	if !slices.Equal(is.Written, was.Written) {
+		t.Errorf("the lock lists %v, want %v", is.Written, was.Written)
+	}
+	if was.Package == "" || is.Package != was.Package {
+		t.Errorf("the lock names the package's place %q, want %q", is.Package, was.Package)
 	}
 }
 
@@ -119,8 +125,12 @@ func TestOnlyTheAgentFilesCodeMakesAWrittenFile(t *testing.T) {
 func TestUpgradeKeepsTheFilesWrittenInTheLockItMoves(t *testing.T) {
 	t.Parallel()
 	sum := model.Digest(digest.Prefixed([]byte("x")))
-	lock := model.LockRecord{Written: []model.WrittenFile{{Path: "AGENTS.md", Digest: sum, Plugin: "zz-helper"}}}
-	if got := coreapi.NextLock(lock).Written; !slices.Equal(got, lock.Written) {
-		t.Errorf("the moved lock lists %v, want %v", got, lock.Written)
+	lock := model.LockRecord{Package: "node_modules/house-rules", Written: []model.WrittenFile{{Path: "AGENTS.md", Digest: sum, Plugin: "zz-helper"}}}
+	got := coreapi.NextLock(lock)
+	if !slices.Equal(got.Written, lock.Written) {
+		t.Errorf("the moved lock lists %v, want %v", got.Written, lock.Written)
+	}
+	if got.Package != lock.Package {
+		t.Errorf("the moved lock names the package's place %q, want %q", got.Package, lock.Package)
 	}
 }

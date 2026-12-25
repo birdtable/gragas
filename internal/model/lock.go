@@ -8,8 +8,8 @@ package model
 // the digest of each of its rule files. It holds no yes: each yes is a line of
 // the project's history, .gragas/history.jsonl.
 type LockRecord struct {
-	// Format is the number of the lock's form, from 1, the same key and
-	// numbering as the pin's. A gragas refuses a lock of a newer form.
+	// Format is the number of the lock's form. A gragas reads one form and
+	// refuses a lock of any other, a lower one too.
 	Format int `json:"format"`
 	// Release is the rulebook's short name.
 	Release string `json:"release"`
@@ -22,6 +22,11 @@ type LockRecord struct {
 	// Fingerprint is the release's fingerprint, the sum of its tree that the
 	// pin's content hash names.
 	Fingerprint string `json:"fingerprint"`
+	// Package is the place of the installed package that holds the release, a
+	// slash path below the project's root, or empty when none is named. It says
+	// where to look and nothing of what is there: the files are held to
+	// Fingerprint, never to the package's own word.
+	Package string `json:"package"`
 	// Files are the digest of each rule file of the release, by its path
 	// within the release, in byte order of the path, as computed when the
 	// release was fetched. A file read later is held to its digest.
@@ -33,9 +38,8 @@ type LockRecord struct {
 	// the name.
 	Plugins []LockPlugin `json:"plugins"`
 	// Written are the files gragas wrote into the project through a plugin,
-	// in byte order of the path. A lock of format 2 lists at least one, and a
-	// lock of format 1 has no such member.
-	Written []WrittenFile `json:"written,omitempty"`
+	// in byte order of the path.
+	Written []WrittenFile `json:"written"`
 }
 
 // WrittenFile is one file gragas wrote into a project through a plugin: what

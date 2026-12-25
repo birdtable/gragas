@@ -1,0 +1,9 @@
+$ gragas plugin approve --from https://example.test/demo.git --version 1.0.0 --content-hash t2:0000000000000000000000000000000000000000000000000000000000000000
+--- exit 4
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  not ready  nothing was recorded: not ready: release 1.0.0 is not in the releases cache, and
+  this command fetches nothing: the plan of init or upgrade that names the release fetches it
+    gragas plugin list
+--- stderr

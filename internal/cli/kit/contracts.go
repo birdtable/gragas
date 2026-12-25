@@ -46,6 +46,7 @@ type Contracts interface {
 // Plugins are the operations of the plugin commands, each one operation of the
 // core, called once.
 type Plugins interface {
+	PluginApprovals
 	// PluginTest reads the plugin bundle in dir and holds it to checks C1 to
 	// C23 and C25 of the plugin design. A bundle that fails a check is told in the
 	// answer and is no error; an error is a bundle that cannot be read.
@@ -55,6 +56,24 @@ type Plugins interface {
 	// approved on this machine. An error is a lock or a bundle that cannot be
 	// read, or approvals that cannot.
 	PluginList(ctx context.Context) (model.PluginsListing, error)
+	// PluginRecord plans the recording of the plugin in the author's folder dir and,
+	// under --apply, runs the real tool and files the recording and the case in
+	// it. It never asks: --apply says yes.
+	PluginRecord(ctx context.Context, cmd Cmd, dir string) int
+	// PluginAdd plans the add of the bundle in dir, <name>/<version> of a plugin,
+	// to the rulebook: its files and then the lock. It writes only under --apply
+	// and approves nothing.
+	PluginAdd(ctx context.Context, cmd Cmd, dir string) int
+	// PluginUpgrade plans the upgrade of the installed plugin ref, <name> or
+	// <name>@<version>, to the bundle source/<name>/<version>: the add of it,
+	// the grants changed, and the old version's files removed. It writes only
+	// under --apply and approves nothing.
+	PluginUpgrade(ctx context.Context, cmd Cmd, source, ref string) int
+}
+
+// PluginApprovals are the operations of plugin approve: what a yes covers, and the
+// yes itself, for one plugin, for a lock and for a release.
+type PluginApprovals interface {
 	// PluginApproval says what an approval of the plugin ref names (a name, or
 	// name@version) covers, from its manifest alone; a bundle that changed or
 	// whose manifest is refused is the judge's error and no grants. Errors that
@@ -70,20 +89,18 @@ type Plugins interface {
 	// no list.
 	PluginLockApprovals(ctx context.Context) ([]model.PluginApproval, error)
 	// PluginLockApprove records the approval of each plugin the lock names, for
-	// the digest its bundle has, only when every bundle is the lock's: one that
-	// is not approves nothing.
-	PluginLockApprove(ctx context.Context) ([]model.PluginApproval, error)
-	// PluginRecord plans the recording of the plugin in the author's folder dir and,
-	// under --apply, runs the real tool and files the recording and the case in
-	// it. It never asks: --apply says yes.
-	PluginRecord(ctx context.Context, cmd Cmd, dir string) int
-	// PluginAdd plans the add of the bundle in dir, <name>/<version> of a plugin,
-	// to the rulebook: its files and then the lock. It writes only under --apply
-	// and approves nothing.
-	PluginAdd(ctx context.Context, cmd Cmd, dir string) int
-	// PluginUpgrade plans the upgrade of the installed plugin ref, <name> or
-	// <name>@<version>, to the bundle source/<name>/<version>: the add of it,
-	// the grants changed, and the old version's files removed. It writes only
-	// under --apply and approves nothing.
-	PluginUpgrade(ctx context.Context, cmd Cmd, source, ref string) int
+	// the digest its bundle has, only when every bundle is the lock's and d is
+	// the one digest over them all: another approves nothing
+	// (coreapi.ErrRowsDigest).
+	PluginLockApprove(ctx context.Context, d model.Digest) ([]model.PluginApproval, error)
+	// PluginReleaseApprovals says what approving every plugin of the
+	// release from names covers, by its source, version and content hash, as
+	// PluginLockApprovals does for a lock. The release is read from the releases
+	// cache alone: one it does not hold is coreapi.ErrNotReady, and one that is
+	// refused, or named by words that name none, coreapi.ErrReleaseNamed.
+	PluginReleaseApprovals(ctx context.Context, from model.Pin) ([]model.PluginApproval, error)
+	// PluginReleaseApprove records the approval of each of them, when d is the
+	// one digest over them all, as PluginLockApprove does for a lock. Nothing in
+	// the working folder is written.
+	PluginReleaseApprove(ctx context.Context, from model.Pin, d model.Digest) ([]model.PluginApproval, error)
 }

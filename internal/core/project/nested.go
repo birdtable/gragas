@@ -32,8 +32,8 @@ func (n Nested) Holds(p string) bool {
 }
 
 // NestedOf finds the nested projects among paths, the files of the
-// repository: each folder below l.Folder where paths hold a pin, as JSON or in
-// the YAML form, or a .gragas that is no folder. A folder named as the pin's
+// repository: each folder below l.Folder where paths hold a pin, or a .gragas
+// that is no folder. A folder named as the pin's
 // own, .gragas, is never one. A project is one whose pin is
 // read with no link followed, and parses.
 func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Nested {
@@ -41,10 +41,9 @@ func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Ne
 	if l.Folder != "" {
 		pinFile = strings.TrimPrefix(pinFile, l.Folder+"/")
 	}
-	yamlFile := strings.TrimSuffix(pinFile, path.Ext(pinFile)) + ".yaml"
 	var dirs []string
 	for _, p := range paths {
-		for _, name := range []string{pinFile, yamlFile, path.Dir(pinFile)} {
+		for _, name := range []string{pinFile, path.Dir(pinFile)} {
 			dir, ok := strings.CutSuffix(p, "/"+name)
 			if ok && dir != l.Folder && path.Base(dir) != path.Base(path.Dir(pinFile)) && (l.Folder == "" || strings.HasPrefix(dir, l.Folder+"/")) {
 				dirs = append(dirs, dir)
@@ -54,7 +53,7 @@ func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Ne
 	slices.Sort(dirs)
 	var out Nested
 	for _, dir := range slices.Compact(dirs) {
-		pin, old := path.Join(dir, pinFile), path.Join(dir, yamlFile)
+		pin := path.Join(dir, pinFile)
 		data, err := tree.ReadWithin(l.Root, pin, maxPinLine+1, port.AnyName)
 		if err == nil {
 			_, err = ParsePin(names, pin, data)
@@ -63,9 +62,6 @@ func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Ne
 		case err == nil:
 			out.Projects = append(out.Projects, dir)
 		case errors.Is(err, fs.ErrNotExist):
-			if _, err := tree.Stat(l.Root, old); err == nil {
-				out.Refused = append(out.Refused, finding(dir, 0, "%s is a YAML pin, which gragas does not read", old))
-			}
 		default:
 			out.Refused = append(out.Refused, finding(dir, 0, "%s", pinRefusal{pin, err}))
 		}

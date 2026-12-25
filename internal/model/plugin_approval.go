@@ -122,6 +122,9 @@ type GrantsSince struct {
 // program: where its files go, and the hook a person will be asked to add.
 // Every text is the manifest's own, as shown text.
 type PluginHarness struct {
+	// Off says that the project has the plugin and is not opted in to it, so
+	// gragas writes nothing through it there.
+	Off bool `json:"off,omitempty"`
 	// Folder is the folder below the project its index and rule files go to,
 	// and Index the index's file name in it.
 	Folder string `json:"folder"`

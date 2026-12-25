@@ -8,30 +8,48 @@ import (
 // lockSchema is the project lock's schema, by the name the Schema port knows it.
 const lockSchema = "v1/lock.schema.json"
 
-// TestLockSchemaOfFormTwo: the lock's schema takes and refuses the documents
-// of form 2 that the lock's reader does (lock_test.go of internal/core/project),
+// TestLockSchemaTakesWhatTheReaderDoes: the lock's schema takes and refuses the
+// documents that the lock's reader does (lock_test.go of internal/core/project),
 // as far as a schema can say it.
 // Risk: an editor or a checker taking a lock that gragas refuses.
-func TestLockSchemaOfFormTwo(t *testing.T) {
+func TestLockSchemaTakesWhatTheReaderDoes(t *testing.T) {
 	t.Parallel()
 	s := projectSchema(t)
 	digest := func(c string) string { return "sha256:" + strings.Repeat(c, 64) }
-	one := `{"commit":"","files":[],"fingerprint":"t2:` + strings.Repeat("0", 64) + `","format":1,"plugins":[{"digest":"` + digest("b") +
-		`","name":"docs","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.4.0"}`
+	one := `{"commit":"","files":[],"fingerprint":"t2:` + strings.Repeat("0", 64) + `","format":3,"package":"","plugins":[{"digest":"` + digest("b") +
+		`","name":"docs","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.4.0","written":[]}`
 	entry := func(p, c string) string { return `{"digest":"` + digest(c) + `","path":"` + p + `","plugin":"docs"}` }
-	two := strings.Replace(one, `"format":1`, `"format":2`, 1)
-	two = strings.TrimSuffix(two, "}") + `,"written":[` + entry(".claude/rules/a.md", "a") + "," + entry("AGENTS.md", "c") + "]}"
 	change := func(doc, old, new string) string { return strings.Replace(doc, old, new, 1) }
+	two := change(one, `"written":[]`, `"written":[`+entry(".claude/rules/a.md", "a")+","+entry("AGENTS.md", "c")+"]")
+	at := func(place string) string { return change(one, `"package":""`, `"package":"`+place+`"`) }
 	for name, c := range map[string]struct {
 		doc   string
 		taken bool
 	}{
-		"form 1":             {one, true},
-		"form 2":             {two, true},
-		"a list in form 1":   {change(two, `"format":2`, `"format":1`), false},
-		"an empty list in 1": {change(one, `"version":"1.4.0"`, `"version":"1.4.0","written":[]`), false},
-		"form 2 with none":   {change(one, `"format":1`, `"format":2`), false},
-		"form 2, list empty": {change(change(one, `"format":1`, `"format":2`), `"version":"1.4.0"`, `"version":"1.4.0","written":[]`), false},
+		"none written":       {one, true},
+		"two written":        {two, true},
+		"no list":            {change(one, `,"written":[]`, ""), false},
+		"a lower form":       {change(one, `"format":3`, `"format":2`), false},
+		"a higher form":      {change(one, `"format":3`, `"format":4`), false},
+		"no package member":  {change(one, `"package":"",`, ""), false},
+		"a package":          {at("node_modules/@house/rules"), true},
+		"a name like git's":  {at("vendor/.github"), true},
+		"a package above":    {at("a/../../x"), false},
+		"from the root":      {at("/x"), false},
+		"the project":        {at("."), false},
+		"an empty step":      {at("a//b"), false},
+		"a slash at the end": {at("a/"), false},
+		"a backslash":        {at(`a b\\c`), false},
+		"a control":          {at(`a b\u001b`), false},
+		"a later control":    {at(`a b\u0085`), false},
+		"of git":             {at("a/.GIT./b"), false},
+		"of gragas":          {at(".Gragas"), false},
+		"a drive":            {at("ab:/x"), false},
+		"a second stream":    {at("a/b:c"), false},
+		"up and a space":     {at("a/.. /x"), false},
+		"up and a dot":       {at("a/.../x"), false},
+		"a dot at the end":   {at("a/x."), false},
+		"a step and a space": {at("a /x"), false},
 		"an escaping path":   {change(two, ".claude/rules/a.md", "../a.md"), false},
 		"a short digest":     {change(two, digest("c"), "sha256:ab"), false},
 		// these the schema cannot say, so the reader alone refuses them

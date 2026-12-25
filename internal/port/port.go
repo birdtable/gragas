@@ -90,6 +90,15 @@ var ErrNoBase = errors.New("no one merge base")
 // cache holds no copy of the tag asked for: the release was never fetched.
 var ErrNotFetched = errors.New("the release has not been fetched")
 
+// ErrSourceForm is what an error of Medium's Release, Held and Versions
+// matches when the source is in no form this machine fetches a release from.
+var ErrSourceForm = errors.New("the source is in no form a release is fetched from")
+
+// ErrSourceUnread is what an error of Medium's Release, Held and Versions
+// matches when the source is a path that could not be looked at, so whether
+// it is a versions folder is not known.
+var ErrSourceUnread = errors.New("the source could not be read")
+
 // ErrNotOwner is what Writer.Replace's and Lock.Take's error matches when the
 // folder they write in by its path, the root or the state folder, is owned by
 // another account than the one this process runs as, root included: its
@@ -692,8 +701,10 @@ type Medium interface {
 	// reached, is an error and nothing already in the cache changes.
 	Release(ctx context.Context, from, version string) (model.Placed, error)
 	// Held answers what Release answered, an absolute folder and what the
-	// source says, for the version of from, reading the releases cache alone: it never reaches from and never writes. A version
-	// the cache holds no copy of is an error matching ErrNotFetched.
+	// source says, for the version of from, from the releases cache: it never reaches a URL and never writes. A from that is a
+	// path is looked at, and one that cannot be is an error matching
+	// ErrSourceUnread. A version the cache holds no copy of is an error matching
+	// ErrNotFetched.
 	Held(ctx context.Context, from, version string) (model.Placed, error)
 	// Withdrawn answers the file withdrawn.yaml of the source: at the tip of
 	// a git source's default branch, beside the versions of a folder. It is

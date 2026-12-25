@@ -21,11 +21,12 @@ func toolUnused(toolParts map[string][]string, tool string, parts []string) bool
 }
 
 // releasedTool is the manifest of the tool plugin the release ships at
-// plugins/<tool>/<version>/, nil for a harness plugin. One that is not of that
-// tool and version, that names another module than the one beside it, or that
-// the engine's judge refuses, refuses the release.
-func releasedTool(tree port.Tree, got release.Fetched, tool, version string) (*plugin.Tool, error) {
-	at := path.Join(folderPlugins, tool, version)
+// plugins/<name>/<version>/, nil for a harness plugin. A plugin of either kind
+// that is not of that name and version refuses the release, and so does a tool's
+// that is of another tool, that names another module than the one beside it, or
+// that the engine's judge refuses.
+func releasedTool(tree port.Tree, got release.Fetched, name, version string) (*plugin.Tool, error) {
+	at := path.Join(folderPlugins, name, version)
 	data, err := listedFile(tree, got, path.Join(at, pluginbundle.ManifestFile), "what it places cannot be read")
 	if err != nil {
 		return nil, err
@@ -33,15 +34,21 @@ func releasedTool(tree port.Tree, got release.Fetched, tool, version string) (*p
 	bad := func(why string) error {
 		return &release.Refused{Cause: release.PluginBad, Msg: "the plugin the release ships at " + at + " is refused: " + why}
 	}
-	m, err := pluginbundle.ReadManifest(tool+" "+version, data)
+	m, err := pluginbundle.ReadManifest(name+" "+version, data)
 	if err != nil {
 		return nil, bad(err.Error())
+	}
+	if h := m.Harness; h != nil && (h.Name != name || h.Version != version) {
+		return nil, bad("its manifest is of the harness plugin " + plugin.Shown(h.Name) + " " + plugin.Shown(h.Version))
 	}
 	if m.Tool == nil {
 		return nil, nil
 	}
-	if m.Tool.Tool != tool || m.Tool.Version != version {
+	if m.Tool.Tool != name || m.Tool.Version != version {
 		return nil, bad("its manifest is of " + plugin.Shown(m.Tool.Tool) + " " + plugin.Shown(m.Tool.Version))
+	}
+	if m.Tool.Name != name {
+		return nil, bad("its manifest gives the plugin the name " + plugin.Shown(m.Tool.Name) + ", and a release ships a plugin in the folder of its name")
 	}
 	if m.Tool.Wasm != digest.Prefix+listedDigest(got, path.Join(at, pluginbundle.ModuleFile)) {
 		return nil, bad("its manifest names another module than the one beside it")
@@ -62,7 +69,23 @@ func twoVersions(tool, one, other string) error {
 // of one tool's plugin is refused: the lines of one could be printed and the
 // other held.
 func releasedTools(tree port.Tree, got release.Fetched) (map[string]plugin.Tool, error) {
+	all, err := shippedPlugins(tree, got)
+	if err != nil {
+		return nil, err
+	}
 	out := map[string]plugin.Tool{}
+	for _, m := range all {
+		if had, two := out[m.Tool]; two {
+			return nil, twoVersions(m.Tool, had.Version, m.Version)
+		}
+		out[m.Tool] = m
+	}
+	return out, nil
+}
+
+// shippedPlugins is each tool's manifest the release ships, every version of it.
+func shippedPlugins(tree port.Tree, got release.Fetched) ([]plugin.Tool, error) {
+	var out []plugin.Tool
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -75,10 +98,7 @@ func releasedTools(tree port.Tree, got release.Fetched) (map[string]plugin.Tool,
 		if m == nil {
 			continue
 		}
-		if had, two := out[m.Tool]; two {
-			return nil, twoVersions(m.Tool, had.Version, m.Version)
-		}
-		out[m.Tool] = *m
+		out = append(out, *m)
 	}
 	return out, nil
 }

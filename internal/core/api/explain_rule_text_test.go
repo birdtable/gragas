@@ -94,7 +94,7 @@ func explainWorldOf(t *testing.T, edit func(release map[string]string), extra ..
 	if err != nil {
 		t.Fatal(err)
 	}
-	lock := model.LockRecord{Format: 1, Release: "example", Version: "0.9.0", Fingerprint: porttest.TreeSum(e.release), Files: []model.LockFile{}, Tools: []model.LockFile{}, Plugins: []model.LockPlugin{}}
+	lock := model.LockRecord{Release: "example", Version: "0.9.0", Fingerprint: porttest.TreeSum(e.release), Files: []model.LockFile{}, Tools: []model.LockFile{}, Plugins: []model.LockPlugin{}}
 	for _, p := range slices.Sorted(maps.Keys(e.release)) {
 		lock.Files = append(lock.Files, model.LockFile{Path: p, Digest: digest.Prefixed([]byte(e.release[p]))})
 	}

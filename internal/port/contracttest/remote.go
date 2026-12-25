@@ -44,6 +44,9 @@ type RemoteSetup struct {
 	Fetch   func(from, tag string) (model.Root, error)
 	Fetched func(from, tag string) (model.Root, error)
 	TagInfo func(from, tag string) (model.TagInfo, error)
+	// Versions lists the versions of From, as the storage medium's Versions
+	// does, and answers its error.
+	Versions func(from string) error
 	// Offline makes From unreachable, as a host that is down is, for every
 	// later call; what the releases cache holds stays.
 	Offline func()
@@ -76,6 +79,7 @@ func Remote(t *testing.T, build RemoteMaker) {
 	t.Run("a fetched tag is a root holding its files", func(t *testing.T) { remoteFetch(t, build(t)) })
 	t.Run("a fetch with no source, no tag or a tag not there is an error", func(t *testing.T) { remoteFetchRefuses(t, build(t)) })
 	t.Run("a tag is fetched only once Fetch has fetched it", func(t *testing.T) { remoteFetched(t, build(t)) })
+	t.Run("a source in no form this machine fetches from is port.ErrSourceForm", func(t *testing.T) { remoteSourceForm(t, build(t)) })
 	t.Run("a fetched tag answers its commit and message, annotated or not, and one not fetched is port.ErrNotFetched", func(t *testing.T) { remoteTagInfo(t, build(t)) })
 	t.Run("a fetched tree's sum is t2: and 64 hex digits, and a byte planted in the cached copy moves it", func(t *testing.T) { remoteSum(t, build(t)) })
 	t.Run("a discarded copy is fetched afresh, and a root outside the cache is refused", func(t *testing.T) { remoteDiscard(t, build(t)) })
@@ -129,6 +133,19 @@ func remoteFetched(t *testing.T, s RemoteSetup) {
 	}
 	if got, err := s.Fetched(s.From, "v9"); !errors.Is(err, port.ErrNotFetched) || got != "" {
 		t.Errorf("Fetched(v9), a tag never fetched, = %q, %v; want port.ErrNotFetched and no root", got, err)
+	}
+}
+
+func remoteSourceForm(t *testing.T, s RemoteSetup) {
+	t.Helper()
+	for _, from := range []string{"rules/book", "git.example:rules/book", "http://git.example/rules", "https://git.example"} {
+		_, fetch := s.Fetch(from, "v1")
+		_, fetched := s.Fetched(from, "v1")
+		for call, err := range map[string]error{"Fetch": fetch, "Fetched": fetched, "Versions": s.Versions(from)} {
+			if !errors.Is(err, port.ErrSourceForm) {
+				t.Errorf("%s from %q = %v; want port.ErrSourceForm", call, from, err)
+			}
+		}
 	}
 }
 

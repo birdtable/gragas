@@ -26,6 +26,10 @@ func (noPlugins) Open(_ context.Context, root string, ref model.PluginRef) (port
 	return nil, fmt.Errorf("open the plugin %s %s under %q: the names gate runs no plugin: %w", ref.Name, ref.Version, root, port.ErrUnavailable)
 }
 
+func (n noPlugins) OpenFrom(ctx context.Context, _ port.Bundles, root string, ref model.PluginRef) (port.Plugin, error) {
+	return n.Open(ctx, root, ref)
+}
+
 func (noPlugins) Try(_ context.Context, m plugin.Tool, _ []byte) (port.Trial, error) {
 	return nil, fmt.Errorf("try the plugin %s %s: the names gate runs no plugin: %w", m.Name, m.Version, port.ErrUnavailable)
 }

@@ -216,7 +216,7 @@ func TestInitWithoutAgentsWritesNoAgentFile(t *testing.T) {
 			t.Errorf("%s was written", p)
 		}
 	}
-	if lock := made.file(agentLockPath); lock == "" || strings.Contains(lock, `"written"`) {
+	if lock := made.file(agentLockPath); !strings.Contains(lock, `"written":[]`) {
 		t.Errorf("the lock lists files written, or is not there:\n%s", lock)
 	}
 }

@@ -57,14 +57,14 @@ type toolCounting struct {
 // read, and no call is made to it.
 func countingOf(ctx context.Context, plugins AuditPlugins, tool string, tested *model.Tested) toolCounting {
 	if plugins.Root == "" {
-		return toolCounting{why: noPluginFor([]string{tool}, "its baseline file cannot be counted").Error()}
+		return toolCounting{why: noPluginFor(tool, noCount, addedHere).Error()}
 	}
 	p, found, err := pluginOf(ctx, plugins.Plugins, plugins.Root, tool, tested)
 	switch {
 	case err != nil:
 		return toolCounting{why: err.Error()}
 	case !found:
-		return toolCounting{why: noPluginFor([]string{tool}, "its baseline file cannot be counted").Error()}
+		return toolCounting{why: plugins.none(ctx, tool, noCount).Error()}
 	}
 	how := p.Manifest().Baseline
 	if err := p.Close(); err != nil {

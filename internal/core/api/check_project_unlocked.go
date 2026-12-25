@@ -8,14 +8,17 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // lockedTools are the tools the pinned release holds a plugin for, by the
 // folders of its own list, plugins/<tool>/<version>/, which the pin's hash
 // holds; never by what is installed. A release folder holds each locked plugin
-// that writes a preset, so a locked plugin with none is not seen here. nil says it is not known: there is no pinned release,
-// or it lists no plugin at all.
-func lockedTools(got *pinnedRelease) map[string]bool {
+// that writes a preset, so a locked plugin with none is not seen here. A
+// harness's plugin is of no tool and says nothing of any, so it is passed over;
+// one whose manifest cannot be read counts as its folder's tool. nil says it is
+// not known: there is no pinned release, or it lists no tool's plugin at all.
+func lockedTools(tree port.Tree, got *pinnedRelease) map[string]bool {
 	if got == nil {
 		return nil
 	}
@@ -23,6 +26,9 @@ func lockedTools(got *pinnedRelease) map[string]bool {
 	for _, e := range got.held.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
+			continue
+		}
+		if m, err := releasedTool(tree, got.held, steps[1], steps[2]); err == nil && m == nil {
 			continue
 		}
 		if out == nil {

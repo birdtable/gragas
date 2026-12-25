@@ -50,7 +50,7 @@ func TestALocksRefusalSaysNoLogin(t *testing.T) {
 // is any text that is not empty.
 func TestAnotherRulebooksLockSaysNoLogin(t *testing.T) {
 	t.Parallel()
-	l := project.Loaded{PinPath: ".gragas/pin.yaml", Pin: model.Pin{Rulebook: "house", Version: "1.4.0"}}
+	l := project.Loaded{PinPath: ".gragas/pin.json", Pin: model.Pin{Rulebook: "house", Version: "1.4.0"}}
 	_, err := project.AtLock(context.Background(), nil, port.Readers{}, l, &model.LockRecord{Release: lockLogin, Version: "1.4.0"}, nil)
 	var pe *project.PinError
 	if !errors.As(err, &pe) || strings.Contains(pe.Error(), "bob:zq") {

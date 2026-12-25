@@ -1,4 +1,4 @@
-$ gragas plugin approve --from-lock --apply
+$ gragas plugin approve --from-lock --digest <rows> --apply
 --- exit 0
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>

@@ -27,6 +27,11 @@ type Plugins interface {
 	// matches context.Canceled or context.DeadlineExceeded and no sentinel
 	// here.
 	Open(ctx context.Context, root string, ref model.PluginRef) (Plugin, error)
+	// OpenFrom is Open with the bundle of ref read from the bundles from, once,
+	// and held to all that Open holds one to, this machine's approval included:
+	// a release a project is about to pin brings its plugins with it, before
+	// any lock of the project names them.
+	OpenFrom(ctx context.Context, from Bundles, root string, ref model.PluginRef) (Plugin, error)
 	// Try is the module wasm of a bundle under test, which no lock names,
 	// compiled and held to what a plugin's module is as Open holds it
 	// (gragas plugin test, C5), with m the manifest the caller read, or the

@@ -210,3 +210,22 @@ func TestPluginAddRefusals(t *testing.T) {
 		}
 	}
 }
+
+// TestPluginAddInAProjectIsRefusedByTheProgram: the built binary knows that the
+// folder it runs in is a project's, whose plugins are those of the folder it
+// pins, so an add ends refused with the way on and the project gets no plugins/
+// folder.
+//
+// Risk: the program reads the plugins of a project as a folder's own, and an add
+// there writes files that no command reads. Planted: a reader of bundles that
+// knows no pin.
+func TestPluginAddInAProjectIsRefusedByTheProgram(t *testing.T) {
+	t.Parallel()
+	dir := projectRepo(t, "lint")
+	out, _ := bundleFolder(t, "lint-a", "1.0.0", nil)
+	r := run(t, dir, ruleEnv(t), "plugin", "add", out, "--apply")
+	ends(t, "an add in a project", r, 5, "refused", "pins the rulebook in the folder book", "run the command in the rulebook's folder")
+	if _, err := os.Stat(filepath.Join(dir, "plugins")); !os.IsNotExist(err) {
+		t.Errorf("a refused add left a plugins/ folder in the project: %v", err)
+	}
+}

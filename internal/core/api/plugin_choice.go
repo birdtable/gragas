@@ -159,6 +159,9 @@ func openChosen(ctx context.Context, plugins port.Plugins, root model.Root, refs
 	case err == nil:
 		return pl, nil
 	case errors.Is(err, port.ErrNotApproved):
+		if un, ok := errors.AsType[*UnapprovedLock](err); ok {
+			return nil, un
+		}
 		return nil, &UnapprovedPlugin{Ref: ref, Err: err}
 	case ctx.Err() == nil && len(versionsOf(refs, ref.Name)) > 1:
 		return nil, newestNotOpened(ref, err)

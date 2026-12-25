@@ -156,40 +156,30 @@ func (k kitSession) HoldsRulebook(context.Context) (bool, error) {
 // HoldsPin is whether a project's pin lies in the working folder or above it,
 // up to the repository's root: a pin above the folder that holds .git is
 // another project's, and is not looked for. A working folder with no .git
-// above it looks up to the top. A pin left in YAML counts, so the project's
-// commands refuse it by name instead of taking the folder for no project.
+// above it looks up to the top.
 func (k kitSession) HoldsPin(context.Context) (bool, error) {
 	tree := k.s.p.World.Tree
 	here, err := tree.Open("")
 	if err != nil {
 		return false, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	for _, name := range []string{pinPath, oldPinPath} {
-		pin, err := tree.Locate(string(here), name)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		} else if err != nil {
-			return false, fmt.Errorf("locate pin: %w", err)
-		}
-		top, err := tree.Locate(string(here), ".git")
-		if errors.Is(err, fs.ErrNotExist) {
-			return true, nil
-		} else if err != nil {
-			return false, fmt.Errorf("locate .git: %w", err)
-		}
-		if pin == top || strings.HasPrefix(string(pin), string(top)+"/") {
-			return true, nil
-		}
+	pin, err := tree.Locate(string(here), pinPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, fmt.Errorf("locate pin: %w", err)
 	}
-	return false, nil
+	top, err := tree.Locate(string(here), ".git")
+	if errors.Is(err, fs.ErrNotExist) {
+		return true, nil
+	} else if err != nil {
+		return false, fmt.Errorf("locate .git: %w", err)
+	}
+	return pin == top || strings.HasPrefix(string(pin), string(top)+"/"), nil
 }
 
-// pinPath is the project's pin, relative to the folder that holds .gragas/, and
-// oldPinPath the pin gragas 0.1 wrote there.
-const (
-	pinPath    = ".gragas/pin.json"
-	oldPinPath = ".gragas/pin.yaml"
-)
+// pinPath is the project's pin, relative to the folder that holds .gragas/.
+const pinPath = ".gragas/pin.json"
 
 // CheckProject is check below a pin: the project is found from the working
 // folder, and held to the rulebook its pin names (coreapi.CheckProject). A pin
@@ -368,7 +358,7 @@ func (s *session) auditPlugins(dir string) coreapi.AuditPlugins {
 		return coreapi.AuditPlugins{}
 	}
 	history := func() (port.History, error) { return s.p.History("check") }
-	return coreapi.AuditPlugins{OpenHistory: history, Plugins: w.Plugins, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String(), Reads: s.reads()}
+	return coreapi.AuditPlugins{OpenHistory: history, Plugins: w.Plugins, Bundles: w.Bundles, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String(), Reads: s.reads()}
 }
 
 // reads is how one command's reads wait their turn on its root, telling the
@@ -523,13 +513,19 @@ func (k kitSession) PluginApprove(ctx context.Context, ref string, d model.Diges
 		}
 	}
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.PluginApproval, error) {
-		if w, ok := p.Trust.(interface{ OnWaiting(func()) }); ok {
-			w.OnWaiting(func() {
-				k.s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
-			})
-		}
+		k.s.sayWaiting(p.Trust)
 		return coreapi.PluginApprove(ctx, p, r, ref, d)
 	})
+}
+
+// sayWaiting has the run say that it waits where another holds the lock of the
+// state folder t records in.
+func (s *session) sayWaiting(t port.Trust) {
+	if w, ok := t.(interface{ OnWaiting(func()) }); ok {
+		w.OnWaiting(func() {
+			s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
+		})
+	}
 }
 
 // PluginLockApprovals says what approving every locked plugin covers.
@@ -539,19 +535,15 @@ func (k kitSession) PluginLockApprovals(ctx context.Context) ([]model.PluginAppr
 
 // PluginLockApprove records the approval of every locked plugin, or of none. It
 // waits for the state folder's lock as PluginApprove does.
-func (k kitSession) PluginLockApprove(ctx context.Context) ([]model.PluginApproval, error) {
+func (k kitSession) PluginLockApprove(ctx context.Context, d model.Digest) ([]model.PluginApproval, error) {
 	if k.s.json {
 		if err := k.lockUnshown(ctx); err != nil {
 			return nil, err
 		}
 	}
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) ([]model.PluginApproval, error) {
-		if w, ok := p.Trust.(interface{ OnWaiting(func()) }); ok {
-			w.OnWaiting(func() {
-				k.s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
-			})
-		}
-		return coreapi.PluginLockApprove(ctx, p, r)
+		k.s.sayWaiting(p.Trust)
+		return coreapi.PluginLockApprove(ctx, p, r, d)
 	})
 }
 

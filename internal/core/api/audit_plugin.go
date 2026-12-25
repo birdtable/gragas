@@ -24,7 +24,10 @@ import (
 // its place). Each plugin read is a read run in the file journal, begun and
 // then ended, the same run the import's read has.
 type AuditPlugins struct {
-	Plugins     port.Plugins
+	Plugins port.Plugins
+	// Bundles is asked, where no plugin of a tool is found, how the folder comes
+	// by one; with none, a plugin is added to the folder itself.
+	Bundles     port.Bundles
 	Steps       port.Steps
 	Sandbox     port.Sandbox
 	FileJournal port.FileJournal
@@ -54,7 +57,7 @@ type AuditPlugins struct {
 func (a AuditPlugins) entries(tested *model.Tested, sources []audit.Source) audit.Entries {
 	if a.Root == "" {
 		return func(tool string) (audit.EntriesCall, string, string) {
-			return nil, "", noPlugin(tool).Error()
+			return nil, "", noPluginFor(tool, noConfigRead, addedHere).Error()
 		}
 	}
 	return func(tool string) (audit.EntriesCall, string, string) {
@@ -65,11 +68,21 @@ func (a AuditPlugins) entries(tested *model.Tested, sources []audit.Source) audi
 				return plugin.EntriesResponse{}, err
 			}
 			if !found {
-				return plugin.EntriesResponse{}, noPlugin(tool)
+				return plugin.EntriesResponse{}, a.none(ctx, tool, noConfigRead)
 			}
 			return a.read(ctx, p, tool, project, in)
 		}, "", ""
 	}
+}
+
+// none is the error of a run that finds no plugin of tool under the root, so
+// that it cannot do what cannot says.
+func (a AuditPlugins) none(ctx context.Context, tool, cannot string) error {
+	way, err := pluginWayAt(ctx, a.Bundles, a.Root)
+	if err != nil {
+		return fmt.Errorf("where the plugins of %s come from: %w", a.Root, err)
+	}
+	return noPluginFor(tool, cannot, way)
 }
 
 // configTarget is the target a tool's config is read at where the caller names

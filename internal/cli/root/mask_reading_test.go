@@ -74,8 +74,7 @@ func TestAnUpgradeThatMeetsAPluginNotApprovedSaysNoListedName(t *testing.T) {
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}
-	nextRelease(t, j)
-	seedPlugin(j, harnessManifest([]byte("changed")), []byte("changed"))
+	nextReleaseWith(t, j, []byte("changed"))
 	stdout, stderr, shown := len(j.sc.output()), len(j.sc.diag.Said), len(sayOf(j))
 	names := filepath.Join(t.TempDir(), "names")
 	j.sc.out.SeedOutside(names, "^helper$\n")
@@ -138,14 +137,15 @@ func treeOf(t *testing.T, j *journalProcess) map[string]string {
 	return out
 }
 
-// init that stops on a tool's plugin nobody approved, over the project's own
-// settings for that tool, gives no line that holds a listed name.
+// init over a tool's plugin nobody approved, and the project's own settings for
+// that tool, says a listed name masked. The line it ends on approves the plugins
+// of the release, by its source and its hash, so it holds no name and is whole.
 func TestInitOverAToolsPluginNotApprovedSaysNoListedName(t *testing.T) {
 	t.Parallel()
 	const tool, at = "zorbquux", "plugins/zorbquux/1.0.0/"
 	mod := "\x00asm\x01\x00\x00\x00" + tool
-	for _, args := range [][]string{nil, {"--apply"}} {
-		j, _ := releasedInit(t, map[string]string{
+	for want, args := range map[int][]string{exit.Declined: nil, exit.NotReady: {"--apply"}} {
+		j, hash := releasedInit(t, map[string]string{
 			"presets/" + tool + "/standin.conf": "lines\n",
 			at + "plugin.wasm":                  mod,
 			at + "plugin.json": `{"contract":3,"needs":[],"kind":"tool","name":"` + tool + `","version":"1.0.0","tool":"` + tool + `","tool_versions":">=1.0.0 <2.0.0",` +
@@ -162,8 +162,9 @@ func TestInitOverAToolsPluginNotApprovedSaysNoListedName(t *testing.T) {
 		j.p.Config.NamesFile = names
 		code := j.run()
 		all := fmt.Sprintf("closing %q\n%s", j.sc.closing(), j.told()+sayOf(j))
-		if code != exit.NotReady || !strings.Contains(all, "gragas init --help") || !strings.Contains(all, "<name>") || strings.Contains(all, tool) {
-			t.Errorf("%v: exit %d:\n%s", args, code, all)
+		line := "gragas plugin approve --from " + lineFrom + " --version 1.0.0 --content-hash " + hash
+		if code != want || !strings.Contains(all, line) || !strings.Contains(all, "<name>") || strings.Contains(all, tool) {
+			t.Errorf("%v: exit %d, want %d:\n%s", args, code, want, all)
 		}
 	}
 }

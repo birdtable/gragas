@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas plugin approve --from <source> --version <version> --content-hash <hash>` shows what every plugin of a release may do, before a project pins that release, and ends on the line that approves them all by one digest. The release is read from the releases cache, held to the hash given, and never fetched. It records approvals alone."
+time: 2026-12-24T00:58:00.000000000Z

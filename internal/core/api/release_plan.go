@@ -199,6 +199,8 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	if plan.Files, plan.Inputs, err = folderFiles(ctx, p, plan, f); err != nil {
 		return ReleasePlan{}, err
 	}
+	plan.said = append(plan.said, byWords(harnessesTold(plan.Files))...)
+	plan.Told = eachSaid(plan.said, asIs)
 	if plan.Names, err = holdsNoName(rep, plan.Files); err != nil {
 		return ReleasePlan{}, err
 	}

@@ -24,6 +24,7 @@ const (
 	UpgradeWritten = "What is written where"
 	UpgradeRekeyed = "Re-keyed or orphaned"
 	UpgradePlaced  = "Files the release places"
+	UpgradeInstall = "What to install"
 	UpgradeCode    = "Checker-code changes"
 )
 
@@ -62,6 +63,9 @@ type UpgradeInput struct {
 	Placed Placing
 	// Files are the project's files the yes writes, beside the pin's.
 	Files UpgradeFiles
+	// Install are the lines on the linters' packages the move changes: each
+	// install line and under it what differs, none where nothing does.
+	Install []string
 	// Own are the changes that write the files gragas keeps for git in its
 	// folder, none when both are there.
 	Own []model.Change
@@ -170,6 +174,13 @@ func (in UpgradeInput) sections(moves []WaiverMove, say func(string) string) []m
 	}
 	if lines := codeChanges(in.OldCode, in.NewCode, say); len(lines) > 0 {
 		out = append(out, model.Section{Title: UpgradeCode, Lines: lines})
+	}
+	if len(in.Install) > 0 {
+		lines := make([]string, len(in.Install))
+		for i, l := range in.Install {
+			lines[i] = say(l)
+		}
+		out = append(out, model.Section{Title: UpgradeInstall, Lines: lines})
 	}
 	return out
 }

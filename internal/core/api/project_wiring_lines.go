@@ -33,12 +33,11 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 			return nil, fmt.Errorf("the install line of %s: %w", tool, err)
 		}
 		note := installPlace(tool, m.Programs)
-		if slices.Contains(w.InstallRaises, modelplugin.InstallRaiseGo) {
-			note += ". It also raises the go line of your project"
+		if raises := installRaises(w); raises != "" {
+			note += ". " + raises
 		}
-		// npm's waiver of its peer check, given with one install, sets nothing in the project
 		if waivesPeers(w.Install, ask, packageManagerBelow(files.repo, files.above)) {
-			note += ". Every later npm install in this project needs --legacy-peer-deps too, npm ci in CI as well"
+			note += ". " + peersWaived
 		}
 		before, err := moduleFirst(tool, w.Install, ask.Line, files)
 		if err != nil {
@@ -50,7 +49,7 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 		line.Place, line.Where = model.WiringPlace{How: model.WiringAsCommand}, note
 		out = append(out, line)
 	}
-	command, err := runLine(tool, w)
+	command, _, err := filledRunLine(tool, m, runWords{Package: ask.Package, Table: ask.Table})
 	if err != nil {
 		return nil, err
 	}
@@ -59,6 +58,19 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 		out = append(out, atPlace(run, model.WiringPlace{How: model.WiringAsCommand}, "to run "+tool+" yourself"))
 	}
 	return out, nil
+}
+
+// peersWaived is what is said of an install line that keeps npm's waiver of its
+// peer check (waivesPeers): given with one install, it sets nothing in the project.
+const peersWaived = "Every later npm install in this project needs --legacy-peer-deps too, npm ci in CI as well"
+
+// installRaises is what is said of an install line of w that raises the
+// project's go line, "" for any other.
+func installRaises(w *modelplugin.Wiring) string {
+	if !slices.Contains(w.InstallRaises, modelplugin.InstallRaiseGo) {
+		return ""
+	}
+	return "It also raises the go line of your project"
 }
 
 // runLine is the tool's own command as its plugin gives it, "" where it gives none. It is printed as written: it may
@@ -86,6 +98,14 @@ func oneTool(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired,
 		return err
 	}
 	var line model.WiringLine
+	if takesTable(m) {
+		// a line that cannot be filled says why in place of why it has no hook
+		_, unfilled, err := filledRunLine(tool, m, runWords{Package: ask.Package, Table: ask.Table})
+		if err != nil {
+			return err
+		}
+		why = firstSaid(unfilled, why)
+	}
 	if why == "" {
 		line, why = hookLine(tool, command, ask.Hooks[tool], files)
 	}

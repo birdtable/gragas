@@ -96,7 +96,7 @@ func newProveWorldAt(t *testing.T, tool, version, rules string, more map[string]
 		}
 		return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: tool, Argv: in.Fixtures}}}}, nil
 	}
-	ref := model.PluginRef{Name: "standin-" + tool, Version: version}
+	ref := model.PluginRef{Name: tool, Version: version}
 	w.PluginsOf().Install(string(root), ref, p)
 	w.SeedBundles(string(root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle}})
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "2.5.0"})

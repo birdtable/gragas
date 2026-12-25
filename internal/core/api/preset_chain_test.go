@@ -48,7 +48,7 @@ func TestAReleaseHoldsThePresetItsCheckJudged(t *testing.T) {
 		judgedBound("go.errors.2", "active", relatedTo1, judgedKey("source", "warning", "")))
 	w, root, _ := judgedWorld(t, rules, judgedDecision("go.errors.2"), plugin.TargetSource, plugin.TargetConfig)
 	w.SeedAssets(map[string]string{"release/actions.json": actionsTable(t)})
-	w.SeedBundles(string(root), map[model.PluginRef]model.PluginBundle{{Name: "standin", Version: "1.0.0"}: {Locked: proveBundle, Read: proveBundle}})
+	w.SeedBundles(string(root), map[model.PluginRef]model.PluginBundle{{Name: "lint-a", Version: "1.0.0"}: {Locked: proveBundle, Read: proveBundle}})
 	applyPresets(t, w, root)
 	b, err := coreapi.AssembleBundle(t.Context(), w.Ports(), coreapi.BundleAsk{
 		Root: root, Engine: "0.1.0", Release: model.BundleRelease{Version: "1.0.0", Date: "2026-12-06"}, Released: true,

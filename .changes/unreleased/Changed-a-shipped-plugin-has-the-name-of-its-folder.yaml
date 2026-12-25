@@ -1,0 +1,3 @@
+kind: Changed
+body: "A release ships each plugin in the folder of its name. `gragas release` refuses a plugin whose name is not its tool's, and a project refuses a release that ships a plugin of another name, or a harness plugin of another version, than its folder. A folder that holds both `rulebook.json` and the pin of a release is refused where its plugins are asked for: nothing says which plugins are meant. Consumer action: give a plugin of your rulebook its tool's name before the next release, and move a rulebook out of a folder that pins a release."
+time: 2026-12-24T02:15:00.000000000Z

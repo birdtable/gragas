@@ -30,6 +30,8 @@ const contentHashFlag = "--content-hash"
 // project l, whose lock is not nil, the lock's file, and what the run was
 // asked.
 type upgradeRead struct {
+	// line makes the command lines of the plan, nil for none.
+	line     LineMaker
 	p        port.Ports
 	l        project.Loaded
 	lock     *model.LockRecord
@@ -136,11 +138,15 @@ func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string) (pinn
 	if _, newer := errors.AsType[*contract.NotReady](err); newer {
 		return pinnedRelease{}, notReadyUpgrade(advise("install a gragas that reads this release "+againLine), "%s: %s", what, why)
 	}
-	return pinnedRelease{}, notReadyUpgrade(advise(r.reach()), "%s could not be read: %s", what, why)
-}
-
-func (r upgradeRead) reach() string {
-	return "make " + release.Shown(r.said.say(r.l.Pin.Source)) + " readable from here " + againLine
+	next := r.reach()
+	if errors.Is(err, port.ErrSourceForm) {
+		next = r.correctSource()
+	} else if tablesRefused(err) {
+		next = r.maintainer("to mend release " + pin.version)
+	} else if _, held := errors.AsType[*release.CacheError](err); held {
+		next = cacheReach
+	}
+	return pinnedRelease{}, notReadyUpgrade(advise(next), "%s could not be read: %s", what, why)
 }
 
 // unlisted is the pin's source whose versions could not be listed, as err says.
@@ -149,6 +155,9 @@ func (r upgradeRead) reach() string {
 // that is a clone.
 func (r upgradeRead) unlisted(err error) error {
 	const what = "the releases of %s could not be listed: %v"
+	if errors.Is(err, port.ErrSourceForm) {
+		return notReadyUpgrade(advise(r.correctSource()), what, r.l.Pin.Rulebook, err)
+	}
 	if why := UnlistedSSH(r.l.Pin.Source); why != "" {
 		mend := ListingMend(err)
 		if mend == "" {
@@ -158,11 +167,6 @@ func (r upgradeRead) unlisted(err error) error {
 			what+"; %s", r.l.Pin.Rulebook, err, why)
 	}
 	return notReadyUpgrade(advise(r.reach()), what, r.l.Pin.Rulebook, err)
-}
-
-// maintainer is the way out of a fault only the rulebook's maintainer mends.
-func (r upgradeRead) maintainer(what string) string {
-	return "ask the maintainer of " + r.l.Pin.Rulebook + " " + what
 }
 
 // holdHint is the way out of a release that is not the one a record holds.

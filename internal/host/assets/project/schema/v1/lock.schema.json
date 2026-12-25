@@ -5,13 +5,14 @@
   "description": "One canonical line (RFC 8785). The lock names every field it holds, and a member it does not name is refused. Each list is in byte order of its path or name, and empty as [].",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "release", "version", "commit", "fingerprint", "files", "tools", "plugins"],
+  "required": ["format", "release", "version", "commit", "fingerprint", "files", "tools", "plugins", "package", "written"],
   "properties": {
-    "format": {"enum": [1, 2], "description": "The number of the lock's form: 2 is form 1 and the files written, which a lock lists only while it has one."},
+    "format": {"const": 3, "description": "The number of the lock's form. gragas reads this one alone."},
     "release": {"type": "string", "minLength": 1, "description": "The rulebook's short name."},
     "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$", "description": "The release, a semantic version written whole with no v."},
     "commit": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})?$", "description": "The commit the release's tag names, empty for a release read from a folder."},
     "fingerprint": {"type": "string", "minLength": 1, "description": "The release's fingerprint, the sum of its tree."},
+    "package": {"type": "string", "not": {"pattern": "(^|/)\\.([gG][iI][tT]|[gG][rR][aA][gG][aA][sS])(/|$)|[. ](/|$)|^/|//|/$|\\\\|:|[\\x00-\\x1f\\x7f-\\x9f]"}, "description": "The place of the installed package that holds the release, a slash path below the project's root, empty when none is named. Its files are held to fingerprint."},
     "files": {"type": "array", "description": "The digest of each rule file of the release.", "items": {"$ref": "#/$defs/file"}},
     "tools": {"type": "array", "description": "The tool files installed for the release, each with its digest.", "items": {"$ref": "#/$defs/file"}},
     "plugins": {
@@ -30,8 +31,7 @@
     },
     "written": {
       "type": "array",
-      "minItems": 1,
-      "description": "The files gragas wrote into the project through a plugin, in a lock of form 2.",
+      "description": "The files gragas wrote into the project through a plugin.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -44,9 +44,6 @@
       }
     }
   },
-  "if": {"properties": {"format": {"const": 2}}},
-  "then": {"required": ["written"]},
-  "else": {"properties": {"written": false}},
   "$defs": {
     "digest": {"type": "string", "pattern": "^sha256:[0-9a-f]{64}$"},
     "file": {

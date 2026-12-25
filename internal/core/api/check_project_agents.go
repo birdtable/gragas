@@ -58,8 +58,9 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 		named[w.Path] = true
 	}
 	src := agentSource{root: root, start: start, lock: *held, names: ask.Files, namesFile: ask.NamesFile, pairs: lockPairs(p, l)}
+	from := harnessesFrom{bundles: p.Bundles, line: ask.Line}
 	for _, name := range lockedIn(*held) {
-		h, err := harnessAt(ctx, p, root, name, ask.Line)
+		h, err := harnessAt(ctx, p.Trust, from, root, name)
 		if err != nil {
 			unchecked(err)
 			continue

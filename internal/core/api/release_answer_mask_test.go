@@ -33,7 +33,7 @@ func namedRelease(t *testing.T) (*porttest.World, coreapi.ReleasePlan) {
 	p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
 		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "a\n"}}, Notes: []string{"see \u202e" + madeUpName}}, nil
 	}
-	ref := model.PluginRef{Name: "standin", Version: "1.0.0"}
+	ref := model.PluginRef{Name: "golangci-lint", Version: "1.0.0"}
 	w.PluginsOf().Install(string(ask.Root), ref, p)
 	w.SeedBundles(string(ask.Root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})
 	return w, plannedOf(t, w, ask)

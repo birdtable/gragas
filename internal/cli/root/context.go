@@ -38,7 +38,7 @@ func rulebookMarks() []string {
 func rulebookFiles() []string {
 	return []string{"rulebook.json", "rulebook.jsonl", "rulebook.yaml"}
 }
-func projectMarks() []string { return []string{pinPath, oldPinPath} }
+func projectMarks() []string { return []string{pinPath} }
 
 // placeOf reads the working folder through the Tree port. A folder that cannot
 // be opened or read is neither: the menu then leads with init.

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/filestest"
+	testenv "github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -136,5 +137,41 @@ func TestSumIsTheTreesumDigestWithTheGitFolderLeftOut(t *testing.T) {
 	write(t, dir, map[string]string{".git/HEAD": "ref: refs/heads/main\n", "bundle.json": "{}\n", "rules/a.yaml": "a\n"})
 	if got, err := g.Sum(t.Context(), model.Root(dir)); err != nil || got != want {
 		t.Errorf("Sum(%s) with a .git folder = %q, %v; want %q, the .git folder left out", dir, got, err, want)
+	}
+}
+
+// TestAFolderSourceThatCannotBeLookedAtIsMarkedSo: a versions folder that was
+// fetched and can no longer be looked at, itself or what is in it, is an error
+// matching port.ErrSourceUnread, from the read of the cache too. Planted
+// failure: either error of the look left unmarked.
+func TestAFolderSourceThatCannotBeLookedAtIsMarkedSo(t *testing.T) {
+	t.Parallel()
+	if !testenv.KeepsModes(t) {
+		return
+	}
+	for name, closed := range map[string]func(dir string) string{
+		"the folder":           func(dir string) string { return dir },
+		"the folder around it": filepath.Dir,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			g := newRemote(t, map[string]string{"a": "a"}).adapter(t)
+			dir := versions(t, map[string]string{"a": "a"})
+			if _, err := g.Fetch(t.Context(), dir, "v1.2.3"); err != nil {
+				t.Fatalf("Fetch: %v", err)
+			}
+			shut := closed(dir)
+			if err := os.Chmod(shut, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := os.Chmod(shut, 0o700); err != nil {
+					t.Error(err)
+				}
+			})
+			if _, err := g.Fetched(t.Context(), dir, "v1.2.3"); !errors.Is(err, port.ErrSourceUnread) || !errors.Is(err, fs.ErrPermission) {
+				t.Errorf("Fetched = %v; want port.ErrSourceUnread and fs.ErrPermission", err)
+			}
+		})
 	}
 }

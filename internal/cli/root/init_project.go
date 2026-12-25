@@ -25,15 +25,11 @@ import (
 
 const initProject = "gragas init --kind project"
 
-// alreadyPinned ends an init in a folder whose pin is not init's to change. A
-// pin left in YAML ends it as it ends check: with the way to set the project
-// up again. It says how many places are open, which status lists.
+// alreadyPinned ends an init in a folder whose pin is not init's to change. It
+// says how many places are open, which status lists.
 func (s *session) alreadyPinned(ctx context.Context) int {
 	what := "already pinned: this folder follows a rulebook; --agents and --no-agents opt a harness in or out"
 	if here, err := s.p.World.Tree.Open(""); err == nil {
-		if old := coreapi.OldPin(s.p.World, s.p.Config.NamesFile, string(here)); old != nil {
-			return s.end(ending{word: model.NotReady, what: coreapi.Reason(old), next: cmp.Or(coreapi.OldPinNext(old, "gragas check", s.line), "gragas status")})
-		}
 		if open := coreapi.OpenPlaces(ctx, s.p.World, string(here), pinPath, kitSession{s}.projectAsk(string(here))); open > 0 {
 			what += "; places not named: " + strconv.Itoa(open) + ", listed by gragas status"
 		}
@@ -296,7 +292,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if form.Wiring, behind, err = s.projectWiring(ctx, world, form, root, f.tools); err != nil {
 		return s.wiringEnded(cmd, err)
 	}
-	change, err := coreapi.InitProject(world, root, form, coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}, run, s.build.Version)
+	change, err := coreapi.InitProject(world, root, form, coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath(), Line: s.line}, run, s.build.Version)
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}

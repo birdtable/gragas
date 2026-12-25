@@ -192,7 +192,11 @@ func linkLines(old, now modelplugin.Tool, say func(string) string) []string {
 		lines = append(lines, "the install words changed: "+orNone(strings.Join(saidIsInstall, " "))+" (was "+orNone(strings.Join(saidWasInstall, " "))+")")
 	}
 	if runShown(old) != runShown(now) {
-		lines = append(lines, "the hook line changed: "+orNone(runShown(saidNow))+" (was "+orNone(runShown(saidOld))+")")
+		title := "the hook line"
+		if takesTable(now) {
+			title = "the line of a CI job"
+		}
+		lines = append(lines, title+" changed: "+orNone(runShown(saidNow))+" (was "+orNone(runShown(saidOld))+")")
 	}
 	if runAllShown(old) != runAllShown(now) {
 		lines = append(lines, "the CI line changed: "+orNone(runAllShown(saidNow))+" (was "+orNone(runAllShown(saidOld))+")")

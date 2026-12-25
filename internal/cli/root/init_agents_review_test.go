@@ -70,6 +70,7 @@ func TestAReviewerHasItsReviewFileAndKeepsItCurrent(t *testing.T) {
 	next := map[string]string{
 		rulebookFile: releaseFile(strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t))),
 		storedAt:     storedRule, "history.jsonl": "",
+		"plugins/helper/1.0.0/plugin.json": string(reviewerManifest([]byte("harness module"))), "plugins/helper/1.0.0/plugin.wasm": "harness module",
 	}
 	maps.Copy(next, reviewPairFiles("package better\n"))
 	w.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", next)

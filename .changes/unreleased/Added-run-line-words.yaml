@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  A plugin's `run_line` may hold `{build}` and `{table}`: the package of the release, and the digest of its `checkers.jsonl`. `gragas init`, `gragas check` and the plan of `gragas upgrade` fill them for the CI job's line, which gets no hook.
+time: 2026-12-25T00:30:00Z

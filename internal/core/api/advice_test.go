@@ -62,7 +62,7 @@ func sourceIn(t *testing.T, dir string) hints {
 	return h
 }
 
-// constants keeps what each constant of g that is one literal says.
+// constants keeps what each constant of g begins with, where that is a literal.
 func (h hints) constants(g *ast.GenDecl) {
 	for _, spec := range g.Specs {
 		v, is := spec.(*ast.ValueSpec)
@@ -70,7 +70,11 @@ func (h hints) constants(g *ast.GenDecl) {
 			continue
 		}
 		for i, n := range v.Names {
-			if lit, is := v.Values[i].(*ast.BasicLit); is && lit.Kind == token.STRING {
+			first := v.Values[i]
+			for sum, is := first.(*ast.BinaryExpr); is; sum, is = first.(*ast.BinaryExpr) {
+				first = sum.X
+			}
+			if lit, is := first.(*ast.BasicLit); is && lit.Kind == token.STRING {
 				if s, err := strconv.Unquote(lit.Value); err == nil {
 					h.says[n.Name] = s
 				}

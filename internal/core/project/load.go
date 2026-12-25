@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -221,7 +220,7 @@ func readPin(tree port.Tree, start, pinFile string, r pinReader) (model.Root, st
 	if err != nil {
 		return "", "", "", model.Pin{}, r, err
 	}
-	pinPath, folder, err := findPin(tree, r.names, root, here, pinFile)
+	pinPath, folder, err := findPin(tree, root, here, pinFile)
 	if err != nil {
 		return "", "", "", model.Pin{}, r, err
 	}
@@ -253,21 +252,13 @@ func place(tree port.Tree, root model.Root, start string) (string, error) {
 
 // findPin looks for pinFile in here and each folder above it up to the
 // root, nearest first, and answers the pin's path and the folder that holds
-// it. Only a pin that is not there is passed over, and a folder that holds
-// the pin as YAML, the form before JSON, in its place is refused by that
-// file's name (oldPin): gragas follows no YAML pin.
-func findPin(tree port.Tree, names port.FileNames, root model.Root, here, pinFile string) (pinPath, folder string, err error) {
-	// The YAML pin's name is pinFile's with .yaml for its extension.
-	yamlPin := strings.TrimSuffix(pinFile, path.Ext(pinFile)) + ".yaml"
+// it. Only a pin that is not there is passed over.
+func findPin(tree port.Tree, root model.Root, here, pinFile string) (pinPath, folder string, err error) {
 	for dir := here; ; dir = up(dir) {
 		p := path.Join(dir, pinFile)
 		e, err := tree.Stat(root, p)
 		switch {
 		case errors.Is(err, fs.ErrNotExist):
-			old := path.Join(dir, yamlPin)
-			if _, err := tree.Stat(root, old); err == nil {
-				return "", "", oldPin(tree, names, root, old, dir)
-			}
 		case err != nil:
 			return "", "", &PinError{finding(p, 0, "cannot be read: %v", err)}
 		case e.Dir:

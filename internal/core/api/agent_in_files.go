@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/model"
+	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -74,6 +75,9 @@ func agentsFrom(ctx context.Context, p port.Ports, src agentSource) (out agentFi
 		if err := plainPaths(p.Tree, root, fresh, out.written, h.entry.Name); err != nil {
 			return out, err
 		}
+		if err := plainHook(p.Tree, root, h.spec.Hook); err != nil {
+			return out, err
+		}
 		plan, err := PlanAgentRefresh(p.Tree, root, h.entry.Name, h.spec, out.written, fresh)
 		if err != nil {
 			return out, err
@@ -112,6 +116,20 @@ func plainPaths(tree port.Tree, root model.Root, fresh []model.AgentFile, writte
 		if why != "" {
 			return &apply.RefusedError{Reason: at + " " + why}
 		}
+	}
+	return nil
+}
+
+// plainHook refuses a hook whose file is a link or lies below one: the lines a
+// person is told to add would land where the link leads. gragas writes nothing
+// there, so what else is at the path, or that nothing is, stops no plan, and no
+// byte of it is kept.
+func plainHook(tree port.Tree, root model.Root, hook *modelplugin.Hook) error {
+	if hook == nil {
+		return nil
+	}
+	if _, err := tree.ReadWithin(root, hook.File, 0, port.AnyName); errors.Is(err, port.ErrOutside) {
+		return &apply.RefusedError{Reason: modelplugin.Shown(hook.File) + " is a link, or lies below one, and the before-edit hook is added to no file behind a link"}
 	}
 	return nil
 }

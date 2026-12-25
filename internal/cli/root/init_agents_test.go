@@ -27,7 +27,7 @@ func optedIn(t *testing.T, args ...string) *journalProcess {
 	written := func(p, text string) string {
 		return `{"digest":"` + sum(text) + `","path":"` + p + `","plugin":"helper"}`
 	}
-	lock := `{"commit":"","files":[],"fingerprint":"` + hash + `","format":2,"plugins":[{"digest":"` + sum("bundle") +
+	lock := `{"commit":"","files":[],"fingerprint":"` + hash + `","format":3,"package":"","plugins":[{"digest":"` + sum("bundle") +
 		`","name":"helper","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.0.0","written":[` +
 		strings.Join([]string{
 			written(".helper/RULES.md", "index\n"), written(".helper/dir.md", "a folder\n"),

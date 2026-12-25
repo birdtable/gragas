@@ -96,7 +96,7 @@ func TestHoldsPinStopsAtTheRepositoryRoot(t *testing.T) {
 		{"a pin in the repository's root", "/w/repo/sub", map[string]map[string]string{"/w/repo": {pinFile: pinBody, ".git": gitFile}, "/w/repo/sub": {"a.txt": "a\n"}}, true},
 		{"a pin in the folder", "/w/repo/sub", map[string]map[string]string{"/w/repo": {".git": gitFile}, "/w/repo/sub": {pinFile: pinBody}}, true},
 		{"a pin and no .git above", "/w/sub", map[string]map[string]string{"/w": {pinFile: pinBody}, "/w/sub": {"a.txt": "a\n"}}, true},
-		{"a pin left in YAML", "/w/repo/sub", map[string]map[string]string{"/w/repo": {".gragas/pin.yaml": pinBody, ".git": gitFile}, "/w/repo/sub": {"a.txt": "a\n"}}, true},
+		{"only a pin.yaml, which is no pin", "/w/repo/sub", map[string]map[string]string{"/w/repo": {".gragas/pin.yaml": pinBody, ".git": gitFile}, "/w/repo/sub": {"a.txt": "a\n"}}, false},
 		{"no pin", "/w/repo", map[string]map[string]string{"/w/repo": {".git": gitFile}}, false},
 	} {
 		got, err := joined(t, c.folder, c.roots).HoldsPin(t.Context())

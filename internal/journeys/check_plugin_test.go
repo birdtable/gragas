@@ -52,14 +52,13 @@ func standinBound(t *testing.T, s builtSource) {
 }
 
 // TestCheckJudgesAConfigByItsPluginAgainstTheReleasesPreset: below a pin of a
-// built release, check reads a tool's config by its approved plugin and holds
+// built release, check reads a tool's config by the release's approved plugin and holds
 // it to the preset the release ships: held, weaker and gone. Risk: a config
 // weaker than the release's passes, or a config of the project's own that says
 // more is a finding.
 func TestCheckJudgesAConfigByItsPluginAgainstTheReleasesPreset(t *testing.T) {
 	t.Parallel()
 	dir, env := builtProject(t, standinBound)
-	standinAdded(t, dir, env)
 	// check reads a config by its plugin only behind the network block, which
 	// the settings turn on and a host may not give.
 	// The program that says its version lies outside the project, where the

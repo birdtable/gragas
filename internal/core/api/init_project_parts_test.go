@@ -23,6 +23,11 @@ func TestInitMovesThePartsOfASetUpProject(t *testing.T) {
 	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
 		t.Fatalf("set up ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
 	}
+	const place = `"package":"node_modules/house-rules"`
+	lock, _ := w.File(root, ".gragas/lock.json")
+	if err := w.Ports().Writer.Replace(root, ".gragas/lock.json", []byte(strings.Replace(lock, `"package":""`, place, 1))); err != nil {
+		t.Fatal(err)
+	}
 	before := heldFiles(t, w, root)
 	f.Parts, f.Moves = []string{"base", "std"}, true
 	if _, moves := coreapi.PartsToMove(w.Ports(), root, f.Parts); !moves {
@@ -53,7 +58,7 @@ func TestInitMovesThePartsOfASetUpProject(t *testing.T) {
 	if now[".gragas/state.json"] != before[".gragas/state.json"] {
 		t.Error("the state file changed")
 	}
-	if lock := now[".gragas/lock.json"]; !strings.Contains(lock, f.ContentHash) {
+	if lock := now[".gragas/lock.json"]; !strings.Contains(lock, f.ContentHash) || !strings.Contains(lock, place) {
 		t.Errorf("the lock is %s", lock)
 	}
 	if !slices.Contains(f.Parts, "std") {

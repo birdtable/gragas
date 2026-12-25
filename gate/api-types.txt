@@ -57,6 +57,9 @@ LedgerAsk
 LineMaker
 Liner
 Lines
+# LockedPlugins: the plugins port as a command is handed it, whose refusal of a
+# plugin not approved names the approval of the whole lock.
+LockedPlugins
 Loosening
 Moved
 NameList
@@ -66,6 +69,12 @@ OwnerFile
 OwnerFolder
 OwnerInputs
 ParentError
+# PinnedBundles: the bundles port over the release a project pins, so that no
+# plugin is added to the project; the program's main makes it.
+PinnedBundles
+# PinnedSource: what PinnedBundles reads a project with: the pin, the lock, the
+# releases cache, the names list and the ports.
+PinnedSource
 # PlacesAsk: what init --places asks, where the pinned project is and what it
 # names, handed whole to PlacesProject.
 PlacesAsk
@@ -137,9 +146,18 @@ ToolsDoc
 TreeCommand
 TreeExit
 TreeFlag
+# UnapprovedLock: a run ended by plugins of the project's release that this
+# machine has not approved; the command root words its ending.
+UnapprovedLock
 UnapprovedPlugin
 UnknownRule
+# UnrowedLock: a run ended by a lock with no row for a plugin of its release;
+# the command root words its ending.
+UnrowedLock
 UnservedTools
+# UnshippedPlugin: a row of the lock whose plugin its release does not ship, a
+# refusal the command root words.
+UnshippedPlugin
 UpgradeAsk
 UpstreamNotReady
 UpstreamRefused

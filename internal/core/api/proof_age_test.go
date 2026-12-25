@@ -53,7 +53,7 @@ func TestCheckSaysAProofIsOlderThanWhatItWasProvenOn(t *testing.T) {
 	pair := newProveWorld(t, rules, with("book/pairs/go.errors.1/1/good.go", "package y\n"))
 	version := newProveWorldAt(t, "lint-a", "1.0.1", rules, with("", ""))
 	bundle := newProveWorld(t, rules, with("", ""))
-	bundle.w.SeedBundles(string(bundle.root), map[model.PluginRef]model.PluginBundle{{Name: "standin-lint-a", Version: "1.0.0"}: {Locked: "sha256:" + model.Digest(strings.Repeat("c2", 32))}})
+	bundle.w.SeedBundles(string(bundle.root), map[model.PluginRef]model.PluginBundle{{Name: "lint-a", Version: "1.0.0"}: {Locked: "sha256:" + model.Digest(strings.Repeat("c2", 32))}})
 	preset := newProveWorld(t, rules, with("", ""))
 	write := preset.standin.OnPreset
 	preset.standin.OnPreset = func(in plugin.PresetRequest) (plugin.PresetResponse, error) {
@@ -160,7 +160,7 @@ func releasePlanOf(t *testing.T, pw proveWorld) coreapi.ReleasePlan {
 	}
 	pw.w.SeedAssets(assets)
 	// a release copies the plugin, so it is read as the lock holds it
-	ref := model.PluginRef{Name: "standin-lint-a", Version: "1.0.0"}
+	ref := model.PluginRef{Name: "lint-a", Version: "1.0.0"}
 	pw.w.SeedBundles(string(pw.root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})
 	keptAsTables(t, pw.w, pw.root)
 	got, err := coreapi.PlanRelease(t.Context(), pw.ports, planAsk(t, pw.root, coreapi.Releases{Contracts: pw.ports.Schema}))
@@ -184,7 +184,7 @@ func TestAProofAgesWithItsOwnPluginAlone(t *testing.T) {
 		}
 		pw := newProveWorld(t, rules, more)
 		other := newProveWorldServing(t, "lint-b", rules, more).standin
-		a, b := model.PluginRef{Name: "standin-lint-a", Version: "1.0.0"}, model.PluginRef{Name: "standin-lint-b", Version: "1.0.0"}
+		a, b := model.PluginRef{Name: "lint-a", Version: "1.0.0"}, model.PluginRef{Name: "lint-b", Version: "1.0.0"}
 		pw.w.PluginsOf().Install(string(pw.root), b, other)
 		pw.w.SeedBundles(string(pw.root), map[model.PluginRef]model.PluginBundle{a: {Locked: proveBundle}, b: {Locked: lintB}})
 		pw.w.SeedTool("lint-b", model.Found{Path: "/tools/lint-b", Version: "2.5.0"})

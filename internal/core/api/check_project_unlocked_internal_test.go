@@ -7,8 +7,10 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestARuleNothingInTheProjectCanCheckIsNamedAndCountedAndEndsNothing: a tool
@@ -64,7 +66,10 @@ func TestARuleNothingInTheProjectCanCheckIsNamedAndCountedAndEndsNothing(t *test
 
 // TestTheLockedToolsAreTheReleasesOwn: the tools with a plugin are the plugin
 // folders of the release's list, and with no release or no plugin in it the
-// answer is not known.
+// answer is not known. A harness's plugin is of no tool: alone it leaves the
+// answer not known, and beside a tool's it adds nothing.
+// Planted failure: a harness's folder counts as a tool's, so a release that
+// ships one and no tool's plugin lets a check with an unread tool end done.
 func TestTheLockedToolsAreTheReleasesOwn(t *testing.T) {
 	t.Parallel()
 	of := func(paths ...string) *pinnedRelease {
@@ -74,15 +79,35 @@ func TestTheLockedToolsAreTheReleasesOwn(t *testing.T) {
 		}
 		return got
 	}
-	if got := lockedTools(nil); got != nil {
+	if got := lockedTools(nil, nil); got != nil {
 		t.Errorf("no release locks %v, want not known", got)
 	}
-	if got := lockedTools(of("rulebook.json")); got != nil {
+	if got := lockedTools(nil, of("rulebook.json")); got != nil {
 		t.Errorf("a release with no plugin locks %v, want not known", got)
 	}
-	got := lockedTools(of("plugins/vale/1.0.0/plugin.json", "presets/eslint/x.json"))
+	got := lockedTools(nil, of("plugins/vale/1.0.0/plugin.json", "presets/eslint/x.json"))
 	if len(got) != 1 || !got["vale"] {
 		t.Errorf("lockedTools = %v, want vale alone", got)
+	}
+
+	const manifest = "plugins/fixture/1.0.0/plugin.json"
+	files := map[string]string{manifest: `{"contract": 3, "needs": [], "kind": "harness", "name": "fixture", "version": "1.0.0", ` +
+		`"harness": {"folder": ".harness/rules", "index": "INDEX.md", "file_pattern": {"field": "paths", "form": "list"}, ` +
+		`"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]}}, ` +
+		`"wasm": "` + digest.Prefixed([]byte("m")) + "\"}\n"}
+	w := porttest.NewWorld(t)
+	shipped := of()
+	shipped.held.Root = w.Seed("released", files)
+	shipped.held.List.Files = []release.Entry{{Path: manifest, Digest: digest.Hex([]byte(files[manifest]))}}
+	if m, err := releasedTool(w.Ports().Tree, shipped.held, "fixture", "1.0.0"); m != nil || err != nil {
+		t.Fatalf("the harness's manifest reads as %v, %v; want no tool and no error", m, err)
+	}
+	if got := lockedTools(w.Ports().Tree, shipped); got != nil {
+		t.Errorf("a release with a harness's plugin alone locks %v, want not known", got)
+	}
+	shipped.held.List.Files = append(shipped.held.List.Files, release.Entry{Path: "plugins/vale/1.0.0/plugin.json"})
+	if got := lockedTools(w.Ports().Tree, shipped); len(got) != 1 || !got["vale"] {
+		t.Errorf("lockedTools beside a harness's = %v, want vale alone", got)
 	}
 }
 

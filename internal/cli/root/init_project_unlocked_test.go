@@ -89,3 +89,49 @@ func TestInitRefusesAFlagThePinWithNoLockDoesNotSay(t *testing.T) {
 		})
 	}
 }
+
+// TestAProjectWithAnOlderLockIsSetUpAnew: over a lock of format 1, as an older
+// gragas wrote it, init and init with other parts are refused with the step that
+// works, and the project stays as it is. That step, taken, ends in the lock of
+// the pin's release, and the pin stays.
+// Risk: a person sent from init to upgrade and back. Planted failure: init says
+// the project is already pinned.
+func TestAProjectWithAnOlderLockIsSetUpAnew(t *testing.T) {
+	t.Parallel()
+	line := applyLine(t, unlockedInit(t, nil))
+	made := unlockedInit(t, nil, line...)
+	if code := made.run(); code != exit.Done {
+		t.Fatalf("the lock is not made: exit %d\n%s", code, made.told())
+	}
+	lock := made.file(agentLockPath)
+	older := strings.NewReplacer(`"format":3`, `"format":1`, `"package":"",`, "", `,"written":[]`, "").Replace(lock)
+	if strings.Contains(older, "package") || strings.Contains(older, "written") || !strings.Contains(older, `"format":1`) {
+		t.Fatalf("the older lock is %s", older)
+	}
+	for name, args := range map[string][]string{"init": nil, "init with other parts": {"--parts", "base,std"}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			j := unlockedInit(t, nil, args...)
+			pin := j.file(pinPath)
+			j.sc.out.Seed(".", map[string]string{pinPath: pin, agentLockPath: older}) // a second seed replaces the first
+			if pin == "" || j.file(pinPath) != pin || j.file(agentLockPath) != older {
+				t.Fatalf("the project does not hold its pin and the older lock: %q", j.file(pinPath))
+			}
+			code := j.run()
+			said := j.told() + sayOf(j)
+			if code != exit.Refused || !strings.Contains(said, "the lock is of format 1") || !strings.Contains(said, "take .gragas/lock.json away and run gragas init") {
+				t.Errorf("exit %d, want it refused with the way out\n%s", code, said)
+			}
+			if j.file(agentLockPath) != older || j.file(pinPath) != pin {
+				t.Error("a refused init wrote into the project")
+			}
+			if err := j.p.World.Writer.Remove(j.root, agentLockPath); err != nil {
+				t.Fatal(err)
+			}
+			j.p.Args = append([]string{"init", "--kind", "project"}, line...)
+			if code := j.run(); code != exit.Done || j.file(agentLockPath) != lock || j.file(pinPath) != pin {
+				t.Errorf("exit %d, want the lock made and the pin as it was\n%s\n%s", code, j.file(agentLockPath), j.told())
+			}
+		})
+	}
+}

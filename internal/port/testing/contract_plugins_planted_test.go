@@ -22,6 +22,7 @@ func pluginsPlants() map[string]string {
 		"an Open that fails beside another":            "of 8 at once = an Open beside another",
 		"a root with none listed as an empty slice":    "want a nil list and no error",
 		"an Open that ignores its ctx":                 "Open = <nil>, want an error matching context deadline exceeded",
+		"an OpenFrom that reads other bundles":         "OpenFrom of bundles that cannot be read = ",
 		"a call that ignores its ctx":                  "Plan = the plugin answered unsupported at /target: the standin serves source only, want an error matching context deadline exceeded",
 		"a Close that frees nothing":                   "after Close answered no error",
 		"a missing ref as a manifest refusal":          "want no plugin and ErrNotInstalled",
@@ -61,6 +62,13 @@ func (p plantedPlugins) List(ctx context.Context, root string) ([]model.PluginRe
 		got = slices.DeleteFunc(got, secondOfThePair)
 	}
 	return got, err
+}
+
+func (p plantedPlugins) OpenFrom(ctx context.Context, from port.Bundles, root string, ref model.PluginRef) (port.Plugin, error) {
+	if p.label == "an OpenFrom that reads other bundles" {
+		return p.Plugins.Open(ctx, root, ref)
+	}
+	return p.Plugins.OpenFrom(ctx, from, root, ref)
 }
 
 func (p plantedPlugins) Open(ctx context.Context, root string, ref model.PluginRef) (port.Plugin, error) {

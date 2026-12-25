@@ -29,6 +29,9 @@ lock does not hold is refused, naming plugin add. A version older than the one
 installed is refused unless it was named. An installed bundle that is not what
 its lock entry pins is refused, and its grants are not compared.
 
+Run it in the rulebook's folder. In a project it is refused: another version of
+a release's plugin comes with gragas upgrade.
+
 Upgrading approves nothing: the new version is installed and not approved by
 the upgrade, and a digest not approved does not run until a person has seen
 what it is granted with gragas plugin approve.

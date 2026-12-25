@@ -30,8 +30,13 @@ const LocalSource = "local"
 // takes no more than that bound and one byte, so a file that grows between the
 // check and the read is refused, not read whole. A link, a hard-linked file or
 // a file that is not regular is refused by the port or here, never followed.
-// The add approves nothing: the plan says so and names plugin approve.
+// The add approves nothing: the plan says so and names plugin approve. In a
+// project whose plugins are the rulebook's it pins, the add is refused before
+// the folder is opened (addedElsewhere).
 func PluginAddFrom(ctx context.Context, p port.Ports, dir string, ask model.ChangeAsk) (*Change, *model.Refusal, error) {
+	if r, err := addedElsewhere(ctx, p, ask, toType("gragas plugin approve --from-lock")); r != nil || err != nil {
+		return nil, r, err
+	}
 	add, err := addAskFrom(p, dir, ask)
 	if err != nil {
 		return nil, nil, unreadNotReady(maskedRefusal(p.Owned, ask.NamesFile, err))

@@ -151,8 +151,12 @@ func TestTheGitAdapterPassesTheRemoteSuite(t *testing.T) {
 			Fetch:   func(from, tag string) (model.Root, error) { return g.Fetch(t.Context(), from, tag) },
 			Fetched: func(from, tag string) (model.Root, error) { return g.Fetched(t.Context(), from, tag) },
 			TagInfo: func(from, tag string) (model.TagInfo, error) { return g.TagInfo(t.Context(), from, tag) },
-			Write:   func(p, c string) { writeFile(t, filepath.Join(string(w.root), p), c) },
-			Plant:   func(r model.Root, p, c string) { writeFile(t, filepath.Join(string(r), filepath.FromSlash(p)), c) },
+			Versions: func(from string) error {
+				_, _, err := g.Versions(t.Context(), from)
+				return err
+			},
+			Write: func(p, c string) { writeFile(t, filepath.Join(string(w.root), p), c) },
+			Plant: func(r model.Root, p, c string) { writeFile(t, filepath.Join(string(r), filepath.FromSlash(p)), c) },
 			Read: func(r model.Root, p string) (string, error) {
 				b, err := os.ReadFile(filepath.Join(string(r), filepath.FromSlash(p)))
 				return string(b), err

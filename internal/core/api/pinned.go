@@ -31,6 +31,9 @@ type pinned struct {
 	// engine is the build the release's engine minimum is held to, nil where
 	// the release is not one a person asks to follow now.
 	engine *string
+	// copyAlone asks for the release's copy and nothing more: it is held as any
+	// other, none of its tables is read, and the answer holds no content.
+	copyAlone bool
 }
 
 // engineHolds is *olderEngine for a release, listed as l or ended on err, that

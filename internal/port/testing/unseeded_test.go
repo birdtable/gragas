@@ -146,15 +146,15 @@ func unseededTable() []unseededCase {
 			return err
 		}},
 		{method: "Medium.Versions", call: func(ctx context.Context, p port.Ports) error {
-			_, _, err := p.Medium.Versions(ctx, "example.com/r")
+			_, _, err := p.Medium.Versions(ctx, "https://example.com/r")
 			return err
 		}},
 		{method: "Medium.Release", call: func(ctx context.Context, p port.Ports) error {
-			_, err := p.Medium.Release(ctx, "example.com/r", "1.0.0")
+			_, err := p.Medium.Release(ctx, "https://example.com/r", "1.0.0")
 			return err
 		}},
 		{method: "Medium.Held", call: func(ctx context.Context, p port.Ports) error {
-			_, err := p.Medium.Held(ctx, "example.com/r", "1.0.0")
+			_, err := p.Medium.Held(ctx, "https://example.com/r", "1.0.0")
 			return err
 		}},
 		{method: "Medium.Withdrawn", call: func(ctx context.Context, p port.Ports) error {
@@ -280,6 +280,16 @@ func unseededTable() []unseededCase {
 		}},
 		{method: "Plugins.Open", answers: port.ErrNotInstalled, call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Plugins.Open(ctx, "/x", model.PluginRef{Name: "standin", Version: "1.0.0"})
+			return err
+		}},
+		// The bundle is there, so the answer is the open's and not the read's.
+		{method: "Plugins.OpenFrom", answers: port.ErrNotInstalled, call: func(ctx context.Context, p port.Ports) error {
+			from, ref := &porttest.Bundles{}, model.PluginRef{Name: "standin", Version: "1.0.0"}
+			from.Put("/x", ref, []byte("{}"), nil)
+			if _, err := from.Read(ctx, "/x", ref); err != nil {
+				return errWrongAnswer
+			}
+			_, err := p.Plugins.OpenFrom(ctx, from, "/x", ref)
 			return err
 		}},
 		// Judge reads only the manifest it is given; the stand-in refuses none

@@ -28,6 +28,8 @@ type session struct {
 	// lock is what the lock's plugins show; lockApplied counts the runs that approved them.
 	lock        []model.PluginApproval
 	lockApplied int
+	// lockGiven is each digest the approving call was handed.
+	lockGiven []model.Digest
 	// applyErr is the failure of the approving call alone, after the plan was read whole.
 	applyErr error
 	apply    bool
@@ -65,6 +67,12 @@ func (s *session) End(e kit.Ending) int {
 }
 
 func run(t *testing.T, s *session, args ...string) {
+	t.Helper()
+	runOn(t, s, args...)
+}
+
+// runOn runs the command with args over s.
+func runOn(t *testing.T, s kit.Session, args ...string) {
 	t.Helper()
 	c := plugin.New(s)
 	c.SetArgs(args)

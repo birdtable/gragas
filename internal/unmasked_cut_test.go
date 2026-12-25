@@ -59,7 +59,6 @@ func unmaskedPlaces() map[string]string {
 		"cmd/gragas-names.load: coreapi.BookReport with no say":                    whyOnError,
 		"internal/core/api.proveBook: coreapi.BookReport with no say":              whyOnError,
 		"internal/core/api.validated: coreapi.BookReport with no say":              whyOnError,
-		"internal/core/api.heldAtLock: coreapi.pinned with no say":                 whyPinRead,
 		"internal/core/api.heldRulebook: coreapi.pinned with no say":               whyPinRead,
 		"internal/core/api.importPins: coreapi.pinned with no say":                 whyPinRead,
 		"internal/core/api.parentPin: coreapi.pinned with no say":                  whyPinRead,

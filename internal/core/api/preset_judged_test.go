@@ -36,7 +36,15 @@ func judgedRules(rules ...string) string {
 // given.
 func judgedWorld(t *testing.T, rules string, more map[string]string, targets ...plugin.Target) (*porttest.World, model.Root, *[]plugin.PresetEntry) {
 	t.Helper()
-	w, root := presetBook(t, rules, more)
+	return judgedWorldOf(t, "lint-a", rules, more, targets...)
+}
+
+// judgedWorldOf is judgedWorld with the plugin of lint-a under the name name.
+func judgedWorldOf(t *testing.T, name, rules string, more map[string]string, targets ...plugin.Target) (*porttest.World, model.Root, *[]plugin.PresetEntry) {
+	t.Helper()
+	files := map[string]string{"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n"}
+	maps.Copy(files, more)
+	w, root := presetWorldNoPlugin(t, rules, files)
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends, p.Facts.Targets = "lint-a", true, targets
 	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
@@ -49,7 +57,7 @@ func judgedWorld(t *testing.T, rules string, more map[string]string, targets ...
 		}
 		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: text}}}, nil
 	}
-	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
+	w.PluginsOf().Install(string(root), model.PluginRef{Name: name, Version: "1.0.0"}, p)
 	return w, root, &got
 }
 

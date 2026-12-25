@@ -58,8 +58,6 @@ this folder is pinned to the base rulebook at 1.2.0
 Ends: not ready, exit 4.
 Answered by: nothing.
 
-Over a `.gragas/pin.yaml`, the pin as gragas 0.1 wrote it, init says what `gragas check` says of it, to take it out with the lock and the state beside it, and ends not ready on the line that then sets the project up again: `gragas init --kind project` with the rulebook, the source, the parts and the kinds that pin names.
-
 ## A rulebook in the old layout
 
 Over a rulebook in the old layout, format 2, `gragas init --kind rulebook` ends not ready, exit 4, before it asks for a name, and writes nothing. It says which file is there, that this gragas does not read it and that no command brings it over. The next step is in words: start the new rulebook in a folder of its own, and move the rules by hand by the table of the format page. The file is `rulebook/parts.yaml`, or `parts.yaml` in the folder itself with `sources.yaml` or `tools.yaml` beside it. A `parts.yaml` alone is a file of the repository's own. `gragas init --kind project` stays open in such a folder.
