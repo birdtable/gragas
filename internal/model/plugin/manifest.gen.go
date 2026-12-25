@@ -2717,6 +2717,8 @@ func (e Delivery) Valid() bool {
 
 // ManifestBuild is what build may write and is handed.
 type ManifestBuild struct {
+	// Requires is the packages build may answer in requires; any other is refused.
+	Requires []string `json:"requires"`
 	// Names is the patterns, below .gragas/presets/<tool>/, of the files build may answer.
 	Names []string `json:"names"`
 	// Inputs is the files handed to build as inputs.
@@ -2729,6 +2731,9 @@ type ManifestBuild struct {
 // left out.
 func (x ManifestBuild) ToCanon() canon.Value {
 	o := canon.Object{}
+	if x.Requires != nil {
+		o["requires"] = listOf(x.Requires, func(x0 string) canon.Value { return canon.String(x0) })
+	}
 	o["names"] = listOf(x.Names, func(x0 string) canon.Value { return canon.String(x0) })
 	o["inputs"] = listOf(x.Inputs, func(x0 string) canon.Value { return canon.String(x0) })
 	o["mark"] = canon.Bool(x.Mark)
@@ -2747,8 +2752,28 @@ func (x *ManifestBuild) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "names", "inputs", "mark"); err != nil {
+	if err := known(o, p, "requires", "names", "inputs", "mark"); err != nil {
 		return err
+	}
+	{
+		m, ok := o["requires"]
+		if ok {
+			a1, err := array(m, pointer(p, "requires"), 0, 64)
+			if err != nil {
+				return err
+			}
+			x.Requires = make([]string, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "requires"), i1), 1, 214, nil)
+				if err != nil {
+					return err
+				}
+				x.Requires[i1] = s2
+			}
+			if err := distinct(x.Requires, pointer(p, "requires")); err != nil {
+				return err
+			}
+		}
 	}
 	{
 		m, ok := o["names"]
