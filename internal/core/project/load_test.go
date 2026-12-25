@@ -461,32 +461,26 @@ func TestLoadOfAReleaseWithNoGitIsNotReady(t *testing.T) {
 	notReady(t, err, pinName+":1:", "release 1.0.0 of rulebook", "programs.git", "GRAGAS_GIT")
 }
 
-// TestLoadRefusesAYAMLPinByName: a folder that holds the pin in YAML, the
-// form before JSON, and no pin.json, is refused by the YAML file's name,
-// unread, in the folder of the path or one above it; and a pin.json beside
-// it is read. Risk: a project whose pin gragas no longer reads told only that
-// it has no pin, and so asked to run init over the pin it has.
-func TestLoadRefusesAYAMLPinByName(t *testing.T) {
+// TestLoadTakesAYAMLPinForNoPin: a pin.yaml is no pin, in the folder of the
+// path or one above it: the answer is that of a project with none, and says no
+// value of the file. Risk: a file only an older gragas wrote read again.
+func TestLoadTakesAYAMLPinForNoPin(t *testing.T) {
 	t.Parallel()
-	const yamlPin = "rulebook: fixture-base\nsource: rulebook\nparts: [base]\nformat: 3\n"
-	// oldPin is the YAML pin's path, pinName's with .yaml for its extension.
-	oldPin := strings.TrimSuffix(pinName, ".json") + ".yaml"
+	const yamlPin = "rulebook: fixture-base\nsource: https://user:hunter2@example.com/rules.git\nparts: [base]\nformat: 3\n"
 	for _, row := range []struct{ name, at, here string }{
-		{"at the root", oldPin, ""},
-		{"above the path", oldPin, "src"},
-		{"nearer than the root", "sub/" + oldPin, "sub/src"},
+		{"at the root", ".gragas/pin.yaml", ""},
+		{"above the path", ".gragas/pin.yaml", "src"},
+		{"nearer than the root", "sub/.gragas/pin.yaml", "sub/src"},
 	} {
 		w := porttest.NewWorld(t)
-		w.Seed(repoDir, git(map[string]string{row.at: yamlPin, "rulebook/parts.yaml": "x\n", "sub/src/a.go": "package a\n", "src/a.go": "package a\n"}))
+		w.Seed(repoDir, git(map[string]string{row.at: yamlPin, "sub/src/a.go": "package a\n", "src/a.go": "package a\n"}))
 		_, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir+"/"+row.here, pinName)
-		var pe *project.PinError
-		if !errors.As(err, &pe) || !strings.HasPrefix(err.Error(), row.at+": is the pin in YAML, which this gragas does not read: it names no version") {
-			t.Errorf("%s: Load = %v, want the YAML pin refused by its name", row.name, err)
+		var none *project.NotReady
+		if !errors.As(err, &none) || none.Next != project.InitLine || !strings.HasPrefix(err.Error(), "no "+pinName+" in ") {
+			t.Errorf("%s: Load = %v, want the answer of a project with no pin", row.name, err)
 		}
-	}
-	w := porttest.NewWorld(t)
-	w.Seed(repoDir, git(map[string]string{".gragas/pin.json": cleanPin, oldPin: yamlPin, "rulebook/parts.yaml": "x\n"}))
-	if got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName); err != nil || got.Pin.Rulebook != "fixture-base" {
-		t.Errorf("Load beside a pin.json = %+v, %v, want the JSON pin read", got.Pin, err)
+		if err != nil && strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("%s: Load = %q says a value of the old file", row.name, err)
+		}
 	}
 }

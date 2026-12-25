@@ -14,8 +14,8 @@ import (
 const pinsNothingHere = "this folder holds a rulebook, and gragas check reads no project's pin here"
 
 // pinsByHand are pins with no lock that upgrade sends to init in a project: of a
-// built release, of a tag that holds the rulebook's source, and in YAML, each as
-// the file it is.
+// built release and of a tag that holds the rulebook's source, each as the file
+// it is.
 func pinsByHand(t *testing.T) map[string]map[string]string {
 	t.Helper()
 	_, hash := releasedInit(t, nil)
@@ -25,7 +25,6 @@ func pinsByHand(t *testing.T) map[string]map[string]string {
 	return map[string]map[string]string{
 		"a built release":    {pinPath: pin(hash, "1.0.0")},
 		"the rulebook's own": {pinPath: pin(porttest.TreeSum(bookSource()), "0.8.0")},
-		"a pin left in YAML": {oldPinPath: oldPinFile},
 		"no pin":             {},
 	}
 }
