@@ -8,7 +8,7 @@
       "version": "1.0.0"
     },
     {
-      "digest": "sha256:7cdf0a29777fbe2d853c438ce8b40eface93a0b242d7e850ff9577f6f07a1808",
+      "digest": "sha256:56d5563475d7011363da793aa972125b5b40021d2044f850ecf32b12d4ddc5c8",
       "name": "lint-b",
       "source": "file:vendor/lint-b/2.0.0",
       "version": "2.0.0"

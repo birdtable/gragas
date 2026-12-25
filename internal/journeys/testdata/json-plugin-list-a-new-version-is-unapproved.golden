@@ -31,9 +31,9 @@ $ gragas plugin list --json
       "name": "lint-c",
       "version": "1.0.0",
       "tool": "",
-      "digest": "sha256:1c1995d775b6dcaf5b38a99496c54e22d2346bc1092d1bd2381f01846c9ae0ed",
+      "digest": "sha256:55a7735df88305cd74fe858184c88b509674e45b52ed1f9ebbc24458f7062351",
       "approved": false,
-      "note": "the plugin's digest is not the manifest's: lint-c 1.0.0 reads as sha256:1c1995d775b6dcaf5b38a99496c54e22d2346bc1092d1bd2381f01846c9ae0ed, and its lock holds <lint-c@1.0.0>"
+      "note": "the plugin's digest is not the manifest's: lint-c 1.0.0 reads as sha256:55a7735df88305cd74fe858184c88b509674e45b52ed1f9ebbc24458f7062351, and its lock holds <lint-c@1.0.0>"
     }
   ]
 }

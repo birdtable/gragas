@@ -7,6 +7,6 @@ gragas  v1.2.3 (abc1234) go<version>
   lint-a@1.0.0 is locked at
   sha256:b548d8f460b713b62446cf4a554e64a40122ab4b8d6dfc47062d905d19ec6a5b,
   and these files are
-  sha256:cba2e30c6329c50bd0f3c99a69c665197f296e32535d179d3fabaddd84261cc0:
+  sha256:134985c74c82c0311e4e147ca67f7f1a9a04bd2f9a567ff5641d5966f0cc8d8f:
   remove it first: file already exists
 --- stderr

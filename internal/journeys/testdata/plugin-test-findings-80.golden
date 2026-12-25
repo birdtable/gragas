@@ -47,8 +47,8 @@ C21    not asked  build has a golden, the mark on its first line and a refused
                   option: build is not in provides
 C22    not asked  rank has a pair each for tighter, weaker and same, and a swap
                   swaps the answer: rank is not in provides
-C23    not asked  a preset, recorded, reads back as the same entries: preset is
-                  not in provides
+C23    not asked  a build's files, recorded, read back as the same entries:
+                  build is not in provides
 C25    not run    the manifest is one the opener takes: the manifest is not one
                   the opener reads (see C1, C2 and C4)
 

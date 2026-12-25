@@ -14,11 +14,6 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// isEntryOf is whether bd is an entry of tool's preset.
-func isEntryOf(bd model.Binding, tool string) bool {
-	return bd.Tool == tool && bd.Rung < model.MaxRung && bd.Key != ""
-}
-
 // servedAt is whether bd is at one of targets, those its plugin's manifest
 // lists. An entry at another is left out, as a release leaves it out.
 func servedAt(targets []plugin.Target, bd model.Binding) bool {

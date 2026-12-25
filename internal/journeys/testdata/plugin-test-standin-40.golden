@@ -67,8 +67,9 @@ C22    passed  rank has a pair each for
                tighter, weaker and same,
                and a swap swaps the
                answer
-C23    passed  a preset, recorded, reads
-               back as the same entries
+C23    passed  a build's files,
+               recorded, read back as
+               the same entries
 C25    passed  the manifest is one the
                opener takes
 

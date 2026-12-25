@@ -175,7 +175,7 @@ $ gragas plugin test plugins/lint-b/2.0.0 --json
     },
     {
       "n": 23,
-      "name": "a preset, recorded, reads back as the same entries",
+      "name": "a build's files, recorded, read back as the same entries",
       "status": "not asked",
       "what": [
         "build is not in provides"
