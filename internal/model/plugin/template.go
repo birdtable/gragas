@@ -10,8 +10,11 @@ import (
 // schema names them: a plugin's text names what gragas fills, and nothing
 // else in it is read.
 const (
-	// HoleBuild is the installed build's package name, in wiring.import.target.
+	// HoleBuild is the installed build's package name, in wiring.import.target,
+	// and in wiring.run_line beside HoleTable.
 	HoleBuild = "build"
+	// HoleTable is the digest of the release's checkers.jsonl, in wiring.run_line.
+	HoleTable = "table"
 	// HoleSource and HoleVersion are the pin's source and version, in
 	// wiring.install.
 	HoleSource  = "source"
