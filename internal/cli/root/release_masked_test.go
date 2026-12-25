@@ -49,7 +49,7 @@ func releasingNamed(t *testing.T, list string, args ...string) *typedRun {
 		t.Fatal(err)
 	}
 	p.OnPreset = answering(t, p.OnPreset, `{"files":[{"path":"standin.conf","text":"a\n"}],"notes":["see \u202e`+presetNamed+`"]}`)
-	ref, sum := model.PluginRef{Name: "standin", Version: "1.0.0"}, "sha256:"+model.Digest(strings.Repeat("c2", 32))
+	ref, sum := model.PluginRef{Name: "stylelint", Version: "1.0.0"}, "sha256:"+model.Digest(strings.Repeat("c2", 32))
 	w.PluginsOf().Install(string(r.root), ref, p)
 	w.SeedBundles(string(r.root), map[model.PluginRef]model.PluginBundle{ref: {Locked: sum, Read: sum}})
 	names := filepath.Join(t.TempDir(), "names")

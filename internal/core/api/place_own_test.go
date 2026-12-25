@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"cmp"
 	"errors"
 	"maps"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -23,6 +25,10 @@ const (
 	joined = placedText + ownText
 	// mergeSaid is what it says of the merge, with a control character.
 	mergeSaid = "mine is weaker\x1b[2J"
+	// approveWords and mendWords begin the ways on of init and upgrade over
+	// the plugins of a release: to approve them, and to have one mended.
+	approveWords = "approve them with gragas plugin approve and --from"
+	mendWords    = "ask the maintainers of the rulebook to mend the plugins"
 )
 
 // mergesOwn is the change of the release's manifest that says its plugin
@@ -44,6 +50,26 @@ func joins(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 		return plugin.MergeResponse{Merged: true, Files: []plugin.MergedFile{{Path: "standin.conf", Text: text}}, Notes: []string{mergeSaid}}, nil
 	}
 	return p
+}
+
+// shippedIn is the files of each plugin the release tree ships, by the path in
+// its folder.
+func shippedIn(tree map[string]string) map[model.PluginRef][]model.File {
+	out := map[model.PluginRef][]model.File{}
+	for _, at := range slices.Sorted(maps.Keys(tree)) {
+		if parts := strings.SplitN(at, "/", 4); len(parts) == 4 && parts[0] == "plugins" {
+			ref := model.PluginRef{Name: parts[1], Version: parts[2]}
+			out[ref] = append(out[ref], model.File{Path: parts[3], Data: []byte(tree[at])})
+		}
+	}
+	return out
+}
+
+// approvesShipped approves on this machine each plugin the release tree ships.
+func approvesShipped(w *porttest.World, tree map[string]string) {
+	for ref, files := range shippedIn(tree) {
+		w.SeedApproval(model.Approval{Digest: pluginbundle.BundleOf(files).Read, Ref: ref.Name + "@" + ref.Version})
+	}
 }
 
 // placed is one run of a command that places files, as the tests of a
@@ -94,6 +120,8 @@ func placersUnder(names, list string) map[string]func(t *testing.T, files map[st
 			r := placed{w: w, root: w.Seed("own", files)}
 			if install != nil {
 				r.plugin = install(w, r.root)
+				servedBy(w, r.root, "other", "1.0.0", "other")
+				approvesShipped(w, tree)
 			}
 			r.ended(newProjectInit(t, w, r.root, f, true).Apply(t.Context(), ""))
 			return r
@@ -128,6 +156,7 @@ func placersUnder(names, list string) map[string]func(t *testing.T, files map[st
 				listed(w)
 				if install != nil {
 					r.plugin = install(w, rootOf(t, w))
+					approvesShipped(w, u.release(t, "1.1.0"))
 				}
 			}
 			w := upWorld(t, u)
@@ -251,7 +280,8 @@ func TestAProjectWithNoSettingsOfItsOwnOpensNoPluginToPlace(t *testing.T) {
 // tool, one not approved, one that merges otherwise than the release's, one
 // that refuses a setting or merges nothing, and a project.json that is no plain
 // file, each command ends on its word, names the project's file or the plugin,
-// says what to do, writes nothing and leaves no plugin open. Risk: the
+// says what to do, writes nothing and leaves no plugin open. A preset asks for
+// the project's own plugins, init and upgrade for the release's. Risk: the
 // release's file placed without the team's settings and without a word, or a
 // rule of the rulebook lost to them.
 func TestAProjectsOwnSettingsThatCannotBeMergedStopTheRun(t *testing.T) {
@@ -275,27 +305,41 @@ func TestAProjectsOwnSettingsThatCannotBeMergedStopTheRun(t *testing.T) {
 		word    model.Word
 		why     []string
 		hint    string
+		// release is the hint of init and upgrade, "" where it is the same,
+		// and lacks what they say where that is another thing too.
+		release string
+		lacks   []string
 	}{
-		"no plugin of the tool": {own, nil, model.NotReady, []string{"no plugin is installed for standin", ownAt}, "gragas plugin add <folder>"},
+		"no plugin of the tool": {own, nil, model.NotReady, []string{"no plugin is installed for standin", ownAt}, "gragas upgrade",
+			approveWords, []string{"not approved on this machine", ownAt}},
 		"a plugin not approved": {own, with(func(p *porttest.StandinPlugin) { p.OpenErr = port.ErrNotApproved }), model.NotReady,
-			[]string{"standin 1.0.0"}, "gragas plugin approve standin@1.0.0"},
+			[]string{"standin 1.0.0"}, "gragas plugin approve standin@1.0.0", approveWords, nil},
 		"a plugin that merges another file": {own, with(func(p *porttest.StandinPlugin) { p.Facts.Merge.Project = "project.yml" }), model.NotReady,
-			[]string{"standin 1.0.0", "project.yml into standin.conf", ownAt}, "gragas plugin add <folder>"},
+			[]string{"standin 1.0.0", "project.yml into standin.conf", ownAt}, "gragas upgrade", mendWords, nil},
 		"a plugin that merges none": {own, with(func(p *porttest.StandinPlugin) { p.Facts.Merge = nil }), model.NotReady,
-			[]string{"standin 1.0.0", "merges no file", ownAt}, "gragas plugin add <folder>"},
+			[]string{"standin 1.0.0", "merges no file", ownAt}, "gragas upgrade", mendWords, nil},
 		"a setting that would lose a rule": {own, with(answers(plugin.MergeResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "it turns errcheck off"})), model.Refused,
-			[]string{ownAt, "it turns errcheck off"}, "mend " + ownAt},
-		"an answer of nothing to merge": {own, with(answers(plugin.MergeResponse{}, nil)), model.Refused, []string{ownAt, "nothing to merge"}, "mend " + ownAt},
-		"a folder in its place":         {map[string]string{ownAt + "/mine": "mine\n"}, joins, model.Refused, []string{ownAt, "is a folder"}, "mend " + ownAt},
+			[]string{ownAt, "it turns errcheck off"}, "mend " + ownAt, "", nil},
+		"an answer of nothing to merge": {own, with(answers(plugin.MergeResponse{}, nil)), model.Refused, []string{ownAt, "nothing to merge"}, "mend " + ownAt, "", nil},
+		"a folder in its place":         {map[string]string{ownAt + "/mine": "mine\n"}, joins, model.Refused, []string{ownAt, "is a folder"}, "mend " + ownAt, "", nil},
 	} {
 		for command, run := range placers() {
 			t.Run(name+", "+command, func(t *testing.T) {
 				t.Parallel()
-				r := run(t, c.files, c.install)
-				if r.word != c.word || !strings.HasPrefix(r.hint, c.hint) {
-					t.Fatalf("ends %q (%s), then %q; want %q, then %q", r.word, r.why, r.hint, c.word, c.hint)
+				hint, why := c.hint, c.why
+				// an upgrade reads the installed builds through the pinned
+				// release's plugins first, and ends on those
+				if command != "preset" && (command != "upgrade" || name != "a plugin not approved") {
+					hint = cmp.Or(c.release, hint)
+					if c.lacks != nil {
+						why = c.lacks
+					}
 				}
-				for _, want := range c.why {
+				r := run(t, c.files, c.install)
+				if r.word != c.word || !strings.HasPrefix(r.hint, hint) {
+					t.Fatalf("ends %q (%s), then %q; want %q, then %q", r.word, r.why, r.hint, c.word, hint)
+				}
+				for _, want := range why {
 					if !strings.Contains(r.why, want) {
 						t.Errorf("it says %q, want %q in it", r.why, want)
 					}

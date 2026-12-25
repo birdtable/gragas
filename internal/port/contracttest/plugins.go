@@ -40,6 +40,9 @@ type PluginsFixture struct {
 	// Refused and Failures under.
 	Plugins port.Plugins
 	Root    string
+	// Bundles holds the bundle of each plugin at Root, the ones OpenFrom is
+	// asked to open. It is required.
+	Bundles port.Bundles
 	// Empty is a root nothing is installed under.
 	Empty string
 	// Installed are plugins that open and serve: at least two of one name
@@ -163,7 +166,7 @@ func pluginsOpening(t *testing.T, build func(t *testing.T) PluginsFixture) {
 	t.Helper()
 	t.Run("a ref no plugin is installed under is ErrNotInstalled", func(t *testing.T) {
 		f := build(t)
-		p, err := f.Plugins.Open(t.Context(), f.Root, f.Missing)
+		p, err := opens(t, f, "Open")(t.Context(), f.Missing)
 		if p != nil || !errors.Is(err, port.ErrNotInstalled) {
 			t.Errorf("Open of a missing ref = %v, %v, want no plugin and ErrNotInstalled", p, err)
 		}
@@ -173,29 +176,78 @@ func pluginsOpening(t *testing.T, build func(t *testing.T) PluginsFixture) {
 	})
 	for _, want := range openSentinels() {
 		t.Run("Open refuses with "+sentinelName(want)+", opens nothing and runs no code", func(t *testing.T) {
-			openRefused(t, build(t), want)
+			openRefused(t, build(t), "Open", want)
 		})
+		t.Run("OpenFrom refuses with "+sentinelName(want)+", opens nothing and runs no code", func(t *testing.T) {
+			openRefused(t, build(t), "OpenFrom", want)
+		})
+	}
+	t.Run("OpenFrom opens the plugin whose bundle it is handed", func(t *testing.T) {
+		f := build(t)
+		p, err := opens(t, f, "OpenFrom")(t.Context(), f.Installed[0])
+		if err != nil {
+			t.Fatalf("OpenFrom(%v): %v", f.Installed[0], err)
+		}
+		defer closeLogged(t, p)
+		if m := p.Manifest(); m.Name != f.Installed[0].Name || m.Version != f.Installed[0].Version {
+			t.Errorf("OpenFrom opened %s %s, want %v", m.Name, m.Version, f.Installed[0])
+		}
+	})
+	t.Run("OpenFrom reads the bundle from the bundles it is handed", func(t *testing.T) {
+		f := build(t)
+		unread := errors.New("these bundles cannot be read")
+		p, err := f.Plugins.OpenFrom(t.Context(), unreadBundles{err: unread}, f.Root, f.Installed[0])
+		if p != nil {
+			closeLogged(t, p)
+		}
+		if p != nil || !errors.Is(err, unread) {
+			t.Errorf("OpenFrom of bundles that cannot be read = %v, %v, want no plugin and their error", p, err)
+		}
+	})
+}
+
+// unreadBundles are bundles of which none can be read.
+type unreadBundles struct {
+	port.Bundles
+	err error
+}
+
+func (b unreadBundles) Read(context.Context, string, model.PluginRef) (model.PluginBundle, error) {
+	return model.PluginBundle{}, b.err
+}
+
+// opens is the operation name of f, Open or OpenFrom, at its root.
+func opens(t *testing.T, f PluginsFixture, name string) func(context.Context, model.PluginRef) (port.Plugin, error) {
+	t.Helper()
+	if name == "Open" {
+		return func(ctx context.Context, ref model.PluginRef) (port.Plugin, error) {
+			return f.Plugins.Open(ctx, f.Root, ref)
+		}
+	}
+	return func(ctx context.Context, ref model.PluginRef) (port.Plugin, error) {
+		return f.Plugins.OpenFrom(ctx, f.Bundles, f.Root, ref)
 	}
 }
 
-// openRefused is the case of one sentinel Open refuses with.
-func openRefused(t *testing.T, f PluginsFixture, want error) {
+// openRefused is the case of one sentinel the operation name, Open or OpenFrom,
+// refuses with.
+func openRefused(t *testing.T, f PluginsFixture, name string, want error) {
 	t.Helper()
 	ref, ok := f.Refused[want]
 	if !ok {
 		t.Fatalf("the fixture plants no plugin that Open refuses with %v", want)
 	}
 	before := pluginRan(f, ref)
-	p, err := f.Plugins.Open(t.Context(), f.Root, ref)
+	p, err := opens(t, f, name)(t.Context(), ref)
 	if p != nil {
 		closeLogged(t, p)
-		t.Errorf("Open of a refused plugin answered one")
+		t.Errorf("%s of a refused plugin answered one", name)
 	}
 	if !errors.Is(err, want) {
-		t.Errorf("Open = %v, want %v", err, want)
+		t.Errorf("%s = %v, want %v", name, err, want)
 	}
 	if err != nil && refusedBy(err, want) {
-		t.Errorf("Open = %v, matches a sentinel besides %v", err, want)
+		t.Errorf("%s = %v, matches a sentinel besides %v", name, err, want)
 	}
 	if after := pluginRan(f, ref); after != before {
 		t.Errorf("a refused plugin ran %d calls of its code", after-before)
@@ -222,7 +274,7 @@ func pluginsJudging(t *testing.T, build func(t *testing.T) PluginsFixture) {
 // pluginsDeadCtx holds the cases of a ctx that has ended.
 func pluginsDeadCtx(t *testing.T, build func(t *testing.T) PluginsFixture) {
 	t.Helper()
-	for _, name := range []string{"Open", "Plan", "Entries", "Findings", "Rank", "Preset", "Merge"} {
+	for _, name := range []string{"Open", "OpenFrom", "Plan", "Entries", "Findings", "Rank", "Preset", "Merge"} {
 		for _, dead := range []string{"expired", "cancelled"} {
 			t.Run(dead+" ctx ends "+name+" with the context's own error", func(t *testing.T) {
 				f := build(t)
@@ -247,15 +299,15 @@ func pluginsDeadCtx(t *testing.T, build func(t *testing.T) PluginsFixture) {
 // callDead is the operation name of f, on the dead ctx, and its error.
 func callDead(ctx context.Context, t *testing.T, f PluginsFixture, name string) error {
 	t.Helper()
-	if name == "Open" {
+	if name == "Open" || name == "OpenFrom" {
 		before := pluginRan(f, f.Installed[0])
-		p, err := f.Plugins.Open(ctx, f.Root, f.Installed[0])
+		p, err := opens(t, f, name)(ctx, f.Installed[0])
 		if p != nil {
 			closeLogged(t, p)
-			t.Errorf("Open on a dead ctx answered a plugin")
+			t.Errorf("%s on a dead ctx answered a plugin", name)
 		}
 		if after := pluginRan(f, f.Installed[0]); after != before {
-			t.Errorf("Open on a dead ctx ran the plugin's code")
+			t.Errorf("%s on a dead ctx ran the plugin's code", name)
 		}
 		return err
 	}

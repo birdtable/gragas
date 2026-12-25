@@ -23,6 +23,10 @@ refused, that is locked already at other bytes, or whose folder is there and
 not what the lock names, is refused and nothing is written. A second run of the
 same bundle says there is nothing to write.
 
+Run it in the rulebook's folder. In a project it is refused: a project's plugins
+are those of the rulebook it pins, a release's from gragas's own store, and
+gragas plugin approve --from-lock shows them for a person's yes.
+
 Adding approves nothing: the plugin does not run until a person has seen what
 it is granted with gragas plugin approve.
 
