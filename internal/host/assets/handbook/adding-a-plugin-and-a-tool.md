@@ -17,7 +17,7 @@ gragas plugin add <folder>            each file and the lock entry
 gragas plugin add <folder> --apply    copy it and lock it in plugins/lock.json
 ```
 
-Adding approves nothing. A later version comes with `gragas plugin upgrade <source> <name>`.
+Adding approves nothing. A later version comes with `gragas plugin upgrade <source> <name>`. In a project both are refused: its plugins are those of the rulebook it pins.
 
 ## Approve it on each machine
 

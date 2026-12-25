@@ -296,6 +296,8 @@ func installLegProblems(leg string) []string {
 		`[ -d "$source" ] || fail`, `[ -f "$source/plugin.json" ] || fail`,
 		// check judges the project against a release the leg makes, ends green, and then ends on
 		// a finding with govet switched off.
+		// The project's lock is approved only once the release's files are the pinned bundle's.
+		`cmp "$shipped/$f" "$bundle/$f" || fail`, `gragas plugin approve --from-lock --digest "$rows_digest" --apply`,
 		`gragas release tag "$work/releases/1.0.0" --apply`, `[ "$code" -eq 0 ] || bad`, `[ "$off" -eq 1 ] || bad`,
 		`grep -q 'go\.general\.1 (golangci-lint govet)' <<<"$screen" || bad`,
 		// The release's preset holds the rule, the project holds the placed file, and a

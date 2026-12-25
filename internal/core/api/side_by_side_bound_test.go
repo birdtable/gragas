@@ -43,7 +43,7 @@ func standins(facts ...plugin.Tool) (*porttest.Standin, []*porttest.StandinPlugi
 	host := &porttest.Standin{}
 	var all []*porttest.StandinPlugin
 	for _, f := range facts {
-		f.Preset = &plugin.ManifestPreset{}
+		f.Build, f.Provides = &plugin.ManifestBuild{}, []plugin.Op{plugin.OpBuild}
 		p := &porttest.StandinPlugin{Facts: f}
 		host.Install("/book", model.PluginRef{Name: f.Name, Version: f.Version}, p)
 		all = append(all, p)
@@ -80,7 +80,7 @@ func TestAFailedPresetIsStatedBeforeALaterRequestThatCannotBeMade(t *testing.T) 
 		plugin.Tool{Name: "beta", Version: "1.0.0", Tool: "beta", ToolVersions: "<2.0.0", Targets: []plugin.Target{"rule"}},
 	)
 	broke := errors.New("alpha broke")
-	all[0].OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) { return plugin.PresetResponse{}, broke }
+	all[0].OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) { return plugin.BuildResponse{}, broke }
 	served, _, err := choosePlugins(t.Context(), host, "/book", nil)
 	if err != nil {
 		t.Fatal(err)

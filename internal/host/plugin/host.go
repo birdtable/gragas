@@ -130,7 +130,14 @@ func (h *Host) List(ctx context.Context, root string) ([]model.PluginRef, error)
 // of the module runs before a call: compiling runs none. Every refusal matches
 // its sentinel of port; a ctx that ends is its own error.
 func (h *Host) Open(ctx context.Context, root string, ref model.PluginRef) (port.Plugin, error) {
-	b, err := h.cfg.Bundles.Read(ctx, root, ref)
+	return h.OpenFrom(ctx, h.cfg.Bundles, root, ref)
+}
+
+// OpenFrom is Open with the bundle read from from. What is held, and in which
+// order, is the same, and it is the bytes of that one read that are held,
+// approved and compiled.
+func (h *Host) OpenFrom(ctx context.Context, from port.Bundles, root string, ref model.PluginRef) (port.Plugin, error) {
+	b, err := from.Read(ctx, root, ref)
 	if err != nil {
 		return nil, err
 	}

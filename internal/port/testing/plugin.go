@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -120,6 +121,21 @@ func (s *Standin) Open(ctx context.Context, root string, ref model.PluginRef) (p
 	p.opened++
 	p.mu.Unlock()
 	return &opened{p: p}, nil
+}
+
+// OpenFrom is Open of the plugin installed at root under ref, once from holds a
+// bundle of it: a bundle it cannot read is its error, and nothing is opened.
+// A bundle that is a harness's is refused with pluginbundle.ErrHarness, as the
+// host refuses it; nothing else of a bundle is judged, as Open judges none.
+func (s *Standin) OpenFrom(ctx context.Context, from port.Bundles, root string, ref model.PluginRef) (port.Plugin, error) {
+	b, err := from.Read(ctx, root, ref)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := pluginbundle.Judge(ref, b); errors.Is(err, pluginbundle.ErrHarness) {
+		return nil, err
+	}
+	return s.Open(ctx, root, ref)
 }
 
 // StandinPlugin is one plugin a test installs: its facts, what each operation

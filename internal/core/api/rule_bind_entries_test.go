@@ -31,13 +31,14 @@ func TestABindsEntriesAreWhatTheToolReadsFromThePresetOfThatBinding(t *testing.T
 	w.Instant(ruleStoreAt())
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf"}
+	p.Facts.Build = standinBuild(false)
+	p.Facts.Provides = append(p.Facts.Provides, plugin.OpBuild)
 	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 	answered := []string{"standin.conf"}
-	p.OnPreset = func(r plugin.PresetRequest) (plugin.PresetResponse, error) {
-		out := plugin.PresetResponse{}
+	p.OnBuild = func(r plugin.BuildRequest) (plugin.BuildResponse, error) {
+		out := plugin.BuildResponse{}
 		for _, path := range answered {
-			out.Files = append(out.Files, plugin.PresetFile{Path: path, Text: r.Entries[0].Key + "\n"})
+			out.Files = append(out.Files, plugin.BuiltFile{Path: path, Role: plugin.RoleBuilt, Text: r.Packages[0].Entries[0].Key + "\n"})
 		}
 		return out, nil
 	}

@@ -358,7 +358,7 @@ func (s *session) auditPlugins(dir string) coreapi.AuditPlugins {
 		return coreapi.AuditPlugins{}
 	}
 	history := func() (port.History, error) { return s.p.History("check") }
-	return coreapi.AuditPlugins{OpenHistory: history, Plugins: w.Plugins, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String(), Reads: s.reads()}
+	return coreapi.AuditPlugins{OpenHistory: history, Plugins: coreapi.OpenOnce(w.Plugins), Bundles: w.Bundles, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String(), Reads: s.reads()}
 }
 
 // reads is how one command's reads wait their turn on its root, telling the
@@ -513,13 +513,19 @@ func (k kitSession) PluginApprove(ctx context.Context, ref string, d model.Diges
 		}
 	}
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.PluginApproval, error) {
-		if w, ok := p.Trust.(interface{ OnWaiting(func()) }); ok {
-			w.OnWaiting(func() {
-				k.s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
-			})
-		}
+		k.s.sayWaiting(p.Trust)
 		return coreapi.PluginApprove(ctx, p, r, ref, d)
 	})
+}
+
+// sayWaiting has the run say that it waits where another holds the lock of the
+// state folder t records in.
+func (s *session) sayWaiting(t port.Trust) {
+	if w, ok := t.(interface{ OnWaiting(func()) }); ok {
+		w.OnWaiting(func() {
+			s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
+		})
+	}
 }
 
 // PluginLockApprovals says what approving every locked plugin covers.
@@ -529,19 +535,15 @@ func (k kitSession) PluginLockApprovals(ctx context.Context) ([]model.PluginAppr
 
 // PluginLockApprove records the approval of every locked plugin, or of none. It
 // waits for the state folder's lock as PluginApprove does.
-func (k kitSession) PluginLockApprove(ctx context.Context) ([]model.PluginApproval, error) {
+func (k kitSession) PluginLockApprove(ctx context.Context, d model.Digest) ([]model.PluginApproval, error) {
 	if k.s.json {
 		if err := k.lockUnshown(ctx); err != nil {
 			return nil, err
 		}
 	}
 	return listed(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) ([]model.PluginApproval, error) {
-		if w, ok := p.Trust.(interface{ OnWaiting(func()) }); ok {
-			w.OnWaiting(func() {
-				k.s.diag("waiting: ", "another gragas run holds the lock on the state folder; waiting for it to end")
-			})
-		}
-		return coreapi.PluginLockApprove(ctx, p, r)
+		k.s.sayWaiting(p.Trust)
+		return coreapi.PluginLockApprove(ctx, p, r, d)
 	})
 }
 

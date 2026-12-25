@@ -8,7 +8,6 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/model/plugin"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -37,14 +36,11 @@ func TestAPluginWithNoPresetAndNoReaderIsNotReleased(t *testing.T) {
 			assets[coreapi.ReadersFile] = c.rows
 			w.SeedAssets(assets)
 			p := porttest.NewStandinPlugin()
-			p.Facts.Tool, p.Facts.Extends = tool, true
+			p.Facts.Name, p.Facts.Tool, p.Facts.Extends = tool, tool, true
 			if c.preset {
-				p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf"}
-				p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-					return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "a\n"}}}, nil
-				}
+				buildsText(p, standinBuild(false), "a\n")
 			}
-			ref := model.PluginRef{Name: "standin", Version: "1.0.0"}
+			ref := model.PluginRef{Name: tool, Version: "1.0.0"}
 			w.PluginsOf().Install(string(ask.Root), ref, p)
 			w.SeedBundles(string(ask.Root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})
 			got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
@@ -55,7 +51,7 @@ func TestAPluginWithNoPresetAndNoReaderIsNotReleased(t *testing.T) {
 				return
 			}
 			r, ok := errors.AsType[*release.Refusal](err)
-			if !ok || !strings.Contains(r.Msg, "standin 1.0.0 of "+tool) || !strings.Contains(r.Hint, "writes a preset") {
+			if !ok || !strings.Contains(r.Msg, tool+" 1.0.0 of "+tool) || !strings.Contains(r.Hint, "writes a preset") {
 				t.Errorf("PlanRelease: fingerprint %q, %v; want the plugin refused by name and tool", got.Fingerprint, err)
 			}
 		})

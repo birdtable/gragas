@@ -16,7 +16,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -430,12 +429,9 @@ func inputWorld(t *testing.T, change map[string]string, inputs ...string) (*port
 		inputs = []string{"settings.yml"}
 	}
 	p := porttest.NewStandinPlugin()
-	p.Facts.Tool, p.Facts.Extends = "golangci-lint", true
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Inputs: inputs}
-	p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "a\n"}}}, nil
-	}
-	ref := model.PluginRef{Name: "standin", Version: "1.0.0"}
+	p.Facts.Name, p.Facts.Tool, p.Facts.Extends = "golangci-lint", "golangci-lint", true
+	buildsText(p, standinBuild(false, inputs...), "a\n")
+	ref := model.PluginRef{Name: "golangci-lint", Version: "1.0.0"}
 	w.PluginsOf().Install(string(ask.Root), ref, p)
 	w.SeedBundles(string(ask.Root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})
 	return w, ask

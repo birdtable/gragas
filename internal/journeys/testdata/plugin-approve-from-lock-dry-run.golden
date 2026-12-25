@@ -45,5 +45,6 @@ grant lint-a-helper
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   done       1 of 1 locked plugins are not approved yet; nothing was recorded yet
-    gragas plugin approve --from-lock --apply
+    gragas plugin approve --from-lock --digest
+<rows> --apply
 --- stderr

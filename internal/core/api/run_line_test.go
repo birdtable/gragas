@@ -136,26 +136,25 @@ func TestTheApprovalShowsTheWordsItCannotFill(t *testing.T) {
 	}
 }
 
-// TestUpgradeSaysNoRunLineForTwoVersions: a release with two versions of one
-// tool's plugin is upgraded to as before, and the plan says why that tool has
-// no line. Planted failure: the upgrade refused over the two.
-func TestUpgradeSaysNoRunLineForTwoVersions(t *testing.T) {
+// TestUpgradeRefusesTwoVersionsOfOnePlugin: a release with two versions of one
+// tool's plugin is refused and the plan is not made, so no line of the two is
+// chosen. Planted failure: the second folder taken as a plugin of its own.
+func TestUpgradeRefusesTwoVersionsOfOnePlugin(t *testing.T) {
 	t.Parallel()
 	u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", ships: func(files map[string]string) {
 		shipsPlugin(t, files, tabledTool, strings.ReplaceAll(tabledWiring, "standin", tabledTool))
-		at := "plugins/" + tabledTool + "/"
+		at, presets := "plugins/"+tabledTool+"/", "presets/"+tabledTool+"/"
+		files[presets+tabledTool+".conf"], files["checkers.jsonl"] = placedText, ""
+		if !strings.Contains(files["package.json"], `"1.1.0"`) {
+			return // the release the project is at ships one, or its lock would not read
+		}
 		// the second places a file of another name: two that place one path are refused
 		files[at+"2.0.0/plugin.json"] = strings.ReplaceAll(strings.Replace(files[at+"1.0.0/plugin.json"], `"version": "1.0.0"`, `"version": "2.0.0"`, 1), tabledTool+".conf", "other.conf")
-		files[at+"2.0.0/plugin.wasm"] = files[at+"1.0.0/plugin.wasm"]
-		presets := "presets/" + tabledTool + "/"
-		files[presets+tabledTool+".conf"], files[presets+"other.conf"], files["checkers.jsonl"] = placedText, placedText, ""
+		files[at+"2.0.0/plugin.wasm"], files[presets+"other.conf"] = files[at+"1.0.0/plugin.wasm"], placedText
 	}}
-	_, plan, refused, err := upgraded(t, pinnedToStd(t, u))
-	if refused != nil || err != nil {
-		t.Fatalf("%+v, %v", refused, err)
-	}
-	want := tabledTool + ": no run line: the release ships more than one version of its plugin"
-	if !slices.ContainsFunc(plan.Sections, func(s model.Section) bool { return slices.Equal(s.Lines, []string{want}) }) {
-		t.Errorf("sections %+v; want one holding %q", plan.Sections, want)
+	_, _, refused, err := upgraded(t, pinnedToStd(t, u))
+	const want = "another folder of the release ships a plugin of the name"
+	if err != nil || refused == nil || refused.Word() != model.Refused || !strings.Contains(refused.Observed(), want) {
+		t.Errorf("the upgrade ends with %+v, %v; want a refusal that says %q", refused, err, want)
 	}
 }

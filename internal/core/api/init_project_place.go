@@ -16,8 +16,8 @@ import (
 
 // initPlan is what a project init writes for the release got, and its plan:
 // the files the release places, with the project's own settings merged in, the
-// pin and the state file, and the lock last, which holds each placed file by
-// its digest. own is what is at the files init writes itself. A project init
+// pin and the state file, and the lock last, which holds each placed file and
+// each plugin of the release by its digest. own is what is at the files init writes itself. A project init
 // already set up is planned only for a placed file that is gone, and otherwise
 // for nothing. Either way the .gitignore of the state file is written where it
 // is missing. o says where the project is, what a refusal of a placed file says
@@ -33,10 +33,8 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		return nil, model.Plan{}, err
 	}
 	book := releaseBook(got)
-	if digestIn(own, projectPinPath) == "" || f.replaced != nil || f.moved != nil {
-		if err := f.unknownNames(book); err != nil {
-			return nil, model.Plan{}, err
-		}
+	if err := f.namesKnown(own, book); err != nil {
+		return nil, model.Plan{}, err
 	}
 	// init's plan alone refuses two versions of one tool's plugin: check,
 	// preset and upgrade take such a release where they read its places
@@ -47,15 +45,30 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
+	shipped, err := releasedPlugins(o.tree, got.held)
+	if err != nil {
+		return nil, model.Plan{}, err
+	}
 	lock := heldLock(o.tree, o.root)
+	was := lock.Plugins
+	lock.Plugins = lockedPlugins(shipped, lock)
+	onCI, err := ciSections(was, lock.Plugins, o.say)
+	if err != nil {
+		return nil, model.Plan{}, err
+	}
 	locked := lock.Tools
+	brings := o.release
+	if err := brings.ask(ctx, shipped, harnessRelease{rulebook: f.Rulebook, source: f.Source, version: f.Version, hash: got.held.Hash}); err != nil {
+		return nil, model.Plan{}, err
+	}
+	o = o.over(shipped, brings)
 	if files, err = o.fill(ctx, files, book, f.pin().Places); err != nil {
 		return nil, model.Plan{}, err
 	}
 	if files, err = o.into(ctx, files, locked); err != nil {
 		return nil, model.Plan{}, err
 	}
-	placed, inputs, err := placing(o.tree, o.root, "", files, locked, placeWords{o.again, o.say})
+	placed, inputs, err := brings.placing(o, files, locked, placeWords{o.again, o.say})
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
@@ -73,14 +86,12 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	}
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, engineLines(got.held, f.Engine, o.say)...)
 	pl.Inputs = slices.Concat(own, inputs)
-	pl.Sections = append(pl.Sections, summarySection(f, book))
-	if len(book.Vocabulary.Places) > 0 {
-		places, err := placesSection(book, nil, f.pin().Places, nil, o.say)
-		if err != nil {
-			return nil, model.Plan{}, &apply.RefusedError{Reason: saidSentence(err.Error(), o.say)}
-		}
-		pl.Sections = append(pl.Sections, places)
+	pl.Sections = slices.Concat(pl.Sections, offSection(shipped, lock), brings.sections(), onCI)
+	places, err := placesOfBook(book, f, o.say)
+	if err != nil {
+		return nil, model.Plan{}, err
 	}
+	pl.Sections = append(append(pl.Sections, summarySection(f, book)), places...)
 	same, err := f.held(own, targets)
 	if err != nil {
 		return nil, model.Plan{}, err
@@ -88,11 +99,33 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if same {
 		// only what is gone is written, and with nothing gone the run ends
 		// done and writes no yes
-		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed), f.code.sections())
+		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed), f.code.sections(), brings.sections())
 		targets = placed.Targets
 	}
 	targets, pl = withOwnWrites(o, targets, pl)
 	return targets, pl, nil
+}
+
+// namesKnown is f's unknownNames for book where f makes the pin or changes it. A
+// pin that stands is not judged here.
+func (f ProjectInit) namesKnown(own []model.Input, book model.Book) error {
+	if digestIn(own, projectPinPath) != "" && f.replaced == nil && f.moved == nil {
+		return nil
+	}
+	return f.unknownNames(book)
+}
+
+// placesOfBook is what a plan of f says of the places book names, nothing for a
+// book that names none.
+func placesOfBook(book model.Book, f ProjectInit, say func(string) string) ([]model.Section, error) {
+	if len(book.Vocabulary.Places) == 0 {
+		return nil, nil
+	}
+	places, err := placesSection(book, nil, f.pin().Places, nil, say)
+	if err != nil {
+		return nil, &apply.RefusedError{Reason: saidSentence(err.Error(), say)}
+	}
+	return []model.Section{places}, nil
 }
 
 // withOwnWrites is targets and pl with each of the files gragas keeps of its own

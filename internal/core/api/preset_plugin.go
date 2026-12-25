@@ -153,7 +153,7 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 			}
 			continue
 		}
-		if err := plugins.JudgeBuild(m, got); err != nil {
+		if err := judgeReleaseBuild(m, got); err != nil {
 			return nil, nil, fmt.Errorf("%s answered a build that is refused: %w", tool, maskedFrom(served[tool], err))
 		}
 		for _, n := range got.NotDone {
@@ -170,6 +170,19 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 		return out, notes, &refused
 	}
 	return out, notes, nil
+}
+
+// judgeReleaseBuild is plugins.JudgeBuild of a release's build, which is always
+// given entries: an answer that loads no file and names nothing it does not do
+// would ship the tool with none of them, so it is refused.
+func judgeReleaseBuild(m plugin.Tool, got plugin.BuildResponse) error {
+	if err := plugins.JudgeBuild(m, got); err != nil {
+		return err
+	}
+	if len(got.NotDone) == 0 && !slices.ContainsFunc(got.Files, func(f plugin.BuiltFile) bool { return f.Role == plugin.RoleBuilt }) {
+		return &plugin.AnswerError{Path: "/files", Why: "the answer holds no file the tool loads, and names nothing it does not do"}
+	}
+	return nil
 }
 
 // presetFilesOf is the files of an answer plugins.JudgeBuild passed that the

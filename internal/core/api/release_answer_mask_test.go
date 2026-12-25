@@ -29,11 +29,8 @@ func namedRelease(t *testing.T) (*porttest.World, coreapi.ReleasePlan) {
 		"house-eslint/index.js": "export default {}\n", "house-eslint/rules/no-x.js": "export const x = 1\n"})
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends = "golangci-lint", true
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf"}
-	p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "a\n"}}, Notes: []string{"see \u202e" + madeUpName}}, nil
-	}
-	ref := model.PluginRef{Name: "standin", Version: "1.0.0"}
+	buildsText(p, standinBuild(false), "a\n", plugin.NotDone{Rule: "go.a.1", Why: "see \u202e" + madeUpName})
+	ref := model.PluginRef{Name: "golangci-lint", Version: "1.0.0"}
 	w.PluginsOf().Install(string(ask.Root), ref, p)
 	w.SeedBundles(string(ask.Root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})
 	return w, plannedOf(t, w, ask)
@@ -63,7 +60,7 @@ func releaseUnder(t *testing.T, plan coreapi.ReleasePlan, folder, list string) c
 func TestAReleasesPlanHidesAListedNameInEachField(t *testing.T) {
 	t.Parallel()
 	w, plan := namedRelease(t)
-	const folder, note = "/out/" + madeUpName + "/1.2.0", `golangci-lint says: see \u202e` + madeUpName
+	const folder, note = "/out/" + madeUpName + "/1.2.0", `golangci-lint does not do go.a.1: see \u202e` + madeUpName
 	if !slices.Contains(plan.Told, note) {
 		t.Fatalf("the plan is told %q, want %q among it", plan.Told, note)
 	}
@@ -79,7 +76,7 @@ func TestAReleasesPlanHidesAListedNameInEachField(t *testing.T) {
 	if doc.Folder != "/out/<name>/1.2.0" || !slices.Contains(doc.Files, "checkers/<name>/index.js") || !slices.Contains(doc.Files, "rulebook.json") {
 		t.Errorf("the folder is said as %s, and its files as %q", doc.Folder, doc.Files)
 	}
-	if !slices.Contains(got.Plan.Told, "golangci-lint says: <name>") || len(got.Plan.Told) != len(plan.Told) {
+	if !slices.Contains(got.Plan.Told, "golangci-lint does not do go.a.1: <name>") || len(got.Plan.Told) != len(plan.Told) {
 		t.Errorf("the release is told %q", got.Plan.Told)
 	}
 	if got.Path("a/"+madeUpName) != "a/<name>" {
