@@ -126,27 +126,37 @@ func (g *Git) ExcludedEach(ctx context.Context, root model.Root, folder string, 
 	if _, err := g.run(ctx, repo, verbMatchIndex(), input{index: w.index, hooks: w.hooks, stdin: info}); err != nil {
 		return nil, g.answer("git update-index failed", err)
 	}
-	if err := g.allTaken(ctx, repo, w, files, prefix, set); err != nil {
+	m := matching{repo: repo, w: w, files: files, prefix: prefix, set: set}
+	if err := g.allTaken(ctx, m); err != nil {
 		return nil, err
 	}
 	for i, patterns := range spelled {
 		if !written[i] {
 			continue
 		}
-		if out[i].Files, err = g.matched(ctx, repo, w, patterns, files, prefix, set); err != nil {
+		if out[i].Files, err = g.matched(ctx, m, patterns); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
 }
 
-// matched is the files below prefix that patterns match in the index of repo.
-func (g *Git) matched(ctx context.Context, repo string, w work, patterns []byte, files []model.Entry, prefix string, set speller) ([]string, error) {
-	from, err := writePatterns(g.cfg.Say, w, patterns)
+// matching is the run's own index, and the files that were handed to it.
+type matching struct {
+	repo   string
+	w      work
+	files  []model.Entry
+	prefix string
+	set    speller
+}
+
+// matched is the files below prefix that patterns match in the index.
+func (g *Git) matched(ctx context.Context, m matching, patterns []byte) ([]string, error) {
+	from, err := writePatterns(g.cfg.Say, m.w, patterns)
 	if err != nil {
 		return nil, g.failed("the patterns could not be written", err)
 	}
-	listed, err := g.run(ctx, repo, verbListExcluded(), input{index: w.index}, from)
+	listed, err := g.run(ctx, m.repo, verbListExcluded(), input{index: m.w.index}, from)
 	if err != nil {
 		return nil, g.answer("git ls-files failed", err)
 	}
@@ -155,8 +165,8 @@ func (g *Git) matched(ctx context.Context, repo string, w work, patterns []byte,
 		matched[p] = p != ""
 	}
 	out := []string{}
-	for _, f := range files {
-		if below(f, prefix) && matched[set(f.Path[len(prefix):])] {
+	for _, f := range m.files {
+		if below(f, m.prefix) && matched[m.set(f.Path[len(m.prefix):])] {
 			out = append(out, f.Path)
 		}
 	}
@@ -168,8 +178,8 @@ func (g *Git) matched(ctx context.Context, repo string, w work, patterns []byte,
 // does not take, as git does git~1 under core.protectNTFS, and still
 // exits 0: the file would be matched by no pattern, and left out of the
 // answer without a word.
-func (g *Git) allTaken(ctx context.Context, repo string, w work, files []model.Entry, prefix string, set speller) error {
-	out, err := g.run(ctx, repo, verbListTaken(), input{index: w.index})
+func (g *Git) allTaken(ctx context.Context, m matching) error {
+	out, err := g.run(ctx, m.repo, verbListTaken(), input{index: m.w.index})
 	if err != nil {
 		return g.answer("git ls-files failed", err)
 	}
@@ -178,8 +188,8 @@ func (g *Git) allTaken(ctx context.Context, repo string, w work, files []model.E
 		taken[p] = true
 	}
 	var missing []string
-	for _, f := range files {
-		if below(f, prefix) && !taken[set(f.Path[len(prefix):])] {
+	for _, f := range m.files {
+		if below(f, m.prefix) && !taken[m.set(f.Path[len(m.prefix):])] {
 			missing = append(missing, f.Path)
 		}
 	}

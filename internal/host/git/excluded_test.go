@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/model"
@@ -187,6 +188,8 @@ func TestExcludedInARepositoryOfSHA256(t *testing.T) {
 		t.Fatal(err)
 	}
 	story(t, home, dir, "init", "-q", "--object-format=sha256")
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 	blob := storyIn(t, home, dir, "x", "hash-object", "-w", "--stdin")
 	story(t, home, dir, "update-index", "--add", "--cacheinfo", "100644,"+blob+",README")
 	g := adapter(t, configtest.Git(t), home)

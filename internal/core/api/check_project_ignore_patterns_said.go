@@ -46,6 +46,16 @@ func (s suppressions) waivedLeftOut(h leftOutHit, id string) bool {
 	return len(h.files) > 0 && !slices.ContainsFunc(h.files, func(f string) bool { return !open(f) })
 }
 
+// pathNotTaken is an excluder's error for a tracked file whose path git did
+// not take, so that no pattern was matched against it.
+type pathNotTaken interface {
+	error
+	PathNotTaken() string
+}
+
+// notTakenWhy begins what a hit holds as unread for a pathNotTaken.
+const notTakenWhy = "git on this system takes no such file name"
+
 // patternSaid is what the finding of h for the rule id says, and what is
 // done; over is h's path from the project's folder.
 func (s suppressions) patternSaid(h leftOutHit, id, over string) (said, way string) {
