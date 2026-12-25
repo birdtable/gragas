@@ -1,8 +1,10 @@
 package coreapi_test
 
 import (
+	"encoding/json"
 	"errors"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -101,9 +103,23 @@ func TestAnUpgradeOverASpoiledCopyDoesNotBlameTheRelease(t *testing.T) {
 	}
 }
 
+// agreedPlan takes the project's history, one line, out of wrote: the digest of
+// the plan the yes accepted, and the line's other members.
+func agreedPlan(t *testing.T, wrote map[string]string) (plan string, rest map[string]any) {
+	t.Helper()
+	if err := json.Unmarshal([]byte(wrote[format.ProjectHistoryFile]), &rest); err != nil {
+		t.Fatalf("the history is no one line: %v\n%s", err, wrote[format.ProjectHistoryFile])
+	}
+	plan, _ = rest["plan"].(string)
+	delete(rest, "plan")
+	delete(wrote, format.ProjectHistoryFile)
+	return plan, rest
+}
+
 // Planted failure: the plan of an upgrade holds no install line though it is
 // given a line maker, reads a side from the other release or takes its tools
-// from the other release's rules; or the section changes what the yes writes.
+// from the other release's rules; or the section changes what the yes writes, or
+// is left out of the digest the yes records.
 func TestAnUpgradesPlanHoldsTheLinesOfEachReleaseByItsOwnRules(t *testing.T) {
 	t.Parallel()
 	held := installingRelease(t, "1.0.0", "a@1.0.0", "b@2.0.0")
@@ -153,7 +169,14 @@ func TestAnUpgradesPlanHoldsTheLinesOfEachReleaseByItsOwnRules(t *testing.T) {
 	if len(without.Sections) != len(with.Sections)-1 {
 		t.Errorf("without a line maker the plan has %d sections, with one %d", len(without.Sections), len(with.Sections))
 	}
-	if !maps.Equal(wrote, plain) {
-		t.Errorf("the yes wrote %q with the section and %q without it", wrote, plain)
+	// the section is part of what the person said yes to, so the yes records
+	// another plan, the one shown, and writes nothing else otherwise
+	agreed, line := agreedPlan(t, wrote)
+	agreedPlain, linePlain := agreedPlan(t, plain)
+	if !maps.Equal(wrote, plain) || !reflect.DeepEqual(line, linePlain) {
+		t.Errorf("the yes wrote %q and %v with the section, and %q and %v without it", wrote, line, plain, linePlain)
+	}
+	if agreed != string(with.Digest) || agreedPlain != string(without.Digest) || agreed == agreedPlain {
+		t.Errorf("the yes records the plans %q and %q, want those shown, %q and %q, and not one for both", agreed, agreedPlain, with.Digest, without.Digest)
 	}
 }
