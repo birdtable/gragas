@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -15,6 +16,11 @@ type ProjectInit struct {
 	// NamesFile is the names list what init says of a withdrawn list is held
 	// to, "" for none.
 	NamesFile string
+	// Files names the project's files beside the pin, and OpenHistory opens
+	// the repository's history: with them init finds the packages it builds
+	// for. With no manifest name the project is one package.
+	Files       ProjectNames
+	OpenHistory func() (port.History, error)
 	// Rulebook is the rulebook's short name.
 	Rulebook string
 	// Source is where the release is fetched from: a git host, a mirror or a
@@ -136,7 +142,12 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		code = f.code
 		var pl model.Plan
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
-		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings}, f, got, inputs)
+		units := func(pin model.Pin) ([]unit, error) {
+			at := project.Loaded{Root: root, Pin: pin, PinPath: projectPinPath}
+			out, _, _, err := projectUnits(ctx, p, p.Tree.FS(root), at, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory})
+			return out, err
+		}
+		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings}, f, got, inputs, units)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
 		}

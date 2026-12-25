@@ -114,10 +114,11 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 		return err
 	}
 	own := r.ask.own(r.p.Tree, l.Root, l.Folder, words).over(w.shipped, w.brings)
-	if files, err = own.fill(ctx, files, to.book, l.Pin.Places); err != nil {
+	in, err := bookedAt(ctx, r.p, l, r.ask, to, l.Pin.Places, held)
+	if err != nil {
 		return err
 	}
-	if files, err = own.into(ctx, files, held); err != nil {
+	if files, err = own.built(ctx, files, in); err != nil {
 		return err
 	}
 	w.placed, w.placedFrom, err = w.brings.placing(own, files, held, words)

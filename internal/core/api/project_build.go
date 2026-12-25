@@ -33,6 +33,16 @@ type projectBooked struct {
 	held    []model.LockFile
 }
 
+// bookedAt is what the build of the project at l is made from, with the release
+// got, the places pinned names and the files its lock holds.
+func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, got pinnedRelease, pinned map[string]any, held []model.LockFile) (projectBooked, error) {
+	units, _, _, err := projectUnits(ctx, p, p.Tree.FS(l.Root), l, ask)
+	if err != nil {
+		return projectBooked{}, projectNotReady(err)
+	}
+	return projectBooked{release: got.held, book: got.book, units: units, pinned: pinned, held: held}, nil
+}
+
 // built is from with the files of each tool replaced by those its plugin's
 // build answers for the project: a package each of units, the entries completed
 // with the pin's places, and the project's own file where the tool's config
