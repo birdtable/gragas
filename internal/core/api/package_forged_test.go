@@ -82,23 +82,36 @@ func TestAPackageNoSourceHasPassesNothing(t *testing.T) {
 		away    bool
 		answers bool // explain and query read the package
 	}{
-		{name: "the pin and the lock", answers: true, prepare: func(t *testing.T, e *packageProject) { e.forge(t, true) }},
-		{name: "a release with no bundle", prepare: func(t *testing.T, e *packageProject) { e.forge(t, false) }},
+		{name: "the pin and the lock", answers: true, prepare: func(t *testing.T, e *packageProject) {
+			t.Helper()
+			e.forge(t, true)
+		}},
+		{name: "a release with no bundle", prepare: func(t *testing.T, e *packageProject) {
+			t.Helper()
+			e.forge(t, false)
+		}},
 		{name: "a committed state file", answers: true, prepare: func(t *testing.T, e *packageProject) {
+			t.Helper()
 			e.forge(t, true)
 			e.files[stateFile] = stateOfBook("2026-11-22")
 			e.ask.Files.State, e.ask.WithdrawnDays = stateFile, 7
 		}},
 		{name: "an older version fetched", answers: true, prepare: func(t *testing.T, e *packageProject) {
+			t.Helper()
 			e.fetchCopy(t)
 			e.forge(t, true)
 		}},
 		{name: "other files at the source", answers: true, prepare: func(t *testing.T, e *packageProject) {
+			t.Helper()
 			e.SeedRelease(bookFrom, "v1.0.1", e.book)
 			e.forge(t, true)
 		}},
-		{name: "the source out of reach", answers: true, away: true, prepare: func(t *testing.T, e *packageProject) { e.forge(t, true) }},
+		{name: "the source out of reach", answers: true, away: true, prepare: func(t *testing.T, e *packageProject) {
+			t.Helper()
+			e.forge(t, true)
+		}},
 		{name: "the release fetched from another source", answers: true, away: true, prepare: func(t *testing.T, e *packageProject) {
+			t.Helper()
 			e.fetchCopy(t)
 			const elsewhere = "https://example.com/elsewhere.git"
 			e.SeedRelease(elsewhere, "v1.0.0", e.book)

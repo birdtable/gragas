@@ -118,30 +118,38 @@ func projectLead(e model.ProjectExplained) []model.Block {
 		out = append(out, t)
 	}
 	for _, o := range e.Observations {
-		if o.Text != "" {
-			out = append(out, model.Note{Text: o.Key + ": " + o.Text})
-		}
-		if o.Word == "" && o.Reason != "" {
-			out = append(out, model.Note{Text: o.Key + ": no word, " + o.Reason})
-		}
-		for _, x := range o.Except {
-			out = append(out, model.Note{Text: o.Key + ": except " + x})
-		}
-		var links []string
-		if o.Page != "" {
-			links = append(links, "page "+o.Page)
-		}
-		if o.Explorer != "" {
-			links = append(links, "explorer "+o.Explorer)
-		}
-		if len(links) > 0 {
-			out = append(out, model.Note{Text: o.Key + ": " + strings.Join(links, ", ")})
-		}
+		out = append(out, observedNotes(o)...)
 	}
 	for _, n := range e.NotRead {
 		out = append(out, model.Note{Text: n.Tool + ": the config was not read: " + n.Why})
 	}
 	return append(out, model.Note{Text: "against release " + e.Release + ", which the lock names"})
+}
+
+// observedNotes is the notes of one observation, below the table: its sentence,
+// why it has no word, its exceptions and its links.
+func observedNotes(o model.ObservedEntry) []model.Block {
+	var out []model.Block
+	if o.Text != "" {
+		out = append(out, model.Note{Text: o.Key + ": " + o.Text})
+	}
+	if o.Word == "" && o.Reason != "" {
+		out = append(out, model.Note{Text: o.Key + ": no word, " + o.Reason})
+	}
+	for _, x := range o.Except {
+		out = append(out, model.Note{Text: o.Key + ": except " + x})
+	}
+	var links []string
+	if o.Page != "" {
+		links = append(links, "page "+o.Page)
+	}
+	if o.Explorer != "" {
+		links = append(links, "explorer "+o.Explorer)
+	}
+	if len(links) > 0 {
+		out = append(out, model.Note{Text: o.Key + ": " + strings.Join(links, ", ")})
+	}
+	return out
 }
 
 // ruleBlocks is what the release says of a rule: its statement and status, its
