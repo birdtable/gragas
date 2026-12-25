@@ -226,7 +226,7 @@ var (
 	pattern6  = regexp.MustCompile(`^[A-Za-z0-9@._/:,=+-]+$`)
 	pattern7  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+ -]|\{tool\}|\$\([A-Za-z0-9@._/:,=+ {}-]*\))+$`)
 	pattern8  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+-]|\{source\}|\{version\})+$`)
-	pattern9  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+-]|\{name\})+$`)
+	pattern9  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+-]|\{name\}|\{versions\})+$`)
 	pattern10 = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+ -]|\{tool\}|\{build\}|\{table\}|\$\([A-Za-z0-9@._/:,=+ {}-]*\))+$`)
 	pattern11 = regexp.MustCompile(`^\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$`)
 	pattern12 = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+-]|\{file\})+$`)

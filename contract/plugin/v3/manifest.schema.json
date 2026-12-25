@@ -314,9 +314,9 @@
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 256,
-                "pattern": "^([A-Za-z0-9@._/:,=+-]|\\{name\\})+$"
+                "pattern": "^([A-Za-z0-9@._/:,=+-]|\\{name\\}|\\{versions\\})+$"
               },
-              "description": "the tool's own documented install of one package build.requires names, words; {name} is the package's name, which gragas fills and holds again to the word's characters. The engine prints it and never runs it"
+              "description": "the tool's own documented install of one package build.requires names, words; {name} and {versions} are the package's name and version range as the manifest holds them, which gragas fills, quoting a word a shell would split or read as a sign; both stand in the words. The engine prints the line and never runs it"
             },
             "run_line": {
               "type": "string",
