@@ -71,6 +71,9 @@ func releaseBuild(p port.Ports, root model.Root, book model.Book, tool string, m
 		if err := unfilled(tool, e); err != nil {
 			return none, err
 		}
+		if e.Binding.Severity == model.SeverityOff && !slices.Contains(m.Needs, plugin.FeatureOffEntries) {
+			return none, fmt.Errorf("%s: %s is bound off, and the plugin %s@%s does not need %s, so it would write the entry on: use a release of it whose manifest needs %s", tool, e.Binding.Key, m.Name, m.Version, plugin.FeatureOffEntries, plugin.FeatureOffEntries)
+		}
 	}
 	rules := make(map[model.RuleID]model.Rule, len(book.Rules))
 	for _, r := range book.Rules {

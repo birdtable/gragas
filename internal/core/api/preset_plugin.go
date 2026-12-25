@@ -40,7 +40,7 @@ func presetChoice(ctx context.Context, p port.Ports, root model.Root, tested *mo
 	}
 	bare = map[string]model.PluginRef{}
 	for _, tool := range canon.SortedKeys(chosen) {
-		if chosen[tool].Manifest().Preset != nil {
+		if chosen[tool].Manifest().Build != nil {
 			continue
 		}
 		pl := chosen[tool]
@@ -120,7 +120,7 @@ func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin
 	by, _ := shippableBy(book, chain, served)
 	var out []link.Shipped
 	for _, tool := range canon.SortedKeys(by) {
-		files := plugins.PresetPaths(served[tool].Manifest())
+		files := served[tool].Manifest().Build.Names
 		file := strings.Join(files, ", ")
 		if len(files) > 1 {
 			file = "one of " + file
@@ -130,13 +130,11 @@ func shippedBy(book model.Book, chain model.Chain, served map[string]port.Plugin
 	return out
 }
 
-// pluginPresetFiles is the preset file of each tool of served that the book
-// binds, written by the plugin's Preset over the bindings that ship: the
-// entries link.Shippable gives, the mark the manifest asks for, and the
-// inputs it names, read from the tool's folder in the rulebook's presets. The
-// answer is exactly the files the manifest declares (plugins.JudgePreset), each
-// written at presets/<tool>/<path>, copied once where the manifest does not
-// extend.
+// pluginPresetFiles is the preset files of each tool of served that the book
+// binds, written by the plugin's build over the bindings that ship
+// (releaseBuild). The answer is held to the manifest (plugins.JudgeBuild), and
+// each file that is loaded is written at presets/<tool>/<path>, copied once
+// where the manifest does not extend.
 func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain, served map[string]port.Plugin) ([]link.PresetFile, []project.Said, error) {
 	shipped, unshipped := shippableBy(book, chain, served)
 	notes, err := unplaced(book, shipped, unshipped)
@@ -144,7 +142,7 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 		return nil, nil, err
 	}
 	var out []link.PresetFile
-	asked := askPresets(ctx, p, root, served, shipped)
+	asked := askBuilds(ctx, p, root, book, served, shipped)
 	var refused presetsRefused
 	for i, got := range asked.answers {
 		tool, m := asked.tools[i], served[asked.tools[i]].Manifest()
@@ -155,15 +153,13 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 			}
 			continue
 		}
-		if err := plugins.JudgePreset(m, got); err != nil {
-			return nil, nil, fmt.Errorf("%s answered a preset that is refused: %w", tool, maskedFrom(served[tool], err))
+		if err := plugins.JudgeBuild(m, got); err != nil {
+			return nil, nil, fmt.Errorf("%s answered a build that is refused: %w", tool, maskedFrom(served[tool], err))
 		}
-		// copied once where the manifest does not extend, as an adapter's
-		// preset is (generate.go, copyOnce: !ad.Extends); the mark, where the
-		// plugin was asked for one, holds a copy to these bytes while it is
-		// there
-		for _, note := range got.Notes {
-			notes = append(notes, func(say func(string) string) string { return say(tool) + " says: " + plugin.Shown(say(note)) })
+		for _, n := range got.NotDone {
+			notes = append(notes, func(say func(string) string) string {
+				return say(tool) + " does not do " + say(n.Rule) + ": " + plugin.Shown(say(n.Why))
+			})
 		}
 		out = append(out, presetFilesOf(tool, m, got)...)
 	}
@@ -176,55 +172,21 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 	return out, notes, nil
 }
 
-// presetFilesOf is the files of an answer plugins.JudgePreset passed, in the
-// order the manifest declares them.
-func presetFilesOf(tool string, m plugin.Tool, got plugin.PresetResponse) []link.PresetFile {
+// presetFilesOf is the files of an answer plugins.JudgeBuild passed that the
+// tool loads; one that is only shown is no preset file.
+func presetFilesOf(tool string, m plugin.Tool, got plugin.BuildResponse) []link.PresetFile {
 	var out []link.PresetFile
-	for _, p := range plugins.PresetPaths(m) {
-		f := got.Files[slices.IndexFunc(got.Files, func(f plugin.PresetFile) bool { return f.Path == p })]
+	for _, f := range got.Files {
+		if f.Role != plugin.RoleBuilt {
+			continue
+		}
 		pf := link.PresetFile{File: model.File{Path: f.Path, Data: []byte(f.Text)}, Tool: tool, CopyOnce: !m.Extends}
-		if m.Preset.Mark {
+		if m.Build.Mark {
 			pf.Mark = link.Mark()
 		}
 		out = append(out, pf)
 	}
 	return out
-}
-
-// presetRequest is what a plugin's Preset is asked: the tool version at the
-// lower bound of the manifest's tool_versions, the mark where the manifest
-// asks for one, the inputs it names, and one entry for each binding.
-func presetRequest(p port.Ports, root model.Root, tool string, m plugin.Tool, es []link.Entry) (plugin.PresetRequest, error) {
-	vr, err := model.ParseRange(m.ToolVersions)
-	if err != nil {
-		return plugin.PresetRequest{}, fmt.Errorf("%s: the manifest's tool_versions is not a range: %w", tool, err)
-	}
-	version := vr.Lower.Version
-	if version == "" {
-		return plugin.PresetRequest{}, fmt.Errorf("%s: the manifest's tool_versions %q has no lower bound, so no version is named to write the preset for", tool, m.ToolVersions)
-	}
-	req := plugin.PresetRequest{ToolVersion: version}
-	if m.Preset.Mark {
-		mark := link.Mark()
-		req.Mark = &mark
-	}
-	if req.Inputs, err = presetInputs(p, root, tool, m.Preset.Inputs); err != nil {
-		return plugin.PresetRequest{}, err
-	}
-	for _, e := range es {
-		if err := unfilled(tool, e); err != nil {
-			return plugin.PresetRequest{}, err
-		}
-		if e.Binding.Severity == model.SeverityOff && !slices.Contains(m.Needs, plugin.FeatureOffEntries) {
-			return plugin.PresetRequest{}, fmt.Errorf("%s: %s is bound off, and the plugin %s@%s does not need %s, so it would write the entry on: use a release of it whose manifest needs %s", tool, e.Binding.Key, m.Name, m.Version, plugin.FeatureOffEntries, plugin.FeatureOffEntries)
-		}
-		pe, err := presetEntry(tool, e)
-		if err != nil {
-			return plugin.PresetRequest{}, err
-		}
-		req.Entries = append(req.Entries, pe)
-	}
-	return req, nil
 }
 
 // presetInputs is each of inputs, the ones the manifest names, read from the tool's folder in

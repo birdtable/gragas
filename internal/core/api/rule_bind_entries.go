@@ -30,16 +30,19 @@ func BindEntries(p port.Ports, ask ProjectAsk, root model.Root) EntriesOfBinding
 		if !ok {
 			return nil, nil, &model.RuleRefused{Msg: "no installed plugin serves " + b.Tool, Hint: "add the plugin with gragas plugin add, then approve it with gragas plugin approve", NotReady: true}
 		}
-		asked := askPresets(ctx, p, root, served, map[string][]link.Entry{b.Tool: {{Binding: b}}})
+		// build takes an entry by the rules it serves, and the rule being bound
+		// has no id yet
+		alone := link.Entry{Binding: b, Rules: []model.RuleID{"new.rule.1"}}
+		asked := askBuilds(ctx, p, root, in.rep.Book, served, map[string][]link.Entry{b.Tool: {alone}})
 		if asked.unasked != nil {
 			return nil, nil, asked.unasked
 		}
 		if err := asked.failed[0]; err != nil {
-			return nil, nil, fmt.Errorf("the plugin of %s made no preset: %w", b.Tool, err)
+			return nil, nil, fmt.Errorf("the plugin of %s built no file: %w", b.Tool, err)
 		}
 		answer := asked.answers[0]
-		if err := plugins.JudgePreset(pl.Manifest(), answer); err != nil {
-			return nil, nil, fmt.Errorf("%s answered a preset that is refused: %w", b.Tool, maskedFrom(pl, err))
+		if err := plugins.JudgeBuild(pl.Manifest(), answer); err != nil {
+			return nil, nil, fmt.Errorf("%s answered a build that is refused: %w", b.Tool, maskedFrom(pl, err))
 		}
 		for _, f := range presetFilesOf(b.Tool, pl.Manifest(), answer) {
 			got, err := ask.entriesOf(ctx, in.tested, b.Tool, plugin.Target(b.Target), path.Base(f.File.Path), f.File.Data)
@@ -48,6 +51,9 @@ func BindEntries(p port.Ports, ask ProjectAsk, root model.Root) EntriesOfBinding
 			}
 			entries = append(entries, got...)
 		}
-		return entries, answer.Notes, nil
+		for _, n := range answer.NotDone {
+			notes = append(notes, n.Why)
+		}
+		return entries, notes, nil
 	}
 }

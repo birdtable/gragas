@@ -58,8 +58,6 @@ func ReleaseReach(rules map[model.RuleID]model.Rule) Reach {
 // set of globs its rules hold in, with those rules alone, so a rule with its
 // own paths never holds elsewhere. A rule that is not judged in the package is
 // in no item, and an entry with no rule left is none.
-//
-// Unfinished: no caller sends these to build.
 func ByFiles(reach Reach, entries []Entry) []Filed {
 	var out []Filed
 	for _, e := range entries {

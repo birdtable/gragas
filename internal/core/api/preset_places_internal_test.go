@@ -36,12 +36,13 @@ func TestAPlaceNobodyFilledWritesNoPreset(t *testing.T) {
 		"a null in the value":         {entry: link.Entry{Binding: valued}, want: "standin: k has a null in its value"},
 		"a null deep in the options":  {entry: link.Entry{Binding: binding(map[string]any{"a": []any{map[string]any{"b": nil}}}, nil)}, want: "has a null in its options"},
 	} {
-		m := plugin.Tool{ToolVersions: ">=1.0.0 <2.0.0", Preset: &plugin.ManifestPreset{}}
-		req, err := presetRequest(port.Ports{}, "", "standin", m, []link.Entry{c.entry})
+		m := plugin.Tool{ToolVersions: ">=1.0.0 <2.0.0", Build: &plugin.ManifestBuild{}}
+		c.entry.Rules = []model.RuleID{"go.a.1"}
+		req, err := releaseBuild(port.Ports{}, "", model.Book{}, "standin", m, []link.Entry{c.entry})
 		switch {
-		case c.want == "" && (err != nil || len(req.Entries) != 1):
+		case c.want == "" && (err != nil || len(req.Packages[0].Entries) != 1):
 			t.Errorf("%s: the request is %+v, %v; want one entry", name, req, err)
-		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want) || !reflect.DeepEqual(req, plugin.PresetRequest{})):
+		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want) || !reflect.DeepEqual(req, plugin.BuildRequest{})):
 			t.Errorf("%s: the request is %+v, %v; want none, and %q", name, req, err, c.want)
 		}
 	}
