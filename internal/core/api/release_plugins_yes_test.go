@@ -36,6 +36,10 @@ func bringers(names, list string) map[string]func(t *testing.T, files map[string
 	return bringersOf(names, list, false)
 }
 
+// extendsStandin is a wiring of standin that extends an installed build, so a
+// release of it places no file and nothing waits for a plugin.
+const extendsStandin = `"delivery": "place", "extends": true, "place": ["standin.conf"], "setting": {"file": "standin.conf", "argv": ["--config", "{file}"]}`
+
 // bringersOf is bringers, with byTag of a release that a tag alone names: no
 // content hash is given with it.
 func bringersOf(names, list string, byTag bool, unbuilt ...bool) map[string]func(t *testing.T, files map[string]string) bringing {
@@ -60,11 +64,11 @@ func bringersOf(names, list string, byTag bool, unbuilt ...bool) map[string]func
 		"init": func(t *testing.T, files map[string]string) bringing {
 			t.Helper()
 			tree := placingRelease(t)
-			shipsPlugin(t, tree, "standin", places, builds...)
+			wiring := places
 			if plain {
-				delete(tree, "presets/standin/standin.conf")
-				delete(tree, "presets/other/other.conf")
+				wiring = extendsStandin
 			}
+			shipsPlugin(t, tree, "standin", wiring, builds...)
 			w, _, f := projectInitWorldOf(t, tree, "")
 			listed(w)
 			f.NamesFile = names
@@ -92,8 +96,7 @@ func bringersOf(names, list string, byTag bool, unbuilt ...bool) map[string]func
 			u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.1.0": placedText}, spoil: builds, files: files, git: byTag,
 				ask: func(a *coreapi.ProjectAsk) { a.NamesFile, a.Line = names, spaced }}
 			if plain {
-				u.places = nil
-				u.ships = func(files map[string]string) { shipsPlugin(t, files, "standin", places) }
+				u.spoil = []string{places, extendsStandin}
 			}
 			u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 				t.Helper()
