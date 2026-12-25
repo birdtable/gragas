@@ -34,6 +34,26 @@ func ReachOf(scope project.Scope, rules map[model.RuleID]model.Rule) Reach {
 	}
 }
 
+// ReleaseReach is the Reach of a release's one package at the root: every rule
+// of rules is judged, in the files the rule itself names. An exemption lifts
+// files only where it names paths and no kind or tag, for one that does holds
+// for some projects and the release is for all of them.
+func ReleaseReach(rules map[model.RuleID]model.Rule) Reach {
+	return func(id model.RuleID) (bool, []string, []string) {
+		r := rules[id]
+		var files, lifted []string
+		if r.Scope != nil {
+			files = r.Scope.Paths
+		}
+		for _, e := range r.Exemptions {
+			if len(e.Kinds) == 0 && len(e.Tags) == 0 {
+				lifted = append(lifted, e.Paths...)
+			}
+		}
+		return true, files, lifted
+	}
+}
+
 // ByFiles is entries as one package holds them. An entry is one item for each
 // set of globs its rules hold in, with those rules alone, so a rule with its
 // own paths never holds elsewhere. A rule that is not judged in the package is
