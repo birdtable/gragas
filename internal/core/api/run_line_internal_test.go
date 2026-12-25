@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -115,13 +116,36 @@ func TestATabledLineIsHeldToThePluginsSetting(t *testing.T) {
 	m := tabled()
 	m.Setting = &plugin.Setting{Argv: &plugin.SettingArgv{File: "c.json", Argv: []string{"--config", "{file}"}}}
 	from := runWords{Table: "sha256:22", Package: publishedAs("@example/rules")}
-	if got, why := commandInCI("lint", m, from); got != "" || why == "" {
+	if got, why := commandInCI("lint", m, from, strings.Clone); got != "" || why == "" {
 		t.Errorf("without the words: %q, %q; want no command and why", got, why)
 	}
 	line := *m.Wiring.RunLine + " --config .gragas/presets/lint/c.json"
 	m.Wiring = &plugin.Wiring{RunLine: &line}
 	want := "runner node_modules/@example/rules/checks/start.x --table sha256:22 --config .gragas/presets/lint/c.json"
-	if got, why := commandInCI("lint", m, from); got != want || why != "" {
+	if got, why := commandInCI("lint", m, from, strings.Clone); got != want || why != "" {
 		t.Errorf("with the words: %q, %q; want %q", got, why, want)
+	}
+}
+
+// TestANameIsHiddenBeforeItIsEscaped: the reason a line cannot be filled is
+// masked before it is escaped. The list finds a name as written and escaped
+// once, and no further. Planted failure: the escape made first.
+func TestANameIsHiddenBeforeItIsEscaped(t *testing.T) {
+	t.Parallel()
+	mask := strings.NewReplacer(`team\\hidden`, "***", `team\hidden`, "***").Replace
+	unfillable := tabled()
+	line := *unfillable.Wiring.RunLine + ` team\hidden {other}`
+	unfillable.Wiring = &plugin.Wiring{RunLine: &line}
+	for name, c := range map[string]struct {
+		m    plugin.Tool
+		read func(plugin.LocateNpm) (string, error)
+	}{
+		"the package's error": {tabled(), func(plugin.LocateNpm) (string, error) { return "", errors.New(`team\hidden: not read`) }},
+		"the line's error":    {unfillable, publishedAs("rules")},
+	} {
+		got, why := commandInCI("lint", c.m, runWords{Table: "sha256:22", Package: c.read}, mask)
+		if got != "" || !strings.Contains(why, "***") || strings.Contains(why, "hidden") {
+			t.Errorf("%s: %q, %q; want no command, and why with the name hidden", name, got, why)
+		}
 	}
 }

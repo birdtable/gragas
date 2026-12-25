@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -23,6 +24,23 @@ type runWords struct {
 	// Table is the digest of the release's checkers.jsonl as the lock writes it,
 	// "" when no verified copy lists one.
 	Table string
+}
+
+// saying is w with the words of Package's error as say makes them, before
+// filledRunLine escapes them.
+func (w runWords) saying(say func(string) string) runWords {
+	read := w.Package
+	if read == nil {
+		return w
+	}
+	w.Package = func(l modelplugin.LocateNpm) (string, error) {
+		name, err := read(l)
+		if err != nil {
+			return "", errors.New(say(err.Error()))
+		}
+		return name, nil
+	}
+	return w
 }
 
 // words is what the release r fills a run line with.
