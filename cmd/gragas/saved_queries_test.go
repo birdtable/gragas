@@ -216,13 +216,7 @@ func TestTheRulesForTheRealPathAreGroupedInFull(t *testing.T) {
 	if want := []string{fmt.Sprintf("cli|package|%d", byPackage), fmt.Sprintf("go-files|file|%d", byFile)}; !slices.Equal(groups, want) {
 		t.Errorf("groups = %q, want %q", groups, want)
 	}
-	twice := 0
-	for _, n := range in {
-		if n == 2 {
-			twice++
-		}
-	}
-	if len(in) != byFile+byPackage-byBoth || twice != byBoth {
-		t.Errorf("%d rules of which %d are in both groups, want %d and %d", len(in), twice, byFile+byPackage-byBoth, byBoth)
+	if len(in) != byFile+byPackage {
+		t.Errorf("%d rules, want %d, each in one group", len(in), byFile+byPackage)
 	}
 }
