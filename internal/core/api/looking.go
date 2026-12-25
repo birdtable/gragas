@@ -32,7 +32,7 @@ type looking struct {
 // fetched from its source and no other. Only that copy says that the source has
 // the release. What is filled from an installed package has the fingerprint the
 // pin and the lock give, and a pull request can write both, so nothing is
-// judged, run or written by it.
+// judged or run by it, and no project is changed by it.
 func readersOf(p port.Ports) port.Readers {
 	return port.Readers{Medium: p.Medium, Remote: p.Remote}
 }

@@ -6,12 +6,12 @@ package internal
 // alone (release.Held) and reads what the release's files say (tableContent),
 // so each read is held to the pin's content hash and the release's digest list
 // the same way. A project's installed package is looked at in one place too:
-// coreapi's looking, the medium readPinned and core/project read a project's
-// release through, alone takes a filled copy (release.Filled) or fills one
-// (release.Fill), so no reader has an order of looking of its own. This test type-checks every non-test package of the module that
-// depends on the release or the contract package, and fails on each use of
-// those five outside
-// its one place; then, in coreapi, it follows the calls from each command that
+// coreapi's looking, the medium explain and query read a project's release
+// through where no copy was fetched, alone takes a filled copy (release.Filled) or fills one
+// (release.Fill), so no reader has an order of looking of its own. This test
+// type-checks every non-test package of the module that depends on the release
+// or the contract package, and fails on each use of those five outside its one
+// place; then, in coreapi, it follows the calls from each command that
 // reads a pinned release and fails on one that does not reach readPinned.
 
 import (

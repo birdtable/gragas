@@ -13,7 +13,8 @@ import (
 
 // furtherPlaces is each function of coreapi that may name what looks past the
 // fetched copy of a release, by the name. explain and query alone set further,
-// since they show what a release says and judge, run and write nothing by it.
+// since they show what a release says and judge nothing, run nothing and change no
+// project by it.
 func furtherPlaces() map[string][]string {
 	return map[string][]string{
 		"further":        {"ExplainProject", "QueryProject", "heldAtLock", "readers"},

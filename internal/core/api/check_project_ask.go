@@ -40,8 +40,8 @@ type ProjectAsk struct {
 	// the chain the explain index keeps its preset of.
 	Releases Releases
 	// further is set by explain and query alone, which show what a release says
-	// and judge, run and write nothing by it: with no fetched copy they read the
-	// filled one, or the project's installed package (looking).
+	// and judge nothing, run nothing and change no project by it: with no fetched
+	// copy they read the filled one, or the project's installed package (looking).
 	further        bool
 	start, pinFile string // where the pin was found from, to make exports again
 	// atPin is the project at the release its pin's file names, which the run
