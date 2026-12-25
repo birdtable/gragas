@@ -1008,3 +1008,5 @@ changes:
     reason: "model.Match, what one text of several leaves out: its files, or Unwritable for a text that cannot be written without case, so one ask answers every line of an ignore file. Internal."
   - step: "eed8bb8da48dc44fdc82a930585b06db26bff4451114216e1f5678c8f854e01d"
     reason: "a rule's scope carries the tags it is matched by and an exemption says where it applies, so that every command answers alike whether a rule applies here. Internal and experimental."
+  - step: "b5232c76d8026d6455aa47e620235649008aeb5f790a9bb88a8a357df1d092da"
+    reason: "model.Book gains KindSigns, the signs init reads to mark the kinds the files of a project show. Internal."

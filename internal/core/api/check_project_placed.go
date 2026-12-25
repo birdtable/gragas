@@ -104,7 +104,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	for _, why := range c.from.absent {
 		c.unchecked(why)
 	}
-	c.hookLines(repo, hookTiers(read.book, c.l.Pin.Tags))
+	c.hookLines(repo, hookTiers(read.book, packageScopes(ctx, p, l, ask, read.book)))
 	var halt error
 	for _, tool := range c.tools() {
 		if c.unheld[tool] {

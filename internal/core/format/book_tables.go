@@ -151,7 +151,10 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if book.ToolParts, err = readToolParts(ctx, rb); err != nil {
 		return Loaded{}, err
 	}
-	if book.Signs, err = readSigns(ctx, rb); err != nil {
+	if book.Signs, err = readSigns(ctx, rb, signsQuery); err != nil {
+		return Loaded{}, err
+	}
+	if book.KindSigns, err = readSigns(ctx, rb, kindSignsQuery); err != nil {
 		return Loaded{}, err
 	}
 	book.Structure = structureOfTags(book.Vocabulary)

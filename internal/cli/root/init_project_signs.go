@@ -37,6 +37,21 @@ func (s *session) seeParts(ctx context.Context, c coreapi.ProjectChoices) ([]mod
 	return choices, lines
 }
 
+// seeKinds says which kinds the tracked files show, names hidden.
+func (s *session) seeKinds(ctx context.Context, c coreapi.ProjectChoices) {
+	root, ok := s.folder()
+	if !ok {
+		return
+	}
+	say, err := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
+	if err != nil {
+		return // the run ends not ready on the same list, and says why
+	}
+	for _, line := range coreapi.SeeKinds(ctx, root, func() (port.History, error) { return s.p.History(dryRun) }, s.p.World.Dependencies, c, say) {
+		s.sayReport(line)
+	}
+}
+
 // planParts is the plan of a project form, or its refusal: a proposal is a
 // person's to take, so where nobody was asked it is planned and not applied.
 func (s *session) planParts(ctx context.Context, pr planRun, parts []string) int {

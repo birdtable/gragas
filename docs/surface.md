@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d914e995ccbf1b020d9c3839322acc67fc83b8b025a1981c23fe247ea07f77c0`
+Listing digest: `sha256:265b9f7394445b41ff824e2531d9e4afa3881fbb9815f316eab860740c4b9277`
 
-Listing sum: `b9daa65029186fbebb3ec057f16cf700ce2ca9b262a6d1fdf738ab6e8c46a05e`
+Listing sum: `6efdd2c7011add2310e9083e11904d49ceb79511dbb16db681c2e0ec7e173338`
 
 ## internal/port
 
@@ -260,7 +260,7 @@ Listing sum: `b9daa65029186fbebb3ec057f16cf700ce2ca9b262a6d1fdf738ab6e8c46a05e`
 - `BindingRef` (type) **internal**: `struct{Rule RuleID; Binding string}` - BindingRef names one binding of a rule by what decides it: the rule and the binding's deciding fields (every field but the remedy, which is display only), never its place in the rule's Bindings.
 - `BindingSeverities` (func) **internal**: `func() []Severity` - BindingSeverities is the closed set a rule's binding takes: Severities, then off, below every one of them.
 - `Block` (type) **internal**: `interface{}` - A Block is one part of a Screen.
-- `Book` (type) **internal**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; RuleMaps []RuleMapDecl; History []HistoryEntry; ToolParts map[string][]string `json:"-"`; Signs []Sign `json:"-"`; Vocabulary Vocabulary `json:"-"`} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
+- `Book` (type) **internal**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; RuleMaps []RuleMapDecl; History []HistoryEntry; ToolParts map[string][]string `json:"-"`; Signs []Sign `json:"-"`; KindSigns []Sign `json:"-"`; Vocabulary Vocabulary `json:"-"`} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
 - `BrokenCheck` (type) **internal**: `struct{Check string; Rows [][]string; More int}` - BrokenCheck is what one check of the tables found in a load: its first rows, each the values its query answered, and how many more there were.
 - `BrokenChecks` (type) **internal**: `struct{Checks []BrokenCheck}` - BrokenChecks is what the store's refusal of a load carries when checks find rows: every such check, in the order they were handed over.
 - `BrokenChecks.Error` (method) **internal**: `func() string` - Error is each check by name with its rows, on one line.
@@ -2468,3 +2468,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `d514d25aba0fdb09fd8d2ce78f3e923f3531098c590800b58b82929a9153632d` explain and query say when they read a release from the installed package and did not ask its source: QueryAnswer gains SourceUnasked, true for such an answer, and ProjectExplained gains SourceUnasked, the line said of it, which its JSON leaves out
 - step `318f0adf4d1a108947504de69d525df40c16ca3d546bf81e847d00810e63c43c` model.Match, what one text of several leaves out: its files, or Unwritable for a text that cannot be written without case, so one ask answers every line of an ignore file. Internal.
 - step `eed8bb8da48dc44fdc82a930585b06db26bff4451114216e1f5678c8f854e01d` a rule's scope carries the tags it is matched by and an exemption says where it applies, so that every command answers alike whether a rule applies here. Internal and experimental.
+- step `b5232c76d8026d6455aa47e620235649008aeb5f790a9bb88a8a357df1d092da` model.Book gains KindSigns, the signs init reads to mark the kinds the files of a project show. Internal.

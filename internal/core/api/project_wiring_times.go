@@ -13,13 +13,12 @@ import (
 )
 
 // hookTiers is the hook each tool's own command goes to, by the earliest run point among the tool's entries that are
-// on, of the rules in force in a project of these tags: the commit's, or one before it, is the pre-commit hook and the push's is pre-push. A tool that runs
+// on, of the rules in force in a project of these scopes: the commit's, or one before it, is the pre-commit hook and the push's is pre-push. A tool that runs
 // later only, or has no entry, has no hook and is not in the map.
-func hookTiers(book model.Book, tags []string) map[string]string {
-	scope := project.DeclaredScope(book, tags)
+func hookTiers(book model.Book, scopes []project.Scope) map[string]string {
 	out := map[string]string{}
 	for _, r := range book.Rules {
-		if !project.InForce(r, scope) {
+		if !project.InForce(r, scopes...) {
 			continue
 		}
 		for _, b := range r.Bindings {
@@ -37,17 +36,20 @@ func hookTiers(book model.Book, tags []string) map[string]string {
 	return out
 }
 
-// usedTools are the tools the rules in force in a project of these tags use, at any run point, in the order of
+// usedTools are the tools the rules in force in a project of these scopes use, at any run point, in the order of
 // their names, those the book gives to other parts aside: what init wires where --tools names none.
-func usedTools(book model.Book, tags []string) []string {
-	scope := project.DeclaredScope(book, tags)
+func usedTools(book model.Book, scopes []project.Scope) []string {
+	var parts []string
+	for _, s := range scopes {
+		parts = append(parts, s.Parts...)
+	}
 	var out []string
 	for _, r := range book.Rules {
-		if !project.InForce(r, scope) {
+		if !project.InForce(r, scopes...) {
 			continue
 		}
 		for _, b := range r.Bindings {
-			if b.Severity != model.SeverityOff && b.Tool != "" && !toolUnused(book.ToolParts, b.Tool, scope.Parts) {
+			if b.Severity != model.SeverityOff && b.Tool != "" && !toolUnused(book.ToolParts, b.Tool, parts) {
 				out = append(out, b.Tool)
 			}
 		}

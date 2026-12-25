@@ -147,20 +147,20 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 		// the plan ends on why, and nothing a refused flag names is fetched
 		return ask
 	}
-	f = over
+	f = over.overPackages(ctx, p, root)
 	ask.Source, ask.Version = f.Source, f.Version
 	if got, err := readRelease(ctx, p, f); err == nil {
 		ask.Released, ask.Unread = releasedTools(p.Tree, got.held)
 		ask.From = "from the manifests of " + f.Rulebook + " " + f.Version + "; no plugin was run"
-		ask.Hooks = hookTiers(got.book, f.tags())
+		ask.Hooks = hookTiers(got.book, f.scopes(got.book, f.tags()))
 		from := atRelease(p.Tree, "", &got).words()
 		ask.Package, ask.Table = from.Package, from.Table
 		noneNamed := len(ask.Tools) == 0
 		if noneNamed {
-			ask.Tools = usedTools(got.book, f.tags())
+			ask.Tools = usedTools(got.book, f.scopes(got.book, f.tags()))
 			if f.moved != nil {
 				// the lines of the tools the parts moved to need and the old ones did not
-				had := usedTools(got.book, f.moved.Tags)
+				had := usedTools(got.book, f.scopes(got.book, f.moved.Tags))
 				ask.Tools = slices.DeleteFunc(slices.Clone(ask.Tools), func(tool string) bool { return slices.Contains(had, tool) })
 			}
 		}

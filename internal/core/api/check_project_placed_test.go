@@ -45,8 +45,10 @@ type placedProject struct {
 	install   func(w *porttest.World, root model.Root) *porttest.StandinPlugin
 	release   map[string]string // laid over the release's own files
 	wrap      func(p *port.Ports, a *coreapi.ProjectAsk)
-	manifest  []string          // changes to the release's manifest, as shipsPlugin takes them
-	links     map[string]string // links of the project, by path, to their targets
+	manifest  []string            // changes to the release's manifest, as shipsPlugin takes them
+	links     map[string]string   // links of the project, by path, to their targets
+	bundle    func(string) string // changes the release's rulebook file
+	tags      string              // the pin's tags after part:go, each with its comma
 }
 
 // check runs gragas check in the project.
@@ -99,6 +101,9 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	if c.twoOf {
 		spoil = append(spoil, `"targets": ["source"]`, `"targets": ["source", "config"]`)
 	}
+	if c.bundle != nil {
+		tree[format.RulebookFile] = releaseJSON(c.bundle(tree[format.RulebookFile]))
+	}
 	spoil = append(spoil, c.manifest...)
 	shipsPlugin(t, tree, "standin", places, spoil...)
 	tree["presets/standin/standin.conf"] = cmp.Or(c.preset, presetKeys)
@@ -127,7 +132,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		}
 	}
 	files[".gragas/lock.json"] = lock
-	files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.0.0"}` + "\n"
+	files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"` + c.tags + `],"version":"1.0.0"}` + "\n"
 	w.Seed(string(l.Root), files)
 	for at, target := range c.links {
 		w.Link(l.Root, at, target)

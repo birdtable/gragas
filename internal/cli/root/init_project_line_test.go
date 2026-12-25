@@ -150,7 +150,7 @@ func TestInitOfAProjectSaysWhatWasAnsweredInTheLineToApply(t *testing.T) {
 	t.Parallel()
 	source := map[string]string{"rulebook.yaml": "format: 3\nname: demo\n"}
 	hand := `{"content_hash":"` + porttest.TreeSum(source) + `","format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"0.8.0"}` + "\n"
-	_, hash := releasedInit(t, nil)
+	_, hash := releasedInit(t, kindsTree(t))
 	for name, c := range map[string]struct {
 		args, answers []string
 		pin           string   // the pin by hand init replaces, "" for none
@@ -166,7 +166,7 @@ func TestInitOfAProjectSaysWhatWasAnsweredInTheLineToApply(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			start := func(args []string, answers ...string) *journalProcess {
-				j, _ := releasedInit(t, nil, args...)
+				j, _ := releasedInit(t, kindsTree(t), args...)
 				if c.pin != "" {
 					j.sc.out.SeedAnnotatedRelease(lineFrom, "v0.8.0", "demo", source)
 					j.sc.out.Seed(".", map[string]string{pinPath: c.pin})
