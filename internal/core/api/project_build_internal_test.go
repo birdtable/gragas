@@ -2,10 +2,13 @@ package coreapi
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -114,3 +117,80 @@ func TestABuildIsHandedTheBytesThatWereChecked(t *testing.T) {
 		t.Errorf("the plugin was given %+v, want the listed bytes alone", got)
 	}
 }
+
+// TestABuildThatLeavesOutAPlacedFileIsRefused. Risk: an answer lacks a placed
+// file, and the plan takes it away.
+func TestABuildThatLeavesOutAPlacedFileIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name    string
+		placed  []string
+		notDone []plugin.NotDone
+		refused bool
+	}{
+		{"only a shown file answers it", []string{"shown.json"}, nil, true},
+		{"one of two placed files", []string{"built.json", "other.json"}, nil, true},
+		{"one of two, with a not_done entry", []string{"built.json", "other.json"}, []plugin.NotDone{{Rule: "go.b.1", What: "the value"}}, true},
+		{"every placed file", []string{"built.json"}, nil, false},
+	} {
+		w := porttest.NewWorld(t)
+		o := ownSettings{tree: w.Ports().Tree, root: w.Seed("/proj", nil), plugins: noPlugins{}, say: asIs}
+		var to toPlace
+		for _, name := range c.placed {
+			to.files = append(to.files, project.PlaceFile{Tool: answered{}.Manifest().Tool, Name: name})
+		}
+		err := o.buildTool(t.Context(), leaving{notDone: c.notDone}, projectBooked{book: model.Book{}}, &to)
+		var refused *plugin.AnswerError
+		if got := errors.As(err, &refused) && refused.Path == "/files"; got != c.refused || !c.refused && err != nil {
+			t.Errorf("%s: %v, want refused %v", c.name, err, c.refused)
+		}
+	}
+}
+
+// leaving is answered with the given words on what it does not do.
+type leaving struct {
+	answered
+	notDone []plugin.NotDone
+}
+
+func (l leaving) Build(ctx context.Context, req plugin.BuildRequest) (plugin.BuildResponse, error) {
+	got, err := l.answered.Build(ctx, req)
+	got.NotDone = l.notDone
+	return got, err
+}
+
+// TestCheckIsNotGreenWhereTheBuildLeavesOutAChangedPlacedFile. Risk: someone
+// edits a placed file the plugin no longer writes, and check says nothing.
+func TestCheckIsNotGreenWhereTheBuildLeavesOutAChangedPlacedFile(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	root := w.Seed("/proj", map[string]string{presetsDir + "/standin/other.json": "edited\n"})
+	c := placedCheck{tree: w.Ports().Tree, l: project.Loaded{Root: root},
+		from: toPlace{files: []project.PlaceFile{{Tool: "standin", Name: "other.json"}}}}
+	c.ask.Plugins.Plugins, c.ask.Plugins.Root = installed{pl: openedBuild{}}, root
+	if err := c.tool(t.Context(), "standin"); err != nil {
+		t.Fatal(err)
+	}
+	if said := fmt.Sprint(c.out.NotChecked); !strings.Contains(said, "other.json") {
+		t.Errorf("check says %s, want the tool named as not checked", said)
+	}
+}
+
+// installed is a Plugins with pl installed.
+type installed struct {
+	port.Plugins
+	pl port.Plugin
+}
+
+func (installed) List(context.Context, string) ([]model.PluginRef, error) {
+	return []model.PluginRef{{Name: "standin", Version: "1.0.0"}}, nil
+}
+
+func (i installed) Open(context.Context, string, model.PluginRef) (port.Plugin, error) {
+	return i.pl, nil
+}
+
+// openedBuild is answered that can be closed, as an opened plugin is.
+type openedBuild struct{ answered }
+
+func (openedBuild) Close() error { return nil }

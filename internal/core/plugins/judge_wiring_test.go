@@ -70,6 +70,10 @@ func TestJudgeRefusesWiringTheSchemaCannotHold(t *testing.T) {
 			}
 			m.Setting.Argv.File = "f"
 		}, placing, "/place", "holds 17 names"},
+		{"the project's own file under a placed name", func(m *plugin.Tool) {
+			own := strings.ToUpper(m.Place[0])
+			m.Build = &plugin.ManifestBuild{Own: &own}
+		}, placing, "/build/own", "is place 0's name"},
 		{"a name that climbs", func(m *plugin.Tool) { m.Place[1] = ".." }, placing, "/place/1", "is not one name"},
 		{"a name with a separator", func(m *plugin.Tool) { m.Place[1] = "a/b" }, placing, "/place/1", "is not one name"},
 		{"a name with a backslash", func(m *plugin.Tool) { m.Place[1] = "a" + `\` + "b" }, placing, "/place/1", "is not one name"},

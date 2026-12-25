@@ -253,7 +253,7 @@
           "items": {
             "$ref": "#/$defs/placeName"
           },
-          "description": "the files gragas places in the project, each at .gragas/presets/<tool>/<name>, for a tool whose config cannot extend an installed build, or one that extends and also reads a placed file of the entries. Each name is one step: no separator, no . or .., and no two that one disk would hold as one name, which the opener refuses. Absent where there is nothing to place; an empty list is refused, leave the key out. The names are what the plugin's preset op answers files by; gragas writes them, never the plugin"
+          "description": "the files gragas places in the project, each at .gragas/presets/<tool>/<name>, for a tool whose config cannot extend an installed build, or one that extends and also reads a placed file of the entries. Each name is one step: no separator, no . or .., and no two that one disk would hold as one name, which the opener refuses. Absent where there is nothing to place; an empty list is refused, leave the key out. The names are what the plugin's build answers files by; gragas writes them, never the plugin"
         },
         "setting": {
           "oneOf": [

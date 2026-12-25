@@ -156,6 +156,12 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err := judgeBuild(m, got); err != nil {
 		return failed(err)
 	}
+	// a placed file the answer leaves out would be taken away, whatever the
+	// answer says it does not do
+	if left := unbuilt(m.Tool, to.files, got.Files); len(left) > 0 {
+		return failed(&plugin.AnswerError{Path: "/files", Why: "the plugin " + m.Name + " builds no " + left[0].Name +
+			", which the release places for the tool"})
+	}
 	to.files = slices.DeleteFunc(to.files, func(f project.PlaceFile) bool { return f.Tool == m.Tool })
 	for _, f := range got.Files {
 		if f.Role == plugin.RoleBuilt {
@@ -170,6 +176,17 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		return failed(err)
 	}
 	return nil
+}
+
+// unbuilt are the files of placed for tool that built holds no file to load at.
+func unbuilt(tool string, placed []project.PlaceFile, built []plugin.BuiltFile) []project.PlaceFile {
+	var left []project.PlaceFile
+	for _, f := range placed {
+		if f.Tool == tool && !slices.ContainsFunc(built, func(b plugin.BuiltFile) bool { return b.Role == plugin.RoleBuilt && b.Path == f.Name }) {
+			left = append(left, f)
+		}
+	}
+	return left
 }
 
 // noteNoBuild adds to to's notes that the lines of tool wait for its build,

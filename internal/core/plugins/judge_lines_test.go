@@ -35,6 +35,7 @@ func TestJudgeBuildHoldsTheLinesOfAnAnswer(t *testing.T) {
 		{"an empty step", located, line(plugin.LineFormString, "/extends", "{build}//b"), "/lines/0/target"},
 		{"a dot step", located, line(plugin.LineFormString, "/extends", "{build}/./b"), "/lines/0/target"},
 		{"no package to be below", plugin.Tool{Build: build}, line(plugin.LineFormString, "/extends", "{build}/b"), "/lines/0/target"},
+		{"a module of a built file", located, line(plugin.LineFormModule, "", "lint.conf"), "/lines/0/target"},
 		{"a module that names a key", located, line(plugin.LineFormModule, "/extends", "{build}/index.mjs"), "/lines/0/at"},
 	} {
 		answer := plugin.BuildResponse{Files: files, Lines: []plugin.AddLine{c.line}}

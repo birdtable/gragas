@@ -68,6 +68,9 @@ func judgeWiring(m plugin.Tool) error {
 	if err := judgeSetting(m); err != nil {
 		return err
 	}
+	if err := judgeOwn(m); err != nil {
+		return err
+	}
 	if w := m.Wiring; w != nil {
 		if err := judgeLines(*w); err != nil {
 			return err
@@ -198,6 +201,20 @@ func judgePlace(place []string) error {
 		if j := slices.IndexFunc(place[:i], func(p string) bool { return model.SameName(p, name) }); j >= 0 {
 			return &ManifestError{Path: at, Why: fmt.Sprintf("%s is place %d's name, %s, on a disk that folds names, and each placed file is its own", plugin.Shown(name), j, plugin.Shown(place[j]))}
 		}
+	}
+	return nil
+}
+
+// judgeOwn holds the project's own file apart from the placed files: once
+// gragas writes one at its name, the lock holds it as a placed file and every
+// later build is refused.
+func judgeOwn(m plugin.Tool) error {
+	if m.Build == nil || m.Build.Own == nil {
+		return nil
+	}
+	own := *m.Build.Own
+	if j := slices.IndexFunc(m.Place, func(p string) bool { return model.SameName(p, own) }); j >= 0 {
+		return &ManifestError{Path: "/build/own", Why: fmt.Sprintf("%s is place %d's name, %s, and the project's own file is never written", plugin.Shown(own), j, plugin.Shown(m.Place[j]))}
 	}
 	return nil
 }

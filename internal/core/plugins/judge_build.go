@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
@@ -20,6 +21,9 @@ func JudgeBuild(m plugin.Tool, r plugin.BuildResponse, named func(path string) b
 		return &plugin.AnswerError{Why: "the manifest names no build, so there is no file to write"}
 	}
 	for i, f := range r.Files {
+		if m.Build.Own != nil && model.SameName(f.Path, *m.Build.Own) {
+			return &plugin.AnswerError{Path: fmt.Sprintf("/files/%d/path", i), Why: "is the name of build.own, the project's own file, which is never written"}
+		}
 		if !named(f.Path) {
 			return &plugin.AnswerError{Path: fmt.Sprintf("/files/%d/path", i), Why: "matches no pattern of the manifest's build.names"}
 		}
@@ -45,8 +49,8 @@ var lineTarget = regexp.MustCompile(`^[A-Za-z0-9@._/:+-]+$`)
 
 // judgeLine holds one line a build answers for a person to paste, into a config
 // that may be a program: its target is a file of the role built in the same
-// answer, or {build}/ and a path below the located npm package, and in the form
-// module it names no key. The member's path is below the line's own.
+// answer, or {build}/ and a path below the located npm package; in the form
+// module it is the second alone and the line names no key. The member's path is below the line's own.
 func judgeLine(m plugin.Tool, files []plugin.BuiltFile, l plugin.AddLine) *plugin.AnswerError {
 	if l.Form == plugin.LineFormModule && l.At != "" {
 		return &plugin.AnswerError{Path: "/at", Why: "a line in the form module names no key of the config, so at is empty"}
@@ -57,6 +61,9 @@ func judgeLine(m plugin.Tool, files []plugin.BuiltFile, l plugin.AddLine) *plugi
 		return refuse("holds a character a line's target may not, or a hole that is not the first step {" + plugin.HoleBuild + "}")
 	}
 	if !ofBuild {
+		if l.Form == plugin.LineFormModule {
+			return refuse("in the form module does not start with {" + plugin.HoleBuild + "}/, and a bare name is imported as an npm package")
+		}
 		built := func(f plugin.BuiltFile) bool { return f.Role == plugin.RoleBuilt && f.Path == l.Target }
 		if !slices.ContainsFunc(files, built) {
 			return refuse("is no file of the role built in this answer, and does not start with {" + plugin.HoleBuild + "}/")
