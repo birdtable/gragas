@@ -50,7 +50,6 @@ func TestEveryFileABuildAnswersIsWritten(t *testing.T) {
 func severalPresetFiles(w *porttest.World, root model.Root) {
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"
-	p.Facts.Needs = []string{plugin.FeaturePresetFiles}
 	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf", "more/library.conf"}, Mark: true}
 	p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
 		return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: "x\n", Role: plugin.RoleBuilt}, {Path: "more/library.conf", Text: "y\n", Role: plugin.RoleBuilt}}}, nil

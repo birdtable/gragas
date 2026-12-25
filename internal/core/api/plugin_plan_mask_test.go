@@ -122,7 +122,7 @@ func TestAPluginUpgradesPlanHidesAListedName(t *testing.T) {
 	}
 	was := of("1.0.0", grant("standin", "bin/"+madeUpName, madeUpName)+", "+grant(madeUpName, "bin/a", "--version"), "")
 	is := of("1.1.0", grant("standin", "bin/"+madeUpName+".b", "version")+", "+grant(madeUpName+"-b", "bin/a", madeUpName),
-		`"resolve_from": "`+madeUpName+`/shared", "wiring": {"import": {"at": "/`+madeUpName+`", "form": "list", "target": "standin"}, "install": ["go", "install", "`+madeUpName+`"]}, `)
+		`"resolve_from": "`+madeUpName+`/shared", "wiring": {"install": ["go", "install", "`+madeUpName+`"]}, `)
 	holdsUnder(t, func(list string) *coreapi.Change { return namedUp(t, list, was, is) }, "Plugin <name>@1.1.0",
 		"from <name>@1.0.0: sha256:",
 		"to <name>@1.1.0: sha256:",
@@ -131,7 +131,6 @@ func TestAPluginUpgradesPlanHidesAListedName(t *testing.T) {
 		"grant <name> added: its version is asked with <name>",
 		"resolve_from changed: <name>/shared (was none)",
 		"the install words changed: go install <name> (was none)",
-		"the wiring import changed: /<name> as list (was none)",
 		"file:plugins/<name>/1.1.0/testdata/<name>: added",
 		"plugin:<name>@1.1.0: sha256:",
 		"plugin:<name>@1.0.0: lock entry removed",
@@ -182,7 +181,7 @@ func TestAnUpgradesLinesAreMaskedBeforeTheyAreEscaped(t *testing.T) {
 				{Found: &plugin.ProgramFound{ID: "found", VersionArgv: []string{word}, Versions: ">=1.0.0", VersionPattern: &word}},
 				{Script: &plugin.ProgramScript{ID: "script", Manifest: word, ScriptAt: word, Interpreter: word, VersionArgv: []string{word}, Versions: ">=1.0.0", VersionPattern: &word}},
 			},
-			Wiring: &plugin.Wiring{Install: []string{word}, Import: &plugin.WiringImport{At: word, Form: "list"}},
+			Wiring: &plugin.Wiring{Install: []string{word}},
 		}
 	}
 	u := plugins.UpgradePlan{Old: model.PluginRef{Name: "standin", Version: "1.0.0"}, OldManifest: tool("a"), NewManifest: tool(tipped)}
@@ -194,10 +193,10 @@ func TestAnUpgradesLinesAreMaskedBeforeTheyAreEscaped(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(strings.Join(held, "\n"), model.Shown(tipped)); n != 13 {
-		t.Errorf("the plan holds the word %d times, want 13:\n%s", n, strings.Join(held, "\n"))
+	if n := strings.Count(strings.Join(held, "\n"), model.Shown(tipped)); n != 12 {
+		t.Errorf("the plan holds the word %d times, want 12:\n%s", n, strings.Join(held, "\n"))
 	}
-	if all := strings.Join(said, "\n"); len(said) != len(held) || strings.Contains(all, madeUpName) || strings.Count(all, "<name>") != 13 {
+	if all := strings.Join(said, "\n"); len(said) != len(held) || strings.Contains(all, madeUpName) || strings.Count(all, "<name>") != 12 {
 		t.Errorf("said as:\n%s", all)
 	}
 }
