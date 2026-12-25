@@ -85,7 +85,7 @@ func PlacedTool(at string) string {
 
 // belowTool says whether name is a path below a tool's folder, none of its
 // steps one gragas or git keeps for itself.
-func belowTool(name string) bool { return validLockPath(name) && !ofGragasOrGit(name) }
+func belowTool(name string) bool { return validLockPath(name) && !OfGragasOrGit(name) }
 
 // PlacedIn is the folder of the project that holds the file at, relative to the
 // root and "" for the root itself, where at is a file gragas placed.
