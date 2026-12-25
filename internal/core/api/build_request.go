@@ -1,30 +1,24 @@
 package coreapi
 
 import (
-	"path"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/link"
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// buildPackages is the packages of a build request for tool: each package of
-// pkgs with its tags and the entries it holds, each over the files the apply
-// function gives its rules. folder is the one that holds .gragas/, from the
-// repository's root.
-//
-// Unfinished: no caller asks a plugin to build yet.
-func buildPackages(book model.Book, folder, tool string, pkgs []project.Package, entries []link.Entry) ([]plugin.BuildPackage, error) {
+// buildPackages is the packages of a build or compare request for tool: each of
+// units with its tags and the entries it holds, each over the files the apply
+// function gives its rules.
+func buildPackages(book model.Book, tool string, units []unit, entries []link.Entry) ([]plugin.BuildPackage, error) {
 	rules := make(map[model.RuleID]model.Rule, len(book.Rules))
 	for _, r := range book.Rules {
 		rules[r.ID] = r
 	}
 	out := []plugin.BuildPackage{}
-	for _, p := range pkgs {
-		scope := project.DeclaredScope(book, p.Tags)
-		at := path.Join(folder, p.Path)
+	for _, u := range units {
+		scope, at := u.scope, u.dir
 		if at == "." {
 			at = ""
 		}

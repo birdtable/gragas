@@ -61,6 +61,22 @@ func (c *scripted) DecodeMerge(data []byte) (plugin.MergeResponse, error) {
 	return plugin.MergeResponse{}, c.refusals[string(data)]
 }
 
+func (c *scripted) DecodeBuild(data []byte, _ string) (plugin.BuildResponse, error) {
+	return plugin.BuildResponse{}, c.refusals[string(data)]
+}
+
+func (c *scripted) DecodeCompare(data []byte) (plugin.CompareResponse, error) {
+	return plugin.CompareResponse{}, c.refusals[string(data)]
+}
+
+func (c *scripted) DecodeReport(data []byte) (plugin.ReportResponse, error) {
+	return plugin.ReportResponse{}, c.refusals[string(data)]
+}
+
+func (c *scripted) DecodeComments(data []byte) (plugin.CommentsResponse, error) {
+	return plugin.CommentsResponse{}, c.refusals[string(data)]
+}
+
 // approvedBut is a Trust that approves every digest but no. The host only
 // asks: any other method of Trust is a nil call, and panics.
 type approvedBut struct {

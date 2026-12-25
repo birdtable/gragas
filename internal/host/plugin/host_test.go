@@ -121,6 +121,22 @@ func (c *codec) DecodeMerge(data []byte) (plugin.MergeResponse, error) {
 	return plugin.MergeResponse{}, c.decoded(data)
 }
 
+func (c *codec) DecodeBuild(data []byte, _ string) (plugin.BuildResponse, error) {
+	return plugin.BuildResponse{}, c.decoded(data)
+}
+
+func (c *codec) DecodeCompare(data []byte) (plugin.CompareResponse, error) {
+	return plugin.CompareResponse{}, c.decoded(data)
+}
+
+func (c *codec) DecodeReport(data []byte) (plugin.ReportResponse, error) {
+	return plugin.ReportResponse{}, c.decoded(data)
+}
+
+func (c *codec) DecodeComments(data []byte) (plugin.CommentsResponse, error) {
+	return plugin.CommentsResponse{}, c.decoded(data)
+}
+
 // rig is one host of the rows with what it was made with.
 type rig struct {
 	host    *Host
