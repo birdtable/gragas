@@ -7,7 +7,6 @@ import (
 	"path"
 
 	"github.com/birdtable/gragas/internal/core/link"
-	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -41,7 +40,7 @@ func BindEntries(p port.Ports, ask ProjectAsk, root model.Root) EntriesOfBinding
 			return nil, nil, fmt.Errorf("the plugin of %s built no file: %w", b.Tool, err)
 		}
 		answer := asked.answers[0]
-		if err := plugins.JudgeBuild(pl.Manifest(), answer); err != nil {
+		if err := judgeReleaseBuild(pl.Manifest(), answer); err != nil {
 			return nil, nil, fmt.Errorf("%s answered a build that is refused: %w", b.Tool, maskedFrom(pl, err))
 		}
 		for _, f := range presetFilesOf(b.Tool, pl.Manifest(), answer) {
