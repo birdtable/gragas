@@ -5,24 +5,21 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 )
 
 // TestByFiles holds a rule's own paths and an exemption's files to the rules
 // they are of.
 func TestByFiles(t *testing.T) {
-	reach := func(id model.RuleID) (bool, []string, []string) {
-		switch id {
-		case "web.paths":
-			return true, []string{"web/src/**"}, nil
-		case "web.lift":
-			return true, nil, []string{"web/gen/**"}
-		case "web.gone":
-			return false, nil, nil
-		}
-		return true, nil, nil
+	rules := map[model.RuleID]model.Rule{
+		"web.whole": {ID: "web.whole"},
+		"web.paths": {ID: "web.paths", Scope: &model.Scope{Paths: []string{"web/src/**"}}},
+		"web.lift":  {ID: "web.lift", Exemptions: []model.Exemption{{Paths: []string{"web/gen/**"}}}},
+		"other.out": {ID: "other.out"},
 	}
-	got := link.ByFiles(reach, []link.Entry{{Rules: []model.RuleID{"web.whole", "web.paths", "web.lift", "web.gone"}}})
+	reach := link.ReachOf(project.Scope{Parts: []string{"web"}}, rules)
+	got := link.ByFiles(reach, []link.Entry{{Rules: []model.RuleID{"web.whole", "web.paths", "web.lift", "other.out"}}})
 	want := "[[web.whole] [] []] [[web.paths] [web/src/**] []] [[web.lift] [] [web/gen/**]] "
 	var said string
 	for _, f := range got {
