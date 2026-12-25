@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pathglob"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -172,11 +173,29 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 	return out, notes, nil
 }
 
-// judgeReleaseBuild is plugins.JudgeBuild of a release's build, which is always
+// judgeBuild is plugins.JudgeBuild with the manifest's build.names read as
+// patterns.
+func judgeBuild(m plugin.Tool, got plugin.BuildResponse) error {
+	var names []pathglob.Glob
+	if m.Build != nil {
+		for i, n := range m.Build.Names {
+			g, err := pathglob.Parse(n)
+			if err != nil {
+				return &plugin.AnswerError{Why: fmt.Sprintf("the manifest's build.names[%d] is no pattern", i)}
+			}
+			names = append(names, g)
+		}
+	}
+	return plugins.JudgeBuild(m, got, func(path string) bool {
+		return slices.ContainsFunc(names, func(g pathglob.Glob) bool { return g.Match(path) })
+	})
+}
+
+// judgeReleaseBuild is judgeBuild of a release's build, which is always
 // given entries: an answer that loads no file and names nothing it does not do
 // would ship the tool with none of them, so it is refused.
 func judgeReleaseBuild(m plugin.Tool, got plugin.BuildResponse) error {
-	if err := plugins.JudgeBuild(m, got); err != nil {
+	if err := judgeBuild(m, got); err != nil {
 		return err
 	}
 	if len(got.NotDone) == 0 && !slices.ContainsFunc(got.Files, func(f plugin.BuiltFile) bool { return f.Role == plugin.RoleBuilt }) {

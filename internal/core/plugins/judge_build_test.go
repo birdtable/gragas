@@ -17,6 +17,7 @@ func TestJudgeBuild(t *testing.T) {
 	needs := func(n string) plugin.BuildResponse {
 		return plugin.BuildResponse{Requires: []plugin.Requirement{{Name: n}}}
 	}
+	named := func(p string) bool { return p == "lint.conf" || p == "parts/web.conf" }
 	for _, c := range []struct {
 		name   string
 		answer plugin.BuildResponse
@@ -28,7 +29,7 @@ func TestJudgeBuild(t *testing.T) {
 		{"a listed package", needs("@made-up/more"), ""},
 		{"an unlisted package", needs("@made-up/else"), "/requires/0/name"},
 	} {
-		err := plugins.JudgeBuild(tool, c.answer)
+		err := plugins.JudgeBuild(tool, c.answer, named)
 		var refused *plugin.AnswerError
 		switch {
 		case c.at == "" && err != nil:

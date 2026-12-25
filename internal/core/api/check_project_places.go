@@ -10,7 +10,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
-	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -267,7 +266,7 @@ func completedPreset(ctx context.Context, tree port.Tree, root model.Root, book 
 	if err != nil {
 		return nil, fmt.Errorf("the build failed: %w", err)
 	}
-	if err := plugins.JudgeBuild(m, got); err != nil {
+	if err := judgeBuild(m, got); err != nil {
 		return nil, err
 	}
 	out := map[string][]byte{}
