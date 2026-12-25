@@ -6,6 +6,7 @@ package coreapi
 import (
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -38,7 +39,7 @@ func (c *placedCheck) beside(at string) string {
 	if path.Dir(at) == path.Join(".gragas", presetsDir) {
 		return "a file of a tool is read in the folder of its tool, and this is no folder"
 	}
-	tool, name := path.Base(path.Dir(at)), path.Base(at)
+	tool, name, _ := strings.Cut(strings.TrimPrefix(at, path.Join(".gragas", presetsDir)+"/"), "/")
 	version := "release " + c.l.Pin.Version
 	own, owns := c.from.owns[tool]
 	if _, packaged := c.from.packaged[tool]; packaged && !c.holds(at) {

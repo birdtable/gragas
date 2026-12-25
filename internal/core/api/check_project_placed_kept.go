@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -23,9 +24,9 @@ func toolsWithPlaces(book model.Book) map[string]bool {
 	return out
 }
 
-// keptBelow is each file and folder in a tool's folder of the project's presets
-// folder, and each entry of the presets folder that is no folder, by its path
-// from folder, the one that holds .gragas/.
+// keptBelow is each file below a tool's folder of the project's presets folder,
+// however deep, and each entry of the presets folder that is no folder, by its
+// path from folder, the one that holds .gragas/.
 func keptBelow(repo fs.FS, folder string) ([]string, error) {
 	dir := path.Join(folder, ".gragas", presetsDir)
 	tools, err := fs.ReadDir(repo, dir)
@@ -41,12 +42,19 @@ func keptBelow(repo fs.FS, folder string) ([]string, error) {
 			out = append(out, path.Join(".gragas", presetsDir, t.Name()))
 			continue
 		}
-		files, err := fs.ReadDir(repo, path.Join(dir, t.Name()))
+		err := fs.WalkDir(repo, path.Join(dir, t.Name()), func(at string, e fs.DirEntry, err error) error {
+			switch {
+			case errors.Is(err, fs.ErrNotExist): // a folder whose last file has gone
+				return nil
+			case err != nil:
+				return fmt.Errorf("%s could not be listed: %w", at, err)
+			case !e.IsDir():
+				out = append(out, path.Join(".gragas", presetsDir, strings.TrimPrefix(at, dir+"/")))
+			}
+			return nil
+		})
 		if err != nil {
-			return out, fmt.Errorf("%s could not be listed: %w", path.Join(dir, t.Name()), err)
-		}
-		for _, f := range files {
-			out = append(out, path.Join(".gragas", presetsDir, t.Name(), f.Name()))
+			return out, err
 		}
 	}
 	return out, nil

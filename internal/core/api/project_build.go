@@ -237,7 +237,7 @@ func (o ownSettings) noteUnread(tool string, ownName *string, held []model.LockF
 	}
 	for _, at := range kept {
 		switch {
-		case path.Dir(at) != path.Join(".gragas", presetsDir, tool), own != "" && path.Base(at) == own,
+		case !strings.HasPrefix(at, path.Join(".gragas", presetsDir, tool)+"/"), own != "" && at == path.Join(".gragas", presetsDir, tool, own),
 			slices.ContainsFunc(held, func(h model.LockFile) bool { return model.SameName(h.Path, at) }),
 			slices.ContainsFunc(to.files, func(f project.PlaceFile) bool { return model.SameName(f.Path(), at) }):
 			continue
