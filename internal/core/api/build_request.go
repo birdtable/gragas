@@ -52,9 +52,29 @@ func buildEntries(tool string, filed []link.Filed) ([]plugin.BuildEntry, error) 
 
 // releaseBuild is what a release asks a plugin's build for tool: one package at
 // the root with every entry that has a rule, in the files the rule itself
-// names, at the lowest version the plugin serves, with no line of a project's
-// and nothing a project decided.
+// names, with no line of a project's and nothing a project decided.
 func releaseBuild(p port.Ports, root model.Root, book model.Book, tool string, m plugin.Tool, entries []link.Entry) (plugin.BuildRequest, error) {
+	req, err := buildRequest(p, root, tool, m, entries)
+	if err != nil {
+		return plugin.BuildRequest{}, err
+	}
+	rules := make(map[model.RuleID]model.Rule, len(book.Rules))
+	for _, r := range book.Rules {
+		rules[r.ID] = r
+	}
+	built, err := buildEntries(tool, link.ByFiles(link.ReleaseReach(rules), entries))
+	if err != nil {
+		return plugin.BuildRequest{}, err
+	}
+	req.Packages = []plugin.BuildPackage{{Tags: []string{}, Entries: built}}
+	return req, nil
+}
+
+// buildRequest is what every build of tool is handed, a release's and a
+// project's, at the lowest version the plugin serves: all but the packages and
+// the project's own files. root is where the rulebook's presets lie. An entry
+// the plugin can't be given ends it.
+func buildRequest(p port.Ports, root model.Root, tool string, m plugin.Tool, entries []link.Entry) (plugin.BuildRequest, error) {
 	var none plugin.BuildRequest
 	if m.Build == nil {
 		return none, fmt.Errorf("%s: the manifest names no build", tool)
@@ -75,16 +95,8 @@ func releaseBuild(p port.Ports, root model.Root, book model.Book, tool string, m
 			return none, fmt.Errorf("%s: %s is bound off, and the plugin %s@%s does not need %s, so it would write the entry on: use a release of it whose manifest needs %s", tool, e.Binding.Key, m.Name, m.Version, plugin.FeatureOffEntries, plugin.FeatureOffEntries)
 		}
 	}
-	rules := make(map[model.RuleID]model.Rule, len(book.Rules))
-	for _, r := range book.Rules {
-		rules[r.ID] = r
-	}
-	built, err := buildEntries(tool, link.ByFiles(link.ReleaseReach(rules), entries))
-	if err != nil {
-		return none, err
-	}
 	req := plugin.BuildRequest{ToolVersion: vr.Lower.Version, VersionFrom: plugin.VersionFromManifest, Inputs: inputs,
-		Places: canon.Object{}, Packages: []plugin.BuildPackage{{Tags: []string{}, Entries: built}}, Own: []plugin.File{},
+		Places: canon.Object{}, Packages: []plugin.BuildPackage{}, Own: []plugin.File{},
 		LeftOut: []plugin.RuleLeftOut{}, Level: []plugin.RuleLevel{}, Changed: []plugin.RuleChange{}, Shown: []plugin.RuleChange{}}
 	if m.Build.Mark {
 		mark := link.Mark()
