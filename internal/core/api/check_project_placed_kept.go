@@ -54,7 +54,7 @@ func keptBelow(repo fs.FS, folder string) ([]string, error) {
 			return nil
 		})
 		if err != nil {
-			return out, err
+			return out, fmt.Errorf("%s could not be listed: %w", path.Join(dir, t.Name()), err)
 		}
 	}
 	return out, nil

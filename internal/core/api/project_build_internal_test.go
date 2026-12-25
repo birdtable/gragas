@@ -203,3 +203,52 @@ func (i installed) Open(context.Context, string, model.PluginRef) (port.Plugin, 
 type openedBuild struct{ answered }
 
 func (openedBuild) Close() error { return nil }
+
+// asked is a stand-in of source alone that keeps the packages its build was
+// given.
+type asked struct {
+	answered
+	got *[]plugin.BuildPackage
+}
+
+func (a asked) Manifest() plugin.Tool {
+	m := a.answered.Manifest()
+	m.Targets = []plugin.Target{plugin.TargetSource}
+	return m
+}
+
+func (a asked) Build(ctx context.Context, req plugin.BuildRequest) (plugin.BuildResponse, error) {
+	*a.got = req.Packages
+	return a.answered.Build(ctx, req)
+}
+
+// TestAProjectsBuildIsGivenNoEntryAtATargetThePluginDoesNotServe. Risk: the
+// plugin refuses an entry the release itself left out, and init stops at it; or
+// an entry that fills no place names no rule, and the file is built without it.
+func TestAProjectsBuildIsGivenNoEntryAtATargetThePluginDoesNotServe(t *testing.T) {
+	t.Parallel()
+	binding := func(target model.TargetType, key string) model.Binding {
+		return model.Binding{Tool: "standin", Target: target, Key: key, Severity: model.SeverityError}
+	}
+	book := model.Book{Rules: []model.Rule{{ID: "go.a.1", Status: model.Active, Bindings: []model.Binding{
+		binding(model.TargetType(plugin.TargetSource), "served"), binding(model.TargetType(plugin.TargetContainer), "unserved")}}}}
+	w := porttest.NewWorld(t)
+	o := ownSettings{tree: w.Ports().Tree, root: w.Seed("/proj", nil), plugins: noPlugins{}, say: asIs}
+	var got []plugin.BuildPackage
+	var to toPlace
+	if err := o.buildTool(t.Context(), asked{got: &got}, projectBooked{book: book, units: []unit{{dir: ".", scope: project.Scope{Parts: []string{"go"}}}}}, &to); err != nil {
+		t.Fatal(err)
+	}
+	var keys []string
+	for _, p := range got {
+		for _, e := range p.Entries {
+			keys = append(keys, e.Key+" "+strings.Join(e.Rules, ","))
+		}
+	}
+	if !slices.Equal(keys, []string{"served go.a.1"}) {
+		t.Errorf("the plugin was given the entries %q, want the one at source with its rule", keys)
+	}
+	if len(to.files) != 1 {
+		t.Errorf("the plan places %+v, want the built file", to.files)
+	}
+}

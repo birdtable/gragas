@@ -27,7 +27,7 @@ C17    passed  a malformed request ends in a bug error or a crash, never in
 C18    passed  entries has a recording for each tool version tested
 C19    passed  findings has a planted output, a clean control and a tool failure
 C20    passed  plan has a one-round case and a refused case with a path
-C21    passed  preset has a golden, the mark on its first line and a refused
+C21    passed  build has a golden, the mark on its first line and a refused
                option
 C22    passed  rank has a pair each for tighter, weaker and same, and a swap
                swaps the answer

@@ -98,7 +98,7 @@ C20    not asked  plan has a one-round
                   case and a refused
                   case with a path: plan
                   is not in provides
-C21    not asked  preset has a golden,
+C21    not asked  build has a golden,
                   the mark on its first
                   line and a refused
                   option: preset is not

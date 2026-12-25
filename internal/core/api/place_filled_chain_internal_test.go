@@ -25,7 +25,7 @@ type buildKept struct {
 }
 
 func (buildKept) Manifest() plugin.Tool {
-	return plugin.Tool{Tool: "standin", ToolVersions: ">=1.0.0", Place: []string{"standin.json"},
+	return plugin.Tool{Tool: "standin", ToolVersions: ">=1.0.0", Place: []string{"standin.json"}, Targets: []plugin.Target{plugin.TargetSource},
 		Provides: []plugin.Op{plugin.OpBuild}, Build: &plugin.ManifestBuild{Names: []string{"standin.json"}}}
 }
 
@@ -41,7 +41,7 @@ func (b buildKept) Build(_ context.Context, req plugin.BuildRequest) (plugin.Bui
 func TestInitAndCheckFillWithTheBindingTheChainHolds(t *testing.T) {
 	t.Parallel()
 	rule := func(id model.RuleID, severity model.Severity, value string, tightens model.RuleID) model.Rule {
-		return model.Rule{ID: id, Status: model.Active, Bindings: []model.Binding{{Tool: "standin", Key: "k",
+		return model.Rule{ID: id, Status: model.Active, Bindings: []model.Binding{{Tool: "standin", Target: model.TargetType(plugin.TargetSource), Key: "k",
 			Severity: severity, Value: value, Tightens: tightens,
 			Options: map[string]any{"deny": []any{nil}}, Fills: map[string]any{"/deny/0": "views"}}}}
 	}
@@ -60,7 +60,7 @@ func TestInitAndCheckFillWithTheBindingTheChainHolds(t *testing.T) {
 		pinned := map[string]any{"views": []any{"web/**"}}
 		own := ownSettings{plugins: noPlugins{}}
 
-		filled, err := completedEntries(context.Background(), own.plugins, own.at, book, pinned, "standin")
+		filled, err := completedEntries(context.Background(), own.plugins, own.at, book, pinned, plugin.Tool{Tool: "standin", Targets: []plugin.Target{plugin.TargetSource}})
 		if err != nil || len(filled) != 1 {
 			t.Fatalf("%s: init fills %+v, %v; want one entry", name, filled, err)
 		}

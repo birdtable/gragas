@@ -8,8 +8,8 @@ lint-a@1.0.0  lint-a  yes       not used: lint-a 1.1.0 is installed, and the new
                                 the one every command uses
 lint-a@1.1.0  lint-a  no
 lint-b@1.0.0          no        the plugin's digest is not the manifest's: lint-b 1.0.0 reads as
-                                sha256:7f422240e55722912e8f57f8e19cd5cf30606797d981745e41a42a3bd
-                                5f0fdf7, and its lock holds
+                                sha256:0d715679df62a69c80dff31c7b57330ed6ebb85bab230b5589a77d95c
+                                baa7dc5, and its lock holds
                                 sha256:5550b51133d888e39fc6590ad9f46b86a7f9738d17d90bb516677b101
                                 b2bbf4e
 lint-c@1.0.0          no        the plugin's digest is not the manifest's: lint-c 1.0.0 reads as

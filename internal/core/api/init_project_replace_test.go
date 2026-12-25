@@ -119,19 +119,28 @@ func TestProjectInitReplacesAPinOfTheRulebooksSource(t *testing.T) {
 // Risk: a place dropped from a project's pin in silence.
 func TestProjectInitStopsAtAPlaceTheNewReleaseDoesNotDeclare(t *testing.T) {
 	t.Parallel()
-	w, root, f := pinnedByHand(t, sourceTree(), map[string]string{".gragas/pin.json": handPinNaming()})
-	before := heldFiles(t, w, root)
-	planned, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
-	if ok {
-		t.Error("there is a plan over a place the release does not declare")
-	}
-	for name, out := range map[string]coreapi.Outcome{"the plan": planned, "the yes": newProjectInit(t, w, root, f, true).Apply(t.Context(), "")} {
-		if out.Word != model.NotReady || out.Refusal == nil || !strings.Contains(out.Refusal.Observed(), "the place views, which this release does not know") {
-			t.Errorf("%s ends %s, %v, %v; want it not ready with the place named", name, out.Word, out.Refusal, out.Cause)
-		}
-	}
-	if now := heldFiles(t, w, root); !maps.Equal(now, before) {
-		t.Errorf("the project now holds %v", now)
+	for under, c := range map[string]struct{ list, place string }{"no list": {"", "views"}, "the place listed": {"^views$\n", "<name>"}} {
+		t.Run(under, func(t *testing.T) {
+			t.Parallel()
+			w, root, f := pinnedByHand(t, sourceTree(), map[string]string{".gragas/pin.json": handPinNaming()})
+			if c.list != "" {
+				w.SeedOutside("/names", c.list)
+				f.NamesFile = "/names"
+			}
+			before := heldFiles(t, w, root)
+			planned, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
+			if ok {
+				t.Error("there is a plan over a place the release does not declare")
+			}
+			for name, out := range map[string]coreapi.Outcome{"the plan": planned, "the yes": newProjectInit(t, w, root, f, true).Apply(t.Context(), "")} {
+				if out.Word != model.NotReady || out.Refusal == nil || !strings.Contains(out.Refusal.Observed(), "the place "+c.place+", which this release does not know") {
+					t.Errorf("%s ends %s, %v, %v; want it not ready with the place said as %s", name, out.Word, out.Refusal, out.Cause, c.place)
+				}
+			}
+			if now := heldFiles(t, w, root); !maps.Equal(now, before) {
+				t.Errorf("the project now holds %v", now)
+			}
+		})
 	}
 }
 

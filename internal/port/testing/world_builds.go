@@ -30,11 +30,12 @@ func (w *World) ShipsBuilds(root string, tree map[string]string) {
 		p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Inputs: []string{"standin.conf"}, Own: &own}
 		p.Facts.Provides = append(p.Facts.Provides, plugin.OpBuild)
 		p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
-			text := *in.Inputs[0].Data.Text
+			var text strings.Builder
+			text.WriteString(*in.Inputs[0].Data.Text)
 			for _, f := range in.Own {
-				text += *f.Data.Text
+				text.WriteString(*f.Data.Text)
 			}
-			return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: text, Role: plugin.RoleBuilt}}}, nil
+			return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: text.String(), Role: plugin.RoleBuilt}}}, nil
 		}
 		w.PluginsOf().Install(root, ref, p)
 	}

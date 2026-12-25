@@ -114,7 +114,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err != nil {
 		return failed(err)
 	}
-	entries, err := completedEntries(ctx, o.plugins, o.at, in.book, in.pinned, m.Tool)
+	entries, err := completedEntries(ctx, o.plugins, o.at, in.book, in.pinned, m)
 	if err != nil {
 		return failed(err)
 	}
@@ -194,9 +194,10 @@ func unbuilt(tool string, placed []project.PlaceFile, built []plugin.BuiltFile) 
 	return left
 }
 
-// completedEntries is the entries of tool's bindings, those that fill from
-// places completed with the ones pinned names.
-func completedEntries(ctx context.Context, installed port.Plugins, at model.Root, book model.Book, pinned map[string]any, tool string) ([]link.Entry, error) {
+// completedEntries is the entries of m's tool a project's build is given: taken
+// from the book as a release takes its own, at m's targets alone, with those
+// that fill from places completed with the ones pinned names.
+func completedEntries(ctx context.Context, installed port.Plugins, at model.Root, book model.Book, pinned map[string]any, m plugin.Tool) ([]link.Entry, error) {
 	f, err := newPlaceFill(book, pinned)
 	if err != nil {
 		return nil, err
@@ -205,17 +206,27 @@ func completedEntries(ctx context.Context, installed port.Plugins, at model.Root
 	if err != nil {
 		return nil, err
 	}
-	all, placed := f.entries(chain, func(_ model.RuleID, bd model.Binding) bool {
-		return isEntryOf(bd, tool)
-	})
-	if !placed {
+	tool := m.Tool
+	served := make([]model.TargetType, len(m.Targets))
+	for i, t := range m.Targets {
+		served[i] = model.TargetType(t)
+	}
+	by, _ := link.Shippable(book, chain, func(t string) bool { return t == tool },
+		func(string) ([]model.TargetType, bool) { return served, true })
+	all := slices.DeleteFunc(by[tool], func(e link.Entry) bool { return e.Binding.Key == "" })
+	if !slices.ContainsFunc(all, filledByPlace) {
 		return all, nil
 	}
 	done, err := link.Complete(all, f.places, slices.Contains(book.Identity.HandWrittenPresets, tool), f.onTrial)
 	if err != nil {
 		return nil, fmt.Errorf("the entries of %s could not be completed: %w", tool, err)
 	}
-	return append(slices.DeleteFunc(all, func(e link.Entry) bool { return e.Binding.Fills != nil }), done.Entries...), nil
+	return append(slices.DeleteFunc(all, filledByPlace), done.Entries...), nil
+}
+
+// filledByPlace is whether a binding behind e fills from a place.
+func filledByPlace(e link.Entry) bool {
+	return slices.ContainsFunc(e.Bound, func(b link.Bound) bool { return b.Binding.Fills != nil })
 }
 
 // listedInputs is the files the manifest's build.inputs names, as the release

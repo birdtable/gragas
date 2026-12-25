@@ -85,6 +85,9 @@ func (f *placeFill) entries(chain model.Chain, stands func(model.RuleID, model.B
 		}
 		return strings.Compare(string(a.Binding.Target), string(b.Binding.Target))
 	})
+	for i := range out {
+		f.name(&out[i])
+	}
 	return out, placed
 }
 
@@ -111,7 +114,9 @@ func (f *placeFill) complete(ctx context.Context, tree port.Tree, held release.F
 		return
 	}
 	m := pl.Manifest()
-	entries, placed := f.entries(f.chain, func(rule model.RuleID, bd model.Binding) bool { return standsFor(rule, bd, m.Tool, bs) })
+	entries, placed := f.entries(f.chain, func(rule model.RuleID, bd model.Binding) bool {
+		return standsFor(rule, bd, m.Tool, bs) && servedAt(m.Targets, bd)
+	})
 	if !placed {
 		return
 	}

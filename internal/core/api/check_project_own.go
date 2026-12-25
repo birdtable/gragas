@@ -152,7 +152,7 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 	if own == "" && len(linters) > 0 {
 		own = linters[0].Path
 	}
-	entries, err := completedEntries(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, c.read.book, c.l.Pin.Places, tool)
+	entries, err := completedEntries(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, c.read.book, c.l.Pin.Places, plugin.Tool{Tool: tool, Targets: c.from.targets[tool]})
 	if err != nil {
 		return req, "", err
 	}
