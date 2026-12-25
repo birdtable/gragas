@@ -105,7 +105,7 @@ func upLockOf(version, sum string, files map[string]string) string {
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		list = append(list, `{"digest":"`+digest.Prefixed([]byte(files[p]))+`","path":"`+p+`"}`)
 	}
-	return `{"commit":"","files":[` + strings.Join(list, ",") + `],"fingerprint":"` + sum + `","format":1,"plugins":[],"release":"fixture-parent","tools":[],"version":"` + version + `"}` + "\n"
+	return `{"commit":"","files":[` + strings.Join(list, ",") + `],"fingerprint":"` + sum + `","format":3,"package":"","plugins":[],"release":"fixture-parent","tools":[],"version":"` + version + `","written":[]}` + "\n"
 }
 
 // withFile is files with data at p.

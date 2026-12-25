@@ -77,7 +77,7 @@ func TestARefusalHidesAListedName(t *testing.T) {
 			return err
 		},
 		"a version of the lock": func() error {
-			_, err := project.ReadLockRecord(".gragas/lock.json", []byte(`{"format":1,"release":"x","version":"`+hiddenName+`"}`+"\n"))
+			_, err := project.ReadLockRecord(".gragas/lock.json", []byte(`{"format":3,"release":"x","version":"`+hiddenName+`"}`+"\n"))
 			return err
 		},
 		"two refused files": func() error {

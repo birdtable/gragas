@@ -21,9 +21,10 @@ import (
 // was made with gragas release, so the pin stays and init makes the lock it
 // lacks; otherwise the release holds no rulebook.json or its tag states no
 // fingerprint (holdsSource), and init replaces the pin. It is nil for a pin that is not
-// init's to touch: one beside a lock, readable or not, one that is refused, and
-// one that names a folder of the repository. The release is fetched into the
-// cache and held to the pin's own content hash first: a tree that is not the
+// init's to touch: one beside a lock, in order or not, one that is refused, and
+// one that names a folder of the repository. Beside a lock of another form it is
+// a refusal, and beside one the disk does not give an error (otherLockForm). The
+// release is fetched into the cache and held to the pin's own content hash first: a tree that is not the
 // one pinned is a refusal (RefusalOf), and one that cannot be read is an error.
 // rulebook is the one the project is to follow in place of a pin that goes, ""
 // for the pin's: another is refused, as that is a switch. typed is the content
@@ -37,7 +38,7 @@ func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases
 // holdsSource says it, "" for a built release.
 func unlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases, rulebook, typed string) (old *model.Pin, why string, err error) {
 	if _, err := p.Tree.Stat(root, projectLockPath); err == nil {
-		return nil, "", nil
+		return nil, "", otherLockForm(p, root)
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return nil, "", fmt.Errorf("%s could not be read: %w", projectLockPath, err)
 	}
