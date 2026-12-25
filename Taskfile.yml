@@ -2003,3 +2003,11 @@ tasks:
     cmds:
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} secrets CALL_LIMIT={{shellQuote .CALL_LIMIT}}
         timeout: 59m
+
+  # The night's try (long-runs.yml's go-nightly extra-checks). It approves plugins, so its script refuses to run anywhere but
+  # on a hosted runner.
+  ci-try-empty:
+    desc: this commit tried in empty projects, as the night's extra check on Linux
+    cmds:
+      - cmd: sh gate/ci-try-empty.sh
+        timeout: 44m
