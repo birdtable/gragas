@@ -10,7 +10,6 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -53,10 +52,7 @@ func harnessShipped(t *testing.T, change func(b *porttest.Bundles, root string))
 	}
 	tool := porttest.NewStandinPlugin()
 	tool.Facts.Name, tool.Facts.Tool, tool.Facts.Extends = shipsTool, shipsTool, true
-	tool.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf"}
-	tool.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "a\n"}}}, nil
-	}
+	buildsText(tool, standinBuild(false), "a\n")
 	w.PluginsOf().Install(root, model.PluginRef{Name: shipsTool, Version: "2.0.0"}, tool)
 	p := withBundles(w.Ports(), b)
 	p.Plugins = judgedPlugins{Plugins: p.Plugins, b: b}
