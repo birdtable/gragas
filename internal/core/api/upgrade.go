@@ -239,5 +239,5 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	if err := w.harnesses(ctx, got.to); err != nil {
 		return upgrading{}, err
 	}
-	return w.files(got)
+	return w.files(ctx, got)
 }

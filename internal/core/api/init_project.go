@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -27,6 +28,10 @@ type ProjectInit struct {
 	// Places is what the project names, as a places file holds it, nil for
 	// none: a pin replaced then keeps its own.
 	Places map[string]any
+	// Files names the project's files, a package's manifest among them.
+	Files ProjectNames
+	// packages reads the scopes of the project's packages, once overPackages set it.
+	packages func(model.Book, []string) []project.Scope
 	// Publishers are the publishers of checks the command says yes to.
 	Publishers []string
 	// Moves says the command moves the parts of a pinned project (PartsToMove):
@@ -135,6 +140,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		}
 		code = f.code
 		var pl model.Plan
+		f = f.overPackages(ctx, p, root)
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
 		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings}, f, got, inputs)
 		if err != nil {

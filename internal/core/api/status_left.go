@@ -174,3 +174,12 @@ func unitScopes(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	}
 	return out
 }
+
+// packageScopes are the scopes of the packages of the project at l, or the scope
+// of tags alone where the packages cannot be read.
+func packageScopes(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) []project.Scope {
+	if out := unitScopes(ctx, p, l, ask, book); len(out) > 0 {
+		return out
+	}
+	return []project.Scope{project.DeclaredScope(book, l.Pin.Tags)}
+}

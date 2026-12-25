@@ -134,12 +134,12 @@ func besidePin(l project.Loaded, name string) string {
 
 // files is the reading of an upgrade that read got: its plan's input, the
 // files it depends on and the files it writes, the lock last.
-func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
+func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, error) {
 	l := w.r.l
 	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
 	u.in.Waivers, u.in.Placed = w.waivers.Waivers, w.placed
-	lines, err := upgradedRunLines(w.r.p.Tree, got.to, l.Pin.Tags, w.r.say)
+	lines, err := upgradedRunLines(w.r.p.Tree, got.to, packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book), w.r.say)
 	if err != nil {
 		return upgrading{}, refusedOver(err, advise(w.r.maintainer("to mend release "+got.to.pin.version)), "release %s of %s: %v", got.to.pin.version, l.Pin.Rulebook, err)
 	}

@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -40,6 +41,31 @@ func SeeParts(ctx context.Context, root model.Root, open func() (port.History, e
 		lines = append(lines, line)
 	}
 	return project.Tick(c.Layers, seen), lines, len(seen) > 0
+}
+
+// SeeKinds is a line for each kind of c that the files tracked at root show,
+// by the same signs a part is seen by. It ticks nothing: the person decides.
+func SeeKinds(ctx context.Context, root model.Root, open func() (port.History, error), deps port.Dependencies,
+	c ProjectChoices, say func(string) string) (lines []string) {
+	if len(c.Book.KindSigns) == 0 {
+		return nil
+	}
+	tracked := trackedFiles(ctx, root, open)
+	if !tracked.Known {
+		return []string{"the tracked files could not be listed, so no kind is proposed from them"}
+	}
+	seen, shown, unread := seenParts(root, deps, c.Book.KindSigns, tracked, say)
+	for _, why := range unread {
+		lines = append(lines, why+"; no kind is proposed from it")
+	}
+	for i, s := range seen {
+		line := fmt.Sprintf("proposed: %s, seen in %s", strings.TrimPrefix(s.Part, model.KindDimension+"."), shown[i])
+		if s.More > 0 {
+			line += fmt.Sprintf(" and %d more", s.More)
+		}
+		lines = append(lines, line)
+	}
+	return lines
 }
 
 // seenParts are the parts the tracked files show by signs, with where each is
