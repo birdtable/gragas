@@ -11,7 +11,7 @@ import (
 
 // TestAToolInForceInOnePackageIsWiredForTheProject: the pin declares both
 // kinds, so its own scope is exempt, and the one package of the other kind
-// brings the rule's tool into init's tools and into the hooks check reads.
+// brings the rule's tool into init's tools and into init's hooks.
 // Planted failure: the packages' scopes are the declared scope alone.
 func TestAToolInForceInOnePackageIsWiredForTheProject(t *testing.T) {
 	t.Parallel()
