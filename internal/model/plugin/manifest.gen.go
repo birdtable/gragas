@@ -2802,6 +2802,8 @@ type ManifestBuild struct {
 	Inputs []string `json:"inputs"`
 	// Mark is true: the mark stands in the first line of every built file.
 	Mark bool `json:"mark"`
+	// Own is where the tool's config cannot take in another file (extends false): the project's own file below .gragas/presets/<tool>/, which gragas reads and never writes and hands to build and compare as own. Absent where extends is true.
+	Own *string `json:"own"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -2814,6 +2816,9 @@ func (x ManifestBuild) ToCanon() canon.Value {
 	o["names"] = listOf(x.Names, func(x0 string) canon.Value { return canon.String(x0) })
 	o["inputs"] = listOf(x.Inputs, func(x0 string) canon.Value { return canon.String(x0) })
 	o["mark"] = canon.Bool(x.Mark)
+	if x.Own != nil {
+		o["own"] = canon.String((*x.Own))
+	}
 	return o
 }
 
@@ -2829,7 +2834,7 @@ func (x *ManifestBuild) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "requires", "names", "inputs", "mark"); err != nil {
+	if err := known(o, p, "requires", "names", "inputs", "mark", "own"); err != nil {
 		return err
 	}
 	{
@@ -2902,6 +2907,18 @@ func (x *ManifestBuild) read(v canon.Value, p string) error {
 			return err
 		}
 		x.Mark = t1
+	}
+	{
+		m, ok := o["own"]
+		if ok {
+			var s string
+			s1, err := text(m, pointer(p, "own"), 1, 128, pattern11)
+			if err != nil {
+				return err
+			}
+			s = s1
+			x.Own = &s
+		}
 	}
 	return nil
 }

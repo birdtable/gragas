@@ -96,10 +96,11 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
 	own := ask.own(p.Tree, out.l.Root, out.l.Folder, placeWords{presetLine, say})
-	if out.files, err = own.fill(ctx, out.files, got.book, pin.Places); err != nil {
+	in, err := bookedAt(ctx, p, out.l, ask, got, pin.Places, out.l.Records.Lock.Tools)
+	if err != nil {
 		return projectPlaces{}, err
 	}
-	if out.files, err = own.into(ctx, out.files, out.l.Records.Lock.Tools); err != nil {
+	if out.files, err = own.built(ctx, out.files, in); err != nil {
 		return projectPlaces{}, err
 	}
 	return out, nil
@@ -196,7 +197,7 @@ func (r projectPlaces) dropped(tree port.Tree) (PresetReport, error) {
 		if err != nil {
 			return PresetReport{}, err
 		}
-		says, tool := " places it no more", path.Base(path.Dir(h.Path))
+		says, tool := " places it no more", project.PlacedTool(h.Path)
 		if r.files.unused[tool] {
 			says = " places it only for parts this project has none of"
 		}

@@ -589,27 +589,42 @@ func TestACheckThatCannotKeepItsRecordSaysSo(t *testing.T) {
 	}
 }
 
-// TestOwnSettingsThatChangeNoFileAreNotCompared: a settings file whose merge
-// leaves the release's bytes is neither compared nor listed. Planted failure:
-// every check of such a project pays the plugin's call.
-func TestOwnSettingsThatChangeNoFileAreNotCompared(t *testing.T) {
+// TestAnOwnFileIsComparedThoughNoByteChanges: an own file is compared once,
+// also where the placed bytes are the release's, and with no own file the
+// plugin is not asked. Planted failure: compare is skipped for equal bytes,
+// and what the plugin could not read is never said.
+func TestAnOwnFileIsComparedThoughNoByteChanges(t *testing.T) {
 	t.Parallel()
-	calls := 0
-	got, _, err := placedProject{own: "d on\n", have: presetKeys, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
-		p := reads(w, root)
-		p.OnMerge = func(plugin.MergeRequest) (plugin.MergeResponse, error) {
-			return plugin.MergeResponse{Merged: true, Files: []plugin.MergedFile{{Path: "standin.conf", Text: presetKeys}}}, nil
-		}
-		p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
-			calls++
-			return plugin.CompareResponse{}, nil
-		}
-		return p
-	}}.check(t)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if calls != 0 || len(got.Own) != 0 || placedSaid(got) != "" {
-		t.Errorf("%d calls, own %+v, said %q", calls, got.Own, placedSaid(got))
+	for _, tc := range []struct {
+		name, own string
+		calls     int
+	}{{"an own file the built file doesn't show", "d on\n", 1}, {"no own file", "", 0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			calls := 0
+			got, _, err := placedProject{own: tc.own, have: presetKeys, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				p := reads(w, root)
+				p.OnMerge = func(plugin.MergeRequest) (plugin.MergeResponse, error) {
+					return plugin.MergeResponse{Merged: true, Files: []plugin.MergedFile{{Path: "standin.conf", Text: presetKeys}}}, nil
+				}
+				p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+					calls++
+					return plugin.CompareResponse{Unread: []plugin.Unread{{File: ownAt, Why: "a line it can't read"}}}, nil
+				}
+				return p
+			}}.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			unread := 0
+			for _, f := range got.Findings {
+				if f.File == ownAt {
+					unread++
+				}
+			}
+			if calls != tc.calls || unread != tc.calls {
+				t.Errorf("%d calls and %d findings, want %d: %q", calls, unread, tc.calls, placedSaid(got))
+			}
+		})
 	}
 }

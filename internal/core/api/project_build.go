@@ -1,0 +1,181 @@
+package coreapi
+
+// The files a project's placed tools read are the answers of their plugins'
+// build: the one call, for what is placed and for whether what is there is
+// still that.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/plugins"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// projectBooked is what a project's build is made from beside the release's
+// files: its book, its packages, the places its pin names and the files its
+// lock holds.
+type projectBooked struct {
+	release release.Fetched
+	book    model.Book
+	units   []unit
+	pinned  map[string]any
+	held    []model.LockFile
+}
+
+// bookedAt is what the build of the project at l is made from, with the release
+// got, the places pinned names and the files its lock holds.
+func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, got pinnedRelease, pinned map[string]any, held []model.LockFile) (projectBooked, error) {
+	units, _, _, err := projectUnits(ctx, p, p.Tree.FS(l.Root), l, ask)
+	if err != nil {
+		return projectBooked{}, projectNotReady(err)
+	}
+	return projectBooked{release: got.held, book: got.book, units: units, pinned: pinned, held: held}, nil
+}
+
+// built is from with the files of each tool replaced by those its plugin's
+// build answers for the project: a package each of units, the entries completed
+// with the pin's places, and the project's own file where the tool's config
+// can't take one in. With a plugin of the release not approved none is opened,
+// and every file is left out as one the plan can't show.
+func (o ownSettings) built(ctx context.Context, from toPlace, in projectBooked) (_ toPlace, err error) {
+	var tools []string
+	for _, f := range from.files {
+		if !slices.Contains(tools, f.Tool) {
+			tools = append(tools, f.Tool)
+		}
+	}
+	if len(tools) == 0 {
+		return from, nil
+	}
+	if o.release != nil && len(o.release.open) > 0 {
+		for _, tool := range tools {
+			from = o.release.leaveTool(from, o.folder, tool)
+		}
+		return from, nil
+	}
+	chosen, err := chosenPlugins(ctx, o.plugins, o.at, from.tested)
+	if err != nil {
+		return toPlace{}, o.unopened(err)
+	}
+	defer func() { err = errors.Join(err, closePresetPlugins(chosen)) }()
+	from.files = slices.Clone(from.files)
+	for _, tool := range tools {
+		pl, found := chosen[tool]
+		if !found {
+			way := o.wayTo(nil, "gragas upgrade")
+			return toPlace{}, &apply.NotReadyError{Hint: way.hint, Advice: way.advice,
+				Reason: "no plugin is installed for " + o.say(tool) + ", so the file the release places for it cannot be built"}
+		}
+		if err := o.buildTool(ctx, pl, in, &from); err != nil {
+			return toPlace{}, err
+		}
+	}
+	return from, nil
+}
+
+// buildTool replaces the files of pl's tool in to with those pl builds, and adds
+// what it says it can't do.
+func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBooked, to *toPlace) error {
+	m := pl.Manifest()
+	failed := func(err error) error {
+		why := "the file placed for " + m.Tool + " could not be built: " + err.Error()
+		return &maskedError{err: err, text: saidSentence(why, o.say)}
+	}
+	if m.Build == nil || !slices.Contains(m.Provides, plugin.OpBuild) {
+		way := o.wayTo(nil, "gragas upgrade")
+		return &apply.NotReadyError{Hint: way.hint, Advice: way.advice,
+			Reason: "the plugin of " + o.say(m.Tool) + " builds nothing, so the file placed for it cannot be written"}
+	}
+	for _, name := range m.Build.Inputs {
+		if _, err := listedFile(o.tree, in.release, path.Join(presetsDir, m.Tool, name), "the file placed for "+m.Tool+" cannot be built"); err != nil {
+			return failed(err)
+		}
+	}
+	entries, err := completedEntries(ctx, o.plugins, o.at, in.book, in.pinned, m.Tool)
+	if err != nil {
+		return failed(err)
+	}
+	req, err := buildRequest(port.Ports{Tree: o.tree}, in.release.Root, m.Tool, m, entries)
+	if err != nil {
+		return failed(err)
+	}
+	if req.Packages, err = buildPackages(in.book, m.Tool, in.units, entries); err != nil {
+		return failed(err)
+	}
+	var own ownFile
+	if m.Build.Own != nil {
+		f, there, err := o.read(m.Tool, *m.Build.Own, in.held)
+		if err != nil {
+			return err
+		}
+		input := model.Input{Path: f.path}
+		if there {
+			own, input.Digest = f, apply.DigestBytes(f.data)
+			req.Own = []plugin.File{{Path: f.path, Data: bytesOfFile(f.data)}}
+		}
+		to.inputs = append(to.inputs, input)
+	}
+	got, err := pl.Build(ctx, req)
+	var refused *plugin.CallError
+	switch {
+	case own.path != "" && errors.As(err, &refused) && refused.Code == plugin.CodeRefused:
+		return o.refused(own.path, own.path+" holds a setting that cannot be built into the placed file: "+refused.Error())
+	case err != nil:
+		return failed(err)
+	}
+	if err := plugins.JudgeBuild(m, got); err != nil {
+		return failed(err)
+	}
+	to.files = slices.DeleteFunc(to.files, func(f project.PlaceFile) bool { return f.Tool == m.Tool })
+	for _, f := range got.Files {
+		if f.Role == plugin.RoleBuilt {
+			to.files = append(to.files, project.PlaceFile{Tool: m.Tool, Name: f.Path, Data: []byte(f.Text), Own: own.path})
+		}
+	}
+	for _, n := range got.NotDone {
+		said := func(say func(string) string) string {
+			where := ""
+			if len(n.Folders) > 0 {
+				where = " in " + say(strings.Join(n.Folders, ", "))
+			}
+			return fmt.Sprintf("%s can't do %s of %s%s: %s", say(m.Tool), say(n.What), say(n.Rule), where, plugin.Shown(saidWords(n.Why, say)))
+		}
+		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
+	}
+	return nil
+}
+
+// completedEntries is the entries of tool's bindings, those that fill from
+// places completed with the ones pinned names.
+func completedEntries(ctx context.Context, installed port.Plugins, at model.Root, book model.Book, pinned map[string]any, tool string) ([]link.Entry, error) {
+	f, err := newPlaceFill(book, pinned)
+	if err != nil {
+		return nil, err
+	}
+	chain, err := presetChain(ctx, port.Ports{Plugins: installed}, at, book)
+	if err != nil {
+		return nil, err
+	}
+	all, placed := f.entries(chain, func(_ model.RuleID, bd model.Binding) bool {
+		return isEntryOf(bd, tool)
+	})
+	if !placed {
+		return all, nil
+	}
+	done, err := link.Complete(all, f.places, slices.Contains(book.Identity.HandWrittenPresets, tool), f.onTrial)
+	if err != nil {
+		return nil, err
+	}
+	return append(slices.DeleteFunc(all, func(e link.Entry) bool { return e.Binding.Fills != nil }), done.Entries...), nil
+}
