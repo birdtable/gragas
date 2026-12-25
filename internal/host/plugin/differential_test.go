@@ -85,19 +85,25 @@ func resultLists() [][]byte {
 // local, beside an i32 global, a memory, a funcref table, a passive element
 // segment and a passive data segment, so every instruction of the host's
 // features has what it names. The body is a const of each of args, instr,
-// and the end.
+// and the end. The function is exported as f.
 func probeModule(args, instr, result []byte) []byte {
+	return probeModuleOf(constOf, args, instr, result)
+}
+
+// probeModuleOf is probeModule with the operands push gives.
+func probeModuleOf(push func(vt byte) []byte, args, instr, result []byte) []byte {
 	out := []byte{0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00}
 	out = append(out, section(1, 1, append([]byte{0x60, 0x00}, vec(result)...))...)
 	out = append(out, section(3, 1, []byte{0x00})...)
 	out = append(out, section(4, 1, []byte{funcref, 0x00, 0x01})...)
 	out = append(out, section(5, 1, []byte{0x00, 0x01})...)
 	out = append(out, section(6, 1, code([]byte{i32, 0x01}, i32c(0), op(opEnd)))...)
+	out = append(out, section(7, 1, append(name("f"), exportFunc, 0x00))...)
 	out = append(out, section(9, 1, []byte{0x01, 0x00, 0x01, 0x00})...)
 	out = append(out, section(12, 1, nil)...)
 	body := []byte{0x01, 0x01, i32}
 	for _, a := range args {
-		body = append(body, constOf(a)...)
+		body = append(body, push(a)...)
 	}
 	body = append(append(body, instr...), opEnd)
 	out = append(out, section(10, 1, append(uleb128(uint64(len(body))), body...))...)
