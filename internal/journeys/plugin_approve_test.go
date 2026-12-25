@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -113,6 +114,8 @@ func TestPluginApproveFromLockCoversTheLockAndWritesOnlyWithApply(t *testing.T) 
 func TestPluginApproveOfAReleaseThatIsNotHereRecordsNothing(t *testing.T) {
 	t.Parallel()
 	dir, env, _ := onePlugin(t)
+	// the releases cache is read through git: a run with none ends on that
+	env["GRAGAS_CONFIG"], _ = settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
 	r, tr := approvalRun(t, dir, env, "plugin", "approve", "--from", "https://example.test/demo.git", "--version", "1.0.0",
 		"--content-hash", "t2:"+strings.Repeat("0", 64))
 	if r.code != 4 {

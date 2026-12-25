@@ -143,12 +143,14 @@ func TestUpgradeRefusesTwoVersionsOfOnePlugin(t *testing.T) {
 	t.Parallel()
 	u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", ships: func(files map[string]string) {
 		shipsPlugin(t, files, tabledTool, strings.ReplaceAll(tabledWiring, "standin", tabledTool))
-		at := "plugins/" + tabledTool + "/"
+		at, presets := "plugins/"+tabledTool+"/", "presets/"+tabledTool+"/"
+		files[presets+tabledTool+".conf"], files["checkers.jsonl"] = placedText, ""
+		if !strings.Contains(files["package.json"], `"1.1.0"`) {
+			return // the release the project is at ships one, or its lock would not read
+		}
 		// the second places a file of another name: two that place one path are refused
 		files[at+"2.0.0/plugin.json"] = strings.ReplaceAll(strings.Replace(files[at+"1.0.0/plugin.json"], `"version": "1.0.0"`, `"version": "2.0.0"`, 1), tabledTool+".conf", "other.conf")
-		files[at+"2.0.0/plugin.wasm"] = files[at+"1.0.0/plugin.wasm"]
-		presets := "presets/" + tabledTool + "/"
-		files[presets+tabledTool+".conf"], files[presets+"other.conf"], files["checkers.jsonl"] = placedText, placedText, ""
+		files[at+"2.0.0/plugin.wasm"], files[presets+"other.conf"] = files[at+"1.0.0/plugin.wasm"], placedText
 	}}
 	_, _, refused, err := upgraded(t, pinnedToStd(t, u))
 	const want = "another folder of the release ships a plugin of the name"

@@ -147,6 +147,8 @@ func TestAnUpgradeOverALockWithoutARowAsksForItsTarget(t *testing.T) {
 	t.Parallel()
 	u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.0.0": placedText, "1.1.0": placedText},
 		spoil: mergesOwn(), files: map[string]string{ownAt: ownText}, ask: func(a *coreapi.ProjectAsk) { a.Line = spaced }}
+	from := u.release(t, "1.0.0")
+	u.files[upLock] = lockWith(t, upLockOf("1.0.0", porttest.TreeSum(from), from), func(l *model.LockRecord) { l.Plugins = nil })
 	tree := u.release(t, "1.1.0")
 	shipsPlugin(t, tree, "other", extending)
 	u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {

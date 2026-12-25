@@ -24,6 +24,10 @@ func TestAPlanKeepsTheLockRowOfAFileItCannotShow(t *testing.T) {
 	t.Parallel()
 	const before, after = "the older lines\n", "the newer lines\n"
 	u := movedPlaces(t, map[string]string{"1.3.0": before, "1.4.0": after}, before+ownText, before+ownText, ownText)
+	u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+		t.Helper()
+		joins(w, rootOf(t, w)) // and none of them is approved yet
+	}
 	w := upWorld(t, u)
 	ch := planned(t, w, u)
 	out, _ := ch.Preview(t.Context())

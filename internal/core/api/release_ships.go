@@ -60,9 +60,6 @@ func shippedOf(ref model.PluginRef, b model.PluginBundle) []model.File {
 // not in tools and cannot be read or judged is refused: it cannot be told from a
 // harness's, which would be left out without a word. No module is opened.
 func harnessFolder(ctx context.Context, p port.Ports, root model.Root, tools []model.PluginRef) ([]model.File, error) {
-	if p.Plugins == nil {
-		return nil, nil
-	}
 	refs, err := p.Plugins.List(ctx, string(root))
 	if err != nil {
 		return nil, fmt.Errorf("the plugins installed under %s could not be listed: %w", root, err)

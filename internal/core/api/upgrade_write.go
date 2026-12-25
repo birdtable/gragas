@@ -149,20 +149,11 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 		u.inputs = append(u.inputs, w.waiverAt.input())
 	}
 	if moves := project.WaiverMoves(u.in); len(moves) > 0 {
-		// a file with a waiver in it was there to be read
-		n, ok, err := project.WaiversLineOff(w.waiverAt.data, w.waivers)
+		moved, err := w.movedWaivers(moves)
 		if err != nil {
-			return upgrading{}, fmt.Errorf("upgrade: %w", err)
+			return upgrading{}, err
 		}
-		if !ok {
-			return upgrading{}, refusedUpgrade(advise("move the file's own layout out of it "+againLine),
-				"%s is not in gragas's own form from line %d, and the upgrade changes %s in it and writes the file whole", w.waiverAt.file, n, model.Plural(len(moves), "waiver"))
-		}
-		data, err := project.RenderWaivers(project.MovedWaivers(w.waivers, moves, w.by))
-		if err != nil {
-			return upgrading{}, fmt.Errorf("upgrade: %w", err)
-		}
-		u.targets = append(u.targets, w.waiverAt.target(data))
+		u.targets = append(u.targets, moved)
 	}
 	if kept := got.src.kept; kept.own {
 		next := kept.held.Read(l.Pin.Source, w.by.On, release.Releases(got.src.list), release.StateArchive(got.src.list))
@@ -199,6 +190,25 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 	u.targets = append(u.targets, w.lockAt.target(data))
 	u.writeOwn(w.r.p.Tree, l.Root, l.Folder)
 	return u, nil
+}
+
+// movedWaivers is the waiver file with moves made in it, and a refusal where the
+// file is not in gragas's own form, since it is written whole.
+func (w upgradeWrite) movedWaivers(moves []project.WaiverMove) (model.Target, error) {
+	// a file with a waiver in it was there to be read
+	n, ok, err := project.WaiversLineOff(w.waiverAt.data, w.waivers)
+	if err != nil {
+		return model.Target{}, fmt.Errorf("upgrade: %w", err)
+	}
+	if !ok {
+		return model.Target{}, refusedUpgrade(advise("move the file's own layout out of it "+againLine),
+			"%s is not in gragas's own form from line %d, and the upgrade changes %s in it and writes the file whole", w.waiverAt.file, n, model.Plural(len(moves), "waiver"))
+	}
+	data, err := project.RenderWaivers(project.MovedWaivers(w.waivers, moves, w.by))
+	if err != nil {
+		return model.Target{}, fmt.Errorf("upgrade: %w", err)
+	}
+	return w.waiverAt.target(data), nil
 }
 
 // nextPin is the pin with the publishers of the yes, and with the release got
