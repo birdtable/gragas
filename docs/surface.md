@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:a77851cc185f1e8243046ee230f45605bcc0ba3a2847ee066a7f2cd4d63c1da0`
+Listing digest: `sha256:924b8aa7a902bee41379604827a693418d1b8d29d05b559cf2693641f1aa9ed1`
 
-Listing sum: `c1ea2cf8eaa9d082b678f9612b3b30cddc23cebd882a22ec3590c4401f757ff3`
+Listing sum: `10bccfe0b0e1b51c506ea0a87b1d3452e0b7945b477955ce69c923110c46332f`
 
 ## internal/port
 
-183 exported names.
+184 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -129,6 +129,7 @@ Listing sum: `c1ea2cf8eaa9d082b678f9612b3b30cddc23cebd882a22ec3590c4401f757ff3`
 - `Plugins.Judge` (method) **internal**: `func(m plugin.Tool) error` - Judge is what Open holds a manifest's content to past its bundle: the features it needs, the engine's judgement of it and the names a step's environment sets itself.
 - `Plugins.List` (method) **internal**: `func(ctx context.Context, root string) ([]model.PluginRef, error)` - List is the plugins installed under root, in the order of their name and then their version as bytes; none is a nil list and no error.
 - `Plugins.Open` (method) **internal**: `func(ctx context.Context, root string, ref model.PluginRef) (Plugin, error)` - Open is the plugin ref names, its manifest read and its module held to their digest, contract, features, imports and approval.
+- `Plugins.OpenFrom` (method) **internal**: `func(ctx context.Context, from Bundles, root string, ref model.PluginRef) (Plugin, error)` - OpenFrom is Open with the bundle of ref read from the bundles from, once, and held to all that Open holds one to, this machine's approval included: a release a project is about to pin brings its plugins with it, before any lock of the project names them.
 - `Plugins.Try` (method) **internal**: `func(ctx context.Context, m plugin.Tool, wasm []byte) (Trial, error)` - Try is the module wasm of a bundle under test, which no lock names, compiled and held to what a plugin's module is as Open holds it (gragas plugin test, C5), with m the manifest the caller read, or the zero value where it read none: the grants a plan's step is held to.
 - `Ports` (type) **internal**: `` struct{Tree Tree `port:"required"`; Writer Writer `port:"required"`; Lock Lock `port:"required"`; History History `port:"required"`; Remote Remote `port:"required"`; Medium Medium `port:"required"`; Sandbox Sandbox `port:"optional"`; Schema Schema `port:"required"`; Clock Clock `port:"required"`; Assets Assets `port:"required"`; Terminal Terminal `port:"required"`; Owned Owned `port:"required"`; FileNames FileNames `port:"required"`; Trust Trust `port:"required"`; Steps Steps `port:"required"`; Bundles Bundles `port:"required"`; Plugins Plugins `port:"required"`; FileJournal FileJournal `port:"required"`; Dependencies Dependencies `port:"optional"`; Store Store `port:"required"`; Seals Seals `port:"required"`} `` - Ports is every port gragas reaches the world through, filled once by cmd/gragas and handed down.
 - `Readers` (type) **internal**: `struct{Medium Medium; Remote Remote}` - Readers is the two ports a release is read through: the Medium that answers it and the Remote that sums and discards the copy placed.
@@ -817,7 +818,7 @@ Listing sum: `c1ea2cf8eaa9d082b678f9612b3b30cddc23cebd882a22ec3590c4401f757ff3`
 - `PluginChecks` (const) **internal**: `= 24` - PluginChecks is the number of checks that `plugin test` holds a bundle to, C1 to C23 and C25; done is said only when each of them passed once.
 - `PluginFilePattern` (type) **internal**: `` struct{Field string `json:"field"`; Form string `json:"form"`} `` - PluginFilePattern is a harness's field for a rule file's patterns, and the form it takes them in, "list" or "string".
 - `PluginGrant` (type) **internal**: `` struct{ID string `json:"id"`; Where string `json:"where"`; Path string `json:"path"`; Manifest string `json:"manifest"`; ScriptAt string `json:"script_at"`; Interpreter string `json:"interpreter"`; Versions string `json:"versions"`; VersionArgv []string `json:"version_argv"`; VersionPattern string `json:"version_pattern"`; WholeLine bool `json:"whole_line"`; CacheVars []string `json:"cache_vars"`} `` - PluginGrant is one program a plugin may ask the engine to run, as `plugin approve` shows it before the yes.
-- `PluginHarness` (type) **internal**: `` struct{Folder string `json:"folder"`; Index string `json:"index"`; FilePattern *PluginFilePattern `json:"file_pattern,omitempty"`; Hook *PluginHook `json:"hook,omitempty"`} `` - PluginHarness is what a harness plugin's approval covers, which runs no program: where its files go, and the hook a person will be asked to add.
+- `PluginHarness` (type) **internal**: `` struct{Off bool `json:"off,omitempty"`; Folder string `json:"folder"`; Index string `json:"index"`; FilePattern *PluginFilePattern `json:"file_pattern,omitempty"`; Hook *PluginHook `json:"hook,omitempty"`} `` - PluginHarness is what a harness plugin's approval covers, which runs no program: where its files go, and the hook a person will be asked to add.
 - `PluginHook` (type) **internal**: `` struct{File string `json:"file"`; Event string `json:"event"`; Matcher string `json:"matcher"`; Argv []string `json:"argv"`} `` - PluginHook is a harness's before-edit hook: the settings file the line is added to, the event, the matcher ("" for none) and the words of its command.
 - `PluginOpenerCheck` (const) **internal**: `= 25` - PluginOpenerCheck is C25, the opener's own judgement of the manifest.
 - `PluginRef` (type) **internal**: `struct{Name string; Version string}` - PluginRef names one installed plugin: the folder name of its bundle and the plugin's own version (plugins/<name>/<version>/).
@@ -2450,6 +2451,8 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `49f3e63beb66fe86d77c2437374960a805cb3364f3a81bdf5fbcc70c1b251a0b` the waiver and baseline entities were used by the removed report alone; their types and schemas leave with it. Experimental.
 - step `933dbc8891259ef0e7ecb685233d8a23d8099db3d370c32676ff1906d357b65c` the bundle document leaves contract 3.0 and its types leave with it, and the checker code a changelog lists drops reviewed_by, which was written empty. Experimental.
 - step `75456ccbcddc7caeaf3c05802e3e5e6e0d31a2cb8c1f0a3d8806b8ad374e33a1` the publishers a pin names, the holds record and what status reads of it, and how a wiring line goes into its place, now together with the recorded runs and unchecked-rule counts of model. Internal and experimental.
+- step `ba0a8548573744095b1b07bf70c76c722da4eb96037cd0c739a53a8fc12c2355` model.PluginHarness gains Off: a harness's plugin that a release ships and the project is not opted in to. Internal.
+- step `94c81d9f6f00a0903eda9f87df1a9712d6eeda07bbd2621afa9324412ba48fe7` port.Plugins gains OpenFrom: a plugin opened from the bundles the caller hands it, held to the same approval as Open. Internal.
 - step `ae3790769e08a6effad5e8168aeb2b225475b22e8f63890f4613bf5b3692db8f` the lock has one form, format 3: LockRecord gains Package, the place of the installed package, and always lists Written; no reader of an older form is kept. Experimental.
 - step `8307f7402ebcf21e7c010f34f395fee055ea3d84e5ffc5fe09e087e376a755d0` port gains ErrSourceForm, a source in no form this machine fetches a release from, so an upgrade names the source to correct and not a path to make readable. Experimental.
 - step `b8926efb416ab6a9114dc4b376ee53cf04fb38b9eee328e342c91aacf92d07d9` port gains ErrSourceUnread, a source path that could not be looked at, so an upgrade does not blame the releases cache for it. Experimental.

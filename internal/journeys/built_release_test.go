@@ -11,7 +11,7 @@ import (
 func newPlacingSource(t *testing.T, env map[string]string) builtSource {
 	t.Helper()
 	s := newBuiltSource(t, env)
-	servePresetsWired(t, s.book, func(args ...string) result { return run(t, s.book, env, args...) }, placedWiring)
+	servePresetsWired(t, s.book, func(args ...string) result { return run(t, s.book, env, args...) }, "golangci-lint", placedWiring)
 	commitAll(t, s.book, env)
 	return s
 }

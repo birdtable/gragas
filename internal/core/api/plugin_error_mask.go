@@ -36,6 +36,14 @@ func (m maskedPlugins) Open(ctx context.Context, root string, ref model.PluginRe
 	return maskedPlugin{p, m.names}, nil
 }
 
+func (m maskedPlugins) OpenFrom(ctx context.Context, from port.Bundles, root string, ref model.PluginRef) (port.Plugin, error) {
+	p, err := m.Plugins.OpenFrom(ctx, from, root, ref)
+	if err != nil {
+		return nil, err
+	}
+	return maskedPlugin{p, m.names}, nil
+}
+
 // maskedFrom is maskCall of an error judged after a call of p, by the list p
 // is masked by, where it is.
 // A plugin that did not come through maskingPlugins has no list, and its

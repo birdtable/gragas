@@ -53,10 +53,10 @@ func linkedWorld(t *testing.T, installed map[string]string, tested bool) proveWo
 		}
 		return plugin.PlanResponse{Final: true, Steps: []plugin.Step{{Run: &plugin.Run{Program: "lint-b", Argv: in.Fixtures}}}}, nil
 	}
-	ref := model.PluginRef{Name: "standin-lint-b", Version: "1.0.0"}
+	ref := model.PluginRef{Name: "lint-b", Version: "1.0.0"}
 	pw.w.PluginsOf().Install(string(pw.root), ref, b)
 	pw.w.SeedBundles(string(pw.root), map[model.PluginRef]model.PluginBundle{
-		{Name: "standin-lint-a", Version: "1.0.0"}: {Locked: proveBundle}, ref: {Locked: proveBundle},
+		{Name: "lint-a", Version: "1.0.0"}: {Locked: proveBundle}, ref: {Locked: proveBundle},
 	})
 	pw.w.SeedTool("lint-b", model.Found{Path: "/tools/lint-b", Version: "2.5.0"})
 	pw.w.SeedStep("lint-b", plugin.Result{Kind: plugin.KindRun, Exit: new(0), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})

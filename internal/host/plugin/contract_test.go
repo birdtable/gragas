@@ -185,6 +185,7 @@ func pluginsFixture(t *testing.T) contracttest.PluginsFixture {
 		Unopenable: plugin.Tool{Programs: []plugin.Program{{Found: &plugin.ProgramFound{CacheVars: []string{"PATH"}}}}},
 		Plugins:    h,
 		Root:       at,
+		Bundles:    bundles,
 		Empty:      empty,
 		Installed:  installed,
 		Missing:    ref("standin", "9.9.9"),

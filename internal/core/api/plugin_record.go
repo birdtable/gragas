@@ -134,8 +134,10 @@ func openRecorded(ctx context.Context, p port.Ports, ask PluginRecordAsk) (recor
 		return place, nil, ref, nil
 	}
 	pl, err := p.Plugins.Open(ctx, string(ask.Ask.Root), place.ref)
-	if errors.Is(err, port.ErrNotApproved) || errors.Is(err, port.ErrNotInstalled) {
-		// The host's own words: there is no second wording of them here.
+	_, ofLock := errors.AsType[*UnapprovedLock](err)
+	if !ofLock && (errors.Is(err, port.ErrNotApproved) || errors.Is(err, port.ErrNotInstalled)) {
+		// The host's own words: there is no second wording of them here. The
+		// plugins of a project's lock are approved at once, as PluginNext has it.
 		return place, nil, newRefusal(model.Refused, err.Error(), ask.pasted([]string{"gragas", "plugin", "approve", place.ref.Name + "@" + place.ref.Version}, "gragas plugin approve --help")), nil
 	}
 	if err != nil {

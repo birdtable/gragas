@@ -156,6 +156,8 @@ type pinnedRelease struct {
 // gragas than pin.engine is *olderEngine, once it is held to its hash.
 // Beside a refusal the answer is empty, but for a bad checker table, where it
 // holds the tag and nothing else, so no caller takes a refused release's files.
+// For a pin that asks for the copy alone the read ends where the release is
+// held, and no table of it is read.
 func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pinnedRelease, error) {
 	pin.say = rs.Say
 	if !versionText(pin.version) {
@@ -165,7 +167,6 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 		return pinnedRelease{}, pin.notFetched("no cache folder is set, so no release is read or fetched", rs.Again, nil)
 	}
 	want := pin.want()
-	source := want.Source
 	// A pin whose content hash is empty or in no form is refused, as Fetch
 	// refuses it before it fetches, so a run that fetches nothing names the
 	// refusal, not a fetch that would be refused. Such a run reads the cache
@@ -189,13 +190,16 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 		return pinnedRelease{}, refused
 	}
 	if errors.Is(err, port.ErrNotFetched) {
-		return pinnedRelease{}, pin.absent(err, rs.Again, source)
+		return pinnedRelease{}, pin.absent(err, rs.Again, want.Source)
 	}
 	if older := pin.engineHolds(got.List, err); older != nil {
 		return pinnedRelease{}, older
 	}
 	if err != nil {
 		return pinnedRelease{}, pin.unread(err, rs.Again)
+	}
+	if pin.copyAlone {
+		return pinnedRelease{pin: pin, source: want.Source, fresh: got.Fresh, held: got, moved: got.Moved}, nil
 	}
 	content, err := tableContent(ctx, p, rs, got)
 	got.List.FormBytes = nil // and this too
@@ -210,7 +214,18 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 		return pinnedRelease{}, pin.unread(err, rs.Again)
 	}
 	releasedParent(content.book.Identity.Extends)
-	return pinnedRelease{releaseContent: content, pin: pin, source: source, fresh: got.Fresh, held: got, moved: got.Moved}, nil
+	return pinnedRelease{releaseContent: content, pin: pin, source: want.Source, fresh: got.Fresh, held: got, moved: got.Moved}, nil
+}
+
+// heldCopy is the release pin names as the cache holds it: readPinned's own
+// read, asked for the copy alone.
+func heldCopy(ctx context.Context, p port.Ports, rs Releases, pin pinned) (release.Fetched, error) {
+	pin.copyAlone = true
+	got, err := readPinned(ctx, p, rs, pin)
+	if err != nil {
+		return release.Fetched{}, err
+	}
+	return got.held, nil
 }
 
 // absent is the error for a release the cache does not hold, on a run that

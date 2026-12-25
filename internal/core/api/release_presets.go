@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -33,12 +32,11 @@ func inputsApart(served map[string]port.Plugin) error {
 }
 
 // presetFolder is the preset files of the plugins that write one and each input
-// their manifests name, as the rulebook holds it, at presets/<tool>/, and each
-// such plugin as the lock holds it, its manifest and module at
-// plugins/<tool>/<version>/. A plugin whose files are not the lock's digest is
-// refused: the folder holds only what the lock names. So is a plugin that writes
-// no preset for a tool whose config gragas has no reader of (unreadPlugins),
-// and a rulebook that lacks a named input (presetInputs).
+// their manifests name, as the rulebook holds it, at presets/<tool>/, and the
+// plugins the release ships: each tool's (toolFolder) and each harness's the
+// lock names (harnessFolder). A plugin that writes no preset for a tool whose
+// config gragas has no reader of is refused (unreadPlugins), and so is a rulebook
+// that lacks a named input (presetInputs).
 func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain) (presets, plugins []model.File, err error) {
 	served, refs, bare, err := presetChoice(ctx, p, root, book.Identity.Tested)
 	if err != nil {
@@ -73,21 +71,12 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 			presets = append(presets, model.File{Path: path.Join(presetsDir, tool, in.Path), Data: []byte(*in.Data.Text)})
 		}
 	}
-	for _, tool := range slices.Sorted(maps.Keys(refs)) {
-		ref := refs[tool]
-		pb, err := p.Bundles.Read(ctx, string(root), ref)
-		if err != nil {
-			return nil, nil, fmt.Errorf("read the plugin of %s: %w", tool, err)
-		}
-		if pb.Read != pb.Locked {
-			return nil, nil, &release.Refusal{
-				Msg:  fmt.Sprintf("the plugin of %s reads as %s, not the %s the lock holds", tool, pb.Read, pb.Locked),
-				Hint: "install the plugin again, so its files are the ones the lock names", Advice: true,
-			}
-		}
-		at := path.Join(folderPlugins, tool, ref.Version)
-		plugins = append(plugins, model.File{Path: path.Join(at, pluginbundle.ManifestFile), Data: pb.Manifest},
-			model.File{Path: path.Join(at, "plugin.wasm"), Data: pb.Module})
+	if plugins, err = toolFolder(ctx, p, root, refs); err != nil {
+		return nil, nil, err
 	}
-	return presets, plugins, nil
+	harnesses, err := harnessFolder(ctx, p, root, slices.Concat(slices.Collect(maps.Values(refs)), slices.Collect(maps.Values(bare))))
+	if err != nil {
+		return nil, nil, err
+	}
+	return presets, append(plugins, harnesses...), nil
 }
