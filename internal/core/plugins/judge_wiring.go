@@ -52,6 +52,8 @@ var placeName = regexp.MustCompile(`^\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-
 //     targets no file below {build}/, the form without the feature
 //     import-module or the feature without it, and a setting in that form;
 //   - an install word that holds a placeholder but {source} and {version};
+//   - an install_plugin word that holds a placeholder but {name} and
+//     {versions}, or words that do not name both;
 //   - a run_line_all with no run_line that has --staged;
 //   - a baseline that holds neither command nor setting, or both;
 //   - a locate that holds neither form or both, and an npm locate where
@@ -128,10 +130,36 @@ func judgeLines(w plugin.Wiring) error {
 			return &ManifestError{Path: fmt.Sprintf("/wiring/install/%d", i), Why: err.Error()}
 		}
 	}
+	if err := judgeInstallPlugin(w.InstallPlugin); err != nil {
+		return err
+	}
 	if b := w.Baseline; b != nil && (b.Command == nil) == (b.Setting == nil) {
 		return &ManifestError{Path: "/wiring/baseline", Why: "a baseline holds exactly one of its two forms, command or setting"}
 	}
 	return judgeRunLineAll(w)
+}
+
+// judgeInstallPlugin holds install_plugin, where it is held, to the two holes
+// {name} and {versions}, each of which stands in it: a line without a range
+// would install a version the plugin does not know.
+func judgeInstallPlugin(words []string) error {
+	if words == nil {
+		return nil
+	}
+	var all []string
+	for i, word := range words {
+		holes, err := plugin.Holes(word, plugin.HoleName, plugin.HoleVersions)
+		if err != nil {
+			return &ManifestError{Path: fmt.Sprintf("/wiring/install_plugin/%d", i), Why: err.Error()}
+		}
+		all = append(all, holes...)
+	}
+	for _, hole := range []string{plugin.HoleName, plugin.HoleVersions} {
+		if !slices.Contains(all, hole) {
+			return &ManifestError{Path: "/wiring/install_plugin", Why: "no word names {" + hole + "}, and the line installs a required package at its range"}
+		}
+	}
+	return nil
 }
 
 // judgeRunLineAll holds run_line_all to a run_line that reads the staged files: only there does CI need another.

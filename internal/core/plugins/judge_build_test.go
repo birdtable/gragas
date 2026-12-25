@@ -10,7 +10,7 @@ import (
 
 // TestJudgeBuild holds a build answer to the manifest's patterns and packages.
 func TestJudgeBuild(t *testing.T) {
-	tool := plugin.Tool{Build: &plugin.ManifestBuild{Names: []string{"lint.conf", "parts/*.conf"}, Requires: []string{"@made-up/more"}}}
+	tool := plugin.Tool{Build: &plugin.ManifestBuild{Names: []string{"lint.conf", "parts/*.conf"}, Requires: []plugin.RequiredPackage{{Name: "@made-up/more", Versions: ">=1.0.0"}}}}
 	file := func(p string) plugin.BuildResponse {
 		return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: p}}}
 	}

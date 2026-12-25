@@ -27,6 +27,10 @@ const (
 	HoleRule = "rule"
 	// HoleFile is the placed file's path, in setting.argv.
 	HoleFile = "file"
+	// HoleName and HoleVersions are a required package's name and version
+	// range, in wiring.install_plugin.
+	HoleName     = "name"
+	HoleVersions = "versions"
 )
 
 // Holes answers the placeholders t holds, each a name in braces, in the order
