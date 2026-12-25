@@ -76,6 +76,9 @@ type ProjectExplained struct {
 	// and kinds, enforced or not, each with how it is held. Empty for another
 	// subject, and for a path no part covers.
 	Rules []PathRule `json:"rules"`
+	// Undecided are, for a path, the rules that turn on a kind where none is
+	// named there, so whether they apply is not known.
+	Undecided []RuleID `json:"undecided,omitempty"`
 	// NoProject says, for a path, why a folder above it that holds a pin is no
 	// project of its own, so this project answers; "" where there is none. For
 	// the listing alone.

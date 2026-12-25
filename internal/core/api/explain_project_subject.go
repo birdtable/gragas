@@ -61,6 +61,7 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 	if r.l.Unasked {
 		out.SourceUnasked = sourceUnasked
 	}
+	out.Undecided = r.undecided
 	if subject == model.SubjectPath {
 		out.Rules = pathRules(rows)
 	}
@@ -216,6 +217,9 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 		}
 		if appliesTo(sc, row, file) {
 			rows = append(rows, row)
+		}
+		if undecidedFor(sc, row, file) {
+			r.undecided = append(r.undecided, model.RuleID(row.ID))
 		}
 	}
 	return rows, true, nil
