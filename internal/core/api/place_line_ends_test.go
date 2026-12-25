@@ -60,8 +60,9 @@ func TestAPlacedFileCheckedOutWithOtherLineEndsIsNoPersonsChange(t *testing.T) {
 				t.Parallel()
 				tree := placingRelease(t)
 				tree["presets/standin/standin.conf"] = threeLines
-				w, _, f := projectInitWorldOf(t, tree, "")
+				w, _, f := placingWorld(t, tree)
 				root := w.Seed("taken", map[string]string{placedAt: c.have})
+				hosted(w, root)
 				ended(t, w, root, newProjectInit(t, w, root, f, true).Apply(t.Context(), ""))
 			})
 			t.Run("preset", func(t *testing.T) {
@@ -89,6 +90,11 @@ func TestAPlacedFileCheckedOutWithOtherLineEndsIsNoPersonsChange(t *testing.T) {
 			t.Run("upgrade", func(t *testing.T) {
 				t.Parallel()
 				u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.0.0": threeLines, "1.1.0": "one\ntwo\nthree\nfour\n"}}
+				u.spoil = mergesOwn()
+				u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+					joins(w, rootOf(t, w))
+					approvesShipped(w, u.release(t, "1.1.0"))
+				}
 				u.files = map[string]string{upLock: presetHolds(t, u, threeLines), placedAt: c.have}
 				_, _, r, err := upgraded(t, u)
 				if err != nil {
