@@ -24,7 +24,7 @@ func (p countedPlugin) Entries(context.Context, plugin.EntriesRequest) (plugin.E
 	*p.calls++
 	entries := []plugin.Entry{}
 	if p.names != "" {
-		entries = []plugin.Entry{{Key: p.names, Except: []string{}}}
+		entries = []plugin.Entry{{Key: p.names, Except: []plugin.Except{}}}
 	}
 	return plugin.EntriesResponse{Entries: entries}, p.err
 }
