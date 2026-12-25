@@ -3,6 +3,7 @@ package root
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strings"
 	"testing"
@@ -150,6 +151,40 @@ func TestAPlanTakesNoAddressTyped(t *testing.T) {
 	}
 }
 
+// cannotOpen is a tree that answers err for the folder typed, the folder in
+// the error as a system writes it, and opens every other folder as the tree it
+// wraps does.
+type cannotOpen struct {
+	port.Tree
+	typed string
+	err   error
+}
+
+func (c cannotOpen) Open(dir string) (model.Root, error) {
+	if dir == c.typed {
+		return "", &fs.PathError{Op: "open", Path: dir, Err: c.err}
+	}
+	return c.Tree.Open(dir)
+}
+
+// refusedOpen is one way a system refuses the folder typed to release tag,
+// with what the run then ends on.
+type refusedOpen struct {
+	err   error
+	code  int
+	wants []string
+}
+
+// refusedOpens are the two ways: a folder that is not there is refused in
+// words of its own, and any other fault is said by its cause alone, without
+// the system's error, which holds the folder as typed.
+func refusedOpens() map[string]refusedOpen {
+	return map[string]refusedOpen{
+		"not there":     {fs.ErrNotExist, exit.Refused, []string{"there is no folder (not shown: it ", " to tag"}},
+		"not permitted": {fs.ErrPermission, exit.Failed, []string{"open the release folder: permission denied"}},
+	}
+}
+
 // TestACommandWithNoPlanOfItsWordsSaysNoLogin: a command that writes and plans
 // nothing of the words typed says and records no login given to it, and keeps
 // none in a journal.
@@ -168,26 +203,73 @@ func TestACommandWithNoPlanOfItsWordsSaysNoLogin(t *testing.T) {
 		}
 		for _, login := range typedLogins() {
 			for _, run := range runsWith(c, login, args, nil) {
-				t.Run(strings.Join(run, " "), func(t *testing.T) {
-					t.Parallel()
-					j := newJournal(t, nil, append([]string{"--json"}, run...)...)
-					j.sc.out.SeedBundles(string(j.root), map[model.PluginRef]model.PluginBundle{})
-					var log porttest.Fake
-					var out strings.Builder
-					j.p.Runs, j.p.Stdout = log.RunLog(), &out
-					code := j.run()
-					all := j.told() + sayOf(j) + out.String()
-					for _, r := range log.Runs {
-						all += fmt.Sprintf("%+v", *r)
-					}
-					for _, r := range j.runs() {
-						all += string(r.Extra)
-					}
-					if code == exit.Done || strings.Contains(all, typedPassword) {
-						t.Errorf("exit %d, want a run that ends on it and says and keeps no login:\n%s", code, all)
-					}
-				})
+				row := strings.Join(run, " ")
+				if name != "release tag" {
+					t.Run(row, func(t *testing.T) {
+						t.Parallel()
+						endsSayingNoLogin(t, name, run, login, refusedOpen{})
+					})
+					continue
+				}
+				for how, refused := range refusedOpens() {
+					t.Run(row+", "+how, func(t *testing.T) {
+						t.Parallel()
+						endsSayingNoLogin(t, name, run, login, refused)
+					})
+				}
 			}
+		}
+	}
+}
+
+// endsSayingNoLogin runs one row: the run ends on the login, says and keeps
+// no password, and is cut short by no panic. A release tag row also ends as
+// refused says. A failure names the command and the kind of output, never
+// what the output holds.
+func endsSayingNoLogin(t *testing.T, name string, run []string, login string, refused refusedOpen) {
+	t.Helper()
+	j := newJournal(t, nil, append([]string{"--json"}, run...)...)
+	j.sc.out.SeedBundles(string(j.root), map[model.PluginRef]model.PluginBundle{})
+	var log porttest.Fake
+	var out strings.Builder
+	j.p.Runs, j.p.Stdout = log.RunLog(), &out
+	j.p.History = func(string) (port.History, error) { return j.p.World.History, nil }
+	if refused.err != nil {
+		j.p.World.Tree = cannotOpen{Tree: j.p.World.Tree, typed: login, err: refused.err}
+	}
+	code := j.run()
+	answered := j.told() + sayOf(j) + out.String()
+	kept := ""
+	for _, r := range log.Runs {
+		kept += fmt.Sprintf("%+v", *r)
+	}
+	journal := ""
+	for _, r := range j.runs() {
+		journal += string(r.Extra)
+	}
+	for kind, text := range map[string]string{"answer": answered, "run record": kept, "journal": journal} {
+		if strings.Contains(text, typedPassword) {
+			t.Errorf("%s: the %s holds the password", name, kind)
+		}
+	}
+	// The root recovers a panic and ends the run as failed, so without this a
+	// run that fell over would pass for one that refused, before it said or
+	// kept anything.
+	if strings.Contains(answered+kept, "hit a bug and stopped") {
+		t.Errorf("%s was cut short by a panic", name)
+	}
+	if code == exit.Done {
+		t.Errorf("%s: exit %d, want a run that ends on the login", name, code)
+	}
+	if refused.err == nil {
+		return
+	}
+	if code != refused.code {
+		t.Errorf("%s: exit %d, want %d", name, code, refused.code)
+	}
+	for _, want := range refused.wants {
+		if !strings.Contains(answered, want) {
+			t.Errorf("%s: the answer does not hold %q", name, want)
 		}
 	}
 }
