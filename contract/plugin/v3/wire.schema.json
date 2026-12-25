@@ -350,6 +350,10 @@
       ]
      }
     },
+    "independent": {
+      "type": "boolean",
+      "description": "true: the run steps of this round don't depend on each other and don't look at each other's files, so they may run side by side; no two of them then place one path and none collects files. Left out: one after another."
+    },
     "final": {
      "type": "boolean"
     }

@@ -1074,7 +1074,9 @@ func (x *Step) read(v canon.Value, p string) error {
 // PlanResponse is a message or part of one of plugin contract 2.
 type PlanResponse struct {
 	Steps []Step `json:"steps"`
-	Final bool   `json:"final"`
+	// Independent is true: the run steps of this round don't depend on each other and don't look at each other's files, so they may run side by side; no two of them then place one path and none collects files. Left out: one after another.
+	Independent *bool `json:"independent"`
+	Final       bool  `json:"final"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -1082,6 +1084,9 @@ type PlanResponse struct {
 func (x PlanResponse) ToCanon() canon.Value {
 	o := canon.Object{}
 	o["steps"] = listOf(x.Steps, func(x0 Step) canon.Value { return x0.ToCanon() })
+	if x.Independent != nil {
+		o["independent"] = canon.Bool((*x.Independent))
+	}
 	o["final"] = canon.Bool(x.Final)
 	return o
 }
@@ -1098,7 +1103,7 @@ func (x *PlanResponse) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "steps", "final"); err != nil {
+	if err := known(o, p, "steps", "independent", "final"); err != nil {
 		return err
 	}
 	{
@@ -1115,6 +1120,18 @@ func (x *PlanResponse) read(v canon.Value, p string) error {
 			if err := x.Steps[i1].read(e1, index(pointer(p, "steps"), i1)); err != nil {
 				return err
 			}
+		}
+	}
+	{
+		m, ok := o["independent"]
+		if ok {
+			var s bool
+			t1, err := truth(m, pointer(p, "independent"))
+			if err != nil {
+				return err
+			}
+			s = t1
+			x.Independent = &s
 		}
 	}
 	{
