@@ -45,8 +45,9 @@ func (s builtSource) initGoArgs(r builtRelease) []string {
 func noGoRuleForBaseAlone(t *testing.T, env map[string]string, s builtSource, r builtRelease) {
 	t.Helper()
 	dir := newFolder(t)
-	ends(t, "init with base alone", run(t, dir, env, append(s.initArgs(r), "--apply")...), 0,
+	ends(t, "init with base alone, no yes", run(t, dir, env, s.initArgs(r)...), 6,
 		"holds none of the release's rules for it, since the project's parts (base) have none")
+	ends(t, "init with base alone", run(t, dir, env, append(s.initArgs(r), "--apply")...), 0, "done")
 	if got := read(t, dir, placedPreset); strings.Contains(got, "SA4006") {
 		t.Errorf("init with base alone placed a Go rule:\n%s", got)
 	}

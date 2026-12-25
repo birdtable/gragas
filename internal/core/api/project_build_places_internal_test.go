@@ -88,6 +88,7 @@ func TestARuleThatSharesAKeyWithOneThatWaitsReachesTheBuild(t *testing.T) {
 // rule, of another key, has its place named. check's release side has to hold
 // what the project's build holds.
 func TestCheckRebuildsASharedKeyWithTheOptionsABuildIsGiven(t *testing.T) {
+	t.Parallel()
 	bound := func(key string, at plugin.Target, options map[string]any, fills any) []model.Binding {
 		return []model.Binding{{Tool: "standin", Target: model.TargetType(at), Key: key, Severity: model.SeverityError, Options: options, Fills: fills}}
 	}
@@ -112,6 +113,7 @@ func TestCheckRebuildsASharedKeyWithTheOptionsABuildIsGiven(t *testing.T) {
 		"the second rule is not picked by bs": {plugin.TargetSource, pick("go.a.1", "go.c.1")},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			book := model.Book{Vocabulary: model.Vocabulary{Places: []model.Place{{ID: "other", Shape: "paths"}}}, Rules: []model.Rule{
 				{ID: "go.a.1", Status: model.Active, Bindings: bound("k", plugin.TargetSource, x, nil)},
 				{ID: "go.b.1", Status: model.Active, Bindings: bound("k", c.at, y, nil)},

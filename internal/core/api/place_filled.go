@@ -66,7 +66,11 @@ func (f *placeFill) released(chain model.Chain, m plugin.Tool) ([]link.Entry, li
 	by, _ := link.Shippable(f.book, chain, func(t string) bool { return t == m.Tool },
 		func(string) ([]model.TargetType, bool) { return served, true })
 	all := slices.DeleteFunc(by[m.Tool], func(e link.Entry) bool { return e.Binding.Key == "" })
-	return link.Released(all, f.places, slices.Contains(f.book.Identity.HandWrittenPresets, m.Tool), f.onTrial)
+	entries, done, err := link.Released(all, f.places, slices.Contains(f.book.Identity.HandWrittenPresets, m.Tool), f.onTrial)
+	if err != nil {
+		return nil, done, fmt.Errorf("the entries of %s: %w", m.Tool, err)
+	}
+	return entries, done, nil
 }
 
 // tellOf tells of done what concerns a rule of bs, and keeps what waits.
