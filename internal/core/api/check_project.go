@@ -119,6 +119,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	var gone map[string]bool
 	// unopened are the rows of the tools whose plugin could not be asked.
 	var unopened []model.NotChecked
+	locked := lockedTools(p.Tree, got)
 	switch {
 	case ask.Readers.Refused != "":
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, nil, "the tool configs were not checked: "+ask.Readers.Refused)...)
@@ -155,7 +156,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		showFiles(&tool, show)
 		read = slices.Concat(configs, said)
 		rows = append(rows, unjudgedTools(bs, read, "no reader is held for this tool, so its rules were not checked")...)
-		out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, lockedTools(got), sc.by.bound, rows)...)
+		out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, rows)...)
 	}
 	out.NotChecked = append(out.NotChecked, toolRuleRows(rep.Book, units, bs, l.Pin.Parts())...)
 	for _, f := range tool.Findings {
@@ -166,7 +167,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	for _, e := range tool.Exempt {
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
 	}
-	out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, lockedTools(got), sc.by.bound, auditRows(bs, tool.NotChecked))...)
+	out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, auditRows(bs, tool.NotChecked))...)
 	out.NotChecked = slices.DeleteFunc(out.NotChecked, func(n model.NotChecked) bool {
 		return n.Left == nil && n.Bindings > 0 && gone[n.Tool]
 	})
