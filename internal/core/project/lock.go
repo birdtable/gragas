@@ -9,10 +9,11 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/birdtable/go-files/jsonl"
 
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -28,6 +29,13 @@ const lockLine = 8 << 20
 // and 2 were an older gragas's, which named no package and left the files
 // written out where there were none. No reader of them is kept.
 const LockFormat = 3
+
+// LockAnew is what to do about a lock this gragas does not read, in words: init
+// over a pin with no lock makes one, and over a lock that is there makes none.
+const LockAnew = "set the project up anew: take " + LockPath + " away and run gragas init, which makes it from the release the pin names"
+
+// otherForm is what is wrong with a lock of another format, before the way out.
+const otherForm = "the lock is of format %d, and this gragas reads format %d alone"
 
 // ReadLockRecord reads a project's lock in its final form: file is its path,
 // for the refusals, and data its bytes. The lock is one line of canonical
@@ -90,9 +98,18 @@ func namedFormat(data []byte) (int, bool) {
 	return *head.Format, true
 }
 
+// OtherLockForm is why the lock data is not read where it names another format
+// than LockFormat, with no way out said, and "" for any other data.
+func OtherLockForm(data []byte) string {
+	if f, named := namedFormat(data); named && f != LockFormat {
+		return fmt.Sprintf(otherForm, f, LockFormat)
+	}
+	return ""
+}
+
 // formatFault is the refusal of a lock of the format f, which is not LockFormat.
 func formatFault(f int) fault {
-	return faultf("the lock is of format %d, and this gragas reads format %d alone: use the gragas that wrote it, or set the project up anew", f, LockFormat)
+	return faultf(otherForm+": use the gragas that wrote it, or "+LockAnew, f, LockFormat)
 }
 
 // WriteLockRecord writes l as the lock's bytes: one canonical line, members in
@@ -118,7 +135,7 @@ func normalLock(l model.LockRecord) model.LockRecord {
 	if l.Format == 0 {
 		l.Format = LockFormat
 	}
-	l.Written = append([]model.WrittenFile{}, l.Written...)
+	l.Written = append(make([]model.WrittenFile, 0, len(l.Written)), l.Written...)
 	slices.SortFunc(l.Written, func(a, b model.WrittenFile) int { return strings.Compare(a.Path, b.Path) })
 	l.Files = sortedFiles(l.Files)
 	l.Tools = sortedFiles(l.Tools)
@@ -166,7 +183,7 @@ func lockFault(l model.LockRecord) fault {
 	case l.Fingerprint == "":
 		return faultf("fingerprint is empty: name the key the release is signed by")
 	case l.Package != "" && !isPackagePlace(l.Package):
-		return faultf("package %q is not a plain slash path below the project, with no step .git or .gragas: name the folder the package is installed in, or write \"\" for none", plainWord(l.Package))
+		return faultf("package %q is not a plain slash path below the project, with no step .git or .gragas and none that ends in a dot or a space: name the folder the package is installed in, or write \"\" for none", plainWord(l.Package))
 	case unset(l.Files) || unset(l.Tools) || unset(l.Plugins) || unset(l.Written):
 		return faultf("files, tools, plugins and written are each a list, empty as []")
 	}
@@ -202,9 +219,19 @@ func lockFault(l model.LockRecord) fault {
 
 // isPackagePlace says whether p may be the place of an installed package: a
 // plain path below the project, in nothing of gragas or git. A colon is refused
-// wherever it stands, since Windows reads a drive or a second stream by it.
+// wherever it stands, since Windows reads a drive or a second stream by it, and
+// so is a step that ends in a dot or a space: Windows drops those, so a step of
+// two dots and a space may lead up as two dots do.
 func isPackagePlace(p string) bool {
-	return release.PlainPath(p) && !ofGragasOrGit(p) && !strings.Contains(p, ":")
+	if !validLockPath(p) || ofGragasOrGit(p) || strings.Contains(p, ":") || !utf8.ValidString(p) || strings.ContainsFunc(p, unicode.IsControl) {
+		return false
+	}
+	for step := range strings.SplitSeq(p, "/") {
+		if strings.HasSuffix(step, ".") || strings.HasSuffix(step, " ") {
+			return false
+		}
+	}
+	return true
 }
 
 // writtenFault is what is wrong with the files l says gragas wrote, or no fault:
