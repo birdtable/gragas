@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"path"
 	"slices"
@@ -15,6 +16,9 @@ import (
 // type assertion (port.History).
 type excluder interface {
 	Excluded(ctx context.Context, root model.Root, folder string, patterns []byte, fold bool) ([]string, error)
+	// ExcludedEach is Excluded for several texts at once, the files listed
+	// once. An error is for every text.
+	ExcludedEach(ctx context.Context, root model.Root, folder string, texts [][]byte, fold bool) ([]model.Match, error)
 }
 
 // leftOutHit is what an ignore file of patterns leaves out that it did not at
@@ -29,7 +33,9 @@ type leftOutHit struct {
 	// unsought says a bound of the asks by line kept the line from being
 	// looked for.
 	unsought bool
-	unread   string
+	// unasked says the ask for the lines failed.
+	unasked bool
+	unread  string
 	// under is the folder of which every tracked file is left out, "" for
 	// none; files are the newly left out that path stands for.
 	under string
@@ -262,6 +268,9 @@ func (p *patternRead) ask(ctx context.Context, folder, file, patterns string, fo
 		if !fold {
 			why += " by exact case"
 		}
+		if e, ok := errors.AsType[pathNotTaken](err); ok {
+			why = fmt.Sprintf("%s as %q", notTakenWhy, e.PathNotTaken())
+		}
 		p.cannot(file, why)
 		return nil, false
 	}
@@ -272,6 +281,11 @@ func (p *patternRead) ask(ctx context.Context, folder, file, patterns string, fo
 	return set, true
 }
 
+// cannot notes once why of file: the asks of one file, at the head and at the
+// merge base, may each meet the same.
 func (p *patternRead) cannot(file, why string) {
+	if slices.ContainsFunc(p.trouble, func(h leftOutHit) bool { return h.file == file && h.unread == why }) {
+		return
+	}
 	p.trouble = append(p.trouble, leftOutHit{tool: p.tool, path: file, file: file, unread: why})
 }

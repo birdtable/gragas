@@ -1,18 +1,25 @@
 package git_test
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
+	"github.com/birdtable/gragas/internal/host/git"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port/contracttest"
 )
 
 // TestExcludedByExactCaseIsTheSameWhateverIgnoreCaseSays: in a repository
 // whose own config says core.ignorecase=true, and in one that says false, a
 // question by exact case is answered by exact case. Planted failure: the
-// paths and patterns handed to git as they are.
+// match run in that repository, under its config.
 func TestExcludedByExactCaseIsTheSameWhateverIgnoreCaseSays(t *testing.T) {
 	t.Parallel()
 	for _, says := range []string{"true", "false"} {
@@ -30,17 +37,17 @@ func TestExcludedByExactCaseIsTheSameWhateverIgnoreCaseSays(t *testing.T) {
 	}
 }
 
-// TestExcludedByExactCaseRefusesWhatItCannotSpell: where core.ignorecase is
-// true, a named class, a range over capitals' bounds and a control byte are
-// errors, never answers. Planted failure: one of the three let through.
-func TestExcludedByExactCaseRefusesWhatItCannotSpell(t *testing.T) {
+// TestExcludedByExactCaseTakesWhatGitTakes: a named class and a range over
+// capitals' bounds are answered by exact case, where core.ignorecase is true
+// too. Planted failure: the match run under the project's config.
+func TestExcludedByExactCaseTakesWhatGitTakes(t *testing.T) {
 	t.Parallel()
 	home, root := makeHistory(t, contracttest.TheHistory())
 	story(t, home, string(root), "config", "core.ignorecase", "true")
 	g := adapter(t, configtest.Git(t), home)
-	for _, patterns := range []string{"[[:upper:]]*\n", "[A-z]*\n", "a\x01\n", "[\t-/]*\n", "[\v-/]*\n"} {
-		if got, err := g.Excluded(t.Context(), root, "", []byte(patterns), false); err == nil {
-			t.Errorf("Excluded(%q) by exact case = %q, nil; want an error", patterns, got)
+	for patterns, want := range map[string][]string{"[[:upper:]]EADME\n": {"README"}, "[[:lower:]]EADME\n": {}, "[A-z]EADME\n": {"README"}} {
+		if got, err := g.Excluded(t.Context(), root, "", []byte(patterns), false); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("Excluded(%q) by exact case = %q, %v; want %q", patterns, got, err, want)
 		}
 	}
 }
@@ -62,9 +69,8 @@ func TestExcludedAnswersEveryFileOfOneSpelling(t *testing.T) {
 }
 
 // TestExcludedRefusesWhatItCannotMatch: with letters of either case alike, a
-// mixed range and a file beside a folder of its spelling are errors, and by
-// exact case where core.ignorecase is true so is a path with a control byte.
-// Planted failure: one of them answered.
+// mixed range and a file beside a folder of its spelling are errors. Planted
+// failure: one of them answered.
 func TestExcludedRefusesWhatItCannotMatch(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -72,10 +78,9 @@ func TestExcludedRefusesWhatItCannotMatch(t *testing.T) {
 		patterns string
 		fold     bool
 	}{
-		"a mixed range":              {nil, "[A-z]*\n", true},
-		"a range that ends at a [":   {nil, "[A-[:alpha:]*\n", true},
-		"a file beside a folder":     {[]string{"docs", "Docs/x"}, "x\n", true},
-		"a path with a control byte": {[]string{"a\x01b"}, "x\n", false},
+		"a mixed range":            {nil, "[A-z]*\n", true},
+		"a range that ends at a [": {nil, "[A-[:alpha:]*\n", true},
+		"a file beside a folder":   {[]string{"docs", "Docs/x"}, "x\n", true},
 	} {
 		home, root := makeHistory(t, contracttest.TheHistory())
 		dir := string(root)
@@ -88,6 +93,109 @@ func TestExcludedRefusesWhatItCannotMatch(t *testing.T) {
 		if got, err := g.Excluded(t.Context(), root, "", []byte(c.patterns), c.fold); err == nil {
 			t.Errorf("%s: Excluded = %q, nil; want an error", name, got)
 		}
+	}
+}
+
+// TestExcludedEachAnswersEachTextByItself: several texts, matched in one
+// index, are each answered alone, the first again as at first. One that cannot
+// be written without case is Unwritable, told from one that leaves nothing
+// out.
+// Planted failure: a tail of a longer text left in the patterns' file, or a
+// text passed over that takes the others with it.
+func TestExcludedEachAnswersEachTextByItself(t *testing.T) {
+	t.Parallel()
+	home, root := makeHistory(t, contracttest.TheHistory())
+	g := adapter(t, configtest.Git(t), home)
+	long := []byte("README\nempty\n")
+	got, err := g.ExcludedEach(t.Context(), root, "", [][]byte{long, []byte("x\n"), []byte("[A-z]*\n"), []byte("rules/\n"), long}, true)
+	both := model.Match{Files: []string{"README", "empty"}}
+	want := []model.Match{both, {Files: []string{}}, {Unwritable: true}, {Files: []string{"rules/a.yaml"}}, both}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("ExcludedEach = %+v, %v; want %+v", got, err, want)
+	}
+}
+
+// TestExcludedEachMakesTheIndexOnce: the files are set into the run's index
+// and the index listed once for any number of texts, and each text costs one
+// match. Planted failure: the index made again for each text.
+func TestExcludedEachMakesTheIndexOnce(t *testing.T) {
+	t.Parallel()
+	home, root := makeHistory(t, contracttest.TheHistory())
+	g := adapter(t, configtest.Git(t), home)
+	texts := [][]byte{[]byte("README\n"), []byte("empty\n"), []byte("rules/\n")}
+	if _, err := g.ExcludedEach(t.Context(), root, "", texts, true); err != nil {
+		t.Fatal(err)
+	}
+	runs := map[string]int{}
+	for _, r := range g.Ran() {
+		runs[r.Verb]++
+	}
+	for verb, want := range map[string]int{"match-index": 1, "taken": 1, "excluded": len(texts)} {
+		if runs[verb] != want {
+			t.Errorf("%d runs of %s, want %d: %s", runs[verb], verb, want, git.Shown(g.Ran()))
+		}
+	}
+}
+
+// TestExcludedRefusesAPathGitDidNotTake: a path that git update-index skips,
+// while it exits 0, is an error that names it, with letters of either case
+// alike and by exact case, never a shorter answer. git~1 is such a path on
+// every system while core.protectNTFS is on, its default; the setup alone
+// turns it off, to plant it. Several texts get the same error and no answer.
+// Planted failure: the run's index not listed.
+func TestExcludedRefusesAPathGitDidNotTake(t *testing.T) {
+	t.Parallel()
+	for _, fold := range []bool{true, false} {
+		home, root := makeHistory(t, contracttest.TheHistory())
+		dir := string(root)
+		blob := story(t, home, dir, "rev-parse", ":README")
+		story(t, home, dir, "-c", "core.protectNTFS=false", "update-index", "--add", "--cacheinfo", "100644,"+blob+",git~1")
+		g := adapter(t, configtest.Git(t), home)
+		got, err := g.Excluded(t.Context(), root, "", []byte("README\n"), fold)
+		if _, ok := errors.AsType[interface {
+			error
+			PathNotTaken() string
+		}](err); !ok || !strings.Contains(err.Error(), `the first "git~1"`) {
+			t.Errorf("fold %t: Excluded = %q, %v; want git~1 not taken", fold, got, err)
+		}
+		if each, err := g.ExcludedEach(t.Context(), root, "", [][]byte{[]byte("README\n"), []byte("empty\n")}, fold); err == nil || each != nil {
+			t.Errorf("fold %t: ExcludedEach = %+v, %v; want no answer and an error", fold, each, err)
+		}
+	}
+}
+
+// TestExcludedMatchesUnderItsOwnConfig: the run's repository says
+// core.ignorecase=false, on a disk of either kind. Planted failure: the key
+// not written.
+func TestExcludedMatchesUnderItsOwnConfig(t *testing.T) {
+	t.Parallel()
+	home, root := makeHistory(t, contracttest.TheHistory())
+	g := adapter(t, configtest.Git(t), home)
+	got, err := git.MatchConfig(t.Context(), g, string(root))
+	if err != nil || !strings.Contains(string(got), "\tignorecase = false\n") {
+		t.Errorf("the config of the run's repository = %q, %v; want ignorecase = false", got, err)
+	}
+}
+
+// TestExcludedInARepositoryOfSHA256: the files of a repository of 64-digit
+// object names are matched as any other's. Planted failure: the run's
+// repository made of the other format.
+func TestExcludedInARepositoryOfSHA256(t *testing.T) {
+	t.Parallel()
+	home, root := fixture(t, nil)
+	dir := string(root)
+	if err := os.RemoveAll(filepath.Join(dir, ".git")); err != nil {
+		t.Fatal(err)
+	}
+	story(t, home, dir, "init", "-q", "--object-format=sha256")
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
+	blob := storyIn(t, home, dir, "x", "hash-object", "-w", "--stdin")
+	story(t, home, dir, "update-index", "--add", "--cacheinfo", "100644,"+blob+",README")
+	g := adapter(t, configtest.Git(t), home)
+	got, err := g.Excluded(t.Context(), root, "", []byte("README\n"), false)
+	if want := []string{"README"}; err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("Excluded(README) = %q, %v; want %q", got, err, want)
 	}
 }
 

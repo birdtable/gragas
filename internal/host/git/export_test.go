@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -38,6 +40,21 @@ func OpenCache(g *Git, dir string) error {
 // lets a folder have.
 func FolderVersions(entries []fs.DirEntry) (versions, notes []string) {
 	return folderVersions(nil, entries)
+}
+
+// MatchConfig is the config of the repository Excluded matches in, made as
+// Excluded makes it for a project in dir.
+func MatchConfig(ctx context.Context, g *Git, dir string) (_ []byte, err error) {
+	w, err := newWork(nil, "", dir)
+	if err != nil {
+		return nil, err
+	}
+	defer g.done(w, &err)
+	repo, err := g.matchRepo(ctx, w, []model.Entry{{Object: strings.Repeat("0", 40)}})
+	if err != nil {
+		return nil, err
+	}
+	return os.ReadFile(filepath.Join(repo, ".git", "config"))
 }
 
 // CommitOn is Commit of paths in root as though HEAD were head when it was
