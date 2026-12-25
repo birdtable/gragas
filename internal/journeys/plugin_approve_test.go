@@ -94,7 +94,8 @@ func TestPluginApproveFromLockCoversTheLockAndWritesOnlyWithApply(t *testing.T) 
 			t.Fatalf("%s: exit %d, want 0\n%s", s.name, r.code, tr)
 		}
 		if rows == "" {
-			found := lockLine.FindStringSubmatch(tr)
+			// the screen breaks the line at its width, so its words are joined
+			found := lockLine.FindStringSubmatch(strings.Join(strings.Fields(tr), " "))
 			if found == nil {
 				t.Fatalf("%s: no line with the digest of the lock's plugins\n%s", s.name, tr)
 			}
