@@ -909,7 +909,11 @@ func readPluginPreset(manifest []byte) ([]pluginPreset, error) {
 		return nil, nil
 	}
 	var out []pluginPreset
-	for _, name := range m.Tool.Build.Names {
+	for i, name := range m.Tool.Build.Names {
+		// no schema holds a name to a path inside the folder, and it is joined to one
+		if !fs.ValidPath(name) {
+			return nil, fmt.Errorf("/build/names/%d is not a path below the tool's folder of presets: %s", i, plugin.Shown(name))
+		}
 		out = append(out, pluginPreset{tool: m.Tool.Tool, path: name, mark: m.Tool.Build.Mark})
 	}
 	return out, nil

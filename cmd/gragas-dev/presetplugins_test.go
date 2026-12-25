@@ -163,7 +163,7 @@ func contract3Root(t *testing.T, environ []string) (string, []string) {
 		}
 		preset := ""
 		if file != "" {
-			preset = `{"path": "` + file + `", "inputs": [], "mark": true}`
+			preset = `{"requires": [], "names": ["` + file + `"], "inputs": [], "mark": true}`
 		}
 		manifest := filepath.Join(root, "plugins", p.name, p.version, "plugin.json")
 		if _, err := os.Stat(manifest); errors.Is(err, os.ErrNotExist) {
@@ -319,45 +319,45 @@ func TestThePluginPinsAreReadStrictly(t *testing.T) {
 // preset member, or none where preset is "".
 func toolManifest(tool, preset string) string {
 	if preset != "" {
-		preset = `, "preset": ` + preset
+		preset = `, "build": ` + preset
 	}
-	return `{"contract": 4, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "2.0.0", "tool": "` + tool + `", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["preset"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "p", "path": "bin/p", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "sha256:` + strings.Repeat("0", 64) + `"` + preset + "}\n"
+	return `{"contract": 4, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "2.0.0", "tool": "` + tool + `", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["build"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "p", "path": "bin/p", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "sha256:` + strings.Repeat("0", 64) + `"` + preset + "}\n"
 }
 
 // A plugin's manifest is read as the engine reads it, plugin.json of
-// contract 4: the tool, the preset's path and the mark. A manifest with no
-// preset makes none, and one that is not a manifest of contract 4 is refused,
+// contract 4: the tool, each built file's name and the mark. A manifest with no
+// build makes none, and one that is not a manifest of contract 4 is refused,
 // saying where.
 func TestThePluginsPresetIsReadStrictly(t *testing.T) {
 	for _, c := range []struct {
 		name, preset string
-		want         pluginPreset
+		want         []pluginPreset
 	}{
-		{"marked", `{"path": "x.yml", "inputs": [], "mark": true}`, pluginPreset{tool: "x", path: "x.yml", mark: true}},
-		{"not marked, in a folder", `{"path": "conf/.x.yml", "inputs": [], "mark": false}`, pluginPreset{tool: "x", path: "conf/.x.yml"}},
+		{"marked", `{"requires": [], "names": ["x.yml"], "inputs": [], "mark": true}`, []pluginPreset{{tool: "x", path: "x.yml", mark: true}}},
+		{"two, not marked, one in a folder", `{"requires": [], "names": ["x.yml", "conf/.x.yml"], "inputs": [], "mark": false}`, []pluginPreset{{tool: "x", path: "x.yml"}, {tool: "x", path: "conf/.x.yml"}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got, ok, err := readPluginPreset([]byte(toolManifest("x", c.preset)))
-			if err != nil || !ok || got != c.want {
-				t.Errorf("%+v, %v, %v; want %+v", got, ok, err, c.want)
+			got, err := readPluginPreset([]byte(toolManifest("x", c.preset)))
+			if err != nil || !slices.Equal(got, c.want) {
+				t.Errorf("%+v, %v; want %+v", got, err, c.want)
 			}
 		})
 	}
-	if _, ok, err := readPluginPreset([]byte(toolManifest("x", ""))); ok || err != nil {
-		t.Errorf("no preset: %v, %v; want none and no error", ok, err)
+	if got, err := readPluginPreset([]byte(toolManifest("x", ""))); len(got) != 0 || err != nil {
+		t.Errorf("no build: %v, %v; want none and no error", got, err)
 	}
-	good := toolManifest("x", `{"path": "x.yml", "inputs": [], "mark": true}`)
+	good := toolManifest("x", `{"requires": [], "names": ["x.yml"], "inputs": [], "mark": true}`)
 	for _, c := range []struct{ name, manifest, want string }{
 		{"the yaml of contract 2", "name: x\ntool: x\npreset:\n  path: x.yml\n", "is not one JSON document"},
 		{"a key twice", strings.Replace(good, `"mark": true`, `"mark": true, "mark": false`, 1), "is not one JSON document"},
 		{"another contract", strings.Replace(good, `"contract": 4`, `"contract": 3`, 1), "/contract"},
-		{"a path out of the folder", strings.Replace(good, "x.yml", "../x.yml", 1), "/preset/path"},
+		{"a path out of the folder", strings.Replace(good, "x.yml", "../x.yml", 1), "/build/names/0"},
 		{"a tool that is a path", strings.Replace(good, `"tool": "x"`, `"tool": "../x"`, 1), "/tool"},
 		{"no mark", strings.Replace(good, `, "mark": true`, "", 1), "has no member mark"},
 		{"a key the manifest lacks", strings.Replace(good, `"mark": true`, `"mark": true, "later": 1`, 1), "later"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if _, _, err := readPluginPreset([]byte(c.manifest)); err == nil || !strings.Contains(err.Error(), c.want) {
+			if _, err := readPluginPreset([]byte(c.manifest)); err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("%q: error %v, want one saying %q", c.manifest, err, c.want)
 			}
 		})
@@ -371,8 +371,8 @@ func markedRoot(t *testing.T, golangci string) (string, []pluginPin) {
 	t.Helper()
 	dir := filestest.Private(t)
 	writeRoot(t, dir, map[string]string{
-		"plugins/golangci-lint/2.0.0/plugin.json": toolManifest("golangci-lint", `{"path": "golangci.yml", "inputs": ["settings.yml"], "mark": true}`),
-		"plugins/ast-grep/1.0.0/plugin.json":      toolManifest("ast-grep", `{"path": "sgconfig.yml", "inputs": [], "mark": true}`),
+		"plugins/golangci-lint/2.0.0/plugin.json": toolManifest("golangci-lint", `{"requires": [], "names": ["golangci.yml"], "inputs": ["settings.yml"], "mark": true}`),
+		"plugins/ast-grep/1.0.0/plugin.json":      toolManifest("ast-grep", `{"requires": [], "names": ["sgconfig.yml"], "inputs": [], "mark": true}`),
 		"presets/golangci-lint/golangci.yml":      golangci,
 	})
 	return dir, []pluginPin{{name: "golangci-lint", version: "2.0.0"}, {name: "ast-grep", version: "1.0.0"}}
