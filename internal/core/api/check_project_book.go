@@ -95,7 +95,7 @@ func bookReady(rep BookReport, l project.Loaded) error {
 	if lacking := kindsLacking(rep.Book, l.Pin.Kinds()); len(lacking) > 0 {
 		return fmt.Errorf("%w: %s declares the kind %s, which the rulebook's structure does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
 	}
-	if err := tagRefusal(rep.Book, l); err != nil {
+	if err := pinTagRefusal(rep.Book, l); err != nil {
 		return err
 	}
 	if rule, why := globsUnread(rep.Book, project.DeclaredScope(rep.Book, l.Pin.Tags).Parts); why != nil {
@@ -114,9 +114,9 @@ func tagsLacking(b model.Book, declared []string) []string {
 	return slices.DeleteFunc(slices.Clone(project.ScopeFrom(declared).Tags), func(t string) bool { return have[t] })
 }
 
-// tagRefusal is why a pin that declares a tag b lacks is not judged, nil for
+// pinTagRefusal is why a pin that declares a tag b lacks is not judged, nil for
 // one that declares none.
-func tagRefusal(b model.Book, l project.Loaded) error {
+func pinTagRefusal(b model.Book, l project.Loaded) error {
 	if lacking := tagsLacking(b, l.Pin.Tags); len(lacking) > 0 {
 		return fmt.Errorf("%w: %s declares the tag %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
 	}

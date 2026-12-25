@@ -63,7 +63,7 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 		return loadedFacts{}, err
 	}
 	// A tag the rulebook lacks would put rules out of scope with no word.
-	if err := tagRefusal(model.Book{Vocabulary: vocabulary}, l); err != nil {
+	if err := pinTagRefusal(model.Book{Vocabulary: vocabulary}, l); err != nil {
 		return loadedFacts{}, err
 	}
 	paths, err := factPaths(ctx, p.History, l, named.here)
