@@ -103,17 +103,21 @@ func pinnedToStd(t *testing.T, u upProject) upProject {
 // the line of the old release, or none.
 func TestUpgradePlansTheFilledRunLine(t *testing.T) {
 	t.Parallel()
-	const table = "\n"
+	var table string
 	u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", ships: func(files map[string]string) {
 		shipsPlugin(t, files, tabledTool, strings.ReplaceAll(tabledWiring, "standin", tabledTool))
 		files["presets/"+tabledTool+"/"+tabledTool+".conf"], files["checkers.jsonl"] = placedText, ""
 		if strings.Contains(files["package.json"], `"1.1.0"`) {
-			files["checkers.jsonl"] = table
+			withChecks(t, files, bookCheck{name: "no-dots", publisher: "birch", text: "b"})
+			table = files["checkers.jsonl"]
 		}
 	}}
 	_, plan, refused, err := upgraded(t, pinnedToStd(t, u))
 	if refused != nil || err != nil {
 		t.Fatalf("%+v, %v", refused, err)
+	}
+	if table == "" {
+		t.Fatal("release 1.1.0 holds no table of its own")
 	}
 	want := tabledTool + ": " + filledLine(table)
 	if !slices.ContainsFunc(plan.Sections, func(s model.Section) bool { return slices.Equal(s.Lines, []string{want}) }) {
