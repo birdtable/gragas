@@ -156,3 +156,21 @@ func absentManifests(tree port.Tree, got *pinnedRelease, bound map[string]plugin
 		return opened
 	})
 }
+
+// unitScopes are the scopes of the project's packages, none where they cannot
+// be read: status then answers by the pin's scope, as statusLeft says why.
+func unitScopes(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) []project.Scope {
+	repo, err := p.Tree.FS(l.Root)
+	if err != nil {
+		return nil
+	}
+	units, _, _, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
+	if err != nil {
+		return nil
+	}
+	out := make([]project.Scope, len(units))
+	for i, u := range units {
+		out[i] = u.scope
+	}
+	return out
+}

@@ -50,6 +50,9 @@ type StatusInput struct {
 	// WithdrawnRows are the rows, whole, that say the list was not checked or
 	// does not fully speak, each with its reason; none when it spoke.
 	WithdrawnRows []string
+	// Units are the scopes of the project's packages: a rule is in force when
+	// it applies in one of them. None is the pin's own scope.
+	Units []Scope
 	// Engine is this build's version.
 	Engine string
 	// NoProofs is set for a release that holds no proof grid.
@@ -58,13 +61,21 @@ type StatusInput struct {
 	Unaged bool
 }
 
+// scopes are Units, or the pin's scope where the packages were not read.
+func (in StatusInput) scopes() []Scope {
+	if len(in.Units) > 0 {
+		return in.Units
+	}
+	return []Scope{DeclaredScope(in.Book, in.Loaded.Pin.Tags)}
+}
+
 // Status says what applies to the project and which versions are in play.
 func Status(in StatusInput) model.ProjectStatus {
 	pin := in.Loaded.Pin
 	out := model.ProjectStatus{
 		Pin: in.Loaded.PinPath, Rulebook: pin.Rulebook, Release: told(pin.Version, reasonFolder),
 		Parts: append([]string{}, pin.Parts()...), Kinds: append([]string{}, pin.Kinds()...),
-		Groups:   applying(in.Book, in.Held, DeclaredScope(in.Book, pin.Tags)),
+		Groups:   applying(in.Book, in.Held, in.scopes()),
 		Tools:    toolRows(in),
 		Warnings: []model.StatusWarning{}, NotChecked: []string{},
 	}
@@ -126,7 +137,7 @@ func told(value, why string) model.Told {
 
 // applying are the rules of the book that apply to the project, grouped by
 // standing.
-func applying(book model.Book, held []model.Held, project Scope) []model.StatusGroup {
+func applying(book model.Book, held []model.Held, units []Scope) []model.StatusGroup {
 	rows := map[model.RuleID]model.Held{}
 	for _, h := range held {
 		rows[h.Rule] = h
@@ -139,7 +150,7 @@ func applying(book model.Book, held []model.Held, project Scope) []model.StatusG
 		g := model.StatusGroup{Standing: standing}
 		for _, r := range book.Rules {
 			h, ok := rows[r.ID]
-			if ok && h.Standing == standing && Applies(r, project) {
+			if ok && h.Standing == standing && slices.ContainsFunc(units, func(s Scope) bool { return Applies(r, s) }) {
 				g.Rules = append(g.Rules, model.StatusRule{ID: r.ID, Marks: append([]model.Mark{}, h.Marks...), Statement: r.Statement})
 			}
 		}
