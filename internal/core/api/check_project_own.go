@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -121,37 +120,12 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 			req.Own = append(req.Own, plugin.File{Path: kept.path, Data: bytesOfFile(kept.data)})
 		}
 	}
-	entries, err := c.heldEntries(ctx, tool)
+	entries, err := completedEntries(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, c.read.book, c.l.Pin.Places, tool)
 	if err != nil {
 		return req, "", err
 	}
 	req.Packages, err = buildPackages(c.read.book, tool, c.units, entries)
 	return req, own, err
-}
-
-// heldEntries is the entries of tool's bindings, those that fill from places
-// completed with the project's.
-func (c *placedCheck) heldEntries(ctx context.Context, tool string) ([]link.Entry, error) {
-	book := c.read.book
-	f, err := newPlaceFill(book, c.l.Pin.Places)
-	if err != nil {
-		return nil, err
-	}
-	chain, err := presetChain(ctx, port.Ports{Plugins: c.ask.Plugins.Plugins}, c.ask.Plugins.Root, book)
-	if err != nil {
-		return nil, err
-	}
-	all, placed := f.entries(chain, func(_ model.RuleID, bd model.Binding) bool {
-		return bd.Tool == tool && bd.Rung < model.MaxRung && bd.Key != ""
-	})
-	if !placed {
-		return all, nil
-	}
-	done, err := link.Complete(all, f.places, slices.Contains(book.Identity.HandWrittenPresets, tool), f.onTrial)
-	if err != nil {
-		return nil, err
-	}
-	return append(slices.DeleteFunc(all, func(e link.Entry) bool { return e.Binding.Fills != nil }), done.Entries...), nil
 }
 
 // ownLine is line as one of the project's own, and whether it is listed: a
