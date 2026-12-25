@@ -1460,7 +1460,7 @@
      "$ref": "#/$defs/value"
     },
     "looser": {
-     "description": "true: theirs, the project's value on this line, is the looser; false: ours is. Left out: the plugin can't tell, and then the verdict is never covered.",
+     "description": "true: theirs, the project's value on this line, is the looser; false: ours is. Left out: the two are equal, which covered says, or with any other verdict the plugin can't tell.",
      "type": "boolean"
     }
    }

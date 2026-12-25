@@ -4524,7 +4524,7 @@ type CompareLine struct {
 	Verdict Verdict     `json:"verdict"`
 	Ours    canon.Value `json:"ours"`
 	Theirs  canon.Value `json:"theirs"`
-	// Looser is true: theirs, the project's value on this line, is the looser; false: ours is. Left out: the plugin can't tell, and then the verdict is never covered.
+	// Looser is true: theirs, the project's value on this line, is the looser; false: ours is. Left out: the two are equal, which covered says, or with any other verdict the plugin can't tell.
 	Looser *bool `json:"looser"`
 }
 
