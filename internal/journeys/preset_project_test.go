@@ -41,12 +41,13 @@ func (s builtSource) initGoArgs(r builtRelease) []string {
 }
 
 // noGoRuleForBaseAlone: a project that follows base alone is placed no Go rule,
-// and init says so.
+// and init says so. The line gives no reason: base has rules for the tool, at
+// a target the stand-in plugin doesn't serve.
 func noGoRuleForBaseAlone(t *testing.T, env map[string]string, s builtSource, r builtRelease) {
 	t.Helper()
 	dir := newFolder(t)
 	ends(t, "init with base alone, no yes", run(t, dir, env, s.initArgs(r)...), 6,
-		"holds none of the release's rules for it, since the project's parts (base) have none")
+		"holds none of the release's rules for it")
 	ends(t, "init with base alone", run(t, dir, env, append(s.initArgs(r), "--apply")...), 0, "done")
 	if got := read(t, dir, placedPreset); strings.Contains(got, "SA4006") {
 		t.Errorf("init with base alone placed a Go rule:\n%s", got)

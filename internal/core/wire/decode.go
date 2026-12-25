@@ -305,11 +305,8 @@ func (c *Codec) DecodeCompare(data []byte) (plugin.CompareResponse, error) {
 // DecodeReport reads the answer to a report request: each file it names a path
 // of the contract. Its first caller holds them to the files it hands over too.
 func (c *Codec) DecodeReport(data []byte) (plugin.ReportResponse, error) {
-	return naming(c, data, plugin.OpReport, "counts", func(out plugin.ReportResponse) (paths []string) {
-		for _, n := range out.Counts {
-			paths = append(paths, n.Path)
-		}
-		return paths
+	return naming(c, data, plugin.OpReport, "counts", func(out plugin.ReportResponse) []string {
+		return each(out.Counts, func(n plugin.RuleCount) string { return n.Path })
 	})
 }
 
@@ -317,12 +314,18 @@ func (c *Codec) DecodeReport(data []byte) (plugin.ReportResponse, error) {
 // path of the contract. Its first caller holds them to the files it hands over
 // too.
 func (c *Codec) DecodeComments(data []byte) (plugin.CommentsResponse, error) {
-	return naming(c, data, plugin.OpComments, "comments", func(out plugin.CommentsResponse) (paths []string) {
-		for _, m := range out.Comments {
-			paths = append(paths, m.Path)
-		}
-		return paths
+	return naming(c, data, plugin.OpComments, "comments", func(out plugin.CommentsResponse) []string {
+		return each(out.Comments, func(m plugin.Comment) string { return m.Path })
 	})
+}
+
+// each is what of answers for every member of list, in its order.
+func each[T any](list []T, of func(T) string) []string {
+	out := make([]string, len(list))
+	for i, m := range list {
+		out[i] = of(m)
+	}
+	return out
 }
 
 // naming reads the answer to a request of op, and holds the path of each member
