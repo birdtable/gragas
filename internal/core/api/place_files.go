@@ -35,13 +35,13 @@ func placeScope(folder string) string { return path.Join(folder, ".gragas/preset
 // none, unless it can read them from either and the project in in has not the
 // release's package. The manifest is read from the release, held to its list, and judged as
 // a plugin opened here is; no module is opened, so nothing of the release runs.
-// Which settings of the project's own merge into one is the manifest's too.
+// The name of the project's own file a build takes in is the manifest's too.
 //
 // A tool the book says is for some parts has its file placed only where parts,
 // the pin's, hold one of them.
 func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProject) (toPlace, error) {
 	got := from.held
-	out := toPlace{unused: map[string]bool{}, merges: map[string]plugin.Merge{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, packaged: map[string]string{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book.Identity.Tested}
+	out := toPlace{unused: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, packaged: map[string]string{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book.Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -76,9 +76,12 @@ func placeTool(tree port.Tree, from pinnedRelease, in placedProject, m plugin.To
 	}
 	if m.Config != nil {
 		out.configs[m.Tool], out.beside[m.Tool] = m.Config.Files, m.Config.Beside
+		if m.Extends {
+			out.linters[m.Tool] = m.Config.Files
+		}
 	}
-	if m.Merge != nil {
-		out.merges[m.Tool] = *m.Merge
+	if m.Build != nil && m.Build.Own != nil {
+		out.owns[m.Tool] = *m.Build.Own
 	}
 	if m.Extends && takePackaged(tree, in, from, m, out) {
 		return nil

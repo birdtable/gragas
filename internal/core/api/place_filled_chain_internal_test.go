@@ -6,7 +6,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/audit"
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -58,11 +57,11 @@ func TestInitAndCheckFillWithTheBindingTheChainHolds(t *testing.T) {
 		pinned := map[string]any{"views": []any{"web/**"}}
 		own := ownSettings{plugins: noPlugins{}}
 
-		filled, err := own.filledEntries(context.Background(), toPlace{files: []project.PlaceFile{{Tool: "standin"}}}, book, pinned)
-		if err != nil || len(filled) != 1 || len(filled[0].entries) != 1 {
+		filled, err := completedEntries(context.Background(), own.plugins, own.at, book, pinned, "standin")
+		if err != nil || len(filled) != 1 {
 			t.Fatalf("%s: init fills %+v, %v; want one entry", name, filled, err)
 		}
-		if got := filled[0].entries[0].Binding; got.Severity != model.SeverityError || got.Value != "high" {
+		if got := filled[0].Binding; got.Severity != model.SeverityError || got.Value != "high" {
 			t.Errorf("%s: init writes %s %v; want error high", name, got.Severity, got.Value)
 		}
 

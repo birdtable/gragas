@@ -33,24 +33,24 @@ func (c *placedCheck) dropped() {
 }
 
 // beside is why the file at at is none gragas reads, "" for one the release
-// places, one the lock holds and the project's own that is merged.
+// places, one the lock holds and the project's own that is built in.
 func (c *placedCheck) beside(at string) string {
 	if path.Dir(at) == path.Join(".gragas", presetsDir) {
 		return "a file of a tool is read in the folder of its tool, and this is no folder"
 	}
 	tool, name := path.Base(path.Dir(at)), path.Base(at)
 	version := "release " + c.l.Pin.Version
-	merge, merges := c.from.merges[tool]
-	if _, packaged := c.from.packaged[tool]; packaged && merges && merge.Project == name {
+	own, owns := c.from.owns[tool]
+	if _, packaged := c.from.packaged[tool]; packaged && owns && own == name {
 		return "the rules of " + tool + " are read from the installed package, which takes no settings of the project's own: " + placeAgain
 	}
 	switch {
-	case slices.ContainsFunc(c.from.files, func(f project.PlaceFile) bool { return f.Path() == at }), c.holds(at), merges && merge.Project == name:
+	case slices.ContainsFunc(c.from.files, func(f project.PlaceFile) bool { return f.Path() == at }), c.holds(at), owns && own == name:
 		return ""
-	case merges:
-		return "the plugin " + version + " ships for " + tool + " merges " + merge.Project + " into " + merge.File + ", and no other file"
+	case owns:
+		return "the plugin " + version + " ships for " + tool + " reads " + own + " of the project's own, and no other file"
 	case slices.Contains(c.tools(), tool):
-		return "the plugin " + version + " ships for " + tool + " merges no file of a project's"
+		return "the plugin " + version + " ships for " + tool + " reads no file of the project's own here"
 	}
 	if c.from.unused[tool] {
 		return "no part of this project uses " + tool

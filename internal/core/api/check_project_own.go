@@ -26,9 +26,9 @@ const ownTwice model.OwnWord = "twice"
 // compare asks the plugin of tool to compare the project's own files with built,
 // the files placed for it with those lines in them. What could not be compared
 // is a row; the error is a run that halts the check.
-func (c *placedCheck) compare(ctx context.Context, tool string, built []project.PlaceFile) error {
+func (c *placedCheck) compare(ctx context.Context, tool string, built []project.PlaceFile, linters []plugin.File) error {
 	row := "the own lines of " + tool + " were not held to release " + c.l.Pin.Version + "'s: "
-	req, own, err := c.compareRequest(ctx, tool, built)
+	req, own, err := c.compareRequest(ctx, tool, built, linters)
 	if err != nil {
 		c.unchecked(row + err.Error())
 		return notHeld(err)
@@ -102,8 +102,9 @@ func comparedBy(ctx context.Context, pl port.Plugin, req plugin.CompareRequest) 
 }
 
 // compareRequest is what compare is handed for tool, without its version, and
-// the path of the project's own file, from the root.
-func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []project.PlaceFile) (plugin.CompareRequest, string, error) {
+// the path of the project's own file, from the root. linters are the configs
+// that extend what is placed, which are the project's own lines too.
+func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []project.PlaceFile, linters []plugin.File) (plugin.CompareRequest, string, error) {
 	req := plugin.CompareRequest{Built: []plugin.File{}, Own: []plugin.File{}, Results: []plugin.Result{}}
 	own := ""
 	for _, f := range built {
@@ -111,7 +112,7 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 		if f.Own == "" {
 			continue
 		}
-		kept, there, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say}).read(tool, c.from.merges[tool].Project, c.l.Records.Lock.Tools)
+		kept, there, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say}).read(tool, c.from.owns[tool], c.l.Records.Lock.Tools)
 		if err != nil {
 			return req, "", err
 		}
@@ -120,12 +121,42 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 			req.Own = append(req.Own, plugin.File{Path: kept.path, Data: bytesOfFile(kept.data)})
 		}
 	}
+	req.Own = append(req.Own, linters...)
+	if own == "" && len(linters) > 0 {
+		own = linters[0].Path
+	}
 	entries, err := completedEntries(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, c.read.book, c.l.Pin.Places, tool)
 	if err != nil {
 		return req, "", err
 	}
 	req.Packages, err = buildPackages(c.read.book, tool, c.units, entries)
 	return req, own, err
+}
+
+// linterFiles are the configs of tool that the project's packages keep of
+// their own, where what is placed is extended: each file a config's name finds
+// in a unit's folder that gragas does not place. What could not be read is a
+// row.
+func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) []plugin.File {
+	var out []plugin.File
+	for _, u := range c.units {
+		for _, name := range c.from.linters[tool] {
+			at := path.Join(u.dir, name)
+			if slices.ContainsFunc(built, func(f project.PlaceFile) bool { return path.Join(c.l.Folder, f.Path()) == at }) {
+				continue
+			}
+			data, there, why, err := readPlaced(c.tree, c.l.Root, at)
+			switch {
+			case err != nil:
+				c.unchecked("a config of " + tool + " was not compared: " + err.Error())
+			case why != "":
+				c.unchecked("a config of " + tool + " was not compared: " + plugin.Shown(at) + " " + why)
+			case there:
+				out = append(out, plugin.File{Path: at, Data: bytesOfFile(data)})
+			}
+		}
+	}
+	return out
 }
 
 // ownLine is line as one of the project's own, and whether it is listed: a
