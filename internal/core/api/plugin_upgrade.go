@@ -35,7 +35,8 @@ import (
 // lock does not hold, a version older than the installed one that was not
 // named, an installed bundle that is not what its lock entry pins, and a
 // version in the lock or the source that is not semver (02.0.0) are refused,
-// each with the line to type.
+// each with the line to type. So is an upgrade in a project whose plugins are
+// the rulebook's it pins, before the source is opened (addedElsewhere).
 func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, ask model.ChangeAsk) (*Change, *model.Refusal, error) {
 	mask, err := planWords(p.Owned, ask.NamesFile)
 	if err != nil {
@@ -48,6 +49,9 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 			return nil, nil, fmt.Errorf("make the refusal: %w", err)
 		}
 		return nil, &r, nil
+	}
+	if r, err := addedElsewhere(ctx, p, ask, toType("gragas upgrade")); r != nil || err != nil {
+		return nil, r, err
 	}
 	add, err := upgradeAddAsk(p, source, name, version, ask)
 	if err != nil {
@@ -64,6 +68,13 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 		}
 		return nil, nil, err
 	}
+	return upgradeChange(p, add, first, named, mask), nil, nil
+}
+
+// upgradeChange is the change that writes the upgrade add, first its plan as it
+// was read to find what it writes.
+func upgradeChange(p port.Ports, add PluginAddAsk, first plugins.UpgradePlan, named bool, mask func(string) string) *Change {
+	ask := add.Ask
 	var cur plugins.UpgradePlan
 	paths := make([]string, 0, len(first.Targets))
 	for _, t := range first.Targets {
@@ -95,7 +106,7 @@ func PluginUpgradeFrom(ctx context.Context, p port.Ports, source, ref string, as
 		// digest approved before stays approved
 		return upgradeClosing(add.Ref, mask)
 	}
-	return c, nil, nil
+	return c
 }
 
 // upgradeAddAsk reads the new version's bundle from the folder source as plugin

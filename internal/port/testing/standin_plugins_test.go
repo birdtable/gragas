@@ -41,9 +41,11 @@ func withFacts(ref model.PluginRef) *porttest.StandinPlugin {
 func standinFixture(t *testing.T) contracttest.PluginsFixture {
 	t.Helper()
 	var s porttest.Standin
+	var bundles porttest.Bundles
 	byRef := map[model.PluginRef]*porttest.StandinPlugin{}
 	install := func(ref model.PluginRef, p *porttest.StandinPlugin) model.PluginRef {
 		s.Install(pluginsRoot, ref, p)
+		bundles.Put(pluginsRoot, ref, nil, nil)
 		byRef[ref] = p
 		return ref
 	}
@@ -55,7 +57,7 @@ func standinFixture(t *testing.T) contracttest.PluginsFixture {
 	}
 	f := contracttest.PluginsFixture{
 		Unopenable: plugin.Tool{Name: "unopenable"},
-		Plugins:    &s, Root: pluginsRoot, Empty: "/nothing",
+		Plugins:    &s, Root: pluginsRoot, Empty: "/nothing", Bundles: &bundles,
 		Missing: model.PluginRef{Name: "absent", Version: "1.0.0"},
 		Refused: map[error]model.PluginRef{},
 		Call: func(ctx context.Context, p port.Plugin) error {

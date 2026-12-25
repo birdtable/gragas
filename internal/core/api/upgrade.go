@@ -71,6 +71,9 @@ type upgrading struct {
 	inputs  []model.Input
 	in      project.UpgradeInput
 	code    codeYes
+	plugins *pluginsYes
+	// onCI says the line CI approves the lock's plugins with, where it changes.
+	onCI    []model.Section
 	targets []model.Target
 	// agents is what the plan says of the harnesses' files, and folders where
 	// those are written.
@@ -124,13 +127,13 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 				return pl, nil
 			}
 			cur = u
-			if err := u.code.refused(ch); err != nil {
+			if err := refusedOpen(ask.Applies, u.code, u.plugins); ch.applying && err != nil {
 				return model.Plan{}, err
 			}
 			pl.Inputs = u.inputs
 			pl.Delta, pl.Sections = project.PlanUpgrade(u.in)
 			pl.Delta.Changes = append(pl.Delta.Changes, u.agents.Delta.Changes...)
-			pl.Sections = slices.Concat(pl.Sections, u.code.sections(), u.agents.Sections)
+			pl.Sections = slices.Concat(pl.Sections, u.code.sections(), u.agents.Sections, u.plugins.sections(), u.onCI)
 			if len(u.runLines.Lines) > 0 {
 				pl.Sections = append(pl.Sections, u.runLines)
 			}
@@ -144,7 +147,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	}
 	ch = NewChange(p, first.root, spec)
 	ch.closing = func() (string, string) { return cur.closing(ch.ran) }
-	ch.unanswered = func() (string, wayOn) { return cur.code.unanswered(ask.Applies) }
+	ch.unanswered = func() (string, wayOn) { return firstOpen(cur.code, ask.Applies, cur.plugins) }
 	return ch, nil, nil
 }
 

@@ -3,7 +3,7 @@ $ gragas init --agents nosuch
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  not ready  no plugin nosuch is installed in this project: install it with
-  gragas plugin add <folder>
-    gragas plugin add <folder>
+  not ready  release 1.2.0 of fixture-base ships no harness plugin nosuch; one
+  that does comes by gragas upgrade
+    gragas upgrade
 --- stderr

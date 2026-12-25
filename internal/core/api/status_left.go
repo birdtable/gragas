@@ -48,7 +48,7 @@ func statusLeft(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 			open = append(open, model.NotChecked{Tool: s.Tool, Bindings: n})
 		}
 	}
-	for _, r := range leftTools(book, sc.all, sources, lockedTools(got), nil, open) {
+	for _, r := range leftTools(book, sc.all, sources, lockedTools(p.Tree, got), nil, open) {
 		if r.Left != nil {
 			rows = append(rows, r)
 		}
