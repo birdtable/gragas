@@ -13,6 +13,8 @@ import (
 )
 
 const (
+	// tabledTool is a tool the stand-in book's rules bind, so an upgrade plans its line.
+	tabledTool = "golangci-lint"
 	tabledLine = "runner node_modules/{build}/checks/start.x --table {table}"
 	// tabledWiring is what a shipped plugin holds beside its own keys so that
 	// its run line takes the release's words.
@@ -94,8 +96,8 @@ func TestUpgradePlansTheFilledRunLine(t *testing.T) {
 	t.Parallel()
 	const table = "\n"
 	u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", ships: func(files map[string]string) {
-		shipsPlugin(t, files, "lint-b", strings.ReplaceAll(tabledWiring, "standin", "lint-b"))
-		files["presets/lint-b/lint-b.conf"], files["checkers.jsonl"] = placedText, ""
+		shipsPlugin(t, files, tabledTool, strings.ReplaceAll(tabledWiring, "standin", tabledTool))
+		files["presets/"+tabledTool+"/"+tabledTool+".conf"], files["checkers.jsonl"] = placedText, ""
 		if strings.Contains(files["package.json"], `"1.1.0"`) {
 			files["checkers.jsonl"] = table
 		}
@@ -104,7 +106,7 @@ func TestUpgradePlansTheFilledRunLine(t *testing.T) {
 	if refused != nil || err != nil {
 		t.Fatalf("%+v, %v", refused, err)
 	}
-	want := "lint-b: " + filledLine(table)
+	want := tabledTool + ": " + filledLine(table)
 	if !slices.ContainsFunc(plan.Sections, func(s model.Section) bool { return slices.Equal(s.Lines, []string{want}) }) {
 		t.Errorf("sections %+v; want one holding %q", plan.Sections, want)
 	}
@@ -127,16 +129,19 @@ func TestTheApprovalShowsTheWordsItCannotFill(t *testing.T) {
 func TestUpgradeSaysNoRunLineForTwoVersions(t *testing.T) {
 	t.Parallel()
 	u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", ships: func(files map[string]string) {
-		shipsPlugin(t, files, "lint-b", strings.ReplaceAll(tabledWiring, "standin", "lint-b"))
-		files["plugins/lint-b/2.0.0/plugin.json"] = strings.Replace(files["plugins/lint-b/1.0.0/plugin.json"], `"version": "1.0.0"`, `"version": "2.0.0"`, 1)
-		files["plugins/lint-b/2.0.0/plugin.wasm"] = files["plugins/lint-b/1.0.0/plugin.wasm"]
-		files["presets/lint-b/lint-b.conf"], files["checkers.jsonl"] = placedText, ""
+		shipsPlugin(t, files, tabledTool, strings.ReplaceAll(tabledWiring, "standin", tabledTool))
+		at := "plugins/" + tabledTool + "/"
+		// the second places a file of another name: two that place one path are refused
+		files[at+"2.0.0/plugin.json"] = strings.ReplaceAll(strings.Replace(files[at+"1.0.0/plugin.json"], `"version": "1.0.0"`, `"version": "2.0.0"`, 1), tabledTool+".conf", "other.conf")
+		files[at+"2.0.0/plugin.wasm"] = files[at+"1.0.0/plugin.wasm"]
+		presets := "presets/" + tabledTool + "/"
+		files[presets+tabledTool+".conf"], files[presets+"other.conf"], files["checkers.jsonl"] = placedText, placedText, ""
 	}}
 	_, plan, refused, err := upgraded(t, u)
 	if refused != nil || err != nil {
 		t.Fatalf("%+v, %v", refused, err)
 	}
-	want := "lint-b: no run line: the release ships more than one version of its plugin"
+	want := tabledTool + ": no run line: the release ships more than one version of its plugin"
 	if !slices.ContainsFunc(plan.Sections, func(s model.Section) bool { return slices.Equal(s.Lines, []string{want}) }) {
 		t.Errorf("sections %+v; want one holding %q", plan.Sections, want)
 	}
