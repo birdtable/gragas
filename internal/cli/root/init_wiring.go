@@ -140,7 +140,7 @@ func wiringLabel(l model.WiringLine) string {
 // other cause is a usage error naming it.
 func (s *session) wiringEnded(cmd *cobra.Command, err error) int {
 	if next, ok := coreapi.PluginNext(err); ok {
-		return s.end(ending{word: model.NotReady, what: err.Error(), next: next})
+		return s.end(ending{word: model.NotReady, what: err.Error(), next: next, prose: coreapi.PluginProse(err)})
 	}
 	return s.usage(err.Error(), helpLine(cmd))
 }

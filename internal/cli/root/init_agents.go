@@ -55,7 +55,7 @@ func (s *session) initAgents(ctx context.Context, cmd *cobra.Command, f initFlag
 	case len(in) > 0 && len(out) > 0:
 		return s.usage("a run opts in with --agents or out with --no-agents, not both", helpLine(cmd))
 	}
-	lines := coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}
+	lines := coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath(), NamesFile: s.p.Config.NamesFile}
 	s.applied = applyGiven(cmd)
 	if len(in) > 0 {
 		world, ok := s.withGit("list the project's tracked files")

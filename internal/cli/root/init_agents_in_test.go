@@ -140,8 +140,8 @@ func withHarnessOver(t *testing.T, made func(module []byte) []byte, pairs, more 
 	w.SeedApproval(model.Approval{Digest: sum, Ref: "helper@1.0.0"})
 	seedAgentAssets(t, w)
 	w.SeedStore(agentStore(t))
-	lock := `{"commit":"","files":[` + strings.Join(listed, ",") + `],"fingerprint":"` + hash + `","format":1,"plugins":[{"digest":"` + string(sum) +
-		`","name":"helper","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.0.0"}` + "\n"
+	lock := `{"commit":"","files":[` + strings.Join(listed, ",") + `],"fingerprint":"` + hash + `","format":3,"package":"","plugins":[{"digest":"` + string(sum) +
+		`","name":"helper","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.0.0","written":[]}` + "\n"
 	given := j.p.Args
 	j.p.Args = []string{"fetch", "--apply"}
 	w.Seed(".", map[string]string{
@@ -332,13 +332,21 @@ func TestInitNamesAnUnlistedFileAndOptsInOnce(t *testing.T) {
 	}
 }
 
-// nextRelease publishes release 1.1.0 of demo, its one rule worded otherwise.
+// nextRelease publishes release 1.1.0 of demo, its one rule worded otherwise,
+// which ships the harness plugin helper as withHarness has it approved.
 func nextRelease(t *testing.T, j *journalProcess) {
+	t.Helper()
+	nextReleaseWith(t, j, []byte("harness module"))
+}
+
+// nextReleaseWith is nextRelease, with the harness plugin it ships over module.
+func nextReleaseWith(t *testing.T, j *journalProcess, module []byte) {
 	t.Helper()
 	w := j.sc.out
 	w.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{
 		rulebookFile: releaseFile(strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t))),
 		storedAt:     storedRule, "history.jsonl": "",
+		"plugins/helper/1.0.0/plugin.json": string(harnessManifest(module)), "plugins/helper/1.0.0/plugin.wasm": string(module),
 	})
 	seed := agentStore(t)
 	for q, rows := range seed.Selects {
@@ -364,10 +372,11 @@ func TestUpgradeBringsAHarnessUpToTheTarget(t *testing.T) {
 				t.Fatalf("opt in: exit %d\n%s", code, j.told()+sayOf(j))
 			}
 			index := j.file(".helper/demo-base.md")
-			nextRelease(t, j)
+			module := []byte("harness module")
 			if unapproved {
-				seedPlugin(j, harnessManifest([]byte("changed")), []byte("changed"))
+				module = []byte("changed")
 			}
+			nextReleaseWith(t, j, module)
 			lock := j.file(agentLockPath)
 			j.p.Args = []string{"upgrade", "--apply"}
 			code := j.run()
@@ -702,15 +711,14 @@ func TestAnAppliedRunNamesTheFileItLeft(t *testing.T) {
 }
 
 // TestOptingInAndOutKeepsAnotherPluginsFiles: the list of the files written
-// keeps another plugin's entry through both, and the lock is of format 1 again
-// only with the list empty. Risk: a file no run can tell is gragas's any more.
+// keeps another plugin's entry through both. Risk: a file no run can tell is
+// gragas's any more.
 func TestOptingInAndOutKeepsAnotherPluginsFiles(t *testing.T) {
 	t.Parallel()
 	const other = `{"digest":"` + "sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" + `","path":"ZZ.md","plugin":"zz-helper"}`
 	j := withHarness(t, nil, "--agents", "helper", "--apply")
-	lock := strings.Replace(j.file(agentLockPath), `"format":1`, `"format":2`, 1)
-	lock = strings.Replace(lock, `"version":"1.0.0"}],`, `"version":"1.0.0"},{"digest":"sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881","name":"zz-helper","version":"1.0.0"}],`, 1)
-	lock = strings.Replace(lock, `"version":"1.0.0"}`+"\n", `"version":"1.0.0","written":[`+other+`]}`+"\n", 1)
+	lock := strings.Replace(j.file(agentLockPath), `"version":"1.0.0"}],`, `"version":"1.0.0"},{"digest":"sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881","name":"zz-helper","version":"1.0.0"}],`, 1)
+	lock = strings.Replace(lock, `"written":[]`, `"written":[`+other+`]`, 1)
 	if err := j.sc.out.Ports().Writer.Replace(j.root, agentLockPath, []byte(lock)); err != nil {
 		t.Fatal(err)
 	}
@@ -719,7 +727,7 @@ func TestOptingInAndOutKeepsAnotherPluginsFiles(t *testing.T) {
 		if code := j.run(); code != exit.Done {
 			t.Fatalf("%v: exit %d\n%s", args, code, j.told()+sayOf(j))
 		}
-		if got := j.file(agentLockPath); !strings.Contains(got, other) || !strings.Contains(got, `"format":2`) {
+		if got := j.file(agentLockPath); !strings.Contains(got, other) {
 			t.Errorf("after %v the lock is %s", args, got)
 		}
 	}

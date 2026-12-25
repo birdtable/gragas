@@ -78,8 +78,7 @@ func TestUpgradeSaysNoListedNameOfAPluginNotApproved(t *testing.T) {
 			if code := j.run(); code != exit.Done {
 				t.Fatalf("opt in: exit %d\n%s", code, j.told()+sayOf(j))
 			}
-			nextRelease(t, j)
-			seedPlugin(j, harnessManifest([]byte("changed")), []byte("changed"))
+			nextReleaseWith(t, j, []byte("changed"))
 			code, got := saidFrom(j, line, slices.Concat([]string{"upgrade", "--apply"}, tc.args))
 			if code != exit.NotReady || !strings.Contains(got, tc.holds) || strings.Contains(got, "helper") {
 				t.Errorf("%s, %s: exit %d, want not ready, %q said and no listed name\n%s", line, how, code, tc.holds, got)

@@ -28,7 +28,7 @@ func TestApproveLockApprovesEveryPluginTheLockNames(t *testing.T) {
 			t.Errorf("ShowLock %s@%s = %+v, want nothing approved", a.Name, a.Version, a)
 		}
 	}
-	got, err := coreapi.ApproveLock(ctx, b, tr, nil, "r")
+	got, err := coreapi.ApproveLock(ctx, b, tr, nil, "r", rowsOf(t, shown))
 	if err != nil || len(got) != 3 {
 		t.Fatalf("ApproveLock = %d plugins, %v; want the lock's three", len(got), err)
 	}
@@ -55,7 +55,7 @@ func TestApproveLockApprovesNothingWhenOneBundleChanged(t *testing.T) {
 	if err := b.Change("r", model.PluginRef{Name: "zed", Version: "2.0.0"}, append(listWasm(), 'x')); err != nil {
 		t.Fatal(err)
 	}
-	got, err := coreapi.ApproveLock(ctx, b, tr, nil, "r")
+	got, err := coreapi.ApproveLock(ctx, b, tr, nil, "r", rowsOf(t, before))
 	if !errors.Is(err, port.ErrDigest) || len(got) != 0 {
 		t.Fatalf("ApproveLock = %+v, %v; want ErrDigest and no answer", got, err)
 	}
@@ -72,7 +72,7 @@ func TestApproveLockApprovesNothingWhenOneBundleChanged(t *testing.T) {
 func TestApproveLockWithNoLockIsNoPluginAndNoError(t *testing.T) {
 	t.Parallel()
 	w, b := approveWorld(t)
-	got, err := coreapi.ApproveLock(context.Background(), b, w.Ports().Trust, nil, "no-such-root")
+	got, err := coreapi.ApproveLock(context.Background(), b, w.Ports().Trust, nil, "no-such-root", "")
 	if err != nil || len(got) != 0 {
 		t.Errorf("ApproveLock = %+v, %v; want none and no error", got, err)
 	}
@@ -101,7 +101,11 @@ func TestApproveLockReportsTheApprovalsWrittenBeforeAFailedWrite(t *testing.T) {
 	w, b := approveWorld(t)
 	ctx := context.Background()
 	tr := &failSecond{Trust: w.Ports().Trust}
-	got, err := coreapi.ApproveLock(ctx, b, tr, nil, "r")
+	shown, err := coreapi.ShowLock(ctx, b, tr, nil, "r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := coreapi.ApproveLock(ctx, b, tr, nil, "r", rowsOf(t, shown))
 	if err == nil || len(got) != 1 || !got[0].Recorded {
 		t.Fatalf("ApproveLock = %+v, %v; want the first approval recorded and the error", got, err)
 	}

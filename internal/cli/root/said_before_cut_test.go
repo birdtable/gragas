@@ -47,7 +47,7 @@ func provingOver(t *testing.T, more map[string]string, args ...string) *typedRun
 	if err := json.Unmarshal([]byte(programs), &p.Facts.Programs); err != nil {
 		t.Fatal(err)
 	}
-	ref, sum := model.PluginRef{Name: "standin", Version: "1.0.0"}, "sha256:"+model.Digest(strings.Repeat("c2", 32))
+	ref, sum := model.PluginRef{Name: tool, Version: "1.0.0"}, "sha256:"+model.Digest(strings.Repeat("c2", 32))
 	w.PluginsOf().Install(string(r.root), ref, p)
 	w.SeedBundles(string(r.root), map[model.PluginRef]model.PluginBundle{ref: {Locked: sum, Read: sum}})
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "2.1.0"})

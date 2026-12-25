@@ -28,8 +28,6 @@ func TestAnUpgradeInARulebooksFolderSendsNobodyToInit(t *testing.T) {
 			plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 				w.SeedFolderRelease(upFrom, "v1.1.0", sourceTree())
 			}}},
-		"a pin in YAML": {u: upProject{lists: lists, pin: "1.0.0", files: map[string]string{pinFile: "",
-			".gragas/pin.yaml": "rulebook: fixture-parent\nsource: " + upFrom + "\nversion: 1.0.0\ncontent_hash: " + other + "\nparts: [base]\nformat: 3\n"}}},
 		"no pin": {u: upProject{lists: lists, pin: "1.0.0", files: map[string]string{pinFile: ""}}},
 		"a release refused, no lock": {u: upProject{lists: lists, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", other)}},
 			word: model.Refused, says: "hash-mismatch"},

@@ -10,10 +10,7 @@ package coreapi
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
-	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -22,7 +19,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -160,51 +156,6 @@ func copiedFiles(p port.Ports, root model.Root, dir string) ([]model.File, error
 	return slices.Concat(pairs, lists, license), nil
 }
 
-// presetFolder is the preset files of the plugins that write one, at
-// presets/<tool>/, and each such plugin as the lock holds it, its manifest and
-// module at plugins/<tool>/<version>/. A plugin whose files are not the lock's
-// digest is refused: the folder holds only what the lock names. So is a plugin
-// that writes no preset for a tool whose config gragas has no reader of
-// (unreadPlugins).
-func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model.Book, chain model.Chain) (presets, plugins []model.File, err error) {
-	served, refs, bare, err := presetChoice(ctx, p, root, book.Identity.Tested)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer func() {
-		if cerr := closePresetPlugins(served); cerr != nil && err == nil {
-			presets, plugins, err = nil, nil, cerr
-		}
-	}()
-	if err := unreadPlugins(LoadReaders(p.Assets), bare); err != nil {
-		return nil, nil, err
-	}
-	gen, err := generatePresets(ctx, p, root, book, chain, served)
-	if err != nil {
-		return nil, nil, err
-	}
-	for _, f := range gen.Files {
-		presets = append(presets, model.File{Path: path.Join(presetsDir, f.Tool, f.File.Path), Data: f.File.Data})
-	}
-	for _, tool := range slices.Sorted(maps.Keys(refs)) {
-		ref := refs[tool]
-		pb, err := p.Bundles.Read(ctx, string(root), ref)
-		if err != nil {
-			return nil, nil, fmt.Errorf("read the plugin of %s: %w", tool, err)
-		}
-		if pb.Read != pb.Locked {
-			return nil, nil, &release.Refusal{
-				Msg:  fmt.Sprintf("the plugin of %s reads as %s, not the %s the lock holds", tool, pb.Read, pb.Locked),
-				Hint: "install the plugin again, so its files are the ones the lock names", Advice: true,
-			}
-		}
-		at := path.Join(folderPlugins, tool, ref.Version)
-		plugins = append(plugins, model.File{Path: path.Join(at, pluginbundle.ManifestFile), Data: pb.Manifest},
-			model.File{Path: path.Join(at, "plugin.wasm"), Data: pb.Module})
-	}
-	return presets, plugins, nil
-}
-
 // fingerprintOf is the treesum the folder of files has: the files are staged
 // in a scratch folder, summed by go-files' treesum through Remote.Sum, and
 // the scratch folder removed.
@@ -224,72 +175,4 @@ func fingerprintOf(ctx context.Context, p port.Ports, files []model.File) (sum s
 		return "", fmt.Errorf("sum the staged release folder: %w", err)
 	}
 	return sum, nil
-}
-
-// writeFolder writes files to <out>/<version>/ and answers the treesum of
-// the folder written, which must be want. out must exist; a version folder
-// that exists already is refused, for a release folder is written once and
-// never over another. The lock of out is held while the folder is written.
-func writeFolder(ctx context.Context, p port.Ports, out, version string, files []model.File, want string) error {
-	root, err := ReleasesFolder(p, out)
-	if err != nil {
-		return err
-	}
-	typed := out
-	out, p = shownFolder(typed), typedPorts(p, typed)
-	hold, err := waitForRoot(LockWait, nil)(ctx, p.Lock, root)
-	if err != nil {
-		return fmt.Errorf("the folder %s is busy (%w): %w", out, ErrFolderBusy, err)
-	}
-	werr := writeLocked(p, root, out, version, files)
-	if rerr := p.Lock.Release(hold); rerr != nil && werr == nil {
-		werr = fmt.Errorf("the lock on %s could not be put back: %w", out, rerr)
-	}
-	if werr != nil {
-		return werr
-	}
-	written, err := p.Tree.OpenIn(root, version)
-	if err != nil {
-		return fmt.Errorf("open the release folder written: %w", err)
-	}
-	got, err := p.Remote.Sum(ctx, written)
-	if err != nil {
-		return fmt.Errorf("sum the release folder written: %w", folderCause(typed, err))
-	}
-	if got != want {
-		return fmt.Errorf("the release folder %s written in %s sums to %s, not the %s planned", version, out, got, want)
-	}
-	return nil
-}
-
-// ReleasesFolder opens out, the folder releases are written in; one that is
-// not there is refused, by a plan of a release as by its write.
-func ReleasesFolder(p port.Ports, out string) (model.Root, error) {
-	root, name, err := typedFolder(p.Tree, out)
-	if errors.Is(err, fs.ErrNotExist) {
-		return "", &release.Refusal{Msg: fmt.Sprintf("the folder %s does not exist", name), Hint: "make the folder the releases are written in, then run this again", Advice: true}
-	}
-	if err != nil {
-		return "", fmt.Errorf("open %s: %w", name, err)
-	}
-	return root, nil
-}
-
-// writeLocked is writeFolder's writes, under the lock of root, which a refusal
-// calls out.
-func writeLocked(p port.Ports, root model.Root, out, version string, files []model.File) error {
-	if _, err := p.Tree.Stat(root, version); err == nil {
-		return &release.Refusal{
-			Msg:  fmt.Sprintf("the release %s is written already in %s", version, out),
-			Hint: "a release folder is written once; make the next release, or write this one to another folder", Advice: true,
-		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("look for %s in %s: %w", version, out, err)
-	}
-	for _, f := range files {
-		if err := p.Writer.Replace(root, path.Join(version, f.Path), f.Data); err != nil {
-			return fmt.Errorf("%s could not be written: %w", f.Path, err)
-		}
-	}
-	return nil
 }
