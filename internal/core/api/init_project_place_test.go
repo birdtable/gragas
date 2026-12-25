@@ -162,6 +162,7 @@ func TestProjectInitRefusesWhatLiesWhereAFileIsPlaced(t *testing.T) {
 			t.Parallel()
 			w, _, f := placingWorld(t, placingRelease(t))
 			root := c.plant(w)
+			hosted(w, root)
 			out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 			if out.Word != model.Refused || out.Refusal == nil {
 				t.Fatalf("outcome = %+v, want refused", out)

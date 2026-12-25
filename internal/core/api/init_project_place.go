@@ -36,6 +36,11 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if err := f.namesKnown(own, book); err != nil {
 		return nil, model.Plan{}, err
 	}
+	// a place the pin names that the release does not declare is said here:
+	// no build need run to read it
+	if _, err := newPlaceFill(book, f.pin().Places); err != nil {
+		return nil, model.Plan{}, &apply.NotReadyError{Reason: err.Error(), Hint: "name in .gragas/pin.json only places the release declares", Advice: true}
+	}
 	// init's plan alone refuses two versions of one tool's plugin: check,
 	// preset and upgrade take such a release where they read its places
 	if _, err := releasedTools(o.tree, got.held); err != nil {
