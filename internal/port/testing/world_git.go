@@ -740,8 +740,8 @@ func TreeSum(files map[string]string) string {
 	return "t2:" + digestOf(parts...)
 }
 
-// Discard removes the root Fetch placed, a folder below /cache/releases/,
-// from the world. A root outside it matches port.ErrOutside and removes
+// Discard removes the root Fetch or Medium.Fill placed, a folder below
+// /cache/releases/, from the world. A root outside it matches port.ErrOutside and removes
 // nothing; a placed root this Discard removed before is nil, and one never
 // placed is a call the test did not seed.
 func (x remotePort) Discard(_ context.Context, root model.Root) error {
@@ -751,7 +751,11 @@ func (x remotePort) Discard(_ context.Context, root model.Root) error {
 		return err
 	}
 	name, ok := strings.CutPrefix(string(root), releasesFolder)
-	if !ok || len(name) != 16 || strings.Trim(name, "0123456789abcdef") != "" {
+	long := 16
+	if filled, is := strings.CutPrefix(name, "filled/"); is {
+		name, long = filled, 64
+	}
+	if !ok || len(name) != long || strings.Trim(name, "0123456789abcdef") != "" {
 		return fmt.Errorf("%w: %s is not a folder Fetch placed in the releases cache, and nothing is removed", port.ErrOutside, root)
 	}
 	if x.w.roots[root] == nil && !x.w.gone[root] {

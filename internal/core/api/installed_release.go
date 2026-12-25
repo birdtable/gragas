@@ -8,6 +8,7 @@ import (
 	"path"
 
 	"github.com/birdtable/gragas/internal/core/plugins"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -51,8 +52,8 @@ type installedPackage struct {
 	root model.Root
 	// at is the package's folder, relative to root.
 	at string
-	// fill makes the filled copy from the package at pkg (release.Fills.From).
-	fill func(ctx context.Context, pkg model.Root, want release.Want) (release.Fetched, error)
+	// fill makes the filled copy from the package at pkg (release.Fill).
+	fill func(ctx context.Context, pkg model.Root, want release.Want) (model.Placed, error)
 }
 
 // errNoInstalledAt is a lock that names no place of an installed package.
@@ -61,30 +62,117 @@ var errNoInstalledAt = errors.New("the lock names no installed package to fill t
 // errInstalledAt is a lock that names a place no package is taken from.
 var errInstalledAt = errors.New("the place the lock names for the installed package is not a plain path inside the project")
 
+// errInstalledIn is a place whose folder is git's or gragas's own.
+var errInstalledIn = errors.New("its folder is inside .git or .gragas, where no package is installed")
+
+// errNotThere is a place with no package's folder at it. A package that is
+// there and lacks a file is not that: it is not the release.
+var errNotThere = errors.New("nothing is there")
+
 // release fills the releases cache with the release want names from the package
 // at p.at. No other folder is asked. The place and the form of want are judged
 // before one is opened, want needs its content hash, and nothing in the package
-// is started. A package that is not there matches fs.ErrNotExist.
-func (p installedPackage) release(ctx context.Context, want release.Want) (release.Fetched, error) {
-	switch {
-	case p.at == "":
-		return release.Fetched{}, errNoInstalledAt
-	case !release.PlainPath(p.at):
-		return release.Fetched{}, errInstalledAt
+// is started. The folder opened is judged by where it is once every link and
+// every short name of it is followed, since the text of p.at hides both. A
+// package that is not there matches fs.ErrNotExist.
+func (p installedPackage) release(ctx context.Context, want release.Want) (model.Placed, error) {
+	if err := p.placed(); err != nil {
+		return model.Placed{}, err
 	}
 	want.NeedHash = true
 	if err := release.WantForm(want); err != nil {
-		return release.Fetched{}, packageNotTaken(p.at, err)
+		return model.Placed{}, packageNotTaken(p.at, err)
 	}
-	dir, err := plugins.OpenBuild(p.tree, p.root, path.Dir(p.at), path.Base(p.at))
+	dir, err := p.open()
 	if err != nil {
-		return release.Fetched{}, packageNotTaken(p.at, err)
+		return model.Placed{}, packageNotTaken(p.at, err)
 	}
 	got, err := p.fill(ctx, dir, want)
 	if err != nil {
-		return release.Fetched{}, packageNotTaken(p.at, err)
+		return model.Placed{}, packageNotTaken(p.at, err)
 	}
 	return got, nil
+}
+
+// placed is why p.at is no place a package is taken from, judged by its text.
+func (p installedPackage) placed() error {
+	switch {
+	case p.at == "":
+		return errNoInstalledAt
+	case !release.PlainPath(p.at):
+		return errInstalledAt
+	}
+	return nil
+}
+
+// open is the package's folder, once every link of its place is followed:
+// inside the project, and not git's or gragas's own.
+func (p installedPackage) open() (model.Root, error) {
+	dir, err := plugins.OpenBuild(p.tree, p.root, path.Dir(p.at), path.Base(p.at))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("%w: %w", errNotThere, err)
+	} else if err != nil {
+		return "", fmt.Errorf("open its folder: %w", err)
+	}
+	in, err := p.tree.Within(p.root, string(dir))
+	if err != nil {
+		return "", err
+	}
+	if project.OfGragasOrGit(in) {
+		return "", errInstalledIn
+	}
+	return dir, nil
+}
+
+// errNotTheLocks is a project read at a release whose files are not those the
+// lock's fingerprint is of, so nothing read can judge the package.
+var errNotTheLocks = errors.New("the release that was read is not the one the lock records, so nothing holds the package")
+
+// differs is why the package is not the release whose files held lists, and nil
+// where it is. It is opened as release opens it, and fills nothing.
+func (p installedPackage) differs(ctx context.Context, held map[string]string) error {
+	if err := p.placed(); err != nil {
+		return err
+	}
+	dir, err := p.open()
+	if err != nil {
+		return err
+	}
+	if err := release.PackageDiffers(ctx, p.tree, dir, held); err != nil {
+		return fmt.Errorf("compare its files: %w", err)
+	}
+	return nil
+}
+
+// packageReason is why, for which the installed package at at is not taken, as
+// a person is told it. It is said by its kind: the words of another error may
+// name a folder of this machine, so they are not repeated. A path that holds a
+// login is hidden, and what would repeat it.
+func packageReason(at string, why error) string {
+	if errors.Is(why, errInstalledAt) {
+		return errInstalledAt.Error()
+	}
+	said := copyPath(at)
+	if errors.Is(why, errNotThere) {
+		return "the lock names an installed package at " + said + ", and " + errNotThere.Error()
+	}
+	reason := "it could not be read whole"
+	_, refused := errors.AsType[*release.Refused](why)
+	switch {
+	case said != at:
+		reason = "the reason is not shown, since it would repeat the path"
+	case errors.Is(why, port.ErrOutside):
+		reason = "a link leads out of the project"
+	case errors.Is(why, errInstalledIn):
+		reason = errInstalledIn.Error()
+	case errors.Is(why, errNotTheLocks):
+		reason = errNotTheLocks.Error()
+	case errors.Is(why, port.ErrOtherFiles):
+		reason = "its files are not those of the release the project has recorded"
+	case refused:
+		reason = "it holds what no release holds, or it changed while it was read"
+	}
+	return "the installed package at " + said + " is not taken: " + reason
 }
 
 // packageNotTaken is err, why the installed package at at is not taken. Its

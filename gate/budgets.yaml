@@ -309,7 +309,8 @@ budgets:
   # raised by 21, from 12162 to 12183, the count on this branch: the ubuntu leg of a builder's pull request is two jobs, light-a and light-b (cmd/gragas-dev/testshard.go: the two shard names, lightParts, lightBPackages and their selections; main.go's usage), so one job no longer runs every package past five minutes
   # raised by 140, from 12183 to 12323, the count on the tree merged with main 89175e8cf: gragas-dev pseudo-versions refuses a pseudo-version or a prerelease on a direct require or a replace of the root and tools go.mod, and a go.mod missing or unread, at the commit (supply.health.2) (cmd/gragas-dev/pseudo.go, 134, with its case and usage in main.go, 6)
   # raised by 35, from 12323 to 12358, the count on the tree merged with main 75da5ecbd: the self-check runs check with --fail-on for every kind of project finding and is green only on a check that ended done with no finding, so a finding check lists but does not fail on no longer passes the gate (cmd/gragas-dev/selfcheck.go: selfCheckArgs, judgeSelfCheck and checkSaid)
-    limit: 12358
+  # raised by 3, from 12358 to 12361: the crash journey's stand-in for the release store takes in root.NoMedium, since the store's port can now fill a release from an installed package and that journey's project has none (cmd/gragas-crash/releases.go)
+    limit: 12361
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
 

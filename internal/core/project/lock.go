@@ -223,7 +223,7 @@ func lockFault(l model.LockRecord) fault {
 // so is a step that ends in a dot or a space: Windows drops those, so a step of
 // two dots and a space may lead up as two dots do.
 func isPackagePlace(p string) bool {
-	if !validLockPath(p) || ofGragasOrGit(p) || strings.Contains(p, ":") || !utf8.ValidString(p) || strings.ContainsFunc(p, unicode.IsControl) {
+	if !validLockPath(p) || OfGragasOrGit(p) || strings.Contains(p, ":") || !utf8.ValidString(p) || strings.ContainsFunc(p, unicode.IsControl) {
 		return false
 	}
 	for step := range strings.SplitSeq(p, "/") {
@@ -246,7 +246,7 @@ func writtenFault(l model.LockRecord) fault {
 		switch {
 		case !validLockPath(w.Path):
 			return faultf("written: %q is not a slash path inside the project", plainWord(w.Path))
-		case ofGragasOrGit(w.Path):
+		case OfGragasOrGit(w.Path):
 			return faultf("written: %s lies in .gragas or .git, where no plugin's file is written: take the row out", plainWord(w.Path))
 		case !harnessPath(w.Path):
 			return faultf("written: %s is no file a harness writes, which ends in .md or .mdc and has no device's name: take the row out", plainWord(w.Path))
@@ -293,9 +293,9 @@ func validLockPath(p string) bool {
 	return true
 }
 
-// ofGragasOrGit says whether a step of p is .gragas or .git, in any case and
+// OfGragasOrGit says whether a step of p is .gragas or .git, in any case and
 // with the dots and spaces Windows drops from a name's end.
-func ofGragasOrGit(p string) bool {
+func OfGragasOrGit(p string) bool {
 	for step := range strings.SplitSeq(p, "/") {
 		step = strings.TrimRight(step, ". ")
 		if strings.EqualFold(step, ".gragas") || strings.EqualFold(step, ".git") {

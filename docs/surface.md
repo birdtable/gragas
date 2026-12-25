@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:8ef84cf71a9d7d58f125382f57c16584f95213cdf6cdf3e7618690a12b152453`
+Listing digest: `sha256:265b9f7394445b41ff824e2531d9e4afa3881fbb9815f316eab860740c4b9277`
 
-Listing sum: `e647c2c47a8bf759c9ebdfa590edef6b14193e3d26040b139826d1d904cf6a62`
+Listing sum: `6efdd2c7011add2310e9083e11904d49ceb79511dbb16db681c2e0ec7e173338`
 
 ## internal/port
 
-184 exported names.
+187 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -58,6 +58,7 @@ Listing sum: `e647c2c47a8bf759c9ebdfa590edef6b14193e3d26040b139826d1d904cf6a62`
 - `ErrNotOwned` (var) **internal** - ErrNotOwned is a file outside the roots that the owned read refuses: another account owns it or can write it, or it is not a regular file this account may read whole.
 - `ErrNotOwner` (var) **internal** - ErrNotOwner is what Writer.Replace's and Lock.Take's error matches when the folder they write in by its path, the root or the state folder, is owned by another account than the one this process runs as, root included: its owner could swap a folder on that path while the write goes, and carry it out of the folder.
 - `ErrNotSelect` (var) **internal** - ErrNotSelect is what Rulebook.Select's error matches when the text it is given is anything but one SELECT (or WITH ...
+- `ErrOtherFiles` (var) **internal** - ErrOtherFiles is what Medium.Fill's error matches when the files handed to it have another fingerprint than the one asked for: nothing was placed.
 - `ErrOutside` (var) **internal** - ErrOutside is what an error matches when a path names something outside its root, by climbing, by an absolute path or through a link.
 - `ErrOwnedByOther` (var) **internal** - ErrOwnedByOther is a file an account but this one or root owns.
 - `ErrOwnedFolderAbove` (var) **internal** - ErrOwnedFolderAbove is a file below a folder on its way that another account can change, or a link on the way to one, the file there or not.
@@ -108,6 +109,8 @@ Listing sum: `e647c2c47a8bf759c9ebdfa590edef6b14193e3d26040b139826d1d904cf6a62`
 - `Lock.Wait` (method) **internal**: `func(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error)` - Wait takes the lock as Take does, with the same checks and the same order, and waits for another process that holds it until ctx ends.
 - `ManifestJudge` (type) **internal**: `func(m plugin.Tool) error` - ManifestJudge is the judgement of a plugin's manifest: nil for a manifest it has nothing against, and the refusal for one that holds what the manifest schema cannot.
 - `Medium` (type) **internal**: `interface{}` - Medium is where a rulebook's releases are kept, and answers three things of a source: which versions it holds, one release, and its withdrawn list.
+- `Medium.Fill` (method) **internal**: `func(ctx context.Context, hash string, files func(put func(path string, data []byte) error) error) (model.Root, error)` - Fill writes the files that files hands to put, each at a slash path inside the release, as the copy of hash, and answers its absolute folder.
+- `Medium.Filled` (method) **internal**: `func(ctx context.Context, hash string) (model.Root, error)` - Filled answers the absolute folder of the copy Fill placed for hash, a release's fingerprint ("t2:" and 64 lowercase hex digits), reading the releases cache alone.
 - `Medium.Held` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Held answers what Release answered, an absolute folder and what the source says, for the version of from, from the releases cache: it never reaches a URL and never writes.
 - `Medium.Release` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Release brings the version of the source at from into the releases cache and answers what it placed: its absolute folder and what the source says of it.
 - `Medium.Versions` (method) **internal**: `func(ctx context.Context, from string) (versions []string, notes []string, err error)` - Versions answers the versions the source at from holds, each major.minor.patch with no v, sorted by number; none is an empty list.
@@ -132,7 +135,7 @@ Listing sum: `e647c2c47a8bf759c9ebdfa590edef6b14193e3d26040b139826d1d904cf6a62`
 - `Plugins.OpenFrom` (method) **internal**: `func(ctx context.Context, from Bundles, root string, ref model.PluginRef) (Plugin, error)` - OpenFrom is Open with the bundle of ref read from the bundles from, once, and held to all that Open holds one to, this machine's approval included: a release a project is about to pin brings its plugins with it, before any lock of the project names them.
 - `Plugins.Try` (method) **internal**: `func(ctx context.Context, m plugin.Tool, wasm []byte) (Trial, error)` - Try is the module wasm of a bundle under test, which no lock names, compiled and held to what a plugin's module is as Open holds it (gragas plugin test, C5), with m the manifest the caller read, or the zero value where it read none: the grants a plan's step is held to.
 - `Ports` (type) **internal**: `` struct{Tree Tree `port:"required"`; Writer Writer `port:"required"`; Lock Lock `port:"required"`; History History `port:"required"`; Remote Remote `port:"required"`; Medium Medium `port:"required"`; Sandbox Sandbox `port:"optional"`; Schema Schema `port:"required"`; Clock Clock `port:"required"`; Assets Assets `port:"required"`; Terminal Terminal `port:"required"`; Owned Owned `port:"required"`; FileNames FileNames `port:"required"`; Trust Trust `port:"required"`; Steps Steps `port:"required"`; Bundles Bundles `port:"required"`; Plugins Plugins `port:"required"`; FileJournal FileJournal `port:"required"`; Dependencies Dependencies `port:"optional"`; Store Store `port:"required"`; Seals Seals `port:"required"`} `` - Ports is every port gragas reaches the world through, filled once by cmd/gragas and handed down.
-- `Readers` (type) **internal**: `struct{Medium Medium; Remote Remote}` - Readers is the two ports a release is read through: the Medium that answers it and the Remote that sums and discards the copy placed.
+- `Readers` (type) **internal**: `struct{Medium Medium; Remote Remote; For func(at model.ProjectRelease) Medium}` - Readers is what a release is read through: the Medium that answers it and the Remote that sums and discards the copy placed.
 - `Remote` (type) **internal**: `interface{}` - Remote reads releases from elsewhere and makes the two writes a release makes.
 - `Remote.Commit` (method) **internal**: `func(ctx context.Context, root model.Root, paths []string, message string) (string, error)` - Commit commits the named paths, relative to root and slash-separated, with message, and answers the full object name of the new commit.
 - `Remote.Discard` (method) **internal**: `func(ctx context.Context, root model.Root) error` - Discard removes from the releases cache the folder at root, an absolute folder Medium.Release or Medium.Held answered, and everything in it, so a later Release places the version's files afresh and Held answers ErrNotFetched until then.
@@ -211,7 +214,7 @@ Listing sum: `e647c2c47a8bf759c9ebdfa590edef6b14193e3d26040b139826d1d904cf6a62`
 
 ## internal/model
 
-1016 exported names.
+1019 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -555,6 +558,8 @@ Listing sum: `e647c2c47a8bf759c9ebdfa590edef6b14193e3d26040b139826d1d904cf6a62`
 - `GateOldList` (const) **internal**: `GateKind = "upstream list older than the tested version"` - GateOldList is a tool's upstream list read from a version older than the newest the tested set names.
 - `GateOrphanedWaiver` (const) **internal**: `GateKind = "orphaned-waiver"` - GateOrphanedWaiver is a waiver a switch could not re-key to a rule, until a person closes it or re-keys it (S71).
 - `GateOutOfRange` (const) **internal**: `GateKind = "entry outside the adapter's tool range"` - GateOutOfRange is a bound tool whose version the tested set names outside the tool versions its plugin serves.
+- `GatePackageNotTaken` (const) **internal**: `GateKind = "package-not-taken"` - GatePackageNotTaken is an installed package, at the place the lock names, that is not the release the project has recorded, or that could not be read whole, so it was not shown to be.
+- `GatePackageNotThere` (const) **internal**: `GateKind = "package-not-there"` - GatePackageNotThere is a lock that names the place of an installed package where nothing is: a project whose packages are not installed yet.
 - `GatePin` (const) **internal**: `GateKind = "pin changed without its upgrade entry"` - GatePin is a parent or import pin that changed since the merge base with no upgrade entry (S64).
 - `GatePlacedOutOfDate` (const) **internal**: `GateKind = "placed-file-out-of-date"` - GatePlacedOutOfDate is a placed file that is as the lock holds it, where the lock's release with the project's own settings would now write another.
 - `GatePreset` (const) **internal**: `GateKind = "generated preset differs"` - GatePreset is a committed preset file that is not what the book generates: regenerating it would leave a diff (supply.provenance.4).
@@ -804,7 +809,7 @@ Listing sum: `e647c2c47a8bf759c9ebdfa590edef6b14193e3d26040b139826d1d904cf6a62`
 - `PlaceFixtures` (const) **internal**: `Placeholder = "{fixtures}"` - PlaceFixtures is the fixture paths, one element each.
 - `PlaceFolder` (const) **internal**: `= "folder"` - The values of a BindingOwner's Place and Per.
 - `PlaceOutput` (const) **internal**: `Placeholder = "{output}"` - PlaceOutput is the path the tool writes its output to.
-- `Placed` (type) **internal**: `struct{Root Root; Info TagInfo}` - Placed is one release a storage medium placed or holds: the folder of its files in the releases cache, and what its source says of it beside the files.
+- `Placed` (type) **internal**: `struct{Root Root; Info TagInfo; Filled bool}` - Placed is one release a storage medium placed or holds: the folder of its files in the releases cache, and what its source says of it beside the files.
 - `PlacedOwner` (type) **internal**: `` struct{Rule string `json:"rule"`; Key string `json:"key"`; At string `json:"at"`} `` - PlacedOwner names the one file or folder a rule's binding of Key gives what it bans to.
 - `Placeholder` (type) **internal**: `string` - Placeholder is an argv element that the engine fills at run time.
 - `Placeholders` (func) **internal**: `func() []Placeholder` - Placeholders is the closed set.
@@ -853,10 +858,11 @@ Listing sum: `e647c2c47a8bf759c9ebdfa590edef6b14193e3d26040b139826d1d904cf6a62`
 - `ProjectCheck.Unjudged` (method) **internal**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **internal**: `func() Word` - Word is how check ends in a project: not ready when a tool with bindings was not checked, whatever else was found; findings when one of them fails it (GateFinding.Fails); otherwise done.
 - `ProjectCheckID` (func) **internal**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
-- `ProjectExplained` (type) **internal**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; NoProject string `json:"-"`; Says *RuleText `json:"says,omitempty"`; Places []string `json:"places,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
+- `ProjectExplained` (type) **internal**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; NoProject string `json:"-"`; SourceUnasked string `json:"-"`; Says *RuleText `json:"says,omitempty"`; Places []string `json:"places,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **internal**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectLayout` (type) **internal**: `` struct{Sets []FolderSet `json:"sets"`; Format int `json:"format"`} `` - ProjectLayout is the file sets a project declares of its own: .gragas/layout.json.
 - `ProjectOwners` (type) **internal**: `` struct{Owners []PlacedOwner `json:"owners"`; Format int `json:"format"`} `` - ProjectOwners is the places a project names as the owners of a binding's ban: .gragas/owners.json.
+- `ProjectRelease` (type) **internal**: `struct{Root Root; Rulebook string; Source string; Version string; Fingerprint string; Package string}` - ProjectRelease is one release a project is held to: which one it is, the fingerprint the project has recorded for it, and where the project has it installed.
 - `ProjectState` (type) **internal**: `` struct{Format int `json:"format"`; Tools []StateTool `json:"tools,omitempty"`; LastFetch string `json:"-"`; Withdrawn []WithdrawnList `json:"withdrawn,omitempty"`} `` - ProjectState is a project's state file on one machine (.gragas/state.json, spec 16.4), kept out of version control.
 - `ProjectState.For` (method) **internal**: `func(source string) ProjectState` - For is s as the list of source speaks: the last fetch is the day that list was read, and the releases are its releases, in one row.
 - `ProjectState.List` (method) **internal**: `func(source string) WithdrawnList` - List is the list of source as it was last read, the zero list for a source the file holds no list of.
@@ -881,7 +887,7 @@ Listing sum: `e647c2c47a8bf759c9ebdfa590edef6b14193e3d26040b139826d1d904cf6a62`
 - `ProveRequest` (type) **internal**: `struct{Only []string; Level Level; LevelNamed bool; Force bool; Show bool}` - ProveRequest is the request of prove: which rules it is held to, the run level, whether fresh cells run again, and whether it only shows the last grid.
 - `Provenance` (type) **internal**: `` struct{Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; ExcludedBy *ExcludedBy `json:"excluded_by,omitempty"`} `` - Provenance is where an observed entry comes from: the layer and decision of the preset entry, and the overlay and decision that dropped it.
 - `PublisherName` (func) **internal**: `func(name string) bool` - PublisherName says whether name is one a publisher of checker code may have: small ASCII letters, digits, dots, underscores and hyphens, after one leading @ or none, not beginning with a hyphen or a dot, and at most MostPublisherName long with its @.
-- `QueryAnswer` (type) **internal**: `struct{Dir string; Release string; Rows StoreRows; Undeclared []Undeclared; Unaged bool; TrialsUncounted string; NoHistory bool; Undecided int; Nested []string; Refused string; Findings []Finding; Cut *QueryCut; Guard int; Rules *QueryRules}` - QueryAnswer is what the store answered.
+- `QueryAnswer` (type) **internal**: `struct{Dir string; Release string; Rows StoreRows; Undeclared []Undeclared; Unaged bool; TrialsUncounted string; NoHistory bool; SourceUnasked bool; Undecided int; Nested []string; Refused string; Findings []Finding; Cut *QueryCut; Guard int; Rules *QueryRules}` - QueryAnswer is what the store answered.
 - `QueryAsk` (type) **internal**: `struct{SQL string; Files []string; Params []QueryParam; Flags map[string]int; Offset int; Rules bool; All bool; JSON bool; Next func(offset int) string; Printed func(QueryAnswer) string}` - QueryAsk is one query as it was typed: the SELECT, and the values bound to the names in it.
 - `QueryCut` (type) **internal**: `struct{From, Total int; Tokens, Limit int; NextHidden bool}` - QueryCut is the part of an answer that the size guard let through.
 - `QueryDoc` (type) **internal**: `` struct{Schema int `json:"schema"`; Contract string `json:"contract"`; Command string `json:"command"`; Word string `json:"word"`; Dir string `json:"dir"`; Release string `json:"release"`; Columns []string `json:"columns"`; Rows [][]any `json:"rows"`; UndecidedRules int `json:"undecided_rules"`; Undeclared []QueryDocUndeclared `json:"undeclared"`; NotChecked []string `json:"not_checked,omitempty"`; Error *Error `json:"error,omitempty"`; Findings []QueryDocFinding `json:"findings"`; Cut *QueryDocCut `json:"cut,omitempty"`; Rules any `json:"rules,omitempty"`} `` - QueryDoc is a query's answer as the document under --json.
@@ -2457,6 +2463,9 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `ae3790769e08a6effad5e8168aeb2b225475b22e8f63890f4613bf5b3692db8f` the lock has one form, format 3: LockRecord gains Package, the place of the installed package, and always lists Written; no reader of an older form is kept. Experimental.
 - step `8307f7402ebcf21e7c010f34f395fee055ea3d84e5ffc5fe09e087e376a755d0` port gains ErrSourceForm, a source in no form this machine fetches a release from, so an upgrade names the source to correct and not a path to make readable. Experimental.
 - step `b8926efb416ab6a9114dc4b376ee53cf04fb38b9eee328e342c91aacf92d07d9` port gains ErrSourceUnread, a source path that could not be looked at, so an upgrade does not blame the releases cache for it. Experimental.
+- step `da9d00f5f79500cca315173ef17017f253236c8f9ba7631670bdb7ec9d647a34` a release may be filled from the package a project installed: Medium gains Filled and Fill, copies named by their hash alone, Placed says that a copy was filled and not fetched, Readers.For answers the medium for one ProjectRelease, and model gains ProjectRelease, a release a project is held to with the fingerprint and the package's place it recorded. All internal.
+- step `d9043cb1d4ea09f2a65ae471fff3b3ad3249e0b8c0fdfed6ed5bc48c4a8feb75` check says why an installed package is not taken: model gains GatePackageNotTaken, a package that is not the release the lock records, and GatePackageNotThere, a place the lock names where nothing is, and port gains ErrOtherFiles, what Medium.Fill answers for files of another fingerprint. All internal.
+- step `d514d25aba0fdb09fd8d2ce78f3e923f3531098c590800b58b82929a9153632d` explain and query say when they read a release from the installed package and did not ask its source: QueryAnswer gains SourceUnasked, true for such an answer, and ProjectExplained gains SourceUnasked, the line said of it, which its JSON leaves out
 - step `318f0adf4d1a108947504de69d525df40c16ca3d546bf81e847d00810e63c43c` model.Match, what one text of several leaves out: its files, or Unwritable for a text that cannot be written without case, so one ask answers every line of an ignore file. Internal.
 - step `eed8bb8da48dc44fdc82a930585b06db26bff4451114216e1f5678c8f854e01d` a rule's scope carries the tags it is matched by and an exemption says where it applies, so that every command answers alike whether a rule applies here. Internal and experimental.
 - step `b5232c76d8026d6455aa47e620235649008aeb5f790a9bb88a8a357df1d092da` model.Book gains KindSigns, the signs init reads to mark the kinds the files of a project show. Internal.

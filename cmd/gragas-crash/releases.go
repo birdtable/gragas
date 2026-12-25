@@ -20,8 +20,12 @@ import (
 // the message of the release's tag, each on the one commit. No git is started,
 // so a pin can name one fixed URL and each root of the crash journey ends in
 // the same bytes. A release is copied into cache, the releases cache of the
-// run's account, the one place gragas reads one from.
-type heldReleases struct{ dir, cache string }
+// run's account, the one place gragas reads one from. It fills none from an
+// installed package: the crash journey's project has none.
+type heldReleases struct {
+	root.NoMedium
+	dir, cache string
+}
 
 var _ port.Medium = heldReleases{}
 

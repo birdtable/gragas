@@ -66,6 +66,9 @@ type QueryAnswer struct {
 	// NoHistory says the query reads the history and the pinned release holds
 	// none.
 	NoHistory bool
+	// SourceUnasked says the pinned release was read from the installed package,
+	// and its source was not asked whether it has it.
+	SourceUnasked bool
 	// Undecided is how many rules in force could not be decided for the
 	// packages asked about, for want of a kind.
 	Undecided int

@@ -42,8 +42,10 @@ type PinnedSource struct {
 // PinnedBundles is port.Bundles for a project as for a rulebook. The plugins of
 // a project that pins a release are the rows of its lock, and each bundle is
 // read from the releases cache's copy of that release, once the copy is held to
-// the lock: never from the project's folder, whatever lies there. The project
-// is the one a command run in the folder finds: the nearest pin at or above it.
+// the lock: never from the project's folder, whatever lies there. Only
+// the copy fetched from the release's source is read, so no plugin of an
+// installed package runs by the package's word. The project is the one a command
+// run in the folder finds: the nearest pin at or above it.
 //
 // A folder that holds a rulebook, or has no pin at or above it, is read by Own,
 // and a project that pins a folder by Own at that folder. A folder that holds a

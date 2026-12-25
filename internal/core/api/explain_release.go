@@ -42,11 +42,16 @@ func releaseAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Proj
 // One that is not there, or is not the one held, is ErrNotReady.
 func heldAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (pinnedRelease, error) {
 	// The copy is read through readPinned, the one path: held to the content
-	// hash of the pin AtLock gave it, and to its digest list. The cache alone
-	// is read, nothing is fetched.
+	// hash of the pin AtLock gave it, and to its digest list. Nothing is
+	// fetched: the cache is read, and for a command that only shows
+	// (ask.further) the installed package can fill it.
 	rs := ask.Releases
 	rs.Fetch = false
-	got, err := readPinned(ctx, p, rs, lockedPin(l, rs.Say))
+	pin := lockedPin(l, rs.Say)
+	if ask.further {
+		pin.own = ownRelease(l, l.Records.Lock)
+	}
+	got, err := readPinned(ctx, p, rs, pin)
 	if err != nil {
 		return pinnedRelease{}, copyNotReady(l, err)
 	}
@@ -54,7 +59,8 @@ func heldAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 }
 
 // lockedPin is the release l holds, as a pin readPinned and heldCopy take, said
-// through say.
+// through say. It names the fetched copy alone: heldAtLock looks further for a
+// command that may.
 func lockedPin(l project.Loaded, say func(string) string) pinned {
 	return pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash, commit: lockCommit(l, l.Records.Lock),
 		field: l.PinPath + ": content_hash", sum: l.Sum, say: say}
