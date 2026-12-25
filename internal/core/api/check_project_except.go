@@ -22,6 +22,8 @@ import (
 // error, its differences being not judged.
 func against(ctx context.Context, book model.Book, plugins AuditPlugins, show func(string) string) (judge audit.Against, done func() error) {
 	rk := newRankers(plugins.Plugins, plugins.Root).reading(book.Identity)
+	// a rank is asked while other tools are read, so it takes one of their slots
+	rk.calls = plugins.Reads.callSlots()
 	value, options := rk.of(ctx), rk.ofAspect(ctx, plugin.AspectOptions)
 	done = func() error {
 		err := rk.close()

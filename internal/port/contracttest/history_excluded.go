@@ -13,15 +13,16 @@ import (
 // type assertion (port.History).
 type excluder interface {
 	Excluded(ctx context.Context, root model.Root, folder string, patterns []byte, fold bool) ([]string, error)
+	ExcludedEach(ctx context.Context, root model.Root, folder string, texts [][]byte, fold bool) ([]model.Match, error)
 }
 
-// historyExcluded holds Excluded to the index's files that patterns leave
+// historyExcluded holds Excluded and ExcludedEach to the index's files that patterns leave
 // out from the folder they are read in.
 func historyExcluded(t *testing.T, h port.History, root model.Root) {
 	t.Helper()
 	x, ok := h.(excluder)
 	if !ok {
-		t.Fatalf("the History %T does not match files against patterns (History.Excluded)", h)
+		t.Fatalf("the History %T does not match files against patterns (History.Excluded, ExcludedEach)", h)
 	}
 	t.Run("patterns leave out the files of the index git would, from their folder", func(t *testing.T) {
 		for _, c := range []struct {
@@ -44,6 +45,13 @@ func historyExcluded(t *testing.T, h port.History, root model.Root) {
 			if got, err := x.Excluded(t.Context(), root, "", []byte(patterns), false); err != nil || !reflect.DeepEqual(got, want) {
 				t.Errorf("Excluded(%q) by exact case = %q, %v; want %q", patterns, got, err, want)
 			}
+		}
+	})
+	t.Run("several texts in one ask are each answered alone, in their order", func(t *testing.T) {
+		texts := [][]byte{[]byte("*.TXT\n"), []byte("nothing\n"), []byte("*.TXT\n"), []byte("rules/\n")}
+		want := []model.Match{{Files: []string{"new.txt"}}, {Files: []string{}}, {Files: []string{"new.txt"}}, {Files: []string{"rules/a.yaml"}}}
+		if got, err := x.ExcludedEach(t.Context(), root, "", texts, true); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("ExcludedEach = %+v, %v; want %+v", got, err, want)
 		}
 	})
 }

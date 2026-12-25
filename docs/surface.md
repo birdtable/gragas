@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d91c22e3b5c329730eff55c6d2e6330c1a69c7ce1c5d14e5846f19f5613c5eac`
+Listing digest: `sha256:d914e995ccbf1b020d9c3839322acc67fc83b8b025a1981c23fe247ea07f77c0`
 
-Listing sum: `884b9b70dbfe5f3573ee7271541a990cc215df750e3ad9df72bbaaed7de2dc22`
+Listing sum: `b9daa65029186fbebb3ec057f16cf700ce2ca9b262a6d1fdf738ab6e8c46a05e`
 
 ## internal/port
 
@@ -214,7 +214,7 @@ Listing sum: `884b9b70dbfe5f3573ee7271541a990cc215df750e3ad9df72bbaaed7de2dc22`
 
 ## internal/model
 
-1018 exported names.
+1019 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -726,6 +726,7 @@ Listing sum: `884b9b70dbfe5f3573ee7271541a990cc215df750e3ad9df72bbaaed7de2dc22`
 - `MarkUnproven` (const) **internal**: `Mark = "unproven"` - The four marks.
 - `MarkWarns` (const) **internal**: `Mark = "warns"` - The four marks.
 - `Marks` (func) **internal**: `func() []Mark` - Marks is the closed set, in the order spec 17.3 lists them.
+- `Match` (type) **internal**: `struct{Files []string; Unwritable bool}` - Match is what one of several pattern texts leaves out of a repository's files.
 - `MaxRung` (const) **internal**: `Rung = 6` - MaxRung is the highest rung.
 - `May` (const) **internal**: `Strength = "may"` - The three strengths.
 - `Message` (type) **internal**: `struct{Commit string; Text string}` - Message is one commit's message, as its object stores it.
@@ -2465,4 +2466,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `da9d00f5f79500cca315173ef17017f253236c8f9ba7631670bdb7ec9d647a34` a release may be filled from the package a project installed: Medium gains Filled and Fill, copies named by their hash alone, Placed says that a copy was filled and not fetched, Readers.For answers the medium for one ProjectRelease, and model gains ProjectRelease, a release a project is held to with the fingerprint and the package's place it recorded. All internal.
 - step `d9043cb1d4ea09f2a65ae471fff3b3ad3249e0b8c0fdfed6ed5bc48c4a8feb75` check says why an installed package is not taken: model gains GatePackageNotTaken, a package that is not the release the lock records, and GatePackageNotThere, a place the lock names where nothing is, and port gains ErrOtherFiles, what Medium.Fill answers for files of another fingerprint. All internal.
 - step `d514d25aba0fdb09fd8d2ce78f3e923f3531098c590800b58b82929a9153632d` explain and query say when they read a release from the installed package and did not ask its source: QueryAnswer gains SourceUnasked, true for such an answer, and ProjectExplained gains SourceUnasked, the line said of it, which its JSON leaves out
+- step `318f0adf4d1a108947504de69d525df40c16ca3d546bf81e847d00810e63c43c` model.Match, what one text of several leaves out: its files, or Unwritable for a text that cannot be written without case, so one ask answers every line of an ignore file. Internal.
 - step `eed8bb8da48dc44fdc82a930585b06db26bff4451114216e1f5678c8f854e01d` a rule's scope carries the tags it is matched by and an exemption says where it applies, so that every command answers alike whether a rule applies here. Internal and experimental.

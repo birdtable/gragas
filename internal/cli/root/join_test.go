@@ -191,6 +191,19 @@ func TestTheCheckIsHandedTheWorldsPluginsAndTheFoldersRoot(t *testing.T) {
 	}
 }
 
+// TestTheSandboxSettingReachesTheChecksReads: with sandbox: netblock the
+// check's reads are told their sandboxed runs are held, and without it not.
+func TestTheSandboxSettingReachesTheChecksReads(t *testing.T) {
+	t.Parallel()
+	for setting, want := range map[string]bool{"netblock": true, "none": false} {
+		k := joined(t, "/w/repo", map[string]map[string]string{"/w/repo": {"a.txt": "a\n"}})
+		k.s.p.Config.Settings.Sandbox = setting
+		if got := k.s.auditPlugins("/w/repo").Reads.Blocked; got != want {
+			t.Errorf("sandbox: %s gives Blocked = %t, want %t", setting, got, want)
+		}
+	}
+}
+
 // unopenable is a Tree that opens no folder.
 type unopenable struct{ port.Tree }
 
