@@ -10,7 +10,7 @@ func TestReportAndComments(t *testing.T) {
 	for _, c := range []struct{ name, op, body, want string }{
 		{
 			"report", "report",
-			`{"tool_version":"1.0.0","root":"/r","report":{"path":"out.txt","data":{"text":"b.go:1:k:m\na.go:2:k:m\na.go:3:k:m\na.go:4:z:m\n"}},"packages":[{"folder":"","tags":[],"entries":[{"key":"k","target":"source","trial":false,"rules":["r.k"]}]}]}`,
+			`{"tool_version":"1.0.0","root":"/r","report":{"path":"out.txt","data":{"text":"b.go:1:k:m\na.go:2:k:m\na.go:3:k:m\na.go:4:z:m\n"}},"packages":[{"folder":"","tags":[],"entries":[{"key":"k","target":"source","trial":false,"rules":["r.k"],"files":[],"exempt":[]}]}]}`,
 			`{"ok":{"counts":[{"count":2,"path":"a.go","rule":"r.k"},{"count":1,"path":"b.go","rule":"r.k"}],"unknown":["z"]}}` + "\n",
 		},
 		{
