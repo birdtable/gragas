@@ -905,7 +905,7 @@ func readPluginPreset(manifest []byte) ([]pluginPreset, error) {
 	if err := m.FromCanon(v); err != nil {
 		return nil, fmt.Errorf("is not a manifest of this contract: %w", err)
 	}
-	if m.Tool == nil {
+	if m.Tool == nil || m.Tool.Build == nil {
 		return nil, nil
 	}
 	var out []pluginPreset

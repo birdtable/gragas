@@ -8,14 +8,12 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// extending is the good manifest of a plugin whose tool extends: an import
-// of the build, an install line, an npm locate and a waive comment.
+// extending is the good manifest of a plugin whose tool extends: an install line, an npm locate and a waive comment.
 func extending() plugin.Tool {
 	m := good()
 	m.Extends = true
 	m.Delivery = plugin.DeliveryExtend
 	m.Wiring = &plugin.Wiring{
-		Import:  &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormString, Target: "{build}/recommended"},
 		Install: []string{"npm", "install", "--save-dev", "{source}@{version}"},
 
 		InstallPlugin: []string{"npm", "install", "--save-dev", "{name}@{versions}"},
@@ -99,9 +97,6 @@ func TestJudgeRefusesWiringTheSchemaCannotHold(t *testing.T) {
 		}, placing, "/setting/argv", "holds 17 words"},
 		{"argv that names no file", func(m *plugin.Tool) { m.Setting.Argv.Argv = []string{"--strict"} }, placing, "/setting/argv", "no word names {file}"},
 		{"argv with another placeholder", func(m *plugin.Tool) { m.Setting.Argv.Argv = []string{"--config={file}", "{source}"} }, placing, "/setting/argv/1", "opens no placeholder of {file}"},
-		{"an import with no target", func(m *plugin.Tool) { m.Wiring.Import.Target = "" }, extending, "/wiring/import/target", "names its target"},
-		{"a target with another placeholder", func(m *plugin.Tool) { m.Wiring.Import.Target = "{version}" }, extending, "/wiring/import/target", "opens no placeholder of {build}"},
-		{"a target with a stray brace", func(m *plugin.Tool) { m.Wiring.Import.Target = "{build}}" }, extending, "/wiring/import/target", "closes no placeholder"},
 		{"an install word with another placeholder", func(m *plugin.Tool) { m.Wiring.Install[3] = "{build}" }, extending, "/wiring/install/3", "opens no placeholder of {source}, {version}"},
 		{"a plugin install word with another placeholder", func(m *plugin.Tool) { m.Wiring.InstallPlugin = []string{"npm", "install", "{source}"} }, extending, "/wiring/install_plugin/2", "opens no placeholder of {name}, {versions}"},
 		{"a plugin install that names no package", func(m *plugin.Tool) { m.Wiring.InstallPlugin = []string{"npm", "install"} }, extending, "/wiring/install_plugin", "names {name}"},

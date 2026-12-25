@@ -23,7 +23,7 @@ func good() plugin.Tool {
 		ToolVersions: ">=9.0.0 <10.0.0",
 		Targets:      []plugin.Target{plugin.TargetSource},
 		Provides:     []plugin.Op{plugin.OpPlan, plugin.OpEntries},
-		Preset:       &plugin.ManifestPreset{Path: "lintel.config.mjs", Inputs: []string{"package.json", ".github/lintel-base.mjs"}, Mark: true},
+		Build:        &plugin.ManifestBuild{Requires: []plugin.RequiredPackage{}, Names: []string{"lintel.config.mjs"}, Inputs: []string{"package.json", ".github/lintel-base.mjs"}, Mark: true},
 		ResolveFrom:  new("deps"),
 		Programs: []plugin.Program{
 			{Script: &plugin.ProgramScript{
@@ -80,9 +80,9 @@ func TestJudgeHasNothingAgainstAGoodManifest(t *testing.T) {
 	if err := plugins.Judge(good()); err != nil {
 		t.Fatalf("the good manifest is refused: %v", err)
 	}
-	// With no preset, no resolve_from and no pattern: each is optional.
+	// With no resolve_from and no pattern: each is optional.
 	m := good()
-	m.Preset, m.ResolveFrom = nil, nil
+	m.ResolveFrom = nil
 	m.Programs[0].Script.VersionPattern = nil
 	if err := plugins.Judge(m); err != nil {
 		t.Fatalf("the manifest with no optional field is refused: %v", err)
@@ -163,9 +163,9 @@ func TestJudgeRefusesWhatTheSchemaCannotHold(t *testing.T) {
 			func(m *plugin.Tool) { m.Programs[1].Found.VersionPattern = new("") },
 			"/programs/1/version_pattern", plugins.FormPinned, "has 0 groups",
 		},
-		".git in the preset's path": {
-			func(m *plugin.Tool) { m.Preset.Path = ".git/hooks/pre-commit" },
-			"/preset/path", "", ".git folder",
+		".git in a built name": {
+			func(m *plugin.Tool) { m.Build.Names[0] = ".git/hooks/pre-commit" },
+			"/build/names/0", "", ".git folder",
 		},
 		".git in a grant's path": {
 			func(m *plugin.Tool) { m.Programs[2].At.Path = "vendor/.git/tidy" },
@@ -175,9 +175,9 @@ func TestJudgeRefusesWhatTheSchemaCannotHold(t *testing.T) {
 			func(m *plugin.Tool) { m.ResolveFrom = new(".git") },
 			"/resolve_from", "", ".git folder",
 		},
-		".git in a preset input": {
-			func(m *plugin.Tool) { m.Preset.Inputs[1] = ".git/config" },
-			"/preset/inputs/1", "", ".git folder",
+		".git in a build input": {
+			func(m *plugin.Tool) { m.Build.Inputs[1] = ".git/config" },
+			"/build/inputs/1", "", ".git folder",
 		},
 		".git in a script's manifest": {
 			func(m *plugin.Tool) { m.Programs[0].Script.Manifest = ".git/package.json" },
@@ -357,7 +357,7 @@ func TestJudgeAnswersTheFirstRefusalInTheManifestsOrder(t *testing.T) {
 	m := good()
 	m.Programs[2].At.Path = ".git/tidy"
 	m.Programs[1].Found.VersionPattern = new("no group")
-	m.Preset.Path = ".git/x"
+	m.Build.Names[0] = ".git/x"
 	for range 20 {
 		if me := refusal(t, m); me.Path != "/programs/1/version_pattern" {
 			t.Fatalf("refused at %s, and grant 1 comes first", me.Path)
@@ -370,8 +370,8 @@ func TestJudgeAnswersTheFirstRefusalInTheManifestsOrder(t *testing.T) {
 func TestJudgeRefusesAReservedFolderByEverySpelling(t *testing.T) {
 	t.Parallel()
 	fields := map[string]func(m *plugin.Tool, path string){
-		"/preset/path":         func(m *plugin.Tool, p string) { m.Preset.Path = p },
-		"/preset/inputs/0":     func(m *plugin.Tool, p string) { m.Preset.Inputs[0] = p },
+		"/build/names/0":       func(m *plugin.Tool, p string) { m.Build.Names[0] = p },
+		"/build/inputs/0":      func(m *plugin.Tool, p string) { m.Build.Inputs[0] = p },
 		"/resolve_from":        func(m *plugin.Tool, p string) { m.ResolveFrom = new(p) },
 		"/programs/2/path":     func(m *plugin.Tool, p string) { m.Programs[2].At.Path = p },
 		"/programs/0/manifest": func(m *plugin.Tool, p string) { m.Programs[0].Script.Manifest = p },
@@ -404,7 +404,7 @@ func TestJudgeLeavesANearNameAlone(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{".github/workflows/x.yml", ".gitignore", "a/.gitattributes", "git/config", "x.git/config", ".git-hooks/x", "..git/x", ".gitx./y"} {
 		m := good()
-		m.Preset.Path, m.Preset.Inputs[0], m.ResolveFrom = path, path, new(path)
+		m.Build.Names[0], m.Build.Inputs[0], m.ResolveFrom = path, path, new(path)
 		m.Programs[2].At.Path, m.Programs[0].Script.Manifest = path, path
 		if err := plugins.Judge(m); err != nil {
 			t.Errorf("%q is refused: %v", path, err)
@@ -419,7 +419,7 @@ func TestJudgeLeavesANearNameAlone(t *testing.T) {
 	}
 	m := good()
 	m.Programs[2].At.Path = "deps/.bin/tidy"
-	m.Preset.Inputs[0] = "deps/.bin/x"
+	m.Build.Inputs[0] = "deps/.bin/x"
 	if err := plugins.Judge(m); err != nil {
 		t.Errorf(".bin outside a script's manifest is refused: %v", err)
 	}
