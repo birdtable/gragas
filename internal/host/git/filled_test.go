@@ -50,6 +50,51 @@ func nothingFilled(t *testing.T, rels string) {
 	}
 }
 
+// TestAFilledCopyIsDiscardedAndNothingBesideIt: a filled copy that was changed
+// is removed as a fetched one is, and is filled again after; the folder of the
+// filled copies, a name in it that is no fingerprint, a file of a copy and the
+// same name under another folder are refused and left.
+func TestAFilledCopyIsDiscardedAndNothingBesideIt(t *testing.T) {
+	w := newRemote(t, map[string]string{"a": "a"})
+	g := w.adapter(t)
+	files := map[string]string{"bundle.json": "{}", "p/x.txt": "x"}
+	want := printOf(t, g, files)
+	root, err := g.Fill(t.Context(), want, putAll(files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := filepath.FromSlash(string(root))
+	filled, name := filepath.Dir(at), filepath.Base(at)
+	for _, near := range []string{filepath.Join(filled, name[:63]), filepath.Join(filled, strings.ToUpper(name[:63])+"G"), filepath.Join(w.rels, "other", name)} {
+		if err := os.MkdirAll(near, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, outside := range []string{filled, filepath.Join(filled, name[:63]), filepath.Join(filled, strings.ToUpper(name[:63])+"G"), filepath.Join(w.rels, "other", name), filepath.Join(at, "bundle.json")} {
+		if err := g.Discard(t.Context(), model.Root(filepath.ToSlash(outside))); !errors.Is(err, port.ErrOutside) {
+			t.Errorf("Discard(%s) = %v; want port.ErrOutside", outside, err)
+		}
+		if _, err := os.Lstat(outside); err != nil {
+			t.Errorf("%s after the refused Discard: %v; want it left", outside, err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(at, "p", "x.txt"), []byte("changed"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Discard(t.Context(), root); err != nil {
+		t.Fatalf("Discard of the filled copy: %v", err)
+	}
+	if _, err := g.Filled(t.Context(), want); !errors.Is(err, port.ErrNotFetched) {
+		t.Errorf("Filled after Discard = %v; want port.ErrNotFetched", err)
+	}
+	if err := g.Discard(t.Context(), root); err != nil {
+		t.Errorf("Discard of a copy already gone = %v; want nil", err)
+	}
+	if again, err := g.Fill(t.Context(), want, putAll(files)); err != nil || again != root {
+		t.Errorf("Fill after Discard = %q, %v; want %q again", again, err, root)
+	}
+}
+
 // TestAFilledCopyIsFoundByItsFingerprintAlone: a copy is placed under the
 // fingerprint of its files and answered for that one, and another release's
 // fingerprint meets neither it nor its folder.

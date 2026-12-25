@@ -636,9 +636,9 @@ type Remote interface {
 	// folder Medium.Release or Medium.Held answered, and everything in it, so
 	// a later Release places the version's files afresh and Held answers
 	// ErrNotFetched until then. A root Release placed that is no longer there
-	// is nil. A root outside the releases cache, or one in it that is not a
-	// folder Release placed, is
-	// refused by name, matching ErrOutside, and nothing is removed.
+	// is nil. The copy a cache filled from an installed package is removed the
+	// same way. A root outside the releases cache, or one in it that is
+	// neither, is refused by name, matching ErrOutside, and nothing is removed.
 	Discard(ctx context.Context, root model.Root) error
 	// Commit commits the named paths, relative to root and slash-separated,
 	// with message, and answers the full object name of the new commit. No
