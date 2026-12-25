@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -72,6 +73,23 @@ func TestAnUpgradesPlanHidesAListedName(t *testing.T) {
 	placed := func() upProject {
 		return movedPlaces(t, map[string]string{"1.3.0": placedText, "1.4.0": placedText + "more\n"}, placedText+ownText, placedText+ownText, ownText)
 	}
+	// noted is placed with a build that says it can't do a rule, in words
+	// that hold the listed one and an escape.
+	noted := func() upProject {
+		u := placed()
+		plant := u.plant
+		u.plant = func(t *testing.T, w *porttest.World, s *porttest.StandinPlugin) {
+			t.Helper()
+			plant(t, w, s)
+			p := joins(w, rootOf(t, w))
+			p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
+				out := builtConf(releaseAndOwn(in))
+				out.NotDone = []plugin.NotDone{{Rule: "go.r1", What: "turn-on", Why: "mine is weaker\x1b[2J"}}
+				return out, nil
+			}
+		}
+		return u
+	}
 	named := upMoved(t, waiversText(t, threeWaivers()))
 	named.ask = func(a *coreapi.ProjectAsk) { a.Files.State = ".gragas/" + madeUpName + ".json" }
 	entry := strings.Replace(logOf("3.0", "1.4.0", "1.2.0"), "It is held tighter.", `It follows \u202e`+madeUpName+".", 1)
@@ -95,10 +113,10 @@ func TestAnUpgradesPlanHidesAListedName(t *testing.T) {
 			[]string{".gragas/<name>: what the source withdraws, as read today"}},
 		"a placed file": {placed(), "standin", project.UpgradePlaced,
 			[]string{".gragas/presets/<name>/<name>: replaced by the release's, for <name>, with .gragas/presets/<name>/project.json merged in"}},
-		"what a merge says": {placed(), "weaker", project.UpgradePlaced,
-			[]string{ownAt + ": standin says: mine is <name>"}},
-		"what a merge says around an escape": {placed(), "weaker 2 j", project.UpgradePlaced,
-			[]string{ownAt + ": standin says: mine is <name>"}},
+		"what a build can't do": {noted(), "weaker", project.UpgradePlaced,
+			[]string{`standin can't do turn-on of go.r1: mine is <name>`}},
+		"what a build can't do, around an escape": {noted(), "weaker 2 j", project.UpgradePlaced,
+			[]string{`standin can't do turn-on of go.r1: mine is <name>`}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
