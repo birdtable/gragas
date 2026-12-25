@@ -36,7 +36,11 @@ type projectBooked struct {
 // bookedAt is what the build of the project at l is made from, with the release
 // got, the places pinned names and the files its lock holds.
 func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, got pinnedRelease, pinned map[string]any, held []model.LockFile) (projectBooked, error) {
-	units, _, _, err := projectUnits(ctx, p, p.Tree.FS(l.Root), l, ask)
+	repo, err := p.Tree.FS(l.Root)
+	if err != nil {
+		return projectBooked{}, projectNotReady(err)
+	}
+	units, _, _, err := projectUnits(ctx, p, repo, l, ask)
 	if err != nil {
 		return projectBooked{}, projectNotReady(err)
 	}

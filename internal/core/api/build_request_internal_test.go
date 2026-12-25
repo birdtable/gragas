@@ -38,7 +38,7 @@ func TestARuleExemptForAKindIsLeftOutInThatKindsPackage(t *testing.T) {
 	if len(release.Packages) != 1 || len(release.Packages[0].Entries) != 1 {
 		t.Errorf("the release asks for %+v, want the entry", release.Packages)
 	}
-	units := []unit{{dir: "lib", scope: project.Scope{Kinds: []string{"library"}}}, {dir: "svc", scope: project.Scope{Kinds: []string{"service"}}}}
+	units := []unit{{dir: "lib", scope: project.Scope{Parts: []string{"go"}, Kinds: []string{"library"}}}, {dir: "svc", scope: project.Scope{Parts: []string{"go"}, Kinds: []string{"service"}}}}
 	got, err := buildPackages(book, "lint", units, entries)
 	if err != nil {
 		t.Fatal(err)

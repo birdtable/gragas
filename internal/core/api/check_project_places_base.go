@@ -233,3 +233,19 @@ func placesRefused(book model.Book, l project.Loaded, list NameList, out model.P
 func fillsFrom(b model.Binding, id string) bool {
 	return slices.Contains(placeIDs(b.Fills), id)
 }
+
+// placeIDs are the places fills names, a group by its set.
+func placeIDs(fills any) []string {
+	lines, ok := fills.(map[string]any)
+	if !ok {
+		return nil
+	}
+	var ids []string
+	for _, v := range lines {
+		if text, ok := v.(string); ok {
+			id, _, _ := strings.Cut(strings.TrimPrefix(text, "!"), ".")
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
