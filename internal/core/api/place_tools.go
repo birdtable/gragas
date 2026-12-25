@@ -62,7 +62,7 @@ func twoVersions(tool, one, other string) error {
 // of one tool's plugin is refused: the lines of one could be printed and the
 // other held.
 func releasedTools(tree port.Tree, got release.Fetched) (map[string]plugin.Tool, error) {
-	all, err := releasedManifests(tree, got)
+	all, err := shippedPlugins(tree, got)
 	if err != nil {
 		return nil, err
 	}
@@ -76,8 +76,8 @@ func releasedTools(tree port.Tree, got release.Fetched) (map[string]plugin.Tool,
 	return out, nil
 }
 
-// releasedManifests is each tool's manifest the release ships, every version of it.
-func releasedManifests(tree port.Tree, got release.Fetched) ([]plugin.Tool, error) {
+// shippedPlugins is each tool's manifest the release ships, every version of it.
+func shippedPlugins(tree port.Tree, got release.Fetched) ([]plugin.Tool, error) {
 	var out []plugin.Tool
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")

@@ -84,7 +84,7 @@ func filledRunLine(tool string, m modelplugin.Tool, from runWords) (line, why st
 // line holds a table.
 func upgradedRunLines(tree port.Tree, to pinnedRelease, parts, kinds []string, say func(string) string) (model.Section, error) {
 	out := model.Section{Title: "the line of a CI job, which you change by hand; gragas never runs it"}
-	all, err := releasedManifests(tree, to.held)
+	all, err := shippedPlugins(tree, to.held)
 	if err != nil {
 		return out, err
 	}

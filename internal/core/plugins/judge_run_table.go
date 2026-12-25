@@ -46,7 +46,7 @@ func judgeRunTable(m plugin.Tool) error {
 		return nil
 	}
 	if m.Locate == nil || m.Locate.Npm == nil || m.ResolveFrom == nil {
-		return refused("a run_line with {table} needs locate.npm and resolve_from: the copy it runs is the one check holds")
+		return refused("a run_line with {table} needs locate (manifest, name and version) and resolve_from: the copy it runs is the one check holds")
 	}
 	folder := *m.ResolveFrom + "/"
 	parts := strings.Split(line, buildWord)
