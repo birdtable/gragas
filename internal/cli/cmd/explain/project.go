@@ -92,6 +92,19 @@ func notes(lines []string) []model.Block {
 	return out
 }
 
+// undecidedNotes is the note of the rules undecided at the path, none when
+// there are none.
+func undecidedNotes(e model.ProjectExplained) []model.Block {
+	if len(e.Undecided) == 0 {
+		return nil
+	}
+	ids := make([]string, len(e.Undecided))
+	for i, id := range e.Undecided {
+		ids[i] = string(id)
+	}
+	return []model.Block{model.Note{Text: "no kind is named for " + e.Asked + ", so these rules are undecided: " + strings.Join(ids, ", ")}}
+}
+
 // projectLead is the explanation above the closing word: what a rule says, with
 // its reasoning and one example pair, a table of the observations, then each
 // unmapped or excluded entry's sentence, the links and the tools whose config
@@ -107,13 +120,7 @@ func projectLead(e model.ProjectExplained) []model.Block {
 		out = append(out, model.Note{Text: e.NoProject})
 	}
 	out = append(out, pathBlocks(e)...)
-	if len(e.Undecided) > 0 {
-		ids := make([]string, len(e.Undecided))
-		for i, id := range e.Undecided {
-			ids[i] = string(id)
-		}
-		out = append(out, model.Note{Text: "no kind is named for " + e.Asked + ", so these rules are undecided: " + strings.Join(ids, ", ")})
-	}
+	out = append(out, undecidedNotes(e)...)
 	if len(e.Observations) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "observed", Priority: 9}, {Title: "layer", Priority: 6}, {Title: "decision", Priority: 5}, {Title: "switch", Priority: 7}}}
 		for _, o := range e.Observations {

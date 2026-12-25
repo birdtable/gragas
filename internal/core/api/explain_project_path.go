@@ -37,7 +37,8 @@ func ruleOfIndexed(row project.IndexRow) model.Rule {
 // undecidedFor is whether sc cannot say if the rule of row applies to file,
 // a rule whose paths leave the file out excepted.
 func undecidedFor(sc project.Scope, row project.IndexRow, file string) bool {
-	if sc.Applies(ruleOfIndexed(row)).Verdict != project.Undecided {
+	// a proposed rule is held to nothing, as check and status have it (scopeBook)
+	if row.Standing == string(model.StandingProposed) || sc.Applies(ruleOfIndexed(row)).Verdict != project.Undecided {
 		return false
 	}
 	in := project.Applied{Verdict: project.InScope, Files: row.Scope}
