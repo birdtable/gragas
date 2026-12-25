@@ -5,6 +5,7 @@ package coreapi
 // release has on is still on, and what the project adds is listed.
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"path"
@@ -31,6 +32,10 @@ func (c *placedCheck) entries(ctx context.Context, preset, merged project.PlaceF
 	var lost []string
 	var own []model.OwnEntry
 	var halt error
+	// Equal bytes read the same: no entry is lost and none is the project's own.
+	if bytes.Equal(preset.Data, merged.Data) {
+		return nil
+	}
 	for _, target := range c.from.targets[merged.Tool] {
 		was, is, err := c.both(ctx, preset, merged, target)
 		halt = errors.Join(halt, err)
