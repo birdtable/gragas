@@ -27,7 +27,7 @@ const (
 func shipsPlugin(t *testing.T, tree map[string]string, tool, wiring string, replace ...string) {
 	t.Helper()
 	mod := "\x00asm\x01\x00\x00\x00" + tool
-	man := `{"contract": 3, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "1.0.0", "tool": "` + tool + `", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], ` + wiring + `, "warning": false, ` +
+	man := `{"contract": 4, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "1.0.0", "tool": "` + tool + `", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], ` + wiring + `, "warning": false, ` +
 		`"programs": [{"id": "` + tool + `", "path": "bin/` + tool + `", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + digest.Prefixed([]byte(mod)) + "\"}\n"
 	for i := 0; i+1 < len(replace); i += 2 {
 		if !strings.Contains(man, replace[i]) {
@@ -53,7 +53,7 @@ func placingRelease(t *testing.T) map[string]string {
 // has approved and opens: the one of standin builds the file it places.
 func placingWorld(t *testing.T, tree map[string]string) (*porttest.World, model.Root, coreapi.ProjectInit) {
 	t.Helper()
-	w, root, f := placingWorld(t, tree)
+	w, root, f := projectInitWorldOf(t, tree, "")
 	approvesShipped(w, tree)
 	hosted(w, root)
 	return w, root, f
