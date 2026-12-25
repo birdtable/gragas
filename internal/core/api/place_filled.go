@@ -34,11 +34,7 @@ func (o ownSettings) fill(ctx context.Context, from toPlace, book model.Book, pi
 	}
 	chosen, err := chosenPlugins(ctx, o.plugins, o.at, from.tested)
 	if err != nil {
-		if next, ok := PluginNext(err); ok {
-			way := o.wayTo(err, next)
-			return toPlace{}, &apply.NotReadyError{Reason: saidSentence(err.Error(), o.say), Hint: way.hint, Advice: way.advice}
-		}
-		return toPlace{}, &maskedError{err: err, text: saidSentence(err.Error(), o.say)}
+		return toPlace{}, o.unopened(err)
 	}
 	defer func() { err = errors.Join(err, closePresetPlugins(chosen)) }()
 	from.files = slices.Clone(from.files)

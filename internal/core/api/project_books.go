@@ -20,10 +20,15 @@ type heldBook struct {
 	lock *model.LockRecord
 }
 
-// heldBooks is the rulebooks the project l holds. A pin names one rulebook, so
-// it is one entry; this function alone says so.
-func heldBooks(l project.Loaded) []heldBook {
-	return []heldBook{{pin: lockedPin(l), lock: l.Records.Lock}}
+// heldBooks is the rulebooks the project l holds, said through say. A pin names
+// one rulebook, so it is one entry; this function alone says so.
+func heldBooks(l project.Loaded, say func(string) string) []heldBook {
+	return []heldBook{bookOf(lockedPin(l, say), l.Records.Lock)}
+}
+
+// bookOf is the rulebook pin holds, with what the project recorded of it.
+func bookOf(pin pinned, recorded *model.LockRecord) heldBook {
+	return heldBook{pin: pin, lock: recorded}
 }
 
 // rows are the plugins of the release, as the lock names them.

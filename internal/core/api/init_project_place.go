@@ -29,10 +29,8 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		return nil, model.Plan{}, err
 	}
 	book := releaseBook(got)
-	if digestIn(own, projectPinPath) == "" || f.replaced != nil || f.moved != nil {
-		if err := f.unknownNames(book); err != nil {
-			return nil, model.Plan{}, err
-		}
+	if err := f.namesKnown(own, book); err != nil {
+		return nil, model.Plan{}, err
 	}
 	// init's plan alone refuses two versions of one tool's plugin: check,
 	// preset and upgrade take such a release where they read its places
@@ -85,14 +83,11 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, engineLines(got.held, f.Engine, o.say)...)
 	pl.Inputs = slices.Concat(own, inputs)
 	pl.Sections = slices.Concat(pl.Sections, offSection(shipped, lock), brings.sections(), onCI)
-	pl.Sections = append(pl.Sections, summarySection(f, book))
-	if len(book.Vocabulary.Places) > 0 {
-		places, err := placesSection(book, nil, f.pin().Places, nil, o.say)
-		if err != nil {
-			return nil, model.Plan{}, &apply.RefusedError{Reason: saidSentence(err.Error(), o.say)}
-		}
-		pl.Sections = append(pl.Sections, places)
+	places, err := placesOfBook(book, f, o.say)
+	if err != nil {
+		return nil, model.Plan{}, err
 	}
+	pl.Sections = append(append(pl.Sections, summarySection(f, book)), places...)
 	same, err := f.held(own, targets)
 	if err != nil {
 		return nil, model.Plan{}, err
@@ -105,6 +100,28 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	}
 	targets, pl = withOwnWrites(o, targets, pl)
 	return targets, pl, nil
+}
+
+// namesKnown is f's unknownNames for book where f makes the pin or changes it. A
+// pin that stands is not judged here.
+func (f ProjectInit) namesKnown(own []model.Input, book model.Book) error {
+	if digestIn(own, projectPinPath) != "" && f.replaced == nil && f.moved == nil {
+		return nil
+	}
+	return f.unknownNames(book)
+}
+
+// placesOfBook is what a plan of f says of the places book names, nothing for a
+// book that names none.
+func placesOfBook(book model.Book, f ProjectInit, say func(string) string) ([]model.Section, error) {
+	if len(book.Vocabulary.Places) == 0 {
+		return nil, nil
+	}
+	places, err := placesSection(book, nil, f.pin().Places, nil, say)
+	if err != nil {
+		return nil, &apply.RefusedError{Reason: saidSentence(err.Error(), say)}
+	}
+	return []model.Section{places}, nil
 }
 
 // withOwnWrites is targets and pl with each of the files gragas keeps of its own

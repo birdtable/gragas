@@ -54,7 +54,7 @@ type PinnedBundles struct {
 	from PinnedSource
 	// books is heldBooks, but for a test that hands in more rulebooks than a pin
 	// names.
-	books func(project.Loaded) []heldBook
+	books func(project.Loaded, func(string) string) []heldBook
 
 	mu sync.Mutex
 	// held is each copy this run held, by the project and the fingerprint its
@@ -207,7 +207,7 @@ func (b *PinnedBundles) ofRelease(l project.Loaded, here model.Root) (pluginsAt,
 		return pluginsAt{}, projectNotReady(err)
 	}
 	l.Records = records
-	return pluginsAt{pinned: true, here: string(here), loaded: l, books: b.books(l)}, nil
+	return pluginsAt{pinned: true, here: string(here), loaded: l, books: b.books(l, b.from.Say)}, nil
 }
 
 // liesAt is whether something lies at the path at of root.
@@ -268,14 +268,13 @@ func (b *PinnedBundles) copyOf(ctx context.Context, at pluginsAt, book heldBook)
 	}
 	// The lock read above is the one whose rows are asked for, so the copy is
 	// held to its fingerprint, at the pin's own version too.
-	books := b.books(l)
+	books := b.books(l, b.from.Say)
 	i := slices.IndexFunc(books, func(h heldBook) bool { return h.pin.hash == book.lock.Fingerprint })
 	if i < 0 {
 		rulebook, version := book.release()
 		return release.Fetched{}, fmt.Errorf("%w: %s: the lock holds the release %s of %s at another content hash than the copy's, so no plugin of it is read", ErrNotReady, l.PinPath, version, rulebook)
 	}
 	pin := books[i].pin
-	pin.say = b.from.Say
 	got, err := heldCopy(ctx, p, Releases{Cache: b.from.Cache, Say: b.from.Say}, pin)
 	if err != nil {
 		return release.Fetched{}, releaseNotReady(pin.rulebook, pin.version, err)

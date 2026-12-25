@@ -19,7 +19,7 @@ var ErrReleaseNamed = errors.New("no plugin of the release named can be approved
 // and approved is one read. The root asked about decides nothing.
 type shippedBundles []releasedPlugin
 
-var _ port.Bundles = shippedBundles(nil)
+var _ port.Bundles = shippedBundles{}
 
 // List is the plugins the release ships, by name.
 func (b shippedBundles) List(ctx context.Context, _ string) ([]model.PluginRef, error) {
@@ -85,24 +85,34 @@ func heldBundles(ctx context.Context, p port.Ports, from model.Pin, rs Releases)
 	}
 	// The three words are held to the form init holds them to, before one of
 	// them is said or looked up; the rulebook's name is a stand-in.
-	form := ProjectInit{Rulebook: "any", Source: from.Source, Version: from.Version, ContentHash: from.ContentHash}
+	form := ProjectInit{Rulebook: "any", Source: from.Source, Version: from.Version, ContentHash: from.ContentHash, say: rs.Say}
 	if err := form.CheckRelease(p); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrReleaseNamed, err)
 	}
 	if rs.Cache == "" {
 		return nil, fmt.Errorf("%w: no cache folder is set, so no release is read", ErrNotReady)
 	}
-	got, err := release.Held(ctx, p.Medium, p.Remote, p.Tree, rs.Cache, release.Want{
-		Source: from.Source, Version: from.Version, ContentHash: from.ContentHash, NeedHash: true, Field: "--content-hash", Say: rs.Say,
+	// No name is held to the release's own: the words that name it give none.
+	got, err := heldCopy(ctx, p, Releases{Cache: rs.Cache, Say: rs.Say}, pinned{
+		role: "release", version: from.Version, source: from.Source, hash: from.ContentHash, field: "--content-hash", say: rs.Say,
 	})
 	if err != nil {
-		return nil, heldRefused(from, err)
+		return nil, heldRefused(from, causeOf(err))
 	}
 	shipped, err := releasedPlugins(p.Tree, got)
 	if err != nil {
 		return nil, heldRefused(from, err)
 	}
 	return shipped, nil
+}
+
+// causeOf is the cause a *ParentError holds, and any other error as it is: its
+// own words name a pin of a rulebook, and no pin is read here.
+func causeOf(err error) error {
+	if pe, ok := errors.AsType[*ParentError](err); ok && pe.Err != nil {
+		return pe.Err
+	}
+	return err
 }
 
 // heldRefused is err, of reading the release from names, as the caller ends on

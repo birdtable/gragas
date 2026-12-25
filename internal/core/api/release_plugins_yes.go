@@ -20,39 +20,6 @@ import (
 // machine has not approved.
 const pluginsTitle = "plugins of the release to approve"
 
-// releasePlugins are the plugins of one release as a project's are: listed from
-// the release and opened from its bundles as they were read, each held to its
-// approval by the port that opens it. A harness's is none of a tool's, and is
-// not listed.
-type releasePlugins struct {
-	port.Plugins
-	shipped shippedBundles
-}
-
-// List is the tools' plugins the release ships, by name.
-func (r releasePlugins) List(ctx context.Context, _ string) ([]model.PluginRef, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	var out []model.PluginRef
-	for _, p := range r.shipped {
-		if !p.harness {
-			out = append(out, p.ref())
-		}
-	}
-	return out, nil
-}
-
-// Open is the plugin ref of the release, from the bundle that was read of it.
-func (r releasePlugins) Open(ctx context.Context, root string, ref model.PluginRef) (port.Plugin, error) {
-	return r.OpenFrom(ctx, r.shipped, root, ref)
-}
-
-// ref is the plugin's name and version.
-func (p releasedPlugin) ref() model.PluginRef {
-	return model.PluginRef{Name: p.row.Name, Version: p.row.Version}
-}
-
 // pluginsYes is what a plan says of the approvals the plugins of its release
 // want on this machine: which have none, and which files it could not show for
 // that. An approval is a yes of its own: the yes to a plan is none, and no plan
@@ -302,6 +269,17 @@ func (o ownSettings) over(shipped []releasedPlugin, y *pluginsYes) ownSettings {
 	return o
 }
 
+// unopened is the refusal of a file whose plugins did not open, for err: not
+// ready on the way to them, and err where there is none.
+func (o ownSettings) unopened(err error) error {
+	next, ok := PluginNext(err)
+	if !ok {
+		return &maskedError{err: err, text: saidSentence(err.Error(), o.say)}
+	}
+	way := o.wayTo(err, next)
+	return &apply.NotReadyError{Reason: saidSentence(err.Error(), o.say), Hint: way.hint, Advice: way.advice}
+}
+
 // wayTo is the way on where a plugin did not open or merge, with err or none:
 // other, a line on the project's own plugins, or, for a release the project does
 // not hold yet, its approval or a word to who made it, since none of its plugins
@@ -309,7 +287,7 @@ func (o ownSettings) over(shipped []releasedPlugin, y *pluginsYes) ownSettings {
 func (o ownSettings) wayTo(err error, other string) wayOn {
 	if o.release == nil {
 		if PluginProse(err) {
-			return advise(other)
+			return advise(lockAnew)
 		}
 		return toType(other)
 	}

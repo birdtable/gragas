@@ -84,6 +84,15 @@ type ciApprovals struct {
 	read, notOpened []string
 }
 
+// rowsOnCI are the plugins of lock that CI approves: none without a lock, and
+// none of a lock that lacks a row, since no digest over it is one CI needs.
+func rowsOnCI(lock *model.LockRecord) []model.LockPlugin {
+	if lock == nil || gapOf(lock) != nil {
+		return nil
+	}
+	return lock.Plugins
+}
+
 // ciApprovalChecks adds to out what the project's CI files say of the approval
 // of its lock's plugins. They are the files the tier table looks for the line of
 // gragas check in, read for this line alone. A line with another digest than the
@@ -94,11 +103,11 @@ type ciApprovals struct {
 // said over a lock that lacks a row: no digest over it is one CI needs, and
 // check has ended on it (lockApproved).
 func ciApprovalChecks(repo fs.FS, l project.Loaded, t TierTable, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
-	places, lock := t.table.Wired[string(model.WiringCI)], l.Records.Lock
-	if lock == nil || len(places) == 0 || len(lock.Plugins) == 0 || gapOf(lock) != nil {
+	places, rows := t.table.Wired[string(model.WiringCI)], rowsOnCI(l.Records.Lock)
+	if len(places) == 0 || len(rows) == 0 {
 		return out
 	}
-	step, sum, err := ciApproval(lock.Plugins, mask)
+	step, sum, err := ciApproval(rows, mask)
 	if err != nil {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the approval of the plugins on CI was not checked: " + err.Error()})
 		return out

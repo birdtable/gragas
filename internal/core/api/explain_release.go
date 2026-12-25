@@ -46,17 +46,18 @@ func heldAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	// is read, nothing is fetched.
 	rs := ask.Releases
 	rs.Fetch = false
-	got, err := readPinned(ctx, p, rs, lockedPin(l))
+	got, err := readPinned(ctx, p, rs, lockedPin(l, rs.Say))
 	if err != nil {
 		return pinnedRelease{}, copyNotReady(l, err)
 	}
 	return got, nil
 }
 
-// lockedPin is the release l holds, as a pin readPinned and heldCopy take.
-func lockedPin(l project.Loaded) pinned {
+// lockedPin is the release l holds, as a pin readPinned and heldCopy take, said
+// through say.
+func lockedPin(l project.Loaded, say func(string) string) pinned {
 	return pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash, commit: lockCommit(l, l.Records.Lock),
-		field: l.PinPath + ": content_hash", sum: l.Sum}
+		field: l.PinPath + ": content_hash", sum: l.Sum, say: say}
 }
 
 // copyNotReady is err, of reading the release l holds, as ErrNotReady.
