@@ -1,16 +1,11 @@
 package plugin
 
 import (
-	"context"
 	"encoding/binary"
 	"errors"
 	"math"
-	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/tetratelabs/wazero"
-	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -19,10 +14,6 @@ const (
 	opCallIndirect = 0x11
 	opI32DivS      = 0x6d
 )
-
-// wazevoPkg is the package of wazero's compiler engine, at the version go.mod
-// pins.
-const wazevoPkg = "github.com/tetratelabs/wazero/internal/engine/wazevo"
 
 // loaded is the i32 at address at of memory, so that an operand is read when
 // the module runs and no engine can know it before.
@@ -61,53 +52,21 @@ func TestEveryTrapIsThePluginsCrashInBothModes(t *testing.T) {
 		{"an integer overflow", "integer overflow", divides(math.MinInt32, -1)},
 		{"a wrong indirect call", "indirect call type mismatch", wrongIndirectCall()},
 	}
-	for _, mode := range []struct {
-		name   string
-		config func() wazero.RuntimeConfig
-		engine string
-	}{
-		{"interpreter", RuntimeConfig, interpreterPkg},
-		{"compiler", compilerConfig, wazevoPkg},
-	} {
+	for _, mode := range modes() {
 		for _, row := range rows {
 			t.Run(mode.name+"/"+row.name, func(t *testing.T) {
 				t.Parallel()
-				ctx := context.WithoutCancel(t.Context())
-				rt := wazero.NewRuntimeWithConfig(ctx, mode.config())
-				t.Cleanup(func() { _ = rt.Close(ctx) })
-				if got := engineOf(rt); got != mode.engine {
-					t.Fatalf("the runtime runs on %s; want %s", got, mode.engine)
-				}
-				if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
-					t.Fatal(err)
-				}
-				wasi := rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions()
-				call := func(m mod, stdin []byte) ([]byte, error) {
-					cm, least, err := compile(ctx, rt, wasi, m.bytes())
-					if err != nil {
-						t.Fatal(err)
-					}
-					return run(ctx, callContext, rt, cm, least, input{stdin: stdin})
-				}
-				out, err := call(row.m, nil)
+				call := runtimeOf(t, mode.config(), mode.engine)
+				out, _, err := call(callContext, row.m, nil)
 				if !errors.Is(err, port.ErrTrap) || limitOf(err) != "" || out != nil || !strings.Contains(err.Error(), row.reason) {
 					t.Fatalf("the call = %q, %v; want no answer and port.ErrTrap, %s", out, err, row.reason)
 				}
-				if out, err := call(echo(), []byte("still here")); err != nil || string(out) != "still here" {
+				if out, _, err := call(callContext, echo(), []byte("still here")); err != nil || string(out) != "still here" {
 					t.Errorf("the call after the trap = %q, %v; want the echo", out, err)
 				}
 			})
 		}
 	}
-}
-
-// engineOf is the package of the engine rt runs on, read from its fields.
-func engineOf(rt wazero.Runtime) string {
-	engine := reflect.ValueOf(rt).Elem().FieldByName("store").Elem().FieldByName("Engine").Elem().Type()
-	if engine.Kind() == reflect.Pointer {
-		engine = engine.Elem()
-	}
-	return engine.PkgPath()
 }
 
 // le32 is v as the four bytes memory holds it in.
