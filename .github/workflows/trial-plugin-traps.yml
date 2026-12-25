@@ -1,4 +1,4 @@
-# A trial of this branch alone, never merged: the trap rows on the four systems gragas ships for.
+# A trial of this branch alone, never merged: the compiler rows on the four systems gragas ships for.
 name: trial-plugin-traps
 on:
   push:
@@ -27,4 +27,4 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: go test -count=1 -v -timeout 10m -run '^TestEveryTrapIsThePluginsCrashInBothModes$' ./internal/host/plugin
+      - run: go test -count=1 -v -timeout 10m -run '^(TestEveryTrapIsThePluginsCrashInBothModes|TestTheMemoryLimitHoldsUnderTheCompiler|TestAGrownMemoryEndsWhereItSaysUnderBothModes|TestTheTableLimitHoldsUnderTheCompiler)$' ./internal/host/plugin
