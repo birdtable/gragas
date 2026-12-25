@@ -114,7 +114,7 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 	if a.Found != nil {
 		read.found = func(f model.Found) { a.Found.note(tool, f) }
 	}
-	return read.entries(ctx, p, tool, in.Target, name, data)
+	return read.entries(ctx, a.Reads.once(p), tool, in.Target, name, data)
 }
 
 // installed is the plugins installed under the root, each by name and version,
