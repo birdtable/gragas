@@ -191,30 +191,43 @@ func TestABumpedPinWithABadPackageSaysWhy(t *testing.T) {
 	}
 }
 
-// TestThePackagesFindingHidesAListedName: a word of the names list in the place
-// the lock names is in no sentence of the finding.
+// TestThePackagesFindingHidesAListedName: a word of the names list, far back in
+// a long place the lock names, is in no sentence of the finding, whole or in
+// part. A word listed by its text is taken out alone, and the rest of the place
+// is said in full: a place cut to a length before the mask could end in a half
+// of the word, which no list knows.
 //
 // Risk: a pull request writes a private name into the lock, and a public CI log
 // prints it.
 func TestThePackagesFindingHidesAListedName(t *testing.T) {
 	t.Parallel()
 	const marked = "zorbquux"
-	e := packageProjectOf(t)
-	e.fetchCopy(t)
-	e.files[project.LockPath] = strings.ReplaceAll(e.files[project.LockPath], packageIn, packageIn+"/"+marked)
-	e.SeedOutside("/names", digest.Hex([]byte(marked))+"\n")
-	e.ask.NamesFile = "/names"
-	e.install(map[string]string{marked + "/a.md": "one\n"})
-	got, err := e.checked(t, packageTree{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	found := ofKind(got, model.GatePackageNotTaken)
-	if len(found) != 1 {
-		t.Fatalf("found %+v, want one %s", ofPackage(got), model.GatePackageNotTaken)
-	}
-	if f := found[0]; strings.Contains(f.Entity+f.Msg+f.Fix, marked) || !strings.Contains(f.Msg, "<name>") {
-		t.Errorf("said %q, %q and %q, want the listed name hidden", f.Entity, f.Msg, f.Fix)
+	deep := strings.Repeat("deep/", 60)
+	for list, line := range map[string]string{"by its hash": digest.Hex([]byte(marked)), "by its text": marked} {
+		t.Run(list, func(t *testing.T) {
+			t.Parallel()
+			e := packageProjectOf(t)
+			e.fetchCopy(t)
+			e.files[project.LockPath] = strings.ReplaceAll(e.files[project.LockPath], packageIn, packageIn+"/"+deep+marked+"/end")
+			e.SeedOutside("/names", line+"\n")
+			e.ask.NamesFile = "/names"
+			e.install(map[string]string{deep + marked + "/end/a.md": "one\n"})
+			got, err := e.checked(t, packageTree{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := ofKind(got, model.GatePackageNotTaken)
+			if len(found) != 1 {
+				t.Fatalf("found %+v, want one %s", ofPackage(got), model.GatePackageNotTaken)
+			}
+			f := found[0]
+			if strings.Contains(f.Entity+f.Msg+f.Fix, marked[:4]) || !strings.Contains(f.Msg, format.MaskedName) {
+				t.Errorf("said %q, %q and %q, want the listed name hidden", f.Entity, f.Msg, f.Fix)
+			}
+			if said := packageIn + "/" + deep + format.MaskedName + "/end"; line == marked && f.Entity != "package "+said {
+				t.Errorf("said %q, want the place in full but for the name: %q", f.Entity, said)
+			}
+		})
 	}
 }
 
