@@ -152,7 +152,12 @@ func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, w
 		fresh = true
 	}
 	if err != nil {
-		return Fetched{}, unready(err, want)
+		if fresh {
+			return Fetched{}, unready(err, want)
+		}
+		// Held answers from the cache and never reaches a URL; a source that is
+		// a path it could not look at is marked so, and InCache leaves it
+		return Fetched{}, InCache(unready(err, want))
 	}
 	root := held.Root
 	out, err := verify(ctx, remote, tree, cache, held, want)
@@ -173,7 +178,8 @@ func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, w
 		return Fetched{}, errors.Join(err, remote.Discard(ctx, root))
 	}
 	if err != nil {
-		return Fetched{}, err
+		// the checks read the copy the cache holds, fetched now or before
+		return Fetched{}, InCache(err)
 	}
 	out.Fresh = fresh
 	warn(&out, list, want.Version)

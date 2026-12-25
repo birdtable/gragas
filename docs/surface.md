@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:17f07a422dd4fa8a54eb6cdceca497a663bc2778a4acbadd654fd69948d4e7fb`
+Listing digest: `sha256:924b8aa7a902bee41379604827a693418d1b8d29d05b559cf2693641f1aa9ed1`
 
-Listing sum: `26ead92ea2b16564c849e4a985adb681315c6bede332ddddd70bc12565def9f7`
+Listing sum: `10bccfe0b0e1b51c506ea0a87b1d3452e0b7945b477955ce69c923110c46332f`
 
 ## internal/port
 
-182 exported names.
+184 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -71,6 +71,8 @@ Listing sum: `26ead92ea2b16564c849e4a985adb681315c6bede332ddddd70bc12565def9f7`
 - `ErrRefused` (var) **internal** - ErrRefused is what a run's error matches, a step's through Steps or a folder Sandbox would not prepare, when what was asked does not fit, and so nothing was started.
 - `ErrRulebookRefused` (var) **internal** - ErrRulebookRefused is what Store.Load's error matches when it refuses the rulebook itself: no tables, a file not in the form a table names, a row that breaks a key, a check that returns a row.
 - `ErrRunOpen` (var) **internal** - ErrRunOpen is a file journal that holds an open run: one a killed process, or a roll-back that failed, left.
+- `ErrSourceForm` (var) **internal** - ErrSourceForm is what an error of Medium's Release, Held and Versions matches when the source is in no form this machine fetches a release from.
+- `ErrSourceUnread` (var) **internal** - ErrSourceUnread is what an error of Medium's Release, Held and Versions matches when the source is a path that could not be looked at, so whether it is a versions folder is not known.
 - `ErrStepNotReady` (var) **internal** - ErrStepNotReady is what a step's error matches when the tool it runs or the sandbox level it needs is missing on this machine: not ready, and no failure of the plugin's (host's step runner answers it).
 - `ErrTrap` (var) **internal** - ErrTrap is what a call's error matches when the module crashed or left with a non-zero code.
 - `ErrUnavailable` (var) **internal** - ErrUnavailable is what every method of a port answers, matching this, when the platform cannot serve that port, such as no sandbox.
@@ -106,7 +108,7 @@ Listing sum: `26ead92ea2b16564c849e4a985adb681315c6bede332ddddd70bc12565def9f7`
 - `Lock.Wait` (method) **internal**: `func(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error)` - Wait takes the lock as Take does, with the same checks and the same order, and waits for another process that holds it until ctx ends.
 - `ManifestJudge` (type) **internal**: `func(m plugin.Tool) error` - ManifestJudge is the judgement of a plugin's manifest: nil for a manifest it has nothing against, and the refusal for one that holds what the manifest schema cannot.
 - `Medium` (type) **internal**: `interface{}` - Medium is where a rulebook's releases are kept, and answers three things of a source: which versions it holds, one release, and its withdrawn list.
-- `Medium.Held` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Held answers what Release answered, an absolute folder and what the source says, for the version of from, reading the releases cache alone: it never reaches from and never writes.
+- `Medium.Held` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Held answers what Release answered, an absolute folder and what the source says, for the version of from, from the releases cache: it never reaches a URL and never writes.
 - `Medium.Release` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Release brings the version of the source at from into the releases cache and answers what it placed: its absolute folder and what the source says of it.
 - `Medium.Versions` (method) **internal**: `func(ctx context.Context, from string) (versions []string, notes []string, err error)` - Versions answers the versions the source at from holds, each major.minor.patch with no v, sorted by number; none is an empty list.
 - `Medium.Withdrawn` (method) **internal**: `func(ctx context.Context, from string) (model.TipFile, error)` - Withdrawn answers the file withdrawn.yaml of the source: at the tip of a git source's default branch, beside the versions of a folder.
@@ -703,7 +705,7 @@ Listing sum: `26ead92ea2b16564c849e4a985adb681315c6bede332ddddd70bc12565def9f7`
 - `Lock` (type) **internal**: `string` - Lock names one of the three locks a run takes.
 - `LockFile` (type) **internal**: `` struct{Path string `json:"path"`; Digest string `json:"digest"`} `` - LockFile is a file the lock holds by digest.
 - `LockPlugin` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest string `json:"digest"`} `` - LockPlugin is a plugin entry of the lock.
-- `LockRecord` (type) **internal**: `` struct{Format int `json:"format"`; Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Files []LockFile `json:"files"`; Tools []LockFile `json:"tools"`; Plugins []LockPlugin `json:"plugins"`; Written []WrittenFile `json:"written,omitempty"`} `` - LockRecord is the lock of a project in its final form: what the release resolved to and the digests that hold it, read from and written to .gragas/lock.json.
+- `LockRecord` (type) **internal**: `` struct{Format int `json:"format"`; Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Package string `json:"package"`; Files []LockFile `json:"files"`; Tools []LockFile `json:"tools"`; Plugins []LockPlugin `json:"plugins"`; Written []WrittenFile `json:"written"`} `` - LockRecord is the lock of a project in its final form: what the release resolved to and the digests that hold it, read from and written to .gragas/lock.json.
 - `LockRecord.ReleaseVersion` (method) **internal**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
 - `LockRecord.WrittenFiles` (method) **internal**: `func() []WrittenFile` - WrittenFiles are the files gragas wrote through a plugin, as the lock lists them, or none when there is no lock.
 - `LogLock` (const) **internal**: `Lock = "log"` - LogLock keeps the lines two runs add to the run log apart.
@@ -2451,3 +2453,6 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `75456ccbcddc7caeaf3c05802e3e5e6e0d31a2cb8c1f0a3d8806b8ad374e33a1` the publishers a pin names, the holds record and what status reads of it, and how a wiring line goes into its place, now together with the recorded runs and unchecked-rule counts of model. Internal and experimental.
 - step `ba0a8548573744095b1b07bf70c76c722da4eb96037cd0c739a53a8fc12c2355` model.PluginHarness gains Off: a harness's plugin that a release ships and the project is not opted in to. Internal.
 - step `94c81d9f6f00a0903eda9f87df1a9712d6eeda07bbd2621afa9324412ba48fe7` port.Plugins gains OpenFrom: a plugin opened from the bundles the caller hands it, held to the same approval as Open. Internal.
+- step `ae3790769e08a6effad5e8168aeb2b225475b22e8f63890f4613bf5b3692db8f` the lock has one form, format 3: LockRecord gains Package, the place of the installed package, and always lists Written; no reader of an older form is kept. Experimental.
+- step `8307f7402ebcf21e7c010f34f395fee055ea3d84e5ffc5fe09e087e376a755d0` port gains ErrSourceForm, a source in no form this machine fetches a release from, so an upgrade names the source to correct and not a path to make readable. Experimental.
+- step `b8926efb416ab6a9114dc4b376ee53cf04fb38b9eee328e342c91aacf92d07d9` port gains ErrSourceUnread, a source path that could not be looked at, so an upgrade does not blame the releases cache for it. Experimental.

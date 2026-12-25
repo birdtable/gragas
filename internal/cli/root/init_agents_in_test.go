@@ -140,8 +140,8 @@ func withHarnessOver(t *testing.T, made func(module []byte) []byte, pairs, more 
 	w.SeedApproval(model.Approval{Digest: sum, Ref: "helper@1.0.0"})
 	seedAgentAssets(t, w)
 	w.SeedStore(agentStore(t))
-	lock := `{"commit":"","files":[` + strings.Join(listed, ",") + `],"fingerprint":"` + hash + `","format":1,"plugins":[{"digest":"` + string(sum) +
-		`","name":"helper","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.0.0"}` + "\n"
+	lock := `{"commit":"","files":[` + strings.Join(listed, ",") + `],"fingerprint":"` + hash + `","format":3,"package":"","plugins":[{"digest":"` + string(sum) +
+		`","name":"helper","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.0.0","written":[]}` + "\n"
 	given := j.p.Args
 	j.p.Args = []string{"fetch", "--apply"}
 	w.Seed(".", map[string]string{
@@ -711,15 +711,14 @@ func TestAnAppliedRunNamesTheFileItLeft(t *testing.T) {
 }
 
 // TestOptingInAndOutKeepsAnotherPluginsFiles: the list of the files written
-// keeps another plugin's entry through both, and the lock is of format 1 again
-// only with the list empty. Risk: a file no run can tell is gragas's any more.
+// keeps another plugin's entry through both. Risk: a file no run can tell is
+// gragas's any more.
 func TestOptingInAndOutKeepsAnotherPluginsFiles(t *testing.T) {
 	t.Parallel()
 	const other = `{"digest":"` + "sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881" + `","path":"ZZ.md","plugin":"zz-helper"}`
 	j := withHarness(t, nil, "--agents", "helper", "--apply")
-	lock := strings.Replace(j.file(agentLockPath), `"format":1`, `"format":2`, 1)
-	lock = strings.Replace(lock, `"version":"1.0.0"}],`, `"version":"1.0.0"},{"digest":"sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881","name":"zz-helper","version":"1.0.0"}],`, 1)
-	lock = strings.Replace(lock, `"version":"1.0.0"}`+"\n", `"version":"1.0.0","written":[`+other+`]}`+"\n", 1)
+	lock := strings.Replace(j.file(agentLockPath), `"version":"1.0.0"}],`, `"version":"1.0.0"},{"digest":"sha256:2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881","name":"zz-helper","version":"1.0.0"}],`, 1)
+	lock = strings.Replace(lock, `"written":[]`, `"written":[`+other+`]`, 1)
 	if err := j.sc.out.Ports().Writer.Replace(j.root, agentLockPath, []byte(lock)); err != nil {
 		t.Fatal(err)
 	}
@@ -728,7 +727,7 @@ func TestOptingInAndOutKeepsAnotherPluginsFiles(t *testing.T) {
 		if code := j.run(); code != exit.Done {
 			t.Fatalf("%v: exit %d\n%s", args, code, j.told()+sayOf(j))
 		}
-		if got := j.file(agentLockPath); !strings.Contains(got, other) || !strings.Contains(got, `"format":2`) {
+		if got := j.file(agentLockPath); !strings.Contains(got, other) {
 			t.Errorf("after %v the lock is %s", args, got)
 		}
 	}

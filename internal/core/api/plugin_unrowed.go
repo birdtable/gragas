@@ -17,10 +17,6 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// lockAnew is what to do about a lock that lacks a row, in words: init over a pin
-// with no lock keeps the pin and makes the lock of the release it names.
-const lockAnew = "set the project up anew: take " + projectLockPath + " away and run gragas init, which makes it from the release the pin names"
-
 // UnrowedLock is a run ended by a lock that has no row for some plugin of the
 // release it holds. It is ErrNotReady.
 type UnrowedLock struct {

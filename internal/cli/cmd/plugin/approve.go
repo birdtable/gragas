@@ -221,7 +221,11 @@ func approvalScreen(a model.PluginApproval) []model.Block {
 	if len(a.Install) > 0 {
 		facts = append(facts, "install      "+strings.Join(a.Install, " ")+" (printed, never run)")
 	}
-	if a.RunLine != "" {
+	switch {
+	case strings.Contains(a.RunLine, "{table}"):
+		// an approval has no release, so the line is shown as written
+		facts = append(facts, "CI line      "+a.RunLine+" (gragas fills {build} and {table} from the release; printed, never run)")
+	case a.RunLine != "":
 		facts = append(facts, "hook line    "+a.RunLine+" (printed, never run)")
 	}
 	if a.RunLineAll != "" {

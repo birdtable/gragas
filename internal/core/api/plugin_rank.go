@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -45,7 +46,7 @@ func PluginNext(err error) (string, bool) {
 		return "gragas plugin add <folder>", true
 	}
 	if _, ok := errors.AsType[*UnrowedLock](err); ok {
-		return lockAnew, true
+		return project.LockAnew, true
 	}
 	if _, ok := errors.AsType[*UnapprovedLock](err); ok {
 		return "gragas plugin approve --from-lock", true

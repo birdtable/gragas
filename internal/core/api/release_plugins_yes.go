@@ -287,7 +287,7 @@ func (o ownSettings) unopened(err error) error {
 func (o ownSettings) wayTo(err error, other string) wayOn {
 	if o.release == nil {
 		if PluginProse(err) {
-			return advise(lockAnew)
+			return advise(project.LockAnew)
 		}
 		return toType(other)
 	}
