@@ -205,11 +205,17 @@ func TestACommandWithNoPlanOfItsWordsSaysNoLogin(t *testing.T) {
 			for _, run := range runsWith(c, login, args, nil) {
 				row := strings.Join(run, " ")
 				if name != "release tag" {
-					t.Run(row, func(t *testing.T) { endsSayingNoLogin(t, name, run, login, refusedOpen{}) })
+					t.Run(row, func(t *testing.T) {
+						t.Parallel()
+						endsSayingNoLogin(t, name, run, login, refusedOpen{})
+					})
 					continue
 				}
 				for how, refused := range refusedOpens() {
-					t.Run(row+", "+how, func(t *testing.T) { endsSayingNoLogin(t, name, run, login, refused) })
+					t.Run(row+", "+how, func(t *testing.T) {
+						t.Parallel()
+						endsSayingNoLogin(t, name, run, login, refused)
+					})
 				}
 			}
 		}
@@ -222,7 +228,6 @@ func TestACommandWithNoPlanOfItsWordsSaysNoLogin(t *testing.T) {
 // what the output holds.
 func endsSayingNoLogin(t *testing.T, name string, run []string, login string, refused refusedOpen) {
 	t.Helper()
-	t.Parallel()
 	j := newJournal(t, nil, append([]string{"--json"}, run...)...)
 	j.sc.out.SeedBundles(string(j.root), map[model.PluginRef]model.PluginBundle{})
 	var log porttest.Fake
