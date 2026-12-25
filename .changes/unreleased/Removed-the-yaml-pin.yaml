@@ -1,0 +1,3 @@
+kind: Removed
+body: "gragas no longer looks for a `.gragas/pin.yaml`, the form gragas 0.1 wrote. A folder that holds only that file is one with no pin, and `gragas init` sets it up."
+time: 2026-12-25T02:05:00Z
