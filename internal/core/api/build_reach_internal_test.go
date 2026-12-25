@@ -12,6 +12,7 @@ import (
 // TestByFiles holds a rule's own paths and an exemption's files to the rules
 // they are of.
 func TestByFiles(t *testing.T) {
+	t.Parallel()
 	rules := map[model.RuleID]model.Rule{
 		"web.whole": {ID: "web.whole"},
 		"web.paths": {ID: "web.paths", Scope: &model.RuleScope{Paths: []string{"web/src/**"}}},

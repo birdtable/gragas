@@ -9,6 +9,7 @@ import (
 // on each other. The second fixture places one path twice, which running the
 // round refuses; the answer itself reads.
 func TestDecodePlanIndependent(t *testing.T) {
+	t.Parallel()
 	for _, f := range []string{"independent", "independent-one-path-twice"} {
 		data, err := os.ReadFile("testdata/plan/" + f + ".json")
 		if err != nil {

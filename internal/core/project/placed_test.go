@@ -211,6 +211,7 @@ func TestAPlacedNameGitReadsIsRefused(t *testing.T) {
 }
 
 func TestAPlacedFileMayLieBelowItsToolsFolder(t *testing.T) {
+	t.Parallel()
 	for at, tool := range map[string]string{
 		".gragas/presets/alpha/pkg/a/alpha.json": "alpha",
 		".gragas/presets/alpha/alpha.json":       "alpha",

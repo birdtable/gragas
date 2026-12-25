@@ -7,6 +7,7 @@ import (
 // report counts by rule and file and names a key no entry has; comments names
 // the keys a line switches off.
 func TestReportAndComments(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct{ name, op, body, want string }{
 		{
 			"report", "report",

@@ -11,6 +11,7 @@ import (
 // check is only listed: one that turns a rule off, lowers its level or loosens
 // its value, and one the plugin can't judge.
 func TestAnOwnLineThatLoosensARuleIsAFinding(t *testing.T) {
+	t.Parallel()
 	yes, no := true, false
 	for name, c := range map[string]struct {
 		verdict plugin.Verdict
