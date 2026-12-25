@@ -39,7 +39,7 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 		c.unchecked(row + err.Error())
 		return notHeld(err)
 	}
-	got, err := comparedBy(ctx, chosen[tool], req)
+	got, err := comparedBy(ctx, c.ask.Plugins.Reads.once(chosen[tool]), req)
 	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
 		c.unchecked(row + err.Error())
 		return notHeld(err)

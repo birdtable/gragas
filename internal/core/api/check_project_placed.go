@@ -200,12 +200,14 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + why)
 		return notHeld(err)
 	}
-	owned := false
-	for _, f := range merged.files {
+	// added is whether the project's own settings change a file: where each
+	// is the release's bytes still, nothing is compared and nothing is asked.
+	added := false
+	for i, f := range merged.files {
 		c.bytes(f)
-		owned = owned || f.Own != ""
+		added = added || f.Own != "" && !bytes.Equal(f.Data, one.files[i].Data)
 	}
-	if !owned {
+	if !added {
 		return nil
 	}
 	return c.compare(ctx, tool, merged.files)

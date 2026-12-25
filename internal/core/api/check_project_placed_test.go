@@ -588,3 +588,28 @@ func TestACheckThatCannotKeepItsRecordSaysSo(t *testing.T) {
 		t.Errorf("rows %v, findings %d want %d, not judged %d want %d: %v", said, len(got.Findings), len(kept.Findings), got.NotJudged(), kept.NotJudged(), got.NotChecked)
 	}
 }
+
+// TestOwnSettingsThatChangeNoFileAreNotCompared: a settings file whose merge
+// leaves the release's bytes is neither compared nor listed. Planted failure:
+// every check of such a project pays the plugin's call.
+func TestOwnSettingsThatChangeNoFileAreNotCompared(t *testing.T) {
+	t.Parallel()
+	calls := 0
+	got, _, err := placedProject{own: "d on\n", have: presetKeys, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+		p := reads(w, root)
+		p.OnMerge = func(plugin.MergeRequest) (plugin.MergeResponse, error) {
+			return plugin.MergeResponse{Merged: true, Files: []plugin.MergedFile{{Path: "standin.conf", Text: presetKeys}}}, nil
+		}
+		p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+			calls++
+			return plugin.CompareResponse{}, nil
+		}
+		return p
+	}}.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls != 0 || len(got.Own) != 0 || placedSaid(got) != "" {
+		t.Errorf("%d calls, own %+v, said %q", calls, got.Own, placedSaid(got))
+	}
+}
