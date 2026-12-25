@@ -13,7 +13,7 @@ import (
 )
 
 // answers keeps, in memory and for one command, the good answers of plugins'
-// plan and entries calls, so the same request to the same module is made once.
+// plan, entries and compare calls, so the same request to the same module is made once.
 type answers struct {
 	mu   sync.Mutex
 	kept map[canon.Digest]*keptAnswer
@@ -26,7 +26,7 @@ type keptAnswer struct {
 	body []byte
 }
 
-// once is p with its plan and entries calls answered once a command.
+// once is p with its plan, entries and compare calls answered once a command.
 func (r *Reads) once(p port.Plugin) port.Plugin {
 	if r == nil || r.answers == nil {
 		return p
@@ -58,6 +58,10 @@ func (p oncePlugin) Plan(ctx context.Context, in plugin.PlanRequest) (plugin.Pla
 
 func (p oncePlugin) Entries(ctx context.Context, in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
 	return onceAnswer(ctx, p, "entries", in, in.Scratch, p.Plugin.Entries)
+}
+
+func (p oncePlugin) Compare(ctx context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error) {
+	return onceAnswer(ctx, p, "compare", in, nil, p.Plugin.Compare)
 }
 
 // wireRequest is a request as its canonical value, the part of it a key holds.
