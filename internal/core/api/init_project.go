@@ -148,7 +148,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 			if err != nil {
 				return nil, err
 			}
-			out, _, _, err := projectUnits(ctx, p, repo, at, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory})
+			out, _, _, err := projectUnits(ctx, p, repo, at, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory}, project.ImplicationsOf(got.book.Vocabulary))
 			return out, err
 		}
 		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings}, f, got, inputs, units)

@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -29,12 +30,25 @@ func buildPackages(book model.Book, tool string, units []unit, entries []link.En
 		slices.Sort(tags)
 		pkg := plugin.BuildPackage{Folder: at, Tags: slices.Compact(tags)}
 		var err error
-		if pkg.Entries, err = buildEntries(tool, link.ByFiles(link.ReachOf(scope, rules), entries)); err != nil {
+		if pkg.Entries, err = buildEntries(tool, link.ByFiles(reachOf(scope, rules), entries)); err != nil {
 			return nil, err
 		}
 		out = append(out, pkg)
 	}
 	return out, nil
+}
+
+// reachOf is the Reach of a package of scope, as the apply function answers
+// each rule of rules there. A rule that is undecided is not judged.
+func reachOf(scope project.Scope, rules map[model.RuleID]model.Rule) link.Reach {
+	return func(id model.RuleID) (bool, []string, []string) {
+		a := scope.Applies(rules[id])
+		var lifted []string
+		for _, e := range a.Except {
+			lifted = append(lifted, e.Paths...)
+		}
+		return a.Verdict == project.InScope, a.Files, lifted
+	}
 }
 
 // buildEntries is filed as build takes them.

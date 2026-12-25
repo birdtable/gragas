@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -20,19 +19,6 @@ type Filed struct {
 // all, the globs of files it holds in, none for the whole package, and the
 // globs of the files its exemptions lift. All count from the repository's root.
 type Reach func(rule model.RuleID) (judged bool, files, exempt []string)
-
-// ReachOf is the Reach of a package of scope, as the apply function answers
-// each rule of rules there. A rule that is undecided is not judged.
-func ReachOf(scope project.Scope, rules map[model.RuleID]model.Rule) Reach {
-	return func(id model.RuleID) (bool, []string, []string) {
-		a := scope.Applies(rules[id])
-		var lifted []string
-		for _, e := range a.Except {
-			lifted = append(lifted, e.Paths...)
-		}
-		return a.Verdict == project.InScope, a.Files, lifted
-	}
-}
 
 // ReleaseReach is the Reach of a release's one package at the root: every rule
 // of rules is judged, in the files the rule itself names. An exemption lifts

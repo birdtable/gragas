@@ -40,7 +40,7 @@ func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAs
 	if err != nil {
 		return projectBooked{}, projectNotReady(err)
 	}
-	units, _, _, err := projectUnits(ctx, p, repo, l, ask)
+	units, _, _, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(got.book.Vocabulary))
 	if err != nil {
 		return projectBooked{}, projectNotReady(err)
 	}

@@ -1,4 +1,4 @@
-package link_test
+package coreapi
 
 import (
 	"fmt"
@@ -18,7 +18,7 @@ func TestByFiles(t *testing.T) {
 		"web.lift":  {ID: "web.lift", Exemptions: []model.Exemption{{Paths: []string{"web/gen/**"}}}},
 		"other.out": {ID: "other.out"},
 	}
-	reach := link.ReachOf(project.Scope{Parts: []string{"web"}}, rules)
+	reach := reachOf(project.Scope{Parts: []string{"web"}}, rules)
 	got := link.ByFiles(reach, []link.Entry{{Rules: []model.RuleID{"web.whole", "web.paths", "web.lift", "other.out"}}})
 	want := "[[web.whole] [] []] [[web.paths] [web/src/**] []] [[web.lift] [] [web/gen/**]] "
 	var said string

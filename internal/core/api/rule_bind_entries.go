@@ -31,7 +31,7 @@ func BindEntries(p port.Ports, ask ProjectAsk, root model.Root) EntriesOfBinding
 		}
 		// build takes an entry by the rules it serves, and the rule being bound
 		// has no id yet
-		alone := link.Entry{Binding: b, Rules: []model.RuleID{"new.rule.1"}}
+		alone := link.Entry{Binding: b, Rules: []model.RuleID{"new"}}
 		asked := askBuilds(ctx, p, root, in.rep.Book, served, map[string][]link.Entry{b.Tool: {alone}})
 		if asked.unasked != nil {
 			return nil, nil, asked.unasked

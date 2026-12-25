@@ -920,6 +920,7 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/ordered
+      - internal/pathglob
       - internal/pluginbundle
       - internal/port
     std:
