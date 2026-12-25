@@ -14,13 +14,19 @@ type countedPlugin struct {
 	port.Plugin
 	calls *int
 	err   error
+	// tool is the manifest's tool, and names what the answer's one entry names.
+	tool, names string
 }
 
-func (p countedPlugin) Manifest() plugin.Tool { return plugin.Tool{Wasm: "sha256:a"} }
+func (p countedPlugin) Manifest() plugin.Tool { return plugin.Tool{Wasm: "sha256:a", Tool: p.tool} }
 
 func (p countedPlugin) Entries(context.Context, plugin.EntriesRequest) (plugin.EntriesResponse, error) {
 	*p.calls++
-	return plugin.EntriesResponse{Entries: []plugin.Entry{}}, p.err
+	entries := []plugin.Entry{}
+	if p.names != "" {
+		entries = []plugin.Entry{{Key: p.names, Except: []string{}}}
+	}
+	return plugin.EntriesResponse{Entries: entries}, p.err
 }
 
 func TestTheSameRequestIsAskedOnce(t *testing.T) {
@@ -71,5 +77,37 @@ func TestAFileEqualToTheReleasesIsNotRead(t *testing.T) {
 	}
 	if read("b") == 0 {
 		t.Error("one changed byte: the file was not read")
+	}
+}
+
+func TestAnotherManifestOrTargetIsAskedAgain(t *testing.T) {
+	calls := 0
+	reads := NewReads(nil)
+	for i, c := range []struct {
+		tool   string
+		target plugin.Target
+		want   int
+	}{{"a", plugin.TargetSource, 1}, {"a", plugin.TargetSource, 1}, {"b", plugin.TargetSource, 2}, {"b", plugin.TargetConfig, 3}} {
+		p := reads.once(countedPlugin{calls: &calls, tool: c.tool})
+		if _, err := p.Entries(t.Context(), plugin.EntriesRequest{Target: c.target}); err != nil {
+			t.Fatal(err)
+		}
+		if calls != c.want {
+			t.Fatalf("ask %d: %d calls, want %d", i, calls, c.want)
+		}
+	}
+}
+
+func TestAnAnswerThatNamesTheScratchFolderIsNotKept(t *testing.T) {
+	calls := 0
+	scratch := "/scratch/one"
+	p := NewReads(nil).once(countedPlugin{calls: &calls, names: scratch + "/a"})
+	for range 2 {
+		if _, err := p.Entries(t.Context(), plugin.EntriesRequest{Scratch: &scratch}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls != 2 {
+		t.Fatalf("%d calls, want 2", calls)
 	}
 }
