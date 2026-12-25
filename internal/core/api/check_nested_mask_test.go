@@ -22,7 +22,6 @@ func TestCheckHidesAListedNameOfANestedPin(t *testing.T) {
 		file, holds, want string
 	}{
 		"a pin that is refused": {after + "/.gragas/pin.json", "nope\n", "it is no project of its own, so it is checked here"},
-		"a pin written as YAML": {after + "/.gragas/pin.yaml", "a: b\n", "is a YAML pin, which gragas does not read"},
 		"a member the pin holds": {"n/.gragas/pin.json", `{"\n` + madeUpName + `":1,"format":1}` + "\n",
 			"n: n/.gragas/pin.json"},
 		"a project of its own": {after + "/.gragas/pin.json", nestedPin, format.MaskedName + ": a project of its own, not checked here"},

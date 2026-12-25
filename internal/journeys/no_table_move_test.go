@@ -1,6 +1,7 @@
 package journeys
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -249,4 +250,21 @@ func asPlanned(t *testing.T, dir string, env map[string]string, what string, arg
 	ends(t, what+", its plan", run(t, dir, env, args...), 6, "nothing was changed")
 	_, apply := nextLine(t, run(t, dir, env, append(slices.Clone(args), "--json")...))
 	ends(t, what+", as the plan gives it", run(t, dir, env, apply...), 0, "done")
+}
+
+// nextLine is the gragas line r, a run with --json, ends on: as printed, and
+// as the words to run after the program's name.
+func nextLine(t *testing.T, r result) (printed string, args []string) {
+	t.Helper()
+	var doc struct {
+		Next string `json:"next"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &doc); err != nil {
+		t.Fatalf("read the run's document: %v\n%s%s", err, r.stdout, r.stderr)
+	}
+	words := shellWords(doc.Next)
+	if len(words) < 2 || words[0] != "gragas" {
+		t.Fatalf("the run ends on no gragas line: %q", doc.Next)
+	}
+	return doc.Next, words[1:]
 }
