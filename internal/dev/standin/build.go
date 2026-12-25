@@ -14,9 +14,9 @@ import (
 // The two calls on a project's linter files: build writes one standin.conf for
 // each package, and compare says how the project's own stand to the entries.
 
-// beside is the name of the project's own file beside a built one, which the
+// besideFile is the name of the project's own file beside a built one, which the
 // standin's config cannot take in: build puts its lines after the entries.
-const beside = "project.conf"
+const besideFile = "project.conf"
 
 // builtPath is where the config of the package at folder stands.
 func builtPath(folder string) string { return path.Join(folder, configFile) }
@@ -82,7 +82,7 @@ func build(body []byte) []byte {
 	}
 	var beside strings.Builder
 	for i, f := range in.Own {
-		if path.Base(f.Path) != beside {
+		if path.Base(f.Path) != besideFile {
 			continue
 		}
 		if _, why := linesOf(f); why != "" {
@@ -217,7 +217,7 @@ func compare(body []byte) []byte {
 	out := plugin.CompareResponse{Lines: []plugin.CompareLine{}, Missing: []plugin.Missing{}, Unread: []plugin.Unread{}}
 	for _, f := range in.Own {
 		of := in.Packages
-		if path.Base(f.Path) != beside {
+		if path.Base(f.Path) != besideFile {
 			p, ok := packageAt(in.Packages, f.Path)
 			if !ok {
 				continue
