@@ -1,0 +1,22 @@
+{"package_id":1,"rule_id":"ts.no-exemption","verdict":"applies"}
+{"package_id":1,"rule_id":"ts.two-scopes","verdict":"applies"}
+{"package_id":1,"rule_id":"ts.exempt-by-file","verdict":"applies"}
+{"package_id":1,"rule_id":"ts.exempt-by-package","verdict":"exempt","reason":"The case under test."}
+{"package_id":1,"rule_id":"ts.exempt-where-it-applies","verdict":"applies"}
+{"package_id":1,"rule_id":"ts.one-exemption-holds","verdict":"applies"}
+{"package_id":1,"rule_id":"ts.judged-by-package","verdict":"applies"}
+{"package_id":1,"rule_id":"ts.exempt-by-folder","verdict":"applies"}
+{"package_id":2,"rule_id":"ts.no-exemption","verdict":"applies"}
+{"package_id":2,"rule_id":"ts.two-scopes","verdict":"applies"}
+{"package_id":2,"rule_id":"ts.exempt-by-file","verdict":"applies"}
+{"package_id":2,"rule_id":"ts.exempt-by-package","verdict":"applies"}
+{"package_id":2,"rule_id":"ts.exempt-where-it-applies","verdict":"applies"}
+{"package_id":2,"rule_id":"ts.one-exemption-holds","verdict":"exempt","reason":"The case under test."}
+{"package_id":2,"rule_id":"ts.exempt-by-folder","verdict":"applies"}
+{"package_id":3,"rule_id":"ts.no-exemption","verdict":"applies"}
+{"package_id":3,"rule_id":"ts.two-scopes","verdict":"applies"}
+{"package_id":3,"rule_id":"ts.exempt-by-file","verdict":"applies"}
+{"package_id":3,"rule_id":"ts.exempt-by-package","verdict":"applies"}
+{"package_id":3,"rule_id":"ts.exempt-where-it-applies","verdict":"applies"}
+{"package_id":3,"rule_id":"ts.one-exemption-holds","verdict":"applies"}
+{"package_id":3,"rule_id":"ts.exempt-by-folder","verdict":"applies"}

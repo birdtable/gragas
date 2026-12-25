@@ -77,7 +77,7 @@ func OpenPlaces(ctx context.Context, p port.Ports, start, pinFile string, ask Pr
 // the pin's parts and kinds as status lists them, fills from the place id.
 func filledFrom(book model.Book, pin model.Pin, id string) bool {
 	return slices.ContainsFunc(book.Rules, func(r model.Rule) bool {
-		return (r.Status == model.Active || r.Status == model.Trial) && project.Applies(r, pin.Parts(), pin.Kinds()) &&
+		return (r.Status == model.Active || r.Status == model.Trial) && project.Applies(r, project.DeclaredScope(book, pin.Tags)) &&
 			slices.ContainsFunc(r.Bindings, func(b model.Binding) bool { return fillsFrom(b, id) })
 	})
 }

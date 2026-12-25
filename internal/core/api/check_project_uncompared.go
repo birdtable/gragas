@@ -13,9 +13,10 @@ import (
 
 // uncompared counts the active and trial rules in scope in a unit that are
 // bound to a tool: how many, how many of them no config was compared with,
-// and those by tool.
+// and those by tool. undecided is that such a rule could not be decided.
 type uncompared struct {
 	bound, not int
+	undecided  bool
 	byTool     map[string]int
 }
 
@@ -31,9 +32,16 @@ func uncomparedRules(b model.Book, units []unit) uncompared {
 			continue
 		}
 		bound, tools := toolsNotCompared(r)
-		if !bound || !slices.ContainsFunc(units, func(u unit) bool {
-			return u.scope.Applies(r, u.dir, folderGlob).Verdict == project.InScope
+		if !bound {
+			continue
+		}
+		if !slices.ContainsFunc(units, func(u unit) bool {
+			a := u.scope.Applies(r)
+			return a.Verdict == project.InScope && u.holds(a)
 		}) {
+			out.undecided = out.undecided || slices.ContainsFunc(units, func(u unit) bool {
+				return u.scope.Applies(r).Verdict == project.Undecided
+			})
 			continue
 		}
 		out.bound++
@@ -74,7 +82,7 @@ func toolRuleRows(b model.Book, units []unit, compared []audit.Binding, parts []
 	switch row := others.row(); {
 	case row != "":
 		return []model.NotChecked{{Msg: row}}
-	case len(compared) == 0 && others.bound == 0:
+	case len(compared) == 0 && others.bound == 0 && !others.undecided:
 		return []model.NotChecked{{Msg: noneBinds(parts) + " binds a tool, so no tool config was judged"}}
 	}
 	return nil

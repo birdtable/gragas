@@ -3,6 +3,7 @@ package internal
 import (
 	"encoding/json"
 	"maps"
+	"os/exec"
 	"regexp"
 	"slices"
 	"strconv"
@@ -604,6 +605,95 @@ func TestTheNightScansTheWholeHistoryOnLinux(t *testing.T) {
 	} {
 		if len(wholeScanProblems(t, plant.wf, plant.tf, plant.sh)) == 0 {
 			t.Errorf("plant %q: judged sound", plant.name)
+		}
+	}
+}
+
+// tryProblems is what is wrong with the way from the night to its try in empty projects: the nightly's row, on Linux alone
+// (no systems), the target that runs the script, and the script, which refuses any runner but a hosted one before it
+// fetches anything, takes the rulebook by one full commit and checks it has it, and starts its script without the Go
+// settings and the tools of this repository.
+func tryProblems(entries []extraCheck, taskfile, script string) []string {
+	var out []string
+	rows := 0
+	for _, e := range entries {
+		if e.Task == "ci-try-empty" && len(e.Systems) == 0 && string(e.Timeout) == "45" {
+			rows++
+		}
+	}
+	if rows != 1 {
+		out = append(out, "the nightly has no one extra check ci-try-empty, on Linux alone, of 45 minutes")
+	}
+	if !strings.Contains(taskfile, "      - cmd: sh gate/ci-try-empty.sh\n") {
+		out = append(out, "ci-try-empty does not run gate/ci-try-empty.sh")
+	}
+	guard := strings.Index(script, "[ \"${RUNNER_ENVIRONMENT:-}\" != github-hosted ]; then\n")
+	fetch := min(strings.Index(script, "mktemp"), strings.Index(script, " clone --quiet"))
+	if guard < 0 || fetch < guard || !strings.Contains(script[guard:max(guard, fetch)], "exit 1") {
+		out = append(out, "gate/ci-try-empty.sh does not refuse a runner that is not hosted before it fetches")
+	}
+	if !regexp.MustCompile(`(?m)^rulebook=[0-9a-f]{40}$`).MatchString(script) || !strings.Contains(script, `[ "$got" = "$rulebook" ]`) {
+		out = append(out, "gate/ci-try-empty.sh does not take the rulebook by a full commit and check it")
+	}
+	for _, line := range []string{"\nunset GOFLAGS GOTOOLCHAIN GOWORK GOPROXY GRAGAS_DEV_RELEASES\n", "\ntools=$PWD/.tools/bin\n", "\nPATH=$path\n"} {
+		if at := strings.Index(script, line); at < 0 || at > strings.Index(script, "\nexec bash .github/ci/gragas-try-empty.sh \"$sha\"\n") {
+			out = append(out, "gate/ci-try-empty.sh starts the try with this repository's Go settings or tools: no "+strings.TrimSpace(line))
+		}
+	}
+	return out
+}
+
+// TestTheNightTriesTheCommitInEmptyProjects holds the night's try. Plants: each step of the way cut. Risk: the try leaves the
+// night and no run is red, or it approves plugins on a person's machine.
+func TestTheNightTriesTheCommitInEmptyProjects(t *testing.T) {
+	t.Parallel()
+	workflow, taskfile, script := read(t, longRunsFile), read(t, "Taskfile.yml"), read(t, "gate/ci-try-empty.sh")
+	for _, p := range tryProblems(nightlyEntries(t, workflow), taskfile, script) {
+		t.Error(p)
+	}
+	cut := func(text, from, to string) string {
+		if !strings.Contains(text, from) {
+			t.Errorf("a plant changes nothing: %q is gone", from)
+		}
+		return strings.Replace(text, from, to, 1)
+	}
+	for _, plant := range []struct{ name, wf, tf, sh string }{
+		{"the row gone", cut(workflow, `{"task": "ci-try-empty"`, `{"task": "ci-try-gone"`), taskfile, script},
+		{"the row on every system", cut(workflow, `{"task": "ci-try-empty", `, `{"task": "ci-try-empty", "systems": ["ubuntu-latest", "macos-latest"], `), taskfile, script},
+		{"the target runs nothing", workflow, cut(taskfile, "cmd: sh gate/ci-try-empty.sh\n", "cmd: echo\n"), script},
+		{"a self-hosted runner let in", workflow, taskfile, cut(script, "!= github-hosted ]", "= none ]")},
+		{"the refusal does not end it", workflow, taskfile, cut(script, "  exit 1\nfi", "fi")},
+		{"the rulebook by a branch", workflow, taskfile, cut(script, "\nrulebook=", "\nrulebook=main #")},
+		{"the Go settings handed on", workflow, taskfile, cut(script, "unset GOFLAGS GOTOOLCHAIN ", "unset GOFLAGS ")},
+		{"this repository's tools left on PATH", workflow, taskfile, cut(script, "\nPATH=$path\n", "\n")},
+		{"the commit not checked", workflow, taskfile, cut(script, `[ "$got" = "$rulebook" ]`, "true")},
+	} {
+		if len(tryProblems(nightlyEntries(t, plant.wf), plant.tf, plant.sh)) == 0 {
+			t.Errorf("plant %q: judged sound", plant.name)
+		}
+	}
+}
+
+// TestTheTryRefusesAMachineThatIsNotAHostedRunner runs gate/ci-try-empty.sh with neither word of a hosted runner, and with
+// each alone: it ends red and says the refusal and nothing else. No case gives both, and the PATH is an empty folder, so a
+// call of git or of any other program would add a line, and no case reaches a clone or an approval. Risk: the try approves
+// plugins on a person's machine.
+func TestTheTryRefusesAMachineThatIsNotAHostedRunner(t *testing.T) {
+	t.Parallel()
+	const refusal = "gate/ci-try-empty.sh approves plugins, so it runs on a GitHub-hosted runner of GitHub Actions alone\n"
+	for name, words := range map[string][]string{
+		"neither word":         nil,
+		"GitHub Actions alone": {"GITHUB_ACTIONS=true"},
+		"hosted alone":         {"RUNNER_ENVIRONMENT=github-hosted"},
+		"a self-hosted runner": {"GITHUB_ACTIONS=true", "RUNNER_ENVIRONMENT=self-hosted"},
+	} {
+		empty := t.TempDir()
+		cmd := exec.CommandContext(t.Context(), "sh", "gate/ci-try-empty.sh")
+		cmd.Dir = ".."
+		cmd.Env = append([]string{"PATH=" + empty, "RUNNER_TEMP=" + empty}, words...)
+		out, err := cmd.CombinedOutput()
+		if err == nil || string(out) != refusal {
+			t.Errorf("%s: %v\n%s\nwant the refusal alone", name, err, out)
 		}
 	}
 }

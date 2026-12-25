@@ -98,7 +98,7 @@ func TestWiringHookTimeAndOrder(t *testing.T) {
 		// a part the project does not follow moves no tool to the commit
 		{ID: "ts.a", Status: model.Active, Bindings: []model.Binding{on("b", model.RunCommit)}},
 	}}
-	got := hookTiers(book, []string{"go"}, nil)
+	got := hookTiers(book, []string{"part:go"})
 	if len(got) != 2 || got["a"] != model.TierPreCommit || got["b"] != model.TierPrePush {
 		t.Errorf("hooks by run point: %v", got)
 	}

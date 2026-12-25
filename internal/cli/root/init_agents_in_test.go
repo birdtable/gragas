@@ -32,7 +32,7 @@ func agentStore(t *testing.T) porttest.StoreSeed {
 	for _, q := range []string{
 		"SELECT matcher_id, tag_id, matcher_kind, pattern, name FROM tag_matchers ORDER BY matcher_id",
 		"SELECT dimension_id, when_missing FROM dimensions ORDER BY dimension_id",
-		"SELECT dimension_id, tag_id FROM tags WHERE dimension_id IN ('part', 'kind') ORDER BY tag_id",
+		"SELECT dimension_id, tag_id FROM tags ORDER BY tag_id",
 		"SELECT other_rulebook FROM rulebook_extends UNION ALL SELECT other_rulebook FROM rulebook_imports ORDER BY 1",
 		"SELECT agents_max_file_bytes FROM rulebook",
 	} {

@@ -8,7 +8,6 @@ package project
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -75,16 +74,14 @@ func Pick(cs []model.LayerChoice, answer []int) ([]model.LayerChoice, int) {
 	return out, 0
 }
 
-// Count is the rules of book that apply to a project that follows parts and
-// declares kinds: active ones whose part is followed and whose own scope names
-// a followed part and a declared kind, or none. A rule a tool holds has a
+// Count is the rules of book that apply to a project of this scope: the active ones that Applies. A rule a tool holds has a
 // binding that is on and below the review rung; any other applying rule is held
-// by review text alone. Paths are not read: a rule scoped to some folders
+// by review text alone. A rule scoped to some files
 // applies to the project, and where it is judged is the check's.
-func Count(book model.Book, parts, kinds []string) model.Counts {
+func Count(book model.Book, project Scope) model.Counts {
 	var c model.Counts
 	for _, r := range book.Rules {
-		if !InForce(r, parts, kinds) {
+		if !InForce(r, project) {
 			continue
 		}
 		c.Apply++
@@ -97,19 +94,9 @@ func Count(book model.Book, parts, kinds []string) model.Counts {
 	return c
 }
 
-// InForce says whether r holds in a project that follows parts and declares kinds, as Count counts it.
-func InForce(r model.Rule, parts, kinds []string) bool {
-	part, _, _ := strings.Cut(string(r.ID), ".")
-	if r.Status != model.Active || !slices.Contains(parts, part) {
-		return false
-	}
-	sc := r.Scope
-	return sc == nil ||
-		(len(sc.Parts) == 0 || sharesOne(sc.Parts, parts)) && (len(sc.Kinds) == 0 || len(kinds) == 0 || sharesOne(sc.Kinds, kinds))
-}
-
-func sharesOne(a, b []string) bool {
-	return slices.ContainsFunc(a, func(s string) bool { return slices.Contains(b, s) })
+// InForce says whether r holds in a project of this scope, as Count counts it.
+func InForce(r model.Rule, project Scope) bool {
+	return r.Status == model.Active && Applies(r, project)
 }
 
 func heldByATool(r model.Rule) bool {

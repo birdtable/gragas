@@ -256,6 +256,9 @@ type RuleScope struct {
 	Paths []string `json:"paths,omitempty"`
 	// Kinds are kind slugs of the structure.
 	Kinds []string `json:"kinds,omitempty"`
+	// Tags are the tags of every other dimension, each dimension:name, as a
+	// rulebook's tables give them: the YAML form writes none.
+	Tags []string `json:"-"`
 }
 
 // Exemption is a scope exception by path or kind.
@@ -265,6 +268,8 @@ type Exemption struct {
 	Paths []string `json:"paths,omitempty"`
 	// Kinds are kind slugs of the structure. Decides.
 	Kinds []string `json:"kinds,omitempty"`
+	// Tags are the tags of every other dimension, each dimension:name.
+	Tags []string `json:"-"`
 	// Reason says why the exception holds. Display only.
 	Reason string `json:"reason"`
 }

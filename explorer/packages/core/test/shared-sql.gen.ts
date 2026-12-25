@@ -107,6 +107,10 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     path: "VARCHAR",
     package_id: "BIGINT",
   },
+  glob_files: {
+    pattern: "VARCHAR",
+    path: "VARCHAR",
+  },
   lock: {
     only_row: "BIGINT",
     format: "BIGINT",
@@ -158,6 +162,18 @@ export const tables: Readonly<Record<string, Readonly<Record<string, string>>>> 
     tool_version: "VARCHAR",
     rung: "BIGINT",
     result: "VARCHAR",
+  },
+  rule_answers: {
+    package_id: "BIGINT",
+    rule_id: "VARCHAR",
+    verdict: "VARCHAR",
+    reason: "VARCHAR",
+  },
+  rule_globs: {
+    package_id: "BIGINT",
+    rule_id: "VARCHAR",
+    pattern: "VARCHAR",
+    is_exemption: "BOOLEAN",
   },
   rule_history: {
     rule_id: "VARCHAR",
@@ -361,52 +377,28 @@ export const views: readonly { readonly name: string; readonly sql: string }[] =
     "sql": "WITH RECURSIVE c (tag_id, implied_tag_id) AS (\n  SELECT tag_id, related_tag_id FROM tag_relations WHERE relation = 'implies'\n  UNION SELECT c.tag_id, r.related_tag_id FROM c JOIN tag_relations r ON r.tag_id = c.implied_tag_id AND r.relation = 'implies')\nSELECT * FROM c"
   },
   {
-    "name": "scope_needs",
-    "sql": "SELECT st.scope_id, count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded) AS required_count, bool_or(l.is_file) AS is_file\nFROM scope_tags st JOIN tag_levels l USING (tag_id) GROUP BY st.scope_id"
-  },
-  {
-    "name": "package_context",
-    "sql": "SELECT t.package_id, t.tag_id, true AS is_declared, coalesce(m.matcher_kind = 'path', false) AS is_folder\nFROM package_tags t LEFT JOIN tag_matchers m ON m.matcher_id = t.matcher_id\nUNION ALL SELECT p.package_id, k.tag_id, false, false FROM packages p CROSS JOIN tag_levels k\nWHERE k.field = 'kind' AND NOT EXISTS (SELECT 1 FROM package_tags t JOIN tag_levels l USING (tag_id) WHERE t.package_id = p.package_id AND l.field = 'kind')"
-  },
-  {
-    "name": "file_context",
-    "sql": "SELECT path, tag_id, true AS is_declared FROM file_tags\nUNION SELECT f.path, c.tag_id, c.is_declared FROM files f JOIN package_context c USING (package_id) WHERE NOT c.is_folder"
-  },
-  {
-    "name": "file_scopes",
-    "sql": "SELECT c.path, st.scope_id,\n  count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded AND c.is_declared) = n.required_count AS is_declared\nFROM scope_tags st JOIN file_context c USING (tag_id) JOIN tag_levels l USING (tag_id) JOIN scope_needs n USING (scope_id)\nWHERE n.is_file\nGROUP BY c.path, st.scope_id, n.required_count\nHAVING count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded AND c.is_declared) = 0"
-  },
-  {
-    "name": "package_scopes",
-    "sql": "SELECT p.package_id, st.scope_id,\n  count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded AND p.is_declared) = n.required_count AS is_declared\nFROM scope_tags st JOIN package_context p USING (tag_id) JOIN tag_levels l USING (tag_id) JOIN scope_needs n USING (scope_id)\nWHERE NOT n.is_file\nGROUP BY p.package_id, st.scope_id, n.required_count\nHAVING count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded AND p.is_declared) = 0"
-  },
-  {
-    "name": "exemption_scopes",
-    "sql": "SELECT p.package_id, st.scope_id\nFROM scope_tags st JOIN package_context p USING (tag_id) JOIN tag_levels l USING (tag_id) JOIN scope_needs n USING (scope_id)\nWHERE p.is_declared AND (l.field <> 'path' OR p.is_folder)\nGROUP BY p.package_id, st.scope_id, n.required_count\nHAVING count(DISTINCT l.field) FILTER (WHERE NOT st.is_excluded) = n.required_count AND count(*) FILTER (WHERE st.is_excluded) = 0"
-  },
-  {
     "name": "rule_packages",
     "sql": "SELECT p.package_id, r.rule_id\nFROM rules_in_force r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'"
   },
   {
-    "name": "file_rules",
-    "sql": "SELECT w.path, w.rule_id, w.scope_id\nFROM (SELECT path, rule_id, scope_id, bool_or(is_exemption) OVER (PARTITION BY path, rule_id) AS is_exempt FROM (\n  SELECT fs.path, rs.rule_id, fs.scope_id, false AS is_exemption FROM file_scopes fs JOIN rule_scopes rs USING (scope_id)\n  UNION ALL SELECT f.path, o.rule_id, CAST(NULL AS VARCHAR), false FROM files f JOIN rule_packages o USING (package_id)\n    WHERE o.rule_id NOT IN (SELECT rule_id FROM rule_scopes)\n  UNION ALL SELECT f.path, e.rule_id, x.scope_id, true FROM exemption_scopes x JOIN exemptions e USING (scope_id) JOIN files f USING (package_id))) w\nJOIN files f ON f.path = w.path JOIN rule_packages o ON o.package_id = f.package_id AND o.rule_id = w.rule_id\nWHERE NOT w.is_exempt"
+    "name": "package_rules",
+    "sql": "SELECT a.package_id, a.rule_id, s.scope_id\nFROM rule_answers a JOIN rules_in_force r USING (rule_id) LEFT JOIN rule_scopes s USING (rule_id)\nWHERE a.verdict = 'applies'"
   },
   {
-    "name": "package_rules",
-    "sql": "SELECT ps.package_id, rs.rule_id, ps.scope_id\nFROM package_scopes ps JOIN rule_scopes rs USING (scope_id) JOIN rule_packages o ON o.package_id = ps.package_id AND o.rule_id = rs.rule_id\nWHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN exemption_scopes x ON x.scope_id = e.scope_id AND x.package_id = ps.package_id WHERE e.rule_id = rs.rule_id)"
+    "name": "file_rules",
+    "sql": "SELECT f.path, p.rule_id, p.scope_id\nFROM files f JOIN package_rules p USING (package_id)\nWHERE (NOT EXISTS (SELECT 1 FROM rule_globs g WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND NOT g.is_exemption)\n    OR EXISTS (SELECT 1 FROM rule_globs g JOIN glob_files m USING (pattern) WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND NOT g.is_exemption AND m.path = f.path))\n  AND NOT EXISTS (SELECT 1 FROM rule_globs g JOIN glob_files m USING (pattern) WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND g.is_exemption AND m.path = f.path)"
   },
   {
     "name": "proposed_rule_packages",
     "sql": "SELECT p.package_id, r.rule_id\nFROM (SELECT rule_id FROM rules WHERE status = 'proposed') r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'"
   },
   {
-    "name": "proposed_file_rules",
-    "sql": "SELECT w.path, w.rule_id, w.scope_id\nFROM (SELECT path, rule_id, scope_id, bool_or(is_exemption) OVER (PARTITION BY path, rule_id) AS is_exempt FROM (\n  SELECT fs.path, rs.rule_id, fs.scope_id, false AS is_exemption FROM file_scopes fs JOIN rule_scopes rs USING (scope_id)\n  UNION ALL SELECT f.path, o.rule_id, CAST(NULL AS VARCHAR), false FROM files f JOIN proposed_rule_packages o USING (package_id)\n    WHERE o.rule_id NOT IN (SELECT rule_id FROM rule_scopes)\n  UNION ALL SELECT f.path, e.rule_id, x.scope_id, true FROM exemption_scopes x JOIN exemptions e USING (scope_id) JOIN files f USING (package_id))) w\nJOIN files f ON f.path = w.path JOIN proposed_rule_packages o ON o.package_id = f.package_id AND o.rule_id = w.rule_id\nWHERE NOT w.is_exempt"
+    "name": "proposed_package_rules",
+    "sql": "SELECT a.package_id, a.rule_id, s.scope_id\nFROM rule_answers a JOIN (SELECT rule_id FROM rules WHERE status = 'proposed') r USING (rule_id) LEFT JOIN rule_scopes s USING (rule_id)\nWHERE a.verdict = 'applies'"
   },
   {
-    "name": "proposed_package_rules",
-    "sql": "SELECT ps.package_id, rs.rule_id, ps.scope_id\nFROM package_scopes ps JOIN rule_scopes rs USING (scope_id) JOIN proposed_rule_packages o ON o.package_id = ps.package_id AND o.rule_id = rs.rule_id\nWHERE NOT EXISTS (SELECT 1 FROM exemptions e JOIN exemption_scopes x ON x.scope_id = e.scope_id AND x.package_id = ps.package_id WHERE e.rule_id = rs.rule_id)"
+    "name": "proposed_file_rules",
+    "sql": "SELECT f.path, p.rule_id, p.scope_id\nFROM files f JOIN proposed_package_rules p USING (package_id)\nWHERE (NOT EXISTS (SELECT 1 FROM rule_globs g WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND NOT g.is_exemption)\n    OR EXISTS (SELECT 1 FROM rule_globs g JOIN glob_files m USING (pattern) WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND NOT g.is_exemption AND m.path = f.path))\n  AND NOT EXISTS (SELECT 1 FROM rule_globs g JOIN glob_files m USING (pattern) WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND g.is_exemption AND m.path = f.path)"
   }
 ]
 ;
@@ -416,12 +408,12 @@ export const savedQueries: readonly { readonly name: string; readonly descriptio
   {
     "name": "agent-rules",
     "description": "the rules in force that no tool is proven to check, each under the part and the file tags its scope asks for, with the patterns that attach them",
-    "sql": "WITH told AS (SELECT DISTINCT rule_id, scope_id FROM file_rules WHERE rule_id NOT IN (SELECT rule_id FROM rule_standing WHERE standing = 'enforced')), asked AS (SELECT o.rule_id, coalesce(string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FILTER (WHERE NOT t.is_excluded), '') AS tags, coalesce(string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FILTER (WHERE t.is_excluded), '') AS excluded FROM told o LEFT JOIN (SELECT s.scope_id, s.tag_id, s.is_excluded FROM scope_tags s JOIN tag_levels l ON l.tag_id = s.tag_id AND l.field = 'path') t ON t.scope_id = o.scope_id GROUP BY o.rule_id, o.scope_id), grouped AS (SELECT DISTINCT split_part(rule_id, '.', 1) AS part, tags, excluded, rule_id FROM asked), of_tags AS (SELECT g.tags, string_agg(DISTINCT m.pattern, chr(10) ORDER BY m.pattern) AS patterns FROM (SELECT DISTINCT tags FROM grouped) g JOIN tag_matchers m ON m.matcher_kind = 'path' AND list_contains(string_split(g.tags, chr(10)), m.tag_id) GROUP BY g.tags), folders AS (SELECT t.tag_id AS part, CASE WHEN p.path = '.' THEN '**' ELSE p.path || '/**' END AS pattern FROM packages p JOIN package_tags t USING (package_id) JOIN tag_levels l ON l.tag_id = t.tag_id AND l.field = 'part'), whole AS (SELECT part, CASE WHEN bool_or(pattern = '**') THEN '**' ELSE string_agg(DISTINCT pattern, chr(10) ORDER BY pattern) END AS patterns FROM folders GROUP BY part) SELECT coalesce(b.name, 'rules') AS rulebook, g.part, g.tags, g.excluded, coalesce(o.patterns, w.patterns) AS patterns, g.rule_id, regexp_replace(u.statement, '\\s+', ' ', 'g') AS statement, coalesce(b.docs_url, '') AS docs_url FROM grouped g JOIN rules u USING (rule_id) JOIN whole w ON w.part = g.part LEFT JOIN of_tags o ON o.tags = g.tags LEFT JOIN rulebook b ON true ORDER BY g.part, g.tags, g.excluded, g.rule_id"
+    "sql": "WITH of_packages AS (SELECT DISTINCT rule_id FROM rule_scopes WHERE rule_id NOT IN (SELECT rule_id FROM rule_globs WHERE NOT is_exemption)), told AS (SELECT DISTINCT rule_id, scope_id FROM file_rules WHERE rule_id NOT IN (SELECT rule_id FROM rule_standing WHERE standing = 'enforced') AND rule_id NOT IN (SELECT rule_id FROM of_packages)), asked AS (SELECT o.rule_id, coalesce(string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FILTER (WHERE NOT t.is_excluded), '') AS tags, coalesce(string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FILTER (WHERE t.is_excluded), '') AS excluded FROM told o LEFT JOIN (SELECT s.scope_id, s.tag_id, s.is_excluded FROM scope_tags s JOIN tag_levels l ON l.tag_id = s.tag_id AND l.field = 'path') t ON t.scope_id = o.scope_id GROUP BY o.rule_id, o.scope_id), grouped AS (SELECT DISTINCT split_part(rule_id, '.', 1) AS part, tags, excluded, rule_id FROM asked), of_tags AS (SELECT g.tags, string_agg(DISTINCT m.pattern, chr(10) ORDER BY m.pattern) AS patterns FROM (SELECT DISTINCT tags FROM grouped) g JOIN tag_matchers m ON m.matcher_kind = 'path' AND list_contains(string_split(g.tags, chr(10)), m.tag_id) GROUP BY g.tags), folders AS (SELECT t.tag_id AS part, CASE WHEN p.path = '.' THEN '**' ELSE p.path || '/**' END AS pattern FROM packages p JOIN package_tags t USING (package_id) JOIN tag_levels l ON l.tag_id = t.tag_id AND l.field = 'part'), whole AS (SELECT part, CASE WHEN bool_or(pattern = '**') THEN '**' ELSE string_agg(DISTINCT pattern, chr(10) ORDER BY pattern) END AS patterns FROM folders GROUP BY part) SELECT coalesce(b.name, 'rules') AS rulebook, g.part, g.tags, g.excluded, coalesce(o.patterns, w.patterns) AS patterns, g.rule_id, regexp_replace(u.statement, '\\s+', ' ', 'g') AS statement, coalesce(b.docs_url, '') AS docs_url FROM grouped g JOIN rules u USING (rule_id) JOIN whole w ON w.part = g.part LEFT JOIN of_tags o ON o.tags = g.tags LEFT JOIN rulebook b ON true ORDER BY g.part, g.tags, g.excluded, g.rule_id"
   },
   {
     "name": "agent-index",
     "description": "the subjects of the rules in force for the project, each with how many of its rules no tool is proven to check",
-    "sql": "WITH in_files AS (SELECT DISTINCT rule_id FROM file_rules), applying AS (SELECT rule_id FROM in_files UNION SELECT rule_id FROM package_rules), held AS (SELECT a.rule_id, s.standing = 'enforced' AS checked, f.rule_id IS NULL AS repository FROM applying a JOIN rule_standing s ON s.rule_id = a.rule_id LEFT JOIN in_files f ON f.rule_id = a.rule_id) SELECT coalesce(t.dimension_id, '') AS dimension, coalesce(t.tag_id, '') AS tag, count(*) AS rules, count(*) FILTER (WHERE NOT h.checked) AS unchecked, EXISTS (SELECT 1 FROM document_tags d WHERE d.tag_id = t.tag_id) AS guide, h.repository, coalesce(string_agg(h.rule_id || ': ' || regexp_replace(u.statement, '\\s+', ' ', 'g'), chr(10) ORDER BY h.rule_id) FILTER (WHERE NOT h.checked), '') AS open FROM held h JOIN rules u USING (rule_id) LEFT JOIN rule_tags r USING (rule_id) LEFT JOIN tags t ON t.tag_id = r.tag_id GROUP BY t.dimension_id, t.tag_id, h.repository ORDER BY h.repository, dimension, tag"
+    "sql": "WITH of_packages AS (SELECT DISTINCT rule_id FROM rule_scopes WHERE rule_id NOT IN (SELECT rule_id FROM rule_globs WHERE NOT is_exemption)), applying AS (SELECT rule_id FROM file_rules UNION SELECT rule_id FROM package_rules WHERE rule_id IN (SELECT rule_id FROM of_packages)), held AS (SELECT a.rule_id, s.standing = 'enforced' AS checked, a.rule_id IN (SELECT rule_id FROM of_packages) AS repository FROM applying a JOIN rule_standing s ON s.rule_id = a.rule_id) SELECT coalesce(t.dimension_id, '') AS dimension, coalesce(t.tag_id, '') AS tag, count(*) AS rules, count(*) FILTER (WHERE NOT h.checked) AS unchecked, EXISTS (SELECT 1 FROM document_tags d WHERE d.tag_id = t.tag_id) AS guide, h.repository, coalesce(string_agg(h.rule_id || ': ' || regexp_replace(u.statement, '\\s+', ' ', 'g'), chr(10) ORDER BY h.rule_id) FILTER (WHERE NOT h.checked), '') AS open FROM held h JOIN rules u USING (rule_id) LEFT JOIN rule_tags r USING (rule_id) LEFT JOIN tags t ON t.tag_id = r.tag_id GROUP BY t.dimension_id, t.tag_id, h.repository ORDER BY h.repository, dimension, tag"
   },
   {
     "name": "find",
@@ -436,7 +428,7 @@ export const savedQueries: readonly { readonly name: string; readonly descriptio
   {
     "name": "rules-for-files",
     "description": "the rules in force for some files, each under every scope that held; with all, the proposed rules too",
-    "sql": "WITH asked AS (SELECT DISTINCT unnest($files) AS path), held AS (SELECT a.path, r.rule_id, r.scope_id, 'file' AS level FROM asked a JOIN file_rules r USING (path) UNION ALL SELECT a.path, r.rule_id, r.scope_id, 'package' AS level FROM asked a JOIN files f USING (path) JOIN package_rules r USING (package_id) UNION ALL SELECT a.path, r.rule_id, r.scope_id, 'file' AS level FROM asked a JOIN proposed_file_rules r USING (path) WHERE CAST($all AS BOOLEAN) UNION ALL SELECT a.path, r.rule_id, r.scope_id, 'package' AS level FROM asked a JOIN files f USING (path) JOIN proposed_package_rules r USING (package_id) WHERE CAST($all AS BOOLEAN)), exempted AS (SELECT h.path, h.rule_id, e.scope_id, regexp_replace(e.reason, '\\s+', ' ', 'g') AS reason, string_agg(m.pattern, ', ' ORDER BY m.pattern) AS paths FROM (SELECT DISTINCT path, rule_id FROM held) h JOIN exemptions e USING (rule_id) JOIN scope_tags t ON t.scope_id = e.scope_id AND NOT t.is_excluded JOIN tag_matchers m ON m.tag_id = t.tag_id AND m.matcher_kind = 'path' GROUP BY h.path, h.rule_id, e.scope_id, e.reason), excepted AS (SELECT path, rule_id, string_agg(paths, chr(10) ORDER BY scope_id, reason, paths) AS except_in, string_agg(reason, chr(10) ORDER BY scope_id, reason, paths) AS because FROM exempted GROUP BY path, rule_id) SELECT h.path, h.rule_id, u.statement, coalesce(h.scope_id, '(no scope)') AS scope_id, h.level, coalesce(s.description, 'rules with no scope, which apply wherever their part is') AS description, coalesce((SELECT string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FROM scope_tags t WHERE t.scope_id = h.scope_id AND NOT t.is_excluded), '') AS tags, CASE WHEN u.status = 'proposed' THEN 'proposed' ELSE '' END AS proposed, coalesce(x.except_in, '') AS except_in, coalesce(x.because, '') AS because FROM held h JOIN rules u USING (rule_id) LEFT JOIN scopes s USING (scope_id) LEFT JOIN excepted x ON x.path = h.path AND x.rule_id = h.rule_id ORDER BY h.path, h.level, scope_id, h.rule_id"
+    "sql": "WITH asked AS (SELECT DISTINCT unnest($files) AS path), held AS (SELECT a.path, r.rule_id, r.scope_id, CASE WHEN r.scope_id IS NOT NULL AND r.rule_id NOT IN (SELECT rule_id FROM rule_globs WHERE NOT is_exemption) THEN 'package' ELSE 'file' END AS level FROM asked a JOIN file_rules r USING (path) UNION ALL SELECT a.path, r.rule_id, r.scope_id, CASE WHEN r.scope_id IS NOT NULL AND r.rule_id NOT IN (SELECT rule_id FROM rule_globs WHERE NOT is_exemption) THEN 'package' ELSE 'file' END AS level FROM asked a JOIN proposed_file_rules r USING (path) WHERE CAST($all AS BOOLEAN)), exempted AS (SELECT h.path, h.rule_id, e.scope_id, regexp_replace(e.reason, '\\s+', ' ', 'g') AS reason, string_agg(m.pattern, ', ' ORDER BY m.pattern) AS paths FROM (SELECT DISTINCT path, rule_id FROM held) h JOIN exemptions e USING (rule_id) JOIN scope_tags t ON t.scope_id = e.scope_id AND NOT t.is_excluded JOIN tag_matchers m ON m.tag_id = t.tag_id AND m.matcher_kind = 'path' GROUP BY h.path, h.rule_id, e.scope_id, e.reason), excepted AS (SELECT path, rule_id, string_agg(paths, chr(10) ORDER BY scope_id, reason, paths) AS except_in, string_agg(reason, chr(10) ORDER BY scope_id, reason, paths) AS because FROM exempted GROUP BY path, rule_id) SELECT h.path, h.rule_id, u.statement, coalesce(h.scope_id, '(no scope)') AS scope_id, h.level, coalesce(s.description, 'rules with no scope, which apply wherever their part is') AS description, coalesce((SELECT string_agg(t.tag_id, chr(10) ORDER BY t.tag_id) FROM scope_tags t WHERE t.scope_id = h.scope_id AND NOT t.is_excluded), '') AS tags, CASE WHEN u.status = 'proposed' THEN 'proposed' ELSE '' END AS proposed, coalesce(x.except_in, '') AS except_in, coalesce(x.because, '') AS because FROM held h JOIN rules u USING (rule_id) LEFT JOIN scopes s USING (scope_id) LEFT JOIN excepted x ON x.path = h.path AND x.rule_id = h.rule_id ORDER BY h.path, h.level, scope_id, h.rule_id"
   }
 ]
 ;

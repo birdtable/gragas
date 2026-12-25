@@ -299,13 +299,11 @@ func TestPinRefusesNoParts(t *testing.T) {
 func TestPinRefusesAMalformedOrUnknownTag(t *testing.T) {
 	t.Parallel()
 	for tag, want := range map[string]string{
-		"go":            "tag \"go\" is not dimension:name, as part:go",
-		"part:":         "tag \"part:\" is not dimension:name, as part:go",
-		":go":           "tag \":go\" is not dimension:name, as part:go",
-		"part: ":        "tag \"part: \" is not dimension:name, as part:go",
-		"language:go":   "tag \"language:go\" is of the unknown dimension \"language\": the dimensions are part and kind",
-		"kinds:service": "tag \"kinds:service\" is of the unknown dimension \"kinds\": the dimensions are part and kind",
-		"part:base":     `tags names "part:base" twice`,
+		"go":        "tag \"go\" is not dimension:name, as part:go",
+		"part:":     "tag \"part:\" is not dimension:name, as part:go",
+		":go":       "tag \":go\" is not dimension:name, as part:go",
+		"part: ":    "tag \"part: \" is not dimension:name, as part:go",
+		"part:base": `tags names "part:base" twice`,
 	} {
 		refused(t, with(t, "tags", []string{"part:base", tag}), pinFile+":1: "+want)
 	}

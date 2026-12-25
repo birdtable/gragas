@@ -29,42 +29,35 @@ func TestTheRulesOfAFileAreThoseOfThePlainQuery(t *testing.T) {
 	if !reflect.DeepEqual(view, plain) {
 		t.Errorf("the view answers\n%v\nand the plain query\n%v", view.Rows, plain.Rows)
 	}
-	// An exemption by path goes by the folder of the package, so a glob of
-	// files (**/*.ts, **/*.gen.ts) lifts no rule, and the folder library does.
+	// A glob of files lifts a rule from the files it matches, and leaves the
+	// package's other files to it. judged-by-package has no glob to hold in,
+	// so it is every file's of its package but the exempt one.
 	want := [][]any{
-		{"app/client.gen.ts", "ts.exempt-by-file", "typescript"},
 		{"app/client.gen.ts", "ts.exempt-by-folder", "typescript"},
-		{"app/client.gen.ts", "ts.exempt-where-it-applies", "typescript"},
 		{"app/client.gen.ts", "ts.no-exemption", "typescript"},
-		{"app/client.gen.ts", "ts.one-exemption-holds", "typescript"},
 		{"app/client.gen.ts", "ts.two-scopes", "generated"},
 		{"app/client.gen.ts", "ts.two-scopes", "typescript"},
 		{"app/view.ts", "ts.exempt-by-file", "typescript"},
 		{"app/view.ts", "ts.exempt-by-folder", "typescript"},
-		{"app/view.ts", "ts.exempt-where-it-applies", "typescript"},
+		{"app/view.ts", "ts.judged-by-package", "app"},
 		{"app/view.ts", "ts.no-exemption", "typescript"},
 		{"app/view.ts", "ts.one-exemption-holds", "typescript"},
+		{"app/view.ts", "ts.two-scopes", "generated"},
 		{"app/view.ts", "ts.two-scopes", "typescript"},
 		{"library/index.ts", "ts.exempt-by-file", "typescript"},
 		{"library/index.ts", "ts.exempt-by-package", "typescript"},
-		{"library/index.ts", "ts.exempt-where-it-applies", "typescript"},
 		{"library/index.ts", "ts.no-exemption", "typescript"},
+		{"library/index.ts", "ts.two-scopes", "generated"},
 		{"library/index.ts", "ts.two-scopes", "typescript"},
 		{"script.ts", "ts.exempt-by-file", "typescript"},
 		{"script.ts", "ts.exempt-by-folder", "typescript"},
 		{"script.ts", "ts.exempt-by-package", "typescript"},
-		{"script.ts", "ts.exempt-where-it-applies", "typescript"},
 		{"script.ts", "ts.no-exemption", "typescript"},
 		{"script.ts", "ts.one-exemption-holds", "typescript"},
+		{"script.ts", "ts.two-scopes", "generated"},
 		{"script.ts", "ts.two-scopes", "typescript"},
 	}
 	if !reflect.DeepEqual(view.Rows, want) {
 		t.Errorf("the rules of each file are\n%v\nwant\n%v", view.Rows, want)
-	}
-	// A rule of a package is not exempt by a glob of files either, though a
-	// file of the package matches it.
-	packages, err := scaletest.EveryPackageRule(t.Context(), rb)
-	if want := [][]any{{int64(1), "ts.judged-by-package", "app"}}; err != nil || !reflect.DeepEqual(packages.Rows, want) {
-		t.Errorf("the rules of each package are %v, %v; want %v", packages.Rows, err, want)
 	}
 }

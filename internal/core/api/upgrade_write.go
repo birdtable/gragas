@@ -139,7 +139,7 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
 	u.in.Waivers, u.in.Placed = w.waivers.Waivers, w.placed
-	lines, err := upgradedRunLines(w.r.p.Tree, got.to, l.Pin.Parts(), l.Pin.Kinds(), w.r.say)
+	lines, err := upgradedRunLines(w.r.p.Tree, got.to, l.Pin.Tags, w.r.say)
 	if err != nil {
 		return upgrading{}, refusedOver(err, advise(w.r.maintainer("to mend release "+got.to.pin.version)), "release %s of %s: %v", got.to.pin.version, l.Pin.Rulebook, err)
 	}
