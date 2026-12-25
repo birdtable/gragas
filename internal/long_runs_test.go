@@ -299,6 +299,9 @@ func longRunsProblems(w longRuns) []string {
 		switch name {
 		case "report":
 			want = map[string]string{"issues": "write", "actions": "write"}
+		case "try-empty":
+			// The try runs a build and a rulebook's script, so its token reads the contents alone.
+			want = map[string]string{"contents": "read"}
 		case "release-dry-run":
 			// go-release's publish job asks for contents: write, and a called workflow may not hold more than its caller; the dry run
 			// publishes nothing (guard's publish is false).
@@ -353,7 +356,8 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 		{"on the hour", "cron: '17 2 * * *'", "cron: '0 2 * * *'"},
 		{"a call at a tag", "go-nightly.yml@main", "go-nightly.yml@v1"},
 		{"the job renamed", "  nightly:\n", "  night:\n"},
-		{"a job the report leaves out", "needs: [nightly, release-dry-run]", "needs: [nightly]"},
+		{"a job the report leaves out", "needs: [nightly, release-dry-run, try-empty]", "needs: [nightly, release-dry-run]"},
+		{"a token of the try that reads more", "      contents: read\n    uses: ./", "      contents: read\n      actions: read\n    uses: ./"},
 		{"a write token on the call", "      contents: read\n      actions: read\n    uses:", "      contents: write\n      actions: read\n    uses:"},
 		{"a report that runs on a dispatch", "if: ${{ always() && github.event_name == 'schedule' }}", "if: ${{ always() }}"},
 	} {

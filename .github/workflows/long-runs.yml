@@ -143,12 +143,22 @@ jobs:
       install-command: DIR="$PWD/$DIST" bash .github/scripts/install-leg.sh
       install-digest: '["ubuntu-latest", "macos-latest"]'
 
+  # main's head tried in empty projects (try-empty.yml says what that asks), so a red is seen the night before
+  # a tag. It stands beside the dry run and not in its install leg: go-release gives that job 15 minutes, and a
+  # dry run's binary names itself v0.0.0-dry.<sha7>, which the rulebook refuses as too old.
+  try-empty:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/try-empty.yml
+    with:
+      sha: ${{ github.sha }}
+
   # A night's verdict on the standing issue, through birdtable/ci's nightly-report: a red night opens it
   # (or opens it again) and comments, the next green night comments and closes it. One result: green only
   # when each call passed, red when one failed or was skipped. A pull request's run never reports.
   report:
     if: ${{ always() && github.event_name == 'schedule' }}
-    needs: [nightly, release-dry-run]
+    needs: [nightly, release-dry-run, try-empty]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
