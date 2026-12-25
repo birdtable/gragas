@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -15,6 +16,20 @@ func toolManifest(module []byte) []byte {
 		`"tool_versions":">=1.0.0 <2.0.0","targets":["source"],"provides":["entries"],"delivery":"none","extends":false,"warning":false,` +
 		`"programs":[{"id":"standin","path":"bin/blivet","version_argv":["--version"],"versions":">=1.0.0 <2.0.0"}],"wasm":"` +
 		digest.Prefixed(module) + `"}` + "\n")
+}
+
+// rowsDigest is the one digest over the plugins of sums, each at 1.0.0.
+func rowsDigest(t *testing.T, sums map[string]model.Digest) string {
+	t.Helper()
+	var shown []model.PluginApproval
+	for name, sum := range sums {
+		shown = append(shown, model.PluginApproval{Name: name, Version: "1.0.0", Digest: sum})
+	}
+	d, err := coreapi.LockRows(shown)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(d)
 }
 
 // TestAMaskedApprovalSaysNoDigest: under --json an approval the names list
@@ -39,15 +54,18 @@ func TestAMaskedApprovalSaysNoDigest(t *testing.T) {
 		{"a wrong digest given", []string{"helper", "--apply", "--digest", wrong}, "blivet\n", false},
 		{"the lock shown", []string{"--from-lock"}, "blivet\n", false},
 		{"the true digest given", []string{"helper", "--apply", "--digest", "THE"}, "blivet\n", false},
-		{"the lock applied", []string{"--from-lock", "--apply"}, "blivet\n", false},
+		{"the lock applied", []string{"--from-lock", "--apply", "--digest", "ROWS"}, "blivet\n", false},
 		{"nothing hidden", []string{"helper"}, "zorbquux\n", true},
 		{"nothing hidden, no digest given", []string{"helper", "--apply"}, "zorbquux\n", true},
 	} {
 		j := newJournal(t, nil, append([]string{"plugin", "approve", "--json"}, c.args...)...)
 		sum := seedPlugin(j, manifest, module)
 		for i, a := range j.p.Args {
-			if a == "THE" {
+			switch a {
+			case "THE":
 				j.p.Args[i] = string(sum)
+			case "ROWS":
+				j.p.Args[i] = rowsDigest(t, map[string]model.Digest{"helper": sum})
 			}
 		}
 		j.sc.out.SeedOutside(namesAt(), c.list)
@@ -82,14 +100,15 @@ func TestAMaskedLockIsApprovedWholeOrNotAtAll(t *testing.T) {
 	module := []byte("\x00asm\x01\x00\x00\x00standin")
 	plain := []byte(strings.NewReplacer(`"helper"`, `"other"`, "bin/blivet", "bin/plain").Replace(string(toolManifest(module))))
 	for list, approved := range map[string]bool{"blivet\n": false, "zorbquux\n": true} {
-		j := newJournal(t, nil, "plugin", "approve", "--from-lock", "--apply", "--json")
+		j := newJournal(t, nil)
 		bundles := map[model.PluginRef]model.PluginBundle{}
-		var sums []model.Digest
+		sums := map[string]model.Digest{}
 		for name, manifest := range map[string][]byte{"helper": toolManifest(module), "other": plain} {
 			sum := seedPlugin(j, manifest, module)
-			sums = append(sums, sum)
+			sums[name] = sum
 			bundles[model.PluginRef{Name: name, Version: "1.0.0"}] = model.PluginBundle{Locked: sum, Read: sum, Manifest: manifest, Module: module}
 		}
+		j.p.Args = []string{"plugin", "approve", "--from-lock", "--apply", "--json", "--digest", rowsDigest(t, sums)}
 		j.sc.out.SeedBundles(string(j.root), bundles)
 		j.sc.out.SeedOutside(namesAt(), list)
 		j.p.Config.NamesFile = namesAt()

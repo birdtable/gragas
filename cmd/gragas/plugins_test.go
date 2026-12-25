@@ -43,10 +43,7 @@ const spinningModule = emptyModule +
 // the clock (arch.ports.1); the deadline is the measure.
 func TestWorldsHostHoldsACallToTheProductsTimeLimit(t *testing.T) {
 	t.Parallel()
-	host, ok := testWorld(t, nil, config.Config{StateDir: t.TempDir()}).Plugins.(*hostplugin.Host)
-	if !ok {
-		t.Fatal("world's Plugins is no *plugin.Host")
-	}
+	host := hostIn(t, testWorld(t, nil, config.Config{StateDir: t.TempDir()}).Plugins)
 	t.Cleanup(func() { _ = host.Close(context.WithoutCancel(t.Context())) })
 	tr, err := host.Try(t.Context(), plugin.Tool{}, []byte(spinningModule))
 	if err != nil {
@@ -81,6 +78,21 @@ func (r *refusing) Approved(context.Context, model.Digest) (bool, error) {
 	return false, nil
 }
 
+// hostIn is the plugin host main's Plugins opens with, under what says a
+// project's one approval.
+func hostIn(t *testing.T, plugins port.Plugins) *hostplugin.Host {
+	t.Helper()
+	locked, ok := plugins.(coreapi.LockedPlugins)
+	if !ok {
+		t.Fatalf("main's Plugins is %T, want coreapi.LockedPlugins", plugins)
+	}
+	host, ok := locked.Plugins.(*hostplugin.Host)
+	if !ok {
+		t.Fatalf("main's Plugins opens with %T, want *plugin.Host", locked.Plugins)
+	}
+	return host
+}
+
 // TestMainsPluginsAreTheHostOverItsBundles: main fills
 // Plugins with host/plugin's Host over host/fs's Bundles, so a root
 // with no lock has no plugin, and an Open of one is port.ErrNotInstalled with
@@ -91,14 +103,12 @@ func TestMainsPluginsAreTheHostOverItsBundles(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	w := testWorld(t, nil, config.Config{StateDir: t.TempDir()})
-	if _, ok := w.Plugins.(*hostplugin.Host); !ok {
-		t.Fatalf("main's Plugins is %T, want *plugin.Host", w.Plugins)
-	}
+	host := hostIn(t, w.Plugins)
 	root := t.TempDir()
 	// The List and the Open below leave the root, and the state folder, held
 	// open by the tree, and a system may refuse to remove a folder that is
 	// held. The cleanup runs before the TempDir's own, which was made first.
-	t.Cleanup(func() { _ = w.Plugins.(*hostplugin.Host).Close(context.WithoutCancel(ctx)) })
+	t.Cleanup(func() { _ = host.Close(context.WithoutCancel(ctx)) })
 	ref := model.PluginRef{Name: "standin", Version: "1.0.0"}
 	if refs, err := w.Plugins.List(ctx, root); err != nil || len(refs) != 0 {
 		t.Errorf("Plugins.List of a root with no lock = %v, %v; want none, nil", refs, err)
@@ -202,10 +212,7 @@ func TestMainsPluginHostAsksTheTrustItIsGiven(t *testing.T) {
 // gives. The bundle holds no module, so none is loaded.
 func TestPluginTestReportsTheOpenersRefusal(t *testing.T) {
 	t.Parallel()
-	host, ok := testWorld(t, nil, config.Config{StateDir: t.TempDir()}).Plugins.(*hostplugin.Host)
-	if !ok {
-		t.Fatal("world's plugins port is not the plugin host")
-	}
+	host := hostIn(t, testWorld(t, nil, config.Config{StateDir: t.TempDir()}).Plugins)
 	t.Cleanup(func() { _ = host.Close(context.WithoutCancel(t.Context())) })
 	manifest := `{"contract": 3, "needs": ["cache-vars"], "kind": "tool", "name": "lint-a", "version": "2.0.0", "tool": "lint-a", "tool_versions": ">=10.13.0 <11.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false,
 "programs": [{"id": "lint-a", "path": "bin/lint-a", "version_argv": ["--version"], "versions": ">=10.13.0 <11.0.0", "cache_vars": ["XDG_CACHE_HOME"]}],

@@ -100,7 +100,7 @@ func notReady(s kit.Session, err error) int {
 	next, byPlugin := coreapi.PluginNext(err)
 	switch {
 	case byPlugin:
-		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: next})
+		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: next, Prose: coreapi.PluginProse(err)})
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):

@@ -64,6 +64,13 @@ type packageProject struct {
 
 func packageProjectOf(t *testing.T) *packageProject {
 	t.Helper()
+	return packageProjectWith(t, nil, []model.LockPlugin{})
+}
+
+// packageProjectWith is packageProjectOf over a release that ships the files
+// ships too, with rows for its lock's plugins.
+func packageProjectWith(t *testing.T, ships map[string]string, rows []model.LockPlugin) *packageProject {
+	t.Helper()
 	files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
 	w, _, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
 	w.SeedAssets(realContractSchemas(t))
@@ -72,13 +79,14 @@ func packageProjectOf(t *testing.T) *packageProject {
 	bundle := boundBundle(t, "1.0.0", "k")
 	book := releaseBook(testedAt("0.1.0"), "k")
 	book[format.RulebookFile] = bundle
+	maps.Copy(book, ships)
 	w.SeedRelease(bookFrom, "v1.0.0", book)
 	w.CommitTip(bookFrom, "README.md", "a rulebook\n")
 	sum := porttest.TreeSum(book)
 	lock, err := project.WriteLockRecord(model.LockRecord{
 		Release: "example", Version: "1.0.0", Fingerprint: sum, Package: packageIn,
 		Files: []model.LockFile{{Path: format.RulebookFile, Digest: digest.Prefixed([]byte(bundle))}},
-		Tools: []model.LockFile{}, Plugins: []model.LockPlugin{},
+		Tools: []model.LockFile{}, Plugins: rows,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -275,6 +283,72 @@ func TestEveryReaderLooksInTheOneOrder(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestAPinnedProjectsPluginsComeFromTheInstalledPackage: with no copy in the
+// cache, a pinned project's plugin is the one its installed package ships, and
+// the source is asked for nothing. The package is read once, into the cache: a
+// plugin file changed in it afterwards changes no bundle, in the same run or in
+// the next. One changed before is refused, and no copy is filled.
+//
+// Risk: the plugins of a project are looked for in another order than its rules
+// are, or a file written into node_modules runs. Planted: lockedPin without its
+// own entry leaves the first two rows with no copy to read.
+func TestAPinnedProjectsPluginsComeFromTheInstalledPackage(t *testing.T) {
+	t.Parallel()
+	const module = "plugins/zed/1.0.0/plugin.wasm"
+	other := map[string]string{module: "\x00asm\x01\x00\x00\x00another"}
+	ships, sum := shippedZed()
+	ref := model.PluginRef{Name: "zed", Version: "1.0.0"}
+	for _, c := range []struct {
+		name          string
+		before, after map[string]string // what is changed in the package, around the first read
+		refused       bool
+	}{
+		{name: "the package is the release"},
+		{name: "a plugin file changed after the first read", after: other},
+		{name: "a plugin file changed before it", before: other, refused: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			e := packageProjectWith(t, ships, zedRow(sum))
+			e.install(c.before)
+			p := e.Ports()
+			source := &sourceAsked{Medium: p.Medium, of: map[string]int{}}
+			bundles := func() *coreapi.PinnedBundles {
+				return coreapi.NewPinnedBundles(coreapi.PinnedSource{
+					Own: &porttest.Bundles{}, Ports: p, Readers: func() (port.Readers, error) { return port.Readers{Medium: source, Remote: p.Remote}, nil },
+					Cache: releasesCache, PinFile: pinFile, Lock: project.LockPath,
+				})
+			}
+			first := bundles()
+			got, err := first.Read(t.Context(), string(e.root), ref)
+			if len(source.of) != 0 {
+				t.Errorf("the source was asked %v, want nothing", source.of)
+			}
+			if c.refused {
+				if err == nil || e.filled(t) != "" {
+					t.Errorf("Read = a bundle of %d bytes, %v, with the filled copy %q; want a refusal and no copy", len(got.Module), err, e.filled(t))
+				}
+				return
+			}
+			if err != nil || string(got.Module) != ships[module] || string(got.Read) != sum {
+				t.Fatalf("Read = %s, %v; want the bundle %s the package ships", got.Read, err, sum)
+			}
+			if c.after != nil {
+				e.install(c.after)
+			}
+			for run, b := range map[string]*coreapi.PinnedBundles{"the same run": first, "the next run": bundles()} {
+				got, err := b.Read(t.Context(), string(e.root), ref)
+				if err != nil || string(got.Module) != ships[module] || string(got.Read) != sum {
+					t.Errorf("%s: Read = %s, %v; want the first bytes, %s", run, got.Read, err, sum)
+				}
+			}
+			if len(source.of) != 0 {
+				t.Errorf("the source was asked %v, want nothing", source.of)
+			}
+		})
 	}
 }
 

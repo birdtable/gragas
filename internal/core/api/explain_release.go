@@ -42,20 +42,36 @@ func releaseAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Proj
 // One that is not there, or is not the one held, is ErrNotReady.
 func heldAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (pinnedRelease, error) {
 	// The copy is read through readPinned, the one path: held to the content
-	// hash of the pin AtLock gave it, and to its digest list. The cache alone
-	// is read, nothing is fetched.
+	// hash of the pin AtLock gave it, and to its digest list. Nothing is
+	// fetched: the cache is read, and the installed package can fill it.
 	rs := ask.Releases
 	rs.Fetch = false
-	pin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash, commit: lockCommit(l, l.Records.Lock),
-		field: l.PinPath + ": content_hash", sum: l.Sum, own: ownRelease(l, l.Records.Lock)}
-	got, err := readPinned(ctx, p, rs, pin)
+	got, err := readPinned(ctx, p, rs, lockedPin(l, rs.Say))
 	if err != nil {
-		if errors.Is(err, ErrNotReady) {
-			return pinnedRelease{}, err
-		}
-		return pinnedRelease{}, fmt.Errorf("%w: the release %s of %s: %w", ErrNotReady, l.Pin.Version, l.Pin.Rulebook, err)
+		return pinnedRelease{}, copyNotReady(l, err)
 	}
 	return got, nil
+}
+
+// lockedPin is the release l holds, as a pin readPinned and heldCopy take, said
+// through say. It is the project's own release, so every reader of it looks in
+// the one order: the releases cache, then the installed package.
+func lockedPin(l project.Loaded, say func(string) string) pinned {
+	return pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash, commit: lockCommit(l, l.Records.Lock),
+		field: l.PinPath + ": content_hash", sum: l.Sum, own: ownRelease(l, l.Records.Lock), say: say}
+}
+
+// copyNotReady is err, of reading the release l holds, as ErrNotReady.
+func copyNotReady(l project.Loaded, err error) error {
+	return releaseNotReady(l.Pin.Rulebook, l.Pin.Version, err)
+}
+
+// releaseNotReady is err, of reading that release of rulebook, as ErrNotReady.
+func releaseNotReady(rulebook, version string, err error) error {
+	if err == nil || errors.Is(err, ErrNotReady) {
+		return err
+	}
+	return fmt.Errorf("%w: the release %s of %s: %w", ErrNotReady, version, rulebook, err)
 }
 
 // bundleReady is bookReady for a book read from a bundle: a release was

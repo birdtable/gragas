@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:35a7093d0fa4892305f1dca6e422860ebda26f1098ec359550abbfb58e1ea2ac`
+Listing digest: `sha256:dcfe66a448bc2e78991ac7bdae7584d56fcd8c496a2204fcc53aaab56464b1b2`
 
-Listing sum: `9c872deee23ed14f598e10a01cab48c02f473b4d23d18602a64e7c2cbcd9fa27`
+Listing sum: `c45e0d887d60bfdb99de9c596c80fff26624e1a3a41eb7bbc7e29f89f43a98d8`
 
 ## internal/port
 
-185 exported names.
+187 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -58,6 +58,7 @@ Listing sum: `9c872deee23ed14f598e10a01cab48c02f473b4d23d18602a64e7c2cbcd9fa27`
 - `ErrNotOwned` (var) **internal** - ErrNotOwned is a file outside the roots that the owned read refuses: another account owns it or can write it, or it is not a regular file this account may read whole.
 - `ErrNotOwner` (var) **internal** - ErrNotOwner is what Writer.Replace's and Lock.Take's error matches when the folder they write in by its path, the root or the state folder, is owned by another account than the one this process runs as, root included: its owner could swap a folder on that path while the write goes, and carry it out of the folder.
 - `ErrNotSelect` (var) **internal** - ErrNotSelect is what Rulebook.Select's error matches when the text it is given is anything but one SELECT (or WITH ...
+- `ErrOtherFiles` (var) **internal** - ErrOtherFiles is what Medium.Fill's error matches when the files handed to it have another fingerprint than the one asked for: nothing was placed.
 - `ErrOutside` (var) **internal** - ErrOutside is what an error matches when a path names something outside its root, by climbing, by an absolute path or through a link.
 - `ErrOwnedByOther` (var) **internal** - ErrOwnedByOther is a file an account but this one or root owns.
 - `ErrOwnedFolderAbove` (var) **internal** - ErrOwnedFolderAbove is a file below a folder on its way that another account can change, or a link on the way to one, the file there or not.
@@ -131,6 +132,7 @@ Listing sum: `9c872deee23ed14f598e10a01cab48c02f473b4d23d18602a64e7c2cbcd9fa27`
 - `Plugins.Judge` (method) **internal**: `func(m plugin.Tool) error` - Judge is what Open holds a manifest's content to past its bundle: the features it needs, the engine's judgement of it and the names a step's environment sets itself.
 - `Plugins.List` (method) **internal**: `func(ctx context.Context, root string) ([]model.PluginRef, error)` - List is the plugins installed under root, in the order of their name and then their version as bytes; none is a nil list and no error.
 - `Plugins.Open` (method) **internal**: `func(ctx context.Context, root string, ref model.PluginRef) (Plugin, error)` - Open is the plugin ref names, its manifest read and its module held to their digest, contract, features, imports and approval.
+- `Plugins.OpenFrom` (method) **internal**: `func(ctx context.Context, from Bundles, root string, ref model.PluginRef) (Plugin, error)` - OpenFrom is Open with the bundle of ref read from the bundles from, once, and held to all that Open holds one to, this machine's approval included: a release a project is about to pin brings its plugins with it, before any lock of the project names them.
 - `Plugins.Try` (method) **internal**: `func(ctx context.Context, m plugin.Tool, wasm []byte) (Trial, error)` - Try is the module wasm of a bundle under test, which no lock names, compiled and held to what a plugin's module is as Open holds it (gragas plugin test, C5), with m the manifest the caller read, or the zero value where it read none: the grants a plan's step is held to.
 - `Ports` (type) **internal**: `` struct{Tree Tree `port:"required"`; Writer Writer `port:"required"`; Lock Lock `port:"required"`; History History `port:"required"`; Remote Remote `port:"required"`; Medium Medium `port:"required"`; Sandbox Sandbox `port:"optional"`; Schema Schema `port:"required"`; Clock Clock `port:"required"`; Assets Assets `port:"required"`; Terminal Terminal `port:"required"`; Owned Owned `port:"required"`; FileNames FileNames `port:"required"`; Trust Trust `port:"required"`; Steps Steps `port:"required"`; Bundles Bundles `port:"required"`; Plugins Plugins `port:"required"`; FileJournal FileJournal `port:"required"`; Dependencies Dependencies `port:"optional"`; Store Store `port:"required"`; Seals Seals `port:"required"`} `` - Ports is every port gragas reaches the world through, filled once by cmd/gragas and handed down.
 - `Readers` (type) **internal**: `struct{Medium Medium; Remote Remote; For func(at model.ProjectRelease) Medium}` - Readers is what a release is read through: the Medium that answers it and the Remote that sums and discards the copy placed.
@@ -212,7 +214,7 @@ Listing sum: `9c872deee23ed14f598e10a01cab48c02f473b4d23d18602a64e7c2cbcd9fa27`
 
 ## internal/model
 
-1016 exported names.
+1018 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -556,6 +558,8 @@ Listing sum: `9c872deee23ed14f598e10a01cab48c02f473b4d23d18602a64e7c2cbcd9fa27`
 - `GateOldList` (const) **internal**: `GateKind = "upstream list older than the tested version"` - GateOldList is a tool's upstream list read from a version older than the newest the tested set names.
 - `GateOrphanedWaiver` (const) **internal**: `GateKind = "orphaned-waiver"` - GateOrphanedWaiver is a waiver a switch could not re-key to a rule, until a person closes it or re-keys it (S71).
 - `GateOutOfRange` (const) **internal**: `GateKind = "entry outside the adapter's tool range"` - GateOutOfRange is a bound tool whose version the tested set names outside the tool versions its plugin serves.
+- `GatePackageNotTaken` (const) **internal**: `GateKind = "package-not-taken"` - GatePackageNotTaken is an installed package, at the place the lock names, that is not the release the project has recorded, or that could not be read whole, so it was not shown to be.
+- `GatePackageNotThere` (const) **internal**: `GateKind = "package-not-there"` - GatePackageNotThere is a lock that names the place of an installed package where nothing is: a project whose packages are not installed yet.
 - `GatePin` (const) **internal**: `GateKind = "pin changed without its upgrade entry"` - GatePin is a parent or import pin that changed since the merge base with no upgrade entry (S64).
 - `GatePlacedOutOfDate` (const) **internal**: `GateKind = "placed-file-out-of-date"` - GatePlacedOutOfDate is a placed file that is as the lock holds it, where the lock's release with the project's own settings would now write another.
 - `GatePreset` (const) **internal**: `GateKind = "generated preset differs"` - GatePreset is a committed preset file that is not what the book generates: regenerating it would leave a diff (supply.provenance.4).
@@ -819,7 +823,7 @@ Listing sum: `9c872deee23ed14f598e10a01cab48c02f473b4d23d18602a64e7c2cbcd9fa27`
 - `PluginChecks` (const) **internal**: `= 24` - PluginChecks is the number of checks that `plugin test` holds a bundle to, C1 to C23 and C25; done is said only when each of them passed once.
 - `PluginFilePattern` (type) **internal**: `` struct{Field string `json:"field"`; Form string `json:"form"`} `` - PluginFilePattern is a harness's field for a rule file's patterns, and the form it takes them in, "list" or "string".
 - `PluginGrant` (type) **internal**: `` struct{ID string `json:"id"`; Where string `json:"where"`; Path string `json:"path"`; Manifest string `json:"manifest"`; ScriptAt string `json:"script_at"`; Interpreter string `json:"interpreter"`; Versions string `json:"versions"`; VersionArgv []string `json:"version_argv"`; VersionPattern string `json:"version_pattern"`; WholeLine bool `json:"whole_line"`; CacheVars []string `json:"cache_vars"`} `` - PluginGrant is one program a plugin may ask the engine to run, as `plugin approve` shows it before the yes.
-- `PluginHarness` (type) **internal**: `` struct{Folder string `json:"folder"`; Index string `json:"index"`; FilePattern *PluginFilePattern `json:"file_pattern,omitempty"`; Hook *PluginHook `json:"hook,omitempty"`} `` - PluginHarness is what a harness plugin's approval covers, which runs no program: where its files go, and the hook a person will be asked to add.
+- `PluginHarness` (type) **internal**: `` struct{Off bool `json:"off,omitempty"`; Folder string `json:"folder"`; Index string `json:"index"`; FilePattern *PluginFilePattern `json:"file_pattern,omitempty"`; Hook *PluginHook `json:"hook,omitempty"`} `` - PluginHarness is what a harness plugin's approval covers, which runs no program: where its files go, and the hook a person will be asked to add.
 - `PluginHook` (type) **internal**: `` struct{File string `json:"file"`; Event string `json:"event"`; Matcher string `json:"matcher"`; Argv []string `json:"argv"`} `` - PluginHook is a harness's before-edit hook: the settings file the line is added to, the event, the matcher ("" for none) and the words of its command.
 - `PluginOpenerCheck` (const) **internal**: `= 25` - PluginOpenerCheck is C25, the opener's own judgement of the manifest.
 - `PluginRef` (type) **internal**: `struct{Name string; Version string}` - PluginRef names one installed plugin: the folder name of its bundle and the plugin's own version (plugins/<name>/<version>/).
@@ -2453,7 +2457,10 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `49f3e63beb66fe86d77c2437374960a805cb3364f3a81bdf5fbcc70c1b251a0b` the waiver and baseline entities were used by the removed report alone; their types and schemas leave with it. Experimental.
 - step `933dbc8891259ef0e7ecb685233d8a23d8099db3d370c32676ff1906d357b65c` the bundle document leaves contract 3.0 and its types leave with it, and the checker code a changelog lists drops reviewed_by, which was written empty. Experimental.
 - step `75456ccbcddc7caeaf3c05802e3e5e6e0d31a2cb8c1f0a3d8806b8ad374e33a1` the publishers a pin names, the holds record and what status reads of it, and how a wiring line goes into its place, now together with the recorded runs and unchecked-rule counts of model. Internal and experimental.
+- step `ba0a8548573744095b1b07bf70c76c722da4eb96037cd0c739a53a8fc12c2355` model.PluginHarness gains Off: a harness's plugin that a release ships and the project is not opted in to. Internal.
+- step `94c81d9f6f00a0903eda9f87df1a9712d6eeda07bbd2621afa9324412ba48fe7` port.Plugins gains OpenFrom: a plugin opened from the bundles the caller hands it, held to the same approval as Open. Internal.
 - step `ae3790769e08a6effad5e8168aeb2b225475b22e8f63890f4613bf5b3692db8f` the lock has one form, format 3: LockRecord gains Package, the place of the installed package, and always lists Written; no reader of an older form is kept. Experimental.
 - step `8307f7402ebcf21e7c010f34f395fee055ea3d84e5ffc5fe09e087e376a755d0` port gains ErrSourceForm, a source in no form this machine fetches a release from, so an upgrade names the source to correct and not a path to make readable. Experimental.
 - step `b8926efb416ab6a9114dc4b376ee53cf04fb38b9eee328e342c91aacf92d07d9` port gains ErrSourceUnread, a source path that could not be looked at, so an upgrade does not blame the releases cache for it. Experimental.
 - step `da9d00f5f79500cca315173ef17017f253236c8f9ba7631670bdb7ec9d647a34` a release may be filled from the package a project installed: Medium gains Filled and Fill, copies named by their hash alone, Placed says that a copy was filled and not fetched, Readers.For answers the medium for one ProjectRelease, and model gains ProjectRelease, a release a project is held to with the fingerprint and the package's place it recorded. All internal.
+- step `d9043cb1d4ea09f2a65ae471fff3b3ad3249e0b8c0fdfed6ed5bc48c4a8feb75` check says why an installed package is not taken: model gains GatePackageNotTaken, a package that is not the release the lock records, and GatePackageNotThere, a place the lock names where nothing is, and port gains ErrOtherFiles, what Medium.Fill answers for files of another fingerprint. All internal.
