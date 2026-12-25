@@ -105,6 +105,22 @@ func TestPluginApproveFromLockCoversTheLockAndWritesOnlyWithApply(t *testing.T) 
 	}
 }
 
+// TestPluginApproveOfAReleaseThatIsNotHereRecordsNothing: --from, --version and
+// --content-hash name a release, which is read from the releases cache and never
+// fetched, so one that is not there ends not ready with what to type, held by a
+// golden. Risk: an approval that goes to the network, or one of a release nobody
+// was shown.
+func TestPluginApproveOfAReleaseThatIsNotHereRecordsNothing(t *testing.T) {
+	t.Parallel()
+	dir, env, _ := onePlugin(t)
+	r, tr := approvalRun(t, dir, env, "plugin", "approve", "--from", "https://example.test/demo.git", "--version", "1.0.0",
+		"--content-hash", "t2:"+strings.Repeat("0", 64))
+	if r.code != 4 {
+		t.Fatalf("exit %d, want 4\n%s", r.code, tr)
+	}
+	uitest.Golden(t, "plugin-approve-from-a-release-not-here", tr)
+}
+
 // TestPluginApproveOfOneVersionLeavesTheNextUnapproved: a new version of an
 // approved plugin is unapproved until it is approved itself, a bare name that
 // two versions hold is refused with the versions named, and a bundle changed

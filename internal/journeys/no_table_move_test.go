@@ -41,14 +41,13 @@ func TestAProjectOnAReleaseWithNoRulebookIsMovedByTheStepsItIsTold(t *testing.T)
 // TestAProjectWithAHarnessIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold:
 // the same move with a harness plugin's files for agents in the project, which
 // takes all four steps: opt the harness out, take the lock out, init on the
-// newer release, then add and approve the plugin again and opt it back in. The
-// approval is of the bytes, so the second one finds its digest approved.
+// newer release and opt it back in. Both releases ship the harness, and the
+// approval is of the bytes, so no plugin is added or approved again.
 // Risk: a project left with files for agents no lock lists, which init then
 // will not write over.
 func TestAProjectWithAHarnessIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold(t *testing.T) {
 	t.Parallel()
-	env, source, first, dir := onBuiltRelease(t, takesFromNone)
-	folder := harnessAdded(t, dir, env)
+	env, source, first, dir := onBuiltRelease(t, takesFromNone, harnessAdded)
 	asPlanned(t, dir, env, "init --agents", "init", "--agents", moveHarness)
 	index := filepath.Join(dir, ".helper", "RULES.md")
 	if _, err := os.Stat(index); err != nil {
@@ -65,12 +64,6 @@ func TestAProjectWithAHarnessIsMovedOffAReleaseWithNoRulebookByTheStepsItIsTold(
 	}
 	takeOutTheLock(t, dir)
 	asPlanned(t, dir, env, "init of the newer release", "init", "--version", next.version, "--parts", "base")
-	// each line's plan is read first; approve's, with no --apply, is all it needs
-	if plan := run(t, dir, env, "plugin", "add", folder); plan.code != 0 && plan.code != 6 {
-		t.Fatalf("plugin add again, its plan: exit %d\n%s%s", plan.code, plan.stdout, plan.stderr)
-	}
-	ends(t, "plugin add again", run(t, dir, env, "plugin", "add", folder, "--apply"), 0)
-	ends(t, "plugin approve again", run(t, dir, env, "plugin", "approve", moveHarness+"@"+moveHarnessVersion), 0, "already approved")
 	asPlanned(t, dir, env, "init --agents again", "init", "--agents", moveHarness)
 
 	onRelease(t, dir, next)
@@ -214,24 +207,23 @@ func ontoNoTable(t *testing.T, source builtSource, first builtRelease, dir strin
 	commitAll(t, dir, source.env)
 }
 
-// harnessAdded adds the harness plugin to the project in dir and approves it,
-// and answers the folder it was added from. It has no hook, so it asks for no
-// line in a settings file. A harness runs no program: its module is empty.
-func harnessAdded(t *testing.T, dir string, env map[string]string) string {
+// harnessAdded adds the harness plugin to the source's rulebook and approves it,
+// so each release of the source ships it. It has no hook, so it asks for no line
+// in a settings file. A harness runs no program: its module is empty.
+func harnessAdded(t *testing.T, s builtSource) {
 	t.Helper()
-	folder := filepath.Join("vendor", moveHarness, moveHarnessVersion)
+	folder := filepath.Join("author", moveHarness, moveHarnessVersion)
 	manifest := `{"contract":3,"harness":{"folder":".helper","index":"RULES.md"},"kind":"harness","name":"` + moveHarness +
 		`","needs":[],"version":"` + moveHarnessVersion + `","wasm":"` + sha256Of([]byte(pluginWasm)) + `"}` + "\n"
-	put(t, filepath.Join(dir, folder), map[string]string{"plugin.json": manifest, "plugin.wasm": pluginWasm})
-	ends(t, "plugin add", run(t, dir, env, "plugin", "add", folder, "--apply"), 0, "done")
+	put(t, filepath.Join(s.book, folder), map[string]string{"plugin.json": manifest, "plugin.wasm": pluginWasm})
+	ends(t, "plugin add", run(t, s.book, s.env, "plugin", "add", filepath.ToSlash(folder), "--apply"), 0, "done")
 	ref := moveHarness + "@" + moveHarnessVersion
-	shown := run(t, dir, env, "plugin", "approve", ref)
+	shown := run(t, s.book, s.env, "plugin", "approve", ref)
 	digest := recordDigest.FindString(shown.stdout + shown.stderr)
 	if digest == "" {
 		t.Fatalf("plugin approve shows no digest\n%s%s", shown.stdout, shown.stderr)
 	}
-	ends(t, "plugin approve", run(t, dir, env, "plugin", "approve", ref, "--digest", digest, "--apply"), 0, "done")
-	return folder
+	ends(t, "plugin approve", run(t, s.book, s.env, "plugin", "approve", ref, "--digest", digest, "--apply"), 0, "done")
 }
 
 // takeOutTheLock is the step that deletes the lock and leaves the pin.
