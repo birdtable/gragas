@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // answered is a stand-in whose build answers one of each thing an answer holds.
@@ -33,7 +34,8 @@ func (answered) Build(context.Context, plugin.BuildRequest) (plugin.BuildRespons
 // package or a line, the plan says nothing of it, and the rule never runs.
 func TestNothingOfABuildsAnswerIsDroppedInSilence(t *testing.T) {
 	t.Parallel()
-	o := ownSettings{plugins: noPlugins{}, say: asIs}
+	w := porttest.NewWorld(t)
+	o := ownSettings{tree: w.Ports().Tree, root: w.Seed("/proj", nil), plugins: noPlugins{}, say: asIs}
 	var to toPlace
 	if err := o.buildTool(t.Context(), answered{}, projectBooked{book: model.Book{}}, &to); err != nil {
 		t.Fatal(err)
