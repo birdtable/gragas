@@ -112,7 +112,7 @@ func toCanon(v any) (canon.Value, error) {
 	return nil, fmt.Errorf("a value with no JSON form (%T)", v)
 }
 
-const request = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"entries"}`
+const request = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":4,"features":[],"op":"entries"}`
 
 func good() plugintest.Bundle {
 	return plugintest.Bundle{Name: "lint-a", Version: "2.0.0", Manifest: manifest(), Wasm: wasm(), HasWasm: true,
@@ -172,7 +172,7 @@ func TestEachPlantedBundleFailsItsCheckAndNoOther(t *testing.T) {
 		{"a grant id given twice", 4, with(func(b *plugintest.Bundle) {
 			b.Manifest = manifest("wasm: ", "  - id: lint-a\n    path: bin/other\n    version_argv: [-v]\n    versions: \">=1.0.0\"\nwasm: ")
 		}), `"lint-a" is given twice`},
-		{"a request that is not an envelope", 6, with(func(b *plugintest.Bundle) { b.Cases[0].Request = []byte(`{"contract":3}`) }), "1-entries"},
+		{"a request that is not an envelope", 6, with(func(b *plugintest.Bundle) { b.Cases[0].Request = []byte(`{"contract":4}`) }), "1-entries"},
 		{"a request with a body that is not the operation's", 6, with(func(b *plugintest.Bundle) {
 			b.Cases[0].Request = []byte(strings.Replace(request, `"target":"source",`, "", 1))
 		}), "target"},
