@@ -28,7 +28,7 @@ func statusLeft(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	if err != nil {
 		return none, nil, fmt.Errorf("open the project to read: %w", err)
 	}
-	units, _, nested, err := projectUnits(ctx, p, repo, l, ask)
+	units, _, nested, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
 	if err != nil {
 		// status answered over such a package before it counted, and still does
 		return none, []string{"the rules nothing checks were not counted: " + err.Error()}, nil

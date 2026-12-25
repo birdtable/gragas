@@ -98,7 +98,7 @@ func bookReady(rep BookReport, l project.Loaded) error {
 	if lacking := tagsLacking(rep.Book, l.Pin.Tags); len(lacking) > 0 {
 		return fmt.Errorf("%w: %s declares the tag %s, which the rulebook does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
 	}
-	if rule, why := globsUnread(rep.Book, l.Pin.Parts()); why != nil {
+	if rule, why := globsUnread(rep.Book, project.DeclaredScope(rep.Book, l.Pin.Tags).Parts); why != nil {
 		return fmt.Errorf("%w: rule %s gives a path gragas cannot read: %w; fix it in the rulebook", ErrNotReady, rule, why)
 	}
 	return nil

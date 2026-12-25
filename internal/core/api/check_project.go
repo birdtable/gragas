@@ -86,7 +86,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return model.ProjectCheck{}, nil, fmt.Errorf("open the project to read: %w", err)
 	}
 	date := dateOf(ask.Today)
-	units, walked, nested, err := projectUnits(ctx, p, repo, l, ask)
+	units, walked, nested, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(rep.Book.Vocabulary))
 	if err != nil {
 		return model.ProjectCheck{}, nil, projectNotReady(err)
 	}

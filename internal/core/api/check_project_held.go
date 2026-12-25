@@ -97,7 +97,7 @@ func heldIn(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk,
 	if err != nil {
 		return nil, fmt.Errorf("open the project to read: %w", err)
 	}
-	units, _, _, err := projectUnits(ctx, p, repo, l, ask)
+	units, _, _, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
 	if err != nil {
 		return nil, projectNotReady(err)
 	}
