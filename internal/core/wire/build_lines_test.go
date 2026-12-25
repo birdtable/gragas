@@ -18,7 +18,7 @@ func TestDecodeBuildHoldsTheFormAndTheFolderOfALine(t *testing.T) {
 		{"../up", "string", "/ok/lines/0/folder"},
 		{"/abs", "string", "/ok/lines/0/folder"},
 	} {
-		data := `{"ok":{"files":[],"requires":[],"lines":[{"folder":"` + c.folder + `","file":"a.cfg","at":"","form":"` + c.form + `","target":"a"}],"not_done":[]}}`
+		data := `{"ok":{"files":[{"path":"a","text":"x\n","role":"built","folder":""}],"requires":[],"lines":[{"folder":"` + c.folder + `","file":"a.cfg","at":"","form":"` + c.form + `","target":"a"}],"not_done":[]}}`
 		_, err := codec(t).DecodeBuild([]byte(data), "")
 		var refused *plugin.AnswerError
 		switch {

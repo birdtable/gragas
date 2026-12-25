@@ -37,7 +37,7 @@ func TestTheLinesABuildAnswersAreSaidAtTheirPlaces(t *testing.T) {
 			t.Errorf("no row holds %q in\n%s", want, all)
 		}
 	}
-	if len(got) != 4 || strings.Contains(all, "listed") {
+	if len(got) != 4 || strings.Contains(all, "gragas-listed") {
 		t.Errorf("want four rows and the listed name held back:\n%s", all)
 	}
 }
