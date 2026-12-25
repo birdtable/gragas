@@ -102,16 +102,21 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		return &apply.NotReadyError{Hint: way.hint, Advice: way.advice,
 			Reason: "the plugin of " + o.say(m.Tool) + " builds nothing, so the file placed for it cannot be written"}
 	}
+	// the plugin is given the bytes held to the list, read once
+	inputs := []plugin.File{}
 	for _, name := range m.Build.Inputs {
-		if _, err := listedFile(o.tree, in.release, path.Join(presetsDir, m.Tool, name), "the file placed for "+m.Tool+" cannot be built"); err != nil {
+		data, err := listedFile(o.tree, in.release, path.Join(presetsDir, m.Tool, name), "the file placed for "+m.Tool+" cannot be built")
+		if err != nil {
 			return failed(err)
 		}
+		text := string(data)
+		inputs = append(inputs, plugin.File{Path: name, Data: plugin.Bytes{Text: &text}})
 	}
 	entries, err := completedEntries(ctx, o.plugins, o.at, in.book, in.pinned, m.Tool)
 	if err != nil {
 		return failed(err)
 	}
-	req, err := buildRequest(port.Ports{Tree: o.tree}, in.release.Root, m.Tool, m, entries)
+	req, err := buildRequest(m.Tool, m, inputs, entries)
 	if err != nil {
 		return failed(err)
 	}

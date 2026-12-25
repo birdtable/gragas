@@ -69,7 +69,14 @@ func buildEntries(tool string, filed []link.Filed) ([]plugin.BuildEntry, error) 
 // names, with no line of a project's and nothing a project decided. asked is the
 // package's entries, in the request's order.
 func releaseBuild(p port.Ports, root model.Root, book model.Book, tool string, m plugin.Tool, entries []link.Entry) (plugin.BuildRequest, []link.Entry, error) {
-	req, err := buildRequest(p, root, tool, m, entries)
+	var inputs []plugin.File
+	var err error
+	if m.Build != nil {
+		if inputs, err = presetInputs(p, root, tool, m.Build.Inputs); err != nil {
+			return plugin.BuildRequest{}, nil, err
+		}
+	}
+	req, err := buildRequest(tool, m, inputs, entries)
 	if err != nil {
 		return plugin.BuildRequest{}, nil, err
 	}
@@ -92,9 +99,9 @@ func releaseBuild(p port.Ports, root model.Root, book model.Book, tool string, m
 
 // buildRequest is what every build of tool is handed, a release's and a
 // project's, at the lowest version the plugin serves: all but the packages and
-// the project's own files. root is where the rulebook's presets lie. An entry
-// the plugin can't be given ends it.
-func buildRequest(p port.Ports, root model.Root, tool string, m plugin.Tool, entries []link.Entry) (plugin.BuildRequest, error) {
+// the project's own files. inputs are the files of the rulebook's presets the
+// manifest names. An entry the plugin can't be given ends it.
+func buildRequest(tool string, m plugin.Tool, inputs []plugin.File, entries []link.Entry) (plugin.BuildRequest, error) {
 	var none plugin.BuildRequest
 	if m.Build == nil {
 		return none, fmt.Errorf("%s: the manifest names no build", tool)
@@ -102,10 +109,6 @@ func buildRequest(p port.Ports, root model.Root, tool string, m plugin.Tool, ent
 	vr, err := model.ParseRange(m.ToolVersions)
 	if err != nil || vr.Lower.Version == "" {
 		return none, fmt.Errorf("%s: the manifest's tool_versions %q names no lowest version to build for", tool, m.ToolVersions)
-	}
-	inputs, err := presetInputs(p, root, tool, m.Build.Inputs)
-	if err != nil {
-		return none, err
 	}
 	for _, e := range entries {
 		if err := unfilled(tool, e); err != nil {

@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -88,9 +89,12 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		}
 	}
 	pin := out.l.Pin
-	if out.files, err = placesOf(p.Tree, got, pin.Parts(), placedProject{root: out.l.Root, folder: out.l.Folder}); err != nil {
-		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
+	unfit := func(err error) error {
+		return &model.PresetStop{Word: model.Refused, Why: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
 			Next: "ask the maintainer of " + pin.Rulebook + " to mend release " + pin.Version, Advice: true, Cause: err}
+	}
+	if out.files, err = placesOf(p.Tree, got, pin.Parts(), placedProject{root: out.l.Root, folder: out.l.Folder}); err != nil {
+		return projectPlaces{}, unfit(err)
 	}
 	if len(out.files.files) == 0 && !held && named == nil {
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
@@ -101,6 +105,10 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		return projectPlaces{}, err
 	}
 	if out.files, err = own.built(ctx, out.files, in); err != nil {
+		// a release file changed since its list was held, whichever read finds it
+		if _, changed := errors.AsType[*release.Refused](err); changed {
+			err = unfit(err)
+		}
 		return projectPlaces{}, err
 	}
 	return out, nil

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -47,5 +49,68 @@ func TestNothingOfABuildsAnswerIsDroppedInSilence(t *testing.T) {
 		if !slices.ContainsFunc(to.notes, func(n string) bool { return strings.Contains(n, want) }) {
 			t.Errorf("no note names %s: %q", want, to.notes)
 		}
+	}
+}
+
+// changes is a tree whose file at at holds other bytes from its second read on.
+type changes struct {
+	port.Tree
+	at    string
+	reads *int
+}
+
+func (c changes) Read(root model.Root, p string) ([]byte, error) {
+	return c.then(p)(c.Tree.Read(root, p))
+}
+
+func (c changes) ReadWithin(root model.Root, p string, limit int64, names port.Names) ([]byte, error) {
+	return c.then(p)(c.Tree.ReadWithin(root, p, limit, names))
+}
+
+func (c changes) then(p string) func([]byte, error) ([]byte, error) {
+	return func(data []byte, err error) ([]byte, error) {
+		if p != c.at || err != nil {
+			return data, err
+		}
+		if *c.reads++; *c.reads > 1 {
+			data = append(data, "changed\n"...)
+		}
+		return data, nil
+	}
+}
+
+// handed is a stand-in that keeps the inputs its build was given.
+type handed struct {
+	answered
+	got *[]plugin.File
+}
+
+func (h handed) Manifest() plugin.Tool {
+	m := h.answered.Manifest()
+	m.Build.Inputs = []string{"in.json"}
+	return m
+}
+
+func (h handed) Build(ctx context.Context, req plugin.BuildRequest) (plugin.BuildResponse, error) {
+	*h.got = req.Inputs
+	return h.answered.Build(ctx, req)
+}
+
+// TestABuildIsHandedTheBytesThatWereChecked. Risk: a release file changes after
+// it was held to the release's list, and the plugin is given what no list holds.
+func TestABuildIsHandedTheBytesThatWereChecked(t *testing.T) {
+	t.Parallel()
+	const at, listed = presetsDir + "/standin/in.json", "{}\n"
+	w := porttest.NewWorld(t)
+	held := release.Fetched{Root: w.Seed("/release", map[string]string{at: listed}),
+		List: release.List{Files: []release.Entry{{Path: at, Digest: digest.Hex([]byte(listed))}}}}
+	o := ownSettings{tree: changes{w.Ports().Tree, at, new(int)}, root: w.Seed("/proj", nil), plugins: noPlugins{}, say: asIs}
+	var got []plugin.File
+	var to toPlace
+	if err := o.buildTool(t.Context(), handed{got: &got}, projectBooked{release: held}, &to); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Data.Text == nil || *got[0].Data.Text != listed {
+		t.Errorf("the plugin was given %+v, want the listed bytes alone", got)
 	}
 }
