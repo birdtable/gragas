@@ -119,8 +119,18 @@ func (b *bound) Run(ctx context.Context, round, step int, s plugin.Step) (plugin
 	case s.Read != nil:
 		return b.read(s.Read.Glob, s.Read.Names != nil && *s.Read.Names)
 	}
+	// TRIAL (never lands): the run is timed.
+	if TrialRan != nil {
+		began := time.Now()
+		defer func() {
+			TrialRan(b.scope.Manifest.Name+" round "+strconv.Itoa(round)+" step "+strconv.Itoa(step), time.Since(began))
+		}()
+	}
 	return b.run(ctx, round, step, *s.Run)
 }
+
+// TrialRan, when set, is told as each tool run ends.
+var TrialRan func(name string, took time.Duration)
 
 // program is the grant id's program, found the first time a step of the read
 // names it and kept for the rest: a grant the manifest does not have matches

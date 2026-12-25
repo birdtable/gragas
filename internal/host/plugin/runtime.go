@@ -111,7 +111,7 @@ const (
 // grow reaches the allocator, which refuses one past MemoryLimit before it
 // allocates and records it, so the call ends on memory.
 func RuntimeConfig() wazero.RuntimeConfig {
-	return wazero.NewRuntimeConfigInterpreter().
+	return wazero.NewRuntimeConfigCompiler().
 		WithCoreFeatures(api.CoreFeaturesV2 &^ api.CoreFeatureReferenceTypes).
 		WithMemoryLimitPages(wasm32Pages).
 		WithCloseOnContextDone(true)
