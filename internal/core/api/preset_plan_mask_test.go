@@ -59,9 +59,9 @@ func bookPresets(t *testing.T, w *porttest.World, root model.Root, list string) 
 // a note escaped and then masked, and the last line with no mask.
 func TestAPresetsPlanHidesAListedName(t *testing.T) {
 	t.Parallel()
-	plansUnder(t, presetUnder(""), "lint a", map[string][]string{"Preset files": {"presets/<name>/standin.conf: new"}, "Notes": {`<name> says: left out\u202e` + madeUpName}})
+	plansUnder(t, presetUnder(""), "lint a", map[string][]string{"Preset files": {"presets/<name>/standin.conf: new"}, "Notes": {`<name> does not do go.errors.1: left out\u202e` + madeUpName}})
 	plansUnder(t, presetUnder("mine\n"), "lint a", map[string][]string{"Preset files": {"presets/<name>/standin.conf: differs"}})
-	plansUnder(t, presetUnder(""), madeUpName, map[string][]string{"Notes": {"lint-a says: <name>"}})
+	plansUnder(t, presetUnder(""), madeUpName, map[string][]string{"Notes": {"lint-a does not do go.errors.1: <name>"}})
 	unserved := func(t *testing.T, list string) *coreapi.Change {
 		t.Helper()
 		w, root, p := presetPluginWorld(t, true)
@@ -125,6 +125,11 @@ func TestPresetInAProjectHidesAListedName(t *testing.T) {
 		t.Helper()
 		u := underList(movedPlaces(t, map[string]string{"1.3.0": placedText, "1.4.0": placedText}, placedText, placedText, ownText), list)
 		w, _, ask := u.world(t)
+		joins(w, rootOf(t, w)).OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
+			out := builtConf(releaseAndOwn(in))
+			out.NotDone = []plugin.NotDone{{Rule: "go.r1", What: "turn-on", Why: "mine is weaker\x1b[2J"}}
+			return out, nil
+		}
 		p := w.Ports()
 		want := release.Want{Source: upFrom, Version: u.pin, ContentHash: porttest.TreeSum(u.release(t, u.pin))}
 		if _, err := release.Fetch(t.Context(), port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, releasesCache, want, nil); err != nil {
@@ -140,11 +145,11 @@ func TestPresetInAProjectHidesAListedName(t *testing.T) {
 	const title = "files the release places"
 	plansUnder(t, of, "standin", map[string][]string{title: {
 		".gragas/presets/<name>/<name>: replaced by the release's, for <name>, with .gragas/presets/<name>/project.json merged in",
-		`.gragas/presets/<name>/project.json: <name> says: mine is weaker\x1b[2J`,
+		`<name> can't do turn-on of go.r1: mine is weaker\x1b[2J`,
 	}})
 	plansUnder(t, of, "weaker 2 j", map[string][]string{title: {
 		".gragas/presets/standin/standin.conf: replaced by the release's, for standin, with .gragas/presets/standin/project.json merged in",
-		".gragas/presets/standin/project.json: standin says: mine is <name>",
+		"standin can't do turn-on of go.r1: mine is <name>",
 	}})
 }
 

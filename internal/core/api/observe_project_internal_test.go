@@ -274,7 +274,7 @@ func TestAWaivedRulesOptionsAreNotAsked(t *testing.T) {
 // Risk: a tool that extends is never judged, or is said to be held unread.
 func TestATscShapedToolIsHeldAgainstItsManifestsPreset(t *testing.T) {
 	t.Parallel()
-	manifest := plugin.Tool{Tool: "tsc", Extends: true, Preset: &plugin.ManifestPreset{Path: "tsconfig.json"},
+	manifest := plugin.Tool{Tool: "tsc", Extends: true, Build: &plugin.ManifestBuild{Names: []string{"tsconfig.json"}},
 		Config: &plugin.ToolConfig{Files: []string{"tsconfig.json"}}}
 	bound := boundIn(model.Book{Rules: []model.Rule{{ID: "ts.a.1", Status: model.Active,
 		Bindings: []model.Binding{{Tool: "tsc", Target: model.TargetType("source"), Key: "strict", Severity: "error"}}}}},

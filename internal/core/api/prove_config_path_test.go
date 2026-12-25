@@ -24,13 +24,13 @@ func (m factsOnly) Manifest() plugin.Tool { return m.facts }
 func TestProveTellsAToolOfSeveralPresetFilesNoConfigPath(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		more []plugin.PresetExtra
+		more []string
 		want string
 	}{
 		"one file":      {want: "standin.conf"},
-		"several files": {more: []plugin.PresetExtra{{Path: "more.conf"}}},
+		"several files": {more: []string{"more.conf"}},
 	} {
-		served := factsOnly{facts: plugin.Tool{Preset: &plugin.ManifestPreset{Path: "standin.conf", More: c.more}}}
+		served := factsOnly{facts: plugin.Tool{Build: &plugin.ManifestBuild{Names: append([]string{"standin.conf"}, c.more...)}}}
 		book := model.Book{Rules: []model.Rule{{ID: "go.errors.1", Bindings: []model.Binding{{Tool: "lint-a"}}}}}
 		gen := link.Generated{Files: []link.PresetFile{{Tool: "lint-a", File: model.File{Path: "standin.conf"}}}}
 		got, _ := proveTools(book, map[string]port.Plugin{"lint-a": served}, gen, map[string][]string{"lint-a": {"1.0.0"}})

@@ -32,8 +32,8 @@ func TestCheckMasksAHashedNameInARulebooksRefusals(t *testing.T) {
 		"a refusal": func() (plugin.BuildResponse, error) {
 			return plugin.BuildResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "no row:\n" + name, Path: "/packages/0/entries/0/value"}
 		},
-		"a file it was not to answer": func() (plugin.BuildResponse, error) {
-			return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "x\n" + name, Role: plugin.RoleBuilt}}}, nil
+		"an answer that does not read": func() (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{}, &plugin.AnswerError{Path: "/files/0", Why: "no member:\n" + name}
 		},
 	} {
 		t.Run(what, func(t *testing.T) {
