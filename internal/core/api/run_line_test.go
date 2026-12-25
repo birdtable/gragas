@@ -89,6 +89,14 @@ func TestInitFillsTheRunLineFromTheRelease(t *testing.T) {
 	}
 }
 
+// pinnedToStd is u with its pin on part:std, the part of the stand-in book's
+// rules: a tool is in use only where a rule of the pin's parts holds it.
+func pinnedToStd(t *testing.T, u upProject) upProject {
+	sum := porttest.TreeSum(u.release(t, "1.0.0"))
+	u.files = map[string]string{pinFile: strings.Replace(upPin("1.0.0", sum), "part:base", "part:std", 1)}
+	return u
+}
+
 // TestUpgradePlansTheFilledRunLine: the plan of an upgrade says the line of the
 // release it moves to, each release with a table of its own. Planted failure:
 // the line of the old release, or none.
@@ -102,7 +110,7 @@ func TestUpgradePlansTheFilledRunLine(t *testing.T) {
 			files["checkers.jsonl"] = table
 		}
 	}}
-	_, plan, refused, err := upgraded(t, u)
+	_, plan, refused, err := upgraded(t, pinnedToStd(t, u))
 	if refused != nil || err != nil {
 		t.Fatalf("%+v, %v", refused, err)
 	}
@@ -137,7 +145,7 @@ func TestUpgradeSaysNoRunLineForTwoVersions(t *testing.T) {
 		presets := "presets/" + tabledTool + "/"
 		files[presets+tabledTool+".conf"], files[presets+"other.conf"], files["checkers.jsonl"] = placedText, placedText, ""
 	}}
-	_, plan, refused, err := upgraded(t, u)
+	_, plan, refused, err := upgraded(t, pinnedToStd(t, u))
 	if refused != nil || err != nil {
 		t.Fatalf("%+v, %v", refused, err)
 	}
