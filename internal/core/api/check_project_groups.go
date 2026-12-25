@@ -123,7 +123,7 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 	sideBySide(len(in.Sources), func(i int) {
 		turn.Lock()
 		defer turn.Unlock()
-		of[i] = checkSource(ctx, tree, l, in, in.Sources[i], units, sc)
+		of[i] = readSource(ctx, tree, l, in, in.Sources[i], units, sc)
 	})
 	for i, src := range in.Sources {
 		rows = append(rows, of[i].rows...)
@@ -159,7 +159,8 @@ type sourceRead struct {
 	got    []audit.Result
 }
 
-func checkSource(ctx context.Context, tree port.Tree, l project.Loaded, in audit.Input, src audit.Source, units []unit, sc scoped) sourceRead {
+// readSource judges one source's configs, each group of them in turn.
+func readSource(ctx context.Context, tree port.Tree, l project.Loaded, in audit.Input, src audit.Source, units []unit, sc scoped) sourceRead {
 	read, one := sc.read.forSource(src, tree, in)
 	groups, rows := configGroups(read, l, src, units, sc)
 	sc.read.configs(src, groups)
