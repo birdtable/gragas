@@ -146,10 +146,12 @@ jobs:
   # main's head tried in empty projects (try-empty.yml says what that asks), so a red is seen the night before
   # a tag. It stands beside the dry run and not in its install leg: go-release gives that job 15 minutes, and a
   # dry run's binary names itself v0.0.0-dry.<sha7>, which the rulebook refuses as too old.
+  # The call says './' and not '$/', which zizmor asks for and GitHub documents, because the pinned actionlint
+  # refuses '$/'. Both name the file of the caller's own commit.
   try-empty:
     permissions:
       contents: read
-    uses: ./.github/workflows/try-empty.yml
+    uses: ./.github/workflows/try-empty.yml # zizmor: ignore[self-repository]
     with:
       sha: ${{ github.sha }}
 
