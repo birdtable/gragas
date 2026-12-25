@@ -632,6 +632,8 @@ tasks:
   # secrets-full scans is the same on every system, so Linux alone runs that part, and push-checks' secrets proves the scan works
   # on the other systems. The budget line of the tier (hatch budget --tier release) wraps none of the parts, since it judges the sum
   # of the rows of a system as one tier, which hatch does not yet; a person's `task release` still runs under it.
+  # warm compiles the tree's tests with -race, which only this part runs over the tree: a part that runs none would pay that
+  # compile for nothing under warm's budget line, and cmd/gragas's part compiles its two packages in their own test run.
   release-tests-part:
     desc: "A part of the release tier: warm, then the tests (test-uncached but cmd/gragas and internal/core/api, gate-tests, pty); the night's ci-release-tests runs it"
     cmds:
@@ -649,12 +651,10 @@ tasks:
       - task: pty
 
   release-gragas-part:
-    desc: "A part of the release tier: warm, then test-uncached's cmd/gragas, and after it internal/core/api; the night's ci-release-gragas runs it"
+    desc: "A part of the release tier: test-uncached's cmd/gragas, and after it internal/core/api; the night's ci-release-gragas runs it"
     cmds:
       - task: gate-build
         timeout: 5m
-      - task: warm
-        timeout: 17m
       - task: test-uncached-gragas
 
   release-secrets-part:
@@ -667,16 +667,14 @@ tasks:
       - task: secrets-full
 
   release-heavy-part:
-    desc: "A part of the release tier: warm, then test-heavy; the night's ci-release-heavy runs it"
+    desc: "A part of the release tier: test-heavy; the night's ci-release-heavy runs it"
     cmds:
       - task: gate-build
         timeout: 5m
-      - task: warm
-        timeout: 17m
       - task: test-heavy
 
   release-checks-part:
-    desc: "A part of the release tier: the guard, warm, the checks (push-checks, full-checks, names) and the self-check; the night's ci-release-checks runs it"
+    desc: "A part of the release tier: the guard, the checks (push-checks, full-checks, names) and the self-check; the night's ci-release-checks runs it"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -684,8 +682,6 @@ tasks:
         timeout: 1m
       - task: release-guard
         timeout: 2m
-      - task: warm
-        timeout: 17m
       # A red step before self-check leaves it unrun, so a failed run runs it here (red again if self-check was the red one).
       - defer: '{{if .EXIT_CODE}}{{.GATE}} self-check{{end}}'
         timeout: 10m
