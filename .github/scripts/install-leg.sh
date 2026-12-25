@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # One leg of the install run, on the runner it runs on: gragas installed from a release archive,
 # never from a go build of the tree, from a new, empty home; the golangci-lint plugin added by path,
-# approved once by digest on the command line; a one-rule rulebook released and tagged by it; and
-# `gragas check` over a fresh project pinned to that release ending green, then ending on a finding
-# with govet switched off.
+# approved by digest on the command line; a one-rule rulebook released and tagged by it; the plugin as
+# that release ships it approved by the digest of a fresh project's lock; and `gragas check` over that
+# project, pinned to the release, ending green, then ending on a finding with govet switched off.
 # release.yml and install-run.yml run it as birdtable/ci go-release's install-command on Linux and
 # macOS, over the archives go-release's build made.
 #
@@ -17,7 +17,8 @@
 #            install-digest reads it
 #   RUNNER_OS, RUNNER_ARCH, RUNNER_TEMP, GITHUB_STEP_SUMMARY: the runner's
 # Out: the leg's record in the step summary, written once the archive is installed, however the leg
-# ends after it, and the approved digest in DIGEST_FILE, once the plugin is approved.
+# ends after it, and the bundle's approved digest, the one tools.yaml pins, in DIGEST_FILE, once the
+# plugin is approved.
 set -euo pipefail
 # gragas refuses a source, a release or a tool below a folder its group or others can write, and a
 # runner's own umask may leave one so.
@@ -226,7 +227,7 @@ gragas plugin add "$bundle" || c=$?
 [ "$c" -eq 6 ] || fail "the dry run of plugin add ended $c, not 6"
 gragas plugin add "$bundle" --apply
 
-# Nothing is approved before the one approval below: a leg where the plugin, or any other, reads as
+# Nothing is approved before the approval below: a leg where the plugin, or any other, reads as
 # approved now does not count.
 gragas plugin list
 list=$(gragas plugin list --json)
@@ -254,8 +255,9 @@ approved=$(gragas plugin list --json | jq '[.rows[] | select(.name == "golangci-
 [ "$approved" -eq 1 ] || fail "golangci-lint is not approved after the approval"
 
 # The release, its tag, a bare repository holding the tag, and the project pinned to it. The
-# project's plugin is the one the release ships, so none is added to it, and the one approval above
-# is by digest, so it holds there too.
+# project's plugin is the one the release ships, so none is added to it. A release ships a plugin's
+# manifest and module alone, and an approval is of the digest over every file of a bundle, so the one
+# above does not hold for the project: its lock is approved by a digest of its own below.
 git add -A
 git commit -q -m 'the book'
 mkdir "$work/releases"
@@ -270,6 +272,19 @@ git clone -q --bare "$book" "$work/book.git"
 git -C "$work/book.git" fetch -q "$book" refs/tags/v1.0.0:refs/tags/v1.0.0
 cd "$project"
 gragas init --kind project --rulebook example --from "$work/book.git" --version 1.0.0 --parts go --apply
+# The two files the release ships are the bundle's own, byte for byte, before the project's lock is
+# approved with the digest gragas prints for it: no other bytes are approved than the pinned ones.
+shipped="$work/releases/1.0.0/plugins/golangci-lint/$plugin_version"
+[ "$(find "$shipped" -type f | grep -c .)" -eq 2 ] || fail "the release ships other files of golangci-lint than plugin.json and plugin.wasm"
+for f in plugin.json plugin.wasm; do
+  cmp "$shipped/$f" "$bundle/$f" || fail "the release's $f of golangci-lint is not the pinned bundle's, so nothing is approved"
+done
+shown=$(gragas plugin approve --from-lock)
+printf '%s\n' "$shown"
+line=$(printf '%s\n' "$shown" | tr -d '\r' | tr '\n' ' ' | tr -s ' ' | grep -oE 'gragas plugin approve --from-lock --digest sha256:[0-9a-f]{64} --apply' || true)
+[ "$(printf '%s\n' "$line" | grep -c .)" -eq 1 ] || fail "the approval screen of the project's lock ends on no one line to type"
+rows_digest=$(printf '%s\n' "$line" | grep -oE 'sha256:[0-9a-f]{64}')
+gragas plugin approve --from-lock --digest "$rows_digest" --apply
 approved=$(gragas plugin list --json | jq '[.rows[] | select(.name == "golangci-lint" and .approved)] | length' | tr -d '\r')
 [ "$approved" -eq 1 ] || fail "the project's golangci-lint does not read as approved"
 # On a runner, where CI is set, a project with no merge base is a finding. The project is committed

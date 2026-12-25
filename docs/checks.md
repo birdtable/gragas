@@ -200,8 +200,8 @@ The install run installs and approves a plugin on each system the way a user wou
 
 1. Start from a new, empty home: `HOME` set to a new, empty folder with no XDG folder set (a runner that sets one fails the leg); on Windows also `LOCALAPPDATA`, since `HOME` moves nothing there. Approvals live in the state folder (`docs/settings.md`). The settings file that names git is written below the new home, except on Windows; it holds no approval.
 2. Add the bundle by path, in the rulebook's repository: `gragas plugin add <bundle folder>`, which shows each file and the lock entry and ends 6, then the same line with `--apply`. Adding approves nothing: `gragas plugin list` then holds golangci-lint alone, not approved, and a leg where it or any other plugin reads as approved fails.
-3. Approve it once, by digest, on the command line: `gragas plugin approve golangci-lint@<version>` shows the digest, the tool and every grant, and ends on the line to type; that line's digest must be the one `tools.yaml` pins, and `gragas plugin approve golangci-lint@<version> --digest sha256:<digest> --apply` records the approval. No prompt is answered: a runner has no terminal (`docs/architecture.md`, 4.1).
-4. The release: with the plugin approved, `gragas release` and `gragas release tag` make the rulebook's release, and the project is pinned to it (`gragas init --kind project`), whose plugins are the ones the release ships, so nothing is added to it. The approval is by digest, so there is no second one.
+3. Approve it by digest, on the command line: `gragas plugin approve golangci-lint@<version>` shows the digest, the tool and every grant, and ends on the line to type; that line's digest must be the one `tools.yaml` pins, and `gragas plugin approve golangci-lint@<version> --digest sha256:<digest> --apply` records the approval. No prompt is answered: a runner has no terminal (`docs/architecture.md`, 4.1).
+4. The release: with the plugin approved, `gragas release` and `gragas release tag` make the rulebook's release, and the project is pinned to it (`gragas init --kind project`), whose plugins are the ones the release ships, so nothing is added to it. A release ships a plugin's manifest and module alone, and an approval is of the digest over every file of a bundle, so the project's plugin wants an approval of its own: the release's two files are held to the bundle's byte for byte, and then `gragas plugin approve --from-lock --digest sha256:<digest> --apply` approves the project's lock with the digest the same line prints without `--digest` and `--apply`.
 5. The run: `gragas check`, run in the project's folder below its pin, ends green, exit 0; then, with govet switched off in the placed `.golangci.yml`, it ends on the rule's finding, exit 1. `check` takes no `-C`: run it in the project's folder.
 
 **The run's record** is each leg's job summary: the system, the release archive and its sha256 from the release's checksum file, the commit, that the home was new and empty, the plugin and the folder it came from, the approved digest that step 3 recorded, and the closing word and exit of `gragas check`. Each leg writes the digest it approved to go-release's `DIGEST_FILE`, and with `install-digest` naming both runners go-release's `check` is green only when the Linux and macOS legs each wrote one and they are the same: the systems are seen to have run the same bundle, and the pin holds it to the bundle the gragas-plugins tag rebuilds. No Windows leg runs: on Windows a settings file ends a run not ready, since the owner of the file and who may write it are not read, so git cannot be named and `plugin add` stops before the check. A leg that names no approved digest is not a run.
@@ -361,9 +361,9 @@ release.yml's go-release publishes a release, after every proving job; a person'
   cache; build then runs `hatch release check` and `verify` over its folder as
   `release-build` does. Its install installs the tag's own archive on Linux and
   macOS and runs `.github/scripts/install-leg.sh`, the install run's leg, on each:
-  each from a new, empty home, the plugin approved once by digest, and
-  `gragas check` over a fresh project ending green, and on a finding with govet
-  switched off, writing the digest it approved.
+  each from a new, empty home, the plugin and a fresh project's lock approved by
+  digest, and `gragas check` over that project ending green, and on a finding with
+  govet switched off, writing the digest of the plugin's bundle it approved.
   Its check holds the two legs' digests to each other, and the two
   checksum files to each other and stages the archives and the checksum file,
   and its publish, last, runs only when each job before it is green, creates the
@@ -407,7 +407,8 @@ release.yml's go-release publishes a release, after every proving job; a person'
   publishes the draft only when it holds every archive and the checksum file.
 - The install run (`docs/checks.md`, The install run): each machine starts the
   shipped binary from a home with no plugin approved, adds golangci-lint's plugin
-  by path, approves it once by digest on the command line and runs `gragas check`,
+  by path, approves it by digest on the command line, and a project's lock by its
+  own, and runs `gragas check`,
   and the run's record names the approved digest.
 
 Each archive holds the binary, `LICENSE`, `NOTICE` and `notices/gragas.txt`, one
