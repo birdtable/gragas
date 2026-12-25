@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -52,4 +53,46 @@ func (f *placeFill) name(e *link.Entry) {
 	}
 	slices.Sort(e.Rules)
 	e.Rules = slices.Compact(e.Rules)
+}
+
+// released are the entries of m's tool that the book ships at the targets m
+// names, as the places leave them, and what was said of the places. A
+// project's build and check's rebuild both take them from here.
+func (f *placeFill) released(chain model.Chain, m plugin.Tool) ([]link.Entry, link.Completed, error) {
+	served := make([]model.TargetType, len(m.Targets))
+	for i, t := range m.Targets {
+		served[i] = model.TargetType(t)
+	}
+	by, _ := link.Shippable(f.book, chain, func(t string) bool { return t == m.Tool },
+		func(string) ([]model.TargetType, bool) { return served, true })
+	all := slices.DeleteFunc(by[m.Tool], func(e link.Entry) bool { return e.Binding.Key == "" })
+	return link.Released(all, f.places, slices.Contains(f.book.Identity.HandWrittenPresets, m.Tool), f.onTrial)
+}
+
+// tellOf tells of done what concerns a rule of bs, and keeps what waits.
+func (f *placeFill) tellOf(tool string, bs []audit.Binding, done link.Completed) {
+	ours := func(id model.RuleID) bool {
+		return slices.ContainsFunc(bs, func(b audit.Binding) bool { return b.Rule == string(id) && b.Tool == tool })
+	}
+	for _, w := range done.Waits {
+		if ours(w.Rule) {
+			f.waits[waitingBinding{string(w.Rule), tool, w.Key}] = true
+			f.tell(w.Rule, link.Filled{Waits: w.Places})
+		}
+	}
+	for _, e := range done.Everywhere {
+		if ours(e.Rule) {
+			f.tell(e.Rule, link.Filled{Everywhere: e.Places})
+		}
+	}
+	for _, e := range done.Omitted {
+		if ours(e.Rule) {
+			f.tell(e.Rule, link.Filled{Omitted: e.Places})
+		}
+	}
+	for _, e := range done.Lets {
+		if ours(e.Rule) {
+			f.tell(e.Rule, link.Filled{Lets: e.Places})
+		}
+	}
 }

@@ -106,3 +106,44 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 		})
 	}
 }
+
+// noteNoRule says of tool that its file holds none of the release's rules for
+// it, where no package is given an entry, and that the project's parts have
+// none where that is why.
+func (o ownSettings) noteNoRule(tool string, in projectBooked, packages []plugin.BuildPackage, to *toPlace) {
+	if slices.ContainsFunc(packages, func(p plugin.BuildPackage) bool { return len(p.Entries) > 0 }) {
+		return
+	}
+	var bound []model.Rule
+	for _, r := range in.book.Rules {
+		if (r.Status == model.Active || r.Status == model.Trial) && slices.ContainsFunc(r.Bindings, func(b model.Binding) bool {
+			return b.Tool == tool && b.Rung < model.MaxRung && b.Key != ""
+		}) {
+			bound = append(bound, r)
+		}
+	}
+	if len(bound) == 0 {
+		return
+	}
+	var parts []string
+	have := false
+	for _, u := range in.units {
+		parts = append(parts, u.scope.Parts...)
+		have = have || slices.ContainsFunc(bound, func(r model.Rule) bool { return u.scope.Applies(r).Verdict != project.OutOfScope })
+	}
+	slices.Sort(parts)
+	parts = slices.Compact(parts)
+	said := func(say func(string) string) string {
+		line := "the file placed for " + say(tool) + " holds none of the release's rules for it"
+		if have {
+			return line
+		}
+		named := make([]string, len(parts))
+		for i, p := range parts {
+			named[i] = say(p)
+		}
+		return line + ", since the project's parts (" + strings.Join(named, ", ") + ") have none"
+	}
+	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
+	to.ruleless = append(to.ruleless, said(o.say))
+}

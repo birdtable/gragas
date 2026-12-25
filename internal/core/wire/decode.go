@@ -305,28 +305,38 @@ func (c *Codec) DecodeCompare(data []byte) (plugin.CompareResponse, error) {
 // DecodeReport reads the answer to a report request: each file it names a path
 // of the contract. Its first caller holds them to the files it hands over too.
 func (c *Codec) DecodeReport(data []byte) (plugin.ReportResponse, error) {
-	out, err := answer[plugin.ReportResponse](c, data, plugin.OpReport, 0)
-	if err != nil {
-		return out, err
-	}
-	for i, n := range out.Counts {
-		if err := c.pathAt("/ok/counts/", i, "/path", n.Path); err != nil {
-			return out, err
+	return naming(c, data, plugin.OpReport, "counts", func(out plugin.ReportResponse) (paths []string) {
+		for _, n := range out.Counts {
+			paths = append(paths, n.Path)
 		}
-	}
-	return out, nil
+		return paths
+	})
 }
 
 // DecodeComments reads the answer to a comments request: each file it names a
 // path of the contract. Its first caller holds them to the files it hands over
 // too.
 func (c *Codec) DecodeComments(data []byte) (plugin.CommentsResponse, error) {
-	out, err := answer[plugin.CommentsResponse](c, data, plugin.OpComments, 0)
+	return naming(c, data, plugin.OpComments, "comments", func(out plugin.CommentsResponse) (paths []string) {
+		for _, m := range out.Comments {
+			paths = append(paths, m.Path)
+		}
+		return paths
+	})
+}
+
+// naming reads the answer to a request of op, and holds the path of each member
+// of list, as paths gives them, to the contract.
+func naming[T any, P interface {
+	*T
+	FromCanon(canon.Value) error
+}](c *Codec, data []byte, op plugin.Op, list string, paths func(T) []string) (T, error) {
+	out, err := answer[T, P](c, data, op, 0)
 	if err != nil {
 		return out, err
 	}
-	for i, m := range out.Comments {
-		if err := c.pathAt("/ok/comments/", i, "/path", m.Path); err != nil {
+	for i, p := range paths(out) {
+		if err := c.pathAt("/ok/"+list+"/", i, "/path", p); err != nil {
 			return out, err
 		}
 	}

@@ -128,24 +128,12 @@ func (f *placeFill) complete(ctx context.Context, tree port.Tree, held release.F
 		f.uncompared(m, side.presets, side.unlisted, f.unchained)
 		return
 	}
-	all, done, err := link.Released(entries, f.places, slices.Contains(f.book.Identity.HandWrittenPresets, m.Tool), f.onTrial)
+	all, done, err := f.released(f.chain, m)
 	if err != nil {
 		f.uncompared(m, side.presets, side.unlisted, err)
 		return
 	}
-	for _, w := range done.Waits {
-		f.waits[waitingBinding{string(w.Rule), m.Tool, w.Key}] = true
-		f.tell(w.Rule, link.Filled{Waits: w.Places})
-	}
-	for _, e := range done.Everywhere {
-		f.tell(e.Rule, link.Filled{Everywhere: e.Places})
-	}
-	for _, e := range done.Omitted {
-		f.tell(e.Rule, link.Filled{Omitted: e.Places})
-	}
-	for _, e := range done.Lets {
-		f.tell(e.Rule, link.Filled{Lets: e.Places})
-	}
+	f.tellOf(m.Tool, bs, done)
 	if len(done.Entries) == 0 {
 		return
 	}

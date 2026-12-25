@@ -59,6 +59,9 @@ type toPlace struct {
 	// each of them from its words.
 	notes []string
 	said  []project.Said
+	// ruleless are the lines, of those, on a tool whose file holds no rule:
+	// check says them too.
+	ruleless []string
 }
 
 // ownSettings is where the settings a project keeps for its tools are read

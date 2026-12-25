@@ -209,6 +209,9 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + why)
 		return notHeld(err)
 	}
+	for _, line := range built.ruleless {
+		c.unchecked(line)
+	}
 	// own is whether the project keeps a file of its own for the tool: then
 	// compare is asked, equal bytes or not, since a line may be in no placed
 	// file, or one the plugin could not read.

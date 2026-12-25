@@ -83,3 +83,79 @@ func TestARuleThatSharesAKeyWithOneThatWaitsReachesTheBuild(t *testing.T) {
 		}
 	}
 }
+
+// Two rules with no place share a key, each with a member of its own; a third
+// rule, of another key, has its place named. check's release side has to hold
+// what the project's build holds.
+func TestCheckRebuildsASharedKeyWithTheOptionsABuildIsGiven(t *testing.T) {
+	bound := func(key string, at plugin.Target, options map[string]any, fills any) []model.Binding {
+		return []model.Binding{{Tool: "standin", Target: model.TargetType(at), Key: key, Severity: model.SeverityError, Options: options, Fills: fills}}
+	}
+	x, y := map[string]any{"rules": map[string]any{"x": "error"}}, map[string]any{"rules": map[string]any{"y": "error"}}
+	second := plugin.Target("package")
+	pick := func(rules ...string) (bs []audit.Binding) {
+		for _, r := range rules {
+			key := "k"
+			if r == "go.c.1" {
+				key = "c"
+			}
+			bs = append(bs, audit.Binding{Rule: r, Tool: "standin", Key: key})
+		}
+		return bs
+	}
+	for name, c := range map[string]struct {
+		at plugin.Target
+		bs []audit.Binding
+	}{
+		"one target":                          {plugin.TargetSource, pick("go.a.1", "go.b.1", "go.c.1")},
+		"two targets":                         {second, pick("go.a.1", "go.b.1", "go.c.1")},
+		"the second rule is not picked by bs": {plugin.TargetSource, pick("go.a.1", "go.c.1")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			book := model.Book{Vocabulary: model.Vocabulary{Places: []model.Place{{ID: "other", Shape: "paths"}}}, Rules: []model.Rule{
+				{ID: "go.a.1", Status: model.Active, Bindings: bound("k", plugin.TargetSource, x, nil)},
+				{ID: "go.b.1", Status: model.Active, Bindings: bound("k", c.at, y, nil)},
+				{ID: "go.c.1", Status: model.Active, Bindings: bound("c", plugin.TargetSource, map[string]any{"deny": []any{nil}}, map[string]any{"/deny/0": "other"})},
+			}}
+			pinned := map[string]any{"other": []any{"api/**"}}
+			var at model.Root
+			built, err := completedEntries(context.Background(), noPlugins{}, at, book, pinned, plugin.Tool{Tool: "standin", Targets: []plugin.Target{plugin.TargetSource, second}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var project, checked []string
+			for _, e := range built {
+				project = append(project, fmt.Sprint(e.Binding.Key, " ", e.Binding.Target, " ", e.Rules, " ", e.Binding.Options))
+			}
+			f, err := newPlaceFill(book, pinned)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if f.chain, err = presetChain(context.Background(), port.Ports{Plugins: noPlugins{}}, at, book); err != nil {
+				t.Fatal(err)
+			}
+			entries, _ := f.entries(f.chain, func(rule model.RuleID, bd model.Binding) bool { return standsFor(rule, bd, "standin", c.bs) })
+			var asked []plugin.BuildEntry
+			unlisted := map[string]string{}
+			f.complete(context.Background(), nil, release.Fetched{}, keptAtBoth{buildKept{asked: &asked}}, c.bs, releaseSide{map[string][]byte{"standin.json": []byte("{}\n")}, unlisted})
+			for _, e := range asked {
+				checked = append(checked, fmt.Sprint(e.Key, " ", e.Target, " ", e.Rules, " ", e.Options))
+			}
+			slices.Sort(project)
+			slices.Sort(checked)
+			t.Logf("entries picked %d, unlisted %v", len(entries), unlisted)
+			if fmt.Sprint(project) != fmt.Sprint(checked) {
+				t.Errorf("\nproject's build %q\ncheck's release side %q", project, checked)
+			}
+		})
+	}
+}
+
+// keptAtBoth is buildKept serving the second target too.
+type keptAtBoth struct{ buildKept }
+
+func (k keptAtBoth) Manifest() plugin.Tool {
+	m := k.buildKept.Manifest()
+	m.Targets = []plugin.Target{plugin.TargetSource, "package"}
+	return m
+}

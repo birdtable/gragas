@@ -13,8 +13,8 @@ lint-b@1.0.0          no        the plugin's digest is not the manifest's: lint-
                                 sha256:5550b51133d888e39fc6590ad9f46b86a7f9738d17d90bb516677b101
                                 b2bbf4e
 lint-c@1.0.0          no        the plugin's digest is not the manifest's: lint-c 1.0.0 reads as
-                                sha256:1c1995d775b6dcaf5b38a99496c54e22d2346bc1092d1bd2381f01846
-                                c9ae0ed, and its lock holds
+                                sha256:55a7735df88305cd74fe858184c88b509674e45b52ed1f9ebbc24458f
+                                7062351, and its lock holds
                                 sha256:98c20a70f6b67a177c61e4016f9314f421fc1ccc72515ee95a69cacd0
                                 316b74d
 1 column not shown: digest

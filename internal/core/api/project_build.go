@@ -125,6 +125,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if req.Packages, err = buildPackages(in.book, m.Tool, in.units, entries); err != nil {
 		return failed(err)
 	}
+	o.noteNoRule(m.Tool, in, req.Packages, to)
 	own, err := o.intoBuild(m, in, &req, to)
 	if err != nil {
 		return err
@@ -206,17 +207,9 @@ func completedEntries(ctx context.Context, installed port.Plugins, at model.Root
 	if err != nil {
 		return nil, err
 	}
-	tool := m.Tool
-	served := make([]model.TargetType, len(m.Targets))
-	for i, t := range m.Targets {
-		served[i] = model.TargetType(t)
-	}
-	by, _ := link.Shippable(book, chain, func(t string) bool { return t == tool },
-		func(string) ([]model.TargetType, bool) { return served, true })
-	all := slices.DeleteFunc(by[tool], func(e link.Entry) bool { return e.Binding.Key == "" })
-	left, _, err := link.Released(all, f.places, slices.Contains(book.Identity.HandWrittenPresets, tool), f.onTrial)
+	left, _, err := f.released(chain, m)
 	if err != nil {
-		return nil, fmt.Errorf("the entries of %s could not be completed: %w", tool, err)
+		return nil, fmt.Errorf("the entries of %s could not be completed: %w", m.Tool, err)
 	}
 	return left, nil
 }
