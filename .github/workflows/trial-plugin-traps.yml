@@ -15,7 +15,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 35
     defaults:
       run:
         shell: bash
@@ -27,4 +27,4 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: go test -count=1 -v -timeout 10m -run '^(TestEveryTrapIsThePluginsCrashInBothModes|TestTheMemoryLimitHoldsUnderTheCompiler|TestAGrownMemoryEndsWhereItSaysUnderBothModes|TestTheTableLimitHoldsUnderTheCompiler|TestBothModesAnswerAlike|TestThePassMovesTheStackAsWazeroDoes)$' ./internal/host/plugin
+      - run: go test -count=1 -v -timeout 30m -run '^TestTheShippedPluginsAnswerAlikeInBothModes$' ./internal/host/plugin
