@@ -55,9 +55,9 @@ func TestWhereAPresetDiffersHidesAListedName(t *testing.T) {
 	t.Parallel()
 	of := func(have, made string) coreapi.PresetReport {
 		w, root, p := presetPluginWorld(t, true)
-		p.Facts.Preset.Mark = false
-		p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-			return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: made}}}, nil
+		p.Facts.Build.Mark = false
+		p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: made, Role: plugin.RoleBuilt}}}, nil
 		}
 		if err := w.Ports().Writer.Replace(root, pluginPresetFile, []byte(have)); err != nil {
 			t.Fatal(err)

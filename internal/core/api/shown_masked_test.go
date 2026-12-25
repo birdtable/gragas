@@ -28,12 +28,12 @@ const listedHash = "686869264faf15f92223468b7ace456406cc169c0c12362bc20410dd8c7b
 func TestCheckMasksAHashedNameInARulebooksRefusals(t *testing.T) {
 	t.Parallel()
 	const name = "zorbquux"
-	for what, answer := range map[string]func() (plugin.PresetResponse, error){
-		"a refusal": func() (plugin.PresetResponse, error) {
-			return plugin.PresetResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "no row:\n" + name, Path: "/entries/0/value"}
+	for what, answer := range map[string]func() (plugin.BuildResponse, error){
+		"a refusal": func() (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "no row:\n" + name, Path: "/packages/0/entries/0/value"}
 		},
-		"a file it was not to answer": func() (plugin.PresetResponse, error) {
-			return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "x\n" + name}}}, nil
+		"a file it was not to answer": func() (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "x\n" + name, Role: plugin.RoleBuilt}}}, nil
 		},
 	} {
 		t.Run(what, func(t *testing.T) {
@@ -41,8 +41,8 @@ func TestCheckMasksAHashedNameInARulebooksRefusals(t *testing.T) {
 			rules := strings.Replace(presetRulesActive(), "strength: may\n    status: proposed", "strength: may\n    status: active", 1)
 			w, root := linkCheckWorld(t, rules, false)
 			p := servedBy(w, root, "standin", "1.0.0", "lint-a")
-			p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
-			p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) { return answer() }
+			p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
+			p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) { return answer() }
 			w.SeedOutside("/names", listedHash)
 			ports := w.Ports()
 			out, ref, err := coreapi.CheckRulebook(context.Background(), ports, coreapi.CheckAsk{Root: root, BaseRef: "origin/main", NamesFile: "/names",

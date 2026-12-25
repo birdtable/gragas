@@ -19,10 +19,10 @@ func presetUnder(have string) func(t *testing.T, list string) *coreapi.Change {
 	return func(t *testing.T, list string) *coreapi.Change {
 		t.Helper()
 		w, root, p := presetPluginWorld(t, true)
-		write := p.OnPreset
-		p.OnPreset = func(in plugin.PresetRequest) (plugin.PresetResponse, error) {
+		write := p.OnBuild
+		p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 			out, err := write(in)
-			out.Notes = append(out.Notes, "left out\u202e"+madeUpName)
+			out.NotDone = append(out.NotDone, plugin.NotDone{Rule: "go.errors.1", What: "turn-on", Why: "left out\u202e" + madeUpName})
 			return out, err
 		}
 		if have != "" {
