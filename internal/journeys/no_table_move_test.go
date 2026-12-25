@@ -2,6 +2,7 @@ package journeys
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -107,7 +108,12 @@ func TestAProjectWithAPlacedPresetIsMovedOffAReleaseWithNoRulebookByTheStepsItIs
 
 	takeOutTheLock(t, dir)
 	args := []string{"init", "--version", next.version, "--parts", "base"}
-	ends(t, "init over the placed preset", run(t, dir, env, args...), 5, placedPreset, "gragas did not place it")
+	write(t, dir, placedPreset, first.files[releasedPreset]+"# mine\n")
+	before := filesBelow(t, dir)
+	ends(t, "init over the placed preset", run(t, dir, env, append(slices.Clone(args), "--apply")...), 5, placedPreset, "gragas did not place it", "# mine")
+	if now := filesBelow(t, dir); !maps.Equal(now, before) {
+		t.Error("a refused init changed the project's files")
+	}
 	if err := os.Rename(filepath.Join(dir, filepath.FromSlash(placedPreset)), filepath.Join(t.TempDir(), presetFile)); err != nil {
 		t.Fatal(err)
 	}

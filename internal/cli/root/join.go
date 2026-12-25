@@ -163,24 +163,19 @@ func (k kitSession) HoldsPin(context.Context) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	for _, name := range []string{pinPath} {
-		pin, err := tree.Locate(string(here), name)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		} else if err != nil {
-			return false, fmt.Errorf("locate pin: %w", err)
-		}
-		top, err := tree.Locate(string(here), ".git")
-		if errors.Is(err, fs.ErrNotExist) {
-			return true, nil
-		} else if err != nil {
-			return false, fmt.Errorf("locate .git: %w", err)
-		}
-		if pin == top || strings.HasPrefix(string(pin), string(top)+"/") {
-			return true, nil
-		}
+	pin, err := tree.Locate(string(here), pinPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, fmt.Errorf("locate pin: %w", err)
 	}
-	return false, nil
+	top, err := tree.Locate(string(here), ".git")
+	if errors.Is(err, fs.ErrNotExist) {
+		return true, nil
+	} else if err != nil {
+		return false, fmt.Errorf("locate .git: %w", err)
+	}
+	return pin == top || strings.HasPrefix(string(pin), string(top)+"/"), nil
 }
 
 // pinPath is the project's pin, relative to the folder that holds .gragas/.
