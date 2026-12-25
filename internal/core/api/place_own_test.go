@@ -259,19 +259,29 @@ func TestAProjectsOwnSettingsAreMergedIntoTheFilePlaced(t *testing.T) {
 	}
 }
 
-// TestAProjectWithNoSettingsOfItsOwnOpensNoPluginToPlace: with no project.json
-// the release's bytes are placed, no plugin is asked to merge, one is not
-// needed, and the plan holds the absent file as an input, so one written
-// before the yes refuses the write. Risk: a project that needs a plugin for
-// nothing, or a project.json written meanwhile and left out in silence.
-func TestAProjectWithNoSettingsOfItsOwnOpensNoPluginToPlace(t *testing.T) {
+// TestAProjectWithNoSettingsOfItsOwnStillBuildsItsToolsFile: with no
+// project.json the tool's plugin builds the placed file, so it is opened and
+// closed, and the plan holds the absent file as an input, so one written
+// before the yes refuses the write. A plugin not approved is named with its
+// line, is not opened, and nothing is written. Risk: an approval skipped
+// because the file is new, or a project.json written meanwhile and left out in
+// silence.
+func TestAProjectWithNoSettingsOfItsOwnStillBuildsItsToolsFile(t *testing.T) {
 	t.Parallel()
+	unapproved := func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+		p := joins(w, root)
+		p.OpenErr = port.ErrNotApproved
+		return p
+	}
 	for command, run := range placers() {
 		t.Run(command, func(t *testing.T) {
 			t.Parallel()
-			r := run(t, map[string]string{}, nil)
+			r := run(t, map[string]string{}, joins)
 			if r.word != model.Done {
 				t.Fatalf("ends %q: %s", r.word, r.why)
+			}
+			if opened, closed := r.plugin.Opened(); opened == 0 || opened != closed {
+				t.Errorf("the plugin was opened %d and closed %d times", opened, closed)
 			}
 			if says := allLines(r.plan); !strings.Contains(says, placedAt+": placed, for standin") || strings.Contains(says, "merged in") {
 				t.Errorf("the plan says:\n%s", says)
@@ -281,6 +291,21 @@ func TestAProjectWithNoSettingsOfItsOwnOpensNoPluginToPlace(t *testing.T) {
 			}
 			if got, _ := r.w.File(r.root, placedAt); got != placedText {
 				t.Errorf("%s holds %q, want the release's bytes", placedAt, got)
+			}
+
+			r = run(t, map[string]string{}, unapproved)
+			hint := "gragas plugin approve standin@1.0.0"
+			if command == "init" {
+				hint = approveWords
+			}
+			if r.word != model.NotReady || !strings.HasPrefix(r.hint, hint) || !strings.Contains(r.why, "standin 1.0.0") {
+				t.Fatalf("unapproved ends %q (%s), then %q; want then %q", r.word, r.why, r.hint, hint)
+			}
+			if opened, _ := r.plugin.Opened(); opened != 0 {
+				t.Errorf("the unapproved plugin was opened %d times", opened)
+			}
+			if got, there := r.w.File(r.root, placedAt); there {
+				t.Errorf("%s was written: %q", placedAt, got)
 			}
 		})
 	}
