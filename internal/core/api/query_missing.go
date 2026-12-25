@@ -87,28 +87,16 @@ func undeclared(ctx context.Context, f loadedFacts) ([]model.Undeclared, error) 
 	tags := map[string][]string{}
 	for _, r := range got.Rows {
 		dimension, tag := cell[string](r[0]), cell[string](r[1])
-		if declares(dimension) {
-			tag = declaredName(dimension, tag)
-		}
-		tags[dimension] = append(tags[dimension], tag)
+		tags[dimension] = append(tags[dimension], project.TagName(dimension, tag))
 	}
 	var out []model.Undeclared
 	for _, m := range f.missing {
 		if len(out) > 0 && out[len(out)-1].Dimension == m.Dimension {
 			continue
 		}
-		u := model.Undeclared{Dimension: m.Dimension, Warns: m.Warns, Tags: tags[m.Dimension]}
-		if declares(m.Dimension) {
-			u.DeclaredIn = f.pinPath
-		}
-		out = append(out, u)
+		out = append(out, model.Undeclared{Dimension: m.Dimension, Warns: m.Warns, Tags: tags[m.Dimension], DeclaredIn: f.pinPath})
 	}
 	return out, nil
-}
-
-// declares says whether a pin takes tags of the dimension.
-func declares(dimension string) bool {
-	return dimension == model.PartDimension || dimension == model.KindDimension
 }
 
 // undecidedQuery is the rules in force that a tag of $dimension decides in one

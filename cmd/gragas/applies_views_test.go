@@ -181,20 +181,16 @@ func (t *tablesOf) answer(rules []appliesRule, packages []appliesPackage, files 
 		book[i] = r.rule
 	}
 	rows := project.Rows{}
+	var declared []project.Package
 	for i, p := range packages {
 		id := int64(i + 1)
 		rows.Packages = append(rows.Packages, project.PackageRow{ID: id, Path: p.path})
-		for _, part := range p.parts {
-			rows.PackageTags = append(rows.PackageTags, project.PackageTagRow{Package: id, Tag: part})
-		}
-		for _, k := range p.kinds {
-			rows.PackageTags = append(rows.PackageTags, project.PackageTagRow{Package: id, Tag: "kind." + k})
-		}
+		declared = append(declared, project.Package{ID: id, Path: p.path, Tags: model.DeclaredTags(p.parts, p.kinds)})
 	}
 	for _, f := range files {
 		rows.Files = append(rows.Files, project.FileRow{Path: f, Package: int64(packageFor(packages, f) + 1)})
 	}
-	rows = project.Answered(book, "", rows, project.PathGlob)
+	rows = project.Answered(book, "", declared, nil, rows, project.PathGlob)
 	for _, a := range rows.Answers {
 		t.rows["rule_answers"] = append(t.rows["rule_answers"], a)
 	}

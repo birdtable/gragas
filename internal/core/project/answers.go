@@ -4,7 +4,6 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -41,31 +40,16 @@ type GlobFileRow struct {
 	Path string `json:"path"`
 }
 
-// Answered is rows with the answer of each rule in each package, whose parts
-// and kinds are those of its package_tags rows, and the globs of files each
-// answer turns on. Each glob is matched once against every file, from the
-// repository's root, under which folder is the project's, so no row is per
-// rule and file.
-func Answered(rules []model.Rule, folder string, rows Rows, match Glob) Rows {
-	scopes := map[int64]*Scope{}
-	for _, p := range rows.Packages {
-		scopes[p.ID] = &Scope{}
-	}
-	for _, t := range rows.PackageTags {
-		s := scopes[t.Package]
-		if s == nil {
-			continue
-		}
-		if kind, ok := strings.CutPrefix(t.Tag, model.KindDimension+"."); ok {
-			s.Kinds = append(s.Kinds, kind)
-		} else {
-			s.Parts = append(s.Parts, t.Tag)
-		}
-	}
+// Answered is rows with the answer of each rule in each of pkgs, by what it
+// declares and what imp says that implies, and the globs of files each answer
+// turns on. Each glob is matched once against every file, from the repository's
+// root, under which folder is the project's, so no row is per rule and file.
+func Answered(rules []model.Rule, folder string, pkgs []Package, imp Implications, rows Rows, match Glob) Rows {
 	globs := map[string]bool{}
-	for _, p := range rows.Packages {
+	for _, p := range pkgs {
+		scope := ScopeFrom(p.Tags).Implying(imp)
 		for _, r := range rules {
-			a := scopes[p.ID].Applies(r)
+			a := scope.Applies(r)
 			row := AnswerRow{Package: p.ID, Rule: string(r.ID)}
 			switch a.Verdict {
 			case InScope:

@@ -29,6 +29,7 @@ type scoped struct {
 // scopeBook holds each active and trial rule with a config binding below the review rung to
 // each unit (project.Scope.Applies).
 func scopeBook(b model.Book, units []unit) scoped {
+	units = implying(b, units)
 	out := scoped{inUnit: make([][]audit.Binding, len(units)), undecided: make([][]string, len(units))}
 	for _, r := range b.Rules {
 		if r.Status != model.Active && r.Status != model.Trial {
@@ -67,6 +68,16 @@ func scopeBook(b model.Book, units []unit) scoped {
 	return out
 }
 
+// implying is units, each with what its tags imply in b.
+func implying(b model.Book, units []unit) []unit {
+	imp := project.ImplicationsOf(b.Vocabulary)
+	out := slices.Clone(units)
+	for i := range out {
+		out[i].scope = out[i].scope.Implying(imp)
+	}
+	return out
+}
+
 // unitKinds is the kinds the units declare, each once, in the units' order.
 func unitKinds(units []unit) []string {
 	var out []string
@@ -85,6 +96,7 @@ func unitKinds(units []unit) []string {
 // folder holds the file, and a file of no unit, or a rule the book does not
 // hold, is judged, as the whole repository was before units.
 func unitVerdicts(b model.Book, units []unit) func(rule, file string) audit.Unit {
+	units = implying(b, units)
 	rules := map[string]model.Rule{}
 	for _, r := range b.Rules {
 		rules[string(r.ID)] = r

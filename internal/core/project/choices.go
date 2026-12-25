@@ -74,15 +74,14 @@ func Pick(cs []model.LayerChoice, answer []int) ([]model.LayerChoice, int) {
 	return out, 0
 }
 
-// Count is the rules of book that apply to a project that follows parts and
-// declares kinds: the active ones that Applies. A rule a tool holds has a
+// Count is the rules of book that apply to a project of this scope: the active ones that Applies. A rule a tool holds has a
 // binding that is on and below the review rung; any other applying rule is held
 // by review text alone. A rule scoped to some files
 // applies to the project, and where it is judged is the check's.
-func Count(book model.Book, parts, kinds []string) model.Counts {
+func Count(book model.Book, project Scope) model.Counts {
 	var c model.Counts
 	for _, r := range book.Rules {
-		if !InForce(r, parts, kinds) {
+		if !InForce(r, project) {
 			continue
 		}
 		c.Apply++
@@ -95,9 +94,9 @@ func Count(book model.Book, parts, kinds []string) model.Counts {
 	return c
 }
 
-// InForce says whether r holds in a project that follows parts and declares kinds, as Count counts it.
-func InForce(r model.Rule, parts, kinds []string) bool {
-	return r.Status == model.Active && Applies(r, parts, kinds)
+// InForce says whether r holds in a project of this scope, as Count counts it.
+func InForce(r model.Rule, project Scope) bool {
+	return r.Status == model.Active && Applies(r, project)
 }
 
 func heldByATool(r model.Rule) bool {

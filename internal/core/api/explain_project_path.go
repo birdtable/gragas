@@ -17,9 +17,9 @@ import (
 // appliesTo is whether the rule of row applies in the package sc is of: to
 // file, when one is asked, and to the package when file is "".
 func appliesTo(sc project.Scope, row project.IndexRow, file string) bool {
-	r := model.Rule{ID: model.RuleID(row.ID), Scope: &model.RuleScope{Parts: row.ScopeParts, Paths: row.Scope, Kinds: row.ScopeKinds}}
+	r := model.Rule{ID: model.RuleID(row.ID), Scope: &model.RuleScope{Parts: row.ScopeParts, Paths: row.Scope, Kinds: row.ScopeKinds, Tags: row.ScopeTags}}
 	for _, e := range row.Exemptions {
-		r.Exemptions = append(r.Exemptions, model.Exemption{Paths: e.Paths, Kinds: e.Kinds})
+		r.Exemptions = append(r.Exemptions, model.Exemption{Paths: e.Paths, Kinds: e.Kinds, Tags: e.Tags})
 	}
 	a := sc.Applies(r)
 	if file == "" {

@@ -191,6 +191,7 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 	if err := oldManifestAbove(r.p.Tree, r.l, r.ask.Files.Manifest, rel); err != nil {
 		return nil, false, err
 	}
+	sc = sc.Implying(r.idx.Implies)
 	dirs, err := r.dirsOf(rel, isDir)
 	if err != nil {
 		return nil, false, err

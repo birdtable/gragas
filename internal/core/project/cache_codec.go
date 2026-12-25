@@ -22,7 +22,7 @@ func encodeIndex(idx Index) (canon.Object, error) {
 		rows = append(rows, canon.Object{
 			"id": canon.String(r.ID), "aliases": canonStrs(r.Aliases), "entries": canonStrs(r.Entries),
 			"statement": canon.String(r.Statement), "standing": canon.String(r.Standing), "scope": canonStrs(r.Scope),
-			"scope_parts": canonStrs(r.ScopeParts), "scope_kinds": canonStrs(r.ScopeKinds), "exemptions": encodeExemptions(r.Exemptions),
+			"scope_parts": canonStrs(r.ScopeParts), "scope_kinds": canonStrs(r.ScopeKinds), "scope_tags": canonStrs(r.ScopeTags), "exemptions": encodeExemptions(r.Exemptions),
 		})
 	}
 	preset := canon.Array{}
@@ -35,8 +35,17 @@ func encodeIndex(idx Index) (canon.Object, error) {
 		}
 		preset = append(preset, o)
 	}
-	return canon.Object{"lock": canon.String(idx.Lock), "book": canon.String(idx.Book), "manifests": ms, "rows": rows, "preset": preset,
+	return canon.Object{"lock": canon.String(idx.Lock), "book": canon.String(idx.Book), "manifests": ms, "rows": rows, "preset": preset, "implies": encodeImplications(idx.Implies),
 		"docs_url": canon.String(idx.DocsURL), "explorer_url": canon.String(idx.ExplorerURL)}, nil
+}
+
+// encodeImplications is what each tag implies, as an object.
+func encodeImplications(imp Implications) canon.Object {
+	out := canon.Object{}
+	for tag, more := range imp {
+		out[tag] = canonStrs(more)
+	}
+	return out
 }
 
 // encodeBinding is b as an object.
@@ -130,6 +139,16 @@ func decodeIndex(body canon.Object) (Index, bool) {
 	if idx.ExplorerURL, ok = str(body["explorer_url"]); !ok {
 		return Index{}, false
 	}
+	implies, ok := body["implies"].(canon.Object)
+	if !ok {
+		return Index{}, false
+	}
+	idx.Implies = Implications{}
+	for tag, v := range implies {
+		if idx.Implies[tag], ok = strList(v); !ok {
+			return Index{}, false
+		}
+	}
 	preset, ok := body["preset"].(canon.Array)
 	if !ok {
 		return Index{}, false
@@ -151,7 +170,7 @@ func decodeRow(v canon.Value) (IndexRow, bool) {
 		return IndexRow{}, false
 	}
 	var r IndexRow
-	oks := make([]bool, 9)
+	oks := make([]bool, 10)
 	r.ID, oks[0] = str(o["id"])
 	r.Statement, oks[1] = str(o["statement"])
 	r.Standing, oks[2] = str(o["standing"])
@@ -161,6 +180,7 @@ func decodeRow(v canon.Value) (IndexRow, bool) {
 	r.ScopeParts, oks[6] = strList(o["scope_parts"])
 	r.ScopeKinds, oks[7] = strList(o["scope_kinds"])
 	r.Exemptions, oks[8] = decodeExemptions(o["exemptions"])
+	r.ScopeTags, oks[9] = strList(o["scope_tags"])
 	for _, ok := range oks {
 		if !ok {
 			return IndexRow{}, false
@@ -173,7 +193,7 @@ func decodeRow(v canon.Value) (IndexRow, bool) {
 func encodeExemptions(es []IndexExemption) canon.Array {
 	out := canon.Array{}
 	for _, e := range es {
-		out = append(out, canon.Object{"paths": canonStrs(e.Paths), "kinds": canonStrs(e.Kinds)})
+		out = append(out, canon.Object{"paths": canonStrs(e.Paths), "kinds": canonStrs(e.Kinds), "tags": canonStrs(e.Tags)})
 	}
 	return out
 }
@@ -191,10 +211,11 @@ func decodeExemptions(v canon.Value) ([]IndexExemption, bool) {
 			return nil, false
 		}
 		var e IndexExemption
-		var ok1, ok2 bool
+		var ok1, ok2, ok3 bool
 		e.Paths, ok1 = strList(o["paths"])
 		e.Kinds, ok2 = strList(o["kinds"])
-		if !ok1 || !ok2 {
+		e.Tags, ok3 = strList(o["tags"])
+		if !ok1 || !ok2 || !ok3 {
 			return nil, false
 		}
 		out = append(out, e)

@@ -46,10 +46,11 @@ type Glob func(glob, at string) bool
 
 // Applies is the verdict on r in a folder this scope is of:
 //   - the rule's part, the first word of its id, is one of the scope's parts;
-//   - its scope's parts and kinds, when it gives them, share one with the
-//     scope's;
-//   - then the first exemption by kind alone whose kinds the scope declares
-//     lifts it. An exemption that gives nothing lifts nothing;
+//   - its scope's parts, kinds and tags of each other dimension, when it gives
+//     them, share one with the scope's;
+//   - then the first exemption with no paths whose kinds and tags the scope
+//     declares so lifts it, and one with paths takes away those files. An
+//     exemption that gives nothing lifts nothing;
 //   - a rule that nothing else puts out or lifts, and whose scope or an
 //     exemption names a kind, is Undecided where the scope declares none.
 //
@@ -68,13 +69,17 @@ func (s Scope) Applies(r model.Rule) Applied {
 		if len(sc.Kinds) > 0 && len(s.Kinds) > 0 && shared(sc.Kinds, s.Kinds) == "" {
 			return Applied{}
 		}
+		if !s.has(sc.Tags) {
+			return Applied{}
+		}
 		out.Files = sc.Paths
 	}
 	undecided := len(s.Kinds) == 0 && r.Scope != nil && len(r.Scope.Kinds) > 0
 	for _, e := range r.Exemptions {
 		kind := shared(e.Kinds, s.Kinds)
 		switch {
-		case len(e.Kinds) == 0 && len(e.Paths) == 0:
+		case len(e.Kinds) == 0 && len(e.Paths) == 0 && len(e.Tags) == 0:
+		case !s.has(e.Tags):
 		case len(e.Kinds) > 0 && len(s.Kinds) == 0:
 			undecided = true
 		case len(e.Kinds) > 0 && kind == "":
@@ -115,6 +120,22 @@ func reaches(globs []string, file string, match Glob) bool {
 		up = ""
 	}
 	return slices.ContainsFunc(globs, func(g string) bool { return match(g, file) || match(g, up) })
+}
+
+// has is whether, for each dimension that named gives a tag of, s declares one
+// of those tags.
+func (s Scope) has(named []string) bool {
+	held := map[string]bool{}
+	for _, t := range named {
+		dimension, _, _ := strings.Cut(t, ":")
+		held[dimension] = held[dimension] || slices.Contains(s.Tags, t)
+	}
+	for _, ok := range held {
+		if !ok {
+			return false
+		}
+	}
+	return true
 }
 
 // shared is the first of named that have holds, "" when none does.

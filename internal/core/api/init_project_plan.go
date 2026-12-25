@@ -120,8 +120,8 @@ func (f ProjectInit) goneTools(book model.Book) []string {
 	if f.moved == nil {
 		return nil
 	}
-	now := usedTools(book, f.Parts, f.moved.Kinds())
-	return slices.DeleteFunc(usedTools(book, f.moved.Parts(), f.moved.Kinds()), func(tool string) bool { return slices.Contains(now, tool) })
+	now := usedTools(book, f.tags())
+	return slices.DeleteFunc(usedTools(book, f.moved.Tags), func(tool string) bool { return slices.Contains(now, tool) })
 }
 
 // pinChange is the change of the pin file, with what it said before where the
