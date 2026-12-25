@@ -100,7 +100,12 @@ func TestALockEntryThatIsNoVersionIsRefusedAsBefore(t *testing.T) {
 func TestALockOfAnotherContractIsRefusedNamingBoth(t *testing.T) {
 	t.Parallel()
 	const again = "then add each plugin again"
-	for c, out := range map[string]string{"1": again, "3": again, "5": "read it with a gragas that does"} {
+	for _, k := range []struct{ name, contract, out string }{
+		{"the first contract", "1", again},
+		{"the contract before this one", "3", again},
+		{"a contract later than this gragas", "5", "read it with a gragas that does"},
+	} {
+		c, out := k.contract, k.out
 		lock := `{"contract": ` + c + `, "plugins": [{"name": "lint-a", "version": "1.0.0", "source": "file:lint-a", "digest": "sha256:` + strings.Repeat("a", 64) + `"}]}` + "\n"
 		got, err := pluginbundle.DecodePluginLock([]byte(lock))
 		if !errors.Is(err, fs.ErrInvalid) || got != nil || !strings.Contains(err.Error(), "its contract is "+c+", and this gragas reads 4; ") || !strings.Contains(err.Error(), out) {

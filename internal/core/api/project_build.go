@@ -11,7 +11,6 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -193,102 +192,6 @@ func unbuilt(tool string, placed []project.PlaceFile, built []plugin.BuiltFile) 
 		}
 	}
 	return left
-}
-
-// noteNoBuild adds to to's notes that the lines of tool wait for its build,
-// where its plugin is not approved: none is guessed and the wait is said.
-func noteNoBuild(tool string, to *toPlace) {
-	said := func(say func(string) string) string {
-		return "the lines for " + say(tool) + "'s own config come with its first build, after the approval"
-	}
-	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
-}
-
-// noteBuilt adds to to's notes the lines m's build answers for the project.
-func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugin.AddLine, to *toPlace) error {
-	if len(answered) == 0 {
-		return nil
-	}
-	repo, err := o.tree.FS(o.root)
-	if err != nil {
-		return err
-	}
-	w := wired{repo: projectFolder(repo, o.folder), above: repositoryAbove(o.tree, o.root)}
-	var named func(plugin.LocateNpm) (string, error)
-	if m.Locate != nil && m.Locate.Npm != nil {
-		named = releaseAt{tree: o.tree, root: o.root, held: &in.release}.packageName
-	}
-	lines, err := builtLines(m, answered, buildName(m.Locate, named), w)
-	if err != nil {
-		return err
-	}
-	noteLines(lines, to)
-	return nil
-}
-
-// readsNoOwn says of a tool's plugin that no file of the project's own
-// reaches it.
-const readsNoOwn = "reads no file of the project's own here"
-
-// noteUnread adds to to's notes each file the project keeps in the folder of
-// tool that nothing reads: nothing of a project's is lost without a line. ownName
-// is the one file of the project's own the tool's plugin reads, nil for none.
-func (o ownSettings) noteUnread(tool string, ownName *string, held []model.LockFile, to *toPlace) error {
-	repo, err := o.tree.FS(o.root)
-	if err != nil {
-		return err
-	}
-	kept, err := keptBelow(repo, o.folder)
-	if err != nil {
-		return err
-	}
-	own, why := "", readsNoOwn
-	if ownName != nil {
-		own = *ownName
-		why = "reads " + own + " of the project's own, and no other file"
-	}
-	for _, at := range kept {
-		switch {
-		case !strings.HasPrefix(at, path.Join(".gragas", presetsDir, tool)+"/"), own != "" && at == path.Join(".gragas", presetsDir, tool, own),
-			slices.ContainsFunc(held, func(h model.LockFile) bool { return model.SameName(h.Path, at) }),
-			slices.ContainsFunc(to.files, func(f project.PlaceFile) bool { return model.SameName(f.Path(), at) }):
-			continue
-		}
-		said := func(say func(string) string) string {
-			return saidFolder(path.Join(o.folder, at), say) + " is not read: the plugin of " + say(tool) + " " + why
-		}
-		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
-	}
-	return nil
-}
-
-// noteUnacted adds to to's notes what got, the build answer of tool, holds that
-// no command acts on yet: nothing of an answer is dropped in silence.
-func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
-	note := func(said func(say func(string) string) string) {
-		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
-	}
-	for _, f := range got.Files {
-		if f.Role != plugin.RoleBuilt {
-			note(func(say func(string) string) string {
-				return fmt.Sprintf("%s shows %s, which is not written", say(tool), say(f.Path))
-			})
-		}
-	}
-	for _, q := range got.Requires {
-		note(func(say func(string) string) string {
-			return fmt.Sprintf("the file of %s needs the package %s, for %s", say(tool), say(q.Name), say(strings.Join(q.Rules, ", ")))
-		})
-	}
-	for _, n := range got.NotDone {
-		note(func(say func(string) string) string {
-			where := ""
-			if len(n.Folders) > 0 {
-				where = " in " + say(strings.Join(n.Folders, ", "))
-			}
-			return fmt.Sprintf("%s can't do %s of %s%s: %s", say(tool), say(n.What), say(n.Rule), where, plugin.Shown(saidWords(n.Why, say)))
-		})
-	}
 }
 
 // completedEntries is the entries of tool's bindings, those that fill from

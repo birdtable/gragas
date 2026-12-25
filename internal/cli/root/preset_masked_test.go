@@ -134,7 +134,7 @@ func presetOwn(t *testing.T, files map[string]string) *journalProcess {
 	t.Helper()
 	const lock = ".gragas/lock.json"
 	j, _ := releasedInit(t, presetShipped(), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
-	buildsShipped(j, presetShipped())
+	j.sc.out.ShipsBuilds(string(j.root), presetShipped())
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}
@@ -179,7 +179,7 @@ func TestPresetsLineToTypeIsNotGivenWithAListedName(t *testing.T) {
 				t.Parallel()
 				j := presetOwn(t, c.files)
 				if c.code == exit.Refused {
-					buildsShipped(j, presetShipped())
+					j.sc.out.ShipsBuilds(string(j.root), presetShipped())
 				}
 				before := len(j.told() + sayOf(j))
 				if c.list != "" {
