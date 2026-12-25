@@ -152,14 +152,17 @@ func TestEndedCallerTakesNoSlot(t *testing.T) {
 	}
 }
 
+// uncalled is a plugin whose every call panics.
+type uncalled struct{ port.Plugin }
+
 // TestEveryPluginCallIsBounded: each call of port.Plugin takes a slot on
-// boundedPlugin. A method it does not declare is the embedded plugin's, which
-// is nil here and panics.
+// boundedPlugin, so an ended caller reaches no plugin. A method it does not
+// declare is the embedded plugin's, which panics.
 func TestEveryPluginCallIsBounded(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	p := reflect.ValueOf(boundedPlugin{calls: make(slots, 1)})
+	p := reflect.ValueOf(boundedPlugin{Plugin: uncalled{}, calls: make(slots, 1)})
 	for m := range reflect.TypeFor[port.Plugin]().Methods() {
 		if m.Name == "Manifest" || m.Name == "Close" {
 			continue
