@@ -526,6 +526,12 @@ type Lock interface {
 // written to the repository. None left out is an empty list. A capability as
 // Bases is: check asks it of a project whose tool reads ignore files.
 //
+// Every such History also answers ExcludedEach(ctx context.Context, root
+// model.Root, folder string, texts [][]byte, fold bool) ([]model.Match,
+// error): what Excluded answers for each of texts, in their order, the files
+// listed once; a text that cannot be written as asked is Unwritable, and an
+// error is for every text.
+//
 // Every History of this module also answers HeadTree(ctx context.Context,
 // root model.Root) (model.HeadTree, error): the commit and the tree of HEAD,
 // how many changes of tracked files stand beside it, and the untracked files

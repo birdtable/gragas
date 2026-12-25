@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `init` lists the release's kinds, marks those the project's files show, and says when none is named. In a project of several kinds, `init`, `upgrade` and `check` take a rule that is in force in one of its packages.
+time: 2026-12-25T07:00:00Z

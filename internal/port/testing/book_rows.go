@@ -39,7 +39,7 @@ func emptyBook() bookTables {
 		"owners": "owner_id checker_publishers", "extends": "other_rulebook version source content_hash", "imports": "other_rulebook version source content_hash",
 		"takes": "other_rulebook n take", "testedTools": "tool_id version", "testedPlugins": "name version", "testedAdapters": "name version",
 		"handPresetTool": "tool_id", "toolParts": "tool_id part", "dimensions": "dimension_id description when_missing",
-		"signs": "tag_id pattern name", "values": "tag_id dimension_id description name", "implies": "tag_id related_tag_id", "ruleFile": "n dimension_id",
+		"signs": "tag_id pattern name", "kindSigns": "tag_id pattern name", "values": "tag_id dimension_id description name", "implies": "tag_id related_tag_id", "ruleFile": "n dimension_id",
 		"checkers": checkerColumns,
 		"places":   "place_id shape line example exempts one",
 	} {

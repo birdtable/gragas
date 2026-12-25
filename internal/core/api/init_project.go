@@ -16,7 +16,8 @@ type ProjectInit struct {
 	// NamesFile is the names list what init says of a withdrawn list is held
 	// to, "" for none.
 	NamesFile string
-	// Files names the project's files beside the pin, and OpenHistory opens
+	// Files names the project's files beside the pin, a package's manifest
+	// among them, and OpenHistory opens
 	// the repository's history: with them init finds the packages it builds
 	// for. With no manifest name the project is one package.
 	Files       ProjectNames
@@ -33,6 +34,8 @@ type ProjectInit struct {
 	// Places is what the project names, as a places file holds it, nil for
 	// none: a pin replaced then keeps its own.
 	Places map[string]any
+	// packages reads the scopes of the project's packages, once overPackages set it.
+	packages func(model.Book, []string) []project.Scope
 	// Publishers are the publishers of checks the command says yes to.
 	Publishers []string
 	// Moves says the command moves the parts of a pinned project (PartsToMove):
@@ -141,6 +144,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		}
 		code = f.code
 		var pl model.Plan
+		f = f.overPackages(ctx, p, root)
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
 		units := initUnits(ctx, p, root, f, got.book)
 		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings}, f, got, inputs, units)

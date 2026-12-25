@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:f4f8cdf9d389ed1ed61afb2497cdeaccefd197c7faa4ed9b90f981009da168df`
+Listing digest: `sha256:8ef84cf71a9d7d58f125382f57c16584f95213cdf6cdf3e7618690a12b152453`
 
-Listing sum: `ff958b6e556f796c2cf149d8d3783b2e077788a0588d773c891f9bda049b134c`
+Listing sum: `e647c2c47a8bf759c9ebdfa590edef6b14193e3d26040b139826d1d904cf6a62`
 
 ## internal/port
 
@@ -211,7 +211,7 @@ Listing sum: `ff958b6e556f796c2cf149d8d3783b2e077788a0588d773c891f9bda049b134c`
 
 ## internal/model
 
-1015 exported names.
+1016 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -257,7 +257,7 @@ Listing sum: `ff958b6e556f796c2cf149d8d3783b2e077788a0588d773c891f9bda049b134c`
 - `BindingRef` (type) **internal**: `struct{Rule RuleID; Binding string}` - BindingRef names one binding of a rule by what decides it: the rule and the binding's deciding fields (every field but the remedy, which is display only), never its place in the rule's Bindings.
 - `BindingSeverities` (func) **internal**: `func() []Severity` - BindingSeverities is the closed set a rule's binding takes: Severities, then off, below every one of them.
 - `Block` (type) **internal**: `interface{}` - A Block is one part of a Screen.
-- `Book` (type) **internal**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; RuleMaps []RuleMapDecl; History []HistoryEntry; ToolParts map[string][]string `json:"-"`; Signs []Sign `json:"-"`; Vocabulary Vocabulary `json:"-"`} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
+- `Book` (type) **internal**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; RuleMaps []RuleMapDecl; History []HistoryEntry; ToolParts map[string][]string `json:"-"`; Signs []Sign `json:"-"`; KindSigns []Sign `json:"-"`; Vocabulary Vocabulary `json:"-"`} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
 - `BrokenCheck` (type) **internal**: `struct{Check string; Rows [][]string; More int}` - BrokenCheck is what one check of the tables found in a load: its first rows, each the values its query answered, and how many more there were.
 - `BrokenChecks` (type) **internal**: `struct{Checks []BrokenCheck}` - BrokenChecks is what the store's refusal of a load carries when checks find rows: every such check, in the order they were handed over.
 - `BrokenChecks.Error` (method) **internal**: `func() string` - Error is each check by name with its rows, on one line.
@@ -721,6 +721,7 @@ Listing sum: `ff958b6e556f796c2cf149d8d3783b2e077788a0588d773c891f9bda049b134c`
 - `MarkUnproven` (const) **internal**: `Mark = "unproven"` - The four marks.
 - `MarkWarns` (const) **internal**: `Mark = "warns"` - The four marks.
 - `Marks` (func) **internal**: `func() []Mark` - Marks is the closed set, in the order spec 17.3 lists them.
+- `Match` (type) **internal**: `struct{Files []string; Unwritable bool}` - Match is what one of several pattern texts leaves out of a repository's files.
 - `MaxRung` (const) **internal**: `Rung = 6` - MaxRung is the highest rung.
 - `May` (const) **internal**: `Strength = "may"` - The three strengths.
 - `Message` (type) **internal**: `struct{Commit string; Text string}` - Message is one commit's message, as its object stores it.
@@ -2456,4 +2457,6 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `ae3790769e08a6effad5e8168aeb2b225475b22e8f63890f4613bf5b3692db8f` the lock has one form, format 3: LockRecord gains Package, the place of the installed package, and always lists Written; no reader of an older form is kept. Experimental.
 - step `8307f7402ebcf21e7c010f34f395fee055ea3d84e5ffc5fe09e087e376a755d0` port gains ErrSourceForm, a source in no form this machine fetches a release from, so an upgrade names the source to correct and not a path to make readable. Experimental.
 - step `b8926efb416ab6a9114dc4b376ee53cf04fb38b9eee328e342c91aacf92d07d9` port gains ErrSourceUnread, a source path that could not be looked at, so an upgrade does not blame the releases cache for it. Experimental.
+- step `318f0adf4d1a108947504de69d525df40c16ca3d546bf81e847d00810e63c43c` model.Match, what one text of several leaves out: its files, or Unwritable for a text that cannot be written without case, so one ask answers every line of an ignore file. Internal.
 - step `eed8bb8da48dc44fdc82a930585b06db26bff4451114216e1f5678c8f854e01d` a rule's scope carries the tags it is matched by and an exemption says where it applies, so that every command answers alike whether a rule applies here. Internal and experimental.
+- step `b5232c76d8026d6455aa47e620235649008aeb5f790a9bb88a8a357df1d092da` model.Book gains KindSigns, the signs init reads to mark the kinds the files of a project show. Internal.

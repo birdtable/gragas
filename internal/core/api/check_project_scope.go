@@ -24,6 +24,9 @@ type scoped struct {
 	// unit does not declare: none of them is judged there.
 	undecided [][]string
 	read      *heldInputs
+	// shared is the run of the plugin reads, ended once the configs are
+	// judged.
+	shared *sharedRead
 }
 
 // scopeBook holds each active and trial rule with a config binding below the review rung to

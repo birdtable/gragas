@@ -5,6 +5,7 @@ package coreapi
 // release the lock holds. Nothing is written and no installer starts.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -258,15 +259,14 @@ func (r upgradeRead) manifestsUnread(to pinnedRelease, err error) error {
 
 // upgradeInstall is installMoves for the two releases r moves between, none
 // where r is given no line maker.
-func (r upgradeRead) upgradeInstall(from, to pinnedRelease, version string) ([]string, error) {
+func (r upgradeRead) upgradeInstall(ctx context.Context, from, to pinnedRelease, version string) ([]string, error) {
 	if r.line == nil {
 		return nil, nil
 	}
-	tags := r.l.Pin.Tags
 	side := func(p pinnedRelease, version string) (installSide, error) {
 		released, err := releasedTools(r.p.Tree, p.held)
 		ask := ProjectWiringAsk{Line: r.line, Source: p.source, Version: version, Released: released}
-		return installSide{ask: ask, tools: usedTools(p.book, tags)}, err
+		return installSide{ask: ask, tools: usedTools(p.book, packageScopes(ctx, r.p, r.l, r.ask, p.book))}, err
 	}
 	was, err := side(from, r.lock.ReleaseVersion())
 	if err != nil {

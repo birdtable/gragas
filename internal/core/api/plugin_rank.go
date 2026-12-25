@@ -99,6 +99,8 @@ type rankers struct {
 	// no plugin is asked to rank a value of one, and none is wanted, so a
 	// pair of one ranks unknown and never ends the read not ready.
 	handWritten []string
+	// calls, when set, bounds the rank calls with the command's plugin calls.
+	calls slots
 
 	opened   bool
 	by       map[string]port.Plugin
@@ -156,8 +158,8 @@ func (r *rankers) rank(ctx context.Context, tool string, aspect plugin.Aspect, k
 		r.err = fmt.Errorf("the plugin %s %s serves no version of %s to rank at: %w", m.Name, m.Version, tool, err)
 		return plugin.WordUnknown
 	}
-	resp, err := pl.Rank(ctx, plugin.RankRequest{ToolVersion: version,
-		Pairs: []plugin.Pair{{Key: key, Aspect: aspect, Preset: preset, Found: found}}})
+	resp, err := inSlot(ctx, r.calls, plugin.RankRequest{ToolVersion: version,
+		Pairs: []plugin.Pair{{Key: key, Aspect: aspect, Preset: preset, Found: found}}}, pl.Rank)
 	if err == nil && len(resp.Words) != 1 {
 		err = fmt.Errorf("it gave %d words for one pair", len(resp.Words))
 	}

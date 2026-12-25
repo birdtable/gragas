@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/birdtable/gragas/internal/apply"
@@ -23,7 +24,7 @@ const readStep = 250 * time.Millisecond
 // Reads is how the read runs of one command take their turn on a root: the
 // journal's Begin decides, and the root lock only orders those that wait. One
 // Reads is one command's, so the bound is the command's and not each read's,
-// and its reads run one at a time.
+// and its turn on the root is taken by one read at a time.
 type Reads struct {
 	Lock port.Lock
 	// Bound is what is left of the command's wait, and Step the wait between
@@ -34,9 +35,18 @@ type Reads struct {
 	// Unreleased, when set, is told of a root lock that could not be put
 	// back. The read it was held for stands.
 	Unreleased func(error)
+	// Blocked is that the sandbox setting is netblock, so a run of a sandboxed
+	// read is held by the network block.
+	Blocked bool
 
+	// runs keeps reads apart when Blocked: host/tool grants a held run its
+	// folders on the ground that no program without a block is alive.
+	runs sync.RWMutex
 	// answers is the plugin calls already answered in this command.
 	answers *answers
+	// calls and programs are the command's bounds of plugin calls and of
+	// programs at once.
+	calls, programs slots
 
 	holds  bool
 	waited time.Duration
@@ -45,7 +55,8 @@ type Reads struct {
 
 // NewReads is the Reads of a command that holds no root lock.
 func NewReads(l port.Lock) *Reads {
-	return &Reads{Lock: l, Bound: ReadWait, Step: readStep, answers: &answers{kept: map[canon.Digest]*keptAnswer{}}}
+	return &Reads{Lock: l, Bound: ReadWait, Step: readStep, answers: &answers{kept: map[canon.Digest]*keptAnswer{}},
+		calls: make(slots, mostAtOnce), programs: make(slots, mostAtOnce)}
 }
 
 // Holding is r for a command that holds the root lock itself. Its caller says

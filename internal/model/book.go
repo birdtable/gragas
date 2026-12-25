@@ -73,6 +73,8 @@ type Book struct {
 	// Signs are the files that show a part in a project: the path and
 	// file_present matchers of the parts' tags, ordered by part and row.
 	Signs []Sign `json:"-"`
+	// KindSigns are the same for a kind: Part is the kind's tag.
+	KindSigns []Sign `json:"-"`
 	// Vocabulary is what a tag can be, in a book loaded from the tables.
 	Vocabulary Vocabulary `json:"-"`
 }

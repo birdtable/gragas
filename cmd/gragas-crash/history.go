@@ -86,6 +86,11 @@ func (oneCommit) Excluded(context.Context, model.Root, string, []byte, bool) ([]
 	return []string{}, nil
 }
 
+// ExcludedEach answers no file for each text, as Excluded does.
+func (oneCommit) ExcludedEach(_ context.Context, _ model.Root, _ string, texts [][]byte, _ bool) ([]model.Match, error) {
+	return make([]model.Match, len(texts)), nil
+}
+
 func (h oneCommit) Blob(_ context.Context, root model.Root, _, p string) ([]byte, error) {
 	return h.tree.Read(root, p)
 }

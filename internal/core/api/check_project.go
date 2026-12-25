@@ -134,7 +134,10 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
 		sc.by = pluginTools{book: rep.Book, exempt: liveRows(repo, date), show: show, pinned: l.Pin.Places}
 		var said []audit.Source
-		configs, said, unopened = sc.by.add(ctx, p.Tree, ask.Plugins, got, bs, sources)
+		reading := ask.Plugins.sharingReads(ctx)
+		sc.shared = reading.shared
+		configs, said, unopened = sc.by.add(ctx, p.Tree, reading, got, bs, sources)
+		reading.shared.name(configs)
 		judge, done := against(ctx, rep.Book, ask.Plugins, show)
 		// a plugin of another language need not be installed: the release says
 		// its config files' names. An installed one that fails stops them all
@@ -148,7 +151,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, others...)
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
 			Repo: repo, Follow: followIn(p.Tree, l.Root), Sources: configs, Exempt: liveRows(repo, date),
-			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested, configs), TOML: audit.TOML(ask.TOML),
+			ExemptAt: liveRowsAt(repo, date), Entries: reading.entries(rep.Book.Identity.Tested, configs), TOML: audit.TOML(ask.TOML),
 			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
 			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
 		}, units, asked)

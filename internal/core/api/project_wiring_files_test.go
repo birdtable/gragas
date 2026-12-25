@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
 )
@@ -102,7 +103,7 @@ func TestWiringToolsWithoutTheFlag(t *testing.T) {
 			rule("web.a.1", model.Active, bound("not-taken", model.SeverityError)),
 		},
 	}
-	if got := usedTools(book, []string{"part:go"}); !slices.Equal(got, []string{"a", "b"}) {
+	if got := usedTools(book, []project.Scope{project.DeclaredScope(book, []string{"part:go"})}); !slices.Equal(got, []string{"a", "b"}) {
 		t.Errorf("tools: %v", got)
 	}
 }
