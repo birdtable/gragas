@@ -26,6 +26,7 @@ func (p countedPlugins) Open(context.Context, string, model.PluginRef) (port.Plu
 }
 
 func TestAPluginIsOpenedOnce(t *testing.T) {
+	t.Parallel()
 	var opens atomic.Int32
 	o := OpenOnce(countedPlugins{opens: &opens})
 	var wg sync.WaitGroup
@@ -46,6 +47,7 @@ func TestAPluginIsOpenedOnce(t *testing.T) {
 }
 
 func TestARefusedOpenIsAskedAgain(t *testing.T) {
+	t.Parallel()
 	var opens atomic.Int32
 	o := OpenOnce(countedPlugins{opens: &opens, err: errors.New("not approved")})
 	for range 2 {

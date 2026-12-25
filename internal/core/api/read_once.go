@@ -3,6 +3,7 @@ package coreapi
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 
@@ -106,10 +107,13 @@ func onceAnswer[A any, P wireAnswer[A]](ctx context.Context, p oncePlugin, op st
 	if a.body != nil {
 		var got A
 		v, err := canon.Decode(a.body)
-		if err != nil {
-			return none, err
+		if err == nil {
+			err = P(&got).FromCanon(v)
 		}
-		return got, P(&got).FromCanon(v)
+		if err != nil {
+			return none, fmt.Errorf("a plugin's kept answer: %w", err)
+		}
+		return got, nil
 	}
 	got, err := call()
 	if err != nil {
@@ -126,7 +130,7 @@ func onceAnswer[A any, P wireAnswer[A]](ctx context.Context, p oncePlugin, op st
 func inString(s string) ([]byte, error) {
 	text, err := canon.Encode(canon.String(s), canon.Canonical)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("a folder's path: %w", err)
 	}
 	return []byte(strings.Trim(string(text), "\"\n")), nil
 }

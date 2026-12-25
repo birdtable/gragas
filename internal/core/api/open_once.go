@@ -12,8 +12,11 @@ import (
 // to every later Open of the same root and ref, so it is read, held to its lock
 // and approval, and compiled once, and a file changed on disk afterwards is not
 // picked up in that command. A refusal is not kept. Each call of a plugin still
-// runs an instance of its own.
+// runs an instance of its own. No plugins are still none.
 func OpenOnce(plugins port.Plugins) port.Plugins {
+	if plugins == nil {
+		return nil
+	}
 	return &openOnce{Plugins: plugins, kept: map[openKey]*keptOpen{}}
 }
 

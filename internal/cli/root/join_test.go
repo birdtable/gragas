@@ -3,6 +3,7 @@ package root
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -164,9 +165,11 @@ func TestTheCheckIsHandedTheWorldsPluginsAndTheFoldersRoot(t *testing.T) {
 	t.Parallel()
 	k := joined(t, "/w/repo", map[string]map[string]string{"/w/repo": {"a.txt": "a\n"}})
 	world := k.s.p.World
+	// The plugins are the world's, opened once a command.
+	once := coreapi.OpenOnce(world.Plugins)
 	want := func(who string, got coreapi.AuditPlugins) {
 		t.Helper()
-		if got.Plugins != world.Plugins || got.Steps != world.Steps || got.Sandbox != world.Sandbox || got.FileJournal != world.FileJournal || got.Clock != world.Clock {
+		if !reflect.DeepEqual(got.Plugins, once) || got.Steps != world.Steps || got.Sandbox != world.Sandbox || got.FileJournal != world.FileJournal || got.Clock != world.Clock {
 			t.Errorf("%s: %+v, want the world's own ports", who, got)
 		}
 		if got.Plugins == nil || got.Steps == nil || got.Sandbox == nil || got.FileJournal == nil || got.Clock == nil || got.OpenHistory == nil {

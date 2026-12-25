@@ -30,6 +30,7 @@ func (p countedPlugin) Entries(context.Context, plugin.EntriesRequest) (plugin.E
 }
 
 func TestTheSameRequestIsAskedOnce(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	p := NewReads(nil).once(countedPlugin{calls: &calls})
 	ask := func(version, scratch, data string, want int) {
@@ -49,6 +50,7 @@ func TestTheSameRequestIsAskedOnce(t *testing.T) {
 }
 
 func TestAFailedCallIsAskedAgain(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	p := NewReads(nil).once(countedPlugin{calls: &calls, err: errors.New("out of time")})
 	for range 2 {
@@ -62,6 +64,7 @@ func TestAFailedCallIsAskedAgain(t *testing.T) {
 }
 
 func TestAFileEqualToTheReleasesIsNotRead(t *testing.T) {
+	t.Parallel()
 	read := func(merged string) int {
 		c := &placedCheck{from: toPlace{targets: map[string][]plugin.Target{"x": {plugin.TargetSource}}}}
 		err := c.entries(t.Context(), project.PlaceFile{Tool: "x", Data: []byte("a")}, project.PlaceFile{Tool: "x", Own: "own", Data: []byte(merged)})
@@ -81,6 +84,7 @@ func TestAFileEqualToTheReleasesIsNotRead(t *testing.T) {
 }
 
 func TestAnotherManifestOrTargetIsAskedAgain(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	reads := NewReads(nil)
 	for i, c := range []struct {
@@ -99,6 +103,7 @@ func TestAnotherManifestOrTargetIsAskedAgain(t *testing.T) {
 }
 
 func TestAnAnswerThatNamesTheScratchFolderIsNotKept(t *testing.T) {
+	t.Parallel()
 	calls := 0
 	made := "/scratch/one"
 	inside := made + "/d"
