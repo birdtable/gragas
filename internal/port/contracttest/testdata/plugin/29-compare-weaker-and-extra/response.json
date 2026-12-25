@@ -1,0 +1,1 @@
+{"ok":{"lines":[{"file":"standin.conf","line":1,"end_line":1,"rule":"r.k","folders":[""],"verdict":"weaker","ours":"on","theirs":"off","looser":true},{"file":"standin.conf","line":2,"end_line":2,"rule":"","folders":[""],"verdict":"extra","theirs":"on"}],"missing":[],"unread":[]}}

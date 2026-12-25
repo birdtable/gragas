@@ -20,7 +20,7 @@ func standinAdded(t *testing.T, dir string, env map[string]string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "preset"], "delivery": "none", "extends": false, "warning": false, "code_configs": [], "config": {"files": ["standin.conf"]}, ` +
+	manifest := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "preset"], "delivery": "none", "extends": false, "warning": false, "code_configs": [], "config": {"files": ["standin.conf"]}, ` +
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "preset": {"path": "standin.conf", "inputs": [], "mark": true}, "wasm": "` + sha256Of(module) + `"}` + "\n"
 	folder := filepath.Join("vendor", "standin", "1.0.0")
 	put(t, filepath.Join(dir, folder), map[string]string{"plugin.json": manifest, "plugin.wasm": string(module)})

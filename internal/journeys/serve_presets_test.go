@@ -48,7 +48,7 @@ const placedWiring = `"delivery": "place", "extends": false, "place": ["` + pres
 func servePresetsWired(t *testing.T, dir string, do func(args ...string) result, name, wiring string) {
 	t.Helper()
 	module := configtest.StandinWasm(t)
-	manifest := `{"contract": 3, "needs": [], "kind": "tool", "name": "` + name + `", "version": "1.0.0", "tool": "golangci-lint", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["preset"], ` + wiring + `, "warning": false, ` +
+	manifest := `{"contract": 4, "needs": [], "kind": "tool", "name": "` + name + `", "version": "1.0.0", "tool": "golangci-lint", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["preset"], ` + wiring + `, "warning": false, ` +
 		`"programs": [{"id": "golangci-lint", "path": "bin/golangci-lint", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "preset": {"path": "` + presetFile + `", "inputs": [], "mark": true}, "wasm": "` + sha256Of(module) + `"}` + "\n"
 	from := path.Join("author", name, "1.0.0")
 	folder := filepath.Join(dir, filepath.FromSlash(from))

@@ -3,6 +3,7 @@ package porttest
 import (
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -61,6 +62,10 @@ func standinLeftOut(e plugin.BuildEntry, folder string, out []plugin.RuleLeftOut
 	return len(e.Rules) > 0
 }
 
+// standinBeside is the name of the project's own file beside a built one, which the
+// standin's config cannot take in: build puts its lines after the entries.
+const standinBeside = "project.conf"
+
 // standinBuild writes the entries of each package as its standin.conf. It
 // writes no options, levels, changed or shown values, and names each as not
 // done.
@@ -68,6 +73,16 @@ func standinBuild(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 	out := plugin.BuildResponse{Files: []plugin.BuiltFile{}, Requires: []plugin.Requirement{}, Lines: []plugin.AddLine{}, NotDone: []plugin.NotDone{}}
 	notDone := func(rule, what string, folders []string) {
 		out.NotDone = append(out.NotDone, plugin.NotDone{Rule: rule, What: what, Folders: append([]string{}, folders...), Why: "the standin writes none"})
+	}
+	var beside strings.Builder
+	for i, f := range in.Own {
+		if path.Base(f.Path) != standinBeside {
+			continue
+		}
+		if _, why := standinLines(f); why != "" {
+			return out, standinError(plugin.CodeRefused, "/own/"+strconv.Itoa(i), "%s", why)
+		}
+		beside.WriteString(strings.TrimSuffix(*f.Data.Text, "\n") + "\n")
 	}
 	for _, p := range in.Packages {
 		entries := slices.Clone(p.Entries)
@@ -87,6 +102,7 @@ func standinBuild(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 			}
 			sb.WriteString(standinLine(e.Key, standinState(e.Off, e.Severity)) + "\n")
 		}
+		sb.WriteString(beside.String())
 		out.Files = append(out.Files, plugin.BuiltFile{Path: standinBuiltPath(p.Folder), Text: sb.String(), Role: plugin.RoleBuilt, Folder: p.Folder})
 	}
 	for _, l := range in.Level {
@@ -183,18 +199,23 @@ func standinMissing(p plugin.BuildPackage, built []plugin.File) []plugin.Missing
 func standinCompare(in plugin.CompareRequest) (plugin.CompareResponse, error) {
 	out := plugin.CompareResponse{Lines: []plugin.CompareLine{}, Missing: []plugin.Missing{}, Unread: []plugin.Unread{}}
 	for _, f := range in.Own {
-		i := slices.IndexFunc(in.Packages, func(k plugin.BuildPackage) bool { return standinBuiltPath(k.Folder) == f.Path })
-		if i < 0 {
-			continue
+		of := in.Packages
+		if path.Base(f.Path) != standinBeside {
+			i := slices.IndexFunc(in.Packages, func(k plugin.BuildPackage) bool { return standinBuiltPath(k.Folder) == f.Path })
+			if i < 0 {
+				continue
+			}
+			of = in.Packages[i : i+1]
 		}
-		p := in.Packages[i]
 		lines, why := standinLines(f)
 		if why != "" {
 			out.Unread = append(out.Unread, plugin.Unread{File: f.Path, Why: why})
 		}
-		for j, s := range lines {
-			overridden := slices.ContainsFunc(lines[j+1:], func(o standinSaid) bool { return o.key == s.key })
-			out.Lines = append(out.Lines, standinJudged(f.Path, p.Folder, s, p.Entries, overridden)...)
+		for _, p := range of {
+			for j, s := range lines {
+				overridden := slices.ContainsFunc(lines[j+1:], func(o standinSaid) bool { return o.key == s.key })
+				out.Lines = append(out.Lines, standinJudged(f.Path, p.Folder, s, p.Entries, overridden)...)
+			}
 		}
 	}
 	for _, p := range in.Packages {

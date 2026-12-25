@@ -220,7 +220,7 @@ func ontoNoTable(t *testing.T, source builtSource, first builtRelease, dir strin
 func harnessAdded(t *testing.T, s builtSource) {
 	t.Helper()
 	folder := filepath.Join("author", moveHarness, moveHarnessVersion)
-	manifest := `{"contract":3,"harness":{"folder":".helper","index":"RULES.md"},"kind":"harness","name":"` + moveHarness +
+	manifest := `{"contract":4,"harness":{"folder":".helper","index":"RULES.md"},"kind":"harness","name":"` + moveHarness +
 		`","needs":[],"version":"` + moveHarnessVersion + `","wasm":"` + sha256Of([]byte(pluginWasm)) + `"}` + "\n"
 	put(t, filepath.Join(s.book, folder), map[string]string{"plugin.json": manifest, "plugin.wasm": pluginWasm})
 	ends(t, "plugin add", run(t, s.book, s.env, "plugin", "add", filepath.ToSlash(folder), "--apply"), 0, "done")

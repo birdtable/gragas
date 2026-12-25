@@ -123,7 +123,7 @@ func presetShipped() map[string]string {
 	return map[string]string{
 		"presets/" + presetNamed + "/standin.conf": "lines\n",
 		at + "plugin.wasm":                         mod,
-		at + "plugin.json": `{"contract":3,"needs":[],"kind":"tool","name":"` + presetNamed + `","version":"1.0.0","tool":"` + presetNamed + `","tool_versions":">=1.0.0 <2.0.0",` +
+		at + "plugin.json": `{"contract":4,"needs":[],"kind":"tool","name":"` + presetNamed + `","version":"1.0.0","tool":"` + presetNamed + `","tool_versions":">=1.0.0 <2.0.0",` +
 			`"targets":["source"],"provides":["entries","merge"],"merge":{"project":"project.json","file":"standin.conf"},"delivery":"place","extends":false,"warning":false,"place":["standin.conf"],` +
 			`"setting":{"file":"standin.conf","argv":["--config","{file}"]},"programs":[{"id":"` + presetNamed + `","path":"bin/standin","version_argv":["--version"],"versions":">=1.0.0 <2.0.0"}],` +
 			`"wasm":"` + digest.Prefixed([]byte(mod)) + `"}` + "\n",
