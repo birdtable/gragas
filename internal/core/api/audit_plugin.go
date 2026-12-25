@@ -142,7 +142,7 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 			out, err = plugin.EntriesResponse{}, errors.Join(err, cerr)
 		}
 	}()
-	read := pluginRead{sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project}
+	read := pluginRead{sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads}
 	if a.Found != nil {
 		read.found = func(f model.Found) { a.Found.note(tool, f) }
 	}

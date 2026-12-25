@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/birdtable/gragas/internal/apply"
@@ -34,7 +35,13 @@ type Reads struct {
 	// Unreleased, when set, is told of a root lock that could not be put
 	// back. The read it was held for stands.
 	Unreleased func(error)
+	// Blocked is that the sandbox setting is netblock, so a run of a sandboxed
+	// read is held by the network block.
+	Blocked bool
 
+	// runs keeps reads apart when Blocked: host/tool grants a held run its
+	// folders on the ground that no program without a block is alive.
+	runs sync.RWMutex
 	// answers is the plugin calls already answered in this command.
 	answers *answers
 	// calls and programs are the command's bounds of plugin calls and of

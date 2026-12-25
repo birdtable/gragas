@@ -108,6 +108,8 @@ type pluginRead struct {
 	history func() (port.History, error)
 	// found, when set, is told the tool the read's steps bound to.
 	found func(model.Found)
+	// reads, when set, orders this read among the command's others.
+	reads *Reads
 	// project says the read is of the project's files too, not of the config
 	// alone: they are mirrored with or without a config, the read runs at the
 	// sandboxed level, and a link among them is not passed over.
@@ -151,6 +153,8 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 		text := string(data)
 		files, cfg = []model.File{{Path: path.Join(links.under, base), Data: data}}, []plugin.Config{{Path: base, Data: &plugin.Bytes{Text: &text}}}
 	}
+	// given back after the folder's release, whose defer is below
+	defer r.reads.apart(level)()
 	sc, err := r.sandbox.Prepare(ctx, model.Prepare{Level: level, Seconds: lintersSeconds, Config: files, Resolve: links.resolve, Above: links.above})
 	if err != nil {
 		return plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be made: %w", tool, links.unmade(err))

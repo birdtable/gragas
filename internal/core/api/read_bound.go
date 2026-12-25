@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -78,6 +79,21 @@ func (r *Reads) callSlots() slots {
 		return nil
 	}
 	return r.calls
+}
+
+// apart takes a read's turn among the others at level, and answers what gives
+// it back. Behind the network block, sandboxed reads go side by side and any
+// other read goes alone. The caller holds no slot and no other turn.
+func (r *Reads) apart(level model.Level) (giveBack func()) {
+	if r == nil || !r.Blocked {
+		return func() {}
+	}
+	if level == model.Sandboxed {
+		r.runs.RLock()
+		return r.runs.RUnlock
+	}
+	r.runs.Lock()
+	return r.runs.Unlock
 }
 
 // steps is s with every start of a program holding one of the command's slots.
