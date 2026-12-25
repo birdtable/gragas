@@ -175,6 +175,8 @@ func (e *packageProject) run(t *testing.T, command string) packageRun {
 	case "explain":
 		_, out.err = coreapi.ExplainProject(t.Context(), p, start, pinFile, []string{untooled}, e.ask)
 	case "query":
+		// the facts of the project are read with the release's own tag tables
+		e.SeedStore(porttest.StoreSeed{Others: emptyTables, Selects: map[string]model.StoreRows{"select 1": {Columns: []string{"1"}, Rows: [][]any{{int64(1)}}}}})
 		_, out.err = coreapi.QueryProject(t.Context(), p, start, pinFile, model.QueryAsk{SQL: "select 1"}, e.ask)
 	case "status":
 		out.status, out.err = coreapi.StatusAt(t.Context(), p, start, pinFile, coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, WithdrawnDays: e.ask.WithdrawnDays,
@@ -190,8 +192,9 @@ func (e *packageProject) run(t *testing.T, command string) packageRun {
 // TestEveryReaderLooksInTheOneOrder: explain, query, status and check each
 // read the fetched copy where there is one, the filled one where there is no
 // fetched one, and fill one from the installed package where there is neither.
-// A copy found is the only one read, and the package is not opened for it. With
-// none of the three the command is not ready, and nothing is fetched.
+// A copy found is the only one the release is read from, and the package is not
+// opened for it, but by check, which holds the package whatever copy it read.
+// With none of the three the command is not ready, and nothing is fetched.
 //
 // Risk: one command that looks in another order judges a project by another
 // copy than the next one does. Planted: the Filled call taken out of
@@ -249,8 +252,8 @@ func TestEveryReaderLooksInTheOneOrder(t *testing.T) {
 				if got.bookRead(e.filled(t)) == c.readsFetched {
 					t.Errorf("the filled copy was read: %v, want %v", got.bookRead(e.filled(t)), !c.readsFetched)
 				}
-				if opened := got.bookRead(e.root + "/" + packageIn); opened != c.opensPackage {
-					t.Errorf("the package was opened: %v, want %v", opened, c.opensPackage)
+				if opened := got.bookRead(e.root + "/" + packageIn); opened != (c.opensPackage || c.installed && command == "check") {
+					t.Errorf("the package was opened: %v", opened)
 				}
 			})
 		}
@@ -388,11 +391,11 @@ func TestWithThePackageInstalledNoReleaseIsFetched(t *testing.T) {
 				if !maps.Equal(got.source, want) {
 					t.Errorf("the source was asked %v, want %v", got.source, want)
 				}
+				if got.err != nil && command != "explain" {
+					t.Fatal(got.err)
+				}
 				if !reports {
 					return
-				}
-				if got.err != nil {
-					t.Fatal(got.err)
 				}
 				says := len(ofKind(got.check, model.GateWithdrawn)) == 1 || slices.ContainsFunc(got.status.Warnings, func(w model.StatusWarning) bool {
 					return w.Kind == model.WarnWithdrawn && strings.Contains(w.Msg, "1.0.0")

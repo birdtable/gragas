@@ -17,6 +17,7 @@ import (
 	"fmt"
 
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -180,7 +181,7 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	var err error
 	medium := p.Medium
 	if pin.own.Version != "" {
-		medium = readersOf(p).For(pin.own)
+		medium = readersOf(p, pin.say).For(pin.own)
 	}
 	if rs.Fetch {
 		got, err = release.Fetch(ctx, port.Readers{Medium: medium, Remote: p.Remote}, p.Tree, rs.Cache, want, nil)
@@ -223,16 +224,16 @@ func (pin pinned) absent(err error, again, source string) error {
 	if again == "" && pin.role == "parent" {
 		return &ParentError{Err: err, Next: FetchParentLine,
 			Msg: fmt.Sprintf("the parent %s is not in the releases cache, and this command fetches nothing: release %s of %s from %s, held to %s %s, is fetched by %s",
-				pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash, FetchParentLine)}
+				pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash, FetchParentLine) + project.PackageLeft(err)}
 	}
 	if again == "" {
 		return &ParentError{Err: err,
 			Msg: fmt.Sprintf("the %s %s is not in the releases cache, and this command fetches nothing: release %s of %s from %s, held to %s %s, is fetched by a command that reads it run with --apply (rule exclude, rule include, bind, rebind or unbind)",
-				pin.role, pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash)}
+				pin.role, pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash) + project.PackageLeft(err)}
 	}
 	return &ParentError{Err: err, Next: again,
 		Msg: fmt.Sprintf("the %s %s is not in the releases cache, and a run without --apply fetches nothing: the first step of the plan is to fetch release %s of %s from %s, held to %s %s",
-			pin.role, pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash)}
+			pin.role, pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash) + project.PackageLeft(err)}
 }
 
 // parentBundle is the bundle of the book's parent: nil for a book that is no

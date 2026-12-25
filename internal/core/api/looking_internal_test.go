@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"errors"
+	"maps"
 	"strings"
 	"testing"
 
@@ -84,11 +85,11 @@ func TestAReleaseIsLookedForInOneOrder(t *testing.T) {
 	sum := porttest.TreeSum(files)
 	w, root := lookingWorld(t, packagedAt(packagePlace, files))
 	p := w.Ports()
-	bare := readersOf(p).For(lookedFor(root, sum, ""))
+	bare := readersOf(p, nil).For(lookedFor(root, sum, ""))
 	_, err := bare.Held(t.Context(), lookingFrom, "1.0.0")
 	notTaken(t, w, sum, err)
 
-	filled, err := readersOf(p).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
+	filled, err := readersOf(p, nil).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
 	if err != nil || !filled.Filled || textIn(t, w, filled) != "one\n" {
 		t.Fatalf("Held with the package = %+v, %v; want a copy filled from it", filled, err)
 	}
@@ -100,7 +101,7 @@ func TestAReleaseIsLookedForInOneOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := readersOf(p).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
+	got, err := readersOf(p, nil).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
 	if err != nil || got.Filled || got.Root != fetched.Root {
 		t.Errorf("Held = %+v, %v; want the fetched copy at %s", got, err, fetched.Root)
 	}
@@ -121,7 +122,7 @@ func TestAFetchedCopyIsAnsweredWhateverThePinSays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := readersOf(p).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
+	got, err := readersOf(p, nil).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
 	if err != nil || got.Filled || got.Root != fetched.Root {
 		t.Errorf("Held = %+v, %v; want the fetched copy at %s", got, err, fetched.Root)
 	}
@@ -139,15 +140,13 @@ func TestEachRulebookIsReadFromItsOwnPackage(t *testing.T) {
 	t.Parallel()
 	one, two := lookingFiles("one\n"), lookingFiles("two\n")
 	files := packagedAt(packagePlace, one)
-	for at, text := range packagedAt(otherPackage, two) {
-		files[at] = text
-	}
+	maps.Copy(files, packagedAt(otherPackage, two))
 	w, root := lookingWorld(t, files)
 	const otherFrom = "https://example.com/other.git"
 	w.SeedRelease(otherFrom, "v2.0.0", two)
 	first := lookedFor(root, porttest.TreeSum(one), packagePlace)
 	second := model.ProjectRelease{Root: root, Rulebook: "other", Source: otherFrom, Version: "2.0.0", Fingerprint: porttest.TreeSum(two), Package: otherPackage}
-	rd := readersOf(w.Ports())
+	rd := readersOf(w.Ports(), nil)
 	if _, err := rd.For(first).Held(t.Context(), otherFrom, "2.0.0"); !errors.Is(err, port.ErrNotFetched) {
 		t.Errorf("the first one's medium answers the second release: %v; want port.ErrNotFetched", err)
 	}
@@ -173,7 +172,8 @@ func TestEachRulebookIsReadFromItsOwnPackage(t *testing.T) {
 // TestAPlaceTheProjectChoseIsHeldToThePin: the lock's place is the project's
 // own word, so what is there is taken only when its files have the recorded
 // fingerprint and its folder is inside the project and not git's or gragas's.
-// The reason is said, and the release is one that is not fetched.
+// The reason is kept whole for the code and said in fixed words, and the release
+// is one that is not fetched.
 //
 // Risk: a pull request that changes the lock alone chooses the rules it is
 // checked by.
@@ -206,10 +206,44 @@ func TestAPlaceTheProjectChoseIsHeldToThePin(t *testing.T) {
 			for at, target := range c.links {
 				w.Link(root, at, target)
 			}
-			_, err := readersOf(w.Ports()).For(lookedFor(root, sum, c.at)).Held(t.Context(), lookingFrom, "1.0.0")
+			_, err := readersOf(w.Ports(), nil).For(lookedFor(root, sum, c.at)).Held(t.Context(), lookingFrom, "1.0.0")
 			notTaken(t, w, sum, err)
-			if !strings.Contains(err.Error(), c.says) {
-				t.Errorf("Held = %v; want the reason to say %q", err, c.says)
+			left, ok := errors.AsType[*packageLeft](err)
+			if !ok || !strings.Contains(left.why.Error(), c.says) {
+				t.Fatalf("Held = %v; want a package left, for the reason %q", err, c.says)
+			}
+			if said := err.Error(); !strings.HasSuffix(said, "; "+packageReason(c.at, left.why)) || strings.Contains(said, sum) {
+				t.Errorf("Held says %q; want the reason in its fixed words alone", said)
+			}
+		})
+	}
+}
+
+// TestAFilesNameInAPackageIsNotSaid: a package that is refused for one file
+// says nothing of the file, whose name may hold a word of the names list.
+//
+// Risk: a marked word is printed from a folder anyone can put a file in.
+func TestAFilesNameInAPackageIsNotSaid(t *testing.T) {
+	t.Parallel()
+	const marked = "zorbquux"
+	good := lookingFiles("one\n")
+	sum := porttest.TreeSum(good)
+	for name, link := range map[string]bool{"a file more": false, "a link": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := packagedAt(packagePlace, good)
+			if !link {
+				files[packagePlace+"/"+marked+".md"] = "more\n"
+			}
+			w, root := lookingWorld(t, files)
+			if link {
+				w.Link(root, packagePlace+"/"+marked, "docs/a.md")
+			}
+			say := func(word string) string { return strings.ReplaceAll(word, marked, "(hidden)") }
+			_, err := readersOf(w.Ports(), say).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
+			notTaken(t, w, sum, err)
+			if strings.Contains(err.Error(), marked) {
+				t.Errorf("Held says %q; want no name of a file", err)
 			}
 		})
 	}
@@ -228,7 +262,7 @@ func TestAPinWithNoHashTakesNoPackage(t *testing.T) {
 			p := w.Ports()
 			tree := &rootsOpened{Tree: p.Tree}
 			p.Tree = tree
-			_, err := readersOf(p).For(lookedFor(root, hash, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
+			_, err := readersOf(p, nil).For(lookedFor(root, hash, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
 			notTaken(t, w, hash, err)
 			if len(tree.opened) > 0 {
 				t.Errorf("opened %v; want no folder opened", tree.opened)

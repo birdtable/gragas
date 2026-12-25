@@ -355,6 +355,20 @@ func CauseOf(err error) error {
 // releases cache, the one line a release not fetched names.
 const FetchLine = "gragas fetch --apply"
 
+// PackageLeft is what a sentence on a release not fetched ends on, from err: a
+// semicolon and why the project's installed package was not taken for it. It is
+// empty where no package was looked at.
+func PackageLeft(err error) string {
+	left, ok := errors.AsType[interface {
+		error
+		PackageLeft() string
+	}](err)
+	if !ok {
+		return ""
+	}
+	return "; " + left.PackageLeft()
+}
+
 // cached answers the walk of the cache's copy of the release pin names, read
 // by r, once its tree's sum is the pin's content_hash. It fetches nothing. A Remote
 // that answers port.ErrUnavailable is a run whose settings name no git.
@@ -364,7 +378,7 @@ func cached(ctx context.Context, medium port.Medium, remote port.Remote, r pinRe
 	if errors.Is(err, port.ErrUnavailable) {
 		return none, noGit(r, pin, err)
 	} else if errors.Is(err, port.ErrNotFetched) {
-		return none, &NotReady{Why: fmt.Sprintf("%s:%d: rulebook not fetched: release %s of %s from %s is not in the releases cache: fetch it with %s", r.file, r.at, pin.Version, pin.Rulebook, pin.Source, FetchLine), Err: err, Next: FetchLine}
+		return none, &NotReady{Why: fmt.Sprintf("%s:%d: rulebook not fetched: release %s of %s from %s is not in the releases cache: fetch it with %s%s", r.file, r.at, pin.Version, pin.Rulebook, pin.Source, FetchLine, PackageLeft(err)), Err: err, Next: FetchLine}
 	} else if err != nil {
 		return none, fmt.Errorf("%s: read release %s of %s from the releases cache: %w", r.file, pin.Version, pin.Rulebook, err)
 	}

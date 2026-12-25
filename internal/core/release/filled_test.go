@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -299,6 +300,60 @@ func TestOnlyThePackagesOwnGitAndModulesAreLeftOut(t *testing.T) {
 			}
 			if _, err := heldIn(t, w, m); !errors.Is(err, port.ErrNotFetched) {
 				t.Errorf("Held after it = %v; want port.ErrNotFetched", err)
+			}
+		})
+	}
+}
+
+// TestAPackageIsHeldToAWalkOfTheRelease: a package is the release when it has
+// the very files of the walk, less node_modules and .git at its root. One file
+// changed, added or gone matches port.ErrOtherFiles, and what could not be read
+// whole is an error that does not.
+//
+// Risk: a file laid beside the release's own is run by a tool and no one is
+// told. Planted: the loop over the package's files passing one the walk lacks.
+func TestAPackageIsHeldToAWalkOfTheRelease(t *testing.T) {
+	t.Parallel()
+	held := map[string]string{}
+	for at, text := range releaseFiles() {
+		held[at] = digest.Hex([]byte(text))
+	}
+	link := func(in []model.Entry) []model.Entry { return append(in, model.Entry{Path: "z", Link: true}) }
+	for name, c := range map[string]struct {
+		change  func(files map[string]string)
+		tree    readTree
+		stopped bool
+		other   bool // the files are another release's
+		refused bool // or the package is refused some other way
+	}{
+		"the release":               {change: func(map[string]string) {}},
+		"what npm and git keep":     {change: func(f map[string]string) { f["node_modules/dep/index.js"], f[".git/config"] = "1\n", "x\n" }},
+		"a file changed":            {change: func(f map[string]string) { f["rulebook.yaml"] += "# changed\n" }, other: true},
+		"a file added":              {change: func(f map[string]string) { f["more.js"] = "1\n" }, other: true},
+		"a .git in another letters": {change: func(f map[string]string) { f[".GIT/config"] = "x\n" }, other: true},
+		"a .git deeper down":        {change: func(f map[string]string) { f["pairs/.git/config"] = "x\n" }, other: true},
+		"a file gone":               {change: func(f map[string]string) { delete(f, "rulebook.yaml") }, other: true},
+		"a link":                    {change: func(map[string]string) {}, tree: readTree{list: link}, refused: true},
+		"a file that is not read":   {change: func(map[string]string) {}, tree: readTree{read: func(string) error { return errors.New("the disk failed") }}, refused: true},
+		"a run that was stopped":    {change: func(map[string]string) {}, stopped: true, refused: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := releaseFiles()
+			c.change(files)
+			_, m := packageWorld(t, files, wantOf(fingerprintOf(releaseFiles())))
+			c.tree.Tree = m.tree
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if c.stopped {
+				cancel()
+			}
+			err := release.PackageDiffers(ctx, c.tree, installed, held)
+			if (err != nil) != (c.other || c.refused) || errors.Is(err, port.ErrOtherFiles) != c.other {
+				t.Errorf("PackageDiffers = %v; want other files %v, refused %v", err, c.other, c.refused)
+			}
+			if errors.Is(err, context.Canceled) != c.stopped {
+				t.Errorf("PackageDiffers = %v; want the run's own end %v", err, c.stopped)
 			}
 		})
 	}

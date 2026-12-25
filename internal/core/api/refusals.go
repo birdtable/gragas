@@ -17,7 +17,7 @@ import (
 
 // loadProject is project.Load, a refusal masked.
 func loadProject(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (project.Loaded, error) {
-	l, err := project.Load(ctx, p.Tree, p.FileNames, readersOf(p), start, pinFile)
+	l, err := project.Load(ctx, p.Tree, p.FileNames, readersOf(p, SayBeforeCut(p.Owned, namesFile)), start, pinFile)
 	return l, maskedRefusal(p.Owned, namesFile, err)
 }
 
@@ -35,7 +35,7 @@ func projectRecords(p port.Ports, namesFile string, l project.Loaded, names Proj
 
 // atLock is project.AtLock with the lock's own check, a refusal masked.
 func atLock(ctx context.Context, p port.Ports, namesFile string, l project.Loaded, lock *model.LockRecord) (project.Loaded, error) {
-	out, err := project.AtLock(ctx, p.Tree, readersOf(p), l, lock, heldToLock(p.Tree, lock))
+	out, err := project.AtLock(ctx, p.Tree, readersOf(p, SayBeforeCut(p.Owned, namesFile)), l, lock, heldToLock(p.Tree, lock))
 	return out, maskedRefusal(p.Owned, namesFile, err)
 }
 
@@ -65,13 +65,13 @@ func fetchNames(owned port.Owned, namesFile string) error {
 
 // plannedFetch is project.FetchPlan, a refusal masked.
 func plannedFetch(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (model.Fetch, error) {
-	got, err := project.FetchPlan(ctx, p.Tree, p.FileNames, fetchFrom(p).Readers, start, pinFile)
+	got, err := project.FetchPlan(ctx, p.Tree, p.FileNames, fetchFrom(p, namesFile).Readers, start, pinFile)
 	return got, maskedRefusal(p.Owned, namesFile, err)
 }
 
 // fetchedProject is project.Fetch, a refusal masked.
 func fetchedProject(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (model.Fetch, error) {
-	got, err := project.Fetch(ctx, p.Tree, p.FileNames, fetchFrom(p), start, pinFile)
+	got, err := project.Fetch(ctx, p.Tree, p.FileNames, fetchFrom(p, namesFile), start, pinFile)
 	return got, maskedRefusal(p.Owned, namesFile, err)
 }
 

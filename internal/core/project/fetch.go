@@ -92,8 +92,10 @@ func readRelease(tree port.Tree, names port.FileNames, rd port.Readers, start, p
 		return f, true, nil
 	}
 	f.out.Version, f.out.Source, f.out.ContentHash = pin.Version, pin.Source, pin.ContentHash
-	// a refused lock names no place, and the release is fetched without it
-	lock, _ := lockPlaced(tree, rd, root, folder)
+	lock, err := lockPlaced(tree, rd, root, folder)
+	if err != nil {
+		lock = nil // a refused lock names no place, and the release is fetched without it
+	}
 	f.medium = mediumFor(rd, root, pin, lock)
 	return f, false, nil
 }

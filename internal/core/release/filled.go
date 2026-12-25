@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
+	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -56,12 +59,9 @@ func copyPackage(tree port.Tree, pkg model.Root, put func(string, []byte) error)
 		return err
 	}
 	for _, at := range files {
-		data, err := tree.ReadWithin(pkg, at, MaxFile, port.AnyName)
-		switch {
-		case errors.Is(err, fs.ErrNotExist), errors.Is(err, port.ErrOutside), errors.Is(err, port.ErrLinked):
-			return refuse(FileChanged, "the installed package's %s changed while it was read, and none of the package is taken", cut(at))
-		case err != nil:
-			return fmt.Errorf("read the installed package's %s: %w", cut(at), err)
+		data, err := packageFile(tree, pkg, at)
+		if err != nil {
+			return err
 		}
 		if err := put(at, data); err != nil {
 			return err
@@ -69,6 +69,58 @@ func copyPackage(tree port.Tree, pkg model.Root, put func(string, []byte) error)
 	}
 	return nil
 }
+
+// packageFile is the bytes of the file at of the package at pkg, no more than a
+// release file may hold.
+func packageFile(tree port.Tree, pkg model.Root, at string) ([]byte, error) {
+	data, err := tree.ReadWithin(pkg, at, MaxFile, port.AnyName)
+	switch {
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, port.ErrOutside), errors.Is(err, port.ErrLinked):
+		return nil, refuse(FileChanged, "the installed package's %s changed while it was read, and none of the package is taken", cut(at))
+	case err != nil:
+		return nil, fmt.Errorf("read the installed package's %s: %w", cut(at), err)
+	}
+	return data, nil
+}
+
+// PackageDiffers is why the package at pkg is not the release that held lists,
+// each file's path with the lowercase hex of its sha256 (model.TreeSum), and
+// nil where it is. It reads the files Fill would copy, names the first that
+// differs, and places nothing. held is the walk of a copy the caller has held
+// to the release's fingerprint: a list from anywhere else judges nothing. A run
+// that is stopped reads no further file, and answers why it was stopped.
+func PackageDiffers(ctx context.Context, tree port.Tree, pkg model.Root, held map[string]string) error {
+	files, err := packageFiles(tree, pkg)
+	if err != nil {
+		return err
+	}
+	for _, at := range files {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		want, ok := held[at]
+		if !ok {
+			return otherFiles(refuse(FileChanged, "the installed package holds %s, which the release does not", cut(at)))
+		}
+		data, err := packageFile(tree, pkg, at)
+		if err != nil {
+			return err
+		}
+		if digest.Hex(data) != want {
+			return otherFiles(refuse(FileChanged, "the installed package's %s is not the release's file", cut(at)))
+		}
+	}
+	for _, at := range slices.Sorted(maps.Keys(held)) {
+		if !slices.Contains(files, at) {
+			return otherFiles(refuse(FileMissing, "the installed package has no %s, which the release holds", cut(at)))
+		}
+	}
+	return nil
+}
+
+// otherFiles is the refusal err as one that also matches port.ErrOtherFiles: the
+// package was read, and its files are not the release's.
+func otherFiles(err error) error { return fmt.Errorf("%w: %w", port.ErrOtherFiles, err) }
 
 // packageFiles is the path of each file of the package at pkg that a release
 // may hold. A link, a pipe or a device refuses the whole package, as a release

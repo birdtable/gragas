@@ -90,6 +90,10 @@ var ErrNoBase = errors.New("no one merge base")
 // cache holds no copy of the tag asked for: the release was never fetched.
 var ErrNotFetched = errors.New("the release has not been fetched")
 
+// ErrOtherFiles is what Medium.Fill's error matches when the files handed to it
+// have another fingerprint than the one asked for: nothing was placed.
+var ErrOtherFiles = errors.New("the files have another fingerprint")
+
 // ErrSourceForm is what an error of Medium's Release, Held and Versions
 // matches when the source is in no form this machine fetches a release from.
 var ErrSourceForm = errors.New("the source is in no form a release is fetched from")
@@ -719,8 +723,8 @@ type Medium interface {
 	// Fill writes the files that files hands to put, each at a slash path
 	// inside the release, as the copy of hash, and answers its absolute folder.
 	// The copy is placed only when its fingerprint is hash: an error of files,
-	// another fingerprint, a path that leaves the copy and more than a release
-	// may hold are each an error that places nothing. A copy already placed for
+	// another fingerprint, which matches ErrOtherFiles, a path that leaves the
+	// copy and more than a release may hold are each an error that places nothing. A copy already placed for
 	// hash is kept. No source is reached.
 	Fill(ctx context.Context, hash string, files func(put func(path string, data []byte) error) error) (model.Root, error)
 	// Withdrawn answers the file withdrawn.yaml of the source: at the tip of

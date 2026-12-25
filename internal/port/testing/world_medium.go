@@ -138,7 +138,7 @@ func (x mediumPort) Fill(ctx context.Context, hash string, files func(put func(p
 		return "", err
 	}
 	if sum := TreeSum(got); sum != hash {
-		return "", errors.New("the files have the fingerprint " + sum + ", and " + hash + " was asked for")
+		return "", fmt.Errorf("%w: the files have the fingerprint %s, and %s was asked for", port.ErrOtherFiles, sum, hash)
 	}
 	x.w.mu.Lock()
 	defer x.w.mu.Unlock()

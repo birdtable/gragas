@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -23,12 +24,19 @@ type looking struct {
 	// the place its lock names. Another release is not looked for past the
 	// medium's own Held.
 	at model.ProjectRelease
+	// say is the request's (release.Want.Say).
+	say func(word string) string
 }
 
-// readersOf is what a project's release is read through, over p.
-func readersOf(p port.Ports) port.Readers {
+// readersOf is what a project's release is read through, over p. say hides
+// what the request's names list holds before a message cuts it. Where a caller
+// has none, no message says the source or the version.
+func readersOf(p port.Ports, say func(word string) string) port.Readers {
+	if say == nil {
+		say = func(string) string { return "(not shown)" }
+	}
 	return port.Readers{Medium: p.Medium, Remote: p.Remote, For: func(at model.ProjectRelease) port.Medium {
-		return looking{Medium: p.Medium, tree: p.Tree, at: at}
+		return looking{Medium: p.Medium, tree: p.Tree, at: at, say: say}
 	}}
 }
 
@@ -51,13 +59,15 @@ func (m looking) Held(ctx context.Context, from, version string) (model.Placed, 
 	if !errors.Is(err, port.ErrNotFetched) || from != m.at.Source || version != m.at.Version {
 		return got, err
 	}
-	want := release.Want{Source: from, Version: version, ContentHash: m.at.Fingerprint, Name: m.at.Rulebook, NeedHash: true}
+	want := release.Want{Source: from, Version: version, ContentHash: m.at.Fingerprint, Name: m.at.Rulebook, Say: m.say, NeedHash: true}
 	if release.WantForm(want) != nil {
 		return got, err
 	}
 	filled, unfilled := release.Filled(ctx, m.Medium, want)
-	if !errors.Is(unfilled, port.ErrNotFetched) {
-		return filled, unfilled
+	if unfilled == nil {
+		return filled, nil
+	} else if !errors.Is(unfilled, port.ErrNotFetched) {
+		return model.Placed{}, fmt.Errorf("look in the releases cache: %w", unfilled)
 	}
 	if m.at.Package == "" {
 		return got, err
@@ -70,7 +80,7 @@ func (m looking) Held(ctx context.Context, from, version string) (model.Placed, 
 		return model.Placed{}, ctx.Err()
 	}
 	if why != nil {
-		return model.Placed{}, &packageLeft{err: err, why: why}
+		return model.Placed{}, &packageLeft{err: err, why: why, at: m.at.Package}
 	}
 	return filled, nil
 }
@@ -79,8 +89,16 @@ func (m looking) Held(ctx context.Context, from, version string) (model.Placed, 
 // package was not taken for it. It is a release not fetched and nothing else:
 // why is said and never unwrapped, so a package that was refused does not make
 // the release a refused one.
-type packageLeft struct{ err, why error }
+type packageLeft struct {
+	err, why error
+	// at is the place the lock names for the package.
+	at string
+}
 
-func (e *packageLeft) Error() string { return e.err.Error() + "; " + e.why.Error() }
+func (e *packageLeft) Error() string { return e.err.Error() + "; " + e.PackageLeft() }
 
 func (e *packageLeft) Unwrap() error { return e.err }
+
+// PackageLeft is why the package was not taken, as project.PackageLeft hands it
+// to a command that is not ready.
+func (e *packageLeft) PackageLeft() string { return packageReason(e.at, e.why) }
