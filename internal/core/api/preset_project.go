@@ -55,12 +55,8 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if at.Pin.Version == "" {
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: at.PinPath + " names a folder, and only a release places a file in a project", Next: "gragas status"}
 	}
-	for _, f := range []string{at.PinPath, out.lock} {
-		in, err := inputOf(p.Tree, at.Root, f)
-		if err != nil {
-			return projectPlaces{}, err
-		}
-		out.inputs = append(out.inputs, in)
+	if out.inputs, err = namedInputs(p.Tree, at.Root, at.PinPath, out.lock); err != nil {
+		return projectPlaces{}, err
 	}
 	out.l, err = loadAtLock(ctx, p, start, pinFile, ask)
 	if hint, refused := copyHint(err); refused {
@@ -73,10 +69,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if err != nil {
 		return projectPlaces{}, err
 	}
-	got, err := heldAtLock(ctx, p, out.l, ask)
-	if RefusedRelease(err) {
-		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: Reason(err), Next: lockedHint(err, out.l), Advice: true, Cause: err}
-	}
+	got, err := heldToPlace(ctx, p, out.l, ask)
 	if err != nil {
 		return projectPlaces{}, err
 	}
@@ -112,6 +105,29 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		return projectPlaces{}, err
 	}
 	return out, nil
+}
+
+// namedInputs are the files of names at root as a plan's inputs.
+func namedInputs(tree port.Tree, root model.Root, names ...string) ([]model.Input, error) {
+	var out []model.Input
+	for _, f := range names {
+		in, err := inputOf(tree, root, f)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, in)
+	}
+	return out, nil
+}
+
+// heldToPlace is the release l's lock names, held: one not fit to hold stops
+// preset.
+func heldToPlace(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (pinnedRelease, error) {
+	got, err := heldAtLock(ctx, p, l, ask)
+	if RefusedRelease(err) {
+		return got, &model.PresetStop{Word: model.Refused, Why: Reason(err), Next: lockedHint(err, l), Advice: true, Cause: err}
+	}
+	return got, err
 }
 
 // presetLine is the line a refusal of preset in a project says to type after.

@@ -126,18 +126,9 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if req.Packages, err = buildPackages(in.book, m.Tool, in.units, entries); err != nil {
 		return failed(err)
 	}
-	var own ownFile
-	if m.Build.Own != nil {
-		f, there, err := o.read(m.Tool, *m.Build.Own, in.held)
-		if err != nil {
-			return err
-		}
-		input := model.Input{Path: f.path}
-		if there {
-			own, input.Digest = f, apply.DigestBytes(f.data)
-			req.Own = []plugin.File{{Path: f.path, Data: bytesOfFile(f.data)}}
-		}
-		to.inputs = append(to.inputs, input)
+	own, err := o.intoBuild(m, in, &req, to)
+	if err != nil {
+		return err
 	}
 	got, err := pl.Build(ctx, req)
 	var refused *plugin.CallError
@@ -170,6 +161,27 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		return failed(err)
 	}
 	return nil
+}
+
+// intoBuild gives req the file of the project's own that m reads, where the
+// project has it, and counts it among to's inputs either way.
+func (o ownSettings) intoBuild(m plugin.Tool, in projectBooked, req *plugin.BuildRequest, to *toPlace) (ownFile, error) {
+	if m.Build.Own == nil {
+		return ownFile{}, nil
+	}
+	f, there, err := o.read(m.Tool, *m.Build.Own, in.held)
+	if err != nil {
+		return ownFile{}, err
+	}
+	input := model.Input{Path: f.path}
+	if !there {
+		to.inputs = append(to.inputs, input)
+		return ownFile{}, nil
+	}
+	input.Digest = apply.DigestBytes(f.data)
+	req.Own = []plugin.File{{Path: f.path, Data: bytesOfFile(f.data)}}
+	to.inputs = append(to.inputs, input)
+	return f, nil
 }
 
 // unbuilt are the files of placed for tool that built holds no file to load at.

@@ -555,18 +555,7 @@ func (rb readbackRule) readBack(ctx context.Context, p Caller, name string, req 
 				built = append(built, f)
 			}
 		}
-		byTarget := map[plugin.Target][]plugin.PresetEntry{}
-		trial := map[plugin.Target]map[string]bool{}
-		for _, e := range asked(pkg.Entries) {
-			if e.Trial {
-				if trial[e.Target] == nil {
-					trial[e.Target] = map[string]bool{}
-				}
-				trial[e.Target][e.Key] = true
-				continue
-			}
-			byTarget[e.Target] = append(byTarget[e.Target], e)
-		}
+		byTarget, trial := entriesByTarget(pkg.Entries)
 		for t, want := range byTarget {
 			cfg, have := rec.split(ctx, p, req.ToolVersion, t, built)
 			got, err := p.Entries(ctx, plugin.EntriesRequest{ToolVersion: req.ToolVersion, Config: cfg, Have: have, Target: t})
@@ -581,6 +570,24 @@ func (rb readbackRule) readBack(ctx context.Context, p Caller, name string, req 
 		}
 	}
 	return what, said
+}
+
+// entriesByTarget is the entries a package asks for by target, and apart from
+// them the keys of those on trial.
+func entriesByTarget(entries []plugin.BuildEntry) (map[plugin.Target][]plugin.PresetEntry, map[plugin.Target]map[string]bool) {
+	byTarget := map[plugin.Target][]plugin.PresetEntry{}
+	trial := map[plugin.Target]map[string]bool{}
+	for _, e := range asked(entries) {
+		if !e.Trial {
+			byTarget[e.Target] = append(byTarget[e.Target], e)
+			continue
+		}
+		if trial[e.Target] == nil {
+			trial[e.Target] = map[string]bool{}
+		}
+		trial[e.Target][e.Key] = true
+	}
+	return byTarget, trial
 }
 
 // enc is a value's canonical text, "" for one that does not encode.
