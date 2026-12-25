@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:b697d4ca2d01471a7e3bdeff894604ef06ebb74cdb5a62daa2ee8c2dd5bdd0f4`
+Listing digest: `sha256:d91c22e3b5c329730eff55c6d2e6330c1a69c7ce1c5d14e5846f19f5613c5eac`
 
-Listing sum: `9972dfe337709ae5976bc940fbbf92319b55eb2ffd26b87153653224858dfc05`
+Listing sum: `884b9b70dbfe5f3573ee7271541a990cc215df750e3ad9df72bbaaed7de2dc22`
 
 ## internal/port
 
@@ -460,7 +460,7 @@ Listing sum: `9972dfe337709ae5976bc940fbbf92319b55eb2ffd26b87153653224858dfc05`
 - `ExcludeRule` (type) **internal**: `struct{ID string; Why Why; Files PlanFiles}` - ExcludeRule is the request of rule exclude: an overlay drops a rule of its parent, on a decision (S4).
 - `ExcludedBy` (type) **internal**: `` struct{Overlay string `json:"overlay"`; Decision string `json:"decision"`} `` - ExcludedBy names the overlay that dropped a rule and the decision that says why.
 - `Exclusion` (type) **internal**: `` struct{Overlay string `json:"overlay"`; Rule RuleID `json:"rule"`; Number int `json:"number"`; Decision string `json:"decision"`; Who string `json:"who"`; When string `json:"when"`; Lifted *Lifted `json:"lifted,omitempty"`} `` - Exclusion is an overlay dropping a parent's rule, with a decision.
-- `Exemption` (type) **internal**: `` struct{Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`; Reason string `json:"reason"`} `` - Exemption is a scope exception by path or kind.
+- `Exemption` (type) **internal**: `` struct{Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`; Tags []string `json:"-"`; Reason string `json:"reason"`} `` - Exemption is a scope exception by path or kind.
 - `ExplainSubject` (type) **internal**: `string` - ExplainSubject is what an explain in a project was asked about.
 - `Explained` (type) **internal**: `` struct{Asked string `json:"asked"`; Alias RuleID `json:"alias,omitempty"`; Tool string `json:"tool,omitempty"`; Entry string `json:"entry,omitempty"`; Rules []ExplainedRule `json:"rules"`; Unmapped bool `json:"unmapped"`} `` - Explained is the answer to one explain: the rules that hold what was asked.
 - `ExplainedBinding` (type) **internal**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Proof Truth `json:"proof"`; Cells []ExplainedCell `json:"cells,omitempty"`; Untested []string `json:"untested,omitempty"`; OutsideTested bool `json:"outside_tested,omitempty"`; Computed bool `json:"computed,omitempty"`; Preset string `json:"preset,omitempty"`} `` - ExplainedBinding is one binding of an explained rule.
@@ -986,7 +986,7 @@ Listing sum: `9972dfe337709ae5976bc940fbbf92319b55eb2ffd26b87153653224858dfc05`
 - `RulePair` (type) **internal**: `` struct{Number int `json:"number"`; Good PairText `json:"good"`; Bad PairText `json:"bad"`; Installed string `json:"installed,omitempty"`} `` - RulePair is one example pair of a rule, as its files hold it.
 - `RuleRefused` (type) **internal**: `struct{Msg, Hint string; NotReady bool}` - RuleRefused is a rule request the plan will not make, with the line that tells a person what to type instead.
 - `RuleRefused.Error` (method) **internal**: `func() string`
-- `RuleScope` (type) **internal**: `` struct{Parts []string `json:"parts,omitempty"`; Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`} `` - RuleScope is where a rule applies.
+- `RuleScope` (type) **internal**: `` struct{Parts []string `json:"parts,omitempty"`; Paths []string `json:"paths,omitempty"`; Kinds []string `json:"kinds,omitempty"`; Tags []string `json:"-"`} `` - RuleScope is where a rule applies.
 - `RuleStorePlan` (type) **internal**: `struct{Argv []string; Command string; Summary string; Rule StoredRule; Entry HistoryEntry; Writes []RuleWrite; Shown []string; Notice string; Notes []string; Digest Digest}` - RuleStorePlan is what a rule command shows and then does: the rule as it is to be, the file it changes, and the one history entry that records it.
 - `RuleTag` (type) **internal**: `struct{Tag string; Dimension string}` - RuleTag is one tag a rule carries, with the dimension the tag is of.
 - `RuleText` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; HeldBy []HeldBy `json:"held_by"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Pair *RulePair `json:"pair,omitempty"`; NoPair string `json:"no_pair,omitempty"`} `` - RuleText is what a release says of one rule.
@@ -2465,3 +2465,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `da9d00f5f79500cca315173ef17017f253236c8f9ba7631670bdb7ec9d647a34` a release may be filled from the package a project installed: Medium gains Filled and Fill, copies named by their hash alone, Placed says that a copy was filled and not fetched, Readers.For answers the medium for one ProjectRelease, and model gains ProjectRelease, a release a project is held to with the fingerprint and the package's place it recorded. All internal.
 - step `d9043cb1d4ea09f2a65ae471fff3b3ad3249e0b8c0fdfed6ed5bc48c4a8feb75` check says why an installed package is not taken: model gains GatePackageNotTaken, a package that is not the release the lock records, and GatePackageNotThere, a place the lock names where nothing is, and port gains ErrOtherFiles, what Medium.Fill answers for files of another fingerprint. All internal.
 - step `d514d25aba0fdb09fd8d2ce78f3e923f3531098c590800b58b82929a9153632d` explain and query say when they read a release from the installed package and did not ask its source: QueryAnswer gains SourceUnasked, true for such an answer, and ProjectExplained gains SourceUnasked, the line said of it, which its JSON leaves out
+- step `eed8bb8da48dc44fdc82a930585b06db26bff4451114216e1f5678c8f854e01d` a rule's scope carries the tags it is matched by and an exemption says where it applies, so that every command answers alike whether a rule applies here. Internal and experimental.

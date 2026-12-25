@@ -89,16 +89,17 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return model.ProjectCheck{}, nil, fmt.Errorf("open the project to read: %w", err)
 	}
 	date := dateOf(ask.Today)
-	units, walked, nested, err := projectUnits(ctx, p, repo, l, ask)
+	units, walked, nested, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(rep.Book.Vocabulary))
 	if err != nil {
 		return model.ProjectCheck{}, nil, projectNotReady(err)
 	}
-	sc := scopeBook(rep.Book, units, l.Pin.Kinds())
+	sc := scopeBook(rep.Book, units)
 	sc.read = ask.read
 	bs := sc.all
 	out := model.ProjectCheck{Findings: []model.GateFinding{}, Exempt: append([]string{}, sc.exempt...), NotChecked: []model.NotChecked{}}
 	out = publisherChecks(p.Tree, l, got, releaseAtPin(ctx, p, l, ask), loginsThen(rep.names.Mask), out)
-	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
+	out.NotChecked = append(out.NotChecked, unitRows(sc, units, l.PinPath, walked)...)
+	out.Findings = append(out.Findings, noKindFindings(sc, units, l.PinPath)...)
 	out.NotChecked, out.Nested = append(out.NotChecked, nestedRows(nested, loginsThen(rep.names.Mask))...), nested.Projects
 	out.NotChecked = append(out.NotChecked, linkedFolderRows(ctx, p.Tree, repo, l, ask.OpenHistory)...)
 	if out, err = oldManifestChecks(ctx, p, repo, l, ask, out); err != nil {

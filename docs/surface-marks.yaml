@@ -1004,3 +1004,5 @@ changes:
     reason: "check says why an installed package is not taken: model gains GatePackageNotTaken, a package that is not the release the lock records, and GatePackageNotThere, a place the lock names where nothing is, and port gains ErrOtherFiles, what Medium.Fill answers for files of another fingerprint. All internal."
   - step: "d514d25aba0fdb09fd8d2ce78f3e923f3531098c590800b58b82929a9153632d"
     reason: "explain and query say when they read a release from the installed package and did not ask its source: QueryAnswer gains SourceUnasked, true for such an answer, and ProjectExplained gains SourceUnasked, the line said of it, which its JSON leaves out"
+  - step: "eed8bb8da48dc44fdc82a930585b06db26bff4451114216e1f5678c8f854e01d"
+    reason: "a rule's scope carries the tags it is matched by and an exemption says where it applies, so that every command answers alike whether a rule applies here. Internal and experimental."

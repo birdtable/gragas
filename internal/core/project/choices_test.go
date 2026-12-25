@@ -70,11 +70,11 @@ func TestTheCountsSplitWhatAToolHoldsFromWhatReviewHolds(t *testing.T) {
 		{ID: "web.c.1", Status: model.Active, Bindings: []model.Binding{tool}},
 		{ID: "std.a.6", Status: model.Active, Scope: &model.RuleScope{Kinds: []string{"service"}}, Bindings: []model.Binding{tool}},
 	}}
-	got := project.Count(book, []string{"std", "go"}, []string{"library"})
+	got := project.Count(book, project.Scope{Parts: []string{"std", "go"}, Kinds: []string{"library"}})
 	if want := (model.Counts{Apply: 5, Tool: 2, Review: 3}); got != want {
 		t.Errorf("counts = %+v, want %+v", got, want)
 	}
-	if got := project.Count(book, []string{"std"}, []string{"service"}); got.Apply != 5 {
+	if got := project.Count(book, project.Scope{Parts: []string{"std"}, Kinds: []string{"service"}}); got.Apply != 5 {
 		t.Errorf("a rule scoped to a declared kind is out: %+v", got)
 	}
 }

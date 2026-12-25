@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/go-files/jsonl"
 
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -60,8 +61,12 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 	if err != nil {
 		return loadedFacts{}, projectNotReady(err)
 	}
-	matchers, dims, err := readTagging(ctx, p.Store, book)
+	matchers, dims, rules, vocabulary, err := readTagging(ctx, p.Store, book)
 	if err != nil {
+		return loadedFacts{}, err
+	}
+	// A tag the rulebook lacks would put rules out of scope with no word.
+	if err := pinTagRefusal(model.Book{Vocabulary: vocabulary}, l); err != nil {
 		return loadedFacts{}, err
 	}
 	paths, err := factPaths(ctx, p.History, l, named.here)
@@ -83,7 +88,7 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 	// is present in its package
 	more := matchers.Rows(pkgs, project.Facts{Paths: named.absent})
 	rows.Files, rows.FileTags = append(rows.Files, more.Files...), append(rows.FileTags, more.FileTags...)
-	files, err := factFiles(matchers.InFolders(l.Folder, pkgs, rows))
+	files, err := factFiles(project.Answered(rules, l.Folder, pkgs, project.ImplicationsOf(vocabulary), matchers.InFolders(l.Folder, pkgs, rows), folderGlob))
 	if err != nil {
 		return loadedFacts{}, err
 	}
@@ -153,15 +158,15 @@ func belowFolder(f project.Facts, folder string) project.Facts {
 
 // readTagging reads the rulebook's matchers and dimensions out of a load of
 // its files alone, so they are the rows the store accepts.
-func readTagging(ctx context.Context, s port.Store, book []model.StoreFile) (m project.Matchers, dims []project.Dimension, err error) {
+func readTagging(ctx context.Context, s port.Store, book []model.StoreFile) (m project.Matchers, dims []project.Dimension, rules []model.Rule, vocabulary model.Vocabulary, err error) {
 	rb, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), contract.TableChecks(), link.StandingDefinitions(), book)
 	if err != nil {
-		return m, nil, fmt.Errorf("facts: the rulebook does not load: %w", err)
+		return m, nil, nil, vocabulary, fmt.Errorf("facts: the rulebook does not load: %w", err)
 	}
 	defer func() { err = errors.Join(err, rb.Close()) }()
 	got, err := rb.Select(ctx, "SELECT matcher_id, tag_id, matcher_kind, pattern, name FROM tag_matchers ORDER BY matcher_id")
 	if err != nil {
-		return m, nil, fmt.Errorf("facts: the tag matchers: %w", err)
+		return m, nil, nil, vocabulary, fmt.Errorf("facts: the tag matchers: %w", err)
 	}
 	var rows []project.Matcher
 	for _, r := range got.Rows {
@@ -169,42 +174,42 @@ func readTagging(ctx context.Context, s port.Store, book []model.StoreFile) (m p
 			Evidence: project.Evidence(cell[string](r[2])), Pattern: cell[string](r[3]), Name: cell[string](r[4])})
 	}
 	if m, err = project.NewMatchers(rows); err != nil {
-		return m, nil, fmt.Errorf("facts: %w", err)
+		return m, nil, nil, vocabulary, fmt.Errorf("facts: %w", err)
 	}
 	declares, err := declarable(ctx, rb)
 	if err != nil {
-		return m, nil, err
+		return m, nil, nil, vocabulary, err
 	}
 	m = m.Declaring(declares)
 	got, err = rb.Select(ctx, "SELECT dimension_id, when_missing FROM dimensions ORDER BY dimension_id")
 	if err != nil {
-		return m, nil, fmt.Errorf("facts: the dimensions: %w", err)
+		return m, nil, nil, vocabulary, fmt.Errorf("facts: the dimensions: %w", err)
 	}
 	for _, r := range got.Rows {
 		dims = append(dims, project.Dimension{ID: cell[string](r[0]), WhenMissing: cell[string](r[1])})
 	}
-	return m, dims, nil
+	if rules, err = format.ScopedRules(ctx, rb); err != nil {
+		return m, nil, nil, vocabulary, fmt.Errorf("facts: the rules: %w", err)
+	}
+	if vocabulary, err = format.Implied(ctx, rb); err != nil {
+		return m, nil, nil, vocabulary, fmt.Errorf("facts: what a tag implies: %w", err)
+	}
+	return m, dims, rules, vocabulary, nil
 }
 
-// declarable is the tag of each part and kind of the rulebook by the name a
-// project declares it with: a part's tag is its slug, a kind's "kind." and its
-// slug.
+// declarable is the tag of each value of the rulebook by the name a project
+// declares it with (project.TagName).
 func declarable(ctx context.Context, rb port.Rulebook) (map[string]string, error) {
-	got, err := rb.Select(ctx, "SELECT dimension_id, tag_id FROM tags WHERE dimension_id IN ('part', 'kind') ORDER BY tag_id")
+	got, err := rb.Select(ctx, "SELECT dimension_id, tag_id FROM tags ORDER BY tag_id")
 	if err != nil {
-		return nil, fmt.Errorf("facts: the parts and kinds: %w", err)
+		return nil, fmt.Errorf("facts: the tags: %w", err)
 	}
 	out := map[string]string{}
 	for _, r := range got.Rows {
 		dimension, tag := cell[string](r[0]), cell[string](r[1])
-		out[declaredName(dimension, tag)] = tag
+		out[project.TagName(dimension, tag)] = tag
 	}
 	return out, nil
-}
-
-// declaredName is a part's or a kind's tag as a project declares it.
-func declaredName(dimension, tag string) string {
-	return dimension + ":" + strings.TrimPrefix(tag, model.KindDimension+".")
 }
 
 // cell is a store's cell as a T, the zero T for a null.
@@ -238,6 +243,9 @@ func factFiles(rows project.Rows) ([]model.StoreFile, error) {
 		add("files", anyRows(rows.Files)),
 		add("file_tags", anyRows(rows.FileTags)),
 		add("package_tags", anyRows(rows.PackageTags)),
+		add("rule_answers", anyRows(rows.Answers)),
+		add("rule_globs", anyRows(rows.Globs)),
+		add("glob_files", anyRows(rows.GlobFiles)),
 	)
 	return out, err
 }

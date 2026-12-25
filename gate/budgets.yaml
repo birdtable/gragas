@@ -386,3 +386,7 @@ budgets:
   - {id: ci-release-heavy, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-checks, kind: task, unit: seconds, limit: 3600}
   - {id: ci-release-secrets, kind: task, unit: seconds, limit: 3600}
+  # The night's try in empty projects (long-runs.yml). The limit is over what the whole job took on a hosted Linux runner in a
+  # trial run of birdtable/rulebook's before this row, with slow rows red. The extra check's own setup and gate/ci-prepare.sh come on top.
+  # Lower it to the first night's time, times 1.5, with that run's url.
+  - {id: ci-try-empty, kind: task, unit: seconds, limit: 2700}

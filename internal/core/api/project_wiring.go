@@ -152,15 +152,15 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 	if got, err := readRelease(ctx, p, f); err == nil {
 		ask.Released, ask.Unread = releasedTools(p.Tree, got.held)
 		ask.From = "from the manifests of " + f.Rulebook + " " + f.Version + "; no plugin was run"
-		ask.Hooks = hookTiers(got.book, f.Parts, f.Kinds)
+		ask.Hooks = hookTiers(got.book, f.tags())
 		from := atRelease(p.Tree, "", &got).words()
 		ask.Package, ask.Table = from.Package, from.Table
 		noneNamed := len(ask.Tools) == 0
 		if noneNamed {
-			ask.Tools = usedTools(got.book, f.Parts, f.Kinds)
+			ask.Tools = usedTools(got.book, f.tags())
 			if f.moved != nil {
 				// the lines of the tools the parts moved to need and the old ones did not
-				had := usedTools(got.book, f.moved.Parts(), f.moved.Kinds())
+				had := usedTools(got.book, f.moved.Tags)
 				ask.Tools = slices.DeleteFunc(slices.Clone(ask.Tools), func(tool string) bool { return slices.Contains(had, tool) })
 			}
 		}

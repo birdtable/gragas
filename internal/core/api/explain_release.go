@@ -93,7 +93,10 @@ func bundleReady(b model.Book, l project.Loaded) error {
 	if lacking := kindsLacking(b, l.Pin.Kinds()); len(lacking) > 0 {
 		return fmt.Errorf("%w: %s declares the kind %s, which the release's structure does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
 	}
-	if rule, why := globsUnread(b, l.Pin.Parts()); why != nil {
+	if lacking := tagsLacking(b, l.Pin.Tags); len(lacking) > 0 {
+		return fmt.Errorf("%w: %s declares the tag %s, which the release does not have", ErrNotReady, l.PinPath, strings.Join(lacking, ", "))
+	}
+	if rule, why := globsUnread(b, project.DeclaredScope(b, l.Pin.Tags).Parts); why != nil {
 		return fmt.Errorf("%w: rule %s gives a path gragas cannot read: %w", ErrNotReady, rule, why)
 	}
 	return nil

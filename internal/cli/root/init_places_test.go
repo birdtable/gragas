@@ -1,6 +1,7 @@
 package root
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -18,7 +19,8 @@ func TestThePlacesFileIsReadUpToItsCap(t *testing.T) {
 	const places = `{"places":{"v":["a"]}}`
 	sized := func(n int) string { return places + strings.Repeat(" ", n-len(places)) }
 	w := porttest.NewWorld(t)
-	w.Seed("/made", map[string]string{"at": sized(maxPlacesFile), "over": sized(maxPlacesFile + 1)})
+	// the folder as the run asks for it, which is as this system spells it
+	w.Seed(filepath.Dir("/made/at"), map[string]string{"at": sized(maxPlacesFile), "over": sized(maxPlacesFile + 1)})
 	s := &session{p: Process{World: w.Ports()}}
 	cmd := &cobra.Command{}
 	cmd.Flags().String("places", "", "")

@@ -262,11 +262,11 @@ func (r upgradeRead) upgradeInstall(from, to pinnedRelease, version string) ([]s
 	if r.line == nil {
 		return nil, nil
 	}
-	parts, kinds := r.l.Pin.Parts(), r.l.Pin.Kinds()
+	tags := r.l.Pin.Tags
 	side := func(p pinnedRelease, version string) (installSide, error) {
 		released, err := releasedTools(r.p.Tree, p.held)
 		ask := ProjectWiringAsk{Line: r.line, Source: p.source, Version: version, Released: released}
-		return installSide{ask: ask, tools: usedTools(p.book, parts, kinds)}, err
+		return installSide{ask: ask, tools: usedTools(p.book, tags)}, err
 	}
 	was, err := side(from, r.lock.ReleaseVersion())
 	if err != nil {
