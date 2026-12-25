@@ -27,4 +27,4 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: go test -count=1 -v -timeout 10m -run '^(TestEveryTrapIsThePluginsCrashInBothModes|TestTheMemoryLimitHoldsUnderTheCompiler|TestAGrownMemoryEndsWhereItSaysUnderBothModes|TestTheTableLimitHoldsUnderTheCompiler)$' ./internal/host/plugin
+      - run: go test -count=1 -v -timeout 10m -run '^(TestEveryTrapIsThePluginsCrashInBothModes|TestTheMemoryLimitHoldsUnderTheCompiler|TestAGrownMemoryEndsWhereItSaysUnderBothModes|TestTheTableLimitHoldsUnderTheCompiler|TestBothModesAnswerAlike|TestThePassMovesTheStackAsWazeroDoes)$' ./internal/host/plugin
