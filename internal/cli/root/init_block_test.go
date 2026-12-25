@@ -126,19 +126,20 @@ func blockUntouched(t *testing.T, j *journalProcess, asked int) {
 }
 
 // TestInitAsksNothingAboutTheBlockAtATerminal: at a terminal the line is said,
-// and the questions are the two of a run without it: the kinds, and the yes.
+// and the question is the one of a run without it: the yes, as the release has no
+// kind to ask about.
 func TestInitAsksNothingAboutTheBlockAtATerminal(t *testing.T) {
 	t.Parallel()
 	_, hash := releasedInit(t, blockTree(t))
 	j := blockInit(t, "loads", "--content-hash", hash)
-	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"", "y"}})
+	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"y"}})
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("exit %d, want the project made\n%s", code, j.told())
 	}
 	if told := j.told() + sayOf(j); strings.Count(told, blockSays) != 1 {
 		t.Errorf("the line is not said once:\n%s", told)
 	}
-	blockUntouched(t, j, 2)
+	blockUntouched(t, j, 1)
 	for _, q := range j.sc.out.Asked {
 		if strings.Contains(q, "block") || strings.Contains(q, "sandbox") {
 			t.Errorf("init asks about the block: %q", q)

@@ -94,6 +94,18 @@ func Count(book model.Book, project Scope) model.Counts {
 	return c
 }
 
+// UndecidedRules is how many active rules of the book turn on a kind where the
+// scope names none.
+func UndecidedRules(book model.Book, project Scope) int {
+	n := 0
+	for _, r := range book.Rules {
+		if r.Status == model.Active && project.Applies(r).Verdict == Undecided {
+			n++
+		}
+	}
+	return n
+}
+
 // InForce says whether r holds in a project of this scope, as Count counts it.
 func InForce(r model.Rule, project Scope) bool {
 	return r.Status == model.Active && Applies(r, project)
