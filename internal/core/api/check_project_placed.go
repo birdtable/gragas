@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"path"
 	"slices"
@@ -196,7 +197,9 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 		// a release file changed since its list was held ends check refused,
 		// as it ends init and upgrade
 		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + err.Error())
-		return err
+		pin := c.l.Pin
+		return &saidRefusal{err: err, word: model.Refused, observed: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
+			steps: []string{"ask the maintainer of " + pin.Rulebook + " to mend release " + pin.Version}}
 	}
 	if err != nil {
 		why := err.Error()

@@ -37,6 +37,9 @@ func TestCheckHandsAPluginNoChangedInputAndEndsRefused(t *testing.T) {
 	if _, ok := errors.AsType[*release.Refused](err); !ok {
 		t.Errorf("check of the placed file: %v, want the release refused", err)
 	}
+	if ref, ok := AsRefusal(err); !ok || ref.Word() != model.Refused {
+		t.Errorf("check of the placed file ends on %v, want %s", err, model.Refused)
+	}
 	if asked != 0 {
 		t.Errorf("the plugin was asked to build %d times, want none", asked)
 	}
