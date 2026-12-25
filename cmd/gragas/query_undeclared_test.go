@@ -172,7 +172,7 @@ func TestAQueryCountsTheUndecidedRulesAsCheckDoes(t *testing.T) {
 		said = strings.Join(strings.Fields(said), " ")
 		checked := map[string]bool{}
 		for _, row := range regexp.MustCompile(`these rules are undecided: ((?:go\.a\.\d+(?:, )?)+)`).FindAllStringSubmatch(said, -1) {
-			for _, id := range strings.SplitSeq(row[1], ", ") {
+			for id := range strings.SplitSeq(row[1], ", ") {
 				checked[id] = true
 			}
 		}

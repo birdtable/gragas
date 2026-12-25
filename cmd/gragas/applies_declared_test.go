@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/scaletest"
 )
@@ -63,15 +64,17 @@ func factsHeldToCheck(t *testing.T, project declaredProject, rules []appliesRule
 			t.Error(err)
 		}
 	})
-	for table, columns := range map[string]string{
-		"packages":     "path",
-		"files":        "path, package_id",
-		"file_tags":    "path, tag_id, matcher_id, evidence",
-		"package_tags": "package_id, tag_id, matcher_id, evidence",
-		"rule_answers": "package_id, rule_id, verdict, reason",
-		"rule_globs":   "package_id, rule_id, pattern, is_exemption",
-		"glob_files":   "pattern, path",
-	} {
+	// Every table the product fills, so that a new one is not forgotten here.
+	for _, of := range contract.ProjectTables() {
+		table := of.Name
+		var names []string
+		for _, c := range of.Columns {
+			// A load numbers the packages itself.
+			if table != "packages" || c.Name != "package_id" {
+				names = append(names, c.Name)
+			}
+		}
+		columns := strings.Join(names, ", ")
 		order := " ORDER BY 1, 2"
 		if table == "packages" {
 			order = " ORDER BY package_id"
