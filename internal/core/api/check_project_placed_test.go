@@ -237,7 +237,7 @@ func placedSaid(p model.ProjectCheck) string {
 		}
 	}
 	for _, n := range p.NotChecked {
-		if strings.Contains(n.Msg, "presets/") || strings.Contains(n.Msg, "placed") || strings.Contains(n.Msg, "its config") || strings.Contains(n.Msg, "own lines") {
+		if strings.Contains(n.Msg, "presets/") || strings.Contains(n.Msg, "placed") || strings.Contains(n.Msg, "its config") || strings.Contains(n.Msg, "own lines") || strings.Contains(n.Msg, "read the config") {
 			out = append(out, "not checked "+n.Tool+": "+n.Msg)
 		}
 	}

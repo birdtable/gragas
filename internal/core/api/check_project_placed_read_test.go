@@ -55,11 +55,34 @@ func readsScratch(p *port.Ports, a *coreapi.ProjectAsk) {
 	a.Plugins.Steps = scratchReads{Steps: a.Plugins.Steps, tree: p.Tree}
 }
 
+// readsPlaced is reads with a tool that is run with the placed file, so check
+// reads that file's entries through the plugin.
+func readsPlaced(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+	p := reads(w, root)
+	p.Facts.Setting = &plugin.Setting{Argv: &plugin.SettingArgv{File: "standin.conf", Argv: []string{"--config", "{file}"}}}
+	return p
+}
+
+// boundStandin gives the release's rulebook one rule that standin holds, so
+// check has a binding to read the placed file's entries for.
+func boundStandin(t *testing.T) func(string) string {
+	return func(book string) string {
+		t.Helper()
+		const rules = `"rules": [`
+		if !strings.Contains(book, rules) {
+			t.Fatal("the stand-in bundle has another shape now: plant this again")
+		}
+		return strings.Replace(book, rules, rules+`{"id": "go.errors.9", "statement": "Hold it.", "strength": "must", "status": "active",
+			"reasoning": {}, "origin": "authored", "scope": {"parts": ["go"]},
+			"bindings": [{"tool": "standin", "target": "source", "key": "a", "value": true, "severity": "error", "rung": 1, "run_point": "commit"}]},`, 1)
+	}
+}
+
 // readsProjectFile is a stand-in that reads glob before its entries, and
 // refuses them where the file it was given holds refused.
 func readsProjectFile(glob, refused string, tracked map[string]string) func(*porttest.World, model.Root) *porttest.StandinPlugin {
 	return func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
-		p := reads(w, root)
+		p := readsPlaced(w, root)
 		w.Seed("/cache/scratch/run-1", nil) // scriptedSandbox's folder
 		w.SeedRepo(root, porttest.Repo{Index: tracked})
 		at := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)
@@ -112,6 +135,7 @@ func TestCheckDoesNotHoldARuleTheProjectsFileTurnsOff(t *testing.T) {
 				own:     "d on\n", // the placed file is read where the project has settings
 				files:   c.files,
 				install: readsProjectFile(c.glob, c.refused, c.files),
+				bundle:  boundStandin(t),
 				wrap:    readsScratch,
 			}.check(t)
 			if err != nil {
