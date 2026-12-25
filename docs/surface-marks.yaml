@@ -994,3 +994,5 @@ changes:
     reason: "port gains ErrSourceForm, a source in no form this machine fetches a release from, so an upgrade names the source to correct and not a path to make readable. Experimental."
   - step: "b8926efb416ab6a9114dc4b376ee53cf04fb38b9eee328e342c91aacf92d07d9"
     reason: "port gains ErrSourceUnread, a source path that could not be looked at, so an upgrade does not blame the releases cache for it. Experimental."
+  - step: "da9d00f5f79500cca315173ef17017f253236c8f9ba7631670bdb7ec9d647a34"
+    reason: "a release may be filled from the package a project installed: Medium gains Filled and Fill, copies named by their hash alone, Placed says that a copy was filled and not fetched, Readers.For answers the medium for one ProjectRelease, and model gains ProjectRelease, a release a project is held to with the fingerprint and the package's place it recorded. All internal."

@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:a77851cc185f1e8243046ee230f45605bcc0ba3a2847ee066a7f2cd4d63c1da0`
+Listing digest: `sha256:35a7093d0fa4892305f1dca6e422860ebda26f1098ec359550abbfb58e1ea2ac`
 
-Listing sum: `c1ea2cf8eaa9d082b678f9612b3b30cddc23cebd882a22ec3590c4401f757ff3`
+Listing sum: `9c872deee23ed14f598e10a01cab48c02f473b4d23d18602a64e7c2cbcd9fa27`
 
 ## internal/port
 
-183 exported names.
+185 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -108,6 +108,8 @@ Listing sum: `c1ea2cf8eaa9d082b678f9612b3b30cddc23cebd882a22ec3590c4401f757ff3`
 - `Lock.Wait` (method) **internal**: `func(ctx context.Context, root model.Root, which model.Lock) (model.Hold, error)` - Wait takes the lock as Take does, with the same checks and the same order, and waits for another process that holds it until ctx ends.
 - `ManifestJudge` (type) **internal**: `func(m plugin.Tool) error` - ManifestJudge is the judgement of a plugin's manifest: nil for a manifest it has nothing against, and the refusal for one that holds what the manifest schema cannot.
 - `Medium` (type) **internal**: `interface{}` - Medium is where a rulebook's releases are kept, and answers three things of a source: which versions it holds, one release, and its withdrawn list.
+- `Medium.Fill` (method) **internal**: `func(ctx context.Context, hash string, files func(put func(path string, data []byte) error) error) (model.Root, error)` - Fill writes the files that files hands to put, each at a slash path inside the release, as the copy of hash, and answers its absolute folder.
+- `Medium.Filled` (method) **internal**: `func(ctx context.Context, hash string) (model.Root, error)` - Filled answers the absolute folder of the copy Fill placed for hash, a release's fingerprint ("t2:" and 64 lowercase hex digits), reading the releases cache alone.
 - `Medium.Held` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Held answers what Release answered, an absolute folder and what the source says, for the version of from, from the releases cache: it never reaches a URL and never writes.
 - `Medium.Release` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Release brings the version of the source at from into the releases cache and answers what it placed: its absolute folder and what the source says of it.
 - `Medium.Versions` (method) **internal**: `func(ctx context.Context, from string) (versions []string, notes []string, err error)` - Versions answers the versions the source at from holds, each major.minor.patch with no v, sorted by number; none is an empty list.
@@ -131,7 +133,7 @@ Listing sum: `c1ea2cf8eaa9d082b678f9612b3b30cddc23cebd882a22ec3590c4401f757ff3`
 - `Plugins.Open` (method) **internal**: `func(ctx context.Context, root string, ref model.PluginRef) (Plugin, error)` - Open is the plugin ref names, its manifest read and its module held to their digest, contract, features, imports and approval.
 - `Plugins.Try` (method) **internal**: `func(ctx context.Context, m plugin.Tool, wasm []byte) (Trial, error)` - Try is the module wasm of a bundle under test, which no lock names, compiled and held to what a plugin's module is as Open holds it (gragas plugin test, C5), with m the manifest the caller read, or the zero value where it read none: the grants a plan's step is held to.
 - `Ports` (type) **internal**: `` struct{Tree Tree `port:"required"`; Writer Writer `port:"required"`; Lock Lock `port:"required"`; History History `port:"required"`; Remote Remote `port:"required"`; Medium Medium `port:"required"`; Sandbox Sandbox `port:"optional"`; Schema Schema `port:"required"`; Clock Clock `port:"required"`; Assets Assets `port:"required"`; Terminal Terminal `port:"required"`; Owned Owned `port:"required"`; FileNames FileNames `port:"required"`; Trust Trust `port:"required"`; Steps Steps `port:"required"`; Bundles Bundles `port:"required"`; Plugins Plugins `port:"required"`; FileJournal FileJournal `port:"required"`; Dependencies Dependencies `port:"optional"`; Store Store `port:"required"`; Seals Seals `port:"required"`} `` - Ports is every port gragas reaches the world through, filled once by cmd/gragas and handed down.
-- `Readers` (type) **internal**: `struct{Medium Medium; Remote Remote}` - Readers is the two ports a release is read through: the Medium that answers it and the Remote that sums and discards the copy placed.
+- `Readers` (type) **internal**: `struct{Medium Medium; Remote Remote; For func(at model.ProjectRelease) Medium}` - Readers is what a release is read through: the Medium that answers it and the Remote that sums and discards the copy placed.
 - `Remote` (type) **internal**: `interface{}` - Remote reads releases from elsewhere and makes the two writes a release makes.
 - `Remote.Commit` (method) **internal**: `func(ctx context.Context, root model.Root, paths []string, message string) (string, error)` - Commit commits the named paths, relative to root and slash-separated, with message, and answers the full object name of the new commit.
 - `Remote.Discard` (method) **internal**: `func(ctx context.Context, root model.Root) error` - Discard removes from the releases cache the folder at root, an absolute folder Medium.Release or Medium.Held answered, and everything in it, so a later Release places the version's files afresh and Held answers ErrNotFetched until then.
@@ -210,7 +212,7 @@ Listing sum: `c1ea2cf8eaa9d082b678f9612b3b30cddc23cebd882a22ec3590c4401f757ff3`
 
 ## internal/model
 
-1015 exported names.
+1016 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -802,7 +804,7 @@ Listing sum: `c1ea2cf8eaa9d082b678f9612b3b30cddc23cebd882a22ec3590c4401f757ff3`
 - `PlaceFixtures` (const) **internal**: `Placeholder = "{fixtures}"` - PlaceFixtures is the fixture paths, one element each.
 - `PlaceFolder` (const) **internal**: `= "folder"` - The values of a BindingOwner's Place and Per.
 - `PlaceOutput` (const) **internal**: `Placeholder = "{output}"` - PlaceOutput is the path the tool writes its output to.
-- `Placed` (type) **internal**: `struct{Root Root; Info TagInfo}` - Placed is one release a storage medium placed or holds: the folder of its files in the releases cache, and what its source says of it beside the files.
+- `Placed` (type) **internal**: `struct{Root Root; Info TagInfo; Filled bool}` - Placed is one release a storage medium placed or holds: the folder of its files in the releases cache, and what its source says of it beside the files.
 - `PlacedOwner` (type) **internal**: `` struct{Rule string `json:"rule"`; Key string `json:"key"`; At string `json:"at"`} `` - PlacedOwner names the one file or folder a rule's binding of Key gives what it bans to.
 - `Placeholder` (type) **internal**: `string` - Placeholder is an argv element that the engine fills at run time.
 - `Placeholders` (func) **internal**: `func() []Placeholder` - Placeholders is the closed set.
@@ -855,6 +857,7 @@ Listing sum: `c1ea2cf8eaa9d082b678f9612b3b30cddc23cebd882a22ec3590c4401f757ff3`
 - `ProjectKinds` (func) **internal**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectLayout` (type) **internal**: `` struct{Sets []FolderSet `json:"sets"`; Format int `json:"format"`} `` - ProjectLayout is the file sets a project declares of its own: .gragas/layout.json.
 - `ProjectOwners` (type) **internal**: `` struct{Owners []PlacedOwner `json:"owners"`; Format int `json:"format"`} `` - ProjectOwners is the places a project names as the owners of a binding's ban: .gragas/owners.json.
+- `ProjectRelease` (type) **internal**: `struct{Root Root; Rulebook string; Source string; Version string; Fingerprint string; Package string}` - ProjectRelease is one release a project is held to: which one it is, the fingerprint the project has recorded for it, and where the project has it installed.
 - `ProjectState` (type) **internal**: `` struct{Format int `json:"format"`; Tools []StateTool `json:"tools,omitempty"`; LastFetch string `json:"-"`; Withdrawn []WithdrawnList `json:"withdrawn,omitempty"`} `` - ProjectState is a project's state file on one machine (.gragas/state.json, spec 16.4), kept out of version control.
 - `ProjectState.For` (method) **internal**: `func(source string) ProjectState` - For is s as the list of source speaks: the last fetch is the day that list was read, and the releases are its releases, in one row.
 - `ProjectState.List` (method) **internal**: `func(source string) WithdrawnList` - List is the list of source as it was last read, the zero list for a source the file holds no list of.
@@ -2453,3 +2456,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `ae3790769e08a6effad5e8168aeb2b225475b22e8f63890f4613bf5b3692db8f` the lock has one form, format 3: LockRecord gains Package, the place of the installed package, and always lists Written; no reader of an older form is kept. Experimental.
 - step `8307f7402ebcf21e7c010f34f395fee055ea3d84e5ffc5fe09e087e376a755d0` port gains ErrSourceForm, a source in no form this machine fetches a release from, so an upgrade names the source to correct and not a path to make readable. Experimental.
 - step `b8926efb416ab6a9114dc4b376ee53cf04fb38b9eee328e342c91aacf92d07d9` port gains ErrSourceUnread, a source path that could not be looked at, so an upgrade does not blame the releases cache for it. Experimental.
+- step `da9d00f5f79500cca315173ef17017f253236c8f9ba7631670bdb7ec9d647a34` a release may be filled from the package a project installed: Medium gains Filled and Fill, copies named by their hash alone, Placed says that a copy was filled and not fetched, Readers.For answers the medium for one ProjectRelease, and model gains ProjectRelease, a release a project is held to with the fingerprint and the package's place it recorded. All internal.
