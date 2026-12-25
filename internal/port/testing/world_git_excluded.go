@@ -40,6 +40,20 @@ func (x historyPort) Excluded(_ context.Context, root model.Root, folder string,
 	return out, nil
 }
 
+// ExcludedEach answers History's capability ExcludedEach: what Excluded
+// answers for each text. No text is Unwritable here.
+func (x historyPort) ExcludedEach(ctx context.Context, root model.Root, folder string, texts [][]byte, fold bool) ([]model.Match, error) {
+	out := make([]model.Match, len(texts))
+	for i, text := range texts {
+		files, err := x.Excluded(ctx, root, folder, text, fold)
+		if err != nil {
+			return nil, err
+		}
+		out[i].Files = files
+	}
+	return out, nil
+}
+
 // named says whether pattern is name, a "*" of it standing for any run with
 // no "/".
 func named(pattern, name string) bool {

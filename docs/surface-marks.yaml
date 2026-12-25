@@ -998,6 +998,8 @@ changes:
     reason: "port gains ErrSourceForm, a source in no form this machine fetches a release from, so an upgrade names the source to correct and not a path to make readable. Experimental."
   - step: "b8926efb416ab6a9114dc4b376ee53cf04fb38b9eee328e342c91aacf92d07d9"
     reason: "port gains ErrSourceUnread, a source path that could not be looked at, so an upgrade does not blame the releases cache for it. Experimental."
+  - step: "318f0adf4d1a108947504de69d525df40c16ca3d546bf81e847d00810e63c43c"
+    reason: "model.Match, what one text of several leaves out: its files, or Unwritable for a text that cannot be written without case, so one ask answers every line of an ignore file. Internal."
   - step: "eed8bb8da48dc44fdc82a930585b06db26bff4451114216e1f5678c8f854e01d"
     reason: "a rule's scope carries the tags it is matched by and an exemption says where it applies, so that every command answers alike whether a rule applies here. Internal and experimental."
   - step: "b5232c76d8026d6455aa47e620235649008aeb5f790a9bb88a8a357df1d092da"

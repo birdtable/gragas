@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:02fbde826255cdbdb6d309c871d70436a9dc50e61b0f23aa3e29de7090cfbcf2`
+Listing digest: `sha256:8ef84cf71a9d7d58f125382f57c16584f95213cdf6cdf3e7618690a12b152453`
 
-Listing sum: `b4b8b7e52d71e6d0829b91bef39b9177080273ffd19812f513a9d157f66ba626`
+Listing sum: `e647c2c47a8bf759c9ebdfa590edef6b14193e3d26040b139826d1d904cf6a62`
 
 ## internal/port
 
@@ -211,7 +211,7 @@ Listing sum: `b4b8b7e52d71e6d0829b91bef39b9177080273ffd19812f513a9d157f66ba626`
 
 ## internal/model
 
-1015 exported names.
+1016 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -721,6 +721,7 @@ Listing sum: `b4b8b7e52d71e6d0829b91bef39b9177080273ffd19812f513a9d157f66ba626`
 - `MarkUnproven` (const) **internal**: `Mark = "unproven"` - The four marks.
 - `MarkWarns` (const) **internal**: `Mark = "warns"` - The four marks.
 - `Marks` (func) **internal**: `func() []Mark` - Marks is the closed set, in the order spec 17.3 lists them.
+- `Match` (type) **internal**: `struct{Files []string; Unwritable bool}` - Match is what one of several pattern texts leaves out of a repository's files.
 - `MaxRung` (const) **internal**: `Rung = 6` - MaxRung is the highest rung.
 - `May` (const) **internal**: `Strength = "may"` - The three strengths.
 - `Message` (type) **internal**: `struct{Commit string; Text string}` - Message is one commit's message, as its object stores it.
@@ -2456,5 +2457,6 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `ae3790769e08a6effad5e8168aeb2b225475b22e8f63890f4613bf5b3692db8f` the lock has one form, format 3: LockRecord gains Package, the place of the installed package, and always lists Written; no reader of an older form is kept. Experimental.
 - step `8307f7402ebcf21e7c010f34f395fee055ea3d84e5ffc5fe09e087e376a755d0` port gains ErrSourceForm, a source in no form this machine fetches a release from, so an upgrade names the source to correct and not a path to make readable. Experimental.
 - step `b8926efb416ab6a9114dc4b376ee53cf04fb38b9eee328e342c91aacf92d07d9` port gains ErrSourceUnread, a source path that could not be looked at, so an upgrade does not blame the releases cache for it. Experimental.
+- step `318f0adf4d1a108947504de69d525df40c16ca3d546bf81e847d00810e63c43c` model.Match, what one text of several leaves out: its files, or Unwritable for a text that cannot be written without case, so one ask answers every line of an ignore file. Internal.
 - step `eed8bb8da48dc44fdc82a930585b06db26bff4451114216e1f5678c8f854e01d` a rule's scope carries the tags it is matched by and an exemption says where it applies, so that every command answers alike whether a rule applies here. Internal and experimental.
 - step `b5232c76d8026d6455aa47e620235649008aeb5f790a9bb88a8a357df1d092da` model.Book gains KindSigns, the signs init reads to mark the kinds the files of a project show. Internal.

@@ -1,0 +1,3 @@
+kind: Added
+body: 'Where `gragas check` reads which files an ignore file leaves out, it now says when git itself refuses a file''s name. Consumer action: rename the file that finding names.'
+time: 2026-12-25T04:30:00Z
