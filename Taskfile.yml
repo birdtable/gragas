@@ -657,6 +657,8 @@ tasks:
     cmds:
       - task: gate-build
         timeout: 5m
+      - task: tools-check
+        timeout: 1m
       - task: test-uncached-gragas
 
   release-secrets-part:
@@ -673,6 +675,8 @@ tasks:
     cmds:
       - task: gate-build
         timeout: 5m
+      - task: tools-check
+        timeout: 1m
       - task: test-heavy
 
   release-checks-part:
