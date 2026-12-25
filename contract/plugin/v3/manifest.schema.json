@@ -306,6 +306,18 @@
               },
               "description": "the tool's own documented install, words; {source} and {version} are the pin's source and version, which gragas fills and holds again to the word's characters. The engine prints it and never runs it. Where {source} stands directly before @ in a word it is the package's module path, host/path with no scheme, user part, port or .git, and where there is no such path, or from major version 2 on, the engine prints a sentence instead of the line"
             },
+            "install_plugin": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "^([A-Za-z0-9@._/:,=+-]|\\{name\\})+$"
+              },
+              "description": "the tool's own documented install of one package build.requires names, words; {name} is the package's name, which gragas fills and holds again to the word's characters. The engine prints it and never runs it"
+            },
             "run_line": {
               "type": "string",
               "minLength": 1,

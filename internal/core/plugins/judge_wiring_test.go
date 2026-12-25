@@ -17,6 +17,8 @@ func extending() plugin.Tool {
 	m.Wiring = &plugin.Wiring{
 		Import:  &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormString, Target: "{build}/recommended"},
 		Install: []string{"npm", "install", "--save-dev", "{source}@{version}"},
+
+		InstallPlugin: []string{"npm", "install", "--save-dev", "{name}"},
 	}
 	m.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
 	m.Waive = &plugin.Waive{Comment: "// lintel-disable-next-line {entry} -- gragas waiver {waiver}"}
@@ -108,6 +110,8 @@ func TestJudgeRefusesWiringTheSchemaCannotHold(t *testing.T) {
 		{"a target with another placeholder", func(m *plugin.Tool) { m.Wiring.Import.Target = "{version}" }, extending, "/wiring/import/target", "opens no placeholder of {build}"},
 		{"a target with a stray brace", func(m *plugin.Tool) { m.Wiring.Import.Target = "{build}}" }, extending, "/wiring/import/target", "closes no placeholder"},
 		{"an install word with another placeholder", func(m *plugin.Tool) { m.Wiring.Install[3] = "{build}" }, extending, "/wiring/install/3", "opens no placeholder of {source}, {version}"},
+		{"a plugin install word with another placeholder", func(m *plugin.Tool) { m.Wiring.InstallPlugin = []string{"npm", "install", "{source}"} }, extending, "/wiring/install_plugin/2", "opens no placeholder of {name}"},
+		{"a plugin install that names no package", func(m *plugin.Tool) { m.Wiring.InstallPlugin = []string{"npm", "install"} }, extending, "/wiring/install_plugin", "names {name}"},
 		{"an install word with an open brace", func(m *plugin.Tool) { m.Wiring.Install[3] = "{source" }, extending, "/wiring/install/3", "opens no placeholder"},
 		{"a locate of no form", func(m *plugin.Tool) { m.Locate = &plugin.Locate{} }, extending, "/locate", "exactly one of its two forms"},
 		{"a locate of both forms", func(m *plugin.Tool) {
