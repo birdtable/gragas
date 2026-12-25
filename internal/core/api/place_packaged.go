@@ -72,9 +72,8 @@ func mayPackage(m plugin.Tool) bool {
 
 // takePackaged says where the project reads the files of m: it notes the
 // folder of the release's package in packaged when the package holds each of
-// them as the release ships it, and is not there to be placed then. A project
-// that keeps settings of its own for the tool has the files placed, since a
-// file in a package cannot take them in. Either way a line says which it was.
+// them as the release ships it, and is not there to be placed then. Either way
+// a line says which it was.
 func takePackaged(tree port.Tree, in placedProject, from pinnedRelease, m plugin.Tool, out *toPlace) (packaged bool) {
 	if in.byLock {
 		return lockedPackaged(tree, in, from, m, out)
@@ -106,13 +105,6 @@ func takePackaged(tree port.Tree, in placedProject, from pinnedRelease, m plugin
 			continue
 		}
 		return false
-	}
-	if m.Build != nil && m.Build.Own != nil {
-		own := path.Join(in.folder, ".gragas", presetsDir, m.Tool, *m.Build.Own)
-		if _, err := tree.Stat(in.root, own); !errors.Is(err, fs.ErrNotExist) {
-			note("the project keeps its own " + *m.Build.Own + ", which a file in a package cannot take in, so " + placed)
-			return false
-		}
 	}
 	note("its rules are read from " + dir + ", as installed, and none is placed")
 	out.packaged[m.Tool] = dir

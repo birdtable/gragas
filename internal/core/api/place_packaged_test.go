@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -72,6 +73,32 @@ func TestRulesAreReadFromThePackageWhereItIsInstalled(t *testing.T) {
 				t.Errorf("the setting names %v, want %s", lines, want)
 			}
 		})
+	}
+}
+
+// TestAFileKeptForAToolReadFromItsPackageIsSaidUnread: no build runs for such
+// a tool, so init and check say the file themselves. Risk: settings left from an
+// older release stop counting without a word.
+func TestAFileKeptForAToolReadFromItsPackageIsSaidUnread(t *testing.T) {
+	t.Parallel()
+	const at = ".gragas/presets/standin/project.json"
+	w := porttest.NewWorld(t)
+	root := w.Seed("/project", map[string]string{at: "{}\n"})
+	packaged := map[string]string{"standin": "node_modules/@acme/rules/presets/standin"}
+
+	o := ownSettings{tree: w.Ports().Tree, root: root, say: asIs}
+	out, err := o.built(t.Context(), toPlace{packaged: packaged}, projectBooked{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := at + " is not read: the plugin of standin " + readsNoOwn
+	if !slices.Equal(out.notes, []string{want}) {
+		t.Errorf("init says %q, want %q", out.notes, want)
+	}
+
+	c := placedCheck{from: toPlace{packaged: packaged}, l: project.Loaded{Records: project.Records{Lock: &model.LockRecord{}}}}
+	if got := c.beside(at); got != "the plugin of standin "+readsNoOwn {
+		t.Errorf("check says %q", got)
 	}
 }
 
