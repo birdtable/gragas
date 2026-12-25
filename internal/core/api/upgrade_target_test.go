@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -105,7 +106,12 @@ func upLockOf(version, sum string, files map[string]string) string {
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		list = append(list, `{"digest":"`+digest.Prefixed([]byte(files[p]))+`","path":"`+p+`"}`)
 	}
-	return `{"commit":"","files":[` + strings.Join(list, ",") + `],"fingerprint":"` + sum + `","format":3,"package":"","plugins":[],"release":"fixture-parent","tools":[],"version":"` + version + `","written":[]}` + "\n"
+	var rows []string
+	shipped := shippedIn(files)
+	for _, ref := range slices.SortedFunc(maps.Keys(shipped), func(a, b model.PluginRef) int { return strings.Compare(a.Name, b.Name) }) {
+		rows = append(rows, `{"digest":"`+string(pluginbundle.BundleOf(shipped[ref]).Read)+`","name":"`+ref.Name+`","version":"`+ref.Version+`"}`)
+	}
+	return `{"commit":"","files":[` + strings.Join(list, ",") + `],"fingerprint":"` + sum + `","format":3,"package":"","plugins":[` + strings.Join(rows, ",") + `],"release":"fixture-parent","tools":[],"version":"` + version + `","written":[]}` + "\n"
 }
 
 // withFile is files with data at p.

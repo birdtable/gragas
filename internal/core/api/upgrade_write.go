@@ -44,6 +44,10 @@ type upgradeWrite struct {
 	pinAt, lockAt, waiverAt, state ledgerFile
 	placed                         project.Placing
 	placedFrom                     []model.Input
+	// shipped are the plugins of the release the upgrade moves to.
+	shipped []releasedPlugin
+	// brings is the approvals those want on this machine.
+	brings *pluginsYes
 	// agents is what becomes of the harnesses' files, agentSections what the
 	// plan says of them, and folders where they are written.
 	agents        agentFiles
@@ -98,18 +102,25 @@ func (w *upgradeWrite) read() error {
 func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	r, l, held := w.r, w.r.l, w.r.lock.Tools
 	files, err := placesOf(r.p.Tree, to, l.Pin.Parts(), placedProject{root: l.Root, folder: l.Folder})
+	if err == nil {
+		w.shipped, err = releasedPlugins(r.p.Tree, to.held)
+	}
 	if err != nil {
 		return refusedOver(err, advise(r.maintainer("to mend release "+to.pin.version)), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
 	}
 	words := placeWords{"gragas upgrade", r.say}
-	own := r.ask.own(r.p.Tree, l.Root, l.Folder, words)
+	w.brings = &pluginsYes{trust: r.p.Trust, line: r.ask.Line, say: r.say}
+	if err := w.brings.ask(ctx, w.shipped, harnessRelease{rulebook: l.Pin.Rulebook, source: l.Pin.Source, version: to.pin.version, hash: to.held.Hash}); err != nil {
+		return err
+	}
+	own := r.ask.own(r.p.Tree, l.Root, l.Folder, words).over(w.shipped, w.brings)
 	if files, err = own.fill(ctx, files, to.book, l.Pin.Places); err != nil {
 		return err
 	}
 	if files, err = own.into(ctx, files, held); err != nil {
 		return err
 	}
-	w.placed, w.placedFrom, err = placing(r.p.Tree, l.Root, l.Folder, files, held, words)
+	w.placed, w.placedFrom, err = w.brings.placing(own, files, held, words)
 	return err
 }
 
@@ -125,7 +136,7 @@ func besidePin(l project.Loaded, name string) string {
 // files it depends on and the files it writes, the lock last.
 func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 	l := w.r.l
-	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
+	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
 	u.in.Waivers, u.in.Placed = w.waivers.Waivers, w.placed
 	lines, err := upgradedRunLines(w.r.p.Tree, got.to, l.Pin.Parts(), l.Pin.Kinds(), w.r.say)
@@ -138,20 +149,11 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 		u.inputs = append(u.inputs, w.waiverAt.input())
 	}
 	if moves := project.WaiverMoves(u.in); len(moves) > 0 {
-		// a file with a waiver in it was there to be read
-		n, ok, err := project.WaiversLineOff(w.waiverAt.data, w.waivers)
+		moved, err := w.movedWaivers(moves)
 		if err != nil {
-			return upgrading{}, fmt.Errorf("upgrade: %w", err)
+			return upgrading{}, err
 		}
-		if !ok {
-			return upgrading{}, refusedUpgrade(advise("move the file's own layout out of it "+againLine),
-				"%s is not in gragas's own form from line %d, and the upgrade changes %s in it and writes the file whole", w.waiverAt.file, n, model.Plural(len(moves), "waiver"))
-		}
-		data, err := project.RenderWaivers(project.MovedWaivers(w.waivers, moves, w.by))
-		if err != nil {
-			return upgrading{}, fmt.Errorf("upgrade: %w", err)
-		}
-		u.targets = append(u.targets, w.waiverAt.target(data))
+		u.targets = append(u.targets, moved)
 	}
 	if kept := got.src.kept; kept.own {
 		next := kept.held.Read(l.Pin.Source, w.by.On, release.Releases(got.src.list), release.StateArchive(got.src.list))
@@ -177,6 +179,10 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 	if w.folders != nil {
 		next.Plugins, next.Written = w.agents.plugins, w.agents.written
 	}
+	next.Plugins = lockedPlugins(w.shipped, next)
+	if u.onCI, err = ciSections(w.r.lock.Plugins, next.Plugins, w.r.say); err != nil {
+		return upgrading{}, fmt.Errorf("upgrade: %w", err)
+	}
 	data, err := project.WriteLockRecord(next)
 	if err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
@@ -184,6 +190,25 @@ func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
 	u.targets = append(u.targets, w.lockAt.target(data))
 	u.writeOwn(w.r.p.Tree, l.Root, l.Folder)
 	return u, nil
+}
+
+// movedWaivers is the waiver file with moves made in it, and a refusal where the
+// file is not in gragas's own form, since it is written whole.
+func (w upgradeWrite) movedWaivers(moves []project.WaiverMove) (model.Target, error) {
+	// a file with a waiver in it was there to be read
+	n, ok, err := project.WaiversLineOff(w.waiverAt.data, w.waivers)
+	if err != nil {
+		return model.Target{}, fmt.Errorf("upgrade: %w", err)
+	}
+	if !ok {
+		return model.Target{}, refusedUpgrade(advise("move the file's own layout out of it "+againLine),
+			"%s is not in gragas's own form from line %d, and the upgrade changes %s in it and writes the file whole", w.waiverAt.file, n, model.Plural(len(moves), "waiver"))
+	}
+	data, err := project.RenderWaivers(project.MovedWaivers(w.waivers, moves, w.by))
+	if err != nil {
+		return model.Target{}, fmt.Errorf("upgrade: %w", err)
+	}
+	return w.waiverAt.target(data), nil
 }
 
 // nextPin is the pin with the publishers of the yes, and with the release got

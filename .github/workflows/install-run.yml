@@ -1,9 +1,9 @@
 # The install run, by hand: a v* tag's release built as release.yml builds it, by birdtable/ci's
 # go-release, and installed from the archives that build made on Linux and macOS, from a new, empty
 # home, never from a go build of the tree. Each leg is .github/scripts/install-leg.sh: the golangci-lint
-# plugin added by path, approved once by digest on the command line, and `gragas check` over a fresh
-# project ending green. Each leg writes the digest it approved, and go-release's check is red unless
-# both legs approved the same one. What each job does and every setting: birdtable/ci docs/go-release.md
+# plugin added by path and approved by digest on the command line, the lock of a fresh project approved
+# by its own, and `gragas check` over that project ending green. Each leg writes the bundle's approved
+# digest, and go-release's check is red unless both legs approved the same one. What each job does and every setting: birdtable/ci docs/go-release.md
 #
 # It runs only from a branch (dispatch it on main, with the tag), so go-release reads the run as not
 # on the tag and its publish job is skipped: the run builds, installs and proves, and publishes

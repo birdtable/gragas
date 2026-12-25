@@ -73,7 +73,7 @@ func TestProveRunsACellAgainOnceItsPluginMovedUnderTheSameToolVersion(t *testing
 	dry := func(version string, bundle model.Digest) coreapi.Proved {
 		t.Helper()
 		again := newProveWorldAt(t, "lint-a", version, proveRules(), map[string]string{proveGrid: grid})
-		again.w.SeedBundles(string(again.root), map[model.PluginRef]model.PluginBundle{{Name: "standin-lint-a", Version: version}: {Locked: bundle}})
+		again.w.SeedBundles(string(again.root), map[model.PluginRef]model.PluginBundle{{Name: "lint-a", Version: version}: {Locked: bundle}})
 		out, err := coreapi.Prove(t.Context(), again.ports, proveAsk(again.root, false))
 		if err != nil {
 			t.Fatal(err)

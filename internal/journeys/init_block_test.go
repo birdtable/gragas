@@ -10,8 +10,9 @@ import (
 	"github.com/birdtable/go-proc/sandbox"
 )
 
-// blockProject is a folder with a plugin whose config may load code, and the
-// words that set it up as a project whose plan has that plugin's tool.
+// blockProject is an empty folder, and the words that set it up as a project on
+// a release whose plugin's config may load code, so its plan has that plugin's
+// tool. The plugin is approved where the release was made, by the same digest.
 func blockProject(t *testing.T) (dir string, env map[string]string, args []string) {
 	t.Helper()
 	env = ruleEnv(t)
@@ -19,7 +20,6 @@ func blockProject(t *testing.T) (dir string, env map[string]string, args []strin
 	source := newPlacingSource(t, env)
 	built := source.release(t, "")
 	dir = newFolder(t)
-	servePresets(t, dir, func(args ...string) result { return run(t, dir, env, args...) })
 	return dir, env, append(source.initArgs(built), "--tools", "golangci-lint")
 }
 

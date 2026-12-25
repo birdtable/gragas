@@ -69,7 +69,7 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 	switch {
 	case byPlugin:
 		// a value no installed plugin ranks, or a plugin not approved
-		return s.end(ending{word: model.NotReady, what: err.Error(), next: next})
+		return s.end(ending{word: model.NotReady, what: err.Error(), next: next, prose: coreapi.PluginProse(err)})
 	case ref != nil:
 		return s.end(ending{word: ref.Word(), what: ref.Observed(), steps: ref.Steps(), prose: ref.Advice()})
 	case errors.Is(err, coreapi.ErrNotReady):

@@ -223,11 +223,17 @@ func TestAnUpgradeWritesOverNoPlacedFileEditedAfterItWasRead(t *testing.T) {
 
 // movedPlaces is a project at release 1.3.0 whose source lists 1.4.0: each
 // places what places says, the lock holds the placed file as held, and the
-// project has it as have and keeps the settings own, each "" for none.
+// project has it as have and keeps the settings own, each "" for none. The
+// plugins 1.4.0 ships are approved.
 func movedPlaces(t *testing.T, places map[string]string, held, have, own string) upProject {
 	t.Helper()
-	u := upProject{lists: []string{"1.3.0", "1.4.0"}, pin: "1.3.0", lock: "1.3.0", places: places, spoil: mergesOwn(), files: map[string]string{},
-		plant: func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) { t.Helper(); joins(w, rootOf(t, w)) }}
+	u := upProject{lists: []string{"1.3.0", "1.4.0"}, pin: "1.3.0", lock: "1.3.0", places: places, spoil: mergesOwn(), files: map[string]string{}}
+	to := u.release(t, "1.4.0")
+	u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+		t.Helper()
+		joins(w, rootOf(t, w))
+		approvesShipped(w, to)
+	}
 	if have != "" {
 		u.files[placedAt] = have
 	}
