@@ -31,6 +31,7 @@ func NewStandinPlugin() *StandinPlugin {
 				plugin.OpBuild, plugin.OpCompare, plugin.OpReport, plugin.OpComments,
 			},
 			Extends: true, Warning: true, ConfigLoadsCode: new(false),
+			Build: &plugin.ManifestBuild{Names: []string{"standin.conf"}},
 		},
 	}
 	p.unserved = p.standinUnserved
