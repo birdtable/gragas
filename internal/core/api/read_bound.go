@@ -69,6 +69,18 @@ func (p boundedPlugin) Build(ctx context.Context, in plugin.BuildRequest) (plugi
 	return inSlot(ctx, p.calls, in, p.Plugin.Build)
 }
 
+func (p boundedPlugin) Compare(ctx context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error) {
+	return inSlot(ctx, p.calls, in, p.Plugin.Compare)
+}
+
+func (p boundedPlugin) Report(ctx context.Context, in plugin.ReportRequest) (plugin.ReportResponse, error) {
+	return inSlot(ctx, p.calls, in, p.Plugin.Report)
+}
+
+func (p boundedPlugin) Comments(ctx context.Context, in plugin.CommentsRequest) (plugin.CommentsResponse, error) {
+	return inSlot(ctx, p.calls, in, p.Plugin.Comments)
+}
+
 // callSlots is the command's bound of plugin calls, nil for a nil Reads.
 func (r *Reads) callSlots() slots {
 	if r == nil {
