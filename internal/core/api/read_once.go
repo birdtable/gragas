@@ -53,14 +53,15 @@ func madeIn(p port.Plugin, made string) port.Plugin {
 }
 
 func (p oncePlugin) Plan(ctx context.Context, in plugin.PlanRequest) (plugin.PlanResponse, error) {
-	return onceAnswer[plugin.PlanResponse](ctx, p, "plan", in.ToCanon(), in.Scratch,
-		func() (plugin.PlanResponse, error) { return p.Plugin.Plan(ctx, in) })
+	return onceAnswer(ctx, p, "plan", in, in.Scratch, p.Plugin.Plan)
 }
 
 func (p oncePlugin) Entries(ctx context.Context, in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-	return onceAnswer[plugin.EntriesResponse](ctx, p, "entries", in.ToCanon(), in.Scratch,
-		func() (plugin.EntriesResponse, error) { return p.Plugin.Entries(ctx, in) })
+	return onceAnswer(ctx, p, "entries", in, in.Scratch, p.Plugin.Entries)
 }
+
+// wireRequest is a request as its canonical value, the part of it a key holds.
+type wireRequest interface{ ToCanon() canon.Value }
 
 type wireAnswer[A any] interface {
 	*A
@@ -74,29 +75,29 @@ type wireAnswer[A any] interface {
 // stands as one word in the key, and an answer that names it, or the folder it
 // was made in, is not kept. An error is not kept. A request that cannot be
 // keyed is asked.
-func onceAnswer[A any, P wireAnswer[A]](ctx context.Context, p oncePlugin, op string, request canon.Value, scratch *string, call func() (A, error)) (A, error) {
+func onceAnswer[R wireRequest, A any, P wireAnswer[A]](ctx context.Context, p oncePlugin, op string, in R, scratch *string, call func(context.Context, R) (A, error)) (A, error) {
 	var none A
-	whole, err := canon.Encode(canon.Array{p.Manifest().ToCanon(), canon.String(op), request}, canon.Canonical)
+	whole, err := canon.Encode(canon.Array{p.Manifest().ToCanon(), canon.String(op), in.ToCanon()}, canon.Canonical)
 	if err != nil {
-		return call()
+		return call(ctx, in)
 	}
 	// named is the folder's path as it stands inside an encoded string.
 	var named, made []byte
 	if scratch != nil && *scratch != "" {
 		if named, err = inString(*scratch); err != nil {
-			return call()
+			return call(ctx, in)
 		}
 		whole = bytes.ReplaceAll(whole, named, []byte("\x00scratch"))
 		made = named
 		if p.made != "" {
 			if made, err = inString(p.made); err != nil {
-				return call()
+				return call(ctx, in)
 			}
 		}
 	}
 	key, err := canon.DigestOf(canon.String(string(whole)))
 	if err != nil {
-		return call()
+		return call(ctx, in)
 	}
 	a := p.answers.at(key)
 	a.mu.Lock()
@@ -107,7 +108,7 @@ func onceAnswer[A any, P wireAnswer[A]](ctx context.Context, p oncePlugin, op st
 	if a.body != nil {
 		return keptOf[A, P](a.body)
 	}
-	got, err := call()
+	got, err := call(ctx, in)
 	if err != nil {
 		return got, err
 	}
