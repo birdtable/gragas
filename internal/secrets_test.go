@@ -535,6 +535,8 @@ func TestTheStagedScanOfSecretsWaitsForNoSlot(t *testing.T) {
 		{"no stage asked of the one call", strings.Replace(secrets, "SCAN: pushed", "SCAN: origin/main..HEAD", 1), scan},
 		{"no staged command", secrets, strings.Replace(scan, "secrets --staged ", "secrets --tree ", 1)},
 		{"the staged command under a longer limit", secrets, strings.Replace(scan, "        timeout: 3m\n", "        timeout: 30m\n", 1)},
+		{"an if: key for the condition", secrets, strings.Replace(scan, "        timeout: 3m\n", "        if: 'true'\n        timeout: 3m\n", 1)},
+		{"the staged scan under one config less", secrets, strings.Replace(scan, ` --config "{{.ROOT_DIR}}/.gitleaks-key.toml" --max-target-megabytes 0 --timeout 40m --dir "{{.SECRETS_DIR}}"'`+"\n        timeout: 3m", ` --max-target-megabytes 0 --timeout 40m --dir "{{.SECRETS_DIR}}"'`+"\n        timeout: 3m", 1)},
 	} {
 		if len(stagedScanProblems(p.secrets, p.scan)) == 0 {
 			t.Errorf("%s: no problem found", p.what)
@@ -550,9 +552,17 @@ func stagedScanProblems(secrets, scan string) []string {
 	if !strings.Contains(secrets, "vars: {SCAN: pushed}\n") {
 		bad = append(bad, "secrets' call does not scan the range and then the stage")
 	}
-	staged := regexp.MustCompile(`- cmd: '\{\{\.TOOLS\}\}/hatch\{\{exeExt\}\} secrets --staged [^\n]*\n        if: '\[ "\{\{\.SCAN\}\}" = pushed \]'\n        timeout: 3m\n`)
+	staged := regexp.MustCompile(`- cmd: '\[ "\{\{\.SCAN\}\}" != pushed \] \|\| \{\{\.TOOLS\}\}/hatch\{\{exeExt\}\} secrets --staged [^\n]*\n        timeout: 3m\n`)
 	if !staged.MatchString(scan) {
-		bad = append(bad, "secrets-scan has no staged scan for SCAN=pushed under a limit of 3m")
+		bad = append(bad, "secrets-scan has no staged scan for SCAN=pushed, conditioned in its command, under a limit of 3m")
+	}
+	// What gitleaks reads and under which configs is one thing for both.
+	var flags []string
+	for _, m := range regexp.MustCompile(`/hatch\{\{exeExt\}\} secrets [^\n]*?( --gitleaks [^\n]*)'\n`).FindAllStringSubmatch(scan, -1) {
+		flags = append(flags, m[1])
+	}
+	if len(flags) != 2 || flags[0] != flags[1] {
+		bad = append(bad, "secrets-scan's two scans do not have the same flags from --gitleaks on")
 	}
 	return bad
 }

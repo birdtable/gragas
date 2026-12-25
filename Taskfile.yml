@@ -1188,9 +1188,10 @@ tasks:
         # secrets-full: the nightly scan of the history was killed by it, and the history grows with every
         # landing. The measured times are in the run record.
         timeout: 40m
-      # secrets' second scan, in the slot the first one holds, so its limit counts the scan alone.
-      - cmd: '{{.TOOLS}}/hatch{{exeExt}} secrets --staged --gitleaks "{{.TOOLS}}/gitleaks{{exeExt}}" --config "{{.ROOT_DIR}}/.gitleaks.toml" --config "{{.ROOT_DIR}}/.gitleaks-key.toml" --max-target-megabytes 0 --timeout 40m --dir "{{.SECRETS_DIR}}"'
-        if: '[ "{{.SCAN}}" = pushed ]'
+      # secrets' second scan, in the slot the first one holds, so its limit counts the scan alone. The condition is
+      # in the command, not in an if: key: go-task skips a failed if: silently, also one that failed because the
+      # caller's limit had just run out, and the stage would go unscanned and green.
+      - cmd: '[ "{{.SCAN}}" != pushed ] || {{.TOOLS}}/hatch{{exeExt}} secrets --staged --gitleaks "{{.TOOLS}}/gitleaks{{exeExt}}" --config "{{.ROOT_DIR}}/.gitleaks.toml" --config "{{.ROOT_DIR}}/.gitleaks-key.toml" --max-target-megabytes 0 --timeout 40m --dir "{{.SECRETS_DIR}}"'
         timeout: 3m
 
   # A squash's subject and body are in no commit until the merge writes them on main, so no scan of a branch reads
