@@ -75,6 +75,9 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	w.SeedTool("standin", model.Found{Path: "/tools/standin", Version: "1.0.0"})
 	w.SeedStep("standin", plugin.Result{Kind: plugin.KindRun})
 	pl := install(w.World, l.Root)
+	if c.noMerge {
+		pl.Facts.Build.Own = nil
+	}
 	if c.folderPin {
 		got, err := checkIn(t, w, l, a)
 		return got, pl, err
@@ -245,18 +248,17 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 	const again = " | type gragas preset to place it again"
 	const stale = "placed-file-out-of-date " + placedAt + ": the placed file " + placedAt + " is out of date: "
 	for name, c := range map[string]struct {
-		in    placedProject
-		want  []string // what the one line said holds, none for no line
-		calls int      // merges asked of the plugin
+		in   placedProject
+		want []string // what the one line said holds, none for no line
 	}{
 		"as placed, with no settings":        {},
-		"as placed, with settings":           {in: placedProject{own: "d on\n"}, calls: 1},
+		"as placed, with settings":           {in: placedProject{own: "d on\n"}},
 		"as placed, with other line ends":    {in: placedProject{have: strings.ReplaceAll(presetKeys, "\n", "\r\n"), held: presetKeys}},
-		"settings changed since":             {in: placedProject{own: "d on\n", have: presetKeys + "e on\n"}, calls: 1, want: []string{stale, "the merge writes another: ", "line 4", again}},
-		"settings written since":             {in: placedProject{own: "d on\n", have: presetKeys}, calls: 1, want: []string{stale, "the merge writes another: ", again}},
+		"settings changed since":             {in: placedProject{own: "d on\n", have: presetKeys + "e on\n"}, want: []string{stale, "the merge writes another: ", "line 4", again}},
+		"settings written since":             {in: placedProject{own: "d on\n", have: presetKeys}, want: []string{stale, "the merge writes another: ", again}},
 		"settings taken away since":          {in: placedProject{have: presetKeys + "d on\n"}, want: []string{stale, "release 1.0.0 writes another: ", again}},
 		"edited":                             {in: placedProject{have: "a off\n", held: presetKeys}, want: []string{differs, "move it away, then type gragas preset"}},
-		"edited, and the settings changed":   {in: placedProject{own: "d on\n", have: "a off\n", held: presetKeys}, calls: 1, want: []string{differs, "move it away, then type gragas preset"}},
+		"edited, and the settings changed":   {in: placedProject{own: "d on\n", have: "a off\n", held: presetKeys}, want: []string{differs, "move it away, then type gragas preset"}},
 		"edited, and the lock changed to it": {in: placedProject{have: "a off\n"}, want: []string{stale, "release 1.0.0 writes another: ", again}},
 		"gone":                               {in: placedProject{gone: true, held: presetKeys}, want: []string{differs, "is gone", again}},
 		"not in the lock, and the release's": {in: placedProject{bare: true}},
@@ -275,15 +277,15 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 			want: []string{"not checked : the files placed for standin were not held to the project's own settings: no plugin is installed for standin", "gragas upgrade"}},
 		"settings the plugin refuses": {in: placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 			p := reads(w, root)
-			p.OnMerge = func(plugin.MergeRequest) (plugin.MergeResponse, error) {
-				return plugin.MergeResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "a would be off\x1b[2J"}
+			p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+				return plugin.BuildResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "a would be off\x1b[2J"}
 			}
 			return p
-		}}, calls: 1, want: []string{"installed-file-differs " + ownAt, `a would be off\x1b[2J`}},
+		}}, want: []string{"installed-file-differs " + ownAt, `a would be off\x1b[2J`}},
 		"a file no plugin merges": {in: placedProject{files: map[string]string{unheldFile: "x\n"}},
-			want: []string{"not checked : gragas reads nothing of " + unheldFile, "merges project.json into standin.conf, and no other file"}},
+			want: []string{"not checked : gragas reads nothing of " + unheldFile, "reads project.json of the project's own, and no other file"}},
 		"settings of a tool whose plugin has no merge": {in: placedProject{noMerge: true, files: map[string]string{ownAt: "d on\n"}},
-			want: []string{"not checked : gragas reads nothing of " + ownAt, "the plugin release 1.0.0 ships for standin merges no file of a project's"}},
+			want: []string{"not checked : gragas reads nothing of " + ownAt, "the plugin release 1.0.0 ships for standin reads no file of the project's own here"}},
 		"settings of a tool the release places nothing for": {in: placedProject{files: map[string]string{".gragas/presets/other/project.json": "x\n"}},
 			want: []string{"not checked : gragas reads nothing of .gragas/presets/other/project.json", "release 1.0.0 places no file for other"}},
 		"a file beside the tools' folders": {in: placedProject{files: map[string]string{".gragas/presets/project.json": "x\n"}},
@@ -306,18 +308,22 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 					t.Errorf("check says\n%s\nwant %q in it", said, want)
 				}
 			}
-			if pl != nil && mergesOf(pl) != c.calls {
-				t.Errorf("the plugin was asked %v, want %d merges", pl.Calls(), c.calls)
+			want := 1
+			if c.in.folderPin || c.in.unshipped {
+				want = 0 // nothing is placed, so nothing is built
+			}
+			if pl != nil && buildsOf(pl) != want {
+				t.Errorf("the plugin was asked %v, want %d builds", pl.Calls(), want)
 			}
 		})
 	}
 }
 
-// mergesOf is how many merges p was asked for.
-func mergesOf(p *porttest.StandinPlugin) int {
+// buildsOf is how many builds p was asked for.
+func buildsOf(p *porttest.StandinPlugin) int {
 	n := 0
 	for _, op := range p.Calls() {
-		if op == plugin.OpMerge {
+		if op == plugin.OpBuild {
 			n++
 		}
 	}
@@ -394,8 +400,8 @@ func TestCheckListsWhatTheProjectsOwnSettingsAdd(t *testing.T) {
 	t.Parallel()
 	drops := func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 		p := reads(w, root)
-		p.OnMerge = func(plugin.MergeRequest) (plugin.MergeResponse, error) {
-			return plugin.MergeResponse{Merged: true, Files: []plugin.MergedFile{{Path: "standin.conf", Text: "a on\nc off\n"}}}, nil
+		p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+			return builtConf("a on\nc off\n"), nil
 		}
 		return p
 	}
@@ -604,8 +610,8 @@ func TestAnOwnFileIsComparedThoughNoByteChanges(t *testing.T) {
 			calls := 0
 			got, _, err := placedProject{own: tc.own, have: presetKeys, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 				p := reads(w, root)
-				p.OnMerge = func(plugin.MergeRequest) (plugin.MergeResponse, error) {
-					return plugin.MergeResponse{Merged: true, Files: []plugin.MergedFile{{Path: "standin.conf", Text: presetKeys}}}, nil
+				p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+					return builtConf(presetKeys), nil
 				}
 				p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
 					calls++

@@ -144,7 +144,11 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
 		units := func(pin model.Pin) ([]unit, error) {
 			at := project.Loaded{Root: root, Pin: pin, PinPath: projectPinPath}
-			out, _, _, err := projectUnits(ctx, p, p.Tree.FS(root), at, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory})
+			repo, err := p.Tree.FS(root)
+			if err != nil {
+				return nil, err
+			}
+			out, _, _, err := projectUnits(ctx, p, repo, at, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory})
 			return out, err
 		}
 		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings}, f, got, inputs, units)

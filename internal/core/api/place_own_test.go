@@ -34,22 +34,34 @@ const (
 // mergesOwn is the change of the release's manifest that says its plugin
 // merges project.json into the file it places.
 func mergesOwn() []string {
-	return []string{`"provides": ["entries"]`, `"provides": ["entries", "merge"], "merge": {"project": "project.json", "file": "standin.conf"}`}
+	return []string{`"provides": ["entries"]`, `"provides": ["entries", "build"], "build": {"names": ["standin.conf"], "inputs": ["standin.conf"], "mark": false, "own": "project.json"}`}
 }
 
-// joins installs in root the plugin of the tool standin that merges as
-// mergesOwn says: it answers the file placed with the project's after it.
+// joins installs in root the plugin of the tool standin that builds as
+// mergesOwn says: it answers the release's file with the project's after it.
 func joins(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 	p := servedBy(w, root, "standin", "1.0.0", "standin")
-	p.Facts.Merge = &plugin.Merge{Project: "project.json", File: "standin.conf"}
-	p.OnMerge = func(in plugin.MergeRequest) (plugin.MergeResponse, error) {
-		text := *in.Preset[0].Data.Text
-		for _, f := range in.Project {
-			text += *f.Data.Text
-		}
-		return plugin.MergeResponse{Merged: true, Files: []plugin.MergedFile{{Path: "standin.conf", Text: text}}, Notes: []string{mergeSaid}}, nil
+	own := "project.json"
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Inputs: []string{"standin.conf"}, Own: &own}
+	p.Facts.Provides = append(p.Facts.Provides, plugin.OpBuild)
+	p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
+		return builtConf(releaseAndOwn(in)), nil
 	}
 	return p
+}
+
+// releaseAndOwn is the release's file a build is handed, the project's own after it.
+func releaseAndOwn(in plugin.BuildRequest) string {
+	text := *in.Inputs[0].Data.Text
+	for _, f := range in.Own {
+		text += *f.Data.Text
+	}
+	return text
+}
+
+// builtConf answers a build with the one file standin.conf.
+func builtConf(text string) plugin.BuildResponse {
+	return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: text, Role: plugin.RoleBuilt}}}
 }
 
 // shippedIn is the files of each plugin the release tree ships, by the path in

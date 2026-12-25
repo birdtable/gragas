@@ -145,7 +145,7 @@ func TestProjectInitOverAReplacedPinPlacesTheReleasesFiles(t *testing.T) {
 	t.Parallel()
 	pinned := func(t *testing.T, more map[string]string) (*porttest.World, model.Root, coreapi.ProjectInit) {
 		t.Helper()
-		w, _, f := projectInitWorldOf(t, placingRelease(t), "")
+		w, _, f := placingWorld(t, placingRelease(t))
 		w.SeedAnnotatedRelease(bookFrom, "v0.8.0", "fixture-parent", sourceTree())
 		files := map[string]string{".gragas/pin.json": handPin(porttest.TreeSum(sourceTree()))}
 		maps.Copy(files, more)
