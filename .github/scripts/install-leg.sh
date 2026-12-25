@@ -275,7 +275,10 @@ gragas init --kind project --rulebook example --from "$work/book.git" --version 
 # The two files the release ships are the bundle's own, byte for byte, before the project's lock is
 # approved with the digest gragas prints for it: no other bytes are approved than the pinned ones.
 shipped="$work/releases/1.0.0/plugins/golangci-lint/$plugin_version"
-[ "$(find "$shipped" -type f | grep -c .)" -eq 2 ] || fail "the release ships other files of golangci-lint than plugin.json and plugin.wasm"
+# Two entries in all, and both of them files: a link or a folder is neither, and cmp below would follow a link.
+if [ "$(find "$shipped" -mindepth 1 | grep -c .)" -ne 2 ] || [ "$(find "$shipped" -mindepth 1 -type f | grep -c .)" -ne 2 ]; then
+  fail "the release ships something else of golangci-lint than the files plugin.json and plugin.wasm"
+fi
 for f in plugin.json plugin.wasm; do
   cmp "$shipped/$f" "$bundle/$f" || fail "the release's $f of golangci-lint is not the pinned bundle's, so nothing is approved"
 done
