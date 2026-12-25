@@ -14,8 +14,9 @@ import (
 
 // cases are the small tables that hold each way a rule applies to a file or is
 // exempt there, one rule named for each, and file_rules.sql, which answers it
-// the plain way: the rule's scopes, unless an exemption's scope holds the file.
-// It is too slow for a view, and is what the view is held to.
+// the plain way: the files of each package the rule applies to, those a glob of
+// the answer reaches and no exemption's. It is too slow for a view, and is what
+// the view is held to.
 //
 //go:embed cases
 var cases embed.FS
@@ -47,13 +48,4 @@ func EveryFileRule(ctx context.Context, rb port.Rulebook) (view, plain model.Sto
 	view, errView := rb.Select(ctx, "SELECT path, rule_id, scope_id FROM file_rules ORDER BY ALL")
 	plain, errPlain := rb.Select(ctx, string(query))
 	return view, plain, errors.Join(errView, errPlain)
-}
-
-// EveryPackageRule answers which rules apply to every package.
-func EveryPackageRule(ctx context.Context, rb port.Rulebook) (model.StoreRows, error) {
-	rows, err := rb.Select(ctx, "SELECT package_id, rule_id, scope_id FROM package_rules ORDER BY ALL")
-	if err != nil {
-		return model.StoreRows{}, fmt.Errorf("scaletest: the rules of each package: %w", err)
-	}
-	return rows, nil
 }

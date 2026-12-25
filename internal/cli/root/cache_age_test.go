@@ -32,10 +32,10 @@ func TestCacheListSaysAtWhatAgeCacheClearRemovesEachKind(t *testing.T) {
 	d := strings.Repeat("0a", 32)
 	build := version.Read().With(version.Stamp{Version: j.p.Stamped, Commit: j.p.Commit}).String()
 	indexed := map[string]string{}
-	// The 2 is the cache files' format: a file of another one is removed at any
+	// The 3 is the cache files' format: a file of another one is removed at any
 	// age, which turns the rows of these two kinds red.
 	for _, kind := range []string{"explain", "config"} {
-		whole := fmt.Sprintf("gragas-cache %s 2 %s %d %s\n{}", kind, coreapi.CacheVersion(build), young, digest.Hex([]byte("{}")))
+		whole := fmt.Sprintf("gragas-cache %s 3 %s %d %s\n{}", kind, coreapi.CacheVersion(build), young, digest.Hex([]byte("{}")))
 		indexed[kind+"/"+d] = whole
 		w.SeedOutside(j.p.Config.CacheFile(kind+"/"+d), whole)
 		// kept as if gragas had written it: a file with no digest is removed

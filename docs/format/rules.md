@@ -47,10 +47,10 @@ Schema: [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.sche
 | `status` | yes | `proposed`, `trial`, `active` or `retired`. Typed by people. Standing is derived from the status, the bindings and their proof, and is never a field |
 | `scope` | no | Where the rule applies. It applies only in its own part, the first word of its id. With no scope it applies wherever that part is. Within a scope, a field given holds for one of its values (one of its parts, one of its kinds, one of its paths), every field given must hold, and an absent field holds |
 | `scope.parts` | no | The part slugs the rule applies to |
-| `scope.paths` | no | Slash-separated globs from the project root. `check` matches them against the path of a package, the deepest one that holds a file, so a glob that matches files only, such as `**/*_test.go`, never holds there, and `gen/**` holds for a file directly in `gen` only where `gen` is a package of the project. The query views judge the paths of a scope for each file, so there such a scope holds; the paths of an exemption go by the package in both, so an exemption by a glob of files only lifts nothing |
+| `scope.paths` | no | Slash-separated globs from the repository's root. They judge files, never a package: a glob holds for a file when it matches the file's path or its folder's, so `**/*_test.go` holds for each test file and `gen/**` for each file under `gen`. A rule scoped by paths alone applies to a package in the files the globs match, and is never out of scope for it |
 | `scope.kinds` | no | Kind slugs of the rulebook's structure |
 | `exemptions` | no | Exceptions to the scope, each by path or kind, each with a reason |
-| `exemptions[].paths` | no | Slash-separated globs from the project root |
+| `exemptions[].paths` | no | Slash-separated globs from the repository's root. An exemption by paths lifts the rule from the files they match, not from the package that holds them |
 | `exemptions[].kinds` | no | Kind slugs of the rulebook's structure |
 | `exemptions[].reason` | yes | Prose a reader acts on. An exemption names `paths`, `kinds` or both |
 | `reasoning` | no | Why the rule exists, at least one of its four parts |

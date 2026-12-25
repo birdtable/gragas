@@ -3,13 +3,15 @@ $ gragas check
 gragas  v1.2.3 (abc1234) go<version>
 
 Findings that end the check
-kind         about         what is wrong, and the fix
-tool-config  Taskfile.yml  go.errors.1 (task gate): no task gate Fix: set gate
-                           in Taskfile.yml as the rule says
+kind           about             what is wrong, and the fix
+tier-contract  .gragas/pin.json  .gragas/pin.json names no kind, and 1 rule(s)
+                                 depend on it Fix: add kind:<name> to the tags
+                                 in .gragas/pin.json, naming a kind of the
+                                 rulebook
 
 Not checked
-  kinds: .gragas/pin.json declares no kinds, so 1 rule(s) scoped or exempted by
-  kind were not narrowed by kind
+  kinds: .gragas/pin.json names no kind, so these rules are undecided:
+  go.errors.1
   task: a member's timeout holds only from go-task 3.53.1; this check cannot see
   the go-task version
   systems: none declared in .gragas/systems, so one build and one lint member
@@ -24,9 +26,6 @@ Not checked
   named: set base-ref in the settings file, or GRAGAS_BASE_REF; fetch the whole
   history (fetch-depth: 0 in actions/checkout, or git fetch --unshallow), or set
   GRAGAS_BASE_REF to a ref this clone has
-  whether CI runs task, which holds go.errors.1, was not checked: no approved
-  plugin of it says how it is run
 
-  findings   1 finding, 0 exempt, 9 not checked, 0 not judged, 1 MUST rule not
-  known to run in CI
+  findings   1 finding, 0 exempt, 8 not checked, 0 not judged
 --- stderr
