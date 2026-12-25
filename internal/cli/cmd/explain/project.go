@@ -69,7 +69,7 @@ func projectSaid(e model.ProjectExplained) string {
 		return e.Observations[0].Text
 	}
 	if e.Subject == model.SubjectPath {
-		if len(e.Rules) == 0 {
+		if len(e.Rules) == 0 && len(e.Undecided) == 0 {
 			return fmt.Sprintf("no part covers %s, against release %s", e.Asked, e.Release)
 		}
 		return fmt.Sprintf("%s: %s apply, against release %s", e.Asked, model.Plural(len(e.Rules), "rule"), e.Release)
@@ -107,6 +107,13 @@ func projectLead(e model.ProjectExplained) []model.Block {
 		out = append(out, model.Note{Text: e.NoProject})
 	}
 	out = append(out, pathBlocks(e)...)
+	if len(e.Undecided) > 0 {
+		ids := make([]string, len(e.Undecided))
+		for i, id := range e.Undecided {
+			ids[i] = string(id)
+		}
+		out = append(out, model.Note{Text: "no kind is named for " + e.Asked + ", so these rules are undecided: " + strings.Join(ids, ", ")})
+	}
 	if len(e.Observations) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "observed", Priority: 9}, {Title: "layer", Priority: 6}, {Title: "decision", Priority: 5}, {Title: "switch", Priority: 7}}}
 		for _, o := range e.Observations {
@@ -217,7 +224,7 @@ func pathBlocks(e model.ProjectExplained) []model.Block {
 		}
 		return []model.Block{t}
 	}
-	if e.Subject == model.SubjectPath {
+	if e.Subject == model.SubjectPath && len(e.Undecided) == 0 {
 		return []model.Block{model.Note{Text: "no part of this project's pin covers " + e.Asked}}
 	}
 	return nil

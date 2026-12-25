@@ -50,6 +50,8 @@ type projectRead struct {
 	here string
 	// noProject says why a folder above the path asked is no nested project.
 	noProject string
+	// undecided are, for a path, the rules not decided there (rowsAt).
+	undecided []model.RuleID
 	// names is the names list, nil for none, read before the project is.
 	names *format.Names
 	book  func() (model.Book, error)

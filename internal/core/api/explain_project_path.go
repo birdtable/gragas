@@ -17,15 +17,31 @@ import (
 // appliesTo is whether the rule of row applies in the package sc is of: to
 // file, when one is asked, and to the package when file is "".
 func appliesTo(sc project.Scope, row project.IndexRow, file string) bool {
-	r := model.Rule{ID: model.RuleID(row.ID), Scope: &model.RuleScope{Parts: row.ScopeParts, Paths: row.Scope, Kinds: row.ScopeKinds, Tags: row.ScopeTags}}
-	for _, e := range row.Exemptions {
-		r.Exemptions = append(r.Exemptions, model.Exemption{Paths: e.Paths, Kinds: e.Kinds, Tags: e.Tags})
-	}
+	r := ruleOfRow(row)
 	a := sc.Applies(r)
 	if file == "" {
 		return a.Verdict == project.InScope
 	}
 	return a.File(file, folderGlob) == project.InScope
+}
+
+// ruleOfRow is the scope and exemptions of the rule row indexes.
+func ruleOfRow(row project.IndexRow) model.Rule {
+	r := model.Rule{ID: model.RuleID(row.ID), Scope: &model.RuleScope{Parts: row.ScopeParts, Paths: row.Scope, Kinds: row.ScopeKinds, Tags: row.ScopeTags}}
+	for _, e := range row.Exemptions {
+		r.Exemptions = append(r.Exemptions, model.Exemption{Paths: e.Paths, Kinds: e.Kinds, Tags: e.Tags})
+	}
+	return r
+}
+
+// undecidedFor is whether sc cannot say if the rule of row applies to file,
+// a rule whose paths leave the file out excepted.
+func undecidedFor(sc project.Scope, row project.IndexRow, file string) bool {
+	if sc.Applies(ruleOfRow(row)).Verdict != project.Undecided {
+		return false
+	}
+	in := project.Applied{Verdict: project.InScope, Files: row.Scope}
+	return file == "" || in.File(file, folderGlob) == project.InScope
 }
 
 // dirsOf are what a rule's globs are matched against for rel: a folder is

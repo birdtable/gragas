@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `explain <path>` lists the rules that are undecided there when no kind is named.
+time: 2026-12-25T09:35:00Z
