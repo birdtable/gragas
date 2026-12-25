@@ -112,8 +112,11 @@ func TestAProjectWithAnOlderLockIsSetUpAnew(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			j := unlockedInit(t, nil, args...)
-			j.sc.out.Seed(".", map[string]string{agentLockPath: older})
 			pin := j.file(pinPath)
+			j.sc.out.Seed(".", map[string]string{pinPath: pin, agentLockPath: older}) // a second seed replaces the first
+			if pin == "" || j.file(pinPath) != pin || j.file(agentLockPath) != older {
+				t.Fatalf("the project does not hold its pin and the older lock: %q", j.file(pinPath))
+			}
 			code := j.run()
 			said := j.told() + sayOf(j)
 			if code != exit.Refused || !strings.Contains(said, "the lock is of format 1") || !strings.Contains(said, "take .gragas/lock.json away and run gragas init") {
