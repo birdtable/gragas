@@ -25,7 +25,7 @@ const (
 // upBundle is the standin bundle of version as a folder holds it.
 func upBundle(version, grants string) map[string]string {
 	mod := "\x00asm\x01\x00\x00\x00standin"
-	man := "{\"contract\": 3, \"needs\": [], \"kind\": \"tool\", \"name\": \"standin\", \"version\": \"" + version + "\", \"tool\": \"standin\", \"tool_versions\": \">=1.0.0 <2.0.0\", \"targets\": [\"source\"], \"provides\": [\"entries\"], \"delivery\": \"none\", \"extends\": false, \"warning\": false, " + "\"programs\": [" + grants + "], \"wasm\": \"" + string(digest.Prefixed([]byte(mod))) + "\"}\n"
+	man := "{\"contract\": 4, \"needs\": [], \"kind\": \"tool\", \"name\": \"standin\", \"version\": \"" + version + "\", \"tool\": \"standin\", \"tool_versions\": \">=1.0.0 <2.0.0\", \"targets\": [\"source\"], \"provides\": [\"entries\"], \"delivery\": \"none\", \"extends\": false, \"warning\": false, " + "\"programs\": [" + grants + "], \"wasm\": \"" + string(digest.Prefixed([]byte(mod))) + "\"}\n"
 	return map[string]string{"plugin.wasm": mod, "plugin.json": man}
 }
 
