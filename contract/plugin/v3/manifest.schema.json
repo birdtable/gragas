@@ -1120,6 +1120,10 @@
             "mark": {
               "type": "boolean",
               "description": "true: the mark stands in the first line of every built file"
+            },
+            "own": {
+              "$ref": "#/$defs/placeName",
+              "description": "where the tool's config cannot take in another file (extends false): the project's own file below .gragas/presets/<tool>/, which gragas reads and never writes and hands to build and compare as own. Absent where extends is true"
             }
           }
         },
