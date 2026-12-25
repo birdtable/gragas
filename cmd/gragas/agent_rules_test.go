@@ -106,7 +106,7 @@ func TestARuleFileLeavesOutARuleAToolHoldsAndARuleOutsideTheProjectsTags(t *test
 					book[i].Data = append(book[i].Data, `{"scope_id":"go-library","description":"d"}`+"\n"...)
 				case "scope_tags.jsonl":
 					book[i].Data = append(book[i].Data, `{"scope_id":"go-library","tag_id":"language:go","is_excluded":false}`+"\n"+
-						`{"scope_id":"go-library","tag_id":"kind:library","is_excluded":false}`+"\n"...)
+						`{"scope_id":"go-library","tag_id":"kind.library","is_excluded":false}`+"\n"...)
 				case "rules.jsonl":
 					book[i].Data = append(book[i].Data, `{"rule_id":"go.a.1","statement":"one","strength":"must","status":"active","origin":"authored"}`+"\n"+
 						`{"rule_id":"go.a.2","statement":"two","strength":"must","status":"active","origin":"authored"}`+"\n"+

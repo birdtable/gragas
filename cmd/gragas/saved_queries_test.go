@@ -31,11 +31,14 @@ func partedBook() []model.StoreFile {
 				`"dimension_id":"language","when_missing":"refuse"`, `"dimension_id":"language","when_missing":"nothing"`))
 			book[i].Data = append(book[i].Data, `{"description":"d","dimension_id":"part","when_missing":"nothing"}`+"\n"...)
 		case "tag_matchers.jsonl":
+			// a rulebook spells a kind's tag id kind.<slug>, which a project declares as kind:<slug>
+			book[i].Data = []byte(strings.ReplaceAll(string(book[i].Data), `"tag_id":"kind:`, `"tag_id":"kind.`))
 			// a scope matches a file by its paths, and no tag may match both ways
 			book[i].Data = []byte(strings.ReplaceAll(string(book[i].Data),
 				`{"matcher_kind":"declared","name":"language:go","pattern":null,"tag_id":"language:go"}`+"\n", ""))
 			book[i].Data = append(book[i].Data, `{"matcher_kind":"declared","name":"part:go","pattern":null,"tag_id":"go"}`+"\n"...)
 		case "tags.jsonl":
+			book[i].Data = []byte(strings.ReplaceAll(string(book[i].Data), `"tag_id":"kind:`, `"tag_id":"kind.`))
 			book[i].Data = append(book[i].Data, `{"description":"d","dimension_id":"part","tag_id":"go"}`+"\n"...)
 		}
 	}
@@ -52,7 +55,7 @@ func scopedBook() []model.StoreFile {
 			`{"scope_id":"cli","description":"a command line program"}`),
 		rowsFile("scope_tags",
 			`{"scope_id":"go-files","tag_id":"language:go","is_excluded":false}`,
-			`{"scope_id":"cli","tag_id":"kind:cli","is_excluded":false}`),
+			`{"scope_id":"cli","tag_id":"kind.cli","is_excluded":false}`),
 		rowsFile("rules",
 			`{"rule_id":"go.errors.1","statement":"wrap an error","strength":"must","status":"active","origin":"authored"}`,
 			`{"rule_id":"go.exit.1","statement":"exit with a code","strength":"must","status":"trial","origin":"authored"}`,
@@ -109,7 +112,7 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 	}
 	want := []string{
 		"(no scope)|file|rules with no scope, which apply wherever their part is||go.docs.1",
-		"cli|package|a command line program|kind:cli|go.exit.1",
+		"cli|package|a command line program|kind.cli|go.exit.1",
 		"go-files|file|Go source|language:go|go.errors.1",
 	}
 	if !slices.Equal(groups, want) {
@@ -179,7 +182,7 @@ func TestTheRulesForTheRealPathAreGroupedInFull(t *testing.T) {
 			`{"scope_id":"cli","description":"a command line program"}`),
 		rowsFile("scope_tags",
 			`{"scope_id":"go-files","tag_id":"language:go","is_excluded":false}`,
-			`{"scope_id":"cli","tag_id":"kind:cli","is_excluded":false}`),
+			`{"scope_id":"cli","tag_id":"kind.cli","is_excluded":false}`),
 		rowsFile("rules", rules...),
 		rowsFile("rule_scopes", held...))
 	const root = "cmd/tool/root.go"
