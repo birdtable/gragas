@@ -732,7 +732,7 @@ type Gathered struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
 	Config      []Config `json:"config"`
-	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused.
+	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Absent: the plugin picks none. A value that is none of config[].path is refused.
 	ConfigPath *string  `json:"config_path"`
 	Have       []Result `json:"have"`
 }
@@ -859,7 +859,7 @@ type PlanRequest struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
 	Config      []Config `json:"config"`
-	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused.
+	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Absent: the plugin picks none. A value that is none of config[].path is refused.
 	ConfigPath *string  `json:"config_path"`
 	Have       []Result `json:"have"`
 	For        For      `json:"for"`
@@ -1153,7 +1153,7 @@ type EntriesRequest struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
 	Config      []Config `json:"config"`
-	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused.
+	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Absent: the plugin picks none. A value that is none of config[].path is refused.
 	ConfigPath *string  `json:"config_path"`
 	Have       []Result `json:"have"`
 	Target     Target   `json:"target"`
@@ -1605,7 +1605,7 @@ type FindingsRequest struct {
 	ToolVersion string   `json:"tool_version"`
 	Scratch     *string  `json:"scratch"`
 	Config      []Config `json:"config"`
-	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Sent only to a plugin that needs preset-files; absent: as without the feature. A value that is none of config[].path is refused.
+	// ConfigPath is one of config[].path, the file the tool is told to load; the order of config means nothing. Absent: the plugin picks none. A value that is none of config[].path is refused.
 	ConfigPath *string  `json:"config_path"`
 	Have       []Result `json:"have"`
 	Fixtures   []string `json:"fixtures"`
