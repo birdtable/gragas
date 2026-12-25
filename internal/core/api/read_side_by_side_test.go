@@ -3,12 +3,12 @@ package coreapi_test
 import (
 	"context"
 	"errors"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -19,18 +19,15 @@ import (
 )
 
 // sideTools are the tools of a check whose reads go side by side.
-var sideTools = []string{"lint-a", "lint-b", "lint-c"}
+func sideTools() []string { return []string{"lint-a", "lint-b", "lint-c"} }
 
 // sideWorld is a project whose check reads each of sideTools through the
 // readers' rows, and the stand-in of each.
 func sideWorld(t *testing.T) (projWorld, project.Loaded, coreapi.ProjectAsk, map[string]*porttest.StandinPlugin) {
 	t.Helper()
-	if runtime.GOMAXPROCS(0) < 2 {
-		t.Skip("one processor reads one tool at a time")
-	}
-	w, l, a := toolsRecordWorld(t, "", map[string]string{}, sideTools...)
+	w, l, a := toolsRecordWorld(t, "", map[string]string{}, sideTools()...)
 	plugins := map[string]*porttest.StandinPlugin{}
-	for _, tool := range sideTools {
+	for _, tool := range sideTools() {
 		name := strings.TrimPrefix(tool, "lint-") + "-lint"
 		p := servedBy(w.World, l.Root, name, "1.0.0", tool)
 		p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
@@ -45,6 +42,15 @@ func sideWorld(t *testing.T) (projWorld, project.Loaded, coreapi.ProjectAsk, map
 	return w, l, a, plugins
 }
 
+// await returns once c is closed. It gives up after a while, so that where one
+// tool is read at a time a test goes on and does not hang.
+func await(c <-chan struct{}) {
+	select {
+	case <-c:
+	case <-time.After(20 * time.Second):
+	}
+}
+
 // pair returns once two callers are in it.
 func pair() func() {
 	var n atomic.Int32
@@ -53,7 +59,7 @@ func pair() func() {
 		if n.Add(1) == 2 {
 			close(both)
 		}
-		<-both
+		await(both)
 	}
 }
 
@@ -116,8 +122,8 @@ func TestACheckKilledWithTwoReadsOpenIsRolledBackByTheNext(t *testing.T) {
 	if _, err := checkIn(t, w, l, other); err != nil {
 		t.Fatalf("the next check: %v", err)
 	}
-	if got := read.Load(); got != int32(len(sideTools)) {
-		t.Errorf("%d tools read, want %d", got, len(sideTools))
+	if got := read.Load(); got != int32(len(sideTools())) {
+		t.Errorf("%d tools read, want %d", got, len(sideTools()))
 	}
 	if open := openRuns(t, w.World, l.Root); len(open) != 0 {
 		t.Errorf("open runs %v, want none", open)
@@ -135,7 +141,7 @@ func TestOneReadThatFailsLeavesTheOthersTheirAnswers(t *testing.T) {
 		return plugin.EntriesResponse{Entries: []plugin.Entry{}}, nil
 	}
 	plugins["lint-a"].OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-		<-last
+		await(last)
 		return lacking()
 	}
 	plugins["lint-b"].OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
@@ -151,7 +157,7 @@ func TestOneReadThatFailsLeavesTheOthersTheirAnswers(t *testing.T) {
 	}
 	var found []string
 	for _, f := range ofKind(got, model.GateToolConfig) {
-		for _, tool := range sideTools {
+		for _, tool := range sideTools() {
 			if strings.Contains(f.Msg, tool+" k") {
 				found = append(found, tool)
 			}
