@@ -157,6 +157,25 @@ func absentManifests(tree port.Tree, got *pinnedRelease, bound map[string]plugin
 	})
 }
 
+// undecidedRows are check's lines of the rules undecided for a package that
+// names no kind (unitRows), none where the packages cannot be read, as
+// statusLeft says why.
+func undecidedRows(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) []string {
+	repo, err := p.Tree.FS(l.Root)
+	if err != nil {
+		return nil
+	}
+	units, _, _, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, row := range unitRows(scopeBook(book, units), units, l.PinPath, 0) {
+		out = append(out, row.Msg)
+	}
+	return out
+}
+
 // unitScopes are the scopes of the project's packages, none where they cannot
 // be read: status then answers by the pin's scope, as statusLeft says why.
 func unitScopes(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) []project.Scope {

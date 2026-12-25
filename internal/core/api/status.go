@@ -140,6 +140,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 	asked := ProjectAsk{Files: ask.Files, Readers: ask.Readers, Tiers: ask.Tiers, OpenHistory: ask.OpenHistory, NamesFile: ask.NamesFile}
 	in.Units = unitScopes(ctx, p, l, asked, rep.Book)
 	out := project.Status(in)
+	out.NotChecked = append(out.NotChecked, undecidedRows(ctx, p, l, asked, rep.Book)...)
 	out.NotChecked = append(out.NotChecked, placesSaid(rep.Book, l.Pin.Places, out.Groups)...)
 	out.NotChecked = append(out.NotChecked, unjudgedLines(unjudgedOthers(ctx, p, ask.Releases, rep.Book, loginsThen(names.Mask)))...)
 	out.Warnings = append(out.Warnings, publisherWarnings(p.Tree, l, got, loginsThen(names.Mask))...)
