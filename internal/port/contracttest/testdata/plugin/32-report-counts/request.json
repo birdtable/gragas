@@ -1,1 +1,0 @@
-{"contract":4,"features":[],"op":"report","body":{"tool_version":"1.0.0","root":"/r","report":{"path":"out.txt","data":{"text":"b.go:1:k:m\na.go:2:k:m\na.go:3:k:m\na.go:4:z:m\n"}},"packages":[{"folder":"","tags":[],"entries":[{"key":"k","target":"source","trial":false,"rules":["r.k"],"files":[],"exempt":[]}]}]}}

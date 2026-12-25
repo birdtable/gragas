@@ -241,7 +241,7 @@ func (c *placedCheck) bytes(f project.PlaceFile) {
 	}
 	makes, whose := "release "+c.l.Pin.Version, "release "+c.l.Pin.Version+"'s"
 	if f.Own != "" {
-		makes, whose = "the merge", whose+" with "+f.Own+" merged in"
+		makes, whose = "the build", whose+" with "+f.Own+" built in"
 	}
 	fix, held := placeAgain, c.holds(f.Path())
 	if !held {
@@ -273,5 +273,5 @@ func (c *placedCheck) bytes(f project.PlaceFile) {
 const (
 	placeAgain  = "type " + presetLine + " to place it again"
 	takeAway    = "type " + presetLine + " to take it away"
-	takeRelease = "move it away, then type " + presetLine + " to place the release's; lines of your own go in the file its tool's plugin merges"
+	takeRelease = "move it away, then type " + presetLine + " to place the release's; lines of your own go in the file its tool's plugin builds in"
 )

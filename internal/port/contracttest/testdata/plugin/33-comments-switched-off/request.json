@@ -1,1 +1,0 @@
-{"contract":4,"features":[],"op":"comments","body":{"tool_version":"1.0.0","files":[{"path":"a.go","data":{"text":"x\n// standin-disable k\ny\n"}}]}}
