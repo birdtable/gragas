@@ -117,7 +117,7 @@ func upgradeLock(t *testing.T, dir, rulebook, v string, files map[string]string)
 	}
 	// The canonical line of the record, its members in the order RFC 8785 gives.
 	line := `{"commit":"","files":[` + strings.Join(listed, ",") + `],` +
-		`"fingerprint":"` + fingerprintOf(t, files) + `","format":1,"plugins":[],"release":"` + rulebook + `","tools":[],"version":"` + v + `"}` + "\n"
+		`"fingerprint":"` + fingerprintOf(t, files) + `","format":3,"package":"","plugins":[],"release":"` + rulebook + `","tools":[],"version":"` + v + `","written":[]}` + "\n"
 	write(t, dir, filepath.Join(".gragas", "lock.json"), line)
 }
 
