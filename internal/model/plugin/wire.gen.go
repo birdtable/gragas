@@ -4038,9 +4038,8 @@ func (x *BuiltFile) read(v canon.Value, p string) error {
 
 // Requirement is a message or part of one of plugin contract 2.
 type Requirement struct {
-	Name     string   `json:"name"`
-	Versions string   `json:"versions"`
-	Rules    []string `json:"rules"`
+	Name  string   `json:"name"`
+	Rules []string `json:"rules"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -4048,7 +4047,6 @@ type Requirement struct {
 func (x Requirement) ToCanon() canon.Value {
 	o := canon.Object{}
 	o["name"] = canon.String(x.Name)
-	o["versions"] = canon.String(x.Versions)
 	o["rules"] = listOf(x.Rules, func(x0 string) canon.Value { return canon.String(x0) })
 	return o
 }
@@ -4065,7 +4063,7 @@ func (x *Requirement) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "name", "versions", "rules"); err != nil {
+	if err := known(o, p, "name", "rules"); err != nil {
 		return err
 	}
 	{
@@ -4078,17 +4076,6 @@ func (x *Requirement) read(v canon.Value, p string) error {
 			return err
 		}
 		x.Name = s1
-	}
-	{
-		m, ok := o["versions"]
-		if !ok {
-			return fault(p, "has no member versions")
-		}
-		s1, err := text(m, pointer(p, "versions"), 0, 256, nil)
-		if err != nil {
-			return err
-		}
-		x.Versions = s1
 	}
 	{
 		m, ok := o["rules"]

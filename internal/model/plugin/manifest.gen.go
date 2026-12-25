@@ -2737,10 +2737,65 @@ func (e Delivery) Valid() bool {
 	return false
 }
 
+// RequiredPackage is a message or part of one of plugin contract 2.
+type RequiredPackage struct {
+	Name     string `json:"name"`
+	Versions string `json:"versions"`
+}
+
+// ToCanon is x as canon's value tree: a member that is optional and not set is
+// left out.
+func (x RequiredPackage) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["name"] = canon.String(x.Name)
+	o["versions"] = canon.String(x.Versions)
+	return o
+}
+
+// FromCanon reads v, a document that passed canon.Decode, into x, and refuses
+// what the schema refuses that a type can hold: a member of another type, a
+// null, a member the object does not have when it is closed, a member it
+// requires and lacks, a value outside an enum, a pattern or a bound. The
+// *Fault names where, by JSON Pointer.
+func (x *RequiredPackage) FromCanon(v canon.Value) error { return x.read(v, "") }
+
+func (x *RequiredPackage) read(v canon.Value, p string) error {
+	o, err := object(v, p)
+	if err != nil {
+		return err
+	}
+	if err := known(o, p, "name", "versions"); err != nil {
+		return err
+	}
+	{
+		m, ok := o["name"]
+		if !ok {
+			return fault(p, "has no member name")
+		}
+		s1, err := text(m, pointer(p, "name"), 1, 214, nil)
+		if err != nil {
+			return err
+		}
+		x.Name = s1
+	}
+	{
+		m, ok := o["versions"]
+		if !ok {
+			return fault(p, "has no member versions")
+		}
+		s1, err := text(m, pointer(p, "versions"), 0, 256, pattern26)
+		if err != nil {
+			return err
+		}
+		x.Versions = s1
+	}
+	return nil
+}
+
 // ManifestBuild is what build may write and is handed.
 type ManifestBuild struct {
-	// Requires is the packages build may answer in requires; any other is refused.
-	Requires []string `json:"requires"`
+	// Requires is the packages build may answer in requires, each with the range a person approves and wiring.install_plugin prints; any other is refused.
+	Requires []RequiredPackage `json:"requires"`
 	// Names is the patterns, below .gragas/presets/<tool>/, of the files build may answer.
 	Names []string `json:"names"`
 	// Inputs is the files handed to build as inputs.
@@ -2754,7 +2809,7 @@ type ManifestBuild struct {
 func (x ManifestBuild) ToCanon() canon.Value {
 	o := canon.Object{}
 	if x.Requires != nil {
-		o["requires"] = listOf(x.Requires, func(x0 string) canon.Value { return canon.String(x0) })
+		o["requires"] = listOf(x.Requires, func(x0 RequiredPackage) canon.Value { return x0.ToCanon() })
 	}
 	o["names"] = listOf(x.Names, func(x0 string) canon.Value { return canon.String(x0) })
 	o["inputs"] = listOf(x.Inputs, func(x0 string) canon.Value { return canon.String(x0) })
@@ -2784,15 +2839,13 @@ func (x *ManifestBuild) read(v canon.Value, p string) error {
 			if err != nil {
 				return err
 			}
-			x.Requires = make([]string, len(a1))
+			x.Requires = make([]RequiredPackage, len(a1))
 			for i1, e1 := range a1 {
-				s2, err := text(e1, index(pointer(p, "requires"), i1), 1, 214, nil)
-				if err != nil {
+				if err := x.Requires[i1].read(e1, index(pointer(p, "requires"), i1)); err != nil {
 					return err
 				}
-				x.Requires[i1] = s2
 			}
-			if err := distinct(x.Requires, pointer(p, "requires")); err != nil {
+			if err := distinctValues(x.Requires, pointer(p, "requires"), func(e RequiredPackage) canon.Value { return e.ToCanon() }); err != nil {
 				return err
 			}
 		}

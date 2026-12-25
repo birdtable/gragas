@@ -196,6 +196,7 @@ func names() map[string]string {
 		"tool/delivery":                    "Delivery",
 		"tool/merge":                       "Merge",
 		"tool/build":                       "ManifestBuild",
+		"tool/build/requires/[]":           "RequiredPackage",
 		"tool/can/[]":                      "Ability",
 		"tool/comments":                    "ManifestComments",
 		"build.request/version_from":       "VersionFrom",

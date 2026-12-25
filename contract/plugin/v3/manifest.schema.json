@@ -1093,7 +1093,7 @@
           ],
           "description": "what build may write and is handed",
           "properties": {
-            "requires": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "string", "minLength": 1, "maxLength": 214}, "description": "the packages build may answer in requires; any other is refused"},
+            "requires": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "object", "additionalProperties": false, "required": ["name", "versions"], "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 214}, "versions": {"$ref": "#/$defs/versions"}}}, "description": "the packages build may answer in requires, each with the range a person approves and wiring.install_plugin prints; any other is refused"},
             "names": {
               "type": "array",
               "minItems": 1,

@@ -1283,17 +1283,12 @@
    "additionalProperties": false,
    "required": [
     "name",
-    "versions",
     "rules"
    ],
    "properties": {
     "name": {
      "type": "string",
      "minLength": 1,
-     "maxLength": 256
-    },
-    "versions": {
-     "type": "string",
      "maxLength": 256
     },
     "rules": {

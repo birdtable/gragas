@@ -32,7 +32,8 @@ func JudgeBuild(m plugin.Tool, r plugin.BuildResponse) error {
 		}
 	}
 	for i, q := range r.Requires {
-		if !IsPackageName(q.Name) || !slices.Contains(m.Build.Requires, q.Name) {
+		listed := func(p plugin.RequiredPackage) bool { return p.Name == q.Name }
+		if !IsPackageName(q.Name) || !slices.ContainsFunc(m.Build.Requires, listed) {
 			return &plugin.AnswerError{Path: fmt.Sprintf("/requires/%d/name", i), Why: "is no package the manifest's build.requires lists"}
 		}
 	}
