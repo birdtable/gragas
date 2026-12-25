@@ -114,6 +114,28 @@ func TestExcludedEachAnswersEachTextByItself(t *testing.T) {
 	}
 }
 
+// TestExcludedEachMakesTheIndexOnce: the files are set into the run's index
+// and the index listed once for any number of texts, and each text costs one
+// match. Planted failure: the index made again for each text.
+func TestExcludedEachMakesTheIndexOnce(t *testing.T) {
+	t.Parallel()
+	home, root := makeHistory(t, contracttest.TheHistory())
+	g := adapter(t, configtest.Git(t), home)
+	texts := [][]byte{[]byte("README\n"), []byte("empty\n"), []byte("rules/\n")}
+	if _, err := g.ExcludedEach(t.Context(), root, "", texts, true); err != nil {
+		t.Fatal(err)
+	}
+	runs := map[string]int{}
+	for _, r := range g.Ran() {
+		runs[r.Verb]++
+	}
+	for verb, want := range map[string]int{"match-index": 1, "taken": 1, "excluded": len(texts)} {
+		if runs[verb] != want {
+			t.Errorf("%d runs of %s, want %d: %s", runs[verb], verb, want, git.Shown(g.Ran()))
+		}
+	}
+}
+
 // TestExcludedRefusesAPathGitDidNotTake: a path that git update-index skips,
 // while it exits 0, is an error that names it, with letters of either case
 // alike and by exact case, never a shorter answer. git~1 is such a path on
