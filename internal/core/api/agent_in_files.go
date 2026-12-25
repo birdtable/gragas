@@ -58,7 +58,7 @@ type agentSource struct {
 // agentsFrom plans the files of each harness of src.
 func agentsFrom(ctx context.Context, p port.Ports, src agentSource) (out agentFiles, err error) {
 	root, lock := src.root, src.lock
-	facts, err := loadFacts(ctx, p, factsFrom{namesFile: src.namesFile, start: src.start}, src.names, src.tables, namedFiles{})
+	facts, err := loadFacts(ctx, p, factsFrom{ask: ProjectAsk{NamesFile: src.namesFile}, start: src.start}, src.names, src.tables, namedFiles{})
 	if err != nil {
 		return out, storeNotReady(err)
 	}

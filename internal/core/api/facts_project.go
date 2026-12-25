@@ -44,9 +44,12 @@ type loadedFacts struct {
 	missing []model.MissingTag
 }
 
-// factsFrom is where the facts are read from, with the names list that a
-// refusal is masked by.
-type factsFrom struct{ namesFile, start string }
+// factsFrom is where the facts are read from, for the command of ask: a refusal
+// is masked by its names list, and the project's release is read as it reads it.
+type factsFrom struct {
+	ask   ProjectAsk
+	start string
+}
 
 // namedFiles are the files a run names, paths from the project's folder: those
 // on disk, and those with no file yet, which are in the facts by their paths
@@ -54,7 +57,7 @@ type factsFrom struct{ namesFile, start string }
 type namedFiles struct{ here, absent []string }
 
 func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectNames, book []model.StoreFile, named namedFiles) (loadedFacts, error) {
-	l, err := loadProject(ctx, p, from.namesFile, from.start, projectPinPath)
+	l, err := loadThrough(ctx, p, from.ask.readers(p), from.ask.NamesFile, from.start, projectPinPath)
 	if err != nil {
 		return loadedFacts{}, projectNotReady(err)
 	}
@@ -75,7 +78,7 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 		return loadedFacts{}, fmt.Errorf("facts: %w", err)
 	}
 	facts := belowFolder(all, l.Folder)
-	pkgs, err := projectPackages(p, from.namesFile, l, project.Names(names), facts.Paths)
+	pkgs, err := projectPackages(p, from.ask.NamesFile, l, project.Names(names), facts.Paths)
 	if err != nil {
 		// In check's words, which reads the same manifests.
 		return loadedFacts{}, projectNotReady(err)

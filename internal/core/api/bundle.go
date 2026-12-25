@@ -17,6 +17,7 @@ import (
 	"fmt"
 
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -137,7 +138,8 @@ type pinnedRelease struct {
 	source string
 	// fresh says this read fetched it.
 	fresh bool
-	// held is the release as the cache holds it: its files and their digests.
+	// held is the release as the cache holds it, fetched, or filled from the
+	// installed package: its files and their digests.
 	held release.Fetched
 	// moved is set when the lock held the tag at another commit than it
 	// names now: a warning, the release is the same one.
@@ -179,10 +181,14 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	}
 	var got release.Fetched
 	var err error
+	medium := p.Medium
+	if pin.own.Version != "" {
+		medium = furtherReaders(p, pin.say).For(pin.own)
+	}
 	if rs.Fetch {
-		got, err = release.Fetch(ctx, port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, rs.Cache, want, nil)
+		got, err = release.Fetch(ctx, port.Readers{Medium: medium, Remote: p.Remote}, p.Tree, rs.Cache, want, nil)
 	} else {
-		got, err = release.Held(ctx, p.Medium, p.Remote, p.Tree, rs.Cache, want)
+		got, err = release.Held(ctx, medium, p.Remote, p.Tree, rs.Cache, want)
 	}
 	if refused != nil {
 		_, noGit := errors.AsType[*release.NotReady](err)
@@ -217,8 +223,8 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	return pinnedRelease{releaseContent: content, pin: pin, source: want.Source, fresh: got.Fresh, held: got, moved: got.Moved}, nil
 }
 
-// heldCopy is the release pin names as the cache holds it: readPinned's own
-// read, asked for the copy alone.
+// heldCopy is the release pin names as the cache holds it, by a fill of this
+// read too: readPinned's own read, asked for the copy alone.
 func heldCopy(ctx context.Context, p port.Ports, rs Releases, pin pinned) (release.Fetched, error) {
 	pin.copyAlone = true
 	got, err := readPinned(ctx, p, rs, pin)
@@ -234,16 +240,16 @@ func (pin pinned) absent(err error, again, source string) error {
 	if again == "" && pin.role == "parent" {
 		return &ParentError{Err: err, Next: FetchParentLine,
 			Msg: fmt.Sprintf("the parent %s is not in the releases cache, and this command fetches nothing: release %s of %s from %s, held to %s %s, is fetched by %s",
-				pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash, FetchParentLine)}
+				pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash, FetchParentLine) + project.PackageLeft(err)}
 	}
 	if again == "" {
 		return &ParentError{Err: err,
 			Msg: fmt.Sprintf("the %s %s is not in the releases cache, and this command fetches nothing: release %s of %s from %s, held to %s %s, is fetched by a command that reads it run with --apply (rule exclude, rule include, bind, rebind or unbind)",
-				pin.role, pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash)}
+				pin.role, pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash) + project.PackageLeft(err)}
 	}
 	return &ParentError{Err: err, Next: again,
 		Msg: fmt.Sprintf("the %s %s is not in the releases cache, and a run without --apply fetches nothing: the first step of the plan is to fetch release %s of %s from %s, held to %s %s",
-			pin.role, pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash)}
+			pin.role, pin.name(), pin.version, pin.rulebook, source, pin.field, pin.hash) + project.PackageLeft(err)}
 }
 
 // parentBundle is the bundle of the book's parent: nil for a book that is no

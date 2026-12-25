@@ -31,6 +31,7 @@ import (
 // names list lets be shown; a list that cannot be read is the error before
 // anything asked is judged.
 func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, asked []string, ask ProjectAsk) (model.ProjectExplained, error) {
+	ask.further = true
 	names, err := projectNames(ctx, p.Owned, ask.NamesFile)
 	if err != nil {
 		return model.ProjectExplained{}, err
@@ -57,19 +58,14 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 		return model.ProjectExplained{}, err
 	}
 	out.Subject, out.Rule, out.NoProject = subject, rule, r.noProject
+	if r.l.Unasked {
+		out.SourceUnasked = sourceUnasked
+	}
 	if subject == model.SubjectPath {
 		out.Rules = pathRules(rows)
 	}
 	if subject == model.SubjectRule {
-		// the example pair is read of the release as it was walked
-		held, refused := heldRulebook(r.p, r.l)
-		unheld := r.p
-		r.p = held
-		says, err := r.ruleText(ctx, rows[0])
-		r.p = unheld
-		if x := refused(); x != nil {
-			return model.ProjectExplained{}, x
-		}
+		says, err := r.heldRuleText(ctx, rows[0])
 		if err != nil {
 			return model.ProjectExplained{}, err
 		}
@@ -97,6 +93,20 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 			Text: "unmapped: no rule explains this entry (" + asked[0] + ")"})
 	}
 	return out, nil
+}
+
+// heldRuleText is ruleText with the example pair read of the release as it was
+// walked. A file that is no longer as walked is the error before any other.
+func (r *projectRead) heldRuleText(ctx context.Context, row project.IndexRow) (model.RuleText, error) {
+	held, refused := heldRulebook(r.p, r.l)
+	unheld := r.p
+	r.p = held
+	says, err := r.ruleText(ctx, row)
+	r.p = unheld
+	if x := refused(); x != nil {
+		return model.RuleText{}, x
+	}
+	return says, err
 }
 
 // subjectOf is what asked names: with two words a tool and an entry key; with

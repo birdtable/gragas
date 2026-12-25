@@ -151,6 +151,7 @@ func QueryProject(ctx context.Context, p port.Ports, start, pinFile string, q mo
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}
+	ask.further = true
 	out, err := queryProject(ctx, p, projectAt{start: start, pinFile: pinFile}, q, ask, names)
 	return heldAnswer(names, q, out), maskQueryErr(names, err)
 }
@@ -190,7 +191,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 		return model.QueryAnswer{}, err
 	}
 	absent := withoutFile(p.Tree, l, files)
-	facts, err := loadFacts(ctx, p, factsFrom{namesFile: ask.NamesFile, start: start}, ask.Files, tables, namedFiles{here: named, absent: absent})
+	facts, err := loadFacts(ctx, p, factsFrom{ask: ask, start: start}, ask.Files, tables, namedFiles{here: named, absent: absent})
 	if err != nil {
 		return model.QueryAnswer{}, storeNotReady(err)
 	}
@@ -203,7 +204,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 		// A query that cannot be run says so first, whatever a package declares.
 		if q.Rules {
 			// the notes stand in front of what a hook prints, so the rules are cut with them there
-			base := model.QueryAnswer{Dir: dir, Release: l.Pin.Version, Nested: append(slices.Clip(nested), newNote(absent, rel, q.Files)...)}
+			base := model.QueryAnswer{Dir: dir, Release: l.Pin.Version, SourceUnasked: l.Unasked, Nested: append(slices.Clip(nested), newNote(absent, rel, q.Files)...)}
 			a, err = ruled(ctx, p.Assets, facts, own, filesAsk{q: q, files: files, names: names, base: base})
 		} else {
 			a, err = guarded(ctx, facts.rb, own, namedAsk{q: q, name: name, files: files, names: names}, func(a model.QueryAnswer) (model.QueryAnswer, error) {
@@ -212,6 +213,7 @@ func queryProject(ctx context.Context, p port.Ports, at projectAt, q model.Query
 		}
 	}
 	a.Dir, a.Release, a.Nested = dir, l.Pin.Version, append(nested, newNote(absent, rel, q.Files)...)
+	a.SourceUnasked = l.Unasked
 	if err == nil && !q.Rules {
 		err = saidIfRead(ctx, p.Store, q, files, unheld, &a)
 	}
