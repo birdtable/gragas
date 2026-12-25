@@ -103,7 +103,7 @@ func pinnedToStd(t *testing.T, u upProject) upProject {
 // the line of the old release, or none.
 func TestUpgradePlansTheFilledRunLine(t *testing.T) {
 	t.Parallel()
-	const table = "\n"
+	const table = `{"name":"house","tool":"golangci-lint","publisher":"alex","licence":"MIT"}` + "\n"
 	u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", ships: func(files map[string]string) {
 		shipsPlugin(t, files, tabledTool, strings.ReplaceAll(tabledWiring, "standin", tabledTool))
 		files["presets/"+tabledTool+"/"+tabledTool+".conf"], files["checkers.jsonl"] = placedText, ""
