@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // packageTree is a Tree whose answers for the package's folder alone a test
@@ -142,6 +144,41 @@ func TestACopyChangedAsThePackageIsHoldsNothing(t *testing.T) {
 	e.install(map[string]string{"sources.yaml": e.book["sources.yaml"] + "# changed\n"})
 	if got, err := e.checked(t, packageTree{}); !errors.Is(err, coreapi.ErrNotReady) {
 		t.Errorf("check = %+v, %v; want it not ready", ofPackage(got), err)
+	}
+}
+
+// TestAPackageAheadOfTheLockIsSentToTheUpgrade: with the pin and the package at
+// a new release and the lock at the old one, the package is not the lock's and
+// fails the check, beside the upgrade that is owed, and the way out both name is
+// the upgrade.
+//
+// Risk: a person who bumped the pin is told to install the old release again.
+func TestAPackageAheadOfTheLockIsSentToTheUpgrade(t *testing.T) {
+	t.Parallel()
+	e := packageProjectOf(t)
+	e.fetchCopy(t)
+	next := releaseBook(testedAt("0.1.0"), "k")
+	next[format.RulebookFile] = boundBundle(t, "2.0.0", "k")
+	e.SeedRelease(bookFrom, "v2.0.0", next)
+	if _, err := releasedRoot(t.Context(), e.Ports().Medium, bookFrom, "v2.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	pin := strings.ReplaceAll(e.files[pinFile], e.sum, porttest.TreeSum(next))
+	e.files[pinFile] = strings.ReplaceAll(pin, `"version":"1.0.0"`, `"version":"2.0.0"`)
+	e.install(next)
+	got, err := e.checked(t, packageTree{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found, owed := ofPackage(got), ofKind(got, model.GateUpgradeOwed)
+	if len(found) != 1 || found[0].Kind != model.GatePackageNotTaken || !found[0].Fails() || len(owed) != 1 {
+		t.Fatalf("found %+v and owed %+v, want one failing %s and one %s", found, owed, model.GatePackageNotTaken, model.GateUpgradeOwed)
+	}
+	const way = "accept the upgrade plan to release 2.0.0, or set the pin back to 1.0.0"
+	for _, f := range []model.GateFinding{found[0], owed[0]} {
+		if !strings.HasPrefix(f.Fix, way) {
+			t.Errorf("%s says to do %q, want %q", f.Kind, f.Fix, way)
+		}
 	}
 }
 

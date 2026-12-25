@@ -19,8 +19,10 @@ import (
 // package, so a good copy in the releases cache does not mend a changed one.
 // One that is there and could not be read whole was not shown to be the
 // release, and is a finding as a changed one is. A lock that names no package,
-// and a pin of a folder, have none. A run that was stopped found nothing, and
-// its error is the answer.
+// and a pin of a folder, have none. Where the pin was bumped past the lock, the
+// package may be the pin's release already, so the way out is the upgrade's, as
+// upgrade-owed says it. A run that was stopped found nothing, and its error is
+// the answer.
 func packageChecks(ctx context.Context, tree port.Tree, l project.Loaded, lockFile string) ([]model.GateFinding, error) {
 	own := ownRelease(l, l.Records.Lock)
 	if own.Package == "" {
@@ -37,6 +39,9 @@ func packageChecks(ctx context.Context, tree port.Tree, l project.Loaded, lockFi
 		return nil, nil
 	}
 	kind, fix := model.GatePackageNotTaken, "install the package of release "+own.Version+" afresh, and change, add or take away no file of it by hand"
+	if l.Bumped != "" {
+		fix = "accept the upgrade plan to release " + l.Bumped + ", or set the pin back to " + own.Version + " and install the package of that release afresh"
+	}
 	if errors.Is(why, errNotThere) {
 		kind, fix = model.GatePackageNotThere, "install the project's packages"
 	}

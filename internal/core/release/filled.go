@@ -94,10 +94,12 @@ func PackageDiffers(ctx context.Context, tree port.Tree, pkg model.Root, held ma
 	if err != nil {
 		return err
 	}
+	found := make(map[string]bool, len(files))
 	for _, at := range files {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
+		found[at] = true
 		want, ok := held[at]
 		if !ok {
 			return otherFiles(refuse(FileChanged, "the installed package holds %s, which the release does not", cut(at)))
@@ -111,7 +113,7 @@ func PackageDiffers(ctx context.Context, tree port.Tree, pkg model.Root, held ma
 		}
 	}
 	for _, at := range slices.Sorted(maps.Keys(held)) {
-		if !slices.Contains(files, at) {
+		if !found[at] {
 			return otherFiles(refuse(FileMissing, "the installed package has no %s, which the release holds", cut(at)))
 		}
 	}
