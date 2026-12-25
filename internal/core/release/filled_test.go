@@ -273,3 +273,33 @@ func TestAPackageThatIsNotAReleaseIsNotTaken(t *testing.T) {
 		})
 	}
 }
+
+// TestOnlyThePackagesOwnGitAndModulesAreLeftOut: node_modules and .git are left
+// out of the copy at the package's root and in those letters alone. In any
+// other, or deeper down, a file below one is copied, so the fingerprint counts
+// it and the package is not taken.
+//
+// Risk: files no fingerprint covers lie in a copy that is taken as the
+// release. Planted: besideRelease folding case, or asked of each step of the
+// path, takes the package without a word.
+func TestOnlyThePackagesOwnGitAndModulesAreLeftOut(t *testing.T) {
+	t.Parallel()
+	for _, at := range []string{".GIT/config", ".Git/config", "pairs/.git/config", "Node_Modules/dep/index.js", "pairs/node_modules/dep/index.js"} {
+		t.Run(at, func(t *testing.T) {
+			t.Parallel()
+			hash := fingerprintOf(releaseFiles())
+			files := releaseFiles()
+			files[at] = "x\n"
+			w, m := packageWorld(t, files, wantOf(hash))
+			if got, err := release.Fill(t.Context(), m, m.tree, installed, m.want); err == nil {
+				t.Errorf("Fill = %+v; want the package with %s not taken", got, at)
+			}
+			if m.put != len(files) {
+				t.Errorf("%d files were handed over; want all %d", m.put, len(files))
+			}
+			if _, err := heldIn(t, w, m); !errors.Is(err, port.ErrNotFetched) {
+				t.Errorf("Held after it = %v; want port.ErrNotFetched", err)
+			}
+		})
+	}
+}

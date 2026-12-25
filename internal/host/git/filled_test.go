@@ -128,6 +128,8 @@ func TestAFilledCopyIsFoundByItsFingerprintAlone(t *testing.T) {
 // TestACopyThatIsNotTheReleaseIsNotPlaced: files with another fingerprint, a
 // name that leads out, a file no fingerprint covers, too many bytes and an
 // error of the caller each end the Fill, and the cache is left with nothing.
+// The fingerprint leaves out .git at the root in those letters alone: in any
+// other, or deeper down, its files are counted, on a disk that folds case too.
 func TestACopyThatIsNotTheReleaseIsNotPlaced(t *testing.T) {
 	w := newRemote(t, map[string]string{"a": "a"})
 	g := w.adapter(t)
@@ -154,6 +156,8 @@ func TestACopyThatIsNotTheReleaseIsNotPlaced(t *testing.T) {
 		{"a name that leads out", putAll(with("../x.txt", "x")), "not a clean name inside a release"},
 		{"a name from the root", putAll(with("/x.txt", "x")), "not a clean name inside a release"},
 		{"a file below .git", putAll(with(".git/config", "x")), "no fingerprint covers"},
+		{"a file below .GIT", putAll(with(".GIT/config", "x")), "was asked for"},
+		{"a file below a .git deeper down", putAll(with("p/.git/config", "x")), "was asked for"},
 		{"more bytes than a release may hold", func(put func(string, []byte) error) error {
 			return put("bundle.json", make([]byte, 256<<20+1))
 		}, "bytes a release may hold"},
