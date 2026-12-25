@@ -209,7 +209,7 @@ func noKindFindings(sc scoped, units []unit, pinPath string) []model.GateFinding
 	for i, ids := range sc.undecided {
 		if len(ids) > 0 {
 			at := unitName(units[i], pinPath)
-			out = append(out, gateFinding(model.GateTierContract, at, pinPath, 0, fmt.Sprintf("%s names no kind, and %d rule(s) depend on it", at, len(ids)), "gragas tags add kind:<name>"))
+			out = append(out, gateFinding(model.GateTierContract, at, pinPath, 0, fmt.Sprintf("%s names no kind, and %d rule(s) depend on it", at, len(ids)), "add kind:<name> to the tags in "+pinPath+", naming a kind of the rulebook"))
 		}
 	}
 	return out
