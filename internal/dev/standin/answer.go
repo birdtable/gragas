@@ -45,7 +45,7 @@ func Answer(op string, body []byte) []byte {
 	if err := json.Unmarshal(body, &b); err != nil {
 		return failure(plugin.CodeBug, "", "%s", "the body is no object")
 	}
-	if !slices.Contains([]plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpPreset}, plugin.Op(op)) {
+	if !slices.Contains([]plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpPreset, plugin.OpBuild, plugin.OpCompare, plugin.OpReport, plugin.OpComments}, plugin.Op(op)) {
 		return failure(plugin.CodeUnsupported, "", "the standin serves no %s", op)
 	}
 	if leaves != "" && op == leaves {
@@ -74,6 +74,14 @@ func Answer(op string, body []byte) []byte {
 		return rank(b)
 	case plugin.OpPreset:
 		return preset(b)
+	case plugin.OpBuild:
+		return build(body)
+	case plugin.OpCompare:
+		return compare(body)
+	case plugin.OpReport:
+		return report(b)
+	case plugin.OpComments:
+		return comments(b)
 	case plugin.OpMerge:
 		return failure(plugin.CodeUnsupported, "", "the standin serves no %s", op)
 	}
@@ -123,6 +131,14 @@ func malformed(op plugin.Op, body []byte) []byte {
 		rerr = (&plugin.FindingsRequest{}).FromCanon(v)
 	case plugin.OpRank:
 		rerr = (&plugin.RankRequest{}).FromCanon(v)
+	case plugin.OpBuild:
+		rerr = (&plugin.BuildRequest{}).FromCanon(v)
+	case plugin.OpCompare:
+		rerr = (&plugin.CompareRequest{}).FromCanon(v)
+	case plugin.OpReport:
+		rerr = (&plugin.ReportRequest{}).FromCanon(v)
+	case plugin.OpComments:
+		rerr = (&plugin.CommentsRequest{}).FromCanon(v)
 	default:
 		rerr = (&plugin.PresetRequest{}).FromCanon(v)
 	}

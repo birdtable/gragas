@@ -174,7 +174,7 @@ func checkUnknown(ctx context.Context, e Engine, c Caller, o canon.Object) model
 	add(unsupportedWant("entries for an unknown target", probe(ctx, c, plugin.OpEntries, v, "nowhere", plugin.ForConfig)))
 	add(unsupportedWant("plan for an unknown target", probe(ctx, c, plugin.OpPlan, v, "nowhere", plugin.ForConfig)))
 	add(unsupportedWant("plan for an unknown for", probe(ctx, c, plugin.OpPlan, v, target(o), "nothing")))
-	req := []byte(`{"body":{},"contract":3,"features":[],"op":"nothing"}`)
+	req := []byte(`{"body":{},"contract":4,"features":[],"op":"nothing"}`)
 	r, err := rawResponse(ctx, raw, req)
 	switch {
 	case err != nil:
@@ -256,9 +256,9 @@ func checkMalformed(ctx context.Context, c Caller) model.PluginCheck {
 	for _, bad := range []string{
 		`{`,
 		`{}`,
-		`{"contract":3,"features":[],"op":"entries"}`,
-		`{"body":{},"contract":3,"features":[],"op":"entries"}`,
-		`{"body":[],"contract":3,"features":[],"op":"rank"}`,
+		`{"contract":4,"features":[],"op":"entries"}`,
+		`{"body":{},"contract":4,"features":[],"op":"entries"}`,
+		`{"body":[],"contract":4,"features":[],"op":"rank"}`,
 	} {
 		r, err := rawResponse(ctx, raw, []byte(bad))
 		switch {
