@@ -41,6 +41,7 @@ func TestLockSchemaTakesWhatTheReaderDoes(t *testing.T) {
 		"a slash at the end": {at("a/"), false},
 		"a backslash":        {at(`a b\\c`), false},
 		"a control":          {at(`a b\u001b`), false},
+		"a later control":    {at(`a b\u0085`), false},
 		"of git":             {at("a/.GIT./b"), false},
 		"of gragas":          {at(".Gragas"), false},
 		"a drive":            {at("ab:/x"), false},

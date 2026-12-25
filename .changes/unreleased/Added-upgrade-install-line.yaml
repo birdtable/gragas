@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas upgrade`'s plan has a section \"What to install\" where the release moved to asks for other packages: the install line of each tool that differs, and under it the packages changed, added and gone. gragas prints the lines and runs none. Consumer action: none."
+time: 2026-12-24T04:20:00Z

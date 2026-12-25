@@ -409,8 +409,25 @@ func lowerHex(s string) bool {
 // doubled slash at the start, which a system may read as a share or a device,
 // is refused as the pin refuses it. Anything else, a transport helper's <name>::, http://, file://,
 // a relative path or host:path, is refused, and quoted only when it may be
-// shown (model.SecretFault).
+// shown (model.SecretFault). A refusal matches port.ErrSourceForm.
 func parseSource(say func(string) string, from string) (value, error) {
+	v, err := sourceValue(say, from)
+	if err != nil {
+		return value{}, marked{err, port.ErrSourceForm}
+	}
+	return v, nil
+}
+
+// marked is an error of the source with the port's mark on it: its words and
+// causes are err's, and it matches mark too.
+type marked struct{ err, mark error }
+
+func (e marked) Error() string { return e.err.Error() }
+
+func (e marked) Unwrap() []error { return []error{e.err, e.mark} }
+
+// sourceValue is parseSource before its refusals are marked.
+func sourceValue(say func(string) string, from string) (value, error) {
 	if strings.HasPrefix(from, "https://") || strings.HasPrefix(from, "ssh://") {
 		return parseURL(say, from)
 	}

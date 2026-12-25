@@ -56,6 +56,9 @@ var placeName = regexp.MustCompile(`^\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-
 //   - a baseline that holds neither command nor setting, or both;
 //   - a locate that holds neither form or both, and an npm locate where
 //     resolve_from is not held, since the installed build is found below it;
+//   - a {build} or {table} outside run_line or inside its $( ), a {build} with
+//     no {table}, and a {table} with no npm locate, no resolve_from, or a
+//     {build} anywhere but as the folder <resolve_from>/{build}/;
 //   - a waive.comment that is empty, past 256 bytes, holds a character a
 //     screen does not show as written, holds a placeholder but {entry} and
 //     {waiver}, or cites no {waiver};
@@ -76,6 +79,9 @@ func judgeWiring(m plugin.Tool) error {
 		}
 	}
 	if err := judgeLocate(m); err != nil {
+		return err
+	}
+	if err := judgeRunTable(m); err != nil {
 		return err
 	}
 	if err := judgeImportModule(m); err != nil {

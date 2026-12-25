@@ -33,6 +33,9 @@ func (x mediumPort) Versions(_ context.Context, from string) ([]string, []string
 	}
 	tags, ok := x.w.releases[from]
 	if !ok {
+		if err := sourceForm(from); err != nil {
+			return nil, nil, err
+		}
 		return nil, nil, x.w.unseeded("Medium.Versions", "the source %q has no seeded release; call SeedRelease or SeedFolderRelease", from)
 	}
 	var versions, notes []string
@@ -188,7 +191,24 @@ func (x mediumPort) seeded(call, from string) error {
 		return err
 	}
 	if _, ok := x.w.releases[from]; !ok && from != "" {
+		if err := sourceForm(from); err != nil {
+			return err
+		}
 		return x.w.unseeded(call, "the source %q has no seeded release; call SeedRelease", from)
 	}
 	return nil
+}
+
+// sourceForm is port.ErrSourceForm for a source nothing was seeded at that is
+// neither an https:// or ssh:// URL with a path nor an absolute path of this
+// system's or of the world's own. It quotes no source, which may hold a secret.
+func sourceForm(from string) error {
+	rest, secure := strings.CutPrefix(from, "https://")
+	if !secure {
+		rest, secure = strings.CutPrefix(from, "ssh://")
+	}
+	if from == "" || secure && strings.Contains(rest, "/") || !secure && absolute(from) {
+		return nil
+	}
+	return fmt.Errorf("%w: a release is fetched from an absolute path or an https:// or ssh:// URL", port.ErrSourceForm)
 }
