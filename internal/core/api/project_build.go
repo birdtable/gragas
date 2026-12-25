@@ -143,15 +143,36 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 			to.files = append(to.files, project.PlaceFile{Tool: m.Tool, Name: f.Path, Data: []byte(f.Text), Own: own.path})
 		}
 	}
+	// Nothing of an answer is dropped in silence: what no command acts on yet
+	// is a note of the plan.
+	note := func(said func(say func(string) string) string) {
+		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
+	}
+	for _, f := range got.Files {
+		if f.Role != plugin.RoleBuilt {
+			note(func(say func(string) string) string {
+				return fmt.Sprintf("%s shows %s, which is not written", say(m.Tool), say(f.Path))
+			})
+		}
+	}
+	for _, q := range got.Requires {
+		note(func(say func(string) string) string {
+			return fmt.Sprintf("the file of %s needs the package %s, for %s", say(m.Tool), say(q.Name), say(strings.Join(q.Rules, ", ")))
+		})
+	}
+	for _, l := range got.Lines {
+		note(func(say func(string) string) string {
+			return fmt.Sprintf("%s needs a line in %s at %s that takes in %s", say(m.Tool), say(path.Join(l.Folder, l.File)), say(l.At), say(l.Target))
+		})
+	}
 	for _, n := range got.NotDone {
-		said := func(say func(string) string) string {
+		note(func(say func(string) string) string {
 			where := ""
 			if len(n.Folders) > 0 {
 				where = " in " + say(strings.Join(n.Folders, ", "))
 			}
 			return fmt.Sprintf("%s can't do %s of %s%s: %s", say(m.Tool), say(n.What), say(n.Rule), where, plugin.Shown(saidWords(n.Why, say)))
-		}
-		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
+		})
 	}
 	return nil
 }
