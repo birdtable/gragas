@@ -28,7 +28,7 @@ func NewStandinPlugin() *StandinPlugin {
 			Targets: []plugin.Target{plugin.TargetSource},
 			Provides: []plugin.Op{
 				plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpPreset,
-				plugin.OpReport, plugin.OpComments,
+				plugin.OpBuild, plugin.OpCompare, plugin.OpReport, plugin.OpComments,
 			},
 			Extends: true, Warning: true, ConfigLoadsCode: new(false),
 		},
@@ -39,6 +39,8 @@ func NewStandinPlugin() *StandinPlugin {
 	p.OnFindings = heldTo(p, plugin.OpFindings, standinFindings)
 	p.OnRank = heldTo(p, plugin.OpRank, standinRank)
 	p.OnPreset = heldTo(p, plugin.OpPreset, standinPreset)
+	p.OnBuild = heldTo(p, plugin.OpBuild, standinBuild)
+	p.OnCompare = heldTo(p, plugin.OpCompare, standinCompare)
 	p.OnReport = heldTo(p, plugin.OpReport, standinReport)
 	p.OnComments = heldTo(p, plugin.OpComments, standinComments)
 	return p
