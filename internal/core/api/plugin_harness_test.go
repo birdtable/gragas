@@ -18,7 +18,7 @@ import (
 
 // harnessManifest is a manifest of a fixture harness, which is no real one.
 func harnessManifest(name, v string) []byte {
-	return []byte(`{"contract": 3, "needs": [], "kind": "harness", "name": "` + name + `", "version": "` + v + `", ` +
+	return []byte(`{"contract": 4, "needs": [], "kind": "harness", "name": "` + name + `", "version": "` + v + `", ` +
 		`"harness": {"folder": ".harness/rules", "index": "INDEX.md", "file_pattern": {"field": "paths", "form": "list"}, ` +
 		`"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]}}, ` +
 		`"wasm": "` + string(digest.Prefixed(listWasm())) + `"}` + "\n")

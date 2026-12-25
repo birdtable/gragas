@@ -23,7 +23,7 @@ func TestRulesAreReadFromThePackageWhereItIsInstalled(t *testing.T) {
 	const at = "plugins/standin/1.0.0/"
 	const inPackage = "node_modules/@acme/rules/presets/standin"
 	mod := "\x00asm\x01\x00\x00\x00"
-	man := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "merge"], ` +
+	man := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "merge"], ` +
 		`"delivery": "place", "extends": true, "resolve_from": "node_modules", "config_loads_code": false, "place": ["standin.yml"], "setting": {"file": "standin.yml", "at": "/ruleDirs", "form": "list"}, ` +
 		`"merge": {"project": "project.json", "file": "standin.yml"}, "locate": {"manifest": "package.json", "name": "/name", "version": "/version"}, "warning": false, ` +
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + digest.Prefixed([]byte(mod)) + "\"}\n"
@@ -87,7 +87,7 @@ func TestCheckTakesAToolsWayFromTheLock(t *testing.T) {
 	const inPackage = "node_modules/@acme/rules/presets/standin"
 	const placedAt = ".gragas/presets/standin/standin.yml"
 	mod := "\x00asm\x01\x00\x00\x00"
-	man := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], ` +
+	man := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], ` +
 		`"delivery": "place", "extends": true, "resolve_from": "node_modules", "config_loads_code": false, "place": ["standin.yml"], "setting": {"file": "standin.yml", "at": "/ruleDirs", "form": "list"}, ` +
 		`"locate": {"manifest": "package.json", "name": "/name", "version": "/version"}, "warning": false, ` +
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + digest.Prefixed([]byte(mod)) + "\"}\n"

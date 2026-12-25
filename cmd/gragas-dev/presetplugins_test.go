@@ -128,8 +128,8 @@ func TestTheWriteRunsApplyNamesGitInItsSettings(t *testing.T) {
 }
 
 // contract3Root is a root of the tree's own pins, plugins and presets, in a
-// folder of the test's, with the plugin lock the contract 3 form holds: the
-// tree's plugins/lock.json once its bundles are at contract 3, and until then
+// folder of the test's, with the plugin lock this gragas reads: the tree's
+// plugins/lock.json once its bundles are at that contract, and until then
 // one written here from the pins of tools.yaml, so the member's lock check is
 // held to the lock this gragas reads and not to the tree's. environ gains the
 // tree's releases folder, which the pin of the root is found in.
@@ -154,7 +154,7 @@ func contract3Root(t *testing.T, environ []string) (string, []string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Until the tree's bundles are at contract 3, their manifests are
+	// Until the tree's bundles are at contract 4, their manifests are
 	// written here too, each with the preset its plugin makes.
 	for _, p := range pins {
 		file, ok := map[string]string{"ast-grep": "rules.yml", "conftest": "", "eslint": "eslint.config.js", "golangci-lint": ".golangci.yml", "tsc": "tsconfig.json"}[p.name]
@@ -189,7 +189,7 @@ func contract3Root(t *testing.T, environ []string) (string, []string) {
 	for _, p := range pins {
 		entries = append(entries, `{"name": "`+p.name+`", "version": "`+p.version+`", "source": "file:`+p.name+`", "digest": "`+p.digest+`"}`)
 	}
-	lock := `{"contract": 3, "plugins": [` + strings.Join(entries, ", ") + "]}\n"
+	lock := `{"contract": 4, "plugins": [` + strings.Join(entries, ", ") + "]}\n"
 	if err := os.WriteFile(filepath.Join(root, "plugins", "lock.json"), []byte(lock), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -315,18 +315,18 @@ func TestThePluginPinsAreReadStrictly(t *testing.T) {
 	}
 }
 
-// toolManifest is a manifest of contract 3 of the tool, with preset as its
+// toolManifest is a manifest of contract 4 of the tool, with preset as its
 // preset member, or none where preset is "".
 func toolManifest(tool, preset string) string {
 	if preset != "" {
 		preset = `, "preset": ` + preset
 	}
-	return `{"contract": 3, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "2.0.0", "tool": "` + tool + `", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["preset"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "p", "path": "bin/p", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "sha256:` + strings.Repeat("0", 64) + `"` + preset + "}\n"
+	return `{"contract": 4, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "2.0.0", "tool": "` + tool + `", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["preset"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "p", "path": "bin/p", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "sha256:` + strings.Repeat("0", 64) + `"` + preset + "}\n"
 }
 
 // A plugin's manifest is read as the engine reads it, plugin.json of
-// contract 3: the tool, the preset's path and the mark. A manifest with no
-// preset makes none, and one that is not a manifest of contract 3 is refused,
+// contract 4: the tool, the preset's path and the mark. A manifest with no
+// preset makes none, and one that is not a manifest of contract 4 is refused,
 // saying where.
 func TestThePluginsPresetIsReadStrictly(t *testing.T) {
 	for _, c := range []struct {
@@ -350,7 +350,7 @@ func TestThePluginsPresetIsReadStrictly(t *testing.T) {
 	for _, c := range []struct{ name, manifest, want string }{
 		{"the yaml of contract 2", "name: x\ntool: x\npreset:\n  path: x.yml\n", "is not one JSON document"},
 		{"a key twice", strings.Replace(good, `"mark": true`, `"mark": true, "mark": false`, 1), "is not one JSON document"},
-		{"another contract", strings.Replace(good, `"contract": 3`, `"contract": 2`, 1), "/contract"},
+		{"another contract", strings.Replace(good, `"contract": 4`, `"contract": 3`, 1), "/contract"},
 		{"a path out of the folder", strings.Replace(good, "x.yml", "../x.yml", 1), "/preset/path"},
 		{"a tool that is a path", strings.Replace(good, `"tool": "x"`, `"tool": "../x"`, 1), "/tool"},
 		{"no mark", strings.Replace(good, `, "mark": true`, "", 1), "has no member mark"},
@@ -587,7 +587,7 @@ func TestTheWriteIsThePinnedPluginsPresetsAlone(t *testing.T) {
 }
 
 func TestTheLockIsHeldToThePins(t *testing.T) {
-	lock, err := hostfs.DecodePluginLock([]byte(`{"contract": 3, "plugins": [{"name": "golangci-lint", "version": "1.0.0", "source": "file:golangci-lint", "digest": "` + pinDigest + `"}]}` + "\n"))
+	lock, err := hostfs.DecodePluginLock([]byte(`{"contract": 4, "plugins": [{"name": "golangci-lint", "version": "1.0.0", "source": "file:golangci-lint", "digest": "` + pinDigest + `"}]}` + "\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

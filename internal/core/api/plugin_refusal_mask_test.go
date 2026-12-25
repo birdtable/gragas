@@ -127,8 +127,8 @@ func brokenAdds() map[string]brokenAdd {
 		"two paths that clash":           {files: map[string]string{"testdata/\u202e" + madeUpName: "a", "testdata/\u202e" + madeUpName + "/b": "b"}, is: port.ErrDigest, says: "the bundle of standin 1.0.0 holds testdata/<name> and testdata/<name>/b, which one folder"},
 		"a path that is not clean":       {files: map[string]string{"\u202e" + madeUpName + "/../b": "a"}, is: port.ErrDigest, says: "the bundle of standin 1.0.0 holds <name>/../b, which is not a clean path"},
 		"a lock's key written twice":     {lock: `{"` + tipped + `":1,"` + tipped + `":2}`, is: fs.ErrInvalid, says: "the plugin lock is not one this gragas reads: it is not one JSON document: canon: duplicate key at byte"},
-		"a lock's own key":               {lock: `{"contract":3,"plugins":[],"` + tipped + `":1}`, is: fs.ErrInvalid, says: "the plugin lock is not one this gragas reads: /<name> is not a member of this message"},
-		"a lock's name of a zero-led version": {lock: `{"contract":3,"plugins":[{"name":"` + tipped + `","version":"01.0.0","source":"local","digest":"x"}]}`, is: fs.ErrInvalid,
+		"a lock's own key":               {lock: `{"contract":4,"plugins":[],"` + tipped + `":1}`, is: fs.ErrInvalid, says: "the plugin lock is not one this gragas reads: /<name> is not a member of this message"},
+		"a lock's name of a zero-led version": {lock: `{"contract":4,"plugins":[{"name":"` + tipped + `","version":"01.0.0","source":"local","digest":"x"}]}`, is: fs.ErrInvalid,
 			says: `plugin <name>'s version "01.0.0" has a leading zero, so it cannot be ordered: remove the entry and the folder plugins/<name>/01.0.0,`},
 	}
 }

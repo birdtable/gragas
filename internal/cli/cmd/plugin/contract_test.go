@@ -65,14 +65,14 @@ func TestPluginContractSaysOneLine(t *testing.T) {
 }
 
 // TestPluginContractUnderJSONIsOneDocument: the document is the core's value,
-// contract 3 and the engine's features, and nothing else is said.
+// contract 4 and the engine's features, and nothing else is said.
 func TestPluginContractUnderJSONIsOneDocument(t *testing.T) {
 	t.Parallel()
 	s := &said{json: true}
 	runContract(t, s)
 	d, ok := s.doc.(coreapi.PluginContract)
-	if !ok || d.Contract != 3 || !slices.Equal(d.Features, []string{"cache-vars", "entry-except", "files-read", "import-module", "off-entries", "pair-trees", "preset-files", "read-names", "refusal-list", "tool-baseline", "waive-rule"}) {
-		t.Errorf("document = %#v, want contract 3 and the engine's features", s.doc)
+	if !ok || d.Contract != 4 || !slices.Equal(d.Features, []string{"cache-vars", "entry-except", "files-read", "import-module", "off-entries", "pair-trees", "preset-files", "read-names", "refusal-list", "tool-baseline", "waive-rule"}) {
+		t.Errorf("document = %#v, want contract 4 and the engine's features", s.doc)
 	}
 	if len(s.lines) != 0 || s.ending != nil {
 		t.Errorf("under --json it said %v and ended %+v", s.lines, s.ending)

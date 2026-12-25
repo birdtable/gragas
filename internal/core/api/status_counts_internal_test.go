@@ -19,7 +19,7 @@ import (
 // countedManifest is a release's manifest of golangci-lint, which names the
 // tool's config file.
 func countedManifest(module string) string {
-	return `{"contract": 3, "needs": [], "kind": "tool", "name": "golangci-lint", "version": "1.0.0", "tool": "golangci-lint", "tool_versions": ">=1.0.0 <3.0.0", ` +
+	return `{"contract": 4, "needs": [], "kind": "tool", "name": "golangci-lint", "version": "1.0.0", "tool": "golangci-lint", "tool_versions": ">=1.0.0 <3.0.0", ` +
 		`"targets": ["source"], "provides": ["entries"], "delivery": "place", "extends": false, "place": ["standin.conf"], ` +
 		`"setting": {"file": "standin.conf", "argv": ["--config", "{file}"]}, "config": {"files": [".golangci.yml"], "beside": [".custom-gcl.yml"]}, "config_loads_code": false, "warning": false, ` +
 		`"programs": [{"id": "golangci-lint", "path": "bin/golangci-lint", "version_argv": ["--version"], "versions": ">=1.0.0 <3.0.0"}], "wasm": "` +
