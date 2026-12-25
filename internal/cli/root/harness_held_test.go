@@ -1,6 +1,7 @@
 package root
 
 import (
+	"context"
 	"maps"
 	"path/filepath"
 	"strings"
@@ -37,6 +38,16 @@ func fromTheRelease(j *journalProcess) model.Digest {
 		PinFile: config.PinFile, Lock: agentLockPath, Say: func(word string) string { return word },
 	})
 	return sum
+}
+
+// fromBundles opens each plugin from bundles, as the host's Open does.
+type fromBundles struct {
+	port.Plugins
+	bundles port.Bundles
+}
+
+func (f fromBundles) Open(ctx context.Context, root string, ref model.PluginRef) (port.Plugin, error) {
+	return f.OpenFrom(ctx, f.bundles, root, ref)
 }
 
 // runs runs j on args and answers all it said. It fails t on another end than
@@ -120,6 +131,7 @@ func staysOff(t *testing.T, approved bool) {
 	}
 	module := porttest.NewStandinPlugin()
 	j.sc.out.PluginsOf().Install(string(j.root), model.PluginRef{Name: "helper", Version: "1.0.0"}, module)
+	j.p.World.Plugins = fromBundles{Plugins: j.p.World.Plugins, bundles: j.p.World.Bundles}
 	j.sc.out.Seed(filepath.FromSlash("/"), nil)
 	said := runs(t, j, exit.Done, "check")
 	nextRelease(t, j)

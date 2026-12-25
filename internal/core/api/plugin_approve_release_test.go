@@ -15,7 +15,7 @@ import (
 // no pin.
 func shippedRelease(t *testing.T, more map[string]string) (*porttest.World, model.Pin, coreapi.Releases) {
 	t.Helper()
-	w, l, a := releasePin(t, func(*model.Book) {}, more)
+	w, l, a := releasePinFrom(t, bookFrom, func(*model.Book) {}, more)
 	return w, model.Pin{Source: l.Pin.Source, Version: l.Pin.Version, ContentHash: l.Pin.ContentHash}, a.Releases
 }
 

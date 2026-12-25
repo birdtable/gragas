@@ -100,7 +100,7 @@ func TestAMaskedLockIsApprovedWholeOrNotAtAll(t *testing.T) {
 	module := []byte("\x00asm\x01\x00\x00\x00standin")
 	plain := []byte(strings.NewReplacer(`"helper"`, `"other"`, "bin/blivet", "bin/plain").Replace(string(toolManifest(module))))
 	for list, approved := range map[string]bool{"blivet\n": false, "zorbquux\n": true} {
-		j := newJournal(t, nil, "plugin", "approve", "--from-lock", "--apply", "--json")
+		j := newJournal(t, nil)
 		bundles := map[model.PluginRef]model.PluginBundle{}
 		sums := map[string]model.Digest{}
 		for name, manifest := range map[string][]byte{"helper": toolManifest(module), "other": plain} {
@@ -108,7 +108,7 @@ func TestAMaskedLockIsApprovedWholeOrNotAtAll(t *testing.T) {
 			sums[name] = sum
 			bundles[model.PluginRef{Name: name, Version: "1.0.0"}] = model.PluginBundle{Locked: sum, Read: sum, Manifest: manifest, Module: module}
 		}
-		j.p.Args = append(j.p.Args, "--digest", rowsDigest(t, sums))
+		j.p.Args = []string{"plugin", "approve", "--from-lock", "--apply", "--json", "--digest", rowsDigest(t, sums)}
 		j.sc.out.SeedBundles(string(j.root), bundles)
 		j.sc.out.SeedOutside(namesAt(), list)
 		j.p.Config.NamesFile = namesAt()

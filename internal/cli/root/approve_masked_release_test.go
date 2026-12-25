@@ -43,10 +43,11 @@ func TestAMaskedApprovalOfAReleaseSaysNoDigest(t *testing.T) {
 		})
 		runs(t, j, exit.Done, "fetch", "--apply")
 		j.sc.out.Said, j.sc.out.Shown, j.sc.diag.Said = nil, nil, nil
-		j.p.Args = []string{"plugin", "approve", "--json", "--from", lineFrom, "--version", "1.0.0", "--content-hash", hash}
+		args := []string{"plugin", "approve", "--json", "--from", lineFrom, "--version", "1.0.0", "--content-hash", hash}
 		if c.apply {
-			j.p.Args = append(j.p.Args, "--digest", rowsDigest(t, map[string]model.Digest{"helper": sum}), "--apply")
+			args = append(args, "--digest", rowsDigest(t, map[string]model.Digest{"helper": sum}), "--apply")
 		}
+		j.p.Args = args
 		j.sc.out.SeedOutside(namesAt(), c.list)
 		j.p.Config.NamesFile = namesAt()
 		var out strings.Builder

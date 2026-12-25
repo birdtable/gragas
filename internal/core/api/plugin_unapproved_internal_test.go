@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -44,7 +43,7 @@ func (o opensNone) Open(context.Context, string, model.PluginRef) (port.Plugin, 
 func TestAPluginNotApprovedEndsOnTheOneStepOfItsProject(t *testing.T) {
 	t.Parallel()
 	const all, one = "gragas plugin approve --from-lock", "gragas plugin approve zed@1.0.0"
-	pinned := bundlesAt{is: pluginsAt{pinned: true, loaded: project.Loaded{Records: project.Records{Lock: &model.LockRecord{Plugins: []model.LockPlugin{
+	pinned := bundlesAt{is: pluginsAt{pinned: true, books: []heldBook{{lock: &model.LockRecord{Plugins: []model.LockPlugin{
 		{Name: "fixture", Version: "1.0.0", Digest: "f"}, {Name: "yan", Version: "2.0.0", Digest: "y"}, {Name: "zed", Version: "1.0.0", Digest: "z"},
 	}}}}}}
 	unread, other := errors.New("the record is not whole"), errors.New("no such file")

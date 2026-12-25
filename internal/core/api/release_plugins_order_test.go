@@ -227,7 +227,8 @@ func TestAReleaseMovedAfterItsPlanWantsItsOwnApproval(t *testing.T) {
 
 			moved := b
 			moved.tree = maps.Clone(b.tree)
-			shipsPlugin(t, moved.tree, "standin", places, append(mergesOwn(), `"tool_versions": ">=1.0.0 <2.0.0"`, `"tool_versions": ">=1.0.0 <3.0.0"`)...)
+			shipsPlugin(t, moved.tree, "standin", places, append(mergesOwn(), `"tool_versions": ">=1.0.0 <2.0.0"`, `"tool_versions": ">=1.0.0 <3.0.0"`,
+				`"versions": ">=1.0.0 <2.0.0"`, `"versions": ">=1.0.0 <3.0.0"`)...)
 			moved.hash = b.w.SeedAnnotatedRelease(b.source, "v"+b.ver, "fixture-parent", moved.tree)
 			now := moved.line(t)
 			if was, is := strings.Fields(shown), strings.Fields(now); moved.hash == b.hash || was[len(was)-1] == is[len(is)-1] {

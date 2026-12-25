@@ -297,7 +297,9 @@ func OwnFiles(p port.Ports, l project.Loaded, q model.QueryAsk, files []string) 
 // HoldsToo has b answer the rulebook of other beside the pin's own, as a pin that
 // names two would.
 func HoldsToo(b *PinnedBundles, other project.Loaded) {
-	b.books = func(l project.Loaded) []heldBook { return append(heldBooks(l), heldBooks(other)...) }
+	b.books = func(l project.Loaded, say func(string) string) []heldBook {
+		return append(heldBooks(l, say), heldBooks(other, say)...)
+	}
 }
 
 // FollowIn is followIn.

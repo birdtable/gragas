@@ -41,7 +41,7 @@ type PluginsFixture struct {
 	Plugins port.Plugins
 	Root    string
 	// Bundles holds the bundle of each plugin at Root, the ones OpenFrom is
-	// asked to open. The suite fails, naming it, where it is nil.
+	// asked to open. It is required.
 	Bundles port.Bundles
 	// Empty is a root nothing is installed under.
 	Empty string
@@ -223,9 +223,6 @@ func opens(t *testing.T, f PluginsFixture, name string) func(context.Context, mo
 		return func(ctx context.Context, ref model.PluginRef) (port.Plugin, error) {
 			return f.Plugins.Open(ctx, f.Root, ref)
 		}
-	}
-	if f.Bundles == nil {
-		t.Fatal("the fixture has no bundles to open a plugin from")
 	}
 	return func(ctx context.Context, ref model.PluginRef) (port.Plugin, error) {
 		return f.Plugins.OpenFrom(ctx, f.Bundles, f.Root, ref)

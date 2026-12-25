@@ -282,6 +282,10 @@ func unseededTable() []unseededCase {
 			_, err := p.Plugins.Open(ctx, "/x", model.PluginRef{Name: "standin", Version: "1.0.0"})
 			return err
 		}},
+		{method: "Plugins.OpenFrom", call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.Plugins.OpenFrom(ctx, p.Bundles, "/x", model.PluginRef{Name: "standin", Version: "1.0.0"})
+			return err
+		}},
 		// Judge reads only the manifest it is given; the stand-in refuses none
 		// unless it was scripted to.
 		{method: "Plugins.Judge", pure: true, call: func(_ context.Context, p port.Ports) error {
