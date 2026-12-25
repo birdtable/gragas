@@ -342,7 +342,11 @@ func checkRequest(c Case) error {
 	if want := OpOf(c.Name); want != "" && string(r.Op) != want {
 		return fmt.Errorf("the folder names the operation %s and request.json asks for %s", want, r.Op)
 	}
-	if err := requestBody(r.Op).FromCanon(r.Body); err != nil {
+	body := requestBody(r.Op)
+	if body == nil {
+		return fmt.Errorf("request.json asks for %s, which is no operation", plugin.Shown(string(r.Op)))
+	}
+	if err := body.FromCanon(r.Body); err != nil {
 		return fmt.Errorf("the body of %s %w", r.Op, err)
 	}
 	return nil
@@ -364,7 +368,8 @@ func responseBody(op plugin.Op) bodyReader {
 }
 
 // bodiesOf is an empty request body and an empty response body of the
-// operation: one table, so the two never name different operations.
+// operation, nil and nil for none: one table, so the two never name different
+// operations.
 func bodiesOf(op plugin.Op) (request, response bodyReader) {
 	switch op {
 	case plugin.OpPlan:
@@ -375,8 +380,16 @@ func bodiesOf(op plugin.Op) (request, response bodyReader) {
 		return &plugin.FindingsRequest{}, &plugin.FindingsResponse{}
 	case plugin.OpRank:
 		return &plugin.RankRequest{}, &plugin.RankResponse{}
-	default:
+	case plugin.OpBuild:
 		return &plugin.BuildRequest{}, &plugin.BuildResponse{}
+	case plugin.OpCompare:
+		return &plugin.CompareRequest{}, &plugin.CompareResponse{}
+	case plugin.OpReport:
+		return &plugin.ReportRequest{}, &plugin.ReportResponse{}
+	case plugin.OpComments:
+		return &plugin.CommentsRequest{}, &plugin.CommentsResponse{}
+	default:
+		return nil, nil
 	}
 }
 

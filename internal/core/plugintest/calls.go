@@ -239,7 +239,11 @@ func responseOf(op plugin.Op, out []byte) error {
 	if r.Error != nil {
 		return nil
 	}
-	if err := responseBody(op).FromCanon(r.Ok); err != nil {
+	body := responseBody(op)
+	if body == nil {
+		return fmt.Errorf("answers %s, which is no operation", plugin.Shown(string(op)))
+	}
+	if err := body.FromCanon(r.Ok); err != nil {
 		return fmt.Errorf("is no answer to %s: %w", op, err)
 	}
 	return nil
