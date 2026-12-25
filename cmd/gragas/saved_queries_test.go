@@ -26,6 +26,9 @@ func partedBook() []model.StoreFile {
 	for i := range book {
 		switch book[i].Name {
 		case "dimensions.jsonl":
+			// a dimension that refuses needs a tag a project can declare, and language has none here
+			book[i].Data = []byte(strings.ReplaceAll(string(book[i].Data),
+				`"dimension_id":"language","when_missing":"refuse"`, `"dimension_id":"language","when_missing":"nothing"`))
 			book[i].Data = append(book[i].Data, `{"description":"d","dimension_id":"part","when_missing":"nothing"}`+"\n"...)
 		case "tag_matchers.jsonl":
 			// a scope matches a file by its paths, and no tag may match both ways
