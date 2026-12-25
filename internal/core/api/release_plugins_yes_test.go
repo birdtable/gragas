@@ -38,23 +38,35 @@ func bringers(names, list string) map[string]func(t *testing.T, files map[string
 
 // bringersOf is bringers, with byTag of a release that a tag alone names: no
 // content hash is given with it.
-func bringersOf(names, list string, byTag bool) map[string]func(t *testing.T, files map[string]string) bringing {
+func bringersOf(names, list string, byTag bool, unbuilt ...bool) map[string]func(t *testing.T, files map[string]string) bringing {
 	listed := func(w *porttest.World) {
 		if names != "" {
 			w.SeedOutside(names, list)
 		}
 	}
+	plain := len(unbuilt) > 0 && unbuilt[0]
+	var builds []string
+	if !plain {
+		builds = mergesOwn()
+	}
+	installs := func(w *porttest.World, root model.Root) {
+		if plain {
+			servedBy(w, root, "standin", "1.0.0", "standin")
+			return
+		}
+		joins(w, root)
+	}
 	return map[string]func(*testing.T, map[string]string) bringing{
 		"init": func(t *testing.T, files map[string]string) bringing {
 			t.Helper()
 			tree := placingRelease(t)
-			shipsPlugin(t, tree, "standin", places, mergesOwn()...)
+			shipsPlugin(t, tree, "standin", places, builds...)
 			w, _, f := projectInitWorldOf(t, tree, "")
 			listed(w)
 			f.NamesFile = names
 			f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
 			root := w.Seed("own", files)
-			joins(w, root)
+			installs(w, root)
 			servedBy(w, root, "other", "1.0.0", "other")
 			hash, runs := f.ContentHash, 0
 			if byTag {
@@ -73,12 +85,12 @@ func bringersOf(names, list string, byTag bool) map[string]func(t *testing.T, fi
 		},
 		"upgrade": func(t *testing.T, files map[string]string) bringing {
 			t.Helper()
-			u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.1.0": placedText}, spoil: mergesOwn(), files: files, git: byTag,
+			u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.1.0": placedText}, spoil: builds, files: files, git: byTag,
 				ask: func(a *coreapi.ProjectAsk) { a.NamesFile, a.Line = names, spaced }}
 			u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 				t.Helper()
 				listed(w)
-				joins(w, rootOf(t, w))
+				installs(w, rootOf(t, w))
 			}
 			w, tree := upWorld(t, u), u.release(t, "1.1.0")
 			return bringing{w: w, root: rootOf(t, w), tree: tree, source: upFrom, hash: porttest.TreeSum(tree), ver: "1.1.0", change: func(t *testing.T) *coreapi.Change {
@@ -155,7 +167,7 @@ func TestAPlanSaysWhichPluginsOfItsReleaseWantAnApproval(t *testing.T) {
 				t.Errorf("the plan does not name the plugin:\n%s", strings.Join(lines, "\n"))
 			}
 			if !slices.ContainsFunc(lines, func(l string) bool {
-				return strings.HasPrefix(l, placedAt+" is not shown: ") && strings.Contains(l, ownAt)
+				return strings.HasPrefix(l, placedAt+" is not shown: ") && strings.Contains(l, "the plugin of standin builds it")
 			}) {
 				t.Errorf("the plan does not say which file it can't show:\n%s", strings.Join(lines, "\n"))
 			}
@@ -165,7 +177,7 @@ func TestAPlanSaysWhichPluginsOfItsReleaseWantAnApproval(t *testing.T) {
 			if says := allLines(out.Plan); strings.Contains(says, placedAt+": ") {
 				t.Errorf("the plan says what becomes of a file it can't show:\n%s", says)
 			}
-			if why, next, advice := ch.Unanswered(); !strings.Contains(why, ownAt) || next != line || advice {
+			if why, next, advice := ch.Unanswered(); !strings.Contains(why, placedAt) || next != line || advice {
 				t.Errorf("the plan is unanswered for %q, then %q (advice %v); want the line %q", why, next, advice, line)
 			}
 			done := b.change(t).Apply(t.Context(), "")
@@ -223,15 +235,15 @@ func TestInitWantsEveryPluginOfItsReleaseApproved(t *testing.T) {
 	}
 }
 
-// TestAPlanThatNeedsNoPluginIsAppliedBeforeTheApproval: with no settings of the
-// project's own the plan says what is to be approved, and is applied: placing a
+// TestAPlanThatNeedsNoPluginIsAppliedBeforeTheApproval: for a release whose
+// plugins build no file the plan says what is to be approved, and is applied: placing a
 // file opens no plugin. With every plugin approved the plan says nothing of it.
 //
 // Risk: a project that can't start before an approval it does not need yet, or a
 // person asked twice. Planted: the plan stopped for any plugin not approved.
 func TestAPlanThatNeedsNoPluginIsAppliedBeforeTheApproval(t *testing.T) {
 	t.Parallel()
-	for command, bring := range bringers("", "") {
+	for command, bring := range bringersOf("", "", false, true) {
 		for _, approved := range []bool{false, true} {
 			name := command + ", none approved"
 			if approved {
@@ -258,6 +270,46 @@ func TestAPlanThatNeedsNoPluginIsAppliedBeforeTheApproval(t *testing.T) {
 					t.Errorf("%s holds %q, want the release's bytes", placedAt, got)
 				}
 			})
+		}
+	}
+}
+
+// TestAnInitBeforeTheApprovalWritesNothingAndAfterItWritesAll: where a release
+// places a file that a plugin builds, init --apply before the approval is not
+// ready, writes nothing and gives the line that approves; approved by that
+// line, the same init --apply writes all.
+//
+// Risk: a project left half set up, or a line that approves something else.
+func TestAnInitBeforeTheApprovalWritesNothingAndAfterItWritesAll(t *testing.T) {
+	t.Parallel()
+	b := bringers("", "")["init"](t, map[string]string{})
+	line := b.line(t)
+	out := b.change(t).Apply(t.Context(), "")
+	if out.Word != model.NotReady || out.Refusal == nil || out.Refusal.Hint() != line {
+		t.Fatalf("before the approval init ends %q, %+v; want not ready on %q", out.Word, out.Refusal, line)
+	}
+	for _, at := range []string{pinFile, upLock, placedAt} {
+		if _, there := b.w.File(b.root, at); there {
+			t.Errorf("before the approval %s was written", at)
+		}
+	}
+
+	_, rows, found := strings.Cut(line, " --digest ")
+	if !found {
+		t.Fatalf("the line %q names no digest", line)
+	}
+	from := model.Pin{Source: b.source, Version: b.ver, ContentHash: b.hash}
+	rs := coreapi.Releases{Cache: releasesCache, Contracts: b.w.Ports().Schema, Fetch: true}
+	if _, err := coreapi.PluginReleaseApprove(t.Context(), b.w.Ports(), b.root, from, rs, model.Digest(rows)); err != nil {
+		t.Fatalf("the approval by the line: %v", err)
+	}
+
+	if done := b.change(t).Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("after the approval init ends %q, %+v", done.Word, done.Refusal)
+	}
+	for _, at := range []string{pinFile, upLock, placedAt} {
+		if _, there := b.w.File(b.root, at); !there {
+			t.Errorf("after the approval %s is not there", at)
 		}
 	}
 }
@@ -310,8 +362,8 @@ func TestASecondInitWithNoApprovalIsNotReady(t *testing.T) {
 					}
 					continue
 				}
-				if out.Word != model.NotReady || out.Refusal == nil || out.Refusal.Hint() != b.line(t) || !strings.Contains(out.Refusal.Observed(), ownAt) {
-					t.Errorf("%s: ends %q, %+v; want not ready for %s, on the line %q", how, out.Word, out.Refusal, ownAt, b.line(t))
+				if out.Word != model.NotReady || out.Refusal == nil || out.Refusal.Hint() != b.line(t) || !strings.Contains(out.Refusal.Observed(), placedAt) {
+					t.Errorf("%s: ends %q, %+v; want not ready for %s, on the line %q", how, out.Word, out.Refusal, placedAt, b.line(t))
 				}
 			}
 			if got, _ := b.w.File(b.root, placedAt); got != was {

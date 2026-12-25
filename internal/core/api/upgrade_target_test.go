@@ -140,6 +140,23 @@ func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Re
 	return w, out.Plan, nil, nil
 }
 
+// builtFor is u whose releases ship the plugin that builds the placed file,
+// installed in the project and, for version, approved on this machine. It is
+// called before anything reads a release of u: the plugin is part of its bytes.
+func builtFor(u upProject, version string) upProject {
+	u.spoil = mergesOwn()
+	plant := u.plant
+	u.plant = func(t *testing.T, w *porttest.World, p *porttest.StandinPlugin) {
+		t.Helper()
+		if plant != nil {
+			plant(t, w, p)
+		}
+		joins(w, rootOf(t, w))
+		approvesShipped(w, u.release(t, version))
+	}
+	return u
+}
+
 // upWorld is a world that holds u's project and its source.
 func upWorld(t *testing.T, u upProject) *porttest.World {
 	t.Helper()
