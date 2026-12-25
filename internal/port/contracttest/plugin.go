@@ -148,6 +148,16 @@ func pluginCall(t *testing.T, p port.Plugin, op plugin.Op, body canon.Object) (c
 		read(&in)
 		r, err := p.Merge(ctx, in)
 		return r.ToCanon(), err
+	case plugin.OpBuild:
+		var in plugin.BuildRequest
+		read(&in)
+		r, err := p.Build(ctx, in)
+		return r.ToCanon(), err
+	case plugin.OpCompare:
+		var in plugin.CompareRequest
+		read(&in)
+		r, err := p.Compare(ctx, in)
+		return r.ToCanon(), err
 	case plugin.OpReport:
 		var in plugin.ReportRequest
 		read(&in)
