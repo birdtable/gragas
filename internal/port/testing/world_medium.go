@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"slices"
 	"strconv"
 	"strings"
@@ -82,6 +83,68 @@ func (x mediumPort) Release(ctx context.Context, from, version string) (model.Pl
 // port.ErrNotFetched when none did.
 func (x mediumPort) Held(ctx context.Context, from, version string) (model.Placed, error) {
 	return x.placed(ctx, "Medium.Held", from, version, remotePort(x).fetched)
+}
+
+// filledFolder is the folder of the world's releases cache that Fill places in.
+const filledFolder = releasesFolder + "filled/"
+
+// filledAt is the root of the copy filled for hash. A hash that is no
+// fingerprint names none, as the git medium answers.
+func filledAt(hash string) (model.Root, error) {
+	sum, ok := strings.CutPrefix(hash, "t2:")
+	if !ok || len(sum) != 64 || strings.Trim(sum, "0123456789abcdef") != "" {
+		return "", errors.New(strconv.Quote(hash) + " is no release's fingerprint")
+	}
+	return model.Root(filledFolder + sum), nil
+}
+
+// Filled answers the root Fill placed for hash while the world holds it, and
+// port.ErrNotFetched when none did, which a world nothing was filled in
+// answers too.
+func (x mediumPort) Filled(_ context.Context, hash string) (model.Root, error) {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	if err := x.w.unreadyRemote("Medium.Filled"); err != nil {
+		return "", err
+	}
+	root, err := filledAt(hash)
+	if err != nil {
+		return "", err
+	}
+	if x.w.roots[root] == nil {
+		return "", fmt.Errorf("%w: no copy of a release with the fingerprint %s was filled", port.ErrNotFetched, hash)
+	}
+	return root, nil
+}
+
+// Fill places the files handed to put once TreeSum of them is hash. The world
+// is not held while files runs, since files reads the package through it.
+func (x mediumPort) Fill(ctx context.Context, hash string, files func(put func(path string, data []byte) error) error) (model.Root, error) {
+	if held, err := x.Filled(ctx, hash); !errors.Is(err, port.ErrNotFetched) {
+		return held, err
+	}
+	root, err := filledAt(hash)
+	if err != nil {
+		return "", err
+	}
+	got := map[string]string{}
+	if err := files(func(at string, data []byte) error {
+		if !fs.ValidPath(at) || at == "." || at == ".git" || strings.HasPrefix(at, ".git/") {
+			return errors.New(strconv.Quote(at) + " is not a clean name inside a release")
+		}
+		got[at] = string(data)
+		return nil
+	}); err != nil {
+		return "", err
+	}
+	if sum := TreeSum(got); sum != hash {
+		return "", fmt.Errorf("%w: the files have the fingerprint %s, and %s was asked for", port.ErrOtherFiles, sum, hash)
+	}
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	x.w.seed(string(root), got)
+	x.w.unopened[root] = true
+	return root, nil
 }
 
 // placed is the root get answers for the version's tag, with its TagInfo,

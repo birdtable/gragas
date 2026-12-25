@@ -90,6 +90,10 @@ var ErrNoBase = errors.New("no one merge base")
 // cache holds no copy of the tag asked for: the release was never fetched.
 var ErrNotFetched = errors.New("the release has not been fetched")
 
+// ErrOtherFiles is what Medium.Fill's error matches when the files handed to it
+// have another fingerprint than the one asked for: nothing was placed.
+var ErrOtherFiles = errors.New("the files have another fingerprint")
+
 // ErrSourceForm is what an error of Medium's Release, Held and Versions
 // matches when the source is in no form this machine fetches a release from.
 var ErrSourceForm = errors.New("the source is in no form a release is fetched from")
@@ -651,9 +655,9 @@ type Remote interface {
 	// folder Medium.Release or Medium.Held answered, and everything in it, so
 	// a later Release places the version's files afresh and Held answers
 	// ErrNotFetched until then. A root Release placed that is no longer there
-	// is nil. A root outside the releases cache, or one in it that is not a
-	// folder Release placed, is
-	// refused by name, matching ErrOutside, and nothing is removed.
+	// is nil. The copy a cache filled from an installed package is removed the
+	// same way. A root outside the releases cache, or one in it that is
+	// neither, is refused by name, matching ErrOutside, and nothing is removed.
 	Discard(ctx context.Context, root model.Root) error
 	// Commit commits the named paths, relative to root and slash-separated,
 	// with message, and answers the full object name of the new commit. No
@@ -675,11 +679,15 @@ type Remote interface {
 	TagFolder(ctx context.Context, root model.Root, folder, name, message string) (model.FolderTag, error)
 }
 
-// Readers is the two ports a release is read through: the Medium that answers
-// it and the Remote that sums and discards the copy placed.
+// Readers is what a release is read through: the Medium that answers it and
+// the Remote that sums and discards the copy placed.
 type Readers struct {
 	Medium Medium
 	Remote Remote
+	// For is the Medium that one release of a project is read through, whose
+	// Held also looks for the copy the project's own installed package can
+	// fill, and fills it. Nil is Medium for each release.
+	For func(at model.ProjectRelease) Medium
 }
 
 // Medium is where a rulebook's releases are kept, and answers three things of
@@ -712,6 +720,19 @@ type Medium interface {
 	// ErrSourceUnread. A version the cache holds no copy of is an error matching
 	// ErrNotFetched.
 	Held(ctx context.Context, from, version string) (model.Placed, error)
+	// Filled answers the absolute folder of the copy Fill placed for hash, a
+	// release's fingerprint ("t2:" and 64 lowercase hex digits), reading the
+	// releases cache alone. No such copy is an error matching ErrNotFetched,
+	// and a hash in another form is an error. The copy is not held to hash
+	// again: the caller sums it, as it sums a fetched one.
+	Filled(ctx context.Context, hash string) (model.Root, error)
+	// Fill writes the files that files hands to put, each at a slash path
+	// inside the release, as the copy of hash, and answers its absolute folder.
+	// The copy is placed only when its fingerprint is hash: an error of files,
+	// another fingerprint, which matches ErrOtherFiles, a path that leaves the
+	// copy and more than a release may hold are each an error that places nothing. A copy already placed for
+	// hash is kept. No source is reached.
+	Fill(ctx context.Context, hash string, files func(put func(path string, data []byte) error) error) (model.Root, error)
 	// Withdrawn answers the file withdrawn.yaml of the source: at the tip of
 	// a git source's default branch, beside the versions of a folder. It is
 	// read unsigned. A source with no such file answers no bytes and the

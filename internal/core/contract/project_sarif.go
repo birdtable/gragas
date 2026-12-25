@@ -40,6 +40,10 @@ func projectText(k model.GateKind) string {
 		return "A baseline's count is above the one the merge base holds"
 	case model.GateNoBuildInstalled:
 		return "The project has a lock and no installed build of the release, so no installed file was held to the lock"
+	case model.GatePackageNotTaken:
+		return "The installed package the lock names is not the recorded release, or could not be read whole, and the project's tools read it"
+	case model.GatePackageNotThere:
+		return "The lock names the place of an installed package, and nothing is there"
 	case model.GatePlacedOutOfDate:
 		return "A placed file is as gragas placed it, and the lock's release would now write another"
 	case model.GateNotJudged:

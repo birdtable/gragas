@@ -172,6 +172,9 @@ func QueryNotes(a model.QueryAnswer) []string {
 	if a.NoHistory {
 		notes = append(notes, notCheckedNoHistory)
 	}
+	if a.SourceUnasked {
+		notes = append(notes, sourceUnasked)
+	}
 	return notes
 }
 

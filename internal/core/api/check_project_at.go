@@ -25,7 +25,7 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	ask.atPin = l
-	if l, err = atLock(ctx, p, ask.NamesFile, l, l.Records.Lock); err != nil {
+	if l, err = atLock(ctx, p, readersOf(p), ask.NamesFile, l, l.Records.Lock); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	if err := heldAtPin(p.Tree, l); err != nil {

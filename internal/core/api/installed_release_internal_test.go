@@ -143,21 +143,23 @@ func TestThePackageAtTheLocksPlaceIsTheOnlyOneAsked(t *testing.T) {
 		"another release":        {holders: []string{"", "apps/web"}, at: inUnit, fill: errOtherFiles, handed: inUnit, err: errOtherFiles},
 		"a link in the tree":     {holders: []string{"store"}, links: map[string]string{packagePlace: "../../store/" + packagePlace}, at: packagePlace, handed: "store/" + packagePlace},
 		"gone, with one above":   {holders: []string{""}, at: inUnit, err: fs.ErrNotExist},
+		"a link into git":        {holders: []string{".git/store"}, links: map[string]string{packagePlace: "../../.git/store/" + packagePlace}, at: packagePlace, err: errInstalledIn},
+		"a link into gragas":     {holders: []string{"apps/web/.gragas"}, links: map[string]string{packagePlace: "../../apps/web/.gragas/" + packagePlace}, at: packagePlace, err: errInstalledIn},
 		"a link out of the tree": {links: map[string]string{packagePlace: "../../../elsewhere"}, at: packagePlace, err: port.ErrOutside},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			tree, root := packageProject(t, c.holders, c.links)
 			var handed []model.Root
-			fill := func(_ context.Context, pkg model.Root, want release.Want) (release.Fetched, error) {
+			fill := func(_ context.Context, pkg model.Root, want release.Want) (model.Placed, error) {
 				handed = append(handed, pkg)
 				if !want.NeedHash {
 					t.Error("the package was handed over with no hash needed")
 				}
-				return release.Fetched{Hash: want.ContentHash}, c.fill
+				return model.Placed{Root: pkg, Filled: true}, c.fill
 			}
 			got, err := installedPackage{tree: tree, root: root, at: c.at, fill: fill}.release(t.Context(), packageWant())
-			if !errors.Is(err, c.err) || (got.Hash != "") != (c.err == nil) {
+			if !errors.Is(err, c.err) || got.Filled != (c.err == nil) {
 				t.Errorf("release = %+v, %v; want %v", got, err, c.err)
 			}
 			var wantHanded []model.Root
@@ -214,9 +216,9 @@ func TestNoFolderIsOpenedForAPlaceOrAPinThatNamesNoPackage(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			tree, root := packageProject(t, []string{""}, nil)
-			fill := func(context.Context, model.Root, release.Want) (release.Fetched, error) {
+			fill := func(context.Context, model.Root, release.Want) (model.Placed, error) {
 				t.Error("a package was handed over")
-				return release.Fetched{}, nil
+				return model.Placed{}, nil
 			}
 			want := packageWant()
 			want.ContentHash = c.hash
