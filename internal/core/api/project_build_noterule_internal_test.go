@@ -15,6 +15,7 @@ func TestAFileWithNoRuleOfItsToolIsSaid(t *testing.T) {
 	t.Parallel()
 	in := projectBooked{
 		book: model.Book{Rules: []model.Rule{{ID: "go.a.1", Status: model.Active,
+			Scope:    &model.RuleScope{Kinds: []string{"service"}},
 			Bindings: []model.Binding{{Tool: "standin", Target: model.TargetType(plugin.TargetSource), Key: "k"}}}}},
 		units: []unit{{dir: ".", scope: project.Scope{Parts: []string{"base"}}}},
 	}
@@ -29,10 +30,12 @@ func TestAFileWithNoRuleOfItsToolIsSaid(t *testing.T) {
 			[]string{"the file placed for standin holds none of the release's rules for it, since the project's parts (base) have none"}},
 		"left out for another reason": {"standin", []plugin.BuildPackage{{}}, []string{"base", "go"},
 			[]string{"the file placed for standin holds none of the release's rules for it"}},
+		"every rule is for another kind": {"standin", []plugin.BuildPackage{{}}, []string{"go"},
+			[]string{"the file placed for standin holds none of the release's rules for it"}},
 		"a rule is there":             {"standin", []plugin.BuildPackage{{Entries: []plugin.BuildEntry{{Key: "k"}}}}, []string{"go"}, nil},
 		"the release has none for it": {"other", []plugin.BuildPackage{{}}, []string{"base"}, nil},
 	} {
-		in.units[0].scope.Parts = c.parts
+		in.units[0].scope = project.Scope{Parts: c.parts, Kinds: []string{"library"}}
 		var to toPlace
 		o.noteNoRule(c.tool, in, c.packages, &to)
 		if !slices.Equal(to.notes, c.want) || !slices.Equal(to.ruleless, c.want) {

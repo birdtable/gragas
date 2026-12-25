@@ -1,3 +1,3 @@
 kind: Changed
-body: 'The file placed in a project for a tool holds the rules that apply there, where it was a copy of the release''s: a rule of a part the project doesn''t declare isn''t in it, and `init` and `check` say when the file holds none. Consumer action: declare the parts whose rules the tool is to hold.'
+body: 'The file placed in a project for a tool holds the rules that apply there, where it was a copy of the release''s: a rule of a part the project doesn''t declare isn''t in it, and neither is a rule that depends on a kind the project hasn''t named, so such a rule leaves the file at an `upgrade`, which doesn''t say so yet, and nor does `preset`. `init` and `check` say when the file holds none of the release''s rules. Consumer action: declare the parts, and name the kinds, whose rules the tool is to hold.'
 time: 2026-12-25T13:40:00Z

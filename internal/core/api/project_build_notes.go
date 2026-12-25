@@ -129,7 +129,10 @@ func (o ownSettings) noteNoRule(tool string, in projectBooked, packages []plugin
 	have := false
 	for _, u := range in.units {
 		parts = append(parts, u.scope.Parts...)
-		have = have || slices.ContainsFunc(bound, func(r model.Rule) bool { return u.scope.Applies(r).Verdict != project.OutOfScope })
+		have = have || slices.ContainsFunc(bound, func(r model.Rule) bool {
+			part, _, _ := strings.Cut(string(r.ID), ".")
+			return slices.Contains(u.scope.Parts, part)
+		})
 	}
 	slices.Sort(parts)
 	parts = slices.Compact(parts)
