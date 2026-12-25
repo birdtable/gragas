@@ -92,6 +92,7 @@ func TestInitFillsTheRunLineFromTheRelease(t *testing.T) {
 // pinnedToStd is u with its pin on part:std, the part of the stand-in book's
 // rules: a tool is in use only where a rule of the pin's parts holds it.
 func pinnedToStd(t *testing.T, u upProject) upProject {
+	t.Helper()
 	sum := porttest.TreeSum(u.release(t, "1.0.0"))
 	u.files = map[string]string{pinFile: strings.Replace(upPin("1.0.0", sum), "part:base", "part:std", 1)}
 	return u
