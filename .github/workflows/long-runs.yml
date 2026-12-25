@@ -80,13 +80,15 @@ jobs:
       # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Each system runs the tier in four parts side by side,
       # the tests, cmd/gragas's and internal/core/api's, the heavy packages' tests and the checks, which together are longer than an hour; the scan of the
       # whole history is a fifth, on Linux alone. The release-tier record of a tag's gate is gone with release-tier.yml: a tag reads this
-      # workflow's nightly run.
+      # workflow's nightly run. The last row, ci-try-empty, tries main's head in empty projects as a user sets one up
+      # (gate/ci-try-empty.sh), so a red is seen the night before a tag.
       extra-checks: |
         [{"task": "ci-release-tests", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-gragas", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-heavy", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-checks", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-secrets", "timeout": 60}]
+         {"task": "ci-release-secrets", "timeout": 60},
+         {"task": "ci-try-empty", "timeout": 45}]
       # The eight packages of the core domain that hold no test file: four cli command packages, the command
       # templates, and the archive, network and repository test helpers.
       allowed-skips: >-
@@ -143,24 +145,12 @@ jobs:
       install-command: DIR="$PWD/$DIST" bash .github/scripts/install-leg.sh
       install-digest: '["ubuntu-latest", "macos-latest"]'
 
-  # main's head tried in empty projects (try-empty.yml says what that asks), so a red is seen the night before
-  # a tag. It stands beside the dry run and not in its install leg: go-release gives that job 15 minutes, and a
-  # dry run's binary names itself v0.0.0-dry.<sha7>, which the rulebook refuses as too old.
-  # The call says './' and not '$/', which zizmor asks for and GitHub documents, because the pinned actionlint
-  # refuses '$/'. Both name the file of the caller's own commit.
-  try-empty:
-    permissions:
-      contents: read
-    uses: ./.github/workflows/try-empty.yml # zizmor: ignore[self-repository]
-    with:
-      sha: ${{ github.sha }}
-
   # A night's verdict on the standing issue, through birdtable/ci's nightly-report: a red night opens it
   # (or opens it again) and comments, the next green night comments and closes it. One result: green only
   # when each call passed, red when one failed or was skipped. A pull request's run never reports.
   report:
     if: ${{ always() && github.event_name == 'schedule' }}
-    needs: [nightly, release-dry-run, try-empty]
+    needs: [nightly, release-dry-run]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
