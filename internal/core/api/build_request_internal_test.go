@@ -12,8 +12,8 @@ import (
 // TestBuildPackagesBelowTheRoot names a package's folder from the repository's
 // root and keeps a rule's own paths.
 func TestBuildPackagesBelowTheRoot(t *testing.T) {
-	book := model.Book{Rules: []model.Rule{{ID: "web.paths", Scope: &model.Scope{Paths: []string{"app/web/src/**"}}}}}
-	got, err := buildPackages(book, "app", "lint", []project.Package{{Path: "web", Tags: []string{"part:web"}}}, []link.Entry{{Rules: []model.RuleID{"web.paths"}}})
+	book := model.Book{Rules: []model.Rule{{ID: "web.paths", Scope: &model.RuleScope{Paths: []string{"app/web/src/**"}}}}}
+	got, err := buildPackages(book, "lint", []unit{{dir: "app/web", scope: project.ScopeFrom([]string{"part:web"})}}, []link.Entry{{Rules: []model.RuleID{"web.paths"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

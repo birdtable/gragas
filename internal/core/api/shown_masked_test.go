@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -57,7 +58,7 @@ func TestCheckMasksAHashedNameInARulebooksRefusals(t *testing.T) {
 // TestCheckMasksAHashedNameInTheProjectsOwnEntries: an own entry's line is
 // masked before its key is escaped.
 //
-// Risk: the key is escaped first. Planted: plugin.Shown in ownSays.
+// Risk: the key is escaped first. Planted: plugin.Shown in ownLine.
 func TestCheckMasksAHashedNameInTheProjectsOwnEntries(t *testing.T) {
 	t.Parallel()
 	const name = "zorbquux"
@@ -108,35 +109,27 @@ func TestCheckJSONMasksTheProjectsOwnEntries(t *testing.T) {
 // masked are still two, so the entry is listed as differing, and the run's own
 // result keeps the true text.
 //
-// Risk: the entries are masked where they are made. Planted: names.Mask on
-// canonText in ownEntries.
+// Risk: the values are masked where they are made. Planted: names.Mask on
+// canonText in ownLine.
 func TestCheckJudgesTheValuesBeforeItMasksThem(t *testing.T) {
 	t.Parallel()
 	got, doc := ownDocument(t, placedProject{preset: "b on {\"max\":\"quuxzorb\"}\n", own: "b on {\"max\":\"zorbquux\"}\n"}, "quuxzorb\nzorbquux\n")
-	if len(got.Own) != 1 || got.Own[0].Word != model.OwnDiffers || !strings.Contains(got.Own[0].Options, "zorbquux") {
-		t.Errorf("own = %+v, want one entry that differs, with its true options", got.Own)
+	if len(got.Own) != 1 || got.Own[0].Word != model.OwnDiffers || !strings.Contains(got.Own[0].Value, "zorbquux") {
+		t.Errorf("own = %+v, want one entry that differs, with its true value", got.Own)
 	}
 	if strings.Contains(doc, "zorbquux") || strings.Contains(doc, "quuxzorb") {
 		t.Errorf("the document says a listed name: %s", doc)
 	}
 }
 
-// ownDocument runs the check with the names list, the stand-in giving each
-// entry's options as its value too, and answers the run's result and the
-// document of check --json.
+// ownDocument runs the check with the names list and answers the run's result
+// and the document of check --json.
 func ownDocument(t *testing.T, c placedProject, list string) (model.ProjectCheck, string) {
 	t.Helper()
 	c.install = func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 		w.SeedOutside("/names", list)
 		p := reads(w, root)
-		entries := p.OnEntries
-		p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-			got, err := entries(in)
-			for i := range got.Entries {
-				got.Entries[i].Value = got.Entries[i].Options
-			}
-			return got, err
-		}
+		p.OnCompare = comparesOwn(cmp.Or(c.preset, presetKeys))
 		return p
 	}
 	c.wrap = func(_ *port.Ports, a *coreapi.ProjectAsk) { a.NamesFile = "/names" }

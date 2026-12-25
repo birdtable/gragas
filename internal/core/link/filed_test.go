@@ -14,7 +14,7 @@ import (
 func TestByFiles(t *testing.T) {
 	rules := map[model.RuleID]model.Rule{
 		"web.whole": {ID: "web.whole"},
-		"web.paths": {ID: "web.paths", Scope: &model.Scope{Paths: []string{"web/src/**"}}},
+		"web.paths": {ID: "web.paths", Scope: &model.RuleScope{Paths: []string{"web/src/**"}}},
 		"web.lift":  {ID: "web.lift", Exemptions: []model.Exemption{{Paths: []string{"web/gen/**"}}}},
 		"other.out": {ID: "other.out"},
 	}

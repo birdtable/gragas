@@ -43,6 +43,8 @@ type placedCheck struct {
 	names *format.Names
 	// sources are the tools check reads configs of, rows and plugins.
 	sources []audit.Source
+	// units are the project's packages, each with what it declares.
+	units []unit
 	// hooks takes the hook line of each placed tool whose plugin gives a command of the tool's own
 	hooks *[]model.WiringLine
 }
@@ -86,6 +88,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		got, err = heldAtLock(ctx, p, l, ask)
 		read = &got
 	}
+	c.read = read
 	if err == nil {
 		c.book = read.book.Identity
 		c.from, err = placesOf(p.Tree, *read, l.Pin.Parts(), placedProject{root: l.Root, folder: l.Folder, byLock: true, lock: rec.Tools})
@@ -197,14 +200,15 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + why)
 		return notHeld(err)
 	}
-	var halt error
-	for i, f := range merged.files {
+	owned := false
+	for _, f := range merged.files {
 		c.bytes(f)
-		if f.Own != "" {
-			halt = errors.Join(halt, c.entries(ctx, one.files[i], f))
-		}
+		owned = owned || f.Own != ""
 	}
-	return halt
+	if !owned {
+		return nil
+	}
+	return c.compare(ctx, tool, merged.files)
 }
 
 // named says whether the file at at is in a finding already: the lock's digest

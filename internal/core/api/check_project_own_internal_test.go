@@ -1,0 +1,37 @@
+package coreapi
+
+import (
+	"testing"
+
+	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/model/plugin"
+)
+
+// TestAnOwnLineThatLoosensARuleIsAFinding holds that no own line that fails a
+// check is only listed: one that turns a rule off, lowers its level or loosens
+// its value, and one the plugin can't judge.
+func TestAnOwnLineThatLoosensARuleIsAFinding(t *testing.T) {
+	yes, no := true, false
+	for name, c := range map[string]struct {
+		verdict plugin.Verdict
+		theirs  string
+		looser  *bool
+		want    int
+	}{
+		"off":      {plugin.VerdictWeaker, "off", &yes, 1},
+		"level":    {plugin.VerdictWeaker, "warn", &yes, 1},
+		"value":    {plugin.VerdictWeaker, "20", &yes, 1},
+		"unjudged": {plugin.VerdictTwice, "20", nil, 1},
+		"stricter": {plugin.VerdictStricter, "5", &no, 0},
+		"covered":  {plugin.VerdictCovered, "10", nil, 0},
+		"extra":    {plugin.VerdictExtra, "10", nil, 0},
+	} {
+		check := &placedCheck{}
+		check.judgeCompared("lint", "own.json", plugin.CompareResponse{Lines: []plugin.CompareLine{
+			{File: "own.json", Line: 2, Rule: "a.rule", Verdict: c.verdict, Theirs: canon.String(c.theirs), Looser: c.looser},
+		}})
+		if len(check.out.Findings) != c.want {
+			t.Errorf("%s: %+v", name, check.out.Findings)
+		}
+	}
+}
