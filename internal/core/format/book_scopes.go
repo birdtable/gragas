@@ -37,8 +37,9 @@ type tagGlobs struct {
 type scopeTag struct{ rule, scope, tag, dimension, excluded string }
 
 // readScopes gives each rule its scope and its exemptions. A tag whose
-// matchers are all paths is its globs, and any other is a part, a kind or a tag
-// of another dimension. What model.Rule cannot hold is refused by name.
+// matchers are all paths is its globs, and one with no path matcher is a part,
+// a kind or a tag of another dimension. What model.Rule cannot hold, a tag
+// with both among it, is refused by name.
 func readScopes(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
 	rows, err := ask(ctx, rb, "tag_matchers", matchersQuery, "tag_id", "matcher_kind", "pattern")
 	if err != nil {
@@ -125,7 +126,10 @@ func (s scopeInto) add(t scopeTag, matchers map[string]tagGlobs) error {
 		return fmt.Errorf("%w: the scope %q has no tag", ErrBadTables, t.scope)
 	case t.excluded == "true":
 		return fmt.Errorf("%w: the scope %q excludes the tag %q, and a rule's scope excludes none", ErrBadTables, t.scope, t.tag)
-	case len(m.paths) > 0 && !m.other:
+	case len(m.paths) > 0 && m.other:
+		// Read as either alone, the rule leaves a project it holds in with no word.
+		return fmt.Errorf("%w: the rule %q: the tag %q of the scope %q has a matcher that is no path, beside its paths", ErrBadTables, t.rule, t.tag, t.scope)
+	case len(m.paths) > 0:
 		*s.paths = append(*s.paths, m.paths...)
 	case t.dimension == partDimension:
 		*s.parts = append(*s.parts, t.tag)

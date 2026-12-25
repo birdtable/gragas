@@ -1,0 +1,2 @@
+{"pattern":"**/*.ts","path":"src/app.ts"}
+{"pattern":"**/*.ts","path":"tools/run.ts"}

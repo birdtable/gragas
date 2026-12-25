@@ -96,6 +96,57 @@ func decodeBinding(v canon.Value) (IndexBinding, bool) {
 	return b, true
 }
 
+func decodeManifests(v canon.Value) ([]ManifestDigest, bool) {
+	ms, ok := v.(canon.Array)
+	if !ok {
+		return nil, false
+	}
+	var out []ManifestDigest
+	for _, v := range ms {
+		o, ok := v.(canon.Object)
+		if !ok {
+			return nil, false
+		}
+		p, ok1 := str(o["path"])
+		d, ok2 := str(o["digest"])
+		if !ok1 || !ok2 {
+			return nil, false
+		}
+		out = append(out, ManifestDigest{Path: p, Digest: d})
+	}
+	return out, true
+}
+
+func decodeRows(v canon.Value) ([]IndexRow, bool) {
+	rows, ok := v.(canon.Array)
+	if !ok {
+		return nil, false
+	}
+	var out []IndexRow
+	for _, v := range rows {
+		r, ok := decodeRow(v)
+		if !ok {
+			return nil, false
+		}
+		out = append(out, r)
+	}
+	return out, true
+}
+
+func decodeImplies(v canon.Value) (Implications, bool) {
+	implies, ok := v.(canon.Object)
+	if !ok {
+		return nil, false
+	}
+	out := Implications{}
+	for tag, v := range implies {
+		if out[tag], ok = strList(v); !ok {
+			return nil, false
+		}
+	}
+	return out, true
+}
+
 // decodeIndex is the index body holds, and whether it is one whole.
 func decodeIndex(body canon.Object) (Index, bool) {
 	var idx Index
@@ -106,32 +157,11 @@ func decodeIndex(body canon.Object) (Index, bool) {
 	if idx.Book, ok = str(body["book"]); !ok {
 		return Index{}, false
 	}
-	ms, ok := body["manifests"].(canon.Array)
-	if !ok {
+	if idx.Manifests, ok = decodeManifests(body["manifests"]); !ok {
 		return Index{}, false
 	}
-	for _, v := range ms {
-		o, ok := v.(canon.Object)
-		if !ok {
-			return Index{}, false
-		}
-		p, ok1 := str(o["path"])
-		d, ok2 := str(o["digest"])
-		if !ok1 || !ok2 {
-			return Index{}, false
-		}
-		idx.Manifests = append(idx.Manifests, ManifestDigest{Path: p, Digest: d})
-	}
-	rows, ok := body["rows"].(canon.Array)
-	if !ok {
+	if idx.Rows, ok = decodeRows(body["rows"]); !ok {
 		return Index{}, false
-	}
-	for _, v := range rows {
-		r, ok := decodeRow(v)
-		if !ok {
-			return Index{}, false
-		}
-		idx.Rows = append(idx.Rows, r)
 	}
 	if idx.DocsURL, ok = str(body["docs_url"]); !ok {
 		return Index{}, false
@@ -139,15 +169,8 @@ func decodeIndex(body canon.Object) (Index, bool) {
 	if idx.ExplorerURL, ok = str(body["explorer_url"]); !ok {
 		return Index{}, false
 	}
-	implies, ok := body["implies"].(canon.Object)
-	if !ok {
+	if idx.Implies, ok = decodeImplies(body["implies"]); !ok {
 		return Index{}, false
-	}
-	idx.Implies = Implications{}
-	for tag, v := range implies {
-		if idx.Implies[tag], ok = strList(v); !ok {
-			return Index{}, false
-		}
 	}
 	preset, ok := body["preset"].(canon.Array)
 	if !ok {

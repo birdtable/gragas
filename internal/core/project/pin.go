@@ -364,7 +364,7 @@ func (r pinReader) tags() ([]string, error) {
 	}
 	for i, t := range tags {
 		dimension, name, _ := strings.Cut(t, ":")
-		if strings.TrimSpace(dimension) == "" || strings.TrimSpace(name) == "" {
+		if strings.TrimSpace(dimension) == "" || strings.TrimSpace(dimension) != dimension || strings.TrimSpace(name) == "" {
 			return nil, r.refuse(r.at, "tag %s is not dimension:name, as %s:go", asJSON(t), model.PartDimension)
 		}
 		if slices.Contains(tags[:i], t) {

@@ -110,7 +110,8 @@ func pinAstGrepRelease(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.
 	}
 	b.Options = map[string]any{"language": "JavaScript"}
 	for i := range doc.Rules {
-		doc.Rules[i].Bindings = nil
+		// no rule here turns on a kind: the pin names none
+		doc.Rules[i].Bindings, doc.Rules[i].Exemptions, doc.Rules[i].Scope = nil, nil, nil
 	}
 	if two {
 		// a warning holds no must rule, and the second rule is one no config holds

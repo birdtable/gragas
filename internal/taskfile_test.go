@@ -2468,6 +2468,44 @@ func TestThePushesTestRunsEveryPackageHeavyOnesToo(t *testing.T) {
 	if want := "        cmd: \"" + hatchTestsRun + "-shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} {{.ITEM}}\"\n"; !strings.Contains(taskSection(t, "test-heavy"), want) {
 		t.Errorf("test-heavy does not run each heavy package beneath hatch, with -count=1 and shuffle: want the line %q", want)
 	}
+	heavySection := taskSection(t, "test-heavy")
+	if bad := journeyCutProblems(heavySection); len(bad) != 0 {
+		t.Errorf("test-heavy: %v", bad)
+	}
+	for name, plant := range map[string][2]string{
+		"the second half skips another pattern": {"-skip '^TestA'", "-skip '^TestAQ'"},
+		"the first half runs another pattern":   {"-run '^TestA'", "-run '^TestAQ'"},
+		"both halves run the pattern":           {"-skip '^TestA'", "-run '^TestA'"},
+		"a half of another package":             {"'^TestA' {{.JOURNEYS}}", "'^TestA' ./internal"},
+	} {
+		planted := strings.Replace(heavySection, plant[0], plant[1], 1)
+		if planted == heavySection {
+			t.Fatalf("%s: the plant did not change the task", name)
+		}
+		if len(journeyCutProblems(planted)) == 0 {
+			t.Errorf("%s is not red", name)
+		}
+	}
+	taskfile := read(t, "Taskfile.yml")
+	if got, want := varLine(taskfile, "JOURNEYS")+" "+varLine(taskfile, "HEAVY_CMDS"), varLine(taskfile, "HEAVY"); got != want {
+		t.Errorf("JOURNEYS and HEAVY_CMDS are %q, not HEAVY's %q", got, want)
+	}
+}
+
+// journeyCutProblems holds of the text of test-heavy that it runs the journeys as two halves of
+// one cut: -run of a pattern and -skip of the same one, so every test is in exactly one.
+func journeyCutProblems(section string) []string {
+	half := regexp.MustCompile(regexp.QuoteMeta("cmd: \""+hatchTestsRun+"-shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} ") +
+		`-(run|skip) '([^']*)' \{\{\.JOURNEYS\}\}"`)
+	got := half.FindAllStringSubmatch(section, -1)
+	if len(got) != 2 || got[0][1] != "run" || got[1][1] != "skip" || got[0][2] != got[1][2] {
+		var halves []string
+		for _, g := range got {
+			halves = append(halves, "-"+g[1]+" "+g[2])
+		}
+		return []string{fmt.Sprintf("the journeys' halves are %q, not -run and -skip of one pattern", halves)}
+	}
+	return nil
 }
 
 // pushTestProblems holds of the text of the push's test member that it runs, with -race,

@@ -27,55 +27,65 @@ type scoped struct {
 }
 
 // scopeBook holds each active and trial rule with a config binding below the review rung to
-// each unit (project.Scope.Applies).
+// each unit (project.Scope.Applies) whose files its globs leave it one of.
 func scopeBook(b model.Book, units []unit) scoped {
-	units = implying(b, units)
 	out := scoped{inUnit: make([][]audit.Binding, len(units)), undecided: make([][]string, len(units))}
 	for _, r := range b.Rules {
 		if r.Status != model.Active && r.Status != model.Trial {
 			continue
 		}
-		bs := configBindings(r)
-		in := false
-		for i, u := range units {
-			a := u.scope.Applies(r)
-			if a.Verdict == project.Undecided {
-				out.undecided[i] = append(out.undecided[i], string(r.ID))
-				continue
-			}
-			if len(bs) == 0 {
-				continue
-			}
-			switch a.Verdict {
-			case project.InScope:
-				in = true
-				out.inUnit[i] = append(out.inUnit[i], bs...)
-				for _, e := range a.Except {
-					line := string(r.ID) + ": exempt in the files " + strings.Join(e.Paths, ", ") + ": " + e.Reason
-					if !slices.Contains(out.exempt, line) {
-						out.exempt = append(out.exempt, line)
-					}
-				}
-			case project.Exempt:
-				out.exempt = append(out.exempt, exemptLine(string(r.ID), u.dir, a))
-			case project.OutOfScope, project.Undecided:
-			}
-		}
-		if in {
-			out.all = append(out.all, bs...)
-		}
+		out.add(r, units)
 	}
 	return out
 }
 
-// implying is units, each with what its tags imply in b.
-func implying(b model.Book, units []unit) []unit {
-	imp := project.ImplicationsOf(b.Vocabulary)
-	out := slices.Clone(units)
-	for i := range out {
-		out[i].scope = out[i].scope.Implying(imp)
+// add holds the rule r to each of units.
+func (out *scoped) add(r model.Rule, units []unit) {
+	bs := configBindings(r)
+	in := false
+	for i, u := range units {
+		a := u.scope.Applies(r)
+		if a.Verdict == project.Undecided {
+			out.undecided[i] = append(out.undecided[i], string(r.ID))
+			continue
+		}
+		if len(bs) == 0 {
+			continue
+		}
+		switch a.Verdict {
+		case project.InScope:
+			if u.holds(a) {
+				in = true
+				out.inUnit[i] = append(out.inUnit[i], bs...)
+			}
+			out.exceptLines(string(r.ID), a.Except)
+		case project.Exempt:
+			out.exempt = append(out.exempt, exemptLine(string(r.ID), u.dir, a))
+		case project.OutOfScope, project.Undecided:
+		}
 	}
-	return out
+	if in {
+		out.all = append(out.all, bs...)
+	}
+}
+
+// exceptLines says, once each, the files an exemption takes away from a rule.
+func (out *scoped) exceptLines(rule string, except []model.Exemption) {
+	for _, e := range except {
+		line := rule + ": exempt in the files " + strings.Join(e.Paths, ", ") + ": " + e.Reason
+		if !slices.Contains(out.exempt, line) {
+			out.exempt = append(out.exempt, line)
+		}
+	}
+}
+
+// holds is whether u's config is asked to hold a rule answered a: one with no
+// globs, or one that reaches a file of u.
+func (u unit) holds(a project.Applied) bool {
+	if u.files == nil || len(a.Files) == 0 && len(a.Except) == 0 {
+		return true
+	}
+	return slices.ContainsFunc(u.files, func(f string) bool { return a.File(f, folderGlob) == project.InScope })
 }
 
 // unitKinds is the kinds the units declare, each once, in the units' order.
@@ -96,7 +106,6 @@ func unitKinds(units []unit) []string {
 // folder holds the file, and a file of no unit, or a rule the book does not
 // hold, is judged, as the whole repository was before units.
 func unitVerdicts(b model.Book, units []unit) func(rule, file string) audit.Unit {
-	units = implying(b, units)
 	rules := map[string]model.Rule{}
 	for _, r := range b.Rules {
 		rules[string(r.ID)] = r
