@@ -65,7 +65,7 @@ func presetFolder(ctx context.Context, p port.Ports, root model.Root, book model
 	// an importer's preset is built from the same inputs, so the release carries
 	// them, for a tool with no entry to ship too
 	for _, tool := range slices.Sorted(maps.Keys(served)) {
-		inputs, err := presetInputs(p, root, tool, served[tool].Manifest())
+		inputs, err := presetInputs(p, root, tool, served[tool].Manifest().Preset.Inputs)
 		if err != nil {
 			return nil, nil, err
 		}

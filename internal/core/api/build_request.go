@@ -1,11 +1,14 @@
 package coreapi
 
 import (
+	"fmt"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // buildPackages is the packages of a build or compare request for tool: each of
@@ -24,15 +27,65 @@ func buildPackages(book model.Book, tool string, units []unit, entries []link.En
 		}
 		tags := append(model.DeclaredTags(scope.Parts, scope.Kinds), scope.Tags...)
 		slices.Sort(tags)
-		pkg := plugin.BuildPackage{Folder: at, Tags: slices.Compact(tags), Entries: []plugin.BuildEntry{}}
-		for _, f := range link.ByFiles(link.ReachOf(scope, rules), entries) {
-			e, err := presetEntry(tool, f.Entry)
-			if err != nil {
-				return nil, err
-			}
-			pkg.Entries = append(pkg.Entries, plugin.BuildEntry{Key: e.Key, Target: e.Target, Severity: e.Severity, Off: e.Off, Value: e.Value, Options: e.Options, Trial: e.Trial, Rules: e.Rules, Files: f.Files, Exempt: f.Exempt})
+		pkg := plugin.BuildPackage{Folder: at, Tags: slices.Compact(tags)}
+		var err error
+		if pkg.Entries, err = buildEntries(tool, link.ByFiles(link.ReachOf(scope, rules), entries)); err != nil {
+			return nil, err
 		}
 		out = append(out, pkg)
 	}
 	return out, nil
+}
+
+// buildEntries is filed as build takes them.
+func buildEntries(tool string, filed []link.Filed) ([]plugin.BuildEntry, error) {
+	out := []plugin.BuildEntry{}
+	for _, f := range filed {
+		e, err := presetEntry(tool, f.Entry)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, plugin.BuildEntry{Key: e.Key, Target: e.Target, Severity: e.Severity, Off: e.Off, Value: e.Value, Options: e.Options, Trial: e.Trial, Rules: e.Rules, Files: f.Files, Exempt: f.Exempt})
+	}
+	return out, nil
+}
+
+// releaseBuild is what a release asks a plugin's build for tool: one package at
+// the root with every entry that has a rule, in the files the rule itself
+// names, at the lowest version the plugin serves, with no line of a project's
+// and nothing a project decided.
+func releaseBuild(p port.Ports, root model.Root, book model.Book, tool string, m plugin.Tool, entries []link.Entry) (plugin.BuildRequest, error) {
+	var none plugin.BuildRequest
+	if m.Build == nil {
+		return none, fmt.Errorf("%s: the manifest names no build", tool)
+	}
+	vr, err := model.ParseRange(m.ToolVersions)
+	if err != nil || vr.Lower.Version == "" {
+		return none, fmt.Errorf("%s: the manifest's tool_versions %q names no lowest version to build for", tool, m.ToolVersions)
+	}
+	inputs, err := presetInputs(p, root, tool, m.Build.Inputs)
+	if err != nil {
+		return none, err
+	}
+	for _, e := range entries {
+		if err := unfilled(tool, e); err != nil {
+			return none, err
+		}
+	}
+	rules := make(map[model.RuleID]model.Rule, len(book.Rules))
+	for _, r := range book.Rules {
+		rules[r.ID] = r
+	}
+	built, err := buildEntries(tool, link.ByFiles(link.ReleaseReach(rules), entries))
+	if err != nil {
+		return none, err
+	}
+	req := plugin.BuildRequest{ToolVersion: vr.Lower.Version, VersionFrom: plugin.VersionFromManifest, Inputs: inputs,
+		Places: canon.Object{}, Packages: []plugin.BuildPackage{{Tags: []string{}, Entries: built}}, Own: []plugin.File{},
+		LeftOut: []plugin.RuleLeftOut{}, Level: []plugin.RuleLevel{}, Changed: []plugin.RuleChange{}, Shown: []plugin.RuleChange{}}
+	if m.Build.Mark {
+		mark := link.Mark()
+		req.Mark = &mark
+	}
+	return req, nil
 }

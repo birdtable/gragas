@@ -208,7 +208,7 @@ func presetRequest(p port.Ports, root model.Root, tool string, m plugin.Tool, es
 		mark := link.Mark()
 		req.Mark = &mark
 	}
-	if req.Inputs, err = presetInputs(p, root, tool, m); err != nil {
+	if req.Inputs, err = presetInputs(p, root, tool, m.Preset.Inputs); err != nil {
 		return plugin.PresetRequest{}, err
 	}
 	for _, e := range es {
@@ -227,11 +227,11 @@ func presetRequest(p port.Ports, root model.Root, tool string, m plugin.Tool, es
 	return req, nil
 }
 
-// presetInputs is each input the manifest names, read from the tool's folder in
+// presetInputs is each of inputs, the ones the manifest names, read from the tool's folder in
 // the rulebook's presets; one that is not there is ErrSettingsInputMissing.
-func presetInputs(p port.Ports, root model.Root, tool string, m plugin.Tool) ([]plugin.File, error) {
+func presetInputs(p port.Ports, root model.Root, tool string, inputs []string) ([]plugin.File, error) {
 	out := []plugin.File{}
-	for _, in := range m.Preset.Inputs {
+	for _, in := range inputs {
 		rel := path.Join(presetsDir, tool, in)
 		b, err := p.Tree.Read(root, rel)
 		switch {
