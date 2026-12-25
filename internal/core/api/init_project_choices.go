@@ -63,5 +63,8 @@ func summarySection(f ProjectInit, book model.Book) model.Section {
 	if n := project.UndecidedRules(book, scopes...); n > 0 {
 		lines = append(lines, fmt.Sprintf("no kind is named and %d rule(s) depend on one, so check will end red: name the project's kinds with --kinds", n))
 	}
+	if f.packagesUnread(book, f.tags()) {
+		lines = append(lines, "the packages' manifests could not be read, so these counts, the tools and the hooks are of the pin's own scope alone")
+	}
 	return model.Section{Title: "the rules that apply", Lines: lines}
 }

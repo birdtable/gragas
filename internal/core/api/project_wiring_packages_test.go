@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -35,5 +36,23 @@ func TestAToolInForceInOnePackageIsWiredForTheProject(t *testing.T) {
 	}
 	if got := hookTiers(book, scopes); got["only"] != model.TierPreCommit {
 		t.Errorf("hooks = %v, want only at pre-commit", got)
+	}
+}
+
+// TestInitSaysItCountedThePinsScopeAlone: a package's manifest that cannot be
+// read leaves the pin's own scope, and init's plan says so; a readable one
+// gets no such line. Planted failure: the line is not said.
+func TestInitSaysItCountedThePinsScopeAlone(t *testing.T) {
+	t.Parallel()
+	for name, manifest := range map[string]string{"not read": "{\n", "read": `{"format":1,"parts":["go"]}` + "\n"} {
+		w := porttest.NewWorld(t)
+		root := w.Seed("proj", map[string]string{"lib/.gragas/manifest.json": manifest})
+		f := ProjectInit{Parts: []string{"go"}}
+		f.Files.Manifest = ".gragas/manifest.json"
+		f = f.overPackages(context.Background(), w.Ports(), root)
+		lines := summarySection(f, model.Book{}).Lines
+		if said := slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(l, "pin's own scope alone") }); said != (name == "not read") {
+			t.Errorf("%s: lines = %q", name, lines)
+		}
 	}
 }
