@@ -26,7 +26,7 @@ const pluginResponse = `{"ok":{"entries":[]}}`
 // standinManifest is the manifest of the stand-in's bundle: the entries and
 // plan it answers, the tool versions of the host's own tests, and the one
 // program its plan for run names.
-const standinManifest = `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["plan", "entries", "findings", "rank", "preset"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], `
+const standinManifest = `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["plan", "entries", "findings", "rank", "build"], "build": {"requires": [], "names": ["standin.conf"], "inputs": [], "mark": true, "own": "project.conf"}, "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], `
 
 // wasmLine is the manifest's wasm line of module: its SHA-256, prefixed.
 func wasmLine(module []byte) string {
@@ -65,8 +65,9 @@ func pluginChecks(t *testing.T, r result) map[int]string {
 // the tree, is opened by the binary's own host and run on its cases, and its
 // board shows every check passed on a real module through the sandbox: its
 // manifest provides all five operations, and its cases hold one or more of each
-// (entries, plan, findings, rank and preset), the plan case that refuses a
-// config with a path (C20) and the preset case that refuses options. A bundle
+// (entries, plan, findings, rank and build), the plan case that refuses a
+// config with a path (C20) and the build case that refuses a line of the
+// project's own. A bundle
 // whose module is no command, with an unknown key, ends on findings naming C1,
 // C3 and C5, and the checks that call the module say why they were not run. The
 // board is the golden, at two widths and as JSON. Risk: a check of the calls

@@ -24,10 +24,10 @@ func standinCases() map[string]string {
 		"8-findings/response.json": `{"ok":{"findings":[],"ran":false,"why":"nothing ran"}}`,
 		"9-rank/request.json":      `{"body":{"pairs":[{"aspect":"value","found":1,"key":"k","preset":2},{"aspect":"value","found":2,"key":"k","preset":1},{"aspect":"value","found":3,"key":"s","preset":3}],"tool_version":"1.0.0"},"contract":4,"features":[],"op":"rank"}`,
 		"9-rank/response.json":     `{"ok":{"words":["tighter","weaker","same"]}}`,
-		"10-preset/request.json":   `{"body":{"entries":[{"key":"errcheck","rules":["lint.errors.1"],"severity":"error","target":"source","trial":false}],"inputs":[],"mark":"gragas","tool_version":"1.0.0"},"contract":4,"features":[],"op":"preset"}`,
-		"10-preset/response.json":  `{"ok":{"files":[{"path":"standin.conf","text":"# gragas\nerrcheck error\n"}]}}`,
-		"11-preset/request.json":   `{"body":{"entries":[{"key":"errcheck","options":{"x":1},"rules":["lint.errors.1"],"target":"source","trial":false}],"inputs":[],"mark":"gragas","tool_version":"1.0.0"},"contract":4,"features":[],"op":"preset"}`,
-		"11-preset/response.json":  `{"error":{"code":"refused","message":"the standin writes no options","path":"/entries/0/options"}}`,
+		"10-build/request.json":    `{"body":{"changed":[],"inputs":[],"left_out":[],"level":[],"mark":"gragas","own":[],"packages":[{"entries":[{"exempt":[],"files":[],"key":"errcheck","rules":["lint.errors.1"],"severity":"error","target":"source","trial":false}],"folder":"","tags":[]}],"places":{},"shown":[],"tool_version":"1.0.0","version_from":"installed"},"contract":4,"features":[],"op":"build"}`,
+		"10-build/response.json":   `{"ok":{"files":[{"folder":"","path":"standin.conf","role":"built","text":"# gragas\nerrcheck error\n"}],"requires":[],"lines":[],"not_done":[]}}`,
+		"11-build/request.json":    `{"body":{"changed":[],"inputs":[],"left_out":[],"level":[],"mark":"gragas","own":[{"data":{"text":"x y z\n"},"path":".gragas/presets/standin/project.conf"}],"packages":[{"entries":[{"exempt":[],"files":[],"key":"errcheck","rules":["lint.errors.1"],"target":"source","trial":false}],"folder":"","tags":[]}],"places":{},"shown":[],"tool_version":"1.0.0","version_from":"installed"},"contract":4,"features":[],"op":"build"}`,
+		"11-build/response.json":   `{"error":{"code":"refused","message":"a line is not an entry: x y z","path":"/own/0"}}`,
 		// A config refused by its content (gap 2), which plugin
 		// test's C20 requires of every plugin.
 		"12-plan/request.json":  `{"body":{"config":[{"data":{"text":"errcheck\nextends ../base.conf\n"},"path":"standin.conf"}],"fixtures":[],"for":"config","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"1.0.0"},"contract":4,"features":[],"op":"plan"}`,

@@ -23,9 +23,9 @@ func TestRulesAreReadFromThePackageWhereItIsInstalled(t *testing.T) {
 	const at = "plugins/standin/1.0.0/"
 	const inPackage = "node_modules/@acme/rules/presets/standin"
 	mod := "\x00asm\x01\x00\x00\x00"
-	man := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "merge"], ` +
+	man := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "build"], "build": {"requires": [], "names": ["standin.yml"], "inputs": [], "mark": false}, ` +
 		`"delivery": "place", "extends": true, "resolve_from": "node_modules", "config_loads_code": false, "place": ["standin.yml"], "setting": {"file": "standin.yml", "at": "/ruleDirs", "form": "list"}, ` +
-		`"merge": {"project": "project.json", "file": "standin.yml"}, "locate": {"manifest": "package.json", "name": "/name", "version": "/version"}, "warning": false, ` +
+		`"locate": {"manifest": "package.json", "name": "/name", "version": "/version"}, "warning": false, ` +
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + digest.Prefixed([]byte(mod)) + "\"}\n"
 	released := map[string]string{
 		at + pluginbundle.ManifestFile: man, at + "plugin.wasm": mod,
@@ -39,9 +39,6 @@ func TestRulesAreReadFromThePackageWhereItIsInstalled(t *testing.T) {
 		"the package is installed":       {map[string]string{inPackage + "/standin.yml": "rules\n"}, true, "are read from " + inPackage},
 		"there is no package":            {nil, false, "does not hold standin.yml"},
 		"the package holds another file": {map[string]string{inPackage + "/standin.yml": "other\n"}, false, "is not the release's file"},
-		"the project has its own settings": {map[string]string{
-			inPackage + "/standin.yml": "rules\n", ".gragas/presets/standin/project.json": "{}",
-		}, false, "keeps its own project.json"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
