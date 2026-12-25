@@ -37,6 +37,9 @@ type Reads struct {
 
 	// answers is the plugin calls already answered in this command.
 	answers *answers
+	// calls and programs are the command's bounds of plugin calls and of
+	// programs at once.
+	calls, programs slots
 
 	holds  bool
 	waited time.Duration
@@ -45,7 +48,8 @@ type Reads struct {
 
 // NewReads is the Reads of a command that holds no root lock.
 func NewReads(l port.Lock) *Reads {
-	return &Reads{Lock: l, Bound: ReadWait, Step: readStep, answers: &answers{kept: map[canon.Digest]*keptAnswer{}}}
+	return &Reads{Lock: l, Bound: ReadWait, Step: readStep, answers: &answers{kept: map[canon.Digest]*keptAnswer{}},
+		calls: make(slots, mostAtOnce), programs: make(slots, mostAtOnce)}
 }
 
 // Holding is r for a command that holds the root lock itself. Its caller says
