@@ -26,8 +26,8 @@ import (
 )
 
 // placeScope is every path a file is placed at below folder, as a plan's scope
-// names it: one file of one tool's folder, and nothing deeper.
-func placeScope(folder string) string { return path.Join(folder, ".gragas/presets/*/*") }
+// names it: what is below one tool's folder.
+func placeScope(folder string) string { return path.Join(folder, ".gragas/presets/*/**") }
 
 // placesOf is the files the release got places in a project: those the
 // manifest of each of its tool plugins names in place, as the release ships

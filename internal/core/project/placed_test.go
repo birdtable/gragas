@@ -209,3 +209,17 @@ func TestAPlacedNameGitReadsIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestAPlacedFileMayLieBelowItsToolsFolder(t *testing.T) {
+	for at, tool := range map[string]string{
+		".gragas/presets/alpha/pkg/a/alpha.json": "alpha",
+		".gragas/presets/alpha/alpha.json":       "alpha",
+		".gragas/presets/alpha":                  "",
+		".gragas/presets/alpha/.git/config":      "",
+		".gragas/presets/alpha/../alpha.json":    "",
+	} {
+		if got := project.PlacedTool(at); got != tool {
+			t.Errorf("PlacedTool(%q) = %q, want %q", at, got, tool)
+		}
+	}
+}
