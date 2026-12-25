@@ -304,7 +304,7 @@ func TestALockOfAnotherFormIsRefused(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			if fe, want := lockRefused(t, []byte(c.in)), "of format "+c.format+", and this gragas reads format 3 alone"; !strings.Contains(fe.Msg, want) {
+			if fe, want := lockRefused(t, []byte(c.in)), "of format "+c.format+", and this gragas reads format 3 alone"; !strings.Contains(fe.Msg, want) || !strings.Contains(fe.Msg, project.LockAnew) {
 				t.Errorf("refused as %q, want it to say %q", fe.Msg, want)
 			}
 		})

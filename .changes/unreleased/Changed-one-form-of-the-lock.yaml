@@ -1,3 +1,3 @@
 kind: Changed
-body: "`.gragas/lock.json` has one form, format 3, and a lock of any other is refused: the refusal names its format and the one this gragas reads. A project set up with an older gragas is set up anew. The lock always lists the files gragas wrote, and has a place for the folder of an installed package that holds the release, which nothing reads yet."
+body: "`.gragas/lock.json` has one form, format 3, and a lock of any other is refused: the refusal names its format and the one this gragas reads. A project set up with an older gragas is set up anew: take `.gragas/lock.json` away and run `gragas init`, which makes it from the release the pin names. The lock always lists the files gragas wrote, and has a place for the folder of an installed package that holds the release, which nothing reads yet."
 time: 2026-12-24T23:42:00.000000000Z

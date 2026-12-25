@@ -30,6 +30,13 @@ const lockLine = 8 << 20
 // written out where there were none. No reader of them is kept.
 const LockFormat = 3
 
+// LockAnew is what to do about a lock this gragas does not read, in words: init
+// over a pin with no lock makes one, and over a lock that is there makes none.
+const LockAnew = "set the project up anew: take " + LockPath + " away and run gragas init, which makes it from the release the pin names"
+
+// otherForm is what is wrong with a lock of another format, before the way out.
+const otherForm = "the lock is of format %d, and this gragas reads format %d alone"
+
 // ReadLockRecord reads a project's lock in its final form: file is its path,
 // for the refusals, and data its bytes. The lock is one line of canonical
 // JSON (RFC 8785, written by WriteLockRecord), so a line written another way
@@ -91,9 +98,18 @@ func namedFormat(data []byte) (int, bool) {
 	return *head.Format, true
 }
 
+// OtherLockForm is why the lock data is not read where it names another format
+// than LockFormat, with no way out said, and "" for any other data.
+func OtherLockForm(data []byte) string {
+	if f, named := namedFormat(data); named && f != LockFormat {
+		return fmt.Sprintf(otherForm, f, LockFormat)
+	}
+	return ""
+}
+
 // formatFault is the refusal of a lock of the format f, which is not LockFormat.
 func formatFault(f int) fault {
-	return faultf("the lock is of format %d, and this gragas reads format %d alone: use the gragas that wrote it, or set the project up anew", f, LockFormat)
+	return faultf(otherForm+": use the gragas that wrote it, or "+LockAnew, f, LockFormat)
 }
 
 // WriteLockRecord writes l as the lock's bytes: one canonical line, members in

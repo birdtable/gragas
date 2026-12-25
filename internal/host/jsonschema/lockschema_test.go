@@ -44,6 +44,7 @@ func TestLockSchemaTakesWhatTheReaderDoes(t *testing.T) {
 		"of git":             {at("a/.GIT./b"), false},
 		"of gragas":          {at(".Gragas"), false},
 		"a drive":            {at("ab:/x"), false},
+		"a second stream":    {at("a/b:c"), false},
 		"up and a space":     {at("a/.. /x"), false},
 		"up and a dot":       {at("a/.../x"), false},
 		"a dot at the end":   {at("a/x."), false},
