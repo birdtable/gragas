@@ -45,7 +45,8 @@ func TestAProjectsCheckWritesWhileTheLockIsHeld(t *testing.T) {
 	run := func(held bool) (*journalProcess, int) {
 		j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
 		j.sc.out.Seed(".", map[string]string{".git": gitFile})
-		j.sc.out.Seed("/", nil)
+		parent, _ := j.p.Config.CacheParent() // as this system spells it
+		j.sc.out.Seed(parent, nil)
 		if code := j.run(); code != exit.Done {
 			t.Fatalf("init ends %d\n%s", code, j.told())
 		}
