@@ -38,7 +38,7 @@ func statusLeft(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 		return none, []string{"the rules nothing checks were not counted: " + refused[0].said()}, nil
 	}
 	sources, _ := withReleased(manifests, sourcesOf(ask.Readers.Rows))
-	sc := scopeBook(book, units, l.Pin.Kinds())
+	sc := scopeBook(book, units)
 	tracked := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, l.Root, ask.OpenHistory) })
 	_, rows := ofOtherParts(book, units, sc, sources, configIn(repo),
 		signsOf(book.Signs, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root)))

@@ -3,7 +3,6 @@ package project
 import (
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -65,7 +64,7 @@ func Status(in StatusInput) model.ProjectStatus {
 	out := model.ProjectStatus{
 		Pin: in.Loaded.PinPath, Rulebook: pin.Rulebook, Release: told(pin.Version, reasonFolder),
 		Parts: append([]string{}, pin.Parts()...), Kinds: append([]string{}, pin.Kinds()...),
-		Groups:   applying(in.Book, in.Held, pin.Parts(), pin.Kinds()),
+		Groups:   applying(in.Book, in.Held, DeclaredScope(in.Book, pin.Tags)),
 		Tools:    toolRows(in),
 		Warnings: []model.StatusWarning{}, NotChecked: []string{},
 	}
@@ -125,9 +124,9 @@ func told(value, why string) model.Told {
 	return model.Told{Value: &value}
 }
 
-// applying are the rules of the book that apply to the parts and kinds,
-// grouped by standing.
-func applying(book model.Book, held []model.Held, parts, kinds []string) []model.StatusGroup {
+// applying are the rules of the book that apply to the project, grouped by
+// standing.
+func applying(book model.Book, held []model.Held, project Scope) []model.StatusGroup {
 	rows := map[model.RuleID]model.Held{}
 	for _, h := range held {
 		rows[h.Rule] = h
@@ -140,7 +139,7 @@ func applying(book model.Book, held []model.Held, parts, kinds []string) []model
 		g := model.StatusGroup{Standing: standing}
 		for _, r := range book.Rules {
 			h, ok := rows[r.ID]
-			if ok && h.Standing == standing && Applies(r, parts, kinds) {
+			if ok && h.Standing == standing && Applies(r, project) {
 				g.Rules = append(g.Rules, model.StatusRule{ID: r.ID, Marks: append([]model.Mark{}, h.Marks...), Statement: r.Statement})
 			}
 		}
@@ -151,26 +150,10 @@ func applying(book model.Book, held []model.Held, parts, kinds []string) []model
 	return out
 }
 
-// Applies is whether the rule applies to a project of these parts and kinds
-// as a whole: its part, the first word of its id, is one of the parts; a
-// scope that names parts or kinds names one of the project's; and no
-// exemption by kind alone names one of the project's kinds (S73). A scope or
-// an exemption by path is judged at a path, never here.
-func Applies(r model.Rule, parts, kinds []string) bool {
-	if part, _, _ := strings.Cut(string(r.ID), "."); !slices.Contains(parts, part) {
-		return false
-	}
-	if s := r.Scope; s != nil {
-		if len(s.Parts) > 0 && !shares(s.Parts, parts) || len(s.Kinds) > 0 && !shares(s.Kinds, kinds) {
-			return false
-		}
-	}
-	return !slices.ContainsFunc(r.Exemptions, func(e model.Exemption) bool { return len(e.Paths) == 0 && shares(e.Kinds, kinds) })
-}
-
-// shares is whether a and b hold a word in common.
-func shares(a, b []string) bool {
-	return slices.ContainsFunc(a, func(w string) bool { return slices.Contains(b, w) })
+// Applies is whether the rule applies to a project of this scope as a whole:
+// Scope.Applies says InScope. An undecided rule does not.
+func Applies(r model.Rule, project Scope) bool {
+	return project.Applies(r).Verdict == InScope
 }
 
 // toolRows are the tools of the tested set and of the state file, by name.

@@ -20,42 +20,60 @@ type scoped struct {
 	all    []audit.Binding
 	inUnit [][]audit.Binding
 	exempt []string
-	// unnarrowed counts the rules scoped or exempted by kind that a pin with
-	// no kinds left as they are.
-	unnarrowed int
-	read       *heldInputs
+	// undecided are, for each unit, the rules whose answer turns on a kind the
+	// unit does not declare: none of them is judged there.
+	undecided [][]string
+	read      *heldInputs
 }
 
 // scopeBook holds each active and trial rule with a config binding below the review rung to
 // each unit (project.Scope.Applies).
-func scopeBook(b model.Book, units []unit, pinKinds []string) scoped {
-	out := scoped{inUnit: make([][]audit.Binding, len(units))}
+func scopeBook(b model.Book, units []unit) scoped {
+	units = implying(b, units)
+	out := scoped{inUnit: make([][]audit.Binding, len(units)), undecided: make([][]string, len(units))}
 	for _, r := range b.Rules {
 		if r.Status != model.Active && r.Status != model.Trial {
 			continue
 		}
 		bs := configBindings(r)
-		if len(bs) == 0 {
-			continue
-		}
 		in := false
 		for i, u := range units {
-			a := u.scope.Applies(r, u.dir, folderGlob)
+			a := u.scope.Applies(r)
+			if a.Verdict == project.Undecided {
+				out.undecided[i] = append(out.undecided[i], string(r.ID))
+				continue
+			}
+			if len(bs) == 0 {
+				continue
+			}
 			switch a.Verdict {
 			case project.InScope:
 				in = true
 				out.inUnit[i] = append(out.inUnit[i], bs...)
+				for _, e := range a.Except {
+					line := string(r.ID) + ": exempt in the files " + strings.Join(e.Paths, ", ") + ": " + e.Reason
+					if !slices.Contains(out.exempt, line) {
+						out.exempt = append(out.exempt, line)
+					}
+				}
 			case project.Exempt:
 				out.exempt = append(out.exempt, exemptLine(string(r.ID), u.dir, a))
-			case project.OutOfScope:
+			case project.OutOfScope, project.Undecided:
 			}
 		}
 		if in {
 			out.all = append(out.all, bs...)
-			if len(pinKinds) == 0 && byKind(r) {
-				out.unnarrowed++
-			}
 		}
+	}
+	return out
+}
+
+// implying is units, each with what its tags imply in b.
+func implying(b model.Book, units []unit) []unit {
+	imp := project.ImplicationsOf(b.Vocabulary)
+	out := slices.Clone(units)
+	for i := range out {
+		out[i].scope = out[i].scope.Implying(imp)
 	}
 	return out
 }
@@ -78,6 +96,7 @@ func unitKinds(units []unit) []string {
 // folder holds the file, and a file of no unit, or a rule the book does not
 // hold, is judged, as the whole repository was before units.
 func unitVerdicts(b model.Book, units []unit) func(rule, file string) audit.Unit {
+	units = implying(b, units)
 	rules := map[string]model.Rule{}
 	for _, r := range b.Rules {
 		rules[string(r.ID)] = r
@@ -88,10 +107,10 @@ func unitVerdicts(b model.Book, units []unit) func(rule, file string) audit.Unit
 		if !ok || at < 0 {
 			return audit.UnitJudged
 		}
-		switch units[at].scope.Applies(r, units[at].dir, folderGlob).Verdict {
+		switch units[at].scope.Applies(r).File(file, folderGlob) {
 		case project.Exempt:
 			return audit.UnitLifted
-		case project.OutOfScope:
+		case project.OutOfScope, project.Undecided:
 			return audit.UnitOutside
 		case project.InScope:
 		}
@@ -144,14 +163,6 @@ func ownerPlace(o *model.BindingOwner) string {
 	return o.Filled().Place
 }
 
-// byKind is whether r's scope or one of its exemptions names a kind.
-func byKind(r model.Rule) bool {
-	if r.Scope != nil && len(r.Scope.Kinds) > 0 {
-		return true
-	}
-	return slices.ContainsFunc(r.Exemptions, func(e model.Exemption) bool { return len(e.Kinds) > 0 })
-}
-
 // exemptLine is the line of the Exempt block for a rule an exemption lifts in
 // the unit at dir: "go.errors.4: exempt in pkg-lib (kind library): It has no
 // main package."
@@ -159,9 +170,6 @@ func exemptLine(rule, dir string, a project.Applied) string {
 	var why []string
 	if a.Kind != "" {
 		why = append(why, "kind "+a.Kind)
-	}
-	if a.Path != "" {
-		why = append(why, "path "+a.Path)
 	}
 	where := dir
 	if where == "" {

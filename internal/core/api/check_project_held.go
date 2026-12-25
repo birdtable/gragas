@@ -105,7 +105,7 @@ func heldIn(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk,
 	// A plugin that does not open names no tool here, and check says why.
 	var by pluginTools
 	by.book, by.show = book, func(s string) string { return s }
-	plugged, _, _ := by.add(ctx, p.Tree, ask.Plugins, nil, scopeBook(book, units, l.Pin.Kinds()).all, sourcesOf(ask.Readers.Rows))
+	plugged, _, _ := by.add(ctx, p.Tree, ask.Plugins, nil, scopeBook(book, units).all, sourcesOf(ask.Readers.Rows))
 	rows, _ := ownCheckRows(ask.Readers.Words.read, p.Tree, l, heldSeat(book, units, ask, ask.Tiers.holdsIn(repo), l.Records.Layout, plugged...), names)
 	if unread != nil {
 		for i := range rows {
@@ -157,7 +157,7 @@ func heldSeat(book model.Book, units []unit, ask ProjectAsk, byTiers func(string
 		}
 		r := book.Rules[i]
 		judged := (r.Status == model.Active || r.Status == model.Trial) && slices.ContainsFunc(units, func(u unit) bool {
-			return u.scope.Applies(r, u.dir, folderGlob).Verdict == project.InScope
+			return u.scope.Applies(r).Verdict == project.InScope
 		})
 		return project.Seat{Outside: !judged, ByTool: byTiers(id) || heldByTool(r, sources, readers.Refused != "", own),
 			Recorded: slices.ContainsFunc(r.Bindings, recordedBinding)}

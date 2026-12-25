@@ -35,7 +35,7 @@ type unit struct {
 func projectUnits(ctx context.Context, p port.Ports, repo fs.FS, l project.Loaded, ask ProjectAsk) ([]unit, int, project.Nested, error) {
 	names := project.Names(ask.Files)
 	if names.Manifest == "" {
-		return []unit{{dir: l.Folder, scope: project.Scope{Parts: slices.Clone(l.Pin.Parts()), Kinds: slices.Clone(l.Pin.Kinds())}}}, 0, project.Nested{}, nil
+		return []unit{{dir: l.Folder, scope: project.ScopeFrom(l.Pin.Tags)}}, 0, project.Nested{}, nil
 	}
 	dirs, nested, walked, err := manifestDirs(ctx, p, repo, l, names.Manifest, ask.OpenHistory)
 	if err != nil {
@@ -110,15 +110,16 @@ func repoPaths(ctx context.Context, repo fs.FS, root model.Root, folder string, 
 	return paths, true, nil
 }
 
-// unitRows are the not-checked rows of the units: the kinds row when the pin
-// declares no kinds and a rule in scope is scoped or exempted by kind, then
-// the walk's row when the packages were found by a walk of the work tree.
+// unitRows are the not-checked rows of the units: a row for each unit that
+// declares no kind while a rule there turns on one, then the walk's row when the packages were found by a walk of the work tree.
 // Each names what the check could not narrow or vouch for, so neither passes
 // in silence.
-func unitRows(sc scoped, pinPath string, walked int) []model.NotChecked {
+func unitRows(sc scoped, units []unit, pinPath string, walked int) []model.NotChecked {
 	var out []model.NotChecked
-	if sc.unnarrowed > 0 {
-		out = append(out, model.NotChecked{Msg: fmt.Sprintf("kinds: %s declares no kinds, so %d rule(s) scoped or exempted by kind were not narrowed by kind", pinPath, sc.unnarrowed)})
+	for i, ids := range sc.undecided {
+		if len(ids) > 0 {
+			out = append(out, model.NotChecked{Msg: fmt.Sprintf("kinds: %s names no kind, so these rules are undecided: %s", unitName(units[i], pinPath), strings.Join(ids, ", "))})
+		}
 	}
 	if walked > 0 {
 		out = append(out, model.NotChecked{Msg: walkedRow(walked)})
@@ -200,3 +201,24 @@ func trackedPaths(ctx context.Context, root model.Root, open func() (port.Histor
 // folderGlob is the matcher check judges a folder with. No glob outside the
 // grammar reaches it: bookReady refuses the book first (globsUnread).
 func folderGlob(glob, dir string) bool { return project.PathGlob(glob, dir) }
+
+// noKindFindings are one red finding for each unit that names no kind while a
+// rule there depends on one, with the line that declares it.
+func noKindFindings(sc scoped, units []unit, pinPath string) []model.GateFinding {
+	var out []model.GateFinding
+	for i, ids := range sc.undecided {
+		if len(ids) > 0 {
+			at := unitName(units[i], pinPath)
+			out = append(out, gateFinding(model.GateTierContract, at, pinPath, 0, fmt.Sprintf("%s names no kind, and %d rule(s) depend on it", at, len(ids)), "add kind:<name> to the tags in "+pinPath+", naming a kind of the rulebook"))
+		}
+	}
+	return out
+}
+
+// unitName is what a finding calls u: its folder, or the pin for the root.
+func unitName(u unit, pinPath string) string {
+	if u.dir == "" {
+		return pinPath
+	}
+	return u.dir
+}
