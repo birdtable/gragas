@@ -29,7 +29,7 @@ func TestAReleasesFileHasEveryEntry(t *testing.T) {
 	}
 	entries := []link.Entry{entry("a", "go.plain.1", "go.paths.1"), entry("b", "go.kind.1"), entry("c", "go.lifted.1")}
 	m := plugin.Tool{ToolVersions: ">=1.0.0 <2.0.0", Build: &plugin.ManifestBuild{}}
-	req, err := releaseBuild(port.Ports{}, "", book, "standin", m, entries)
+	req, _, err := releaseBuild(port.Ports{}, "", book, "standin", m, entries)
 	if err != nil {
 		t.Fatal(err)
 	}

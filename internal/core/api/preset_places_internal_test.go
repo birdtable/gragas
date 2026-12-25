@@ -38,7 +38,7 @@ func TestAPlaceNobodyFilledWritesNoPreset(t *testing.T) {
 	} {
 		m := plugin.Tool{ToolVersions: ">=1.0.0 <2.0.0", Build: &plugin.ManifestBuild{}}
 		c.entry.Rules = []model.RuleID{"go.a.1"}
-		req, err := releaseBuild(port.Ports{}, "", model.Book{}, "standin", m, []link.Entry{c.entry})
+		req, _, err := releaseBuild(port.Ports{}, "", model.Book{}, "standin", m, []link.Entry{c.entry})
 		switch {
 		case c.want == "" && (err != nil || len(req.Packages[0].Entries) != 1):
 			t.Errorf("%s: the request is %+v, %v; want one entry", name, req, err)

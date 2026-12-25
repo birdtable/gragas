@@ -148,8 +148,8 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 	for i, got := range asked.answers {
 		tool, m := asked.tools[i], served[asked.tools[i]].Manifest()
 		if err := asked.failed[i]; err != nil {
-			failed := presetFailed(tool, shipped[tool], err)
-			if !refused.add(tool, shipped[tool], err, failed) {
+			failed := presetFailed(tool, asked.asked[i], err)
+			if !refused.add(tool, asked.asked[i], err, failed) {
 				return nil, nil, failed
 			}
 			continue

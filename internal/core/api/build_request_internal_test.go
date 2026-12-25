@@ -32,7 +32,7 @@ func TestARuleExemptForAKindIsLeftOutInThatKindsPackage(t *testing.T) {
 	t.Parallel()
 	book := model.Book{Rules: []model.Rule{{ID: "go.a.1", Exemptions: []model.Exemption{{Kinds: []string{"library"}, Reason: "r"}}}}}
 	entries := []link.Entry{{Binding: model.Binding{Tool: "lint", Key: "k", Severity: model.SeverityError}, Rules: []model.RuleID{"go.a.1"}}}
-	release, err := releaseBuild(port.Ports{}, "", book, "lint", plugin.Tool{ToolVersions: ">=1.0.0", Build: &plugin.ManifestBuild{}}, entries)
+	release, _, err := releaseBuild(port.Ports{}, "", book, "lint", plugin.Tool{ToolVersions: ">=1.0.0", Build: &plugin.ManifestBuild{}}, entries)
 	if err != nil {
 		t.Fatal(err)
 	}

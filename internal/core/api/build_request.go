@@ -66,22 +66,28 @@ func buildEntries(tool string, filed []link.Filed) ([]plugin.BuildEntry, error) 
 
 // releaseBuild is what a release asks a plugin's build for tool: one package at
 // the root with every entry that has a rule, in the files the rule itself
-// names, with no line of a project's and nothing a project decided.
-func releaseBuild(p port.Ports, root model.Root, book model.Book, tool string, m plugin.Tool, entries []link.Entry) (plugin.BuildRequest, error) {
+// names, with no line of a project's and nothing a project decided. asked is the
+// package's entries, in the request's order.
+func releaseBuild(p port.Ports, root model.Root, book model.Book, tool string, m plugin.Tool, entries []link.Entry) (plugin.BuildRequest, []link.Entry, error) {
 	req, err := buildRequest(p, root, tool, m, entries)
 	if err != nil {
-		return plugin.BuildRequest{}, err
+		return plugin.BuildRequest{}, nil, err
 	}
 	rules := make(map[model.RuleID]model.Rule, len(book.Rules))
 	for _, r := range book.Rules {
 		rules[r.ID] = r
 	}
-	built, err := buildEntries(tool, link.ByFiles(link.ReleaseReach(rules), entries))
+	filed := link.ByFiles(link.ReleaseReach(rules), entries)
+	built, err := buildEntries(tool, filed)
 	if err != nil {
-		return plugin.BuildRequest{}, err
+		return plugin.BuildRequest{}, nil, err
 	}
 	req.Packages = []plugin.BuildPackage{{Tags: []string{}, Entries: built}}
-	return req, nil
+	asked := make([]link.Entry, len(filed))
+	for i, f := range filed {
+		asked[i] = f.Entry
+	}
+	return req, asked, nil
 }
 
 // buildRequest is what every build of tool is handed, a release's and a

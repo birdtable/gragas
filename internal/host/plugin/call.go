@@ -63,20 +63,19 @@ func (o *opened) Preset(ctx context.Context, in plugin.PresetRequest) (plugin.Pr
 		mark = *in.Mark
 	}
 	return answer(ctx, o, plugin.OpPreset, in.ToCanon(), func(out []byte) (plugin.PresetResponse, error) {
-		return o.onlyAListItWasToldOf(o.host.cfg.Codec.DecodePreset(out, mark))
+		return o.host.cfg.Codec.DecodePreset(out, mark)
 	})
 }
 
-// onlyAListItWasToldOf is a preset's decoded answer, refused as a broken one
+// onlyAListItWasToldOf is err, a build's, made the fault of a broken answer
 // where it lists its refusals and the request did not say refusal-list.
-func (o *opened) onlyAListItWasToldOf(res plugin.PresetResponse, err error) (plugin.PresetResponse, error) {
-	ce, ok := errors.AsType[*plugin.CallError](err)
-	if ok {
+func (o *opened) onlyAListItWasToldOf(err error) error {
+	if ce, ok := errors.AsType[*plugin.CallError](err); ok {
 		if fault, untold := ce.Untold(o.host.cfg.Features); untold {
-			return res, &fault
+			return &fault
 		}
 	}
-	return res, err
+	return err
 }
 
 func (o *opened) Merge(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error) {
@@ -89,7 +88,8 @@ func (o *opened) Build(ctx context.Context, in plugin.BuildRequest) (plugin.Buil
 		mark = *in.Mark
 	}
 	return answer(ctx, o, plugin.OpBuild, in.ToCanon(), func(out []byte) (plugin.BuildResponse, error) {
-		return o.host.cfg.Codec.DecodeBuild(out, mark)
+		res, err := o.host.cfg.Codec.DecodeBuild(out, mark)
+		return res, o.onlyAListItWasToldOf(err)
 	})
 }
 

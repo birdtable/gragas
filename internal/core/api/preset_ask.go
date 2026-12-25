@@ -13,7 +13,9 @@ import (
 // buildsAsked is what askBuilds got: an answer or a failure for each tool it
 // asked, in the order of the tools, and why the list ends early.
 type buildsAsked struct {
-	tools   []string
+	tools []string
+	// asked is each request's entries, which a refusal's path points into.
+	asked   [][]link.Entry
 	answers []plugin.BuildResponse
 	failed  []error
 	unasked error
@@ -27,12 +29,13 @@ func askBuilds(ctx context.Context, p port.Ports, root model.Root, book model.Bo
 	var a buildsAsked
 	var reqs []plugin.BuildRequest
 	for _, tool := range canon.SortedKeys(shipped) {
-		req, err := releaseBuild(p, root, book, tool, served[tool].Manifest(), shipped[tool])
+		req, asked, err := releaseBuild(p, root, book, tool, served[tool].Manifest(), shipped[tool])
 		if err != nil {
 			a.unasked = err
 			break
 		}
 		a.tools, reqs = append(a.tools, tool), append(reqs, req)
+		a.asked = append(a.asked, asked)
 	}
 	a.answers = make([]plugin.BuildResponse, len(reqs))
 	a.failed = make([]error, len(reqs))

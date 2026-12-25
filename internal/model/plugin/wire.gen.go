@@ -2632,7 +2632,7 @@ type Error struct {
 	Code    Code    `json:"code"`
 	Message string  `json:"message"`
 	Path    *string `json:"path"`
-	// Refusals is every refusal of a preset, the first one met first, then the rest sorted by path, then message, as text (/entries/10 before /entries/2); only with code refused, of the preset op, to an engine that has the feature refusal-list. message and path are those of the first item. Past 100 the last message says how many are not listed.
+	// Refusals is every refusal of a build, the first one met first, then the rest sorted by path, then message, as text (/packages/0/entries/10 before /packages/0/entries/2); only with code refused, of the build op, to an engine that has the feature refusal-list. message and path are those of the first item. Past 100 the last message says how many are not listed.
 	Refusals []Refusal `json:"refusals"`
 }
 

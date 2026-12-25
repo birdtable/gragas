@@ -265,7 +265,7 @@ func completedPreset(ctx context.Context, tree port.Tree, root model.Root, book 
 	if !slices.Contains(m.Provides, plugin.OpBuild) {
 		return nil, errors.New("its plugin builds nothing")
 	}
-	req, err := releaseBuild(port.Ports{Tree: tree}, root, book, m.Tool, m, entries)
+	req, _, err := releaseBuild(port.Ports{Tree: tree}, root, book, m.Tool, m, entries)
 	if err != nil {
 		return nil, err
 	}

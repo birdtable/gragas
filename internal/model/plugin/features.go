@@ -11,7 +11,7 @@ const FeatureCacheVars = "cache-vars"
 // does not know the field would write the entry on.
 const FeatureOffEntries = "off-entries"
 
-// FeatureRefusalList says the engine reads refusals, every refusal of a preset,
+// FeatureRefusalList says the engine reads refusals, every refusal of a build,
 // in a plugin's error: a plugin sends the list to no engine whose requests
 // lack it, and an engine that did not say it takes a list as a broken answer.
 const FeatureRefusalList = "refusal-list"
