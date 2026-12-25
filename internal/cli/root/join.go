@@ -156,15 +156,14 @@ func (k kitSession) HoldsRulebook(context.Context) (bool, error) {
 // HoldsPin is whether a project's pin lies in the working folder or above it,
 // up to the repository's root: a pin above the folder that holds .git is
 // another project's, and is not looked for. A working folder with no .git
-// above it looks up to the top. A pin left in YAML counts, so the project's
-// commands refuse it by name instead of taking the folder for no project.
+// above it looks up to the top.
 func (k kitSession) HoldsPin(context.Context) (bool, error) {
 	tree := k.s.p.World.Tree
 	here, err := tree.Open("")
 	if err != nil {
 		return false, fmt.Errorf("the working folder could not be opened: %w", err)
 	}
-	for _, name := range []string{pinPath, oldPinPath} {
+	for _, name := range []string{pinPath} {
 		pin, err := tree.Locate(string(here), name)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -184,12 +183,8 @@ func (k kitSession) HoldsPin(context.Context) (bool, error) {
 	return false, nil
 }
 
-// pinPath is the project's pin, relative to the folder that holds .gragas/, and
-// oldPinPath the pin gragas 0.1 wrote there.
-const (
-	pinPath    = ".gragas/pin.json"
-	oldPinPath = ".gragas/pin.yaml"
-)
+// pinPath is the project's pin, relative to the folder that holds .gragas/.
+const pinPath = ".gragas/pin.json"
 
 // CheckProject is check below a pin: the project is found from the working
 // folder, and held to the rulebook its pin names (coreapi.CheckProject). A pin

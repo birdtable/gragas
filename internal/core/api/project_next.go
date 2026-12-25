@@ -19,31 +19,12 @@ func (ua UpgradeAsk) notByInit(err error) error {
 	if !ua.InRulebook {
 		return err
 	}
-	_, old := errors.AsType[*project.OldPin](err)
 	stop, stopped := errors.AsType[*upgradeStop](err)
 	none, missing := errors.AsType[*project.NotReady](err)
-	if old || stopped && stop.hint == project.InitLine || missing && none.Next == project.InitLine {
+	if stopped && stop.hint == project.InitLine || missing && none.Next == project.InitLine {
 		return notReadyUpgrade(toType("gragas validate"), "%s", InRulebook)
 	}
 	return err
-}
-
-// OldPin is the refusal of the pin left in YAML that holds in the folder
-// start, as check ends on it, and nil where no such pin does.
-func OldPin(p port.Ports, namesFile, start string) error {
-	_, err := loadPin(p, namesFile, start, projectPinPath)
-	if _, ok := errors.AsType[*project.OldPin](err); ok {
-		return projectNotReady(err)
-	}
-	return nil
-}
-
-// OldPinNext is ProjectNext for a pin left in YAML, and "" for any other err.
-func OldPinNext(err error, again string, line func([]string) (string, error)) string {
-	if _, ok := errors.AsType[*project.OldPin](err); ok {
-		return ProjectNext(err, again, line)
-	}
-	return ""
 }
 
 // ProjectNext is the line to type after a project run ended not ready on
@@ -54,16 +35,8 @@ func OldPinNext(err error, again string, line func([]string) (string, error)) st
 // run to type once the pin is mended; for a pin newer than this gragas reads
 // (*project.PinNotReady), the gragas to install; for a project not there to
 // load (*project.NotReady), the line that cures it, init or fetch, when one
-// does. A pin left in YAML (*project.OldPin) gets the init line filled from
-// it, written by line, the caller's line maker, when it holds enough for one.
-// The caller keeps its own line for "".
+// does. line is the caller's line maker. The caller keeps its own line for "".
 func ProjectNext(err error, again string, line func([]string) (string, error)) string {
-	if old, ok := errors.AsType[*project.OldPin](err); ok && old.Init != nil {
-		// a value no line of this shell carries leaves the edit below
-		if typed, lerr := line(old.Init); lerr == nil {
-			return typed
-		}
-	}
 	if in, ok := errors.AsType[*project.InNested](err); ok {
 		if typed, lerr := line(in.Line); lerr == nil {
 			return typed
