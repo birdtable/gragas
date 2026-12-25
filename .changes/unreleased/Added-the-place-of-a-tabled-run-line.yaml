@@ -1,0 +1,3 @@
+kind: Added
+body: "`gragas check` holds a run line with `{table}` to its place in CI: the last step of its job, directly after the step that runs `gragas check`, in a job that can read the tree and has no secret, no kept login and no saved cache. A line in another place, or behind a script, is a finding that no waiver clears. A line with the digest of another release's table is a missing step, and the finding prints the new line."
+time: 2026-12-25T04:50:00.000000000Z

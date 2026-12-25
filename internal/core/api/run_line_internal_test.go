@@ -4,15 +4,11 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"testing/fstest"
 
-	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/plugins"
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 func tabled() plugin.Tool {
@@ -77,34 +73,19 @@ func TestAFilledWordHoldsNoShell(t *testing.T) {
 }
 
 // TestCheckLooksForTheFilledRunLine: the step check looks for is the line with
-// the release's words, and with no table it says why it did not look. Planted
-// failure: the line looked for as written.
+// the release's words, and with no table it says why it did not look, for a
+// rule that is no must rule too. Planted failure: the line looked for as written.
 func TestCheckLooksForTheFilledRunLine(t *testing.T) {
 	t.Parallel()
-	const flow = ".github/workflows/ci.yml"
-	const step = "runner node_modules/@example/rules/checks/start.x --table sha256:22"
-	repo := fstest.MapFS{flow: &fstest.MapFile{Data: []byte("on: [push]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: " + step + "\n")}}
-	check := func(from runWords) model.ProjectCheck {
-		c := ciTools{
-			book:      model.Book{Rules: []model.Rule{{ID: "a.b.1", Strength: model.Must, Status: model.Active}}},
-			inPlay:    []audit.Binding{{Rule: "a.b.1", Tool: "lint"}},
-			manifests: map[string]plugin.Tool{"lint": tabled()},
-			waived:    func(string) (string, bool) { return "", false },
-			today:     "2026-12-24",
-			words:     from,
-		}
-		in := wiredProject{l: project.Loaded{}, repo: repo, ask: ProjectAsk{
-			Readers:     Readers{Words: ShippedWords()},
-			Tiers:       TierTable{table: audit.Tiers{Wired: map[string][]string{string(model.WiringCI): {flow}}}},
-			OpenHistory: func() (port.History, error) { return filesListed{files: repo}, nil },
-		}}
-		return c.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
-	}
-	if got := check(runWords{Table: "sha256:22", Package: publishedAs("@example/rules")}); len(got.Wiring) != 1 || !got.Wiring[0].Present || len(got.Findings) != 0 {
+	files := map[string]string{tabledFlow: safeCI}
+	if got := checkTabled(t, files, nil); len(got.Wiring) != 1 || !got.Wiring[0].Present || len(got.Findings) != 0 {
 		t.Errorf("the filled step: %+v", got)
 	}
-	if got := check(runWords{Package: publishedAs("@example/rules")}); len(got.NotChecked) != 1 || !strings.Contains(got.NotChecked[0].Msg, "no run line: ") {
-		t.Errorf("no table: %+v", got)
+	for _, strength := range []model.Strength{model.Must, model.Should} {
+		got := checkTabled(t, files, func(c *ciTools) { c.words.Table, c.book.Rules[0].Strength = "", strength })
+		if len(got.NotChecked) != 1 || !strings.Contains(got.NotChecked[0].Msg, "no run line: ") {
+			t.Errorf("no table, a %s rule: %+v", strength, got)
+		}
 	}
 }
 

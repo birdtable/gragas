@@ -150,7 +150,8 @@ func (c ciTools) unwaived(ctx context.Context, in wiredProject, program string, 
 
 // check adds to out, for each tool that holds a must rule in force, whether a
 // CI job runs its command. A project with no CI file gragas reads is told so
-// and not failed.
+// and not failed. A tool in play whose line holds {table} is held to its place
+// besides, whatever its rules (tabled).
 func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
 	places := in.ask.Tiers.table.Wired[string(model.WiringCI)]
 	if len(places) == 0 || in.ask.Readers.Words.Missing() != "" {
@@ -159,6 +160,12 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 	out, unknown := c.unplugged(ctx, in, places, mask, out)
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
 		must := mustHeldBy(c.book, c.inPlay, []string{tool}, c.waived)
+		if m := c.manifests[tool]; takesTable(m) && c.plays(tool) {
+			var open []model.RuleID
+			out, open = c.tabled(ctx, in, tabledTool{tool, m, must, places, mask}, out)
+			unknown = append(unknown, open...)
+			continue
+		}
 		if len(must) == 0 {
 			continue
 		}
