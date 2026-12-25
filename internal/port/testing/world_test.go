@@ -659,6 +659,10 @@ func TestTheContractSuitesPassOnTheFake(t *testing.T) {
 					got, err := p.Medium.Held(t.Context(), from, strings.TrimPrefix(tag, "v"))
 					return got.Info, err
 				},
+				Versions: func(from string) error {
+					_, _, err := p.Medium.Versions(t.Context(), from)
+					return err
+				},
 				Tip:     func(path, c string) { w.CommitTip("/src/book", path, c) },
 				Offline: func() { w.Unreachable("/src/book") },
 				Write: func(path, c string) {

@@ -56,6 +56,6 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 		if err != nil {
 			return nil, nil, err
 		}
-		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Version: given["to"], ContentHash: given["content-hash"], Publishers: publishers, Project: pask})
+		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Version: given["to"], ContentHash: given["content-hash"], Publishers: publishers, Project: pask, Line: s.line})
 	})
 }

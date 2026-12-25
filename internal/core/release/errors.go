@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // Cause is why a fetched release, its digest list or a withdrawn list was
@@ -231,3 +232,28 @@ func (e *NotReady) Unwrap() error { return e.Err }
 
 // Word is the closing word a release this engine cannot read ends on.
 func (e *NotReady) Word() model.Word { return model.NotReady }
+
+// CacheError is a failure to read a copy the releases cache holds: the source
+// has no part in it. Its words are the cause's own.
+type CacheError struct{ Err error }
+
+func (e *CacheError) Error() string { return e.Err.Error() }
+
+func (e *CacheError) Unwrap() error { return e.Err }
+
+// InCache is err, from a read of the cache alone, as a *CacheError. A release
+// refused, one this run or engine cannot read, a source in no form this machine
+// fetches from and a source that could not be looked at are no fault of the
+// cache and stay as they are.
+func InCache(err error) error {
+	if errors.Is(err, port.ErrSourceForm) || errors.Is(err, port.ErrSourceUnread) {
+		return err
+	}
+	if _, refused := errors.AsType[*Refused](err); refused {
+		return err
+	}
+	if _, notReady := errors.AsType[*NotReady](err); notReady {
+		return err
+	}
+	return &CacheError{Err: err}
+}
