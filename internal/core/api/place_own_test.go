@@ -138,18 +138,17 @@ func placersUnder(names, list string) map[string]func(t *testing.T, files map[st
 		},
 		"preset": func(t *testing.T, files map[string]string, install installer) placed {
 			t.Helper()
-			u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: mergesOwn(), ask: under}
+			u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: mergesOwn(), ask: under, bare: install == nil}
 			u.files = map[string]string{upLock: presetHolds(t, u, "")}
 			maps.Copy(u.files, files)
 			var r placed
-			u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
-				listed(w)
-				if install != nil {
-					r.plugin = install(w, rootOf(t, w))
-				}
-			}
+			u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) { listed(w) }
 			w, root, _, change := presetIn(t, u)
 			r.w, r.root = w, root
+			// after presetIn, which joins a stand-in of its own
+			if install != nil {
+				r.plugin = install(w, root)
+			}
 			ch, err := change()
 			if err != nil {
 				r.stopped(t, err)

@@ -54,6 +54,8 @@ type upProject struct {
 	// spoil changes the manifest of the plugin that places it, each old text
 	// to the new one after it.
 	spoil []string
+	// bare leaves presetIn to join no stand-in: no plugin of the tool is there.
+	bare bool
 	// ships adds files to every release.
 	ships func(files map[string]string)
 	// files are laid over the project's own, and one that is "" is left out.
