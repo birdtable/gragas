@@ -328,7 +328,7 @@ gragas knows no tool. It embeds no description of one, and its non-test Go names
 
 **ast-grep's rules are files.** For the rules bound at rung 0, check reads `sgconfig.yml` or `sgconfig.yaml`, then each `.yml` and `.yaml` file below each folder its `ruleDirs` names, one plugin call to a file. It lists a bound rule that no file holds, that is off or weaker, or that differs from the rulebook's (another pattern, or added `files`, `ignores` or `constraints`). A rule it would call held is not checked, by name, when the config sets `languageGlobs` or `customLanguages`, or when the rule's body refers to a utility that `utilDirs` may define. A rule id in two files, a rule with no id and a file that cannot be read are not checked, by file, and a rule not found beside an unread file is not checked either. Hidden folders, links and a folder that holds a `.gitignore` or an `.ignore`, in any case of letters, are not read, a folder outside the project or with `..` after a name is refused by name, and a nested `sgconfig.yml` and `ast-grep-ignore` comments are not read. A file larger than 1 MiB is not checked, by name, and with more than 2,000 folders or 500 rule files to look at none of the tool's rules is.
 
-**The interface is five operations** over a versioned contract (`contract/plugin/v3/`):
+**The interface is five operations** over a versioned contract (`contract/plugin/v4/`):
 
 - `plan` says what to run: the steps gragas is to run, what to read, and whether the plan is final. It is the one operation that is called more than once, in rounds (below).
 - `entries` turns a tool's printed or read config into tool entries: tool, target, key → value, options, severity.

@@ -1,6 +1,6 @@
 // Command standin is the source of standin.wasm, the one plugin gragas keeps:
 // a small program for wasip1 that reads one request on
-// stdin and writes one response on stdout, the wire of plugin contract 3. It
+// stdin and writes one response on stdout, the wire of plugin contract 4. It
 // serves no tool. Its answers are deterministic functions of the request, the
 // same ones the in-memory fake of internal/port/testing gives, and the suite of
 // internal/port/contracttest holds the two to the same cases. It cannot use the

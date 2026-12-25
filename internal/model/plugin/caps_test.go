@@ -20,7 +20,7 @@ import (
 
 // schemaPath is the plugin contract's wire schema, the source of the
 // generated decoder.
-const schemaPath = "../../../contract/plugin/v3/wire.schema.json"
+const schemaPath = "../../../contract/plugin/v4/wire.schema.json"
 
 // resultOf is a read's result giving n files, each empty.
 func resultOf(n int) canon.Value {

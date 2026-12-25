@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// Codec reads and writes the messages of plugin contract 3. It holds the
+// Codec reads and writes the messages of plugin contract 4. It holds the
 // port that says what a file name is, and nothing else: it has no state, so
 // one Codec serves every call.
 type Codec struct {

@@ -1,5 +1,5 @@
-// Package pluginwire makes the Go types of plugin contract 3 from its two
-// schemas, contract/plugin/v3/wire.schema.json and manifest.schema.json.
+// Package pluginwire makes the Go types of plugin contract 4 from its two
+// schemas, contract/plugin/v4/wire.schema.json and manifest.schema.json.
 // The types and each type's ToCanon and FromCanon
 // are written into internal/model/plugin, which imports canon alone, so the
 // message a plugin sends and the engine reads is a typed value and never a
@@ -32,7 +32,7 @@ import (
 // The folder of the two schemas, from the repository root, and the folder the
 // Go written from them goes to.
 const (
-	SchemaDir = "contract/plugin/v3/"
+	SchemaDir = "contract/plugin/v4/"
 	GoDir     = "internal/model/plugin/"
 )
 

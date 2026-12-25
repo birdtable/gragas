@@ -12,13 +12,13 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// The plugin contract 3 schemas, contract/plugin/v3: the JSON manifest of a
+// The plugin contract 4 schemas, contract/plugin/v4: the JSON manifest of a
 // tool and of a harness, the plugin lock, and the wire with its merge
 // operation. These tests hold them by their examples, their shapes and their
 // caps.
 
 const (
-	pluginDirV3      = "../../../contract/plugin/v3"
+	pluginDirV3      = "../../../contract/plugin/v4"
 	pluginExamplesV3 = "../../testdata/plugin-v3"
 )
 
@@ -29,15 +29,15 @@ func pluginFilesV3() []string {
 // pluginKindsV3 is each new kind with examples and the schema it is checked against.
 func pluginKindsV3() map[string]string {
 	out := map[string]string{
-		"manifest": "contract/plugin/v3/manifest.schema.json",
-		"lock":     "contract/plugin/v3/lock.schema.json",
+		"manifest": "contract/plugin/v4/manifest.schema.json",
+		"lock":     "contract/plugin/v4/lock.schema.json",
 	}
 	messages := []string{"request", "response", "error"}
 	for _, op := range []string{"plan", "entries", "findings", "rank", "preset", "merge"} {
 		messages = append(messages, op+".request", op+".response")
 	}
 	for _, k := range messages {
-		out[k] = "contract/plugin/v3/check-" + k + ".json"
+		out[k] = "contract/plugin/v4/check-" + k + ".json"
 	}
 	return out
 }
@@ -50,7 +50,7 @@ func pluginSchemaV3(t *testing.T) port.Schema {
 		if err != nil {
 			t.Fatal(err)
 		}
-		files = append(files, model.File{Path: "contract/plugin/v3/" + n, Data: b})
+		files = append(files, model.File{Path: "contract/plugin/v4/" + n, Data: b})
 	}
 	for k, at := range pluginKindsV3() {
 		if k == "manifest" || k == "lock" {
@@ -60,7 +60,7 @@ func pluginSchemaV3(t *testing.T) port.Schema {
 	}
 	s, err := jsonschema.New(files)
 	if err != nil {
-		t.Fatalf("the plugin contract 3 schemas do not compile: %v", err)
+		t.Fatalf("the plugin contract 4 schemas do not compile: %v", err)
 	}
 	return s
 }
@@ -143,8 +143,8 @@ func TestTheShownClassOfContract3RefusesEveryControlFormatAndSeparator(t *testin
 		t.Fatal(err)
 	}
 	s, err := jsonschema.New([]model.File{
-		{Path: "contract/plugin/v3/manifest.schema.json", Data: b},
-		{Path: "contract/plugin/v3/check-shown.json", Data: []byte(`{"$ref": "manifest.schema.json#/$defs/shown"}`)},
+		{Path: "contract/plugin/v4/manifest.schema.json", Data: b},
+		{Path: "contract/plugin/v4/check-shown.json", Data: []byte(`{"$ref": "manifest.schema.json#/$defs/shown"}`)},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestTheShownClassOfContract3RefusesEveryControlFormatAndSeparator(t *testin
 		{"U+202E, a right-to-left override", `"a\u202eb"`, true},
 		{"U+FEFF", `"a\ufeffb"`, true},
 	} {
-		ps, err := s.Check("contract/plugin/v3/check-shown.json", []byte(c.doc), nil)
+		ps, err := s.Check("contract/plugin/v4/check-shown.json", []byte(c.doc), nil)
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}

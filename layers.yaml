@@ -432,7 +432,7 @@ layers:
     kind: pure
     packages:
       - internal/dev/generate/pluginwire
-    holds: "the second generator of gragas-generate: plugin contract 3's Go types and their ToCanon and FromCanon, read from contract/plugin/v3/*.schema.json; it reads the three schemas (wire, manifest and lock) and writes internal/model/plugin, and nothing else"
+    holds: "the second generator of gragas-generate: plugin contract 4's Go types and their ToCanon and FromCanon, read from contract/plugin/v4/*.schema.json; it reads the three schemas (wire, manifest and lock) and writes internal/model/plugin, and nothing else"
     template: "`internal/dev/*`: the engine's own tooling, not shipped"
     product: "gragas's: internal/dev/generate/pluginwire turns the plugin contract, which only gragas's schemas describe, into the types the engine reads a plugin's messages with; it is the one place the schema's bounds are written down as code, so no copy of them is kept by hand, and no platform home is named in this table"
     may:
@@ -846,7 +846,7 @@ layers:
     kind: pure
     packages:
       - internal/model/plugin
-    holds: "plugin contract 3's types (a tool manifest, a harness manifest, the lock and the wire), generated from contract/plugin/v3/*.schema.json by gragas-generate's second generator (internal/dev/generate/pluginwire): types, constants and each type's ToCanon and FromCanon, which refuse what the schema says and a type can hold"
+    holds: "plugin contract 4's types (a tool manifest, a harness manifest, the lock and the wire), generated from contract/plugin/v4/*.schema.json by gragas-generate's second generator (internal/dev/generate/pluginwire): types, constants and each type's ToCanon and FromCanon, which refuse what the schema says and a type can hold"
     template: "a leaf package of generated types and their codec, as contract-model"
     product: "gragas's: the plugin contract's generated types, which only gragas's schemas describe; no platform home is named in this table"
     may:
@@ -867,7 +867,7 @@ layers:
     kind: pure
     packages:
       - internal/core/wire
-    holds: "the engine's codec of plugin contract 3: a request in canonical form, a response read through canon and the generated types, and every rule of the design the schemas cannot say (caps, order, paths, argv words, globs, the mark, the error codes of each operation)"
+    holds: "the engine's codec of plugin contract 4: a request in canonical form, a response read through canon and the generated types, and every rule of the design the schemas cannot say (caps, order, paths, argv words, globs, the mark, the error codes of each operation)"
     template: "a context as contract's row, with internal/model/plugin for its leaf"
     may:
       - internal/canon

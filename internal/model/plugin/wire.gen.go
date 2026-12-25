@@ -1,4 +1,4 @@
-// Written by gragas-generate from contract/plugin/v3/wire.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from contract/plugin/v4/wire.schema.json; edits are lost, so edit the source and run task gen.
 
 package plugin
 
@@ -2767,7 +2767,7 @@ type Request struct {
 // left out.
 func (x Request) ToCanon() canon.Value {
 	o := canon.Object{}
-	o["contract"] = canon.Int(3)
+	o["contract"] = canon.Int(4)
 	o["features"] = listOf(x.Features, func(x0 string) canon.Value { return canon.String(x0) })
 	o["op"] = canon.String(x.Op)
 	o["body"] = x.Body
@@ -2791,8 +2791,8 @@ func (x *Request) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member contract")
 		}
-		if m != canon.Int(3) {
-			return fault(pointer(p, "contract"), "is not 3")
+		if m != canon.Int(4) {
+			return fault(pointer(p, "contract"), "is not 4")
 		}
 	}
 	{

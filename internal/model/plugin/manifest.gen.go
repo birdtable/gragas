@@ -1,4 +1,4 @@
-// Written by gragas-generate from contract/plugin/v3/manifest.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from contract/plugin/v4/manifest.schema.json; edits are lost, so edit the source and run task gen.
 
 package plugin
 
@@ -3127,7 +3127,7 @@ type Tool struct {
 // left out.
 func (x Tool) ToCanon() canon.Value {
 	o := canon.Object{}
-	o["contract"] = canon.Int(3)
+	o["contract"] = canon.Int(4)
 	o["needs"] = listOf(x.Needs, func(x0 string) canon.Value { return canon.String(x0) })
 	o["kind"] = canon.String("tool")
 	o["name"] = canon.String(x.Name)
@@ -3218,8 +3218,8 @@ func (x *Tool) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member contract")
 		}
-		if m != canon.Int(3) {
-			return fault(pointer(p, "contract"), "is not 3")
+		if m != canon.Int(4) {
+			return fault(pointer(p, "contract"), "is not 4")
 		}
 	}
 	{
@@ -3942,7 +3942,7 @@ type Harness struct {
 // left out.
 func (x Harness) ToCanon() canon.Value {
 	o := canon.Object{}
-	o["contract"] = canon.Int(3)
+	o["contract"] = canon.Int(4)
 	o["needs"] = listOf(x.Needs, func(x0 string) canon.Value { return canon.String(x0) })
 	o["kind"] = canon.String("harness")
 	o["name"] = canon.String(x.Name)
@@ -3972,8 +3972,8 @@ func (x *Harness) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member contract")
 		}
-		if m != canon.Int(3) {
-			return fault(pointer(p, "contract"), "is not 3")
+		if m != canon.Int(4) {
+			return fault(pointer(p, "contract"), "is not 4")
 		}
 	}
 	{

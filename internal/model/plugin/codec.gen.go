@@ -1,4 +1,4 @@
-// Written by gragas-generate from contract/plugin/v3/*.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from contract/plugin/v4/*.schema.json; edits are lost, so edit the source and run task gen.
 
 package plugin
 

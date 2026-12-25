@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "contract/plugin/v3/lock.schema.json",
+  "$id": "contract/plugin/v4/lock.schema.json",
   "title": "lock.json, the project's plugin lock: JSON alone, one entry for each plugin added, strict",
   "type": "object",
   "additionalProperties": false,
@@ -10,7 +10,7 @@
   ],
   "properties": {
     "contract": {
-      "const": 3,
+      "const": 4,
       "description": "the contract of the plugins it locks; a lock of another is refused by that line"
     },
     "plugins": {

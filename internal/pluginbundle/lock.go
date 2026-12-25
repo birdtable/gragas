@@ -69,7 +69,7 @@ type LockEntry struct {
 
 // DecodePluginLock reads a lock: one JSON object of exactly the contract this
 // gragas reads and a list of entries, each of exactly a name, a version, a
-// source and a digest, as the lock's schema (contract/plugin/v3) holds them,
+// source and a digest, as the lock's schema (contract/plugin/v4) holds them,
 // no ref twice, and answers them by name and then version as bytes. Anything
 // else is refused whole, matching errPluginLock.
 func DecodePluginLock(b []byte) ([]LockEntry, error) {

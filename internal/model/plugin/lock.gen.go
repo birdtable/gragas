@@ -1,4 +1,4 @@
-// Written by gragas-generate from contract/plugin/v3/lock.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from contract/plugin/v4/lock.schema.json; edits are lost, so edit the source and run task gen.
 
 package plugin
 
@@ -97,7 +97,7 @@ type Lock struct {
 // left out.
 func (x Lock) ToCanon() canon.Value {
 	o := canon.Object{}
-	o["contract"] = canon.Int(3)
+	o["contract"] = canon.Int(4)
 	o["plugins"] = listOf(x.Plugins, func(x0 LockEntry) canon.Value { return x0.ToCanon() })
 	return o
 }
@@ -122,8 +122,8 @@ func (x *Lock) read(v canon.Value, p string) error {
 		if !ok {
 			return fault(p, "has no member contract")
 		}
-		if m != canon.Int(3) {
-			return fault(pointer(p, "contract"), "is not 3")
+		if m != canon.Int(4) {
+			return fault(pointer(p, "contract"), "is not 4")
 		}
 	}
 	{

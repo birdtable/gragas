@@ -13,7 +13,7 @@ import (
 func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 
 // schemaDir is the contract's schemas, read here as files.
-const schemaDir = "../../../../contract/plugin/v3"
+const schemaDir = "../../../../contract/plugin/v4"
 
 func schemas(t *testing.T) map[string][]byte {
 	t.Helper()

@@ -1,9 +1,9 @@
-// Package wire is the engine's codec of plugin contract 3: it writes a request
+// Package wire is the engine's codec of plugin contract 4: it writes a request
 // in canonical form and reads a response, holding both to every rule of design
 // section 4 that the two schemas cannot say.
 //
 // The messages are the typed values of internal/model/plugin, which
-// gragas-generate writes from contract/plugin/v3/*.schema.json: their
+// gragas-generate writes from contract/plugin/v4/*.schema.json: their
 // FromCanon refuses what the schemas say and a type can hold (a member of
 // another type, a null, a member the object lacks when it is closed, a value
 // outside an enum, a pattern or a bound, in UTF-8 bytes). This package holds the
@@ -39,7 +39,7 @@ import (
 // generated types'; these are the ones a schema cannot say.
 const (
 	// Contract is the number of the plugin contract the engine speaks.
-	Contract = 3
+	Contract = 4
 	// MaxRequest is the most bytes of one request.
 	MaxRequest = 32 << 20
 	// MaxResponse is the most bytes of one response.

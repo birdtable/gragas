@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "contract/plugin/v3/manifest.schema.json",
+  "$id": "contract/plugin/v4/manifest.schema.json",
   "title": "plugin.json, the manifest of a plugin bundle: JSON alone, read before any code loads, shown at approval, strict",
   "oneOf": [
     {
@@ -32,7 +32,7 @@
       ],
       "properties": {
         "contract": {
-          "const": 3,
+          "const": 4,
           "description": "the plugin contract; the engine speaks exactly one, and refuses a plugin of another at open, naming both. A contract-2 manifest, or one written in YAML, is refused by that line"
         },
         "needs": {
@@ -1206,7 +1206,7 @@
       ],
       "properties": {
         "contract": {
-          "const": 3,
+          "const": 4,
           "description": "the plugin contract; the engine speaks exactly one, and refuses a plugin of another at open, naming both. A contract-2 manifest, or one written in YAML, is refused by that line"
         },
         "needs": {

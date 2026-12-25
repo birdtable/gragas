@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "$id": "contract/plugin/v3/wire.schema.json",
+ "$id": "contract/plugin/v4/wire.schema.json",
  "$defs": {
   "key": {
    "type": "string",
@@ -748,7 +748,7 @@
    ],
    "properties": {
     "contract": {
-     "const": 3
+     "const": 4
     },
     "features": {
      "type": "array",
