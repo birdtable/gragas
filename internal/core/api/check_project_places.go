@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -105,7 +106,7 @@ type releaseSide struct {
 // preset, side's presets, so that the release's side of the comparison holds them. A
 // preset that cannot be completed is said in side's unlisted and not compared. A tool
 // that extends ships no file to merge into, and its presets are left.
-func (f *placeFill) complete(ctx context.Context, tree port.Tree, root model.Root, pl port.Plugin, bs []audit.Binding, side releaseSide) {
+func (f *placeFill) complete(ctx context.Context, tree port.Tree, held release.Fetched, pl port.Plugin, bs []audit.Binding, side releaseSide) {
 	if f == nil {
 		return
 	}
@@ -144,7 +145,7 @@ func (f *placeFill) complete(ctx context.Context, tree port.Tree, root model.Roo
 		return
 	}
 	all := append(slices.DeleteFunc(entries, func(e link.Entry) bool { return e.Binding.Fills != nil }), done.Entries...)
-	built, err := completedPreset(ctx, tree, root, f.book, pl, all)
+	built, err := completedPreset(ctx, tree, held, f.book, pl, all)
 	if err != nil {
 		f.uncompared(m, side.presets, side.unlisted, err)
 		return
@@ -260,12 +261,20 @@ func (f *placeFill) uncompared(m plugin.Tool, presets map[string][]byte, unliste
 
 // completedPreset is the release's preset files as pl builds them of entries,
 // as a release does: one package at the root, and no file of the project's.
-func completedPreset(ctx context.Context, tree port.Tree, root model.Root, book model.Book, pl port.Plugin, entries []link.Entry) (map[string][]byte, error) {
+func completedPreset(ctx context.Context, tree port.Tree, held release.Fetched, book model.Book, pl port.Plugin, entries []link.Entry) (map[string][]byte, error) {
 	m := pl.Manifest()
 	if !slices.Contains(m.Provides, plugin.OpBuild) {
 		return nil, errors.New("its plugin builds nothing")
 	}
-	req, _, err := releaseBuild(port.Ports{Tree: tree}, root, book, m.Tool, m, entries)
+	var inputs []plugin.File
+	var err error
+	if m.Build != nil {
+		inputs, err = listedInputs(tree, held, m, "the preset of "+m.Tool+" cannot be completed")
+	}
+	if err != nil {
+		return nil, err
+	}
+	req, _, err := releaseBuild(book, m.Tool, m, inputs, entries)
 	if err != nil {
 		return nil, err
 	}

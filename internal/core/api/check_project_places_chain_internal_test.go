@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -110,7 +111,7 @@ func TestAnExtendingToolsPlaceIsNeverHeldAndIsSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := factsOnlyPlugin{facts: plugin.Tool{Tool: "standin", Extends: true}}
-	f.complete(context.Background(), nil, "", p, []audit.Binding{{Rule: "go.a.1", Tool: "standin", Key: "k"}}, releaseSide{map[string][]byte{}, map[string]string{}})
+	f.complete(context.Background(), nil, release.Fetched{}, p, []audit.Binding{{Rule: "go.a.1", Tool: "standin", Key: "k"}}, releaseSide{map[string][]byte{}, map[string]string{}})
 	if !f.waits[waitingBinding{"go.a.1", "standin", "k"}] || len(f.rows) != 1 || !strings.Contains(f.rows[0].Msg, "go.a.1 isn't held") {
 		t.Errorf("waits %v, lines %v; want the binding left out and its rule named", f.waits, f.rows)
 	}
@@ -119,7 +120,7 @@ func TestAnExtendingToolsPlaceIsNeverHeldAndIsSaid(t *testing.T) {
 	if f, err = newPlaceFill(book, nil); err != nil {
 		t.Fatal(err)
 	}
-	f.complete(context.Background(), nil, "", p, []audit.Binding{{Rule: "go.a.1", Tool: "standin", Key: "k"}}, releaseSide{map[string][]byte{}, map[string]string{}})
+	f.complete(context.Background(), nil, release.Fetched{}, p, []audit.Binding{{Rule: "go.a.1", Tool: "standin", Key: "k"}}, releaseSide{map[string][]byte{}, map[string]string{}})
 	if len(f.rows) != 1 || !strings.Contains(f.rows[0].Msg, "go.a.1 isn't held") {
 		t.Errorf("lines %v; want the one line that the rule is not held", f.rows)
 	}

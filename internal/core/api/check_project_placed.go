@@ -18,6 +18,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -190,6 +191,12 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
 		c.differs(path.Join(c.l.Folder, ".gragas", presetsDir, tool, c.from.owns[tool]), r.Reason, r.Hint)
 		return nil
+	}
+	if _, refused := errors.AsType[*release.Refused](err); refused {
+		// a release file changed since its list was held ends check refused,
+		// as it ends init and upgrade
+		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + err.Error())
+		return err
 	}
 	if err != nil {
 		why := err.Error()

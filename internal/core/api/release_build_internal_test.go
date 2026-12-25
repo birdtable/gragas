@@ -8,7 +8,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 // TestAReleasesFileHasEveryEntry: the release's build request holds each rule
@@ -29,7 +28,7 @@ func TestAReleasesFileHasEveryEntry(t *testing.T) {
 	}
 	entries := []link.Entry{entry("a", "go.plain.1", "go.paths.1"), entry("b", "go.kind.1"), entry("c", "go.lifted.1")}
 	m := plugin.Tool{ToolVersions: ">=1.0.0 <2.0.0", Build: &plugin.ManifestBuild{}}
-	req, _, err := releaseBuild(port.Ports{}, "", book, "standin", m, entries)
+	req, _, err := releaseBuild(book, "standin", m, nil, entries)
 	if err != nil {
 		t.Fatal(err)
 	}

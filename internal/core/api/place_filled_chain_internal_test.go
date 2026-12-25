@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -25,7 +26,7 @@ type buildKept struct {
 
 func (buildKept) Manifest() plugin.Tool {
 	return plugin.Tool{Tool: "standin", ToolVersions: ">=1.0.0", Place: []string{"standin.json"},
-		Provides: []plugin.Op{plugin.OpBuild}, Build: &plugin.ManifestBuild{}}
+		Provides: []plugin.Op{plugin.OpBuild}, Build: &plugin.ManifestBuild{Names: []string{"standin.json"}}}
 }
 
 func (b buildKept) Build(_ context.Context, req plugin.BuildRequest) (plugin.BuildResponse, error) {
@@ -76,7 +77,7 @@ func TestInitAndCheckFillWithTheBindingTheChainHolds(t *testing.T) {
 		}
 		var asked []plugin.BuildEntry
 		unlisted := map[string]string{}
-		f.complete(context.Background(), nil, "", buildKept{asked: &asked},
+		f.complete(context.Background(), nil, release.Fetched{}, buildKept{asked: &asked},
 			[]audit.Binding{{Rule: "go.a.1", Tool: "standin", Key: "k"}, {Rule: "go.b.1", Tool: "standin", Key: "k"}},
 			releaseSide{map[string][]byte{"standin.json": []byte("{}\n")}, unlisted})
 		if len(asked) != 1 || len(unlisted) != 0 {

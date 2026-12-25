@@ -29,7 +29,17 @@ func askBuilds(ctx context.Context, p port.Ports, root model.Root, book model.Bo
 	var a buildsAsked
 	var reqs []plugin.BuildRequest
 	for _, tool := range canon.SortedKeys(shipped) {
-		req, asked, err := releaseBuild(p, root, book, tool, served[tool].Manifest(), shipped[tool])
+		m := served[tool].Manifest()
+		var inputs []plugin.File
+		var err error
+		if m.Build != nil {
+			inputs, err = presetInputs(p, root, tool, m.Build.Inputs)
+		}
+		if err != nil {
+			a.unasked = err
+			break
+		}
+		req, asked, err := releaseBuild(book, tool, m, inputs, shipped[tool])
 		if err != nil {
 			a.unasked = err
 			break

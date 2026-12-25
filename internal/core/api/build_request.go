@@ -9,7 +9,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 // buildPackages is the packages of a build or compare request for tool: each of
@@ -68,14 +67,7 @@ func buildEntries(tool string, filed []link.Filed) ([]plugin.BuildEntry, error) 
 // the root with every entry that has a rule, in the files the rule itself
 // names, with no line of a project's and nothing a project decided. asked is the
 // package's entries, in the request's order.
-func releaseBuild(p port.Ports, root model.Root, book model.Book, tool string, m plugin.Tool, entries []link.Entry) (plugin.BuildRequest, []link.Entry, error) {
-	var inputs []plugin.File
-	var err error
-	if m.Build != nil {
-		if inputs, err = presetInputs(p, root, tool, m.Build.Inputs); err != nil {
-			return plugin.BuildRequest{}, nil, err
-		}
-	}
+func releaseBuild(book model.Book, tool string, m plugin.Tool, inputs []plugin.File, entries []link.Entry) (plugin.BuildRequest, []link.Entry, error) {
 	req, err := buildRequest(tool, m, inputs, entries)
 	if err != nil {
 		return plugin.BuildRequest{}, nil, err

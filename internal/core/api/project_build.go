@@ -111,15 +111,9 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		return &apply.NotReadyError{Hint: way.hint, Advice: way.advice,
 			Reason: "the plugin of " + o.say(m.Tool) + " builds nothing, so the file placed for it cannot be written"}
 	}
-	// the plugin is given the bytes held to the list, read once
-	inputs := []plugin.File{}
-	for _, name := range m.Build.Inputs {
-		data, err := listedFile(o.tree, in.release, path.Join(presetsDir, m.Tool, name), "the file placed for "+m.Tool+" cannot be built")
-		if err != nil {
-			return failed(err)
-		}
-		text := string(data)
-		inputs = append(inputs, plugin.File{Path: name, Data: plugin.Bytes{Text: &text}})
+	inputs, err := listedInputs(o.tree, in.release, m, "the file placed for "+m.Tool+" cannot be built")
+	if err != nil {
+		return failed(err)
 	}
 	entries, err := completedEntries(ctx, o.plugins, o.at, in.book, in.pinned, m.Tool)
 	if err != nil {
@@ -307,4 +301,20 @@ func completedEntries(ctx context.Context, installed port.Plugins, at model.Root
 		return nil, fmt.Errorf("the entries of %s could not be completed: %w", tool, err)
 	}
 	return append(slices.DeleteFunc(all, func(e link.Entry) bool { return e.Binding.Fills != nil }), done.Entries...), nil
+}
+
+// listedInputs is the files the manifest's build.inputs names, as the release
+// holds them: each held to the release's list and read once, so a plugin is
+// given the bytes that were checked.
+func listedInputs(tree port.Tree, held release.Fetched, m plugin.Tool, follows string) ([]plugin.File, error) {
+	inputs := []plugin.File{}
+	for _, name := range m.Build.Inputs {
+		data, err := listedFile(tree, held, path.Join(presetsDir, m.Tool, name), follows)
+		if err != nil {
+			return nil, err
+		}
+		text := string(data)
+		inputs = append(inputs, plugin.File{Path: name, Data: plugin.Bytes{Text: &text}})
+	}
+	return inputs, nil
 }
