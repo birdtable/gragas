@@ -45,8 +45,7 @@ func (s *session) seeKinds(ctx context.Context, c coreapi.ProjectChoices) {
 	}
 	say, err := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
 	if err != nil {
-		s.sayReport("the list of names could not be read, so no kind is proposed from the files")
-		return
+		return // the run ends not ready on the same list, and says why
 	}
 	for _, line := range coreapi.SeeKinds(ctx, root, func() (port.History, error) { return s.p.History(dryRun) }, s.p.World.Dependencies, c, say) {
 		s.sayReport(line)
