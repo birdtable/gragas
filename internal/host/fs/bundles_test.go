@@ -25,7 +25,7 @@ func testLimits() hostfs.Limits {
 func theStandin() model.PluginRef { return model.PluginRef{Name: "standin", Version: "1.0.0"} }
 
 func lockOf(d model.Digest) string {
-	return `{"contract": 3, "plugins": [` + entryOf("standin", d) + `]}` + "\n"
+	return `{"contract": 4, "plugins": [` + entryOf("standin", d) + `]}` + "\n"
 }
 
 // entryOf is the lock's entry of name at 1.0.0 with digest d.
@@ -94,10 +94,10 @@ func TestTheLockIsStrict(t *testing.T) {
 	ok := lockOf(aDigest)
 	one := entryOf("standin", aDigest)
 	bad := map[string]string{
-		"an unknown key":          strings.Replace(ok, `"contract": 3,`, `"contract": 3, "extra": 1,`, 1),
-		"a contract not whole":    strings.Replace(ok, `"contract": 3`, `"contract": "three"`, 1),
-		"a newer contract":        strings.Replace(ok, `"contract": 3`, `"contract": 4`, 1),
-		"a key twice":             strings.Replace(ok, `"contract": 3,`, `"contract": 3, "contract": 3,`, 1),
+		"an unknown key":          strings.Replace(ok, `"contract": 4,`, `"contract": 4, "extra": 1,`, 1),
+		"a contract not whole":    strings.Replace(ok, `"contract": 4`, `"contract": "three"`, 1),
+		"a newer contract":        strings.Replace(ok, `"contract": 4`, `"contract": 5`, 1),
+		"a key twice":             strings.Replace(ok, `"contract": 4,`, `"contract": 4, "contract": 4,`, 1),
 		"a digest of a bad form":  strings.Replace(ok, aDigest, "sha256:abc", 1),
 		"a name twice":            strings.Replace(ok, one, one+", "+one, 1),
 		"an entry key unknown":    strings.Replace(ok, `"source"`, `"other": 1, "source"`, 1),
@@ -160,7 +160,7 @@ func TestListNamesWhatTheLockHolds(t *testing.T) {
 func TestAnAmbiguousNameIsRefusedAndNoVersionIsPicked(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	two := `{"contract": 3, "plugins": [` + entryOf("standin", aDigest) + `, {"name": "standin", "version": "1.0.1", "source": "file:standin", "digest": "` + aDigest + `"}]}` + "\n"
+	two := `{"contract": 4, "plugins": [` + entryOf("standin", aDigest) + `, {"name": "standin", "version": "1.0.1", "source": "file:standin", "digest": "` + aDigest + `"}]}` + "\n"
 	write(t, dir, map[string]string{"plugins/lock.json": two})
 	b := bundlesIn(t, testLimits())
 	ref, err := b.Find(t.Context(), dir, "standin")

@@ -18,7 +18,7 @@ func addModule() []byte { return []byte("\x00asm\x01\x00\x00\x00standin") }
 
 func addManifest(wasm []byte) []byte {
 	return []byte(`{
-  "contract": 3,
+  "contract": 4,
   "needs": [],
   "kind": "tool",
   "name": "standin",

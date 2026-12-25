@@ -18,7 +18,7 @@ import (
 // merges the project's project.json into the standin.conf it places.
 func mergingTool(tool string) map[string]string {
 	at, mod := "plugins/"+tool+"/1.0.0/", "\x00asm\x01\x00\x00\x00"+tool
-	manifest := `{"contract":3,"needs":[],"kind":"tool","name":"TOOL","version":"1.0.0","tool":"TOOL","tool_versions":">=1.0.0 <2.0.0",` +
+	manifest := `{"contract":4,"needs":[],"kind":"tool","name":"TOOL","version":"1.0.0","tool":"TOOL","tool_versions":">=1.0.0 <2.0.0",` +
 		`"targets":["source"],"provides":["entries","merge"],"merge":{"project":"project.json","file":"standin.conf"},"delivery":"place","extends":false,"warning":false,"place":["standin.conf"],` +
 		`"setting":{"file":"standin.conf","argv":["--config","{file}"]},"programs":[{"id":"TOOL","path":"bin/standin","version_argv":["--version"],"versions":">=1.0.0 <2.0.0"}],"wasm":"` +
 		digest.Prefixed([]byte(mod)) + `"}` + "\n"

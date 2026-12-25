@@ -21,7 +21,7 @@ func wasm() []byte { return []byte("\x00asm\x01\x00\x00\x00standin") }
 func manifest(t *testing.T, replace ...string) []byte {
 	t.Helper()
 	m := `{
-"contract": 3,
+"contract": 4,
 "needs": [],
 "kind": "tool",
 "name": "standin",
@@ -182,7 +182,7 @@ func TestEachFaultOfABundleIsRefusedWithItsSentinel(t *testing.T) {
 		{"a manifest name with a control character", standin(), locked(manifest(t, `"name": "standin"`, `"name": "stand\u001b[31min"`), wasm()), port.ErrManifest, "/name"},
 		{"a lock whose name paints the screen, and a manifest that is not it", model.PluginRef{Name: painted, Version: "1.0.0"}, locked(manifest(t), wasm()), port.ErrManifest, "plugin.json names standin 1.0.0, and the lock installs it as stand\\x1b[31min 1.0.0"},
 		{"a manifest a byte over its cap", standin(), locked(padded(t, pluginbundle.MaxManifest+1), wasm()), port.ErrManifest, "is 65537 bytes, over the 65536 a manifest may hold"},
-		{"a contract that is NaN", standin(), locked(manifest(t, `"contract": 3`, `"contract": NaN`), wasm()), port.ErrManifest, "is not one JSON document"},
+		{"a contract that is NaN", standin(), locked(manifest(t, `"contract": 4`, `"contract": NaN`), wasm()), port.ErrManifest, "is not one JSON document"},
 		{"a manifest that is no JSON", standin(), locked([]byte("{ not: [json"), wasm()), port.ErrManifest, "is not one JSON document"},
 		{"no plugin.json", standin(), locked(nil, wasm()), port.ErrManifest, "the bundle of standin 1.0.0 holds no plugin.json"},
 		{"a plugin.json of no bytes", standin(), locked([]byte{}, wasm()), port.ErrManifest, "holds no plugin.json, or an empty one"},
@@ -191,9 +191,9 @@ func TestEachFaultOfABundleIsRefusedWithItsSentinel(t *testing.T) {
 		{"a manifest that is a list", standin(), locked([]byte("[\"contract\"]\n"), wasm()), port.ErrManifest, "is not an object"},
 		{"a painted key written twice, which the error quotes", standin(), locked(manifest(t, `"warning": false`, "\"warning\": false,\n\"pa\\u001b[31mint\": 1,\n\"pa\\u001b[31mint\": 2"), wasm()), port.ErrManifest, "pa\\\\x1b[31mint"},
 		{"a key written twice", standin(), locked(manifest(t, `"tool": "standin"`, "\"tool\": \"standin\",\n\"tool\": \"other\""), wasm()), port.ErrManifest, "is not one JSON document"},
-		{"a plugin of contract 1, which this gragas no longer reads", standin(), locked(manifest(t, `"contract": 3`, `"contract": 1`), wasm()), port.ErrContract, "plugin.json of standin 1.0.0 is of contract 1, and this gragas reads contract 3"},
-		{"a later contract with a key contract 3 lacks", standin(), locked(manifest(t, `"contract": 3`, "\"contract\": 4,\n\"later\": true"), wasm()), port.ErrContract, "is of contract 4, and this gragas reads contract 3"},
-		{"no contract", standin(), locked(manifest(t, "\"contract\": 3,\n", ""), wasm()), port.ErrManifest, "contract"},
+		{"a plugin of contract 1, which this gragas no longer reads", standin(), locked(manifest(t, `"contract": 4`, `"contract": 1`), wasm()), port.ErrContract, "plugin.json of standin 1.0.0 is of contract 1, and this gragas reads contract 4"},
+		{"a later contract with a key contract 4 lacks", standin(), locked(manifest(t, `"contract": 4`, "\"contract\": 5,\n\"later\": true"), wasm()), port.ErrContract, "is of contract 5, and this gragas reads contract 4"},
+		{"no contract", standin(), locked(manifest(t, "\"contract\": 4,\n", ""), wasm()), port.ErrManifest, "contract"},
 		{"an unknown key", standin(), locked(manifest(t, `"warning": false`, "\"warning\": false,\n\"network\": true"), wasm()), port.ErrManifest, "network"},
 		{"another name", standin(), locked(manifest(t, `"name": "standin"`, `"name": "other"`), wasm()), port.ErrManifest, "plugin.json names other 1.0.0, and the lock installs it as standin 1.0.0"},
 		{"another version", standin(), locked(manifest(t, `"version": "1.0.0"`, `"version": "1.0.1"`), wasm()), port.ErrManifest, "names standin 1.0.1"},
@@ -334,7 +334,7 @@ func TestReadManifestJudgesAManifestReadOutsideABundle(t *testing.T) {
 		says string
 	}{
 		"over the bound":    {append(manifest(t), strings.Repeat(" ", pluginbundle.MaxManifest)...), "a manifest may hold"},
-		"an older contract": {manifest(t, `"contract": 3`, `"contract": 2`), "contract"},
+		"an older contract": {manifest(t, `"contract": 4`, `"contract": 2`), "contract"},
 		"a key it lacks":    {manifest(t, `"needs": []`, `"needs": [], "extra": 1`), "extra"},
 		"no JSON":           {[]byte("contract: 3\n"), "plugin.json"},
 	} {

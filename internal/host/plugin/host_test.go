@@ -27,7 +27,7 @@ func standinRef() model.PluginRef { return model.PluginRef{Name: "standin", Vers
 func manifestOf(t *testing.T, module []byte, replace ...string) []byte {
 	t.Helper()
 	m := `{
-  "contract": 3,
+  "contract": 4,
   "needs": [],
   "kind": "tool",
   "name": "standin",
@@ -221,7 +221,7 @@ func TestOpenRefusesBeforeAnyCodeRuns(t *testing.T) {
 		{name: "planted: the clean bundle", module: good},
 		{name: "the module changed after its lock", module: good, plant: func(r *rig) error { return r.bundles.Change(root, standinRef(), good[:len(good)-1]) }, want: port.ErrDigest},
 		{name: "the module is not the manifest's wasm", module: good, named: []byte("another module"), want: port.ErrDigest},
-		{name: "another contract", module: good, replace: []string{`"contract": 3`, `"contract": 1`}, want: port.ErrContract},
+		{name: "another contract", module: good, replace: []string{`"contract": 4`, `"contract": 1`}, want: port.ErrContract},
 		{name: "an unknown key", module: good, replace: []string{`"warning": false`, `"warning": false, "later": true`}, want: port.ErrManifest},
 		{name: "a feature the engine lacks", module: good, replace: []string{`"needs": []`, `"needs": ["streams"]`}, want: port.ErrFeature},
 		{name: "the engine's judgement refuses it", module: good, plant: func(r *rig) error { r.judge = errors.New("planted"); return nil }, want: port.ErrManifest},
@@ -487,7 +487,7 @@ func TestTheHostsSixErrorsFailClosed(t *testing.T) {
 	})
 	t.Run("the contract, and a feature", func(t *testing.T) {
 		t.Parallel()
-		r := newRig(t, manifestOf(t, echo().bytes(), `"contract": 3`, `"contract": 1`), echo().bytes())
+		r := newRig(t, manifestOf(t, echo().bytes(), `"contract": 4`, `"contract": 1`), echo().bytes())
 		if _, err := r.open(t); !errors.Is(err, port.ErrContract) {
 			t.Errorf("another contract = %v", err)
 		}
