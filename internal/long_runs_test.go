@@ -3,16 +3,12 @@ package internal
 import (
 	"encoding/json"
 	"maps"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/birdtable/go-files/filestest"
 )
 
 const longRunsFile = ".github/workflows/long-runs.yml"
@@ -679,28 +675,25 @@ func TestTheNightTriesTheCommitInEmptyProjects(t *testing.T) {
 }
 
 // TestTheTryRefusesAMachineThatIsNotAHostedRunner runs gate/ci-try-empty.sh with neither word of a hosted runner, and with
-// each alone: it ends red and git is never called. No case gives both, and the PATH holds a git that fails and no other
-// program, so no case reaches a clone or an approval. Risk: the try approves plugins on a person's machine.
+// each alone: it ends red and says the refusal and nothing else. No case gives both, and the PATH is an empty folder, so a
+// call of git or of any other program would add a line, and no case reaches a clone or an approval. Risk: the try approves
+// plugins on a person's machine.
 func TestTheTryRefusesAMachineThatIsNotAHostedRunner(t *testing.T) {
 	t.Parallel()
+	const refusal = "gate/ci-try-empty.sh approves plugins, so it runs on a GitHub-hosted runner of GitHub Actions alone\n"
 	for name, words := range map[string][]string{
 		"neither word":         nil,
 		"GitHub Actions alone": {"GITHUB_ACTIONS=true"},
 		"hosted alone":         {"RUNNER_ENVIRONMENT=github-hosted"},
 		"a self-hosted runner": {"GITHUB_ACTIONS=true", "RUNNER_ENVIRONMENT=self-hosted"},
 	} {
-		bin := t.TempDir()
-		called := filepath.Join(bin, "called")
-		filestest.WriteProgram(t, filepath.Join(bin, "git"), []byte("#!/bin/sh\n: >'"+filepath.ToSlash(called)+"'\nexit 1\n"))
+		empty := t.TempDir()
 		cmd := exec.CommandContext(t.Context(), "sh", "gate/ci-try-empty.sh")
 		cmd.Dir = ".."
-		cmd.Env = append([]string{"PATH=" + bin, "RUNNER_TEMP=" + bin}, words...)
+		cmd.Env = append([]string{"PATH=" + empty, "RUNNER_TEMP=" + empty}, words...)
 		out, err := cmd.CombinedOutput()
-		if err == nil || !strings.Contains(string(out), "runs on a GitHub-hosted runner of GitHub Actions alone") {
-			t.Errorf("%s: %v\n%s\nwant the refusal", name, err, out)
-		}
-		if _, err := os.Stat(called); !os.IsNotExist(err) {
-			t.Errorf("%s: git was called", name)
+		if err == nil || string(out) != refusal {
+			t.Errorf("%s: %v\n%s\nwant the refusal alone", name, err, out)
 		}
 	}
 }
