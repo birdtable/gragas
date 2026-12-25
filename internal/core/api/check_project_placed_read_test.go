@@ -66,6 +66,7 @@ func readsPlaced(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 // boundStandin gives the release's rulebook one rule that standin holds, so
 // check has a binding to read the placed file's entries for.
 func boundStandin(t *testing.T) func(string) string {
+	t.Helper()
 	return func(book string) string {
 		t.Helper()
 		const rules = `"rules": [`

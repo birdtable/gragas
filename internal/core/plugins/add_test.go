@@ -167,7 +167,10 @@ func TestPlanAddRefusesABundleTheJudgeRefusesAndALockItCannotWrite(t *testing.T)
 // ignores the folder). Planted: the folder check gone (each row is nothing).
 func TestPlanAddOfALockedRefIsNothingOnlyWhereTheFolderHoldsTheBundle(t *testing.T) {
 	t.Parallel()
-	first, _ := plugins.PlanAdd(addInput())
+	first, err := plugins.PlanAdd(addInput())
+	if err != nil {
+		t.Fatal(err)
+	}
 	locked := first.Targets[len(first.Targets)-1].Data
 	var all []string
 	for _, f := range addFiles() {
