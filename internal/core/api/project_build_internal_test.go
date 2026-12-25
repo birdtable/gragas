@@ -174,6 +174,15 @@ func TestCheckIsNotGreenWhereTheBuildLeavesOutAChangedPlacedFile(t *testing.T) {
 	if said := fmt.Sprint(c.out.NotChecked); !strings.Contains(said, "other.json") {
 		t.Errorf("check says %s, want the tool named as not checked", said)
 	}
+	// The row ends no run by itself; the changed file's finding, from its
+	// digest in the lock, is what ends this one.
+	row := model.ProjectCheck{NotChecked: c.out.NotChecked, Findings: c.out.Findings}
+	at := presetsDir + "/standin/other.json"
+	held := row
+	held.Findings = append(held.Findings, heldInstalled(c.tree, root, "", []model.LockFile{{Path: at, Digest: "sha256:0"}}, theLock)...)
+	if row.Word() != model.Done || held.Word() != model.Findings {
+		t.Errorf("the run ends %q with the row and %q with the lock's digests, want %q and %q", row.Word(), held.Word(), model.Done, model.Findings)
+	}
 }
 
 // installed is a Plugins with pl installed.
