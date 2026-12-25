@@ -158,7 +158,7 @@ func presetWorldFiles(t *testing.T, rules string, more map[string]string) (*port
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"
 	p.Facts.Extends = true
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	return w, root
 }

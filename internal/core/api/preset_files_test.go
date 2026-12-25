@@ -11,21 +11,19 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// TestEveryDeclaredPresetFileIsWrittenAndAShortAnswerWritesNothing: a plugin
-// that declares a second file has both written, and an answer short of one
-// writes neither.
+// TestEveryFileABuildAnswersIsWritten: a tool of several files has each one
+// the build answers written.
 // Risk: a config that extends a file that was never written.
-func TestEveryDeclaredPresetFileIsWrittenAndAShortAnswerWritesNothing(t *testing.T) {
+func TestEveryFileABuildAnswersIsWritten(t *testing.T) {
 	t.Parallel()
-	run := func(t *testing.T, answered []plugin.PresetFile) (map[string]bool, error) {
+	run := func(t *testing.T, answered []plugin.BuiltFile) (map[string]bool, error) {
 		t.Helper()
 		w, root := presetBook(t, twoRulesOneKey("error"), nil)
 		p := porttest.NewStandinPlugin()
 		p.Facts.Tool = "lint-a"
-		p.Facts.Needs = []string{plugin.FeaturePresetFiles}
-		p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true, More: []plugin.PresetExtra{{Path: "more/library.conf"}}}
-		p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-			return plugin.PresetResponse{Files: answered}, nil
+		p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf", "more/library.conf"}, Mark: true}
+		p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{Files: answered}, nil
 		}
 		w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 		c, _, err := coreapi.Preset(context.Background(), w.Ports(), changeAsk(root, "gragas preset"))
@@ -40,14 +38,10 @@ func TestEveryDeclaredPresetFileIsWrittenAndAShortAnswerWritesNothing(t *testing
 		}
 		return written, err
 	}
-	both := []plugin.PresetFile{{Path: "more/library.conf", Text: "y\n"}, {Path: "standin.conf", Text: "x\n"}}
+	both := []plugin.BuiltFile{{Path: "more/library.conf", Text: "y\n", Role: plugin.RoleBuilt}, {Path: "standin.conf", Text: "x\n", Role: plugin.RoleBuilt}}
 	got, err := run(t, both)
 	if err != nil || len(got) != 2 {
 		t.Errorf("a whole answer: written %v, err %v; want both files", got, err)
-	}
-	got, err = run(t, both[1:])
-	if err == nil || len(got) != 0 {
-		t.Errorf("a short answer: written %v, err %v; want a refusal and no file", got, err)
 	}
 }
 
@@ -56,10 +50,9 @@ func TestEveryDeclaredPresetFileIsWrittenAndAShortAnswerWritesNothing(t *testing
 func severalPresetFiles(w *porttest.World, root model.Root) {
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"
-	p.Facts.Needs = []string{plugin.FeaturePresetFiles}
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true, More: []plugin.PresetExtra{{Path: "more/library.conf"}}}
-	p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "x\n"}, {Path: "more/library.conf", Text: "y\n"}}}, nil
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf", "more/library.conf"}, Mark: true}
+	p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+		return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: "x\n", Role: plugin.RoleBuilt}, {Path: "more/library.conf", Text: "y\n", Role: plugin.RoleBuilt}}}, nil
 	}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 }
@@ -80,9 +73,9 @@ func TestExplainNamesEveryFileOfAToolOfSeveralAndNeverTheFirstAlone(t *testing.T
 	}
 }
 
-// TestAReleaseListsATooLsPresetFilesAsTheManifestDeclaresThem: the order is the
-// manifest's, not the paths'.
-func TestAReleaseListsAToolsPresetFilesAsTheManifestDeclaresThem(t *testing.T) {
+// TestAReleaseListsAToolsSeveralPresetFiles: each one the
+// build answered, whatever the order.
+func TestAReleaseListsAToolsSeveralPresetFiles(t *testing.T) {
 	t.Parallel()
 	w, root := presetBook(t, presetRulesActive(), nil)
 	severalPresetFiles(w, root)
@@ -97,7 +90,8 @@ func TestAReleaseListsAToolsPresetFilesAsTheManifestDeclaresThem(t *testing.T) {
 	for _, x := range b.Presets {
 		got = append(got, x.Path)
 	}
-	if want := []string{"presets/lint-a/standin.conf", "presets/lint-a/more/library.conf"}; !slices.Equal(got, want) {
+	slices.Sort(got)
+	if want := []string{"presets/lint-a/more/library.conf", "presets/lint-a/standin.conf"}; !slices.Equal(got, want) {
 		t.Errorf("the bundle lists %q, want %q", got, want)
 	}
 }

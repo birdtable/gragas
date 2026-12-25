@@ -22,14 +22,14 @@ import (
 const pluginWasm = "\x00asm\x01\x00\x00\x00"
 
 const (
-	entriesRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"entries"}`
+	entriesRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":4,"features":[],"op":"entries"}`
 	// runPlan is a plan for run of round 0, whose answer is one run step of
 	// the granted program lint-a: a step plugin test never runs.
-	runPlan    = `{"body":{"config":[],"fixtures":[],"for":"run","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"plan"}`
+	runPlan    = `{"body":{"config":[],"fixtures":[],"for":"run","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":4,"features":[],"op":"plan"}`
 	runStep    = `{"ok":{"final":true,"steps":[{"argv":["--list"],"kind":"run","program":"lint-a"}]}}`
-	configPlan = `{"body":{"config":[{"data":{"text":"extends ../b\n"},"path":"c.conf"}],"fixtures":[],"for":"config","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"plan"}`
-	// mergeRequest is a merge of a preset and a project file.
-	mergeRequest = `{"body":{"preset":[{"data":{"text":"{}"},"path":"a.json"}],"project":[{"data":{"text":"{}"},"path":"a.json"}],"tool_version":"10.13.0"},"contract":3,"features":[],"op":"merge"}`
+	configPlan = `{"body":{"config":[{"data":{"text":"extends ../b\n"},"path":"c.conf"}],"fixtures":[],"for":"config","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":4,"features":[],"op":"plan"}`
+	// buildRequest is a build of one package, its built files marked.
+	buildRequest = `{"body":{"changed":[],"inputs":[],"left_out":[],"level":[],"mark":"gragas","own":[],"packages":[{"entries":[],"folder":"","tags":[]}],"places":{},"shown":[],"tool_version":"10.13.0","version_from":"installed"},"contract":4,"features":[],"op":"build"}`
 	entryB       = `{"key":"b","on":true,"options":null,"severity":"error","value":1}`
 	entryA       = `{"key":"a","on":true,"options":null,"severity":"error","value":1}`
 )
@@ -38,7 +38,7 @@ const (
 // check this command runs, with the module pluginModule scripts.
 func pluginBundle() map[string]string {
 	return map[string]string{
-		"plugin.json": `{"contract": 3, "needs": [], "kind": "tool", "name": "lint-a", "version": "2.0.0", "tool": "lint-a", "tool_versions": ">=10.13.0 <11.0.0", "targets": ["source"], "provides": ["entries", "plan"], "delivery": "none", "extends": false, "warning": false,
+		"plugin.json": `{"contract": 4, "needs": [], "kind": "tool", "name": "lint-a", "version": "2.0.0", "tool": "lint-a", "tool_versions": ">=10.13.0 <11.0.0", "targets": ["source"], "provides": ["entries", "plan"], "delivery": "none", "extends": false, "warning": false,
 		"programs": [{"id": "lint-a", "path": "bin/lint-a", "version_argv": ["--version"], "versions": ">=10.13.0 <11.0.0"}],
 		"wasm": "` + digest.Prefixed([]byte(pluginWasm)) + `"}` + "\n",
 		"plugin.wasm":                            pluginWasm,
@@ -239,10 +239,10 @@ func TestPluginTestNamesTheCheckThatFails(t *testing.T) {
 		{name: "entries out of order", change: func(f map[string]string) {
 			f["testdata/cases/1-entries/response.json"] = `{"ok":{"entries":[` + entryB + `,` + entryA + `]}}`
 		}, want: []int{9}, said: "out of order"},
-		{name: "merge files out of order", change: func(f map[string]string) {
-			f["testdata/cases/4-merge/request.json"] = mergeRequest
-			f["testdata/cases/4-merge/response.json"] = `{"ok":{"merged":true,"files":[{"path":"b.json","text":"{}"},{"path":"a.json","text":"{}"}],"notes":[]}}`
-		}, want: []int{9}, said: "out of order"},
+		{name: "a build that answers one path twice", change: func(f map[string]string) {
+			f["testdata/cases/4-build/request.json"] = buildRequest
+			f["testdata/cases/4-build/response.json"] = builtTwice("a.conf", "A.conf")
+		}, want: []int{9}, said: "repeats the path"},
 		{name: "an answer that is not the saved one", answer: answers("1-entries", func(rawCall, []byte) ([]byte, error) {
 			return []byte(`{"ok":{"entries":[` + entryA + `]}}`), nil
 		}), want: []int{10}, said: "is not response.json"},
@@ -288,17 +288,47 @@ func TestPluginTestNamesTheCheckThatFails(t *testing.T) {
 	}
 }
 
-// TestAMergeCaseThatIsWellFormedPassesC9: the twin of the merge row above, so
-// C9 is never held by refusing every merge: files in order pass it.
-func TestAMergeCaseThatIsWellFormedPassesC9(t *testing.T) {
+// TestABuildCaseThatIsWellFormedPassesC9: the twin of the build row above, so
+// C9 is never held by refusing every build: two paths pass it.
+func TestABuildCaseThatIsWellFormedPassesC9(t *testing.T) {
 	t.Parallel()
 	f := pluginBundle()
-	f["testdata/cases/4-merge/request.json"] = mergeRequest
-	f["testdata/cases/4-merge/response.json"] = `{"ok":{"merged":true,"files":[{"path":"a.json","text":"{}"},{"path":"b.json","text":"{}"}],"notes":[]}}`
+	f["testdata/cases/4-build/request.json"] = buildRequest
+	f["testdata/cases/4-build/response.json"] = builtTwice("a.conf", "b.conf")
 	got, _ := pluginRun(t, f, pluginModule(t, f, nil))
 	for _, c := range got.Checks {
 		if c.N == 9 && c.Status != model.CheckPassed {
-			t.Errorf("C9 with a merge case in order: %s %v, want passed", c.Status, c.What)
+			t.Errorf("C9 with a build case in order: %s %v, want passed", c.Status, c.What)
+		}
+	}
+}
+
+// builtTwice is a build answer of two built files.
+func builtTwice(one, two string) string {
+	file := func(p string) string {
+		return `{"folder":"","path":"` + p + `","role":"built","text":"gragas\n"}`
+	}
+	return `{"ok":{"files":[` + file(one) + `,` + file(two) + `],"requires":[],"lines":[],"not_done":[]}}`
+}
+
+// TestSavedCasesOfTheOtherOperationsAreReadAsTheirOwn: a case of compare,
+// report or comments passes the checks that read its bodies.
+func TestSavedCasesOfTheOtherOperationsAreReadAsTheirOwn(t *testing.T) {
+	t.Parallel()
+	f := pluginBundle()
+	for name, c := range map[string][2]string{
+		"4-compare":  {`{"built":[],"own":[],"packages":[],"results":[],"tool_version":"10.13.0"}`, `{"lines":[],"missing":[],"unread":[]}`},
+		"5-report":   {`{"packages":[],"report":{"data":{"text":""},"path":"out.txt"},"root":"/r","tool_version":"10.13.0"}`, `{"counts":[],"unknown":[]}`},
+		"6-comments": {`{"files":[],"tool_version":"10.13.0"}`, `{"comments":[]}`},
+	} {
+		_, op, _ := strings.Cut(name, "-")
+		f["testdata/cases/"+name+"/request.json"] = `{"body":` + c[0] + `,"contract":4,"features":[],"op":"` + op + `"}`
+		f["testdata/cases/"+name+"/response.json"] = `{"ok":` + c[1] + `}`
+	}
+	got, _ := pluginRun(t, f, pluginModule(t, f, nil))
+	for _, c := range got.Checks {
+		if (c.N == 6 || c.N == 8 || c.N == 9) && c.Status != model.CheckPassed {
+			t.Errorf("C%d with a case of each: %s %v, want passed", c.N, c.Status, c.What)
 		}
 	}
 }

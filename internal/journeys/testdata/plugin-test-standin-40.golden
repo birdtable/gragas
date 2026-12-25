@@ -60,15 +60,16 @@ C19    passed  findings has a planted
 C20    passed  plan has a one-round case
                and a refused case with a
                path
-C21    passed  preset has a golden, the
+C21    passed  build has a golden, the
                mark on its first line
                and a refused option
 C22    passed  rank has a pair each for
                tighter, weaker and same,
                and a swap swaps the
                answer
-C23    passed  a preset, recorded, reads
-               back as the same entries
+C23    passed  a build's files,
+               recorded, read back as
+               the same entries
 C25    passed  the manifest is one the
                opener takes
 

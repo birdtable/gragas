@@ -60,25 +60,43 @@ func (p inProcess) Rank(_ context.Context, in plugin.RankRequest) (plugin.RankRe
 	return r, err
 }
 
-func (p inProcess) Preset(_ context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error) {
+func (p inProcess) Build(_ context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error) {
 	b, err := wire.Canonical(in.ToCanon())
 	if err != nil {
-		return plugin.PresetResponse{}, err
+		return plugin.BuildResponse{}, err
 	}
 	mark := ""
 	if in.Mark != nil {
 		mark = *in.Mark
 	}
-	r, err := p.codec.DecodePreset(Answer(string(plugin.OpPreset), b), mark)
+	r, err := p.codec.DecodeBuild(Answer(string(plugin.OpBuild), b), mark)
 	return r, err
 }
 
-func (p inProcess) Merge(_ context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error) {
+func (p inProcess) Compare(_ context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error) {
 	b, err := wire.Canonical(in.ToCanon())
 	if err != nil {
-		return plugin.MergeResponse{}, err
+		return plugin.CompareResponse{}, err
 	}
-	r, err := p.codec.DecodeMerge(Answer(string(plugin.OpMerge), b))
+	r, err := p.codec.DecodeCompare(Answer(string(plugin.OpCompare), b))
+	return r, err
+}
+
+func (p inProcess) Report(_ context.Context, in plugin.ReportRequest) (plugin.ReportResponse, error) {
+	b, err := wire.Canonical(in.ToCanon())
+	if err != nil {
+		return plugin.ReportResponse{}, err
+	}
+	r, err := p.codec.DecodeReport(Answer(string(plugin.OpReport), b))
+	return r, err
+}
+
+func (p inProcess) Comments(_ context.Context, in plugin.CommentsRequest) (plugin.CommentsResponse, error) {
+	b, err := wire.Canonical(in.ToCanon())
+	if err != nil {
+		return plugin.CommentsResponse{}, err
+	}
+	r, err := p.codec.DecodeComments(Answer(string(plugin.OpComments), b))
 	return r, err
 }
 

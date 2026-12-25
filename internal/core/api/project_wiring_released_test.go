@@ -80,7 +80,7 @@ func TestInitsLinesAskNoPluginOfThisHost(t *testing.T) {
 // error asks for a yes. Planted failure: the tool's installed plugin opened.
 func TestAPluginNotApprovedEndsNothingOfInitsLines(t *testing.T) {
 	t.Parallel()
-	w, root, f := projectInitWorldOf(t, placingRelease(t), "")
+	w, root, f := placingWorld(t, placingRelease(t))
 	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
 	servedBy(w, root, "standin", "1.0.0", "standin").OpenErr = port.ErrNotApproved
 	ask := f.Releasing(t.Context(), w.Ports(), root, coreapi.ProjectWiringAsk{Root: root, Tools: []string{"standin"}, Line: markedLine})

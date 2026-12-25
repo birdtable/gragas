@@ -1,0 +1,1534 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "contract/plugin/v4/wire.schema.json",
+ "$defs": {
+  "key": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 512
+  },
+  "path": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 4096
+  },
+  "version": {
+   "type": "string",
+   "maxLength": 256,
+   "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+  },
+  "target": {
+   "enum": [
+    "source",
+    "config",
+    "migration",
+    "container",
+    "workflow",
+    "iac",
+    "api-spec",
+    "prose",
+    "commit",
+    "telemetry-registry",
+    "dependency",
+    "package"
+   ]
+  },
+  "severity": {
+   "enum": [
+    "error",
+    "warning",
+    "info"
+   ]
+  },
+  "level": {
+   "enum": [
+    "isolated",
+    "sandboxed"
+   ]
+  },
+  "value": {},
+  "bytes": {
+   "type": "object",
+   "additionalProperties": false,
+   "oneOf": [
+    {
+     "required": [
+      "text"
+     ]
+    },
+    {
+     "required": [
+      "base64"
+     ]
+    }
+   ],
+   "properties": {
+    "text": {
+     "type": "string"
+    },
+    "base64": {
+     "type": "string"
+    }
+   }
+  },
+  "file": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "path",
+    "data"
+   ],
+   "properties": {
+    "path": {
+     "$ref": "#/$defs/path"
+    },
+    "data": {
+     "$ref": "#/$defs/bytes"
+    }
+   }
+  },
+  "config": {
+   "type": "object",
+   "required": [
+    "path"
+   ],
+   "properties": {
+    "path": {
+     "$ref": "#/$defs/path"
+    },
+    "data": {
+     "$ref": "#/$defs/bytes"
+    }
+   }
+  },
+  "run": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "program",
+    "argv"
+   ],
+   "properties": {
+    "kind": {
+     "const": "run"
+    },
+    "program": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "argv": {
+     "type": "array",
+     "maxItems": 256,
+     "items": {
+      "type": "string",
+      "maxLength": 4096
+     }
+    },
+    "stdin": {
+     "$ref": "#/$defs/bytes"
+    },
+    "place": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "$ref": "#/$defs/file"
+     }
+    },
+    "collect": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "$ref": "#/$defs/path"
+     }
+    },
+    "level": {
+     "$ref": "#/$defs/level"
+    }
+   }
+  },
+  "read": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "kind",
+    "glob"
+   ],
+   "properties": {
+    "kind": {
+     "const": "read"
+    },
+    "glob": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024
+    },
+    "names": {
+     "type": "boolean",
+     "description": "with the feature read-names: ask for the names of the tracked files the glob matches, and no content. The engine places each as an empty file at its path and the result lists the paths; links and special files are left out, and no path is past the project's root"
+    }
+   }
+  },
+  "result": {
+   "type": "object",
+   "required": [
+    "round",
+    "step",
+    "kind",
+    "files"
+   ],
+   "properties": {
+    "round": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 2
+    },
+    "step": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 15
+    },
+    "kind": {
+     "enum": [
+      "run",
+      "read"
+     ]
+    },
+    "exit": {
+     "type": "integer"
+    },
+    "stdout": {
+     "$ref": "#/$defs/bytes"
+    },
+    "stderr": {
+     "$ref": "#/$defs/bytes"
+    },
+    "cut": {
+     "type": "boolean"
+    },
+    "files": {
+     "type": "array",
+     "maxItems": 256,
+     "items": {
+      "$ref": "#/$defs/file"
+     }
+    },
+    "paths": {
+     "type": "array",
+     "maxItems": 10000,
+     "description": "of a read with names: the tracked files the glob matches, each now an empty file at its path",
+     "items": {
+      "$ref": "#/$defs/path"
+     }
+    },
+    "left_out": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "paths",
+      "folders"
+     ],
+     "description": "of a read with names that matched more than paths holds: how many it left out, in how many folders",
+     "properties": {
+      "paths": {
+       "type": "integer",
+       "minimum": 1
+      },
+      "folders": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    }
+   },
+   "if": {
+    "properties": {
+     "kind": {
+      "const": "run"
+     }
+    }
+   },
+   "then": {
+    "required": [
+     "exit",
+     "stdout",
+     "stderr",
+     "cut"
+    ]
+   }
+  },
+  "gathered": {
+   "type": "object",
+   "required": [
+    "tool_version",
+    "config",
+    "have"
+   ],
+   "properties": {
+    "tool_version": {
+     "$ref": "#/$defs/version"
+    },
+    "scratch": {
+     "type": "string",
+     "maxLength": 4096
+    },
+    "config": {
+     "type": "array",
+     "maxItems": 64,
+     "items": {
+      "$ref": "#/$defs/config"
+     }
+    },
+    "config_path": {
+     "$ref": "#/$defs/path",
+     "description": "one of config[].path, the file the tool is told to load; the order of config means nothing. Absent: the plugin picks none. A value that is none of config[].path is refused"
+    },
+    "have": {
+     "type": "array",
+     "maxItems": 48,
+     "items": {
+      "$ref": "#/$defs/result"
+     }
+    }
+   }
+  },
+  "plan.request": {
+   "allOf": [
+    {
+     "$ref": "#/$defs/gathered"
+    }
+   ],
+   "required": [
+    "for",
+    "target",
+    "round"
+   ],
+   "properties": {
+    "for": {
+     "enum": [
+      "config",
+      "run"
+     ]
+    },
+    "target": {
+     "$ref": "#/$defs/target"
+    },
+    "round": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 2
+    },
+    "fixtures": {
+     "type": "array",
+     "maxItems": 1024,
+     "items": {
+      "$ref": "#/$defs/path"
+     }
+    }
+   }
+  },
+  "plan.response": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "steps",
+    "final"
+   ],
+   "properties": {
+    "steps": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "oneOf": [
+       {
+        "$ref": "#/$defs/run"
+       },
+       {
+        "$ref": "#/$defs/read"
+       }
+      ]
+     }
+    },
+    "independent": {
+      "type": "boolean",
+      "description": "true: the run steps of this round don't depend on each other and don't look at each other's files, so they may run side by side; no two of them then place one path and none collects files. Left out: one after another."
+    },
+    "final": {
+     "type": "boolean"
+    }
+   }
+  },
+  "entries.request": {
+   "allOf": [
+    {
+     "$ref": "#/$defs/gathered"
+    }
+   ],
+   "required": [
+    "target"
+   ],
+   "properties": {
+    "target": {
+     "$ref": "#/$defs/target"
+    }
+   }
+  },
+  "entries.response": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "entries"
+   ],
+   "properties": {
+    "entries": {
+     "type": "array",
+     "maxItems": 100000,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "key",
+       "on"
+      ],
+      "properties": {
+       "key": {
+        "$ref": "#/$defs/key"
+       },
+       "on": {
+        "type": "boolean"
+       },
+       "severity": {
+        "$ref": "#/$defs/severity"
+       },
+       "value": {
+        "$ref": "#/$defs/value"
+       },
+       "options": {
+        "$ref": "#/$defs/value"
+       },
+       "except": {
+        "type": "array",
+        "maxItems": 1024,
+        "description": "where the entry does not hold as the members above say. With the feature entry-except; a plugin without it does not send it, and a plugin with it sends it in every entry, [] where there is none. Each exception is judged by itself, and any that weakens counts, so their order hides nothing. A severity, value or options an exception leaves out is the entry's own; a plugin sends each that differs. A plugin that has more than 1024 exceptions, or globs in one, sends one partial in their place, never a cut list; after a result with left_out, its exceptions on the entry are partial. No glob starts with !. A path the tool does not look at at all is on: false. An exception says its files by files or by outside, exactly one of the two, and on. A setting the plugin cannot put in globs for certain, or one that spares only some findings of the rule, is sent with partial: true and at, and may then say neither: it is counted as not judged, never as held",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "properties": {
+          "files": {
+           "type": "array",
+           "minItems": 1,
+           "maxItems": 1024,
+           "uniqueItems": true,
+           "description": "the exception holds for these: path globs from the config's folder",
+           "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+           }
+          },
+          "outside": {
+           "type": "array",
+           "minItems": 1,
+           "maxItems": 1024,
+           "uniqueItems": true,
+           "description": "the exception holds for every path but these: path globs from the config's folder",
+           "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+           }
+          },
+          "on": {
+           "type": "boolean"
+          },
+          "severity": {
+           "$ref": "#/$defs/severity"
+          },
+          "value": {
+           "$ref": "#/$defs/value"
+          },
+          "options": {
+           "$ref": "#/$defs/value"
+          },
+          "partial": {
+           "type": "boolean"
+          },
+          "at": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 1024,
+           "description": "the setting's own place in the config, as a person would look for it; with partial"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "findings.request": {
+   "allOf": [
+    {
+     "$ref": "#/$defs/gathered"
+    }
+   ],
+   "required": [
+    "fixtures"
+   ],
+   "properties": {
+    "fixtures": {
+     "type": "array",
+     "maxItems": 1024,
+     "items": {
+      "$ref": "#/$defs/path"
+     }
+    }
+   }
+  },
+  "findings.response": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "ran",
+    "findings"
+   ],
+   "properties": {
+    "ran": {
+     "type": "boolean"
+    },
+    "read": {
+     "type": "array",
+     "maxItems": 1024,
+     "uniqueItems": true,
+     "description": "the fixtures the tool read, each spelled as in the request's fixtures; a path that was not asked is refused. With the feature files-read: every answer with ran true holds it, an empty list saying that the tool read none, and an answer with ran false does not. A plugin without the feature does not send it. A proof counts a side of a plugin with the feature only where it holds every fixture of the side. It holds each fixture the tool took in, judged or not. A supporting file the tool needs and does not judge (a go.mod beside a .go file) is named only from a closed list of file names in the plugin, those its tool reads by name, and only when the run ended well; any other file the plugin cannot show as read is not named, so an example with an ending the tool does not know never counts as clean",
+     "items": {
+      "$ref": "#/$defs/path"
+     }
+    },
+    "why": {
+     "type": "string",
+     "maxLength": 2048
+    },
+    "findings": {
+     "type": "array",
+     "maxItems": 100000,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "key",
+       "message"
+      ],
+      "properties": {
+       "key": {
+        "$ref": "#/$defs/key"
+       },
+       "message": {
+        "type": "string",
+        "maxLength": 8192
+       },
+       "path": {
+        "$ref": "#/$defs/path"
+       },
+       "line": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4294967295
+       },
+       "column": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4294967295
+       },
+       "severity": {
+        "$ref": "#/$defs/severity"
+       },
+       "url": {
+        "type": "string",
+        "maxLength": 2048
+       }
+      }
+     }
+    }
+   }
+  },
+  "rank.request": {
+   "type": "object",
+   "required": [
+    "tool_version",
+    "pairs"
+   ],
+   "properties": {
+    "tool_version": {
+     "$ref": "#/$defs/version"
+    },
+    "pairs": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 10000,
+     "items": {
+      "type": "object",
+      "required": [
+       "key",
+       "aspect",
+       "preset",
+       "found"
+      ],
+      "properties": {
+       "key": {
+        "$ref": "#/$defs/key"
+       },
+       "aspect": {
+        "enum": [
+         "value",
+         "options"
+        ]
+       },
+       "preset": {
+        "$ref": "#/$defs/value"
+       },
+       "found": {
+        "$ref": "#/$defs/value"
+       }
+      }
+     }
+    }
+   }
+  },
+  "rank.response": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "words"
+   ],
+   "properties": {
+    "words": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "enum": [
+       "tighter",
+       "weaker",
+       "same",
+       "unknown"
+      ]
+     }
+    }
+   }
+  },
+  "error": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "code",
+    "message"
+   ],
+   "properties": {
+    "code": {
+     "enum": [
+      "unsupported",
+      "unreadable",
+      "refused",
+      "bug"
+     ]
+    },
+    "message": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 2048
+    },
+    "path": {
+     "type": "string",
+     "maxLength": 1024
+    },
+    "refusals": {
+     "type": "array",
+     "description": "every refusal of a build, the first one met first, then the rest sorted by path, then message, as text (/packages/0/entries/10 before /packages/0/entries/2); only with code refused, of the build op, to an engine that has the feature refusal-list. message and path are those of the first item. Past 100 the last message says how many are not listed",
+     "maxItems": 100,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "path",
+       "message"
+      ],
+      "properties": {
+       "path": {
+        "type": "string",
+        "maxLength": 1024
+       },
+       "message": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 2048
+       }
+      }
+     }
+    }
+   }
+  },
+  "request": {
+   "type": "object",
+   "required": [
+    "contract",
+    "features",
+    "op",
+    "body"
+   ],
+   "properties": {
+    "contract": {
+     "const": 4
+    },
+    "features": {
+     "type": "array",
+     "maxItems": 4096,
+     "items": {
+      "type": "string"
+     }
+    },
+    "op": {
+     "enum": [
+      "plan",
+      "entries",
+      "findings",
+      "rank",
+            "build",
+      "compare",
+      "report",
+      "comments"
+     ]
+    },
+    "body": {
+     "type": "object"
+    }
+   }
+  },
+  "response": {
+   "type": "object",
+   "additionalProperties": false,
+   "oneOf": [
+    {
+     "required": [
+      "ok"
+     ]
+    },
+    {
+     "required": [
+      "error"
+     ]
+    }
+   ],
+   "properties": {
+    "ok": {
+     "type": "object"
+    },
+    "error": {
+     "$ref": "#/$defs/error"
+    }
+   }
+  },
+  "preset_entry": {
+   "type": "object",
+   "required": [
+    "key",
+    "target",
+    "trial",
+    "rules"
+   ],
+   "properties": {
+    "key": {
+     "$ref": "#/$defs/key"
+    },
+    "target": {
+     "$ref": "#/$defs/target"
+    },
+    "severity": {
+     "$ref": "#/$defs/severity"
+    },
+    "off": {
+     "type": "boolean",
+     "description": "the entry is switched off and has no severity; sent only to a plugin whose manifest needs off-entries"
+    },
+    "value": {
+     "$ref": "#/$defs/value"
+    },
+    "options": {
+     "$ref": "#/$defs/value"
+    },
+    "trial": {
+     "type": "boolean"
+    },
+    "rules": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 4096,
+     "items": {
+      "type": "string",
+      "maxLength": 128
+     }
+    }
+   }
+  },
+  "folders": {
+   "type": "array",
+   "maxItems": 10000,
+   "items": {
+    "type": "string",
+    "maxLength": 4096
+   },
+   "description": "folders from the repository's root; empty means everywhere"
+  },
+  "rule": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 128
+  },
+  "build_entry": {
+   "type": "object",
+   "required": [
+    "key",
+    "target",
+    "trial",
+    "rules",
+    "files",
+    "exempt"
+   ],
+   "properties": {
+    "key": {
+     "$ref": "#/$defs/key"
+    },
+    "target": {
+     "$ref": "#/$defs/target"
+    },
+    "severity": {
+     "$ref": "#/$defs/severity"
+    },
+    "off": {
+     "type": "boolean",
+     "description": "the entry is switched off and has no severity; sent only to a plugin whose manifest needs off-entries"
+    },
+    "value": {
+     "$ref": "#/$defs/value"
+    },
+    "options": {
+     "$ref": "#/$defs/value"
+    },
+    "trial": {
+     "type": "boolean"
+    },
+    "rules": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 4096,
+     "items": {
+      "type": "string",
+      "maxLength": 128
+     }
+    },
+    "files": {
+     "type": "array",
+     "maxItems": 4096,
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+     },
+     "description": "the globs, from the repository's root, of the files the entry's rules hold in"
+    },
+    "exempt": {
+     "type": "array",
+     "maxItems": 4096,
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096
+     },
+     "description": "the globs, from the repository's root, of the files left out of them"
+    }
+   }
+  },
+  "build_package": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "folder",
+    "tags",
+    "entries"
+   ],
+   "properties": {
+    "folder": {
+     "type": "string",
+     "maxLength": 4096,
+     "description": "from the repository's root; empty is the root"
+    },
+    "tags": {
+     "type": "array",
+     "maxItems": 1024,
+     "items": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+     },
+     "description": "the package's value of every dimension the rulebook declares"
+    },
+    "entries": {
+     "type": "array",
+     "maxItems": 100000,
+     "items": {
+      "$ref": "#/$defs/build_entry"
+     }
+    }
+   }
+  },
+  "rule_left_out": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "rule",
+    "folders",
+    "until"
+   ],
+   "properties": {
+    "rule": {
+     "$ref": "#/$defs/rule"
+    },
+    "folders": {
+     "$ref": "#/$defs/folders"
+    },
+    "until": {
+     "type": "string",
+     "maxLength": 10,
+     "description": "the day it ends, 2027-03-01; empty means none. gragas sends no line that has ended"
+    }
+   }
+  },
+  "rule_level": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "rule",
+    "level",
+    "folders"
+   ],
+   "properties": {
+    "rule": {
+     "$ref": "#/$defs/rule"
+    },
+    "level": {
+     "enum": [
+      "report",
+      "warn"
+     ]
+    },
+    "folders": {
+     "$ref": "#/$defs/folders"
+    }
+   }
+  },
+  "rule_change": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "rule",
+    "key",
+    "target",
+    "value",
+    "folders"
+   ],
+   "properties": {
+    "rule": {
+     "$ref": "#/$defs/rule"
+    },
+    "key": {
+     "$ref": "#/$defs/key"
+    },
+    "target": {
+     "$ref": "#/$defs/target"
+    },
+    "value": {
+     "$ref": "#/$defs/value"
+    },
+    "folders": {
+     "$ref": "#/$defs/folders"
+    }
+   }
+  },
+  "build.request": {
+   "type": "object",
+   "required": [
+    "tool_version",
+    "version_from",
+    "inputs",
+    "places",
+    "packages",
+    "own",
+    "left_out",
+    "level",
+    "changed",
+    "shown"
+   ],
+   "properties": {
+    "tool_version": {
+     "$ref": "#/$defs/version"
+    },
+    "version_from": {
+     "enum": [
+      "installed",
+      "manifest"
+     ],
+     "description": "installed: the version locate read; manifest: the lowest the plugin serves"
+    },
+    "mark": {
+     "type": "string",
+     "maxLength": 256
+    },
+    "inputs": {
+     "type": "array",
+     "maxItems": 16,
+     "items": {
+      "$ref": "#/$defs/file"
+     }
+    },
+    "places": {
+     "type": "object",
+     "description": "the names a project fills in once, each with what it filled in"
+    },
+    "packages": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "$ref": "#/$defs/build_package"
+     }
+    },
+    "own": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "$ref": "#/$defs/file"
+     },
+     "description": "the project's own linter files as they are now"
+    },
+    "left_out": {
+     "type": "array",
+     "maxItems": 100000,
+     "items": {
+      "$ref": "#/$defs/rule_left_out"
+     }
+    },
+    "level": {
+     "type": "array",
+     "maxItems": 100000,
+     "items": {
+      "$ref": "#/$defs/rule_level"
+     }
+    },
+    "changed": {
+     "type": "array",
+     "maxItems": 100000,
+     "items": {
+      "$ref": "#/$defs/rule_change"
+     }
+    },
+    "shown": {
+     "type": "array",
+     "maxItems": 100000,
+     "items": {
+      "$ref": "#/$defs/rule_change"
+     },
+     "description": "values that wait for a person: they stand in the shown files and in no built file"
+    },
+    "stands_at": {
+     "type": "string",
+     "maxLength": 4096,
+     "description": "where gragas will place a built file, for that file's relative paths; empty: where it is built"
+    }
+   }
+  },
+  "build.response": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "files",
+    "requires",
+    "lines",
+    "not_done"
+   ],
+   "properties": {
+    "files": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 10000,
+     "items": {
+      "$ref": "#/$defs/built_file"
+     }
+    },
+    "requires": {
+     "type": "array",
+     "maxItems": 1024,
+     "items": {
+      "$ref": "#/$defs/requirement"
+     }
+    },
+    "lines": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "$ref": "#/$defs/add_line"
+     }
+    },
+    "not_done": {
+     "type": "array",
+     "maxItems": 100000,
+     "items": {
+      "$ref": "#/$defs/not_done"
+     }
+    }
+   }
+  },
+  "built_file": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "path",
+    "text",
+    "role",
+    "folder"
+   ],
+   "properties": {
+    "path": {
+     "$ref": "#/$defs/path"
+    },
+    "text": {
+     "type": "string"
+    },
+    "role": {
+     "enum": [
+      "built",
+      "shown"
+     ],
+     "description": "shown is never loaded by the build"
+    },
+    "folder": {
+     "type": "string",
+     "maxLength": 4096
+    }
+   }
+  },
+  "requirement": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "name",
+    "rules"
+   ],
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 256
+    },
+    "rules": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 4096,
+     "items": {
+      "type": "string",
+      "maxLength": 128
+     }
+    }
+   }
+  },
+  "add_line": {
+   "type": "object",
+   "description": "what the project adds to a file of its own; data, never a command",
+   "additionalProperties": false,
+   "required": [
+    "folder",
+    "file",
+    "at",
+    "form",
+    "target"
+   ],
+   "properties": {
+    "folder": {
+     "type": "string",
+     "maxLength": 4096
+    },
+    "file": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 1024
+    },
+    "form": {
+     "enum": [
+      "string",
+      "list",
+      "module"
+     ]
+    },
+    "target": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 4096
+    }
+   }
+  },
+  "not_done": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "rule",
+    "what",
+    "folders",
+    "why"
+   ],
+   "properties": {
+    "rule": {
+     "$ref": "#/$defs/rule"
+    },
+    "what": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 64
+    },
+    "folders": {
+     "$ref": "#/$defs/folders"
+    },
+    "why": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024
+    }
+   }
+  },
+  "compare.request": {
+   "type": "object",
+   "required": [
+    "tool_version",
+    "packages",
+    "built",
+    "own",
+    "results"
+   ],
+   "properties": {
+    "tool_version": {
+     "$ref": "#/$defs/version"
+    },
+    "packages": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "$ref": "#/$defs/build_package"
+     }
+    },
+    "built": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "$ref": "#/$defs/file"
+     }
+    },
+    "own": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "$ref": "#/$defs/file"
+     }
+    },
+    "results": {
+     "type": "array",
+     "maxItems": 256,
+     "items": {
+      "$ref": "#/$defs/result"
+     }
+    }
+   }
+  },
+  "compare_line": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "file",
+    "line",
+    "end_line",
+    "rule",
+    "folders",
+    "verdict"
+   ],
+   "properties": {
+    "file": {
+     "$ref": "#/$defs/path"
+    },
+    "line": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100000000
+    },
+    "end_line": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100000000
+    },
+    "rule": {
+     "type": "string",
+     "maxLength": 128
+    },
+    "folders": {
+     "$ref": "#/$defs/folders"
+    },
+    "verdict": {
+     "description": "twice: the project's own files set the same thing more than once, and this line is without effect; the rulebook and the project both setting it is covered, stricter or weaker. The line in force keeps its own verdict, and so do both where the plugin can't tell which takes effect.",
+     "enum": [
+      "covered",
+      "stricter",
+      "weaker",
+      "extra",
+      "twice"
+     ]
+    },
+    "ours": {
+     "description": "what the entries say, with the level and the changed value the call gives, never what is read back from a built file, which may hold the project's own lines.",
+     "$ref": "#/$defs/value"
+    },
+    "theirs": {
+     "$ref": "#/$defs/value"
+    },
+    "looser": {
+     "description": "true: theirs, the project's value on this line, is the looser; false: ours is. Left out: the two are equal, which covered says, or with any other verdict the plugin can't tell.",
+     "type": "boolean"
+    }
+   }
+  },
+  "missing": {
+   "description": "a rule whose entry the built file does not give the linter: the value there is neither ours nor the project's, or the key is not there.",
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "rule",
+    "folders"
+   ],
+   "properties": {
+    "rule": {
+     "$ref": "#/$defs/rule"
+    },
+    "folders": {
+     "$ref": "#/$defs/folders"
+    }
+   }
+  },
+  "unread": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "file",
+    "why"
+   ],
+   "properties": {
+    "file": {
+     "$ref": "#/$defs/path"
+    },
+    "why": {
+     "type": "string",
+     "minLength": 1,
+     "maxLength": 1024
+    }
+   }
+  },
+  "compare.response": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "lines",
+    "missing",
+    "unread"
+   ],
+   "properties": {
+    "lines": {
+     "type": "array",
+     "maxItems": 100000,
+     "items": {
+      "$ref": "#/$defs/compare_line"
+     }
+    },
+    "missing": {
+     "type": "array",
+     "maxItems": 100000,
+     "items": {
+      "$ref": "#/$defs/missing"
+     }
+    },
+    "unread": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "$ref": "#/$defs/unread"
+     }
+    }
+   }
+  },
+  "report.request": {
+   "type": "object",
+   "required": [
+    "tool_version",
+    "report",
+    "root",
+    "packages"
+   ],
+   "properties": {
+    "tool_version": {
+     "$ref": "#/$defs/version"
+    },
+    "report": {
+     "$ref": "#/$defs/file"
+    },
+    "root": {
+     "type": "string",
+     "maxLength": 4096,
+     "description": "the project root's path, to shorten paths with; it comes back in no answer"
+    },
+    "packages": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "$ref": "#/$defs/build_package"
+     }
+    }
+   }
+  },
+  "rule_count": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "rule",
+    "path",
+    "count"
+   ],
+   "properties": {
+    "rule": {
+     "$ref": "#/$defs/rule"
+    },
+    "path": {
+     "$ref": "#/$defs/path"
+    },
+    "count": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 100000000
+    }
+   }
+  },
+  "report.response": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "counts",
+    "unknown"
+   ],
+   "properties": {
+    "counts": {
+     "type": "array",
+     "maxItems": 100000,
+     "items": {
+      "$ref": "#/$defs/rule_count"
+     }
+    },
+    "unknown": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "type": "string",
+      "maxLength": 512
+     }
+    }
+   }
+  },
+  "comments.request": {
+   "type": "object",
+   "required": [
+    "tool_version",
+    "files"
+   ],
+   "properties": {
+    "tool_version": {
+     "$ref": "#/$defs/version"
+    },
+    "files": {
+     "type": "array",
+     "maxItems": 10000,
+     "items": {
+      "$ref": "#/$defs/file"
+     }
+    }
+   }
+  },
+  "comment": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "path",
+    "line",
+    "end_line",
+    "keys",
+    "rules",
+    "text"
+   ],
+   "properties": {
+    "path": {
+     "$ref": "#/$defs/path"
+    },
+    "line": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100000000
+    },
+    "end_line": {
+     "type": "integer",
+     "minimum": 0,
+     "maximum": 100000000
+    },
+    "keys": {
+     "type": "array",
+     "maxItems": 1024,
+     "items": {
+      "$ref": "#/$defs/key"
+     },
+     "description": "empty: every rule"
+    },
+    "rules": {
+     "type": "array",
+     "maxItems": 4096,
+     "items": {
+      "type": "string",
+      "maxLength": 128
+     }
+    },
+    "text": {
+     "type": "string",
+     "maxLength": 4096
+    }
+   }
+  },
+  "comments.response": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "comments"
+   ],
+   "properties": {
+    "comments": {
+     "type": "array",
+     "maxItems": 100000,
+     "items": {
+      "$ref": "#/$defs/comment"
+     }
+    }
+   }
+  }
+ }
+}

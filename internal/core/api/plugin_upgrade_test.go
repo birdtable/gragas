@@ -25,7 +25,7 @@ const (
 // upBundle is the standin bundle of version as a folder holds it.
 func upBundle(version, grants string) map[string]string {
 	mod := "\x00asm\x01\x00\x00\x00standin"
-	man := "{\"contract\": 3, \"needs\": [], \"kind\": \"tool\", \"name\": \"standin\", \"version\": \"" + version + "\", \"tool\": \"standin\", \"tool_versions\": \">=1.0.0 <2.0.0\", \"targets\": [\"source\"], \"provides\": [\"entries\"], \"delivery\": \"none\", \"extends\": false, \"warning\": false, " + "\"programs\": [" + grants + "], \"wasm\": \"" + string(digest.Prefixed([]byte(mod))) + "\"}\n"
+	man := "{\"contract\": 4, \"needs\": [], \"kind\": \"tool\", \"name\": \"standin\", \"version\": \"" + version + "\", \"tool\": \"standin\", \"tool_versions\": \">=1.0.0 <2.0.0\", \"targets\": [\"source\"], \"provides\": [\"entries\"], \"delivery\": \"none\", \"extends\": false, \"warning\": false, " + "\"programs\": [" + grants + "], \"wasm\": \"" + string(digest.Prefixed([]byte(mod))) + "\"}\n"
 	return map[string]string{"plugin.wasm": mod, "plugin.json": man}
 }
 
@@ -397,7 +397,7 @@ func TestPluginUpgradeRefusesAVersionThatIsNotSemver(t *testing.T) {
 
 // TestPluginUpgradeNamesWhatMovedInAGrantAndPastTheBundle: a grant that kept
 // its id says what moved in it, each as it is and as it was, before the
-// command that asks its version; resolve_from, the install words and the wiring import are each a line
+// command that asks its version; resolve_from and the install words are each a line
 // of their own when they moved. Planted: the fields dropped (only the version
 // command said), the link lines dropped.
 func TestPluginUpgradeNamesWhatMovedInAGrantAndPastTheBundle(t *testing.T) {
@@ -405,7 +405,7 @@ func TestPluginUpgradeNamesWhatMovedInAGrantAndPastTheBundle(t *testing.T) {
 	w := porttest.NewWorld(t)
 	w.Instant(time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC))
 	moved := `{"id": "standin", "path": "bin/other", "version_argv": ["--version"], "versions": ">=1.1.0 <2.0.0"}`
-	newer := upBundleWith("1.1.0", moved, `"resolve_from": "lib", "wiring": {"import": {"at": "/extends", "form": "list", "target": "standin"}, "install": ["go", "install", "standin"]}, `)
+	newer := upBundleWith("1.1.0", moved, `"resolve_from": "lib", "wiring": {"install": ["go", "install", "standin"]}, `)
 	files := map[string]string{}
 	for p, data := range upBundle("1.0.0", grantsOld) {
 		files["standin/1.0.0/"+p] = data
@@ -427,7 +427,6 @@ func TestPluginUpgradeNamesWhatMovedInAGrantAndPastTheBundle(t *testing.T) {
 		"grant standin changed: path bin/other (was bin/standin); versions >=1.1.0 <2.0.0 (was >=1.0.0 <2.0.0); its version is asked with --version\n",
 		"resolve_from changed: lib (was none)",
 		"the install words changed: go install standin (was none)",
-		"the wiring import changed: /extends as list (was none)",
 	} {
 		if !strings.Contains(plan+"\n", want) {
 			t.Errorf("the plan does not say %q:\n%s", want, plan)

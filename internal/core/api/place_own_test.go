@@ -23,8 +23,6 @@ const (
 	ownText = "{\"mine\": 1}\n"
 	// joined is what the stand-in plugin merges ownText into placedText as.
 	joined = placedText + ownText
-	// mergeSaid is what it says of the merge, with a control character.
-	mergeSaid = "mine is weaker\x1b[2J"
 	// approveWords and mendWords begin the ways on of init and upgrade over
 	// the plugins of a release: to approve them, and to have one mended.
 	approveWords = "approve them with gragas plugin approve and --from"
@@ -34,22 +32,34 @@ const (
 // mergesOwn is the change of the release's manifest that says its plugin
 // merges project.json into the file it places.
 func mergesOwn() []string {
-	return []string{`"provides": ["entries"]`, `"provides": ["entries", "merge"], "merge": {"project": "project.json", "file": "standin.conf"}`}
+	return []string{`"provides": ["entries"]`, `"provides": ["entries", "build"], "build": {"names": ["standin.conf"], "inputs": ["standin.conf"], "mark": false, "own": "project.json"}`}
 }
 
-// joins installs in root the plugin of the tool standin that merges as
-// mergesOwn says: it answers the file placed with the project's after it.
+// joins installs in root the plugin of the tool standin that builds as
+// mergesOwn says: it answers the release's file with the project's after it.
 func joins(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 	p := servedBy(w, root, "standin", "1.0.0", "standin")
-	p.Facts.Merge = &plugin.Merge{Project: "project.json", File: "standin.conf"}
-	p.OnMerge = func(in plugin.MergeRequest) (plugin.MergeResponse, error) {
-		text := *in.Preset[0].Data.Text
-		for _, f := range in.Project {
-			text += *f.Data.Text
-		}
-		return plugin.MergeResponse{Merged: true, Files: []plugin.MergedFile{{Path: "standin.conf", Text: text}}, Notes: []string{mergeSaid}}, nil
+	own := "project.json"
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Inputs: []string{"standin.conf"}, Own: &own}
+	p.Facts.Provides = append(p.Facts.Provides, plugin.OpBuild)
+	p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
+		return builtConf(releaseAndOwn(in)), nil
 	}
 	return p
+}
+
+// releaseAndOwn is the release's file a build is handed, the project's own after it.
+func releaseAndOwn(in plugin.BuildRequest) string {
+	text := *in.Inputs[0].Data.Text
+	for _, f := range in.Own {
+		text += *f.Data.Text
+	}
+	return text
+}
+
+// builtConf answers a build with the one file standin.conf.
+func builtConf(text string) plugin.BuildResponse {
+	return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: text, Role: plugin.RoleBuilt}}}
 }
 
 // shippedIn is the files of each plugin the release tree ships, by the path in
@@ -128,18 +138,17 @@ func placersUnder(names, list string) map[string]func(t *testing.T, files map[st
 		},
 		"preset": func(t *testing.T, files map[string]string, install installer) placed {
 			t.Helper()
-			u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: mergesOwn(), ask: under}
+			u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}, spoil: mergesOwn(), ask: under, bare: install == nil}
 			u.files = map[string]string{upLock: presetHolds(t, u, "")}
 			maps.Copy(u.files, files)
 			var r placed
-			u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
-				listed(w)
-				if install != nil {
-					r.plugin = install(w, rootOf(t, w))
-				}
-			}
+			u.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) { listed(w) }
 			w, root, _, change := presetIn(t, u)
 			r.w, r.root = w, root
+			// after presetIn, which joins a stand-in of its own
+			if install != nil {
+				r.plugin = install(w, root)
+			}
 			ch, err := change()
 			if err != nil {
 				r.stopped(t, err)
@@ -217,15 +226,25 @@ func allLines(p model.Plan) string {
 // between the plan and the write.
 func TestAProjectsOwnSettingsAreMergedIntoTheFilePlaced(t *testing.T) {
 	t.Parallel()
+	noting := func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+		p := joins(w, root)
+		build := p.OnBuild
+		p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
+			out, err := build(in)
+			out.NotDone = []plugin.NotDone{{Rule: "go.r1", What: "turn-on", Why: "mine is weaker\x1b[2J"}}
+			return out, err
+		}
+		return p
+	}
 	for command, run := range placers() {
 		t.Run(command, func(t *testing.T) {
 			t.Parallel()
-			r := run(t, map[string]string{ownAt: ownText}, joins)
+			r := run(t, map[string]string{ownAt: ownText}, noting)
 			if r.word != model.Done {
 				t.Fatalf("ends %q: %s", r.word, r.why)
 			}
 			says := allLines(r.plan)
-			for _, want := range []string{placedAt + ": placed, for standin, with " + ownAt + " merged in", ownAt + `: standin says: mine is weaker\x1b[2J`} {
+			for _, want := range []string{placedAt + ": placed, for standin, with " + ownAt + " merged in", `standin can't do turn-on of go.r1: mine is weaker\x1b[2J`} {
 				if !strings.Contains(says, want) {
 					t.Errorf("the plan does not say %q:\n%s", want, says)
 				}
@@ -249,19 +268,29 @@ func TestAProjectsOwnSettingsAreMergedIntoTheFilePlaced(t *testing.T) {
 	}
 }
 
-// TestAProjectWithNoSettingsOfItsOwnOpensNoPluginToPlace: with no project.json
-// the release's bytes are placed, no plugin is asked to merge, one is not
-// needed, and the plan holds the absent file as an input, so one written
-// before the yes refuses the write. Risk: a project that needs a plugin for
-// nothing, or a project.json written meanwhile and left out in silence.
-func TestAProjectWithNoSettingsOfItsOwnOpensNoPluginToPlace(t *testing.T) {
+// TestAProjectWithNoSettingsOfItsOwnStillBuildsItsToolsFile: with no
+// project.json the tool's plugin builds the placed file, so it is opened and
+// closed, and the plan holds the absent file as an input, so one written
+// before the yes refuses the write. A plugin not approved is named with its
+// line, is not opened, and nothing is written. Risk: an approval skipped
+// because the file is new, or a project.json written meanwhile and left out in
+// silence.
+func TestAProjectWithNoSettingsOfItsOwnStillBuildsItsToolsFile(t *testing.T) {
 	t.Parallel()
+	unapproved := func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+		p := joins(w, root)
+		p.OpenErr = port.ErrNotApproved
+		return p
+	}
 	for command, run := range placers() {
 		t.Run(command, func(t *testing.T) {
 			t.Parallel()
-			r := run(t, map[string]string{}, nil)
+			r := run(t, map[string]string{}, joins)
 			if r.word != model.Done {
 				t.Fatalf("ends %q: %s", r.word, r.why)
+			}
+			if opened, closed := r.plugin.Opened(); opened == 0 || opened != closed {
+				t.Errorf("the plugin was opened %d and closed %d times", opened, closed)
 			}
 			if says := allLines(r.plan); !strings.Contains(says, placedAt+": placed, for standin") || strings.Contains(says, "merged in") {
 				t.Errorf("the plan says:\n%s", says)
@@ -272,14 +301,28 @@ func TestAProjectWithNoSettingsOfItsOwnOpensNoPluginToPlace(t *testing.T) {
 			if got, _ := r.w.File(r.root, placedAt); got != placedText {
 				t.Errorf("%s holds %q, want the release's bytes", placedAt, got)
 			}
+
+			r = run(t, map[string]string{}, unapproved)
+			hint := "gragas plugin approve standin@1.0.0"
+			if command == "init" {
+				hint = approveWords
+			}
+			if r.word != model.NotReady || !strings.HasPrefix(r.hint, hint) || !strings.Contains(r.why, "standin 1.0.0") {
+				t.Fatalf("unapproved ends %q (%s), then %q; want then %q", r.word, r.why, r.hint, hint)
+			}
+			if opened, _ := r.plugin.Opened(); opened != 0 {
+				t.Errorf("the unapproved plugin was opened %d times", opened)
+			}
+			if got, there := r.w.File(r.root, placedAt); there {
+				t.Errorf("%s was written: %q", placedAt, got)
+			}
 		})
 	}
 }
 
 // TestAProjectsOwnSettingsThatCannotBeMergedStopTheRun: with no plugin of the
-// tool, one not approved, one that merges otherwise than the release's, one
-// that refuses a setting or merges nothing, and a project.json that is no plain
-// file, each command ends on its word, names the project's file or the plugin,
+// tool, one not approved, one that refuses a setting, and a project.json that
+// is no plain file, each command ends on its word, names the project's file or the plugin,
 // says what to do, writes nothing and leaves no plugin open. A preset asks for
 // the project's own plugins, init and upgrade for the release's. Risk: the
 // release's file placed without the team's settings and without a word, or a
@@ -294,9 +337,9 @@ func TestAProjectsOwnSettingsThatCannotBeMergedStopTheRun(t *testing.T) {
 			return p
 		}
 	}
-	answers := func(out plugin.MergeResponse, err error) func(p *porttest.StandinPlugin) {
-		return func(p *porttest.StandinPlugin) {
-			p.OnMerge = func(plugin.MergeRequest) (plugin.MergeResponse, error) { return out, err }
+	refuses := func(p *porttest.StandinPlugin) {
+		p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "it turns errcheck off"}
 		}
 	}
 	for name, c := range map[string]struct {
@@ -310,18 +353,13 @@ func TestAProjectsOwnSettingsThatCannotBeMergedStopTheRun(t *testing.T) {
 		release string
 		lacks   []string
 	}{
-		"no plugin of the tool": {own, nil, model.NotReady, []string{"no plugin is installed for standin", ownAt}, "gragas upgrade",
-			approveWords, []string{"not approved on this machine", ownAt}},
+		"no plugin of the tool": {own, nil, model.NotReady, []string{"no plugin is installed for standin"}, "gragas upgrade",
+			approveWords, []string{"not approved on this machine"}},
 		"a plugin not approved": {own, with(func(p *porttest.StandinPlugin) { p.OpenErr = port.ErrNotApproved }), model.NotReady,
 			[]string{"standin 1.0.0"}, "gragas plugin approve standin@1.0.0", approveWords, nil},
-		"a plugin that merges another file": {own, with(func(p *porttest.StandinPlugin) { p.Facts.Merge.Project = "project.yml" }), model.NotReady,
-			[]string{"standin 1.0.0", "project.yml into standin.conf", ownAt}, "gragas upgrade", mendWords, nil},
-		"a plugin that merges none": {own, with(func(p *porttest.StandinPlugin) { p.Facts.Merge = nil }), model.NotReady,
-			[]string{"standin 1.0.0", "merges no file", ownAt}, "gragas upgrade", mendWords, nil},
-		"a setting that would lose a rule": {own, with(answers(plugin.MergeResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "it turns errcheck off"})), model.Refused,
+		"a setting that would lose a rule": {own, with(refuses), model.Refused,
 			[]string{ownAt, "it turns errcheck off"}, "mend " + ownAt, "", nil},
-		"an answer of nothing to merge": {own, with(answers(plugin.MergeResponse{}, nil)), model.Refused, []string{ownAt, "nothing to merge"}, "mend " + ownAt, "", nil},
-		"a folder in its place":         {map[string]string{ownAt + "/mine": "mine\n"}, joins, model.Refused, []string{ownAt, "is a folder"}, "mend " + ownAt, "", nil},
+		"a folder in its place": {map[string]string{ownAt + "/mine": "mine\n"}, joins, model.Refused, []string{ownAt, "is a folder"}, "mend " + ownAt, "", nil},
 	} {
 		for command, run := range placers() {
 			t.Run(name+", "+command, func(t *testing.T) {
@@ -382,15 +420,38 @@ func TestAProjectsOwnSettingsThatAreNoPlainFileAreNotRead(t *testing.T) {
 			if name == "a second name" {
 				files = map[string]string{ownAt: ownText}
 			}
+			asked := false
 			r := placers()["init"](t, files, func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 				c.plant(w, root)
-				return joins(w, root)
+				p := joins(w, root)
+				p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+					asked = true
+					return builtConf("x\n"), nil
+				}
+				return p
 			})
 			if r.word != model.Refused || !strings.Contains(r.why, ownAt+" "+c.why) {
 				t.Fatalf("ends %q: %s; want %s refused as %q", r.word, r.why, ownAt, c.why)
 			}
+			// an approved plugin is opened to build, and is asked nothing
+			if opened, closed := r.plugin.Opened(); asked || opened != closed {
+				t.Errorf("the plugin was asked %v, opened %d and closed %d times", asked, opened, closed)
+			}
+			if got, there := r.w.File(r.root, placedAt); there {
+				t.Errorf("%s was written: %q", placedAt, got)
+			}
+
+			r = placers()["init"](t, files, func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				c.plant(w, root)
+				p := joins(w, root)
+				p.OpenErr = port.ErrNotApproved
+				return p
+			})
+			if r.word != model.NotReady || !strings.HasPrefix(r.hint, approveWords) {
+				t.Fatalf("unapproved ends %q: %s, then %q", r.word, r.why, r.hint)
+			}
 			if opened, _ := r.plugin.Opened(); opened != 0 {
-				t.Errorf("the plugin was opened %d times", opened)
+				t.Errorf("the unapproved plugin was opened %d times", opened)
 			}
 		})
 	}
@@ -477,5 +538,31 @@ func TestPresetFollowsTheProjectsOwnSettings(t *testing.T) {
 			t.Errorf("%s: %s holds %q, want %q", step.when, placedAt, got, step.want)
 		}
 		holds("after the apply,", coreapi.PresetSame)
+	}
+}
+
+// TestAProjectsFileThatNoBuildReadsIsSaidToBeUnread: a plugin whose build
+// names no file of the project's own leaves a project.json out of the file it
+// places, and each command that places says so. Risk: a team's settings lost
+// without a word.
+func TestAProjectsFileThatNoBuildReadsIsSaidToBeUnread(t *testing.T) {
+	t.Parallel()
+	ownNone := func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+		p := joins(w, root)
+		p.Facts.Build.Own = nil
+		return p
+	}
+	for command, run := range placers() {
+		t.Run(command, func(t *testing.T) {
+			t.Parallel()
+			r := run(t, map[string]string{ownAt: "d on\n"}, ownNone)
+			if r.word != model.Done {
+				t.Fatalf("ends %q: %s", r.word, r.why)
+			}
+			want := ownAt + " is not read: the plugin of standin reads no file of the project's own here"
+			if says := allLines(r.plan); !strings.Contains(says, want) {
+				t.Errorf("the plan does not say %q:\n%s", want, says)
+			}
+		})
 	}
 }

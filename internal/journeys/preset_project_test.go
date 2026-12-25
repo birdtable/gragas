@@ -35,6 +35,25 @@ func (s builtSource) initArgs(r builtRelease) []string {
 	return []string{"init", "--kind", "project", "--rulebook", r.name, "--from", s.bare, "--version", r.version, "--parts", "base", "--publisher", "alex"}
 }
 
+// initGoArgs sets the project up to follow Go too, whose rules a build places.
+func (s builtSource) initGoArgs(r builtRelease) []string {
+	return append(s.initArgs(r), "--parts", "go")
+}
+
+// noGoRuleForBaseAlone: a project that follows base alone is placed no Go rule,
+// and init says so. The line gives no reason: base has rules for the tool, at
+// a target the stand-in plugin doesn't serve.
+func noGoRuleForBaseAlone(t *testing.T, env map[string]string, s builtSource, r builtRelease) {
+	t.Helper()
+	dir := newFolder(t)
+	ends(t, "init with base alone, no yes", run(t, dir, env, s.initArgs(r)...), 6,
+		"holds none of the release's rules for it")
+	ends(t, "init with base alone", run(t, dir, env, append(s.initArgs(r), "--apply")...), 0, "done")
+	if got := read(t, dir, placedPreset); strings.Contains(got, "SA4006") {
+		t.Errorf("init with base alone placed a Go rule:\n%s", got)
+	}
+}
+
 // TestInitPlacesAPresetThatPresetKeepsInAProject: the built binary over a
 // project set up on a release gragas built, whose tool can't extend an
 // installed build. init shows the file and writes nothing before the yes, and
@@ -56,12 +75,13 @@ func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 	if want == "" {
 		t.Fatalf("release %s ships no %s", built.version, releasedPreset)
 	}
+	noGoRuleForBaseAlone(t, env, source, built)
 	dir := newFolder(t)
-	ends(t, "init with no yes", run(t, dir, env, source.initArgs(built)...), 6, placedPreset, "nothing was changed")
+	ends(t, "init with no yes", run(t, dir, env, source.initGoArgs(built)...), 6, placedPreset, "nothing was changed")
 	if _, err := os.Lstat(filepath.Join(dir, ".gragas")); err == nil {
 		t.Fatal("a plan wrote the project's folder")
 	}
-	ends(t, "init --apply", run(t, dir, env, append(source.initArgs(built), "--apply")...), 0, "done")
+	ends(t, "init --apply", run(t, dir, env, append(source.initGoArgs(built), "--apply")...), 0, "done")
 	if got := read(t, dir, placedPreset); got != want {
 		t.Fatalf("init placed\n%s\nwant the release's\n%s", got, want)
 	}

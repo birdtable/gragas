@@ -54,7 +54,7 @@ func TestTheEngineAndTheQueryHoldOneKeyRule(t *testing.T) {
 			t.Fatal(err)
 		}
 		module := []byte("harness module")
-		manifest := []byte(`{"contract":3,"harness":{"file_pattern":{"field":"paths","form":"list"},"folder":".helper",` +
+		manifest := []byte(`{"contract":4,"harness":{"file_pattern":{"field":"paths","form":"list"},"folder":".helper",` +
 			`"hook":{"argv":` + string(argv) + `,"event":"BeforeEdit","file":".helper/settings.json"},` +
 			`"index":"RULES.md"},"kind":"harness","name":"helper","needs":[],"version":"1.0.0","wasm":"` + digest.Prefixed(module) + `"}` + "\n")
 		var listed strings.Builder

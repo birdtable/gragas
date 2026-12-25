@@ -18,7 +18,7 @@ import (
 
 // harnessManifest is a manifest of a fixture harness, which is no real one.
 func harnessManifest(name, v string) []byte {
-	return []byte(`{"contract": 3, "needs": [], "kind": "harness", "name": "` + name + `", "version": "` + v + `", ` +
+	return []byte(`{"contract": 4, "needs": [], "kind": "harness", "name": "` + name + `", "version": "` + v + `", ` +
 		`"harness": {"folder": ".harness/rules", "index": "INDEX.md", "file_pattern": {"field": "paths", "form": "list"}, ` +
 		`"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]}}, ` +
 		`"wasm": "` + string(digest.Prefixed(listWasm())) + `"}` + "\n")
@@ -52,7 +52,7 @@ func TestAHarnessApprovalShowsWhereItWritesAndTheHookLine(t *testing.T) {
 	if h.FilePattern.Field != "paths" || h.FilePattern.Form != "list" {
 		t.Errorf("file pattern = %+v, want the field paths as a list", h.FilePattern)
 	}
-	if got.Tool != "" || len(got.Grants) != 0 || got.Preset != "" || got.Approved || !got.Digest.Formed() || !got.GrantsDigest.Formed() {
+	if got.Tool != "" || len(got.Grants) != 0 || len(got.Builds) != 0 || got.Approved || !got.Digest.Formed() || !got.GrantsDigest.Formed() {
 		t.Errorf("ShowPlugin = %+v, want no tool and no grant, not approved", got)
 	}
 	if done, err := coreapi.PluginApprove(ctx, withBundles(p, b), root, "fixture", got.Digest); err != nil || !done.Recorded {

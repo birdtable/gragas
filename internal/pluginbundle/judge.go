@@ -23,7 +23,7 @@ import (
 )
 
 // contract is the one contract number the manifest's type reads.
-const contract = 3
+const contract = 4
 
 // The two files of a bundle, by their path below its folder.
 const (
@@ -184,7 +184,27 @@ func readManifest(who string, data []byte) (plugin.Manifest, error) {
 			return fmt.Sprintf("%v: %s of %s: %s", port.ErrManifest, ManifestFile, whose(who, mask), beneath(err, mask))
 		})
 	}
+	if err := ownSaid(m.Tool); err != nil {
+		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s: %w", port.ErrManifest, ManifestFile, who, err)
+	}
 	return m, nil
+}
+
+// ownSaid holds build.own to extends, which no schema says: a tool that cannot
+// extend has a project's own lines only through the file build.own names, and
+// one that extends keeps them in its own config. A plugin without build places
+// nothing, and is held to neither.
+func ownSaid(t *plugin.Tool) error {
+	if t == nil || t.Build == nil {
+		return nil
+	}
+	switch name := plugin.Shown(t.Name); {
+	case !t.Extends && t.Build.Own == nil:
+		return fmt.Errorf("the plugin %s says extends false and has no build.own: name in it the file that holds a project's own lines", name)
+	case t.Extends && t.Build.Own != nil:
+		return fmt.Errorf("the plugin %s says extends true and has a build.own: take it out, since a project's own lines stand in its own config", name)
+	}
+	return nil
 }
 
 // Judge is JudgeManifest for what runs or proves a tool: it answers the tool

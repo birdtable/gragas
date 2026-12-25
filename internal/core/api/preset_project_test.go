@@ -34,6 +34,9 @@ func presetHolds(t *testing.T, u upProject, text string) string {
 func presetIn(t *testing.T, u upProject, in ...string) (w *porttest.World, root model.Root, check func() (coreapi.PresetReport, error), change func() (*coreapi.Change, error)) {
 	t.Helper()
 	w, root, ask := u.world(t)
+	if !u.bare {
+		joins(w, root)
+	}
 	start := path.Join(append([]string{upRepo}, in...)...)
 	p := w.Ports()
 	if u.pin != "" {

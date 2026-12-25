@@ -145,7 +145,7 @@ func fetchBeside(t *testing.T, over beside) string {
 // initBeside is what a project's init says; it writes nothing in the project.
 func initBeside(t *testing.T, over beside) string {
 	t.Helper()
-	w, root, f := projectInitWorldOf(t, placingRelease(t), "")
+	w, root, f := placingWorld(t, placingRelease(t))
 	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
 	c, err := coreapi.InitProject(over(w), root, f, coreapi.Lines{Command: "gragas init --kind project", Applies: "gragas init --kind project --apply", Who: "gragas init"}, "run-1", "v0.0.0-test")
 	if err != nil {

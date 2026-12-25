@@ -6,17 +6,18 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
-// TestAPluginOfContract3IsAddedListedApprovedAndUpgraded: one stand-in plugin
+// TestAPluginIsAddedListedApprovedAndUpgraded: one stand-in plugin
 // goes through the plugin commands of the built binary: add writes 1.0.0, list
 // shows it not approved, approve records it, upgrade takes 1.1.0 from the same
 // folder and leaves it not approved, and approve records that one. Each state
 // is read from plugin list --json. Risk: a command that ends in exit 0 and
 // leaves the lock or the approval as it was, or an upgrade that carries the
 // old version's approval to the new bytes.
-func TestAPluginOfContract3IsAddedListedApprovedAndUpgraded(t *testing.T) {
+func TestAPluginIsAddedListedApprovedAndUpgraded(t *testing.T) {
 	t.Parallel()
 	dir := rulebookFrom(t, fixtureCopy(t, "base"))
 	// ruleEnv names git, and folders the state the approvals are kept in.
@@ -67,4 +68,22 @@ func TestAPluginOfContract3IsAddedListedApprovedAndUpgraded(t *testing.T) {
 	}
 	said("plugin", "approve", "lint-a@1.1.0", "--digest", upgraded.Digest, "--apply")
 	listed("1.1.0", true)
+}
+
+// TestAPluginOfContract3IsRefusedByName: plugin add of a bundle whose
+// manifest says contract 3 ends with the refusal that names both contracts,
+// and writes no lock. Risk: a plugin of an earlier contract added and asked.
+func TestAPluginOfContract3IsRefusedByName(t *testing.T) {
+	t.Parallel()
+	dir := rulebookFrom(t, fixtureCopy(t, "base"))
+	manifest := strings.Replace(bundleOf(t, "lint-a", "1.0.0")["plugin.json"], `"contract": 4`, `"contract": 3`, 1)
+	folder, _ := bundleFolder(t, "lint-a", "1.0.0", map[string]string{"plugin.json": manifest})
+	r := run(t, dir, ruleEnv(t), "plugin", "add", folder, "--apply")
+	const want = "lint-a 1.0.0 is of contract 3, and this gragas reads contract 4"
+	if r.code == 0 || !strings.Contains(r.stdout+r.stderr, want) {
+		t.Fatalf("plugin add of a contract 3 bundle: exit %d, want a refusal holding %q\n%s%s", r.code, want, r.stdout, r.stderr)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "plugins", "lock.json")); !os.IsNotExist(err) {
+		t.Fatalf("a lock was written: %v", err)
+	}
 }

@@ -15,7 +15,7 @@ import (
 func TestProveRunsAPluginThatServesFindingsAndNoPreset(t *testing.T) {
 	t.Parallel()
 	pw := newProveWorld(t, strings.Replace(proveRules(), "        value: true\n", "", 1), nil)
-	pw.standin.Facts.Preset = nil
+	pw.standin.Facts.Build = nil
 
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
@@ -35,7 +35,7 @@ func TestProveRunsAPluginThatServesFindingsAndNoPreset(t *testing.T) {
 func TestABindingOnlyAConfigSaysIsNotRunWithNoPreset(t *testing.T) {
 	t.Parallel()
 	pw := newProveWorld(t, proveRules(), nil)
-	pw.standin.Facts.Preset = nil
+	pw.standin.Facts.Build = nil
 	says := func(of string, found []model.GateFinding) {
 		t.Helper()
 		if !slices.ContainsFunc(found, func(f model.GateFinding) bool {
@@ -71,7 +71,7 @@ func bareRules() string {
 func provedBare(t *testing.T) string {
 	t.Helper()
 	pw := newProveWorld(t, bareRules(), nil)
-	pw.standin.Facts.Preset = nil
+	pw.standin.Facts.Build = nil
 	if got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true)); err != nil || got.Word != model.Done || len(got.Cells) != 1 {
 		t.Fatalf("prove: %v, %+v, want done with one cell", err, got)
 	}
@@ -94,7 +94,7 @@ func TestCheckSaysAProofIsOldOfAPluginWithNoPreset(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			pw := newProveWorld(t, bareRules(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": tc.good})
-			pw.standin.Facts.Preset = nil
+			pw.standin.Facts.Build = nil
 			out := proofCheck(t, pw.w, pw.root, true)
 			older := slices.ContainsFunc(out.Proof, func(f model.GateFinding) bool {
 				return strings.Contains(f.Msg, "older than what it was proven on")
@@ -115,7 +115,7 @@ func TestCheckSaysAProofIsOldOfAPluginWithNoPreset(t *testing.T) {
 func TestProveDropsTheOldCellOfABindingThatNowNeedsAConfig(t *testing.T) {
 	t.Parallel()
 	pw := newProveWorld(t, proveRules(), map[string]string{proveGrid: provedGrid(t, proveRules(), nil)})
-	pw.standin.Facts.Preset = nil
+	pw.standin.Facts.Build = nil
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +133,7 @@ func TestProveIsNotReadyWhereAToolIsUnservedBesideAnUnconfiguredOne(t *testing.T
 	rules := strings.Replace(proveRules(), "  - id: go.errors.2\n", strings.ReplaceAll(secondBoundRule, "lint-a", "lint-b")+"  - id: go.errors.2\n", 1)
 	_, pairs := twoBoundRules()
 	pw := newProveWorld(t, rules, pairs)
-	pw.standin.Facts.Preset = nil
+	pw.standin.Facts.Build = nil
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
 		t.Fatal(err)

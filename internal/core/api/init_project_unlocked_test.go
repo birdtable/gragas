@@ -25,7 +25,7 @@ func builtPin(hash string) string {
 // says.
 func unlocked(t *testing.T, files func(hash string) map[string]string) (*porttest.World, model.Root, coreapi.ProjectInit) {
 	t.Helper()
-	w, _, f := projectInitWorldOf(t, placingRelease(t), "")
+	w, _, f := placingWorld(t, placingRelease(t))
 	f.Parts, f.Kinds = []string{"base", "std"}, []string{"library"}
 	return w, w.Seed("proj", files(f.ContentHash)), f
 }
@@ -240,7 +240,7 @@ func TestAPinWithNoLockIsARulebooksSourceByItsTagsMessage(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, _, _ := projectInitWorldOf(t, placingRelease(t), "")
+			w, _, _ := placingWorld(t, placingRelease(t))
 			hash := porttest.TreeSum(placingRelease(t))
 			// a tag of its own: lightweight until a message is seeded
 			w.SeedRelease(bookFrom, "v0.8.0", placingRelease(t))
@@ -255,6 +255,7 @@ func TestAPinWithNoLockIsARulebooksSourceByItsTagsMessage(t *testing.T) {
 				w.SeedFolderRelease(bookFrom, "v0.8.0", placingRelease(t))
 			}
 			root := w.Seed("proj", map[string]string{".gragas/pin.json": handPin(hash)})
+			hosted(w, root)
 			typed := ""
 			if c.typed {
 				typed = hash

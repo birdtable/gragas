@@ -53,12 +53,20 @@ func (c *scripted) DecodeRank(data []byte, _ int) (plugin.RankResponse, error) {
 	return plugin.RankResponse{}, c.refusals[string(data)]
 }
 
-func (c *scripted) DecodePreset(data []byte, _ string) (plugin.PresetResponse, error) {
-	return plugin.PresetResponse{}, c.refusals[string(data)]
+func (c *scripted) DecodeBuild(data []byte, _ string) (plugin.BuildResponse, error) {
+	return plugin.BuildResponse{}, c.refusals[string(data)]
 }
 
-func (c *scripted) DecodeMerge(data []byte) (plugin.MergeResponse, error) {
-	return plugin.MergeResponse{}, c.refusals[string(data)]
+func (c *scripted) DecodeCompare(data []byte) (plugin.CompareResponse, error) {
+	return plugin.CompareResponse{}, c.refusals[string(data)]
+}
+
+func (c *scripted) DecodeReport(data []byte) (plugin.ReportResponse, error) {
+	return plugin.ReportResponse{}, c.refusals[string(data)]
+}
+
+func (c *scripted) DecodeComments(data []byte) (plugin.CommentsResponse, error) {
+	return plugin.CommentsResponse{}, c.refusals[string(data)]
 }
 
 // approvedBut is a Trust that approves every digest but no. The host only
@@ -111,7 +119,7 @@ func pluginsFixture(t *testing.T) contracttest.PluginsFixture {
 	}
 	put(refused[port.ErrManifest], say("ok"), `"warning": false`, `"warning": false, "later": true`)
 	put(refused[port.ErrNotApproved], say("ok"))
-	put(refused[port.ErrContract], say("ok"), `"contract": 3`, `"contract": 1`)
+	put(refused[port.ErrContract], say("ok"), `"contract": 4`, `"contract": 1`)
 	put(refused[port.ErrFeature], say("ok"), `"needs": []`, `"needs": ["streams"]`)
 	noStart := say("ok")
 	noStart.exports = noStart.exports[1:]

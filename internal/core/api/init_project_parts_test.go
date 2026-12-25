@@ -17,8 +17,9 @@ import (
 // takes it to another release unasked.
 func TestInitMovesThePartsOfASetUpProject(t *testing.T) {
 	t.Parallel()
-	w, _, f := projectInitWorldOf(t, placingRelease(t), "")
+	w, _, f := placingWorld(t, placingRelease(t))
 	root := w.Seed("proj", map[string]string{})
+	hosted(w, root)
 	f.Parts = []string{"base"}
 	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
 		t.Fatalf("set up ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
@@ -71,8 +72,9 @@ func TestInitMovesThePartsOfASetUpProject(t *testing.T) {
 // Risk: a move that takes a project to another release unasked.
 func TestAMoveOfThePartsNeedsTheLockOfThePin(t *testing.T) {
 	t.Parallel()
-	w, _, f := projectInitWorldOf(t, placingRelease(t), "")
+	w, _, f := placingWorld(t, placingRelease(t))
 	root := w.Seed("proj", map[string]string{})
+	hosted(w, root)
 	f.Parts = []string{"base"}
 	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
 		t.Fatalf("set up ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
@@ -102,8 +104,9 @@ func TestAMoveOfThePartsPrintsTheLinesOfTheNewToolsAlone(t *testing.T) {
 	own.Bindings[0].Tool = "standin"
 	book.Rules = append(book.Rules, own)
 	tree[format.RulebookFile] = releaseJSON(bookText(t, book))
-	w, _, f := projectInitWorldOf(t, tree, "")
+	w, _, f := placingWorld(t, tree)
 	root := w.Seed("proj", map[string]string{})
+	hosted(w, root)
 	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
 	f.Parts = []string{"base"}
 	had := f.Releasing(t.Context(), w.Ports(), root, coreapi.ProjectWiringAsk{}).Tools
@@ -127,8 +130,9 @@ func TestAMoveOfThePartsPrintsTheLinesOfTheNewToolsAlone(t *testing.T) {
 func TestAMoveOfThePartsKeepsThePublishers(t *testing.T) {
 	t.Parallel()
 	check := bookCheck{name: "no-dots", publisher: "birch", text: "b"}
-	w, _, f := projectInitWorldOf(t, withChecks(t, placingRelease(t), check), "")
+	w, _, f := placingWorld(t, withChecks(t, placingRelease(t), check))
 	root := w.Seed("proj", map[string]string{})
+	hosted(w, root)
 	f.Parts, f.Publishers = []string{"base"}, []string{"birch"}
 	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
 		t.Fatalf("set up ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)

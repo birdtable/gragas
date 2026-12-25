@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -84,6 +85,9 @@ func (f *placeFill) entries(chain model.Chain, stands func(model.RuleID, model.B
 		}
 		return strings.Compare(string(a.Binding.Target), string(b.Binding.Target))
 	})
+	for i := range out {
+		f.name(&out[i])
+	}
 	return out, placed
 }
 
@@ -94,16 +98,25 @@ func standsFor(rule model.RuleID, bd model.Binding, tool string, bs []audit.Bind
 	})
 }
 
+// releaseSide is one tool's side of the comparison that the release holds: its
+// presets by name, and why each that is not compared is left.
+type releaseSide struct {
+	presets  map[string][]byte
+	unlisted map[string]string
+}
+
 // complete merges the entries the places complete into the tool's release
-// preset, presets, so that the release's side of the comparison holds them. A
-// preset that cannot be completed is said in unlisted and not compared. A tool
+// preset, side's presets, so that the release's side of the comparison holds them. A
+// preset that cannot be completed is said in side's unlisted and not compared. A tool
 // that extends ships no file to merge into, and its presets are left.
-func (f *placeFill) complete(ctx context.Context, pl port.Plugin, bs []audit.Binding, presets map[string][]byte, unlisted map[string]string) {
+func (f *placeFill) complete(ctx context.Context, tree port.Tree, held release.Fetched, pl port.Plugin, bs []audit.Binding, side releaseSide) {
 	if f == nil {
 		return
 	}
 	m := pl.Manifest()
-	entries, placed := f.entries(f.chain, func(rule model.RuleID, bd model.Binding) bool { return standsFor(rule, bd, m.Tool, bs) })
+	entries, placed := f.entries(f.chain, func(rule model.RuleID, bd model.Binding) bool {
+		return standsFor(rule, bd, m.Tool, bs) && servedAt(m.Targets, bd)
+	})
 	if !placed {
 		return
 	}
@@ -112,36 +125,24 @@ func (f *placeFill) complete(ctx context.Context, pl port.Plugin, bs []audit.Bin
 		return
 	}
 	if f.unchained != nil {
-		f.uncompared(m, presets, unlisted, f.unchained)
+		f.uncompared(m, side.presets, side.unlisted, f.unchained)
 		return
 	}
-	done, err := link.Complete(entries, f.places, slices.Contains(f.book.Identity.HandWrittenPresets, m.Tool), f.onTrial)
+	all, done, err := f.released(f.chain, m)
 	if err != nil {
-		f.uncompared(m, presets, unlisted, err)
+		f.uncompared(m, side.presets, side.unlisted, err)
 		return
 	}
-	for _, w := range done.Waits {
-		f.waits[waitingBinding{string(w.Rule), m.Tool, w.Key}] = true
-		f.tell(w.Rule, link.Filled{Waits: w.Places})
-	}
-	for _, e := range done.Everywhere {
-		f.tell(e.Rule, link.Filled{Everywhere: e.Places})
-	}
-	for _, e := range done.Omitted {
-		f.tell(e.Rule, link.Filled{Omitted: e.Places})
-	}
-	for _, e := range done.Lets {
-		f.tell(e.Rule, link.Filled{Lets: e.Places})
-	}
+	f.tellOf(m.Tool, bs, done)
 	if len(done.Entries) == 0 {
 		return
 	}
-	text, err := completedPreset(ctx, pl, presets, done.Entries)
+	built, err := completedPreset(ctx, tree, held, f.book, pl, all)
 	if err != nil {
-		f.uncompared(m, presets, unlisted, err)
+		f.uncompared(m, side.presets, side.unlisted, err)
 		return
 	}
-	presets[m.Merge.File] = []byte(text)
+	maps.Copy(side.presets, built)
 }
 
 // tell says what the pin's places leave of one binding of rule.
@@ -250,39 +251,37 @@ func (f *placeFill) uncompared(m plugin.Tool, presets map[string][]byte, unliste
 	}
 }
 
-// completedPreset asks pl to merge entries, and no file of the project's, into
-// the release's preset files, and answers the merged file's text.
-func completedPreset(ctx context.Context, pl port.Plugin, presets map[string][]byte, entries []link.Entry) (string, error) {
+// completedPreset is the release's preset files as pl builds them of entries,
+// as a release does: one package at the root, and no file of the project's.
+func completedPreset(ctx context.Context, tree port.Tree, held release.Fetched, book model.Book, pl port.Plugin, entries []link.Entry) (map[string][]byte, error) {
 	m := pl.Manifest()
-	if m.Merge == nil {
-		return "", errors.New("its plugin merges nothing")
+	if !slices.Contains(m.Provides, plugin.OpBuild) {
+		return nil, errors.New("its plugin builds nothing")
 	}
-	vr, err := model.ParseRange(m.ToolVersions)
-	if err != nil || vr.Lower.Version == "" {
-		return "", errors.New("the manifest's tool_versions names no version to merge for")
+	var inputs []plugin.File
+	var err error
+	if m.Build != nil {
+		inputs, err = listedInputs(tree, held, m, "the preset of "+m.Tool+" cannot be completed")
 	}
-	req := plugin.MergeRequest{ToolVersion: vr.Lower.Version, Project: []plugin.File{}}
-	for _, name := range m.Place {
-		if data, there := presets[name]; there {
-			req.Preset = append(req.Preset, plugin.File{Path: name, Data: bytesOfFile(data)})
+	if err != nil {
+		return nil, err
+	}
+	req, _, err := releaseBuild(book, m.Tool, m, inputs, entries)
+	if err != nil {
+		return nil, err
+	}
+	got, err := pl.Build(ctx, req)
+	if err != nil {
+		return nil, fmt.Errorf("the build failed: %w", err)
+	}
+	if err := judgeBuild(m, got); err != nil {
+		return nil, err
+	}
+	out := map[string][]byte{}
+	for _, f := range got.Files {
+		if f.Role == plugin.RoleBuilt {
+			out[f.Path] = []byte(f.Text)
 		}
 	}
-	for _, e := range entries {
-		if err := unfilled(m.Tool, e); err != nil {
-			return "", err
-		}
-		pe, err := presetEntry(m.Tool, e)
-		if err != nil {
-			return "", err
-		}
-		req.Entries = append(req.Entries, pe)
-	}
-	out, err := pl.Merge(ctx, req)
-	switch {
-	case err != nil:
-		return "", fmt.Errorf("the merge failed: %w", err)
-	case !out.Merged:
-		return "", errors.New("its plugin answered that it has nothing to merge")
-	}
-	return mergedText(out.Files, req.Preset, m.Merge.File)
+	return out, nil
 }

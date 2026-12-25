@@ -18,7 +18,7 @@ func addModule() []byte { return []byte("\x00asm\x01\x00\x00\x00standin") }
 
 func addManifest(wasm []byte) []byte {
 	return []byte(`{
-  "contract": 3,
+  "contract": 4,
   "needs": [],
   "kind": "tool",
   "name": "standin",
@@ -167,7 +167,10 @@ func TestPlanAddRefusesABundleTheJudgeRefusesAndALockItCannotWrite(t *testing.T)
 // ignores the folder). Planted: the folder check gone (each row is nothing).
 func TestPlanAddOfALockedRefIsNothingOnlyWhereTheFolderHoldsTheBundle(t *testing.T) {
 	t.Parallel()
-	first, _ := plugins.PlanAdd(addInput())
+	first, err := plugins.PlanAdd(addInput())
+	if err != nil {
+		t.Fatal(err)
+	}
 	locked := first.Targets[len(first.Targets)-1].Data
 	var all []string
 	for _, f := range addFiles() {

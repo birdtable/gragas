@@ -23,7 +23,7 @@ func good() plugin.Tool {
 		ToolVersions: ">=9.0.0 <10.0.0",
 		Targets:      []plugin.Target{plugin.TargetSource},
 		Provides:     []plugin.Op{plugin.OpPlan, plugin.OpEntries},
-		Preset:       &plugin.ManifestPreset{Path: "lintel.config.mjs", Inputs: []string{"package.json", ".github/lintel-base.mjs"}, Mark: true},
+		Build:        &plugin.ManifestBuild{Requires: []plugin.RequiredPackage{}, Names: []string{"lintel.config.mjs"}, Inputs: []string{"package.json", ".github/lintel-base.mjs"}, Mark: true},
 		ResolveFrom:  new("deps"),
 		Programs: []plugin.Program{
 			{Script: &plugin.ProgramScript{
@@ -80,9 +80,9 @@ func TestJudgeHasNothingAgainstAGoodManifest(t *testing.T) {
 	if err := plugins.Judge(good()); err != nil {
 		t.Fatalf("the good manifest is refused: %v", err)
 	}
-	// With no preset, no resolve_from and no pattern: each is optional.
+	// With no resolve_from and no pattern: each is optional.
 	m := good()
-	m.Preset, m.ResolveFrom = nil, nil
+	m.ResolveFrom = nil
 	m.Programs[0].Script.VersionPattern = nil
 	if err := plugins.Judge(m); err != nil {
 		t.Fatalf("the manifest with no optional field is refused: %v", err)
@@ -163,9 +163,9 @@ func TestJudgeRefusesWhatTheSchemaCannotHold(t *testing.T) {
 			func(m *plugin.Tool) { m.Programs[1].Found.VersionPattern = new("") },
 			"/programs/1/version_pattern", plugins.FormPinned, "has 0 groups",
 		},
-		".git in the preset's path": {
-			func(m *plugin.Tool) { m.Preset.Path = ".git/hooks/pre-commit" },
-			"/preset/path", "", ".git folder",
+		".git in a built name": {
+			func(m *plugin.Tool) { m.Build.Names[0] = ".git/hooks/pre-commit" },
+			"/build/names/0", "", ".git folder",
 		},
 		".git in a grant's path": {
 			func(m *plugin.Tool) { m.Programs[2].At.Path = "vendor/.git/tidy" },
@@ -175,9 +175,9 @@ func TestJudgeRefusesWhatTheSchemaCannotHold(t *testing.T) {
 			func(m *plugin.Tool) { m.ResolveFrom = new(".git") },
 			"/resolve_from", "", ".git folder",
 		},
-		".git in a preset input": {
-			func(m *plugin.Tool) { m.Preset.Inputs[1] = ".git/config" },
-			"/preset/inputs/1", "", ".git folder",
+		".git in a build input": {
+			func(m *plugin.Tool) { m.Build.Inputs[1] = ".git/config" },
+			"/build/inputs/1", "", ".git folder",
 		},
 		".git in a script's manifest": {
 			func(m *plugin.Tool) { m.Programs[0].Script.Manifest = ".git/package.json" },
@@ -357,7 +357,7 @@ func TestJudgeAnswersTheFirstRefusalInTheManifestsOrder(t *testing.T) {
 	m := good()
 	m.Programs[2].At.Path = ".git/tidy"
 	m.Programs[1].Found.VersionPattern = new("no group")
-	m.Preset.Path = ".git/x"
+	m.Build.Names[0] = ".git/x"
 	for range 20 {
 		if me := refusal(t, m); me.Path != "/programs/1/version_pattern" {
 			t.Fatalf("refused at %s, and grant 1 comes first", me.Path)
@@ -370,8 +370,8 @@ func TestJudgeAnswersTheFirstRefusalInTheManifestsOrder(t *testing.T) {
 func TestJudgeRefusesAReservedFolderByEverySpelling(t *testing.T) {
 	t.Parallel()
 	fields := map[string]func(m *plugin.Tool, path string){
-		"/preset/path":         func(m *plugin.Tool, p string) { m.Preset.Path = p },
-		"/preset/inputs/0":     func(m *plugin.Tool, p string) { m.Preset.Inputs[0] = p },
+		"/build/names/0":       func(m *plugin.Tool, p string) { m.Build.Names[0] = p },
+		"/build/inputs/0":      func(m *plugin.Tool, p string) { m.Build.Inputs[0] = p },
 		"/resolve_from":        func(m *plugin.Tool, p string) { m.ResolveFrom = new(p) },
 		"/programs/2/path":     func(m *plugin.Tool, p string) { m.Programs[2].At.Path = p },
 		"/programs/0/manifest": func(m *plugin.Tool, p string) { m.Programs[0].Script.Manifest = p },
@@ -404,7 +404,7 @@ func TestJudgeLeavesANearNameAlone(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{".github/workflows/x.yml", ".gitignore", "a/.gitattributes", "git/config", "x.git/config", ".git-hooks/x", "..git/x", ".gitx./y"} {
 		m := good()
-		m.Preset.Path, m.Preset.Inputs[0], m.ResolveFrom = path, path, new(path)
+		m.Build.Names[0], m.Build.Inputs[0], m.ResolveFrom = path, path, new(path)
 		m.Programs[2].At.Path, m.Programs[0].Script.Manifest = path, path
 		if err := plugins.Judge(m); err != nil {
 			t.Errorf("%q is refused: %v", path, err)
@@ -419,7 +419,7 @@ func TestJudgeLeavesANearNameAlone(t *testing.T) {
 	}
 	m := good()
 	m.Programs[2].At.Path = "deps/.bin/tidy"
-	m.Preset.Inputs[0] = "deps/.bin/x"
+	m.Build.Inputs[0] = "deps/.bin/x"
 	if err := plugins.Judge(m); err != nil {
 		t.Errorf(".bin outside a script's manifest is refused: %v", err)
 	}
@@ -462,7 +462,9 @@ func TestARefusalEscapesTheManifestsWords(t *testing.T) {
 func TestJudgeHoldsPresetReadbackToItsLimits(t *testing.T) {
 	t.Parallel()
 	with := func(r plugin.PresetReadback) func(m *plugin.Tool) {
-		return func(m *plugin.Tool) { m.Preset.Readback = &r }
+		return func(m *plugin.Tool) {
+			m.Build = &plugin.ManifestBuild{Names: []string{"lintel.config.mjs"}, Readback: &r}
+		}
 	}
 	over := make([]string, 1025)
 	for i := range over {
@@ -472,16 +474,16 @@ func TestJudgeHoldsPresetReadbackToItsLimits(t *testing.T) {
 		plant     func(m *plugin.Tool)
 		path, say string
 	}{
-		"a readback with no member":               {with(plugin.PresetReadback{}), "/preset/readback", "holds no member"},
-		"an empty defaults":                       {with(plugin.PresetReadback{Defaults: []string{}}), "/preset/readback/defaults", "is empty"},
-		"more defaults than the bound":            {with(plugin.PresetReadback{Defaults: over}), "/preset/readback/defaults", "the bound is 1024"},
-		"an empty name":                           {with(plugin.PresetReadback{Defaults: []string{""}}), "/preset/readback/defaults/0", "is empty"},
-		"a control character in a name":           {with(plugin.PresetReadback{Defaults: []string{"a", "b\x1b[31m"}}), "/preset/readback/defaults/1", "does not show as written"},
-		"a name past 128 bytes":                   {with(plugin.PresetReadback{Defaults: []string{"a", strings.Repeat("b", 129)}}), "/preset/readback/defaults/1", "the bound is 128"},
-		"a name past 128 bytes, in 65 characters": {with(plugin.PresetReadback{Defaults: []string{"a", strings.Repeat("é", 65)}}), "/preset/readback/defaults/1", "is 130 bytes"},
-		"a name out of byte order":                {with(plugin.PresetReadback{Defaults: []string{"b", "a"}}), "/preset/readback/defaults/1", "byte order"},
-		"upper case after lower case":             {with(plugin.PresetReadback{Defaults: []string{"a", "B"}}), "/preset/readback/defaults/1", "byte order"},
-		"a name given twice":                      {with(plugin.PresetReadback{Defaults: []string{"a", "b", "b"}}), "/preset/readback/defaults/2", "also defaults 1's"},
+		"a readback with no member":               {with(plugin.PresetReadback{}), "/build/readback", "holds no member"},
+		"an empty defaults":                       {with(plugin.PresetReadback{Defaults: []string{}}), "/build/readback/defaults", "is empty"},
+		"more defaults than the bound":            {with(plugin.PresetReadback{Defaults: over}), "/build/readback/defaults", "the bound is 1024"},
+		"an empty name":                           {with(plugin.PresetReadback{Defaults: []string{""}}), "/build/readback/defaults/0", "is empty"},
+		"a control character in a name":           {with(plugin.PresetReadback{Defaults: []string{"a", "b\x1b[31m"}}), "/build/readback/defaults/1", "does not show as written"},
+		"a name past 128 bytes":                   {with(plugin.PresetReadback{Defaults: []string{"a", strings.Repeat("b", 129)}}), "/build/readback/defaults/1", "the bound is 128"},
+		"a name past 128 bytes, in 65 characters": {with(plugin.PresetReadback{Defaults: []string{"a", strings.Repeat("é", 65)}}), "/build/readback/defaults/1", "is 130 bytes"},
+		"a name out of byte order":                {with(plugin.PresetReadback{Defaults: []string{"b", "a"}}), "/build/readback/defaults/1", "byte order"},
+		"upper case after lower case":             {with(plugin.PresetReadback{Defaults: []string{"a", "B"}}), "/build/readback/defaults/1", "byte order"},
+		"a name given twice":                      {with(plugin.PresetReadback{Defaults: []string{"a", "b", "b"}}), "/build/readback/defaults/2", "also defaults 1's"},
 	} {
 		m := good()
 		row.plant(&m)
@@ -504,7 +506,7 @@ func TestJudgeHoldsPresetReadbackToItsLimits(t *testing.T) {
 		"a name of 64 characters, 128 bytes": {Defaults: []string{strings.Repeat("é", 64)}},
 	} {
 		m := good()
-		m.Preset.Readback = &r
+		m.Build = &plugin.ManifestBuild{Names: []string{"lintel.config.mjs"}, Readback: &r}
 		if err := plugins.Judge(m); err != nil {
 			t.Errorf("%s: Judge refused a readback within its limits: %v", name, err)
 		}

@@ -54,6 +54,8 @@ type upProject struct {
 	// spoil changes the manifest of the plugin that places it, each old text
 	// to the new one after it.
 	spoil []string
+	// bare leaves presetIn to join no stand-in: no plugin of the tool is there.
+	bare bool
 	// ships adds files to every release.
 	ships func(files map[string]string)
 	// files are laid over the project's own, and one that is "" is left out.
@@ -138,6 +140,23 @@ func upgraded(t *testing.T, u upProject) (*porttest.World, model.Plan, *model.Re
 		t.Fatalf("the plan was not made: %+v", out)
 	}
 	return w, out.Plan, nil, nil
+}
+
+// builtFor is u whose releases ship the plugin that builds the placed file,
+// installed in the project and, for version, approved on this machine. It is
+// called before anything reads a release of u: the plugin is part of its bytes.
+func builtFor(u upProject, version string) upProject {
+	u.spoil = mergesOwn()
+	plant := u.plant
+	u.plant = func(t *testing.T, w *porttest.World, p *porttest.StandinPlugin) {
+		t.Helper()
+		if plant != nil {
+			plant(t, w, p)
+		}
+		joins(w, rootOf(t, w))
+		approvesShipped(w, u.release(t, version))
+	}
+	return u
 }
 
 // upWorld is a world that holds u's project and its source.

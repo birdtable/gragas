@@ -22,8 +22,8 @@ func (r toolReader) presetNames() (names []string, as string) {
 		names = []string{n}
 	} else if len(r.manifest.Place) == 1 {
 		names = r.manifest.Place
-	} else if p := r.manifest.Preset; len(r.manifest.Place) == 0 && p != nil && p.Path != "" {
-		names = []string{p.Path}
+	} else if b := r.manifest.Build; len(r.manifest.Place) == 0 && b != nil {
+		names = b.Names
 	}
 	return names, as
 }

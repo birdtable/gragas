@@ -69,12 +69,23 @@ func (e *PlaceRefused) Error() string {
 }
 
 // Placed says whether a file the lock holds is one gragas placed: a file of a
-// tool's folder in .gragas/presets.
-func Placed(at string) bool {
+// tool's folder in .gragas/presets, or below it.
+func Placed(at string) bool { return PlacedTool(at) != "" }
+
+// PlacedTool is the tool whose folder in .gragas/presets the file at is of, or
+// below, "" where at is none gragas places.
+func PlacedTool(at string) string {
 	rest, ok := strings.CutPrefix(at, presetsFolder+"/")
 	tool, name, two := strings.Cut(rest, "/")
-	return ok && two && oneStep(tool) && oneStep(name)
+	if !ok || !two || !oneStep(tool) || !belowTool(name) {
+		return ""
+	}
+	return tool
 }
+
+// belowTool says whether name is a path below a tool's folder, none of its
+// steps one gragas or git keeps for itself.
+func belowTool(name string) bool { return validLockPath(name) && !OfGragasOrGit(name) }
 
 // PlacedIn is the folder of the project that holds the file at, relative to the
 // root and "" for the root itself, where at is a file gragas placed.
@@ -125,18 +136,19 @@ func oneStep(s string) bool { return validLockPath(s) && !strings.Contains(s, "/
 // is not written again for them.
 //
 // A held file outside the presets folder is no placed file, and stays in the
-// lock as it is. A tool or a name that is not one step is an error, though the
-// manifest it came from was judged: the path is held where it is made.
+// lock as it is. A tool that is not one step, or a name that is no path below
+// its folder, is an error, though the answer it came from was judged: the path
+// is held where it is made.
 //
 // unused are the tools no part of the project uses, and the line of a held file
 // of one says that rather than that the release places it no more.
 func PlaceFiles(folder string, files []PlaceFile, held []model.LockFile, have map[string][]byte, unused ...string) (Placing, error) {
 	want := map[string]PlaceFile{}
 	for _, f := range files {
-		if !oneStep(f.Tool) || !oneStep(f.Name) {
-			return Placing{}, fmt.Errorf("the release places %q for %q, which is not one name below %s/<tool>/", f.Name, f.Tool, presetsFolder)
+		if !oneStep(f.Tool) || !belowTool(f.Name) {
+			return Placing{}, fmt.Errorf("the release places %q for %q, which is no path below %s/<tool>/", f.Name, f.Tool, presetsFolder)
 		}
-		if strings.HasPrefix(strings.ToLower(f.Name), ".git") {
+		if strings.HasPrefix(strings.ToLower(path.Base(f.Name)), ".git") {
 			return Placing{}, fmt.Errorf("the release places %q for %q, a name git reads as its own", f.Name, f.Tool)
 		}
 		if _, twice := want[f.Path()]; twice {
@@ -164,7 +176,7 @@ func PlaceFiles(folder string, files []PlaceFile, held []model.LockFile, have ma
 		f, placed := want[at]
 		data, there := have[at]
 		one := placeOne{at: at, shown: path.Join(folder, at), tool: f.Tool, own: f.Own, placed: placed, there: there, locked: locked[at], want: f.Data, have: data}
-		if tool := path.Base(path.Dir(at)); slices.Contains(unused, tool) {
+		if tool := PlacedTool(at); slices.Contains(unused, tool) {
 			one.unused = tool
 		}
 		if why := one.refused(); why != "" {

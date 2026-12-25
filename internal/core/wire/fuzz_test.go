@@ -36,7 +36,7 @@ func refusedAs(err error) bool {
 // cap: the response, an opaque value in canonical form.
 func FuzzDecodeResponse(f *testing.F) {
 	// each seed is the operation it is an answer to: 0 plan, 1 entries,
-	// 2 findings, 3 rank, 4 preset; the same rows are in testdata/fuzz.
+	// 2 findings, 3 rank, 4 build; the same rows are in testdata/fuzz.
 	seeds := []struct {
 		op   uint8
 		data []byte
@@ -106,11 +106,11 @@ func FuzzDecodeResponse(f *testing.F) {
 				return answerOf(t, x.ToCanon()), err
 			}
 		default:
-			var r plugin.PresetResponse
-			r, err = c.DecodePreset(data, "mark")
+			var r plugin.BuildResponse
+			r, err = c.DecodeBuild(data, "mark")
 			body = r.ToCanon()
 			reread = func(b []byte) ([]byte, error) {
-				x, err := c.DecodePreset(b, "mark")
+				x, err := c.DecodeBuild(b, "mark")
 				return answerOf(t, x.ToCanon()), err
 			}
 		}

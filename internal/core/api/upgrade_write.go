@@ -101,12 +101,15 @@ func (w *upgradeWrite) read() error {
 // preset do. A file someone changed or wrote is refused by name.
 func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	r, l, held := w.r, w.r.l, w.r.lock.Tools
+	unfit := func(err error) error {
+		return refusedOver(err, advise(r.maintainer("to mend release "+to.pin.version)), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
+	}
 	files, err := placesOf(r.p.Tree, to, l.Pin.Parts(), placedProject{root: l.Root, folder: l.Folder})
 	if err == nil {
 		w.shipped, err = releasedPlugins(r.p.Tree, to.held)
 	}
 	if err != nil {
-		return refusedOver(err, advise(r.maintainer("to mend release "+to.pin.version)), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
+		return unfit(err)
 	}
 	words := placeWords{"gragas upgrade", r.say}
 	w.brings = &pluginsYes{trust: r.p.Trust, line: r.ask.Line, say: r.say}
@@ -114,10 +117,14 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 		return err
 	}
 	own := r.ask.own(r.p.Tree, l.Root, l.Folder, words).over(w.shipped, w.brings)
-	if files, err = own.fill(ctx, files, to.book, l.Pin.Places); err != nil {
+	in, err := bookedAt(ctx, r.p, l, r.ask, to, projectBooked{pinned: l.Pin.Places, held: held})
+	if err != nil {
 		return err
 	}
-	if files, err = own.into(ctx, files, held); err != nil {
+	if files, err = own.built(ctx, files, in); err != nil {
+		if _, changed := errors.AsType[*release.Refused](err); changed {
+			return unfit(err)
+		}
 		return err
 	}
 	w.placed, w.placedFrom, err = w.brings.placing(own, files, held, words)

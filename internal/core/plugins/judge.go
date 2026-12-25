@@ -75,15 +75,12 @@ func (e *ManifestError) Error() string {
 //   - cache-vars in needs when no grant gives cache_vars;
 //   - a baseline when needs does not name tool-baseline, and tool-baseline
 //     in needs when the manifest holds no baseline;
-//   - a preset.more when needs does not name preset-files, and preset-files in
-//     needs when the manifest holds no preset.more;
-//   - a preset file that is one name with another of them, or a folder of it;
 //   - a counted.exclusions path, or a counted.loosening at, given a second
 //     time: the schema's uniqueItems compares whole entries, so
 //     it cannot hold one path to one entry, and a path given twice would count
 //     its rows twice;
 //   - what contract 2 adds, held together (judgeWiring): place, setting,
-//     the import's target, the install's words, locate and waive.comment;
+//     the install's words, locate and waive.comment;
 //   - a path that passes through a .git folder in locate's manifest or
 //     modfile, as in each path above.
 //
@@ -122,13 +119,10 @@ func Judge(m plugin.Tool) error {
 	if err := judgeReads(m); err != nil {
 		return err
 	}
-	if m.Preset != nil {
-		if err := judgeReadback(m.Preset.Readback); err != nil {
+	if m.Build != nil {
+		if err := judgeReadback(m.Build.Readback); err != nil {
 			return err
 		}
-	}
-	if err := judgePresetFiles(m); err != nil {
-		return err
 	}
 	if err := judgeWiring(m); err != nil {
 		return err
@@ -136,10 +130,10 @@ func Judge(m plugin.Tool) error {
 	return judgePaths(m)
 }
 
-// maxDefaults is the bound the schema states on preset.readback.defaults.
+// maxDefaults is the bound the schema states on build.readback.defaults.
 const maxDefaults = 1024
 
-// judgeReadback holds preset.readback to its limits: the schema
+// judgeReadback holds build.readback to its limits: the schema
 // cannot say that the keys are in byte order, and a value built in Go and not
 // read from a document has met no schema, so it also refuses what the schema
 // refuses. It refuses, naming the member: a readback with no member; an empty
@@ -150,7 +144,7 @@ func judgeReadback(r *plugin.PresetReadback) error {
 	if r == nil {
 		return nil
 	}
-	const at = "/preset/readback"
+	const at = "/build/readback"
 	if r.Severity == nil && r.Defaults == nil {
 		return &ManifestError{Path: at, Why: "holds no member: leave readback out, or say severity or defaults"}
 	}
@@ -251,17 +245,16 @@ func judgePaths(m plugin.Tool) error {
 type atPath struct{ at, path string }
 
 // manifestPaths are the paths of m a step or a read is pointed at, in the
-// order a refusal names the first: the preset and its inputs, resolve_from,
+// order a refusal names the first: what build writes and is handed, resolve_from,
 // and the file a locator reads.
 func manifestPaths(m plugin.Tool) []atPath {
 	var out []atPath
-	if m.Preset != nil {
-		out = append(out, atPath{"/preset/path", m.Preset.Path})
-		for i, x := range m.Preset.More {
-			out = append(out, atPath{fmt.Sprintf("/preset/more/%d/path", i), x.Path})
+	if m.Build != nil {
+		for i, name := range m.Build.Names {
+			out = append(out, atPath{fmt.Sprintf("/build/names/%d", i), name})
 		}
-		for i, in := range m.Preset.Inputs {
-			out = append(out, atPath{fmt.Sprintf("/preset/inputs/%d", i), in})
+		for i, in := range m.Build.Inputs {
+			out = append(out, atPath{fmt.Sprintf("/build/inputs/%d", i), in})
 		}
 	}
 	if m.ResolveFrom != nil {
@@ -358,7 +351,7 @@ var cacheVarName = regexp.MustCompile(`^([A-Z][A-Z0-9_]*)?CACHE[A-Z0-9_]*$`)
 
 // judgeFeatures holds each feature and what needs it to each other.
 func judgeFeatures(m plugin.Tool) error {
-	for _, judge := range []func(plugin.Tool) error{judgeCacheFeature, judgeBaselineFeature, judgePresetFilesFeature} {
+	for _, judge := range []func(plugin.Tool) error{judgeCacheFeature, judgeBaselineFeature} {
 		if err := judge(m); err != nil {
 			return err
 		}
@@ -406,47 +399,6 @@ func judgeBaselineFeature(m plugin.Tool) error {
 		return &ManifestError{Path: "/baseline", Why: fmt.Sprintf("the manifest holds baseline and needs does not name %s: a manifest that holds baseline needs the feature, so an engine without it refuses the plugin and counts no file by it", plugin.Shown(plugin.FeatureToolBaseline))}
 	case m.Baseline == nil && need >= 0:
 		return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no baseline: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureToolBaseline))}
-	}
-	return nil
-}
-
-// judgePresetFilesFeature holds preset.more and the feature preset-files to
-// each other, as judgeBaselineFeature holds baseline: a manifest that holds
-// more files and does not need the feature is refused, so no engine writes the
-// first file and says nothing of the others.
-func judgePresetFilesFeature(m plugin.Tool) error {
-	need := slices.Index(m.Needs, plugin.FeaturePresetFiles)
-	held := m.Preset != nil && m.Preset.More != nil
-	switch {
-	case held && need < 0:
-		return &ManifestError{Path: "/preset/more", Why: fmt.Sprintf("the manifest holds preset.more and needs does not name %s: a manifest that holds more files needs the feature, so an engine without it refuses the plugin and leaves none of them unwritten", plugin.Shown(plugin.FeaturePresetFiles))}
-	case !held && need >= 0:
-		return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no preset.more: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeaturePresetFiles))}
-	}
-	return nil
-}
-
-// maxMore is the bound the schema states on preset.more.
-const maxMore = 16
-
-// judgePresetFiles holds the further preset files to their count, and the
-// declared files apart: no two are one name on a disk that folds case
-// (model.SameName, part by part), and none is a folder of another, so each is a
-// file of its own.
-func judgePresetFiles(m plugin.Tool) error {
-	if m.Preset == nil || m.Preset.More == nil {
-		return nil
-	}
-	if n := len(m.Preset.More); n == 0 || n > maxMore {
-		return &ManifestError{Path: "/preset/more", Why: fmt.Sprintf("holds %d files, and it holds 1 to %d", n, maxMore)}
-	}
-	paths := PresetPaths(m)
-	for i := 1; i < len(paths); i++ {
-		for _, before := range paths[:i] {
-			if sameOrUnder(paths[i], before) {
-				return &ManifestError{Path: fmt.Sprintf("/preset/more/%d/path", i-1), Why: fmt.Sprintf("%s and %s are one name, or one is a folder of the other: each preset file is a file of its own", plugin.Shown(paths[i]), plugin.Shown(before))}
-			}
-		}
 	}
 	return nil
 }

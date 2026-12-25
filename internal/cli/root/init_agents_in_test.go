@@ -81,7 +81,7 @@ func seedPlugin(j *journalProcess, manifest, module []byte) model.Digest {
 
 // harnessManifest is the manifest of the harness plugin helper over module.
 func harnessManifest(module []byte) []byte {
-	return []byte(`{"contract":3,"harness":{"file_pattern":{"field":"paths","form":"list"},"folder":".helper",` +
+	return []byte(`{"contract":4,"harness":{"file_pattern":{"field":"paths","form":"list"},"folder":".helper",` +
 		`"hook":{"argv":["gragas","query","{query}","--file-at","tool_input.file_path","--hook"],"event":"BeforeEdit","file":".helper/settings.json","matcher":"Edit"},` +
 		`"index":"RULES.md"},"kind":"harness","name":"helper","needs":[],"version":"1.0.0","wasm":"` + digest.Prefixed(module) + `"}` + "\n")
 }
@@ -231,7 +231,7 @@ func TestInitPrintsTheCommitLineAndTheBeforeEditLine(t *testing.T) {
 func TestInitOptsInAHarnessOfOneFile(t *testing.T) {
 	t.Parallel()
 	j := withHarnessOf(t, func(module []byte) []byte {
-		return []byte(`{"contract":3,"harness":{"folder":".helper","index":"RULES.md"},"kind":"harness","name":"helper",` +
+		return []byte(`{"contract":4,"harness":{"folder":".helper","index":"RULES.md"},"kind":"harness","name":"helper",` +
 			`"needs":[],"version":"1.0.0","wasm":"` + digest.Prefixed(module) + `"}` + "\n")
 	}, nil, "--agents", "helper", "--apply")
 	code := j.run()
@@ -262,13 +262,13 @@ func TestInitSaysWhyAHarnessCannotBeOpted(t *testing.T) {
 		"not installed": {[]string{"--agents", "other", "--apply"}, nil, exit.NotReady, "gragas plugin add <folder>"},
 		"not approved": {[]string{"--agents", "helper", "--apply"}, func(j *journalProcess) {
 			module := []byte("another module")
-			seedPlugin(j, []byte(`{"contract":3,"harness":{"file_pattern":{"field":"paths","form":"list"},"folder":".helper",`+
+			seedPlugin(j, []byte(`{"contract":4,"harness":{"file_pattern":{"field":"paths","form":"list"},"folder":".helper",`+
 				`"hook":{"argv":["gragas","query","{query}","--file-at","tool_input.file_path","--hook"],"event":"BeforeEdit","file":".helper/settings.json","matcher":"Edit"},`+
 				`"index":"RULES.md"},"kind":"harness","name":"helper","needs":[],"version":"1.0.0","wasm":"`+digest.Prefixed(module)+`"}`+"\n"), module)
 		}, exit.NotReady, "is not approved on this machine"},
 		"a tool's plugin": {[]string{"--agents", "helper", "--apply"}, func(j *journalProcess) {
 			module := []byte("tool module")
-			seedPlugin(j, []byte(`{"contract":3,"delivery":"none","extends":false,"kind":"tool","name":"helper","needs":[],`+
+			seedPlugin(j, []byte(`{"contract":4,"delivery":"none","extends":false,"kind":"tool","name":"helper","needs":[],`+
 				`"programs":[{"id":"helper","path":"bin/helper","version_argv":["--version"],"versions":">=1.0.0 <2.0.0"}],"provides":["entries"],`+
 				`"targets":["source"],"tool":"helper","tool_versions":">=1.0.0 <2.0.0","version":"1.0.0","warning":false,"wasm":"`+digest.Prefixed(module)+`"}`+"\n"), module)
 		}, exit.Refused, "helper is a tool's plugin, not a harness's"},

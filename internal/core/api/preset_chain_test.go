@@ -78,11 +78,11 @@ func TestProveProvesThePresetItsCheckJudged(t *testing.T) {
 	t.Parallel()
 	pw := newProveWorld(t, settledRules(), judgedDecision("go.errors.2"))
 	var rules [][]string
-	pw.standin.OnPreset = func(r plugin.PresetRequest) (plugin.PresetResponse, error) {
-		for _, e := range r.Entries {
+	pw.standin.OnBuild = func(r plugin.BuildRequest) (plugin.BuildResponse, error) {
+		for _, e := range entriesOf(r) {
 			rules = append(rules, e.Rules)
 		}
-		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "x\n"}}}, nil
+		return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: "x\n", Role: plugin.RoleBuilt}}}, nil
 	}
 	if _, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false)); err != nil {
 		t.Fatal(err)

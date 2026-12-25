@@ -118,7 +118,7 @@ func TestACopyThatChangesBeforeThePlanIsRefused(t *testing.T) {
 		"baseline": ledger(counting),
 		"preset": func(t *testing.T) (*porttest.World, *coreapi.Change, *model.Refusal, error) {
 			t.Helper()
-			u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}
+			u := builtFor(upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}, "1.0.0")
 			u.files = map[string]string{upLock: presetHolds(t, u, "")}
 			w := upWorld(t, u)
 			fetchedInto(t, w, porttest.TreeSum(u.release(t, u.pin)))

@@ -16,9 +16,9 @@ import (
 const pluginWasm = "\x00asm\x01\x00\x00\x00"
 
 // pluginManifest is the manifest of lint-a, a module that answers nothing.
-const pluginManifest = `{"contract": 3, "needs": [], "kind": "tool", "name": "lint-a", "version": "2.0.0", "tool": "lint-a", "tool_versions": ">=10.13.0 <11.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "lint-a", "path": "bin/lint-a", "version_argv": ["--version"], "versions": ">=10.13.0 <11.0.0"}], `
+const pluginManifest = `{"contract": 4, "needs": [], "kind": "tool", "name": "lint-a", "version": "2.0.0", "tool": "lint-a", "tool_versions": ">=10.13.0 <11.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "lint-a", "path": "bin/lint-a", "version_argv": ["--version"], "versions": ">=10.13.0 <11.0.0"}], `
 
-const pluginRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"entries"}`
+const pluginRequest = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":4,"features":[],"op":"entries"}`
 
 // pluginResponse is the saved answer of the case: no entries, which reads.
 const pluginResponse = `{"ok":{"entries":[]}}`
@@ -26,7 +26,7 @@ const pluginResponse = `{"ok":{"entries":[]}}`
 // standinManifest is the manifest of the stand-in's bundle: the entries and
 // plan it answers, the tool versions of the host's own tests, and the one
 // program its plan for run names.
-const standinManifest = `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["plan", "entries", "findings", "rank", "preset"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], `
+const standinManifest = `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["plan", "entries", "findings", "rank", "build", "compare", "report", "comments"], "build": {"requires": [], "names": ["standin.conf"], "inputs": [], "mark": true, "own": "project.conf"}, "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], `
 
 // wasmLine is the manifest's wasm line of module: its SHA-256, prefixed.
 func wasmLine(module []byte) string {
@@ -64,9 +64,10 @@ func pluginChecks(t *testing.T, r result) map[int]string {
 // TestThePluginTestGoldens: standin.wasm, built from
 // the tree, is opened by the binary's own host and run on its cases, and its
 // board shows every check passed on a real module through the sandbox: its
-// manifest provides all five operations, and its cases hold one or more of each
-// (entries, plan, findings, rank and preset), the plan case that refuses a
-// config with a path (C20) and the preset case that refuses options. A bundle
+// manifest provides all eight operations, and its cases hold one or more of
+// each of entries, plan, findings, rank and build, the plan case that refuses a
+// config with a path (C20) and the build case that refuses a line of the
+// project's own. A bundle
 // whose module is no command, with an unknown key, ends on findings naming C1,
 // C3 and C5, and the checks that call the module say why they were not run. The
 // board is the golden, at two widths and as JSON. Risk: a check of the calls

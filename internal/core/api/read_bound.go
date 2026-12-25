@@ -65,12 +65,20 @@ func (p boundedPlugin) Rank(ctx context.Context, in plugin.RankRequest) (plugin.
 	return inSlot(ctx, p.calls, in, p.Plugin.Rank)
 }
 
-func (p boundedPlugin) Preset(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error) {
-	return inSlot(ctx, p.calls, in, p.Plugin.Preset)
+func (p boundedPlugin) Build(ctx context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error) {
+	return inSlot(ctx, p.calls, in, p.Plugin.Build)
 }
 
-func (p boundedPlugin) Merge(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error) {
-	return inSlot(ctx, p.calls, in, p.Plugin.Merge)
+func (p boundedPlugin) Compare(ctx context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error) {
+	return inSlot(ctx, p.calls, in, p.Plugin.Compare)
+}
+
+func (p boundedPlugin) Report(ctx context.Context, in plugin.ReportRequest) (plugin.ReportResponse, error) {
+	return inSlot(ctx, p.calls, in, p.Plugin.Report)
+}
+
+func (p boundedPlugin) Comments(ctx context.Context, in plugin.CommentsRequest) (plugin.CommentsResponse, error) {
+	return inSlot(ctx, p.calls, in, p.Plugin.Comments)
 }
 
 // callSlots is the command's bound of plugin calls, nil for a nil Reads.

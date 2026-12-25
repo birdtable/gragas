@@ -15,7 +15,7 @@ import (
 func standinWithout(t *testing.T, op string) (dir, bundle string) {
 	t.Helper()
 	module := configtest.StandinWasmWithout(t, op)
-	manifest := strings.Replace(standinManifest, `"provides": ["plan", "entries", "findings", "rank", "preset"]`, `"provides": `+without(op), 1)
+	manifest := strings.Replace(standinManifest, `"provides": `+without(""), `"provides": `+without(op), 1)
 	if manifest == standinManifest {
 		t.Fatal("the manifest has no provides line to change")
 	}
@@ -34,10 +34,10 @@ func standinWithout(t *testing.T, op string) (dir, bundle string) {
 	return dir, "plugins/standin/1.0.0"
 }
 
-// without is the list of the five operations but op.
+// without is the list of the eight operations but op.
 func without(op string) string {
 	var out []string
-	for _, o := range []string{"plan", "entries", "findings", "rank", "preset"} {
+	for _, o := range []string{"plan", "entries", "findings", "rank", "build", "compare", "report", "comments"} {
 		if o != op {
 			out = append(out, o)
 		}

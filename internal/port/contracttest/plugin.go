@@ -138,15 +138,25 @@ func pluginCall(t *testing.T, p port.Plugin, op plugin.Op, body canon.Object) (c
 		read(&in)
 		r, err := p.Rank(ctx, in)
 		return r.ToCanon(), err
-	case plugin.OpPreset:
-		var in plugin.PresetRequest
+	case plugin.OpBuild:
+		var in plugin.BuildRequest
 		read(&in)
-		r, err := p.Preset(ctx, in)
+		r, err := p.Build(ctx, in)
 		return r.ToCanon(), err
-	case plugin.OpMerge:
-		var in plugin.MergeRequest
+	case plugin.OpCompare:
+		var in plugin.CompareRequest
 		read(&in)
-		r, err := p.Merge(ctx, in)
+		r, err := p.Compare(ctx, in)
+		return r.ToCanon(), err
+	case plugin.OpReport:
+		var in plugin.ReportRequest
+		read(&in)
+		r, err := p.Report(ctx, in)
+		return r.ToCanon(), err
+	case plugin.OpComments:
+		var in plugin.CommentsRequest
+		read(&in)
+		r, err := p.Comments(ctx, in)
 		return r.ToCanon(), err
 	}
 	t.Fatalf("the case names the operation %q, which is none", op)

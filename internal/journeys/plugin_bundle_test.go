@@ -47,7 +47,7 @@ type lockRow struct{ name, version, source string }
 // by the digest in digests (name@version), or by none.
 func lockOf(rows []lockRow, digests map[string]string) string {
 	var sb strings.Builder
-	sb.WriteString("{\"contract\": 3, \"plugins\": [")
+	sb.WriteString("{\"contract\": 4, \"plugins\": [")
 	for i, r := range rows {
 		d := digests[r.name+"@"+r.version]
 		if d == "" {

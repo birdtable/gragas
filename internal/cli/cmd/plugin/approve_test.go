@@ -130,17 +130,17 @@ func TestApproveUnderJSONIsOneDocument(t *testing.T) {
 	}
 }
 
-// TestApproveShowsEveryPresetFile: each file the plugin writes is a row of the
+// TestApproveShowsEveryBuiltFile: each file the plugin may build is a row of the
 // screen.
-func TestApproveShowsEveryPresetFile(t *testing.T) {
+func TestApproveShowsEveryBuiltFile(t *testing.T) {
 	t.Parallel()
 	a := shownPlugin()
-	a.Preset, a.PresetMore = "a.conf", []string{"conf/b.conf", "conf/c.conf"}
+	a.Builds = []string{"a.conf", "conf/b.conf", "conf/c.conf"}
 	s := &session{shown: a}
 	run(t, s, "approve", "alpha")
 	screen := fmt.Sprint(s.ending.Lead)
-	for _, p := range []string{a.Preset, a.PresetMore[0], a.PresetMore[1]} {
-		if want := "preset       " + p; !strings.Contains(screen, want) {
+	for _, p := range a.Builds {
+		if want := "builds       " + p; !strings.Contains(screen, want) {
 			t.Errorf("the screen lacks %q: %s", want, screen)
 		}
 	}

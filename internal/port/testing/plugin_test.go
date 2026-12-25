@@ -28,7 +28,7 @@ func ref() model.PluginRef { return model.PluginRef{Name: "standin", Version: "1
 func installed(t *testing.T) (port.Plugin, *porttest.StandinPlugin) {
 	t.Helper()
 	p := &porttest.StandinPlugin{
-		Facts:     plugin.Tool{Name: "standin", Version: "1.0.0", Provides: []plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpPreset}},
+		Facts:     plugin.Tool{Name: "standin", Version: "1.0.0", Provides: []plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpBuild}},
 		OnPlan:    func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil },
 		OnEntries: func(plugin.EntriesRequest) (plugin.EntriesResponse, error) { return plugin.EntriesResponse{}, nil },
 		OnFindings: func(plugin.FindingsRequest) (plugin.FindingsResponse, error) {
@@ -41,8 +41,8 @@ func installed(t *testing.T) (port.Plugin, *porttest.StandinPlugin) {
 			}
 			return plugin.RankResponse{Words: w}, nil
 		},
-		OnPreset: func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-			return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "a", Text: "b"}}}, nil
+		OnBuild: func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "a", Text: "b"}}}, nil
 		},
 	}
 	var s porttest.Standin
@@ -72,13 +72,13 @@ func TestEveryOperationIsDrivenThroughThePort(t *testing.T) {
 	if r, err := got.Rank(ctx, plugin.RankRequest{Pairs: make([]plugin.Pair, 2)}); err != nil || len(r.Words) != 2 {
 		t.Errorf("Rank: %v, %v", r, err)
 	}
-	if r, err := got.Preset(ctx, plugin.PresetRequest{}); err != nil || len(r.Files) != 1 {
-		t.Errorf("Preset: %v, %v", r, err)
+	if r, err := got.Build(ctx, plugin.BuildRequest{}); err != nil || len(r.Files) != 1 {
+		t.Errorf("Build: %v, %v", r, err)
 	}
 	if got.Manifest().Name != "standin" {
 		t.Errorf("Manifest().Name = %q", got.Manifest().Name)
 	}
-	want := []plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpPreset}
+	want := []plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpBuild}
 	if c := p.Calls(); len(c) != len(want) || c[0] != want[0] || c[4] != want[4] {
 		t.Errorf("Calls = %v, want %v and no call for Manifest", c, want)
 	}
@@ -93,14 +93,14 @@ func TestACodeOfThePluginIsAnErrorThatKeepsItsCodeAndPath(t *testing.T) {
 		t.Run(string(code), func(t *testing.T) {
 			t.Parallel()
 			var s porttest.Standin
-			s.Install(root, ref(), &porttest.StandinPlugin{OnPreset: func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-				return plugin.PresetResponse{}, &plugin.CallError{Code: code, Message: "no", Path: "/entries/3/options"}
+			s.Install(root, ref(), &porttest.StandinPlugin{OnBuild: func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+				return plugin.BuildResponse{}, &plugin.CallError{Code: code, Message: "no", Path: "/entries/3/options"}
 			}})
 			got, err := s.Open(context.Background(), root, ref())
 			if err != nil {
 				t.Fatal(err)
 			}
-			_, err = got.Preset(context.Background(), plugin.PresetRequest{})
+			_, err = got.Build(context.Background(), plugin.BuildRequest{})
 			var pe *plugin.CallError
 			if !errors.As(err, &pe) || pe.Code != code || pe.Path != "/entries/3/options" {
 				t.Errorf("err = %v, want a CallError of %s at /entries/3/options", err, code)

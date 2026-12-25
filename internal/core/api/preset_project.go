@@ -14,9 +14,9 @@ import (
 	"path"
 	"slices"
 
-	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -54,12 +54,8 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if at.Pin.Version == "" {
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: at.PinPath + " names a folder, and only a release places a file in a project", Next: "gragas status"}
 	}
-	for _, f := range []string{at.PinPath, out.lock} {
-		in, err := inputOf(p.Tree, at.Root, f)
-		if err != nil {
-			return projectPlaces{}, err
-		}
-		out.inputs = append(out.inputs, in)
+	if out.inputs, err = namedInputs(p.Tree, at.Root, at.PinPath, out.lock); err != nil {
+		return projectPlaces{}, err
 	}
 	out.l, err = loadAtLock(ctx, p, start, pinFile, ask)
 	if hint, refused := copyHint(err); refused {
@@ -72,10 +68,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if err != nil {
 		return projectPlaces{}, err
 	}
-	got, err := heldAtLock(ctx, p, out.l, ask)
-	if RefusedRelease(err) {
-		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: Reason(err), Next: lockedHint(err, out.l), Advice: true, Cause: err}
-	}
+	got, err := heldToPlace(ctx, p, out.l, ask)
 	if err != nil {
 		return projectPlaces{}, err
 	}
@@ -88,54 +81,29 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		}
 	}
 	pin := out.l.Pin
-	if out.files, err = placesOf(p.Tree, got, pin.Parts(), placedProject{root: out.l.Root, folder: out.l.Folder}); err != nil {
-		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
+	unfit := func(err error) error {
+		return &model.PresetStop{Word: model.Refused, Why: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
 			Next: "ask the maintainer of " + pin.Rulebook + " to mend release " + pin.Version, Advice: true, Cause: err}
+	}
+	if out.files, err = placesOf(p.Tree, got, pin.Parts(), placedProject{root: out.l.Root, folder: out.l.Folder}); err != nil {
+		return projectPlaces{}, unfit(err)
 	}
 	if len(out.files.files) == 0 && !held && named == nil {
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
 	own := ask.own(p.Tree, out.l.Root, out.l.Folder, placeWords{presetLine, say})
-	if out.files, err = own.fill(ctx, out.files, got.book, pin.Places); err != nil {
+	in, err := bookedAt(ctx, p, out.l, ask, got, projectBooked{pinned: pin.Places, held: out.l.Records.Lock.Tools})
+	if err != nil {
 		return projectPlaces{}, err
 	}
-	if out.files, err = own.into(ctx, out.files, out.l.Records.Lock.Tools); err != nil {
+	if out.files, err = own.built(ctx, out.files, in); err != nil {
+		// a release file changed since its list was held, whichever read finds it
+		if _, changed := errors.AsType[*release.Refused](err); changed {
+			err = unfit(err)
+		}
 		return projectPlaces{}, err
 	}
 	return out, nil
-}
-
-// presetLine is the line a refusal of preset in a project says to type after.
-const presetLine = "gragas preset"
-
-// presetStop is err as a run that has no plan yet ends on it: what a plan
-// ends refused or not ready on is a stop with that word, its hint advice where
-// the error says so.
-func presetStop(err error) error {
-	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
-		return &model.PresetStop{Word: model.Refused, Why: r.Reason, Next: r.Hint, Advice: r.Advice}
-	}
-	if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
-		return &model.PresetStop{Word: model.NotReady, Why: r.Reason, Next: r.Hint, Advice: r.Advice}
-	}
-	return err
-}
-
-// presetRefused is err as the change ends on it before there is a plan: a
-// release not fit to place a file is a refusal, and any other error is itself.
-func presetRefused(err error) (*Change, *model.Refusal, error) {
-	stop, ok := errors.AsType[*model.PresetStop](err)
-	if !ok || stop.Cause == nil {
-		return nil, nil, err
-	}
-	r, nerr := model.NewRefusal(stop.Word, stop.Why, nil, stop.Next)
-	if nerr != nil {
-		return nil, nil, fmt.Errorf("make the refusal: %w", nerr)
-	}
-	if stop.Advice {
-		r = r.AsAdvice()
-	}
-	return nil, &r, nil
 }
 
 // ProjectPresetCheck compares each file the release of the lock places with
@@ -196,7 +164,7 @@ func (r projectPlaces) dropped(tree port.Tree) (PresetReport, error) {
 		if err != nil {
 			return PresetReport{}, err
 		}
-		says, tool := " places it no more", path.Base(path.Dir(h.Path))
+		says, tool := " places it no more", project.PlacedTool(h.Path)
 		if r.files.unused[tool] {
 			says = " places it only for parts this project has none of"
 		}

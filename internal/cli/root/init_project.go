@@ -218,8 +218,9 @@ func (s *session) projectForm(cmd *cobra.Command, f initFlags, fill map[string][
 	return coreapi.ProjectInit{
 		Places:   places,
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
-		Parts: f.parts, Kinds: f.kinds, Publishers: f.publishers, Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
+		Parts: f.parts, Kinds: f.kinds, Publishers: f.publishers, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
 		Moves: f.moves,
+		Files: projectFiles(), OpenHistory: func() (port.History, error) { return s.p.History("init") },
 	}, err
 }
 

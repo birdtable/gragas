@@ -92,7 +92,7 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 		o.grant = "standin"
 	}
 	if o.contract == "" {
-		o.contract = "3"
+		o.contract = "4"
 	}
 	if o.needs == "" {
 		o.needs = "[]"

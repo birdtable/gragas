@@ -1,6 +1,6 @@
 [
  {
-  "contract": 3,
+  "contract": 4,
   "plugins": [
    {
     "name": "eslint",

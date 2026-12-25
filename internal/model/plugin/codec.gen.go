@@ -1,4 +1,4 @@
-// Written by gragas-generate from contract/plugin/v3/*.schema.json; edits are lost, so edit the source and run task gen.
+// Written by gragas-generate from contract/plugin/v4/*.schema.json; edits are lost, so edit the source and run task gen.
 
 package plugin
 
@@ -220,15 +220,15 @@ var (
 	pattern0  = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
 	pattern1  = regexp.MustCompile(`^[\x20-\x7e]*$`)
 	pattern2  = regexp.MustCompile(`^(/([^~/{}$` + "`" + `\x5c]|~[01])*)*$`)
-	pattern3  = regexp.MustCompile(`^([A-Za-z0-9@._/:+-]|\{build\})+$`)
-	pattern4  = regexp.MustCompile(`^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$`)
-	pattern5  = regexp.MustCompile(`^\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$`)
-	pattern6  = regexp.MustCompile(`^[A-Za-z0-9@._/:,=+-]+$`)
-	pattern7  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+ -]|\{tool\}|\$\([A-Za-z0-9@._/:,=+ {}-]*\))+$`)
-	pattern8  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+-]|\{source\}|\{version\})+$`)
-	pattern9  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+ -]|\{tool\}|\{build\}|\{table\}|\$\([A-Za-z0-9@._/:,=+ {}-]*\))+$`)
-	pattern10 = regexp.MustCompile(`^\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$`)
-	pattern11 = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+-]|\{file\})+$`)
+	pattern3  = regexp.MustCompile(`^[A-Za-z0-9@._/:,=+-]+$`)
+	pattern4  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+ -]|\{tool\}|\$\([A-Za-z0-9@._/:,=+ {}-]*\))+$`)
+	pattern5  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+-]|\{source\}|\{version\})+$`)
+	pattern6  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+-]|\{name\}|\{versions\})+$`)
+	pattern7  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+ -]|\{tool\}|\{build\}|\{table\}|\$\([A-Za-z0-9@._/:,=+ {}-]*\))+$`)
+	pattern8  = regexp.MustCompile(`^\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$`)
+	pattern9  = regexp.MustCompile(`^([A-Za-z0-9@._/:,=+-]|\{file\})+$`)
+	pattern10 = regexp.MustCompile(`^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$`)
+	pattern11 = regexp.MustCompile(`^\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$`)
 	pattern12 = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._~-]*(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*$`)
 	pattern13 = regexp.MustCompile(`^([^{}]|\{entry\}|\{rule\}|\{waiver\})*\{waiver\}([^{}]|\{entry\}|\{rule\}|\{waiver\})*$`)
 	pattern14 = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`)

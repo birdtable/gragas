@@ -90,7 +90,7 @@ func TestAProjectWithAPlacedPresetIsMovedOffAReleaseWithNoRulebookByTheStepsItIs
 	source := newPlacingSource(t, env)
 	first := source.release(t, "")
 	dir := newFolder(t)
-	ends(t, "init on the first release", run(t, dir, env, append(source.initArgs(first), "--apply")...), 0, "done")
+	ends(t, "init on the first release", run(t, dir, env, append(source.initGoArgs(first), "--apply")...), 0, "done")
 	ends(t, "check after init", run(t, dir, env, "check"), 4, noReader)
 	commitAll(t, dir, env)
 	next := movedRelease(t, source, first)
@@ -100,7 +100,7 @@ func TestAProjectWithAPlacedPresetIsMovedOffAReleaseWithNoRulebookByTheStepsItIs
 	ontoNoTable(t, source, first, dir)
 
 	takeOutTheLock(t, dir)
-	args := []string{"init", "--version", next.version, "--parts", "base"}
+	args := []string{"init", "--version", next.version, "--parts", "base,go"}
 	write(t, dir, placedPreset, first.files[releasedPreset]+"# mine\n")
 	before := filesBelow(t, dir)
 	ends(t, "init over the placed preset", run(t, dir, env, append(slices.Clone(args), "--apply")...), 5, placedPreset, "gragas did not place it", "# mine")
@@ -117,6 +117,7 @@ func TestAProjectWithAPlacedPresetIsMovedOffAReleaseWithNoRulebookByTheStepsItIs
 		t.Errorf("init placed\n%s\nwant the newer release's\n%s", got, next.files[releasedPreset])
 	}
 	ends(t, "check after the move", run(t, dir, env, "check"), 4, noReader)
+	noGoRuleForBaseAlone(t, env, source, next)
 }
 
 // onBuiltRelease is a project on the first release of a source of its own,
@@ -220,7 +221,7 @@ func ontoNoTable(t *testing.T, source builtSource, first builtRelease, dir strin
 func harnessAdded(t *testing.T, s builtSource) {
 	t.Helper()
 	folder := filepath.Join("author", moveHarness, moveHarnessVersion)
-	manifest := `{"contract":3,"harness":{"folder":".helper","index":"RULES.md"},"kind":"harness","name":"` + moveHarness +
+	manifest := `{"contract":4,"harness":{"folder":".helper","index":"RULES.md"},"kind":"harness","name":"` + moveHarness +
 		`","needs":[],"version":"` + moveHarnessVersion + `","wasm":"` + sha256Of([]byte(pluginWasm)) + `"}` + "\n"
 	put(t, filepath.Join(s.book, folder), map[string]string{"plugin.json": manifest, "plugin.wasm": pluginWasm})
 	ends(t, "plugin add", run(t, s.book, s.env, "plugin", "add", filepath.ToSlash(folder), "--apply"), 0, "done")

@@ -18,7 +18,7 @@ func TestARefusalListIsTakenOnlyFromAPluginThatWasToldTheFeature(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = p.Preset(t.Context(), plugin.PresetRequest{})
+		_, err = p.Build(t.Context(), plugin.BuildRequest{})
 		_, broken := errors.AsType[*plugin.AnswerError](err)
 		if _, kept := errors.AsType[*plugin.CallError](err); kept == (name == "not told") || broken != (name == "not told") {
 			t.Errorf("%s: %T %v", name, err, err)

@@ -180,17 +180,25 @@ func TestAPlacedFileIsNamedFromTheRoot(t *testing.T) {
 	}
 }
 
-// TestAPlacedNameIsOneStep: a tool or a name that is no single step below the
-// presets folder is refused before anything is planned, whatever read it
-// before. Risk: a release's own data picks a path outside the folder.
-func TestAPlacedNameIsOneStep(t *testing.T) {
+// TestAPlacedToolIsOneStepAndItsNameAPathBelowIt: a tool that is no single
+// step below the presets folder, and a name that is no path below its tool's
+// folder, is refused before anything is planned, whatever read it before.
+// Risk: a release's own data picks a path outside the folder.
+func TestAPlacedToolIsOneStepAndItsNameAPathBelowIt(t *testing.T) {
 	t.Parallel()
-	for _, step := range []string{"../../pin.json", "..", ".", "a/b", "/a", "a\\", "", "a\x00b"} {
-		for _, f := range []project.PlaceFile{{Tool: "alpha", Name: step}, {Tool: step, Name: "a.json"}} {
+	for _, no := range []string{"../../pin.json", "..", ".", "a/../../b", "a//b", "a/", "/a", "a\\", "", "a\x00b"} {
+		for _, f := range []project.PlaceFile{{Tool: "alpha", Name: no}, {Tool: no, Name: "a.json"}} {
 			if got, err := project.PlaceFiles("", []project.PlaceFile{f}, nil, nil); err == nil || len(got.Targets) != 0 {
 				t.Errorf("%q of %q = %+v, %v; want it refused", f.Name, f.Tool, got, err)
 			}
 		}
+	}
+	if got, err := project.PlaceFiles("", []project.PlaceFile{{Tool: "a/b", Name: "a.json"}}, nil, nil); err == nil {
+		t.Errorf("a tool of two steps = %+v, want it refused", got)
+	}
+	below, err := project.PlaceFiles("", []project.PlaceFile{{Tool: "alpha", Name: "a/b"}}, nil, nil)
+	if err != nil || len(below.Targets) != 1 || below.Targets[0].Path != ".gragas/presets/alpha/a/b" {
+		t.Errorf("a name below the tool's folder = %+v, %v", below, err)
 	}
 	twice := append(placedAs("a"), placedAs("b")...)
 	if _, err := project.PlaceFiles("", twice, nil, nil); err == nil {
@@ -206,6 +214,21 @@ func TestAPlacedNameGitReadsIsRefused(t *testing.T) {
 		got, err := project.PlaceFiles("", []project.PlaceFile{{Tool: "alpha", Name: name}}, nil, nil)
 		if err == nil || len(got.Targets) != 0 {
 			t.Errorf("PlaceFiles of %q = %+v, %v; want it refused", name, got, err)
+		}
+	}
+}
+
+func TestAPlacedFileMayLieBelowItsToolsFolder(t *testing.T) {
+	t.Parallel()
+	for at, tool := range map[string]string{
+		".gragas/presets/alpha/pkg/a/alpha.json": "alpha",
+		".gragas/presets/alpha/alpha.json":       "alpha",
+		".gragas/presets/alpha":                  "",
+		".gragas/presets/alpha/.git/config":      "",
+		".gragas/presets/alpha/../alpha.json":    "",
+	} {
+		if got := project.PlacedTool(at); got != tool {
+			t.Errorf("PlacedTool(%q) = %q, want %q", at, got, tool)
 		}
 	}
 }

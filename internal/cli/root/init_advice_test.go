@@ -34,6 +34,7 @@ func (c changedFile) ReadWithin(root model.Root, p string, limit int64, names po
 func changedPreset(t *testing.T, sound int) *journalProcess {
 	t.Helper()
 	j := presetOwn(t, nil)
+	j.sc.out.ShipsBuilds(string(j.root), presetShipped())
 	j.p.World.Tree = changedFile{j.p.World.Tree, "presets/" + presetNamed + "/standin.conf", &sound}
 	j.p.Args = []string{"preset", "--apply"}
 	return j
@@ -83,6 +84,7 @@ func TestARefusalSaysWhetherItsHintIsAdvice(t *testing.T) {
 		"advice with a line in it": {func(t *testing.T) *journalProcess {
 			t.Helper()
 			j, _ := releasedInit(t, presetShipped(), asked...)
+			j.sc.out.ShipsBuilds(string(j.root), presetShipped())
 			j.sc.out.Seed(".", map[string]string{placed: "mine\n"})
 			return j
 		}, exit.Refused, "take the release's, then type " + line, "move " + placed + " away, or delete it to take the release's, then type gragas init --help",
@@ -90,6 +92,7 @@ func TestARefusalSaysWhetherItsHintIsAdvice(t *testing.T) {
 		"a line": {func(t *testing.T) *journalProcess {
 			t.Helper()
 			j, _ := releasedInit(t, presetShipped(), asked...)
+			j.sc.out.ShipsBuilds(string(j.root), presetShipped())
 			j.p.World.Tree = changedFile{j.p.World.Tree, "presets/" + presetNamed + "/standin.conf", new(int)}
 			return j
 		}, exit.Refused, "\n" + line, "\ngragas init --help", ""},

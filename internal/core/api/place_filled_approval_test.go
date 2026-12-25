@@ -1,7 +1,6 @@
 package coreapi_test
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -27,17 +26,12 @@ func fillsViews(w *porttest.World) {
 }
 
 // TestAPlanWithAPlaceNamedOpensNoPluginBeforeTheApproval: init and upgrade, in a
-// project whose pin names a place and that keeps no settings of its own, to a
-// release whose plugins this machine has not approved, open no plugin for that
-// place: as many are opened as with no place named, where upgrade alone reads what
-// the installed ones say of themselves. The plan names the file it can't show and
-// the line that shows the plugins for approval, and an apply ends not ready on
-// that line, with nothing written and nothing approved. With no place named
-// nothing waits for a plugin.
+// project whose pin names a place, to a release whose plugins build no file and
+// that this machine has not approved, open no plugin for that place: as many are
+// opened as with no place named. Nothing waits, and the apply is done.
 //
 // Risk: a plugin nobody approved runs for a plan, since the project's pin names a
-// place. Planted: the places filled before the approvals are asked for, or by the
-// project's own plugins and not the release's.
+// place. Planted: the places filled by the release's plugins before the approval.
 func TestAPlanWithAPlaceNamedOpensNoPluginBeforeTheApproval(t *testing.T) {
 	t.Parallel()
 	pins := map[string]func(t *testing.T) string{
@@ -50,7 +44,7 @@ func TestAPlanWithAPlaceNamedOpensNoPluginBeforeTheApproval(t *testing.T) {
 			return upPin("1.0.0", porttest.TreeSum(upRelease(t, "1.0.0")))
 		},
 	}
-	for command, bring := range bringers("", "") {
+	for command, bring := range bringersOf("", "", false, true) {
 		t.Run(command, func(t *testing.T) {
 			t.Parallel()
 			pin := pins[command](t)
@@ -61,7 +55,7 @@ func TestAPlanWithAPlaceNamedOpensNoPluginBeforeTheApproval(t *testing.T) {
 					b.w.SeedAnnotatedRelease(bookFrom, "v0.8.0", "fixture-parent", sourceTree())
 				}
 				fillsViews(b.w)
-				return b, joins(b.w, b.root)
+				return b, servedBy(b.w, b.root, "standin", "1.0.0", "standin")
 			}
 
 			plain, p := over(pin)
@@ -78,27 +72,19 @@ func TestAPlanWithAPlaceNamedOpensNoPluginBeforeTheApproval(t *testing.T) {
 			}
 
 			b, p := over(strings.Replace(pin, `"rulebook"`, namedViews+`"rulebook"`, 1))
-			line := b.line(t)
 			ch = b.change(t)
-			out, _ := ch.Preview(t.Context())
+			if out, ok := ch.Preview(t.Context()); !ok {
+				t.Fatalf("no plan with a place named: %s, %+v, %v", out.Word, out.Refusal, out.Cause)
+			}
 			if got, _ := p.Opened(); got != want {
 				t.Errorf("the plugin was opened %d times, want the %d of a pin that names no place", got, want)
 			}
-			const waits = "the places the pin names for standin"
-			lines, found := approving(out.Plan)
-			if !found || !slices.ContainsFunc(lines, func(l string) bool {
-				return strings.HasPrefix(l, placedAt+" is not shown: ") && strings.Contains(l, waits)
-			}) {
-				t.Errorf("the plan does not say which file it can't show:\n%s", strings.Join(lines, "\n"))
+			if why, _, _ := ch.Unanswered(); why != "" {
+				t.Errorf("with a place named the plan is unanswered for %q", why)
 			}
-			if why, next, advice := ch.Unanswered(); !strings.Contains(why, waits) || next != line || advice {
-				t.Errorf("the plan is unanswered for %q, then %q (advice %v); want the line %q", why, next, advice, line)
+			if done := b.change(t).Apply(t.Context(), ""); done.Word != model.Done {
+				t.Errorf("the apply ends %q, %+v", done.Word, done.Refusal)
 			}
-			done := b.change(t).Apply(t.Context(), "")
-			if done.Word != model.NotReady || done.Refusal == nil || done.Refusal.Hint() != line {
-				t.Errorf("the apply ends %q, %+v; want not ready on %q", done.Word, done.Refusal, line)
-			}
-			b.untouched(t, 0)
 		})
 	}
 }

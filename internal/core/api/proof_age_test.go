@@ -55,8 +55,8 @@ func TestCheckSaysAProofIsOlderThanWhatItWasProvenOn(t *testing.T) {
 	bundle := newProveWorld(t, rules, with("", ""))
 	bundle.w.SeedBundles(string(bundle.root), map[model.PluginRef]model.PluginBundle{{Name: "lint-a", Version: "1.0.0"}: {Locked: "sha256:" + model.Digest(strings.Repeat("c2", 32))}})
 	preset := newProveWorld(t, rules, with("", ""))
-	write := preset.standin.OnPreset
-	preset.standin.OnPreset = func(in plugin.PresetRequest) (plugin.PresetResponse, error) {
+	write := preset.standin.OnBuild
+	preset.standin.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 		out, err := write(in)
 		for i := range out.Files {
 			out.Files[i].Text += "# another line\n"

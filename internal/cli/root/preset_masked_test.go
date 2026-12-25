@@ -36,9 +36,6 @@ func presetBook(t *testing.T) *journalProcess {
 	j.sc.out.SeedSchemas("v3/rules.schema.json", "v3/rule.schema.json", "v3/block.schema.json", "v3/sources.schema.json", "v3/decisions.schema.json", "v3/defs.schema.json")
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends = presetNamed, true
-	if err := json.Unmarshal([]byte(`{"path":"standin.conf","mark":true}`), &p.Facts.Preset); err != nil {
-		t.Fatal(err)
-	}
 	j.sc.out.PluginsOf().Install(string(j.root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	return j
 }
@@ -123,8 +120,8 @@ func presetShipped() map[string]string {
 	return map[string]string{
 		"presets/" + presetNamed + "/standin.conf": "lines\n",
 		at + "plugin.wasm":                         mod,
-		at + "plugin.json": `{"contract":3,"needs":[],"kind":"tool","name":"` + presetNamed + `","version":"1.0.0","tool":"` + presetNamed + `","tool_versions":">=1.0.0 <2.0.0",` +
-			`"targets":["source"],"provides":["entries","merge"],"merge":{"project":"project.json","file":"standin.conf"},"delivery":"place","extends":false,"warning":false,"place":["standin.conf"],` +
+		at + "plugin.json": `{"contract":4,"needs":[],"kind":"tool","name":"` + presetNamed + `","version":"1.0.0","tool":"` + presetNamed + `","tool_versions":">=1.0.0 <2.0.0",` +
+			`"targets":["source"],"provides":["entries","build"],"build":{"names":["standin.conf"],"inputs":["standin.conf"],"mark":false,"own":"project.json"},"delivery":"place","extends":false,"warning":false,"place":["standin.conf"],` +
 			`"setting":{"file":"standin.conf","argv":["--config","{file}"]},"programs":[{"id":"` + presetNamed + `","path":"bin/standin","version_argv":["--version"],"versions":">=1.0.0 <2.0.0"}],` +
 			`"wasm":"` + digest.Prefixed([]byte(mod)) + `"}` + "\n",
 	}
@@ -137,6 +134,7 @@ func presetOwn(t *testing.T, files map[string]string) *journalProcess {
 	t.Helper()
 	const lock = ".gragas/lock.json"
 	j, _ := releasedInit(t, presetShipped(), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	j.sc.out.ShipsBuilds(string(j.root), presetShipped())
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}
@@ -180,6 +178,9 @@ func TestPresetsLineToTypeIsNotGivenWithAListedName(t *testing.T) {
 			t.Run(name+", "+strings.Join(args, " "), func(t *testing.T) {
 				t.Parallel()
 				j := presetOwn(t, c.files)
+				if c.code == exit.Refused {
+					j.sc.out.ShipsBuilds(string(j.root), presetShipped())
+				}
 				before := len(j.told() + sayOf(j))
 				if c.list != "" {
 					names := filepath.Join(t.TempDir(), "names")

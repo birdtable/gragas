@@ -22,16 +22,16 @@ func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
 // wasm is the smallest module there is: the magic number and version 1.
 func wasm() []byte { return []byte("\x00asm\x01\x00\x00\x00") }
 
-// engine is the engine this test holds a bundle to: contract 3, no features.
+// engine is the engine this test holds a bundle to: contract 4, no features.
 func engine() plugintest.Engine {
-	return plugintest.Engine{Contract: 3, Features: []string{}, Opener: func(plugin.Tool) error { return nil }}
+	return plugintest.Engine{Contract: 4, Features: []string{}, Opener: func(plugin.Tool) error { return nil }}
 }
 
 // manifest is a plugin.json that passes C1 to C4 for the bundle lint-a 2.0.0.
 // It is written here as YAML lines, for the test to replace one to plant one
 // fault, and read into the JSON the bundle holds.
 func manifest(replace ...string) []byte {
-	m := `contract: 3
+	m := `contract: 4
 needs: []
 kind: tool
 name: lint-a
@@ -112,7 +112,7 @@ func toCanon(v any) (canon.Value, error) {
 	return nil, fmt.Errorf("a value with no JSON form (%T)", v)
 }
 
-const request = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":3,"features":[],"op":"entries"}`
+const request = `{"body":{"config":[],"have":[],"scratch":"/s","target":"source","tool_version":"10.13.0"},"contract":4,"features":[],"op":"entries"}`
 
 func good() plugintest.Bundle {
 	return plugintest.Bundle{Name: "lint-a", Version: "2.0.0", Manifest: manifest(), Wasm: wasm(), HasWasm: true,
@@ -162,7 +162,7 @@ func TestEachPlantedBundleFailsItsCheckAndNoOther(t *testing.T) {
 		{"an unknown key", 1, with(func(b *plugintest.Bundle) { b.Manifest = manifest("warning: false", "warning: false\ncolour: red") }), "colour"},
 		{"a key that is not a string", 1, with(func(b *plugintest.Bundle) { b.Manifest = manifest("extends: false", "extends: 3") }), "/extends"},
 		{"a manifest that is not there", 1, with(func(b *plugintest.Bundle) { b.Manifest = nil }), "plugin.json"},
-		{"a contract the engine does not speak", 2, with(func(b *plugintest.Bundle) { b.Manifest = manifest("contract: 3", "contract: 1") }), "contract 1"},
+		{"a contract the engine does not speak", 2, with(func(b *plugintest.Bundle) { b.Manifest = manifest("contract: 4", "contract: 3") }), "contract 3"},
 		{"a need the engine lacks", 2, with(func(b *plugintest.Bundle) { b.Manifest = manifest("needs: []", "needs: [describe]") }), "describe"},
 		{"a name that is not the folder", 3, with(func(b *plugintest.Bundle) { b.Name = "lint-b" }), "lint-b"},
 		{"a version that is not the folder", 3, with(func(b *plugintest.Bundle) { b.Version = "2.0.1" }), "2.0.1"},
@@ -172,7 +172,7 @@ func TestEachPlantedBundleFailsItsCheckAndNoOther(t *testing.T) {
 		{"a grant id given twice", 4, with(func(b *plugintest.Bundle) {
 			b.Manifest = manifest("wasm: ", "  - id: lint-a\n    path: bin/other\n    version_argv: [-v]\n    versions: \">=1.0.0\"\nwasm: ")
 		}), `"lint-a" is given twice`},
-		{"a request that is not an envelope", 6, with(func(b *plugintest.Bundle) { b.Cases[0].Request = []byte(`{"contract":3}`) }), "1-entries"},
+		{"a request that is not an envelope", 6, with(func(b *plugintest.Bundle) { b.Cases[0].Request = []byte(`{"contract":4}`) }), "1-entries"},
 		{"a request with a body that is not the operation's", 6, with(func(b *plugintest.Bundle) {
 			b.Cases[0].Request = []byte(strings.Replace(request, `"target":"source",`, "", 1))
 		}), "target"},

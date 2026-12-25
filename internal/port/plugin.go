@@ -87,13 +87,17 @@ type Plugin interface {
 	// Rank says, for each pair, whether the found value is tighter or weaker
 	// than the preset's: one word for each pair, in order.
 	Rank(ctx context.Context, in plugin.RankRequest) (plugin.RankResponse, error)
-	// Preset writes the tool's file from entries; it answers CodeRefused,
-	// with the path of the option, for one it cannot write.
-	Preset(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error)
-	// Merge combines the preset with the project's own file; it answers
-	// CodeRefused for a setting it cannot take, and CodeUnsupported where the
-	// plugin merges nothing.
-	Merge(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error)
+	// Build writes the tool's files from every package's entries, with what
+	// is left out, lowered or changed; what the tool cannot do it names in
+	// the answer.
+	Build(ctx context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error)
+	// Compare says, rule by rule, how the project's own linter files stand
+	// to the built ones.
+	Compare(ctx context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error)
+	// Report counts the findings of a linter's report by rule and file.
+	Report(ctx context.Context, in plugin.ReportRequest) (plugin.ReportResponse, error)
+	// Comments finds the comments of source files that switch a rule off.
+	Comments(ctx context.Context, in plugin.CommentsRequest) (plugin.CommentsResponse, error)
 	// Close frees what Open took. A plugin is not called after it.
 	Close() error
 }

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
@@ -23,9 +24,9 @@ func TestRulesAreReadFromThePackageWhereItIsInstalled(t *testing.T) {
 	const at = "plugins/standin/1.0.0/"
 	const inPackage = "node_modules/@acme/rules/presets/standin"
 	mod := "\x00asm\x01\x00\x00\x00"
-	man := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "merge"], ` +
+	man := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "build"], "build": {"requires": [], "names": ["standin.yml"], "inputs": [], "mark": false}, ` +
 		`"delivery": "place", "extends": true, "resolve_from": "node_modules", "config_loads_code": false, "place": ["standin.yml"], "setting": {"file": "standin.yml", "at": "/ruleDirs", "form": "list"}, ` +
-		`"merge": {"project": "project.json", "file": "standin.yml"}, "locate": {"manifest": "package.json", "name": "/name", "version": "/version"}, "warning": false, ` +
+		`"locate": {"manifest": "package.json", "name": "/name", "version": "/version"}, "warning": false, ` +
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + digest.Prefixed([]byte(mod)) + "\"}\n"
 	released := map[string]string{
 		at + pluginbundle.ManifestFile: man, at + "plugin.wasm": mod,
@@ -39,9 +40,6 @@ func TestRulesAreReadFromThePackageWhereItIsInstalled(t *testing.T) {
 		"the package is installed":       {map[string]string{inPackage + "/standin.yml": "rules\n"}, true, "are read from " + inPackage},
 		"there is no package":            {nil, false, "does not hold standin.yml"},
 		"the package holds another file": {map[string]string{inPackage + "/standin.yml": "other\n"}, false, "is not the release's file"},
-		"the project has its own settings": {map[string]string{
-			inPackage + "/standin.yml": "rules\n", ".gragas/presets/standin/project.json": "{}",
-		}, false, "keeps its own project.json"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -78,6 +76,68 @@ func TestRulesAreReadFromThePackageWhereItIsInstalled(t *testing.T) {
 	}
 }
 
+// TestAFileKeptForAToolReadFromItsPackageIsSaidUnread: no build runs for such
+// a tool, so init and check say the file themselves. Risk: settings left from an
+// older release stop counting without a word.
+func TestAFileKeptForAToolReadFromItsPackageIsSaidUnread(t *testing.T) {
+	t.Parallel()
+	const at = ".gragas/presets/standin/project.json"
+	w := porttest.NewWorld(t)
+	root := w.Seed("/project", map[string]string{at: "{}\n"})
+	packaged := map[string]string{"standin": "node_modules/@acme/rules/presets/standin"}
+
+	o := ownSettings{tree: w.Ports().Tree, root: root, say: asIs}
+	out, err := o.built(t.Context(), toPlace{packaged: packaged}, projectBooked{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := at + " is not read: the plugin of standin " + readsNoOwn
+	if !slices.Equal(out.notes, []string{want}) {
+		t.Errorf("init says %q, want %q", out.notes, want)
+	}
+
+	c := placedCheck{from: toPlace{packaged: packaged}, l: project.Loaded{Records: project.Records{Lock: &model.LockRecord{}}}}
+	if got := c.beside(at); got != "the plugin of standin "+readsNoOwn {
+		t.Errorf("check says %q", got)
+	}
+}
+
+// TestAFileInAFolderOfAToolsFolderIsReadFileByFile: a placed file may lie below
+// its tool's folder, beside one of the project's. Risk: the folder of gragas's
+// own file is said to be unread, and the project's file in it is never named.
+func TestAFileInAFolderOfAToolsFolderIsReadFileByFile(t *testing.T) {
+	t.Parallel()
+	const built, mine = ".gragas/presets/standin/sub/built.conf", ".gragas/presets/standin/sub/mine.conf"
+	w := porttest.NewWorld(t)
+	root := w.Seed("/project", map[string]string{built: "a\n", mine: "b\n"})
+	files := []project.PlaceFile{{Tool: "standin", Name: "sub/built.conf"}}
+
+	o := ownSettings{tree: w.Ports().Tree, root: root, say: asIs}
+	to := toPlace{files: files}
+	if err := o.noteUnread("standin", nil, nil, &to); err != nil {
+		t.Fatal(err)
+	}
+	if want := mine + " is not read: the plugin of standin " + readsNoOwn; !slices.Equal(to.notes, []string{want}) {
+		t.Errorf("init says %q, want %q", to.notes, want)
+	}
+
+	repo, err := o.tree.FS(o.root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept, err := keptBelow(repo, "")
+	if err != nil || !slices.Equal(kept, []string{built, mine}) {
+		t.Errorf("kept %q, %v; want the two files", kept, err)
+	}
+	c := placedCheck{from: toPlace{files: files}, l: project.Loaded{Records: project.Records{Lock: &model.LockRecord{}}}}
+	if got := c.beside(built); got != "" {
+		t.Errorf("check says of the placed file %q", got)
+	}
+	if got := c.beside(mine); got == "" {
+		t.Errorf("check says nothing of %s", mine)
+	}
+}
+
 // TestCheckTakesAToolsWayFromTheLock: what is installed changes no tool's way
 // at check. Risk: a job with no install is told to place files, and an install
 // after an upgrade turns the placed files red.
@@ -87,7 +147,7 @@ func TestCheckTakesAToolsWayFromTheLock(t *testing.T) {
 	const inPackage = "node_modules/@acme/rules/presets/standin"
 	const placedAt = ".gragas/presets/standin/standin.yml"
 	mod := "\x00asm\x01\x00\x00\x00"
-	man := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], ` +
+	man := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], ` +
 		`"delivery": "place", "extends": true, "resolve_from": "node_modules", "config_loads_code": false, "place": ["standin.yml"], "setting": {"file": "standin.yml", "at": "/ruleDirs", "form": "list"}, ` +
 		`"locate": {"manifest": "package.json", "name": "/name", "version": "/version"}, "warning": false, ` +
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + digest.Prefixed([]byte(mod)) + "\"}\n"

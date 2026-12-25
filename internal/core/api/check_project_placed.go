@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"path"
 	"slices"
@@ -18,6 +19,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -43,6 +45,10 @@ type placedCheck struct {
 	names *format.Names
 	// sources are the tools check reads configs of, rows and plugins.
 	sources []audit.Source
+	// units are the project's packages, each with what it declares.
+	units []unit
+	// in is what the placed files are built from.
+	in projectBooked
 	// hooks takes the hook line of each placed tool whose plugin gives a command of the tool's own
 	hooks *[]model.WiringLine
 }
@@ -86,6 +92,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		got, err = heldAtLock(ctx, p, l, ask)
 		read = &got
 	}
+	c.read = read
 	if err == nil {
 		c.book = read.book.Identity
 		c.from, err = placesOf(p.Tree, *read, l.Pin.Parts(), placedProject{root: l.Root, folder: l.Folder, byLock: true, lock: rec.Tools})
@@ -95,7 +102,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		if _, refused := newPlaceFill(read.book, pinned); refused != nil {
 			c.unheld, pinned = toolsWithPlaces(read.book), nil
 		}
-		c.from, err = ask.own(p.Tree, l.Root, l.Folder, placeWords{presetLine, c.say}).fill(ctx, c.from, read.book, pinned)
+		c.in = projectBooked{release: read.held, book: read.book, units: c.units, pinned: pinned, held: rec.Tools}
 	}
 	if err != nil {
 		c.unchecked("the placed files were not held to release " + l.Pin.Version + ": " + err.Error())
@@ -172,22 +179,27 @@ func (c *placedCheck) tools() []string {
 }
 
 // tool holds the files placed for tool to what the release and the project's
-// own settings make of them now. Each tool is merged alone, so what one tool's
+// own settings make of them now. Each tool is built alone, so what one tool's
 // plugin refuses hides nothing of another's.
 func (c *placedCheck) tool(ctx context.Context, tool string) error {
-	one := toPlace{merges: map[string]plugin.Merge{}, tested: c.from.tested}
+	one := toPlace{tested: c.from.tested}
 	for _, f := range c.from.files {
 		if f.Tool == tool {
 			one.files = append(one.files, f)
 		}
 	}
-	if m, ok := c.from.merges[tool]; ok {
-		one.merges[tool] = m
-	}
-	merged, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say}).into(ctx, one, c.l.Records.Lock.Tools)
+	built, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say}).built(ctx, one, c.in)
 	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
-		c.differs(path.Join(c.l.Folder, ".gragas", presetsDir, tool, one.merges[tool].Project), r.Reason, r.Hint)
+		c.differs(path.Join(c.l.Folder, ".gragas", presetsDir, tool, c.from.owns[tool]), r.Reason, r.Hint)
 		return nil
+	}
+	if _, refused := errors.AsType[*release.Refused](err); refused {
+		// a release file changed since its list was held ends check refused,
+		// as it ends init and upgrade
+		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + err.Error())
+		pin := c.l.Pin
+		return &saidRefusal{err: err, word: model.Refused, observed: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
+			steps: []string{"ask the maintainer of " + pin.Rulebook + " to mend release " + pin.Version}}
 	}
 	if err != nil {
 		why := err.Error()
@@ -197,14 +209,22 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + why)
 		return notHeld(err)
 	}
-	var halt error
-	for i, f := range merged.files {
-		c.bytes(f)
-		if f.Own != "" {
-			halt = errors.Join(halt, c.entries(ctx, one.files[i], f))
-		}
+	for _, line := range built.ruleless {
+		c.unchecked(line)
 	}
-	return halt
+	// own is whether the project keeps a file of its own for the tool: then
+	// compare is asked, equal bytes or not, since a line may be in no placed
+	// file, or one the plugin could not read.
+	linters := c.linterFiles(tool, built.files)
+	own := len(linters) > 0
+	for _, f := range built.files {
+		c.bytes(f)
+		own = own || f.Own != ""
+	}
+	if !own {
+		return nil
+	}
+	return c.compare(ctx, tool, built.files, linters)
 }
 
 // named says whether the file at at is in a finding already: the lock's digest
@@ -224,7 +244,7 @@ func (c *placedCheck) bytes(f project.PlaceFile) {
 	}
 	makes, whose := "release "+c.l.Pin.Version, "release "+c.l.Pin.Version+"'s"
 	if f.Own != "" {
-		makes, whose = "the merge", whose+" with "+f.Own+" merged in"
+		makes, whose = "the build", whose+" with "+f.Own+" built in"
 	}
 	fix, held := placeAgain, c.holds(f.Path())
 	if !held {
@@ -256,5 +276,5 @@ func (c *placedCheck) bytes(f project.PlaceFile) {
 const (
 	placeAgain  = "type " + presetLine + " to place it again"
 	takeAway    = "type " + presetLine + " to take it away"
-	takeRelease = "move it away, then type " + presetLine + " to place the release's; lines of your own go in the file its tool's plugin merges"
+	takeRelease = "move it away, then type " + presetLine + " to place the release's; lines of your own go in the file its tool's plugin builds in"
 )

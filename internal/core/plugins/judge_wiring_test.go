@@ -8,15 +8,15 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// extending is the good manifest of a plugin whose tool extends: an import
-// of the build, an install line, an npm locate and a waive comment.
+// extending is the good manifest of a plugin whose tool extends: an install line, an npm locate and a waive comment.
 func extending() plugin.Tool {
 	m := good()
 	m.Extends = true
 	m.Delivery = plugin.DeliveryExtend
 	m.Wiring = &plugin.Wiring{
-		Import:  &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormString, Target: "{build}/recommended"},
 		Install: []string{"npm", "install", "--save-dev", "{source}@{version}"},
+
+		InstallPlugin: []string{"npm", "install", "--save-dev", "{name}@{versions}"},
 	}
 	m.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
 	m.Waive = &plugin.Waive{Comment: "// lintel-disable-next-line {entry} -- gragas waiver {waiver}"}
@@ -40,9 +40,7 @@ func TestJudgeHasNothingAgainstAContract2Manifest(t *testing.T) {
 	t.Parallel()
 	at := placing()
 	at.Setting = &plugin.Setting{At: &plugin.SettingAt{File: "lintel-extra.yaml", At: "/settings/config", Form: plugin.WiringFormList}}
-	merging := placing()
-	merging.Merge = &plugin.Merge{Project: "project.yaml", File: "lintel-extra.yaml"}
-	for name, m := range map[string]plugin.Tool{"extending": extending(), "placing": placing(), "placing by a key": at, "merging": merging} {
+	for name, m := range map[string]plugin.Tool{"extending": extending(), "placing": placing(), "placing by a key": at} {
 		if err := plugins.Judge(m); err != nil {
 			t.Errorf("%s: Judge = %v, want nothing against it", name, err)
 		}
@@ -72,6 +70,10 @@ func TestJudgeRefusesWiringTheSchemaCannotHold(t *testing.T) {
 			}
 			m.Setting.Argv.File = "f"
 		}, placing, "/place", "holds 17 names"},
+		{"the project's own file under a placed name", func(m *plugin.Tool) {
+			own := strings.ToUpper(m.Place[0])
+			m.Build = &plugin.ManifestBuild{Own: &own}
+		}, placing, "/build/own", "is place 0's name"},
 		{"a name that climbs", func(m *plugin.Tool) { m.Place[1] = ".." }, placing, "/place/1", "is not one name"},
 		{"a name with a separator", func(m *plugin.Tool) { m.Place[1] = "a/b" }, placing, "/place/1", "is not one name"},
 		{"a name with a backslash", func(m *plugin.Tool) { m.Place[1] = "a" + `\` + "b" }, placing, "/place/1", "is not one name"},
@@ -84,11 +86,6 @@ func TestJudgeRefusesWiringTheSchemaCannotHold(t *testing.T) {
 		{"the config name git would read as its own", func(m *plugin.Tool) { m.Place[1] = ".gitleaks.toml" }, placing, "/place/1", "git reads as its own"},
 		{"a name past 128 bytes", func(m *plugin.Tool) { m.Place[1] = strings.Repeat("a", 129) }, placing, "/place/1", "at most 128 bytes"},
 		{"a name a folding disk holds as an earlier one", func(m *plugin.Tool) { m.Place[1] = "LINTEL.yaml" }, placing, "/place/1", "is place 0's name"},
-		{"a merge into a file that is not placed", func(m *plugin.Tool) { m.Merge = &plugin.Merge{Project: "project.yaml", File: "other.yaml"} }, placing, "/merge/file", "is not one of place"},
-		{"a merge where nothing is placed", func(m *plugin.Tool) { m.Merge = &plugin.Merge{Project: "project.yaml", File: "lintel.yaml"} }, extending, "/merge/file", "is not one of place"},
-		{"a project's file that is a placed one", func(m *plugin.Tool) { m.Merge = &plugin.Merge{Project: "lintel-extra.yaml", File: "lintel.yaml"} }, placing, "/merge/project", "is place 1's name"},
-		{"a project's file a folding disk holds as a placed one", func(m *plugin.Tool) { m.Merge = &plugin.Merge{Project: "LINTEL.yaml", File: "lintel.yaml"} }, placing, "/merge/project", "is place 0's name"},
-		{"a project's file that climbs", func(m *plugin.Tool) { m.Merge = &plugin.Merge{Project: "../project.yaml", File: "lintel.yaml"} }, placing, "/merge/project", "is not one name"},
 		{"no setting where the tool cannot extend", func(m *plugin.Tool) { m.Setting = nil }, placing, "/setting", "a setting must point"},
 		{"a setting with no place", func(m *plugin.Tool) {
 			m.Setting = &plugin.Setting{At: &plugin.SettingAt{File: "lintel.yaml", At: "/config", Form: plugin.WiringFormString}}
@@ -104,10 +101,10 @@ func TestJudgeRefusesWiringTheSchemaCannotHold(t *testing.T) {
 		}, placing, "/setting/argv", "holds 17 words"},
 		{"argv that names no file", func(m *plugin.Tool) { m.Setting.Argv.Argv = []string{"--strict"} }, placing, "/setting/argv", "no word names {file}"},
 		{"argv with another placeholder", func(m *plugin.Tool) { m.Setting.Argv.Argv = []string{"--config={file}", "{source}"} }, placing, "/setting/argv/1", "opens no placeholder of {file}"},
-		{"an import with no target", func(m *plugin.Tool) { m.Wiring.Import.Target = "" }, extending, "/wiring/import/target", "names its target"},
-		{"a target with another placeholder", func(m *plugin.Tool) { m.Wiring.Import.Target = "{version}" }, extending, "/wiring/import/target", "opens no placeholder of {build}"},
-		{"a target with a stray brace", func(m *plugin.Tool) { m.Wiring.Import.Target = "{build}}" }, extending, "/wiring/import/target", "closes no placeholder"},
 		{"an install word with another placeholder", func(m *plugin.Tool) { m.Wiring.Install[3] = "{build}" }, extending, "/wiring/install/3", "opens no placeholder of {source}, {version}"},
+		{"a plugin install word with another placeholder", func(m *plugin.Tool) { m.Wiring.InstallPlugin = []string{"npm", "install", "{source}"} }, extending, "/wiring/install_plugin/2", "opens no placeholder of {name}, {versions}"},
+		{"a plugin install that names no package", func(m *plugin.Tool) { m.Wiring.InstallPlugin = []string{"npm", "install"} }, extending, "/wiring/install_plugin", "names {name}"},
+		{"a plugin install with no range", func(m *plugin.Tool) { m.Wiring.InstallPlugin = []string{"npm", "install", "{name}"} }, extending, "/wiring/install_plugin", "names {versions}"},
 		{"an install word with an open brace", func(m *plugin.Tool) { m.Wiring.Install[3] = "{source" }, extending, "/wiring/install/3", "opens no placeholder"},
 		{"a locate of no form", func(m *plugin.Tool) { m.Locate = &plugin.Locate{} }, extending, "/locate", "exactly one of its two forms"},
 		{"a locate of both forms", func(m *plugin.Tool) {
