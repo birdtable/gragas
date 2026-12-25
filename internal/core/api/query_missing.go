@@ -153,11 +153,15 @@ func undeclaredRefusal(dims []model.Undeclared) string {
 }
 
 // QueryNotes are the lines beside the rows of an answer: the rules that could
-// not be decided, with what to declare, and what was not checked.
+// not be decided, or else the dimensions that warn and are not declared, with
+// what to declare, and what was not checked. A kind is said only of rules not
+// decided.
 func QueryNotes(a model.QueryAnswer) []string {
 	notes := append([]string(nil), a.Nested...)
 	if a.Undecided != 0 {
 		notes = append(notes, model.Plural(a.Undecided, "rule")+" could not be decided: "+lacking(a.Undeclared, true))
+	} else if why := lacking(slices.DeleteFunc(slices.Clone(a.Undeclared), func(u model.Undeclared) bool { return u.Dimension == model.KindDimension }), true); why != "" {
+		notes = append(notes, why)
 	}
 	if a.Unaged {
 		notes = append(notes, NotCheckedQueryProofAge)

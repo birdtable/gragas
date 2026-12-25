@@ -67,7 +67,7 @@ type QueryAnswer struct {
 	// none.
 	NoHistory bool
 	// Undecided is how many rules in force could not be decided for the
-	// packages asked about, over the dimensions that warn.
+	// packages asked about, for want of a kind.
 	Undecided int
 	// Nested name the files asked about that a nested project's pin answers
 	// for, one line each with what to run there. They are in no row.
