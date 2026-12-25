@@ -95,6 +95,15 @@ func (h heldReleases) Held(_ context.Context, _, version string) (model.Placed, 
 		Info: model.TagInfo{Commit: theCommit, Message: string(message), Annotated: true}}, nil
 }
 
+// Filled holds no copy: the crash journey's project has no installed package.
+func (heldReleases) Filled(_ context.Context, hash string) (model.Root, error) {
+	return "", fmt.Errorf("%w: no copy of %s was filled", port.ErrNotFetched, hash)
+}
+
+func (heldReleases) Fill(context.Context, string, func(put func(path string, data []byte) error) error) (model.Root, error) {
+	return "", fmt.Errorf("fill a release from an installed package: %w", port.ErrUnavailable)
+}
+
 func (heldReleases) Withdrawn(context.Context, string) (model.TipFile, error) {
 	return model.TipFile{Bytes: []byte("format: 1\nwithdrawn: []\n"), Commit: theCommit}, nil
 }
