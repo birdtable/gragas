@@ -7,6 +7,7 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path"
 	"slices"
 	"strconv"
@@ -98,7 +99,33 @@ func comparedBy(ctx context.Context, pl port.Plugin, req plugin.CompareRequest) 
 		return plugin.CompareResponse{}, errors.New("the manifest's tool_versions names no version to compare for")
 	}
 	req.ToolVersion = vr.Lower.Version
-	return pl.Compare(ctx, req)
+	got, err := pl.Compare(ctx, req)
+	if err != nil {
+		return got, err
+	}
+	if file, ok := unhanded(req, got); ok {
+		return plugin.CompareResponse{}, fmt.Errorf("the plugin %s names %s, which it was not given", m.Name, plugin.Shown(file))
+	}
+	return got, nil
+}
+
+// unhanded is a file got names that is none of those req hands over.
+func unhanded(req plugin.CompareRequest, got plugin.CompareResponse) (string, bool) {
+	given := map[string]bool{}
+	for _, f := range slices.Concat(req.Built, req.Own) {
+		given[f.Path] = true
+	}
+	for _, l := range got.Lines {
+		if !given[l.File] {
+			return l.File, true
+		}
+	}
+	for _, u := range got.Unread {
+		if !given[u.File] {
+			return u.File, true
+		}
+	}
+	return "", false
 }
 
 // compareRequest is what compare is handed for tool, without its version, and

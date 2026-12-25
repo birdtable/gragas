@@ -282,19 +282,64 @@ func (c *Codec) DecodeBuild(data []byte, mark string) (plugin.BuildResponse, err
 	return out, nil
 }
 
-// DecodeCompare reads the answer to a compare request.
+// DecodeCompare reads the answer to a compare request: each file it names a path
+// of the contract. comparedBy holds them to the files handed over as well.
 func (c *Codec) DecodeCompare(data []byte) (plugin.CompareResponse, error) {
-	return answer[plugin.CompareResponse](c, data, plugin.OpCompare, 0)
+	out, err := answer[plugin.CompareResponse](c, data, plugin.OpCompare, 0)
+	if err != nil {
+		return out, err
+	}
+	for i, l := range out.Lines {
+		if err := c.pathAt("/ok/lines/", i, "/file", l.File); err != nil {
+			return out, err
+		}
+	}
+	for i, u := range out.Unread {
+		if err := c.pathAt("/ok/unread/", i, "/file", u.File); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
 }
 
-// DecodeReport reads the answer to a report request.
+// DecodeReport reads the answer to a report request: each file it names a path
+// of the contract. Its first caller holds them to the files it hands over too.
 func (c *Codec) DecodeReport(data []byte) (plugin.ReportResponse, error) {
-	return answer[plugin.ReportResponse](c, data, plugin.OpReport, 0)
+	out, err := answer[plugin.ReportResponse](c, data, plugin.OpReport, 0)
+	if err != nil {
+		return out, err
+	}
+	for i, n := range out.Counts {
+		if err := c.pathAt("/ok/counts/", i, "/path", n.Path); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
 }
 
-// DecodeComments reads the answer to a comments request.
+// DecodeComments reads the answer to a comments request: each file it names a
+// path of the contract. Its first caller holds them to the files it hands over
+// too.
 func (c *Codec) DecodeComments(data []byte) (plugin.CommentsResponse, error) {
-	return answer[plugin.CommentsResponse](c, data, plugin.OpComments, 0)
+	out, err := answer[plugin.CommentsResponse](c, data, plugin.OpComments, 0)
+	if err != nil {
+		return out, err
+	}
+	for i, m := range out.Comments {
+		if err := c.pathAt("/ok/comments/", i, "/path", m.Path); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
+// pathAt refuses p, the i-th member at before and after, where it is no path of
+// the contract.
+func (c *Codec) pathAt(before string, i int, after, p string) error {
+	if why := c.rules.pathFault(p); why != "" {
+		return &plugin.AnswerError{Path: before + strconv.Itoa(i) + after, Why: why}
+	}
+	return nil
 }
 
 // firstLine is text up to its first line end.
