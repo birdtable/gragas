@@ -16,16 +16,16 @@ import (
 // plugin of the tool, and the refusal says how.
 var ErrNoPlugin = errors.New("no plugin is installed")
 
-// noPlugin is ErrNoPlugin for tool, naming the tool and how to install a
-// plugin of it.
-func noPlugin(tool string) error {
-	return noPluginFor([]string{tool}, "its config cannot be read")
-}
+// noConfigRead and noCount are what cannot be done without a plugin of a tool.
+const (
+	noConfigRead = "its config cannot be read"
+	noCount      = "its baseline file cannot be counted"
+)
 
-// noPluginFor is ErrNoPlugin for tools, with what cannot be done without one,
-// and how to install a plugin.
-func noPluginFor(tools []string, cannot string) error {
-	return fmt.Errorf("%w for %s, so %s; install one with `gragas plugin add <folder>`", ErrNoPlugin, strings.Join(tools, ", "), cannot)
+// noPluginFor is ErrNoPlugin for tool, with what cannot be done without one,
+// and how the folder comes by a plugin of it.
+func noPluginFor(tool, cannot string, way pluginWay) error {
+	return fmt.Errorf("%w for %s, so %s; %s", ErrNoPlugin, tool, cannot, way.clause())
 }
 
 // noPresetPlugin is ErrNoPlugin for tools whose preset no installed plugin

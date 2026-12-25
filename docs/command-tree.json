@@ -757,7 +757,7 @@
           "name": "content-hash",
           "type": "string",
           "default": "",
-          "usage": "The hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none"
+          "usage": "The hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none"
         },
         {
           "name": "docs-url",
@@ -769,7 +769,7 @@
           "name": "from",
           "type": "string",
           "default": "",
-          "usage": "A project: where the release is fetched from"
+          "usage": "Where a release is fetched from: the one a project pins, or the one whose plugins are approved"
         },
         {
           "name": "import",
@@ -895,7 +895,7 @@
           "name": "version",
           "type": "string",
           "default": "1.0.0",
-          "usage": "The starting version the first release publishes"
+          "usage": "The version of a release: the one a new rulebook starts at, or the one whose plugins are approved"
         }
       ],
       "exits": [
@@ -1139,7 +1139,7 @@
     {
       "path": "gragas plugin approve",
       "state": "built",
-      "positionals": "\u003cname\u003e[@\u003cversion\u003e] | --from-lock",
+      "positionals": "\u003cname\u003e[@\u003cversion\u003e] | --from-lock | --from \u003csource\u003e",
       "context": "both",
       "flags": [
         {
@@ -1149,16 +1149,34 @@
           "usage": "Write the files"
         },
         {
+          "name": "content-hash",
+          "type": "string",
+          "default": "",
+          "usage": "The hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none"
+        },
+        {
           "name": "digest",
           "type": "string",
           "default": "",
-          "usage": "The digest of the bundle shown, which --apply records"
+          "usage": "The digest of the bundle shown, or with --from-lock or --from of all the plugins shown, which --apply records"
+        },
+        {
+          "name": "from",
+          "type": "string",
+          "default": "",
+          "usage": "Where a release is fetched from: the one a project pins, or the one whose plugins are approved"
         },
         {
           "name": "from-lock",
           "type": "bool",
           "default": "false",
           "usage": "Approve every plugin the lock names"
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "default": "",
+          "usage": "The version of a release: the one a new rulebook starts at, or the one whose plugins are approved"
         }
       ],
       "exits": [
@@ -2152,7 +2170,7 @@
           "name": "content-hash",
           "type": "string",
           "default": "",
-          "usage": "The hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so it is needed only for a tag with no fingerprint line, and for a versions folder, which states none"
+          "usage": "The hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none"
         },
         {
           "name": "publisher",

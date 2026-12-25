@@ -95,7 +95,6 @@ func TestCheckProjectReadsAFolderWhoseNestedPinIsNoPin(t *testing.T) {
 		{"the pin is a link to nothing", nil, [2]string{"x/.gragas/pin.json", "gone.json"}, "x/.gragas/pin.json"},
 		{"the pin is not a pin", map[string]string{"x/.gragas/pin.json": "nope\n"}, [2]string{}, "x/.gragas/pin.json"},
 		{"the pin is empty", map[string]string{"x/.gragas/pin.json": ""}, [2]string{}, "is empty"},
-		{"the pin is YAML", map[string]string{"x/.gragas/pin.yaml": "format: 1\n"}, [2]string{}, "YAML"},
 	}
 	for _, c := range cases {
 		w, l := nestedProject(t, "format: 1\nparts: [go]\n", c.files)

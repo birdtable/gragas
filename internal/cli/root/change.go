@@ -1,7 +1,6 @@
 package root
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -70,15 +69,14 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 	switch {
 	case byPlugin:
 		// a value no installed plugin ranks, or a plugin not approved
-		return s.end(ending{word: model.NotReady, what: err.Error(), next: next})
+		return s.end(ending{word: model.NotReady, what: err.Error(), next: next, prose: coreapi.PluginProse(err)})
 	case ref != nil:
 		return s.end(ending{word: ref.Word(), what: ref.Observed(), steps: ref.Steps(), prose: ref.Advice()})
 	case errors.Is(err, coreapi.ErrNotReady):
 		// validate names what is not ready: a file the engine cannot read; a
 		// parent not read at its pin names its own next line, the same
-		// command with --apply, which fetches it; a project's pin left in YAML
-		// names the init line that sets the project up again
-		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: cmp.Or(coreapi.OldPinNext(err, c.CommandPath(), s.line), coreapi.NextOf(err, "gragas validate"))})
+		// command with --apply, which fetches it
+		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: coreapi.NextOf(err, "gragas validate")})
 	case errors.Is(err, coreapi.ErrDocsOutside):
 		return s.end(ending{word: model.Usage, what: coreapi.ErrDocsOutside.Error(), next: helpLine(c)})
 	case errors.Is(err, coreapi.ErrNothingToUpgrade):
