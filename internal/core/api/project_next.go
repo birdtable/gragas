@@ -5,7 +5,6 @@ import (
 	"fmt"
 
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 // InRulebook is why a folder that holds a rulebook is made no project, as init
