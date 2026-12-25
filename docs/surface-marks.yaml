@@ -988,6 +988,8 @@ changes:
     reason: "the bundle document leaves contract 3.0 and its types leave with it, and the checker code a changelog lists drops reviewed_by, which was written empty. Experimental."
   - step: "75456ccbcddc7caeaf3c05802e3e5e6e0d31a2cb8c1f0a3d8806b8ad374e33a1"
     reason: "the publishers a pin names, the holds record and what status reads of it, and how a wiring line goes into its place, now together with the recorded runs and unchecked-rule counts of model. Internal and experimental."
+  - step: "ae3790769e08a6effad5e8168aeb2b225475b22e8f63890f4613bf5b3692db8f"
+    reason: "the lock has one form, format 3: LockRecord gains Package, the place of the installed package, and always lists Written; no reader of an older form is kept. Experimental."
   - step: "8307f7402ebcf21e7c010f34f395fee055ea3d84e5ffc5fe09e087e376a755d0"
     reason: "port gains ErrSourceForm, a source in no form this machine fetches a release from, so an upgrade names the source to correct and not a path to make readable. Experimental."
   - step: "b8926efb416ab6a9114dc4b376ee53cf04fb38b9eee328e342c91aacf92d07d9"

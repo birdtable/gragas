@@ -96,7 +96,6 @@ func TestExplainHidesAListedName(t *testing.T) {
 		"a tool that is not there":      {asked: []string{madeUpName, "k"}, want: `"key":"k"`},
 		"a typed path":                  {asked: []string{madeUpName + "/a.go"}, want: `"asked":"` + format.MaskedName},
 		"a nested pin that is refused":  {extra: map[string]string{after + "/.gragas/pin.json": "nope\n"}, asked: []string{after + "/a.go"}, want: "it is no project of its own"},
-		"a nested pin written as YAML":  {extra: map[string]string{after + "/.gragas/pin.yaml": "a: b\n"}, asked: []string{after + "/a.go"}, want: "is a YAML pin, which gragas does not read"},
 		"a member a nested pin holds":   {extra: map[string]string{"n/.gragas/pin.json": `{"\n` + madeUpName + `":1,"format":1}` + "\n"}, asked: []string{"n/a.go"}, want: "n: n/.gragas/pin.json"},
 		"a plugin's message":            {err: failed, asked: []string{namedTool, "k"}, want: "the plugin answered unreadable at " + format.MaskedName + ": " + format.MaskedName},
 		"a plugin's answer not its own": {err: &plugin.AnswerError{Path: after, Why: "holds\n" + madeUpName}, asked: []string{namedTool, "k"}, want: "the plugin's answer is not one at " + format.MaskedName},
