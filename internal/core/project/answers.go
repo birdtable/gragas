@@ -1,7 +1,6 @@
 package project
 
 import (
-	"maps"
 	"path"
 	"slices"
 
@@ -49,37 +48,15 @@ func Answered(rules []model.Rule, folder string, pkgs []Package, imp Implication
 	for _, p := range pkgs {
 		scope := ScopeFrom(p.Tags).Implying(imp)
 		for _, r := range rules {
-			a := scope.Applies(r)
-			row := AnswerRow{Package: p.ID, Rule: string(r.ID)}
-			switch a.Verdict {
-			case InScope:
-				row.Verdict = AnswerApplies
-			case Exempt:
-				row.Verdict, row.Reason = AnswerExempt, a.By.Reason
-			case Undecided:
-				row.Verdict = AnswerUndecided
-			case OutOfScope:
-				continue
-			}
-			rows.Answers = append(rows.Answers, row)
-			if a.Verdict != InScope {
-				continue
-			}
-			add := func(named []string, exemption bool) {
-				for _, g := range slices.Compact(slices.Sorted(slices.Values(named))) {
-					globs[g] = true
-					rows.Globs = append(rows.Globs, AnswerGlobRow{Package: p.ID, Rule: row.Rule, Glob: g, Exemption: exemption})
-				}
-			}
-			add(a.Files, false)
-			var except []string
-			for _, e := range a.Except {
-				except = append(except, e.Paths...)
-			}
-			add(except, true)
+			rows.answer(p.ID, string(r.ID), scope.Applies(r), globs)
 		}
 	}
-	for _, g := range slices.Sorted(maps.Keys(globs)) {
+	named := make([]string, 0, len(globs))
+	for g := range globs {
+		named = append(named, g)
+	}
+	slices.Sort(named)
+	for _, g := range named {
 		for _, f := range rows.Files {
 			if reaches([]string{g}, path.Join(folder, f.Path), match) {
 				rows.GlobFiles = append(rows.GlobFiles, GlobFileRow{Glob: g, Path: f.Path})
@@ -87,4 +64,35 @@ func Answered(rules []model.Rule, folder string, pkgs []Package, imp Implication
 		}
 	}
 	return rows
+}
+
+// answer adds the rows of one rule in one package, and its globs to globs.
+func (rows *Rows) answer(pkg int64, rule string, a Applied, globs map[string]bool) {
+	row := AnswerRow{Package: pkg, Rule: rule}
+	switch a.Verdict {
+	case InScope:
+		row.Verdict = AnswerApplies
+	case Exempt:
+		row.Verdict, row.Reason = AnswerExempt, a.By.Reason
+	case Undecided:
+		row.Verdict = AnswerUndecided
+	case OutOfScope:
+		return
+	}
+	rows.Answers = append(rows.Answers, row)
+	if a.Verdict != InScope {
+		return
+	}
+	add := func(named []string, exemption bool) {
+		for _, g := range slices.Compact(slices.Sorted(slices.Values(named))) {
+			globs[g] = true
+			rows.Globs = append(rows.Globs, AnswerGlobRow{Package: pkg, Rule: rule, Glob: g, Exemption: exemption})
+		}
+	}
+	add(a.Files, false)
+	var except []string
+	for _, e := range a.Except {
+		except = append(except, e.Paths...)
+	}
+	add(except, true)
 }

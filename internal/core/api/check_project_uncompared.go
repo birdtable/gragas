@@ -32,7 +32,8 @@ func uncomparedRules(b model.Book, units []unit) uncompared {
 		}
 		bound, tools := toolsNotCompared(r)
 		if !bound || !slices.ContainsFunc(units, func(u unit) bool {
-			return u.scope.Applies(r).Verdict == project.InScope
+			a := u.scope.Applies(r)
+			return a.Verdict == project.InScope && u.holds(a)
 		}) {
 			continue
 		}

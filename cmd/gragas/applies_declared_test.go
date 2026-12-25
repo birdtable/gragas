@@ -68,6 +68,9 @@ func factsHeldToCheck(t *testing.T, project declaredProject, rules []appliesRule
 		"files":        "path, package_id",
 		"file_tags":    "path, tag_id, matcher_id, evidence",
 		"package_tags": "package_id, tag_id, matcher_id, evidence",
+		"rule_answers": "package_id, rule_id, verdict, reason",
+		"rule_globs":   "package_id, rule_id, pattern, is_exemption",
+		"glob_files":   "pattern, path",
 	} {
 		order := " ORDER BY 1, 2"
 		if table == "packages" {
@@ -77,6 +80,7 @@ func factsHeldToCheck(t *testing.T, project declaredProject, rules []appliesRule
 		if err != nil {
 			t.Fatal(err)
 		}
+		delete(tables, table)
 		for _, r := range got.Rows {
 			row := map[string]any{}
 			for i, column := range strings.Split(columns, ", ") {
