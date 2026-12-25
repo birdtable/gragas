@@ -1,5 +1,5 @@
 kind: Fixed
 body: >-
-    A check opens each plugin once and asks it the same thing once, so it takes less time.
+    A check of a project opens each plugin once and asks it the same thing once, so it takes less time.
     A plugin file changed while a check runs is not picked up until the next one.
 time: 2026-12-25T02:30:00Z

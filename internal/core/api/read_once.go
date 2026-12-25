@@ -36,6 +36,19 @@ func (r *Reads) once(p port.Plugin) port.Plugin {
 type oncePlugin struct {
 	port.Plugin
 	answers *answers
+	// made is the folder the read made, where the request's scratch folder
+	// is one inside it: "" where they are the same.
+	made string
+}
+
+// madeIn is p knowing the folder its read made, so that an answer naming any
+// part of that folder is not kept.
+func madeIn(p port.Plugin, made string) port.Plugin {
+	if o, ok := p.(oncePlugin); ok {
+		o.made = made
+		return o
+	}
+	return p
 }
 
 func (p oncePlugin) Plan(ctx context.Context, in plugin.PlanRequest) (plugin.PlanResponse, error) {
@@ -57,8 +70,9 @@ type wireAnswer[A any] interface {
 // onceAnswer is call's answer, or the one kept of the same manifest, operation
 // and whole request: the manifest names the module, and the grants a plan is
 // held to. The scratch folder is new for each read, so its path
-// stands as one word in the key, and an answer that names it is not kept. An
-// error is not kept. A request that cannot be keyed is asked.
+// stands as one word in the key, and an answer that names it, or the folder it
+// was made in, is not kept. An error is not kept. A request that cannot be
+// keyed is asked.
 func onceAnswer[A any, P wireAnswer[A]](ctx context.Context, p oncePlugin, op string, request canon.Value, scratch *string, call func() (A, error)) (A, error) {
 	var none A
 	whole, err := canon.Encode(canon.Array{p.Manifest().ToCanon(), canon.String(op), request}, canon.Canonical)
@@ -66,14 +80,18 @@ func onceAnswer[A any, P wireAnswer[A]](ctx context.Context, p oncePlugin, op st
 		return call()
 	}
 	// named is the folder's path as it stands inside an encoded string.
-	var named []byte
+	var named, made []byte
 	if scratch != nil && *scratch != "" {
-		text, err := canon.Encode(canon.String(*scratch), canon.Canonical)
-		if err != nil {
+		if named, err = inString(*scratch); err != nil {
 			return call()
 		}
-		named = []byte(strings.Trim(string(text), "\"\n"))
 		whole = bytes.ReplaceAll(whole, named, []byte("\x00scratch"))
+		made = named
+		if p.made != "" {
+			if made, err = inString(p.made); err != nil {
+				return call()
+			}
+		}
 	}
 	key, err := canon.DigestOf(canon.String(string(whole)))
 	if err != nil {
@@ -98,10 +116,19 @@ func onceAnswer[A any, P wireAnswer[A]](ctx context.Context, p oncePlugin, op st
 		return got, err
 	}
 	body, err := canon.Encode(P(&got).ToCanon(), canon.Canonical)
-	if err == nil && (named == nil || !bytes.Contains(body, named)) {
+	if err == nil && (made == nil || !bytes.Contains(body, made)) {
 		a.body = body
 	}
 	return got, nil
+}
+
+// inString is s as it stands inside an encoded string.
+func inString(s string) ([]byte, error) {
+	text, err := canon.Encode(canon.String(s), canon.Canonical)
+	if err != nil {
+		return nil, err
+	}
+	return []byte(strings.Trim(string(text), "\"\n")), nil
 }
 
 func (s *answers) at(key canon.Digest) *keptAnswer {

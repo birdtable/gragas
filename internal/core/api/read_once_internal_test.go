@@ -100,14 +100,20 @@ func TestAnotherManifestOrTargetIsAskedAgain(t *testing.T) {
 
 func TestAnAnswerThatNamesTheScratchFolderIsNotKept(t *testing.T) {
 	calls := 0
-	scratch := "/scratch/one"
-	p := NewReads(nil).once(countedPlugin{calls: &calls, names: scratch + "/a"})
-	for range 2 {
-		if _, err := p.Entries(t.Context(), plugin.EntriesRequest{Scratch: &scratch}); err != nil {
-			t.Fatal(err)
+	made := "/scratch/one"
+	inside := made + "/d"
+	for i, c := range []struct{ scratch, names, made string }{
+		{made, made + "/a", ""},
+		{inside, made + "/a", made},
+	} {
+		p := madeIn(NewReads(nil).once(countedPlugin{calls: &calls, names: c.names}), c.made)
+		for range 2 {
+			if _, err := p.Entries(t.Context(), plugin.EntriesRequest{Scratch: &c.scratch}); err != nil {
+				t.Fatal(err)
+			}
 		}
-	}
-	if calls != 2 {
-		t.Fatalf("%d calls, want 2", calls)
+		if calls != 2*(i+1) {
+			t.Fatalf("case %d: %d calls, want %d", i, calls, 2*(i+1))
+		}
 	}
 }
