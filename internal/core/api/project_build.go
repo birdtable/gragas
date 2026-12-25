@@ -195,8 +195,8 @@ func unbuilt(tool string, placed []project.PlaceFile, built []plugin.BuiltFile) 
 }
 
 // completedEntries is the entries of m's tool a project's build is given: taken
-// from the book as a release takes its own, at m's targets alone, with those
-// that fill from places completed with the ones pinned names.
+// from the book as a release takes its own, at m's targets alone, and left as
+// link.Released leaves them with the places pinned names.
 func completedEntries(ctx context.Context, installed port.Plugins, at model.Root, book model.Book, pinned map[string]any, m plugin.Tool) ([]link.Entry, error) {
 	f, err := newPlaceFill(book, pinned)
 	if err != nil {
@@ -214,19 +214,11 @@ func completedEntries(ctx context.Context, installed port.Plugins, at model.Root
 	by, _ := link.Shippable(book, chain, func(t string) bool { return t == tool },
 		func(string) ([]model.TargetType, bool) { return served, true })
 	all := slices.DeleteFunc(by[tool], func(e link.Entry) bool { return e.Binding.Key == "" })
-	if !slices.ContainsFunc(all, filledByPlace) {
-		return all, nil
-	}
-	done, err := link.Complete(all, f.places, slices.Contains(book.Identity.HandWrittenPresets, tool), f.onTrial)
+	left, _, err := link.Released(all, f.places, slices.Contains(book.Identity.HandWrittenPresets, tool), f.onTrial)
 	if err != nil {
 		return nil, fmt.Errorf("the entries of %s could not be completed: %w", tool, err)
 	}
-	return append(slices.DeleteFunc(all, filledByPlace), done.Entries...), nil
-}
-
-// filledByPlace is whether a binding behind e fills from a place.
-func filledByPlace(e link.Entry) bool {
-	return slices.ContainsFunc(e.Bound, func(b link.Bound) bool { return b.Binding.Fills != nil })
+	return left, nil
 }
 
 // listedInputs is the files the manifest's build.inputs names, as the release

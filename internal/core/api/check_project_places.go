@@ -128,7 +128,7 @@ func (f *placeFill) complete(ctx context.Context, tree port.Tree, held release.F
 		f.uncompared(m, side.presets, side.unlisted, f.unchained)
 		return
 	}
-	done, err := link.Complete(entries, f.places, slices.Contains(f.book.Identity.HandWrittenPresets, m.Tool), f.onTrial)
+	all, done, err := link.Released(entries, f.places, slices.Contains(f.book.Identity.HandWrittenPresets, m.Tool), f.onTrial)
 	if err != nil {
 		f.uncompared(m, side.presets, side.unlisted, err)
 		return
@@ -149,7 +149,6 @@ func (f *placeFill) complete(ctx context.Context, tree port.Tree, held release.F
 	if len(done.Entries) == 0 {
 		return
 	}
-	all := append(slices.DeleteFunc(entries, func(e link.Entry) bool { return e.Binding.Fills != nil }), done.Entries...)
 	built, err := completedPreset(ctx, tree, held, f.book, pl, all)
 	if err != nil {
 		f.uncompared(m, side.presets, side.unlisted, err)

@@ -162,7 +162,7 @@ $ gragas plugin test plugins/lint-b/2.0.0 --json
       "name": "build has a golden, the mark on its first line and a refused option",
       "status": "not asked",
       "what": [
-        "preset is not in provides"
+        "build is not in provides"
       ]
     },
     {
@@ -178,7 +178,7 @@ $ gragas plugin test plugins/lint-b/2.0.0 --json
       "name": "a preset, recorded, reads back as the same entries",
       "status": "not asked",
       "what": [
-        "preset is not in provides"
+        "build is not in provides"
       ]
     },
     {

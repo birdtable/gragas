@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -47,22 +48,23 @@ func Complete(entries []Entry, places map[string]Place, byTarget bool, trial fun
 	return out, joinCompleted(out.Entries, options, byTarget)
 }
 
-// Released is entries as a release's preset holds them, where no project names
-// a place: an entry with no place as it is, one with a place filled with
-// nothing named, its waiting bindings gone, and no entry that all of them
-// waited for. Waits are those bindings. places are the book's, none named.
-func Released(entries []Entry, places map[string]Place, byTarget bool, trial func(model.RuleID) bool) ([]Entry, []Unnamed, error) {
-	var said Completed
-	var out, placed []Entry
+// Released is what is left of entries with places, the book's, for a release's
+// preset, where no project names one, and for a project's build and check: an
+// entry with no place as it is, one with a place filled with what is named, its
+// waiting bindings gone, and no entry that all of them waited for. said holds
+// what the places leave to say, and as its Entries those with a place that are
+// left.
+func Released(entries []Entry, places map[string]Place, byTarget bool, trial func(model.RuleID) bool) (left []Entry, said Completed, err error) {
+	var placed []Entry
 	var options [][]map[string]any
 	for _, e := range entries {
 		if !slices.ContainsFunc(e.Bound, func(b Bound) bool { return b.Binding.Fills != nil }) {
-			out = append(out, e)
+			left = append(left, e)
 			continue
 		}
 		kept, of, _, err := said.complete(e, places, trial)
 		if err != nil {
-			return nil, nil, err
+			return nil, Completed{}, err
 		}
 		if len(kept.Bound) > 0 {
 			placed = append(placed, kept)
@@ -70,9 +72,10 @@ func Released(entries []Entry, places map[string]Place, byTarget bool, trial fun
 		}
 	}
 	if err := joinCompleted(placed, options, byTarget); err != nil {
-		return nil, nil, err
+		return nil, Completed{}, err
 	}
-	return append(out, placed...), said.Waits, nil
+	said.Entries = placed
+	return append(left, placed...), said, nil
 }
 
 // complete fills the bindings behind e: what is left of the entry, the options
@@ -101,6 +104,7 @@ func (c *Completed) complete(e Entry, places map[string]Place, trial func(model.
 			of = append(of, takingOptions(done)...)
 		}
 	}
+	slices.SortFunc(kept.Rules, func(a, b model.RuleID) int { return canon.Compare(string(a), string(b)) })
 	return kept, of, placed, nil
 }
 
