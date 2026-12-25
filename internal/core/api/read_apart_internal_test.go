@@ -43,6 +43,11 @@ func (f *folders) Release(model.Scratch) error {
 	return nil
 }
 
+// loadsNothing is a plugin whose tool's config loads no code.
+type loadsNothing struct{ port.Plugin }
+
+func (loadsNothing) Manifest() plugin.Tool { return plugin.Tool{} }
+
 // unbound is a Steps that binds nothing, so a read ends at once.
 type unbound struct{ port.Steps }
 
@@ -80,7 +85,7 @@ func TestReadsBehindTheBlockGoApart(t *testing.T) {
 			for _, project := range []bool{c.first, c.second} {
 				wg.Go(func() {
 					r := pluginRead{sandbox: f, steps: unbound{}, project: project, reads: reads}
-					if _, err := r.entries(t.Context(), porttest.NewStandinPlugin(), "lint-a", plugin.Target{}, "", nil); err == nil {
+					if _, err := r.entries(t.Context(), loadsNothing{}, "lint-a", plugin.TargetSource, "", nil); err == nil {
 						t.Error("the read ended well with no program")
 					}
 				})
