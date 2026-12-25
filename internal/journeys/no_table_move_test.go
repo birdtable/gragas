@@ -1,6 +1,8 @@
 package journeys
 
 import (
+	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -99,7 +101,12 @@ func TestAProjectWithAPlacedPresetIsMovedOffAReleaseWithNoRulebookByTheStepsItIs
 
 	takeOutTheLock(t, dir)
 	args := []string{"init", "--version", next.version, "--parts", "base"}
-	ends(t, "init over the placed preset", run(t, dir, env, args...), 5, placedPreset, "gragas did not place it")
+	write(t, dir, placedPreset, first.files[releasedPreset]+"# mine\n")
+	before := filesBelow(t, dir)
+	ends(t, "init over the placed preset", run(t, dir, env, append(slices.Clone(args), "--apply")...), 5, placedPreset, "gragas did not place it", "# mine")
+	if now := filesBelow(t, dir); !maps.Equal(now, before) {
+		t.Error("a refused init changed the project's files")
+	}
 	if err := os.Rename(filepath.Join(dir, filepath.FromSlash(placedPreset)), filepath.Join(t.TempDir(), presetFile)); err != nil {
 		t.Fatal(err)
 	}
@@ -241,4 +248,21 @@ func asPlanned(t *testing.T, dir string, env map[string]string, what string, arg
 	ends(t, what+", its plan", run(t, dir, env, args...), 6, "nothing was changed")
 	_, apply := nextLine(t, run(t, dir, env, append(slices.Clone(args), "--json")...))
 	ends(t, what+", as the plan gives it", run(t, dir, env, apply...), 0, "done")
+}
+
+// nextLine is the gragas line r, a run with --json, ends on: as printed, and
+// as the words to run after the program's name.
+func nextLine(t *testing.T, r result) (printed string, args []string) {
+	t.Helper()
+	var doc struct {
+		Next string `json:"next"`
+	}
+	if err := json.Unmarshal([]byte(r.stdout), &doc); err != nil {
+		t.Fatalf("read the run's document: %v\n%s%s", err, r.stdout, r.stderr)
+	}
+	words := shellWords(doc.Next)
+	if len(words) < 2 || words[0] != "gragas" {
+		t.Fatalf("the run ends on no gragas line: %q", doc.Next)
+	}
+	return doc.Next, words[1:]
 }

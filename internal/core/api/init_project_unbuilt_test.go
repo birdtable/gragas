@@ -11,10 +11,9 @@ import (
 )
 
 // TestInitOverASourceWithNoBuiltReleaseNamesGragasRelease: the newest tag of
-// the source was made before gragas release, and init is given what the line
-// for an old pin gives, with no version and no content hash. The answer names
-// gragas release and that the owner makes a release first, whatever the tag
-// lacks, and writes nothing. Where the tag states the fingerprint and only
+// the source was made before gragas release, and init is given no version and
+// no content hash. The answer names gragas release and that the owner makes a
+// release first, whatever the tag lacks, and writes nothing. Where the tag states the fingerprint and only
 // rulebook.json is missing, it says that alone and asks for a newer release.
 // Risk: a person told to give a content hash, for a tag that holds no bundle.
 func TestInitOverASourceWithNoBuiltReleaseNamesGragasRelease(t *testing.T) {

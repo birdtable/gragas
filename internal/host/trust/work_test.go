@@ -256,11 +256,11 @@ func TestFreshFolderTakesAwayWhatAKilledRunLeft(t *testing.T) {
 
 // TestASweepTakesOnlyWhatAKilledRunLeft: a folder whose lock is free, and a
 // lock file whose folder is gone, are taken. What gragas did not
-// make stays, and so does a folder with no lock file, which an older gragas
-// made and may still use, and a link at a name a sweep takes, with what it
+// make stays, and so does a folder with no lock file, which nothing says is
+// done with, and a link at a name a sweep takes, with what it
 // points at.
 //
-// Risk: a sweep that removes the folder of an older gragas mid-run, or one led
+// Risk: a sweep that removes a folder mid-run, or one led
 // out of the temp folder by a link.
 func TestASweepTakesOnlyWhatAKilledRunLeft(t *testing.T) {
 	t.Parallel()
