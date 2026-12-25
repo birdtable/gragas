@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path"
 
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -22,8 +23,9 @@ import (
 // and a pin of a folder, have none. Where the pin was bumped past the lock, the
 // package may be the pin's release already, so the way out is the upgrade's, as
 // upgrade-owed says it. A run that was stopped found nothing, and its error is
-// the answer.
-func packageChecks(ctx context.Context, tree port.Tree, l project.Loaded, lockFile string) ([]model.GateFinding, error) {
+// the answer. The place and both versions are words a pull request can write, so
+// each sentence goes through the names mask, as those on the agent files do.
+func packageChecks(ctx context.Context, tree port.Tree, l project.Loaded, lockFile string, names *format.Names) ([]model.GateFinding, error) {
 	own := ownRelease(l, l.Records.Lock)
 	if own.Package == "" {
 		return nil, nil
@@ -45,6 +47,7 @@ func packageChecks(ctx context.Context, tree port.Tree, l project.Loaded, lockFi
 	if errors.Is(why, errNotThere) {
 		kind, fix = model.GatePackageNotThere, "install the project's packages"
 	}
-	return []model.GateFinding{gateFinding(kind, "package "+copyPath(own.Package), path.Join(l.Folder, lockFile), 0,
-		packageReason(own.Package, why), fix)}, nil
+	say := agentSay{names: names}
+	return []model.GateFinding{gateFinding(kind, say.shown("package "+copyPath(own.Package)), path.Join(l.Folder, lockFile), 0,
+		say.shown(packageReason(own.Package, why)), say.shown(fix))}, nil
 }

@@ -226,7 +226,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	halt = errors.Join(halt, unheld)
 	out = agentChecks(ctx, p, l, ask, rep.names, out)
 	ruleByDigest(out.Findings[byDigest:], repoRules(rep.Book, l.Pin.Parts()))
-	pkg, stopped := packageChecks(ctx, p.Tree, l, ask.Files.Lock)
+	pkg, stopped := packageChecks(ctx, p.Tree, l, ask.Files.Lock, rep.names)
 	out.Findings, halt = append(out.Findings, pkg...), errors.Join(halt, stopped)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	ignoring := suppressions{ask.Readers.Rows, rep.Book.Rules, bs, l.Records.Waivers.Waivers, l.Folder, date, loginsThen(rep.names.Mask), unitVerdicts(rep.Book, units)}

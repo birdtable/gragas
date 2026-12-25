@@ -180,7 +180,7 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 	case errors.Is(err, port.ErrUnavailable):
 		return Loaded{}, &NotReady{Why: fmt.Sprintf("%s: release %s of %s, which the lock names, cannot be read: no git is named in the settings", l.PinPath, held, l.Pin.Rulebook), Err: err}
 	case errors.Is(err, port.ErrNotFetched):
-		return Loaded{}, &NotReady{Why: fmt.Sprintf("%s: release %s of %s, which the lock names, is not in the releases cache, and the pin names %s", l.PinPath, held, l.Pin.Rulebook, l.Pin.Version), Err: err}
+		return Loaded{}, &NotReady{Why: fmt.Sprintf("%s: release %s of %s, which the lock names, is not in the releases cache, and the pin names %s%s", l.PinPath, held, l.Pin.Rulebook, l.Pin.Version, PackageLeft(err)), Err: err}
 	case err != nil:
 		return Loaded{}, fmt.Errorf("%s: read release %s of %s from the releases cache: %w", l.PinPath, held, l.Pin.Rulebook, err)
 	}

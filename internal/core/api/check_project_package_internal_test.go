@@ -54,7 +54,7 @@ func TestThePackageIsJudgedByTheLocksFingerprintAlone(t *testing.T) {
 			w, root := lookingWorld(t, packagedAt(packagePlace, files))
 			l := packagedProject(root, files)
 			c.change(&l)
-			got, err := packageChecks(t.Context(), w.Ports().Tree, l, "lock.json")
+			got, err := packageChecks(t.Context(), w.Ports().Tree, l, "lock.json", nil)
 			if err != nil || len(got) != c.want {
 				t.Fatalf("packageChecks = %+v, %v; want %d findings", got, err, c.want)
 			}
@@ -75,7 +75,7 @@ func TestAStoppedRunSaysNothingOfThePackage(t *testing.T) {
 	w, root := lookingWorld(t, packagedAt(packagePlace, files))
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	got, err := packageChecks(ctx, w.Ports().Tree, packagedProject(root, files), "lock.json")
+	got, err := packageChecks(ctx, w.Ports().Tree, packagedProject(root, files), "lock.json", nil)
 	if !errors.Is(err, context.Canceled) || got != nil {
 		t.Errorf("packageChecks = %+v, %v; want no finding and the run's own end", got, err)
 	}

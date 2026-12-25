@@ -2,11 +2,15 @@ package coreapi_test
 
 import (
 	"errors"
+	"fmt"
+	"maps"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -147,6 +151,117 @@ func TestACopyChangedAsThePackageIsHoldsNothing(t *testing.T) {
 	}
 }
 
+// bump moves the pin to release 2.0.0, which the releases cache holds, past the
+// lock, and answers that release's files.
+func (e *packageProject) bump(t *testing.T) map[string]string {
+	t.Helper()
+	next := releaseBook(testedAt("0.1.0"), "k")
+	next[format.RulebookFile] = boundBundle(t, "2.0.0", "k")
+	e.SeedRelease(bookFrom, "v2.0.0", next)
+	if _, err := releasedRoot(t.Context(), e.Ports().Medium, bookFrom, "v2.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	pin := strings.ReplaceAll(e.files[pinFile], e.sum, porttest.TreeSum(next))
+	e.files[pinFile] = strings.ReplaceAll(pin, `"version":"1.0.0"`, `"version":"2.0.0"`)
+	return next
+}
+
+// TestABumpedPinWithABadPackageSaysWhy: with the pin past the lock, no copy of
+// the lock's release in the cache and a changed package, check is not ready and
+// says why the package was not taken.
+//
+// Risk: a changed package is never named, since the pin was bumped as well.
+func TestABumpedPinWithABadPackageSaysWhy(t *testing.T) {
+	t.Parallel()
+	e := packageProjectOf(t)
+	e.bump(t)
+	e.install(map[string]string{"zorbquux.js": "1\n"})
+	_, err := e.checked(t, packageTree{})
+	if !errors.Is(err, coreapi.ErrNotReady) || e.filled(t) != "" {
+		t.Fatalf("err = %v with the filled copy %q, want not ready and none", err, e.filled(t))
+	}
+	said := err.Error()
+	for _, want := range []string{"release 1.0.0 of example, which the lock names, is not in the releases cache", "its files are not those of the release"} {
+		if !strings.Contains(said, want) {
+			t.Errorf("said %q, want %q", said, want)
+		}
+	}
+	if strings.Contains(said, "zorbquux") {
+		t.Errorf("said %q, want no file of the package", said)
+	}
+}
+
+// TestThePackagesFindingHidesAListedName: a word of the names list in the place
+// the lock names is in no sentence of the finding.
+//
+// Risk: a pull request writes a private name into the lock, and a public CI log
+// prints it.
+func TestThePackagesFindingHidesAListedName(t *testing.T) {
+	t.Parallel()
+	const marked = "zorbquux"
+	e := packageProjectOf(t)
+	e.fetchCopy(t)
+	e.files[project.LockPath] = strings.ReplaceAll(e.files[project.LockPath], packageIn, packageIn+"/"+marked)
+	e.SeedOutside("/names", digest.Hex([]byte(marked))+"\n")
+	e.ask.NamesFile = "/names"
+	e.install(map[string]string{marked + "/a.md": "one\n"})
+	got, err := e.checked(t, packageTree{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := ofKind(got, model.GatePackageNotTaken)
+	if len(found) != 1 {
+		t.Fatalf("found %+v, want one %s", ofPackage(got), model.GatePackageNotTaken)
+	}
+	if f := found[0]; strings.Contains(f.Entity+f.Msg+f.Fix, marked) || !strings.Contains(f.Msg, "<name>") {
+		t.Errorf("said %q, %q and %q, want the listed name hidden", f.Entity, f.Msg, f.Fix)
+	}
+}
+
+// TestAnIgnoreLineInAChangedPackageHidesNothing: a file added to the package
+// carries an ignore comment that a live waiver over that file clears, and the
+// package's finding still fails the check. With no waiver the comment is a
+// finding of its own, which shows that the comment is read.
+//
+// Risk: a pull request changes the package and brings the comment and the
+// waiver that let it through.
+func TestAnIgnoreLineInAChangedPackageHidesNothing(t *testing.T) {
+	t.Parallel()
+	for _, waived := range []bool{true, false} {
+		t.Run(fmt.Sprintf("waived %v", waived), func(t *testing.T) {
+			t.Parallel()
+			const added = "added.go"
+			e := packageProjectOf(t)
+			e.fetchCopy(t)
+			e.ask.Readers.Rows[0].Exclusions, e.ask.Readers.Rows[0].Directive = linterCounting()[0].Exclusions, "nolint"
+			e.ask.Files.Waivers = waiversFile
+			if waived {
+				row := strings.ReplaceAll(strings.TrimPrefix(waiverRow("w-1", "active", "2027-01-01", ""), "  - "), "\n    ", "\n")
+				e.files[waiversFile] = jsonLine("format: 1\n" + strings.ReplaceAll(row, waiverPath, packageIn+"/"+added))
+			}
+			comment := "package a\n\nvar A = 1 //nolint:k // w-1\n"
+			e.install(map[string]string{added: comment})
+			index := maps.Clone(e.files)
+			index[packageIn+"/"+added] = comment
+			e.SeedRepo(e.root, porttest.Repo{Index: index,
+				Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"},
+				Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: map[string]string{"a.json": "{}\n"}}}})
+			e.ask.OpenHistory = func() (port.History, error) { return e.Ports().History, nil }
+			e.ask.BaseRef = "origin/main"
+			got, err := e.checked(t, packageTree{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if found := ofKind(got, model.GatePackageNotTaken); len(found) != 1 || !found[0].Fails() {
+				t.Errorf("found %+v, want the package's finding to fail the check", found)
+			}
+			if lines := ofKind(got, model.GateWaiverSuppression); (len(lines) == 0) != waived {
+				t.Errorf("the comment's findings are %+v, want none only where it is waived", lines)
+			}
+		})
+	}
+}
+
 // TestAPackageAheadOfTheLockIsSentToTheUpgrade: with the pin and the package at
 // a new release and the lock at the old one, the package is not the lock's and
 // fails the check, beside the upgrade that is owed, and the way out both name is
@@ -157,15 +272,7 @@ func TestAPackageAheadOfTheLockIsSentToTheUpgrade(t *testing.T) {
 	t.Parallel()
 	e := packageProjectOf(t)
 	e.fetchCopy(t)
-	next := releaseBook(testedAt("0.1.0"), "k")
-	next[format.RulebookFile] = boundBundle(t, "2.0.0", "k")
-	e.SeedRelease(bookFrom, "v2.0.0", next)
-	if _, err := releasedRoot(t.Context(), e.Ports().Medium, bookFrom, "v2.0.0"); err != nil {
-		t.Fatal(err)
-	}
-	pin := strings.ReplaceAll(e.files[pinFile], e.sum, porttest.TreeSum(next))
-	e.files[pinFile] = strings.ReplaceAll(pin, `"version":"1.0.0"`, `"version":"2.0.0"`)
-	e.install(next)
+	e.install(e.bump(t))
 	got, err := e.checked(t, packageTree{})
 	if err != nil {
 		t.Fatal(err)
@@ -202,11 +309,7 @@ func TestNoRecordOfTheProjectLetsAChangedPackagePass(t *testing.T) {
 			e.install(map[string]string{"sources.yaml": "changed: 1\n"})
 			got, err := e.checked(t, packageTree{})
 			if err != nil {
-				// records that name no rule may be refused, and then nothing passes
-				if rule == "go.errors.1" || !errors.Is(err, coreapi.ErrNotReady) {
-					t.Fatal(err)
-				}
-				return
+				t.Fatal(err)
 			}
 			if found := ofKind(got, model.GatePackageNotTaken); len(found) != 1 || !found[0].Fails() {
 				t.Errorf("found %+v, want the package's finding to fail the check", found)
