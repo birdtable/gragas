@@ -45,14 +45,15 @@ func versionsFolder(say func(string) string, from string, src, tag value) (bool,
 }
 
 // folderSource says whether the path at src, not a URL, is a folder holding no
-// .git and no HEAD, so a versions folder and no git dir or work tree.
+// .git and no HEAD, so a versions folder and no git dir or work tree. A path
+// that cannot be looked at is an error matching port.ErrSourceUnread.
 func folderSource(say func(string) string, from string, src value) (bool, error) {
 	info, err := os.Lstat(src.text)
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return false, nil
 	case err != nil:
-		return false, fmt.Errorf("the source %s could not be read: %w", clip(say, []byte(from)), err)
+		return false, marked{fmt.Errorf("the source %s could not be read: %w", clip(say, []byte(from)), err), port.ErrSourceUnread}
 	case !info.IsDir():
 		return false, nil
 	}
@@ -61,7 +62,7 @@ func folderSource(say func(string) string, from string, src value) (bool, error)
 		case err == nil:
 			return false, nil
 		case !errors.Is(err, fs.ErrNotExist):
-			return false, fmt.Errorf("the source %s could not be read: %w", clip(say, []byte(from)), err)
+			return false, marked{fmt.Errorf("the source %s could not be read: %w", clip(say, []byte(from)), err), port.ErrSourceUnread}
 		}
 	}
 	return true, nil

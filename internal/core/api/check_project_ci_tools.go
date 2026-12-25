@@ -2,12 +2,9 @@ package coreapi
 
 import (
 	"context"
-	"errors"
-	"io/fs"
 	"maps"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -33,38 +30,66 @@ type ciTools struct {
 	waived  func(rule string) (string, bool)
 	waivers []model.Waiver
 	today   string
+	// words are what the pinned release fills a run line with.
+	words runWords
 }
 
 // commandInCI is the command a CI job runs for tool over the whole tree, ""
 // where its plugin gives none: its run line, or else its program with the words
 // of its setting. A run line that reads the staged files alone would pass in CI
-// without having looked.
-func commandInCI(tool string, m plugin.Tool) string {
+// without having looked. A run line with {table} is filled from the release as
+// init prints it, and "" where it cannot be, with the reason the release gives.
+func commandInCI(tool string, m plugin.Tool, from runWords) (command, why string) {
 	setting := []string{}
 	if s := m.Setting; s != nil && s.Argv != nil {
 		words, err := filled(s.Argv.Argv, map[string]string{plugin.HoleFile: project.PlaceFile{Tool: tool, Name: s.Argv.File}.Path()})
 		if err != nil {
-			return ""
+			return "", ""
 		}
 		setting = words
+	}
+	if takesTable(m) {
+		return tabledInCI(tool, m, from, setting)
 	}
 	if w := m.Wiring; w != nil && w.RunLine != nil {
 		line, err := plugin.Fill(*w.RunLine, map[string]string{"tool": tool})
 		if err != nil || slices.Contains(strings.Fields(line), "--staged") {
-			return ""
+			return "", ""
 		}
-		if strings.Contains(" "+line+" ", " "+strings.Join(setting, " ")+" ") || len(setting) == 0 {
-			return line
+		if holdsSetting(line, setting) {
+			return line, ""
 		}
 	}
 	if len(setting) == 0 || len(m.Programs) == 0 {
-		return ""
+		return "", ""
 	}
 	name := programName(m.Programs[0])
 	if name == "" {
-		return ""
+		return "", ""
 	}
-	return name + " " + strings.Join(setting, " ")
+	return name + " " + strings.Join(setting, " "), ""
+}
+
+// tabledInCI is commandInCI for a run line with {table}, held to the plugin's
+// setting as every other line is. No other line stands in for it.
+func tabledInCI(tool string, m plugin.Tool, from runWords, setting []string) (command, why string) {
+	line, unfilled, err := filledRunLine(tool, m, from)
+	switch {
+	case err != nil:
+		return "", plugin.Shown(err.Error())
+	case line == "":
+		return "", unfilled
+	case slices.Contains(strings.Fields(line), "--staged"):
+		return "", ""
+	case !holdsSetting(line, setting):
+		return "", "no run line: it leaves out the words that point the tool at its setting"
+	}
+	return line, ""
+}
+
+// holdsSetting says that line holds the words of a setting, where there are any.
+func holdsSetting(line string, setting []string) bool {
+	return len(setting) == 0 || strings.Contains(" "+line+" ", " "+strings.Join(setting, " ")+" ")
 }
 
 // programName is the id of p, the name its command line starts with.
@@ -135,10 +160,11 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 		if len(must) == 0 {
 			continue
 		}
-		command := commandInCI(tool, c.manifests[tool])
+		command, unfilled := commandInCI(tool, c.manifests[tool], c.words)
 		if command == "" {
+			why := firstSaid(mask(unfilled), "its plugin gives no command that reads the whole tree")
 			var open []model.RuleID
-			out, open = c.noCommand(ctx, in, mask(tool), must, out)
+			out, open = c.noCommand(ctx, in, mask(tool), why, must, out)
 			unknown = append(unknown, open...)
 			continue
 		}
@@ -215,71 +241,4 @@ func followedCI(in wiredProject, places []string, command string) (seen ciSeen, 
 		seen.held, called = calledInCI(in.ask.Readers.Words.read, in.repo, in.l.Folder, seen.read, command)
 	}
 	return seen, called
-}
-
-// unlinked reads a file of repo that is no link and below none, up to the cap.
-func unlinked(repo fs.FS) func(string) ([]byte, error) {
-	return func(name string) ([]byte, error) {
-		if _, err := fs.Stat(repo, name); err == nil && linkedAt(repo, name) {
-			return nil, errors.New("it is a link, or stands below one, which gragas does not follow")
-		}
-		text, err := readCapped(repo, name)
-		return []byte(text), err
-	}
-}
-
-// unknownCall is a call gragas does not follow, in the workflow it stands in.
-type unknownCall struct {
-	workflow string
-	project.CIUnknown
-}
-
-// notChecked says that whether CI runs tool, which holds the rules, cannot be
-// told.
-func (u unknownCall) notChecked(mask func(string) string, tool string, rules []model.RuleID) model.NotChecked {
-	return model.NotChecked{Msg: "whether CI runs " + mask(tool) + ", which holds " + joinRules(rules) + ", cannot be told: " +
-		mask(u.workflow) + ":" + strconv.Itoa(u.CallLine) + " calls " + strconv.Quote(shownWiring(mask, u.Call)) + ", which gragas does not follow, and " +
-		mask(u.File) + ":" + strconv.Itoa(u.FileLine) + " names it; it is not counted as held"}
-}
-
-// unknownInCI is the first such call of the workflows of files that goes to a
-// file naming word.
-func unknownInCI(words project.Words, repo fs.FS, folder string, files []string, word string) (unknownCall, bool) {
-	read := unlinked(repo)
-	for _, file := range files {
-		if !isWorkflow(file) {
-			continue
-		}
-		data, err := read(file)
-		if err != nil {
-			continue // seeCI has said so
-		}
-		if at, ok := words.ReadCIUnknown(read, folder, data, word); ok {
-			return unknownCall{file, at}, true
-		}
-	}
-	return unknownCall{}, false
-}
-
-// calledInCI is the first workflow of files with a job whose calls reach
-// command, or else the first call of any of them that was not followed.
-func calledInCI(words project.Words, repo fs.FS, folder string, files []string, command string) (held string, out project.CICalled) {
-	read := unlinked(repo)
-	for _, file := range files {
-		if !isWorkflow(file) {
-			continue
-		}
-		data, err := read(file)
-		if err != nil {
-			continue // seeCI has said so
-		}
-		called := words.ReadCICalls(read, folder, file, data, command)
-		if called.Held {
-			return file, called
-		}
-		if out.Why == "" {
-			out = called
-		}
-	}
-	return "", out
 }

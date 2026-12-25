@@ -53,6 +53,8 @@ type upProject struct {
 	// spoil changes the manifest of the plugin that places it, each old text
 	// to the new one after it.
 	spoil []string
+	// ships adds files to every release.
+	ships func(files map[string]string)
 	// files are laid over the project's own, and one that is "" is left out.
 	files map[string]string
 	plant func(t *testing.T, w *porttest.World, pl *porttest.StandinPlugin)
@@ -81,6 +83,9 @@ func (u upProject) release(t *testing.T, version string) map[string]string {
 	if text, ok := u.places[version]; ok {
 		shipsPlugin(t, files, "standin", places, u.spoil...)
 		files["presets/standin/standin.conf"] = text
+	}
+	if u.ships != nil {
+		u.ships(files)
 	}
 	if log := u.logs[version]; log != "" {
 		files[coreapi.FolderChangelog] = log

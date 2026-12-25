@@ -244,7 +244,7 @@ func TestEveryWordOfAWiringIsMasked(t *testing.T) {
 		Files:     []model.WiringFile{{File: "a", Unknown: "quux cannot be read"}},
 		Without:   []string{"quux-a"},
 		FromRules: []string{"quux-b"},
-		NoHook:    []model.WiringNoHook{{Tool: "quux-c", Why: noCommand}},
+		NoHook:    []model.WiringNoHook{{Tool: "quux-c", Why: noCommand}, {Tool: "a", Why: "no run line: quux is no package's name"}},
 		Proposed:  []string{"go (quux/go.mod)"},
 		Remove:    []model.WiringRemoved{{File: "quux/hook", Line: 1, Command: "gragas guard quux"}},
 	}

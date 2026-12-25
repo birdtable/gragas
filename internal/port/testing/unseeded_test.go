@@ -146,15 +146,15 @@ func unseededTable() []unseededCase {
 			return err
 		}},
 		{method: "Medium.Versions", call: func(ctx context.Context, p port.Ports) error {
-			_, _, err := p.Medium.Versions(ctx, "example.com/r")
+			_, _, err := p.Medium.Versions(ctx, "https://example.com/r")
 			return err
 		}},
 		{method: "Medium.Release", call: func(ctx context.Context, p port.Ports) error {
-			_, err := p.Medium.Release(ctx, "example.com/r", "1.0.0")
+			_, err := p.Medium.Release(ctx, "https://example.com/r", "1.0.0")
 			return err
 		}},
 		{method: "Medium.Held", call: func(ctx context.Context, p port.Ports) error {
-			_, err := p.Medium.Held(ctx, "example.com/r", "1.0.0")
+			_, err := p.Medium.Held(ctx, "https://example.com/r", "1.0.0")
 			return err
 		}},
 		{method: "Medium.Withdrawn", call: func(ctx context.Context, p port.Ports) error {
