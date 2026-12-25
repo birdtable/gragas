@@ -20,7 +20,7 @@ import (
 // change of folder, and what a program that is no script starts by itself.
 
 // CIStart is a file of the project that a step calls and that names the line's
-// file, or a call that can not be followed to one.
+// file, or a call that cannot be followed to one.
 type CIStart struct {
 	// Workflow, Job and Line are the first step it is called from.
 	Workflow, Job string

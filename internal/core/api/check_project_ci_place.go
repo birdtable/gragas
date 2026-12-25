@@ -42,8 +42,6 @@ type unsafePlace struct {
 
 // tabledSeen is what the CI files say of a tool's line with {table}.
 type tabledSeen struct {
-	// stood is whether a step of any of them starts the line's file.
-	stood bool
 	// held is the file it stands in safely, "" where none does.
 	held string
 	// read are the files there are.
@@ -54,6 +52,8 @@ type tabledSeen struct {
 	near []string
 	// unread is why a file, or a folder of them, was not looked at.
 	unread []string
+	// open is why a call of a step was not judged that may start the line's file.
+	open []string
 }
 
 // plays says that a binding in play is of tool.
@@ -81,14 +81,15 @@ func (c ciTools) tabled(ctx context.Context, in wiredProject, t tabledTool, out 
 	if seen.held != "" {
 		out.Wiring = append(out.Wiring, model.WiringSeen{Line: shownWiring(t.mask, command), File: seen.held, Present: true})
 	}
+	out.NotChecked = append(out.NotChecked, t.notJudged(seen.open)...)
 	if seen.held != "" || len(seen.unsafe) > 0 || len(t.must) == 0 {
-		for _, why := range seen.unread {
-			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether another CI file runs " + t.mask(t.name) + " in an unsafe place was not checked: " + t.mask(why)})
-		}
+		out.NotChecked = append(out.NotChecked, t.notJudged(seen.unread)...)
 		return out, nil
 	}
 	open := c.unwaived(ctx, in, ownName(t.name, withRunLine(t.m, command)), t.must)
 	if len(open) == 0 {
+		// the waiver is for the missing step, not for what was not looked at
+		out.NotChecked = append(out.NotChecked, t.notJudged(seen.unread)...)
 		out.Exempt = append(out.Exempt, "the CI step of "+t.mask(t.name)+": waived")
 		return out, nil
 	}
@@ -99,6 +100,16 @@ func (c ciTools) tabled(ctx context.Context, in wiredProject, t tabledTool, out 
 	}
 	out.Findings = append(out.Findings, ruleFinding(string(open[0]), f))
 	return out, unknown
+}
+
+// notJudged is a row for each of whys, a place that may be unsafe and was not
+// judged.
+func (t tabledTool) notJudged(whys []string) []model.NotChecked {
+	var out []model.NotChecked
+	for _, why := range whys {
+		out = append(out, model.NotChecked{Msg: "whether CI also runs " + t.mask(t.name) + " in an unsafe place was not checked: " + t.mask(why)})
+	}
+	return out
 }
 
 // unsafeStep is the finding of a place the line may not stand in. It names no
@@ -174,18 +185,35 @@ func seePlaces(in wiredProject, places []string, line project.CILine) tabledSeen
 			out.judge(in.ask.Readers.Words.read, file, data, line)
 		}
 	}
-	if !out.stood {
-		if file, _ := calledInCI(in.ask.Readers.Words.read, in.repo, in.l.Folder, out.read, line.Text); file != "" {
-			out.unsafe = append(out.unsafe, unsafePlace{file: file, why: "a script starts it, and gragas cannot hold what runs before and after it there"})
-		}
+	flows := slices.DeleteFunc(slices.Clone(out.read), func(file string) bool { return !isWorkflow(file) })
+	for _, s := range in.ask.Readers.Words.read.ReadCIStarts(read, line.Folder, flows, line.Start) {
+		out.behind(s)
 	}
 	return out
+}
+
+// behind adds a file that a step calls and that names the line's file: an
+// unsafe place where the call is sure to start it, and else one not judged.
+func (s *tabledSeen) behind(c project.CIStart) {
+	from := c.Workflow + ":" + strconv.Itoa(c.Line)
+	switch {
+	case c.Unsure == "":
+		s.unsafe = append(s.unsafe, unsafePlace{file: c.File, line: c.FileLine,
+			why: "a script starts it, called at " + from + ", and gragas cannot hold what runs before and after it there"})
+	case c.File == "":
+		s.open = append(s.open, from+": "+c.Unsure)
+	default:
+		at := c.File
+		if c.FileLine > 0 {
+			at += ":" + strconv.Itoa(c.FileLine) + " names the file it starts"
+		}
+		s.open = append(s.open, from+" calls or names "+at+": "+c.Unsure)
+	}
 }
 
 // judge adds the places of line in the workflow data of file.
 func (s *tabledSeen) judge(words project.Words, file string, data []byte, line project.CILine) {
 	found, unread := words.ReadCIPlaces(data, line)
-	s.stood = s.stood || len(found) > 0
 	switch {
 	case unread != "" && strings.Contains(string(data), line.Start):
 		s.unsafe = append(s.unsafe, unsafePlace{file: file, why: "the workflow names the file, and its steps were not judged: " + unread})
