@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"path"
@@ -15,6 +16,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -385,5 +387,84 @@ func TestAReleaseReadsOnlyHeadOfGit(t *testing.T) {
 	}
 	if _, ok := w.File(releaseOut, path.Join(plan.Version, format.RulebookFile)); !ok {
 		t.Error("the release was not written")
+	}
+}
+
+// TestAReleaseIsRefusedWhereAPluginsInputIsOneNameWithAnotherFile: an input
+// that is one name with a preset file of its plugin, or with another of its
+// inputs, is refused, so no disk keeps one file where the release holds two.
+func TestAReleaseIsRefusedWhereAPluginsInputIsOneNameWithAnotherFile(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		inputs []string
+		other  string
+	}{
+		"the preset's path":          {[]string{"standin.conf"}, "standin.conf"},
+		"the preset's, but for case": {[]string{"Standin.conf"}, "standin.conf"},
+		"two inputs but for case":    {[]string{"settings.yml", "Settings.yml"}, "settings.yml"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{}
+			for _, in := range c.inputs {
+				files["presets/golangci-lint/"+in] = "linters: {}\n"
+			}
+			w, ask := inputWorld(t, files, c.inputs...)
+			got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
+			r, ok := errors.AsType[*release.Refusal](err)
+			named := fmt.Sprintf("golangci-lint names the input %s and the file %s", c.inputs[len(c.inputs)-1], c.other)
+			if !ok || !strings.Contains(r.Msg, named) {
+				t.Errorf("PlanRelease = fingerprint %q, %v; want it refused naming the tool and the paths", got.Fingerprint, err)
+			}
+		})
+	}
+}
+
+// inputWorld is ownerWorld with the files of change, and a plugin of
+// golangci-lint whose preset is built from inputs, settings.yml where none is
+// given.
+func inputWorld(t *testing.T, change map[string]string, inputs ...string) (*porttest.World, coreapi.ReleaseAsk) {
+	t.Helper()
+	w, ask := ownerWorldOf(t, "package wrap\n", change)
+	if len(inputs) == 0 {
+		inputs = []string{"settings.yml"}
+	}
+	p := porttest.NewStandinPlugin()
+	p.Facts.Tool, p.Facts.Extends = "golangci-lint", true
+	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Inputs: inputs}
+	p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
+		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "a\n"}}}, nil
+	}
+	ref := model.PluginRef{Name: "standin", Version: "1.0.0"}
+	w.PluginsOf().Install(string(ask.Root), ref, p)
+	w.SeedBundles(string(ask.Root), map[model.PluginRef]model.PluginBundle{ref: {Locked: proveBundle, Read: proveBundle}})
+	return w, ask
+}
+
+// TestAReleaseFolderHoldsEachInputItsPluginsName: the folder written holds the
+// input a preset plugin names, as the rulebook holds it, beside the preset.
+// Risk: an importer's preset has nothing to be built from.
+func TestAReleaseFolderHoldsEachInputItsPluginsName(t *testing.T) {
+	t.Parallel()
+	const at, input = "presets/golangci-lint/settings.yml", "linters:\n  enable: [errcheck]\n"
+	w, ask := inputWorld(t, map[string]string{at: input})
+	plan := plannedOf(t, w, ask)
+	if err := coreapi.WriteRelease(t.Context(), w.Ports(), releaseOut, plan); err != nil {
+		t.Fatalf("WriteRelease: %v", err)
+	}
+	if got, ok := w.File(releaseOut, path.Join(plan.Version, at)); !ok || got != input {
+		t.Errorf("%s/%s is %q, written %v; want the rulebook's input", plan.Version, at, got, ok)
+	}
+}
+
+// TestAReleaseIsRefusedWhereAPluginsInputIsMissing: a rulebook that lacks an
+// input its plugin names is not released, and the refusal names the file.
+func TestAReleaseIsRefusedWhereAPluginsInputIsMissing(t *testing.T) {
+	t.Parallel()
+	// the base fixture holds the input; an empty entry drops the file
+	w, ask := inputWorld(t, map[string]string{"presets/golangci-lint/settings.yml": ""})
+	got, err := coreapi.PlanRelease(t.Context(), w.Ports(), ask)
+	if !errors.Is(err, coreapi.ErrSettingsInputMissing) || !strings.Contains(err.Error(), "presets/golangci-lint/settings.yml") {
+		t.Errorf("PlanRelease = fingerprint %q, %v; want it refused naming the input", got.Fingerprint, err)
 	}
 }
