@@ -163,6 +163,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 		}
 	}()
 	sc = links.within(made)
+	p = madeIn(p, sc.Made)
 	steps, err := r.steps.Bind(ctx, plugin.Scope{Manifest: p.Manifest(), Root: r.root, Scratch: sc, Floor: floor, Note: r.note})
 	if err != nil {
 		if errors.Is(err, port.ErrStepNotReady) {
