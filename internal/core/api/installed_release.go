@@ -8,6 +8,7 @@ import (
 	"path"
 
 	"github.com/birdtable/gragas/internal/core/plugins"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -51,8 +52,8 @@ type installedPackage struct {
 	root model.Root
 	// at is the package's folder, relative to root.
 	at string
-	// fill makes the filled copy from the package at pkg (release.Fills.From).
-	fill func(ctx context.Context, pkg model.Root, want release.Want) (release.Fetched, error)
+	// fill makes the filled copy from the package at pkg (release.Fill).
+	fill func(ctx context.Context, pkg model.Root, want release.Want) (model.Placed, error)
 }
 
 // errNoInstalledAt is a lock that names no place of an installed package.
@@ -61,28 +62,40 @@ var errNoInstalledAt = errors.New("the lock names no installed package to fill t
 // errInstalledAt is a lock that names a place no package is taken from.
 var errInstalledAt = errors.New("the place the lock names for the installed package is not a plain path inside the project")
 
+// errInstalledIn is a place whose folder is git's or gragas's own.
+var errInstalledIn = errors.New("its folder is inside .git or .gragas, where no package is installed")
+
 // release fills the releases cache with the release want names from the package
 // at p.at. No other folder is asked. The place and the form of want are judged
 // before one is opened, want needs its content hash, and nothing in the package
-// is started. A package that is not there matches fs.ErrNotExist.
-func (p installedPackage) release(ctx context.Context, want release.Want) (release.Fetched, error) {
+// is started. The folder opened is judged by where it is once every link and
+// every short name of it is followed, since the text of p.at hides both. A
+// package that is not there matches fs.ErrNotExist.
+func (p installedPackage) release(ctx context.Context, want release.Want) (model.Placed, error) {
 	switch {
 	case p.at == "":
-		return release.Fetched{}, errNoInstalledAt
+		return model.Placed{}, errNoInstalledAt
 	case !release.PlainPath(p.at):
-		return release.Fetched{}, errInstalledAt
+		return model.Placed{}, errInstalledAt
 	}
 	want.NeedHash = true
 	if err := release.WantForm(want); err != nil {
-		return release.Fetched{}, packageNotTaken(p.at, err)
+		return model.Placed{}, packageNotTaken(p.at, err)
 	}
 	dir, err := plugins.OpenBuild(p.tree, p.root, path.Dir(p.at), path.Base(p.at))
 	if err != nil {
-		return release.Fetched{}, packageNotTaken(p.at, err)
+		return model.Placed{}, packageNotTaken(p.at, err)
+	}
+	in, err := p.tree.Within(p.root, string(dir))
+	if err == nil && project.OfGragasOrGit(in) {
+		err = errInstalledIn
+	}
+	if err != nil {
+		return model.Placed{}, packageNotTaken(p.at, err)
 	}
 	got, err := p.fill(ctx, dir, want)
 	if err != nil {
-		return release.Fetched{}, packageNotTaken(p.at, err)
+		return model.Placed{}, packageNotTaken(p.at, err)
 	}
 	return got, nil
 }

@@ -47,7 +47,7 @@ func heldAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	rs := ask.Releases
 	rs.Fetch = false
 	pin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash, commit: lockCommit(l, l.Records.Lock),
-		field: l.PinPath + ": content_hash", sum: l.Sum}
+		field: l.PinPath + ": content_hash", sum: l.Sum, own: ownRelease(l, l.Records.Lock)}
 	got, err := readPinned(ctx, p, rs, pin)
 	if err != nil {
 		if errors.Is(err, ErrNotReady) {

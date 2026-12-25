@@ -5,10 +5,13 @@ package internal
 // readPinned. It alone fetches a release (release.Fetch), reads the cache
 // alone (release.Held) and reads what the release's files say (tableContent),
 // so each read is held to the pin's content hash and the release's digest list
-// the same way. This test type-checks every non-test package of the module that
+// the same way. A project's installed package is looked at in one place too:
+// coreapi's looking, the medium readPinned and core/project read a project's
+// release through, alone takes a filled copy (release.Filled) or fills one
+// (release.Fill), so no reader has an order of looking of its own. This test type-checks every non-test package of the module that
 // depends on the release or the contract package, and fails on each use of
-// those three outside
-// readPinned; then, in coreapi, it follows the calls from each command that
+// those five outside
+// its one place; then, in coreapi, it follows the calls from each command that
 // reads a pinned release and fails on one that does not reach readPinned.
 
 import (
@@ -31,21 +34,32 @@ const (
 	pinnedFunc = "readPinned"
 	// pinnedReader is pinnedFunc as a use names it.
 	pinnedReader = pinnedPkg + "." + pinnedFunc
+	// lookingReader is the one place that looks at a project's installed
+	// package and its filled copy, as a use names it.
+	lookingReader = pinnedPkg + ".looking.Held"
 	// contentReader is coreapi's reader of what a held release's files say.
 	contentReader = "tableContent"
 )
 
-// pinnedSinks is the functions of other packages only readPinned may use, by
-// package.
+// pinnedSinks is the functions of other packages only readPinned, or looking
+// for the last two, may use, by package.
 func pinnedSinks() map[string][]string {
 	return map[string][]string{
-		"internal/core/release": {"Fetch", "Held"},
+		"internal/core/release": {"Fetch", "Held", "Filled", "Fill"},
 	}
 }
 
-// pinnedUses is each function readPinned has to use, as a use names it.
+// pinnedUses is each function its one place has to use, as a use names it.
 func pinnedUses() []string {
-	return []string{"(release.Fetch)", "(release.Held)", "(coreapi." + contentReader + ")"}
+	return []string{"(release.Fetch)", "(release.Held)", "(coreapi." + contentReader + ")", "(release.Filled)", "(release.Fill)"}
+}
+
+// placeOf is the one place the use at may be in.
+func placeOf(at string) string {
+	if strings.HasSuffix(at, "(release.Filled)") || strings.HasSuffix(at, "(release.Fill)") {
+		return lookingReader
+	}
+	return pinnedReader
 }
 
 // bundleReaders is coreapi's operations of the commands that read a pinned
@@ -209,12 +223,12 @@ func callsReach(calls map[*types.Func][]*types.Func, from, to *types.Func) bool 
 	return false
 }
 
-// strayUses is each use that is not in readPinned, as the error that says so.
+// strayUses is each use that is not in its one place, as the error that says so.
 func strayUses(uses []string) []string {
 	var out []string
 	for _, at := range uses {
-		if !strings.HasPrefix(at, pinnedReader+" at ") {
-			out = append(out, at+" reads a pinned release outside "+pinnedReader+", so it is not held to the pin's hash and the digest list the one path holds it to")
+		if one := placeOf(at); !strings.HasPrefix(at, one+" at ") {
+			out = append(out, at+" reads a pinned release outside "+one+", so it is not held to the pin's hash and the digest list the one path holds it to")
 		}
 	}
 	return out
@@ -222,7 +236,8 @@ func strayUses(uses []string) []string {
 
 // TestOnePathReadsAPinnedRelease: across the module, release.Fetch,
 // release.Held and tableContent are used in coreapi's readPinned and nowhere
-// else, each of them at least once there; and every command that reads a pinned release reaches
+// else, release.Filled and release.Fill in its looking and nowhere else, each
+// of them at least once there; and every command that reads a pinned release reaches
 // readPinned. Risk: a command that reads a
 // parent or an import some other way, unheld to its content hash, or one
 // that fetches where it should read the cache alone.
@@ -257,8 +272,8 @@ func TestOnePathReadsAPinnedRelease(t *testing.T) {
 		t.Error(e)
 	}
 	for _, at := range pinnedUses() {
-		if !slices.ContainsFunc(uses, func(u string) bool { return strings.HasPrefix(u, pinnedReader+" at ") && strings.HasSuffix(u, at) }) {
-			t.Errorf("%s does not use %s: the guard holds nothing; name the one path again", pinnedReader, at)
+		if !slices.ContainsFunc(uses, func(u string) bool { return strings.HasPrefix(u, placeOf(at)+" at ") && strings.HasSuffix(u, at) }) {
+			t.Errorf("%s does not use %s: the guard holds nothing; name the one path again", placeOf(at), at)
 		}
 	}
 	one, ok := api.pkg.Scope().Lookup(pinnedFunc).(*types.Func)
@@ -278,23 +293,24 @@ func TestOnePathReadsAPinnedRelease(t *testing.T) {
 	t.Logf("read %d packages that depend on the release or the contract package; the sinks are used %d times", len(scope), len(uses))
 }
 
-// TestAPlantedReadOfAReleaseIsFound: a use of each sink outside readPinned,
+// TestAPlantedReadOfAReleaseIsFound: a use of each sink outside its one place,
 // as a call, as a value, and from another coreapi function, is found; the
-// same uses in readPinned are not. Risk: a walk that reads only one
+// same uses in that place are not, and neither place may do the other's. Risk: a walk that reads only one
 // spelling.
 func TestAPlantedReadOfAReleaseIsFound(t *testing.T) {
 	t.Parallel()
 	module := table(t).Module
 	w := newPinnedWalk(t, module, []string{"internal/port", "internal/model/contract"})
-	head := "package planted\n\nimport (\n\t\"context\"\n\n\t\"" + module + "/internal/core/release\"\n\t\"" + module + "/internal/port\"\n)\n\nvar _ context.Context\nvar _ port.Ports\ntype Release struct{}\nvar _ = release.Fetch\nfunc tableContent() {}\n\n"
-	body := "func f(ctx context.Context, p port.Ports) {\n\t_, _ = release.Fetch(ctx, port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, \"\", release.Want{}, nil)\n\t_, _ = release.Held(ctx, p.Medium, p.Remote, p.Tree, \"\", release.Want{})\n\ttableContent()\n}\n"
+	head := "package planted\n\nimport (\n\t\"context\"\n\n\t\"" + module + "/internal/core/release\"\n\t\"" + module + "/internal/port\"\n)\n\nvar _ context.Context\nvar _ port.Ports\ntype Release struct{}\ntype looking struct{}\nvar _ = release.Fetch\nfunc tableContent() {}\n\n"
+	body := "func f(ctx context.Context, p port.Ports) {\n\t_, _ = release.Fetch(ctx, port.Readers{Medium: p.Medium, Remote: p.Remote}, p.Tree, \"\", release.Want{}, nil)\n\t_, _ = release.Held(ctx, p.Medium, p.Remote, p.Tree, \"\", release.Want{})\n\ttableContent()\n\t_, _ = release.Filled(ctx, p.Medium, release.Want{})\n\t_, _ = release.Fill(ctx, p.Medium, p.Tree, \"\", release.Want{})\n}\n"
 	for _, c := range []struct {
 		name, path, fn string
 		want, uses     int
 	}{
-		{"another package", "internal/planted", "f", 2, 2},
-		{"another coreapi function", pinnedPkg, "f", 3, 3},
-		{"readPinned itself", pinnedPkg, pinnedFunc, 0, 3},
+		{"another package", "internal/planted", "f", 4, 4},
+		{"another coreapi function", pinnedPkg, "f", 5, 5},
+		{"readPinned itself", pinnedPkg, pinnedFunc, 2, 5},
+		{"looking itself", pinnedPkg, "(looking) Held", 3, 5},
 	} {
 		src := head + strings.Replace(body, "func f(", "func "+c.fn+"(", 1)
 		f, err := parser.ParseFile(w.fset, "planted.go", src, 0)

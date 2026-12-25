@@ -17,7 +17,7 @@ import (
 
 // loadProject is project.Load, a refusal masked.
 func loadProject(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (project.Loaded, error) {
-	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, pinFile)
+	l, err := project.Load(ctx, p.Tree, p.FileNames, readersOf(p), start, pinFile)
 	return l, maskedRefusal(p.Owned, namesFile, err)
 }
 
@@ -35,7 +35,7 @@ func projectRecords(p port.Ports, namesFile string, l project.Loaded, names Proj
 
 // atLock is project.AtLock with the lock's own check, a refusal masked.
 func atLock(ctx context.Context, p port.Ports, namesFile string, l project.Loaded, lock *model.LockRecord) (project.Loaded, error) {
-	out, err := project.AtLock(ctx, p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, heldToLock(p.Tree, lock))
+	out, err := project.AtLock(ctx, p.Tree, readersOf(p), l, lock, heldToLock(p.Tree, lock))
 	return out, maskedRefusal(p.Owned, namesFile, err)
 }
 

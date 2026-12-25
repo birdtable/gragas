@@ -81,7 +81,8 @@ type Fetched struct {
 	// Hash is the fingerprint its tree has, which the tag's message or the
 	// content hash gave.
 	Hash string
-	// Commit is the commit the tag names, which the lock keeps.
+	// Commit is the commit the tag names, which the lock keeps, or Want.Commit
+	// where Filled is set.
 	Commit string
 	// Moved is set when the lock held the tag at another commit. It warns;
 	// it never refuses the release by itself.
@@ -93,6 +94,9 @@ type Fetched struct {
 	// Fresh is true when the release was fetched now, and false when the
 	// copy already in the cache was held to the hash and kept.
 	Fresh bool
+	// Filled is true for a copy made from an installed package: no tag was
+	// looked at, so Tag says nothing and Commit is the word of the lock.
+	Filled bool
 	// WithdrawnChecked is false when no withdrawn list was given, so this
 	// fetch says nothing of a withdrawal.
 	WithdrawnChecked bool
@@ -107,7 +111,8 @@ type Fetched struct {
 // Fetch fetches the release want names into the releases cache, the folder
 // cache, and answers it once it has the hash want gives. A copy the cache
 // already holds is held to the same checks first, and kept when it passes;
-// one that fails is removed and fetched again, once. In order, each failure
+// one that fails is removed, and the release is looked for in the cache and
+// then fetched again, once. In order, each failure
 // a *Refused naming its cause, a release never used once one is found:
 //
 //   - the hash given is in no form read (HashForm), before anything is
@@ -166,12 +171,16 @@ func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, w
 		if derr := remote.Discard(ctx, root); derr != nil {
 			return Fetched{}, errors.Join(err, derr)
 		}
-		held, err = medium.Release(ctx, want.Source, want.Version)
+		// another copy, or the installed package, may still give the release
+		held, err = medium.Held(ctx, want.Source, want.Version)
+		if errors.Is(err, port.ErrNotFetched) {
+			held, err = medium.Release(ctx, want.Source, want.Version)
+			fresh = true
+		}
 		if err != nil {
 			return Fetched{}, unready(err, want)
 		}
 		root = held.Root
-		fresh = true
 		out, err = verify(ctx, remote, tree, cache, held, want)
 	}
 	if errors.As(err, &r) && !want.keeps(r) {
@@ -252,9 +261,16 @@ func unready(err error, want Want) error {
 	return fmt.Errorf("fetch release %s of %s: %w", want.Version, want.cutSaid(want.Source), err)
 }
 
-// verify holds the folder root to every check Fetch names, in order.
+// verify holds the folder root to every check Fetch names, in order. A filled
+// copy has no tag that could state its fingerprint, so it needs want's.
 func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache string, held model.Placed, want Want) (Fetched, error) {
 	root, info := held.Root, held.Info
+	if held.Filled {
+		want.NeedHash = true
+		if err := WantForm(want); err != nil {
+			return Fetched{}, err
+		}
+	}
 	book, err := confine(tree, cache, root)
 	if err != nil {
 		return Fetched{}, err
@@ -285,7 +301,12 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 	if err != nil {
 		return Fetched{}, err
 	}
-	out := Fetched{Root: book, Hash: got, List: list, Commit: info.Commit, Tag: info}
+	out := Fetched{Root: book, Hash: got, List: list, Commit: info.Commit, Tag: info, Filled: held.Filled}
+	if held.Filled {
+		// no tag was looked at, so none has moved, and the lock's word stands
+		out.Commit = want.Commit
+		return out, nil
+	}
 	if want.Commit != "" && want.Commit != info.Commit {
 		out.Moved = &Moved{Locked: want.Commit, Now: info.Commit}
 	}

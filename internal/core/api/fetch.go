@@ -56,5 +56,5 @@ func FetchAt(ctx context.Context, p port.Ports, start, pinFile string, ask Fetch
 
 // fetchFrom is what project.Fetch brings a release with, over p.
 func fetchFrom(p port.Ports) project.FetchFrom {
-	return project.FetchFrom{Medium: p.Medium, Remote: p.Remote, Stated: release.TagStates}
+	return project.FetchFrom{Readers: readersOf(p), Stated: release.TagStates}
 }

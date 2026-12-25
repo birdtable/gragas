@@ -89,7 +89,8 @@ func (e *NoSource) Unwrap() error { return &e.NotReady }
 // through a link that leads out, matches port.ErrOutside.
 //
 // A pin of a release (a Version) is read from the releases cache alone,
-// through the medium's Held for the version, and never fetched:
+// through the Held of the medium rd makes for the project's entry (Rulebooks),
+// which may fill the cache from the installed package, and never fetched:
 // a reading command does not reach the network, but for explain of a rule's id,
 // which fetches a missing copy itself and then calls Load again. A remote that answers
 // port.ErrUnavailable, a run with no git named, is not ready. A tag the cache holds no copy of is
@@ -102,13 +103,16 @@ func (e *NoSource) Unwrap() error { return &e.NotReady }
 // No .git at or above start, no pin up to the root, and a source that is
 // not there or is a file are each a *NotReady saying what was looked for.
 func Load(ctx context.Context, tree port.Tree, names port.FileNames, rd port.Readers, start, pinFile string) (Loaded, error) {
-	medium, remote := rd.Medium, rd.Remote
 	root, pinPath, folder, pin, r, err := readPin(tree, start, pinFile, pinReader{names: names})
 	if err != nil {
 		return Loaded{}, err
 	}
 	if pin.Version != "" {
-		copied, err := cached(ctx, medium, remote, r, pin)
+		lock, unread := lockPlaced(tree, rd, root, folder)
+		copied, err := cached(ctx, mediumFor(rd, root, pin, lock), rd.Remote, r, pin)
+		if errors.Is(err, port.ErrNotFetched) && unread != nil {
+			return Loaded{}, errors.Join(err, unread)
+		}
 		if err != nil {
 			return Loaded{}, err
 		}
@@ -157,7 +161,6 @@ func LoadPin(tree port.Tree, names port.FileNames, start, pinFile string) (Loade
 // mismatch. The copy's sum is held to the lock's fingerprint too, so a file
 // added to the copy, which no digest in the lock names, is refused.
 func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock *model.LockRecord, hold func(book model.Root, sum model.TreeSum) error) (Loaded, error) {
-	medium, remote := rd.Medium, rd.Remote
 	held := lock.ReleaseVersion()
 	if held == "" || l.Pin.Version == "" {
 		return l, nil
@@ -168,7 +171,10 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 	if held == l.Pin.Version {
 		return l, nil
 	}
-	got, err := medium.Held(ctx, l.Pin.Source, held)
+	// the lock's release is held to the lock's own fingerprint, not the pin's
+	locked := l.Pin
+	locked.Version, locked.ContentHash = held, lock.Fingerprint
+	got, err := mediumFor(rd, l.Root, locked, lock).Held(ctx, l.Pin.Source, held)
 	book := got.Root
 	switch {
 	case errors.Is(err, port.ErrUnavailable):
@@ -189,7 +195,7 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 	}
 	// The copy is walked once, before hold, which reads its digests; a walk
 	// that fails or differs is said after what hold refuses.
-	sum, sumErr := remote.SumFiles(ctx, book)
+	sum, sumErr := rd.Remote.SumFiles(ctx, book)
 	if sumErr != nil {
 		sum = model.TreeSum{}
 	}

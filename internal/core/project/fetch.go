@@ -67,7 +67,8 @@ type FetchFrom struct {
 // tag: its hash is not answered unheld.
 var errNoStated = errors.New("nothing here reads what the release's tag states, so a first pin has nothing to be held to")
 
-// fetching is the pin fetch reads, the run's remote and what it answers.
+// fetching is the pin fetch reads, the medium its release is looked for
+// through, the run's remote and what it answers.
 type fetching struct {
 	medium port.Medium
 	remote port.Remote
@@ -79,18 +80,21 @@ type fetching struct {
 // readRelease finds the pin around start as Load does, reading a version
 // with no content_hash as a first pin, and answers what fetch reads. A pin
 // of a folder answers done with FetchFolder, and reaches no Remote.
-func readRelease(tree port.Tree, names port.FileNames, medium port.Medium, remote port.Remote, start, pinFile string) (fetching, bool, error) {
-	_, pinPath, _, pin, r, err := readPin(tree, start, pinFile, pinReader{first: true, names: names})
+func readRelease(tree port.Tree, names port.FileNames, rd port.Readers, start, pinFile string) (fetching, bool, error) {
+	root, pinPath, folder, pin, r, err := readPin(tree, start, pinFile, pinReader{first: true, names: names})
 	if err != nil {
 		return fetching{}, false, err
 	}
-	f := fetching{medium: medium, remote: remote, r: r, pin: pin,
+	f := fetching{medium: rd.Medium, remote: rd.Remote, r: r, pin: pin,
 		out: model.Fetch{Schema: model.FetchSchema, Pin: pinPath, Rulebook: pin.Rulebook}}
 	if pin.Version == "" {
 		f.out.State = model.FetchFolder
 		return f, true, nil
 	}
 	f.out.Version, f.out.Source, f.out.ContentHash = pin.Version, pin.Source, pin.ContentHash
+	// a refused lock names no place, and the release is fetched without it
+	lock, _ := lockPlaced(tree, rd, root, folder)
+	f.medium = mediumFor(rd, root, pin, lock)
 	return f, false, nil
 }
 
@@ -106,13 +110,14 @@ func Place(tree port.Tree, names port.FileNames, start, pinFile string) (model.R
 // FetchPlan says what fetch with --apply would do for the release the pin
 // around start names, from the releases cache alone: Medium.Held and
 // Remote.Sum, never a fetch, so a dry run reaches no network and changes
-// nothing. The pin is found and read as Load finds it, but a pin with a
+// nothing in the project. The medium may fill the cache from the installed
+// package, and the release is then held. The pin is found and read as Load finds it, but a pin with a
 // version and no content_hash is read, as a first pin (FetchFirst).
 // A folder's pin is FetchFolder; a release the cache has no copy of is
 // FetchMissing; a copy with the pin's hash is FetchHeld, and one with
 // another, FetchChanged, naming its Sum.
 func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, rd port.Readers, start, pinFile string) (model.Fetch, error) {
-	f, done, err := readRelease(tree, names, rd.Medium, rd.Remote, start, pinFile)
+	f, done, err := readRelease(tree, names, rd, start, pinFile)
 	if err != nil || done {
 		return f.out, err
 	}
@@ -138,7 +143,8 @@ func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, rd por
 // cache, read as FetchPlan reads it, and keeps the copy only when its tree's
 // sum is the pin's content_hash. A copy already cached with that sum is
 // FetchHeld and nothing is fetched. A cached copy with another sum is
-// removed by Remote.Discard and the release fetched afresh (Again). A
+// removed by Remote.Discard and the release placed afresh (Again): from the
+// installed package where the medium finds it there, or fetched. A
 // fresh copy with the pin's sum is FetchPlaced; with another it is removed
 // and refused, a *HashRefused at the content_hash line naming both. A first
 // pin's release is fetched, summed and removed, and its Sum is the
@@ -147,31 +153,21 @@ func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, rd por
 // that differs is a *TagRefused with no Sum. HeldTo says whether the tag
 // states a fingerprint at all.
 func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile string) (model.Fetch, error) {
-	f, done, err := readRelease(tree, names, from.Medium, from.Remote, start, pinFile)
+	f, done, err := readRelease(tree, names, from.Readers, start, pinFile)
 	if err != nil || done {
 		return f.out, err
 	}
-	held, sum, err := f.held(ctx)
-	switch {
-	case err != nil:
+	if found, err := f.kept(ctx); err != nil {
 		return model.Fetch{}, err
-	case held != "" && f.pin.ContentHash != "" && sum == f.pin.ContentHash:
-		f.out.State, f.out.Sum = model.FetchHeld, sum
+	} else if found {
 		return f.out, nil
-	case held != "":
-		// A changed copy, or one a first pin never vouched for, is never kept
-		// and never summed as the release: it is removed and fetched afresh.
-		if err := f.discard(ctx, held); err != nil {
-			return model.Fetch{}, err
-		}
-		f.out.Again = f.pin.ContentHash != ""
 	}
 	placed, err := f.medium.Release(ctx, f.pin.Source, f.pin.Version)
 	if err != nil {
 		return model.Fetch{}, fmt.Errorf("%s: fetch release %s of %s from %s: %w", f.r.file, f.pin.Version, f.pin.Rulebook, f.pin.Source, err)
 	}
 	book := placed.Root
-	sum, err = f.sum(ctx, book)
+	sum, err := f.sum(ctx, book)
 	if err != nil {
 		return model.Fetch{}, errors.Join(err, f.discard(ctx, book))
 	}
@@ -192,6 +188,39 @@ func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, from Fetch
 	}
 	f.out.State = model.FetchPlaced
 	return f.out, nil
+}
+
+// copies is how many copies of one release there are to look at: the fetched
+// one, the filled one, and the one the installed package fills.
+const copies = 3
+
+// kept reports whether a copy with the pin's content_hash is there without a
+// fetch, and sets what fetch answers of it. A changed copy, or one a first pin
+// never vouched for, is never kept and never summed as the release: it is
+// removed, and the release looked for again, so a copy placed after that is
+// FetchPlaced.
+func (f *fetching) kept(ctx context.Context) (bool, error) {
+	for range copies {
+		held, sum, err := f.held(ctx)
+		if err != nil || held == "" {
+			return false, err
+		}
+		if f.pin.ContentHash != "" && sum == f.pin.ContentHash {
+			f.out.State, f.out.Sum = model.FetchHeld, sum
+			if f.out.Again {
+				f.out.State = model.FetchPlaced
+			}
+			return true, nil
+		}
+		if err := f.discard(ctx, held); err != nil {
+			return false, err
+		}
+		if f.pin.ContentHash == "" {
+			return false, nil
+		}
+		f.out.Again = true
+	}
+	return false, nil
 }
 
 // heldToTag holds a first pin's release, whose files have the sum sum, to the

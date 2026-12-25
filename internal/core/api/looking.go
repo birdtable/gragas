@@ -1,0 +1,86 @@
+package coreapi
+
+import (
+	"context"
+	"errors"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// looking is the medium one release of a project is read through. Its Held is
+// the one order a project's release is looked for in: the copy fetched from the
+// source, the copy filled before, and the project's own installed package,
+// which fills one. A copy that is found is answered as it is found, and the
+// reader that asked holds it to its fingerprint: one that is refused is never
+// passed over for the next. Every other answer is the medium's own.
+type looking struct {
+	port.Medium
+	tree port.Tree
+	// at is the release, the fingerprint the project has recorded for it and
+	// the place its lock names. Another release is not looked for past the
+	// medium's own Held.
+	at model.ProjectRelease
+}
+
+// readersOf is what a project's release is read through, over p.
+func readersOf(p port.Ports) port.Readers {
+	return port.Readers{Medium: p.Medium, Remote: p.Remote, For: func(at model.ProjectRelease) port.Medium {
+		return looking{Medium: p.Medium, tree: p.Tree, at: at}
+	}}
+}
+
+// ownRelease is the entry of the project l for the release its pin names, with
+// the place lock names; the zero value for a pin of a folder.
+func ownRelease(l project.Loaded, lock *model.LockRecord) model.ProjectRelease {
+	for _, at := range project.Rulebooks(l.Root, l.Pin, lock) {
+		if at.Rulebook == l.Pin.Rulebook {
+			return at
+		}
+	}
+	return model.ProjectRelease{}
+}
+
+// Held answers the copy of the release, in the order looking says. A release
+// with no recorded fingerprint, or with one in no form read, is found by the
+// medium's own Held alone: nothing would hold what a package gives.
+func (m looking) Held(ctx context.Context, from, version string) (model.Placed, error) {
+	got, err := m.Medium.Held(ctx, from, version)
+	if !errors.Is(err, port.ErrNotFetched) || from != m.at.Source || version != m.at.Version {
+		return got, err
+	}
+	want := release.Want{Source: from, Version: version, ContentHash: m.at.Fingerprint, Name: m.at.Rulebook, NeedHash: true}
+	if release.WantForm(want) != nil {
+		return got, err
+	}
+	filled, unfilled := release.Filled(ctx, m.Medium, want)
+	if !errors.Is(unfilled, port.ErrNotFetched) {
+		return filled, unfilled
+	}
+	if m.at.Package == "" {
+		return got, err
+	}
+	filled, why := installedPackage{tree: m.tree, root: m.at.Root, at: m.at.Package,
+		fill: func(ctx context.Context, pkg model.Root, want release.Want) (model.Placed, error) {
+			return release.Fill(ctx, m.Medium, m.tree, pkg, want)
+		}}.release(ctx, want)
+	if ctx.Err() != nil {
+		return model.Placed{}, ctx.Err()
+	}
+	if why != nil {
+		return model.Placed{}, &packageLeft{err: err, why: why}
+	}
+	return filled, nil
+}
+
+// packageLeft is a release that no copy was found of, with why the installed
+// package was not taken for it. It is a release not fetched and nothing else:
+// why is said and never unwrapped, so a package that was refused does not make
+// the release a refused one.
+type packageLeft struct{ err, why error }
+
+func (e *packageLeft) Error() string { return e.err.Error() + "; " + e.why.Error() }
+
+func (e *packageLeft) Unwrap() error { return e.err }
