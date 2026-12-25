@@ -53,13 +53,11 @@ type PluginApproval struct {
 	// ToolVersions is the tool versions the plugin serves.
 	ToolVersions string        `json:"tool_versions"`
 	Grants       []PluginGrant `json:"grants"`
-	// Preset is the path the preset is written to, "" for none; ResolveFrom the
-	// folder a run links in, "" for none; Install the tool's install words,
-	// which the engine prints and never runs.
-	Preset string `json:"preset"`
-	// PresetMore are the further preset files, in the manifest's order: the
-	// approval covers each of them as it covers Preset.
-	PresetMore []string `json:"preset_more,omitempty"`
+	// Builds are the names of the files the plugin may write below
+	// .gragas/presets/<tool>/; ResolveFrom the folder a run links in, "" for
+	// none; Install the tool's install words, which the engine prints and
+	// never runs.
+	Builds []string `json:"builds,omitempty"`
 	// Reads is what the manifest's config lets gragas open in the project, a
 	// line each; the grants' digest covers it.
 	Reads       []string `json:"reads,omitempty"`

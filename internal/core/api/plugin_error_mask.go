@@ -111,16 +111,6 @@ func (m maskedPlugin) Rank(ctx context.Context, in plugin.RankRequest) (plugin.R
 	return out, maskCall(m.names, err)
 }
 
-func (m maskedPlugin) Preset(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error) {
-	out, err := m.Plugin.Preset(ctx, in)
-	return out, maskCall(m.names, err)
-}
-
-func (m maskedPlugin) Merge(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error) {
-	out, err := m.Plugin.Merge(ctx, in)
-	return out, maskCall(m.names, err)
-}
-
 func (m maskedPlugin) Build(ctx context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error) {
 	out, err := m.Plugin.Build(ctx, in)
 	return out, maskCall(m.names, err)

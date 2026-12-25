@@ -19,7 +19,6 @@ type Caller interface {
 	Entries(ctx context.Context, in plugin.EntriesRequest) (plugin.EntriesResponse, error)
 	Findings(ctx context.Context, in plugin.FindingsRequest) (plugin.FindingsResponse, error)
 	Rank(ctx context.Context, in plugin.RankRequest) (plugin.RankResponse, error)
-	Preset(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error)
 	Build(ctx context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error)
 	Compare(ctx context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error)
 	Report(ctx context.Context, in plugin.ReportRequest) (plugin.ReportResponse, error)
@@ -55,7 +54,7 @@ func rawResponse(ctx context.Context, raw Raw, request []byte) (plugin.Response,
 
 // allOps is every operation of the contract.
 func allOps() []plugin.Op {
-	return []plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpPreset,
+	return []plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank,
 		plugin.OpBuild, plugin.OpCompare, plugin.OpReport, plugin.OpComments}
 }
 
@@ -112,8 +111,6 @@ func probe(ctx context.Context, c Caller, op plugin.Op, version string, t plugin
 		_, err = c.Report(ctx, plugin.ReportRequest{ToolVersion: version, Report: plugin.File{Path: "probe", Data: plugin.Bytes{Text: &empty}}, Root: "/", Packages: []plugin.BuildPackage{}})
 	case plugin.OpComments:
 		_, err = c.Comments(ctx, plugin.CommentsRequest{ToolVersion: version, Files: []plugin.File{}})
-	default:
-		_, err = c.Preset(ctx, plugin.PresetRequest{ToolVersion: version, Inputs: []plugin.File{}, Entries: []plugin.PresetEntry{}})
 	}
 	return err //nolint:wrapcheck // the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
 }

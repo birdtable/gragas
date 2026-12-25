@@ -69,14 +69,6 @@ func (p boundedPlugin) Build(ctx context.Context, in plugin.BuildRequest) (plugi
 	return inSlot(ctx, p.calls, in, p.Plugin.Build)
 }
 
-func (p boundedPlugin) Preset(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error) {
-	return inSlot(ctx, p.calls, in, p.Plugin.Preset)
-}
-
-func (p boundedPlugin) Merge(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error) {
-	return inSlot(ctx, p.calls, in, p.Plugin.Merge)
-}
-
 // callSlots is the command's bound of plugin calls, nil for a nil Reads.
 func (r *Reads) callSlots() slots {
 	if r == nil {

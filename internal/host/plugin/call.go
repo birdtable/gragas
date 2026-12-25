@@ -57,16 +57,6 @@ func (o *opened) Rank(ctx context.Context, in plugin.RankRequest) (plugin.RankRe
 	})
 }
 
-func (o *opened) Preset(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error) {
-	mark := ""
-	if in.Mark != nil {
-		mark = *in.Mark
-	}
-	return answer(ctx, o, plugin.OpPreset, in.ToCanon(), func(out []byte) (plugin.PresetResponse, error) {
-		return o.host.cfg.Codec.DecodePreset(out, mark)
-	})
-}
-
 // onlyAListItWasToldOf is err, a build's, made the fault of a broken answer
 // where it lists its refusals and the request did not say refusal-list.
 func (o *opened) onlyAListItWasToldOf(err error) error {
@@ -76,10 +66,6 @@ func (o *opened) onlyAListItWasToldOf(err error) error {
 		}
 	}
 	return err
-}
-
-func (o *opened) Merge(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error) {
-	return answer(ctx, o, plugin.OpMerge, in.ToCanon(), o.host.cfg.Codec.DecodeMerge)
 }
 
 func (o *opened) Build(ctx context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error) {

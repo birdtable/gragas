@@ -30,8 +30,6 @@ type Codec interface {
 	DecodeEntries(data []byte) (plugin.EntriesResponse, error)
 	DecodeFindings(data []byte) (plugin.FindingsResponse, error)
 	DecodeRank(data []byte, pairs int) (plugin.RankResponse, error)
-	DecodePreset(data []byte, mark string) (plugin.PresetResponse, error)
-	DecodeMerge(data []byte) (plugin.MergeResponse, error)
 	DecodeBuild(data []byte, mark string) (plugin.BuildResponse, error)
 	DecodeCompare(data []byte) (plugin.CompareResponse, error)
 	DecodeReport(data []byte) (plugin.ReportResponse, error)

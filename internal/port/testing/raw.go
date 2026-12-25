@@ -88,10 +88,6 @@ func (o *opened) typed(ctx context.Context, r plugin.Request) (canon.Value, erro
 		return decoded(ctx, r.Body, bad, o.Findings)
 	case plugin.OpRank:
 		return decoded(ctx, r.Body, bad, o.Rank)
-	case plugin.OpPreset:
-		return decoded(ctx, r.Body, bad, o.Preset)
-	case plugin.OpMerge:
-		return decoded(ctx, r.Body, bad, o.Merge)
 	case plugin.OpBuild:
 		return decoded(ctx, r.Body, bad, o.Build)
 	case plugin.OpCompare:

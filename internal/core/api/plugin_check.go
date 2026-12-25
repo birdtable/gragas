@@ -122,17 +122,6 @@ func rulesOf(c *wire.Codec) func(r plugin.Request, answer []byte, grants []strin
 			if err = in.FromCanon(r.Body); err == nil {
 				_, err = c.DecodeRank(answer, len(in.Pairs))
 			}
-		case plugin.OpPreset:
-			var in plugin.PresetRequest
-			if err = in.FromCanon(r.Body); err == nil {
-				mark := ""
-				if in.Mark != nil {
-					mark = *in.Mark
-				}
-				_, err = c.DecodePreset(answer, mark)
-			}
-		case plugin.OpMerge:
-			_, err = c.DecodeMerge(answer)
 		default:
 			err = fmt.Errorf("the request asks for %s, which is no operation", plugin.Shown(string(r.Op)))
 		}

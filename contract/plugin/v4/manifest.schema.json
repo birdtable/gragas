@@ -105,15 +105,13 @@
               "entries",
               "findings",
               "rank",
-              "preset",
-              "merge",
               "build",
               "compare",
               "report",
               "comments"
             ]
           },
-          "description": "at least one; an op outside it is answered unsupported (C15). merge is the operation that merges the preset with the project's own file (a manifest that provides it holds merge, and one that holds merge provides it, or the opener refuses it)"
+          "description": "at least one; an op outside it is answered unsupported (C15)"
         },
         "extends": {
           "type": "boolean",
@@ -143,157 +141,11 @@
           "type": "boolean",
           "description": "true: the plugin's run takes several fixtures at once, each at its own path from the project's root, so that prove may run a pair whose sides are folders of files. Held with the feature pair-trees in needs, and not without it. Left out: such a pair is not run, and prove says so. A tree can bring what a tool loads another way, such as a package.json or a file below node_modules, so a plugin that takes trees lists such names in code_configs too"
         },
-        "preset": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "path",
-            "inputs",
-            "mark"
-          ],
-          "properties": {
-            "path": {
-              "type": "string",
-              "maxLength": 4096,
-              "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
-              "description": "the preset file, where the engine writes what preset returns. Held to the adapter format's relative: slash-separated, no leading slash, no drive, no backslash, no step that is . or .., and only letters, digits, ., _, - and /.",
-              "$ref": "#/$defs/shown"
-            },
-            "inputs": {
-              "type": "array",
-              "maxItems": 16,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "maxLength": 4096,
-                "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
-                "$ref": "#/$defs/shown"
-              },
-              "description": "the files handed to preset as inputs, each held to the adapter format's relative"
-            },
-            "mark": {
-              "type": "boolean",
-              "description": "true: the mark stands in the first line of every preset file"
-            },
-            "more": {
-              "type": "array",
-              "minItems": 1,
-              "maxItems": 16,
-              "description": "further preset files, each written where the engine writes what preset returns; with the feature preset-files, since contract 3. path and wiring.import say of the first file what these say of the others",
-              "items": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "path"
-                ],
-                "properties": {
-                  "path": {
-                    "type": "string",
-                    "maxLength": 4096,
-                    "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
-                    "description": "one more preset file, held as preset.path is",
-                    "$ref": "#/$defs/shown"
-                  },
-                  "import": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": [
-                      "at",
-                      "form",
-                      "target"
-                    ],
-                    "properties": {
-                      "at": {
-                        "type": "string",
-                        "maxLength": 1024,
-                        "pattern": "^(/([^~/{}$`\\\\]|~[01])*)*$",
-                        "description": "where the project's config names the config it extends: a JSON pointer, a plain lookup with no expression's character and no control character",
-                        "$ref": "#/$defs/ascii"
-                      },
-                      "form": {
-                        "enum": [
-                          "string",
-                          "list",
-                          "module"
-                        ]
-                      },
-                      "target": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 256,
-                        "pattern": "^([A-Za-z0-9@._/:+-]|\\{build\\})+$",
-                        "description": "what the extends line names: the installed build's file or package the project's config extends. {build} is the build's package name, which gragas fills from locate; no other placeholder"
-                      }
-                    }
-                  }
-                }
-              }
-            },
-            "readback": {
-              "type": "object",
-              "additionalProperties": false,
-              "minProperties": 1,
-              "description": "what the tool's config cannot say of a preset entry, so the read-back of plugin test's C23 compares only what a preset can say. It only narrows the read-back side: a preset entry that is dropped or changed on read-back is red whatever this holds, and a key read back that is neither in the preset nor in defaults is red. Absent where the config holds all of an entry (C23 compares value, options and severity of each)",
-              "properties": {
-                "severity": {
-                  "type": "boolean",
-                  "description": "false: the tool's config holds no severity, so C23 compares none, and a plugin that declares it and reads a severity back from its own preset fails C23. true is what an absent member means, and is the same as leaving it out"
-                },
-                "defaults": {
-                  "type": "array",
-                  "minItems": 1,
-                  "maxItems": 1024,
-                  "uniqueItems": true,
-                  "description": "the keys the tool turns on by itself, which C23 leaves out of the entries it reads back and the preset does not hold, and only those. In byte order, each once; an empty list is refused, leave the key out",
-                  "items": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 128,
-                    "$ref": "#/$defs/shown"
-                  }
-                }
-              }
-            }
-          }
-        },
         "wiring": {
           "type": "object",
           "additionalProperties": false,
           "minProperties": 1,
           "properties": {
-            "import": {
-              "type": "object",
-              "additionalProperties": false,
-              "required": [
-                "at",
-                "form",
-                "target"
-              ],
-              "properties": {
-                "at": {
-                  "type": "string",
-                  "maxLength": 1024,
-                  "pattern": "^(/([^~/{}$`\\\\]|~[01])*)*$",
-                  "description": "where the project's config names the config it extends: a JSON pointer, a plain lookup with no expression's character and no control character",
-                  "$ref": "#/$defs/ascii"
-                },
-                "form": {
-                  "enum": [
-                    "string",
-                    "list",
-                    "module"
-                  ],
-                  "description": "string or list: what the key at holds; module: the project's config is a program, so gragas prints an import of target and the imported name for the list the config exports, and at is empty. module needs the feature import-module and an npm locate, and target starts with {build}/"
-                },
-                "target": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 256,
-                  "pattern": "^([A-Za-z0-9@._/:+-]|\\{build\\})+$",
-                  "description": "what the extends line names: the installed build's file or package the project's config extends. {build} is the build's package name, which gragas fills from locate; no other placeholder"
-                }
-              }
-            },
             "install": {
               "type": "array",
               "minItems": 1,
@@ -427,8 +279,7 @@
                 "form": {
                   "enum": [
                     "string",
-                    "list",
-                    "module"
+                    "list"
                   ]
                 }
               },
@@ -1124,6 +975,31 @@
             "own": {
               "$ref": "#/$defs/placeName",
               "description": "where the tool's config cannot take in another file (extends false): the project's own file below .gragas/presets/<tool>/, which gragas reads and never writes and hands to build and compare as own. Absent where extends is true"
+            },
+            "readback": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "description": "what the tool's config cannot say of a preset entry, so the read-back of plugin test's C23 compares only what a preset can say. It only narrows the read-back side: a preset entry that is dropped or changed on read-back is red whatever this holds, and a key read back that is neither in the preset nor in defaults is red. Absent where the config holds all of an entry (C23 compares value, options and severity of each)",
+              "properties": {
+                "severity": {
+                  "type": "boolean",
+                  "description": "false: the tool's config holds no severity, so C23 compares none, and a plugin that declares it and reads a severity back from its own preset fails C23. true is what an absent member means, and is the same as leaving it out"
+                },
+                "defaults": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 1024,
+                  "uniqueItems": true,
+                  "description": "the keys the tool turns on by itself, which C23 leaves out of the entries it reads back and the preset does not hold, and only those. In byte order, each once; an empty list is refused, leave the key out",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "$ref": "#/$defs/shown"
+                  }
+                }
+              }
             }
           }
         },
@@ -1166,25 +1042,6 @@
                 "maxLength": 256
               },
               "description": "the patterns of the source files comments is handed"
-            }
-          }
-        },
-        "merge": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "project",
-            "file"
-          ],
-          "description": "the project-owned file merged with the preset, whether the tool extends or not: gragas never writes project, and with none the merge uses an empty one. The merged file is owned by gragas, written with a plan and a yes whenever either half changes. Absent where the tool has nothing to merge",
-          "properties": {
-            "project": {
-              "$ref": "#/$defs/placeName",
-              "description": "the project's own file below .gragas/presets/<tool>/, in the tool's own syntax; the plugin gives the extension (project.yml)"
-            },
-            "file": {
-              "$ref": "#/$defs/placeName",
-              "description": "the merged file, which is one of place: the file the tool reads"
             }
           }
         }

@@ -119,11 +119,6 @@ func saidTool(m modelplugin.Tool, say func(string) string) modelplugin.Tool {
 		}
 		w.Baseline = &b
 	}
-	if w.Import != nil {
-		at := *w.Import
-		at.At = saidBy("/", at.At, say)
-		w.Import = &at
-	}
 	out.Wiring = &w
 	return out
 }

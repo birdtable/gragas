@@ -77,7 +77,7 @@ func evidence(ctx context.Context, b Bundle, o canon.Object) []model.PluginCheck
 			return findings(read(b, plugin.OpFindings), slices.Contains(list(o["needs"]), plugin.FeatureFilesRead))
 		}),
 		run(20, plugin.OpPlan, func() []string { return plans(read(b, plugin.OpPlan)) }),
-		run(21, plugin.OpPreset, func() []string { return presets(read(b, plugin.OpPreset), presetMarked(o)) }),
+		run(21, plugin.OpBuild, func() []string { return builds(read(b, plugin.OpBuild), buildMarked(o)) }),
 		run(22, plugin.OpRank, func() []string { return ranks(read(b, plugin.OpRank)) }),
 		roundTrip(ctx, b, o),
 	}
@@ -218,11 +218,11 @@ func refusesContent(req *plugin.PlanRequest, at string) bool {
 	return false
 }
 
-// presetMarked is whether the manifest's preset says its files carry the mark:
-// false only where preset.mark is the boolean false, so a manifest that says
-// nothing is held to the mark as it always was.
-func presetMarked(o canon.Object) bool {
-	p, ok := o["preset"].(canon.Object)
+// buildMarked is whether the manifest's build says its files carry the mark:
+// false only where build.mark is the boolean false, so a manifest that says
+// nothing is held to the mark.
+func buildMarked(o canon.Object) bool {
+	p, ok := o["build"].(canon.Object)
 	if !ok {
 		return true
 	}
@@ -230,15 +230,16 @@ func presetMarked(o canon.Object) bool {
 	return !ok || bool(m)
 }
 
-// presets is C21: a golden, the mark on the first line of each file it writes
-// where the manifest's preset has mark true, and a refusal naming an option.
-// A preset with mark false (a file that cannot hold a comment) is held to its
-// golden and its refusal, and no mark is read.
-func presets(cases []kase, marked bool) []string {
+// builds is C21: a golden, the mark on the first line of each file it builds
+// where the manifest's build has mark true, and a refusal naming an option. A
+// build with mark false (a file that cannot hold a comment) is held to its
+// golden and its refusal, and no mark is read. A shown file is never loaded and
+// is not held to the mark.
+func builds(cases []kase, marked bool) []string {
 	var golden, refused bool
 	var what []string
 	for _, c := range cases {
-		req, ok := c.req.(*plugin.PresetRequest)
+		req, ok := c.req.(*plugin.BuildRequest)
 		if !ok {
 			continue
 		}
@@ -246,23 +247,23 @@ func presets(cases []kase, marked bool) []string {
 			refused = refused || c.resp.Error.Code == plugin.CodeRefused && c.resp.Error.Path != nil
 			continue
 		}
-		var r plugin.PresetResponse
+		var r plugin.BuildResponse
 		if r.FromCanon(c.resp.Ok) != nil {
 			continue
 		}
 		golden = true
 		for _, f := range r.Files {
 			first, _, _ := strings.Cut(f.Text, "\n")
-			if marked && (req.Mark == nil || !strings.Contains(first, *req.Mark)) {
+			if marked && f.Role == plugin.RoleBuilt && (req.Mark == nil || !strings.Contains(first, *req.Mark)) {
 				what = append(what, fmt.Sprintf("case %s: the first line of %s does not hold the mark", c.name, f.Path))
 			}
 		}
 	}
 	if !golden {
-		what = append(what, "no preset case holds a golden")
+		what = append(what, "no build case holds a golden")
 	}
 	if !refused {
-		what = append(what, "no preset case refuses an option with a path")
+		what = append(what, "no build case refuses an option with a path")
 	}
 	return what
 }
@@ -320,10 +321,12 @@ func ranks(cases []kase) []string {
 	return append(what, lines...)
 }
 
-// roundTrip is C23: the entries of each preset golden, written and read back by
-// the plugin, are the same entries.
+// roundTrip is C23: the entries of each package of a build golden, built and
+// read back by the plugin, are the same entries. A golden that holds a left
+// out, levelled, changed or shown value, or a file of the project's own, is not
+// read back: its files are not the entries as they are asked.
 func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck {
-	for _, op := range []plugin.Op{plugin.OpEntries, plugin.OpPreset} {
+	for _, op := range []plugin.Op{plugin.OpEntries, plugin.OpBuild} {
 		if !slices.Contains(list(o["provides"]), string(op)) {
 			return notAsked(23, string(op)+" is not in provides")
 		}
@@ -334,13 +337,13 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 	rule := readbackOf(o)
 	var what, said []string
 	golden := 0
-	for _, c := range read(b, plugin.OpPreset) {
-		var r plugin.PresetResponse
+	for _, c := range read(b, plugin.OpBuild) {
+		var r plugin.BuildResponse
 		if c.resp.Ok == nil || r.FromCanon(c.resp.Ok) != nil {
 			continue
 		}
-		req, ok := c.req.(*plugin.PresetRequest)
-		if !ok {
+		req, ok := c.req.(*plugin.BuildRequest)
+		if !ok || !plain(req) {
 			continue
 		}
 		golden++
@@ -355,7 +358,7 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 		what, said = append(what, red...), append(said, lines...)
 	}
 	if golden == 0 {
-		return skipped(23, "testdata/cases holds no preset golden to read back")
+		return skipped(23, "testdata/cases holds no build golden to read back")
 	}
 	out := result(23, what)
 	// what was not compared is said after what is wrong, and fails nothing
@@ -363,7 +366,21 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 	return out
 }
 
-// readbackRule is what the manifest's preset.readback lets C23 leave out of the
+// plain is whether the files req asks for are its entries and nothing else.
+func plain(req *plugin.BuildRequest) bool {
+	return len(req.LeftOut) == 0 && len(req.Level) == 0 && len(req.Changed) == 0 && len(req.Shown) == 0 && len(req.Own) == 0
+}
+
+// asked is the entries of a package as the read-back compares them.
+func asked(entries []plugin.BuildEntry) []plugin.PresetEntry {
+	out := make([]plugin.PresetEntry, len(entries))
+	for i, e := range entries {
+		out[i] = plugin.PresetEntry{Key: e.Key, Target: e.Target, Severity: e.Severity, Off: e.Off, Value: e.Value, Options: e.Options, Trial: e.Trial, Rules: e.Rules}
+	}
+	return out
+}
+
+// readbackRule is what the manifest's build.readback lets C23 leave out of the
 // comparison: whether a severity is compared, and which keys the tool turns on
 // by default.
 type readbackRule struct {
@@ -373,7 +390,7 @@ type readbackRule struct {
 	// in every entry.
 	except bool
 	// fromFile is whether the request hands the plugin a settings file among
-	// its preset inputs; diff's caller sets it.
+	// its inputs; diff's caller sets it.
 	fromFile bool
 }
 
@@ -381,7 +398,7 @@ type readbackRule struct {
 // compares severity and excuses no default.
 func readbackOf(o canon.Object) readbackRule {
 	rule := readbackRule{severity: true, except: slices.Contains(list(o["needs"]), plugin.FeatureEntryExcept)}
-	p, ok := o["preset"].(canon.Object)
+	p, ok := o["build"].(canon.Object)
 	if !ok || p["readback"] == nil {
 		return rule
 	}
@@ -470,9 +487,9 @@ type recording struct {
 // against the entries cap; the plan is asked with the whole preset as the
 // config. The declarative SDK reads its rule files from
 // the read and from nowhere else. A plan that asks for no read, or fails, gets no read.
-func (rec recording) split(ctx context.Context, p Caller, version string, t plugin.Target, r plugin.PresetResponse) ([]plugin.Config, []plugin.Result) {
-	all := make([]plugin.Config, 0, len(r.Files))
-	for _, f := range r.Files {
+func (rec recording) split(ctx context.Context, p Caller, version string, t plugin.Target, built []plugin.BuiltFile) ([]plugin.Config, []plugin.Result) {
+	all := make([]plugin.Config, 0, len(built))
+	for _, f := range built {
 		tx := f.Text
 		all = append(all, plugin.Config{Path: f.Path, Data: &plugin.Bytes{Text: &tx}})
 	}
@@ -486,7 +503,7 @@ func (rec recording) split(ctx context.Context, p Caller, version string, t plug
 	}
 	var files []plugin.File
 	read := map[string]bool{}
-	for _, f := range r.Files {
+	for _, f := range built {
 		if matches(globs, f.Path) {
 			tx := f.Text
 			files = append(files, plugin.File{Path: f.Path, Data: plugin.Bytes{Text: &tx}})
@@ -526,33 +543,42 @@ func matches(globs []pathglob.Glob, path string) bool {
 	return slices.ContainsFunc(globs, func(g pathglob.Glob) bool { return g.Match(path) })
 }
 
-// readBack writes the files of a preset golden as config, has the plugin read
-// them for each target, and says where the entries differ from the preset's.
-func (rb readbackRule) readBack(ctx context.Context, p Caller, name string, req *plugin.PresetRequest, rec recording, r plugin.PresetResponse) ([]string, []string) {
-	byTarget := map[plugin.Target][]plugin.PresetEntry{}
-	trial := map[plugin.Target]map[string]bool{}
-	for _, e := range req.Entries {
-		if e.Trial {
-			if trial[e.Target] == nil {
-				trial[e.Target] = map[string]bool{}
-			}
-			trial[e.Target][e.Key] = true
-			continue
-		}
-		byTarget[e.Target] = append(byTarget[e.Target], e)
-	}
+// readBack writes the files of each package of a build golden as config, has
+// the plugin read them for each target, and says where the entries differ from
+// the package's.
+func (rb readbackRule) readBack(ctx context.Context, p Caller, name string, req *plugin.BuildRequest, rec recording, r plugin.BuildResponse) ([]string, []string) {
 	var what, said []string
-	for t, want := range byTarget {
-		cfg, have := rec.split(ctx, p, req.ToolVersion, t, r)
-		got, err := p.Entries(ctx, plugin.EntriesRequest{ToolVersion: req.ToolVersion, Config: cfg, Have: have, Target: t})
-		if err != nil {
-			what = append(what, fmt.Sprintf("case %s: reading the preset back for %s failed: %v", name, t, err))
-			continue
+	for _, pkg := range req.Packages {
+		var built []plugin.BuiltFile
+		for _, f := range r.Files {
+			if f.Role == plugin.RoleBuilt && f.Folder == pkg.Folder {
+				built = append(built, f)
+			}
 		}
-		asked := rb
-		asked.fromFile = len(req.Inputs) > 0
-		red, lines := diff(name, t, want, got.Entries, trial[t], asked)
-		what, said = append(what, red...), append(said, lines...)
+		byTarget := map[plugin.Target][]plugin.PresetEntry{}
+		trial := map[plugin.Target]map[string]bool{}
+		for _, e := range asked(pkg.Entries) {
+			if e.Trial {
+				if trial[e.Target] == nil {
+					trial[e.Target] = map[string]bool{}
+				}
+				trial[e.Target][e.Key] = true
+				continue
+			}
+			byTarget[e.Target] = append(byTarget[e.Target], e)
+		}
+		for t, want := range byTarget {
+			cfg, have := rec.split(ctx, p, req.ToolVersion, t, built)
+			got, err := p.Entries(ctx, plugin.EntriesRequest{ToolVersion: req.ToolVersion, Config: cfg, Have: have, Target: t})
+			if err != nil {
+				what = append(what, fmt.Sprintf("case %s: reading the built files back for %s failed: %v", name, t, err))
+				continue
+			}
+			held := rb
+			held.fromFile = len(req.Inputs) > 0
+			red, lines := diff(name, t, want, got.Entries, trial[t], held)
+			what, said = append(what, red...), append(said, lines...)
+		}
 	}
 	return what, said
 }
@@ -587,7 +613,7 @@ func severityNotPlaced(name string, t plugin.Target, got []plugin.Entry) []strin
 // not in the preset". A trial key is excused on that side alone;
 // it stays red if it is also a non-trial entry the preset does not read back.
 //
-// The declaration (preset.readback) narrows the comparison and no
+// The declaration (build.readback) narrows the comparison and no
 // more: with severity false no severity is compared, and one read back is red,
 // since a plugin that says it places none cannot place one; a key in defaults
 // is the tool's own default, excused on the "read back and not in the preset"

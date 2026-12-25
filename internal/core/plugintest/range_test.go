@@ -75,7 +75,7 @@ func TestARangeThatNamesNoServedVersionIsNotRun(t *testing.T) {
 	e := withEngine()
 	e.Ends = func(string) ([]string, []string, error) { return nil, []string{"1.0.0"}, nil }
 	b := full()
-	b.Manifest = fullManifest("provides: [entries, findings, plan, rank, preset]", "provides: [entries]")
+	b.Manifest = fullManifest("provides: [entries, findings, plan, rank, build]", "provides: [entries]")
 	b.Plugin = opened(t, serving(func(string) bool { return false }))
 	got := runWith(t, e, b)
 	for _, n := range []int{14, 15, 16} {
@@ -137,7 +137,7 @@ func TestAProbeIsSentInsideTheRangeAtRoundZero(t *testing.T) {
 	e := withEngine()
 	e.Ends = func(string) ([]string, []string, error) { return []string{"1.0.1"}, []string{"1.0.0"}, nil }
 	b := full()
-	b.Manifest = fullManifest("provides: [entries, findings, plan, rank, preset]", "provides: [plan, entries]")
+	b.Manifest = fullManifest("provides: [entries, findings, plan, rank, build]", "provides: [plan, entries]")
 
 	lax := serving(func(v string) bool { return v == "1.0.1" })
 	lax.OnPlan = func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
@@ -217,7 +217,7 @@ func TestTheRoundTripReadsWithTheRecordedRun(t *testing.T) {
 // with the severity the preset gave it, as golangci-lint's trial gocritic is.
 func withTrialEntry(t *testing.T, extra *plugin.Entry) plugintest.Bundle {
 	t.Helper()
-	const trialIn = `{"key":"t","options":null,"rules":["r"],"severity":"warning","target":"source","trial":true,"value":1}`
+	const trialIn = `{"key":"t","options":null,"rules":["r"],"severity":"warning","target":"source","trial":true,"value":1,"files":[],"exempt":[]}`
 	p := standin()
 	on := p.OnEntries
 	p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
@@ -233,7 +233,7 @@ func withTrialEntry(t *testing.T, extra *plugin.Entry) plugintest.Bundle {
 	b := full()
 	b.Plugin = opened(t, p)
 	for i, c := range b.Cases {
-		if c.Name == "7-preset" {
+		if c.Name == "7-build" {
 			b.Cases[i].Request = []byte(strings.Replace(string(c.Request), `"entries":[`+presetIn+`]`, `"entries":[`+presetIn+`,`+trialIn+`]`, 1))
 		}
 	}
@@ -294,7 +294,7 @@ func withReadback(t *testing.T, readback string, entries func(k plugin.Entry) []
 		return r, err
 	}
 	b := full()
-	b.Manifest = fullManifest("warning: false\n", "warning: false\npreset:\n  path: c.yml\n  inputs: []\n  mark: MARK\n  readback:\n"+readback)
+	b.Manifest = fullManifest("warning: false\n", "warning: false\nbuild:\n  names: [c.yml]\n  inputs: []\n  mark: true\n  readback:\n"+readback)
 	b.Plugin = opened(t, p)
 	return b
 }
@@ -557,7 +557,7 @@ func TestARunPluginIsGivenThePresetOnceInItsConfig(t *testing.T) {
 			switch k.Name {
 			case "1-entries":
 				b.Cases[i].Request = []byte(strings.Replace(string(k.Request), ran, c.recording, 1))
-			case "7-preset":
+			case "7-build":
 				b.Cases[i].Response = []byte(strings.Replace(string(k.Response), "# MARK\\nk: 1\\n", "# MARK\\n"+big+"\\nk: 1\\n", 1))
 			}
 		}
@@ -618,7 +618,7 @@ func TestAPresetTheReadGlobMatchesIsHandedOverOnce(t *testing.T) {
 		switch k.Name {
 		case "1-entries":
 			b.Cases[i].Request = []byte(strings.Replace(string(k.Request), ran, ran+","+readOf, 1))
-		case "7-preset":
+		case "7-build":
 			b.Cases[i].Response = []byte(strings.Replace(string(k.Response), "# MARK\\nk: 1\\n", "# MARK\\n"+big+"\\nk: 1\\n", 1))
 		}
 	}
@@ -780,7 +780,7 @@ func TestOptionsOfASettingsFileAreSaidAndNotCompared(t *testing.T) {
 	} {
 		b := withReadback(t, "    severity: true\n", row.entries)
 		for i, c := range b.Cases {
-			if c.Name != "7-preset" {
+			if c.Name != "7-build" {
 				continue
 			}
 			req := string(c.Request)

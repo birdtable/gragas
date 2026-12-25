@@ -66,6 +66,7 @@ func (o ownSettings) built(ctx context.Context, from toPlace, in projectBooked) 
 	if o.release != nil && len(o.release.open) > 0 {
 		for _, tool := range tools {
 			from = o.release.leaveTool(from, o.folder, tool)
+			noteNoBuild(tool, &from)
 		}
 		return from, nil
 	}
@@ -154,9 +155,43 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		}
 	}
 	noteUnacted(m.Tool, got, to)
+	if err := o.noteBuilt(m, in, got.Lines, to); err != nil {
+		return failed(err)
+	}
 	if err := o.noteUnread(m, in.held, to); err != nil {
 		return failed(err)
 	}
+	return nil
+}
+
+// noteNoBuild adds to to's notes that the lines of tool wait for its build,
+// where its plugin is not approved: none is guessed and the wait is said.
+func noteNoBuild(tool string, to *toPlace) {
+	said := func(say func(string) string) string {
+		return "the lines for " + say(tool) + "'s own config come with its first build, after the approval"
+	}
+	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
+}
+
+// noteBuilt adds to to's notes the lines m's build answers for the project.
+func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugin.AddLine, to *toPlace) error {
+	if len(answered) == 0 {
+		return nil
+	}
+	repo, err := o.tree.FS(o.root)
+	if err != nil {
+		return err
+	}
+	w := wired{repo: projectFolder(repo, o.folder), above: repositoryAbove(o.tree, o.root)}
+	var named func(plugin.LocateNpm) (string, error)
+	if m.Locate != nil && m.Locate.Npm != nil {
+		named = releaseAt{tree: o.tree, root: o.root, held: &in.release}.packageName
+	}
+	lines, err := builtLines(m, answered, buildName(m.Locate, named), w)
+	if err != nil {
+		return err
+	}
+	noteLines(lines, to)
 	return nil
 }
 
@@ -207,11 +242,6 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 	for _, q := range got.Requires {
 		note(func(say func(string) string) string {
 			return fmt.Sprintf("the file of %s needs the package %s, for %s", say(tool), say(q.Name), say(strings.Join(q.Rules, ", ")))
-		})
-	}
-	for _, l := range got.Lines {
-		note(func(say func(string) string) string {
-			return fmt.Sprintf("%s needs a line in %s at %s that takes in %s", say(tool), say(path.Join(l.Folder, l.File)), say(l.At), say(l.Target))
 		})
 	}
 	for _, n := range got.NotDone {

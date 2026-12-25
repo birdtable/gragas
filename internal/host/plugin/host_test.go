@@ -113,14 +113,6 @@ func (c *codec) DecodeRank(data []byte, _ int) (plugin.RankResponse, error) {
 	return plugin.RankResponse{}, c.decoded(data)
 }
 
-func (c *codec) DecodePreset(data []byte, _ string) (plugin.PresetResponse, error) {
-	return plugin.PresetResponse{}, c.decoded(data)
-}
-
-func (c *codec) DecodeMerge(data []byte) (plugin.MergeResponse, error) {
-	return plugin.MergeResponse{}, c.decoded(data)
-}
-
 func (c *codec) DecodeBuild(data []byte, _ string) (plugin.BuildResponse, error) {
 	return plugin.BuildResponse{}, c.decoded(data)
 }

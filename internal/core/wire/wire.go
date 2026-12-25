@@ -78,7 +78,7 @@ const MaxReadFiles = plugin.MaxReadFiles
 // and nothing else does: Open, `plugin test` and `gragas plugin contract
 // --json` read this value, not a copy of it.
 func Features() []string {
-	return []string{plugin.FeatureCacheVars, plugin.FeatureEntryExcept, plugin.FeatureFilesRead, plugin.FeatureImportModule, plugin.FeatureOffEntries, plugin.FeaturePairTrees, plugin.FeaturePresetFiles, plugin.FeatureReadNames, plugin.FeatureRefusalList, plugin.FeatureToolBaseline, plugin.FeatureWaiveRule}
+	return []string{plugin.FeatureCacheVars, plugin.FeatureEntryExcept, plugin.FeatureFilesRead, plugin.FeatureOffEntries, plugin.FeaturePairTrees, plugin.FeatureReadNames, plugin.FeatureRefusalList, plugin.FeatureToolBaseline, plugin.FeatureWaiveRule}
 }
 
 // RequestError is a request the engine would send that breaks a rule of the

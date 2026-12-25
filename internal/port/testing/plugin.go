@@ -156,8 +156,6 @@ type StandinPlugin struct {
 	OnEntries  func(plugin.EntriesRequest) (plugin.EntriesResponse, error)
 	OnFindings func(plugin.FindingsRequest) (plugin.FindingsResponse, error)
 	OnRank     func(plugin.RankRequest) (plugin.RankResponse, error)
-	OnPreset   func(plugin.PresetRequest) (plugin.PresetResponse, error)
-	OnMerge    func(plugin.MergeRequest) (plugin.MergeResponse, error)
 	OnBuild    func(plugin.BuildRequest) (plugin.BuildResponse, error)
 	OnCompare  func(plugin.CompareRequest) (plugin.CompareResponse, error)
 	OnReport   func(plugin.ReportRequest) (plugin.ReportResponse, error)
@@ -260,14 +258,6 @@ func (o *opened) Findings(ctx context.Context, in plugin.FindingsRequest) (plugi
 
 func (o *opened) Rank(ctx context.Context, in plugin.RankRequest) (plugin.RankResponse, error) {
 	return serve(ctx, o, plugin.OpRank, o.p.OnRank, in)
-}
-
-func (o *opened) Preset(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error) {
-	return serve(ctx, o, plugin.OpPreset, o.p.OnPreset, in)
-}
-
-func (o *opened) Merge(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error) {
-	return serve(ctx, o, plugin.OpMerge, o.p.OnMerge, in)
 }
 
 func (o *opened) Build(ctx context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error) {

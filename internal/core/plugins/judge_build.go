@@ -2,7 +2,9 @@ package plugins
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -27,6 +29,45 @@ func JudgeBuild(m plugin.Tool, r plugin.BuildResponse, named func(path string) b
 		if !IsPackageName(q.Name) || !slices.ContainsFunc(m.Build.Requires, listed) {
 			return &plugin.AnswerError{Path: fmt.Sprintf("/requires/%d/name", i), Why: "is no package the manifest's build.requires lists"}
 		}
+	}
+	for i, l := range r.Lines {
+		if err := judgeLine(m, r.Files, l); err != nil {
+			err.Path = fmt.Sprintf("/lines/%d%s", i, err.Path)
+			return err
+		}
+	}
+	return nil
+}
+
+// lineTarget is the characters a target may hold besides its hole: none closes
+// the quote a line in the form module stands the target in.
+var lineTarget = regexp.MustCompile(`^[A-Za-z0-9@._/:+-]+$`)
+
+// judgeLine holds one line a build answers for a person to paste, into a config
+// that may be a program: its target is a file of the role built in the same
+// answer, or {build}/ and a path below the located npm package, and in the form
+// module it names no key. The member's path is below the line's own.
+func judgeLine(m plugin.Tool, files []plugin.BuiltFile, l plugin.AddLine) *plugin.AnswerError {
+	if l.Form == plugin.LineFormModule && l.At != "" {
+		return &plugin.AnswerError{Path: "/at", Why: "a line in the form module names no key of the config, so at is empty"}
+	}
+	refuse := func(why string) *plugin.AnswerError { return &plugin.AnswerError{Path: "/target", Why: why} }
+	below, ofBuild := strings.CutPrefix(l.Target, "{"+plugin.HoleBuild+"}/")
+	if !lineTarget.MatchString(below) {
+		return refuse("holds a character a line's target may not, or a hole that is not the first step {" + plugin.HoleBuild + "}")
+	}
+	if !ofBuild {
+		built := func(f plugin.BuiltFile) bool { return f.Role == plugin.RoleBuilt && f.Path == l.Target }
+		if !slices.ContainsFunc(files, built) {
+			return refuse("is no file of the role built in this answer, and does not start with {" + plugin.HoleBuild + "}/")
+		}
+		return nil
+	}
+	if m.Locate == nil || m.Locate.Npm == nil {
+		return refuse("names {" + plugin.HoleBuild + "}, and the manifest's locate names no npm package")
+	}
+	if slices.ContainsFunc(strings.Split(below, "/"), func(s string) bool { return s == "" || s == "." || s == ".." }) {
+		return refuse("holds a step below {" + plugin.HoleBuild + "} that is empty, . or ..")
 	}
 	return nil
 }

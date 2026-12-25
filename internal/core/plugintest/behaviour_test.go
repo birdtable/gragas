@@ -20,8 +20,18 @@ const (
 	entry = `{"key":"k","on":true,"options":null,"severity":"error","value":1}`
 	// ran is the recorded result of a run of the tool, as an entries case holds it.
 	ran      = `{"cut":false,"exit":0,"files":[],"kind":"run","round":0,"step":0,"stderr":{"text":""},"stdout":{"text":"out"}}`
-	presetIn = `{"key":"k","options":null,"rules":["r"],"severity":"error","target":"source","trial":false,"value":1}`
+	presetIn = `{"key":"k","options":null,"rules":["r"],"severity":"error","target":"source","trial":false,"value":1,"files":[],"exempt":[]}`
 )
+
+// buildIn is a build request's body: the entries of one package at the root.
+func buildIn(entries string) string {
+	return `{"changed":[],"inputs":[],"left_out":[],"level":[],"mark":"MARK","own":[],"packages":[{"entries":[` + entries + `],"folder":"","tags":[]}],"places":{},"shown":[],"version_from":"installed",` + v10 + `}`
+}
+
+// builtIn is a build's answer with one built file.
+func builtIn(path, text string) string {
+	return ok(`{"files":[{"folder":"","path":"` + path + `","role":"built","text":"` + text + `"}],"lines":[],"not_done":[],"requires":[]}`)
+}
 
 func env(op, body string) string {
 	return `{"body":` + body + `,"contract":4,"features":[],"op":"` + op + `"}`
@@ -55,16 +65,15 @@ func cases() []plugintest.Case {
 		kase("4-findings", "findings", `{`+cfg("/s4")+`,"fixtures":[],`+v10+`}`, ok(`{"findings":[],"ran":false,"why":"the tool failed"}`)),
 		kase("5-plan", "plan", `{`+cfg("/s")+`,"fixtures":[],"for":"run","round":0,"target":"source",`+v10+`}`, ok(`{"final":true,"steps":[]}`)),
 		kase("6-plan", "plan", `{"config":[{"data":{"text":"extends ../b\n"},"path":"c.conf"}],"have":[],"scratch":"/s","fixtures":[],"for":"config","round":0,"target":"source",`+v10+`}`, refused("/config/0/data")),
-		kase("7-preset", "preset", `{"entries":[`+presetIn+`],"inputs":[],"mark":"MARK",`+v10+`}`,
-			ok(`{"files":[{"path":"p.yml","text":"# MARK\nk: 1\n"}],"notes":[]}`)),
-		kase("8-preset", "preset", `{"entries":[`+optioned+`],"inputs":[],"mark":"MARK",`+v10+`}`, refused("/entries/0/options")),
+		kase("7-build", "build", buildIn(presetIn), builtIn("p.yml", `# MARK\nk: 1\n`)),
+		kase("8-build", "build", buildIn(optioned), refused("/packages/0/entries/0/options")),
 		kase("9-rank", "rank", `{"pairs":[`+pair("1", "2")+`,`+pair("2", "1")+`,`+pair("1", "1")+`],`+v10+`}`,
 			ok(`{"words":["tighter","weaker","same"]}`)),
 	}
 }
 
 func fullManifest(replace ...string) []byte {
-	return manifest(append([]string{"provides: [entries]", "provides: [entries, findings, plan, rank, preset]"}, replace...)...)
+	return manifest(append([]string{"provides: [entries]", "provides: [entries, findings, plan, rank, build]"}, replace...)...)
 }
 
 func full() plugintest.Bundle {
@@ -229,7 +238,7 @@ func TestEachPlantedBundleFailsItsBehaviourOrEvidenceCheckAndNoOther(t *testing.
 			p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{}, nil }
 		})},
 		{"an operation the plugin does not provide, served", "findings, which provides leaves out", 15, func(b *plugintest.Bundle) {
-			b.Manifest = fullManifest("provides: [entries, findings, plan, rank, preset]", "provides: [entries, plan, rank, preset]")
+			b.Manifest = fullManifest("provides: [entries, findings, plan, rank, build]", "provides: [entries, plan, rank, build]")
 			p := standin()
 			p.OnFindings = func(plugin.FindingsRequest) (plugin.FindingsResponse, error) { return plugin.FindingsResponse{}, nil }
 			b.Plugin = answer(b.Cases, opened(t, p))
@@ -271,8 +280,8 @@ func TestEachPlantedBundleFailsItsBehaviourOrEvidenceCheckAndNoOther(t *testing.
 		{"a refusal of the file name and not its content", "by its content", 20, replace("6-plan", `"/config/0/data"`, `"/config/0/path"`)},
 		{"a refusal of a config given with no data", "by its content", 20, request("6-plan", `{"data":{"text":"extends ../b\n"},"path":"c.conf"}`, `{"path":"c.conf"}`)},
 		{"a refusal after a step", "by its content", 20, request("6-plan", `"round":0`, `"round":1`)},
-		{"no preset golden", "golden", 21, without("7-")},
-		{"a golden with no mark on the first line", "the mark", 21, replace("7-preset", "# MARK", "# other")},
+		{"no build golden", "golden", 21, without("7-")},
+		{"a golden with no mark on the first line", "the mark", 21, replace("7-build", "# MARK", "# other")},
 		{"no refused option", "refuses an option", 21, without("8-")},
 		{"no pair answered tighter", "answered tighter", 22, replace("9-rank", `"tighter","weaker"`, `"same","same"`)},
 		{"a swap that does not swap", "swapped it answers", 22, replace("9-rank", `"tighter","weaker"`, `"tighter","tighter"`)},

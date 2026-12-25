@@ -462,7 +462,9 @@ func TestARefusalEscapesTheManifestsWords(t *testing.T) {
 func TestJudgeHoldsPresetReadbackToItsLimits(t *testing.T) {
 	t.Parallel()
 	with := func(r plugin.PresetReadback) func(m *plugin.Tool) {
-		return func(m *plugin.Tool) { m.Preset.Readback = &r }
+		return func(m *plugin.Tool) {
+			m.Build = &plugin.ManifestBuild{Names: []string{"lintel.config.mjs"}, Readback: &r}
+		}
 	}
 	over := make([]string, 1025)
 	for i := range over {
@@ -472,16 +474,16 @@ func TestJudgeHoldsPresetReadbackToItsLimits(t *testing.T) {
 		plant     func(m *plugin.Tool)
 		path, say string
 	}{
-		"a readback with no member":               {with(plugin.PresetReadback{}), "/preset/readback", "holds no member"},
-		"an empty defaults":                       {with(plugin.PresetReadback{Defaults: []string{}}), "/preset/readback/defaults", "is empty"},
-		"more defaults than the bound":            {with(plugin.PresetReadback{Defaults: over}), "/preset/readback/defaults", "the bound is 1024"},
-		"an empty name":                           {with(plugin.PresetReadback{Defaults: []string{""}}), "/preset/readback/defaults/0", "is empty"},
-		"a control character in a name":           {with(plugin.PresetReadback{Defaults: []string{"a", "b\x1b[31m"}}), "/preset/readback/defaults/1", "does not show as written"},
-		"a name past 128 bytes":                   {with(plugin.PresetReadback{Defaults: []string{"a", strings.Repeat("b", 129)}}), "/preset/readback/defaults/1", "the bound is 128"},
-		"a name past 128 bytes, in 65 characters": {with(plugin.PresetReadback{Defaults: []string{"a", strings.Repeat("é", 65)}}), "/preset/readback/defaults/1", "is 130 bytes"},
-		"a name out of byte order":                {with(plugin.PresetReadback{Defaults: []string{"b", "a"}}), "/preset/readback/defaults/1", "byte order"},
-		"upper case after lower case":             {with(plugin.PresetReadback{Defaults: []string{"a", "B"}}), "/preset/readback/defaults/1", "byte order"},
-		"a name given twice":                      {with(plugin.PresetReadback{Defaults: []string{"a", "b", "b"}}), "/preset/readback/defaults/2", "also defaults 1's"},
+		"a readback with no member":               {with(plugin.PresetReadback{}), "/build/readback", "holds no member"},
+		"an empty defaults":                       {with(plugin.PresetReadback{Defaults: []string{}}), "/build/readback/defaults", "is empty"},
+		"more defaults than the bound":            {with(plugin.PresetReadback{Defaults: over}), "/build/readback/defaults", "the bound is 1024"},
+		"an empty name":                           {with(plugin.PresetReadback{Defaults: []string{""}}), "/build/readback/defaults/0", "is empty"},
+		"a control character in a name":           {with(plugin.PresetReadback{Defaults: []string{"a", "b\x1b[31m"}}), "/build/readback/defaults/1", "does not show as written"},
+		"a name past 128 bytes":                   {with(plugin.PresetReadback{Defaults: []string{"a", strings.Repeat("b", 129)}}), "/build/readback/defaults/1", "the bound is 128"},
+		"a name past 128 bytes, in 65 characters": {with(plugin.PresetReadback{Defaults: []string{"a", strings.Repeat("é", 65)}}), "/build/readback/defaults/1", "is 130 bytes"},
+		"a name out of byte order":                {with(plugin.PresetReadback{Defaults: []string{"b", "a"}}), "/build/readback/defaults/1", "byte order"},
+		"upper case after lower case":             {with(plugin.PresetReadback{Defaults: []string{"a", "B"}}), "/build/readback/defaults/1", "byte order"},
+		"a name given twice":                      {with(plugin.PresetReadback{Defaults: []string{"a", "b", "b"}}), "/build/readback/defaults/2", "also defaults 1's"},
 	} {
 		m := good()
 		row.plant(&m)
@@ -504,7 +506,7 @@ func TestJudgeHoldsPresetReadbackToItsLimits(t *testing.T) {
 		"a name of 64 characters, 128 bytes": {Defaults: []string{strings.Repeat("é", 64)}},
 	} {
 		m := good()
-		m.Preset.Readback = &r
+		m.Build = &plugin.ManifestBuild{Names: []string{"lintel.config.mjs"}, Readback: &r}
 		if err := plugins.Judge(m); err != nil {
 			t.Errorf("%s: Judge refused a readback within its limits: %v", name, err)
 		}

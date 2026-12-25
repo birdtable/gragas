@@ -353,7 +353,7 @@ func TestAPlacedFileAloneNeedsEntriesToBeJudged(t *testing.T) {
 		manifest plugin.Tool
 		read     bool
 	}{
-		"go, a file and no entries": {manifest: plugin.Tool{Tool: "go", Setting: flags, Provides: []plugin.Op{plugin.OpPlan, plugin.OpPreset}}},
+		"go, a file and no entries": {manifest: plugin.Tool{Tool: "go", Setting: flags, Provides: []plugin.Op{plugin.OpPlan, plugin.OpBuild}}},
 		"a file and entries":        {manifest: plugin.Tool{Tool: "lint", Setting: flags, Provides: entries}, read: true},
 		"a config block":            {manifest: plugin.Tool{Tool: "lint", Config: &plugin.ToolConfig{Files: []string{"lint.yml"}}}, read: true},
 		"neither":                   {manifest: plugin.Tool{Tool: "lint", Provides: entries}},

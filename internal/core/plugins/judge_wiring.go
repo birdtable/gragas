@@ -47,10 +47,6 @@ var placeName = regexp.MustCompile(`^\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-
 //   - a merge whose file is not one of place, whose project is not one step of
 //     the schema's form, or whose project is a name of place, on a disk that
 //     folds names too: the person's file would be written over;
-//   - an import whose target is empty or holds a placeholder but {build};
-//   - an import in the form module that names a key, has no npm locate or
-//     targets no file below {build}/, the form without the feature
-//     import-module or the feature without it, and a setting in that form;
 //   - an install word that holds a placeholder but {source} and {version};
 //   - an install_plugin word that holds a placeholder but {name} and
 //     {versions}, or words that do not name both;
@@ -72,9 +68,6 @@ func judgeWiring(m plugin.Tool) error {
 	if err := judgeSetting(m); err != nil {
 		return err
 	}
-	if err := judgeMerge(m); err != nil {
-		return err
-	}
 	if w := m.Wiring; w != nil {
 		if err := judgeLines(*w); err != nil {
 			return err
@@ -84,9 +77,6 @@ func judgeWiring(m plugin.Tool) error {
 		return err
 	}
 	if err := judgeRunTable(m); err != nil {
-		return err
-	}
-	if err := judgeImportModule(m); err != nil {
 		return err
 	}
 	if err := judgePairTrees(m); err != nil {
@@ -115,16 +105,8 @@ func judgeDelivery(m plugin.Tool) error {
 	return &ManifestError{Path: "/delivery", Why: fmt.Sprintf("delivery is %s, and place and extends make it %s", plugin.Shown(string(m.Delivery)), plugin.Shown(string(want)))}
 }
 
-// judgeLines holds what wiring names for a person: the import, the install words and the lines.
+// judgeLines holds what wiring names for a person: the install words and the lines.
 func judgeLines(w plugin.Wiring) error {
-	if w.Import != nil {
-		if w.Import.Target == "" {
-			return &ManifestError{Path: "/wiring/import/target", Why: "an import names its target, which is what the extends line names"}
-		}
-		if _, err := plugin.Holes(w.Import.Target, plugin.HoleBuild); err != nil {
-			return &ManifestError{Path: "/wiring/import/target", Why: err.Error()}
-		}
-	}
 	for i, word := range w.Install {
 		if _, err := plugin.Holes(word, plugin.HoleSource, plugin.HoleVersion); err != nil {
 			return &ManifestError{Path: fmt.Sprintf("/wiring/install/%d", i), Why: err.Error()}
@@ -216,25 +198,6 @@ func judgePlace(place []string) error {
 		if j := slices.IndexFunc(place[:i], func(p string) bool { return model.SameName(p, name) }); j >= 0 {
 			return &ManifestError{Path: at, Why: fmt.Sprintf("%s is place %d's name, %s, on a disk that folds names, and each placed file is its own", plugin.Shown(name), j, plugin.Shown(place[j]))}
 		}
-	}
-	return nil
-}
-
-// judgeMerge holds the merge to place: the merged file is one gragas places,
-// and the project's own file never is.
-func judgeMerge(m plugin.Tool) error {
-	if m.Merge == nil {
-		return nil
-	}
-	if file := m.Merge.File; !slices.Contains(m.Place, file) {
-		return &ManifestError{Path: "/merge/file", Why: fmt.Sprintf("%s is not one of place, and the merged file is one gragas places", plugin.Shown(file))}
-	}
-	own := m.Merge.Project
-	if len(own) > maxPlaceName || !placeName.MatchString(own) {
-		return &ManifestError{Path: "/merge/project", Why: fmt.Sprintf("%s is not one name below the tool's presets folder, as a name of place is", plugin.Shown(own))}
-	}
-	if j := slices.IndexFunc(m.Place, func(p string) bool { return model.SameName(p, own) }); j >= 0 {
-		return &ManifestError{Path: "/merge/project", Why: fmt.Sprintf("%s is place %d's name, %s, and the project's own file is never written", plugin.Shown(own), j, plugin.Shown(m.Place[j]))}
 	}
 	return nil
 }

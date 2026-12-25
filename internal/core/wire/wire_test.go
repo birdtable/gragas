@@ -56,7 +56,7 @@ func entries(keys ...string) []byte {
 //   - entries out of order or twice; a value 33 levels deep; one over 64 KiB
 //   - findings out of order; a finding with a path that is not one
 //   - words not as many as pairs
-//   - preset files out of order; a file without the mark in its first line
+//   - two built files of one path; a file without the mark in its first line
 //   - an error code the operation does not answer; a plan's unreadable in round 0
 //   - a response over 16 MiB (ErrLimit)
 //   - a member the response does not name (ErrAnswer)
@@ -126,12 +126,12 @@ func TestWhatTheSchemasCannotSay(t *testing.T) {
 			_, err := c.DecodePlan(ok(`{"final":true,"steps":[{"kind":"read","glob":".git/**"}]}`), 0, grantsOf())
 			return err
 		}, "/ok/steps/0/glob"},
-		{"a preset path that climbs", func() error {
-			_, err := c.DecodePreset(ok(`{"files":[{"path":"../a","text":"# m\\n"}]}`), "m")
+		{"a built path that climbs", func() error {
+			_, err := c.DecodeBuild(ok(`{"files":[{"path":"../a","text":"# m\n","role":"built","folder":""}],"requires":[],"lines":[],"not_done":[]}`), "m")
 			return err
 		}, "/ok/files/0/path"},
-		{"a preset path inside .git", func() error {
-			_, err := c.DecodePreset(ok(`{"files":[{"path":".git/hooks/x","text":"# m\\n"}]}`), "m")
+		{"a built path inside .git", func() error {
+			_, err := c.DecodeBuild(ok(`{"files":[{"path":".git/hooks/x","text":"# m\n","role":"built","folder":""}],"requires":[],"lines":[],"not_done":[]}`), "m")
 			return err
 		}, "/ok/files/0/path"},
 		{"entries out of order", func() error { _, err := c.DecodeEntries(entries("b", "a")); return err }, "/ok/entries/1/key"},
@@ -153,34 +153,14 @@ func TestWhatTheSchemasCannotSay(t *testing.T) {
 			return err
 		}, "/ok/findings/0/path"},
 		{"fewer words than pairs", func() error { _, err := c.DecodeRank(ok(`{"words":["same"]}`), 2); return err }, "/ok/words"},
-		{"preset files out of order", func() error {
-			_, err := c.DecodePreset(ok(`{"files":[{"path":"b","text":"# m\n"},{"path":"a","text":"# m\n"}]}`), "m")
+		{"two built files of one path, case apart", func() error {
+			_, err := c.DecodeBuild(ok(`{"files":[{"path":"a","text":"# m\n","role":"built","folder":""},{"path":"A","text":"# m\n","role":"built","folder":""}],"requires":[],"lines":[],"not_done":[]}`), "m")
 			return err
 		}, "/ok/files/1/path"},
-		{"a preset file without the mark in its first line", func() error {
-			_, err := c.DecodePreset(ok(`{"files":[{"path":"a","text":"x\n# m\n"}]}`), "m")
+		{"a built file without the mark in its first line", func() error {
+			_, err := c.DecodeBuild(ok(`{"files":[{"path":"a","text":"x\n# m\n","role":"built","folder":""}],"requires":[],"lines":[],"not_done":[]}`), "m")
 			return err
 		}, "/ok/files/0/text"},
-		{"merge files out of order", func() error {
-			_, err := c.DecodeMerge(ok(`{"merged":true,"files":[{"path":"b","text":"{}"},{"path":"a","text":"{}"}]}`))
-			return err
-		}, "/ok/files/1/path"},
-		{"a merge file that repeats a path", func() error {
-			_, err := c.DecodeMerge(ok(`{"merged":true,"files":[{"path":"a","text":"{}"},{"path":"a","text":"{}"}]}`))
-			return err
-		}, "/ok/files/1/path"},
-		{"a merge file path that climbs", func() error {
-			_, err := c.DecodeMerge(ok(`{"merged":true,"files":[{"path":"../a","text":"{}"}]}`))
-			return err
-		}, "/ok/files/0/path"},
-		{"merge files for a merge not done", func() error {
-			_, err := c.DecodeMerge(ok(`{"merged":false,"files":[{"path":"a","text":"{}"}]}`))
-			return err
-		}, "/ok/files"},
-		{"a merge that is done and names no file", func() error {
-			_, err := c.DecodeMerge(ok(`{"merged":true}`))
-			return err
-		}, "/ok"},
 		{"an error code the operation does not answer", func() error {
 			_, err := c.DecodeRank([]byte(`{"error":{"code":"refused","message":"m"}}`), 0)
 			return err
@@ -242,8 +222,8 @@ func TestTheAnswersThatPass(t *testing.T) {
 	if _, err := c.DecodeRank(ok(`{"words":["same","weaker"]}`), 2); err != nil {
 		t.Errorf("rank: %v", err)
 	}
-	if _, err := c.DecodePreset(ok(`{"files":[{"path":"a","text":"# m\nx\n"},{"path":"b","text":"// m\n"}]}`), "m"); err != nil {
-		t.Errorf("preset: %v", err)
+	if _, err := c.DecodeBuild(ok(`{"files":[{"path":"a","text":"# m\nx\n","role":"built","folder":""},{"path":"b","text":"// m\n","role":"built","folder":""}],"requires":[],"lines":[],"not_done":[]}`), "m"); err != nil {
+		t.Errorf("build: %v", err)
 	}
 	if _, err := c.DecodePlan([]byte(`{"error":{"code":"unreadable","message":"m"}}`), 1, grantsOf()); !isRemote(err) {
 		t.Errorf("a plan's unreadable after round 0: %v, want a *plugin.CallError", err)

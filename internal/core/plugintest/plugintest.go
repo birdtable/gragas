@@ -116,9 +116,9 @@ func name(n int) string {
 		18: "entries has a recording for each tool version tested",
 		19: "findings has a planted output, a clean control and a tool failure",
 		20: "plan has a one-round case and a refused case with a path",
-		21: "preset has a golden, the mark on its first line and a refused option",
+		21: "build has a golden, the mark on its first line and a refused option",
 		22: "rank has a pair each for tighter, weaker and same, and a swap swaps the answer",
-		23: "a preset, recorded, reads back as the same entries",
+		23: "a build's files, recorded, read back as the same entries",
 		25: "the manifest is one the opener takes",
 	}[n]
 }
@@ -375,10 +375,8 @@ func bodiesOf(op plugin.Op) (request, response bodyReader) {
 		return &plugin.FindingsRequest{}, &plugin.FindingsResponse{}
 	case plugin.OpRank:
 		return &plugin.RankRequest{}, &plugin.RankResponse{}
-	case plugin.OpMerge:
-		return &plugin.MergeRequest{}, &plugin.MergeResponse{}
 	default:
-		return &plugin.PresetRequest{}, &plugin.PresetResponse{}
+		return &plugin.BuildRequest{}, &plugin.BuildResponse{}
 	}
 }
 

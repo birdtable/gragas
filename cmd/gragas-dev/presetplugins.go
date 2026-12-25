@@ -394,11 +394,11 @@ func pinnedPresetPaths(root string, pins []pluginPin) (map[string]bool, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s's manifest could not be read, so no preset is written: %w", p.ref(), err)
 		}
-		pre, ok, err := readPluginPreset(raw)
+		pres, err := readPluginPreset(raw)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", manifest, err)
 		}
-		if ok {
+		for _, pre := range pres {
 			names[path.Join("presets", pre.tool, pre.path)] = true
 		}
 	}
@@ -797,9 +797,9 @@ func goPinned(ctx context.Context, environ []string, dir, pin string, args ...st
 	return output(ctx, environ, dir, append(withoutVars(goEnv(), []string{"GOTOOLCHAIN"}), "GOTOOLCHAIN="+pin), "go", args...)
 }
 
-// pluginPreset is what a plugin's manifest says of its preset: the tool, the
-// file's path in the tool's folder of presets/, and whether the plugin is
-// asked for the mark.
+// pluginPreset is what a plugin's manifest says of one file it builds: the
+// tool, the file's name in the tool's folder of presets/, and whether the file
+// carries the mark.
 type pluginPreset struct {
 	tool, path string
 	mark       bool
@@ -830,46 +830,45 @@ func markedPresets(root string, pins []pluginPin, rep *presetChecked) (int, []st
 		if err != nil {
 			return 0, nil, fmt.Errorf("%s's manifest could not be read, so its preset is held to nothing: %w", p.ref(), err)
 		}
-		pre, ok, err := readPluginPreset(raw)
+		pres, err := readPluginPreset(raw)
 		if err != nil {
 			return 0, nil, fmt.Errorf("%s: %w", manifest, err)
 		}
-		if !ok {
-			continue
-		}
-		rel := path.Join("presets", pre.tool, pre.path)
-		switch {
-		case slices.Contains(rep.HandWritten, pre.tool):
-			// The book binds the tool and a person writes its preset; said
-			// names it as hand-written, never as unbound.
-			continue
-		case !rep.lists(pre.tool, rel):
-			// The skip is for a plugin with no file (the ruling's words): a file
-			// at the path is one preset --check holds to nothing, so it is red.
-			there, err := presetThere(root, rel)
+		for _, pre := range pres {
+			rel := path.Join("presets", pre.tool, pre.path)
 			switch {
-			case err != nil:
-				return 0, nil, err
-			case there:
-				problems = append(problems, rel+" is there, and preset --check does not list "+pre.tool+" ("+p.ref()+" is pinned, and the book makes no preset of it), so nothing holds the file to what the plugin makes: take it away, or bind the tool in the rulebook")
-			default:
-				skipped = append(skipped, pre.tool)
+			case slices.Contains(rep.HandWritten, pre.tool):
+				// The book binds the tool and a person writes its preset; said
+				// names it as hand-written, never as unbound.
+				continue
+			case !rep.lists(pre.tool, rel):
+				// The skip is for a plugin with no file (the ruling's words): a file
+				// at the path is one preset --check holds to nothing, so it is red.
+				there, err := presetThere(root, rel)
+				switch {
+				case err != nil:
+					return 0, nil, err
+				case there:
+					problems = append(problems, rel+" is there, and preset --check does not list "+pre.tool+" ("+p.ref()+" is pinned, and the book makes no preset of it), so nothing holds the file to what the plugin makes: take it away, or bind the tool in the rulebook")
+				default:
+					skipped = append(skipped, pre.tool)
+				}
+				continue
 			}
-			continue
+			if !pre.mark {
+				continue
+			}
+			have, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+			if err != nil {
+				return 0, nil, fmt.Errorf("%s could not be read to hold it to the mark: %w", rel, err)
+			}
+			first, _, _ := strings.Cut(string(have), "\n")
+			if !strings.Contains(first, model.PresetMark) {
+				problems = append(problems, rel+" does not open with the mark, and "+p.ref()+"'s manifest asks for it (mark: true): this repository holds every preset a pinned plugin makes to what the plugin makes, so the mark is never taken away here; take the file away and run gragas preset --apply to write it again")
+				continue
+			}
+			n++
 		}
-		if !pre.mark {
-			continue
-		}
-		have, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
-		if err != nil {
-			return 0, nil, fmt.Errorf("%s could not be read to hold it to the mark: %w", rel, err)
-		}
-		first, _, _ := strings.Cut(string(have), "\n")
-		if !strings.Contains(first, model.PresetMark) {
-			problems = append(problems, rel+" does not open with the mark, and "+p.ref()+"'s manifest asks for it (mark: true): this repository holds every preset a pinned plugin makes to what the plugin makes, so the mark is never taken away here; take the file away and run gragas preset --apply to write it again")
-			continue
-		}
-		n++
 	}
 	if len(problems) > 0 {
 		return 0, nil, errors.New(strings.Join(problems, "\n"))
@@ -894,20 +893,24 @@ func presetThere(root, rel string) (bool, error) {
 
 // readPluginPreset reads a plugin's plugin.json as the engine reads it: one
 // strict JSON document that is a manifest of contract 3. It answers the
-// tool, the preset's path and the mark, and false where the manifest makes no
-// preset. A manifest the member cannot read holds nothing, so it is an error
+// tool, each file's name and the mark, and none where the manifest builds no
+// file. A manifest the member cannot read holds nothing, so it is an error
 // and the member is red.
-func readPluginPreset(manifest []byte) (pluginPreset, bool, error) {
+func readPluginPreset(manifest []byte) ([]pluginPreset, error) {
 	v, err := canon.Decode(manifest)
 	if err != nil {
-		return pluginPreset{}, false, fmt.Errorf("is not one JSON document: %s", plugin.Shown(err.Error()))
+		return nil, fmt.Errorf("is not one JSON document: %s", plugin.Shown(err.Error()))
 	}
 	var m plugin.Manifest
 	if err := m.FromCanon(v); err != nil {
-		return pluginPreset{}, false, fmt.Errorf("is not a manifest of this contract: %w", err)
+		return nil, fmt.Errorf("is not a manifest of this contract: %w", err)
 	}
-	if m.Tool == nil || m.Tool.Preset == nil {
-		return pluginPreset{}, false, nil
+	if m.Tool == nil {
+		return nil, nil
 	}
-	return pluginPreset{tool: m.Tool.Tool, path: m.Tool.Preset.Path, mark: m.Tool.Preset.Mark}, true, nil
+	var out []pluginPreset
+	for _, name := range m.Tool.Build.Names {
+		out = append(out, pluginPreset{tool: m.Tool.Tool, path: name, mark: m.Tool.Build.Mark})
+	}
+	return out, nil
 }

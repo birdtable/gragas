@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// TestARefusalListIsHeldToTheRequestsFeatures: C9 fails a preset that answers
+// TestARefusalListIsHeldToTheRequestsFeatures: C9 fails a build that answers
 // a list of its refusals to a request that did not say refusal-list, as the
 // engine refuses that answer, and passes it where the request said it.
 func TestARefusalListIsHeldToTheRequestsFeatures(t *testing.T) {
@@ -23,7 +23,7 @@ func TestARefusalListIsHeldToTheRequestsFeatures(t *testing.T) {
 			}
 		}
 		e.Rules = func(r plugin.Request, _ []byte, _ []string) error {
-			if r.Op != plugin.OpPreset {
+			if r.Op != plugin.OpBuild {
 				return nil
 			}
 			return &plugin.CallError{Code: plugin.CodeRefused, Message: "no", Refusals: []plugin.Refusal{{Message: "no"}}}

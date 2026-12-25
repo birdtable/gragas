@@ -53,14 +53,6 @@ func (c *scripted) DecodeRank(data []byte, _ int) (plugin.RankResponse, error) {
 	return plugin.RankResponse{}, c.refusals[string(data)]
 }
 
-func (c *scripted) DecodePreset(data []byte, _ string) (plugin.PresetResponse, error) {
-	return plugin.PresetResponse{}, c.refusals[string(data)]
-}
-
-func (c *scripted) DecodeMerge(data []byte) (plugin.MergeResponse, error) {
-	return plugin.MergeResponse{}, c.refusals[string(data)]
-}
-
 func (c *scripted) DecodeBuild(data []byte, _ string) (plugin.BuildResponse, error) {
 	return plugin.BuildResponse{}, c.refusals[string(data)]
 }

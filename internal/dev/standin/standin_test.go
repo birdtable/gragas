@@ -60,28 +60,6 @@ func (p inProcess) Rank(_ context.Context, in plugin.RankRequest) (plugin.RankRe
 	return r, err
 }
 
-func (p inProcess) Preset(_ context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error) {
-	b, err := wire.Canonical(in.ToCanon())
-	if err != nil {
-		return plugin.PresetResponse{}, err
-	}
-	mark := ""
-	if in.Mark != nil {
-		mark = *in.Mark
-	}
-	r, err := p.codec.DecodePreset(Answer(string(plugin.OpPreset), b), mark)
-	return r, err
-}
-
-func (p inProcess) Merge(_ context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error) {
-	b, err := wire.Canonical(in.ToCanon())
-	if err != nil {
-		return plugin.MergeResponse{}, err
-	}
-	r, err := p.codec.DecodeMerge(Answer(string(plugin.OpMerge), b))
-	return r, err
-}
-
 func (p inProcess) Build(_ context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error) {
 	b, err := wire.Canonical(in.ToCanon())
 	if err != nil {
