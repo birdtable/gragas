@@ -17,7 +17,7 @@ import (
 func approveCmd(s kit.Session) *cobra.Command {
 	var f approveFlags
 	c := &cobra.Command{
-		Use:   "approve <name>[@<version>] | --from-lock | --from <source> --version <version> --content-hash <hash>",
+		Use:   "approve <name>[@<version>] | --from-lock | --from <source>",
 		Short: "Show what approving a plugin covers, and record the approval",
 		Long: `Shows what an approval of one installed plugin covers, read from its
 manifest alone: the name and version, the digest of the bundle as it lies on
@@ -70,9 +70,9 @@ and writes nothing in the project.
 		RunE:        func(c *cobra.Command, args []string) error { return s.Exit(f.run(c, s, args)) },
 	}
 	c.Flags().BoolVar(&f.fromLock, "from-lock", false, "Approve every plugin the lock names")
-	c.Flags().StringVar(&f.release.Source, "from", "", "Approve every plugin of one release: where the release is fetched from")
-	c.Flags().StringVar(&f.release.Version, "version", "", "With --from: the version of the release")
-	c.Flags().StringVar(&f.release.ContentHash, "content-hash", "", "With --from: the hash the release's tree must have, t2:<64 hex digits>")
+	c.Flags().StringVar(&f.release.Source, "from", "", "Where a release is fetched from: the one a project pins, or the one whose plugins are approved")
+	c.Flags().StringVar(&f.release.Version, "version", "", "The version of a release: the one a new rulebook starts at, or the one whose plugins are approved")
+	c.Flags().StringVar(&f.release.ContentHash, "content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none")
 	c.Flags().StringVar(&f.digest, "digest", "", "The digest of the bundle shown, or with --from-lock or --from of all the plugins shown, which --apply records")
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
 	return c
