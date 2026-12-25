@@ -1305,7 +1305,7 @@ tasks:
         timeout: 1m
         silent: true
       # One call for both scans: a task call's limit starts before the called task has one of --concurrency's slots,
-      # so a second call for the stage spent its 3 minutes waiting behind the other members and never scanned. The
+      # so a second call for the stage spent its whole limit waiting behind the other members and never scanned. The
       # stage's limit is on its own command in secrets-scan.
       - task: secrets-scan
         vars: {SCAN: pushed}
