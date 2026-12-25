@@ -23,7 +23,7 @@ const readStep = 250 * time.Millisecond
 // Reads is how the read runs of one command take their turn on a root: the
 // journal's Begin decides, and the root lock only orders those that wait. One
 // Reads is one command's, so the bound is the command's and not each read's,
-// and its reads run one at a time.
+// and its turn on the root is taken by one read at a time.
 type Reads struct {
 	Lock port.Lock
 	// Bound is what is left of the command's wait, and Step the wait between
