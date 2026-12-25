@@ -1454,6 +1454,7 @@
      ]
     },
     "ours": {
+     "description": "what the entries say, with the level and the changed value the call gives, never what is read back from a built file, which may hold the project's own lines.",
      "$ref": "#/$defs/value"
     },
     "theirs": {
@@ -1466,6 +1467,7 @@
    }
   },
   "missing": {
+   "description": "a rule whose entry the built file does not give the linter: the value there is neither ours nor the project's, or the key is not there.",
    "type": "object",
    "additionalProperties": false,
    "required": [

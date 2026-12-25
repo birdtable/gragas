@@ -4521,9 +4521,10 @@ type CompareLine struct {
 	Rule    string   `json:"rule"`
 	Folders []string `json:"folders"`
 	// Verdict is twice: the project's own files set the same thing more than once, and this line is without effect; the rulebook and the project both setting it is covered, stricter or weaker. The line in force keeps its own verdict, and so do both where the plugin can't tell which takes effect.
-	Verdict Verdict     `json:"verdict"`
-	Ours    canon.Value `json:"ours"`
-	Theirs  canon.Value `json:"theirs"`
+	Verdict Verdict `json:"verdict"`
+	// Ours is what the entries say, with the level and the changed value the call gives, never what is read back from a built file, which may hold the project's own lines.
+	Ours   canon.Value `json:"ours"`
+	Theirs canon.Value `json:"theirs"`
 	// Looser is true: theirs, the project's value on this line, is the looser; false: ours is. Left out: the two are equal, which covered says, or with any other verdict the plugin can't tell.
 	Looser *bool `json:"looser"`
 }
@@ -4668,7 +4669,7 @@ func (x *CompareLine) read(v canon.Value, p string) error {
 	return nil
 }
 
-// Missing is a message or part of one of plugin contract 2.
+// Missing is a rule whose entry the built file does not give the linter: the value there is neither ours nor the project's, or the key is not there.
 type Missing struct {
 	Rule    string   `json:"rule"`
 	Folders []string `json:"folders"`
