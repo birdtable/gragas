@@ -451,7 +451,7 @@ layers:
     kind: edge
     packages:
       - internal/dev/standin
-    holds: "the source of standin.wasm, the one plugin gragas keeps: a main package for wasip1 whose Answer is the plugin contract's five operations as small deterministic functions of the request, and whose main wraps it on stdin and stdout; the wasm host's tests build the module from it, and the gate rebuilds it and compares its digest"
+    holds: "the source of standin.wasm, the one plugin gragas keeps: a main package for wasip1 whose Answer is the plugin contract's operations as small deterministic functions of the request, and whose main wraps it on stdin and stdout; the wasm host's tests build the module from it, and the gate rebuilds it and compares its digest"
     template: "`internal/dev/*`: the engine's own tooling, not shipped; an edge for the one read of stdin and write of stdout a wasip1 program makes"
     product: "gragas's: internal/dev/standin is the module the wasm host and the journeys are tested against; it serves no tool, and the plugins of the tools are another repository's"
     may:

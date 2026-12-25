@@ -2684,7 +2684,7 @@ type Tool struct {
 	Targets      []Target `json:"targets"`
 	// Provides is at least one; an op outside it is answered unsupported (C15).
 	Provides []Op `json:"provides"`
-	// Extends is true: the project's config extends the installed build, by the line wiring.import names; false: the tool cannot, so gragas places the files of place and setting points the tool at one.
+	// Extends is true: the project's config takes another file in, by a line the plugin's build answers; false: the tool cannot, so gragas places the files of place and setting points the tool at one.
 	Extends bool `json:"extends"`
 	// Warning is false: the tool has no warning level.
 	Warning bool `json:"warning"`
