@@ -9,10 +9,11 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/birdtable/go-files/jsonl"
 
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -118,7 +119,7 @@ func normalLock(l model.LockRecord) model.LockRecord {
 	if l.Format == 0 {
 		l.Format = LockFormat
 	}
-	l.Written = append([]model.WrittenFile{}, l.Written...)
+	l.Written = append(make([]model.WrittenFile, 0, len(l.Written)), l.Written...)
 	slices.SortFunc(l.Written, func(a, b model.WrittenFile) int { return strings.Compare(a.Path, b.Path) })
 	l.Files = sortedFiles(l.Files)
 	l.Tools = sortedFiles(l.Tools)
@@ -166,7 +167,7 @@ func lockFault(l model.LockRecord) fault {
 	case l.Fingerprint == "":
 		return faultf("fingerprint is empty: name the key the release is signed by")
 	case l.Package != "" && !isPackagePlace(l.Package):
-		return faultf("package %q is not a plain slash path below the project, with no step .git or .gragas: name the folder the package is installed in, or write \"\" for none", plainWord(l.Package))
+		return faultf("package %q is not a plain slash path below the project, with no step .git or .gragas and none that ends in a dot or a space: name the folder the package is installed in, or write \"\" for none", plainWord(l.Package))
 	case unset(l.Files) || unset(l.Tools) || unset(l.Plugins) || unset(l.Written):
 		return faultf("files, tools, plugins and written are each a list, empty as []")
 	}
@@ -202,9 +203,19 @@ func lockFault(l model.LockRecord) fault {
 
 // isPackagePlace says whether p may be the place of an installed package: a
 // plain path below the project, in nothing of gragas or git. A colon is refused
-// wherever it stands, since Windows reads a drive or a second stream by it.
+// wherever it stands, since Windows reads a drive or a second stream by it, and
+// so is a step that ends in a dot or a space: Windows drops those, so a step of
+// two dots and a space may lead up as two dots do.
 func isPackagePlace(p string) bool {
-	return release.PlainPath(p) && !ofGragasOrGit(p) && !strings.Contains(p, ":")
+	if !validLockPath(p) || ofGragasOrGit(p) || strings.Contains(p, ":") || !utf8.ValidString(p) || strings.ContainsFunc(p, unicode.IsControl) {
+		return false
+	}
+	for step := range strings.SplitSeq(p, "/") {
+		if strings.HasSuffix(step, ".") || strings.HasSuffix(step, " ") {
+			return false
+		}
+	}
+	return true
 }
 
 // writtenFault is what is wrong with the files l says gragas wrote, or no fault:

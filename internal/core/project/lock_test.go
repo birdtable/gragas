@@ -353,13 +353,20 @@ func TestALockWhosePackagePlaceLeadsOutIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// no JSON says a place that is no UTF-8, so the writer alone is asked
+	l := aLock()
+	l.Package = "a/\xff"
+	if _, err := project.WriteLockRecord(l); err == nil || !strings.Contains(err.Error(), "not a plain slash path") {
+		t.Errorf("a place that is no UTF-8: written, or refused as %v", err)
+	}
 	const hidden = "made-up-word"
 	for name, place := range map[string]string{
 		"above": "../x", "above further in": "a/../../x", "from the root": "/x", "the project": ".", "an empty step": "a//b",
-		"a slash at the end": "a/", "a backslash": `a\b`, "a NUL": "a\x00b", "a control character": "a\x1bb",
+		"a slash at the end": "a/", "a backslash": `\a`, "a NUL": "a\x00b", "a control character": "a b\x1b", "a second set of controls": "a b\u0085",
 		"git": ".git", "git in another case, further in": "a/.GIT/b", "gragas": ".gragas/x", "gragas in another case": "a/.Gragas",
 		"git with a dot Windows drops": ".git./x", "gragas with a space Windows drops": ".gragas /x",
-		"a drive": "C:/x", "a second stream": "a/b:c", "a login": "https://someone:" + hidden + "@host.test/x",
+		"up, with a space Windows drops": "a/.. /x", "up, with a dot Windows drops": "a/.../x", "a dot at the end": "a/x.", "a space at the end of a step": "a /x",
+		"a drive": "ab:/x", "a second stream": "a/b:c", "a login": "https://someone:" + hidden + "@host.test/x",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

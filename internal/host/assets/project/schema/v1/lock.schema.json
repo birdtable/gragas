@@ -12,7 +12,7 @@
     "version": {"type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$", "description": "The release, a semantic version written whole with no v."},
     "commit": {"type": "string", "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})?$", "description": "The commit the release's tag names, empty for a release read from a folder."},
     "fingerprint": {"type": "string", "minLength": 1, "description": "The release's fingerprint, the sum of its tree."},
-    "package": {"type": "string", "not": {"pattern": "(^|/)(\\.\\.?|\\.[gG][iI][tT][. ]*|\\.[gG][rR][aA][gG][aA][sS][. ]*)(/|$)|^/|//|/$|\\\\|:|[\\x00-\\x1f\\x7f]"}, "description": "The place of the installed package that holds the release, a slash path below the project's root, empty when none is named. Its files are held to fingerprint."},
+    "package": {"type": "string", "not": {"pattern": "(^|/)\\.([gG][iI][tT]|[gG][rR][aA][gG][aA][sS])(/|$)|[. ](/|$)|^/|//|/$|\\\\|:|[\\x00-\\x1f\\x7f-\\x9f]"}, "description": "The place of the installed package that holds the release, a slash path below the project's root, empty when none is named. Its files are held to fingerprint."},
     "files": {"type": "array", "description": "The digest of each rule file of the release.", "items": {"$ref": "#/$defs/file"}},
     "tools": {"type": "array", "description": "The tool files installed for the release, each with its digest.", "items": {"$ref": "#/$defs/file"}},
     "plugins": {
