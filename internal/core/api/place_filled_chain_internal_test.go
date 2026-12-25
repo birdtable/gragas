@@ -16,21 +16,23 @@ type noPlugins struct{ port.Plugins }
 
 func (noPlugins) List(context.Context, string) ([]model.PluginRef, error) { return nil, nil }
 
-// mergeKept is a stand-in that keeps the entries each merge is asked for and
+// buildKept is a stand-in that keeps the entries each build is asked for and
 // answers the one file it places.
-type mergeKept struct {
+type buildKept struct {
 	port.Plugin
-	asked *[]plugin.PresetEntry
+	asked *[]plugin.BuildEntry
 }
 
-func (mergeKept) Manifest() plugin.Tool {
+func (buildKept) Manifest() plugin.Tool {
 	return plugin.Tool{Tool: "standin", ToolVersions: ">=1.0.0", Place: []string{"standin.json"},
-		Merge: &plugin.Merge{Project: "project.json", File: "standin.json"}}
+		Provides: []plugin.Op{plugin.OpBuild}, Build: &plugin.ManifestBuild{}}
 }
 
-func (m mergeKept) Merge(_ context.Context, req plugin.MergeRequest) (plugin.MergeResponse, error) {
-	*m.asked = append(*m.asked, req.Entries...)
-	return plugin.MergeResponse{Merged: true, Files: []plugin.MergedFile{{Path: "standin.json", Text: "{}\n"}}}, nil
+func (b buildKept) Build(_ context.Context, req plugin.BuildRequest) (plugin.BuildResponse, error) {
+	for _, p := range req.Packages {
+		*b.asked = append(*b.asked, p.Entries...)
+	}
+	return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.json", Text: "{}\n", Role: plugin.RoleBuilt}}}, nil
 }
 
 // TestInitAndCheckFillWithTheBindingTheChainHolds. Risk: a project that names a
@@ -72,9 +74,9 @@ func TestInitAndCheckFillWithTheBindingTheChainHolds(t *testing.T) {
 		if f.chain, err = presetChain(context.Background(), port.Ports{Plugins: own.plugins}, own.at, book); err != nil {
 			t.Fatal(err)
 		}
-		var asked []plugin.PresetEntry
+		var asked []plugin.BuildEntry
 		unlisted := map[string]string{}
-		f.complete(context.Background(), mergeKept{asked: &asked},
+		f.complete(context.Background(), nil, "", buildKept{asked: &asked},
 			[]audit.Binding{{Rule: "go.a.1", Tool: "standin", Key: "k"}, {Rule: "go.b.1", Tool: "standin", Key: "k"}},
 			map[string][]byte{"standin.json": []byte("{}\n")}, unlisted)
 		if len(asked) != 1 || len(unlisted) != 0 {
