@@ -41,8 +41,8 @@ func TestAPresetEntryAnActiveRuleHoldsIsNoTrial(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(got.Entries) != 1 || got.Entries[0].Trial != c.trial || !slices.Equal(got.Entries[0].Rules, []string{"go.errors.1", "go.errors.2"}) {
-				t.Errorf("entries = %+v, want one of both rules, trial %t", got.Entries, c.trial)
+			if len(entriesOf(got)) != 1 || entriesOf(got)[0].Trial != c.trial || !slices.Equal(entriesOf(got)[0].Rules, []string{"go.errors.1", "go.errors.2"}) {
+				t.Errorf("entries = %+v, want one of both rules, trial %t", entriesOf(got), c.trial)
 			}
 		})
 	}
@@ -79,9 +79,9 @@ func TestATrialRuleThatStatesAnActiveKeyOtherwiseIsAFinding(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if len(got.Entries) != 1 || got.Entries[0].Trial || got.Entries[0].Severity == nil || *got.Entries[0].Severity != c.severity ||
-				!slices.Equal(got.Entries[0].Rules, []string{c.active}) {
-				t.Errorf("entries = %+v, want %s's statement alone, at %s", got.Entries, c.active, c.severity)
+			if len(entriesOf(got)) != 1 || entriesOf(got)[0].Trial || entriesOf(got)[0].Severity == nil || *entriesOf(got)[0].Severity != c.severity ||
+				!slices.Equal(entriesOf(got)[0].Rules, []string{c.active}) {
+				t.Errorf("entries = %+v, want %s's statement alone, at %s", entriesOf(got), c.active, c.severity)
 			}
 		})
 	}
