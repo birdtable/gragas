@@ -61,7 +61,12 @@ func summarySection(f ProjectInit, book model.Book) model.Section {
 		"the release is placed in the releases cache, outside this folder, then verified before any use; a mismatch is discarded",
 	}
 	if n := project.UndecidedRules(book, scopes...); n > 0 {
-		lines = append(lines, fmt.Sprintf("no kind is named and %d rule(s) depend on one, so check will end red: name the project's kinds with --kinds", n))
+		where := "with --kinds"
+		// over a pin that stays, and on a move, --kinds that differs is refused
+		if f.kept || f.moved != nil {
+			where = "in the tags of " + projectPinPath + ", as kind:<name>"
+		}
+		lines = append(lines, fmt.Sprintf("no kind is named and %d rule(s) depend on one, so check will end red: name the project's kinds %s", n, where))
 	}
 	if f.packagesUnread(book, f.tags()) {
 		lines = append(lines, "the packages' manifests could not be read, so these counts, the tools and the hooks are of the pin's own scope alone")
