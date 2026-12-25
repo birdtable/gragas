@@ -227,15 +227,25 @@ func allLines(p model.Plan) string {
 // between the plan and the write.
 func TestAProjectsOwnSettingsAreMergedIntoTheFilePlaced(t *testing.T) {
 	t.Parallel()
+	noting := func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+		p := joins(w, root)
+		build := p.OnBuild
+		p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
+			out, err := build(in)
+			out.NotDone = []plugin.NotDone{{Rule: "go.r1", What: "turn-on", Why: "mine is weaker\x1b[2J"}}
+			return out, err
+		}
+		return p
+	}
 	for command, run := range placers() {
 		t.Run(command, func(t *testing.T) {
 			t.Parallel()
-			r := run(t, map[string]string{ownAt: ownText}, joins)
+			r := run(t, map[string]string{ownAt: ownText}, noting)
 			if r.word != model.Done {
 				t.Fatalf("ends %q: %s", r.word, r.why)
 			}
 			says := allLines(r.plan)
-			for _, want := range []string{placedAt + ": placed, for standin, with " + ownAt + " merged in", ownAt + `: standin says: mine is weaker\x1b[2J`} {
+			for _, want := range []string{placedAt + ": placed, for standin, with " + ownAt + " merged in", `standin can't do turn-on of go.r1: mine is weaker\x1b[2J`} {
 				if !strings.Contains(says, want) {
 					t.Errorf("the plan does not say %q:\n%s", want, says)
 				}
@@ -506,5 +516,31 @@ func TestPresetFollowsTheProjectsOwnSettings(t *testing.T) {
 			t.Errorf("%s: %s holds %q, want %q", step.when, placedAt, got, step.want)
 		}
 		holds("after the apply,", coreapi.PresetSame)
+	}
+}
+
+// TestAProjectsFileThatNoBuildReadsIsSaidToBeUnread: a plugin whose build
+// names no file of the project's own leaves a project.json out of the file it
+// places, and each command that places says so. Risk: a team's settings lost
+// without a word.
+func TestAProjectsFileThatNoBuildReadsIsSaidToBeUnread(t *testing.T) {
+	t.Parallel()
+	ownNone := func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+		p := joins(w, root)
+		p.Facts.Build.Own = nil
+		return p
+	}
+	for command, run := range placers() {
+		t.Run(command, func(t *testing.T) {
+			t.Parallel()
+			r := run(t, map[string]string{ownAt: "d on\n"}, ownNone)
+			if r.word != model.Done {
+				t.Fatalf("ends %q: %s", r.word, r.why)
+			}
+			want := ownAt + " is not read: the plugin of standin reads no file of the project's own here"
+			if says := allLines(r.plan); !strings.Contains(says, want) {
+				t.Errorf("the plan does not say %q:\n%s", want, says)
+			}
+		})
 	}
 }

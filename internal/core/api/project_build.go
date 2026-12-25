@@ -149,6 +149,40 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		}
 	}
 	noteUnacted(m.Tool, got, to)
+	if err := o.noteUnread(m, in.held, to); err != nil {
+		return failed(err)
+	}
+	return nil
+}
+
+// noteUnread adds to to's notes each file the project keeps in the folder of
+// m's tool that nothing reads: nothing of a project's is lost without a line.
+func (o ownSettings) noteUnread(m plugin.Tool, held []model.LockFile, to *toPlace) error {
+	repo, err := o.tree.FS(o.root)
+	if err != nil {
+		return err
+	}
+	kept, err := keptBelow(repo, o.folder)
+	if err != nil {
+		return err
+	}
+	own, why := "", "reads no file of the project's own here"
+	if m.Build.Own != nil {
+		own = *m.Build.Own
+		why = "reads " + own + " of the project's own, and no other file"
+	}
+	for _, at := range kept {
+		switch {
+		case path.Dir(at) != path.Join(".gragas", presetsDir, m.Tool), own != "" && path.Base(at) == own,
+			slices.ContainsFunc(held, func(h model.LockFile) bool { return model.SameName(h.Path, at) }),
+			slices.ContainsFunc(to.files, func(f project.PlaceFile) bool { return model.SameName(f.Path(), at) }):
+			continue
+		}
+		said := func(say func(string) string) string {
+			return saidFolder(path.Join(o.folder, at), say) + " is not read: the plugin of " + say(m.Tool) + " " + why
+		}
+		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
+	}
 	return nil
 }
 
