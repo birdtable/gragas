@@ -43,10 +43,26 @@ func shipsPlugin(t *testing.T, tree map[string]string, tool, wiring string, repl
 func placingRelease(t *testing.T) map[string]string {
 	t.Helper()
 	tree, _ := parentRelease(followed(t))
-	shipsPlugin(t, tree, "standin", places)
+	shipsPlugin(t, tree, "standin", places, mergesOwn()...)
 	shipsPlugin(t, tree, "other", extending)
 	tree["presets/standin/standin.conf"], tree["presets/other/other.conf"] = placedText, "other lines\n"
 	return tree
+}
+
+// placingWorld is projectInitWorldOf of a release whose plugins this machine
+// has approved and opens: the one of standin builds the file it places.
+func placingWorld(t *testing.T, tree map[string]string) (*porttest.World, model.Root, coreapi.ProjectInit) {
+	t.Helper()
+	w, root, f := placingWorld(t, tree)
+	approvesShipped(w, tree)
+	hosted(w, root)
+	return w, root, f
+}
+
+// hosted installs in root the two plugins placingRelease ships.
+func hosted(w *porttest.World, root model.Root) {
+	joins(w, root)
+	servedBy(w, root, "other", "1.0.0", "other")
 }
 
 // lockTools is the tool files the project's lock holds, by path.
@@ -81,7 +97,7 @@ func placedLines(p model.Plan) string {
 // extends, other bytes, or a lock without the file.
 func TestProjectInitPlacesTheFileOfAToolThatCannotExtend(t *testing.T) {
 	t.Parallel()
-	w, root, f := projectInitWorldOf(t, placingRelease(t), "")
+	w, root, f := placingWorld(t, placingRelease(t))
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.Done {
 		t.Fatalf("outcome = %+v", out)
@@ -143,7 +159,7 @@ func TestProjectInitRefusesWhatLiesWhereAFileIsPlaced(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, _, f := projectInitWorldOf(t, placingRelease(t), "")
+			w, _, f := placingWorld(t, placingRelease(t))
 			root := c.plant(w)
 			out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 			if out.Word != model.Refused || out.Refusal == nil {
@@ -162,8 +178,9 @@ func TestProjectInitRefusesWhatLiesWhereAFileIsPlaced(t *testing.T) {
 	}
 	t.Run("the same bytes", func(t *testing.T) {
 		t.Parallel()
-		w, _, f := projectInitWorldOf(t, placingRelease(t), "")
+		w, _, f := placingWorld(t, placingRelease(t))
 		root := w.Seed("taken", map[string]string{placedAt: placedText})
+		hosted(w, root)
 		out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 		if out.Word != model.Done || !strings.Contains(placedLines(out.Plan), placedAt+": already there") {
 			t.Fatalf("outcome = %+v, want done and the file taken over", out)
@@ -183,10 +200,12 @@ func TestProjectInitNamesEveryFileInTheWayAtOnce(t *testing.T) {
 	t.Parallel()
 	const linked, same = ".gragas/presets/standin/linked.conf", ".gragas/presets/standin/same.conf"
 	tree := placingRelease(t)
-	shipsPlugin(t, tree, "standin", places, `"place": ["standin.conf"]`, `"place": ["linked.conf", "same.conf", "standin.conf"]`)
+	shipsPlugin(t, tree, "standin", places, append(mergesOwn(), `"place": ["standin.conf"]`, `"place": ["linked.conf", "same.conf", "standin.conf"]`,
+		`"names": ["standin.conf"]`, `"names": ["linked.conf", "same.conf", "standin.conf"]`)...)
 	tree["presets/standin/linked.conf"], tree["presets/standin/same.conf"] = placedText, placedText
-	w, _, f := projectInitWorldOf(t, tree, "")
+	w, _, f := placingWorld(t, tree)
 	root := w.Seed("taken", map[string]string{placedAt: "mine\n", same: placedText, "mine.conf": "mine\n"})
+	hosted(w, root)
 	w.Link(root, linked, "../../../mine.conf")
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.Refused || out.Refusal == nil {
@@ -214,7 +233,7 @@ func TestASecondProjectInitWritesAPlacedFileThatIsGone(t *testing.T) {
 	t.Parallel()
 	set := func(t *testing.T) (*porttest.World, model.Root, func() apply.Outcome) {
 		t.Helper()
-		w, root, f := projectInitWorldOf(t, placingRelease(t), "")
+		w, root, f := placingWorld(t, placingRelease(t))
 		if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done {
 			t.Fatalf("the first init = %+v", out)
 		}
@@ -269,7 +288,7 @@ func TestASecondProjectInitWritesAPlacedFileThatIsGone(t *testing.T) {
 // whose inputs leave the placed paths out.
 func TestAFileThatMovedUnderAnInitsPlanRefusesTheYes(t *testing.T) {
 	t.Parallel()
-	w, root, f := projectInitWorldOf(t, placingRelease(t), "")
+	w, root, f := placingWorld(t, placingRelease(t))
 	shown, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
 	if !ok {
 		t.Fatalf("preview = %+v", shown)
@@ -312,8 +331,8 @@ func TestProjectInitRefusesAReleaseWhosePluginIsNotItsOwn(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			tree := placingRelease(t)
-			shipsPlugin(t, tree, "standin", places, c.replace...)
-			w, root, f := projectInitWorldOf(t, tree, "")
+			shipsPlugin(t, tree, "standin", places, append(mergesOwn(), c.replace...)...)
+			w, root, f := placingWorld(t, tree)
 			out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 			if out.Word != model.Refused || out.Refusal == nil || !strings.Contains(out.Refusal.Observed(), c.says) {
 				t.Fatalf("outcome = %+v, want it refused, saying %q", out, c.says)
