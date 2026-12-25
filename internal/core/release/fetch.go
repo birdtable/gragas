@@ -111,8 +111,7 @@ type Fetched struct {
 // Fetch fetches the release want names into the releases cache, the folder
 // cache, and answers it once it has the hash want gives. A copy the cache
 // already holds is held to the same checks first, and kept when it passes;
-// one that fails is removed, and the release is looked for in the cache and
-// then fetched again, once. In order, each failure
+// one that fails is removed and fetched again, once. In order, each failure
 // a *Refused naming its cause, a release never used once one is found:
 //
 //   - the hash given is in no form read (HashForm), before anything is
@@ -171,15 +170,11 @@ func Fetch(ctx context.Context, rd port.Readers, tree port.Tree, cache string, w
 		if derr := remote.Discard(ctx, root); derr != nil {
 			return Fetched{}, errors.Join(err, derr)
 		}
-		// another copy, or the installed package, may still give the release
-		held, err = medium.Held(ctx, want.Source, want.Version)
-		if errors.Is(err, port.ErrNotFetched) {
-			held, err = medium.Release(ctx, want.Source, want.Version)
-			fresh = true
-		}
+		held, err = medium.Release(ctx, want.Source, want.Version)
 		if err != nil {
 			return Fetched{}, unready(err, want)
 		}
+		fresh = true
 		root = held.Root
 		out, err = verify(ctx, remote, tree, cache, held, want)
 	}

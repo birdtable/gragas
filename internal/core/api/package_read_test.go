@@ -162,6 +162,7 @@ type packageRun struct {
 	source map[string]int
 	check  model.ProjectCheck
 	status model.ProjectStatus
+	said   []string // the lines explain and query say beside their answer
 }
 
 // bookRead says whether the run read the release's bundle at root.
@@ -169,6 +170,10 @@ func (r packageRun) bookRead(root model.Root) bool { return r.read[root][format.
 
 // readingCommands are the commands that read a project's release and fetch none.
 func readingCommands() []string { return []string{"explain", "query", "status", "check"} }
+
+// looksFurther says whether command reads the installed package where there is
+// no fetched copy.
+func looksFurther(command string) bool { return command == "explain" || command == "query" }
 
 // run runs one of readingCommands on the project.
 func (e *packageProject) run(t *testing.T, command string) packageRun {
@@ -181,7 +186,8 @@ func (e *packageProject) run(t *testing.T, command string) packageRun {
 	start := string(e.root)
 	switch command {
 	case "explain":
-		_, out.err = coreapi.ExplainProject(t.Context(), p, start, pinFile, []string{untooled}, e.ask)
+		got, err := coreapi.ExplainProject(t.Context(), p, start, pinFile, []string{untooled}, e.ask)
+		out.said, out.err = []string{got.SourceUnasked}, err
 	case "query":
 		// the facts of the project are read with the release's own tag tables
 		// and its settings, of which this one sets none
@@ -192,7 +198,8 @@ func (e *packageProject) run(t *testing.T, command string) packageRun {
 		}})
 		ask := e.ask // query looks for the manifests that narrow the pin
 		ask.Files.Manifest = ".gragas/manifest.json"
-		_, out.err = coreapi.QueryProject(t.Context(), p, start, pinFile, model.QueryAsk{SQL: "select 1"}, ask)
+		got, err := coreapi.QueryProject(t.Context(), p, start, pinFile, model.QueryAsk{SQL: "select 1"}, ask)
+		out.said, out.err = coreapi.QueryNotes(got), err
 	case "status":
 		out.status, out.err = coreapi.StatusAt(t.Context(), p, start, pinFile, coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, WithdrawnDays: e.ask.WithdrawnDays,
 			Readers: e.ask.Readers, Releases: e.ask.Releases, Contracts: p.Schema, OpenHistory: e.ask.OpenHistory})
@@ -205,18 +212,20 @@ func (e *packageProject) run(t *testing.T, command string) packageRun {
 }
 
 // TestEveryReaderLooksInTheOneOrder: explain, query, status and check each
-// read the fetched copy where there is one, the filled one where there is no
-// fetched one, and fill one from the installed package where there is neither.
-// A copy found is the only one the release is read from, and the package is not
-// opened for it, but by check, which holds the package whatever copy it read.
-// With none of the three the command is not ready, and nothing is fetched, but
-// for explain of a rule's id, which fetches the release once (readForRule).
+// read the fetched copy where there is one. Where there is none, explain and
+// query read the filled one, and fill one from the installed package where
+// there is neither. status and check are not ready then: they open no package
+// and no filled copy, and fill none. A copy found is the only one the release is
+// read from, and the package is not opened for it, but by check, which holds the
+// package beside a fetched copy. With none of the three every command is not
+// ready, and nothing is fetched, but for explain of a rule's id, which fetches
+// the release once (readForRule).
 //
-// Risk: one command that looks in another order judges a project by another
-// copy than the next one does. Planted: the Filled call taken out of
-// looking.Held opens the package in the second row and is not ready in the
-// third; p.Medium handed to readPinned in place of the looking one leaves the
-// second to the fourth not ready.
+// Risk: a project is judged by files that no source was asked for. Planted:
+// readersOf answering the looking medium, with heldAtLock giving every command
+// the release's own entry, lets status and check through in the second to the
+// fourth row; the Filled call taken out of looking.Held opens the
+// package in the second row and is not ready in the third.
 func TestEveryReaderLooksInTheOneOrder(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -249,6 +258,7 @@ func TestEveryReaderLooksInTheOneOrder(t *testing.T) {
 				if c.installed {
 					e.install(nil)
 				}
+				had := e.filled(t)
 				got := e.run(t, command)
 				fetches := 0
 				if c.notReady && command == "explain" {
@@ -263,14 +273,20 @@ func TestEveryReaderLooksInTheOneOrder(t *testing.T) {
 					}
 					return
 				}
-				if c.notReady {
-					if !errors.Is(got.err, coreapi.ErrNotReady) || e.filled(t) != "" {
-						t.Errorf("err = %v with the filled copy %q, want not ready and none", got.err, e.filled(t))
+				if c.notReady || !c.fetched && !looksFurther(command) {
+					if !errors.Is(got.err, coreapi.ErrNotReady) || e.filled(t) != had {
+						t.Errorf("err = %v with the filled copy %q, want not ready and %q", got.err, e.filled(t), had)
+					}
+					if got.bookRead(e.root+"/"+packageIn) || had != "" && got.bookRead(had) {
+						t.Error("the package or the filled copy was read")
 					}
 					return
 				}
 				if errText(got.err) != errText(want.err) {
 					t.Errorf("err = %v, want what a fetched copy gives, %v", got.err, want.err)
+				}
+				if says := strings.Contains(strings.Join(got.said, "\n"), "the source: not asked"); looksFurther(command) && says == c.readsFetched {
+					t.Errorf("said %q, want it said of the package alone that the source was not asked", got.said)
 				}
 				if got.bookRead(fetched) != c.readsFetched {
 					t.Errorf("the fetched copy was read: %v, want %v", got.bookRead(fetched), c.readsFetched)
@@ -286,34 +302,39 @@ func TestEveryReaderLooksInTheOneOrder(t *testing.T) {
 	}
 }
 
-// TestAPinnedProjectsPluginsComeFromTheInstalledPackage: with no copy in the
-// cache, a pinned project's plugin is the one its installed package ships, and
-// the source is asked for nothing. The package is read once, into the cache: a
-// plugin file changed in it afterwards changes no bundle, in the same run or in
-// the next. One changed before is refused, and no copy is filled.
+// TestNoPluginComesFromTheInstalledPackage: with no fetched copy in the cache, a
+// pinned project's plugin is refused as not fetched, whatever the installed
+// package ships and though an earlier explain filled a copy from it. With a
+// fetched copy the bundle is that copy's, in the same run and in the next. The
+// source is asked for nothing.
 //
-// Risk: the plugins of a project are looked for in another order than its rules
-// are, or a file written into node_modules runs. Planted: lockedPin without its
-// own entry leaves the first two rows with no copy to read.
-func TestAPinnedProjectsPluginsComeFromTheInstalledPackage(t *testing.T) {
+// Risk: a plugin that a pull request committed runs, or is offered for approval,
+// by the package's word alone. Planted: readersOf answering the looking medium
+// gives the bundle in the first two rows.
+func TestNoPluginComesFromTheInstalledPackage(t *testing.T) {
 	t.Parallel()
 	const module = "plugins/zed/1.0.0/plugin.wasm"
-	other := map[string]string{module: "\x00asm\x01\x00\x00\x00another"}
 	ships, sum := shippedZed()
 	ref := model.PluginRef{Name: "zed", Version: "1.0.0"}
 	for _, c := range []struct {
-		name          string
-		before, after map[string]string // what is changed in the package, around the first read
-		refused       bool
+		name            string
+		filled, fetched bool
 	}{
-		{name: "the package is the release"},
-		{name: "a plugin file changed after the first read", after: other},
-		{name: "a plugin file changed before it", before: other, refused: true},
+		{name: "the package alone"},
+		{name: "a copy filled before", filled: true},
+		{name: "a fetched copy", filled: true, fetched: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			e := packageProjectWith(t, ships, zedRow(sum))
-			e.install(c.before)
+			e.install(nil)
+			if c.filled {
+				e.fillCopy(t)
+			}
+			if c.fetched {
+				e.fetchCopy(t)
+			}
+			had := e.filled(t)
 			p := e.Ports()
 			source := &sourceAsked{Medium: p.Medium, of: map[string]int{}}
 			bundles := func() *coreapi.PinnedBundles {
@@ -323,26 +344,14 @@ func TestAPinnedProjectsPluginsComeFromTheInstalledPackage(t *testing.T) {
 				})
 			}
 			first := bundles()
-			got, err := first.Read(t.Context(), string(e.root), ref)
-			if len(source.of) != 0 {
-				t.Errorf("the source was asked %v, want nothing", source.of)
-			}
-			if c.refused {
-				if err == nil || e.filled(t) != "" {
-					t.Errorf("Read = a bundle of %d bytes, %v, with the filled copy %q; want a refusal and no copy", len(got.Module), err, e.filled(t))
-				}
-				return
-			}
-			if err != nil || string(got.Module) != ships[module] || string(got.Read) != sum {
-				t.Fatalf("Read = %s, %v; want the bundle %s the package ships", got.Read, err, sum)
-			}
-			if c.after != nil {
-				e.install(c.after)
-			}
-			for run, b := range map[string]*coreapi.PinnedBundles{"the same run": first, "the next run": bundles()} {
+			for run, b := range []*coreapi.PinnedBundles{first, first, bundles()} {
 				got, err := b.Read(t.Context(), string(e.root), ref)
-				if err != nil || string(got.Module) != ships[module] || string(got.Read) != sum {
-					t.Errorf("%s: Read = %s, %v; want the first bytes, %s", run, got.Read, err, sum)
+				if !c.fetched {
+					if !errors.Is(err, port.ErrNotFetched) || len(got.Module) != 0 || e.filled(t) != had {
+						t.Errorf("read %d = a bundle of %d bytes, %v, with the filled copy %q; want it not fetched and %q", run, len(got.Module), err, e.filled(t), had)
+					}
+				} else if err != nil || string(got.Module) != ships[module] || string(got.Read) != sum {
+					t.Errorf("read %d = %s, %v; want the fetched copy's bundle %s", run, got.Read, err, sum)
 				}
 			}
 			if len(source.of) != 0 {
@@ -360,11 +369,12 @@ func errText(err error) string {
 	return err.Error()
 }
 
-// refusedUntilFetched holds each reading command to refusing the copy at
-// altered, with the package installed and right, and to leaving the package
-// shut; then fetch with --apply to putting a right copy there from the
-// package, saying it did so, and asking the source for no release.
-func (e *packageProject) refusedUntilFetched(t *testing.T, altered model.Root) {
+// refusedUntilFetched holds each reading command to refusing a changed copy,
+// with the package installed and right, and to leaving the package shut; then
+// fetch with --apply to asking the source once and placing its copy, which every
+// command reads from then on. again is whether fetch says that it replaced a
+// fetched copy.
+func (e *packageProject) refusedUntilFetched(t *testing.T, again bool) {
 	t.Helper()
 	e.install(nil)
 	had := e.filled(t)
@@ -384,15 +394,16 @@ func (e *packageProject) refusedUntilFetched(t *testing.T, altered model.Root) {
 	source := &sourceAsked{Medium: p.Medium, of: map[string]int{}}
 	p.Medium = source
 	got, err := coreapi.FetchAt(t.Context(), p, string(e.root), pinFile, coreapi.FetchAsk{})
-	if err != nil || got.State != model.FetchPlaced || !got.Again || got.Sum != e.sum {
-		t.Fatalf("fetch = %+v, %v; want a copy placed again with the pin's hash", got, err)
+	if err != nil || got.State != model.FetchPlaced || got.Again != again || got.Sum != e.sum {
+		t.Fatalf("fetch = %+v, %v; want a copy placed with the pin's hash, again %v", got, err, again)
 	}
-	if source.of["release"] != 0 {
-		t.Errorf("fetch asked the source for the release %d times with the package installed", source.of["release"])
+	if source.of["release"] != 1 {
+		t.Errorf("fetch asked the source for the release %d times, want once", source.of["release"])
 	}
+	placed := e.fetchCopy(t)
 	for _, command := range []string{"explain", "status", "check"} {
-		if got := e.run(t, command); got.err != nil || !got.bookRead(e.filled(t)) {
-			t.Errorf("%s after the fetch = %v, want it to read the filled copy", command, got.err)
+		if got := e.run(t, command); got.err != nil || !got.bookRead(placed) {
+			t.Errorf("%s after the fetch = %v, want it to read the fetched copy", command, got.err)
 		}
 	}
 }
@@ -400,7 +411,7 @@ func (e *packageProject) refusedUntilFetched(t *testing.T, altered model.Root) {
 // TestARefusedFetchedCopyIsNotReplacedByThePackage: a fetched copy with one
 // file changed is refused by every reading command, though the installed
 // package is the release: nothing is filled and the package is not opened.
-// Fetch with --apply removes the copy and places the package's.
+// Fetch with --apply removes the copy and places the source's.
 //
 // Risk: a cache that was written to is passed over without a word, and nobody
 // learns of it. Planted: looking.Held going on after a copy that was found
@@ -408,22 +419,21 @@ func (e *packageProject) refusedUntilFetched(t *testing.T, altered model.Root) {
 func TestARefusedFetchedCopyIsNotReplacedByThePackage(t *testing.T) {
 	t.Parallel()
 	e := packageProjectOf(t)
-	at := e.fetchCopy(t)
-	e.alter(at)
-	e.refusedUntilFetched(t, at)
+	e.alter(e.fetchCopy(t))
+	e.refusedUntilFetched(t, true)
 }
 
 // TestAChangedFilledCopyIsRefusedAndCanBeMended: the same of a filled copy: its
-// folder is named by the fingerprint, and it is held to it all the same.
+// folder is named by the fingerprint, and it is held to it all the same. status
+// and check do not see it. A fetched copy is found before it.
 //
 // Risk: a copy is trusted for its folder's name. Planted: the sum of a copy
 // marked Filled not compared lets every command through.
 func TestAChangedFilledCopyIsRefusedAndCanBeMended(t *testing.T) {
 	t.Parallel()
 	e := packageProjectOf(t)
-	at := e.fillCopy(t)
-	e.alter(at)
-	e.refusedUntilFetched(t, at)
+	e.alter(e.fillCopy(t))
+	e.refusedUntilFetched(t, false)
 }
 
 // stateOfBook is a state file with the withdrawn list of bookFrom read on day.
@@ -431,16 +441,15 @@ func stateOfBook(day string) string {
 	return jsonLine("format: 2\nwithdrawn:\n  - source: " + bookFrom + "\n    read: \"" + day + "\"\n")
 }
 
-// TestWithThePackageInstalledNoReleaseIsFetched: with the package installed no
-// reading command asks the source for a release or for its versions. explain
-// and query ask it for nothing. check and status ask for the withdrawn list
-// alone, and only while the state file does not speak for this machine: it is
+// TestWithThePackageInstalledNoReleaseIsFetched: no reading command asks the
+// source for a release or for its versions. explain and query read the installed
+// package and ask for nothing. check and status read the fetched copy and ask
+// for the withdrawn list alone, and only while the state file does not speak for this machine: it is
 // not there, too old, or tracked by git. A list that names the installed
 // release is said by both.
 //
 // Risk: a package that is there hides that its release was withdrawn, or a
-// project that has all it needs still waits for its source. Planted: the list
-// left unread for a release marked Filled takes the finding away.
+// project that has all it needs still waits for its source.
 func TestWithThePackageInstalledNoReleaseIsFetched(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -471,12 +480,16 @@ func TestWithThePackageInstalledNoReleaseIsFetched(t *testing.T) {
 				}
 				e.ask.Files.State, e.ask.WithdrawnDays = stateFile, 7
 				e.install(nil)
+				reports := !looksFurther(command)
+				var fetched model.Root
+				if reports {
+					fetched = e.fetchCopy(t)
+				}
 				got := e.run(t, command)
-				if !got.bookRead(e.filled(t)) {
-					t.Fatalf("err = %v, want the release read from the package", got.err)
+				if reports && !got.bookRead(fetched) || !reports && !got.bookRead(e.filled(t)) {
+					t.Fatalf("err = %v, want the release read", got.err)
 				}
 				want := map[string]int{}
-				reports := command == "check" || command == "status"
 				if reports && c.asks > 0 {
 					want["withdrawn"] = c.asks
 				}
@@ -500,31 +513,33 @@ func TestWithThePackageInstalledNoReleaseIsFetched(t *testing.T) {
 	}
 }
 
-// TestFetchWithThePackageStillReadsTheWithdrawnList: fetch over an installed
-// package holds the release without a fetch, with --apply and without. With
-// --apply it still reads the withdrawn list at the source, says that the list
-// withdraws the release, and keeps the day.
+// TestFetchAsksTheSourceAndNotThePackage: with the package installed and a copy
+// filled from it, the plan of fetch says that the release is missing and asks
+// nothing. With --apply the source is asked for the release once, the withdrawn
+// list is read, the release is said to be withdrawn, and the day is kept.
 //
-// Risk: a project that installs its rulebook is never told of a withdrawal.
-// Planted: FetchAt answering before withdrawnAt for a release that is held.
-func TestFetchWithThePackageStillReadsTheWithdrawnList(t *testing.T) {
+// Risk: a package's word is taken for the source's, and check then passes on
+// it. Planted: fetchFrom over the looking medium, used by project.Fetch, holds
+// the release and never asks the source.
+func TestFetchAsksTheSourceAndNotThePackage(t *testing.T) {
 	t.Parallel()
 	e := packageProjectOf(t)
 	e.CommitTip(bookFrom, release.WithdrawnPath, tipList("1.0.0"))
 	e.install(nil)
+	e.fillCopy(t)
 	p := e.Ports()
 	source := &sourceAsked{Medium: p.Medium, of: map[string]int{}}
 	p.Medium = source
 	ask := coreapi.FetchAsk{State: stateFile, Today: func() string { return "2026-11-22" }, WithdrawnDays: 7}
 	plan, err := coreapi.FetchPlanAt(t.Context(), p, string(e.root), pinFile, ask)
-	if err != nil || plan.State != model.FetchHeld || len(source.of) != 0 {
-		t.Fatalf("the plan = %+v, %v, asking %v; want the release held and nothing asked", plan, err, source.of)
+	if err != nil || plan.State != model.FetchMissing || len(source.of) != 0 {
+		t.Fatalf("the plan = %+v, %v, asking %v; want the release missing and nothing asked", plan, err, source.of)
 	}
 	got, err := coreapi.FetchAt(t.Context(), p, string(e.root), pinFile, ask)
-	if err != nil || got.State != model.FetchHeld || got.Withdrawn == nil || got.Withdrawn.Release == nil {
-		t.Fatalf("fetch = %+v, %v; want the release held and said to be withdrawn", got, err)
+	if err != nil || got.State != model.FetchPlaced || got.Withdrawn == nil || got.Withdrawn.Release == nil {
+		t.Fatalf("fetch = %+v, %v; want the release placed and said to be withdrawn", got, err)
 	}
-	if want := map[string]int{"withdrawn": 1}; !maps.Equal(source.of, want) {
+	if want := map[string]int{"release": 1, "withdrawn": 1}; !maps.Equal(source.of, want) {
 		t.Errorf("the source was asked %v, want %v", source.of, want)
 	}
 	kept, _ := e.File(e.root, stateFile)

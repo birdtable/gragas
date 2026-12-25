@@ -54,8 +54,8 @@ func FetchAt(ctx context.Context, p port.Ports, start, pinFile string, ask Fetch
 	return fetchShown(p.Owned, ask.NamesFile, got, err)
 }
 
-// fetchFrom is what project.Fetch brings a release with, over p. No message of
-// it cuts a name the list at namesFile holds.
-func fetchFrom(p port.Ports, namesFile string) project.FetchFrom {
-	return project.FetchFrom{Readers: readersOf(p, SayBeforeCut(p.Owned, namesFile)), Stated: release.TagStates}
+// fetchFrom is what project.Fetch brings a release with, over p: from its
+// source, whatever is installed.
+func fetchFrom(p port.Ports) project.FetchFrom {
+	return project.FetchFrom{Readers: readersOf(p), Stated: release.TagStates}
 }

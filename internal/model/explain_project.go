@@ -80,6 +80,10 @@ type ProjectExplained struct {
 	// project of its own, so this project answers; "" where there is none. For
 	// the listing alone.
 	NoProject string `json:"-"`
+	// SourceUnasked says that the release was read from the installed package and
+	// its source was not asked for it; "" for a fetched one. For the listing
+	// alone.
+	SourceUnasked string `json:"-"`
 	// Says is, for a rule, what the release says of it and one example pair,
 	// whether a tool holds the rule or not. Nil for another subject.
 	Says *RuleText `json:"says,omitempty"`

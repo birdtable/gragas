@@ -56,9 +56,9 @@ func ofPackage(got model.ProjectCheck) []model.GateFinding {
 	return append(ofKind(got, model.GatePackageNotTaken), ofKind(got, model.GatePackageNotThere)...)
 }
 
-// TestCheckSaysWhyThePackageIsNotTaken: with a good copy of the release in the
-// releases cache, fetched or filled, check still holds the installed package to
-// it. One that differs in any way, or cannot be read whole, fails the check.
+// TestCheckSaysWhyThePackageIsNotTaken: with a good fetched copy of the release
+// in the releases cache, alone or beside a filled one, check still holds the
+// installed package to it. One that differs in any way, or cannot be read whole, fails the check.
 // One that is not there is said and fails nothing. The words are fixed: no file
 // of the package is named.
 //
@@ -91,15 +91,14 @@ func TestCheckSaysWhyThePackageIsNotTaken(t *testing.T) {
 		for _, filled := range []bool{false, true} {
 			name := c.name + "/a fetched copy"
 			if filled {
-				name = c.name + "/a filled copy"
+				name = c.name + "/a fetched copy and a filled one"
 			}
 			t.Run(name, func(t *testing.T) {
 				t.Parallel()
 				e := packageProjectOf(t)
+				e.fetchCopy(t)
 				if filled {
 					e.fillCopy(t)
-				} else {
-					e.fetchCopy(t)
 				}
 				if c.gone != "" {
 					delete(e.book, c.gone)
@@ -167,8 +166,9 @@ func (e *packageProject) bump(t *testing.T) map[string]string {
 }
 
 // TestABumpedPinWithABadPackageSaysWhy: with the pin past the lock, no copy of
-// the lock's release in the cache and a changed package, check is not ready and
-// says why the package was not taken.
+// the lock's release in the cache and a changed package, query and check are not
+// ready. query, which looked at the package, says why it was not taken. Neither
+// says to fetch, which brings the pin's release and not the lock's.
 //
 // Risk: a changed package is never named, since the pin was bumped as well.
 func TestABumpedPinWithABadPackageSaysWhy(t *testing.T) {
@@ -176,18 +176,21 @@ func TestABumpedPinWithABadPackageSaysWhy(t *testing.T) {
 	e := packageProjectOf(t)
 	e.bump(t)
 	e.install(map[string]string{"zorbquux.js": "1\n"})
-	_, err := e.checked(t, packageTree{})
-	if !errors.Is(err, coreapi.ErrNotReady) || e.filled(t) != "" {
-		t.Fatalf("err = %v with the filled copy %q, want not ready and none", err, e.filled(t))
-	}
-	said := err.Error()
-	for _, want := range []string{"release 1.0.0 of example, which the lock names, is not in the releases cache", "its files are not those of the release"} {
-		if !strings.Contains(said, want) {
-			t.Errorf("said %q, want %q", said, want)
+	for _, command := range []string{"query", "check"} {
+		err := e.run(t, command).err
+		if !errors.Is(err, coreapi.ErrNotReady) || e.filled(t) != "" {
+			t.Fatalf("%s: err = %v with the filled copy %q, want not ready and none", command, err, e.filled(t))
 		}
-	}
-	if strings.Contains(said, "zorbquux") {
-		t.Errorf("said %q, want no file of the package", said)
+		said := err.Error()
+		if want := "release 1.0.0 of example, which the lock names, is not in the releases cache"; !strings.Contains(said, want) {
+			t.Errorf("%s said %q, want %q", command, said, want)
+		}
+		if why := "its files are not those of the release"; strings.Contains(said, why) != looksFurther(command) {
+			t.Errorf("%s said %q, want %q of query alone", command, said, why)
+		}
+		if strings.Contains(said, "zorbquux") || strings.Contains(said, project.FetchLine) {
+			t.Errorf("%s said %q, want no file of the package and no fetch", command, said)
+		}
 	}
 }
 
@@ -332,9 +335,10 @@ func TestNoRecordOfTheProjectLetsAChangedPackagePass(t *testing.T) {
 }
 
 // TestNoCacheAndABadPackageIsNotReadyWithTheReason: with no copy in the cache
-// and a package that is not the release, each reading command is not ready and
-// says why the package was not taken, in fixed words. explain of a rule's id
-// fetches the release then, and takes nothing from the package.
+// and a package that is not the release, each reading command is not ready.
+// query, which looked at the package, says why it was not taken, in fixed words;
+// status and check open none and say to fetch. explain of a rule's id fetches the
+// release then, and takes nothing from the package.
 //
 // Risk: a person is told to fetch, and never that the package was changed.
 func TestNoCacheAndABadPackageIsNotReadyWithTheReason(t *testing.T) {
@@ -354,8 +358,9 @@ func TestNoCacheAndABadPackageIsNotReadyWithTheReason(t *testing.T) {
 			if !errors.Is(got.err, coreapi.ErrNotReady) || e.filled(t) != "" {
 				t.Fatalf("err = %v with the filled copy %q, want not ready and none", got.err, e.filled(t))
 			}
-			if said := got.err.Error(); !strings.Contains(said, "its files are not those of the release") || strings.Contains(said, "zorbquux") {
-				t.Errorf("said %q, want the reason and no file of the package", said)
+			said := got.err.Error()
+			if strings.Contains(said, "its files are not those of the release") != looksFurther(command) || strings.Contains(said, "zorbquux") || !strings.Contains(said, project.FetchLine) {
+				t.Errorf("said %q, want the fetch, the reason of query alone and no file of the package", said)
 			}
 		})
 	}

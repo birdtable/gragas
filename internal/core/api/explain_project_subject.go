@@ -31,6 +31,7 @@ import (
 // names list lets be shown; a list that cannot be read is the error before
 // anything asked is judged.
 func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, asked []string, ask ProjectAsk) (model.ProjectExplained, error) {
+	ask.further = true
 	names, err := projectNames(ctx, p.Owned, ask.NamesFile)
 	if err != nil {
 		return model.ProjectExplained{}, err
@@ -57,6 +58,9 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 		return model.ProjectExplained{}, err
 	}
 	out.Subject, out.Rule, out.NoProject = subject, rule, r.noProject
+	if r.l.Unasked {
+		out.SourceUnasked = sourceUnasked
+	}
 	if subject == model.SubjectPath {
 		out.Rules = pathRules(rows)
 	}

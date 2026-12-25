@@ -85,11 +85,11 @@ func TestAReleaseIsLookedForInOneOrder(t *testing.T) {
 	sum := porttest.TreeSum(files)
 	w, root := lookingWorld(t, packagedAt(packagePlace, files))
 	p := w.Ports()
-	bare := readersOf(p, nil).For(lookedFor(root, sum, ""))
+	bare := furtherReaders(p, nil).For(lookedFor(root, sum, ""))
 	_, err := bare.Held(t.Context(), lookingFrom, "1.0.0")
 	notTaken(t, w, sum, err)
 
-	filled, err := readersOf(p, nil).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
+	filled, err := furtherReaders(p, nil).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
 	if err != nil || !filled.Filled || textIn(t, w, filled) != "one\n" {
 		t.Fatalf("Held with the package = %+v, %v; want a copy filled from it", filled, err)
 	}
@@ -101,7 +101,7 @@ func TestAReleaseIsLookedForInOneOrder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := readersOf(p, nil).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
+	got, err := furtherReaders(p, nil).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
 	if err != nil || got.Filled || got.Root != fetched.Root {
 		t.Errorf("Held = %+v, %v; want the fetched copy at %s", got, err, fetched.Root)
 	}
@@ -122,7 +122,7 @@ func TestAFetchedCopyIsAnsweredWhateverThePinSays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := readersOf(p, nil).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
+	got, err := furtherReaders(p, nil).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
 	if err != nil || got.Filled || got.Root != fetched.Root {
 		t.Errorf("Held = %+v, %v; want the fetched copy at %s", got, err, fetched.Root)
 	}
@@ -146,7 +146,7 @@ func TestEachRulebookIsReadFromItsOwnPackage(t *testing.T) {
 	w.SeedRelease(otherFrom, "v2.0.0", two)
 	first := lookedFor(root, porttest.TreeSum(one), packagePlace)
 	second := model.ProjectRelease{Root: root, Rulebook: "other", Source: otherFrom, Version: "2.0.0", Fingerprint: porttest.TreeSum(two), Package: otherPackage}
-	rd := readersOf(w.Ports(), nil)
+	rd := furtherReaders(w.Ports(), nil)
 	if _, err := rd.For(first).Held(t.Context(), otherFrom, "2.0.0"); !errors.Is(err, port.ErrNotFetched) {
 		t.Errorf("the first one's medium answers the second release: %v; want port.ErrNotFetched", err)
 	}
@@ -206,7 +206,7 @@ func TestAPlaceTheProjectChoseIsHeldToThePin(t *testing.T) {
 			for at, target := range c.links {
 				w.Link(root, at, target)
 			}
-			_, err := readersOf(w.Ports(), nil).For(lookedFor(root, sum, c.at)).Held(t.Context(), lookingFrom, "1.0.0")
+			_, err := furtherReaders(w.Ports(), nil).For(lookedFor(root, sum, c.at)).Held(t.Context(), lookingFrom, "1.0.0")
 			notTaken(t, w, sum, err)
 			left, ok := errors.AsType[*packageLeft](err)
 			if !ok || !strings.Contains(left.why.Error(), c.says) {
@@ -240,7 +240,7 @@ func TestAFilesNameInAPackageIsNotSaid(t *testing.T) {
 				w.Link(root, packagePlace+"/"+marked, "docs/a.md")
 			}
 			say := func(word string) string { return strings.ReplaceAll(word, marked, "(hidden)") }
-			_, err := readersOf(w.Ports(), say).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
+			_, err := furtherReaders(w.Ports(), say).For(lookedFor(root, sum, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
 			notTaken(t, w, sum, err)
 			if strings.Contains(err.Error(), marked) {
 				t.Errorf("Held says %q; want no name of a file", err)
@@ -262,7 +262,7 @@ func TestAPinWithNoHashTakesNoPackage(t *testing.T) {
 			p := w.Ports()
 			tree := &rootsOpened{Tree: p.Tree}
 			p.Tree = tree
-			_, err := readersOf(p, nil).For(lookedFor(root, hash, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
+			_, err := furtherReaders(p, nil).For(lookedFor(root, hash, packagePlace)).Held(t.Context(), lookingFrom, "1.0.0")
 			notTaken(t, w, hash, err)
 			if len(tree.opened) > 0 {
 				t.Errorf("opened %v; want no folder opened", tree.opened)

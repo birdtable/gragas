@@ -11,8 +11,8 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// looking is the medium one release of a project is read through. Its Held is
-// the one order a project's release is looked for in: the copy fetched from the
+// looking is the medium one release of a project is shown through. Its Held is
+// the one order the release is then looked for in: the copy fetched from the
 // source, the copy filled before, and the project's own installed package,
 // which fills one. A copy that is found is answered as it is found, and the
 // reader that asked holds it to its fingerprint: one that is refused is never
@@ -28,10 +28,20 @@ type looking struct {
 	say func(word string) string
 }
 
-// readersOf is what a project's release is read through, over p. say hides
-// what the request's names list holds before a message cuts it. Where a caller
-// has none, no message says the source or the version.
-func readersOf(p port.Ports, say func(word string) string) port.Readers {
+// readersOf is what a project's release is read through, over p: the copy
+// fetched from its source and no other. Only that copy says that the source has
+// the release. What is filled from an installed package has the fingerprint the
+// pin and the lock give, and a pull request can write both, so nothing is
+// judged, run or written by it.
+func readersOf(p port.Ports) port.Readers {
+	return port.Readers{Medium: p.Medium, Remote: p.Remote}
+}
+
+// furtherReaders is readersOf for a command that only shows what a release says
+// (ProjectAsk.further): where there is no fetched copy it looks on, as looking
+// says. say hides what the request's names list holds before a message cuts it.
+// Where a caller has none, no message says the source or the version.
+func furtherReaders(p port.Ports, say func(word string) string) port.Readers {
 	if say == nil {
 		say = func(string) string { return "(not shown)" }
 	}
@@ -102,3 +112,7 @@ func (e *packageLeft) Unwrap() error { return e.err }
 // PackageLeft is why the package was not taken, as project.PackageLeft hands it
 // to a command that is not ready.
 func (e *packageLeft) PackageLeft() string { return packageReason(e.at, e.why) }
+
+// sourceUnasked is what explain and query say of a release they read from the
+// installed package.
+const sourceUnasked = "the source: not asked whether it has this release, which was read from the installed package; " + project.FetchLine + " asks it"

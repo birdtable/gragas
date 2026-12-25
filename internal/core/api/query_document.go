@@ -70,6 +70,9 @@ func QueryDocument(a model.QueryAnswer) model.QueryDoc {
 	if a.NoHistory {
 		doc.NotChecked = append(doc.NotChecked, notCheckedNoHistory)
 	}
+	if a.SourceUnasked {
+		doc.NotChecked = append(doc.NotChecked, sourceUnasked)
+	}
 	if a.Refused != "" {
 		doc.Word, doc.Error = string(model.Refused), &model.Error{Kind: string(model.Refused), Msg: a.Refused, Hint: QueryHelp}
 	}

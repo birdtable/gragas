@@ -1002,3 +1002,5 @@ changes:
     reason: "a release may be filled from the package a project installed: Medium gains Filled and Fill, copies named by their hash alone, Placed says that a copy was filled and not fetched, Readers.For answers the medium for one ProjectRelease, and model gains ProjectRelease, a release a project is held to with the fingerprint and the package's place it recorded. All internal."
   - step: "d9043cb1d4ea09f2a65ae471fff3b3ad3249e0b8c0fdfed6ed5bc48c4a8feb75"
     reason: "check says why an installed package is not taken: model gains GatePackageNotTaken, a package that is not the release the lock records, and GatePackageNotThere, a place the lock names where nothing is, and port gains ErrOtherFiles, what Medium.Fill answers for files of another fingerprint. All internal."
+  - step: "d514d25aba0fdb09fd8d2ce78f3e923f3531098c590800b58b82929a9153632d"
+    reason: "explain and query say when they read a release from the installed package and did not ask its source: QueryAnswer gains SourceUnasked, true for such an answer, and ProjectExplained gains SourceUnasked, the line said of it, which its JSON leaves out"

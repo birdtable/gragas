@@ -62,7 +62,7 @@ func (m packageMedium) Release(ctx context.Context, from, version string) (model
 // packageReaders reads a project's release in w with files as its package.
 func packageReaders(w *porttest.World, files map[string]string) (port.Readers, *packageAsks) {
 	p, asks := w.Ports(), &packageAsks{}
-	return port.Readers{Medium: p.Medium, Remote: p.Remote, For: func(at model.ProjectRelease) port.Medium {
+	return port.Readers{Medium: packageMedium{Medium: p.Medium, asks: asks}, Remote: p.Remote, For: func(at model.ProjectRelease) port.Medium {
 		asks.entries = append(asks.entries, at)
 		return packageMedium{Medium: p.Medium, at: at, files: files, asks: asks}
 	}}, asks
@@ -128,64 +128,51 @@ func TestTheRulebooksOfAProjectAreWhatItRecorded(t *testing.T) {
 	}
 }
 
-// TestTheInstalledPackageIsReadInPlaceOfAFetch: with the place in the lock and
-// nothing fetched, a load, a dry run and a fetch each read the copy the package
-// filled, held to the pin's fingerprint, and none fetches the release.
+// TestALoadReadsThePackageAndAFetchDoesNot: with the place in the lock and
+// nothing fetched, a load by readers that look further reads the copy the
+// package filled, held to the pin's fingerprint, and fetches nothing. A dry run
+// by the same readers then says that the release is missing, and a fetch asks
+// the source for it, once; neither looks at the package or its copy.
 //
-// Risk: one reader still needs the source, or reads the package past the pin.
-func TestTheInstalledPackageIsReadInPlaceOfAFetch(t *testing.T) {
+// Risk: a package no source has is held for the fetched release. Planted: Fetch
+// reading through rd.For holds the package's copy.
+func TestALoadReadsThePackageAndAFetchDoesNot(t *testing.T) {
 	t.Parallel()
 	sum := releaseSum(t)
-	for name, run := range map[string]func(*testing.T, *porttest.World, port.Readers) error{
-		"load": func(t *testing.T, w *porttest.World, rd port.Readers) error {
-			t.Helper()
-			got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, rd, repoDir, pinName)
-			if err == nil && !strings.HasSuffix(string(got.Rulebook), strings.TrimPrefix(sum, "t2:")) {
-				t.Errorf("Load reads %s; want the filled copy, named by its hash", got.Rulebook)
-			}
-			return err
-		},
-		"a dry run": func(t *testing.T, w *porttest.World, rd port.Readers) error {
-			t.Helper()
-			got, err := project.FetchPlan(t.Context(), w.Ports().Tree, w.Ports().FileNames, rd, repoDir, pinName)
-			if err == nil && (got.State != model.FetchHeld || got.Sum != sum) {
-				t.Errorf("FetchPlan = %+v; want the release held", got)
-			}
-			return err
-		},
-		"a fetch": func(t *testing.T, w *porttest.World, rd port.Readers) error {
-			t.Helper()
-			got, err := fetchFrom(t, w, rd)
-			if err == nil && (got.State != model.FetchHeld || got.Sum != sum || got.Again) {
-				t.Errorf("Fetch = %+v; want the release held and nothing placed again", got)
-			}
-			return err
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			w := packageWorld(t, pinOfRelease(sum), lockNaming(t, sum))
-			rd, asks := packageReaders(w, releaseFiles())
-			if err := run(t, w, rd); err != nil {
-				t.Fatal(err)
-			}
-			want := model.ProjectRelease{Root: repoDir, Rulebook: "rulebook", Source: releaseFrom, Version: "1.0.0", Fingerprint: sum, Package: packageAt}
-			if len(asks.entries) == 0 || slices.ContainsFunc(asks.entries, func(at model.ProjectRelease) bool { return at != want }) {
-				t.Errorf("the release was looked for as %+v; want %+v", asks.entries, want)
-			}
-			if asks.released != 0 {
-				t.Errorf("the release was fetched %d times; want none", asks.released)
-			}
-		})
+	w := packageWorld(t, pinOfRelease(sum), lockNaming(t, sum))
+	rd, asks := packageReaders(w, releaseFiles())
+	tree, names := w.Ports().Tree, w.Ports().FileNames
+	loaded, err := project.Load(t.Context(), tree, names, rd, repoDir, pinName)
+	if err != nil || !loaded.Unasked || !strings.HasSuffix(string(loaded.Rulebook), strings.TrimPrefix(sum, "t2:")) {
+		t.Fatalf("Load reads %s, unasked %t, %v; want the filled copy, named by its hash", loaded.Rulebook, loaded.Unasked, err)
+	}
+	want := model.ProjectRelease{Root: repoDir, Rulebook: "rulebook", Source: releaseFrom, Version: "1.0.0", Fingerprint: sum, Package: packageAt}
+	if len(asks.entries) == 0 || slices.ContainsFunc(asks.entries, func(at model.ProjectRelease) bool { return at != want }) || asks.released != 0 {
+		t.Errorf("Load looked for %+v and fetched %d times; want %+v and none", asks.entries, asks.released, want)
+	}
+	asks.entries = nil
+	if got, err := project.FetchPlan(t.Context(), tree, names, rd, repoDir, pinName); err != nil || got.State != model.FetchMissing || asks.released != 0 {
+		t.Errorf("FetchPlan = %+v, %v after %d fetches; want the release missing and none", got, err, asks.released)
+	}
+	if got, err := fetchFrom(t, w, rd); err != nil || got.State != model.FetchPlaced || got.Sum != sum || asks.released != 1 {
+		t.Errorf("Fetch = %+v, %v after %d fetches; want the release placed from its source, once", got, err, asks.released)
+	}
+	if len(asks.entries) != 0 {
+		t.Errorf("a fetch looked for the package of %+v", asks.entries)
+	}
+	if got, err := project.Load(t.Context(), tree, names, rd, repoDir, pinName); err != nil || got.Unasked || got.Rulebook == loaded.Rulebook {
+		t.Errorf("Load after Fetch reads %s, unasked %t, %v; want the fetched copy", got.Rulebook, got.Unasked, err)
 	}
 }
 
-// TestFetchMendsAChangedCopyFromThePackage: a fetched copy that was changed is
-// refused by a load, though the package is good; a fetch removes it, takes the
-// package's copy and says that it placed the release again, without a fetch.
+// TestFetchMendsAChangedCopyFromTheSource: a fetched copy that was changed is
+// refused by a load, though the package is good; a fetch removes it, asks the
+// source for the release and says that it placed it again. The package is not
+// looked at, by readers that would.
 //
-// Risk: the change to the cache is passed over and never said.
-func TestFetchMendsAChangedCopyFromThePackage(t *testing.T) {
+// Risk: the change to the cache is passed over and never said, or a package's
+// copy is placed as the fetched one.
+func TestFetchMendsAChangedCopyFromTheSource(t *testing.T) {
 	t.Parallel()
 	sum := releaseSum(t)
 	w := packageWorld(t, pinOfRelease(sum), lockNaming(t, sum))
@@ -202,8 +189,11 @@ func TestFetchMendsAChangedCopyFromThePackage(t *testing.T) {
 	if err != nil || got.State != model.FetchPlaced || !got.Again || got.Sum != sum {
 		t.Errorf("Fetch = %+v, %v; want the release placed again with the sum %s", got, err, sum)
 	}
-	if asks.released != 0 {
-		t.Errorf("the release was fetched %d times; want the package's copy taken", asks.released)
+	if asks.released != 1 {
+		t.Errorf("the release was fetched %d times; want once", asks.released)
+	}
+	if _, err := w.Ports().Medium.Filled(t.Context(), sum); !errors.Is(err, port.ErrNotFetched) {
+		t.Errorf("Filled = %v; want nothing filled by a fetch", err)
 	}
 	if _, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, rd, repoDir, pinName); err != nil {
 		t.Errorf("Load after Fetch = %v", err)

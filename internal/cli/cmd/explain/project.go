@@ -106,6 +106,9 @@ func projectLead(e model.ProjectExplained) []model.Block {
 	if e.NoProject != "" {
 		out = append(out, model.Note{Text: e.NoProject})
 	}
+	if e.SourceUnasked != "" {
+		out = append(out, model.Note{Text: e.SourceUnasked})
+	}
 	out = append(out, pathBlocks(e)...)
 	if len(e.Observations) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "observed", Priority: 9}, {Title: "layer", Priority: 6}, {Title: "decision", Priority: 5}, {Title: "switch", Priority: 7}}}

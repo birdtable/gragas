@@ -28,8 +28,7 @@ type PinnedSource struct {
 	// Readers makes the readers of the releases cache, asked once, and only
 	// when a bundle of a pinned release is read.
 	Readers func() (port.Readers, error)
-	// Cache is the releases cache folder. Nothing is fetched into it from a
-	// source; a read can fill it from the project's installed package.
+	// Cache is the releases cache folder. Nothing is fetched into it.
 	Cache string
 	// PinFile is the pin, and Lock the lock beside it, each relative to the
 	// folder that holds .gragas/.
@@ -43,10 +42,10 @@ type PinnedSource struct {
 // PinnedBundles is port.Bundles for a project as for a rulebook. The plugins of
 // a project that pins a release are the rows of its lock, and each bundle is
 // read from the releases cache's copy of that release, once the copy is held to
-// the lock: never from the project's folder, whatever lies there. Where the
-// cache has no copy, one is filled from the installed package the lock names,
-// held to the lock first, and read there. The project is the one a command run
-// in the folder finds: the nearest pin at or above it.
+// the lock: never from the project's folder, whatever lies there. Only
+// the copy fetched from the release's source is read, so no plugin of an
+// installed package runs by the package's word. The project is the one a command
+// run in the folder finds: the nearest pin at or above it.
 //
 // A folder that holds a rulebook, or has no pin at or above it, is read by Own,
 // and a project that pins a folder by Own at that folder. A folder that holds a
