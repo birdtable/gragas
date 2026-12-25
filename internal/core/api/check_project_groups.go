@@ -123,7 +123,7 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 	sideBySide(len(in.Sources), func(i int) {
 		turn.Lock()
 		defer turn.Unlock()
-		of[i] = readSource(ctx, tree, l, in, in.Sources[i], units, sc)
+		of[i] = readSource(ctx, configsOf{tree, l, in, units, sc}, in.Sources[i])
 	})
 	for i, src := range in.Sources {
 		rows = append(rows, of[i].rows...)
@@ -159,15 +159,24 @@ type sourceRead struct {
 	got    []audit.Result
 }
 
+// configsOf is what every source's configs are judged by.
+type configsOf struct {
+	tree  port.Tree
+	l     project.Loaded
+	in    audit.Input
+	units []unit
+	sc    scoped
+}
+
 // readSource judges one source's configs, each group of them in turn.
-func readSource(ctx context.Context, tree port.Tree, l project.Loaded, in audit.Input, src audit.Source, units []unit, sc scoped) sourceRead {
-	read, one := sc.read.forSource(src, tree, in)
-	groups, rows := configGroups(read, l, src, units, sc)
-	sc.read.configs(src, groups)
+func readSource(ctx context.Context, of configsOf, src audit.Source) sourceRead {
+	read, one := of.sc.read.forSource(src, of.tree, of.in)
+	groups, rows := configGroups(read, of.l, src, of.units, of.sc)
+	of.sc.read.configs(src, groups)
 	out := sourceRead{rows: rows, groups: groups}
 	for _, g := range groups {
-		if _, ok := sc.by.manifests[src.Tool]; ok {
-			out.got = append(out.got, sc.by.group(ctx, read, l, src, g))
+		if _, ok := of.sc.by.manifests[src.Tool]; ok {
+			out.got = append(out.got, of.sc.by.group(ctx, read, of.l, src, g))
 		} else {
 			out.got = append(out.got, checkGroup(ctx, one, src, g))
 		}

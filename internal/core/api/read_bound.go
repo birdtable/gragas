@@ -72,6 +72,14 @@ func (p boundedPlugin) Merge(ctx context.Context, in plugin.MergeRequest) (plugi
 	return inSlot(ctx, p.calls, in, p.Plugin.Merge)
 }
 
+// callSlots is the command's bound of plugin calls, nil for a nil Reads.
+func (r *Reads) callSlots() slots {
+	if r == nil {
+		return nil
+	}
+	return r.calls
+}
+
 // steps is s with every start of a program holding one of the command's slots.
 // A nil Reads, or a nil s, leaves s as it is.
 func (r *Reads) steps(s port.Steps) port.Steps {

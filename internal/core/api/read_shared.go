@@ -2,10 +2,12 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -19,16 +21,34 @@ type sharedRead struct {
 	fj    port.FileJournal
 	clock port.Clock
 	ask   model.ChangeAsk
+	mu    sync.Mutex
 	// tools names the tools read, for the run's record.
-	tools string
-
-	mu     sync.Mutex
+	tools  string
 	run    *readRun
 	failed error
 }
 
 func newSharedRead(fj port.FileJournal, clock port.Clock, ask model.ChangeAsk, tools []string) *sharedRead {
 	return &sharedRead{fj: fj, clock: clock, ask: ask, tools: strings.Join(tools, " ")}
+}
+
+// sharingReads is a whose reads go side by side and share one run, which
+// checkConfigs ends. Its tools are named once they are all known (name), since
+// the plugins that are to read them are opened through the same value.
+func (a AuditPlugins) sharingReads(ctx context.Context) AuditPlugins {
+	a.shared = newSharedRead(a.Reads.journal(ctx, a.FileJournal), a.Clock, a.readAsk(), nil)
+	return a
+}
+
+// name sets the tools of the run's record. It is called before any read.
+func (s *sharedRead) name(sources []audit.Source) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	names := make([]string, 0, len(sources))
+	for _, src := range sources {
+		names = append(names, src.Tool)
+	}
+	s.tools = strings.Join(names, " ")
 }
 
 // begin answers the run, begun where it is not yet. A journal that refuses it
@@ -38,6 +58,10 @@ func (s *sharedRead) begin(ctx context.Context) (*readRun, error) {
 	defer s.mu.Unlock()
 	if s.run != nil {
 		return s.run, nil
+	}
+	// a run that names no tool reads as no read, and is not rolled back by itself
+	if s.tools == "" {
+		return nil, errors.New("a read of no named tool cannot be recorded")
 	}
 	run, err := beginReadRun(ctx, s.fj, s.clock, s.ask, s.tools)
 	if err != nil {
