@@ -105,15 +105,7 @@ func onceAnswer[A any, P wireAnswer[A]](ctx context.Context, p oncePlugin, op st
 		return none, err
 	}
 	if a.body != nil {
-		var got A
-		v, err := canon.Decode(a.body)
-		if err == nil {
-			err = P(&got).FromCanon(v)
-		}
-		if err != nil {
-			return none, fmt.Errorf("a plugin's kept answer: %w", err)
-		}
-		return got, nil
+		return keptOf[A, P](a.body)
 	}
 	got, err := call()
 	if err != nil {
@@ -122,6 +114,19 @@ func onceAnswer[A any, P wireAnswer[A]](ctx context.Context, p oncePlugin, op st
 	body, err := canon.Encode(P(&got).ToCanon(), canon.Canonical)
 	if err == nil && (made == nil || !bytes.Contains(body, made)) {
 		a.body = body
+	}
+	return got, nil
+}
+
+// keptOf is the answer a kept body holds.
+func keptOf[A any, P wireAnswer[A]](body []byte) (A, error) {
+	var got, none A
+	v, err := canon.Decode(body)
+	if err == nil {
+		err = P(&got).FromCanon(v)
+	}
+	if err != nil {
+		return none, fmt.Errorf("a plugin's kept answer: %w", err)
 	}
 	return got, nil
 }
