@@ -14,15 +14,8 @@ import (
 // with: the keys after it, and with none every rule.
 const standinSilencer = "standin-disable"
 
-// standinReport counts the findings of a report, lines of
-// "path:line:key:message", by rule and file. A key no entry of any package has
-// is unknown.
-func standinReport(in plugin.ReportRequest) (plugin.ReportResponse, error) {
-	var none plugin.ReportResponse
-	text, ok := textOf(&in.Report.Data)
-	if !ok {
-		return none, standinError(plugin.CodeUnreadable, "/report/data", "the report is not text")
-	}
+// standinRulesByKey is the rules of the entries of in's packages, by key.
+func standinRulesByKey(in plugin.ReportRequest) map[string][]string {
 	rules := map[string][]string{}
 	for _, p := range in.Packages {
 		for _, e := range p.Entries {
@@ -33,6 +26,19 @@ func standinReport(in plugin.ReportRequest) (plugin.ReportResponse, error) {
 			}
 		}
 	}
+	return rules
+}
+
+// standinReport counts the findings of a report, lines of
+// "path:line:key:message", by rule and file. A key no entry of any package has
+// is unknown.
+func standinReport(in plugin.ReportRequest) (plugin.ReportResponse, error) {
+	var none plugin.ReportResponse
+	text, ok := textOf(&in.Report.Data)
+	if !ok {
+		return none, standinError(plugin.CodeUnreadable, "/report/data", "the report is not text")
+	}
+	rules := standinRulesByKey(in)
 	type at struct{ rule, path string }
 	counted := map[at]int{}
 	unknown := map[string]bool{}

@@ -69,6 +69,22 @@ func leftOut(e plugin.BuildEntry, folder string, out []plugin.RuleLeftOut) bool 
 	return len(e.Rules) > 0
 }
 
+// besideOf is the lines of every file of own that build puts after the
+// entries, or the failure for one it cannot read.
+func besideOf(own []plugin.File) (string, []byte) {
+	var b strings.Builder
+	for i, f := range own {
+		if path.Base(f.Path) != besideFile {
+			continue
+		}
+		if _, why := linesOf(f); why != "" {
+			return "", failure(plugin.CodeRefused, "/own/"+strconv.Itoa(i), "%s", why)
+		}
+		b.WriteString(strings.TrimSuffix(*f.Data.Text, "\n") + "\n")
+	}
+	return b.String(), nil
+}
+
 // build writes the entries of each package as its standin.conf. It writes no
 // options, levels, changed or shown values, and names each as not done.
 func build(body []byte) []byte {
@@ -80,15 +96,9 @@ func build(body []byte) []byte {
 	notDone := func(rule, what string, folders []string) {
 		out.NotDone = append(out.NotDone, plugin.NotDone{Rule: rule, What: what, Folders: append([]string{}, folders...), Why: "the standin writes none"})
 	}
-	var beside strings.Builder
-	for i, f := range in.Own {
-		if path.Base(f.Path) != besideFile {
-			continue
-		}
-		if _, why := linesOf(f); why != "" {
-			return failure(plugin.CodeRefused, "/own/"+strconv.Itoa(i), "%s", why)
-		}
-		beside.WriteString(strings.TrimSuffix(*f.Data.Text, "\n") + "\n")
+	beside, refused := besideOf(in.Own)
+	if refused != nil {
+		return refused
 	}
 	for _, p := range in.Packages {
 		entries := slices.Clone(p.Entries)
@@ -108,7 +118,7 @@ func build(body []byte) []byte {
 			}
 			sb.WriteString(lineOf(e.Key, stateOf(e.Off, e.Severity)) + "\n")
 		}
-		sb.WriteString(beside.String())
+		sb.WriteString(beside)
 		out.Files = append(out.Files, plugin.BuiltFile{Path: builtPath(p.Folder), Text: sb.String(), Role: plugin.RoleBuilt, Folder: p.Folder})
 	}
 	for _, l := range in.Level {

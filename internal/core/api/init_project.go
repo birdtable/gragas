@@ -142,15 +142,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		code = f.code
 		var pl model.Plan
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
-		units := func(pin model.Pin) ([]unit, error) {
-			at := project.Loaded{Root: root, Pin: pin, PinPath: projectPinPath}
-			repo, err := p.Tree.FS(root)
-			if err != nil {
-				return nil, err
-			}
-			out, _, _, err := projectUnits(ctx, p, repo, at, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory}, project.ImplicationsOf(got.book.Vocabulary))
-			return out, err
-		}
+		units := initUnits(ctx, p, root, f, got.book)
 		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings}, f, got, inputs, units)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
@@ -168,6 +160,20 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	})
 	ch.unanswered = func() (string, wayOn) { return firstOpen(code, l.Applies, brings) }
 	return ch, nil
+}
+
+// initUnits reads the packages of the project at root as they stand under the
+// pin it is given, for the form f and the release's book.
+func initUnits(ctx context.Context, p port.Ports, root model.Root, f ProjectInit, book model.Book) func(model.Pin) ([]unit, error) {
+	return func(pin model.Pin) ([]unit, error) {
+		at := project.Loaded{Root: root, Pin: pin, PinPath: projectPinPath}
+		repo, err := p.Tree.FS(root)
+		if err != nil {
+			return nil, err
+		}
+		out, _, _, err := projectUnits(ctx, p, repo, at, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory}, project.ImplicationsOf(book.Vocabulary))
+		return out, err
+	}
 }
 
 func lockPath() string { return projectLockPath }

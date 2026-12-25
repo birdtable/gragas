@@ -66,6 +66,22 @@ func standinLeftOut(e plugin.BuildEntry, folder string, out []plugin.RuleLeftOut
 // standin's config cannot take in: build puts its lines after the entries.
 const standinBeside = "project.conf"
 
+// standinBesideOf is the lines of every file of own that build puts after the
+// entries, or the error for one it cannot read.
+func standinBesideOf(own []plugin.File) (string, error) {
+	var b strings.Builder
+	for i, f := range own {
+		if path.Base(f.Path) != standinBeside {
+			continue
+		}
+		if _, why := standinLines(f); why != "" {
+			return "", standinError(plugin.CodeRefused, "/own/"+strconv.Itoa(i), "%s", why)
+		}
+		b.WriteString(strings.TrimSuffix(*f.Data.Text, "\n") + "\n")
+	}
+	return b.String(), nil
+}
+
 // standinBuild writes the entries of each package as its standin.conf. It
 // writes no options, levels, changed or shown values, and names each as not
 // done.
@@ -74,15 +90,9 @@ func standinBuild(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 	notDone := func(rule, what string, folders []string) {
 		out.NotDone = append(out.NotDone, plugin.NotDone{Rule: rule, What: what, Folders: append([]string{}, folders...), Why: "the standin writes none"})
 	}
-	var beside strings.Builder
-	for i, f := range in.Own {
-		if path.Base(f.Path) != standinBeside {
-			continue
-		}
-		if _, why := standinLines(f); why != "" {
-			return out, standinError(plugin.CodeRefused, "/own/"+strconv.Itoa(i), "%s", why)
-		}
-		beside.WriteString(strings.TrimSuffix(*f.Data.Text, "\n") + "\n")
+	beside, err := standinBesideOf(in.Own)
+	if err != nil {
+		return out, err
 	}
 	for _, p := range in.Packages {
 		entries := slices.Clone(p.Entries)
@@ -102,7 +112,7 @@ func standinBuild(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 			}
 			sb.WriteString(standinLine(e.Key, standinState(e.Off, e.Severity)) + "\n")
 		}
-		sb.WriteString(beside.String())
+		sb.WriteString(beside)
 		out.Files = append(out.Files, plugin.BuiltFile{Path: standinBuiltPath(p.Folder), Text: sb.String(), Role: plugin.RoleBuilt, Folder: p.Folder})
 	}
 	for _, l := range in.Level {

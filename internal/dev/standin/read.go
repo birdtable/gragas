@@ -18,15 +18,10 @@ import (
 // keys after it, and with none every rule.
 const silencer = "standin-disable"
 
-// report counts the findings of a report, lines of "path:line:key:message", by
-// rule and file. A key no entry of any package has is unknown.
-func report(b obj) []byte {
-	body, isText := text(get[obj](b["report"])["data"])
-	if !isText {
-		return failure(plugin.CodeUnreadable, "/report/data", "%s", "the report is not text")
-	}
+// rulesByKey is the rules of the entries of packages, by key.
+func rulesByKey(packages list) map[string][]string {
 	rules := map[string][]string{}
-	for _, p := range get[list](b["packages"]) {
+	for _, p := range packages {
 		for _, e := range get[list](get[obj](p)["entries"]) {
 			o := get[obj](e)
 			key := get[string](o["key"])
@@ -37,6 +32,17 @@ func report(b obj) []byte {
 			}
 		}
 	}
+	return rules
+}
+
+// report counts the findings of a report, lines of "path:line:key:message", by
+// rule and file. A key no entry of any package has is unknown.
+func report(b obj) []byte {
+	body, isText := text(get[obj](b["report"])["data"])
+	if !isText {
+		return failure(plugin.CodeUnreadable, "/report/data", "%s", "the report is not text")
+	}
+	rules := rulesByKey(get[list](b["packages"]))
 	type at struct{ rule, path string }
 	counted := map[at]int{}
 	unknown := map[string]bool{}
