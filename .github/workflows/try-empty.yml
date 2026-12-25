@@ -3,7 +3,8 @@
 # and some bad states of a TypeScript, a Go and an ast-grep project. The script is the rulebook's, taken
 # by its full commit sha, and what each row asks is written there. long-runs.yml calls it every night;
 # by hand it takes any commit of gragas's public repository. No job holds a secret, and the token reads
-# the repository's contents alone. No tag is made at a commit whose try is not green.
+# the repository's contents alone. Whoever makes a tag reads this try at the commit first; release.yml
+# does not check it.
 name: try-empty
 
 run-name: try-empty of ${{ inputs.sha }}
@@ -34,7 +35,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: birdtable/rulebook
-          ref: a8df45067e11f80a5832a9efef4fb51b209dab6d
+          ref: 9c556d1be8c991656f17a006bec53ab45ae78cc5
           fetch-depth: 0
           persist-credentials: false
       - name: the try

@@ -345,8 +345,8 @@ release.yml's go-release publishes a release, after every proving job; a person'
 
 - `.github/workflows/try-empty.yml` tries one commit of gragas in empty projects, set up as a user sets
   one up, with the rulebook built from the commit of its repository the workflow names: every night on
-  main's head as a job of long-runs.yml, and by dispatch at any full sha. No job of release.yml runs it:
-  no tag is made at a commit whose try is not green.
+  main's head as a job of long-runs.yml, and by dispatch at any full sha. Whoever makes a tag reads this
+  try at the commit first; release.yml does not check it.
 - `.github/workflows/release.yml` proves a pushed `v*` tag and publishes it, with a
   token that reads, writes contents only in go-release's publish job, and holds no secret,
   and runs no test again. Its one job calls birdtable/ci's go-release workflow at main (its page is docs/go-release.md in birdtable/ci). Its guard holds the tag (`vX.Y.Z` or
