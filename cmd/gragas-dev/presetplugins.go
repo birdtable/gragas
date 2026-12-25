@@ -797,30 +797,18 @@ func goPinned(ctx context.Context, environ []string, dir, pin string, args ...st
 	return output(ctx, environ, dir, append(withoutVars(goEnv(), []string{"GOTOOLCHAIN"}), "GOTOOLCHAIN="+pin), "go", args...)
 }
 
-// pluginPreset is what a plugin's manifest says of one file it builds: the
-// tool, the file's name in the tool's folder of presets/, and whether the file
-// carries the mark.
+// pluginPreset is one file a plugin builds, as its manifest says it.
 type pluginPreset struct {
 	tool, path string
 	mark       bool
 }
 
-// markedPresets holds every preset a pinned plugin whose manifest says mark:
-// true makes to the mark: the file's first line carries model.PresetMark, the
-// text link.Mark answers. gragas preset --check holds a marked file byte for
-// byte, and reads a copy-once file whose mark is taken away as the project's,
-// whatever it holds; that is the engine's rule for a project, and gragas's own
-// gate refuses the opt-out here, naming each file. A file that is not there is preset --check's to
-// refuse, and it has, so this runs after it; it is refused here too.
-//
-// A pinned plugin whose tool rep does not list is skipped and answered by its
-// tool: no rule binds the tool, so the book makes no file of it and preset
-// --check compares none. The skip is decided by preset --check's own list
-// alone, and is for a plugin with no file: anything at an unlisted tool's
-// path is a preset nothing holds, and is red. For
-// each tool the list names, a file that is not there and a file without the
-// mark stay red. It answers how many marked presets it held, and the tools it
-// skipped.
+// markedPresets holds every preset a pinned plugin makes with mark: true to the
+// mark: preset --check reads a copy-once file whose mark is taken away as the
+// project's, and this repository refuses that opt-out, naming each file. A
+// tool preset --check does not list is skipped where nothing is at its path,
+// and red where something is. It answers how many marked presets it held, and
+// the tools it skipped.
 func markedPresets(root string, pins []pluginPin, rep *presetChecked) (int, []string, error) {
 	n := 0
 	var problems, skipped []string
@@ -835,45 +823,45 @@ func markedPresets(root string, pins []pluginPin, rep *presetChecked) (int, []st
 			return 0, nil, fmt.Errorf("%s: %w", manifest, err)
 		}
 		for _, pre := range pres {
-			rel := path.Join("presets", pre.tool, pre.path)
-			switch {
-			case slices.Contains(rep.HandWritten, pre.tool):
-				// The book binds the tool and a person writes its preset; said
-				// names it as hand-written, never as unbound.
-				continue
-			case !rep.lists(pre.tool, rel):
-				// The skip is for a plugin with no file (the ruling's words): a file
-				// at the path is one preset --check holds to nothing, so it is red.
-				there, err := presetThere(root, rel)
-				switch {
-				case err != nil:
-					return 0, nil, err
-				case there:
-					problems = append(problems, rel+" is there, and preset --check does not list "+pre.tool+" ("+p.ref()+" is pinned, and the book makes no preset of it), so nothing holds the file to what the plugin makes: take it away, or bind the tool in the rulebook")
-				default:
-					skipped = append(skipped, pre.tool)
-				}
-				continue
-			}
-			if !pre.mark {
-				continue
-			}
-			have, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+			held, skip, problem, err := heldPreset(root, p.ref(), pre, rep)
 			if err != nil {
-				return 0, nil, fmt.Errorf("%s could not be read to hold it to the mark: %w", rel, err)
+				return 0, nil, err
 			}
-			first, _, _ := strings.Cut(string(have), "\n")
-			if !strings.Contains(first, model.PresetMark) {
-				problems = append(problems, rel+" does not open with the mark, and "+p.ref()+"'s manifest asks for it (mark: true): this repository holds every preset a pinned plugin makes to what the plugin makes, so the mark is never taken away here; take the file away and run gragas preset --apply to write it again")
-				continue
-			}
-			n++
+			n, skipped, problems = n+held, append(skipped, skip...), append(problems, problem...)
 		}
 	}
 	if len(problems) > 0 {
 		return 0, nil, errors.New(strings.Join(problems, "\n"))
 	}
 	return n, skipped, nil
+}
+
+// heldPreset holds one file ref builds: held, skipped by its tool, or red.
+func heldPreset(root, ref string, pre pluginPreset, rep *presetChecked) (held int, skip, problem []string, err error) {
+	rel := path.Join("presets", pre.tool, pre.path)
+	switch {
+	case slices.Contains(rep.HandWritten, pre.tool):
+	case !rep.lists(pre.tool, rel):
+		// a file at an unlisted tool's path is one nothing holds, so it is red
+		switch there, err := presetThere(root, rel); {
+		case err != nil:
+			return 0, nil, nil, err
+		case there:
+			return 0, nil, []string{rel + " is there, and preset --check does not list " + pre.tool + " (" + ref + " is pinned, and the book makes no preset of it), so nothing holds the file to what the plugin makes: take it away, or bind the tool in the rulebook"}, nil
+		}
+		return 0, []string{pre.tool}, nil, nil
+	case pre.mark:
+		have, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
+		if err != nil {
+			return 0, nil, nil, fmt.Errorf("%s could not be read to hold it to the mark: %w", rel, err)
+		}
+		first, _, _ := strings.Cut(string(have), "\n")
+		if !strings.Contains(first, model.PresetMark) {
+			return 0, nil, []string{rel + " does not open with the mark, and " + ref + "'s manifest asks for it (mark: true): this repository holds every preset a pinned plugin makes to what the plugin makes, so the mark is never taken away here; take the file away and run gragas preset --apply to write it again"}, nil
+		}
+		return 1, nil, nil, nil
+	}
+	return 0, nil, nil, nil
 }
 
 // presetThere tells whether anything is at rel under root: a file, a folder
@@ -892,7 +880,7 @@ func presetThere(root, rel string) (bool, error) {
 }
 
 // readPluginPreset reads a plugin's plugin.json as the engine reads it: one
-// strict JSON document that is a manifest of contract 3. It answers the
+// strict JSON document that is a manifest of contract 4. It answers the
 // tool, each file's name and the mark, and none where the manifest builds no
 // file. A manifest the member cannot read holds nothing, so it is an error
 // and the member is red.
