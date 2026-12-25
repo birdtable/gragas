@@ -93,6 +93,12 @@ func (e *ParentError) Is(target error) bool { return target == ErrNotReady }
 
 func (e *ParentError) Unwrap() error { return e.Err }
 
+// tablesRefused is whether err is a rulebook's tables refused, by the store or
+// as making no book.
+func tablesRefused(err error) bool {
+	return errors.Is(err, port.ErrRulebookRefused) || errors.Is(err, format.ErrBadTables)
+}
+
 // RefusedRelease is whether err is a pinned release refused: one without the
 // pin's content hash, or whose files are not the ones its fingerprint
 // holds. Such a run ends refused, not not ready: fetching it again does not
@@ -197,6 +203,10 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 		return pinnedRelease{held: release.Fetched{Tag: got.Tag}}, pin.unread(err, rs.Again)
 	}
 	if err != nil {
+		// tables refused are the release's own fault, read well from the cache
+		if !tablesRefused(err) {
+			err = release.InCache(err)
+		}
 		return pinnedRelease{}, pin.unread(err, rs.Again)
 	}
 	releasedParent(content.book.Identity.Extends)

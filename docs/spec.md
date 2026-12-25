@@ -643,7 +643,7 @@ These five are the project's reading set; check also runs in a rulebook, where i
 
 ### 15.3 Plans and the yes
 
-Every plan has the same sections, in this order: what changes (rules, bindings, tool entries, with standing before and after); consumer actions; what is written where, file by file; what is re-keyed or orphaned (waivers, baselines); renderings rewritten (agent files, review file, placed presets, and pages where a rendering manifest exists); checker-code changes with a diff link; the question. A yes writes a history entry in a rulebook and a lock entry in a project, each with who, when and the plan's digest. A script passes the yes flag. Without a terminal and without the flag, the plan prints and the command ends "declined", exit 6. An unpinned release is accepted only through this form, and the yes names it.
+Every plan has the same sections, in this order: what changes (rules, bindings, tool entries, with standing before and after); consumer actions; what is written where, file by file; what is re-keyed or orphaned (waivers, baselines); renderings rewritten (agent files, review file, placed presets, and pages where a rendering manifest exists); checker-code changes with a diff link; what to install, where an upgrade moves a package that a tool's install line names; the question. A yes writes a history entry in a rulebook and a lock entry in a project, each with who, when and the plan's digest. A script passes the yes flag. Without a terminal and without the flag, the plan prints and the command ends "declined", exit 6. An unpinned release is accepted only through this form, and the yes names it.
 
 ### 15.4 Closing words and exit codes
 
@@ -734,11 +734,12 @@ The pin is `.gragas/pin.json`: one JSON object on one line, in canonical form (n
 | placed presets | each placed preset, by path and digest as placed, so an edit shows |
 | checker code | each artifact loaded by the project's tools, by digest and publisher |
 | plugin versions | the plugins used when the release was proven (`adapters_used`) |
+| package | the place of the installed package that holds the release, a path below the project's root, empty for none; its files are held to the release's fingerprint |
 | opted-in folders | the agent folders the project allowed, and for each the file its agent's hook line goes in, a path inside that folder, where the lock names one; the reviewer format chosen |
 | rendering sums | the sums of every agent and review file written, so an edit shows |
 | provenance | the last upgrade or switch: from, to, when, the map used or "preset diff" |
 
-The lock holds what a yes decided, what the release fixed, and the sums of the renderings a yes allowed, so it can be committed beside the pin (S66). It holds no yes and refuses an `accepted` key: every plan accepted (who, when, the plan's digest, the command; the yes that takes an unpinned release among them) is one line appended to `.gragas/history.jsonl`, the run's last step, committed beside the pin (S43).
+The lock holds what a yes decided, what the release fixed, and the sums of the renderings a yes allowed, so it can be committed beside the pin (S66). It has one format: a lock of a lower or a higher one is refused by its number, never read by a guess. It holds no yes and refuses an `accepted` key: every plan accepted (who, when, the plan's digest, the command; the yes that takes an unpinned release among them) is one line appended to `.gragas/history.jsonl`, the run's last step, committed beside the pin (S43).
 
 ### 16.4 The state file
 

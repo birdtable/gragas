@@ -61,6 +61,7 @@ const (
 	noBin      = "the project uses Yarn PnP, which has no node_modules/.bin"
 	noPreset   = "its command names a preset that gragas does not place"
 	noStaged   = "its command reads the staged files, and its rules run at no commit"
+	forCI      = "its command is the line of a CI job, which holds the table of one release"
 )
 
 // presetsAt is the folder the placed presets are in.
@@ -69,6 +70,9 @@ const presetsAt = ".gragas/presets/"
 // hookCommand is the command a hook may run for one tool: the plugin's run line, but none that names a preset gragas
 // does not place, since the file would not be there. why is "" where there is a command.
 func hookCommand(tool string, m modelplugin.Tool) (command, why string, err error) {
+	if takesTable(m) {
+		return "", forCI, nil
+	}
 	if command, err = runLine(tool, m.Wiring); err != nil || command == "" {
 		return "", noCommand, err
 	}

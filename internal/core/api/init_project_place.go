@@ -2,10 +2,14 @@ package coreapi
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"io/fs"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -136,6 +140,32 @@ func heldLock(tree port.Tree, root model.Root) model.LockRecord {
 		return model.LockRecord{}
 	}
 	return lock
+}
+
+// otherLockForm is the refusal of init over a pin of a release whose lock is of
+// another form than this gragas reads, with the way out, and nil for any other
+// lock. init does not make the lock anew over one that is there: a person takes
+// it away.
+func otherLockForm(p port.Ports, root model.Root) error {
+	lock, err := p.Tree.Read(root, projectLockPath)
+	if err != nil {
+		return fmt.Errorf("%s could not be read: %w", projectLockPath, err)
+	}
+	why := project.OtherLockForm(lock)
+	if why == "" {
+		return nil
+	}
+	pin, err := p.Tree.Read(root, projectPinPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("%s could not be read: %w", projectPinPath, err)
+	}
+	if _, ok := releasePin(p.FileNames, pin); !ok {
+		return nil
+	}
+	return &release.Refusal{Msg: projectLockPath + ": " + why, Hint: "use the gragas that wrote it, or " + project.LockAnew, Advice: true}
 }
 
 // placedSection is the plan's section on the files the release places, none

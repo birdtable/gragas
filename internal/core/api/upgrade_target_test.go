@@ -53,6 +53,8 @@ type upProject struct {
 	// spoil changes the manifest of the plugin that places it, each old text
 	// to the new one after it.
 	spoil []string
+	// ships adds files to every release.
+	ships func(files map[string]string)
 	// files are laid over the project's own, and one that is "" is left out.
 	files map[string]string
 	plant func(t *testing.T, w *porttest.World, pl *porttest.StandinPlugin)
@@ -82,6 +84,9 @@ func (u upProject) release(t *testing.T, version string) map[string]string {
 		shipsPlugin(t, files, "standin", places, u.spoil...)
 		files["presets/standin/standin.conf"] = text
 	}
+	if u.ships != nil {
+		u.ships(files)
+	}
 	if log := u.logs[version]; log != "" {
 		files[coreapi.FolderChangelog] = log
 	}
@@ -100,7 +105,7 @@ func upLockOf(version, sum string, files map[string]string) string {
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		list = append(list, `{"digest":"`+digest.Prefixed([]byte(files[p]))+`","path":"`+p+`"}`)
 	}
-	return `{"commit":"","files":[` + strings.Join(list, ",") + `],"fingerprint":"` + sum + `","format":1,"plugins":[],"release":"fixture-parent","tools":[],"version":"` + version + `"}` + "\n"
+	return `{"commit":"","files":[` + strings.Join(list, ",") + `],"fingerprint":"` + sum + `","format":3,"package":"","plugins":[],"release":"fixture-parent","tools":[],"version":"` + version + `","written":[]}` + "\n"
 }
 
 // withFile is files with data at p.
