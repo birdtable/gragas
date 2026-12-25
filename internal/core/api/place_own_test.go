@@ -421,15 +421,38 @@ func TestAProjectsOwnSettingsThatAreNoPlainFileAreNotRead(t *testing.T) {
 			if name == "a second name" {
 				files = map[string]string{ownAt: ownText}
 			}
+			asked := false
 			r := placers()["init"](t, files, func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 				c.plant(w, root)
-				return joins(w, root)
+				p := joins(w, root)
+				p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+					asked = true
+					return builtConf("x\n"), nil
+				}
+				return p
 			})
 			if r.word != model.Refused || !strings.Contains(r.why, ownAt+" "+c.why) {
 				t.Fatalf("ends %q: %s; want %s refused as %q", r.word, r.why, ownAt, c.why)
 			}
+			// an approved plugin is opened to build, and is asked nothing
+			if opened, closed := r.plugin.Opened(); asked || opened != closed {
+				t.Errorf("the plugin was asked %v, opened %d and closed %d times", asked, opened, closed)
+			}
+			if got, there := r.w.File(r.root, placedAt); there {
+				t.Errorf("%s was written: %q", placedAt, got)
+			}
+
+			r = placers()["init"](t, files, func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				c.plant(w, root)
+				p := joins(w, root)
+				p.OpenErr = port.ErrNotApproved
+				return p
+			})
+			if r.word != model.NotReady || !strings.HasPrefix(r.hint, approveWords) {
+				t.Fatalf("unapproved ends %q: %s, then %q", r.word, r.why, r.hint)
+			}
 			if opened, _ := r.plugin.Opened(); opened != 0 {
-				t.Errorf("the plugin was opened %d times", opened)
+				t.Errorf("the unapproved plugin was opened %d times", opened)
 			}
 		})
 	}
