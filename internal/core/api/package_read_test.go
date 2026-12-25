@@ -194,7 +194,8 @@ func (e *packageProject) run(t *testing.T, command string) packageRun {
 // fetched one, and fill one from the installed package where there is neither.
 // A copy found is the only one the release is read from, and the package is not
 // opened for it, but by check, which holds the package whatever copy it read.
-// With none of the three the command is not ready, and nothing is fetched.
+// With none of the three the command is not ready, and nothing is fetched, but
+// for explain of a rule's id, which fetches the release once (readForRule).
 //
 // Risk: one command that looks in another order judges a project by another
 // copy than the next one does. Planted: the Filled call taken out of
@@ -234,8 +235,18 @@ func TestEveryReaderLooksInTheOneOrder(t *testing.T) {
 					e.install(nil)
 				}
 				got := e.run(t, command)
-				if n := got.source["release"] + got.source["versions"]; n != 0 {
-					t.Errorf("the source was asked for a release %d times, want none", n)
+				fetches := 0
+				if c.notReady && command == "explain" {
+					fetches = 1
+				}
+				if n := got.source["release"] + got.source["versions"]; n != fetches {
+					t.Errorf("the source was asked for a release %d times, want %d", n, fetches)
+				}
+				if fetches > 0 {
+					if got.err != nil || e.filled(t) != "" {
+						t.Errorf("err = %v with the filled copy %q, want the fetched release read and none filled", got.err, e.filled(t))
+					}
+					return
 				}
 				if c.notReady {
 					if !errors.Is(got.err, coreapi.ErrNotReady) || e.filled(t) != "" {
@@ -391,7 +402,7 @@ func TestWithThePackageInstalledNoReleaseIsFetched(t *testing.T) {
 				if !maps.Equal(got.source, want) {
 					t.Errorf("the source was asked %v, want %v", got.source, want)
 				}
-				if got.err != nil && command != "explain" {
+				if got.err != nil {
 					t.Fatal(got.err)
 				}
 				if !reports {

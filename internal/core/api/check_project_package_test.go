@@ -180,7 +180,8 @@ func TestNoRecordOfTheProjectLetsAChangedPackagePass(t *testing.T) {
 
 // TestNoCacheAndABadPackageIsNotReadyWithTheReason: with no copy in the cache
 // and a package that is not the release, each reading command is not ready and
-// says why the package was not taken, in fixed words.
+// says why the package was not taken, in fixed words. explain of a rule's id
+// fetches the release then, and takes nothing from the package.
 //
 // Risk: a person is told to fetch, and never that the package was changed.
 func TestNoCacheAndABadPackageIsNotReadyWithTheReason(t *testing.T) {
@@ -191,6 +192,12 @@ func TestNoCacheAndABadPackageIsNotReadyWithTheReason(t *testing.T) {
 			e := packageProjectOf(t)
 			e.install(map[string]string{"zorbquux.js": "1\n"})
 			got := e.run(t, command)
+			if command == "explain" {
+				if got.err != nil || got.source["release"] != 1 || e.filled(t) != "" {
+					t.Errorf("err = %v after %d fetches with the filled copy %q, want the release fetched once and none filled", got.err, got.source["release"], e.filled(t))
+				}
+				return
+			}
 			if !errors.Is(got.err, coreapi.ErrNotReady) || e.filled(t) != "" {
 				t.Fatalf("err = %v with the filled copy %q, want not ready and none", got.err, e.filled(t))
 			}
