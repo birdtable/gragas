@@ -10,7 +10,7 @@ gragas plugin approve lint-a@1.0.0
   tool         lint-a >=10.13.0 <11.0.0
   grants      
   sha256:102378ac1f5f78afb3ca217b49bbd3c8dd64629f7c7e0e0a30ba94d2c01d51df
-  preset       lint-a.config.js
+  builds       lint-a.config.js
   reads        the project's config: sgconfig.yml
   reads        nothing is compared where one of these is there: sgconfig.toml
   reads        rule files (.yml) in the folders the config names at ruleDirs,
