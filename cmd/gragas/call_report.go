@@ -46,8 +46,7 @@ func reportLine(name string, op plugin.Op, took time.Duration) []byte {
 // slowest call before it, or is not there, which run-gragas says.
 type slowestCall struct {
 	mu    sync.Mutex
-	seen  bool
-	took  time.Duration
+	all   []byte
 	write func([]byte) error
 	lost  error
 }
@@ -56,11 +55,12 @@ type slowestCall struct {
 func (s *slowestCall) done(name string, op plugin.Op, took time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.lost != nil || (s.seen && took <= s.took) {
+	// TRIAL (never lands): every line is kept, not only the slowest.
+	if s.lost != nil {
 		return
 	}
-	s.seen, s.took = true, took
-	s.lost = s.write(reportLine(name, op, took))
+	s.all = append(s.all, reportLine(name, op, took)...)
+	s.lost = s.write(s.all)
 }
 
 // reportTo is the write of the file at path: its folder opened as a root of
