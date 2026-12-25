@@ -78,7 +78,7 @@ func TestInitAndCheckFillWithTheBindingTheChainHolds(t *testing.T) {
 		unlisted := map[string]string{}
 		f.complete(context.Background(), nil, "", buildKept{asked: &asked},
 			[]audit.Binding{{Rule: "go.a.1", Tool: "standin", Key: "k"}, {Rule: "go.b.1", Tool: "standin", Key: "k"}},
-			map[string][]byte{"standin.json": []byte("{}\n")}, unlisted)
+			releaseSide{map[string][]byte{"standin.json": []byte("{}\n")}, unlisted})
 		if len(asked) != 1 || len(unlisted) != 0 {
 			t.Fatalf("%s: check asks for %+v, leaves %v; want one entry", name, asked, unlisted)
 		}
