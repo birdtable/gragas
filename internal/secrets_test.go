@@ -518,3 +518,41 @@ func TestTheSecretScanIsRedWhenGitleaksScansFewerCommitsThanGitsLogHolds(t *test
 		}
 	}
 }
+
+// A task call's limit starts before go-task gives the called task a slot of
+// --concurrency, so task secrets' second call, for the stage, ran out its
+// limit in the queue. secrets makes one call, and the stage's scan is a
+// command of secrets-scan's under a limit of its own.
+func TestTheStagedScanOfSecretsWaitsForNoSlot(t *testing.T) {
+	t.Parallel()
+	secrets, scan := taskSection(t, "secrets"), taskSection(t, "secrets-scan")
+	if bad := stagedScanProblems(secrets, scan); len(bad) != 0 {
+		t.Error(strings.Join(bad, "\n"))
+	}
+	twoCalls := secrets + "      - task: secrets-scan\n        vars: {SCAN: staged}\n        timeout: 3m\n"
+	for _, p := range []struct{ what, secrets, scan string }{
+		{"a second call for the stage", twoCalls, scan},
+		{"no stage asked of the one call", strings.Replace(secrets, "SCAN: pushed", "SCAN: origin/main..HEAD", 1), scan},
+		{"no staged command", secrets, strings.Replace(scan, "secrets --staged ", "secrets --tree ", 1)},
+		{"the staged command under a longer limit", secrets, strings.Replace(scan, "        timeout: 3m\n", "        timeout: 30m\n", 1)},
+	} {
+		if len(stagedScanProblems(p.secrets, p.scan)) == 0 {
+			t.Errorf("%s: no problem found", p.what)
+		}
+	}
+}
+
+func stagedScanProblems(secrets, scan string) []string {
+	var bad []string
+	if strings.Count(secrets, "- task: secrets-scan\n") != 1 {
+		bad = append(bad, "secrets does not make exactly one call of secrets-scan")
+	}
+	if !strings.Contains(secrets, "vars: {SCAN: pushed}\n") {
+		bad = append(bad, "secrets' call does not scan the range and then the stage")
+	}
+	staged := regexp.MustCompile(`- cmd: '\{\{\.TOOLS\}\}/hatch\{\{exeExt\}\} secrets --staged [^\n]*\n        if: '\[ "\{\{\.SCAN\}\}" = pushed \]'\n        timeout: 3m\n`)
+	if !staged.MatchString(scan) {
+		bad = append(bad, "secrets-scan has no staged scan for SCAN=pushed under a limit of 3m")
+	}
+	return bad
+}

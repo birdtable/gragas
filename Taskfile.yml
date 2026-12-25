@@ -1162,7 +1162,7 @@ tasks:
   # The one secret scan. secrets-staged, secrets and secrets-full run it, and so do the plants of
   # internal/secrets_test.go: no member and no test holds a copy of the command line. SCAN is staged (what the
   # stage adds or changes), tree (every tracked file as it is, staged or not), a range base..head, all (every
-  # ref's history), or a ref, read with its whole history.
+  # ref's history), pushed (the range origin/main..HEAD, then the stage: secrets' own), or a ref, read with its whole history.
   #
   # The pass is the pinned hatch secrets, whose usage holds the reasons: it reads only what git tracks, names its
   # revisions so no runner's own ref is read, refuses a .gitleaksignore, a path holding gitleaks.toml other than the
@@ -1178,16 +1178,20 @@ tasks:
   # the file that is its --config path (detect/detect.go:296), and a path of the scanned tree is never absolute.
   # The pass reads SECRETS_DIR by --dir.
   secrets-scan:
-    desc: "One pass of the secret scan: SCAN=staged, tree, all, a range base..head or a ref"
+    desc: "The secret scan: SCAN=staged, tree, all, a range base..head or a ref; SCAN=pushed is origin/main..HEAD and then the stage"
     requires:
       vars: [SCAN]
     cmds:
-      - cmd: '{{.TOOLS}}/hatch{{exeExt}} secrets {{if or (eq .SCAN "staged") (eq .SCAN "tree") (eq .SCAN "all")}}--{{.SCAN}}{{else if contains ".." .SCAN}}--range "{{.SCAN}}"{{else}}--ref "{{.SCAN}}"{{end}} --gitleaks "{{.TOOLS}}/gitleaks{{exeExt}}" --config "{{.ROOT_DIR}}/.gitleaks.toml" --config "{{.ROOT_DIR}}/.gitleaks-key.toml" --max-target-megabytes 0 --timeout 40m --dir "{{.SECRETS_DIR}}"'
+      - cmd: '{{.TOOLS}}/hatch{{exeExt}} secrets {{if or (eq .SCAN "staged") (eq .SCAN "tree") (eq .SCAN "all")}}--{{.SCAN}}{{else if eq .SCAN "pushed"}}--range "origin/main..HEAD"{{else if contains ".." .SCAN}}--range "{{.SCAN}}"{{else}}--ref "{{.SCAN}}"{{end}} --gitleaks "{{.TOOLS}}/gitleaks{{exeExt}}" --config "{{.ROOT_DIR}}/.gitleaks.toml" --config "{{.ROOT_DIR}}/.gitleaks-key.toml" --max-target-megabytes 0 --timeout 40m --dir "{{.SECRETS_DIR}}"'
         # The longest limit a caller gives it (secrets-full's); each caller's own limit, where it is shorter,
         # fires first. An inner limit under a caller's is the one that fires, as the old one did under
         # secrets-full: the nightly scan of the history was killed by it, and the history grows with every
         # landing. The measured times are in the run record.
         timeout: 40m
+      # secrets' second scan, in the slot the first one holds, so its limit counts the scan alone.
+      - cmd: '{{.TOOLS}}/hatch{{exeExt}} secrets --staged --gitleaks "{{.TOOLS}}/gitleaks{{exeExt}}" --config "{{.ROOT_DIR}}/.gitleaks.toml" --config "{{.ROOT_DIR}}/.gitleaks-key.toml" --max-target-megabytes 0 --timeout 40m --dir "{{.SECRETS_DIR}}"'
+        if: '[ "{{.SCAN}}" = pushed ]'
+        timeout: 3m
 
   # A squash's subject and body are in no commit until the merge writes them on main, so no scan of a branch reads
   # them: the lander gives the file that holds them. gragas-dev secrets-text reads it for secrets, as secrets-scan
@@ -1299,12 +1303,12 @@ tasks:
       - defer: '{{.LAP}} end {{.TASK}}'
         timeout: 1m
         silent: true
+      # One call for both scans: a task call's limit starts before the called task has one of --concurrency's slots,
+      # so a second call for the stage spent its 3 minutes waiting behind the other members and never scanned. The
+      # stage's limit is on its own command in secrets-scan.
       - task: secrets-scan
-        vars: {SCAN: origin/main..HEAD}
+        vars: {SCAN: pushed}
         timeout: 30m
-      - task: secrets-scan
-        vars: {SCAN: staged}
-        timeout: 3m
 
   workflows:
     desc: The pinned actionlint, then the pinned zizmor with no network (-o), over .github, the workflows and the composite actions (supply.workflows.2)
