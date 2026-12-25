@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:8ef84cf71a9d7d58f125382f57c16584f95213cdf6cdf3e7618690a12b152453`
+Listing digest: `sha256:85a9a5e62763bc3cf0028a91f94cbb666d1af562c00336ff1dad9c5da1383bc7`
 
-Listing sum: `e647c2c47a8bf759c9ebdfa590edef6b14193e3d26040b139826d1d904cf6a62`
+Listing sum: `be321af471835e41e3588c5e371b072d3dfc52dd5458578445c3217e5478494e`
 
 ## internal/port
 
@@ -853,7 +853,7 @@ Listing sum: `e647c2c47a8bf759c9ebdfa590edef6b14193e3d26040b139826d1d904cf6a62`
 - `ProjectCheck.Unjudged` (method) **internal**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **internal**: `func() Word` - Word is how check ends in a project: not ready when a tool with bindings was not checked, whatever else was found; findings when one of them fails it (GateFinding.Fails); otherwise done.
 - `ProjectCheckID` (func) **internal**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
-- `ProjectExplained` (type) **internal**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; NoProject string `json:"-"`; Says *RuleText `json:"says,omitempty"`; Places []string `json:"places,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
+- `ProjectExplained` (type) **internal**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; Undecided []RuleID `json:"undecided,omitempty"`; NoProject string `json:"-"`; Says *RuleText `json:"says,omitempty"`; Places []string `json:"places,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **internal**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectLayout` (type) **internal**: `` struct{Sets []FolderSet `json:"sets"`; Format int `json:"format"`} `` - ProjectLayout is the file sets a project declares of its own: .gragas/layout.json.
 - `ProjectOwners` (type) **internal**: `` struct{Owners []PlacedOwner `json:"owners"`; Format int `json:"format"`} `` - ProjectOwners is the places a project names as the owners of a binding's ban: .gragas/owners.json.
@@ -2460,3 +2460,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `318f0adf4d1a108947504de69d525df40c16ca3d546bf81e847d00810e63c43c` model.Match, what one text of several leaves out: its files, or Unwritable for a text that cannot be written without case, so one ask answers every line of an ignore file. Internal.
 - step `eed8bb8da48dc44fdc82a930585b06db26bff4451114216e1f5678c8f854e01d` a rule's scope carries the tags it is matched by and an exemption says where it applies, so that every command answers alike whether a rule applies here. Internal and experimental.
 - step `b5232c76d8026d6455aa47e620235649008aeb5f790a9bb88a8a357df1d092da` model.Book gains KindSigns, the signs init reads to mark the kinds the files of a project show. Internal.
+- step `d7ea582ff6f766e8196cacb8a62d17c229e314a02e544c70ad9c4fa54fa8deec` model.ProjectExplained gains Undecided, the rules that turn on a kind where none is named at an explained path, in the JSON when there are any. Experimental.

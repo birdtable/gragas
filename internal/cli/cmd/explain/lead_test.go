@@ -204,9 +204,12 @@ func TestAPathsUndecidedRulesAreSaid(t *testing.T) {
 			notes = append(notes, n.Text)
 		}
 	}
-	want := []string{"no kind is named for svc, so these rules are undecided: go.errors.4, go.errors.5"}
-	if !slices.Equal(notes, want) {
-		t.Errorf("notes = %q, want %q", notes, want)
+	const want = "no kind is named for svc, so these rules are undecided: go.errors.4, go.errors.5"
+	if !slices.Contains(notes, want) {
+		t.Errorf("notes = %q, want one %q", notes, want)
+	}
+	if slices.ContainsFunc(notes, func(n string) bool { return strings.HasPrefix(n, "no part of") }) {
+		t.Errorf("notes = %q: the path reads as covered by no part", notes)
 	}
 	if got := projectSaid(e); got != "svc: 0 rules apply, against release 1.0.0" {
 		t.Errorf("said = %q", got)
