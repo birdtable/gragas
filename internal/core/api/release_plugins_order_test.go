@@ -13,7 +13,7 @@ import (
 )
 
 // TestAPlanKeepsTheLockRowOfAFileItCannotShow: an upgrade that can't show a
-// placed file, since the plugin that merges it is not approved, leaves the
+// placed file, since the plugin that builds it is not approved, leaves the
 // file's row in the lock it plans as the lock has it, and neither writes the file
 // nor says that it goes. Once the plugins are approved the file and its row are
 // those of the new release.
@@ -31,8 +31,8 @@ func TestAPlanKeepsTheLockRowOfAFileItCannotShow(t *testing.T) {
 	w := upWorld(t, u)
 	ch := planned(t, w, u)
 	out, _ := ch.Preview(t.Context())
-	if why, _, _ := ch.Unanswered(); !strings.Contains(why, ownAt) {
-		t.Fatalf("the plan is unanswered for %q, want the file %s it can't merge", why, ownAt)
+	if why, _, _ := ch.Unanswered(); !strings.Contains(why, placedAt) {
+		t.Fatalf("the plan is unanswered for %q, want the file %s it can't build", why, placedAt)
 	}
 	kept, found := plannedRows(t, out.Plan)[placedAt]
 	if want := digest.Prefixed([]byte(before + ownText)); !found || kept != want {

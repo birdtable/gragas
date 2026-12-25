@@ -2,12 +2,14 @@ package coreapi_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -39,6 +41,9 @@ func TestAPluginWithNoPresetAndNoReaderIsNotReleased(t *testing.T) {
 			p.Facts.Name, p.Facts.Tool, p.Facts.Extends = tool, tool, true
 			if c.preset {
 				buildsText(p, standinBuild(false), "a\n")
+			} else {
+				p.Facts.Build = nil
+				p.Facts.Provides = slices.DeleteFunc(p.Facts.Provides, func(o plugin.Op) bool { return o == plugin.OpBuild })
 			}
 			ref := model.PluginRef{Name: tool, Version: "1.0.0"}
 			w.PluginsOf().Install(string(ask.Root), ref, p)
