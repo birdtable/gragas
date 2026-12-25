@@ -140,7 +140,15 @@ func (h *Host) Open(ctx context.Context, root string, ref model.PluginRef) (port
 	if err := h.approved(ctx, b.Locked); err != nil {
 		return nil, err
 	}
+	// TRIAL (never lands): the compile is timed apart from the calls.
+	var began time.Time
+	if h.cfg.CallDone != nil {
+		began = h.cfg.Clock.Now()
+	}
 	o, err := h.compiled(ctx, m, b.Module)
+	if h.cfg.CallDone != nil {
+		h.cfg.CallDone(m.Name, plugin.Op("compile"), h.cfg.Clock.Now().Sub(began))
+	}
 	if err != nil {
 		return nil, err
 	}
