@@ -95,14 +95,15 @@ func TestALockEntryThatIsNoVersionIsRefusedAsBefore(t *testing.T) {
 
 // TestALockOfAnotherContractIsRefusedNamingBoth: a lock whose contract is not
 // 4 is refused as invalid, saying the contract it holds and the one this
-// gragas reads, before its entries are read. Planted failure: the check of the
-// contract removed, so the lock of a later contract is read as 4.
+// gragas reads, and its way out, before its entries are read. Planted failures:
+// a lock of contract 3 let through; the lock of a later contract read as 4.
 func TestALockOfAnotherContractIsRefusedNamingBoth(t *testing.T) {
 	t.Parallel()
-	for _, c := range []string{"1", "3", "5"} {
+	const again = "then add each plugin again"
+	for c, out := range map[string]string{"1": again, "3": again, "5": "read it with a gragas that does"} {
 		lock := `{"contract": ` + c + `, "plugins": [{"name": "lint-a", "version": "1.0.0", "source": "file:lint-a", "digest": "sha256:` + strings.Repeat("a", 64) + `"}]}` + "\n"
 		got, err := pluginbundle.DecodePluginLock([]byte(lock))
-		if !errors.Is(err, fs.ErrInvalid) || got != nil || !strings.Contains(err.Error(), "its contract is "+c+", and this gragas reads 4") {
+		if !errors.Is(err, fs.ErrInvalid) || got != nil || !strings.Contains(err.Error(), "its contract is "+c+", and this gragas reads 4; ") || !strings.Contains(err.Error(), out) {
 			t.Errorf("DecodePluginLock of contract %s = %+v, %v, want refused saying its contract is %s and this gragas reads 4", c, got, err, c)
 		}
 	}
