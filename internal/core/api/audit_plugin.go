@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -48,6 +49,9 @@ type AuditPlugins struct {
 	// Reads, when set, has a read wait its turn on a root another run holds.
 	// It is one command's, shared by its reads.
 	Reads *Reads
+	// shared is the run of reads going side by side; nil, each read has
+	// its own.
+	shared *sharedRead
 }
 
 // entries is the check's audit.Entries: a tool's installed plugin where there
@@ -114,20 +118,41 @@ func (a AuditPlugins) read(ctx context.Context, p port.Plugin, tool string, proj
 		}
 		name, data = c.Path, []byte(*c.Data.Text)
 	}
-	run, err := beginReadRun(ctx, a.Reads.journal(ctx, a.FileJournal), a.Clock, model.ChangeAsk{Root: a.Root, Command: a.Command, Engine: a.Engine}, tool)
+	// reads side by side share one run, which the one who started them ends
+	shared := a.shared
+	if shared == nil {
+		shared = newSharedRead(a.Reads.journal(ctx, a.FileJournal), a.Clock, a.readAsk(), []string{tool})
+	}
+	run, err := shared.begin(ctx)
 	if err != nil {
 		return plugin.EntriesResponse{}, err
 	}
+	ended := false
 	defer func() {
-		if cerr := run.end(context.WithoutCancel(ctx), err); cerr != nil {
-			out, err = plugin.EntriesResponse{}, cerr
+		switch {
+		case !ended:
+			shared.fail(fmt.Errorf("the read of %s did not end", tool))
+		case err != nil:
+			shared.fail(err)
+		}
+		if a.shared != nil {
+			return
+		}
+		if cerr := shared.close(context.WithoutCancel(ctx)); cerr != nil {
+			out, err = plugin.EntriesResponse{}, errors.Join(err, cerr)
 		}
 	}()
-	read := pluginRead{sandbox: a.Sandbox, steps: a.Steps, note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project}
+	read := pluginRead{sandbox: a.Sandbox, steps: a.Reads.steps(a.Steps), note: run.note, root: a.Root, tree: a.Tree, writer: a.Writer, history: a.OpenHistory, project: project, reads: a.Reads}
 	if a.Found != nil {
 		read.found = func(f model.Found) { a.Found.note(tool, f) }
 	}
-	return read.entries(ctx, a.Reads.once(p), tool, in.Target, name, data)
+	out, err = read.entries(ctx, a.Reads.once(p), tool, in.Target, name, data)
+	ended = true
+	return out, err
+}
+
+func (a AuditPlugins) readAsk() model.ChangeAsk {
+	return model.ChangeAsk{Root: a.Root, Command: a.Command, Engine: a.Engine}
 }
 
 // installed is the plugins installed under the root, each by name and version,

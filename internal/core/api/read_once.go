@@ -31,7 +31,7 @@ func (r *Reads) once(p port.Plugin) port.Plugin {
 	if r == nil || r.answers == nil {
 		return p
 	}
-	return oncePlugin{Plugin: p, answers: r.answers}
+	return oncePlugin{Plugin: boundedPlugin{Plugin: p, calls: r.calls}, answers: r.answers}
 }
 
 type oncePlugin struct {
