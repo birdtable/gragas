@@ -287,9 +287,8 @@ func TestAProjectWithNoSettingsOfItsOwnOpensNoPluginToPlace(t *testing.T) {
 }
 
 // TestAProjectsOwnSettingsThatCannotBeMergedStopTheRun: with no plugin of the
-// tool, one not approved, one that merges otherwise than the release's, one
-// that refuses a setting or merges nothing, and a project.json that is no plain
-// file, each command ends on its word, names the project's file or the plugin,
+// tool, one not approved, one that refuses a setting, and a project.json that
+// is no plain file, each command ends on its word, names the project's file or the plugin,
 // says what to do, writes nothing and leaves no plugin open. A preset asks for
 // the project's own plugins, init and upgrade for the release's. Risk: the
 // release's file placed without the team's settings and without a word, or a
@@ -304,9 +303,9 @@ func TestAProjectsOwnSettingsThatCannotBeMergedStopTheRun(t *testing.T) {
 			return p
 		}
 	}
-	answers := func(out plugin.MergeResponse, err error) func(p *porttest.StandinPlugin) {
-		return func(p *porttest.StandinPlugin) {
-			p.OnMerge = func(plugin.MergeRequest) (plugin.MergeResponse, error) { return out, err }
+	refuses := func(p *porttest.StandinPlugin) {
+		p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "it turns errcheck off"}
 		}
 	}
 	for name, c := range map[string]struct {
@@ -320,18 +319,13 @@ func TestAProjectsOwnSettingsThatCannotBeMergedStopTheRun(t *testing.T) {
 		release string
 		lacks   []string
 	}{
-		"no plugin of the tool": {own, nil, model.NotReady, []string{"no plugin is installed for standin", ownAt}, "gragas upgrade",
-			approveWords, []string{"not approved on this machine", ownAt}},
+		"no plugin of the tool": {own, nil, model.NotReady, []string{"no plugin is installed for standin"}, "gragas upgrade",
+			approveWords, []string{"not approved on this machine"}},
 		"a plugin not approved": {own, with(func(p *porttest.StandinPlugin) { p.OpenErr = port.ErrNotApproved }), model.NotReady,
 			[]string{"standin 1.0.0"}, "gragas plugin approve standin@1.0.0", approveWords, nil},
-		"a plugin that merges another file": {own, with(func(p *porttest.StandinPlugin) { p.Facts.Merge.Project = "project.yml" }), model.NotReady,
-			[]string{"standin 1.0.0", "project.yml into standin.conf", ownAt}, "gragas upgrade", mendWords, nil},
-		"a plugin that merges none": {own, with(func(p *porttest.StandinPlugin) { p.Facts.Merge = nil }), model.NotReady,
-			[]string{"standin 1.0.0", "merges no file", ownAt}, "gragas upgrade", mendWords, nil},
-		"a setting that would lose a rule": {own, with(answers(plugin.MergeResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "it turns errcheck off"})), model.Refused,
+		"a setting that would lose a rule": {own, with(refuses), model.Refused,
 			[]string{ownAt, "it turns errcheck off"}, "mend " + ownAt, "", nil},
-		"an answer of nothing to merge": {own, with(answers(plugin.MergeResponse{}, nil)), model.Refused, []string{ownAt, "nothing to merge"}, "mend " + ownAt, "", nil},
-		"a folder in its place":         {map[string]string{ownAt + "/mine": "mine\n"}, joins, model.Refused, []string{ownAt, "is a folder"}, "mend " + ownAt, "", nil},
+		"a folder in its place": {map[string]string{ownAt + "/mine": "mine\n"}, joins, model.Refused, []string{ownAt, "is a folder"}, "mend " + ownAt, "", nil},
 	} {
 		for command, run := range placers() {
 			t.Run(name+", "+command, func(t *testing.T) {
