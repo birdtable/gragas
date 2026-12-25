@@ -102,7 +102,7 @@ func TestWiringToolsWithoutTheFlag(t *testing.T) {
 			rule("web.a.1", model.Active, bound("not-taken", model.SeverityError)),
 		},
 	}
-	if got := usedTools(book, []string{"go"}); !slices.Equal(got, []string{"a", "b"}) {
+	if got := usedTools(book, []string{"part:go"}); !slices.Equal(got, []string{"a", "b"}) {
 		t.Errorf("tools: %v", got)
 	}
 }
