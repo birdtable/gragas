@@ -36,16 +36,8 @@ func judgeRunTable(m plugin.Tool) error {
 	}
 	line := *w.RunLine
 	refused := func(why string) error { return &ManifestError{Path: "/wiring/run_line", Why: why} }
-	for rest := line; ; {
-		_, after, found := strings.Cut(rest, "$(")
-		if !found {
-			break
-		}
-		var inside string
-		inside, rest, _ = strings.Cut(after, ")")
-		if strings.Contains(inside, buildWord) || strings.Contains(inside, tableWord) {
-			return refused("{build} and {table} do not stand inside $( )")
-		}
+	if strings.Contains(line, tableWord) && strings.Contains(line, "$(") {
+		return refused("a run_line with {table} takes no $( )")
 	}
 	if !strings.Contains(line, tableWord) {
 		if strings.Contains(line, buildWord) {
@@ -59,18 +51,27 @@ func judgeRunTable(m plugin.Tool) error {
 	folder := *m.ResolveFrom + "/"
 	parts := strings.Split(line, buildWord)
 	if len(parts) == 1 {
-		return refused("a run_line with {table} holds " + plugin.Shown(folder+buildWord+"/") + ", so that it runs the copy check holds")
+		return refused("a run_line with {table} holds " + plugin.Shown(folder+buildWord+"/") + ", so that it names the copy check holds")
 	}
+	if !buildsFrom(parts, folder) {
+		return refused("{build} stands only as the folder directly after " + plugin.Shown(folder) + " at the start of a word, with no .. after it")
+	}
+	return nil
+}
+
+// buildsFrom says that each {build}, where parts is the line cut at them, stands
+// directly after folder. A word starts at the line's start or after a space, so
+// nothing stands before the folder, and no .. follows.
+func buildsFrom(parts []string, folder string) bool {
 	for i := 1; i < len(parts); i++ {
 		before, isFolder := strings.CutSuffix(parts[i-1], folder)
-		// a word starts at the line's start or after a space, so nothing stands before the folder
 		starts := isFolder && (before == "" && i == 1 || strings.HasSuffix(before, " "))
 		word, _, _ := strings.Cut(parts[i], " ")
 		if !starts || !strings.HasPrefix(word, "/") || slices.Contains(strings.Split(word, "/"), "..") {
-			return refused("{build} stands only as the folder directly after " + plugin.Shown(folder) + " at the start of a word, with no .. after it")
+			return false
 		}
 	}
-	return nil
+	return true
 }
 
 // judgeNoRunWords refuses {build} and {table} in a line that is not run_line.

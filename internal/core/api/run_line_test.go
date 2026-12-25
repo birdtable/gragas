@@ -16,7 +16,7 @@ const (
 	tabledLine = "runner node_modules/{build}/checks/start.x --table {table}"
 	// tabledWiring is what a shipped plugin holds beside its own keys so that
 	// its run line takes the release's words.
-	tabledWiring = places + `, "resolve_from": "node_modules", "locate": {"npm": {"manifest": "package.json", "name": "/name", "version": "/version"}}, "wiring": {"run_line": "` + tabledLine + `"}`
+	tabledWiring = places + `, "resolve_from": "node_modules", "locate": {"manifest": "package.json", "name": "/name", "version": "/version"}, "wiring": {"run_line": "` + tabledLine + `"}`
 )
 
 // filledLine is the line of tabledWiring in a release published as
@@ -88,13 +88,17 @@ func TestInitFillsTheRunLineFromTheRelease(t *testing.T) {
 }
 
 // TestUpgradePlansTheFilledRunLine: the plan of an upgrade says the line of the
-// release it moves to. Planted failure: the line of the old release, or none.
+// release it moves to, each release with a table of its own. Planted failure:
+// the line of the old release, or none.
 func TestUpgradePlansTheFilledRunLine(t *testing.T) {
 	t.Parallel()
-	const table = ""
+	const table = "\n"
 	u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", ships: func(files map[string]string) {
 		shipsPlugin(t, files, "lint-b", strings.ReplaceAll(tabledWiring, "standin", "lint-b"))
-		files["presets/lint-b/lint-b.conf"], files["checkers.jsonl"] = placedText, table
+		files["presets/lint-b/lint-b.conf"], files["checkers.jsonl"] = placedText, ""
+		if strings.Contains(files["package.json"], `"1.1.0"`) {
+			files["checkers.jsonl"] = table
+		}
 	}}
 	_, plan, refused, err := upgraded(t, u)
 	if refused != nil || err != nil {

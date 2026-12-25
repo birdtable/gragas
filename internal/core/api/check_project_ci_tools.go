@@ -41,40 +41,43 @@ type ciTools struct {
 // where its plugin gives none: its run line, or else its program with the words
 // of its setting. A run line that reads the staged files alone would pass in CI
 // without having looked. A run line with {table} is filled from the release as
-// init prints it, and "" where it cannot be.
-func commandInCI(tool string, m plugin.Tool, from runWords) string {
+// init prints it, and "" where it cannot be, with the reason the release gives.
+func commandInCI(tool string, m plugin.Tool, from runWords) (command, why string) {
 	if takesTable(m) {
-		line, _, err := filledRunLine(tool, m, from)
-		if err != nil || slices.Contains(strings.Fields(line), "--staged") {
-			return ""
+		line, unfilled, err := filledRunLine(tool, m, from)
+		switch {
+		case err != nil:
+			return "", plugin.Shown(err.Error())
+		case slices.Contains(strings.Fields(line), "--staged"):
+			return "", ""
 		}
-		return line
+		return line, unfilled
 	}
 	setting := []string{}
 	if s := m.Setting; s != nil && s.Argv != nil {
 		words, err := filled(s.Argv.Argv, map[string]string{plugin.HoleFile: project.PlaceFile{Tool: tool, Name: s.Argv.File}.Path()})
 		if err != nil {
-			return ""
+			return "", ""
 		}
 		setting = words
 	}
 	if w := m.Wiring; w != nil && w.RunLine != nil {
 		line, err := plugin.Fill(*w.RunLine, map[string]string{"tool": tool})
 		if err != nil || slices.Contains(strings.Fields(line), "--staged") {
-			return ""
+			return "", ""
 		}
 		if strings.Contains(" "+line+" ", " "+strings.Join(setting, " ")+" ") || len(setting) == 0 {
-			return line
+			return line, ""
 		}
 	}
 	if len(setting) == 0 || len(m.Programs) == 0 {
-		return ""
+		return "", ""
 	}
 	name := programName(m.Programs[0])
 	if name == "" {
-		return ""
+		return "", ""
 	}
-	return name + " " + strings.Join(setting, " ")
+	return name + " " + strings.Join(setting, " "), ""
 }
 
 // programName is the id of p, the name its command line starts with.
@@ -145,13 +148,9 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 		if len(must) == 0 {
 			continue
 		}
-		command := commandInCI(tool, c.manifests[tool], c.words)
+		command, unfilled := commandInCI(tool, c.manifests[tool], c.words)
 		if command == "" {
-			why := "its plugin gives no command that reads the whole tree"
-			if takesTable(c.manifests[tool]) {
-				_, unfilled, _ := filledRunLine(tool, c.manifests[tool], c.words)
-				why = firstSaid(mask(unfilled), why)
-			}
+			why := firstSaid(mask(unfilled), "its plugin gives no command that reads the whole tree")
 			var open []model.RuleID
 			out, open = c.noCommand(ctx, in, mask(tool), why, must, out)
 			unknown = append(unknown, open...)
