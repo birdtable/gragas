@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -206,6 +207,15 @@ func TestProjectInitNamesEveryFileInTheWayAtOnce(t *testing.T) {
 	w, _, f := placingWorld(t, tree)
 	root := w.Seed("taken", map[string]string{placedAt: "mine\n", same: placedText, "mine.conf": "mine\n"})
 	hosted(w, root)
+	p := joins(w, root)
+	p.Facts.Build.Names = []string{"linked.conf", "same.conf", "standin.conf"}
+	p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+		var out plugin.BuildResponse
+		for _, at := range []string{"linked.conf", "same.conf", "standin.conf"} {
+			out.Files = append(out.Files, plugin.BuiltFile{Path: at, Text: placedText, Role: plugin.RoleBuilt})
+		}
+		return out, nil
+	}
 	w.Link(root, linked, "../../../mine.conf")
 	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
 	if out.Word != model.Refused || out.Refusal == nil {

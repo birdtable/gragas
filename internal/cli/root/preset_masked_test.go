@@ -124,7 +124,7 @@ func presetShipped() map[string]string {
 		"presets/" + presetNamed + "/standin.conf": "lines\n",
 		at + "plugin.wasm":                         mod,
 		at + "plugin.json": `{"contract":4,"needs":[],"kind":"tool","name":"` + presetNamed + `","version":"1.0.0","tool":"` + presetNamed + `","tool_versions":">=1.0.0 <2.0.0",` +
-			`"targets":["source"],"provides":["entries","merge"],"merge":{"project":"project.json","file":"standin.conf"},"delivery":"place","extends":false,"warning":false,"place":["standin.conf"],` +
+			`"targets":["source"],"provides":["entries","build"],"build":{"names":["standin.conf"],"inputs":["standin.conf"],"mark":false,"own":"project.json"},"delivery":"place","extends":false,"warning":false,"place":["standin.conf"],` +
 			`"setting":{"file":"standin.conf","argv":["--config","{file}"]},"programs":[{"id":"` + presetNamed + `","path":"bin/standin","version_argv":["--version"],"versions":">=1.0.0 <2.0.0"}],` +
 			`"wasm":"` + digest.Prefixed([]byte(mod)) + `"}` + "\n",
 	}
@@ -137,6 +137,7 @@ func presetOwn(t *testing.T, files map[string]string) *journalProcess {
 	t.Helper()
 	const lock = ".gragas/lock.json"
 	j, _ := releasedInit(t, presetShipped(), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	buildsShipped(j, presetShipped())
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}
@@ -180,6 +181,9 @@ func TestPresetsLineToTypeIsNotGivenWithAListedName(t *testing.T) {
 			t.Run(name+", "+strings.Join(args, " "), func(t *testing.T) {
 				t.Parallel()
 				j := presetOwn(t, c.files)
+				if c.code == exit.Refused {
+					buildsShipped(j, presetShipped())
+				}
 				before := len(j.told() + sayOf(j))
 				if c.list != "" {
 					names := filepath.Join(t.TempDir(), "names")

@@ -61,6 +61,10 @@ func bringersOf(names, list string, byTag bool, unbuilt ...bool) map[string]func
 			t.Helper()
 			tree := placingRelease(t)
 			shipsPlugin(t, tree, "standin", places, builds...)
+			if plain {
+				delete(tree, "presets/standin/standin.conf")
+				delete(tree, "presets/other/other.conf")
+			}
 			w, _, f := projectInitWorldOf(t, tree, "")
 			listed(w)
 			f.NamesFile = names
@@ -87,6 +91,10 @@ func bringersOf(names, list string, byTag bool, unbuilt ...bool) map[string]func
 			t.Helper()
 			u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.1.0": placedText}, spoil: builds, files: files, git: byTag,
 				ask: func(a *coreapi.ProjectAsk) { a.NamesFile, a.Line = names, spaced }}
+			if plain {
+				u.places = nil
+				u.ships = func(files map[string]string) { shipsPlugin(t, files, "standin", places) }
+			}
 			u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 				t.Helper()
 				listed(w)
@@ -236,8 +244,8 @@ func TestInitWantsEveryPluginOfItsReleaseApproved(t *testing.T) {
 }
 
 // TestAPlanThatNeedsNoPluginIsAppliedBeforeTheApproval: for a release whose
-// plugins build no file the plan says what is to be approved, and is applied: placing a
-// file opens no plugin. With every plugin approved the plan says nothing of it.
+// plugins build no file the plan says what is to be
+// approved, and is applied: nothing to build opens no plugin. With every plugin approved the plan says nothing of it.
 //
 // Risk: a project that can't start before an approval it does not need yet, or a
 // person asked twice. Planted: the plan stopped for any plugin not approved.
@@ -266,8 +274,8 @@ func TestAPlanThatNeedsNoPluginIsAppliedBeforeTheApproval(t *testing.T) {
 				if done := b.change(t).Apply(t.Context(), ""); done.Word != model.Done {
 					t.Errorf("the apply ends %q: %+v", done.Word, done.Refusal)
 				}
-				if got, _ := b.w.File(b.root, placedAt); got != placedText {
-					t.Errorf("%s holds %q, want the release's bytes", placedAt, got)
+				if _, there := b.w.File(b.root, placedAt); there {
+					t.Errorf("%s was written", placedAt)
 				}
 			})
 		}

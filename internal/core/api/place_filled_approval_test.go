@@ -1,7 +1,6 @@
 package coreapi_test
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
