@@ -13,7 +13,7 @@ import (
 // by hand agrees with everything else the project keeps.
 func lockBaseChecks(ctx context.Context, l project.Loaded, list NameList, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
 	now := l.Records.Lock
-	if now.ReleaseVersion() == "" || ask.BaseRef == "" {
+	if now.ReleaseVersion() == "" {
 		return out
 	}
 	unchecked := func(why string) model.ProjectCheck {
