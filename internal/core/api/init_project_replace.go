@@ -16,6 +16,10 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
+// TypedPin is what the person typed to init that a pin with no lock is read
+// against: the rulebook, the version and the content hash, each "" for none.
+type TypedPin struct{ Rulebook, Version, Hash string }
+
 // UnlockedPin is the pin of the project at root when init sets the project up
 // from it: one of a release, in a project with no lock. built says the release
 // was made with gragas release, so the pin stays and init makes the lock it
@@ -25,20 +29,21 @@ import (
 // one that names a folder of the repository. Beside a lock of another form it is
 // a refusal, and beside one the disk does not give an error (otherLockForm). The
 // release is fetched into the cache and held to the fingerprint its tag states,
-// and to typed, first: a tree that is not the
+// and to said.Hash, first: a tree that is not the
 // one meant is a refusal (RefusalOf), and one that cannot be read is an error.
-// rulebook is the one the project is to follow in place of a pin that goes, ""
-// for the pin's: another is refused, as that is a switch. typed is the content
+// said.Rulebook is the one the project is to follow in place of a pin that goes, ""
+// for the pin's: another is refused, as that is a switch. said.Hash is the content
 // hash the person gave, "" for none (holdsSource). It is the hash of the release
-// of version, "" for the pin's: with another version it says nothing of the pin's.
-func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases, rulebook, version, typed string) (old *model.Pin, built bool, err error) {
-	old, why, err := unlockedPin(ctx, p, root, rs, rulebook, version, typed)
+// of said.Version, "" for the pin's: with another version it says nothing of the pin's.
+func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases, said TypedPin) (old *model.Pin, built bool, err error) {
+	old, why, err := unlockedPin(ctx, p, root, rs, said)
 	return old, old != nil && why == "", err
 }
 
 // unlockedPin is UnlockedPin with why the pin is one init replaces, as
 // holdsSource says it, "" for a built release.
-func unlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases, rulebook, version, typed string) (old *model.Pin, why string, err error) {
+func unlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases, said TypedPin) (old *model.Pin, why string, err error) {
+	rulebook, version, typed := said.Rulebook, said.Version, said.Hash
 	if _, err := p.Tree.Stat(root, projectLockPath); err == nil {
 		return nil, "", otherLockForm(p, root)
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -135,7 +140,7 @@ func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, 
 // is none. The pinned release again, in place of a pin that goes, is not ready,
 // as it is no built release.
 func (f ProjectInit) overPin(ctx context.Context, p port.Ports, root model.Root) (ProjectInit, error) {
-	old, why, err := unlockedPin(ctx, p, root, f.Releases, f.Rulebook, f.Version, f.ContentHash)
+	old, why, err := unlockedPin(ctx, p, root, f.Releases, TypedPin{Rulebook: f.Rulebook, Version: f.Version, Hash: f.ContentHash})
 	if err != nil {
 		return f, err
 	}

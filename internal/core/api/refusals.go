@@ -90,24 +90,29 @@ func fetchLock(p port.Ports, namesFile, start, pinFile string) (*model.LockRecor
 	return rec.Lock, err
 }
 
-// plannedFetch is project.FetchPlan, a refusal masked.
-func plannedFetch(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (model.Fetch, error) {
+// fetchRun is project.Fetch or project.FetchPlan.
+type fetchRun func(ctx context.Context, tree port.Tree, names port.FileNames, from project.FetchFrom, start, pinFile string) (model.Fetch, error)
+
+// lockedFetch is run held to the project's lock, a refusal masked.
+func lockedFetch(ctx context.Context, run fetchRun, p port.Ports, namesFile, start, pinFile string) (model.Fetch, error) {
+	from := fetchFrom(p)
 	lock, err := fetchLock(p, namesFile, start, pinFile)
 	if err != nil {
 		return model.Fetch{}, err
 	}
-	got, err := project.FetchPlan(ctx, p.Tree, p.FileNames, fetchFrom(p).Readers, start, pinFile, lock)
+	from.Lock = lock
+	got, err := run(ctx, p.Tree, p.FileNames, from, start, pinFile)
 	return got, maskedRefusal(p.Owned, namesFile, err)
+}
+
+// plannedFetch is project.FetchPlan, a refusal masked.
+func plannedFetch(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (model.Fetch, error) {
+	return lockedFetch(ctx, project.FetchPlan, p, namesFile, start, pinFile)
 }
 
 // fetchedProject is project.Fetch, a refusal masked.
 func fetchedProject(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (model.Fetch, error) {
-	lock, err := fetchLock(p, namesFile, start, pinFile)
-	if err != nil {
-		return model.Fetch{}, err
-	}
-	got, err := project.Fetch(ctx, p.Tree, p.FileNames, fetchFrom(p), start, pinFile, lock)
-	return got, maskedRefusal(p.Owned, namesFile, err)
+	return lockedFetch(ctx, project.Fetch, p, namesFile, start, pinFile)
 }
 
 // projectPlace is project.Place, a refusal masked.

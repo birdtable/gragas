@@ -436,8 +436,8 @@ func TestLoadRefusesACachedReleaseWhoseHashDiffers(t *testing.T) {
 			if got.Rulebook != "" {
 				t.Errorf("AtLock's rulebook = %q, want none", got.Rulebook)
 			}
-			var refused *project.CopyRefused
-			if !errors.As(err, &refused) {
+			_, ok := errors.AsType[*project.CopyRefused](err)
+			if !ok {
 				t.Fatalf("AtLock = %v, want a *project.CopyRefused", err)
 			}
 			for _, s := range []string{pinName, "content hash " + now, "the lock's fingerprint is " + want} {

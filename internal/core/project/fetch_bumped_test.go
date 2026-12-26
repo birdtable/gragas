@@ -32,7 +32,7 @@ func TestFetchBringsTheLocksAndThePinsRelease(t *testing.T) {
 	fresh := fetchWorld(t)
 	fresh.SeedRelease(releaseFrom, "v1.1.0", next)
 	fresh.Seed(repoDir, git(map[string]string{pinName: bumped}))
-	first, err := project.FetchAt(t.Context(), fresh.Ports().Tree, fresh.Ports().FileNames, from(fresh.Ports(), ""), repoDir, pinName, "")
+	first, err := project.FetchAt(t.Context(), fresh.Ports().Tree, fresh.Ports().FileNames, from(fresh.Ports(), ""), repoDir, pinName)
 	if err != nil || first.Sum == "" || first.Sum == locked {
 		t.Fatalf("the sum of 1.1.0 = %+v, %v", first, err)
 	}
@@ -49,7 +49,7 @@ func TestFetchBringsTheLocksAndThePinsRelease(t *testing.T) {
 			w := fetchWorld(t)
 			w.SeedRelease(releaseFrom, "v1.1.0", next)
 			w.Seed(repoDir, git(map[string]string{pinName: bumped}))
-			got, err := project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, stating(w.Ports(), map[string]string{"1.1.0": c.states}), repoDir, pinName, lockedAt(locked))
+			got, err := project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, holding(stating(w.Ports(), map[string]string{"1.1.0": c.states}), lockedAt(locked)), repoDir, pinName)
 			if err != nil || got.State != model.FetchPlaced || got.Sum != locked || got.Pinned == nil ||
 				got.Pinned.Version != "1.1.0" || got.Pinned.Sum != first.Sum || got.Pinned.State != c.state {
 				t.Fatalf("Fetch = %+v (pinned %+v), %v", got, got.Pinned, err)
@@ -86,7 +86,7 @@ func TestFetchHoldsTheTreeToTheLockAndItsTag(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := fetchWorld(t)
-			_, err := project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, stating(w.Ports(), map[string]string{"1.0.0": c.states}), repoDir, pinName, lockedAt(c.lock))
+			_, err := project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, holding(stating(w.Ports(), map[string]string{"1.0.0": c.states}), lockedAt(c.lock)), repoDir, pinName)
 			_, tagged := errors.AsType[*project.TagRefused](err)
 			_, hashed := errors.AsType[*project.HashRefused](err)
 			if (tagged || hashed) != c.refused || (!c.refused && err != nil) {

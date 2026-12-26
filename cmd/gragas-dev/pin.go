@@ -101,7 +101,7 @@ func pinPlace(ctx context.Context, root string, environ []string) (got model.Fet
 	// no file is a first placing; any other fault of it fetches nothing
 	hash, err := pinned.Fingerprint(abs)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return model.Fetch{}, "", err
+		return model.Fetch{}, "", fmt.Errorf("the recorded fingerprint: %w", err)
 	}
 	program, err := exec.LookPath("git")
 	if err != nil {
@@ -120,7 +120,7 @@ func pinPlace(ctx context.Context, root string, environ []string) (got model.Fet
 	}
 	tree := &hostfs.Tree{}
 	defer func() { err = errors.Join(err, tree.Close()) }()
-	got, err = project.FetchAt(ctx, tree, tree, project.FetchFrom{Readers: remote.Readers(), Stated: tagUnread}, abs, pinned.PinFile, hash)
+	got, err = project.FetchAt(ctx, tree, tree, project.FetchFrom{Readers: remote.Readers(), Stated: tagUnread, Hash: hash}, abs, pinned.PinFile)
 	if err != nil {
 		return got, rels, fmt.Errorf("fetch the pinned release%s: %w", pinned.Named(abs, rels), err)
 	}

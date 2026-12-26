@@ -31,11 +31,11 @@ func TestAChangedSourceReadsOnlyTheLocksTree(t *testing.T) {
 			w.Seed(repoDir, git(map[string]string{pinName: strings.Replace(lockedPin, releaseFrom, elsewhere, 1)}))
 			p := w.Ports()
 			// its copy is in the cache, fetched under its own sum
-			first, err := project.FetchAt(t.Context(), p.Tree, p.FileNames, from(p, ""), repoDir, pinName, "")
+			first, err := project.FetchAt(t.Context(), p.Tree, p.FileNames, from(p, ""), repoDir, pinName)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := project.FetchAt(t.Context(), p.Tree, p.FileNames, from(p, ""), repoDir, pinName, first.Sum); err != nil {
+			if _, err := project.FetchAt(t.Context(), p.Tree, p.FileNames, hashed(from(p, ""), first.Sum), repoDir, pinName); err != nil {
 				t.Fatal(err)
 			}
 			l, err := project.Load(p.Tree, p.FileNames, repoDir, pinName)

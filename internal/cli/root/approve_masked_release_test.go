@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	gragasproject "github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -37,16 +36,12 @@ func TestAMaskedApprovalOfAReleaseSaysNoDigest(t *testing.T) {
 			"plugins/helper/1.0.0/plugin.json": string(manifest), "plugins/helper/1.0.0/plugin.wasm": string(module),
 		})
 		sum := seedPlugin(j, manifest, module)
-		lock, err := gragasproject.WriteLockRecord(model.LockRecord{Release: "demo", Version: "1.0.0", Commit: strings.Repeat("ab", 20), Fingerprint: hash,
-			Files: []model.LockFile{}, Tools: []model.LockFile{}, Plugins: []model.LockPlugin{}})
-		if err != nil {
-			t.Fatal(err)
-		}
+		lock := `{"commit":"` + strings.Repeat("ab", 20) + `","files":[],"fingerprint":"` + hash + `","format":3,"package":"","plugins":[],"release":"demo","tools":[],"version":"1.0.0","written":[]}` + "\n"
 		j.sc.out.SeedBundles(string(j.root), nil)
 		j.sc.out.Seed(".", map[string]string{
-			pinPath:                `{"format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n",
-			gragasproject.LockPath: string(lock),
-			".git":                 gitFile,
+			pinPath:             `{"format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n",
+			".gragas/lock.json": lock,
+			".git":              gitFile,
 		})
 		runs(t, j, exit.Done, "fetch", "--apply")
 		j.sc.out.Said, j.sc.out.Shown, j.sc.diag.Said = nil, nil, nil

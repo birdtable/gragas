@@ -41,23 +41,23 @@ func fetchWorld(t *testing.T) *porttest.World {
 
 func plan(t *testing.T, w *porttest.World, lock *model.LockRecord) (model.Fetch, error) {
 	t.Helper()
-	return project.FetchPlan(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName, lock)
+	return project.FetchPlan(t.Context(), w.Ports().Tree, w.Ports().FileNames, holding(from(w.Ports(), ""), lock), repoDir, pinName)
 }
 
 func fetch(t *testing.T, w *porttest.World, lock *model.LockRecord) (model.Fetch, error) {
 	t.Helper()
-	return project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, from(w.Ports(), ""), repoDir, pinName, lock)
+	return project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, holding(from(w.Ports(), ""), lock), repoDir, pinName)
 }
 
 // fetchAt is FetchAt over p, the tag stating no fingerprint.
 func fetchAt(t *testing.T, p port.Ports, hash string) (model.Fetch, error) {
 	t.Helper()
-	return project.FetchAt(t.Context(), p.Tree, p.FileNames, from(p, ""), repoDir, pinName, hash)
+	return project.FetchAt(t.Context(), p.Tree, p.FileNames, hashed(from(p, ""), hash), repoDir, pinName)
 }
 
 // from is what Fetch brings a release with over p, each tag stating stated.
 func from(p port.Ports, stated string) project.FetchFrom {
-	return project.FetchFrom{Readers: port.Readers{Medium: p.Medium, Remote: p.Remote},
+	return project.FetchFrom{Medium: p.Medium, Remote: p.Remote,
 		Stated: func(model.TagInfo, string, string) (string, error) { return stated, nil }}
 }
 
@@ -202,7 +202,7 @@ func TestAReleaseIsHeldToWhatItsTagStates(t *testing.T) {
 		w := fetchWorld(t)
 		with := from(w.Ports(), "")
 		with.Stated = stated
-		got, err := project.FetchAt(t.Context(), w.Ports().Tree, w.Ports().FileNames, with, repoDir, pinName, hash)
+		got, err := project.FetchAt(t.Context(), w.Ports().Tree, w.Ports().FileNames, hashed(with, hash), repoDir, pinName)
 		return got, w, err
 	}
 	states := func(hash string, err error) project.Stated {
@@ -284,10 +284,10 @@ func TestFetchOfAFolderHasNothingToFetch(t *testing.T) {
 	p := w.Ports()
 	for name, run := range map[string]func() (model.Fetch, error){
 		"FetchPlan": func() (model.Fetch, error) {
-			return project.FetchPlan(t.Context(), p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName, nil)
+			return project.FetchPlan(t.Context(), p.Tree, p.FileNames, from(p, ""), repoDir, pinName)
 		},
 		"Fetch": func() (model.Fetch, error) {
-			return project.Fetch(t.Context(), p.Tree, p.FileNames, from(p, ""), repoDir, pinName, nil)
+			return project.Fetch(t.Context(), p.Tree, p.FileNames, from(p, ""), repoDir, pinName)
 		},
 	} {
 		got, err := run()
@@ -315,13 +315,24 @@ func TestFetchWithNoGitIsNotReady(t *testing.T) {
 	w.Seed(repoDir, git(map[string]string{pinName: lockedPin}))
 	w.RemoteMissing()
 	p := w.Ports()
-	_, err := project.FetchPlan(t.Context(), p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName, lockedAt(noTree))
+	_, err := project.FetchPlan(t.Context(), p.Tree, p.FileNames, holding(from(p, ""), lockedAt(noTree)), repoDir, pinName)
 	notReady(t, err, pinName+":1:", "programs.git", "GRAGAS_GIT")
 	noPath(t, err)
-	_, err = project.Fetch(t.Context(), p.Tree, p.FileNames, from(p, ""), repoDir, pinName, lockedAt(noTree))
+	_, err = project.Fetch(t.Context(), p.Tree, p.FileNames, holding(from(p, ""), lockedAt(noTree)), repoDir, pinName)
 	notReady(t, err, pinName+":1:", "programs.git", "GRAGAS_GIT")
 	noPath(t, err)
 	_, err = fetchAt(t, p, "")
 	notReady(t, err, pinName+":1:", "programs.git", "GRAGAS_GIT")
 	noPath(t, err)
+}
+
+// holding is from holding the fetch to lock, and hashed to hash.
+func holding(from project.FetchFrom, lock *model.LockRecord) project.FetchFrom {
+	from.Lock = lock
+	return from
+}
+
+func hashed(from project.FetchFrom, hash string) project.FetchFrom {
+	from.Hash = hash
+	return from
 }

@@ -36,7 +36,7 @@ func loadLocked(t *testing.T, tree port.Tree, names port.FileNames, rd port.Read
 }
 
 // noTree is a fingerprint no tree of a test has.
-var noTree = "t2:" + strings.Repeat("0", 64)
+const noTree = "t2:0000000000000000000000000000000000000000000000000000000000000000"
 
 // bumpedPin is a project whose pin was bumped to 1.1.0 and fetched, with the
 // release 1.0.0 the lock names fetched too: Load finds the pin at 1.1.0.

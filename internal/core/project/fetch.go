@@ -61,6 +61,10 @@ type Stated func(info model.TagInfo, rulebook, version string) (string, error)
 type FetchFrom struct {
 	port.Readers
 	Stated Stated
+	// Lock is the project's lock, which Fetch and FetchPlan hold its release
+	// to. Hash is what FetchAt holds the pin's release to, "" for none.
+	Lock *model.LockRecord
+	Hash string
 }
 
 // errNoStated is a release fetched by a caller that handed no reader of the
@@ -121,8 +125,9 @@ func Place(tree port.Tree, names port.FileNames, start, pinFile string) (model.R
 // is FetchMissing; a copy of the lock's release with the lock's fingerprint is
 // FetchHeld, and one with another, FetchChanged, naming its Sum. A pin that
 // names another version than the lock has that release in Pinned.
-func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, rd port.Readers, start, pinFile string, lock *model.LockRecord) (model.Fetch, error) {
-	f, done, err := readRelease(tree, names, rd.Medium, rd.Remote, start, pinFile)
+func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile string) (model.Fetch, error) {
+	lock := from.Lock
+	f, done, err := readRelease(tree, names, from.Medium, from.Remote, start, pinFile)
 	if err != nil || done {
 		return f.out, err
 	}
@@ -165,7 +170,8 @@ func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, rd por
 // states, and said in Pinned: one whose tag states none is FetchFirst, and no
 // copy of it is kept. A release that is not what its tag states is a
 // *TagRefused.
-func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile string, lock *model.LockRecord) (model.Fetch, error) {
+func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile string) (model.Fetch, error) {
+	lock := from.Lock
 	f, done, err := readRelease(tree, names, from.Medium, from.Remote, start, pinFile)
 	if err != nil || done {
 		return f.out, err
@@ -203,7 +209,8 @@ func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, from Fetch
 // summed and removed, and Sum is the hash to write: FetchFirst. It is held to
 // what its tag states first, the rulebook, the version and the fingerprint,
 // and HeldTo says whether the tag states a fingerprint at all.
-func FetchAt(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile, hash string) (model.Fetch, error) {
+func FetchAt(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile string) (model.Fetch, error) {
+	hash := from.Hash
 	f, done, err := readRelease(tree, names, from.Medium, from.Remote, start, pinFile)
 	if err != nil || done {
 		return f.out, err

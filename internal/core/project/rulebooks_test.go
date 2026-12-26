@@ -119,7 +119,7 @@ func fetchFrom(t *testing.T, w *porttest.World, rd port.Readers) (model.Fetch, e
 	t.Helper()
 	f := from(w.Ports(), "")
 	f.Readers = rd
-	return project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, f, repoDir, pinName, recorded(t, w.Ports().Tree))
+	return project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, holding(f, recorded(t, w.Ports().Tree)), repoDir, pinName)
 }
 
 // TestTheRulebooksOfAProjectAreWhatItRecorded: a pin of a release is one entry,
@@ -180,7 +180,7 @@ func TestALoadReadsThePackageAndAFetchDoesNot(t *testing.T) {
 		t.Errorf("Load looked for %+v and fetched %d times; want %+v and none", asks.entries, asks.released, want)
 	}
 	asks.entries = nil
-	if got, err := project.FetchPlan(t.Context(), tree, names, rd, repoDir, pinName, recorded(t, tree)); err != nil || got.State != model.FetchMissing || asks.released != 0 {
+	if got, err := project.FetchPlan(t.Context(), tree, names, holding(project.FetchFrom{Readers: rd}, recorded(t, tree)), repoDir, pinName); err != nil || got.State != model.FetchMissing || asks.released != 0 {
 		t.Errorf("FetchPlan = %+v, %v after %d fetches; want the release missing and none", got, err, asks.released)
 	}
 	if got, err := fetchFrom(t, w, rd); err != nil || got.State != model.FetchPlaced || got.Sum != sum || asks.released != 1 {
