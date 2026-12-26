@@ -5966,7 +5966,7 @@ linters:
       # interpreter make its config in this one file.
       - path: ^internal/host/plugin/compiler_test\.go$
         linters: [forbidigo]
-        text: "NewRuntimeConfigCompiler picks wazero's compiler"
+        text: "arch\\.ports\\.6: NewRuntimeConfigCompiler picks wazero's compiler"
       # supply.scans.3: gragas-dev, gragas-generate, gragas-new,
       # gragas-release are the dev tools, never shipped (A30).
       # Each reads and writes the tree its user points it at, walks that tree
