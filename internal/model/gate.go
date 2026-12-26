@@ -138,7 +138,7 @@ func failingKinds() []GateKind {
 		GateInstalledFileDiffers, GateBaselinePastZeroBy, GateBaselineGrown, GateProjectCheckMissing,
 		GateRenderingEdited, GateRenderingMissing, GateWiringMissing, GatePlacedOutOfDate, GateNotJudged,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened,
-		GateCheckPublisher, GatePackageNotTaken}
+		GateCheckPublisher, GatePackageNotTaken, GateLockChanged}
 }
 
 // Fails says whether f ends a project's check on findings.
