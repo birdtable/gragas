@@ -70,14 +70,15 @@ func openDocsSource(ctx context.Context, p port.Ports, ask docsAsk) (docsSource,
 
 func pinnedSource(ctx context.Context, p port.Ports, ask docsAsk) (docsSource, error) {
 	var none docsSource
-	l, err := loadProject(ctx, p, ask.NamesFile, string(ask.Here), ask.PinFile)
+	of := ProjectAsk{Releases: ask.releases, NamesFile: ask.NamesFile, through: ask.through}
+	l, err := loadLocked(ctx, p, of.readers(p), ask.NamesFile, string(ask.Here), ask.PinFile)
 	if err != nil {
 		return none, projectNotReady(err)
 	}
 	if err := refuseOpenRun(ctx, p, l.Root); err != nil {
 		return none, err
 	}
-	rep, got, err := projectBook(ctx, p, l, ProjectAsk{Releases: ask.releases, NamesFile: ask.NamesFile})
+	rep, got, err := projectBook(ctx, p, l, of)
 	if err != nil {
 		return none, err
 	}

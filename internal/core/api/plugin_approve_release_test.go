@@ -13,10 +13,10 @@ import (
 // shippedRelease is a world whose releases cache holds a release that ships
 // more, the pin's words that name it, and what reads it. The folder /proj has
 // no pin.
-func shippedRelease(t *testing.T, more map[string]string) (*porttest.World, model.Pin, coreapi.Releases) {
+func shippedRelease(t *testing.T, more map[string]string) (*porttest.World, model.NamedRelease, coreapi.Releases) {
 	t.Helper()
 	w, l, a := releasePinFrom(t, bookFrom, func(*model.Book) {}, more)
-	return w, model.Pin{Source: l.Pin.Source, Version: l.Pin.Version, ContentHash: l.Pin.ContentHash}, a.Releases
+	return w, model.NamedRelease{Source: l.Pin.Source, Version: l.Pin.Version, ContentHash: l.Records.Lock.Fingerprint}, a.Releases
 }
 
 // approvedNow says whether this machine approves d.
@@ -105,12 +105,12 @@ func TestAReleaseIsNamedByItsHash(t *testing.T) {
 	t.Parallel()
 	ships, _ := shippedZed()
 	w, from, rs := shippedRelease(t, ships)
-	for name, edit := range map[string]func(*model.Pin){
-		"no hash":              func(f *model.Pin) { f.ContentHash = "" },
-		"a hash of other form": func(f *model.Pin) { f.ContentHash = "sha256:" + strings.Repeat("0", 64) },
-		"another tree's hash":  func(f *model.Pin) { f.ContentHash = from.ContentHash[:3] + strings.Repeat("0", 64) },
-		"no source":            func(f *model.Pin) { f.Source = "" },
-		"no whole version":     func(f *model.Pin) { f.Version = "v0.9" },
+	for name, edit := range map[string]func(*model.NamedRelease){
+		"no hash":              func(f *model.NamedRelease) { f.ContentHash = "" },
+		"a hash of other form": func(f *model.NamedRelease) { f.ContentHash = "sha256:" + strings.Repeat("0", 64) },
+		"another tree's hash":  func(f *model.NamedRelease) { f.ContentHash = from.ContentHash[:3] + strings.Repeat("0", 64) },
+		"no source":            func(f *model.NamedRelease) { f.Source = "" },
+		"no whole version":     func(f *model.NamedRelease) { f.Version = "v0.9" },
 	} {
 		f := from
 		edit(&f)

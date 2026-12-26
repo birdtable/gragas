@@ -86,13 +86,8 @@ func releaseProject(t *testing.T, env map[string]string) (dir, source string) {
 	gitIn(t, dir, env, "init", "-q")
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
-	releasePin(t, dir, source, "")
-	first := run(t, dir, env, "fetch", "--apply")
-	m := contentHashLine.FindStringSubmatch(flat(first.stdout + first.stderr))
-	if m == nil {
-		t.Fatalf("fetch of a first pin names no content_hash line\n%s%s", first.stdout, first.stderr)
-	}
-	releasePin(t, dir, source, m[1])
+	releasePin(t, dir, source)
+	lockExample(t, dir)
 	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0)
 	return dir, source
 }

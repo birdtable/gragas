@@ -95,7 +95,7 @@ func TestProjectInitWritesThePinTheStateTheLockAndItsYesInTheHistoryAndNothingEl
 		t.Fatal("no pin written")
 	}
 	got, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.json", []byte(pin))
-	if err != nil || got.Rulebook != "fixture-parent" || got.Version != "0.9.0" || got.ContentHash != f.ContentHash || !slices.Equal(got.Tags, []string{"part:base"}) {
+	if err != nil || got.Rulebook != "fixture-parent" || got.Version != "0.9.0" || !slices.Equal(got.Tags, []string{"part:base"}) {
 		t.Errorf("the pin written = %+v, %v", got, err)
 	}
 	lockText, _ := w.File(root, ".gragas/lock.json")
@@ -390,8 +390,8 @@ func TestProjectInitPinsTheFingerprintOfAVersionsFolderItComputes(t *testing.T) 
 	}
 	pin, _ := w.File(root, ".gragas/pin.json")
 	got, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.json", []byte(pin))
-	if err != nil || got.ContentHash != hash {
-		t.Errorf("the pin holds %q, %v; want the computed %q", got.ContentHash, err, hash)
+	if err != nil || got.Rulebook == "" {
+		t.Errorf("the pin written = %+v, %v", got, err)
 	}
 	lockText, _ := w.File(root, ".gragas/lock.json")
 	lock, err := project.ReadLockRecord(".gragas/lock.json", []byte(lockText))
@@ -400,6 +400,9 @@ func TestProjectInitPinsTheFingerprintOfAVersionsFolderItComputes(t *testing.T) 
 	}
 	if lock.Commit != "" {
 		t.Errorf("the lock of a folder names the commit %q; want none", lock.Commit)
+	}
+	if lock.Fingerprint != hash {
+		t.Errorf("the lock holds %q, want the computed %q", lock.Fingerprint, hash)
 	}
 }
 

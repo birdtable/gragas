@@ -101,7 +101,7 @@ func tablesRefused(err error) bool {
 }
 
 // RefusedRelease is whether err is a pinned release refused: one without the
-// pin's content hash, or whose files are not the ones its fingerprint
+// content hash it is held to, or whose files are not the ones its fingerprint
 // holds. Such a run ends refused, not not ready: fetching it again does not
 // mend it.
 func RefusedRelease(err error) bool {
@@ -115,7 +115,12 @@ func planRefusal(err error, pin pinned, again string) error {
 	if !RefusedRelease(err) {
 		return err
 	}
-	hint := wayOut(err, pin, "hold "+pin.field+" to the content hash the "+pin.role+"'s maintainer gives for "+pin.name())
+	hold := "hold " + pin.field + " to the content hash the " + pin.role + "'s maintainer gives for " + pin.name()
+	if pin.field == lockFingerprint {
+		// a lock is never edited by hand
+		hold = holdHint(pin)
+	}
+	hint := wayOut(err, pin, hold)
 	if again != "" {
 		hint += ", then run " + again
 	}
@@ -182,8 +187,8 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	var got release.Fetched
 	var err error
 	medium := p.Medium
-	if pin.own.Version != "" {
-		medium = furtherReaders(p, pin.say).For(pin.own)
+	if pin.through != nil {
+		medium = pin.through
 	}
 	if rs.Fetch {
 		got, err = release.Fetch(ctx, port.Readers{Medium: medium, Remote: p.Remote}, p.Tree, rs.Cache, want, nil)

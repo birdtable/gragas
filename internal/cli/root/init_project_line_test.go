@@ -100,7 +100,7 @@ func applyLine(t *testing.T, j *journalProcess) []string {
 
 // TestInitOfAProjectHoldsTheLineToApplyToTheReleasePlanned: the line a plan
 // ends on names the content hash of the release it showed, once, whether a
-// flag gave it, a person typed it or the tag's message did. That line writes the pin at that
+// flag gave it, a person typed it or the tag's message did. That line locks that
 // hash, and over a tag moved in between it is refused and writes nothing.
 // Risk: a person says yes to one release and gets another.
 func TestInitOfAProjectHoldsTheLineToApplyToTheReleasePlanned(t *testing.T) {
@@ -127,8 +127,8 @@ func TestInitOfAProjectHoldsTheLineToApplyToTheReleasePlanned(t *testing.T) {
 			if code := same.run(); code != exit.Done {
 				t.Fatalf("the line ends %d\n%s", code, same.told())
 			}
-			if pin := same.file(pinPath); !strings.Contains(pin, hash) {
-				t.Errorf("the pin does not hold %s:\n%s", hash, pin)
+			if lock := same.file(".gragas/lock.json"); !strings.Contains(lock, hash) {
+				t.Errorf("the lock does not hold %s:\n%s", hash, lock)
 			}
 			moved, other := releasedInit(t, map[string]string{"changelog.json": "{}\n"}, line...)
 			if code := moved.run(); code == exit.Done || moved.has(pinPath) || other == hash || !strings.Contains(moved.told(), "hash-mismatch") {
@@ -149,7 +149,7 @@ func TestInitOfAProjectHoldsTheLineToApplyToTheReleasePlanned(t *testing.T) {
 func TestInitOfAProjectSaysWhatWasAnsweredInTheLineToApply(t *testing.T) {
 	t.Parallel()
 	source := map[string]string{"rulebook.yaml": "format: 3\nname: demo\n"}
-	hand := `{"content_hash":"` + porttest.TreeSum(source) + `","format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"0.8.0"}` + "\n"
+	hand := `{"format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"0.8.0"}` + "\n"
 	_, hash := releasedInit(t, kindsTree(t))
 	for name, c := range map[string]struct {
 		args, answers []string

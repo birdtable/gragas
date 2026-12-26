@@ -109,12 +109,8 @@ func TestOnlyThePinnedReleaseTakesFromARule(t *testing.T) {
 		set func(pin *model.Pin, held string)
 		red int
 	}{
-		"the release the pin names": {func(pin *model.Pin, held string) { pin.Version, pin.ContentHash = "1.0.0", held }, 0},
-		"a hash and no version":     {func(pin *model.Pin, held string) { pin.ContentHash = held }, 1},
-		"a version and no hash":     {func(pin *model.Pin, _ string) { pin.Version = "1.0.0" }, 1},
-		"the hash of other bytes": {func(pin *model.Pin, _ string) {
-			pin.Version, pin.ContentHash = "1.0.0", "t2:"+strings.Repeat("0", 64)
-		}, 1},
+		"the release the pin names": {func(pin *model.Pin, _ string) { pin.Version = "1.0.0" }, 0},
+		"no version":                {func(*model.Pin, string) {}, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

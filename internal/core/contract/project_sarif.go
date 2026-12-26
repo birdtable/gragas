@@ -28,8 +28,6 @@ func projectText(k model.GateKind) string {
 		return "A waiver's suppression text does not carry its id, or a new ignore comment on a must rule cites no open waiver's id"
 	case model.GateArchived:
 		return "The pinned rulebook is archived: it takes no further changes"
-	case model.GateUpgradeOwed:
-		return "The lock holds another release than the pin: an upgrade's yes is owed"
 	case model.GateInstalledFileDiffers:
 		return "An installed file, of the release's build or below .gragas/presets, does not have the digest the lock holds for it, or is gone"
 	case model.GateUntestedVersion:
@@ -64,6 +62,19 @@ func projectText(k model.GateKind) string {
 		return "A file a rendering manifest lists is gone"
 	case model.GateWiringMissing:
 		return "A hook or CI line that init prints is in none of the files it is looked for in"
+	default:
+		return lockText(k)
+	}
+}
+
+// lockText is projectText for the kinds that hold the lock to another record,
+// and recordedText for the rest.
+func lockText(k model.GateKind) string {
+	switch k {
+	case model.GateUpgradeOwed:
+		return "The lock holds another release than the pin: an upgrade's yes is owed"
+	case model.GateLockChanged:
+		return "The lock holds its release to another fingerprint than at the merge base, and one release has one fingerprint"
 	default:
 		return recordedText(k)
 	}

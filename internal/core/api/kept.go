@@ -136,7 +136,7 @@ func resolvedOf(ctx context.Context, p port.Ports, ask ProjectAsk, book model.Bo
 }
 
 // notThere says err is that of a release the cache does not hold under the
-// pin's hash.
+// fingerprint wanted.
 func notThere(err error) bool {
 	r, ok := errors.AsType[*release.Refused](err)
 	return errors.Is(err, port.ErrNotFetched) || ok && r.Cause == release.HashMismatch

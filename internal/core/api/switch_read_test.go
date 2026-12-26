@@ -7,6 +7,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -62,8 +63,9 @@ func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest
 		}
 	}
 	w.Seed(switchRepo, map[string]string{
-		".git":  "gitdir: elsewhere\n",
-		pinFile: `{"content_hash":"` + fromHash + `","format":1,"rulebook":"` + pinned + `","source":"` + switchFrom + `","tags":["part:base"],"version":"0.9.0"}` + "\n",
+		".git":              "gitdir: elsewhere\n",
+		pinFile:             `{"format":1,"rulebook":"` + pinned + `","source":"` + switchFrom + `","tags":["part:base"],"version":"0.9.0"}` + "\n",
+		".gragas/lock.json": lockJSON(pinned, "0.9.0", digest.Prefixed(nil), "", fromHash),
 	})
 	return w, fromHash, toHash
 }
@@ -114,7 +116,7 @@ func TestASwitchHoldsEachReleaseToTheRulebookItNames(t *testing.T) {
 		{name: "a target of another rulebook", pinned: "fixture-parent", target: "globex",
 			says: "the target read for globex 0.9.0 is the rulebook fixture-parent", hint: "hold the switch's content hash to the content hash the maintainer of globex"},
 		{name: "a pinned release of another rulebook", pinned: "acme", renamed: "globex", target: "globex",
-			says: "the release read for acme 0.9.0 is the rulebook fixture-parent", hint: "hold .gragas/pin.json: content_hash to the content hash the maintainer of acme"},
+			says: "the release read for acme 0.9.0 is the rulebook fixture-parent", hint: "put .gragas/lock.json back as it was committed, or ask the maintainer of acme"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()

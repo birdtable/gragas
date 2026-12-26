@@ -117,7 +117,8 @@ func linterPinned(t *testing.T, part string, files map[string]string, prose bool
 		t.Fatalf("Fetch the release: %v", err)
 	}
 	l.Rulebook = got.Root
-	l.Pin.Source, l.Pin.Version, l.Pin.ContentHash = parentSource, "0.9.0", hash
+	l.Pin.Source, l.Pin.Version = parentSource, "0.9.0"
+	l.Records.Lock = &model.LockRecord{Release: l.Pin.Rulebook, Version: "0.9.0", Fingerprint: hash}
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
 	ports := w.Ports()
 	a := asked()

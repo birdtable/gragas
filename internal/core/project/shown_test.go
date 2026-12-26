@@ -21,7 +21,7 @@ func TestAFindingSaysAFilesWordsEscaped(t *testing.T) {
 		files["packages/api/.gragas/manifest.json"] = `{"format":1,"name":"api","parts":["` + word + `"]}` + "\n"
 		w.Seed(repoDir, files)
 		tree := w.Ports().Tree
-		l, err := project.Load(t.Context(), tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName)
+		l, err := loadLocked(t, tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName)
 		if err != nil {
 			t.Fatal(err)
 		}

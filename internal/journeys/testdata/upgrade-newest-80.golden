@@ -7,9 +7,10 @@ What changes
   the lock moves from release 0.9.0 to 1.0.0 of fixture-parent: a major release
   release 1.0.0 is the target: the newest the source lists, with no installed
   build found
-  .gragas/pin.json moves from release 0.9.0 to 1.0.0, held to content_hash
-  t2:006a0c20dc08adc1a92d82f15a7a1ba9815a39f11ee322fc8d5e2d323ec8224e, which the
-  source gives: the project holds no record of this release
+  release 1.0.0 is held to fingerprint
+  t2:006a0c20dc08adc1a92d82f15a7a1ba9815a39f11ee322fc8d5e2d323ec8224e, which its
+  tag states
+  .gragas/pin.json moves from release 0.9.0 to 1.0.0
   release 1.0.0 is not withdrawn, as the source's list says now
   rule std.errors.2: should to must
   rule std.errors.3: active to retired
@@ -21,12 +22,14 @@ What is written where
   .gragas/.gitignore: git does not take this machine's state file, state.json,
   holds.json, which check makes, or the folder runs/
   .gragas/.gitattributes: git checks out gragas's records with LF line ends
-  .gragas/pin.json: release 1.0.0 and its content_hash
+  .gragas/pin.json: release 1.0.0
   .gragas/lock.json: release 1.0.0, its commit, its fingerprint and the digest
   of each of its files
   .gragas/history.jsonl: one line for this yes
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
-    gragas upgrade --apply
+    gragas upgrade --content-hash
+t2:006a0c20dc08adc1a92d82f15a7a1ba9815a39f11ee322fc8d5e2d323ec8224e --to 1.0.0
+--apply
 --- stderr

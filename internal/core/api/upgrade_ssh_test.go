@@ -50,7 +50,7 @@ func TestAnUpgradeOfAnSSHSourceGoesThroughACloneAndBack(t *testing.T) {
 	}
 	hash := func(v string) string { return porttest.TreeSum(files(v)) }
 	pinAt := func(v, source string) string {
-		return strings.NewReplacer(upFrom, source, "part:base", "part:go").Replace(upPin(v, hash(v)))
+		return strings.NewReplacer(upFrom, source, "part:base", "part:go").Replace(upPin(v))
 	}
 	u.files = map[string]string{pinFile: pinAt("1.0.0", ssh), upLock: upLockOf("1.0.0", hash("1.0.0"), files("1.0.0"))}
 	u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
@@ -76,6 +76,7 @@ func TestAnUpgradeOfAnSSHSourceGoesThroughACloneAndBack(t *testing.T) {
 	p.Medium = sshUnlisted{p.Medium}
 	check := func() error {
 		a := asked()
+		a.Files.Lock = upLock
 		a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: p.Schema}
 		_, err := coreapi.CheckProjectAt(t.Context(), p, upRepo, pinFile, a)
 		return err

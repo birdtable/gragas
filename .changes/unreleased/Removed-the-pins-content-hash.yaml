@@ -1,0 +1,4 @@
+kind: Removed
+body: >-
+  `.gragas/pin.json` no longer holds `content_hash`, and a pin that has it is refused: take it out. The fingerprint in `.gragas/lock.json` holds a project that is set up to its release, so every command that reads a release needs the lock: where it is missing, put it back as it was committed, and run `gragas init` only for a project that was never locked. `gragas fetch --apply` brings the release the lock holds, and the pin's when the pin names another.
+time: 2026-12-25T03:21:00Z

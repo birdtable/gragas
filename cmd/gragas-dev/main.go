@@ -139,9 +139,9 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            with --check, read by gate/public-text/check.mjs under the pinned node and end with its exit;
            red when the base is no commit or nothing was read; prints no text
   pin-place  fetch the rulebook release .gragas/pin.json names into .tools/releases,
-           kept only on the pin's content_hash; a pin with no content_hash yet
-           prints the line to add and keeps nothing
-  pin-check  fail unless .tools/releases holds that release with its content_hash;
+           kept only on the line of .gragas/pin-fingerprint; with no such file
+           it prints the line to write, keeps nothing and is red
+  pin-check  fail unless .tools/releases holds that release with that fingerprint;
            fetch nothing; with --print, print its folder alone
   landing  run: the clone's task landing with no tool's switch from the caller;
            begin: say which main the tree under landing was merged with and refuse a tree

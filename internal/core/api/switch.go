@@ -3,8 +3,8 @@ package coreapi
 // gragas switch: the plan of moving a project from the rulebook it pins to
 // another one (S28, S43, S71). This build plans it and writes nothing. Both
 // releases are read from the releases cache alone, through readPinned, each
-// held as every reading command holds a release: the project's to its pin's
-// content_hash, the target's to the content hash the switch is given. Nothing
+// held as every reading command holds a release: the project's to its lock's
+// fingerprint, the target's to the content hash the switch is given. Nothing
 // is fetched.
 
 import (
@@ -117,7 +117,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	if err := ctx.Err(); err != nil {
 		return switching{}, err
 	}
-	l, err := loadProject(ctx, p, sa.Project.NamesFile, sa.Start, sa.PinFile)
+	l, err := loadLocked(ctx, p, readersOf(p), sa.Project.NamesFile, sa.Start, sa.PinFile)
 	if hint, refused := copyHint(err); refused {
 		return switching{}, &switchStop{word: model.Refused, msg: Reason(err), wayOn: toType(hint), cause: err}
 	}
@@ -133,8 +133,13 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	}
 	rs := sa.Project.Releases
 	rs.Fetch = false
+	// the lock loadLocked read the release at, whatever files the caller names
+	lock, err := fetchLock(p, sa.Project.NamesFile, sa.Start, sa.PinFile)
+	if err != nil {
+		return switching{}, projectNotReady(err)
+	}
 	fromPin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source,
-		hash: l.Pin.ContentHash, commit: lockCommit(l, rec.Lock), field: l.PinPath + ": content_hash"}
+		hash: lock.Fingerprint, commit: lockCommit(l, lock), field: lockFingerprint}
 	from, err := readPinned(ctx, p, rs, fromPin)
 	if err != nil {
 		return switching{}, heldOr(err, fromPin)
@@ -188,7 +193,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 }
 
 // heldOr is err as a switch ends on it: a release refused, one whose copy
-// is not held to pin's content hash or whose bundle changed after it was,
+// is not held to the fingerprint wanted or whose bundle changed after it was,
 // ends refused, naming the field to hold to its maintainer's hash, since
 // fetching it again does not mend it; one that does not show it was
 // built ends refused on wayOut's words. Any other error is itself.

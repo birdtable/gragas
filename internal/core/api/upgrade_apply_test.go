@@ -118,7 +118,7 @@ func TestAnUpgradeWritesTheMoveAndItsYes(t *testing.T) {
 	}
 	got, to := upFiles(w), movedRelease(t)
 	sum := porttest.TreeSum(to)
-	if want := upPin("1.2.0", sum); got[pinFile] != want {
+	if want := upPin("1.2.0"); got[pinFile] != want {
 		t.Errorf("the pin is\n%s\nwant\n%s", got[pinFile], want)
 	}
 	if want := upLockOf("1.2.0", sum, to); got[upLock] != want {

@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/digest"
+
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -39,8 +41,9 @@ func pinnedWorld(t *testing.T, list string) *porttest.World {
 	w := porttest.NewWorld(t)
 	w.SeedRelease(bookFrom, "v1.0.0", bookFiles())
 	w.Seed(fetchRepo, map[string]string{
-		".git":  "gitdir: elsewhere\n",
-		pinFile: `{"content_hash":"` + sum + `","format":1,"rulebook":"book","source":"` + bookFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n",
+		".git":              "gitdir: elsewhere\n",
+		pinFile:             `{"format":1,"rulebook":"book","source":"` + bookFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n",
+		".gragas/lock.json": lockJSON("book", "1.0.0", digest.Prefixed(nil), "", sum),
 	})
 	if list == "" {
 		w.CommitTip(bookFrom, "README.md", "a rulebook\n")

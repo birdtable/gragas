@@ -37,14 +37,18 @@ func (o openChecks) lines(say func(string) string) []string {
 	return out
 }
 
-// releaseAtPin is the release the pin's file names, held to the pin, where the
-// lock holds another one and the run reads that: nil where the run reads the
+// releaseAtPin is the release the pin's file names, held to the fingerprint its
+// tag states, as the lock holds another one and the run reads that: nil where the run reads the
 // pin's, and where the pin's can't be read.
 func releaseAtPin(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) *pinnedRelease {
 	if l.Bumped == "" {
 		return nil
 	}
-	got, err := heldAtLock(ctx, p, ask.atPin, ask)
+	rs := ask.Releases
+	rs.Fetch = false
+	pin := l.Pin
+	pin.Version = l.Bumped
+	got, err := readPinned(ctx, p, rs, sourceOf(pin, "", ""))
 	if err != nil {
 		return nil
 	}
@@ -81,9 +85,8 @@ func publisherChecks(tree port.Tree, l project.Loaded, got, next *pinnedRelease,
 		wants = project.AnswerCode(project.CodeAsk{Recorded: l.Pin.Publishers, Was: here, Code: codeOf(next.code)}).Open
 		open = append(open, openChecks{l.Pin.Rulebook, l.Bumped, wants})
 	case l.Bumped != "":
-		out.Findings = append(out.Findings, gateFinding(model.GateCheckPublisher, "release "+say(l.Bumped), l.PinPath, 0,
-			"the checks of release "+say(l.Bumped)+" of "+say(l.Pin.Rulebook)+", which the pin names, were not held to the pin's publishers: the release could not be read",
-			publisherFix(command, nil, say)))
+		msg, fix := unreadAtPin(l, say)
+		out.Findings = append(out.Findings, gateFinding(model.GateCheckPublisher, "release "+say(l.Bumped), l.PinPath, 0, msg, fix))
 	}
 	fix := publisherFix(command, wants, say)
 	for _, o := range open {
@@ -92,6 +95,14 @@ func publisherChecks(tree port.Tree, l project.Loaded, got, next *pinnedRelease,
 		}
 	}
 	return out
+}
+
+// unreadAtPin is what is said of the checks of the release the pin was bumped
+// to, where it could not be read, and the way on: fetched first, as a release
+// that is not held is not read.
+func unreadAtPin(l project.Loaded, say func(string) string) (msg, fix string) {
+	return "the checks of release " + say(l.Bumped) + " of " + say(l.Pin.Rulebook) + ", which the pin names, were not held to the pin's publishers: the release could not be read",
+		project.FetchLine + ", then " + publisherFix("gragas upgrade", nil, say)
 }
 
 // unheldCode is what is said of the checks of a rulebook read from its source
@@ -122,29 +133,39 @@ func unheldCode(tree port.Tree, l project.Loaded, say func(string) string) (msg,
 		newerRelease(pinned{role: "project", rulebook: say(l.Pin.Rulebook), say: say})
 }
 
-// publisherWarnings are status's words on the checks of got, the release l's
-// pin names, by a publisher the pin doesn't name, each with the way to say
-// yes, and on checks that could not be held to it (unheldCode).
-func publisherWarnings(tree port.Tree, l project.Loaded, got *pinnedRelease, say func(string) string) []model.StatusWarning {
-	if got == nil {
-		msg, fix := unheldCode(tree, l, say)
-		if msg == "" {
-			return nil
-		}
+// publisherWarnings are status's words on the checks of got, the release the
+// run reads, and of next, the one a bumped pin names (releaseAtPin), by a
+// publisher the pin doesn't name, each with the way to say yes, and on checks
+// that could not be held to it (unheldCode, unreadAtPin).
+func publisherWarnings(tree port.Tree, l project.Loaded, got, next *pinnedRelease, say func(string) string) []model.StatusWarning {
+	var out []model.StatusWarning
+	warn := func(msg, fix string) {
 		if fix != "" {
 			msg += "; " + fix
 		}
-		return []model.StatusWarning{{Kind: model.WarnPublisher, Msg: msg}}
+		out = append(out, model.StatusWarning{Kind: model.WarnPublisher, Msg: msg})
 	}
 	command := "gragas init"
-	if held := l.Records.Lock.ReleaseVersion(); held != "" && held != l.Pin.Version {
+	if l.Bumped != "" {
 		command = "gragas upgrade"
 	}
-	open := openChecks{l.Pin.Rulebook, l.Pin.Version, project.OpenCode(l.Pin.Publishers, codeOf(got.code))}
-	fix := publisherFix(command, open.code, say)
-	var out []model.StatusWarning
-	for _, line := range open.lines(say) {
-		out = append(out, model.StatusWarning{Kind: model.WarnPublisher, Msg: line + "; " + fix})
+	opened := func(version string, code []project.CheckerCode) {
+		open := openChecks{l.Pin.Rulebook, version, project.OpenCode(l.Pin.Publishers, code)}
+		fix := publisherFix(command, open.code, say)
+		for _, line := range open.lines(say) {
+			warn(line, fix)
+		}
+	}
+	if got != nil {
+		opened(l.Pin.Version, codeOf(got.code))
+	} else if msg, fix := unheldCode(tree, l, say); msg != "" {
+		warn(msg, fix)
+	}
+	switch {
+	case next != nil:
+		opened(l.Bumped, codeOf(next.code))
+	case l.Bumped != "":
+		warn(unreadAtPin(l, say))
 	}
 	return out
 }

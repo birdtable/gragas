@@ -16,29 +16,29 @@ const (
 	// FetchMissing is a release the cache holds no copy of: a dry run would
 	// fetch it.
 	FetchMissing FetchState = "missing"
-	// FetchHeld is a cached copy whose tree has the pin's content hash: there
+	// FetchHeld is a cached copy whose tree has the hash it is held to: there
 	// is nothing to do.
 	FetchHeld FetchState = "held"
-	// FetchChanged is a cached copy whose tree has another hash than the
-	// pin's: a dry run would remove it and fetch the release again.
+	// FetchChanged is a cached copy whose tree has another hash than the one
+	// it is held to: a dry run would remove it and fetch the release again.
 	FetchChanged FetchState = "changed"
-	// FetchPlaced is a release fetched by this run, whose tree has the pin's
-	// content hash, and kept.
+	// FetchPlaced is a release fetched by this run, whose tree has the hash it
+	// is held to, and kept.
 	FetchPlaced FetchState = "placed"
-	// FetchFirst is a pin with a version and no content hash. With --apply
-	// the release was fetched, summed and removed again, and Sum is the hash
-	// to write in the pin; a dry run says it would do that.
+	// FetchFirst is a release nothing vouches for, and Sum is its tree's hash.
+	// A copy fetched for it is removed again; a cached copy of the release a
+	// bumped pin names stays.
 	FetchFirst FetchState = "first"
 	// FetchNone is a rulebook that extends no parent: there is no release to
 	// fetch.
 	FetchNone FetchState = "none"
 )
 
-// FetchHeldTo is what fetch compared a first pin's Sum with before it
-// answered it.
+// FetchHeldTo is what fetch compared the Sum of a release with no hash to be
+// held to with, before it answered it.
 type FetchHeldTo string
 
-// What a first pin's Sum is held to.
+// What such a Sum is held to.
 const (
 	// FetchHeldToTag is a Sum that is the fingerprint the release's tag states.
 	FetchHeldToTag FetchHeldTo = "tag"
@@ -60,12 +60,13 @@ type Fetch struct {
 	Source   string `json:"source,omitempty"`
 	// State is where the release stands.
 	State FetchState `json:"state"`
-	// ContentHash is the pin's content hash, "" for a first pin or a folder.
+	// ContentHash is the hash the release is held to: the lock's fingerprint,
+	// or a parent's content_hash; "" for a folder.
 	ContentHash string `json:"content_hash,omitempty"`
 	// Sum is the hash of the copy's tree, when one was summed.
 	Sum string `json:"sum,omitempty"`
-	// HeldTo is what a first pin's Sum was compared with, "" for any other
-	// state and for a dry run, which sums nothing.
+	// HeldTo is what the Sum of a release with no hash to be held to was
+	// compared with, "" for any other state and for a dry run.
 	HeldTo FetchHeldTo `json:"held_to,omitempty"`
 	// Why is what the release's own check saw of a cached copy it refused,
 	// when no tree was summed: a dry run in a rulebook would remove the copy
@@ -77,9 +78,20 @@ type Fetch struct {
 	// Again is whether a cached copy that had changed was removed before the
 	// release was fetched afresh.
 	Again bool `json:"again,omitempty"`
+	// Pinned is the release the pin names where the lock holds another, nil
+	// otherwise. Until upgrade takes it, only check and status read it, for its
+	// publishers' checks.
+	Pinned *FetchPinned `json:"pinned,omitempty"`
 	// Withdrawn is the rulebook's withdrawn list as a run with --apply read
 	// it; nil for a dry run, which reaches no network, and for a folder's pin.
 	Withdrawn *FetchWithdrawn `json:"withdrawn,omitempty"`
+}
+
+// FetchPinned is where the release a bumped pin names stands.
+type FetchPinned struct {
+	Version string     `json:"version"`
+	State   FetchState `json:"state"`
+	Sum     string     `json:"sum,omitempty"`
 }
 
 // FetchWithdrawn is the withdrawn list as fetch read it, at the tip of the

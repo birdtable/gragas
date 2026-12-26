@@ -59,10 +59,17 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 	delete(index, ".gragas/state.json")
 	base := maps.Clone(index)
 	base[".gragas/baselines.json"] = filesBelow(t, path.Join(fixtureProjects, "clean"))[".gragas/baselines.json"]
+	// the release is held to the lock's fingerprint, that of the tree fetched, on
+	// both sides of the diff
+	rec, err := project.ReadLockRecord(".gragas/lock.json", []byte(base[".gragas/lock.json"]))
+	if err != nil {
+		t.Fatalf("the %s fixture's lock: %v", name, err)
+	}
+	base[".gragas/lock.json"] = strings.ReplaceAll(base[".gragas/lock.json"], rec.Fingerprint, sum)
 	w.SeedRepo(root, porttest.Repo{Index: index,
 		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"},
 		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: base}}})
-	pin.ContentHash, pin.Publishers = sum, []string{"alex"}
+	pin.Publishers = []string{"alex"}
 	l := project.Loaded{Root: root, Rulebook: fetched.Root, PinPath: ".gragas/pin.json", Folder: ".", Pin: pin}
 	walkedPin(t, projWorld{World: w}, &l)
 	a := coreapi.ProjectAsk{
@@ -78,6 +85,8 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 	if l.Records, err = project.ReadRecords(w.Ports().Tree, l, project.Names(a.Files)); err != nil {
 		t.Fatalf("the %s fixture's files beside the pin: %v", name, err)
 	}
+	// the release is held to the lock's fingerprint: that of the tree fetched
+	l.Records.Lock.Fingerprint = sum
 	got, err := coreapi.CheckProjectLoaded(t.Context(), w.Ports(), l, a)
 	if err != nil {
 		t.Fatalf("the check of the %s fixture: %v", name, err)

@@ -83,7 +83,7 @@ type approveFlags struct {
 	digest   string
 	fromLock bool
 	// release is the release --from, --version and --content-hash name.
-	release model.Pin
+	release model.NamedRelease
 }
 
 // run approves what the flags and args name: one plugin, those of the lock or

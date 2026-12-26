@@ -7,6 +7,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -53,7 +54,7 @@ func TestInitMovesThePartsOfASetUpProject(t *testing.T) {
 		t.Fatalf("ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
 	}
 	now := heldFiles(t, w, root)
-	if pin := now[".gragas/pin.json"]; !strings.Contains(pin, `"part:std"`) || !strings.Contains(pin, f.ContentHash) {
+	if pin := now[".gragas/pin.json"]; !strings.Contains(pin, `"part:std"`) {
 		t.Errorf("the pin is %s", pin)
 	}
 	if now[".gragas/state.json"] != before[".gragas/state.json"] {
@@ -68,26 +69,49 @@ func TestInitMovesThePartsOfASetUpProject(t *testing.T) {
 }
 
 // TestAMoveOfThePartsNeedsTheLockOfThePin: over a lock that holds another
-// release than the pin names, a move ends not ready and writes nothing.
+// release than the pin names, a move ends not ready and writes nothing, and
+// over one that holds the release to another fingerprint it is refused.
 // Risk: a move that takes a project to another release unasked.
 func TestAMoveOfThePartsNeedsTheLockOfThePin(t *testing.T) {
 	t.Parallel()
-	w, _, f := placingWorld(t, placingRelease(t))
-	root := w.Seed("proj", map[string]string{})
-	hosted(w, root)
-	f.Parts = []string{"base"}
-	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
-		t.Fatalf("set up ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+	for name, c := range map[string]struct {
+		move func(*model.LockRecord)
+		ends model.Word
+	}{
+		"another version":     {func(l *model.LockRecord) { l.Version = "0.0.1" }, model.NotReady},
+		"another fingerprint": {func(l *model.LockRecord) { l.Fingerprint = "t2:" + strings.Repeat("0", 64) }, model.Refused},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, _, f := placingWorld(t, placingRelease(t))
+			root := w.Seed("proj", map[string]string{})
+			hosted(w, root)
+			f.Parts = []string{"base"}
+			if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
+				t.Fatalf("set up ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+			}
+			files := heldFiles(t, w, root)
+			lock, err := project.ReadLockRecord(".gragas/lock.json", []byte(files[".gragas/lock.json"]))
+			if err != nil {
+				t.Fatal(err)
+			}
+			c.move(&lock)
+			other, err := project.WriteLockRecord(lock)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[".gragas/lock.json"] = string(other)
+			// no hash is typed, so the lock's release alone stops the move
+			f.ContentHash = ""
+			w.Seed(string(root), files)
+			before := heldFiles(t, w, root)
+			f.Parts, f.Moves = []string{"base", "std"}, true
+			if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != c.ends {
+				t.Errorf("it ends %s: %+v, %v, want %s", done.Word, done.Refusal, done.Cause, c.ends)
+			}
+			asBefore(t, before, heldFiles(t, w, root))
+		})
 	}
-	files := heldFiles(t, w, root)
-	files[".gragas/lock.json"] = strings.ReplaceAll(files[".gragas/lock.json"], f.ContentHash, strings.Repeat("0", len(f.ContentHash)))
-	w.Seed(string(root), files)
-	before := heldFiles(t, w, root)
-	f.Parts, f.Moves = []string{"base", "std"}, true
-	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.NotReady {
-		t.Errorf("it ends %s: %+v, %v, want not ready", done.Word, done.Refusal, done.Cause)
-	}
-	asBefore(t, before, heldFiles(t, w, root))
 }
 
 // TestAMoveOfThePartsPrintsTheLinesOfTheNewToolsAlone: a move asks for the

@@ -4,7 +4,7 @@ package internal
 // or an import a rulebook pins reads it through one function, coreapi's
 // readPinned. It alone fetches a release (release.Fetch), reads the cache
 // alone (release.Held) and reads what the release's files say (tableContent),
-// so each read is held to the pin's content hash and the release's digest list
+// so each read is held to its fingerprint and the release's digest list
 // the same way. A project's installed package is looked at in one place too:
 // coreapi's looking, the medium explain and query read a project's release
 // through where no copy was fetched, alone takes a filled copy (release.Filled) or fills one
@@ -75,6 +75,9 @@ type pinnedWalk struct {
 	fset   *token.FileSet
 	pkgs   map[string]exportedPkg
 	imp    types.Importer
+	// is says which functions' uses read answers: sink, unless a test sets
+	// another.
+	is func(*types.Func) bool
 }
 
 // pinnedRead is what the walk finds in a package: each use of a sink, as the
@@ -124,6 +127,7 @@ func newPinnedWalk(t *testing.T, module string, scope []string) *pinnedWalk {
 		t.Fatal(err)
 	}
 	w := &pinnedWalk{module: module, fset: token.NewFileSet(), pkgs: pkgs}
+	w.is = w.sink
 	w.imp = fromExports(w.fset, pkgs)
 	for p, names := range pinnedSinks() {
 		pkg, err := w.imp.Import(module + "/" + p)
@@ -190,7 +194,7 @@ func (w *pinnedWalk) read(rel string, files []*ast.File) (pinnedRead, error) {
 					return true
 				}
 				fn = fn.Origin()
-				if w.sink(fn) {
+				if w.is(fn) {
 					out.uses = append(out.uses, fmt.Sprintf("%s at %s (%s.%s)", in, w.fset.Position(id.Pos()), fn.Pkg().Name(), fn.Name()))
 				}
 				if from != nil && fn.Pkg() == pkg {
@@ -228,7 +232,7 @@ func strayUses(uses []string) []string {
 	var out []string
 	for _, at := range uses {
 		if one := placeOf(at); !strings.HasPrefix(at, one+" at ") {
-			out = append(out, at+" reads a pinned release outside "+one+", so it is not held to the pin's hash and the digest list the one path holds it to")
+			out = append(out, at+" reads a pinned release outside "+one+", so it is not held to its fingerprint and the digest list the one path holds it to")
 		}
 	}
 	return out

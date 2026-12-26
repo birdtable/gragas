@@ -63,10 +63,10 @@ func PublishersIn(p port.Ports, root model.Root, ask ProjectAsk, l Lines, run, e
 			return model.Plan{}, err
 		}
 		at = held.pin
-		got, err := readHeld(ctx, p, ask.Releases, at, engine)
+		got, err := readHeld(ctx, p, ask.Releases, at, held.hash, engine)
 		if err != nil {
 			f := ProjectInit{Rulebook: say(at.Rulebook), Version: say(at.Version), say: say}
-			return model.Plan{}, f.refusedPlan(planRefusal(err, sourceOf(at, projectPinPath), l.Command), l.Command, say)
+			return model.Plan{}, f.refusedPlan(planRefusal(err, sourceOf(at, held.hash, lockFingerprint), l.Command), l.Command, say)
 		}
 		code, err = answerCode(at.Rulebook, at.Version, project.CodeAsk{Recorded: at.Publishers, Given: ask.Publishers, Code: codeOf(got.code)}, say)
 		if err != nil {
@@ -96,10 +96,10 @@ func PublishersIn(p port.Ports, root model.Root, ask ProjectAsk, l Lines, run, e
 	return ch
 }
 
-// readHeld is the release pin names, held to the pin's hash and to the gragas
-// it asks for.
-func readHeld(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, engine string) (pinnedRelease, error) {
-	of := sourceOf(pin, projectPinPath)
+// readHeld is the release pin names, held to the lock's fingerprint and to the
+// gragas it asks for.
+func readHeld(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, hash, engine string) (pinnedRelease, error) {
+	of := sourceOf(pin, hash, lockFingerprint)
 	of.engine = &engine
 	return readPinned(ctx, p, rs, of)
 }
@@ -107,6 +107,7 @@ func readHeld(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, eng
 // heldProject is a project whose pin and lock hold one release.
 type heldProject struct {
 	pin    model.Pin
+	hash   string // the fingerprint the lock holds
 	inputs []model.Input
 }
 
@@ -131,14 +132,14 @@ func heldPin(p port.Ports, root model.Root, given []string, say func(string) str
 	if err != nil {
 		return heldProject{}, err
 	}
-	if lock.Release != pin.Rulebook || lock.ReleaseVersion() != pin.Version || lock.Fingerprint != pin.ContentHash {
+	if lock.Release != pin.Rulebook || lock.ReleaseVersion() != pin.Version {
 		way := advise("take the pin's release with gragas upgrade and the same " + publisherFlag)
 		if flags, whole := project.PublisherFlags(given, say); whole {
 			way = toType("gragas upgrade" + flags)
 		}
 		return heldProject{}, &apply.RefusedError{Reason: projectPinPath + " and " + projectLockPath + " hold two releases, and a yes is for the checks of one", Hint: way.hint, Advice: way.advice}
 	}
-	return heldProject{pin: pin, inputs: []model.Input{{Path: projectPinPath, Digest: apply.DigestBytes(data)}, {Path: projectLockPath, Digest: before}}}, nil
+	return heldProject{pin: pin, hash: lock.Fingerprint, inputs: []model.Input{{Path: projectPinPath, Digest: apply.DigestBytes(data)}, {Path: projectLockPath, Digest: before}}}, nil
 }
 
 // taking is the pin with the publishers of code's yes, and the change it is: no

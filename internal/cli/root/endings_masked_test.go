@@ -12,10 +12,9 @@ import (
 // The hash of zorbquux, as a names list holds it.
 const endingsList = "686869264faf15f92223468b7ace456406cc169c0c12362bc20410dd8c7bbd87\n"
 
-// pinOf is a pin of release 1.0.0 of rulebook, whose content hash is no
-// release's.
+// pinOf is a pin of release 1.0.0 of rulebook, with no lock.
 func pinOf(rulebook string) string {
-	return `{"content_hash":"t2:` + strings.Repeat("0", 64) + `","format":1,"rulebook":"` + rulebook + `","source":"` + lineFrom +
+	return `{"format":1,"rulebook":"` + rulebook + `","source":"` + lineFrom +
 		`","tags":["part:base"],"version":"1.0.0"}` + "\n"
 }
 

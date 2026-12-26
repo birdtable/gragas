@@ -32,7 +32,8 @@ func TestTheGateReadsABuiltRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(dir, ".gragas", "pin.json"),
-		`{"content_hash":"`+sum+`","format":1,"rulebook":"book","source":"https://example.com/book.git","tags":["part:go"],"version":"1.0.0"}`+"\n")
+		`{"format":1,"rulebook":"book","source":"https://example.com/book.git","tags":["part:go"],"version":"1.0.0"}`+"\n")
+	writeFile(t, filepath.Join(dir, ".gragas", "pin-fingerprint"), sum+"\n")
 	rewrite(t, dir, project.ExemptionsFile, func(s string) string {
 		s = strings.Replace(s, "rule: cli.look.5", "rule: base.errors.1", 1)
 		return strings.Replace(s, "rule: arch.ports.18", "rule: base.naming.2", 1)

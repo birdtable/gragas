@@ -14,8 +14,9 @@ type Placed struct {
 	// Info is what the source says of the release.
 	Info TagInfo
 	// Filled is set for a copy made from an installed package and found by its
-	// fingerprint alone: no source was asked, so Info is the zero value and
-	// says nothing of the release's tag, not that it states nothing.
+	// fingerprint alone. Info is then the zero value where no source was asked,
+	// which says nothing of the release's tag, not that it states nothing. A
+	// check that asked for the tag puts what it says there.
 	Filled bool
 }
 

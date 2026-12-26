@@ -140,21 +140,21 @@ func withHarnessOver(t *testing.T, made func(module []byte) []byte, pairs, more 
 	w.SeedApproval(model.Approval{Digest: sum, Ref: "helper@1.0.0"})
 	seedAgentAssets(t, w)
 	w.SeedStore(agentStore(t))
-	lock := `{"commit":"","files":[` + strings.Join(listed, ",") + `],"fingerprint":"` + hash + `","format":3,"package":"","plugins":[{"digest":"` + string(sum) +
-		`","name":"helper","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.0.0","written":[]}` + "\n"
+	lock := demoLock("", hash, strings.Join(listed, ","), `{"digest":"`+string(sum)+`","name":"helper","version":"1.0.0"}`)
 	given := j.p.Args
 	j.p.Args = []string{"fetch", "--apply"}
 	w.Seed(".", map[string]string{
-		pinPath: `{"content_hash":"` + hash + `","format":1,"rulebook":"demo","source":"` + lineFrom +
+		pinPath: `{"format":1,"rulebook":"demo","source":"` + lineFrom +
 			`","tags":["part:base"],"version":"1.0.0"}` + "\n",
-		".git": gitFile,
+		agentLockPath: lock,
+		".git":        gitFile,
 	})
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("fetch: exit %d\n%s", code, j.told()+sayOf(j))
 	}
 	j.p.Args = given
 	files := map[string]string{
-		pinPath: `{"content_hash":"` + hash + `","format":1,"rulebook":"demo","source":"` + lineFrom +
+		pinPath: `{"format":1,"rulebook":"demo","source":"` + lineFrom +
 			`","tags":["part:base"],"version":"1.0.0"}` + "\n",
 		agentLockPath: lock,
 		".git":        gitFile,

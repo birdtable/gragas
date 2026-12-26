@@ -135,7 +135,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		}
 	}
 	files[".gragas/lock.json"] = lock
-	files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"` + c.tags + `],"version":"1.0.0"}` + "\n"
+	files[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"` + c.tags + `],"version":"1.0.0"}` + "\n"
 	w.Seed(string(l.Root), files)
 	for at, target := range c.links {
 		w.Link(l.Root, at, target)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -204,16 +205,32 @@ func TestPinPlaceHoldsTheTagToTheCommittedLine(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	pin := func(hash string) {
-		t.Helper()
-		write(pinned.PinFile, `{`+hash+`"format":1,"rulebook":"book","source":`+strconv.Quote(filepath.ToSlash(work))+`,"tags":["part:go"],"version":"1.5.0"}`+"\n")
+	write(pinned.PinFile, `{"format":1,"rulebook":"book","source":`+strconv.Quote(filepath.ToSlash(work))+`,"tags":["part:go"],"version":"1.5.0"}`+"\n")
+
+	// a first placing prints the line to write, keeps nothing and is red
+	var o, e bytes.Buffer
+	if code := runPinPlace(t.Context(), env, []string{"-C", root}, &o, &e); code != exitFailed || !strings.Contains(e.String(), pinned.FingerprintFile) {
+		t.Errorf("pin-place with no %s = %d, %q %q; want a failure naming it", pinned.FingerprintFile, code, o.String(), e.String())
 	}
-	pin("")
 	got, _, err := pinPlace(t.Context(), root, env)
 	if err != nil {
 		t.Fatal(err)
 	}
-	pin(`"content_hash":"` + got.Sum + `",`)
+	if !strings.Contains(e.String(), got.Sum) {
+		t.Errorf("pin-place says %q; want the fingerprint %s", e.String(), got.Sum)
+	}
+	write(pinned.FingerprintFile, "one\n")
+	if _, _, err := pinPlace(t.Context(), root, env); err == nil || !strings.Contains(err.Error(), pinned.FingerprintFile) {
+		t.Errorf("pinPlace with no digest in the file = %v, want a refusal naming it", err)
+	}
+	write(pinned.FingerprintFile, "t2:"+strings.Repeat("0", 64)+"\n")
+	if _, _, err := pinPlace(t.Context(), root, env); err == nil || !strings.Contains(err.Error(), got.Sum) {
+		t.Errorf("pinPlace at another hash = %v, want a refusal naming %s", err, got.Sum)
+	}
+	if kept, _ := filepath.Glob(filepath.Join(root, filepath.FromSlash(pinned.Releases), "*", "*", "rulebook.json")); len(kept) != 0 {
+		t.Errorf("kept %v off the file's hash", kept)
+	}
+	write(pinned.FingerprintFile, got.Sum+"\n")
 
 	write(pinned.CommitFile, strings.Repeat("0", 40)+"\n")
 	if _, _, err := pinPlace(t.Context(), root, env); err == nil || !strings.Contains(err.Error(), pinned.CommitFile) || !strings.Contains(err.Error(), built) {

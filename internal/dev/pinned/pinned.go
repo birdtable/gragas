@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -23,6 +24,28 @@ import (
 
 // PinFile is the repository's pin, relative to its root.
 const PinFile = ".gragas/pin.json"
+
+// FingerprintFile holds one line: the fingerprint of the pinned release's
+// tree. The repository has no lock, and the pin holds no hash, so this is what
+// the release is held to; it changes together with the pin's version.
+const FingerprintFile = ".gragas/pin-fingerprint"
+
+// fingerprintLine is what FingerprintFile holds and nothing else.
+var fingerprintLine = regexp.MustCompile(`\At2:[0-9a-f]{64}\n?\z`)
+
+// Fingerprint is the line of the FingerprintFile at root. No file, an empty
+// one, one of more lines and one holding anything but a t2 digest are each an
+// error naming the file; the first is fs.ErrNotExist.
+func Fingerprint(root string) (string, error) {
+	data, err := fs.ReadFile(os.DirFS(root), FingerprintFile)
+	if err != nil {
+		return "", fmt.Errorf("the pinned release's fingerprint, %s: %w", FingerprintFile, err)
+	}
+	if !fingerprintLine.Match(data) {
+		return "", fmt.Errorf("%s does not hold one line with a t2 digest, so no pinned rulebook is read", FingerprintFile)
+	}
+	return strings.TrimSuffix(string(data), "\n"), nil
+}
 
 // Releases is the clone's releases folder, relative to its root: the
 // releases cache gragas-dev pin-place fetches into, in the layout the git
@@ -89,6 +112,8 @@ const (
 // release in the clone's releases folder.
 type Release struct {
 	Pin model.Pin
+	// Hash is the line of FingerprintFile, which Dir's tree sums to.
+	Hash string
 	// Dir is the release's folder: it holds rulebook/ and presets/.
 	Dir string
 	// Releases is the releases folder Dir was found in (Folder).
@@ -118,14 +143,14 @@ func Pin(root string) (model.Pin, error) {
 	if err != nil {
 		return model.Pin{}, fmt.Errorf("parse the repository's pin: %w", err)
 	}
-	if pin.Version == "" || pin.ContentHash == "" {
-		return model.Pin{}, fmt.Errorf("%s names no release with a content_hash, so no pinned rulebook is read", PinFile)
+	if pin.Version == "" {
+		return model.Pin{}, fmt.Errorf("%s names no release, so no pinned rulebook is read", PinFile)
 	}
 	return pin, nil
 }
 
 // Book is the release the pin at root names, found in the clone's releases
-// folder (Folder) by its content hash: BookIn of that folder.
+// folder (Folder) by its fingerprint: BookIn of that folder.
 func Book(root string, environ []string) (Release, error) {
 	rels, err := Folder(root, environ)
 	if err != nil {
@@ -135,13 +160,17 @@ func Book(root string, environ []string) (Release, error) {
 }
 
 // BookIn is the release the pin at root names, found in the releases folder
-// rels by its content hash: of the folders placed there, the one whose tree
-// sums to the pin's content_hash. None is an error naming FetchLine, so a
+// rels by its fingerprint: of the folders placed there, the one whose tree
+// sums to the line of FingerprintFile. None is an error naming FetchLine, so a
 // test that reads it is red, never skipped. Nothing is written. A test that
 // places a release of its own names its folder here, so ReleasesVar never
 // sends it to the clone's.
 func BookIn(root, rels string) (Release, error) {
 	pin, err := Pin(root)
+	if err != nil {
+		return Release{}, err
+	}
+	hash, err := Fingerprint(root)
 	if err != nil {
 		return Release{}, err
 	}
@@ -159,15 +188,15 @@ func BookIn(root, rels string) (Release, error) {
 		if err != nil {
 			return Release{}, fmt.Errorf("sum the release folder %s: %w", dir, err)
 		}
-		if sum == pin.ContentHash {
-			return Release{Pin: pin, Dir: dir, Releases: rels, Commit: commit}, nil
+		if sum == hash {
+			return Release{Pin: pin, Hash: hash, Dir: dir, Releases: rels, Commit: commit}, nil
 		}
 		seen = append(seen, sum)
 	}
 	if len(seen) == 0 {
 		return Release{}, fmt.Errorf("release %s of %s is not in %s: run %s", pin.Version, pin.Rulebook, rels, FetchLine)
 	}
-	return Release{}, fmt.Errorf("no folder of %s has the content hash %s that %s pins for release %s (found %v): run %s", rels, pin.ContentHash, PinFile, pin.Version, seen, FetchLine)
+	return Release{}, fmt.Errorf("no folder of %s has the fingerprint %s that %s holds for release %s (found %v): run %s", rels, hash, FingerprintFile, pin.Version, seen, FetchLine)
 }
 
 // placed is every release folder below rels, <source>/<commit>, in name

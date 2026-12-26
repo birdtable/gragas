@@ -65,15 +65,15 @@ func parted(t *testing.T) (upProject, string) {
 		`"structure": {"format": 0, "layers": [{"name": "Base", "order": 1, "slug": "bases",
     "parts": [{"concerns": [], "layer": "bases", "name": "Base", "order": 1, "slug": "base"}]}]}`, 1)
 	sum := porttest.TreeSum(tree)
-	return upProject{pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", sum), upLock: upLockOf("1.0.0", sum, tree)},
+	return upProject{pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0"), upLock: upLockOf("1.0.0", sum, tree)},
 		plant: func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 			t.Helper()
 			w.SeedFolderRelease(upFrom, "v1.0.0", tree)
 		}}, sum
 }
 
-// holdThePin begins the way on from a release that is not the one the pin holds.
-const holdThePin = "hold .gragas/pin.json: content_hash to the content hash"
+// restoreTheLock begins the way on from a release that is not the one the lock holds.
+const restoreTheLock = "put .gragas/lock.json back as it was committed"
 
 // waiving asks for a waiver of a rule of the stand-in, through the ports p.
 func waiving(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*coreapi.Change, *model.Refusal, error) {
@@ -113,7 +113,7 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 		onFault        model.Word // how a disk that fails ends it, failed when ""
 		change         func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error)
 	}{
-		{name: "switch", at: format.RulebookFile, next: holdThePin,
+		{name: "switch", at: format.RulebookFile, next: restoreTheLock,
 			change: func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error) {
 				t.Helper()
 				w, _, toHash := switchWorld(t, "fixture-parent", "globex", true)
@@ -124,7 +124,7 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 					Start: switchRepo, PinFile: pinFile, Rulebook: "globex", Source: switchTarget, Version: "0.9.0", ContentHash: toHash,
 					Project: coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: p.Schema}}})
 			}},
-		{name: "upgrade", at: format.RulebookFile, onFault: model.NotReady, next: "put .gragas/lock.json back as it was committed",
+		{name: "upgrade", at: format.RulebookFile, onFault: model.NotReady, next: restoreTheLock,
 			change: func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error) {
 				t.Helper()
 				u := upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.0.0", lock: "1.0.0", run: "run-1"}
@@ -144,7 +144,7 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 				p.Tree = over(p.Tree)
 				return coreapi.PresetProject(t.Context(), p, model.ChangeAsk{Command: "gragas preset", Applies: "gragas preset --apply", Who: testWho, Run: "run-1"}, upRepo, pinFile, ask)
 			}},
-		{name: "waive", at: format.RulebookFile, next: holdThePin,
+		{name: "waive", at: format.RulebookFile, next: restoreTheLock,
 			change: func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error) {
 				t.Helper()
 				u, sum := parted(t)
@@ -154,7 +154,7 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 				p.Tree = over(p.Tree)
 				return waiving(t, p, ask)
 			}},
-		{name: "baseline", at: format.RulebookFile, next: holdThePin,
+		{name: "baseline", at: format.RulebookFile, next: restoreTheLock,
 			change: func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error) {
 				t.Helper()
 				u, sum := parted(t)
@@ -252,8 +252,8 @@ func TestAReleaseRefusedAtTheFirstReadIsRefused(t *testing.T) {
 			if err != nil || r == nil {
 				t.Fatalf("got %+v, %v; want a refusal", r, err)
 			}
-			if r.Word() != model.Refused || !strings.Contains(r.Observed(), "refused ("+string(release.FileChanged)+")") || !strings.HasPrefix(r.Hint(), holdThePin) {
-				t.Errorf("ends %q on %q, next %q; want refused, then %q", r.Word(), r.Observed(), r.Hint(), holdThePin)
+			if r.Word() != model.Refused || !strings.Contains(r.Observed(), "refused ("+string(release.FileChanged)+")") || !strings.HasPrefix(r.Hint(), restoreTheLock) {
+				t.Errorf("ends %q on %q, next %q; want refused, then %q", r.Word(), r.Observed(), r.Hint(), restoreTheLock)
 			}
 		})
 		t.Run(name+"/a broken disk", func(t *testing.T) {

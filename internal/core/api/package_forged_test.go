@@ -62,7 +62,8 @@ func (awaySource) Release(context.Context, string, string) (model.Placed, error)
 
 // TestAPackageNoSourceHasPassesNothing: a change that commits a folder as the
 // installed package, with the pin and the lock's place, version and fingerprint
-// all changed to it, leaves check and status not ready, and no command that
+// all changed to it, leaves check and status not ready where the release's tag
+// does not state that fingerprint, and no command that
 // writes makes a change. Only a copy fetched from the pin's source at the pin's
 // hash would let them through: not a state file, not a copy fetched from another
 // source or of another version, and fetch refuses other files at the source. It
@@ -190,7 +191,8 @@ func (e *packageProject) closed(t *testing.T) {
 
 // TestAPinPastTheLockIsNotReadFromAFilledCopy: with the lock's release fetched
 // and the pin moved to a release of which the cache has a filled copy alone,
-// status and check are not ready, whether the lock names a place or none.
+// status warns that its checks were not held and check ends on a finding that
+// says so, whether the lock names a place or none.
 //
 // Risk: check judges the pin's release by files no source gave. Planted:
 // readersOf answering the looking medium lets check through in both rows.
@@ -216,10 +218,14 @@ func TestAPinPastTheLockIsNotReadFromAFilledCopy(t *testing.T) {
 			e.book, e.sum = next, porttest.TreeSum(next)
 			e.install(nil)
 			e.fillCopy(t)
-			for _, command := range []string{"status", "check"} {
-				if got := e.run(t, command); !errors.Is(got.err, coreapi.ErrNotReady) {
-					t.Errorf("%s = %v, want not ready", command, got.err)
-				}
+			const unread = "the checks of release 1.0.1 of example, which the pin names, were not held"
+			checked := e.run(t, "check")
+			if found := ofKind(checked.check, model.GateCheckPublisher); checked.err != nil || len(found) != 1 || !endsRun(checked.check) || !strings.Contains(found[0].Msg, unread) {
+				t.Errorf("check = %v, %+v; want a finding that ends it, %q", checked.err, found, unread)
+			}
+			status := e.run(t, "status")
+			if w := status.status.Warnings; status.err != nil || len(w) != 1 || !strings.Contains(w[0].Msg, unread) {
+				t.Errorf("status = %v, %+v; want the warning %q", status.err, w, unread)
 			}
 		})
 	}

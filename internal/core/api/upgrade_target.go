@@ -42,7 +42,7 @@ func upgradable(l project.Loaded, lock *model.LockRecord, file, given string, sa
 			return saidBy("/", l.PinPath, say) + " names the rulebook's folder " + saidBy("/", l.Pin.Source, say) + ", read as it stands: there is no release to upgrade"
 		}}
 	case lock == nil:
-		return &upgradeStop{word: model.NotReady, wayOn: toType(project.InitLine), cause: errNoLock,
+		return &upgradeStop{word: model.NotReady, wayOn: advise("put " + file + " back as it was committed; " + project.InitLine + " is for a project that was never locked"), cause: errNoLock,
 			msg: fmt.Sprintf("no %s beside %s: the project holds no release to upgrade from", file, l.PinPath)}
 	case lock.Release != "" && lock.Release != l.Pin.Rulebook:
 		return refusedUpgrade(toType(statusLine), "%s holds the rulebook %s, and %s names %s: moving to another rulebook is a switch, not an upgrade", file, lock.Release, l.PinPath, l.Pin.Rulebook)
@@ -62,7 +62,7 @@ func upgradable(l project.Loaded, lock *model.LockRecord, file, given string, sa
 // that the release is refused, when it is not the one pinned; and otherwise
 // noLock, which holds whatever the release is.
 func unlocked(ctx context.Context, p port.Ports, rs Releases, l project.Loaded, noLock error) error {
-	why, err := holdsSource(ctx, p, rs, l.Pin, l.PinPath, "")
+	why, err := holdsSource(ctx, p, rs, l.Pin, "")
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
@@ -73,7 +73,7 @@ func unlocked(ctx context.Context, p port.Ports, rs Releases, l project.Loaded, 
 		return notReadyUpgrade(toType(project.InitLine), "release %s of %s, which %s names, %s: %s, and %s then sets the project up on it",
 			l.Pin.Version, l.Pin.Rulebook, l.PinPath, why, release.MadeFirst, project.InitLine)
 	case RefusedRelease(err):
-		return refusedOver(err, advise(holdHint(sourceOf(l.Pin, l.PinPath))), "%v", err)
+		return refusedOver(err, advise("ask the maintainer of "+l.Pin.Rulebook+" for release "+l.Pin.Version+" as its tag's message states it"), "%v", err)
 	}
 	return noLock
 }
@@ -210,24 +210,17 @@ func (r upgradeRead) givenHeld(version, hash, file string) error {
 	if r.givenHash == "" || r.givenHash == hash {
 		return nil
 	}
-	return refusedUpgrade(advise("leave "+contentHashFlag+" out: "+file+" holds the release already"),
+	return refusedUpgrade(advise("ask the maintainer of "+r.l.Pin.Rulebook+" which fingerprint release "+version+" has, and put "+file+" back as it was committed if it was changed"),
 		"the command gives the content hash %s, and %s holds release %s to %s: one release has one fingerprint", release.Shown(r.said.say(r.givenHash)), file, version, hash)
 }
 
-// target is the release chosen, read and held: to the pin's content hash when
-// the pin names it, and when the project holds no record, to the hash given on
-// the command and to what its source states of it. Every installed build is
-// held to its files.
+// target is the release chosen, read and held: to the hash given on the
+// command, when one is, and to what its source states of it, whether the pin
+// names it or not. Every installed build is held to its files.
 func (r upgradeRead) target(ctx context.Context, t upgradeTarget, builds []installedBuild) (pinnedRelease, error) {
 	pin := pinned{role: "project", rulebook: r.l.Pin.Rulebook, version: t.version, source: r.l.Pin.Source, engine: &r.ask.Engine}
 	hint := r.maintainer("for release " + t.version + " as its tag's message states it")
-	if r.l.Pin.Version == t.version {
-		pin.role, pin.hash, pin.field = "release", r.l.Pin.ContentHash, r.l.PinPath+": content_hash"
-		hint = holdHint(pin)
-		if err := r.givenHeld(t.version, pin.hash, r.l.PinPath); err != nil {
-			return pinnedRelease{}, err
-		}
-	} else if r.givenHash != "" {
+	if r.givenHash != "" {
 		pin.hash, pin.field = r.givenHash, contentHashFlag
 		hint = holdHint(pin)
 	}

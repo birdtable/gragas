@@ -264,7 +264,7 @@ func TestAnUpgradeStopsAtAPlaceTheNewReleaseDoesNotDeclare(t *testing.T) {
 		t.Run(under, func(t *testing.T) {
 			t.Parallel()
 			u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", files: map[string]string{}}
-			pin := upPin("1.0.0", porttest.TreeSum(u.release(t, "1.0.0")))
+			pin := upPin("1.0.0")
 			u.files[pinFile] = strings.Replace(pin, `"rulebook"`, namedViews+`"rulebook"`, 1)
 			if c.list != "" {
 				u.ask = func(a *coreapi.ProjectAsk) { a.NamesFile = "/names" }

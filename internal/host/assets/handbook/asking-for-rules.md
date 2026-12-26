@@ -36,4 +36,4 @@ A query only reads. An answer that is too long is cut at a row, and the run prin
 
 ## Where a pinned release is fetched
 
-`gragas explain` can fetch the pinned release into the cache when the cache has no copy of it, and it holds what it fetched to the pin's content hash ([pinning a release](pinning-a-release.md)).
+`gragas explain` can fetch the pinned release into the cache when the cache has no copy of it, and it holds what it fetched to the fingerprint the lock records ([pinning a release](pinning-a-release.md)).

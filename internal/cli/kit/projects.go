@@ -50,7 +50,7 @@ type Releases interface {
 	// it reaches no network and changes nothing.
 	FetchPlan(ctx context.Context) (model.Fetch, error)
 	// Fetch fetches the release into the releases cache and keeps it only
-	// on the pin's content hash. It never writes the pin.
+	// on the lock's fingerprint. It never writes the pin.
 	Fetch(ctx context.Context) (model.Fetch, error)
 	// Withdraw plans adding one release of this rulebook to its withdrawn
 	// list. It cannot be taken back, so besides the yes it asks for the

@@ -35,11 +35,10 @@ func lockedFiles(t *testing.T, w *porttest.World, root model.Root, text string) 
 }
 
 // TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt: check, explain and
-// tools over a cached copy that is not the release the pin or the lock names
-// end not ready with exit code 4, on the line that puts the release back:
-// fetch for the pin's, upgrade for the lock's where the pin was bumped past
-// it. status reads the pin's release alone, so it says nothing of the lock's.
-// Planted failure: the next step an edit of the pin, which mends no copy.
+// tools over a cached copy that is not the release the lock names end not ready
+// with exit code 4, on the line that puts the release back: fetch, whether or
+// not the pin was bumped past it. status reads the lock's release too.
+// Planted failure: upgrade named, which moves the lock and mends no copy.
 func TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt(t *testing.T) {
 	t.Parallel()
 	const lock = ".gragas/lock.json"
@@ -50,16 +49,16 @@ func TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt(t *testing.T) {
 		whole      bool // whether the copy still holds each file the lock names
 		says, next string
 	}{
-		"the pin's copy": {says: "if gragas fetch --apply refuses the release too, the pin's content_hash is not that of the tree its source gives", next: "gragas fetch --apply"},
+		"the pin's copy": {says: "the cached release 1.0.0 of demo is not held to the lock, and is not read", next: "gragas fetch --apply"},
 		"the lock's copy, a digest differs": {bumped: true,
-			says: "the cached release 1.0.0 of demo is not held to the lock, and is not read", next: "gragas upgrade"},
+			says: "the cached release 1.0.0 of demo is not held to the lock, and is not read", next: "gragas fetch --apply"},
 		"the lock's copy, the sum alone differs": {bumped: true, whole: true,
-			says: "the copy is not the tree the lock accepted, and is not read", next: "gragas upgrade"},
+			says: "the copy is not the tree the lock accepted, and is not read", next: "gragas fetch --apply"},
 	} {
 		for name, args := range map[string][]string{"check": {"check"}, "status": {"status"}, "explain": {"explain", "std.errors.2"}, "tools": {"tools"}} {
 			t.Run(name+"/"+how, func(t *testing.T) {
 				t.Parallel()
-				j, hash := releasedInit(t, nil, set...)
+				j, _ := releasedInit(t, nil, set...)
 				if code := j.run(); code != exit.Done {
 					t.Fatalf("init ends %d\n%s", code, j.told())
 				}
@@ -71,11 +70,11 @@ func TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt(t *testing.T) {
 				}
 				files := lockedFiles(t, w, got.Root, held)
 				if c.bumped {
-					next := w.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", files)
+					w.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", files)
 					if _, err := w.Ports().Medium.Release(t.Context(), lineFrom, "1.1.0"); err != nil {
 						t.Fatal(err)
 					}
-					pin = strings.NewReplacer(hash, next, `"version":"1.0.0"`, `"version":"1.1.0"`).Replace(pin)
+					pin = strings.Replace(pin, `"version":"1.0.0"`, `"version":"1.1.0"`, 1)
 				}
 				copied := maps.Clone(planted)
 				if c.whole {
@@ -86,12 +85,6 @@ func TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt(t *testing.T) {
 				var out strings.Builder
 				j.p.Args, j.p.Stdout = append(args, "--json"), &out
 				code := j.run()
-				if name == "status" && c.bumped {
-					if strings.Contains(out.String(), "the cached release 1.0.0") {
-						t.Errorf("status speaks of the lock's copy:\n%s", out.String())
-					}
-					return
-				}
 				var r coreapi.Result
 				if err := json.Unmarshal([]byte(out.String()), &r); err != nil {
 					t.Fatalf("%v in:\n%s", err, out.String())

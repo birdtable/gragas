@@ -9,6 +9,7 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path"
 	"slices"
 	"time"
@@ -33,6 +34,9 @@ type UpgradeAsk struct {
 	// Publishers are the publishers of checks the command says yes to.
 	Publishers []string
 	Project    ProjectAsk
+	// HeldLine is the line to apply with the release version and its
+	// fingerprint typed; nil leaves the ask's line.
+	HeldLine func(version, fingerprint string) (string, error)
 	// Line makes a command line of the plan; without it the plan names no
 	// install line.
 	Line LineMaker
@@ -110,6 +114,13 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	first, err := readUpgrade(ctx, p, who, ua, names)
 	if r, stopped, err := upgradeEnding(err); stopped || err != nil {
 		return nil, r, err
+	}
+	// the line to apply names the release the plan is of and its fingerprint,
+	// so a tag moved after the plan is refused by it, not followed
+	if ua.HeldLine != nil {
+		if ask.Applies, err = ua.HeldLine(first.in.To, first.in.Fingerprint); err != nil {
+			return nil, nil, fmt.Errorf("the line to apply: %w", err)
+		}
 	}
 	cur := first
 	var ch *Change

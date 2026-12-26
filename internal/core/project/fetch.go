@@ -10,8 +10,8 @@ import (
 )
 
 // HashRefused is a release fetched afresh whose tree has another hash than
-// the pin's content_hash, at that line, naming both. The copy is removed
-// again, and fetch ends refused.
+// the one it is held to, the lock's fingerprint, at the pin's line, naming
+// both. The copy is removed again, and fetch ends refused.
 type HashRefused struct{ Finding }
 
 func (e *HashRefused) Error() string { return e.String() }
@@ -23,14 +23,16 @@ func (e *HashRefused) Word() model.Word { return model.Refused }
 // removed.
 func (e *HashRefused) Observed() string { return e.String() }
 
-// Hint is the line to type once the pin names the hash its publisher gives.
-func (e *HashRefused) Hint() string { return FetchLine }
+// Hint is whom to ask: fetching again cannot mend a tag that was moved.
+func (e *HashRefused) Hint() string {
+	return "ask the rulebook's publisher whether the release was changed"
+}
 
-// TagRefused is a first pin's release that is not what its tag states: the
-// tag's message states another fingerprint than the release's files have,
-// named with it, or names another rulebook or version than the pin, or states
-// a fingerprint in a way that cannot be read. It is at the pin's line, the
-// copy is removed again, no hash is answered to write, and fetch ends refused.
+// TagRefused is a release that is not what its tag states: the tag's message
+// states another fingerprint than the release's files have, named with it, or
+// names another rulebook or version than the pin, or states a fingerprint in a
+// way that cannot be read. It is at the pin's line, the copy is removed again,
+// no sum is answered, and fetch ends refused.
 type TagRefused struct{ Finding }
 
 func (e *TagRefused) Error() string { return e.String() }
@@ -42,10 +44,10 @@ func (e *TagRefused) Word() model.Word { return model.Refused }
 // files have and the copy removed.
 func (e *TagRefused) Observed() string { return e.String() }
 
-// Hint is whom to ask: no hash a person could write makes this release the
+// Hint is whom to ask: nothing a person could write makes this release the
 // one its tag states.
 func (e *TagRefused) Hint() string {
-	return "ask the rulebook's publisher about this release, and write no content_hash for it"
+	return "ask the rulebook's publisher about this release, and take it into no project"
 }
 
 // Stated answers the fingerprint the tag of release version of rulebook states
@@ -56,193 +58,269 @@ func (e *TagRefused) Hint() string {
 type Stated func(info model.TagInfo, rulebook, version string) (string, error)
 
 // FetchFrom is what Fetch brings a release with: the two ports it is read
-// through, and the reader of what its tag states, which a first pin is held
-// to.
+// through, and the reader of what its tag states, which a release fetched is
+// held to.
 type FetchFrom struct {
 	port.Readers
 	Stated Stated
+	// Lock is the project's lock, which Fetch and FetchPlan hold its release
+	// to. Hash is what FetchAt holds the pin's release to, "" for none.
+	Lock *model.LockRecord
+	Hash string
 }
 
-// errNoStated is a first pin fetched by a caller that handed no reader of the
-// tag: its hash is not answered unheld.
-var errNoStated = errors.New("nothing here reads what the release's tag states, so a first pin has nothing to be held to")
+// errNoStated is a release fetched by a caller that handed no reader of the
+// tag: it is not taken unheld.
+var errNoStated = errors.New("nothing here reads what the release's tag states, so the release has nothing to be held to")
 
 // fetching is the pin fetch reads, the run's remote and what it answers.
 type fetching struct {
 	medium port.Medium
 	remote port.Remote
 	r      pinReader
+	folder string
 	pin    model.Pin
 	out    model.Fetch
 }
 
-// readRelease finds the pin around start as Load does, reading a version
-// with no content_hash as a first pin, and answers what fetch reads. A pin
-// of a folder answers done with FetchFolder, and reaches no Remote.
+// readRelease finds the pin around start as Load does and answers what fetch
+// reads. A pin of a folder answers done with FetchFolder, and reaches no
+// Remote.
 func readRelease(tree port.Tree, names port.FileNames, medium port.Medium, remote port.Remote, start, pinFile string) (fetching, bool, error) {
-	_, pinPath, _, pin, r, err := readPin(tree, start, pinFile, pinReader{first: true, names: names})
+	_, pinPath, folder, pin, r, err := readPin(tree, start, pinFile, pinReader{names: names})
 	if err != nil {
 		return fetching{}, false, err
 	}
-	f := fetching{medium: medium, remote: remote, r: r, pin: pin,
+	f := fetching{medium: medium, remote: remote, r: r, folder: folder, pin: pin,
 		out: model.Fetch{Schema: model.FetchSchema, Pin: pinPath, Rulebook: pin.Rulebook}}
 	if pin.Version == "" {
 		f.out.State = model.FetchFolder
 		return f, true, nil
 	}
-	f.out.Version, f.out.Source, f.out.ContentHash = pin.Version, pin.Source, pin.ContentHash
+	f.out.Version, f.out.Source = pin.Version, pin.Source
 	return f, false, nil
+}
+
+// atLock points f at the release lock holds, which every reading command
+// reads: fetch brings it, held to the lock's fingerprint. No lock is not
+// ready, and a lock of another rulebook is refused, as AtLock says both.
+func (f *fetching) atLock(lock *model.LockRecord) error {
+	if err := lockOf(f.out.Pin, f.folder, f.pin, lock); err != nil {
+		return err
+	}
+	f.out.Version, f.out.ContentHash = lock.ReleaseVersion(), lock.Fingerprint
+	return nil
 }
 
 // Place is the repository's root around start and the folder that holds
 // .gragas/ in it, slash-separated and relative to the root, found and read
-// as Load finds the pin, a pin with no content_hash among them: where fetch
-// keeps the project's state file.
+// as Load finds the pin: where fetch keeps the project's state file.
 func Place(tree port.Tree, names port.FileNames, start, pinFile string) (model.Root, string, error) {
-	root, _, folder, _, _, err := readPin(tree, start, pinFile, pinReader{first: true, names: names})
+	root, _, folder, _, _, err := readPin(tree, start, pinFile, pinReader{names: names})
 	return root, folder, err
 }
 
-// FetchPlan says what fetch with --apply would do for the release the pin
-// around start names, from the releases cache alone: Medium.Held and
-// Remote.Sum, never a fetch, so a dry run reaches no network and changes
-// nothing. The pin is found and read as Load finds it, but a pin with a
-// version and no content_hash is read, as a first pin (FetchFirst).
-// A folder's pin is FetchFolder; a release the cache has no copy of is
-// FetchMissing; a copy with the pin's hash is FetchHeld, and one with
-// another, FetchChanged, naming its Sum.
-func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, rd port.Readers, start, pinFile string) (model.Fetch, error) {
-	f, done, err := readRelease(tree, names, rd.Medium, rd.Remote, start, pinFile)
-	if err != nil || done {
-		return f.out, err
-	}
-	if f.pin.ContentHash == "" {
-		f.out.State = model.FetchFirst
-		return f.out, nil
-	}
-	held, sum, err := f.held(ctx)
-	switch {
-	case err != nil:
-		return model.Fetch{}, err
-	case held == "":
-		f.out.State = model.FetchMissing
-	case sum == f.pin.ContentHash:
-		f.out.State, f.out.Sum = model.FetchHeld, sum
-	default:
-		f.out.State, f.out.Sum = model.FetchChanged, sum
-	}
-	return f.out, nil
-}
-
-// Fetch fetches the release the pin around start names into the releases
-// cache, read as FetchPlan reads it, and keeps the copy only when its tree's
-// sum is the pin's content_hash. A copy already cached with that sum is
-// FetchHeld and nothing is fetched. A cached copy with another sum is
-// removed by Remote.Discard and the release fetched afresh (Again). A
-// fresh copy with the pin's sum is FetchPlaced; with another it is removed
-// and refused, a *HashRefused at the content_hash line naming both. A first
-// pin's release is fetched, summed and removed, and its Sum is the
-// content_hash to write: fetch never writes the pin. It is held to what
-// its tag states first, the rulebook, the version and the fingerprint, and one
-// that differs is a *TagRefused with no Sum. HeldTo says whether the tag
-// states a fingerprint at all.
-func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile string) (model.Fetch, error) {
+// FetchPlan says what fetch with --apply would do for the releases the pin
+// around start and its lock name, from the releases cache alone: Medium.Held
+// and Remote.Sum, never a fetch, so a dry run reaches no network and changes
+// nothing. A folder's pin is FetchFolder; a release the cache has no copy of
+// is FetchMissing; a copy of the lock's release with the lock's fingerprint is
+// FetchHeld, and one with another, FetchChanged, naming its Sum. A pin that
+// names another version than the lock has that release in Pinned.
+func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile string) (model.Fetch, error) {
+	lock := from.Lock
 	f, done, err := readRelease(tree, names, from.Medium, from.Remote, start, pinFile)
 	if err != nil || done {
 		return f.out, err
 	}
-	held, sum, err := f.held(ctx)
+	if err := f.atLock(lock); err != nil {
+		return model.Fetch{}, err
+	}
+	got, sum, err := f.held(ctx, f.out.Version)
 	switch {
 	case err != nil:
 		return model.Fetch{}, err
-	case held != "" && f.pin.ContentHash != "" && sum == f.pin.ContentHash:
+	case got.Root == "":
+		f.out.State = model.FetchMissing
+	case sum == lock.Fingerprint:
 		f.out.State, f.out.Sum = model.FetchHeld, sum
-		return f.out, nil
-	case held != "":
-		// A changed copy, or one a first pin never vouched for, is never kept
-		// and never summed as the release: it is removed and fetched afresh.
-		if err := f.discard(ctx, held); err != nil {
+	default:
+		f.out.State, f.out.Sum = model.FetchChanged, sum
+	}
+	if f.pin.Version != f.out.Version {
+		state, sum, _, err := f.pinnedCopy(ctx, f.pin.Version, from.Stated)
+		if err != nil {
 			return model.Fetch{}, err
 		}
-		f.out.Again = f.pin.ContentHash != ""
+		f.out.Pinned = &model.FetchPinned{Version: f.pin.Version, State: state, Sum: sum}
 	}
-	placed, err := f.medium.Release(ctx, f.pin.Source, f.pin.Version)
-	if err != nil {
-		return model.Fetch{}, fmt.Errorf("%s: fetch release %s of %s from %s: %w", f.r.file, f.pin.Version, f.pin.Rulebook, f.pin.Source, err)
-	}
-	book := placed.Root
-	sum, err = f.sum(ctx, book)
-	if err != nil {
-		return model.Fetch{}, errors.Join(err, f.discard(ctx, book))
-	}
-	if f.pin.ContentHash == "" {
-		to, err := f.heldToTag(placed.Info, sum, from.Stated)
-		if err != nil {
-			return f.out, errors.Join(err, f.discard(ctx, book))
-		}
-		f.out.State, f.out.Sum, f.out.HeldTo = model.FetchFirst, sum, to
-		return f.out, f.discard(ctx, book)
-	}
-	f.out.Sum = sum
-	if sum != f.pin.ContentHash {
-		refused := &HashRefused{finding(f.r.file, f.r.at,
-			"release %s of %s from %s has content hash %s, and the pin's content_hash is %s: the tag names another tree than the pin, and the copy is removed: write the content_hash the rulebook's publisher gives for this release",
-			f.pin.Version, f.pin.Rulebook, f.pin.Source, sum, f.pin.ContentHash)}
-		return f.out, errors.Join(refused, f.discard(ctx, book))
-	}
-	f.out.State = model.FetchPlaced
 	return f.out, nil
 }
 
-// heldToTag holds a first pin's release, whose files have the sum sum, to the
+// Fetch fetches the releases the pin around start and its lock name into the
+// releases cache. The lock's release is kept only when its tree's sum is the
+// lock's fingerprint and its tag states no other. A copy already cached with
+// that sum is FetchHeld and nothing is fetched. A cached copy with another sum
+// is removed by Remote.Discard and the release fetched afresh (Again). A fresh
+// copy with the fingerprint is FetchPlaced; with another it is removed and
+// refused, a *HashRefused naming both. Where the pin names another version
+// than the lock, that release is brought too, held to the fingerprint its tag
+// states, and said in Pinned: one whose tag states none is FetchFirst, a copy
+// fetched for it is not kept and one already cached stays. A release that is
+// not what its tag states is a *TagRefused.
+func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile string) (model.Fetch, error) {
+	lock := from.Lock
+	f, done, err := readRelease(tree, names, from.Medium, from.Remote, start, pinFile)
+	if err != nil || done {
+		return f.out, err
+	}
+	if err := f.atLock(lock); err != nil {
+		return model.Fetch{}, err
+	}
+	got, err := f.bring(ctx, f.out.Version, lock.Fingerprint, from.Stated, false)
+	if err != nil {
+		return f.out, err
+	}
+	f.out.State, f.out.Sum, f.out.Again = got.state, got.sum, got.again
+	if f.pin.Version != f.out.Version {
+		pinned, err := f.bringPinned(ctx, f.pin.Version, from.Stated)
+		if err != nil {
+			return f.out, err
+		}
+		f.out.Pinned = &model.FetchPinned{Version: f.pin.Version, State: pinned.state, Sum: pinned.sum}
+	}
+	return f.out, nil
+}
+
+// FetchAt fetches the release the pin around start names, held to hash and to
+// no lock, and keeps the copy only on that sum: for a repository that holds a
+// release's hash in a file of its own. With no hash the release is fetched,
+// summed and removed, and Sum is the hash to write: FetchFirst. It is held to
+// what its tag states first, the rulebook, the version and the fingerprint,
+// and HeldTo says whether the tag states a fingerprint at all.
+func FetchAt(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile string) (model.Fetch, error) {
+	hash := from.Hash
+	f, done, err := readRelease(tree, names, from.Medium, from.Remote, start, pinFile)
+	if err != nil || done {
+		return f.out, err
+	}
+	f.out.ContentHash = hash
+	got, err := f.bring(ctx, f.pin.Version, hash, from.Stated, false)
+	if err != nil {
+		return f.out, err
+	}
+	f.out.State, f.out.Sum, f.out.Again, f.out.HeldTo = got.state, got.sum, got.again, got.to
+	return f.out, nil
+}
+
+// brought is one release as bring left it.
+type brought struct {
+	state model.FetchState
+	sum   string
+	again bool
+	to    model.FetchHeldTo
+}
+
+// bring is release version of the pin's rulebook brought into the cache and
+// kept only on the sum want, as Fetch says. With no want it is fetched,
+// summed, held to its tag and removed, but with keepStated one whose tag
+// states its fingerprint is kept, FetchPlaced.
+func (f fetching) bring(ctx context.Context, version, want string, stated Stated, keepStated bool) (brought, error) {
+	var out brought
+	got, sum, err := f.held(ctx, version)
+	held := got.Root
+	switch {
+	case err != nil:
+		return out, err
+	case held != "" && want != "" && sum == want:
+		return brought{state: model.FetchHeld, sum: sum}, nil
+	case held != "":
+		// A changed copy, or one nothing vouched for, is never kept and never
+		// summed as the release: it is removed and fetched afresh.
+		if err := f.discard(ctx, version, held); err != nil {
+			return out, err
+		}
+		out.again = want != ""
+	}
+	placed, err := f.medium.Release(ctx, f.pin.Source, version)
+	if err != nil {
+		return out, fmt.Errorf("%s: fetch release %s of %s from %s: %w", f.r.file, version, f.pin.Rulebook, f.pin.Source, err)
+	}
+	book := placed.Root
+	sum, err = f.sum(ctx, version, book)
+	if err != nil {
+		return out, errors.Join(err, f.discard(ctx, version, book))
+	}
+	if want != "" && sum != want {
+		refused := &HashRefused{finding(f.r.file, f.r.at,
+			"release %s of %s from %s has content hash %s, and it is held to %s: the tag names another tree than the one accepted, and the copy is removed",
+			version, f.pin.Rulebook, f.pin.Source, sum, want)}
+		return out, errors.Join(refused, f.discard(ctx, version, book))
+	}
+	to, err := f.heldToTag(version, placed.Info, sum, stated)
+	if err != nil {
+		return out, errors.Join(err, f.discard(ctx, version, book))
+	}
+	out.sum, out.to = sum, to
+	if want == "" && (!keepStated || to != model.FetchHeldToTag) {
+		out.state = model.FetchFirst
+		return out, f.discard(ctx, version, book)
+	}
+	out.state = model.FetchPlaced
+	return out, nil
+}
+
+// heldToTag holds release version, whose files have the sum sum, to the
 // rulebook, the version and the fingerprint its tag states, and answers what
 // the sum was held to: nothing, for a tag that states no fingerprint.
-func (f fetching) heldToTag(info model.TagInfo, sum string, stated Stated) (model.FetchHeldTo, error) {
+func (f fetching) heldToTag(version string, info model.TagInfo, sum string, stated Stated) (model.FetchHeldTo, error) {
 	if stated == nil {
 		return "", errNoStated
 	}
-	want, err := stated(info, f.pin.Rulebook, f.pin.Version)
+	want, err := stated(info, f.pin.Rulebook, version)
 	switch {
 	case err != nil:
 		return "", &TagRefused{finding(f.r.file, f.r.at,
 			"release %s of %s has content hash %s, and cannot be held to its tag: %v: the copy is removed",
-			f.pin.Version, f.pin.Rulebook, sum, err)}
+			version, f.pin.Rulebook, sum, err)}
 	case want == "":
 		return model.FetchHeldToNothing, nil
 	case want != sum:
 		return "", &TagRefused{finding(f.r.file, f.r.at,
 			"release %s of %s has content hash %s, and its tag states the fingerprint %s: the release is not what its tag states, and the copy is removed",
-			f.pin.Version, f.pin.Rulebook, sum, want)}
+			version, f.pin.Rulebook, sum, want)}
 	}
 	return model.FetchHeldToTag, nil
 }
 
-// held is the cache's copy of the tag and its sum, or "" when there is none.
-func (f fetching) held(ctx context.Context) (model.Root, string, error) {
-	got, err := f.medium.Held(ctx, f.pin.Source, f.pin.Version)
-	book := got.Root
+// held is the cache's copy of the tag of release version and its sum, with no
+// Root when there is none.
+func (f fetching) held(ctx context.Context, version string) (model.Placed, string, error) {
+	got, err := f.medium.Held(ctx, f.pin.Source, version)
 	if errors.Is(err, port.ErrNotFetched) {
-		return "", "", nil
+		return model.Placed{}, "", nil
 	} else if errors.Is(err, port.ErrUnavailable) {
-		return "", "", noGit(f.r, f.pin, err)
+		pin := f.pin
+		pin.Version = version
+		return model.Placed{}, "", noGit(f.r, pin, err)
 	} else if err != nil {
-		return "", "", fmt.Errorf("%s: read release %s of %s from the releases cache: %w", f.r.file, f.pin.Version, f.pin.Rulebook, err)
+		return model.Placed{}, "", fmt.Errorf("%s: read release %s of %s from the releases cache: %w", f.r.file, version, f.pin.Rulebook, err)
 	}
-	sum, err := f.sum(ctx, book)
-	return book, sum, err
+	sum, err := f.sum(ctx, version, got.Root)
+	return got, sum, err
 }
 
-func (f fetching) sum(ctx context.Context, book model.Root) (string, error) {
+func (f fetching) sum(ctx context.Context, version string, book model.Root) (string, error) {
 	sum, err := f.remote.Sum(ctx, book)
 	if err != nil {
-		return "", fmt.Errorf("%s: sum the copy of release %s of %s: %w", f.r.file, f.pin.Version, f.pin.Rulebook, err)
+		return "", fmt.Errorf("%s: sum the copy of release %s of %s: %w", f.r.file, version, f.pin.Rulebook, err)
 	}
 	return sum, nil
 }
 
-func (f fetching) discard(ctx context.Context, book model.Root) error {
+func (f fetching) discard(ctx context.Context, version string, book model.Root) error {
 	if err := f.remote.Discard(ctx, book); err != nil {
-		return fmt.Errorf("%s: remove the copy of release %s of %s from the releases cache: %w", f.r.file, f.pin.Version, f.pin.Rulebook, err)
+		return fmt.Errorf("%s: remove the copy of release %s of %s from the releases cache: %w", f.r.file, version, f.pin.Rulebook, err)
 	}
 	return nil
 }

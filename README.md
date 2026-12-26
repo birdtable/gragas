@@ -147,7 +147,7 @@ tini is a minimal init, the one Docker's `--init` uses. gragas needs it on Linux
 
 | Path | Holds |
 |---|---|
-| `.gragas/pin.json` | the rulebook release gragas is held to (birdtable/rulebook), by its version and content hash; `task tools` places it in `.tools/releases` |
+| `.gragas/pin.json` | the rulebook release gragas is held to (birdtable/rulebook), by its version; `task tools` places it in `.tools/releases`, held to `.gragas/pin-fingerprint` |
 | `.gragas/systems` | the systems gragas builds for, which `gragas check` asks a build and a lint member of |
 | `presets/` | the presets: written by hand, except the Go lint file presets/golangci-lint/golangci.yml, which is generated from the bindings of the pinned rulebook and presets/golangci-lint/settings.yml |
 | `cmd/gragas/` | the CLI's entry point |

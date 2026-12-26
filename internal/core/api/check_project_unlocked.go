@@ -12,7 +12,7 @@ import (
 )
 
 // lockedTools are the tools the pinned release holds a plugin for, by the
-// folders of its own list, plugins/<tool>/<version>/, which the pin's hash
+// folders of its own list, plugins/<tool>/<version>/, which its fingerprint
 // holds; never by what is installed. A release folder holds each locked plugin
 // that writes a preset, so a locked plugin with none is not seen here. A
 // harness's plugin is of no tool and says nothing of any, so it is passed over;

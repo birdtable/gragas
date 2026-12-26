@@ -193,10 +193,10 @@ func ReadPinnedParent(ctx context.Context, p port.Ports, cache, from, version, h
 }
 
 // ReadPinnedAnswer is what readPinned answers beside its error for the project
-// pin of version at from, fetched into cache: the release it holds, and whether
-// every other field is empty.
-func ReadPinnedAnswer(ctx context.Context, p port.Ports, cache string, pin model.Pin) (held release.Fetched, bare bool, err error) {
-	got, err := readPinned(ctx, p, Releases{Cache: cache, Fetch: true}, sourceOf(pin, "pin.json"))
+// pin of version at from, held to hash and fetched into cache: the release it
+// holds, and whether every other field is empty.
+func ReadPinnedAnswer(ctx context.Context, p port.Ports, cache string, pin model.Pin, hash string) (held release.Fetched, bare bool, err error) {
+	got, err := readPinned(ctx, p, Releases{Cache: cache, Fetch: true}, sourceOf(pin, hash, contentHashFlag))
 	held = got.held
 	got.held = release.Fetched{}
 	return held, reflect.ValueOf(got).IsZero(), err
@@ -319,4 +319,10 @@ func LinkLines(old, now plugin.Tool) []string { return linkLines(old, now, asIs)
 // ReadExample is one side of a pair as a bind reads it.
 func ReadExample(p port.Ports, side, typed string) ([]model.File, error) {
 	return readExample(p, side, typed)
+}
+
+// PluginsInCheck is what a check of the project around start opens plugins by.
+func PluginsInCheck(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) port.Plugins {
+	_, ask = openedThrough(p, ask, checkReaders(ctx, p, start, pinFile, ask))
+	return ask.Plugins.Plugins
 }

@@ -257,7 +257,7 @@ func unready(err error, want Want) error {
 }
 
 // verify holds the folder root to every check Fetch names, in order. A filled
-// copy has no tag that could state its fingerprint, so it needs want's.
+// copy was found by its fingerprint and not by a tag, so it needs want's.
 func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache string, held model.Placed, want Want) (Fetched, error) {
 	root, info := held.Root, held.Info
 	if held.Filled {
@@ -297,7 +297,7 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 		return Fetched{}, err
 	}
 	out := Fetched{Root: book, Hash: got, List: list, Commit: info.Commit, Tag: info, Filled: held.Filled}
-	if held.Filled {
+	if held.Filled && info == (model.TagInfo{}) {
 		// no tag was looked at, so none has moved, and the lock's word stands
 		out.Commit = want.Commit
 		return out, nil
@@ -337,6 +337,12 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 	}
 	msg, err := ParseTagMessage(info.Message)
 	if err != nil {
+		// the hash stands in for a tag that states nothing, never for one
+		// TagStates refuses, which fetch would refuse too: a fingerprint line
+		// under another first line is a bad message, not a source's tag
+		if _, bad := TagStates(info, want.Name, want.Version); bad != nil {
+			return "", bad
+		}
 		if want.ContentHash != "" {
 			return "", nil
 		}
@@ -347,6 +353,12 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 	}
 	if msg.Version != want.Version {
 		return "", refuse(TagMessageBad, "the tag v%s of %s says it is release %s", want.Version, cut(want.Source), msg.Version)
+	}
+	if msg.Fingerprint == "" {
+		// a "fingerprint:" line that parsed as none is no silence either
+		if _, bad := TagStates(info, msg.Rulebook, want.Version); bad != nil {
+			return "", bad
+		}
 	}
 	if msg.Fingerprint == "" && want.ContentHash == "" {
 		return "", notStated(HashEmpty, "the tag v%s of %s states no \"fingerprint: \" line, and %s is empty", want.Version, cut(want.Source), field)

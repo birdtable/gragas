@@ -157,6 +157,10 @@ func unseededTable() []unseededCase {
 			_, err := p.Medium.Held(ctx, "https://example.com/r", "1.0.0")
 			return err
 		}},
+		{method: "Medium.Tag", call: func(ctx context.Context, p port.Ports) error {
+			_, err := p.Medium.Tag(ctx, "https://example.com/r", "1.0.0")
+			return err
+		}},
 		// A cache nothing was filled in holds no copy, and says so.
 		{method: "Medium.Filled", answers: port.ErrNotFetched, call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Medium.Filled(ctx, "t2:"+strings.Repeat("a", 64))

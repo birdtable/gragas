@@ -3,10 +3,13 @@ $ gragas upgrade --content-hash t2:000000000000000000000000000000000000000000000
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  refused    the command gives the content hash
-  "t2:0000000000000000000000000000000000000000000000000000000000000000", and
-  .gragas/pin.json holds release 1.0.0 to
-  t2:<sum>: one
-  release has one fingerprint
-    leave --content-hash out: .gragas/pin.json holds the release already
+  refused    release 1.0.0 of fixture-parent: refused (hash-mismatch):
+  --content-hash gives
+  t2:0000000000000000000000000000000000000000000000000000000000000000, and
+  release 1.0.0 of
+  <source> has
+  t2:<sum>: it is not
+  the release that was meant, and it is not used
+    hold --content-hash to the content hash the maintainer of fixture-parent
+gives for release 1.0.0
 --- stderr

@@ -1,7 +1,6 @@
 package coreapi
 
 import (
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -42,11 +41,11 @@ type ProjectAsk struct {
 	// further is set by explain and query alone, which show what a release says
 	// and judge nothing, run nothing and change no project by it: with no fetched
 	// copy they read the filled one, or the project's installed package (looking).
-	further        bool
+	further bool
+	// through is set by check alone: what it reads its release through, wherever
+	// in the run (checkReaders).
+	through        *port.Readers
 	start, pinFile string // where the pin was found from, to make exports again
-	// atPin is the project at the release its pin's file names, which the run
-	// reads the checks of where the lock holds another one.
-	atPin project.Loaded
 	// read gathers what the check reads to judge, nil where no record is kept
 	read *heldInputs
 	// Engine is this build's version, as the build recorded it; "" when it
@@ -62,6 +61,9 @@ type ProjectAsk struct {
 
 // readers is what the command of a reads its project's release through.
 func (a ProjectAsk) readers(p port.Ports) port.Readers {
+	if a.through != nil {
+		return *a.through
+	}
 	if a.further {
 		return furtherReaders(p, SayBeforeCut(p.Owned, a.NamesFile))
 	}

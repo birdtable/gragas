@@ -46,6 +46,11 @@ func (s *sourceAsked) Release(ctx context.Context, from, version string) (model.
 	return s.Medium.Release(ctx, from, version)
 }
 
+func (s *sourceAsked) Tag(ctx context.Context, from, version string) (model.TagInfo, error) {
+	s.count("tag")
+	return s.Medium.Tag(ctx, from, version)
+}
+
 func (s *sourceAsked) Withdrawn(ctx context.Context, from string) (model.TipFile, error) {
 	s.count("withdrawn")
 	return s.Medium.Withdrawn(ctx, from)
@@ -59,7 +64,9 @@ type packageProject struct {
 	ask   coreapi.ProjectAsk
 	files map[string]string // the project's
 	book  map[string]string // the release's
-	sum   string
+	// medium, where set, stands before the source of a command run runs
+	medium func(port.Medium) port.Medium
+	sum    string
 }
 
 func packageProjectOf(t *testing.T) *packageProject {
@@ -91,7 +98,7 @@ func packageProjectWith(t *testing.T, ships map[string]string, rows []model.Lock
 	if err != nil {
 		t.Fatal(err)
 	}
-	files[pinFile] = `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.0.0"}` + "\n"
+	files[pinFile] = `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.0.0"}` + "\n"
 	files[project.LockPath] = string(lock)
 	w.Seed(string(w.root), files)
 	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
@@ -180,6 +187,9 @@ func (e *packageProject) run(t *testing.T, command string) packageRun {
 	t.Helper()
 	p := e.Ports()
 	reads := &fileReads{Tree: p.Tree, of: map[model.Root]map[string]int{}}
+	if e.medium != nil {
+		p.Medium = e.medium(p.Medium)
+	}
 	source := &sourceAsked{Medium: p.Medium, of: map[string]int{}}
 	p.Tree, p.Medium = reads, source
 	out := packageRun{read: reads.of, source: source.of}
@@ -214,8 +224,10 @@ func (e *packageProject) run(t *testing.T, command string) packageRun {
 // TestEveryReaderLooksInTheOneOrder: explain, query, status and check each
 // read the fetched copy where there is one. Where there is none, explain and
 // query read the filled one, and fill one from the installed package where
-// there is neither. status and check are not ready then: they open no package
-// and no filled copy, and fill none. A copy found is the only one the release is
+// there is neither. status is not ready then: it opens no package and no filled
+// copy, and fills none. So is check, for here no merge base has the release and
+// its tag states nothing (TestCheckTakesAPackageSomeoneVouchesFor has the rows
+// where one does). A copy found is the only one the release is
 // read from, and the package is not opened for it, but by check, which holds the
 // package beside a fetched copy. With none of the three every command is not
 // ready, and nothing is fetched, but for explain of a rule's id, which fetches
@@ -309,7 +321,8 @@ func TestEveryReaderLooksInTheOneOrder(t *testing.T) {
 // source is asked for nothing.
 //
 // Risk: a plugin that a pull request committed runs, or is offered for approval,
-// by the package's word alone.
+// by the package's word alone. What a check opens, once the release is vouched
+// for, is TestAPackagesPluginOpensInACheckOnlyVouchedForAndApproved's.
 func TestNoPluginComesFromTheInstalledPackage(t *testing.T) {
 	t.Parallel()
 	const module = "plugins/zed/1.0.0/plugin.wasm"

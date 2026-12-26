@@ -14,7 +14,7 @@ import (
 // bookAtLock is the book explain and tools read for l: a release pin's from
 // its held bundle (bundleBook), a folder pin's from the folder's files, as
 // pinnedBook reads it. The release copy was held before it was opened (the
-// pin's content hash, or the lock's digest through AtLock), so its bundle is
+// lock's fingerprint and its digests through AtLock), so its bundle is
 // read as the copy has it. A bundle that cannot judge the project is
 // ErrNotReady, as for a folder book (bookReady).
 func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.Book, error) {
@@ -43,14 +43,20 @@ func releaseAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Proj
 func heldAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (pinnedRelease, error) {
 	// The copy is read through readPinned, the one path: held to the content
 	// hash of the pin AtLock gave it, and to its digest list. Nothing is
-	// fetched: the cache is read, and for a command that only shows
-	// (ask.further) the installed package can fill it.
+	// fetched: the cache is read, and the installed package can fill it for a
+	// command that only shows (ask.further), and for check where someone vouches
+	// for the release (confirming).
 	rs := ask.Releases
 	rs.Fetch = false
-	pin := lockedPin(l, rs.Say)
-	if ask.further {
-		pin.own = ownRelease(l, l.Records.Lock)
+	if l.Records.Lock.ReleaseVersion() == "" {
+		return pinnedRelease{}, fmt.Errorf("%w: no lock beside the pin holds a release", ErrNotReady)
 	}
+	pin := lockedPin(l, rs.Say)
+	rd := ask.readers(p)
+	if ask.further {
+		rd = furtherReaders(p, rs.Say)
+	}
+	pin.through = foundThrough(rd, l)
 	got, err := readPinned(ctx, p, rs, pin)
 	if err != nil {
 		return pinnedRelease{}, copyNotReady(l, err)
@@ -58,12 +64,16 @@ func heldAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	return got, nil
 }
 
+// lockFingerprint names the lock's hash of the release in a refusal.
+const lockFingerprint = projectLockPath + ": fingerprint"
+
 // lockedPin is the release l holds, as a pin readPinned and heldCopy take, said
 // through say. It names the fetched copy alone: heldAtLock looks further for a
-// command that may.
+// command that only shows, and for check. With no lock the hash is "", which
+// readPinned refuses.
 func lockedPin(l project.Loaded, say func(string) string) pinned {
-	return pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash, commit: lockCommit(l, l.Records.Lock),
-		field: l.PinPath + ": content_hash", sum: l.Sum, say: say}
+	return pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Records.Lock.ReleaseFingerprint(), commit: lockCommit(l, l.Records.Lock),
+		field: lockFingerprint, sum: l.Sum, say: say}
 }
 
 // copyNotReady is err, of reading the release l holds, as ErrNotReady.

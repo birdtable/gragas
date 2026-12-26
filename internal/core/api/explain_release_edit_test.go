@@ -58,7 +58,7 @@ func TestAnEditOfACachedReleaseIsNeverRead(t *testing.T) {
 			}
 			files := maps.Clone(published)
 			files[c.file] = c.body
-			want := l.Pin.ContentHash
+			want := l.Records.Lock.Fingerprint
 			if c.listed {
 				files[listPath] = digestList(files)
 				want = "release entry"

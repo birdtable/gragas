@@ -36,10 +36,12 @@ func TestAMaskedApprovalOfAReleaseSaysNoDigest(t *testing.T) {
 			"plugins/helper/1.0.0/plugin.json": string(manifest), "plugins/helper/1.0.0/plugin.wasm": string(module),
 		})
 		sum := seedPlugin(j, manifest, module)
+		lock := demoLock(strings.Repeat("ab", 20), hash, "", "")
 		j.sc.out.SeedBundles(string(j.root), nil)
 		j.sc.out.Seed(".", map[string]string{
-			pinPath: `{"content_hash":"` + hash + `","format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n",
-			".git":  gitFile,
+			pinPath:             `{"format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n",
+			".gragas/lock.json": lock,
+			".git":              gitFile,
 		})
 		runs(t, j, exit.Done, "fetch", "--apply")
 		j.sc.out.Said, j.sc.out.Shown, j.sc.diag.Said = nil, nil, nil

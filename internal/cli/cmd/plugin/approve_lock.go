@@ -51,7 +51,7 @@ func ofLock(s kit.Session) several {
 // ofRelease is the plugins of the release from names. The words given are
 // made into a line by the session, which quotes them, and hides them or gives
 // no line where one may not be said.
-func ofRelease(s kit.Session, from model.Pin) (several, error) {
+func ofRelease(s kit.Session, from model.NamedRelease) (several, error) {
 	argv := []string{"gragas", "plugin", "approve", "--from", from.Source, "--version", from.Version, "--content-hash", from.ContentHash}
 	line := func(more ...string) (string, error) { return s.Line(append(slices.Clone(argv), more...)) }
 	plan, err := line()

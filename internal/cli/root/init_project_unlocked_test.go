@@ -14,10 +14,9 @@ import (
 // lock, where the source holds a newer release too.
 func unlockedInit(t *testing.T, more map[string]string, args ...string) *journalProcess {
 	t.Helper()
-	_, hash := releasedInit(t, nil)
 	j, _ := releasedInit(t, more, args...)
 	j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{rulebookFile: releaseFile("{}\n")})
-	j.sc.out.Seed(".", map[string]string{pinPath: `{"content_hash":"` + hash + `","format":1,"rulebook":"demo","source":"` + lineFrom +
+	j.sc.out.Seed(".", map[string]string{pinPath: `{"format":1,"rulebook":"demo","source":"` + lineFrom +
 		`","tags":["part:base","kind:go"],"version":"1.0.0"}` + "\n"})
 	return j
 }
@@ -80,7 +79,12 @@ func TestInitRefusesAFlagThePinWithNoLockDoesNotSay(t *testing.T) {
 			j := unlockedInit(t, nil, append(slices.Clone(args), "--apply")...)
 			pin := j.file(pinPath)
 			code := j.run()
-			if said := j.told() + sayOf(j); code != exit.Refused || j.sc.closing() != model.Refused || !strings.Contains(said, "leave "+args[0]+" out") {
+			want := "leave " + args[0] + " out"
+			if args[0] == "--content-hash" {
+				// the pin states no hash: a typed one holds the release fetched
+				want = "(hash-mismatch): --content-hash gives " + args[1]
+			}
+			if said := j.told() + sayOf(j); code != exit.Refused || j.sc.closing() != model.Refused || !strings.Contains(said, want) {
 				t.Errorf("exit %d, want it refused and %s named\n%s", code, args[0], said)
 			}
 			if j.file(pinPath) != pin || j.has(".gragas/lock.json") {

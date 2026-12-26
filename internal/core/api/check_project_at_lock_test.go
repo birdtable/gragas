@@ -18,7 +18,7 @@ import (
 // binds key, a bundle of its own that binds it the same, which is what
 // check reads, and the digest list that holds them. A
 // release fetched is placed in the releases cache. It answers the sum of the
-// cached copy ("" for one not fetched), a pin's content_hash, and the digest
+// cached copy ("" for one not fetched), the fingerprint a lock holds, and the digest
 // of its bundle, which the lock's file digests are held to.
 func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (sum, bundle string) {
 	t.Helper()
@@ -65,6 +65,17 @@ func boundBundle(t *testing.T, version, key string) string {
 
 // lockOfRelease is a lock that holds release version of the book, with the
 // digest of its bundle given.
+// relock is the lock of the project at root with sum as its fingerprint.
+func relock(t *testing.T, w *porttest.World, root model.Root, sum string) string {
+	t.Helper()
+	held, ok := w.File(root, ".gragas/lock.json")
+	record, err := project.ReadLockRecord(".gragas/lock.json", []byte(held))
+	if !ok || err != nil {
+		t.Fatalf("no lock to hold %s: %v", sum, err)
+	}
+	return strings.ReplaceAll(held, record.Fingerprint, sum)
+}
+
 func lockOfRelease(version, bundle, fingerprint string) string {
 	return lockJSON("example", version, bundle, "", fingerprint)
 }
@@ -139,7 +150,7 @@ func TestCheckReadsTheProjectAtTheReleaseItsLockNames(t *testing.T) {
 			if c.otherBundle {
 				bundle = digest.Prefixed([]byte("{}\n"))
 			}
-			files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
+			files[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
 			files[".gragas/lock.json"] = lockOfRelease(c.lock, bundle, fingerprint)
 			if c.otherBook {
 				files[".gragas/lock.json"] = lockJSON("other", c.lock, bundle, "", fingerprint)
@@ -251,7 +262,7 @@ func TestAMovedTagWarnsInTheCheckAndTheProjectIsStillChecked(t *testing.T) {
 			}
 			bundle := digest.Prefixed([]byte(bundleJSON))
 			w.SeedTag(bookFrom, "v1.1.0", c.at, "release example 1.1.0\n\nfingerprint: "+sum+"\n")
-			files[".gragas/pin.json"] = `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
+			files[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
 			files[".gragas/lock.json"] = lockJSON("example", "1.1.0", bundle, locked, sum)
 			w.Seed(string(l.Root), files)
 			w.Seed(releasesCache, nil)

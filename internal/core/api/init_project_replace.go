@@ -24,19 +24,21 @@ import (
 // init's to touch: one beside a lock, in order or not, one that is refused, and
 // one that names a folder of the repository. Beside a lock of another form it is
 // a refusal, and beside one the disk does not give an error (otherLockForm). The
-// release is fetched into the cache and held to the pin's own content hash first: a tree that is not the
-// one pinned is a refusal (RefusalOf), and one that cannot be read is an error.
-// rulebook is the one the project is to follow in place of a pin that goes, ""
-// for the pin's: another is refused, as that is a switch. typed is the content
-// hash the person gave, "" for none (holdsSource).
-func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases, rulebook, typed string) (old *model.Pin, built bool, err error) {
-	old, why, err := unlockedPin(ctx, p, root, rs, rulebook, typed)
+// release is fetched into the cache and held to the fingerprint its tag states,
+// and to f.ContentHash, first: a tree that is not the
+// one meant is a refusal (RefusalOf), and one that cannot be read is an error.
+// f.Rulebook, "" for the pin's, is the one to follow in place of a pin that goes:
+// another is refused, as that is a switch. f.ContentHash, "" for none, is of the
+// release of f.Version: with another version than the pin's it says nothing of it.
+func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, f ProjectInit) (old *model.Pin, built bool, err error) {
+	old, why, err := unlockedPin(ctx, p, root, f)
 	return old, old != nil && why == "", err
 }
 
 // unlockedPin is UnlockedPin with why the pin is one init replaces, as
 // holdsSource says it, "" for a built release.
-func unlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases, rulebook, typed string) (old *model.Pin, why string, err error) {
+func unlockedPin(ctx context.Context, p port.Ports, root model.Root, f ProjectInit) (old *model.Pin, why string, err error) {
+	rs, rulebook, version, typed := f.Releases, f.Rulebook, f.Version, f.ContentHash
 	if _, err := p.Tree.Stat(root, projectLockPath); err == nil {
 		return nil, "", otherLockForm(p, root)
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -53,9 +55,12 @@ func unlockedPin(ctx context.Context, p port.Ports, root model.Root, rs Releases
 	if !ok {
 		return nil, "", nil
 	}
-	why, err = holdsSource(ctx, p, rs, pin, projectPinPath, typed)
+	if version != "" && version != pin.Version {
+		typed = ""
+	}
+	why, err = holdsSource(ctx, p, rs, pin, typed)
 	if err != nil {
-		return nil, "", planRefusal(err, sourceOf(pin, projectPinPath), "")
+		return nil, "", planRefusal(err, sourceOf(pin, typed, contentHashFlag), "")
 	}
 	if why == "" {
 		return &pin, "", nil
@@ -76,29 +81,33 @@ func releasePin(names port.FileNames, data []byte) (model.Pin, bool) {
 	return pin, err == nil && pin.Version != ""
 }
 
-// sourceOf is what pin, in the file at, holds its release to.
-func sourceOf(pin model.Pin, at string) pinned {
-	return pinned{role: "project", rulebook: pin.Rulebook, version: pin.Version, source: pin.Source, hash: pin.ContentHash, field: at + ": content_hash"}
+// sourceOf is the release pin names, held to hash, which field gives: "" holds
+// it to the fingerprint its tag states alone.
+func sourceOf(pin model.Pin, hash, field string) pinned {
+	return pinned{role: "project", rulebook: pin.Rulebook, version: pin.Version, source: pin.Source, hash: hash, field: field}
 }
 
 // notMade is said of a release whose tag states no fingerprint, after its name.
 const notMade = "was not made with gragas release"
 
-// holdsSource is why the release pin names, in the file at, is not one a
-// project is set up on, as it follows the release's name: its tree has the
-// pin's content hash, and holds no rulebook.json (release.NoTable), or has a tag
-// that states no fingerprint, so it is the rulebook's source (notMade). It is
+// holdsSource is why the release pin names is not one a project is set up on,
+// as it follows the release's name: it holds no rulebook.json
+// (release.NoTable), or has a tag that states no fingerprint, so it is the
+// rulebook's source (notMade). It is
 // "" for a built release. A release holds the source's own files, so only the tag's message
 // tells the two apart (release.TagStates); a versions folder has no tag and is
-// no source. typed, the pin's hash given by a person who has it from the owner,
+// no source. typed, the tree's hash given by a person who has it from the owner,
 // stands for a fingerprint the tag does not state. A release that is refused,
 // its tag's message included, or that cannot be read is an error.
-func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, at, typed string) (string, error) {
+func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, typed string) (string, error) {
 	rs.Fetch = true
-	want := sourceOf(pin, at)
+	want := sourceOf(pin, typed, contentHashFlag)
 	got, err := readPinned(ctx, p, rs, want)
 	if ref, ok := errors.AsType[*release.Refused](err); ok && ref.NotBuilt && ref.Cause == release.FileMissing {
 		return release.NoTable, nil
+	}
+	if ref, ok := errors.AsType[*release.Refused](err); ok && ref.NotBuilt && typed == "" {
+		return notMade, nil
 	}
 	tag := got.held.Tag
 	var tableErr error // a source's rows carry no digest: its silent tag is said first
@@ -111,13 +120,9 @@ func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, 
 	if tag.Folder {
 		return "", tableErr
 	}
-	stated, err := release.TagStates(tag, pin.Rulebook, pin.Version)
-	if err != nil {
+	if _, err := release.TagStates(tag, pin.Rulebook, pin.Version); err != nil {
 		want.say = rs.Say
 		return "", want.unread(err, rs.Again)
-	}
-	if stated == "" && typed != pin.ContentHash {
-		return notMade, nil
 	}
 	return "", tableErr
 }
@@ -127,7 +132,7 @@ func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, 
 // is none. The pinned release again, in place of a pin that goes, is not ready,
 // as it is no built release.
 func (f ProjectInit) overPin(ctx context.Context, p port.Ports, root model.Root) (ProjectInit, error) {
-	old, why, err := unlockedPin(ctx, p, root, f.Releases, f.Rulebook, f.ContentHash)
+	old, why, err := unlockedPin(ctx, p, root, f)
 	if err != nil {
 		return f, err
 	}
@@ -161,9 +166,6 @@ func (f ProjectInit) overPin(ctx context.Context, p port.Ports, root model.Root)
 // the pin is refused by the flag that gives it, and none of them is said, as a
 // source can hold a secret.
 func (f ProjectInit) keeping(pin model.Pin) (ProjectInit, error) {
-	if f.ContentHash == "" {
-		f.ContentHash = pin.ContentHash
-	}
 	other := f.otherThan(pin)
 	if len(other) > 0 {
 		flags := strings.Join(other, ", ")
@@ -200,20 +202,24 @@ func (f ProjectInit) movingParts(p port.Ports, root model.Root) (ProjectInit, er
 	if !ok {
 		return f, nil
 	}
+	lock := heldLock(p.Tree, root)
 	if f.ContentHash == "" {
-		f.ContentHash = pin.ContentHash
+		f.ContentHash = lock.Fingerprint
 	}
 	asPinned := f
 	asPinned.Parts = pin.Parts()
-	if other := asPinned.otherThan(pin); len(other) > 0 {
+	other := asPinned.otherThan(pin)
+	if f.ContentHash != lock.Fingerprint {
+		other = append(other, contentHashFlag)
+	}
+	if len(other) > 0 {
 		flags := strings.Join(other, ", ")
 		return f, &release.Refusal{
 			Msg:  fmt.Sprintf("init moves only the parts of a set up project, and the command says something else than %s with %s", projectPinPath, flags),
 			Hint: "leave " + flags + " out", Advice: true,
 		}
 	}
-	lock := heldLock(p.Tree, root)
-	if lock.Release != pin.Rulebook || lock.Version != pin.Version || lock.Fingerprint != pin.ContentHash {
+	if lock.Release != pin.Rulebook || lock.Version != pin.Version {
 		return f, &apply.NotReadyError{
 			Reason: fmt.Sprintf("%s does not hold the release %s names, so the parts are not moved", projectLockPath, projectPinPath),
 			Hint:   "gragas upgrade",
@@ -233,7 +239,6 @@ func (f ProjectInit) otherThan(pin model.Pin) []string {
 		{"--rulebook", f.Rulebook == pin.Rulebook},
 		{"--from", f.Source == pin.Source},
 		{"--version", f.Version == pin.Version},
-		{contentHashFlag, f.ContentHash == pin.ContentHash},
 		{"--parts", sameWords(f.Parts, pin.Parts())},
 		{"--kinds", sameWords(f.Kinds, pin.Kinds())},
 		{"--places", f.Places == nil || samePlaces(f, pin)},
@@ -282,9 +287,6 @@ func replacedLines(old *model.Pin, say func(string) string) []string {
 		was += ", its kinds " + strings.Join(kinds, ", ")
 	}
 	lines := []string{was}
-	if old.KeyFingerprint != "" {
-		lines = append(lines, "the key the pin names stays: "+old.KeyFingerprint)
-	}
 	return lines
 }
 

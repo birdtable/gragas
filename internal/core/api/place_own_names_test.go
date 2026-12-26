@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -200,6 +201,64 @@ func TestProjectInitsFileInTheWayHidesAListedName(t *testing.T) {
 	}
 }
 
+// TestARefusedTypedHashHidesAListedName: the hash init refuses is said with
+// the names list laid on it whole, before it is cut.
+//
+// Risk: a listed name typed as a hash is shown, or its first words where the
+// cut falls inside it. Planted: the refusal returned as it is.
+func TestARefusedTypedHashHidesAListedName(t *testing.T) {
+	t.Parallel()
+	names := filepath.Join(t.TempDir(), "names")
+	long := "t2:" + strings.Repeat("a", 66) + " zorbquux quux"
+	for name, c := range map[string]struct{ list, hash string }{
+		"a listed word":              {"^zorbquux$\n", "t2:zorbquux"},
+		"a listed name over the cut": {"^zorbquux quux$\n", long},
+	} {
+		w, root, f := projectInitWorldOf(t, placingRelease(t), "")
+		w.SeedOutside(names, c.list)
+		f.NamesFile, f.ContentHash = names, c.hash
+		p := w.Ports()
+		f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true}
+		_, err := coreapi.InitProject(p, root, f, coreapi.Lines{Command: "gragas init", Applies: "gragas init --apply", Who: "gragas init"}, "run-1", "v0.0.0-test")
+		said := allSaid(err)
+		if _, refused := errors.AsType[*release.Refused](err); !refused || !strings.Contains(said, "which is no content hash") || strings.Contains(said, "zorbquux") {
+			t.Errorf("%s: init says %q, want the hash refused and the name hidden", name, said)
+		}
+	}
+}
+
+// TestARefusedTypedHashUnderAnUnreadListSaysTheListAlone: init judges a typed
+// hash before it has a plan, and where it refuses one under a names list that
+// cannot be read it ends not ready on the list and says nothing of the hash.
+//
+// Risk: a word of the line is said with no list read over it. Planted: the
+// refusal returned before the list's error.
+func TestARefusedTypedHashUnderAnUnreadListSaysTheListAlone(t *testing.T) {
+	t.Parallel()
+	names := filepath.Join(t.TempDir(), "names")
+	ended := func(t *testing.T, list string) error {
+		t.Helper()
+		w, root, f := projectInitWorldOf(t, placingRelease(t), "")
+		if list != "" {
+			w.SeedOutside(names, list)
+			f.NamesFile = names
+		}
+		f.ContentHash = "t2:short"
+		p := w.Ports()
+		f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true}
+		_, err := coreapi.InitProject(p, root, f, coreapi.Lines{Command: "gragas init", Applies: "gragas init --apply", Who: "gragas init"}, "run-1", "v0.0.0-test")
+		return err
+	}
+	if said := allSaid(ended(t, "")); !strings.Contains(said, "t2:short") {
+		t.Fatalf("with no list init says %q, want the typed hash refused", said)
+	}
+	err := ended(t, "(\n")
+	said := allSaid(err)
+	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(said, "the names file") || strings.Contains(said, "t2:short") || strings.Contains(said, "content hash") {
+		t.Errorf("under a list that cannot be read init says %q", said)
+	}
+}
+
 // TestAChecksRowGivesNoLineTheNamesListChanges: check's row for settings that
 // could not be held says what to type, and leaves it out where the names list
 // would hide a word of that line.
@@ -243,6 +302,8 @@ func TestAChecksRowGivesNoLineToApproveAListedPlugin(t *testing.T) {
 			w.SeedOutside(names, list)
 			p := joins(w, root)
 			p.OpenErr = port.ErrNotApproved
+			// check reads the bundle of a plugin that did not open, for its tool
+			w.SeedBundles(string(root), nil)
 			return p
 		}, wrap: func(_ *port.Ports, a *coreapi.ProjectAsk) { a.NamesFile = names }}
 		got, _, err := in.check(t)

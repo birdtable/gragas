@@ -155,28 +155,29 @@ func TestCheckerCodeChangesAreShownByName(t *testing.T) {
 // TestAnUpgradePlanSaysFirstHowItsTargetWasChosen: straight after the move
 // come how the release was chosen, the pin's own move with the hash and where
 // it comes from, what the withdrawn list says and a newer release, in that
-// order and before any rule; and the delta holds the pin's two fields. Risk: a
+// order and before any rule; and the delta holds the pin's version. Risk: a
 // pin moved, or a newer release left behind, that the plan does not show.
 func TestAnUpgradePlanSaysFirstHowItsTargetWasChosen(t *testing.T) {
 	t.Parallel()
 	in := upgradeIn()
 	in.Chosen, in.Newer = "given on the command", "1.4.0"
 	in.Withdrawn = "release 1.3.0 is not withdrawn, as the source's list says now"
-	in.Pin = &project.PinMove{File: ".gragas/pin.json", From: "1.2.0", FromHash: "t2:old", Hash: "t2:new", By: project.BySource}
+	in.Pin = &project.PinMove{File: ".gragas/pin.json", From: "1.2.0"}
+	in.Fingerprint, in.Behind = "t2:new", "which its tag states"
 	delta, secs := project.PlanUpgrade(in)
 	want := []string{
 		"release 1.3.0 is the target: given on the command",
-		".gragas/pin.json moves from release 1.2.0 to 1.3.0, held to content_hash t2:new, which the source gives: the project holds no record of this release",
+		"release 1.3.0 is held to fingerprint t2:new, which its tag states",
+		".gragas/pin.json moves from release 1.2.0 to 1.3.0",
 		in.Withdrawn,
 		"the source lists release 1.4.0, newer than 1.3.0",
 	}
-	if got := sectionOf(t, secs, project.UpgradeChanges); len(got) < 5 || !slices.Equal(got[1:5], want) {
+	if got := sectionOf(t, secs, project.UpgradeChanges); len(got) < 6 || !slices.Equal(got[1:6], want) {
 		t.Errorf("what changes = %q, want %q after the move", got, want)
 	}
 	moved := []model.Change{
 		{Entity: "lock", Field: "release", Before: "1.2.0", After: "1.3.0"},
 		{Entity: "pin", Field: "version", Before: "1.2.0", After: "1.3.0"},
-		{Entity: "pin", Field: "content_hash", Before: "t2:old", After: "t2:new"},
 	}
 	if !slices.Equal(delta.Changes, moved) {
 		t.Errorf("the delta is %+v, want %+v", delta.Changes, moved)
@@ -191,27 +192,28 @@ func TestAnUpgradePlanNamesEachFileInTheOrderItIsWritten(t *testing.T) {
 	t.Parallel()
 	in := upgradeIn()
 	in.Files.State = "state.json"
-	in.Pin = &project.PinMove{File: "pin.json", From: "1.2.0", FromHash: "t2:old", Hash: "t2:new", By: project.ByCommand}
+	in.Pin = &project.PinMove{File: "pin.json", From: "1.2.0"}
+	in.Fingerprint, in.Behind = "t2:new", "which its tag does not state: it rests on your word"
 	in.Waivers = []model.Waiver{upgradeWaiver("w-1", "go.wrap.1", model.WaiverActive), upgradeWaiver("w-2", "go.dead.3", model.WaiverExpired)}
 	delta, secs := project.PlanUpgrade(in)
 	want := []string{
 		"waivers.jsonl: 1 waiver re-keyed, and 1 redundant waiver kept and marked closed",
 		"state.json: what the source withdraws, as read today",
-		"pin.json: release 1.3.0 and its content_hash",
+		"pin.json: release 1.3.0",
 		"lock.json: release 1.3.0, its commit, its fingerprint and the digest of each of its files",
 		"history.jsonl: one line for this yes",
 	}
 	if got := sectionOf(t, secs, project.UpgradeWritten); !slices.Equal(got, want) {
 		t.Errorf("what is written where =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if got := strings.Join(sectionOf(t, secs, project.UpgradeChanges), "\n"); !strings.Contains(got, "t2:new, which the command gives") {
-		t.Errorf("the plan does not say the command gave the hash:\n%s", got)
+	if got := strings.Join(sectionOf(t, secs, project.UpgradeChanges), "\n"); !strings.Contains(got, "t2:new, which its tag does not state: it rests on your word") {
+		t.Errorf("the plan does not say the fingerprint rests on the person:\n%s", got)
 	}
 	moved := []model.Change{
 		{Entity: "waiver:w-1", Field: "rule", Before: "go.wrap.1", After: "go.errors.7"},
 		{Entity: "waiver:w-2", Field: "state", Before: "expired", After: "closed"},
 	}
-	if n := len(delta.Changes); n != 5 || !slices.Equal(delta.Changes[3:], moved) {
+	if n := len(delta.Changes); n != 4 || !slices.Equal(delta.Changes[2:], moved) {
 		t.Errorf("the delta = %+v, want it to end %+v", delta.Changes, moved)
 	}
 }

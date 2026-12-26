@@ -19,8 +19,9 @@ type LockRecord struct {
 	// as it was when the release was fetched, or empty for a release read
 	// from a folder, which has no tag.
 	Commit string `json:"commit"`
-	// Fingerprint is the release's fingerprint, the sum of its tree that the
-	// pin's content hash names.
+	// Fingerprint is the release's fingerprint, the sum of its tree, which
+	// every read of it is held to, and an upgrade's --content-hash to that
+	// release.
 	Fingerprint string `json:"fingerprint"`
 	// Package is the place of the installed package that holds the release, a
 	// slash path below the project's root, or empty when none is named. It says
@@ -79,6 +80,15 @@ func (l *LockRecord) ReleaseVersion() string {
 		return ""
 	}
 	return l.Version
+}
+
+// ReleaseFingerprint is the fingerprint the lock holds its release to, or ""
+// when there is no lock.
+func (l *LockRecord) ReleaseFingerprint() string {
+	if l == nil {
+		return ""
+	}
+	return l.Fingerprint
 }
 
 // WrittenFiles are the files gragas wrote through a plugin, as the lock lists

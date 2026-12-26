@@ -181,7 +181,7 @@ func lockFault(l model.LockRecord) fault {
 	case l.Commit != "" && !isCommit(l.Commit):
 		return faultf("commit %q is not a commit in full: 40 or 64 lower-case hex digits, or empty for a release read from a folder", plainWord(l.Commit))
 	case l.Fingerprint == "":
-		return faultf("fingerprint is empty: name the key the release is signed by")
+		return faultf("fingerprint is empty")
 	case l.Package != "" && !isPackagePlace(l.Package):
 		return faultf("package %q is not a plain slash path below the project, with no step .git or .gragas and none that ends in a dot or a space: name the folder the package is installed in, or write \"\" for none", plainWord(l.Package))
 	case unset(l.Files) || unset(l.Tools) || unset(l.Plugins) || unset(l.Written):

@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // walks counts the walks of each folder, whichever way they are asked for,
@@ -81,14 +82,16 @@ func pinnedProject(t *testing.T, locked string) (projWorld, model.Root, coreapi.
 		}
 		copies[version] = root
 	}
-	files[".gragas/pin.json"] = `{"content_hash":"` + sums["1.1.0"] + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
+	files[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
+	// a release past the lock is read only where its tag states its fingerprint
+	w.SeedTag(bookFrom, "v1.1.0", strings.Repeat("ab", 20), porttest.TagMessage("example", "1.1.0", sums["1.1.0"]))
 	files[".gragas/lock.json"] = lockOfRelease(locked, bundles[locked], sums[locked])
 	w.Seed(string(l.Root), files)
 	return w, l.Root, a, copies
 }
 
 // TestCheckWalksAPinnedReleaseOnce: check walks the release its pin names
-// once, for the pin's hash, the lock's digests and the release's own check
+// once, for the fingerprint, the lock's digests and the release's own check
 // alike, and reads each of its files once. With the pin bumped
 // past the lock the release the lock names is another folder: it is walked
 // once too, and judged. The pin's is read as well, for the publishers of its

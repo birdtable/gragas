@@ -7,6 +7,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // pinned is one release a rulebook pins: its parent or one import.
@@ -22,10 +23,10 @@ type pinned struct {
 	// holds this release. It decides nothing: a tag that names another
 	// commit now is a warning (pinnedRelease.moved).
 	commit string
-	// own is the project's entry for this release, set where the command only
-	// shows it (ProjectAsk.further): its installed package may hold it. The zero
-	// value is looked for as a fetched copy alone.
-	own model.ProjectRelease
+	// through is the medium the release is looked for in, set where the command
+	// may take the project's installed package for it (ProjectAsk.readers). Nil
+	// is looked for as a fetched copy alone.
+	through port.Medium
 	// sum is the walk this run already made of the release's copy, the zero
 	// value for none (release.Want.Sum).
 	sum model.TreeSum

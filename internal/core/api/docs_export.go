@@ -25,6 +25,8 @@ var ErrDocsOut = errors.New("--out names a file, not a folder")
 // docsAsk is the request of an export with the means it is done by.
 type docsAsk struct {
 	model.DocsRequest
+	// through is ProjectAsk.through, for the exports a check makes again.
+	through   *port.Readers
 	releases  Releases
 	contracts port.Schema
 	line      func(argv []string) (string, error)

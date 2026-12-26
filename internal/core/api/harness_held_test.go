@@ -74,7 +74,7 @@ func TestAReleaseAndItsLockAreApprovedForOneDigest(t *testing.T) {
 			if err != nil || len(ofLock) != 2 {
 				t.Fatalf("ShowLock = %+v, %v; want fixture and zed", ofLock, err)
 			}
-			from := model.Pin{Source: l.Pin.Source, Version: l.Pin.Version, ContentHash: l.Pin.ContentHash}
+			from := model.NamedRelease{Source: l.Pin.Source, Version: l.Pin.Version, ContentHash: l.Records.Lock.Fingerprint}
 			ofRelease, err := coreapi.PluginReleaseApprovals(t.Context(), withBundles(w.Ports(), b), "/proj", from, rs)
 			if err != nil || len(ofRelease) != 2 {
 				t.Fatalf("PluginReleaseApprovals = %+v, %v; want fixture and zed", ofRelease, err)

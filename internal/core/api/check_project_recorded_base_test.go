@@ -13,9 +13,9 @@ import (
 // release of the book, or the book as a folder.
 func checkedFromBase(t *testing.T, book, base string, now []model.HeldCheck, waivers []model.Waiver, release bool) model.ProjectCheck {
 	t.Helper()
-	return checkedFromPin(t, book, base, now, waivers, func(pin *model.Pin, held string) {
+	return checkedFromPin(t, book, base, now, waivers, func(pin *model.Pin, _ string) {
 		if release {
-			pin.Version, pin.ContentHash = "1.0.0", held
+			pin.Version = "1.0.0"
 		}
 	})
 }
