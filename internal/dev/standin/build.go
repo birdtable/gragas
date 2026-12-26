@@ -151,6 +151,12 @@ func build(body []byte) []byte {
 		out.Requires = append(out.Requires, required(p)...)
 		out.Lines = append(out.Lines, added(p.Folder, in.Places)...)
 	}
+	valuesNotDone(&in, notDone)
+	return doc(wire.Canonical(out.ToCanon()))
+}
+
+// valuesNotDone names each level, changed and shown value of in as not done.
+func valuesNotDone(in *plugin.BuildRequest, notDone func(rule, what string, folders []string)) {
 	for _, l := range in.Level {
 		notDone(l.Rule, "level", l.Folders)
 	}
@@ -160,7 +166,6 @@ func build(body []byte) []byte {
 	for _, c := range in.Shown {
 		notDone(c.Rule, "shown", c.Folders)
 	}
-	return doc(wire.Canonical(out.ToCanon()))
 }
 
 // said is one line of a config: its key, state and line number.
