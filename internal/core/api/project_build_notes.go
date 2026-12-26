@@ -102,13 +102,16 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 			if len(n.Folders) > 0 {
 				where = " in " + say(strings.Join(n.Folders, ", "))
 			}
-			return fmt.Sprintf("%s can't do %s of %s%s: %s", say(tool), say(n.What), say(n.Rule), where, plugin.Shown(saidWords(n.Why, say)))
+			return fmt.Sprintf("%s can't do %s of %s%s: %s", say(tool), plugin.Shown(say(n.What)), say(n.Rule), where, plugin.Shown(saidWords(n.Why, say)))
 		})
 	}
 }
 
 // noteLeftOut names each rule that applies in the project, binds m's tool and
 // is in no entry of packages, a line for each reason. check says them too.
+// A rule in any package's entries counts as held, and is not named for a
+// package that lacks it. That rests on no tag implying a kind: a package whose
+// manifest names no kind takes the pin's.
 func (o ownSettings) noteLeftOut(m plugin.Tool, in projectBooked, packages []plugin.BuildPackage, out dropped, to *toPlace) {
 	asked := map[model.RuleID]bool{}
 	for _, p := range packages {
@@ -199,7 +202,7 @@ func whyLeft(r model.Rule, m plugin.Tool, units []unit, out dropped) (why leftFo
 	}
 	held := slices.DeleteFunc(slices.Clone(served), func(b model.Binding) bool { return out.chain.Withholds(b.Ref(r.ID)) })
 	if len(held) == 0 {
-		if out.chain.Blocks(served[0].Ref(r.ID)) {
+		if slices.ContainsFunc(served, func(b model.Binding) bool { return out.chain.Blocks(b.Ref(r.ID)) }) {
 			return leftFor{why: leftInConflict}, true
 		}
 		return leftFor{why: leftReplaced}, true

@@ -58,9 +58,13 @@ func TestCheckNamesAnInstalledPluginOfAnotherContract(t *testing.T) {
 				a.Plugins = coreapi.AuditPlugins{Plugins: judgedOpen{ports.Plugins, &b}, Steps: ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
 					Root: l.Root, Command: "check", Engine: "v0.0.0-test", Tree: ports.Tree, Writer: ports.Writer}
 				got, err := checkIn(t, w, l, a)
-				if err != nil {
+				// with no rule of a plugin's tool only the row can name it
+				if err != nil && bound == "with a rule bound" {
 					namesBoth(t, name, err.Error())
 					return
+				}
+				if err != nil {
+					t.Fatalf("check failed: %v", err)
 				}
 				var said []string
 				for _, n := range got.NotChecked {

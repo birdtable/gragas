@@ -7,6 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
@@ -250,4 +251,35 @@ func movedPlaces(t *testing.T, places map[string]string, held, have, own string)
 // holding is lock, which holds no tool file, with the placed file as text.
 func holding(lock, text string) string {
 	return strings.Replace(lock, `"tools":[]`, `"tools":[{"digest":"`+digest.Prefixed([]byte(text))+`","path":"`+placedAt+`"}]`, 1)
+}
+
+// TestAnUpgradeStopsAtAPlaceTheNewReleaseDoesNotDeclare: where the new release
+// places no file, and so nothing is built, a place the pin names that it does
+// not declare still ends the upgrade not ready, with the place said as init
+// says it. Risk: a project moved to a release that drops what the pin names,
+// in silence.
+func TestAnUpgradeStopsAtAPlaceTheNewReleaseDoesNotDeclare(t *testing.T) {
+	t.Parallel()
+	for under, c := range map[string]struct{ list, place string }{"no list": {"", "views"}, "the place listed": {"^views$\n", "<name>"}} {
+		t.Run(under, func(t *testing.T) {
+			t.Parallel()
+			u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", files: map[string]string{}}
+			pin := upPin("1.0.0", porttest.TreeSum(u.release(t, "1.0.0")))
+			u.files[pinFile] = strings.Replace(pin, `"rulebook"`, namedViews+`"rulebook"`, 1)
+			if c.list != "" {
+				u.ask = func(a *coreapi.ProjectAsk) { a.NamesFile = "/names" }
+				u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+					t.Helper()
+					w.SeedOutside("/names", c.list)
+				}
+			}
+			_, _, r, err := upgraded(t, u)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := "the place " + c.place + ", which this release does not know"; r == nil || r.Word() != model.NotReady || !strings.Contains(r.Observed(), want) {
+				t.Errorf("refusal = %+v, want not ready over %q", r, want)
+			}
+		})
+	}
 }

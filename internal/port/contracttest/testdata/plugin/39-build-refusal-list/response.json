@@ -1,0 +1,1 @@
+{"error":{"code":"refused","message":"the file is not text","path":"/own/0","refusals":[{"path":"/own/0","message":"the file is not text"},{"path":"/own/1","message":"a line is not an entry: two words here"}]}}

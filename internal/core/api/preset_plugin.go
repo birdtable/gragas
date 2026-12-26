@@ -159,7 +159,7 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 		}
 		for _, n := range got.NotDone {
 			notes = append(notes, func(say func(string) string) string {
-				return say(tool) + " does not do " + say(n.What) + " of " + say(n.Rule) + ": " + plugin.Shown(say(n.Why))
+				return say(tool) + " does not do " + plugin.Shown(say(n.What)) + " of " + say(n.Rule) + ": " + plugin.Shown(say(n.Why))
 			})
 		}
 		out = append(out, presetFilesOf(tool, m, got)...)

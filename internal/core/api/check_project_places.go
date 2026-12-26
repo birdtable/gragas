@@ -117,17 +117,20 @@ func (f *placeFill) complete(ctx context.Context, tree port.Tree, held release.F
 	entries, placed := f.entries(f.chain, func(rule model.RuleID, bd model.Binding) bool {
 		return standsFor(rule, bd, m.Tool, bs) && servedAt(m.Targets, bd)
 	})
-	if !placed {
-		return
-	}
 	if m.Extends {
-		f.unheldExtending(m.Tool, entries)
+		if placed {
+			f.unheldExtending(m.Tool, entries)
+		}
 		return
 	}
 	if f.unchained != nil {
-		f.uncompared(m, side.presets, side.unlisted, f.unchained)
+		if placed {
+			f.uncompared(m, side.presets, side.unlisted, f.unchained)
+		}
 		return
 	}
+	// A project's build takes the places of every rule of the book, also of one
+	// that doesn't apply here and shares a key with one that does.
 	all, done, err := f.released(f.chain, m)
 	if err != nil {
 		f.uncompared(m, side.presets, side.unlisted, err)

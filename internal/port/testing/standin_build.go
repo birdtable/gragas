@@ -70,16 +70,40 @@ const standinBeside = "project.conf"
 // entries, or the error for one it cannot read.
 func standinBesideOf(own []plugin.File) (string, error) {
 	var b strings.Builder
+	var all []plugin.Refusal
 	for i, f := range own {
 		if path.Base(f.Path) != standinBeside {
 			continue
 		}
 		if _, why := standinLines(f); why != "" {
-			return "", standinError(plugin.CodeRefused, "/own/"+strconv.Itoa(i), "%s", why)
+			all = append(all, plugin.Refusal{Path: "/own/" + strconv.Itoa(i), Message: why})
+			continue
 		}
 		b.WriteString(strings.TrimSuffix(*f.Data.Text, "\n") + "\n")
 	}
+	if len(all) > 0 {
+		return "", standinRefused(all)
+	}
 	return b.String(), nil
+}
+
+// standinPackagesRefused is the error for packages the standin can't build:
+// two of one folder, or an entry at a target it does not serve.
+func standinPackagesRefused(packages []plugin.BuildPackage) error {
+	folders := map[string]bool{}
+	for i, p := range packages {
+		at := "/packages/" + strconv.Itoa(i)
+		if folders[p.Folder] {
+			return standinError(plugin.CodeBug, at+"/folder", "two packages are of one folder")
+		}
+		folders[p.Folder] = true
+		for j, e := range p.Entries {
+			if e.Target != plugin.TargetSource {
+				return standinError(plugin.CodeUnsupported, at+"/entries/"+strconv.Itoa(j)+"/target", "the standin serves source only")
+			}
+		}
+	}
+	return nil
 }
 
 // standinBuild writes the entries of each package as its standin.conf. It
@@ -92,6 +116,9 @@ func standinBuild(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 	}
 	beside, err := standinBesideOf(in.Own)
 	if err != nil {
+		return out, err
+	}
+	if err := standinPackagesRefused(in.Packages); err != nil {
 		return out, err
 	}
 	for _, p := range in.Packages {
@@ -114,6 +141,8 @@ func standinBuild(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 		}
 		sb.WriteString(beside)
 		out.Files = append(out.Files, plugin.BuiltFile{Path: standinBuiltPath(p.Folder), Text: sb.String(), Role: plugin.RoleBuilt, Folder: p.Folder})
+		out.Requires = append(out.Requires, standinRequired(p)...)
+		out.Lines = append(out.Lines, standinAdded(p.Folder, in.Places)...)
 	}
 	for _, l := range in.Level {
 		notDone(l.Rule, "level", l.Folders)

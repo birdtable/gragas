@@ -73,16 +73,41 @@ func leftOut(e plugin.BuildEntry, folder string, out []plugin.RuleLeftOut) bool 
 // entries, or the failure for one it cannot read.
 func besideOf(own []plugin.File) (string, []byte) {
 	var b strings.Builder
+	var all []plugin.Refusal
 	for i, f := range own {
 		if path.Base(f.Path) != besideFile {
 			continue
 		}
 		if _, why := linesOf(f); why != "" {
-			return "", failure(plugin.CodeRefused, "/own/"+strconv.Itoa(i), "%s", why)
+			all = append(all, plugin.Refusal{Path: "/own/" + strconv.Itoa(i), Message: why})
+			continue
 		}
 		b.WriteString(strings.TrimSuffix(*f.Data.Text, "\n") + "\n")
 	}
+	if len(all) > 0 {
+		return "", refused(all)
+	}
 	return b.String(), nil
+}
+
+// packagesRefused is the failure for packages the standin can't build: two of
+// one folder, which would be one file, or an entry at a target it does not
+// serve.
+func packagesRefused(packages []plugin.BuildPackage) []byte {
+	folders := map[string]bool{}
+	for i, p := range packages {
+		at := "/packages/" + strconv.Itoa(i)
+		if folders[p.Folder] {
+			return failure(plugin.CodeBug, at+"/folder", "%s", "two packages are of one folder")
+		}
+		folders[p.Folder] = true
+		for j, e := range p.Entries {
+			if e.Target != plugin.TargetSource {
+				return failure(plugin.CodeUnsupported, at+"/entries/"+strconv.Itoa(j)+"/target", "%s", "the standin serves source only")
+			}
+		}
+	}
+	return nil
 }
 
 // build writes the entries of each package as its standin.conf. It writes no
@@ -98,6 +123,9 @@ func build(body []byte) []byte {
 	}
 	beside, refused := besideOf(in.Own)
 	if refused != nil {
+		return refused
+	}
+	if refused := packagesRefused(in.Packages); refused != nil {
 		return refused
 	}
 	for _, p := range in.Packages {
@@ -120,7 +148,15 @@ func build(body []byte) []byte {
 		}
 		sb.WriteString(beside)
 		out.Files = append(out.Files, plugin.BuiltFile{Path: builtPath(p.Folder), Text: sb.String(), Role: plugin.RoleBuilt, Folder: p.Folder})
+		out.Requires = append(out.Requires, required(p)...)
+		out.Lines = append(out.Lines, added(p.Folder, in.Places)...)
 	}
+	valuesNotDone(&in, notDone)
+	return doc(wire.Canonical(out.ToCanon()))
+}
+
+// valuesNotDone names each level, changed and shown value of in as not done.
+func valuesNotDone(in *plugin.BuildRequest, notDone func(rule, what string, folders []string)) {
 	for _, l := range in.Level {
 		notDone(l.Rule, "level", l.Folders)
 	}
@@ -130,7 +166,6 @@ func build(body []byte) []byte {
 	for _, c := range in.Shown {
 		notDone(c.Rule, "shown", c.Folders)
 	}
-	return doc(wire.Canonical(out.ToCanon()))
 }
 
 // said is one line of a config: its key, state and line number.

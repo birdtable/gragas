@@ -14,6 +14,7 @@ import (
 	"path"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -121,6 +122,11 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	in, err := bookedAt(ctx, r.p, l, r.ask, to, projectBooked{pinned: l.Pin.Places, held: held})
 	if err != nil {
 		return err
+	}
+	// a place the pin names that the release does not declare is said as init
+	// says it: a release that places no file builds nothing that would read it
+	if _, err := newPlaceFill(in.book, l.Pin.Places); err != nil {
+		return &apply.NotReadyError{Reason: saidSentence(err.Error(), r.say), Hint: "name in .gragas/pin.json only places the release declares", Advice: true}
 	}
 	if files, err = own.built(ctx, files, in); err != nil {
 		if _, changed := errors.AsType[*release.Refused](err); changed {

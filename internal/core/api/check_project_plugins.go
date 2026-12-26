@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -18,10 +19,12 @@ import (
 // readers row: those whose manifest names a config or a file the tool is run
 // with. The zero value holds none.
 type pluginTools struct {
-	// broken is that an installed plugin failed for another cause than that
-	// nobody approved it
-	broken    bool
-	book      model.Book
+	// broken is that an installed plugin failed for another cause than that it
+	// is not installed
+	broken bool
+	book   model.Book
+	// bundles read the manifest of a plugin that did not open, for its tool
+	bundles   port.Bundles
 	manifests map[string]plugin.Tool
 	// bound are the manifests of every bound tool with an approved plugin,
 	// read by it or not.
@@ -260,16 +263,9 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 	fill, lines := p.placeFillOf(ctx, a, from)
 	opened, err := p.pluginManifests(ctx, tree, a, from, bs, fill)
 	if err != nil {
-		why := p.show(err.Error())
-		unapproved, ok := errors.AsType[*UnapprovedPlugin](err)
-		_, more := errors.AsType[otherFailure](err)
-		p.broken = more || !errors.Is(err, port.ErrNotInstalled)
-		if ok {
-			// The approval is the person's: it is said and never run.
-			if line, given := approveLine(unapproved.Ref, p.show); given {
-				why += "; to approve it, run: " + line
-			}
-		}
+		failed := eachFailure(err)
+		p.broken = brokenBy(failed)
+		why := strings.Join(p.whyEach(failed), "; ")
 		for _, b := range bs {
 			ofTool := func(s audit.Source) bool { return s.Tool == b.Tool }
 			if !slices.ContainsFunc(rows, ofTool) && !slices.ContainsFunc(said, ofTool) {
@@ -277,7 +273,10 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 				lines = append(lines, model.NotChecked{Tool: b.Tool, Bindings: countOf(bs, b.Tool), Msg: b.Tool + ": its rules were not checked: " + why})
 			}
 		}
-		return rows, said, namingContract(lines, err, why)
+		if len(said) == 0 {
+			lines = append(lines, p.namingUnopened(ctx, a.Root, bs, failed)...)
+		}
+		return rows, said, lines
 	}
 	p.manifests, p.bound, p.inCI, p.presets, p.unlisted = opened.manifests, opened.bound, opened.inCI, opened.presets, opened.unlisted
 	if fill != nil {

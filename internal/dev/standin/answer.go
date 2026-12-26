@@ -29,13 +29,14 @@ import (
 // since a plugin has no other way to say it.
 func Serve(in []byte) []byte {
 	var req struct {
-		Op   string          `json:"op"`
-		Body json.RawMessage `json:"body"`
+		Op       string          `json:"op"`
+		Features []string        `json:"features"`
+		Body     json.RawMessage `json:"body"`
 	}
 	if err := json.Unmarshal(in, &req); err != nil || req.Op == "" {
 		return failure(plugin.CodeBug, "", "%s", "the request is no document of the wire")
 	}
-	return Answer(req.Op, req.Body)
+	return untold(Answer(req.Op, req.Body), req.Features)
 }
 
 // Answer is the response to one operation's request body, as the wire's

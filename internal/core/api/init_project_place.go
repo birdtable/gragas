@@ -41,8 +41,9 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if _, err := newPlaceFill(book, f.pin().Places); err != nil {
 		return nil, model.Plan{}, nil, &apply.NotReadyError{Reason: saidSentence(err.Error(), o.say), Hint: "name in .gragas/pin.json only places the release declares", Advice: true}
 	}
-	// init's plan alone refuses two versions of one tool's plugin: check,
-	// preset and upgrade take such a release where they read its places
+	// init's plan refuses two versions of one tool's plugin here. Other
+	// commands refuse such a release where they first read its manifests,
+	// which before the approval is also where a tool's rules are counted
 	tools, err := releasedTools(o.tree, got.held)
 	if err != nil {
 		return nil, model.Plan{}, nil, err
