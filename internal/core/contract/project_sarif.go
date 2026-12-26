@@ -44,6 +44,8 @@ func projectText(k model.GateKind) string {
 		return "The installed package the lock names is not the recorded release, or could not be read whole, and the project's tools read it"
 	case model.GatePackageNotThere:
 		return "The lock names the place of an installed package, and nothing is there"
+	case model.GateLockChanged:
+		return "The lock holds its release to another fingerprint than at the merge base, and one release has one fingerprint"
 	case model.GatePlacedOutOfDate:
 		return "A placed file is as gragas placed it, and the lock's release would now write another"
 	case model.GateNotJudged:
