@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -156,7 +157,7 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	unchanged := filesBelow(t, dir)
 	newest := run(t, dir, env, "upgrade")
 	ends(t, "upgrade with the pin at the lock's release", newest, 6, "release 1.0.0 is the target: the newest the source lists",
-		"moves from release 0.9.0 to 1.0.0, held to fingerprint", "nothing was changed")
+		"release 1.0.0 is held to fingerprint", "moves from release 0.9.0 to 1.0.0", "nothing was changed")
 	goldenShown(t, "upgrade-newest-80", scrub(transcript([]string{"upgrade"}, newest), dir))
 	toLocked := []string{"upgrade", "--to", "0.9.0"}
 	locked := run(t, dir, env, toLocked...)
@@ -188,7 +189,9 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	ends(t, "upgrade with a hash the target does not have", held, 5, "refused", "hash-mismatch", "maintainer of fixture-parent")
 	// the hash is the fixture's own and moves with it, so the golden says where it stands
 	target := fingerprintOf(t, releases["1.0.0"])
-	goldenShown(t, "upgrade-other-hash-80", strings.ReplaceAll(scrub(transcript(otherHash, held), dir), target, "t2:<sum>"))
+	// the source is a folder of this run, shown cut to one length
+	shown := regexp.MustCompile(`\S+\.\.\. has`).ReplaceAllString(scrub(transcript(otherHash, held), dir), "<source> has")
+	goldenShown(t, "upgrade-other-hash-80", strings.ReplaceAll(shown, target, "t2:<sum>"))
 	ends(t, "upgrade with an empty hash", run(t, dir, env, "upgrade", "--content-hash", ""), 2, "--content-hash is empty")
 
 	for _, tc := range []struct {

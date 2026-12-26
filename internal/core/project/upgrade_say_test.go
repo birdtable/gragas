@@ -65,7 +65,8 @@ func TestAnUpgradesSectionsAreSaidByTheirWords(t *testing.T) {
 			{Version: "1.2.0"},
 		}},
 		Withdrawn: word + " is not withdrawn", Newer: "1.4.0",
-		Pin:   &project.PinMove{File: ".gragas/" + word, From: "1.2.0", Hash: "h2", By: project.BySource},
+		Pin:         &project.PinMove{File: ".gragas/" + word, From: "1.2.0"},
+		Fingerprint: "h2", Behind: "which its tag states",
 		Files: project.UpgradeFiles{Waivers: "a/" + word, State: "b/" + word, Lock: "c/" + word, History: "d/" + word},
 		Own:   []model.Change{{Entity: "file:e/" + word, Field: "content", After: "\n" + word}},
 	}
@@ -90,7 +91,8 @@ func TestAnUpgradesSectionsAreSaidByTheirWords(t *testing.T) {
 		project.UpgradeChanges: {
 			"the lock moves from release 1.2.0 to 1.3.0 of <name>: a minor release",
 			"release 1.3.0 is the target: installed at x/<name>",
-			".gragas/<name> moves from release 1.2.0 to 1.3.0, held to fingerprint h2, which the source gives: the project holds no record of this release",
+			"release 1.3.0 is held to fingerprint h2, which its tag states",
+			".gragas/<name> moves from release 1.2.0 to 1.3.0",
 			"<name>",
 			"the source lists release 1.4.0, newer than 1.3.0",
 			"rule <name>: added",

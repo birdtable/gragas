@@ -136,14 +136,14 @@ func (f ProjectInit) pinChange(c model.Change) model.Change {
 	return c
 }
 
-// vouched is what the plan says stands behind the fingerprint it takes: the
-// release's tag where it states that one, and else the person, whose yes to
-// the plan is then all there is.
-func (f ProjectInit) vouched(got release.Fetched) string {
+// vouched is what a plan says stands behind the fingerprint hash it takes for
+// release version of rulebook: the release's tag where it states that one, and
+// else the person, whose yes to the plan is then all there is.
+func vouched(got release.Fetched, rulebook, version, hash string) string {
 	if got.Filled {
 		return "its tag was not asked in this run"
 	}
-	if stated, err := release.TagStates(got.Tag, f.Rulebook, f.Version); err == nil && stated == f.ContentHash {
+	if stated, err := release.TagStates(got.Tag, rulebook, version); err == nil && stated == hash {
 		return "which its tag states"
 	}
 	return "which its tag does not state: it rests on your word"
@@ -182,7 +182,7 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	}
 	targets = append(targets, model.Target{Path: lockPath(), Data: data})
 	pl.Sections = []model.Section{{Title: "what changes", Lines: []string{
-		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s, %s", f.Rulebook, f.Version, f.Source, f.ContentHash, f.vouched(got)),
+		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s, %s", f.Rulebook, f.Version, f.Source, f.ContentHash, vouched(got, f.Rulebook, f.Version, f.ContentHash)),
 		"its parts are " + strings.Join(f.Parts, ", "),
 	}}}
 	if f.replaced != nil {

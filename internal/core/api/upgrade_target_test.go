@@ -309,11 +309,13 @@ func TestAnUpgradeChoosesItsTarget(t *testing.T) {
 			want := []model.Change{{Entity: "lock", Field: "release", Before: "1.0.0", After: c.to}}
 			if !c.pinStands {
 				want = append(want, model.Change{Entity: "pin", Field: "version", Before: c.u.pin, After: c.to})
-				if !strings.Contains(all, sum+", which the source gives") {
-					t.Errorf("the plan does not say the hash %s comes from the source:\n%s", sum, all)
-				}
-			} else if strings.Contains(all, "which the source gives") {
-				t.Errorf("the pin holds the release, and the plan says its hash comes from the source:\n%s", all)
+			}
+			behind := "which its tag does not state: it rests on your word"
+			if c.u.git {
+				behind = "which its tag states"
+			}
+			if !strings.Contains(all, sum+", "+behind) {
+				t.Errorf("the plan does not say the hash %s, %s:\n%s", sum, behind, all)
 			}
 			// the project has no .gitignore of the state file, so the move writes it
 			want = append(want, model.Change{Entity: "file:.gragas/.gitignore", Field: "content", After: "git does not take this machine's state file, state.json, holds.json, which check makes, or the folder runs/"})

@@ -62,12 +62,12 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 		Engine:  engineLines(to.held, r.ask.Engine, r.said.say),
 		Taken:   len(code.answer.Taken),
 		Install: install,
+
+		Fingerprint: to.held.Hash,
+		Behind:      vouched(to.held, r.l.Pin.Rulebook, t.version, to.held.Hash),
 	}
 	if r.l.Pin.Version != t.version {
-		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version, Hash: to.held.Hash, By: project.BySource}
-		if r.givenHash != "" {
-			in.Pin.By = project.ByCommand
-		}
+		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version}
 	}
 	if code.moves() {
 		in.Publishers = &project.PublishersMove{File: r.l.PinPath, From: r.l.Pin.Publishers, To: code.answer.Publishers}

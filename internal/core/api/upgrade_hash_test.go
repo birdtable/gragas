@@ -40,8 +40,12 @@ func TestAnUpgradeHoldsAReleaseToTheHashGiven(t *testing.T) {
 				if r != nil || err != nil {
 					t.Fatalf("got %+v, %v; want a plan", r, err)
 				}
-				if all := strings.Join(changesOf(t, plan), "\n"); c.u.pin == "1.0.0" && !strings.Contains(all, right+", which the command gives") {
-					t.Errorf("the plan does not say the command gave the hash:\n%s", all)
+				behind := ", which its tag does not state: it rests on your word"
+				if c.u.git && c.u.plant == nil {
+					behind = ", which its tag states"
+				}
+				if all := strings.Join(changesOf(t, plan), "\n"); !strings.Contains(all, right+behind) {
+					t.Errorf("the plan does not say what stands behind the hash:\n%s", all)
 				}
 				return
 			}
@@ -83,6 +87,40 @@ func TestUpgradeHoldsTheTargetToTheHashGiven(t *testing.T) {
 			}
 			if n := len(w.Writes); n != 0 {
 				t.Errorf("a refused plan wrote %d files", n)
+			}
+		})
+	}
+}
+
+// TestAnUpgradeOfABumpedPinSaysWhatStandsBehindTheFingerprint: a pin that
+// names the target already moves nothing of its own, and the plan still says
+// the fingerprint the lock takes: its tag states it, or it rests on the word
+// of the person who typed it.
+//
+// Risk: a yes locks a fingerprint the plan never showed.
+func TestAnUpgradeOfABumpedPinSaysWhatStandsBehindTheFingerprint(t *testing.T) {
+	t.Parallel()
+	sum := porttest.TreeSum(upRelease(t, "1.2.0"))
+	silent := func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+		w.SeedTag(upFrom, "v1.2.0", strings.Repeat("ab", 20), "release fixture-parent 1.2.0\n")
+	}
+	lists := []string{"1.0.0", "1.2.0"}
+	for name, c := range map[string]struct {
+		u      upProject
+		behind string
+	}{
+		"its tag states it":          {upProject{lists: lists, git: true, pin: "1.2.0", lock: "1.0.0"}, "which its tag states"},
+		"only the typed hash states": {upProject{lists: lists, git: true, pin: "1.2.0", lock: "1.0.0", plant: silent, hash: sum}, "which its tag does not state: it rests on your word"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, plan, r, err := upgraded(t, c.u)
+			if err != nil || r != nil {
+				t.Fatalf("got %+v, %v; want a plan", r, err)
+			}
+			want := "release 1.2.0 is held to fingerprint " + sum + ", " + c.behind
+			if got := changesOf(t, plan); !slices.Contains(got, want) {
+				t.Errorf("what changes = %q, want the line %q", got, want)
 			}
 		})
 	}

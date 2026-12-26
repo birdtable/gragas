@@ -49,6 +49,9 @@ type UpgradeInput struct {
 	Chosen string
 	// ChosenSaid makes Chosen from its words, nil to say it as one word.
 	ChosenSaid Said
+	// Fingerprint is the one the lock takes for To, and Behind what stands
+	// behind it, in the words init's plan uses.
+	Fingerprint, Behind string
 	// Pin is the pin's own move, nil when the pin names To already.
 	Pin *PinMove
 	// Publishers is what the yes adds to the publishers the pin names, nil when
@@ -80,9 +83,8 @@ type UpgradeInput struct {
 type UpgradeFiles struct{ Waivers, State, Lock, History string }
 
 // PinMove is the pin's move with an upgrade to a release it does not name yet:
-// the pin's file, the release it names, and the hash of the new release. The project holds no record of that release, so the hash is
-// the one its source gives, or the one given on the command, as By says.
-type PinMove struct{ File, From, Hash, By string }
+// the pin's file and the release it names.
+type PinMove struct{ File, From string }
 
 // PublishersMove is the change of the publishers the pin at File names.
 type PublishersMove struct {
@@ -94,12 +96,6 @@ type PublishersMove struct {
 func (m PublishersMove) Change() model.Change {
 	return model.Change{Entity: "pin", Field: "publishers", Before: strings.Join(m.From, ", "), After: strings.Join(m.To, ", ")}
 }
-
-// Who gave the hash of a release the project holds no record of.
-const (
-	BySource  = "the source"
-	ByCommand = "the command"
-)
 
 // CheckerCode is one checker-code artifact a release ships.
 type CheckerCode struct {
@@ -195,9 +191,11 @@ func (in UpgradeInput) changes(say func(string) string) []string {
 		}
 		out = append(out, "release "+to+" is the target: "+chosen(say))
 	}
+	if in.Fingerprint != "" {
+		out = append(out, "release "+to+" is held to fingerprint "+say(in.Fingerprint)+", "+in.Behind)
+	}
 	if m := in.Pin; m != nil {
-		out = append(out, SaidBy("/", m.File, say)+" moves from release "+say(m.From)+" to "+to+", held to fingerprint "+say(m.Hash)+
-			", which "+m.By+" gives: the project holds no record of this release")
+		out = append(out, SaidBy("/", m.File, say)+" moves from release "+say(m.From)+" to "+to)
 	}
 	if in.Withdrawn != "" {
 		out = append(out, say(in.Withdrawn))
