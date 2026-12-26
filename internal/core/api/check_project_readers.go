@@ -140,8 +140,9 @@ func (e *unconfirmed) PackageLeft() string {
 
 // openedThrough is p and ask for a check that reads through rd: a pinned
 // release's plugins are read from the copy rd finds. Each is still held to its
-// digest in the lock and to this machine's approval as it is opened. p's own
-// bundles are left as they are, for every other command.
+// digest in the lock and to this machine's approval as it is opened. It is
+// opened once in the check: bundledPlugins goes past the OpenOnce of the plugins
+// ask came with. p's own bundles are left as they are, for every other command.
 func openedThrough(p port.Ports, ask ProjectAsk, rd port.Readers) (port.Ports, ProjectAsk) {
 	ask.through = &rd
 	b, ok := p.Bundles.(*PinnedBundles)
@@ -153,7 +154,7 @@ func openedThrough(p port.Ports, ask ProjectAsk, rd port.Readers) (port.Ports, P
 		ask.Plugins.Bundles = p.Bundles
 	}
 	if ask.Plugins.Plugins != nil {
-		ask.Plugins.Plugins = LockedPlugins{Plugins: bundledPlugins{ask.Plugins.Plugins, p.Bundles}, Bundles: p.Bundles, Trust: p.Trust}
+		ask.Plugins.Plugins = OpenOnce(LockedPlugins{Plugins: bundledPlugins{ask.Plugins.Plugins, p.Bundles}, Bundles: p.Bundles, Trust: p.Trust})
 	}
 	return p, ask
 }

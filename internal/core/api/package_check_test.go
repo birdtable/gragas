@@ -399,3 +399,56 @@ func TestAnExportIsMadeAgainFromThePackageOfTheCheck(t *testing.T) {
 		t.Errorf("over the package the check says %q, want %q", got, want)
 	}
 }
+
+// TestACheckOpensAPluginOnceWhateverItReadsItFrom: a check handed the plugins as
+// the command hands them, over OpenOnce, opens a release's plugin once in the
+// run, from a fetched copy and from a filled one alike, though it asks for the
+// plugin more than once.
+//
+// Risk: each question to a plugin reads, judges and compiles it again, and a
+// file changed while the check runs is picked up. Planted: the plugins of the
+// check not laid under OpenOnce again.
+func TestACheckOpensAPluginOnceWhateverItReadsItFrom(t *testing.T) {
+	t.Parallel()
+	ships, sum := shippedZed()
+	ref := model.PluginRef{Name: "zed", Version: "1.0.0"}
+	for _, fetched := range []bool{true, false} {
+		t.Run(map[bool]string{true: "a fetched copy", false: "the package"}[fetched], func(t *testing.T) {
+			t.Parallel()
+			e := packageProjectWith(t, ships, zedRow(sum))
+			e.based()
+			e.SeedApproval(model.Approval{Digest: model.Digest(sum), Ref: "zed@1.0.0"})
+			e.install(nil)
+			if fetched {
+				e.fetchCopy(t)
+			}
+			servedBy(e.World, e.root, "zed", "1.0.0", "zed")
+			p := e.Ports()
+			p.Bundles = coreapi.NewPinnedBundles(coreapi.PinnedSource{
+				Own: &porttest.Bundles{}, Ports: p, Readers: func() (port.Readers, error) { return port.Readers{Medium: p.Medium, Remote: p.Remote}, nil },
+				Cache: releasesCache, PinFile: pinFile, Lock: project.LockPath,
+			})
+			opens := &bundleOpens{Plugins: p.Plugins, trust: p.Trust}
+			p.Plugins = coreapi.LockedPlugins{Plugins: opens, Bundles: p.Bundles, Trust: p.Trust}
+			ask := e.ask
+			ask.Plugins = coreapi.AuditPlugins{Plugins: coreapi.OpenOnce(p.Plugins), Bundles: p.Bundles, Root: e.root}
+
+			if _, err := coreapi.CheckProjectAt(t.Context(), p, string(e.root), pinFile, ask); err != nil {
+				t.Fatal(err)
+			}
+			if len(opens.opened) != 1 {
+				t.Errorf("the check opened the plugin %d times, want once", len(opens.opened))
+			}
+			opens.opened = nil
+			plugins := coreapi.PluginsInCheck(t.Context(), p, string(e.root), pinFile, ask)
+			for range 2 {
+				if _, err := plugins.Open(t.Context(), string(e.root), ref); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if len(opens.opened) != 1 {
+				t.Errorf("two asks opened the plugin %d times, want once", len(opens.opened))
+			}
+		})
+	}
+}
