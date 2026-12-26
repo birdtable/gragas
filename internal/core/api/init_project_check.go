@@ -122,11 +122,15 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 	if f.ContentHash == "" || f.Source == "" {
 		return nil
 	}
-	say, err := planWords(p.Owned, f.NamesFile)
-	if err != nil {
+	want := release.Want{Source: f.Source, Version: "1.0.0", ContentHash: f.ContentHash, Field: contentHashFlag}
+	if release.WantForm(want) == nil {
+		return nil
+	}
+	// the names list is read only for a refusal to say
+	if want.Say, err = planWords(p.Owned, f.NamesFile); err != nil {
 		return err
 	}
-	if err := release.WantForm(release.Want{Source: f.Source, Version: "1.0.0", ContentHash: f.ContentHash, Field: contentHashFlag, Say: say}); err != nil {
+	if err := release.WantForm(want); err != nil {
 		return fmt.Errorf("%w", err)
 	}
 	return nil
