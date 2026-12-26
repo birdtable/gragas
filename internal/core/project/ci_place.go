@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/ordered"
@@ -171,13 +172,34 @@ func checkStep(step *ordered.Map, check string, goPath []string) string {
 }
 
 // leavesRunning is whether a command of text goes on beside those after it: one
-// that & ends, or one with &>, which sh reads as an & and a redirection. A line
-// that cannot be read is runs's to refuse.
+// that & ends, one with &>, which sh reads as an & and a redirection, or one
+// with an & in a command it fills in. A line that cannot be read is runs's to
+// refuse.
 func leavesRunning(text string) bool {
 	for line := range strings.Lines(text) {
 		parts, _ := shellLine(strings.TrimRight(line, "\n"))
-		if slices.ContainsFunc(parts, func(p shellPart) bool { return p.end == "&" || strings.Contains(p.text, "&>") }) {
+		if slices.ContainsFunc(parts, func(p shellPart) bool {
+			return p.end == "&" || strings.Contains(p.text, "&>") || leavesInside(p.text)
+		}) {
 			return true
+		}
+	}
+	return false
+}
+
+// leavesInside is whether part, one command that fills in another by a $( ) or
+// backticks, holds an & that is no && and no redirection. One in quotes counts
+// too: gragas does not tell the two apart there.
+func leavesInside(part string) bool {
+	if !strings.Contains(part, "$(") && !strings.Contains(part, "`") {
+		return false
+	}
+	for i := 0; i < len(part); i++ {
+		switch operatorAt(part, i) {
+		case "&":
+			return true
+		case "&&":
+			i++
 		}
 	}
 	return false
@@ -281,20 +303,20 @@ func holds(v any, is func(string) bool) bool {
 	}
 }
 
-// input is the value a step hands its action under a name that is says is
-// meant, and that name. The CI reads the names in any case.
-func input(step *ordered.Map, is func(string) bool) (name string, value any) {
-	with := sub(step, "with")
+// inputs are the names in with, what a step hands its action, that is says are
+// meant. The CI reads them in any case, so one can stand there twice.
+func inputs(with *ordered.Map, is func(string) bool) []string {
+	var out []string
 	for _, k := range with.Keys() {
 		if is(strings.ToLower(k)) {
-			return k, with.Val(k)
+			out = append(out, k)
 		}
 	}
-	return "", nil
+	return out
 }
 
-// turnedOff is whether v is written as false.
-func turnedOff(v any) bool { return v == false || v == "false" }
+// reads is whether v is the truth value want, plain or as a text.
+func reads(v any, want bool) bool { return v == want || v == strconv.FormatBool(want) }
 
 // keepsLogin is why step leaves the job's token in the checked out tree, which
 // a checkout does unless it is told not to.
@@ -303,7 +325,9 @@ func keepsLogin(step *ordered.Map) string {
 	if !strings.EqualFold(action, "actions/checkout") {
 		return ""
 	}
-	if _, keeps := input(step, func(k string) bool { return k == "persist-credentials" }); !turnedOff(keeps) {
+	with := sub(step, "with")
+	names := inputs(with, func(k string) bool { return k == "persist-credentials" })
+	if len(names) == 0 || slices.ContainsFunc(names, func(k string) bool { return !reads(with.Val(k), false) }) {
 		return "its checkout keeps the job's login in the tree: write persist-credentials: false"
 	}
 	return ""
@@ -311,15 +335,30 @@ func keepsLogin(step *ordered.Map) string {
 
 // restoresCache is why step can put files of an earlier run in the job, or save
 // some for a later one: by its action's name, or by an input that turns a cache
-// on. One an action uses unasked is not seen here.
+// on, or that would turn it off and does not. One an action uses unasked is not
+// seen here.
 func restoresCache(step *ordered.Map) string {
 	action, _, _ := strings.Cut(step.Str("uses"), "@")
 	if strings.Contains(strings.ToLower(action), "cache") {
 		return "its job uses a saved cache, by " + action
 	}
-	name, v := input(step, func(k string) bool { return k == "cache" || strings.HasSuffix(k, "-cache") })
-	if name != "" && !turnedOff(v) {
-		return "its job uses a saved cache, by the input " + name + ": take it out, or write " + name + ": false"
+	with := sub(step, "with")
+	for _, name := range inputs(with, func(k string) bool { return k == "cache" || strings.HasSuffix(k, "-cache") }) {
+		switch off := turnsOff(name); {
+		case reads(with.Val(name), off):
+		case off:
+			return "its job uses a saved cache, by the input " + name + ": write " + name + ": true"
+		default:
+			return "its job uses a saved cache, by the input " + name + ": take it out, or write " + name + ": false"
+		}
 	}
 	return ""
+}
+
+// turnsOff is whether the input name, by how it begins, turns off what the rest
+// of it says where it is true.
+func turnsOff(name string) bool {
+	return slices.ContainsFunc([]string{"skip-", "no-", "disable-"}, func(p string) bool {
+		return strings.HasPrefix(strings.ToLower(name), p)
+	})
 }

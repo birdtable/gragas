@@ -94,6 +94,9 @@ func TestTheTablesLineStandsDirectlyAfterCheck(t *testing.T) {
 		"one left running on its line":  {check, "      - run: runner serve & gragas check\n", "is not one that runs"},
 		"one left running by &>":        {check, "      - run: |\n          runner serve &>log\n          gragas check\n", "in the background"},
 		"one behind another command":    {check, "      - run: |\n          runner version && runner serve &\n          gragas check\n", "in the background"},
+		"one left running in a $( )":    {check, "      - run: |\n          out=$(runner serve >log 2>&1 &)\n          gragas check\n", "in the background"},
+		"one in a $( ) in quotes":       {check, "      - run: |\n          echo \"${X:-$(runner serve & echo x)}\"\n          gragas check\n", "in the background"},
+		"one left running in backticks": {check, "      - run: |\n          out=`runner serve &`\n          gragas check\n", "in the background"},
 		"check left running":            {check, "      - run: gragas check &\n", "something after it"},
 		"an expression in quotes":       {check, "      - run: |\n          echo '${{ github.ref_name }}'\n          gragas check\n", "holds a ${{ }}"},
 		"check only printed":            {check, "      - run: echo gragas check\n", "is not one that runs"},
@@ -161,6 +164,7 @@ func TestTheTablesJobHasNothingToTake(t *testing.T) {
 		install     = "      - run: runner install\n"
 		keep        = "        with:\n          persist-credentials: false\n"
 		secret      = "can read a secret"
+		setup       = "      - uses: example/setup@v1\n        with:\n"
 	)
 	env := func(at, value string) string { return at + "env:\n" + at + "  T: " + value + "\n" }
 	unsafePlaces(t, map[string]struct{ from, to, why string }{
@@ -191,6 +195,11 @@ func TestTheTablesJobHasNothingToTake(t *testing.T) {
 		"another cache":               {install, "      - uses: example/some-cache@v2\n", "a saved cache"},
 		"a cache by an input":         {install, "      - uses: example/setup@v1\n        with:\n          Cache: npm\n", "by the input Cache"},
 		"a cache by a longer input":   {install, "      - uses: example/setup@v1\n        with:\n          tool-cache: true\n", "by the input tool-cache"},
+		"a cache after one off":       {install, setup + "          cache: false\n          tool-cache: true\n", "by the input tool-cache"},
+		"a cache before one off":      {install, setup + "          tool-cache: true\n          cache: false\n", "by the input tool-cache"},
+		"a cache not skipped":         {install, setup + "          skip-cache: false\n", "write skip-cache: true"},
+		"a cache not disabled":        {install, setup + "          cache: false\n          Disable-Tool-Cache: ${{ inputs.x }}\n", "write Disable-Tool-Cache: true"},
+		"a login off and then kept":   {"persist-credentials: false", "persist-credentials: false\n          Persist-Credentials: true", "keeps the job's login"},
 		"pull_request_target":         {"on: [push]", "on: [push, pull_request_target]", "started by pull_request_target"},
 		"pull_request_target alone":   {"on: [push]", "on: pull_request_target", "started by pull_request_target"},
 		"workflow_run":                {"on: [push]", "on:\n  push:\n  workflow_run:\n    workflows: [x]", "started by workflow_run"},
@@ -202,8 +211,11 @@ func TestTheTablesJobHasNothingToTake(t *testing.T) {
 		"no right":               {rights, "permissions: {}\n"},
 		"a login off as a text":  {"persist-credentials: false", "persist-credentials: 'false'"},
 		"a cache turned off":     {install, "      - uses: example/setup@v1\n        with:\n          cache: false\n"},
+		"a cache skipped":        {install, setup + "          skip-cache: true\n"},
+		"caches off both ways":   {install, setup + "          cache: false\n          no-cache: 'true'\n          disable-tool-cache: true\n"},
 		"the change's sha":       {runsOn, runsOn + env("    ", "${{ github.sha }}")},
 		"the word in plain text": {install, "      - run: echo no secrets here\n"},
+		"a $( ) before check":    {check, "      - run: |\n          v=$(runner version 2>&1 && echo x)\n          gragas check\n"},
 		"a line before check":    {check, "      - run: |\n          runner version\n          gragas check\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
