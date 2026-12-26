@@ -114,8 +114,8 @@ func TestWhatAModuleDeclaresIsReadWhole(t *testing.T) {
 // TestAnElementSegmentThatIsNotActiveIsRefused: a passive or a declared
 // element segment, in each of its two forms, is refused when the module is
 // compiled, and the refusal names the section; a module with an active one
-// compiles. Planted red: with the refusal dropped from element, each of the
-// four compiles.
+// compiles. Planted red: with element reading all eight forms, as it did, each
+// of the four compiles.
 func TestAnElementSegmentThatIsNotActiveIsRefused(t *testing.T) {
 	t.Parallel()
 	const fd = 0
