@@ -56,6 +56,11 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 		if err != nil {
 			return nil, nil, err
 		}
-		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Version: given["to"], ContentHash: given["content-hash"], Publishers: publishers, Project: pask, Line: s.line})
+		held := func(version, fingerprint string) (string, error) {
+			_, line, err := s.planLines(commandArgv(c, "gragas upgrade", nil, map[string][]string{"to": {version}, "content-hash": {fingerprint}}))
+			s.heldLine = line
+			return line, err
+		}
+		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Version: given["to"], ContentHash: given["content-hash"], Publishers: publishers, Project: pask, Line: s.line, HeldLine: held})
 	})
 }

@@ -30,7 +30,6 @@ import (
 // f.Rulebook, "" for the pin's, is the one to follow in place of a pin that goes:
 // another is refused, as that is a switch. f.ContentHash, "" for none, is of the
 // release of f.Version: with another version than the pin's it says nothing of it.
-// of said.Version, "" for the pin's: with another version it says nothing of the pin's.
 func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, f ProjectInit) (old *model.Pin, built bool, err error) {
 	old, why, err := unlockedPin(ctx, p, root, f)
 	return old, old != nil && why == "", err

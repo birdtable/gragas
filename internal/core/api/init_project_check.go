@@ -122,7 +122,11 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 	if f.ContentHash == "" || f.Source == "" {
 		return nil
 	}
-	if err := release.WantForm(release.Want{Source: f.Source, Version: "1.0.0", ContentHash: f.ContentHash, Field: contentHashFlag}); err != nil {
+	say, err := planWords(p.Owned, f.NamesFile)
+	if err != nil {
+		return err
+	}
+	if err := release.WantForm(release.Want{Source: f.Source, Version: "1.0.0", ContentHash: f.ContentHash, Field: contentHashFlag, Say: say}); err != nil {
 		return fmt.Errorf("%w", err)
 	}
 	return nil

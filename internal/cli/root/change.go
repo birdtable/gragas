@@ -84,6 +84,9 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 	case err != nil:
 		return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error(), steps: model.StepsOf(err)})
 	}
+	if s.heldLine != "" {
+		line = s.heldLine
+	}
 	pr.cmd, pr.change, pr.next = c, ch, line
 	return s.plan(ctx, pr)
 }

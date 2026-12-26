@@ -96,7 +96,7 @@ func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 		"rule base.targets.1: should to must", "rule base.targets.2: active to retired",
 		"rule base.errors.1: replaced by base.errors.3", "rule base.errors.3: added",
 		"redundant, and closed: base.errors.1 is replaced by base.errors.3 in "+next.version,
-		next.fingerprint, "nothing was changed", "gragas upgrade --apply")
+		next.fingerprint, "nothing was changed", "gragas upgrade --content-hash")
 	if now := filesBelow(t, dir); !maps.Equal(now, before) {
 		t.Fatal("the plan of an upgrade changed the project's files")
 	}
