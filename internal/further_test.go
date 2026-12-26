@@ -60,7 +60,8 @@ func furtherUses(files []*ast.File) map[string][]string {
 }
 
 // TestOnlyExplainAndQueryLookPastTheFetchedCopy: no other command of coreapi
-// opens the reading of a project's installed package, and each of the places
+// opens the reading of a project's installed package, but for check, through
+// checkReaders and once the release is vouched for, and each of the places
 // named is still there.
 //
 // Risk: a command that judges, runs or writes reads a package that no source
