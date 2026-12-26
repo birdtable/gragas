@@ -113,15 +113,15 @@ func TestATabledLineIsHeldToThePluginsSetting(t *testing.T) {
 // once, and no further. Planted failure: the escape made first.
 func TestANameIsHiddenBeforeItIsEscaped(t *testing.T) {
 	t.Parallel()
-	mask := strings.NewReplacer(`team\\hidden`, "***", `team\hidden`, "***").Replace
+	mask := strings.NewReplacer(`@team\\hidden`, "***", `@team\hidden`, "***").Replace
 	unfillable := tabled()
-	line := *unfillable.Wiring.RunLine + ` team\hidden {other}`
+	line := *unfillable.Wiring.RunLine + ` @team\hidden {other}`
 	unfillable.Wiring = &plugin.Wiring{RunLine: &line}
 	for name, c := range map[string]struct {
 		m    plugin.Tool
 		read func(plugin.LocateNpm) (string, error)
 	}{
-		"the package's error": {tabled(), func(plugin.LocateNpm) (string, error) { return "", errors.New(`team\hidden: not read`) }},
+		"the package's error": {tabled(), func(plugin.LocateNpm) (string, error) { return "", errors.New(`@team\hidden: not read`) }},
 		"the line's error":    {unfillable, publishedAs("rules")},
 	} {
 		got, why := commandInCI("lint", c.m, runWords{Table: "sha256:22", Package: c.read}, mask)
