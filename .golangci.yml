@@ -5186,10 +5186,16 @@ linters:
         # no compilation cache is set anywhere, internal/host/plugin and its tests
         # included. NewRuntime and NewRuntimeConfig pick the compiler where it runs,
         # which maps executable memory; a cache, in memory or in a folder, is the
-        # compiled code kept. No file is spared: RuntimeConfig calls none of these.
-        - pattern: ^wazero\.(NewRuntime|NewRuntimeConfig|NewRuntimeConfigCompiler|NewCompilationCache|NewCompilationCacheWithDir)$
+        # compiled code kept. RuntimeConfig calls none of these. One file is spared,
+        # by the exclusion below and for NewRuntimeConfigCompiler alone:
+        # internal/host/plugin/compiler_test.go, whose rows run the compiler beside
+        # the interpreter. The caches are spared nowhere.
+        - pattern: ^wazero\.(NewRuntime|NewRuntimeConfig|NewCompilationCache|NewCompilationCacheWithDir)$
           pkg: ^github\.com/tetratelabs/wazero$
           msg: "arch.ports.6: a runtime is made from plugin.RuntimeConfig, wazero's interpreter, with no compilation cache"
+        - pattern: ^wazero\.NewRuntimeConfigCompiler$
+          pkg: ^github\.com/tetratelabs/wazero$
+          msg: "arch.ports.6: NewRuntimeConfigCompiler picks wazero's compiler; a runtime is made from plugin.RuntimeConfig, wazero's interpreter"
         - pattern: \.WithCompilationCache$
           pkg: ^github\.com/tetratelabs/wazero$
           msg: "arch.ports.6: a runtime is made from plugin.RuntimeConfig, wazero's interpreter, with no compilation cache"
@@ -5956,6 +5962,11 @@ linters:
       - path: ^internal/host/trust/trust\.go$
         linters: [gochecknoglobals]
         text: "group is a global variable"
+      # arch.ports.6: the rows that run wazero's compiler beside the
+      # interpreter make its config in this one file.
+      - path: ^internal/host/plugin/compiler_test\.go$
+        linters: [forbidigo]
+        text: "arch\\.ports\\.6: NewRuntimeConfigCompiler picks wazero's compiler"
       # supply.scans.3: gragas-dev, gragas-generate, gragas-new,
       # gragas-release are the dev tools, never shipped (A30).
       # Each reads and writes the tree its user points it at, walks that tree

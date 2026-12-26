@@ -160,6 +160,15 @@ func TestAHarnessPluginAProjectCouldNotHoldIsRefused(t *testing.T) {
 			served(b, root)
 			b.Put(root, older, []byte("{}\n"), listWasm())
 		}, want: "the plugin golangci-lint 1.0.0 cannot be told from a harness's"},
+		"a harness of another contract": {change: func(b *porttest.Bundles, root string) {
+			man := strings.Replace(string(harnessManifest("fixture", "1.0.0")), `"contract": 4`, `"contract": 3`, 1)
+			b.Put(root, ref, []byte(man), listWasm())
+		}, want: "plugin.json of fixture 1.0.0 is of contract 3, and this gragas reads contract 4"},
+		"a tool of another contract": {change: func(b *porttest.Bundles, root string) {
+			man := strings.Replace(string(listManifest(shipsTool, "2.0.0")), `"contract":4`, `"contract":3`, 1)
+			man = strings.Replace(man, `"contract": 4`, `"contract": 3`, 1)
+			b.Put(root, model.PluginRef{Name: shipsTool, Version: "2.0.0"}, []byte(man), listWasm())
+		}, want: "plugin.json of golangci-lint 2.0.0 is of contract 3, and this gragas reads contract 4"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

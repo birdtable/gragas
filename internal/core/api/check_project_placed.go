@@ -209,7 +209,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + why)
 		return notHeld(err)
 	}
-	for _, line := range built.ruleless {
+	for _, line := range built.lacking {
 		c.unchecked(line)
 	}
 	// own is whether the project keeps a file of its own for the tool: then

@@ -122,9 +122,9 @@ func placing(tree port.Tree, root model.Root, folder string, from toPlace, held 
 		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
 	}
 	if len(inWay) == 0 {
-		if len(out.Lines) > 0 || len(from.packaged) > 0 {
-			out.Lines, out.Said = append(out.Lines, from.notes...), append(out.Said, from.said...)
-		}
+		// said over files left as they are, too: what a file leaves out doesn't
+		// hang on its write
+		out.Lines, out.Said = append(out.Lines, from.notes...), append(out.Said, from.said...)
 		for _, in := range from.inputs {
 			if !slices.Contains(inputs, in) {
 				inputs = append(inputs, in)

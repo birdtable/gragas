@@ -26,6 +26,9 @@ type pluginTools struct {
 	// bound are the manifests of every bound tool with an approved plugin,
 	// read by it or not.
 	bound map[string]plugin.Tool
+	// inCI are bound, and the manifests of the approved plugins of no bound
+	// tool whose run line holds {table}: the line may be left in CI.
+	inCI map[string]plugin.Tool
 	// presets are the release's own preset files, by tool and placed name.
 	presets map[string]map[string][]byte
 	// unlisted is why a preset file was not read, by tool and name.
@@ -45,8 +48,8 @@ type pluginTools struct {
 func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a AuditPlugins, from *pinnedRelease, bs []audit.Binding, fill *placeFill) (pluginTools, error) {
 	manifests, presets := map[string]plugin.Tool{}, map[string]map[string][]byte{}
 	unlisted := map[string]map[string]string{}
-	bound := map[string]plugin.Tool{}
-	out := pluginTools{manifests: manifests, bound: bound, presets: presets, unlisted: unlisted}
+	bound, inCI := map[string]plugin.Tool{}, map[string]plugin.Tool{}
+	out := pluginTools{manifests: manifests, bound: bound, inCI: inCI, presets: presets, unlisted: unlisted}
 	if a.Root == "" {
 		return out, nil
 	}
@@ -56,7 +59,11 @@ func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a Audi
 	}
 	for tool, pl := range chosen {
 		m := pl.Manifest()
-		if !slices.ContainsFunc(bs, func(b audit.Binding) bool { return b.Tool == tool }) {
+		binds := slices.ContainsFunc(bs, func(b audit.Binding) bool { return b.Tool == tool })
+		if binds || takesTable(m) {
+			inCI[tool] = m
+		}
+		if !binds {
 			continue
 		}
 		bound[tool] = m
@@ -270,9 +277,9 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 				lines = append(lines, model.NotChecked{Tool: b.Tool, Bindings: countOf(bs, b.Tool), Msg: b.Tool + ": its rules were not checked: " + why})
 			}
 		}
-		return rows, said, lines
+		return rows, said, namingContract(lines, err, why)
 	}
-	p.manifests, p.bound, p.presets, p.unlisted = opened.manifests, opened.bound, opened.presets, opened.unlisted
+	p.manifests, p.bound, p.inCI, p.presets, p.unlisted = opened.manifests, opened.bound, opened.inCI, opened.presets, opened.unlisted
 	if fill != nil {
 		p.waits = fill.waits
 		for _, row := range fill.rows {
