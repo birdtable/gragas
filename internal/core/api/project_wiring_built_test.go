@@ -46,7 +46,7 @@ func TestTheLinesABuildAnswersAreSaidAtTheirPlaces(t *testing.T) {
 // line is guessed, and none is left out in silence.
 func TestWithNoBuildOneLineSaysTheLinesComeLater(t *testing.T) {
 	t.Parallel()
-	o := ownSettings{release: &pluginsYes{open: []model.PluginRef{{}}}, say: asIs}
+	o := ownSettings{release: &pluginsYes{open: []model.PluginRef{{}}}, say: asIs, ways: &lineWays{}}
 	files := []project.PlaceFile{{Tool: "lint", Name: "a"}, {Tool: "lint", Name: "b"}}
 	out, err := o.built(t.Context(), toPlace{files: files}, projectBooked{})
 	if err != nil {
@@ -55,5 +55,10 @@ func TestWithNoBuildOneLineSaysTheLinesComeLater(t *testing.T) {
 	want := "the lines for lint's own config come with its first build, after the approval"
 	if len(out.notes) != 1 || out.notes[0] != want {
 		t.Errorf("said %q, want %q alone", out.notes, want)
+	}
+	// its setting's line waits too, so a person is not told one place now and
+	// another after the approval
+	if !(*o.ways)["lint"] {
+		t.Error("the setting's line of a tool whose build waits is still said")
 	}
 }

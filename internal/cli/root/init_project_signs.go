@@ -56,6 +56,7 @@ func (s *session) seeKinds(ctx context.Context, c coreapi.ProjectChoices) {
 // person's to take, so where nobody was asked it is planned and not applied.
 func (s *session) planParts(ctx context.Context, pr planRun, parts []string) int {
 	if s.proposed != nil && s.applied {
+		s.sayBelow()
 		return s.usage("no --parts was named and nobody can be asked: the tracked files propose "+strings.Join(parts, ", ")+"; apply with --parts", pr.next)
 	}
 	return s.plan(ctx, pr)

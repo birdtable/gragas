@@ -46,6 +46,7 @@ func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugi
 		return err
 	}
 	noteLines(lines, to)
+	o.ways.take(m.Tool)
 	return nil
 }
 

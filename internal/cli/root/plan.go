@@ -8,6 +8,7 @@ package root
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -89,6 +90,18 @@ func (h planHost) Say(line string)        { h.s.say(line) }
 func (h planHost) Diag(label, msg string) { h.s.diag(label, msg) }
 func (h planHost) Die(msg string) int     { return h.s.dieSaying("", msg) }
 func (h planHost) End(e run.Ending, lead ...model.Block) int {
+	if h.s.below != nil {
+		at := len(lead)
+		if at > 0 {
+			if _, footer := lead[at-1].(model.DryRunFooter); footer {
+				at--
+			}
+		}
+		if lines := h.s.below(); len(lines) > 0 {
+			lead = slices.Insert(slices.Clone(lead), at, model.Block(model.Note{}), model.Block(model.List{Items: lines}))
+		}
+		h.s.below = nil
+	}
 	return h.s.end(ending{word: e.Word, what: e.What, next: e.Next, steps: e.Steps, prose: e.Prose}, lead...)
 }
 func (h planHost) Ask(ctx context.Context, prompt string) (string, error) {

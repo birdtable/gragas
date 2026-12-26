@@ -89,6 +89,9 @@ type ownSettings struct {
 	// not hold yet, which are then the plugins that build, and nil where the
 	// project's own do.
 	release *pluginsYes
+	// ways is where init learns which tools' lines its builds say, nil for
+	// every other command.
+	ways *lineWays
 }
 
 // own is where the project in folder keeps its settings, with the plugins the

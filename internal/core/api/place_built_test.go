@@ -31,7 +31,7 @@ func buildsAlone() []string {
 
 // extendingWorld is placingWorld of a release whose standin extends, names no
 // place and builds one file for the project and one in a package's folder.
-func extendingWorld(t *testing.T) (*porttest.World, model.Root, *porttest.StandinPlugin, func(t *testing.T) coreapi.Outcome) {
+func extendingWorld(t *testing.T) (*porttest.World, model.Root, *porttest.StandinPlugin, func(t *testing.T, last ...**coreapi.Change) coreapi.Outcome) {
 	t.Helper()
 	tree := placingRelease(t)
 	shipsPlugin(t, tree, "standin", extendsAlone, buildsAlone()...)
@@ -50,9 +50,13 @@ func extendingWorld(t *testing.T) (*porttest.World, model.Root, *porttest.Standi
 			{Path: "web/standin.conf", Text: webText, Role: plugin.RoleBuilt, Folder: "web"},
 		}}, nil
 	}
-	return w, root, p, func(t *testing.T) coreapi.Outcome {
+	return w, root, p, func(t *testing.T, last ...**coreapi.Change) coreapi.Outcome {
 		t.Helper()
-		return newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+		change := newProjectInit(t, w, root, f, true)
+		for _, l := range last {
+			*l = change
+		}
+		return change.Apply(t.Context(), "")
 	}
 }
 
@@ -109,6 +113,45 @@ func TestABuiltLineIsSaidAsAnsweredAndNotThroughALink(t *testing.T) {
 			t.Errorf("%s: %s\n%s", out.Word, out.Cause, said)
 		case linked && (out.Word == model.Done || !strings.Contains(fmt.Sprint(out.Cause), "reached through")):
 			t.Errorf("through a link: %s, %s", out.Word, out.Cause)
+		}
+	}
+}
+
+// TestAToolWhoseBuildAnswersALineHasNoSettingLineBesideIt: a tool is wired one
+// way. Where its build answers a line the setting's line is not said, and where
+// it answers none it is; every other line stays. Planted failure: both lines,
+// which name two places for one key.
+func TestAToolWhoseBuildAnswersALineHasNoSettingLineBesideIt(t *testing.T) {
+	t.Parallel()
+	said := model.ProjectWiring{Lines: []model.WiringLine{
+		{Kind: model.WiringInstall, Tool: "standin", Text: "install"},
+		{Kind: model.WiringSetting, Tool: "standin", Text: "its own"},
+		{Kind: model.WiringSetting, Tool: "other", Text: "another's"},
+	}}
+	for _, answers := range []bool{true, false} {
+		_, _, p, initialise := extendingWorld(t)
+		build := p.OnBuild
+		p.OnBuild = func(rq plugin.BuildRequest) (plugin.BuildResponse, error) {
+			got, err := build(rq)
+			if answers {
+				got.Lines = []plugin.AddLine{{File: "app.cfg", At: "/extends", Form: plugin.LineFormString, Target: ".gragas/presets/standin/standin.conf"}}
+			}
+			return got, err
+		}
+		var change *coreapi.Change
+		if out := initialise(t, &change); out.Word != model.Done {
+			t.Fatalf("outcome = %+v, %+v", out, out.Refusal)
+		}
+		var got []string
+		for _, l := range change.OneWayIn(said).Lines {
+			got = append(got, l.Text)
+		}
+		want := []string{"install", "its own", "another's"}
+		if answers {
+			want = []string{"install", "another's"}
+		}
+		if !slices.Equal(got, want) || len(said.Lines) != 3 || said.Lines[1].Text != "its own" {
+			t.Errorf("answers %v: said %q, want %q", answers, got, want)
 		}
 	}
 }

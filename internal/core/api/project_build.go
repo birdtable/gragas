@@ -61,6 +61,7 @@ func (o ownSettings) built(ctx context.Context, from toPlace, in projectBooked) 
 		for _, tool := range tools {
 			from = o.release.leaveTool(from, o.folder, tool, in.held)
 			noteNoBuild(tool, &from)
+			o.ways.take(tool)
 		}
 		return from, o.noteNoRuleUnbuilt(tools, in, &from)
 	}

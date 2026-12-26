@@ -47,6 +47,8 @@ type Change struct {
 	// notes, when set, is what the plan made last says of the files it places,
 	// for an applied run, which shows no plan.
 	notes func() []string
+	// ways are the tools whose line a build of init says (OneWayIn).
+	ways *lineWays
 	// unchanged, when set, is what a run with nothing to write still names.
 	unchanged func() string
 	// unanswered, when set, is why the plan made last can't be applied by a
