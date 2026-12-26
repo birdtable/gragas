@@ -625,8 +625,9 @@ func TestTestYmlIsTheThinGoLibCaller(t *testing.T) {
 }
 
 // callSkippedProblems is what is wrong with the verdict's call-skipped, skipped, against the ci job's if, ciIf: the if
-// must be the private-repository guard around the events that run the call, with one synchronize term, and call-skipped
-// must be the negation of those events without that term, word for word. So the verdict is told the call skipped where
+// must be the private-repository guard around the events that run the call, with one synchronize term and one term for
+// the label that changes nothing, and call-skipped must be the negation of those events without those two terms, word
+// for word. The verdict is told of such a label by other-label, not by call-skipped. So the verdict is told the call skipped where
 // it does not run (a builder's pull request without ci:full, a draft drain), and the action turns that red on a pull
 // request; a ready drain pushed to without ci:full, whose call the synchronize term skips, is red by its needs.
 func callSkippedProblems(ciIf, skipped string) []string {
@@ -639,6 +640,7 @@ func callSkippedProblems(ciIf, skipped string) []string {
 	}
 	const guard = "!github.event.repository.private && ("
 	const sync = " && github.event.action != 'synchronize'"
+	const label = ` && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name))`
 	ciIf, skipped = unwrap(ciIf), unwrap(skipped)
 	if !strings.HasPrefix(ciIf, guard) || !strings.HasSuffix(ciIf, ")") {
 		return []string{"the ci job's if, " + strconv.Quote(ciIf) + ", is not " + strconv.Quote(guard+"<events>)")}
@@ -647,18 +649,22 @@ func callSkippedProblems(ciIf, skipped string) []string {
 	if n := strings.Count(events, sync); n != 1 {
 		return []string{"the ci job's if holds the synchronize term " + strconv.Itoa(n) + " times, want once: " + strconv.Quote(events)}
 	}
-	if want := "!(" + strings.Replace(events, sync, "", 1) + ")"; skipped != want {
-		return []string{"the verdict's call-skipped, " + strconv.Quote(skipped) + ", is not the negation of the ci job's events without the synchronize term, " + strconv.Quote(want)}
+	if n := strings.Count(events, label); n != 1 {
+		return []string{"the ci job's if holds the other-label term " + strconv.Itoa(n) + " times, want once: " + strconv.Quote(events)}
+	}
+	if want := "!(" + strings.Replace(strings.Replace(events, sync, "", 1), label, "", 1) + ")"; skipped != want {
+		return []string{"the verdict's call-skipped, " + strconv.Quote(skipped) + ", is not the negation of the ci job's events without the synchronize and other-label terms, " + strconv.Quote(want)}
 	}
 	return nil
 }
 
 // TestTheVerdictsCallSkippedIsTheNegationOfTheCiJobsIf holds test.yml's verdict's call-skipped to the ci job's
-// if: the negation of the events that run the call, without the term that skips a ready drain's synchronize. Since
+// if: the negation of the events that run the call, without the terms that skip a ready drain's synchronize and a
+// label that changes nothing. Since
 // birdtable/ci c02d902 a skipped call on a pull request is red whatever call-skipped says, so the input no longer
 // decides green or red: the verdict reads it on a pull request to name the cause in its red. The plants: call-skipped
 // true, call-skipped keeping the synchronize term, the ci:full term gone from the if alone, the private guard gone,
-// and the synchronize term gone. Risk: a call-skipped that drifts from the if, so that the verdict's red names the
+// the synchronize term gone, and the other-label term gone. Risk: a call-skipped that drifts from the if, so that the verdict's red names the
 // wrong cause, or says nothing where the call was meant to skip.
 func TestTheVerdictsCallSkippedIsTheNegationOfTheCiJobsIf(t *testing.T) {
 	const path = ".github/workflows/test.yml"
@@ -679,13 +685,15 @@ func TestTheVerdictsCallSkippedIsTheNegationOfTheCiJobsIf(t *testing.T) {
 	}
 	const sync = " && github.event.action != 'synchronize'"
 	const full = "contains(github.event.pull_request.labels.*.name, 'ci:full') || "
+	const label = ` && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name))`
 	events := strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(ciIf, "${{"), "}}")), "!github.event.repository.private && ("), ")")
 	for name, tc := range map[string]struct{ ciIf, skipped, want string }{
 		"call-skipped true":                   {ciIf, "${{ true }}", "is not the negation"},
 		"call-skipped keeps synchronize":      {ciIf, "${{ !(" + events + ") }}", "is not the negation"},
 		"the if without ci:full":              {strings.Replace(ciIf, full, "", 1), skipped, "is not the negation"},
 		"the if without the private guard":    {"${{ " + events + " }}", skipped, "is not"},
-		"the if without the synchronize term": {strings.Replace(ciIf, sync, "", 1), skipped, "0 times"},
+		"the if without the synchronize term": {strings.Replace(ciIf, sync, "", 1), skipped, "synchronize term 0 times"},
+		"the if without the other-label term": {strings.Replace(ciIf, label, "", 1), skipped, "other-label term 0 times"},
 	} {
 		if tc.ciIf == ciIf && tc.skipped == skipped {
 			t.Fatalf("%s: the plant changes nothing", name)

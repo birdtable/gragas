@@ -13,14 +13,16 @@
 #   call is skipped and the verdict is red: a builder's pull request gets no hosted run, nothing lands from
 #   one, and its head reads unproved until a drain, which runs the call, proves it. A planted-break pull
 #   request does not take the label: its red is shown by the named test.
-# - A drain's pull request (drain-*, go-lib's batch-branch) runs the call when it is marked ready or labelled,
-#   and the merge queue runs it. go-lib reads the change and runs what it reaches; for a drain, the whole tree.
+# - A label other than ci:full, ci:os and ci:race-all runs no call and writes no check named verdict: the run's
+#   verdict job is named verdict-label, and the head keeps the verdict it had.
+# - A drain's pull request (drain-*, go-lib's batch-branch) runs the call when it is marked ready or given one of
+#   those three labels, and the merge queue runs it. go-lib reads the change and runs what it reaches; for a drain, the whole tree.
 # - A push to main runs no job: the caches are the nightly's (long-runs.yml). A tag runs none of this file:
 #   release.yml's go-release alone judges a tag, from the green whole-tree run of the tag's tree.
 #
 # Opening or reopening a pull request starts nothing. A push to a ready drain without ci:full starts a run whose
 # call is skipped, and its verdict is red, as is any skipped call on a pull request: set the drain to draft and
-# ready again, or label it. In a private repository no job runs.
+# ready again, or label it ci:full. In a private repository no job runs.
 name: test
 
 on:
@@ -56,9 +58,9 @@ permissions:
 
 jobs:
   # go-lib, on the events that prove: the merge queue, a pull request labelled ci:full, and a drain marked ready or
-  # labelled.
+  # labelled. Never on a label other than ci:full, ci:os and ci:race-all.
   ci:
-    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
+    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && !(github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name)) && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     uses: birdtable/ci/.github/workflows/go-lib.yml@main
     with:
       select: domain
@@ -122,7 +124,11 @@ jobs:
   # ci:full, a draft drain) and false where it runs or the merge queue runs it; the verdict reads it on a pull request alone,
   # to name the cause in its red ("label it ci:full, or land it through a drain or the merge queue"). A merge_group run never
   # skips, and there is no verdict on a push.
+  # On a label that changes nothing (not ci:full, ci:os or ci:race-all) the job still runs, since a job its if: skips
+  # counts as passed, but under the name verdict-label, so it writes no check named verdict. other-label tells the
+  # action so: it is green there only with every need skipped, and red on any other event.
   verdict:
+    name: ${{ github.event_name == 'pull_request' && github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && 'verdict-label' || 'verdict' }}
     if: ${{ !github.event.repository.private && always() && github.event_name != 'push' }}
     needs: [ci]
     runs-on: ubuntu-latest
@@ -134,5 +140,6 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
           call-skipped: ${{ !(github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
+          other-label: ${{ github.event_name == 'pull_request' && github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) }}
           proof: true
           own-ci: true
