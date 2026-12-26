@@ -194,7 +194,7 @@ func TestInitTakesNoPinAsUnlockedOverALockItCannotRead(t *testing.T) {
 		})
 		p := w.Ports()
 		p.Tree = wrap(p.Tree)
-		got, _, err := coreapi.UnlockedPin(t.Context(), p, root, coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true}, coreapi.TypedPin{})
+		got, _, err := coreapi.UnlockedPin(t.Context(), p, root, coreapi.ProjectInit{Releases: coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true}})
 		return got, err
 	}
 	asIs := func(tree port.Tree) port.Tree { return tree }
@@ -254,7 +254,7 @@ func TestAPinWithNoLockIsARulebooksSourceByItsTagsMessage(t *testing.T) {
 				typed = hash
 			}
 			pin, built, err := coreapi.UnlockedPin(t.Context(), w.Ports(), root,
-				coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}, coreapi.TypedPin{Hash: typed})
+				coreapi.ProjectInit{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}, ContentHash: typed})
 			if c.refused {
 				if r, ok, rerr := coreapi.RefusalOf(err); pin != nil || !ok || rerr != nil || r.Word() != model.Refused || !strings.Contains(r.Observed(), string(release.TagMessageBad)) {
 					t.Errorf("= %+v, %v; want the tag's message refused", pin, err)

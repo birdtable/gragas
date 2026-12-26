@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:3e5147b71baf0e3e737b16735604ffabd6b6c00018cca03cf8010885d0de622e`
+Listing digest: `sha256:9d0acd638e35b1562969dea93d528893c287e28185304e21a2d58d82e1e64bdd`
 
-Listing sum: `127ccf726c9c8e2e2ced545f3e48c787c5595da9bd0199366db35d7c1ac3693d`
+Listing sum: `1659342aec4f78cf884873ab558b472c109f5ec81fe1d3724c68793175924598`
 
 ## internal/port
 
@@ -216,7 +216,7 @@ Listing sum: `127ccf726c9c8e2e2ced545f3e48c787c5595da9bd0199366db35d7c1ac3693d`
 
 ## internal/model
 
-1022 exported names.
+1023 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -715,6 +715,7 @@ Listing sum: `127ccf726c9c8e2e2ced545f3e48c787c5595da9bd0199366db35d7c1ac3693d`
 - `LockFile` (type) **internal**: `` struct{Path string `json:"path"`; Digest string `json:"digest"`} `` - LockFile is a file the lock holds by digest.
 - `LockPlugin` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest string `json:"digest"`} `` - LockPlugin is a plugin entry of the lock.
 - `LockRecord` (type) **internal**: `` struct{Format int `json:"format"`; Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Package string `json:"package"`; Files []LockFile `json:"files"`; Tools []LockFile `json:"tools"`; Plugins []LockPlugin `json:"plugins"`; Written []WrittenFile `json:"written"`} `` - LockRecord is the lock of a project in its final form: what the release resolved to and the digests that hold it, read from and written to .gragas/lock.json.
+- `LockRecord.ReleaseFingerprint` (method) **internal**: `func() string` - ReleaseFingerprint is the fingerprint the lock holds its release to, or "" when there is no lock.
 - `LockRecord.ReleaseVersion` (method) **internal**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
 - `LockRecord.WrittenFiles` (method) **internal**: `func() []WrittenFile` - WrittenFiles are the files gragas wrote through a plugin, as the lock lists them, or none when there is no lock.
 - `LogLock` (const) **internal**: `Lock = "log"` - LogLock keeps the lines two runs add to the run log apart.
@@ -2477,3 +2478,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `a6552455a97f520d683dedbe8d217129cb0208756ebf072979f40aa6205ca55b` model.ProjectExplained gains Undecided, the rules that turn on a kind where none is named at an explained path, in the JSON when there are any. Experimental.
 - step `b8de2c2eeda71722e3a1bbdc717ffb53ba6cc3f41e7e9298a9f8c31c0ca30772` plugin contract 4: a plugin's build writes every placed file, so the preset and merge operations and the lines a manifest named leave the model, and the lines a project adds come from the build's answer. Experimental.
 - step `444bac26d45b47dad024a2862e170dc07132fc2e541291bdc803aecd6fac8938` model.Pin loses ContentHash and KeyFingerprint: the lock is the only record of a release's fingerprint, and a key was never checked. Fetch gains the release a bumped pin names (FetchPinned), NamedRelease names one without a pin, and GateLockChanged is a lock whose fingerprint changed at its own version. Experimental.
+- step `03dc64b87fb2eaa15b5b1f4c17427fa44b46011e62e03a3bdeb51bb55acedc5b` model.LockRecord gains ReleaseFingerprint, the fingerprint a lock holds and "" where there is none, so a reader needs no nil test. Internal.

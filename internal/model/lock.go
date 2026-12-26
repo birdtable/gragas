@@ -81,6 +81,15 @@ func (l *LockRecord) ReleaseVersion() string {
 	return l.Version
 }
 
+// ReleaseFingerprint is the fingerprint the lock holds its release to, or ""
+// when there is no lock.
+func (l *LockRecord) ReleaseFingerprint() string {
+	if l == nil {
+		return ""
+	}
+	return l.Fingerprint
+}
+
 // WrittenFiles are the files gragas wrote through a plugin, as the lock lists
 // them, or none when there is no lock.
 func (l *LockRecord) WrittenFiles() []WrittenFile {

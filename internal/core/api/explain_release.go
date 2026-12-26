@@ -61,15 +61,14 @@ func heldAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	return got, nil
 }
 
+// lockFingerprint names the lock's hash of the release in a refusal.
+const lockFingerprint = projectLockPath + ": fingerprint"
+
 // lockedPin is the release l holds, as a pin readPinned and heldCopy take, said
 // through say. It names the fetched copy alone: heldAtLock looks further for a
-// command that may.
+// command that may. With no lock the hash is "", which readPinned refuses.
 func lockedPin(l project.Loaded, say func(string) string) pinned {
-	hash := "" // no lock, no fingerprint: readPinned refuses the empty one
-	if lock := l.Records.Lock; lock != nil {
-		hash = lock.Fingerprint
-	}
-	return pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: hash, commit: lockCommit(l, l.Records.Lock),
+	return pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Records.Lock.ReleaseFingerprint(), commit: lockCommit(l, l.Records.Lock),
 		field: lockFingerprint, sum: l.Sum, say: say}
 }
 

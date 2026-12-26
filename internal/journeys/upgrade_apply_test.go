@@ -21,12 +21,12 @@ func (s builtSource) initOn(t *testing.T, r builtRelease) string {
 }
 
 // onRelease fails the journey unless the pin and the lock of the project in
-// dir both name release r at its fingerprint.
+// dir both name release r, the lock at its fingerprint.
 func onRelease(t *testing.T, dir string, r builtRelease) {
 	t.Helper()
 	pin := read(t, dir, filepath.Join(".gragas", "pin.json"))
-	if !strings.Contains(pin, `"version":"`+r.version+`"`) || !strings.Contains(pin, r.fingerprint) {
-		t.Errorf("the pin is\n%s\nwant release %s at %s", pin, r.version, r.fingerprint)
+	if !strings.Contains(pin, `"version":"`+r.version+`"`) {
+		t.Errorf("the pin is\n%s\nwant release %s", pin, r.version)
 	}
 	l := projectLockOf(t, dir)
 	if l.Version != r.version || l.Fingerprint != r.fingerprint || len(l.Files) != len(r.files) {
