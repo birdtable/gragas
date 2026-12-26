@@ -41,8 +41,8 @@ func theNames() [][]byte {
 }
 
 // declares is a command each of whose sections withinItsBytes reads holds
-// entries of every form wazero reads: its exports, element segments of all
-// eight forms, data segments of all three, a name section of the module's
+// entries of every form the pass takes: its exports, element segments of all
+// four active forms, data segments of all three, a name section of the module's
 // name, the functions' and the locals', and another custom section.
 func declares() mod {
 	const fd = 0
@@ -53,13 +53,9 @@ func declares() mod {
 	m.tables = []limits{{least: 4, most: -1}}
 	m.elements = [][]byte{
 		slices.Concat([]byte{0x00}, offset(0), one),
-		slices.Concat([]byte{0x01, 0x00}, one),
 		slices.Concat([]byte{0x02, 0x00}, offset(1), []byte{0x00}, one),
-		slices.Concat([]byte{0x03, 0x00}, one),
-		slices.Concat([]byte{0x04}, offset(2), uleb128(1), refFunc),
-		slices.Concat([]byte{0x05, funcref}, uleb128(1), refNull),
+		slices.Concat([]byte{0x04}, offset(2), uleb128(2), refFunc, refNull),
 		slices.Concat([]byte{0x06, 0x00}, offset(3), []byte{funcref}, uleb128(1), refFunc),
-		slices.Concat([]byte{0x07, funcref}, uleb128(1), refFunc),
 	}
 	m.rawData = [][]byte{
 		slices.Concat([]byte{0x00}, offset(0), name("a")),
@@ -115,6 +111,41 @@ func TestWhatAModuleDeclaresIsReadWhole(t *testing.T) {
 	}
 }
 
+// TestAnElementSegmentThatIsNotActiveIsRefused: a passive or a declared
+// element segment, in each of its two forms, is refused when the module is
+// compiled, and the refusal names the section; a module with an active one
+// compiles. Planted red: with element reading all eight forms, as it did, each
+// of the four compiles.
+func TestAnElementSegmentThatIsNotActiveIsRefused(t *testing.T) {
+	t.Parallel()
+	const fd = 0
+	one := slices.Concat(uleb128(1), uleb128(fd))
+	refFunc := slices.Concat(uleb128(1), []byte{0xd2, fd, opEnd})
+	compiled := func(segment []byte) error {
+		m := wasiMod(1, nil)
+		m.tables = []limits{{least: 1, most: -1}}
+		m.elements = [][]byte{segment}
+		return compilingBytes(t, RuntimeConfig(), m.bytes())
+	}
+	if err := compiled(slices.Concat([]byte{0x00}, offset(0), one)); err != nil {
+		t.Errorf("an active element segment = %v; want it compiled", err)
+	}
+	for _, row := range []struct {
+		name    string
+		segment []byte
+	}{
+		{"passive, of function indexes", slices.Concat([]byte{0x01, 0x00}, one)},
+		{"declared, of function indexes", slices.Concat([]byte{0x03, 0x00}, one)},
+		{"passive, of expressions", slices.Concat([]byte{0x05, funcref}, refFunc)},
+		{"declared, of expressions", slices.Concat([]byte{0x07, funcref}, refFunc)},
+	} {
+		err := compiled(row.segment)
+		if !errors.Is(err, port.ErrModule) || !strings.Contains(err.Error(), "section 9: it has an element segment that is not active") {
+			t.Errorf("an element segment, %s = %v; want port.ErrModule, naming section 9", row.name, err)
+		}
+	}
+}
+
 // TestACountPastItsBytesIsRefusedBeforeTheModuleCompiles: a count or a
 // length past the bytes of its section is
 // refused by the pass, before wazero makes a slice of it: each row's count is
@@ -135,8 +166,8 @@ func TestACountPastItsBytesIsRefusedBeforeTheModuleCompiles(t *testing.T) {
 		{"exports, a count of 32 bits", exportID, uleb128(1<<32 - 1)},
 		{"an export's name", exportID, slices.Concat(uleb128(1), past)},
 		{"element segments", elementID, past},
-		{"a segment's function indexes", elementID, slices.Concat(uleb128(1), []byte{0x01, 0x00}, past)},
-		{"a segment's expressions", elementID, slices.Concat(uleb128(1), []byte{0x05, funcref}, past)},
+		{"a segment's function indexes", elementID, slices.Concat(uleb128(1), []byte{0x02, 0x00}, offset(0), []byte{0x00}, past)},
+		{"a segment's expressions", elementID, slices.Concat(uleb128(1), []byte{0x04}, offset(0), past)},
 		{"an element segment of no form", elementID, slices.Concat(uleb128(1), []byte{0x08})},
 		{"data segments", dataID, past},
 		{"a data segment's bytes", dataID, slices.Concat(uleb128(1), []byte{0x01}, past)},

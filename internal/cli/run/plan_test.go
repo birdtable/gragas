@@ -149,6 +149,27 @@ func TestAnAppliedCloserSaysWhatItLeftAndAFileRemovedIsNotWritten(t *testing.T) 
 	}
 }
 
+type noted struct{ change }
+
+func (*noted) Notes() []string { return []string{"the file placed for x holds no rule"} }
+
+// TestAnAppliedRunSaysTheNotesItsPlanHeld: an --apply run shows no plan, so a
+// note the plan held is said after it, and not where the plan was not applied.
+func TestAnAppliedRunSaysTheNotesItsPlanHeld(t *testing.T) {
+	t.Parallel()
+	done := coreapi.Outcome{Word: model.Done, Changes: []string{"new.yaml"}, Run: "r1"}
+	h := &host{}
+	run.Run(t.Context(), h, plan(&noted{change{applied: done}}, func(p *run.Plan) { p.Applying = true }))
+	if !slices.Equal(h.said, []string{"the file placed for x holds no rule"}) {
+		t.Errorf("said %q", h.said)
+	}
+	failed := &host{}
+	run.Run(t.Context(), failed, plan(&noted{change{applied: coreapi.Outcome{Word: model.Failed}}}, func(p *run.Plan) { p.Applying = true }))
+	if len(failed.said) != 0 {
+		t.Errorf("a run that failed said %q", failed.said)
+	}
+}
+
 // TestADryRunSaysAFileItWouldRemove: a delete target is "would remove", not
 // "would replace". Planted: verbOf without its delete case.
 func TestADryRunSaysAFileItWouldRemove(t *testing.T) {

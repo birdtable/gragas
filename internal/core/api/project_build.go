@@ -125,7 +125,10 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if req.Packages, err = buildPackages(in.book, m.Tool, in.units, entries); err != nil {
 		return failed(err)
 	}
-	o.noteNoRule(m.Tool, in, req.Packages, to)
+	o.noteNoRule(m, in, req.Packages, to)
+	if o.sayKinds {
+		o.noteKindless(m, in, to)
+	}
 	own, err := o.intoBuild(m, in, &req, to)
 	if err != nil {
 		return err
