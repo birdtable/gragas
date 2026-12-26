@@ -45,6 +45,8 @@ type closing struct {
 	// beside is set for a placed config's read: the tool runs in the project
 	// and finds files of its own there.
 	beside *besidePlaced
+	// above is set where the scratch folder has the project's shape.
+	above *aboveConfig
 }
 
 func (c closing) Run(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error) {
