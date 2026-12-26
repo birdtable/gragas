@@ -1,7 +1,6 @@
 package git_test
 
 import (
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/host/git"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port/contracttest"
@@ -55,7 +55,7 @@ func kept(t *testing.T, dir string) map[string]string {
 			if err != nil {
 				return err
 			}
-			out[p] += fmt.Sprintf(" %x", sha256.Sum256(data))
+			out[p] += " " + digest.Hex(data)
 		}
 		return nil
 	})
