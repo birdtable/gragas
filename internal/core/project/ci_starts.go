@@ -69,7 +69,7 @@ func (ws Words) ReadCIStarts(read func(string) ([]byte, error), folder string, w
 	if ws.Missing() != "" || start == "" {
 		return nil
 	}
-	w := startWalk{words: ws, read: read, folder: path.Clean(folder), start: start, seen: map[string]bool{}}
+	w := startWalk{words: ws, read: read, folder: path.Join(".", folder), start: start, seen: map[string]bool{}}
 	for _, file := range workflows {
 		data, err := read(file)
 		if err != nil {
@@ -140,12 +140,12 @@ func (w *startWalk) env(m *ordered.Map) {
 func (w *startWalk) step(top, job, step *ordered.Map) {
 	if uses := step.Str("uses"); strings.HasPrefix(uses, "./") {
 		w.from.Line = step.KeyLine("uses")
-		w.config(path.Clean(uses), []string{"action.yml", "action.yaml"}, "gragas does not read which steps of a local action run")
+		w.config(path.Join(".", uses), []string{"action.yml", "action.yaml"}, "gragas does not read which steps of a local action run")
 		return
 	}
 	at := startAt{dir: ".", here: "."}
 	if in := runSetting(top, job, step, "working-directory"); in != "" {
-		if at.dir = path.Clean(in); !nameable(in) || !fs.ValidPath(at.dir) {
+		if at.dir = path.Join(".", in); !nameable(in) || strings.HasPrefix(in, "/") || !fs.ValidPath(at.dir) {
 			at.dir = ""
 		}
 	}
@@ -167,7 +167,9 @@ func runSetting(top, job, step *ordered.Map, key string) string {
 }
 
 // leadWords stand before a command that the shell then starts as any other.
-var leadWords = []string{"if", "then", "else", "elif", "while", "until", "do", "!", "{", "exec", "command", "time"}
+func leadWords() []string {
+	return []string{"if", "then", "else", "elif", "while", "until", "do", "!", "{", "exec", "command", "time"}
+}
 
 // text goes after the calls of a shell text. A cd moves what comes after it.
 func (w *startWalk) text(text string, at startAt) {
@@ -179,7 +181,7 @@ func (w *startWalk) text(text string, at startAt) {
 		}
 		for _, p := range parts {
 			words := shellWords(p.text)
-			for len(words) > 0 && slices.Contains(leadWords, words[0]) {
+			for len(words) > 0 && slices.Contains(leadWords(), words[0]) {
 				words = words[1:]
 			}
 			if name, _ := program(words); slices.Contains([]string{"cd", "pushd", "popd"}, name) {
@@ -273,7 +275,7 @@ func (w *startWalk) script(word string, at startAt, itself bool) bool {
 
 // file reads one file that a call goes to, false where there is none.
 func (w *startWalk) file(file string, at startAt, itself bool) bool {
-	if !fs.ValidPath(file) || strings.HasSuffix(file, path.Clean(w.start)) {
+	if !fs.ValidPath(file) || strings.HasSuffix(file, path.Join(".", w.start)) {
 		return false
 	}
 	data, err := w.read(file)
@@ -471,7 +473,9 @@ func (w *startWalk) target(file string, data []byte, rules map[string]*madeRule,
 }
 
 // installScripts are those a package manager runs by itself as it installs.
-var installScripts = []string{"preinstall", "install", "postinstall", "preprepare", "prepare", "postprepare"}
+func installScripts() []string {
+	return []string{"preinstall", "install", "postinstall", "preprepare", "prepare", "postprepare"}
+}
 
 // packageCall goes after the package script a call names, with those before and
 // after it.
@@ -487,7 +491,7 @@ func (w *startWalk) packageCall(text string, words []string, at startAt) {
 	names := []string{"pre" + name, name, "post" + name}
 	switch {
 	case name == "", slices.Contains([]string{"install", "i", "add", "ci"}, name):
-		names = installScripts
+		names = installScripts()
 		at.unsure = first(at.unsure, "gragas cannot say that "+manager+" runs it as it installs")
 	case manager != "npm" && manager != "pnpm":
 		at.unsure = first(at.unsure, "gragas follows no call through "+manager)

@@ -142,3 +142,18 @@ func TestAnEnvThatNamesTheFileIsSaid(t *testing.T) {
 		}
 	}
 }
+
+// TestAFolderOfTheMachineIsNoneOfTheTree: a script called from an absolute
+// folder is not the project's file of that name. Risk: a finding about a file
+// the step never starts.
+func TestAFolderOfTheMachineIsNoneOfTheTree(t *testing.T) {
+	t.Parallel()
+	script := map[string]string{"srv/x.sh": tabledLine + "\n"}
+	in := func(dir string) string { return otherJob + scriptStep + "        working-directory: " + dir + "\n" }
+	if got := checkTabled(t, besideSafe(in("/srv"), script), nil); len(got.Findings) != 0 {
+		t.Errorf("/srv: %+v, want no finding", got.Findings)
+	}
+	if got := checkTabled(t, besideSafe(in("srv"), script), nil); !failsWith(got, unsafeSaid, "a script starts it") {
+		t.Errorf("srv: %+v, want one unsafe place", got.Findings)
+	}
+}
