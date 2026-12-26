@@ -76,7 +76,7 @@ func checkedList(l project.Loaded, got *pinnedRelease) heldList {
 	case got != nil:
 		return listOf(got.held)
 	case l.Pin.Version != "":
-		return heldList{hash: lockedPin(l, nil).hash, state: listNone}
+		return heldList{hash: l.Records.Lock.ReleaseFingerprint(), state: listNone}
 	}
 	return heldList{state: listNone}
 }
