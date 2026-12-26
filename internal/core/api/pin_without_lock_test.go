@@ -40,6 +40,17 @@ func TestAPinWithNoLockReadsNoRelease(t *testing.T) {
 			}
 			return err
 		},
+		"check": func(t *testing.T, w *porttest.World) error {
+			t.Helper()
+			_, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), upRepo, pinFile, coreapi.ProjectAsk{Releases: releases(w)})
+			return err
+		},
+		// coverage, query, waive and baseline load the project as explain does
+		"explain": func(t *testing.T, w *porttest.World) error {
+			t.Helper()
+			_, err := coreapi.ExplainProject(t.Context(), w.Ports(), upRepo, pinFile, []string{"go.errors.1"}, coreapi.ProjectAsk{Releases: releases(w)})
+			return err
+		},
 		"status": func(t *testing.T, w *porttest.World) error {
 			t.Helper()
 			_, err := coreapi.StatusAt(t.Context(), w.Ports(), upRepo, pinFile, coreapi.StatusAsk{Engine: "v1.0.0", Releases: releases(w), Contracts: w.Ports().Schema})
