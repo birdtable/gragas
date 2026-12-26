@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"errors"
+	"path"
 	"strings"
 	"testing"
 
@@ -38,9 +39,10 @@ func ownRead(t *testing.T, declared, row bool, config, glob string, names bool) 
 	ports := w.Ports()
 	r := pluginRead{root: root, tree: ports.Tree, writer: ports.Writer, project: row,
 		history: func() (port.History, error) { return ports.History, nil }}
-	dir := ""
-	if folder, placed := project.PlacedIn(config); placed {
-		dir = folder
+	// the folder entries gives the read: the config's own
+	dir := path.Dir(config)
+	if dir == "." {
+		dir = ""
 	}
 	m := plugin.Tool{Tool: "tsc", Config: &plugin.ToolConfig{Files: []string{"tsconfig.json"}, Project: &declared}}
 	steps := r.mirrored(silentRunner{}, m, config, dir, "/scratch", nil)
@@ -120,6 +122,9 @@ func TestABuiltFileNeedsNoConfigProject(t *testing.T) {
 			if c.want != "" {
 				if !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), c.want) {
 					t.Fatalf("read of %s = %v, want a refusal that says %q", c.glob, err, c.want)
+				}
+				if strings.Contains(err.Error(), "config in :") {
+					t.Errorf("the refusal names no folder: %v", err)
 				}
 				return
 			}

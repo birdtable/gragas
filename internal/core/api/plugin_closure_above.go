@@ -142,7 +142,11 @@ func (c closing) admit(ctx context.Context, p string, entries []model.Entry) ([]
 	case err != nil:
 		return nil, false, err
 	case why != "":
-		return nil, false, fmt.Errorf("the file %s is not given to a read of the config in %s: %s: %w", p, c.dir, why, port.ErrRefused)
+		of := "the config at the project's root"
+		if c.dir != "" {
+			of = "the config in " + c.dir
+		}
+		return nil, false, fmt.Errorf("the file %s is not given to a read of %s: %s: %w", p, of, why, port.ErrRefused)
 	}
 	return data, data != nil, nil
 }

@@ -363,3 +363,33 @@ func TestAPlacedFileAloneNeedsEntriesToBeJudged(t *testing.T) {
 		}
 	}
 }
+
+// TestARowThatReadsTheProjectAgreesWithAManifestThatSaysSo: a row and a
+// manifest of one tool stand as the row where both say the project is read and
+// name the same config, and are a clash otherwise.
+// Planted: every pair a clash (the agreeing row red).
+func TestARowThatReadsTheProjectAgreesWithAManifestThatSaysSo(t *testing.T) {
+	t.Parallel()
+	yes, no := true, false
+	for name, c := range map[string]struct {
+		row      bool
+		manifest *plugin.ToolConfig
+		agree    bool
+	}{
+		"the pair":                  {row: true, manifest: &plugin.ToolConfig{Files: []string{"a.toml"}, Project: &yes}, agree: true},
+		"other files":               {row: true, manifest: &plugin.ToolConfig{Files: []string{"b.toml"}, Project: &yes}},
+		"no member":                 {row: true, manifest: &plugin.ToolConfig{Files: []string{"a.toml"}}},
+		"a member that says no":     {row: true, manifest: &plugin.ToolConfig{Files: []string{"a.toml"}, Project: &no}},
+		"a row of the config alone": {manifest: &plugin.ToolConfig{Files: []string{"a.toml"}, Project: &yes}},
+		"a manifest with no config": {row: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			by := pluginTools{manifests: map[string]plugin.Tool{"t": {Config: c.manifest}}}
+			out, both := by.sources([]audit.Source{{Tool: "t", Kind: audit.KindEntries, Files: []string{"a.toml"}, Project: c.row}})
+			if c.agree != (len(both) == 0) || c.agree != (len(out) == 1) || len(by.manifests) != 0 {
+				t.Errorf("sources = %+v, both = %q, manifests left %d", out, both, len(by.manifests))
+			}
+		})
+	}
+}

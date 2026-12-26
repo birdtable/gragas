@@ -37,18 +37,25 @@ func TestCheckReadsAPackagesConfigFromItsOwnFolder(t *testing.T) {
 	_, a, p, sb := closureWorld(t, nil, nil, "*.none", model.Sandboxed)
 	rf := "node_modules"
 	p.Facts.ResolveFrom = &rf
+	readsTheProject(p, "sgconfig.js")
 	a.Root = l.Root
 	p.OnPlan = func(in plugin.PlanRequest) (plugin.PlanResponse, error) {
 		if len(in.Have) > 0 {
 			return plugin.PlanResponse{Final: true}, nil
 		}
-		return plugin.PlanResponse{Steps: []plugin.Step{{Read: &plugin.Read{Glob: "*.txt"}}}}, nil
+		// a package's read is in the project's shape: its glob counts from the root
+		glob := "*.txt"
+		if strings.HasPrefix(in.Config[0].Path, "pkg/") {
+			glob = "pkg/*.txt"
+		}
+		w.SeedRead(glob, nil)
+		return plugin.PlanResponse{Steps: []plugin.Step{{Read: &plugin.Read{Glob: glob}}}}, nil
 	}
 	w.Track(l.Root, "pkg/only.txt")
 	w.SeedRepo(l.Root, porttest.Repo{Index: map[string]string{"pkg/only.txt": files["pkg/only.txt"]}})
 	a.OpenHistory = func() (port.History, error) { return w.Ports().History, nil }
-	w.SeedRead("*.txt", nil)
-	// The package's read runs in the package's folder of its scratch folder.
+	// The package's file is mirrored at its path from the root of the scratch folder.
+	w.Seed(scratchDir, nil)
 	w.Seed(scratchDir+"/pkg", nil)
 	w.SeedTool("ast-grep", model.Found{Path: "/tools/ast-grep", Version: "1.1.0"})
 	w.PluginsOf().Install(string(l.Root), model.PluginRef{Name: "ast-grep", Version: "1.0.0"}, p)
@@ -56,13 +63,13 @@ func TestCheckReadsAPackagesConfigFromItsOwnFolder(t *testing.T) {
 	a.Plugins, a.Steps, a.Tree, a.FileJournal, a.Writer, a.Clock = ports.Plugins, ports.Steps, ports.Tree, ports.FileJournal, ports.Writer, &secondClock{}
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
 	ask := packages()
-	ask.Readers = coreapi.Readers{Words: coreapi.ShippedWords(), Rows: []coreapi.Reader{{Tool: "ast-grep", Files: []string{"sgconfig.js"}, Kind: "entries"}}}
+	ask.Readers = coreapi.Readers{Words: coreapi.ShippedWords()}
 	ask.Plugins = a
 	got, err := checkIn(t, w, l, ask)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := ports.Tree.Read(model.Root(scratchDir+"/pkg"), "only.txt"); err != nil {
+	if got, err := ports.Tree.Read(model.Root(scratchDir), "pkg/only.txt"); err != nil {
 		t.Errorf("the package's own file was not placed beside its config: %q, %v", got, err)
 	}
 	var linked []string
