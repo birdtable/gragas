@@ -92,25 +92,27 @@ func (r *reader) indexedName() {
 	r.name()
 }
 
-// element reads one element segment, of any of its eight forms. Bit 0 of its
-// flag marks a segment with no offset; bit 1 a table index before the offset,
-// or, with bit 0, a declared segment; and bit 2 constant expressions in place
-// of function indexes. A flag with bit 0 or 1 set has an element kind, or a
-// reference type, before its entries.
+// element reads one element segment, and refuses one that is not active. Bit 0
+// of its flag marks a segment that is passive or declared, with no offset; bit
+// 1 of an active segment a table index before the offset, and an element kind,
+// or a reference type, before its entries; and bit 2 constant expressions in
+// place of function indexes.
 func (r *reader) element() {
-	const noOffset, tableIndex, exprs = 1, 2, 4
+	const notActive, tableIndex, exprs = 1, 2, 4
 	flag := r.index()
-	if flag > noOffset|tableIndex|exprs {
+	if flag > notActive|tableIndex|exprs {
 		r.fail("it has an element segment of no form this reading knows")
 		return
 	}
-	if flag&noOffset == 0 {
-		if flag&tableIndex != 0 {
-			r.index()
-		}
-		r.constExpr()
+	if flag&notActive != 0 {
+		r.fail("it has an element segment that is not active")
+		return
 	}
-	if flag&(noOffset|tableIndex) != 0 {
+	if flag&tableIndex != 0 {
+		r.index()
+	}
+	r.constExpr()
+	if flag&tableIndex != 0 {
 		r.byte()
 	}
 	if flag&exprs != 0 {
