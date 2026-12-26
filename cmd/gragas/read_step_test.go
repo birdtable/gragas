@@ -160,7 +160,11 @@ func checkWithAReadStep(t *testing.T, git, project, conf, submodule string, extr
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: tool, Version: "1.0.0"}, stand)
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "1.1.0"})
 	w.SeedRead("**/.golangci.yaml", nil)
+	// the project's lock names no plugin, so the program's own bundles would
+	// list none: the stand-in is read beside bundles of its own world
+	w.SeedBundles(string(root), nil)
 	fake := w.Ports()
+	p.Bundles = fake.Bundles
 
 	plugins := coreapi.AuditPlugins{
 		Plugins: fake.Plugins, Steps: fake.Steps, Sandbox: folderSandbox{dir: t.TempDir()},

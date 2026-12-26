@@ -320,3 +320,9 @@ func LinkLines(old, now plugin.Tool) []string { return linkLines(old, now, asIs)
 func ReadExample(p port.Ports, side, typed string) ([]model.File, error) {
 	return readExample(p, side, typed)
 }
+
+// PluginsInCheck is what a check of the project around start opens plugins by.
+func PluginsInCheck(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) port.Plugins {
+	_, ask = openedThrough(p, ask, checkReaders(ctx, p, start, pinFile, ask))
+	return ask.Plugins.Plugins
+}

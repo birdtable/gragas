@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:89f65d9a5d9736b6fd6670fb21eff5e470842d519c4478474c5ddc1adbba324b`
+Listing digest: `sha256:5c156d097aa01214301368e70f679c6e0c69cfff07d0663183bb04f74ee757c2`
 
-Listing sum: `ce31234b984146535cc8b1d91031b9c75426617b68ef0778a5afaeaeab16e005`
+Listing sum: `47ff82be5ee72c6e3652f5e2fcd9e68083aed767d13b6802537c505bbd20210c`
 
 ## internal/port
 
-189 exported names.
+190 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -113,6 +113,7 @@ Listing sum: `ce31234b984146535cc8b1d91031b9c75426617b68ef0778a5afaeaeab16e005`
 - `Medium.Filled` (method) **internal**: `func(ctx context.Context, hash string) (model.Root, error)` - Filled answers the absolute folder of the copy Fill placed for hash, a release's fingerprint ("t2:" and 64 lowercase hex digits), reading the releases cache alone.
 - `Medium.Held` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Held answers what Release answered, an absolute folder and what the source says, for the version of from, from the releases cache: it never reaches a URL and never writes.
 - `Medium.Release` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Release brings the version of the source at from into the releases cache and answers what it placed: its absolute folder and what the source says of it.
+- `Medium.Tag` (method) **internal**: `func(ctx context.Context, from, version string) (model.TagInfo, error)` - Tag asks the source at from what the tag of version says, the commit and the message of the one tag object, as Release would answer them: for a release whose files come from elsewhere, an installed package.
 - `Medium.Versions` (method) **internal**: `func(ctx context.Context, from string) (versions []string, notes []string, err error)` - Versions answers the versions the source at from holds, each major.minor.patch with no v, sorted by number; none is an empty list.
 - `Medium.Withdrawn` (method) **internal**: `func(ctx context.Context, from string) (model.TipFile, error)` - Withdrawn answers the file withdrawn.yaml of the source: at the tip of a git source's default branch, beside the versions of a folder.
 - `Named` (type) **internal**: `struct{Name string; Value any}` - A Named is a param of Select bound to the placeholder of its name, $name in the query, where a plain param is bound to a placeholder by its place.
@@ -2473,3 +2474,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b5232c76d8026d6455aa47e620235649008aeb5f790a9bb88a8a357df1d092da` model.Book gains KindSigns, the signs init reads to mark the kinds the files of a project show. Internal.
 - step `a6552455a97f520d683dedbe8d217129cb0208756ebf072979f40aa6205ca55b` model.ProjectExplained gains Undecided, the rules that turn on a kind where none is named at an explained path, in the JSON when there are any. Experimental.
 - step `b8de2c2eeda71722e3a1bbdc717ffb53ba6cc3f41e7e9298a9f8c31c0ca30772` plugin contract 4: a plugin's build writes every placed file, so the preset and merge operations and the lines a manifest named leave the model, and the lines a project adds come from the build's answer. Experimental.
+- step `79ce5f72c6a5e61ad98a4409eca82cb92f8875ec684c6089adcca1ad12094107` Medium gains Tag: what a source's tag says of a release, its commit and its message, asked of the source with nothing fetched into the releases cache, for a release whose files came from an installed package. Internal.

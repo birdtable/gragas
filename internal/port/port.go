@@ -733,6 +733,15 @@ type Medium interface {
 	// copy and more than a release may hold are each an error that places nothing. A copy already placed for
 	// hash is kept. No source is reached.
 	Fill(ctx context.Context, hash string, files func(put func(path string, data []byte) error) error) (model.Root, error)
+	// Tag asks the source at from what the tag of version says, the commit and
+	// the message of the one tag object, as Release would answer them: for a
+	// release whose files come from elsewhere, an installed package. The commit
+	// is its full object name. The ask reads and writes nothing in the releases
+	// cache and leaves no folder behind. A versions folder has no tag and
+	// answers Folder alone. A version the source does not hold, and a source
+	// that cannot be reached within a fetch's time, are each an error with no
+	// answer.
+	Tag(ctx context.Context, from, version string) (model.TagInfo, error)
 	// Withdrawn answers the file withdrawn.yaml of the source: at the tip of
 	// a git source's default branch, beside the versions of a folder. It is
 	// read unsigned. A source with no such file answers no bytes and the
