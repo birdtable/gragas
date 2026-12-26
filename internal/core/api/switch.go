@@ -188,7 +188,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 }
 
 // heldOr is err as a switch ends on it: a release refused, one whose copy
-// is not held to pin's content hash or whose bundle changed after it was,
+// is not held to the fingerprint wanted or whose bundle changed after it was,
 // ends refused, naming the field to hold to its maintainer's hash, since
 // fetching it again does not mend it; one that does not show it was
 // built ends refused on wayOut's words. Any other error is itself.

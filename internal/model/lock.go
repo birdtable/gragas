@@ -20,7 +20,7 @@ type LockRecord struct {
 	// from a folder, which has no tag.
 	Commit string `json:"commit"`
 	// Fingerprint is the release's fingerprint, the sum of its tree that the
-	// pin's content hash names.
+	// an upgrade's --content-hash is held to.
 	Fingerprint string `json:"fingerprint"`
 	// Package is the place of the installed package that holds the release, a
 	// slash path below the project's root, or empty when none is named. It says

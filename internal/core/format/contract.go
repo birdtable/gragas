@@ -44,7 +44,7 @@ type Composed struct {
 	// notice names. "" names none.
 	ParentFetch string
 	// ParentRefused says the parent left out was refused: its release does
-	// not hold to the pin's content hash or to its digest list, which a fetch
+	// not hold to the recorded fingerprint or to its digest list, which a fetch
 	// does not mend. It is a finding, not a notice.
 	ParentRefused bool
 	// ImportRefused says which imports left out were refused, by "rulebook

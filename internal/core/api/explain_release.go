@@ -14,7 +14,7 @@ import (
 // bookAtLock is the book explain and tools read for l: a release pin's from
 // its held bundle (bundleBook), a folder pin's from the folder's files, as
 // pinnedBook reads it. The release copy was held before it was opened (the
-// pin's content hash, or the lock's digest through AtLock), so its bundle is
+// lock's fingerprint and its digests through AtLock), so its bundle is
 // read as the copy has it. A bundle that cannot judge the project is
 // ErrNotReady, as for a folder book (bookReady).
 func bookAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) (model.Book, error) {
