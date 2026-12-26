@@ -17,12 +17,16 @@ import (
 // own file, and the lock is read beside it: what is compared is what the run
 // uses, not what HEAD holds.
 //
-// It is false wherever that is not known: no merge base, or more than one; one
+// It is false wherever that is not known: an l that a load has opened, whose
+// pin can be the lock's and not the file's; no merge base, or more than one; one
 // that is HEAD, where the files would be compared with themselves; and a pin or
 // a lock that either side lacks, that is a link at the base, or that cannot be
 // read. True says that the base branch took this release, and never that the
 // source has it.
 func sameReleaseAtBase(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) bool {
+	if l.Rulebook != "" || l.Bumped != "" {
+		return false
+	}
 	h, base, why := mergeBase(ctx, l, ask)
 	if why != "" {
 		return false

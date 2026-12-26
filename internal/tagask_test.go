@@ -22,8 +22,8 @@ const tagConfirmer = "internal/core/release.ConfirmTag"
 func tagAskers() []string { return []string{tagConfirmer} }
 
 // tagConfirmers is the functions that may use release.ConfirmTag, each a part
-// of check, init or upgrade. None does yet.
-func tagConfirmers() []string { return nil }
+// of check, init or upgrade: check's own reader of its project's release does.
+func tagConfirmers() []string { return []string{"internal/core/api.checkRoad.confirmed"} }
 
 // asksTag is whether fn is release.AskTag or release.ConfirmTag, or the Tag of
 // the Medium port or of the git medium.

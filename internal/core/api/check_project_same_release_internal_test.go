@@ -173,3 +173,39 @@ func TestNoBaseIsNotTheSameRelease(t *testing.T) {
 		})
 	}
 }
+
+// TestAPinRewrittenOnLoadIsNotTheBasesRelease: with the pin moved and the lock
+// left, the load of the lock's release answers the pin as the lock has it, which
+// is the merge base's. That project is not the base's release, and neither is one
+// whose rulebook a load has opened: only LoadPin's answer holds the pin's file.
+//
+// Risk: a moved pin opens the road on which the source is not asked. Planted:
+// the look at Rulebook and Bumped taken out.
+func TestAPinRewrittenOnLoadIsNotTheBasesRelease(t *testing.T) {
+	t.Parallel()
+	w := porttest.NewWorld(t)
+	files := followedFiles(t, nil)
+	files[".git"] = "gitdir: elsewhere\n"
+	root := w.Seed("/work/project", files)
+	w.SeedRepo(root, workFrom(porttest.Rev{Files: followedFiles(t, nil)}))
+	p := w.Ports()
+	ask := askedOfMain()
+	ask.OpenHistory = func() (port.History, error) { return p.History, nil }
+	l, err := project.LoadPin(p.Tree, p.FileNames, string(root), projectPinPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sameReleaseAtBase(t.Context(), p, l, ask) {
+		t.Fatal("the project as LoadPin answers it is not the base's release, so the rows below show nothing")
+	}
+	for name, load := range map[string]func(*project.Loaded){
+		"the pin moved and the lock left": func(l *project.Loaded) { l.Bumped = "1.0.1" },
+		"a rulebook opened":               func(l *project.Loaded) { l.Rulebook = "/cache/release" },
+	} {
+		loaded := l
+		load(&loaded)
+		if sameReleaseAtBase(t.Context(), p, loaded, ask) {
+			t.Errorf("%s: the release is the base's; want it not known", name)
+		}
+	}
+}
