@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -23,6 +24,22 @@ func TestAPinWithNoLockReadsNoRelease(t *testing.T) {
 		return coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
 	}
 	for name, read := range map[string]func(t *testing.T, w *porttest.World) error{
+		// over a project whose package is installed: nothing is taken from it
+		"fetch": func(t *testing.T, _ *porttest.World) error {
+			t.Helper()
+			e := packageProjectOf(t)
+			delete(e.files, project.LockPath)
+			e.install(nil)
+			p := e.Ports()
+			source := &sourceAsked{Medium: p.Medium, of: map[string]int{}}
+			p.Medium = source
+			_, err := coreapi.FetchAt(t.Context(), p, string(e.root), pinFile,
+				coreapi.FetchAsk{State: stateFile, Today: func() string { return "2026-11-22" }, WithdrawnDays: 7})
+			if len(source.of) != 0 || len(e.Writes) != 0 {
+				t.Errorf("the source was asked %v and %d files written, want neither", source.of, len(e.Writes))
+			}
+			return err
+		},
 		"status": func(t *testing.T, w *porttest.World) error {
 			t.Helper()
 			_, err := coreapi.StatusAt(t.Context(), w.Ports(), upRepo, pinFile, coreapi.StatusAsk{Engine: "v1.0.0", Releases: releases(w), Contracts: w.Ports().Schema})
