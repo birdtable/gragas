@@ -122,18 +122,20 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 	if f.ContentHash == "" || f.Source == "" {
 		return nil
 	}
-	want := release.Want{Source: f.Source, Version: "1.0.0", ContentHash: f.ContentHash, Field: contentHashFlag}
-	if release.WantForm(want) == nil {
+	// a names list that cannot be read ends this only where there is a refusal
+	// to say: without one, the plan says the list is unread
+	say, unread := planWords(p.Owned, f.NamesFile)
+	if unread != nil {
+		say = func(string) string { return "" }
+	}
+	switch err := release.WantForm(release.Want{Source: f.Source, Version: "1.0.0", ContentHash: f.ContentHash, Field: contentHashFlag, Say: say}); {
+	case err == nil:
 		return nil
-	}
-	// the names list is read only for a refusal to say
-	if want.Say, err = planWords(p.Owned, f.NamesFile); err != nil {
-		return err
-	}
-	if err := release.WantForm(want); err != nil {
+	case unread != nil:
+		return unread
+	default:
 		return fmt.Errorf("%w", err)
 	}
-	return nil
 }
 
 // tags are the tags of the pin this form writes: the form's parts and kinds,
