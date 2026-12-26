@@ -66,7 +66,10 @@ func aboveFor(tree port.Tree, root model.Root, m plugin.Tool, level model.Level)
 	var exts []string
 	if m.Config != nil {
 		for _, f := range m.Config.Files {
-			exts = append(exts, strings.ToLower(path.Ext(f)))
+			// a name whose only dot is its first, .toolrc, has no extension
+			if ext := path.Ext(f); ext != path.Base(f) {
+				exts = append(exts, strings.ToLower(ext))
+			}
 		}
 	}
 	return &aboveConfig{tool: m.Tool, exts: exts, isolated: level == model.Isolated, locked: func() (map[string]string, error) {
@@ -96,7 +99,9 @@ func lockedPlaces(tree port.Tree, root model.Root) (map[string]string, error) {
 }
 
 // outside is the path glob names in full outside the config's folder, and
-// whether it is one.
+// whether it is one. It does not refuse "..": closing.Run has the host read the
+// glob before this is asked, which does, and pathglob.Parse alone lets it
+// through, so this hangs on that order.
 func (c closing) outside(glob string) (string, bool) {
 	if c.above == nil || strings.ContainsAny(glob, "*?") {
 		return "", false
@@ -171,6 +176,14 @@ func (c closing) standing(p string, entries []model.Entry) (bool, string, error)
 
 const linkedWhy = "it is a link, or is reached through one"
 
+// level is why p is not given at this read's level, "" where it is.
+func (a aboveConfig) level(p string) string {
+	if !a.isolated || dataConfig(p) {
+		return ""
+	}
+	return "a read at the isolated level is given data files alone, and " + path.Ext(p) + " is none"
+}
+
 // allowed is why p is not a path this read gives from outside dir, "" where
 // it is one.
 func (a aboveConfig) allowed(dir, p string) (string, error) {
@@ -178,7 +191,7 @@ func (a aboveConfig) allowed(dir, p string) (string, error) {
 	case "":
 		return a.kind(dir, p), nil
 	case a.tool:
-		return "", nil
+		return a.level(p), nil
 	default:
 		return "it is built for another tool, " + built, nil
 	}
@@ -235,13 +248,10 @@ func (a aboveConfig) kind(dir, p string) string {
 		return "it is in a folder beside the config's folder and not above it, so a base shared from there is not given"
 	}
 	ext := strings.ToLower(path.Ext(p))
-	switch {
-	case ext == "" || !slices.Contains(a.exts, ext):
+	if ext == "" || !slices.Contains(a.exts, ext) {
 		return "its extension is none of the tool's config names"
-	case a.isolated && !dataConfig(p):
-		return "a read at the isolated level is given data files alone, and " + ext + " is none"
 	}
-	return ""
+	return a.level(p)
 }
 
 // sameNames is whether a and b are one path on a disk that folds case.
