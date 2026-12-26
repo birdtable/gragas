@@ -6,9 +6,11 @@ package coreapi
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -51,14 +53,23 @@ func (c ProjectChoices) Summary(parts, kinds []string) model.Counts {
 
 // summarySection is the plan's line of how many rules apply, how many are bound to
 // a tool and how many only review text holds.
-func summarySection(f ProjectInit, book model.Book) model.Section {
+func summarySection(f ProjectInit, book model.Book, tools map[string]plugin.Tool) model.Section {
 	scopes := f.scopes(book, f.tags())
 	c := project.Count(book, scopes...)
+	unserved := 0
+	for _, r := range book.Rules {
+		if project.InForce(r, scopes...) && boundUnserved(r, tools) {
+			unserved++
+		}
+	}
 	lines := []string{
 		fmt.Sprintf("%d rules apply to the parts followed", c.Apply),
-		fmt.Sprintf("%d are bound to a tool, which enforces them when the project runs it", c.Tool),
+		fmt.Sprintf("%d are bound to a tool, which enforces them when the project runs it", c.Tool-unserved),
 		fmt.Sprintf("%d are held only by review text", c.Review),
 		"the release is placed in the releases cache, outside this folder, then verified before any use; a mismatch is discarded",
+	}
+	if unserved > 0 {
+		lines = slices.Insert(lines, 2, fmt.Sprintf("%d are bound to a tool at a target its plugin doesn't serve, so no tool enforces them", unserved))
 	}
 	if n := project.UndecidedRules(book, scopes...); n > 0 {
 		where := "with --kinds"
@@ -72,4 +83,21 @@ func summarySection(f ProjectInit, book model.Book) model.Section {
 		lines = append(lines, "the packages' manifests could not be read, so these counts, the tools and the hooks are of the pin's own scope alone")
 	}
 	return model.Section{Title: "the rules that apply", Lines: lines}
+}
+
+// boundUnserved says whether every binding that would hold r by a tool is at a
+// target the release's plugin for that tool doesn't serve.
+func boundUnserved(r model.Rule, tools map[string]plugin.Tool) bool {
+	bound := false
+	for _, b := range r.Bindings {
+		if b.Severity == model.SeverityOff || b.Rung >= model.MaxRung {
+			continue
+		}
+		m, shipped := tools[b.Tool]
+		if !shipped || m.Targets == nil || slices.Contains(m.Targets, plugin.Target(b.Target)) {
+			return false
+		}
+		bound = true
+	}
+	return bound
 }

@@ -44,6 +44,9 @@ type Change struct {
 	// run next, read from the plan made under the lock: plugin upgrade says
 	// the new version is installed and not approved by this upgrade.
 	closing func() (what, next string)
+	// notes, when set, is what the plan made last says of the files it places,
+	// for an applied run, which shows no plan.
+	notes func() []string
 	// unchanged, when set, is what a run with nothing to write still names.
 	unchanged func() string
 	// unanswered, when set, is why the plan made last can't be applied by a
@@ -82,6 +85,15 @@ func (c *Change) Closing() (what, next string) {
 		return "", ""
 	}
 	return c.closing()
+}
+
+// Notes is what the plan made last says of the files it places, none for a
+// change that says nothing of them.
+func (c *Change) Notes() []string {
+	if c.notes == nil {
+		return nil
+	}
+	return c.notes()
 }
 
 // Unchanged is what a run with nothing to write still names, as the plan made

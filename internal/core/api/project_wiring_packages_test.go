@@ -50,7 +50,7 @@ func TestInitSaysItCountedThePinsScopeAlone(t *testing.T) {
 		f := ProjectInit{Parts: []string{"go"}}
 		f.Files.Manifest = ".gragas/manifest.json"
 		f = f.overPackages(context.Background(), w.Ports(), root)
-		lines := summarySection(f, model.Book{}).Lines
+		lines := summarySection(f, model.Book{}, nil).Lines
 		if said := slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(l, "pin's own scope alone") }); said != (name == "not read") {
 			t.Errorf("%s: lines = %q", name, lines)
 		}
@@ -73,7 +73,7 @@ func TestInitSaysToEditThePinThatStays(t *testing.T) {
 		"a kept pin": {ProjectInit{Parts: []string{"go"}, kept: true, keeps: pin}, "in the tags of .gragas/pin.json"},
 		"a move":     {ProjectInit{Parts: []string{"go"}, moved: &pin}, "in the tags of .gragas/pin.json"},
 	} {
-		lines := summarySection(c.form, book).Lines
+		lines := summarySection(c.form, book, nil).Lines
 		if last := lines[len(lines)-1]; !strings.Contains(last, "no kind is named and 1 rule(s)") || !strings.Contains(last, c.want) {
 			t.Errorf("%s: line = %q, want it %s", name, last, c.want)
 		}
