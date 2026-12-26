@@ -85,6 +85,26 @@ func besideOf(own []plugin.File) (string, []byte) {
 	return b.String(), nil
 }
 
+// packagesRefused is the failure for packages the standin can't build: two of
+// one folder, which would be one file, or an entry at a target it does not
+// serve.
+func packagesRefused(packages []plugin.BuildPackage) []byte {
+	folders := map[string]bool{}
+	for i, p := range packages {
+		at := "/packages/" + strconv.Itoa(i)
+		if folders[p.Folder] {
+			return failure(plugin.CodeBug, at+"/folder", "%s", "two packages are of one folder")
+		}
+		folders[p.Folder] = true
+		for j, e := range p.Entries {
+			if e.Target != plugin.TargetSource {
+				return failure(plugin.CodeUnsupported, at+"/entries/"+strconv.Itoa(j)+"/target", "%s", "the standin serves source only")
+			}
+		}
+	}
+	return nil
+}
+
 // build writes the entries of each package as its standin.conf. It writes no
 // options, levels, changed or shown values, and names each as not done.
 func build(body []byte) []byte {
@@ -98,6 +118,9 @@ func build(body []byte) []byte {
 	}
 	beside, refused := besideOf(in.Own)
 	if refused != nil {
+		return refused
+	}
+	if refused := packagesRefused(in.Packages); refused != nil {
 		return refused
 	}
 	for _, p := range in.Packages {

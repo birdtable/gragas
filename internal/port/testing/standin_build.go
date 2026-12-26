@@ -82,6 +82,25 @@ func standinBesideOf(own []plugin.File) (string, error) {
 	return b.String(), nil
 }
 
+// standinPackagesRefused is the error for packages the standin can't build:
+// two of one folder, or an entry at a target it does not serve.
+func standinPackagesRefused(packages []plugin.BuildPackage) error {
+	folders := map[string]bool{}
+	for i, p := range packages {
+		at := "/packages/" + strconv.Itoa(i)
+		if folders[p.Folder] {
+			return standinError(plugin.CodeBug, at+"/folder", "two packages are of one folder")
+		}
+		folders[p.Folder] = true
+		for j, e := range p.Entries {
+			if e.Target != plugin.TargetSource {
+				return standinError(plugin.CodeUnsupported, at+"/entries/"+strconv.Itoa(j)+"/target", "the standin serves source only")
+			}
+		}
+	}
+	return nil
+}
+
 // standinBuild writes the entries of each package as its standin.conf. It
 // writes no options, levels, changed or shown values, and names each as not
 // done.
@@ -92,6 +111,9 @@ func standinBuild(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 	}
 	beside, err := standinBesideOf(in.Own)
 	if err != nil {
+		return out, err
+	}
+	if err := standinPackagesRefused(in.Packages); err != nil {
 		return out, err
 	}
 	for _, p := range in.Packages {
