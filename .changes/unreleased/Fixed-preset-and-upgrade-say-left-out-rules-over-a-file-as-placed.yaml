@@ -1,0 +1,3 @@
+kind: Fixed
+body: '`gragas preset` and `gragas upgrade` say which rules a placed file leaves out when the file is already right too, not only when they write it.'
+time: 2026-12-26T20:30:00.000000+01:00
