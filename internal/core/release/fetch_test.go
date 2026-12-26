@@ -576,3 +576,29 @@ func TestATreeHeldToTheHashGivenWithNoRulebookIsKeptAndRefusedAgain(t *testing.T
 		t.Error("a copy that is not the tree meant is kept in the cache")
 	}
 }
+
+// TestATagThatDoesNotParseIsRefusedWithAContentHashToo: a typed content hash
+// stands in for a tag that states nothing, never for one TagStates refuses.
+// Planted failure: a release init and upgrade take and fetch then refuses.
+func TestATagThatDoesNotParseIsRefusedWithAContentHashToo(t *testing.T) {
+	t.Parallel()
+	files := releaseFiles()
+	sum := fingerprintOf(files)
+	first := "release " + name + " " + version + "\n\n"
+	for label, message := range map[string]string{
+		"a fingerprint that is no tree sum":   first + "fingerprint: t2:abc\n",
+		"a fingerprint line with no space":    first + "fingerprint:" + sum + "\n",
+		"a fingerprint under no release line": "the next one\n\nfingerprint: " + sum + "\n",
+		"a fingerprint stated a second time":  first + "fingerprint: " + sum + "\nfingerprint: " + sum + "\n",
+	} {
+		t.Run(label, func(t *testing.T) {
+			t.Parallel()
+			w := worldTagged(t, files, message)
+			_, err := fetch(t, w, sum, nil)
+			refusedAs(t, err, release.TagMessageBad)
+			if cached(t, w) != "" {
+				t.Error("the refused copy is kept in the cache; want it removed")
+			}
+		})
+	}
+}
