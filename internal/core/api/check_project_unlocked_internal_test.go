@@ -91,7 +91,7 @@ func TestTheLockedToolsAreTheReleasesOwn(t *testing.T) {
 	}
 
 	const manifest = "plugins/fixture/1.0.0/plugin.json"
-	files := map[string]string{manifest: `{"contract": 3, "needs": [], "kind": "harness", "name": "fixture", "version": "1.0.0", ` +
+	files := map[string]string{manifest: `{"contract": 4, "needs": [], "kind": "harness", "name": "fixture", "version": "1.0.0", ` +
 		`"harness": {"folder": ".harness/rules", "index": "INDEX.md", "file_pattern": {"field": "paths", "form": "list"}, ` +
 		`"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]}}, ` +
 		`"wasm": "` + digest.Prefixed([]byte("m")) + "\"}\n"}

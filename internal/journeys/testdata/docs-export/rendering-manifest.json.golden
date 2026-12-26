@@ -68,6 +68,7 @@
         "approve-it-on-each-machine",
         "say-where-the-tool-is",
         "write-or-check-a-plugin",
+        "the-calls-of-contract-4",
         "what-can-stop-you"
       ],
       "attribution": [],
@@ -75,8 +76,8 @@
       "omitted": [],
       "path": "handbook/adding-a-plugin-and-a-tool.md",
       "rules": [],
-      "source_hash": "sha256:bed9568d5a697a71ada95bbe17784e7ec8c25f9186898671fcffb6f1cdc35362",
-      "written_hash": "sha256:bed9568d5a697a71ada95bbe17784e7ec8c25f9186898671fcffb6f1cdc35362"
+      "source_hash": "sha256:0f544015a32c1c63fcc67e6435ca50054113c2e5397a89c0d28a35e259298c31",
+      "written_hash": "sha256:0f544015a32c1c63fcc67e6435ca50054113c2e5397a89c0d28a35e259298c31"
     },
     {
       "anchors": [

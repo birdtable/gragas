@@ -34,28 +34,28 @@ func judgedRules(rules ...string) string {
 // judgedWorld is the book of rules and more with a plugin of lint-a that
 // serves targets and writes its entries one a line, and the entries it was last
 // given.
-func judgedWorld(t *testing.T, rules string, more map[string]string, targets ...plugin.Target) (*porttest.World, model.Root, *[]plugin.PresetEntry) {
+func judgedWorld(t *testing.T, rules string, more map[string]string, targets ...plugin.Target) (*porttest.World, model.Root, *[]plugin.BuildEntry) {
 	t.Helper()
 	return judgedWorldOf(t, "lint-a", rules, more, targets...)
 }
 
 // judgedWorldOf is judgedWorld with the plugin of lint-a under the name name.
-func judgedWorldOf(t *testing.T, name, rules string, more map[string]string, targets ...plugin.Target) (*porttest.World, model.Root, *[]plugin.PresetEntry) {
+func judgedWorldOf(t *testing.T, name, rules string, more map[string]string, targets ...plugin.Target) (*porttest.World, model.Root, *[]plugin.BuildEntry) {
 	t.Helper()
 	files := map[string]string{"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n"}
 	maps.Copy(files, more)
 	w, root := presetWorldNoPlugin(t, rules, files)
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends, p.Facts.Targets = "lint-a", true, targets
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
-	var got []plugin.PresetEntry
-	p.OnPreset = func(r plugin.PresetRequest) (plugin.PresetResponse, error) {
-		got = r.Entries
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
+	var got []plugin.BuildEntry
+	p.OnBuild = func(r plugin.BuildRequest) (plugin.BuildResponse, error) {
+		got = entriesOf(r)
 		text := ""
-		for _, e := range r.Entries {
+		for _, e := range entriesOf(r) {
 			text += strings.Join(e.Rules, ",") + " " + string(e.Target) + " " + e.Key + " " + string(*e.Severity) + "\n"
 		}
-		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: text}}}, nil
+		return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: text, Role: plugin.RoleBuilt}}}, nil
 	}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: name, Version: "1.0.0"}, p)
 	return w, root, &got
@@ -64,7 +64,7 @@ func judgedWorldOf(t *testing.T, name, rules string, more map[string]string, tar
 // judgedShipped writes the presets of the judged world, commits it all, and
 // checks it: the entries the plugin was given for the committed preset, and
 // what check answered.
-func judgedShipped(t *testing.T, rules string, more map[string]string, targets ...plugin.Target) ([]plugin.PresetEntry, model.RulebookCheck) {
+func judgedShipped(t *testing.T, rules string, more map[string]string, targets ...plugin.Target) ([]plugin.BuildEntry, model.RulebookCheck) {
 	t.Helper()
 	w, root, got := judgedWorld(t, rules, more, targets...)
 	applyPresets(t, w, root)
@@ -83,7 +83,7 @@ func judgedShipped(t *testing.T, rules string, more map[string]string, targets .
 }
 
 // judgedEntries are es as "<rules> <target> <severity>" lines, a trial's marked.
-func judgedEntries(es []plugin.PresetEntry) []string {
+func judgedEntries(es []plugin.BuildEntry) []string {
 	var out []string
 	for _, e := range es {
 		s := strings.Join(e.Rules, ",") + " " + string(e.Target) + " " + string(*e.Severity)

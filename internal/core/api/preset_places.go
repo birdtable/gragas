@@ -117,12 +117,12 @@ func unplaced(book model.Book, shipped map[string][]link.Entry, notes []string) 
 		if err := joinFills(book, tool, shipped[tool]); err != nil {
 			return nil, err
 		}
-		entries, waits, err := link.Released(shipped[tool], places, slices.Contains(book.Identity.HandWrittenPresets, tool), onTrial)
+		entries, said, err := link.Released(shipped[tool], places, slices.Contains(book.Identity.HandWrittenPresets, tool), onTrial)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", tool, err)
 		}
 		shipped[tool] = entries
-		for _, w := range waits {
+		for _, w := range said.Waits {
 			notes = append(notes, tool+": "+string(w.Rule)+" waits for "+strings.Join(w.Places, ", ")+" in a project, so the preset holds none of it")
 		}
 	}

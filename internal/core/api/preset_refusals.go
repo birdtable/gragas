@@ -10,10 +10,11 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// entryAt is the entry of asked that path, a pointer into a preset request,
-// points into, and false for one that points at none.
+// entryAt is the entry of asked that path, a pointer into a release's build
+// request, points into, and false for one that points at none. asked is the
+// entries of its one package, in order.
 func entryAt(asked []link.Entry, path string) (link.Entry, bool) {
-	rest, ok := strings.CutPrefix(path, "/entries/")
+	rest, ok := strings.CutPrefix(path, "/packages/0/entries/")
 	if !ok {
 		return link.Entry{}, false
 	}
@@ -52,7 +53,7 @@ func (e *listedRefusals) Error() string { return e.says }
 // Unwrap is the plugin's own error.
 func (e *listedRefusals) Unwrap() error { return e.err }
 
-// presetFailed is err, the preset call of tool over asked, as a run says it.
+// presetFailed is err, the build of tool over asked, as a run says it.
 func presetFailed(tool string, asked []link.Entry, err error) error {
 	failed := fmt.Errorf("%s could not write its preset: %w", tool, err)
 	ce, ok := errors.AsType[*plugin.CallError](err)

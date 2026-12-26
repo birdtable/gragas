@@ -16,6 +16,12 @@ type ProjectInit struct {
 	// NamesFile is the names list what init says of a withdrawn list is held
 	// to, "" for none.
 	NamesFile string
+	// Files names the project's files beside the pin, a package's manifest
+	// among them, and OpenHistory opens
+	// the repository's history: with them init finds the packages it builds
+	// for. With no manifest name the project is one package.
+	Files       ProjectNames
+	OpenHistory func() (port.History, error)
 	// Rulebook is the rulebook's short name.
 	Rulebook string
 	// Source is where the release is fetched from: a git host, a mirror or a
@@ -28,8 +34,6 @@ type ProjectInit struct {
 	// Places is what the project names, as a places file holds it, nil for
 	// none: a pin replaced then keeps its own.
 	Places map[string]any
-	// Files names the project's files, a package's manifest among them.
-	Files ProjectNames
 	// packages reads the scopes of the project's packages, once overPackages set it.
 	packages func(model.Book, []string) []project.Scope
 	// Publishers are the publishers of checks the command says yes to.
@@ -142,7 +146,8 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		var pl model.Plan
 		f = f.overPackages(ctx, p, root)
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
-		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings}, f, got, inputs)
+		units := initUnits(ctx, p, root, f, got.book)
+		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings}, f, got, inputs, units)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
 		}
@@ -159,6 +164,20 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	})
 	ch.unanswered = func() (string, wayOn) { return firstOpen(code, l.Applies, brings) }
 	return ch, nil
+}
+
+// initUnits reads the packages of the project at root as they stand under the
+// pin it is given, for the form f and the release's book.
+func initUnits(ctx context.Context, p port.Ports, root model.Root, f ProjectInit, book model.Book) func(model.Pin) ([]unit, error) {
+	return func(pin model.Pin) ([]unit, error) {
+		at := project.Loaded{Root: root, Pin: pin, PinPath: projectPinPath}
+		repo, err := p.Tree.FS(root)
+		if err != nil {
+			return nil, err
+		}
+		out, _, _, err := projectUnits(ctx, p, repo, at, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile, OpenHistory: f.OpenHistory}, project.ImplicationsOf(book.Vocabulary))
+		return out, err
+	}
 }
 
 func lockPath() string { return projectLockPath }

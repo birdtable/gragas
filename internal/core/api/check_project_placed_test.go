@@ -78,6 +78,9 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	w.SeedTool("standin", model.Found{Path: "/tools/standin", Version: "1.0.0"})
 	w.SeedStep("standin", plugin.Result{Kind: plugin.KindRun})
 	pl := install(w.World, l.Root)
+	if c.noMerge {
+		pl.Facts.Build.Own = nil
+	}
 	if c.folderPin {
 		got, err := checkIn(t, w, l, a)
 		return got, pl, err
@@ -165,6 +168,8 @@ func reads(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 	p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
 		return plugin.EntriesResponse{Entries: entriesIn(*in.Config[0].Data.Text)}, nil
 	}
+	p.Facts.Provides = append(p.Facts.Provides, plugin.OpCompare)
+	p.OnCompare = comparesOwn(presetKeys)
 	return p
 }
 
@@ -232,7 +237,7 @@ func placedSaid(p model.ProjectCheck) string {
 		}
 	}
 	for _, n := range p.NotChecked {
-		if strings.Contains(n.Msg, "presets/") || strings.Contains(n.Msg, "placed") || strings.Contains(n.Msg, "its config") {
+		if strings.Contains(n.Msg, "presets/") || strings.Contains(n.Msg, "placed") || strings.Contains(n.Msg, "its config") || strings.Contains(n.Msg, "own lines") || strings.Contains(n.Msg, "read the config") {
 			out = append(out, "not checked "+n.Tool+": "+n.Msg)
 		}
 	}
@@ -252,18 +257,17 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 	const again = " | type gragas preset to place it again"
 	const stale = "placed-file-out-of-date " + placedAt + ": the placed file " + placedAt + " is out of date: "
 	for name, c := range map[string]struct {
-		in    placedProject
-		want  []string // what the one line said holds, none for no line
-		calls int      // merges asked of the plugin
+		in   placedProject
+		want []string // what the one line said holds, none for no line
 	}{
 		"as placed, with no settings":        {},
-		"as placed, with settings":           {in: placedProject{own: "d on\n"}, calls: 1},
+		"as placed, with settings":           {in: placedProject{own: "d on\n"}},
 		"as placed, with other line ends":    {in: placedProject{have: strings.ReplaceAll(presetKeys, "\n", "\r\n"), held: presetKeys}},
-		"settings changed since":             {in: placedProject{own: "d on\n", have: presetKeys + "e on\n"}, calls: 1, want: []string{stale, "the merge writes another: ", "line 4", again}},
-		"settings written since":             {in: placedProject{own: "d on\n", have: presetKeys}, calls: 1, want: []string{stale, "the merge writes another: ", again}},
+		"settings changed since":             {in: placedProject{own: "d on\n", have: presetKeys + "e on\n"}, want: []string{stale, "the build writes another: ", "line 4", again}},
+		"settings written since":             {in: placedProject{own: "d on\n", have: presetKeys}, want: []string{stale, "the build writes another: ", again}},
 		"settings taken away since":          {in: placedProject{have: presetKeys + "d on\n"}, want: []string{stale, "release 1.0.0 writes another: ", again}},
 		"edited":                             {in: placedProject{have: "a off\n", held: presetKeys}, want: []string{differs, "move it away, then type gragas preset"}},
-		"edited, and the settings changed":   {in: placedProject{own: "d on\n", have: "a off\n", held: presetKeys}, calls: 1, want: []string{differs, "move it away, then type gragas preset"}},
+		"edited, and the settings changed":   {in: placedProject{own: "d on\n", have: "a off\n", held: presetKeys}, want: []string{differs, "move it away, then type gragas preset"}},
 		"edited, and the lock changed to it": {in: placedProject{have: "a off\n"}, want: []string{stale, "release 1.0.0 writes another: ", again}},
 		"gone":                               {in: placedProject{gone: true, held: presetKeys}, want: []string{differs, "is gone", again}},
 		"not in the lock, and the release's": {in: placedProject{bare: true}},
@@ -282,15 +286,15 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 			want: []string{"not checked : the files placed for standin were not held to the project's own settings: no plugin is installed for standin", "gragas upgrade"}},
 		"settings the plugin refuses": {in: placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 			p := reads(w, root)
-			p.OnMerge = func(plugin.MergeRequest) (plugin.MergeResponse, error) {
-				return plugin.MergeResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "a would be off\x1b[2J"}
+			p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+				return plugin.BuildResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "a would be off\x1b[2J"}
 			}
 			return p
-		}}, calls: 1, want: []string{"installed-file-differs " + ownAt, `a would be off\x1b[2J`}},
+		}}, want: []string{"installed-file-differs " + ownAt, `a would be off\x1b[2J`}},
 		"a file no plugin merges": {in: placedProject{files: map[string]string{unheldFile: "x\n"}},
-			want: []string{"not checked : gragas reads nothing of " + unheldFile, "merges project.json into standin.conf, and no other file"}},
+			want: []string{"not checked : gragas reads nothing of " + unheldFile, "reads project.json of the project's own, and no other file"}},
 		"settings of a tool whose plugin has no merge": {in: placedProject{noMerge: true, files: map[string]string{ownAt: "d on\n"}},
-			want: []string{"not checked : gragas reads nothing of " + ownAt, "the plugin release 1.0.0 ships for standin merges no file of a project's"}},
+			want: []string{"not checked : gragas reads nothing of " + ownAt, "the plugin release 1.0.0 ships for standin reads no file of the project's own here"}},
 		"settings of a tool the release places nothing for": {in: placedProject{files: map[string]string{".gragas/presets/other/project.json": "x\n"}},
 			want: []string{"not checked : gragas reads nothing of .gragas/presets/other/project.json", "release 1.0.0 places no file for other"}},
 		"a file beside the tools' folders": {in: placedProject{files: map[string]string{".gragas/presets/project.json": "x\n"}},
@@ -313,54 +317,117 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 					t.Errorf("check says\n%s\nwant %q in it", said, want)
 				}
 			}
-			if pl != nil && mergesOf(pl) != c.calls {
-				t.Errorf("the plugin was asked %v, want %d merges", pl.Calls(), c.calls)
+			want := 1
+			if c.in.folderPin || c.in.unshipped {
+				want = 0 // nothing is placed, so nothing is built
+			}
+			if pl != nil && buildsOf(pl) != want {
+				t.Errorf("the plugin was asked %v, want %d builds", pl.Calls(), want)
 			}
 		})
 	}
 }
 
-// mergesOf is how many merges p was asked for.
-func mergesOf(p *porttest.StandinPlugin) int {
+// buildsOf is how many builds p was asked for.
+func buildsOf(p *porttest.StandinPlugin) int {
 	n := 0
 	for _, op := range p.Calls() {
-		if op == plugin.OpMerge {
+		if op == plugin.OpBuild {
 			n++
 		}
 	}
 	return n
 }
 
-// TestCheckListsWhatTheProjectsOwnSettingsAdd: an entry the release does not
-// have, on or off, one it has off that is on, and one with other options are
-// listed as the project's own, with the options, and are no finding. An entry
-// the release has on that the merged file has off or lacks is a finding that
-// names the key, though the plugin let the merge through.
+// comparesOwn is the stand-in's compare: each line of the project's own file
+// against the release's lines, and what the built file lost that no own line
+// says.
+func comparesOwn(release string) func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+	return func(in plugin.CompareRequest) (plugin.CompareResponse, error) {
+		out := plugin.CompareResponse{Lines: []plugin.CompareLine{}, Missing: []plugin.Missing{}, Unread: []plugin.Unread{}}
+		was, is := map[string]plugin.Entry{}, map[string]plugin.Entry{}
+		for _, e := range entriesIn(release) {
+			was[e.Key] = e
+		}
+		for _, f := range in.Built {
+			for _, e := range entriesIn(*f.Data.Text) {
+				is[e.Key] = e
+			}
+		}
+		said := map[string]bool{}
+		for _, f := range in.Own {
+			n := 0
+			for text := range strings.Lines(*f.Data.Text) {
+				n++
+				for _, e := range entriesIn(text) {
+					line := plugin.CompareLine{File: f.Path, Line: n, EndLine: n, Rule: e.Key, Folders: []string{},
+						Verdict: plugin.VerdictCovered, Theirs: e.Options}
+					old, has := was[e.Key]
+					switch {
+					case !has:
+						line.Verdict = plugin.VerdictExtra
+					case old.On && !e.On:
+						loose := true
+						line.Verdict, line.Looser = plugin.VerdictWeaker, &loose
+					case old.On != e.On || canonOf(old.Options) != canonOf(e.Options):
+						loose := false
+						line.Verdict, line.Looser = plugin.VerdictStricter, &loose
+					}
+					said[e.Key] = true
+					out.Lines = append(out.Lines, line)
+				}
+			}
+		}
+		for _, k := range slices.Sorted(maps.Keys(was)) {
+			if was[k].On && !is[k].On && !said[k] {
+				out.Missing = append(out.Missing, plugin.Missing{Rule: k, Folders: []string{}})
+			}
+		}
+		return out, nil
+	}
+}
+
+// canonOf is v's canonical text, "" for none.
+func canonOf(v canon.Value) string {
+	if v == nil {
+		return ""
+	}
+	b, err := canon.Encode(v, canon.Canonical)
+	if err != nil {
+		panic(err)
+	}
+	return string(b)
+}
+
+// TestCheckListsWhatTheProjectsOwnSettingsAdd: a line for a rule the release
+// does not have, one it has off that is on, and one with a stricter value are
+// listed as the project's own, and are no finding. A line that turns a rule off
+// and a rule the built file lost are findings that name the rule, though the
+// plugin let the merge through.
 // Risk: a rule turned off by a file no one reads, or an exclusion no one sees.
 func TestCheckListsWhatTheProjectsOwnSettingsAdd(t *testing.T) {
 	t.Parallel()
 	drops := func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 		p := reads(w, root)
-		p.OnMerge = func(plugin.MergeRequest) (plugin.MergeResponse, error) {
-			return plugin.MergeResponse{Merged: true, Files: []plugin.MergedFile{{Path: "standin.conf", Text: "a on\nc off\n"}}}, nil
+		p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+			return builtConf("a on\nc off\n"), nil
 		}
 		return p
 	}
 	for name, c := range map[string]struct {
 		own, have string
 		install   func(w *porttest.World, root model.Root) *porttest.StandinPlugin
-		says      []string // each own entry's line after the file and the tool
-		lost      string   // the key a finding names, "" for none
+		says      []string // each own entry's words after the file, line and tool
+		found     string   // what the one finding's line holds, "" for none
 	}{
-		"one added":                  {own: "d on\n", says: []string{"d: added"}},
-		"one added with its options": {own: "d on {\"z\":1,\"a\":[2]}\n", says: []string{`d: added, options {"a":[2],"z":1}`}},
-		"an exclusion":               {own: "exclude:a off {\"paths\":[\"gen/\"]}\n", says: []string{`exclude:a: added, off, options {"paths":["gen/"]}`}},
-		"one the release has off":    {own: "c on\n", says: []string{"c: added"}},
-		"other options":              {own: "b on {\"max\":5}\n", says: []string{`b: differs from the release's, options {"max":5}`}},
+		"one added":                  {own: "d on\n", says: []string{"1: standin d: added"}},
+		"one added with its options": {own: "d on {\"z\":1,\"a\":[2]}\n", says: []string{`1: standin d: added, value {"a":[2],"z":1}`}},
+		"one the release has off":    {own: "c on\n", says: []string{"1: standin c: differs from the release's"}},
+		"other options":              {own: "b on {\"max\":2}\n", says: []string{`1: standin b: differs from the release's, value {"max":2}`}},
 		"the release's own again":    {own: "b on {\"max\":3}\na on\nc off\n"},
-		"a control character":        {own: "dESC[2J on\n", says: []string{`d\x1b[2J: added`}},
-		"one turned off":             {own: "a off\n", lost: "a"},
-		"one left out":               {own: "a on\n", have: "a on\nc off\n", install: drops, lost: "b"},
+		"a control character":        {own: "dESC[2J on\n", says: []string{`1: standin d\x1b[2J: added`}},
+		"one turned off":             {own: "a off\n", says: []string{"1: standin a: weaker than release 1.0.0's"}, found: ":1: standin a is weaker than release 1.0.0's"},
+		"one left out":               {own: "a on\n", have: "a on\nc off\n", install: drops, found: " leaves standin without what release 1.0.0 gives it for b"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -370,7 +437,7 @@ func TestCheckListsWhatTheProjectsOwnSettingsAdd(t *testing.T) {
 			}
 			var says []string
 			for _, e := range got.Own {
-				says = append(says, strings.TrimPrefix(e.Msg, ownAt+": standin "))
+				says = append(says, strings.TrimPrefix(e.Msg, ownAt+":"))
 				if e.File != ownAt || e.Tool != "standin" {
 					t.Errorf("the entry is %+v, want %s of standin", e, ownAt)
 				}
@@ -379,205 +446,76 @@ func TestCheckListsWhatTheProjectsOwnSettingsAdd(t *testing.T) {
 				t.Errorf("the project's own are %q, want %q", says, c.says)
 			}
 			said := placedSaid(got)
-			if c.lost == "" && said != "" {
+			if c.found == "" && said != "" {
 				t.Errorf("check says %s, want nothing of the placed files", said)
 			}
-			if want := "tool-config " + ownAt + ": " + ownAt + " turns off " + c.lost + " of standin"; c.lost != "" && (!strings.HasPrefix(said, want) || strings.Contains(said, "\n")) {
-				t.Errorf("check says %q, want one line that starts %q", said, want)
+			if c.found != "" && (!strings.HasPrefix(said, "tool-config "+ownAt) || !strings.Contains(said, c.found) || strings.Contains(said, "\n")) {
+				t.Errorf("check says %q, want one finding with %q", said, c.found)
 			}
 		})
 	}
 }
 
-// TestCheckSaysWhenThePlacedEntriesAreNotRead: a plugin that cannot read the
-// entries, or reads none, is a row and no finding, and the bytes are held all
-// the same; a run this machine can neither hold nor read halts the check.
+// TestCheckSaysWhenTheOwnLinesAreNotCompared: a plugin that fails to compare is
+// a row and no finding, a file it did not read is a finding, and a run this
+// machine can neither hold nor read halts the check.
 // Risk: a check that takes no answer for a file with nothing lost.
-func TestCheckSaysWhenThePlacedEntriesAreNotRead(t *testing.T) {
+func TestCheckSaysWhenTheOwnLinesAreNotCompared(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		answer plugin.EntriesResponse
+		answer plugin.CompareResponse
 		err    error
 		want   string
 		halts  bool
 	}{
-		"an error":         {err: errors.New("the config is not read"), want: "the config is not read"},
-		"no entry":         {want: "the plugin of standin reads none in the release's"},
-		"a run not held":   {err: port.ErrNotHeld, halts: true},
-		"read (a control)": {answer: plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "a", On: true}}}},
+		"an error":              {err: errors.New("the config is not read"), want: "the config is not read"},
+		"a file unread":         {answer: plugin.CompareResponse{Unread: []plugin.Unread{{File: ownAt, Why: "no such form"}}}, want: "is not judged: the plugin of standin did not read it: no such form"},
+		"a run not held":        {err: port.ErrNotHeld, halts: true},
+		"an answer (a control)": {},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			got, _, err := placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 				p := reads(w, root)
-				p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) { return c.answer, c.err }
+				p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) { return c.answer, c.err }
 				return p
 			}}.check(t)
 			if errors.Is(err, port.ErrNotHeld) != c.halts || err != nil && !c.halts {
 				t.Fatalf("the check ends %v, want a halt: %v", err, c.halts)
 			}
 			if said := placedSaid(got); !c.halts && (!strings.Contains(said, c.want) || (said == "") != (c.want == "") || strings.Contains(said, "\n")) {
-				t.Errorf("check says %q, want one row with %q", said, c.want)
+				t.Errorf("check says %q, want one line with %q", said, c.want)
 			}
 		})
 	}
 }
 
-// TestCheckNamesALostRuleWhateverElseIsNotRead: a merged file the plugin reads
-// no entry in has lost every rule the release's has on, and a rule lost at one
-// target the plugin serves is a finding though the entries at the other are not
-// read, before it or after it, and though that read halts the check. What was
-// not read keeps its row. Risk: a plugin that hides a rule turned off by
-// answering nothing, or by failing at another target.
-func TestCheckNamesALostRuleWhateverElseIsNotRead(t *testing.T) {
-	t.Parallel()
-	unread := errors.New("the config is not read")
-	failsAt := func(target plugin.Target, err error) func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-		return func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-			if in.Target == target {
-				return plugin.EntriesResponse{}, err
-			}
-			return plugin.EntriesResponse{Entries: entriesIn(*in.Config[0].Data.Text)}, nil
-		}
-	}
-	for name, c := range map[string]struct {
-		own     string
-		entries func(plugin.EntriesRequest) (plugin.EntriesResponse, error)
-		lost    []string
-		row     string // what the one row says, "" for none
-		halts   bool
-	}{
-		"the merged file reads as none": {own: "d on\n", lost: []string{"a", "b"}, entries: func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-			if text := *in.Config[0].Data.Text; text == presetKeys {
-				return plugin.EntriesResponse{Entries: entriesIn(text)}, nil
-			}
-			return plugin.EntriesResponse{}, nil
-		}},
-		"the second target not read":        {own: "a off\n", entries: failsAt(plugin.TargetConfig, unread), lost: []string{"a"}, row: unread.Error()},
-		"the first target not read":         {own: "a off\n", entries: failsAt(plugin.TargetSource, unread), lost: []string{"a"}, row: unread.Error()},
-		"the second target halts the check": {own: "a off\n", entries: failsAt(plugin.TargetConfig, port.ErrNotHeld), lost: []string{"a"}, row: "were not held", halts: true},
-		"both read (a control)":             {own: "a off\n", entries: failsAt("", nil), lost: []string{"a"}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			got, _, err := placedProject{own: c.own, twoOf: true, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
-				p := reads(w, root)
-				p.Facts.Targets = []plugin.Target{plugin.TargetSource, plugin.TargetConfig}
-				p.OnEntries = c.entries
-				return p
-			}}.check(t)
-			if errors.Is(err, port.ErrNotHeld) != c.halts || err != nil && !c.halts {
-				t.Fatalf("the check ends %v, want a halt: %v", err, c.halts)
-			}
-			var lost, rows []string
-			for line := range strings.Lines(placedSaid(got)) {
-				if says, ok := strings.CutPrefix(line, "tool-config "+ownAt+": "+ownAt+" turns off "); ok {
-					lost = append(lost, strings.Fields(says)[0])
-				} else {
-					rows = append(rows, line)
-				}
-			}
-			if !slices.Equal(lost, c.lost) {
-				t.Errorf("the rules named lost are %q, want %q; check says\n%s", lost, c.lost, placedSaid(got))
-			}
-			if (len(rows) == 1) != (c.row != "") || len(rows) > 1 || !strings.Contains(strings.Join(rows, ""), c.row) {
-				t.Errorf("the rows are %q, want one with %q", rows, c.row)
-			}
-		})
-	}
-}
-
-// TestAnOffTheReleaseHasItselfLosesNothing: a key the release's own file has on
-// and, for a part of the project, off is still on when the merged file has the
-// same two, and is lost when the merged file has an off of its own beside them,
-// also one that reads the same as the release's: an entry does not say which
-// files it holds for where the plugin gives no options, so equal ones are
-// counted. Risk: a finding no project can mend, or one more exclusion taken for
-// the release's.
-func TestAnOffTheReleaseHasItselfLosesNothing(t *testing.T) {
-	t.Parallel()
-	off := func(folder string) plugin.Entry {
-		return plugin.Entry{Key: "a", Options: canon.Object{"paths": canon.Array{canon.String(folder)}}}
-	}
-	release := []plugin.Entry{{Key: "a", On: true}, off("gen/"), {Key: "c"}}
-	for name, c := range map[string]struct {
-		merged []plugin.Entry
-		lost   string
-		own    []string // what is listed as the project's own
-	}{
-		"the release's two":                             {merged: release},
-		"an off of its own more":                        {merged: append(slices.Clone(release), off("src/")), lost: " turns off a of standin"},
-		"the same off twice":                            {merged: append(slices.Clone(release), off("gen/")), lost: " turns off a of standin"},
-		"one more of an off the release has nowhere on": {merged: append(slices.Clone(release), plugin.Entry{Key: "c"}), own: []string{ownAt + ": standin c: added, off"}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			got, _, err := placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
-				p := reads(w, root)
-				p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-					if *in.Config[0].Data.Text == presetKeys {
-						return plugin.EntriesResponse{Entries: release}, nil
-					}
-					return plugin.EntriesResponse{Entries: c.merged}, nil
-				}
-				return p
-			}}.check(t)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if said := placedSaid(got); (said == "") != (c.lost == "") || !strings.Contains(said, c.lost) {
-				t.Errorf("check says %q, want %q", said, c.lost)
-			}
-			var own []string
-			for _, e := range got.Own {
-				own = append(own, e.Msg)
-			}
-			if !slices.Equal(own, c.own) {
-				t.Errorf("the project's own are %q, want %q", own, c.own)
-			}
-		})
-	}
-}
-
-// TestCheckSaysWhatTheProjectMadeWeaker: an entry the release has on that the
-// project's own settings leave on with a lower severity, or with a value the
-// plugin ranks weaker than the release's, is listed as weaker and ends nothing.
-// A value the plugin cannot rank, or ranks tighter, is listed as differing.
+// TestCheckSaysWhatTheProjectMadeWeaker: a weaker line is a finding. A line the
+// plugin says is the stricter is listed and ends nothing. Where the plugin can't
+// tell which value is looser, the line is a finding too.
 // Risk: a rule loosened by a number no one compares.
 func TestCheckSaysWhatTheProjectMadeWeaker(t *testing.T) {
 	t.Parallel()
-	entry := func(severity plugin.Severity, value string) plugin.Entry {
-		v, err := canon.Decode([]byte(value))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return plugin.Entry{Key: "a", On: true, Severity: &severity, Value: v}
-	}
-	const release = `{"max":3}`
+	yes, no := true, false
 	for name, c := range map[string]struct {
-		was, is plugin.Entry
-		word    plugin.Word
+		verdict plugin.Verdict
+		looser  *bool
 		want    model.OwnWord
+		found   string
 	}{
-		"a lower severity":       {entry(plugin.SeverityError, release), entry(plugin.SeverityInfo, release), plugin.WordSame, model.OwnWeaker},
-		"a higher severity":      {entry(plugin.SeverityInfo, release), entry(plugin.SeverityError, release), plugin.WordWeaker, model.OwnDiffers},
-		"a value ranked weaker":  {entry(plugin.SeverityError, release), entry(plugin.SeverityError, `{"max":5}`), plugin.WordWeaker, model.OwnWeaker},
-		"a value ranked tighter": {entry(plugin.SeverityError, release), entry(plugin.SeverityError, `{"max":2}`), plugin.WordTighter, model.OwnDiffers},
-		"a value not ranked":     {entry(plugin.SeverityError, release), entry(plugin.SeverityError, `{"max":5}`), plugin.WordUnknown, model.OwnDiffers},
+		"weaker":                 {plugin.VerdictWeaker, &yes, model.OwnWeaker, " is weaker than release 1.0.0's"},
+		"stricter":               {plugin.VerdictStricter, &no, model.OwnDiffers, ""},
+		"not ranked":             {plugin.VerdictStricter, nil, model.OwnDiffers, " is not judged: the plugin can't tell"},
+		"twice, the same either": {plugin.VerdictTwice, &no, "twice", ""},
+		"twice, not ranked":      {plugin.VerdictTwice, nil, "twice", " is not judged: the plugin can't tell"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			got, _, err := placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 				p := reads(w, root)
-				p.Facts.Provides = append(p.Facts.Provides, plugin.OpRank)
-				p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-					if strings.Contains(*in.Config[0].Data.Text, "d on") {
-						return plugin.EntriesResponse{Entries: []plugin.Entry{c.is}}, nil
-					}
-					return plugin.EntriesResponse{Entries: []plugin.Entry{c.was}}, nil
-				}
-				p.OnRank = func(plugin.RankRequest) (plugin.RankResponse, error) {
-					return plugin.RankResponse{Words: []plugin.Word{c.word}}, nil
+				p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+					return plugin.CompareResponse{Lines: []plugin.CompareLine{{File: ownAt, Line: 1, EndLine: 1, Rule: "a",
+						Folders: []string{}, Verdict: c.verdict, Looser: c.looser}}}, nil
 				}
 				return p
 			}}.check(t)
@@ -587,11 +525,8 @@ func TestCheckSaysWhatTheProjectMadeWeaker(t *testing.T) {
 			if len(got.Own) != 1 || got.Own[0].Word != c.want {
 				t.Fatalf("the project's own are %+v, want one %q", got.Own, c.want)
 			}
-			if weaker := strings.Contains(got.Own[0].Msg, ": standin a: weaker than release "); weaker != (c.want == model.OwnWeaker) {
-				t.Errorf("check says %q", got.Own[0].Msg)
-			}
-			if said := placedSaid(got); said != "" {
-				t.Errorf("check says %s, want nothing of the placed files", said)
+			if said := placedSaid(got); (said == "") != (c.found == "") || !strings.Contains(said, c.found) || strings.Contains(said, "\n") {
+				t.Errorf("check says %q, want %q", said, c.found)
 			}
 		})
 	}
@@ -666,5 +601,45 @@ func TestACheckThatCannotKeepItsRecordSaysSo(t *testing.T) {
 	}
 	if len(said) != 2 || len(got.Findings) != len(kept.Findings) || got.NotJudged() != kept.NotJudged() {
 		t.Errorf("rows %v, findings %d want %d, not judged %d want %d: %v", said, len(got.Findings), len(kept.Findings), got.NotJudged(), kept.NotJudged(), got.NotChecked)
+	}
+}
+
+// TestAnOwnFileIsComparedThoughNoByteChanges: an own file is compared once,
+// also where the placed bytes are the release's, and with no own file the
+// plugin is not asked. Planted failure: compare is skipped for equal bytes,
+// and what the plugin could not read is never said.
+func TestAnOwnFileIsComparedThoughNoByteChanges(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, own string
+		calls     int
+	}{{"an own file the built file doesn't show", "d on\n", 1}, {"no own file", "", 0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			calls := 0
+			got, _, err := placedProject{own: tc.own, have: presetKeys, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				p := reads(w, root)
+				p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+					return builtConf(presetKeys), nil
+				}
+				p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+					calls++
+					return plugin.CompareResponse{Unread: []plugin.Unread{{File: ownAt, Why: "a line it can't read"}}}, nil
+				}
+				return p
+			}}.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			unread := 0
+			for _, f := range got.Findings {
+				if f.File == ownAt {
+					unread++
+				}
+			}
+			if calls != tc.calls || unread != tc.calls {
+				t.Errorf("%d calls and %d findings, want %d: %q", calls, unread, tc.calls, placedSaid(got))
+			}
+		})
 	}
 }

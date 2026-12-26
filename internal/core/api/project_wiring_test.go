@@ -17,7 +17,6 @@ import (
 func wiringPlugin(tool string, w *plugin.Wiring) *porttest.StandinPlugin {
 	p := porttest.NewStandinPlugin()
 	p.Facts.Name, p.Facts.Tool = tool, tool
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "presets/" + tool + ".json", Mark: true}
 	p.Facts.Wiring = w
 	return p
 }
@@ -35,7 +34,6 @@ func wiringWorld(t *testing.T) (*porttest.World, model.Root) {
 	root := w.Seed("proj", map[string]string{".gragas/.gitignore": "cache/\nruns/\n"})
 	st := w.PluginsOf()
 	st.Install(string(root), model.PluginRef{Name: "eslint", Version: "1.0.0"}, wiringPlugin("eslint", &plugin.Wiring{
-		Import:  &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormList, Target: "{build}/eslint.json"},
 		Install: []string{"npm", "install", "--save-dev", "eslint"},
 	}))
 	st.Install(string(root), model.PluginRef{Name: "bare", Version: "1.0.0"}, wiringPlugin("bare", nil))
@@ -57,7 +55,6 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []model.WiringLine{
-		{Kind: model.WiringImport, Tool: "eslint", Text: "<the release's package>/eslint.json", Where: "the config of eslint at /extends, as a list"},
 		{Kind: model.WiringInstall, Tool: "eslint", Text: "line<npm install --save-dev eslint>", Where: "a shell, run once, to get eslint"},
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<git -c core.quotePath=false diff --cached --name-only --relative --diff-filter=ACMR> | line<gragas query rules-for-files --files-from - --hook>", Where: rulesSays, Optional: true},
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<gragas check>", Where: "the pre-commit hook"},
@@ -153,11 +150,11 @@ func TestAShellThatGivesNoLineForTheInstallStepGetsItInWords(t *testing.T) {
 	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 		Root: root, Tools: []string{"eslint"}, Ignore: ".gragas/state.json", Line: onlyGragas,
 	}))
-	if err != nil || len(unscripted(t, got.Lines)) != 8 {
+	if err != nil || len(unscripted(t, got.Lines)) != 7 {
 		t.Fatalf("got %+v, err %v; want the whole wiring", got, err)
 	}
 	want := `run the program "npm" "install" "--save-dev" "eslint" (the program, then its words), by hand`
-	if l := got.Lines[1]; l.Kind != model.WiringInstall || l.Text != want {
+	if l := got.Lines[0]; l.Kind != model.WiringInstall || l.Text != want {
 		t.Errorf("install line = %+v; want its words %s", l, want)
 	}
 	if l := unscripted(t, got.Lines)[3]; l.Text != "line<gragas check>" {
@@ -306,13 +303,13 @@ func TestAnInstallStepWithAnAddressIsSaidWithoutIt(t *testing.T) {
 		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
 			Root: root, Tools: []string{"tool-a", "eslint"}, Ignore: ".gragas/state.json", Line: refusing,
 		}))
-		if err != nil || len(unscripted(t, got.Lines)) != 10 {
-			t.Fatalf("%s: %+v, %v, want the ten lines of two tools", address, got.Lines, err)
+		if err != nil || len(unscripted(t, got.Lines)) != 9 {
+			t.Fatalf("%s: %+v, %v, want the nine lines of two tools", address, got.Lines, err)
 		}
-		if l := got.Lines[2]; l.Kind != model.WiringInstall || !strings.HasPrefix(l.Text, "install tool-a by hand") || !strings.HasSuffix(l.Text, "so it is not shown") || strings.Contains(l.Text, "host.example") {
+		if l := got.Lines[1]; l.Kind != model.WiringInstall || !strings.HasPrefix(l.Text, "install tool-a by hand") || !strings.HasSuffix(l.Text, "so it is not shown") || strings.Contains(l.Text, "host.example") {
 			t.Errorf("%s: %+v, want the step in words without the address", address, l)
 		}
-		if l := got.Lines[1]; l.Text != "line<npm install --save-dev eslint>" {
+		if l := got.Lines[0]; l.Text != "line<npm install --save-dev eslint>" {
 			t.Errorf("%s: %+v, want the other tool's own line", address, l)
 		}
 	}
@@ -342,7 +339,6 @@ func TestAPluginsSettingRunLineAndBuildAreFilled(t *testing.T) {
 	root := w.Seed("proj", map[string]string{})
 	run := "$(go tool {tool}) run"
 	p := wiringPlugin("vet", &plugin.Wiring{
-		Import:        &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormString, Target: "{build}/base.json"},
 		Install:       []string{"go", "get", "{source}@v{version}"},
 		RunLine:       &run,
 		InstallRaises: []plugin.InstallRaise{plugin.InstallRaiseGo},
@@ -359,7 +355,6 @@ func TestAPluginsSettingRunLineAndBuildAreFilled(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[model.WiringKind]string{
-		model.WiringImport:  "@acme/rules/base.json",
 		model.WiringSetting: "line<--config .gragas/presets/vet/vet.conf>",
 		model.WiringInstall: "line<go get example.test/acme/book@v0.9.0>",
 		model.WiringRun:     "$(go tool vet) run",
@@ -396,118 +391,5 @@ func TestTheReleaseFillsTheInstallAndExtendsLines(t *testing.T) {
 	name, err := ask.Package(plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"})
 	if err != nil || name != "@acme/rules" {
 		t.Errorf("Package = %q, %v, want @acme/rules", name, err)
-	}
-}
-
-// TestThePrintedExtendsLineResolvesAfterTheFixtureInstall: the release is put
-// where its install puts it, and the printed line names a file there.
-// Risk: a line a person pastes that their tool cannot resolve.
-func TestThePrintedExtendsLineResolvesAfterTheFixtureInstall(t *testing.T) {
-	t.Parallel()
-	tag, _ := parentRelease(followed(t))
-	tag["package.json"] = `{"name": "@acme/rules", "version": "0.9.0"}`
-	tag["presets/lint.json"] = "{}\n"
-	w, root, f := projectInitWorldOf(t, tag, "")
-	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
-	p := wiringPlugin("lint", &plugin.Wiring{
-		Import: &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormString, Target: "{build}/presets/lint.json"},
-	})
-	p.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
-	w.PluginsOf().Install(string(root), model.PluginRef{Name: "lint", Version: "1.0.0"}, p)
-	ask := f.Releasing(t.Context(), w.Ports(), root,
-		coreapi.ProjectWiringAsk{Root: root, Tools: []string{"lint"}, Ignore: ".gragas/state.json", Line: markedLine})
-	// the release of this fixture ships no plugin: the one installed stands for it
-	ask.Released = nil
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, ask))
-	if err != nil {
-		t.Fatal(err)
-	}
-	installed := map[string]string{}
-	for file, data := range tag {
-		installed["node_modules/@acme/rules/"+file] = data
-	}
-	after := w.Seed("installed", installed)
-	for _, l := range got.Lines {
-		if l.Kind != model.WiringImport {
-			continue
-		}
-		if _, err := w.Ports().Tree.Read(after, "node_modules/"+l.Text); err != nil {
-			t.Errorf("the printed line %q resolves to no file: %v", l.Text, err)
-		}
-		return
-	}
-	t.Error("no extends line was printed")
-}
-
-// TestAFurtherPresetFilesImportLineIsFilled: each preset file that names an
-// import gets its extends line, filled as the first's is.
-// Risk: a line that names the file and not what the config extends.
-func TestAFurtherPresetFilesImportLineIsFilled(t *testing.T) {
-	t.Parallel()
-	w := porttest.NewWorld(t)
-	root := w.Seed("proj", map[string]string{})
-	p := wiringPlugin("vet", &plugin.Wiring{Import: &plugin.WiringImport{At: "/extends", Form: plugin.WiringFormString, Target: "{build}/base.json"}})
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "base.json", More: []plugin.PresetExtra{
-		{Path: "library.json", Import: &plugin.PresetImport{At: "/library", Form: plugin.WiringFormList, Target: "{build}/library.json"}},
-		{Path: "unnamed.json"},
-	}}
-	w.PluginsOf().Install(string(root), model.PluginRef{Name: "vet", Version: "1.0.0"}, p)
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{Root: root, Tools: []string{"vet"}, Line: markedLine}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var lines []string
-	for _, l := range got.Lines {
-		if l.Kind == model.WiringImport {
-			lines = append(lines, l.Text)
-		}
-	}
-	if want := []string{"<the release's package>/base.json", "<the release's package>/library.json"}; !slices.Equal(lines, want) {
-		t.Errorf("import lines = %q, want %q", lines, want)
-	}
-}
-
-// TestAModuleImportIsTwoLines: an import in the form module prints the import
-// at the top of the config and the name in the exported list, the second
-// import under a name of its own.
-// Risk: a config that is a program is told to set a key it has not, and the
-// preset is never read.
-func TestAModuleImportIsTwoLines(t *testing.T) {
-	t.Parallel()
-	w := porttest.NewWorld(t)
-	root := w.Seed("proj", map[string]string{})
-	p := wiringPlugin("lint", &plugin.Wiring{
-		Import: &plugin.WiringImport{Form: plugin.WiringFormModule, Target: "{build}/presets/base.js"},
-	})
-	p.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
-	p.Facts.Preset.More = []plugin.PresetExtra{{Path: "presets/app.json", Import: &plugin.PresetImport{Form: plugin.WiringFormModule, Target: "{build}/presets/app.js"}}}
-	w.PluginsOf().Install(string(root), model.PluginRef{Name: "lint", Version: "1.0.0"}, p)
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
-		Root: root, Tools: []string{"lint"}, Ignore: ".gragas/state.json", Line: markedLine,
-		Package: func(plugin.LocateNpm) (string, error) { return "@acme/rules", nil },
-	}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// what each line says and how it goes into the config; the sentence that
-	// says where is the places tests' to hold
-	type line struct {
-		text string
-		how  model.WiringHow
-	}
-	want := []line{
-		{`import gragas from "@acme/rules/presets/base.js";`, model.WiringAsImport},
-		{"...gragas,", model.WiringAsExported},
-		{`import gragas2 from "@acme/rules/presets/app.js";`, model.WiringAsImport},
-		{"...gragas2,", model.WiringAsExported},
-	}
-	var imports []line
-	for _, l := range got.Lines {
-		if l.Kind == model.WiringImport && l.Tool == "lint" {
-			imports = append(imports, line{l.Text, l.Place.How})
-		}
-	}
-	if !slices.Equal(imports, want) {
-		t.Errorf("import lines = %+v, want %+v", imports, want)
 	}
 }

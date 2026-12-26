@@ -37,9 +37,9 @@ func linkedWorld(t *testing.T, installed map[string]string, tested bool) proveWo
 	b := porttest.NewStandinPlugin()
 	b.Facts, b.OnPlan = pw.standin.Facts, pw.standin.OnPlan
 	b.Facts.Tool, b.Facts.ResolveFrom, b.Facts.Wiring = "lint-b", nil, nil
-	b.Facts.Preset = &plugin.ManifestPreset{Path: "standin-b.conf", Mark: true}
-	preset := b.OnPreset
-	b.OnPreset = func(in plugin.PresetRequest) (plugin.PresetResponse, error) {
+	b.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin-b.conf"}, Mark: true}
+	preset := b.OnBuild
+	b.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 		out, err := preset(in)
 		for i := range out.Files {
 			out.Files[i].Path = "standin-b.conf"

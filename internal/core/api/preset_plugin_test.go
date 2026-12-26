@@ -23,7 +23,7 @@ func presetPluginWorld(t *testing.T, extends bool) (*porttest.World, model.Root,
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"
 	p.Facts.Extends = extends
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	return w, root, p
 }
@@ -69,8 +69,8 @@ func TestAPresetAnswerOfAnotherPathWritesNothing(t *testing.T) {
 		t.Run(path, func(t *testing.T) {
 			t.Parallel()
 			w, root, p := presetPluginWorld(t, true)
-			p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-				return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: path, Text: "x\n"}}}, nil
+			p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+				return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: path, Text: "x\n", Role: plugin.RoleBuilt}}}, nil
 			}
 			_, _, err := coreapi.Preset(context.Background(), w.Ports(), changeAsk(root, "gragas preset"))
 			var ae *plugin.AnswerError
@@ -95,8 +95,8 @@ func TestAPresetAnswerOfAnotherPathWritesNothing(t *testing.T) {
 func TestAFailedPresetEndsTheRunWithNoFallBack(t *testing.T) {
 	t.Parallel()
 	w, root, p := presetPluginWorld(t, true)
-	p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-		return plugin.PresetResponse{}, errors.New("the plugin broke")
+	p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+		return plugin.BuildResponse{}, errors.New("the plugin broke")
 	}
 	_, _, err := coreapi.Preset(context.Background(), w.Ports(), changeAsk(root, "gragas preset"))
 	if err == nil || !strings.Contains(err.Error(), "lint-a could not write its preset") {
@@ -129,7 +129,7 @@ func TestAPluginOfAnotherToolDoesNotServeTheTool(t *testing.T) {
 	w, root := presetBook(t, presetRulesActive(), nil)
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "other"
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf"}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}}
 	// the same ref as the world's own, so this plugin replaces it
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	ctx := context.Background()
@@ -157,23 +157,32 @@ func twoRulesOneKey(sev string) string {
 
 // presetCaptured is the request the stand-in's Preset was asked, by the plugin
 // served for lint-a in a world of rules.
-func presetCaptured(t *testing.T, rules string, tune func(*porttest.StandinPlugin)) (plugin.PresetRequest, error) {
+func presetCaptured(t *testing.T, rules string, tune func(*porttest.StandinPlugin)) (plugin.BuildRequest, error) {
 	t.Helper()
 	w, root := presetBook(t, rules, map[string]string{"presets/lint-a/in.txt": "an input\n"})
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true, Inputs: []string{"in.txt"}}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true, Inputs: []string{"in.txt"}}
 	if tune != nil {
 		tune(p)
 	}
-	var got plugin.PresetRequest
-	p.OnPreset = func(r plugin.PresetRequest) (plugin.PresetResponse, error) {
+	var got plugin.BuildRequest
+	p.OnBuild = func(r plugin.BuildRequest) (plugin.BuildResponse, error) {
 		got = r
-		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "x\n"}}}, nil
+		return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: "x\n", Role: plugin.RoleBuilt}}}, nil
 	}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	_, _, err := coreapi.Preset(context.Background(), w.Ports(), changeAsk(root, "gragas preset"))
 	return got, err
+}
+
+// entriesOf is the entries of a release's build, which holds them in one
+// package.
+func entriesOf(r plugin.BuildRequest) []plugin.BuildEntry {
+	if len(r.Packages) == 0 {
+		return nil
+	}
+	return r.Packages[0].Entries
 }
 
 // TestOneKeyBoundByTwoRulesIsOneEntryWithBothRules: two rules that state one key alike are one entry, whose Rules
@@ -185,8 +194,8 @@ func TestOneKeyBoundByTwoRulesIsOneEntryWithBothRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Entries) != 1 || got.Entries[0].Key != "wrap-errors" || !slices.Equal(got.Entries[0].Rules, []string{"go.errors.1", "go.errors.2"}) {
-		t.Errorf("entries = %+v, want wrap-errors once with both rules", got.Entries)
+	if len(entriesOf(got)) != 1 || entriesOf(got)[0].Key != "wrap-errors" || !slices.Equal(entriesOf(got)[0].Rules, []string{"go.errors.1", "go.errors.2"}) {
+		t.Errorf("entries = %+v, want wrap-errors once with both rules", entriesOf(got))
 	}
 }
 
@@ -200,8 +209,8 @@ func TestOneKeyTwoActiveRulesStateTwoWaysIsNotGivenToThePlugin(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Entries) != 0 {
-		t.Errorf("entries = %+v, want none: neither rule's statement ships", got.Entries)
+	if len(entriesOf(got)) != 0 {
+		t.Errorf("entries = %+v, want none: neither rule's statement ships", entriesOf(got))
 	}
 }
 
@@ -227,10 +236,10 @@ func TestThePresetRequestHoldsTheToolVersionTheMarkAndTheInputs(t *testing.T) {
 	if len(got.Inputs) != 1 || got.Inputs[0].Path != "in.txt" || got.Inputs[0].Data.Text == nil || *got.Inputs[0].Data.Text != "an input\n" {
 		t.Errorf("Inputs = %+v, want in.txt as the folder holds it", got.Inputs)
 	}
-	if _, err := presetCaptured(t, rules, func(p *porttest.StandinPlugin) { p.Facts.ToolVersions = "<2.0.0" }); err == nil || !strings.Contains(err.Error(), "no lower bound") {
+	if _, err := presetCaptured(t, rules, func(p *porttest.StandinPlugin) { p.Facts.ToolVersions = "<2.0.0" }); err == nil || !strings.Contains(err.Error(), "names no lowest version") {
 		t.Errorf("a range with no lower bound gave %v, want it refused", err)
 	}
-	if _, err := presetCaptured(t, rules, func(p *porttest.StandinPlugin) { p.Facts.Preset.Inputs = []string{"gone.txt"} }); !errors.Is(err, coreapi.ErrSettingsInputMissing) {
+	if _, err := presetCaptured(t, rules, func(p *porttest.StandinPlugin) { p.Facts.Build.Inputs = []string{"gone.txt"} }); !errors.Is(err, coreapi.ErrSettingsInputMissing) {
 		t.Errorf("a missing input gave %v, want ErrSettingsInputMissing", err)
 	}
 }
@@ -251,7 +260,7 @@ func TestACopyOnceFileIsTheProjectsAndAnExtendingOneIsWrittenAgain(t *testing.T)
 			p := porttest.NewStandinPlugin()
 			p.Facts.Tool = "lint-a"
 			p.Facts.Extends = extends
-			p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+			p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
 			w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 			ctx := context.Background()
 			c, _, err := coreapi.Preset(ctx, w.Ports(), changeAsk(root, "gragas preset"))
@@ -284,7 +293,7 @@ func otherToolWorld(t *testing.T, rules string) (*porttest.World, model.Root) {
 	w, root := presetBook(t, rules, nil)
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "other"
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf"}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}}
 	// the same ref as the world's own, so this plugin replaces it
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	return w, root
@@ -296,7 +305,7 @@ func otherToolWorld(t *testing.T, rules string) (*porttest.World, model.Root) {
 func TestAPluginWithNoPresetIsNotOneThatWritesAPreset(t *testing.T) {
 	t.Parallel()
 	w, root, p := presetPluginWorld(t, false)
-	p.Facts.Preset = nil
+	p.Facts.Build = nil
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	_, err := coreapi.PresetCheck(context.Background(), w.Ports(), root)
 	if !errors.Is(err, coreapi.ErrNoPlugin) || !strings.Contains(err.Error(), "no plugin is installed that writes a preset for lint-a") || !strings.Contains(err.Error(), "gragas plugin add <folder>") {
@@ -311,7 +320,7 @@ func TestExplainNamesTheFileOfThePluginsManifestAndNoneForAnUnservedTool(t *test
 	t.Parallel()
 	ctx := context.Background()
 	w, root, p := presetPluginWorld(t, false)
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "named-in-manifest.conf", Mark: true}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"named-in-manifest.conf"}, Mark: true}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	e, err := coreapi.ExplainRule(ctx, w.Ports(), root, "go.errors.1", coreapi.ExplainAsk{})
 	if err != nil || len(e.Rules) != 1 || len(e.Rules[0].Bindings) != 1 {
@@ -341,23 +350,23 @@ func TestAProposedRuleOfAnUnservedToolDoesNotRefuseThePreset(t *testing.T) {
 	w, root := presetBook(t, rules, nil)
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	if _, err := coreapi.PresetCheck(context.Background(), w.Ports(), root); err != nil {
 		t.Errorf("check: %v, want no refusal for the proposed rule's lint-b", err)
 	}
 }
 
-// TestAPresetShowsWhatThePluginNotes: a note of a plugin's answer is in the
-// plan under the tool's name, with a byte a terminal would act on shown.
+// TestAPresetShowsWhatThePluginNotes: what a build says it does not do is in
+// the plan under the tool's name, with a byte a terminal would act on shown.
 // Risk: a plugin says it left a setting out and nobody reads it.
 func TestAPresetShowsWhatThePluginNotes(t *testing.T) {
 	t.Parallel()
 	w, root, p := presetPluginWorld(t, false)
-	write := p.OnPreset
-	p.OnPreset = func(in plugin.PresetRequest) (plugin.PresetResponse, error) {
+	write := p.OnBuild
+	p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 		out, err := write(in)
-		out.Notes = append(out.Notes, "left a block out\x1b")
+		out.NotDone = append(out.NotDone, plugin.NotDone{Rule: "go.errors.1", What: "turn-on", Why: "left a block out\x1b"})
 		return out, err
 	}
 	c, ref, err := coreapi.Preset(t.Context(), w.Ports(), changeAsk(root, "gragas preset"))
@@ -374,7 +383,7 @@ func TestAPresetShowsWhatThePluginNotes(t *testing.T) {
 			notes = s.Lines
 		}
 	}
-	if len(notes) != 1 || !strings.HasPrefix(notes[0], "lint-a says: left a block out") || strings.Contains(notes[0], "\x1b") {
+	if len(notes) != 1 || !strings.HasPrefix(notes[0], "lint-a does not do go.errors.1: left a block out") || strings.Contains(notes[0], "\x1b") {
 		t.Errorf("notes %q, want the plugin's one note under the tool's name", notes)
 	}
 }

@@ -19,7 +19,10 @@ type Caller interface {
 	Entries(ctx context.Context, in plugin.EntriesRequest) (plugin.EntriesResponse, error)
 	Findings(ctx context.Context, in plugin.FindingsRequest) (plugin.FindingsResponse, error)
 	Rank(ctx context.Context, in plugin.RankRequest) (plugin.RankResponse, error)
-	Preset(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error)
+	Build(ctx context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error)
+	Compare(ctx context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error)
+	Report(ctx context.Context, in plugin.ReportRequest) (plugin.ReportResponse, error)
+	Comments(ctx context.Context, in plugin.CommentsRequest) (plugin.CommentsResponse, error)
 }
 
 // Raw is a Caller that takes a request as bytes, so a case's request is sent
@@ -51,7 +54,8 @@ func rawResponse(ctx context.Context, raw Raw, request []byte) (plugin.Response,
 
 // allOps is every operation of the contract.
 func allOps() []plugin.Op {
-	return []plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpPreset}
+	return []plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank,
+		plugin.OpBuild, plugin.OpCompare, plugin.OpReport, plugin.OpComments}
 }
 
 // behaviour is C14 to C17, which call the plugin.
@@ -98,8 +102,15 @@ func probe(ctx context.Context, c Caller, op plugin.Op, version string, t plugin
 		// One pair, or the SDK answers bug to the empty request before the plugin
 		// can say unsupported.
 		_, err = c.Rank(ctx, plugin.RankRequest{ToolVersion: version, Pairs: []plugin.Pair{{Key: "probe", Aspect: plugin.AspectValue, Preset: canon.String("a"), Found: canon.String("b")}}})
-	default:
-		_, err = c.Preset(ctx, plugin.PresetRequest{ToolVersion: version, Inputs: []plugin.File{}, Entries: []plugin.PresetEntry{}})
+	case plugin.OpBuild:
+		_, err = c.Build(ctx, plugin.BuildRequest{ToolVersion: version, VersionFrom: plugin.VersionFromInstalled, Inputs: []plugin.File{}, Places: canon.Object{}, Packages: []plugin.BuildPackage{}, Own: []plugin.File{}, LeftOut: []plugin.RuleLeftOut{}, Level: []plugin.RuleLevel{}, Changed: []plugin.RuleChange{}, Shown: []plugin.RuleChange{}})
+	case plugin.OpCompare:
+		_, err = c.Compare(ctx, plugin.CompareRequest{ToolVersion: version, Packages: []plugin.BuildPackage{}, Built: []plugin.File{}, Own: []plugin.File{}, Results: []plugin.Result{}})
+	case plugin.OpReport:
+		empty := ""
+		_, err = c.Report(ctx, plugin.ReportRequest{ToolVersion: version, Report: plugin.File{Path: "probe", Data: plugin.Bytes{Text: &empty}}, Root: "/", Packages: []plugin.BuildPackage{}})
+	case plugin.OpComments:
+		_, err = c.Comments(ctx, plugin.CommentsRequest{ToolVersion: version, Files: []plugin.File{}})
 	}
 	return err //nolint:wrapcheck // the plugin runner's CallError, read by identity (errors.AsType[*plugin.CallError])
 }
@@ -174,7 +185,7 @@ func checkUnknown(ctx context.Context, e Engine, c Caller, o canon.Object) model
 	add(unsupportedWant("entries for an unknown target", probe(ctx, c, plugin.OpEntries, v, "nowhere", plugin.ForConfig)))
 	add(unsupportedWant("plan for an unknown target", probe(ctx, c, plugin.OpPlan, v, "nowhere", plugin.ForConfig)))
 	add(unsupportedWant("plan for an unknown for", probe(ctx, c, plugin.OpPlan, v, target(o), "nothing")))
-	req := []byte(`{"body":{},"contract":3,"features":[],"op":"nothing"}`)
+	req := []byte(`{"body":{},"contract":4,"features":[],"op":"nothing"}`)
 	r, err := rawResponse(ctx, raw, req)
 	switch {
 	case err != nil:
@@ -256,9 +267,9 @@ func checkMalformed(ctx context.Context, c Caller) model.PluginCheck {
 	for _, bad := range []string{
 		`{`,
 		`{}`,
-		`{"contract":3,"features":[],"op":"entries"}`,
-		`{"body":{},"contract":3,"features":[],"op":"entries"}`,
-		`{"body":[],"contract":3,"features":[],"op":"rank"}`,
+		`{"contract":4,"features":[],"op":"entries"}`,
+		`{"body":{},"contract":4,"features":[],"op":"entries"}`,
+		`{"body":[],"contract":4,"features":[],"op":"rank"}`,
 	} {
 		r, err := rawResponse(ctx, raw, []byte(bad))
 		switch {

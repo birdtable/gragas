@@ -174,7 +174,7 @@ func astGrepCheckOf(t *testing.T, goFile string, files map[string]string, links 
 	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
 	p.OnEntries = ruleEntries
 	p.Facts.Place = []string{"rules.yml"}
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "rules.yml"}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"rules.yml"}}
 	w.PluginsOf().Install(string(l.Root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
 	ports := w.Ports()
 	a := asked()

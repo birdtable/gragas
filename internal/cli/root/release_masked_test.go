@@ -45,10 +45,7 @@ func releasingNamed(t *testing.T, list string, args ...string) *typedRun {
 	w.Seed(checkers+"/wrapcheck-plugin", map[string]string{"built.js": "built\n"})
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends = "stylelint", true
-	if err := json.Unmarshal([]byte(`{"path":"standin.conf","mark":true}`), &p.Facts.Preset); err != nil {
-		t.Fatal(err)
-	}
-	p.OnPreset = answering(t, p.OnPreset, `{"files":[{"path":"standin.conf","text":"a\n"}],"notes":["see \u202e`+presetNamed+`"]}`)
+	p.OnBuild = answering(t, p.OnBuild, `{"files":[{"path":"standin.conf","text":"a\n","role":"built"}],"requires":[],"lines":[],"not_done":[{"rule":"alpha","what":"all","folders":[],"why":"see \u202e`+presetNamed+`"}]}`)
 	ref, sum := model.PluginRef{Name: "stylelint", Version: "1.0.0"}, "sha256:"+model.Digest(strings.Repeat("c2", 32))
 	w.PluginsOf().Install(string(r.root), ref, p)
 	w.SeedBundles(string(r.root), map[model.PluginRef]model.PluginBundle{ref: {Locked: sum, Read: sum}})
@@ -88,7 +85,7 @@ func TestAReleasesAnswerHidesAListedName(t *testing.T) {
 				case document:
 					says = append(says, "checkers/a/built.js", "/owner/<name>")
 				default:
-					says = append(says, folder, "checkers/a/ from /owner/<name>/a at ", "stylelint says: ")
+					says = append(says, folder, "checkers/a/ from /owner/<name>/a at ", "stylelint does not do ")
 				}
 				if want == exit.Declined {
 					says = append(says, "the command that applies it holds a name on the names list and is not given")

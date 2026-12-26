@@ -1,5 +1,5 @@
-// Package pluginwire makes the Go types of plugin contract 3 from its two
-// schemas, contract/plugin/v3/wire.schema.json and manifest.schema.json.
+// Package pluginwire makes the Go types of plugin contract 4 from its two
+// schemas, contract/plugin/v4/wire.schema.json and manifest.schema.json.
 // The types and each type's ToCanon and FromCanon
 // are written into internal/model/plugin, which imports canon alone, so the
 // message a plugin sends and the engine reads is a typed value and never a
@@ -32,7 +32,7 @@ import (
 // The folder of the two schemas, from the repository root, and the folder the
 // Go written from them goes to.
 const (
-	SchemaDir = "contract/plugin/v3/"
+	SchemaDir = "contract/plugin/v4/"
 	GoDir     = "internal/model/plugin/"
 )
 
@@ -152,9 +152,7 @@ func names() map[string]string {
 		"tool/counted/directives/[]":            "CommentForm",
 		"tool/counted/directives/[]/between":    "CommentBetween",
 		"tool/config/target":                    "ConfigTarget",
-		"preset.response/files/[]":              "PresetFile",
 		"plan.response/steps/[]":                "Step",
-		"merge.response/files/[]":               "MergedFile",
 		"harness/harness":                       "HarnessSpec",
 		"harness/harness/file_pattern":          "FilePattern",
 		"harness/harness/file_pattern/form":     "FilePatternForm",
@@ -167,11 +165,7 @@ func names() map[string]string {
 
 		"lock":                             "Lock",
 		"lock/plugins/[]":                  "LockEntry",
-		"tool/preset":                      "ManifestPreset",
-		"tool/preset/more/[]":              "PresetExtra",
-		"tool/preset/more/[]/import":       "PresetImport",
-		"tool/preset/more/[]/import/form":  "WiringForm",
-		"tool/preset/readback":             "PresetReadback",
+		"tool/build/readback":              "PresetReadback",
 		"tool/baseline":                    "ToolBaseline",
 		"tool/baseline/format":             "BaselineFormat",
 		"tool/counted":                     "Counted",
@@ -179,14 +173,12 @@ func names() map[string]string {
 		"tool/counted/loosening/[]/oneOf0": "LooseningValues",
 		"tool/counted/loosening/[]/oneOf1": "LooseningUnless",
 		"tool/wiring":                      "Wiring",
-		"tool/wiring/import":               "WiringImport",
 		"tool/wiring/baseline":             "WiringBaseline",
 		"tool/wiring/baseline/setting":     "WiringBaselineSetting",
 		"tool/programs/[]":                 "Program",
 		"tool/programs/[]/oneOf0":          "ProgramFound",
 		"tool/programs/[]/oneOf1":          "ProgramAt",
 		"tool/programs/[]/oneOf2":          "ProgramScript",
-		"tool/wiring/import/form":          "WiringForm",
 		"tool/setting":                     "Setting",
 		"tool/setting/oneOf0":              "SettingAt",
 		"tool/setting/oneOf1":              "SettingArgv",
@@ -194,7 +186,16 @@ func names() map[string]string {
 		"tool/locate/oneOf0":               "LocateNpm",
 		"tool/locate/oneOf1":               "LocateGoTool",
 		"tool/delivery":                    "Delivery",
-		"tool/merge":                       "Merge",
+		"tool/build":                       "ManifestBuild",
+		"tool/build/requires/[]":           "RequiredPackage",
+		"tool/can/[]":                      "Ability",
+		"tool/comments":                    "ManifestComments",
+		"build.request/version_from":       "VersionFrom",
+		"rule_level/level":                 "LevelWord",
+		"tool/setting/oneOf0/form":         "WiringForm",
+		"add_line/form":                    "LineForm",
+		"built_file/role":                  "Role",
+		"compare_line/verdict":             "Verdict",
 		"tool/wiring/install_raises/[]":    "InstallRaise",
 		"tool/waive":                       "Waive",
 	}

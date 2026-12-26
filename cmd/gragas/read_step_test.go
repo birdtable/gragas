@@ -44,7 +44,7 @@ func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testin
 	const listed = ""
 	// a book read from source holds no preset, which is said beside what the
 	// read itself met
-	const unheld = "golangci-lint rules were not checked: the release holds no file golangci-lint is read from"
+	const unheld = "golangci-lint rules were not checked: the release holds no preset standin.conf of golangci-lint"
 	const refused = "vendored/.golangci.yaml the read matches is in the submodule vendored"
 	const below = "the folder is not the top of its git repository"
 	for _, c := range []struct {

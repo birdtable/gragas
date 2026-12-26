@@ -27,9 +27,11 @@ func NewStandinPlugin() *StandinPlugin {
 			Name: "standin", Version: "1.0.0", Tool: "standin", ToolVersions: ">=1.0.0 <2.0.0",
 			Targets: []plugin.Target{plugin.TargetSource},
 			Provides: []plugin.Op{
-				plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpPreset,
+				plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank,
+				plugin.OpBuild, plugin.OpCompare, plugin.OpReport, plugin.OpComments,
 			},
 			Extends: true, Warning: true, ConfigLoadsCode: new(false),
+			Build: &plugin.ManifestBuild{Names: []string{"standin.conf"}},
 		},
 	}
 	p.unserved = p.standinUnserved
@@ -37,7 +39,10 @@ func NewStandinPlugin() *StandinPlugin {
 	p.OnEntries = heldTo(p, plugin.OpEntries, standinEntries)
 	p.OnFindings = heldTo(p, plugin.OpFindings, standinFindings)
 	p.OnRank = heldTo(p, plugin.OpRank, standinRank)
-	p.OnPreset = heldTo(p, plugin.OpPreset, standinPreset)
+	p.OnBuild = heldTo(p, plugin.OpBuild, standinBuild)
+	p.OnCompare = heldTo(p, plugin.OpCompare, standinCompare)
+	p.OnReport = heldTo(p, plugin.OpReport, standinReport)
+	p.OnComments = heldTo(p, plugin.OpComments, standinComments)
 	return p
 }
 
@@ -304,34 +309,6 @@ func standinRank(in plugin.RankRequest) (plugin.RankResponse, error) {
 		}
 	}
 	return plugin.RankResponse{Words: words}, nil
-}
-
-func standinPreset(in plugin.PresetRequest) (plugin.PresetResponse, error) {
-	entries := slices.Clone(in.Entries)
-	for i, e := range entries {
-		at := "/entries/" + strconv.Itoa(i)
-		switch {
-		case e.Target != plugin.TargetSource:
-			return plugin.PresetResponse{}, standinError(plugin.CodeUnsupported, at+"/target", "the standin serves source only")
-		case e.Options != nil:
-			return plugin.PresetResponse{}, standinError(plugin.CodeRefused, at+"/options", "the standin writes no options")
-		case e.Key == "bug":
-			return plugin.PresetResponse{}, standinError(plugin.CodeBug, "", "the standin was asked for the key that is its own bug")
-		}
-	}
-	slices.SortFunc(entries, func(a, b plugin.PresetEntry) int { return strings.Compare(a.Key, b.Key) })
-	var b strings.Builder
-	if in.Mark != nil {
-		b.WriteString("# " + *in.Mark + "\n")
-	}
-	for _, e := range entries {
-		b.WriteString(e.Key)
-		if e.Severity != nil {
-			b.WriteString(" " + string(*e.Severity))
-		}
-		b.WriteString("\n")
-	}
-	return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: b.String()}}}, nil
 }
 
 // standinServes is nil where the standin serves the tool version v. A version

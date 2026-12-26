@@ -41,7 +41,7 @@ func TestEachOperationAnswersItsOwnCodes(t *testing.T) {
 		{"entries refused", func() error { _, err := c.DecodeEntries(errOf("refused")); return err }, false},
 		{"findings refused", func() error { _, err := c.DecodeFindings(errOf("refused")); return err }, false},
 		{"rank unreadable", func() error { _, err := c.DecodeRank(errOf("unreadable"), 0); return err }, false},
-		{"preset unreadable", func() error { _, err := c.DecodePreset(errOf("unreadable"), ""); return err }, false},
+		{"build unreadable", func() error { _, err := c.DecodeBuild(errOf("unreadable"), ""); return err }, false},
 		{"a plan's refused", func() error { _, err := c.DecodePlan(errOf("refused"), 0, grantsOf()); return err }, true},
 		{"entries unreadable", func() error { _, err := c.DecodeEntries(errOf("unreadable")); return err }, true},
 	}
@@ -57,7 +57,7 @@ func TestEachOperationAnswersItsOwnCodes(t *testing.T) {
 }
 
 // TestTheOrderAndNumbersOfAnAnswerAreHeld plants a row for each field of the
-// finding order, the words of a rank, a repeated preset path and a pointer's
+// finding order, the words of a rank, a repeated built path and a pointer's
 // tilde. Risk: an answer with two spellings, or a rank that is misread.
 func TestTheOrderAndNumbersOfAnAnswerAreHeld(t *testing.T) {
 	t.Parallel()
@@ -88,8 +88,8 @@ func TestTheOrderAndNumbersOfAnAnswerAreHeld(t *testing.T) {
 			_, err := c.DecodeRank(ok(`{"words":["same","same"]}`), 1)
 			return err
 		}, "/ok/words"},
-		{"two preset files of one path", func() error {
-			_, err := c.DecodePreset(ok(`{"files":[{"path":"a","text":"x"},{"path":"a","text":"x"}]}`), "")
+		{"two built files of one path", func() error {
+			_, err := c.DecodeBuild(ok(`{"files":[{"path":"a","text":"x","role":"built","folder":""},{"path":"a","text":"x","role":"built","folder":""}],"requires":[],"lines":[],"not_done":[]}`), "")
 			return err
 		}, "/ok/files/1/path"},
 		{"an error path with a tilde that is neither ~0 nor ~1", func() error {

@@ -1012,3 +1012,5 @@ changes:
     reason: "model.Book gains KindSigns, the signs init reads to mark the kinds the files of a project show. Internal."
   - step: "a6552455a97f520d683dedbe8d217129cb0208756ebf072979f40aa6205ca55b"
     reason: "model.ProjectExplained gains Undecided, the rules that turn on a kind where none is named at an explained path, in the JSON when there are any. Experimental."
+  - step: "b8de2c2eeda71722e3a1bbdc717ffb53ba6cc3f41e7e9298a9f8c31c0ca30772"
+    reason: "plugin contract 4: a plugin's build writes every placed file, so the preset and merge operations and the lines a manifest named leave the model, and the lines a project adds come from the build's answer. Experimental."

@@ -323,9 +323,9 @@ func TestAReleaseListsEachPresetAPluginWrites(t *testing.T) {
 	w, root, pl := presetPluginWorld(t, false)
 	w.SeedAssets(map[string]string{"release/actions.json": actionsTable(t)})
 	given := -1
-	answer := pl.OnPreset
-	pl.OnPreset = func(r plugin.PresetRequest) (plugin.PresetResponse, error) {
-		given = len(r.Entries)
+	answer := pl.OnBuild
+	pl.OnBuild = func(r plugin.BuildRequest) (plugin.BuildResponse, error) {
+		given = len(r.Packages[0].Entries)
 		return answer(r)
 	}
 	ctx := t.Context()

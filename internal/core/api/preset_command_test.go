@@ -37,16 +37,16 @@ func serveWith(w *porttest.World, root model.Root, extends bool, inputs ...strin
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"
 	p.Facts.Extends = extends
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true, Inputs: inputs}
-	p.OnPreset = func(r plugin.PresetRequest) (plugin.PresetResponse, error) {
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true, Inputs: inputs}
+	p.OnBuild = func(r plugin.BuildRequest) (plugin.BuildResponse, error) {
 		text := ""
 		for _, in := range r.Inputs {
 			text += *in.Data.Text
 		}
-		for _, e := range r.Entries {
+		for _, e := range entriesOf(r) {
 			text += strings.Join(e.Rules, ",") + " " + e.Key + "\n"
 		}
-		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: text}}}, nil
+		return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: text, Role: plugin.RoleBuilt}}}, nil
 	}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 }

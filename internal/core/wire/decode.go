@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// Codec reads and writes the messages of plugin contract 3. It holds the
+// Codec reads and writes the messages of plugin contract 4. It holds the
 // port that says what a file name is, and nothing else: it has no state, so
 // one Codec serves every call.
 type Codec struct {
@@ -32,8 +32,10 @@ func answers(op plugin.Op) []plugin.Code {
 		plugin.OpEntries:  {plugin.CodeUnsupported, plugin.CodeUnreadable, plugin.CodeBug},
 		plugin.OpFindings: {plugin.CodeUnsupported, plugin.CodeUnreadable, plugin.CodeBug},
 		plugin.OpRank:     {plugin.CodeUnsupported, plugin.CodeBug},
-		plugin.OpPreset:   {plugin.CodeUnsupported, plugin.CodeRefused, plugin.CodeBug},
-		plugin.OpMerge:    {plugin.CodeUnsupported, plugin.CodeRefused, plugin.CodeBug},
+		plugin.OpBuild:    {plugin.CodeUnsupported, plugin.CodeRefused, plugin.CodeBug},
+		plugin.OpCompare:  {plugin.CodeUnsupported, plugin.CodeUnreadable, plugin.CodeBug},
+		plugin.OpReport:   {plugin.CodeUnsupported, plugin.CodeUnreadable, plugin.CodeBug},
+		plugin.OpComments: {plugin.CodeUnsupported, plugin.CodeUnreadable, plugin.CodeBug},
 	}[op]
 }
 
@@ -242,60 +244,118 @@ func (c *Codec) DecodeRank(data []byte, pairs int) (plugin.RankResponse, error) 
 	return out, nil
 }
 
-// DecodePreset reads the answer to a preset request that gave mark, "" for none:
-// the files sorted by path, each once, each path one of the contract, and the
-// mark in the first line of each file when there is one.
-func (c *Codec) DecodePreset(data []byte, mark string) (plugin.PresetResponse, error) {
-	out, err := answer[plugin.PresetResponse](c, data, plugin.OpPreset, 0)
+// DecodeBuild reads the answer to a build request that gave mark, "" for none:
+// each path one of the contract and answered once, also by case, so a built and
+// a shown file never share one; the mark in the first line of each built file;
+// and each file a line is added to one of the contract.
+func (c *Codec) DecodeBuild(data []byte, mark string) (plugin.BuildResponse, error) {
+	out, err := answer[plugin.BuildResponse](c, data, plugin.OpBuild, 0)
 	if err != nil {
 		return out, err
 	}
+	seen := map[string]bool{}
 	for i, f := range out.Files {
 		at := "/ok/files/" + strconv.Itoa(i)
 		if why := c.rules.pathFault(f.Path); why != "" {
 			return out, &plugin.AnswerError{Path: at + "/path", Why: why}
 		}
-		if i > 0 {
-			switch strings.Compare(out.Files[i-1].Path, f.Path) {
-			case 0:
-				return out, &plugin.AnswerError{Path: at + "/path", Why: "repeats the path of the file before it"}
-			case 1:
-				return out, &plugin.AnswerError{Path: at + "/path", Why: "is out of order: files are sorted by path, as UTF-8 bytes"}
-			}
+		folded := strings.ToLower(f.Path)
+		if seen[folded] {
+			return out, &plugin.AnswerError{Path: at + "/path", Why: "repeats the path of a file before it"}
 		}
-		if mark != "" && !strings.Contains(firstLine(f.Text), mark) {
+		seen[folded] = true
+		if mark != "" && f.Role == plugin.RoleBuilt && !strings.Contains(firstLine(f.Text), mark) {
 			return out, &plugin.AnswerError{Path: at + "/text", Why: "does not hold the mark in its first line"}
+		}
+	}
+	for i, l := range out.Lines {
+		if why := c.rules.pathFault(l.File); why != "" {
+			return out, &plugin.AnswerError{Path: "/ok/lines/" + strconv.Itoa(i) + "/file", Why: why}
+		}
+		if l.Folder == "" {
+			continue
+		}
+		if why := c.rules.pathFault(l.Folder); why != "" {
+			return out, &plugin.AnswerError{Path: "/ok/lines/" + strconv.Itoa(i) + "/folder", Why: why}
 		}
 	}
 	return out, nil
 }
 
-// DecodeMerge reads the answer to a merge request: the files sorted by path,
-// each once, each path one of the contract. A merge that is not done (merged
-// false) names no file.
-func (c *Codec) DecodeMerge(data []byte) (plugin.MergeResponse, error) {
-	out, err := answer[plugin.MergeResponse](c, data, plugin.OpMerge, 0)
+// DecodeCompare reads the answer to a compare request: each file it names a path
+// of the contract. comparedBy holds them to the files handed over as well.
+func (c *Codec) DecodeCompare(data []byte) (plugin.CompareResponse, error) {
+	out, err := answer[plugin.CompareResponse](c, data, plugin.OpCompare, 0)
 	if err != nil {
 		return out, err
 	}
-	if !out.Merged && len(out.Files) > 0 {
-		return out, &plugin.AnswerError{Path: "/ok/files", Why: "names files for a merge that is not done"}
-	}
-	for i, f := range out.Files {
-		at := "/ok/files/" + strconv.Itoa(i)
-		if why := c.rules.pathFault(f.Path); why != "" {
-			return out, &plugin.AnswerError{Path: at + "/path", Why: why}
+	for i, l := range out.Lines {
+		if err := c.pathAt("/ok/lines/", i, "/file", l.File); err != nil {
+			return out, err
 		}
-		if i > 0 {
-			switch strings.Compare(out.Files[i-1].Path, f.Path) {
-			case 0:
-				return out, &plugin.AnswerError{Path: at + "/path", Why: "repeats the path of the file before it"}
-			case 1:
-				return out, &plugin.AnswerError{Path: at + "/path", Why: "is out of order: files are sorted by path, as UTF-8 bytes"}
-			}
+	}
+	for i, u := range out.Unread {
+		if err := c.pathAt("/ok/unread/", i, "/file", u.File); err != nil {
+			return out, err
 		}
 	}
 	return out, nil
+}
+
+// DecodeReport reads the answer to a report request: each file it names a path
+// of the contract. Its first caller holds them to the files it hands over too.
+func (c *Codec) DecodeReport(data []byte) (plugin.ReportResponse, error) {
+	return naming(c, data, plugin.OpReport, "counts", countPaths)
+}
+
+// DecodeComments reads the answer to a comments request: each file it names a
+// path of the contract. Its first caller holds them to the files it hands over
+// too.
+func (c *Codec) DecodeComments(data []byte) (plugin.CommentsResponse, error) {
+	return naming(c, data, plugin.OpComments, "comments", commentPaths)
+}
+
+// countPaths is the file of each count of out, in its order.
+func countPaths(out plugin.ReportResponse) (paths []string) {
+	for _, n := range out.Counts {
+		paths = append(paths, n.Path)
+	}
+	return paths
+}
+
+// commentPaths is the file of each comment of out, in its order.
+func commentPaths(out plugin.CommentsResponse) (paths []string) {
+	for _, m := range out.Comments {
+		paths = append(paths, m.Path)
+	}
+	return paths
+}
+
+// naming reads the answer to a request of op, and holds the path of each member
+// of list, as paths gives them, to the contract.
+func naming[T any, P interface {
+	*T
+	FromCanon(canon.Value) error
+}](c *Codec, data []byte, op plugin.Op, list string, paths func(T) []string) (T, error) {
+	out, err := answer[T, P](c, data, op, 0)
+	if err != nil {
+		return out, err
+	}
+	for i, p := range paths(out) {
+		if err := c.pathAt("/ok/"+list+"/", i, "/path", p); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
+// pathAt refuses p, the i-th member at before and after, where it is no path of
+// the contract.
+func (c *Codec) pathAt(before string, i int, after, p string) error {
+	if why := c.rules.pathFault(p); why != "" {
+		return &plugin.AnswerError{Path: before + strconv.Itoa(i) + after, Why: why}
+	}
+	return nil
 }
 
 // firstLine is text up to its first line end.
@@ -370,13 +430,13 @@ func (c *Codec) envelope(data []byte, op plugin.Op, round int) (canon.Object, er
 }
 
 // listFault is why list is no list of the refusals of call, the answer of op,
-// nil for a good one: only a refused preset holds one, its first item is the
+// nil for a good one: only a refused build holds one, its first item is the
 // error's own message and path, and each path is held to the pointer's rule.
 // Its bounds are the schema's.
 func listFault(op plugin.Op, call *plugin.CallError, list []plugin.Refusal) error {
 	const at = "/error/refusals"
-	if op != plugin.OpPreset || call.Code != plugin.CodeRefused {
-		return &plugin.AnswerError{Path: at, Why: "is a list, which only a preset's refused holds"}
+	if op != plugin.OpBuild || call.Code != plugin.CodeRefused {
+		return &plugin.AnswerError{Path: at, Why: "is a list, which only a build's refused holds"}
 	}
 	if len(list) == 0 || list[0].Message != call.Message || list[0].Path != call.Path {
 		return &plugin.AnswerError{Path: at, Why: "does not start with the error's own message and path"}

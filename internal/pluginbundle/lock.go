@@ -16,7 +16,7 @@ import (
 
 // PluginLockVersion is the contract of the plugin lock this gragas reads and
 // writes: the lock names it, and another is refused.
-const PluginLockVersion = 3
+const PluginLockVersion = 4
 
 // The places of the plugins in a rulebook: the bundle of a plugin is
 // plugins/<name>/<version>/, and the lock that pins each bundle's digest is
@@ -69,7 +69,7 @@ type LockEntry struct {
 
 // DecodePluginLock reads a lock: one JSON object of exactly the contract this
 // gragas reads and a list of entries, each of exactly a name, a version, a
-// source and a digest, as the lock's schema (contract/plugin/v3) holds them,
+// source and a digest, as the lock's schema (contract/plugin/v4) holds them,
 // no ref twice, and answers them by name and then version as bytes. Anything
 // else is refused whole, matching errPluginLock.
 func DecodePluginLock(b []byte) ([]LockEntry, error) {
@@ -81,7 +81,7 @@ func DecodePluginLock(b []byte) ([]LockEntry, error) {
 	}
 	if o, ok := v.(canon.Object); ok {
 		if n, is := o["contract"].(canon.Int); is && n != PluginLockVersion {
-			return nil, refuseLock("its contract is %d, and this gragas reads %d", n, PluginLockVersion)
+			return nil, refuseLock("its contract is %d, and this gragas reads %d; %s", n, PluginLockVersion, otherContract(int64(n)))
 		}
 		if err := leadingZeros(o); err != nil {
 			return nil, lockRefused(err)
@@ -165,6 +165,15 @@ func sortEntries(es []LockEntry) {
 	slices.SortFunc(es, func(a, b LockEntry) int {
 		return strings.Compare(a.Ref.Name+"\x00"+a.Ref.Version, b.Ref.Name+"\x00"+b.Ref.Version)
 	})
+}
+
+// otherContract is the way out of a lock of contract n. A lock of an earlier
+// one is not read: its plugins are added again.
+func otherContract(n int64) string {
+	if n > PluginLockVersion {
+		return "read it with a gragas that does"
+	}
+	return "delete " + PluginLockPath + " and the folders beside it, then add each plugin again from a bundle of this contract (gragas plugin add <folder>)"
 }
 
 func refuseLock(format string, a ...any) error {

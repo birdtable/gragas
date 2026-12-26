@@ -23,7 +23,7 @@ func TestTwoPluginsThatBothServeTheTestedVersionEndEveryPathInTheSameWords(t *te
 			p := servedBy(w, root, name, "1.0.0", "lint-a")
 			p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 			p.Facts.Extends = true
-			p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+			p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
 		}
 	}
 	tested := &model.Tested{Tools: []model.Version{{Name: "lint-a", Version: "2.5.0"}}}

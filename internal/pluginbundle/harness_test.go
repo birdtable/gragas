@@ -15,7 +15,7 @@ import (
 // real one, with the text a row replaces to plant one fault.
 func harness(t *testing.T, replace ...string) []byte {
 	t.Helper()
-	m := `{"contract": 3, "needs": [], "kind": "harness", "name": "standin", "version": "1.0.0",
+	m := `{"contract": 4, "needs": [], "kind": "harness", "name": "standin", "version": "1.0.0",
 "wasm": "` + digest.Prefixed(wasm()) + `",
 "harness": {"folder": ".harness", "index": "INDEX.md", "file_pattern": {"field": "paths", "form": "list"},
 "hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "matcher": "Edit|Write", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]}}}

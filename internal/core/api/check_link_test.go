@@ -115,7 +115,7 @@ func TestAPluginRefusedEndsCheckOnTheError(t *testing.T) {
 	w, root := presetBook(t, presetRulesActive(), nil)
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf"}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}}
 	p.OpenErr = errors.New("not approved")
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	seedBookRepo(w, root, presetRulesActive())
@@ -195,7 +195,7 @@ func TestAPluginWhoseRankFailsEndsCheckAndPresetOnTheError(t *testing.T) {
 		w, root := linkCheckWorld(t, rules, false)
 		broken := false
 		p := servedBy(w, root, "a-lint", "1.0.0", "lint-a")
-		p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+		p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
 		p.Facts.Extends = true
 		p.OnRank = func(plugin.RankRequest) (plugin.RankResponse, error) {
 			if broken {
@@ -237,12 +237,12 @@ func TestAnEntryAPluginRefusesIsAFindingAndTheOtherToolsAreStillRead(t *testing.
 	for _, code := range []plugin.Code{plugin.CodeRefused, plugin.CodeBug} {
 		w, root := linkCheckWorld(t, rules, false)
 		p := servedBy(w, root, "standin", "1.0.0", "lint-a")
-		p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
-		p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-			return plugin.PresetResponse{}, &plugin.CallError{Code: code, Message: "no row for it", Path: "/entries/0/value"}
+		p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
+		p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{}, &plugin.CallError{Code: code, Message: "no row for it", Path: "/packages/0/entries/0/value"}
 		}
 		b := servedBy(w, root, "b-lint", "1.0.0", "lint-b")
-		b.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+		b.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
 		ports := w.Ports()
 		out, ref, err := coreapi.CheckRulebook(context.Background(), ports, coreapi.CheckAsk{Root: root, BaseRef: "origin/main",
 			OpenHistory: func() (port.History, error) { return ports.History, nil }})

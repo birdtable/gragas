@@ -137,7 +137,8 @@ func TestAReleaseRefusedInThePlanIsToldFromAFault(t *testing.T) {
 			change: func(t *testing.T, over func(port.Tree) port.Tree) (*coreapi.Change, *model.Refusal, error) {
 				t.Helper()
 				u := placing(t)
-				w, _, ask := u.world(t)
+				w, root, ask := u.world(t)
+				joins(w, root)
 				fetchedInto(t, w, porttest.TreeSum(u.release(t, u.pin)))
 				p := w.Ports()
 				p.Tree = over(p.Tree)

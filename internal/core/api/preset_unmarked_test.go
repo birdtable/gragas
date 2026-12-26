@@ -18,9 +18,9 @@ func serveUnmarked(w *porttest.World, root model.Root, version, text string) {
 	p.Facts.Tool = "lint-a"
 	p.Facts.Version = version
 	p.Facts.Extends = false
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf"}
-	p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: text}}}, nil
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}}
+	p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+		return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: text, Role: plugin.RoleBuilt}}}, nil
 	}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: version}, p)
 }

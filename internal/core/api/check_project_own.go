@@ -1,109 +1,218 @@
 package coreapi
 
-// What a project's own settings make of the release's file for a tool, by the
-// entries the tool's plugin reads of the two (spec S14, S42): every entry the
-// release has on is still on, and what the project adds is listed.
+// What the project's own lines make of the release's file for a tool, as the
+// tool's plugin compares the two (spec S14, S42): a rule the built file does not
+// give the linter is a finding, and each own line that is not covered is listed.
 
 import (
-	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
-	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
-// entries reads preset, the release's file, and merged, the same with the
-// project's own settings in it, through the tool's plugin at each target it
-// serves. An entry the release has on that the merged file has not, or has off,
-// is a finding: the plugin's merge is to refuse that, and a plugin that lets it
-// through is not believed. What the merged file has beyond the release's is
-// listed as the project's own, and ends nothing. A target whose entries are not
-// read has a row and hides nothing of another's: what was found is added also
-// where the error, a run that halts the check, is given back.
-func (c *placedCheck) entries(ctx context.Context, preset, merged project.PlaceFile) error {
-	var lost []string
-	var own []model.OwnEntry
-	var halt error
-	// Equal bytes read the same: no entry is lost and none is the project's own.
-	if bytes.Equal(preset.Data, merged.Data) {
-		return nil
+// ownTwice is a line without effect, for the project's own files set the same
+// thing again.
+const ownTwice model.OwnWord = "twice"
+
+// compare asks the plugin of tool to compare the project's own files with built,
+// the files placed for it with those lines in them. What could not be compared
+// is a row; the error is a run that halts the check.
+func (c *placedCheck) compare(ctx context.Context, tool string, built []project.PlaceFile, linters []plugin.File) error {
+	row := "the own lines of " + tool + " were not held to release " + c.l.Pin.Version + "'s: "
+	req, own, err := c.compareRequest(ctx, tool, built, linters)
+	if err != nil {
+		c.unchecked(row + err.Error())
+		return notHeld(err)
 	}
-	for _, target := range c.from.targets[merged.Tool] {
-		was, is, err := c.both(ctx, preset, merged, target)
-		halt = errors.Join(halt, err)
-		lost = append(lost, lostEntries(was, is)...)
-		found, err := c.own(ctx, merged, was, is)
-		halt = errors.Join(halt, err)
-		own = append(own, found...)
+	chosen, err := chosenPlugins(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, c.from.tested)
+	if err != nil {
+		c.unchecked(row + err.Error())
+		return notHeld(err)
 	}
-	slices.Sort(lost)
+	got, err := comparedBy(ctx, c.ask.Plugins.Reads.once(chosen[tool]), req)
+	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
+		c.unchecked(row + err.Error())
+		return notHeld(err)
+	}
+	c.judgeCompared(tool, own, got)
+	return nil
+}
+
+// judgeCompared adds what got says of tool to the check. A rule that is
+// missing, a file that was not read, a weaker line, and a line that may be
+// weaker since the plugin can't tell which value is looser are findings. own is
+// the path of the project's own file.
+func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse) {
 	show := maskedShown(c.names)
-	for _, key := range slices.Compact(lost) {
-		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, merged.Tool+" "+show(key), merged.Own, 0,
-			merged.Own+" turns off "+show(key)+" of "+merged.Tool+", or leaves it out, and release "+c.l.Pin.Version+" has it on",
-			"take out of "+merged.Own+" what turns it off, then type "+presetLine+"; a rule is turned off by an exemption in gragas"))
+	fix := "take out of " + own + " what loosens or turns off the rule, then type " + presetLine + "; a rule is turned off by an exemption in gragas"
+	release := "release " + c.l.Pin.Version
+	found := func(rule, file string, at int, msg string) {
+		f := gateFinding(model.GateToolConfig, tool+" "+show(rule), file, at, msg, fix)
+		c.out.Findings = append(c.out.Findings, ruleFinding(rule, f))
 	}
-	for _, e := range own {
-		if !slices.Contains(c.out.Own, e) {
+	for _, u := range got.Unread {
+		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, tool+" "+u.File, u.File, 0,
+			u.File+" is not judged: the plugin of "+tool+" did not read it: "+c.say(u.Why), "mend "+u.File))
+	}
+	for _, m := range got.Missing {
+		at := ""
+		if len(m.Folders) > 0 {
+			at = " in " + show(strings.Join(m.Folders, ", "))
+		}
+		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+at)
+	}
+	for _, line := range got.Lines {
+		where := line.File + ":" + strconv.Itoa(line.Line) + ": " + tool + " " + show(line.Rule)
+		switch {
+		case line.Verdict == plugin.VerdictWeaker:
+			found(line.Rule, line.File, line.Line, where+" is weaker than "+release+"'s")
+		case line.Looser == nil && line.Verdict != plugin.VerdictCovered && line.Verdict != plugin.VerdictExtra:
+			found(line.Rule, line.File, line.Line, where+" is not judged: the plugin can't tell whether it is weaker than "+release+"'s")
+		}
+		if e, listed := c.ownLine(tool, line); listed && !slices.Contains(c.out.Own, e) {
 			c.out.Own = append(c.out.Own, e)
 		}
 	}
-	return halt
 }
 
-// own is the project's own entries of merged, ranked by the tool's plugin
-// where one differs from the release's. A plugin that fails a rank is a row,
-// and the entries are then listed as differing; the error is a run that halts
-// the check.
-func (c *placedCheck) own(ctx context.Context, merged project.PlaceFile, was, is []plugin.Entry) ([]model.OwnEntry, error) {
-	rk := newRankers(c.ask.Plugins.Plugins, c.ask.Plugins.Root).reading(c.book)
-	out := ownEntries(ownOf{merged.Own, merged.Tool, c.l.Pin.Version, rk.of(ctx)(merged.Tool), c.names}, was, is)
-	if err := rk.close(); err != nil {
-		c.unchecked("what " + merged.Own + " has of " + merged.Tool + " was not ranked against release " + c.l.Pin.Version + "'s: " + err.Error())
-		return out, notHeld(err)
+// comparedBy is pl's answer to req.
+func comparedBy(ctx context.Context, pl port.Plugin, req plugin.CompareRequest) (plugin.CompareResponse, error) {
+	if pl == nil {
+		return plugin.CompareResponse{}, errors.New("no plugin is installed for it")
 	}
-	return out, nil
-}
-
-// ownOf is whose entries ownEntries lists, the release they are held to, and
-// the rank of the tool's plugin.
-type ownOf struct {
-	file, tool, release string
-	rank                link.Rank
-	names               *format.Names
-}
-
-// both is the entries the tool's plugin reads at target of preset, the
-// release's file, and of merged. Both are nil after a row that says why the two
-// are not compared: the plugin could not read one of them, or reads nothing in
-// the release's, which then holds the merged file to nothing. A merged file with
-// no entry is compared: it has lost each one the release has on. The error is a
-// run that halts the check.
-func (c *placedCheck) both(ctx context.Context, preset, merged project.PlaceFile, target plugin.Target) (was, is []plugin.Entry, err error) {
-	at := path.Join(c.l.Folder, merged.Path())
-	row := "the entries of " + at + " for the target " + string(target) + " were not held to release " + c.l.Pin.Version + "'s: "
-	was, err = c.ask.entriesOf(ctx, c.from.tested, merged.Tool, target, at, preset.Data)
-	if err == nil && len(was) == 0 {
-		c.unchecked(row + "the plugin of " + merged.Tool + " reads none in the release's")
-		return nil, nil, nil
+	m := pl.Manifest()
+	if !slices.Contains(m.Provides, plugin.OpCompare) {
+		return plugin.CompareResponse{}, errors.New("its plugin compares nothing")
 	}
-	if err == nil {
-		is, err = c.ask.entriesOf(ctx, c.from.tested, merged.Tool, target, at, merged.Data)
+	vr, err := model.ParseRange(m.ToolVersions)
+	if err != nil || vr.Lower.Version == "" {
+		return plugin.CompareResponse{}, errors.New("the manifest's tool_versions names no version to compare for")
 	}
+	req.ToolVersion = vr.Lower.Version
+	got, err := pl.Compare(ctx, req)
 	if err != nil {
-		c.unchecked(row + err.Error())
-		return nil, nil, notHeld(err)
+		return got, err
 	}
-	return was, is, nil
+	if file, ok := unhanded(req, got); ok {
+		return plugin.CompareResponse{}, fmt.Errorf("the plugin %s names %s, which it was not given", m.Name, plugin.Shown(file))
+	}
+	return got, nil
 }
+
+// unhanded is a file got names that is none of those req hands over.
+func unhanded(req plugin.CompareRequest, got plugin.CompareResponse) (string, bool) {
+	given := map[string]bool{}
+	for _, f := range slices.Concat(req.Built, req.Own) {
+		given[f.Path] = true
+	}
+	for _, l := range got.Lines {
+		if !given[l.File] {
+			return l.File, true
+		}
+	}
+	for _, u := range got.Unread {
+		if !given[u.File] {
+			return u.File, true
+		}
+	}
+	return "", false
+}
+
+// compareRequest is what compare is handed for tool, without its version, and
+// the path of the project's own file, from the root. linters are the configs
+// that extend what is placed, which are the project's own lines too.
+func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []project.PlaceFile, linters []plugin.File) (plugin.CompareRequest, string, error) {
+	req := plugin.CompareRequest{Built: []plugin.File{}, Own: []plugin.File{}, Results: []plugin.Result{}}
+	own := ""
+	for _, f := range built {
+		req.Built = append(req.Built, plugin.File{Path: path.Join(c.l.Folder, f.Path()), Data: bytesOfFile(f.Data)})
+		if f.Own == "" {
+			continue
+		}
+		kept, there, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say}).read(tool, c.from.owns[tool], c.l.Records.Lock.Tools)
+		if err != nil {
+			return req, "", err
+		}
+		if there && own == "" {
+			own = kept.path
+			req.Own = append(req.Own, plugin.File{Path: kept.path, Data: bytesOfFile(kept.data)})
+		}
+	}
+	req.Own = append(req.Own, linters...)
+	if own == "" && len(linters) > 0 {
+		own = linters[0].Path
+	}
+	entries, err := completedEntries(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, c.read.book, c.l.Pin.Places, plugin.Tool{Tool: tool, Targets: c.from.targets[tool]})
+	if err != nil {
+		return req, "", err
+	}
+	req.Packages, err = buildPackages(c.read.book, tool, c.units, entries)
+	return req, own, err
+}
+
+// linterFiles are the configs of tool that the project's packages keep of
+// their own, where what is placed is extended: each file a config's name finds
+// in a unit's folder that gragas does not place. What could not be read is a
+// row.
+func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) []plugin.File {
+	var out []plugin.File
+	for _, u := range c.units {
+		for _, name := range c.from.linters[tool] {
+			at := path.Join(u.dir, name)
+			if slices.ContainsFunc(built, func(f project.PlaceFile) bool { return path.Join(c.l.Folder, f.Path()) == at }) {
+				continue
+			}
+			data, there, why, err := readPlaced(c.tree, c.l.Root, at)
+			switch {
+			case err != nil:
+				c.unchecked("a config of " + tool + " was not compared: " + err.Error())
+			case why != "":
+				c.unchecked("a config of " + tool + " was not compared: " + plugin.Shown(at) + " " + why)
+			case there:
+				out = append(out, plugin.File{Path: at, Data: bytesOfFile(data)})
+			}
+		}
+	}
+	return out
+}
+
+// ownLine is line as one of the project's own, and whether it is listed: a
+// covered line is the release's.
+func (c *placedCheck) ownLine(tool string, line plugin.CompareLine) (model.OwnEntry, bool) {
+	e := model.OwnEntry{File: line.File, Tool: tool, Key: line.Rule, On: true, Value: canonText(line.Theirs)}
+	show := maskedShown(c.names)
+	says := ""
+	switch line.Verdict {
+	case plugin.VerdictCovered:
+		return e, false
+	case plugin.VerdictStricter:
+		e.Word, says = model.OwnDiffers, "differs from the release's"
+	case plugin.VerdictWeaker:
+		e.Word, says = model.OwnWeaker, "weaker than release "+show(c.l.Pin.Version)+"'s"
+	case plugin.VerdictExtra:
+		e.Word, says = model.OwnAdded, "added"
+	case plugin.VerdictTwice:
+		e.Word, says = ownTwice, "set twice"
+	}
+	e.Msg = line.File + ":" + strconv.Itoa(line.Line) + ": " + tool + " " + show(line.Rule) + ": " + says
+	if value := maskedValue(c.names, e.Value); value != "" {
+		e.Msg += ", value " + show(value)
+	}
+	return e, true
+}
+
+// say is text as a finding of c says it.
+func (c *placedCheck) say(text string) string { return textSaid(c.names, text) }
 
 // entriesOf asks the installed plugin of tool for the entries of data, a
 // config at name, which must be text, or with no config where name is "".
@@ -122,156 +231,6 @@ func (a ProjectAsk) entriesOf(ctx context.Context, tested *model.Tested, tool st
 	}
 	got, err := call(ctx, req)
 	return got.Entries, err
-}
-
-// lostEntries is each key that is on in was and is not on in is: it is nowhere
-// on there, or stands off there in an entry beyond was's.
-func lostEntries(was, is []plugin.Entry) []string {
-	on, off := map[string]bool{}, map[string]bool{}
-	for _, e := range is {
-		if e.On {
-			on[e.Key] = true
-		}
-	}
-	for _, e := range beyond(was, is) {
-		if !e.On {
-			off[e.Key] = true
-		}
-	}
-	var out []string
-	for _, e := range was {
-		if e.On && (!on[e.Key] || off[e.Key]) {
-			out = append(out, e.Key)
-		}
-	}
-	return out
-}
-
-// beyond is what is has more than was, in its order: each entry of was stands for
-// one equal to it, so of two equal ones where was has one the second is beyond.
-// An entry does not say which files it holds for where the plugin gives no
-// options, so two that read the same may be two.
-func beyond(was, is []plugin.Entry) []plugin.Entry {
-	left := slices.Clone(was)
-	var out []plugin.Entry
-	for _, e := range is {
-		if i := slices.IndexFunc(left, func(b plugin.Entry) bool { return sameEntry(b, e) }); i >= 0 {
-			left = slices.Delete(left, i, i+1)
-			continue
-		}
-		out = append(out, e)
-	}
-	return out
-}
-
-// sameEntry says whether a and b are one entry: the same key, on or off alike,
-// with equal severity, value, options and exceptions.
-func sameEntry(a, b plugin.Entry) bool {
-	return a.Key == b.Key && a.On == b.On && severityOf(a) == severityOf(b) &&
-		canonText(a.Value) == canonText(b.Value) && canonText(a.Options) == canonText(b.Options) &&
-		exceptText(a) == exceptText(b)
-}
-
-// exceptText is e's exceptions in canonical form, in their order, "" for none.
-func exceptText(e plugin.Entry) string {
-	if len(e.Except) == 0 {
-		return ""
-	}
-	list := make(canon.Array, len(e.Except))
-	for i, x := range e.Except {
-		list[i] = x.ToCanon()
-	}
-	return canonText(list)
-}
-
-// ownEntries is what is has beyond was, in its order, as the project's own in
-// of's file for its tool: a key was does not have, whether it is on or off, since an
-// exclusion is an entry too; one it has off that is on; one with another
-// severity, value or options, said as weaker where it is weaker than each one
-// was has on; and one more of an entry it has. An entry was has on and is has
-// off is lost, and is not listed here.
-func ownEntries(o ownOf, was, is []plugin.Entry) []model.OwnEntry {
-	before := map[string][]plugin.Entry{}
-	for _, e := range was {
-		before[e.Key] = append(before[e.Key], e)
-	}
-	var out []model.OwnEntry
-	for _, e := range beyond(was, is) {
-		one := model.OwnEntry{File: o.file, Tool: o.tool, Key: e.Key, On: e.On, Word: model.OwnAdded,
-			Severity: severityOf(e), Value: canonText(e.Value), Options: canonText(e.Options)}
-		of := before[e.Key]
-		on := slices.ContainsFunc(of, func(b plugin.Entry) bool { return b.On })
-		switch {
-		case on && !e.On:
-			continue
-		case on == e.On && len(of) > 0 && !slices.ContainsFunc(of, func(b plugin.Entry) bool { return sameEntry(b, e) }):
-			one.Word = model.OwnDiffers
-			if weakerThanEach(o.rank, of, e) {
-				one.Word = model.OwnWeaker
-			}
-		}
-		one.Msg = ownSays(one, o.release, o.names)
-		out = append(out, one)
-	}
-	return out
-}
-
-// weakerThanEach says whether e is weaker than every entry of the release's
-// that is on, and there is one. What cannot be ranked is not weaker.
-func weakerThanEach(rank link.Rank, release []plugin.Entry, e plugin.Entry) bool {
-	found := false
-	for _, b := range release {
-		if !b.On {
-			continue
-		}
-		found = true
-		lower := severityRank(e) > 0 && severityRank(e) < severityRank(b)
-		if !lower && (canonText(b.Value) == "" || canonText(e.Value) == "" || canonText(b.Value) == canonText(e.Value) ||
-			rank(e.Key, b.Value, e.Value) != plugin.WordWeaker) {
-			return false
-		}
-	}
-	return found
-}
-
-// severityRank orders e's severity, the higher the graver, 0 for none.
-func severityRank(e plugin.Entry) int {
-	return slices.Index([]plugin.Severity{"", plugin.SeverityInfo, plugin.SeverityWarning, plugin.SeverityError}, plugin.Severity(severityOf(e)))
-}
-
-// ownSays is e as a line for a person, with what a file or a plugin wrote
-// masked by names, then escaped. A value is masked inside its JSON first.
-func ownSays(e model.OwnEntry, release string, names *format.Names) string {
-	show := maskedShown(names)
-	e.Value, e.Options = maskedValue(names, e.Value), maskedValue(names, e.Options)
-	says := e.File + ": " + e.Tool + " " + show(e.Key) + ": added"
-	switch e.Word {
-	case model.OwnDiffers:
-		says = e.File + ": " + e.Tool + " " + show(e.Key) + ": differs from the release's"
-	case model.OwnWeaker:
-		says = e.File + ": " + e.Tool + " " + show(e.Key) + ": weaker than release " + show(release) + "'s"
-	case model.OwnAdded:
-	}
-	if !e.On {
-		says += ", off"
-	}
-	for _, p := range [][2]string{{"severity", e.Severity}, {"value", e.Value}, {"options", e.Options}} {
-		if p[1] != "" {
-			says += ", " + p[0] + " " + show(p[1])
-		}
-	}
-	return says
-}
-
-// say is text as a finding of c says it.
-func (c *placedCheck) say(text string) string { return textSaid(c.names, text) }
-
-// severityOf is e's severity, "" for none.
-func severityOf(e plugin.Entry) string {
-	if e.Severity == nil {
-		return ""
-	}
-	return string(*e.Severity)
 }
 
 // canonText is v as canonical JSON, so that equal values have one text, and ""

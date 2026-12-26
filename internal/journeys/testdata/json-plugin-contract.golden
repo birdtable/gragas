@@ -1,13 +1,11 @@
 {
-  "contract": 3,
+  "contract": 4,
   "features": [
     "cache-vars",
     "entry-except",
     "files-read",
-    "import-module",
     "off-entries",
     "pair-trees",
-    "preset-files",
     "read-names",
     "refusal-list",
     "tool-baseline",

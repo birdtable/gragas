@@ -5,7 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -60,26 +59,6 @@ func TestAFailedCallIsAskedAgain(t *testing.T) {
 	}
 	if calls != 2 {
 		t.Fatalf("%d calls, want 2", calls)
-	}
-}
-
-func TestAFileEqualToTheReleasesIsNotRead(t *testing.T) {
-	t.Parallel()
-	read := func(merged string) int {
-		c := &placedCheck{from: toPlace{targets: map[string][]plugin.Target{"x": {plugin.TargetSource}}}}
-		err := c.entries(t.Context(), project.PlaceFile{Tool: "x", Data: []byte("a")}, project.PlaceFile{Tool: "x", Own: "own", Data: []byte(merged)})
-		n := len(c.out.Findings) + len(c.out.NotChecked)
-		if err != nil {
-			n++
-		}
-		return n
-	}
-	// The check holds no plugin, so each read it makes says it could not.
-	if n := read("a"); n != 0 {
-		t.Errorf("an equal file: %d rows", n)
-	}
-	if read("b") == 0 {
-		t.Error("one changed byte: the file was not read")
 	}
 }
 

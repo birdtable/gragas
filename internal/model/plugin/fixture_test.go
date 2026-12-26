@@ -41,14 +41,10 @@ func kinds() map[string]func() codec {
 		"findings.response": func() codec {
 			return &FindingsResponse{}
 		},
-		"rank.request":    func() codec { return &RankRequest{} },
-		"rank.response":   func() codec { return &RankResponse{} },
-		"preset.request":  func() codec { return &PresetRequest{} },
-		"preset.response": func() codec { return &PresetResponse{} },
-		"manifest":        func() codec { return &Manifest{} },
-		"lock":            func() codec { return &Lock{} },
-		"merge.request":   func() codec { return &MergeRequest{} },
-		"merge.response":  func() codec { return &MergeResponse{} },
+		"rank.request":  func() codec { return &RankRequest{} },
+		"rank.response": func() codec { return &RankResponse{} },
+		"manifest":      func() codec { return &Manifest{} },
+		"lock":          func() codec { return &Lock{} },
 	}
 }
 

@@ -11,7 +11,7 @@ const FeatureCacheVars = "cache-vars"
 // does not know the field would write the entry on.
 const FeatureOffEntries = "off-entries"
 
-// FeatureRefusalList says the engine reads refusals, every refusal of a preset,
+// FeatureRefusalList says the engine reads refusals, every refusal of a build,
 // in a plugin's error: a plugin sends the list to no engine whose requests
 // lack it, and an engine that did not say it takes a list as a broken answer.
 const FeatureRefusalList = "refusal-list"
@@ -21,16 +21,6 @@ const FeatureRefusalList = "refusal-list"
 // it refuses the plugin at open, so no engine counts a file by a rule it does
 // not read.
 const FeatureToolBaseline = "tool-baseline"
-
-// FeaturePresetFiles is the feature a manifest needs to hold preset.more,
-// further preset files: an engine without it refuses the plugin at open, so no
-// engine writes a part of a preset and calls it whole.
-const FeaturePresetFiles = "preset-files"
-
-// FeatureImportModule is the feature a manifest needs to hold an import in the
-// form module, for a config that is a program: an engine without it refuses the
-// plugin at open and prints no line that the config cannot hold.
-const FeatureImportModule = "import-module"
 
 // FeatureWaiveRule is the feature a manifest needs to hold waive.name_separator
 // and {rule} in its waive comment: an engine without it refuses the plugin at

@@ -33,7 +33,7 @@ func TestProjectInitOverAPlacedFileItCannotRead(t *testing.T) {
 	const conf = "presets/standin/standin.conf"
 	ended := func(t *testing.T, over func(port.Tree) port.Tree) coreapi.Outcome {
 		t.Helper()
-		w, root, f := projectInitWorldOf(t, placingRelease(t), "")
+		w, root, f := placingWorld(t, placingRelease(t))
 		p := w.Ports()
 		f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true}
 		p.Tree = over(p.Tree)

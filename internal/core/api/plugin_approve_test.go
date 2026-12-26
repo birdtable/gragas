@@ -177,22 +177,22 @@ func TestAGainedCacheVarIsNotApprovedByTheOldYes(t *testing.T) {
 	}
 }
 
-// TestShowPluginNamesEveryPresetFile: the approval of a plugin that writes
-// several preset files names each. Risk: a yes to one name that
+// TestShowPluginNamesEveryBuiltFile: the approval of a plugin that builds
+// several files names each. Risk: a yes to one name that
 // covers others nobody read.
-func TestShowPluginNamesEveryPresetFile(t *testing.T) {
+func TestShowPluginNamesEveryBuiltFile(t *testing.T) {
 	t.Parallel()
 	w := porttest.NewWorld(t)
 	var b porttest.Bundles
-	manifest := strings.Replace(string(listManifest("alpha", "1.0.0")), `"needs": [], `,
-		`"needs": ["preset-files"], "preset": {"path": "standin.conf", "inputs": [], "mark": true, "more": [{"path": "conf/library.conf"}, {"path": "conf/app.conf"}]}, `, 1)
+	manifest := strings.Replace(string(listManifest("alpha", "1.0.0")), `"provides": ["entries"]`,
+		`"provides": ["entries", "build"], "build": {"requires": [], "names": ["standin.conf", "conf/library.conf", "conf/app.conf"], "inputs": [], "mark": true, "own": "project.json"}`, 1)
 	b.Put("r", model.PluginRef{Name: "alpha", Version: "1.0.0"}, []byte(manifest), listWasm())
 	got, err := coreapi.ShowPlugin(context.Background(), &b, w.Ports().Trust, nil, "r", "alpha")
 	if err != nil {
 		t.Fatalf("ShowPlugin = %v", err)
 	}
-	if want := []string{"conf/library.conf", "conf/app.conf"}; got.Preset != "standin.conf" || !slices.Equal(got.PresetMore, want) {
-		t.Errorf("preset = %q and %q, want standin.conf and %q", got.Preset, got.PresetMore, want)
+	if want := []string{"standin.conf", "conf/library.conf", "conf/app.conf"}; !slices.Equal(got.Builds, want) {
+		t.Errorf("builds = %q, want %q", got.Builds, want)
 	}
 }
 

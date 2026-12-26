@@ -89,7 +89,7 @@ func linterPinned(t *testing.T, part string, files map[string]string, prose bool
 	tag := map[string]string{
 		format.RulebookFile:    releaseJSON(bookText(t, doc)),
 		folder + "plugin.wasm": mod,
-		folder + "plugin.json": `{"contract": 3, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "1.0.0", "tool": "` + tool +
+		folder + "plugin.json": `{"contract": 4, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "1.0.0", "tool": "` + tool +
 			`", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "place", "extends": false, "place": ["standin.conf"], ` +
 			`"setting": {"file": "standin.conf", "argv": ["--config", "{file}"]}, "warning": false, "config": {"files": [".golangci.yml"], "beside": ["package.json"]}, ` +
 			`"programs": [{"id": "` + tool + `", "path": "bin/x", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + digest.Prefixed([]byte(mod)) + "\"}\n",

@@ -13,7 +13,7 @@ import (
 
 // harnessFiles is the fixture harness standin of version, which is no real one.
 func harnessFiles(version, folder string) []model.File {
-	manifest := `{"contract": 3, "needs": [], "kind": "harness", "name": "standin", "version": "` + version + `", ` +
+	manifest := `{"contract": 4, "needs": [], "kind": "harness", "name": "standin", "version": "` + version + `", ` +
 		`"harness": {"folder": "` + folder + `", "index": "INDEX.md", "file_pattern": {"field": "paths", "form": "list"}, ` +
 		`"hook": {"file": ".harness/settings.json", "event": "BeforeEdit", "argv": ["gragas", "query", "{query}", "--file-at", "tool_input.file_path", "--hook"]}}, ` +
 		`"wasm": "` + string(digest.Prefixed(addModule())) + `"}` + "\n"

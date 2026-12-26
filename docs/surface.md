@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:fd24ef2a10537b7fb2747b4d37da6c4c21f2bfd2a81d6046ebf88b7ec7b4cdcb`
+Listing digest: `sha256:89f65d9a5d9736b6fd6670fb21eff5e470842d519c4478474c5ddc1adbba324b`
 
-Listing sum: `1552f71caa9a2f307926f5fc9eb1be7399b99d874a7074dffbb6eb929e73d893`
+Listing sum: `ce31234b984146535cc8b1d91031b9c75426617b68ef0778a5afaeaeab16e005`
 
 ## internal/port
 
-187 exported names.
+189 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -120,14 +120,16 @@ Listing sum: `1552f71caa9a2f307926f5fc9eb1be7399b99d874a7074dffbb6eb929e73d893`
 - `Owned` (type) **internal**: `interface{}` - Owned reads the one kind of file that lies outside every root: a file the settings name by an absolute path, read whole, only when this account or root owns it and no one else can write it.
 - `Owned.ReadOwned` (method) **internal**: `func(path string) ([]byte, error)` - ReadOwned answers the whole content of the file at path, an absolute, clean path the settings name and outside every root, when this account or root owns the file and neither its group nor others can write it, and no folder on the way to it is one another account can change.
 - `Plugin` (type) **internal**: `interface{}` - Plugin is one opened plugin.
+- `Plugin.Build` (method) **internal**: `func(ctx context.Context, in plugin.BuildRequest) (plugin.BuildResponse, error)` - Build writes the tool's files from every package's entries, with what is left out, lowered or changed; what the tool cannot do it names in the answer.
 - `Plugin.Close` (method) **internal**: `func() error` - Close frees what Open took.
+- `Plugin.Comments` (method) **internal**: `func(ctx context.Context, in plugin.CommentsRequest) (plugin.CommentsResponse, error)` - Comments finds the comments of source files that switch a rule off.
+- `Plugin.Compare` (method) **internal**: `func(ctx context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error)` - Compare says, rule by rule, how the project's own linter files stand to the built ones.
 - `Plugin.Entries` (method) **internal**: `func(ctx context.Context, in plugin.EntriesRequest) (plugin.EntriesResponse, error)` - Entries turns what the tool printed into entries, sorted by key.
 - `Plugin.Findings` (method) **internal**: `func(ctx context.Context, in plugin.FindingsRequest) (plugin.FindingsResponse, error)` - Findings turns a run over fixtures into findings, sorted.
 - `Plugin.Manifest` (method) **internal**: `func() plugin.Tool` - Manifest is the plugin's facts, its grants and what it provides, read at Open: it is never a call.
-- `Plugin.Merge` (method) **internal**: `func(ctx context.Context, in plugin.MergeRequest) (plugin.MergeResponse, error)` - Merge combines the preset with the project's own file; it answers CodeRefused for a setting it cannot take, and CodeUnsupported where the plugin merges nothing.
 - `Plugin.Plan` (method) **internal**: `func(ctx context.Context, in plugin.PlanRequest) (plugin.PlanResponse, error)` - Plan is what to run or read next to learn the tool's config, from the round and what the rounds before it gathered.
-- `Plugin.Preset` (method) **internal**: `func(ctx context.Context, in plugin.PresetRequest) (plugin.PresetResponse, error)` - Preset writes the tool's file from entries; it answers CodeRefused, with the path of the option, for one it cannot write.
 - `Plugin.Rank` (method) **internal**: `func(ctx context.Context, in plugin.RankRequest) (plugin.RankResponse, error)` - Rank says, for each pair, whether the found value is tighter or weaker than the preset's: one word for each pair, in order.
+- `Plugin.Report` (method) **internal**: `func(ctx context.Context, in plugin.ReportRequest) (plugin.ReportResponse, error)` - Report counts the findings of a linter's report by rule and file.
 - `Plugins` (type) **internal**: `interface{}` - Plugins is the installed plugins of one root.
 - `Plugins.Judge` (method) **internal**: `func(m plugin.Tool) error` - Judge is what Open holds a manifest's content to past its bundle: the features it needs, the engine's judgement of it and the names a step's environment sets itself.
 - `Plugins.List` (method) **internal**: `func(ctx context.Context, root string) ([]model.PluginRef, error)` - List is the plugins installed under root, in the order of their name and then their version as bytes; none is a nil list and no error.
@@ -818,7 +820,7 @@ Listing sum: `1552f71caa9a2f307926f5fc9eb1be7399b99d874a7074dffbb6eb929e73d893`
 - `PlanFiles` (type) **internal**: `struct{Rules, Sources, Decisions, History string; Terms string; RuleFiles string; RuleSites string; Exclusions string; Bindings string}` - PlanFiles are the paths a rule plan writes to, relative to the root: the file the rule is written in, the terms, the files of sources and decisions, the history and an overlay's exclusions.
 - `PlanFiles.RuleFileList` (method) **internal**: `func() []string` - RuleFileList is RuleFiles as a list of paths.
 - `PlanFiles.RuleFilesOf` (method) **internal**: `func(ids []RuleID) []string` - RuleFilesOf are the rules files of the given rules, each once, in the order of the rules; a rule RuleSites does not place adds none.
-- `PluginApproval` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest Digest `json:"digest"`; GrantsDigest Digest `json:"grants_digest"`; Held []GrantHeld `json:"-"`; Since GrantsSince `json:"since"`; Tool string `json:"tool"`; ToolVersions string `json:"tool_versions"`; Grants []PluginGrant `json:"grants"`; Preset string `json:"preset"`; PresetMore []string `json:"preset_more,omitempty"`; Reads []string `json:"reads,omitempty"`; ResolveFrom string `json:"resolve_from"`; Install []string `json:"install"`; RunLine string `json:"run_line,omitempty"`; RunLineAll string `json:"run_line_all,omitempty"`; BaselineCommand string `json:"baseline_command,omitempty"`; BaselineAt string `json:"baseline_at,omitempty"`; BaselineValue string `json:"baseline_value,omitempty"`; Harness *PluginHarness `json:"harness,omitempty"`; Approved bool `json:"approved"`; Recorded bool `json:"recorded"`} `` - PluginApproval is what an approval of one installed plugin covers, read from its manifest alone: the screen before the yes, and the record of it once given.
+- `PluginApproval` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest Digest `json:"digest"`; GrantsDigest Digest `json:"grants_digest"`; Held []GrantHeld `json:"-"`; Since GrantsSince `json:"since"`; Tool string `json:"tool"`; ToolVersions string `json:"tool_versions"`; Grants []PluginGrant `json:"grants"`; Builds []string `json:"builds,omitempty"`; Reads []string `json:"reads,omitempty"`; ResolveFrom string `json:"resolve_from"`; Install []string `json:"install"`; RunLine string `json:"run_line,omitempty"`; RunLineAll string `json:"run_line_all,omitempty"`; BaselineCommand string `json:"baseline_command,omitempty"`; BaselineAt string `json:"baseline_at,omitempty"`; BaselineValue string `json:"baseline_value,omitempty"`; Harness *PluginHarness `json:"harness,omitempty"`; Approved bool `json:"approved"`; Recorded bool `json:"recorded"`} `` - PluginApproval is what an approval of one installed plugin covers, read from its manifest alone: the screen before the yes, and the record of it once given.
 - `PluginBundle` (type) **internal**: `struct{Locked Digest; Read Digest; Manifest []byte; Module []byte; Other []File}` - PluginBundle is one installed plugin's bundle as port.Bundles read it: the digests the opener holds the files to, the two files it judges and runs, and every other file of the folder, which the digest covers.
 - `PluginCheck` (type) **internal**: `` struct{N int `json:"n"`; Name string `json:"name"`; Status string `json:"status"`; What []string `json:"what,omitempty"`} `` - PluginCheck is one numbered check of the plugin design's 24, with where it stands over the bundle.
 - `PluginChecks` (const) **internal**: `= 24` - PluginChecks is the number of checks that `plugin test` holds a bundle to, C1 to C23 and C25; done is said only when each of them passed once.
@@ -2470,3 +2472,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `eed8bb8da48dc44fdc82a930585b06db26bff4451114216e1f5678c8f854e01d` a rule's scope carries the tags it is matched by and an exemption says where it applies, so that every command answers alike whether a rule applies here. Internal and experimental.
 - step `b5232c76d8026d6455aa47e620235649008aeb5f790a9bb88a8a357df1d092da` model.Book gains KindSigns, the signs init reads to mark the kinds the files of a project show. Internal.
 - step `a6552455a97f520d683dedbe8d217129cb0208756ebf072979f40aa6205ca55b` model.ProjectExplained gains Undecided, the rules that turn on a kind where none is named at an explained path, in the JSON when there are any. Experimental.
+- step `b8de2c2eeda71722e3a1bbdc717ffb53ba6cc3f41e7e9298a9f8c31c0ca30772` plugin contract 4: a plugin's build writes every placed file, so the preset and merge operations and the lines a manifest named leave the model, and the lines a project adds come from the build's answer. Experimental.

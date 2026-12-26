@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/pluginbundle"
@@ -33,20 +32,14 @@ type pluginsYes struct {
 	// open are the plugins with no approval, a harness's among them, since one
 	// approval covers the release.
 	open []model.PluginRef
-	// unshown are the files that hold the project's own settings, or the
-	// places its pin names, which only a plugin merges.
+	// unshown are the files only a plugin builds.
 	unshown []unshownFile
 }
 
 // unshownFile is a file a release places that a plan could not show: the tool
-// it is for, its path as the lock has it and from the root, and the project's
-// own settings, by their path from the root, that are to be merged into it, or
-// "" where that is the places the pin names. A file that waits for both is there
-// once for each. unsure says that the tool's plugin merges nothing, so only its
-// ranks tell whether a place goes into the file.
+// it is for and its path as the lock has it and from the root.
 type unshownFile struct {
-	tool, at, shown, own string
-	unsure               bool
+	tool, at, shown string
 }
 
 // ask asks this machine for the approval of each of shipped, the plugins of the
@@ -74,28 +67,8 @@ func (y *pluginsYes) ask(ctx context.Context, shipped []releasedPlugin, to harne
 	return nil
 }
 
-// leave is from without the files the settings own would be merged into, each
-// noted as one the plan could not show. folder is the one that holds .gragas/.
-func (y *pluginsYes) leave(from toPlace, folder string, own map[string]ownFile) toPlace {
-	for _, tool := range canon.SortedKeys(own) {
-		from = y.leaveOut(from, folder, tool, own[tool].path)
-	}
-	return from
-}
-
-// leaveOut is from without the file the plugin of tool merges into, noted as one
-// the plan could not show for own, the path of the project's settings, or "" for
-// the places the pin names.
-func (y *pluginsYes) leaveOut(from toPlace, folder, tool, own string) toPlace {
-	one := unshownFile{tool: tool, at: project.PlaceFile{Tool: tool, Name: from.merges[tool].File}.Path(), own: own}
-	one.shown = path.Join(folder, one.at)
-	from.files = slices.DeleteFunc(slices.Clone(from.files), func(f project.PlaceFile) bool { return f.Path() == one.at })
-	y.unshown = append(y.unshown, one)
-	return from
-}
-
-// leaveTool is from without every file of tool, whose plugin merges none, each
-// noted as one the plan could not show for the places the pin names.
+// leaveTool is from without every file of tool, whose plugin builds them, each
+// noted as one the plan could not show.
 func (y *pluginsYes) leaveTool(from toPlace, folder, tool string) toPlace {
 	var left []project.PlaceFile
 	for _, f := range from.files {
@@ -103,18 +76,10 @@ func (y *pluginsYes) leaveTool(from toPlace, folder, tool string) toPlace {
 			left = append(left, f)
 			continue
 		}
-		y.unshown = append(y.unshown, unshownFile{tool: tool, at: f.Path(), shown: path.Join(folder, f.Path()), unsure: true})
+		y.unshown = append(y.unshown, unshownFile{tool: tool, at: f.Path(), shown: path.Join(folder, f.Path())})
 	}
 	from.files = left
 	return from
-}
-
-// waits is what waits to be merged into the file, as say lets it be said.
-func (f unshownFile) waits(say func(string) string) string {
-	if f.own == "" {
-		return "the places the pin names for " + say(f.tool)
-	}
-	return saidFolder(f.own, say)
 }
 
 // isUnshown says that the plan could not show the file at.
@@ -174,11 +139,7 @@ func (y *pluginsYes) lines(say func(string) string) []string {
 		out = append(out, say(ref.Name)+" "+say(ref.Version)+" is not approved on this machine")
 	}
 	for _, f := range y.unshown {
-		why := "the plugin of " + say(f.tool) + " merges " + f.waits(say) + " into it"
-		if f.unsure {
-			why = "only the plugin of " + say(f.tool) + " tells whether " + f.waits(say) + " go into it"
-		}
-		out = append(out, saidFolder(f.shown, say)+" is not shown: "+why+", and no plugin of the release runs before all of them are approved")
+		out = append(out, saidFolder(f.shown, say)+" is not shown: the plugin of "+say(f.tool)+" builds it, and no plugin of the release runs before all of them are approved")
 	}
 	way := y.way()
 	if way.advice {
@@ -195,18 +156,14 @@ func (y *pluginsYes) unanswered() (why string, way wayOn) {
 	if y == nil || len(y.unshown) == 0 {
 		return "", wayOn{}
 	}
-	own, out := make([]string, 0, len(y.unshown)), make([]string, 0, len(y.unshown))
+	out := make([]string, 0, len(y.unshown))
 	for _, f := range y.unshown {
-		if waits := f.waits(y.say); !slices.Contains(own, waits) {
-			own = append(own, waits)
-		}
-		// a file that waits for the settings and for the places is named once
 		if at := saidFolder(f.shown, y.say) + " of the tool " + y.say(f.tool); !slices.Contains(out, at) {
 			out = append(out, at)
 		}
 	}
 	return "release " + y.say(y.to.version) + " of " + y.say(y.to.rulebook) + " has " + model.Plural(len(y.open), "plugin") +
-		" not approved on this machine, and " + strings.Join(own, ", ") + " can't be merged without them; not shown and not written: " + strings.Join(out, ", "), y.way()
+		" not approved on this machine, and no file of theirs can be built without them; not shown and not written: " + strings.Join(out, ", "), y.way()
 }
 
 // refusal is unanswered as the answer to a plan, nil where it can be applied.
@@ -259,7 +216,7 @@ func (r harnessRelease) approveArgv() []string {
 	return argv
 }
 
-// over is o with the project's settings merged by the plugins of a release it
+// over is o with the project's files built by the plugins of a release it
 // does not hold yet, whose approvals y asked for.
 func (o ownSettings) over(shipped []releasedPlugin, y *pluginsYes) ownSettings {
 	o.release = y
@@ -280,7 +237,7 @@ func (o ownSettings) unopened(err error) error {
 	return &apply.NotReadyError{Reason: saidSentence(err.Error(), o.say), Hint: way.hint, Advice: way.advice}
 }
 
-// wayTo is the way on where a plugin did not open or merge, with err or none:
+// wayTo is the way on where a plugin did not open or build, with err or none:
 // other, a line on the project's own plugins, or, for a release the project does
 // not hold yet, its approval or a word to who made it, since none of its plugins
 // is installed by hand.

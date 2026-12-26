@@ -38,7 +38,7 @@ func trialCases() []trialCase {
 		{"an entries with no member is a bug", plugin.OpEntries, `{}`, plugin.CodeBug, ""},
 		{"a findings with no member is a bug", plugin.OpFindings, `{}`, plugin.CodeBug, ""},
 		{"a rank with no member is a bug", plugin.OpRank, `{}`, plugin.CodeBug, ""},
-		{"a preset with no member is a bug", plugin.OpPreset, `{}`, plugin.CodeBug, ""},
+		{"a build with no member is a bug", plugin.OpBuild, `{}`, plugin.CodeBug, ""},
 		{"a member of another type is a bug", plugin.OpPlan, `{` + v + `,"config":"standin.conf","have":[],"for":"config","target":"source","round":0}`, plugin.CodeBug, ""},
 		{"a body that is no object is a bug", plugin.OpRank, `[]`, plugin.CodeBug, ""},
 	}

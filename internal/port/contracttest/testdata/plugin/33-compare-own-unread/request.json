@@ -1,0 +1,1 @@
+{"contract":4,"features":[],"op":"compare","body":{"tool_version":"1.0.0","packages":[{"folder":"","tags":[],"entries":[{"key":"k","target":"source","trial":false,"rules":["r.k"],"files":[],"exempt":[]}]}],"built":[{"path":"standin.conf","data":{"text":"k\n"}}],"own":[{"path":".gragas/presets/standin/project.conf","data":{"text":"x y z\n"}}],"results":[]}}

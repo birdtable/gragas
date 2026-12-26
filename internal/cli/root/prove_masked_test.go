@@ -67,7 +67,6 @@ func provingRules(t *testing.T, edit *strings.Replacer, args ...string) *typedRu
 	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a.person@host.example"}})
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Version, p.Facts.ToolVersions, p.Facts.Extends, p.Facts.CodeConfigs = "lint-a", "1.0.0", ">=2.0.0 <3.0.0", true, []string{}
-	filled(t, &p.Facts.Preset, `{"path":"standin.conf","mark":true}`)
 	filled(t, &p.Facts.Programs, `[{"found":{"id":"lint-a","versions":">=2.0.0 <3.0.0","version_argv":["--version"]}}]`)
 	p.OnPlan = answering(t, p.OnPlan, `{"final":true,"steps":[{"run":{"program":"lint-a","argv":["errors.go"]}}]}`)
 	ref := model.PluginRef{Name: "standin-lint-a", Version: "1.0.0"}

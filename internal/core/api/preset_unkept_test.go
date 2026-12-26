@@ -30,7 +30,7 @@ func unkeptWorld(t *testing.T, have string, extends bool) (*porttest.World, mode
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"
 	p.Facts.Extends = extends
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "standin", Version: "1.0.0"}, p)
 	return w, root
 }
@@ -116,9 +116,9 @@ func TestCheckOfARulebookThatKeepsNoGeneratedPreset(t *testing.T) {
 			seedBookRepo(w, root, presetRulesActive())
 			if c.refuses {
 				p := servedBy(w, root, "standin", "1.0.0", "lint-a")
-				p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
-				p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-					return plugin.PresetResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "no row for it", Path: "/entries/0/value"}
+				p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
+				p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+					return plugin.BuildResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "no row for it", Path: "/packages/0/entries/0/value"}
 				}
 			}
 			ports := w.Ports()
