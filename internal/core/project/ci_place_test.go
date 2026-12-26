@@ -95,6 +95,7 @@ func TestTheTablesLineStandsDirectlyAfterCheck(t *testing.T) {
 		"one left running by &>":        {check, "      - run: |\n          runner serve &>log\n          gragas check\n", "in the background"},
 		"one behind another command":    {check, "      - run: |\n          runner version && runner serve &\n          gragas check\n", "in the background"},
 		"check left running":            {check, "      - run: gragas check &\n", "something after it"},
+		"an expression in quotes":       {check, "      - run: |\n          echo '${{ github.ref_name }}'\n          gragas check\n", "holds a ${{ }}"},
 		"check only printed":            {check, "      - run: echo gragas check\n", "is not one that runs"},
 		"check in another folder":       {check, check + "        working-directory: sub\n", "project's folder"},
 		"the line in another folder":    {line, line + "        working-directory: sub\n", "project's folder"},
