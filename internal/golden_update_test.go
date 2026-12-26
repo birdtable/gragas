@@ -255,7 +255,7 @@ func TestARedBranchRunsTheTestsAndKeepsNothing(t *testing.T) {
 	for _, plant := range []struct{ name, old, new string }{
 		{"a push to red/** runs it", "branches: [main]", "branches: [main, 'red/**']"},
 		{"a push to any branch runs it", "branches: [main]", "branches: [main, '**']"},
-		{"ci:full runs no call", "    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && !(github.event.action == 'labeled' && !contains(fromJSON('[\"ci:full\",\"ci:os\",\"ci:race-all\"]'), github.event.label.name)) && (contains(github.event.pull_request.labels.*.name, 'ci:full') || ", "    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && !(github.event.action == 'labeled' && !contains(fromJSON('[\"ci:full\",\"ci:os\",\"ci:race-all\"]'), github.event.label.name)) && ("},
+		{"ci:full runs no call", "    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || ", "    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && ("},
 		{"the workflow's token writes contents", "\npermissions:\n  contents: read\n", "\npermissions:\n  contents: write\n"},
 		{"a job's token writes", "    permissions:\n      contents: read\n", "    permissions:\n      contents: write\n"},
 		{"the shared call reads a secret", never, never + "      token: ${{ secrets.RELEASE_TOKEN }}\n"},
