@@ -76,6 +76,7 @@ func TestAnUpgradeOfAnSSHSourceGoesThroughACloneAndBack(t *testing.T) {
 	p.Medium = sshUnlisted{p.Medium}
 	check := func() error {
 		a := asked()
+		a.Files.Lock = upLock
 		a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: p.Schema}
 		_, err := coreapi.CheckProjectAt(t.Context(), p, upRepo, pinFile, a)
 		return err

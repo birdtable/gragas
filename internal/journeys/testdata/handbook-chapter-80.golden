@@ -7,15 +7,15 @@ This page is for a project that uses a rulebook, and for the rulebook's owner. A
 
 ## The first pin
 
-- `init` fetches the release, computes the hash of its content and shows it in the plan.
-- The hash is written to the pin only after a yes. An unpinned release is taken only with that yes, and the yes is recorded in the project's history, `.gragas/history.jsonl`.
-- Where the pin names a version and no hash yet, `gragas fetch --apply` holds the release to what its tag states, the rulebook, the version and the fingerprint, before it prints the hash to write, and refuses one that differs. Where no tag states the fingerprint, it prints the hash and says that nothing was compared: compare it with the hash the rulebook's publisher gives.
-- A release whose content does not hash to the pinned value is a mismatch, and the command ends "refused".
+- `init` fetches the release, computes the hash of its content, which is its fingerprint, and shows it in the plan with who vouches for it: the release's tag, or the person who typed it with `--content-hash`.
+- The fingerprint is written to `.gragas/lock.json`, never to the pin, and only after a yes, which is recorded in the project's history, `.gragas/history.jsonl`. A release whose tag states none, with none typed, is not one a project is set up on.
+- The lock is the only record of it. Where there is a pin and no lock, put `.gragas/lock.json` back as committed; only a project never locked runs `gragas init`. Until then no command reads the release.
+- `gragas fetch --apply` brings the lock's release, and the pin's when it names another. A release whose content is not what the lock records, or what its tag states, ends "refused".
 
 ## An upgrade
 
-- `upgrade` fetches the new release and shows its new hash as a re-pin.
-- Nothing is re-pinned without a yes.
+- `upgrade` fetches the new release and shows its new fingerprint. Give the one its maintainer states with `--content-hash`, and a tree with another is refused.
+- The lock changes only after a yes.
 - A hash says that the content is the same as the content you said yes to. It does not say who published it.
 
 ## The withdrawn list

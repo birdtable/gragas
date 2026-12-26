@@ -37,8 +37,7 @@ func lockedFiles(t *testing.T, w *porttest.World, root model.Root, text string) 
 // TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt: check, explain and
 // tools over a cached copy that is not the release the lock names end not ready
 // with exit code 4, on the line that puts the release back: fetch, whether or
-// not the pin was bumped past it. status reads the pin's release alone, so it
-// says nothing of the lock's.
+// not the pin was bumped past it. status reads the lock's release too.
 // Planted failure: upgrade named, which moves the lock and mends no copy.
 func TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt(t *testing.T) {
 	t.Parallel()
@@ -86,12 +85,6 @@ func TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt(t *testing.T) {
 				var out strings.Builder
 				j.p.Args, j.p.Stdout = append(args, "--json"), &out
 				code := j.run()
-				if name == "status" && c.bumped {
-					if strings.Contains(out.String(), "the cached release 1.0.0") {
-						t.Errorf("status speaks of the lock's copy:\n%s", out.String())
-					}
-					return
-				}
 				var r coreapi.Result
 				if err := json.Unmarshal([]byte(out.String()), &r); err != nil {
 					t.Fatalf("%v in:\n%s", err, out.String())

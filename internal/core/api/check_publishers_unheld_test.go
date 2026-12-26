@@ -1,7 +1,6 @@
 package coreapi_test
 
 import (
-	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -13,17 +12,21 @@ import (
 )
 
 // TestCheckEndsOnAPinMovedToAReleaseThatIsNotRead: with the pin moved by hand
-// to a release the cache does not hold, check is not ready, naming that release
-// and the line that fetches it, and gives no result.
+// to a release the cache does not hold, check reads the lock's release and ends
+// on a finding that names the pin's one and the line that fetches it.
 // Risk: a pull request that moves the pin to a stranger's code is green where
 // only the lock's release was fetched.
 func TestCheckEndsOnAPinMovedToAReleaseThatIsNotRead(t *testing.T) {
 	t.Parallel()
 	h := heldTo{recorded: []string{"@oak"}, next: []bookCheck{{name: "no-dots", publisher: "birch", text: "b"}}, unfetched: true}
 	w, root, ask := h.project(t, "@oak")
-	_, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(root), pinFile, ask)
-	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "release 1.0.0 of fixture-parent") || !strings.Contains(err.Error(), "gragas fetch --apply") {
-		t.Fatalf("check ends on %v, want not ready, naming release 1.0.0 and the fetch", err)
+	got, err := coreapi.CheckProjectAt(t.Context(), w.Ports(), string(root), pinFile, ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := ofKind(got, model.GateCheckPublisher)
+	if len(found) != 1 || !endsRun(got) || !strings.Contains(found[0].Msg, "release 1.0.0 of fixture-parent") || !strings.Contains(found[0].Fix, "gragas fetch --apply") {
+		t.Fatalf("check says %+v, want a finding that ends it, naming release 1.0.0 and the fetch", found)
 	}
 }
 

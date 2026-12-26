@@ -116,7 +116,8 @@ func TestARefusalHidesAListedName(t *testing.T) {
 				continue
 			}
 			got := coreapi.MaskedRefusal(e.Ports().Owned, namesFile, err).Error()
-			if strings.Contains(got, madeUpName) || !strings.Contains(got, "<name>") {
+			// the refusal of a key quotes nothing of its value
+			if strings.Contains(got, madeUpName) || !strings.Contains(got, "<name>") && where != "a key" {
 				t.Errorf("%s, with %s: %q", where, list, got)
 			}
 		}

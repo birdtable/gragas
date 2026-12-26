@@ -71,7 +71,7 @@ func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 	// a folder held open.
 	p.Medium = cachedMedium{dir: copied}
 	p.Remote = cachedRemote{sum: sum}
-	_, err := coreapi.CheckProjectAt(t.Context(), p, repo, ".gragas/pin.json", coreapi.ProjectAsk{})
+	_, err := coreapi.CheckProjectAt(t.Context(), p, repo, ".gragas/pin.json", coreapi.ProjectAsk{Files: coreapi.ProjectNames{Lock: ".gragas/lock.json"}})
 	if err == nil || !strings.Contains(err.Error(), "holds no rulebook.json") {
 		t.Errorf("check in a project pinned to a release = %v, want the copy read through the Tree, saying it holds no rulebook.json", err)
 	}

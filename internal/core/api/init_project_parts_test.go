@@ -7,6 +7,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -80,7 +81,18 @@ func TestAMoveOfThePartsNeedsTheLockOfThePin(t *testing.T) {
 		t.Fatalf("set up ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
 	}
 	files := heldFiles(t, w, root)
-	files[".gragas/lock.json"] = strings.ReplaceAll(files[".gragas/lock.json"], f.ContentHash, strings.Repeat("0", len(f.ContentHash)))
+	lock, err := project.ReadLockRecord(".gragas/lock.json", []byte(files[".gragas/lock.json"]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock.Version = "0.0.1"
+	other, err := project.WriteLockRecord(lock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files[".gragas/lock.json"] = string(other)
+	// no hash is typed, so the lock's release alone stops the move
+	f.ContentHash = ""
 	w.Seed(string(root), files)
 	before := heldFiles(t, w, root)
 	f.Parts, f.Moves = []string{"base", "std"}, true

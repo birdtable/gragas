@@ -6,21 +6,23 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// TestFetchOfAFirstPinReadsWhatTheTagStates: over a pin with a version and no
-// content_hash, fetch holds the release to what its tag's message states: the
-// rulebook, the version and the fingerprint. One that differs is refused, with
-// the files' own fingerprint too, and so is a fingerprint stated twice, in no
-// form, or below a first line that is not a release's; each with a step that
-// writes no hash, and no copy is kept. A tag that states the files' own
-// fingerprint answers the hash to write, held to the tag. One that states none
-// answers it held to nothing: a lightweight tag, a message that is not a
-// release's, the older form "rulebook v1.4.1" among them, a release's with no
-// fingerprint line, and a versions folder.
+// TestFetchOfAFirstPinReadsWhatTheTagStates: over a pin bumped past its
+// lock to a release no record holds, fetch holds that release to what its
+// tag's message states: the rulebook, the version and the fingerprint. One
+// that differs is refused, with the files' own fingerprint too, and so is a
+// fingerprint stated twice, in no form, or below a first line that is not a
+// release's; each with a step that writes no hash, and no copy is kept. A
+// tag that states the files' own fingerprint places the copy. One that
+// states none answers the sum, held to nothing, and keeps no copy: a
+// lightweight tag, a message that is not a release's, the older form
+// "rulebook v1.4.1" among them, a release's with no fingerprint line, and a
+// versions folder.
 func TestFetchOfAFirstPinReadsWhatTheTagStates(t *testing.T) {
 	t.Parallel()
 	sum := porttest.TreeSum(bookFiles())
@@ -57,22 +59,25 @@ func TestFetchOfAFirstPinReadsWhatTheTagStates(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
 			c.seed(w)
+			w.SeedRelease(bookFrom, "v0.9.0", bookFiles())
 			w.CommitTip(bookFrom, "README.md", "a rulebook\n")
 			w.Seed(fetchRepo, map[string]string{
-				".git":  "gitdir: elsewhere\n",
-				pinFile: `{"format":1,"rulebook":"book","source":"` + bookFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n",
+				".git":   "gitdir: elsewhere\n",
+				pinFile:  `{"format":1,"rulebook":"book","source":"` + bookFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n",
+				lockPath: lockJSON("book", "0.9.0", digest.Prefixed([]byte("a bundle")), "", sum),
 			})
 			got, err := fetchOn(t, w, "2026-11-22")
-			if _, held := w.Ports().Medium.Held(t.Context(), bookFrom, "1.0.0"); !errors.Is(held, port.ErrNotFetched) {
-				t.Errorf("Held = %v, want no copy kept", held)
+			wantKept := name == sameSum
+			if _, held := w.Ports().Medium.Held(t.Context(), bookFrom, "1.0.0"); errors.Is(held, port.ErrNotFetched) == wantKept {
+				t.Errorf("Held = %v, want a copy kept: %v", held, wantKept)
 			}
 			if c.refused == nil {
-				held := model.FetchHeldToNothing
+				state := model.FetchFirst
 				if name == sameSum {
-					held = model.FetchHeldToTag
+					state = model.FetchPlaced
 				}
-				if err != nil || got.State != model.FetchFirst || got.Sum != sum || got.HeldTo != held {
-					t.Errorf("FetchAt = %+v, %v, want the hash %s to write, held to %q", got, err, sum, held)
+				if err != nil || got.Pinned == nil || *got.Pinned != (model.FetchPinned{Version: "1.0.0", State: state, Sum: sum}) {
+					t.Errorf("FetchAt = %+v, %v, want release 1.0.0 %s with the sum %s", got, err, state, sum)
 				}
 				return
 			}
@@ -85,8 +90,8 @@ func TestFetchOfAFirstPinReadsWhatTheTagStates(t *testing.T) {
 					t.Errorf("Observed() = %q, want it to name %q", refusal.Observed(), s)
 				}
 			}
-			if !strings.Contains(refusal.Hint(), "publisher") || !strings.Contains(refusal.Hint(), "take it into no project") || got.Sum != "" {
-				t.Errorf("Hint() = %q, Sum = %q, want the publisher asked and no hash to write", refusal.Hint(), got.Sum)
+			if !strings.Contains(refusal.Hint(), "publisher") || !strings.Contains(refusal.Hint(), "take it into no project") || got.Pinned != nil {
+				t.Errorf("Hint() = %q, Pinned = %+v, want the publisher asked and no hash to write", refusal.Hint(), got.Pinned)
 			}
 		})
 	}

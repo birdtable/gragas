@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // walks counts the walks of each folder, whichever way they are asked for,
@@ -82,6 +83,8 @@ func pinnedProject(t *testing.T, locked string) (projWorld, model.Root, coreapi.
 		copies[version] = root
 	}
 	files[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
+	// a release past the lock is read only where its tag states its fingerprint
+	w.SeedTag(bookFrom, "v1.1.0", strings.Repeat("ab", 20), porttest.TagMessage("example", "1.1.0", sums["1.1.0"]))
 	files[".gragas/lock.json"] = lockOfRelease(locked, bundles[locked], sums[locked])
 	w.Seed(string(l.Root), files)
 	return w, l.Root, a, copies

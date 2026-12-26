@@ -217,7 +217,7 @@ func TestPresetInAProjectWithNothingToPlaceIsNotReady(t *testing.T) {
 		says, next string
 	}{
 		"no file placed": {upProject{lists: []string{"1.0.0"}, pin: "1.0.0"}, false, "places no file in a project", "gragas status"},
-		"no lock":        {upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}, true, "has no " + upLock, "gragas init"},
+		"no lock":        {upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}, true, "no lock beside the pin holds a release", "gragas init"},
 		"a folder": {upProject{files: map[string]string{pinFile: `{"format":1,"rulebook":"fixture-parent","source":"book","tags":["part:base"]}` + "\n"}},
 			true, "names a folder", "gragas status"},
 	} {
@@ -229,6 +229,15 @@ func TestPresetInAProjectWithNothingToPlaceIsNotReady(t *testing.T) {
 			_, _, check, change := presetIn(t, c.u)
 			_, cerr := check()
 			_, err := change()
+			if name == "no lock" {
+				// the reading of the project stops here, before anything of preset's
+				for _, err := range []error{cerr, err} {
+					if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), c.says) || !strings.Contains(err.Error(), "put "+upLock+" back") || !strings.Contains(err.Error(), "run "+c.next) {
+						t.Errorf("got %v, want not ready with %q, then the line to type %s", err, c.says, c.next)
+					}
+				}
+				return
+			}
 			for _, err := range []error{cerr, err} {
 				stop, ok := errors.AsType[*model.PresetStop](err)
 				if !ok || stop.Word != model.NotReady || !strings.Contains(stop.Why, c.says) || stop.Next != c.next || stop.Advice {

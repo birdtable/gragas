@@ -235,7 +235,7 @@ func TestExplainReadsTheInstalledBuildOnlyWhenItsFilesMatch(t *testing.T) {
 // the releases cache a rule's id fetches the pinned release, and a second
 // explain reads the copy; a path and a tool entry fetch nothing and are not
 // ready, naming the fetch. A release whose tree is not the lock's fingerprint
-// is refused at the lock and no copy is kept, and a fetch that fails is not
+// is refused at the pin and no copy is kept, and a fetch that fails is not
 // ready with the cause.
 //
 // Risk: a reading command that reaches the network for whatever is typed, or
@@ -286,8 +286,8 @@ func TestExplainFetchesThePinnedReleaseForARuleAloneAndOnlyOnce(t *testing.T) {
 		e.SeedRelease(explainSource, parentTag, moved)
 		_, err := e.explain(t, "", untooled)
 		notFetched(t, err, porttest.TreeSum(moved), porttest.TreeSum(e.release))
-		if next := coreapi.ProjectNext(err, "gragas version", nil); !strings.Contains(next, ".gragas/lock.json") {
-			t.Errorf("next = %q, want the lock's line", next)
+		if next := coreapi.ProjectNext(err, "gragas version", nil); !strings.Contains(next, ".gragas/pin.json") {
+			t.Errorf("next = %q, want the pin's line", next)
 		}
 		if _, err := e.Ports().Medium.Held(t.Context(), explainSource, "0.9.0"); !errors.Is(err, port.ErrNotFetched) {
 			t.Errorf("Held = %v, want the refused copy removed", err)

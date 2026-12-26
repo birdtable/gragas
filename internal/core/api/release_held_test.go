@@ -7,6 +7,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -55,7 +56,7 @@ func TestCheckReadsAPinnedTableReleaseAsItWasWalked(t *testing.T) {
 					project["book/"+at] = data
 				}
 			}
-			project[".gragas/lock.json"] = relock(t, w.World, root, sum)
+			project[".gragas/lock.json"] = lockOfRelease("1.1.0", digest.Prefixed([]byte(table)), sum)
 			w.Seed(string(root), project)
 			p := w.Ports()
 			if !c.folder {

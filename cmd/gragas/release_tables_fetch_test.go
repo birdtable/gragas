@@ -24,8 +24,7 @@ import (
 func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 	t.Parallel()
 	p := projectOfTables(t, nil)
-	cfg, dir, versions, release, hash, run := p.cfg, p.dir, p.versions, p.release, p.hash, p.run
-	wrong := "t2:" + strings.Repeat("0", 64)
+	cfg, dir, versions, release, run := p.cfg, p.dir, p.versions, p.release, p.run
 	var said string
 	lock := readIn(t, dir, ".gragas/lock.json")
 	tables, err := filepath.Glob(filepath.Join(release, "*.jsonl"))
@@ -51,6 +50,19 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 		t.Fatalf("gragas explain: exit %d\n%s", code, said)
 	}
 
+	// a pin that has moved on reads the lock's release, each file held to the
+	// lock's own digest of it; fetch brings both, so the table is edited after
+	next := filepath.Join(versions, "1.1.0")
+	if err := os.CopyFS(next, os.DirFS(release)); err != nil {
+		t.Fatal(err)
+	}
+	edit(t, next, "rulebook.json", `"version": "1.0.0"`, `"version": "1.1.0"`)
+	pin := strings.Replace(readIn(t, dir, ".gragas/pin.json"), `"version":"1.0.0"`, `"version":"1.1.0"`, 1)
+	writeIn(t, dir, ".gragas/pin.json", pin)
+	if code, said := run("fetch", "--apply"); code != 0 {
+		t.Fatalf("gragas fetch --apply: exit %d\n%s", code, said)
+	}
+
 	var held string
 	err = filepath.WalkDir(cfg.CacheDir, func(at string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || filepath.Base(filepath.Dir(at)) != "rules" {
@@ -69,23 +81,6 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	edit(t, filepath.Dir(held), filepath.Base(held), "handled or passed on", "ignored")
-	// a pin that has moved on reads the lock's release, each file held to the
-	// lock's own digest of it
-	next := filepath.Join(versions, "1.1.0")
-	if err := os.CopyFS(next, os.DirFS(release)); err != nil {
-		t.Fatal(err)
-	}
-	edit(t, next, "rulebook.json", `"version": "1.0.0"`, `"version": "1.1.0"`)
-	pin := strings.Replace(readIn(t, dir, ".gragas/pin.json"), `"version":"1.0.0"`, `"version":"1.1.0"`, 1)
-	writeIn(t, dir, ".gragas/pin.json", strings.Replace(pin, hash, wrong, 1))
-	_, said = run("fetch", "--apply")
-	moved := ""
-	for _, h := range regexp.MustCompile(`t2:[0-9a-f]{64}`).FindAllString(said, -1) {
-		if h != wrong {
-			moved = h
-		}
-	}
-	writeIn(t, dir, ".gragas/pin.json", strings.Replace(pin, hash, moved, 1))
 	code, said := run("explain", "go.errors.1")
 	if code == 0 || !strings.Contains(said, "rules/errors.jsonl has the digest") || !strings.Contains(said, "lock holds") || strings.Contains(said, "ignored") {
 		t.Errorf("gragas explain over an edited table: exit %d\n%s", code, said)

@@ -9,6 +9,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // unlistedVersions is a medium whose versions cannot be listed.
@@ -68,7 +69,11 @@ func TestAnUpgradeRefusedSaysNoListedName(t *testing.T) {
 		u.withdrawn = list
 		return u
 	}
-	held := upProject{lists: all, pin: "1.2.0", lock: "1.0.0", files: map[string]string{pinFile: upPin("1.2.0")}}
+	// the tag of the pin's release states another fingerprint than its files have
+	held := upProject{lists: all, pin: "1.2.0", lock: "1.0.0", git: true,
+		plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+			w.SeedTag(upFrom, "v1.2.0", strings.Repeat("ab", 20), porttest.TagMessage("fixture-parent", "1.2.0", "t2:"+strings.Repeat("0", 64)))
+		}}
 	given := listed("format: 1\nwithdrawn:\n  - {release: 1.2.0, reason: a rule that refuses good code, date: 2026-11-20}\n")
 	given.given = "1.2.0"
 	newerState := at
