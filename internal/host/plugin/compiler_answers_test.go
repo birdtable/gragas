@@ -33,26 +33,28 @@ type answerer struct {
 
 // answer is what the probe module of c answers with the operands push gives:
 // its result, or the first line of the error it ended in, which is its trap.
-func (a answerer) answer(push func(byte) []byte, c accepted) string {
+// The error is for a module that does not compile or does not instantiate,
+// which has no answer.
+func (a answerer) answer(push func(byte) []byte, c accepted) (string, error) {
 	cm, err := a.rt.CompileModule(a.ctx, probeModuleOf(push, c.args, c.instr, c.result))
 	if err != nil {
-		return "does not compile"
+		return "", fmt.Errorf("does not compile: %s", firstLine(err))
 	}
 	defer cm.Close(a.ctx)
 	inst, err := a.rt.InstantiateModule(a.ctx, cm, wazero.NewModuleConfig().WithName(""))
 	if err != nil {
-		return "does not instantiate: " + firstLine(err)
+		return "", fmt.Errorf("does not instantiate: %s", firstLine(err))
 	}
 	defer inst.Close(a.ctx)
 	got, err := inst.ExportedFunction("f").Call(a.ctx)
 	if err != nil {
-		return firstLine(err)
+		return firstLine(err), nil
 	}
 	// The high half of an i32's or an f32's slot is no part of the value.
 	if len(c.result) == 1 && (c.result[0] == i32 || c.result[0] == f32) {
 		got[0] &= 1<<32 - 1
 	}
-	return fmt.Sprintf("%#x", got)
+	return fmt.Sprintf("%#x", got), nil
 }
 
 // firstLine is err without the stack trace below it.
@@ -64,7 +66,8 @@ func firstLine(err error) string {
 // TestBothModesAnswerAlike: every module of the differential, each instruction
 // and shape wazero compiles past the control ones, answers the same under the
 // interpreter and under the compiler, the same result or the same trap, with
-// operands of zero and with others.
+// operands of zero and with others. A module that does not compile or does not
+// instantiate fails the row, under either.
 func TestBothModesAnswerAlike(t *testing.T) {
 	t.Parallel()
 	cases, _ := acceptedByWazero(t)
@@ -78,25 +81,37 @@ func TestBothModesAnswerAlike(t *testing.T) {
 		}
 		both = append(both, answerer{ctx: ctx, rt: rt})
 	}
-	var apart []string
+	var apart, unanswered []string
 	answered := 0
 	for _, operands := range []struct {
 		name string
 		push func(byte) []byte
 	}{{"zeros", constOf}, {"others", otherOf}} {
 		for _, c := range cases {
-			interpreted, compiled := both[0].answer(operands.push, c), both[1].answer(operands.push, c)
+			of := fmt.Sprintf("% x of [% x] to [% x], %s", c.instr, c.args, c.result, operands.name)
+			var got [2]string
+			for i, a := range both {
+				answer, err := a.answer(operands.push, c)
+				if err != nil {
+					unanswered = append(unanswered, fmt.Sprintf("%s: the %s: %v", of, modes()[i].name, err))
+				}
+				got[i] = answer
+			}
+			interpreted, compiled := got[0], got[1]
 			if strings.HasPrefix(interpreted, "[") {
 				answered++
 			}
 			if interpreted != compiled {
-				apart = append(apart, fmt.Sprintf("% x of [% x] to [% x], %s: the interpreter %s, the compiler %s", c.instr, c.args, c.result, operands.name, interpreted, compiled))
+				apart = append(apart, fmt.Sprintf("%s: the interpreter %s, the compiler %s", of, interpreted, compiled))
 			}
 		}
 	}
 	t.Logf("%d shapes, %d answers with a result", len(cases), answered)
 	if answered < len(cases) {
 		t.Errorf("%d answers of %d shapes hold a result; want most of the modules to run to their end", answered, len(cases))
+	}
+	if len(unanswered) > 0 {
+		t.Errorf("%d modules have no answer; the first:\n%s", len(unanswered), strings.Join(unanswered[:min(len(unanswered), 20)], "\n"))
 	}
 	if len(apart) > 0 {
 		t.Errorf("the modes part in %d cases; the first:\n%s", len(apart), strings.Join(apart[:min(len(apart), 20)], "\n"))
