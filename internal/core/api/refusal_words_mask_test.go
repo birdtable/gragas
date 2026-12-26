@@ -161,8 +161,13 @@ func TestAFileInTheWayIsSaidUnderTheNamesList(t *testing.T) {
 				t.Fatalf("outcome = %+v, want it refused", out)
 			}
 			up := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: map[string]string{"1.0.0": placedText, "1.1.0": "new\n"}}
+			up.spoil = mergesOwn()
 			r := up.release(t, "1.0.0")
 			up.files = map[string]string{placedAt: c.have, upLock: holding(upLockOf("1.0.0", porttest.TreeSum(r), r), placedText)}
+			up.plant = func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+				joins(w, rootOf(t, w))
+				approvesShipped(w, up.release(t, "1.1.0"))
+			}
 			_, _, ref, err := upgraded(t, underList(up, c.list))
 			if err != nil || ref == nil || !strings.Contains(ref.Observed(), strings.TrimSuffix(c.says, `\n"`)) || !strings.Contains(ref.Hint(), c.hint) {
 				t.Errorf("an upgrade is refused as %+v, %v; want %s and %s", ref, err, c.says, c.hint)

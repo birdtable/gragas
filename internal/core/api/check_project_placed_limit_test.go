@@ -55,6 +55,7 @@ func TestCheckSaysNotCheckedWhereTheEntriesRequestIsOverItsCap(t *testing.T) {
 			own:     own,
 			files:   files,
 			install: cappedEntries(readsProjectFile("package.json", `"knip"`, files), &size),
+			bundle:  boundStandin(t),
 			wrap:    readsScratch,
 		}.check(t)
 		if err != nil {

@@ -480,8 +480,8 @@ func TestARunThatCannotBeRolledBackIsNotWaitedFor(t *testing.T) {
 	}
 }
 
-// TestTwoChecksOfThreeReadsBothRead: a second check comes before each read of
-// the first, and both read every tool.
+// TestTwoChecksOfThreeReadsBothRead: a second check comes before the run of
+// the first one's reads begins, and both read every tool.
 func TestTwoChecksOfThreeReadsBothRead(t *testing.T) {
 	t.Parallel()
 	tools := []string{"lint-a", "lint-b", "lint-c"}
@@ -509,8 +509,8 @@ func TestTwoChecksOfThreeReadsBothRead(t *testing.T) {
 		read(other)
 	}}
 	read(a)
-	if n != len(tools) {
-		t.Errorf("%d begins, want one for each of the %d tools", n, len(tools))
+	if n != 1 {
+		t.Errorf("%d begins, want one for the check", n)
 	}
 	if open := openRuns(t, w.World, l.Root); len(open) != 0 {
 		t.Errorf("open runs %v, want none", open)

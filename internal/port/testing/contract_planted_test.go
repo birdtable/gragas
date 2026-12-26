@@ -27,9 +27,10 @@ const control = "control"
 // fails for another reason (a broken fake, a suite that no longer reaches the fault) is red and named.
 func wants() map[string]string {
 	return map[string]string{
-		"a suite that passes":                                 "unused",
-		"a suite that fails":                                  "the reason it fails",
-		"patterns that leave nothing out":                     "Excluded(",
+		"a suite that passes":                     "unused",
+		"a suite that fails":                      "the reason it fails",
+		"patterns that leave nothing out":         "Excluded(",
+		"several texts answered in another order": "ExcludedEach = ",
 		"frozen":                                              "Now is 1970-01-01",
 		"ahead":                                               "Now is 2100-01-01",
 		"a relative path":                                     "the relative path \"",
@@ -371,7 +372,20 @@ type planted struct {
 	bases   func(ctx context.Context, root model.Root, a, b string) ([]string, error)
 	// excluded stands for History.Excluded.
 	excluded func(ctx context.Context, root model.Root, folder string, patterns []byte, fold bool) ([]string, error)
+	each     func(ctx context.Context, root model.Root, folder string, texts [][]byte, fold bool) ([]model.Match, error)
 	head     func(ctx context.Context, root model.Root) (model.HeadTree, error)
+}
+
+// eachExcluder is History's capability ExcludedEach.
+type eachExcluder interface {
+	ExcludedEach(ctx context.Context, root model.Root, folder string, texts [][]byte, fold bool) ([]model.Match, error)
+}
+
+func (p planted) ExcludedEach(ctx context.Context, root model.Root, folder string, texts [][]byte, fold bool) ([]model.Match, error) {
+	if p.each != nil {
+		return p.each(ctx, root, folder, texts, fold)
+	}
+	return p.History.(eachExcluder).ExcludedEach(ctx, root, folder, texts, fold)
 }
 
 // headTree is History's capability HeadTree.
@@ -548,6 +562,13 @@ func TestAHistoryThatReadsTheWrongTreeFailsTheHistorySuite(t *testing.T) {
 		"patterns that leave nothing out": func(h port.History) port.History {
 			return planted{History: h, excluded: func(context.Context, model.Root, string, []byte, bool) ([]string, error) {
 				return []string{}, nil
+			}}
+		},
+		"several texts answered in another order": func(h port.History) port.History {
+			return planted{History: h, each: func(ctx context.Context, root model.Root, folder string, texts [][]byte, fold bool) ([]model.Match, error) {
+				out, err := h.(eachExcluder).ExcludedEach(ctx, root, folder, texts, fold)
+				slices.Reverse(out)
+				return out, err
 			}}
 		},
 		"the index as the branch's tree": func(h port.History) port.History {

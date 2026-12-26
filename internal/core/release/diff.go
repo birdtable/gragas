@@ -382,7 +382,7 @@ func sameScope(a, b model.Rule) bool {
 	if b.Scope != nil {
 		bs = *b.Scope
 	}
-	if !slices.Equal(as.Parts, bs.Parts) || !slices.Equal(as.Paths, bs.Paths) || !slices.Equal(as.Kinds, bs.Kinds) {
+	if !slices.Equal(as.Parts, bs.Parts) || !slices.Equal(as.Paths, bs.Paths) || !slices.Equal(as.Kinds, bs.Kinds) || !slices.Equal(as.Tags, bs.Tags) {
 		return false
 	}
 	if slices.EqualFunc(a.Exemptions, b.Exemptions, sameExemption) {
@@ -399,12 +399,15 @@ func sameScope(a, b model.Rule) bool {
 // sameExemption is whether two exemptions are written alike, the reason apart:
 // it is display only.
 func sameExemption(a, b model.Exemption) bool {
-	return slices.Equal(a.Paths, b.Paths) && slices.Equal(a.Kinds, b.Kinds)
+	return slices.Equal(a.Paths, b.Paths) && slices.Equal(a.Kinds, b.Kinds) && slices.Equal(a.Tags, b.Tags)
 }
 
 // together is whether an exemption of es holds both paths and kinds.
 func together(es []model.Exemption) bool {
-	return slices.ContainsFunc(es, func(e model.Exemption) bool { return len(e.Paths) > 0 && len(e.Kinds) > 0 })
+	return slices.ContainsFunc(es, func(e model.Exemption) bool { // tags of two dimensions, or tags with anything else, hold together
+		tagged := len(e.Tags) > 0 && (len(e.Paths) > 0 || len(e.Kinds) > 0 || len(e.Tags) > 1)
+		return tagged || len(e.Paths) > 0 && len(e.Kinds) > 0
+	})
 }
 
 // exempted are the paths and the kinds a rule is exempt from, each in the order
@@ -414,6 +417,8 @@ func exempted(r model.Rule) (paths, kinds []string) {
 	for _, e := range r.Exemptions {
 		paths = append(paths, e.Paths...)
 		kinds = append(kinds, e.Kinds...)
+		// a tag alone lifts as a kind alone does, and no kind slug holds a colon
+		kinds = append(kinds, e.Tags...)
 	}
 	return paths, kinds
 }

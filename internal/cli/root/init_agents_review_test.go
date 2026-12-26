@@ -14,7 +14,7 @@ import (
 // reviewerManifest is helper as a reviewer: a folder and a file, no field for
 // file patterns and no hook.
 func reviewerManifest(module []byte) []byte {
-	return []byte(`{"contract":3,"harness":{"folder":".reviewer","index":"REVIEW.md"},"kind":"harness","name":"helper",` +
+	return []byte(`{"contract":4,"harness":{"folder":".reviewer","index":"REVIEW.md"},"kind":"harness","name":"helper",` +
 		`"needs":[],"version":"1.0.0","wasm":"` + digest.Prefixed(module) + `"}` + "\n")
 }
 

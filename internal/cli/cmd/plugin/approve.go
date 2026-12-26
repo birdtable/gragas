@@ -206,11 +206,8 @@ func approvalScreen(a model.PluginApproval) []model.Block {
 		"tool         " + a.Tool + " " + a.ToolVersions,
 		"grants       " + string(a.GrantsDigest),
 	}
-	if a.Preset != "" {
-		facts = append(facts, "preset       "+a.Preset)
-	}
-	for _, p := range a.PresetMore {
-		facts = append(facts, "preset       "+p)
+	for _, name := range a.Builds {
+		facts = append(facts, "builds       "+name)
 	}
 	for _, r := range a.Reads {
 		facts = append(facts, "reads        "+r)

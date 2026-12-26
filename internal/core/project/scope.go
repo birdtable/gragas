@@ -22,6 +22,9 @@ type Scope struct {
 	// Kinds are the kinds declared: the manifest's, or the pin's when it
 	// names none.
 	Kinds []string
+	// Tags are the pin's tags of every other dimension, each dimension:name; a
+	// manifest does not narrow them.
+	Tags []string
 	// Name is the manifest's label, "" when it has none.
 	Name string
 	// Widened are the findings of a manifest that names a part or a kind the
@@ -41,7 +44,7 @@ func ScopeOf(tree port.Tree, l Loaded, names Names, rel string) (Scope, error) {
 	if err != nil {
 		return Scope{}, err
 	}
-	out := Scope{Parts: slices.Clone(l.Pin.Parts()), Kinds: slices.Clone(l.Pin.Kinds())}
+	out := ScopeFrom(l.Pin.Tags)
 	for ; ; dir = up(dir) {
 		file := path.Join(dir, names.Manifest)
 		e, err := tree.Stat(l.Root, file)
@@ -101,7 +104,7 @@ func narrowed(tree port.Tree, l Loaded, file string, pin Scope) (Scope, error) {
 	if err != nil {
 		return Scope{}, err
 	}
-	out := Scope{Manifest: file, Name: m.Name, Kinds: pin.Kinds}
+	out := Scope{Manifest: file, Name: m.Name, Kinds: pin.Kinds, Tags: pin.Tags}
 	within := func(what string, named, allowed []string) []string {
 		var kept []string
 		for _, n := range named {

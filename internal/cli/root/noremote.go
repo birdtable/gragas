@@ -105,6 +105,11 @@ func (h NoHistory) Excluded(context.Context, model.Root, string, []byte, bool) (
 	return nil, h.fail()
 }
 
+// ExcludedEach answers the error of the history.
+func (h NoHistory) ExcludedEach(context.Context, model.Root, string, [][]byte, bool) ([]model.Match, error) {
+	return nil, h.fail()
+}
+
 // HeadTree answers the error of the history.
 func (h NoHistory) HeadTree(context.Context, model.Root) (model.HeadTree, error) {
 	return model.HeadTree{}, h.fail()
@@ -150,6 +155,16 @@ func (NoMedium) Release(context.Context, string, string) (model.Placed, error) {
 // Held answers port.ErrUnavailable.
 func (NoMedium) Held(context.Context, string, string) (model.Placed, error) {
 	return model.Placed{}, noGit("read a fetched release")
+}
+
+// Filled answers port.ErrUnavailable.
+func (NoMedium) Filled(context.Context, string) (model.Root, error) {
+	return "", noGit("read a release filled from an installed package")
+}
+
+// Fill answers port.ErrUnavailable, and asks for no file.
+func (NoMedium) Fill(context.Context, string, func(put func(path string, data []byte) error) error) (model.Root, error) {
+	return "", noGit("fill a release from an installed package")
 }
 
 // Withdrawn answers port.ErrUnavailable.

@@ -81,49 +81,37 @@ func (o *opened) typed(ctx context.Context, r plugin.Request) (canon.Value, erro
 	}
 	switch r.Op {
 	case plugin.OpPlan:
-		var in plugin.PlanRequest
-		if err := in.FromCanon(r.Body); err != nil {
-			return nil, bad(err)
-		}
-		a, err := o.Plan(ctx, in)
-		return a.ToCanon(), err
+		return decoded(ctx, r.Body, bad, o.Plan)
 	case plugin.OpEntries:
-		var in plugin.EntriesRequest
-		if err := in.FromCanon(r.Body); err != nil {
-			return nil, bad(err)
-		}
-		a, err := o.Entries(ctx, in)
-		return a.ToCanon(), err
+		return decoded(ctx, r.Body, bad, o.Entries)
 	case plugin.OpFindings:
-		var in plugin.FindingsRequest
-		if err := in.FromCanon(r.Body); err != nil {
-			return nil, bad(err)
-		}
-		a, err := o.Findings(ctx, in)
-		return a.ToCanon(), err
+		return decoded(ctx, r.Body, bad, o.Findings)
 	case plugin.OpRank:
-		var in plugin.RankRequest
-		if err := in.FromCanon(r.Body); err != nil {
-			return nil, bad(err)
-		}
-		a, err := o.Rank(ctx, in)
-		return a.ToCanon(), err
-	case plugin.OpPreset:
-		var in plugin.PresetRequest
-		if err := in.FromCanon(r.Body); err != nil {
-			return nil, bad(err)
-		}
-		a, err := o.Preset(ctx, in)
-		return a.ToCanon(), err
-	case plugin.OpMerge:
-		var in plugin.MergeRequest
-		if err := in.FromCanon(r.Body); err != nil {
-			return nil, bad(err)
-		}
-		a, err := o.Merge(ctx, in)
-		return a.ToCanon(), err
+		return decoded(ctx, r.Body, bad, o.Rank)
+	case plugin.OpBuild:
+		return decoded(ctx, r.Body, bad, o.Build)
+	case plugin.OpCompare:
+		return decoded(ctx, r.Body, bad, o.Compare)
+	case plugin.OpReport:
+		return decoded(ctx, r.Body, bad, o.Report)
+	case plugin.OpComments:
+		return decoded(ctx, r.Body, bad, o.Comments)
 	}
 	return nil, &plugin.CallError{Code: plugin.CodeUnsupported, Message: "no such operation"}
+}
+
+// decoded is what on answers to body, read as its request; refused says why a
+// body is none.
+func decoded[Q any, A interface{ ToCanon() canon.Value }, P interface {
+	*Q
+	FromCanon(v canon.Value) error
+}](ctx context.Context, body canon.Value, refused func(error) error, on func(context.Context, Q) (A, error)) (canon.Value, error) {
+	var in Q
+	if err := P(&in).FromCanon(body); err != nil {
+		return nil, refused(err)
+	}
+	a, err := on(ctx, in)
+	return a.ToCanon(), err
 }
 
 // failed is the wire's error document of code, with message.

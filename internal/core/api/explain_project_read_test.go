@@ -166,10 +166,9 @@ func TestAPathUnderAPartReturnsARuleAToolHoldsAndOneNoToolHolds(t *testing.T) {
 }
 
 // TestExplainExemptsAFileByItsPackageAsCheckDoes: check matches an exemption's
-// paths against the folder of the deepest package that holds a file, so an
-// exemption of gen/** lifts nothing in gen/a.go while the only package is at
-// the root, and does once gen is a package.
-// Risk: explain says exempt where check reports.
+// paths against each file, so an exemption of gen/** lifts gen/sub/a.go whether
+// or not gen is a package.
+// Risk: explain says a rule applies where check says exempt.
 func TestExplainExemptsAFileByItsPackageAsCheckDoes(t *testing.T) {
 	t.Parallel()
 	rows := []project.IndexRow{{ID: "gen.free.1", Exemptions: []project.IndexExemption{{Paths: []string{"gen/**"}}}}}
@@ -177,7 +176,7 @@ func TestExplainExemptsAFileByItsPackageAsCheckDoes(t *testing.T) {
 		name, manifest string
 		want           int
 	}{
-		{"the only package is at the root", ".gragas/manifest.json", 1},
+		{"the only package is at the root", ".gragas/manifest.json", 0},
 		{"the folder is a package", "gen/sub/.gragas/manifest.json", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -22,6 +22,10 @@ type pinned struct {
 	// holds this release. It decides nothing: a tag that names another
 	// commit now is a warning (pinnedRelease.moved).
 	commit string
+	// own is the project's entry for this release, set where the command only
+	// shows it (ProjectAsk.further): its installed package may hold it. The zero
+	// value is looked for as a fetched copy alone.
+	own model.ProjectRelease
 	// sum is the walk this run already made of the release's copy, the zero
 	// value for none (release.Want.Sum).
 	sum model.TreeSum

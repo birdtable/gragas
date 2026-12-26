@@ -32,7 +32,7 @@ func TestAGeneratedBookAnswersWhichRulesApply(t *testing.T) {
 		// The generated file's exemption is by a glob of files, which goes by the
 		// package's folder and so lifts nothing: it has the 23. No file has the
 		// rule that is exempt in the whole package.
-		for path, want := range map[string]int{b.Written(): b.Applying(), b.Generated(): b.Applying(), "src/none.ts": 0} {
+		for path, want := range map[string]int{b.Written(): b.Applying(), b.Generated(): b.ApplyingGenerated(), "src/none.ts": 0} {
 			got, err := scaletest.FileRules(t.Context(), rb, path)
 			if err != nil || len(got.Rows) != want {
 				t.Errorf("%s: %s has %d rows, %v; want %d", name, path, len(got.Rows), err, want)

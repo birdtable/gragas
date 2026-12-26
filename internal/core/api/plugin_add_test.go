@@ -19,7 +19,7 @@ import (
 
 func addAsk(root model.Root, run string) coreapi.PluginAddAsk {
 	mod := []byte("\x00asm\x01\x00\x00\x00standin")
-	man := []byte(`{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + string(digest.Prefixed(mod)) + `"}` + "\n")
+	man := []byte(`{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + string(digest.Prefixed(mod)) + `"}` + "\n")
 	a := changeAsk(root, "gragas plugin add")
 	a.Run = run
 	return coreapi.PluginAddAsk{

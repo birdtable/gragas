@@ -274,7 +274,7 @@ func TestAWaivedRulesOptionsAreNotAsked(t *testing.T) {
 // Risk: a tool that extends is never judged, or is said to be held unread.
 func TestATscShapedToolIsHeldAgainstItsManifestsPreset(t *testing.T) {
 	t.Parallel()
-	manifest := plugin.Tool{Tool: "tsc", Extends: true, Preset: &plugin.ManifestPreset{Path: "tsconfig.json"},
+	manifest := plugin.Tool{Tool: "tsc", Extends: true, Build: &plugin.ManifestBuild{Names: []string{"tsconfig.json"}},
 		Config: &plugin.ToolConfig{Files: []string{"tsconfig.json"}}}
 	bound := boundIn(model.Book{Rules: []model.Rule{{ID: "ts.a.1", Status: model.Active,
 		Bindings: []model.Binding{{Tool: "tsc", Target: model.TargetType("source"), Key: "strict", Severity: "error"}}}}},
@@ -353,7 +353,7 @@ func TestAPlacedFileAloneNeedsEntriesToBeJudged(t *testing.T) {
 		manifest plugin.Tool
 		read     bool
 	}{
-		"go, a file and no entries": {manifest: plugin.Tool{Tool: "go", Setting: flags, Provides: []plugin.Op{plugin.OpPlan, plugin.OpPreset}}},
+		"go, a file and no entries": {manifest: plugin.Tool{Tool: "go", Setting: flags, Provides: []plugin.Op{plugin.OpPlan, plugin.OpBuild}}},
 		"a file and entries":        {manifest: plugin.Tool{Tool: "lint", Setting: flags, Provides: entries}, read: true},
 		"a config block":            {manifest: plugin.Tool{Tool: "lint", Config: &plugin.ToolConfig{Files: []string{"lint.yml"}}}, read: true},
 		"neither":                   {manifest: plugin.Tool{Tool: "lint", Provides: entries}},

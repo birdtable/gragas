@@ -26,10 +26,19 @@ func partedBook() []model.StoreFile {
 	for i := range book {
 		switch book[i].Name {
 		case "dimensions.jsonl":
+			// a dimension that refuses needs a tag a project can declare, and language has none here
+			book[i].Data = []byte(strings.ReplaceAll(string(book[i].Data),
+				`"dimension_id":"language","when_missing":"refuse"`, `"dimension_id":"language","when_missing":"nothing"`))
 			book[i].Data = append(book[i].Data, `{"description":"d","dimension_id":"part","when_missing":"nothing"}`+"\n"...)
 		case "tag_matchers.jsonl":
+			// a rulebook spells a kind's tag id kind.<slug>, which a project declares as kind:<slug>
+			book[i].Data = []byte(strings.ReplaceAll(string(book[i].Data), `"tag_id":"kind:`, `"tag_id":"kind.`))
+			// a scope matches a file by its paths, and no tag may match both ways
+			book[i].Data = []byte(strings.ReplaceAll(string(book[i].Data),
+				`{"matcher_kind":"declared","name":"language:go","pattern":null,"tag_id":"language:go"}`+"\n", ""))
 			book[i].Data = append(book[i].Data, `{"matcher_kind":"declared","name":"part:go","pattern":null,"tag_id":"go"}`+"\n"...)
 		case "tags.jsonl":
+			book[i].Data = []byte(strings.ReplaceAll(string(book[i].Data), `"tag_id":"kind:`, `"tag_id":"kind.`))
 			book[i].Data = append(book[i].Data, `{"description":"d","dimension_id":"part","tag_id":"go"}`+"\n"...)
 		}
 	}
@@ -37,7 +46,7 @@ func partedBook() []model.StoreFile {
 }
 
 // scopedBook is factsBook with rules: a scope of a file's language and one of a
-// package's kind, a rule in both, a rule with no scope, a proposed rule, and a
+// package's kind, a rule in each, a rule with no scope, a proposed rule, and a
 // saved query of its own.
 func scopedBook() []model.StoreFile {
 	return append(partedBook(),
@@ -46,7 +55,7 @@ func scopedBook() []model.StoreFile {
 			`{"scope_id":"cli","description":"a command line program"}`),
 		rowsFile("scope_tags",
 			`{"scope_id":"go-files","tag_id":"language:go","is_excluded":false}`,
-			`{"scope_id":"cli","tag_id":"kind:cli","is_excluded":false}`),
+			`{"scope_id":"cli","tag_id":"kind.cli","is_excluded":false}`),
 		rowsFile("rules",
 			`{"rule_id":"go.errors.1","statement":"wrap an error","strength":"must","status":"active","origin":"authored"}`,
 			`{"rule_id":"go.exit.1","statement":"exit with a code","strength":"must","status":"trial","origin":"authored"}`,
@@ -54,7 +63,6 @@ func scopedBook() []model.StoreFile {
 			`{"rule_id":"go.docs.1","statement":"say what it does","strength":"should","status":"active","origin":"authored"}`),
 		rowsFile("rule_scopes",
 			`{"rule_id":"go.errors.1","scope_id":"go-files"}`,
-			`{"rule_id":"go.errors.1","scope_id":"cli"}`,
 			`{"rule_id":"go.exit.1","scope_id":"cli"}`,
 			`{"rule_id":"go.errors.2","scope_id":"go-files"}`),
 		rowsFile("saved_queries",
@@ -62,8 +70,8 @@ func scopedBook() []model.StoreFile {
 }
 
 // TestTheRulesForAFileAreGroupedByEachScopeThatHeld: on a project of one
-// package, a rule that applies by the file's language and by the package's kind
-// is in both groups, a rule with no scope is in a group of its own, a proposed
+// package, a rule that applies by the file's language and one that applies by
+// the package's kind are each in the group of their scope, a rule with no scope is in a group of its own, a proposed
 // rule is in none, and a path the tree does not have is named as not
 // understood.
 func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
@@ -104,7 +112,7 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 	}
 	want := []string{
 		"(no scope)|file|rules with no scope, which apply wherever their part is||go.docs.1",
-		"cli|package|a command line program|kind:cli|go.errors.1,go.exit.1",
+		"cli|package|a command line program|kind.cli|go.exit.1",
 		"go-files|file|Go source|language:go|go.errors.1",
 	}
 	if !slices.Equal(groups, want) {
@@ -152,20 +160,19 @@ func TestARulebooksQueryWithAShippedNameIsAFinding(t *testing.T) {
 
 // TestTheRulesForTheRealPathAreGroupedInFull: cmd/tool/root.go with as many
 // rules as the real rulebook holds for it, 155 by its language and 124 by its
-// package's kind, is answered in one group per scope with every rule, and a
-// rule held by both is in both.
+// package's kind, is answered in one group per scope with every rule.
 func TestTheRulesForTheRealPathAreGroupedInFull(t *testing.T) {
 	t.Parallel()
-	const byFile, byPackage, byBoth = 155, 124, 7
+	const byFile, byPackage = 155, 124
 	rules := []string{}
 	held := []string{}
-	for i := range byFile + byPackage - byBoth {
+	for i := range byFile + byPackage {
 		id := fmt.Sprintf("go.style.%03d", i+1)
 		rules = append(rules, `{"rule_id":"`+id+`","statement":"one rule","strength":"must","status":"active","origin":"authored"}`)
 		if i < byFile {
 			held = append(held, `{"rule_id":"`+id+`","scope_id":"go-files"}`)
 		}
-		if i >= byFile-byBoth {
+		if i >= byFile {
 			held = append(held, `{"rule_id":"`+id+`","scope_id":"cli"}`)
 		}
 	}
@@ -175,7 +182,7 @@ func TestTheRulesForTheRealPathAreGroupedInFull(t *testing.T) {
 			`{"scope_id":"cli","description":"a command line program"}`),
 		rowsFile("scope_tags",
 			`{"scope_id":"go-files","tag_id":"language:go","is_excluded":false}`,
-			`{"scope_id":"cli","tag_id":"kind:cli","is_excluded":false}`),
+			`{"scope_id":"cli","tag_id":"kind.cli","is_excluded":false}`),
 		rowsFile("rules", rules...),
 		rowsFile("rule_scopes", held...))
 	const root = "cmd/tool/root.go"
@@ -215,13 +222,7 @@ func TestTheRulesForTheRealPathAreGroupedInFull(t *testing.T) {
 	if want := []string{fmt.Sprintf("cli|package|%d", byPackage), fmt.Sprintf("go-files|file|%d", byFile)}; !slices.Equal(groups, want) {
 		t.Errorf("groups = %q, want %q", groups, want)
 	}
-	twice := 0
-	for _, n := range in {
-		if n == 2 {
-			twice++
-		}
-	}
-	if len(in) != byFile+byPackage-byBoth || twice != byBoth {
-		t.Errorf("%d rules of which %d are in both groups, want %d and %d", len(in), twice, byFile+byPackage-byBoth, byBoth)
+	if len(in) != byFile+byPackage {
+		t.Errorf("%d rules, want %d, each in one group", len(in), byFile+byPackage)
 	}
 }

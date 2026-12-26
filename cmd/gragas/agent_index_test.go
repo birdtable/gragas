@@ -22,7 +22,7 @@ func indexedBook(subject string) []model.StoreFile {
 		case "dimensions.jsonl":
 			book[i] = rowsFile("dimensions",
 				`{"description":"d","dimension_id":"kind","when_missing":"refuse"}`,
-				`{"description":"d","dimension_id":"language","when_missing":"refuse"}`,
+				`{"description":"d","dimension_id":"language","when_missing":"nothing"}`,
 				`{"description":"d","dimension_id":"part","when_missing":"nothing"}`,
 				`{"description":"d","dimension_id":"uses","when_missing":"nothing"}`,
 				`{"description":"d","dimension_id":"concern","when_missing":"nothing"}`)

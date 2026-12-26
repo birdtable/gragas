@@ -64,7 +64,7 @@ func TestARuleOfTablesExemptedByAPathTagIsLiftedOnlyThere(t *testing.T) {
 	}
 	scope := project.Scope{Parts: []string{"base"}}
 	for at, want := range map[string]project.Verdict{"gen/api": project.Exempt, "src/api": project.InScope} {
-		if got := scope.Applies(b.Book.Rules[0], at, match).Verdict; got != want {
+		if got := scope.Applies(b.Book.Rules[0]).File(at+"/a.go", match); got != want {
 			t.Errorf("in %q the verdict is %d, want %d; the rule's exemptions are %+v", at, got, want, b.Book.Rules[0].Exemptions)
 		}
 	}

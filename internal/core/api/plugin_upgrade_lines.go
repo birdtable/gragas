@@ -204,9 +204,6 @@ func linkLines(old, now modelplugin.Tool, say func(string) string) []string {
 	if baselineText(old) != baselineText(now) {
 		lines = append(lines, "the baseline changed: "+orNone(baselineText(saidNow))+" (was "+orNone(baselineText(saidOld))+")")
 	}
-	if importShown(old) != importShown(now) {
-		lines = append(lines, "the wiring import changed: "+orNone(importShown(saidNow))+" (was "+orNone(importShown(saidOld))+")")
-	}
 	return lines
 }
 
@@ -217,18 +214,6 @@ func baselineText(m modelplugin.Tool) string {
 		return "set " + at + " to " + value
 	}
 	return command
-}
-
-// importShown is where a manifest's wiring says the project's config names the
-// config it extends, and in what form, as shown text; "" for none.
-func importShown(m modelplugin.Tool) string {
-	if m.Wiring == nil || m.Wiring.Import == nil {
-		return ""
-	}
-	if m.Wiring.Import.Form == modelplugin.WiringFormModule {
-		return "an import at the top of the config, form module"
-	}
-	return modelplugin.Shown(m.Wiring.Import.At) + " as " + modelplugin.Shown(string(m.Wiring.Import.Form))
 }
 
 // saidGrant is one grant as the manifest holds it, which tells what moved, and

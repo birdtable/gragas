@@ -1,6 +1,6 @@
 // Command standin is the source of standin.wasm, the one plugin gragas keeps:
 // a small program for wasip1 that reads one request on
-// stdin and writes one response on stdout, the wire of plugin contract 3. It
+// stdin and writes one response on stdout, the wire of plugin contract 4. It
 // serves no tool. Its answers are deterministic functions of the request, the
 // same ones the in-memory fake of internal/port/testing gives, and the suite of
 // internal/port/contracttest holds the two to the same cases. It cannot use the
@@ -45,7 +45,7 @@ func Answer(op string, body []byte) []byte {
 	if err := json.Unmarshal(body, &b); err != nil {
 		return failure(plugin.CodeBug, "", "%s", "the body is no object")
 	}
-	if !slices.Contains([]plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpPreset}, plugin.Op(op)) {
+	if !slices.Contains([]plugin.Op{plugin.OpPlan, plugin.OpEntries, plugin.OpFindings, plugin.OpRank, plugin.OpBuild, plugin.OpCompare, plugin.OpReport, plugin.OpComments}, plugin.Op(op)) {
 		return failure(plugin.CodeUnsupported, "", "the standin serves no %s", op)
 	}
 	if leaves != "" && op == leaves {
@@ -72,10 +72,14 @@ func Answer(op string, body []byte) []byte {
 		return findings(b)
 	case plugin.OpRank:
 		return rank(b)
-	case plugin.OpPreset:
-		return preset(b)
-	case plugin.OpMerge:
-		return failure(plugin.CodeUnsupported, "", "the standin serves no %s", op)
+	case plugin.OpBuild:
+		return build(body)
+	case plugin.OpCompare:
+		return compare(body)
+	case plugin.OpReport:
+		return report(b)
+	case plugin.OpComments:
+		return comments(b)
 	}
 	return failure(plugin.CodeUnsupported, "", "the standin serves no %s", op)
 }
@@ -123,8 +127,14 @@ func malformed(op plugin.Op, body []byte) []byte {
 		rerr = (&plugin.FindingsRequest{}).FromCanon(v)
 	case plugin.OpRank:
 		rerr = (&plugin.RankRequest{}).FromCanon(v)
-	default:
-		rerr = (&plugin.PresetRequest{}).FromCanon(v)
+	case plugin.OpBuild:
+		rerr = (&plugin.BuildRequest{}).FromCanon(v)
+	case plugin.OpCompare:
+		rerr = (&plugin.CompareRequest{}).FromCanon(v)
+	case plugin.OpReport:
+		rerr = (&plugin.ReportRequest{}).FromCanon(v)
+	case plugin.OpComments:
+		rerr = (&plugin.CommentsRequest{}).FromCanon(v)
 	}
 	if rerr != nil {
 		return failure(plugin.CodeBug, "", "the body is no request of %s: %v", op, rerr)
@@ -427,48 +437,4 @@ func rank(b obj) []byte {
 		}
 	}
 	return doc(wire.Canonical(plugin.RankResponse{Words: words}.ToCanon()))
-}
-
-// presetEntry is the key and severity of one entry of a preset request.
-type presetEntry struct{ key, severity string }
-
-// presetEntries reads the entries of a preset request, and the answer to give
-// for one the standin refuses.
-func presetEntries(b obj) ([]presetEntry, []byte) {
-	var es []presetEntry
-	for i, r := range get[list](b["entries"]) {
-		o := get[obj](r)
-		at := "/entries/" + strconv.Itoa(i)
-		key := get[string](o["key"])
-		switch {
-		case get[string](o["target"]) != string(plugin.TargetSource):
-			return nil, failure(plugin.CodeUnsupported, at+"/target", "%s", "the standin serves source only")
-		case o["options"] != nil:
-			return nil, failure(plugin.CodeRefused, at+"/options", "%s", "the standin writes no options")
-		case key == "bug":
-			return nil, failure(plugin.CodeBug, "", "%s", "the standin was asked for the key that is its own bug")
-		}
-		es = append(es, presetEntry{key, get[string](o["severity"])})
-	}
-	return es, nil
-}
-
-func preset(b obj) []byte {
-	es, refused := presetEntries(b)
-	if refused != nil {
-		return refused
-	}
-	slices.SortFunc(es, func(x, y presetEntry) int { return strings.Compare(x.key, y.key) })
-	var sb strings.Builder
-	if mark, present := str(b, "mark"); present {
-		sb.WriteString("# " + mark + "\n")
-	}
-	for _, e := range es {
-		sb.WriteString(e.key)
-		if e.severity != "" {
-			sb.WriteString(" " + e.severity)
-		}
-		sb.WriteString("\n")
-	}
-	return doc(wire.Canonical(plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: sb.String()}}}.ToCanon()))
 }

@@ -1,0 +1,1 @@
+{"ok":{"final":true,"independent":true,"steps":[{"kind":"run","program":"p","argv":["a"],"place":[{"path":"probe.js","data":{"text":""}}]},{"kind":"run","program":"p","argv":["b"],"place":[{"path":"probe.js","data":{"text":""}}]}]}}

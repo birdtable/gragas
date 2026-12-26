@@ -89,16 +89,17 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return model.ProjectCheck{}, nil, fmt.Errorf("open the project to read: %w", err)
 	}
 	date := dateOf(ask.Today)
-	units, walked, nested, err := projectUnits(ctx, p, repo, l, ask)
+	units, walked, nested, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(rep.Book.Vocabulary))
 	if err != nil {
 		return model.ProjectCheck{}, nil, projectNotReady(err)
 	}
-	sc := scopeBook(rep.Book, units, l.Pin.Kinds())
+	sc := scopeBook(rep.Book, units)
 	sc.read = ask.read
 	bs := sc.all
 	out := model.ProjectCheck{Findings: []model.GateFinding{}, Exempt: append([]string{}, sc.exempt...), NotChecked: []model.NotChecked{}}
 	out = publisherChecks(p.Tree, l, got, releaseAtPin(ctx, p, l, ask), loginsThen(rep.names.Mask), out)
-	out.NotChecked = append(out.NotChecked, unitRows(sc, l.PinPath, walked)...)
+	out.NotChecked = append(out.NotChecked, unitRows(sc, units, l.PinPath, walked)...)
+	out.Findings = append(out.Findings, noKindFindings(sc, units, l.PinPath)...)
 	out.NotChecked, out.Nested = append(out.NotChecked, nestedRows(nested, loginsThen(rep.names.Mask))...), nested.Projects
 	out.NotChecked = append(out.NotChecked, linkedFolderRows(ctx, p.Tree, repo, l, ask.OpenHistory)...)
 	if out, err = oldManifestChecks(ctx, p, repo, l, ask, out); err != nil {
@@ -133,7 +134,10 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
 		sc.by = pluginTools{book: rep.Book, exempt: liveRows(repo, date), show: show, pinned: l.Pin.Places}
 		var said []audit.Source
-		configs, said, unopened = sc.by.add(ctx, p.Tree, ask.Plugins, got, bs, sources)
+		reading := ask.Plugins.sharingReads(ctx)
+		sc.shared = reading.shared
+		configs, said, unopened = sc.by.add(ctx, p.Tree, reading, got, bs, sources)
+		reading.shared.name(configs)
 		judge, done := against(ctx, rep.Book, ask.Plugins, show)
 		// a plugin of another language need not be installed: the release says
 		// its config files' names. An installed one that fails stops them all
@@ -147,7 +151,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, others...)
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
 			Repo: repo, Follow: followIn(p.Tree, l.Root), Sources: configs, Exempt: liveRows(repo, date),
-			ExemptAt: liveRowsAt(repo, date), Entries: ask.Plugins.entries(rep.Book.Identity.Tested, configs), TOML: audit.TOML(ask.TOML),
+			ExemptAt: liveRowsAt(repo, date), Entries: reading.entries(rep.Book.Identity.Tested, configs), TOML: audit.TOML(ask.TOML),
 			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
 			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
 		}, units, asked)
@@ -226,10 +230,12 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	}
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, rows...)
 	var hooks []model.WiringLine
-	out, unheld := placedChecks(ctx, p, repo, placedCheck{l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, hooks: &hooks})
-	halt = errors.Join(halt, unheld)
+	out, unheld := placedChecks(ctx, p, repo, placedCheck{l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks})
+	halt = errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile, unheld))
 	out = agentChecks(ctx, p, l, ask, rep.names, out)
 	ruleByDigest(out.Findings[byDigest:], repoRules(rep.Book, l.Pin.Parts()))
+	pkg, stopped := packageChecks(ctx, p.Tree, l, ask.Files.Lock, rep.names)
+	out.Findings, halt = append(out.Findings, pkg...), errors.Join(halt, stopped)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
 	ignoring := suppressions{ask.Readers.Rows, rep.Book.Rules, bs, l.Records.Waivers.Waivers, l.Folder, date, loginsThen(rep.names.Mask), unitVerdicts(rep.Book, units)}
 	var ignored *ignoreLines

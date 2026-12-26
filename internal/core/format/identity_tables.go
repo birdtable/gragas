@@ -24,6 +24,7 @@ const (
 	handPresetToolQuery = `SELECT tool_id FROM tools WHERE hand_written_presets ORDER BY tool_id`
 	toolPartsQuery      = `SELECT tool_id, unnest(parts) AS part FROM tools ORDER BY tool_id, part`
 	signsQuery          = `SELECT m.tag_id, m.pattern, m.name FROM tag_matchers m JOIN tags t USING (tag_id) WHERE t.dimension_id = 'part' AND m.matcher_kind IN ('path', 'file_present', 'dependency') ORDER BY m.tag_id, m.matcher_id`
+	kindSignsQuery      = `SELECT m.tag_id, m.pattern, m.name FROM tag_matchers m JOIN tags t USING (tag_id) WHERE t.dimension_id = 'kind' AND m.matcher_kind IN ('path', 'file_present', 'dependency') ORDER BY m.tag_id, m.matcher_id`
 )
 
 // rulebookColumns is the columns of rulebookQuery's row, in the query's order:
@@ -246,9 +247,10 @@ func readToolParts(ctx context.Context, rb port.Rulebook) (map[string][]string, 
 	return out, nil
 }
 
-// readSigns are the files and dependencies the tag matchers say show each part.
-func readSigns(ctx context.Context, rb port.Rulebook) ([]model.Sign, error) {
-	rows, err := ask(ctx, rb, "tag_matchers", signsQuery, "tag_id", "pattern", "name")
+// readSigns are the files and dependencies the tag matchers say show each tag
+// query reads.
+func readSigns(ctx context.Context, rb port.Rulebook, query string) ([]model.Sign, error) {
+	rows, err := ask(ctx, rb, "tag_matchers", query, "tag_id", "pattern", "name")
 	if err != nil {
 		return nil, err
 	}

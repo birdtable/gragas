@@ -46,17 +46,30 @@ func ReadProjectChoices(ctx context.Context, p port.Ports, f ProjectInit, kinds 
 // Summary is the rules of the book that apply to the form's parts and kinds,
 // as the plan says them before the yes.
 func (c ProjectChoices) Summary(parts, kinds []string) model.Counts {
-	return project.Count(c.Book, parts, kinds)
+	return project.Count(c.Book, project.DeclaredScope(c.Book, model.DeclaredTags(parts, kinds)))
 }
 
 // summarySection is the plan's line of how many rules apply, how many are bound to
 // a tool and how many only review text holds.
 func summarySection(f ProjectInit, book model.Book) model.Section {
-	c := project.Count(book, f.Parts, f.Kinds)
-	return model.Section{Title: "the rules that apply", Lines: []string{
+	scopes := f.scopes(book, f.tags())
+	c := project.Count(book, scopes...)
+	lines := []string{
 		fmt.Sprintf("%d rules apply to the parts followed", c.Apply),
 		fmt.Sprintf("%d are bound to a tool, which enforces them when the project runs it", c.Tool),
 		fmt.Sprintf("%d are held only by review text", c.Review),
 		"the release is placed in the releases cache, outside this folder, then verified before any use; a mismatch is discarded",
-	}}
+	}
+	if n := project.UndecidedRules(book, scopes...); n > 0 {
+		where := "with --kinds"
+		// over a pin that stays, and on a move, --kinds that differs is refused
+		if f.kept || f.moved != nil {
+			where = "in the tags of " + projectPinPath + ", as kind:<name>"
+		}
+		lines = append(lines, fmt.Sprintf("no kind is named and %d rule(s) depend on one, so check will end red: name the project's kinds %s", n, where))
+	}
+	if f.packagesUnread(book, f.tags()) {
+		lines = append(lines, "the packages' manifests could not be read, so these counts, the tools and the hooks are of the pin's own scope alone")
+	}
+	return model.Section{Title: "the rules that apply", Lines: lines}
 }

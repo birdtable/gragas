@@ -28,7 +28,7 @@ func (b backwards) List(ctx context.Context, root string) ([]model.PluginRef, er
 func aLint(w *porttest.World, root model.Root, version, serves string) *porttest.StandinPlugin {
 	p := servedBy(w, root, "a-lint", version, "lint-a")
 	p.Facts.ToolVersions, p.Facts.Extends = serves, true
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
 	p.OnRank = func(plugin.RankRequest) (plugin.RankResponse, error) {
 		return plugin.RankResponse{Words: []plugin.Word{plugin.WordSame}}, nil
 	}

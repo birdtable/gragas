@@ -69,8 +69,8 @@ func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a Audi
 			continue
 		}
 		names := m.Place
-		if len(names) == 0 && m.Preset != nil && m.Preset.Path != "" {
-			names = []string{m.Preset.Path}
+		if len(names) == 0 && m.Build != nil {
+			names = m.Build.Names
 		}
 		for _, name := range names {
 			data, err := listedFile(tree, from.held, path.Join(presetsDir, tool, name), "it is not compared")
@@ -80,7 +80,7 @@ func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a Audi
 			}
 			presets[tool][name] = data
 		}
-		fill.complete(ctx, pl, bs, presets[tool], unlisted[tool])
+		fill.complete(ctx, tree, from.held, pl, bs, releaseSide{presets[tool], unlisted[tool]})
 	}
 	return out, closePresetPlugins(chosen)
 }

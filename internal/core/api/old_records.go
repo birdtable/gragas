@@ -46,7 +46,7 @@ func oldManifestChecks(ctx context.Context, p port.Ports, repo fs.FS, l project.
 		return out, nil
 	}
 	tree := p.Tree
-	dirs, _, _, err := manifestDirs(ctx, p, repo, l, yamlName(name), ask.OpenHistory)
+	dirs, _, _, _, err := manifestDirs(ctx, p, repo, l, yamlName(name), ask.OpenHistory)
 	if err != nil {
 		return out, err
 	}

@@ -54,10 +54,10 @@ func Manifests(tree port.Tree, names port.FileNames, l Loaded, name string) ([]M
 // chain as the preset a warm explain observes against.
 func IndexOf(book model.Book, manifests []ManifestDigest, resolved model.Resolved) Index {
 	idx := Index{Manifests: manifests, Rows: make([]IndexRow, 0, len(book.Rules)), Preset: presetOf(book, resolved),
-		DocsURL: book.Identity.DocsURL, ExplorerURL: book.Identity.ExplorerURL}
+		DocsURL: book.Identity.DocsURL, ExplorerURL: book.Identity.ExplorerURL, Implies: ImplicationsOf(book.Vocabulary)}
 	for _, r := range book.Rules {
 		row := IndexRow{ID: string(r.ID), Statement: r.Statement, Standing: string(r.Status),
-			Aliases: []string{}, Entries: []string{}, Scope: []string{}, ScopeParts: []string{}, ScopeKinds: []string{}, Exemptions: []IndexExemption{}}
+			Aliases: []string{}, Entries: []string{}, Scope: []string{}, ScopeParts: []string{}, ScopeKinds: []string{}, ScopeTags: []string{}, Exemptions: []IndexExemption{}}
 		for _, a := range r.Aliases {
 			row.Aliases = append(row.Aliases, string(a))
 		}
@@ -68,9 +68,10 @@ func IndexOf(book model.Book, manifests []ManifestDigest, resolved model.Resolve
 			row.Scope = append(row.Scope, r.Scope.Paths...)
 			row.ScopeParts = append(row.ScopeParts, r.Scope.Parts...)
 			row.ScopeKinds = append(row.ScopeKinds, r.Scope.Kinds...)
+			row.ScopeTags = append(row.ScopeTags, r.Scope.Tags...)
 		}
 		for _, e := range r.Exemptions {
-			row.Exemptions = append(row.Exemptions, IndexExemption{Paths: slices.Clone(e.Paths), Kinds: slices.Clone(e.Kinds)})
+			row.Exemptions = append(row.Exemptions, IndexExemption{Paths: slices.Clone(e.Paths), Kinds: slices.Clone(e.Kinds), Tags: slices.Clone(e.Tags)})
 		}
 		idx.Rows = append(idx.Rows, row)
 	}

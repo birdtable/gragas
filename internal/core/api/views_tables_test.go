@@ -16,7 +16,11 @@ import (
 // package_tags are composed with the dependency rows of the package reading,
 // so those two changes declare them; a name that differs there is changed here.
 func projectFactTables() []string {
-	return []string{"files", "file_tags", "package_tags", "packages"}
+	var out []string
+	for _, tb := range contract.ProjectTables() {
+		out = append(out, tb.Name)
+	}
+	return out
 }
 
 // readTable finds a table a SELECT names after FROM or JOIN.
@@ -67,7 +71,7 @@ func TestTheDefinitionsAreOneSelectEachAndNamedOnce(t *testing.T) {
 			t.Errorf("definition %s holds more than one statement", d.Name)
 		}
 	}
-	if len(link.Definitions()) != 16 {
-		t.Errorf("the link context hands over %d definitions, want the 14 evaluation views and 2 of standing", len(link.Definitions()))
+	if len(link.Definitions()) != 10 {
+		t.Errorf("the link context hands over %d definitions, want the 8 evaluation views and 2 of standing", len(link.Definitions()))
 	}
 }

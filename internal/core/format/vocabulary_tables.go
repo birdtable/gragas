@@ -58,18 +58,11 @@ func concernsOfTags(part string, concerns []model.VocabularyTag) []model.Concern
 	return out
 }
 
-// readVocabulary is the dimensions, the tags with what each implies, and the
-// dimensions that name a rule's file.
-func readVocabulary(ctx context.Context, rb port.Rulebook) (model.Vocabulary, error) {
+// Implied is the tags of a loaded rulebook with what each implies, and nothing
+// else of its vocabulary.
+func Implied(ctx context.Context, rb port.Rulebook) (model.Vocabulary, error) {
 	var v model.Vocabulary
-	rows, err := ask(ctx, rb, "dimensions", dimensionsQuery, "dimension_id", "description", "when_missing")
-	if err != nil {
-		return v, err
-	}
-	for _, r := range rows {
-		v.Dimensions = append(v.Dimensions, model.Dimension{ID: r[0], Description: r[1], WhenMissing: r[2]})
-	}
-	rows, err = ask(ctx, rb, "tags", valuesQuery, "tag_id", "dimension_id", "description", "name")
+	rows, err := ask(ctx, rb, "tags", valuesQuery, "tag_id", "dimension_id", "description", "name")
 	if err != nil {
 		return v, err
 	}
@@ -89,6 +82,25 @@ func readVocabulary(ctx context.Context, rb port.Rulebook) (model.Vocabulary, er
 		}
 		v.Tags[i].Implies = append(v.Tags[i].Implies, r[1])
 	}
+	return v, nil
+}
+
+// readVocabulary is the dimensions, the tags with what each implies, and the
+// dimensions that name a rule's file.
+func readVocabulary(ctx context.Context, rb port.Rulebook) (model.Vocabulary, error) {
+	var v model.Vocabulary
+	rows, err := ask(ctx, rb, "dimensions", dimensionsQuery, "dimension_id", "description", "when_missing")
+	if err != nil {
+		return v, err
+	}
+	for _, r := range rows {
+		v.Dimensions = append(v.Dimensions, model.Dimension{ID: r[0], Description: r[1], WhenMissing: r[2]})
+	}
+	implied, err := Implied(ctx, rb)
+	if err != nil {
+		return v, err
+	}
+	v.Tags = implied.Tags
 	if v.RuleFileDimensions, err = readRuleFileDimensions(ctx, rb); err != nil {
 		return v, err
 	}

@@ -42,6 +42,9 @@ type Loaded struct {
 	// release in its place, so Pin.Version is the lock's; "" where Pin is the
 	// pin as its file holds it.
 	Bumped string
+	// Unasked is true where Rulebook was filled from an installed package: its
+	// source was not asked whether it has this release.
+	Unasked bool
 }
 
 // InitLine is the line that pins a project that has no pin.
@@ -88,7 +91,8 @@ func (e *NoSource) Unwrap() error { return &e.NotReady }
 // through a link that leads out, matches port.ErrOutside.
 //
 // A pin of a release (a Version) is read from the releases cache alone,
-// through the medium's Held for the version, and never fetched:
+// through the Held of the medium rd makes for the project's entry (Rulebooks),
+// which may fill the cache from the installed package, and never fetched:
 // a reading command does not reach the network, but for explain of a rule's id,
 // which fetches a missing copy itself and then calls Load again. A remote that answers
 // port.ErrUnavailable, a run with no git named, is not ready. A tag the cache holds no copy of is
@@ -101,13 +105,16 @@ func (e *NoSource) Unwrap() error { return &e.NotReady }
 // No .git at or above start, no pin up to the root, and a source that is
 // not there or is a file are each a *NotReady saying what was looked for.
 func Load(ctx context.Context, tree port.Tree, names port.FileNames, rd port.Readers, start, pinFile string) (Loaded, error) {
-	medium, remote := rd.Medium, rd.Remote
 	root, pinPath, folder, pin, r, err := readPin(tree, start, pinFile, pinReader{names: names})
 	if err != nil {
 		return Loaded{}, err
 	}
 	if pin.Version != "" {
-		copied, err := cached(ctx, medium, remote, r, pin)
+		lock, unread := lockPlaced(tree, rd, root, folder)
+		copied, unasked, err := cached(ctx, mediumFor(rd, root, pin, lock), rd.Remote, r, pin)
+		if errors.Is(err, port.ErrNotFetched) && unread != nil {
+			return Loaded{}, errors.Join(err, unread)
+		}
 		if err != nil {
 			return Loaded{}, err
 		}
@@ -115,7 +122,7 @@ func Load(ctx context.Context, tree port.Tree, names port.FileNames, rd port.Rea
 		if err != nil {
 			return Loaded{}, fmt.Errorf("%s: open the cached copy of release %s of %s: %w", pinPath, pin.Version, pin.Rulebook, err)
 		}
-		return Loaded{Root: root, Pin: pin, PinPath: pinPath, Folder: folder, Rulebook: book, Sum: copied}, nil
+		return Loaded{Root: root, Pin: pin, PinPath: pinPath, Folder: folder, Rulebook: book, Sum: copied, Unasked: unasked}, nil
 	}
 	book, err := openSource(tree, root, pinPath, path.Join(folder, pin.Source))
 	if err != nil {
@@ -156,7 +163,6 @@ func LoadPin(tree port.Tree, names port.FileNames, start, pinFile string) (Loade
 // mismatch. The copy's sum is held to the lock's fingerprint too, so a file
 // added to the copy, which no digest in the lock names, is refused.
 func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock *model.LockRecord, hold func(book model.Root, sum model.TreeSum) error) (Loaded, error) {
-	medium, remote := rd.Medium, rd.Remote
 	held := lock.ReleaseVersion()
 	if held == "" || l.Pin.Version == "" {
 		return l, nil
@@ -167,13 +173,16 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 	if held == l.Pin.Version {
 		return l, nil
 	}
-	got, err := medium.Held(ctx, l.Pin.Source, held)
+	// the lock's release is held to the lock's own fingerprint, not the pin's
+	locked := l.Pin
+	locked.Version, locked.ContentHash = held, lock.Fingerprint
+	got, err := mediumFor(rd, l.Root, locked, lock).Held(ctx, l.Pin.Source, held)
 	book := got.Root
 	switch {
 	case errors.Is(err, port.ErrUnavailable):
 		return Loaded{}, &NotReady{Why: fmt.Sprintf("%s: release %s of %s, which the lock names, cannot be read: no git is named in the settings", l.PinPath, held, l.Pin.Rulebook), Err: err}
 	case errors.Is(err, port.ErrNotFetched):
-		return Loaded{}, &NotReady{Why: fmt.Sprintf("%s: release %s of %s, which the lock names, is not in the releases cache, and the pin names %s", l.PinPath, held, l.Pin.Rulebook, l.Pin.Version), Err: err}
+		return Loaded{}, &NotReady{Why: fmt.Sprintf("%s: release %s of %s, which the lock names, is not in the releases cache, and the pin names %s%s", l.PinPath, held, l.Pin.Rulebook, l.Pin.Version, PackageLeft(err)), Err: err}
 	case err != nil:
 		return Loaded{}, fmt.Errorf("%s: read release %s of %s from the releases cache: %w", l.PinPath, held, l.Pin.Rulebook, err)
 	}
@@ -188,7 +197,7 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 	}
 	// The copy is walked once, before hold, which reads its digests; a walk
 	// that fails or differs is said after what hold refuses.
-	sum, sumErr := remote.SumFiles(ctx, book)
+	sum, sumErr := rd.Remote.SumFiles(ctx, book)
 	if sumErr != nil {
 		sum = model.TreeSum{}
 	}
@@ -201,7 +210,7 @@ func AtLock(ctx context.Context, tree port.Tree, rd port.Readers, l Loaded, lock
 	if sum.Fingerprint != lock.Fingerprint {
 		return Loaded{}, &CopyRefused{Locked: true, PinError: PinError{finding(l.PinPath, 0, "the cached release %s of %s has content hash %s, and the lock's fingerprint is %s: the copy is not the tree the lock accepted, and is not read", held, l.Pin.Rulebook, sum.Fingerprint, plainWord(lock.Fingerprint))}}
 	}
-	l.Bumped = l.Pin.Version
+	l.Bumped, l.Unasked = l.Pin.Version, got.Filled
 	l.Pin.Version, l.Pin.ContentHash, l.Rulebook, l.Sum = held, sum.Fingerprint, root, sum
 	return l, nil
 }
@@ -340,25 +349,40 @@ func CauseOf(err error) error {
 // releases cache, the one line a release not fetched names.
 const FetchLine = "gragas fetch --apply"
 
+// PackageLeft is what a sentence on a release not fetched ends on, from err: a
+// semicolon and why the project's installed package was not taken for it. It is
+// empty where no package was looked at.
+func PackageLeft(err error) string {
+	left, ok := errors.AsType[interface {
+		error
+		PackageLeft() string
+	}](err)
+	if !ok {
+		return ""
+	}
+	return "; " + left.PackageLeft()
+}
+
 // cached answers the walk of the cache's copy of the release pin names, read
-// by r, once its tree's sum is the pin's content_hash. It fetches nothing. A Remote
+// by r, once its tree's sum is the pin's content_hash, and whether that copy was
+// filled from an installed package. It fetches nothing. A Remote
 // that answers port.ErrUnavailable is a run whose settings name no git.
-func cached(ctx context.Context, medium port.Medium, remote port.Remote, r pinReader, pin model.Pin) (model.TreeSum, error) {
+func cached(ctx context.Context, medium port.Medium, remote port.Remote, r pinReader, pin model.Pin) (model.TreeSum, bool, error) {
 	none := model.TreeSum{}
 	got, err := medium.Held(ctx, pin.Source, pin.Version)
 	if errors.Is(err, port.ErrUnavailable) {
-		return none, noGit(r, pin, err)
+		return none, false, noGit(r, pin, err)
 	} else if errors.Is(err, port.ErrNotFetched) {
-		return none, &NotReady{Why: fmt.Sprintf("%s:%d: rulebook not fetched: release %s of %s from %s is not in the releases cache: fetch it with %s", r.file, r.at, pin.Version, pin.Rulebook, pin.Source, FetchLine), Err: err, Next: FetchLine}
+		return none, false, &NotReady{Why: fmt.Sprintf("%s:%d: rulebook not fetched: release %s of %s from %s is not in the releases cache: fetch it with %s%s", r.file, r.at, pin.Version, pin.Rulebook, pin.Source, FetchLine, PackageLeft(err)), Err: err, Next: FetchLine}
 	} else if err != nil {
-		return none, fmt.Errorf("%s: read release %s of %s from the releases cache: %w", r.file, pin.Version, pin.Rulebook, err)
+		return none, false, fmt.Errorf("%s: read release %s of %s from the releases cache: %w", r.file, pin.Version, pin.Rulebook, err)
 	}
 	sum, err := remote.SumFiles(ctx, got.Root)
 	if err != nil {
-		return none, fmt.Errorf("%s: sum the cached release %s of %s: %w", r.file, pin.Version, pin.Rulebook, err)
+		return none, false, fmt.Errorf("%s: sum the cached release %s of %s: %w", r.file, pin.Version, pin.Rulebook, err)
 	}
 	if sum.Fingerprint != pin.ContentHash {
-		return none, &CopyRefused{PinError: PinError{finding(r.file, r.at, "the cached release %s of %s has content hash %s, and the pin's content_hash is %s: the copy changed after it was fetched, or the pin names another tree, and it is not read; if %s refuses the release too, the pin's content_hash is not that of the tree its source gives: hold it to the one the maintainer of %s gives", pin.Version, pin.Rulebook, sum.Fingerprint, pin.ContentHash, FetchLine, pin.Rulebook)}}
+		return none, false, &CopyRefused{PinError: PinError{finding(r.file, r.at, "the cached release %s of %s has content hash %s, and the pin's content_hash is %s: the copy changed after it was fetched, or the pin names another tree, and it is not read; if %s refuses the release too, the pin's content_hash is not that of the tree its source gives: hold it to the one the maintainer of %s gives", pin.Version, pin.Rulebook, sum.Fingerprint, pin.ContentHash, FetchLine, pin.Rulebook)}}
 	}
-	return sum, nil
+	return sum, got.Filled, nil
 }

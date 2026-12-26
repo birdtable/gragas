@@ -22,7 +22,7 @@ import (
 // for nothing. Either way the .gitignore of the state file is written where it
 // is missing. o says where the project is, what a refusal of a placed file says
 // to type after and how it says a word.
-func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelease, own []model.Input) ([]model.Target, model.Plan, error) {
+func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelease, own []model.Input, units func(model.Pin) ([]unit, error)) ([]model.Target, model.Plan, error) {
 	made, err := projectOwn(f, own)
 	if err != nil {
 		return nil, model.Plan{}, err
@@ -35,6 +35,11 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	book := releaseBook(got)
 	if err := f.namesKnown(own, book); err != nil {
 		return nil, model.Plan{}, err
+	}
+	// a place the pin names that the release does not declare is said here:
+	// no build need run to read it
+	if _, err := newPlaceFill(book, f.pin().Places); err != nil {
+		return nil, model.Plan{}, &apply.NotReadyError{Reason: saidSentence(err.Error(), o.say), Hint: "name in .gragas/pin.json only places the release declares", Advice: true}
 	}
 	// init's plan alone refuses two versions of one tool's plugin: check,
 	// preset and upgrade take such a release where they read its places
@@ -62,10 +67,11 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		return nil, model.Plan{}, err
 	}
 	o = o.over(shipped, brings)
-	if files, err = o.fill(ctx, files, book, f.pin().Places); err != nil {
-		return nil, model.Plan{}, err
+	in := projectBooked{release: got.held, book: book, pinned: f.pin().Places, held: locked}
+	if in.units, err = units(f.pin()); err != nil {
+		return nil, model.Plan{}, projectNotReady(err)
 	}
-	if files, err = o.into(ctx, files, locked); err != nil {
+	if files, err = o.built(ctx, files, in); err != nil {
 		return nil, model.Plan{}, err
 	}
 	placed, inputs, err := brings.placing(o, files, locked, placeWords{o.again, o.say})

@@ -42,7 +42,7 @@ func TestAnUpgradePlanNamesThePlacedFilesThatChange(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			u := upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: c.places, files: map[string]string{}}
+			u := builtFor(upProject{lists: []string{"1.0.0", "1.1.0"}, pin: "1.0.0", lock: "1.0.0", places: c.places, files: map[string]string{}}, "1.1.0")
 			if c.have != "" {
 				u.files[placedAt] = c.have
 			}

@@ -1,0 +1,1273 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contract/plugin/v4/manifest.schema.json",
+  "title": "plugin.json, the manifest of a plugin bundle: JSON alone, read before any code loads, shown at approval, strict",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/tool"
+    },
+    {
+      "$ref": "#/$defs/harness"
+    }
+  ],
+  "$defs": {
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contract",
+        "needs",
+        "kind",
+        "name",
+        "version",
+        "tool",
+        "tool_versions",
+        "targets",
+        "provides",
+        "delivery",
+        "extends",
+        "warning",
+        "programs",
+        "wasm"
+      ],
+      "properties": {
+        "contract": {
+          "const": 4,
+          "description": "the plugin contract; the engine speaks exactly one, and refuses a plugin of another at open, naming both. A contract-2 manifest, or one written in YAML, is refused by that line"
+        },
+        "needs": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "maxLength": 64
+          },
+          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; waive-rule, {rule} in waive.comment, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone"
+        },
+        "kind": {
+          "const": "tool",
+          "description": "a plugin of a tool; the other kind is a harness"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64,
+          "description": "the bundle's folder"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "description": "the plugin's own version, its folder below the name: three whole numbers with no leading zero, so semver orders it",
+          "maxLength": 256
+        },
+        "tool": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64,
+          "description": "the name a binding uses"
+        },
+        "tool_versions": {
+          "type": "string",
+          "pattern": "^(>=|>|<=|<|=)(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)( (>=|>|<=|<|=)(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*))?$",
+          "description": "the tool versions served: one comparator, or a lower and an upper bound. It judges the grant whose id is tool, and no other; the opener refuses a manifest with no such grant",
+          "maxLength": 256
+        },
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "source",
+              "config",
+              "migration",
+              "container",
+              "workflow",
+              "iac",
+              "api-spec",
+              "prose",
+              "commit",
+              "telemetry-registry",
+              "dependency",
+              "package"
+            ]
+          }
+        },
+        "provides": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "plan",
+              "entries",
+              "findings",
+              "rank",
+              "build",
+              "compare",
+              "report",
+              "comments"
+            ]
+          },
+          "description": "at least one; an op outside it is answered unsupported (C15)"
+        },
+        "extends": {
+          "type": "boolean",
+          "description": "true: the project's config takes another file in, by a line the plugin's build answers; false: the tool cannot, so gragas places the files of place and setting points the tool at one"
+        },
+        "warning": {
+          "type": "boolean",
+          "description": "false: the tool has no warning level"
+        },
+        "config_loads_code": {
+          "type": "boolean",
+          "description": "true: a config this plugin hands to its tool can load code. false: it can't, since the tool loads none from its config or the plugin refuses every config that would. Left out: read as true."
+        },
+        "code_configs": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9._-]*[A-Za-z0-9_-]$"
+          },
+          "description": "the names of the config files the tool looks for and runs as code, each a file's name alone, such as lint.config.js. A fixture of plugin record with one of these names, in whatever folder it lies, is recorded at the sandboxed level, as a config that loads code is read, and an example of prove placed at one of these names is run at the sandboxed level only. It only tightens. An empty list says that the tool runs no config file as code; absent, the record's plan says that the fixtures were not weighed, and prove runs the tool's examples only at a level given with --level"
+        },
+        "pair_trees": {
+          "type": "boolean",
+          "description": "true: the plugin's run takes several fixtures at once, each at its own path from the project's root, so that prove may run a pair whose sides are folders of files. Held with the feature pair-trees in needs, and not without it. Left out: such a pair is not run, and prove says so. A tree can bring what a tool loads another way, such as a package.json or a file below node_modules, so a plugin that takes trees lists such names in code_configs too"
+        },
+        "wiring": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "install": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "^([A-Za-z0-9@._/:,=+-]|\\{source\\}|\\{version\\})+$"
+              },
+              "description": "the tool's own documented install, words; {source} and {version} are the pin's source and version, which gragas fills and holds again to the word's characters. The engine prints it and never runs it. Where {source} stands directly before @ in a word it is the package's module path, host/path with no scheme, user part, port or .git, and where there is no such path, or from major version 2 on, the engine prints a sentence instead of the line"
+            },
+            "install_plugin": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "pattern": "^([A-Za-z0-9@._/:,=+-]|\\{name\\}|\\{versions\\})+$"
+              },
+              "description": "the tool's own documented install of one package build.requires names, words; {name} and {versions} are the package's name and version range as the manifest holds them, which gragas fills, quoting a word a shell would split or read as a sign; both stand in the words. The engine prints the line and never runs it"
+            },
+            "run_line": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^([A-Za-z0-9@._/:,=+ -]|\\{tool\\}|\\{build\\}|\\{table\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+$",
+              "description": "the run line gragas prints for a person to read, never runs: words, a space between them, and one command substitution such as $(go tool {tool}); {tool} is the tool's name, which gragas fills. Where the plugin's own run is not what a person is shown (go vet). gragas also fills {table}, the digest of the release's checkers.jsonl as the lock writes it (sha256: and hex), and {build}, the release's package name; a line with {table} takes no substitution. A line with {table} needs locate (manifest, name and version), resolve_from and the text <resolve_from>/{build}/, so that it names the copy check holds; {build} stands only there. Which word of the line is the program is not judged: the approval of the plugin covers that. It goes into no hook"
+            },
+            "run_line_all": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^([A-Za-z0-9@._/:,=+ -]|\\{tool\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+$",
+              "description": "the run line over the whole tree, for CI, where nothing is staged: the words of run_line, printed and never run by gragas. Allowed only where run_line has --staged"
+            },
+            "baseline": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "^([A-Za-z0-9@._/:,=+ -]|\\{tool\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+$",
+                  "description": "the line that records what the tool finds today, in the words of run_line, printed and never run by gragas"
+                },
+                "setting": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "at",
+                    "value"
+                  ],
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1024,
+                      "pattern": "^(/([^~/{}$`\\\\]|~[01])*)*$",
+                      "$ref": "#/$defs/ascii"
+                    },
+                    "value": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^[A-Za-z0-9@._/:,=+-]+$"
+                    }
+                  },
+                  "description": "a key of the project's own settings file of the tool, a JSON pointer, and the value a person writes there so that only new findings count"
+                }
+              },
+              "description": "how the tool starts on old code, one of the two forms and not both: command, a line a person runs once, or setting. gragas prints it for a person and neither runs nor writes it"
+            },
+            "install_raises": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 4,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "go"
+                ]
+              },
+              "description": "what the install changes in the consumer's project beyond adding the tool: go, it raises the project's go line. gragas words the sentence; the plugin gives only the fact"
+            }
+          },
+          "description": "how a project wires a preset in, and what gragas prints about it; absent where the tool needs neither an import, an install nor a run line"
+        },
+        "resolve_from": {
+          "type": "string",
+          "maxLength": 4096,
+          "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
+          "description": "the folder, relative to the config set, that a run links into the scratch folder so the tool resolves what the config imports. A folder of the project the tool then loads code from: a trust input of its own, shown at approval Held to the adapter format's relative: slash-separated, no leading slash, no drive, no backslash, no step that is . or .., and only letters, digits, ., _, - and /.",
+          "$ref": "#/$defs/shown"
+        },
+        "place": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/placeName"
+          },
+          "description": "the files gragas places in the project, each at .gragas/presets/<tool>/<name>, for a tool whose config cannot extend an installed build, or one that extends and also reads a placed file of the entries. Each name is one step: no separator, no . or .., and no two that one disk would hold as one name, which the opener refuses. Absent where there is nothing to place; an empty list is refused, leave the key out. The names are what the plugin's build answers files by; gragas writes them, never the plugin"
+        },
+        "setting": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "file",
+                "at",
+                "form"
+              ],
+              "properties": {
+                "file": {
+                  "$ref": "#/$defs/placeName"
+                },
+                "at": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024,
+                  "pattern": "^(/([^~/{}$`\\\\]|~[01])*)*$",
+                  "$ref": "#/$defs/ascii"
+                },
+                "form": {
+                  "enum": [
+                    "string",
+                    "list"
+                  ]
+                }
+              },
+              "description": "a key of the tool's own config, a JSON pointer, that names the placed file"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "file",
+                "argv"
+              ],
+              "properties": {
+                "file": {
+                  "$ref": "#/$defs/placeName"
+                },
+                "argv": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "pattern": "^([A-Za-z0-9@._/:,=+-]|\\{file\\})+$"
+                  },
+                  "description": "words of the tool's command line that name the placed file; {file} is its path, which gragas fills"
+                }
+              },
+              "description": "words of the tool's command line that name the placed file"
+            }
+          ],
+          "description": "the setting that points the tool at a placed file, or by which the project's own config adds it; file is one of place. Required where place is held, refused where place is not held. gragas prints it and never writes it into the project"
+        },
+        "locate": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "manifest",
+                "name",
+                "version"
+              ],
+              "properties": {
+                "manifest": {
+                  "type": "string",
+                  "maxLength": 256,
+                  "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
+                  "$ref": "#/$defs/shown"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024,
+                  "pattern": "^(/([^~/{}$`\\\\]|~[01])*)*$",
+                  "$ref": "#/$defs/ascii"
+                },
+                "version": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1024,
+                  "pattern": "^(/([^~/{}$`\\\\]|~[01])*)*$",
+                  "$ref": "#/$defs/ascii"
+                }
+              },
+              "description": "a package: gragas reads the build's package name at name in the release's manifest, then the installed build's version at version in that package's manifest below resolve_from, which the plugin must hold. manifest is a relative path in the same form as resolve_from; name and version are JSON pointers into it"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "modfile",
+                "module"
+              ],
+              "properties": {
+                "modfile": {
+                  "type": "string",
+                  "maxLength": 256,
+                  "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
+                  "$ref": "#/$defs/shown"
+                },
+                "module": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._~-]*(/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)*$"
+                }
+              },
+              "description": "a Go tool: gragas reads the version of module from its require line in the project's modfile, and its hash from the go.sum beside it"
+            }
+          ],
+          "description": "where the project's installed build of this plugin's release is, and which version it is. gragas reads the project's files; the plugin reads none. A link is followed only where it leads to a file inside the project. Its two forms are told apart by their keys, as a grant's are, never by a value"
+        },
+        "waive": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "comment"
+          ],
+          "properties": {
+            "comment": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "pattern": "^([^{}]|\\{entry\\}|\\{rule\\}|\\{waiver\\})*\\{waiver\\}([^{}]|\\{entry\\}|\\{rule\\}|\\{waiver\\})*$",
+              "description": "the tool's own suppression comment, which gragas waive prints for the person to write: {entry} is the tool's entry the waived rule binds, {rule} the tool's own rule name, the entry up to its last name_separator, {waiver} the waiver's id, which the comment must cite. Printed, never written",
+              "$ref": "#/$defs/shown"
+            },
+            "name_separator": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8,
+              "description": "what stands between the tool's rule name and the name of one setting of it in an entry's key: {rule} is the key up to the last one, and the whole key where it holds none. Held with {rule} in comment and the feature waive-rule in needs, and not without them",
+              "$ref": "#/$defs/shown"
+            }
+          },
+          "description": "what gragas waive prints for this tool; absent where the tool has no suppression comment"
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "files"
+          ],
+          "description": "the tool's own config file, which explain and check compare with the book; approving the plugin grants the read. Absent for a tool that takes no config file",
+          "properties": {
+            "files": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 128,
+              "description": "the names the tool looks for in one folder, in the tool's own order; a name may be a path below that folder",
+              "items": {
+                "$ref": "#/$defs/configName"
+              }
+            },
+            "beside": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 128,
+              "description": "names the tool may read in place of files: with one there, nothing is compared and check says so",
+              "items": {
+                "$ref": "#/$defs/configName"
+              }
+            },
+            "rule_files": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "dirs",
+                "ext",
+                "as"
+              ],
+              "description": "for a tool that keeps each rule in a file of its own",
+              "properties": {
+                "dirs": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                  "description": "the key, in the config, of the list of folders of rule files, each inside the project"
+                },
+                "utils": {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+                  "description": "the key of the folders of rules the rules may refer to"
+                },
+                "ext": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 8,
+                  "description": "file name endings, each with its dot, in the tool's case",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 16,
+                    "pattern": "^\\.[a-z0-9]+$"
+                  }
+                },
+                "as": {
+                  "$ref": "#/$defs/placeName",
+                  "description": "the name a rule file is given to the plugin under"
+                },
+                "unsure": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "description": "keys of the config that change what a rule is read against: with one set, no rule is said to be held",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                  }
+                }
+              }
+            },
+            "project": {
+              "type": "boolean",
+              "description": "the plugin reads other files of the project beside the config: tracked files, within the bounds of the read step"
+            },
+            "target": {
+              "type": "string",
+              "enum": [
+                "source",
+                "config"
+              ],
+              "description": "what read is told it reads; source when absent"
+            },
+            "sets": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "default",
+                "enable",
+                "disable",
+                "unset",
+                "every",
+                "of"
+              ],
+              "description": "how the config switches the tool's checks on and off",
+              "properties": {
+                "default": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "description": "the key path of the word that names a set",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                  }
+                },
+                "enable": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "description": "the key path of the list that adds to the set",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                  }
+                },
+                "disable": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "description": "the key path of the list that takes from it",
+                  "items": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                  }
+                },
+                "unset": {
+                  "type": "string",
+                  "maxLength": 32,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$",
+                  "description": "the word an absent key means"
+                },
+                "every": {
+                  "type": "string",
+                  "maxLength": 32,
+                  "pattern": "^[a-z0-9][a-z0-9-]*$",
+                  "description": "the word whose set holds every name"
+                },
+                "of": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "description": "each word's names; a word with no list here is a set that cannot be told",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "word",
+                      "names"
+                    ],
+                    "properties": {
+                      "word": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^[a-z0-9][a-z0-9-]*$"
+                      },
+                      "names": {
+                        "type": "array",
+                        "maxItems": 1024,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 128,
+                          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "counted": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "description": "what the engine's repository count reads of the tool: the lists of its config whose items exclude code from it, the values that loosen it past its default (by their texts, or unless the default), the word of a Go comment that silences it at its line, and whether its reader takes keys without their case. Absent where the tool has none of them. The engine counts the items at each path in each of the tool's config files, and in Go files each comment that is // and the word; the // and the Go file are the engine's",
+          "properties": {
+            "directives": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "the comments that silence the tool: where each is read and which words make one",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "words",
+                  "after",
+                  "files"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "words": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 16,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "after": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 4,
+                      "pattern": "^(//|/\\*|#|--|<!--|line|any)$"
+                    }
+                  },
+                  "files": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 32,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128
+                    }
+                  },
+                  "between": {
+                    "type": "string",
+                    "enum": [
+                      "space",
+                      "stars",
+                      "non-letters"
+                    ]
+                  },
+                  "any_case": {
+                    "type": "boolean"
+                  },
+                  "whole_word": {
+                    "type": "boolean"
+                  },
+                  "closed": {
+                    "type": "boolean"
+                  },
+                  "leading": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            },
+            "exclusions": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "description": "key paths, from the config's root, to the lists whose every item excludes code from the tool, each path once",
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 16,
+                "items": {
+                  "type": "string",
+                  "maxLength": 128,
+                  "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                }
+              }
+            },
+            "loosening": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "values of the config that exclude more than the tool's default: each at a key path, from the config's root, each path once. With unless, a value loosens when it is there, not null, and anything but unless, a value with no text (a mapping, a float) too; with values, when its text is one of them, which is right only for a tool that reads a value as its exact text. A value's text is a string as it is, true or false, an integer in decimal, or a list as its items' texts in [ ] joined by \", \". A null or an absent key counts nothing and is no error",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "at",
+                      "values"
+                    ],
+                    "properties": {
+                      "at": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 16,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 128,
+                          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                        }
+                      },
+                      "values": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 16,
+                        "uniqueItems": true,
+                        "description": "the texts of the values at the key that loosen the tool past its default: a string as it is, true or false, an integer in decimal",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 32,
+                          "pattern": "^[a-z0-9][a-z0-9-]*$"
+                        }
+                      }
+                    },
+                    "description": "a value that loosens when its text is one of values: for a tool that reads a value as its exact text"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "at",
+                      "unless"
+                    ],
+                    "properties": {
+                      "at": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 16,
+                        "items": {
+                          "type": "string",
+                          "maxLength": 128,
+                          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                        }
+                      },
+                      "unless": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "pattern": "^(|\\[\\]|[a-z0-9][a-z0-9-]*)$",
+                        "description": "the tool's default, as a value's text: any value there that is not null and either has no text (a mapping, a float) or whose text is anything else loosens the tool"
+                      }
+                    },
+                    "description": "a value that loosens whenever it is anything but the default, a value with no text too: for a tool whose reader casts a value's spelling"
+                  }
+                ]
+              }
+            },
+            "directive": {
+              "type": "string",
+              "maxLength": 32,
+              "pattern": "^[a-z][a-z0-9-]*$",
+              "description": "the word that, after // at the start of a Go comment, silences the tool at its line"
+            },
+            "fold_keys": {
+              "type": "boolean",
+              "description": "whether the tool reads a config's keys without their case: each step of a path then matches a key in any case, and two keys of one mapping that differ only in case are a loosening row. Absent is false"
+            }
+          }
+        },
+        "baseline": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "format",
+            "each"
+          ],
+          "description": "how the engine counts the tool's own baseline or bulk-suppression file (spec S60), the file a project's baseline record names as its tool_file: the file's form, the key path to its entries, and, from each entry, the key path to its count. Decides: the count that file holds, and so whether the baseline grew. The engine reads the file from the project, confined to it, and never writes it; it runs nothing to count. Absent where the tool keeps no such file: a baseline that names a tool_file of that tool is then not counted. A manifest that holds baseline needs tool-baseline",
+          "properties": {
+            "format": {
+              "enum": [
+                "json",
+                "yaml"
+              ],
+              "description": "the form the file is written in. Decides: which parser reads it"
+            },
+            "each": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "the key path, from the file's root, to its entries: each step a key, or * for every member of a mapping or item of a list at that step. Decides: which values are the file's entries",
+              "items": {
+                "type": "string",
+                "maxLength": 128,
+                "pattern": "^(\\*|[A-Za-z0-9_][A-Za-z0-9_.-]*)$"
+              }
+            },
+            "count": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 16,
+              "description": "the key path, from an entry, to its count, a whole number of 0 or more; each step a key. Absent, each entry counts 1. Decides: what an entry adds to the file's count",
+              "items": {
+                "type": "string",
+                "maxLength": 128,
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+              }
+            }
+          }
+        },
+        "programs": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "description": "the grants: every program the plugin may ever ask the engine to run. No two alike; an id given twice is the opener's to refuse, since a screen that shows the first and a run that takes the last is the hole",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "versions",
+                  "version_argv"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/grantId"
+                  },
+                  "versions": {
+                    "$ref": "#/$defs/versions"
+                  },
+                  "version_argv": {
+                    "$ref": "#/$defs/versionArgv"
+                  },
+                  "version_pattern": {
+                    "$ref": "#/$defs/versionPattern"
+                  },
+                  "cache_vars": {
+                    "$ref": "#/$defs/cacheVars"
+                  }
+                },
+                "description": "a program found in the settings and the machine tools file alone: the pinned places, the safest form"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "versions",
+                  "version_argv",
+                  "path"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/grantId"
+                  },
+                  "versions": {
+                    "$ref": "#/$defs/versions"
+                  },
+                  "version_argv": {
+                    "$ref": "#/$defs/versionArgv"
+                  },
+                  "version_pattern": {
+                    "$ref": "#/$defs/versionPattern"
+                  },
+                  "cache_vars": {
+                    "$ref": "#/$defs/cacheVars"
+                  },
+                  "path": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
+                    "description": "one place the program is looked for, below the project, with no system's suffix (host adds it); a pinned find never takes it. Held to the adapter format's relative: slash-separated, no leading slash, no drive, no backslash, no step that is . or .., and only letters, digits, ., _, - and /.",
+                    "$ref": "#/$defs/shown"
+                  }
+                },
+                "description": "a program also looked for at one place below the project"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "versions",
+                  "version_argv",
+                  "manifest",
+                  "script_at",
+                  "interpreter"
+                ],
+                "properties": {
+                  "id": {
+                    "$ref": "#/$defs/grantId"
+                  },
+                  "versions": {
+                    "$ref": "#/$defs/versions"
+                  },
+                  "version_argv": {
+                    "$ref": "#/$defs/versionArgv"
+                  },
+                  "version_pattern": {
+                    "$ref": "#/$defs/versionPattern"
+                  },
+                  "cache_vars": {
+                    "$ref": "#/$defs/cacheVars"
+                  },
+                  "manifest": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "pattern": "^@?\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/@?\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
+                    "description": "an interpreted script: the package manifest that names it, relative to the project and never under a .bin folder (the opener holds the folder). Held to the adapter format's relative: slash-separated, no leading slash, no drive, no backslash, no step that is . or .., and only letters, digits, ., _, - and /, with @ as the first character of a step alone, for a scoped npm package.",
+                    "$ref": "#/$defs/shown"
+                  },
+                  "script_at": {
+                    "type": "string",
+                    "maxLength": 1024,
+                    "pattern": "^(/([^~/{}$`\\\\]|~[01])*)+$",
+                    "description": "an interpreted script: the JSON pointer of its path in that manifest. The value there is a string, relative to the manifest's folder, and stays inside it by its spelling and through links; the schema cannot see that value, so the opener holds it. A JSON pointer, a plain lookup with no expression's character and no control character.",
+                    "$ref": "#/$defs/ascii"
+                  },
+                  "interpreter": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                    "maxLength": 64,
+                    "description": "an interpreted script: the program that runs it; the engine puts the script first"
+                  }
+                },
+                "description": "an interpreted script a package manifest names, run by its interpreter with the script first; all three fields together"
+              }
+            ],
+            "description": "one grant: one of three forms, a variant; at most one of path and the script fields, and the script fields all three or none"
+          },
+          "uniqueItems": true
+        },
+        "wasm": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "the digest of plugin.wasm",
+          "maxLength": 71
+        },
+        "delivery": {
+          "enum": [
+            "extend",
+            "place",
+            "none"
+          ],
+          "description": "how the tool is given the rules, said outright so gragas can tell a person: extend, the project's config extends the installed build; place, gragas places the files of place; none, there is nothing to place and nothing to extend (go vet), which gragas says in a sentence of its own. place is a place list, extends true beside it or not, since something is written; extend is extends true and no place list; none is neither; the opener refuses a manifest whose delivery disagrees with them"
+        },
+        "build": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "names",
+            "inputs",
+            "mark"
+          ],
+          "description": "what build may write and is handed",
+          "properties": {
+            "requires": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"type": "object", "additionalProperties": false, "required": ["name", "versions"], "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 214}, "versions": {"$ref": "#/$defs/versions"}}}, "description": "the packages build may answer in requires, each with the range a person approves and wiring.install_plugin prints; any other is refused"},
+            "names": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "description": "the patterns, below .gragas/presets/<tool>/, of the files build may answer"
+            },
+            "inputs": {
+              "type": "array",
+              "maxItems": 16,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "maxLength": 4096,
+                "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$"
+              },
+              "description": "the files handed to build as inputs"
+            },
+            "mark": {
+              "type": "boolean",
+              "description": "true: the mark stands in the first line of every built file"
+            },
+            "own": {
+              "$ref": "#/$defs/placeName",
+              "description": "where the tool's config cannot take in another file (extends false): the project's own file below .gragas/presets/<tool>/, which gragas reads and never writes and hands to build and compare as own. Absent where extends is true"
+            },
+            "readback": {
+              "type": "object",
+              "additionalProperties": false,
+              "minProperties": 1,
+              "description": "what the tool's config cannot say of a preset entry, so the read-back of plugin test's C23 compares only what a preset can say. It only narrows the read-back side: a preset entry that is dropped or changed on read-back is red whatever this holds, and a key read back that is neither in the preset nor in defaults is red. Absent where the config holds all of an entry (C23 compares value, options and severity of each)",
+              "properties": {
+                "severity": {
+                  "type": "boolean",
+                  "description": "false: the tool's config holds no severity, so C23 compares none, and a plugin that declares it and reads a severity back from its own preset fails C23. true is what an absent member means, and is the same as leaving it out"
+                },
+                "defaults": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 1024,
+                  "uniqueItems": true,
+                  "description": "the keys the tool turns on by itself, which C23 leaves out of the entries it reads back and the preset does not hold, and only those. In byte order, each once; an empty list is refused, leave the key out",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "$ref": "#/$defs/shown"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "can": {
+          "type": "array",
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "leave-out",
+              "leave-out-folder",
+              "level-report",
+              "level-warn",
+              "change",
+              "change-folder",
+              "own-lines"
+            ]
+          },
+          "description": "what build can do to a rule; gragas refuses what is not listed"
+        },
+        "cannot": {
+          "type": "object",
+          "description": "what the tool cannot do, each with the try that showed it"
+        },
+        "comments": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "files"
+          ],
+          "properties": {
+            "files": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 64,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "description": "the patterns of the source files comments is handed"
+            }
+          }
+        }
+      },
+      "description": "a plugin of a tool: gragas wires the tool's preset in, runs it and reads what it finds"
+    },
+    "harness": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "a plugin of an agent harness: it holds everything true of that harness, so gragas names none",
+      "required": [
+        "contract",
+        "needs",
+        "kind",
+        "name",
+        "version",
+        "harness",
+        "wasm"
+      ],
+      "properties": {
+        "contract": {
+          "const": 4,
+          "description": "the plugin contract; the engine speaks exactly one, and refuses a plugin of another at open, naming both. A contract-2 manifest, or one written in YAML, is refused by that line"
+        },
+        "needs": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+            "maxLength": 64
+          },
+          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it"
+        },
+        "kind": {
+          "const": "harness",
+          "description": "a plugin of an agent harness; the other kind is a tool"
+        },
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "maxLength": 64,
+          "description": "the bundle's folder"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "description": "the plugin's own version, its folder below the name: three whole numbers with no leading zero, so semver orders it",
+          "maxLength": 256
+        },
+        "harness": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "folder",
+            "index"
+          ],
+          "allOf": [
+            {"if": {"required": ["hook"]}, "then": {"required": ["file_pattern"]}},
+            {"if": {"required": ["file_pattern"]}, "then": {"required": ["hook"]}}
+          ],
+          "properties": {
+            "folder": {
+              "type": "string",
+              "maxLength": 4096,
+              "pattern": "^([A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.\\.[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.([0-9A-FI-Z_a-fi-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|[Gg](|[0-9A-HJ-QS-Z_a-hj-qs-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Ii](|[0-9A-SU-Z_a-su-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Tt]([0-9A-GI-Z_a-gi-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Hh](|[0-9A-NP-TV-Z_a-np-tv-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Uu](|[0-9AC-Z_ac-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Bb]([0-9A-Z_a-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]))|[Oo](|[0-9A-NP-Z_a-np-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Oo](|[0-9A-JL-Z_a-jl-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Kk](|[0-9A-RT-Z_a-rt-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Ss]([0-9A-Z_a-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-])))))))|[Rr](|[0-9B-Z_b-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Aa](|[0-9A-FH-Z_a-fh-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Gg](|[0-9B-Z_b-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Aa](|[0-9A-RT-Z_a-rt-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Ss]([0-9A-Z_a-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]))))))|[Hh](|[0-9A-TV-Z_a-tv-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Uu](|[0-9A-RT-Z_a-rt-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Ss](|[0-9A-JL-Z_a-jl-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Kk](|[0-9A-XZ_a-xz-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Yy]([0-9A-Z_a-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-])))))))(/([A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.\\.[A-Za-z0-9_-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.([0-9A-FI-Z_a-fi-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|[Gg](|[0-9A-HJ-QS-Z_a-hj-qs-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Ii](|[0-9A-SU-Z_a-su-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Tt]([0-9A-GI-Z_a-gi-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Hh](|[0-9A-NP-TV-Z_a-np-tv-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Uu](|[0-9AC-Z_ac-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Bb]([0-9A-Z_a-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]))|[Oo](|[0-9A-NP-Z_a-np-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Oo](|[0-9A-JL-Z_a-jl-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Kk](|[0-9A-RT-Z_a-rt-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Ss]([0-9A-Z_a-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-])))))))|[Rr](|[0-9B-Z_b-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Aa](|[0-9A-FH-Z_a-fh-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Gg](|[0-9B-Z_b-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Aa](|[0-9A-RT-Z_a-rt-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Ss]([0-9A-Z_a-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]))))))|[Hh](|[0-9A-TV-Z_a-tv-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Uu](|[0-9A-RT-Z_a-rt-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Ss](|[0-9A-JL-Z_a-jl-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Kk](|[0-9A-XZ_a-xz-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]|[Yy]([0-9A-Z_a-z-]([A-Za-z0-9._-]*[A-Za-z0-9_-])?|\\.[A-Za-z0-9._-]*[A-Za-z0-9_-]))))))))*$",
+              "$ref": "#/$defs/shown",
+              "description": "the folder below the project where the index and the rule files go: relative, no segment that is .. , no segment that is .git, .github, .gragas (gragas is its only writer), .husky or .githooks (hook folders run code at commit) in any case (.git, .GIT), and no segment that ends in a dot, which Windows drops (.git. names .git); the segment .harness and the segment ..x are names"
+            },
+            "index": {
+              "$ref": "#/$defs/placeName",
+              "pattern": "^([0-9ABD-Z_abd-z][A-Za-z0-9._-]*|[Cc](|[.0-9A-NP-Z_a-np-z-][A-Za-z0-9._-]*|[Oo](|[.0-9A-MO-Z_a-mo-z-][A-Za-z0-9._-]*|[Nn](|[.0-9A-EG-Z_a-eg-z-][A-Za-z0-9._-]*|[Ff](|[.0-9A-HJ-Z_a-hj-z-][A-Za-z0-9._-]*|[Ii](|[.0-9A-FH-Z_a-fh-z-][A-Za-z0-9._-]*|[Gg]([.0-9A-Z_a-z-][A-Za-z0-9._-]*)))))))$",
+              "description": "the index's file name in folder, which is never config in any case: the tool's own file of that name is not the index"
+            },
+            "file_pattern": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "field",
+                "form"
+              ],
+              "description": "the harness's field that attaches a rule file by the file patterns of its rules; one rule file carries several patterns",
+              "properties": {
+                "field": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$",
+                  "description": "the key of the rule file's front matter that holds the patterns"
+                },
+                "form": {
+                  "enum": [
+                    "list",
+                    "string"
+                  ],
+                  "description": "list: one item per pattern; string: the patterns joined by separator"
+                },
+                "separator": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4,
+                  "pattern": "^[ ,;]+$",
+                  "description": "required where form is string, refused where it is list; the opener holds it"
+                }
+              }
+            },
+            "hook": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "file",
+                "event",
+                "argv"
+              ],
+              "description": "the harness's before-edit hook, which gragas prints and never writes: the settings file it stands in, the event, and the words of its command",
+              "properties": {
+                "file": {
+                  "type": "string",
+                  "maxLength": 4096,
+                  "pattern": "^\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*(/\\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*)*$",
+                  "$ref": "#/$defs/shown"
+                },
+                "event": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+                },
+                "matcher": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Za-z0-9_|*-]+$"
+                },
+                "argv": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "pattern": "^([A-Za-z0-9@._/:,=+_-]|\\{query\\})+$"
+                  },
+                  "description": "the words of the hook's command; {query} is the saved query the hook runs, which gragas fills. --file-at <key> reads the path of the file about to be edited from the event on standard input; --answer-at <key> and --answer-with <key>=<event> say where the answer goes in one JSON document, and <event> is this hook's event, the only constant it may add. A key is 1 to 8 member names joined by dots and does not start with -. It prints and exits 0"
+                }
+              }
+            }
+          }
+        },
+        "wasm": {
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "description": "the digest of plugin.wasm",
+          "maxLength": 71
+        }
+      }
+    },
+    "configName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^\\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?(/\\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$",
+      "description": "one file below the project's folder: a name, or names joined by /, each as placeName, so never . or .., no pattern and no backslash"
+    },
+    "placeName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^\\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?$",
+      "description": "one file's name below .gragas/presets/<tool>/: one step, no separator, never . or .., starting with a letter, a digit or _, after one leading dot at most, and ending in one or in -, never in a dot, which some systems drop"
+    },
+    "shown": {
+      "type": "string",
+      "pattern": "^[^\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]*$",
+      "description": "text a person reads or a path names: no control (Cc: C0 and C1, U+009B, the one-character CSI, among them), no format character (Cf: the bidirectional overrides and isolates, U+200B, U+FEFF and the rest), and no line or paragraph separator (Zl, Zp), so what a screen prints is what the field holds. The class is defined by the Unicode categories, not a list of ranges, so a format character a list misses is refused too"
+    },
+    "grantId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 64,
+      "description": "the grant's id, which a run step names as its program"
+    },
+    "versions": {
+      "type": "string",
+      "pattern": "^(>=|>|<=|<|=)(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)( (>=|>|<=|<|=)(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*))?$",
+      "description": "the versions of this program the plugin serves, as name@version is looked up in the settings and the tools file; for the grant whose id is tool, the manifest's tool_versions judges it",
+      "maxLength": 256
+    },
+    "versionArgv": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256,
+        "pattern": "^[A-Za-z0-9@._/:,=+-]+$"
+      },
+      "description": "the argv after which the program prints its version"
+    },
+    "versionPattern": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "description": "where the version stands in what it prints, as a pattern with one group in RE2, Go's regexp dialect, so it is linear in the capped output and a look-ahead is refused at open; absent, the first major.minor.patch No control character; whether it compiles and has one group is the opener's.",
+      "$ref": "#/$defs/ascii"
+    },
+    "cacheVars": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 5,
+        "maxLength": 64,
+        "pattern": "^([A-Z][A-Z0-9_]*)?CACHE[A-Z0-9_]*$"
+      },
+      "description": "the environment variables through which the program reads where to keep its cache, by name alone (the feature cache-vars). The engine points each name at a folder of its own choosing; a plugin cannot rely on that folder being shared between steps, kept between runs, or empty. Nor can it trust what the folder holds: a step of the same grant over the same project, run over another branch or tree, may have written it, as with any shared build cache, so a program keeps nothing there that a later run takes on trust. A name is capitals, digits and _, starts with a capital and holds CACHE; a name the engine sets itself is the opener's to refuse. Shown at approval, and part of what an approval is a yes to; an empty list is refused, leave the key out. Since 1.0, contract 2 with the feature cache-vars"
+    },
+    "ascii": {
+      "type": "string",
+      "pattern": "^[\\x20-\\x7e]*$",
+      "description": "printable ASCII alone (U+0020 to U+007E), for a field that is neither a path nor text a person reads: a pointer into a package manifest or a config, and an RE2 pattern; so no look-alike letter, filler or invisible character can stand in one"
+    }
+  }
+}

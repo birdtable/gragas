@@ -173,3 +173,43 @@ func TestAnAuditWithNoRootReadsNoToolAndNamesIt(t *testing.T) {
 		}
 	}
 }
+
+// TestAReadOfTheSameFileIsAskedOnceAndAFailureStillTold: two reads of one file
+// ask the plugin once, and a plugin that fails on a file is told at each read
+// of it. Risk: a failed read kept as an answer, or the failure lost.
+func TestAReadOfTheSameFileIsAskedOnceAndAFailureStillTold(t *testing.T) {
+	t.Parallel()
+	asked := 0
+	w, a, _ := auditWorld(t, func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+		asked++
+		if *in.Config[0].Data.Text == "bad\n" {
+			return plugin.EntriesResponse{}, errors.New("the plugin failed on the file")
+		}
+		return someEntry(in)
+	}, nil)
+	a.Reads = coreapi.NewReads(w.Ports().Lock)
+	read := func(text string) error {
+		call, _, why := coreapi.PluginAuditEntries(a, nil)("ast-grep")
+		if call == nil {
+			t.Fatalf("no call: %q", why)
+		}
+		_, err := call(context.Background(), auditRequest(text))
+		return err
+	}
+	for range 2 {
+		if err := read("{}\n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if asked != 1 {
+		t.Errorf("one file read twice asked %d times, want once", asked)
+	}
+	for range 2 {
+		if err := read("bad\n"); err == nil || !strings.Contains(err.Error(), "failed on the file") {
+			t.Errorf("a failing read = %v, want the plugin's failure", err)
+		}
+	}
+	if asked != 3 {
+		t.Errorf("%d calls, want 3", asked)
+	}
+}

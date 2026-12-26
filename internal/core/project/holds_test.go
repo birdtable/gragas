@@ -69,7 +69,7 @@ func TestTheFourCountsAddUpToTheRulesThatApply(t *testing.T) {
 		rule("x.a.5", model.Proposed, check), rule("y.a.1", model.Active, check),
 	}
 	for _, off := range []model.RuleID{"", "x.a.4"} {
-		got := project.SumHolds(rules, func(r model.Rule) bool { return project.Applies(r, []string{"x"}, nil) }, func(id model.RuleID, _ model.Binding) string {
+		got := project.SumHolds(rules, func(r model.Rule) bool { return project.Applies(r, project.Scope{Parts: []string{"x"}}) }, func(id model.RuleID, _ model.Binding) string {
 			if id == off {
 				return "off"
 			}

@@ -59,6 +59,66 @@ gragas plugin record <folder> --op findings --fixture src/a.txt --apply
 
 `record` runs the real tool through the approved plugin of that name and version, and files what the tool printed beside the bundle. It is the one of these that needs an approval.
 
+## The calls of contract 4
+
+A plugin is asked one thing at a time. A request is `{"contract": 4, "features": [], "op": …, "body": …}` and the answer is `{"ok": …}` or `{"error": {"code", "message", "path"}}`. The examples are of a made-up tool whose config is one rule name on each line, with `-name` for a rule that is off. Each shows the body and what stands under `ok`.
+
+`entries`, what a config of the tool's sets:
+
+```text
+{"tool_version": "1.0.0", "target": "source", "have": [], "config": [{"path": "standin.conf", "data": {"text": "a error \n-d \n"}}]}
+{"entries": [{"key": "a", "on": true, "severity": "error"}, {"key": "d", "on": false}]}
+```
+
+`plan`, what to run:
+
+```text
+{"tool_version": "1.0.0", "target": "source", "for": "run", "round": 0, "config": [], "have": [], "fixtures": ["a.go"]}
+{"final": true, "steps": [{"kind": "run", "program": "standin", "argv": ["check", "a.go"]}]}
+```
+
+`findings`, what the run found:
+
+```text
+{"tool_version": "1.0.0", "config": [], "fixtures": ["a.go"], "have": [{"round": 0, "step": 0, "kind": "run", "exit": 0, "stdout": {"text": "a.go:12:k:one \n"}, "stderr": {"text": ""}, "cut": false, "files": []}]}
+{"ran": true, "findings": [{"path": "a.go", "line": 12, "key": "k", "message": "one"}]}
+```
+
+`rank`, whether a value found is tighter or weaker than the rulebook's:
+
+```text
+{"tool_version": "1.0.0", "pairs": [{"key": "max", "aspect": "value", "preset": 500, "found": 300}]}
+{"words": ["tighter"]}
+```
+
+`build`, the config files for the rulebook's entries, one set for each package. What the plugin cannot write it names in `not_done`:
+
+```text
+{"tool_version": "1.0.0", "packages": [{"folder": "", "tags": [], "entries": [{"key": "a", "target": "source", "severity": "error", "trial": false, "rules": ["r.a"], "files": [], "exempt": []}]}], …}
+{"files": [{"path": "standin.conf", "text": "a error \n", "role": "built", "folder": ""}], "requires": [], "lines": [], "not_done": []}
+```
+
+`compare`, how the project's own config stands to the entries. The verdicts are `covered`, `stricter`, `weaker`, `extra` and `twice`:
+
+```text
+{"tool_version": "1.0.0", "packages": [the packages, as for build], "built": [the files build wrote], "own": [{"path": "standin.conf", "data": {"text": "-a \n"}}], "results": []}
+{"lines": [{"file": "standin.conf", "line": 1, "end_line": 1, "rule": "r.a", "folders": [""], "verdict": "weaker", "ours": "error", "theirs": "off", "looser": true}], "missing": [], "unread": []}
+```
+
+`report`, how often each rule was found, read from the tool's own report:
+
+```text
+{"tool_version": "1.0.0", "root": "/r", "report": {"path": "out.txt", "data": {"text": "a.go:2:k:m \na.go:3:k:m \n"}}, "packages": [{"folder": "", "tags": [], "entries": [{"key": "k", "target": "source", "trial": false, "rules": ["r.k"], "files": [], "exempt": []}]}]}
+{"counts": [{"path": "a.go", "rule": "r.k", "count": 2}], "unknown": []}
+```
+
+`comments`, the comments that switch a rule off:
+
+```text
+{"tool_version": "1.0.0", "files": [{"path": "a.go", "data": {"text": "x \n// standin-disable k \n"}}]}
+{"comments": [{"path": "a.go", "line": 2, "end_line": 2, "keys": ["k"], "rules": [], "text": "// standin-disable k"}]}
+```
+
 ## What can stop you
 
 - The bundle is over the size limits, its manifest is refused, or the lock already holds that version with other bytes: nothing is written.

@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -39,10 +40,10 @@ func TestAPluginWithNoPresetAndNoReaderIsNotReleased(t *testing.T) {
 			p := porttest.NewStandinPlugin()
 			p.Facts.Name, p.Facts.Tool, p.Facts.Extends = tool, tool, true
 			if c.preset {
-				p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf"}
-				p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-					return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: "a\n"}}}, nil
-				}
+				buildsText(p, standinBuild(false), "a\n")
+			} else {
+				p.Facts.Build = nil
+				p.Facts.Provides = slices.DeleteFunc(p.Facts.Provides, func(o plugin.Op) bool { return o == plugin.OpBuild })
 			}
 			ref := model.PluginRef{Name: tool, Version: "1.0.0"}
 			w.PluginsOf().Install(string(ask.Root), ref, p)

@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -27,12 +28,12 @@ const listedHash = "686869264faf15f92223468b7ace456406cc169c0c12362bc20410dd8c7b
 func TestCheckMasksAHashedNameInARulebooksRefusals(t *testing.T) {
 	t.Parallel()
 	const name = "zorbquux"
-	for what, answer := range map[string]func() (plugin.PresetResponse, error){
-		"a refusal": func() (plugin.PresetResponse, error) {
-			return plugin.PresetResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "no row:\n" + name, Path: "/entries/0/value"}
+	for what, answer := range map[string]func() (plugin.BuildResponse, error){
+		"a refusal": func() (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{}, &plugin.CallError{Code: plugin.CodeRefused, Message: "no row:\n" + name, Path: "/packages/0/entries/0/value"}
 		},
-		"a file it was not to answer": func() (plugin.PresetResponse, error) {
-			return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "x\n" + name}}}, nil
+		"an answer that does not read": func() (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{}, &plugin.AnswerError{Path: "/files/0", Why: "no member:\n" + name}
 		},
 	} {
 		t.Run(what, func(t *testing.T) {
@@ -40,8 +41,8 @@ func TestCheckMasksAHashedNameInARulebooksRefusals(t *testing.T) {
 			rules := strings.Replace(presetRulesActive(), "strength: may\n    status: proposed", "strength: may\n    status: active", 1)
 			w, root := linkCheckWorld(t, rules, false)
 			p := servedBy(w, root, "standin", "1.0.0", "lint-a")
-			p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
-			p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) { return answer() }
+			p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
+			p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) { return answer() }
 			w.SeedOutside("/names", listedHash)
 			ports := w.Ports()
 			out, ref, err := coreapi.CheckRulebook(context.Background(), ports, coreapi.CheckAsk{Root: root, BaseRef: "origin/main", NamesFile: "/names",
@@ -57,7 +58,7 @@ func TestCheckMasksAHashedNameInARulebooksRefusals(t *testing.T) {
 // TestCheckMasksAHashedNameInTheProjectsOwnEntries: an own entry's line is
 // masked before its key is escaped.
 //
-// Risk: the key is escaped first. Planted: plugin.Shown in ownSays.
+// Risk: the key is escaped first. Planted: plugin.Shown in ownLine.
 func TestCheckMasksAHashedNameInTheProjectsOwnEntries(t *testing.T) {
 	t.Parallel()
 	const name = "zorbquux"
@@ -108,35 +109,27 @@ func TestCheckJSONMasksTheProjectsOwnEntries(t *testing.T) {
 // masked are still two, so the entry is listed as differing, and the run's own
 // result keeps the true text.
 //
-// Risk: the entries are masked where they are made. Planted: names.Mask on
-// canonText in ownEntries.
+// Risk: the values are masked where they are made. Planted: names.Mask on
+// canonText in ownLine.
 func TestCheckJudgesTheValuesBeforeItMasksThem(t *testing.T) {
 	t.Parallel()
 	got, doc := ownDocument(t, placedProject{preset: "b on {\"max\":\"quuxzorb\"}\n", own: "b on {\"max\":\"zorbquux\"}\n"}, "quuxzorb\nzorbquux\n")
-	if len(got.Own) != 1 || got.Own[0].Word != model.OwnDiffers || !strings.Contains(got.Own[0].Options, "zorbquux") {
-		t.Errorf("own = %+v, want one entry that differs, with its true options", got.Own)
+	if len(got.Own) != 1 || got.Own[0].Word != model.OwnDiffers || !strings.Contains(got.Own[0].Value, "zorbquux") {
+		t.Errorf("own = %+v, want one entry that differs, with its true value", got.Own)
 	}
 	if strings.Contains(doc, "zorbquux") || strings.Contains(doc, "quuxzorb") {
 		t.Errorf("the document says a listed name: %s", doc)
 	}
 }
 
-// ownDocument runs the check with the names list, the stand-in giving each
-// entry's options as its value too, and answers the run's result and the
-// document of check --json.
+// ownDocument runs the check with the names list and answers the run's result
+// and the document of check --json.
 func ownDocument(t *testing.T, c placedProject, list string) (model.ProjectCheck, string) {
 	t.Helper()
 	c.install = func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 		w.SeedOutside("/names", list)
 		p := reads(w, root)
-		entries := p.OnEntries
-		p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
-			got, err := entries(in)
-			for i := range got.Entries {
-				got.Entries[i].Value = got.Entries[i].Options
-			}
-			return got, err
-		}
+		p.OnCompare = comparesOwn(cmp.Or(c.preset, presetKeys))
 		return p
 	}
 	c.wrap = func(_ *port.Ports, a *coreapi.ProjectAsk) { a.NamesFile = "/names" }

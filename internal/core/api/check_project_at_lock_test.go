@@ -56,8 +56,9 @@ func boundBundle(t *testing.T, version, key string) string {
 	for i := range doc.Rules {
 		doc.Rules[i].Bindings = nil
 	}
-	// the fixture scopes the rule to a kind this pin declares none of
-	doc.Rules[at].Bindings, doc.Rules[at].Scope = []model.Binding{b}, nil
+	// the fixture scopes the rule to a kind, and exempts it for one, and this
+	// pin declares none
+	doc.Rules[at].Bindings, doc.Rules[at].Scope, doc.Rules[at].Exemptions = []model.Binding{b}, nil, nil
 	doc.Identity.Version = version
 	return releaseJSON(bookText(t, doc))
 }

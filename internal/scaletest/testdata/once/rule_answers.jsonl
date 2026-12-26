@@ -1,0 +1,1 @@
+{"package_id":1,"rule_id":"package.exempt","verdict":"exempt","reason":"A web app has no caller to name an error for."}

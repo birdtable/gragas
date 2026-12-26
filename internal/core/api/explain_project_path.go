@@ -14,21 +14,35 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// appliesTo is whether the rule of row applies to a path: in scope when the
-// scope matches one of cands, and not exempt when no exemption matches one of
-// lifted. A folder's are the folder itself. A file's cands are the file and its
-// folder, and its lifted is its package's folder, as check judges it. The two
-// are judged apart.
-func appliesTo(sc project.Scope, row project.IndexRow, cands, lifted []string) bool {
-	scoped := model.Rule{ID: model.RuleID(row.ID), Scope: &model.RuleScope{Parts: row.ScopeParts, Paths: row.Scope, Kinds: row.ScopeKinds}}
-	exempted := model.Rule{ID: model.RuleID(row.ID)}
+// appliesTo is whether the rule of row applies in the package sc is of: to
+// file, when one is asked, and to the package when file is "".
+func appliesTo(sc project.Scope, row project.IndexRow, file string) bool {
+	r := ruleOfIndexed(row)
+	a := sc.Applies(r)
+	if file == "" {
+		return a.Verdict == project.InScope
+	}
+	return a.File(file, folderGlob) == project.InScope
+}
+
+// ruleOfIndexed is the scope and exemptions of the rule row indexes.
+func ruleOfIndexed(row project.IndexRow) model.Rule {
+	r := model.Rule{ID: model.RuleID(row.ID), Scope: &model.RuleScope{Parts: row.ScopeParts, Paths: row.Scope, Kinds: row.ScopeKinds, Tags: row.ScopeTags}}
 	for _, e := range row.Exemptions {
-		exempted.Exemptions = append(exempted.Exemptions, model.Exemption{Paths: e.Paths, Kinds: e.Kinds})
+		r.Exemptions = append(r.Exemptions, model.Exemption{Paths: e.Paths, Kinds: e.Kinds, Tags: e.Tags})
 	}
-	judged := func(r model.Rule, at []string, v project.Verdict) bool {
-		return slices.ContainsFunc(at, func(c string) bool { return sc.Applies(r, c, folderGlob).Verdict == v })
+	return r
+}
+
+// undecidedFor is whether sc cannot say if the rule of row applies to file,
+// a rule whose paths leave the file out excepted.
+func undecidedFor(sc project.Scope, row project.IndexRow, file string) bool {
+	// a proposed rule is held to nothing, as check and status have it (scopeBook)
+	if row.Standing == string(model.StandingProposed) || sc.Applies(ruleOfIndexed(row)).Verdict != project.Undecided {
+		return false
 	}
-	return judged(scoped, cands, project.InScope) && !judged(exempted, lifted, project.Exempt)
+	in := project.Applied{Verdict: project.InScope, Files: row.Scope}
+	return file == "" || in.File(file, folderGlob) == project.InScope
 }
 
 // dirsOf are what a rule's globs are matched against for rel: a folder is

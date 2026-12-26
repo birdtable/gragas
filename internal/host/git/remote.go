@@ -317,7 +317,7 @@ func (g *Git) SumFiles(_ context.Context, root model.Root) (sum model.TreeSum, e
 // by go-files' confine.RemoveAll in a root of the cache, so a link met in it
 // is removed as the link and never walked into. root is held first to the
 // form Fetch places, the source's folder and a commit's name below the
-// cache, and then by confine.Below to the cache itself, by file ID, so a
+// cache, or to the form Fill places, and then by confine.Below to the cache itself, by file ID, so a
 // link or another spelling never leads the removal out. Anything else is
 // refused by name, matching port.ErrOutside, before anything is opened or
 // removed. A placed folder that is gone is nil; the cache's repository and
@@ -372,9 +372,13 @@ func (g *Git) letGo(dir string) error {
 
 // placed says whether rel, a path below the releases cache, has the form of
 // a folder Fetch places: the source's folder, 32 lowercase hex digits, and
-// in it the commit's full name, 40 or 64 of them.
+// in it the commit's full name, 40 or 64 of them. Or it has the form of a
+// filled copy's (placedFill).
 func placed(rel string) bool {
 	src, commit, ok := strings.Cut(filepath.ToSlash(rel), "/")
+	if ok && placedFill(src, commit) {
+		return true
+	}
 	if ok && len(src) == 32 && lowerHex(src) && placedTree(commit) {
 		return true
 	}

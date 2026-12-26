@@ -120,6 +120,8 @@ func (e *OtherFiles) Error() string {
 	return "the files have the fingerprint " + e.Got + ", and " + e.Want + " was asked for"
 }
 
+func (e *OtherFiles) Unwrap() error { return port.ErrOtherFiles }
+
 // fillFile is the put that writes each file into made: a new file at a plain
 // path inside it, owned and readable as gragas's own files are whatever its
 // mode was, and no more files or bytes than a release may hold.

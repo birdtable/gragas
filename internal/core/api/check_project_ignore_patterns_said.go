@@ -46,6 +46,16 @@ func (s suppressions) waivedLeftOut(h leftOutHit, id string) bool {
 	return len(h.files) > 0 && !slices.ContainsFunc(h.files, func(f string) bool { return !open(f) })
 }
 
+// pathNotTaken is an excluder's error for a tracked file whose path git did
+// not take, so that no pattern was matched against it.
+type pathNotTaken interface {
+	error
+	PathNotTaken() string
+}
+
+// notTakenWhy begins what a hit holds as unread for a pathNotTaken.
+const notTakenWhy = "git on this system takes no such file name"
+
 // patternSaid is what the finding of h for the rule id says, and what is
 // done; over is h's path from the project's folder.
 func (s suppressions) patternSaid(h leftOutHit, id, over string) (said, way string) {
@@ -54,6 +64,9 @@ func (s suppressions) patternSaid(h leftOutHit, id, over string) (said, way stri
 		if strings.HasPrefix(h.unread, "git could not say") {
 			way = "write a range or a class of the ignore file apart, as [A-Za-z] for [A-z] or for [[:alpha:]]; " +
 				"where a file and a folder differ by case alone, rename one"
+		}
+		if strings.HasPrefix(h.unread, notTakenWhy) {
+			way = "rename that file; the ignore file is not at fault"
 		}
 		return "what the ignore file leaves out is not known: " + h.unread + ", which no waiver clears", way
 	}
@@ -64,6 +77,9 @@ func (s suppressions) patternSaid(h leftOutHit, id, over string) (said, way stri
 	said = what + " is now left out, with no open waiver at exactly that path"
 	if h.unsought {
 		said += "; its line was not looked for, past the bound of lines asked one by one"
+	}
+	if h.unasked {
+		said += "; its line is not known, as the ask about the file's lines failed"
 	}
 	return said, "take the line out, or record why it stays with " + s.record(id, over) + later
 }

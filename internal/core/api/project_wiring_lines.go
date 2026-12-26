@@ -18,15 +18,11 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 	if w == nil {
 		w = &modelplugin.Wiring{}
 	}
-	out, err := importLines(tool, m, ask, files)
-	if err != nil {
-		return nil, err
-	}
 	setting, err := settingLines(tool, m.Setting, m.Config, ask.Line, files, ask.Packaged)
 	if err != nil {
 		return nil, err
 	}
-	out = append(out, setting...)
+	out := setting
 	if len(w.Install) > 0 {
 		text, err := installText(tool, w.Install, ask, packageManagerBelow(files.repo, files.above))
 		if err != nil {
@@ -114,7 +110,7 @@ func oneTool(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired,
 		return nil
 	}
 	note := "gragas prints it and never runs it; a slow one may go into the pre-push hook"
-	if strings.Contains(command, presetsAt) && m.Merge == nil {
+	if strings.Contains(command, presetsAt) && (m.Build == nil || m.Build.Own == nil) {
 		note += "; with it the tool does not read the project's own config"
 	}
 	place := files.hook(line.Tier, tool, ask.Tiers.table.Wired[line.Tier])

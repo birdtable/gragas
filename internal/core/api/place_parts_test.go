@@ -21,7 +21,7 @@ func TestAToolsFileIsPlacedOnlyWhereThePinHasOneOfItsParts(t *testing.T) {
 	t.Parallel()
 	const at = "plugins/standin/1.0.0/"
 	mod := "\x00asm\x01\x00\x00\x00"
-	man := `{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], ` +
+	man := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries"], ` +
 		`"delivery": "place", "extends": false, "place": ["standin.conf"], "setting": {"file": "standin.conf", "argv": ["--config", "{file}"]}, "warning": false, ` +
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "wasm": "` + digest.Prefixed([]byte(mod)) + "\"}\n"
 	files := map[string]string{at + "plugin.json": man, at + "plugin.wasm": mod, "presets/standin/standin.conf": "lines\n"}

@@ -19,7 +19,7 @@ func TestTheProjectTablesAreNamedAndLinkedToThePublishedOnes(t *testing.T) {
 		names = append(names, tb.Name)
 	}
 	slices.Sort(names)
-	if want := []string{"file_tags", "files", "package_tags", "packages"}; !slices.Equal(names, want) {
+	if want := []string{"file_tags", "files", "glob_files", "package_tags", "packages", "rule_answers", "rule_globs"}; !slices.Equal(names, want) {
 		t.Errorf("project tables = %v, want %v", names, want)
 	}
 	for name, file := range ProjectTableFiles() {

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -165,17 +166,38 @@ func TestAQueryThatCannotRunKeepsItsOwnRefusal(t *testing.T) {
 // Risk: the two ways to count part, and one of them says that all is decided.
 func TestAQueryCountsTheUndecidedRulesAsCheckDoes(t *testing.T) {
 	t.Parallel()
-	run := undeclaredProject(t, "warn", noKind)
-	_, said := run(".", "check")
-	said = strings.Join(strings.Fields(said), " ")
-	checked := regexp.MustCompile(`so (\d+) rule\(s\) scoped or exempted by kind`).FindStringSubmatch(said)
-	if checked == nil {
-		t.Fatalf("check counts no rule it did not narrow by kind\n%s", said)
+	for _, when := range []string{"warn", "nothing"} {
+		run := undeclaredProject(t, when, noKind)
+		_, said := run(".", "check")
+		said = strings.Join(strings.Fields(said), " ")
+		checked := map[string]bool{}
+		for _, row := range regexp.MustCompile(`these rules are undecided: ((?:go\.a\.\d+(?:, )?)+)`).FindAllStringSubmatch(said, -1) {
+			for id := range strings.SplitSeq(row[1], ", ") {
+				checked[id] = true
+			}
+		}
+		if len(checked) == 0 {
+			t.Fatalf("%s: check names no rule it could not decide\n%s", when, said)
+		}
+		code, asked := run(".", "query", fileRules)
+		asked = strings.Join(strings.Fields(asked), " ")
+		want := strconv.Itoa(len(checked)) + " rules could not be decided: this project declares no kind"
+		if code != 0 || !strings.Contains(asked, want) {
+			t.Errorf("%s: query: exit %d, want 0 and %q, as check counts\n%s", when, code, want, asked)
+		}
 	}
-	code, asked := run(".", "query", fileRules)
-	asked = strings.Join(strings.Fields(asked), " ")
-	if want := checked[1] + " rules could not be decided"; code != 0 || !strings.Contains(asked, want) {
-		t.Errorf("query: exit %d, want 0 and %q, as check counts\n%s", code, want, asked)
+}
+
+// TestAQueryRefusesAPinTagTheRulebookLacks: the pin's tag of another dimension
+// that the rulebook does not have is refused, as check refuses it.
+// Risk: every rule scoped by the dimension leaves the answer with no word.
+func TestAQueryRefusesAPinTagTheRulebookLacks(t *testing.T) {
+	t.Parallel()
+	run := undeclaredProject(t, "warn", `"runtime:noed",`+everyKind)
+	code, said := run(".", "query", fileRules)
+	said = strings.Join(strings.Fields(said), " ")
+	if want := "declares the tag runtime:noed, which the rulebook does not have"; code == 0 || !strings.Contains(said, want) {
+		t.Errorf("query: exit %d, want a refusal saying %q\n%s", code, want, said)
 	}
 }
 

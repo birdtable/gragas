@@ -52,7 +52,7 @@
       "uniqueItems": true,
       "items": {
         "type": "string",
-        "pattern": "^(part|kind):[\\s\\S]*[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
+        "pattern": "^[^:\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]([^:]*[^:\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])?:[\\s\\S]*[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
       },
       "contains": {
         "pattern": "^part:"

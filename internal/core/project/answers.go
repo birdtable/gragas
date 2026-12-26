@@ -1,0 +1,98 @@
+package project
+
+import (
+	"path"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// The verdicts as the rows of the project's tables name them.
+const (
+	AnswerApplies    = "applies"
+	AnswerExempt     = "exempt"
+	AnswerUndecided  = "undecided"
+	AnswerOutOfScope = "out_of_scope"
+)
+
+// An AnswerRow is a row of rule_answers: what Scope.Applies says of a rule in
+// a package. A rule out of scope there has no row.
+type AnswerRow struct {
+	Package int64  `json:"package_id"`
+	Rule    string `json:"rule_id"`
+	Verdict string `json:"verdict"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+// An AnswerGlobRow is a row of rule_globs: a glob of files that a rule which
+// applies to a package holds in, or that an exemption takes away there.
+type AnswerGlobRow struct {
+	Package   int64  `json:"package_id"`
+	Rule      string `json:"rule_id"`
+	Glob      string `json:"pattern"`
+	Exemption bool   `json:"is_exemption"`
+}
+
+// A GlobFileRow is a row of glob_files: a file a glob of rule_globs reaches.
+type GlobFileRow struct {
+	Glob string `json:"pattern"`
+	Path string `json:"path"`
+}
+
+// Answered is rows with the answer of each rule in each of pkgs, by what it
+// declares and what imp says that implies, and the globs of files each answer
+// turns on. Each glob is matched once against every file, from the repository's
+// root, under which folder is the project's, so no row is per rule and file.
+func Answered(rules []model.Rule, folder string, pkgs []Package, imp Implications, rows Rows, match Glob) Rows {
+	globs := map[string]bool{}
+	for _, p := range pkgs {
+		scope := ScopeFrom(p.Tags).Implying(imp)
+		for _, r := range rules {
+			rows.answer(p.ID, string(r.ID), scope.Applies(r), globs)
+		}
+	}
+	named := make([]string, 0, len(globs))
+	for g := range globs {
+		named = append(named, g)
+	}
+	slices.Sort(named)
+	for _, g := range named {
+		for _, f := range rows.Files {
+			if reaches([]string{g}, path.Join(folder, f.Path), match) {
+				rows.GlobFiles = append(rows.GlobFiles, GlobFileRow{Glob: g, Path: f.Path})
+			}
+		}
+	}
+	return rows
+}
+
+// answer adds the rows of one rule in one package, and its globs to globs.
+func (rows *Rows) answer(pkg int64, rule string, a Applied, globs map[string]bool) {
+	row := AnswerRow{Package: pkg, Rule: rule}
+	switch a.Verdict {
+	case InScope:
+		row.Verdict = AnswerApplies
+	case Exempt:
+		row.Verdict, row.Reason = AnswerExempt, a.By.Reason
+	case Undecided:
+		row.Verdict = AnswerUndecided
+	case OutOfScope:
+		return
+	}
+	rows.Answers = append(rows.Answers, row)
+	if a.Verdict != InScope {
+		return
+	}
+	add := func(named []string, exemption bool) {
+		for _, g := range slices.Compact(slices.Sorted(slices.Values(named))) {
+			globs[g] = true
+			rows.Globs = append(rows.Globs, AnswerGlobRow{Package: pkg, Rule: rule, Glob: g, Exemption: exemption})
+		}
+	}
+	add(a.Files, false)
+	var except []string
+	for _, e := range a.Except {
+		except = append(except, e.Paths...)
+	}
+	add(except, true)
+}

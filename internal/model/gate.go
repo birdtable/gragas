@@ -138,7 +138,7 @@ func failingKinds() []GateKind {
 		GateInstalledFileDiffers, GateBaselinePastZeroBy, GateBaselineGrown, GateProjectCheckMissing,
 		GateRenderingEdited, GateRenderingMissing, GateWiringMissing, GatePlacedOutOfDate, GateNotJudged,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened,
-		GateCheckPublisher}
+		GateCheckPublisher, GatePackageNotTaken}
 }
 
 // Fails says whether f ends a project's check on findings.
@@ -302,6 +302,14 @@ const (
 	// GateCheckPublisher is a check of the release by a publisher the pin does
 	// not name, or a release whose checks could not be held to it. It always ends the run on findings.
 	GateCheckPublisher GateKind = "check-publisher"
+	// GatePackageNotTaken is an installed package, at the place the lock names,
+	// that is not the release the project has recorded, or that could not be
+	// read whole, so it was not shown to be. The project's own tools read that
+	// package, so a good copy in the releases cache does not mend it.
+	GatePackageNotTaken GateKind = "package-not-taken"
+	// GatePackageNotThere is a lock that names the place of an installed
+	// package where nothing is: a project whose packages are not installed yet.
+	GatePackageNotThere GateKind = "package-not-there"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -313,7 +321,8 @@ func ProjectKinds() []GateKind {
 		GateBaselinePastZeroBy, GateBaselineGrown, GateNoBuildInstalled, GateUnreadRecord, GateProjectCheckMissing,
 		GateRenderingStale, GateRenderingEdited, GateRenderingMissing, GateWiringMissing,
 		GatePlacedOutOfDate, GateNotJudged, GateCitedRuleMissing,
-		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened, GateCheckPublisher}
+		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened, GateCheckPublisher,
+		GatePackageNotTaken, GatePackageNotThere}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind

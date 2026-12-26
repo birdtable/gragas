@@ -19,6 +19,7 @@ gragas  v1.2.3 (abc1234) go<version>
   exemptions
   file_tags
   files
+  glob_files
   lock
   lock_files
   lock_plugins
@@ -28,6 +29,8 @@ gragas  v1.2.3 (abc1234) go<version>
   places
   project_holds
   proof_cells
+  rule_answers
+  rule_globs
   rule_history
   rule_reasoning
   rule_relations

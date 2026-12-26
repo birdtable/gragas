@@ -129,18 +129,6 @@
       },
       {
         "path": "src/app.ts",
-        "rule_id": "ts.errors.2",
-        "statement": "Name the thrown type.",
-        "scope_id": "web-packages",
-        "level": "package",
-        "description": "Every package with a page.",
-        "tags": "web",
-        "proposed": "proposed",
-        "except_in": "",
-        "because": ""
-      },
-      {
-        "path": "src/app.ts",
         "rule_id": "ui.structure.1",
         "statement": "A page fetches in one place.",
         "scope_id": "web-packages",
@@ -148,18 +136,6 @@
         "description": "Every package with a page.",
         "tags": "web",
         "proposed": "",
-        "except_in": "",
-        "because": ""
-      },
-      {
-        "path": "src/page.css",
-        "rule_id": "ts.errors.2",
-        "statement": "Name the thrown type.",
-        "scope_id": "web-packages",
-        "level": "package",
-        "description": "Every package with a page.",
-        "tags": "web",
-        "proposed": "proposed",
         "except_in": "",
         "because": ""
       },

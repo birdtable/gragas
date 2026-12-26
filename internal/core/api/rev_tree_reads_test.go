@@ -15,16 +15,41 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// noDisk is a Tree with no disk behind it: every call of it panics, so a rev
-// tree's call that reaches the Tree it wraps is seen.
-type noDisk struct{ port.Tree }
+// noDisk is a Tree with no disk behind it: every call of it panics with
+// diskReached, so a rev tree's call that reaches the Tree it wraps is seen. It
+// names each method of port.Tree and embeds none, so a method Tree gains
+// stops the build here.
+type noDisk struct{}
+
+var _ port.Tree = noDisk{}
+
+const diskReached = "the rev tree reached the disk"
+
+func (noDisk) Open(string) (model.Root, error)           { panic(diskReached) }
+func (noDisk) Locate(string, string) (model.Root, error) { panic(diskReached) }
+func (noDisk) Read(model.Root, string) ([]byte, error)   { panic(diskReached) }
+func (noDisk) ReadWithin(model.Root, string, int64, port.Names) ([]byte, error) {
+	panic(diskReached)
+}
+func (noDisk) Stat(model.Root, string) (model.Entry, error) { panic(diskReached) }
+func (noDisk) List(model.Root, string, model.Scope) ([]model.Entry, error) {
+	panic(diskReached)
+}
+func (noDisk) Within(model.Root, string) (string, error)     { panic(diskReached) }
+func (noDisk) Written(model.Root, string) (string, error)    { panic(diskReached) }
+func (noDisk) OpenIn(model.Root, string) (model.Root, error) { panic(diskReached) }
+func (noDisk) FS(model.Root) (fs.FS, error)                  { panic(diskReached) }
 
 // reachesTheDisk calls the method name of tree with args, and answers whether
-// it reached noDisk.
+// it reached noDisk. Any other panic is a fault and goes on.
 func reachesTheDisk(tree port.Tree, name string, args []reflect.Value) (reached bool) {
 	defer func() {
-		if recover() != nil {
+		switch v := recover(); v {
+		case nil:
+		case diskReached:
 			reached = true
+		default:
+			panic(v)
 		}
 	}()
 	reflect.ValueOf(tree).MethodByName(name).Call(args)

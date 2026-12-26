@@ -87,7 +87,8 @@ func newProveWorldAt(t *testing.T, tool, version, rules string, more map[string]
 	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 	p.Facts.Extends = true
 	p.Facts.CodeConfigs = []string{} // the tool runs no config file as code
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf", Mark: true}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
+	p.Facts.Build.Mark = true
 	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=2.0.0 <3.0.0", VersionArgv: []string{"--version"}}}}
 	plan := p.OnPlan
 	p.OnPlan = func(in plugin.PlanRequest) (plugin.PlanResponse, error) {

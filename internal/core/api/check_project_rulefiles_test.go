@@ -110,7 +110,8 @@ func pinAstGrepRelease(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.
 	}
 	b.Options = map[string]any{"language": "JavaScript"}
 	for i := range doc.Rules {
-		doc.Rules[i].Bindings = nil
+		// no rule here turns on a kind: the pin names none
+		doc.Rules[i].Bindings, doc.Rules[i].Exemptions, doc.Rules[i].Scope = nil, nil, nil
 	}
 	if two {
 		// a warning holds no must rule, and the second rule is one no config holds
@@ -173,7 +174,7 @@ func astGrepCheckOf(t *testing.T, goFile string, files map[string]string, links 
 	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
 	p.OnEntries = ruleEntries
 	p.Facts.Place = []string{"rules.yml"}
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "rules.yml"}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"rules.yml"}}
 	w.PluginsOf().Install(string(l.Root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
 	ports := w.Ports()
 	a := asked()

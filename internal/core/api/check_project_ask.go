@@ -38,7 +38,11 @@ type ProjectAsk struct {
 	Kept Kept
 	// Releases is the releases cache a book's parent is read from, to resolve
 	// the chain the explain index keeps its preset of.
-	Releases       Releases
+	Releases Releases
+	// further is set by explain and query alone, which show what a release says
+	// and judge nothing, run nothing and change no project by it: with no fetched
+	// copy they read the filled one, or the project's installed package (looking).
+	further        bool
 	start, pinFile string // where the pin was found from, to make exports again
 	// atPin is the project at the release its pin's file names, which the run
 	// reads the checks of where the lock holds another one.
@@ -54,4 +58,12 @@ type ProjectAsk struct {
 	// it; "" for a check told none, as at a desk. A recorded run is asked for
 	// from its rule's own run point on.
 	RunPoint model.RunPoint
+}
+
+// readers is what the command of a reads its project's release through.
+func (a ProjectAsk) readers(p port.Ports) port.Readers {
+	if a.further {
+		return furtherReaders(p, SayBeforeCut(p.Owned, a.NamesFile))
+	}
+	return readersOf(p)
 }

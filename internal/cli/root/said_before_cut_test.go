@@ -40,9 +40,6 @@ func provingOver(t *testing.T, more map[string]string, args ...string) *typedRun
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends, p.Facts.Version, p.Facts.ToolVersions = tool, true, "1.0.0", ">=2.0.0 <3.0.0"
 	p.Facts.CodeConfigs = []string{}
-	if err := json.Unmarshal([]byte(`{"path":"standin.conf","mark":true}`), &p.Facts.Preset); err != nil {
-		t.Fatal(err)
-	}
 	programs := `[{"found":{"id":"` + tool + `","versions":">=2.0.0 <3.0.0","versionArgv":["--version"]}}]`
 	if err := json.Unmarshal([]byte(programs), &p.Facts.Programs); err != nil {
 		t.Fatal(err)

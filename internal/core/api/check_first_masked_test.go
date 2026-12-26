@@ -32,9 +32,9 @@ func staleMsg(t *testing.T, have, made, list string) string {
 	t.Helper()
 	w, root := linkCheckWorld(t, strings.Replace(presetRulesActive(), "target: config", "target: source", 1), false)
 	p := servedBy(w, root, "standin", "1.0.0", "lint-a")
-	p.Facts.Preset = &plugin.ManifestPreset{Path: "standin.conf"}
-	p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-		return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: made}}}, nil
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}}
+	p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+		return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: made, Role: plugin.RoleBuilt}}}, nil
 	}
 	ports := w.Ports()
 	if err := ports.Writer.Replace(root, pluginPresetFile, []byte(have)); err != nil {
@@ -212,9 +212,9 @@ func TestPresetsCheckSaysNoLogin(t *testing.T) {
 		"an address with no": {"see https://host.example/r\n", "one\n", `line 1 holds "see https://host.example/r\n", the book makes "one\n"`},
 	} {
 		w, root, p := presetPluginWorld(t, true)
-		p.Facts.Preset.Mark = false
-		p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-			return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: c.made}}}, nil
+		p.Facts.Build.Mark = false
+		p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: c.made, Role: plugin.RoleBuilt}}}, nil
 		}
 		if err := w.Ports().Writer.Replace(root, pluginPresetFile, []byte(c.have)); err != nil {
 			t.Fatal(err)

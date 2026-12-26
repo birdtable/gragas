@@ -13,6 +13,30 @@ type Placed struct {
 	Root Root
 	// Info is what the source says of the release.
 	Info TagInfo
+	// Filled is set for a copy made from an installed package and found by its
+	// fingerprint alone: no source was asked, so Info is the zero value and
+	// says nothing of the release's tag, not that it states nothing.
+	Filled bool
+}
+
+// ProjectRelease is one release a project is held to: which one it is, the
+// fingerprint the project has recorded for it, and where the project has it
+// installed.
+type ProjectRelease struct {
+	// Root is the project's root, which no package is taken from outside of.
+	Root Root
+	// Rulebook is the rulebook's short name.
+	Rulebook string
+	// Source is where the release is fetched from.
+	Source string
+	// Version is the release's version, with no v.
+	Version string
+	// Fingerprint is the one the project's own files record, "" where none
+	// does, and then no copy is found by it.
+	Fingerprint string
+	// Package is the place of the installed package that holds the release, a
+	// slash path below Root, "" where the lock names none.
+	Package string
 }
 
 // TreeSum is what one walk of a release's folder answers: the fingerprint of

@@ -358,13 +358,15 @@ func (s *session) auditPlugins(dir string) coreapi.AuditPlugins {
 		return coreapi.AuditPlugins{}
 	}
 	history := func() (port.History, error) { return s.p.History("check") }
-	return coreapi.AuditPlugins{OpenHistory: history, Plugins: w.Plugins, Bundles: w.Bundles, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String(), Reads: s.reads()}
+	return coreapi.AuditPlugins{OpenHistory: history, Plugins: coreapi.OpenOnce(w.Plugins), Bundles: w.Bundles, Steps: w.Steps, Sandbox: w.Sandbox, FileJournal: w.FileJournal, Clock: w.Clock, Tree: w.Tree, Writer: w.Writer, Root: root, Command: "check", Engine: s.build.String(), Reads: s.reads()}
 }
 
 // reads is how one command's reads wait their turn on its root, telling the
 // waits and a lock not put back on standard error.
 func (s *session) reads() *coreapi.Reads {
 	r := coreapi.NewReads(s.p.World.Lock)
+	// the setting cmd/gragas sets tool.Config.Block from
+	r.Blocked = s.p.Config.Settings.Sandbox == "netblock"
 	r.Waiting = s.waitingForRoot
 	r.Unreleased = func(err error) { s.diag("warning: ", "the lock on this folder was not put back: "+err.Error()) }
 	return r

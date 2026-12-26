@@ -103,18 +103,20 @@ func readOSBoundary(_ context.Context, in Input, c config) (verdict, string) {
 	}, ""
 }
 
-// boundaryFinding is what os-boundary finds for rule: the items whose first
-// file's unit judges it and whose files no live row all names, and the files
-// that do not parse.
+// boundaryFinding is what os-boundary finds for rule: the items with a file
+// whose unit judges it that no live row names, and the files that do not
+// parse.
 func boundaryFinding(in Input, rule string, items []boundaryItem, unknown []string) string {
+	judged := func(files []string) []string {
+		return slices.DeleteFunc(slices.Clone(files), func(f string) bool { return unitOf(in, rule, f) != UnitJudged })
+	}
 	var parts []string
 	for _, it := range items {
-		if unitOf(in, rule, it.files[0]) == UnitJudged && len(unwaived(in, rule, it.files)) > 0 {
+		if len(unwaived(in, rule, judged(it.files))) > 0 {
 			parts = append(parts, it.text)
 		}
 	}
-	judged := slices.DeleteFunc(slices.Clone(unknown), func(f string) bool { return unitOf(in, rule, f) != UnitJudged })
-	if left := unwaived(in, rule, judged); len(left) > 0 {
+	if left := unwaived(in, rule, judged(unknown)); len(left) > 0 {
 		parts = append(parts, strings.Join(left, ", ")+plural(left, " does", " do")+
 			" not parse, so what it defines for each system is not known")
 	}

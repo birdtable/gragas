@@ -38,8 +38,8 @@ func (c *placedCheck) second(repo fs.FS, tool string) {
 		at := path.Join(c.l.Folder, stop)
 		msg := tool + " takes " + plugin.Shown(at) + " when it runs without " + plugin.Shown(words)
 		fix := "delete it, so that the placed file is the one config of " + tool
-		if m, ok := c.from.merges[tool]; ok {
-			fix = "move its lines to " + path.Join(c.l.Folder, ".gragas", presetsDir, tool, m.Project) + " and delete it"
+		if own, ok := c.from.owns[tool]; ok {
+			fix = "move its lines to " + path.Join(c.l.Folder, ".gragas", presetsDir, tool, own) + " and delete it"
 		}
 		if onWay {
 			// nothing behind the link was seen, so nothing there is to be deleted

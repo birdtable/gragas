@@ -69,7 +69,7 @@ func projectSaid(e model.ProjectExplained) string {
 		return e.Observations[0].Text
 	}
 	if e.Subject == model.SubjectPath {
-		if len(e.Rules) == 0 {
+		if len(e.Rules) == 0 && len(e.Undecided) == 0 {
 			return fmt.Sprintf("no part covers %s, against release %s", e.Asked, e.Release)
 		}
 		return fmt.Sprintf("%s: %s apply, against release %s", e.Asked, model.Plural(len(e.Rules), "rule"), e.Release)
@@ -92,6 +92,19 @@ func notes(lines []string) []model.Block {
 	return out
 }
 
+// undecidedNotes is the note of the rules undecided at the path, none when
+// there are none.
+func undecidedNotes(e model.ProjectExplained) []model.Block {
+	if len(e.Undecided) == 0 {
+		return nil
+	}
+	ids := make([]string, len(e.Undecided))
+	for i, id := range e.Undecided {
+		ids[i] = string(id)
+	}
+	return []model.Block{model.Note{Text: "no kind is named for " + e.Asked + ", so these rules are undecided: " + strings.Join(ids, ", ")}}
+}
+
 // projectLead is the explanation above the closing word: what a rule says, with
 // its reasoning and one example pair, a table of the observations, then each
 // unmapped or excluded entry's sentence, the links and the tools whose config
@@ -106,7 +119,11 @@ func projectLead(e model.ProjectExplained) []model.Block {
 	if e.NoProject != "" {
 		out = append(out, model.Note{Text: e.NoProject})
 	}
+	if e.SourceUnasked != "" {
+		out = append(out, model.Note{Text: e.SourceUnasked})
+	}
 	out = append(out, pathBlocks(e)...)
+	out = append(out, undecidedNotes(e)...)
 	if len(e.Observations) > 0 {
 		t := model.Table{Columns: []model.Column{{Title: "entry", Priority: 9}, {Title: "observed", Priority: 9}, {Title: "layer", Priority: 6}, {Title: "decision", Priority: 5}, {Title: "switch", Priority: 7}}}
 		for _, o := range e.Observations {
@@ -115,30 +132,38 @@ func projectLead(e model.ProjectExplained) []model.Block {
 		out = append(out, t)
 	}
 	for _, o := range e.Observations {
-		if o.Text != "" {
-			out = append(out, model.Note{Text: o.Key + ": " + o.Text})
-		}
-		if o.Word == "" && o.Reason != "" {
-			out = append(out, model.Note{Text: o.Key + ": no word, " + o.Reason})
-		}
-		for _, x := range o.Except {
-			out = append(out, model.Note{Text: o.Key + ": except " + x})
-		}
-		var links []string
-		if o.Page != "" {
-			links = append(links, "page "+o.Page)
-		}
-		if o.Explorer != "" {
-			links = append(links, "explorer "+o.Explorer)
-		}
-		if len(links) > 0 {
-			out = append(out, model.Note{Text: o.Key + ": " + strings.Join(links, ", ")})
-		}
+		out = append(out, observedNotes(o)...)
 	}
 	for _, n := range e.NotRead {
 		out = append(out, model.Note{Text: n.Tool + ": the config was not read: " + n.Why})
 	}
 	return append(out, model.Note{Text: "against release " + e.Release + ", which the lock names"})
+}
+
+// observedNotes is the notes of one observation, below the table: its sentence,
+// why it has no word, its exceptions and its links.
+func observedNotes(o model.ObservedEntry) []model.Block {
+	var out []model.Block
+	if o.Text != "" {
+		out = append(out, model.Note{Text: o.Key + ": " + o.Text})
+	}
+	if o.Word == "" && o.Reason != "" {
+		out = append(out, model.Note{Text: o.Key + ": no word, " + o.Reason})
+	}
+	for _, x := range o.Except {
+		out = append(out, model.Note{Text: o.Key + ": except " + x})
+	}
+	var links []string
+	if o.Page != "" {
+		links = append(links, "page "+o.Page)
+	}
+	if o.Explorer != "" {
+		links = append(links, "explorer "+o.Explorer)
+	}
+	if len(links) > 0 {
+		out = append(out, model.Note{Text: o.Key + ": " + strings.Join(links, ", ")})
+	}
+	return out
 }
 
 // ruleBlocks is what the release says of a rule: its statement and status, its
@@ -217,7 +242,7 @@ func pathBlocks(e model.ProjectExplained) []model.Block {
 		}
 		return []model.Block{t}
 	}
-	if e.Subject == model.SubjectPath {
+	if e.Subject == model.SubjectPath && len(e.Undecided) == 0 {
 		return []model.Block{model.Note{Text: "no part of this project's pin covers " + e.Asked}}
 	}
 	return nil

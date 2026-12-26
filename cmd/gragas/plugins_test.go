@@ -61,7 +61,7 @@ func TestWorldsHostHoldsACallToTheProductsTimeLimit(t *testing.T) {
 // standinManifest is a manifest of standin 1.0.0 for module that the engine's
 // judgement passes.
 func standinManifest(module []byte) []byte {
-	return []byte(`{"contract": 3, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["plan", "entries"], "delivery": "none", "extends": false, "warning": false,
+	return []byte(`{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["plan", "entries"], "delivery": "none", "extends": false, "warning": false,
 "programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}],
 "wasm": "` + porttest.Wasm(module) + `"}` + "\n")
 }
@@ -214,7 +214,7 @@ func TestPluginTestReportsTheOpenersRefusal(t *testing.T) {
 	t.Parallel()
 	host := hostIn(t, testWorld(t, nil, config.Config{StateDir: t.TempDir()}).Plugins)
 	t.Cleanup(func() { _ = host.Close(context.WithoutCancel(t.Context())) })
-	manifest := `{"contract": 3, "needs": ["cache-vars"], "kind": "tool", "name": "lint-a", "version": "2.0.0", "tool": "lint-a", "tool_versions": ">=10.13.0 <11.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false,
+	manifest := `{"contract": 4, "needs": ["cache-vars"], "kind": "tool", "name": "lint-a", "version": "2.0.0", "tool": "lint-a", "tool_versions": ">=10.13.0 <11.0.0", "targets": ["source"], "provides": ["entries"], "delivery": "none", "extends": false, "warning": false,
 "programs": [{"id": "lint-a", "path": "bin/lint-a", "version_argv": ["--version"], "versions": ">=10.13.0 <11.0.0", "cache_vars": ["XDG_CACHE_HOME"]}],
 "wasm": "` + porttest.Wasm([]byte(emptyModule)) + `"}` + "\n"
 	w := porttest.NewWorld(t)

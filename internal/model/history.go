@@ -124,3 +124,11 @@ type FieldChange struct {
 	Before Digest `json:"before,omitempty"`
 	After  Digest `json:"after,omitempty"`
 }
+
+// Match is what one of several pattern texts leaves out of a repository's
+// files. Unwritable says that the text cannot be written so that it is matched
+// as asked: nothing is known of it, and Files is empty.
+type Match struct {
+	Files      []string
+	Unwritable bool
+}

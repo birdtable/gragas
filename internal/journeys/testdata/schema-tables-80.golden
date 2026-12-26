@@ -46,6 +46,9 @@ file_tags          project   file_tags are the tags of a file, one row a tag:
                              path it read.
 files              project   files are the files of the project, each in one
                              package.
+glob_files         project   glob_files are the files that each glob of
+                             rule_globs matches, the file or the folder that
+                             holds it, one row for a glob and a file.
 lock               rulebook  lock is the one row that says which release the
                              project resolved to.
 lock_files         rulebook  the digest of each rule file of the release, by
@@ -66,6 +69,14 @@ project_holds      rulebook  project_holds are the projects' holds.json files,
                              one row a project.
 proof_cells        rulebook  proof_cells are the cells of the proof grid, each
                              naming its binding by rule, tool, target and entry.
+rule_answers       project   rule_answers are whether each rule applies to each
+                             package, one row for a rule and a package; a rule
+                             out of scope there has no row.
+rule_globs         project   rule_globs are the globs of files that a rule which
+                             applies to a package holds in there, and those its
+                             exemptions take away, one row for a rule, a package
+                             and a glob. A rule with no row that is not an
+                             exemption holds in every file of the package.
 rule_history       rulebook  rule_history is the history, one row a line of
                              history.jsonl; it is empty in a project whose
                              release holds no bundle.
@@ -125,28 +136,17 @@ tested_tools       rulebook  tested_tools are the tools, and their versions, the
 tools              rulebook  tools are the checking tools a binding names, by
                              their slug.
 View                    From      What it holds
-exemption_scopes        project   each package with each scope whose exemptions
-                                  hold there, judged by its folder
-file_context            project   each file's tags, its own and its package's,
-                                  as scopes read them
 file_rules              project   each file with each rule that applies to it
                                   and the scope that held, among the rules in
                                   force
-file_scopes             project   each file with each scope judged for a file
-                                  that holds for it
-package_context         project   each package's tags as scopes and exemptions
-                                  read them, and whether each is declared
-package_rules           project   each package with each rule that a scope
-                                  judged for a package gives it, among the rules
-                                  in force
-package_scopes          project   each package with each scope judged for a
-                                  package that holds for it
+package_rules           project   each package with each rule that applies to
+                                  it, among the rules in force
 proposed_file_rules     project   each file with each rule that applies to it
                                   and the scope that held, among the proposed
                                   rules, which no check holds
-proposed_package_rules  project   each package with each rule that a scope
-                                  judged for a package gives it, among the
-                                  proposed rules, which no check holds
+proposed_package_rules  project   each package with each rule that applies to
+                                  it, among the proposed rules, which no check
+                                  holds
 proposed_rule_packages  project   each package with each rule of its parts,
                                   among the proposed rules, which no check holds
 rule_packages           project   each package with each rule of its parts,
@@ -155,8 +155,6 @@ rule_standing           rulebook  each rule with its status, its strength, its
                                   standing and its marks
 rules_in_force          rulebook  the rules a check holds, those active or on
                                   trial, each with its strength
-scope_needs             project   each scope, how many fields it requires a tag
-                                  of, and whether it is judged for a file
 tag_closure             project   each tag with every tag it implies, directly
                                   or through another
 tag_levels              project   each tag, whether it is judged for a file or
@@ -165,5 +163,5 @@ tag_levels              project   each tag, whether it is judged for a file or
 words                   rulebook  words are the words of an item's text, one row
                                   a word of an item, for ranked word search.
 
-  done       50 tables
+  done       53 tables
 --- stderr

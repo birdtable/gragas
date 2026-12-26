@@ -64,3 +64,36 @@ func TestSeePartsSaysWhatTheTrackedFilesShow(t *testing.T) {
 		t.Errorf("SeeParts with no history = %v, %q, %v", choices, lines, found)
 	}
 }
+
+// TestSeeKindsSaysWhatTheTrackedFilesShow: each kind seen has its line, a
+// manifest that was not read is said, and so is a list of files that could not
+// be had; a release with no sign of a kind says nothing. Planted failures: a
+// line is dropped, or the kind is said with its dimension.
+func TestSeeKindsSaysWhatTheTrackedFilesShow(t *testing.T) {
+	t.Parallel()
+	c := coreapi.ProjectChoices{Book: model.Book{KindSigns: []model.Sign{
+		{Part: model.KindDimension + ".cli", Pattern: "**/main.go"},
+		{Part: model.KindDimension + ".service", Dependency: "express"},
+	}}}
+	said := func(s string) string { return s }
+	open := func() (port.History, error) {
+		return listsOnly{paths: []string{"main.go", "cmd/main.go", "bad/package.json", "web/package.json"}}, nil
+	}
+	deps := manifests{"web/package.json": {"express"}}
+	want := []string{
+		"read the dependencies of bad/package.json: bad/package.json: not a package.json; no kind is proposed from it",
+		"proposed: cli, seen in cmd/main.go and 1 more",
+		"proposed: service, seen in web/package.json (depends on express)",
+	}
+	if lines := coreapi.SeeKinds(t.Context(), "/proj", open, deps, c, said); !slices.Equal(lines, want) {
+		t.Errorf("SeeKinds = %q, want %q", lines, want)
+	}
+	none := func() (port.History, error) { return nil, errors.New("no git") }
+	want = []string{"the tracked files could not be listed, so no kind is proposed from them"}
+	if lines := coreapi.SeeKinds(t.Context(), "/proj", none, nil, c, said); !slices.Equal(lines, want) {
+		t.Errorf("SeeKinds with no history = %q, want %q", lines, want)
+	}
+	if lines := coreapi.SeeKinds(t.Context(), "/proj", open, deps, coreapi.ProjectChoices{}, said); lines != nil {
+		t.Errorf("SeeKinds with no sign = %q, want none", lines)
+	}
+}

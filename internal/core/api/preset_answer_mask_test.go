@@ -55,9 +55,9 @@ func TestWhereAPresetDiffersHidesAListedName(t *testing.T) {
 	t.Parallel()
 	of := func(have, made string) coreapi.PresetReport {
 		w, root, p := presetPluginWorld(t, true)
-		p.Facts.Preset.Mark = false
-		p.OnPreset = func(plugin.PresetRequest) (plugin.PresetResponse, error) {
-			return plugin.PresetResponse{Files: []plugin.PresetFile{{Path: "standin.conf", Text: made}}}, nil
+		p.Facts.Build.Mark = false
+		p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+			return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: made, Role: plugin.RoleBuilt}}}, nil
 		}
 		if err := w.Ports().Writer.Replace(root, pluginPresetFile, []byte(have)); err != nil {
 			t.Fatal(err)
@@ -157,6 +157,13 @@ func TestPresetsAnswerInAProjectHidesAListedName(t *testing.T) {
 	held := `"path":"` + placedAt + `"}`
 	lock := strings.Replace(presetHolds(t, u, placedText), held, held+`,{"digest":"`+digest.Prefixed([]byte("old\n"))+`","path":"`+dropped+`"}`, 1)
 	u.files = map[string]string{upLock: lock, placedAt: overTheCut}
+	u.spoil = mergesOwn()
+	to := u.release(t, "1.0.0")
+	u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+		t.Helper()
+		joins(w, rootOf(t, w))
+		approvesShipped(w, to)
+	}
 	_, _, check, _ := presetIn(t, u)
 	rep, err := check()
 	if err != nil {

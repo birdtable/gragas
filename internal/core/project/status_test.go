@@ -149,3 +149,20 @@ func TestStatusHoldsEachFoundToolToTheTestedSet(t *testing.T) {
 		t.Fatalf("tool %+v, want null found with the read's reason", got.Tools[0])
 	}
 }
+
+// TestStatusListsARuleInForceInOneOfThePackages: a rule exempt for the service
+// kind holds in a project of two kinds whose one package is a tool only. Risk:
+// an exemption read against all the pin's kinds together lifts the rule
+// everywhere, while check holds it in that package.
+func TestStatusListsARuleInForceInOneOfThePackages(t *testing.T) {
+	t.Parallel()
+	in := statusOf()
+	in.Units = []project.Scope{
+		{Parts: []string{"go"}, Kinds: []string{"service"}},
+		{Parts: []string{"go"}, Kinds: []string{"tool"}},
+	}
+	got := project.Status(in)
+	if len(got.Groups) != 1 || len(got.Groups[0].Rules) != 2 || got.Groups[0].Rules[1].ID != "go.errors.2" {
+		t.Fatalf("groups %+v, want go.errors.1 and go.errors.2", got.Groups)
+	}
+}

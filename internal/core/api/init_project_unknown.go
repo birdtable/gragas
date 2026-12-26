@@ -53,6 +53,9 @@ func (c ProjectChoices) UnknownKinds(f ProjectInit) string {
 	return f.unknownWords("--kinds", "kind", ShownPieces(unknown, f.Kinds), kindsOf(c.Book))
 }
 
+// Kinds are the kinds the release has, in its order.
+func (c ProjectChoices) Kinds() []string { return kindsOf(c.Book) }
+
 // unknownWords says that flag gives names that are no word (a part, a kind) of
 // the release, and which ones it has.
 func (f ProjectInit) unknownWords(flag, word string, names, has []string) string {

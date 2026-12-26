@@ -49,7 +49,7 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 	if err != nil {
 		return upgradeGot{}, err
 	}
-	install, err := r.upgradeInstall(from, to, t.version)
+	install, err := r.upgradeInstall(ctx, from, to, t.version)
 	if err != nil {
 		return upgradeGot{}, err
 	}

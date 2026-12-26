@@ -206,8 +206,8 @@ func proveTools(book model.Book, served map[string]port.Plugin, gen link.Generat
 		cfgPath := ""
 		// which of several preset files a tool loads is its plugin's to
 		// say, so it is told none
-		if m.Preset != nil && len(m.Preset.More) == 0 && len(cfg) > 0 {
-			cfgPath = m.Preset.Path
+		if m.Build != nil && len(m.Build.Names) == 1 && len(cfg) > 0 {
+			cfgPath = m.Build.Names[0]
 		}
 		for _, v := range versions[name] {
 			tools = append(tools, proof.Tool{Name: name, Version: v, Adapter: m.Version, Config: cfg, ConfigPath: cfgPath})

@@ -12,7 +12,7 @@ import (
 
 // toolManifest is the manifest of the tool plugin helper over module.
 func toolManifest(module []byte) []byte {
-	return []byte(`{"contract":3,"needs":[],"kind":"tool","name":"helper","version":"1.0.0","tool":"standin",` +
+	return []byte(`{"contract":4,"needs":[],"kind":"tool","name":"helper","version":"1.0.0","tool":"standin",` +
 		`"tool_versions":">=1.0.0 <2.0.0","targets":["source"],"provides":["entries"],"delivery":"none","extends":false,"warning":false,` +
 		`"programs":[{"id":"standin","path":"bin/blivet","version_argv":["--version"],"versions":">=1.0.0 <2.0.0"}],"wasm":"` +
 		digest.Prefixed(module) + `"}` + "\n")

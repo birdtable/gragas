@@ -60,7 +60,9 @@ $ gragas plugin approve lint-a --digest <digest> --apply --json
       "cache_vars": []
     }
   ],
-  "preset": "lint-a.config.js",
+  "builds": [
+    "lint-a.config.js"
+  ],
   "reads": [
     "the project's config: sgconfig.yml",
     "nothing is compared where one of these is there: sgconfig.toml",

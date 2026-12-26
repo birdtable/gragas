@@ -139,6 +139,7 @@ func TestAnUndeclaredTagIsSaidInWords(t *testing.T) {
 		"one of two warns":  {model.QueryAnswer{Undeclared: []model.Undeclared{warns(kind), language}}, "which rules apply is not known: " + languages, nil},
 		"rules not decided": {model.QueryAnswer{Undecided: 1, Undeclared: []model.Undeclared{warns(kind), warns(language)}}, "", []string{"1 rule could not be decided: " + kinds + "; " + languages}},
 		"all decided":       {model.QueryAnswer{Undeclared: []model.Undeclared{warns(kind)}}, "", nil},
+		"another warns":     {model.QueryAnswer{Undeclared: []model.Undeclared{warns(kind), warns(language)}}, "", []string{languages}},
 	} {
 		if got := undeclaredRefusal(c.a.Undeclared); got != c.refusal {
 			t.Errorf("%s: the refusal is %q, want %q", name, got, c.refusal)

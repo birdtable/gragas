@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -23,11 +24,11 @@ func (f ProjectInit) pin() model.Pin {
 		// the pin as it was read but for its parts' tags and the publishers
 		// this yes adds, so that nothing it holds is dropped by a move
 		pin := *f.moved
-		pin.Tags = model.DeclaredTags(f.Parts, f.moved.Kinds())
+		pin.Tags = f.tags()
 		pin.Publishers = f.code.answer.Publishers
 		return pin
 	}
-	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: model.DeclaredTags(f.Parts, f.Kinds), Version: f.Version, ContentHash: f.ContentHash, Places: f.Places, Publishers: f.code.answer.Publishers}
+	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: f.tags(), Version: f.Version, ContentHash: f.ContentHash, Places: f.Places, Publishers: f.code.answer.Publishers}
 	if f.replaced != nil {
 		// a pin replaced keeps what the project named about itself
 		pin.KeyFingerprint = f.replaced.KeyFingerprint
@@ -124,4 +125,46 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 		return fmt.Errorf("the pin this form would write is refused: %w", err)
 	}
 	return nil
+}
+
+// tags are the tags of the pin this form writes: the form's parts and kinds,
+// and the tags of other dimensions that the pin it keeps, moves or replaces
+// holds, which init asks nothing about.
+func (f ProjectInit) tags() []string {
+	other := func(pin model.Pin) []string { return project.ScopeFrom(pin.Tags).Tags }
+	switch {
+	case f.kept:
+		return f.keeps.Tags
+	case f.moved != nil:
+		return append(model.DeclaredTags(f.Parts, f.moved.Kinds()), other(*f.moved)...)
+	case f.replaced != nil:
+		return append(model.DeclaredTags(f.Parts, f.Kinds), other(*f.replaced)...)
+	}
+	return model.DeclaredTags(f.Parts, f.Kinds)
+}
+
+// overPackages is f reading the scopes of the packages of the project at root.
+func (f ProjectInit) overPackages(ctx context.Context, p port.Ports, root model.Root) ProjectInit {
+	f.packages = func(book model.Book, tags []string) []project.Scope {
+		l := project.Loaded{Root: root, Pin: model.Pin{Tags: tags}}
+		return unitScopes(ctx, p, l, ProjectAsk{Files: f.Files, NamesFile: f.NamesFile}, book)
+	}
+	return f
+}
+
+// scopes are the scopes of the project's packages under tags, or the scope of
+// tags alone where the packages are not read.
+func (f ProjectInit) scopes(book model.Book, tags []string) []project.Scope {
+	if f.packages != nil {
+		if out := f.packages(book, tags); len(out) > 0 {
+			return out
+		}
+	}
+	return []project.Scope{project.DeclaredScope(book, tags)}
+}
+
+// packagesUnread says whether the packages were asked for and could not be read, so
+// scopes answers by tags alone.
+func (f ProjectInit) packagesUnread(book model.Book, tags []string) bool {
+	return f.packages != nil && len(f.packages(book, tags)) == 0
 }

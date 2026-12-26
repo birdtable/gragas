@@ -23,6 +23,8 @@ type patternFile struct {
 	out, taken         map[string]bool
 	lines              []map[string]bool
 	asked, unsought    bool
+	// unasked says the ask for the lines failed, so that none was looked for.
+	unasked bool
 }
 
 // depth is how far below the root f's folder is.
@@ -69,7 +71,7 @@ func (p *patternRead) newly(file string) bool {
 
 func (p *patternRead) hit(ctx context.Context, h leftOutHit) leftOutHit {
 	h.tool = p.tool
-	h.file, h.line, h.unsought = p.by(ctx, h.files[0])
+	h.file, h.line, h.unsought, h.unasked = p.by(ctx, h.files[0])
 	return h
 }
 
@@ -105,8 +107,8 @@ func (p *patternRead) wholly(file string, part map[string]bool) string {
 
 // by is the deepest ignore file that leaves file out, whose word git takes,
 // and the last of its lines that does so alone, 0 where no one line does or, with unsought, a bound kept
-// them from being asked.
-func (p *patternRead) by(ctx context.Context, file string) (at string, line int, unsought bool) {
+// them from being asked, with unasked, their ask failed.
+func (p *patternRead) by(ctx context.Context, file string) (at string, line int, unsought, unasked bool) {
 	deepest := slices.Clone(p.at)
 	slices.SortStableFunc(deepest, func(a, b *patternFile) int { return b.depth() - a.depth() })
 	for _, f := range deepest {
@@ -116,12 +118,12 @@ func (p *patternRead) by(ctx context.Context, file string) (at string, line int,
 		p.askLines(ctx, f)
 		for i, out := range slices.Backward(f.lines) {
 			if out[file] {
-				return f.path, i + 1, false
+				return f.path, i + 1, false, false
 			}
 		}
-		return f.path, 0, f.unsought
+		return f.path, 0, f.unsought, f.unasked
 	}
-	return "", 0, false
+	return "", 0, false, false
 }
 
 // askLines asks each line of f once what it leaves out alone, the last first,
@@ -136,22 +138,33 @@ func (p *patternRead) askLines(ctx context.Context, f *patternFile) {
 		return
 	}
 	f.lines = make([]map[string]bool, len(lines))
+	var at []int
+	var texts [][]byte
 	for i, line := range slices.Backward(lines) {
 		if t := strings.TrimSpace(line); t == "" || t[0] == '#' || t[0] == '!' {
 			continue
 		}
 		if *p.asks >= maxAskedAll {
 			f.unsought = true
-			return
+			break
 		}
 		*p.asks++
-		out, err := p.git.Excluded(ctx, p.a.Root, f.folder, []byte(line+"\n"), true)
-		if err != nil {
+		at, texts = append(at, i), append(texts, []byte(line+"\n"))
+	}
+	if len(texts) == 0 {
+		return
+	}
+	each, err := p.git.ExcludedEach(ctx, p.a.Root, f.folder, texts, true)
+	if f.unasked = err != nil; f.unasked {
+		return
+	}
+	for i, m := range each {
+		if m.Unwritable {
 			continue
 		}
-		f.lines[i] = map[string]bool{}
-		for _, x := range out {
-			f.lines[i][x] = true
+		f.lines[at[i]] = map[string]bool{}
+		for _, x := range m.Files {
+			f.lines[at[i]][x] = true
 		}
 	}
 }

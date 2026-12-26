@@ -50,6 +50,8 @@ type projectRead struct {
 	here string
 	// noProject says why a folder above the path asked is no nested project.
 	noProject string
+	// undecided are, for a path, the rules not decided there (rowsAt).
+	undecided []model.RuleID
 	// names is the names list, nil for none, read before the project is.
 	names *format.Names
 	book  func() (model.Book, error)
@@ -57,8 +59,10 @@ type projectRead struct {
 
 // loadAtLock loads the project at start and reads it at the release its lock
 // names, not the pin's: until upgrade runs the answer is the lock's (S14).
+// Which copies it takes is ask.readers' to say.
 func loadAtLock(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (project.Loaded, error) {
-	l, err := loadProject(ctx, p, ask.NamesFile, start, pinFile)
+	rd := ask.readers(p)
+	l, err := loadThrough(ctx, p, rd, ask.NamesFile, start, pinFile)
 	if err != nil {
 		return project.Loaded{}, projectNotReady(err)
 	}
@@ -66,7 +70,7 @@ func loadAtLock(ctx context.Context, p port.Ports, start, pinFile string, ask Pr
 	if err != nil {
 		return project.Loaded{}, fmt.Errorf("read the project's records: %w", err)
 	}
-	if l, err = atLock(ctx, p, ask.NamesFile, l, rec.Lock); err != nil {
+	if l, err = atLock(ctx, p, rd, ask.NamesFile, l, rec.Lock); err != nil {
 		return project.Loaded{}, projectNotReady(err)
 	}
 	l.Records = rec // the lock's commit and file digests, which the book and the pairs are held to

@@ -185,11 +185,10 @@ func kindsBook() map[string]string {
 // TestTheProjectCheckOfARuleScopedByKindIsAGoldenAt80Columns: the built
 // binary, below a pin that declares the kinds cli and library, lists
 // go.errors.1 in the Exempt block with its kind and reason and judges no
-// config for it, ending done; below a pin that declares no kinds, it judges
-// the rule, ends findings, and one row says the rule was not
-// narrowed by kind. Each screen is a golden at 80 columns. Risk: a kind
-// exemption that lifts nothing, or a pin with no kinds that drops the rule
-// unseen.
+// config for it, ending done; below a pin that declares no kinds, it leaves
+// the rule undecided, ends findings, and one row names it. Each screen is a
+// golden at 80 columns. Risk: a kind exemption that lifts nothing, or a pin
+// with no kinds that drops the rule unseen.
 func TestTheProjectCheckOfARuleScopedByKindIsAGoldenAt80Columns(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

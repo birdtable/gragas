@@ -78,7 +78,6 @@ func calls(ctx context.Context, e Engine, b Bundle, o canon.Object) []model.Plug
 		}
 		j.run(ctx, e, raw, c, g)
 	}
-	j.mergePaths(ctx, e, raw, b.Cases, o)
 	out := make([]model.PluginCheck, 0, 7)
 	for n := 7; n <= 13; n++ {
 		switch {
@@ -240,7 +239,11 @@ func responseOf(op plugin.Op, out []byte) error {
 	if r.Error != nil {
 		return nil
 	}
-	if err := responseBody(op).FromCanon(r.Ok); err != nil {
+	body := responseBody(op)
+	if body == nil {
+		return fmt.Errorf("answers %s, which is no operation", plugin.Shown(string(op)))
+	}
+	if err := body.FromCanon(r.Ok); err != nil {
 		return fmt.Errorf("is no answer to %s: %w", op, err)
 	}
 	return nil

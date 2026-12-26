@@ -66,7 +66,7 @@ func holdsRecord(l project.Loaded, from holdsFrom) *model.HoldsRecord {
 	}
 	sum := project.SumHolds(from.book.Rules, func(r model.Rule) bool {
 		return slices.ContainsFunc(from.units, func(u unit) bool {
-			return u.scope.Applies(r, u.dir, folderGlob).Verdict == project.InScope
+			return u.scope.Applies(r).Verdict == project.InScope
 		})
 	}, notHeldIn(from))
 	out := &model.HoldsRecord{

@@ -9,10 +9,12 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -102,26 +104,33 @@ func inOrder(all, some []audit.Binding) []audit.Binding {
 }
 
 // checkConfigs judges each source's config files, each with the bindings of
-// the units it governs (configGroups): in the sources' order, the root's file
-// first, each by checkGroup.
-func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audit.Input, units []unit, sc scoped) (audit.Result, []model.NotChecked) {
-	res := audit.Result{Findings: []audit.Finding{}, Exempt: []audit.Exempt{}, NotChecked: []audit.NotChecked{}}
-	var rows []model.NotChecked
-	for _, src := range in.Sources {
-		read, one := sc.read.forSource(src, tree, in)
-		groups, r := configGroups(read, l, src, units, sc)
-		sc.read.configs(src, groups)
-		rows = append(rows, r...)
-		if len(r) > 0 {
+// the units it governs (configGroups): the root's file first, each by
+// checkGroup. The sources are judged side by side: each holds the one turn
+// while it judges and gives it up while its plugin reads, so reads overlap and
+// nothing else does. What is said is put together in the sources' order.
+func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audit.Input, units []unit, sc scoped) (res audit.Result, rows []model.NotChecked) {
+	res = audit.Result{Findings: []audit.Finding{}, Exempt: []audit.Exempt{}, NotChecked: []audit.NotChecked{}}
+	// deferred, so the reads' run is ended where a read panics too
+	defer func() {
+		if sc.shared != nil {
+			res.Halt = errors.Join(res.Halt, sc.shared.close(context.WithoutCancel(ctx)))
+		}
+	}()
+	var turn sync.Mutex
+	in.Entries = outOfTurn(&turn, in.Entries)
+	sc.by.entries = outOfTurn(&turn, sc.by.entries)
+	of := make([]sourceRead, len(in.Sources))
+	sideBySide(len(in.Sources), func(i int) {
+		turn.Lock()
+		defer turn.Unlock()
+		of[i] = readSource(ctx, configsOf{tree, l, in, units, sc}, in.Sources[i])
+	})
+	for i, src := range in.Sources {
+		rows = append(rows, of[i].rows...)
+		if len(of[i].rows) > 0 {
 			res.Judged = append(res.Judged, leftOut(src.Tool, sc.all)...)
 		}
-		for _, g := range groups {
-			var got audit.Result
-			if _, ok := sc.by.manifests[src.Tool]; ok {
-				got = sc.by.group(ctx, read, l, src, g)
-			} else {
-				got = checkGroup(ctx, one, src, g)
-			}
+		for at, got := range of[i].got {
 			// Two packages' configs may name one rule file, and what is said
 			// of it is said once.
 			res.Findings = addNew(res.Findings, got.Findings)
@@ -135,11 +144,63 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 			res.Unmatched = addNew(res.Unmatched, got.Unmatched)
 			res.Given = addNew(res.Given, got.Given)
 			res.Judged = addNew(res.Judged, got.Judged)
-			res.Judged = addNew(res.Judged, unspoken(g.bindings, got.Judged))
+			res.Judged = addNew(res.Judged, unspoken(of[i].groups[at].bindings, got.Judged))
 			res.Halt = errors.Join(res.Halt, got.Halt)
 		}
 	}
 	return res, rows
+}
+
+// sourceRead is what one source's configs were found to say: a row for each
+// config left out, and each group's result.
+type sourceRead struct {
+	rows   []model.NotChecked
+	groups []configGroup
+	got    []audit.Result
+}
+
+// configsOf is what every source's configs are judged by.
+type configsOf struct {
+	tree  port.Tree
+	l     project.Loaded
+	in    audit.Input
+	units []unit
+	sc    scoped
+}
+
+// readSource judges one source's configs, each group of them in turn.
+func readSource(ctx context.Context, of configsOf, src audit.Source) sourceRead {
+	read, one := of.sc.read.forSource(src, of.tree, of.in)
+	groups, rows := configGroups(read, of.l, src, of.units, of.sc)
+	of.sc.read.configs(src, groups)
+	out := sourceRead{rows: rows, groups: groups}
+	for _, g := range groups {
+		if _, ok := of.sc.by.manifests[src.Tool]; ok {
+			out.got = append(out.got, of.sc.by.group(ctx, read, of.l, src, g))
+		} else {
+			out.got = append(out.got, checkGroup(ctx, one, src, g))
+		}
+	}
+	return out
+}
+
+// outOfTurn is entries with turn given up while a plugin reads, and held again
+// before its answer is judged. Its caller holds turn.
+func outOfTurn(turn *sync.Mutex, entries audit.Entries) audit.Entries {
+	if entries == nil {
+		return nil
+	}
+	return func(tool string) (audit.EntriesCall, string, string) {
+		call, version, why := entries(tool)
+		if call == nil {
+			return nil, version, why
+		}
+		return func(ctx context.Context, in plugin.PlanRequest) (plugin.EntriesResponse, error) {
+			turn.Unlock()
+			defer turn.Lock()
+			return call(ctx, in)
+		}, version, why
+	}
 }
 
 // followIn is the audit's Follow for the project at root: every link on the way to a folder is followed while it stays

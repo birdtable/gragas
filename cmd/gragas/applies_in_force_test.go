@@ -32,8 +32,8 @@ func TestTheViewsHoldTheRulesCheckHoldsInForce(t *testing.T) {
 		}
 	}
 	var rules, bindings string
-	// 1 to 4 have no scope, 5 to 8 a package's, 9 to 12 a file's. A package
-	// that declares no kind takes every one, so a scope of a kind holds it.
+	// 1 to 4 have no scope, 5 to 8 a package's, 9 to 12 a file's. The project
+	// names the kind, without which a scope of a kind is undecided.
 	// check matches a path against the folder, so the glob of the files' scope
 	// is one that a folder matches too.
 	var scoped string
@@ -69,8 +69,8 @@ func TestTheViewsHoldTheRulesCheckHoldsInForce(t *testing.T) {
 	dir := t.TempDir()
 	files := map[string]string{
 		".git/HEAD":             "ref: refs/heads/main\n",
-		".gragas/pin.json":      `{"format":1,"rulebook":"my-rules","source":"book","tags":["part:base"]}` + "\n",
-		".gragas/manifest.json": `{"format":1,"parts":["base"]}` + "\n",
+		".gragas/pin.json":      `{"format":1,"rulebook":"my-rules","source":"book","tags":["part:base","kind:cli"]}` + "\n",
+		".gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["base"]}` + "\n",
 		"Taskfile.yml":          "version: '3'\ntasks:\n  lint: {cmds: [echo]}\n",
 		"main.go":               "package main\n",
 	}
@@ -138,22 +138,11 @@ func TestTheViewsHoldTheRulesCheckHoldsInForce(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	// the ids sort as text: 1, 10, 2, 5, 6, 9
-	of := func(numbers ...string) []string {
-		var ids []string
-		for _, n := range numbers {
-			ids = append(ids, "base.general."+n)
-		}
-		return ids
-	}
-	// a package's scope reaches no file's rules, and a file's no package's
-	for view, want := range map[string][]string{
-		"file_rules":    of("1", "10", "2", "9"),
-		"package_rules": of("5", "6"),
-		"rule_packages": judged,
-	} {
+	// each view holds what the one apply function answers: a package's rule is
+	// each of its files', and a file's rule is its package's
+	for _, view := range []string{"file_rules", "package_rules", "rule_packages"} {
 		got := selected(t, rb, "SELECT DISTINCT rule_id FROM "+view+" ORDER BY rule_id")
-		if !slices.Equal(got, want) {
+		if !slices.Equal(got, judged) {
 			t.Errorf("%s gives %q, check judges %q", view, got, judged)
 		}
 	}

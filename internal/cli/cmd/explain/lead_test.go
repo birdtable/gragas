@@ -2,6 +2,7 @@ package explain
 
 import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"slices"
 	"strings"
 	"testing"
 
@@ -188,5 +189,29 @@ func TestAHeldByCellNamesAFewKeysAndCountsTheRest(t *testing.T) {
 	got := heldBy([]model.HeldBy{{Tool: "lint", Keys: []string{"a", "b", "c", "d", "e", "f", "g"}}, {Tool: "vet", Keys: []string{"a", "b", "c", "d", "e"}}})
 	if want := "tool lint a, b, c, d, e and 2 more; tool vet a, b, c, d, e"; got != want {
 		t.Errorf("held by %q, want %q", got, want)
+	}
+}
+
+// TestAPathsUndecidedRulesAreSaid: a path under a package that names no kind
+// lists the rules not decided there, and does not read as covered by no part.
+// Planted failure: they are left out, or the path is said to have no part.
+func TestAPathsUndecidedRulesAreSaid(t *testing.T) {
+	t.Parallel()
+	e := model.ProjectExplained{Asked: "svc", Subject: model.SubjectPath, Release: "1.0.0", Undecided: []model.RuleID{"go.errors.4", "go.errors.5"}}
+	var notes []string
+	for _, b := range projectLead(e) {
+		if n, ok := b.(model.Note); ok {
+			notes = append(notes, n.Text)
+		}
+	}
+	const want = "no kind is named for svc, so these rules are undecided: go.errors.4, go.errors.5"
+	if !slices.Contains(notes, want) {
+		t.Errorf("notes = %q, want one %q", notes, want)
+	}
+	if slices.ContainsFunc(notes, func(n string) bool { return strings.HasPrefix(n, "no part of") }) {
+		t.Errorf("notes = %q: the path reads as covered by no part", notes)
+	}
+	if got := projectSaid(e); got != "svc: 0 rules apply, against release 1.0.0" {
+		t.Errorf("said = %q", got)
 	}
 }

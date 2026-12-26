@@ -157,6 +157,17 @@ func TestARowOrALiftedUnitWaivesItsOwnBoundaryItem(t *testing.T) {
 	if !strings.Contains(got, "size_linux.go names") {
 		t.Errorf("a judged unit is not reported: %s", got)
 	}
+
+	// A rule scoped by files judges some of an item's files and not others.
+	in.UnitOf = func(_, file string) audit.Unit {
+		if file == "lib/fd/fd_unix.go" {
+			return audit.UnitOutside
+		}
+		return audit.UnitJudged
+	}
+	if got = boundaryMissing(t, in); !strings.Contains(got, "FD has a type that differs") {
+		t.Errorf("an item is dropped by its first file, though a later one is judged: %s", got)
+	}
 }
 
 // TestAPlatformLibraryWhoseSlotIsAtItsDefaultIsABoundaryFinding: with the

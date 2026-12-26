@@ -112,7 +112,7 @@ func planDropped(ask AgentAsk, mine map[string]model.WrittenFile, names map[stri
 // path in lower case, as a disk may read two cases as one.
 func ownFiles(ask AgentAsk) (mine, others map[string]model.WrittenFile, err error) {
 	// Every file written or removed is right in the folder.
-	if ofGragasOrGit(ask.Harness.Folder) {
+	if OfGragasOrGit(ask.Harness.Folder) {
 		return nil, nil, fmt.Errorf("the folder %s lies in .gragas or .git, where no plugin's file is written", ask.Harness.Folder)
 	}
 	mine, others = map[string]model.WrittenFile{}, map[string]model.WrittenFile{}

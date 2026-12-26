@@ -1,0 +1,7 @@
+{"package_id":1,"rule_id":"ts.errors.1","pattern":"**/*.ts","is_exemption":false}
+{"package_id":1,"rule_id":"ts.naming.2","pattern":"**/*.ts","is_exemption":false}
+{"package_id":2,"rule_id":"ts.errors.1","pattern":"**/*.ts","is_exemption":false}
+{"package_id":1,"rule_id":"ts.errors.2","pattern":"**/*.ts","is_exemption":false}
+{"package_id":2,"rule_id":"ts.errors.2","pattern":"**/*.ts","is_exemption":false}
+{"package_id":2,"rule_id":"ts.naming.1","pattern":"**/*.ts","is_exemption":false}
+{"package_id":2,"rule_id":"ts.naming.2","pattern":"**/*.ts","is_exemption":false}

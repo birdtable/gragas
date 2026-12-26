@@ -24,7 +24,7 @@ func proveChoice(ctx context.Context, p port.Ports, root model.Root, tested *mod
 	noPreset = map[string]bool{}
 	for _, tool := range canon.SortedKeys(served) {
 		m := served[tool].Manifest()
-		if m.Preset != nil {
+		if m.Build != nil {
 			continue
 		}
 		if slices.Contains(m.Provides, plugin.OpFindings) {

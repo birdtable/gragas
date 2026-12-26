@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 )
 
@@ -68,10 +69,26 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFla
 // and they are read once the project's contexts hold tags, where a
 // pre-tick of this question attaches.
 //
+// The release's kinds are listed before the question, with those the tracked
+// files show as a proposal, and a release with none is asked nothing. An empty
+// answer stays empty.
+//
 // An answer with a kind the release does not have is said, as the plan would
 // say it, and the question asked again; an empty one gives none. A release that
 // cannot be read judges no answer here, and ends the plan.
 func (s *session) askKinds(ctx context.Context, cmd *cobra.Command, f initFlags, read readChoices) []string {
+	if read != nil {
+		if got, err := read(f, nil); err == nil {
+			has := got.Kinds()
+			if len(has) == 0 {
+				return nil
+			}
+			s.sayReport("The release's kinds: " + strings.Join(has, ", "))
+			s.seeKinds(ctx, got)
+			s.sayReport("Name every kind a package of the project has: one package narrows them with kinds: [<kind>] in its " +
+				config.ProjectPath(config.ProjectManifest, "") + ", and never adds one")
+		}
+	}
 	for {
 		answer, ok := s.askFor(ctx, cmd, "The kinds of your files, comma separated", "--kinds")
 		if !ok {

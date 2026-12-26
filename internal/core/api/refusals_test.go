@@ -55,7 +55,6 @@ func refusedPins(t *testing.T, v string) map[string]string {
 		"tags not a list":         pinWith(t, hash, "", source, q(v), one),
 		"a tag not a string":      pinWith(t, hash, "", source, "["+list+"]", one),
 		"a tag with no dimension": pinWith(t, hash, "", source, list, one),
-		"a tag's dimension":       pinWith(t, hash, "", source, `["`+v+`:go"]`, one),
 		"a source":                pinWith(t, hash, "", q(v), tags, one),
 	}
 }

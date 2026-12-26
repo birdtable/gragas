@@ -80,13 +80,15 @@ jobs:
       # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Each system runs the tier in four parts side by side,
       # the tests, cmd/gragas's and internal/core/api's, the heavy packages' tests and the checks, which together are longer than an hour; the scan of the
       # whole history is a fifth, on Linux alone. The release-tier record of a tag's gate is gone with release-tier.yml: a tag reads this
-      # workflow's nightly run.
+      # workflow's nightly run. The last row, ci-try-empty, tries main's head in empty projects as a user sets one up
+      # (gate/ci-try-empty.sh), so a red is seen the night before a tag.
       extra-checks: |
         [{"task": "ci-release-tests", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-gragas", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-heavy", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-checks", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-secrets", "timeout": 60}]
+         {"task": "ci-release-secrets", "timeout": 60},
+         {"task": "ci-try-empty", "timeout": 45}]
       # The eight packages of the core domain that hold no test file: four cli command packages, the command
       # templates, and the archive, network and repository test helpers.
       allowed-skips: >-

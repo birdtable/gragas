@@ -74,11 +74,8 @@ func askedRows(t *testing.T, run func(string, ...string) (int, string), args ...
 }
 
 // TestAnExemptionByPathLiftsInAQueryWhatItLiftsInCheck: a rule exempt in a
-// package's folder is told of no file there, and check says it is exempt there;
-// a rule exempt by a glob of files is told of every file, the one it matches
-// too, and check judges it. The views follow check, which matches a glob
-// against the package's folder, so an exemption by a glob of files lifts
-// nothing in either.
+// folder is told of no file there, a rule exempt by a glob of files is told of
+// every file but the ones it matches, and check names each exemption.
 // Risk: a query leaves out a rule that check then reports, or tells an agent of
 // one that check has lifted.
 func TestAnExemptionByPathLiftsInAQueryWhatItLiftsInCheck(t *testing.T) {
@@ -90,8 +87,8 @@ func TestAnExemptionByPathLiftsInAQueryWhatItLiftsInCheck(t *testing.T) {
 		want       []string
 	}{
 		{"by the package's folder", "go.a.4", []string{"a/main.go", "b/lib.go", "b/lib.gen.go"}, []string{"a/main.go"}},
-		{"by a glob of files", "go.a.5", []string{"a/main.go", "b/lib.go", "b/lib.gen.go"}, []string{"a/main.go", "b/lib.gen.go", "b/lib.go"}},
-		{"by three globs of files", "go.a.6", []string{"a/main_test.go", "a/main.go"}, []string{"a/main.go", "a/main_test.go"}},
+		{"by a glob of files", "go.a.5", []string{"a/main.go", "b/lib.go", "b/lib.gen.go"}, []string{"a/main.go", "b/lib.go"}},
+		{"by three globs of files", "go.a.6", []string{"a/main_test.go", "a/main.go"}, []string{"a/main.go"}},
 	} {
 		args := []string{"SELECT path FROM file_rules WHERE list_contains($files, path) AND rule_id = $rule ORDER BY 1", "--param", "rule=" + c.rule}
 		for _, f := range c.files {
@@ -106,7 +103,12 @@ func TestAnExemptionByPathLiftsInAQueryWhatItLiftsInCheck(t *testing.T) {
 	if err := json.Unmarshal([]byte(said), &doc); err != nil {
 		t.Fatalf("check: %v\n%s", err, said)
 	}
-	if want := []string{"go.a.4: exempt in b (path b/**): The folder b is old."}; !slices.Equal(doc.Exempt, want) {
+	if want := []string{
+		"go.a.3: exempt in the files **/*.spec.*, **/*.test.*, **/*_test.go: A test is no command.",
+		"go.a.4: exempt in the files b/**: The folder b is old.",
+		"go.a.5: exempt in the files **/*.gen.go: A generator wrote it.",
+		"go.a.6: exempt in the files **/*.spec.*, **/*.test.*, **/*_test.go: A test says it by its name.",
+	}; !slices.Equal(doc.Exempt, want) {
 		t.Errorf("check says exempt of %q, want %q", doc.Exempt, want)
 	}
 }
@@ -119,7 +121,7 @@ func TestAnExemptionByPathLiftsInAQueryWhatItLiftsInCheck(t *testing.T) {
 // some of the files is nowhere to be seen.
 func TestAQueryCanSayWhichExemptionByPathLiftedNoRule(t *testing.T) {
 	t.Parallel()
-	const beside = `WITH held AS (SELECT path, rule_id FROM file_rules UNION SELECT f.path, p.rule_id FROM package_rules p JOIN files f USING (package_id))
+	const beside = `WITH held AS (SELECT path, rule_id FROM file_rules)
 SELECT h.path, h.rule_id, string_agg(m.pattern, ', ' ORDER BY m.pattern) AS except_in, e.reason
 FROM held h JOIN exemptions e USING (rule_id) JOIN scope_tags s ON s.scope_id = e.scope_id AND NOT s.is_excluded JOIN tag_matchers m ON m.tag_id = s.tag_id AND m.matcher_kind = 'path'
 WHERE list_contains($files, h.path) GROUP BY h.path, h.rule_id, e.scope_id, e.reason ORDER BY 1, 2`

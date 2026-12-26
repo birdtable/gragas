@@ -28,7 +28,7 @@ func statusLeft(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	if err != nil {
 		return none, nil, fmt.Errorf("open the project to read: %w", err)
 	}
-	units, _, nested, err := projectUnits(ctx, p, repo, l, ask)
+	units, _, nested, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
 	if err != nil {
 		// status answered over such a package before it counted, and still does
 		return none, []string{"the rules nothing checks were not counted: " + err.Error()}, nil
@@ -38,7 +38,7 @@ func statusLeft(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 		return none, []string{"the rules nothing checks were not counted: " + refused[0].said()}, nil
 	}
 	sources, _ := withReleased(manifests, sourcesOf(ask.Readers.Rows))
-	sc := scopeBook(book, units, l.Pin.Kinds())
+	sc := scopeBook(book, units)
 	tracked := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, l.Root, ask.OpenHistory) })
 	_, rows := ofOtherParts(book, units, sc, sources, configIn(repo),
 		signsOf(book.Signs, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root)))
@@ -155,4 +155,52 @@ func absentManifests(tree port.Tree, got *pinnedRelease, bound map[string]plugin
 		_, opened := bound[r.tool]
 		return opened
 	})
+}
+
+// readUnits are the project's packages, none where they cannot be read:
+// status then answers by the pin's scope, as statusLeft says why.
+func readUnits(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) []unit {
+	repo, err := p.Tree.FS(l.Root)
+	if err != nil {
+		return nil
+	}
+	units, _, _, err := projectUnits(ctx, p, repo, l, ask, project.ImplicationsOf(book.Vocabulary))
+	if err != nil {
+		return nil
+	}
+	return units
+}
+
+// scopesOf are the scopes of units.
+func scopesOf(units []unit) []project.Scope {
+	out := make([]project.Scope, len(units))
+	for i, u := range units {
+		out[i] = u.scope
+	}
+	return out
+}
+
+// undecidedRows are check's lines of the rules undecided in a unit that names
+// no kind (unitRows).
+func undecidedRows(book model.Book, units []unit, pinPath string) []string {
+	var out []string
+	for _, row := range unitRows(scopeBook(book, units), units, pinPath, 0) {
+		out = append(out, row.Msg)
+	}
+	return out
+}
+
+// unitScopes are the scopes of the project's packages, none where they cannot
+// be read.
+func unitScopes(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) []project.Scope {
+	return scopesOf(readUnits(ctx, p, l, ask, book))
+}
+
+// packageScopes are the scopes of the packages of the project at l, or the scope
+// of tags alone where the packages cannot be read.
+func packageScopes(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, book model.Book) []project.Scope {
+	if out := unitScopes(ctx, p, l, ask, book); len(out) > 0 {
+		return out
+	}
+	return []project.Scope{project.DeclaredScope(book, l.Pin.Tags)}
 }

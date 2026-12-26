@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `status` lists, for the project and for each package that names no kind, the rules that are undecided there.
+time: 2026-12-25T09:30:00Z

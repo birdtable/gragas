@@ -1466,6 +1466,108 @@
             "text": "a finding with no file"
           },
           "ruleId": "gragas.project.31"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it"
+            }
+          },
+          "ruleId": "gragas.project.32"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "ruleId": "gragas.project.32"
+        },
+        {
+          "message": {
+            "text": "a finding with no file"
+          },
+          "ruleId": "gragas.project.32"
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it",
+              "notice": true
+            }
+          },
+          "ruleId": "gragas.project.33"
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
+          },
+          "ruleId": "gragas.project.33"
+        },
+        {
+          "level": "note",
+          "message": {
+            "text": "a finding with no file"
+          },
+          "properties": {
+            "gragas": {
+              "notice": true
+            }
+          },
+          "ruleId": "gragas.project.33"
         }
       ],
       "tool": {
@@ -1656,6 +1758,18 @@
               "id": "gragas.project.31",
               "shortDescription": {
                 "text": "A check of the release is by a publisher the project's pin does not name, or the release's checks could not be held to it"
+              }
+            },
+            {
+              "id": "gragas.project.32",
+              "shortDescription": {
+                "text": "The installed package the lock names is not the recorded release, or could not be read whole, and the project's tools read it"
+              }
+            },
+            {
+              "id": "gragas.project.33",
+              "shortDescription": {
+                "text": "The lock names the place of an installed package, and nothing is there"
               }
             }
           ],

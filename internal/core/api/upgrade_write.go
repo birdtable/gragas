@@ -101,12 +101,15 @@ func (w *upgradeWrite) read() error {
 // preset do. A file someone changed or wrote is refused by name.
 func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	r, l, held := w.r, w.r.l, w.r.lock.Tools
+	unfit := func(err error) error {
+		return refusedOver(err, advise(r.maintainer("to mend release "+to.pin.version)), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
+	}
 	files, err := placesOf(r.p.Tree, to, l.Pin.Parts(), placedProject{root: l.Root, folder: l.Folder})
 	if err == nil {
 		w.shipped, err = releasedPlugins(r.p.Tree, to.held)
 	}
 	if err != nil {
-		return refusedOver(err, advise(r.maintainer("to mend release "+to.pin.version)), "release %s of %s: %v", to.pin.version, l.Pin.Rulebook, err)
+		return unfit(err)
 	}
 	words := placeWords{"gragas upgrade", r.say}
 	w.brings = &pluginsYes{trust: r.p.Trust, line: r.ask.Line, say: r.say}
@@ -114,10 +117,14 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 		return err
 	}
 	own := r.ask.own(r.p.Tree, l.Root, l.Folder, words).over(w.shipped, w.brings)
-	if files, err = own.fill(ctx, files, to.book, l.Pin.Places); err != nil {
+	in, err := bookedAt(ctx, r.p, l, r.ask, to, projectBooked{pinned: l.Pin.Places, held: held})
+	if err != nil {
 		return err
 	}
-	if files, err = own.into(ctx, files, held); err != nil {
+	if files, err = own.built(ctx, files, in); err != nil {
+		if _, changed := errors.AsType[*release.Refused](err); changed {
+			return unfit(err)
+		}
 		return err
 	}
 	w.placed, w.placedFrom, err = w.brings.placing(own, files, held, words)
@@ -134,12 +141,12 @@ func besidePin(l project.Loaded, name string) string {
 
 // files is the reading of an upgrade that read got: its plan's input, the
 // files it depends on and the files it writes, the lock last.
-func (w upgradeWrite) files(got upgradeGot) (upgrading, error) {
+func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, error) {
 	l := w.r.l
 	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
 	u.in.Waivers, u.in.Placed = w.waivers.Waivers, w.placed
-	lines, err := upgradedRunLines(w.r.p.Tree, got.to, l.Pin.Parts(), l.Pin.Kinds(), w.r.say)
+	lines, err := upgradedRunLines(w.r.p.Tree, got.to, packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book), w.r.say)
 	if err != nil {
 		return upgrading{}, refusedOver(err, advise(w.r.maintainer("to mend release "+got.to.pin.version)), "release %s of %s: %v", got.to.pin.version, l.Pin.Rulebook, err)
 	}

@@ -91,9 +91,9 @@ func Of(rows map[string][]any) (Book, error) {
 func (b Book) Files() []model.StoreFile { return slices.Clone(b.files) }
 
 // EveryRuleOfAFile answers, one "path rule" a row, which rules apply to each
-// file: the views of files and of packages together.
+// file, as the view of files gives them.
 func EveryRuleOfAFile(ctx context.Context, rb port.Rulebook) (model.StoreRows, error) {
-	rows, err := rb.Select(ctx, "SELECT path, rule_id FROM file_rules UNION SELECT f.path, p.rule_id FROM package_rules p JOIN files f USING (package_id)")
+	rows, err := rb.Select(ctx, "SELECT DISTINCT path, rule_id FROM file_rules")
 	if err != nil {
 		return model.StoreRows{}, fmt.Errorf("scaletest: the rules of each file: %w", err)
 	}
@@ -151,8 +151,13 @@ func (b Book) Written() string { return "src/area-1/view.ts" }
 func (b Book) Generated() string { return "src/area-1/client.gen.ts" }
 
 // Applying is the number of rows that answer which rules apply to Written: the
-// first area's rules, and the first rule of each area.
-func (b Book) Applying() int { return min(b.rules, rulesPerArea) + b.areas() }
+// first area's rules, and the first rule of each area, which has two scopes and
+// so a row for each.
+func (b Book) Applying() int { return min(b.rules, rulesPerArea) + 2*b.areas() - 1 }
+
+// ApplyingGenerated is that number for Generated: the first area's rules but
+// its first, which its exemption lifts there as it does each area's first.
+func (b Book) ApplyingGenerated() int { return min(b.rules, rulesPerArea) - 1 }
 
 func (b Book) areas() int { return (b.rules + rulesPerArea - 1) / rulesPerArea }
 

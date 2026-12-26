@@ -11,7 +11,7 @@ import (
 
 // lockWith is a lock of one entry, lint-a at version.
 func lockWith(version string) []byte {
-	return []byte(`{"contract": 3, "plugins": [{"name": "lint-a", "version": "` + version +
+	return []byte(`{"contract": 4, "plugins": [{"name": "lint-a", "version": "` + version +
 		`", "source": "file:lint-a", "digest": "sha256:` + strings.Repeat("a", 64) + `"}]}` + "\n")
 }
 
@@ -94,16 +94,22 @@ func TestALockEntryThatIsNoVersionIsRefusedAsBefore(t *testing.T) {
 }
 
 // TestALockOfAnotherContractIsRefusedNamingBoth: a lock whose contract is not
-// 3 is refused as invalid, saying the contract it holds and the one this
-// gragas reads, before its entries are read. Planted failure: the check of the
-// contract removed, so the lock of a later contract is read as 3.
+// 4 is refused as invalid, saying the contract it holds and the one this
+// gragas reads, and its way out, before its entries are read. Planted failures:
+// a lock of contract 3 let through; the lock of a later contract read as 4.
 func TestALockOfAnotherContractIsRefusedNamingBoth(t *testing.T) {
 	t.Parallel()
-	for _, c := range []string{"1", "2", "4"} {
+	const again = "then add each plugin again"
+	for _, k := range []struct{ name, contract, out string }{
+		{"the first contract", "1", again},
+		{"the contract before this one", "3", again},
+		{"a contract later than this gragas", "5", "read it with a gragas that does"},
+	} {
+		c, out := k.contract, k.out
 		lock := `{"contract": ` + c + `, "plugins": [{"name": "lint-a", "version": "1.0.0", "source": "file:lint-a", "digest": "sha256:` + strings.Repeat("a", 64) + `"}]}` + "\n"
 		got, err := pluginbundle.DecodePluginLock([]byte(lock))
-		if !errors.Is(err, fs.ErrInvalid) || got != nil || !strings.Contains(err.Error(), "its contract is "+c+", and this gragas reads 3") {
-			t.Errorf("DecodePluginLock of contract %s = %+v, %v, want refused saying its contract is %s and this gragas reads 3", c, got, err, c)
+		if !errors.Is(err, fs.ErrInvalid) || got != nil || !strings.Contains(err.Error(), "its contract is "+c+", and this gragas reads 4; ") || !strings.Contains(err.Error(), out) {
+			t.Errorf("DecodePluginLock of contract %s = %+v, %v, want refused saying its contract is %s and this gragas reads 4", c, got, err, c)
 		}
 	}
 }

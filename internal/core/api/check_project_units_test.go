@@ -105,9 +105,9 @@ func TestCheckProjectWithNoKindsNarrowsNothingAndSaysSo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// a tool-config finding names its rule at the head of its message
-	if f := ofKind(got, model.GateToolConfig); len(f) != 1 || !strings.HasPrefix(f[0].Msg, "go.errors.4 (") {
-		t.Errorf("findings = %+v, want go.errors.4's alone", got.Findings)
+	// a rule whose answer turns on the kind is undecided, so it is not judged
+	if f := ofKind(got, model.GateToolConfig); len(f) != 0 {
+		t.Errorf("findings = %+v, want no tool-config finding", got.Findings)
 	}
 	var row string
 	for _, n := range got.NotChecked {
@@ -115,8 +115,8 @@ func TestCheckProjectWithNoKindsNarrowsNothingAndSaysSo(t *testing.T) {
 			row = n.Msg
 		}
 	}
-	if !strings.Contains(row, ".gragas/pin.json declares no kinds, so 1 rule(s) scoped or exempted by kind were not narrowed") {
-		t.Errorf("rows = %+v, want the kinds row counting one rule", got.NotChecked)
+	if !strings.Contains(row, ".gragas/pin.json names no kind, so these rules are undecided: go.errors.4") {
+		t.Errorf("rows = %+v, want the kinds row naming the undecided rule", got.NotChecked)
 	}
 }
 

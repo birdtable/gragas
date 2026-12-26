@@ -253,17 +253,11 @@ func TestBadTablesAreRefused(t *testing.T) {
 			push(m, matchersQuery, "web", "path", "web/**")
 			push(m, matchersQuery, "web", "dependency", nil)
 			push(m, scopesQuery, "a.b.1", "s", "web", "kind", "false")
-		}), `the rule "a.b.1": the tag "web" of the scope "s" has a matcher that is no path`},
-		{"a scope that names a layer", edit(func(m map[string]model.StoreRows) { push(m, scopesQuery, "a.b.1", "s", "base", "layer", "false") }), `names the layer "base"`},
+		}), `the rule "a.b.1": the tag "web" of the scope "s" has a matcher that is no path, beside its paths`},
 		{"a rule with two scopes", edit(func(m map[string]model.StoreRows) {
 			push(m, scopesQuery, "a.b.1", "s", "cli", "kind", "false")
 			push(m, scopesQuery, "a.b.1", "u", "cli", "kind", "false")
 		}), `the scopes "s" and "u"`},
-		{"an exemption of paths and kinds", edit(func(m map[string]model.StoreRows) {
-			push(m, matchersQuery, "gen", "path", "gen/**")
-			push(m, exemptionsQuery, "a.b.1", "s", "why", "gen", "path", "false")
-			push(m, exemptionsQuery, "a.b.1", "s", "why", "library", "kind", "false")
-		}), "names both paths and kinds"},
 		{"an exemption of a part", edit(func(m map[string]model.StoreRows) {
 			push(m, exemptionsQuery, "a.b.1", "s", "why", "arch", "part", "false")
 		}), `names the part "arch"`},

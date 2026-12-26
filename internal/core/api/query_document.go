@@ -59,7 +59,7 @@ func DocumentText(v any) string {
 // QueryDocument is a as the document.
 func QueryDocument(a model.QueryAnswer) model.QueryDoc {
 	doc := model.QueryDoc{Schema: model.QuerySchema, Contract: model.ContractVersion, Command: "query", Word: string(model.Done), Dir: a.Dir, Release: a.Release,
-		Columns: append([]string{}, a.Rows.Columns...), Rows: make([][]any, 0, len(a.Rows.Rows)), UndecidedRules: a.Undecided, Undeclared: []model.QueryDocUndeclared{}, Findings: []model.QueryDocFinding{}}
+		Columns: append([]string{}, a.Rows.Columns...), Rows: queryDocRows(a.Rows.Rows), UndecidedRules: a.Undecided, Undeclared: []model.QueryDocUndeclared{}, Findings: []model.QueryDocFinding{}}
 	doc.NotChecked = append(doc.NotChecked, a.Nested...)
 	if a.Unaged {
 		doc.NotChecked = append(doc.NotChecked, NotCheckedQueryProofAge)
@@ -70,22 +70,11 @@ func QueryDocument(a model.QueryAnswer) model.QueryDoc {
 	if a.NoHistory {
 		doc.NotChecked = append(doc.NotChecked, notCheckedNoHistory)
 	}
+	if a.SourceUnasked {
+		doc.NotChecked = append(doc.NotChecked, sourceUnasked)
+	}
 	if a.Refused != "" {
 		doc.Word, doc.Error = string(model.Refused), &model.Error{Kind: string(model.Refused), Msg: a.Refused, Hint: QueryHelp}
-	}
-	for _, r := range a.Rows.Rows {
-		row := make([]any, len(r))
-		for i, c := range r {
-			row[i] = c
-			if f, ok := c.(float64); ok {
-				// JSON has no number for these
-				switch s := strconv.FormatFloat(f, 'g', -1, 64); s {
-				case "NaN", "+Inf", "-Inf":
-					row[i] = s
-				}
-			}
-		}
-		doc.Rows = append(doc.Rows, row)
 	}
 	for _, u := range a.Undeclared {
 		when := "refuse"
@@ -105,4 +94,25 @@ func QueryDocument(a model.QueryAnswer) model.QueryDoc {
 		doc.Cut = &model.QueryDocCut{From: c.From, Total: c.Total, LeftOut: c.Total - c.From - len(a.Rows.Rows), Tokens: c.Tokens, Limit: c.Limit}
 	}
 	return doc
+}
+
+// queryDocRows is rows as the document holds them: an empty list, never null,
+// where there are none.
+func queryDocRows(rows [][]any) [][]any {
+	out := make([][]any, 0, len(rows))
+	for _, r := range rows {
+		row := make([]any, len(r))
+		for i, c := range r {
+			row[i] = c
+			if f, ok := c.(float64); ok {
+				// JSON has no number for these
+				switch s := strconv.FormatFloat(f, 'g', -1, 64); s {
+				case "NaN", "+Inf", "-Inf":
+					row[i] = s
+				}
+			}
+		}
+		out = append(out, row)
+	}
+	return out
 }

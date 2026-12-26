@@ -5,7 +5,7 @@ gragas  v1.2.3 (abc1234) go<version>
 
   refused    the plugin's digest is not
   the manifest's: lint-b 1.0.0 reads as
-  sha256:7f422240e55722912e8f57f8e19cd5cf30606797d981745e41a42a3bd5f0fdf7,
+  sha256:0d715679df62a69c80dff31c7b57330ed6ebb85bab230b5589a77d95cbaa7dc5,
   and its lock holds
   <lint-b@1.0.0>
     gragas plugin list

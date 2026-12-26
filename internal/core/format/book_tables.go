@@ -151,7 +151,10 @@ func LoadTables(ctx context.Context, tree port.Tree, root model.Root, dir string
 	if book.ToolParts, err = readToolParts(ctx, rb); err != nil {
 		return Loaded{}, err
 	}
-	if book.Signs, err = readSigns(ctx, rb); err != nil {
+	if book.Signs, err = readSigns(ctx, rb, signsQuery); err != nil {
+		return Loaded{}, err
+	}
+	if book.KindSigns, err = readSigns(ctx, rb, kindSignsQuery); err != nil {
 		return Loaded{}, err
 	}
 	book.Structure = structureOfTags(book.Vocabulary)
@@ -412,6 +415,19 @@ func readRules(ctx context.Context, rb port.Rulebook) (*ruleIndex, error) {
 		})
 	}
 	return x, nil
+}
+
+// ScopedRules is each rule of a loaded rulebook with its scope and its
+// exemptions, and nothing else read: what project.Scope.Applies asks.
+func ScopedRules(ctx context.Context, rb port.Rulebook) ([]model.Rule, error) {
+	x, err := readRules(ctx, rb)
+	if err != nil {
+		return nil, err
+	}
+	if err := readScopes(ctx, rb, x); err != nil {
+		return nil, err
+	}
+	return x.list, nil
 }
 
 func readReasoning(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {

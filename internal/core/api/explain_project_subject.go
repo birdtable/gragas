@@ -31,6 +31,7 @@ import (
 // names list lets be shown; a list that cannot be read is the error before
 // anything asked is judged.
 func ExplainProject(ctx context.Context, p port.Ports, start, pinFile string, asked []string, ask ProjectAsk) (model.ProjectExplained, error) {
+	ask.further = true
 	names, err := projectNames(ctx, p.Owned, ask.NamesFile)
 	if err != nil {
 		return model.ProjectExplained{}, err
@@ -57,19 +58,15 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 		return model.ProjectExplained{}, err
 	}
 	out.Subject, out.Rule, out.NoProject = subject, rule, r.noProject
+	if r.l.Unasked {
+		out.SourceUnasked = sourceUnasked
+	}
+	out.Undecided = r.undecided
 	if subject == model.SubjectPath {
 		out.Rules = pathRules(rows)
 	}
 	if subject == model.SubjectRule {
-		// the example pair is read of the release as it was walked
-		held, refused := heldRulebook(r.p, r.l)
-		unheld := r.p
-		r.p = held
-		says, err := r.ruleText(ctx, rows[0])
-		r.p = unheld
-		if x := refused(); x != nil {
-			return model.ProjectExplained{}, x
-		}
+		says, err := r.heldRuleText(ctx, rows[0])
 		if err != nil {
 			return model.ProjectExplained{}, err
 		}
@@ -97,6 +94,20 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 			Text: "unmapped: no rule explains this entry (" + asked[0] + ")"})
 	}
 	return out, nil
+}
+
+// heldRuleText is ruleText with the example pair read of the release as it was
+// walked. A file that is no longer as walked is the error before any other.
+func (r *projectRead) heldRuleText(ctx context.Context, row project.IndexRow) (model.RuleText, error) {
+	held, refused := heldRulebook(r.p, r.l)
+	unheld := r.p
+	r.p = held
+	says, err := r.ruleText(ctx, row)
+	r.p = unheld
+	if x := refused(); x != nil {
+		return model.RuleText{}, x
+	}
+	return says, err
 }
 
 // subjectOf is what asked names: with two words a tool and an entry key; with
@@ -191,32 +202,27 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 	if err := oldManifestAbove(r.p.Tree, r.l, r.ask.Files.Manifest, rel); err != nil {
 		return nil, false, err
 	}
+	sc = sc.Implying(r.idx.Implies)
 	dirs, err := r.dirsOf(rel, isDir)
 	if err != nil {
 		return nil, false, err
+	}
+	file := ""
+	if len(dirs) > 1 { // dirsOf answers a file with itself and its folder
+		file = rel
 	}
 	for _, row := range r.idx.Rows {
 		if row.Standing == string(model.Retired) {
 			continue
 		}
-		lifted := dirs
-		if len(dirs) > 1 { // a file: check matches an exemption against its package
-			lifted = []string{packageDir(sc, r.ask.Files.Manifest, r.l.Folder)}
-		}
-		if appliesTo(sc, row, dirs, lifted) {
+		if appliesTo(sc, row, file) {
 			rows = append(rows, row)
+		}
+		if undecidedFor(sc, row, file) {
+			r.undecided = append(r.undecided, model.RuleID(row.ID))
 		}
 	}
 	return rows, true, nil
-}
-
-// packageDir is the folder of the package sc was read from, the pin's folder
-// when no manifest below it applies: the dir check judges a file's unit at.
-func packageDir(sc project.Scope, manifest, pinFolder string) string {
-	if dir, ok := strings.CutSuffix(sc.Manifest, "/"+manifest); ok {
-		return dir
-	}
-	return pinFolder
 }
 
 // nestedAt refuses a path of a nested project, as check leaves one out, with

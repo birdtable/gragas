@@ -23,5 +23,5 @@
   {"tag": ":go", "takes": false},
   {"tag": " part:go", "takes": false},
   {"tag": "part :go", "takes": false},
-  {"tag": "language:go", "takes": false}
+  {"tag": "language:go", "takes": true}
 ]

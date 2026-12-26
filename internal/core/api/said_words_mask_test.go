@@ -16,7 +16,8 @@ import (
 // anchored is a list that holds madeUpName as a line that finds it alone.
 const anchored = "^" + madeUpName + "$\n"
 
-// TestANotesWordIsHiddenByAnAnchoredLine: what a plugin says of a merge, and why
+// TestANotesWordIsHiddenByAnAnchoredLine: why a plugin's build left something
+// undone, and why
 // a tool's list was not read, are asked for word by word, so a line that finds
 // the name and no more hides it in the middle of a sentence.
 // Risk: a list line that finds nothing in a whole note. Planted: each asked for
@@ -24,9 +25,21 @@ const anchored = "^" + madeUpName + "$\n"
 func TestANotesWordIsHiddenByAnAnchoredLine(t *testing.T) {
 	t.Parallel()
 	u := movedPlaces(t, map[string]string{"1.3.0": placedText, "1.4.0": placedText}, placedText, placedText, ownText)
+	plant := u.plant
+	u.plant = func(t *testing.T, w *porttest.World, p *porttest.StandinPlugin) {
+		t.Helper()
+		plant(t, w, p)
+		built := joins(w, rootOf(t, w))
+		build := built.OnBuild
+		built.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
+			out, err := build(in)
+			out.NotDone = []plugin.NotDone{{Rule: "go.a", What: "enforce", Folders: []string{}, Why: "mine is weaker\x1b[2J"}}
+			return out, err
+		}
+	}
 	_, said := upSaid(t, underList(u, "^mine$\n"))
-	if want := ownAt + `: standin says: <name> is weaker\x1b[2J`; !slices.Contains(said[project.UpgradePlaced], want) {
-		t.Errorf("a merge's note is said as %q, want %q", said[project.UpgradePlaced], want)
+	if want := `standin can't do enforce of go.a: <name> is weaker\x1b[2J`; !slices.Contains(said[project.UpgradePlaced], want) {
+		t.Errorf("a build's words are said as %q, want %q", said[project.UpgradePlaced], want)
 	}
 	w, root, reads := upstreamWorld(t, map[string]string{listFile: `{"version":2,"tool":"lint-a","tool_version":"1.0.0","sets":[],"observed":["alpha"]}`}, full()...)
 	w.SeedTool("lint-a", model.Found{Path: "/tools/lint-a", Version: "0.1.0"})

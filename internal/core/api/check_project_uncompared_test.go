@@ -33,7 +33,10 @@ func bound(id, extra string, bindings ...string) string {
 func uncompared(t *testing.T, rules []string) ([]model.NotChecked, model.ProjectCheck) {
 	t.Helper()
 	w, l := projectOf(t, goRules(rules...), map[string]string{"Taskfile.yml": taskfileWith}, "go")
-	got, err := checkIn(t, w, l, asked())
+	// The units' files are listed where a manifest has a name, as in a command.
+	ask := asked()
+	ask.Files.Manifest = ".gragas/manifest.yaml"
+	got, err := checkIn(t, w, l, ask)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,9 +18,8 @@ import (
 // appliesRule is a rule as check reads it, and the kinds its scope excludes,
 // which the tables can say and check's reader refuses.
 type appliesRule struct {
-	name     string
-	rule     model.Rule
-	excluded []string
+	name string
+	rule model.Rule
 }
 
 // appliesPackage is a folder that declares parts and kinds.
@@ -33,14 +32,10 @@ type appliesPackage struct {
 func folderOf(p appliesPackage) string { return strings.TrimPrefix(p.path, ".") }
 
 // appliesTo is what check says of the rule for the file in the package: the
-// scope judged over the file, as the view of files judges it, and each
-// exemption over the package's folder.
+// verdict of the one apply function, judged over the file.
 func appliesTo(r model.Rule, p appliesPackage, file string) bool {
 	s := project.Scope{Parts: p.parts, Kinds: p.kinds}
-	scoped, lifted := r, r
-	scoped.Exemptions, lifted.Scope = nil, nil
-	return s.Applies(scoped, file, project.PathGlob).Verdict == project.InScope &&
-		s.Applies(lifted, folderOf(p), project.PathGlob).Verdict != project.Exempt
+	return s.Applies(r).File(file, project.PathGlob) == project.InScope
 }
 
 // tablesOf is the rules and the packages as the rows of the tables.
@@ -94,10 +89,10 @@ func (t *tablesOf) glob(g string) string {
 	return id
 }
 
-// scope adds a scope of the given fields, excluding the given kinds.
-func (t *tablesOf) scope(id string, parts, kinds, globs, excluded []string) {
+// scope adds a scope of the given fields.
+func (t *tablesOf) scope(id string, parts, kinds, globs []string) {
 	t.add("scopes", map[string]any{"scope_id": id, "description": "d"})
-	var required, out []string
+	var required []string
 	for _, p := range parts {
 		t.part(p)
 		required = append(required, p)
@@ -109,15 +104,8 @@ func (t *tablesOf) scope(id string, parts, kinds, globs, excluded []string) {
 	for _, g := range globs {
 		required = append(required, t.glob(g))
 	}
-	for _, k := range excluded {
-		t.kind(k)
-		out = append(out, "kind."+k)
-	}
 	for _, tag := range required {
 		t.add("scope_tags", map[string]any{"scope_id": id, "tag_id": tag, "is_excluded": false})
-	}
-	for _, tag := range out {
-		t.add("scope_tags", map[string]any{"scope_id": id, "tag_id": tag, "is_excluded": true})
 	}
 }
 
@@ -138,13 +126,13 @@ func tablesFor(t *tablesOf, rules []appliesRule, packages []appliesPackage, file
 		t.add("rules", map[string]any{"rule_id": id, "statement": "s", "strength": "must", "status": "active", "origin": "authored"})
 		if s := r.rule.Scope; s != nil {
 			scope := fmt.Sprintf("s.%d", i)
-			t.scope(scope, s.Parts, s.Kinds, s.Paths, r.excluded)
+			t.scope(scope, s.Parts, s.Kinds, s.Paths)
 			t.add("rule_scopes", map[string]any{"rule_id": id, "scope_id": scope})
 			globs = append(globs, s.Paths...)
 		}
 		for j, e := range r.rule.Exemptions {
 			scope := fmt.Sprintf("x.%d.%d", i, j)
-			t.scope(scope, nil, e.Kinds, e.Paths, nil)
+			t.scope(scope, nil, e.Kinds, e.Paths)
 			t.add("exemptions", map[string]any{"rule_id": id, "scope_id": scope, "reason": "r"})
 			globs = append(globs, e.Paths...)
 		}
@@ -181,7 +169,37 @@ func tablesFor(t *tablesOf, rules []appliesRule, packages []appliesPackage, file
 			}
 		}
 	}
+	t.answer(rules, packages, files)
 	return t.rows
+}
+
+// answer adds what the one apply function says of each rule in each package,
+// as the engine writes it into the project's tables.
+func (t *tablesOf) answer(rules []appliesRule, packages []appliesPackage, files []string) {
+	book := make([]model.Rule, len(rules))
+	for i, r := range rules {
+		book[i] = r.rule
+	}
+	rows := project.Rows{}
+	var declared []project.Package
+	for i, p := range packages {
+		id := int64(i + 1)
+		rows.Packages = append(rows.Packages, project.PackageRow{ID: id, Path: p.path})
+		declared = append(declared, project.Package{ID: id, Path: p.path, Tags: model.DeclaredTags(p.parts, p.kinds)})
+	}
+	for _, f := range files {
+		rows.Files = append(rows.Files, project.FileRow{Path: f, Package: int64(packageFor(packages, f) + 1)})
+	}
+	rows = project.Answered(book, "", declared, nil, rows, project.PathGlob)
+	for _, a := range rows.Answers {
+		t.rows["rule_answers"] = append(t.rows["rule_answers"], a)
+	}
+	for _, g := range rows.Globs {
+		t.rows["rule_globs"] = append(t.rows["rule_globs"], g)
+	}
+	for _, g := range rows.GlobFiles {
+		t.rows["glob_files"] = append(t.rows["glob_files"], g)
+	}
 }
 
 // packageFor is the index of the nearest package at or above the file.
@@ -228,9 +246,6 @@ func rowsHeldToCheck(t *testing.T, tables map[string][]any, rules []appliesRule,
 		for _, f := range files {
 			p := packages[packageFor(packages, f)]
 			want := appliesTo(r.rule, p, f)
-			if slices.ContainsFunc(r.excluded, func(k string) bool { return slices.Contains(p.kinds, k) }) {
-				want = false
-			}
 			if has := got[f+" "+string(r.rule.ID)]; has != want {
 				t.Errorf("%s: %s in %s (parts %v, kinds %v): the views say %v, check says %v", r.name, r.rule.ID, f, p.parts, p.kinds, has, want)
 			}
@@ -260,7 +275,6 @@ func TestTheViewsSayWhatCheckSaysOfWhereARuleApplies(t *testing.T) {
 		{name: "two parts", rule: rule("go.a.2", &model.RuleScope{Parts: []string{"go", "web"}})},
 		{name: "a kind and a path", rule: rule("go.a.3", &model.RuleScope{Kinds: []string{"tool"}, Paths: []string{"gen/**"}})},
 		{name: "path tags of two dimensions", rule: rule("go.a.4", &model.RuleScope{Paths: []string{"gen/**", "other/**"}})},
-		{name: "an excluded tag", rule: rule("go.a.5", &model.RuleScope{Parts: []string{"go"}}), excluded: []string{"library"}},
 		{name: "no scope", rule: rule("go.a.6", nil)},
 		{name: "no scope, own part not there", rule: rule("web.a.1", nil)},
 		{name: "own part not there though the scope holds", rule: rule("web.a.2", &model.RuleScope{Kinds: []string{"tool"}})},
@@ -278,11 +292,10 @@ func TestTheViewsSayWhatCheckSaysOfWhereARuleApplies(t *testing.T) {
 	}
 }
 
-// TestAnExemptionByPathLiftsByThePackagesFolder: check judges a file by the
-// folder of the deepest package that holds it, so an exemption lifts in the
-// views only where its glob matches that folder. Risk: a query says a rule does
-// not hold for a file that check then reports.
-func TestAnExemptionByPathLiftsByThePackagesFolder(t *testing.T) {
+// TestAnExemptionByPathLiftsTheFilesItMatches: an exemption by a glob takes
+// away the files it matches, or those of a folder it matches, and no package.
+// Risk: a query says a rule does not hold for a file that check then reports.
+func TestAnExemptionByPathLiftsTheFilesItMatches(t *testing.T) {
 	t.Parallel()
 	root := appliesPackage{".", []string{"go"}, nil}
 	gen := appliesPackage{"gen", []string{"go"}, nil}
@@ -291,10 +304,10 @@ func TestAnExemptionByPathLiftsByThePackagesFolder(t *testing.T) {
 		scope      *model.RuleScope
 		packages   []appliesPackage
 	}{
-		{"a glob of files lifts in neither", "**/*.gen.ts", nil, []appliesPackage{root, gen}},
-		{"a folder that is a package lifts in both", "gen/**", nil, []appliesPackage{root, gen}},
-		{"a folder that is no package lifts in neither", "gen/**", nil, []appliesPackage{root}},
-		{"a rule scoped by kind, a folder that is a package", "gen/**", &model.RuleScope{Kinds: []string{"tool"}},
+		{"a glob of files", "**/*.gen.ts", nil, []appliesPackage{root, gen}},
+		{"a folder that is a package", "gen/**", nil, []appliesPackage{root, gen}},
+		{"a folder that is no package", "gen/**", nil, []appliesPackage{root}},
+		{"a rule scoped by kind", "gen/**", &model.RuleScope{Kinds: []string{"tool"}},
 			[]appliesPackage{{".", []string{"go"}, []string{"tool"}}, {"gen", []string{"go"}, []string{"tool"}}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

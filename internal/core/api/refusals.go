@@ -15,9 +15,14 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// loadProject is project.Load, a refusal masked.
+// loadProject is project.Load of the fetched copy, a refusal masked.
 func loadProject(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (project.Loaded, error) {
-	l, err := project.Load(ctx, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, start, pinFile)
+	return loadThrough(ctx, p, readersOf(p), namesFile, start, pinFile)
+}
+
+// loadThrough is project.Load through rd, a refusal masked.
+func loadThrough(ctx context.Context, p port.Ports, rd port.Readers, namesFile, start, pinFile string) (project.Loaded, error) {
+	l, err := project.Load(ctx, p.Tree, p.FileNames, rd, start, pinFile)
 	return l, maskedRefusal(p.Owned, namesFile, err)
 }
 
@@ -33,9 +38,10 @@ func projectRecords(p port.Ports, namesFile string, l project.Loaded, names Proj
 	return records, maskedRefusal(p.Owned, namesFile, err)
 }
 
-// atLock is project.AtLock with the lock's own check, a refusal masked.
-func atLock(ctx context.Context, p port.Ports, namesFile string, l project.Loaded, lock *model.LockRecord) (project.Loaded, error) {
-	out, err := project.AtLock(ctx, p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, heldToLock(p.Tree, lock))
+// atLock is project.AtLock through rd with the lock's own check, a refusal
+// masked.
+func atLock(ctx context.Context, p port.Ports, rd port.Readers, namesFile string, l project.Loaded, lock *model.LockRecord) (project.Loaded, error) {
+	out, err := project.AtLock(ctx, p.Tree, rd, l, lock, heldToLock(p.Tree, lock))
 	return out, maskedRefusal(p.Owned, namesFile, err)
 }
 
