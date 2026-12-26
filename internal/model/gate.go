@@ -254,9 +254,9 @@ const (
 	// the merge base: a count may only shrink (spec 16.7).
 	GateBaselineGrown GateKind = "baseline-grown"
 	// GateNoBuildInstalled is a project with a lock and no installed build of
-	// the release where its tools' plugins say one lies: a project no package
-	// manager installs one in, or one not installed yet. It says that no
-	// installed file was held to the lock.
+	// the release, where a tool reads its release from one: its plugin says
+	// where a build lies and builds nothing. It names those tools and says that
+	// no installed file was held to the lock.
 	GateNoBuildInstalled GateKind = "no-build-installed"
 	// GateUnreadRecord is a waivers or baselines file an earlier gragas wrote,
 	// still in the project and no longer read.
