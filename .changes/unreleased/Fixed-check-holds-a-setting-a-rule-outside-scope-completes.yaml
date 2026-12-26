@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`gragas check` no longer says a placed file differs when a rule that does not apply here shares a setting with one that does, and has its place named."
+time: 2026-12-26T21:40:00.000000+01:00
