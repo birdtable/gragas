@@ -249,7 +249,7 @@ func (r pinReader) keys() error {
 		// a key's fingerprint was a member once, and a person who wrote one
 		// believed it was checked, so they are told it was not
 		if k == "key" {
-			return r.refuse(r.at, "key is not a member of the pin: gragas verifies no signature, and the key it named was never checked: take key out")
+			return r.refuse(r.at, "key is not a member of the pin: no signature is verified, and the key it named was never checked: take key out")
 		}
 		// the release's hash was a member once: the lock holds it alone
 		if k == "content_hash" {

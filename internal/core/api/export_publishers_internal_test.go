@@ -10,5 +10,5 @@ import (
 // l pins that is read from its source files, with no name hidden.
 func UnheldPublishers(tree port.Tree, l project.Loaded) (model.ProjectCheck, []model.StatusWarning) {
 	as := func(name string) string { return name }
-	return publisherChecks(tree, l, nil, nil, as, model.ProjectCheck{}), publisherWarnings(tree, l, nil, as)
+	return publisherChecks(tree, l, nil, nil, as, model.ProjectCheck{}), publisherWarnings(tree, l, nil, nil, as)
 }

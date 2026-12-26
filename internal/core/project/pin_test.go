@@ -640,12 +640,12 @@ func TestAPinHoldsNoContentHash(t *testing.T) {
 }
 
 // TestAPinsKeyIsRefused: a pin that names a key's fingerprint, whatever it
-// names and with a version or none, is told that gragas verifies no signature
+// names and with a version or none, is told that no signature is verified
 // and never checked it. Risk: a person who believes their releases are
 // verified, told only that a member is unknown.
 func TestAPinsKeyIsRefused(t *testing.T) {
 	t.Parallel()
-	const want = pinFile + ":1: key is not a member of the pin: gragas verifies no signature, and the key it named was never checked: take key out"
+	const want = pinFile + ":1: key is not a member of the pin: no signature is verified, and the key it named was never checked: take key out"
 	for _, doc := range []string{
 		line(t, release3Base(), "key", "SHA256:IO3hwopf6CEo8MIkiWWZ/yfXqJ/prEGFU6WEg0el+wA"),
 		with(t, "key", nil),

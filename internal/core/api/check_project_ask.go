@@ -1,7 +1,6 @@
 package coreapi
 
 import (
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -44,9 +43,6 @@ type ProjectAsk struct {
 	// copy they read the filled one, or the project's installed package (looking).
 	further        bool
 	start, pinFile string // where the pin was found from, to make exports again
-	// atPin is the project at the release its pin's file names, which the run
-	// reads the checks of where the lock holds another one.
-	atPin project.Loaded
 	// read gathers what the check reads to judge, nil where no record is kept
 	read *heldInputs
 	// Engine is this build's version, as the build recorded it; "" when it

@@ -273,7 +273,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	form.Releases = s.releases(true, line)
 	// a content hash nobody gave is in the lines too, so a tag moved after the
 	// plan is refused by the line to apply, not followed
-	if form = form.AtItsHash(ctx, world); form.ContentHash != f.contentHash {
+	if form = form.AtItsHash(ctx, world, root); form.ContentHash != f.contentHash {
 		fill["content-hash"] = []string{form.ContentHash}
 		argv = commandArgv(cmd, initProject, rulebookOnly(), fill)
 		if record, line, err = s.planLines(argv); err != nil {

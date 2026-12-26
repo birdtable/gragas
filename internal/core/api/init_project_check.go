@@ -118,6 +118,13 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 	if _, err := project.ParsePin(p.FileNames, projectPinPath, pin); err != nil {
 		return fmt.Errorf("the pin this form would write is refused: %w", err)
 	}
+	// the pin states no hash, so a typed one is judged here, before any fetch
+	if f.ContentHash == "" || f.Source == "" {
+		return nil
+	}
+	if err := release.WantForm(release.Want{Source: f.Source, Version: "1.0.0", ContentHash: f.ContentHash, Field: contentHashFlag}); err != nil {
+		return fmt.Errorf("%w", err)
+	}
 	return nil
 }
 

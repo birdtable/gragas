@@ -144,7 +144,8 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 	out.NotChecked = append(out.NotChecked, undecidedRows(rep.Book, units, l.PinPath)...)
 	out.NotChecked = append(out.NotChecked, placesSaid(rep.Book, l.Pin.Places, out.Groups)...)
 	out.NotChecked = append(out.NotChecked, unjudgedLines(unjudgedOthers(ctx, p, ask.Releases, rep.Book, loginsThen(names.Mask)))...)
-	out.Warnings = append(out.Warnings, publisherWarnings(p.Tree, l, got, loginsThen(names.Mask))...)
+	next := releaseAtPin(ctx, p, l, ProjectAsk{Releases: ask.Releases, NamesFile: ask.NamesFile})
+	out.Warnings = append(out.Warnings, publisherWarnings(p.Tree, l, got, next, loginsThen(names.Mask))...)
 	out.Holds = statusHolds(p, l, ask.Files, ask.Contracts, loginsThen(names.Mask))
 	if out.ProjectChecks, err = heldIn(ctx, p, l, asked, rep.Book); err != nil {
 		return none, err

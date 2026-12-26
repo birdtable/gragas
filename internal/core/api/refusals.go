@@ -33,7 +33,10 @@ func loadLocked(ctx context.Context, p port.Ports, rd port.Readers, namesFile, s
 	if err != nil {
 		return project.Loaded{}, err
 	}
-	return atLock(ctx, p, rd, namesFile, l, records.Lock)
+	out, err := atLock(ctx, p, rd, namesFile, l, records.Lock)
+	// the lock goes on with the pin it was read for: without it no copy is held
+	out.Records = records
+	return out, err
 }
 
 // loadPin is project.LoadPin, a refusal masked.
