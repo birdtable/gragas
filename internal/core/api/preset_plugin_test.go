@@ -383,7 +383,7 @@ func TestAPresetShowsWhatThePluginNotes(t *testing.T) {
 			notes = s.Lines
 		}
 	}
-	if len(notes) != 1 || !strings.HasPrefix(notes[0], "lint-a does not do go.errors.1: left a block out") || strings.Contains(notes[0], "\x1b") {
+	if len(notes) != 1 || !strings.HasPrefix(notes[0], "lint-a does not do turn-on of go.errors.1: left a block out") || strings.Contains(notes[0], "\x1b") {
 		t.Errorf("notes %q, want the plugin's one note under the tool's name", notes)
 	}
 }

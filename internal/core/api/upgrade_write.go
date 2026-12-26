@@ -128,7 +128,6 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	if _, err := newPlaceFill(in.book, l.Pin.Places); err != nil {
 		return &apply.NotReadyError{Reason: saidSentence(err.Error(), r.say), Hint: "name in .gragas/pin.json only places the release declares", Advice: true}
 	}
-	own.sayKinds = true
 	if files, err = own.built(ctx, files, in); err != nil {
 		if _, changed := errors.AsType[*release.Refused](err); changed {
 			return unfit(err)
