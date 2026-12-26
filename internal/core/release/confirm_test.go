@@ -45,7 +45,7 @@ func TestOnlyATagThatStatesTheHashConfirmsARelease(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			want := release.Want{Source: "/srv/rules", Version: "1.0.0", Name: "rules", ContentHash: hash}
+			want := release.Want{Source: "https://example.test/rules", Version: "1.0.0", Name: "rules", ContentHash: hash}
 			info, err := release.ConfirmTag(t.Context(), tagSays{info: c.info, err: c.err}, want)
 			if c.err == nil && c.refused == "" && !c.notReady {
 				if err != nil || info != c.info {
@@ -67,7 +67,7 @@ func TestOnlyATagThatStatesTheHashConfirmsARelease(t *testing.T) {
 			}
 		})
 	}
-	if _, err := release.ConfirmTag(t.Context(), tagSays{info: says("release rules 1.0.0", "notes")}, release.Want{Source: "/srv/rules", Version: "1.0.0", Name: "rules"}); err == nil {
+	if _, err := release.ConfirmTag(t.Context(), tagSays{info: says("release rules 1.0.0", "notes")}, release.Want{Source: "https://example.test/rules", Version: "1.0.0", Name: "rules"}); err == nil {
 		t.Error("ConfirmTag with no content hash: no error; want one, since nothing could be confirmed")
 	}
 }

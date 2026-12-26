@@ -32,9 +32,9 @@ func checkReaders(ctx context.Context, p port.Ports, start, pinFile string, ask 
 		l, err := loadPin(p, ask.NamesFile, start, pinFile)
 		return err == nil && sameReleaseAtBase(ctx, p, l, ask)
 	})}
-	further := furtherReaders(p, SayBeforeCut(p.Owned, ask.NamesFile))
+	past := furtherReaders(p, SayBeforeCut(p.Owned, ask.NamesFile))
 	return port.Readers{Medium: p.Medium, Remote: p.Remote, For: func(at model.ProjectRelease) port.Medium {
-		return confirming{Medium: p.Medium, further: further.For(at), at: at, say: SayBeforeCut(p.Owned, ask.NamesFile), road: road}
+		return confirming{Medium: p.Medium, past: past.For(at), at: at, say: SayBeforeCut(p.Owned, ask.NamesFile), road: road}
 	}}
 }
 
@@ -71,11 +71,11 @@ func (r *checkRoad) confirmed(ctx context.Context, medium port.Medium, at model.
 // confirming is the medium check reads the release at through (checkReaders).
 type confirming struct {
 	port.Medium
-	// further looks on, past the fetched copy, as looking says.
-	further port.Medium
-	at      model.ProjectRelease
-	say     func(word string) string
-	road    *checkRoad
+	// past looks on, past the fetched copy, as looking says.
+	past port.Medium
+	at   model.ProjectRelease
+	say  func(word string) string
+	road *checkRoad
 }
 
 // Held answers the copy of the release by the order and the roads checkReaders
@@ -87,15 +87,16 @@ func (m confirming) Held(ctx context.Context, from, version string) (model.Place
 		return got, err
 	}
 	if m.road.same() {
-		return m.further.Held(ctx, from, version)
+		return m.past.Held(ctx, from, version)
 	}
 	want := release.Want{Source: from, Version: version, ContentHash: m.at.Fingerprint, Name: m.at.Rulebook, Say: m.say, NeedHash: true}
 	if release.WantForm(want) != nil {
 		return got, err
 	}
 	if m.at.Package == "" {
-		// with no package and no filled copy there is nothing to confirm
-		if _, none := release.Filled(ctx, m.Medium, want); errors.Is(none, port.ErrNotFetched) {
+		// with no package and no filled copy there is nothing to confirm, and
+		// with no package past fills none
+		if _, none := m.past.Held(ctx, from, version); errors.Is(none, port.ErrNotFetched) {
 			return got, err
 		}
 	}
@@ -106,7 +107,7 @@ func (m confirming) Held(ctx context.Context, from, version string) (model.Place
 	if why != nil {
 		return model.Placed{}, &unconfirmed{err: err, why: why, say: m.say}
 	}
-	placed, err := m.further.Held(ctx, from, version)
+	placed, err := m.past.Held(ctx, from, version)
 	if err == nil && placed.Filled {
 		placed.Info = info
 	}
@@ -150,10 +151,9 @@ func openedThrough(p port.Ports, ask ProjectAsk, rd port.Readers) (port.Ports, P
 		return p, ask
 	}
 	p.Bundles = b.through(rd)
-	if ask.Plugins.Bundles != nil {
+	// with no root ask reads no tool (AuditPlugins), and it stays so
+	if ask.Plugins.Root != "" {
 		ask.Plugins.Bundles = p.Bundles
-	}
-	if ask.Plugins.Plugins != nil {
 		ask.Plugins.Plugins = OpenOnce(LockedPlugins{Plugins: bundledPlugins{ask.Plugins.Plugins, p.Bundles}, Bundles: p.Bundles, Trust: p.Trust})
 	}
 	return p, ask

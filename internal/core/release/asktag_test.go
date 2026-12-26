@@ -51,7 +51,7 @@ func TestATagsMessageThatNamesAnotherReleaseIsRefused(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			want := release.Want{Source: "/srv/rules", Version: "1.0.0", Name: "rules"}
+			want := release.Want{Source: "https://example.test/rules", Version: "1.0.0", Name: "rules"}
 			info, stated, err := release.AskTag(t.Context(), tagSays{info: c.info, err: c.err}, want)
 			if c.refused || c.err != nil {
 				if err == nil || info != (model.TagInfo{}) || stated != "" {
@@ -70,7 +70,7 @@ func TestATagsMessageThatNamesAnotherReleaseIsRefused(t *testing.T) {
 			}
 		})
 	}
-	if _, _, err := release.AskTag(t.Context(), tagSays{}, release.Want{Source: "/srv/rules", Version: "1.0.0"}); err == nil {
+	if _, _, err := release.AskTag(t.Context(), tagSays{}, release.Want{Source: "https://example.test/rules", Version: "1.0.0"}); err == nil {
 		t.Error("AskTag with no rulebook's name: no error; want one, since no message could be held to it")
 	}
 }
