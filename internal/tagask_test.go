@@ -13,16 +13,24 @@ import (
 // tagAsker is the one function that may call port.Medium's Tag.
 const tagAsker = "internal/core/release.AskTag"
 
-// tagAskers is the functions that may use release.AskTag, each a part of init
-// or upgrade: a tag's message is a call to the source, and every other command
-// reads what is on this machine. None does yet.
-func tagAskers() []string { return nil }
+// tagConfirmer is the one function that may use release.AskTag to hold a
+// package to its source.
+const tagConfirmer = "internal/core/release.ConfirmTag"
 
-// asksTag is whether fn is release.AskTag, or the Tag of the Medium port or of
-// the git medium.
+// tagAskers is the functions that may use release.AskTag: a tag's message is a
+// call to the source, and most commands read what is on this machine.
+func tagAskers() []string { return []string{tagConfirmer} }
+
+// tagConfirmers is the functions that may use release.ConfirmTag, each a part
+// of check, init or upgrade. None does yet.
+func tagConfirmers() []string { return nil }
+
+// asksTag is whether fn is release.AskTag or release.ConfirmTag, or the Tag of
+// the Medium port or of the git medium.
 func asksTag(module string) func(*types.Func) bool {
 	names := []string{
 		module + "/internal/core/release.AskTag",
+		module + "/internal/core/release.ConfirmTag",
 		"(" + module + "/internal/port.Medium).Tag",
 		"(*" + module + "/internal/host/git.Git).Tag",
 	}
@@ -34,10 +42,13 @@ func strayAsks(uses []string) []string {
 	var out []string
 	for _, at := range uses {
 		in, _, _ := strings.Cut(at, " at ")
-		if strings.HasSuffix(at, "(release.AskTag)") && slices.Contains(tagAskers(), in) || strings.HasSuffix(at, ".Tag)") && in == tagAsker {
+		switch {
+		case strings.HasSuffix(at, "(release.AskTag)") && slices.Contains(tagAskers(), in),
+			strings.HasSuffix(at, "(release.ConfirmTag)") && slices.Contains(tagConfirmers(), in),
+			strings.HasSuffix(at, ".Tag)") && in == tagAsker:
 			continue
 		}
-		out = append(out, at+" asks a source for a tag's message, which init and upgrade alone do, through "+tagAsker)
+		out = append(out, at+" asks a source for a tag's message, which check, init and upgrade alone do, through "+tagConfirmer)
 	}
 	return out
 }
@@ -62,11 +73,12 @@ func mediumUsers(module string) ([]string, error) {
 	return out, err
 }
 
-// TestOnlyInitAndUpgradeAskForATagsMessage: across the module, the Medium's
-// Tag is called in release.AskTag and nowhere else, and AskTag is used by the
-// functions tagAskers names and no other. Risk: a check, a fetch or a status
-// that reaches for the source at each run.
-func TestOnlyInitAndUpgradeAskForATagsMessage(t *testing.T) {
+// TestOnlyNamedFunctionsAskForATagsMessage: across the module, the Medium's
+// Tag is called in release.AskTag and nowhere else, and AskTag and ConfirmTag
+// are used by the functions tagAskers and tagConfirmers name and no other.
+// Risk: a status, an explain or a fetch that reaches for the source at each
+// run, or takes an installed package by it.
+func TestOnlyNamedFunctionsAskForATagsMessage(t *testing.T) {
 	t.Parallel()
 	module := table(t).Module
 	scope, err := mediumUsers(module)
@@ -90,16 +102,16 @@ func TestOnlyInitAndUpgradeAskForATagsMessage(t *testing.T) {
 	for _, e := range strayAsks(uses) {
 		t.Error(e)
 	}
-	for _, in := range append(tagAskers(), tagAsker) {
+	for _, in := range slices.Concat(tagConfirmers(), tagAskers(), []string{tagAsker}) {
 		if !slices.ContainsFunc(uses, func(u string) bool { return strings.HasPrefix(u, in+" at ") }) {
 			t.Errorf("%s asks for no tag: the guard holds nothing; name the function again", in)
 		}
 	}
 }
 
-// TestAPlantedAskForATagIsFound: a call of AskTag, a call of the port's Tag
-// and the port's Tag taken as a value, in a function of coreapi that is no
-// asker, are each found.
+// TestAPlantedAskForATagIsFound: a call of AskTag, one of ConfirmTag, a call of
+// the port's Tag and the port's Tag taken as a value, in a function of coreapi
+// that is no asker, are each found.
 func TestAPlantedAskForATagIsFound(t *testing.T) {
 	t.Parallel()
 	module := table(t).Module
@@ -107,7 +119,7 @@ func TestAPlantedAskForATagIsFound(t *testing.T) {
 	w.is = asksTag(module)
 	src := "package planted\n\nimport (\n\t\"context\"\n\n\t\"" + module + "/internal/core/release\"\n\t\"" + module + "/internal/port\"\n)\n\n" +
 		"type wrapped struct{ port.Medium }\n\n" +
-		"func CheckProject(ctx context.Context, m port.Medium) {\n\t_, _, _ = release.AskTag(ctx, m, release.Want{})\n\t_, _ = wrapped{m}.Tag(ctx, \"\", \"\")\n\t_ = m.Tag\n}\n"
+		"func CheckProject(ctx context.Context, m port.Medium) {\n\t_, _, _ = release.AskTag(ctx, m, release.Want{})\n\t_, _ = release.ConfirmTag(ctx, m, release.Want{})\n\t_, _ = wrapped{m}.Tag(ctx, \"\", \"\")\n\t_ = m.Tag\n}\n"
 	f, err := parser.ParseFile(w.fset, "planted.go", src, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +128,7 @@ func TestAPlantedAskForATagIsFound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strayAsks(r.uses); len(got) != 3 {
-		t.Errorf("found %v; want the 3 planted", got)
+	if got := strayAsks(r.uses); len(got) != 4 {
+		t.Errorf("found %v; want the 4 planted", got)
 	}
 }
