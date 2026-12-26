@@ -48,7 +48,8 @@ func noGoRuleForBaseAlone(t *testing.T, env map[string]string, s builtSource, r 
 	dir := newFolder(t)
 	ends(t, "init with base alone, no yes", run(t, dir, env, s.initArgs(r)...), 6,
 		"holds none of the release's rules for it")
-	ends(t, "init with base alone", run(t, dir, env, append(s.initArgs(r), "--apply")...), 0, "done")
+	ends(t, "init with base alone", run(t, dir, env, append(s.initArgs(r), "--apply")...), 0, "done",
+		"holds none of the release's rules for it")
 	if got := read(t, dir, placedPreset); strings.Contains(got, "SA4006") {
 		t.Errorf("init with base alone placed a Go rule:\n%s", got)
 	}
