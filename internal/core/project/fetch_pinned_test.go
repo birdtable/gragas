@@ -90,6 +90,36 @@ func TestFetchRemovesAPinnedCopyItsTagDoesNotState(t *testing.T) {
 	}
 }
 
+// TestAChangedPinnedCopyIsFetchedAfreshAndKept: a byte planted in the cached
+// copy of the pin's release is a changed copy to a dry run; fetch removes it,
+// fetches the release afresh and keeps what its tag states.
+//
+// Risk: the changed copy stays, or is removed and nothing replaces it.
+func TestAChangedPinnedCopyIsFetchedAfreshAndKept(t *testing.T) {
+	t.Parallel()
+	w, held := bumped(t)
+	p := w.Ports()
+	if _, err := runFetch(t, p, held); err != nil {
+		t.Fatal(err)
+	}
+	book, err := cachedRoot(t.Context(), p.Medium, releaseFrom, "v1.1.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Seed(string(book), map[string]string{"parts.yaml": "layers: [x]\n"})
+	got, err := project.FetchPlan(t.Context(), p.Tree, p.FileNames, held, repoDir, pinName)
+	if err != nil || got.Pinned == nil || got.Pinned.State != model.FetchChanged {
+		t.Fatalf("FetchPlan = %+v, %v, want the pin's copy changed", got, err)
+	}
+	if got, err = runFetch(t, p, held); err != nil || got.Pinned == nil || got.Pinned.State != model.FetchPlaced {
+		t.Fatalf("Fetch = %+v, %v, want the pin's release placed again", got, err)
+	}
+	got, err = project.FetchPlan(t.Context(), p.Tree, p.FileNames, held, repoDir, pinName)
+	if err != nil || got.Pinned == nil || got.Pinned.State != model.FetchHeld {
+		t.Errorf("FetchPlan after Fetch = %+v, %v, want the pin's release held", got, err)
+	}
+}
+
 // countedMedium counts the releases asked of the source, and with fail answers
 // none of them, as a source out of reach does.
 type countedMedium struct {
