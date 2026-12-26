@@ -57,6 +57,7 @@ func TestCheckReadsAPinnedTableReleaseAsItWasWalked(t *testing.T) {
 				}
 			}
 			project[".gragas/lock.json"] = lockOfRelease("1.1.0", digest.Prefixed([]byte(table)), sum)
+			w.SeedTag(bookFrom, "v1.1.0", strings.Repeat("ab", 20), porttest.TagMessage("example", "1.1.0", sum))
 			w.Seed(string(root), project)
 			p := w.Ports()
 			if !c.folder {

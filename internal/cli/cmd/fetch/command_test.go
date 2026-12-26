@@ -44,7 +44,7 @@ func TestABumpedPinsReleaseIsSaidAsHeldOrNot(t *testing.T) {
 	t.Parallel()
 	const (
 		held = "matches what its tag states"
-		not  = "it could not be held, and nothing of it was kept"
+		not  = "it could not be held, and this run kept nothing of it"
 	)
 	for name, c := range map[string]struct {
 		state       model.FetchState
