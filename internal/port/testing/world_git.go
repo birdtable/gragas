@@ -671,21 +671,26 @@ func (x remotePort) tagInfo(_ context.Context, from, tag string) (model.TagInfo,
 	if from == "" || tag == "" {
 		return model.TagInfo{}, errors.New("a tag is named by a source and a tag")
 	}
-	files, ok := x.w.releases[from][tag]
-	if !ok {
+	if _, ok := x.w.releases[from][tag]; !ok {
 		return model.TagInfo{}, x.w.unseeded("Remote.TagInfo", "the source %q has no seeded release; call SeedRelease", from)
 	}
 	if x.w.roots[model.Root(releasesFolder+digestOf(from, tag)[:16])] == nil {
 		return model.TagInfo{}, fmt.Errorf("%w: the tag %q of %q was not fetched", port.ErrNotFetched, tag, from)
 	}
-	if info, ok := x.w.tagInfos[from][tag]; ok {
-		return info, nil
+	return x.w.tagSays(from, tag), nil
+}
+
+// tagSays is what the seeded tag of from says. The caller holds the world.
+func (w *World) tagSays(from, tag string) model.TagInfo {
+	if info, ok := w.tagInfos[from][tag]; ok {
+		return info
 	}
+	files := w.releases[from][tag]
 	var parts []string
 	for _, p := range slices.Sorted(maps.Keys(files)) {
 		parts = append(parts, p, files[p])
 	}
-	return model.TagInfo{Commit: digestOf(parts...)[:40]}, nil
+	return model.TagInfo{Commit: digestOf(parts...)[:40]}
 }
 
 // Sum is the fake's digest of the tree at root: "t2:" and the hex of each

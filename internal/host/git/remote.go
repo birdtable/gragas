@@ -256,9 +256,16 @@ func (g *Git) tagInfo(ctx context.Context, from, tag string) (model.TagInfo, err
 	if err != nil {
 		return model.TagInfo{}, err
 	}
+	return g.tagAt(ctx, repo, ref, commit)
+}
+
+// tagAt is what the tag at ref in repo, a bare repository of gragas's own,
+// says, with commit the one it names: the tag object's type and its bytes are
+// all it reads.
+func (g *Git) tagAt(ctx context.Context, repo string, ref, commit value) (model.TagInfo, error) {
 	typ, err := g.run(ctx, repo, verbCacheTagType(), input{}, ref)
 	if err != nil {
-		return model.TagInfo{}, g.answer("git cat-file of the releases cache failed", err)
+		return model.TagInfo{}, g.answer("git cat-file of the fetched tag failed", err)
 	}
 	if strings.TrimSpace(string(typ)) != "tag" {
 		return model.TagInfo{Commit: commit.text}, nil
@@ -637,7 +644,7 @@ func (g *Git) cacheResolve(ctx context.Context, repo string, ref value) (value, 
 		return value{}, &Missing{Rev: ref.text}
 	}
 	if err != nil {
-		return value{}, g.answer("git rev-parse of the releases cache failed", err)
+		return value{}, g.answer("git rev-parse of the fetched ref failed", err)
 	}
 	c, err := parseOIDLine(g.cfg.Say, out)
 	if err != nil {
