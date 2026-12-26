@@ -47,9 +47,11 @@ func choosePlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 	opening, unread := newestRefs(refs)
 	opened, failed := openAll(ctx, plugins, root, refs, opening)
 	// failFrom is fail with the plugins opened past the one being read closed
-	// too, which by does not hold yet
+	// too, which by does not hold yet. Those that did not open stay on the
+	// error (eachFailure).
 	failFrom := func(next int, err error) (map[string]port.Plugin, map[string]model.PluginRef, error) {
-		return fail(errors.Join(err, closeOpened(opened[next:])))
+		rest := append(slices.Clone(failed[next:]), unread...)
+		return fail(withRest(errors.Join(err, closeOpened(opened[next:])), rest))
 	}
 	for i, ref := range opening {
 		pl := opened[i]
@@ -61,8 +63,7 @@ func choosePlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 			}
 			continue
 		case failed[i] != nil:
-			// unread is of a plugin that was not opened, and those behind it
-			return failFrom(i+1, markOthers(failed[i], append(slices.Clone(failed[i+1:]), unread)))
+			return failFrom(i+1, failed[i])
 		}
 		m := pl.Manifest()
 		kept, taken := by[m.Tool]
@@ -88,44 +89,71 @@ func choosePlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 			return failFrom(i+1, clash)
 		}
 	}
-	if unread != nil {
-		return fail(unread)
+	if len(unread) > 0 {
+		return fail(withRest(unread[0], unread[1:]))
 	}
 	return by, refOf, nil
 }
 
-// otherFailure is the first failure to open, where a plugin after it failed for
-// another cause than not being installed. It reads as that first one.
-type otherFailure struct{ error }
+// laterFailures is a failure to open with those of the plugins behind it. It
+// reads as the first one alone.
+type laterFailures struct {
+	error
+	rest []error
+}
 
-func (e otherFailure) Unwrap() error { return e.error }
+func (e laterFailures) Unwrap() error { return e.error }
 
-// markOthers is first, marked where rest holds such a failure.
-func markOthers(first error, rest []error) error {
+// withRest is first with what rest holds, a harness passed over aside.
+func withRest(first error, rest []error) error {
+	var held []error
 	for _, err := range rest {
-		if err == nil || errors.Is(err, port.ErrNotInstalled) || errors.Is(err, pluginbundle.ErrHarness) {
-			continue
+		if err != nil && !errors.Is(err, pluginbundle.ErrHarness) {
+			held = append(held, err)
 		}
-		return otherFailure{first}
 	}
-	return first
+	if len(held) == 0 {
+		return first
+	}
+	return laterFailures{first, held}
+}
+
+// eachFailure is why each plugin did not open, by the error chosenPlugins gave.
+func eachFailure(err error) []error {
+	l, ok := errors.AsType[laterFailures](err)
+	if !ok {
+		return []error{err}
+	}
+	return append([]error{err}, l.rest...)
+}
+
+// brokenBy is whether a plugin of failed did not open for another cause than
+// that it is not installed, a harness aside.
+func brokenBy(failed []error) bool {
+	return slices.ContainsFunc(failed, func(err error) bool {
+		return !errors.Is(err, port.ErrNotInstalled) && !errors.Is(err, pluginbundle.ErrHarness)
+	})
 }
 
 // newestRefs is the newest installed version of each plugin of refs, in the
-// order refs gives. A plugin whose newest cannot be told ends the list before
-// it, with why, so a failure of a plugin before it is still the one stated.
-func newestRefs(refs []model.PluginRef) ([]model.PluginRef, error) {
+// order refs gives. A plugin whose newest cannot be told is left out, with why,
+// once.
+func newestRefs(refs []model.PluginRef) ([]model.PluginRef, []error) {
 	var out []model.PluginRef
+	var unread []error
+	told := map[string]bool{}
 	for _, ref := range refs {
 		newest, err := newestOf(refs, ref.Name)
-		if err != nil {
-			return out, err
-		}
-		if ref == newest {
+		switch {
+		case err != nil:
+			if !told[ref.Name] {
+				told[ref.Name], unread = true, append(unread, err)
+			}
+		case ref == newest:
 			out = append(out, ref)
 		}
 	}
-	return out, nil
+	return out, unread
 }
 
 // openAll opens each ref of opening side by side, by openChosen: what opened,

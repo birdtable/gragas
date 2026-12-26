@@ -366,7 +366,7 @@ func TestAPresetShowsWhatThePluginNotes(t *testing.T) {
 	write := p.OnBuild
 	p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 		out, err := write(in)
-		out.NotDone = append(out.NotDone, plugin.NotDone{Rule: "go.errors.1", What: "turn-on", Why: "left a block out\x1b"})
+		out.NotDone = append(out.NotDone, plugin.NotDone{Rule: "go.errors.1", What: "turn-on\x1b", Why: "left a block out\x1b"})
 		return out, err
 	}
 	c, ref, err := coreapi.Preset(t.Context(), w.Ports(), changeAsk(root, "gragas preset"))
@@ -383,7 +383,7 @@ func TestAPresetShowsWhatThePluginNotes(t *testing.T) {
 			notes = s.Lines
 		}
 	}
-	if len(notes) != 1 || !strings.HasPrefix(notes[0], "lint-a does not do turn-on of go.errors.1: left a block out") || strings.Contains(notes[0], "\x1b") {
+	if len(notes) != 1 || !strings.HasPrefix(notes[0], "lint-a does not do turn-on") || !strings.Contains(notes[0], " of go.errors.1: left a block out") || strings.Contains(notes[0], "\x1b") {
 		t.Errorf("notes %q, want the plugin's one note under the tool's name", notes)
 	}
 }

@@ -302,6 +302,8 @@ func TestAChecksRowGivesNoLineToApproveAListedPlugin(t *testing.T) {
 			w.SeedOutside(names, list)
 			p := joins(w, root)
 			p.OpenErr = port.ErrNotApproved
+			// check reads the bundle of a plugin that did not open, for its tool
+			w.SeedBundles(string(root), nil)
 			return p
 		}, wrap: func(_ *port.Ports, a *coreapi.ProjectAsk) { a.NamesFile = names }}
 		got, _, err := in.check(t)

@@ -1,19 +1,109 @@
 package coreapi
 
 import (
+	"context"
 	"errors"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// namingContract is lines, the plugins that did not open. With no rule of a
-// tool left to name it under, a plugin gragas does not take is still named,
-// and ends the run.
-func namingContract(lines []model.NotChecked, err error, why string) []model.NotChecked {
-	if len(lines) > 0 || !errors.Is(err, port.ErrContract) {
-		return lines
+// whyNotOpened says why one plugin did not open, with the line that approves it
+// where one may be given.
+func (p *pluginTools) whyNotOpened(err error) string {
+	why := p.show(err.Error())
+	if unapproved, ok := errors.AsType[*UnapprovedPlugin](err); ok {
+		// The approval is the person's: it is said and never run.
+		if line, given := approveLine(unapproved.Ref, p.show); given {
+			why += "; to approve it, run: " + line
+		}
 	}
-	return []model.NotChecked{{Tool: audit.Program, Contract: true, Msg: "an installed plugin was not read: " + why}}
+	return why
+}
+
+// whyEach is why each plugin of failed did not open, each said once: a lock not
+// approved is every plugin's reason.
+func (p *pluginTools) whyEach(failed []error) []string {
+	var out []string
+	for _, err := range failed {
+		if why := p.whyNotOpened(err); !slices.Contains(out, why) {
+			out = append(out, why)
+		}
+	}
+	return out
+}
+
+// namingUnopened are the rows for where no rule of a tool is left to name a
+// plugin under: each one that did not open is still named. One that is only not
+// approved ends no run, since an approval is a person's act on each machine and
+// no rule needs the plugin. One that is only not installed is not named: a
+// plugin of another language need not be. Any other ends the run, for it cannot
+// be told from a tampered one, or no approval opens it.
+func (p *pluginTools) namingUnopened(ctx context.Context, root model.Root, bs []audit.Binding, failed []error) []model.NotChecked {
+	var out, unapproved []model.NotChecked
+	said := map[string]bool{}
+	for _, err := range failed {
+		if errors.Is(err, port.ErrNotInstalled) {
+			continue
+		}
+		msg := unreadAs(err) + p.whyNotOpened(err)
+		if said[msg] {
+			continue
+		}
+		said[msg] = true
+		if !errors.Is(err, port.ErrNotApproved) {
+			out = append(out, model.NotChecked{Tool: audit.Program, Contract: true, Msg: msg})
+			continue
+		}
+		if p.unneeded(ctx, root, bs, err) {
+			msg += "; no rule of this project needs it"
+		}
+		unapproved = append(unapproved, model.NotChecked{Msg: msg})
+	}
+	return append(out, unapproved...)
+}
+
+// unreadAs opens the row of a failure of namingUnopened.
+func unreadAs(err error) string {
+	switch {
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return "the run was stopped before the installed plugins were read: "
+	case slices.ContainsFunc([]error{port.ErrNotApproved, port.ErrManifest, port.ErrDigest, port.ErrContract, port.ErrFeature, port.ErrModule},
+		func(of error) bool { return errors.Is(err, of) }):
+		return "an installed plugin was not read: "
+	}
+	return "the installed plugins were not read: "
+}
+
+// unneeded is whether no binding of bs is of the tool of any plugin err says is
+// not approved. It is false where a tool cannot be read from its manifest: the
+// bytes are read and no code of the plugin runs.
+func (p *pluginTools) unneeded(ctx context.Context, root model.Root, bs []audit.Binding, err error) bool {
+	var refs []model.PluginRef
+	if one, ok := errors.AsType[*UnapprovedPlugin](err); ok {
+		refs = []model.PluginRef{one.Ref}
+	}
+	if lock := (*UnapprovedLock)(nil); errors.As(err, &lock) {
+		refs = lock.Plugins
+	}
+	if p.bundles == nil || len(refs) == 0 {
+		return false
+	}
+	for _, ref := range refs {
+		b, readErr := p.bundles.Read(ctx, string(root), ref)
+		if readErr != nil {
+			return false
+		}
+		m, judged := pluginbundle.Installable(ref, b)
+		if judged != nil {
+			return false
+		}
+		if m.Tool != nil && slices.ContainsFunc(bs, func(bound audit.Binding) bool { return bound.Tool == m.Tool.Tool }) {
+			return false
+		}
+	}
+	return true
 }

@@ -643,3 +643,32 @@ func TestAnOwnFileIsComparedThoughNoByteChanges(t *testing.T) {
 		})
 	}
 }
+
+// TestCompareIsAskedWithTheRuleBehindEachEntry: compare's request holds, for
+// each package, the entries a build is given, each with the rule it stands for.
+// Risk: the step from the build's entries to compare drops the rule, and a
+// plugin names no rule it can't hold.
+func TestCompareIsAskedWithTheRuleBehindEachEntry(t *testing.T) {
+	t.Parallel()
+	var asked []string
+	// the release's two bound rules are of the project's part and on standin
+	bound := strings.NewReplacer(`"golangci-lint"`, `"standin"`, `"std.errors.`, `"go.errors.`).Replace
+	_, _, err := placedProject{own: "d on\n", bundle: bound, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+		p := reads(w, root)
+		p.OnCompare = func(in plugin.CompareRequest) (plugin.CompareResponse, error) {
+			for _, pkg := range in.Packages {
+				for _, e := range pkg.Entries {
+					asked = append(asked, fmt.Sprint(e.Key, " ", e.Rules))
+				}
+			}
+			return plugin.CompareResponse{}, nil
+		}
+		return p
+	}}.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"errorlint [go.errors.4]", "wrapcheck [go.errors.1]"}; !slices.Equal(asked, want) {
+		t.Errorf("compare was asked with the entries %q, want %q", asked, want)
+	}
+}

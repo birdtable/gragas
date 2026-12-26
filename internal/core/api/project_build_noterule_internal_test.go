@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -84,5 +85,37 @@ func TestARuleLeftOutForWantOfAKindIsSaid(t *testing.T) {
 		if !slices.Equal(to.notes, c.want) || !slices.Equal(to.lacking, c.want) {
 			t.Errorf("%s: said %q, and to check %q; want %q", name, to.notes, to.lacking, c.want)
 		}
+	}
+}
+
+// A rule none of whose served bindings ships is said to wait on an open entry
+// conflict where any one of them is in it, and not the first alone.
+func TestARuleWithABindingInAConflictIsSaidSo(t *testing.T) {
+	t.Parallel()
+	at := func(key string) model.Binding {
+		return model.Binding{Tool: "standin", Target: model.TargetType(plugin.TargetSource), Key: key}
+	}
+	r := model.Rule{ID: "base.a.1", Status: model.Active, Bindings: []model.Binding{at("first"), at("second")}}
+	out := dropped{chain: model.Chain{
+		Tightened: []model.BindingRef{r.Bindings[0].Ref(r.ID)},
+		Conflicts: []model.Conflict{{Sides: []model.ConflictSide{{Ref: r.Bindings[1].Ref(r.ID)}}}},
+	}}
+	in := projectBooked{book: model.Book{Rules: []model.Rule{r}}, units: []unit{{dir: ".", scope: project.Scope{Parts: []string{"base"}}}}}
+	var to toPlace
+	ownSettings{say: asIs}.noteLeftOut(plugin.Tool{Tool: "standin", Targets: []plugin.Target{plugin.TargetSource}}, in, nil, out, &to)
+	want := []string{"the file placed for standin leaves out base.a.1, for an open entry conflict"}
+	if !slices.Equal(to.notes, want) {
+		t.Errorf("said %q, want %q", to.notes, want)
+	}
+}
+
+// What a build says it can't do is shown with a byte a terminal would act on
+// written out, in each of its words.
+func TestAnUnactedNotesWordsAreShown(t *testing.T) {
+	t.Parallel()
+	var to toPlace
+	noteUnacted("standin", plugin.BuildResponse{NotDone: []plugin.NotDone{{Rule: "base.a.1", What: "turn-on\x1b", Why: "no"}}}, &to)
+	if len(to.notes) != 1 || strings.Contains(to.notes[0], "\x1b") || !strings.Contains(to.notes[0], " of base.a.1: no") {
+		t.Errorf("said %q, want one line with no escape byte", to.notes)
 	}
 }

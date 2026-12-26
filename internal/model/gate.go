@@ -420,8 +420,9 @@ type NotChecked struct {
 	// Left are the rules of a tool that nothing in the project can check, nil
 	// on every other row. Such a row has no Bindings and ends no run.
 	Left *RulesLeft `json:"left,omitempty"`
-	// Contract says the row is the tier contract's own, a tool it reads that no rule binds: it ends the run
-	// whatever the bindings say, or an unreadable Taskfile would switch the contract off.
+	// Contract says the row ends the run whatever the bindings say. It is the tier contract's own for a tool it
+	// reads that no rule binds, or an unreadable Taskfile would switch the contract off, and a plugin that did
+	// not open with no rule of a tool to name it under.
 	Contract bool `json:"contract,omitempty"`
 	// Cause is why the row ends the run not ready, "" for a row that does not.
 	Cause GateCause `json:"cause,omitempty"`
@@ -511,8 +512,8 @@ type OwnEntry struct {
 }
 
 // Unjudged are the rows of NotChecked that have a tool behind them with at
-// least one binding not judged. A tool no rule binds leaves a row that says so and ends nothing, but the
-// tier contract's own row for a file it cannot read always ends the run.
+// least one binding not judged. A tool no rule binds leaves a row that says so and ends nothing, but a row
+// marked Contract always ends the run.
 func (p ProjectCheck) Unjudged() []NotChecked {
 	var out []NotChecked
 	for _, n := range p.NotChecked {

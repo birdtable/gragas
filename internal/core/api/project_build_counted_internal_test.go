@@ -30,6 +30,8 @@ func TestNoRuleOfAProjectsBuildIsLostInSilence(t *testing.T) {
 	filled.Options, filled.Fills = map[string]any{"deny": []any{nil}}, map[string]any{"/deny/0": "views"}
 	looser, tighter := bind(source, "chained"), bind(source, "chained")
 	looser.Severity, tighter.Tightens = model.SeverityWarning, "go.chain.1"
+	split, apart := bind(source, "split"), bind(source, "split")
+	split.Value, apart.Value = true, false
 	books := map[string][]model.Rule{
 		"rules that share a key": {
 			rule("go.key.1", nil, bind(source, "shared")),
@@ -44,6 +46,8 @@ func TestNoRuleOfAProjectsBuildIsLostInSilence(t *testing.T) {
 			rule("go.chain.1", nil, looser),
 			rule("go.chain.2", nil, tighter),
 			rule("go.kind.1", service, bind(source, "kind")),
+			rule("go.split.1", nil, split),
+			rule("go.split.2", nil, apart),
 			rule("web.part.1", nil, bind(source, "part")),
 		},
 	}
@@ -58,6 +62,7 @@ func TestNoRuleOfAProjectsBuildIsLostInSilence(t *testing.T) {
 		"a place the project hasn't named":         "waits for a place not named",
 		"another binding of the entry stands":      "withheld by the chain",
 		"a kind the project hasn't named":          "not judged in the package",
+		"an open entry conflict":                   "in an open conflict",
 	}
 	seen := map[string]int{}
 	for bookName, rules := range books {
