@@ -53,6 +53,18 @@ func noGoRuleForBaseAlone(t *testing.T, env map[string]string, s builtSource, r 
 	if got := read(t, dir, placedPreset); strings.Contains(got, "SA4006") {
 		t.Errorf("init with base alone placed a Go rule:\n%s", got)
 	}
+	// preset and upgrade say the line as init does, over a file that is gone
+	const none = "holds none of the release's rules for it, since the project's parts (base) have none"
+	gone := func() {
+		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(placedPreset))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gone()
+	ends(t, "preset with base alone", run(t, dir, env, "preset"), 6, none)
+	s.moveOn(t, "2.0.0")
+	s.release(t, r.folder)
+	ends(t, "upgrade with base alone", run(t, dir, env, "upgrade"), 6, none)
 }
 
 // TestInitPlacesAPresetThatPresetKeepsInAProject: the built binary over a
