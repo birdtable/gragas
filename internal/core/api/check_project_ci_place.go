@@ -70,10 +70,13 @@ func (c ciTools) tabled(ctx context.Context, in wiredProject, t tabledTool, out 
 		if len(c.unwaived(ctx, in, "", t.must)) > 0 {
 			return c.noCommand(ctx, in, t.mask(t.name), why, t.must, out)
 		}
+		if !c.plays(t.name) || !anyCI(in, t.places) {
+			return out, nil
+		}
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "where CI runs " + t.mask(t.name) + " was not checked: " + why})
 		return out, nil
 	}
-	line := project.CILine{Text: command, Start: startIn(t.m, command), Table: c.words.Table, Check: checkInCI, Folder: path.Clean(in.l.Folder)}
+	line := project.CILine{Text: command, Start: startIn(t.m, command), Table: c.words.Table, Check: checkInCI, Folder: path.Join(".", in.l.Folder)}
 	seen := seePlaces(in, t.places, line)
 	for _, u := range seen.unsafe {
 		out.Findings = append(out.Findings, t.unsafeStep(line, u))
@@ -82,11 +85,16 @@ func (c ciTools) tabled(ctx context.Context, in wiredProject, t tabledTool, out 
 		out.Wiring = append(out.Wiring, model.WiringSeen{Line: shownWiring(t.mask, command), File: seen.held, Present: true})
 	}
 	out.NotChecked = append(out.NotChecked, t.notJudged(seen.open)...)
-	if seen.held != "" || len(seen.unsafe) > 0 || len(t.must) == 0 {
+	if seen.held != "" || len(t.must) == 0 {
 		out.NotChecked = append(out.NotChecked, t.notJudged(seen.unread)...)
 		return out, nil
 	}
 	open := c.unwaived(ctx, in, ownName(t.name, withRunLine(t.m, command)), t.must)
+	if len(seen.unsafe) > 0 {
+		// that finding names no rule, so the ones the line should hold are counted
+		out.NotChecked = append(out.NotChecked, t.notJudged(seen.unread)...)
+		return out, open
+	}
 	if len(open) == 0 {
 		// the waiver is for the missing step, not for what was not looked at
 		out.NotChecked = append(out.NotChecked, t.notJudged(seen.unread)...)
@@ -164,6 +172,16 @@ func withRunLine(m plugin.Tool, line string) plugin.Tool {
 	return m
 }
 
+// anyCI is whether one of the CI files places name is there, read or not, or a
+// folder of them cannot be listed.
+func anyCI(in wiredProject, places []string) bool {
+	files, unlisted := wiredFiles(in.repo, in.l.Folder, places)
+	return len(unlisted) > 0 || slices.ContainsFunc(files, func(file string) bool {
+		_, err := unlinked(in.repo)(file)
+		return err == nil || !errors.Is(err, fs.ErrNotExist) && !underAFile(in.repo, file)
+	})
+}
+
 // seePlaces reads every CI file places name for line: a safe place in one hides
 // no unsafe place in another.
 func seePlaces(in wiredProject, places []string, line project.CILine) tabledSeen {
@@ -180,7 +198,11 @@ func seePlaces(in wiredProject, places []string, line project.CILine) tabledSeen
 		case err != nil:
 			out.unread = append(out.unread, file+": "+err.Error())
 		case !isWorkflow(file):
-			out.near = append(out.near, file+" is no GitHub workflow, the one kind of CI file gragas reads for the line")
+			const other = "is no GitHub workflow, the one kind of CI file gragas reads for the line"
+			out.near = append(out.near, file+" "+other)
+			if strings.Contains(string(data), line.Start) {
+				out.open = append(out.open, file+" names the file it starts, and "+other)
+			}
 		default:
 			out.judge(in.ask.Readers.Words.read, file, data, line)
 		}

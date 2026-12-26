@@ -15,6 +15,8 @@ import (
 
 const (
 	tabledFlow = ".github/workflows/ci.yml"
+	// otherCI is a CI file that is no workflow.
+	otherCI    = "ci/other.yml"
 	tabledLine = "runner node_modules/@example/rules/checks/start.x --table sha256:22"
 	oldLine    = "runner node_modules/@example/rules/checks/start.x --table sha256:11"
 	safeTop    = "on: [push]\npermissions:\n  contents: read\njobs:\n"
@@ -46,7 +48,7 @@ func checkTabled(t *testing.T, files map[string]string, change func(*ciTools)) m
 	}
 	in := wiredProject{l: project.Loaded{}, repo: repo, ask: ProjectAsk{
 		Readers:     Readers{Words: ShippedWords()},
-		Tiers:       TierTable{table: audit.Tiers{Wired: map[string][]string{string(model.WiringCI): {".github/workflows/*.yml"}}}},
+		Tiers:       TierTable{table: audit.Tiers{Wired: map[string][]string{string(model.WiringCI): {".github/workflows/*.yml", otherCI}}}},
 		OpenHistory: func() (port.History, error) { return filesListed{files: repo}, nil },
 	}}
 	return c.check(t.Context(), in, strings.Clone, model.ProjectCheck{})
@@ -175,8 +177,105 @@ func TestThePlaceIsHeldForARuleThatIsNoMust(t *testing.T) {
 	if got := checkTabled(t, map[string]string{tabledFlow: strings.Replace(safeCI, lineStep, "", 1)}, should); len(got.Findings) != 0 {
 		t.Errorf("no line: %+v", got)
 	}
+}
+
+// TestALineLeftBehindIsHeldToItsPlace: a tool with no rule in play starts the
+// same file, so its line is held to its place too, and is missed nowhere.
+// Risk: a line left in CI after its rules went runs the release's code unheld.
+func TestALineLeftBehindIsHeldToItsPlace(t *testing.T) {
+	t.Parallel()
 	unplayed := func(c *ciTools) { c.inPlay = nil }
-	if got := checkTabled(t, map[string]string{tabledFlow: safeTop + unsafeJob}, unplayed); len(got.Findings) != 0 {
-		t.Errorf("a tool with no rule in play: %+v", got)
+	got := checkTabled(t, map[string]string{tabledFlow: safeTop + unsafeJob}, unplayed)
+	if !failsWith(got, unsafeSaid, tabledLine) || got.Findings[0].Rule != "" || got.MustNotInCI != 0 {
+		t.Errorf("an unsafe place: %+v, want one finding that names no rule", got)
+	}
+	for name, flow := range map[string]string{"a safe place": safeCI, "no line": strings.Replace(safeCI, lineStep, "", 1)} {
+		if got := checkTabled(t, map[string]string{tabledFlow: flow}, unplayed); len(got.Findings) != 0 || len(got.NotChecked) != 0 {
+			t.Errorf("%s: %+v, want nothing said", name, got)
+		}
+	}
+}
+
+// TestAnotherCIFileThatNamesTheFileIsSaid: gragas reads no place in a CI file
+// that is no workflow, so one that names the line's file is a row, beside a safe
+// step, a missing one and a waived one. Risk: the file runs there and the check
+// says nothing.
+func TestAnotherCIFileThatNamesTheFileIsSaid(t *testing.T) {
+	t.Parallel()
+	names, not := "job:\n  script:\n    - "+tabledLine+"\n", "job:\n  script:\n    - make\n"
+	missing := strings.Replace(safeCI, lineStep, "", 1)
+	for name, c := range map[string]struct {
+		files  map[string]string
+		change func(*ciTools)
+		fails  int
+	}{
+		"beside a safe step":    {map[string]string{tabledFlow: safeCI, otherCI: names}, nil, 0},
+		"beside an unsafe one":  {map[string]string{tabledFlow: safeTop + unsafeJob, otherCI: names}, nil, 1},
+		"beside a missing one":  {map[string]string{tabledFlow: missing, otherCI: names}, nil, 1},
+		"a missing one, waived": {map[string]string{tabledFlow: missing, otherCI: names}, waivedAt("."), 0},
+		"alone":                 {map[string]string{otherCI: names}, nil, 1},
+	} {
+		if got := checkTabled(t, c.files, c.change); len(got.Findings) != c.fails || !saysOnce(got, otherCI+" names the file it starts") {
+			t.Errorf("%s: %+v, want %d findings and one row that names %s", name, got, c.fails, otherCI)
+		}
+	}
+	if got := checkTabled(t, map[string]string{tabledFlow: safeCI, otherCI: not}, nil); len(got.NotChecked) != 0 || len(got.Findings) != 0 {
+		t.Errorf("one that does not name it: %+v, want no row", got)
+	}
+}
+
+// TestALineThatCannotBeFilledIsSaidWhereThereIsCI: with no must rule open, the
+// row that the line's place was not checked stands only where a CI file is.
+// Risk: a row for a project with no CI, which nothing there can clear.
+func TestALineThatCannotBeFilledIsSaidWhereThereIsCI(t *testing.T) {
+	t.Parallel()
+	should := func(c *ciTools) { c.words.Table, c.book.Rules[0].Strength = "", model.Should }
+	must := func(c *ciTools) { c.words.Table = "" }
+	unplayed := func(c *ciTools) { c.words.Table, c.inPlay = "", nil }
+	for name, c := range map[string]struct {
+		files  map[string]string
+		change func(*ciTools)
+		rows   int
+	}{
+		"no CI file":              {map[string]string{"README.md": "x\n"}, should, 0},
+		"a workflow":              {map[string]string{tabledFlow: safeCI}, should, 1},
+		"another CI file":         {map[string]string{otherCI: "job: x\n"}, should, 1},
+		"one that is not read":    {map[string]string{otherCI + "/x": "a folder in its place"}, should, 1},
+		"no rule in play":         {map[string]string{tabledFlow: safeCI}, unplayed, 0},
+		"no CI file, a must rule": {map[string]string{"README.md": "x\n"}, must, 1},
+	} {
+		if got := checkTabled(t, c.files, c.change); len(got.NotChecked) != c.rows || len(got.Findings) != 0 {
+			t.Errorf("%s: %+v, want %d rows and no finding", name, got, c.rows)
+		}
+	}
+}
+
+// TestAnUnsafePlaceHoldsNoMustRule: where the line stands in unsafe places
+// alone, the open must rules of its tool are counted as not known to run in CI,
+// each once. The finding names no rule. Risk: the count reads 0 where CI holds none.
+func TestAnUnsafePlaceHoldsNoMustRule(t *testing.T) {
+	t.Parallel()
+	unsafe := safeTop + unsafeJob
+	twoTools := func(c *ciTools) {
+		c.manifests["lint2"] = tabled()
+		c.inPlay = append(c.inPlay, audit.Binding{Rule: "a.b.1", Tool: "lint2"})
+	}
+	for name, c := range map[string]struct {
+		flow   string
+		change func(*ciTools)
+		want   int
+	}{
+		"one unsafe place":          {unsafe, nil, 1},
+		"two unsafe places":         {unsafe + strings.Replace(unsafeJob, "  b:", "  c:", 1), nil, 1},
+		"two tools of one rule":     {unsafe, twoTools, 1},
+		"a safe place beside it":    {safeCI + unsafeJob, nil, 0},
+		"a waived rule":             {unsafe, waivedAt("."), 0},
+		"a rule that is no must":    {unsafe, func(c *ciTools) { c.book.Rules[0].Strength = model.Should }, 0},
+		"a safe place alone":        {safeCI, nil, 0},
+		"a missing step, a finding": {strings.Replace(safeCI, lineStep, "", 1), nil, 0},
+	} {
+		if got := checkTabled(t, map[string]string{tabledFlow: c.flow}, c.change); got.MustNotInCI != c.want {
+			t.Errorf("%s: %d must rules not known to run in CI, want %d: %+v", name, got.MustNotInCI, c.want, got.Findings)
+		}
 	}
 }
