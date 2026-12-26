@@ -212,7 +212,7 @@ func TestInitTakesNoPinAsUnlockedOverALockItCannotRead(t *testing.T) {
 
 // TestAPinWithNoLockIsARulebooksSourceByItsTagsMessage: a release holds the
 // source's own files, so a tag that states no fingerprint is what makes the
-// tree at the pin's hash the source, which init replaces. A tag as gragas
+// pin's tree the source, which init replaces. A tag as gragas
 // release writes it keeps the pin, and so does the hash typed by a person.
 // Risk: a source tag kept as a release, or a release's pin replaced.
 func TestAPinWithNoLockIsARulebooksSourceByItsTagsMessage(t *testing.T) {

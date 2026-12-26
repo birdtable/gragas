@@ -19,7 +19,7 @@ var errNoStore = errors.New("no store")
 // name, before the tables are loaded. A rulebook folder of the repository has
 // no walk and is read as it is.
 //
-// Risk: check judges a project by a file the pin's hash does not cover.
+// Risk: check judges a project by a file the fingerprint does not cover.
 // Planted: pinnedBook without heldTree loads all three.
 func TestCheckReadsAPinnedTableReleaseAsItWasWalked(t *testing.T) {
 	t.Parallel()

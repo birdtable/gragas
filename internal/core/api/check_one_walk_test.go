@@ -91,7 +91,7 @@ func pinnedProject(t *testing.T, locked string) (projWorld, model.Root, coreapi.
 }
 
 // TestCheckWalksAPinnedReleaseOnce: check walks the release its pin names
-// once, for the pin's hash, the lock's digests and the release's own check
+// once, for the fingerprint, the lock's digests and the release's own check
 // alike, and reads each of its files once. With the pin bumped
 // past the lock the release the lock names is another folder: it is walked
 // once too, and judged. The pin's is read as well, for the publishers of its

@@ -19,8 +19,9 @@ type LockRecord struct {
 	// as it was when the release was fetched, or empty for a release read
 	// from a folder, which has no tag.
 	Commit string `json:"commit"`
-	// Fingerprint is the release's fingerprint, the sum of its tree that the
-	// an upgrade's --content-hash is held to.
+	// Fingerprint is the release's fingerprint, the sum of its tree, which
+	// every read of it is held to, and an upgrade's --content-hash to that
+	// release.
 	Fingerprint string `json:"fingerprint"`
 	// Package is the place of the installed package that holds the release, a
 	// slash path below the project's root, or empty when none is named. It says

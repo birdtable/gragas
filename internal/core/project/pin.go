@@ -54,6 +54,8 @@ type CopyRefused struct {
 	PinError
 }
 
+// Unwrap is the refusal as a pin refused, which is what a command that reads
+// the release says it as.
 func (e *CopyRefused) Unwrap() error { return &e.PinError }
 
 // PinNotReady is a pin written in a format newer than this gragas reads. It

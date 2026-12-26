@@ -41,7 +41,7 @@ func (s swappedFile) ReadWithin(root model.Root, at string, limit int64, names p
 // TestEveryReaderOfAPinnedReleaseHoldsWhatItReads: a command that reads a file
 // of the pinned release beside its load refuses one the walk does not hold.
 //
-// Risk: a command answers from a file the pin's hash does not cover. Planted:
+// Risk: a command answers from a file the fingerprint does not cover. Planted:
 // any one reader given the unheld tree answers without the refusal.
 func TestEveryReaderOfAPinnedReleaseHoldsWhatItReads(t *testing.T) {
 	t.Parallel()

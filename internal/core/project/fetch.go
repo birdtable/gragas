@@ -23,8 +23,10 @@ func (e *HashRefused) Word() model.Word { return model.Refused }
 // removed.
 func (e *HashRefused) Observed() string { return e.String() }
 
-// Hint is the line to type once the source gives the tree the lock accepted.
-func (e *HashRefused) Hint() string { return FetchLine }
+// Hint is whom to ask: fetching again cannot mend a tag that was moved.
+func (e *HashRefused) Hint() string {
+	return "ask the rulebook's publisher whether the release was changed"
+}
 
 // TagRefused is a release that is not what its tag states: the tag's message
 // states another fingerprint than the release's files have, named with it, or
@@ -250,7 +252,7 @@ func (f fetching) bring(ctx context.Context, version, want string, stated Stated
 	}
 	if want != "" && sum != want {
 		refused := &HashRefused{finding(f.r.file, f.r.at,
-			"release %s of %s from %s has content hash %s, and it is held to %s: the tag names another tree than the one accepted, and the copy is removed: ask the rulebook's publisher whether the release was changed",
+			"release %s of %s from %s has content hash %s, and it is held to %s: the tag names another tree than the one accepted, and the copy is removed",
 			version, f.pin.Rulebook, f.pin.Source, sum, want)}
 		return out, errors.Join(refused, f.discard(ctx, version, book))
 	}

@@ -42,7 +42,7 @@ func upgradable(l project.Loaded, lock *model.LockRecord, file, given string, sa
 			return saidBy("/", l.PinPath, say) + " names the rulebook's folder " + saidBy("/", l.Pin.Source, say) + ", read as it stands: there is no release to upgrade"
 		}}
 	case lock == nil:
-		return &upgradeStop{word: model.NotReady, wayOn: advise("put " + file + " back as it was committed; " + project.InitLine + " is for a project that was never locked"), cause: errNoLock,
+		return &upgradeStop{word: model.NotReady, wayOn: advise(project.InitLine + " is only for a project that was never locked"), cause: errNoLock,
 			msg: fmt.Sprintf("no %s beside %s: the project holds no release to upgrade from: put %s back as it was committed, and run %s only for a project that was never locked", file, l.PinPath, file, project.InitLine)}
 	case lock.Release != "" && lock.Release != l.Pin.Rulebook:
 		return refusedUpgrade(toType(statusLine), "%s holds the rulebook %s, and %s names %s: moving to another rulebook is a switch, not an upgrade", file, lock.Release, l.PinPath, l.Pin.Rulebook)

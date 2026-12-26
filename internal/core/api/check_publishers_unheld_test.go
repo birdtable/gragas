@@ -31,7 +31,7 @@ func TestCheckEndsOnAPinMovedToAReleaseThatIsNotRead(t *testing.T) {
 }
 
 // TestCheckFindsAReleaseThePinNamesThatItCannotRead: the cache holds the
-// release the pin was moved to by hand, at the pin's hash, and its checks
+// release the pin was moved to by hand, and its checks
 // disagree with their table, so check says they were not held to the
 // publishers, and that ends the run.
 // Risk: a release with a spoilt table is green on the lock's checks.

@@ -20,7 +20,7 @@ type heldTo struct {
 	next []bookCheck
 	// unfetched leaves release 1.0.0 out of the releases cache.
 	unfetched bool
-	// spoil changes the files of release 1.0.0 before the pin's hash is taken.
+	// spoil changes the files of release 1.0.0 before its fingerprint is taken.
 	spoil func(map[string]string)
 	// names is the private names list, "" for none.
 	names string

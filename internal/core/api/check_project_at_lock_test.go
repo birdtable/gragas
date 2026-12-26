@@ -18,7 +18,7 @@ import (
 // binds key, a bundle of its own that binds it the same, which is what
 // check reads, and the digest list that holds them. A
 // release fetched is placed in the releases cache. It answers the sum of the
-// cached copy ("" for one not fetched), a pin's content_hash, and the digest
+// cached copy ("" for one not fetched), the fingerprint a lock holds, and the digest
 // of its bundle, which the lock's file digests are held to.
 func seedRelease(t *testing.T, w projWorld, version, key string, fetch bool) (sum, bundle string) {
 	t.Helper()
