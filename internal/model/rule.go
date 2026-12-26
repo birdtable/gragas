@@ -251,7 +251,7 @@ type RuleTag struct {
 type RuleScope struct {
 	// Parts are part slugs.
 	Parts []string `json:"parts,omitempty"`
-	// Paths are slash-separated globs from the project root, matched
+	// Paths are slash-separated globs from the repository's root, matched
 	// case-sensitively against a tracked path.
 	Paths []string `json:"paths,omitempty"`
 	// Kinds are kind slugs of the structure.
@@ -263,7 +263,7 @@ type RuleScope struct {
 
 // Exemption is a scope exception by path or kind.
 type Exemption struct {
-	// Paths are slash-separated globs from the project root, matched
+	// Paths are slash-separated globs from the repository's root, matched
 	// case-sensitively against a tracked path. Decides.
 	Paths []string `json:"paths,omitempty"`
 	// Kinds are kind slugs of the structure. Decides.
