@@ -53,6 +53,11 @@ func noGoRuleForBaseAlone(t *testing.T, env map[string]string, s builtSource, r 
 	if got := read(t, dir, placedPreset); strings.Contains(got, "SA4006") {
 		t.Errorf("init with base alone placed a Go rule:\n%s", got)
 	}
+	// preset says the line over a file it leaves as it is, and writes nothing
+	for _, args := range [][]string{{"preset"}, {"preset", "--apply"}} {
+		ends(t, strings.Join(args, " ")+" over the file as placed", run(t, dir, env, args...), 0, "nothing to do",
+			"holds none of the release's rules for it, since the project's parts (base) have none")
+	}
 	// preset says the line as init does, over a file that is gone
 	if err := os.Remove(filepath.Join(dir, filepath.FromSlash(placedPreset))); err != nil {
 		t.Fatal(err)
@@ -75,6 +80,9 @@ func TestUpgradeSaysAPlacedFileHoldsNoRuleOfItsTool(t *testing.T) {
 	ends(t, "init with base alone", run(t, dir, env, append(source.initArgs(first), "--apply")...), 0, "done")
 	source.moveOn(t, "2.0.0")
 	source.release(t, first.folder)
+	// over a file the next release leaves as it is, too
+	ends(t, "upgrade over the file as placed", run(t, dir, env, "upgrade"), 6,
+		"holds none of the release's rules for it, since the project's parts (base) have none")
 	if err := os.Remove(filepath.Join(dir, filepath.FromSlash(placedPreset))); err != nil {
 		t.Fatal(err)
 	}
