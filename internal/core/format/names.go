@@ -44,6 +44,9 @@ var errEmptyName = errors.New("the pattern matches the empty text")
 // Error says the line and no more, never the compiler's message, which quotes
 // the pattern and so a piece of the private list.
 func (e *BadNames) Error() string {
+	if errors.Is(e.Err, errHashTail) {
+		return fmt.Sprintf("line %d of the names file begins with 64 hexadecimal digits and holds more: a hashed name is those digits alone, and a letter count after them is not read, so write the line again without the count", e.Line)
+	}
 	if errors.Is(e.Err, errFlag) {
 		return fmt.Sprintf("line %d of the names file sets a flag: take the flag out, since case is ignored in every line anyway", e.Line)
 	}
@@ -67,8 +70,9 @@ func (e *BadNames) Error() string {
 func (e *BadNames) Unwrap() error { return e.Err }
 
 // ParseNames reads a names file: a line of 64 hexadecimal digits is the hash
-// of a name (names_hash.go); any other line is a regular expression (RE2
-// syntax), matched without regard to case. A blank line and a line that starts
+// of a name (names_hash.go), and one that only begins with 64 is refused; any
+// other line is a regular expression (RE2 syntax), matched without regard to
+// case. A blank line and a line that starts
 // with # are skipped.
 func ParseNames(data []byte) (*Names, error) {
 	n := &Names{}
@@ -89,6 +93,9 @@ func ParseNames(data []byte) (*Names, error) {
 		if isHashLine(text) {
 			n.addHash(text)
 			continue
+		}
+		if hashStart.MatchString(text) {
+			return nil, &BadNames{Line: line, Err: errHashTail}
 		}
 		p, err := compileName(text)
 		if err != nil {

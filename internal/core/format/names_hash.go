@@ -2,6 +2,7 @@ package format
 
 import (
 	"encoding/hex"
+	"errors"
 	"regexp"
 	"slices"
 	"strconv"
@@ -15,10 +16,15 @@ import (
 // hexadecimal digits is the SHA-256 of one name: its words folded to lower
 // case and joined by one space, or, for a name of several words, the same
 // words run together. It is the line hatch names hash writes for the
-// push scan, so one file serves that scan and this check, and it matches the
+// push scan, so one file serves that scan and this check, and it follows the
 // scan's reading of a text word for word: a word is a run of letters, marks
 // and digits, split where its case turns, and a name is a run of one to
-// MaxNameWords words. Any other line of the file stays a regular expression.
+// MaxNameWords words. The scan reads two cases that this check does not: a
+// name whose words are joined by hyphens, hashed as written, and a name that
+// stands right against a letter of another script. A line that begins with 64
+// hexadecimal digits and holds more is refused: as a regular expression it
+// would never find its name. Any other line of the file stays a regular
+// expression.
 // The list holds no name in the clear, and a finding never prints one: it
 // says MaskedName where the name was.
 
@@ -29,7 +35,14 @@ const MaxNameWords = 4
 // MaskedName stands in a finding for a name found by its hash.
 const MaskedName = "<name>"
 
-var hashLine = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
+var (
+	hashLine  = regexp.MustCompile(`^[0-9a-fA-F]{64}$`)
+	hashStart = regexp.MustCompile(`^[0-9a-fA-F]{64}`)
+)
+
+// errHashTail is a line that begins as a hashed name and holds more, such as
+// the letter count the scan's hasher writes on request.
+var errHashTail = errors.New("the line holds more than a hash")
 
 // isHashLine is whether a trimmed line of a names file is a hashed name.
 func isHashLine(s string) bool { return hashLine.MatchString(s) }
