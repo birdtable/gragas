@@ -51,3 +51,35 @@ func TestAFileWithNoRuleOfItsToolIsSaid(t *testing.T) {
 		}
 	}
 }
+
+// A rule bound to the tool that waits for a kind the project hasn't named is
+// left out of its file, and is said with the way to name one.
+func TestARuleLeftOutForWantOfAKindIsSaid(t *testing.T) {
+	t.Parallel()
+	bind := []model.Binding{{Tool: "standin", Target: model.TargetType(plugin.TargetSource), Key: "k"}}
+	waits := &model.RuleScope{Kinds: []string{"service"}}
+	in := projectBooked{book: model.Book{Rules: []model.Rule{
+		{ID: "base.a.1", Status: model.Active, Scope: waits, Bindings: bind},
+		{ID: "base.a.2", Status: model.Trial, Scope: waits, Bindings: bind},
+		{ID: "base.a.3", Status: model.Active, Bindings: bind},
+		// of a part the project doesn't follow, so no kind would bring it in
+		{ID: "go.a.1", Status: model.Active, Scope: waits, Bindings: bind},
+	}}}
+	m := plugin.Tool{Tool: "standin", Targets: []plugin.Target{plugin.TargetSource}}
+	const said = "the file placed for standin leaves out 2 rules that depend on a kind the project hasn't named: " +
+		"name the project's kinds in the tags of app/.gragas/pin.json, as kind:<name>"
+	for name, c := range map[string]struct {
+		kinds []string
+		want  []string
+	}{
+		"no kind is named": {nil, []string{said}},
+		"a kind is named":  {[]string{"library"}, nil},
+	} {
+		in.units = []unit{{dir: ".", scope: project.Scope{Parts: []string{"base"}, Kinds: c.kinds}}}
+		var to toPlace
+		ownSettings{say: asIs, folder: "app"}.noteKindless(m, in, &to)
+		if !slices.Equal(to.notes, c.want) || len(to.ruleless) != 0 {
+			t.Errorf("%s: said %q, and to check %q; want %q", name, to.notes, to.ruleless, c.want)
+		}
+	}
+}

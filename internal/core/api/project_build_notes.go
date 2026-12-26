@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -105,6 +106,30 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 			return fmt.Sprintf("%s can't do %s of %s%s: %s", say(tool), say(n.What), say(n.Rule), where, plugin.Shown(saidWords(n.Why, say)))
 		})
 	}
+}
+
+// noteKindless says that rules of m's tool are left out of its file since they
+// depend on a kind the project hasn't named, and where one is named.
+func (o ownSettings) noteKindless(m plugin.Tool, in projectBooked, to *toPlace) {
+	n := 0
+	for _, r := range boundTo(in.book, m.Tool, m.Targets) {
+		if slices.ContainsFunc(in.units, func(u unit) bool { return u.scope.Applies(r).Verdict == project.Undecided }) {
+			n++
+		}
+	}
+	if n == 0 {
+		return
+	}
+	left := "1 rule that depends"
+	if n > 1 {
+		left = strconv.Itoa(n) + " rules that depend"
+	}
+	at := path.Join(o.folder, projectPinPath)
+	said := func(say func(string) string) string {
+		return "the file placed for " + say(m.Tool) + " leaves out " + left + " on a kind the project hasn't named: " +
+			"name the project's kinds in the tags of " + project.SaidBy("/", at, say) + ", as kind:<name>"
+	}
+	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
 }
 
 // boundTo are the active and trial rules of book that bind tool below the last
