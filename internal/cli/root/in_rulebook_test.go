@@ -8,7 +8,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 const pinsNothingHere = "this folder holds a rulebook, and gragas check reads no project's pin here"
@@ -18,13 +17,12 @@ const pinsNothingHere = "this folder holds a rulebook, and gragas check reads no
 // it is.
 func pinsByHand(t *testing.T) map[string]map[string]string {
 	t.Helper()
-	_, hash := releasedInit(t, nil)
-	pin := func(sum, version string) string {
-		return `{"content_hash":"` + sum + `","format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:gone"],"version":"` + version + `"}` + "\n"
+	pin := func(version string) string {
+		return `{"format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:gone"],"version":"` + version + `"}` + "\n"
 	}
 	return map[string]map[string]string{
-		"a built release":    {pinPath: pin(hash, "1.0.0")},
-		"the rulebook's own": {pinPath: pin(porttest.TreeSum(bookSource()), "0.8.0")},
+		"a built release":    {pinPath: pin("1.0.0")},
+		"the rulebook's own": {pinPath: pin("0.8.0")},
 		"no pin":             {},
 	}
 }

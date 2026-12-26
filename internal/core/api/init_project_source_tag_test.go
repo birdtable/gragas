@@ -1,7 +1,6 @@
 package coreapi_test
 
 import (
-	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -58,7 +57,7 @@ func TestAPinOfASourceTagIsSaidBeforeItsTable(t *testing.T) {
 			tree := badRowTree(t)
 			sum := porttest.TreeSum(tree)
 			seeded := func() (*porttest.World, model.Root, coreapi.ProjectInit) {
-				w, root, f := pinnedByHand(t, tree, map[string]string{pinFile: handPin(sum), ".git": "gitdir: elsewhere\n"})
+				w, root, f := pinnedByHand(t, tree, map[string]string{pinFile: handPin(), ".git": "gitdir: elsewhere\n"})
 				if c.message != "" {
 					w.SeedTag(bookFrom, "v0.8.0", strings.Repeat("ab", 20), c.message)
 				}
@@ -72,7 +71,7 @@ func TestAPinOfASourceTagIsSaidBeforeItsTable(t *testing.T) {
 
 			w, root, f := seeded()
 			if c.typed {
-				f.ContentHash = sum
+				f.Version, f.ContentHash = "0.8.0", sum
 			}
 			out, _ := newProjectInit(t, w, root, f, true).Preview(t.Context())
 			said("init", fmt.Sprintf("%s %+v %v %s", out.Word, out.Refusal, out.Cause, allLines(out.Plan)), c.initSays)
@@ -96,29 +95,25 @@ func TestAPinOfASourceTagIsSaidBeforeItsTable(t *testing.T) {
 
 // TestABadTableIsTakenByNoRoadOverAPin: a pin whose release has a table that
 // does not agree with its folders is refused whatever its tag says: the hash
-// typed over a silent tag, a hash that is not the tree's, a refused tag
-// message and a versions folder. Risk: a release taken as built past its table.
+// typed over a silent tag, a refused tag message and a versions folder. Risk: a release taken as built past its table.
 func TestABadTableIsTakenByNoRoadOverAPin(t *testing.T) {
 	t.Parallel()
 	const silent = "the source at 0.8.0\n"
-	other := "t2:" + strings.Repeat("0", 64)
 	for name, c := range map[string]struct {
 		message   string
 		folder    bool
-		pin       string // "" for the tree's own hash
 		typed     bool
 		says, not string
 	}{
 		"the hash typed over a source tag": {message: silent, typed: true, says: "checkers.jsonl", not: "was not made"},
-		"a hash that is not the tree's":    {message: silent, pin: other, says: "content_hash", not: "was not made"},
 		"a refused tag message":            {message: "release other 9.9.9\n\nfingerprint: t2:00\n", typed: true, says: "tag", not: "checkers.jsonl"},
 		"a versions folder":                {folder: true, says: "checkers.jsonl", not: "was not made"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			tree := badRowTree(t)
-			hash := cmp.Or(c.pin, porttest.TreeSum(tree))
-			w, root, _ := pinnedByHand(t, tree, map[string]string{pinFile: handPin(hash)})
+			hash := porttest.TreeSum(tree)
+			w, root, _ := pinnedByHand(t, tree, map[string]string{pinFile: handPin()})
 			if c.folder {
 				w.SeedFolderRelease(bookFrom, "v0.8.0", tree)
 			} else {
@@ -129,7 +124,7 @@ func TestABadTableIsTakenByNoRoadOverAPin(t *testing.T) {
 				typed = hash
 			}
 			rs := coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
-			_, built, err := coreapi.UnlockedPin(t.Context(), w.Ports(), root, rs, "", typed)
+			_, built, err := coreapi.UnlockedPin(t.Context(), w.Ports(), root, rs, "", "", typed)
 			if built || err == nil || !strings.Contains(err.Error(), c.says) || strings.Contains(err.Error(), c.not) {
 				t.Errorf("got built %v and %v; want a refusal saying %q and no %q", built, err, c.says, c.not)
 			}
@@ -144,10 +139,10 @@ func TestARefusedTableLeavesOnlyTheTag(t *testing.T) {
 	t.Parallel()
 	tree := badRowTree(t)
 	sum := porttest.TreeSum(tree)
-	w, _, _ := pinnedByHand(t, tree, map[string]string{pinFile: handPin(sum)})
+	w, _, _ := pinnedByHand(t, tree, map[string]string{pinFile: handPin()})
 	w.SeedTag(bookFrom, "v0.8.0", strings.Repeat("ab", 20), "the source at 0.8.0\n")
-	pin := model.Pin{Rulebook: "fixture-parent", Version: "0.8.0", Source: bookFrom, ContentHash: sum}
-	held, bare, err := coreapi.ReadPinnedAnswer(t.Context(), w.Ports(), releasesCache, pin)
+	pin := model.Pin{Rulebook: "fixture-parent", Version: "0.8.0", Source: bookFrom}
+	held, bare, err := coreapi.ReadPinnedAnswer(t.Context(), w.Ports(), releasesCache, pin, sum)
 	if ref, ok := errors.AsType[*release.Refused](err); !ok || ref.Cause != release.CheckerBad {
 		t.Fatalf("got %v, want the table refused", err)
 	}

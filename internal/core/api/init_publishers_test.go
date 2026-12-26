@@ -123,7 +123,7 @@ func TestAYesIsKeptForOneSource(t *testing.T) {
 			t.Parallel()
 			w, root, f := initTaking(t, nil, bookCheck{name: "no-dots", publisher: "birch", text: "b"})
 			w.SeedAnnotatedRelease(c.source, "v0.8.0", "fixture-parent", sourceTree())
-			pin := strings.Replace(handPin(porttest.TreeSum(sourceTree())), bookFrom, c.source, 1)
+			pin := strings.Replace(handPin(), bookFrom, c.source, 1)
 			w.Seed(string(root), map[string]string{pinFile: pinTaking(pin, "birch")})
 			shown, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
 			if !ok {

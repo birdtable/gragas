@@ -42,7 +42,7 @@ func (c askCounter) Held(ctx context.Context, from, version string) (model.Place
 func TestInitOfAProjectJudgesTheSourceBeforeAnyRead(t *testing.T) {
 	t.Parallel()
 	const from = "https://u:hunter2@example.test/demo.git"
-	hand := map[string]string{pinPath: `{"content_hash":"t2:` + strings.Repeat("ab", 32) + `","format":1,"rulebook":"demo","source":"` + from +
+	hand := map[string]string{pinPath: `{"format":1,"rulebook":"demo","source":"` + from +
 		`","tags":["part:base"],"version":"0.8.0"}` + "\n"}
 	const refused = "source holds"
 	for name, c := range map[string]struct {

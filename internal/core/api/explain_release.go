@@ -47,6 +47,9 @@ func heldAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	// (ask.further) the installed package can fill it.
 	rs := ask.Releases
 	rs.Fetch = false
+	if l.Records.Lock.ReleaseVersion() == "" {
+		return pinnedRelease{}, fmt.Errorf("%w: no lock beside the pin holds a release", ErrNotReady)
+	}
 	pin := lockedPin(l, rs.Say)
 	if ask.further {
 		pin.own = ownRelease(l, l.Records.Lock)
@@ -62,8 +65,12 @@ func heldAtLock(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 // through say. It names the fetched copy alone: heldAtLock looks further for a
 // command that may.
 func lockedPin(l project.Loaded, say func(string) string) pinned {
-	return pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: l.Pin.ContentHash, commit: lockCommit(l, l.Records.Lock),
-		field: l.PinPath + ": content_hash", sum: l.Sum, say: say}
+	hash := "" // no lock, no fingerprint: readPinned refuses the empty one
+	if lock := l.Records.Lock; lock != nil {
+		hash = lock.Fingerprint
+	}
+	return pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source, hash: hash, commit: lockCommit(l, l.Records.Lock),
+		field: lockFingerprint, sum: l.Sum, say: say}
 }
 
 // copyNotReady is err, of reading the release l holds, as ErrNotReady.

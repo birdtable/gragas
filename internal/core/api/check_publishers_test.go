@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -51,11 +50,7 @@ func (h heldTo) project(t *testing.T, publisher string) (*porttest.World, model.
 				t.Fatal(err)
 			}
 		}
-		was, err := project.ParsePin(w.Ports().FileNames, pinFile, []byte(pin))
-		if err != nil {
-			t.Fatal(err)
-		}
-		pin = strings.NewReplacer(was.ContentHash, hash, `"version":"0.9.0"`, `"version":"1.0.0"`).Replace(pin)
+		pin = strings.Replace(pin, `"version":"0.9.0"`, `"version":"1.0.0"`, 1)
 	}
 	files[pinFile] = pin
 	ask := coreapi.ProjectAsk{Today: today, Engine: "v1.0.0", Files: coreapi.ProjectNames{Lock: lockPath},

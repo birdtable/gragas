@@ -20,19 +20,12 @@ func setPrograms(t *testing.T, env map[string]string, programs ...string) {
 	filestest.WriteFile(t, env["GRAGAS_CONFIG"], []byte("version: 1\nprograms: {"+strings.Join(programs, ", ")+"}\n"))
 }
 
-// fetchesByPin fetches source's release as a person does: the first pin says
-// the content hash to add, and the pin with it keeps the release.
-func fetchesByPin(t *testing.T, dir string, env map[string]string, source string) {
+// fetchesLocked fetches the release the project in dir is locked to, which is
+// kept at the lock's fingerprint.
+func fetchesLocked(t *testing.T, dir string, env map[string]string) {
 	t.Helper()
-	first := run(t, dir, env, "fetch", "--apply")
-	ends(t, "fetch of a first pin", first, 0, "done", "nothing was kept")
-	m := contentHashLine.FindStringSubmatch(flat(first.stdout + first.stderr))
-	if m == nil {
-		t.Fatalf("fetch of a first pin names no content_hash line\n%s%s", first.stdout, first.stderr)
-	}
-	releasePin(t, dir, source, m[1])
 	kept := run(t, dir, env, "fetch", "--apply")
-	ends(t, "fetch --apply", kept, 0, "is fetched", m[1])
+	ends(t, "fetch --apply", kept, 0, "is fetched", fingerprintOf(t, projectBook()))
 	if got, err := os.ReadFile(cachedBook(t, env)); err != nil || string(got) != projectBook()["rulebook.yaml"] {
 		t.Errorf("the copy fetched is %q, %v; want the release's rulebook.yaml", got, err)
 	}
@@ -62,7 +55,8 @@ func TestAPrivateRulebookIsFetchedOverSSHByTheSSHTheSettingsName(t *testing.T) {
 	env["SSH_AUTH_SOCK"] = agent
 	git := journeyGit(t)
 	dir := projectRepo(t, "gate")
-	releasePin(t, dir, source, "")
+	releasePin(t, dir, source)
+	lockExample(t, dir)
 
 	setPrograms(t, env, "git: "+git)
 	ends(t, "fetch with no ssh", run(t, dir, env, "fetch", "--apply"), 4, "not ready", "programs.ssh")
@@ -74,7 +68,7 @@ func TestAPrivateRulebookIsFetchedOverSSHByTheSSHTheSettingsName(t *testing.T) {
 		fake.When("*git@127.0.0.1 git-upload-pack '/book.git'", configtest.ExecInstead(configtest.Git(t), "upload-pack", bare)),
 		fake.Err("the journey's ssh was asked for something else\n"), fake.Exit(255))
 	setPrograms(t, env, "git: "+git, "ssh: "+ssh)
-	fetchesByPin(t, dir, env, source)
+	fetchesLocked(t, dir, env)
 	if got := linesOf(t, args); !slices.Contains(got, "StrictHostKeyChecking=yes") || !slices.Contains(got, "2222") {
 		t.Errorf("ssh ran with %q, want the host's key checked and the source's port", got)
 	}

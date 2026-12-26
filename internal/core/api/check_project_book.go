@@ -58,7 +58,7 @@ func noTable(l project.Loaded, err error) error {
 	return projectNotReady(&project.NotReady{
 		Why:  "release " + l.Pin.Version + " of " + l.Pin.Rulebook + ", which " + l.PinPath + " names, " + release.NoTable,
 		Err:  err,
-		Next: newerRelease(sourceOf(l.Pin, l.PinPath)),
+		Next: newerRelease(sourceOf(l.Pin, "", "")),
 	})
 }
 

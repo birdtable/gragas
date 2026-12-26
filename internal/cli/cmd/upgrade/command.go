@@ -51,7 +51,7 @@ release is refused whichever way it was chosen.
 
 Both releases are fetched from the pin's source into the releases
 cache. The one the lock holds is held to the lock, the one the pin
-names to its content_hash, and one the project holds no record of to
+names to the fingerprint its tag states, and one the project holds no record of to
 the fingerprint its tag states. A tag that states none is refused
 unless --content-hash gives the hash its maintainer gave you. The
 files of an installed build are held to the release they are of. A
@@ -76,7 +76,7 @@ With --apply it writes, in the project's .gragas folder:
                  closed and kept
   state.json     the releases the source withdraws, when the file is
                  this machine's own
-  pin.json       the release and its content_hash, when the pin names
+  pin.json       the release, when the pin names
                  another, and each publisher --publisher adds
   presets/       each file the release ships for a tool that cannot
                  extend an installed preset, with the project's own

@@ -85,7 +85,7 @@ func TestFetchOfAFirstPinReadsWhatTheTagStates(t *testing.T) {
 					t.Errorf("Observed() = %q, want it to name %q", refusal.Observed(), s)
 				}
 			}
-			if !strings.Contains(refusal.Hint(), "publisher") || !strings.Contains(refusal.Hint(), "no content_hash") || got.Sum != "" {
+			if !strings.Contains(refusal.Hint(), "publisher") || !strings.Contains(refusal.Hint(), "take it into no project") || got.Sum != "" {
 				t.Errorf("Hint() = %q, Sum = %q, want the publisher asked and no hash to write", refusal.Hint(), got.Sum)
 			}
 		})

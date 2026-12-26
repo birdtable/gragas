@@ -341,6 +341,7 @@ func releasePinFrom(t *testing.T, source string, edit func(*model.Book), more ma
 	}
 	root := w.Seed("/proj", map[string]string{})
 	l := project.Loaded{Root: root, Rulebook: got.Root, PinPath: ".gragas/pin.json",
-		Pin: model.Pin{Rulebook: "example", Source: source, Version: "0.9.0", ContentHash: hash, Format: 1}}
+		Pin:     model.Pin{Rulebook: "example", Source: source, Version: "0.9.0", Format: 1},
+		Records: project.Records{Lock: &model.LockRecord{Release: "example", Version: "0.9.0", Fingerprint: hash}}}
 	return w, l, coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}
 }

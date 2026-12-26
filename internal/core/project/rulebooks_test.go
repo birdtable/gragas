@@ -81,11 +81,35 @@ func lockNaming(t *testing.T, sum string) string {
 	return string(data)
 }
 
+// recorded is the lock the repository holds.
+func recorded(t *testing.T, tree port.Tree) *model.LockRecord {
+	t.Helper()
+	data, err := tree.Read(repoDir, project.LockPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lock, err := project.ReadLockRecord(project.LockPath, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &lock
+}
+
+// loadRecorded is Load and AtLock at the repository's own lock, through rd.
+func loadRecorded(t *testing.T, tree port.Tree, names port.FileNames, rd port.Readers) (project.Loaded, error) {
+	t.Helper()
+	l, err := project.Load(tree, names, repoDir, pinName)
+	if err != nil {
+		return l, err
+	}
+	return project.AtLock(t.Context(), tree, rd, l, recorded(t, tree), held)
+}
+
 // packageWorld is a repository with pin and lock whose release is there to
 // fetch and not fetched.
 func packageWorld(t *testing.T, pin, lock string) *porttest.World {
 	t.Helper()
-	w := fetchWorld(t, pin)
+	w := fetchWorld(t)
 	w.Seed(repoDir, git(map[string]string{pinName: pin, project.LockPath: lock}))
 	return w
 }
@@ -95,20 +119,24 @@ func fetchFrom(t *testing.T, w *porttest.World, rd port.Readers) (model.Fetch, e
 	t.Helper()
 	f := from(w.Ports(), "")
 	f.Readers = rd
-	return project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, f, repoDir, pinName)
+	return project.Fetch(t.Context(), w.Ports().Tree, w.Ports().FileNames, f, repoDir, pinName, recorded(t, w.Ports().Tree))
 }
 
-// TestTheRulebooksOfAProjectAreWhatItRecorded: a pin of a release is one entry
-// with the pin's own fingerprint, whose place is the lock's word for the same
-// rulebook alone; a pin of a folder has none.
+// TestTheRulebooksOfAProjectAreWhatItRecorded: a pin of a release is one entry,
+// whose fingerprint and place are the word of a lock of the same rulebook
+// alone, the fingerprint only where it holds the pin's version; a pin of a
+// folder has none.
 //
-// Risk: a lock of another rulebook says where this one's rules are read.
+// Risk: a lock of another rulebook says where this one's rules are read, or a
+// release is held to the fingerprint of another version.
 func TestTheRulebooksOfAProjectAreWhatItRecorded(t *testing.T) {
 	t.Parallel()
-	pin := model.Pin{Rulebook: "rulebook", Source: releaseFrom, Version: "1.0.0", ContentHash: "t2:1"}
-	bare := model.ProjectRelease{Root: repoDir, Rulebook: "rulebook", Source: releaseFrom, Version: "1.0.0", Fingerprint: "t2:1"}
+	pin := model.Pin{Rulebook: "rulebook", Source: releaseFrom, Version: "1.0.0"}
+	bare := model.ProjectRelease{Root: repoDir, Rulebook: "rulebook", Source: releaseFrom, Version: "1.0.0"}
 	placed := bare
 	placed.Package = packageAt
+	heldAt := placed
+	heldAt.Fingerprint = "t2:2"
 	for name, c := range map[string]struct {
 		pin  model.Pin
 		lock *model.LockRecord
@@ -116,8 +144,9 @@ func TestTheRulebooksOfAProjectAreWhatItRecorded(t *testing.T) {
 	}{
 		"a folder's pin":             {pin: model.Pin{Rulebook: "rulebook", Source: "book"}, lock: &model.LockRecord{Release: "rulebook", Package: packageAt}},
 		"no lock":                    {pin: pin, want: []model.ProjectRelease{bare}},
-		"a lock with the place":      {pin: pin, lock: &model.LockRecord{Release: "rulebook", Fingerprint: "t2:2", Package: packageAt}, want: []model.ProjectRelease{placed}},
-		"a lock of another rulebook": {pin: pin, lock: &model.LockRecord{Release: "other", Package: packageAt}, want: []model.ProjectRelease{bare}},
+		"a lock of the version":      {pin: pin, lock: &model.LockRecord{Release: "rulebook", Version: "1.0.0", Fingerprint: "t2:2", Package: packageAt}, want: []model.ProjectRelease{heldAt}},
+		"a lock of another version":  {pin: pin, lock: &model.LockRecord{Release: "rulebook", Version: "0.9.0", Fingerprint: "t2:2", Package: packageAt}, want: []model.ProjectRelease{placed}},
+		"a lock of another rulebook": {pin: pin, lock: &model.LockRecord{Release: "other", Version: "1.0.0", Fingerprint: "t2:2", Package: packageAt}, want: []model.ProjectRelease{bare}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -130,7 +159,7 @@ func TestTheRulebooksOfAProjectAreWhatItRecorded(t *testing.T) {
 
 // TestALoadReadsThePackageAndAFetchDoesNot: with the place in the lock and
 // nothing fetched, a load by readers that look further reads the copy the
-// package filled, held to the pin's fingerprint, and fetches nothing. A dry run
+// package filled, held to the lock's fingerprint, and fetches nothing. A dry run
 // by the same readers then says that the release is missing, and a fetch asks
 // the source for it, once; neither looks at the package or its copy.
 //
@@ -139,10 +168,10 @@ func TestTheRulebooksOfAProjectAreWhatItRecorded(t *testing.T) {
 func TestALoadReadsThePackageAndAFetchDoesNot(t *testing.T) {
 	t.Parallel()
 	sum := releaseSum(t)
-	w := packageWorld(t, pinOfRelease(sum), lockNaming(t, sum))
+	w := packageWorld(t, lockedPin, lockNaming(t, sum))
 	rd, asks := packageReaders(w, releaseFiles())
 	tree, names := w.Ports().Tree, w.Ports().FileNames
-	loaded, err := project.Load(t.Context(), tree, names, rd, repoDir, pinName)
+	loaded, err := loadRecorded(t, tree, names, rd)
 	if err != nil || !loaded.Unasked || !strings.HasSuffix(string(loaded.Rulebook), strings.TrimPrefix(sum, "t2:")) {
 		t.Fatalf("Load reads %s, unasked %t, %v; want the filled copy, named by its hash", loaded.Rulebook, loaded.Unasked, err)
 	}
@@ -151,7 +180,7 @@ func TestALoadReadsThePackageAndAFetchDoesNot(t *testing.T) {
 		t.Errorf("Load looked for %+v and fetched %d times; want %+v and none", asks.entries, asks.released, want)
 	}
 	asks.entries = nil
-	if got, err := project.FetchPlan(t.Context(), tree, names, rd, repoDir, pinName); err != nil || got.State != model.FetchMissing || asks.released != 0 {
+	if got, err := project.FetchPlan(t.Context(), tree, names, rd, repoDir, pinName, recorded(t, tree)); err != nil || got.State != model.FetchMissing || asks.released != 0 {
 		t.Errorf("FetchPlan = %+v, %v after %d fetches; want the release missing and none", got, err, asks.released)
 	}
 	if got, err := fetchFrom(t, w, rd); err != nil || got.State != model.FetchPlaced || got.Sum != sum || asks.released != 1 {
@@ -160,7 +189,7 @@ func TestALoadReadsThePackageAndAFetchDoesNot(t *testing.T) {
 	if len(asks.entries) != 0 {
 		t.Errorf("a fetch looked for the package of %+v", asks.entries)
 	}
-	if got, err := project.Load(t.Context(), tree, names, rd, repoDir, pinName); err != nil || got.Unasked || got.Rulebook == loaded.Rulebook {
+	if got, err := loadRecorded(t, tree, names, rd); err != nil || got.Unasked || got.Rulebook == loaded.Rulebook {
 		t.Errorf("Load after Fetch reads %s, unasked %t, %v; want the fetched copy", got.Rulebook, got.Unasked, err)
 	}
 }
@@ -175,14 +204,14 @@ func TestALoadReadsThePackageAndAFetchDoesNot(t *testing.T) {
 func TestFetchMendsAChangedCopyFromTheSource(t *testing.T) {
 	t.Parallel()
 	sum := releaseSum(t)
-	w := packageWorld(t, pinOfRelease(sum), lockNaming(t, sum))
+	w := packageWorld(t, lockedPin, lockNaming(t, sum))
 	book, err := releasedRoot(t.Context(), w.Ports().Medium, releaseFrom, "v1.0.0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	w.Seed(string(book), map[string]string{"parts.yaml": "layers: [x]\n"})
 	rd, asks := packageReaders(w, releaseFiles())
-	if got, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, rd, repoDir, pinName); err == nil || errors.Is(err, port.ErrNotFetched) {
+	if got, err := loadRecorded(t, w.Ports().Tree, w.Ports().FileNames, rd); err == nil || errors.Is(err, port.ErrNotFetched) {
 		t.Errorf("Load = %+v, %v; want the changed copy refused", got, err)
 	}
 	got, err := fetchFrom(t, w, rd)
@@ -195,55 +224,8 @@ func TestFetchMendsAChangedCopyFromTheSource(t *testing.T) {
 	if _, err := w.Ports().Medium.Filled(t.Context(), sum); !errors.Is(err, port.ErrNotFetched) {
 		t.Errorf("Filled = %v; want nothing filled by a fetch", err)
 	}
-	if _, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, rd, repoDir, pinName); err != nil {
+	if _, err := loadRecorded(t, w.Ports().Tree, w.Ports().FileNames, rd); err != nil {
 		t.Errorf("Load after Fetch = %v", err)
-	}
-}
-
-// TestAFirstPinIsFetchedPastThePackage: a pin with no fingerprint has nothing
-// to hold a package to, so its release is fetched, whatever the lock names.
-//
-// Risk: a first pin is set to what is installed.
-func TestAFirstPinIsFetchedPastThePackage(t *testing.T) {
-	t.Parallel()
-	sum := releaseSum(t)
-	pin := strings.Replace(pinOfRelease(sum), `"content_hash":"`+sum+`",`, "", 1)
-	w := packageWorld(t, pin, lockNaming(t, sum))
-	rd, asks := packageReaders(w, releaseFiles())
-	if _, err := fetchFrom(t, w, rd); err != nil {
-		t.Fatal(err)
-	}
-	if asks.released != 1 {
-		t.Errorf("the release was fetched %d times; want once", asks.released)
-	}
-	if _, err := w.Ports().Medium.Filled(t.Context(), sum); !errors.Is(err, port.ErrNotFetched) {
-		t.Errorf("Filled = %v; want nothing filled for a first pin", err)
-	}
-}
-
-// TestARefusedLockNamesNoPlace: a lock gragas does not read names no package.
-// A load with no copy says both that the release is not fetched and what is
-// wrong with the lock, and a fetch brings the release from its source.
-//
-// Risk: a place is taken from a lock that was refused, or a broken lock stops
-// the command that mends the cache.
-func TestARefusedLockNamesNoPlace(t *testing.T) {
-	t.Parallel()
-	sum := releaseSum(t)
-	w := packageWorld(t, pinOfRelease(sum), strings.Replace(lockNaming(t, sum), `"format":3`, `"format":99`, 1))
-	rd, asks := packageReaders(w, releaseFiles())
-	_, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, rd, repoDir, pinName)
-	if fe, ok := errors.AsType[*project.FileError](err); !errors.Is(err, port.ErrNotFetched) || !ok || fe.Path != project.LockPath {
-		t.Errorf("Load = %v; want the release not fetched and the lock refused", err)
-	}
-	got, err := fetchFrom(t, w, rd)
-	if err != nil || got.State != model.FetchPlaced || asks.released != 1 {
-		t.Errorf("Fetch = %+v, %v after %d fetches; want the release fetched once", got, err, asks.released)
-	}
-	for _, at := range asks.entries {
-		if at.Package != "" {
-			t.Errorf("a refused lock names the place %q", at.Package)
-		}
 	}
 }
 

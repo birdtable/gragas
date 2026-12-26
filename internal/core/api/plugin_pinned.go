@@ -184,7 +184,7 @@ func (b *PinnedBundles) at(ctx context.Context, root string) (pluginsAt, error) 
 	if book {
 		return pluginsAt{own: root}, nil
 	}
-	if l, err = loadProject(ctx, p, b.from.NamesFile, string(here), b.from.PinFile); err != nil {
+	if l, err = loadProject(p, b.from.NamesFile, string(here), b.from.PinFile); err != nil {
 		return pluginsAt{}, projectNotReady(err)
 	}
 	if l.Rulebook == here { // a tree names a folder's root one way

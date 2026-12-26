@@ -106,7 +106,7 @@ func applyLine(t *testing.T, j *journalProcess) []string {
 func TestInitOfAProjectHoldsTheLineToApplyToTheReleasePlanned(t *testing.T) {
 	t.Parallel()
 	given := []string{"--rulebook", "demo", "--from", lineFrom, "--parts", "base"}
-	_, hash := releasedInit(t, nil)
+	_, hash := releasedInit(t, kindsTree(t))
 	for name, c := range map[string]struct{ args, answers []string }{
 		"no version and no hash": {args: given},
 		"a version, no hash":     {args: append(slices.Clone(given), "--version", "1.0.0")},
@@ -149,7 +149,7 @@ func TestInitOfAProjectHoldsTheLineToApplyToTheReleasePlanned(t *testing.T) {
 func TestInitOfAProjectSaysWhatWasAnsweredInTheLineToApply(t *testing.T) {
 	t.Parallel()
 	source := map[string]string{"rulebook.yaml": "format: 3\nname: demo\n"}
-	hand := `{"content_hash":"` + porttest.TreeSum(source) + `","format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"0.8.0"}` + "\n"
+	hand := `{"format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"0.8.0"}` + "\n"
 	_, hash := releasedInit(t, kindsTree(t))
 	for name, c := range map[string]struct {
 		args, answers []string

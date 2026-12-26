@@ -104,7 +104,7 @@ func TestAReleaseSaysWhatItsSourceSays(t *testing.T) {
 	// the folder beside it has followed init's wiring (projectRepoOf)
 	put(t, released, followedWiring())
 	folder := projectRepoOf(t, bookFiles(t, source.book),
-		pinLine("", `"format":1,"rulebook":"`+built.name+`","source":"book","tags":["part:base"]`), "lint")
+		pinLine(`"format":1,"rulebook":"`+built.name+`","source":"book","tags":["part:base"]`), "lint")
 
 	for _, c := range []struct {
 		args    []string

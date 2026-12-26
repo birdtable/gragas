@@ -13,21 +13,21 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// builtPin is a pin of the release 0.9.0 at hash as a person writes it: with a
-// key, and its tags in an order init does not write.
-func builtPin(hash string) string {
-	return `{"content_hash":"` + hash + `","format":1,"key":"` + signingKey + `","rulebook":"fixture-parent","source":"` + bookFrom +
+// builtPin is a pin of the release 0.9.0 as a person writes it: its tags in an
+// order init does not write.
+func builtPin() string {
+	return `{"format":1,"rulebook":"fixture-parent","source":"` + bookFrom +
 		`","tags":["kind:library","part:base","part:std"],"version":"0.9.0"}` + "\n"
 }
 
 // unlocked is a project with files and no lock, over a source that holds the
 // release 0.9.0 with a file it places, and the form that says what builtPin
 // says.
-func unlocked(t *testing.T, files func(hash string) map[string]string) (*porttest.World, model.Root, coreapi.ProjectInit) {
+func unlocked(t *testing.T, files func() map[string]string) (*porttest.World, model.Root, coreapi.ProjectInit) {
 	t.Helper()
 	w, _, f := placingWorld(t, placingRelease(t))
 	f.Parts, f.Kinds = []string{"base", "std"}, []string{"library"}
-	return w, w.Seed("proj", files(f.ContentHash)), f
+	return w, w.Seed("proj", files()), f
 }
 
 // TestProjectInitMakesTheLockAPinOfABuiltReleaseLacks: over a pin of a built
@@ -48,8 +48,8 @@ func TestProjectInitMakesTheLockAPinOfABuiltReleaseLacks(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, root, f := unlocked(t, func(hash string) map[string]string {
-				files := map[string]string{".gragas/pin.json": builtPin(hash)}
+			w, root, f := unlocked(t, func() map[string]string {
+				files := map[string]string{".gragas/pin.json": builtPin()}
 				maps.Copy(files, c.more)
 				return files
 			})
@@ -93,7 +93,7 @@ func TestProjectInitMakesTheLockAPinOfABuiltReleaseLacks(t *testing.T) {
 // history, which holds one yes more.
 func TestProjectInitMakesTheLockThatWasDeleted(t *testing.T) {
 	t.Parallel()
-	w, root, f := unlocked(t, func(string) map[string]string { return map[string]string{} })
+	w, root, f := unlocked(t, func() map[string]string { return map[string]string{} })
 	setUp := func(w *porttest.World, root model.Root) map[string]string {
 		t.Helper()
 		if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done || out.Nothing {
@@ -102,7 +102,7 @@ func TestProjectInitMakesTheLockThatWasDeleted(t *testing.T) {
 		return heldFiles(t, w, root)
 	}
 	first := setUp(w, root)
-	w, root, _ = unlocked(t, func(string) map[string]string {
+	w, root, _ = unlocked(t, func() map[string]string {
 		left := maps.Clone(first)
 		delete(left, ".gragas/lock.json")
 		return left
@@ -134,7 +134,6 @@ func TestProjectInitRefusesAnAnswerABuiltPinDoesNotGive(t *testing.T) {
 		"another rulebook":          {func(f *coreapi.ProjectInit) { f.Rulebook = "elsewhere" }, "--rulebook"},
 		"another source":            {func(f *coreapi.ProjectInit) { f.Source = "https://example.test/elsewhere.git" }, "--from"},
 		"another version":           {func(f *coreapi.ProjectInit) { f.Version = "0.8.0" }, "--version"},
-		"another content hash":      {func(f *coreapi.ProjectInit) { f.ContentHash = "t2:" + strings.Repeat("0", 64) }, "--content-hash"},
 		"a part fewer":              {func(f *coreapi.ProjectInit) { f.Parts = []string{"base"} }, "--parts"},
 		"a kind more":               {func(f *coreapi.ProjectInit) { f.Kinds = []string{"library", "service"} }, "--kinds"},
 		"no kind":                   {func(f *coreapi.ProjectInit) { f.Kinds = nil }, "--kinds"},
@@ -144,7 +143,7 @@ func TestProjectInitRefusesAnAnswerABuiltPinDoesNotGive(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, root, f := unlocked(t, func(hash string) map[string]string { return map[string]string{".gragas/pin.json": builtPin(hash)} })
+			w, root, f := unlocked(t, func() map[string]string { return map[string]string{".gragas/pin.json": builtPin()} })
 			c.change(&f)
 			before := heldFiles(t, w, root)
 			out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
@@ -180,15 +179,14 @@ func (l lockUnread) Stat(root model.Root, p string) (model.Entry, error) {
 
 // TestInitTakesNoPinAsUnlockedOverALockItCannotRead: a lock that is there is
 // no lost lock: one with other bytes leaves the pin as no pin of init's, and
-// one that cannot be read at all is an error that names it. A built release
-// that has not the pin's hash is refused.
+// one that cannot be read at all is an error that names it.
 // Risk: a lock a person can still mend, made anew over what it held.
 func TestInitTakesNoPinAsUnlockedOverALockItCannotRead(t *testing.T) {
 	t.Parallel()
-	ask := func(t *testing.T, pin func(hash string) string, lock string, wrap func(port.Tree) port.Tree) (*model.Pin, error) {
+	ask := func(t *testing.T, lock string, wrap func(port.Tree) port.Tree) (*model.Pin, error) {
 		t.Helper()
-		w, root, _ := unlocked(t, func(hash string) map[string]string {
-			files := map[string]string{".gragas/pin.json": pin(hash)}
+		w, root, _ := unlocked(t, func() map[string]string {
+			files := map[string]string{".gragas/pin.json": builtPin()}
 			if lock != "" {
 				files[".gragas/lock.json"] = lock
 			}
@@ -196,23 +194,18 @@ func TestInitTakesNoPinAsUnlockedOverALockItCannotRead(t *testing.T) {
 		})
 		p := w.Ports()
 		p.Tree = wrap(p.Tree)
-		got, _, err := coreapi.UnlockedPin(t.Context(), p, root, coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true}, "", "")
+		got, _, err := coreapi.UnlockedPin(t.Context(), p, root, coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true}, "", "", "")
 		return got, err
 	}
 	asIs := func(tree port.Tree) port.Tree { return tree }
-	if pin, err := ask(t, builtPin, "", asIs); err != nil || pin == nil || pin.Version != "0.9.0" {
+	if pin, err := ask(t, "", asIs); err != nil || pin == nil || pin.Version != "0.9.0" {
 		t.Errorf("with no lock: %+v, %v, want the pin", pin, err)
 	}
-	if pin, err := ask(t, builtPin, "<<<<<<< ours\n", asIs); err != nil || pin != nil {
+	if pin, err := ask(t, "<<<<<<< ours\n", asIs); err != nil || pin != nil {
 		t.Errorf("over a lock with other bytes: %+v, %v, want no pin", pin, err)
 	}
-	if pin, err := ask(t, builtPin, "", func(tree port.Tree) port.Tree { return lockUnread{tree} }); pin != nil || err == nil || !strings.Contains(err.Error(), ".gragas/lock.json could not be read") {
+	if pin, err := ask(t, "", func(tree port.Tree) port.Tree { return lockUnread{tree} }); pin != nil || err == nil || !strings.Contains(err.Error(), ".gragas/lock.json could not be read") {
 		t.Errorf("over a lock that cannot be read: %+v, %v, want an error that names it", pin, err)
-	}
-	moved := func(string) string { return builtPin("t2:" + strings.Repeat("0", 64)) }
-	pin, err := ask(t, moved, "", asIs)
-	if r, ok, rerr := coreapi.RefusalOf(err); pin != nil || !ok || rerr != nil || r.Word() != model.Refused || !strings.Contains(r.Observed(), "hash-mismatch") {
-		t.Errorf("over a pin with another hash: %+v, %v, want a refusal by the hash", pin, err)
 	}
 }
 
@@ -254,14 +247,14 @@ func TestAPinWithNoLockIsARulebooksSourceByItsTagsMessage(t *testing.T) {
 			if c.folder {
 				w.SeedFolderRelease(bookFrom, "v0.8.0", placingRelease(t))
 			}
-			root := w.Seed("proj", map[string]string{".gragas/pin.json": handPin(hash)})
+			root := w.Seed("proj", map[string]string{".gragas/pin.json": handPin()})
 			hosted(w, root)
 			typed := ""
 			if c.typed {
 				typed = hash
 			}
 			pin, built, err := coreapi.UnlockedPin(t.Context(), w.Ports(), root,
-				coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}, "", typed)
+				coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}, "", "", typed)
 			if c.refused {
 				if r, ok, rerr := coreapi.RefusalOf(err); pin != nil || !ok || rerr != nil || r.Word() != model.Refused || !strings.Contains(r.Observed(), string(release.TagMessageBad)) {
 					t.Errorf("= %+v, %v; want the tag's message refused", pin, err)

@@ -7,7 +7,6 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // withKinds is followed with the kinds go and library.
@@ -77,15 +76,14 @@ func TestProjectInitJudgesNoNameAPinHolds(t *testing.T) {
 	wrong := func(pin string) string {
 		return strings.NewReplacer("part:base", "part:gone", "kind:library", "kind:rust").Replace(pin)
 	}
-	_, builtSum := parentRelease(withKinds(t))
 	for name, c := range map[string]struct {
 		pin   string
 		parts []string
 		says  string
 	}{
-		"kept":                      {wrong(builtPin(builtSum)), []string{"gone", "std"}, ""},
-		"replaced":                  {wrong(handPin(porttest.TreeSum(source))), []string{"gone"}, ""},
-		"replaced, and a new wrong": {wrong(handPin(porttest.TreeSum(source))), []string{"gone", "core"}, "--parts gives core, which"},
+		"kept":                      {wrong(builtPin()), []string{"gone", "std"}, ""},
+		"replaced":                  {wrong(handPin()), []string{"gone"}, ""},
+		"replaced, and a new wrong": {wrong(handPin()), []string{"gone", "core"}, "--parts gives core, which"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

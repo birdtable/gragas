@@ -788,7 +788,7 @@ tasks:
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}} --unmeasured-ok"
         timeout: 20m
       # The rulebook release .gragas/pin.json names, fetched into .tools/releases and kept only on the pin's
-      # content_hash; a copy already there with it is left as it is. The tests and the gate read it from there.
+      # fingerprint (.gragas/pin-fingerprint); a copy already there with it is left as it is. The tests and the gate read it from there.
       - task: pin-place
         timeout: 20m
       # The last line of the task: the browsers folder of an older Playwright pin is named, for a person to
@@ -797,15 +797,15 @@ tasks:
         timeout: 5m
 
   pin-place:
-    desc: Fetch the rulebook release .gragas/pin.json names into .tools/releases, kept only on the pin's content_hash
+    desc: Fetch the rulebook release .gragas/pin.json names into .tools/releases, kept only on .gragas/pin-fingerprint
     cmds:
       - cmd: "{{.GATE}} pin-place"
         timeout: 20m
 
-  # The release the pin names is in .tools/releases with its content_hash: read only, no network, so the push runs
+  # The release the pin names is in .tools/releases with the fingerprint of .gragas/pin-fingerprint: read only, no network, so the push runs
   # it before any member that reads the book; red names task tools.
   pin-check:
-    desc: The rulebook release .gragas/pin.json names is in .tools/releases with its content_hash; red when it is not, never a fetch
+    desc: The rulebook release .gragas/pin.json names is in .tools/releases with the fingerprint of .gragas/pin-fingerprint; red when it is not, never a fetch
     cmds:
       - cmd: "{{.GATE}} pin-check"
         timeout: 1m

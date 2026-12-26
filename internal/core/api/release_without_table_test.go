@@ -45,7 +45,7 @@ func TestAnUpgradeSaysWhatIsKnownOfAReleaseItDoesNotRead(t *testing.T) {
 	}{
 		"the project's own": {
 			u: upProject{lists: lists, git: true, pin: "1.0.0", lock: "1.0.0",
-				files: map[string]string{pinFile: upPin("1.0.0", sum), upLock: upLockOf("1.0.0", sum, older)},
+				files: map[string]string{pinFile: upPin("1.0.0"), upLock: upLockOf("1.0.0", sum, older)},
 				plant: tagSays("1.0.0", porttest.TagMessage("fixture-parent", "1.0.0", sum), older)},
 			says: release.NoTable, hint: newerParent, not: release.MadeFirst,
 		},
@@ -105,7 +105,7 @@ func notReadyOver(t *testing.T, older map[string]string) {
 	if _, err := releasedRoot(t.Context(), w.Ports().Medium, upFrom, "v1.0.0"); err != nil {
 		t.Fatal(err)
 	}
-	root := w.Seed(upRepo, map[string]string{".git": "gitdir: elsewhere\n", pinFile: upPin("1.0.0", hash), upLock: upLockOf("1.0.0", hash, older)})
+	root := w.Seed(upRepo, map[string]string{".git": "gitdir: elsewhere\n", pinFile: upPin("1.0.0"), upLock: upLockOf("1.0.0", hash, older)})
 	p := w.Ports()
 	releases := coreapi.Releases{Cache: releasesCache, Contracts: p.Schema}
 	files := coreapi.ProjectNames{Lock: upLock}
@@ -170,7 +170,7 @@ func TestThePlanOverAReplacedPinSaysWhyItGoes(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, root, f := pinnedByHand(t, c.tree, map[string]string{pinFile: handPin(porttest.TreeSum(c.tree))})
+			w, root, f := pinnedByHand(t, c.tree, map[string]string{pinFile: handPin()})
 			if c.message != "" {
 				w.SeedTag(bookFrom, "v0.8.0", strings.Repeat("ab", 20), c.message)
 			}

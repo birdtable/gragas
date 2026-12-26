@@ -80,10 +80,9 @@ type UpgradeInput struct {
 type UpgradeFiles struct{ Waivers, State, Lock, History string }
 
 // PinMove is the pin's move with an upgrade to a release it does not name yet:
-// the pin's file, the release and the content hash it holds, and the hash of
-// the new release. The project holds no record of that release, so the hash is
+// the pin's file, the release it names, and the hash of the new release. The project holds no record of that release, so the hash is
 // the one its source gives, or the one given on the command, as By says.
-type PinMove struct{ File, From, FromHash, Hash, By string }
+type PinMove struct{ File, From, Hash, By string }
 
 // PublishersMove is the change of the publishers the pin at File names.
 type PublishersMove struct {
@@ -131,8 +130,7 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	moves := WaiverMoves(in)
 	delta := model.Delta{Changes: []model.Change{{Entity: "lock", Field: "release", Before: in.From, After: in.To}}}
 	if m := in.Pin; m != nil {
-		delta.Changes = append(delta.Changes, model.Change{Entity: "pin", Field: "version", Before: m.From, After: in.To},
-			model.Change{Entity: "pin", Field: "content_hash", Before: m.FromHash, After: m.Hash})
+		delta.Changes = append(delta.Changes, model.Change{Entity: "pin", Field: "version", Before: m.From, After: in.To})
 	}
 	if in.Publishers != nil {
 		delta.Changes = append(delta.Changes, in.Publishers.Change())
@@ -198,7 +196,7 @@ func (in UpgradeInput) changes(say func(string) string) []string {
 		out = append(out, "release "+to+" is the target: "+chosen(say))
 	}
 	if m := in.Pin; m != nil {
-		out = append(out, SaidBy("/", m.File, say)+" moves from release "+say(m.From)+" to "+to+", held to content_hash "+say(m.Hash)+
+		out = append(out, SaidBy("/", m.File, say)+" moves from release "+say(m.From)+" to "+to+", held to fingerprint "+say(m.Hash)+
 			", which "+m.By+" gives: the project holds no record of this release")
 	}
 	if in.Withdrawn != "" {
@@ -234,7 +232,7 @@ func writtenLines(in UpgradeInput, moves []WaiverMove, say func(string) string) 
 		out = append(out, SaidBy("/", in.Files.State, say)+": what the source withdraws, as read today")
 	}
 	if in.Pin != nil {
-		out = append(out, SaidBy("/", in.Pin.File, say)+": release "+say(in.To)+" and its content_hash")
+		out = append(out, SaidBy("/", in.Pin.File, say)+": release "+say(in.To))
 	}
 	if m := in.Publishers; m != nil {
 		out = append(out, SaidBy("/", m.File, say)+": the publishers this yes takes")

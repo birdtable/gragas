@@ -12,7 +12,7 @@ import (
 )
 
 // pinWorld is a repository whose releases folder holds one release, with a
-// pin at hash (the release's own sum when hash is empty).
+// pin and a fingerprint file at hash (the release's own sum when hash is empty).
 func pinWorld(t *testing.T, hash string) (root, dir string) {
 	t.Helper()
 	root = t.TempDir()
@@ -38,17 +38,20 @@ func pinWorld(t *testing.T, hash string) (root, dir string) {
 	if err := os.MkdirAll(filepath.Dir(pin), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	text := `{"content_hash":"` + hash + `","format":1,"rulebook":"book","source":"https://example.com/book.git","tags":["part:go"],"version":"1.0.0"}` + "\n"
+	text := `{"format":1,"rulebook":"book","source":"https://example.com/book.git","tags":["part:go"],"version":"1.0.0"}` + "\n"
 	if err := os.WriteFile(pin, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(pinned.FingerprintFile)), []byte(hash+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return root, dir
 }
 
 // TestPinCheckHoldsTheReleaseToThePin: pin-check passes on the release at the
-// pin's content hash, prints its folder alone with --print, and fails naming
+// fingerprint file's hash, prints its folder alone with --print, fails naming
 // the line that places it when no copy is there or the copy is another
-// release. Each run is given no environment, so it reads the clone's own
+// release, and fails naming the file when it does not hold one digest. Each run is given no environment, so it reads the clone's own
 // releases folder, where pinWorld placed the release, whatever pinned.ReleasesVar
 // the run has. Risk: a push tier that reads a book the pin does not name, or
 // passes with none placed.
@@ -75,6 +78,19 @@ func TestPinCheckHoldsTheReleaseToThePin(t *testing.T) {
 			var o, e bytes.Buffer
 			if code := runPinCheck(nil, []string{"-C", root}, &o, &e); code != exitFailed || !strings.Contains(e.String(), pinned.FetchLine) {
 				t.Errorf("pin-check = %d, %q; want a failure naming %q", code, e.String(), pinned.FetchLine)
+			}
+		})
+	}
+	for name, text := range map[string]string{"an empty file": "", "no digest": "one\n"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			root, _ := pinWorld(t, "")
+			if err := os.WriteFile(filepath.Join(root, filepath.FromSlash(pinned.FingerprintFile)), []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			var o, e bytes.Buffer
+			if code := runPinCheck(nil, []string{"-C", root}, &o, &e); code != exitFailed || !strings.Contains(e.String(), pinned.FingerprintFile) {
+				t.Errorf("pin-check = %d, %q; want a failure naming %s", code, e.String(), pinned.FingerprintFile)
 			}
 		})
 	}

@@ -23,7 +23,7 @@ func packagedProject(root model.Root, files map[string]string) project.Loaded {
 		walked[at] = digest.Hex([]byte(text))
 	}
 	return project.Loaded{Root: root, Folder: ".",
-		Pin:     model.Pin{Rulebook: "rulebook", Source: lookingFrom, Version: "1.0.0", ContentHash: sum},
+		Pin:     model.Pin{Rulebook: "rulebook", Source: lookingFrom, Version: "1.0.0"},
 		Sum:     model.TreeSum{Fingerprint: sum, Files: walked},
 		Records: project.Records{Lock: &model.LockRecord{Release: "rulebook", Version: "1.0.0", Fingerprint: sum, Package: packagePlace}}}
 }

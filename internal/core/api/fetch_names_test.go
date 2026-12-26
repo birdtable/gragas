@@ -12,19 +12,25 @@ import (
 )
 
 // fetchPins are pins fetch refuses that quote the made-up name: each word a
-// pin's reader quotes, a release with another hash than the pin's and, for a
-// first pin, a tag that names another rulebook.
+// pin's reader quotes, a release with another hash than the lock's and a
+// tag that names another rulebook.
 func fetchPins(t *testing.T) map[string]string {
 	t.Helper()
 	pins := refusedPins(t, hiddenName)
-	for where, hash := range map[string]string{"another hash": aHash, "a tag naming another rulebook": ""} {
-		pin, err := project.RenderPin(model.Pin{Rulebook: madeUpName, Source: explainSource, Version: "0.9.0", ContentHash: hash, Tags: model.DeclaredTags([]string{"go"}, nil), Format: 1})
+	for _, where := range []string{"another hash", "a tag naming another rulebook"} {
+		pin, err := project.RenderPin(model.Pin{Rulebook: madeUpName, Source: explainSource, Version: "0.9.0", Tags: model.DeclaredTags([]string{"go"}, nil), Format: 1})
 		if err != nil {
 			t.Fatal(err)
 		}
 		pins[where] = string(pin)
 	}
 	return pins
+}
+
+// lockAnotherHash has the lock of e hold another fingerprint than its release.
+func lockAnotherHash(e *explained) {
+	const lockFile = ".gragas/lock.json"
+	e.files[lockFile] = strings.ReplaceAll(e.files[lockFile], porttest.TreeSum(e.release), aHash)
 }
 
 // TestARefusedFetchHidesAListedName: fetch, planned or applied, says no name
@@ -39,6 +45,9 @@ func TestARefusedFetchHidesAListedName(t *testing.T) {
 				e := explainWorld(t, nil)
 				e.SeedTag(explainSource, parentTag, strings.Repeat("1", 40), porttest.TagMessage("another", "0.9.0", porttest.TreeSum(e.release)))
 				e.files[pinFile] = pin
+				if where == "another hash" {
+					lockAnotherHash(e)
+				}
 				e.Seed(string(e.root), e.files)
 				e.SeedOutside("/names", content)
 				p := e.Ports()
@@ -73,6 +82,7 @@ func TestExplainsFetchHidesAListedName(t *testing.T) {
 	t.Parallel()
 	e := explainWorld(t, nil)
 	e.files[".gragas/pin.json"] = fetchPins(t)["another hash"]
+	lockAnotherHash(e)
 	e.Seed(string(e.root), e.files)
 	e.SeedOutside("/names", madeUpHash())
 	e.ask.NamesFile = "/names"

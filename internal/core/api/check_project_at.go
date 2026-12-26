@@ -17,7 +17,7 @@ import (
 // at the pin's own where the lock holds it (heldAtPin), are each ErrNotReady,
 // in the project's own words: the caller ends the run on not ready.
 func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectCheck, error) {
-	l, err := loadProject(ctx, p, ask.NamesFile, start, pinFile)
+	l, err := loadProject(p, ask.NamesFile, start, pinFile)
 	if err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}

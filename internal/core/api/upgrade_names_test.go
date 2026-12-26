@@ -68,8 +68,7 @@ func TestAnUpgradeRefusedSaysNoListedName(t *testing.T) {
 		u.withdrawn = list
 		return u
 	}
-	other := "t2:" + strings.Repeat("0", 64)
-	held := upProject{lists: all, pin: "1.2.0", lock: "1.0.0", files: map[string]string{pinFile: upPin("1.2.0", other)}}
+	held := upProject{lists: all, pin: "1.2.0", lock: "1.0.0", files: map[string]string{pinFile: upPin("1.2.0")}}
 	given := listed("format: 1\nwithdrawn:\n  - {release: 1.2.0, reason: a rule that refuses good code, date: 2026-11-20}\n")
 	given.given = "1.2.0"
 	newerState := at

@@ -224,7 +224,7 @@ func (w upgradeWrite) nextPin(in project.UpgradeInput, got upgradeGot) (model.Ta
 	pin := w.r.l.Pin
 	pin.Publishers = got.code.answer.Publishers
 	if in.Pin != nil {
-		pin.Version, pin.ContentHash = in.To, got.to.held.Hash
+		pin.Version = in.To
 	}
 	data, err := project.RenderPin(pin)
 	if err != nil {

@@ -23,70 +23,48 @@ func plantedIn(t *testing.T, w *porttest.World, from, version string) {
 }
 
 // TestACopyThatChangedIsRefusedAndTheWayOnMendsIt: waive, baseline, preset
-// and its check end refused over a cached copy that is not the one the pin
-// holds, or, where the pin was bumped past the lock, the lock. What the
-// refusal says to run puts the release in the copy's place, and the command
-// does not end on the copy again.
-// Planted failure: the copy taken for a project that is not ready, or the
-// lock's release said to be mended by a fetch, which reads the pin's alone.
+// and its check end refused over a cached copy that is not the one the lock
+// holds, whether or not the pin was bumped past it. What the refusal says to
+// run puts the release in the copy's place, and the command does not end on
+// the copy again.
+// Planted failure: the copy taken for a project that is not ready, or a line
+// named that leaves the copy as it is.
 func TestACopyThatChangedIsRefusedAndTheWayOnMendsIt(t *testing.T) {
 	t.Parallel()
-	for how, c := range map[string]struct {
-		world func(t *testing.T) (upProject, *porttest.World)
-		next  string
-		mend  func(t *testing.T, w *porttest.World, u upProject) error
-	}{
-		"the pin's": {
-			world: func(t *testing.T) (upProject, *porttest.World) {
-				t.Helper()
-				u, sum := parted(t)
-				w := upWorld(t, u)
-				fetchedInto(t, w, sum)
-				return u, w
-			},
-			next: "gragas fetch --apply",
-			mend: func(t *testing.T, w *porttest.World, _ upProject) error {
-				t.Helper()
-				_, err := coreapi.FetchAt(t.Context(), w.Ports(), upRepo, pinFile, coreapi.FetchAsk{})
-				return err
-			},
+	const next = "gragas fetch --apply"
+	for how, world := range map[string]func(t *testing.T) (upProject, *porttest.World){
+		"the pin's": func(t *testing.T) (upProject, *porttest.World) {
+			t.Helper()
+			u, sum := parted(t)
+			w := upWorld(t, u)
+			fetchedInto(t, w, sum)
+			return u, w
 		},
-		"the lock's": {
-			world: func(t *testing.T) (upProject, *porttest.World) {
-				t.Helper()
-				u := upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.2.0", lock: "1.0.0"}
-				w := upWorld(t, u)
-				for _, v := range u.lists {
-					if _, err := releasedRoot(t.Context(), w.Ports().Medium, upFrom, "v"+v); err != nil {
-						t.Fatal(err)
-					}
+		"the lock's": func(t *testing.T) (upProject, *porttest.World) {
+			t.Helper()
+			u := upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.2.0", lock: "1.0.0"}
+			w := upWorld(t, u)
+			for _, v := range u.lists {
+				if _, err := releasedRoot(t.Context(), w.Ports().Medium, upFrom, "v"+v); err != nil {
+					t.Fatal(err)
 				}
-				return u, w
-			},
-			next: "gragas upgrade",
-			mend: func(t *testing.T, w *porttest.World, u upProject) error {
-				t.Helper()
-				_, r, err := upgradeIn(t, w, u)
-				if r != nil {
-					t.Errorf("upgrade ends %q on %q", r.Word(), r.Observed())
-				}
-				return err
-			},
+			}
+			return u, w
 		},
 	} {
 		for name, ends := range firstReads() {
 			t.Run(name+"/"+how, func(t *testing.T) {
 				t.Parallel()
-				u, w := c.world(t)
+				u, w := world(t)
 				plantedIn(t, w, upFrom, "1.0.0")
 				r, err := ends(t, w.Ports(), u.asked(w))
 				if err != nil || r == nil {
 					t.Fatalf("got %+v, %v; want a refusal", r, err)
 				}
-				if r.Word() != model.Refused || !strings.Contains(r.Observed(), "the cached release 1.0.0 of fixture-parent") || r.Hint() != c.next {
-					t.Errorf("ends %q on %q, next %q; want refused, then %q", r.Word(), r.Observed(), r.Hint(), c.next)
+				if r.Word() != model.Refused || !strings.Contains(r.Observed(), "the cached release 1.0.0 of fixture-parent") || r.Hint() != next {
+					t.Errorf("ends %q on %q, next %q; want refused, then %q", r.Word(), r.Observed(), r.Hint(), next)
 				}
-				if err := c.mend(t, w, u); err != nil {
+				if _, err := coreapi.FetchAt(t.Context(), w.Ports(), upRepo, pinFile, coreapi.FetchAsk{}); err != nil {
 					t.Fatalf("the way on: %v", err)
 				}
 				if r, err = ends(t, w.Ports(), u.asked(w)); r != nil && r.Word() == model.Refused || err != nil && strings.Contains(err.Error(), "the cached release") {

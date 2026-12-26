@@ -81,7 +81,7 @@ func pinnedProject(t *testing.T, locked string) (projWorld, model.Root, coreapi.
 		}
 		copies[version] = root
 	}
-	files[".gragas/pin.json"] = `{"content_hash":"` + sums["1.1.0"] + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
+	files[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
 	files[".gragas/lock.json"] = lockOfRelease(locked, bundles[locked], sums[locked])
 	w.Seed(string(l.Root), files)
 	return w, l.Root, a, copies

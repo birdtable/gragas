@@ -37,14 +37,16 @@ func (o openChecks) lines(say func(string) string) []string {
 	return out
 }
 
-// releaseAtPin is the release the pin's file names, held to the pin, where the
-// lock holds another one and the run reads that: nil where the run reads the
+// releaseAtPin is the release the pin's file names, held to the fingerprint its
+// tag states, as the lock holds another one and the run reads that: nil where the run reads the
 // pin's, and where the pin's can't be read.
 func releaseAtPin(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk) *pinnedRelease {
 	if l.Bumped == "" {
 		return nil
 	}
-	got, err := heldAtLock(ctx, p, ask.atPin, ask)
+	rs := ask.Releases
+	rs.Fetch = false
+	got, err := readPinned(ctx, p, rs, sourceOf(ask.atPin.Pin, "", ""))
 	if err != nil {
 		return nil
 	}

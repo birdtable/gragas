@@ -23,9 +23,8 @@ func TestAMoveOfThePartsRefusesAFlagItDoesNotTake(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, hash := releasedInit(t, nil)
 			j, _ := releasedInit(t, nil, append([]string{"--parts", "base,std", "--apply"}, args...)...)
-			pin := `{"content_hash":"` + hash + `","format":1,"rulebook":"demo","source":"` + lineFrom +
+			pin := `{"format":1,"rulebook":"demo","source":"` + lineFrom +
 				`","tags":["part:base","kind:go"],"version":"1.0.0"}` + "\n"
 			j.sc.out.Seed(".", map[string]string{pinPath: pin, ".gragas/lock.json": "{}\n"})
 			code := j.run()

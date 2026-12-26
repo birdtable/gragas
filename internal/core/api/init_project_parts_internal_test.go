@@ -17,7 +17,7 @@ func TestAMoveOfThePartsChangesThePartsOfThePinAlone(t *testing.T) {
 	t.Parallel()
 	was := model.Pin{
 		Rulebook: "r", Source: "s", Tags: []string{"part:base", "part:std", "kind:cli"}, Format: 7,
-		Version: "1.0.0", ContentHash: "h", KeyFingerprint: "k",
+		Version:    "1.0.0",
 		Publishers: []string{"birch"},
 		Places:     map[string]any{"places": map[string]any{}},
 	}

@@ -42,7 +42,7 @@ func (s *session) alreadyPinned(ctx context.Context) int {
 // a built release with no lock answers everything, with fill what the plan's
 // lines say of it (atPin). Any other pin ends the run, with the code answered.
 func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Ports, root model.Root, f *initFlags) (fill map[string][]string, code int, ok bool) {
-	old, built, err := coreapi.UnlockedPin(ctx, world, root, s.releases(true, ""), f.rulebook, f.contentHash)
+	old, built, err := coreapi.UnlockedPin(ctx, world, root, s.releases(true, ""), f.rulebook, f.version, f.contentHash)
 	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
 		return nil, s.end(ending{word: r.Word(), what: r.Observed(), next: r.Hint(), prose: r.Advice()}), false
 	}
@@ -106,9 +106,6 @@ func (f *initFlags) atPin(cmd *cobra.Command, pin model.Pin) map[string][]string
 	}
 	if !given("version") {
 		f.version, fill["version"] = pin.Version, []string{pin.Version}
-	}
-	if !given("content-hash") {
-		f.contentHash, fill["content-hash"] = pin.ContentHash, []string{pin.ContentHash}
 	}
 	if !given("parts") {
 		f.parts = pin.Parts()

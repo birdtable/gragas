@@ -18,7 +18,7 @@ import (
 )
 
 // docsPairs are the pairs of every rule that has any, masked by names. They are
-// read from the copy the rules are, which a pin holds to its content_hash. An
+// read from the copy the rules are, which the lock holds to its fingerprint. An
 // example that no run could show ends no export: its pair has no files, and
 // Good.Text says why, for the page to say in its place. A read that failed for
 // any other cause ends it, and no text of the system reaches a page.

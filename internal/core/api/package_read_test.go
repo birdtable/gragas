@@ -91,7 +91,7 @@ func packageProjectWith(t *testing.T, ships map[string]string, rows []model.Lock
 	if err != nil {
 		t.Fatal(err)
 	}
-	files[pinFile] = `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.0.0"}` + "\n"
+	files[pinFile] = `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.0.0"}` + "\n"
 	files[project.LockPath] = string(lock)
 	w.Seed(string(w.root), files)
 	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}

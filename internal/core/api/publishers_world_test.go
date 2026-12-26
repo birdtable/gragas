@@ -123,14 +123,14 @@ func (c codeMove) project(t *testing.T) upProject {
 	if c.spoil != nil {
 		c.spoil(now)
 	}
-	at, held := "1.0.0", was
+	at := "1.0.0"
 	if c.moved {
-		at, held = "1.2.0", now
+		at = "1.2.0"
 	}
 	return upProject{
 		pin: at, lock: "1.0.0",
 		files: map[string]string{
-			pinFile: pinTaking(upPin(at, porttest.TreeSum(held)), c.recorded...),
+			pinFile: pinTaking(upPin(at), c.recorded...),
 			upLock:  upLockOf("1.0.0", porttest.TreeSum(was), was),
 		},
 		plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {

@@ -25,9 +25,9 @@ const (
 
 // pinWith is a canonical pin with the value of one member, or a whole member,
 // replaced.
-func pinWith(t *testing.T, contentHash, key, source, tags, version string) string {
+func pinWith(t *testing.T, key, source, tags, version string) string {
 	t.Helper()
-	return `{"content_hash":` + contentHash + `,"format":1,` + key + `"rulebook":"x","source":` + source + `,"tags":` + tags + `,"version":` + version + "}\n"
+	return `{"format":1,` + key + `"rulebook":"x","source":` + source + `,"tags":` + tags + `,"version":` + version + "}\n"
 }
 
 // refusedPins is a pin for each place a refusal quotes a word of it, the word
@@ -35,7 +35,7 @@ func pinWith(t *testing.T, contentHash, key, source, tags, version string) strin
 func refusedPins(t *testing.T, v string) map[string]string {
 	t.Helper()
 	q := func(s string) string { return `"` + s + `"` }
-	hash, source, tags, one := q(aHash), q("https://example.test/r.git"), `["part:go"]`, q("1.0.0")
+	source, tags, one := q("https://example.test/r.git"), `["part:go"]`, q("1.0.0")
 	list := `["` + v + `"]`
 	// an unknown member in its place in byte order, or the order is refused
 	unknown := `{"format":1,"rulebook":"x","source":"r","tags":["part:go"],` + q(v) + ":1}\n"
@@ -46,16 +46,14 @@ func refusedPins(t *testing.T, v string) map[string]string {
 		"format":                  `{"format":` + q(v) + `,"rulebook":"x","source":"r","tags":["part:go"]}` + "\n",
 		"an unknown member":       unknown,
 		"a member named twice":    "{" + q(v) + ":1," + q(v) + ":2}\n",
-		"a version not a string":  pinWith(t, hash, "", source, tags, list),
-		"a version starting at v": pinWith(t, hash, "", source, tags, q("v"+v)),
-		"a version that is none":  pinWith(t, hash, "", source, tags, q(v)),
-		"a hash not a string":     pinWith(t, list, "", source, tags, one),
-		"a hash that is none":     pinWith(t, q(v), "", source, tags, one),
-		"a key":                   pinWith(t, hash, `"key":`+q(v)+`,`, source, tags, one),
-		"tags not a list":         pinWith(t, hash, "", source, q(v), one),
-		"a tag not a string":      pinWith(t, hash, "", source, "["+list+"]", one),
-		"a tag with no dimension": pinWith(t, hash, "", source, list, one),
-		"a source":                pinWith(t, hash, "", q(v), tags, one),
+		"a version not a string":  pinWith(t, "", source, tags, list),
+		"a version starting at v": pinWith(t, "", source, tags, q("v"+v)),
+		"a version that is none":  pinWith(t, "", source, tags, q(v)),
+		"a key":                   pinWith(t, `"key":`+q(v)+`,`, source, tags, one),
+		"tags not a list":         pinWith(t, "", source, q(v), one),
+		"a tag not a string":      pinWith(t, "", source, "["+list+"]", one),
+		"a tag with no dimension": pinWith(t, "", source, list, one),
+		"a source":                pinWith(t, "", q(v), tags, one),
 	}
 }
 

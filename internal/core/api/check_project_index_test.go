@@ -20,7 +20,7 @@ func TestCheckKeepsTheExplainIndexOnItsFirstNeed(t *testing.T) {
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), map[string]string{
 		"Taskfile.yml": taskfileWith, ".gragas/lock.json": "lock\n", "pkg/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
 	}, "go")
-	l.Pin.Version, l.Pin.ContentHash = "1.0.0", "t2:"+strings.Repeat("a", 64)
+	l.Pin.Version = "1.0.0"
 	walkedPin(t, w, &l)
 	home := w.Seed("/kept", map[string]string{})
 	w.Instant(time.Unix(1_800_000_000, 0))
@@ -67,7 +67,7 @@ func keptWorld(t *testing.T, release bool) (projWorld, project.Loaded, coreapi.P
 		"Taskfile.yml": taskfileWith, ".gragas/lock.json": "lock\n", "pkg/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
 	}, "go")
 	if release {
-		l.Pin.Version, l.Pin.ContentHash = "1.0.0", "t2:"+strings.Repeat("a", 64)
+		l.Pin.Version = "1.0.0"
 		walkedPin(t, w, &l)
 	}
 	home := w.Seed("/kept", map[string]string{})
@@ -108,7 +108,7 @@ func TestAKeptIndexOfARealBuildIsWarm(t *testing.T) {
 	if again, _ := kept(); again != first {
 		t.Fatalf("a second check wrote the index again, so it was never warm:\n%s\nwas\n%s", again, first)
 	}
-	l.Pin.ContentHash = "t2:" + strings.Repeat("b", 64)
+	l.Sum.Fingerprint = "t2:" + strings.Repeat("b", 64)
 	if _, err := checkIn(t, w, l, a); err != nil {
 		t.Fatal(err)
 	}

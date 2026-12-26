@@ -40,7 +40,7 @@ func TestAnUpgradeToRefusedTablesAsksTheMaintainer(t *testing.T) {
 	held := upRelease(t, "1.0.0")
 	next := upRelease(t, "1.2.0")
 	sum := porttest.TreeSum(held)
-	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", sum), upLock: upLockOf("1.0.0", sum, held)},
+	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0"), upLock: upLockOf("1.0.0", sum, held)},
 		plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 			w.SeedFolderRelease(upFrom, "v1.0.0", held)
 			w.SeedFolderRelease(upFrom, "v1.2.0", next)

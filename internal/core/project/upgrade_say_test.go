@@ -65,7 +65,7 @@ func TestAnUpgradesSectionsAreSaidByTheirWords(t *testing.T) {
 			{Version: "1.2.0"},
 		}},
 		Withdrawn: word + " is not withdrawn", Newer: "1.4.0",
-		Pin:   &project.PinMove{File: ".gragas/" + word, From: "1.2.0", FromHash: "h1", Hash: "h2", By: project.BySource},
+		Pin:   &project.PinMove{File: ".gragas/" + word, From: "1.2.0", Hash: "h2", By: project.BySource},
 		Files: project.UpgradeFiles{Waivers: "a/" + word, State: "b/" + word, Lock: "c/" + word, History: "d/" + word},
 		Own:   []model.Change{{Entity: "file:e/" + word, Field: "content", After: "\n" + word}},
 	}
@@ -90,7 +90,7 @@ func TestAnUpgradesSectionsAreSaidByTheirWords(t *testing.T) {
 		project.UpgradeChanges: {
 			"the lock moves from release 1.2.0 to 1.3.0 of <name>: a minor release",
 			"release 1.3.0 is the target: installed at x/<name>",
-			".gragas/<name> moves from release 1.2.0 to 1.3.0, held to content_hash h2, which the source gives: the project holds no record of this release",
+			".gragas/<name> moves from release 1.2.0 to 1.3.0, held to fingerprint h2, which the source gives: the project holds no record of this release",
 			"<name>",
 			"the source lists release 1.4.0, newer than 1.3.0",
 			"rule <name>: added",
@@ -104,7 +104,7 @@ func TestAnUpgradesSectionsAreSaidByTheirWords(t *testing.T) {
 			"e/<name>: <name>",
 			"a/<name>: 1 waiver re-keyed, and 3 redundant waivers kept and marked closed",
 			"b/<name>: what the source withdraws, as read today",
-			".gragas/<name>: release 1.3.0 and its content_hash",
+			".gragas/<name>: release 1.3.0",
 			"1 placed file, each named below",
 			"c/<name>: release 1.3.0, its commit, its fingerprint and the digest of each of its files",
 			"d/<name>: one line for this yes",

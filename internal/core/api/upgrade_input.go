@@ -64,7 +64,7 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 		Install: install,
 	}
 	if r.l.Pin.Version != t.version {
-		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version, FromHash: r.l.Pin.ContentHash, Hash: to.held.Hash, By: project.BySource}
+		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version, Hash: to.held.Hash, By: project.BySource}
 		if r.givenHash != "" {
 			in.Pin.By = project.ByCommand
 		}

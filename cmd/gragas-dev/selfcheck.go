@@ -25,7 +25,9 @@ const selfCheckUsage = `usage: gragas-dev self-check [-C root]
 // each plugin tools.yaml pins by its digest, fetches the pinned release with
 // gragas fetch --apply into that cache, and runs gragas --json check
 // in root. It is red
-// unless the check ends done with no finding. It replaces the self-check of
+// unless the check ends done with no finding. gragas's tree holds no lock, so
+// before this runs again it must make a lock of its own: a fetch reads none of
+// a pin without one. It replaces the self-check of
 // the book gragas held in its tree, which the release now carries. It approves
 // plugins, so it runs on GitHub Actions alone (leftOutOffGitHub).
 func runSelfCheck(ctx context.Context, environ []string, args []string, stdout, stderr io.Writer) int {

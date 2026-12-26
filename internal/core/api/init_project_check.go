@@ -28,10 +28,9 @@ func (f ProjectInit) pin() model.Pin {
 		pin.Publishers = f.code.answer.Publishers
 		return pin
 	}
-	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: f.tags(), Version: f.Version, ContentHash: f.ContentHash, Places: f.Places, Publishers: f.code.answer.Publishers}
+	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: f.tags(), Version: f.Version, Places: f.Places, Publishers: f.code.answer.Publishers}
 	if f.replaced != nil {
 		// a pin replaced keeps what the project named about itself
-		pin.KeyFingerprint = f.replaced.KeyFingerprint
 		if pin.Places == nil {
 			pin.Places = f.replaced.Places
 		}
@@ -112,11 +111,6 @@ func (f ProjectInit) Check(p port.Ports) error {
 
 // checkPin reads the pin the form would write as a pin file is read.
 func (f ProjectInit) checkPin(p port.Ports) error {
-	if f.ContentHash == "" {
-		// the tag's message states the hash: a stand-in is rendered here
-		// so the rest of the pin is still checked.
-		f.ContentHash = release.TreeHash + strings.Repeat("0", 64)
-	}
 	pin, err := project.RenderPin(f.pin())
 	if err != nil {
 		return fmt.Errorf("the pin this form would write is refused: %w", err)

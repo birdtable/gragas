@@ -86,7 +86,7 @@ func StatusAt(ctx context.Context, p port.Ports, start, pinFile string, ask Stat
 // the reasons that quote a word, which are masked where they are made.
 func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask StatusAsk, names *format.Names) (model.ProjectStatus, error) {
 	var none model.ProjectStatus
-	l, err := loadProject(ctx, p, ask.NamesFile, start, pinFile)
+	l, err := loadLocked(ctx, p, readersOf(p), ask.NamesFile, start, pinFile)
 	if err != nil {
 		return none, projectNotReady(err)
 	}

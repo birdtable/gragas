@@ -96,9 +96,9 @@ func (u upProject) release(t *testing.T, version string) map[string]string {
 	return files
 }
 
-// upPin is the pin of release version of the stand-in, held to hash.
-func upPin(version, hash string) string {
-	return `{"content_hash":"` + hash + `","format":1,"rulebook":"fixture-parent","source":"` + upFrom + `","tags":["part:base"],"version":"` + version + `"}` + "\n"
+// upPin is the pin of release version of the stand-in.
+func upPin(version string) string {
+	return `{"format":1,"rulebook":"fixture-parent","source":"` + upFrom + `","tags":["part:base"],"version":"` + version + `"}` + "\n"
 }
 
 // upLockOf is the lock of release version whose files are files and whose
@@ -180,7 +180,7 @@ func upWorld(t *testing.T, u upProject) *porttest.World {
 	}
 	w.CommitTip(upFrom, "withdrawn.yaml", list)
 	w.Seed(releasesCache, nil)
-	files := map[string]string{".git": "gitdir: elsewhere\n", pinFile: upPin(u.pin, porttest.TreeSum(u.release(t, u.pin)))}
+	files := map[string]string{".git": "gitdir: elsewhere\n", pinFile: upPin(u.pin)}
 	if u.lock != "" {
 		r := u.release(t, u.lock)
 		files[upLock] = upLockOf(u.lock, porttest.TreeSum(r), r)
@@ -308,8 +308,7 @@ func TestAnUpgradeChoosesItsTarget(t *testing.T) {
 			sum := porttest.TreeSum(upRelease(t, c.to))
 			want := []model.Change{{Entity: "lock", Field: "release", Before: "1.0.0", After: c.to}}
 			if !c.pinStands {
-				want = append(want, model.Change{Entity: "pin", Field: "version", Before: c.u.pin, After: c.to},
-					model.Change{Entity: "pin", Field: "content_hash", Before: porttest.TreeSum(upRelease(t, c.u.pin)), After: sum})
+				want = append(want, model.Change{Entity: "pin", Field: "version", Before: c.u.pin, After: c.to})
 				if !strings.Contains(all, sum+", which the source gives") {
 					t.Errorf("the plan does not say the hash %s comes from the source:\n%s", sum, all)
 				}
@@ -375,21 +374,15 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"the lock's given, the pin moved": {u: upProject{lists: all, pin: "1.2.0", lock: "1.0.0", given: "1.0.0"},
 			word: model.Refused, says: []string{upLock, "1.0.0", pinFile + " names release 1.2.0"}, hint: "leave the version out"},
 		"no lock": {u: upProject{lists: all, pin: "1.0.0"}, word: model.NotReady, says: []string{upLock}, hint: project.InitLine},
-		"no lock, the pin at the source": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.1.0", porttest.TreeSum(sourceTree()))},
+		"no lock, the pin at the source": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.1.0")},
 			plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 				w.SeedFolderRelease(upFrom, "v1.1.0", sourceTree())
 			}}, word: model.NotReady, says: []string{"release 1.1.0 of fixture-parent", pinFile, release.NoTable}, hint: project.InitLine},
-		"no lock, the pin at another tree": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", other)}},
-			word: model.Refused, says: []string{"hash-mismatch", other}, hint: "content hash the maintainer"},
-		"no lock, the release not there": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.9", other)}},
+		"no lock, the release not there": {u: upProject{lists: all, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.9")}},
 			word: model.NotReady, says: []string{upLock}, hint: project.InitLine},
-		"a hash that differs from the pin's": {u: upProject{lists: all, pin: "1.2.0", lock: "1.0.0", files: map[string]string{pinFile: upPin("1.2.0", other)}},
-			word: model.Refused, says: []string{"hash-mismatch", other, pinFile}, hint: "content hash the maintainer"},
 		"a hash that differs from the lock's": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.0.0",
 			files: map[string]string{upLock: upLockOf("1.0.0", other, upRelease(t, "1.0.0"))}},
 			word: model.Refused, says: []string{"hash-mismatch", other, upLock}, hint: "put " + upLock + " back"},
-		"a pin and a lock of one release, two hashes": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", other)}},
-			word: model.Refused, says: []string{other, pinFile, upLock}, hint: "gragas status"},
 		"a file digest that differs from the lock's": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0",
 			files: map[string]string{upLock: upLockOf("1.0.0", porttest.TreeSum(upRelease(t, "1.0.0")), upRelease(t, "1.2.0"))}},
 			word: model.Refused, says: []string{"not held to the lock"}, hint: "gragas status"},

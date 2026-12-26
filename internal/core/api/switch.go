@@ -3,8 +3,8 @@ package coreapi
 // gragas switch: the plan of moving a project from the rulebook it pins to
 // another one (S28, S43, S71). This build plans it and writes nothing. Both
 // releases are read from the releases cache alone, through readPinned, each
-// held as every reading command holds a release: the project's to its pin's
-// content_hash, the target's to the content hash the switch is given. Nothing
+// held as every reading command holds a release: the project's to its lock's
+// fingerprint, the target's to the content hash the switch is given. Nothing
 // is fetched.
 
 import (
@@ -117,7 +117,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	if err := ctx.Err(); err != nil {
 		return switching{}, err
 	}
-	l, err := loadProject(ctx, p, sa.Project.NamesFile, sa.Start, sa.PinFile)
+	l, err := loadLocked(ctx, p, readersOf(p), sa.Project.NamesFile, sa.Start, sa.PinFile)
 	if hint, refused := copyHint(err); refused {
 		return switching{}, &switchStop{word: model.Refused, msg: Reason(err), wayOn: toType(hint), cause: err}
 	}
@@ -134,7 +134,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	rs := sa.Project.Releases
 	rs.Fetch = false
 	fromPin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source,
-		hash: l.Pin.ContentHash, commit: lockCommit(l, rec.Lock), field: l.PinPath + ": content_hash"}
+		hash: rec.Lock.Fingerprint, commit: lockCommit(l, rec.Lock), field: lockFingerprint}
 	from, err := readPinned(ctx, p, rs, fromPin)
 	if err != nil {
 		return switching{}, heldOr(err, fromPin)

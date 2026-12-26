@@ -75,8 +75,8 @@ func TestEveryReaderOfAPinnedReleaseHoldsWhatItReads(t *testing.T) {
 				t.Fatal(err)
 			}
 			w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
-			w.Seed(string(root), map[string]string{".git": "gitdir: elsewhere\n",
-				".gragas/pin.json": `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"})
+			w.Seed(string(root), map[string]string{".git": "gitdir: elsewhere\n", ".gragas/lock.json": relock(t, w.World, root, sum),
+				".gragas/pin.json": `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"})
 			p := w.Ports()
 			p.Tree = swappedFile{p.Tree, at}
 			_, err = coreapi.StatusAt(t.Context(), p, string(root), ".gragas/pin.json", coreapi.StatusAsk{Engine: "v1.0.0"})

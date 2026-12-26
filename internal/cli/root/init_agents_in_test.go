@@ -145,7 +145,7 @@ func withHarnessOver(t *testing.T, made func(module []byte) []byte, pairs, more 
 	given := j.p.Args
 	j.p.Args = []string{"fetch", "--apply"}
 	w.Seed(".", map[string]string{
-		pinPath: `{"content_hash":"` + hash + `","format":1,"rulebook":"demo","source":"` + lineFrom +
+		pinPath: `{"format":1,"rulebook":"demo","source":"` + lineFrom +
 			`","tags":["part:base"],"version":"1.0.0"}` + "\n",
 		".git": gitFile,
 	})
@@ -154,7 +154,7 @@ func withHarnessOver(t *testing.T, made func(module []byte) []byte, pairs, more 
 	}
 	j.p.Args = given
 	files := map[string]string{
-		pinPath: `{"content_hash":"` + hash + `","format":1,"rulebook":"demo","source":"` + lineFrom +
+		pinPath: `{"format":1,"rulebook":"demo","source":"` + lineFrom +
 			`","tags":["part:base"],"version":"1.0.0"}` + "\n",
 		agentLockPath: lock,
 		".git":        gitFile,

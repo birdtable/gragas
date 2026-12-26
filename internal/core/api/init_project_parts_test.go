@@ -53,7 +53,7 @@ func TestInitMovesThePartsOfASetUpProject(t *testing.T) {
 		t.Fatalf("ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
 	}
 	now := heldFiles(t, w, root)
-	if pin := now[".gragas/pin.json"]; !strings.Contains(pin, `"part:std"`) || !strings.Contains(pin, f.ContentHash) {
+	if pin := now[".gragas/pin.json"]; !strings.Contains(pin, `"part:std"`) {
 		t.Errorf("the pin is %s", pin)
 	}
 	if now[".gragas/state.json"] != before[".gragas/state.json"] {

@@ -93,8 +93,7 @@ func TestInitFillsTheRunLineFromTheRelease(t *testing.T) {
 // rules: a tool is in use only where a rule of the pin's parts holds it.
 func pinnedToStd(t *testing.T, u upProject) upProject {
 	t.Helper()
-	sum := porttest.TreeSum(u.release(t, "1.0.0"))
-	u.files = map[string]string{pinFile: strings.Replace(upPin("1.0.0", sum), "part:base", "part:std", 1)}
+	u.files = map[string]string{pinFile: strings.Replace(upPin("1.0.0"), "part:base", "part:std", 1)}
 	return u
 }
 

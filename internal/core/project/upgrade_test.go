@@ -155,18 +155,18 @@ func TestCheckerCodeChangesAreShownByName(t *testing.T) {
 // TestAnUpgradePlanSaysFirstHowItsTargetWasChosen: straight after the move
 // come how the release was chosen, the pin's own move with the hash and where
 // it comes from, what the withdrawn list says and a newer release, in that
-// order and before any rule; and the delta holds the pin's two fields. Risk: a
+// order and before any rule; and the delta holds the pin's version. Risk: a
 // pin moved, or a newer release left behind, that the plan does not show.
 func TestAnUpgradePlanSaysFirstHowItsTargetWasChosen(t *testing.T) {
 	t.Parallel()
 	in := upgradeIn()
 	in.Chosen, in.Newer = "given on the command", "1.4.0"
 	in.Withdrawn = "release 1.3.0 is not withdrawn, as the source's list says now"
-	in.Pin = &project.PinMove{File: ".gragas/pin.json", From: "1.2.0", FromHash: "t2:old", Hash: "t2:new", By: project.BySource}
+	in.Pin = &project.PinMove{File: ".gragas/pin.json", From: "1.2.0", Hash: "t2:new", By: project.BySource}
 	delta, secs := project.PlanUpgrade(in)
 	want := []string{
 		"release 1.3.0 is the target: given on the command",
-		".gragas/pin.json moves from release 1.2.0 to 1.3.0, held to content_hash t2:new, which the source gives: the project holds no record of this release",
+		".gragas/pin.json moves from release 1.2.0 to 1.3.0, held to fingerprint t2:new, which the source gives: the project holds no record of this release",
 		in.Withdrawn,
 		"the source lists release 1.4.0, newer than 1.3.0",
 	}
@@ -176,7 +176,6 @@ func TestAnUpgradePlanSaysFirstHowItsTargetWasChosen(t *testing.T) {
 	moved := []model.Change{
 		{Entity: "lock", Field: "release", Before: "1.2.0", After: "1.3.0"},
 		{Entity: "pin", Field: "version", Before: "1.2.0", After: "1.3.0"},
-		{Entity: "pin", Field: "content_hash", Before: "t2:old", After: "t2:new"},
 	}
 	if !slices.Equal(delta.Changes, moved) {
 		t.Errorf("the delta is %+v, want %+v", delta.Changes, moved)
@@ -191,13 +190,13 @@ func TestAnUpgradePlanNamesEachFileInTheOrderItIsWritten(t *testing.T) {
 	t.Parallel()
 	in := upgradeIn()
 	in.Files.State = "state.json"
-	in.Pin = &project.PinMove{File: "pin.json", From: "1.2.0", FromHash: "t2:old", Hash: "t2:new", By: project.ByCommand}
+	in.Pin = &project.PinMove{File: "pin.json", From: "1.2.0", Hash: "t2:new", By: project.ByCommand}
 	in.Waivers = []model.Waiver{upgradeWaiver("w-1", "go.wrap.1", model.WaiverActive), upgradeWaiver("w-2", "go.dead.3", model.WaiverExpired)}
 	delta, secs := project.PlanUpgrade(in)
 	want := []string{
 		"waivers.jsonl: 1 waiver re-keyed, and 1 redundant waiver kept and marked closed",
 		"state.json: what the source withdraws, as read today",
-		"pin.json: release 1.3.0 and its content_hash",
+		"pin.json: release 1.3.0",
 		"lock.json: release 1.3.0, its commit, its fingerprint and the digest of each of its files",
 		"history.jsonl: one line for this yes",
 	}
@@ -211,7 +210,7 @@ func TestAnUpgradePlanNamesEachFileInTheOrderItIsWritten(t *testing.T) {
 		{Entity: "waiver:w-1", Field: "rule", Before: "go.wrap.1", After: "go.errors.7"},
 		{Entity: "waiver:w-2", Field: "state", Before: "expired", After: "closed"},
 	}
-	if n := len(delta.Changes); n != 5 || !slices.Equal(delta.Changes[3:], moved) {
+	if n := len(delta.Changes); n != 4 || !slices.Equal(delta.Changes[2:], moved) {
 		t.Errorf("the delta = %+v, want it to end %+v", delta.Changes, moved)
 	}
 }

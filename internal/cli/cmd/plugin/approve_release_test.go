@@ -14,23 +14,23 @@ import (
 // lock's, and keeps each release it was asked for.
 type releaseSession struct {
 	*session
-	from []model.Pin
+	from []model.NamedRelease
 }
 
-func (s *releaseSession) PluginReleaseApprovals(ctx context.Context, from model.Pin) ([]model.PluginApproval, error) {
+func (s *releaseSession) PluginReleaseApprovals(ctx context.Context, from model.NamedRelease) ([]model.PluginApproval, error) {
 	s.from = append(s.from, from)
 	return s.PluginLockApprovals(ctx)
 }
 
-func (s *releaseSession) PluginReleaseApprove(ctx context.Context, from model.Pin, d model.Digest) ([]model.PluginApproval, error) {
+func (s *releaseSession) PluginReleaseApprove(ctx context.Context, from model.NamedRelease, d model.Digest) ([]model.PluginApproval, error) {
 	s.from = append(s.from, from)
 	return s.PluginLockApprove(ctx, d)
 }
 
 // theRelease is the words that name a release, and releaseLine the plan's line
 // of it as the fake session makes a line.
-func theRelease() model.Pin {
-	return model.Pin{Source: "a b", Version: "1.0.0", ContentHash: "t2:" + strings.Repeat("0", 64)}
+func theRelease() model.NamedRelease {
+	return model.NamedRelease{Source: "a b", Version: "1.0.0", ContentHash: "t2:" + strings.Repeat("0", 64)}
 }
 
 const releaseLine = "<gragas><plugin><approve><--from><a b><--version><1.0.0><--content-hash><t2:0000000000000000000000000000000000000000000000000000000000000000>"

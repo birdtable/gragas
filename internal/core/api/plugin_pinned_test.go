@@ -53,7 +53,7 @@ func pinnedWith(t *testing.T, ships map[string]string, rows []model.LockPlugin, 
 		t.Fatal(err)
 	}
 	lock, err := project.WriteLockRecord(model.LockRecord{
-		Release: l.Pin.Rulebook, Version: l.Pin.Version, Fingerprint: l.Pin.ContentHash,
+		Release: l.Pin.Rulebook, Version: l.Pin.Version, Fingerprint: l.Records.Lock.Fingerprint,
 		Files: []model.LockFile{{Path: format.RulebookFile, Digest: digest.Prefixed(doc)}}, Tools: []model.LockFile{}, Plugins: rows,
 	})
 	if err != nil {
@@ -61,7 +61,7 @@ func pinnedWith(t *testing.T, ships map[string]string, rows []model.LockPlugin, 
 	}
 	files := map[string]string{
 		".git": "gitdir: elsewhere\n", ".gragas/lock.json": string(lock), "sub/a.txt": "a\n",
-		".gragas/pin.json": `{"content_hash":"` + l.Pin.ContentHash + `","format":1,"rulebook":"example","source":"` + l.Pin.Source + `","tags":["part:base"],"version":"0.9.0"}` + "\n",
+		".gragas/pin.json": `{"format":1,"rulebook":"example","source":"` + l.Pin.Source + `","tags":["part:base"],"version":"0.9.0"}` + "\n",
 	}
 	if edit != nil {
 		edit(files)
@@ -338,7 +338,7 @@ func TestThePluginsOfEachRulebookAreItsOwnReleases(t *testing.T) {
 				Files:   []model.LockFile{{Path: table}, {Path: at + "plugin.json"}, {Path: at + "plugin.wasm"}},
 				Plugins: []model.LockPlugin{{Name: "yak", Version: "2.0.0", Digest: string(bundle.Read)}}}
 			c.edit(&lock)
-			other := project.Loaded{PinPath: l.PinPath, Pin: model.Pin{Rulebook: "other", Source: from, Version: "0.9.0", ContentHash: hash, Format: 1}}
+			other := project.Loaded{PinPath: l.PinPath, Pin: model.Pin{Rulebook: "other", Source: from, Version: "0.9.0", Format: 1}}
 			other.Records.Lock = &lock
 			coreapi.HoldsToo(b, other)
 

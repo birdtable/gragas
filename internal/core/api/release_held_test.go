@@ -48,13 +48,14 @@ func TestCheckReadsAPinnedTableReleaseAsItWasWalked(t *testing.T) {
 				t.Fatal(err)
 			}
 			project := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n",
-				".gragas/pin.json": `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"}
+				".gragas/pin.json": `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"}
 			if c.folder {
 				project[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"
 				for at, data := range tables {
 					project["book/"+at] = data
 				}
 			}
+			project[".gragas/lock.json"] = relock(t, w.World, root, sum)
 			w.Seed(string(root), project)
 			p := w.Ports()
 			if !c.folder {

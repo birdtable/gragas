@@ -62,7 +62,7 @@ func (k kitSession) lockUnshown(ctx context.Context) error {
 }
 
 // releaseApprovals is the approvals of the plugins of the release from names.
-func (k kitSession) releaseApprovals(ctx context.Context, from model.Pin) ([]model.PluginApproval, error) {
+func (k kitSession) releaseApprovals(ctx context.Context, from model.NamedRelease) ([]model.PluginApproval, error) {
 	world, err := k.withRemote("plugin approve")
 	if err != nil {
 		return nil, err
@@ -74,14 +74,14 @@ func (k kitSession) releaseApprovals(ctx context.Context, from model.Pin) ([]mod
 
 // PluginReleaseApprovals says what approving every plugin of the release
 // from names covers.
-func (k kitSession) PluginReleaseApprovals(ctx context.Context, from model.Pin) ([]model.PluginApproval, error) {
+func (k kitSession) PluginReleaseApprovals(ctx context.Context, from model.NamedRelease) ([]model.PluginApproval, error) {
 	return k.s.each(k.releaseApprovals(ctx, from))
 }
 
 // PluginReleaseApprove records the approval of every plugin of the release
 // from names, or of none. It waits for the state folder's lock as PluginApprove
 // does.
-func (k kitSession) PluginReleaseApprove(ctx context.Context, from model.Pin, d model.Digest) ([]model.PluginApproval, error) {
+func (k kitSession) PluginReleaseApprove(ctx context.Context, from model.NamedRelease, d model.Digest) ([]model.PluginApproval, error) {
 	if k.s.json {
 		if err := k.s.unshown(k.releaseApprovals(ctx, from)); err != nil {
 			return nil, err

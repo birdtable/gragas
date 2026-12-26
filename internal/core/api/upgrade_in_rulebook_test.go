@@ -16,7 +16,6 @@ import (
 // Risk: a circle, as init refuses the folder and upgrade names init.
 func TestAnUpgradeInARulebooksFolderSendsNobodyToInit(t *testing.T) {
 	t.Parallel()
-	other := "t2:" + strings.Repeat("0", 64)
 	lists := []string{"1.0.0"}
 	for name, c := range map[string]struct {
 		u    upProject
@@ -24,13 +23,11 @@ func TestAnUpgradeInARulebooksFolderSendsNobodyToInit(t *testing.T) {
 		says string
 	}{
 		"a pin of a built release, no lock": {u: upProject{lists: lists, pin: "1.0.0"}},
-		"a pin of the source, no lock": {u: upProject{lists: lists, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.1.0", porttest.TreeSum(sourceTree()))},
+		"a pin of the source, no lock": {u: upProject{lists: lists, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.1.0")},
 			plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 				w.SeedFolderRelease(upFrom, "v1.1.0", sourceTree())
 			}}},
-		"no pin": {u: upProject{lists: lists, pin: "1.0.0", files: map[string]string{pinFile: ""}}},
-		"a release refused, no lock": {u: upProject{lists: lists, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", other)}},
-			word: model.Refused, says: "hash-mismatch"},
+		"no pin":               {u: upProject{lists: lists, pin: "1.0.0", files: map[string]string{pinFile: ""}}},
 		"a version not listed": {u: upProject{lists: lists, pin: "1.0.0", lock: "1.0.0", given: "1.2.9"}, word: model.Refused, says: "lists no release 1.2.9"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -75,10 +72,10 @@ func TestProjectInitSaysWhatTheFirstPinChangesForCheck(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, root, f := unlocked(t, func(hash string) map[string]string {
+			w, root, f := unlocked(t, func() map[string]string {
 				files := map[string]string{c.book: "x\n"}
 				if c.pinned {
-					files[".gragas/pin.json"] = builtPin(hash)
+					files[".gragas/pin.json"] = builtPin()
 				}
 				return files
 			})
