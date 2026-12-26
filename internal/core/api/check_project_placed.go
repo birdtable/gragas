@@ -181,7 +181,10 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 			one.files = append(one.files, f)
 		}
 	}
-	built, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say}).built(ctx, one, c.in)
+	own := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say})
+	// a link where a line's file would be must not cost the comparison
+	own.noLines = true
+	built, err := own.built(ctx, one, c.in)
 	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
 		c.differs(path.Join(c.l.Folder, ".gragas", presetsDir, tool, c.from.owns[tool]), r.Reason, r.Hint)
 		return nil
@@ -206,16 +209,16 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 	for _, line := range built.lacking {
 		c.unchecked(line)
 	}
-	// own is whether the project keeps a file of its own for the tool: then
+	// keeps is whether the project keeps a file of its own for the tool: then
 	// compare is asked, equal bytes or not, since a line may be in no placed
 	// file, or one the plugin could not read.
 	linters := c.linterFiles(tool, built.files)
-	own := len(linters) > 0
+	keeps := len(linters) > 0
 	for _, f := range built.files {
 		c.bytes(f)
-		own = own || f.Own != ""
+		keeps = keeps || f.Own != ""
 	}
-	if !own {
+	if !keeps {
 		return nil
 	}
 	return c.compare(ctx, tool, built.files, linters)

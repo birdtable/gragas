@@ -23,7 +23,7 @@ func noteNoBuild(tool string, to *toPlace) {
 
 // noteBuilt adds to to's notes the lines m's build answers for the project.
 func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugin.AddLine, to *toPlace) error {
-	if len(answered) == 0 {
+	if o.noLines || len(answered) == 0 {
 		return nil
 	}
 	repo, err := o.tree.FS(o.root)
