@@ -268,7 +268,10 @@ func TestAnUpgradeStopsAtAPlaceTheNewReleaseDoesNotDeclare(t *testing.T) {
 			u.files[pinFile] = strings.Replace(pin, `"rulebook"`, namedViews+`"rulebook"`, 1)
 			if c.list != "" {
 				u.ask = func(a *coreapi.ProjectAsk) { a.NamesFile = "/names" }
-				u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) { w.SeedOutside("/names", c.list) }
+				u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+					t.Helper()
+					w.SeedOutside("/names", c.list)
+				}
 			}
 			_, _, r, err := upgraded(t, u)
 			if err != nil {

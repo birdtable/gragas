@@ -90,6 +90,34 @@ func TestUpgradeSaysAPlacedFileHoldsNoRuleOfItsTool(t *testing.T) {
 		"holds none of the release's rules for it, since the project's parts (base) have none")
 }
 
+// TestUpgradeAndPresetNameALeftOutRuleOverARightFile: a project that follows
+// Go has rules the stand-in plugin serves no target of, and preset and upgrade
+// each name them over a placed file they leave as it is. The source is this
+// test's own, since it moves it on. Risk: a rule that holds nothing, said only
+// on the day the file is written.
+func TestUpgradeAndPresetNameALeftOutRuleOverARightFile(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := newPlacingSource(t, env)
+	first := source.release(t, "")
+	dir := newFolder(t)
+	ends(t, "init --apply", run(t, dir, env, append(source.initGoArgs(first), "--apply")...), 0, "done")
+	left := []string{"the file placed for golangci-lint leaves out ", "go.errors.1", "for a target the tool's plugin doesn't cover"}
+	ends(t, "preset over the file as placed", run(t, dir, env, "preset"), 0, append(left, "nothing to do")...)
+	// a release that tightens a rule no entry of the file holds
+	const targets = "core/base/rules/targets.jsonl"
+	write(t, source.book, targets, replaced(t, read(t, source.book, targets), `of its own.","strength":"should"`, `of its own.","strength":"must"`, 1))
+	commitAll(t, source.book, env)
+	source.release(t, first.folder)
+	before := read(t, dir, placedPreset)
+	ends(t, "upgrade over the file as placed", run(t, dir, env, "upgrade"), 6, left...)
+	ends(t, "upgrade --apply", run(t, dir, env, "upgrade", "--apply"), 0, "done")
+	if got := read(t, dir, placedPreset); got != before {
+		t.Errorf("the upgrade wrote the placed file, so the line was not said over a file left as it is:\n%s", got)
+	}
+}
+
 // TestInitPlacesAPresetThatPresetKeepsInAProject: the built binary over a
 // project set up on a release gragas built, whose tool can't extend an
 // installed build. init shows the file and writes nothing before the yes, and
