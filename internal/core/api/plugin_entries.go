@@ -178,7 +178,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	if r.found != nil {
 		r.found(steps.Tool())
 	}
-	got, err := plugins.Entries(ctx, p, r.mirrored(steps, name, dir, model.Root(sc.Dir), above), plugin.PlanRequest{
+	got, err := plugins.Entries(ctx, p, r.mirrored(steps, p.Manifest(), name, dir, model.Root(sc.Dir), above), plugin.PlanRequest{
 		ToolVersion: steps.Tool().Version,
 		Scratch:     &sc.Dir,
 		Config:      cfg,
@@ -192,7 +192,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 
 // mirrored is steps with the files a read names copied into the scratch folder
 // first: a read of a config, or of the project's own files.
-func (r pluginRead) mirrored(steps port.StepRunner, name, dir string, scratch model.Root, above *aboveConfig) plugins.Runner {
+func (r pluginRead) mirrored(steps port.StepRunner, m plugin.Tool, name, dir string, scratch model.Root, above *aboveConfig) plugins.Runner {
 	if name == "" && !r.project {
 		return steps
 	}
