@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`gragas upgrade` stops at a place that `.gragas/pin.json` names and the new release does not declare, also where that release places no file, as `gragas init` does."
+time: 2026-12-26T20:30:00Z
