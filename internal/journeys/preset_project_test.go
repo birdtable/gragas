@@ -64,6 +64,7 @@ func noGoRuleForBaseAlone(t *testing.T, env map[string]string, s builtSource, r 
 	ends(t, "preset with base alone", run(t, dir, env, "preset"), 6, none)
 	s.moveOn(t, "2.0.0")
 	s.release(t, r.folder)
+	gone()
 	ends(t, "upgrade with base alone", run(t, dir, env, "upgrade"), 6, none)
 }
 
