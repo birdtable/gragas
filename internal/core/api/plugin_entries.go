@@ -116,6 +116,17 @@ type pluginRead struct {
 	project bool
 }
 
+// release gives back a read's scratch folder. The mirror opened it through
+// the writer, and a folder held open is not removed; a read with no writer
+// mirrors nothing, so it holds nothing.
+func (r pluginRead) release(made model.Scratch) error {
+	var held error
+	if r.writer != nil {
+		held = r.writer.LetGo(made.Dir)
+	}
+	return errors.Join(held, r.sandbox.Release(made))
+}
+
 // entries is the entries call over the config named name, whose content is
 // data, with the floor configFloor gives the name. The scratch folder holds that
 // copy and nothing of the repository, and is released whatever happens; a
@@ -162,8 +173,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	reached = sc.Level
 	made := sc
 	defer func() {
-		// the mirror opened the folder, and a folder held open is not removed
-		if rerr := errors.Join(r.writer.LetGo(made.Dir), r.sandbox.Release(made)); rerr != nil && err == nil {
+		if rerr := r.release(made); rerr != nil && err == nil {
 			out, err = plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be released: %w", tool, rerr)
 		}
 	}()
