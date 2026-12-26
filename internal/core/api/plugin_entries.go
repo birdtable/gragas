@@ -200,6 +200,14 @@ func (r pluginRead) mirrored(steps port.StepRunner, m plugin.Tool, name, dir str
 	if folder, placed := project.PlacedIn(name); placed && !r.project {
 		c.beside = &besidePlaced{dir: folder, config: path.Base(name)}
 	}
+	if m.Config == nil || m.Config.Project == nil || !*m.Config.Project {
+		own := path.Base(name)
+		if above != nil {
+			own = path.Join(dir, own)
+		}
+		// no level: a built file is judged by the lock and not by its kind
+		c.own = &configOnly{tool: m.Tool, config: own, judge: aboveFor(r.tree, r.root, m, model.Sandboxed)}
+	}
 	return c
 }
 
