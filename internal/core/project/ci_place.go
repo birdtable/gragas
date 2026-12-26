@@ -161,10 +161,26 @@ func checkStep(step *ordered.Map, check string, goPath []string) string {
 	if strings.TrimSpace(rest) != "" {
 		return "it holds something after it"
 	}
+	if leavesRunning(text) {
+		return "it leaves a program running in the background, which could change what check held: take the & or &> out"
+	}
 	if held, why := runs(heldText{text: text, ends: true, goPath: goPath}, check); !held {
 		return first(why, "its failing does not end the step")
 	}
 	return ""
+}
+
+// leavesRunning is whether a command of text goes on beside those after it: one
+// that & ends, or one with &>, which sh reads as an & and a redirection. A line
+// that cannot be read is runs's to refuse.
+func leavesRunning(text string) bool {
+	for line := range strings.Lines(text) {
+		parts, _ := shellLine(strings.TrimRight(line, "\n"))
+		if slices.ContainsFunc(parts, func(p shellPart) bool { return p.end == "&" || strings.Contains(p.text, "&>") }) {
+			return true
+		}
+	}
+	return false
 }
 
 // jobUnsafe is why job has something the line's file could take, or runs
