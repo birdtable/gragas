@@ -4,7 +4,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -59,11 +58,16 @@ func shortFolders(t *testing.T, env map[string]string) {
 	env[stateKey], env[cacheKey] = filepath.Join(root, "state"), filepath.Join(root, "cache")
 }
 
-// releasePin is a pin of release 1.0.0 of example from source, with the
-// content hash sum, or none when sum is "".
-func releasePin(t *testing.T, dir, source, sum string) {
+// releasePin is a pin of release 1.0.0 of example from source.
+func releasePin(t *testing.T, dir, source string) {
 	t.Helper()
-	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(sum, `"format":1,"rulebook":"example","source":`+strconv.Quote(source)+`,"tags":["part:go"],"version":"1.0.0"`))
+	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(`"format":1,"rulebook":"example","source":`+strconv.Quote(source)+`,"tags":["part:go"],"version":"1.0.0"`))
+}
+
+// lockExample is the lock of release 1.0.0 of example, as releaseRepo tags it.
+func lockExample(t *testing.T, dir string) {
+	t.Helper()
+	upgradeLock(t, dir, "example", "1.0.0", projectBook())
 }
 
 // cachedBooks is the rulebook.yaml of each copy the releases cache holds.
@@ -110,45 +114,39 @@ func ends(t *testing.T, what string, r result, code int, says ...string) {
 	}
 }
 
-var contentHashLine = regexp.MustCompile(`"content_hash":"(t2:[0-9a-f]{64})",`)
-
-// TestFetchKeepsAReleaseAtThePinsHashAndFetchesAChangedCopyAgain: the built
-// binary over a project that pins a release of a local tagged bare
-// repository. A first pin, with no content_hash, is fetched to say the line
-// to add and keeps nothing; with that line, a dry run plans the fetch and
-// reaches nothing, fetch --apply places the copy and check judges the project
-// against it; a byte planted in the copy is refused by the next check, and
-// fetch --apply removes the copy and fetches it again, after which a second
-// fetch has nothing to do. Risk: a release kept at another hash than the
-// pin's, a changed copy read as the release, or a fetch that writes the pin.
-func TestFetchKeepsAReleaseAtThePinsHashAndFetchesAChangedCopyAgain(t *testing.T) {
+// TestFetchKeepsAReleaseAtTheLocksFingerprintAndFetchesAChangedCopyAgain: the
+// built binary over a project that pins a release of a local tagged bare
+// repository. With no lock, fetch is not ready and keeps nothing. With the
+// lock, a dry run plans the fetch and reaches nothing, fetch --apply places the
+// copy and check judges the project against it; a byte planted in the copy is
+// refused by the next check, and fetch --apply removes the copy and fetches it
+// again, after which a second fetch has nothing to do. Risk: a release read
+// with no lock, kept at another hash than the lock's, a changed copy read as
+// the release, or a fetch that writes the pin.
+func TestFetchKeepsAReleaseAtTheLocksFingerprintAndFetchesAChangedCopyAgain(t *testing.T) {
 	t.Parallel()
 	env := ruleEnv(t)
 	shortFolders(t, env)
 	source := releaseRepo(t, env)
 	dir := projectRepo(t, "gate")
 	holdTiers(t, dir, "gate")
-	releasePin(t, dir, source, "")
+	releasePin(t, dir, source)
+	pin := read(t, dir, filepath.Join(".gragas", "pin.json"))
 
-	first := run(t, dir, env, "fetch", "--apply")
-	ends(t, "fetch of a first pin", first, 0, "done", "nothing was kept")
-	m := contentHashLine.FindStringSubmatch(flat(first.stdout + first.stderr))
-	if m == nil {
-		t.Fatalf("fetch of a first pin names no content_hash line\n%s%s", first.stdout, first.stderr)
-	}
-	pin, err := os.ReadFile(filepath.Join(dir, ".gragas", "pin.json"))
-	if err != nil || strings.Contains(string(pin), "content_hash") {
-		t.Fatalf("fetch of a first pin wrote the pin: %q, %v", pin, err)
-	}
+	ends(t, "fetch with no lock", run(t, dir, env, "fetch", "--apply"), 4, "not ready", ".gragas/lock.json")
 	if kept := cachedBooks(t, env); len(kept) != 0 {
-		t.Fatalf("fetch of a first pin kept %q", kept)
+		t.Fatalf("fetch with no lock kept %q", kept)
 	}
 
-	releasePin(t, dir, source, m[1])
+	lockExample(t, dir)
+	sum := fingerprintOf(t, projectBook())
 	ends(t, "check before the fetch", run(t, dir, env, "check"), 4, "not ready", "gragas fetch --apply")
 	ends(t, "fetch without --apply", run(t, dir, env, "fetch"), 0, "nothing was fetched yet", "gragas fetch --apply")
-	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched", m[1])
+	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched", sum)
 	ends(t, "check of the fetched release", run(t, dir, env, "check"), 0, "done")
+	if now := read(t, dir, filepath.Join(".gragas", "pin.json")); now != pin {
+		t.Fatalf("fetch wrote the pin: %q", now)
+	}
 
 	book := cachedBook(t, env)
 	if err := os.Chmod(book, 0o644); err != nil {
@@ -202,12 +200,8 @@ func TestFetchSaysNoNameOfTheNamesList(t *testing.T) {
 	shortFolders(t, env)
 	source := releaseRepo(t, env)
 	dir := projectRepo(t, "gate")
-	releasePin(t, dir, source, "")
-	m := contentHashLine.FindStringSubmatch(flat(run(t, dir, env, "fetch", "--apply").stdout))
-	if m == nil {
-		t.Fatal("fetch of a first pin names no content_hash line")
-	}
-	releasePin(t, dir, source, m[1])
+	releasePin(t, dir, source)
+	lockExample(t, dir)
 	list := filepath.Join(filestest.Private(t), "list.txt")
 	filestest.WriteFile(t, list, []byte("example\n"))
 	env["GRAGAS_NAMES_FILE"] = list

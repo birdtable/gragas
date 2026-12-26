@@ -58,7 +58,7 @@ func pluginPresetCopy(t *testing.T) string {
 		copyTree(t, d, dir)
 	}
 	repotest.CopyTree(t, rels, filepath.ToSlash(release), filepath.Join(dir, filepath.FromSlash(pinned.Releases)))
-	for _, f := range []string{"tools.yaml", pinned.PinFile} {
+	for _, f := range []string{"tools.yaml", pinned.PinFile, pinned.FingerprintFile} {
 		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		if err != nil {
 			t.Fatal(err)

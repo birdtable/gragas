@@ -98,9 +98,9 @@ type PluginApprovals interface {
 	// PluginLockApprovals does for a lock. The release is read from the releases
 	// cache alone: one it does not hold is coreapi.ErrNotReady, and one that is
 	// refused, or named by words that name none, coreapi.ErrReleaseNamed.
-	PluginReleaseApprovals(ctx context.Context, from model.Pin) ([]model.PluginApproval, error)
+	PluginReleaseApprovals(ctx context.Context, from model.NamedRelease) ([]model.PluginApproval, error)
 	// PluginReleaseApprove records the approval of each of them, when d is the
 	// one digest over them all, as PluginLockApprove does for a lock. Nothing in
 	// the working folder is written.
-	PluginReleaseApprove(ctx context.Context, from model.Pin, d model.Digest) ([]model.PluginApproval, error)
+	PluginReleaseApprove(ctx context.Context, from model.NamedRelease, d model.Digest) ([]model.PluginApproval, error)
 }

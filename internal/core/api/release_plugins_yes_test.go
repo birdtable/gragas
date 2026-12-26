@@ -335,7 +335,7 @@ func TestAnInitBeforeTheApprovalWritesNothingAndAfterItWritesAll(t *testing.T) {
 	if !found {
 		t.Fatalf("the line %q names no digest", line)
 	}
-	from := model.Pin{Source: b.source, Version: b.ver, ContentHash: b.hash}
+	from := model.NamedRelease{Source: b.source, Version: b.ver, ContentHash: b.hash}
 	rs := coreapi.Releases{Cache: releasesCache, Contracts: b.w.Ports().Schema, Fetch: true}
 	if _, err := coreapi.PluginReleaseApprove(t.Context(), b.w.Ports(), b.root, from, rs, model.Digest(rows)); err != nil {
 		t.Fatalf("the approval by the line: %v", err)

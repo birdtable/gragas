@@ -24,8 +24,8 @@ import (
 
 // readForRule is readProject for explain. Where one word in the form of a rule
 // id is asked and the releases cache holds no copy of the pinned release, that
-// release is fetched first, as fetch --apply does: held to the pin's
-// content_hash, or removed again. It is the one fetch a reading command makes,
+// release is fetched first, as fetch --apply does: held to the lock's
+// fingerprint, or removed again. It is the one fetch a reading command makes,
 // and it writes the releases cache alone. A path, a tool entry and every other
 // failure to read the project reach no network.
 func readForRule(ctx context.Context, p port.Ports, start, pinFile string, asked []string, ask listedAsk) (*projectRead, error) {

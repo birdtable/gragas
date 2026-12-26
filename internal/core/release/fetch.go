@@ -337,6 +337,12 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 	}
 	msg, err := ParseTagMessage(info.Message)
 	if err != nil {
+		// the hash stands in for a tag that states nothing, never for one
+		// TagStates refuses, which fetch would refuse too: a fingerprint line
+		// under another first line is a bad message, not a source's tag
+		if _, bad := TagStates(info, want.Name, want.Version); bad != nil {
+			return "", bad
+		}
 		if want.ContentHash != "" {
 			return "", nil
 		}
@@ -347,6 +353,12 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 	}
 	if msg.Version != want.Version {
 		return "", refuse(TagMessageBad, "the tag v%s of %s says it is release %s", want.Version, cut(want.Source), msg.Version)
+	}
+	if msg.Fingerprint == "" {
+		// a "fingerprint:" line that parsed as none is no silence either
+		if _, bad := TagStates(info, msg.Rulebook, want.Version); bad != nil {
+			return "", bad
+		}
 	}
 	if msg.Fingerprint == "" && want.ContentHash == "" {
 		return "", notStated(HashEmpty, "the tag v%s of %s states no \"fingerprint: \" line, and %s is empty", want.Version, cut(want.Source), field)

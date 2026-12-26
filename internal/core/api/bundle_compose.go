@@ -12,7 +12,7 @@ import (
 
 // left is why a pinned release was left out of what a book is composed of:
 // why in the reader's words, "" for the plain notice, and refused when the
-// release does not hold to the pin's content hash or its digest list, which
+// release does not hold to the recorded fingerprint or its digest list, which
 // a fetch does not mend, so the contract checks make it a finding.
 type left struct {
 	why     string

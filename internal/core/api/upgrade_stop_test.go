@@ -49,7 +49,7 @@ func TestAnUpgradeStopsWhereThereIsNothingToMoveForward(t *testing.T) {
 		{name: "a folder given for a version", pin: upgradePin("1.3.0"), lock: upgradeLock("acme", "1.2.0"), given: "../1.3.0", word: model.Refused, hint: "name the release to upgrade to by its version, as 1.2.0", says: "not a version"},
 		{name: "a folder pin", pin: folder, lock: upgradeLock("acme", "1.2.0"), upToDate: true, says: "no release to upgrade"},
 		{name: "a folder pin with no lock", pin: folder, upToDate: true, says: "no release to upgrade"},
-		{name: "no lock", pin: upgradePin("1.3.0"), word: model.NotReady, hint: project.InitLine, says: "no .gragas/lock.json", noLock: true},
+		{name: "no lock", pin: upgradePin("1.3.0"), word: model.NotReady, hint: "put .gragas/lock.json back as it was committed; " + project.InitLine + " is for a project that was never locked", says: "the project holds no release to upgrade from", noLock: true},
 		{name: "another rulebook", pin: upgradePin("1.3.0"), lock: upgradeLock("other", "1.2.0"), word: model.Refused, hint: statusLine, says: "a switch, not an upgrade"},
 		{name: "ahead of the pin", pin: upgradePin("1.3.0"), lock: upgradeLock("acme", "1.10.0"), word: model.Refused, hint: statusLine, says: "is older than 1.10.0"},
 	} {

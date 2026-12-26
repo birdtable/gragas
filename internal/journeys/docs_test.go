@@ -289,7 +289,7 @@ func TestDocsOfAProjectWritesThePinnedRelease(t *testing.T) {
 		t.Fatal("the cache holds no rule file")
 	}
 	before := tree(t, filepath.Join(dir, "pages"))
-	ends(t, "docs of a changed release", run(t, dir, env, args...), 4, "not ready", "it is not read")
+	ends(t, "docs of a changed release", run(t, dir, env, args...), 4, "not ready", "not held to", "is not read")
 	if !maps.Equal(before, tree(t, filepath.Join(dir, "pages"))) {
 		t.Error("a changed release was written")
 	}

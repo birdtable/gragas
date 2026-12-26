@@ -139,7 +139,7 @@ func explorerPage(ctx context.Context, p port.Ports, req model.ExplorerRequest, 
 		}
 		return made, err
 	}
-	l, err := loadProject(ctx, p, req.NamesFile, string(req.Here), req.PinFile)
+	l, err := loadLocked(ctx, p, readersOf(p), req.NamesFile, string(req.Here), req.PinFile)
 	if err != nil {
 		return pageMade{}, projectNotReady(err)
 	}

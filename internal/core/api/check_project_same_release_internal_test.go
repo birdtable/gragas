@@ -22,7 +22,7 @@ const (
 func followed() (model.Pin, model.LockRecord) {
 	sum := porttest.TreeSum(lookingFiles("one\n"))
 	d := digest.Prefixed([]byte("one"))
-	return model.Pin{Rulebook: "example", Source: lookingFrom, Tags: []string{"part:go"}, Version: "1.0.0", ContentHash: sum},
+	return model.Pin{Rulebook: "example", Source: lookingFrom, Tags: []string{"part:go"}, Version: "1.0.0"},
 		model.LockRecord{Release: "example", Version: "1.0.0", Commit: strings.Repeat("c", 40), Fingerprint: sum, Package: "vendor/rules",
 			Files:   []model.LockFile{{Path: "rules.json", Digest: d}},
 			Tools:   []model.LockFile{{Path: "tools/a", Digest: d}},
@@ -80,9 +80,9 @@ func askedOfMain() ProjectAsk { return ProjectAsk{BaseRef: "origin/main"} }
 // only where the pin and the lock both say the same of it; the files written
 // into the project, and what the pin says beside its release, are no part of it.
 //
-// Risk: a change to the lock alone, or to the key, opens the road on which the
-// source is not asked. Planted: releaseNamed without its key; the lock compared
-// by its version and fingerprint alone; Written not taken out.
+// Risk: a change to the lock alone opens the road on which the source is not
+// asked. Planted: the lock compared by its version and fingerprint alone;
+// Written not taken out.
 func TestAChangedPinOrLockIsNotTheBasesRelease(t *testing.T) {
 	t.Parallel()
 	other := digest.Prefixed([]byte("two"))
@@ -98,8 +98,6 @@ func TestAChangedPinOrLockIsNotTheBasesRelease(t *testing.T) {
 		"the pin's rulebook":    {func(p *model.Pin, _ *model.LockRecord) { p.Rulebook = "another" }, false},
 		"the pin's source":      {func(p *model.Pin, _ *model.LockRecord) { p.Source += "-two" }, false},
 		"the pin's version":     {func(p *model.Pin, _ *model.LockRecord) { p.Version = "1.0.1" }, false},
-		"the pin's hash":        {func(p *model.Pin, _ *model.LockRecord) { p.ContentHash = porttest.TreeSum(lookingFiles("two\n")) }, false},
-		"the pin's key":         {func(p *model.Pin, _ *model.LockRecord) { p.KeyFingerprint = "SHA256:" + strings.Repeat("A", 43) }, false},
 		"the lock's release":    {func(_ *model.Pin, l *model.LockRecord) { l.Release = "another" }, false},
 		"the lock's version":    {func(_ *model.Pin, l *model.LockRecord) { l.Version = "1.0.1" }, false},
 		"the lock's commit":     {func(_ *model.Pin, l *model.LockRecord) { l.Commit = strings.Repeat("d", 40) }, false},

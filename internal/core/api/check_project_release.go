@@ -154,10 +154,9 @@ func testedOf(t *model.Tested, tool string) string {
 
 // heldAtPin holds the cached copy of l's pinned release to the lock where the
 // lock holds that release, as AtLock holds the lock's copy where the pin was
-// bumped past it: the pin's content_hash says the copy is the tree the pin
-// names, and the digest the lock holds for each file of the release says that
-// tree is the release the lock's yes accepted, so a pin whose content_hash
-// was moved by hand to another tree is not read. A folder pin, a project with
+// bumped past it: the lock's fingerprint says the copy is the tree the lock's
+// yes accepted, and the digest the lock holds for each file of the release
+// says each file of it is that release's. A folder pin, a project with
 // no lock and a pin AtLock moved hold nothing more here. Only check holds it:
 // explain's warm read reads the lock and the manifests, not the book.
 func heldAtPin(tree port.Tree, l project.Loaded) error {

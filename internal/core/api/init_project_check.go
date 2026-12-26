@@ -28,10 +28,9 @@ func (f ProjectInit) pin() model.Pin {
 		pin.Publishers = f.code.answer.Publishers
 		return pin
 	}
-	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: f.tags(), Version: f.Version, ContentHash: f.ContentHash, Places: f.Places, Publishers: f.code.answer.Publishers}
+	pin := model.Pin{Rulebook: f.Rulebook, Source: f.Source, Tags: f.tags(), Version: f.Version, Places: f.Places, Publishers: f.code.answer.Publishers}
 	if f.replaced != nil {
 		// a pin replaced keeps what the project named about itself
-		pin.KeyFingerprint = f.replaced.KeyFingerprint
 		if pin.Places == nil {
 			pin.Places = f.replaced.Places
 		}
@@ -112,11 +111,6 @@ func (f ProjectInit) Check(p port.Ports) error {
 
 // checkPin reads the pin the form would write as a pin file is read.
 func (f ProjectInit) checkPin(p port.Ports) error {
-	if f.ContentHash == "" {
-		// the tag's message states the hash: a stand-in is rendered here
-		// so the rest of the pin is still checked.
-		f.ContentHash = release.TreeHash + strings.Repeat("0", 64)
-	}
 	pin, err := project.RenderPin(f.pin())
 	if err != nil {
 		return fmt.Errorf("the pin this form would write is refused: %w", err)
@@ -124,7 +118,31 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 	if _, err := project.ParsePin(p.FileNames, projectPinPath, pin); err != nil {
 		return fmt.Errorf("the pin this form would write is refused: %w", err)
 	}
-	return nil
+	// the pin states no hash, so a typed one is judged here, before any fetch
+	if f.ContentHash == "" || f.Source == "" {
+		return nil
+	}
+	// a names list that cannot be read ends this only where there is a refusal
+	// to say: without one, the plan says the list is unread
+	say, unread := planWords(p.Owned, f.NamesFile)
+	if unread != nil {
+		say = func(string) string { return "" }
+	}
+	switch err := release.WantForm(release.Want{Source: f.Source, Version: "1.0.0", ContentHash: f.ContentHash, Field: contentHashFlag, Say: say}); {
+	case err == nil:
+		return nil
+	case unread != nil:
+		return unread
+	default:
+		// the refusal holds each word whole, so the list is laid on it before
+		// it is cut, as pinned.unread does
+		if r, ok := errors.AsType[*release.Refused](err); ok {
+			if said, whole := r.Masked(say); whole {
+				return &maskedError{err: err, text: said}
+			}
+		}
+		return fmt.Errorf("%w", err)
+	}
 }
 
 // tags are the tags of the pin this form writes: the form's parts and kinds,

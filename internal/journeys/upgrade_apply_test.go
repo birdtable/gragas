@@ -21,12 +21,12 @@ func (s builtSource) initOn(t *testing.T, r builtRelease) string {
 }
 
 // onRelease fails the journey unless the pin and the lock of the project in
-// dir both name release r at its fingerprint.
+// dir both name release r, the lock at its fingerprint.
 func onRelease(t *testing.T, dir string, r builtRelease) {
 	t.Helper()
 	pin := read(t, dir, filepath.Join(".gragas", "pin.json"))
-	if !strings.Contains(pin, `"version":"`+r.version+`"`) || !strings.Contains(pin, r.fingerprint) {
-		t.Errorf("the pin is\n%s\nwant release %s at %s", pin, r.version, r.fingerprint)
+	if !strings.Contains(pin, `"version":"`+r.version+`"`) {
+		t.Errorf("the pin is\n%s\nwant release %s", pin, r.version)
 	}
 	l := projectLockOf(t, dir)
 	if l.Version != r.version || l.Fingerprint != r.fingerprint || len(l.Files) != len(r.files) {
@@ -96,7 +96,7 @@ func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 		"rule base.targets.1: should to must", "rule base.targets.2: active to retired",
 		"rule base.errors.1: replaced by base.errors.3", "rule base.errors.3: added",
 		"redundant, and closed: base.errors.1 is replaced by base.errors.3 in "+next.version,
-		next.fingerprint, "nothing was changed", "gragas upgrade --apply")
+		next.fingerprint, "nothing was changed", "gragas upgrade --content-hash")
 	if now := filesBelow(t, dir); !maps.Equal(now, before) {
 		t.Fatal("the plan of an upgrade changed the project's files")
 	}
@@ -126,13 +126,12 @@ func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 
 // TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit: a project
 // whose pin was written by hand names a tag that holds the rulebook's source
-// and no bundle, with the content hash of that tree, and has no lock. upgrade
+// and no bundle, and has no lock. upgrade
 // says in one line that the pinned release was not made with gragas release and that gragas
 // init sets the project up. That line, typed as it is, shows the pin it
 // replaces and writes nothing; with --apply it is refused until --publisher
 // names who publishes the release's check, and then leaves the pin and the
-// lock at the built release. A pin with another hash is refused and stays, and a
-// project that is set up is already pinned. Risk: the projects there are
+// lock at the built release, and a project that is set up is already pinned. Risk: the projects there are
 // today are told to run a command that then refuses their pin.
 func TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit(t *testing.T) {
 	t.Parallel()
@@ -141,16 +140,10 @@ func TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit(t *testing
 	source := newBuiltSource(t, env)
 	gitIn(t, source.book, env, "tag", "-a", "-m", "the source at 1.1.0", "v1.1.0")
 	gitIn(t, source.bare, env, "fetch", "-q", source.book, "refs/tags/v1.1.0:refs/tags/v1.1.0")
-	tree := fingerprintOf(t, releasable(t))
-	pinnedAt := func(sum string) string {
-		dir := newFolder(t)
-		put(t, dir, map[string]string{".gragas/pin.json": pinLine(sum, `"format":1,"rulebook":"fixture-base","source":`+strconv.Quote(source.bare)+
-			`,"tags":["part:base"],"version":"1.1.0"`)})
-		commitAll(t, dir, env)
-		return dir
-	}
-
-	dir := pinnedAt(tree)
+	dir := newFolder(t)
+	put(t, dir, map[string]string{".gragas/pin.json": pinLine(`"format":1,"rulebook":"fixture-base","source":` + strconv.Quote(source.bare) +
+		`,"tags":["part:base"],"version":"1.1.0"`)})
+	commitAll(t, dir, env)
 	before := filesBelow(t, dir)
 	ends(t, "init with no built release", run(t, dir, env, "init", "--apply"), 4, "not ready", "was not made with gragas release", "--version")
 	built := source.release(t, "")
@@ -173,11 +166,4 @@ func TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit(t *testing
 	}
 	ends(t, "init in the project set up", run(t, dir, env, "init"), 4, "already pinned")
 
-	other := pinnedAt("t2:" + strings.Repeat("0", 64))
-	before = filesBelow(t, other)
-	ends(t, "upgrade from another tree", run(t, other, env, "upgrade"), 5, "refused", "hash-mismatch")
-	ends(t, "init over a pin of another tree", run(t, other, env, "init", "--apply"), 5, "refused", "hash-mismatch")
-	if now := filesBelow(t, other); !maps.Equal(now, before) {
-		t.Error("a refused init changed the project's files")
-	}
 }

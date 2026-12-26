@@ -17,7 +17,7 @@ import (
 const SourceExt = ".source"
 
 // CommitFile holds one line: the full name of the commit the pinned release's
-// tag points at. The pin holds the release's content hash alone, so a tag moved
+// tag points at. FingerprintFile holds the tree's sum alone, so a tag moved
 // onto the same bytes would otherwise change the source read; pin-place holds
 // the tag to this line, and it changes together with the pin's version.
 const CommitFile = ".gragas/pin-commit"

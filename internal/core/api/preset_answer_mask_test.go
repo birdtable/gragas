@@ -155,9 +155,9 @@ func TestPresetsAnswerInAProjectHidesAListedName(t *testing.T) {
 	const dropped = ".gragas/presets/" + madeUpName + "/a.conf"
 	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": "b " + madeUpName + "\n"}}
 	held := `"path":"` + placedAt + `"}`
+	u.spoil = mergesOwn()
 	lock := strings.Replace(presetHolds(t, u, placedText), held, held+`,{"digest":"`+digest.Prefixed([]byte("old\n"))+`","path":"`+dropped+`"}`, 1)
 	u.files = map[string]string{upLock: lock, placedAt: overTheCut}
-	u.spoil = mergesOwn()
 	to := u.release(t, "1.0.0")
 	u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 		t.Helper()

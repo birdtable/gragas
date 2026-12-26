@@ -53,7 +53,7 @@ func (b shippedBundles) Read(ctx context.Context, _ string, ref model.PluginRef)
 // hash, and all three are needed: the hash is never taken from the release
 // itself. The release is read from the releases cache alone, and one it does not
 // hold is ErrNotReady.
-func PluginReleaseApprovals(ctx context.Context, p port.Ports, root model.Root, from model.Pin, rs Releases) ([]model.PluginApproval, error) {
+func PluginReleaseApprovals(ctx context.Context, p port.Ports, root model.Root, from model.NamedRelease, rs Releases) ([]model.PluginApproval, error) {
 	b, err := heldBundles(ctx, p, from, rs)
 	if err != nil {
 		return nil, err
@@ -69,7 +69,7 @@ func PluginReleaseApprovals(ctx context.Context, p port.Ports, root model.Root, 
 // from names, when want is the one digest over them, as ApproveLock does for a
 // lock: all or none, over one read of the release. It writes approvals and
 // nothing in the folder root.
-func PluginReleaseApprove(ctx context.Context, p port.Ports, root model.Root, from model.Pin, rs Releases, want model.Digest) ([]model.PluginApproval, error) {
+func PluginReleaseApprove(ctx context.Context, p port.Ports, root model.Root, from model.NamedRelease, rs Releases, want model.Digest) ([]model.PluginApproval, error) {
 	shown, err := PluginReleaseApprovals(ctx, p, root, from, rs)
 	if err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func PluginReleaseApprove(ctx context.Context, p port.Ports, root model.Root, fr
 
 // heldBundles is the plugins of the release from names, as the releases cache
 // holds it, held to from's content hash. Nothing is fetched.
-func heldBundles(ctx context.Context, p port.Ports, from model.Pin, rs Releases) (shippedBundles, error) {
+func heldBundles(ctx context.Context, p port.Ports, from model.NamedRelease, rs Releases) (shippedBundles, error) {
 	if from.ContentHash == "" {
 		return nil, fmt.Errorf("%w: give the release's content hash with --content-hash, as the plan that names the release prints it", ErrReleaseNamed)
 	}
@@ -118,7 +118,7 @@ func causeOf(err error) error {
 // heldRefused is err, of reading the release from names, as the caller ends on
 // it: ErrNotReady for one that is not here or cannot be read yet,
 // ErrReleaseNamed for one that is refused, and any other error as it is.
-func heldRefused(from model.Pin, err error) error {
+func heldRefused(from model.NamedRelease, err error) error {
 	if errors.Is(err, port.ErrNotFetched) {
 		return fmt.Errorf("%w: release %s is not in the releases cache, and this command fetches nothing: the plan of init or upgrade that names the release fetches it", ErrNotReady, from.Version)
 	}

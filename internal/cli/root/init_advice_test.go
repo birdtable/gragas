@@ -63,11 +63,8 @@ func TestARefusalSaysWhetherItsHintIsAdvice(t *testing.T) {
 	}{
 		"advice, before the plan": {func(t *testing.T) *journalProcess {
 			t.Helper()
-			j := unlockedInit(t, nil, "--apply")
-			_, hash := releasedInit(t, nil)
-			j.sc.out.Seed(".", map[string]string{pinPath: strings.Replace(j.file(pinPath), hash, "t2:"+strings.Repeat("0", 64), 1)})
-			return j
-		}, exit.Refused, "hold .gragas/pin.json: content_hash to the content hash the project's maintainer gives for demo 1.0.0", "maintainer gives for <name> 1.0.0", ""},
+			return unlockedInit(t, nil, "--content-hash", "t2:"+strings.Repeat("0", 64), "--apply")
+		}, exit.Refused, "hold --content-hash to the content hash the project's maintainer gives for demo 1.0.0", "maintainer gives for <name> 1.0.0", ""},
 		"advice of preset, before the plan": {func(t *testing.T) *journalProcess {
 			t.Helper()
 			return changedPreset(t, 0)

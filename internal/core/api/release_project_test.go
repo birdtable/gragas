@@ -69,7 +69,7 @@ func TestAProjectOnAReleaseIsNeverRefusedForItsCheckersRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files[".gragas/pin.json"] = `{"content_hash":"` + treeSum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
+	files[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
 	const locked = "1111111111111111111111111111111111111111"
 	pw.SeedTag(bookFrom, "v1.1.0", "2222222222222222222222222222222222222222", "release example 1.1.0\n\nfingerprint: "+treeSum+"\n")
 	files[".gragas/lock.json"] = lockJSON("example", "1.1.0", digest.Prefixed([]byte(bundle)), locked, treeSum)

@@ -139,7 +139,7 @@ func BookKey(l Loaded) (string, bool) {
 	if l.Pin.Version == "" {
 		return "", false
 	}
-	return "release " + l.Pin.Version + " " + l.Pin.ContentHash, true
+	return "release " + l.Pin.Version + " " + l.Sum.Fingerprint, true
 }
 
 // Explain answers the explain index of l: the kept one when its lock digest,

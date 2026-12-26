@@ -24,14 +24,13 @@ func TestCheckFailsOnOneChangedByteOfTheInstalledPackage(t *testing.T) {
 	source := releaseRepoOf(t, env, book)
 	dir := projectRepo(t, "gate")
 	holdTiers(t, dir, "gate")
-	releasePin(t, dir, source, fingerprintOf(t, book))
-	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched")
-	copied := cachedBook(t, env)
-
+	releasePin(t, dir, source)
 	// gragas writes no place in a lock, so the test does
 	upgradeLock(t, dir, "example", "1.0.0", book)
 	lock := filepath.Join(".gragas", "lock.json")
 	write(t, dir, lock, replaced(t, read(t, dir, lock), `"package":""`, `"package":"`+place+`"`, 1))
+	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched")
+	copied := cachedBook(t, env)
 
 	installed := make(map[string]string, len(book))
 	for name, body := range book {

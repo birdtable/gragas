@@ -20,14 +20,13 @@ import (
 func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectCheck, error) {
 	rd := checkReaders(ctx, p, start, pinFile, ask)
 	p, ask = openedThrough(p, ask, rd)
-	l, err := loadThrough(ctx, p, rd, ask.NamesFile, start, pinFile)
+	l, err := loadProject(p, ask.NamesFile, start, pinFile)
 	if err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
 	if l.Records, err = projectRecords(p, ask.NamesFile, l, ask.Files); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
-	ask.atPin = l
 	if l, err = atLock(ctx, p, rd, ask.NamesFile, l, l.Records.Lock); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}

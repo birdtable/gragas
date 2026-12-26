@@ -44,6 +44,7 @@ func wentOut(what, rule, did string) model.NotChecked {
 // both, also with neither file there: without the base nobody can say that
 // none was taken out.
 func baseChecks(ctx context.Context, l project.Loaded, rules baseRules, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
+	out = lockBaseChecks(ctx, l, rules.list, ask, out)
 	out = placesBaseChecks(ctx, l, rules, ask, out)
 	if ask.Files.Layout == "" && ask.Files.Checks == "" {
 		return out

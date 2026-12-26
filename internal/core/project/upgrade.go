@@ -49,6 +49,9 @@ type UpgradeInput struct {
 	Chosen string
 	// ChosenSaid makes Chosen from its words, nil to say it as one word.
 	ChosenSaid Said
+	// Fingerprint is the one the lock takes for To, and Behind what stands
+	// behind it, in the words init's plan uses.
+	Fingerprint, Behind string
 	// Pin is the pin's own move, nil when the pin names To already.
 	Pin *PinMove
 	// Publishers is what the yes adds to the publishers the pin names, nil when
@@ -80,10 +83,8 @@ type UpgradeInput struct {
 type UpgradeFiles struct{ Waivers, State, Lock, History string }
 
 // PinMove is the pin's move with an upgrade to a release it does not name yet:
-// the pin's file, the release and the content hash it holds, and the hash of
-// the new release. The project holds no record of that release, so the hash is
-// the one its source gives, or the one given on the command, as By says.
-type PinMove struct{ File, From, FromHash, Hash, By string }
+// the pin's file and the release it names.
+type PinMove struct{ File, From string }
 
 // PublishersMove is the change of the publishers the pin at File names.
 type PublishersMove struct {
@@ -95,12 +96,6 @@ type PublishersMove struct {
 func (m PublishersMove) Change() model.Change {
 	return model.Change{Entity: "pin", Field: "publishers", Before: strings.Join(m.From, ", "), After: strings.Join(m.To, ", ")}
 }
-
-// Who gave the hash of a release the project holds no record of.
-const (
-	BySource  = "the source"
-	ByCommand = "the command"
-)
 
 // CheckerCode is one checker-code artifact a release ships.
 type CheckerCode struct {
@@ -131,8 +126,7 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	moves := WaiverMoves(in)
 	delta := model.Delta{Changes: []model.Change{{Entity: "lock", Field: "release", Before: in.From, After: in.To}}}
 	if m := in.Pin; m != nil {
-		delta.Changes = append(delta.Changes, model.Change{Entity: "pin", Field: "version", Before: m.From, After: in.To},
-			model.Change{Entity: "pin", Field: "content_hash", Before: m.FromHash, After: m.Hash})
+		delta.Changes = append(delta.Changes, model.Change{Entity: "pin", Field: "version", Before: m.From, After: in.To})
 	}
 	if in.Publishers != nil {
 		delta.Changes = append(delta.Changes, in.Publishers.Change())
@@ -197,9 +191,11 @@ func (in UpgradeInput) changes(say func(string) string) []string {
 		}
 		out = append(out, "release "+to+" is the target: "+chosen(say))
 	}
+	if in.Fingerprint != "" {
+		out = append(out, "release "+to+" is held to fingerprint "+say(in.Fingerprint)+", "+in.Behind)
+	}
 	if m := in.Pin; m != nil {
-		out = append(out, SaidBy("/", m.File, say)+" moves from release "+say(m.From)+" to "+to+", held to content_hash "+say(m.Hash)+
-			", which "+m.By+" gives: the project holds no record of this release")
+		out = append(out, SaidBy("/", m.File, say)+" moves from release "+say(m.From)+" to "+to)
 	}
 	if in.Withdrawn != "" {
 		out = append(out, say(in.Withdrawn))
@@ -234,7 +230,7 @@ func writtenLines(in UpgradeInput, moves []WaiverMove, say func(string) string) 
 		out = append(out, SaidBy("/", in.Files.State, say)+": what the source withdraws, as read today")
 	}
 	if in.Pin != nil {
-		out = append(out, SaidBy("/", in.Pin.File, say)+": release "+say(in.To)+" and its content_hash")
+		out = append(out, SaidBy("/", in.Pin.File, say)+": release "+say(in.To))
 	}
 	if m := in.Publishers; m != nil {
 		out = append(out, SaidBy("/", m.File, say)+": the publishers this yes takes")

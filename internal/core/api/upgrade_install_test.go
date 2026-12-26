@@ -36,7 +36,7 @@ func TestAnUpgradeToARefusedManifestNamesAWayOn(t *testing.T) {
 	next := installingRelease(t, "1.2.0", "a@1.1.0", "b@2.0.0")
 	shipsPlugin(t, next, "golangci-lint", `"nothing": true`)
 	sum := porttest.TreeSum(held)
-	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", sum), upLock: upLockOf("1.0.0", sum, held)},
+	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0"), upLock: upLockOf("1.0.0", sum, held)},
 		plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 			w.SeedFolderRelease(upFrom, "v1.0.0", held)
 			w.SeedFolderRelease(upFrom, "v1.2.0", next)
@@ -75,7 +75,7 @@ func TestAnUpgradeOverASpoiledCopyDoesNotBlameTheRelease(t *testing.T) {
 	held := installingRelease(t, "1.0.0", "a@1.0.0", "b@2.0.0")
 	next := installingRelease(t, "1.2.0", "a@1.1.0", "b@2.0.0")
 	sum := porttest.TreeSum(held)
-	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0", sum), upLock: upLockOf("1.0.0", sum, held)},
+	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0"), upLock: upLockOf("1.0.0", sum, held)},
 		plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 			w.SeedFolderRelease(upFrom, "v1.0.0", held)
 			w.SeedFolderRelease(upFrom, "v1.2.0", next)
@@ -133,7 +133,7 @@ func TestAnUpgradesPlanHoldsTheLinesOfEachReleaseByItsOwnRules(t *testing.T) {
 		bound+`{"rule": "std.errors.2", "tool": "other-lint", "key": "k", "target_type": "source", "value": true, "severity": "error", "rung": 1, "run_point": "commit"},`, 1)
 	sum := porttest.TreeSum(held)
 	// the stand-in's rules are all of part std, and a tool of no rule in force has no line
-	pin := strings.Replace(upPin("1.0.0", sum), "part:base", "part:std", 1)
+	pin := strings.Replace(upPin("1.0.0"), "part:base", "part:std", 1)
 	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", files: map[string]string{pinFile: pin, upLock: upLockOf("1.0.0", sum, held)},
 		plant: func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 			t.Helper()

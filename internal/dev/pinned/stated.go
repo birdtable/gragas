@@ -28,7 +28,7 @@ type Rule = struct {
 // files. held is false for a release with no rulebook.json at its root: that
 // release is its source files, in rulebook/. A package that cannot be read is
 // an error, never a fall back to those files. BookIn has held every byte of
-// the folder to the pin's hash.
+// the folder to the fingerprint FingerprintFile holds.
 func (r Release) Stated() (rules []Rule, held bool, err error) {
 	built, err := r.Built()
 	if err != nil || !built {

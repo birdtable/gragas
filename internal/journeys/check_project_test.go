@@ -34,13 +34,9 @@ func projectRepo(t *testing.T, tasks string) string {
 // bookPin is the pin of the book beside the project, one JSON line.
 const bookPin = `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"
 
-// pinLine is a pin's line holding the members rest, after a content_hash of
-// sum when sum is not "": a pin's members go in byte order, content_hash first.
-func pinLine(sum, rest string) string {
-	if sum == "" {
-		return "{" + rest + "}\n"
-	}
-	return `{"content_hash":"` + sum + `",` + rest + "}\n"
+// pinLine is a pin's line holding the members rest.
+func pinLine(rest string) string {
+	return "{" + rest + "}\n"
 }
 
 // followedWiring are files that hold the hook and CI lines init prints, as a
@@ -125,8 +121,9 @@ func TestCheckBelowAPinJudgesTheProjectAgainstTheBook(t *testing.T) {
 func TestCheckOfAReleaseNotFetchedIsNotReady(t *testing.T) {
 	t.Parallel()
 	dir := projectRepo(t, "gate")
-	pin := pinLine("t2:"+strings.Repeat("0", 64), `"format":1,"rulebook":"example","source":`+strconv.Quote(filepath.ToSlash(filepath.Join(t.TempDir(), "none.git")))+`,"tags":["part:go"],"version":"1.0.0"`)
+	pin := pinLine(`"format":1,"rulebook":"example","source":` + strconv.Quote(filepath.ToSlash(filepath.Join(t.TempDir(), "none.git"))) + `,"tags":["part:go"],"version":"1.0.0"`)
 	filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.json"), []byte(pin))
+	lockExample(t, dir)
 	r := run(t, dir, ruleEnv(t), "check")
 	got := flat(r.stdout + r.stderr)
 	for _, want := range []string{"not ready", ".gragas/pin.json:1:", "rulebook not fetched", "gragas fetch --apply"} {

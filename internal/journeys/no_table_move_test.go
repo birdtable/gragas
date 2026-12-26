@@ -195,11 +195,12 @@ func ontoNoTable(t *testing.T, source builtSource, first builtRelease, dir strin
 	ref := "refs/tags/v" + version
 	gitIn(t, source.bare, source.env, "fetch", "-q", old, ref+":"+ref)
 
-	for name, hashKey := range map[string]string{"pin.json": "content_hash", "lock.json": "fingerprint"} {
+	for _, name := range []string{"pin.json", "lock.json"} {
 		at := filepath.Join(".gragas", name)
-		body := replaced(t, read(t, dir, at), `"version":"`+first.version+`"`, `"version":"`+version+`"`, 1)
-		write(t, dir, at, replaced(t, body, `"`+hashKey+`":"`+first.fingerprint+`"`, `"`+hashKey+`":"`+sum+`"`, 1))
+		write(t, dir, at, replaced(t, read(t, dir, at), `"version":"`+first.version+`"`, `"version":"`+version+`"`, 1))
 	}
+	lockAt := filepath.Join(".gragas", "lock.json")
+	write(t, dir, lockAt, replaced(t, read(t, dir, lockAt), `"fingerprint":"`+first.fingerprint+`"`, `"fingerprint":"`+sum+`"`, 1))
 	// a lock of such a release lists no rulebook.json
 	lock := filepath.Join(".gragas", "lock.json")
 	listed := regexp.MustCompile(`\{[^{}]*"rulebook\.json"[^{}]*\},`)

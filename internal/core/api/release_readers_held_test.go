@@ -41,7 +41,7 @@ func (s swappedFile) ReadWithin(root model.Root, at string, limit int64, names p
 // TestEveryReaderOfAPinnedReleaseHoldsWhatItReads: a command that reads a file
 // of the pinned release beside its load refuses one the walk does not hold.
 //
-// Risk: a command answers from a file the pin's hash does not cover. Planted:
+// Risk: a command answers from a file the fingerprint does not cover. Planted:
 // any one reader given the unheld tree answers without the refusal.
 func TestEveryReaderOfAPinnedReleaseHoldsWhatItReads(t *testing.T) {
 	t.Parallel()
@@ -75,8 +75,8 @@ func TestEveryReaderOfAPinnedReleaseHoldsWhatItReads(t *testing.T) {
 				t.Fatal(err)
 			}
 			w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
-			w.Seed(string(root), map[string]string{".git": "gitdir: elsewhere\n",
-				".gragas/pin.json": `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"})
+			w.Seed(string(root), map[string]string{".git": "gitdir: elsewhere\n", ".gragas/lock.json": relock(t, w.World, root, sum),
+				".gragas/pin.json": `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"})
 			p := w.Ports()
 			p.Tree = swappedFile{p.Tree, at}
 			_, err = coreapi.StatusAt(t.Context(), p, string(root), ".gragas/pin.json", coreapi.StatusAsk{Engine: "v1.0.0"})
@@ -175,6 +175,7 @@ func TestARefusalTheTableLoadTurnsIntoAFindingEndsTheRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	w.SeedTag(bookFrom, "v1.1.0", strings.Repeat("ab", 20), porttest.TagMessage("example", "1.1.0", sum))
 	grown := maps.Clone(files)
 	grown[late] = "x\n"
 	w.SeedStore(porttest.StoreSeed{Others: emptyTables})

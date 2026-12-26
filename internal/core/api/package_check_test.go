@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -87,6 +88,7 @@ func TestCheckTakesAPackageSomeoneVouchesFor(t *testing.T) {
 		e.pinTo(pinned, "1.0.1")
 		e.book, e.sum = pinned, porttest.TreeSum(pinned)
 		e.fillCopy(t)
+		e.book, e.sum = locked, porttest.TreeSum(locked)
 		return locked, pinned
 	}
 	for _, c := range []struct {
@@ -96,7 +98,9 @@ func TestCheckTakesAPackageSomeoneVouchesFor(t *testing.T) {
 		changed map[string]string // files of the package that are not the release's
 		tags    int
 		ready   bool
-		says    string
+		// unheld is a run that says the bumped pin's release could not be read
+		unheld bool
+		says   string
 	}{
 		{name: "the base's release", ready: true, prepare: func(_ *testing.T, e *packageProject) { e.based() }},
 		{name: "the base's release, and a package changed under it", changed: map[string]string{"sources.yaml": "changed: true\n"}, says: "installed package",
@@ -126,22 +130,18 @@ func TestCheckTakesAPackageSomeoneVouchesFor(t *testing.T) {
 		}},
 		{name: "no merge base", tags: 1, says: "has to confirm it", prepare: func(*testing.T, *packageProject) {}},
 		{name: "no merge base, and a tag that states it", tags: 1, ready: true, prepare: func(_ *testing.T, e *packageProject) { e.states("1.0.0", e.book) }},
-		{name: "a pin past the lock, and both tags state theirs", tags: 2, ready: true, prepare: func(t *testing.T, e *packageProject) {
+		// the lock holds no fingerprint of the release a bumped pin names, so no
+		// source can be asked to confirm it: its filled copy is not read
+		{name: "a pin past the lock, whose tag states it", tags: 1, ready: true, unheld: true, prepare: func(t *testing.T, e *packageProject) {
 			t.Helper()
 			locked, pinned := ahead(t, e)
 			e.states("1.0.0", locked)
 			e.states("1.0.1", pinned)
 		}},
-		{name: "a pin past the lock, and the lock's tag states nothing", tags: 2, says: "states no fingerprint", prepare: func(t *testing.T, e *packageProject) {
+		{name: "a pin past the lock, and the lock's tag states nothing", tags: 1, says: "states no fingerprint", prepare: func(t *testing.T, e *packageProject) {
 			t.Helper()
 			_, pinned := ahead(t, e)
 			e.states("1.0.1", pinned)
-		}},
-		{name: "a pin past the lock, and the pin's tag states nothing", tags: 1, says: "states no fingerprint", prepare: func(t *testing.T, e *packageProject) {
-			t.Helper()
-			locked, pinned := ahead(t, e)
-			e.states("1.0.0", locked)
-			e.SeedRelease(bookFrom, "v1.0.1", pinned)
 		}},
 	} {
 		for _, before := range []bool{false, true} {
@@ -172,12 +172,15 @@ func TestCheckTakesAPackageSomeoneVouchesFor(t *testing.T) {
 					if got.err != nil || !got.bookRead(e.filled(t)) {
 						t.Errorf("err = %v, want the project checked by the filled copy", got.err)
 					}
+					if said := fmt.Sprint(got.check.Findings); strings.Contains(said, "the release could not be read") != c.unheld {
+						t.Errorf("findings = %s, want the pin's release said unread: %t", said, c.unheld)
+					}
 					return
 				}
 				if !errors.Is(got.err, coreapi.ErrNotReady) || !strings.Contains(errText(got.err), c.says) || strings.Contains(errText(got.err), "pa55word") {
 					t.Errorf("err = %v, want not ready, with %q and no login", got.err, c.says)
 				}
-				if c.tags < 2 && !strings.Contains(errText(got.err), project.FetchLine) {
+				if !strings.HasPrefix(c.name, "a pin past") && !strings.Contains(errText(got.err), project.FetchLine) {
 					t.Errorf("err = %v, want it to name %q", got.err, project.FetchLine)
 				}
 				if e.filled(t) != had || had != "" && got.bookRead(had) {

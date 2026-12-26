@@ -2,7 +2,6 @@ package project
 
 import (
 	"bytes"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -24,35 +23,19 @@ const PinFormat = 1
 // named.
 func pinKeys() []string { return []string{"rulebook", "source", "tags", "format"} }
 
-// releaseKeys are the members that name a release, both or neither: the
-// release a pin follows and the hash its tree must have.
-func releaseKeys() []string { return []string{"version", "content_hash"} }
-
-// declaredKeys are the members each on its own: the fingerprint of the key
-// its releases are signed with, written key as the spec's pins write it, what
-// the project names for a release's places, and the publishers of checker code
-// it takes.
-func declaredKeys() []string { return []string{"key", "places", "publishers"} }
+// declaredKeys are the members a pin may leave out: the release it follows,
+// what the project names for a release's places, and the publishers of checker
+// code it takes.
+func declaredKeys() []string { return []string{"version", "places", "publishers"} }
 
 // mostPublishers is the most publishers a pin names.
 const mostPublishers = 64
 
 // allKeys is every member a pin may hold.
-func allKeys() []string { return slices.Concat(pinKeys(), releaseKeys(), declaredKeys()) }
+func allKeys() []string { return slices.Concat(pinKeys(), declaredKeys()) }
 
-// maxPinLine is the longest pin line read, in bytes: a pin is a few names and
-// a hash, so a longer line is no pin, and is refused before it is held whole.
+// maxPinLine is the longest pin line read, in bytes: a pin is a few names, so a longer line is no pin, and is refused before it is held whole.
 const maxPinLine = 64 << 10
-
-// hashPrefix starts a content hash: t2, the format of go-files' treesum,
-// whose digest a pin holds as treesum gives it (the sha256 of the tree's
-// listing). A digest of another format is refused, so a newer treesum format
-// is a pin format of its own.
-const hashPrefix = "t2:"
-
-// fingerprintPrefix starts a key's fingerprint, in the form
-// ssh.FingerprintSHA256 gives.
-const fingerprintPrefix = "SHA256:"
 
 // PinError is a pin refused: a Finding, its file, the line (0 for the whole
 // file) and what is wrong.
@@ -61,20 +44,18 @@ type PinError struct{ Finding }
 func (e *PinError) Error() string { return e.String() }
 
 // CopyRefused is a PinError for a release copy in the cache that is not the
-// one the pin or the lock names: its tree's sum is not the pin's
-// content_hash, or the lock's digest refuses it. The copy changed after it
+// one the lock names: its tree's sum is not the lock's fingerprint, or the
+// lock's digest refuses it. The copy changed after it
 // was fetched, or the file names another tree. A command that reads the
 // release says it as a pin refused; upgrade and switch, which move the lock,
 // and waive, baseline and preset, which write beside it, end refused on it
 // (spec 15.4).
 type CopyRefused struct {
 	PinError
-	// Locked is whether the copy is the lock's release, which the pin was
-	// bumped past, and not the pin's.
-	Locked bool
 }
 
-// Unwrap is the PinError, so a reader that knows only a pin refused finds it.
+// Unwrap is the refusal as a pin refused, which is what a command that reads
+// the release says it as.
 func (e *CopyRefused) Unwrap() error { return &e.PinError }
 
 // PinNotReady is a pin written in a format newer than this gragas reads. It
@@ -123,8 +104,8 @@ func RenderPin(p model.Pin) ([]byte, error) {
 // list of dimension:name, the dimension part or kind, none twice and at
 // least one of them a part, and source a folder of the repository
 // (sourceFault), or, with a version, where the release is fetched from
-// (releaseValues); key a fingerprint and publishers a list of publishers'
-// names, each with a version alone. Whether a path written in source is absolute on this
+// (releaseValue); publishers a list of publishers' names, with a version
+// alone. Whether a path written in source is absolute on this
 // system is names' to answer (port.FileNames.Absolute), and names is asked
 // nothing else: no file is read.
 func ParsePin(names port.FileNames, file string, data []byte) (model.Pin, error) {
@@ -133,15 +114,12 @@ func ParsePin(names port.FileNames, file string, data []byte) (model.Pin, error)
 }
 
 // pinReader is one pin being read: its path, for the refusals, and its
-// members once read, with the line they are on. first is whether a version
-// with no content_hash is read, as a first pin, whose hash fetch says: only
-// fetch reads one so. names answers whether a release's path is absolute
+// members once read, with the line they are on. names answers whether a release's path is absolute
 // (releaseSource).
 type pinReader struct {
 	file  string
 	doc   map[string]any
 	at    int
-	first bool
 	names port.FileNames
 }
 
@@ -152,7 +130,7 @@ func (r pinReader) refuse(line int, format string, args ...any) error {
 	return &PinError{finding(r.file, line, format, args...)}
 }
 
-// parse reads data as a pin, with r's file and its first-pin leave.
+// parse reads data as a pin, with r's file.
 func (r pinReader) parse(data []byte) (model.Pin, pinReader, error) {
 	if why := crlfFault(r.file, data); why != "" {
 		return model.Pin{}, r, r.refuse(1, "%s", why)
@@ -270,8 +248,17 @@ func (r pinReader) keys() error {
 	}
 	slices.Sort(names)
 	for _, k := range names {
+		// a key's fingerprint was a member once, and a person who wrote one
+		// believed it was checked, so they are told it was not
+		if k == "key" {
+			return r.refuse(r.at, "key is not a member of the pin: no signature is verified, and the key it named was never checked: take key out")
+		}
+		// the release's hash was a member once: the lock holds it alone
+		if k == "content_hash" {
+			return r.refuse(r.at, "content_hash is not a member of the pin: the lock holds the fingerprint of the release's tree: take content_hash out")
+		}
 		if !slices.Contains(allKeys(), k) {
-			return r.refuse(r.at, "%s is not a member of the pin: pin format %d holds %s, %s, and %s", memberWord(k), PinFormat, keyList(), listOf(releaseKeys()), listOf(declaredKeys()))
+			return r.refuse(r.at, "%s is not a member of the pin: pin format %d holds %s, and may hold %s", memberWord(k), PinFormat, keyList(), listOf(declaredKeys()))
 		}
 	}
 	for _, k := range pinKeys() {
@@ -332,15 +319,11 @@ func (r pinReader) values() (model.Pin, error) {
 	if why := model.SecretFault(source); why != "" && (released || sourceFault(source) != "") {
 		return model.Pin{}, r.refuse(r.at, "source %s: the pin names where a secret is asked for, never the secret, so source is not shown; %s", why, model.SourceMend)
 	}
-	version, hash, err := r.releaseValues(source)
+	version, err := r.releaseValue(source)
 	if err != nil {
 		return model.Pin{}, err
 	}
 	tags, err := r.tags()
-	if err != nil {
-		return model.Pin{}, err
-	}
-	key, err := r.key(version)
 	if err != nil {
 		return model.Pin{}, err
 	}
@@ -352,7 +335,7 @@ func (r pinReader) values() (model.Pin, error) {
 	if err != nil {
 		return model.Pin{}, err
 	}
-	return model.Pin{Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, ContentHash: hash, KeyFingerprint: key, Places: places, Publishers: publishers}, nil
+	return model.Pin{Rulebook: rulebook, Source: source, Tags: tags, Format: PinFormat, Version: version, Places: places, Publishers: publishers}, nil
 }
 
 // tags is the pin's list of declared tags: each dimension:name, neither half
@@ -375,23 +358,6 @@ func (r pinReader) tags() ([]string, error) {
 		return nil, r.refuse(r.at, "tags names no part: name at least one, as %s:go", model.PartDimension)
 	}
 	return tags, nil
-}
-
-// key is the fingerprint of the key the pinned release is signed with, ""
-// when the pin names none. Only a pin with a version names one: a folder of
-// the repository is not signed.
-func (r pinReader) key(version string) (string, error) {
-	if _, ok := r.doc["key"]; !ok {
-		return "", nil
-	}
-	if version == "" {
-		return "", r.refuse(r.at, "has key and no version: a key's fingerprint verifies a release, and a folder of the repository is not signed; write the version, or take key out")
-	}
-	s, ok := r.str("key")
-	if !ok || !isFingerprint(s) {
-		return "", r.refuse(r.at, "key must be the fingerprint of the key the release is signed with, %s and 43 characters of base64, as gragas prints it, and it is %s", fingerprintPrefix, asJSON(r.doc["key"]))
-	}
-	return s, nil
 }
 
 // publishers is the pin's list of publishers of checker code, nil when it
@@ -429,69 +395,38 @@ func (r pinReader) publishers(version string) ([]string, error) {
 	return names, nil
 }
 
-// isFingerprint is whether s has the form ssh.FingerprintSHA256 gives:
-// fingerprintPrefix and 43 characters of unpadded standard base64 of a
-// sha256, the last character carrying no stray bits. It says nothing of which
-// key it is.
-func isFingerprint(s string) bool {
-	b64, ok := strings.CutPrefix(s, fingerprintPrefix)
-	if !ok || len(b64) != 43 {
-		return false
-	}
-	sum, err := base64.RawStdEncoding.Strict().DecodeString(b64)
-	return err == nil && len(sum) == 32 // the bytes of a SHA-256 sum
-}
-
-// releaseValues judges source with version and content_hash, the two members
-// that come both or neither. With neither, source is a folder of the
-// repository (sourceFault). With both, version is a semantic version written
-// whole, major.minor.patch with no build and no v (the tag is v and the
-// version), content_hash is treesum's digest, t2: and 64 lowercase
-// hex digits, and source is one of the three forms a release is fetched
+// releaseValue judges source with version. With no version, source is a
+// folder of the repository (sourceFault). With one, version is a semantic
+// version written whole, major.minor.patch with no build and no v (the tag is v
+// and the version), and source is one of the three forms a release is fetched
 // from (releaseSource): an https:// or ssh:// URL, or an absolute, clean path.
-func (r pinReader) releaseValues(source string) (version, hash string, err error) {
-	_, hasVersion := r.doc["version"]
-	_, hasHash := r.doc["content_hash"]
-	switch {
-	case hasVersion && !hasHash && !r.first:
-		return "", "", r.refuse(r.at, "has version and no content_hash: a pinned release names the hash of its tree, %s and 64 hex digits", hashPrefix)
-	case hasHash && !hasVersion:
-		return "", "", r.refuse(r.at, "has content_hash and no version: write the version of the release the hash is of")
-	case !hasVersion:
+func (r pinReader) releaseValue(source string) (string, error) {
+	if _, has := r.doc["version"]; !has {
 		if why := sourceFault(source); why != "" {
-			return "", "", r.refuse(r.at, "source %q %s", plainWord(source), why)
+			return "", r.refuse(r.at, "source %q %s", plainWord(source), why)
 		}
-		return "", "", nil
+		return "", nil
 	}
 	version, ok := r.str("version")
 	switch {
 	case !ok:
-		return "", "", r.refuse(r.at, "version must be a semantic version, a string, and it is %s", asJSON(r.doc["version"]))
+		return "", r.refuse(r.at, "version must be a semantic version, a string, and it is %s", asJSON(r.doc["version"]))
 	case strings.HasPrefix(version, "v"):
-		return "", "", r.refuse(r.at, "version %q starts with v: write the version alone, as %s; its tag is v and the version", plainWord(version), plainWord(versionAlone(version)))
+		return "", r.refuse(r.at, "version %q starts with v: write the version alone, as %s; its tag is v and the version", plainWord(version), plainWord(versionAlone(version)))
 	case !model.VersionWhole(version):
-		return "", "", r.refuse(r.at, "version %q is not a semantic version: write it as major.minor.patch, as 1.0.0", plainWord(version))
-	}
-	if hasHash {
-		hash, ok = r.str("content_hash")
-		if !ok {
-			return "", "", r.refuse(r.at, "content_hash must be %s and 64 hex digits, a string, and it is %s", hashPrefix, asJSON(r.doc["content_hash"]))
-		}
-		if !contentHash(hash) {
-			return "", "", r.refuse(r.at, "content_hash %q is not %s and 64 lowercase hex digits", plainWord(hash), hashPrefix)
-		}
+		return "", r.refuse(r.at, "version %q is not a semantic version: write it as major.minor.patch, as 1.0.0", plainWord(version))
 	}
 	switch {
 	case source == "":
-		return "", "", r.refuse(r.at, "source is empty: write where the release is fetched from, a git host, a mirror or a path")
+		return "", r.refuse(r.at, "source is empty: write where the release is fetched from, a git host, a mirror or a path")
 	case sourceFault(source) == "":
-		return "", "", r.refuse(r.at, "source %q is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version and content_hash out", plainWord(source))
+		return "", r.refuse(r.at, "source %q is a folder of the repository, which has no release to fetch: write the rulebook's git host, mirror or path, or take version out", plainWord(source))
 	case r.slashesWanted(source):
-		return "", "", r.refuse(r.at, "source %q is not where a release is fetched from: write it with forward slashes, as %q", plainWord(source), plainWord(strings.ReplaceAll(source, `\`, "/")))
+		return "", r.refuse(r.at, "source %q is not where a release is fetched from: write it with forward slashes, as %q", plainWord(source), plainWord(strings.ReplaceAll(source, `\`, "/")))
 	case !r.releaseSource(source):
-		return "", "", r.refuse(r.at, "source %q is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::", plainWord(source))
+		return "", r.refuse(r.at, "source %q is not where a release is fetched from: write an https:// or ssh:// URL, or an absolute, clean path with no .. step and no ::", plainWord(source))
 	}
-	return version, hash, nil
+	return version, nil
 }
 
 // versionAlone is version with its v cut, or 1.0.0 as the example where what is
@@ -552,12 +487,6 @@ func (r pinReader) slashesWanted(source string) bool {
 		!r.releaseSource(source) && r.names.Absolute(slashed) && r.releaseSource(slashed)
 }
 
-// contentHash is whether h is hashPrefix and 64 lowercase hex digits.
-func contentHash(h string) bool {
-	hex, ok := strings.CutPrefix(h, hashPrefix)
-	return ok && len(hex) == 64 && strings.Trim(hex, "0123456789abcdef") == ""
-}
-
 // sourceFault is why source is no folder of the repository, "" when it is
 // one: the one rule of the pin's source, the standard library's alone.
 //
@@ -573,9 +502,9 @@ func sourceFault(source string) string {
 	case source == "":
 		return "is empty: write the folder of the repository that holds the rulebook, or . for this one"
 	case strings.Contains(source, ":"):
-		return "is a git host or a mirror: pin a release of it with version and content_hash, or write a folder of the repository"
+		return "is a git host or a mirror: pin a release of it with version, or write a folder of the repository"
 	case strings.HasPrefix(source, "/"):
-		return "is absolute: write the folder relative to the project, inside the repository, or pin a release with version and content_hash"
+		return "is absolute: write the folder relative to the project, inside the repository, or pin a release with version"
 	case slices.Contains(strings.Split(source, "/"), ".."):
 		return "leaves the repository: write a folder inside it, with no .. step"
 	case !fs.ValidPath(source):

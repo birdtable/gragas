@@ -37,11 +37,11 @@ func TestAPlanWithAPlaceNamedOpensNoPluginBeforeTheApproval(t *testing.T) {
 	pins := map[string]func(t *testing.T) string{
 		"init": func(t *testing.T) string {
 			t.Helper()
-			return handPin(porttest.TreeSum(sourceTree()))
+			return handPin()
 		},
 		"upgrade": func(t *testing.T) string {
 			t.Helper()
-			return upPin("1.0.0", porttest.TreeSum(upRelease(t, "1.0.0")))
+			return upPin("1.0.0")
 		},
 	}
 	for command, bring := range bringersOf("", "", false, true) {

@@ -37,8 +37,8 @@ func FetchPlanAt(ctx context.Context, p port.Ports, start, pinFile string, ask F
 }
 
 // FetchAt is project.Fetch for the project around start: the release is
-// fetched and kept only on the pin's content hash. A release whose hash is
-// not the pin's is a *project.HashRefused, and a first pin's that is not what
+// fetched and kept only on the lock's fingerprint. A release whose hash is
+// not the lock's is a *project.HashRefused, and one that is not what
 // its tag states a *project.TagRefused, which both end refused; the rest is
 // as FetchPlanAt says. The rulebook's withdrawn list is then read at the
 // tip of the release's source and kept in the state file (withdrawnAt).

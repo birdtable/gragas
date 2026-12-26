@@ -248,7 +248,7 @@ func TestAPresetsYesLiesBesideTheProjectsOwnPin(t *testing.T) {
 	const in = "svc/pay"
 	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}
 	u.files = map[string]string{
-		in + "/" + pinFile: upPin("1.0.0", porttest.TreeSum(u.release(t, "1.0.0"))),
+		in + "/" + pinFile: upPin("1.0.0"),
 		in + "/" + upLock:  presetHolds(t, u, ""),
 	}
 	_, _, _, change := presetIn(t, u, in)

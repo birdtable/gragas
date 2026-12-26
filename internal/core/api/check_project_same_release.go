@@ -11,7 +11,7 @@ import (
 )
 
 // sameReleaseAtBase says whether the project l names its release as the merge
-// base does: its pin the same rulebook, source, version, hash and key, and its
+// base does: its pin the same rulebook, source and version, and its
 // lock the same in every member but the files written into the project, which
 // honest work changes. l is as LoadPin answers it, with the pin of the pin's
 // own file, and the lock is read beside it: what is compared is what the run
@@ -56,10 +56,10 @@ func sameReleaseAtBase(ctx context.Context, p port.Ports, l project.Loaded, ask 
 }
 
 // pinRelease is what a pin says of the release it names.
-type pinRelease struct{ rulebook, source, version, hash, key string }
+type pinRelease struct{ rulebook, source, version string }
 
 func releaseNamed(pin model.Pin) pinRelease {
-	return pinRelease{pin.Rulebook, pin.Source, pin.Version, pin.ContentHash, pin.KeyFingerprint}
+	return pinRelease{pin.Rulebook, pin.Source, pin.Version}
 }
 
 // lockedRelease is the lock data, of file, as the lock's own bytes without the

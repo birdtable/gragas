@@ -34,7 +34,7 @@ func optedIn(t *testing.T, args ...string) *journalProcess {
 			written(".helper/go.md", "go\n"), written(".helper/gone.md", "gone\n"),
 		}, ",") + "]}\n"
 	j.sc.out.Seed(".", map[string]string{
-		pinPath: `{"content_hash":"` + hash + `","format":1,"rulebook":"demo","source":"` + lineFrom +
+		pinPath: `{"format":1,"rulebook":"demo","source":"` + lineFrom +
 			`","tags":["part:base"],"version":"1.0.0"}` + "\n",
 		agentLockPath:      lock,
 		".helper/RULES.md": "index\n", ".helper/go.md": "mine now\n",

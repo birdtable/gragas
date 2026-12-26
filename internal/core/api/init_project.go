@@ -201,8 +201,13 @@ func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedReleas
 // be read leaves none, and the plan of the form answered ends on that error
 // and reads no second time: a later read that went well would make a plan
 // whose lines name no hash.
-func (f ProjectInit) AtItsHash(ctx context.Context, p port.Ports) ProjectInit {
+func (f ProjectInit) AtItsHash(ctx context.Context, p port.Ports, root model.Root) ProjectInit {
 	if f.ContentHash != "" {
+		return f
+	}
+	// a form the pin refuses reads nothing, its --from source least of all
+	if _, err := f.overPin(ctx, p, root); err != nil {
+		f.unread = err
 		return f
 	}
 	got, err := readRelease(ctx, p, f)

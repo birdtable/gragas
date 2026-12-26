@@ -92,7 +92,7 @@ func TestAnOwnersFileIsReadUpToItsCapAndNotOneByteOver(t *testing.T) {
 			".gragas/owners.json": head + strings.Repeat("r", size-len(head)-len(tail)) + tail,
 		}))
 		tree := w.Ports().Tree
-		l, err := project.Load(t.Context(), tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName)
+		l, err := loadLocked(t, tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName)
 		if err != nil {
 			t.Fatal(err)
 		}

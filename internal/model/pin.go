@@ -6,9 +6,8 @@ import "strings"
 // rulebook (.gragas/pin.json): one JSON object on one line, in the canonical
 // form go-files' jsonl writes, its members in byte order. Its version is
 // Format, an integer from 1, as the lock's is. It holds four members always,
-// the release a pin follows, Version and ContentHash, both or neither, and,
-// each on its own, the fingerprint of the key its releases are signed with and
-// the publishers of checker code the project takes.
+// the release a pin follows, Version, and, on its
+// own, the publishers of checker code the project takes.
 type Pin struct {
 	// Rulebook is the rulebook's short name, never empty.
 	Rulebook string `json:"rulebook"`
@@ -32,17 +31,6 @@ type Pin struct {
 	// v; its tag is v and the version. Empty when the rulebook is a folder of
 	// the repository.
 	Version string `json:"version,omitzero"`
-	// ContentHash is the hash the release's tree must have, go-files'
-	// treesum digest: "t2:" and 64 lowercase hex digits, the sha256 of the
-	// tree's listing, every folder, file and link but .git, by path, in path
-	// order, a file by the sha256 of its bytes. Set exactly when Version is.
-	ContentHash string `json:"content_hash,omitzero"`
-	// KeyFingerprint is the fingerprint of the key the release's signature
-	// must verify with, written key in the pin, in the form
-	// ssh.FingerprintSHA256 gives ("SHA256:" and 43 unpadded base64
-	// characters); empty when the pin names none. Set only with a Version: a
-	// folder of the repository is not signed.
-	KeyFingerprint string `json:"key,omitzero"`
 	// Places are what the project names, by a place's id: a list of texts,
 	// one bare text where the place takes one, or a list by each group's
 	// name; nil where the project names nothing.
@@ -50,8 +38,8 @@ type Pin struct {
 	// Publishers are the publishers of checker code a person of this project
 	// said yes to, each by the name a release gives it (PublisherName), in
 	// byte order, none twice; nil when the pin names none. Set only with a
-	// Version. A name is text a release states: the release's ContentHash
-	// holds the code itself.
+	// Version. A name is text a release states: the lock's fingerprint of
+	// the release holds the code itself.
 	Publishers []string `json:"publishers,omitzero"`
 }
 

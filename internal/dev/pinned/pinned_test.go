@@ -15,14 +15,17 @@ import (
 	"github.com/birdtable/gragas/internal/host/treepin"
 )
 
-// pinText is a pin of release 1.0.0 at the content hash hash, with no
-// content_hash when hash is "".
-func pinText(hash string) string {
-	const rest = `"format":1,"rulebook":"book","source":"https://example.com/book.git","tags":["part:go"],"version":"1.0.0"}` + "\n"
-	if hash == "" {
-		return "{" + rest
+// pinText is a pin of release 1.0.0.
+const pinText = `{"format":1,"rulebook":"book","source":"https://example.com/book.git","tags":["part:go"],"version":"1.0.0"}` + "\n"
+
+// writePin writes the pin at root and, beside it, the fingerprint file holding
+// line, or none when line is "".
+func writePin(t *testing.T, root, line string) {
+	t.Helper()
+	write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText)
+	if line != "" {
+		write(t, filepath.Join(root, filepath.FromSlash(pinned.FingerprintFile)), line)
 	}
-	return `{"content_hash":"` + hash + `",` + rest
 }
 
 // world is a repository at a folder of the test's own whose releases folder holds one
@@ -56,26 +59,31 @@ func write(t *testing.T, file, text string) {
 	}
 }
 
-// TestBookIsTheReleaseAtThePinsHash: the folder whose tree sums to the pin's content_hash is
-// the book; a pin with no release there, at another hash, or with no hash at all is an error,
-// and each that a placing fixes names the line that places it. Risk: a test reading a release
-// the pin does not name, or skipping when none is placed.
+// TestBookIsTheReleaseAtThePinsHash: the folder whose tree sums to the line of
+// pinned.FingerprintFile is the book; a pin with no release there or at another hash is an
+// error naming the line that places it, and a fingerprint file that is missing, empty, of
+// two lines or of no t2 digest is an error naming the file. Risk: a test reading a release
+// nothing holds it to, or skipping when none is placed.
 func TestBookIsTheReleaseAtThePinsHash(t *testing.T) {
 	t.Parallel()
 	root, dir, sum := world(t)
-	write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText(sum))
+	writePin(t, root, sum+"\n")
 	rel, err := pinned.BookIn(root, inClone(root))
-	if err != nil || rel.Dir != dir || rel.Pin.ContentHash != sum || rel.Releases != inClone(root) {
+	if err != nil || rel.Dir != dir || rel.Hash != sum || rel.Releases != inClone(root) {
 		t.Fatalf("BookIn = %+v, %v; want %s at %s, found in %s", rel, err, dir, sum, inClone(root))
 	}
-	for _, c := range []struct{ name, pin, want string }{
-		{"another hash", pinText("t2:" + strings.Repeat("0", 64)), pinned.FetchLine},
-		{"no hash", pinText(""), "no content_hash"},
+	zeros := "t2:" + strings.Repeat("0", 64)
+	for _, c := range []struct{ name, line, want string }{
+		{"another hash", zeros + "\n", pinned.FetchLine},
+		{"no file", "", pinned.FingerprintFile},
+		{"an empty file", "\n", pinned.FingerprintFile},
+		{"two lines", zeros + "\n" + zeros + "\n", pinned.FingerprintFile},
+		{"no t2 digest", "sha256:" + strings.Repeat("0", 64) + "\n", pinned.FingerprintFile},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			root, _, _ := world(t)
-			write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), c.pin)
+			writePin(t, root, c.line)
 			if _, err := pinned.BookIn(root, inClone(root)); err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Errorf("BookIn = %v; want an error naming %q", err, c.want)
 			}
@@ -84,7 +92,7 @@ func TestBookIsTheReleaseAtThePinsHash(t *testing.T) {
 	t.Run("none placed", func(t *testing.T) {
 		t.Parallel()
 		root := t.TempDir()
-		write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText(sum))
+		writePin(t, root, sum+"\n")
 		if _, err := pinned.BookIn(root, inClone(root)); err == nil || !strings.Contains(err.Error(), pinned.FetchLine) {
 			t.Errorf("BookIn with no releases folder = %v; want an error naming %q", err, pinned.FetchLine)
 		}
@@ -97,7 +105,7 @@ func TestBookIsTheReleaseAtThePinsHash(t *testing.T) {
 func TestABookLookupChangesNothing(t *testing.T) {
 	t.Parallel()
 	root, _, sum := world(t)
-	write(t, filepath.Join(root, filepath.FromSlash(pinned.PinFile)), pinText(sum))
+	writePin(t, root, sum+"\n")
 	before := snapshot(t, root)
 	if _, err := pinned.BookIn(root, inClone(root)); err != nil {
 		t.Fatal(err)

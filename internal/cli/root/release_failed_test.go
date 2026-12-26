@@ -190,28 +190,37 @@ func waiveIn(t *testing.T, reason string) *journalProcess {
 // refusal as it was made.
 func TestARefusedReleaseHidesItsRulebookFromAWaiver(t *testing.T) {
 	t.Parallel()
-	for name, plant := range map[string]func(*testing.T, *porttest.World){
-		"another hash": func(_ *testing.T, w *porttest.World) {
+	for name, c := range map[string]struct {
+		plant func(*testing.T, *porttest.World)
+		says  []string
+	}{
+		"another hash": {plant: func(_ *testing.T, w *porttest.World) {
 			w.SeedTag(lineFrom, "v1.0.0", strings.Repeat("ab", 20), porttest.TagMessage("demo", "1.0.0", "t2:"+strings.Repeat("0", 64)))
-		},
-		"a copy that changed": func(t *testing.T, w *porttest.World) {
+		}, says: []string{"ask the maintainer of <name> whether release 1.0.0 was changed"}},
+		"a copy that changed": {plant: func(t *testing.T, w *porttest.World) {
 			t.Helper()
 			held, err := w.Ports().Medium.Held(t.Context(), lineFrom, "1.0.0")
 			if err != nil {
 				t.Fatal(err)
 			}
 			w.Seed(string(held.Root), map[string]string{"planted.yaml": "x: 1\n"})
-		},
+		}, says: []string{"the cached release 1.0.0 of <name> is not held to the lock", "gragas fetch --apply"}},
 	} {
 		j := waiveIn(t, "Old code.")
 		before := len(j.told())
-		plant(t, j.sc.out)
+		c.plant(t, j.sc.out)
 		names := filepath.Join(t.TempDir(), "names")
 		j.sc.out.SeedOutside(names, "^demo$\n")
 		j.p.Config.NamesFile = names
 		code := j.run()
-		if told := j.told()[before:]; code != exit.Refused || !strings.Contains(told, "the maintainer of <name> gives") || strings.Contains(told, "of demo ") {
+		told := j.told()[before:]
+		if code != exit.Refused || strings.Contains(told, "of demo ") {
 			t.Errorf("%s: exit %d:\n%s", name, code, told)
+		}
+		for _, want := range c.says {
+			if !strings.Contains(told, want) {
+				t.Errorf("%s: does not say %q:\n%s", name, want, told)
+			}
 		}
 	}
 }

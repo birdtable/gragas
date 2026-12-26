@@ -36,37 +36,35 @@ func (s *session) End(e kit.Ending) int {
 	return 0
 }
 
-// TestAFirstPinSaysWhatItsHashWasHeldTo: the hash of a first pin is printed
-// with what it was compared with: the fingerprint the release's tag states, or
-// nothing, and then the line says to compare it with the publisher's. An
-// answer that does not say is printed as one that compared nothing. Risk: a
-// hash nothing was compared with reads as one held to the tag.
-func TestAFirstPinSaysWhatItsHashWasHeldTo(t *testing.T) {
+// TestABumpedPinsReleaseIsSaidAsHeldOrNot: a run says of the release a bumped
+// pin names whether it matched what its tag states, or could not be held and
+// was not kept. Risk: a release nothing was compared with reads as one held to
+// its tag.
+func TestABumpedPinsReleaseIsSaidAsHeldOrNot(t *testing.T) {
 	t.Parallel()
 	const (
-		same    = "tag states the same fingerprint"
-		nothing = "nothing was compared: compare the hash with the one the rulebook's publisher gives"
+		held = "matches what its tag states"
+		not  = "it could not be held, and this run kept nothing of it"
 	)
 	for name, c := range map[string]struct {
-		held        model.FetchHeldTo
+		state       model.FetchState
 		says, lacks string
 	}{
-		"the tag":  {model.FetchHeldToTag, same, nothing},
-		"nothing":  {model.FetchHeldToNothing, nothing, same},
-		"not said": {"", nothing, same},
+		"held": {model.FetchPlaced, held, not},
+		"not":  {model.FetchFirst, not, held},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			sum := "t2:" + strings.Repeat("a", 64)
 			s := &session{got: model.Fetch{Pin: ".gragas/pin.json", Rulebook: "book", Version: "1.0.0", Source: "https://example.com/book",
-				State: model.FetchFirst, Sum: sum, HeldTo: c.held}}
+				State: model.FetchHeld, ContentHash: sum, Sum: sum, Pinned: &model.FetchPinned{Version: "1.1.0", State: c.state}}}
 			cmd := fetch.New(s)
 			cmd.SetArgs([]string{"--apply"})
 			cmd.SilenceUsage, cmd.SilenceErrors = true, true
 			if err := cmd.ExecuteContext(t.Context()); err != nil {
 				t.Fatal(err)
 			}
-			for _, want := range []string{sum, "nothing was kept", "add the member above", c.says} {
+			for _, want := range []string{"release 1.0.0 of book", "The pin names release 1.1.0", c.says} {
 				if !strings.Contains(s.ended.What, want) {
 					t.Errorf("What = %q, want it to say %q", s.ended.What, want)
 				}

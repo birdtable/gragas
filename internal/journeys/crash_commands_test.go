@@ -210,7 +210,7 @@ func behindRepo(t *testing.T) string {
 	}
 	put(t, dir, files)
 	put(t, base, releases)
-	upgradePin(t, dir, "https://rules.example.test/parent.git", "0.9.0", fingerprintOf(t, old))
+	upgradePin(t, dir, "https://rules.example.test/parent.git", "0.9.0")
 	upgradeLock(t, dir, "fixture-parent", "0.9.0", old)
 	return dir
 }

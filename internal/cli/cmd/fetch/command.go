@@ -1,6 +1,6 @@
 // Package fetch is the fetch command: it fetches the release a project's
 // pin names into the releases cache, and keeps the copy only when its tree
-// has the pin's content hash; in a rulebook, the release its parent pin
+// has the lock's fingerprint; in a rulebook, the release its parent pin
 // names, held to the pin as every command reads it. Without --apply it reads
 // the cache alone and says what it would do. It lives in a package of its own below
 // internal/cli/cmd; the root joins it from the generated join_gen.go.
@@ -46,18 +46,17 @@ func New(s kit.Session) *cobra.Command {
 		Use:   "fetch",
 		Short: "Fetch the rulebook release a project's pin or a rulebook's parent names",
 		Long: `Fetches the release of the rulebook the project's pin
-names, by its version, into the releases cache of this
-account, and keeps it only when its files have the pin's
-content hash. A copy already there with that hash is left
-as it is. A copy changed since it was fetched is removed
-and fetched again. A release with another hash is removed
-and refused. A pin with a version and no content_hash yet
-is fetched to say the line to add, and nothing is kept:
-fetch never writes the pin. That release is refused when
-its tag states another rulebook, version or fingerprint,
-and where no tag states its fingerprint, fetch says that
-nothing was compared. Then it reads the rulebook's
-withdrawn list at the tip of its source, warns when it
+names into the releases cache of this account: the one
+the lock holds, kept only when its files have the lock's
+fingerprint. A copy already there with it is left as it
+is. A copy changed since it was fetched is removed and
+fetched again. A release with another hash is removed and
+refused, as is one whose tag states another rulebook,
+version or fingerprint. Where the pin names another
+version than the lock, that release is fetched too, and
+kept only when its tag states its fingerprint. With no
+lock nothing is fetched. Fetch writes no file of the
+project. Then it reads the rulebook's withdrawn list at the tip of its source, warns when it
 withdraws the pinned release, and keeps the releases it
 withdraws in this machine's state file. A list that takes
 back a withdrawal kept there is refused.
@@ -99,19 +98,29 @@ func planned(s kit.Session, f model.Fetch) int {
 	s.Data(f)
 	var items []string
 	switch f.State {
-	case model.FetchFolder, model.FetchHeld, model.FetchPlaced, model.FetchNone:
+	case model.FetchHeld:
+		if f.Pinned == nil || (f.Pinned.State != model.FetchMissing && f.Pinned.State != model.FetchChanged) {
+			return s.End(kit.Ending{Word: model.Done, What: nothing(f)})
+		}
+		items = nil
+	case model.FetchFolder, model.FetchPlaced, model.FetchNone:
 		return s.End(kit.Ending{Word: model.Done, What: nothing(f)})
 	case model.FetchMissing:
 		items = []string{s.Change("fetch", release(f)+" into the releases cache")}
 	case model.FetchChanged:
-		removed := "the cached copy of " + release(f) + ", whose files have the content hash " + f.Sum + " and not the pin's " + f.ContentHash
+		removed := "the cached copy of " + release(f) + ", whose files have the content hash " + f.Sum + " and not " + f.ContentHash
 		if f.Sum == "" {
 			removed = "the cached copy of " + release(f) + ", which its check refuses: " + f.Why
 		}
 		items = []string{s.Change("remove", removed),
 			s.Change("fetch", release(f)+" into the releases cache again")}
 	case model.FetchFirst:
-		items = []string{s.Change("fetch", release(f)+" to say its content hash, and keep nothing")}
+	}
+	if p := f.Pinned; p != nil && p.State == model.FetchChanged {
+		items = append(items, s.Change("remove", "the cached copy of release "+p.Version+", which the pin names and which is not what its tag states"))
+	}
+	if p := f.Pinned; p != nil && (p.State == model.FetchMissing || p.State == model.FetchChanged) {
+		items = append(items, s.Change("fetch", "release "+p.Version+", which the pin names, into the releases cache"))
 	}
 	return s.End(kit.Ending{Word: model.Done, What: "nothing was fetched yet, the lines above are the plan", Next: applyLine,
 		Lead: []model.Block{model.List{Items: items}, model.DryRunFooter{Flag: "--apply"}}})
@@ -127,24 +136,25 @@ func fetched(s kit.Session, f model.Fetch) int {
 			items = append(items, s.Change("remove", "the cached copy of "+release(f)+", which had changed"))
 		}
 		items = append(items, s.Change("fetch", release(f)+" into the releases cache"))
-		return s.End(kit.Ending{Word: model.Done, What: release(f) + " is fetched, and its files have the pin's content hash " + f.ContentHash + held(f),
+		return s.End(kit.Ending{Word: model.Done, What: release(f) + " is fetched, and its files have the content hash " + f.ContentHash + held(f) + pinned(f),
 			Lead: append([]model.Block{model.List{Items: items}}, withdrawn(f)...)})
-	case model.FetchFirst:
-		return s.End(kit.Ending{Word: model.Done,
-			What: fmt.Sprintf("%s has the content hash %s, and nothing was kept. %s add the member above to %s, first after its {, since a pin's members go in byte order, and run %s", release(f), f.Sum, compared(f), f.Pin, applyLine),
-			Lead: append(withdrawn(f), model.Note{Text: fmt.Sprintf(`"content_hash":%q,`, f.Sum)})})
-	case model.FetchFolder, model.FetchMissing, model.FetchHeld, model.FetchChanged, model.FetchNone:
+	case model.FetchFolder, model.FetchMissing, model.FetchHeld, model.FetchChanged, model.FetchFirst, model.FetchNone:
 	}
-	return s.End(kit.Ending{Word: model.Done, What: nothing(f), Lead: withdrawn(f)})
+	return s.End(kit.Ending{Word: model.Done, What: nothing(f) + pinned(f), Lead: withdrawn(f)})
 }
 
-// compared is what a first pin's hash was held to, up to the step that writes
-// it. Any answer but the tag's own fingerprint is one that compared nothing.
-func compared(f model.Fetch) string {
-	if f.HeldTo == model.FetchHeldToTag {
-		return "The release's tag states the same fingerprint:"
+// pinned says what a run did with the release a bumped pin names.
+func pinned(f model.Fetch) string {
+	p := f.Pinned
+	switch {
+	case p == nil:
+		return ""
+	case p.State == model.FetchFirst:
+		return ". The pin names release " + p.Version + ", whose tag states no fingerprint: it could not be held, and this run kept nothing of it"
+	case p.State == model.FetchHeld:
+		return ". The pin names release " + p.Version + ", which is in the cache and matches what its tag states; until upgrade takes it, only check and status read it, for its publishers' checks"
 	}
-	return "No tag states its fingerprint, so nothing was compared: compare the hash with the one the rulebook's publisher gives, then"
+	return ". The pin names release " + p.Version + ", which is fetched too and matches what its tag states; until upgrade takes it, only check and status read it, for its publishers' checks"
 }
 
 // withdrawn are the lines a run with --apply says of the withdrawn list: a
@@ -186,7 +196,7 @@ func nothing(f model.Fetch) string {
 		return "nothing to fetch: " + f.Pin + " extends no parent"
 	case model.FetchMissing, model.FetchHeld, model.FetchChanged, model.FetchPlaced, model.FetchFirst:
 	}
-	return "nothing to do: " + release(f) + " is fetched, and its files have the pin's content hash" + held(f)
+	return "nothing to do: " + release(f) + " is fetched, and its files have the content hash it is held to" + held(f)
 }
 
 // held is what a parent's release is held to beside its content hash.

@@ -9,14 +9,13 @@ import (
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // pinNaming is the pin of an explainWorld with its source and its parts as
 // given.
 func pinNaming(t *testing.T, source string, parts ...string) map[string]string {
 	t.Helper()
-	pin, err := project.RenderPin(model.Pin{Rulebook: "example", Source: source, Version: "0.9.0", ContentHash: porttest.TreeSum(explainWorld(t, nil).release), Tags: model.DeclaredTags(parts, []string{"service"}), Format: 1})
+	pin, err := project.RenderPin(model.Pin{Rulebook: "example", Source: source, Version: "0.9.0", Tags: model.DeclaredTags(parts, []string{"service"}), Format: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

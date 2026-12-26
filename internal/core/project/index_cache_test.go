@@ -127,7 +127,7 @@ func newCacheWorld(t testing.TB) *cacheWorld {
 		tree:  &countingTree{Tree: w.Ports().Tree, store: store},
 		store: store,
 		clock: &fixedClock{at: time.Unix(1_800_000_000, 0)},
-		l:     project.Loaded{Root: root, Rulebook: root, Pin: model.Pin{Version: "2.0.0", ContentHash: "t2:" + strings.Repeat("a", 64)}},
+		l:     project.Loaded{Root: root, Rulebook: root, Pin: model.Pin{Version: "2.0.0"}, Sum: model.TreeSum{Fingerprint: "t2:" + strings.Repeat("a", 64)}},
 	}
 }
 
@@ -160,7 +160,7 @@ func (c *cacheWorld) build(n *int) func() (project.Index, error) {
 		// an excluded entry, its overlay and decision named by the book this
 		// index is built for: a copy kept under another book would name a stale one.
 		idx.Preset = []project.IndexBinding{{Rule: "go.errors.1", Tool: "vet", Target: "config", Key: "k", Value: true, Excluded: true,
-			Overlay: "overlay-" + c.l.Pin.ContentHash, Dropped: "decision-" + c.l.Pin.ContentHash}}
+			Overlay: "overlay-" + c.l.Sum.Fingerprint, Dropped: "decision-" + c.l.Sum.Fingerprint}}
 		for _, m := range []string{"a/.gragas/manifest.json", "b/.gragas/manifest.json"} {
 			data, err := c.tree.Read(c.l.Root, m)
 			if err != nil {
@@ -251,9 +251,9 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 			case 2:
 				version = fmt.Sprintf("1.0.%d", step+1)
 			case 3:
-				c.l.Pin.ContentHash = fmt.Sprintf("t2:%064x", seed*10+uint64(step)+1)
+				c.l.Sum.Fingerprint = fmt.Sprintf("t2:%064x", seed*10+uint64(step)+1)
 			case 4: // the exclusions file changed: it is inside the book's content hash
-				c.l.Pin.ContentHash = fmt.Sprintf("t2:%064x", seed*10+uint64(step)+500_000)
+				c.l.Sum.Fingerprint = fmt.Sprintf("t2:%064x", seed*10+uint64(step)+500_000)
 			default:
 				changed = false
 			}
@@ -265,7 +265,7 @@ func TestTheIndexIsRebuiltWhenItsKeyChanges(t *testing.T) {
 			if warm == changed || (builds > before) != changed {
 				t.Fatalf("seed %d step %d: changed %v, warm %v, builds %d -> %d", seed, step, changed, warm, before, builds)
 			}
-			if len(idx.Preset) != 1 || idx.Preset[0].Overlay != "overlay-"+c.l.Pin.ContentHash || idx.Preset[0].Dropped != "decision-"+c.l.Pin.ContentHash {
+			if len(idx.Preset) != 1 || idx.Preset[0].Overlay != "overlay-"+c.l.Sum.Fingerprint || idx.Preset[0].Dropped != "decision-"+c.l.Sum.Fingerprint {
 				t.Fatalf("seed %d step %d: the exclusion served is %+v, not the current book's", seed, step, idx.Preset)
 			}
 		}
@@ -406,12 +406,12 @@ func TestAVersionThatIsNotOneWordIsRefusedAtWrite(t *testing.T) {
 // book has no key.
 func TestTheBookKeyOfAReleaseIsItsVersionAndHash(t *testing.T) {
 	t.Parallel()
-	l := project.Loaded{Pin: model.Pin{Version: "1.2.0", ContentHash: "t2:" + strings.Repeat("a", 64)}}
+	l := project.Loaded{Pin: model.Pin{Version: "1.2.0"}, Sum: model.TreeSum{Fingerprint: "t2:" + strings.Repeat("a", 64)}}
 	key, ok := project.BookKey(l)
 	if !ok || key != "release 1.2.0 t2:"+strings.Repeat("a", 64) {
 		t.Errorf("BookKey of a release = %q, %v", key, ok)
 	}
-	l.Pin.ContentHash = "t2:" + strings.Repeat("b", 64)
+	l.Sum.Fingerprint = "t2:" + strings.Repeat("b", 64)
 	if other, _ := project.BookKey(l); other == key {
 		t.Errorf("another content hash kept the key %q", key)
 	}

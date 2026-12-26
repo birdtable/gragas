@@ -74,27 +74,27 @@ func refusedNext(err error) (next string, advice bool) {
 }
 
 // lockedHint is the way on from err, the release the project l is held to
-// refused: what to hold its pin to, or which release to take or to ask for
+// refused: the lock to put back, or which release to take or to ask for
 // (wayOut).
 func lockedHint(err error, l project.Loaded) string {
-	pin := sourceOf(l.Pin, l.PinPath)
+	var held string
+	at := l.Pin
+	if lock := l.Records.Lock; lock.ReleaseVersion() != "" {
+		held, at.Version = lock.Fingerprint, lock.Version
+	}
+	pin := sourceOf(at, held, lockFingerprint)
 	return wayOut(err, pin, holdHint(pin))
 }
 
 // copyHint is the way on from err, a project not loaded since the cached copy
-// of its release is not the one its pin or its lock names, and whether err is
-// one: a line to type, the same for a command that ends refused on it and for
-// one that ends not ready. fetch puts the pin's release in the place of a copy
-// that changed, and refuses one whose source has another hash too, which err's
-// words name the way out of. The lock's release, where the pin was bumped past
-// it, is fetched again by upgrade alone.
+// of its release is not the one its lock names, and whether err is one: a line
+// to type, the same for a command that ends refused on it and for one that ends
+// not ready. fetch puts the lock's release in the place of a copy that changed,
+// whether or not the pin was bumped past it, and refuses one whose source has
+// another tree too, in words that name the way out.
 func copyHint(err error) (hint string, ok bool) {
-	c, ok := errors.AsType[*project.CopyRefused](err)
-	switch {
-	case !ok:
+	if _, changed := errors.AsType[*project.CopyRefused](err); !changed {
 		return "", false
-	case c.Locked:
-		return "gragas upgrade", true
 	}
 	return project.FetchLine, true
 }

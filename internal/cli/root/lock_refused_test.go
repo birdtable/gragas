@@ -19,7 +19,7 @@ import (
 func TestACommandOverAReleaseRefusedEndsRefused(t *testing.T) {
 	t.Parallel()
 	const lock = ".gragas/lock.json"
-	const hold = "hold .gragas/pin.json: content_hash to the content hash the maintainer of demo gives for release 1.0.0"
+	const hold = "put .gragas/lock.json back as it was committed, or ask the maintainer of demo whether release 1.0.0 was changed"
 	set := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply"}
 	zeros := "t2:" + strings.Repeat("0", 64)
 	for name, args := range map[string][]string{
@@ -45,7 +45,7 @@ func TestACommandOverAReleaseRefusedEndsRefused(t *testing.T) {
 					t.Fatal(err)
 				}
 				w.Seed(string(held.Root), map[string]string{"planted.yaml": "x: 1\n"})
-			}, model.Refused, exit.Refused, "hold it to the one the maintainer of demo gives", "gragas fetch --apply"},
+			}, model.Refused, exit.Refused, "is not held to the lock, and is not read", "gragas fetch --apply"},
 			"not fetched": {nil, model.NotReady, exit.NotReady, "is not in the releases cache", ""},
 		} {
 			for _, asJSON := range []bool{false, true} {

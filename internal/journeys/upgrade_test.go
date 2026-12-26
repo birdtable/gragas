@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -85,24 +86,17 @@ func upgradeRepo(t *testing.T, env map[string]string, releases map[string]map[st
 	return filepath.ToSlash(bare)
 }
 
-// upgradePin is a pin of release v of fixture-parent from source, with the
-// content hash sum, or none when sum is "".
-func upgradePin(t *testing.T, dir, source, v, sum string) {
+// upgradePin is a pin of release v of fixture-parent from source.
+func upgradePin(t *testing.T, dir, source, v string) {
 	t.Helper()
-	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(sum, `"format":1,"rulebook":"fixture-parent","source":`+strconv.Quote(source)+`,"tags":["part:go"],"version":`+strconv.Quote(v)))
+	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(`"format":1,"rulebook":"fixture-parent","source":`+strconv.Quote(source)+`,"tags":["part:go"],"version":`+strconv.Quote(v)))
 }
 
-// fetchRelease pins release v, as a person does: a first fetch says the
-// content_hash line, and a fetch of the pin with it keeps the copy.
+// fetchRelease pins release v and fetches, in a project that has a lock: the
+// lock's release is brought, and the pin's when it names another.
 func fetchRelease(t *testing.T, dir, source, v string, env map[string]string) {
 	t.Helper()
-	upgradePin(t, dir, source, v, "")
-	first := run(t, dir, env, "fetch", "--apply")
-	m := contentHashLine.FindStringSubmatch(flat(first.stdout + first.stderr))
-	if m == nil {
-		t.Fatalf("fetch of release %s names no content_hash line\n%s%s", v, first.stdout, first.stderr)
-	}
-	upgradePin(t, dir, source, v, m[1])
+	upgradePin(t, dir, source, v)
 	ends(t, "fetch --apply of release "+v, run(t, dir, env, "fetch", "--apply"), 0)
 }
 
@@ -130,8 +124,8 @@ func upgradeLock(t *testing.T, dir, rulebook, v string, files map[string]string)
 // error. With the pin moved to 1.0.0, the plan names the step, the rule
 // tightened and the one retired, and the waiver that retirement leaves
 // redundant. Each plan ends declined, naming --apply, and no file changes. A
-// --content-hash that is not the pin's is refused, and an empty one is a usage
-// error. A lock of a newer release than a pin put back, of another rulebook,
+// --content-hash that the target's tree does not have is refused, and an empty
+// one is a usage error. A lock of a newer release than a pin put back, of another rulebook,
 // or held to other bytes than the source gives is refused, and a source out of
 // reach is not ready. The plans are shown at 80 columns. Risk: an upgrade that
 // writes, plans from a copy not held to the lock, or plans a move back or
@@ -152,14 +146,18 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	gitIn(t, dir, env, "init", "-q")
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
+	upgradeLock(t, dir, "fixture-parent", "0.9.0", old)
 	fetchRelease(t, dir, source, "0.9.0", env)
+	if err := os.Remove(filepath.Join(dir, ".gragas", "lock.json")); err != nil {
+		t.Fatal(err)
+	}
 
 	ends(t, "upgrade with no lock", run(t, dir, env, "upgrade"), 4, "not ready", "gragas init")
 	upgradeLock(t, dir, "fixture-parent", "0.9.0", old)
 	unchanged := filesBelow(t, dir)
 	newest := run(t, dir, env, "upgrade")
 	ends(t, "upgrade with the pin at the lock's release", newest, 6, "release 1.0.0 is the target: the newest the source lists",
-		"moves from release 0.9.0 to 1.0.0, held to content_hash", "nothing was changed")
+		"release 1.0.0 is held to fingerprint", "moves from release 0.9.0 to 1.0.0", "nothing was changed")
 	goldenShown(t, "upgrade-newest-80", scrub(transcript([]string{"upgrade"}, newest), dir))
 	toLocked := []string{"upgrade", "--to", "0.9.0"}
 	locked := run(t, dir, env, toLocked...)
@@ -179,7 +177,7 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	ends(t, "upgrade", plan, 6, "the lock moves from release 0.9.0 to 1.0.0 of fixture-parent: a major release",
 		"rule std.errors.2: should to must", "rule std.errors.3: active to retired",
 		"waiver w-1 of std.errors.3 for internal/legacy: redundant, and closed: std.errors.3 is retired in 1.0.0",
-		"release 1.0.0 is not withdrawn", "declined", "nothing was changed", "gragas upgrade --apply")
+		"release 1.0.0 is not withdrawn", "declined", "nothing was changed", "gragas upgrade --content-hash")
 	for p, body := range filesBelow(t, dir) {
 		if before[p] != body {
 			t.Fatalf("upgrade changed %s", p)
@@ -188,10 +186,15 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	goldenShown(t, "upgrade-plan-80", scrub(transcript(args, plan), dir))
 	otherHash := []string{"upgrade", "--content-hash", "t2:" + strings.Repeat("0", 64), "--publisher", "acme"}
 	held := run(t, dir, env, otherHash...)
-	ends(t, "upgrade with a hash that is not the pin's", held, 5, "refused", "leave --content-hash out")
+	ends(t, "upgrade with a hash the target does not have", held, 5, "refused", "hash-mismatch", "maintainer of fixture-parent")
 	// the hash is the fixture's own and moves with it, so the golden says where it stands
-	pinned := releaseSum.FindString(read(t, dir, filepath.Join(".gragas", "pin.json")))
-	goldenShown(t, "upgrade-other-hash-80", strings.ReplaceAll(scrub(transcript(otherHash, held), dir), pinned, "t2:<sum>"))
+	target := fingerprintOf(t, releases["1.0.0"])
+	// The source is a folder of this run, cut or whole by the length of its
+	// path, and so the break before it, after it or neither moves with the
+	// machine: the mask takes the breaks in and puts the golden's two lines.
+	shown := regexp.MustCompile(`release 1\.0\.0 of\s+\S+\s+has`).
+		ReplaceAllString(scrub(transcript(otherHash, held), dir), "release 1.0.0 of\n  <source> has")
+	goldenShown(t, "upgrade-other-hash-80", strings.ReplaceAll(shown, target, "t2:<sum>"))
 	ends(t, "upgrade with an empty hash", run(t, dir, env, "upgrade", "--content-hash", ""), 2, "--content-hash is empty")
 
 	for _, tc := range []struct {

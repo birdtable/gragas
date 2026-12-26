@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os/exec"
 	"path/filepath"
 
@@ -18,8 +19,8 @@ import (
 )
 
 // runPinCheck is `pin-check`: red unless the clone's releases folder (pinned.Folder of
-// environ, gragas-dev's own) holds the release the repository's pin names, with its content
-// hash, and a built release's source beside it. It fetches nothing; the push tier runs it first, so a
+// environ, gragas-dev's own) holds the release the repository's pin names, with the
+// fingerprint of pinned.FingerprintFile, and a built release's source beside it. It fetches nothing; the push tier runs it first, so a
 // missing or changed copy is one line before any member reads the book.
 func runPinCheck(environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
@@ -46,16 +47,16 @@ func runPinCheck(environ []string, args []string, stdout, stderr io.Writer) int 
 		out.Text(source + "\n")
 		return exitDone
 	}
-	out.Text(fmt.Sprintf("pin-check: release %s of %s is in %s with its content hash %s\n", rel.Pin.Version, rel.Pin.Rulebook, rel.Releases, rel.Pin.ContentHash))
+	out.Text(fmt.Sprintf("pin-check: release %s of %s is in %s with its fingerprint %s\n", rel.Pin.Version, rel.Pin.Rulebook, rel.Releases, rel.Hash))
 	return exitDone
 }
 
 // runPinPlace is `pin-place`: the release the repository's pin names,
-// fetched by the git adapter into the clone's releases folder and kept only
-// on the pin's content hash, which is gragas fetch with that folder as its
-// cache. A copy already there with the hash is left as it is. A pin with a
-// version and no content_hash yet is fetched to print the line to add, and
-// nothing is kept. A built release's source tree is put beside it
+// fetched by the git adapter into the clone's releases folder, its cache, and
+// kept only on the line of pinned.FingerprintFile. A copy already there with
+// that sum is left as it is. With no such file the release is fetched to print
+// the line to write, nothing is kept and the command is red; a file that does
+// not hold one digest is red and nothing is fetched. A built release's source tree is put beside it
 // (placeSource). environ is the one gragas-dev was started with.
 func runPinPlace(ctx context.Context, environ []string, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
@@ -72,19 +73,18 @@ func runPinPlace(ctx context.Context, environ []string, args []string, stdout, s
 		return exitFailed
 	}
 	out := &say.Speaker{W: stdout}
-	switch got.State {
-	case model.FetchFirst:
-		out.Text(fmt.Sprintf("pin-place: release %s of %s has content hash %s, which is not held to the release's tag here: gragas fetch --apply holds it to the tag; write \"content_hash\":%q first in %s, nothing is kept\n", got.Version, got.Rulebook, got.Sum, got.Sum, pinned.PinFile))
-	default:
-		out.Text(fmt.Sprintf("pin-place: release %s of %s is %s in %s\n", got.Version, got.Rulebook, got.State, rels))
+	if got.State == model.FetchFirst {
+		talk.Text(fmt.Sprintf("gragas-dev pin-place: release %s of %s has the fingerprint %s, which is not held to the release's tag here: hold it to the tag's message, then write it as the one line of %s; nothing is kept\n", got.Version, got.Rulebook, got.Sum, pinned.FingerprintFile))
+		return exitFailed
 	}
+	out.Text(fmt.Sprintf("pin-place: release %s of %s is %s in %s\n", got.Version, got.Rulebook, got.State, rels))
 	return exitDone
 }
 
 // tagUnread says of every tag that it states no fingerprint: the reader of a
-// tag's message is core/release's, which this program does not link. The hash
-// pin-place prints for a first pin is the one of the files alone; gragas fetch
-// holds it to the tag.
+// tag's message is core/release's, which this program does not link. The fingerprint
+// pin-place prints where the repository holds none is the one of the files
+// alone.
 func tagUnread(model.TagInfo, string, string) (string, error) { return "", nil }
 
 // pinPlace fetches the pin's release at root into, and answers, its releases folder (pinned.Folder),
@@ -97,6 +97,11 @@ func pinPlace(ctx context.Context, root string, environ []string) (got model.Fet
 	rels, err := pinned.Folder(abs, environ)
 	if err != nil {
 		return model.Fetch{}, "", fmt.Errorf("the releases folder: %w", err)
+	}
+	// no file is a first placing; any other fault of it fetches nothing
+	hash, err := pinned.Fingerprint(abs)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return model.Fetch{}, "", fmt.Errorf("the recorded fingerprint: %w", err)
 	}
 	program, err := exec.LookPath("git")
 	if err != nil {
@@ -115,11 +120,11 @@ func pinPlace(ctx context.Context, root string, environ []string) (got model.Fet
 	}
 	tree := &hostfs.Tree{}
 	defer func() { err = errors.Join(err, tree.Close()) }()
-	got, err = project.Fetch(ctx, tree, tree, project.FetchFrom{Readers: remote.Readers(), Stated: tagUnread}, abs, pinned.PinFile)
+	got, err = project.FetchAt(ctx, tree, tree, project.FetchFrom{Readers: remote.Readers(), Stated: tagUnread, Hash: hash}, abs, pinned.PinFile)
 	if err != nil {
 		return got, rels, fmt.Errorf("fetch the pinned release%s: %w", pinned.Named(abs, rels), err)
 	}
-	// a pin with no content_hash kept nothing
+	// a first placing kept nothing
 	if got.State == model.FetchFirst {
 		return got, rels, nil
 	}

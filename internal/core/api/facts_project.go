@@ -57,7 +57,7 @@ type factsFrom struct {
 type namedFiles struct{ here, absent []string }
 
 func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectNames, book []model.StoreFile, named namedFiles) (loadedFacts, error) {
-	l, err := loadThrough(ctx, p, from.ask.readers(p), from.ask.NamesFile, from.start, projectPinPath)
+	l, err := loadLocked(ctx, p, from.ask.readers(p), from.ask.NamesFile, from.start, projectPinPath)
 	if err != nil {
 		return loadedFacts{}, projectNotReady(err)
 	}

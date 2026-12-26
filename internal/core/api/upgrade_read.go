@@ -171,12 +171,15 @@ func (r upgradeRead) unlisted(err error) error {
 
 // holdHint is the way out of a release that is not the one a record holds.
 func holdHint(pin pinned) string {
+	if pin.field == lockFingerprint {
+		// a lock is never edited by hand
+		return "put " + projectLockPath + " back as it was committed, or ask the maintainer of " + pin.rulebook + " whether release " + pin.version + " was changed"
+	}
 	return "hold " + pin.field + " to the content hash the maintainer of " + pin.rulebook + " gives for release " + pin.version
 }
 
 // locked is the release the lock holds, read as the lock holds it: to its
-// fingerprint and to the digest of each file it names. A pin that names the
-// same release holds it too, so the two records must agree.
+// fingerprint and to the digest of each file it names.
 func (r upgradeRead) locked(ctx context.Context) (pinnedRelease, error) {
 	version := r.lock.ReleaseVersion()
 	pin := pinned{role: "release", rulebook: r.l.Pin.Rulebook, version: version, source: r.l.Pin.Source,
@@ -187,10 +190,6 @@ func (r upgradeRead) locked(ctx context.Context) (pinnedRelease, error) {
 	}
 	if err := heldToLock(r.p.Tree, r.lock)(got.held.Root, model.TreeSum{}); err != nil {
 		return pinnedRelease{}, refusedUpgrade(toType(statusLine), "release %s of %s is not held to the lock %s: %v", version, pin.rulebook, r.lockFile, err)
-	}
-	if r.l.Pin.Version == version && r.l.Pin.ContentHash != r.lock.Fingerprint {
-		return pinnedRelease{}, refusedUpgrade(toType(statusLine), "%s holds release %s to %s, and %s holds it to %s: one release has one fingerprint",
-			r.l.PinPath, version, r.l.Pin.ContentHash, r.lockFile, r.lock.Fingerprint)
 	}
 	return got, nil
 }

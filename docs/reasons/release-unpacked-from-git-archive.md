@@ -2,7 +2,7 @@
 id: release-unpacked-from-git-archive
 type: reason
 status: current
-as-of: 2026-12-22
+as-of: 2026-12-26
 ruled-by: the maintainers
 ---
 
@@ -22,7 +22,7 @@ The tar is held fail-closed before and while it is read:
 - Each file must be in the tag's listing, at the listed size and mode, once. A listed file the tar leaves out is refused.
 - Once the files are placed, git names the object of each from its bytes on disk. A file whose object is not the listed one is refused, and nothing is put in the cache.
 
-After the unpacking, the release's tree must sum to the pin's content hash, which was written from a plain clone summed by the same hasher, so a fault in the archive path cannot also write the hash it is held to.
+After the unpacking, the release's tree is summed and held to the fingerprint the project's lock holds, or for a release with no lock entry the one its tag states or a person types. None of those is read through the archive path at the time of the fetch, so a fault there cannot also write the hash it is held to.
 
 ## What was weighed instead
 

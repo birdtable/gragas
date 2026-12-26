@@ -22,7 +22,7 @@ func TestEachPackageDeclaresItsOwnTags(t *testing.T) {
 	w := porttest.NewWorld(t)
 	w.Seed(repoDir, monorepo())
 	tree := w.Ports().Tree
-	l, err := project.Load(t.Context(), tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName)
+	l, err := loadLocked(t, tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, repoDir, pinName)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestEveryPackageLacksADimensionOrNoneDoes(t *testing.T) {
 func packagesOf(t *testing.T, w *porttest.World, file string) ([]project.Package, error) {
 	t.Helper()
 	p := w.Ports()
-	l, err := project.Load(t.Context(), p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName)
+	l, err := loadLocked(t, p.Tree, p.FileNames, port.Readers{Medium: p.Medium, Remote: p.Remote}, repoDir, pinName)
 	if err != nil {
 		t.Fatal(err)
 	}

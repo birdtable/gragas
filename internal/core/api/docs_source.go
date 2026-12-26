@@ -71,7 +71,7 @@ func openDocsSource(ctx context.Context, p port.Ports, ask docsAsk) (docsSource,
 func pinnedSource(ctx context.Context, p port.Ports, ask docsAsk) (docsSource, error) {
 	var none docsSource
 	of := ProjectAsk{Releases: ask.releases, NamesFile: ask.NamesFile, through: ask.through}
-	l, err := loadThrough(ctx, p, of.readers(p), ask.NamesFile, string(ask.Here), ask.PinFile)
+	l, err := loadLocked(ctx, p, of.readers(p), ask.NamesFile, string(ask.Here), ask.PinFile)
 	if err != nil {
 		return none, projectNotReady(err)
 	}

@@ -15,15 +15,28 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// loadProject is project.Load of the fetched copy, a refusal masked.
-func loadProject(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (project.Loaded, error) {
-	return loadThrough(ctx, p, readersOf(p), namesFile, start, pinFile)
+// loadProject is project.Load, a refusal masked. It opens no pinned release:
+// atLock does, which loadLocked calls for a reader that reads no other record.
+func loadProject(p port.Ports, namesFile, start, pinFile string) (project.Loaded, error) {
+	l, err := project.Load(p.Tree, p.FileNames, start, pinFile)
+	return l, maskedRefusal(p.Owned, namesFile, err)
 }
 
-// loadThrough is project.Load through rd, a refusal masked.
-func loadThrough(ctx context.Context, p port.Ports, rd port.Readers, namesFile, start, pinFile string) (project.Loaded, error) {
-	l, err := project.Load(ctx, p.Tree, p.FileNames, rd, start, pinFile)
-	return l, maskedRefusal(p.Owned, namesFile, err)
+// loadLocked is loadProject, and for a pin of a release the lock beside it,
+// read at which the project is (atLock), its copy looked for through rd.
+func loadLocked(ctx context.Context, p port.Ports, rd port.Readers, namesFile, start, pinFile string) (project.Loaded, error) {
+	l, err := loadProject(p, namesFile, start, pinFile)
+	if err != nil || l.Pin.Version == "" {
+		return l, err
+	}
+	records, err := projectRecords(p, namesFile, l, ProjectNames{Lock: project.LockPath})
+	if err != nil {
+		return project.Loaded{}, err
+	}
+	out, err := atLock(ctx, p, rd, namesFile, l, records.Lock)
+	// the lock goes on with the pin it was read for: without it no copy is held
+	out.Records = records
+	return out, err
 }
 
 // loadPin is project.LoadPin, a refusal masked.
@@ -69,16 +82,40 @@ func fetchNames(owned port.Owned, namesFile string) error {
 	return maskErr(names, err)
 }
 
+// fetchLock is the lock beside the pin around start, nil for a project with none
+// and for a pin of a folder, which has none to read.
+func fetchLock(p port.Ports, namesFile, start, pinFile string) (*model.LockRecord, error) {
+	l, err := project.LoadPin(p.Tree, p.FileNames, start, pinFile)
+	if err != nil || l.Pin.Version == "" {
+		return nil, maskedRefusal(p.Owned, namesFile, err)
+	}
+	rec, err := projectRecords(p, namesFile, l, ProjectNames{Lock: project.LockPath})
+	return rec.Lock, err
+}
+
+// fetchRun is project.Fetch or project.FetchPlan.
+type fetchRun func(ctx context.Context, tree port.Tree, names port.FileNames, from project.FetchFrom, start, pinFile string) (model.Fetch, error)
+
+// lockedFetch is run held to the project's lock, a refusal masked.
+func lockedFetch(ctx context.Context, run fetchRun, p port.Ports, namesFile, start, pinFile string) (model.Fetch, error) {
+	from := fetchFrom(p)
+	lock, err := fetchLock(p, namesFile, start, pinFile)
+	if err != nil {
+		return model.Fetch{}, err
+	}
+	from.Lock = lock
+	got, err := run(ctx, p.Tree, p.FileNames, from, start, pinFile)
+	return got, maskedRefusal(p.Owned, namesFile, err)
+}
+
 // plannedFetch is project.FetchPlan, a refusal masked.
 func plannedFetch(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (model.Fetch, error) {
-	got, err := project.FetchPlan(ctx, p.Tree, p.FileNames, fetchFrom(p).Readers, start, pinFile)
-	return got, maskedRefusal(p.Owned, namesFile, err)
+	return lockedFetch(ctx, project.FetchPlan, p, namesFile, start, pinFile)
 }
 
 // fetchedProject is project.Fetch, a refusal masked.
 func fetchedProject(ctx context.Context, p port.Ports, namesFile, start, pinFile string) (model.Fetch, error) {
-	got, err := project.Fetch(ctx, p.Tree, p.FileNames, fetchFrom(p), start, pinFile)
-	return got, maskedRefusal(p.Owned, namesFile, err)
+	return lockedFetch(ctx, project.Fetch, p, namesFile, start, pinFile)
 }
 
 // projectPlace is project.Place, a refusal masked.

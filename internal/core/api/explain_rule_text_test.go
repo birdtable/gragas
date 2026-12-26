@@ -90,7 +90,7 @@ func explainWorldOf(t *testing.T, edit func(release map[string]string), extra ..
 	e.Seed(releasesCache, nil)
 	e.SeedRelease(explainSource, parentTag, e.release)
 
-	pin, err := project.RenderPin(model.Pin{Rulebook: "example", Source: explainSource, Version: "0.9.0", ContentHash: porttest.TreeSum(e.release), Tags: model.DeclaredTags([]string{"go"}, []string{"service"}), Format: 1})
+	pin, err := project.RenderPin(model.Pin{Rulebook: "example", Source: explainSource, Version: "0.9.0", Tags: model.DeclaredTags([]string{"go"}, []string{"service"}), Format: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,12 +234,12 @@ func TestExplainReadsTheInstalledBuildOnlyWhenItsFilesMatch(t *testing.T) {
 // TestExplainFetchesThePinnedReleaseForARuleAloneAndOnlyOnce: with no copy in
 // the releases cache a rule's id fetches the pinned release, and a second
 // explain reads the copy; a path and a tool entry fetch nothing and are not
-// ready, naming the fetch. A release whose tree is not the pin's content_hash
+// ready, naming the fetch. A release whose tree is not the lock's fingerprint
 // is refused at the pin and no copy is kept, and a fetch that fails is not
 // ready with the cause.
 //
 // Risk: a reading command that reaches the network for whatever is typed, or
-// takes a release the pin does not hold. Planted: the ruleIDForm test taken out
+// takes a release the lock does not hold. Planted: the ruleIDForm test taken out
 // of readForRule fetches for the path.
 func TestExplainFetchesThePinnedReleaseForARuleAloneAndOnlyOnce(t *testing.T) {
 	t.Parallel()
@@ -278,7 +278,7 @@ func TestExplainFetchesThePinnedReleaseForARuleAloneAndOnlyOnce(t *testing.T) {
 			}
 		})
 	}
-	t.Run("another tree than the pin's", func(t *testing.T) {
+	t.Run("another tree than the lock's", func(t *testing.T) {
 		t.Parallel()
 		e := explainWorld(t, nil)
 		moved := maps.Clone(e.release)

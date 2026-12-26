@@ -311,7 +311,8 @@ budgets:
   # raised by 35, from 12323 to 12358, the count on the tree merged with main 75da5ecbd: the self-check runs check with --fail-on for every kind of project finding and is green only on a check that ended done with no finding, so a finding check lists but does not fail on no longer passes the gate (cmd/gragas-dev/selfcheck.go: selfCheckArgs, judgeSelfCheck and checkSaid)
   # raised by 3, from 12358 to 12361: the crash journey's stand-in for the release store takes in root.NoMedium, since the store's port can now fill a release from an installed package and that journey's project has none (cmd/gragas-crash/releases.go)
   # raised by 3, from 12361 to 12364, the count on this branch on main 62b5e46c0, which held 12356: the crash journey's stand-in for the release store answers a release's tag by itself (Tag), since the store's port now has that call, and its Held reads the tag through it (cmd/gragas-crash/releases.go, 12 lines added and 4 removed)
-    limit: 12364
+  # raised by 9, from 12364 to 12373, the count on the tree merged with that change: gragas-dev pin-check and pin-place hold the pinned release to a fingerprint the repository records in a file of its own, since the pin states no hash, and a missing, unreadable or unwritten one is said and red, and the self-check warns where it cannot yet run on contract 3 (cmd/gragas-dev/pin.go, 5; selfcheck.go, 4)
+    limit: 12373
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
 

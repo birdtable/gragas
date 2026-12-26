@@ -11,30 +11,51 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
+// loadLocked is Load, and then AtLock with the lock a yes for the pin's
+// release writes, so a pinned release is read as a reading command reads it.
+// The lock's fingerprint is the sum of the cached copy as it lies, and one no
+// tree has where the cache holds none.
+func loadLocked(t *testing.T, tree port.Tree, names port.FileNames, rd port.Readers, start, pinFile string) (project.Loaded, error) {
+	t.Helper()
+	l, err := project.Load(tree, names, start, pinFile)
+	if err != nil {
+		return l, err
+	}
+	var lock *model.LockRecord
+	if l.Pin.Version != "" {
+		lock = &model.LockRecord{Release: l.Pin.Rulebook, Version: l.Pin.Version, Fingerprint: noTree}
+		if got, err := rd.Medium.Held(t.Context(), l.Pin.Source, l.Pin.Version); err == nil {
+			sum, err := rd.Remote.SumFiles(t.Context(), got.Root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			lock.Fingerprint = sum.Fingerprint
+		}
+	}
+	return project.AtLock(t.Context(), tree, rd, l, lock, held)
+}
+
+// noTree is a fingerprint no tree of a test has.
+const noTree = "t2:0000000000000000000000000000000000000000000000000000000000000000"
+
 // bumpedPin is a project whose pin was bumped to 1.1.0 and fetched, with the
-// release 1.0.0 the lock names fetched too: Load reads 1.1.0.
+// release 1.0.0 the lock names fetched too: Load finds the pin at 1.1.0.
 func bumpedPin(t *testing.T, fetchLocked bool) (*porttest.World, project.Loaded) {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	w.SeedRelease(releaseFrom, "v1.0.0", map[string]string{"parts.yaml": "layers: []\n"})
 	w.SeedRelease(releaseFrom, "v1.1.0", map[string]string{"parts.yaml": "layers: []\n", "added.yaml": "x: 1\n"})
-	r := w.Ports().Remote
 	if fetchLocked {
 		if _, err := releasedRoot(t.Context(), w.Ports().Medium, releaseFrom, "v1.0.0"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	book, err := releasedRoot(t.Context(), w.Ports().Medium, releaseFrom, "v1.1.0")
-	if err != nil {
+	if _, err := releasedRoot(t.Context(), w.Ports().Medium, releaseFrom, "v1.1.0"); err != nil {
 		t.Fatal(err)
 	}
-	sum, err := r.Sum(t.Context(), book)
-	if err != nil {
-		t.Fatal(err)
-	}
-	pin := strings.Replace(pinOfRelease(sum), `"version":"1.0.0"`, `"version":"1.1.0"`, 1)
+	pin := strings.Replace(lockedPin, `"version":"1.0.0"`, `"version":"1.1.0"`, 1)
 	w.Seed(repoDir, git(map[string]string{pinName: pin}))
-	l, err := project.Load(t.Context(), w.Ports().Tree, w.Ports().FileNames, port.Readers{Medium: w.Ports().Medium, Remote: r}, repoDir, pinName)
+	l, err := project.Load(w.Ports().Tree, w.Ports().FileNames, repoDir, pinName)
 	if err != nil {
 		t.Fatalf("Load = %v", err)
 	}
@@ -63,18 +84,19 @@ func lockHolding(t *testing.T, w *porttest.World, version string) *model.LockRec
 }
 
 // TestAtLockReadsTheReleaseTheLockNamesNotThePins: a pin bumped past the lock
-// is read at the lock's release, with that tree's own sum, and a lock that is
-// not behind the pin, or none, leaves the pin as it is (S14).
+// is read at the lock's release, with that tree's own sum, a lock at the pin's
+// version reads the pin's release, and with no lock none is read (S14).
 func TestAtLockReadsTheReleaseTheLockNamesNotThePins(t *testing.T) {
 	t.Parallel()
 	w, l := bumpedPin(t, true)
 	p := w.Ports()
-	got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lockHolding(t, w, "1.0.0"), held)
+	locked := lockHolding(t, w, "1.0.0")
+	got, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, locked, held)
 	if err != nil {
 		t.Fatalf("AtLock = %v", err)
 	}
-	if got.Pin.Version != "1.0.0" || got.Pin.ContentHash == l.Pin.ContentHash || got.Pin.ContentHash == "" {
-		t.Errorf("AtLock's pin = %q %q, want version 1.0.0 and the sum of that tree, not %q", got.Pin.Version, got.Pin.ContentHash, l.Pin.ContentHash)
+	if got.Pin.Version != "1.0.0" || got.Bumped != "1.1.0" || got.Sum.Fingerprint != locked.Fingerprint {
+		t.Errorf("AtLock = version %q, bumped %q, sum %q, want 1.0.0, 1.1.0 and the sum of the lock's tree", got.Pin.Version, got.Bumped, got.Sum.Fingerprint)
 	}
 	if _, err := p.Tree.Read(got.Rulebook, "added.yaml"); err == nil {
 		t.Error("AtLock's rulebook holds a file only release 1.1.0 has")
@@ -82,12 +104,12 @@ func TestAtLockReadsTheReleaseTheLockNamesNotThePins(t *testing.T) {
 	if key, _ := project.BookKey(got); key == "" || strings.Contains(key, "1.1.0") {
 		t.Errorf("the index key = %q, want the lock's release", key)
 	}
-	for name, lock := range map[string]*model.LockRecord{"no lock": nil, "a lock at the pin": lockOf("1.1.0")} {
-		same, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lock, held)
-		if err != nil || same.Pin.Version != "1.1.0" || same.Rulebook != l.Rulebook {
-			t.Errorf("%s: AtLock = %+v, %v, want the pin's release as Load read it", name, same.Pin, err)
-		}
+	same, err := project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, lockHolding(t, w, "1.1.0"), held)
+	if err != nil || same.Pin.Version != "1.1.0" || same.Rulebook == "" {
+		t.Errorf("a lock at the pin: AtLock = %+v, %v, want the pin's release", same.Pin, err)
 	}
+	_, err = project.AtLock(t.Context(), p.Tree, port.Readers{Medium: p.Medium, Remote: p.Remote}, l, nil, held)
+	notReady(t, err, "release 1.1.0", "none is read without it", ".gragas/lock.json")
 }
 
 // TestAtLockOfAReleaseNotInTheCacheIsNotReadAndNamesIt: the lock's release is

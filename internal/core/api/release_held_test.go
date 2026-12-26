@@ -7,6 +7,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -18,7 +19,7 @@ var errNoStore = errors.New("no store")
 // name, before the tables are loaded. A rulebook folder of the repository has
 // no walk and is read as it is.
 //
-// Risk: check judges a project by a file the pin's hash does not cover.
+// Risk: check judges a project by a file the fingerprint does not cover.
 // Planted: pinnedBook without heldTree loads all three.
 func TestCheckReadsAPinnedTableReleaseAsItWasWalked(t *testing.T) {
 	t.Parallel()
@@ -48,13 +49,15 @@ func TestCheckReadsAPinnedTableReleaseAsItWasWalked(t *testing.T) {
 				t.Fatal(err)
 			}
 			project := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n",
-				".gragas/pin.json": `{"content_hash":"` + sum + `","format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"}
+				".gragas/pin.json": `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"}
 			if c.folder {
 				project[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"
 				for at, data := range tables {
 					project["book/"+at] = data
 				}
 			}
+			project[".gragas/lock.json"] = lockOfRelease("1.1.0", digest.Prefixed([]byte(table)), sum)
+			w.SeedTag(bookFrom, "v1.1.0", strings.Repeat("ab", 20), porttest.TagMessage("example", "1.1.0", sum))
 			w.Seed(string(root), project)
 			p := w.Ports()
 			if !c.folder {

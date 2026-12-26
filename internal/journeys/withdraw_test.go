@@ -68,13 +68,8 @@ func TestAWithdrawnReleaseIsWrittenOnceAndWarnsTheProjectThatPinsIt(t *testing.T
 	gittest.SetConfig(t, bare, "maintenance.auto", "false")
 	source := filepath.ToSlash(bare)
 	dir := projectRepo(t, "gate")
-	releasePin(t, dir, source, "")
-	first := run(t, dir, env, "fetch", "--apply")
-	m := contentHashLine.FindStringSubmatch(flat(first.stdout + first.stderr))
-	if m == nil {
-		t.Fatalf("fetch of a first pin names no content_hash line\n%s%s", first.stdout, first.stderr)
-	}
-	releasePin(t, dir, source, m[1])
+	releasePin(t, dir, source)
+	lockExample(t, dir)
 	ends(t, "fetch --apply of a withdrawn release", run(t, dir, env, "fetch", "--apply"), 0,
 		"warning: release 1.0.0 of example is withdrawn", withdrawReason, "withdrawn list as of ")
 	state, err := os.ReadFile(filepath.Join(dir, ".gragas", "state.json"))

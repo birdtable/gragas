@@ -193,10 +193,10 @@ func ReadPinnedParent(ctx context.Context, p port.Ports, cache, from, version, h
 }
 
 // ReadPinnedAnswer is what readPinned answers beside its error for the project
-// pin of version at from, fetched into cache: the release it holds, and whether
-// every other field is empty.
-func ReadPinnedAnswer(ctx context.Context, p port.Ports, cache string, pin model.Pin) (held release.Fetched, bare bool, err error) {
-	got, err := readPinned(ctx, p, Releases{Cache: cache, Fetch: true}, sourceOf(pin, "pin.json"))
+// pin of version at from, held to hash and fetched into cache: the release it
+// holds, and whether every other field is empty.
+func ReadPinnedAnswer(ctx context.Context, p port.Ports, cache string, pin model.Pin, hash string) (held release.Fetched, bare bool, err error) {
+	got, err := readPinned(ctx, p, Releases{Cache: cache, Fetch: true}, sourceOf(pin, hash, contentHashFlag))
 	held = got.held
 	got.held = release.Fetched{}
 	return held, reflect.ValueOf(got).IsZero(), err
