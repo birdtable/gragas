@@ -22,11 +22,12 @@ import (
 // CIStart is a file of the project that a step calls and that names the line's
 // file, or a call that cannot be followed to one.
 type CIStart struct {
-	// Workflow, Job and Line are the first step it is called from.
+	// Workflow, Job and Line are the first step it is called from, or the
+	// variable that names the line's file.
 	Workflow, Job string
 	Line          int
 	// File names the line's file at FileLine. Both are empty for a call whose
-	// file a variable gives.
+	// file a variable gives, and for a variable that names the line's file.
 	File     string
 	FileLine int
 	// Script is the package script or the target of File that does, empty where
@@ -79,13 +80,20 @@ func (ws Words) ReadCIStarts(read func(string) ([]byte, error), folder string, w
 		if err != nil || !ok {
 			continue
 		}
+		w.from = CIStart{Workflow: file}
+		w.env(top)
 		jobs := sub(top, "jobs")
 		for _, name := range jobs.Keys() {
 			job := jobs.Sub(name)
 			if job == nil {
 				continue
 			}
+			w.from = CIStart{Workflow: file, Job: name}
+			w.env(job)
+			w.env(sub(job, "container"))
 			for _, step := range ordered.Maps(job.List("steps")) {
+				w.from = CIStart{Workflow: file, Job: name}
+				w.env(step)
 				w.from = CIStart{Workflow: file, Job: name, Line: step.KeyLine("run")}
 				w.step(top, job, step)
 			}
@@ -115,6 +123,18 @@ func startKey(file, script string, sure bool) string {
 		return "sure " + file + "\x00" + script
 	}
 	return "unsure " + file + "\x00" + script
+}
+
+// env says so of each variable m sets that names the line's file: it starts
+// nothing by itself, and what reads it is not followed.
+func (w *startWalk) env(m *ordered.Map) {
+	set := sub(m, "env")
+	for _, name := range set.Keys() {
+		if strings.Contains(set.Str(name), w.start) {
+			w.from.Line = set.KeyLine(name)
+			w.add(CIStart{Unsure: "the variable " + name + " names the file, and gragas does not say what reads it"})
+		}
+	}
 }
 
 func (w *startWalk) step(top, job, step *ordered.Map) {

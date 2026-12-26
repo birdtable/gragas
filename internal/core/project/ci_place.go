@@ -46,6 +46,9 @@ type CIPlace struct {
 	Loose string
 }
 
+// names is whether text names the line's file.
+func (l CILine) names(text string) bool { return strings.Contains(text, l.Start) }
+
 // Held is whether the line stands there, safely, and its failing counts.
 func (p CIPlace) Held() bool { return p.Stands && p.Unsafe == "" && p.Loose == "" }
 
@@ -72,10 +75,14 @@ func (ws Words) ReadCIPlaces(data []byte, line CILine) (places []CIPlace, unread
 		}
 		steps := ordered.Maps(job.List("steps"))
 		for i, step := range steps {
-			if strings.Contains(step.Str("run"), line.Start) {
+			if line.names(step.Str("run")) {
 				p := ws.place(top, job, steps, i, line)
 				p.Job, p.Loose = name, first(p.Loose, jobPasses(top, jobs, job, line.Folder))
 				places = append(places, p)
+			}
+			if holds(step.Val("with"), line.names) {
+				places = append(places, CIPlace{Job: name, Line: step.KeyLine("with"),
+					Unsafe: "its step hands the file to an action, and gragas cannot hold what that runs: write the line in a run of its own"})
 			}
 		}
 	}
@@ -238,14 +245,21 @@ var secretWord = regexp.MustCompile(`(?i)\bsecrets\b|\bgithub\s*(\.\s*(token\b|\
 // expression. All that follows the first ${{ is read as one, since a }} in a
 // quoted text ends none.
 func holdsSecret(v any) bool {
+	return holds(v, func(text string) bool {
+		_, in, ok := strings.Cut(text, "${{")
+		return ok && secretWord.MatchString(in)
+	})
+}
+
+// holds is whether is says yes to a text in v, a key or a value.
+func holds(v any, is func(string) bool) bool {
 	switch t := v.(type) {
 	case string:
-		_, in, ok := strings.Cut(t, "${{")
-		return ok && secretWord.MatchString(in)
+		return is(t)
 	case []any:
-		return slices.ContainsFunc(t, holdsSecret)
+		return slices.ContainsFunc(t, func(e any) bool { return holds(e, is) })
 	case *ordered.Map:
-		return slices.ContainsFunc(t.Keys(), func(k string) bool { return holdsSecret(k) || holdsSecret(t.Val(k)) })
+		return slices.ContainsFunc(t.Keys(), func(k string) bool { return is(k) || holds(t.Val(k), is) })
 	default:
 		return false
 	}

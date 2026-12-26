@@ -283,3 +283,33 @@ func TestAWorkflowWithNoPlaceOfTheLine(t *testing.T) {
 		t.Errorf("no line: %+v, %q, want it said", got, unread)
 	}
 }
+
+// TestAnActionHandedTheFileIsAnUnsafePlace: an action that is given the line's
+// file by its with can start it, and nothing says what it does besides. A step's
+// name starts nothing. Risk: the file runs through an action, beside a safe step.
+func TestAnActionHandedTheFileIsAnUnsafePlace(t *testing.T) {
+	t.Parallel()
+	const install = "      - run: runner install\n"
+	const action = "      - uses: example/run@v1\n        with:\n          "
+	for name, c := range map[string]struct {
+		step   string
+		unsafe int
+	}{
+		"the whole line":   {action + "run: " + tableLine + "\n", 1},
+		"the file alone":   {action + "file: ./" + startFile + "\n", 1},
+		"in a longer text": {action + "run: |\n            make\n            " + tableLine + "\n", 1},
+		"another file":     {action + "file: x\n", 0},
+		"a step's name":    {"      - name: " + tableLine + "\n        run: runner install\n", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := placesOf(t, changed(t, safeFlow, install, c.step), ".")
+			if len(got) != c.unsafe+1 || !got[len(got)-1].Held() {
+				t.Fatalf("%+v, want the safe place last and %d before it", got, c.unsafe)
+			}
+			if c.unsafe == 1 && (!strings.Contains(got[0].Unsafe, "hands the file to an action") || got[0].Line != 12) {
+				t.Errorf("%+v, want it unsafe at line 12, the step's with", got[0])
+			}
+		})
+	}
+}

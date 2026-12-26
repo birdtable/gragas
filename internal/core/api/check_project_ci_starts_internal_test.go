@@ -121,3 +121,24 @@ func TestACommentStartsNothing(t *testing.T) {
 		}
 	}
 }
+
+// TestAnEnvThatNamesTheFileIsSaid: a variable that holds the line's file starts
+// nothing by itself, and gragas cannot say what reads it: one row for each, and
+// no finding. Risk: a program that takes the file from it goes unsaid.
+func TestAnEnvThatNamesTheFileIsSaid(t *testing.T) {
+	t.Parallel()
+	env := func(at string) string { return at + "env:\n" + at + "  HELD: " + tabledLine + "\n" }
+	const runsOn = "    runs-on: ubuntu-latest\n"
+	other := otherJob + "      - run: make\n"
+	for name, flow := range map[string]string{
+		"of a step":      safeCI + other + env("        "),
+		"of a job":       safeCI + strings.Replace(other, runsOn, runsOn+env("    "), 1),
+		"of a container": safeCI + strings.Replace(other, runsOn, runsOn+"    container:\n      image: x\n"+env("      "), 1),
+		"of a workflow":  env("") + safeCI,
+	} {
+		got := checkTabled(t, map[string]string{tabledFlow: flow}, nil)
+		if len(got.Findings) != 0 || len(got.Wiring) != 1 || !saysOnce(got, "the variable HELD names the file") {
+			t.Errorf("%s: %+v, want no finding and one row that names the variable", name, got)
+		}
+	}
+}
