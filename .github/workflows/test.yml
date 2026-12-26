@@ -8,24 +8,26 @@
 # A builder's head is proved on its own machine, narrowly (its push hook); a drain's tree here, whole; and main's
 # tree is the drain's, so it is not run again.
 #
-# - A builder's pull request, a draft or not, runs the call only if it carries the label ci:full, given once
-#   for a change to .github/, packaging or OS-only code; each later push runs it again. Without the label the
-#   call is skipped and the verdict is red: a builder's pull request gets no hosted run, nothing lands from
-#   one, and its head reads unproved until a drain, which runs the call, proves it. A planted-break pull
-#   request does not take the label: its red is shown by the named test.
-# - A drain's pull request (drain-*, go-lib's batch-branch) runs the call when it is marked ready or labelled,
-#   and the merge queue runs it. go-lib reads the change and runs what it reaches; for a drain, the whole tree.
+# - A builder's pull request, a draft or not, runs the call only if it carries the label ci:full, for a change to
+#   .github/, packaging or OS-only code; it is put on before the last push, and each later push runs it again. Without
+#   the label the call is skipped and the verdict is red: a builder's pull request gets no hosted run, nothing lands
+#   from one, and its head reads unproved until a drain, which runs the call, proves it. A planted-break pull request
+#   does not take the label: its red is shown by the named test.
+# - A drain's pull request (drain-*, go-lib's batch-branch) opens as a draft, is labelled, then marked ready, which runs
+#   the call, and the merge queue runs it. go-lib reads the change and runs what it reaches; for a drain, the whole
+#   tree.
 # - A push to main runs no job: the caches are the nightly's (long-runs.yml). A tag runs none of this file:
 #   release.yml's go-release alone judges a tag, from the green whole-tree run of the tag's tree.
 #
-# Opening or reopening a pull request starts nothing. A push to a ready drain without ci:full starts a run whose
-# call is skipped, and its verdict is red, as is any skipped call on a pull request: set the drain to draft and
-# ready again, or label it. In a private repository no job runs.
+# Opening or reopening a pull request starts nothing, and a label alone starts nothing: there is no labeled in on:. A
+# label added after the last push is read once the pull request goes to draft and is marked ready again. A push to a
+# ready drain without ci:full starts a run whose call is skipped, and its verdict is red, as is any skipped call on a
+# pull request: set the drain to draft and mark it ready again. In a private repository no job runs.
 name: test
 
 on:
   pull_request:
-    types: [labeled, ready_for_review, synchronize]
+    types: [ready_for_review, synchronize]
   merge_group:
   push:
     branches: [main]
@@ -33,13 +35,11 @@ on:
 # birdtable/ci's standard concurrency block (docs/own-ci.md), which own-ci holds this file to. Each pull request that
 # runs has a group of its own, and a newer run in it cancels the one before it: a drain's is test-<ref>, any other
 # labelled ci:full test-ci-full-<ref>, keyed on github.ref, so a fork's pull request of the same branch name cancels
-# only its own runs. So a label added to a running one, or a push to one
-# labelled ci:full, starts its proof again. A run takes its group before a job's if, so a run that will skip every
-# job, a push to a drain without ci:full among them, has a group of its own and cancels nothing, as have main and the
-# merge queue, which nothing cancels.
-# A tag's runs share test-release-<tag>, so a second waits for the first. A label other than ci:full, ci:os or
-# ci:race-all, and an edit that changes neither the title nor the body, run in a group of their own, so neither
-# cancels a running proof.
+# only its own runs. So a push to one labelled ci:full, or marking a drain ready again, starts its proof again. A run
+# takes its group before a job's if, so a run that will skip every job, a push to a drain without ci:full among them,
+# has a group of its own and cancels nothing, as have main and the merge queue, which nothing cancels. A tag's runs
+# share test-release-<tag>, so a second waits for the first. A label other than ci:full, ci:os or ci:race-all, and an
+# edit that changes neither the title nor the body, run in a group of their own, so neither cancels a running proof.
 concurrency:
   group: >-
     ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('test-release-{0}', github.ref_name)
@@ -55,8 +55,8 @@ permissions:
   contents: read
 
 jobs:
-  # go-lib, on the events that prove: the merge queue, a pull request labelled ci:full, and a drain marked ready or
-  # labelled.
+  # go-lib, on the events that prove: the merge queue, a pull request labelled ci:full, and a drain marked ready. A label
+  # alone starts no run.
   ci:
     if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && github.event.action != 'synchronize')) }}
     uses: birdtable/ci/.github/workflows/go-lib.yml@main

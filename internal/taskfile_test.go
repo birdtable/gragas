@@ -202,10 +202,10 @@ func TestTheTaskfileNamesNoOtherMachine(t *testing.T) {
 // one, and the test does not take os.DevNull for it.
 const shellNull = "/de" + "v/null"
 
-func wideGit(t *testing.T, dir string, args ...string) {
+func wideGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	configtest.MustGit(t, dir, gitenv.Env(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_SYSTEM="+os.DevNull),
-		append([]string{"-c", "user.name=t", "-c", "user.email=t@users.noreply.github.com", "-c", "commit.gpgsign=false"}, args...)...)
+	return string(configtest.MustGit(t, dir, gitenv.Env(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_SYSTEM="+os.DevNull),
+		append([]string{"-c", "user.name=t", "-c", "user.email=t@users.noreply.github.com", "-c", "commit.gpgsign=false"}, quietGit(args)...)...))
 }
 
 // TestTheTiersCarryTheirPreflightsTheSkipAndTheGateTestsRule holds, as text, what
