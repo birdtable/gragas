@@ -340,6 +340,11 @@ func statedBy(info model.TagInfo, want Want) (string, error) {
 		if want.ContentHash != "" {
 			return "", nil
 		}
+		// a fingerprint line under another first line is a bad message, not a
+		// source's tag (TagStates)
+		if _, bad := TagStates(info, want.Name, want.Version); bad != nil {
+			return "", bad
+		}
 		return "", err
 	}
 	if want.Name != "" && msg.Rulebook != want.Name {
