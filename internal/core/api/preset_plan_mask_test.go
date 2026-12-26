@@ -59,9 +59,9 @@ func bookPresets(t *testing.T, w *porttest.World, root model.Root, list string) 
 // a note escaped and then masked, and the last line with no mask.
 func TestAPresetsPlanHidesAListedName(t *testing.T) {
 	t.Parallel()
-	plansUnder(t, presetUnder(""), "lint a", map[string][]string{"Preset files": {"presets/<name>/standin.conf: new"}, "Notes": {`<name> does not do go.errors.1: left out\u202e` + madeUpName}})
+	plansUnder(t, presetUnder(""), "lint a", map[string][]string{"Preset files": {"presets/<name>/standin.conf: new"}, "Notes": {`<name> does not do turn-on of go.errors.1: left out\u202e` + madeUpName}})
 	plansUnder(t, presetUnder("mine\n"), "lint a", map[string][]string{"Preset files": {"presets/<name>/standin.conf: differs"}})
-	plansUnder(t, presetUnder(""), madeUpName, map[string][]string{"Notes": {"lint-a does not do go.errors.1: <name>"}})
+	plansUnder(t, presetUnder(""), madeUpName, map[string][]string{"Notes": {"lint-a does not do turn-on of go.errors.1: <name>"}})
 	unserved := func(t *testing.T, list string) *coreapi.Change {
 		t.Helper()
 		w, root, p := presetPluginWorld(t, true)

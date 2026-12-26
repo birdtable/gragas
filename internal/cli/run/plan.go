@@ -271,10 +271,11 @@ func yes(answer string) bool {
 // Change is one.
 type noted interface{ Notes() []string }
 
-// sayNotes says the notes of a run given --apply, which showed no plan.
+// sayNotes says the notes of a run that showed no plan: one given --apply, or
+// one with nothing to write.
 func sayNotes(h Host, p Plan) {
 	n, ok := p.Change.(noted)
-	if !ok || !p.Applying {
+	if !ok {
 		return
 	}
 	for _, line := range n.Notes() {
@@ -305,7 +306,9 @@ func endApplied(h Host, p Plan, out coreapi.Outcome) int {
 			wrote = append(wrote, "wrote "+p.maskedPath(at))
 		}
 		h.AddChanges(wrote)
-		sayNotes(h, p)
+		if p.Applying {
+			sayNotes(h, p)
+		}
 		// a removal is counted apart from the writes: "3 files written, 2
 		// removed", never "5 files written"
 		n := len(out.Changes) - gone
@@ -352,6 +355,7 @@ type namer interface{ Unchanged() string }
 func endOutcome(h Host, p Plan, out coreapi.Outcome) int {
 	switch {
 	case out.Word == model.Done:
+		sayNotes(h, p)
 		what := "nothing to do"
 		if n, ok := p.Change.(namer); ok && n.Unchanged() != "" {
 			what += "; " + p.masked(n.Unchanged())

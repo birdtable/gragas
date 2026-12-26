@@ -46,14 +46,15 @@ func TestAFileWithNoRuleOfItsToolIsSaid(t *testing.T) {
 		in.units[0].scope = project.Scope{Parts: c.parts, Kinds: []string{"library"}}
 		var to toPlace
 		o.noteNoRule(plugin.Tool{Tool: c.tool, Targets: c.serves}, in, c.packages, &to)
-		if !slices.Equal(to.notes, c.want) || !slices.Equal(to.ruleless, c.want) {
-			t.Errorf("%s: said %q, and to check %q; want %q", name, to.notes, to.ruleless, c.want)
+		if !slices.Equal(to.notes, c.want) || !slices.Equal(to.lacking, c.want) {
+			t.Errorf("%s: said %q, and to check %q; want %q", name, to.notes, to.lacking, c.want)
 		}
 	}
 }
 
 // A rule bound to the tool that waits for a kind the project hasn't named is
-// left out of its file, and is said with the way to name one.
+// left out of its file, and is named with the way to name one, to init and to
+// check alike.
 func TestARuleLeftOutForWantOfAKindIsSaid(t *testing.T) {
 	t.Parallel()
 	bind := []model.Binding{{Tool: "standin", Target: model.TargetType(plugin.TargetSource), Key: "k"}}
@@ -66,20 +67,22 @@ func TestARuleLeftOutForWantOfAKindIsSaid(t *testing.T) {
 		{ID: "go.a.1", Status: model.Active, Scope: waits, Bindings: bind},
 	}}}
 	m := plugin.Tool{Tool: "standin", Targets: []plugin.Target{plugin.TargetSource}}
-	const said = "the file placed for standin leaves out 2 rules that depend on a kind the project hasn't named: " +
+	const said = "the file placed for standin leaves out base.a.1, base.a.2, for a kind the project hasn't named: " +
 		"name the project's kinds in the tags of app/.gragas/pin.json, as kind:<name>"
 	for name, c := range map[string]struct {
 		kinds []string
+		asked []string
 		want  []string
 	}{
-		"no kind is named": {nil, []string{said}},
-		"a kind is named":  {[]string{"library"}, nil},
+		"no kind is named": {nil, []string{"base.a.3"}, []string{said}},
+		"a kind is named":  {[]string{"library"}, []string{"base.a.3"}, nil},
 	} {
 		in.units = []unit{{dir: ".", scope: project.Scope{Parts: []string{"base"}, Kinds: c.kinds}}}
+		packages := []plugin.BuildPackage{{Entries: []plugin.BuildEntry{{Rules: c.asked}}}}
 		var to toPlace
-		ownSettings{say: asIs, folder: "app"}.noteKindless(m, in, &to)
-		if !slices.Equal(to.notes, c.want) || len(to.ruleless) != 0 {
-			t.Errorf("%s: said %q, and to check %q; want %q", name, to.notes, to.ruleless, c.want)
+		ownSettings{say: asIs, folder: "app"}.noteLeftOut(m, in, packages, dropped{}, &to)
+		if !slices.Equal(to.notes, c.want) || !slices.Equal(to.lacking, c.want) {
+			t.Errorf("%s: said %q, and to check %q; want %q", name, to.notes, to.lacking, c.want)
 		}
 	}
 }
