@@ -53,18 +53,33 @@ func noGoRuleForBaseAlone(t *testing.T, env map[string]string, s builtSource, r 
 	if got := read(t, dir, placedPreset); strings.Contains(got, "SA4006") {
 		t.Errorf("init with base alone placed a Go rule:\n%s", got)
 	}
-	// preset and upgrade say the line as init does, over a file that is gone
-	const none = "holds none of the release's rules for it, since the project's parts (base) have none"
-	gone := func() {
-		if err := os.Remove(filepath.Join(dir, filepath.FromSlash(placedPreset))); err != nil {
-			t.Fatal(err)
-		}
+	// preset says the line as init does, over a file that is gone
+	if err := os.Remove(filepath.Join(dir, filepath.FromSlash(placedPreset))); err != nil {
+		t.Fatal(err)
 	}
-	gone()
-	ends(t, "preset with base alone", run(t, dir, env, "preset"), 6, none)
-	s.moveOn(t, "2.0.0")
-	s.release(t, r.folder)
-	ends(t, "upgrade with base alone", run(t, dir, env, "upgrade"), 6, none)
+	ends(t, "preset with base alone", run(t, dir, env, "preset"), 6,
+		"holds none of the release's rules for it, since the project's parts (base) have none")
+}
+
+// TestUpgradeSaysAPlacedFileHoldsNoRuleOfItsTool: an upgrade that writes the
+// file says so as init does. The source is this test's own, since it moves it
+// on. Risk: a project moved to a release whose file holds no rule, with no word
+// of it.
+func TestUpgradeSaysAPlacedFileHoldsNoRuleOfItsTool(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := newPlacingSource(t, env)
+	first := source.release(t, "")
+	dir := newFolder(t)
+	ends(t, "init with base alone", run(t, dir, env, append(source.initArgs(first), "--apply")...), 0, "done")
+	source.moveOn(t, "2.0.0")
+	source.release(t, first.folder)
+	if err := os.Remove(filepath.Join(dir, filepath.FromSlash(placedPreset))); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, "upgrade with base alone", run(t, dir, env, "upgrade"), 6,
+		"holds none of the release's rules for it, since the project's parts (base) have none")
 }
 
 // TestInitPlacesAPresetThatPresetKeepsInAProject: the built binary over a
