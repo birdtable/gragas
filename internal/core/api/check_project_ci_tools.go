@@ -38,8 +38,9 @@ type ciTools struct {
 // where its plugin gives none: its run line, or else its program with the words
 // of its setting. A run line that reads the staged files alone would pass in CI
 // without having looked. A run line with {table} is filled from the release as
-// init prints it, and "" where it cannot be, with the reason the release gives.
-func commandInCI(tool string, m plugin.Tool, from runWords) (command, why string) {
+// init prints it, and "" where it cannot be, with the reason the release gives,
+// its names hidden by mask.
+func commandInCI(tool string, m plugin.Tool, from runWords, mask func(string) string) (command, why string) {
 	setting := []string{}
 	if s := m.Setting; s != nil && s.Argv != nil {
 		words, err := filled(s.Argv.Argv, map[string]string{plugin.HoleFile: project.PlaceFile{Tool: tool, Name: s.Argv.File}.Path()})
@@ -49,7 +50,7 @@ func commandInCI(tool string, m plugin.Tool, from runWords) (command, why string
 		setting = words
 	}
 	if takesTable(m) {
-		return tabledInCI(tool, m, from, setting)
+		return tabledInCI(tool, m, from, setting, mask)
 	}
 	if w := m.Wiring; w != nil && w.RunLine != nil {
 		line, err := plugin.Fill(*w.RunLine, map[string]string{"tool": tool})
@@ -71,12 +72,13 @@ func commandInCI(tool string, m plugin.Tool, from runWords) (command, why string
 }
 
 // tabledInCI is commandInCI for a run line with {table}, held to the plugin's
-// setting as every other line is. No other line stands in for it.
-func tabledInCI(tool string, m plugin.Tool, from runWords, setting []string) (command, why string) {
-	line, unfilled, err := filledRunLine(tool, m, from)
+// setting as every other line is. No other line stands in for it. An error is
+// masked before it is escaped: mask doesn't find a name that an escape changed.
+func tabledInCI(tool string, m plugin.Tool, from runWords, setting []string, mask func(string) string) (command, why string) {
+	line, unfilled, err := filledRunLine(tool, m, from.saying(mask))
 	switch {
 	case err != nil:
-		return "", plugin.Shown(err.Error())
+		return "", plugin.Shown(mask(err.Error()))
 	case line == "":
 		return "", unfilled
 	case slices.Contains(strings.Fields(line), "--staged"):
@@ -148,7 +150,8 @@ func (c ciTools) unwaived(ctx context.Context, in wiredProject, program string, 
 
 // check adds to out, for each tool that holds a must rule in force, whether a
 // CI job runs its command. A project with no CI file gragas reads is told so
-// and not failed.
+// and not failed. A tool whose line holds {table} is held to its place besides,
+// whatever its rules, and with none in play too (tabled).
 func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
 	places := in.ask.Tiers.table.Wired[string(model.WiringCI)]
 	if len(places) == 0 || in.ask.Readers.Words.Missing() != "" {
@@ -157,10 +160,16 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 	out, unknown := c.unplugged(ctx, in, places, mask, out)
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
 		must := mustHeldBy(c.book, c.inPlay, []string{tool}, c.waived)
-		if len(must) == 0 {
+		switch m := c.manifests[tool]; {
+		case takesTable(m):
+			var open []model.RuleID
+			out, open = c.tabled(ctx, in, tabledTool{tool, m, must, places, mask}, out)
+			unknown = append(unknown, open...)
+			continue
+		case len(must) == 0:
 			continue
 		}
-		command, unfilled := commandInCI(tool, c.manifests[tool], c.words)
+		command, unfilled := commandInCI(tool, c.manifests[tool], c.words, mask)
 		if command == "" {
 			why := firstSaid(mask(unfilled), "its plugin gives no command that reads the whole tree")
 			var open []model.RuleID

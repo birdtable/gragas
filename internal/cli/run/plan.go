@@ -267,6 +267,21 @@ func yes(answer string) bool {
 	return a == "y" || a == "yes"
 }
 
+// noted is a Changer whose plan held words about what it places: core/api's
+// Change is one.
+type noted interface{ Notes() []string }
+
+// sayNotes says the notes of a run given --apply, which showed no plan.
+func sayNotes(h Host, p Plan) {
+	n, ok := p.Change.(noted)
+	if !ok || !p.Applying {
+		return
+	}
+	for _, line := range n.Notes() {
+		h.Say(p.masked(line))
+	}
+}
+
 // endApplied ends a run that applied, or tried to. A file the plan removed is
 // recorded as removed, not written; a preset no plugin writes ends it not
 // ready, and otherwise a Closer's words follow the count.
@@ -290,6 +305,7 @@ func endApplied(h Host, p Plan, out coreapi.Outcome) int {
 			wrote = append(wrote, "wrote "+p.maskedPath(at))
 		}
 		h.AddChanges(wrote)
+		sayNotes(h, p)
 		// a removal is counted apart from the writes: "3 files written, 2
 		// removed", never "5 files written"
 		n := len(out.Changes) - gone

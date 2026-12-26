@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -30,12 +31,12 @@ func TestTheCommandCIIsHeldToPointsAtThePlacedFile(t *testing.T) {
 		"neither run line nor words":  {plugin.Tool{Programs: programs}, ""},
 		"words and no program to run": {plugin.Tool{Setting: setting}, ""},
 	} {
-		if got, _ := commandInCI("lint", c.m, runWords{}); got != c.want {
+		if got, _ := commandInCI("lint", c.m, runWords{}, strings.Clone); got != c.want {
 			t.Errorf("%s: commandInCI = %q, want %q", name, got, c.want)
 		}
 	}
 	runner := plugin.Tool{Programs: programs, Wiring: line("npx {tool} .")}
-	got, _ := commandInCI("linter", runner, runWords{})
+	got, _ := commandInCI("linter", runner, runWords{}, strings.Clone)
 	if name := ownName("linter", runner); got != "npx linter ." || name != "lint" {
 		t.Errorf("behind a runner: commandInCI = %q and ownName = %q, want \"npx linter .\" and \"lint\"", got, name)
 	}
