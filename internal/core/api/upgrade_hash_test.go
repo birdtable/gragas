@@ -56,25 +56,25 @@ func TestAnUpgradeHoldsAReleaseToTheHashGiven(t *testing.T) {
 	}
 }
 
-// TestUpgradeHoldsTheTargetToTheHashGiven: where the pin names the target
-// already, so nothing the project keeps states its tree, the content hash
-// typed holds it: the right one plans, another is refused and writes nothing.
+// TestUpgradeHoldsTheTargetToTheHashGiven: the content hash typed holds the
+// target's tree, with the pin at the lock's release and with the pin naming
+// the target already: the tree's own plans, and another is refused and writes
+// nothing, though the tag states the true one.
 //
 // Risk: a bumped pin takes whatever the source gives past the hash a person
 // typed.
 func TestUpgradeHoldsTheTargetToTheHashGiven(t *testing.T) {
 	t.Parallel()
 	right, wrong := porttest.TreeSum(upRelease(t, "1.2.0")), "t2:"+strings.Repeat("0", 64)
-	for name, hash := range map[string]string{"the tree's own": right, "another tree's": wrong} {
+	for name, pin := range map[string]string{"the pin at the lock's release": "1.0.0", "the pin bumped to the target": "1.2.0"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, _, r, err := upgraded(t, upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.2.0", lock: "1.0.0", hash: hash})
-			if hash == right {
-				if err != nil || r != nil {
-					t.Fatalf("got %+v, %v; want a plan", r, err)
-				}
-				return
+			u := upProject{lists: []string{"1.0.0", "1.2.0"}, pin: pin, lock: "1.0.0", hash: right}
+			if _, _, r, err := upgraded(t, u); err != nil || r != nil {
+				t.Fatalf("the tree's own hash: got %+v, %v; want a plan", r, err)
 			}
+			u.hash = wrong
+			w, _, r, err := upgraded(t, u)
 			if err != nil || r == nil || r.Word() != model.Refused {
 				t.Fatalf("got %+v, %v; want it refused", r, err)
 			}
