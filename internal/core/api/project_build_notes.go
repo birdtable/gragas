@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -108,28 +107,109 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 	}
 }
 
-// noteKindless says that rules of m's tool are left out of its file since they
-// depend on a kind the project hasn't named, and where one is named.
-func (o ownSettings) noteKindless(m plugin.Tool, in projectBooked, to *toPlace) {
-	n := 0
-	for _, r := range boundTo(in.book, m.Tool, m.Targets) {
-		if slices.ContainsFunc(in.units, func(u unit) bool { return u.scope.Applies(r).Verdict == project.Undecided }) {
-			n++
+// noteLeftOut names each rule that applies in the project, binds m's tool and
+// is in no entry of packages, a line for each reason. check says them too.
+func (o ownSettings) noteLeftOut(m plugin.Tool, in projectBooked, packages []plugin.BuildPackage, out dropped, to *toPlace) {
+	asked := map[model.RuleID]bool{}
+	for _, p := range packages {
+		for _, e := range p.Entries {
+			for _, id := range e.Rules {
+				asked[model.RuleID(id)] = true
+			}
 		}
 	}
-	if n == 0 {
-		return
+	pin := path.Join(o.folder, projectPinPath)
+	var reasons []leftFor
+	rules := map[leftFor][]model.RuleID{}
+	for _, r := range boundTo(in.book, m.Tool, nil) {
+		if asked[r.ID] {
+			continue
+		}
+		why, left := whyLeft(r, m, in.units, out)
+		if !left {
+			continue
+		}
+		if len(rules[why]) == 0 {
+			reasons = append(reasons, why)
+		}
+		rules[why] = append(rules[why], r.ID)
 	}
-	left := "1 rule that depends"
-	if n > 1 {
-		left = strconv.Itoa(n) + " rules that depend"
+	for _, why := range reasons {
+		said := func(say func(string) string) string {
+			names := make([]string, len(rules[why]))
+			for i, id := range rules[why] {
+				names[i] = say(string(id))
+			}
+			line := "the file placed for " + say(m.Tool) + " leaves out " + strings.Join(names, ", ") + ", "
+			switch why.why {
+			case leftUnserved:
+				return line + "for a target the tool's plugin doesn't cover"
+			case leftReplaced:
+				return line + "since another binding of the entry stands in its place"
+			case leftInConflict:
+				return line + "for an open entry conflict"
+			case leftForPlace:
+				return line + "for a place the project hasn't named (" + say(why.places) + "): name it in the places of " +
+					project.SaidBy("/", pin, say)
+			case leftForKind:
+			}
+			return line + "for a kind the project hasn't named: name the project's kinds in the tags of " +
+				project.SaidBy("/", pin, say) + ", as kind:<name>"
+		}
+		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
+		to.lacking = append(to.lacking, said(o.say))
 	}
-	at := path.Join(o.folder, projectPinPath)
-	said := func(say func(string) string) string {
-		return "the file placed for " + say(m.Tool) + " leaves out " + left + " on a kind the project hasn't named: " +
-			"name the project's kinds in the tags of " + project.SaidBy("/", at, say) + ", as kind:<name>"
+}
+
+// leftFor is a reason a rule is in no entry, with the places it waits for.
+type leftFor struct {
+	why    leftWhy
+	places string
+}
+
+type leftWhy int
+
+const (
+	leftUnserved leftWhy = iota + 1
+	leftReplaced
+	leftInConflict
+	leftForPlace
+	leftForKind
+)
+
+// whyLeft is why r, which is in no entry, is left out. left is false for a rule
+// that applies in no unit, and for one no reason is known for.
+func whyLeft(r model.Rule, m plugin.Tool, units []unit, out dropped) (why leftFor, left bool) {
+	applies, undecided := false, false
+	for _, u := range units {
+		v := u.scope.Applies(r).Verdict
+		applies, undecided = applies || v == project.InScope, undecided || v == project.Undecided
 	}
-	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
+	if !applies && !undecided {
+		return leftFor{}, false
+	}
+	var served []model.Binding
+	for _, b := range r.Bindings {
+		if b.Tool == m.Tool && b.Rung < model.MaxRung && b.Key != "" && servedAt(m.Targets, b) {
+			served = append(served, b)
+		}
+	}
+	if len(served) == 0 {
+		return leftFor{why: leftUnserved}, true
+	}
+	held := slices.DeleteFunc(slices.Clone(served), func(b model.Binding) bool { return out.chain.Withholds(b.Ref(r.ID)) })
+	if len(held) == 0 {
+		if out.chain.Blocks(served[0].Ref(r.ID)) {
+			return leftFor{why: leftInConflict}, true
+		}
+		return leftFor{why: leftReplaced}, true
+	}
+	for _, w := range out.waits {
+		if w.Rule == r.ID && slices.ContainsFunc(held, func(b model.Binding) bool { return b.Key == w.Key }) {
+			return leftFor{why: leftForPlace, places: strings.Join(w.Places, ", ")}, true
+		}
+	}
+	return leftFor{why: leftForKind}, !applies
 }
 
 // boundTo are the active and trial rules of book that bind tool below the last
@@ -184,5 +264,5 @@ func (o ownSettings) noteNoRule(m plugin.Tool, in projectBooked, packages []plug
 		return line + ", since the project's parts (" + strings.Join(named, ", ") + ") have none"
 	}
 	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
-	to.ruleless = append(to.ruleless, said(o.say))
+	to.lacking = append(to.lacking, said(o.say))
 }

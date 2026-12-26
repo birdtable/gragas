@@ -114,7 +114,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err != nil {
 		return failed(err)
 	}
-	entries, err := completedEntries(ctx, o.plugins, o.at, in.book, in.pinned, m)
+	entries, out, err := completedWith(ctx, o.plugins, o.at, in.book, in.pinned, m)
 	if err != nil {
 		return failed(err)
 	}
@@ -126,9 +126,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		return failed(err)
 	}
 	o.noteNoRule(m, in, req.Packages, to)
-	if o.sayKinds {
-		o.noteKindless(m, in, to)
-	}
+	o.noteLeftOut(m, in, req.Packages, out, to)
 	own, err := o.intoBuild(m, in, &req, to)
 	if err != nil {
 		return err
@@ -202,19 +200,32 @@ func unbuilt(tool string, placed []project.PlaceFile, built []plugin.BuiltFile) 
 // from the book as a release takes its own, at m's targets alone, and left as
 // link.Released leaves them with the places pinned names.
 func completedEntries(ctx context.Context, installed port.Plugins, at model.Root, book model.Book, pinned map[string]any, m plugin.Tool) ([]link.Entry, error) {
+	left, _, err := completedWith(ctx, installed, at, book, pinned, m)
+	return left, err
+}
+
+// dropped is why a binding of the book is in no entry: the chain withholds it,
+// or it waits for a place.
+type dropped struct {
+	chain model.Chain
+	waits []link.Unnamed
+}
+
+// completedWith is completedEntries, and what it left out.
+func completedWith(ctx context.Context, installed port.Plugins, at model.Root, book model.Book, pinned map[string]any, m plugin.Tool) ([]link.Entry, dropped, error) {
 	f, err := newPlaceFill(book, pinned)
 	if err != nil {
-		return nil, err
+		return nil, dropped{}, err
 	}
 	chain, err := presetChain(ctx, port.Ports{Plugins: installed}, at, book)
 	if err != nil {
-		return nil, err
+		return nil, dropped{}, err
 	}
-	left, _, err := f.released(chain, m)
+	left, done, err := f.released(chain, m)
 	if err != nil {
-		return nil, fmt.Errorf("the entries of %s could not be completed: %w", m.Tool, err)
+		return nil, dropped{}, fmt.Errorf("the entries of %s could not be completed: %w", m.Tool, err)
 	}
-	return left, nil
+	return left, dropped{chain, done.Waits}, nil
 }
 
 // listedInputs is the files the manifest's build.inputs names, as the release

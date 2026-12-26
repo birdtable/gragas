@@ -122,7 +122,6 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	if err != nil {
 		return err
 	}
-	own.sayKinds = true
 	if files, err = own.built(ctx, files, in); err != nil {
 		if _, changed := errors.AsType[*release.Refused](err); changed {
 			return unfit(err)

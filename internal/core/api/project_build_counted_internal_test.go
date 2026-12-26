@@ -1,9 +1,10 @@
 package coreapi
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -51,6 +52,13 @@ func TestNoRuleOfAProjectsBuildIsLostInSilence(t *testing.T) {
 		"a kind named":             {{Parts: []string{"go"}, Kinds: []string{"service"}}},
 		"one package of each kind": {{Parts: []string{"go"}, Kinds: []string{"library"}}, {Parts: []string{"web"}, Kinds: []string{"service"}}},
 	}
+	// the words a project is told each reason in
+	reasons := map[string]string{
+		"a target the tool's plugin doesn't cover": "target not served",
+		"a place the project hasn't named":         "waits for a place not named",
+		"another binding of the entry stands":      "withheld by the chain",
+		"a kind the project hasn't named":          "not judged in the package",
+	}
 	seen := map[string]int{}
 	for bookName, rules := range books {
 		for projectName, scopes := range projects {
@@ -75,7 +83,6 @@ func TestNoRuleOfAProjectsBuildIsLostInSilence(t *testing.T) {
 					}
 				}
 			}
-			chain := link.ChainOf(book, nil)
 			wanted, inRequest, leftOut := 0, 0, 0
 			for _, r := range rules {
 				applies, undecided := false, false
@@ -91,22 +98,20 @@ func TestNoRuleOfAProjectsBuildIsLostInSilence(t *testing.T) {
 					inRequest++
 					continue
 				}
-				b := r.Bindings[0]
 				var why []string
-				if b.Target != source {
-					why = append(why, "target not served")
-				}
-				if b.Fills != nil {
-					why = append(why, "waits for a place not named")
-				}
-				if chain.Withholds(b.Ref(r.ID)) {
-					why = append(why, "withheld by the chain")
-				}
-				if !applies {
-					why = append(why, "not judged in the package")
+				for _, line := range to.lacking {
+					named, reason, ok := strings.Cut(strings.TrimPrefix(line, "the file placed for standin leaves out "), ", for ")
+					if !ok {
+						named, reason, ok = strings.Cut(named, ", since ")
+					}
+					for said, known := range reasons {
+						if ok && strings.HasPrefix(reason, said) && slices.Contains(strings.Split(named, ", "), string(r.ID)) {
+							why = append(why, known)
+						}
+					}
 				}
 				if len(why) != 1 {
-					t.Errorf("%s: %s is not in the request, for %d known reasons: %q", name, r.ID, len(why), why)
+					t.Errorf("%s: %s is not in the request, for %d known reasons: %q of %q", name, r.ID, len(why), why, to.lacking)
 					continue
 				}
 				leftOut++
@@ -118,7 +123,7 @@ func TestNoRuleOfAProjectsBuildIsLostInSilence(t *testing.T) {
 		}
 	}
 	// a reason no case reaches would leave its half of the count untried
-	for _, why := range []string{"target not served", "waits for a place not named", "withheld by the chain", "not judged in the package"} {
+	for _, why := range reasons {
 		if seen[why] == 0 {
 			t.Errorf("no case leaves a rule out as %q", why)
 		}

@@ -96,7 +96,6 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if err != nil {
 		return projectPlaces{}, err
 	}
-	own.sayKinds = true
 	if out.files, err = own.built(ctx, out.files, in); err != nil {
 		// a release file changed since its list was held, whichever read finds it
 		if _, changed := errors.AsType[*release.Refused](err); changed {

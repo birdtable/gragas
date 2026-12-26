@@ -59,9 +59,9 @@ type toPlace struct {
 	// each of them from its words.
 	notes []string
 	said  []project.Said
-	// ruleless are the lines, of those, on a tool whose file holds no rule:
-	// check says them too.
-	ruleless []string
+	// lacking are the lines, of those, on rules a tool's file lacks: check says
+	// them too.
+	lacking []string
 }
 
 // ownSettings is where the settings a project keeps for its tools are read
@@ -80,9 +80,6 @@ type ownSettings struct {
 	// not hold yet, which are then the plugins that build, and nil where the
 	// project's own do.
 	release *pluginsYes
-	// sayKinds says a build also names what it leaves out for want of a kind:
-	// preset's and upgrade's, which say it nowhere else.
-	sayKinds bool
 }
 
 // own is where the project in folder keeps its settings, with the plugins the
