@@ -38,8 +38,8 @@ func bringers(names, list string) map[string]func(t *testing.T, files map[string
 	return bringersOf(names, list, false)
 }
 
-// extendsStandin is a wiring of standin that extends an installed build, so a
-// release of it places no file and nothing waits for a plugin.
+// extendsStandin is a wiring of standin that extends and whose plugin has no
+// build, so a release of it places no file and nothing waits for a plugin.
 const extendsStandin = `"delivery": "place", "extends": true, "place": ["standin.conf"], "setting": {"file": "standin.conf", "argv": ["--config", "{file}"]}`
 
 // bringersOf is bringers, with byTag of a release that a tag alone names: no
