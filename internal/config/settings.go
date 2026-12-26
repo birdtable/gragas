@@ -137,7 +137,7 @@ func keys() []Key {
 			Refused: "not a whole number from 1 to 9999 followed by d or h", read: readKeep},
 		Key{Name: "withdrawn-age", Default: "7d", Holds: "how old a project's last fetch may be before check and status read the withdrawn list from the source again: a count of days (d)",
 			Refused: "not a whole number from 1 to 9999 followed by d", read: readWithdrawnAge},
-		Key{Name: "names-file", Default: "none: the names check is skipped", Holds: "the private file of names public text must not hold, one regular expression a line",
+		Key{Name: "names-file", Default: "none: the names check is skipped", Holds: "the private file of names public text must not hold, one regular expression a line, or the SHA-256 of one name as 64 hexadecimal digits alone",
 			Refused: "a path that is not absolute and clean", Env: NamesFileVar, read: readNamesPath},
 		Key{Name: "base-ref", Default: "none: check in a rulebook is not ready", Holds: "the branch, tag or commit check in a rulebook holds HEAD's history against, by the merge base of the two, such as origin/main",
 			Refused: refRefused, Env: BaseRefVar, read: readRev},

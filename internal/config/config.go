@@ -390,7 +390,7 @@ func Vars() []Var {
 		{ConfigVar, "the config folder's settings.yaml", "the settings file, in place of the one in the config folder",
 			"a path that is not absolute and clean; a file it names that does not exist is not ready"},
 		{NamesFileVar, "unset: the names-file key, else no names check", "the private names file, over the names-file key",
-			"a path that is not absolute and clean; a file that cannot be read or holds a bad pattern is not ready"},
+			"a path that is not absolute and clean; a file that cannot be read, holds a bad pattern, or has a line that begins with 64 hexadecimal digits and holds more (such as a letter count) is not ready"},
 		{BaseRefVar, "unset: the base-ref key, else check in a rulebook is not ready", "the base ref check in a rulebook holds HEAD's history against, over the base-ref key",
 			refRefused},
 		{GitVar, "unset: the programs.git key, else no git", "git's absolute path, over the programs.git key: how a CI runner names git, such as the one `command -v git` prints; gragas looks up no program on PATH",
