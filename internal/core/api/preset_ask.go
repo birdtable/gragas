@@ -15,10 +15,12 @@ import (
 type buildsAsked struct {
 	tools []string
 	// asked is each request's entries, which a refusal's path points into.
-	asked   [][]link.Entry
-	answers []plugin.BuildResponse
-	failed  []error
-	unasked error
+	asked [][]link.Entry
+	// packages is each request's packages, which the answer is held to.
+	packages [][]plugin.BuildPackage
+	answers  []plugin.BuildResponse
+	failed   []error
+	unasked  error
 }
 
 // askBuilds asks each tool's plugin to build the release's files, side by side.
@@ -45,7 +47,7 @@ func askBuilds(ctx context.Context, p port.Ports, root model.Root, book model.Bo
 			break
 		}
 		a.tools, reqs = append(a.tools, tool), append(reqs, req)
-		a.asked = append(a.asked, asked)
+		a.asked, a.packages = append(a.asked, asked), append(a.packages, req.Packages)
 	}
 	a.answers = make([]plugin.BuildResponse, len(reqs))
 	a.failed = make([]error, len(reqs))

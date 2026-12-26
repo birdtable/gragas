@@ -20,6 +20,10 @@ func TestJudgeBuild(t *testing.T) {
 		return plugin.BuildResponse{Requires: []plugin.Requirement{{Name: n}}}
 	}
 	named := func(p string) bool { return p == "lint.conf" || p == "parts/web.conf" || p == "Mine.conf" }
+	asked := []plugin.BuildPackage{{Folder: ""}, {Folder: "apps/web"}}
+	below := func(folder, p string) plugin.BuildResponse {
+		return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: p, Folder: folder}}}
+	}
 	for _, c := range []struct {
 		name   string
 		answer plugin.BuildResponse
@@ -31,8 +35,12 @@ func TestJudgeBuild(t *testing.T) {
 		{"the project's own file", file("Mine.conf"), "/files/0/path"},
 		{"a listed package", needs("@made-up/more"), ""},
 		{"an unlisted package", needs("@made-up/else"), "/requires/0/name"},
+		{"a package's file", below("apps/web", "apps/web/lint.conf"), ""},
+		{"a folder that is no package of the call", below("apps/api", "apps/api/lint.conf"), "/files/0/folder"},
+		{"a path not below its folder", below("apps/web", "lint.conf"), "/files/0/path"},
+		{"a path in another package's folder", below("apps/web", "apps/api/lint.conf"), "/files/0/path"},
 	} {
-		err := plugins.JudgeBuild(tool, c.answer, named)
+		err := plugins.JudgeBuild(tool, asked, c.answer, named)
 		var refused *plugin.AnswerError
 		switch {
 		case c.at == "" && err != nil:

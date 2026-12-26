@@ -126,7 +126,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	case err != nil:
 		return failed(err)
 	}
-	if err := judgeBuild(m, got); err != nil {
+	if err := judgeBuild(m, req.Packages, got); err != nil {
 		return failed(err)
 	}
 	// a placed file the answer leaves out would be taken away, whatever the

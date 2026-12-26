@@ -39,7 +39,7 @@ func TestJudgeBuildHoldsTheLinesOfAnAnswer(t *testing.T) {
 		{"a module that names a key", located, line(plugin.LineFormModule, "/extends", "{build}/index.mjs"), "/lines/0/at"},
 	} {
 		answer := plugin.BuildResponse{Files: files, Lines: []plugin.AddLine{c.line}}
-		err := plugins.JudgeBuild(c.tool, answer, func(string) bool { return true })
+		err := plugins.JudgeBuild(c.tool, nil, answer, func(string) bool { return true })
 		var refused *plugin.AnswerError
 		switch {
 		case c.at == "" && err != nil:

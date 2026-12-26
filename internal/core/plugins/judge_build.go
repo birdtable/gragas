@@ -10,14 +10,15 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// JudgeBuild holds a plugin's build answer to its manifest: each file's path,
+// JudgeBuild holds a plugin's build answer to its manifest and to the packages
+// asked for: each file's path,
 // below the tool's folder, or below its own folder for a package's file, is one
 // named says build.names matches, and each package
 // it requires is one build.requires lists, in a package's form, since the name
 // ends up in an install line. The paths' own form and that none is answered
 // twice are the codec's. The refusal is an *plugin.AnswerError, answered before
 // anything is written.
-func JudgeBuild(m plugin.Tool, r plugin.BuildResponse, named func(path string) bool) error {
+func JudgeBuild(m plugin.Tool, asked []plugin.BuildPackage, r plugin.BuildResponse, named func(path string) bool) error {
 	if m.Build == nil {
 		return &plugin.AnswerError{Why: "the manifest names no build, so there is no file to write"}
 	}
@@ -25,10 +26,10 @@ func JudgeBuild(m plugin.Tool, r plugin.BuildResponse, named func(path string) b
 		if m.Build.Own != nil && model.SameName(f.Path, *m.Build.Own) {
 			return &plugin.AnswerError{Path: fmt.Sprintf("/files/%d/path", i), Why: "is the name of build.own, the project's own file, which is never written"}
 		}
-		// a package's file lies below its folder, and is named there
-		below := f.Path
-		if rest, ok := strings.CutPrefix(f.Path, f.Folder+"/"); ok && f.Folder != "" {
-			below = rest
+		below, refused := belowFolder(asked, f)
+		if refused != nil {
+			refused.Path = fmt.Sprintf("/files/%d%s", i, refused.Path)
+			return refused
 		}
 		if !named(below) {
 			return &plugin.AnswerError{Path: fmt.Sprintf("/files/%d/path", i), Why: "matches no pattern of the manifest's build.names"}
@@ -47,6 +48,29 @@ func JudgeBuild(m plugin.Tool, r plugin.BuildResponse, named func(path string) b
 		}
 	}
 	return nil
+}
+
+const noPackage = "is the folder of no package the build was asked for"
+
+// belowFolder is the path of f below the folder its file lies in: a package's
+// file lies below its folder, and is named there.
+func belowFolder(asked []plugin.BuildPackage, f plugin.BuiltFile) (string, *plugin.AnswerError) {
+	if f.Folder == "" {
+		return f.Path, nil
+	}
+	if !askedFor(asked, f.Folder) {
+		return "", &plugin.AnswerError{Path: "/folder", Why: noPackage}
+	}
+	below, ok := strings.CutPrefix(f.Path, f.Folder+"/")
+	if !ok {
+		return "", &plugin.AnswerError{Path: "/path", Why: "does not lie below the folder the file names"}
+	}
+	return below, nil
+}
+
+// askedFor says whether folder is the folder of a package of asked.
+func askedFor(asked []plugin.BuildPackage, folder string) bool {
+	return slices.ContainsFunc(asked, func(p plugin.BuildPackage) bool { return p.Folder == folder })
 }
 
 // lineTarget is the characters a target may hold besides its hole: none closes

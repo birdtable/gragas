@@ -34,7 +34,11 @@ func extendingWorld(t *testing.T) (*porttest.World, model.Root, *porttest.Standi
 	t.Helper()
 	tree := placingRelease(t)
 	shipsPlugin(t, tree, "standin", extendsAlone, buildsAlone()...)
-	w, root, f := placingWorld(t, tree)
+	w, _, f := placingWorld(t, tree)
+	// a project with a package of its own in web
+	root := w.Seed("proj", map[string]string{"web/.gragas/manifest.json": jsonLine("format: 1\nparts: [base]\n")})
+	f.Files = coreapi.ProjectNames{Lock: ".gragas/lock.json", Manifest: ".gragas/manifest.json"}
+	hosted(w, root)
 	p := servedBy(w, root, "standin", "1.0.0", "standin")
 	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Inputs: []string{}}
 	p.Facts.Provides = append(p.Facts.Provides, plugin.OpBuild)
