@@ -47,9 +47,11 @@ func choosePlugins(ctx context.Context, plugins port.Plugins, root model.Root, t
 	opening, unread := newestRefs(refs)
 	opened, failed := openAll(ctx, plugins, root, refs, opening)
 	// failFrom is fail with the plugins opened past the one being read closed
-	// too, which by does not hold yet
+	// too, which by does not hold yet. Those that did not open stay on the
+	// error (eachFailure).
 	failFrom := func(next int, err error) (map[string]port.Plugin, map[string]model.PluginRef, error) {
-		return fail(errors.Join(err, closeOpened(opened[next:])))
+		rest := append(slices.Clone(failed[next:]), unread)
+		return fail(withRest(errors.Join(err, closeOpened(opened[next:])), rest))
 	}
 	for i, ref := range opening {
 		pl := opened[i]
@@ -109,6 +111,38 @@ func markOthers(first error, rest []error) error {
 		return otherFailure{first}
 	}
 	return first
+}
+
+// laterFailures is a failure to open with those of the plugins behind it. It
+// reads as the first one alone.
+type laterFailures struct {
+	error
+	rest []error
+}
+
+func (e laterFailures) Unwrap() error { return e.error }
+
+// withRest is first with what rest holds, a harness passed over aside.
+func withRest(first error, rest []error) error {
+	var held []error
+	for _, err := range rest {
+		if err != nil && !errors.Is(err, pluginbundle.ErrHarness) {
+			held = append(held, err)
+		}
+	}
+	if len(held) == 0 {
+		return first
+	}
+	return laterFailures{first, held}
+}
+
+// eachFailure is why each plugin did not open, by the error chosenPlugins gave.
+func eachFailure(err error) []error {
+	l, ok := errors.AsType[laterFailures](err)
+	if !ok {
+		return []error{err}
+	}
+	return append([]error{err}, l.rest...)
 }
 
 // newestRefs is the newest installed version of each plugin of refs, in the
