@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -197,6 +198,32 @@ func TestProjectInitsFileInTheWayHidesAListedName(t *testing.T) {
 	}
 	if !errors.Is(out.Cause, coreapi.ErrNotReady) || !strings.Contains(said, "the names file") || strings.Contains(said, "standin") || strings.Contains(said, "zorbquux") {
 		t.Errorf("under a list that cannot be read: %s says %q", out.Word, said)
+	}
+}
+
+// TestARefusedTypedHashHidesAListedName: the hash init refuses is said with
+// the names list laid on it whole, before it is cut.
+//
+// Risk: a listed name typed as a hash is shown, or its first words where the
+// cut falls inside it. Planted: the refusal returned as it is.
+func TestARefusedTypedHashHidesAListedName(t *testing.T) {
+	t.Parallel()
+	names := filepath.Join(t.TempDir(), "names")
+	long := "t2:" + strings.Repeat("a", 66) + " zorbquux quux"
+	for name, c := range map[string]struct{ list, hash string }{
+		"a listed word":              {"^zorbquux$\n", "t2:zorbquux"},
+		"a listed name over the cut": {"^zorbquux quux$\n", long},
+	} {
+		w, root, f := projectInitWorldOf(t, placingRelease(t), "")
+		w.SeedOutside(names, c.list)
+		f.NamesFile, f.ContentHash = names, c.hash
+		p := w.Ports()
+		f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true}
+		_, err := coreapi.InitProject(p, root, f, coreapi.Lines{Command: "gragas init", Applies: "gragas init --apply", Who: "gragas init"}, "run-1", "v0.0.0-test")
+		said := allSaid(err)
+		if _, refused := errors.AsType[*release.Refused](err); !refused || !strings.Contains(said, "which is no content hash") || strings.Contains(said, "zorbquux") {
+			t.Errorf("%s: init says %q, want the hash refused and the name hidden", name, said)
+		}
 	}
 }
 

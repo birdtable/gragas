@@ -134,6 +134,13 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 	case unread != nil:
 		return unread
 	default:
+		// the refusal holds each word whole, so the list is laid on it before
+		// it is cut, as pinned.unread does
+		if r, ok := errors.AsType[*release.Refused](err); ok {
+			if said, whole := r.Masked(say); whole {
+				return &maskedError{err: err, text: said}
+			}
+		}
 		return fmt.Errorf("%w", err)
 	}
 }
