@@ -107,29 +107,40 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 	}
 }
 
+// boundTo are the active and trial rules of book that bind tool below the last
+// rung at one of targets, or at any target where targets is nil.
+func boundTo(book model.Book, tool string, targets []plugin.Target) []model.Rule {
+	var out []model.Rule
+	for _, r := range book.Rules {
+		if (r.Status == model.Active || r.Status == model.Trial) && slices.ContainsFunc(r.Bindings, func(b model.Binding) bool {
+			return b.Tool == tool && b.Rung < model.MaxRung && b.Key != "" &&
+				(targets == nil || slices.Contains(targets, plugin.Target(b.Target)))
+		}) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // noteNoRule says of tool that its file holds none of the release's rules for
 // it, where no package is given an entry, and that the project's parts have
-// none where that is why.
-func (o ownSettings) noteNoRule(tool string, in projectBooked, packages []plugin.BuildPackage, to *toPlace) {
+// none where that is why. A rule bound to the tool decides whether the line is
+// said, and only those at a target the plugin serves decide the reason.
+func (o ownSettings) noteNoRule(m plugin.Tool, in projectBooked, packages []plugin.BuildPackage, to *toPlace) {
 	if slices.ContainsFunc(packages, func(p plugin.BuildPackage) bool { return len(p.Entries) > 0 }) {
 		return
 	}
-	var bound []model.Rule
-	for _, r := range in.book.Rules {
-		if (r.Status == model.Active || r.Status == model.Trial) && slices.ContainsFunc(r.Bindings, func(b model.Binding) bool {
-			return b.Tool == tool && b.Rung < model.MaxRung && b.Key != ""
-		}) {
-			bound = append(bound, r)
-		}
-	}
-	if len(bound) == 0 {
+	tool := m.Tool
+	if len(boundTo(in.book, tool, nil)) == 0 {
 		return
 	}
+	served := boundTo(in.book, tool, m.Targets)
 	var parts []string
-	have := false
+	// with no rule at a served target the parts are not why
+	have := len(served) == 0
 	for _, u := range in.units {
 		parts = append(parts, u.scope.Parts...)
-		have = have || slices.ContainsFunc(bound, func(r model.Rule) bool {
+		have = have || slices.ContainsFunc(served, func(r model.Rule) bool {
 			part, _, _ := strings.Cut(string(r.ID), ".")
 			return slices.Contains(u.scope.Parts, part)
 		})
