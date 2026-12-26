@@ -33,7 +33,7 @@ func aboveRead(t *testing.T, glob string, names bool, change func(*aboveConfig))
 	t.Helper()
 	files := map[string]string{
 		"pkg/a/tsconfig.json": "{}", "pkg/a/near.json": "near", "tsconfig.base.json": "base",
-		"Case.json": "c", "pkg/b/tsconfig.json": "b", "packages/tsconfig/base.json": "shared",
+		"Case.json": "c", "tsconfig.base": "bare", "pkg/b/tsconfig.json": "b", "packages/tsconfig/base.json": "shared",
 		"x.json": "x", "x/inner.json": "i", "base.js": "js", "changed.json": "y",
 		".env": "secret", "untracked.json": "u", "pkg/linked.json": "l", "second.json": "s",
 		aboveBuilt: strings.ReplaceAll(aboveText, "\n", "\r\n"), aboveOwn: "{}",
@@ -115,6 +115,8 @@ func TestAReadAboveTheConfigIsRefusedWithItsReason(t *testing.T) {
 		{glob: "second.json", why: "could not be read"},
 		{glob: "case.json", why: "differs by case"},
 		{glob: ".env", why: "extension"},
+		// beside it stands tsconfig.base.json, which is not taken for it
+		{glob: "tsconfig.base", why: "extension"},
 		{glob: "base.js", why: "isolated", change: func(a *aboveConfig) { a.isolated = true }},
 		{glob: "tsconfig.base.json", why: "extension", change: func(a *aboveConfig) { a.exts = []string{""} }},
 		{glob: ".gragas/presets/tsc/strict.json", why: "changed since"},
@@ -126,8 +128,10 @@ func TestAReadAboveTheConfigIsRefusedWithItsReason(t *testing.T) {
 		if !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), c.why) || !strings.Contains(err.Error(), c.glob) {
 			t.Errorf("%s: read = %v, want a refusal that says %q", c.glob, err, c.why)
 		}
-		if _, err := tree.Read(model.Root("/scratch"), c.glob); err == nil {
-			t.Errorf("%s is in the scratch folder", c.glob)
+		for _, p := range []string{c.glob, c.glob + ".json"} {
+			if _, err := tree.Read(model.Root("/scratch"), p); err == nil {
+				t.Errorf("%s: %s is in the scratch folder", c.glob, p)
+			}
 		}
 	}
 }
