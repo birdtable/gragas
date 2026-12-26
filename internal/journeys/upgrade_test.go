@@ -189,8 +189,11 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	ends(t, "upgrade with a hash the target does not have", held, 5, "refused", "hash-mismatch", "maintainer of fixture-parent")
 	// the hash is the fixture's own and moves with it, so the golden says where it stands
 	target := fingerprintOf(t, releases["1.0.0"])
-	// the source is a folder of this run, shown cut to one length
-	shown := regexp.MustCompile(`\S+\.\.\. has`).ReplaceAllString(scrub(transcript(otherHash, held), dir), "<source> has")
+	// The source is a folder of this run, cut or whole by the length of its
+	// path, and so the break before it, after it or neither moves with the
+	// machine: the mask takes the breaks in and puts the golden's two lines.
+	shown := regexp.MustCompile(`release 1\.0\.0 of\s+\S+\s+has`).
+		ReplaceAllString(scrub(transcript(otherHash, held), dir), "release 1.0.0 of\n  <source> has")
 	goldenShown(t, "upgrade-other-hash-80", strings.ReplaceAll(shown, target, "t2:<sum>"))
 	ends(t, "upgrade with an empty hash", run(t, dir, env, "upgrade", "--content-hash", ""), 2, "--content-hash is empty")
 
