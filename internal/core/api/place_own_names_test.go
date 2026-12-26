@@ -200,6 +200,38 @@ func TestProjectInitsFileInTheWayHidesAListedName(t *testing.T) {
 	}
 }
 
+// TestARefusedTypedHashUnderAnUnreadListSaysTheListAlone: init judges a typed
+// hash before it has a plan, and where it refuses one under a names list that
+// cannot be read it ends not ready on the list and says nothing of the hash.
+//
+// Risk: a word of the line is said with no list read over it. Planted: the
+// refusal returned before the list's error.
+func TestARefusedTypedHashUnderAnUnreadListSaysTheListAlone(t *testing.T) {
+	t.Parallel()
+	names := filepath.Join(t.TempDir(), "names")
+	ended := func(t *testing.T, list string) error {
+		t.Helper()
+		w, root, f := projectInitWorldOf(t, placingRelease(t), "")
+		if list != "" {
+			w.SeedOutside(names, list)
+			f.NamesFile = names
+		}
+		f.ContentHash = "t2:short"
+		p := w.Ports()
+		f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true}
+		_, err := coreapi.InitProject(p, root, f, coreapi.Lines{Command: "gragas init", Applies: "gragas init --apply", Who: "gragas init"}, "run-1", "v0.0.0-test")
+		return err
+	}
+	if said := allSaid(ended(t, "")); !strings.Contains(said, "t2:short") {
+		t.Fatalf("with no list init says %q, want the typed hash refused", said)
+	}
+	err := ended(t, "(\n")
+	said := allSaid(err)
+	if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(said, "the names file") || strings.Contains(said, "t2:short") || strings.Contains(said, "content hash") {
+		t.Errorf("under a list that cannot be read init says %q", said)
+	}
+}
+
 // TestAChecksRowGivesNoLineTheNamesListChanges: check's row for settings that
 // could not be held says what to type, and leaves it out where the names list
 // would hide a word of that line.
