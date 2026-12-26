@@ -24,7 +24,7 @@ jobs:
         with:
           persist-credentials: false
           # The head under test, not this trial commit.
-          ref: 8e8137e8dc42476a339b52203d329ffb9600d392
+          ref: 57ef4e08c42cd80a0cc820f48d2e592105573799
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
