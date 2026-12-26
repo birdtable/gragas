@@ -37,7 +37,7 @@ func aboveRead(t *testing.T, glob string, names bool, change func(*aboveConfig))
 		"x.json": "x", "x/inner.json": "i", "base.js": "js", "changed.json": "y",
 		".env": "secret", "untracked.json": "u", "pkg/linked.json": "l", "second.json": "s",
 		aboveBuilt: strings.ReplaceAll(aboveText, "\n", "\r\n"), aboveOwn: "{}",
-		".gragas/presets/tsc/strict.json": "changed", ".gragas/presets/eslint/e.json": "{}",
+		".gragas/presets/tsc/strict.json": "changed", ".gragas/presets/tsc/x.js": "js", ".gragas/presets/eslint/e.json": "{}",
 	}
 	w := porttest.NewWorld(t)
 	root := w.Seed("/repo", files)
@@ -61,6 +61,7 @@ func aboveRead(t *testing.T, glob string, names bool, change func(*aboveConfig))
 		return map[string]string{
 			aboveBuilt:                        digest.Prefixed([]byte(aboveText)),
 			".gragas/presets/tsc/strict.json": digest.Prefixed([]byte("as built")),
+			".gragas/presets/tsc/x.js":        digest.Prefixed([]byte("js")),
 		}, nil
 	}}
 	if change != nil {
@@ -119,6 +120,7 @@ func TestAReadAboveTheConfigIsRefusedWithItsReason(t *testing.T) {
 		{glob: ".gragas/presets/tsc/strict.json", why: "changed since"},
 		{glob: aboveOwn, why: "not in the lock"},
 		{glob: ".gragas/presets/eslint/e.json", why: "another tool"},
+		{glob: ".gragas/presets/tsc/x.js", why: "isolated", change: func(a *aboveConfig) { a.isolated = true }},
 	} {
 		_, tree, err := aboveRead(t, c.glob, false, c.change)
 		if !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), c.why) || !strings.Contains(err.Error(), c.glob) {
@@ -127,6 +129,15 @@ func TestAReadAboveTheConfigIsRefusedWithItsReason(t *testing.T) {
 		if _, err := tree.Read(model.Root("/scratch"), c.glob); err == nil {
 			t.Errorf("%s is in the scratch folder", c.glob)
 		}
+	}
+}
+
+// TestAFileAskedByNameAloneIsRefusedAsItsContentsAre: a read of names takes the
+// same judgement.
+func TestAFileAskedByNameAloneIsRefusedAsItsContentsAre(t *testing.T) {
+	t.Parallel()
+	if _, _, err := aboveRead(t, "pkg/b/tsconfig.json", true, nil); !errors.Is(err, port.ErrRefused) {
+		t.Errorf("names = %v, want a refusal", err)
 	}
 }
 
