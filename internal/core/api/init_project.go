@@ -205,6 +205,7 @@ func (f ProjectInit) AtItsHash(ctx context.Context, p port.Ports, root model.Roo
 	}
 	// a form the pin refuses reads nothing, its --from source least of all
 	if _, err := f.overPin(ctx, p, root); err != nil {
+		f.unread = err
 		return f
 	}
 	got, err := readRelease(ctx, p, f)

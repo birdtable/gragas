@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"context"
 	"errors"
 	"maps"
 	"strings"
@@ -265,5 +266,42 @@ func TestAPinWithNoLockIsARulebooksSourceByItsTagsMessage(t *testing.T) {
 				t.Errorf("= %+v, built %v, %v; want built %v", pin, built, err, c.built)
 			}
 		})
+	}
+}
+
+// readOnce fails the first read of a release and answers the rest.
+type readOnce struct {
+	port.Medium
+	failed *bool
+}
+
+func (m readOnce) Held(ctx context.Context, from, version string) (model.Placed, error) {
+	if !*m.failed {
+		*m.failed = true
+		return model.Placed{}, errors.New("the source cannot be reached")
+	}
+	return m.Medium.Held(ctx, from, version)
+}
+
+// TestAPinReadThatFailedOnceEndsThePlan: over a pin with no lock, the read
+// that gives the plan's lines their content hash fails and a second would go
+// well. The plan ends on that error.
+//
+// Risk: a plan whose lines to apply name no --content-hash, so a tag moved
+// after the plan is followed.
+func TestAPinReadThatFailedOnceEndsThePlan(t *testing.T) {
+	t.Parallel()
+	w, root, f := unlocked(t, func() map[string]string { return map[string]string{".gragas/pin.json": builtPin()} })
+	f.ContentHash = ""
+	p := w.Ports()
+	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: p.Schema, Fetch: true}
+	var failed bool
+	p.Medium = readOnce{Medium: p.Medium, failed: &failed}
+	f = f.AtItsHash(t.Context(), p, root)
+	if !failed {
+		t.Fatal("no release was read")
+	}
+	if _, err := f.Tried(t.Context(), p, root); err == nil || !strings.Contains(err.Error(), "the source cannot be reached") {
+		t.Errorf("Tried = %v, want the error of the read that failed", err)
 	}
 }
