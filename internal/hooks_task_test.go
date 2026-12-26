@@ -24,7 +24,7 @@ func hooksGit(t *testing.T, dir string, args ...string) (string, error) {
 		"GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_NOSYSTEM=1",
 		"GIT_AUTHOR_NAME=Alex", "GIT_AUTHOR_EMAIL=alex@example.com",
 		"GIT_COMMITTER_NAME=Alex", "GIT_COMMITTER_EMAIL=alex@example.com")
-	stdout, stderr, code, err := configtest.GitRun(t, dir, env, args...)
+	stdout, stderr, code, err := configtest.GitRun(t, dir, env, quietGit(args)...)
 	if err == nil && code != 0 {
 		err = fmt.Errorf("exit status %d", code)
 	}
