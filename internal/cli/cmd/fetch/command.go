@@ -152,9 +152,9 @@ func pinned(f model.Fetch) string {
 	case p.State == model.FetchFirst:
 		return ". The pin names release " + p.Version + ", whose tag states no fingerprint: it could not be held, and this run kept nothing of it"
 	case p.State == model.FetchHeld:
-		return ". The pin names release " + p.Version + ", which is in the cache and matches what its tag states; no command reads it before upgrade takes it"
+		return ". The pin names release " + p.Version + ", which is in the cache and matches what its tag states; until upgrade takes it, only check and status read it, for its publishers' checks"
 	}
-	return ". The pin names release " + p.Version + ", which is fetched too and matches what its tag states; no command reads it before upgrade takes it"
+	return ". The pin names release " + p.Version + ", which is fetched too and matches what its tag states; until upgrade takes it, only check and status read it, for its publishers' checks"
 }
 
 // withdrawn are the lines a run with --apply says of the withdrawn list: a

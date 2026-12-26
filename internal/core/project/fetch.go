@@ -165,9 +165,9 @@ func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, from F
 // copy with the fingerprint is FetchPlaced; with another it is removed and
 // refused, a *HashRefused naming both. Where the pin names another version
 // than the lock, that release is brought too, held to the fingerprint its tag
-// states, and said in Pinned: one whose tag states none is FetchFirst, and no
-// copy of it is kept. A release that is not what its tag states is a
-// *TagRefused.
+// states, and said in Pinned: one whose tag states none is FetchFirst, a copy
+// fetched for it is not kept and one already cached stays. A release that is
+// not what its tag states is a *TagRefused.
 func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, from FetchFrom, start, pinFile string) (model.Fetch, error) {
 	lock := from.Lock
 	f, done, err := readRelease(tree, names, from.Medium, from.Remote, start, pinFile)
@@ -223,7 +223,8 @@ type brought struct {
 
 // bring is release version of the pin's rulebook brought into the cache and
 // kept only on the sum want, as Fetch says. With no want it is fetched,
-// summed, held to its tag and removed.
+// summed, held to its tag and removed, but with keepStated one whose tag
+// states its fingerprint is kept, FetchPlaced.
 func (f fetching) bring(ctx context.Context, version, want string, stated Stated, keepStated bool) (brought, error) {
 	var out brought
 	got, sum, err := f.held(ctx, version)

@@ -11,7 +11,7 @@ import (
 )
 
 // sameReleaseAtBase says whether the project l names its release as the merge
-// base does: its pin the same rulebook, source, and version, and its
+// base does: its pin the same rulebook, source and version, and its
 // lock the same in every member but the files written into the project, which
 // honest work changes. l is as LoadPin answers it, with the pin of the pin's
 // own file, and the lock is read beside it: what is compared is what the run

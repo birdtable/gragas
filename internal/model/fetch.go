@@ -25,8 +25,9 @@ const (
 	// FetchPlaced is a release fetched by this run, whose tree has the hash it
 	// is held to, and kept.
 	FetchPlaced FetchState = "placed"
-	// FetchFirst is a release nothing vouches for: it was fetched, summed and
-	// removed again, and Sum is its tree's hash.
+	// FetchFirst is a release nothing vouches for, and Sum is its tree's hash.
+	// A copy fetched for it is removed again; a cached copy of the release a
+	// bumped pin names stays.
 	FetchFirst FetchState = "first"
 	// FetchNone is a rulebook that extends no parent: there is no release to
 	// fetch.
@@ -78,7 +79,8 @@ type Fetch struct {
 	// release was fetched afresh.
 	Again bool `json:"again,omitempty"`
 	// Pinned is the release the pin names where the lock holds another, nil
-	// otherwise. No command reads it before upgrade takes it.
+	// otherwise. Until upgrade takes it, only check and status read it, for its
+	// publishers' checks.
 	Pinned *FetchPinned `json:"pinned,omitempty"`
 	// Withdrawn is the rulebook's withdrawn list as a run with --apply read
 	// it; nil for a dry run, which reaches no network, and for a folder's pin.
