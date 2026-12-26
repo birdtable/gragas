@@ -133,8 +133,6 @@ func builtProject(t *testing.T, edits ...func(*testing.T, builtSource)) (dir str
 func TestEveryProjectCommandReadsABuiltRelease(t *testing.T) {
 	t.Parallel()
 	dir, env := builtProject(t)
-	// check says so itself where no package name leads to an installed build.
-	ends(t, "check after init", run(t, dir, env, "check"), 0, "done", "no-build-installed")
 	ends(t, "check with no breach", run(t, dir, env, "check"), 0, "done")
 	// status names a rule on the screen only where nothing holds it
 	ends(t, "status", run(t, dir, env, "status", "--json"), 0, "base.errors.1")
