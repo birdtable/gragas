@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"path"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -19,7 +20,8 @@ func lockBaseChecks(ctx context.Context, l project.Loaded, list NameList, ask Pr
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether the lock's fingerprint changed since the merge base was not checked: " + maskName(list, why)})
 		return out
 	}
-	data, why, _, linked := fileAtBase(ctx, l, project.LockPath, ask)
+	file := path.Join(l.Folder, project.LockPath)
+	data, why, _, linked := fileAtBase(ctx, l, file, ask)
 	switch {
 	case linked != "":
 		return unchecked(linked + " is a symbolic link at the merge base")
@@ -28,15 +30,15 @@ func lockBaseChecks(ctx context.Context, l project.Loaded, list NameList, ask Pr
 	case data == nil:
 		return out
 	}
-	was, err := project.ReadLockRecord(project.LockPath, data)
+	was, err := project.ReadLockRecord(file, data)
 	if err != nil {
-		return unchecked(project.LockPath + " at the merge base could not be read")
+		return unchecked(file + " at the merge base could not be read")
 	}
 	if was.Release != now.Release || was.ReleaseVersion() != now.ReleaseVersion() || was.Fingerprint == now.Fingerprint {
 		return out
 	}
-	out.Findings = append(out.Findings, gateFinding(model.GateLockChanged, "release "+now.ReleaseVersion(), project.LockPath, 0,
-		project.LockPath+" holds release "+now.ReleaseVersion()+" to another fingerprint than at the merge base, and one release has one fingerprint",
-		"put "+project.LockPath+" back as it is at the merge base, or ask the rulebook's maintainer which fingerprint the release has"))
+	out.Findings = append(out.Findings, gateFinding(model.GateLockChanged, "release "+now.ReleaseVersion(), file, 0,
+		file+" holds release "+now.ReleaseVersion()+" to another fingerprint than at the merge base, and one release has one fingerprint",
+		"put "+file+" back as it is at the merge base, or ask the rulebook's maintainer which fingerprint the release has"))
 	return out
 }
