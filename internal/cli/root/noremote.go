@@ -167,6 +167,11 @@ func (NoMedium) Fill(context.Context, string, func(put func(path string, data []
 	return "", noGit("fill a release from an installed package")
 }
 
+// Tag answers port.ErrUnavailable.
+func (NoMedium) Tag(context.Context, string, string) (model.TagInfo, error) {
+	return model.TagInfo{}, noGit("read a release's tag")
+}
+
 // Withdrawn answers port.ErrUnavailable.
 func (NoMedium) Withdrawn(context.Context, string) (model.TipFile, error) {
 	return model.TipFile{}, noGit("read the withdrawn list")

@@ -62,7 +62,8 @@ func (awaySource) Release(context.Context, string, string) (model.Placed, error)
 
 // TestAPackageNoSourceHasPassesNothing: a change that commits a folder as the
 // installed package, with the pin and the lock's place, version and fingerprint
-// all changed to it, leaves check and status not ready, and no command that
+// all changed to it, leaves check and status not ready where the release's tag
+// does not state that fingerprint, and no command that
 // writes makes a change. Only a copy fetched from the pin's source at the pin's
 // hash would let them through: not a state file, not a copy fetched from another
 // source or of another version, and fetch refuses other files at the source. It

@@ -168,6 +168,26 @@ func (x mediumPort) placed(ctx context.Context, call, from, version string, get 
 	return model.Placed{Root: root, Info: info}, nil
 }
 
+// Tag answers what the seeded tag of the version says, whether or not a
+// release was placed, and places nothing.
+func (x mediumPort) Tag(_ context.Context, from, version string) (model.TagInfo, error) {
+	if version == "" {
+		return model.TagInfo{}, errors.New("Medium.Tag is named by a source and a version")
+	}
+	if err := x.seeded("Medium.Tag", from); err != nil {
+		return model.TagInfo{}, err
+	}
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	if err := x.w.unreadyRemote("Medium.Tag"); err != nil {
+		return model.TagInfo{}, err
+	}
+	if _, ok := x.w.releases[from]["v"+version]; !ok {
+		return model.TagInfo{}, fmt.Errorf("the source %q holds no release %s", from, version)
+	}
+	return x.w.tagSays(from, "v"+version), nil
+}
+
 // Withdrawn answers the file withdrawn.yaml as CommitTip put it for the source.
 func (x mediumPort) Withdrawn(ctx context.Context, from string) (model.TipFile, error) {
 	x.w.mu.Lock()
