@@ -79,6 +79,9 @@ func (c closing) mirror(ctx context.Context, glob string) error {
 	if err != nil {
 		return err
 	}
+	if named, ok := c.outside(glob); ok {
+		return c.copyAbove(ctx, named, entries)
+	}
 	if err := c.submodules(g, entries); err != nil {
 		return err
 	}
@@ -94,7 +97,7 @@ func (c closing) copyMatches(glob string, g pathglob.Glob, entries []model.Entry
 	total := 0
 	var into model.Root // the scratch folder, opened for the first match
 	for _, e := range entries {
-		rel, below := under(c.dir, e.Path)
+		rel, below := c.inMatch(e.Path)
 		if !below {
 			continue
 		}
@@ -198,7 +201,7 @@ func (c closing) submodules(glob pathglob.Glob, entries []model.Entry) error {
 			return fmt.Errorf("the submodule %s could not be listed: %w", s.Path, err)
 		}
 		for _, f := range files {
-			if rel, _ := under(c.dir, f.Path); !f.Dir && glob.Match(rel) {
+			if rel, _ := c.inMatch(f.Path); !f.Dir && glob.Match(rel) {
 				return fmt.Errorf("the file %s the read matches is in the submodule %s, whose files the project's history does not list: %w", f.Path, s.Path, port.ErrRefused)
 			}
 		}

@@ -146,12 +146,12 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 		}
 	}
 	floor, level = r.atLeast(floor, level)
+	at, under, links, above := r.configIn(p.Manifest(), name, dir, links, level)
 	var files []model.File
 	cfg := []plugin.Config{}
 	if name != "" {
-		base := path.Base(name)
 		text := string(data)
-		files, cfg = []model.File{{Path: path.Join(links.under, base), Data: data}}, []plugin.Config{{Path: base, Data: &plugin.Bytes{Text: &text}}}
+		files, cfg = []model.File{{Path: path.Join(under, at), Data: data}}, []plugin.Config{{Path: at, Data: &plugin.Bytes{Text: &text}}}
 	}
 	// given back after the folder's release, whose defer is below
 	defer r.reads.apart(level)()
@@ -178,7 +178,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	if r.found != nil {
 		r.found(steps.Tool())
 	}
-	got, err := plugins.Entries(ctx, p, r.mirrored(steps, name, dir, model.Root(sc.Dir)), plugin.PlanRequest{
+	got, err := plugins.Entries(ctx, p, r.mirrored(steps, name, dir, model.Root(sc.Dir), above), plugin.PlanRequest{
 		ToolVersion: steps.Tool().Version,
 		Scratch:     &sc.Dir,
 		Config:      cfg,
@@ -192,11 +192,11 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 
 // mirrored is steps with the files a read names copied into the scratch folder
 // first: a read of a config, or of the project's own files.
-func (r pluginRead) mirrored(steps port.StepRunner, name, dir string, scratch model.Root) plugins.Runner {
+func (r pluginRead) mirrored(steps port.StepRunner, name, dir string, scratch model.Root, above *aboveConfig) plugins.Runner {
 	if name == "" && !r.project {
 		return steps
 	}
-	c := closing{StepRunner: steps, tree: r.tree, writer: r.writer, history: r.history, root: r.root, dir: dir, scratch: scratch, whole: r.project}
+	c := closing{StepRunner: steps, tree: r.tree, writer: r.writer, history: r.history, root: r.root, dir: dir, scratch: scratch, whole: r.project, above: above}
 	if folder, placed := project.PlacedIn(name); placed && !r.project {
 		c.beside = &besidePlaced{dir: folder, config: path.Base(name)}
 	}
