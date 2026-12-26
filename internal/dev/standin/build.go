@@ -73,14 +73,19 @@ func leftOut(e plugin.BuildEntry, folder string, out []plugin.RuleLeftOut) bool 
 // entries, or the failure for one it cannot read.
 func besideOf(own []plugin.File) (string, []byte) {
 	var b strings.Builder
+	var all []plugin.Refusal
 	for i, f := range own {
 		if path.Base(f.Path) != besideFile {
 			continue
 		}
 		if _, why := linesOf(f); why != "" {
-			return "", failure(plugin.CodeRefused, "/own/"+strconv.Itoa(i), "%s", why)
+			all = append(all, plugin.Refusal{Path: "/own/" + strconv.Itoa(i), Message: why})
+			continue
 		}
 		b.WriteString(strings.TrimSuffix(*f.Data.Text, "\n") + "\n")
+	}
+	if len(all) > 0 {
+		return "", refused(all)
 	}
 	return b.String(), nil
 }
@@ -143,6 +148,8 @@ func build(body []byte) []byte {
 		}
 		sb.WriteString(beside)
 		out.Files = append(out.Files, plugin.BuiltFile{Path: builtPath(p.Folder), Text: sb.String(), Role: plugin.RoleBuilt, Folder: p.Folder})
+		out.Requires = append(out.Requires, required(p)...)
+		out.Lines = append(out.Lines, added(p.Folder, in.Places)...)
 	}
 	for _, l := range in.Level {
 		notDone(l.Rule, "level", l.Folders)

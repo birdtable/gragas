@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io/fs"
 	"path"
+	"slices"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -73,6 +74,7 @@ func pluginCase(t *testing.T, p port.Plugin, dir string) {
 		if string(ce.Code) != string(code) || ce.Path != string(at) {
 			t.Errorf("%s answered %s at %q, want %s at %q", op, ce.Code, ce.Path, code, at)
 		}
+		sameRefusals(t, ce.Refusals, member[canon.Array](wantErr, "refusals"))
 		return
 	}
 	if err != nil {
@@ -85,6 +87,26 @@ func pluginCase(t *testing.T, p port.Plugin, dir string) {
 	}
 	if string(gotBytes) != string(wantBytes) {
 		t.Errorf("%s answered\n%s\nwant\n%s", op, gotBytes, wantBytes)
+	}
+}
+
+// sameRefusals holds the refusals of an error to the case's, by place alone: a
+// message is display only.
+func sameRefusals(t *testing.T, got []plugin.Refusal, want canon.Array) {
+	t.Helper()
+	var at, wantAt []string
+	for _, r := range got {
+		at = append(at, r.Path)
+	}
+	for _, r := range want {
+		o, ok := r.(canon.Object)
+		if !ok {
+			t.Fatalf("a refusal of the case is no object: %v", r)
+		}
+		wantAt = append(wantAt, string(member[canon.String](o, "path")))
+	}
+	if !slices.Equal(at, wantAt) {
+		t.Errorf("the error lists %q, want %q", at, wantAt)
 	}
 }
 
