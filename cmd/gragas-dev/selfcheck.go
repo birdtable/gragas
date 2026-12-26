@@ -41,6 +41,8 @@ func runSelfCheck(ctx context.Context, environ []string, args []string, stdout, 
 	}
 	if lockWaitsForContract3(*root) {
 		talk.Text("gragas-dev self-check: plugins/lock.yaml holds the plugins at contract 2, and this gragas reads plugins/lock.json; the self-check waits for the contract 3 bundles and runs nothing\n")
+		// a job that checked nothing ends as one that passed: the warning shows it
+		talk.Text("::warning title=self-check::the self-check checked nothing: it waits for the contract 3 bundles of the plugins and their plugins/lock.json\n")
 		return exitDone
 	}
 	if code, left := leftOutOffGitHub(talk, environ, "self-check", "the project to its pinned rulebook", "the project was not checked"); left {

@@ -187,4 +187,8 @@ func TestTheSelfCheckWaitsForContract3WhenOnlyTheYAMLLockIsHeld(t *testing.T) {
 			t.Errorf("stderr %q lacks %q", errw.String(), want)
 		}
 	}
+	const warned = "::warning title=self-check::the self-check checked nothing: it waits for the contract 3 bundles of the plugins and their plugins/lock.json\n"
+	if !strings.Contains(errw.String(), warned) {
+		t.Errorf("stderr %q lacks the line %q", errw.String(), warned)
+	}
 }
