@@ -798,6 +798,37 @@ func TestEveryInputListNamesTheTaskfile(t *testing.T) {
 	}
 }
 
+// quietGit is args with git's automatic maintenance off, for every helper of
+// this package that runs git: a commit can leave "git maintenance run --auto"
+// detaching behind it, and a run that waits for its output fails.
+func quietGit(args []string) []string {
+	return append([]string{"-c", "gc.auto=0", "-c", "maintenance.auto=false"}, args...)
+}
+
+// TestEveryGitHelperTurnsAutoMaintenanceOff reads the two settings back through
+// each helper of this package that runs git, in a repository that sets neither.
+func TestEveryGitHelperTurnsAutoMaintenanceOff(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	gitOut(t, dir, "init", "-q")
+	for key, want := range map[string]string{"gc.auto": "0", "maintenance.auto": "false"} {
+		tried, err := gitTry(t, dir, nil, "config", "--get", key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for helper, got := range map[string]string{
+			"gitOut":  gitOut(t, dir, "config", "--get", key),
+			"gitTry":  tried,
+			"mustGit": mustGit(t, dir, "config", "--get", key),
+			"wideGit": wideGit(t, dir, "config", "--get", key),
+		} {
+			if strings.TrimSpace(got) != want {
+				t.Errorf("%s reads %s as %q, want %q", helper, key, got, want)
+			}
+		}
+	}
+}
+
 // gitOut is the output of a git command in dir, without its newline.
 func gitOut(t *testing.T, dir string, args ...string) string {
 	t.Helper()
@@ -815,7 +846,7 @@ func gitTry(t *testing.T, dir string, env []string, args ...string) (string, err
 	t.Helper()
 	res, err := proc.Run(t.Context(), proc.Cmd{
 		Path:      configtest.Git(t),
-		Args:      args,
+		Args:      quietGit(args),
 		Dir:       dir,
 		Env:       append(append(configtest.Inherited(), "GIT_CONFIG_GLOBAL="+os.DevNull, "GIT_CONFIG_SYSTEM="+os.DevNull), env...),
 		Timeout:   time.Minute,
