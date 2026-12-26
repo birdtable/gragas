@@ -277,6 +277,11 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 				lines = append(lines, model.NotChecked{Tool: b.Tool, Bindings: countOf(bs, b.Tool), Msg: b.Tool + ": its rules were not checked: " + why})
 			}
 		}
+		// With no rule of a tool left to name it under, a plugin gragas does not
+		// take is still named, and ends the run.
+		if len(lines) == 0 && errors.Is(err, port.ErrContract) {
+			lines = append(lines, model.NotChecked{Tool: audit.Program, Contract: true, Msg: "an installed plugin was not read: " + why})
+		}
 		return rows, said, lines
 	}
 	p.manifests, p.bound, p.inCI, p.presets, p.unlisted = opened.manifests, opened.bound, opened.inCI, opened.presets, opened.unlisted
