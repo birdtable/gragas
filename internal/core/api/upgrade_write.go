@@ -43,6 +43,7 @@ type upgradeWrite struct {
 	waivers                        model.Waivers
 	pinAt, lockAt, waiverAt, state ledgerFile
 	placed                         project.Placing
+	notes                          []string
 	placedFrom                     []model.Input
 	// shipped are the plugins of the release the upgrade moves to.
 	shipped []releasedPlugin
@@ -121,6 +122,7 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	if err != nil {
 		return err
 	}
+	own.sayKinds = true
 	if files, err = own.built(ctx, files, in); err != nil {
 		if _, changed := errors.AsType[*release.Refused](err); changed {
 			return unfit(err)
@@ -128,6 +130,7 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 		return err
 	}
 	w.placed, w.placedFrom, err = w.brings.placing(own, files, held, words)
+	w.notes = saidNotes(w.placed, files.said, words.say)
 	return err
 }
 
@@ -143,7 +146,7 @@ func besidePin(l project.Loaded, name string) string {
 // files it depends on and the files it writes, the lock last.
 func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, error) {
 	l := w.r.l
-	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
+	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, notes: w.notes, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
 	u.in.Waivers, u.in.Placed = w.waivers.Waivers, w.placed
 	lines, err := upgradedRunLines(w.r.p.Tree, got.to, packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book), w.r.say)
