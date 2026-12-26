@@ -75,7 +75,7 @@ func (o ownSettings) built(ctx context.Context, from toPlace, in projectBooked) 
 			from = o.release.leaveTool(from, o.folder, tool)
 			noteNoBuild(tool, &from)
 		}
-		return from, nil
+		return from, o.noteNoRuleUnbuilt(tools, in, &from)
 	}
 	chosen, err := chosenPlugins(ctx, o.plugins, o.at, from.tested)
 	if err != nil {

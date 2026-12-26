@@ -266,3 +266,28 @@ func (o ownSettings) noteNoRule(m plugin.Tool, in projectBooked, packages []plug
 	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
 	to.lacking = append(to.lacking, said(o.say))
 }
+
+// noteNoRuleUnbuilt says of each of tools no rule of which applies in the
+// project that its file holds none, which the release's manifest is enough to
+// tell: no plugin is opened.
+func (o ownSettings) noteNoRuleUnbuilt(tools []string, in projectBooked, to *toPlace) error {
+	var shipped map[string]plugin.Tool
+	for _, tool := range tools {
+		if len(boundTo(in.book, tool, nil)) == 0 {
+			continue
+		}
+		if shipped == nil {
+			var err error
+			if shipped, err = releasedTools(o.tree, in.release); err != nil {
+				return err
+			}
+		}
+		m, found := shipped[tool]
+		if found && !slices.ContainsFunc(boundTo(in.book, tool, m.Targets), func(r model.Rule) bool {
+			return slices.ContainsFunc(in.units, func(u unit) bool { return u.scope.Applies(r).Verdict == project.InScope })
+		}) {
+			o.noteNoRule(m, in, nil, to)
+		}
+	}
+	return nil
+}
