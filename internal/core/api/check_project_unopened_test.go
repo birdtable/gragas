@@ -6,8 +6,10 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // failsOpen refuses to open each plugin it names, with that error.
@@ -62,6 +64,7 @@ func TestCheckNamesEveryPluginThatDoesNotOpen(t *testing.T) {
 				if quiet := first == "not installed" && bound != "with a rule bound"; strings.Contains(all, "aaa 1.0.0") == quiet {
 					t.Errorf("said %q, first plugin named = %v", all, !quiet)
 				}
+				// the second plugin is of another contract, which no approval mends
 				if got.Word() != model.NotReady {
 					t.Errorf("check ended %q, want it not ready", got.Word())
 				}
@@ -91,5 +94,104 @@ func TestCheckSaysNothingOfAnUninstalledPluginNoRuleNeeds(t *testing.T) {
 		if strings.Contains(n.Msg, "aaa") {
 			t.Errorf("said %q", n.Msg)
 		}
+	}
+}
+
+// checkOneUnopened is check over a project with one installed plugin that does
+// not open for why.
+func checkOneUnopened(t *testing.T, why error, book string) model.ProjectCheck {
+	t.Helper()
+	w, l := projectOf(t, book, map[string]string{"a.go": "package p\n"}, "go")
+	servedBy(w.World, l.Root, "aaa", "1.0.0", "golangci-lint")
+	ports := w.Ports()
+	a := asked()
+	a.Plugins = coreapi.AuditPlugins{
+		Plugins: failsOpen{ports.Plugins, map[string]error{"aaa": why}},
+		Steps:   ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
+		Root: l.Root, Command: "check", Engine: "v0.0.0-test", Tree: ports.Tree, Writer: ports.Writer,
+	}
+	got, err := checkIn(t, w, l, a)
+	if err != nil {
+		t.Fatalf("check failed: %v", err)
+	}
+	return got
+}
+
+// Risk: a fresh clone turns red over an approval no rule needs, or ends done
+// over a plugin that no approval opens.
+func TestCheckWeighsAPluginNoRuleNeedsByWhatIsWrongWithIt(t *testing.T) {
+	t.Parallel()
+	noRule := goRules(rule("go.errors.1", "active", "task", "lint"))
+	ruled := goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck"))
+	for name, c := range map[string]struct {
+		why   error
+		book  string
+		ready bool
+	}{
+		"not approved":                  {port.ErrNotApproved, noRule, true},
+		"not approved, a rule bound":    {port.ErrNotApproved, ruled, false},
+		"a bad manifest":                {port.ErrManifest, noRule, false},
+		"not the bundle the lock holds": {port.ErrDigest, noRule, false},
+		"another contract":              {port.ErrContract, noRule, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := checkOneUnopened(t, c.why, c.book)
+			var said []string
+			for _, n := range got.NotChecked {
+				said = append(said, n.Msg)
+			}
+			all := strings.Join(said, "\n")
+			if !strings.Contains(all, "aaa 1.0.0") {
+				t.Errorf("said %q, want the plugin named", all)
+			}
+			if ready := got.Word() != model.NotReady; ready != c.ready {
+				t.Errorf("check ended %q, ready = %v want %v", got.Word(), ready, c.ready)
+			}
+			if c.ready && (!strings.Contains(all, "no rule of this project needs it") || !strings.Contains(all, "gragas plugin approve aaa@1.0.0")) {
+				t.Errorf("said %q, want why it ends nothing and the line that approves it", all)
+			}
+		})
+	}
+}
+
+// Risk: a harness plugin is not approved, so the agent files it wrote are not
+// held, and check does not say so.
+func TestCheckSaysTheAgentFilesOfAnUnapprovedHarnessWereNotHeld(t *testing.T) {
+	t.Parallel()
+	const wrote = "rules\n"
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")),
+		map[string]string{"a.go": "package p\n", "AGENTS.md": wrote}, "go")
+	l.Records.Lock = &model.LockRecord{Written: []model.WrittenFile{
+		{Path: "AGENTS.md", Digest: model.Digest(digest.Prefixed([]byte(wrote))), Plugin: "fixture"},
+	}}
+	servedBy(w.World, l.Root, "fixture", "1.0.0", "golangci-lint")
+	var b porttest.Bundles
+	b.Put(string(l.Root), model.PluginRef{Name: "fixture", Version: "1.0.0"}, harnessManifest("fixture", "1.0.0"), listWasm())
+	ports := w.Ports()
+	ports.Bundles = &b
+	a := asked()
+	a.Plugins = coreapi.AuditPlugins{
+		Plugins: failsOpen{ports.Plugins, map[string]error{"fixture": port.ErrNotApproved}},
+		Steps:   ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
+		Root: l.Root, Command: "check", Engine: "v0.0.0-test", Tree: ports.Tree, Writer: ports.Writer,
+	}
+	got, err := coreapi.CheckProjectLoaded(t.Context(), ports, l, a)
+	if err != nil {
+		t.Fatalf("check failed: %v", err)
+	}
+	var said []string
+	for _, n := range got.NotChecked {
+		said = append(said, n.Msg)
+	}
+	all := strings.Join(said, "\n")
+	for _, want := range []string{"the agent files were not held", "harness plugin fixture 1.0.0 is not approved", "no rule of this project needs it"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("said %q, want %q", all, want)
+		}
+	}
+	// as before this change: the row of the agent files names no tool and ends nothing
+	if got.Word() == model.NotReady {
+		t.Errorf("check ended %q", got.Word())
 	}
 }

@@ -19,6 +19,9 @@ func (p *pluginTools) whyNotOpened(err error) string {
 			why += "; to approve it, run: " + line
 		}
 	}
+	if lock := (*UnapprovedLock)(nil); errors.As(err, &lock) {
+		why += "; to approve them, run: gragas plugin approve --from-lock"
+	}
 	return why
 }
 
@@ -35,14 +38,29 @@ func (p *pluginTools) whyEach(failed []error) []string {
 }
 
 // namingUnopened are the rows for where no rule of a tool is left to name a
-// plugin under: each one that did not open is still named, and ends the run.
-// One that is only not installed is not: a plugin of another language need not
-// be.
+// plugin under: each one that did not open is still named. One that is only not
+// approved ends no run, since an approval is a person's act on each machine and
+// no rule needs the plugin. One that is only not installed is not named: a
+// plugin of another language need not be. Any other ends the run, for it cannot
+// be told from a tampered one, or no approval opens it.
 func (p *pluginTools) namingUnopened(failed []error) []model.NotChecked {
-	there := slices.DeleteFunc(slices.Clone(failed), func(err error) bool { return errors.Is(err, port.ErrNotInstalled) })
+	var unapproved, refused []error
+	for _, err := range failed {
+		switch {
+		case errors.Is(err, port.ErrNotInstalled):
+		case errors.Is(err, port.ErrNotApproved):
+			unapproved = append(unapproved, err)
+		default:
+			refused = append(refused, err)
+		}
+	}
+	const unread = "an installed plugin was not read: "
 	var out []model.NotChecked
-	for _, why := range p.whyEach(there) {
-		out = append(out, model.NotChecked{Tool: audit.Program, Contract: true, Msg: "an installed plugin was not read: " + why})
+	for _, why := range p.whyEach(refused) {
+		out = append(out, model.NotChecked{Tool: audit.Program, Contract: true, Msg: unread + why})
+	}
+	for _, why := range p.whyEach(unapproved) {
+		out = append(out, model.NotChecked{Msg: unread + why + "; no rule of this project needs it"})
 	}
 	return out
 }
