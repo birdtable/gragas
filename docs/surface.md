@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:89f65d9a5d9736b6fd6670fb21eff5e470842d519c4478474c5ddc1adbba324b`
+Listing digest: `sha256:3e5147b71baf0e3e737b16735604ffabd6b6c00018cca03cf8010885d0de622e`
 
-Listing sum: `ce31234b984146535cc8b1d91031b9c75426617b68ef0778a5afaeaeab16e005`
+Listing sum: `127ccf726c9c8e2e2ced545f3e48c787c5595da9bd0199366db35d7c1ac3693d`
 
 ## internal/port
 
@@ -216,7 +216,7 @@ Listing sum: `ce31234b984146535cc8b1d91031b9c75426617b68ef0778a5afaeaeab16e005`
 
 ## internal/model
 
-1019 exported names.
+1022 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -481,17 +481,18 @@ Listing sum: `ce31234b984146535cc8b1d91031b9c75426617b68ef0778a5afaeaeab16e005`
 - `Failure.Kind` (method) **internal**: `func() Kind` - Kind is how it failed.
 - `Failure.Run` (method) **internal**: `func() string` - Run is the run id.
 - `Failure.Word` (method) **internal**: `func() Word` - Word is Failed.
-- `Fetch` (type) **internal**: `` struct{Schema int `json:"schema"`; Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Version string `json:"version,omitempty"`; Source string `json:"source,omitempty"`; State FetchState `json:"state"`; ContentHash string `json:"content_hash,omitempty"`; Sum string `json:"sum,omitempty"`; HeldTo FetchHeldTo `json:"held_to,omitempty"`; Why string `json:"why,omitempty"`; Parent bool `json:"parent,omitempty"`; Again bool `json:"again,omitempty"`; Withdrawn *FetchWithdrawn `json:"withdrawn,omitempty"`} `` - Fetch is what fetch found or did for the release a project's pin names, or, in a rulebook, the parent its rulebook.yaml pins.
-- `FetchChanged` (const) **internal**: `FetchState = "changed"` - FetchChanged is a cached copy whose tree has another hash than the pin's: a dry run would remove it and fetch the release again.
-- `FetchFirst` (const) **internal**: `FetchState = "first"` - FetchFirst is a pin with a version and no content hash.
+- `Fetch` (type) **internal**: `` struct{Schema int `json:"schema"`; Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Version string `json:"version,omitempty"`; Source string `json:"source,omitempty"`; State FetchState `json:"state"`; ContentHash string `json:"content_hash,omitempty"`; Sum string `json:"sum,omitempty"`; HeldTo FetchHeldTo `json:"held_to,omitempty"`; Why string `json:"why,omitempty"`; Parent bool `json:"parent,omitempty"`; Again bool `json:"again,omitempty"`; Pinned *FetchPinned `json:"pinned,omitempty"`; Withdrawn *FetchWithdrawn `json:"withdrawn,omitempty"`} `` - Fetch is what fetch found or did for the release a project's pin names, or, in a rulebook, the parent its rulebook.yaml pins.
+- `FetchChanged` (const) **internal**: `FetchState = "changed"` - FetchChanged is a cached copy whose tree has another hash than the one it is held to: a dry run would remove it and fetch the release again.
+- `FetchFirst` (const) **internal**: `FetchState = "first"` - FetchFirst is a release nothing vouches for: it was fetched, summed and removed again, and Sum is its tree's hash.
 - `FetchFolder` (const) **internal**: `FetchState = "folder"` - FetchFolder is a pin whose source is a folder of the repository: there is no release to fetch.
-- `FetchHeld` (const) **internal**: `FetchState = "held"` - FetchHeld is a cached copy whose tree has the pin's content hash: there is nothing to do.
-- `FetchHeldTo` (type) **internal**: `string` - FetchHeldTo is what fetch compared a first pin's Sum with before it answered it.
+- `FetchHeld` (const) **internal**: `FetchState = "held"` - FetchHeld is a cached copy whose tree has the hash it is held to: there is nothing to do.
+- `FetchHeldTo` (type) **internal**: `string` - FetchHeldTo is what fetch compared the Sum of a release with no hash to be held to with, before it answered it.
 - `FetchHeldToNothing` (const) **internal**: `FetchHeldTo = "nothing"` - FetchHeldToNothing is a Sum compared with nothing: no tag states the release's fingerprint.
 - `FetchHeldToTag` (const) **internal**: `FetchHeldTo = "tag"` - FetchHeldToTag is a Sum that is the fingerprint the release's tag states.
 - `FetchMissing` (const) **internal**: `FetchState = "missing"` - FetchMissing is a release the cache holds no copy of: a dry run would fetch it.
 - `FetchNone` (const) **internal**: `FetchState = "none"` - FetchNone is a rulebook that extends no parent: there is no release to fetch.
-- `FetchPlaced` (const) **internal**: `FetchState = "placed"` - FetchPlaced is a release fetched by this run, whose tree has the pin's content hash, and kept.
+- `FetchPinned` (type) **internal**: `` struct{Version string `json:"version"`; State FetchState `json:"state"`; Sum string `json:"sum,omitempty"`} `` - FetchPinned is where the release a bumped pin names stands.
+- `FetchPlaced` (const) **internal**: `FetchState = "placed"` - FetchPlaced is a release fetched by this run, whose tree has the hash it is held to, and kept.
 - `FetchSchema` (const) **internal**: `= 1` - FetchSchema is the version of the fetch document.
 - `FetchState` (type) **internal**: `string` - FetchState is where the release a project's pin names stands against the releases cache, as fetch found it or left it.
 - `FetchWithdrawal` (type) **internal**: `` struct{Reason string `json:"reason"`; Date string `json:"date"`} `` - FetchWithdrawal is a release the withdrawn list withdraws: the maintainer's reason and the day.
@@ -553,6 +554,7 @@ Listing sum: `ce31234b984146535cc8b1d91031b9c75426617b68ef0778a5afaeaeab16e005`
 - `GateInstalledFileDiffers` (const) **internal**: `GateKind = "installed-file-differs"` - GateInstalledFileDiffers is a file the lock holds a digest for that the project's copy holds with another digest, or does not hold: a file of the release in the project's installed build, or one init placed below .gragas/presets; or a placed file that is not what the release and the project's own settings make now.
 - `GateKind` (type) **internal**: `string` - GateKind is what one finding of a rulebook's gate is about: history held against the merge base, a pin, or a trial (S14, S40, A38).
 - `GateKinds` (func) **internal**: `func() []GateKind` - GateKinds are the kinds in the order a listing groups them: the history's, then the link's.
+- `GateLockChanged` (const) **internal**: `GateKind = "lock-changed"` - GateLockChanged is a lock whose fingerprint is not the merge base's, its release and version the same: one release has one fingerprint.
 - `GateNames` (const) **internal**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
 - `GateNoAdapter` (const) **internal**: `GateKind = "binding with no adapter"` - GateNoAdapter is a binding to a tool no installed plugin serves, which the identity does not list as hand-written.
 - `GateNoBuildInstalled` (const) **internal**: `GateKind = "no-build-installed"` - GateNoBuildInstalled is a project with a lock and no installed build of the release where its tools' plugins say one lies: a project no package manager installs one in, or one not installed yet.
@@ -738,6 +740,7 @@ Listing sum: `ce31234b984146535cc8b1d91031b9c75426617b68ef0778a5afaeaeab16e005`
 - `Moved` (type) **internal**: `` struct{Path string `json:"path"`; Now string `json:"now"`; Expected string `json:"expected"`; By []string `json:"by"`} `` - Moved is a file that does not hold what the run left, so putting its copy back would undo something else.
 - `Must` (const) **internal**: `Strength = "must"` - The three strengths.
 - `Named` (type) **internal**: `struct{Slug, Name string}` - Named is a slug with the name shown for it.
+- `NamedRelease` (type) **internal**: `struct{Source, Version, ContentHash string}` - NamedRelease is a release a person names by its words, with no pin read: the repository it comes from, its version and the content hash it is held to.
 - `NewCaused` (func) **internal**: `func(kind Kind, run, what string, err error) (Caused, error)` - NewCaused is a Caused of kind in run.
 - `NewClosing` (func) **internal**: `func(w Word, what string, next ...string) (Closing, error)` - NewClosing builds the closing word of a screen.
 - `NewDecision` (type) **internal**: `struct{Slug string; Title, Text string}` - NewDecision is a decision a new rule records: its words.
@@ -802,7 +805,7 @@ Listing sum: `ce31234b984146535cc8b1d91031b9c75426617b68ef0778a5afaeaeab16e005`
 - `PathRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; HeldBy []HeldBy `json:"held_by"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`} `` - PathRule is a rule that applies to a path, and how it is held.
 - `PathsOverlap` (func) **internal**: `func(a, b string) bool` - PathsOverlap says whether two slash-separated paths are one file on some file system gragas runs on, or one stands above the other: each step they share is the SameName.
 - `PerRepository` (const) **internal**: `= "repository"` - The values of a BindingOwner's Place and Per.
-- `Pin` (type) **internal**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; ContentHash string `json:"content_hash,omitzero"`; KeyFingerprint string `json:"key,omitzero"`; Places map[string]any `json:"places,omitzero"`; Publishers []string `json:"publishers,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
+- `Pin` (type) **internal**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; Places map[string]any `json:"places,omitzero"`; Publishers []string `json:"publishers,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
 - `Pin.Kinds` (method) **internal**: `func() []string` - Kinds are the names of the pin's kind tags, in its order; nil when none.
 - `Pin.Parts` (method) **internal**: `func() []string` - Parts are the names of the pin's part tags, in its order.
 - `Place` (type) **internal**: `struct{ID string; Shape string; Line string; Example string; Exempts bool; One bool}` - Place is one thing a project says about itself, for the options of a binding.
@@ -2473,3 +2476,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b5232c76d8026d6455aa47e620235649008aeb5f790a9bb88a8a357df1d092da` model.Book gains KindSigns, the signs init reads to mark the kinds the files of a project show. Internal.
 - step `a6552455a97f520d683dedbe8d217129cb0208756ebf072979f40aa6205ca55b` model.ProjectExplained gains Undecided, the rules that turn on a kind where none is named at an explained path, in the JSON when there are any. Experimental.
 - step `b8de2c2eeda71722e3a1bbdc717ffb53ba6cc3f41e7e9298a9f8c31c0ca30772` plugin contract 4: a plugin's build writes every placed file, so the preset and merge operations and the lines a manifest named leave the model, and the lines a project adds come from the build's answer. Experimental.
+- step `444bac26d45b47dad024a2862e170dc07132fc2e541291bdc803aecd6fac8938` model.Pin loses ContentHash and KeyFingerprint: the lock is the only record of a release's fingerprint, and a key was never checked. Fetch gains the release a bumped pin names (FetchPinned), NamedRelease names one without a pin, and GateLockChanged is a lock whose fingerprint changed at its own version. Experimental.
