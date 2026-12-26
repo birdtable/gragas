@@ -2,8 +2,10 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -192,6 +194,41 @@ func TestCheckRebuildsAKeyARuleOutsideScopeCompletes(t *testing.T) {
 	if len(project) != 1 || fmt.Sprint(project) != fmt.Sprint(checked) || len(unlisted) != 0 {
 		t.Errorf("\nproject's build %q\ncheck's release side %q, leaves %v", project, checked, unlisted)
 	}
+}
+
+// Risk: the places of the whole book cannot be filled over a rule that does not
+// apply here, and check compares the release's file, which the project's build
+// would not make.
+func TestCheckLeavesAPresetARuleOutsideScopeCannotComplete(t *testing.T) {
+	t.Parallel()
+	bound := func(value, fills any) []model.Binding {
+		return []model.Binding{{Tool: "standin", Target: model.TargetType(plugin.TargetSource), Key: "k", Severity: model.SeverityError, Options: map[string]any{"rules": value}, Fills: fills}}
+	}
+	book := model.Book{Vocabulary: model.Vocabulary{Places: []model.Place{{ID: "other", Shape: "paths"}}}, Rules: []model.Rule{
+		{ID: "go.a.1", Status: model.Active, Bindings: bound(map[string]any{"x": "error"}, nil)},
+		{ID: "go.b.1", Status: model.Active, Bindings: bound(map[string]any{"y": []any{nil}}, map[string]any{"/rules/y/0": "other"})},
+	}}
+	f, err := newPlaceFill(book, map[string]any{"other": []any{"api/**"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var at model.Root
+	if f.chain, err = presetChain(context.Background(), port.Ports{Plugins: noPlugins{}}, at, book); err != nil {
+		t.Fatal(err)
+	}
+	var asked []plugin.BuildEntry
+	presets, unlisted := map[string][]byte{"standin.json": []byte("{}\n")}, map[string]string{}
+	f.complete(context.Background(), nil, release.Fetched{}, buildFails{buildKept{asked: &asked}}, []audit.Binding{{Rule: "go.a.1", Tool: "standin", Key: "k"}}, releaseSide{presets, unlisted})
+	if len(presets) != 0 || !strings.Contains(unlisted["standin.json"], "could not be completed with the project's places") {
+		t.Errorf("presets %q, leaves %v", presets, unlisted)
+	}
+}
+
+// buildFails is buildKept whose build fails.
+type buildFails struct{ buildKept }
+
+func (buildFails) Build(context.Context, plugin.BuildRequest) (plugin.BuildResponse, error) {
+	return plugin.BuildResponse{}, errors.New("no file for these entries")
 }
 
 // keptAtBoth is buildKept serving the second target too.

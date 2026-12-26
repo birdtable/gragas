@@ -19,10 +19,12 @@ import (
 // readers row: those whose manifest names a config or a file the tool is run
 // with. The zero value holds none.
 type pluginTools struct {
-	// broken is that an installed plugin failed for another cause than that
-	// nobody approved it
-	broken    bool
-	book      model.Book
+	// broken is that an installed plugin failed for another cause than that it
+	// is not installed
+	broken bool
+	book   model.Book
+	// bundles read the manifest of a plugin that did not open, for its tool
+	bundles   port.Bundles
 	manifests map[string]plugin.Tool
 	// bound are the manifests of every bound tool with an approved plugin,
 	// read by it or not.
@@ -261,9 +263,8 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 	fill, lines := p.placeFillOf(ctx, a, from)
 	opened, err := p.pluginManifests(ctx, tree, a, from, bs, fill)
 	if err != nil {
-		_, more := errors.AsType[otherFailure](err)
-		p.broken = more || !errors.Is(err, port.ErrNotInstalled)
 		failed := eachFailure(err)
+		p.broken = brokenBy(failed)
 		why := strings.Join(p.whyEach(failed), "; ")
 		for _, b := range bs {
 			ofTool := func(s audit.Source) bool { return s.Tool == b.Tool }
@@ -273,7 +274,7 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 			}
 		}
 		if len(said) == 0 {
-			lines = append(lines, p.namingUnopened(failed)...)
+			lines = append(lines, p.namingUnopened(ctx, a.Root, bs, failed)...)
 		}
 		return rows, said, lines
 	}

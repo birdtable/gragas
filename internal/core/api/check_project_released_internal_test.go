@@ -6,6 +6,7 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -116,15 +117,15 @@ func TestAPluginAfterTheFirstThatFailsForAnotherCauseIsSeen(t *testing.T) {
 	missing := port.ErrNotInstalled
 	for name, c := range map[string]struct {
 		rest   []error
-		marked bool
+		broken bool
 	}{
 		"none after":          {},
 		"later ones missing":  {rest: []error{nil, missing}},
-		"a later one refused": {rest: []error{missing, errors.New("not approved")}, marked: true},
+		"a later one refused": {rest: []error{missing, errors.New("not approved")}, broken: true},
 	} {
-		got := markOthers(missing, c.rest)
-		if _, marked := errors.AsType[otherFailure](got); marked != c.marked {
-			t.Errorf("%s: marked %v, want %v", name, marked, c.marked)
+		got := withRest(missing, c.rest)
+		if broken := brokenBy(eachFailure(got)); broken != c.broken {
+			t.Errorf("%s: broken %v, want %v", name, broken, c.broken)
 		}
 		if !errors.Is(got, missing) {
 			t.Errorf("%s: %v no longer reads as the first", name, got)
@@ -150,7 +151,33 @@ func (unordered) Open(context.Context, string, model.PluginRef) (port.Plugin, er
 func TestAPluginWhoseNewestIsNotToldKeepsEveryTool(t *testing.T) {
 	t.Parallel()
 	_, _, err := choosePlugins(t.Context(), unordered{}, "/proj", nil)
-	if _, marked := errors.AsType[otherFailure](err); !marked || !errors.Is(err, port.ErrNotInstalled) {
-		t.Errorf("got %v, want the first failure, marked", err)
+	if !brokenBy(eachFailure(err)) || !errors.Is(err, port.ErrNotInstalled) {
+		t.Errorf("got %v, want the first failure, and every tool kept", err)
+	}
+}
+
+// untoldAhead holds a plugin whose newest version cannot be told, and behind it one
+// of another contract.
+type untoldAhead struct{ unordered }
+
+func (untoldAhead) List(context.Context, string) ([]model.PluginRef, error) {
+	return []model.PluginRef{{Name: "two", Version: "01.0.0"}, {Name: "two", Version: "1.0.0"}, {Name: "zzz", Version: "1.0.0"}}, nil
+}
+
+func (untoldAhead) Open(context.Context, string, model.PluginRef) (port.Plugin, error) {
+	return nil, port.ErrContract
+}
+
+// Risk: check says it names every plugin that does not open, and stops at one
+// whose newest version cannot be told.
+func TestAPluginBehindOneWhoseNewestIsNotToldIsNamed(t *testing.T) {
+	t.Parallel()
+	_, _, err := choosePlugins(t.Context(), untoldAhead{}, "/proj", nil)
+	var said []string
+	for _, each := range eachFailure(err) {
+		said = append(said, each.Error())
+	}
+	if all := strings.Join(said, "\n"); len(said) != 2 || !strings.Contains(all, "zzz 1.0.0") || !strings.Contains(all, "two") {
+		t.Errorf("said %q, want the plugin behind and the one not told", said)
 	}
 }

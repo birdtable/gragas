@@ -42,13 +42,14 @@ func TestCheckNamesEveryPluginThatDoesNotOpen(t *testing.T) {
 				servedBy(w.World, l.Root, "aaa", "1.0.0", "golangci-lint")
 				servedBy(w.World, l.Root, "zzz", "1.0.0", "eslint")
 				ports := w.Ports()
+				ports.Bundles = readsOnly{&porttest.Bundles{}}
 				a := asked()
 				a.Plugins = coreapi.AuditPlugins{
 					Plugins: failsOpen{ports.Plugins, map[string]error{"aaa": why, "zzz": port.ErrContract}},
 					Steps:   ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
 					Root: l.Root, Command: "check", Engine: "v0.0.0-test", Tree: ports.Tree, Writer: ports.Writer,
 				}
-				got, err := checkIn(t, w, l, a)
+				got, err := coreapi.CheckProjectLoaded(t.Context(), ports, l, a)
 				if err != nil {
 					t.Fatalf("check failed: %v", err)
 				}
@@ -104,18 +105,26 @@ func checkOneUnopened(t *testing.T, why error, book string) model.ProjectCheck {
 	w, l := projectOf(t, book, map[string]string{"a.go": "package p\n"}, "go")
 	servedBy(w.World, l.Root, "aaa", "1.0.0", "golangci-lint")
 	ports := w.Ports()
+	var b porttest.Bundles
+	b.Put(string(l.Root), model.PluginRef{Name: "aaa", Version: "1.0.0"}, listManifest("aaa", "1.0.0"), listWasm())
+	ports.Bundles = readsOnly{&b}
 	a := asked()
 	a.Plugins = coreapi.AuditPlugins{
 		Plugins: failsOpen{ports.Plugins, map[string]error{"aaa": why}},
 		Steps:   ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
 		Root: l.Root, Command: "check", Engine: "v0.0.0-test", Tree: ports.Tree, Writer: ports.Writer,
 	}
-	got, err := checkIn(t, w, l, a)
+	got, err := coreapi.CheckProjectLoaded(t.Context(), ports, l, a)
 	if err != nil {
 		t.Fatalf("check failed: %v", err)
 	}
 	return got
 }
+
+// readsOnly reads each bundle and lists none, so no lock's approval is asked.
+type readsOnly struct{ port.Bundles }
+
+func (readsOnly) List(context.Context, string) ([]model.PluginRef, error) { return nil, nil }
 
 // Risk: a fresh clone turns red over an approval no rule needs, or ends done
 // over a plugin that no approval opens.
@@ -193,5 +202,50 @@ func TestCheckSaysTheAgentFilesOfAnUnapprovedHarnessWereNotHeld(t *testing.T) {
 	// as before this change: the row of the agent files names no tool and ends nothing
 	if got.Word() == model.NotReady {
 		t.Errorf("check ended %q", got.Word())
+	}
+}
+
+// Risk: check says no rule needs a plugin whose tool a rule binds, where the
+// tool is read without it.
+func TestCheckDoesNotSayAPluginOfABoundToolIsUnneeded(t *testing.T) {
+	t.Parallel()
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "conftest", "deny_x")), map[string]string{"a.go": "package p\n"}, "go")
+	servedBy(w.World, l.Root, "aaa", "1.0.0", "conftest")
+	var b porttest.Bundles
+	b.Put(string(l.Root), model.PluginRef{Name: "aaa", Version: "1.0.0"},
+		[]byte(strings.Replace(string(listManifest("aaa", "1.0.0")), `"tool": "standin"`, `"tool": "conftest"`, 1)), listWasm())
+	ports := w.Ports()
+	ports.Bundles = readsOnly{&b}
+	a := asked()
+	a.Plugins = coreapi.AuditPlugins{
+		Plugins: failsOpen{ports.Plugins, map[string]error{"aaa": port.ErrNotApproved}},
+		Steps:   ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
+		Root: l.Root, Command: "check", Engine: "v0.0.0-test", Tree: ports.Tree, Writer: ports.Writer,
+	}
+	got, err := coreapi.CheckProjectLoaded(t.Context(), ports, l, a)
+	if err != nil {
+		t.Fatalf("check failed: %v", err)
+	}
+	var said []string
+	for _, n := range got.NotChecked {
+		said = append(said, n.Msg)
+	}
+	all := strings.Join(said, "\n")
+	if !strings.Contains(all, "aaa 1.0.0") || strings.Contains(all, "no rule of this project needs it") {
+		t.Errorf("said %q, want the plugin named and not said unneeded", all)
+	}
+}
+
+// Risk: a run that was stopped, or plugins that could not be closed, are said
+// as one plugin that was not read.
+func TestCheckWordsAStoppedRunAsItIs(t *testing.T) {
+	t.Parallel()
+	got := checkOneUnopened(t, context.Canceled, goRules(rule("go.errors.1", "active", "task", "lint")))
+	var said []string
+	for _, n := range got.NotChecked {
+		said = append(said, n.Msg)
+	}
+	if all := strings.Join(said, "\n"); !strings.Contains(all, "the run was stopped before the installed plugins were read: ") {
+		t.Errorf("said %q", all)
 	}
 }

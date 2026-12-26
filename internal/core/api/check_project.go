@@ -132,7 +132,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
 		owned, found, open = ownersSinceBase(ctx, l, ask, owned, rep.names)
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
-		sc.by = pluginTools{book: rep.Book, exempt: liveRows(repo, date), show: show, pinned: l.Pin.Places}
+		sc.by = pluginTools{book: rep.Book, bundles: p.Bundles, exempt: liveRows(repo, date), show: show, pinned: l.Pin.Places}
 		var said []audit.Source
 		reading := ask.Plugins.sharingReads(ctx)
 		sc.shared = reading.shared
