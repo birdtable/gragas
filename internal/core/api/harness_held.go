@@ -31,6 +31,8 @@ type heldReader interface {
 	projectHeld(ctx context.Context, root string) (*projectHeld, error)
 	// at is where the plugins of the folder root are.
 	at(ctx context.Context, root string) (pluginsAt, error)
+	// ships is what the held copy of the release of book, one of at's, lists.
+	ships(ctx context.Context, at pluginsAt, book heldBook) (heldList, error)
 }
 
 var _ heldReader = (*PinnedBundles)(nil)
@@ -103,14 +105,37 @@ func (f harnessesFrom) missing(ctx context.Context, root model.Root, name string
 		return &apply.NotReadyError{Reason: "no plugin " + name + " is installed in this project: install it with gragas plugin add <folder>", Hint: "gragas plugin add <folder>"}
 	}
 	// a plugin whose row the lock lacks is shipped, and is not said to be missing
-	err = wholeLock(ctx, f.bundles, root)
+	err = wholeLock(ctx, f.bundles, root, heldList{})
 	if gap, ok := errors.AsType[*UnrowedLock](err); ok {
 		return &apply.NotReadyError{Reason: gap.Error(), Hint: "to mend the lock, " + project.LockAnew, Advice: true}
 	}
 	if err != nil {
-		return unasked{err}
+		return f.uncompared(ctx, err)
 	}
 	return &apply.NotReadyError{Reason: releasesSaid(held.books, func(s string) string { return s }) + " ships no harness plugin " + name + "; one that does comes by gragas upgrade", Hint: "gragas upgrade"}
+}
+
+// uncompared is err, of reading what the release the project holds ships, as not
+// ready with the line that mends it, and an ended run as that.
+func (f harnessesFrom) uncompared(ctx context.Context, err error) error {
+	if ended := ctx.Err(); ended != nil {
+		return unasked{ended}
+	}
+	if !errors.Is(err, ErrNotReady) {
+		return unasked{err}
+	}
+	next := ProjectNext(err, "gragas status", func(argv []string) (string, error) { return f.typed("gragas status", argv...), nil })
+	return &apply.NotReadyError{Reason: err.Error(), Hint: next, Advice: !strings.HasPrefix(next, "gragas ")}
+}
+
+// onCI is harnessOnCI for an opt-in to the project at root, held to the copy of
+// the release lock holds.
+func (f harnessesFrom) onCI(ctx context.Context, root model.Root, was []model.LockPlugin, lock model.LockRecord, say func(string) string) ([]model.Section, error) {
+	ships, err := shipsAt(ctx, f.bundles, root, lock)
+	if err != nil {
+		return nil, f.uncompared(ctx, err)
+	}
+	return harnessOnCI(was, lock, ships, say)
 }
 
 // approve is the line that approves the harness name at version: alone for the
@@ -174,11 +199,11 @@ func offSection(shipped []releasedPlugin, lock model.LockRecord) []model.Section
 	return []model.Section{{Title: "harness plugins, off until the project opts in", Lines: lines}}
 }
 
-// shipsRow says that the release lock holds ships the plugin of the row e, as
-// the lock's own list of the release's files has it. No bundle is opened.
-func shipsRow(lock model.LockRecord, e model.LockPlugin) bool {
+// shipsRow says that the release whose files ships lists ships the plugin of the
+// row e. No bundle is opened.
+func shipsRow(ships heldList, e model.LockPlugin) bool {
 	folder := pluginbundle.FolderOf(model.PluginRef{Name: e.Name, Version: e.Version}) + "/"
-	return slices.ContainsFunc(lock.Files, func(f model.LockFile) bool { return strings.HasPrefix(f.Path, folder) })
+	return slices.ContainsFunc(ships.files, func(f string) bool { return strings.HasPrefix(f, folder) })
 }
 
 // unshipped is err, of reading the plugin ref for an approval of all of them, as

@@ -95,19 +95,24 @@ func pinnedProject(t *testing.T, locked string) (projWorld, model.Root, coreapi.
 // alike, and reads each of its files once. With the pin bumped
 // past the lock the release the lock names is another folder: it is walked
 // once too, and judged. The pin's is read as well, for the publishers of its
-// checks, each of its files once.
+// checks, each of its files once. The plugins' rows are held to the list of the
+// same walk, where check opens plugins.
 //
 // Risk: each further walk and read is time every run pays, and a file read
 // again is one that may have changed since it was judged. Planted: Want.Sum
-// left unset in pinned.want walks the release again and reads each file.
+// left unset in pinned.want walks the release again and reads each file; the
+// list the check has not taken for the lock's.
 func TestCheckWalksAPinnedReleaseOnce(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name, lock string
 		walked     []string
+		plugins    bool
 	}{
 		{name: "a lock at the pin", lock: "1.1.0", walked: []string{"1.1.0"}},
 		{name: "a pin bumped past its lock", lock: "1.0.0", walked: []string{"1.0.0", "1.1.0"}},
+		{name: "a lock at the pin, with plugins", lock: "1.1.0", walked: []string{"1.1.0"}, plugins: true},
+		{name: "a pin bumped past its lock, with plugins", lock: "1.0.0", walked: []string{"1.0.0", "1.1.0"}, plugins: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -115,6 +120,10 @@ func TestCheckWalksAPinnedReleaseOnce(t *testing.T) {
 			p := w.Ports()
 			sums, reads := &walks{Remote: p.Remote, of: map[model.Root]int{}}, &fileReads{Tree: p.Tree, of: map[model.Root]map[string]int{}}
 			p.Remote, p.Tree = sums, reads
+			if c.plugins {
+				p.Bundles = (&packageProject{}).pinnedReaders(p)
+				a.Plugins = coreapi.AuditPlugins{Plugins: p.Plugins, Bundles: p.Bundles, Root: root}
+			}
 			if _, err := coreapi.CheckProjectAt(t.Context(), p, string(root), ".gragas/pin.json", a); err != nil {
 				t.Fatal(err)
 			}

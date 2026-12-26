@@ -49,7 +49,7 @@ func pinnedWith(t *testing.T, ships map[string]string, rows []model.LockPlugin, 
 	t.Helper()
 	w, l, a := releasePinFrom(t, bookFrom, func(*model.Book) {}, ships)
 	doc, err := w.Ports().Tree.Read(l.Rulebook, format.RulebookFile)
-	if err != nil {
+	if err != nil && ships[format.RulebookFile] != leftOut {
 		t.Fatal(err)
 	}
 	lock, err := project.WriteLockRecord(model.LockRecord{
@@ -317,6 +317,7 @@ func TestThePluginsOfEachRulebookAreItsOwnReleases(t *testing.T) {
 	}{
 		"both whole":                  {func(*model.LockRecord) {}, false, false},
 		"no row in the second":        {func(l *model.LockRecord) { l.Plugins = nil }, true, true},
+		"nor its files":               {func(l *model.LockRecord) { l.Plugins, l.Files = nil, nil }, true, true},
 		"the second at another print": {func(l *model.LockRecord) { l.Fingerprint = digest.Prefixed([]byte("another")) }, false, true},
 	} {
 		t.Run(name, func(t *testing.T) {

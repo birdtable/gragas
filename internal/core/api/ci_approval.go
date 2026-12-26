@@ -67,9 +67,10 @@ func ciSections(was, now []model.LockPlugin, say func(string) string) ([]model.S
 
 // harnessOnCI is ciSections for a plan that takes a harness into lock or out of
 // it, whose rows were was. There is none over a lock that lacks a row of its
-// release: no digest over it is one CI needs, and check refuses it.
-func harnessOnCI(was []model.LockPlugin, lock model.LockRecord, say func(string) string) ([]model.Section, error) {
-	if gapOf(&lock) != nil {
+// release, whose files ships lists, or where that is not known: no digest over it
+// is one CI needs, and check refuses it.
+func harnessOnCI(was []model.LockPlugin, lock model.LockRecord, ships heldList, say func(string) string) ([]model.Section, error) {
+	if ships.state == listUnread || gapOf(&lock, ships) != nil {
 		return nil, nil
 	}
 	return ciSections(was, lock.Plugins, say)
@@ -85,9 +86,10 @@ type ciApprovals struct {
 }
 
 // rowsOnCI are the plugins of lock that CI approves: none without a lock, and
-// none of a lock that lacks a row, since no digest over it is one CI needs.
-func rowsOnCI(lock *model.LockRecord) []model.LockPlugin {
-	if lock == nil || gapOf(lock) != nil {
+// none of a lock that lacks a row of its release, whose files ships lists, or
+// where that is not known, since no digest over it is one CI needs.
+func rowsOnCI(lock *model.LockRecord, ships heldList) []model.LockPlugin {
+	if lock == nil || ships.state == listUnread || gapOf(lock, ships) != nil {
 		return nil
 	}
 	return lock.Plugins
@@ -102,8 +104,8 @@ func rowsOnCI(lock *model.LockRecord) []model.LockPlugin {
 // no such line are a row, since what CI approves is then not known. Nothing is
 // said over a lock that lacks a row: no digest over it is one CI needs, and
 // check has ended on it (lockApproved).
-func ciApprovalChecks(repo fs.FS, l project.Loaded, t TierTable, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
-	places, rows := t.table.Wired[string(model.WiringCI)], rowsOnCI(l.Records.Lock)
+func ciApprovalChecks(repo fs.FS, l project.Loaded, ships heldList, t TierTable, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
+	places, rows := t.table.Wired[string(model.WiringCI)], rowsOnCI(l.Records.Lock, ships.of(l.Records.Lock))
 	if len(places) == 0 || len(rows) == 0 {
 		return out
 	}
