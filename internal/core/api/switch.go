@@ -133,8 +133,13 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 	}
 	rs := sa.Project.Releases
 	rs.Fetch = false
+	// the lock loadLocked read the release at, whatever files the caller names
+	lock, err := fetchLock(p, sa.Project.NamesFile, sa.Start, sa.PinFile)
+	if err != nil {
+		return switching{}, projectNotReady(err)
+	}
 	fromPin := pinned{role: "release", rulebook: l.Pin.Rulebook, version: l.Pin.Version, source: l.Pin.Source,
-		hash: rec.Lock.Fingerprint, commit: lockCommit(l, rec.Lock), field: lockFingerprint}
+		hash: lock.Fingerprint, commit: lockCommit(l, lock), field: lockFingerprint}
 	from, err := readPinned(ctx, p, rs, fromPin)
 	if err != nil {
 		return switching{}, heldOr(err, fromPin)

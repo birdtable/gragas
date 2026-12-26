@@ -38,7 +38,8 @@ func TestASwitchAsksForThePublishersOfTheTargetsChecks(t *testing.T) {
 				t.Fatal(err)
 			}
 			pin, _ := w.File(switchRepo, pinFile)
-			w.Seed(switchRepo, map[string]string{".git": "gitdir: elsewhere\n", pinFile: pinTaking(pin, "birch")})
+			lock, _ := w.File(switchRepo, lockPath)
+			w.Seed(switchRepo, map[string]string{".git": "gitdir: elsewhere\n", pinFile: pinTaking(pin, "birch"), lockPath: lock})
 			ch, r, err := coreapi.Switch(t.Context(), w.Ports(), model.ChangeAsk{Command: "gragas switch", Applies: "gragas switch --apply", Who: testWho, Run: "run-1"},
 				coreapi.SwitchAsk{Start: switchRepo, PinFile: pinFile, Rulebook: "globex", Source: switchTarget, Version: "0.9.0", ContentHash: hash, Publishers: c.given,
 					Project: coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}})
