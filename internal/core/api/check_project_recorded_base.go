@@ -88,7 +88,7 @@ func (c *recordedCheck) stillAsked(l project.Loaded, was []model.HeldCheck, rule
 // released is whether the pin names a release and the rulebook read is the one it names, byte for byte. A rulebook that
 // is a folder of the repository is not: a change of the project's own can take a binding out of it.
 func released(l project.Loaded) bool {
-	return l.Pin.Version != "" && l.Sum.Fingerprint != ""
+	return l.Pin.Version != ""
 }
 
 // shownByRun is whether a binding in force says that a recorded run shows the rule, by a judge there is or by another.
