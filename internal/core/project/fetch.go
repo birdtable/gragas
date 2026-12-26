@@ -134,11 +134,11 @@ func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, from F
 	if err := f.atLock(lock); err != nil {
 		return model.Fetch{}, err
 	}
-	held, sum, err := f.held(ctx, f.out.Version)
+	got, sum, err := f.held(ctx, f.out.Version)
 	switch {
 	case err != nil:
 		return model.Fetch{}, err
-	case held == "":
+	case got.Root == "":
 		f.out.State = model.FetchMissing
 	case sum == lock.Fingerprint:
 		f.out.State, f.out.Sum = model.FetchHeld, sum
@@ -146,15 +146,11 @@ func FetchPlan(ctx context.Context, tree port.Tree, names port.FileNames, from F
 		f.out.State, f.out.Sum = model.FetchChanged, sum
 	}
 	if f.pin.Version != f.out.Version {
-		held, sum, err := f.held(ctx, f.pin.Version)
+		state, sum, _, err := f.pinnedCopy(ctx, f.pin.Version, from.Stated)
 		if err != nil {
 			return model.Fetch{}, err
 		}
-		pinned := model.FetchPinned{Version: f.pin.Version, State: model.FetchHeld, Sum: sum}
-		if held == "" {
-			pinned.State = model.FetchMissing
-		}
-		f.out.Pinned = &pinned
+		f.out.Pinned = &model.FetchPinned{Version: f.pin.Version, State: state, Sum: sum}
 	}
 	return f.out, nil
 }
@@ -179,26 +175,17 @@ func Fetch(ctx context.Context, tree port.Tree, names port.FileNames, from Fetch
 	if err := f.atLock(lock); err != nil {
 		return model.Fetch{}, err
 	}
-	got, err := f.bring(ctx, f.out.Version, lock.Fingerprint, from.Stated)
+	got, err := f.bring(ctx, f.out.Version, lock.Fingerprint, from.Stated, false)
 	if err != nil {
 		return f.out, err
 	}
 	f.out.State, f.out.Sum, f.out.Again = got.state, got.sum, got.again
 	if f.pin.Version != f.out.Version {
-		pinned, err := f.bring(ctx, f.pin.Version, "", from.Stated)
+		pinned, err := f.bringPinned(ctx, f.pin.Version, from.Stated)
 		if err != nil {
 			return f.out, err
 		}
 		f.out.Pinned = &model.FetchPinned{Version: f.pin.Version, State: pinned.state, Sum: pinned.sum}
-		if pinned.state == model.FetchFirst && pinned.to == model.FetchHeldToTag {
-			// Its tag states the fingerprint it has: it is the release, and
-			// is brought again to be kept.
-			kept, err := f.bring(ctx, f.pin.Version, pinned.sum, from.Stated)
-			if err != nil {
-				return f.out, err
-			}
-			f.out.Pinned.State = kept.state
-		}
 	}
 	return f.out, nil
 }
@@ -216,7 +203,7 @@ func FetchAt(ctx context.Context, tree port.Tree, names port.FileNames, from Fet
 		return f.out, err
 	}
 	f.out.ContentHash = hash
-	got, err := f.bring(ctx, f.pin.Version, hash, from.Stated)
+	got, err := f.bring(ctx, f.pin.Version, hash, from.Stated, false)
 	if err != nil {
 		return f.out, err
 	}
@@ -235,9 +222,10 @@ type brought struct {
 // bring is release version of the pin's rulebook brought into the cache and
 // kept only on the sum want, as Fetch says. With no want it is fetched,
 // summed, held to its tag and removed.
-func (f fetching) bring(ctx context.Context, version, want string, stated Stated) (brought, error) {
+func (f fetching) bring(ctx context.Context, version, want string, stated Stated, keepStated bool) (brought, error) {
 	var out brought
-	held, sum, err := f.held(ctx, version)
+	got, sum, err := f.held(ctx, version)
+	held := got.Root
 	switch {
 	case err != nil:
 		return out, err
@@ -271,7 +259,7 @@ func (f fetching) bring(ctx context.Context, version, want string, stated Stated
 		return out, errors.Join(err, f.discard(ctx, version, book))
 	}
 	out.sum, out.to = sum, to
-	if want == "" {
+	if want == "" && (!keepStated || to != model.FetchHeldToTag) {
 		out.state = model.FetchFirst
 		return out, f.discard(ctx, version, book)
 	}
@@ -302,22 +290,21 @@ func (f fetching) heldToTag(version string, info model.TagInfo, sum string, stat
 	return model.FetchHeldToTag, nil
 }
 
-// held is the cache's copy of the tag of release version and its sum, or ""
-// when there is none.
-func (f fetching) held(ctx context.Context, version string) (model.Root, string, error) {
+// held is the cache's copy of the tag of release version and its sum, with no
+// Root when there is none.
+func (f fetching) held(ctx context.Context, version string) (model.Placed, string, error) {
 	got, err := f.medium.Held(ctx, f.pin.Source, version)
-	book := got.Root
 	if errors.Is(err, port.ErrNotFetched) {
-		return "", "", nil
+		return model.Placed{}, "", nil
 	} else if errors.Is(err, port.ErrUnavailable) {
 		pin := f.pin
 		pin.Version = version
-		return "", "", noGit(f.r, pin, err)
+		return model.Placed{}, "", noGit(f.r, pin, err)
 	} else if err != nil {
-		return "", "", fmt.Errorf("%s: read release %s of %s from the releases cache: %w", f.r.file, version, f.pin.Rulebook, err)
+		return model.Placed{}, "", fmt.Errorf("%s: read release %s of %s from the releases cache: %w", f.r.file, version, f.pin.Rulebook, err)
 	}
-	sum, err := f.sum(ctx, version, book)
-	return book, sum, err
+	sum, err := f.sum(ctx, version, got.Root)
+	return got, sum, err
 }
 
 func (f fetching) sum(ctx context.Context, version string, book model.Root) (string, error) {

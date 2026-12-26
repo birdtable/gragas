@@ -99,7 +99,7 @@ func planned(s kit.Session, f model.Fetch) int {
 	var items []string
 	switch f.State {
 	case model.FetchHeld:
-		if f.Pinned == nil || f.Pinned.State != model.FetchMissing {
+		if f.Pinned == nil || (f.Pinned.State != model.FetchMissing && f.Pinned.State != model.FetchChanged) {
 			return s.End(kit.Ending{Word: model.Done, What: nothing(f)})
 		}
 		items = nil
@@ -116,7 +116,10 @@ func planned(s kit.Session, f model.Fetch) int {
 			s.Change("fetch", release(f)+" into the releases cache again")}
 	case model.FetchFirst:
 	}
-	if p := f.Pinned; p != nil && p.State == model.FetchMissing {
+	if p := f.Pinned; p != nil && p.State == model.FetchChanged {
+		items = append(items, s.Change("remove", "the cached copy of release "+p.Version+", which the pin names and which is not what its tag states"))
+	}
+	if p := f.Pinned; p != nil && (p.State == model.FetchMissing || p.State == model.FetchChanged) {
 		items = append(items, s.Change("fetch", "release "+p.Version+", which the pin names, into the releases cache"))
 	}
 	return s.End(kit.Ending{Word: model.Done, What: "nothing was fetched yet, the lines above are the plan", Next: applyLine,
@@ -147,7 +150,9 @@ func pinned(f model.Fetch) string {
 	case p == nil:
 		return ""
 	case p.State == model.FetchFirst:
-		return ". The pin names release " + p.Version + ", whose tag states no fingerprint: it could not be held, and nothing of it was kept"
+		return ". The pin names release " + p.Version + ", whose tag states no fingerprint: it could not be held, and this run kept nothing of it"
+	case p.State == model.FetchHeld:
+		return ". The pin names release " + p.Version + ", which is in the cache and matches what its tag states; no command reads it before upgrade takes it"
 	}
 	return ". The pin names release " + p.Version + ", which is fetched too and matches what its tag states; no command reads it before upgrade takes it"
 }
