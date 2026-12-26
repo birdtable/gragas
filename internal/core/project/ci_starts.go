@@ -6,6 +6,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/ordered"
@@ -22,12 +23,12 @@ import (
 // CIStart is a file of the project that a step calls and that names the line's
 // file, or a call that cannot be followed to one.
 type CIStart struct {
-	// Workflow, Job and Line are the first step it is called from, or the
-	// variable that names the line's file.
+	// Workflow, Job and Line are the first step it is called from, or the text
+	// of the workflow that names the line's file.
 	Workflow, Job string
 	Line          int
 	// File names the line's file at FileLine. Both are empty for a call whose
-	// file a variable gives, and for a variable that names the line's file.
+	// file a variable gives, and for a text of the workflow.
 	File     string
 	FileLine int
 	// Script is the package script or the target of File that does, empty where
@@ -63,8 +64,9 @@ type startWalk struct {
 
 // ReadCIStarts is every file that a step of the workflows calls, at any depth,
 // and that names start, whatever starts the workflow and whether or not the
-// step's failing counts. What a step's own text names is ReadCIPlaces's to
-// say, and so is a workflow that cannot be read. It runs nothing.
+// step's failing counts, and every other text of a workflow that names it. What
+// a step's run and with name is ReadCIPlaces's to say, and so is a workflow that
+// cannot be read. It runs nothing.
 func (ws Words) ReadCIStarts(read func(string) ([]byte, error), folder string, workflows []string, start string) []CIStart {
 	if ws.Missing() != "" || start == "" {
 		return nil
@@ -81,7 +83,7 @@ func (ws Words) ReadCIStarts(read func(string) ([]byte, error), folder string, w
 			continue
 		}
 		w.from = CIStart{Workflow: file}
-		w.env(top)
+		w.texts("", top, "name", "jobs")
 		jobs := sub(top, "jobs")
 		for _, name := range jobs.Keys() {
 			job := jobs.Sub(name)
@@ -89,11 +91,10 @@ func (ws Words) ReadCIStarts(read func(string) ([]byte, error), folder string, w
 				continue
 			}
 			w.from = CIStart{Workflow: file, Job: name}
-			w.env(job)
-			w.env(sub(job, "container"))
+			w.texts("", job, "name", "steps")
 			for _, step := range ordered.Maps(job.List("steps")) {
 				w.from = CIStart{Workflow: file, Job: name}
-				w.env(step)
+				w.texts("", step, "name", "run", "with")
 				w.from = CIStart{Workflow: file, Job: name, Line: step.KeyLine("run")}
 				w.step(top, job, step)
 			}
@@ -125,15 +126,32 @@ func startKey(file, script string, sure bool) string {
 	return "unsure " + file + "\x00" + script
 }
 
-// env says so of each variable m sets that names the line's file: it starts
-// nothing by itself, and what reads it is not followed.
-func (w *startWalk) env(m *ordered.Map) {
-	set := sub(m, "env")
-	for _, name := range set.Keys() {
-		if strings.Contains(set.Str(name), w.start) {
-			w.from.Line = set.KeyLine(name)
-			w.add(CIStart{Unsure: "the variable " + name + " names the file, and gragas does not say what reads it"})
+// texts says so of each text of m, at any depth, that names the line's file: it
+// starts nothing by itself, and what reads it is not followed. in is where m
+// stands, and but are the keys of m to leave out.
+func (w *startWalk) texts(in string, m *ordered.Map, but ...string) {
+	for _, k := range m.Keys() {
+		if !slices.Contains(but, k) {
+			w.value(in+k, k, m.KeyLine(k))
+			w.value(in+k, m.Val(k), m.KeyLine(k))
 		}
+	}
+}
+
+// value is texts for the one value at a place, which the key at line holds.
+func (w *startWalk) value(at string, v any, line int) {
+	switch t := v.(type) {
+	case string:
+		if strings.Contains(t, w.start) {
+			w.from.Line = line
+			w.add(CIStart{Unsure: at + " names the file, and gragas does not say what reads it"})
+		}
+	case []any:
+		for i, e := range t {
+			w.value(at+"["+strconv.Itoa(i)+"]", e, line)
+		}
+	case *ordered.Map:
+		w.texts(at+".", t)
 	}
 }
 

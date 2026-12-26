@@ -39,7 +39,7 @@ func TestEveryScriptThatStartsTheFileIsAnUnsafePlace(t *testing.T) {
 		"its failing let go":     {otherJob + "      - run: sh x.sh || true\n", script, "x.sh"},
 		"with an old digest":     {otherJob + scriptStep, map[string]string{"x.sh": oldLine + "\n"}, "x.sh"},
 		"by a script of its own": {otherJob + scriptStep, map[string]string{"x.sh": "sh y.sh\n", "y.sh": tabledLine + "\n"}, "y.sh"},
-		"started by itself":      {otherJob + "      - run: ./x.sh\n", map[string]string{"x.sh": "#!/bin/sh\n" + tabledLine + "\n"}, "x.sh"},
+		"started by itself":      {otherJob + "      - run: ./x.sh\n", map[string]string{"x.sh": "#!tools/sh\n" + tabledLine + "\n"}, "x.sh"},
 		"an npm script":          {otherJob + "      - run: npm run held\n", map[string]string{"package.json": heldScript}, "package.json"},
 		"a pnpm script":          {otherJob + "      - run: pnpm run held\n", map[string]string{"package.json": heldScript}, "package.json"},
 		"a make target":          {otherJob + "      - run: make held\n", map[string]string{"Makefile": "held:\n\t" + tabledLine + "\n"}, "Makefile"},
@@ -137,8 +137,52 @@ func TestAnEnvThatNamesTheFileIsSaid(t *testing.T) {
 		"of a workflow":  env("") + safeCI,
 	} {
 		got := checkTabled(t, map[string]string{tabledFlow: flow}, nil)
-		if len(got.Findings) != 0 || len(got.Wiring) != 1 || !saysOnce(got, "the variable HELD names the file") {
+		if len(got.Findings) != 0 || len(got.Wiring) != 1 || !saysOnce(got, "env.HELD names the file") {
 			t.Errorf("%s: %+v, want no finding and one row that names the variable", name, got)
+		}
+	}
+}
+
+// TestAWorkflowTextThatNamesTheFileIsSaid: the file named in a workflow outside
+// a step's run and with is a row for each text, and no finding, since gragas
+// cannot say what reads it; in a name it is nothing. Risk: a step that takes the
+// file from a matrix or an input starts it, and nothing says so.
+func TestAWorkflowTextThatNamesTheFileIsSaid(t *testing.T) {
+	t.Parallel()
+	const (
+		runsOn = "    runs-on: ubuntu-latest\n"
+		taken  = "      - run: runner ${{ matrix.file }}\n"
+	)
+	job := func(more, steps string) string {
+		return safeCI + strings.Replace(otherJob, runsOn, runsOn+more, 1) + steps
+	}
+	for name, c := range map[string]struct {
+		flow string
+		said []string
+	}{
+		"a matrix": {job("    strategy:\n      matrix:\n        file: ["+tabledLine+", x, "+oldLine+"]\n", taken),
+			[]string{"strategy.matrix.file[0] names", "strategy.matrix.file[2] names"}},
+		"a matrix that includes it": {job("    strategy:\n      matrix:\n        include:\n          - name: "+tabledLine+"\n", taken),
+			[]string{"strategy.matrix.include[0].name names"}},
+		"a reusable workflow of the project": {safeCI + "  b:\n    uses: ./.github/workflows/x.yml\n    with:\n      file: " + tabledLine + "\n",
+			[]string{"with.file names"}},
+		"the default of an input": {strings.Replace(job("", "      - run: runner ${{ inputs.file }}\n"), "on: [push]\n",
+			"on:\n  push:\n  workflow_dispatch:\n    inputs:\n      file:\n        default: "+tabledLine+"\n", 1),
+			[]string{"on.workflow_dispatch.inputs.file.default names"}},
+		"the shell of a step":  {job("", "      - run: make\n        shell: "+tabledLine+" {0}\n"), []string{"shell names"}},
+		"the shell of a job":   {job("    defaults:\n      run:\n        shell: "+tabledLine+" {0}\n", "      - run: make\n"), []string{"defaults.run.shell names"}},
+		"the env of a service": {job("    services:\n      s:\n        image: x\n        env:\n          HELD: "+tabledLine+"\n", "      - run: make\n"), []string{"services.s.env.HELD names"}},
+		"a name":               {"name: " + tabledLine + "\n" + job("    name: "+tabledLine+"\n", "      - name: "+tabledLine+"\n        run: make\n"), nil},
+	} {
+		got := checkTabled(t, map[string]string{tabledFlow: c.flow}, nil)
+		if len(got.Findings) != 0 || len(got.Wiring) != 1 || len(got.NotChecked) != len(c.said) {
+			t.Errorf("%s: %+v, want no finding and %d rows", name, got, len(c.said))
+			continue
+		}
+		for i, said := range c.said {
+			if !strings.Contains(got.NotChecked[i].Msg, ": "+said+" the file, and gragas does not say what reads it") {
+				t.Errorf("%s: row %d is %q, want it to say %q", name, i, got.NotChecked[i].Msg, said)
+			}
 		}
 	}
 }
@@ -148,12 +192,12 @@ func TestAnEnvThatNamesTheFileIsSaid(t *testing.T) {
 // the step never starts.
 func TestAFolderOfTheMachineIsNoneOfTheTree(t *testing.T) {
 	t.Parallel()
-	script := map[string]string{"srv/x.sh": tabledLine + "\n"}
+	script := map[string]string{"away/x.sh": tabledLine + "\n"}
 	in := func(dir string) string { return otherJob + scriptStep + "        working-directory: " + dir + "\n" }
-	if got := checkTabled(t, besideSafe(in("/srv"), script), nil); len(got.Findings) != 0 {
-		t.Errorf("/srv: %+v, want no finding", got.Findings)
+	if got := checkTabled(t, besideSafe(in("/away"), script), nil); len(got.Findings) != 0 {
+		t.Errorf("/away: %+v, want no finding", got.Findings)
 	}
-	if got := checkTabled(t, besideSafe(in("srv"), script), nil); !failsWith(got, unsafeSaid, "a script starts it") {
-		t.Errorf("srv: %+v, want one unsafe place", got.Findings)
+	if got := checkTabled(t, besideSafe(in("away"), script), nil); !failsWith(got, unsafeSaid, "a script starts it") {
+		t.Errorf("away: %+v, want one unsafe place", got.Findings)
 	}
 }
