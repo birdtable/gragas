@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -80,6 +81,34 @@ func TestProjectInitPlacesWhatAnExtendingToolBuilds(t *testing.T) {
 		}
 		if text := placedLines(out.Plan); !strings.Contains(text, at+": placed, for standin") {
 			t.Errorf("the plan does not name %s:\n%s", at, text)
+		}
+	}
+}
+
+// TestABuiltLineIsSaidAsAnsweredAndNotThroughALink: the line of a package's
+// file is said for that file as the plugin names it, and a file reached through
+// a link is refused, since the line's path would be read from another folder.
+func TestABuiltLineIsSaidAsAnsweredAndNotThroughALink(t *testing.T) {
+	t.Parallel()
+	const target = "../.gragas/presets/standin/web/standin.conf"
+	for _, linked := range []bool{false, true} {
+		w, root, p, initialise := extendingWorld(t)
+		build := p.OnBuild
+		p.OnBuild = func(rq plugin.BuildRequest) (plugin.BuildResponse, error) {
+			got, err := build(rq)
+			got.Lines = []plugin.AddLine{{Folder: "web", File: "web/app.cfg", At: "/extends", Form: plugin.LineFormString, Target: target}}
+			return got, err
+		}
+		if linked {
+			w.Link(root, "web/app.cfg", "../elsewhere.cfg")
+		}
+		out := initialise(t)
+		said := fmt.Sprint(out.Plan.Sections)
+		switch {
+		case !linked && (out.Word != model.Done || !strings.Contains(said, target) || !strings.Contains(said, "web/app.cfg") || strings.Contains(said, "web/web/")):
+			t.Errorf("%s: %s\n%s", out.Word, out.Cause, said)
+		case linked && (out.Word == model.Done || !strings.Contains(fmt.Sprint(out.Cause), "reached through")):
+			t.Errorf("through a link: %s, %s", out.Word, out.Cause)
 		}
 	}
 }

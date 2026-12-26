@@ -187,7 +187,7 @@ func judgeBuild(m plugin.Tool, asked []plugin.BuildPackage, got plugin.BuildResp
 		}
 	}
 	// Join keeps the refusal's own words and its type.
-	return errors.Join(plugins.JudgeBuild(m, asked, got, func(path string) bool {
+	return errors.Join(plugins.JudgeBuild(m, project.PlaceFile{Tool: m.Tool}.Path(), asked, got, func(path string) bool {
 		return slices.ContainsFunc(names, func(g pathglob.Glob) bool { return g.Match(path) })
 	}))
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -33,6 +34,12 @@ func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugi
 	var named func(plugin.LocateNpm) (string, error)
 	if m.Locate != nil && m.Locate.Npm != nil {
 		named = releaseAt{tree: o.tree, root: o.root, held: &in.release}.packageName
+	}
+	// a line's path is read from its file's folder, which a link would move
+	for i, l := range answered {
+		if linked(repo, path.Join(o.folder, l.File)) {
+			return &plugin.AnswerError{Path: "/lines/" + strconv.Itoa(i) + "/file", Why: "is a link or is reached through one, so the line would be read from another folder"}
+		}
 	}
 	lines, err := builtLines(m, answered, buildName(m.Locate, named), w)
 	if err != nil {

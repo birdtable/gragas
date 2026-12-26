@@ -40,7 +40,7 @@ func TestJudgeBuild(t *testing.T) {
 		{"a path not below its folder", below("apps/web", "lint.conf"), "/files/0/path"},
 		{"a path in another package's folder", below("apps/web", "apps/api/lint.conf"), "/files/0/path"},
 	} {
-		err := plugins.JudgeBuild(tool, asked, c.answer, named)
+		err := plugins.JudgeBuild(tool, ".gragas/presets/lint", asked, c.answer, named)
 		var refused *plugin.AnswerError
 		switch {
 		case c.at == "" && err != nil:

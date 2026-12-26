@@ -17,7 +17,7 @@ func TestTheLinesABuildAnswersAreSaidAtTheirPlaces(t *testing.T) {
 	listed := plugin.AddLine{File: "a.yml", At: "/extends", Form: plugin.LineFormList, Target: "gragas-listed.yml"}
 	answered := []plugin.AddLine{
 		listed, listed,
-		{Folder: "web", File: "b.yml", At: "/include", Form: plugin.LineFormString, Target: "{build}/base.yml"},
+		{Folder: "web", File: "web/b.yml", At: "/include", Form: plugin.LineFormString, Target: "{build}/base.yml"},
 		{File: "c.config.mjs", Form: plugin.LineFormModule, Target: "{build}/index.mjs"},
 	}
 	lines, err := builtLines(plugin.Tool{Tool: "lint"}, answered, "made-up", wired{repo: fstest.MapFS{}})

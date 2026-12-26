@@ -30,7 +30,7 @@ func (answered) Build(context.Context, plugin.BuildRequest) (plugin.BuildRespons
 		Files: []plugin.BuiltFile{{Path: "built.json", Text: "{}\n", Role: plugin.RoleBuilt},
 			{Path: "shown.json", Text: "{}\n", Role: plugin.RoleShown}},
 		Requires: []plugin.Requirement{{Name: "needed", Rules: []string{"go.a.1"}}},
-		Lines:    []plugin.AddLine{{File: "tool.yml", At: "extends", Target: "built.json"}},
+		Lines:    []plugin.AddLine{{File: "tool.yml", At: "extends", Target: "./.gragas/presets/standin/built.json"}},
 		NotDone:  []plugin.NotDone{{Rule: "go.b.1", What: "the value"}},
 	}, nil
 }

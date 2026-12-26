@@ -3,7 +3,6 @@ package coreapi
 import (
 	"fmt"
 	"io/fs"
-	"path"
 	"slices"
 	"strconv"
 
@@ -24,7 +23,8 @@ func builtLines(m modelplugin.Tool, lines []modelplugin.AddLine, build string, w
 		if err != nil {
 			return nil, fmt.Errorf("a line of %s: %w", m.Tool, err)
 		}
-		file := path.Join(l.Folder, l.File)
+		// named from the project's folder, its package's folder included
+		file := l.File
 		if key := file + "\x00" + l.At + "\x00" + string(l.Form) + "\x00" + target; seen[key] {
 			continue
 		} else {
