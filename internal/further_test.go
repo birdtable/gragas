@@ -14,12 +14,14 @@ import (
 // furtherPlaces is each function of coreapi that may name what looks past the
 // fetched copy of a release, by the name. explain and query alone set further,
 // since they show what a release says and judge nothing, run nothing and change no
-// project by it.
+// project by it. check judges by a release, so it never sets further: it looks
+// on through checkReaders alone, which first asks who vouches for the release,
+// and foundThrough and copyOf name the project's release for those readers.
 func furtherPlaces() map[string][]string {
 	return map[string][]string{
 		"further":        {"ExplainProject", "QueryProject", "heldAtLock", "readers"},
-		"furtherReaders": {"readPinned", "readers"},
-		"ownRelease":     {"heldAtLock", "packageChecks"},
+		"furtherReaders": {"checkReaders", "heldAtLock", "readers"},
+		"ownRelease":     {"copyOf", "foundThrough", "packageChecks"},
 	}
 }
 
@@ -58,7 +60,8 @@ func furtherUses(files []*ast.File) map[string][]string {
 }
 
 // TestOnlyExplainAndQueryLookPastTheFetchedCopy: no other command of coreapi
-// opens the reading of a project's installed package, and each of the places
+// opens the reading of a project's installed package, but for check, through
+// checkReaders and once the release is vouched for, and each of the places
 // named is still there.
 //
 // Risk: a command that judges, runs or writes reads a package that no source

@@ -86,17 +86,25 @@ func (h heldReleases) Release(ctx context.Context, from, version string) (model.
 	return h.Held(ctx, from, version)
 }
 
-func (h heldReleases) Held(_ context.Context, _, version string) (model.Placed, error) {
+func (h heldReleases) Held(ctx context.Context, from, version string) (model.Placed, error) {
 	folder := filepath.Join(h.cache, version)
 	if _, err := os.Stat(folder); err != nil {
 		return model.Placed{}, fmt.Errorf("%w: release %s: %w", port.ErrNotFetched, version, err)
 	}
+	info, err := h.Tag(ctx, from, version)
+	if err != nil {
+		return model.Placed{}, err
+	}
+	return model.Placed{Root: model.Root(filepath.ToSlash(folder)), Info: info}, nil
+}
+
+// Tag reads the message kept beside the release, with no copy of it needed.
+func (h heldReleases) Tag(_ context.Context, _, version string) (model.TagInfo, error) {
 	message, err := fs.ReadFile(os.DirFS(h.dir), version+".tag")
 	if err != nil {
-		return model.Placed{}, fmt.Errorf("read the tag of release %s: %w", version, err)
+		return model.TagInfo{}, fmt.Errorf("read the tag of release %s: %w", version, err)
 	}
-	return model.Placed{Root: model.Root(filepath.ToSlash(folder)),
-		Info: model.TagInfo{Commit: theCommit, Message: string(message), Annotated: true}}, nil
+	return model.TagInfo{Commit: theCommit, Message: string(message), Annotated: true}, nil
 }
 
 func (heldReleases) Withdrawn(context.Context, string) (model.TipFile, error) {

@@ -213,6 +213,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 	if at.Named != nil {
 		kind, scope = "init", append(scope, first.l.PinPath)
 	}
+	var notes []string
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
 		Scope: scope,
@@ -223,6 +224,9 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 			}
 			var plan model.Plan
 			targets, plan, err = r.plan(p.Tree, mask)
+			if len(plan.Sections) > 0 {
+				notes = saidNotes(project.Placing{Lines: plan.Sections[0].Lines}, r.files.said, mask)
+			}
 			if err == nil && r.named != nil {
 				targets, plan, err = r.naming(targets, plan, mask)
 			}
@@ -232,7 +236,9 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 		Render: func(model.Delta) ([]model.Target, error) { return targets, nil },
 		Record: format.ProjectRecord(p.Tree, p.Schema, first.l.Root, folder, format.Entry{Kind: kind, Entity: "release:" + pin.Rulebook + "@" + pin.Version}),
 	}
-	return NewChange(p, first.l.Root, spec), nil, nil
+	ch := NewChange(p, first.l.Root, spec)
+	ch.notes = func() []string { return notes }
+	return ch, nil, nil
 }
 
 // plan is what is written of the placed files, and the lock after them when

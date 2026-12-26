@@ -9,8 +9,10 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -282,6 +284,30 @@ func TestAPlanThatNeedsNoPluginIsAppliedBeforeTheApproval(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestAPlanBeforeTheApprovalSaysAFileWithNoRule: the first plan already says
+// that a tool's file would hold none of the release's rules, which needs no
+// plugin to know.
+func TestAPlanBeforeTheApprovalSaysAFileWithNoRule(t *testing.T) {
+	t.Parallel()
+	// a rule bound to the tool, of a part the project doesn't declare
+	book := followedBook(t)
+	rule := book.Rules[0]
+	rule.ID, rule.Status, rule.Scope = "std.a.1", model.Active, nil
+	rule.Bindings = []model.Binding{{Tool: "standin", Target: model.TargetType(plugin.TargetSource), Key: "k"}}
+	book.Rules = append(book.Rules, rule)
+	tree := placingRelease(t)
+	tree[format.RulebookFile] = releaseJSON(bookText(t, book))
+	w, root, f := projectInitWorldOf(t, tree, "")
+	out, _ := newProjectInit(t, w, root, f, true).Preview(t.Context())
+	var said []string
+	for _, section := range out.Plan.Sections {
+		said = append(said, section.Lines...)
+	}
+	if all := strings.Join(said, "\n"); !strings.Contains(all, "the file placed for standin holds none of the release's rules for it") {
+		t.Errorf("the plan says:\n%s\nwant the line on a file with no rule", all)
 	}
 }
 

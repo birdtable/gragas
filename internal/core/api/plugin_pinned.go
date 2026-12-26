@@ -44,8 +44,9 @@ type PinnedSource struct {
 // read from the releases cache's copy of that release, once the copy is held to
 // the lock: never from the project's folder, whatever lies there. Only
 // the copy fetched from the release's source is read, so no plugin of an
-// installed package runs by the package's word. The project is the one a command
-// run in the folder finds: the nearest pin at or above it.
+// installed package runs by the package's word. A check alone reads through its
+// own readers (through), which can take a filled copy. The project is the one a
+// command run in the folder finds: the nearest pin at or above it.
 //
 // A folder that holds a rulebook, or has no pin at or above it, is read by Own,
 // and a project that pins a folder by Own at that folder. A folder that holds a
@@ -71,6 +72,13 @@ var _ port.Bundles = (*PinnedBundles)(nil)
 // NewPinnedBundles is the PinnedBundles over from.
 func NewPinnedBundles(from PinnedSource) *PinnedBundles {
 	return &PinnedBundles{from: from, books: heldBooks, held: map[string]release.Fetched{}}
+}
+
+// through is b for one check, which reads the release's copy through rd
+// (checkReaders). It shares nothing with b, so a copy the check held is no copy
+// of another command's.
+func (b *PinnedBundles) through(rd port.Readers) *PinnedBundles {
+	return &PinnedBundles{from: b.from, books: b.books, held: map[string]release.Fetched{}, readers: &rd}
 }
 
 // List is the plugins the lock of the project at root names, or Own's. A
@@ -264,7 +272,7 @@ func (b *PinnedBundles) copyOf(ctx context.Context, at pluginsAt, book heldBook)
 	}
 	p := b.from.Ports
 	p.Medium, p.Remote = b.readers.Medium, b.readers.Remote
-	l, err := loadAtLock(ctx, p, at.here, b.from.PinFile, ProjectAsk{NamesFile: b.from.NamesFile, Files: ProjectNames{Lock: b.from.Lock}})
+	l, err := loadAtLock(ctx, p, at.here, b.from.PinFile, ProjectAsk{NamesFile: b.from.NamesFile, Files: ProjectNames{Lock: b.from.Lock}, through: b.readers})
 	if err != nil {
 		return release.Fetched{}, err
 	}
@@ -277,6 +285,9 @@ func (b *PinnedBundles) copyOf(ctx context.Context, at pluginsAt, book heldBook)
 		return release.Fetched{}, fmt.Errorf("%w: %s: the lock holds the release %s of %s at another content hash than the copy's, so no plugin of it is read", ErrNotReady, l.PinPath, version, rulebook)
 	}
 	pin := books[i].pin
+	if own := ownRelease(l, l.Records.Lock); own.Rulebook == pin.rulebook && own.Fingerprint == pin.hash {
+		pin.through = foundThrough(*b.readers, l)
+	}
 	got, err := heldCopy(ctx, p, Releases{Cache: b.from.Cache, Say: b.from.Say}, pin)
 	if err != nil {
 		return release.Fetched{}, releaseNotReady(pin.rulebook, pin.version, err)

@@ -1018,3 +1018,5 @@ changes:
     reason: "model.Pin loses ContentHash and KeyFingerprint: the lock is the only record of a release's fingerprint, and a key was never checked. Fetch gains the release a bumped pin names (FetchPinned), NamedRelease names one without a pin, and GateLockChanged is a lock whose fingerprint changed at its own version. Experimental."
   - step: "03dc64b87fb2eaa15b5b1f4c17427fa44b46011e62e03a3bdeb51bb55acedc5b"
     reason: "model.LockRecord gains ReleaseFingerprint, the fingerprint a lock holds and \"\" where there is none, so a reader needs no nil test. Internal."
+  - step: "79ce5f72c6a5e61ad98a4409eca82cb92f8875ec684c6089adcca1ad12094107"
+    reason: "Medium gains Tag: what a source's tag says of a release, its commit and its message, asked of the source with nothing fetched into the releases cache, for a release whose files came from an installed package. Internal."

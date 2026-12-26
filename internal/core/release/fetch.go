@@ -257,7 +257,7 @@ func unready(err error, want Want) error {
 }
 
 // verify holds the folder root to every check Fetch names, in order. A filled
-// copy has no tag that could state its fingerprint, so it needs want's.
+// copy was found by its fingerprint and not by a tag, so it needs want's.
 func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache string, held model.Placed, want Want) (Fetched, error) {
 	root, info := held.Root, held.Info
 	if held.Filled {
@@ -297,7 +297,7 @@ func verify(ctx context.Context, remote port.Remote, tree port.Tree, cache strin
 		return Fetched{}, err
 	}
 	out := Fetched{Root: book, Hash: got, List: list, Commit: info.Commit, Tag: info, Filled: held.Filled}
-	if held.Filled {
+	if held.Filled && info == (model.TagInfo{}) {
 		// no tag was looked at, so none has moved, and the lock's word stands
 		out.Commit = want.Commit
 		return out, nil

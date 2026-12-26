@@ -46,7 +46,7 @@ func addRenderings(ctx context.Context, p port.Ports, l project.Loaded, ask Proj
 		nested: project.Nested{Projects: out.Nested}}
 	if ask.pinFile != "" {
 		a.docs = docsAsk{Here: model.Root(ask.start), Pinned: true, PinFile: ask.pinFile, NamesFile: ask.NamesFile,
-			releases: ask.Releases, contracts: ask.Releases.Contracts}
+			releases: ask.Releases, contracts: ask.Releases.Contracts, through: ask.through}
 	}
 	found, unjudged, err := renderingFindings(ctx, p, a)
 	if err != nil {

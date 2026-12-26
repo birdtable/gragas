@@ -157,3 +157,43 @@ func TestUpgradeRefusesTwoVersionsOfOnePlugin(t *testing.T) {
 		t.Errorf("the upgrade ends with %+v, %v; want a refusal that says %q", refused, err, want)
 	}
 }
+
+// TestCheckHoldsTheLineOfAToolNoRuleBinds: the whole check judges the place of
+// an approved plugin's line though no rule of the book binds its tool.
+// Risk: the plugin is dropped before CI is read, so a line left behind runs the
+// release's code unheld.
+func TestCheckHoldsTheLineOfAToolNoRuleBinds(t *testing.T) {
+	t.Parallel()
+	const flow, table = ".github/workflows/ci.yml", ""
+	top := "on: [push]\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n"
+	step := "      - run: " + filledLine(table) + "\n"
+	for name, c := range map[string]struct {
+		steps string
+		want  int
+	}{
+		"an unsafe place": {step, 1},
+		"a safe place":    {"      - run: gragas check\n" + step, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, l, a := linterPinned(t, "ts", map[string]string{"a.ts": "x\n", flow: top + c.steps}, false, releaseShape{beside: map[string]string{
+				"checkers.jsonl": table, "package.json": `{"name":"@example/rulebook","version":"0.9.0"}` + "\n",
+			}})
+			a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets)
+			line, from := tabledLine, "node_modules"
+			p := servedBy(w.World, l.Root, "left-lint", "1.0.0", "left")
+			p.Facts.ResolveFrom, p.Facts.Wiring = &from, &plugin.Wiring{RunLine: &line}
+			p.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
+			out, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := slices.DeleteFunc(ofKind(out, model.GateWiringMissing), func(f model.GateFinding) bool {
+				return !strings.Contains(f.Msg+f.Fix, "checks/start.x")
+			})
+			if len(got) != c.want || c.want == 1 && (!got[0].Fails() || got[0].Rule != "" || got[0].File != flow) {
+				t.Errorf("findings %+v, want %d; all of them %+v, rows %+v", got, c.want, out.Findings, out.NotChecked)
+			}
+		})
+	}
+}

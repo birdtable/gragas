@@ -111,6 +111,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	var code codeYes
 	var brings *pluginsYes
 	var ch *Change
+	var notes []string
 	plan := func(ctx context.Context) (model.Plan, error) {
 		who, err := recorded(l.Who)
 		if err != nil {
@@ -147,7 +148,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		f = f.overPackages(ctx, p, root)
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
 		units := initUnits(ctx, p, root, f, got.book)
-		targets, pl, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings}, f, got, inputs, units)
+		targets, pl, notes, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings}, f, got, inputs, units)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
 		}
@@ -163,6 +164,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		Scope: append(projectInitFiles(), placeScope(""), stateIgnorePath, recordsAttributesPath), Plan: plan, Render: render, Record: record,
 	})
 	ch.unanswered = func() (string, wayOn) { return firstOpen(code, l.Applies, brings) }
+	ch.notes = func() []string { return notes }
 	return ch, nil
 }
 

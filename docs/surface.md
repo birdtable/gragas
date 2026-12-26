@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:9d0acd638e35b1562969dea93d528893c287e28185304e21a2d58d82e1e64bdd`
+Listing digest: `sha256:a4bef93b2b8aa18a98ed9d0f997a3dbc890c5a1e5e6a086495a4b165c421d37e`
 
-Listing sum: `1659342aec4f78cf884873ab558b472c109f5ec81fe1d3724c68793175924598`
+Listing sum: `9027939db2f55eea61d2b7b5423373e54027d4b4882e33fbfa351ade879b869f`
 
 ## internal/port
 
-189 exported names.
+190 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -113,6 +113,7 @@ Listing sum: `1659342aec4f78cf884873ab558b472c109f5ec81fe1d3724c68793175924598`
 - `Medium.Filled` (method) **internal**: `func(ctx context.Context, hash string) (model.Root, error)` - Filled answers the absolute folder of the copy Fill placed for hash, a release's fingerprint ("t2:" and 64 lowercase hex digits), reading the releases cache alone.
 - `Medium.Held` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Held answers what Release answered, an absolute folder and what the source says, for the version of from, from the releases cache: it never reaches a URL and never writes.
 - `Medium.Release` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Release brings the version of the source at from into the releases cache and answers what it placed: its absolute folder and what the source says of it.
+- `Medium.Tag` (method) **internal**: `func(ctx context.Context, from, version string) (model.TagInfo, error)` - Tag asks the source at from what the tag of version says, the commit and the message of the one tag object, as Release would answer them: for a release whose files come from elsewhere, an installed package.
 - `Medium.Versions` (method) **internal**: `func(ctx context.Context, from string) (versions []string, notes []string, err error)` - Versions answers the versions the source at from holds, each major.minor.patch with no v, sorted by number; none is an empty list.
 - `Medium.Withdrawn` (method) **internal**: `func(ctx context.Context, from string) (model.TipFile, error)` - Withdrawn answers the file withdrawn.yaml of the source: at the tip of a git source's default branch, beside the versions of a folder.
 - `Named` (type) **internal**: `struct{Name string; Value any}` - A Named is a param of Select bound to the placeholder of its name, $name in the query, where a plain param is bound to a placeholder by its place.
@@ -2479,3 +2480,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `b8de2c2eeda71722e3a1bbdc717ffb53ba6cc3f41e7e9298a9f8c31c0ca30772` plugin contract 4: a plugin's build writes every placed file, so the preset and merge operations and the lines a manifest named leave the model, and the lines a project adds come from the build's answer. Experimental.
 - step `444bac26d45b47dad024a2862e170dc07132fc2e541291bdc803aecd6fac8938` model.Pin loses ContentHash and KeyFingerprint: the lock is the only record of a release's fingerprint, and a key was never checked. Fetch gains the release a bumped pin names (FetchPinned), NamedRelease names one without a pin, and GateLockChanged is a lock whose fingerprint changed at its own version. Experimental.
 - step `03dc64b87fb2eaa15b5b1f4c17427fa44b46011e62e03a3bdeb51bb55acedc5b` model.LockRecord gains ReleaseFingerprint, the fingerprint a lock holds and "" where there is none, so a reader needs no nil test. Internal.
+- step `79ce5f72c6a5e61ad98a4409eca82cb92f8875ec684c6089adcca1ad12094107` Medium gains Tag: what a source's tag says of a release, its commit and its message, asked of the source with nothing fetched into the releases cache, for a release whose files came from an installed package. Internal.

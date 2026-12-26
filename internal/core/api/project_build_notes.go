@@ -107,29 +107,145 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 	}
 }
 
+// noteLeftOut names each rule that applies in the project, binds m's tool and
+// is in no entry of packages, a line for each reason. check says them too.
+func (o ownSettings) noteLeftOut(m plugin.Tool, in projectBooked, packages []plugin.BuildPackage, out dropped, to *toPlace) {
+	asked := map[model.RuleID]bool{}
+	for _, p := range packages {
+		for _, e := range p.Entries {
+			for _, id := range e.Rules {
+				asked[model.RuleID(id)] = true
+			}
+		}
+	}
+	pin := path.Join(o.folder, projectPinPath)
+	var reasons []leftFor
+	rules := map[leftFor][]model.RuleID{}
+	for _, r := range boundTo(in.book, m.Tool, nil) {
+		if asked[r.ID] {
+			continue
+		}
+		why, left := whyLeft(r, m, in.units, out)
+		if !left {
+			continue
+		}
+		if len(rules[why]) == 0 {
+			reasons = append(reasons, why)
+		}
+		rules[why] = append(rules[why], r.ID)
+	}
+	for _, why := range reasons {
+		said := func(say func(string) string) string {
+			names := make([]string, len(rules[why]))
+			for i, id := range rules[why] {
+				names[i] = say(string(id))
+			}
+			line := "the file placed for " + say(m.Tool) + " leaves out " + strings.Join(names, ", ") + ", "
+			switch why.why {
+			case leftUnserved:
+				return line + "for a target the tool's plugin doesn't cover"
+			case leftReplaced:
+				return line + "since another binding of the entry stands in its place"
+			case leftInConflict:
+				return line + "for an open entry conflict"
+			case leftForPlace:
+				return line + "for a place the project hasn't named (" + say(why.places) + "): name it in the places of " +
+					project.SaidBy("/", pin, say)
+			case leftForKind:
+			}
+			return line + "for a kind the project hasn't named: name the project's kinds in the tags of " +
+				project.SaidBy("/", pin, say) + ", as kind:<name>"
+		}
+		to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
+		to.lacking = append(to.lacking, said(o.say))
+	}
+}
+
+// leftFor is a reason a rule is in no entry, with the places it waits for.
+type leftFor struct {
+	why    leftWhy
+	places string
+}
+
+type leftWhy int
+
+const (
+	leftUnserved leftWhy = iota + 1
+	leftReplaced
+	leftInConflict
+	leftForPlace
+	leftForKind
+)
+
+// whyLeft is why r, which is in no entry, is left out. left is false for a rule
+// that applies in no unit, and for one no reason is known for.
+func whyLeft(r model.Rule, m plugin.Tool, units []unit, out dropped) (why leftFor, left bool) {
+	applies, undecided := false, false
+	for _, u := range units {
+		v := u.scope.Applies(r).Verdict
+		applies, undecided = applies || v == project.InScope, undecided || v == project.Undecided
+	}
+	if !applies && !undecided {
+		return leftFor{}, false
+	}
+	var served []model.Binding
+	for _, b := range r.Bindings {
+		if b.Tool == m.Tool && b.Rung < model.MaxRung && b.Key != "" && servedAt(m.Targets, b) {
+			served = append(served, b)
+		}
+	}
+	if len(served) == 0 {
+		return leftFor{why: leftUnserved}, true
+	}
+	held := slices.DeleteFunc(slices.Clone(served), func(b model.Binding) bool { return out.chain.Withholds(b.Ref(r.ID)) })
+	if len(held) == 0 {
+		if out.chain.Blocks(served[0].Ref(r.ID)) {
+			return leftFor{why: leftInConflict}, true
+		}
+		return leftFor{why: leftReplaced}, true
+	}
+	for _, w := range out.waits {
+		if w.Rule == r.ID && slices.ContainsFunc(held, func(b model.Binding) bool { return b.Key == w.Key }) {
+			return leftFor{why: leftForPlace, places: strings.Join(w.Places, ", ")}, true
+		}
+	}
+	return leftFor{why: leftForKind}, !applies
+}
+
+// boundTo are the active and trial rules of book that bind tool below the last
+// rung at one of targets, or at any target where targets is nil.
+func boundTo(book model.Book, tool string, targets []plugin.Target) []model.Rule {
+	var out []model.Rule
+	for _, r := range book.Rules {
+		if (r.Status == model.Active || r.Status == model.Trial) && slices.ContainsFunc(r.Bindings, func(b model.Binding) bool {
+			return b.Tool == tool && b.Rung < model.MaxRung && b.Key != "" &&
+				(targets == nil || slices.Contains(targets, plugin.Target(b.Target)))
+		}) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // noteNoRule says of tool that its file holds none of the release's rules for
 // it, where no package is given an entry, and that the project's parts have
-// none where that is why.
-func (o ownSettings) noteNoRule(tool string, in projectBooked, packages []plugin.BuildPackage, to *toPlace) {
+// none where that is why. A rule bound to the tool decides whether the line is
+// said, and only those at a target the plugin serves decide the reason.
+func (o ownSettings) noteNoRule(m plugin.Tool, in projectBooked, packages []plugin.BuildPackage, to *toPlace) {
 	if slices.ContainsFunc(packages, func(p plugin.BuildPackage) bool { return len(p.Entries) > 0 }) {
 		return
 	}
-	var bound []model.Rule
-	for _, r := range in.book.Rules {
-		if (r.Status == model.Active || r.Status == model.Trial) && slices.ContainsFunc(r.Bindings, func(b model.Binding) bool {
-			return b.Tool == tool && b.Rung < model.MaxRung && b.Key != ""
-		}) {
-			bound = append(bound, r)
-		}
-	}
-	if len(bound) == 0 {
+	tool := m.Tool
+	if len(boundTo(in.book, tool, nil)) == 0 {
 		return
 	}
+	served := boundTo(in.book, tool, m.Targets)
 	var parts []string
-	have := false
+	// with no rule at a served target the parts are not why
+	have := len(served) == 0
 	for _, u := range in.units {
 		parts = append(parts, u.scope.Parts...)
-		have = have || slices.ContainsFunc(bound, func(r model.Rule) bool {
+		have = have || slices.ContainsFunc(served, func(r model.Rule) bool {
 			part, _, _ := strings.Cut(string(r.ID), ".")
 			return slices.Contains(u.scope.Parts, part)
 		})
@@ -148,5 +264,30 @@ func (o ownSettings) noteNoRule(tool string, in projectBooked, packages []plugin
 		return line + ", since the project's parts (" + strings.Join(named, ", ") + ") have none"
 	}
 	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
-	to.ruleless = append(to.ruleless, said(o.say))
+	to.lacking = append(to.lacking, said(o.say))
+}
+
+// noteNoRuleUnbuilt says of each of tools no rule of which applies in the
+// project that its file holds none, which the release's manifest is enough to
+// tell: no plugin is opened.
+func (o ownSettings) noteNoRuleUnbuilt(tools []string, in projectBooked, to *toPlace) error {
+	var shipped map[string]plugin.Tool
+	for _, tool := range tools {
+		if len(boundTo(in.book, tool, nil)) == 0 {
+			continue
+		}
+		if shipped == nil {
+			var err error
+			if shipped, err = releasedTools(o.tree, in.release); err != nil {
+				return err
+			}
+		}
+		m, found := shipped[tool]
+		if found && !slices.ContainsFunc(boundTo(in.book, tool, m.Targets), func(r model.Rule) bool {
+			return slices.ContainsFunc(in.units, func(u unit) bool { return u.scope.Applies(r).Verdict == project.InScope })
+		}) {
+			o.noteNoRule(m, in, nil, to)
+		}
+	}
+	return nil
 }

@@ -187,8 +187,8 @@ func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pin
 	var got release.Fetched
 	var err error
 	medium := p.Medium
-	if pin.own.Version != "" {
-		medium = furtherReaders(p, pin.say).For(pin.own)
+	if pin.through != nil {
+		medium = pin.through
 	}
 	if rs.Fetch {
 		got, err = release.Fetch(ctx, port.Readers{Medium: medium, Remote: p.Remote}, p.Tree, rs.Cache, want, nil)

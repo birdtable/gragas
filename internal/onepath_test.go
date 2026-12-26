@@ -75,6 +75,9 @@ type pinnedWalk struct {
 	fset   *token.FileSet
 	pkgs   map[string]exportedPkg
 	imp    types.Importer
+	// is says which functions' uses read answers: sink, unless a test sets
+	// another.
+	is func(*types.Func) bool
 }
 
 // pinnedRead is what the walk finds in a package: each use of a sink, as the
@@ -124,6 +127,7 @@ func newPinnedWalk(t *testing.T, module string, scope []string) *pinnedWalk {
 		t.Fatal(err)
 	}
 	w := &pinnedWalk{module: module, fset: token.NewFileSet(), pkgs: pkgs}
+	w.is = w.sink
 	w.imp = fromExports(w.fset, pkgs)
 	for p, names := range pinnedSinks() {
 		pkg, err := w.imp.Import(module + "/" + p)
@@ -190,7 +194,7 @@ func (w *pinnedWalk) read(rel string, files []*ast.File) (pinnedRead, error) {
 					return true
 				}
 				fn = fn.Origin()
-				if w.sink(fn) {
+				if w.is(fn) {
 					out.uses = append(out.uses, fmt.Sprintf("%s at %s (%s.%s)", in, w.fset.Position(id.Pos()), fn.Pkg().Name(), fn.Name()))
 				}
 				if from != nil && fn.Pkg() == pkg {
