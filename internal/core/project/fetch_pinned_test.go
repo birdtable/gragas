@@ -67,6 +67,29 @@ func TestFetchPlanSaysACopyItsTagDoesNotStateIsNotHeld(t *testing.T) {
 	}
 }
 
+// TestFetchRemovesAPinnedCopyItsTagDoesNotState: a fetch with --apply removes
+// the cached copy of the pin's release that is not what its tag states, and
+// ends refused when the release fetched afresh is not that either.
+//
+// Risk: a copy no tag states stays in the cache and is read as the release.
+func TestFetchRemovesAPinnedCopyItsTagDoesNotState(t *testing.T) {
+	t.Parallel()
+	w, held := bumped(t)
+	p := w.Ports()
+	if _, err := runFetch(t, p, held); err != nil {
+		t.Fatal(err)
+	}
+	other := holding(from(p, "t2:0000000000000000000000000000000000000000000000000000000000000000"), held.Lock)
+	_, err := runFetch(t, p, other)
+	if _, refused := errors.AsType[*project.TagRefused](err); !refused {
+		t.Fatalf("Fetch = %v, want the release refused over its tag", err)
+	}
+	got, err := project.FetchPlan(t.Context(), p.Tree, p.FileNames, held, repoDir, pinName)
+	if err != nil || got.State != model.FetchHeld || got.Pinned == nil || got.Pinned.State != model.FetchMissing {
+		t.Errorf("FetchPlan = %+v, %v, want the lock's release held and no copy of the pin's", got, err)
+	}
+}
+
 // countedMedium counts the releases asked of the source, and with fail answers
 // none of them, as a source out of reach does.
 type countedMedium struct {
