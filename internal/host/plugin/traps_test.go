@@ -19,11 +19,13 @@ const (
 // the module runs and no engine can know it before.
 func loaded(at int32) []byte { return code(i32c(at), memArg(opI32Load, 2, 0)) }
 
-// wrongIndirectCall is a module whose _start calls the one entry of its table,
-// which is _start itself, as a function of proc_exit's type.
-func wrongIndirectCall() mod {
-	m := wasiMod(1, code(i32c(0), i32c(0), op(opCallIndirect, 1, 0)))
-	m.tables = []limits{{least: 1, most: 1}}
+// indirectCall is a module whose _start calls the entry at index of a table of
+// entries, as a function of proc_exit's type. The first entry is _start itself
+// and every other is empty. The index is read from memory when the module runs.
+func indirectCall(entries int, index int32) mod {
+	m := wasiMod(1, code(i32c(0), loaded(1024), op(opCallIndirect, 1, 0)))
+	m.data = []segment{{offset: 1024, data: le32(index)}}
+	m.tables = []limits{{least: entries, most: entries}}
 	m.elements = [][]byte{code([]byte{0x00}, i32c(0), []byte{opEnd, 0x01, startFn})}
 	return m
 }
@@ -39,6 +41,14 @@ func TestEveryTrapIsThePluginsCrashInBothModes(t *testing.T) {
 		m.data = []segment{{offset: 1024, data: append(le32(dividend), le32(divisor)...)}}
 		return m
 	}
+	// A constant offset that puts the address past 32 bits. Cut to 32 bits, the
+	// sum is address 15, which is inside the memory.
+	const farOffset = 0xffffffff
+	far := func(body []byte) mod {
+		m := wasiMod(1, body)
+		m.data = []segment{{offset: 1024, data: le32(16)}}
+		return m
+	}
 	rows := []struct {
 		name, reason string
 		m            mod
@@ -50,7 +60,11 @@ func TestEveryTrapIsThePluginsCrashInBothModes(t *testing.T) {
 		{"a write over the end of memory", "out of bounds memory access", wasiMod(1, code(i32c(pageSize-3), i32c(1), memArg(opI32Store, 2, 0)))},
 		{"a division by zero", "integer divide by zero", divides(1, 0)},
 		{"an integer overflow", "integer overflow", divides(math.MinInt32, -1)},
-		{"a wrong indirect call", "indirect call type mismatch", wrongIndirectCall()},
+		{"a read at a large constant offset", "out of bounds memory access", far(code(loaded(1024), memArg(opI32Load, 2, farOffset), op(opDrop)))},
+		{"a write at a large constant offset", "out of bounds memory access", far(code(loaded(1024), i32c(1), memArg(opI32Store, 2, farOffset)))},
+		{"a wrong indirect call", "indirect call type mismatch", indirectCall(1, 0)},
+		{"a call past the end of the table", "invalid table access", indirectCall(1, 1)},
+		{"a call through an empty entry", "invalid table access", indirectCall(2, 1)},
 	}
 	for _, mode := range modes() {
 		for _, row := range rows {
