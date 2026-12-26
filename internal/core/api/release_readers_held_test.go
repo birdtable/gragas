@@ -175,6 +175,7 @@ func TestARefusalTheTableLoadTurnsIntoAFindingEndsTheRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	w.SeedTag(bookFrom, "v1.1.0", strings.Repeat("ab", 20), porttest.TagMessage("example", "1.1.0", sum))
 	grown := maps.Clone(files)
 	grown[late] = "x\n"
 	w.SeedStore(porttest.StoreSeed{Others: emptyTables})
