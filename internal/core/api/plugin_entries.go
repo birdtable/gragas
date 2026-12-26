@@ -162,7 +162,8 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	reached = sc.Level
 	made := sc
 	defer func() {
-		if rerr := r.sandbox.Release(made); rerr != nil && err == nil {
+		// the mirror opened the folder, and a folder held open is not removed
+		if rerr := errors.Join(r.writer.LetGo(made.Dir), r.sandbox.Release(made)); rerr != nil && err == nil {
 			out, err = plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be released: %w", tool, rerr)
 		}
 	}()

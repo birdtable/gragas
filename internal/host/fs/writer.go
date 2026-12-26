@@ -210,6 +210,10 @@ func (w Writer) Remove(root model.Root, path string) (err error) {
 	return nil
 }
 
+// LetGo is the Tree's (Tree.LetGo): the roots a Writer writes under are the
+// ones its Tree holds open.
+func (w Writer) LetGo(dir string) error { return w.Tree.LetGo(dir) }
+
 // at is the store and the name inside it for a file's path. The root itself
 // is no file.
 func (w Writer) at(root model.Root, path string) (*store, string, error) {

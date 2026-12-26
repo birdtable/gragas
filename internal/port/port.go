@@ -462,6 +462,12 @@ type Writer interface {
 	// root is refused and matches ErrOutside. The folder that held the file
 	// stays.
 	Remove(root model.Root, path string) error
+	// LetGo lets go of the folder at dir and of every folder below it that
+	// is held open as a root, for whoever wrote there and is about to remove
+	// dir: none of those roots is usable after it. dir is a folder's path on
+	// the disk, absolute or relative to the working folder; a folder never opened is nil, and a root that will not close
+	// is an error, joined with any other's.
+	LetGo(dir string) error
 }
 
 // Lock keeps two runs that write from writing at once. A run takes the run

@@ -40,7 +40,6 @@ func (folderSandbox) Works(context.Context) error   { return nil }
 // mark (every submodule row red).
 func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testing.T) {
 	t.Parallel()
-	git := configtest.Git(t)
 	const listed = ""
 	// a book read from source holds no preset, which is said beside what the
 	// read itself met
@@ -78,7 +77,7 @@ func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testin
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			folder := func(port.Ports) port.Sandbox { return folderSandbox{dir: t.TempDir()} }
-			got, rounds, _ := checkWithAReadStep(t, git, c.project, c.conf, c.submodule, c.extra, folder)
+			got, rounds, _ := checkWithAReadStep(t, c.project, c.conf, c.submodule, c.extra, folder)
 			if c.want == listed && (rounds < 2 || strings.Count(got, "golangci-lint rules were not checked") != 1 || !strings.Contains(got, unheld)) {
 				t.Fatalf("the read step did not run after %d plan calls; check said:\n%s", rounds, got)
 			}
@@ -111,7 +110,7 @@ func (s *madeFolders) Prepare(ctx context.Context, p model.Prepare) (model.Scrat
 func TestAReadStepsScratchFolderIsLetGoOfBeforeItIsReleased(t *testing.T) {
 	t.Parallel()
 	sb := &madeFolders{}
-	got, _, p := checkWithAReadStep(t, configtest.Git(t), "", ".golangci.yaml", "", nil, func(p port.Ports) port.Sandbox {
+	got, _, p := checkWithAReadStep(t, "", ".golangci.yaml", "", nil, func(p port.Ports) port.Sandbox {
 		sb.Sandbox = p.Sandbox
 		return sb
 	})
@@ -132,9 +131,10 @@ func TestAReadStepsScratchFolderIsLetGoOfBeforeItIsReleased(t *testing.T) {
 // checkWithAReadStep is what check says of a temporary project whose plugin's
 // plan reads its config, the plan calls it made and the ports it ran over,
 // with the sandbox sandboxOf answers for them.
-func checkWithAReadStep(t *testing.T, git, project, conf, submodule string, extra map[string]string, sandboxOf func(port.Ports) port.Sandbox) (string, int, port.Ports) {
+func checkWithAReadStep(t *testing.T, project, conf, submodule string, extra map[string]string, sandboxOf func(port.Ports) port.Sandbox) (string, int, port.Ports) {
 	t.Helper()
 	const tool = "golangci-lint"
+	git := configtest.Git(t)
 	_, made, _, _ := tablesProject(t)
 	writeIn(t, made, "rules.jsonl", `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"base.general.1","statement":"Say why.","status":"active","strength":"must"}`+"\n")
 	writeIn(t, made, "bindings.jsonl", `{"entry":"errcheck","n":1,"rule_id":"base.general.1","run_point":"commit","rung":0,"severity":"error","target":"config","tool_id":"`+tool+`"}`+"\n")
