@@ -29,11 +29,18 @@ import (
 // names it: what is below one tool's folder.
 func placeScope(folder string) string { return path.Join(folder, ".gragas/presets/*/**") }
 
-// placesOf is the files the release got places in a project: those the
-// manifest of each of its tool plugins names in place, as the release ships
-// them at presets/<tool>/<name>. A tool that extends an installed build has
-// none, unless it can read them from either and the project in in has not the
-// release's package. The manifest is read from the release, held to its list, and judged as
+// placedProject is the project files are placed in: folder, the one that holds
+// .gragas/, from root.
+type placedProject struct {
+	root   model.Root
+	folder string
+}
+
+// placesOf is what the release got places in a project: of each of its tool
+// plugins whose manifest builds, what that build answers, and of the others
+// those the manifest names in place, as the release ships them at
+// presets/<tool>/<name>. A tool that extends an installed build and builds
+// nothing has none. The manifest is read from the release, held to its list, and judged as
 // a plugin opened here is; no module is opened, so nothing of the release runs.
 // The name of the project's own file a build takes in is the manifest's too.
 //
@@ -41,7 +48,7 @@ func placeScope(folder string) string { return path.Join(folder, ".gragas/preset
 // the pin's, hold one of them.
 func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProject) (toPlace, error) {
 	got := from.held
-	out := toPlace{unused: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, packaged: map[string]string{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book.Identity.Tested}
+	out := toPlace{unused: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book.Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -51,14 +58,14 @@ func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProje
 		if err != nil {
 			return toPlace{}, err
 		}
-		if m == nil || m.Extends && !mayPackage(*m) {
+		if m == nil || m.Extends && m.Build == nil {
 			continue
 		}
 		if toolUnused(from.book.ToolParts, m.Tool, parts) {
 			out.unused[m.Tool] = true
 			continue
 		}
-		if err := placeTool(tree, from, in, *m, &out); err != nil {
+		if err := placeTool(tree, from, *m, &out); err != nil {
 			return toPlace{}, err
 		}
 	}
@@ -67,7 +74,7 @@ func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProje
 
 // placeTool adds to out what the manifest m says of its tool, and the files
 // the release places for it.
-func placeTool(tree port.Tree, from pinnedRelease, in placedProject, m plugin.Tool, out *toPlace) error {
+func placeTool(tree port.Tree, from pinnedRelease, m plugin.Tool, out *toPlace) error {
 	out.targets[m.Tool] = m.Targets
 	out.settings[m.Tool] = m.Setting
 	var err error
@@ -83,8 +90,8 @@ func placeTool(tree port.Tree, from pinnedRelease, in placedProject, m plugin.To
 	if m.Build != nil && m.Build.Own != nil {
 		out.owns[m.Tool] = *m.Build.Own
 	}
-	if m.Extends && takePackaged(tree, in, from, m, out) {
-		return nil
+	if m.Build != nil {
+		out.builds = append(out.builds, m.Tool)
 	}
 	for _, name := range m.Place {
 		data, err := listedFile(tree, from.held, path.Join(presetsDir, m.Tool, name), "the file its plugin places for "+m.Tool+" cannot be placed")

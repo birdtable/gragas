@@ -47,9 +47,6 @@ type ProjectWiringAsk struct {
 	// Table is the digest of the release's checkers.jsonl as the lock writes it,
 	// which fills {table} in a run line, "" when the release lists none.
 	Table string
-	// Packaged is, by tool, the folder of the release's package the project
-	// reads the tool's files from.
-	Packaged map[string]string
 	// Hooks is the hook each tool's own command goes to, as hookTiers reads it from the release's book.
 	Hooks map[string]string
 	// Released are the manifests of the tool plugins the release ships, by
@@ -165,10 +162,8 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 			}
 		}
 		// a release whose places cannot be read is what the plan ends on
-		if places, err := placesOf(p.Tree, got, f.Parts, placedProject{root: root}); err != nil {
+		if _, err := placesOf(p.Tree, got, f.Parts, placedProject{root: root}); err != nil {
 			ask.Unread = err
-		} else {
-			ask.Packaged = places.packaged
 		}
 		ask.Tools = slices.DeleteFunc(slices.Clone(ask.Tools), func(tool string) bool {
 			unused := toolUnused(got.book.ToolParts, tool, f.Parts)

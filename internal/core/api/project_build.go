@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"path"
 	"slices"
 
@@ -54,25 +53,13 @@ func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAs
 // can't take one in. With a plugin of the release not approved none is opened,
 // and every file is left out as one the plan can't show.
 func (o ownSettings) built(ctx context.Context, from toPlace, in projectBooked) (_ toPlace, err error) {
-	// A tool read from its package is not built: what the project keeps for it
-	// is read by nothing, and is said here.
-	for _, tool := range slices.Sorted(maps.Keys(from.packaged)) {
-		if err := o.noteUnread(tool, nil, in.held, &from); err != nil {
-			return toPlace{}, err
-		}
-	}
-	var tools []string
-	for _, f := range from.files {
-		if !slices.Contains(tools, f.Tool) {
-			tools = append(tools, f.Tool)
-		}
-	}
+	tools := from.tools()
 	if len(tools) == 0 {
 		return from, nil
 	}
 	if o.release != nil && len(o.release.open) > 0 {
 		for _, tool := range tools {
-			from = o.release.leaveTool(from, o.folder, tool)
+			from = o.release.leaveTool(from, o.folder, tool, in.held)
 			noteNoBuild(tool, &from)
 		}
 		return from, o.noteNoRuleUnbuilt(tools, in, &from)

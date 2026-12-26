@@ -37,12 +37,9 @@ type toPlace struct {
 	targets map[string][]plugin.Target
 	// settings are, by tool, how its plugin says a placed file is pointed at.
 	settings map[string]*plugin.Setting
-	// packaged is, by tool, the folder of the release's package the project
-	// reads the tool's files from, so that none of them is placed.
-	packaged map[string]string
-	// absent says, a line each, what of a package the lock's way reads could
-	// not be held: a file not installed, or a package with no name.
-	absent []string
+	// builds are the tools whose plugin builds their files, one that names none
+	// to place too.
+	builds []string
 	// configs are, by tool, the names of the config the tool takes by itself in
 	// a folder, as its plugin lists them.
 	configs map[string][]string
@@ -62,6 +59,18 @@ type toPlace struct {
 	// lacking are the lines, of those, on rules a tool's file lacks: check says
 	// them too.
 	lacking []string
+}
+
+// tools are the tools the release places files for: those it builds, and those
+// of each file in hand.
+func (t toPlace) tools() []string {
+	out := slices.Clone(t.builds)
+	for _, f := range t.files {
+		if !slices.Contains(out, f.Tool) {
+			out = append(out, f.Tool)
+		}
+	}
+	return out
 }
 
 // ownSettings is where the settings a project keeps for its tools are read

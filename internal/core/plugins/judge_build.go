@@ -11,7 +11,8 @@ import (
 )
 
 // JudgeBuild holds a plugin's build answer to its manifest: each file's path,
-// below the tool's folder, is one named says build.names matches, and each package
+// below the tool's folder, or below its own folder for a package's file, is one
+// named says build.names matches, and each package
 // it requires is one build.requires lists, in a package's form, since the name
 // ends up in an install line. The paths' own form and that none is answered
 // twice are the codec's. The refusal is an *plugin.AnswerError, answered before
@@ -24,7 +25,12 @@ func JudgeBuild(m plugin.Tool, r plugin.BuildResponse, named func(path string) b
 		if m.Build.Own != nil && model.SameName(f.Path, *m.Build.Own) {
 			return &plugin.AnswerError{Path: fmt.Sprintf("/files/%d/path", i), Why: "is the name of build.own, the project's own file, which is never written"}
 		}
-		if !named(f.Path) {
+		// a package's file lies below its folder, and is named there
+		below := f.Path
+		if rest, ok := strings.CutPrefix(f.Path, f.Folder+"/"); ok && f.Folder != "" {
+			below = rest
+		}
+		if !named(below) {
 			return &plugin.AnswerError{Path: fmt.Sprintf("/files/%d/path", i), Why: "matches no pattern of the manifest's build.names"}
 		}
 	}

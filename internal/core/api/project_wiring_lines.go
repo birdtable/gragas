@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -18,7 +19,7 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 	if w == nil {
 		w = &modelplugin.Wiring{}
 	}
-	setting, err := settingLines(tool, m.Setting, m.Config, ask.Line, files, ask.Packaged)
+	setting, err := settingLines(tool, m.Setting, m.Config, ask.Line, files)
 	if err != nil {
 		return nil, err
 	}
@@ -118,10 +119,10 @@ func oneTool(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired,
 	return nil
 }
 
-// settingLines is the line that points tool at its file, placed or in the
-// release's package, none when its plugin names no setting.
-func settingLines(tool string, s *modelplugin.Setting, config *modelplugin.ToolConfig, line LineMaker, files wired, packaged map[string]string) ([]model.WiringLine, error) {
-	at := func(file string) string { return wiredFile(packaged, tool, file) }
+// settingLines is the line that points tool at its placed file, none when its
+// plugin names no setting.
+func settingLines(tool string, s *modelplugin.Setting, config *modelplugin.ToolConfig, line LineMaker, files wired) ([]model.WiringLine, error) {
+	at := func(file string) string { return project.PlaceFile{Tool: tool, Name: file}.Path() }
 	switch {
 	case s == nil:
 		return nil, nil
