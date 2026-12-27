@@ -52,6 +52,7 @@ func TestAnExceptionIsJudgedByWhatItReaches(t *testing.T) {
 		{"a choice by *", "", whole, []plugin.Except{files("gen/*(b).go")}, "", "is none the engine reads", ""},
 		{"a name with a parenthesis", "", paren, []plugin.Except{files("a(1).go")}, "k for a(1).go is weaker", "", ""},
 		{"files and outside of one glob", "", audit.TrackedFiles{Known: true, Paths: []string{"a.go"}}, []plugin.Except{files("a.go"), {Outside: []string{"a.go"}, On: &off}}, "k for a.go is weaker", "", "k outside a.go is weaker"},
+		{"two of different globs", "", whole, []plugin.Except{files("nowhere/**"), files("gen/**")}, "k for gen/** is weaker", "", "matches no tracked file today"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
