@@ -1,4 +1,0 @@
-kind: Fixed
-body: >-
-    A module with an element segment that isn't active is refused when it is opened.
-time: 2026-12-26T19:00:00Z

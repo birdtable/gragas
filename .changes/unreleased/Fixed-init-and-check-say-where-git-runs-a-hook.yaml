@@ -1,3 +1,0 @@
-kind: Fixed
-body: "Where a project had no hook folder, `init` named `.git/hooks`, which `check` does not read, and nothing said that git runs a hook in `.githooks` or `hooks` only once `core.hooksPath` names it. `init` now says how to have the hooks where `check` reads them, and the finding for a missing hook file says the same facts."
-time: 2026-12-27T13:47:00.000000000Z
