@@ -44,7 +44,18 @@ const shipsTool = "golangci-lint"
 // fixture 1.0.0, approved here, after change has edited its bundles.
 func harnessShipped(t *testing.T, change func(b *porttest.Bundles, root string)) (coreapi.ReleasePlan, error) {
 	t.Helper()
+	return harnessPlanned(t, nil, change)
+}
+
+// harnessPlanned is harnessShipped after the release whose folder holds
+// previous, nil for a first release.
+func harnessPlanned(t *testing.T, previous map[string]string, change func(b *porttest.Bundles, root string)) (coreapi.ReleasePlan, error) {
+	t.Helper()
 	w, ask := ownerWorld(t, "package wrap\n")
+	if previous != nil {
+		w.Seed("/releases/last", previous)
+		ask.Previous = "/releases/last"
+	}
 	b, root := &porttest.Bundles{}, string(ask.Root)
 	b.Put(root, model.PluginRef{Name: "fixture", Version: "1.0.0"}, harnessManifest("fixture", "1.0.0"), listWasm())
 	if change != nil {
