@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -29,6 +30,7 @@ func TestCheckNamesThePackagesThatNameLessThanThePin(t *testing.T) {
 		"fewer kinds":                   {map[string]string{"web": "parts: [go, ts]\nkinds: [cli]\n"}, "web/ (kind service)"},
 		"two packages, in path order":   {map[string]string{"web": "parts: [go]\nkinds: [cli]\n", "legacy": "parts: [ts]\nkinds: [cli, service]\n"}, "legacy/ (part go), web/ (part ts; kind service)"},
 		"one package of two narrows":    {map[string]string{"a": "parts: [go]\n", "b": "parts: [go, ts]\n"}, "a/ (part ts)"},
+		"a listed name in the folder":   {map[string]string{"zorbquux": "parts: [go]\n"}, format.MaskedName + "/ (part ts)"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -37,6 +39,7 @@ func TestCheckNamesThePackagesThatNameLessThanThePin(t *testing.T) {
 				files[dir+"/.gragas/manifest.json"] = manifest(body)
 			}
 			w, l := kindsProject(t, goRules(rule("go.errors.1", "active", "task", "lint")), files)
+			w.SeedOutside("/names", "zorbquux\n")
 			l.Pin.Tags = model.DeclaredTags([]string{"go", "ts"}, []string{"cli", "service"})
 			got, err := checkIn(t, w, l, packages())
 			if err != nil {
@@ -50,7 +53,7 @@ func TestCheckNamesThePackagesThatNameLessThanThePin(t *testing.T) {
 			}
 			var want []string
 			if c.want != "" {
-				want = []string{narrowedStart + ", so the rules of the rest are not held there: " + c.want}
+				want = []string{narrowedStart + ", so of the rest only the repository-wide rules are held there: " + c.want}
 			}
 			if !slices.Equal(rows, want) {
 				t.Errorf("rows %q, want %q", rows, want)

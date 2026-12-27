@@ -267,5 +267,5 @@ func narrowedRows(pin project.Scope, units []unit, mask func(string) string) []m
 	if len(named) == 0 {
 		return nil
 	}
-	return []model.NotChecked{{Msg: "packages whose manifest names less than the pin, so the rules of the rest are not held there: " + strings.Join(named, ", ")}}
+	return []model.NotChecked{{Msg: "packages whose manifest names less than the pin, so of the rest only the repository-wide rules are held there: " + strings.Join(named, ", ")}}
 }
