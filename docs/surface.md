@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:4f3d8f6b5f805d31065cec6ab21bb90e2d80a130ebc32b90639fb09ac6c3d2f7`
+Listing digest: `sha256:490504af04f183748b322c4996565a311c537b2331fdc9259cc8dcef8b042d44`
 
-Listing sum: `4412ae68735692ce217c5e5d6490136d2be6fe6e241407493901454bd78c64a6`
+Listing sum: `1f94a86987df7e1f0836a2dac3cd80675e9b3aebaa709e0f4ff92c6afe67a761`
 
 ## internal/port
 
@@ -846,7 +846,7 @@ Listing sum: `4412ae68735692ce217c5e5d6490136d2be6fe6e241407493901454bd78c64a6`
 - `PortableSource` (func) **internal**: `func(source string) bool` - PortableSource is whether source is an address of a release that means the same on every machine and holds nothing secret: an https:// or ssh:// URL with a host, no password, no user but an ssh one, and no query, fragment, percent sign, :: or control character.
 - `Prepare` (type) **internal**: `struct{Level Level; Fixtures []File; Config []File; Seconds int; MemoryMiB int; Resolve Link; Above []Link}` - Prepare is what a sandbox is asked to set up.
 - `Preset` (type) **internal**: `` struct{Path string `json:"path"`; Format PresetFormat `json:"format"`; Comment CommentSyntax `json:"comment"`; Placement Placement `json:"placement"`; Lines []FixedLine `json:"lines,omitempty"`; Settings *PresetSettings `json:"settings,omitempty"`; Wiring *Wiring `json:"wiring,omitempty"`} `` - Preset is how one tool's preset file is written.
-- `PresetEntry` (type) **internal**: `` struct{Binding Binding `json:"binding"`; Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; Excluded *ExcludedBy `json:"excluded,omitempty"`} `` - PresetEntry is one entry of the resolved preset, built by the caller from the chain: a binding with where it came from.
+- `PresetEntry` (type) **internal**: `` struct{Binding Binding `json:"binding"`; Layer string `json:"layer,omitempty"`; Decision string `json:"decision,omitempty"`; Excluded *ExcludedBy `json:"excluded,omitempty"`; Trial bool `json:"trial,omitempty"`} `` - PresetEntry is one entry of the resolved preset, built by the caller from the chain: a binding with where it came from.
 - `PresetFormat` (type) **internal**: `string` - PresetFormat is the form a preset file is written in.
 - `PresetFormat.Holds` (method) **internal**: `func(c CommentSyntax) bool` - Holds is whether a file in format f can hold a comment in syntax c.
 - `PresetFormats` (func) **internal**: `func() []PresetFormat` - PresetFormats is the closed set.
@@ -2485,3 +2485,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `79ce5f72c6a5e61ad98a4409eca82cb92f8875ec684c6089adcca1ad12094107` Medium gains Tag: what a source's tag says of a release, its commit and its message, asked of the source with nothing fetched into the releases cache, for a release whose files came from an installed package. Internal.
 - step `c4ca8b5ff933acd0a9b62d06d99a755bc11d588ea8d96df955f268a8f4a1f284` model.GateNoBuildInstalled is said for the tools that read a release from an installed build alone, those whose plugin names where one lies and builds nothing. Internal.
 - step `ef208f6ac72d871315f379a148c22a2c2aa1d12af30c6553e8d9c1c45b4eeb83` model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal.
+- step `db81fa011488eb50e6ba447d5f3d6cfa32b43c7d865c96c616f7e71f26db42bb` model.PresetEntry gains Trial (json trial, omitempty), set where every rule that holds the entry is on trial, so the entry is held to the severity it is built at. Internal.

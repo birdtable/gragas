@@ -25,7 +25,8 @@ func weigh(book model.Book, show func(string) string) audit.Weigh {
 				if bd.Rung >= model.MaxRung || bd.Tool != b.Tool || bd.Key != b.Key {
 					continue
 				}
-				got := link.Observe(bd.Tool, bd.Target, []plugin.Entry{e}, []model.PresetEntry{{Binding: link.Joined(bd, behind(book, bd))}}).Entries[0]
+				held, trial := behind(book, bd)
+				got := link.Observe(bd.Tool, bd.Target, []plugin.Entry{e}, []model.PresetEntry{{Binding: link.Joined(bd, held), Trial: trial}}).Entries[0]
 				switch {
 				case got.Word == model.ObservedWeaker && !e.On:
 					return b.Key + " is off", nil
