@@ -159,7 +159,7 @@ func (in Input) reachesOnce(base string, x plugin.Except) (bool, string) {
 	return reached, why
 }
 
-// holdsThere judges what holds under x:the entry, with what x says in place
+// holdsThere judges what holds under x: the entry, with what x says in place
 // of the entry's own.
 func holdsThere(in Input, b Binding, e plugin.Entry, x plugin.Except) (weaker, unjudged string) {
 	there := e
