@@ -487,7 +487,7 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a manifest not looked for":        {plant(leg, `[ -f "$source/plugin.json" ] || fail`, `true`), "lacks [ -f"},
 		"no release tagged":                {plant(leg, `gragas release tag "$work/releases/1.0.0" --apply`, `true`), "lacks gragas release tag"},
 		"another end than 4 taken":         {plant(leg, `[ "$c" -eq 4 ] || fail`, `true`), "lacks [ \"$c\""},
-		"the release's bytes unheld":       {plant(leg, `| cmp - "$bundle/$f" ||`, `> /dev/null ||`), "lacks cat-file blob"},
+		"the release's bytes unheld":       {plant(leg, `| cmp - "$bundle/$f" ||`, `| cat ||`), "lacks cat-file blob"},
 		"another digest taken":             {plant(leg, `[ "$closing" = "--digest $rows_digest --apply" ] ||`, `true ||`), "lacks [ \"$closing\""},
 		"approval ahead of the compare":    {plant(plant(leg, "\n"+approval, "\n"), loop, approval+loop), order},
 		"a check that need not be green":   {plant(leg, `[ "$code" -eq 0 ] || bad`, `true`), "lacks [ \"$code\""},
