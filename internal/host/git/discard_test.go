@@ -54,4 +54,14 @@ func TestDiscardSaysWhichFolderGoesBeforeItIsRemoved(t *testing.T) {
 	if len(told) != 2 || told[0] != string(root) || told[1] != string(root) || !there[0] || !there[1] {
 		t.Errorf("LetGo was told of %q, there %v; want %s twice, there each time", told, there, root)
 	}
+	// a fetch says nothing of a folder it first places, and says the one it replaces
+	told = nil
+	for range 2 {
+		if _, err := g.Fetch(t.Context(), dir, "v1.2.3"); err != nil {
+			t.Fatalf("Fetch: %v", err)
+		}
+	}
+	if len(told) != 1 || told[0] != string(root) {
+		t.Errorf("two fetches told LetGo of %q; want %s once", told, root)
+	}
 }
