@@ -31,16 +31,21 @@ func TestAFindingOfNoKeyPrintsNoEmptyPlaceForIt(t *testing.T) {
 }
 
 // TestTheFixOfAMissingConfigSaysWhatToAdd: the finding of a config that is not
-// there is mended by adding the file. Risk: a fix that says to take paths out
-// of a file that is not there. Planted: the fix of several rules off.
+// there is mended by adding what its kind of source reads, and it is known so
+// with a folder's name put on its file. Risk: a fix that says to set a key
+// where a task or a rule file is wanted. Planted: one sentence for all.
 func TestTheFixOfAMissingConfigSaysWhatToAdd(t *testing.T) {
 	t.Parallel()
-	got := toolFix(audit.KindEntries, audit.Finding{Rule: "go.a.1", Tool: "t", File: "t.yml", Missing: "there is no t.yml: check looks for t.yml at the root of the repository, so 1 rule is not set: go.a.1 (a)"})
-	want := "add t.yml with the setting of each key the finding names, or add under exemptions: in " + project.ExemptionsFile +
-		" (create it with that one key if the project has none) the row " + exemptionRow("go.a.1", "") + ", and one like it for each other rule the project does not take"
-	// check puts a folder's name on the file after the words were made
-	if got != want || toolFix(audit.KindEntries, audit.Finding{Rule: "go.a.1", File: "svc/t.yml", Missing: "there is no t.yml: check looks for t.yml"}) == "" ||
-		!(audit.Finding{File: "svc/t.yml", Missing: "there is no t.yml: check looks for t.yml"}).Absent() {
-		t.Errorf("the fix = %q", got)
+	waive := ", or add under exemptions: in " + project.ExemptionsFile + " (create it with that one key if the project has none) the row " +
+		exemptionRow("go.a.1", "") + ", and one like it for each other rule the project does not take"
+	f := audit.Finding{Rule: "go.a.1", Tool: "t", File: "svc/t.yml", Missing: "there is no t.yml: check looks for t.yml"}
+	for kind, add := range map[string]string{
+		audit.KindEntries:   "add svc/t.yml with the setting of each key the finding names",
+		audit.KindTaskNames: "add svc/t.yml with each task the finding names",
+		kindRuleFiles:       "add svc/t.yml whose ruleDirs names a folder, and in that folder the rulebook's rule file of each id the finding names",
+	} {
+		if got := toolFix(kind, f); got != add+waive {
+			t.Errorf("%s: the fix = %q", kind, got)
+		}
 	}
 }

@@ -40,14 +40,31 @@ func TestAConfigThatIsNotThereIsOneFinding(t *testing.T) {
 		bindings   []audit.Binding
 		rule, want string
 	}{
-		{"", false, []audit.Binding{a, b}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml at the root of the repository, so 2 rules are not set: go.a.1 (a), go.b.1 (b)"},
-		{"svc", true, []audit.Binding{a, b}, "go.b.1", "there is no t.yml: check looks for t.yml or t.yaml in svc, so 2 rules are not set: go.a.1 (a), go.b.1 (b)"},
-		{"a/hidden", false, []audit.Binding{a}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml in a/***, so 1 rule is not set: go.a.1 (a)"},
-		{"", false, []audit.Binding{a}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml at the root of the repository, so 1 rule is not set: go.a.1 (a)"},
+		{"", false, []audit.Binding{a, b}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml at the root of the repository, so 2 rules are not held: go.a.1 (a), go.b.1 (b)"},
+		{"svc", true, []audit.Binding{a, b}, "go.b.1", "there is no t.yml: check looks for t.yml or t.yaml in svc, so 2 rules are not held: go.a.1 (a), go.b.1 (b)"},
+		{"a/hidden", false, []audit.Binding{a}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml in a/***, so 1 rule is not held: go.a.1 (a)"},
+		{"", false, []audit.Binding{a}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml at the root of the repository, so 1 rule is not held: go.a.1 (a)"},
 	} {
 		got := check(c.dir, c.soft, c.bindings...)
 		if len(got) != 1 || got[0].Rule != c.rule || got[0].Missing != c.want || !got[0].Absent() {
 			t.Errorf("in %q, soft %v: findings = %v, want one of %s: %q", c.dir, c.soft, got, c.rule, c.want)
 		}
+	}
+}
+
+// TestOnlyWhatSaysTheFileIsNotThereIsFolded: a tool's defaults can give a
+// finding on the file that says something else, such as that a key is off.
+// Risk: it reads "not held" and its reason is lost. Planted: every finding on
+// the file folded.
+func TestOnlyWhatSaysTheFileIsNotThereIsFolded(t *testing.T) {
+	t.Parallel()
+	of := func(rule, missing string) audit.Finding {
+		return audit.Finding{Rule: rule, Tool: "t", Key: "k", File: "t.yml", Missing: missing}
+	}
+	off := of("go.a.2", "k is off")
+	got := audit.FoldAbsent([]audit.Finding{of("go.a.1", "there is no t.yml, so k is not set"), off},
+		0, "t.yml", []string{"t.yml"}, "at the root of the repository", func(audit.Finding) bool { return false })
+	if len(got) != 2 || got[0].Key != "" || got[1] != off {
+		t.Errorf("findings = %+v", got)
 	}
 }

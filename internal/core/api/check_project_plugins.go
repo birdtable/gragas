@@ -193,7 +193,24 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		}
 		addUnread(&res, src.Tool, got.Unread)
 	}
+	p.foldAbsent(&res, l, src, g, unit)
 	return res
+}
+
+// foldAbsent makes one finding of those of a config the tool looks for and
+// that is in no folder from unit up.
+func (p pluginTools) foldAbsent(res *audit.Result, l project.Loaded, src audit.Source, g configGroup, unit string) {
+	c := p.manifests[src.Tool].Config
+	if c == nil || len(c.Files) == 0 {
+		return
+	}
+	where := "at the root of the repository"
+	if unit != "" && unit != "." {
+		where = "in " + p.show(unit) + " or a folder above it"
+	}
+	res.Findings = audit.FoldAbsent(res.Findings, 0, c.Files[0], c.Files, where, func(f audit.Finding) bool {
+		return slices.ContainsFunc(g.bindings, func(b audit.Binding) bool { return b.Rule == f.Rule && b.Key == f.Key && b.Soft })
+	})
 }
 
 // addUnread says each file or folder of tool's config that was not read, once:
