@@ -61,7 +61,14 @@ func TestTheStatusCaseGoldens(t *testing.T) {
 		}},
 		{"unpinned", func(t *testing.T, _ map[string]string) string {
 			t.Helper()
-			dir := t.TempDir()
+			// The screen names this folder and breaks its lines by the real
+			// path, before the mask. The temp folder's name ends in a number
+			// whose length changes, so a name longer than the screen's 80
+			// columns keeps the words after it on the next line.
+			dir := filepath.Join(t.TempDir(), strings.Repeat("p", 80))
+			if err := os.Mkdir(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
 			filestest.WriteFile(t, filepath.Join(dir, ".git"), []byte("gitdir: elsewhere\n"))
 			return dir
 		}},
