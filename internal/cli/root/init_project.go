@@ -26,12 +26,16 @@ import (
 const initProject = "gragas init --kind project"
 
 // alreadyPinned ends an init in a folder whose pin is not init's to change. It
-// says how many places are open, which status lists.
+// says how many places are open, which status lists, and why a refused pin is
+// not read.
 func (s *session) alreadyPinned(ctx context.Context) int {
 	what := "already pinned: this folder follows a rulebook; --agents and --no-agents opt a harness in or out"
 	if here, err := s.p.World.Tree.Open(""); err == nil {
 		if open := coreapi.OpenPlaces(ctx, s.p.World, string(here), pinPath, kitSession{s}.projectAsk(string(here))); open > 0 {
 			what += "; places not named: " + strconv.Itoa(open) + ", listed by gragas status"
+		}
+		if err := coreapi.PinRefused(s.p.World, here); err != nil {
+			what += "; " + err.Error()
 		}
 	}
 	return s.end(ending{word: model.NotReady, what: what, next: "gragas status"})
