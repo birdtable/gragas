@@ -46,6 +46,9 @@ func TestAHostUnderBlockedDynamicCode(t *testing.T) {
 	}
 	r := newRig(t, manifestOf(t, echo().bytes()), echo().bytes())
 	var said []error
+	// The row is about the engine and its words, not the time: under the race
+	// detector the compile outruns TimeLimit.
+	r.host.cfg.TimeLimit = shippedLimit
 	r.host.cfg.Interpreting = func(cause error) { said = append(said, cause) }
 	if err := r.host.Compile(); err != nil {
 		t.Fatal(err)

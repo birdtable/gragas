@@ -11,8 +11,8 @@ import (
 
 // TestNoLimitRefusesAShippedPlugin: every module of gragas's own plugins
 // folder passes each limit that is held before a call: the passes over its
-// bytes, its compile within TimeLimit and the memory it starts with. No code
-// of a module runs. The released plugins are in .gragas/limit-modules only
+// bytes, its compile within shippedCompile and the memory it starts with. No
+// code of a module runs. The released plugins are in .gragas/limit-modules only
 // while gragas-dev plugin-limits runs, which puts them there and demands each.
 func TestNoLimitRefusesAShippedPlugin(t *testing.T) {
 	t.Parallel()
@@ -66,7 +66,7 @@ func opensUnderTheLimits(t *testing.T, wasm []byte) {
 		t.Fatalf("the runtime runs on %s; want %s", got, wazevoPkg)
 	}
 	wasi := rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions()
-	_, least, err := compile(ctx, rt, wasi, wasm, TimeLimit)
+	_, least, err := compile(ctx, rt, wasi, wasm, shippedCompile)
 	if err != nil {
 		t.Fatalf("the host refuses it: %v", err)
 	}

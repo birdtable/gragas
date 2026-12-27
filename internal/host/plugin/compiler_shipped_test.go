@@ -12,8 +12,9 @@ import (
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
-// shippedLimit is the time of one call here: the rows compare answers, and the
-// interpreter's slowest is many times the compiler's.
+// shippedLimit is the time of one compile and of one call here: the rows
+// compare answers, the interpreter's slowest call is many times the compiler's,
+// and under the race detector a compile outruns TimeLimit.
 const shippedLimit = 5 * time.Minute
 
 // TestTheShippedPluginsAnswerAlikeInBothModes: every module under plugins,
@@ -78,7 +79,7 @@ func answering(t *testing.T, m mode, wasm []byte) func(stdin []byte) ([]byte, er
 	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
 		t.Fatal(err)
 	}
-	cm, least, err := compile(ctx, rt, rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions(), wasm, TimeLimit)
+	cm, least, err := compile(ctx, rt, rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions(), wasm, shippedLimit)
 	if err != nil {
 		t.Fatalf("%s: %v", m.name, err)
 	}
