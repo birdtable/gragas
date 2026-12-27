@@ -97,20 +97,21 @@ layer-rows: |
         desc: "supply.intake.1: the sandbox is go-proc's, which owns Landlock; instead: github.com/birdtable/go-proc/sandbox"
 
 forbid-extra: |
-  # Every runtime is made from plugin.RuntimeConfig, wazero's interpreter, and
+  # Every runtime is made from plugin.RuntimeConfig, wazero's interpreter, or
+  # from the compiler's config beside it in pick.go, and
   # no compilation cache is set anywhere, internal/host/plugin and its tests
   # included. NewRuntime and NewRuntimeConfig pick the compiler where it runs,
   # which maps executable memory; a cache, in memory or in a folder, is the
   # compiled code kept. RuntimeConfig calls none of these. One file is spared,
   # by the exclusion below and for NewRuntimeConfigCompiler alone:
-  # internal/host/plugin/compiler_test.go, whose rows run the compiler beside
-  # the interpreter. The caches are spared nowhere.
+  # internal/host/plugin/pick.go, where the host takes the compiler if the
+  # system lets it run. The caches are spared nowhere.
   - pattern: ^wazero\.(NewRuntime|NewRuntimeConfig|NewCompilationCache|NewCompilationCacheWithDir)$
     pkg: ^github\.com/tetratelabs/wazero$
     msg: "arch.ports.6: a runtime is made from plugin.RuntimeConfig, wazero's interpreter, with no compilation cache"
   - pattern: ^wazero\.NewRuntimeConfigCompiler$
     pkg: ^github\.com/tetratelabs/wazero$
-    msg: "arch.ports.6: NewRuntimeConfigCompiler picks wazero's compiler; a runtime is made from plugin.RuntimeConfig, wazero's interpreter"
+    msg: "arch.ports.6: NewRuntimeConfigCompiler picks wazero's compiler; the one call that picks it is in internal/host/plugin/pick.go"
   - pattern: \.WithCompilationCache$
     pkg: ^github\.com/tetratelabs/wazero$
     msg: "arch.ports.6: a runtime is made from plugin.RuntimeConfig, wazero's interpreter, with no compilation cache"
@@ -348,9 +349,9 @@ overrides: |
         - path: ^internal/host/trust/trust\.go$
           linters: [gochecknoglobals]
           text: "group is a global variable"
-        # arch.ports.6: the rows that run wazero's compiler beside the
-        # interpreter make its config in this one file.
-        - path: ^internal/host/plugin/compiler_test\.go$
+        # arch.ports.6: the config of wazero's compiler is made in this one
+        # file, for the host's pick and the rows that run both engines.
+        - path: ^internal/host/plugin/pick\.go$
           linters: [forbidigo]
           text: "arch\\.ports\\.6: NewRuntimeConfigCompiler picks wazero's compiler"
         # supply.scans.3: gragas-dev, gragas-generate, gragas-new,
