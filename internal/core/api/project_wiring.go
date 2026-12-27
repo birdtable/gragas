@@ -60,6 +60,9 @@ type ProjectWiringAsk struct {
 	// Behind, when set, is told each tool of Tools that runs only behind the
 	// network block, in the order of their names.
 	Behind func(tool string)
+	// peersWaived is set where an install line of the project keeps npm's waiver
+	// (anyWaivesPeers): ProjectWiringOf and installMoves set it.
+	peersWaived bool
 	// Unused, when set, is told by Releasing each tool of Tools that no part
 	// of the form uses, for which no line is made.
 	Unused func(tool string)
@@ -94,6 +97,7 @@ func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (mod
 		repo = nil
 	}
 	files := wired{repo: repo, above: repositoryAbove(p.Tree, ask.Root)}
+	ask.peersWaived = anyWaivesPeers(tools, ask, packageManagerBelow(files.repo, files.above))
 	for _, tool := range slices.Compact(tools) {
 		m, ok := ask.Released[tool]
 		if !ok {
