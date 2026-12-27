@@ -102,7 +102,7 @@ func memberRows(bs []audit.Binding, table audit.Tiers) []model.NotChecked {
 	said := []string{r.Tier, r.Timeout, r.Background, r.Order, r.Parallel, r.Hook, r.HookCalls}
 	var rules []string
 	for _, b := range bs {
-		if b.Key == audit.KeyTiers && table.Cites(b.Rule) && !slices.Contains(said, b.Rule) && !slices.Contains(rules, b.Rule) {
+		if audit.ByContract(b) && table.Cites(b.Rule) && !slices.Contains(said, b.Rule) && !slices.Contains(rules, b.Rule) {
 			rules = append(rules, b.Rule)
 		}
 	}
