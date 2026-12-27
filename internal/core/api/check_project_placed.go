@@ -59,8 +59,9 @@ type placedCheck struct {
 // placedChecks adds to out what is wrong with the files the lock's release
 // places in the project, what the project's own settings add to them, and each
 // file kept beside them that nothing reads. A project that keeps no presets
-// folder and whose lock holds no placed file is not read further, so no
-// release is opened for it. What could not be read is a row that names no tool:
+// folder, whose lock holds no placed file and whose release has no tool that
+// builds for its parts is not read further, and no release is opened for one
+// that has no lock. What could not be read is a row that names no tool:
 // the lock's digests are held in any case (installedChecks). The error is a
 // plugin's run this machine could not hold, which halts the check as elsewhere.
 func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) (model.ProjectCheck, error) {
@@ -72,8 +73,9 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	}
 	rec := l.Records.Lock
 	held := rec.ReleaseVersion() != "" && slices.ContainsFunc(rec.Tools, func(f model.LockFile) bool { return project.Placed(f.Path) })
+	nothing := len(kept) == 0 && !held
 	switch {
-	case len(kept) == 0 && !held:
+	case nothing && (l.Pin.Version == "" || rec.ReleaseVersion() == ""):
 		return c.out, nil
 	case l.Pin.Version == "":
 		c.unread(kept, func(string) string {
@@ -109,6 +111,9 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	}
 	if err != nil {
 		c.unchecked("the placed files were not held to release " + l.Pin.Version + ": " + err.Error())
+		return c.out, nil
+	}
+	if nothing && len(c.from.builds) == 0 {
 		return c.out, nil
 	}
 	c.built = map[string][]project.PlaceFile{}

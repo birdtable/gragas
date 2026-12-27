@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -39,5 +40,19 @@ func TestCheckComparesTheOwnFileThoughALinesFileIsALink(t *testing.T) {
 	}
 	if len(got.Own) != 1 || got.Own[0].Word != model.OwnWeaker || got.Word() != model.Findings {
 		t.Errorf("%s, the project's own %+v, want one weaker line:\n%s\n%+v", got.Word(), got.Own, placedSaid(got), got.NotChecked)
+	}
+}
+
+// TestCheckNamesABuiltFileThatWasNeverPlaced: a tool that builds, in a project
+// whose lock holds no placed file and that keeps no presets folder, has its
+// file named as not there. Planted failure: nothing read, and nothing said.
+func TestCheckNamesABuiltFileThatWasNeverPlaced(t *testing.T) {
+	t.Parallel()
+	got, _, err := placedProject{bare: true, gone: true}.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if said := placedSaid(got); !strings.Contains(said, "the placed file "+placedAt+" is not there") || got.Word() != model.Findings {
+		t.Errorf("%s: %q\n%+v", got.Word(), said, got.NotChecked)
 	}
 }

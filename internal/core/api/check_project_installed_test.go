@@ -256,6 +256,14 @@ func TestCheckSaysThatNoBuildIsInstalled(t *testing.T) {
 			if c.noLock {
 				l.Records.Lock = nil
 			}
+			// check holds the placed file of a tool that builds, and not its package
+			if c.builds && l.Records.Lock != nil {
+				const at = ".gragas/presets/lint-b/lint-b.conf"
+				if err := w.Ports().Writer.Replace(l.Root, at, []byte("a on\n")); err != nil {
+					t.Fatal(err)
+				}
+				l.Records.Lock.Files = append(l.Records.Lock.Files, model.LockFile{Path: at, Digest: digest.Prefixed([]byte("a on\n"))})
+			}
 			got, err := checkIn(t, w, l, a)
 			if err != nil {
 				t.Fatal(err)
