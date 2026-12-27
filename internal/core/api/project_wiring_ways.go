@@ -23,10 +23,18 @@ func (w *lineWays) take(tool string) {
 	(*w)[tool] = true
 }
 
+// NothingToAdd says whether the plan ended on a tool that is not served where
+// the project lies: nothing is written, so there is no line to add.
+func (c *Change) NothingToAdd() bool { return c.nothingToAdd }
+
 // OneWayIn is w without the setting's line of each tool whose line a build
 // says, as the change's plan found it. A tool whose plugin provides no build,
 // and one whose build answered no line, keeps its setting's line.
 func (c *Change) OneWayIn(w model.ProjectWiring) model.ProjectWiring {
+	if c.nothingToAdd {
+		w.Lines, w.Files = nil, nil
+		return w
+	}
 	if c.ways == nil {
 		return w
 	}

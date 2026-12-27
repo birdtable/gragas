@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -151,6 +152,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
 		units := initUnits(ctx, p, root, f, got.book)
 		targets, pl, notes, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(LoadReaders(p.Assets).Rows)}, f, got, inputs, units)
+		_, ch.nothingToAdd = errors.AsType[*unserved](err)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
 		}

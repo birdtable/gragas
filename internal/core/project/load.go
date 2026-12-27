@@ -269,6 +269,18 @@ func readPin(tree port.Tree, start, pinFile string, r pinReader) (model.Root, st
 	return root, pinPath, folder, pin, r, err
 }
 
+// FolderBelow is where start lies in the repository around it: "" for the
+// repository's root, and where no .git is at or above start.
+func FolderBelow(tree port.Tree, start string) (string, error) {
+	root, err := tree.Locate(start, gitMarker)
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	} else if err != nil {
+		return "", fmt.Errorf("find the repository around %s: %w", start, err)
+	}
+	return place(tree, root, start)
+}
+
 // place answers where start is in root, "" for the root itself. Within
 // places no folder that is the root, so a start spelled otherwise than the
 // root, through a link above it, is the root when it opens as that root.

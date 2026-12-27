@@ -1,7 +1,9 @@
 kind: Fixed
 body: >-
-    A project that lies in a folder of its repository isn't served yet for a tool whose build asks for a line in
-    the project's own config: init ends not ready and places nothing, and check reports a finding. It printed a
-    line that loaded little or nothing. For a tool that asks for no line, check says that nobody has shown yet
-    that every path of the tool is counted right there.
+    A project that lies in a folder of its repository isn't served yet, whatever its language: two tools that
+    come with every project ask for a line in the project's own config, which cannot be counted right from a
+    folder yet. init ends not ready, places nothing and prints no line to add, upgrade and preset say the same
+    of such a tool, and check reports a finding. init set such a project up as if it lay at the root, and check
+    and upgrade counted from the repository's root, so they did not agree. For a tool that asks for no line,
+    check says that nobody has shown yet that every path of the tool is counted right there.
 time: 2026-12-27T06:45:00Z

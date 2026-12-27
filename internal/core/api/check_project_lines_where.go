@@ -42,11 +42,13 @@ func (c *placedCheck) places(tool, placed string) bool {
 // tool: a finding where the tool holds an active must rule, else a row.
 func (c *placedCheck) astray(tool string, l plugin.AddLine, placed string) {
 	file := lineFile(c.l.Folder, l.File)
-	why := "the line asked for in " + file + " names " + plugin.Shown(placed) + ", where gragas places no file of " + tool
+	names, not := "the line asked for in "+file+" names ", ", where gragas places no file of "+tool
 	if must, held := c.mustAt(tool, l); !held || len(must) == 0 {
-		c.unchecked(tool + ": the rules placed for it may not be in force: " + why)
+		// a row is escaped as it is shown, so the target goes in as it is
+		c.unchecked(tool + ": the rules placed for it may not be in force: " + names + placed + not)
 		return
 	}
+	why := names + plugin.Shown(placed) + not
 	c.out.Findings = append(c.out.Findings, gateFinding(model.GateWiringMissing, "the config of "+tool, file, 0,
 		tool+": the rules placed for it are not in force: "+why, "report it to the maintainer of the plugin of "+tool))
 }
@@ -63,15 +65,25 @@ func (u *unserved) Error() string { return u.why.Error() }
 
 func (u *unserved) Unwrap() error { return &u.why }
 
-// servedIn refuses lines, which the build of tool answered, for a project in
-// folder.
-func servedIn(folder, tool string, lines []plugin.AddLine, say func(string) string) error {
-	if !belowRoot(folder) || len(lines) == 0 {
+// servedIn refuses lines, which the build of tool answered, for a project
+// below its repository's root. init's root is the project's own folder, so
+// where that lies is asked of the tree, for every command alike.
+func (o ownSettings) servedIn(tool string, lines []plugin.AddLine) error {
+	if len(lines) == 0 {
 		return nil
 	}
-	why := say(tool) + " is not served yet for a project in a folder of its repository, as " + saidFolder(folder, say) +
+	above, err := project.FolderBelow(o.tree, string(o.root))
+	if err != nil {
+		return &apply.NotReadyError{Reason: saidSentence("where the project lies in its repository cannot be told: "+err.Error(), o.say),
+			Hint: "make the folders above the project readable", Advice: true}
+	}
+	folder := path.Join(above, o.folder)
+	if !belowRoot(folder) {
+		return nil
+	}
+	why := o.say(tool) + " is not served yet for a project in a folder of its repository, as " + saidFolder(folder, o.say) +
 		" is: its build asks for a line in the project's own config, which gragas cannot count from a folder"
-	return &unserved{apply.NotReadyError{Reason: why, Hint: "there is no line to add for " + say(tool) + " yet", Advice: true}}
+	return &unserved{apply.NotReadyError{Reason: why, Hint: "there is no line to add for " + o.say(tool) + " yet", Advice: true}}
 }
 
 // rulesByFolder are, by package folder, the rules of the entries a build was
