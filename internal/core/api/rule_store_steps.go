@@ -146,11 +146,12 @@ func (b *ruleStoreBook) nextStatus(ctx context.Context, p port.Ports, r ruleLine
 	case r.Status == model.Proposed:
 		return model.Trial, nil
 	}
-	shipped, err := b.shippedOnTrial(ctx, p, r.ID)
+	chain, tagged, err := b.releasedHistory(ctx, p, r.ID)
 	if err != nil {
 		return r.Status, err
 	}
-	if shipped == 0 {
+	rule := model.Rule{ID: r.ID}
+	if len(release.TrialShipped(chain, rule, tagged)) == 0 {
 		return r.Status, &model.RuleRefused{Msg: fmt.Sprintf("%s is in trial and no release holds it on trial yet", r.ID), Hint: "release the rulebook, then promote it again"}
 	}
 	rows, err := b.tableRows(format.RulebookRowFile)
@@ -158,30 +159,36 @@ func (b *ruleStoreBook) nextStatus(ctx context.Context, p port.Ports, r ruleLine
 		return r.Status, err
 	}
 	for _, row := range rows {
-		if row.TrialReleases > 0 && shipped > row.TrialReleases {
+		if row.TrialReleases <= 0 {
+			continue
+		}
+		// one release more than the gate asks: at exactly the window the
+		// gate's finding says to promote
+		if shipped, past := release.TrialPassed(chain, rule, tagged, row.TrialReleases+1, p.Clock.Now()); past {
 			return r.Status, &model.RuleRefused{
-				Msg:  fmt.Sprintf("the trial of %s is past its window of %d releases: %d have shipped it", r.ID, row.TrialReleases, shipped),
-				Hint: "retire it, or raise trial_releases in rulebook.json",
+				Msg:  fmt.Sprintf("the trial of %s is past its window of %d releases: %d have shipped it", r.ID, row.TrialReleases, len(shipped)),
+				Hint: "retire it",
 			}
 		}
 	}
 	return model.Active, nil
 }
 
-// shippedOnTrial counts the release tags whose history holds an entry that
-// left the rule on trial, as the gate's trial window counts them. With no
-// release tag, or in a clone cut short, nothing can be counted, and that is
-// refused as not ready: it is not a count of none.
-func (b *ruleStoreBook) shippedOnTrial(ctx context.Context, p port.Ports, id model.RuleID) (int, error) {
+// releasedHistory is the history and the release tags a trial is judged by, as
+// the gate judges it (release.TrialPassed). With no release tag, or in a clone
+// cut short, nothing can be counted, and that is refused as not ready: it is
+// not a count of none.
+func (b *ruleStoreBook) releasedHistory(ctx context.Context, p port.Ports, id model.RuleID) (release.Chain, []release.Release, error) {
+	var none release.Chain
 	if _, err := p.History.Base(ctx, b.root, "HEAD", "HEAD"); err != nil {
-		return 0, fmt.Errorf("read the repository's history: %w", err)
+		return none, nil, fmt.Errorf("read the repository's history: %w", err)
 	}
 	tagged, read, err := releases(ctx, p, b.root, below(b.dir, ruleStoreHistory))
 	if err != nil {
-		return 0, fmt.Errorf("read the release tags: %w", err)
+		return none, nil, fmt.Errorf("read the release tags: %w", err)
 	}
 	if read == 0 {
-		return 0, &model.RuleRefused{Msg: "there is no release tag here to count the trial of " + string(id) + " by", Hint: "git fetch --tags, or release the rulebook first", NotReady: true}
+		return none, nil, &model.RuleRefused{Msg: "there is no release tag here to count the trial of " + string(id) + " by", Hint: "git fetch --tags, or release the rulebook first", NotReady: true}
 	}
-	return len(release.TrialShipped(release.ReadFile(b.history), model.Rule{ID: id}, tagged)), nil
+	return release.ReadFile(b.history), tagged, nil
 }

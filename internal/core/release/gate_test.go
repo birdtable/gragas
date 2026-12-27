@@ -24,6 +24,8 @@ type entry struct {
 	number       int
 	previous     string
 	command      string
+	// when is the entry's time; "" is one of 1 January 2026, "-" none.
+	when string
 }
 
 // historyOf writes es as history.jsonl, each line numbered by its place and
@@ -51,6 +53,13 @@ func historyOf(t testing.TB, es ...entry) ([]byte, []model.Digest) {
 			"entity": canon.String(e.entity), "after": canon.Object{"status": canon.String(string(status))},
 			"who": canon.String("ada"), "when": canon.String(fmt.Sprintf("2026-01-01T00:00:%02dZ", i+1)),
 			"plan": canon.String(plan(i + 1)),
+		}
+		switch e.when {
+		case "":
+		case "-":
+			delete(o, "when")
+		default:
+			o["when"] = canon.String(e.when)
 		}
 		if p != "" {
 			o["previous"] = canon.String(p)

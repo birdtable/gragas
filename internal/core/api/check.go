@@ -136,6 +136,7 @@ func checkBook(ctx context.Context, p port.Ports, ask CheckAsk, dir string) (mod
 	if err := gateLink(ctx, p, ask.Root, rep, &in, &out); err != nil {
 		return out, nil, err
 	}
+	in.Now = p.Clock.Now()
 	out.Gate = release.Gate(in)
 	exported, unjudged, err := rulebookRenderings(ctx, p, ask, rep.names, say)
 	if err != nil {
