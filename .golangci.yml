@@ -5928,6 +5928,13 @@ linters:
       - path: ^internal/core/api/side_by_side\.go$
         linters: [forbidigo]
         text: "go\\.errors\\.3:"
+      # go.errors.3: wazero's FunctionListener returns nothing, so a panic is
+      # the only way a listener can end a call; wazero recovers it in both
+      # engines and answers the call with it. listen.go holds the listeners
+      # and no other host code, since this spares the whole file.
+      - path: ^internal/host/plugin/listen\.go$
+        linters: [forbidigo]
+        text: "go\\.errors\\.3:"
       # cli.config.3, cli.errors.3: the test isolation reads and sets the
       # environment and reports on stderr before any test runs.
       - path: ^internal/(journeys|config/testing)/

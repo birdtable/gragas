@@ -68,11 +68,13 @@ func silenced(t *testing.T, rules []exclusion, path, msg string) bool {
 // TestTheExclusionsHoldOnlyTheirPaths: the JSON encoder ban reaches the
 // command tree and spares only the root's renderer (cli.output.2); the
 // environment may be read in the config package's own files and main, and
-// not in a package below config (cli.config.3).
+// not in a package below config (cli.config.3); a panic is spared in the plugin
+// host's listeners and in no other file of it (go.errors.3).
 func TestTheExclusionsHoldOnlyTheirPaths(t *testing.T) {
 	t.Parallel()
 	rules := exclusions(t)
 	encoder, env := "cli.output.2: JSON output is written by the root command only", "cli.config.3: read the environment in the config package"
+	panics := "go.errors.3: panic is for programmer errors"
 	compiler := "arch.ports.6: NewRuntimeConfigCompiler picks wazero's compiler"
 	for _, c := range []struct {
 		path, msg string
@@ -87,6 +89,8 @@ func TestTheExclusionsHoldOnlyTheirPaths(t *testing.T) {
 		{"internal/config/sub/x.go", env, false},
 		{"internal/core/config/x.go", env, false},
 		{"cmd/gragas/main.go", env, true},
+		{"internal/host/plugin/listen.go", panics, true},
+		{"internal/host/plugin/call.go", panics, false},
 		{"internal/host/plugin/pick.go", compiler, true},
 		{"internal/host/plugin/host.go", compiler, false},
 		{"internal/host/plugin/compiler_test.go", compiler, false},
