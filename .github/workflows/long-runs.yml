@@ -1,166 +1,32 @@
-# The long runs no tier holds (docs/checks.md, On demand): every night on main, by hand at a branch's
-# head, never on a push, a pull request or a label (ci:full is the pull request's whole tree, not a long run), and nothing
-# waits for them. birdtable/ci's go-nightly runs the Go part (docs/go-nightly.md there): the whole suite
-# on Linux, Windows and macOS (Intel macOS report-only, never a gate), each test three times in a shuffled
-# order, every package under the race detector, every Fuzz function for a minute, the live tests and the
-# known vulnerabilities of each system. The release tier runs in it as extra checks (ci-release*), and the release build as its own dry run. The report job, on
-# the nightly alone, comments on the one standing issue birdtable/ci's nightly-report keeps: a red night
-# opens it, a green one closes it, and its keeper enables this workflow again each night, so GitHub's 60
-# days without repository activity never stop the schedule. No job holds a secret. The token reads the
-# repository's contents and its runs alone, but in report (issues: write, actions: write).
-#
-# The run's title names the commit its jobs read. release.yml's go-release reads the run's job
-# "nightly / deps" at the run's head commit for a tag (birdtable/ci docs/go-release.md, nightly-vuln).
+# A throwaway branch's one run: the explorer workspace's tests whole on a hosted Mac, dispatched once.
+# This file is never merged.
 name: long-runs
 
-run-name: long runs at ${{ github.sha }}
-
 on:
-  schedule:
-    - cron: '17 2 * * *'
   workflow_dispatch:
 
-# birdtable/ci's standard concurrency block: a newer run of a drain's ready pull request, or of
-# a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
-# group starts with this file's name. A tag's runs share one group, so a second run of a tag waits
-# for the first; a label other than ci:full, ci:os or ci:race-all, and an edit to neither the title nor
-# the body, run in a group of their own and cancel nothing. What it reads: birdtable/ci docs/own-ci.md
 concurrency:
-  group: >-
-    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('long-runs-release-{0}', github.ref_name)
-    || github.event_name != 'pull_request' && format('long-runs-{0}', github.run_id)
-    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('long-runs-label-{0}', github.run_id)
-    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('long-runs-unread-{0}', github.run_id)
-    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('long-runs-{0}', github.ref)
-    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('long-runs-ci-full-{0}', github.ref)
-    || format('long-runs-{0}', github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+  group: explorer-macos-proof-${{ github.run_id }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  # The night's tests, race, fuzz, live and vulnerability scan, through go-nightly: the domains of
-  # gate/domains.txt (the journeys and the root internal cut into parts) and the race packages of
-  # gate/race.txt (the race run is the night's alone: test.yml's call has none), on Linux, Windows and both macOS pools. Every night is the
-  # whole tree (only-if-moved false) and each test runs three times, shuffled (count 3). A skip is red
-  # unless a row of allowed-skips names it: the six tests that run trusttest.BindRun, on Windows and macOS,
-  # since go-files' Bind mounts on Linux alone and no gragas code can make them run there. The job's id is nightly, so the scan is the
-  # run's job "nightly / deps", which release.yml's go-release reads (nightly-vuln).
-  nightly:
-    permissions:
-      contents: read
-      actions: read
-    uses: birdtable/ci/.github/workflows/go-nightly.yml@main
-    with:
-      domains-file: gate/domains.txt
-      race-file: gate/race.txt
-      # cgo in every leg: each job that sets up Go sets CGO_ENABLED=1, so the store's DuckDB engine is compiled and tested
-      # on each system; the Windows amd64 leg gets MinGW (the image's gcc, or 14.2.0 installed). No leg is Windows arm64,
-      # where cgo: true is red. The release build of each target is cgo on too, through the engine job above.
-      cgo: true
-      os-pr: '["ubuntu-latest", "windows-latest"]'
-      os-extra: '["macos-latest", "macos-26-intel"]'
-      macos-max-parallel: 2
-      race: linux
-      fuzztime: 1m
-      only-if-moved: false
-      count: 3
-      vuln-goos: '["linux", "darwin", "windows"]'
-      fetch-depth: 0
-      prepare: gate/ci-prepare.sh
-      # The nightly's cache-write runs prepare and saves .tools/bin under a key of these files; test.yml's jobs read it.
-      tools-bin: .tools/bin
-      tools-key-files: |
-        tools.yaml
-        tools/go.sum
-        tools.lock
-      test-timeout: 45m
-      # The release tier, which no tag waits for, on each system, a row of its own for each, held by
-      # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Each system runs the tier in five parts side by side,
-      # the tests, cmd/gragas's and internal/core/api's, ./internal's, the heavy packages' tests and the checks, which together are longer than an hour; the scan of the
-      # whole history is a sixth, on Linux alone. The release-tier record of a tag's gate is gone with release-tier.yml: a tag reads this
-      # workflow's nightly run. The last row, ci-try-empty, tries main's head in empty projects as a user sets one up
-      # (gate/ci-try-empty.sh), so a red is seen the night before a tag.
-      extra-checks: |
-        [{"task": "ci-release-tests", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-gragas", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-root", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-heavy", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-checks", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
-         {"task": "ci-release-secrets", "timeout": 60},
-         {"task": "ci-try-empty", "timeout": 45}]
-      # The eight packages of the core domain that hold no test file: four cli command packages, the command
-      # templates, and the archive, network and repository test helpers.
-      allowed-skips: >-
-        [{"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestANameOnANosuidDiskIsTrustedOnlyWithItsMountNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone"},
-        {"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestASettingsFileOnANosuidDiskIsRefusedNamingTheVariable", "system": "windows", "why": "trusttest.Bind mounts on Linux alone"},
-        {"package": "github.com/birdtable/gragas/internal/host/sandbox", "test": "TestACacheOnANosuidDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone"},
-        {"package": "github.com/birdtable/gragas/internal/host/tool", "test": "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed", "system": "windows", "why": "trusttest.Bind mounts on Linux alone"},
-        {"package": "github.com/birdtable/gragas/internal/host/store", "test": "TestALoadsPrivateFolderMayLieOnADiskTheMountsName", "system": "windows", "why": "trusttest.Bind mounts on Linux alone"},
-        {"package": "github.com/birdtable/gragas/cmd/gragas", "test": "TestTheWorldsStoreTakesTheConfiguredMounts", "system": "windows", "why": "trusttest.Bind mounts on Linux alone"},
-        {"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestANameOnANosuidDiskIsTrustedOnlyWithItsMountNamed", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes a go-files whose Bind mounts there"},
-        {"package": "github.com/birdtable/gragas/internal/host/trust", "test": "TestASettingsFileOnANosuidDiskIsRefusedNamingTheVariable", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes a go-files whose Bind mounts there"},
-        {"package": "github.com/birdtable/gragas/internal/host/sandbox", "test": "TestACacheOnANosuidDiskIsRefusedUnlessItsMountIsNamed", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes a go-files whose Bind mounts there"},
-        {"package": "github.com/birdtable/gragas/internal/host/tool", "test": "TestAToolOnANoexecDiskIsRefusedUnlessItsMountIsNamed", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes a go-files whose Bind mounts there"},
-        {"package": "github.com/birdtable/gragas/internal/host/store", "test": "TestALoadsPrivateFolderMayLieOnADiskTheMountsName", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes a go-files whose Bind mounts there"},
-        {"package": "github.com/birdtable/gragas/cmd/gragas", "test": "TestTheWorldsStoreTakesTheConfiguredMounts", "system": "darwin", "why": "15 Dec: trusttest.Bind mounts on Linux alone, until the pin takes a go-files whose Bind mounts there"}]
-      no-test-packages: >-
-        ["github.com/birdtable/gragas/internal/cli/cmd/cache",
-        "github.com/birdtable/gragas/internal/cli/cmd/fetch",
-        "github.com/birdtable/gragas/internal/cli/cmd/status",
-        "github.com/birdtable/gragas/internal/cli/cmd/upgrade",
-        "github.com/birdtable/gragas/internal/dev/templates/command",
-        "github.com/birdtable/gragas/internal/repo/archivetest",
-        "github.com/birdtable/gragas/internal/repo/nettest",
-        "github.com/birdtable/gragas/internal/repo/repotest"]
-
-  # The release's build as a dry run, through birdtable/ci's go-release with dry-run: main's head, no tag, built twice on two
-  # runners and the two checksum files held to each other; the archive of each install runner is installed. It publishes nothing: guard's
-  # publish is false, and verdict (the tag's proof) is not asked. The job holds contents: write only because go-release's publish job
-  # asks for it, and the called workflow may not hold more than its caller. release.yml's tag run is the same call with a tag.
-  release-dry-run:
-    permissions:
-      contents: write
-      actions: read
-    uses: birdtable/ci/.github/workflows/go-release.yml@main
-    with:
-      dry-run: true
-      workflow-paths: '[".github/workflows/test.yml"]'
-      # Each target's binary is built with cgo on a runner of its own system (the engine job, once for the build and
-      # once for the rebuild), since DuckDB needs cgo and cgo has no cross build. The Linux rows are ubuntu-22.04 and
-      # ubuntu-22.04-arm, so the glibc floor of the archives is 2.35.
-      engine-targets: >-
-        [{"target": "linux_amd64", "os": "ubuntu-22.04", "cgo": true},
-        {"target": "linux_arm64", "os": "ubuntu-22.04-arm", "cgo": true},
-        {"target": "darwin_arm64", "os": "macos-latest", "cgo": true},
-        {"target": "windows_amd64", "os": "windows-latest", "cgo": true}]
-      engine-command: bash .github/scripts/release-build.sh engine
-      prebuild-command: bash .github/scripts/release-build.sh prebuild
-      build-command: bash .github/scripts/release-build.sh build
-      check-command: bash .github/scripts/release-build.sh check
-      assets: '*.tar.gz'
-      install: >-
-        [{"os": "ubuntu-latest", "archive": "linux_amd64.tar.gz"},
-        {"os": "macos-latest", "archive": "darwin_arm64.tar.gz"}]
-      install-command: DIR="$PWD/$DIST" bash .github/scripts/install-leg.sh
-      install-digest: '["ubuntu-latest", "macos-latest"]'
-
-  # A night's verdict on the standing issue, through birdtable/ci's nightly-report: a red night opens it
-  # (or opens it again) and comments, the next green night comments and closes it. One result: green only
-  # when each call passed, red when one failed or was skipped. A pull request's run never reports.
-  report:
-    if: ${{ always() && github.event_name == 'schedule' }}
-    needs: [nightly, release-dry-run]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      issues: write
-      actions: write
+  explorer-macos:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    env:
+      CGO_ENABLED: "1"
     steps:
-      - uses: birdtable/ci/actions/nightly-report@main
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
-          moved: ${{ needs.nightly.outputs.moved }}
-          vuln: ${{ needs.nightly.outputs.vuln }}
-          unused-skips: ${{ needs.nightly.outputs.unused-skips }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: prepare
+        run: sh gate/ci-prepare.sh
+      - name: the explorer's tests, whole
+        run: .tools/bin/task explorer-test-parts SKIP_UNCHANGED=0
