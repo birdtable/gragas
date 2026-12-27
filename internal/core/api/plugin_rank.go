@@ -45,7 +45,10 @@ func PluginNext(err error) (string, bool) {
 	if _, ok := errors.AsType[*UnservedTools](err); ok {
 		return "gragas plugin add <folder>", true
 	}
-	if _, ok := errors.AsType[*UnrowedLock](err); ok {
+	if gap, ok := errors.AsType[*UnrowedLock](err); ok {
+		if gap.Older != "" {
+			return "gragas upgrade", true
+		}
 		return project.LockAnew, true
 	}
 	if _, ok := errors.AsType[*UnapprovedLock](err); ok {
@@ -62,8 +65,8 @@ func PluginNext(err error) (string, bool) {
 
 // PluginProse says that what PluginNext gives for err is what to do in words.
 func PluginProse(err error) bool {
-	_, ok := errors.AsType[*UnrowedLock](err)
-	return ok
+	gap, ok := errors.AsType[*UnrowedLock](err)
+	return ok && gap.Older == ""
 }
 
 // presetChain is the resolved chain of book, the rulebook at root, as its

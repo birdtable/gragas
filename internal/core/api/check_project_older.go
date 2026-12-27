@@ -16,17 +16,33 @@ func olderRelease(tree port.Tree, from *pinnedRelease, failed []error) string {
 		return ""
 	}
 	for _, err := range failed {
-		old, ok := errors.AsType[interface {
-			error
-			OlderThanReads() string
-		}](err)
-		if !ok {
+		who := olderThanReads(err)
+		if who == "" {
 			continue
 		}
-		name, version, _ := strings.Cut(old.OlderThanReads(), " ")
+		name, version, _ := strings.Cut(who, " ")
 		if _, err := listedFile(tree, from.held, path.Join("plugins", name, version, "plugin.json"), "it is not read"); err == nil {
-			return "; release " + from.pin.version + " of the rulebook is older than this gragas can open: take a newer one with `gragas upgrade`"
+			return "; " + olderSaid(from.pin.version)
 		}
 	}
 	return ""
+}
+
+// olderThanReads is the plugin err refuses for a contract older than this
+// gragas reads, its name and version, else "".
+func olderThanReads(err error) string {
+	old, ok := errors.AsType[interface {
+		error
+		OlderThanReads() string
+	}](err)
+	if !ok {
+		return ""
+	}
+	return old.OlderThanReads()
+}
+
+// olderSaid says what to do over the release at version, which this gragas is
+// too new to open.
+func olderSaid(version string) string {
+	return "release " + version + " of the rulebook is older than this gragas can open: take a newer one with `gragas upgrade`"
 }
