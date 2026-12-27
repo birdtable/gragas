@@ -9,6 +9,7 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 import { chromium, webkit, type BrowserType, type Page } from "playwright";
 import { engines as named, type Engine } from "../../../test/engines.ts";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { closeBrowser, closeLimit } from "./close-browser.ts";
 import { buildPage } from "./page-checks.ts";
 import { guard, outsideRuns } from "./outside-guard.ts";
 
@@ -94,18 +95,14 @@ describe.each(runs)("the page from a file in %s, %s", (name, scheme) => {
     Promise.reject(new Error("not launched"));
   beforeAll(async () => {
     const browser = await type.launch();
-    close = () => browser.close();
+    close = () => closeBrowser(browser, import.meta.filename);
     launch = async () => {
       const page = await browser.newPage({ colorScheme: scheme });
       await watched.watch(page);
       return page;
     };
   });
-  // Chromium can take about 10 s to exit while the release checks run beside
-  // it on macOS (10.2 and 10.5 s measured, then a clean exit). Seen only there,
-  // and the wait inside Chromium isn't identified. Playwright kills a browser
-  // that hasn't left after 30 s, so a close that hangs still fails here.
-  afterAll(() => close(), 30_000);
+  afterAll(() => close(), closeLimit);
 
   test("the page is in the scheme asked for", async () => {
     const page = await launch();
