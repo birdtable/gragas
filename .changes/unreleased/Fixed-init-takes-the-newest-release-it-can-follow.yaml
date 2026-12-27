@@ -2,5 +2,6 @@ kind: Fixed
 body: >-
   `gragas init` without `--version` takes the newest rulebook release that this
   `gragas` can follow, and says in one line that a newer one exists and which
-  `gragas` it needs. It used to stop there. A version or a content hash that is
-  given is never swapped for another.
+  `gragas` it needs. A version or a content hash that is given is never swapped
+  for another.
+time: 2026-12-27T21:00:00.000000000Z
