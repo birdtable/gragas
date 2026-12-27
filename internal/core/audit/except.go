@@ -120,7 +120,7 @@ func judgeExcepts(in Input, c config, b Binding, e plugin.Entry, res *Result) {
 			missing := b.Key + " " + where + " " + w
 			weaker(missing)
 			if _, waived := lookup(in, b.Rule); !waived && !b.Off && x.On != nil && !*x.On {
-				res.off = append(res.off, offRow{say(missing), where, b.Soft})
+				*in.off = append(*in.off, offRow{say(missing), where, b.Soft})
 			}
 		case w != "":
 			res.Unmatched = append(res.Unmatched, say(b.Key+" "+where+" "+w+", and matches no tracked file today"))

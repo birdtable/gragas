@@ -17,3 +17,14 @@ func TestTheFixOfSeveralRulesOffNamesNoKey(t *testing.T) {
 		t.Errorf("the fix = %q", got)
 	}
 }
+
+// TestAFindingOfNoKeyPrintsNoEmptyPlaceForIt: the one finding of several
+// rules is printed with its tool alone. Risk: "(t )". Planted: the two words
+// joined untrimmed.
+func TestAFindingOfNoKeyPrintsNoEmptyPlaceForIt(t *testing.T) {
+	t.Parallel()
+	got := ConfigFinding{Rule: "go.a.1", Tool: "t", File: "t.yml", Missing: "m"}.String()
+	if got != "t.yml: go.a.1 (t): m" {
+		t.Errorf("the finding = %q", got)
+	}
+}

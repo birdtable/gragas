@@ -19,9 +19,7 @@ type offRow struct {
 // a rule that fails the run where one of them does, so the one finding fails
 // as they did, and it names no key, which marks it as several. A waived rule
 // has its own row and is none of them.
-func (res *Result) foldOff() {
-	rows := res.off
-	res.off = nil
+func (res *Result) foldOff(rows []offRow) {
 	for len(rows) > 0 {
 		var same []offRow
 		same, rows = splitAlike(rows)

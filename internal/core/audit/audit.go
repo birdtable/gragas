@@ -109,8 +109,6 @@ type Result struct {
 	// Judged is what was found of each binding a tool's plugin judged.
 	Judged []Judged `json:"-"`
 	Halt   error    `json:"-"`
-	// off are the findings of the source being read that foldOff may make one.
-	off []offRow
 }
 
 // Judged is what one read found of one binding: Why is why it does not hold,
@@ -270,6 +268,8 @@ type Input struct {
 	// notes is where a reader of entries puts what is more than one finding
 	// of one binding.
 	notes *Result
+	// off takes the findings of the source being read that foldOff may make one.
+	off *[]offRow
 	// kept holds what reaches answered within one read of one config.
 	kept map[reachKey]reachAnswer
 	// Root is the repository Repo is the folder Dir of, set where Repo is a
@@ -360,8 +360,10 @@ func Check(ctx context.Context, in Input) Result {
 			}
 		}
 		if len(bs) > 0 {
+			var off []offRow
+			in.off = &off
 			judgeSource(ctx, in, src, bs, &res)
-			res.foldOff()
+			res.foldOff(off)
 		}
 	}
 	for _, b := range in.Bindings {
