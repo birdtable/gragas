@@ -60,7 +60,11 @@ func (in tierInput) judge() tierJudged {
 func (t *tierJudged) addTo(out model.ProjectCheck, repo fs.FS, ask ProjectAsk, bs []audit.Binding) (judged model.ProjectCheck, holds func(string) bool) {
 	for _, f := range t.result.Findings {
 		cf := ConfigFinding(f)
-		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateTierContract, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, "mend what this names, or write an exception for the rule with its end day in "+project.ExemptionsFile)))
+		mend := "mend what this names,"
+		if f.Key == "tiers" { // the one finding of a Taskfile that is not there
+			mend = "write " + cf.File + " with a task under tasks: for each tier named here, then run the check again, which names what each still lacks;"
+		}
+		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateTierContract, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, mend+" or write an exception for the rule with its end day in "+project.ExemptionsFile)))
 	}
 	for _, e := range t.result.Exempt {
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())

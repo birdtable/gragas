@@ -991,7 +991,7 @@
                   "minItems": 1,
                   "maxItems": 1024,
                   "uniqueItems": true,
-                  "description": "the keys the tool turns on by itself, which C23 leaves out of the entries it reads back and the preset does not hold, and only those. In byte order, each once; an empty list is refused, leave the key out",
+                  "description": "the keys the tool turns on by itself: C23 does not fail a plugin for one that is read back and is not in the preset. It excuses that alone: an entry the preset holds is still compared. In byte order, each once; an empty list is refused, leave the key out",
                   "items": {
                     "type": "string",
                     "minLength": 1,
