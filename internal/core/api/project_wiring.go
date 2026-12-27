@@ -201,6 +201,14 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 // maker quotes it; <id> is what the agent fills in.
 const PointerLine = "This project's rules come from gragas: `gragas query` answers a question over them, `gragas schema` says what a query can ask, `gragas status` says where the project stands, and `gragas explain <id>` explains one rule."
 
+// toTheRepositorysHooks is said where a hook line's place is git's own folder,
+// which check does not read.
+const toTheRepositorysHooks = "check reads a hook in the repository alone, so one in .git/hooks does not count. " +
+	"To have both there, save the pre-commit and the pre-push file in .githooks at the repository's root in place of .git/hooks, " +
+	"make them executable, and run once in each clone: git config core.hooksPath .githooks. " +
+	"Git runs a hook in .githooks only once that is set, and from then on runs none that lies in .git/hooks. " +
+	"It then runs whatever hooks the checked-out branch holds, another person's branch too"
+
 // ownLines are gragas's own lines: the hook per tier, the CI step, the
 // pointer and a line for each path of ignore, each with its place in files.
 func ownLines(ask ProjectWiringAsk, files wired, ignore []string) ([]model.WiringLine, error) {
@@ -227,6 +235,10 @@ func ownLines(ask ProjectWiringAsk, files wired, ignore []string) ([]model.Wirin
 		hook(model.TierPrePush, "gragas", check, ""),
 		atPlace(model.WiringLine{Kind: model.WiringCI, Text: check}, files.ci(), "after the install"),
 		atPlace(pointer, files.in(model.WiringAsLine, "AGENTS.md", ""), "the line that points the agent at the rules"),
+	}
+	// said once, for both hook lines: the setting it names moves every hook
+	if path.Dir(out[0].Place.File) == gitHooks {
+		out[0].Where += ". " + toTheRepositorysHooks
 	}
 	if rules != "" {
 		// above check: a hook ends with its last command's code, which has to be check's

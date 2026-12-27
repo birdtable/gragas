@@ -45,11 +45,19 @@ tier-contract  hooks/pre-push  gates.hooks.1 (task pre-push
                                hook): there is no pre-push
                                hook file (hooks/pre-push,
                                .githooks/pre-push,
-                               .husky/pre-push) Fix: mend
-                               what this names, or write an
-                               exception for the rule with
-                               its end day in
-                               gate/exemptions.yaml
+                               .husky/pre-push); git runs a
+                               hook in hooks or .githooks
+                               only once core.hooksPath
+                               names that folder, the
+                               setting moves every hook, so
+                               the pre-commit hook goes
+                               there too, and a hook in
+                               .git/hooks is not in the
+                               repository, so it doesn't
+                               count Fix: mend what this
+                               names, or write an exception
+                               for the rule with its end day
+                               in gate/exemptions.yaml
 
 Not checked
   systems: none declared in .gragas/systems, so one build
