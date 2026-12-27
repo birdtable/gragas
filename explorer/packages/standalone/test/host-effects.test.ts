@@ -107,6 +107,33 @@ test("an unchanged height is not posted again", () => {
   expect(h.posted).toHaveLength(1);
 });
 
+test("a height of 0 is not posted; the real one after it is", () => {
+  const h = harness(undefined, [0]);
+  expect(h.posted).toEqual([]);
+  h.change(480);
+  vi.advanceTimersByTime(100);
+  expect(h.posted.map((p) => p.message)).toEqual([
+    { type: "gragas:height", height: 480 },
+  ]);
+});
+
+test("a height that goes to 0 posts nothing, and a smaller one after it is posted", () => {
+  const h = harness(undefined, [300]);
+  h.change(0);
+  vi.advanceTimersByTime(100);
+  h.change(300);
+  vi.advanceTimersByTime(100);
+  expect(h.posted).toHaveLength(1);
+  h.change(0);
+  vi.advanceTimersByTime(100);
+  h.change(250);
+  vi.advanceTimersByTime(100);
+  expect(h.posted.map((p) => p.message)).toEqual([
+    { type: "gragas:height", height: 300 },
+    { type: "gragas:height", height: 250 },
+  ]);
+});
+
 test("the stop ends the observer and drops a pending post", () => {
   const h = harness(undefined, [300]);
   h.change(400);

@@ -29,8 +29,8 @@ export interface HeightPosts {
 
 /**
  * Posts the height now, then once a layout change has settled for `wait`
- * milliseconds, and only when it differs from the last one posted. Returns the
- * stop.
+ * milliseconds, and only when it differs from the last one posted. A height of
+ * 0 is never posted. Returns the stop.
  */
 export function startHeightPosts(posts: HeightPosts): () => void {
   const { target, origin, measure, observe, wait = 100 } = posts;
@@ -42,7 +42,9 @@ export function startHeightPosts(posts: HeightPosts): () => void {
   const post = (): void => {
     pending = undefined;
     const height = Math.ceil(measure());
-    if (height === last) return;
+    // A page not yet drawn measures 0. A host that takes it closes the frame,
+    // and a browser may then stop reporting the frame's size changes.
+    if (height === 0 || height === last) return;
     last = height;
     target.postMessage({ type: "gragas:height", height }, origin ?? "*");
   };
