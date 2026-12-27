@@ -49,6 +49,8 @@ type placedCheck struct {
 	units []unit
 	// in is what the placed files are built from.
 	in projectBooked
+	// bare is filled with the second build of each built file.
+	bare map[string]bareBuild
 	// built is, by tool, the files its plugin's build answered: no entry
 	// where the run had no answer of it.
 	built map[string][]project.PlaceFile
@@ -228,6 +230,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 		return notHeld(err)
 	}
 	c.built[tool] = built.files
+	c.keepBare(tool, own, one, built.files)
 	for _, line := range built.lacking {
 		c.unchecked(line)
 	}
@@ -297,3 +300,30 @@ const (
 	takeAway    = "type " + presetLine + " to take it away"
 	takeRelease = "move it away, then type " + presetLine + " to place the release's; lines of your own go in the file its tool's plugin builds in"
 )
+
+// keepBare keeps, for each file of files the build of tool answered, the way
+// to build it again with nothing the project's own file says.
+func (c *placedCheck) keepBare(tool string, own ownSettings, one toPlace, files []project.PlaceFile) {
+	if !slices.Contains(one.builds, tool) {
+		return
+	}
+	own.bare = true
+	in := c.in
+	for _, f := range files {
+		if f.Tool != tool {
+			continue
+		}
+		name := f.Name
+		c.bare[path.Join(c.l.Folder, f.Path())] = func(ctx context.Context) (string, error) {
+			got, err := own.built(ctx, one, in)
+			if err != nil {
+				return "", err
+			}
+			at := slices.IndexFunc(got.files, func(g project.PlaceFile) bool { return g.Tool == tool && g.Name == name })
+			if at < 0 {
+				return "", errors.New("the build wrote no " + name)
+			}
+			return string(got.files[at].Data), nil
+		}
+	}
+}
