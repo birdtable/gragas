@@ -87,8 +87,8 @@ func linesToAdd(j *journalProcess) []string {
 	out := slices.Clone(j.sc.out.Said)
 	for _, screen := range j.sc.out.Shown {
 		for _, b := range screen.Blocks() {
-			if l, ok := b.(model.List); ok && len(l.Items) > 0 && strings.HasPrefix(l.Items[0], "Add these to the project") {
-				out = append(out, l.Items...)
+			if c, ok := b.(model.Copied); ok {
+				out = append(out, c.Lines...)
 			}
 		}
 	}

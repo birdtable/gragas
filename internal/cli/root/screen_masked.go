@@ -140,6 +140,9 @@ func maskedBlock(mask func(string) string, b model.Block) model.Block {
 	case model.List:
 		x.Items = all(x.Items)
 		return x
+	case model.Copied:
+		x.Lines = all(x.Lines)
+		return x
 	case model.Note:
 		x.Text = mask(x.Text)
 		return x

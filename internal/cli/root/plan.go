@@ -97,7 +97,7 @@ func (h planHost) End(e run.Ending, lead ...model.Block) int {
 				at--
 			}
 		}
-		lead = slices.Insert(slices.Clone(lead), at, model.Block(model.Note{}), model.Block(model.List{Items: lines}))
+		lead = slices.Insert(slices.Clone(lead), at, model.Block(model.Note{}), model.Block(model.Copied{Lines: lines}))
 	}
 	return h.s.end(ending{word: e.Word, what: e.What, next: e.Next, steps: e.Steps, prose: e.Prose}, lead...)
 }

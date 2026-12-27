@@ -16,8 +16,8 @@ type Screen struct {
 }
 
 // A Block is one part of a Screen. The set is closed: Heading, Reads, Table,
-// List, Note, DryRunFooter and Closing, and nothing outside this package can
-// add one.
+// List, Copied, Note, DryRunFooter and Closing, and nothing outside this
+// package can add one.
 type Block interface {
 	block()
 }
@@ -47,6 +47,10 @@ type Table struct {
 // List is lines under one another, one item each.
 type List struct{ Items []string }
 
+// Copied is lines a person copies, such as the ones to add to a file. Each is
+// drawn whole and at the margin; only a terminal too narrow for one breaks it.
+type Copied struct{ Lines []string }
+
 // Note is a supporting line, less loud than the rest.
 type Note struct{ Text string }
 
@@ -67,6 +71,7 @@ func (Heading) block()      {}
 func (Reads) block()        {}
 func (Table) block()        {}
 func (List) block()         {}
+func (Copied) block()       {}
 func (Note) block()         {}
 func (DryRunFooter) block() {}
 func (Closing) block()      {}
