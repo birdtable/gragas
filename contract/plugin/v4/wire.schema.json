@@ -861,7 +861,7 @@
     "folder": {
      "type": "string",
      "maxLength": 4096,
-     "description": "from the repository's root; empty is the root"
+     "description": "from the repository's root; empty is the root. A file that lies below the folders of several packages belongs to the deepest of them alone, so a package's entries do not hold below the folder of a package inside it"
     },
     "tags": {
      "type": "array",
