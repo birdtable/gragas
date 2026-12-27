@@ -289,13 +289,15 @@ func gatedProblems(t *testing.T, paths []string) (out []string) {
 }
 
 // extraSpec is what extraChecksProblems holds a call to: the Taskfile's targets, the budget rows in seconds by task, the shared
-// workflow's file name (lib), the longest timeout in minutes, and the ci-* targets the caller need not run (except).
+// workflow's file name (lib), the longest timeout in minutes, the ci-* targets the caller need not run (except), and the
+// one job that calls lib for something else and so gives no extra-checks (bare).
 type extraSpec struct {
 	targets    map[string]bool
 	budgets    map[string]int
 	lib        string
 	maxMinutes int
 	except     map[string]bool
+	bare       string
 }
 
 // extraChecksProblems is what is wrong with the extra-checks of each call of the shared go-lib workflow in the
@@ -320,7 +322,9 @@ func extraChecksProblems(t *testing.T, name, doc string, spec extraSpec) (out []
 		calls++
 		raw, ok := j.With["extra-checks"]
 		if !ok {
-			out = append(out, name+": job "+job+" calls "+strings.TrimSuffix(lib, ".yml")+" without extra-checks, so the tests and checks of this repository run nowhere")
+			if job != spec.bare {
+				out = append(out, name+": job "+job+" calls "+strings.TrimSuffix(lib, ".yml")+" without extra-checks, so the tests and checks of this repository run nowhere")
+			}
 			continue
 		}
 		// An input is a string at the workflow's edge, so a list may arrive as its JSON text.
@@ -803,19 +807,19 @@ func TestTheNightlyExtraChecksAreTheTaskfilesCITargetsWithinTheirBudgets(t *test
 			t.Errorf("with %s, the nightly entry is not red for %q: %v", name, tc.want, got)
 		}
 	}
-	got, calls := extraChecksProblems(t, ".github/workflows/long-runs.yml", read(t, ".github/workflows/long-runs.yml"), extraSpec{targets: targets, budgets: budgets, lib: "go-nightly.yml", maxMinutes: 60, except: targets})
-	if calls != 1 {
-		t.Errorf("long-runs.yml holds %d go-nightly calls, want the one", calls)
+	got, calls := extraChecksProblems(t, ".github/workflows/long-runs.yml", read(t, ".github/workflows/long-runs.yml"), extraSpec{targets: targets, budgets: budgets, lib: "go-nightly.yml", maxMinutes: 60, except: targets, bare: scanJob})
+	if calls != 2 {
+		t.Errorf("long-runs.yml holds %d go-nightly calls, want two: the night and the scan alone", calls)
 	}
 	for _, p := range got {
 		t.Error(p)
 	}
 }
 
-// cgoProblems: in the workflow file, the one job that calls birdtable/ci's callee (go-lib.yml or
+// cgoProblems: in the workflow file, each of the want jobs that call birdtable/ci's callee (go-lib.yml or
 // go-nightly.yml) sets cgo: true, so every job of it that sets up Go builds and tests with
 // CGO_ENABLED=1, the store's DuckDB engine among the code, the Windows leg too.
-func cgoProblems(file, callee, text string) []string {
+func cgoProblems(file, callee, text string, want int) []string {
 	var w struct {
 		Jobs map[string]struct {
 			Uses string  `json:"uses"`
@@ -836,33 +840,37 @@ func cgoProblems(file, callee, text string) []string {
 			out = append(out, file+": job "+name+" calls "+callee+" without cgo: true")
 		}
 	}
-	if calls != 1 {
-		out = append(out, file+": "+strconv.Itoa(calls)+" calls of "+callee+", want one")
+	if calls != want {
+		out = append(out, file+": "+strconv.Itoa(calls)+" calls of "+callee+", want "+strconv.Itoa(want))
 	}
 	slices.Sort(out)
 	return out
 }
 
-// TestTheGoCallersBuildWithCgo: test.yml's go-lib call and long-runs.yml's go-nightly call each set
-// cgo: true. Risk: a caller that drops it tests a build that is not the one that ships, and the
+// TestTheGoCallersBuildWithCgo: test.yml's go-lib call and long-runs.yml's two go-nightly calls each set
+// cgo: true. Risk: a caller that drops it tests or scans a build that is not the one that ships, and the
 // Windows leg goes back to cgo off with nothing red.
 func TestTheGoCallersBuildWithCgo(t *testing.T) {
 	t.Parallel()
 	const line = "      cgo: true\n"
-	for _, c := range []struct{ file, callee string }{{testWorkflowFile, "go-lib.yml"}, {longRunsFile, "go-nightly.yml"}} {
+	for _, c := range []struct {
+		file, callee string
+		calls        int
+	}{{testWorkflowFile, "go-lib.yml", 1}, {longRunsFile, "go-nightly.yml", 2}} {
 		text := read(t, c.file)
-		if p := cgoProblems(c.file, c.callee, text); len(p) > 0 {
+		if p := cgoProblems(c.file, c.callee, text, c.calls); len(p) > 0 {
 			t.Errorf("%s", strings.Join(p, "\n"))
 		}
-		if strings.Count(text, line) != 1 {
-			t.Fatalf("the plant finds %d of %q in %s, want one", strings.Count(text, line), line, c.file)
+		parts := strings.Split(text, line)
+		if len(parts) != c.calls+1 {
+			t.Fatalf("the plant finds %d of %q in %s, want %d", len(parts)-1, line, c.file, c.calls)
 		}
-		for name, planted := range map[string]string{
-			"cgo removed": strings.Replace(text, line, "", 1),
-			"cgo false":   strings.Replace(text, line, "      cgo: false\n", 1),
-		} {
-			if got := strings.Join(cgoProblems(c.file, c.callee, planted), "\n"); !strings.Contains(got, "without cgo: true") {
-				t.Errorf("%s, %s: want a problem saying it calls %s without cgo: true, got:\n%s", c.file, name, c.callee, got)
+		for i := range c.calls {
+			for name, to := range map[string]string{"cgo removed": "", "cgo false": "      cgo: false\n"} {
+				planted := strings.Join(parts[:i+1], line) + to + strings.Join(parts[i+1:], line)
+				if got := strings.Join(cgoProblems(c.file, c.callee, planted, c.calls), "\n"); !strings.Contains(got, "without cgo: true") {
+					t.Errorf("%s, %s in call %d: want a problem saying it calls %s without cgo: true, got:\n%s", c.file, name, i+1, c.callee, got)
+				}
 			}
 		}
 	}

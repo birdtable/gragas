@@ -19,11 +19,19 @@ type longRuns struct {
 		Schedule []struct {
 			Cron string `json:"cron"`
 		} `json:"schedule"`
+		Dispatch struct {
+			Inputs map[string]struct {
+				Type    string `json:"type"`
+				Default any    `json:"default"`
+			} `json:"inputs"`
+		} `json:"workflow_dispatch"`
 	} `json:"on"`
 	Permissions map[string]string `json:"permissions"`
 	Jobs        map[string]struct {
+		Name        string            `json:"name"`
 		If          string            `json:"if"`
 		Uses        string            `json:"uses"`
+		With        ciTexts           `json:"with"`
 		Needs       []string          `json:"needs"`
 		Permissions map[string]string `json:"permissions"`
 	} `json:"jobs"`
@@ -283,6 +291,68 @@ func releaseCallLimitProblems(taskfile, script string) []string {
 	return out
 }
 
+// scanJob is the job that runs the vulnerability scan alone, on a dispatch with the input scan on.
+const scanJob = "scan"
+
+// scanOnlyProblems is what is wrong with the dispatch that runs the scan alone: the input scan is not a boolean that is
+// off by default; nightly or release-dry-run is not skipped by it alone, so a schedule or a plain dispatch leaves part of
+// the night out; the job scan does not run by it alone, under the name nightly, through go-nightly, with no other system,
+// race or fuzz; it differs from nightly in any other input, so it can scan less than the night does; either scans less
+// than the three systems; or another job takes the name nightly, which the release reads.
+func scanOnlyProblems(w longRuns) []string {
+	var out []string
+	if in, ok := w.On.Dispatch.Inputs["scan"]; !ok || in.Type != "boolean" || in.Default != false {
+		out = append(out, "the dispatch has no boolean input scan that is off by default")
+	}
+	for _, name := range []string{"nightly", "release-dry-run"} {
+		if w.Jobs[name].If != "${{ !inputs.scan }}" {
+			out = append(out, "job "+name+" is not skipped by the input scan alone: its if is "+strconv.Quote(w.Jobs[name].If))
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(w.Jobs)) {
+		if name != "nightly" && name != scanJob && w.Jobs[name].Name == "nightly" {
+			out = append(out, "job "+name+" is named nightly, so the release may read it for the scan")
+		}
+	}
+	night, scan := w.Jobs["nightly"], w.Jobs[scanJob]
+	if night.Name != "" && night.Name != "nightly" {
+		out = append(out, "job nightly is named "+night.Name+", not nightly")
+	}
+	if scan.Name != "nightly" || scan.If != "${{ inputs.scan }}" || !nightlyCall.MatchString(scan.Uses) {
+		return append(out, "job scan is not a call of go-nightly at main, named nightly, that runs by the input scan alone")
+	}
+	off := map[string]string{"os-pr": "[]", "os-extra": "[]", "race": "off", "fuzztime": "off"}
+	for key, want := range off {
+		if scan.With[key] != want {
+			out = append(out, "job scan does not set "+key+" to "+want)
+		}
+	}
+	// What only the long night has: its extra checks, how often it runs each test and how it spreads them.
+	nightAlone := []string{"extra-checks", "count", "only-if-moved", "macos-max-parallel"}
+	for key, want := range night.With {
+		if _, is := off[key]; !is && !slices.Contains(nightAlone, key) && scan.With[key] != want {
+			out = append(out, "job scan does not set "+key+" as job nightly does")
+		}
+	}
+	for key := range scan.With {
+		if _, is := off[key]; !is {
+			if _, has := night.With[key]; !has || slices.Contains(nightAlone, key) {
+				out = append(out, "job scan sets "+key+", which is not the scan's to set")
+			}
+		}
+	}
+	for name, job := range map[string]string{"nightly": night.With["vuln-goos"], scanJob: scan.With["vuln-goos"]} {
+		var systems []string
+		err := json.Unmarshal([]byte(job), &systems)
+		slices.Sort(systems)
+		if err != nil || !slices.Equal(systems, []string{"darwin", "linux", "windows"}) {
+			out = append(out, "job "+name+" does not scan linux, darwin and windows")
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
 var nightlyCall = regexp.MustCompile(`^birdtable/ci/\.github/workflows/go-nightly\.yml@main$`)
 
 // longRunsProblems is what is wrong with the text of a long-runs.yml: a schedule on the hour, a call that is
@@ -321,7 +391,11 @@ func longRunsProblems(w longRuns) []string {
 		if !maps.Equal(job.Permissions, want) {
 			out = append(out, "job "+name+" has permissions "+strings.Join(slices.Sorted(maps.Keys(job.Permissions)), ",")+", not the ones it needs")
 		}
-		if name != "report" && !slices.Contains(report.Needs, name) {
+		// The job scan never runs on the schedule, and the report counts a skipped job as red, so it must not read it.
+		switch reads := slices.Contains(report.Needs, name); {
+		case name == scanJob && reads:
+			out = append(out, "the report reads job scan, which the schedule skips, so every night is red")
+		case name != scanJob && name != "report" && !reads:
 			out = append(out, "the report does not read job "+name+", so its red is never reported")
 		}
 	}
@@ -329,6 +403,52 @@ func longRunsProblems(w longRuns) []string {
 		out = append(out, "job report runs off the nightly: a dispatch or a label run comments on the standing issue")
 	}
 	return out
+}
+
+// TestAScanDispatchRunsTheScanAndNothingElseRunsLess holds the dispatch with scan on: the job scan gives "nightly / deps"
+// for all three systems, and a schedule or a plain dispatch still runs the whole night. Risk: a tag that waits for a
+// whole night to be scanned, or an input that switches off the night or part of the scan.
+func TestAScanDispatchRunsTheScanAndNothingElseRunsLess(t *testing.T) {
+	t.Parallel()
+	var w longRuns
+	workflowInto(t, longRunsFile, &w)
+	for _, p := range scanOnlyProblems(w) {
+		t.Error(p)
+	}
+	text := read(t, longRunsFile)
+	const goos = `vuln-goos: '["linux", "darwin", "windows"]'`
+	for _, plant := range []struct {
+		name, from, to string
+		nth            int
+	}{
+		{"the input on by default", "default: false", "default: true", 0},
+		{"the night skipped on the schedule", "if: ${{ !inputs.scan }}", "if: ${{ !inputs.scan && github.event_name != 'schedule' }}", 0},
+		{"the dry run on a scan dispatch", "  release-dry-run:\n    if: ${{ !inputs.scan }}\n", "  release-dry-run:\n", 0},
+		{"the scan job on every run", "if: ${{ inputs.scan }}", "if: ${{ always() }}", 0},
+		{"the scan job under its own name", "    name: nightly\n", "", 0},
+		{"another job named nightly", "  report:\n", "  report:\n    name: nightly\n", 0},
+		{"a race run on a scan dispatch", "race: 'off'", "race: linux", 0},
+		{"the night without windows", goos, `vuln-goos: '["linux", "darwin"]'`, 0},
+		{"the scan without darwin", goos, `vuln-goos: '["linux", "windows"]'`, 1},
+		{"a report that reads the scan", "needs: [nightly, release-dry-run]", "needs: [nightly, release-dry-run, scan]", 0},
+	} {
+		at := 0
+		for i := 0; i <= plant.nth; i++ {
+			next := strings.Index(text[at:], plant.from)
+			if next < 0 {
+				t.Fatalf("plant %q changes nothing: its text is gone from %s", plant.name, longRunsFile)
+			}
+			at += next
+			if i < plant.nth {
+				at += len(plant.from)
+			}
+		}
+		var pw longRuns
+		ciDocInto(t, text[:at]+plant.to+text[at+len(plant.from):], &pw)
+		if len(scanOnlyProblems(pw))+len(longRunsProblems(pw)) == 0 {
+			t.Errorf("plant %q: judged sound", plant.name)
+		}
+	}
 }
 
 // TestTheNightlyReportsAndKeepsItself holds long-runs.yml's promises (docs/checks.md, On demand): it runs off
