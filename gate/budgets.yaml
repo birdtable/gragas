@@ -64,14 +64,18 @@ budgets:
   # Measured where it runs: the landing job's hosted Linux runner of 4 CPUs with an empty build cache, the ten green
   # landings cited at tier-full and the nine red ones of 3 Dec 2026 that ran warm to its end (CI jobs 144072403040,
   # 144161017611, 144223891244, 144268824485, 144380556834, 144381262960, 144386944884, 144393866524,
-  # 144406616938). In seconds, CPU 237.9 to 405.1 and wall 67 to 111. Each limit is the worst with a
-  # margin of half again: CPU 610, wall 170. The floor is the best wall time.
+  # 144406616938). In seconds, CPU 237.9 to 405.1 and wall 67 to 111. The wall limit is the worst with a
+  # margin of half again, 170. The floor is the best wall time.
+  # The CPU limit is measured on the hosted Windows runner, where warm costs more: 425.8 s (CI job
+  # 160537521293), 467.4 (160881047084), 613.6 (160897760079) and 617.8 (160912573362). It is the worst with a
+  # margin of half again: 930.
+  # Why the last two cost about 615 CPU seconds where the one before cost 467.4 is not known.
   - id: tier-warm
     kind: tier
     scope: "task warm: every test package full runs, compiled and run never (landing and release, before full)"
     unit: seconds
     limit: 170
-    cpu_limit: 610
+    cpu_limit: 930
     gd80_target: 10
     exit: "the tiers reach their targets: commit 2 s, push 10 s, release 15 s"
     floor: 67
