@@ -45,7 +45,7 @@ git push origin HEAD v1.0.0
 - `release` shows the version, the changelog, the proof and the fingerprint. It writes the release folder, `1.0.0` under the releases folder, and records the version and the tested set in the rulebook. It makes no commit.
 - `release tag` stores that folder as one commit and the tag `v1.0.0`. It moves no branch and pushes nothing.
 
-For the next release, give `--previous` the folder of the last one; gragas computes the version. A release has something to say when a rule, a binding or a preset changed, and also when something it ships did: a plugin, a guide or checker code. A plugin that moved by a patch, a minor or a major makes a release of that size, an added one a minor, a removed one a major; the same plugin version with other contents, a changed guide and changed checker code make at least a patch. The largest of these sets the version. With none of them, there is nothing to release.
+For the next release, give `--previous` the folder of the last one; gragas computes the version.
 
 ## What can stop you
 
