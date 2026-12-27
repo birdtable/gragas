@@ -118,18 +118,11 @@ func TestThePullRequestsAndTheNightlyHoldTheSharedToolsFolderToTheSameFiles(t *t
 	for _, p := range nightlyToolsProblems(t, pr, night) {
 		t.Error(p)
 	}
-	head, tail, ok := strings.Cut(night, "\n  scan:\n")
-	if !ok {
-		t.Fatal("long-runs.yml has no job scan to plant in")
-	}
-	inScan := func(old, repl string) string { return head + "\n  scan:\n" + strings.Replace(tail, old, repl, 1) }
 	for name, planted := range map[string][2]string{
-		"a file dropped from the nightly":    {pr, strings.Replace(night, "        tools.lock\n", "", 1)},
-		"a file added to the pull request":   {strings.Replace(pr, "        tools.lock\n", "        tools.lock\n        Taskfile.yml\n", 1), night},
-		"a file renamed":                     {pr, strings.Replace(night, "tools/go.sum", "tools/go.mod", 1)},
-		"no list in the nightly":             {pr, strings.Replace(night, "tools-key-files:", "tools-other:", 1)},
-		"no list in the scan's call alone":   {pr, inScan("tools-key-files:", "tools-other:")},
-		"a file dropped in the scan's alone": {pr, inScan("        tools.lock\n", "")},
+		"a file dropped from the nightly":  {pr, strings.Replace(night, "        tools.lock\n", "", 1)},
+		"a file added to the pull request": {strings.Replace(pr, "        tools.lock\n", "        tools.lock\n        Taskfile.yml\n", 1), night},
+		"a file renamed":                   {pr, strings.Replace(night, "tools/go.sum", "tools/go.mod", 1)},
+		"no list in the nightly":           {pr, strings.Replace(night, "tools-key-files:", "tools-other:", 1)},
 	} {
 		if planted[0] == pr && planted[1] == night {
 			t.Errorf("%s: the plant changes nothing", name)
