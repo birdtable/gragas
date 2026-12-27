@@ -6,6 +6,8 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestTheRemedyOfAMissingTaskfileSaysWhatToWrite: the finding knows that no
@@ -47,4 +49,36 @@ func TestACILineWithNoFileToNameIsASentenceOfItsOwn(t *testing.T) {
 		}
 	}
 	t.Error("no finding of the CI line")
+}
+
+// TestAnUnreadCIWithNoFileToNameEndsAtMakingItReadable: the folder of
+// workflows cannot be listed and git tracks a file in it, so gragas can name no
+// file to add to. Risk: the reason for that put in the middle of the fix, and
+// saying no CI is set up where one cannot be read. Planted failure: the line to
+// paste joined on.
+func TestAnUnreadCIWithNoFileToNameEndsAtMakingItReadable(t *testing.T) {
+	t.Parallel()
+	now := wired()
+	delete(now, wiredCI)
+	w, l := projectOf(t, goRules(rule("go.errors.1", "proposed", "task", "lint")), now, "go")
+	w.SeedRepo(l.Root, porttest.Repo{Index: wired(), Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"},
+		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: now}}})
+	a := asked()
+	a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets)
+	a.BaseRef, a.OpenHistory = "origin/main", func() (port.History, error) { return w.Ports().History, nil }
+	ports := w.Ports()
+	ports.Tree = unlisted{ports.Tree, ".github/workflows"}
+	got, err := coreapi.CheckProjectLoaded(t.Context(), ports, l, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range ofKind(got, model.GateWiringMissing) {
+		if f.Entity == "the CI line" {
+			if f.Fix != "make the CI file readable to gragas" {
+				t.Errorf("the fix = %q", f.Fix)
+			}
+			return
+		}
+	}
+	t.Errorf("no finding of the CI line: %+v, %+v", got.Findings, got.NotChecked)
 }

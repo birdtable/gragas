@@ -120,8 +120,11 @@ func ciLine(ctx context.Context, in wiredProject, sought soughtLine, out model.P
 		if was {
 			msg = line + since + " is not found now: " + mask(strings.Join(why, "; "))
 		}
-		out.Findings = append(out.Findings, gateFinding(model.GateWiringMissing, what, "", 0, msg,
-			"make the CI file readable to gragas, or "+paste))
+		fix := "make the CI file readable to gragas"
+		if wl.Place.Unknown == "" {
+			fix += ", or " + paste
+		}
+		out.Findings = append(out.Findings, gateFinding(model.GateWiringMissing, what, "", 0, msg, fix))
 		return out
 	}
 	first, msg := "", "no file it is looked for in is there"

@@ -79,10 +79,15 @@ func (c *placedCheck) namedFile(repo fs.FS, places []string, tool string, s *plu
 		line = plainWords
 	}
 	config := &plugin.ToolConfig{Files: c.configNames(tool)}
-	lines, err := settingLines(tool, s, config, line, wired{repo: repo})
+	lines, err := settingLines(tool, s, config, line, wired{repo: projectFolder(repo, c.l.Folder)})
 	if err != nil {
 		c.unchecked(tool + ": whether " + at + " is named was not checked: " + err.Error())
 		return
+	}
+	// the place was looked for below the project's folder, and is said from the root
+	if wl := &lines[0]; wl.Place.File != "" {
+		wl.Place.File = path.Join(c.l.Folder, wl.Place.File)
+		wl.Where = wl.Place.Words()
 	}
 	paste := "; " + addLine(lines[0], "put it in the tool's config yourself", lines[0].Text)
 	if s.At != nil {
