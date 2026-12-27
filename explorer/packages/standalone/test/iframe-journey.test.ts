@@ -29,6 +29,10 @@ const HeardListSchema = z.array(
   z.object({ origin: z.string(), data: z.unknown() }),
 );
 type Heard = z.infer<typeof HeardListSchema>[number];
+const HeightSchema = z.object({
+  type: z.literal("gragas:height"),
+  height: z.number(),
+});
 
 const host = fileURLToPath(
   new URL("../samples/iframe-host.html", import.meta.url),
@@ -206,18 +210,38 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
 
   /** Waits until the frame is as tall as its content, as the host set it. */
   async function settled(o: Opened): Promise<number> {
-    await expect
-      .poll(
-        async () => Math.abs((await frameHeight(o)) - (await contentHeight(o))),
-        { timeout: 10_000 },
-      )
-      .toBeLessThanOrEqual(1);
+    try {
+      await expect
+        .poll(
+          async () =>
+            Math.abs((await frameHeight(o)) - (await contentHeight(o))),
+          { timeout: 10_000 },
+        )
+        .toBeLessThanOrEqual(1);
+    } catch (cause) {
+      const heights = `the frame is ${await frameHeight(o)} px high and its content ${await contentHeight(o)} px`;
+      throw new Error(
+        `${heights}; the host heard ${JSON.stringify(await heard(o.page))}`,
+        { cause },
+      );
+    }
     return frameHeight(o);
+  }
+
+  /** Writes the first height the host heard, to tell whether it was 0. */
+  async function writeFirstHeight(o: Opened, route: string): Promise<void> {
+    const first = (await heard(o.page))
+      .map((m) => HeightSchema.safeParse(m.data))
+      .find((m) => m.success);
+    process.stdout.write(
+      `first height posted: ${name}, ${scheme}, ${route}, ${first?.data.height ?? "none"}\n`,
+    );
   }
 
   test("the host hears ready, then heights, from the frame's origin only, and the frame grows to fit", async () => {
     const o = await open("/rules");
     const height = await settled(o);
+    await writeFirstHeight(o, "/rules");
     expect(height).toBeGreaterThan(150);
     const messages = await heard(o.page);
     expect(messages.length).toBeGreaterThanOrEqual(2);
@@ -258,6 +282,7 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
   test("a route change inside the frame moves focus to its heading, retitles it and resizes it", async () => {
     const o = await open("/health");
     const before = await settled(o);
+    await writeFirstHeight(o, "/health");
     await o.frame.evaluate(() => {
       window.location.hash = "#/rules";
     });
