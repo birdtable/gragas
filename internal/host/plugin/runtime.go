@@ -121,6 +121,10 @@ const (
 	// call ends near TimeLimit. The most in one function of a shipped plugin is
 	// 103, and the limit leaves about a quarter over that.
 	BulkLimit = 128
+	// PollLimit is the most entries one poll_oneoff call may list. It bounds
+	// the memory the host holds for one call. A guest built by Go lists at
+	// most 65,535.
+	PollLimit = 1 << 16
 )
 
 // compileWorkers is how many of wazero's workers compile a module. With more
