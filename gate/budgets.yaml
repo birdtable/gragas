@@ -377,18 +377,14 @@ budgets:
   - {id: ci-explorer-test-b, kind: task, unit: seconds, limit: 600}
   - {id: ci-explorer-test-c, kind: task, unit: seconds, limit: 600}
   # The members rest on the drain run's group times, each with the floor of five minutes, the lint group a minute over it.
-  - {id: ci-os-code, kind: task, unit: seconds, limit: 480}
-  - {id: ci-gate-lists, kind: task, unit: seconds, limit: 480}
+  - {id: ci-lists, kind: task, unit: seconds, limit: 480}
   - {id: ci-standin, kind: task, unit: seconds, limit: 480}
   # The scan of a branch's commits is seconds; the row is the floor.
-  - {id: ci-secrets, kind: task, unit: seconds, limit: 480}
-  - {id: ci-gate-registry, kind: task, unit: seconds, limit: 480}
-  - {id: ci-self-check, kind: task, unit: seconds, limit: 480}
+  - {id: ci-secrets-self-check, kind: task, unit: seconds, limit: 480}
   - {id: ci-plugin-limits, kind: task, unit: seconds, limit: 480}
-  - {id: ci-wide-packages, kind: task, unit: seconds, limit: 480}
   - {id: ci-explorer-typecheck, kind: task, unit: seconds, limit: 540}
   - {id: ci-explorer-lint, kind: task, unit: seconds, limit: 540}
-  - {id: ci-generated-files, kind: task, unit: seconds, limit: 480}
+  - {id: ci-generated, kind: task, unit: seconds, limit: 480}
   # The night's release-tier rows (long-runs.yml), which go-nightly holds to an hour, not the ten minutes of the pull request's: each starts at the
   # hour its timeout starts at and is lowered to the first run's measured time, times 1.5, with that run's url. The tier is run in parts, tests,
   # gragas, root, heavy and checks on each system and secrets on Linux, since a system's parts together are over an hour.

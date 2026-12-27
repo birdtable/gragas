@@ -112,14 +112,14 @@ func missedCanary(out string, ok bool, token string) string {
 // canaryMember is a member of the Taskfile, and the SCAN it is given, if any.
 type canaryMember struct{ name, scan string }
 
-// canaryMembers are the runs that must each find the canary: secrets,
-// ci-secrets (the caller's job of it) and secrets-full as the Taskfile runs
-// them, and the tree pass alone, since secrets-full stops at its first red
-// pass, the history.
+// canaryMembers are the runs that must each find the canary: secrets (the
+// caller's job runs it as a dep of ci-secrets-self-check, which
+// TestEveryShortCheckRunsInOneOfTheMergedTasks holds) and secrets-full as the
+// Taskfile runs them, and the tree pass alone, since secrets-full stops at its
+// first red pass, the history.
 func canaryMembers() []canaryMember {
 	return []canaryMember{
 		{name: "secrets"},
-		{name: "ci-secrets"},
 		{name: "secrets-full"},
 		{name: "secrets-scan", scan: "tree"},
 	}
