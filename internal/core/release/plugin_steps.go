@@ -107,11 +107,14 @@ func atLeast(b Bumped, previous string, steps []PluginStep) (Bumped, error) {
 	return Bumped{Version: next(v, level), Level: level}, nil
 }
 
-// pluginNote is note with the plugins' steps said after it, or said alone
-// where the release has no entry of its own.
-func pluginNote(note string, entries int, steps []PluginStep) string {
+// releaseNote is the note a plan proposes. With no step of what the release
+// ships it is that of b. With steps the sentence on the rules is picked by
+// their own size, rules, so that a size a plugin set says nothing of them;
+// it promises nothing about what passes today, as a plugin can find more; and
+// the steps follow it, or stand alone where the release has no entry.
+func releaseNote(b Bumped, rules Level, entries int, steps []PluginStep) string {
 	if len(steps) == 0 {
-		return note
+		return proposedNote(b, entries)
 	}
 	lines := make([]string, len(steps))
 	for i, s := range steps {
@@ -120,6 +123,10 @@ func pluginNote(note string, entries int, steps []PluginStep) string {
 	said := "Of what this release ships: " + strings.Join(lines, "; ") + "."
 	if entries == 0 {
 		return said
+	}
+	note := proposedNote(Bumped{Level: rules}, entries)
+	if cut, promised := strings.CutSuffix(note, "; nothing you pass today fails."); promised {
+		note = cut + "."
 	}
 	return note + " " + said
 }
@@ -137,8 +144,8 @@ func CodeSteps(before, now []model.CheckerRecord) []PluginStep {
 	was, is := digests(before), digests(now)
 	var out []PluginStep
 	for _, name := range bothKeys(was, is) {
-		if was[name] != is[name] {
-			out = append(out, PluginStep{"the checker code " + name + " has other contents", LevelPatch})
+		if how := differs(was, is, name, "has other contents"); how != "" {
+			out = append(out, PluginStep{"the checker code " + name + " " + how, LevelPatch})
 		}
 	}
 	return out
@@ -158,11 +165,26 @@ func GuideSteps(before, now []model.File) []PluginStep {
 
 	var out []PluginStep
 	for _, p := range bothKeys(was, is) {
-		if was[p] != is[p] {
-			out = append(out, PluginStep{"the guide " + p + " has other words", LevelPatch})
+		if how := differs(was, is, p, "has other words"); how != "" {
+			out = append(out, PluginStep{"the guide " + p + " " + how, LevelPatch})
 		}
 	}
 	return out
+}
+
+// differs is how is[key] differs from was[key], in words: "" where it does not.
+func differs(was, is map[string]string, key, changed string) string {
+	before, held := was[key]
+	now, kept := is[key]
+	switch {
+	case !held:
+		return "is new"
+	case !kept:
+		return "is no longer shipped"
+	case before != now:
+		return changed
+	}
+	return ""
 }
 
 // bothKeys is each key of a or of b, once, in canon's order.

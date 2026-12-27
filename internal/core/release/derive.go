@@ -55,6 +55,8 @@ type Derivation struct {
 
 // Derived is what a Derivation gives for one bundle.
 type Derived struct {
+	// rules is the size the rules alone ask, before what ships raised it.
+	rules Level
 	// Bumped is the release's bump from the previous version.
 	Bumped Bumped
 	// Changelog is this release's changelog.
@@ -82,7 +84,7 @@ func Derive(b model.Bundle, d Derivation) (Derived, error) {
 	}
 	out.Changelog, err = Changelog(ChangelogInputs{
 		Version: b.Release.Version, Date: b.Release.Date, Bumped: out.Bumped, Delta: delta,
-		Was: was, Now: b.Code, Actions: d.Actions, NoWarning: d.NoWarning, DiffLink: d.DiffLink, Words: d.Words, Plugins: d.Plugins,
+		Was: was, Now: b.Code, Actions: d.Actions, NoWarning: d.NoWarning, DiffLink: d.DiffLink, Words: d.Words, Plugins: d.Plugins, RulesLevel: out.rules,
 	})
 	if err != nil {
 		return Derived{}, err
@@ -120,6 +122,7 @@ func bumpOf(b model.Bundle, d Derivation) (Derived, Delta, error) {
 	if err != nil {
 		return Derived{}, Delta{}, err
 	}
+	out.rules = bumped.Level
 	if bumped, err = atLeast(bumped, d.Previous.Release.Version, d.Plugins); err != nil {
 		return Derived{}, Delta{}, err
 	}

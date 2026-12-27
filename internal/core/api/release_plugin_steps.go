@@ -8,11 +8,14 @@ import (
 	"maps"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -57,6 +60,13 @@ func previousPluginFiles(p port.Ports, dir string) ([]model.File, error) {
 	}
 	if err != nil {
 		return nil, fmt.Errorf("read the previous release's plugins: %w", err)
+	}
+	// the two folder names go into the plan and the note as they are
+	for _, f := range files {
+		at := strings.Split(f.Path, "/")
+		if len(at) == 4 && (!pluginbundle.NameFormed(at[1]) || !pluginbundle.VersionFormed(at[2])) {
+			return nil, fmt.Errorf("read the previous release's plugins: %s is no plugin's name and version", plugin.Shown(at[1]+"/"+at[2]))
+		}
 	}
 	return files, nil
 }

@@ -89,4 +89,13 @@ func TestAShippedPluginThatDiffersIsAReleaseOfItsStep(t *testing.T) {
 			}
 		})
 	}
+	// a folder name of the last release goes into the plan and the note
+	t.Run("a name with a line break", func(t *testing.T) {
+		t.Parallel()
+		forged := maps.Clone(last)
+		forged["plugins/bad\nname/1.0.0/plugin.wasm"] = "x"
+		if got, err := harnessPlanned(t, forged, tool); err == nil || !strings.Contains(err.Error(), "no plugin's name and version") || strings.Contains(err.Error(), "bad\nname") {
+			t.Errorf("PlanRelease: note %q, %v; want the name refused and shown on one line", got.Changelog.Note, err)
+		}
+	})
 }

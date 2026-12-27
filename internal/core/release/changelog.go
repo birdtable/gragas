@@ -94,6 +94,8 @@ type ChangelogInputs struct {
 	Delta Delta
 	// Plugins are the steps of the shipped plugins, said in a proposed note.
 	Plugins []PluginStep
+	// RulesLevel is the size the rules alone ask, before Plugins raised it.
+	RulesLevel Level
 	// Was and Now are the checker code the old and the new release list.
 	Was, Now []model.CheckerRecord
 	// Actions is the closed table of phrases.
@@ -136,7 +138,7 @@ func Changelog(in ChangelogInputs) (model.ChangelogRelease, error) {
 	rel.Entries = b.out
 	rel.Note = in.Words.Note
 	if rel.Note == "" {
-		rel.Note = pluginNote(proposedNote(in.Bumped, len(rel.Entries)), len(rel.Entries), in.Plugins)
+		rel.Note = releaseNote(in.Bumped, in.RulesLevel, len(rel.Entries), in.Plugins)
 	}
 	return rel, nil
 }
