@@ -83,7 +83,9 @@ func (o ownSettings) servedIn(tool string, lines []plugin.AddLine) error {
 	}
 	why := o.say(tool) + " is not served yet for a project in a folder of its repository, as " + saidFolder(folder, o.say) +
 		" is: its build asks for a line in the project's own config, which gragas cannot count from a folder"
-	return &unserved{apply.NotReadyError{Reason: why, Hint: "there is no line to add for " + o.say(tool) + " yet", Advice: true}}
+	next := "there is no line to add for " + o.say(tool) + " in a folder yet: " + rootWay +
+		". That starts anew there, so what a .gragas in this folder has decided is not carried over"
+	return &unserved{apply.NotReadyError{Reason: why, Hint: next, Advice: true}}
 }
 
 // rulesByFolder are, by package folder, the rules of the entries a build was

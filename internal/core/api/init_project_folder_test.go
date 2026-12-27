@@ -76,6 +76,13 @@ func TestInitInAFolderRefusesAToolThatAsksForALine(t *testing.T) {
 		if out.Refusal != nil {
 			said = out.Refusal.Observed()
 		}
+		// the way out of a folder, which never says to take a .gragas away
+		if c.says == unservedSays {
+			if next := out.Refusal.Hint(); !strings.Contains(next, "run gragas init at the repository's root") ||
+				!strings.Contains(next, "not carried over") || strings.Contains(next, "remove") {
+				t.Errorf("%s: next = %q", name, next)
+			}
+		}
 		_, pinned := w.File(root, ".gragas/pin.json")
 		if out.Word != c.word || !strings.Contains(fmt.Sprint(said, out.Cause), c.says) || pinned != (c.word == model.Done) {
 			t.Errorf("%s: %s, %q %q, pin written %v", name, out.Word, said, out.Cause, pinned)
