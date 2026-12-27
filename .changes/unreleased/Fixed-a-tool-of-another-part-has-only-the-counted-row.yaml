@@ -1,3 +1,3 @@
 kind: Fixed
-body: "`check` and `status` no longer ask a project to act on a tool of a language it shows nothing of, when the release holds no plugin for that tool: a TypeScript project reads the rules of `govulncheck` once, counted with the rules of other parts."
+body: "`check` and `status` no longer ask a project to act on a tool of a language it shows nothing of, when the release holds no plugin for that tool: a Go project reads the rules of `vitest` once, counted with the rules of other parts."
 time: 2026-12-27T21:50:00.000000000Z
