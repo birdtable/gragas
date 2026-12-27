@@ -283,7 +283,7 @@ func TestCheckHoldsAPlacedFileToTheReleaseAndTheProjectsOwnSettings(t *testing.T
 		"not in the lock, and a person's":             {in: placedProject{bare: true, have: "mine\n"}, want: []string{differs, "is not release 1.0.0's: ", "move it away"}},
 		"the release does not ship the file":          {in: placedProject{own: "d on\n", unshipped: true}, want: []string{"not checked : the placed files were not held to release 1.0.0: ", "presets/standin/standin.conf"}},
 		"settings no plugin is there to merge": {in: placedProject{own: "d on\n", install: func(*porttest.World, model.Root) *porttest.StandinPlugin { return nil }},
-			want: []string{"not checked : the files placed for standin were not held to the project's own settings: no plugin is installed for standin", "gragas upgrade"}},
+			want: []string{"not checked standin: the files placed for standin were not held to the project's own settings: no plugin is installed for standin", "gragas upgrade"}},
 		"settings the plugin refuses": {in: placedProject{own: "d on\n", install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 			p := reads(w, root)
 			p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {

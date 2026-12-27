@@ -471,7 +471,8 @@ type ProjectCheck struct {
 	// each in a row of NotChecked; this is what the closing line counts.
 	Nested []string `json:"-"`
 	// Unread are the must rules a check could not judge for want of an
-	// installed build, which the closing line counts.
+	// installed build, or because a tool's build failed, which the closing line
+	// counts.
 	Unread []RuleID `json:"-"`
 	// Holds is how far the project holds its rules, as this check found it;
 	// nil when not every tool could be compared.

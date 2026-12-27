@@ -1,6 +1,8 @@
 package coreapi_test
 
 import (
+	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -54,5 +56,50 @@ func TestCheckNamesABuiltFileThatWasNeverPlaced(t *testing.T) {
 	}
 	if said := placedSaid(got); !strings.Contains(said, "the placed file "+placedAt+" is not there") || got.Word() != model.Findings {
 		t.Errorf("%s: %q\n%+v", got.Word(), said, got.NotChecked)
+	}
+}
+
+// TestACheckWhoseBuildFailsDoesNotEndDone: where a tool's build fails, the
+// project's own file was compared with nothing, so the row names the tool and
+// check ends not ready. Planted failure: a row of no tool, which ends nothing.
+func TestACheckWhoseBuildFailsDoesNotEndDone(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(plugin.BuildResponse) (plugin.BuildResponse, error){
+		"the plugin fails": func(got plugin.BuildResponse) (plugin.BuildResponse, error) {
+			return got, errors.New("the module trapped")
+		},
+		"an answer that is refused": func(got plugin.BuildResponse) (plugin.BuildResponse, error) {
+			got.Lines = []plugin.AddLine{{File: "app.cfg", At: "/extends", Form: plugin.LineFormString, Target: "nowhere"}}
+			return got, nil
+		},
+		"a placed file left out": func(got plugin.BuildResponse) (plugin.BuildResponse, error) {
+			got.Files = []plugin.BuiltFile{}
+			return got, nil
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			// the tool has a rule here and a config that is read, so no other
+			// check ends the run for it
+			c := buildsAs(nil, change)
+			c.bundle = boundStandin(t)
+			install := c.install
+			c.install = func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+				p := install(w, root)
+				readsTheProject(p, "package.json")
+				return p
+			}
+			got, _, err := c.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			named := got.Unjudged()
+			if got.Word() != model.NotReady || len(named) != 1 || named[0].Tool != "standin" || !strings.Contains(named[0].Msg, "were not held") {
+				t.Errorf("%s, want not ready by the row of the build:\n%+v", got.Word(), got.NotChecked)
+			}
+			if !slices.Contains(got.Unread, "go.errors.9") || got.NotJudged() == 0 {
+				t.Errorf("not judged = %d %v, want the tool's must rule", got.NotJudged(), got.Unread)
+			}
+		})
 	}
 }

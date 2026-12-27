@@ -54,6 +54,8 @@ type placedCheck struct {
 	built map[string][]project.PlaceFile
 	// hooks takes the hook line of each placed tool whose plugin gives a command of the tool's own
 	hooks *[]model.WiringLine
+	// rulesOf is how many bindings in play tool has, and the must rules they hold
+	rulesOf func(tool string) (int, []model.RuleID)
 }
 
 // placedChecks adds to out what is wrong with the files the lock's release
@@ -61,7 +63,8 @@ type placedCheck struct {
 // file kept beside them that nothing reads. A project that keeps no presets
 // folder, whose lock holds no placed file and whose release has no tool that
 // builds for its parts is not read further, and no release is opened for one
-// that has no lock. What could not be read is a row that names no tool:
+// that has no lock. What could not be read is a row that names no tool, and a
+// tool whose build failed is a row that names it (failed):
 // the lock's digests are held in any case (installedChecks). The error is a
 // plugin's run this machine could not hold, which halts the check as elsewhere.
 func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) (model.ProjectCheck, error) {
@@ -147,6 +150,19 @@ func (c *placedCheck) unchecked(msg string) {
 	c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Msg: msg})
 }
 
+// failed adds the row of a tool whose build failed. Nothing of the project's
+// own was compared, so the row names the tool: with a rule that applies here
+// check ends not ready, and each must rule of it counts as not judged.
+func (c *placedCheck) failed(tool, msg string) {
+	bindings, must := c.rulesOf(tool)
+	c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Tool: tool, Bindings: bindings, Msg: msg})
+	for _, id := range must {
+		if !slices.Contains(c.out.Unread, id) {
+			c.out.Unread = append(c.out.Unread, id)
+		}
+	}
+}
+
 // differs adds the finding of a placed file, or of the settings that are merged
 // into it, at the path at from the root.
 func (c *placedCheck) differs(at, msg, fix string) {
@@ -207,7 +223,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 		if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
 			why = withLine(r.Reason, r.Hint, c.say)
 		}
-		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + why)
+		c.failed(tool, "the files placed for "+tool+" were not held to the project's own settings: "+why)
 		return notHeld(err)
 	}
 	c.built[tool] = built.files
