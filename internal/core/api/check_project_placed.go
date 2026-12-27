@@ -131,6 +131,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		c.second(repo, tool)
 	}
 	c.namedFiles(repo)
+	c.nearConfigs(ctx)
 	c.dropped()
 	c.unread(kept, c.beside)
 	return c.out, halt
