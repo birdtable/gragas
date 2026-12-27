@@ -2,8 +2,9 @@
 # One leg of the install run, on the runner it runs on: gragas installed from a release archive,
 # never from a go build of the tree, from a new, empty home; the golangci-lint plugin added by path,
 # approved by digest on the command line; a one-rule rulebook released and tagged by it; the plugin as
-# that release ships it approved by the digest of a fresh project's lock; and `gragas check` over that
-# project, pinned to the release, ending green, then ending on a finding with govet switched off.
+# that release ships it approved from the release itself, before the project
+# can be pinned to it; and `gragas check` over that project, pinned to the release, ending green,
+# then ending on a finding with govet switched off.
 # release.yml and install-run.yml run it as birdtable/ci go-release's install-command on Linux and
 # macOS, over the archives go-release's build made.
 #
@@ -257,7 +258,7 @@ approved=$(gragas plugin list --json | jq '[.rows[] | select(.name == "golangci-
 # The release, its tag, a bare repository holding the tag, and the project pinned to it. The
 # project's plugin is the one the release ships, so none is added to it. A release ships a plugin's
 # manifest and module alone, and an approval is of the digest over every file of a bundle, so the one
-# above does not hold for the project: its lock is approved by a digest of its own below.
+# above does not hold for the release's: it gets an approval of its own below.
 git add -A
 git commit -q -m 'the book'
 mkdir "$work/releases"
@@ -271,25 +272,52 @@ grep -qw govet "$preset" || fail "the release's golangci-lint preset holds no go
 git clone -q --bare "$book" "$work/book.git"
 git -C "$work/book.git" fetch -q "$book" refs/tags/v1.0.0:refs/tags/v1.0.0
 cd "$project"
-gragas init --kind project --rulebook example --from "$work/book.git" --version 1.0.0 --parts go --apply
-# The two files the release ships are the bundle's own, byte for byte, before the project's lock is
-# approved with the digest gragas prints for it: no other bytes are approved than the pinned ones.
-shipped="$work/releases/1.0.0/plugins/golangci-lint/$plugin_version"
-# Two entries in all, and both of them files: a link or a folder is neither, and cmp below would follow a link.
-if [ "$(find "$shipped" -mindepth 1 | grep -c .)" -ne 2 ] || [ "$(find "$shipped" -mindepth 1 -type f | grep -c .)" -ne 2 ]; then
-  fail "the release ships something else of golangci-lint than the files plugin.json and plugin.wasm"
+# The release ships a plugin, and init builds no file of one this machine has not approved: the first
+# init ends 4 and writes nothing of the project, and leaves the release in the releases cache, which
+# the approval below reads.
+pin_to_book=(init --kind project --rulebook example --from "$work/book.git" --version 1.0.0 --parts go --apply)
+c=0
+refused=$(gragas "${pin_to_book[@]}" 2>&1) || c=$?
+printf '%s\n' "$refused"
+[ "$c" -eq 4 ] || fail "the first init ended $c, not 4"
+said=$(printf '%s\n' "$refused" | tr -d '\r' | tr '\n' ' ' | tr -s ' ')
+grep -qF 'release 1.0.0 of example has 1 plugin not approved on this machine' <<<"$said" ||
+  fail "the first init ended 4 for another reason than one plugin not approved"
+# Of its text the content hash and the digest are read, one of each; the command below is this
+# script's own, and the printed line is never run.
+hash=$(grep -oE -- '--content-hash t2:[0-9a-f]{64}' <<<"$said" | grep -oE 't2:[0-9a-f]{64}' || true)
+[ "$(printf '%s\n' "$hash" | grep -c .)" -eq 1 ] || fail "the first init names no one content hash"
+rows_digest=$(grep -oE -- '--digest sha256:[0-9a-f]{64}' <<<"$said" | grep -oE 'sha256:[0-9a-f]{64}' || true)
+[ "$(printf '%s\n' "$rows_digest" | grep -c .)" -eq 1 ] || fail "the first init names no one digest"
+# What is compared is what gets approved: the release's plugins as the tag holds them in the
+# repository init reads from. They are two plain files, byte for byte the pinned bundle's, before they
+# are approved: no other bytes are approved than the pinned ones.
+shipped="plugins/golangci-lint/$plugin_version"
+tree=$(git -C "$work/book.git" ls-tree -r refs/tags/v1.0.0 -- plugins)
+if [ "$(printf '%s\n' "$tree" | grep -c .)" -ne 2 ] || [ "$(printf '%s\n' "$tree" | grep -c '^100644 blob ')" -ne 2 ]; then
+  printf '%s\n' "$tree"
+  fail "the release ships something else of its plugins than two plain files"
 fi
 for f in plugin.json plugin.wasm; do
-  cmp "$shipped/$f" "$bundle/$f" || fail "the release's $f of golangci-lint is not the pinned bundle's, so nothing is approved"
+  git -C "$work/book.git" cat-file blob "refs/tags/v1.0.0:$shipped/$f" | cmp - "$bundle/$f" ||
+    fail "the release's $f of golangci-lint is not the pinned bundle's, so nothing is approved"
 done
-shown=$(gragas plugin approve --from-lock)
+# Without --apply first, so what the plugin may do stands in the log; its closing line must carry the
+# digest init named.
+from=(plugin approve --from "$work/book.git" --version 1.0.0 --content-hash "$hash")
+shown=$(gragas "${from[@]}")
 printf '%s\n' "$shown"
-line=$(printf '%s\n' "$shown" | tr -d '\r' | tr '\n' ' ' | tr -s ' ' | grep -oE 'gragas plugin approve --from-lock --digest sha256:[0-9a-f]{64} --apply' || true)
-[ "$(printf '%s\n' "$line" | grep -c .)" -eq 1 ] || fail "the approval screen of the project's lock ends on no one line to type"
-rows_digest=$(printf '%s\n' "$line" | grep -oE 'sha256:[0-9a-f]{64}')
-gragas plugin approve --from-lock --digest "$rows_digest" --apply
-approved=$(gragas plugin list --json | jq '[.rows[] | select(.name == "golangci-lint" and .approved)] | length' | tr -d '\r')
-[ "$approved" -eq 1 ] || fail "the project's golangci-lint does not read as approved"
+closing=$(printf '%s\n' "$shown" | tr -d '\r' | tr '\n' ' ' | tr -s ' ' | grep -oE -- '--digest sha256:[0-9a-f]{64} --apply' || true)
+[ "$closing" = "--digest $rows_digest --apply" ] ||
+  fail "the approval screen of the release ends on another digest than init named, so nothing is approved"
+gragas "${from[@]}" --digest "$rows_digest" --apply
+gragas "${pin_to_book[@]}"
+list=$(gragas plugin list --json)
+rows=$(printf '%s' "$list" | jq '.rows | length' | tr -d '\r')
+approved=$(printf '%s' "$list" | jq '[.rows[] | select(.name == "golangci-lint" and .approved)] | length' | tr -d '\r')
+if [ "$rows" -ne 1 ] || [ "$approved" -ne 1 ]; then
+  fail "the project's plugin list holds $rows plugins, golangci-lint approved $approved times; the run needs it alone, approved"
+fi
 # On a runner, where CI is set, a project with no merge base is a finding. The project is committed
 # on main and main is named as the base, so the merge base is HEAD, which is no finding.
 git config user.name 'install leg'
