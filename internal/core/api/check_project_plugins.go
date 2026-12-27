@@ -224,7 +224,8 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 	if err != nil {
 		failed := eachFailure(err)
 		p.broken = brokenBy(failed)
-		why := strings.Join(p.whyEach(failed), "; ")
+		older := olderRelease(tree, from, failed)
+		why := strings.Join(p.whyEach(failed), "; ") + older
 		for _, b := range bs {
 			ofTool := func(s audit.Source) bool { return s.Tool == b.Tool }
 			if !slices.ContainsFunc(rows, ofTool) && !slices.ContainsFunc(said, ofTool) {
@@ -233,7 +234,7 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 			}
 		}
 		if len(said) == 0 {
-			lines = append(lines, p.namingUnopened(ctx, a.Root, bs, failed)...)
+			lines = append(lines, p.namingUnopened(ctx, a.Root, bs, failed, older)...)
 		}
 		return rows, said, lines
 	}

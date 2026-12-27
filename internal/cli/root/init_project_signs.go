@@ -8,6 +8,8 @@ import (
 	"context"
 	"strings"
 
+	"github.com/spf13/cobra"
+
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -64,10 +66,11 @@ func (s *session) planParts(ctx context.Context, pr planRun, parts []string) int
 
 // proposeParts is the parts of a form that names none where nobody can be
 // asked: those the files show, with the ones always on, nil where the files
-// show none or the release cannot be read, as the plan then says.
+// show none or the release cannot be read, which refusedForm then says.
 func (s *session) proposeParts(ctx context.Context, f initFlags, read readChoices) []string {
 	got, err := read(f, f.kinds)
 	if err != nil {
+		s.releaseUnread = err
 		return nil
 	}
 	choices, seen := s.seeParts(ctx, got)
@@ -78,4 +81,17 @@ func (s *session) proposeParts(ctx context.Context, f initFlags, read readChoice
 	parts := coreapi.TickedParts(choices)
 	s.sayReport("the parts proposed: " + strings.Join(parts, ", ") + "; --parts decides")
 	return parts
+}
+
+// refusedForm ends the run on a form that does not hold. Where the release
+// could not be read for the parts to propose, and the answers that name it hold,
+// that reason is said and no --parts is asked for.
+func (s *session) refusedForm(cmd *cobra.Command, refused error, release func() error) int {
+	if s.releaseUnread == nil || release() != nil {
+		return s.usage(refused.Error(), helpLine(cmd))
+	}
+	if code, ended := s.olderBuild(s.releaseUnread); ended {
+		return code
+	}
+	return s.usage("no part is proposed for --parts, as the release could not be read: "+s.releaseUnread.Error(), helpLine(cmd))
 }

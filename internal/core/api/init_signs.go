@@ -112,3 +112,32 @@ func unfollowedParts(l project.Loaded, deps port.Dependencies, signs []model.Sig
 	}
 	return out
 }
+
+// baseLeftOut names the parts of the base layer that parts does not hold, "" where it holds them all. --parts is the
+// whole list, so it is said, and nothing is refused over it.
+func baseLeftOut(st model.Structure, parts []string) string {
+	var left []string
+	for _, layer := range st.Layers {
+		if layer.Slug != project.BaseLayer {
+			continue
+		}
+		for _, p := range layer.Parts {
+			if !slices.Contains(parts, p.Slug) {
+				left = append(left, p.Slug)
+			}
+		}
+	}
+	if len(left) == 0 {
+		return ""
+	}
+	return "base parts the pin does not follow, so none of their rules applies: " + strings.Join(left, ", ")
+}
+
+// baseLeftOutRows is check's row of baseLeftOut, none where the pin follows every base part.
+func baseLeftOutRows(st model.Structure, l project.Loaded) []model.NotChecked {
+	left := baseLeftOut(st, l.Pin.Parts())
+	if left == "" {
+		return nil
+	}
+	return []model.NotChecked{{Msg: left + "; to follow one, add its tag, \"part:\" and the part's name, to tags in " + l.PinPath}}
+}

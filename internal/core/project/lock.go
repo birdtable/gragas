@@ -109,7 +109,25 @@ func OtherLockForm(data []byte) string {
 
 // formatFault is the refusal of a lock of the format f, which is not LockFormat.
 func formatFault(f int) fault {
-	return faultf(otherForm+": use the gragas that wrote it, or "+LockAnew, f, LockFormat)
+	return faultf(otherForm+": "+lockWayOut(f), f, LockFormat)
+}
+
+// OlderLockWayOut is the way out of a lock of a format below LockFormat. Such a
+// lock pins a release this gragas cannot read either, so setting the project up
+// anew from that pin is no way out of it.
+const OlderLockWayOut = "the release notes of gragas say how a project set up with an older one is moved"
+
+// OlderLockForm reports whether the lock data names a format below LockFormat.
+func OlderLockForm(data []byte) bool {
+	f, named := namedFormat(data)
+	return named && f < LockFormat
+}
+
+func lockWayOut(f int) string {
+	if f < LockFormat {
+		return OlderLockWayOut
+	}
+	return "use the gragas that wrote it, or " + LockAnew
 }
 
 // WriteLockRecord writes l as the lock's bytes: one canonical line, members in

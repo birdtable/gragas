@@ -232,3 +232,40 @@ func unitName(u unit, pinPath string) string {
 	}
 	return u.dir
 }
+
+// narrowedRows is one row for the packages whose manifest names fewer parts or
+// kinds than pin, each with what it leaves out, in path order: the rules of the
+// rest are not held there, and nothing else says so. mask hides the listed
+// names in a folder.
+func narrowedRows(pin project.Scope, units []unit, mask func(string) string) []model.NotChecked {
+	var named []string
+	for _, u := range units {
+		if u.scope.Manifest == "" {
+			continue
+		}
+		var out []string
+		for _, side := range []struct {
+			what       string
+			pins, held []string
+		}{{"part", pin.Parts, u.scope.Parts}, {"kind", pin.Kinds, u.scope.Kinds}} {
+			left := slices.DeleteFunc(slices.Clone(side.pins), func(n string) bool { return slices.Contains(side.held, n) })
+			switch {
+			case len(left) == 1:
+				out = append(out, side.what+" "+left[0])
+			case len(left) > 1:
+				out = append(out, side.what+"s "+strings.Join(left, ", "))
+			}
+		}
+		if len(out) > 0 {
+			dir := u.dir
+			if dir == "" {
+				dir = "."
+			}
+			named = append(named, mask(dir)+"/ ("+strings.Join(out, "; ")+")")
+		}
+	}
+	if len(named) == 0 {
+		return nil
+	}
+	return []model.NotChecked{{Msg: "packages whose manifest names less than the pin, so of the rest only the repository-wide rules are held there: " + strings.Join(named, ", ")}}
+}

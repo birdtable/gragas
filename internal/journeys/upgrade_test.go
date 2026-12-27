@@ -189,12 +189,8 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	ends(t, "upgrade with a hash the target does not have", held, 5, "refused", "hash-mismatch", "maintainer of fixture-parent")
 	// the hash is the fixture's own and moves with it, so the golden says where it stands
 	target := fingerprintOf(t, releases["1.0.0"])
-	// The source is a folder of this run, cut or whole by the length of its
-	// path, and so the break before it, after it or neither moves with the
-	// machine: the mask takes the breaks in and puts the golden's two lines.
-	shown := regexp.MustCompile(`release 1\.0\.0 of\s+\S+\s+has`).
-		ReplaceAllString(scrub(transcript(otherHash, held), dir), "release 1.0.0 of\n  <source> has")
-	goldenShown(t, "upgrade-other-hash-80", strings.ReplaceAll(shown, target, "t2:<sum>"))
+	shown := strings.ReplaceAll(scrub(transcript(otherHash, held), dir), target, "t2:<sum>")
+	goldenShown(t, "upgrade-other-hash-80", maskedSource(shown))
 	ends(t, "upgrade with an empty hash", run(t, dir, env, "upgrade", "--content-hash", ""), 2, "--content-hash is empty")
 
 	for _, tc := range []struct {
@@ -215,4 +211,29 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	ends(t, "upgrade with the source out of reach", run(t, dir, env, "upgrade"), 4, "not ready", "and run gragas upgrade again")
+}
+
+// otherHashSource is the sentence of a refused hash from its source on. The
+// source is a folder of this run, cut or whole by the length of its path, so
+// each break from there to the sentence's end can move with the machine.
+var otherHashSource = regexp.MustCompile(`release 1\.0\.0 of\s+\S+\s+has\s+t2:<sum>:\s+it\s+is\s+not\s+the\s+release`)
+
+// maskedSource puts the golden's lines for that sentence.
+func maskedSource(shown string) string {
+	return otherHashSource.ReplaceAllString(shown, "release 1.0.0 of\n  <source> has\n  t2:<sum>: it is not\n  the release")
+}
+
+// The sentence reads the same whatever the length of the run's folder left of
+// each line.
+func TestTheSourceOfARefusedHashIsShownAlikeAtAnyLength(t *testing.T) {
+	t.Parallel()
+	const want = "release 1.0.0 of\n  <source> has\n  t2:<sum>: it is not\n  the release that was meant"
+	for name, shown := range map[string]string{
+		"a long path":  "release 1.0.0 of\n  a/long/folder/of/this/run/source has\n  t2:<sum>: it is not\n  the release that was meant",
+		"a short path": "release 1.0.0 of\n  t/s has t2:<sum>: it is\n  not the release that was meant",
+	} {
+		if got := maskedSource(shown); got != want {
+			t.Errorf("%s:\n%s", name, got)
+		}
+	}
 }

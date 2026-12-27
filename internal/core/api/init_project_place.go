@@ -92,6 +92,9 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if digestIn(own, projectPinPath) == "" {
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, besideBook(o.tree, o.root)...)
 	}
+	if left := baseLeftOut(book.Structure, f.Parts); left != "" {
+		pl.Sections[0].Lines = append(pl.Sections[0].Lines, left)
+	}
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, engineLines(got.held, f.Engine, o.say)...)
 	pl.Inputs = slices.Concat(own, inputs)
 	pl.Sections = slices.Concat(pl.Sections, offSection(shipped, lock), brings.sections(), onCI)
@@ -219,6 +222,9 @@ func otherLockForm(p port.Ports, root model.Root) error {
 	}
 	if _, ok := releasePin(p.FileNames, pin); !ok {
 		return nil
+	}
+	if project.OlderLockForm(lock) {
+		return &release.Refusal{Msg: projectLockPath + ": " + why, Hint: "the release notes of gragas say how a project set up with an older one is moved", Advice: true}
 	}
 	return &release.Refusal{Msg: projectLockPath + ": " + why, Hint: "use the gragas that wrote it, or " + project.LockAnew, Advice: true}
 }

@@ -190,7 +190,11 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, lost ma
 	a.Lines.holds(takes)
 	a.Lines.unread(a, lost)
 	a.Lines.patterned(ctx, a, base, files)
-	r.Findings = append(r.Findings, a.compare(was, head, adopting)...)
+	found, unsaid := a.compare(ctx, was, head, adopting)
+	r.Findings = append(r.Findings, found...)
+	for _, why := range unsaid {
+		r.part(audit.KeyCounts, why)
+	}
 	if !adopting && keyed {
 		r.switched(a, ran, r.headRuns(a, takes, left))
 	}
@@ -217,20 +221,21 @@ func (r *repoRun) noBase(a RepoAudit, err error) {
 // pinned preset ships and the owner exclusions of the shared registry's rows
 // are taken out of both, and, in a first adoption of the
 // pin, the loosening rows of head, which adopt the tool and loosen nothing.
-func (a RepoAudit) compare(was, head []audit.Counted, adopting bool) []audit.Finding {
+func (a RepoAudit) compare(ctx context.Context, was, head []audit.Counted, adopting bool) ([]audit.Finding, []string) {
 	count := audit.NewCounter(countings(a.Counting))
 	var shipped []audit.Counted
 	for _, f := range a.Shipped {
 		shipped = append(shipped, count(audit.Doc{Path: f.Path, Text: f.Text})...)
 	}
-	was, head = audit.Without(was, shipped), audit.Without(head, shipped)
+	was, head = lessRows(was, shipped), lessRows(head, shipped)
+	was, head, unsaid := a.lessBuilt(ctx, count, was, head)
 	owners := a.sharedOwners()
 	was, head = audit.WithoutOwners(was, owners), audit.WithoutOwners(head, owners)
 	if adopting {
 		head = audit.WithoutLoosening(head)
 	}
 	head = a.Lines.take(was, head)
-	return audit.CheckCounts(audit.RepoRules(a.Rules), was, head, a.said)
+	return audit.CheckCounts(audit.RepoRules(a.Rules), was, head, a.said), unsaid
 }
 
 // unchanged is the counted lines of each take whose work-tree id is the id

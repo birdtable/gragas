@@ -326,3 +326,6 @@ func PluginsInCheck(ctx context.Context, p port.Ports, start, pinFile string, as
 	_, ask = openedThrough(p, ask, checkReaders(ctx, p, start, pinFile, ask))
 	return ask.Plugins.Plugins
 }
+
+// BareBuild names the second build of a built file for the tests.
+type BareBuild = bareBuild

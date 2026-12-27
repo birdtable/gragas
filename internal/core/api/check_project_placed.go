@@ -21,7 +21,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -49,6 +48,8 @@ type placedCheck struct {
 	units []unit
 	// in is what the placed files are built from.
 	in projectBooked
+	// bare is filled with the second build of each built file.
+	bare map[string]bareBuild
 	// built is, by tool, the files its plugin's build answered: no entry
 	// where the run had no answer of it.
 	built map[string][]project.PlaceFile
@@ -131,6 +132,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		c.second(repo, tool)
 	}
 	c.namedFiles(repo)
+	c.nearConfigs(ctx)
 	c.dropped()
 	c.unread(kept, c.beside)
 	return c.out, halt
@@ -141,45 +143,6 @@ func (c *placedCheck) hookLines(repo fs.FS, tiers map[string]string) {
 	for _, tool := range c.from.tools() {
 		if line, why := hookLine(tool, c.from.runs[tool], tiers[tool], wired{repo: repo}); why == "" {
 			*c.hooks = append(*c.hooks, line)
-		}
-	}
-}
-
-// unchecked adds a row that names no tool, so it ends no run.
-func (c *placedCheck) unchecked(msg string) {
-	c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Msg: msg})
-}
-
-// failed adds the row of a tool whose build failed. Nothing of the project's
-// own was compared, so the row names the tool: with a rule that applies here
-// check ends not ready, and each must rule of it counts as not judged.
-func (c *placedCheck) failed(tool, msg string) {
-	bindings, must := c.rulesOf(tool)
-	c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Tool: tool, Bindings: bindings, Msg: msg})
-	for _, id := range must {
-		if !slices.Contains(c.out.Unread, id) {
-			c.out.Unread = append(c.out.Unread, id)
-		}
-	}
-}
-
-// differs adds the finding of a placed file, or of the settings that are merged
-// into it, at the path at from the root.
-func (c *placedCheck) differs(at, msg, fix string) {
-	c.out.Findings = append(c.out.Findings, gateFinding(model.GateInstalledFileDiffers, "file "+at, at, 0, msg, fix))
-}
-
-// outOfDate adds the finding of the placed file at at, which no person changed
-// and which placing again mends.
-func (c *placedCheck) outOfDate(at, msg, remedy string) {
-	c.out.Findings = append(c.out.Findings, gateFinding(model.GatePlacedOutOfDate, "file "+at, at, 0, msg, remedy))
-}
-
-// unread adds a row for each file of kept that why gives a reason for.
-func (c *placedCheck) unread(kept []string, why func(at string) string) {
-	for _, at := range kept {
-		if says := why(at); says != "" {
-			c.unchecked("gragas reads nothing of " + plugin.Shown(path.Join(c.l.Folder, at)) + ": " + says)
 		}
 	}
 }
@@ -227,6 +190,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 		return notHeld(err)
 	}
 	c.built[tool] = built.files
+	c.keepBare(tool, own, one, built.files)
 	for _, line := range built.lacking {
 		c.unchecked(line)
 	}
@@ -288,11 +252,29 @@ func (c *placedCheck) bytes(f project.PlaceFile) {
 	}
 }
 
-// What mends a placed file: one that is gone or is as gragas placed it is
-// written again, and one that holds a person's lines is moved away first,
-// since no command overwrites it.
-const (
-	placeAgain  = "type " + presetLine + " to place it again"
-	takeAway    = "type " + presetLine + " to take it away"
-	takeRelease = "move it away, then type " + presetLine + " to place the release's; lines of your own go in the file its tool's plugin builds in"
-)
+// keepBare keeps, for each file of files the build of tool answered, the way
+// to build it again with nothing the project's own file says.
+func (c *placedCheck) keepBare(tool string, own ownSettings, one toPlace, files []project.PlaceFile) {
+	if !slices.Contains(one.builds, tool) {
+		return
+	}
+	own.bare = true
+	in := c.in
+	for _, f := range files {
+		if f.Tool != tool {
+			continue
+		}
+		name := f.Name
+		c.bare[path.Join(c.l.Folder, f.Path())] = func(ctx context.Context) (string, error) {
+			got, err := own.built(ctx, one, in)
+			if err != nil {
+				return "", err
+			}
+			at := slices.IndexFunc(got.files, func(g project.PlaceFile) bool { return g.Tool == tool && g.Name == name })
+			if at < 0 {
+				return "", errors.New("the build wrote no " + name)
+			}
+			return string(got.files[at].Data), nil
+		}
+	}
+}

@@ -96,6 +96,8 @@ func packageMoves(was, is map[string]string, all targetPackages) []string {
 // line and only packages of the held release may be left. No line where nothing
 // differs.
 func installMoves(was, is installSide, manager packageManager) ([]string, error) {
+	was.ask.peersWaived = anyWaivesPeers(was.tools, was.ask, manager)
+	is.ask.peersWaived = anyWaivesPeers(is.tools, is.ask, manager)
 	all := targetPackages{at: map[string]string{}, all: true}
 	for _, tool := range is.tools {
 		of, each, err := is.packages(tool)

@@ -94,6 +94,9 @@ type RepoAudit struct {
 	// Lines, when it is there, is given the ignore comments of the work tree,
 	// new since the merge base and from before it (suppressionChecks).
 	Lines *ignoreLines
+	// Bare builds again each file gragas built from the project's own words, by
+	// its path (lessBuilt).
+	Bare map[string]bareBuild
 }
 
 // ShippedFile is a config file the pinned preset ships: its name as a
