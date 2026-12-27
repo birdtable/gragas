@@ -13,7 +13,7 @@ if [ "${GITHUB_ACTIONS:-}" != true ] || [ "${RUNNER_ENVIRONMENT:-}" != github-ho
 fi
 
 # The one line that names the rulebook the try sets up. It moves with the contract the two share.
-rulebook=bede179cee2993fbc424875579968d97112b4c7a
+rulebook=18a3c10625d70f98948ddb60ae2e32246e0c0a9c
 
 sha=$(git rev-parse HEAD)
 dir=$(mktemp -d "${RUNNER_TEMP:?}/rulebook.XXXXXX")
