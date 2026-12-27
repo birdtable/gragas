@@ -61,6 +61,16 @@ func optionsOf(o map[string]any) any {
 
 // PresetEntries is the index's preset as link.Observe takes it.
 func (i Index) PresetEntries() []model.PresetEntry {
+	status := map[string]model.Status{}
+	for _, r := range i.Rows {
+		status[r.ID] = model.Status(r.Standing)
+	}
+	active := map[[2]string]bool{} // by tool and key
+	for _, b := range i.Preset {
+		if !b.Excluded && status[b.Rule] == model.Active {
+			active[[2]string{b.Tool, b.Key}] = true
+		}
+	}
 	out := make([]model.PresetEntry, 0, len(i.Preset))
 	for _, b := range i.Preset {
 		var opts map[string]any
@@ -71,6 +81,7 @@ func (i Index) PresetEntries() []model.PresetEntry {
 			Binding: model.Binding{Tool: b.Tool, Target: model.TargetType(b.Target), Key: b.Key, Severity: model.Severity(b.Severity),
 				Value: b.Value, Options: opts},
 			Layer: b.Layer, Decision: b.Decision,
+			Trial: status[b.Rule] == model.Trial && !active[[2]string{b.Tool, b.Key}],
 		}
 		if b.Excluded {
 			e.Excluded = &model.ExcludedBy{Overlay: b.Overlay, Decision: b.Dropped}

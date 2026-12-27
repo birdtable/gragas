@@ -89,7 +89,7 @@ func observeEntry(key string, preset []model.PresetEntry, held []plugin.Entry) m
 	case slices.ContainsFunc(held[0].Except, partial):
 		o.Reason = "a setting of the entry was not read whole, so it has no word"
 	default:
-		o.Word, o.Reason = Judge(p.Binding, held[0], nil, nil)
+		o.Word, o.Reason = Judge(p.Binding, p.Trial, held[0], nil, nil)
 	}
 	return o
 }
@@ -113,10 +113,11 @@ const (
 // Judge is the word for an entry against the preset's binding of its key, or
 // the reason none can be given. A value or options that differ are judged by
 // the plugin's rank of them, value's and options', and have no word where it
-// knows no direction; a nil Rank knows none.
-func Judge(b model.Binding, e plugin.Entry, value, options Rank) (model.ObservationWord, string) {
+// knows no direction; a nil Rank knows none. trial says that every rule that
+// holds the entry is on trial.
+func Judge(b model.Binding, trial bool, e plugin.Entry, value, options Rank) (model.ObservationWord, string) {
 	aspects := []aspect{
-		severityAspect(b, e),
+		severityAspect(b, trial, e),
 		ranked(valueAspect(b, e), value, b.Key, b.Value, plain(e.Value)),
 		ranked(optionsAspect(b, e), options, b.Key, b.Options, plain(e.Options)),
 	}
@@ -163,8 +164,10 @@ func ranked(a aspect, r Rank, key string, preset, found any) aspect {
 
 // severityAspect is the entry's severity against the preset's. An entry that
 // is off is below every severity; an entry the plugin gives no severity is
-// one of a tool that has none, which holds nothing to compare.
-func severityAspect(b model.Binding, e plugin.Entry) aspect {
+// one of a tool that has none, which holds nothing to compare. An entry on
+// trial is built at warning, so from warning up to the binding's own severity,
+// where a tool with no warning level builds it, is the same.
+func severityAspect(b model.Binding, trial bool, e plugin.Entry) aspect {
 	if b.Severity == "" {
 		return aspect{}
 	}
@@ -184,7 +187,18 @@ func severityAspect(b model.Binding, e plugin.Entry) aspect {
 			return aspect{reason: fmt.Sprintf("the severity %q is no severity of the engine", string(*e.Severity))}
 		}
 	}
-	return aspect{rank: sign(got - want)}
+	least := want
+	if trial && b.Severity != model.SeverityOff {
+		least = severityRank(model.SeverityWarning)
+		want = max(want, least)
+	}
+	switch {
+	case got < least:
+		return aspect{rank: looser}
+	case got > want:
+		return aspect{rank: tighter}
+	}
+	return aspect{rank: same}
 }
 
 // valueAspect is how the entry's value stands against the preset's: the same,

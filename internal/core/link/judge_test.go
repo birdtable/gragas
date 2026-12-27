@@ -34,7 +34,7 @@ func TestADifferenceIsJudgedByTheRankThatKnowsItsDirection(t *testing.T) {
 		{"looser options", plugin.Entry{Key: "k", On: true, Value: canon.Int(200), Options: other}, says(plugin.WordWeaker), model.ObservedWeaker, false},
 		{"options of no direction", plugin.Entry{Key: "k", On: true, Value: canon.Int(200), Options: other}, nil, "", true},
 	} {
-		word, reason := link.Judge(b, c.e, c.rank, c.rank)
+		word, reason := link.Judge(b, false, c.e, c.rank, c.rank)
 		if word != c.want || (reason != "") != c.named {
 			t.Errorf("%s: %q, %q; want %q", c.name, word, reason, c.want)
 		}

@@ -33,12 +33,16 @@ func against(ctx context.Context, book model.Book, plugins AuditPlugins, show fu
 		return err
 	}
 	return func(b audit.Binding, e plugin.Entry) (string, string) {
-		bd, ok := boundAt(book, b)
+		bd, trial, ok := boundAt(book, b)
 		if !ok {
 			return "", b.Key + " has no binding to compare with"
 		}
-		word, reason := link.Judge(bd, e, value(bd.Tool), options(bd.Tool))
+		word, reason := link.Judge(bd, trial, e, value(bd.Tool), options(bd.Tool))
 		if word == model.ObservedWeaker {
+			// what an entry on trial is built at, not what it will be
+			if trial && bd.Severity != model.SeverityOff {
+				bd.Severity = model.SeverityWarning
+			}
 			return "is weaker than the rulebook's rule: " + setting(e.On, e.Severity, e.Value, e.Options, show) +
 				", where the rulebook has " + bindingSetting(bd, show), ""
 		}
@@ -119,27 +123,30 @@ func exceptLines(tracked audit.TrackedFiles, base, key string, entries []plugin.
 	return out
 }
 
-// boundAt is the rung 0 binding of b's rule, tool and key in book.
-func boundAt(book model.Book, b audit.Binding) (model.Binding, bool) {
+// boundAt is the rung 0 binding of b's rule, tool and key in book, and whether
+// its entry is on trial.
+func boundAt(book model.Book, b audit.Binding) (bound model.Binding, trial, ok bool) {
 	for _, r := range book.Rules {
 		if string(r.ID) != b.Rule {
 			continue
 		}
 		for _, bd := range r.Bindings {
 			if bd.Rung < model.MaxRung && bd.Tool == b.Tool && bd.Key == b.Key {
-				return link.Joined(bd, behind(book, bd)), true
+				held, trial := behind(book, bd)
+				return link.Joined(bd, held), trial, true
 			}
 		}
 	}
-	return model.Binding{}, false
+	return model.Binding{}, false, false
 }
 
 // behind is the bindings that hold the entry of bd: those of the active and
 // trial rules of its tool and key below the review rung, and of its target for
-// a tool whose presets are written by hand.
-func behind(book model.Book, bd model.Binding) []model.Binding {
+// a tool whose presets are written by hand. The entry is on trial where all of
+// those rules are, as a build has it.
+func behind(book model.Book, bd model.Binding) (out []model.Binding, trial bool) {
 	byTarget := slices.Contains(book.Identity.HandWrittenPresets, bd.Tool)
-	var out []model.Binding
+	active := false
 	for _, r := range book.Rules {
 		if r.Status != model.Active && r.Status != model.Trial {
 			continue
@@ -147,10 +154,11 @@ func behind(book model.Book, bd model.Binding) []model.Binding {
 		for _, o := range r.Bindings {
 			if o.Rung < model.MaxRung && o.Tool == bd.Tool && o.Key == bd.Key && (!byTarget || o.Target == bd.Target) {
 				out = append(out, o)
+				active = active || r.Status == model.Active
 			}
 		}
 	}
-	return out
+	return out, len(out) > 0 && !active
 }
 
 // setting is what an entry holds, as show makes it for a line.
