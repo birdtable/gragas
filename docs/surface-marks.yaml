@@ -1022,3 +1022,5 @@ changes:
     reason: "Medium gains Tag: what a source's tag says of a release, its commit and its message, asked of the source with nothing fetched into the releases cache, for a release whose files came from an installed package. Internal."
   - step: "c4ca8b5ff933acd0a9b62d06d99a755bc11d588ea8d96df955f268a8f4a1f284"
     reason: "model.GateNoBuildInstalled is said for the tools that read a release from an installed build alone, those whose plugin names where one lies and builds nothing. Internal."
+  - step: "ef208f6ac72d871315f379a148c22a2c2aa1d12af30c6553e8d9c1c45b4eeb83"
+    reason: "model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal."

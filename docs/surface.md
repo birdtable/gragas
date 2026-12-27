@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:53dd88a9b576b5f967007a5f275a5b87367d3124d9889f6ad0d963caabd5d8ed`
+Listing digest: `sha256:4f3d8f6b5f805d31065cec6ab21bb90e2d80a130ebc32b90639fb09ac6c3d2f7`
 
-Listing sum: `54f21efdac290bbb0b88e4bc1bcde94101452d433107a1f5502783877c3d7923`
+Listing sum: `4412ae68735692ce217c5e5d6490136d2be6fe6e241407493901454bd78c64a6`
 
 ## internal/port
 
@@ -218,7 +218,7 @@ Listing sum: `54f21efdac290bbb0b88e4bc1bcde94101452d433107a1f5502783877c3d7923`
 
 ## internal/model
 
-1023 exported names.
+1024 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -374,6 +374,7 @@ Listing sum: `54f21efdac290bbb0b88e4bc1bcde94101452d433107a1f5502783877c3d7923`
 - `ContributionOpen` (const) **internal**: `Contribution = "open"` - The three contribution modes of a governance.
 - `ContributionProposals` (const) **internal**: `Contribution = "proposals"` - The three contribution modes of a governance.
 - `Contributions` (func) **internal**: `func() []Contribution` - Contributions is the closed set.
+- `Copied` (type) **internal**: `struct{Lines []string}` - Copied is lines a person copies, such as the ones to add to a file.
 - `CorrectCite` (const) **internal**: `Correction = "cite"` - CorrectCite cites a source the book holds (rule edit --cite).
 - `CorrectConfirm` (const) **internal**: `Correction = "confirm"` - CorrectConfirm moves an overdue review-by on (rule confirm).
 - `CorrectOwner` (const) **internal**: `Correction = "owner"` - CorrectOwner names the rule's owner (rule edit --rule-owner).
@@ -2483,3 +2484,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `03dc64b87fb2eaa15b5b1f4c17427fa44b46011e62e03a3bdeb51bb55acedc5b` model.LockRecord gains ReleaseFingerprint, the fingerprint a lock holds and "" where there is none, so a reader needs no nil test. Internal.
 - step `79ce5f72c6a5e61ad98a4409eca82cb92f8875ec684c6089adcca1ad12094107` Medium gains Tag: what a source's tag says of a release, its commit and its message, asked of the source with nothing fetched into the releases cache, for a release whose files came from an installed package. Internal.
 - step `c4ca8b5ff933acd0a9b62d06d99a755bc11d588ea8d96df955f268a8f4a1f284` model.GateNoBuildInstalled is said for the tools that read a release from an installed build alone, those whose plugin names where one lies and builds nothing. Internal.
+- step `ef208f6ac72d871315f379a148c22a2c2aa1d12af30c6553e8d9c1c45b4eeb83` model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal.
