@@ -234,12 +234,7 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 			}
 		}
 		if len(said) == 0 {
-			for _, n := range p.namingUnopened(ctx, a.Root, bs, failed) {
-				if strings.Contains(n.Msg, port.ErrContract.Error()) {
-					n.Msg += older
-				}
-				lines = append(lines, n)
-			}
+			lines = append(lines, p.namingUnopened(ctx, a.Root, bs, failed, older)...)
 		}
 		return rows, said, lines
 	}

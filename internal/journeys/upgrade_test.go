@@ -229,8 +229,8 @@ func TestTheSourceOfARefusedHashIsShownAlikeAtAnyLength(t *testing.T) {
 	t.Parallel()
 	const want = "release 1.0.0 of\n  <source> has\n  t2:<sum>: it is not\n  the release that was meant"
 	for name, shown := range map[string]string{
-		"a long path":  "release 1.0.0 of\n  /private/var/folders/a/long/one/source has\n  t2:<sum>: it is not\n  the release that was meant",
-		"a short path": "release 1.0.0 of\n  /t/s has t2:<sum>: it is\n  not the release that was meant",
+		"a long path":  "release 1.0.0 of\n  a/long/folder/of/this/run/source has\n  t2:<sum>: it is not\n  the release that was meant",
+		"a short path": "release 1.0.0 of\n  t/s has t2:<sum>: it is\n  not the release that was meant",
 	} {
 		if got := maskedSource(shown); got != want {
 			t.Errorf("%s:\n%s", name, got)
