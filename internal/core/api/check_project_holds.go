@@ -56,6 +56,17 @@ type holdsFrom struct {
 	others []model.UnjudgedRulebook
 }
 
+// whyNoRecord is why holdsRecord has no record of from.
+func whyNoRecord(from holdsFrom) string {
+	switch {
+	case from.refused != "":
+		return "a row of the readers table was refused"
+	case len(from.unopened) > 0:
+		return "not every tool could be compared"
+	}
+	return "the release refuses the pin's places"
+}
+
 // holdsRecord is the record of what from holds, without the digests of the
 // files it was judged by, which the write reads.
 func holdsRecord(l project.Loaded, from holdsFrom) *model.HoldsRecord {
@@ -195,7 +206,11 @@ func keepHolds(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectA
 	case name == "":
 		return ""
 	case h == nil:
-		return name + " was not written: not every tool could be compared, so status has no count of this check"
+		why := "not every tool could be compared"
+		if read != nil && read.noRecord != "" {
+			why = read.noRecord
+		}
+		return name + " was not written: " + why + ", so status has no count of this check"
 	}
 	file := path.Join(l.Folder, name)
 	if _, err := p.Tree.ReadWithin(l.Root, file, maxHolds, port.SoleName); !errors.Is(err, fs.ErrNotExist) {

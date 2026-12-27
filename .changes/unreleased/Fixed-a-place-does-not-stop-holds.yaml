@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  `gragas check` writes `.gragas/holds.json` when a rule of the release fills from a place and every tool was compared, so `gragas status` has its count. Where the file is not written, the line says which of three causes it was.
+time: 2026-12-27T23:05:00+01:00
