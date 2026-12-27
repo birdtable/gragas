@@ -17,6 +17,7 @@ import * as z from "zod";
 import { engines, type Engine } from "../../../test/engines.ts";
 import { addresses, type View } from "../../core/test/addresses.ts";
 import { rowsOf } from "../../core/test/rows.ts";
+import { closeBrowser, closeLimit } from "./close-browser.ts";
 import { buildPage, tags } from "./page-checks.ts";
 
 // The engine of the accessibility rules, from the package that depends on it.
@@ -348,10 +349,10 @@ describe.each(named)("the built outputs in %s", (_name, type) => {
     Promise.reject(new Error("not launched"));
   beforeAll(async () => {
     const browser = await type.launch();
-    close = () => browser.close();
+    close = () => closeBrowser(browser, import.meta.filename);
     launch = () => browser.newPage();
   });
-  afterAll(() => close(), 30_000);
+  afterAll(() => close(), closeLimit);
 
   describe.each(packagings)("$name", (packaging) => {
     let page: Page;

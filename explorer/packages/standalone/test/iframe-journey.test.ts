@@ -19,6 +19,7 @@ import {
 } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { engines, type Engine } from "../../../test/engines.ts";
+import { closeBrowser, closeLimit } from "./close-browser.ts";
 import { buildPage } from "./page-checks.ts";
 import { guard, outsideRuns } from "./outside-guard.ts";
 import * as z from "zod";
@@ -142,7 +143,7 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
     Promise.reject(new Error("not launched"));
   beforeAll(async () => {
     const browser = await type.launch();
-    close = () => browser.close();
+    close = () => closeBrowser(browser, import.meta.filename);
     launch = async () => {
       const page = await browser.newPage({
         viewport: { width: 1000, height: 600 },
@@ -152,11 +153,7 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
       return page;
     };
   });
-  // Chromium can take about 10 s to exit while the release checks run beside
-  // it on macOS (10.2 and 10.5 s measured, then a clean exit). Seen only there,
-  // and the wait inside Chromium isn't identified. Playwright kills a browser
-  // that hasn't left after 30 s, so a close that hangs still fails here.
-  afterAll(() => close(), 30_000);
+  afterAll(() => close(), closeLimit);
 
   async function open(route: string): Promise<Opened> {
     const page = await launch();
