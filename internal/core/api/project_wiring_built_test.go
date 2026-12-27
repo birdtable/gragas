@@ -46,13 +46,13 @@ func TestTheLinesABuildAnswersAreSaidAtTheirPlaces(t *testing.T) {
 // line is guessed, and none is left out in silence.
 func TestWithNoBuildOneLineSaysTheLinesComeLater(t *testing.T) {
 	t.Parallel()
-	o := ownSettings{release: &pluginsYes{open: []model.PluginRef{{}}}, say: asIs, ways: &lineWays{}}
+	o := ownSettings{release: &pluginsYes{open: []model.PluginRef{{}}}, again: "gragas init", say: asIs, ways: &lineWays{}}
 	files := []project.PlaceFile{{Tool: "lint", Name: "a"}, {Tool: "lint", Name: "b"}}
 	out, err := o.built(t.Context(), toPlace{files: files}, projectBooked{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "the lines for lint's own config come with its first build, after the approval"
+	want := "the lines for lint's own config come with its first build, after the approval: then `gragas init` shows them"
 	if len(out.notes) != 1 || out.notes[0] != want {
 		t.Errorf("said %q, want %q alone", out.notes, want)
 	}

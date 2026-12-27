@@ -101,11 +101,18 @@ func TestTheJourneyOfAProjectWithTheFiveServedToolsEndsDone(t *testing.T) {
 			out, shown := len(j.sc.output()), len(sayOf(j))
 			// since is what the runs after the last mark said
 			since := func() string { return j.sc.output()[out:] + sayOf(j)[shown:] }
-			// the plan says each line a config needs; --apply does not say it again
+			// the plan says each line a config needs, and --apply says each again
 			plan, planned := j.sc.output()+sayOf(j), slices.Clone(j.p.Args)
 			j.p.Args = append(j.p.Args, "--apply")
+			before := len(j.sc.out.Said)
 			if code := j.run(); code != 0 {
 				t.Fatalf("init --apply: exit %d\n%s", code, j.told())
+			}
+			applied := strings.Join(j.sc.out.Said[before:], "\n")
+			for _, line := range printedLine.FindAllString(plan, -1) {
+				if !strings.Contains(applied, line) {
+					t.Errorf("init --apply does not say %q", line)
+				}
 			}
 			addPrintedLines(t, j, plan)
 			if installed {

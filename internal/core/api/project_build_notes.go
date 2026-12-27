@@ -13,10 +13,15 @@ import (
 )
 
 // noteNoBuild adds to to's notes that the lines of tool wait for its build,
-// where its plugin is not approved: none is guessed and the wait is said.
-func noteNoBuild(tool string, to *toPlace) {
+// where its plugin is not approved: none is guessed, the wait is said, and so
+// is the line to type, again, that shows them then.
+func noteNoBuild(tool, again string, to *toPlace) {
 	said := func(say func(string) string) string {
-		return "the lines for " + say(tool) + "'s own config come with its first build, after the approval"
+		line := "the lines for " + say(tool) + "'s own config come with its first build, after the approval"
+		if again == "" {
+			return line
+		}
+		return line + ": then `" + again + "` shows them"
 	}
 	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
 }
