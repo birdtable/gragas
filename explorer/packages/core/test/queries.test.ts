@@ -4,7 +4,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from "vitest";
 import * as z from "zod";
 import type { RuleFile } from "./loader.ts";
 import type { LoaderConnection } from "./loader.ts";
@@ -39,14 +47,10 @@ const files: RuleFile[] = readdirSync(join(folder, "tables")).map((path) => ({
 let db: OpenDuckDB;
 let connection: LoaderConnection;
 
-beforeEach(async () => {
+async function open(): Promise<void> {
   db = await openDuckDB();
   connection = { query: (sql) => db.exec(sql) };
-});
-
-afterEach(() => {
-  db.close();
-});
+}
 
 function make(given: readonly RuleFile[] = files): Promise<void> {
   return makeStore(
@@ -56,7 +60,17 @@ function make(given: readonly RuleFile[] = files): Promise<void> {
   );
 }
 
-describe("the shared SQL on 1.4.3", () => {
+// Every shipped query only reads, so their cases share one store.
+describe("the shared SQL on 1.4.3, from one store", () => {
+  beforeAll(async () => {
+    await open();
+    await make();
+  });
+
+  afterAll(() => {
+    db.close();
+  });
+
   it("has the rows of every shipped query", () => {
     expect(cases.map((c) => c.query).sort()).toEqual(
       savedQueries.map((q) => q.name).sort(),
@@ -64,7 +78,6 @@ describe("the shared SQL on 1.4.3", () => {
   });
 
   it.each(cases)("$query gives its rows", async (c) => {
-    await make();
     const got = [...(await runSavedQuery(connection, c.query, c.params))];
     if (c.unordered === true) {
       got.sort((a, b) =>
@@ -72,6 +85,14 @@ describe("the shared SQL on 1.4.3", () => {
       );
     }
     expect(got).toEqual(c.rows);
+  });
+});
+
+describe("the shared SQL on 1.4.3", () => {
+  beforeEach(open);
+
+  afterEach(() => {
+    db.close();
   });
 
   it("numbers the columns no line holds, from 1 in line order", async () => {

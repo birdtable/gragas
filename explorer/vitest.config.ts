@@ -22,7 +22,7 @@ import {
   type Plugin,
   type TestProjectInlineConfiguration,
 } from "vitest/config";
-import type { BrowserCommand } from "vitest/node";
+import type { BrowserCommand, BrowserCommandContext } from "vitest/node";
 import { engines, project } from "./test/engines.ts";
 
 // Where Vitest writes what a run leaves behind: a failed browser test's
@@ -89,6 +89,25 @@ const systemScheme: BrowserCommand<[scheme: "dark" | null]> = async (
   scheme,
 ) => {
   await page.emulateMedia({ colorScheme: scheme });
+};
+
+// The touch emulation a context asked for, turned off and on again. The session
+// is kept: what it set ends when it is detached.
+type Session = Awaited<
+  ReturnType<BrowserCommandContext["context"]["newCDPSession"]>
+>;
+const sessions = new WeakMap<BrowserCommandContext["page"], Session>();
+
+const touchAgain: BrowserCommand<[]> = async ({ page, context }) => {
+  if (context.browser()?.browserType().name() !== "chromium") return;
+  let session = sessions.get(page);
+  if (session === undefined) {
+    session = await context.newCDPSession(page);
+    sessions.set(page, session);
+  }
+  for (const enabled of [false, true]) {
+    await session.send("Emulation.setTouchEmulationEnabled", { enabled });
+  }
 };
 
 // The browser pre-bundles each library the first time a test imports it, and a
@@ -178,6 +197,7 @@ function browserProject(
           builtFolder,
           reducedMotion,
           systemScheme,
+          touchAgain,
         },
         screenshotDirectory: attachmentsDir,
       },
