@@ -39,7 +39,7 @@ const (
 	// them together, as least size or as most. A table is host memory that
 	// MemoryLimit does not hold, 8 bytes an entry, so the limit is held at
 	// Open (check C5), and no table grows in a call (RuntimeConfig). The
-	// most a shipped plugin declares is 7,941, markdownlint-cli2 3.0.2's.
+	// most a shipped plugin declares is 7,941.
 	TableLimit = 1 << 14
 	// LocalsLimit is the most locals one function of a module may declare,
 	// and ModuleLocalsLimit the most all its functions may declare together.
@@ -50,7 +50,7 @@ const (
 	// allocated at compile, and 100,000 functions of 256 locals, a module of
 	// 700 KB, keep 1.8 GiB. Both are held at Open, before the module
 	// compiles. The most in a shipped plugin is 17 locals in a function, and
-	// 18,801 in all, eslint 5.0.0's.
+	// 18,801 in all.
 	LocalsLimit       = 1 << 10
 	ModuleLocalsLimit = 1 << 18
 	// FrameLimit is the most slots of the interpreter's value stack one
@@ -73,11 +73,11 @@ const (
 	// once. wazero's validator and compiler keep a frame for each, and so
 	// does Open's pass, so a module of 32 MiB, all blocks, would take
 	// hundreds of MiB to read without it. Go nests one block for each place a
-	// function resumes; the most in a shipped plugin is 961, ast-grep 5.0.0's.
+	// function resumes; the most in a shipped plugin is 961.
 	BlockLimit = 1 << 14
 	// BodyLimit is the most bytes one function's body may take. It does not
 	// bound a frame of native code: SlotSumLimit does. The longest body in a
-	// shipped plugin is 64,455 bytes, in ast-grep 5.0.0.
+	// shipped plugin is 64,455 bytes.
 	BodyLimit = 1 << 18
 	// SlotSumLimit is the most slots the values of one function's body may
 	// take in all. wazero v1.12.0's compiler gives each value kept over a call a
@@ -85,7 +85,7 @@ const (
 	// sum, not with the height of the operand stack or the body's length. A
 	// value on the stack where a block starts counts again there, since the
 	// register allocator holds each for every block. The
-	// largest sum in a shipped plugin is 138,013, in ast-grep 5.0.0.
+	// largest sum in a shipped plugin is 138,013.
 	SlotSumLimit = 1 << 18
 	// ModuleSlotSumLimit is the most slots the values of all a module's
 	// function bodies may take together: compiling takes time with each, and
@@ -97,8 +97,7 @@ const (
 	// ModuleSquareSumLimit is the most the squares of the bodies' slot sums
 	// may come to over a module: several of wazero v1.12.0's compile passes
 	// take time with the square of a body, which ModuleSlotSumLimit does not
-	// bound. The largest of a shipped plugin is 142,319,139,120, ast-grep
-	// 5.0.0's.
+	// bound. The largest of a shipped plugin is 142,319,139,120.
 	ModuleSquareSumLimit = 1 << 39
 	// FunctionLimit is the most functions a module may have, imported and
 	// defined together. An empty one meets no other cap, and each takes host
@@ -110,7 +109,7 @@ const (
 	// through the blocks before it, so a body takes time with the values it
 	// makes times the blocks and jump targets begun before each, and no pass
 	// stops midway through a body. The most in a shipped plugin is
-	// 389,725,662, in one function of ast-grep 5.0.0.
+	// 389,725,662, in one function.
 	WalkLimit = 1 << 29
 )
 

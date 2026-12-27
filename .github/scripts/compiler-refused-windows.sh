@@ -46,6 +46,6 @@ pwsh -NoProfile -NonInteractive -Command "
 words=$(pwsh -NoProfile -NonInteractive -Command "[System.ComponentModel.Win32Exception]::new(1655).Message" | tr -d '\r\n')
 [ -n "$words" ] || red "the system gave no words for error 1655"
 
-"$work/$name" "${row[@]}" "-code-blocked=$words" 2>&1 | tee "$work/guarded.out"
+"$work/$name" "${row[@]}" "code-blocked=$words" 2>&1 | tee "$work/guarded.out"
 ran=$(grep -c 'blocked-code row: the compiler was refused' "$work/guarded.out" || true)
 [ "$ran" = 1 ] || red "the guarded row's line is in its log $ran times, not once"

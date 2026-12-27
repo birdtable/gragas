@@ -25,7 +25,7 @@ const pluginLimitsUsage = `usage: gragas-dev plugin-limits [-C root]
 // gragas-plugins at eslintCommit, named by its own sha256.
 const (
 	rulebookRepo   = "https://github.com/birdtable/rulebook"
-	rulebookCommit = "bede179cee2993fbc424875579968d97112b4c7a"
+	rulebookCommit = "18a3c10625d70f98948ddb60ae2e32246e0c0a9c"
 	pluginsRepo    = "https://github.com/birdtable/gragas-plugins"
 	eslintCommit   = "87add0159c7a4c947f41c437b072817ebb447c57"
 	eslintSHA256   = "2c6f4e862da7e93aeaa682fe674514b95ce8deb77567547f99106c7a430d71c8"

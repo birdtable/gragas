@@ -3,7 +3,6 @@ package plugin
 import (
 	"context"
 	"encoding/json"
-	"flag"
 	"io/fs"
 	"os"
 	"reflect"
@@ -13,11 +12,18 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// codeBlocked holds the system's words for its refusal where the test binary
-// runs with a block on dynamic code set for its name (long-runs.yml sets
-// Windows' and reads it back). Empty, the row below wants the compiler to
-// start.
-var codeBlocked = flag.String("code-blocked", "", "the system's words for its block on dynamic code, set for this binary")
+// blockedWords is the system's words for its refusal, and whether they were
+// given: where the test binary runs with a block on dynamic code set for its
+// name (long-runs.yml sets Windows' and reads it back), an argument after the
+// test flags, code-blocked=<words>, holds them.
+func blockedWords() (string, bool) {
+	for _, arg := range os.Args {
+		if words, ok := strings.CutPrefix(arg, "code-blocked="); ok {
+			return words, true
+		}
+	}
+	return "", false
+}
 
 // TestAHostUnderBlockedDynamicCode: a host asked for the compiler, on the
 // product's road, answers a shipped module's recorded case as recorded. Where
@@ -25,6 +31,10 @@ var codeBlocked = flag.String("code-blocked", "", "the system's words for its bl
 // for that cause, and otherwise it says nothing.
 func TestAHostUnderBlockedDynamicCode(t *testing.T) {
 	t.Parallel()
+	words, blocked := blockedWords()
+	if blocked && words == "" {
+		t.Fatal("code-blocked= holds no words")
+	}
 	ctx := context.WithoutCancel(t.Context())
 	cases := os.DirFS("../../../plugins/golangci-lint/7.0.0")
 	read := func(name string) []byte {
@@ -59,14 +69,14 @@ func TestAHostUnderBlockedDynamicCode(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the module answered %.300q; want the case's recorded response", answer)
 	}
-	if *codeBlocked == "" {
+	if !blocked {
 		if len(said) != 0 || engineOf(r.host.rt) != wazevoPkg {
 			t.Errorf("the host said %v and runs on %s; want nothing said, and the compiler", said, engineOf(r.host.rt))
 		}
 		return
 	}
-	if len(said) != 1 || !strings.Contains(said[0].Error(), *codeBlocked) {
-		t.Fatalf("the host said %v; want one cause, %q", said, *codeBlocked)
+	if len(said) != 1 || !strings.Contains(said[0].Error(), words) {
+		t.Fatalf("the host said %v; want one cause, %q", said, words)
 	}
 	if got := engineOf(r.host.rt); got != interpreterPkg {
 		t.Errorf("the runtime runs on %s; want %s", got, interpreterPkg)
