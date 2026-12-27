@@ -304,8 +304,16 @@ func TestALockOfAnotherFormIsRefused(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			if fe, want := lockRefused(t, []byte(c.in)), "of format "+c.format+", and this gragas reads format 3 alone"; !strings.Contains(fe.Msg, want) || !strings.Contains(fe.Msg, project.LockAnew) {
+			fe := lockRefused(t, []byte(c.in))
+			if want := "of format " + c.format + ", and this gragas reads format 3 alone"; !strings.Contains(fe.Msg, want) {
 				t.Errorf("refused as %q, want it to say %q", fe.Msg, want)
+			}
+			// an older lock pins a release this gragas cannot read, so only a
+			// newer one is mended from its pin
+			newer := c.format == "4"
+			notes := strings.Contains(fe.Msg, "the release notes of gragas say how a project set up with an older one is moved")
+			if notes == newer || strings.Contains(fe.Msg, "the release the pin names") != newer {
+				t.Errorf("way out of format %s: %q", c.format, fe.Msg)
 			}
 		})
 	}

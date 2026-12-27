@@ -223,6 +223,9 @@ func otherLockForm(p port.Ports, root model.Root) error {
 	if _, ok := releasePin(p.FileNames, pin); !ok {
 		return nil
 	}
+	if project.OlderLockForm(lock) {
+		return &release.Refusal{Msg: projectLockPath + ": " + why, Hint: "the release notes of gragas say how a project set up with an older one is moved", Advice: true}
+	}
 	return &release.Refusal{Msg: projectLockPath + ": " + why, Hint: "use the gragas that wrote it, or " + project.LockAnew, Advice: true}
 }
 
