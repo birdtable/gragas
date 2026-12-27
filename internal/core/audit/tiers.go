@@ -722,8 +722,14 @@ func (t *tierRun) hook() {
 		}
 		return
 	}
-	t.addAt(t.in.Tiers.Hook[0], t.in.Tiers.Rules.Hook, "pre-push hook", 0, "there is no pre-push hook file ("+strings.Join(t.in.Tiers.Hook, ", ")+")")
+	t.addAt(t.in.Tiers.Hook[0], t.in.Tiers.Rules.Hook, "pre-push hook", 0, "there is no pre-push hook file ("+strings.Join(t.in.Tiers.Hook, ", ")+"); "+onlyTheRepositorys)
 }
+
+// onlyTheRepositorys is what a person who is told there is no hook file needs to
+// know before they make one.
+const onlyTheRepositorys = "git runs a hook in hooks or .githooks only once core.hooksPath names that folder, " +
+	"the setting moves every hook, so the pre-commit hook goes there too, " +
+	"and a hook in .git/hooks is not in the repository, so it doesn't count"
 
 // hookRuns is HookRuns with its reason in words, the wrapper's word quoted where it may be quoted.
 func (t *tierRun) hookRuns(text, call string) (ok bool, why string) {

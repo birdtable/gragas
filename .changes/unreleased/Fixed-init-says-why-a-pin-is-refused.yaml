@@ -1,0 +1,3 @@
+kind: Fixed
+body: "Where the pin is refused, `init` ended with `already pinned` and did not say why. It now ends with what is wrong with the pin, in the words `check` uses."
+time: 2026-12-27T13:45:00.000000000Z

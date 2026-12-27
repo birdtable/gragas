@@ -39,13 +39,29 @@ func hookTiers(book model.Book, scopes []project.Scope) map[string]string {
 // usedTools are the tools the rules in force in a project of these scopes use, at any run point, in the order of
 // their names, those the book gives to other parts aside: what init wires where --tools names none.
 func usedTools(book model.Book, scopes []project.Scope) []string {
+	return toolsOf(book, scopes, func(r model.Rule) bool { return project.InForce(r, scopes...) })
+}
+
+// trialTools are the tools that rules on trial that apply in these scopes use and no rule in force does: init places
+// their files, and nothing asks for them yet.
+func trialTools(book model.Book, scopes []project.Scope) []string {
+	used := usedTools(book, scopes)
+	onTrial := toolsOf(book, scopes, func(r model.Rule) bool {
+		return r.Status == model.Trial && slices.ContainsFunc(scopes, func(s project.Scope) bool { return project.Applies(r, s) })
+	})
+	return slices.DeleteFunc(onTrial, func(tool string) bool { return slices.Contains(used, tool) })
+}
+
+// toolsOf are the tools of the bindings that are on of the rules holds takes, in the order of their names, those the
+// book gives to other parts than the scopes' aside.
+func toolsOf(book model.Book, scopes []project.Scope, holds func(model.Rule) bool) []string {
 	var parts []string
 	for _, s := range scopes {
 		parts = append(parts, s.Parts...)
 	}
 	var out []string
 	for _, r := range book.Rules {
-		if !project.InForce(r, scopes...) {
+		if !holds(r) {
 			continue
 		}
 		for _, b := range r.Bindings {

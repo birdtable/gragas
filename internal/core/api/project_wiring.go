@@ -29,6 +29,10 @@ type ProjectWiringAsk struct {
 	// FromRules are Tools where Releasing took them from the rules, since
 	// none was named.
 	FromRules []string
+	// OnTrial are the tools that Releasing found only rules on trial for, where
+	// no tool was named: init places their files, so each gets its install line
+	// and no other.
+	OnTrial []string
 	// Ignore is the state file's path, which the config's one path function
 	// names, relative to the project root.
 	Ignore string
@@ -94,13 +98,8 @@ func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (mod
 	if len(ask.FromRules) > 0 {
 		out.FromRules = ShownPieces(slices.Clone(ask.FromRules), ask.FromRules)
 	}
-	// a folder that cannot be opened holds no file: each line then names a new one
-	repo, err := p.Tree.FS(ask.Root)
-	if err != nil {
-		repo = nil
-	}
-	files := wired{repo: repo, above: repositoryAbove(p.Tree, ask.Root)}
-	ask.peersWaived = anyWaivesPeers(slices.Concat(tools, ask.used), ask, packageManagerBelow(files.repo, files.above))
+	files := wiredAt(p.Tree, ask.Root)
+	ask.peersWaived = anyWaivesPeers(slices.Concat(tools, ask.used, ask.OnTrial), ask, packageManagerBelow(files.repo, files.above))
 	for _, tool := range slices.Compact(tools) {
 		m, ok := ask.Released[tool]
 		if !ok {
@@ -113,6 +112,9 @@ func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (mod
 		if ask.Behind != nil && onlyBehind(m) {
 			ask.Behind(tool)
 		}
+	}
+	if err := trialLines(ask, files, &out); err != nil {
+		return model.ProjectWiring{}, err
 	}
 	if len(out.Without) > 0 {
 		out.Without = ShownPieces(out.Without, tools)
@@ -140,6 +142,13 @@ func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (mod
 	out.Files = withoutFirstLine(newFiles(out.Lines), ask.Words.read)
 	out.Remove = removedLines(p, ask.Root, ask.Tiers)
 	return out, nil
+}
+
+// OfNoTool is ask with no tool to print a line of, neither one of a rule in
+// force nor one on trial: what init asks with over a release it refuses.
+func (ask ProjectWiringAsk) OfNoTool() ProjectWiringAsk {
+	ask.Tools, ask.FromRules, ask.OnTrial, ask.Unread, ask.From = nil, nil, nil, nil, ""
+	return ask
 }
 
 // Releasing is ask filled with what the form's release fills the plugins'
@@ -183,6 +192,11 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 		})
 		if noneNamed {
 			ask.FromRules = slices.Clone(ask.Tools)
+			ask.OnTrial = trialTools(got.book, f.scopes(got.book, f.tags()))
+			if f.moved != nil {
+				had := slices.Concat(usedTools(got.book, f.scopes(got.book, f.moved.Tags)), trialTools(got.book, f.scopes(got.book, f.moved.Tags)))
+				ask.OnTrial = slices.DeleteFunc(ask.OnTrial, func(tool string) bool { return slices.Contains(had, tool) })
+			}
 		}
 	}
 	return ask
@@ -193,6 +207,14 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 // agent reads, never a shell line, so it is written as it stands and no line
 // maker quotes it; <id> is what the agent fills in.
 const PointerLine = "This project's rules come from gragas: `gragas query` answers a question over them, `gragas schema` says what a query can ask, `gragas status` says where the project stands, and `gragas explain <id>` explains one rule."
+
+// toTheRepositorysHooks is said where a hook line's place is git's own folder,
+// which check does not read.
+const toTheRepositorysHooks = "check reads a hook in the repository alone, so one in .git/hooks does not count. " +
+	"To have both there, save the pre-commit and the pre-push file in .githooks at the repository's root in place of .git/hooks, " +
+	"make them executable, and run once in each clone: git config core.hooksPath .githooks. " +
+	"Git runs a hook in .githooks only once that is set, and from then on runs none that lies in .git/hooks. " +
+	"It then runs whatever hooks the checked-out branch holds, another person's branch too"
 
 // ownLines are gragas's own lines: the hook per tier, the CI step, the
 // pointer and a line for each path of ignore, each with its place in files.
@@ -220,6 +242,10 @@ func ownLines(ask ProjectWiringAsk, files wired, ignore []string) ([]model.Wirin
 		hook(model.TierPrePush, "gragas", check, ""),
 		atPlace(model.WiringLine{Kind: model.WiringCI, Text: check}, files.ci(), "after the install"),
 		atPlace(pointer, files.in(model.WiringAsLine, "AGENTS.md", ""), "the line that points the agent at the rules"),
+	}
+	// said once, for both hook lines: the setting it names moves every hook
+	if path.Dir(out[0].Place.File) == gitHooks {
+		out[0].Where += ". " + toTheRepositorysHooks
 	}
 	if rules != "" {
 		// above check: a hook ends with its last command's code, which has to be check's

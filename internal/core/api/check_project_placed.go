@@ -150,7 +150,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 // hookLines takes the hook line init prints for each placed tool.
 func (c *placedCheck) hookLines(repo fs.FS, tiers map[string]string) {
 	for _, tool := range c.from.tools() {
-		if line, why := hookLine(tool, c.from.runs[tool], tiers[tool], wired{repo: repo}); why == "" {
+		if line, why := hookLine(tool, c.from.runs[tool], tiers[tool], wired{repo: repo}); why == "" && noGoModule(tool, c.from.manifests[tool], repo, c.l.Folder) == "" {
 			*c.hooks = append(*c.hooks, line)
 		}
 	}

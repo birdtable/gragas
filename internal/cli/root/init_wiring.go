@@ -32,7 +32,7 @@ func (s *session) projectWiring(ctx context.Context, world port.Ports, form core
 	ask = form.Releasing(ctx, world, root, ask)
 	if ask.Unread != nil {
 		// the plan reads the release again and ends refused over it
-		ask.Tools, ask.FromRules, ask.Unread, ask.From = nil, nil, nil, ""
+		ask = ask.OfNoTool()
 	}
 	ask.Behind = func(tool string) { behind = append(behind, tool) }
 	w, err = coreapi.ProjectWiringOf(ctx, world, ask)
