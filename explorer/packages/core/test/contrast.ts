@@ -158,10 +158,15 @@ function uncovered(el: Element, painter: Element): boolean {
 
 /** What the measure here makes of a text the engine left undecided for
  * `reason`: it stays open where no one ground is found, the ink lets it show
- * through, something lies over it, or the reason is not one of layout. */
+ * through, something lies over it, or the reason is not one of layout. It is
+ * open too unless the box the engine stopped at (`box`) is the ground measured
+ * here: a box that takes no pointer and is no ancestor is found by the engine
+ * and not by the hit test. That test looks at mid-height alone, so a line that
+ * hangs out of its ground by just under half its height still counts as met. */
 export function weighed(
   el: Element,
   reason: unknown,
+  box: Element | null | undefined,
   reasons: readonly string[] = layoutReasons,
 ): "met" | "broken" | "open" {
   if (typeof reason !== "string" || !reasons.includes(reason)) return "open";
@@ -169,6 +174,7 @@ export function weighed(
   if (el.matches(drawn) || thin(el, inkOf(el))) return "open";
   try {
     const painter = ground(el).at;
+    if (painter !== box) return "open";
     if (!inView(el, () => uncovered(el, painter))) return "open";
     return ratio(el) >= 4.5 ? "met" : "broken";
   } catch {

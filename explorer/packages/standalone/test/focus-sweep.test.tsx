@@ -88,10 +88,11 @@ const CONTROLS = [
   "summary",
   "[contenteditable]:not([contenteditable='false'])",
   // tabindex -1 takes focus only from a script. A dialog's focus guards are
-  // hidden sentinels that pass focus on and never keep it.
+  // hidden sentinels that pass focus on and never keep it; on Apple's WebKit
+  // they also say role button, for VoiceOver.
   "[tabindex]:not([tabindex='-1']):not([data-base-ui-focus-guard])",
   ...["button", "link", "tab", "switch", "option", "combobox", "menuitem"].map(
-    (role) => `[role='${role}']`,
+    (role) => `[role='${role}']:not([data-base-ui-focus-guard])`,
   ),
 ].join(", ");
 const sheeted: ReadonlySet<View> = new Set(["rules", "tools", "standing"]);

@@ -443,12 +443,12 @@ describe("plants", () => {
     onTestFinished(() => {
       at.remove();
     });
-    expect(nodes.map((el) => weighed(el, "layout", ["layout"]))).toEqual([
+    expect(nodes.map((el) => weighed(el, "layout", el, ["layout"]))).toEqual([
       "met",
       "broken",
       "open",
     ]);
-    expect(nodes.map((el) => weighed(el, "other", ["layout"]))).toEqual([
+    expect(nodes.map((el) => weighed(el, "other", el, ["layout"]))).toEqual([
       "open",
       "open",
       "open",
@@ -489,10 +489,17 @@ describe("plants", () => {
     at.append(host);
     const shadowed = pair(host.attachShadow({ mode: "open" }), "");
     expect(
-      [covered, tall, shadowed].map((el) => weighed(el, "layout", ["layout"])),
+      [covered, tall, shadowed].map((el) =>
+        weighed(el, "layout", el === covered ? el : el.parentElement, [
+          "layout",
+        ]),
+      ),
     ).toEqual(["open", "met", "met"]);
     over.remove();
-    expect(weighed(covered, "layout", ["layout"])).toBe("met");
+    expect(weighed(covered, "layout", covered, ["layout"])).toBe("met");
+    // The engine stopped at another box than the one measured, or named none.
+    expect(weighed(covered, "layout", at, ["layout"])).toBe("open");
+    expect(weighed(covered, "layout", undefined, ["layout"])).toBe("open");
   });
 
   test("a pair below the window is measured where it is, and put back", () => {
@@ -515,15 +522,15 @@ describe("plants", () => {
     expect(p.getBoundingClientRect().top).toBeGreaterThan(window.innerHeight);
     const where = (): number[] => [window.scrollY, pane.scrollTop];
     const before = where();
-    expect(weighed(p, "layout", ["layout"])).toBe("met");
+    expect(weighed(p, "layout", p, ["layout"])).toBe("met");
     expect(where()).toEqual(before);
     const over = document.createElement("div");
     over.style.cssText = "position: absolute; inset: 0; background: #000";
     box.append(over);
-    expect(weighed(p, "layout", ["layout"])).toBe("open");
+    expect(weighed(p, "layout", p, ["layout"])).toBe("open");
     over.remove();
     p.style.color = "lightgray";
-    expect(weighed(p, "layout", ["layout"])).toBe("broken");
+    expect(weighed(p, "layout", p, ["layout"])).toBe("broken");
     expect(where()).toEqual(before);
   });
 

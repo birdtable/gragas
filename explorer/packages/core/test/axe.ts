@@ -114,7 +114,8 @@ export async function findings(
       if (settled(result.id, node.element)) return false;
       if (result.id !== "color-contrast") return true;
       const reason = reasonOf(node);
-      const found = weighed(node.element, reason);
+      const box = node.any[0]?.relatedNodes?.at(-1)?.element;
+      const found = weighed(node.element, reason, box);
       if (found !== "open") say(node.element, reason, found);
       if (found === "broken") violated.add(result.id);
       return found === "open";
