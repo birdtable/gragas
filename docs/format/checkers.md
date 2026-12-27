@@ -91,9 +91,19 @@ Each row of a `checkers.jsonl`, one with `from` too, is refused the same way, wh
 
 - a row whose `tests` is not given, or names a path below `checkers/<name>/` at the repository's root that holds no committed file with more than white space in it; a path that is not below that folder is refused outright. Committed means held by HEAD, so `gragas release` has to run at the top of the git repository; the rulebook's folder may lie below it;
 - a row whose `publisher` is not an `owner_id`, letter for letter, of an owner who may publish checker code;
-- a row with no review that counts, as above, at the digest the release lists, where `governance.checker_second_reviewer` is true. No command of gragas records a review.
+- a row with no review that counts, as above, at the digest the release lists, where `governance.checker_second_reviewer` is true. The refusal names the review that is missing and `gragas release review`, which records one.
 
 A checker folder the owner hands the release is refused, by the path, where a `.git` stands anywhere in it.
+
+### Record a review
+
+`gragas release review <checker> --checkers <folder> --reviewer <owner>` records a review in a rulebook kept as tables. It works out the digest from the files in the folder, as `gragas release` does, and shows the line it would add to `history.jsonl`; `--apply` writes it. The row `go-analyzers` is read from the folder `--go-analyzers` names. Whichever checker is reviewed, the command needs the folders the release needs: `--go-analyzers` where `checkers.jsonl` has that row, and `--checkers` where it has any other. An owner who is not the checker's publisher reads the files, then runs the command and gives their own name. Don't run it from CI or a script: a name that no person typed says nothing.
+
+The reviewer's name is a statement of whoever runs this command. gragas asks no server who that is. It can't prove who read the code, that anybody did, or that two names are two people. Who brought this line to the main branch is shown by its commit and its pull request: have an owner who isn't the publisher approve that.
+
+The owners are read from the rulebook as the branch has it, so one branch can add an owner and a review by that owner: look for both in the pull request.
+
+The plan shows the name git is set to beside the reviewer's, on the screen alone, and the command is refused where that is the publisher's id. That stops a slip and proves nothing, since anybody can set that name.
 
 ## In the release
 

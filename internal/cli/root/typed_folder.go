@@ -8,11 +8,13 @@ import (
 )
 
 // folderFlags are the flags of c whose value is a folder or a file it reads or
-// writes for a release, a fixture or a recording; none for any other command.
+// writes for a release, a review, a fixture or a recording; none for any other command.
 func folderFlags(c *cobra.Command) []string {
 	switch c.CommandPath() {
 	case "gragas release":
 		return []string{"--releases", "--previous", "--package", "--checkers", "--go-analyzers"}
+	case "gragas release review":
+		return []string{"--checkers", "--go-analyzers"}
 	case "gragas contract fixture":
 		return []string{"--out"}
 	case "gragas plugin record":

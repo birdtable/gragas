@@ -620,7 +620,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 6 | handbook | A | listing | done |
 | 7 | explorer | B | listing | done; refused; not ready |
 | 4 | prove | R | report (the proof grid) | done; findings; declined; not ready; busy |
-| 5 | release (tag) | R | plan (the folder, written outside the rulebook, and its fingerprint; release tag, one commit of the folder and the annotated tag v<version> on it in the rulebook's repository) | done; declined; refused; not ready; busy |
+| 5 | release (tag, review) | R | plan (the folder, written outside the rulebook, and its fingerprint; release tag, one commit of the folder and the annotated tag v<version> on it in the rulebook's repository; release review, one checker-review line of history.jsonl) | done; declined; refused; not ready; busy |
 | 5 | withdraw | R | plan | done; declined; refused; not ready |
 | 8 (or 1) | init | A: a project form, or in "neither" the question project or rulebook | plan | done; declined; refused; not ready |
 | 8 | status | P | listing | done; not ready |
@@ -821,7 +821,7 @@ The fields of a release as the engine assembles it. No document of contract 3.0 
 | bindings | every binding with its proof summary |
 | adapters used | by tool and plugin version (the field is still named `adapters_used`) |
 | presets | each preset by name and digest; the flattened upstream sets |
-| checker code | each artifact by digest and publisher, with whether it has tests: the rulebook's own at the digest of its files, its review being a checker-review history line at that digest; a parent's or an import's by reference at the digest its rulebook gives. `gragas release` refuses a release over own code with no tests, by a publisher the governance does not name, or with no review where the governance requires a second reviewer, and over a reference with no digest |
+| checker code | each artifact by digest and publisher, with whether it has tests: the rulebook's own at the digest of its files, its review being a checker-review history line at that digest, which `gragas release review` writes in a rulebook kept as tables; a parent's or an import's by reference at the digest its rulebook gives. `gragas release` refuses a release over own code with no tests, by a publisher the governance does not name, or with no review where the governance requires a second reviewer, and over a reference with no digest |
 | proof grid | every cell with result and level |
 | coverage | both directions, with the upstream unit folded |
 | conflicts | open entry conflicts, if the release was made over them on a yes |
