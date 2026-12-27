@@ -158,7 +158,8 @@ func TestNothingSurvivesACall(t *testing.T) {
 	}
 	t.Run("planted: one instance called twice", func(t *testing.T) {
 		t.Parallel()
-		ctx := t.Context()
+		ctx, cancel, _ := callContext(t.Context())
+		defer cancel()
 		rt, cm, _ := compiled(t, stateful())
 		var out bytes.Buffer
 		inst, err := rt.InstantiateModule(ctx, cm, wazero.NewModuleConfig().WithName("").WithStdout(&out).WithStartFunctions())
@@ -297,10 +298,11 @@ func overMemory(err error, mem *memory) error {
 	return nil
 }
 
-// bare is a call's context with the memory rows' time limit and no
-// allocator, a runtime of the kind the memory rows are planted against.
+// bare is a call's context with the memory rows' time limit, a depth count
+// and no allocator, a runtime of the kind the memory rows are planted against.
 func bare(ctx context.Context) (context.Context, context.CancelFunc, *memory) {
 	ctx, cancel := context.WithTimeout(ctx, growTime)
+	ctx = context.WithValue(ctx, depthKey{}, new(int))
 	return ctx, cancel, &memory{}
 }
 

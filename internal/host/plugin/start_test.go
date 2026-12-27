@@ -41,7 +41,7 @@ func watchStart(limit time.Duration) *atStart {
 
 // on is ctx with a set on the modules compiled under it.
 func (a *atStart) on(ctx context.Context) context.Context {
-	return experimental.WithFunctionListenerFactory(ctx, a)
+	return context.WithValue(ctx, alsoListened{}, experimental.FunctionListenerFactory(a))
 }
 
 func (a *atStart) NewFunctionListener(def api.FunctionDefinition) experimental.FunctionListener {

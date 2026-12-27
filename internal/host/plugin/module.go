@@ -73,7 +73,7 @@ func compile(ctx context.Context, rt wazero.Runtime, wasi map[string]api.Functio
 func compileWithin(ctx context.Context, rt wazero.Runtime, wasm []byte, limit time.Duration) (wazero.CompiledModule, error) {
 	within, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	cm, err := recovered(experimental.WithCompilationWorkers(within, compileWorkers), rt, wasm)
+	cm, err := recovered(experimental.WithCompilationWorkers(listened(within), compileWorkers), rt, wasm)
 	refused := err != nil && !compiles(within, rt)
 	switch {
 	case err == nil:
@@ -258,7 +258,8 @@ func (t table) String() string {
 
 // tablesOf is the tables a table section's body declares, each its type and
 // its limits; a size past 31 bits is refused, which no table of TableLimit
-// reaches.
+// reaches. A table is read in one form alone, funcref and its limits, and any
+// other is refused.
 func tablesOf(body []byte) ([]table, error) {
 	count, m := uleb(body)
 	if m == 0 {
@@ -269,6 +270,9 @@ func tablesOf(body []byte) ([]table, error) {
 	for i := range count {
 		if len(body) < 3 {
 			return nil, fmt.Errorf("table %d has no type and limits", i)
+		}
+		if body[0] != 0x70 {
+			return nil, fmt.Errorf("table %d is not written as funcref and its limits", i)
 		}
 		bounded := body[1]
 		least, k := uleb(body[2:])
