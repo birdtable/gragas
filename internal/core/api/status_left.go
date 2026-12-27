@@ -40,15 +40,18 @@ func statusLeft(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 	sources, _ := withReleased(manifests, sourcesOf(ask.Readers.Rows))
 	sc := scopeBook(book, units)
 	tracked := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, l.Root, ask.OpenHistory) })
-	_, rows := ofOtherParts(book, units, sc, sources, configIn(repo),
-		signsOf(book.Signs, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root)))
+	asked, rows := ofOtherParts(book, units, sc, sources, partsLook{
+		configured: configIn(repo), noPlugin: noPluginOf(lockedTools(p.Tree, got), nil),
+		signs: signsOf(book.Signs, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root)),
+	})
 	open := unjudgedTools(notByContract(sc.all), sources, "no reader is held for this tool, so its rules were not checked")
 	for _, s := range sources {
 		if n := countOf(sc.all, s.Tool); s.Kind == audit.KindNoConfig && n > 0 {
 			open = append(open, model.NotChecked{Tool: s.Tool, Bindings: n})
 		}
 	}
-	for _, r := range leftTools(book, sc.all, sources, lockedTools(p.Tree, got), nil, open) {
+	gone := droppedEverywhere(everyTool(sc), sc, asked)
+	for _, r := range askedNowhere(leftTools(book, sc.all, sources, lockedTools(p.Tree, got), nil, open), gone) {
 		if r.Left != nil {
 			rows = append(rows, r)
 		}
