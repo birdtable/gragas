@@ -88,6 +88,16 @@ The folder on Linux and macOS is `~/.local/bin`, and on Windows `%LOCALAPPDATA%\
 
 In CI, install gragas the same way and run `gragas check`. gragas runs no linter on your code, so your CI has to run your linters itself, over the whole tree.
 
+gragas does not look for git on `PATH`, so name git by its absolute path. In the settings file, that is the `programs.git` key. The file is `$XDG_CONFIG_HOME/gragas/settings.yaml`, else `$HOME/.config/gragas/settings.yaml`; on Windows, `gragas\settings.yaml` in `%LOCALAPPDATA%`, else `%USERPROFILE%\AppData\Local`.
+
+```yaml
+version: 1
+programs:
+  git: /usr/bin/git
+```
+
+The `GRAGAS_GIT` variable names git too, over the `programs.git` key. [Settings](docs/settings.md) has the rest.
+
 ## Plugins
 
 Gragas knows no tool. A tool is a plugin: code that implements gragas's plugin interface (among them plan, entries, findings, rank, build and compare) and says how to read and run that one tool. A person adds a plugin to a rulebook with `gragas plugin add`, approves it once on a machine, by its digest and its grants, and may write their own for any tool, in any language that builds to WebAssembly. The plugins for golangci-lint, ESLint, the TypeScript compiler and ast-grep, and the SDK, live in a repository of their own, birdtable/gragas-plugins; the engine, the contract and one fake plugin, `standin`, live here. Of those four, `gragas check` today compares with a project's config only the rules bound at rung 0: for golangci-lint, for ast-grep (its rule files; a nested `sgconfig.yml` is not read), and for ESLint and the TypeScript compiler when the settings file's `sandbox` key names an adapter. Every other rule bound to a tool holds only where the project runs that tool with the files gragas placed, their rules left on; `check` doesn't look at whether they are left on, and says so when nothing it looks at names a placed file or the tool's config doesn't list it. A plugin that reads files beside a tool's config is given the ones git tracks. That needs the project to be the top folder of its git repository, with none of those files in a submodule; otherwise `gragas check` says that tool's rules were not checked, and why. A plugin proves itself with `gragas plugin test`. The design is in [the architecture](docs/architecture.md), section 4.1.

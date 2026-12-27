@@ -2871,7 +2871,7 @@ func (x *BuildEntry) read(v canon.Value, p string) error {
 
 // BuildPackage is a message or part of one of plugin contract 2.
 type BuildPackage struct {
-	// Folder is from the repository's root; empty is the root.
+	// Folder is from the repository's root; empty is the root. A file that lies below the folders of several packages belongs to the deepest of them alone, so a package's entries do not hold below the folder of a package inside it.
 	Folder string `json:"folder"`
 	// Tags is the package's value of every dimension the rulebook declares.
 	Tags    []string     `json:"tags"`

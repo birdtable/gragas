@@ -78,12 +78,18 @@ func (c *placedCheck) namedFile(repo fs.FS, places []string, tool string, s *plu
 	if line == nil {
 		line = plainWords
 	}
-	lines, err := settingLines(tool, s, nil, line, wired{repo: repo})
+	config := &plugin.ToolConfig{Files: c.configNames(tool)}
+	lines, err := settingLines(tool, s, config, line, wired{repo: projectFolder(repo, c.l.Folder)})
 	if err != nil {
 		c.unchecked(tool + ": whether " + at + " is named was not checked: " + err.Error())
 		return
 	}
-	paste := "; add to " + lines[0].Where + ": " + lines[0].Text
+	// the place was looked for below the project's folder, and is said from the root
+	if wl := &lines[0]; wl.Place.File != "" {
+		wl.Place.File = path.Join(c.l.Folder, wl.Place.File)
+		wl.Where = wl.Place.Words()
+	}
+	paste := "; " + addLine(lines[0], "put it in the tool's config yourself", lines[0].Text)
 	if s.At != nil {
 		c.loadedAt(repo, tool, s.At, at, unread, paste)
 		return
@@ -98,6 +104,18 @@ func (c *placedCheck) namedFile(repo fs.FS, places []string, tool string, s *plu
 	}
 	c.unchecked(tool + ": " + at + " is named in none of the files check looks at (" + looked +
 		"), so check can't tell whether its rules are in force here" + paste)
+}
+
+// configNames are the names tool looks for its config under. The sources hold
+// a plugin-read tool's names too.
+func (c *placedCheck) configNames(tool string) []string {
+	var names []string
+	for _, r := range c.sources {
+		if r.Tool == tool {
+			names = append(names, r.Files...)
+		}
+	}
+	return names
 }
 
 // unnamedUnknown is the row for a placed file that no file read names, where
@@ -136,13 +154,7 @@ func (c *placedCheck) loadedAt(repo fs.FS, tool string, at *plugin.SettingAt, pl
 	unknown := func(why string) {
 		c.unchecked(tool + ": whether " + placed + " is loaded is not known: " + why)
 	}
-	var names []string
-	// The sources hold a plugin-read tool's names too.
-	for _, r := range c.sources {
-		if r.Tool == tool {
-			names = append(names, r.Files...)
-		}
-	}
+	names := c.configNames(tool)
 	if len(names) == 0 {
 		unknown("no config file of " + tool + " is known here")
 		return

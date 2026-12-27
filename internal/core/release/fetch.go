@@ -248,11 +248,11 @@ func WantForm(want Want) error {
 	return refuse(HashForm, "%s is %q, which is no content hash: it is the release's fingerprint, %q and 64 lowercase hex digits", field, cut(h), TreeHash)
 }
 
-// unready is a Remote failure: no git is not ready, and anything else is
-// said as it is, with the release named.
+// unready is a Remote failure: no git is not ready, with both ways to name
+// one, and anything else is said as it is, with the release named.
 func unready(err error, want Want) error {
 	if errors.Is(err, port.ErrUnavailable) {
-		return &NotReady{What: "git", Msg: "release " + want.Version + " of " + want.cutSaid(want.Source) + " is fetched by git, and this run has none: not ready", Err: err}
+		return &NotReady{What: "git", Msg: "release " + want.Version + " of " + want.cutSaid(want.Source) + " is fetched by git, and this run has none. Set programs.git in the settings file, or the variable GRAGAS_GIT, to git's absolute path (docs/settings.md): not ready", Err: err}
 	}
 	return fmt.Errorf("fetch release %s of %s: %w", want.Version, want.cutSaid(want.Source), err)
 }

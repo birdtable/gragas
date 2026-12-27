@@ -793,7 +793,7 @@ A baseline in gragas's own format holds one count for a rule and a tool, as the 
 
 ### 16.8 The holds file
 
-A whole check in a project writes `.gragas/holds.json`: how far the project holds the pinned rulebook's own rules. A rule counts as held by its binding alone: an ignore comment that silences it in a file is a finding of the check and does not change the count. The rules of a parent or an import are not judged, and the field `unjudged` says for which rulebooks and how many, or that this is not known. A check writes the file only when every tool could be compared, and leaves the file alone when git tracks it or when a judged file moved during the run. Git ignores it.
+A whole check in a project writes `.gragas/holds.json`: how far the project holds the pinned rulebook's own rules. A rule counts as held by its binding alone: an ignore comment that silences it in a file is a finding of the check and does not change the count. The rules of a parent or an import are not judged, and the field `unjudged` says for which rulebooks and how many, or that this is not known. A check writes the file only when every tool's plugin could be asked, and lists a rule it could not compare as open. It leaves the file alone when git tracks it or when a judged file moved during the run. Git ignores it.
 
 | Field | Meaning |
 |---|---|
