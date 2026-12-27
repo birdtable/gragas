@@ -27,6 +27,9 @@ type Toward struct {
 // Derivation is everything the bump, the changelog and the rule maps are
 // derived from, beside the bundle they are derived for.
 type Derivation struct {
+	// Plugins are how the plugins the release ships differ from the last
+	// release's. The largest step of them and of the rules is the bump.
+	Plugins []PluginStep
 	// Previous is the bundle of the last release. Its version is what the
 	// bump is counted from.
 	Previous *model.Bundle
@@ -79,7 +82,7 @@ func Derive(b model.Bundle, d Derivation) (Derived, error) {
 	}
 	out.Changelog, err = Changelog(ChangelogInputs{
 		Version: b.Release.Version, Date: b.Release.Date, Bumped: out.Bumped, Delta: delta,
-		Was: was, Now: b.Code, Actions: d.Actions, NoWarning: d.NoWarning, DiffLink: d.DiffLink, Words: d.Words,
+		Was: was, Now: b.Code, Actions: d.Actions, NoWarning: d.NoWarning, DiffLink: d.DiffLink, Words: d.Words, Plugins: d.Plugins,
 	})
 	if err != nil {
 		return Derived{}, err
@@ -115,6 +118,9 @@ func bumpOf(b model.Bundle, d Derivation) (Derived, Delta, error) {
 	delta := Diff(*d.Previous, b, d.Compare)
 	bumped, err := Bump(delta, d.Previous.Release.Version)
 	if err != nil {
+		return Derived{}, Delta{}, err
+	}
+	if bumped, err = atLeast(bumped, d.Previous.Release.Version, d.Plugins); err != nil {
 		return Derived{}, Delta{}, err
 	}
 	out.Bumped = bumped

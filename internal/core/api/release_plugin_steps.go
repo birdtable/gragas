@@ -1,0 +1,133 @@
+package coreapi
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"path"
+	"slices"
+
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// pluginSteps is how the plugins a release of book would ship differ from
+// those in the folder of the last release.
+func pluginSteps(ctx context.Context, p port.Ports, ask ReleaseAsk, book model.Book) (steps []release.PluginStep, err error) {
+	before, err := previousPluginFiles(p, ask.Previous)
+	if err != nil {
+		return nil, err
+	}
+	served, refs, bare, err := presetChoice(ctx, p, ask.Root, book.Identity.Tested)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if cerr := closePresetPlugins(served); cerr != nil && err == nil {
+			steps, err = nil, cerr
+		}
+	}()
+	now, err := toolFolder(ctx, p, ask.Root, refs)
+	if err != nil {
+		return nil, err
+	}
+	harnesses, err := harnessFolder(ctx, p, ask.Root, slices.Concat(slices.Collect(maps.Values(refs)), slices.Collect(maps.Values(bare))))
+	if err != nil {
+		return nil, err
+	}
+	return release.PluginSteps(before, append(now, harnesses...)), nil
+}
+
+// previousPluginFiles are the plugin files of the release folder at dir, none where
+// it ships none.
+func previousPluginFiles(p port.Ports, dir string) ([]model.File, error) {
+	root, name, err := openTyped(p.Tree, "previous release", dir)
+	if err != nil {
+		return nil, err
+	}
+	p.Tree = typedTree{Tree: p.Tree, dir: name}
+	files, err := filesBelow(p, root, folderPlugins, folderPlugins)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the previous release's plugins: %w", err)
+	}
+	return files, nil
+}
+
+// guideSteps is how the guides of the rulebook at ask.Root, in the folder dir,
+// differ from those in the folder of the last release.
+func guideSteps(p port.Ports, ask ReleaseAsk, dir string, s, last model.Structure) ([]release.PluginStep, error) {
+	paths, err := guidesOf(p.Tree, ask.Root, dir, s)
+	if err != nil {
+		return nil, err
+	}
+	root, name, err := openTyped(p.Tree, "previous release", ask.Previous)
+	if err != nil {
+		return nil, err
+	}
+	old := typedTree{Tree: p.Tree, dir: name}
+	var before, now []model.File
+	// a part of either release can hold a guide that the other has not
+	for _, l := range slices.Concat(s.Layers, last.Layers) {
+		for _, part := range l.Parts {
+			rel := path.Join(l.Slug, part.Slug, format.GuideFile)
+			if slices.ContainsFunc(before, func(f model.File) bool { return f.Path == rel }) || slices.ContainsFunc(now, func(f model.File) bool { return f.Path == rel }) {
+				continue
+			}
+			switch data, err := old.Read(root, rel); {
+			case err == nil:
+				before = append(before, model.File{Path: rel, Data: data})
+			case !errors.Is(err, fs.ErrNotExist):
+				return nil, fmt.Errorf("read the previous release's guide %s: %w", rel, err)
+			}
+			if !slices.Contains(slices.Collect(maps.Values(paths)), rel) {
+				continue
+			}
+			data, err := p.Tree.Read(ask.Root, path.Join(dir, rel))
+			if err != nil {
+				return nil, fmt.Errorf("read the guide %s: %w", rel, err)
+			}
+			now = append(now, model.File{Path: rel, Data: data})
+		}
+	}
+	return release.GuideSteps(before, now), nil
+}
+
+// shippedSteps is what differs of the plugins, the checker code and the guides
+// draft ships from those of prev, none for a first release.
+func shippedSteps(ctx context.Context, p port.Ports, ask ReleaseAsk, dir string, draft model.Bundle, prev *model.Bundle) ([]release.PluginStep, error) {
+	if prev == nil {
+		return nil, nil
+	}
+	plugins, err := pluginSteps(ctx, p, ask, draft.Book)
+	if err != nil {
+		return nil, err
+	}
+	guides, err := guideSteps(p, ask, dir, draft.Book.Structure, prev.Book.Structure)
+	if err != nil {
+		return nil, err
+	}
+	return slices.Concat(plugins, release.CodeSteps(prev.Code, draft.Code), guides), nil
+}
+
+// sameRelease is whether draft, with the steps of what it ships, differs from
+// prev in nothing a release counts.
+func sameRelease(prev *model.Bundle, draft model.Bundle, d release.Derivation) bool {
+	return prev != nil && len(d.Plugins) == 0 && release.Diff(*prev, draft, d.Compare).Empty()
+}
+
+// stepsSaid is the line of each step, as a surface says it.
+func stepsSaid(steps []release.PluginStep) []project.Said {
+	var out []project.Said
+	for _, s := range steps {
+		out = append(out, func(say func(string) string) string { return say(s.Line) })
+	}
+	return out
+}

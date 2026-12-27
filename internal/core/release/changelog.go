@@ -92,6 +92,8 @@ type ChangelogInputs struct {
 	Bumped        Bumped
 	// Delta is the diff from the last tag, empty for a first release.
 	Delta Delta
+	// Plugins are the steps of the shipped plugins, said in a proposed note.
+	Plugins []PluginStep
 	// Was and Now are the checker code the old and the new release list.
 	Was, Now []model.CheckerRecord
 	// Actions is the closed table of phrases.
@@ -134,7 +136,7 @@ func Changelog(in ChangelogInputs) (model.ChangelogRelease, error) {
 	rel.Entries = b.out
 	rel.Note = in.Words.Note
 	if rel.Note == "" {
-		rel.Note = proposedNote(in.Bumped, len(rel.Entries))
+		rel.Note = pluginNote(proposedNote(in.Bumped, len(rel.Entries)), len(rel.Entries), in.Plugins)
 	}
 	return rel, nil
 }
