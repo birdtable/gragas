@@ -200,6 +200,13 @@ func (k kitSession) CheckProject(ctx context.Context, at model.RunPoint) (model.
 		return model.ProjectCheck{}, nil, errors.New("the working folder could not be opened: it opened once and not again")
 	}
 	ask.RunPoint = at
+	// a project's check is the one run that asks for the compiler: every other
+	// opens its plugins for too little work to pay a compile
+	if k.s.p.Compile != nil {
+		if err := k.s.p.Compile(); err != nil {
+			return model.ProjectCheck{}, nil, fmt.Errorf("ask for the compiler: %w", err)
+		}
+	}
 	got, err := coreapi.CheckProjectAt(ctx, world, string(here), pinPath, ask)
 	if ref, ok := coreapi.AsRefusal(err); ok {
 		return got, ref, nil

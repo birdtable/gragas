@@ -73,6 +73,7 @@ func TestTheExclusionsHoldOnlyTheirPaths(t *testing.T) {
 	t.Parallel()
 	rules := exclusions(t)
 	encoder, env := "cli.output.2: JSON output is written by the root command only", "cli.config.3: read the environment in the config package"
+	compiler := "arch.ports.6: NewRuntimeConfigCompiler picks wazero's compiler"
 	for _, c := range []struct {
 		path, msg string
 		silenced  bool
@@ -86,6 +87,10 @@ func TestTheExclusionsHoldOnlyTheirPaths(t *testing.T) {
 		{"internal/config/sub/x.go", env, false},
 		{"internal/core/config/x.go", env, false},
 		{"cmd/gragas/main.go", env, true},
+		{"internal/host/plugin/pick.go", compiler, true},
+		{"internal/host/plugin/host.go", compiler, false},
+		{"internal/host/plugin/compiler_test.go", compiler, false},
+		{"internal/host/plugin/nocache_test.go", compiler, false},
 	} {
 		if got := silenced(t, rules, c.path, c.msg); got != c.silenced {
 			t.Errorf("%s: %q silenced = %v, want %v", c.path, c.msg, got, c.silenced)

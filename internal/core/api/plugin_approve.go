@@ -195,9 +195,9 @@ func pluginRefOf(ctx context.Context, b port.Bundles, root model.Root, ref strin
 // PluginRefused is whether err is a refusal of the person's request, with
 // nothing recorded and nothing wrong with the machine: a plugin that is not
 // meant, a digest that is not the bundle's or the lock's, a release named that
-// is refused, a row of the lock whose plugin its release does not ship, or a
-// bundle the judge refuses. Any
-// other error is a failure: a record or a bundle that could not be read.
+// is refused, a row of the lock whose plugin its release does not ship, a
+// bundle the judge refuses, or a module whose compile went past its deadline.
+// Any other error is a failure: a record or a bundle that could not be read.
 func PluginRefused(err error) bool {
 	for _, target := range []error{ErrNoSuchPlugin, ErrManyVersions, ErrDigestGiven, ErrRowsDigest, ErrReleaseNamed, port.ErrDigest, port.ErrManifest, port.ErrModule, port.ErrContract, port.ErrFeature} {
 		if errors.Is(err, target) {
@@ -205,7 +205,7 @@ func PluginRefused(err error) bool {
 		}
 	}
 	_, is := errors.AsType[*UnshippedPlugin](err)
-	return is
+	return is || overTimeCompiling(err)
 }
 
 // HeldToDigest refuses a digest that is not the one of the plugin shown. An

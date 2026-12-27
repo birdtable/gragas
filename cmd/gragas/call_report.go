@@ -18,6 +18,8 @@ type hostCalls struct {
 	done  func(name string, op plugin.Op, took time.Duration)
 	// say hides listed names in a crashed plugin's log before it is cut.
 	say func(log string) string
+	// interpreting says that the compiler did not start, and why.
+	interpreting func(cause error)
 }
 
 // callsOf is hostCalls from the stamps: limit as callLimitOf reads it, and,

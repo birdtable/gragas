@@ -316,7 +316,10 @@ budgets:
   # raised by 3, from 12358 to 12361: the crash journey's stand-in for the release store takes in root.NoMedium, since the store's port can now fill a release from an installed package and that journey's project has none (cmd/gragas-crash/releases.go)
   # raised by 3, from 12361 to 12364, the count on this branch on main 62b5e46c0, which held 12356: the crash journey's stand-in for the release store answers a release's tag by itself (Tag), since the store's port now has that call, and its Held reads the tag through it (cmd/gragas-crash/releases.go, 12 lines added and 4 removed)
   # raised by 9, from 12364 to 12373, the count on the tree merged with that change: gragas-dev pin-check and pin-place hold the pinned release to a fingerprint the repository records in a file of its own, since the pin states no hash, and a missing, unreadable or unwritten one is said and red, and the self-check warns where it cannot yet run on contract 3 (cmd/gragas-dev/pin.go, 5; selfcheck.go, 4)
-    limit: 12373
+  # raised by 210, from 12373 to 12583: gragas-dev plugin-limits holds the host's limits to the released plugins, the
+  # modules the rulebook's lock names and ESLint's by its sha256 (cmd/gragas-dev/pluginlimits.go, 204 lines, and its
+  # case and usage lines in main.go, 6)
+    limit: 12583
     owner: gate
     ticket: "no shared package or dev tool arrives unnamed, under a line ceiling that only falls"
 
@@ -381,6 +384,7 @@ budgets:
   - {id: ci-secrets, kind: task, unit: seconds, limit: 480}
   - {id: ci-gate-registry, kind: task, unit: seconds, limit: 480}
   - {id: ci-self-check, kind: task, unit: seconds, limit: 480}
+  - {id: ci-plugin-limits, kind: task, unit: seconds, limit: 480}
   - {id: ci-wide-packages, kind: task, unit: seconds, limit: 480}
   - {id: ci-explorer-typecheck, kind: task, unit: seconds, limit: 540}
   - {id: ci-explorer-lint, kind: task, unit: seconds, limit: 540}
@@ -399,3 +403,7 @@ budgets:
   # trial run of birdtable/rulebook's before this row, with slow rows red. The extra check's own setup and gate/ci-prepare.sh come on top.
   # Lower it to the first night's time, times 1.5, with that run's url.
   - {id: ci-try-empty, kind: task, unit: seconds, limit: 2700}
+  # The night's rows where the system refuses the compiler (long-runs.yml): each builds gragas or two packages'
+  # tests and runs one check. Lower them to the first night's time, times 1.5, with that run's url.
+  - {id: ci-compiler-refused, kind: task, unit: seconds, limit: 1800}
+  - {id: ci-compiler-refused-windows, kind: task, unit: seconds, limit: 1800}

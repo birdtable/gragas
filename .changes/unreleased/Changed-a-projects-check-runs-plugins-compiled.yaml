@@ -1,0 +1,8 @@
+kind: Changed
+body: >-
+    A project's check runs its plugins with wazero's compiler where the system
+    allows it, and with the interpreter elsewhere. Every other command, plugin
+    test included, uses the interpreter. A check refuses a plugin that takes
+    longer than the limit to compile, and every command that loads a plugin,
+    plugin test too, refuses a module past the host's new limits on its size.
+time: 2026-12-27T12:50:00Z

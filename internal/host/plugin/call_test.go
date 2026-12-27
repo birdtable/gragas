@@ -34,7 +34,7 @@ func compiledUnder(t *testing.T, ctx context.Context, m mod) (wazero.Runtime, wa
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = rt.Close(ctx) })
-	cm, least, err := compile(ctx, rt, wasi, m.bytes())
+	cm, least, err := compile(ctx, rt, wasi, m.bytes(), TimeLimit)
 	if err != nil {
 		t.Fatal(err)
 	}

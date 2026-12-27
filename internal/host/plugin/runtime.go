@@ -7,11 +7,13 @@ package plugin
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/experimental"
+	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
 // The limits of one call. They are gragas's, and nothing a plugin sends moves them. The request's
@@ -19,7 +21,8 @@ import (
 const (
 	// TimeLimit is how long one call may run, from the start of its
 	// instance to the end of its run, measured by the wall clock; the
-	// module's compile at Open is outside it. It ends a loop that never does, and
+	// module's compile at Open is outside it, and has a deadline of its own of
+	// the same length. It ends a loop that never does, and
 	// is long enough that a busy machine does not end a call that is only
 	// slow. It is the product's, and main
 	// sets no other: Config.TimeLimit sets one only for a test, in process or
@@ -36,7 +39,7 @@ const (
 	// them together, as least size or as most. A table is host memory that
 	// MemoryLimit does not hold, 8 bytes an entry, so the limit is held at
 	// Open (check C5), and no table grows in a call (RuntimeConfig). The
-	// guests it was set from declare at most 6947, standin.wasm's.
+	// most a shipped plugin declares is 7,941.
 	TableLimit = 1 << 14
 	// LocalsLimit is the most locals one function of a module may declare,
 	// and ModuleLocalsLimit the most all its functions may declare together.
@@ -46,8 +49,8 @@ const (
 	// a local, so 2^20 locals in one function of a 171-byte module are 407 MiB
 	// allocated at compile, and 100,000 functions of 256 locals, a module of
 	// 700 KB, keep 1.8 GiB. Both are held at Open, before the module
-	// compiles. The guests they were set from declare at most 17 locals in a
-	// function and 13,363 in all, standin.wasm's (go1.27.4).
+	// compiles. The most in a shipped plugin is 17 locals in a function, and
+	// 18,801 in all.
 	LocalsLimit       = 1 << 10
 	ModuleLocalsLimit = 1 << 18
 	// FrameLimit is the most slots of the interpreter's value stack one
@@ -62,17 +65,59 @@ const (
 	// function's frame by its own pass over the code before the module
 	// compiles (height.go): wazero's validator allows 2^27 values a function.
 	// The guests it was set from take at most 27 slots in a frame,
-	// standin.wasm's (go1.27.4).
+	// standin.wasm's (go1.27.4). FrameLimit is the interpreter's measure;
+	// SlotSumLimit bounds a frame of native code.
 	FrameLimit = 1 << 11
 	StackLimit = callFrames * slotSize * FrameLimit
 	// BlockLimit is the most blocks a function's code may be nested in at
 	// once. wazero's validator and compiler keep a frame for each, and so
 	// does Open's pass, so a module of 32 MiB, all blocks, would take
-	// hundreds of MiB to read without it. The guests it was set from nest at
-	// most 549, standin.wasm's (go1.27.4), one for each place a function
-	// resumes.
+	// hundreds of MiB to read without it. Go nests one block for each place a
+	// function resumes; the most in a shipped plugin is 961.
 	BlockLimit = 1 << 14
+	// BodyLimit is the most bytes one function's body may take. It does not
+	// bound a frame of native code: SlotSumLimit does. The longest body in a
+	// shipped plugin is 64,455 bytes.
+	BodyLimit = 1 << 18
+	// SlotSumLimit is the most slots the values of one function's body may
+	// take in all. wazero v1.12.0's compiler gives each value kept over a call a
+	// slot of its own and reuses none, so a frame of native code grows with this
+	// sum, not with the height of the operand stack or the body's length. A
+	// value on the stack where a block starts counts again there, since the
+	// register allocator holds each for every block. The
+	// largest sum in a shipped plugin is 138,013.
+	SlotSumLimit = 1 << 18
+	// ModuleSlotSumLimit is the most slots the values of all a module's
+	// function bodies may take together: compiling takes time with each, and
+	// Open's deadline stops a module only between bodies (compileWorkers). It
+	// holds a module to 128 bodies at SlotSumLimit. The guests it was set from take
+	// at most 12,075,723, 2.8 times within it. At 1<<26 a module of small bodies
+	// took over 1.5 GiB to compile.
+	ModuleSlotSumLimit = 1 << 25
+	// ModuleSquareSumLimit is the most the squares of the bodies' slot sums
+	// may come to over a module: several of wazero v1.12.0's compile passes
+	// take time with the square of a body, which ModuleSlotSumLimit does not
+	// bound. The largest of a shipped plugin is 142,319,139,120.
+	ModuleSquareSumLimit = 1 << 39
+	// FunctionLimit is the most functions a module may have, imported and
+	// defined together. An empty one meets no other cap, and each takes host
+	// memory in either engine and a compile of its own under the compiler. The
+	// most of the guests it was set from is 4,213.
+	FunctionLimit = 1 << 15
+	// WalkLimit is the most a function's values may have wazero v1.12.0's
+	// compiler walk back over blocks, all together: a value read is sought
+	// through the blocks before it, so a body takes time with the values it
+	// makes times the blocks and jump targets begun before each, and no pass
+	// stops midway through a body. The most in a shipped plugin is
+	// 389,725,662, in one function.
+	WalkLimit = 1 << 29
 )
+
+// compileWorkers is how many of wazero's workers compile a module. With more
+// than one, each looks at the compile's context before it takes the next
+// function, so a deadline stops a module between bodies; with one, wazero
+// v1.12.0 never looks, and a compile runs to its end.
+const compileWorkers = 2
 
 // callFrames is the most frames wazero v1.12.0's interpreter keeps on its call
 // stack (callStackCeiling, internal/engine/interpreter/interpreter.go), and
@@ -89,11 +134,11 @@ const (
 	wasm32Pages = 1 << 16
 )
 
-// RuntimeConfig is the config every runtime of gragas is made from: wazero's
-// interpreter and nothing else. The compiler is never chosen, since it maps
-// executable memory, which the hardened release build is not given, and no
-// compilation cache is set anywhere, so nothing is written to disk. What mode
-// a runtime runs in is read from one return line.
+// RuntimeConfig is the config of wazero's interpreter, which a host runs on
+// unless Compile asked for the compiler, and then where the system refuses the
+// compiler the executable memory it maps, as Linux's MemoryDenyWriteExecute
+// does. compilerConfig differs from it in the engine alone. No compilation
+// cache is set anywhere, so neither engine writes anything to disk.
 //
 // Its features are WebAssembly 2.0's without reference types, so a module has
 // at most one table and no instruction that grows or fills one: wazero v1.12.0
@@ -177,3 +222,11 @@ func (m *memory) Reallocate(n uint64) []byte {
 
 // Free lets the memory go.
 func (m *memory) Free() { m.buf = nil }
+
+// instantiateWASI instantiates WASI preview 1 in rt.
+func instantiateWASI(ctx context.Context, rt wazero.Runtime) error {
+	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
+		return fmt.Errorf("WASI preview 1: %w", err)
+	}
+	return nil
+}

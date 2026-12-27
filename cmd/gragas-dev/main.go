@@ -53,6 +53,7 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
        gragas-dev preset-plugins [-gragas path] [-C root] [-call-limit duration] [-write]
        gragas-dev run-gragas [-call-limit duration] -- gragas args
        gragas-dev self-check [-C root]
+       gragas-dev plugin-limits [-C root]
        gragas-dev place src dst
        gragas-dev tools-check --platform goos/goarch [--go name,...] [--pnpm dir,...] [--node-version file] [-C dir]
        gragas-dev tools-go --platform goos/goarch id=package... [-C dir]
@@ -111,6 +112,9 @@ const usage = `usage: gragas-dev layers [--check] [-C dir]
            with the words after "--"; its exit code is the command's. With -call-limit,
            the build holds each plugin call to that limit, for a CI run over a real
            preset; with none, to the product's
+  plugin-limits
+              open every released plugin under the host's limits; GitHub
+              Actions alone
   self-check  approve the plugins tools.yaml pins and fetch the rulebook release
            .gragas/pin.json names, in a state and cache folder made for the run
            alone (never the account's), and run gragas check in root; gragas is
@@ -229,6 +233,8 @@ func runWith(ctx context.Context, m machine, args []string, stdout, stderr io.Wr
 			return runPresetPlugins(ctx, m.environ, args[1:], stdout, stderr)
 		case "run-gragas":
 			return runRunGragas(ctx, m.environ, args[1:], stdout, stderr)
+		case "plugin-limits":
+			return runPluginLimits(ctx, m.environ, args[1:], stdout, stderr)
 		case "self-check":
 			return runSelfCheck(ctx, m.environ, args[1:], stdout, stderr)
 		case "tools-check":

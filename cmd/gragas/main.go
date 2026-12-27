@@ -100,6 +100,9 @@ func worldOver(tree *hostfs.Tree, out port.Terminal, cfg config.Config, say word
 	bundles := bundlesOf(tree, cfg, say)
 	calls := callsOf(tree, callLimit, callReport)
 	calls.say = say
+	calls.interpreting = func(cause error) {
+		aside(os.Stderr, "gragas: plugins run slower, on the interpreter, since the compiler did not start:", cause)
+	}
 	plugins := pluginsOf(tree, trust, bundles, calls)
 	return port.Ports{
 		Tree:      tree,
@@ -211,6 +214,18 @@ func (d dependencies) Read(root model.Root, path string) ([]model.Dependency, er
 	return rows, nil
 }
 
+// compileOf is the wish for the compiler of the host p is or wraps in
+// coreapi.LockedPlugins, nil where p is no host of hostplugin's.
+func compileOf(p port.Plugins) func() error {
+	if locked, ok := p.(coreapi.LockedPlugins); ok {
+		p = locked.Plugins
+	}
+	if host, ok := p.(*hostplugin.Host); ok {
+		return host.Compile
+	}
+	return nil
+}
+
 // pluginsOf is the plugin host over bundles, made with
 // the engine's codec, features and judgement of a manifest, and the
 // approvals of trust. world hands it host/fs's Bundles,
@@ -233,6 +248,8 @@ func pluginsOf(names port.FileNames, trust port.Trust, bundles port.Bundles, cal
 		CallDone:  calls.done,
 		Clock:     clock.Clock{},
 		Say:       calls.say,
+
+		Interpreting: calls.interpreting,
 	})
 	if err != nil {
 		panic(err) // New refuses only a nil Judge or Codec, no reserved names or a negative limit, and none is so here
@@ -449,6 +466,7 @@ func main() {
 		Runs:        hostfs.Runs{},
 		TOML:        toml.Reader{},
 		World:       w,
+		Compile:     compileOf(w.Plugins),
 		Contract:    jsonschema.Embedded(w.Assets, contractSchemas),
 		Explorer:    assets.Explorer(w.Assets),
 		Readers:     coreapi.LoadReaders(w.Assets),

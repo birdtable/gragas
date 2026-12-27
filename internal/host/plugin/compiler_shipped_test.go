@@ -5,6 +5,8 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"runtime/debug"
+	"slices"
 	"testing"
 	"time"
 
@@ -12,9 +14,27 @@ import (
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
-// shippedLimit is the time of one call here: the rows compare answers, and the
-// interpreter's slowest is many times the compiler's.
+// shippedLimit is the time of one compile and of one call here: the rows
+// compare answers, the interpreter's slowest call is many times the compiler's,
+// and under the race detector a compile outruns TimeLimit.
 const shippedLimit = 5 * time.Minute
+
+// shippedCompile is the time TestNoLimitRefusesAShippedPlugin gives a compile:
+// the product's TimeLimit, which that row is the proof of, and shippedLimit
+// under the race detector, which makes the compiler many times slower. It reads
+// the detector from the program's own build settings, and fails t where they
+// cannot be read.
+func shippedCompile(t *testing.T) time.Duration {
+	t.Helper()
+	info, ok := debug.ReadBuildInfo()
+	if !ok || !slices.ContainsFunc(info.Settings, func(s debug.BuildSetting) bool { return s.Key == "-compiler" }) {
+		t.Fatal("the test program has no build settings, so nothing says whether the race detector is on")
+	}
+	if slices.Contains(info.Settings, debug.BuildSetting{Key: "-race", Value: "true"}) {
+		return shippedLimit
+	}
+	return TimeLimit
+}
 
 // TestTheShippedPluginsAnswerAlikeInBothModes: every module under plugins,
 // given the request of each of its cases, writes the same bytes under the
@@ -78,7 +98,7 @@ func answering(t *testing.T, m mode, wasm []byte) func(stdin []byte) ([]byte, er
 	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
 		t.Fatal(err)
 	}
-	cm, least, err := compile(ctx, rt, rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions(), wasm)
+	cm, least, err := compile(ctx, rt, rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions(), wasm, shippedLimit)
 	if err != nil {
 		t.Fatalf("%s: %v", m.name, err)
 	}

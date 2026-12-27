@@ -3,6 +3,7 @@ package plugin
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // TestOnlyACallOverItsTimeSaysToRunItAgain: a call over the time limit says
@@ -20,5 +21,15 @@ func TestOnlyACallOverItsTimeSaysToRunItAgain(t *testing.T) {
 		if strings.Contains(rounds, half) {
 			t.Errorf("a read over its rounds = %q; want it without %q", rounds, half)
 		}
+	}
+}
+
+func TestACompileOverItsTimeIsNotSaidAsACall(t *testing.T) {
+	t.Parallel()
+	got := (&LimitError{What: LimitTime, Compiling: 30 * time.Second}).Error()
+	want := "compiling its module went over its limit of time, 30s. The machine may be busy, so run gragas check again. " +
+		"If it ends the same way each time, the plugin is at fault, or this machine is too slow for it"
+	if got != want {
+		t.Errorf("Error() = %q, want %q", got, want)
 	}
 }

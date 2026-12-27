@@ -105,6 +105,7 @@ jobs:
          {"task": "ci-secrets", "timeout": 8, "paths": ["**"]},
          {"task": "ci-gate-registry", "timeout": 8, "paths": ["**"]},
          {"task": "ci-self-check", "timeout": 8, "paths": ["**"]},
+         {"task": "ci-plugin-limits", "timeout": 8, "paths": ["**"]},
          {"task": "ci-wide-packages", "timeout": 8, "paths": ["**"]},
          {"task": "ci-generated-files", "timeout": 8, "paths": ["**"]},
          {"task": "ci-cross-tools-1", "timeout": 8, "paths": ["tools.yaml", "tools/**", "Taskfile.yml", "internal/tools_cross_test.go", "go.mod", "go.sum", "cmd/gragas-dev/**", "internal/digest/**"]},

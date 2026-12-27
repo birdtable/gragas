@@ -741,3 +741,66 @@ func TestTheReleaseRowsHoldCILimitOfACall(t *testing.T) {
 		}
 	}
 }
+
+// refusedProblems is what is wrong with the way from the night to one row where the system refuses the compiler: the
+// nightly's row, on each system it names, the target that runs the script, and the script, which refuses any runner
+// but a hosted one before it does anything.
+func refusedProblems(entries []extraCheck, taskfile, task, scriptPath, script string, systems []string) []string {
+	var out []string
+	rows := 0
+	for _, e := range entries {
+		if e.Task == task && slices.Equal(e.Systems, systems) && string(e.Timeout) == "30" {
+			rows++
+		}
+	}
+	if rows != 1 {
+		out = append(out, "the nightly has no one extra check "+task+" of 30 minutes on "+strings.Join(systems, " and "))
+	}
+	if !strings.Contains(taskfile, "      - cmd: bash "+scriptPath+"\n") {
+		out = append(out, task+" does not run "+scriptPath)
+	}
+	guard := strings.Index(script, "\n[ \"${GITHUB_ACTIONS:-}\" = true ] && [ \"${RUNNER_ENVIRONMENT:-}\" = github-hosted ] ||\n  red ")
+	if first := strings.Index(script, "\nwork="); guard < 0 || first < guard {
+		out = append(out, scriptPath+" does not refuse a runner that is not hosted before it works")
+	}
+	return out
+}
+
+// TestTheNightRunsWhereTheCompilerIsRefused holds the night's two rows. Plants: each step of the way cut. Risk: a
+// system leaves the night and no run is red, or a script approves a plugin or sets a guard on a person's machine.
+func TestTheNightRunsWhereTheCompilerIsRefused(t *testing.T) {
+	t.Parallel()
+	workflow, taskfile := read(t, longRunsFile), read(t, "Taskfile.yml")
+	for _, row := range []struct {
+		task, script string
+		systems      []string
+	}{
+		{"ci-compiler-refused", ".github/scripts/compiler-refused.sh", []string{"ubuntu-latest", "ubuntu-24.04-arm"}},
+		{"ci-compiler-refused-windows", ".github/scripts/compiler-refused-windows.sh", []string{"windows-latest"}},
+	} {
+		script := read(t, row.script)
+		problems := func(wf, tf, sh string) []string {
+			return refusedProblems(nightlyEntries(t, wf), tf, row.task, row.script, sh, row.systems)
+		}
+		for _, p := range problems(workflow, taskfile, script) {
+			t.Error(p)
+		}
+		cut := func(text, from, to string) string {
+			if !strings.Contains(text, from) {
+				t.Errorf("a plant changes nothing: %q is gone", from)
+			}
+			return strings.Replace(text, from, to, 1)
+		}
+		entry := `{"task": "` + row.task + `", `
+		for _, plant := range []struct{ name, wf, tf, sh string }{
+			{"the row gone", cut(workflow, entry, `{"task": "ci-gone", `), taskfile, script},
+			{"a system gone", cut(workflow, entry+`"systems": ["`+row.systems[0]+`"`, entry+`"systems": ["none"`), taskfile, script},
+			{"the target runs nothing", workflow, cut(taskfile, "cmd: bash "+row.script+"\n", "cmd: echo\n"), script},
+			{"a self-hosted runner let in", workflow, taskfile, cut(script, "= github-hosted ]", "!= none ]")},
+		} {
+			if len(problems(plant.wf, plant.tf, plant.sh)) == 0 {
+				t.Errorf("%s, plant %q: judged sound", row.task, plant.name)
+			}
+		}
+	}
+}

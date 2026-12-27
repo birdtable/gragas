@@ -102,10 +102,17 @@ type LimitError struct {
 	// Size is the bytes there were, and Cap the most allowed, where the limit
 	// is one of size and the engine counted it: both are 0 otherwise.
 	Size, Cap int
+	// Compiling is the deadline that compiling the module went past: no call
+	// was made. It is 0 for a call, and What is LimitTime where it is not.
+	Compiling fmt.Stringer
 }
 
 // Error names the limit.
 func (e *LimitError) Error() string {
+	if e.Compiling != nil {
+		return fmt.Sprintf("compiling its module went over its limit of time, %s. The machine may be busy, so run gragas check again. "+
+			"If it ends the same way each time, the plugin is at fault, or this machine is too slow for it", e.Compiling)
+	}
 	if e.Cap > 0 {
 		msg := fmt.Sprintf("the plugin's call went over its limit of %s: %d bytes, over %d", e.What, e.Size, e.Cap)
 		if e.What == LimitEntries {

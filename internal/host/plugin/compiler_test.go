@@ -6,23 +6,12 @@ import (
 	"testing"
 
 	"github.com/tetratelabs/wazero"
-	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 )
 
 // wazevoPkg is the package of wazero's compiler engine, at the version go.mod
 // pins.
 const wazevoPkg = "github.com/tetratelabs/wazero/internal/engine/wazevo"
-
-// compilerConfig is RuntimeConfig with wazero's compiler in place of the
-// interpreter. It is the rows' alone: no runtime of the product is made from
-// it, and every row that runs the compiler makes its runtime from this.
-func compilerConfig() wazero.RuntimeConfig {
-	return wazero.NewRuntimeConfigCompiler().
-		WithCoreFeatures(api.CoreFeaturesV2 &^ api.CoreFeatureReferenceTypes).
-		WithMemoryLimitPages(wasm32Pages).
-		WithCloseOnContextDone(true)
-}
 
 // runtimeOf is a runtime made from config, with WASI, and what compiles m in
 // it as Open does and makes one call of it under limit. The test fails at
@@ -42,7 +31,7 @@ func runtimeOf(t *testing.T, config wazero.RuntimeConfig, engine string) func(li
 	wasi := rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions()
 	return func(limit limited, m mod, stdin []byte) ([]byte, *memory, error) {
 		t.Helper()
-		cm, least, err := compile(ctx, rt, wasi, m.bytes())
+		cm, least, err := compile(ctx, rt, wasi, m.bytes(), TimeLimit)
 		if err != nil {
 			return nil, nil, err
 		}
