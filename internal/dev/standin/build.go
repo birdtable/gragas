@@ -129,48 +129,13 @@ func build(body []byte) []byte {
 		return refused
 	}
 	for _, p := range in.Packages {
-		entries := slices.Clone(p.Entries)
-		slices.SortStableFunc(entries, func(x, y plugin.BuildEntry) int { return strings.Compare(x.Key, y.Key) })
-		var sb strings.Builder
-		if in.Mark != nil {
-			sb.WriteString("# " + *in.Mark + "\n")
-		}
-		for _, e := range entries {
-			if leftOut(e, p.Folder, in.LeftOut) {
-				continue
-			}
-			if e.Value != nil {
-				for _, rule := range e.Rules {
-					notDone(rule, "value", []string{p.Folder})
-				}
-			}
-			if e.Options != nil {
-				for _, rule := range e.Rules {
-					notDone(rule, "options", []string{p.Folder})
-				}
-			}
-			sb.WriteString(lineOf(e.Key, stateOf(e.Off, e.Severity)) + "\n")
-		}
-		sb.WriteString(beside)
-		out.Files = append(out.Files, plugin.BuiltFile{Path: builtPath(p.Folder), Text: sb.String(), Role: plugin.RoleBuilt, Folder: p.Folder})
+		sb := builtText(&in, p, beside, notDone)
+		out.Files = append(out.Files, plugin.BuiltFile{Path: builtPath(p.Folder), Text: sb, Role: plugin.RoleBuilt, Folder: p.Folder})
 		out.Requires = append(out.Requires, required(p)...)
 		out.Lines = append(out.Lines, added(p.Folder, in.Places)...)
 	}
 	valuesNotDone(&in, notDone)
 	return doc(wire.Canonical(out.ToCanon()))
-}
-
-// valuesNotDone names each level, changed and shown value of in as not done.
-func valuesNotDone(in *plugin.BuildRequest, notDone func(rule, what string, folders []string)) {
-	for _, l := range in.Level {
-		notDone(l.Rule, "level", l.Folders)
-	}
-	for _, c := range in.Changed {
-		notDone(c.Rule, "changed", c.Folders)
-	}
-	for _, c := range in.Shown {
-		notDone(c.Rule, "shown", c.Folders)
-	}
 }
 
 // said is one line of a config: its key, state and line number.

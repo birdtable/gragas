@@ -106,6 +106,35 @@ func standinPackagesRefused(packages []plugin.BuildPackage) error {
 	return nil
 }
 
+// standinBuiltText is the config of p: the line of each entry in by key, then
+// beside. A value or options of an entry are named as not done.
+func standinBuiltText(in *plugin.BuildRequest, p plugin.BuildPackage, beside string, notDone func(rule, what string, folders []string)) string {
+	entries := slices.Clone(p.Entries)
+	slices.SortStableFunc(entries, func(x, y plugin.BuildEntry) int { return strings.Compare(x.Key, y.Key) })
+	var sb strings.Builder
+	if in.Mark != nil {
+		sb.WriteString("# " + *in.Mark + "\n")
+	}
+	for _, e := range entries {
+		if standinLeftOut(e, p.Folder, in.LeftOut) {
+			continue
+		}
+		if e.Value != nil {
+			for _, rule := range e.Rules {
+				notDone(rule, "value", []string{p.Folder})
+			}
+		}
+		if e.Options != nil {
+			for _, rule := range e.Rules {
+				notDone(rule, "options", []string{p.Folder})
+			}
+		}
+		sb.WriteString(standinLine(e.Key, standinState(e.Off, e.Severity)) + "\n")
+	}
+	sb.WriteString(beside)
+	return sb.String()
+}
+
 // standinBuild writes the entries of each package as its standin.conf. It
 // writes no values, options, levels, changed or shown values, and names each as not
 // done.
@@ -122,33 +151,18 @@ func standinBuild(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 		return out, err
 	}
 	for _, p := range in.Packages {
-		entries := slices.Clone(p.Entries)
-		slices.SortStableFunc(entries, func(x, y plugin.BuildEntry) int { return strings.Compare(x.Key, y.Key) })
-		var sb strings.Builder
-		if in.Mark != nil {
-			sb.WriteString("# " + *in.Mark + "\n")
-		}
-		for _, e := range entries {
-			if standinLeftOut(e, p.Folder, in.LeftOut) {
-				continue
-			}
-			if e.Value != nil {
-				for _, rule := range e.Rules {
-					notDone(rule, "value", []string{p.Folder})
-				}
-			}
-			if e.Options != nil {
-				for _, rule := range e.Rules {
-					notDone(rule, "options", []string{p.Folder})
-				}
-			}
-			sb.WriteString(standinLine(e.Key, standinState(e.Off, e.Severity)) + "\n")
-		}
-		sb.WriteString(beside)
-		out.Files = append(out.Files, plugin.BuiltFile{Path: standinBuiltPath(p.Folder), Text: sb.String(), Role: plugin.RoleBuilt, Folder: p.Folder})
+		sb := standinBuiltText(&in, p, beside, notDone)
+		out.Files = append(out.Files, plugin.BuiltFile{Path: standinBuiltPath(p.Folder), Text: sb, Role: plugin.RoleBuilt, Folder: p.Folder})
 		out.Requires = append(out.Requires, standinRequired(p)...)
 		out.Lines = append(out.Lines, standinAdded(p.Folder, in.Places)...)
 	}
+	standinValuesNotDone(&in, notDone)
+	return out, nil
+}
+
+// standinValuesNotDone names each level, changed and shown value of in as not
+// done.
+func standinValuesNotDone(in *plugin.BuildRequest, notDone func(rule, what string, folders []string)) {
 	for _, l := range in.Level {
 		notDone(l.Rule, "level", l.Folders)
 	}
@@ -158,7 +172,6 @@ func standinBuild(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 	for _, c := range in.Shown {
 		notDone(c.Rule, "shown", c.Folders)
 	}
-	return out, nil
 }
 
 // standinSaid is one line of a config: its key, state and line number.

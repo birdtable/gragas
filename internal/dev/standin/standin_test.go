@@ -146,10 +146,16 @@ func TestServeListsRefusalsOnlyToAnEngineThatReadsThem(t *testing.T) {
 		return `{"contract":4,"features":[` + features + `],"op":"build","body":{"tool_version":"1.0.0","version_from":"manifest",` +
 			`"stands_at":".gragas/presets/standin","inputs":[],"places":{},"packages":[],"own":[` + own + `],"left_out":[],"level":[],"changed":[],"shown":[]}}`
 	}
-	for features, listed := range map[string]bool{"": false, `"refusal-list"`: true} {
-		got := string(Serve([]byte(request(features))))
-		if !strings.HasPrefix(got, `{"error":{"code":"refused"`) || strings.Contains(got, `"refusals"`) != listed {
-			t.Errorf("with features [%s], Serve = %s, want a refusal that lists its files: %v", features, got, listed)
+	for name, c := range map[string]struct {
+		features string
+		listed   bool
+	}{
+		"an engine that names no feature":   {"", false},
+		"an engine that reads the refusals": {`"refusal-list"`, true},
+	} {
+		got := string(Serve([]byte(request(c.features))))
+		if !strings.HasPrefix(got, `{"error":{"code":"refused"`) || strings.Contains(got, `"refusals"`) != c.listed {
+			t.Errorf("%s: Serve = %s, want a refusal that lists its files: %v", name, got, c.listed)
 		}
 	}
 }
