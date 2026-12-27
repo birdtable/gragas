@@ -282,7 +282,8 @@ func engineRowsProblems(file, text string) []string {
 
 // installLegProblems: install-leg.sh installs the tag's archive by the tag's version, and the
 // snapshot's when no tag is given, held to its line of the checksum file, and refuses a runner of
-// another system than the caller named.
+// another system than the caller named. It approves the release's plugin once its bytes are the
+// pinned bundle's, and pins the project to the release once the plugin is approved.
 func installLegProblems(leg string) []string {
 	var out []string
 	for _, want := range []string{
@@ -296,8 +297,15 @@ func installLegProblems(leg string) []string {
 		`[ -d "$source" ] || fail`, `[ -f "$source/plugin.json" ] || fail`,
 		// check judges the project against a release the leg makes, ends green, and then ends on
 		// a finding with govet switched off.
-		// The project's lock is approved only once the release's files are the pinned bundle's.
-		`cmp "$shipped/$f" "$bundle/$f" || fail`, `gragas plugin approve --from-lock --digest "$rows_digest" --apply`,
+		// The first init, of a plugin nobody approved, ends 4.
+		`[ "$c" -eq 4 ] || fail`,
+		// The release's plugin is approved only once the tag's two files are the pinned bundle's,
+		// under the digest init named, and it is the one approved plugin of the pinned project.
+		`for f in plugin.json plugin.wasm; do`,
+		"cat-file blob \"refs/tags/v1.0.0:$shipped/$f\" | cmp - \"$bundle/$f\" ||\n    fail ",
+		"[ \"$closing\" = \"--digest $rows_digest --apply\" ] ||\n  fail ",
+		`gragas "${from[@]}" --digest "$rows_digest" --apply`,
+		`[ "$rows" -ne 1 ] || [ "$approved" -ne 1 ]`,
 		`gragas release tag "$work/releases/1.0.0" --apply`, `[ "$code" -eq 0 ] || bad`, `[ "$off" -eq 1 ] || bad`,
 		`grep -q 'go\.general\.1 (golangci-lint govet)' <<<"$screen" || bad`,
 		// The release's preset holds the rule, the project holds the placed file, and a
@@ -309,6 +317,12 @@ func installLegProblems(leg string) []string {
 		if !strings.Contains(leg, want) {
 			out = append(out, "install-leg.sh lacks "+strings.TrimSpace(want))
 		}
+	}
+	compare := strings.Index(leg, `| cmp - "$bundle/$f" ||`)
+	approval := strings.Index(leg, "\ngragas \"${from[@]}\" --digest \"$rows_digest\" --apply\n")
+	pinned := strings.Index(leg, "\ngragas \"${pin_to_book[@]}\"\n")
+	if compare < 0 || approval < compare || pinned < approval {
+		out = append(out, "install-leg.sh does not compare the plugin, then approve it, then pin the project")
 	}
 	return out
 }
@@ -344,7 +358,9 @@ func testTagProblems(test string) []string {
 // at the tag itself, its leg not install-leg.sh or its digests not held, and install-leg.sh naming the
 // snapshot's archive on a tag, taking any runner, leaving its sum unchecked or writing no digest, or
 // naming a version of its own or not looking for the pinned folder or its manifest, tagging no release,
-// taking a check that is not green, or letting govet switched off pass.
+// taking another end of the first init than 4, leaving the release's bytes unheld, taking another
+// digest, approving ahead of the compare, taking a check that is not green, or letting govet
+// switched off pass.
 func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 	t.Parallel()
 	release, script, test := read(t, releaseWorkflowFile), read(t, releaseBuildScript), read(t, testWorkflowFile)
@@ -455,6 +471,9 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 			t.Errorf("%s: want a problem saying %q, got:\n%s", claim, c.says, got)
 		}
 	}
+	const approval = "gragas \"${from[@]}\" --digest \"$rows_digest\" --apply\n"
+	const loop = "for f in plugin.json plugin.wasm; do\n"
+	const order = "does not compare the plugin, then approve it"
 	for claim, c := range map[string]struct {
 		leg, says string
 	}{
@@ -467,6 +486,10 @@ func TestTheReleaseWorkflowProvesATagAndPublishesItLast(t *testing.T) {
 		"a folder not looked for":          {plant(leg, `[ -d "$source" ] || fail`, `true`), "lacks [ -d"},
 		"a manifest not looked for":        {plant(leg, `[ -f "$source/plugin.json" ] || fail`, `true`), "lacks [ -f"},
 		"no release tagged":                {plant(leg, `gragas release tag "$work/releases/1.0.0" --apply`, `true`), "lacks gragas release tag"},
+		"another end than 4 taken":         {plant(leg, `[ "$c" -eq 4 ] || fail`, `true`), "lacks [ \"$c\""},
+		"the release's bytes unheld":       {plant(leg, `| cmp - "$bundle/$f" ||`, `> /dev/null ||`), "lacks cat-file blob"},
+		"another digest taken":             {plant(leg, `[ "$closing" = "--digest $rows_digest --apply" ] ||`, `true ||`), "lacks [ \"$closing\""},
+		"approval ahead of the compare":    {plant(plant(leg, "\n"+approval, "\n"), loop, approval+loop), order},
 		"a check that need not be green":   {plant(leg, `[ "$code" -eq 0 ] || bad`, `true`), "lacks [ \"$code\""},
 		"a finding of no named rule":       {plant(leg, `grep -q 'go\.general\.1 (golangci-lint govet)' <<<"$screen" || bad`, `true`), "lacks grep -q"},
 		"govet off passes":                 {plant(leg, `[ "$off" -eq 1 ] || bad`, `true`), "lacks [ \"$off\""},
