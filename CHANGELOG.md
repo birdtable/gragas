@@ -16,7 +16,7 @@ This version is not released yet: what it lists comes with the next release.
 
 Coming from 0.5.0. The breaking changes come first.
 
-* **0.7.0 needs rulebook 4.0.0.** Update gragas first, then the rulebook. A gragas before 0.7.0 opens neither rulebook 3.0.0 nor 4.0.0. 0.7.0 does not open rulebook 2.0.0 or older, and it does not load the plugins that rulebook 3.0.0 comes with.
+* **0.7.0 needs rulebook 4.0.0.** Update gragas first, then the rulebook; only the files gragas wrote for agents are taken out before that, with 0.5.0. A gragas before 0.7.0 opens neither rulebook 3.0.0 nor 4.0.0. 0.7.0 does not open rulebook 2.0.0 or older, and it does not load the plugins that rulebook 3.0.0 comes with.
 * **A project set up with 0.5.0** starts with the steps under "A project pinned to a release that holds no `rulebook.json`". `gragas upgrade` does not move it.
 * **A project in a folder of its repository:** stay on 0.5.0. 0.7.0 can't set it up, whatever its language.
 
@@ -40,8 +40,8 @@ Coming from 0.5.0. The breaking changes come first.
 
 Each `gragas` line first without `--apply`, to read its plan, and then as the plan gives it.
 
-1. Where gragas wrote files for agents, `gragas init --no-agents <harness plugin>` takes them out; one that a person edited is named and left.
-2. Delete `.gragas/lock.json`. Keep `.gragas/pin.json`, and take `content_hash` out of it, and `key` if it has one.
+1. Where gragas wrote files for agents, take them out with 0.5.0, before you update gragas: `gragas init --no-agents <harness plugin>`. One that a person edited is named and left. 0.7.0 does not read the lock 0.5.0 wrote, so it refuses this step.
+2. Update gragas to 0.7.0. Delete `.gragas/lock.json`. Keep `.gragas/pin.json`, and take `content_hash` out of it, and `key` if it has one.
 3. `gragas init --version <newer release> --parts <parts> --kinds <kinds>`, with the parts and the kinds the project has. `--parts` is the whole list, so name the base parts too: one you don't name is left out. Leave `--kinds` out where it has none. The plan names each plugin of the release that is not approved on this machine and the line that leads to their approval: run that line first, then this command again.
 4. Where step 1 was made, approve the release's plugins with `gragas plugin approve --from-lock`, and `gragas init --agents <harness plugin>` writes the files for agents anew.
 
