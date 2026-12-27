@@ -1,7 +1,7 @@
 #!/bin/sh
 # The night's release-tier rows run this (the ci-release-* targets of the Taskfile): it sets the runner up as the release tier
 # needs and then runs one part of it, as `task --force`. It makes no tag and publishes nothing.
-#   usage: gate/ci-release.sh <task-exe> tests|gragas|heavy|checks|secrets CALL_LIMIT=<duration> [TEST_TIMEOUT=<m> HATCH_TIMEOUT=<m>]
+#   usage: gate/ci-release.sh <task-exe> tests|gragas|root|heavy|checks|secrets CALL_LIMIT=<duration> [TEST_TIMEOUT=<m> HATCH_TIMEOUT=<m>]
 # What follows CALL_LIMIT replaces the Taskfile's own test limits for this run.
 # The setup is what a runner has not got and tools.yaml does not pin: tini and the browsers' system libraries on Linux, a short
 # temp folder on Windows, and the runner's git on the others. The Taskfile hands CALL_LIMIT down as the third argument (CI's call limit, as the landing sets it): a part's members
@@ -9,9 +9,9 @@
 # checkout of any commit, and NAMES_NOT_ASKED=1 says the names member was not asked, since a runner holds no private list.
 set -eu
 
-exe=${1:?usage: gate/ci-release.sh <task-exe> tests|gragas|heavy|checks|secrets}
-part=${2:?usage: gate/ci-release.sh <task-exe> tests|gragas|heavy|checks|secrets}
-limit=${3:?usage: gate/ci-release.sh <task-exe> tests|gragas|heavy|checks|secrets CALL_LIMIT=<duration>}
+exe=${1:?usage: gate/ci-release.sh <task-exe> tests|gragas|root|heavy|checks|secrets}
+part=${2:?usage: gate/ci-release.sh <task-exe> tests|gragas|root|heavy|checks|secrets}
+limit=${3:?usage: gate/ci-release.sh <task-exe> tests|gragas|root|heavy|checks|secrets CALL_LIMIT=<duration>}
 case "$limit" in
   CALL_LIMIT=?*) ;;
   *) echo "gate/ci-release.sh: $limit is not CALL_LIMIT=<duration>" >&2; exit 2 ;;
@@ -19,10 +19,11 @@ esac
 case "$part" in
   tests) target=release-tests-part ;;
   gragas) target=release-gragas-part ;;
+  root) target=release-root-part ;;
   heavy) target=release-heavy-part ;;
   checks) target=release-checks-part ;;
   secrets) target=release-secrets-part ;;
-  *) echo "gate/ci-release.sh: $part is not tests, gragas, heavy, checks or secrets" >&2; exit 2 ;;
+  *) echo "gate/ci-release.sh: $part is not tests, gragas, root, heavy, checks or secrets" >&2; exit 2 ;;
 esac
 shift 3
 for given; do
