@@ -18,9 +18,10 @@ type HoldsRecord struct {
 	// Unjudged are the other rulebooks with rules the check did not judge.
 	Unjudged []UnjudgedRulebook
 	// OwnUnexplained is how many of the project's own linter lines no rule
-	// explains, and Suppressed what it silences, by rule. A 3.0 file says
-	// neither, and reads as none.
-	OwnUnexplained int
+	// explains, and Suppressed what it silences, by rule. Each is nil where
+	// not counted, since something it counts was not looked at: 0 and an
+	// empty list say none was found. A 3.0 file says neither.
+	OwnUnexplained *int
 	Suppressed     []SuppressedRule
 }
 

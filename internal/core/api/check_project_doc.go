@@ -25,8 +25,8 @@ type ProjectDoc struct {
 	// MustNotInCI is model.ProjectCheck.MustNotInCI, absent for none.
 	MustNotInCI int              `json:"must_rules_not_known_in_ci,omitzero"`
 	Own         []model.OwnEntry `json:"own,omitempty"`
-	// Suppressed is absent for a project that silences no rule.
-	Suppressed []model.SuppressedRule `json:"suppressed,omitempty"`
+	// Suppressed is absent where not counted (model.ProjectCheck.Suppressed).
+	Suppressed []model.SuppressedRule `json:"suppressed,omitzero"`
 	// ProjectChecks is absent for a project with no checks file.
 	ProjectChecks []model.HeldRow `json:"project_checks,omitzero"`
 	// FileSets is absent for a project whose check judged no file set.

@@ -38,7 +38,7 @@ func TestANewIgnoreCommentWantsAWaiverThatClearsItsRule(t *testing.T) {
 		bound: []audit.Binding{{Rule: "go.b.1", Tool: "lint", Key: "bb"}, {Rule: "go.a.1", Tool: "lint", Key: "aa"}},
 		today: "2026-12-24", say: func(s string) string { return s },
 	}
-	lines := &ignoreLines{clears: s.clears}
+	lines := &ignoreLines{clears: s.clears, whole: true}
 	kept := lines.take([]audit.Counted{line(1, "a.go", "x() //nolint:aa // old")}, []audit.Counted{
 		line(9, "a.go", "x() //nolint:aa // old"),
 		line(2, "a.go", "x() //nolint:aa"),

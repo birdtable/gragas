@@ -46,17 +46,17 @@ Holds: [entity-proof-result](#entity-proof-result), [entity-tested-set](#entity-
 | made_over | array | 3.0 | required | each project file the rules were judged by ([shown](fixture/holds.json)) |
 | made_over[].digest | digestOrEmpty | 3.0 | required | the file's digest; empty for one that is not there ([shown](fixture/holds.json)) |
 | made_over[].path | path | 3.0 | required | the file's path ([shown](fixture/holds.json)) |
-| own_unexplained | integer | 3.1 | `0` | how many of the project's own linter lines no rule explains ([shown](fixture/holds.json)) |
+| own_unexplained |  | 3.1 | required | how many of the project's own linter lines no rule explains ([shown](fixture/holds.json)) |
 | pin | object | 3.0 | required | the pin the counts were made at ([shown](fixture/holds.json)) |
 | pin.rulebook | text | 3.0 | required | the pinned rulebook ([shown](fixture/holds.json)) |
 | pin.version | textOrEmpty | 3.0 | required | the pinned version; empty where the pin follows a folder ([shown](fixture/holds.json)) |
 | places | array | 3.0 | `[]` | the places the project filled ([shown](fixture/holds.json)) |
 | places[].place | text | 3.0 | required | the place ([shown](fixture/holds.json)) |
 | places[].values | array | 3.0 | required | what the project named there ([shown](fixture/holds.json)) |
-| suppressed | array | 3.1 | `[]` | the suppressions the project has, by rule ([shown](fixture/holds.json)) |
-| suppressed[].count | integer | 3.1 | required | how many suppressions silence it ([shown](fixture/holds.json)) |
-| suppressed[].rule | id | 3.1 | required | the rule silenced ([shown](fixture/holds.json)) |
-| suppressed[].uncited | integer | 3.1 | required | how many of them no live waiver clears ([shown](fixture/holds.json)) |
+| suppressed |  | 3.1 | required | the suppressions the project has, by rule ([shown](fixture/holds.json)) |
+| suppressed[].count | integer | 3.1 | required | how many suppressions silence it |
+| suppressed[].rule | id | 3.1 | required | the rule silenced |
+| suppressed[].uncited | integer | 3.1 | required | how many of them no live waiver clears |
 | unjudged | array | 3.0 | required | the other rulebooks with rules the check did not judge ([shown](fixture/holds.json)) |
 | unjudged[].as | enum | 3.0 | required | `parent` or `import` ([shown](fixture/holds.json)) |
 | unjudged[].rulebook | text | 3.0 | required | that rulebook ([shown](fixture/holds.json)) |

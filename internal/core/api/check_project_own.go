@@ -22,26 +22,27 @@ import (
 
 // compare asks the plugin of tool to compare the project's own files with built,
 // the files placed for it with those lines in them. What could not be compared
-// is a row; the error is a run that halts the check.
-func (c *placedCheck) compare(ctx context.Context, tool string, built []project.PlaceFile, linters []plugin.File) error {
+// is a row; the error is a run that halts the check. It says whether the
+// plugin read every file it was handed.
+func (c *placedCheck) compare(ctx context.Context, tool string, built []project.PlaceFile, linters []plugin.File) (bool, error) {
 	row := "the own lines of " + tool + " were not held to release " + c.l.Pin.Version + "'s: "
 	req, own, err := c.compareRequest(ctx, tool, built, linters)
 	if err != nil {
 		c.failed(tool, row+err.Error())
-		return notHeld(err)
+		return false, notHeld(err)
 	}
 	chosen, err := chosenPlugins(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, c.from.tested)
 	if err != nil {
 		c.failed(tool, row+err.Error())
-		return notHeld(err)
+		return false, notHeld(err)
 	}
 	got, err := comparedBy(ctx, c.ask.Plugins.Reads.once(chosen[tool]), req)
 	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
 		c.failed(tool, row+err.Error())
-		return notHeld(err)
+		return false, notHeld(err)
 	}
 	c.judgeCompared(tool, own, got)
-	return nil
+	return len(got.Unread) == 0, nil
 }
 
 // judgeCompared adds what got says of tool to the check. A rule that is
@@ -141,6 +142,8 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 		}
 		if there && own == "" {
 			own = kept.path
+			// own lines are counted from it, so it is of the record
+			c.ask.read.noteBytes(kept.path, kept.data)
 			req.Own = append(req.Own, plugin.File{Path: kept.path, Data: bytesOfFile(kept.data)})
 		}
 	}
@@ -159,9 +162,9 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 // linterFiles are the configs of tool that the project's packages keep of
 // their own, where what is placed is extended: each file a config's name finds
 // in a unit's folder that gragas does not place. What could not be read is a
-// row.
-func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) []plugin.File {
-	var out []plugin.File
+// row, and then all is false.
+func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) (out []plugin.File, all bool) {
+	all = true
 	for _, u := range c.units {
 		for _, name := range c.from.linters[tool] {
 			at := path.Join(u.dir, name)
@@ -171,15 +174,18 @@ func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) []plug
 			data, there, why, err := readPlaced(c.tree, c.l.Root, at)
 			switch {
 			case err != nil:
+				all = false
 				c.failed(tool, "a config of "+tool+" was not compared: "+err.Error())
 			case why != "":
+				all = false
 				c.failed(tool, "a config of "+tool+" was not compared: "+plugin.Shown(at)+" "+why)
 			case there:
+				c.ask.read.noteBytes(at, data)
 				out = append(out, plugin.File{Path: at, Data: bytesOfFile(data)})
 			}
 		}
 	}
-	return out
+	return out, all
 }
 
 // ownLine is line as one of the project's own.

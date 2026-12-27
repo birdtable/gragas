@@ -166,5 +166,21 @@ func collect(out *[]FieldRow, node *ordered.Map, prefix string) {
 		if items := p.Sub("items"); items != nil && items.Sub("properties") != nil {
 			collect(out, items, prefix+k+"[].")
 		}
+		collectBranches(out, p, prefix+k+"[].")
+	}
+}
+
+// collectBranches adds the members of a list that may be null, which the schema
+// gives in a branch of anyOf.
+func collectBranches(out *[]FieldRow, p *ordered.Map, prefix string) {
+	branches, has := p.Get("anyOf")
+	list, isList := branches.([]any)
+	if !has || !isList {
+		return
+	}
+	for _, b := range list {
+		if m, ok := b.(*ordered.Map); ok && m.Sub("items") != nil {
+			collect(out, m.Sub("items"), prefix)
+		}
 	}
 }

@@ -162,7 +162,11 @@ func suppressionChecks(s suppressions, lines *ignoreLines, out model.ProjectChec
 	}
 	out = flagChecks(s, lines, out)
 	out = patternChecks(s, lines, out)
-	out.Suppressed = suppressedRules(s, lines)
+	// lines is nil where no rule binds a tool that a line silences, and there
+	// is then nothing to count
+	if lines == nil || lines.whole {
+		out.Suppressed = suppressedRules(s, lines)
+	}
 	out.Exempt = append(out.Exempt, anyCommit(lines.oldLines(), forms)...)
 	for _, c := range lines.oldLines() {
 		for _, x := range s.judge(c) {
@@ -177,6 +181,7 @@ func suppressionChecks(s suppressions, lines *ignoreLines, out model.ProjectChec
 
 // suppressedRules counts, by rule, what the comments and ignore files of the
 // head silence, the old and the new, and how many of those no waiver clears.
+// The list is empty, and not nil, where they silence nothing.
 func suppressedRules(s suppressions, lines *ignoreLines) []model.SuppressedRule {
 	counts := map[model.RuleID]model.SuppressedRule{}
 	for _, c := range slices.Concat(lines.oldLines(), lines.newLines()) {
@@ -194,7 +199,7 @@ func suppressedRules(s suppressions, lines *ignoreLines) []model.SuppressedRule 
 			counts[x.rule.ID] = n
 		}
 	}
-	var out []model.SuppressedRule
+	out := []model.SuppressedRule{}
 	for _, id := range slices.Sorted(maps.Keys(counts)) {
 		out = append(out, counts[id])
 	}

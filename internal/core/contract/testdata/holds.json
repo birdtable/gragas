@@ -9,10 +9,12 @@
   },
   "lock_digest": "",
   "made_over": [],
+  "own_unexplained": null,
   "pin": {
     "rulebook": "example",
     "version": ""
   },
+  "suppressed": null,
   "unjudged": [],
   "waivers": []
 }

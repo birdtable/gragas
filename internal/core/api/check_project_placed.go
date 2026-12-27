@@ -125,6 +125,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		return c.out, nil
 	}
 	if nothing && len(c.from.builds) == 0 {
+		c.out.OwnCounted = len(c.from.tools()) == 0
 		return c.out, nil
 	}
 	c.built = map[string][]project.PlaceFile{}
@@ -132,11 +133,15 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	c.ruled = map[string]map[string][]string{}
 	c.hookLines(repo, hookTiers(read.book, packageScopes(ctx, p, l, ask, read.book)))
 	var halt error
+	// whether every tool's own lines were looked at: every other way out of
+	// this function leaves it unsaid
+	looked := true
 	for _, tool := range c.from.tools() {
 		if c.unheld[tool] {
 			c.unchecked("the files placed for " + tool + " were not held: the release refuses the pin's places, and rules of " + tool + " fill from places")
 		} else {
-			halt = errors.Join(halt, c.tool(ctx, tool))
+			all, err := c.tool(ctx, tool)
+			looked, halt = looked && all, errors.Join(halt, err)
 		}
 		c.second(repo, tool)
 	}
@@ -144,6 +149,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	c.nearConfigs(ctx)
 	c.dropped()
 	c.unread(kept, c.beside)
+	c.out.OwnCounted = looked
 	return c.out, halt
 }
 
@@ -163,8 +169,9 @@ func (c *placedCheck) holds(at string) bool {
 
 // tool holds the files placed for tool to what the release and the project's
 // own settings make of them now. Each tool is built alone, so what one tool's
-// plugin refuses hides nothing of another's.
-func (c *placedCheck) tool(ctx context.Context, tool string) error {
+// plugin refuses hides nothing of another's. It says whether all of the
+// project's own lines for tool were looked at.
+func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 	one := toPlace{tested: c.from.tested}
 	if slices.Contains(c.from.builds, tool) {
 		one.builds = []string{tool}
@@ -180,17 +187,17 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 	built, err := own.built(ctx, one, c.in)
 	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
 		c.differs(path.Join(c.l.Folder, ".gragas", presetsDir, tool, c.from.owns[tool]), r.Reason, r.Hint)
-		return nil
+		return false, nil
 	}
 	if c.notServed(tool, err) {
-		return nil
+		return false, nil
 	}
 	if _, refused := errors.AsType[*release.Refused](err); refused {
 		// a release file changed since its list was held ends check refused,
 		// as it ends init and upgrade
 		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + err.Error())
 		pin := c.l.Pin
-		return &saidRefusal{err: err, word: model.Refused, observed: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
+		return false, &saidRefusal{err: err, word: model.Refused, observed: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
 			steps: []string{"ask the maintainer of " + pin.Rulebook + " to mend release " + pin.Version}}
 	}
 	if err != nil {
@@ -199,7 +206,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 			why = withLine(r.Reason, r.Hint, c.say)
 		}
 		c.failed(tool, "the files placed for "+tool+" were not held to the project's own settings: "+why)
-		return notHeld(err)
+		return false, notHeld(err)
 	}
 	c.built[tool] = built.files
 	c.lines[tool] = built.lines[tool]
@@ -212,16 +219,17 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 	// keeps is whether the project keeps a file of its own for the tool: then
 	// compare is asked, equal bytes or not, since a line may be in no placed
 	// file, or one the plugin could not read.
-	linters := c.linterFiles(tool, built.files)
+	linters, all := c.linterFiles(tool, built.files)
 	keeps := len(linters) > 0
 	for _, f := range built.files {
 		c.bytes(f)
 		keeps = keeps || f.Own != ""
 	}
 	if !keeps {
-		return nil
+		return all, nil
 	}
-	return c.compare(ctx, tool, built.files, linters)
+	compared, err := c.compare(ctx, tool, built.files, linters)
+	return all && compared, err
 }
 
 // named says whether the file at at is in a finding already: the lock's digest

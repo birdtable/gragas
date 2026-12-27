@@ -68,8 +68,8 @@ export const HoldsDocument = z.strictObject({
   made_over: z.array(HoldsDocumentMadeOver),
   holds: HoldsDocumentHolds,
   places: z.array(HoldsDocumentPlaces).default([]),
-  own_unexplained: z.number().int().min(0).default(0),
-  suppressed: z.array(HoldsDocumentSuppressed).default([]),
+  own_unexplained: z.number().int().min(0).nullable(),
+  suppressed: z.array(HoldsDocumentSuppressed).nullable(),
   unjudged: z.array(HoldsDocumentUnjudged),
   waivers: z.array(HoldsDocumentWaivers),
 });

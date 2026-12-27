@@ -450,8 +450,11 @@ type ProjectCheck struct {
 	// stands to the release's: information, which ends no run.
 	Own []OwnEntry `json:"own,omitempty"`
 	// Suppressed counts the rules the project's ignore comments and ignore
-	// files silence, by rule.
-	Suppressed []SuppressedRule `json:"suppressed,omitempty"`
+	// files silence, by rule: nil where not all of them were looked at.
+	Suppressed []SuppressedRule `json:"suppressed,omitzero"`
+	// OwnCounted says every tool's own lines were looked at, so Own holds
+	// all of them.
+	OwnCounted bool `json:"-"`
 	// Names hides the listed names in a document made of this check, nil for
 	// none. The fields here keep the true text, which is what was judged.
 	Names interface{ Mask(string) string } `json:"-"`

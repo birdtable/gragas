@@ -1,6 +1,8 @@
 package coreapi
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -28,6 +30,19 @@ type ignoreLines struct {
 	// clears says a waiver stands for a new one, which the counts then leave
 	// out too: one yes, in one place.
 	clears func(audit.Counted) bool
+	// whole says New and Old hold every ignore comment and ignore file line:
+	// the merge base was compared, and no file was left unread.
+	whole bool
+}
+
+// compared notes what the counts read, once they held head to the merge base:
+// lost are the files of head that gave no text, and left those too large or
+// unreadable at the base, whose lines were taken out of head.
+func (l *ignoreLines) compared(a RepoAudit, lost map[string]string, left map[string]bool) {
+	if l == nil {
+		return
+	}
+	l.whole = len(left) == 0 && len(l.links) == 0 && !slices.ContainsFunc(slices.Collect(maps.Keys(lost)), a.counted)
 }
 
 // isIgnore says whether a counted line is a tool's ignore comment.
