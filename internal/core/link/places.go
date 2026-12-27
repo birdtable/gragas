@@ -63,9 +63,10 @@ type spot struct {
 // mappings, at most five steps: a whole option or a key of a mapping takes the
 // list; an item's values stand in its stead; a field of an item has the item
 // stand once for each value; an item of a list in such a field has the values
-// stand in its stead, and a list in an item left empty that way takes its item
-// out. A mapping reached that way that all fell out of is taken out too.
-// options is not changed.
+// stand in its stead, and a list in an item left empty that way takes its key
+// out, or its item where a group nobody named was one of its spots.
+// A mapping reached that way that all fell out of is taken out too. options is
+// not changed.
 func Fill(options map[string]any, fills any, places map[string]Place) (Filled, error) {
 	if fills == nil {
 		return Filled{Options: options}, nil
@@ -152,7 +153,7 @@ func spotOf(at string, named any, places map[string]Place) (spot, Place, error) 
 	}
 	parts := strings.Split(at, "/")
 	if len(parts) < 2 || len(parts) > 6 || parts[0] != "" || slices.Contains(parts[1:], "") {
-		return spot{}, Place{}, fmt.Errorf("fills %s is no pointer to an option, a key, an item or an item's field, at most five steps down", at)
+		return spot{}, Place{}, fmt.Errorf("fills %s is no pointer to an option, a key, an item, an item's field or an item of its list, at most five steps down", at)
 	}
 	unescape := strings.NewReplacer("~1", "/", "~0", "~")
 	for _, p := range parts[1:] {
@@ -392,7 +393,7 @@ func stead(item any, group []spot) ([]any, error) {
 		return nil, err
 	}
 	if len(group) == 0 {
-		if emptied {
+		if emptied || len(fields) == 0 {
 			return nil, nil
 		}
 		return []any{fields}, nil
@@ -467,7 +468,17 @@ func inItem(fields map[string]any, group []spot) (out map[string]any, rest []spo
 		if err != nil {
 			return nil, nil, false, err
 		}
-		out[name], emptied = filled, emptied || len(filled) == 0
+		out[name] = filled
+		// a list left empty takes its item with it only where a group nobody
+		// named was one of its spots; where an exempting place was, only the key
+		// goes, so what the item holds stays held
+		if len(filled) == 0 {
+			if slices.ContainsFunc(lists[name], func(s spot) bool { return s.omitted }) {
+				emptied = true
+			} else {
+				delete(out, name)
+			}
+		}
 	}
 	return out, rest, emptied, nil
 }
