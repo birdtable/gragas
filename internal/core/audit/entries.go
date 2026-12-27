@@ -63,6 +63,7 @@ func readEntries(ctx context.Context, in Input, c config) (verdict, string, erro
 		e.Except = append(at[e.Key].Except, e.Except...)
 		at[e.Key] = e
 	}
+	in.kept = map[reachKey]reachAnswer{}
 	return func(b Binding) string {
 		if e, held := at[b.Key]; held && in.notes != nil {
 			judgeSettings(in, c, b, e, in.notes)
