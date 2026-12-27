@@ -70,6 +70,15 @@ func TestFillPutsAProjectsNamesWhereTheBindingSays(t *testing.T) {
 		"an exempting place nobody named": {options: `{"rules":{"x":{"files":[null],"mode":"m"}}}`, fills: `{"/rules/x/files/0":"!spare"}`, want: `{"rules":{"x":{"mode":"m"}}}`, everywhere: "spare"},
 		"a mapping that all fell out of":  {options: `{"a":1,"rules":{"x":{"files":[null]}}}`, fills: `{"/rules/x/files/0":"!spare"}`, want: `{"a":1}`, everywhere: "spare"},
 		"a group empties a nested list":   {options: `{"a":null,"rules":{"x":{"files":[null]}}}`, fills: `{"/a":"layers.core","/rules/x/files/0":"layers.shell"}`, waits: "layers.shell"},
+		"an item of a list in an item":    {options: `{"p":[{"group":["a",null],"m":"x"}]}`, fills: `{"/p/0/group/1":"bus"}`, want: `{"p":[{"group":["a","nats"],"m":"x"}]}`},
+		"inner items, the later first":    {options: `{"p":[{"g":[null,"k",null]}]}`, fills: `{"/p/0/g/0":"views","/p/0/g/2":"layers.core"}`, want: `{"p":[{"g":["a/**","b/**","k","core/**"]}]}`},
+		"inner items beside a field":      {options: `{"p":[{"f":null,"g":[null]}]}`, fills: `{"/p/0/f":"views","/p/0/g/0":"bus"}`, want: `{"p":[{"f":"a/**","g":["nats"]},{"f":"b/**","g":["nats"]}]}`},
+		"an inner item before a field":    {options: `{"p":[{"g":[null],"z":null}]}`, fills: `{"/p/0/g/0":"bus","/p/0/z":"views"}`, want: `{"p":[{"g":["nats"],"z":"a/**"},{"g":["nats"],"z":"b/**"}]}`},
+		"an inner list left empty":        {options: `{"a":1,"p":[{"g":[null],"m":"x"},{"g":["k"]}]}`, fills: `{"/p/0/g/0":"spare"}`, want: `{"a":1,"p":[{"g":["k"]}]}`, everywhere: "spare"},
+		"an inner group not named":        {options: `{"p":[{"g":[null,null]}]}`, fills: `{"/p/0/g/0":"layers.core","/p/0/g/1":"layers.shell"}`, want: `{"p":[{"g":["core/**"]}]}`, omitted: "layers.shell"},
+		"an inner item that is not null":  {options: `{"p":[{"g":["k"]}]}`, fills: `{"/p/0/g/0":"bus"}`, refused: "/p/0/g/0 names an item that is not null"},
+		"no such inner item":              {options: `{"p":[{"g":[null]}]}`, fills: `{"/p/0/g/1":"bus"}`, refused: "/p/0/g/1 names no item"},
+		"no such inner list":              {options: `{"p":[{}]}`, fills: `{"/p/0/g/0":"bus"}`, refused: "/p/0/g/0 names a field that is not there"},
 		"fills as a list":                 {options: `{}`, fills: `["views"]`, refused: "no mapping"},
 	} {
 		t.Run(name, func(t *testing.T) {
