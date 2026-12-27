@@ -68,15 +68,22 @@ func blockLine(behind []string, file string) string {
 		"The setting is your own, and holds for every project where you run it."
 }
 
-// projectWiringLines holds w as the run's document and is its lines, the
-// listed names hidden.
-func (s *session) projectWiringLines(w model.ProjectWiring) []string {
-	mask, unread := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
+// wiringRead holds w as the run's document, the listed names hidden, and is its
+// lines with the mask they are said through, as sayThrough takes them.
+func (s *session) wiringRead(w model.ProjectWiring) (mask func(string) string, unread error, lines []string) {
+	mask, unread = coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
 	w.Proposed = s.proposed
 	if unread == nil {
 		w = coreapi.SaidWiring(mask, w)
 	}
 	s.data = w
+	return mask, unread, wiringBlock(w)
+}
+
+// projectWiringLines is the lines of w for a block of the run's ending, masked,
+// and none where sayThrough would say none.
+func (s *session) projectWiringLines(w model.ProjectWiring) []string {
+	mask, unread, lines := s.wiringRead(w)
 	if s.json || s.cutBy != nil {
 		return nil
 	}
@@ -84,7 +91,6 @@ func (s *session) projectWiringLines(w model.ProjectWiring) []string {
 		s.cutBy = unread
 		return nil
 	}
-	lines := wiringBlock(w)
 	for i := range lines {
 		lines[i] = mask(lines[i])
 	}
@@ -93,9 +99,7 @@ func (s *session) projectWiringLines(w model.ProjectWiring) []string {
 
 // sayProjectWiring says the lines of w at once.
 func (s *session) sayProjectWiring(w model.ProjectWiring) {
-	for _, line := range s.projectWiringLines(w) {
-		s.say(line)
-	}
+	s.sayThrough(s.wiringRead(w))
 }
 
 // sayBelow says what waits to be said below the plan, for a run that ends
@@ -104,9 +108,7 @@ func (s *session) sayBelow() {
 	if s.below == nil {
 		return
 	}
-	for _, line := range s.below() {
-		s.say(line)
-	}
+	s.sayProjectWiring(s.below())
 	s.below = nil
 }
 

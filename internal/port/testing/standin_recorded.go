@@ -1,8 +1,9 @@
 package porttest
 
 import (
-	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -24,23 +25,15 @@ func (w *World) InstallRecorded(root model.Root, manifest, wasm, answer []byte) 
 	if err != nil {
 		return fmt.Errorf("read the manifest: %w", err)
 	}
-	var recorded struct {
-		OK *plugin.BuildResponse `json:"ok"`
-	}
-	if err := json.Unmarshal(answer, &recorded); err != nil {
+	recorded, err := recordedBuild(answer)
+	if err != nil {
 		return fmt.Errorf("read the answer of %s: %w", p.Facts.Name, err)
-	}
-	if recorded.OK == nil {
-		recorded.OK = &plugin.BuildResponse{}
-		if err := json.Unmarshal(answer, recorded.OK); err != nil {
-			return fmt.Errorf("read the answer of %s: %w", p.Facts.Name, err)
-		}
 	}
 	p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 		asked := func(folder string) bool {
 			return slices.ContainsFunc(in.Packages, func(x plugin.BuildPackage) bool { return x.Folder == folder })
 		}
-		out := *recorded.OK
+		out := recorded
 		out.Files = slices.DeleteFunc(slices.Clone(out.Files), func(f plugin.BuiltFile) bool { return !asked(f.Folder) })
 		out.Lines = slices.DeleteFunc(slices.Clone(out.Lines), func(l plugin.AddLine) bool { return !asked(l.Folder) })
 		return out, nil
@@ -50,4 +43,29 @@ func (w *World) InstallRecorded(root model.Root, manifest, wasm, answer []byte) 
 		{Path: "plugin.json", Data: manifest}, {Path: "plugin.wasm", Data: wasm},
 	}).Read})
 	return nil
+}
+
+// recordedBuild reads a recorded build response, alone or as the member ok. A
+// member a case leaves out is read as empty.
+func recordedBuild(answer []byte) (out plugin.BuildResponse, err error) {
+	read, err := canon.Decode(answer)
+	if err != nil {
+		return out, err
+	}
+	if o, ok := read.(canon.Object); ok {
+		if wrapped, there := o["ok"]; there {
+			read = wrapped
+		}
+	}
+	members, ok := read.(canon.Object)
+	if !ok {
+		return out, errors.New("the recorded answer is not an object")
+	}
+	empty := plugin.BuildResponse{Files: []plugin.BuiltFile{}, Requires: []plugin.Requirement{}, Lines: []plugin.AddLine{}, NotDone: []plugin.NotDone{}}
+	whole, ok := empty.ToCanon().(canon.Object)
+	if !ok {
+		return out, errors.New("an empty build response is not an object")
+	}
+	maps.Copy(whole, members)
+	return out, out.FromCanon(whole)
 }

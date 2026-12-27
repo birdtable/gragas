@@ -97,7 +97,7 @@ func (h planHost) End(e run.Ending, lead ...model.Block) int {
 				at--
 			}
 		}
-		if lines := h.s.below(); len(lines) > 0 {
+		if lines := h.s.projectWiringLines(h.s.below()); len(lines) > 0 {
 			lead = slices.Insert(slices.Clone(lead), at, model.Block(model.Note{}), model.Block(model.List{Items: lines}))
 		}
 		h.s.below = nil

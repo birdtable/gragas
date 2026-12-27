@@ -103,7 +103,7 @@ func TestTheJourneyOfAProjectWithTheFiveServedToolsEndsDone(t *testing.T) {
 			since := func() string { return j.sc.output()[out:] + sayOf(j)[shown:] }
 			// the plan says each line a config needs, and --apply says each again
 			plan, planned := j.sc.output()+sayOf(j), slices.Clone(j.p.Args)
-			j.p.Args = append(j.p.Args, "--apply")
+			j.p.Args = slices.Concat(planned, []string{"--apply"})
 			before := len(j.sc.out.Said)
 			if code := j.run(); code != 0 {
 				t.Fatalf("init --apply: exit %d\n%s", code, j.told())
