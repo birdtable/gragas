@@ -122,3 +122,29 @@ func TestACICallNotFollowedThatNamesTheToolIsListedAndNotCounted(t *testing.T) {
 		t.Errorf("a task, waived: %+v", got)
 	}
 }
+
+// TestAToolWithNoCommandForTheWholeTreeSaysWhyCIWasNotChecked: a run line that
+// reads the staged files alone is no command for CI, and the row says so.
+//
+// Risk: a row that ends on its colon tells a person nothing to mend.
+func TestAToolWithNoCommandForTheWholeTreeSaysWhyCIWasNotChecked(t *testing.T) {
+	t.Parallel()
+	const flow = ".github/workflows/ci.yml"
+	line := "{tool} run --staged"
+	c := ciTools{
+		book:      model.Book{Rules: []model.Rule{{ID: "a.b.1", Strength: model.Must, Status: model.Active}}},
+		inPlay:    []audit.Binding{{Rule: "a.b.1", Tool: "lint"}},
+		manifests: map[string]plugin.Tool{"lint": {Wiring: &plugin.Wiring{RunLine: &line}}},
+		waived:    func(string) (string, bool) { return "", false },
+		today:     "2026-12-24",
+	}
+	in := wiredProject{repo: fstest.MapFS{}, ask: ProjectAsk{
+		Readers: Readers{Words: ShippedWords()},
+		Tiers:   TierTable{table: audit.Tiers{Wired: map[string][]string{string(model.WiringCI): {flow}}}},
+	}}
+	got := c.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
+	const row = "whether CI runs lint, which holds a.b.1, was not checked: its plugin gives no command that reads the whole tree"
+	if len(got.NotChecked) != 1 || got.NotChecked[0].Msg != row {
+		t.Errorf("got %+v", got.NotChecked)
+	}
+}

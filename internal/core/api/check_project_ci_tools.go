@@ -197,8 +197,9 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 		case len(must) == 0:
 			continue
 		}
-		command, why := commandInCI(tool, c.manifests[tool], c.words, mask)
+		command, unfilled := commandInCI(tool, c.manifests[tool], c.words, mask)
 		if command == "" {
+			why := firstSaid(mask(unfilled), "its plugin gives no command that reads the whole tree")
 			var open []model.RuleID
 			out, open = c.noCommand(ctx, in, mask(tool), why, must, out)
 			unknown = append(unknown, open...)
