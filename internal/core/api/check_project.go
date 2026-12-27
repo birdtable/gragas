@@ -160,7 +160,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, unfollowedParts(l, p.Dependencies, rep.Book.Signs, tracked(), show)...)
 		showFiles(&tool, show)
 		read = slices.Concat(configs, said)
-		rows = append(rows, unjudgedTools(bs, read, "no reader is held for this tool, so its rules were not checked")...)
+		rows = append(rows, unjudgedTools(notByContract(bs), read, "no reader is held for this tool, so its rules were not checked")...)
 		out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, rows)...)
 	}
 	out.NotChecked = append(out.NotChecked, toolRuleRows(rep.Book, units, bs, l.Pin.Parts())...)
@@ -182,11 +182,16 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	tiers := audit.Result{}
 	var race audit.RaceRead
 	tasksRead := false
+	// unjudged is why the tier contract was not judged, "" where it was
+	var unjudged string
 	switch {
 	case ask.Tiers.Refused != "":
+		unjudged = ask.Tiers.Refused
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the tier contract was not checked: " + ask.Tiers.Refused})
 	case words.Missing() != "":
+		unjudged = words.Missing()
 	case ask.Tiers.Count() == 0:
+		unjudged = "no tier table is held"
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the tier contract was not checked: no tier table is held"})
 	default:
 		in := audit.TierInput{
@@ -210,9 +215,14 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		// of it was, and a tier row of no tool at all is held by its message
 		row := model.NotChecked{Msg: ConfigNotChecked(n).String()}
 		if !n.Partial {
+			unjudged = ConfigNotChecked(n).String()
 			row.Tool, row.Bindings, row.Contract = n.Tool, countOf(bs, n.Tool), true
 		}
 		out.NotChecked = append(out.NotChecked, row)
+	}
+	// with the readers refused every binding is already said
+	if unjudged != "" && ask.Readers.Refused == "" {
+		out.NotChecked = append(out.NotChecked, contractRows(bs, unjudged)...)
 	}
 
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date, memberSay(rep.names))...)
@@ -266,7 +276,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
-	out.Holds = holdsRecord(l, holdsFrom{book: rep.Book, units: units, judged: tool.Judged, unread: out.Unread, refused: ask.Readers.Refused, unopened: unopened, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others})
+	out.Holds = holdsRecord(l, holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: unjudged == "", unread: out.Unread, refused: ask.Readers.Refused, unopened: unopened, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others})
 	mustOnly(rep.Book, out.Findings)
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names

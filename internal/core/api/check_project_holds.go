@@ -32,9 +32,11 @@ const (
 
 // holdsFrom is what a check found that the four counts are made from.
 type holdsFrom struct {
-	book   model.Book
-	units  []unit
-	judged []audit.Judged
+	// contract says the tier contract was judged
+	contract bool
+	book     model.Book
+	units    []unit
+	judged   []audit.Judged
 	// unread are the must rules no installed build judged.
 	unread []model.RuleID
 	// refused and unopened say a tool could not be asked: then there is no
@@ -104,6 +106,11 @@ func notHeldIn(from holdsFrom) func(model.RuleID, model.Binding) string {
 			return recordedHeld(from, string(rule))
 		case b.Tool == audit.Program && audit.Computed(b.Key):
 			return computedHeld(from.repo, rule, b.Key)
+		case b.Tool == audit.Program && b.Key == audit.KeyTiers:
+			if !from.contract {
+				return whyUncompared
+			}
+			return ""
 		case slices.Contains(from.unread, rule) || !judged:
 			return whyUncompared
 		}

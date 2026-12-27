@@ -30,6 +30,23 @@ func unjudgedTools(bs []audit.Binding, sources []audit.Source, why string) []mod
 	return out
 }
 
+// notByContract are the bindings a reader of a tool's config is asked for.
+func notByContract(bs []audit.Binding) []audit.Binding {
+	return slices.DeleteFunc(slices.Clone(bs), audit.ByContract)
+}
+
+// contractRows say, of each rule the tier contract judges, that it was not
+// checked, since the contract was not judged, for why.
+func contractRows(bs []audit.Binding, why string) []model.NotChecked {
+	var out []model.NotChecked
+	for _, b := range bs {
+		if audit.ByContract(b) {
+			out = append(out, model.NotChecked{Tool: b.Tool, Bindings: 1, Msg: b.Tool + ": the tier contract was not judged, so " + b.Rule + " was not checked: " + why})
+		}
+	}
+	return out
+}
+
 // countOf is how many of the bindings are the tool's.
 func countOf(bs []audit.Binding, tool string) int {
 	n := 0

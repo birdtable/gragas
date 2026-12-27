@@ -359,7 +359,7 @@ func Check(ctx context.Context, in Input) Result {
 	}
 	for _, b := range in.Bindings {
 		ofTool := slices.ContainsFunc(in.Sources, func(s Source) bool { return s.Tool == b.Tool })
-		if ofTool && !slices.ContainsFunc(in.Sources, func(s Source) bool { return s.Takes(b) }) {
+		if ofTool && !ByContract(b) && !slices.ContainsFunc(in.Sources, func(s Source) bool { return s.Takes(b) }) {
 			res.NotChecked = append(res.NotChecked, NotChecked{Tool: b.Tool, Why: "no reader of the tool holds the key " + b.Key})
 		}
 	}
