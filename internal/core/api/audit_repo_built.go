@@ -61,11 +61,16 @@ func onlyLeft(was, head []audit.Counted, at string) []audit.Counted {
 }
 
 // movedRows reads the merge base's rows of a built file that the head holds no row
-// of as rows of the head's built file of the same name, one of at, so a folder
-// that moved keeps its rows and nothing more: with no such file they are left
-// out, and make up for no new row anywhere else.
-func movedRows(was, head []audit.Counted, at []string) []audit.Counted {
-	held := map[string]bool{}
+// of as rows of the built file of the same name that the head has and the base
+// lacks, of this project or of another, so a folder that moved keeps its rows.
+// Where more than one such file could be it, none is taken and the rows are left
+// out. With none, they are read as the rows of one of at of that name, or left
+// out. others are the files not of at that rows were moved to.
+func movedRows(was, head []audit.Counted, at []string) (_ []audit.Counted, others []string) {
+	had, held := map[string]bool{}, map[string]bool{}
+	for _, c := range was {
+		had[c.File] = true
+	}
 	for _, c := range head {
 		held[c.File] = true
 	}
@@ -76,12 +81,26 @@ func movedRows(was, head []audit.Counted, at []string) []audit.Counted {
 			out = append(out, c)
 			continue
 		}
-		if i := slices.IndexFunc(at, func(p string) bool { return strings.HasSuffix(p, presetsAt+name) }); i >= 0 {
-			c.File = at[i]
-			out = append(out, c)
+		named := func(p string) bool { return strings.HasSuffix(p, presetsAt+name) }
+		var moved []string
+		for p := range held {
+			if named(p) && !had[p] {
+				moved = append(moved, p)
+			}
+		}
+		if i := slices.IndexFunc(at, named); len(moved) == 0 && i >= 0 {
+			moved = []string{at[i]}
+		}
+		if len(moved) != 1 {
+			continue
+		}
+		c.File = moved[0]
+		out = append(out, c)
+		if !slices.Contains(at, c.File) && !slices.Contains(others, c.File) {
+			others = append(others, c.File)
 		}
 	}
-	return out
+	return out, others
 }
 
 // lessBuilt takes out of each built file the rows its plugin writes there
@@ -94,7 +113,10 @@ func (a RepoAudit) lessBuilt(ctx context.Context, count func(audit.Doc) []audit.
 		at = append(at, p)
 	}
 	slices.Sort(at)
-	was = movedRows(was, head, at)
+	was, others := movedRows(was, head, at)
+	for _, p := range others {
+		was = onlyLeft(was, head, p)
+	}
 	for _, p := range at {
 		here := func(c audit.Counted) bool { return c.File == p }
 		if slices.ContainsFunc(head, here) {

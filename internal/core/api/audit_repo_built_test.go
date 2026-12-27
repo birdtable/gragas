@@ -73,6 +73,10 @@ func TestARowGragasWritesForAFolderIsNotTheProjectsDebt(t *testing.T) {
 			head: pin(map[string]string{"new/" + builtLint: golangci(toolsRow, ownRow)}), at: "new/", bare: []string{toolsRow}},
 		"the project's folder renamed, with one new exclusion": {base: pin(map[string]string{"old/" + builtLint: golangci(toolsRow)}),
 			head: pin(map[string]string{"new/" + builtLint: golangci(toolsRow, ownRow)}), at: "new/", bare: []string{toolsRow}, found: true},
+		"another project's folder renamed, nothing added": {base: pin(map[string]string{"b/" + builtLint: golangci(toolsRow)}),
+			head: pin(map[string]string{"b2/" + builtLint: golangci(toolsRow)})},
+		"another project's folder renamed, with one new exclusion": {base: pin(map[string]string{"b/" + builtLint: golangci(toolsRow)}),
+			head: pin(map[string]string{"b2/" + builtLint: golangci(toolsRow, ownRow)}), found: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
