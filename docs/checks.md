@@ -362,7 +362,9 @@ release.yml's go-release publishes a release, after every proving job; a person'
   dispatch started (never a pull request's), at most two days old. That job scanned
   main at its own commit, so every Go file but a test's, and every `go.mod`, `go.sum`,
   `go.work` and `go.work.sum` there, must be the tag's, path and blob; with no vuln job,
-  or other code or another graph, the tag is red and nothing is built. Its build and rebuild build the tag twice on two runners at once,
+  or other code or another graph, the tag is red and nothing is built. Before a tag, a
+  dispatch of long-runs.yml on main with `scan` on, at the commit to be tagged, runs that
+  scan alone. Its build and rebuild build the tag twice on two runners at once,
   each from a clean checkout, by `.github/scripts/release-build.sh`: goreleaser held
   to its pin, the modules of every system of `CROSS`, the sources held to plain
   files, then goreleaser with the module proxy off, the rebuild with a cold build
