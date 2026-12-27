@@ -1,3 +1,0 @@
-kind: Fixed
-body: "`gragas check` names every installed plugin that does not open, each with its own reason. With no rule bound to a plugin's tool, one that is only not approved is named with the line that approves it and does not turn the run red. One with a bad manifest, or that is not the bundle the lock holds, or of another contract, ends it not ready. It said only the first, and could end done."
-time: 2026-12-26T21:20:00.000000+01:00

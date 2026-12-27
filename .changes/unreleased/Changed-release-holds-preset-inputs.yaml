@@ -1,4 +1,0 @@
-kind: Changed
-body: >-
-  A release folder holds each input a plugin's build names, at `presets/<tool>/`, so a project that imports the release can build the tool's files from it. A release is refused where a named input is missing, or is one file with another of that plugin's files or inputs there on a disk that folds case.
-time: 2026-12-25T00:00:00Z

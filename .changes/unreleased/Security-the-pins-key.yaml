@@ -1,4 +1,0 @@
-kind: Security
-body: >-
-  **The `key` in a project's pin was never checked, in any version up to 0.5.0.** gragas read it, held it to its form and kept it, but never verified a signature with it, and gragas signs no release. If you wrote `key` to be sure who published a rulebook, you did not have that check. What gragas does check is that the copy of a release it reads has the fingerprint your project recorded when it took that release. gragas 0.7.0 refuses a pin that has `key`: take it out. To be sure of the publisher, get the release's fingerprint from its maintainer by another way than the repository. For the release you have, compare it with `fingerprint` in `.gragas/lock.json`. For the next one, give it to `gragas upgrade` with `--content-hash`.
-time: 2026-12-25T03:20:00Z

@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -77,6 +78,33 @@ func toolsKeyFiles(text string) []string {
 	return out
 }
 
+// nightlyToolsProblems is what is wrong with the tools lists of long-runs.yml, night, beside the list of test.yml, pr: every
+// go-nightly call names a list of its own, and each is the pull requests' files.
+func nightlyToolsProblems(t *testing.T, pr, night string) (out []string) {
+	t.Helper()
+	want := slices.Sorted(slices.Values(toolsKeyFiles(pr)))
+	var f callerFile
+	ciDocInto(t, night, &f)
+	calls := 0
+	for id, j := range f.Jobs {
+		if !strings.Contains(j.Uses, "/go-nightly.yml@") {
+			continue
+		}
+		calls++
+		got := slices.Sorted(slices.Values(strings.Fields(j.With["tools-key-files"])))
+		switch {
+		case len(got) == 0:
+			out = append(out, "the call of job "+id+" names no tools-key-files")
+		case !slices.Equal(want, got):
+			out = append(out, fmt.Sprintf("test.yml holds the tools to %v and job %s of long-runs.yml to %v: no pull request would hit its entry", want, id, got))
+		}
+	}
+	if calls == 0 {
+		out = append(out, "long-runs.yml holds no go-nightly call")
+	}
+	return out
+}
+
 // TestThePullRequestsAndTheNightlyHoldTheSharedToolsFolderToTheSameFiles: the nightly writes the shared tools entry under a key of
 // the files long-runs.yml names and the pull requests read it under a key of the files test.yml names. Risk: the two lists drift,
 // so no pull request's key is the nightly's and every run quietly misses and rebuilds, with no error. Planted failures: each is
@@ -84,24 +112,30 @@ func toolsKeyFiles(text string) []string {
 func TestThePullRequestsAndTheNightlyHoldTheSharedToolsFolderToTheSameFiles(t *testing.T) {
 	t.Parallel()
 	pr, night := read(t, ".github/workflows/test.yml"), read(t, ".github/workflows/long-runs.yml")
-	a, b := toolsKeyFiles(pr), toolsKeyFiles(night)
-	if len(a) == 0 {
+	if len(toolsKeyFiles(pr)) == 0 {
 		t.Fatal("test.yml names no tools-key-files")
 	}
-	same := func(x, y []string) bool {
-		return slices.Equal(slices.Sorted(slices.Values(x)), slices.Sorted(slices.Values(y)))
+	for _, p := range nightlyToolsProblems(t, pr, night) {
+		t.Error(p)
 	}
-	if !same(a, b) {
-		t.Errorf("test.yml holds the tools to %v and long-runs.yml to %v: no pull request would hit the nightly's entry", a, b)
+	head, tail, ok := strings.Cut(night, "\n  scan:\n")
+	if !ok {
+		t.Fatal("long-runs.yml has no job scan to plant in")
 	}
+	inScan := func(old, repl string) string { return head + "\n  scan:\n" + strings.Replace(tail, old, repl, 1) }
 	for name, planted := range map[string][2]string{
-		"a file dropped from the nightly":  {pr, strings.Replace(night, "        tools.lock\n", "", 1)},
-		"a file added to the pull request": {strings.Replace(pr, "        tools.lock\n", "        tools.lock\n        Taskfile.yml\n", 1), night},
-		"a file renamed":                   {pr, strings.Replace(night, "tools/go.sum", "tools/go.mod", 1)},
-		"no list in the nightly":           {pr, strings.Replace(night, "tools-key-files:", "tools-other:", 1)},
+		"a file dropped from the nightly":    {pr, strings.Replace(night, "        tools.lock\n", "", 1)},
+		"a file added to the pull request":   {strings.Replace(pr, "        tools.lock\n", "        tools.lock\n        Taskfile.yml\n", 1), night},
+		"a file renamed":                     {pr, strings.Replace(night, "tools/go.sum", "tools/go.mod", 1)},
+		"no list in the nightly":             {pr, strings.Replace(night, "tools-key-files:", "tools-other:", 1)},
+		"no list in the scan's call alone":   {pr, inScan("tools-key-files:", "tools-other:")},
+		"a file dropped in the scan's alone": {pr, inScan("        tools.lock\n", "")},
 	} {
-		if same(toolsKeyFiles(planted[0]), toolsKeyFiles(planted[1])) {
-			t.Errorf("%s: the two lists are judged the same", name)
+		if planted[0] == pr && planted[1] == night {
+			t.Errorf("%s: the plant changes nothing", name)
+		}
+		if len(nightlyToolsProblems(t, planted[0], planted[1])) == 0 {
+			t.Errorf("%s: the lists are judged the same", name)
 		}
 	}
 }

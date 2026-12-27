@@ -1,5 +1,0 @@
-kind: Fixed
-body: >-
-    check and explain no longer call the entry of a rule on trial weaker than the rulebook's for being at warning,
-    the severity it is built with. Below warning they still say so.
-time: 2026-12-27T06:30:00Z

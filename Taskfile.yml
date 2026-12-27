@@ -1746,14 +1746,14 @@ tasks:
 
   # test-uncached in three, for the night's release parts: the same command and time, over every package but cmd/gragas,
   # internal/core/api and ./internal, over the first two of those, one after the other, and over ./internal
-  # (internal/long_runs_test.go holds all three to it).
+  # (internal/long_runs_test.go holds all three to it). The first has a longer time, above the limits ci-release-tests gives it.
   test-uncached-apart:
     internal: true
     cmds:
       - cmd: |
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
             $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.ROOT_PKG}})
-        timeout: 30m
+        timeout: 55m
 
   test-uncached-gragas:
     internal: true
@@ -1897,7 +1897,7 @@ tasks:
             *TestThePtyJourneysHoldAtNarrowWidths*) ;;
             *) echo "pty: not asked: the pty journeys are not built for $(go env GOOS), so none ran here"; exit 0 ;;
           esac
-          go test -count=1 -timeout {{.TEST_TIMEOUT}} -run "$run" ./internal/journeys
+          go test -count=1 -v -timeout {{.TEST_TIMEOUT}} -run "$run" ./internal/journeys
         timeout: 30m
 
   # The caller's extra checks (the shared go-lib workflow's extra-checks input): one target each, named ci-<entry>, the member of the same name. The
@@ -2012,8 +2012,10 @@ tasks:
     vars: {CALL_LIMIT: 4m0s}
     cmds:
       # Longer test limits, here and on ci-release-gragas and ci-release-root: cmd/gragas and ./internal outran TEST_TIMEOUT on a
-      # hosted runner while the tier's members ran side by side. Both stay under the members' own task timeout.
-      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} tests CALL_LIMIT={{shellQuote .CALL_LIMIT}} TEST_TIMEOUT=25m HATCH_TIMEOUT=29m
+      # hosted runner while the tier's members ran side by side. This row's are longer still, as the shipped plugins run in both
+      # engines there. gate-tests and pty take these limits too and keep their own task timeout, so task ends either
+      # of the two at that timeout, before go test prints its stacks.
+      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} tests CALL_LIMIT={{shellQuote .CALL_LIMIT}} TEST_TIMEOUT=45m HATCH_TIMEOUT=52m
         timeout: 59m
 
   ci-release-gragas:

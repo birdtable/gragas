@@ -1,7 +1,0 @@
-kind: Changed
-body: >-
-    `gragas check` in a project no longer needs the release fetched where the project's installed package holds it.
-    Where the pin and the lock name the release the merge base does, the source is not asked.
-    Otherwise the source is asked for the release's tag, which has to state the fingerprint the lock holds; where it does not, or the source is out of reach, check ends not ready and says to run `gragas fetch --apply`.
-    Set the base ref where a pull request cannot change it.
-time: 2026-12-26T19:45:00Z
