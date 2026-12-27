@@ -114,7 +114,12 @@ func TestCheckSaysWhichHookAndCILinesAreMissing(t *testing.T) {
 			if ci && c.name == "no file at all" && !strings.Contains(f.Msg, "was not looked for") {
 				t.Errorf("%s: a CI gragas reads no file of is said %q", c.name, f.Msg)
 			}
-			if !strings.HasPrefix(f.Fix, "add to ") || !strings.HasSuffix(f.Fix, ": "+line) {
+			// where no CI is set up there is no file to add to
+			start := "add to "
+			if ci && c.name == "no file at all" {
+				start = "gragas can name no file for this line, "
+			}
+			if !strings.HasPrefix(f.Fix, start) || !strings.HasSuffix(f.Fix, ": "+line) {
 				t.Errorf("%s: the fix %q does not carry the line %q", c.name, f.Fix, line)
 			}
 			if strings.Contains(f.Msg+f.Fix, "s3cret") {
