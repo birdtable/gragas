@@ -39,6 +39,10 @@ func TestADifferenceIsJudgedByTheRankThatKnowsItsDirection(t *testing.T) {
 			t.Errorf("%s: %q, %q; want %q", c.name, word, reason, c.want)
 		}
 	}
+	on := model.Binding{Tool: "t", Key: "k"}
+	if word, reason := link.Judge(on, false, plugin.Entry{Key: "k"}, nil, nil); word != model.ObservedWeaker {
+		t.Errorf("off, with no severity named: %q, %q; want %q", word, reason, model.ObservedWeaker)
+	}
 }
 
 // TestAnEntryWithASettingNotReadWholeHasNoWord: whatever else the entry holds,

@@ -2,6 +2,7 @@ package audit_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -50,26 +51,39 @@ func TestAnExceptionIsJudgedByWhatItReaches(t *testing.T) {
 		{"a choice by !", "", whole, []plugin.Except{{Outside: []string{"!(gen)/**"}, On: &off}}, "", "is none the engine reads", ""},
 		{"a choice by *", "", whole, []plugin.Except{files("gen/*(b).go")}, "", "is none the engine reads", ""},
 		{"a name with a parenthesis", "", paren, []plugin.Except{files("a(1).go")}, "k for a(1).go is weaker", "", ""},
+		{"files and outside of one glob", "", audit.TrackedFiles{Known: true, Paths: []string{"a.go"}}, []plugin.Except{files("a.go"), {Outside: []string{"a.go"}, On: &off}}, "k for a.go is weaker", "", "k outside a.go is weaker"},
+		{"two of different globs", "", whole, []plugin.Except{files("nowhere/**"), files("gen/**")}, "k for gen/** is weaker", "", "matches no tracked file today"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			res := audit.Check(t.Context(), audit.Input{
-				Repo: fstest.MapFS{"t.yml": {Data: []byte("x")}}, Dir: c.dir,
-				Sources:  []audit.Source{{Tool: "t", Kind: audit.KindEntries, Files: []string{"t.yml"}}},
-				Bindings: []audit.Binding{{Rule: "go.a.1", Tool: "t", Key: "k"}},
-				Entries: func(string) (audit.EntriesCall, string, string) {
-					return func(context.Context, plugin.PlanRequest) (plugin.EntriesResponse, error) {
-						return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "k", On: true, Except: c.except}}}, nil
-					}, "1.0.0", ""
-				},
-				Against: func(_ audit.Binding, e plugin.Entry) (string, string) {
-					if !e.On {
-						return "is weaker: off", ""
-					}
-					return "", ""
-				},
-				Tracked: c.tracked,
-			})
+			check := func(bindings ...audit.Binding) audit.Result {
+				return audit.Check(t.Context(), audit.Input{
+					Repo: fstest.MapFS{"t.yml": {Data: []byte("x")}}, Dir: c.dir,
+					Sources:  []audit.Source{{Tool: "t", Kind: audit.KindEntries, Files: []string{"t.yml"}}},
+					Bindings: bindings,
+					Entries: func(string) (audit.EntriesCall, string, string) {
+						return func(context.Context, plugin.PlanRequest) (plugin.EntriesResponse, error) {
+							return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: "k", On: true, Except: c.except}, {Key: "l", On: true, Except: c.except}}}, nil
+						}, "1.0.0", ""
+					},
+					Against: func(_ audit.Binding, e plugin.Entry) (string, string) {
+						if !e.On {
+							return "is weaker: off", ""
+						}
+						return "", ""
+					},
+					Tracked: c.tracked,
+				})
+			}
+			first := audit.Binding{Rule: "go.a.1", Tool: "t", Key: "k"}
+			second := audit.Binding{Rule: "go.a.2", Tool: "t", Key: "l"}
+			res, alone, both := check(first), check(second), check(first, second)
+			// the second rule of both is answered from what the first asked
+			if !slices.Equal(both.Findings, slices.Concat(res.Findings, alone.Findings)) ||
+				!slices.Equal(both.Unjudged, slices.Concat(res.Unjudged, alone.Unjudged)) ||
+				!slices.Equal(both.Unmatched, slices.Concat(res.Unmatched, alone.Unmatched)) {
+				t.Errorf("two rules in one check = %+v, want what each says alone: %+v, %+v", both, res, alone)
+			}
 			for what, x := range map[string]struct {
 				got  []audit.Finding
 				want string

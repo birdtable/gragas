@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+    A check judges many exceptions with the same paths faster.
+time: 2026-12-27T11:40:00Z

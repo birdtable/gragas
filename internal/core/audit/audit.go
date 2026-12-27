@@ -266,6 +266,8 @@ type Input struct {
 	// notes is where a reader of entries puts what is more than one finding
 	// of one binding.
 	notes *Result
+	// kept holds what reaches answered within one read of one config.
+	kept map[reachKey]reachAnswer
 	// Root is the repository Repo is the folder Dir of, set where Repo is a
 	// package's folder: its project config may name folders above.
 	Root fs.FS

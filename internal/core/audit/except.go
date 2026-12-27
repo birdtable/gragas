@@ -1,6 +1,7 @@
 package audit
 
 import (
+	"fmt"
 	"path"
 	"regexp"
 	"slices"
@@ -108,7 +109,7 @@ func judgeExcepts(in Input, c config, b Binding, e plugin.Entry, res *Result) {
 			continue
 		}
 		where := exceptPaths(x, in.show)
-		reached, why := reaches(in.Tracked, base, x, in.show)
+		reached, why := in.reachesOnce(base, x)
 		switch {
 		case why != "":
 			unjudged(b.Key + " " + where + ": " + why)
@@ -125,6 +126,37 @@ func judgeExcepts(in Input, c config, b Binding, e plugin.Entry, res *Result) {
 			res.Unmatched = append(res.Unmatched, say(b.Key+" "+where+" is not judged, and matches no tracked file today"))
 		}
 	}
+}
+
+// reachKey is what reaches answers from beside the list of tracked files and
+// show, which are the same within one read of one config.
+type reachKey struct {
+	base    string
+	outside bool
+	globs   string
+}
+
+type reachAnswer struct {
+	reached bool
+	why     string
+}
+
+// reachesOnce is reaches, asked once for exceptions that name the same paths;
+// with nowhere to keep the answer, it asks each time.
+func (in Input) reachesOnce(base string, x plugin.Except) (bool, string) {
+	globs := x.Files
+	if x.Outside != nil {
+		globs = x.Outside
+	}
+	key := reachKey{base, x.Outside != nil, fmt.Sprintf("%q", globs)}
+	if a, ok := in.kept[key]; ok {
+		return a.reached, a.why
+	}
+	reached, why := reaches(in.Tracked, base, x, in.show)
+	if in.kept != nil {
+		in.kept[key] = reachAnswer{reached, why}
+	}
+	return reached, why
 }
 
 // holdsThere judges what holds under x: the entry, with what x says in place
@@ -194,6 +226,8 @@ var choiceForm = regexp.MustCompile(`[@+?!*]\(`)
 // reaches is whether x holds for a tracked file below base, or why that is not
 // known.
 func reaches(t TrackedFiles, base string, x plugin.Except, show func(string) string) (bool, string) {
+	// reachesOnce keys its answers on base, files or outside, and the globs:
+	// whatever else is read here has to join them.
 	if !t.Known {
 		return false, "the list of tracked files is not held, so what it reaches is not known"
 	}
