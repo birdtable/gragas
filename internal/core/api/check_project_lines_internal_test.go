@@ -27,7 +27,10 @@ func TestAConfigThatDroppedThePlacedLineIsAFinding(t *testing.T) {
 		{"a package, which may be the project's own", line, map[string]string{"x.json": `{"extends": "@a/b"}`}, 0, 1},
 		{"gone", line, nil, 1, 0},
 		{"a file of its own", line, map[string]string{"x.json": `{"extends": "./base.json"}`}, 0, 1},
-		{"another config", line, map[string]string{"x.other.json": `{}`}, 0, 1},
+		{"another config", line, map[string]string{"x.other.json": `{}`}, 1, 0},
+		{"both empty", line, map[string]string{"x.json": `{}`, "x.other.json": `{}`}, 1, 0},
+		{"the other unreadable", line, map[string]string{"x.json": `{}`, "x.other.json": `{`}, 0, 1},
+		{"the other a program", line, map[string]string{"x.json": `{}`, "x.other.mjs": `export default []`}, 0, 1},
 		{"another config loads it", line, map[string]string{"x.other.json": `{"config": {"extends": "./` + placed + `"}}`}, 0, 0},
 		{"a solution file", line, map[string]string{"x.json": `{"files": [], "references": [{"path": "a"}]}`}, 0, 1},
 		{"unreadable", line, map[string]string{"x.json": `{`}, 0, 1},
@@ -44,7 +47,7 @@ func TestAConfigThatDroppedThePlacedLineIsAFinding(t *testing.T) {
 		}
 		check := placedCheck{
 			lines:   map[string][]plugin.AddLine{"x": {c.line}},
-			sources: []audit.Source{{Tool: "x", Files: []string{"x.json", "x.other.json"}}},
+			sources: []audit.Source{{Tool: "x", Files: []string{"x.json", "x.other.json", "x.other.mjs"}}},
 			rulesOf: func(string) (int, []model.RuleID) { return 1, []model.RuleID{"a"} },
 		}
 		if check.judgeLines(repo, nil, "x") == (c.line.Form == plugin.LineFormModule) {

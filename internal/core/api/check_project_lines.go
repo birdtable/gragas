@@ -99,8 +99,9 @@ func (c *placedCheck) besideModule(repo fs.FS, tool string, l plugin.AddLine) {
 }
 
 // judgeLine adds the finding or the row of the one line l, which loads placed.
-// With another config of the tool there it is a row, whatever the named file
-// holds, unless every config there loads what is placed.
+// With another config of the tool there it is a row, unless every config there
+// loads what is placed, or none does and each was read: then whichever the tool
+// goes by loads nothing of it.
 func (c *placedCheck) judgeLine(repo fs.FS, tool string, l plugin.AddLine, placed string) {
 	file := path.Join(c.l.Folder, l.File)
 	state, why := readLineAt(repo, file, l, l.At, placed)
@@ -116,7 +117,9 @@ func (c *placedCheck) judgeLine(repo fs.FS, tool string, l plugin.AddLine, place
 		return
 	}
 	row := tool + ": the rules placed for it may not be in force: "
-	if len(others) > 0 {
+	_, must := c.rulesOf(tool)
+	none := (state == lineGone || state == lineEmpty) && len(must) > 0 && namesNone(repo, others, l, placed)
+	if len(others) > 0 && !none {
 		c.unchecked(row + otherConfig(strings.Join(others, ", "), tool) + "; the line is " + plugin.Shown(l.Target) +
 			" at " + plugin.Shown(l.At) + ", asked for in " + file)
 		return
@@ -125,7 +128,6 @@ func (c *placedCheck) judgeLine(repo fs.FS, tool string, l plugin.AddLine, place
 	if state == lineMayLoad && why == file+onlyRefersSaid {
 		paste = "; add it to the configs " + file + " refers to"
 	}
-	_, must := c.rulesOf(tool)
 	switch {
 	case state == lineMayLoad:
 	case state == lineGone:
@@ -133,12 +135,34 @@ func (c *placedCheck) judgeLine(repo fs.FS, tool string, l plugin.AddLine, place
 	default:
 		why = file + " at " + plugin.Shown(l.At) + " does not name " + placed
 	}
+	if len(others) > 0 {
+		there := strings.Join(others, ", ")
+		why += ", nor does " + there
+		paste += "; " + otherConfig(there, tool)
+	}
 	if state == lineMayLoad || len(must) == 0 {
 		c.unchecked(row + why + paste)
 		return
 	}
 	c.out.Findings = append(c.out.Findings, gateFinding(model.GateWiringMissing, "the config of "+tool, file, 0,
 		tool+": the rules placed for it are not in force: "+why+paste, "add the line to "+file))
+}
+
+// namesNone says whether each of the configs others was read and names nothing
+// at the line's place, nor at that place below config. A program is not read.
+func namesNone(repo fs.FS, others []string, l plugin.AddLine, placed string) bool {
+	for _, other := range others {
+		switch path.Ext(other) {
+		case ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts":
+			return false
+		}
+		top, _ := readLineAt(repo, other, l, l.At, placed)
+		below, _ := readLineAt(repo, other, l, "/config"+l.At, placed)
+		if top != lineEmpty || below != lineEmpty {
+			return false
+		}
+	}
+	return true
 }
 
 // readLineAt is what the config file says at the pointer at of placed, and why
@@ -241,38 +265,4 @@ func judgeItems(dir string, items []string, l plugin.AddLine, at, placed string)
 func missing(repo fs.FS, name string) bool {
 	_, err := fs.Stat(repo, name)
 	return errors.Is(err, fs.ErrNotExist)
-}
-
-// blankComments is JSON text with its comments, and the tabs outside its
-// strings, blanked, so that the one reader of configs takes it.
-func blankComments(text string) string {
-	out := []byte(text)
-	quoted := false
-	for i := 0; i < len(out); i++ {
-		switch {
-		case quoted && out[i] == '\\':
-			i++
-		case out[i] == '"':
-			quoted = !quoted
-		case quoted:
-		case out[i] == '\t':
-			out[i] = ' '
-		case strings.HasPrefix(text[i:], "//"):
-			for ; i < len(out) && out[i] != '\n'; i++ {
-				out[i] = ' '
-			}
-		case strings.HasPrefix(text[i:], "/*"):
-			end := strings.Index(text[i+2:], "*/")
-			if end < 0 {
-				return text // left as it is, so that it is not read as whole
-			}
-			for stop := i + end + 4; i < stop; i++ {
-				if out[i] != '\n' {
-					out[i] = ' '
-				}
-			}
-			i--
-		}
-	}
-	return string(out)
 }
