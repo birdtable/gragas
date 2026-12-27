@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // TestAGoCheckerNeedsAGoModuleAbove: a source checker installed with go install
@@ -80,5 +81,18 @@ func TestAGoCheckerNeedsAGoModuleAbove(t *testing.T) {
 	row := "whether CI runs lint, which holds a.b.1, was not checked: " + why
 	if got.Word() != model.Done || got.MustNotInCI != 1 || len(got.Findings) != 0 || len(got.NotChecked) != 1 || got.NotChecked[0].Msg != row || got.NotChecked[0].Tool != "" {
 		t.Errorf("check ends %v: %+v", got.Word(), got)
+	}
+
+	// a held step and a waiver of a script's path are said as they are
+	repo = fstest.MapFS{flow: {Data: []byte("on: [push]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: lint run\n")}}
+	in.repo = repo
+	if got := look.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{}); len(got.Wiring) != 1 || !got.Wiring[0].Present || len(got.NotChecked) != 0 || got.MustNotInCI != 0 {
+		t.Errorf("a held step: %+v", got)
+	}
+	repo = fstest.MapFS{flow: {Data: []byte("on: [push]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n")}, "x.sh": {Data: []byte("lint run\n")}}
+	in.repo, in.ask.OpenHistory = repo, func() (port.History, error) { return filesListed{files: repo}, nil }
+	look.waivers = []model.Waiver{{Rule: "a.b.1", Path: "x.sh", State: model.WaiverActive, Expiry: "2099-01-01"}}
+	if got := look.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{}); len(got.Exempt) != 1 || len(got.NotChecked) != 0 {
+		t.Errorf("a waiver at a script's path: %+v", got)
 	}
 }

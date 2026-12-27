@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -47,5 +48,25 @@ func TestAToolOfRulesOnTrialAloneGetsItsInstallLine(t *testing.T) {
 		if l.Kind == model.WiringInstall && !strings.HasSuffix(l.Where, onTrialSays) {
 			t.Errorf("the note %q does not say the rules are on trial", l.Where)
 		}
+	}
+}
+
+// TestNoInstallLineComesOfARefusedRelease: init prints no line of a release it
+// refuses, the install line of a tool on trial included.
+//
+// Risk: a person runs a command taken from a release the same run refused.
+func TestNoInstallLineComesOfARefusedRelease(t *testing.T) {
+	t.Parallel()
+	step := &modelplugin.Wiring{Install: []string{"npm", "install", "tried@1.0.0"}}
+	line := func(argv []string) (string, error) { return strings.Join(argv, " "), nil }
+	ask := ProjectWiringAsk{Line: line, OnTrial: []string{"tried"}, Unread: errors.New("refused"), Released: map[string]modelplugin.Tool{
+		"tried": {Tool: "tried", Place: []string{"config.json"}, Wiring: step},
+	}}
+	var out model.ProjectWiring
+	if err := trialLines(ask.OfNoTool(), wired{}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Lines) != 0 {
+		t.Errorf("printed %+v", out.Lines)
 	}
 }

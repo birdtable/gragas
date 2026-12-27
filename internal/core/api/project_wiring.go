@@ -144,6 +144,13 @@ func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (mod
 	return out, nil
 }
 
+// OfNoTool is ask with no tool to print a line of, neither one of a rule in
+// force nor one on trial: what init asks with over a release it refuses.
+func (ask ProjectWiringAsk) OfNoTool() ProjectWiringAsk {
+	ask.Tools, ask.FromRules, ask.OnTrial, ask.Unread, ask.From = nil, nil, nil, nil, ""
+	return ask
+}
+
 // Releasing is ask filled with what the form's release fills the plugins'
 // placeholders with. A release that cannot be read fills no package name: the
 // plan of the form ends on why.

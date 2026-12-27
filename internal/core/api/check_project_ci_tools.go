@@ -148,6 +148,34 @@ func (c ciTools) unwaived(ctx context.Context, in wiredProject, program string, 
 	})
 }
 
+// unheld is a tool's command that no CI file holds, with the rules open over
+// it and what the look for it read.
+type unheld struct {
+	tool, command string
+	open          []model.RuleID
+	seen          ciSeen
+	called        project.CICalled
+}
+
+// notHeld adds to out what is said of a tool whose step no CI file holds and no
+// waiver clears, and returns the rules whose run in CI is not known. A step
+// held and a waiver stand whatever the folder holds: the module is asked about
+// only here, where a step would be asked for.
+func (c ciTools) notHeld(ctx context.Context, in wiredProject, mask func(string) string, u unheld, out model.ProjectCheck) (model.ProjectCheck, []model.RuleID) {
+	tool, command, open, seen, called := u.tool, u.command, u.open, u.seen, u.called
+	if why := noGoModule(mask(tool), c.manifests[tool], in.repo, in.l.Folder); why != "" {
+		return c.noCommand(ctx, in, mask(tool), why, open, out)
+	}
+	f := missingStep(mask, tool, command, open, seen, called)
+	// with no workflow gragas reads it is printed and not failed
+	f.Advisory = !slices.ContainsFunc(seen.read, isWorkflow) && len(seen.broken) == 0
+	out.Findings = append(out.Findings, ruleFinding(string(open[0]), f))
+	if f.Advisory {
+		return out, open
+	}
+	return out, nil
+}
+
 // check adds to out, for each tool that holds a must rule in force, whether a
 // CI job runs its command. A project with no CI file gragas reads is told so
 // and not failed. A tool whose line holds {table} is held to its place besides,
@@ -169,7 +197,7 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 		case len(must) == 0:
 			continue
 		}
-		command, why := c.commandIn(in, tool, mask)
+		command, why := commandInCI(tool, c.manifests[tool], c.words, mask)
 		if command == "" {
 			var open []model.RuleID
 			out, open = c.noCommand(ctx, in, mask(tool), why, must, out)
@@ -193,29 +221,12 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 			}
 			continue
 		}
-		f := missingStep(mask, tool, command, open, seen, called)
-		// with no workflow gragas reads it is printed and not failed
-		f.Advisory = !slices.ContainsFunc(seen.read, isWorkflow) && len(seen.broken) == 0
-		if f.Advisory {
-			unknown = append(unknown, open...)
-		}
-		out.Findings = append(out.Findings, ruleFinding(string(open[0]), f))
+		var missed []model.RuleID
+		out, missed = c.notHeld(ctx, in, mask, unheld{tool, command, open, seen, called}, out)
+		unknown = append(unknown, missed...)
 	}
 	out.MustNotInCI = unknownMust(out, unknown)
 	return out
-}
-
-// commandIn is commandInCI in the project of in, or why there is no command:
-// one that needs a Go module has none where no go.mod serves it.
-func (c ciTools) commandIn(in wiredProject, tool string, mask func(string) string) (command, why string) {
-	if why = noGoModule(mask(tool), c.manifests[tool], in.repo, in.l.Folder); why != "" {
-		return "", why
-	}
-	command, unfilled := commandInCI(tool, c.manifests[tool], c.words, mask)
-	if command == "" {
-		return "", firstSaid(mask(unfilled), "its plugin gives no command that reads the whole tree")
-	}
-	return command, ""
 }
 
 // unplugged says of each tool that holds a must rule, and has no approved
