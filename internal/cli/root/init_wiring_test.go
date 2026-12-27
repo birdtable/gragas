@@ -151,7 +151,8 @@ func TestTheWiringIsHeldAndSaidByOneReadOfTheNamesList(t *testing.T) {
 		j.p.World.Owned = listAfter{j.p.World.Owned, c.lists, &reads}
 		j.p.Config.NamesFile = namesAt()
 		s := &session{p: j.p}
-		s.sayProjectWiring(wiringOfTheGolden(t))
+		s.holdBelow(func() model.ProjectWiring { return wiringOfTheGolden(t) })
+		s.sayBelow()
 		said := j.sc.output()
 		if reads != 1 || strings.Contains(said, held) != c.holds || strings.Contains(said, "gragas <name>") || !strings.Contains(said, "Add these to the project") {
 			t.Errorf("%s: %d reads:\n%s", what, reads, said)

@@ -294,8 +294,8 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	s.sayBlock(ctx, behind)
 	// said below the plan, which is where a build says which tools it wires
-	s.below = func() model.ProjectWiring { return change.OneWayIn(form.Wiring) }
+	s.holdBelow(func() model.ProjectWiring { return change.OneWayIn(form.Wiring) })
+	s.sayBlock(ctx, behind)
 	return s.planParts(ctx, planRun{cmd: cmd, change: change, next: line, argv: argv, ask: s.canAsk()}, f.parts)
 }

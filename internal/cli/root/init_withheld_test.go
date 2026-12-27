@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/exit"
+	"github.com/birdtable/gragas/internal/model"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
@@ -52,14 +53,14 @@ func TestInitWithALineWithheldWritesNothing(t *testing.T) {
 				return j, code, reads
 			}
 			j, code, reads := run(0)
-			whole := j.sc.out.Said
+			whole := linesToAdd(j)
 			if len(whole) < 2 || j.has(c.writes) != apply || (code == exit.Done) != apply {
 				t.Fatalf("%s, apply %v: exit %d, %d lines:\n%s", name, apply, code, len(whole), j.told()+sayOf(j))
 			}
 			cut := 0
 			for at := 1; at <= reads; at++ {
 				j, code, _ := run(at)
-				said, text := j.sc.out.Said, j.told()+sayOf(j)
+				said, text := linesToAdd(j), j.told()+sayOf(j)
 				if slices.Equal(said, whole) {
 					continue
 				}
@@ -78,6 +79,20 @@ func TestInitWithALineWithheldWritesNothing(t *testing.T) {
 			}
 		}
 	}
+}
+
+// linesToAdd is every line said as it came, then the lines of the block of the
+// ending that says what to add to a project.
+func linesToAdd(j *journalProcess) []string {
+	out := slices.Clone(j.sc.out.Said)
+	for _, screen := range j.sc.out.Shown {
+		for _, b := range screen.Blocks() {
+			if l, ok := b.(model.List); ok && len(l.Items) > 0 && strings.HasPrefix(l.Items[0], "Add these to the project") {
+				out = append(out, l.Items...)
+			}
+		}
+	}
+	return out
 }
 
 // TestAPickerWithALineWithheldAsksForThePartsByName: the parts of a release are
