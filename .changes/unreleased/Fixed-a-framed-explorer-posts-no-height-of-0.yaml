@@ -1,0 +1,6 @@
+kind: Fixed
+body: >-
+    An explorer embedded in your own page no longer tells that page a height of 0 while it starts.
+    In our tests in WebKit, the engine of Safari, the frame sometimes stayed at the wrong height, and it may have looked empty.
+    If you stay on 0.5.0, ignore a height of 0 in your page's message handler.
+time: 2026-12-27T06:24:00Z

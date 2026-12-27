@@ -19,6 +19,7 @@ import {
 } from "playwright";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { engines, type Engine } from "../../../test/engines.ts";
+import { closeBrowser, closeLimit } from "./close-browser.ts";
 import { buildPage } from "./page-checks.ts";
 import { guard, outsideRuns } from "./outside-guard.ts";
 import * as z from "zod";
@@ -28,6 +29,10 @@ const HeardListSchema = z.array(
   z.object({ origin: z.string(), data: z.unknown() }),
 );
 type Heard = z.infer<typeof HeardListSchema>[number];
+const HeightSchema = z.object({
+  type: z.literal("gragas:height"),
+  height: z.number(),
+});
 
 const host = fileURLToPath(
   new URL("../samples/iframe-host.html", import.meta.url),
@@ -142,7 +147,7 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
     Promise.reject(new Error("not launched"));
   beforeAll(async () => {
     const browser = await type.launch();
-    close = () => browser.close();
+    close = () => closeBrowser(browser, import.meta.filename);
     launch = async () => {
       const page = await browser.newPage({
         viewport: { width: 1000, height: 600 },
@@ -152,11 +157,7 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
       return page;
     };
   });
-  // Chromium can take about 10 s to exit while the release checks run beside
-  // it on macOS (10.2 and 10.5 s measured, then a clean exit). Seen only there,
-  // and the wait inside Chromium isn't identified. Playwright kills a browser
-  // that hasn't left after 30 s, so a close that hangs still fails here.
-  afterAll(() => close(), 30_000);
+  afterAll(() => close(), closeLimit);
 
   async function open(route: string): Promise<Opened> {
     const page = await launch();
@@ -209,18 +210,38 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
 
   /** Waits until the frame is as tall as its content, as the host set it. */
   async function settled(o: Opened): Promise<number> {
-    await expect
-      .poll(
-        async () => Math.abs((await frameHeight(o)) - (await contentHeight(o))),
-        { timeout: 10_000 },
-      )
-      .toBeLessThanOrEqual(1);
+    try {
+      await expect
+        .poll(
+          async () =>
+            Math.abs((await frameHeight(o)) - (await contentHeight(o))),
+          { timeout: 10_000 },
+        )
+        .toBeLessThanOrEqual(1);
+    } catch (cause) {
+      const heights = `the frame is ${await frameHeight(o)} px high and its content ${await contentHeight(o)} px`;
+      throw new Error(
+        `${heights}; the host heard ${JSON.stringify(await heard(o.page))}`,
+        { cause },
+      );
+    }
     return frameHeight(o);
+  }
+
+  /** Writes the first height the host heard, to tell whether it was 0. */
+  async function writeFirstHeight(o: Opened, route: string): Promise<void> {
+    const first = (await heard(o.page))
+      .map((m) => HeightSchema.safeParse(m.data))
+      .find((m) => m.success);
+    process.stdout.write(
+      `first height posted: ${name}, ${scheme}, ${route}, ${first?.data.height ?? "none"}\n`,
+    );
   }
 
   test("the host hears ready, then heights, from the frame's origin only, and the frame grows to fit", async () => {
     const o = await open("/rules");
     const height = await settled(o);
+    await writeFirstHeight(o, "/rules");
     expect(height).toBeGreaterThan(150);
     const messages = await heard(o.page);
     expect(messages.length).toBeGreaterThanOrEqual(2);
@@ -229,7 +250,7 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
     for (const m of messages.slice(1)) {
       expect(m.data).toEqual({
         type: "gragas:height",
-        height: expect.any(Number),
+        height: expect.schemaMatching(z.number().positive()),
       });
     }
     expect(o.problems).toEqual([]);
@@ -261,6 +282,7 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
   test("a route change inside the frame moves focus to its heading, retitles it and resizes it", async () => {
     const o = await open("/health");
     const before = await settled(o);
+    await writeFirstHeight(o, "/health");
     await o.frame.evaluate(() => {
       window.location.hash = "#/rules";
     });
