@@ -49,3 +49,20 @@ func TestInitInAFolderWithoutPartsNamesTheRoot(t *testing.T) {
 		})
 	}
 }
+
+// TestInitInAFolderWithNoPartsSaysWhyTheReleaseWasNotRead: the folder's
+// sentence does not hide that the release could not be read. Risk: a wrong
+// --version reads as a folder that is not served.
+func TestInitInAFolderWithNoPartsSaysWhyTheReleaseWasNotRead(t *testing.T) {
+	t.Parallel()
+	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "9.9.9")
+	j.sc.out.Seed("/w/repo", map[string]string{".git": gitFile})
+	root := j.sc.out.Seed("/w/repo/svc", nil)
+	j.sc.out.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}})
+	j.p.World.Tree = inFolder{j.p.World.Tree, "/w/repo/svc"}
+	code := j.run()
+	said := j.told() + sayOf(j)
+	if code != exit.Usage || strings.Contains(said, "is not served yet") || !strings.Contains(said, "9.9.9") {
+		t.Errorf("exit %d, want the reason release 9.9.9 was not read and nothing of the folder\n%s", code, said)
+	}
+}

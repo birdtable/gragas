@@ -56,8 +56,7 @@ func (c *placedCheck) notServed(tool string, err error) bool {
 // its build asks for no line, and whose paths nobody has shown right there.
 func (c *placedCheck) unshown(tool string) {
 	if belowRoot(c.l.Folder) {
-		c.unchecked(tool + ": in a project in a folder of its repository nobody has shown yet that every path of this tool is counted right, " +
-			"and the config judged for the project's own folder is the one at the repository's root")
+		c.unchecked(tool + ": in a project in a folder of its repository nobody has shown yet that every path of this tool is counted right")
 	}
 }
 

@@ -227,9 +227,10 @@ func (s *session) projectForm(cmd *cobra.Command, f initFlags, fill map[string][
 }
 
 // unnamedInAFolder is what init says of a folder below its repository's root
-// where the form names no part and nothing else in it is wrong.
-func unnamedInAFolder(world port.Ports, root model.Root, form coreapi.ProjectInit, pinned bool) (what, next string, below bool) {
-	if pinned || len(form.Parts) > 0 || form.CheckRelease(world) != nil {
+// where the form names no part and nothing else in it is wrong. A release that
+// could not be read is left to refusedForm, which says why.
+func (s *session) unnamedInAFolder(world port.Ports, root model.Root, form coreapi.ProjectInit, pinned bool) (what, next string, below bool) {
+	if pinned || s.releaseUnread != nil || len(form.Parts) > 0 || form.CheckRelease(world) != nil {
 		return "", "", false
 	}
 	return coreapi.NoPartsInAFolder(world.Tree, root)
@@ -276,7 +277,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	}
 	// In a folder of its repository no part is proposed, and asking for --parts
 	// alone would send the reader the wrong way.
-	if what, next, below := unnamedInAFolder(world, root, form, pinned); below {
+	if what, next, below := s.unnamedInAFolder(world, root, form, pinned); below {
 		return s.end(ending{word: model.NotReady, what: what, next: next, prose: true})
 	}
 	// The form is judged before any line is made from the arguments: a line
