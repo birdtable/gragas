@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 	"testing"
 
@@ -178,5 +179,20 @@ func TestCheckInAFolderSaysAToolThatAsksForALineIsNotServed(t *testing.T) {
 	}
 	if found != 1 {
 		t.Errorf("check finds %+v, rows %+v", got.Findings, got.NotChecked)
+	}
+	// a tool that asks for no line: no such finding, and one row
+	got, _, err = placedProject{folder: "svc"}.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finding := slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool { return strings.Contains(f.Msg, unservedSays) })
+	rows := 0
+	for _, r := range got.NotChecked {
+		if strings.Contains(r.Msg, "nobody has shown yet") {
+			rows++
+		}
+	}
+	if finding || rows != 1 {
+		t.Errorf("no line: check finds %+v, rows %+v", got.Findings, got.NotChecked)
 	}
 }
