@@ -36,6 +36,8 @@ type Binding struct {
 	// Owner is the place the rulebook lets a project name for the binding's
 	// ban, model.PlaceFile or model.PlaceFolder, "" for none.
 	Owner string
+	// Soft says the rule fails no run: a should, a may or a trial one.
+	Soft bool
 }
 
 // Finding is one rule the repository's config does not implement.
@@ -51,7 +53,7 @@ type Finding struct {
 // String is the finding as a person reads it, in the shape of the rulebook's
 // findings: "file: rule (tool key): what is missing".
 func (f Finding) String() string {
-	return f.where() + ": " + f.Rule + " (" + f.Tool + " " + f.Key + "): " + f.Missing
+	return f.where() + ": " + f.Rule + " (" + strings.TrimSpace(f.Tool+" "+f.Key) + "): " + f.Missing
 }
 
 // where is the file, and the line after a colon when the finding has one.
@@ -266,6 +268,8 @@ type Input struct {
 	// notes is where a reader of entries puts what is more than one finding
 	// of one binding.
 	notes *Result
+	// off takes the findings of the source being read that foldOff may make one.
+	off *[]offRow
 	// kept holds what reaches answered within one read of one config.
 	kept map[reachKey]reachAnswer
 	// Root is the repository Repo is the folder Dir of, set where Repo is a
@@ -356,7 +360,10 @@ func Check(ctx context.Context, in Input) Result {
 			}
 		}
 		if len(bs) > 0 {
+			var off []offRow
+			in.off = &off
 			judgeSource(ctx, in, src, bs, &res)
+			res.foldOff(off)
 		}
 	}
 	for _, b := range in.Bindings {
