@@ -63,6 +63,9 @@ type ProjectWiringAsk struct {
 	// peersWaived is set where an install line of the project keeps npm's waiver
 	// (anyWaivesPeers): ProjectWiringOf and installMoves set it.
 	peersWaived bool
+	// used are the tools the parts use, which Releasing fills: Tools may hold
+	// fewer, after a move of the parts or where a flag names them.
+	used []string
 	// Unused, when set, is told by Releasing each tool of Tools that no part
 	// of the form uses, for which no line is made.
 	Unused func(tool string)
@@ -97,7 +100,7 @@ func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (mod
 		repo = nil
 	}
 	files := wired{repo: repo, above: repositoryAbove(p.Tree, ask.Root)}
-	ask.peersWaived = anyWaivesPeers(tools, ask, packageManagerBelow(files.repo, files.above))
+	ask.peersWaived = anyWaivesPeers(slices.Concat(tools, ask.used), ask, packageManagerBelow(files.repo, files.above))
 	for _, tool := range slices.Compact(tools) {
 		m, ok := ask.Released[tool]
 		if !ok {
@@ -156,6 +159,8 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 		ask.Hooks = hookTiers(got.book, f.scopes(got.book, f.tags()))
 		from := atRelease(p.Tree, "", &got).words()
 		ask.Package, ask.Table = from.Package, from.Table
+		// every tool of the parts, printed or not: one that is set up may hold npm's waiver
+		ask.used = usedTools(got.book, f.scopes(got.book, f.tags()))
 		noneNamed := len(ask.Tools) == 0
 		if noneNamed {
 			ask.Tools = usedTools(got.book, f.scopes(got.book, f.tags()))

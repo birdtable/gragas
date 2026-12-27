@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -74,5 +75,50 @@ func TestEveryNpmLineOfAProjectKeepsTheWaiver(t *testing.T) {
 				t.Errorf("%s: the sentence under %s: %v", name, l.Tool, has)
 			}
 		}
+	}
+}
+
+// TestAMovesNewLinesKeepTheWaiverOfAToolTheProjectHas: a move of the parts prints
+// the new tools' lines alone, and they carry the waiver of a tool the project
+// was set up with, whose line is not printed again.
+// Planted failure: the new line is printed without it, and npm refuses it.
+func TestAMovesNewLinesKeepTheWaiverOfAToolTheProjectHas(t *testing.T) {
+	t.Parallel()
+	tree := placingRelease(t)
+	book := followedBook(t)
+	for id, tool := range map[string]string{"base.own.1": "standin", "std.own.1": "other"} {
+		own := book.Rules[0]
+		own.ID, own.Bindings = model.RuleID(id), slices.Clone(own.Bindings)
+		own.Bindings[0].Tool = tool
+		book.Rules = append(book.Rules, own)
+	}
+	tree[format.RulebookFile] = releaseJSON(bookText(t, book))
+	w, _, f := placingWorld(t, tree)
+	root := w.Seed("proj", map[string]string{"package-lock.json": "{}"})
+	hosted(w, root)
+	f.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema, Fetch: true}
+	f.Parts = []string{"base"}
+	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done {
+		t.Fatalf("set up ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
+	}
+	f.Parts, f.Moves = []string{"base", "std"}, true
+	ask := f.Releasing(t.Context(), w.Ports(), root, coreapi.ProjectWiringAsk{Root: root, Line: markedLine})
+	install := func(words ...string) plugin.Tool { return plugin.Tool{Wiring: &plugin.Wiring{Install: words}} }
+	ask.Released = map[string]plugin.Tool{
+		"standin": install("npm", "install", "--legacy-peer-deps", "s@1.0.0"),
+		"other":   install("npm", "install", "o@1.0.0"),
+	}
+	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), ask)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var installs []string
+	for _, l := range got.Lines {
+		if l.Kind == model.WiringInstall {
+			installs = append(installs, l.Text)
+		}
+	}
+	if want := []string{"line<npm install --legacy-peer-deps o@1.0.0>"}; !slices.Equal(installs, want) {
+		t.Errorf("tools %q: %q, want %q", ask.Tools, installs, want)
 	}
 }
