@@ -56,6 +56,7 @@ func shapeExceptions() map[string]map[string]string {
 		// old workflow did in steps: gate/ci-release.sh does it, run by the target alone, never by a member of a tier.
 		"ci-release-tests":   {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
 		"ci-release-gragas":  {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
+		"ci-release-root":    {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
 		"ci-release-heavy":   {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
 		"ci-release-checks":  {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
 		"ci-release-secrets": {"sh": "the night's row sets the runner up through gate/ci-release.sh, then runs the tier"},
