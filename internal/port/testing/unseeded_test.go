@@ -54,6 +54,7 @@ func unseededTable() []unseededCase {
 			return p.Writer.ReplaceFrom(root, "a", strings.NewReader(""))
 		}},
 		{method: "Writer.Remove", call: func(_ context.Context, p port.Ports) error { return p.Writer.Remove(root, "a") }},
+		{method: "Writer.LetGo", pure: true, call: func(_ context.Context, p port.Ports) error { return p.Writer.LetGo("/x/a") }},
 		{method: "Lock.Take", call: func(ctx context.Context, p port.Ports) error {
 			_, err := p.Lock.Take(ctx, root, model.RootLock)
 			return err
