@@ -86,7 +86,7 @@ func TestACheckWhoseBuildFailsDoesNotEndDone(t *testing.T) {
 			install := c.install
 			c.install = func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 				p := install(w, root)
-				readsTheProject(p, "package.json")
+				readsTheProject(p, "package.json", "standin.conf") // and the file the build writes
 				return p
 			}
 			got, _, err := c.check(t)
@@ -114,7 +114,7 @@ func TestAnOwnFileCheckCannotCompareDoesNotEndDone(t *testing.T) {
 	install := built.install
 	built.install = func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 		p := install(w, root)
-		readsTheProject(p, "package.json")
+		readsTheProject(p, "package.json", "standin.conf") // and the file the build writes
 		p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
 			return plugin.CompareResponse{}, errors.New("the module trapped")
 		}

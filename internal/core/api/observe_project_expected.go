@@ -22,8 +22,13 @@ func (r toolReader) presetNames() (names []string, as string) {
 		names = []string{n}
 	} else if len(r.manifest.Place) == 1 {
 		names = r.manifest.Place
-	} else if b := r.manifest.Build; len(r.manifest.Place) == 0 && b != nil {
-		names = b.Names
+	} else if b := r.manifest.Build; len(r.manifest.Place) == 0 && b != nil && r.manifest.Config != nil {
+		// a build writes other files too, which the tool is not configured by
+		for _, n := range b.Names {
+			if slices.Contains(r.manifest.Config.Files, n) {
+				names = append(names, n)
+			}
+		}
 	}
 	return names, as
 }
