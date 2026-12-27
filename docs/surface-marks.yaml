@@ -1026,3 +1026,5 @@ changes:
     reason: "model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal."
   - step: "db81fa011488eb50e6ba447d5f3d6cfa32b43c7d865c96c616f7e71f26db42bb"
     reason: "model.PresetEntry gains Trial (json trial, omitempty), set where every rule that holds the entry is on trial, so the entry is held to the severity it is built at. Internal."
+  - step: "1a3dac827d64ad47b6b62ad020cba2e2f1ecdfda1d1a8ea7f69d2aba31ae809b"
+    reason: "model gains GateReleaseNotHeld, a tool whose CI line runs a file of the installed release where check could not hold that copy to the lock. Internal."

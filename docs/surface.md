@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:490504af04f183748b322c4996565a311c537b2331fdc9259cc8dcef8b042d44`
+Listing digest: `sha256:430975ae2cbbfa204bc0656a3b4259506476d0c9e9be7c2f6d59a12835b10bff`
 
-Listing sum: `1f94a86987df7e1f0836a2dac3cd80675e9b3aebaa709e0f4ff92c6afe67a761`
+Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 
 ## internal/port
 
@@ -218,7 +218,7 @@ Listing sum: `1f94a86987df7e1f0836a2dac3cd80675e9b3aebaa709e0f4ff92c6afe67a761`
 
 ## internal/model
 
-1024 exported names.
+1025 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -580,6 +580,7 @@ Listing sum: `1f94a86987df7e1f0836a2dac3cd80675e9b3aebaa709e0f4ff92c6afe67a761`
 - `GateRecordedRunMissing` (const) **internal**: `GateKind = "recorded-run-missing"` - GateRecordedRunMissing is a must rule the project asks a recorded run for and no run shows, from the run point the rule is held from.
 - `GateRecordedRunRefused` (const) **internal**: `GateKind = "recorded-run-refused"` - GateRecordedRunRefused is a recorded run that does not show its command ran on HEAD's tree and passed, or a row of the checks file that asks for what no run can be held to.
 - `GateRefused` (const) **internal**: `GateKind = "plugin refused an entry"` - GateRefused is an entry the plugin of its tool refused to write into a preset: the plugin's first refusal of the run.
+- `GateReleaseNotHeld` (const) **internal**: `GateKind = "release-not-held"` - GateReleaseNotHeld is a tool whose CI line runs a file of the installed release, and a check that could not hold that copy to the lock.
 - `GateRenderingEdited` (const) **internal**: `GateKind = "rendering-edited"` - GateRenderingEdited is an exported file that is not what was written, or a manifest that lists what no export writes.
 - `GateRenderingMissing` (const) **internal**: `GateKind = "rendering-missing"` - GateRenderingMissing is a file a manifest lists that is gone.
 - `GateRenderingStale` (const) **internal**: `GateKind = "rendering-stale"` - GateRenderingStale is an exported file whose source has moved since it was written.
@@ -2486,3 +2487,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c4ca8b5ff933acd0a9b62d06d99a755bc11d588ea8d96df955f268a8f4a1f284` model.GateNoBuildInstalled is said for the tools that read a release from an installed build alone, those whose plugin names where one lies and builds nothing. Internal.
 - step `ef208f6ac72d871315f379a148c22a2c2aa1d12af30c6553e8d9c1c45b4eeb83` model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal.
 - step `db81fa011488eb50e6ba447d5f3d6cfa32b43c7d865c96c616f7e71f26db42bb` model.PresetEntry gains Trial (json trial, omitempty), set where every rule that holds the entry is on trial, so the entry is held to the severity it is built at. Internal.
+- step `1a3dac827d64ad47b6b62ad020cba2e2f1ecdfda1d1a8ea7f69d2aba31ae809b` model gains GateReleaseNotHeld, a tool whose CI line runs a file of the installed release where check could not hold that copy to the lock. Internal.
