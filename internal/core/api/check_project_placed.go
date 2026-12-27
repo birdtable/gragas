@@ -49,15 +49,22 @@ type placedCheck struct {
 	units []unit
 	// in is what the placed files are built from.
 	in projectBooked
+	// built is, by tool, the files its plugin's build answered: no entry
+	// where the run had no answer of it.
+	built map[string][]project.PlaceFile
 	// hooks takes the hook line of each placed tool whose plugin gives a command of the tool's own
 	hooks *[]model.WiringLine
+	// rulesOf is how many bindings in play tool has, and the must rules they hold
+	rulesOf func(tool string) (int, []model.RuleID)
 }
 
 // placedChecks adds to out what is wrong with the files the lock's release
 // places in the project, what the project's own settings add to them, and each
 // file kept beside them that nothing reads. A project that keeps no presets
-// folder and whose lock holds no placed file is not read further, so no
-// release is opened for it. What could not be read is a row that names no tool:
+// folder, whose lock holds no placed file and whose release has no tool that
+// builds for its parts is not read further, and no release is opened for one
+// that has no lock. What could not be read is a row that names no tool, and a
+// tool whose build failed is a row that names it (failed):
 // the lock's digests are held in any case (installedChecks). The error is a
 // plugin's run this machine could not hold, which halts the check as elsewhere.
 func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) (model.ProjectCheck, error) {
@@ -69,8 +76,9 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	}
 	rec := l.Records.Lock
 	held := rec.ReleaseVersion() != "" && slices.ContainsFunc(rec.Tools, func(f model.LockFile) bool { return project.Placed(f.Path) })
+	nothing := len(kept) == 0 && !held
 	switch {
-	case len(kept) == 0 && !held:
+	case nothing && (l.Pin.Version == "" || rec.ReleaseVersion() == ""):
 		return c.out, nil
 	case l.Pin.Version == "":
 		c.unread(kept, func(string) string {
@@ -95,7 +103,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	c.read = read
 	if err == nil {
 		c.book = read.book.Identity
-		c.from, err = placesOf(p.Tree, *read, l.Pin.Parts(), placedProject{root: l.Root, folder: l.Folder, byLock: true, lock: rec.Tools})
+		c.from, err = placesOf(p.Tree, *read, l.Pin.Parts(), placedProject{root: l.Root, folder: l.Folder})
 	}
 	if err == nil {
 		pinned := l.Pin.Places
@@ -108,12 +116,13 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		c.unchecked("the placed files were not held to release " + l.Pin.Version + ": " + err.Error())
 		return c.out, nil
 	}
-	for _, why := range c.from.absent {
-		c.unchecked(why)
+	if nothing && len(c.from.builds) == 0 {
+		return c.out, nil
 	}
+	c.built = map[string][]project.PlaceFile{}
 	c.hookLines(repo, hookTiers(read.book, packageScopes(ctx, p, l, ask, read.book)))
 	var halt error
-	for _, tool := range c.tools() {
+	for _, tool := range c.from.tools() {
 		if c.unheld[tool] {
 			c.unchecked("the files placed for " + tool + " were not held: the release refuses the pin's places, and rules of " + tool + " fill from places")
 		} else {
@@ -129,7 +138,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 
 // hookLines takes the hook line init prints for each placed tool.
 func (c *placedCheck) hookLines(repo fs.FS, tiers map[string]string) {
-	for _, tool := range c.tools() {
+	for _, tool := range c.from.tools() {
 		if line, why := hookLine(tool, c.from.runs[tool], tiers[tool], wired{repo: repo}); why == "" {
 			*c.hooks = append(*c.hooks, line)
 		}
@@ -139,6 +148,19 @@ func (c *placedCheck) hookLines(repo fs.FS, tiers map[string]string) {
 // unchecked adds a row that names no tool, so it ends no run.
 func (c *placedCheck) unchecked(msg string) {
 	c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Msg: msg})
+}
+
+// failed adds the row of a tool whose build failed. Nothing of the project's
+// own was compared, so the row names the tool: with a rule that applies here
+// check ends not ready, and each must rule of it counts as not judged.
+func (c *placedCheck) failed(tool, msg string) {
+	bindings, must := c.rulesOf(tool)
+	c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Tool: tool, Bindings: bindings, Msg: msg})
+	for _, id := range must {
+		if !slices.Contains(c.out.Unread, id) {
+			c.out.Unread = append(c.out.Unread, id)
+		}
+	}
 }
 
 // differs adds the finding of a placed file, or of the settings that are merged
@@ -167,28 +189,23 @@ func (c *placedCheck) holds(at string) bool {
 	return slices.ContainsFunc(c.l.Records.Lock.Tools, func(h model.LockFile) bool { return h.Path == at })
 }
 
-// tools are the tools the release places a file for, in its order.
-func (c *placedCheck) tools() []string {
-	var out []string
-	for _, f := range c.from.files {
-		if !slices.Contains(out, f.Tool) {
-			out = append(out, f.Tool)
-		}
-	}
-	return out
-}
-
 // tool holds the files placed for tool to what the release and the project's
 // own settings make of them now. Each tool is built alone, so what one tool's
 // plugin refuses hides nothing of another's.
 func (c *placedCheck) tool(ctx context.Context, tool string) error {
 	one := toPlace{tested: c.from.tested}
+	if slices.Contains(c.from.builds, tool) {
+		one.builds = []string{tool}
+	}
 	for _, f := range c.from.files {
 		if f.Tool == tool {
 			one.files = append(one.files, f)
 		}
 	}
-	built, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say}).built(ctx, one, c.in)
+	own := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say})
+	// a link where a line's file would be must not cost the comparison
+	own.noLines = true
+	built, err := own.built(ctx, one, c.in)
 	if r, ok := errors.AsType[*apply.RefusedError](err); ok {
 		c.differs(path.Join(c.l.Folder, ".gragas", presetsDir, tool, c.from.owns[tool]), r.Reason, r.Hint)
 		return nil
@@ -206,22 +223,23 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 		if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
 			why = withLine(r.Reason, r.Hint, c.say)
 		}
-		c.unchecked("the files placed for " + tool + " were not held to the project's own settings: " + why)
+		c.failed(tool, "the files placed for "+tool+" were not held to the project's own settings: "+why)
 		return notHeld(err)
 	}
+	c.built[tool] = built.files
 	for _, line := range built.lacking {
 		c.unchecked(line)
 	}
-	// own is whether the project keeps a file of its own for the tool: then
+	// keeps is whether the project keeps a file of its own for the tool: then
 	// compare is asked, equal bytes or not, since a line may be in no placed
 	// file, or one the plugin could not read.
 	linters := c.linterFiles(tool, built.files)
-	own := len(linters) > 0
+	keeps := len(linters) > 0
 	for _, f := range built.files {
 		c.bytes(f)
-		own = own || f.Own != ""
+		keeps = keeps || f.Own != ""
 	}
-	if !own {
+	if !keeps {
 		return nil
 	}
 	return c.compare(ctx, tool, built.files, linters)

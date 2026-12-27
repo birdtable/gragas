@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:a4bef93b2b8aa18a98ed9d0f997a3dbc890c5a1e5e6a086495a4b165c421d37e`
+Listing digest: `sha256:4f3d8f6b5f805d31065cec6ab21bb90e2d80a130ebc32b90639fb09ac6c3d2f7`
 
-Listing sum: `9027939db2f55eea61d2b7b5423373e54027d4b4882e33fbfa351ade879b869f`
+Listing sum: `4412ae68735692ce217c5e5d6490136d2be6fe6e241407493901454bd78c64a6`
 
 ## internal/port
 
-190 exported names.
+191 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -211,13 +211,14 @@ Listing sum: `9027939db2f55eea61d2b7b5423373e54027d4b4882e33fbfa351ade879b869f`
 - `Trust.Prior` (method) **internal**: `func(ctx context.Context, name string) (model.Approval, error)` - Prior answers the newest approval, by the time recorded, whose reference names the plugin name (the text of Ref before its "@", or all of it), with the grants it was shown with by id, sorted (model.Approval.Held, nil for one recorded before they were kept).
 - `Trust.Revoke` (method) **internal**: `func(ctx context.Context, d model.Digest) error` - Revoke removes the approval of the bundle whose digest is d, in the digest's text form Approved takes, waiting and replacing as Approve does.
 - `Writer` (type) **internal**: `interface{}` - Writer replaces files inside a root, and removes one, where no run of the file journal is wanted: a cache, a release folder, a contract's files.
+- `Writer.LetGo` (method) **internal**: `func(dir string) error` - LetGo lets go of the folder at dir and of every folder below it that is held open as a root, for whoever wrote there and is about to remove dir: none of those roots is usable after it.
 - `Writer.Remove` (method) **internal**: `func(root model.Root, path string) error` - Remove takes away the one regular file at path, slash-separated and relative to root.
 - `Writer.Replace` (method) **internal**: `func(root model.Root, path string, data []byte) error` - Replace makes the file at path, slash-separated and relative to root, hold data, making its folder when it is missing.
 - `Writer.ReplaceFrom` (method) **internal**: `func(root model.Root, path string, src io.Reader) error` - ReplaceFrom is Replace with the file's bytes read from src until io.EOF, so a file of any size is put in place without being held in memory whole.
 
 ## internal/model
 
-1023 exported names.
+1024 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -373,6 +374,7 @@ Listing sum: `9027939db2f55eea61d2b7b5423373e54027d4b4882e33fbfa351ade879b869f`
 - `ContributionOpen` (const) **internal**: `Contribution = "open"` - The three contribution modes of a governance.
 - `ContributionProposals` (const) **internal**: `Contribution = "proposals"` - The three contribution modes of a governance.
 - `Contributions` (func) **internal**: `func() []Contribution` - Contributions is the closed set.
+- `Copied` (type) **internal**: `struct{Lines []string}` - Copied is lines a person copies, such as the ones to add to a file.
 - `CorrectCite` (const) **internal**: `Correction = "cite"` - CorrectCite cites a source the book holds (rule edit --cite).
 - `CorrectConfirm` (const) **internal**: `Correction = "confirm"` - CorrectConfirm moves an overdue review-by on (rule confirm).
 - `CorrectOwner` (const) **internal**: `Correction = "owner"` - CorrectOwner names the rule's owner (rule edit --rule-owner).
@@ -558,7 +560,7 @@ Listing sum: `9027939db2f55eea61d2b7b5423373e54027d4b4882e33fbfa351ade879b869f`
 - `GateLockChanged` (const) **internal**: `GateKind = "lock-changed"` - GateLockChanged is a lock whose fingerprint is not the merge base's, its release and version the same: one release has one fingerprint.
 - `GateNames` (const) **internal**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
 - `GateNoAdapter` (const) **internal**: `GateKind = "binding with no adapter"` - GateNoAdapter is a binding to a tool no installed plugin serves, which the identity does not list as hand-written.
-- `GateNoBuildInstalled` (const) **internal**: `GateKind = "no-build-installed"` - GateNoBuildInstalled is a project with a lock and no installed build of the release where its tools' plugins say one lies: a project no package manager installs one in, or one not installed yet.
+- `GateNoBuildInstalled` (const) **internal**: `GateKind = "no-build-installed"` - GateNoBuildInstalled is a project with a lock and no installed build of the release, where a tool reads its release from one: its plugin says where a build lies and builds nothing.
 - `GateNotJudged` (const) **internal**: `GateKind = "not-judged"` - GateNotJudged is a setting of a tool's config that differs from the rulebook's where no direction is known, or that was not read whole.
 - `GateOldList` (const) **internal**: `GateKind = "upstream list older than the tested version"` - GateOldList is a tool's upstream list read from a version older than the newest the tested set names.
 - `GateOrphanedWaiver` (const) **internal**: `GateKind = "orphaned-waiver"` - GateOrphanedWaiver is a waiver a switch could not re-key to a rule, until a person closes it or re-keys it (S71).
@@ -2481,3 +2483,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `444bac26d45b47dad024a2862e170dc07132fc2e541291bdc803aecd6fac8938` model.Pin loses ContentHash and KeyFingerprint: the lock is the only record of a release's fingerprint, and a key was never checked. Fetch gains the release a bumped pin names (FetchPinned), NamedRelease names one without a pin, and GateLockChanged is a lock whose fingerprint changed at its own version. Experimental.
 - step `03dc64b87fb2eaa15b5b1f4c17427fa44b46011e62e03a3bdeb51bb55acedc5b` model.LockRecord gains ReleaseFingerprint, the fingerprint a lock holds and "" where there is none, so a reader needs no nil test. Internal.
 - step `79ce5f72c6a5e61ad98a4409eca82cb92f8875ec684c6089adcca1ad12094107` Medium gains Tag: what a source's tag says of a release, its commit and its message, asked of the source with nothing fetched into the releases cache, for a release whose files came from an installed package. Internal.
+- step `c4ca8b5ff933acd0a9b62d06d99a755bc11d588ea8d96df955f268a8f4a1f284` model.GateNoBuildInstalled is said for the tools that read a release from an installed build alone, those whose plugin names where one lies and builds nothing. Internal.
+- step `ef208f6ac72d871315f379a148c22a2c2aa1d12af30c6553e8d9c1c45b4eeb83` model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal.

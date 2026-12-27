@@ -183,7 +183,7 @@ func (r *reach) document(p string) *ordered.Map {
 		r.cannot(p + " could not be read")
 		return nil
 	}
-	v, err := ordered.ParseAliased([]byte(text))
+	v, err := ordered.ParseAliasedTextKeys([]byte(text))
 	doc, ok := v.(*ordered.Map)
 	if err != nil || !ok {
 		r.cannot(p + " cannot be read as a mapping")

@@ -1043,3 +1043,39 @@ func TestASpaceOtherThanU0020NeitherSplitsNorJoinsAWrappedWord(t *testing.T) {
 		})
 	}
 }
+
+// Copied lines are a person's to copy: off a terminal none is broken, whatever
+// COLUMNS says, and on one they are what Say writes. Planted failure: a line
+// set in, or broken at 96 columns in a pipe.
+func TestCopiedLinesAreBrokenOnlyByATerminal(t *testing.T) {
+	t.Parallel()
+	long := "  run  " + strings.Repeat("git diff --cached ", 8)
+	tail, err := model.NewClosing(model.Done, "the end", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen, err := model.NewScreen(model.Copied{Lines: []string{"Add these:", long}}, tail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range []term.Options{{}, {PipeColumns: 80}, {Accessible: true, PipeColumns: 40}, {Columns: 80}} {
+		var out, said bytes.Buffer
+		o.Out = &out
+		if err := term.New(o).Show(screen); err != nil {
+			t.Fatal(err)
+		}
+		o.Out = &said
+		by := term.New(o)
+		for _, line := range []string{"Add these:", long} {
+			if err := by.Say(line); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if !strings.HasPrefix(out.String(), said.String()) {
+			t.Errorf("columns %d, pipe %d: drawn as\n%q\nand said as\n%q", o.Columns, o.PipeColumns, out.String(), said.String())
+		}
+		if whole := strings.Contains(out.String(), long+"\n"); whole != (o.Columns == 0) {
+			t.Errorf("columns %d, pipe %d: the long line whole is %v:\n%q", o.Columns, o.PipeColumns, whole, out.String())
+		}
+	}
+}

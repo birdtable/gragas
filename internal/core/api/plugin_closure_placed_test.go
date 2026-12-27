@@ -52,7 +52,8 @@ func TestAPlacedConfigsReadIsGivenTheProjectsFileItNames(t *testing.T) {
 			files: map[string]string{"c.json": "root"}, untracked: []string{placedIn + "c.json"}},
 		{name: "an untracked file", glob: "package.json", at: "package.json",
 			files: map[string]string{"package.json": "root"}, untracked: []string{"package.json"}},
-		{name: "no placed config", config: "pkg/c.json", glob: "package.json", at: "package.json",
+		// a package's config is given a file above its folder that it names
+		{name: "no placed config, a file above the package", config: "pkg/c.json", glob: "package.json", at: "package.json", want: "root",
 			files: map[string]string{"package.json": "root"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

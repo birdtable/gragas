@@ -80,7 +80,7 @@ func hookCommand(tool string, m modelplugin.Tool) (command, why string, err erro
 	if command, err = runLine(tool, m.Wiring); err != nil || command == "" {
 		return "", noCommand, err
 	}
-	if strings.Contains(command, presetsAt) && m.Delivery != modelplugin.DeliveryPlace {
+	if strings.Contains(command, presetsAt) && m.Delivery != modelplugin.DeliveryPlace && m.Build == nil {
 		return "", noPreset, nil
 	}
 	return command, "", nil

@@ -84,7 +84,7 @@ func TestReadsBehindTheBlockGoApart(t *testing.T) {
 			var wg sync.WaitGroup
 			for _, project := range []bool{c.first, c.second} {
 				wg.Go(func() {
-					r := pluginRead{sandbox: f, steps: unbound{}, project: project, reads: reads}
+					r := pluginRead{sandbox: f, steps: unbound{}, writer: porttest.NewWorld(t).Ports().Writer, project: project, reads: reads}
 					if _, err := r.entries(t.Context(), loadsNothing{}, "lint-a", plugin.TargetSource, "", nil); err == nil {
 						t.Error("the read ended well with no program")
 					}

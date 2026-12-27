@@ -160,7 +160,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, unfollowedParts(l, p.Dependencies, rep.Book.Signs, tracked(), show)...)
 		showFiles(&tool, show)
 		read = slices.Concat(configs, said)
-		rows = append(rows, unjudgedTools(bs, read, "no reader is held for this tool, so its rules were not checked")...)
+		rows = append(rows, unjudgedTools(notByContract(bs), read, "no reader is held for this tool, so its rules were not checked")...)
 		out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, rows)...)
 	}
 	out.NotChecked = append(out.NotChecked, toolRuleRows(rep.Book, units, bs, l.Pin.Parts())...)
@@ -179,42 +179,10 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 
 	words := ask.Readers.Words.read
 	out.NotChecked = append(out.NotChecked, wordsRows(words)...)
-	tiers := audit.Result{}
-	var race audit.RaceRead
-	tasksRead := false
-	switch {
-	case ask.Tiers.Refused != "":
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the tier contract was not checked: " + ask.Tiers.Refused})
-	case words.Missing() != "":
-	case ask.Tiers.Count() == 0:
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the tier contract was not checked: no tier table is held"})
-	default:
-		in := audit.TierInput{
-			Repo: repo, Sources: sources, Tiers: ask.Tiers.table, SystemsFile: SystemsFile,
-			Systems: declaredSystems(repo), Exempt: liveRows(repo, date), CI: ciRuns(words, repo, rep.names), PushHook: pushHook(repo, rep.names), Say: sayBy(rep.names),
-		}
-		tiers = audit.CheckTiers(in)
-		race, tasksRead = audit.ReadRace(in), true
-		halt = errors.Join(halt, tiers.Halt)
-	}
-	for _, f := range tiers.Findings {
-		cf := ConfigFinding(f)
-		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateTierContract, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, "mend what this names, or write an exception for the rule with its end day in "+project.ExemptionsFile)))
-	}
-	for _, e := range tiers.Exempt {
-		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
-	}
-	for _, n := range tiers.NotChecked {
-		// a tool left unjudged ends the run not ready; a row that says one part of a
-		// tool judged otherwise was not read (Partial) names no tool, since the rest
-		// of it was, and a tier row of no tool at all is held by its message
-		row := model.NotChecked{Msg: ConfigNotChecked(n).String()}
-		if !n.Partial {
-			row.Tool, row.Bindings, row.Contract = n.Tool, countOf(bs, n.Tool), true
-		}
-		out.NotChecked = append(out.NotChecked, row)
-	}
-
+	judged := tierInput{repo: repo, ask: ask, words: words, sources: sources, date: date, names: rep.names}.judge()
+	out.NotChecked = append(out.NotChecked, judged.rows...)
+	halt = errors.Join(halt, judged.result.Halt)
+	out, holds := judged.addTo(out, repo, ask, bs)
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date, memberSay(rep.names))...)
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
 	out = baselineChecks(ctx, p, l, date, ask, out)
@@ -231,7 +199,10 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	}
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, rows...)
 	var hooks []model.WiringLine
-	out, unheld := placedChecks(ctx, p, repo, placedCheck{l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks})
+	rulesOf := func(tool string) (int, []model.RuleID) {
+		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, liveRows(repo, date))
+	}
+	out, unheld := placedChecks(ctx, p, repo, placedCheck{l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf})
 	halt = errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile, unheld))
 	out = agentChecks(ctx, p, l, ask, rep.names, out)
 	ruleByDigest(out.Findings[byDigest:], repoRules(rep.Book, l.Pin.Parts()))
@@ -243,7 +214,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if ignoring.judges() {
 		ignored = &ignoreLines{clears: ignoring.clears, binds: ignoring.binds}
 	}
-	repoFound := repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, tasksRead, race, nested.Projects, ignored})
+	repoFound := repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, judged.tasksRead, judged.race, nested.Projects, ignored})
 	out = repoFound.AddTo(out)
 	out = suppressionChecks(ignoring, ignored, out)
 	if err := errors.Join(addRenderings(ctx, p, l, ask, rep.names, &out), addCitations(ctx, p, l, ask, rep, &out)); err != nil {
@@ -263,7 +234,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
-	out.Holds = holdsRecord(l, holdsFrom{book: rep.Book, units: units, judged: tool.Judged, unread: out.Unread, refused: ask.Readers.Refused, unopened: unopened, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others})
+	out.Holds = holdsRecord(l, holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, refused: ask.Readers.Refused, unopened: unopened, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others})
 	mustOnly(rep.Book, out.Findings)
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names

@@ -277,7 +277,7 @@ func completedPreset(ctx context.Context, tree port.Tree, held release.Fetched, 
 	if err != nil {
 		return nil, fmt.Errorf("the build failed: %w", err)
 	}
-	if err := judgeBuild(m, got); err != nil {
+	if err := judgeBuild(m, req.Packages, got); err != nil {
 		return nil, err
 	}
 	out := map[string][]byte{}

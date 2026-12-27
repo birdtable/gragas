@@ -84,6 +84,7 @@ func boundStandin(t *testing.T) func(string) string {
 func readsProjectFile(glob, refused string, tracked map[string]string) func(*porttest.World, model.Root) *porttest.StandinPlugin {
 	return func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 		p := readsPlaced(w, root)
+		readsTheProject(p)
 		w.Seed("/cache/scratch/run-1", nil) // scriptedSandbox's folder
 		w.SeedRepo(root, porttest.Repo{Index: tracked})
 		at := time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC)

@@ -17,7 +17,7 @@ func TestTheLinesABuildAnswersAreSaidAtTheirPlaces(t *testing.T) {
 	listed := plugin.AddLine{File: "a.yml", At: "/extends", Form: plugin.LineFormList, Target: "gragas-listed.yml"}
 	answered := []plugin.AddLine{
 		listed, listed,
-		{Folder: "web", File: "b.yml", At: "/include", Form: plugin.LineFormString, Target: "{build}/base.yml"},
+		{Folder: "web", File: "web/b.yml", At: "/include", Form: plugin.LineFormString, Target: "{build}/base.yml"},
 		{File: "c.config.mjs", Form: plugin.LineFormModule, Target: "{build}/index.mjs"},
 	}
 	lines, err := builtLines(plugin.Tool{Tool: "lint"}, answered, "made-up", wired{repo: fstest.MapFS{}})
@@ -46,14 +46,19 @@ func TestTheLinesABuildAnswersAreSaidAtTheirPlaces(t *testing.T) {
 // line is guessed, and none is left out in silence.
 func TestWithNoBuildOneLineSaysTheLinesComeLater(t *testing.T) {
 	t.Parallel()
-	o := ownSettings{release: &pluginsYes{open: []model.PluginRef{{}}}, say: asIs}
+	o := ownSettings{release: &pluginsYes{open: []model.PluginRef{{}}}, again: "gragas init", say: asIs, ways: &lineWays{}}
 	files := []project.PlaceFile{{Tool: "lint", Name: "a"}, {Tool: "lint", Name: "b"}}
 	out, err := o.built(t.Context(), toPlace{files: files}, projectBooked{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "the lines for lint's own config come with its first build, after the approval"
+	want := "the lines for lint's own config come with its first build, after the approval: then `gragas init` shows them"
 	if len(out.notes) != 1 || out.notes[0] != want {
 		t.Errorf("said %q, want %q alone", out.notes, want)
+	}
+	// its setting's line waits too, so a person is not told one place now and
+	// another after the approval
+	if !(*o.ways)["lint"] {
+		t.Error("the setting's line of a tool whose build waits is still said")
 	}
 }

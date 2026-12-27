@@ -40,7 +40,7 @@ func BindEntries(p port.Ports, ask ProjectAsk, root model.Root) EntriesOfBinding
 			return nil, nil, fmt.Errorf("the plugin of %s built no file: %w", b.Tool, err)
 		}
 		answer := asked.answers[0]
-		if err := judgeReleaseBuild(pl.Manifest(), answer); err != nil {
+		if err := judgeReleaseBuild(pl.Manifest(), asked.packages[0], answer); err != nil {
 			return nil, nil, fmt.Errorf("%s answered a build that is refused: %w", b.Tool, maskedFrom(pl, err))
 		}
 		for _, f := range presetFilesOf(b.Tool, pl.Manifest(), answer) {

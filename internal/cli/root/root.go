@@ -150,6 +150,9 @@ type session struct {
 	// proposed say the parts init proposed where nobody could be asked, each
 	// with what it was seen by, names hidden.
 	proposed []string
+	// below is what is said below the plan and above the closing word, nil when
+	// nothing waits.
+	below *belowPlan
 	// printed is whether a command wrote a document of its own.
 	printed bool
 	// unsaid is the word a run whose answer could not be given ends on at

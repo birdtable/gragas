@@ -68,18 +68,63 @@ func blockLine(behind []string, file string) string {
 		"The setting is your own, and holds for every project where you run it."
 }
 
-// sayProjectWiring holds w as the run's document and says its lines, in the
-// order of the value. A line the names mask would change is not given. The list
-// is read once for both; where it cannot be read no line is said (sayThrough), and w
-// is held as it is: nothing of such a run is given.
-func (s *session) sayProjectWiring(w model.ProjectWiring) {
+// belowPlan is what waits to be said below the plan: the wiring, and the one
+// read of the names list it is said through.
+type belowPlan struct {
+	wiring func() model.ProjectWiring
+	mask   func(string) string
+	unread error
+}
+
+// holdBelow keeps wiring to be said below the plan. The names list is read
+// here, before the plan, so a run that cannot read it writes nothing.
+func (s *session) holdBelow(wiring func() model.ProjectWiring) {
 	mask, unread := coreapi.MaskWords(s.p.World.Owned, s.p.Config.NamesFile)
+	if unread != nil && !s.json && s.cutBy == nil {
+		s.cutBy = unread
+	}
+	s.below = &belowPlan{wiring: wiring, mask: mask, unread: unread}
+}
+
+// takeBelow holds the waiting wiring as the run's document, the listed names
+// hidden, and is it, with nothing left waiting.
+func (s *session) takeBelow() (belowPlan, model.ProjectWiring) {
+	b := *s.below
+	s.below = nil
+	w := b.wiring()
 	w.Proposed = s.proposed
-	if unread == nil {
-		w = coreapi.SaidWiring(mask, w)
+	if b.unread == nil {
+		w = coreapi.SaidWiring(b.mask, w)
 	}
 	s.data = w
-	s.sayThrough(mask, unread, wiringBlock(w))
+	return b, w
+}
+
+// belowLines is the waiting lines for a block of the run's ending, masked, and
+// none where sayThrough would say none.
+func (s *session) belowLines() []string {
+	if s.below == nil {
+		return nil
+	}
+	b, w := s.takeBelow()
+	if s.json || s.cutBy != nil || b.unread != nil {
+		return nil
+	}
+	lines := wiringBlock(w)
+	for i := range lines {
+		lines[i] = b.mask(lines[i])
+	}
+	return lines
+}
+
+// sayBelow says what waits to be said below the plan, for a run that ends
+// without drawing one.
+func (s *session) sayBelow() {
+	if s.below == nil {
+		return
+	}
+	b, w := s.takeBelow()
+	s.sayThrough(b.mask, b.unread, wiringBlock(w))
 }
 
 // wiringBlock is the lines said for w: a head, then per wiring line its

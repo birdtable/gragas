@@ -61,7 +61,7 @@ func TestWorldsHostHoldsACallToTheProductsTimeLimit(t *testing.T) {
 // standinManifest is a manifest of standin 1.0.0 for module that the engine's
 // judgement passes.
 func standinManifest(module []byte) []byte {
-	return []byte(`{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["plan", "entries"], "delivery": "none", "extends": false, "warning": false,
+	return []byte(`{"contract": 4, "needs": ["off-entries"], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["plan", "entries"], "delivery": "none", "extends": false, "warning": false,
 "programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}],
 "wasm": "` + porttest.Wasm(module) + `"}` + "\n")
 }

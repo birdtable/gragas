@@ -16,7 +16,7 @@ import (
 // ParseYAML expands an alias where it stands, so a short document of aliases
 // of aliases grows by a factor at every level; here none is ever followed.
 func ParseStrict(data []byte) (any, error) {
-	return parseChecked(data, false)
+	return parseChecked(data, false, false)
 }
 
 // ParseAliased reads one YAML document a project owns and a tool of its own
@@ -29,10 +29,16 @@ func ParseStrict(data []byte) (any, error) {
 // SyntaxError that names the line of the alias, never in a long parse or a
 // large allocation. An empty document is nil.
 func ParseAliased(data []byte) (any, error) {
-	return parseChecked(data, true)
+	return parseChecked(data, true, false)
 }
 
-func parseChecked(data []byte, aliases bool) (any, error) {
+// ParseAliasedTextKeys is ParseAliased with the keys read as ParseTextKeys
+// reads them, for a reader that may be given a workflow.
+func ParseAliasedTextKeys(data []byte) (any, error) {
+	return parseChecked(data, true, true)
+}
+
+func parseChecked(data []byte, aliases, textKeys bool) (any, error) {
 	n, err := decodeOne(data)
 	if n == nil || err != nil {
 		return nil, err
@@ -40,7 +46,7 @@ func parseChecked(data []byte, aliases bool) (any, error) {
 	if err := plain(n, 0, aliases); err != nil {
 		return nil, err
 	}
-	c := &converter{}
+	c := &converter{textKeys: textKeys}
 	if aliases {
 		c.budget = max(aliasFloor, aliasBudget*len(data))
 		c.left = c.budget

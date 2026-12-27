@@ -22,7 +22,7 @@ func presetUnder(have string) func(t *testing.T, list string) *coreapi.Change {
 		write := p.OnBuild
 		p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 			out, err := write(in)
-			out.NotDone = append(out.NotDone, plugin.NotDone{Rule: "go.errors.1", What: "turn-on", Why: "left out\u202e" + madeUpName})
+			out.NotDone = []plugin.NotDone{{Rule: "go.errors.1", What: "turn-on", Why: "left out\u202e" + madeUpName}}
 			return out, err
 		}
 		if have != "" {

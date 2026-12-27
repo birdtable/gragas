@@ -68,15 +68,29 @@ func (y *pluginsYes) ask(ctx context.Context, shipped []releasedPlugin, to harne
 }
 
 // leaveTool is from without every file of tool, whose plugin builds them, each
-// noted as one the plan could not show.
-func (y *pluginsYes) leaveTool(from toPlace, folder, tool string) toPlace {
+// noted as one the plan could not show, with each the lock held for it. A tool
+// that has neither is noted by its folder: its files are still to be built.
+func (y *pluginsYes) leaveTool(from toPlace, folder, tool string, held []model.LockFile) toPlace {
+	noted := len(y.unshown)
+	note := func(at string) {
+		y.unshown = append(y.unshown, unshownFile{tool: tool, at: at, shown: path.Join(folder, at)})
+	}
 	var left []project.PlaceFile
 	for _, f := range from.files {
 		if f.Tool != tool {
 			left = append(left, f)
 			continue
 		}
-		y.unshown = append(y.unshown, unshownFile{tool: tool, at: f.Path(), shown: path.Join(folder, f.Path())})
+		note(f.Path())
+	}
+	below := project.PlaceFile{Tool: tool}.Path() + "/"
+	for _, h := range held {
+		if strings.HasPrefix(h.Path, below) && !y.isUnshown(h.Path) {
+			note(h.Path)
+		}
+	}
+	if len(y.unshown) == noted {
+		note(project.PlaceFile{Tool: tool}.Path())
 	}
 	from.files = left
 	return from

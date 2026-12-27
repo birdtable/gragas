@@ -52,6 +52,7 @@ func TestAScriptNothingCallsIsFound(t *testing.T) {
 func TestAScriptReachedIsNotFound(t *testing.T) {
 	t.Parallel()
 	for name, tree := range map[string][]string{
+		"a plain on key":    {flow, "on: push\n" + runs("gate/a.sh")},
 		"a hook file":       {"lefthook.yml", "pre-push:\n  commands:\n    a:\n      run: sh gate/a.sh\n"},
 		"a husky hook":      {".husky/pre-commit", "./gate/a.sh\n"},
 		"a tier":            {"Taskfile.yml", "tasks:\n  full:\n    cmds: [bash gate/a.sh]\n"},

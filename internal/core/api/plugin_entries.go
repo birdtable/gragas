@@ -116,6 +116,17 @@ type pluginRead struct {
 	project bool
 }
 
+// release gives back a read's scratch folder. The mirror opened it through
+// the writer, and a folder held open is not removed; a read with no writer
+// mirrors nothing, so it holds nothing.
+func (r pluginRead) release(made model.Scratch) error {
+	var held error
+	if r.writer != nil {
+		held = r.writer.LetGo(made.Dir)
+	}
+	return errors.Join(held, r.sandbox.Release(made))
+}
+
 // entries is the entries call over the config named name, whose content is
 // data, with the floor configFloor gives the name. The scratch folder holds that
 // copy and nothing of the repository, and is released whatever happens; a
@@ -146,12 +157,12 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 		}
 	}
 	floor, level = r.atLeast(floor, level)
+	at, under, links, above := r.configIn(p.Manifest(), name, dir, links, level)
 	var files []model.File
 	cfg := []plugin.Config{}
 	if name != "" {
-		base := path.Base(name)
 		text := string(data)
-		files, cfg = []model.File{{Path: path.Join(links.under, base), Data: data}}, []plugin.Config{{Path: base, Data: &plugin.Bytes{Text: &text}}}
+		files, cfg = []model.File{{Path: path.Join(under, at), Data: data}}, []plugin.Config{{Path: at, Data: &plugin.Bytes{Text: &text}}}
 	}
 	// given back after the folder's release, whose defer is below
 	defer r.reads.apart(level)()
@@ -162,7 +173,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	reached = sc.Level
 	made := sc
 	defer func() {
-		if rerr := r.sandbox.Release(made); rerr != nil && err == nil {
+		if rerr := r.release(made); rerr != nil && err == nil {
 			out, err = plugin.EntriesResponse{}, fmt.Errorf("the scratch folder for %s could not be released: %w", tool, rerr)
 		}
 	}()
@@ -178,7 +189,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	if r.found != nil {
 		r.found(steps.Tool())
 	}
-	got, err := plugins.Entries(ctx, p, r.mirrored(steps, name, dir, model.Root(sc.Dir)), plugin.PlanRequest{
+	got, err := plugins.Entries(ctx, p, r.mirrored(steps, p.Manifest(), name, dir, model.Root(sc.Dir), above), plugin.PlanRequest{
 		ToolVersion: steps.Tool().Version,
 		Scratch:     &sc.Dir,
 		Config:      cfg,
@@ -192,13 +203,21 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 
 // mirrored is steps with the files a read names copied into the scratch folder
 // first: a read of a config, or of the project's own files.
-func (r pluginRead) mirrored(steps port.StepRunner, name, dir string, scratch model.Root) plugins.Runner {
+func (r pluginRead) mirrored(steps port.StepRunner, m plugin.Tool, name, dir string, scratch model.Root, above *aboveConfig) plugins.Runner {
 	if name == "" && !r.project {
 		return steps
 	}
-	c := closing{StepRunner: steps, tree: r.tree, writer: r.writer, history: r.history, root: r.root, dir: dir, scratch: scratch, whole: r.project}
+	c := closing{StepRunner: steps, tree: r.tree, writer: r.writer, history: r.history, root: r.root, dir: dir, scratch: scratch, whole: r.project, above: above}
 	if folder, placed := project.PlacedIn(name); placed && !r.project {
 		c.beside = &besidePlaced{dir: folder, config: path.Base(name)}
+	}
+	if m.Config == nil || m.Config.Project == nil || !*m.Config.Project {
+		own := path.Base(name)
+		if above != nil {
+			own = path.Join(dir, own)
+		}
+		// no level: a built file is judged by the lock and not by its kind
+		c.own = &configOnly{tool: m.Tool, config: own, judge: aboveFor(r.tree, r.root, m, model.Sandboxed)}
 	}
 	return c
 }

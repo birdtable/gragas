@@ -69,6 +69,8 @@ func said(s model.Screen) string {
 			}
 		case model.List:
 			b.WriteString(strings.Join(x.Items, "\n") + "\n")
+		case model.Copied:
+			b.WriteString(strings.Join(x.Lines, "\n") + "\n")
 		case model.Note:
 			b.WriteString(x.Text + "\n")
 		case model.DryRunFooter:

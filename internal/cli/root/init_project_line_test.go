@@ -260,13 +260,17 @@ func TestInitReadsTheReleaseOfItsLinesByTheRunsOwnGit(t *testing.T) {
 	j, _ := releasedInit(t, shippedPlugins(t, []string{"standin@1.0.0"}, false),
 		"--rulebook", "demo", "--from", lineFrom, "--parts", "base", "--version", "1.0.0", "--tools", "standin")
 	j.p.World.Remote, j.p.World.Medium = NoRemote{}, NoMedium{}
-	// the release's line, then the line of the tool's own setting
-	want := []string{"from the manifests of demo 1.0.0; no plugin was run", "--config .gragas/presets/standin/standin.conf"}
+	// the release's lines; the line for the tool's own config waits for its
+	// build, so its setting's line, which may name another place, is not said
+	want := []string{"from the manifests of demo 1.0.0; no plugin was run", "the lines for standin's own config come with its first build, after the approval"}
 	code := j.run()
 	told := j.told()
 	for _, w := range want {
 		if code != exit.Declined || !strings.Contains(told, w) {
 			t.Errorf("exit %d, want the plan declined and %q:\n%s", code, w, told)
 		}
+	}
+	if strings.Contains(told, "--config .gragas/presets/standin") {
+		t.Errorf("the setting's line is said before the tool's build has run:\n%s", told)
 	}
 }

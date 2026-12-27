@@ -73,6 +73,15 @@ func (r RepoRules) Has(keys ...string) bool {
 // Program is what a finding of these checks names as its tool.
 const Program = "gragas"
 
+// KeyTiers is the gragas preset's key no config file holds and no check here
+// computes: the tier contract judges it (CheckTiers). It is not one of
+// ComputedKeys, whose every key is one rule's, and several rules bind this one.
+const KeyTiers = "tiers"
+
+// ByContract says whether b is judged by the tier contract, so that no reader
+// of a tool's config is asked for it.
+func ByContract(b Binding) bool { return b.Tool == Program && b.Key == KeyTiers }
+
 // found is one finding of a repository check.
 func found(rules RepoRules, key, file string, line int, missing string) Finding {
 	return Finding{Rule: rules[key], Tool: Program, Key: key, File: file, Line: line, Missing: missing}

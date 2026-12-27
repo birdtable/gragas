@@ -30,10 +30,7 @@ func (c closing) names(ctx context.Context, glob string, res plugin.Result) (plu
 	if err != nil {
 		return plugin.Result{}, err
 	}
-	if err := c.submodules(g, entries); err != nil {
-		return plugin.Result{}, err
-	}
-	found, err := c.there(g, entries)
+	found, err := c.named(ctx, glob, g, entries)
 	if err != nil {
 		return plugin.Result{}, err
 	}
@@ -52,6 +49,22 @@ func (c closing) names(ctx context.Context, glob string, res plugin.Result) (plu
 	return res, nil
 }
 
+// named is the paths a read of names answers for glob: the one file it names
+// outside the config's folder where that is given, else those of the folder.
+func (c closing) named(ctx context.Context, glob string, g pathglob.Glob, entries []model.Entry) ([]string, error) {
+	if p, ok := c.outside(glob); ok {
+		_, given, err := c.admit(ctx, p, entries)
+		if err != nil || !given {
+			return []string{}, err
+		}
+		return []string{p}, nil
+	}
+	if err := c.submodules(g, entries); err != nil {
+		return nil, err
+	}
+	return c.there(g, entries)
+}
+
 // there is the paths below the config's folder, in order, of the entries that g
 // matches and that are a plain file on disk.
 func (c closing) there(g pathglob.Glob, entries []model.Entry) ([]string, error) {
@@ -60,7 +73,7 @@ func (c closing) there(g pathglob.Glob, entries []model.Entry) ([]string, error)
 		if e.Dir || e.Link || e.Special || e.Submodule {
 			continue
 		}
-		rel, below := under(c.dir, e.Path)
+		rel, below := c.inMatch(e.Path)
 		if !below || !g.Match(rel) {
 			continue
 		}

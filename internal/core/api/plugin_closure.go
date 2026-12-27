@@ -45,9 +45,18 @@ type closing struct {
 	// beside is set for a placed config's read: the tool runs in the project
 	// and finds files of its own there.
 	beside *besidePlaced
+	// above is set where the scratch folder has the project's shape.
+	above *aboveConfig
+	// own is set where the manifest does not say config.project: the read is
+	// held to its own files.
+	own *configOnly
 }
 
 func (c closing) Run(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error) {
+	// before anything is read, listed or copied
+	if err := c.heldToOwn(s.Read); err != nil {
+		return plugin.Result{}, err
+	}
 	if s.Read != nil && c.tree != nil && c.writer != nil {
 		// The runner reads first: its read is refused when the folder is not
 		// the bound one.
@@ -77,6 +86,14 @@ func (c closing) mirror(ctx context.Context, glob string) error {
 	if err != nil {
 		return err
 	}
+	if named, ok := c.outside(glob); ok {
+		return c.copyAbove(ctx, named, entries)
+	}
+	if c.own != nil && c.ownBuilt(glob) {
+		// judged by the lock, as a built file above the config is
+		c.above = c.own.judge
+		return c.copyAbove(ctx, glob, entries)
+	}
 	if err := c.submodules(g, entries); err != nil {
 		return err
 	}
@@ -92,7 +109,7 @@ func (c closing) copyMatches(glob string, g pathglob.Glob, entries []model.Entry
 	total := 0
 	var into model.Root // the scratch folder, opened for the first match
 	for _, e := range entries {
-		rel, below := under(c.dir, e.Path)
+		rel, below := c.inMatch(e.Path)
 		if !below {
 			continue
 		}
@@ -196,7 +213,7 @@ func (c closing) submodules(glob pathglob.Glob, entries []model.Entry) error {
 			return fmt.Errorf("the submodule %s could not be listed: %w", s.Path, err)
 		}
 		for _, f := range files {
-			if rel, _ := under(c.dir, f.Path); !f.Dir && glob.Match(rel) {
+			if rel, _ := c.inMatch(f.Path); !f.Dir && glob.Match(rel) {
 				return fmt.Errorf("the file %s the read matches is in the submodule %s, whose files the project's history does not list: %w", f.Path, s.Path, port.ErrRefused)
 			}
 		}
