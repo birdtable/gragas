@@ -141,7 +141,7 @@ Every command gragas has, from one registry. The full table, with where each run
 
 <!-- commands:end -->
 
-A project in a folder below its repository's root is not served yet where a tool needs a line in its config, as ESLint, the TypeScript compiler and ast-grep do. Set gragas up at the repository's root: run `gragas init` there and the install lines it prints. `gragas check` then reads the tools' configs at the root, and of the TypeScript compiler the root's `tsconfig.json`, not one in a folder.
+A project in a folder below its repository's root is not served yet where a tool needs a line in its config, as ESLint, the TypeScript compiler and ast-grep do. Set gragas up at the repository's root: run `gragas init` there and the install lines it prints. `gragas check` then reads the tools' configs at the root; a `tsconfig.json` in a folder that is no package's is not read.
 
 ## The checks
 

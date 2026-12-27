@@ -12,7 +12,7 @@ import (
 // rootWay is how a project in a folder is set up at its repository's root,
 // with the one limit of it that a run has shown.
 const rootWay = "run gragas init at the repository's root and the install lines it prints there; check then reads the tools' " +
-	"configs at the root, and of tsc the root's tsconfig.json, not one in a folder"
+	"configs at the root, where a tsconfig.json in a folder that is no package's is not read"
 
 // NoPartsInAFolder is what init says in place of asking for --parts, for a
 // project in a folder below its repository's root: the tracked files are not
