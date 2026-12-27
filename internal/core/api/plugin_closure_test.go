@@ -48,11 +48,19 @@ func closureWorld(t *testing.T, files map[string]string, untracked []string, glo
 	}
 	w.SeedRepo(root, porttest.Repo{Index: index})
 	a.OpenHistory = func() (port.History, error) { return w.Ports().History, nil }
+	readsTheProject(p, "tsconfig.json")
 	w.Seed(scratchDir, nil)
 	w.SeedRead(glob, nil)
 	sb := &scriptedSandbox{level: level}
 	a.Sandbox, a.Tree, a.Writer = sb, w.Ports().Tree, w.Ports().Writer
 	return w, a, p, sb
+}
+
+// readsTheProject gives p a manifest that says its plugin reads other files of
+// the project beside the config of the names files.
+func readsTheProject(p *porttest.StandinPlugin, files ...string) {
+	yes := true
+	p.Facts.Config = &plugin.ToolConfig{Files: files, Beside: []string{}, Project: &yes}
 }
 
 func readConfig(t *testing.T, a coreapi.AuditPlugins, name string) error {
@@ -116,7 +124,7 @@ func TestATrackedFileThatWasDeletedIsNotMirrored(t *testing.T) {
 }
 
 // TestOnlyTheFilesAReadGlobMatchesAreMirrored: a tsconfig that extends a
-// sibling reaches it, the .env beside it, which no glob names, stays in the
+// sibling reaches it at its path from the root, the .env beside it, which no glob names, stays in the
 // project, and so does a file the history does not hold.
 // Planted: the whole folder mirrored (the .env and untracked.json lines red).
 func TestOnlyTheFilesAReadGlobMatchesAreMirrored(t *testing.T) {
@@ -127,16 +135,16 @@ func TestOnlyTheFilesAReadGlobMatchesAreMirrored(t *testing.T) {
 		"pkg/untracked.json": "{}",
 		"pkg/.env":           "SECRET=1",
 		"base.json":          "outside the config's folder",
-	}, []string{"pkg/untracked.json"}, "*.json", model.Isolated)
+	}, []string{"pkg/untracked.json"}, "pkg/*.json", model.Isolated)
 	if err := readConfig(t, a, "pkg/tsconfig.json"); err != nil {
 		t.Fatal(err)
 	}
 	tree := w.Ports().Tree
-	got, err := tree.Read(model.Root(scratchDir), "base.json")
+	got, err := tree.Read(model.Root(scratchDir), "pkg/base.json")
 	if err != nil || string(got) != `{"compilerOptions":{}}` {
-		t.Errorf("base.json in scratch = %q, %v, want the sibling the glob matches, at the path the glob sees", got, err)
+		t.Errorf("pkg/base.json in scratch = %q, %v, want the sibling the glob matches, at the path the glob sees", got, err)
 	}
-	for _, name := range []string{".env", "untracked.json"} {
+	for _, name := range []string{"pkg/.env", "pkg/untracked.json", "base.json"} {
 		if _, err := tree.Read(model.Root(scratchDir), name); err == nil {
 			t.Errorf("%s was mirrored into the scratch folder, and no glob of the plan matches it as a tracked file", name)
 		}
@@ -168,8 +176,8 @@ func TestAMatchPastTheFileCapIsRefused(t *testing.T) {
 	big := make([]byte, plugin.MaxFile+1)
 	w, a, _, _ := closureWorld(t, map[string]string{"c.json": "{}", "big.yml": string(big)}, nil, "*.yml", model.Isolated)
 	err := readConfig(t, a, "c.json")
-	if !errors.Is(err, port.ErrRefused) {
-		t.Fatalf("err = %v, want a refusal matching port.ErrRefused", err)
+	if !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), "a file is given") {
+		t.Fatalf("err = %v, want the file cap's refusal, matching port.ErrRefused", err)
 	}
 	if _, rerr := w.Ports().Tree.Read(model.Root(scratchDir), "big.yml"); rerr == nil {
 		t.Error("the file past the cap was mirrored")
@@ -324,8 +332,8 @@ func TestAReadStepMirrorsNoTrackedLinkAndNothingOutsideItsFolder(t *testing.T) {
 	for _, e := range got {
 		names = append(names, e.Path)
 	}
-	if !slices.Equal(names, []string{"tsconfig.json"}) {
-		t.Errorf("the scratch folder holds %v, want tsconfig.json alone", names)
+	if !slices.Equal(names, []string{"pkg", "pkg/tsconfig.json"}) {
+		t.Errorf("the scratch folder holds %v, want pkg/tsconfig.json alone", names)
 	}
 }
 

@@ -264,7 +264,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	// The form is judged before any line is made from the arguments: a line
 	// that cannot quote a word names it, and the source may hold a secret.
 	if err := form.Check(world); err != nil {
-		return s.usage(err.Error(), helpLine(cmd))
+		return s.refusedForm(cmd, err, func() error { return form.CheckRelease(world) })
 	}
 	argv := commandArgv(cmd, initProject, rulebookOnly(), fill)
 	record, line, err := s.planLines(argv)
@@ -295,7 +295,8 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	s.sayProjectWiring(form.Wiring)
+	// said below the plan, which is where a build says which tools it wires
+	s.holdBelow(func() model.ProjectWiring { return change.OneWayIn(form.Wiring) })
 	s.sayBlock(ctx, behind)
 	return s.planParts(ctx, planRun{cmd: cmd, change: change, next: line, argv: argv, ask: s.canAsk()}, f.parts)
 }

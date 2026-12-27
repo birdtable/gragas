@@ -40,7 +40,6 @@ func (folderSandbox) Works(context.Context) error   { return nil }
 // mark (every submodule row red).
 func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testing.T) {
 	t.Parallel()
-	git := configtest.Git(t)
 	const listed = ""
 	// a book read from source holds no preset, which is said beside what the
 	// read itself met
@@ -77,7 +76,8 @@ func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testin
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			got, rounds := checkWithAReadStep(t, git, c.project, c.conf, c.submodule, c.extra)
+			folder := func(port.Ports) port.Sandbox { return folderSandbox{dir: t.TempDir()} }
+			got, rounds, _ := checkWithAReadStep(t, c.project, c.conf, c.submodule, c.extra, folder)
 			if c.want == listed && (rounds < 2 || strings.Count(got, "golangci-lint rules were not checked") != 1 || !strings.Contains(got, unheld)) {
 				t.Fatalf("the read step did not run after %d plan calls; check said:\n%s", rounds, got)
 			}
@@ -88,11 +88,53 @@ func TestAPluginsReadStepReadsTheProjectsFileThroughTheProgramsOwnTree(t *testin
 	}
 }
 
+// madeFolders is a sandbox that keeps the folders it made.
+type madeFolders struct {
+	port.Sandbox
+	dirs []string
+}
+
+func (s *madeFolders) Prepare(ctx context.Context, p model.Prepare) (model.Scratch, error) {
+	sc, err := s.Sandbox.Prepare(ctx, p)
+	if err == nil {
+		s.dirs = append(s.dirs, sc.Dir)
+	}
+	return sc, err
+}
+
+// TestAReadStepsScratchFolderIsLetGoOfBeforeItIsReleased: the program's own
+// tree and sandbox, and a read that mirrors one file into the scratch folder.
+// Two things, each proved by another system. Windows does not remove a folder
+// held open, so there the release fails and the rules are not checked. Every
+// system: after the release the tree holds no root at the folder.
+func TestAReadStepsScratchFolderIsLetGoOfBeforeItIsReleased(t *testing.T) {
+	t.Parallel()
+	sb := &madeFolders{}
+	got, _, p := checkWithAReadStep(t, "", ".golangci.yaml", "", nil, func(p port.Ports) port.Sandbox {
+		sb.Sandbox = p.Sandbox
+		return sb
+	})
+	if strings.Count(got, "golangci-lint rules were not checked") != 1 || !strings.Contains(got, "no preset standin.conf") {
+		t.Errorf("the read did not end; check said:\n%s", got)
+	}
+	if len(sb.dirs) == 0 {
+		t.Fatal("no scratch folder was made")
+	}
+	for _, dir := range sb.dirs {
+		// a root the tree still holds answers for the folder that is gone
+		if _, err := p.Tree.Stat(model.Root(dir), "."); err == nil || !strings.Contains(err.Error(), "not opened") {
+			t.Errorf("the tree still holds %s after its release: %v", dir, err)
+		}
+	}
+}
+
 // checkWithAReadStep is what check says of a temporary project whose plugin's
-// plan reads its config, and the plan calls it made.
-func checkWithAReadStep(t *testing.T, git, project, conf, submodule string, extra map[string]string) (string, int) {
+// plan reads its config, the plan calls it made and the ports it ran over,
+// with the sandbox sandboxOf answers for them.
+func checkWithAReadStep(t *testing.T, project, conf, submodule string, extra map[string]string, sandboxOf func(port.Ports) port.Sandbox) (string, int, port.Ports) {
 	t.Helper()
 	const tool = "golangci-lint"
+	git := configtest.Git(t)
 	_, made, _, _ := tablesProject(t)
 	writeIn(t, made, "rules.jsonl", `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"base.general.1","statement":"Say why.","status":"active","strength":"must"}`+"\n")
 	writeIn(t, made, "bindings.jsonl", `{"entry":"errcheck","n":1,"rule_id":"base.general.1","run_point":"commit","rung":0,"severity":"error","target":"config","tool_id":"`+tool+`"}`+"\n")
@@ -133,7 +175,12 @@ func checkWithAReadStep(t *testing.T, git, project, conf, submodule string, extr
 		configtest.MustGit(t, top, nil, "update-index", "--add", "--cacheinfo", gitlink)
 	}
 
-	cfg := config.Config{StateDir: filepath.Join(t.TempDir(), "state")}
+	// the sandbox names its folders by the real path
+	cache, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Config{CacheDir: cache, StateDir: filepath.Join(t.TempDir(), "state")}
 	cfg.Settings.Programs.Git = git
 	p := testWorld(t, nil, cfg)
 	root, err := p.Tree.Open(dir)
@@ -144,7 +191,7 @@ func checkWithAReadStep(t *testing.T, git, project, conf, submodule string, extr
 	w := porttest.NewWorld(t)
 	stand := porttest.NewStandinPlugin()
 	stand.Facts.Tool = tool
-	stand.Facts.Config = &plugin.ToolConfig{Files: []string{".golangci.yaml"}}
+	stand.Facts.Config = &plugin.ToolConfig{Files: []string{".golangci.yaml"}, Project: new(true)}
 	stand.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 	rounds := 0
 	stand.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) {
@@ -167,7 +214,7 @@ func checkWithAReadStep(t *testing.T, git, project, conf, submodule string, extr
 	p.Bundles = fake.Bundles
 
 	plugins := coreapi.AuditPlugins{
-		Plugins: fake.Plugins, Steps: fake.Steps, Sandbox: folderSandbox{dir: t.TempDir()},
+		Plugins: fake.Plugins, Steps: fake.Steps, Sandbox: sandboxOf(p),
 		FileJournal: p.FileJournal, Clock: p.Clock, Tree: p.Tree, Writer: p.Writer,
 		Root: root, Command: "check", Engine: "v0.0.0-test",
 		OpenHistory: func() (port.History, error) { return historyFor(cfg, nil)("check") },
@@ -185,5 +232,5 @@ func checkWithAReadStep(t *testing.T, git, project, conf, submodule string, extr
 	for _, n := range checked.NotChecked {
 		said = append(said, n.Msg)
 	}
-	return strings.Join(said, "\n"), rounds
+	return strings.Join(said, "\n"), rounds, p
 }

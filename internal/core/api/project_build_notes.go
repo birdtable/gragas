@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -12,17 +13,22 @@ import (
 )
 
 // noteNoBuild adds to to's notes that the lines of tool wait for its build,
-// where its plugin is not approved: none is guessed and the wait is said.
-func noteNoBuild(tool string, to *toPlace) {
+// where its plugin is not approved: none is guessed, the wait is said, and so
+// is the line to type, again, that shows them then.
+func noteNoBuild(tool, again string, to *toPlace) {
 	said := func(say func(string) string) string {
-		return "the lines for " + say(tool) + "'s own config come with its first build, after the approval"
+		line := "the lines for " + say(tool) + "'s own config come with its first build, after the approval"
+		if again == "" {
+			return line
+		}
+		return line + ": then `" + again + "` shows them"
 	}
 	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
 }
 
 // noteBuilt adds to to's notes the lines m's build answers for the project.
 func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugin.AddLine, to *toPlace) error {
-	if len(answered) == 0 {
+	if o.noLines || len(answered) == 0 {
 		return nil
 	}
 	repo, err := o.tree.FS(o.root)
@@ -34,11 +40,18 @@ func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugi
 	if m.Locate != nil && m.Locate.Npm != nil {
 		named = releaseAt{tree: o.tree, root: o.root, held: &in.release}.packageName
 	}
+	// a line's path is read from its file's folder, which a link would move
+	for i, l := range answered {
+		if linked(repo, path.Join(o.folder, l.File)) {
+			return &plugin.AnswerError{Path: "/lines/" + strconv.Itoa(i) + "/file", Why: "is a link or is reached through one, so the line would be read from another folder"}
+		}
+	}
 	lines, err := builtLines(m, answered, buildName(m.Locate, named), w)
 	if err != nil {
 		return err
 	}
 	noteLines(lines, to)
+	o.ways.take(m.Tool)
 	return nil
 }
 
@@ -228,69 +241,4 @@ func boundTo(book model.Book, tool string, targets []plugin.Target) []model.Rule
 		}
 	}
 	return out
-}
-
-// noteNoRule says of tool that its file holds none of the release's rules for
-// it, where no package is given an entry, and that the project's parts have
-// none where that is why. A rule bound to the tool decides whether the line is
-// said, and only those at a target the plugin serves decide the reason.
-func (o ownSettings) noteNoRule(m plugin.Tool, in projectBooked, packages []plugin.BuildPackage, to *toPlace) {
-	if slices.ContainsFunc(packages, func(p plugin.BuildPackage) bool { return len(p.Entries) > 0 }) {
-		return
-	}
-	tool := m.Tool
-	if len(boundTo(in.book, tool, nil)) == 0 {
-		return
-	}
-	served := boundTo(in.book, tool, m.Targets)
-	var parts []string
-	// with no rule at a served target the parts are not why
-	have := len(served) == 0
-	for _, u := range in.units {
-		parts = append(parts, u.scope.Parts...)
-		have = have || slices.ContainsFunc(served, func(r model.Rule) bool {
-			part, _, _ := strings.Cut(string(r.ID), ".")
-			return slices.Contains(u.scope.Parts, part)
-		})
-	}
-	slices.Sort(parts)
-	parts = slices.Compact(parts)
-	said := func(say func(string) string) string {
-		line := "the file placed for " + say(tool) + " holds none of the release's rules for it"
-		if have {
-			return line
-		}
-		named := make([]string, len(parts))
-		for i, p := range parts {
-			named[i] = say(p)
-		}
-		return line + ", since the project's parts (" + strings.Join(named, ", ") + ") have none"
-	}
-	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
-	to.lacking = append(to.lacking, said(o.say))
-}
-
-// noteNoRuleUnbuilt says of each of tools no rule of which applies in the
-// project that its file holds none, which the release's manifest is enough to
-// tell: no plugin is opened.
-func (o ownSettings) noteNoRuleUnbuilt(tools []string, in projectBooked, to *toPlace) error {
-	var shipped map[string]plugin.Tool
-	for _, tool := range tools {
-		if len(boundTo(in.book, tool, nil)) == 0 {
-			continue
-		}
-		if shipped == nil {
-			var err error
-			if shipped, err = releasedTools(o.tree, in.release); err != nil {
-				return err
-			}
-		}
-		m, found := shipped[tool]
-		if found && !slices.ContainsFunc(boundTo(in.book, tool, m.Targets), func(r model.Rule) bool {
-			return slices.ContainsFunc(in.units, func(u unit) bool { return u.scope.Applies(r).Verdict == project.InScope })
-		}) {
-			o.noteNoRule(m, in, nil, to)
-		}
-	}
-	return nil
 }

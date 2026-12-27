@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
 	"path"
 	"slices"
 
@@ -54,26 +53,15 @@ func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAs
 // can't take one in. With a plugin of the release not approved none is opened,
 // and every file is left out as one the plan can't show.
 func (o ownSettings) built(ctx context.Context, from toPlace, in projectBooked) (_ toPlace, err error) {
-	// A tool read from its package is not built: what the project keeps for it
-	// is read by nothing, and is said here.
-	for _, tool := range slices.Sorted(maps.Keys(from.packaged)) {
-		if err := o.noteUnread(tool, nil, in.held, &from); err != nil {
-			return toPlace{}, err
-		}
-	}
-	var tools []string
-	for _, f := range from.files {
-		if !slices.Contains(tools, f.Tool) {
-			tools = append(tools, f.Tool)
-		}
-	}
+	tools := from.tools()
 	if len(tools) == 0 {
 		return from, nil
 	}
 	if o.release != nil && len(o.release.open) > 0 {
 		for _, tool := range tools {
-			from = o.release.leaveTool(from, o.folder, tool)
-			noteNoBuild(tool, &from)
+			from = o.release.leaveTool(from, o.folder, tool, in.held)
+			noteNoBuild(tool, o.again, &from)
+			o.ways.take(tool)
 		}
 		return from, o.noteNoRuleUnbuilt(tools, in, &from)
 	}
@@ -139,7 +127,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	case err != nil:
 		return failed(err)
 	}
-	if err := judgeBuild(m, got); err != nil {
+	if err := judgeBuild(m, req.Packages, got); err != nil {
 		return failed(err)
 	}
 	// a placed file the answer leaves out would be taken away, whatever the
@@ -167,7 +155,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 // intoBuild gives req the file of the project's own that m reads, where the
 // project has it, and counts it among to's inputs either way.
 func (o ownSettings) intoBuild(m plugin.Tool, in projectBooked, req *plugin.BuildRequest, to *toPlace) (ownFile, error) {
-	if m.Build.Own == nil {
+	if m.Build.Own == nil || o.bare {
 		return ownFile{}, nil
 	}
 	f, there, err := o.read(m.Tool, *m.Build.Own, in.held)

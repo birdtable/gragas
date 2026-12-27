@@ -61,6 +61,7 @@ that records your yes, for the release you name by where it is
 from the tag's message; where none states it, --content-hash
 gives it. At a terminal it then asks which parts to follow, as
 a numbered list by layer, and the plan says how many rules apply.
+--parts is the whole list: base parts it does not name are left out.
 
 A check the release ships asks first: the plan names it, its
 publisher and its digest, and --apply is refused until
@@ -98,7 +99,7 @@ discarded.
 	fl.StringVar(&f.rulebook, "rulebook", "", "A project: the short name of the rulebook it follows")
 	fl.StringVar(&f.source, "from", "", "Where a release is fetched from: the one a project pins, or the one whose plugins are approved")
 	fl.StringVar(&f.contentHash, "content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none")
-	fl.StringSliceVar(&f.parts, "parts", nil, "A project: the parts of the rulebook it follows (comma separated)")
+	fl.StringSliceVar(&f.parts, "parts", nil, "A project: the whole list of parts it follows (comma separated); base parts not named are left out")
 	fl.StringSliceVar(&f.kinds, "kinds", nil, "A project: the kinds of its files (comma separated)")
 	fl.StringSliceVar(&f.tools, "tools", nil, "A project: only these tools in the printed wiring (comma separated); without it, those the rules of its parts use")
 	fl.StringArrayVar(&f.publishers, "publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")

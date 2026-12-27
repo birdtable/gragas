@@ -226,6 +226,18 @@ func (d depLinks) within(sc model.Scratch) model.Scratch {
 	return sc
 }
 
+// fromTop is d for a run at the top of a scratch folder of the project's
+// shape: each dependency folder lies where the project has it.
+func (d depLinks) fromTop(root model.Root) depLinks {
+	d.under = ""
+	if d.resolve != (model.Link{}) {
+		if at, ok := strings.CutPrefix(d.resolve.Dir, strings.TrimSuffix(string(root), "/")+"/"); ok {
+			d.resolve.Path = at
+		}
+	}
+	return d
+}
+
 // saidOf is err with the link into the project that a sandboxed read does not
 // reach, where there is one.
 func (d depLinks) saidOf(tree port.Tree, root model.Root, err error) error {

@@ -183,7 +183,7 @@ func (r *nodeRead) versionFile(f NodeFile) {
 
 // document is the mapping f's text holds, a row where it holds none.
 func (r *nodeRead) document(f NodeFile) *ordered.Map {
-	v, err := ordered.ParseYAML([]byte(f.Text))
+	v, err := ordered.ParseTextKeys([]byte(f.Text))
 	m, ok := v.(*ordered.Map)
 	if err != nil || !ok {
 		r.skip(f.Path, 1, "the file could not be read as a mapping")

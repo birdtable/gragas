@@ -460,29 +460,6 @@ func CheckCounts(rules RepoRules, base, head []Counted, said func(any) any) []Fi
 	return sorted(out)
 }
 
-// Without is rows less the rows of shipped, each shipped row taking out one
-// row of its kind and text: the lines a pinned preset ships are the preset's,
-// not the project's debt. What is left keeps its order.
-func Without(rows, shipped []Counted) []Counted {
-	if len(shipped) == 0 {
-		return rows
-	}
-	skip := map[string]int{}
-	for _, c := range shipped {
-		skip[c.Kind+"\x00"+c.Text]++
-	}
-	var out []Counted
-	for _, c := range rows {
-		k := c.Kind + "\x00" + c.Text
-		if skip[k] > 0 {
-			skip[k]--
-			continue
-		}
-		out = append(out, c)
-	}
-	return out
-}
-
 // WithoutLoosening is rows less those of the loosening kind: a first adoption
 // of a tool config is not a loosening of it, so nothing the config holds at
 // its first commit is held against the project.

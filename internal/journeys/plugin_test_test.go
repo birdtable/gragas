@@ -26,7 +26,7 @@ const pluginResponse = `{"ok":{"entries":[]}}`
 // standinManifest is the manifest of the stand-in's bundle: the entries and
 // plan it answers, the tool versions of the host's own tests, and the one
 // program its plan for run names.
-const standinManifest = `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["plan", "entries", "findings", "rank", "build", "compare", "report", "comments"], "build": {"requires": [], "names": ["standin.conf"], "inputs": [], "mark": true, "own": "project.conf"}, "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], `
+const standinManifest = `{"contract": 4, "needs": ["off-entries"], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["plan", "entries", "findings", "rank", "build", "compare", "report", "comments"], "build": {"requires": [], "names": ["standin.conf"], "inputs": [], "mark": true, "own": "project.conf"}, "delivery": "none", "extends": false, "warning": false, "programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], `
 
 // wasmLine is the manifest's wasm line of module: its SHA-256, prefixed.
 func wasmLine(module []byte) string {

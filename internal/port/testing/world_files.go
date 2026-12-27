@@ -393,6 +393,19 @@ func (x writerPort) Replace(root model.Root, p string, data []byte) error {
 	return x.replace("Writer.Replace", root, p, data)
 }
 
+// LetGo takes dir and what is below it out of the folders held open.
+func (x writerPort) LetGo(dir string) error {
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	gone := path.Clean(dir)
+	for r := range x.w.held {
+		if string(r) == gone || strings.HasPrefix(string(r), gone+"/") {
+			delete(x.w.held, r)
+		}
+	}
+	return nil
+}
+
 // ReplaceFrom is Replace with the bytes src gives until io.EOF. The fake
 // holds files in memory, so it reads src whole first; an error from src
 // writes nothing and comes back matching it, and a nil src is refused.

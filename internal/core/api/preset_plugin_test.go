@@ -366,7 +366,7 @@ func TestAPresetShowsWhatThePluginNotes(t *testing.T) {
 	write := p.OnBuild
 	p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 		out, err := write(in)
-		out.NotDone = append(out.NotDone, plugin.NotDone{Rule: "go.errors.1", What: "turn-on\x1b", Why: "left a block out\x1b"})
+		out.NotDone = []plugin.NotDone{{Rule: "go.errors.1", What: "turn-on\x1b", Why: "left a block out\x1b"}}
 		return out, err
 	}
 	c, ref, err := coreapi.Preset(t.Context(), w.Ports(), changeAsk(root, "gragas preset"))

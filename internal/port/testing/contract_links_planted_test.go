@@ -65,6 +65,7 @@ func (f follows) FS(r model.Root) (fs.FS, error) { return f.tree.FS(r) }
 func (f follows) Replace(r model.Root, p string, data []byte) error {
 	return f.writer.Replace(r, f.resolve(p), data)
 }
+func (f follows) LetGo(dir string) error { return f.writer.LetGo(dir) }
 func (f follows) ReplaceFrom(r model.Root, p string, src io.Reader) error {
 	return f.writer.ReplaceFrom(r, f.resolve(p), src)
 }

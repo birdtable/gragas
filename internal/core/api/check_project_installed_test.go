@@ -226,28 +226,43 @@ func TestCheckNamesTheRuleOfAChangedInstalledAndPlacedFile(t *testing.T) {
 }
 
 // TestCheckSaysThatNoBuildIsInstalled: a project with a lock and no installed
-// build, before its install or with no plugin that locates one as a Go
-// project's, has one finding that says so and no file's; it is no reason to end
-// not ready, and fails on neither id CI names. A project with no lock has none.
+// build has one finding where a tool reads its release from that build: its
+// plugin locates one and builds nothing. It names the tool and no file, is no
+// reason to end not ready, and fails on neither id CI names. A tool whose plugin
+// builds is held by its placed file, and one whose plugin locates none has no
+// installed build to miss: neither has the finding nor a row of its own. A
+// project with no lock has none.
 //
 // Risk: a pass over a project with nothing installed reads as every installed
-// file held. Planted: the finding taken out of installedChecks loses it, and
-// the lock's files held at a place with nothing at it reports each as gone.
+// file held. Planted: the finding taken out of installedChecks loses it, and one
+// said for every tool that locates a build asks a project to install a package
+// no run reads.
 func TestCheckSaysThatNoBuildIsInstalled(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		located, noLock bool
-		want            int
+		located, builds, noLock bool
+		want                    int
 	}{
-		"not installed yet":          {located: true, want: 1},
-		"no plugin that locates one": {want: 1},
-		"no lock":                    {located: true, noLock: true},
+		"not installed yet":             {located: true, want: 1},
+		"a tool that builds":            {located: true, builds: true},
+		"no plugin that locates one":    {},
+		"a tool that builds, no locate": {builds: true},
+		"no lock":                       {located: true, noLock: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w, l, a := installedWorld(t, c.located, nil)
+			servedAs(w, l.Root, c.located, c.builds)
 			if c.noLock {
 				l.Records.Lock = nil
+			}
+			// check holds the placed file of a tool that builds, and not its package
+			if c.builds && l.Records.Lock != nil {
+				const at = ".gragas/presets/lint-b/lint-b.conf"
+				if err := w.Ports().Writer.Replace(l.Root, at, []byte("a on\n")); err != nil {
+					t.Fatal(err)
+				}
+				l.Records.Lock.Tools = append(l.Records.Lock.Tools, model.LockFile{Path: at, Digest: digest.Prefixed([]byte("a on\n"))})
 			}
 			got, err := checkIn(t, w, l, a)
 			if err != nil {
@@ -257,13 +272,31 @@ func TestCheckSaysThatNoBuildIsInstalled(t *testing.T) {
 			if len(f) != c.want || len(ofKind(got, model.GateInstalledFileDiffers)) != 0 {
 				t.Fatalf("findings = %+v, want %d that no build is installed and none of a file", got.Findings, c.want)
 			}
-			if c.want == 1 && (f[0].File != ".gragas/lock.json" || !strings.Contains(f[0].Msg, "no installed build of release 1.0.0")) {
-				t.Errorf("finding = %+v, want it at the lock, naming its release", f[0])
+			if c.want == 1 && (f[0].File != ".gragas/lock.json" || !strings.Contains(f[0].Msg, "no installed build of release 1.0.0 was found for lint-b")) {
+				t.Errorf("finding = %+v, want it at the lock, naming its release and the tool", f[0])
+			}
+			if c.want == 0 && len(notCheckedWith(got, "installed build")) != 0 {
+				t.Errorf("rows = %+v, want none that names an installed build", got.NotChecked)
 			}
 			if failsOn(got, []model.GateKind{model.GateInstalledFileDiffers, model.GateUpgradeOwed}) || got.Word() == model.NotReady {
 				t.Errorf("a project with no build installed fails on the ids CI names, or is not ready")
 			}
 		})
+	}
+}
+
+// servedAs installs b-lint's plugin of lint-b, which locates the release's
+// package where located, and builds only where builds.
+func servedAs(w projWorld, root model.Root, located, builds bool) {
+	pl := servedBy(w.World, root, "b-lint", "1.0.0", "lint-b")
+	if located {
+		from := "node_modules"
+		pl.Facts.ResolveFrom = &from
+		pl.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
+	}
+	if !builds {
+		pl.Facts.Build = nil
+		pl.Facts.Provides = slices.DeleteFunc(pl.Facts.Provides, func(op plugin.Op) bool { return op == plugin.OpBuild })
 	}
 }
 

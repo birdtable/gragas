@@ -255,7 +255,7 @@ func (t *Terminal) Look() Look {
 	if width == 0 {
 		width = min(max(t.opt.PipeColumns, 0), maxLine)
 	}
-	return Look{Width: width, Rich: t.Colors() > 0 && !t.opt.Accessible, Accessible: t.opt.Accessible}
+	return Look{Width: width, Terminal: t.Width(), Rich: t.Colors() > 0 && !t.opt.Accessible, Accessible: t.opt.Accessible}
 }
 
 // Draw writes text a Look drew, as it is: the escape sequences in it are the

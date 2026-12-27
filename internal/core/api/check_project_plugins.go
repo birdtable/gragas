@@ -2,13 +2,11 @@ package coreapi
 
 import (
 	"context"
-	"errors"
 	"path"
 	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -104,7 +102,8 @@ func readByPlugin(m plugin.Tool) bool {
 }
 
 // sources are rows with each plugin's tool added, and the tools both name:
-// neither is taken for one of them.
+// neither is taken for one of them. A row that reads the project and a manifest
+// that agrees with it are not two: the row stands.
 func (p pluginTools) sources(rows []audit.Source) (out []audit.Source, both []string) {
 	out = slices.Clone(rows)
 	tools := make([]string, 0, len(p.manifests))
@@ -113,9 +112,11 @@ func (p pluginTools) sources(rows []audit.Source) (out []audit.Source, both []st
 	}
 	slices.Sort(tools)
 	for _, tool := range tools {
-		if slices.ContainsFunc(rows, func(s audit.Source) bool { return s.Tool == tool }) {
-			both = append(both, tool)
-			out = slices.DeleteFunc(out, func(s audit.Source) bool { return s.Tool == tool })
+		if i := slices.IndexFunc(rows, func(s audit.Source) bool { return s.Tool == tool }); i >= 0 {
+			if !agrees(rows[i], p.manifests[tool].Config) {
+				both = append(both, tool)
+				out = slices.DeleteFunc(out, func(s audit.Source) bool { return s.Tool == tool })
+			}
 			delete(p.manifests, tool)
 			continue
 		}
@@ -131,6 +132,14 @@ func (p pluginTools) sources(rows []audit.Source) (out []audit.Source, both []st
 		out = append(out, s)
 	}
 	return out, both
+}
+
+// agrees is whether a manifest's config says what a row that reads the project
+// says: that other files of the project are read, and the same config names.
+// Without the member a read step of the plugin is refused, so the row alone
+// cannot stand for it.
+func agrees(row audit.Source, c *plugin.ToolConfig) bool {
+	return row.Project && c != nil && c.Project != nil && *c.Project && slices.Equal(row.Files, c.Files)
 }
 
 // group judges one plugin's tool in one config group: the project's config as
@@ -206,56 +215,6 @@ func (p pluginTools) judges(g configGroup, rule model.RuleID, bd model.Binding) 
 	})
 }
 
-// placeFillOf is what fills the places of the release from, nil with no
-// release. A pin whose places the release refuses fills none: a finding at the
-// pin says why, the rules with no place are still checked, and a tool with one
-// is not compared.
-func (p *pluginTools) placeFillOf(ctx context.Context, a AuditPlugins, from *pinnedRelease) (*placeFill, []model.NotChecked) {
-	if from == nil {
-		return nil, nil
-	}
-	fill, err := newPlaceFill(p.book, p.pinned)
-	if err == nil {
-		if a.Root != "" {
-			fill.chain, fill.unchained = presetChain(ctx, port.Ports{Plugins: a.Plugins}, a.Root, p.book)
-		}
-		return fill, nil
-	}
-	if fill, err = newPlaceFill(p.book, nil); err != nil {
-		return nil, []model.NotChecked{{Msg: "the places were not filled: " + p.show(err.Error())}}
-	}
-	fill.unchained = errors.New("the release refuses the pin's places")
-	return fill, nil
-}
-
-// unheldExtending leaves out each binding of entries that fills from a place: a
-// tool that extends a preset merges no file, so no place reaches its config.
-func (f *placeFill) unheldExtending(tool string, entries []link.Entry) {
-	for _, e := range entries {
-		for _, b := range e.Bound {
-			if b.Binding.Fills == nil {
-				continue
-			}
-			f.waits[waitingBinding{string(b.Rule), tool, b.Binding.Key}] = true
-			f.say(string(b.Rule) + " isn't held: " + tool + " extends a preset, so no place is filled into its config")
-		}
-	}
-}
-
-// stood is out with b behind the entry of its key and target, at holding where
-// each entry stands.
-func stood(out []link.Entry, at map[[2]string]int, b link.Bound) []link.Entry {
-	k := [2]string{b.Binding.Key, string(b.Binding.Target)}
-	i, there := at[k]
-	if !there {
-		i = len(out)
-		at[k] = i
-		out = append(out, link.Entry{Binding: b.Binding})
-	}
-	out[i].Bound = append(out[i].Bound, b)
-	return out
-}
-
 // add is rows with the tools check reads by their plugin added to p, a source
 // for each tool already said, and the lines that say them. A plugin that does
 // not open ends no check: each bound tool no row reads is said with why.
@@ -265,7 +224,8 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 	if err != nil {
 		failed := eachFailure(err)
 		p.broken = brokenBy(failed)
-		why := strings.Join(p.whyEach(failed), "; ")
+		older := olderRelease(tree, from, failed)
+		why := strings.Join(p.whyEach(failed), "; ") + older
 		for _, b := range bs {
 			ofTool := func(s audit.Source) bool { return s.Tool == b.Tool }
 			if !slices.ContainsFunc(rows, ofTool) && !slices.ContainsFunc(said, ofTool) {
@@ -274,7 +234,7 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 			}
 		}
 		if len(said) == 0 {
-			lines = append(lines, p.namingUnopened(ctx, a.Root, bs, failed)...)
+			lines = append(lines, p.namingUnopened(ctx, a.Root, bs, failed, older)...)
 		}
 		return rows, said, lines
 	}

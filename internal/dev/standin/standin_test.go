@@ -136,6 +136,30 @@ func TestServeWrapsAnswerAndRefusesWhatIsNoRequest(t *testing.T) {
 	}
 }
 
+// TestServeListsRefusalsOnlyToAnEngineThatReadsThem: two files of own that
+// build can't read are one failure, with the list only where the request's
+// features say the engine reads one. Planted failure: the list sent to all.
+func TestServeListsRefusalsOnlyToAnEngineThatReadsThem(t *testing.T) {
+	t.Parallel()
+	const own = `{"path":"a/project.conf","data":{"base64":"AP8="}},{"path":"b/project.conf","data":{"base64":"AP8="}}`
+	request := func(features string) string {
+		return `{"contract":4,"features":[` + features + `],"op":"build","body":{"tool_version":"1.0.0","version_from":"manifest",` +
+			`"stands_at":".gragas/presets/standin","inputs":[],"places":{},"packages":[],"own":[` + own + `],"left_out":[],"level":[],"changed":[],"shown":[]}}`
+	}
+	for name, c := range map[string]struct {
+		features string
+		listed   bool
+	}{
+		"an engine that names no feature":   {"", false},
+		"an engine that reads the refusals": {`"refusal-list"`, true},
+	} {
+		got := string(Serve([]byte(request(c.features))))
+		if !strings.HasPrefix(got, `{"error":{"code":"refused"`) || strings.Contains(got, `"refusals"`) != c.listed {
+			t.Errorf("%s: Serve = %s, want a refusal that lists its files: %v", name, got, c.listed)
+		}
+	}
+}
+
 // TestTheStandinAnswersWhatPluginTestAsksOfAnyPlugin: each row is
 // one claim of C14 to C17 or C20 of plugin test, sent to Answer as the check
 // sends it, and the code it must answer. Risk: the one plugin gragas keeps

@@ -1,0 +1,66 @@
+package coreapi_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// indexed is a history whose work tree tracks the files named.
+type indexed struct {
+	port.History
+	paths []string
+}
+
+func (h indexed) Files(context.Context, model.Root, string) (out []model.Entry, err error) {
+	for _, p := range h.paths {
+		out = append(out, model.Entry{Path: p})
+	}
+	return out, nil
+}
+
+// TestCheckNamesAConfigItDoesNotRead: a tracked config of a placed tool in a
+// folder that is no package's is named as not read, by the release's own names
+// and by the readers'; one at the root, in a package's folder or below .gragas
+// is not. Planted failure: check names none, or every config it finds.
+func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
+	t.Parallel()
+	got, _, err := placedProject{
+		manifest: []string{`"warning": false, `, `"warning": false, "config": {"files": ["standin.yml", ".markdownlint.jsonc"]}, `},
+		files: map[string]string{
+			"cmd/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
+			"sub/.gragas/pin.json":      nestedPin,
+		},
+		wrap: func(_ *port.Ports, a *coreapi.ProjectAsk) {
+			a.Files.Manifest = ".gragas/manifest.json"
+			a.Readers = coreapi.Readers{Rows: []coreapi.Reader{{Tool: "standin", Kind: "entries", Files: []string{"standin.config.js", "eslint.config.js"}}}}
+			a.OpenHistory = func() (port.History, error) {
+				return indexed{paths: []string{
+					"cmd/.gragas/manifest.json", "standin.yml", "cmd/standin.config.js", ".gragas/x/standin.yml", "docs/other.yml",
+					"docs/standin.yml", "src/legacy/standin.config.js",
+					"docs/.markdownlint.jsonc", "src/legacy/eslint.config.js",
+					"sub/.gragas/pin.json", "sub/standin.yml",
+				}}, nil
+			}
+		},
+	}.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var named []string
+	for _, n := range got.NotChecked {
+		if at, _, ok := strings.Cut(n.Msg, " was not read: check reads a config of standin"); ok {
+			named = append(named, at)
+			if n.Tool != "" {
+				t.Errorf("the row of %s names a tool", at)
+			}
+		}
+	}
+	if strings.Join(named, " ") != "docs/standin.yml src/legacy/standin.config.js docs/.markdownlint.jsonc src/legacy/eslint.config.js" {
+		t.Errorf("named %q; rows %+v", named, got.NotChecked)
+	}
+}

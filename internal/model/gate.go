@@ -254,9 +254,9 @@ const (
 	// the merge base: a count may only shrink (spec 16.7).
 	GateBaselineGrown GateKind = "baseline-grown"
 	// GateNoBuildInstalled is a project with a lock and no installed build of
-	// the release where its tools' plugins say one lies: a project no package
-	// manager installs one in, or one not installed yet. It says that no
-	// installed file was held to the lock.
+	// the release, where a tool reads its release from one: its plugin says
+	// where a build lies and builds nothing. It names those tools and says that
+	// no installed file was held to the lock.
 	GateNoBuildInstalled GateKind = "no-build-installed"
 	// GateUnreadRecord is a waivers or baselines file an earlier gragas wrote,
 	// still in the project and no longer read.
@@ -422,7 +422,7 @@ type NotChecked struct {
 	Left *RulesLeft `json:"left,omitempty"`
 	// Contract says the row ends the run whatever the bindings say. It is the tier contract's own for a tool it
 	// reads that no rule binds, or an unreadable Taskfile would switch the contract off, and a plugin that did
-	// not open with no rule of a tool to name it under.
+	// not open with no rule of a tool to name it under, unless it is only not approved or not installed.
 	Contract bool `json:"contract,omitempty"`
 	// Cause is why the row ends the run not ready, "" for a row that does not.
 	Cause GateCause `json:"cause,omitempty"`
@@ -471,7 +471,8 @@ type ProjectCheck struct {
 	// each in a row of NotChecked; this is what the closing line counts.
 	Nested []string `json:"-"`
 	// Unread are the must rules a check could not judge for want of an
-	// installed build, which the closing line counts.
+	// installed build, or because a tool's build failed, which the closing line
+	// counts.
 	Unread []RuleID `json:"-"`
 	// Holds is how far the project holds its rules, as this check found it;
 	// nil when not every tool could be compared.

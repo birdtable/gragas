@@ -14,9 +14,9 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// pinnedProject is a project in a folder of its own, pinned to a release of a
-// rulebook kept as tables.
-func pinnedProject(t *testing.T) (cfg config.Config, dir, version string) {
+// releasedBook is a release of a rulebook kept as tables, tagged in a bare
+// repository, and an empty git folder for a project to pin it in.
+func releasedBook(t *testing.T) (cfg config.Config, dir, bare, version string) {
 	t.Helper()
 	cfg, book, run, commit := tablesProject(t)
 	if code, said := run("rule", "new", "--concern", "base.general", "--statement", "Say how.", "--strength", "must", "--apply"); code != 0 {
@@ -42,7 +42,7 @@ func pinnedProject(t *testing.T) (cfg config.Config, dir, version string) {
 		t.Fatalf("release tag: exit %d\n%s", code, said)
 	}
 	version = written[0].Name()
-	bare := filepath.ToSlash(filepath.Join(t.TempDir(), "book.git"))
+	bare = filepath.ToSlash(filepath.Join(t.TempDir(), "book.git"))
 	// The clone and the init write both keys into their own configuration, so
 	// the product's git in them runs no auto gc or maintenance.
 	configtest.MustGit(t, book, nil, append([]string{"clone", "-q", "--bare", "-c", "gc.auto=0", "-c", "maintenance.auto=false"}, book, bare)...)
@@ -51,6 +51,14 @@ func pinnedProject(t *testing.T) (cfg config.Config, dir, version string) {
 	for _, args := range [][]string{{"init", "-q"}, {"config", "gc.auto", "0"}, {"config", "maintenance.auto", "false"}} {
 		configtest.MustGit(t, dir, nil, args...)
 	}
+	return cfg, dir, bare, version
+}
+
+// pinnedProject is a project in a folder of its own, pinned to the release of
+// releasedBook.
+func pinnedProject(t *testing.T) (cfg config.Config, dir, version string) {
+	t.Helper()
+	cfg, dir, bare, version := releasedBook(t)
 	if _, code, said := loadsOf(t, cfg, dir, "init", "--kind", "project", "--rulebook", "my-rules", "--from", bare,
 		"--version", version, "--parts", "base", "--apply"); code != 0 {
 		t.Fatalf("init of the project: exit %d\n%s", code, said)

@@ -25,6 +25,9 @@ type Look struct {
 	// Width is the columns drawn to: the terminal's, else COLUMNS, never above
 	// 96 (cli.environment.2). 0 is unknown, and nothing is wrapped.
 	Width int
+	// Terminal is the columns of the terminal drawn to, never above 96, and 0
+	// off one, whatever COLUMNS says. Copied lines are broken at it alone.
+	Terminal int
 	// Rich paints colour. NO_COLOR, a pipe, TERM=dumb and --no-color are not
 	// Rich.
 	Rich bool

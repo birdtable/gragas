@@ -30,7 +30,7 @@ func (answered) Build(context.Context, plugin.BuildRequest) (plugin.BuildRespons
 		Files: []plugin.BuiltFile{{Path: "built.json", Text: "{}\n", Role: plugin.RoleBuilt},
 			{Path: "shown.json", Text: "{}\n", Role: plugin.RoleShown}},
 		Requires: []plugin.Requirement{{Name: "needed", Rules: []string{"go.a.1"}}},
-		Lines:    []plugin.AddLine{{File: "tool.yml", At: "extends", Target: "built.json"}},
+		Lines:    []plugin.AddLine{{File: "tool.yml", At: "extends", Target: "./.gragas/presets/standin/built.json"}},
 		NotDone:  []plugin.NotDone{{Rule: "go.b.1", What: "the value"}},
 	}, nil
 }
@@ -167,6 +167,7 @@ func TestCheckIsNotGreenWhereTheBuildLeavesOutAChangedPlacedFile(t *testing.T) {
 	root := w.Seed("/proj", map[string]string{presetsDir + "/standin/other.json": "edited\n"})
 	c := placedCheck{tree: w.Ports().Tree, l: project.Loaded{Root: root},
 		from: toPlace{files: []project.PlaceFile{{Tool: "standin", Name: "other.json"}}}}
+	c.rulesOf = func(string) (int, []model.RuleID) { return 0, nil }
 	c.ask.Plugins.Plugins, c.ask.Plugins.Root = installed{pl: openedBuild{}}, root
 	if err := c.tool(t.Context(), "standin"); err != nil {
 		t.Fatal(err)
@@ -174,8 +175,8 @@ func TestCheckIsNotGreenWhereTheBuildLeavesOutAChangedPlacedFile(t *testing.T) {
 	if said := fmt.Sprint(c.out.NotChecked); !strings.Contains(said, "other.json") {
 		t.Errorf("check says %s, want the tool named as not checked", said)
 	}
-	// The row ends no run by itself; the changed file's finding, from its
-	// digest in the lock, is what ends this one.
+	// No rule of the tool applies here, so the row ends no run by itself; the
+	// changed file's finding, from its digest in the lock, is what ends this one.
 	row := model.ProjectCheck{NotChecked: c.out.NotChecked, Findings: c.out.Findings}
 	at := presetsDir + "/standin/other.json"
 	held := row

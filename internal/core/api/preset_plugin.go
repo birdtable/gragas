@@ -154,7 +154,7 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 			}
 			continue
 		}
-		if err := judgeReleaseBuild(m, got); err != nil {
+		if err := judgeReleaseBuild(m, asked.packages[i], got); err != nil {
 			return nil, nil, fmt.Errorf("%s answered a build that is refused: %w", tool, maskedFrom(served[tool], err))
 		}
 		for _, n := range got.NotDone {
@@ -175,7 +175,7 @@ func pluginPresetFiles(ctx context.Context, p port.Ports, root model.Root, book 
 
 // judgeBuild is plugins.JudgeBuild with the manifest's build.names read as
 // patterns.
-func judgeBuild(m plugin.Tool, got plugin.BuildResponse) error {
+func judgeBuild(m plugin.Tool, asked []plugin.BuildPackage, got plugin.BuildResponse) error {
 	var names []pathglob.Glob
 	if m.Build != nil {
 		for i, n := range m.Build.Names {
@@ -187,7 +187,7 @@ func judgeBuild(m plugin.Tool, got plugin.BuildResponse) error {
 		}
 	}
 	// Join keeps the refusal's own words and its type.
-	return errors.Join(plugins.JudgeBuild(m, got, func(path string) bool {
+	return errors.Join(plugins.JudgeBuild(m, project.PlaceFile{Tool: m.Tool}.Path(), asked, got, func(path string) bool {
 		return slices.ContainsFunc(names, func(g pathglob.Glob) bool { return g.Match(path) })
 	}))
 }
@@ -195,8 +195,8 @@ func judgeBuild(m plugin.Tool, got plugin.BuildResponse) error {
 // judgeReleaseBuild is judgeBuild of a release's build, which is always
 // given entries: an answer that loads no file and names nothing it does not do
 // would ship the tool with none of them, so it is refused.
-func judgeReleaseBuild(m plugin.Tool, got plugin.BuildResponse) error {
-	if err := judgeBuild(m, got); err != nil {
+func judgeReleaseBuild(m plugin.Tool, asked []plugin.BuildPackage, got plugin.BuildResponse) error {
+	if err := judgeBuild(m, asked, got); err != nil {
 		return err
 	}
 	if len(got.NotDone) == 0 && !slices.ContainsFunc(got.Files, func(f plugin.BuiltFile) bool { return f.Role == plugin.RoleBuilt }) {

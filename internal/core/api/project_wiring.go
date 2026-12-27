@@ -47,9 +47,6 @@ type ProjectWiringAsk struct {
 	// Table is the digest of the release's checkers.jsonl as the lock writes it,
 	// which fills {table} in a run line, "" when the release lists none.
 	Table string
-	// Packaged is, by tool, the folder of the release's package the project
-	// reads the tool's files from.
-	Packaged map[string]string
 	// Hooks is the hook each tool's own command goes to, as hookTiers reads it from the release's book.
 	Hooks map[string]string
 	// Released are the manifests of the tool plugins the release ships, by
@@ -63,6 +60,12 @@ type ProjectWiringAsk struct {
 	// Behind, when set, is told each tool of Tools that runs only behind the
 	// network block, in the order of their names.
 	Behind func(tool string)
+	// peersWaived is set where an install line of the project keeps npm's waiver
+	// (anyWaivesPeers): ProjectWiringOf and installMoves set it.
+	peersWaived bool
+	// used are the tools the parts use, which Releasing fills: Tools may hold
+	// fewer, after a move of the parts or where a flag names them.
+	used []string
 	// Unused, when set, is told by Releasing each tool of Tools that no part
 	// of the form uses, for which no line is made.
 	Unused func(tool string)
@@ -97,6 +100,7 @@ func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (mod
 		repo = nil
 	}
 	files := wired{repo: repo, above: repositoryAbove(p.Tree, ask.Root)}
+	ask.peersWaived = anyWaivesPeers(slices.Concat(tools, ask.used), ask, packageManagerBelow(files.repo, files.above))
 	for _, tool := range slices.Compact(tools) {
 		m, ok := ask.Released[tool]
 		if !ok {
@@ -155,6 +159,8 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 		ask.Hooks = hookTiers(got.book, f.scopes(got.book, f.tags()))
 		from := atRelease(p.Tree, "", &got).words()
 		ask.Package, ask.Table = from.Package, from.Table
+		// every tool of the parts, printed or not: one that is set up may hold npm's waiver
+		ask.used = usedTools(got.book, f.scopes(got.book, f.tags()))
 		noneNamed := len(ask.Tools) == 0
 		if noneNamed {
 			ask.Tools = usedTools(got.book, f.scopes(got.book, f.tags()))
@@ -165,10 +171,8 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 			}
 		}
 		// a release whose places cannot be read is what the plan ends on
-		if places, err := placesOf(p.Tree, got, f.Parts, placedProject{root: root}); err != nil {
+		if _, err := placesOf(p.Tree, got, f.Parts, placedProject{root: root}); err != nil {
 			ask.Unread = err
-		} else {
-			ask.Packaged = places.packaged
 		}
 		ask.Tools = slices.DeleteFunc(slices.Clone(ask.Tools), func(tool string) bool {
 			unused := toolUnused(got.book.ToolParts, tool, f.Parts)

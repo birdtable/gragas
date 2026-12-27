@@ -13,14 +13,21 @@ import (
 )
 
 // dropped adds each placed file the lock holds that the release places no more.
+// What a tool is built into says which those are, so a tool whose build had no
+// answer in this run has none said: its row is already there.
 func (c *placedCheck) dropped() {
-	gone, err := projectPlaces{l: c.l, files: c.from}.dropped(c.tree)
+	now := toPlace{unused: c.from.unused}
+	for _, tool := range c.from.tools() {
+		now.files = append(now.files, c.built[tool]...)
+	}
+	gone, err := projectPlaces{l: c.l, files: now}.dropped(c.tree)
 	if err != nil {
 		c.unchecked("the placed files the lock holds were not all checked: " + err.Error())
 		return
 	}
 	for _, f := range gone.Files {
-		if c.named(f.Path) {
+		_, answered := c.built[f.Tool]
+		if c.named(f.Path) || !answered && slices.Contains(c.from.tools(), f.Tool) {
 			continue
 		}
 		msg := "the placed file " + f.Path + ": " + gone.firsts[f.Path](c.say)
@@ -42,15 +49,13 @@ func (c *placedCheck) beside(at string) string {
 	tool, name, _ := strings.Cut(strings.TrimPrefix(at, path.Join(".gragas", presetsDir)+"/"), "/")
 	version := "release " + c.l.Pin.Version
 	own, owns := c.from.owns[tool]
-	if _, packaged := c.from.packaged[tool]; packaged && !c.holds(at) {
-		return "the plugin of " + tool + " " + readsNoOwn
-	}
+	placed := func(f project.PlaceFile) bool { return f.Path() == at }
 	switch {
-	case slices.ContainsFunc(c.from.files, func(f project.PlaceFile) bool { return f.Path() == at }), c.holds(at), owns && own == name:
+	case slices.ContainsFunc(c.from.files, placed), slices.ContainsFunc(c.built[tool], placed), c.holds(at), owns && own == name:
 		return ""
 	case owns:
 		return "the plugin " + version + " ships for " + tool + " reads " + own + " of the project's own, and no other file"
-	case slices.Contains(c.tools(), tool):
+	case slices.Contains(c.from.tools(), tool):
 		return "the plugin " + version + " ships for " + tool + " reads no file of the project's own here"
 	}
 	if c.from.unused[tool] {
