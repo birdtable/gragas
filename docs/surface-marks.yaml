@@ -1026,3 +1026,5 @@ changes:
     reason: "model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal."
   - step: "db81fa011488eb50e6ba447d5f3d6cfa32b43c7d865c96c616f7e71f26db42bb"
     reason: "model.PresetEntry gains Trial (json trial, omitempty), set where every rule that holds the entry is on trial, so the entry is held to the severity it is built at. Internal."
+  - step: "7140a6a4473090a5b08243c4f782b465e3ea5b4fe2e56b337613be03fdb44f46"
+    reason: "model gains SuppressedRule and the OwnWords covered, twice and unjudged, and model.ProjectCheck gains Suppressed, so a project's own lines are listed by group and its suppressions counted by rule. Internal."

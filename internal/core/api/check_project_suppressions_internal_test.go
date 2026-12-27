@@ -54,6 +54,12 @@ func TestANewIgnoreCommentWantsAWaiverThatClearsItsRule(t *testing.T) {
 		line(13, "a.go", "x() //nolint // w-2"),
 		line(14, "a.go", "x() //nolint:aa // w-6"),
 	})
+	// every line, old and new, counts for its rule, and those a waiver clears
+	// are not among the uncited
+	rows := []model.SuppressedRule{{Rule: "go.a.1", Count: 11, Uncited: 9}, {Rule: "go.b.1", Count: 1, Uncited: 1}}
+	if got := suppressionChecks(s, lines, model.ProjectCheck{}).Suppressed; !slices.Equal(got, rows) {
+		t.Errorf("the suppressions by rule are %+v, want %+v", got, rows)
+	}
 	// the counts are not given what a waiver clears: lines 3 and 11
 	if len(kept) != 11 || slices.ContainsFunc(kept, func(c audit.Counted) bool { return c.Line == 3 || c.Line == 11 }) {
 		t.Errorf("left for the counts: %v", kept)

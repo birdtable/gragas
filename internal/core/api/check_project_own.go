@@ -2,7 +2,7 @@ package coreapi
 
 // What the project's own lines make of the release's file for a tool, as the
 // tool's plugin compares the two (spec S14, S42): a rule the built file does not
-// give the linter is a finding, and each own line that is not covered is listed.
+// give the linter is a finding, and each own line is listed.
 
 import (
 	"context"
@@ -19,10 +19,6 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 )
-
-// ownTwice is a line without effect, for the project's own files set the same
-// thing again.
-const ownTwice model.OwnWord = "twice"
 
 // compare asks the plugin of tool to compare the project's own files with built,
 // the files placed for it with those lines in them. What could not be compared
@@ -79,7 +75,7 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 		case line.Looser == nil && line.Verdict != plugin.VerdictCovered && line.Verdict != plugin.VerdictExtra:
 			found(line.Rule, line.File, line.Line, where+" is not judged: the plugin can't tell whether it is weaker than "+release+"'s")
 		}
-		if e, listed := c.ownLine(tool, line); listed && !slices.Contains(c.out.Own, e) {
+		if e := c.ownLine(tool, line); !slices.Contains(c.out.Own, e) {
 			c.out.Own = append(c.out.Own, e)
 		}
 	}
@@ -186,15 +182,14 @@ func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) []plug
 	return out
 }
 
-// ownLine is line as one of the project's own, and whether it is listed: a
-// covered line is the release's.
-func (c *placedCheck) ownLine(tool string, line plugin.CompareLine) (model.OwnEntry, bool) {
+// ownLine is line as one of the project's own.
+func (c *placedCheck) ownLine(tool string, line plugin.CompareLine) model.OwnEntry {
 	e := model.OwnEntry{File: line.File, Tool: tool, Key: line.Rule, On: true, Value: canonText(line.Theirs)}
 	show := maskedShown(c.names)
 	says := ""
 	switch line.Verdict {
 	case plugin.VerdictCovered:
-		return e, false
+		e.Word, says = model.OwnCovered, "the same as the release's"
 	case plugin.VerdictStricter:
 		e.Word, says = model.OwnDiffers, "differs from the release's"
 	case plugin.VerdictWeaker:
@@ -202,13 +197,17 @@ func (c *placedCheck) ownLine(tool string, line plugin.CompareLine) (model.OwnEn
 	case plugin.VerdictExtra:
 		e.Word, says = model.OwnAdded, "added"
 	case plugin.VerdictTwice:
-		e.Word, says = ownTwice, "set twice"
+		e.Word, says = model.OwnTwice, "set twice"
+	}
+	// as judgeCompared finds it: neither side is known to be the looser
+	if line.Looser == nil && line.Verdict == plugin.VerdictStricter {
+		e.Word, says = model.OwnUnjudged, "not judged"
 	}
 	e.Msg = line.File + ":" + strconv.Itoa(line.Line) + ": " + tool + " " + show(line.Rule) + ": " + says
 	if value := maskedValue(c.names, e.Value); value != "" {
 		e.Msg += ", value " + show(value)
 	}
-	return e, true
+	return e
 }
 
 // say is text as a finding of c says it.

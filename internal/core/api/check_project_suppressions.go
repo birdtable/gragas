@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -161,6 +162,7 @@ func suppressionChecks(s suppressions, lines *ignoreLines, out model.ProjectChec
 	}
 	out = flagChecks(s, lines, out)
 	out = patternChecks(s, lines, out)
+	out.Suppressed = suppressedRules(s, lines)
 	out.Exempt = append(out.Exempt, anyCommit(lines.oldLines(), forms)...)
 	for _, c := range lines.oldLines() {
 		for _, x := range s.judge(c) {
@@ -169,6 +171,32 @@ func suppressionChecks(s suppressions, lines *ignoreLines, out model.ProjectChec
 					x.rule.ID, x.tool, s.say(x.entry), s.say(c.File), c.Line, forms[c.Kind].speaks().old))
 			}
 		}
+	}
+	return out
+}
+
+// suppressedRules counts, by rule, what the comments and ignore files of the
+// head silence, the old and the new, and how many of those no waiver clears.
+func suppressedRules(s suppressions, lines *ignoreLines) []model.SuppressedRule {
+	counts := map[model.RuleID]model.SuppressedRule{}
+	for _, c := range slices.Concat(lines.oldLines(), lines.newLines()) {
+		// a file that could not be read stands at no line, and silences nothing
+		// that can be counted
+		if c.Line == 0 {
+			continue
+		}
+		for _, x := range s.judge(c) {
+			n := counts[x.rule.ID]
+			n.Rule, n.Count = x.rule.ID, n.Count+1
+			if !x.cleared {
+				n.Uncited++
+			}
+			counts[x.rule.ID] = n
+		}
+	}
+	var out []model.SuppressedRule
+	for _, id := range slices.Sorted(maps.Keys(counts)) {
+		out = append(out, counts[id])
 	}
 	return out
 }

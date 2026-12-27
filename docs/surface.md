@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:490504af04f183748b322c4996565a311c537b2331fdc9259cc8dcef8b042d44`
+Listing digest: `sha256:a4c73605d36f53606d6dbe00add4c460101c43887a710879d9bfa7714b69cb99`
 
-Listing sum: `1f94a86987df7e1f0836a2dac3cd80675e9b3aebaa709e0f4ff92c6afe67a761`
+Listing sum: `90d54f0dcf100ec4b8b8e69fbb5034cd4285963b8d560942c60cea6efc1bf6a7`
 
 ## internal/port
 
@@ -218,7 +218,7 @@ Listing sum: `1f94a86987df7e1f0836a2dac3cd80675e9b3aebaa709e0f4ff92c6afe67a761`
 
 ## internal/model
 
-1024 exported names.
+1028 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -784,8 +784,11 @@ Listing sum: `1f94a86987df7e1f0836a2dac3cd80675e9b3aebaa709e0f4ff92c6afe67a761`
 - `OutputLines` (const) **internal**: `OutputFormat = "lines"` - The three output formats.
 - `OutputSARIF` (const) **internal**: `OutputFormat = "sarif"` - The three output formats.
 - `OwnAdded` (const) **internal**: `OwnWord = "added"` - OwnAdded is an entry the release does not have, or has off, or one more of an entry it has.
+- `OwnCovered` (const) **internal**: `OwnWord = "covered"` - OwnCovered is one the release holds already.
 - `OwnDiffers` (const) **internal**: `OwnWord = "differs"` - OwnDiffers is one the release has with another severity, value or options.
-- `OwnEntry` (type) **internal**: `` struct{File string `json:"file"`; Tool string `json:"tool"`; Key string `json:"key"`; On bool `json:"on"`; Word OwnWord `json:"word"`; Severity string `json:"severity,omitempty"`; Value string `json:"value,omitempty"`; Options string `json:"options,omitempty"`; Msg string `json:"msg"`} `` - OwnEntry is one entry of a tool that a project's own settings add or change.
+- `OwnEntry` (type) **internal**: `` struct{File string `json:"file"`; Tool string `json:"tool"`; Key string `json:"key"`; On bool `json:"on"`; Word OwnWord `json:"word"`; Severity string `json:"severity,omitempty"`; Value string `json:"value,omitempty"`; Options string `json:"options,omitempty"`; Msg string `json:"msg"`} `` - OwnEntry is one entry of a tool that a project's own settings hold.
+- `OwnTwice` (const) **internal**: `OwnWord = "twice"` - OwnTwice is a line without effect, for the project's own files set the same thing again.
+- `OwnUnjudged` (const) **internal**: `OwnWord = "unjudged"` - OwnUnjudged is one the tool's plugin can't rank against the release's.
 - `OwnWeaker` (const) **internal**: `OwnWord = "weaker"` - OwnWeaker is one the release has on that the project has with a lower severity, or with a value the tool's plugin ranks weaker.
 - `OwnWord` (type) **internal**: `string` - OwnWord is how an entry of a project's own settings stands to the release's.
 - `PackageManifest` (type) **internal**: `` struct{Format int `json:"format"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds,omitempty"`; Name string `json:"name,omitzero"`} `` - PackageManifest is a package's manifest (<package>/.gragas/manifest.json, spec 16.5): it narrows the pin's parts and kinds for the package, never widens them.
@@ -860,7 +863,7 @@ Listing sum: `1f94a86987df7e1f0836a2dac3cd80675e9b3aebaa709e0f4ff92c6afe67a761`
 - `PresetYAML` (const) **internal**: `PresetFormat = "yaml"` - The three preset formats.
 - `Problem` (type) **internal**: `struct{Line int; Msg string}` - Problem is one way a document fails a schema: the line of the place in the document that failed (0 when unknown) and a sentence saying how.
 - `ProgramKind` (type) **internal**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Description string `json:"description,omitempty"`} `` - ProgramKind is a named trait of a program, such as service or library.
-- `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`; Holds *HoldsRecord `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
+- `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Suppressed []SuppressedRule `json:"suppressed,omitempty"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`; Holds *HoldsRecord `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.HeldByOwnCheck` (method) **internal**: `func() []string` - HeldByOwnCheck is HeldByOwnCheck of the check's rows.
 - `ProjectCheck.Left` (method) **internal**: `func(otherParts bool) (rules, must int)` - Left is how many rules the rows of p leave unchecked for the one reason, otherParts, and how many of those are a must.
 - `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, and each must rule a missing build left unread.
@@ -1116,6 +1119,7 @@ Listing sum: `1f94a86987df7e1f0836a2dac3cd80675e9b3aebaa709e0f4ff92c6afe67a761`
 - `SubjectPath` (const) **internal**: `ExplainSubject = "path"` - SubjectPath is a path of the project: the rules scoped to it.
 - `SubjectRule` (const) **internal**: `ExplainSubject = "rule"` - SubjectRule is a rule, by its id or an alias it had.
 - `SupersedeDecision` (type) **internal**: `struct{Old string; Slug string; Title, Text string; Rejected []string; Files PlanFiles}` - SupersedeDecision replaces a decision with a new record that names it.
+- `SuppressedRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Count int `json:"count"`; Uncited int `json:"uncited"`} `` - SuppressedRule is how often a project silences one rule in its tools' own comments and ignore files.
 - `Table` (type) **internal**: `struct{Columns []Column; Rows [][]string}` - Table is columns and rows of text.
 - `TableRewrite` (type) **internal**: `struct{Writes []RuleWrite; Lines int}` - TableRewrite is the write validate plans: each table file with a line that is not in its canonical form, whole, in that form.
 - `Tag` (type) **internal**: `struct{Name string; Commit string}` - Tag is a tag of a repository and the commit it names.
@@ -2486,3 +2490,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c4ca8b5ff933acd0a9b62d06d99a755bc11d588ea8d96df955f268a8f4a1f284` model.GateNoBuildInstalled is said for the tools that read a release from an installed build alone, those whose plugin names where one lies and builds nothing. Internal.
 - step `ef208f6ac72d871315f379a148c22a2c2aa1d12af30c6553e8d9c1c45b4eeb83` model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal.
 - step `db81fa011488eb50e6ba447d5f3d6cfa32b43c7d865c96c616f7e71f26db42bb` model.PresetEntry gains Trial (json trial, omitempty), set where every rule that holds the entry is on trial, so the entry is held to the severity it is built at. Internal.
+- step `7140a6a4473090a5b08243c4f782b465e3ea5b4fe2e56b337613be03fdb44f46` model gains SuppressedRule and the OwnWords covered, twice and unjudged, and model.ProjectCheck gains Suppressed, so a project's own lines are listed by group and its suppressions counted by rule. Internal.

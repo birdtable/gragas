@@ -25,6 +25,8 @@ type ProjectDoc struct {
 	// MustNotInCI is model.ProjectCheck.MustNotInCI, absent for none.
 	MustNotInCI int              `json:"must_rules_not_known_in_ci,omitzero"`
 	Own         []model.OwnEntry `json:"own,omitempty"`
+	// Suppressed is absent for a project that silences no rule.
+	Suppressed []model.SuppressedRule `json:"suppressed,omitempty"`
 	// ProjectChecks is absent for a project with no checks file.
 	ProjectChecks []model.HeldRow `json:"project_checks,omitzero"`
 	// FileSets is absent for a project whose check judged no file set.
@@ -54,6 +56,7 @@ func ProjectDocOf(p model.ProjectCheck, word model.Word) ProjectDoc {
 	return ProjectDoc{Schema: CheckSchema, Contract: model.ContractVersion, Command: "check", Word: string(word),
 		Findings: found, NotJudged: p.NotJudged(), MustNotInCI: p.MustNotInCI, Exempt: append([]string{}, p.Exempt...),
 		NotChecked: append([]model.NotChecked{}, p.NotChecked...), Own: slices.Clone(p.Own),
+		Suppressed:    slices.Clone(p.Suppressed),
 		ProjectChecks: slices.Clone(p.ProjectChecks), FileSets: slices.Clone(p.FileSets), Given: slices.Clone(p.Given),
 		Recorded: slices.Clone(p.Recorded), RecordedNotChecked: len(model.RecordedUnchecked(p.Recorded))}
 }
