@@ -83,7 +83,7 @@ func (c *placedCheck) namedFile(repo fs.FS, places []string, tool string, s *plu
 		c.unchecked(tool + ": whether " + at + " is named was not checked: " + err.Error())
 		return
 	}
-	paste := "; add to " + lines[0].Where + ": " + lines[0].Text
+	paste := "; " + addLine(lines[0], "put it in the tool's config yourself", lines[0].Text)
 	if s.At != nil {
 		c.loadedAt(repo, tool, s.At, at, unread, paste)
 		return

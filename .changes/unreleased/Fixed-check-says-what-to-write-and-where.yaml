@@ -1,0 +1,3 @@
+kind: Fixed
+body: "Where no `Taskfile.yml` is there, the finding of `check` says to write one and with what, in place of \"mend what this names\". Where `check` can name no file for a line, its fix says so in a sentence of its own and no longer reads \"add to no file\"."
+time: 2026-12-27T21:00:00.000000000Z
