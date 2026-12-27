@@ -20,6 +20,12 @@ if [ -n "${GITHUB_ENV:-}" ]; then
   echo "GRAGAS_DEV_RELEASES=$GRAGAS_DEV_RELEASES" >> "$GITHUB_ENV"
 fi
 
+# go-lib's changes job lists packages and runs none of the tools, and no cache holds them for it.
+if [ "${GITHUB_JOB:-}" = changes ]; then
+  echo "changes only lists packages: no tools here"
+  exit 0
+fi
+
 # The tools: go-task is the release binary of tools.lock, which the shared tools folder (test.yml's tools-bin) holds from
 # the nightly's cache and puts on PATH before this runs; where it is not there (a run that has no shared folder) it is built
 # from the pinned tools module, as before. Then task tools fetches the module cache, builds the go
