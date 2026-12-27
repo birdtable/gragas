@@ -334,7 +334,7 @@ Before the first sandboxed step of a run, and with `sandbox: netblock` before th
 
 ## The managed root files
 
-No tool lays down root files from a template, a repository copies the starting configs from `presets/`. `.gitattributes`, `hooks/` and the secret scan's two configs stay hand-written, and a change to one is the review's to read.
+No tool lays down root files from a template. `.gitattributes`, `hooks/` and the secret scan's two configs stay hand-written, and a change to one is the review's to read.
 
 ## Releases
 
