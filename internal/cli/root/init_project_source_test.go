@@ -82,6 +82,28 @@ func TestInitOfAProjectJudgesTheSourceBeforeAnyRead(t *testing.T) {
 	}
 }
 
+// TestInitWithNoVersionHidesAListedNameInARefusedHash: a typed hash that is
+// refused before the source is asked for its newest version is said with the
+// names list laid on it whole, before it is cut.
+//
+// Risk: a listed name typed as a hash is shown.
+func TestInitWithNoVersionHidesAListedNameInARefusedHash(t *testing.T) {
+	t.Parallel()
+	hash := "t2:" + strings.Repeat("a", 66) + " zorbquux quux"
+	j := initProcess(t, nil, "--kind", "project", "--rulebook", "demo", "--from", "/src/demo", "--parts", "core", "--content-hash", hash)
+	var asked atomic.Int32
+	j.p.Config.CacheDir = fakeCache()
+	j.p.Remote = func(string) (port.Remote, error) { return NoRemote{}, nil }
+	j.p.Medium = func(string) (port.Medium, error) { return askCounter{Medium: NoMedium{}, n: &asked}, nil }
+	j.sc.out.SeedOutside(namesAt(), "^zorbquux quux$\n")
+	j.p.Config.NamesFile = namesAt()
+	code := j.run()
+	all := j.told() + sayOf(j)
+	if code != exit.Usage || !strings.Contains(all, "which is no content hash") || strings.Contains(all, "zorbquux") || asked.Load() != 0 {
+		t.Errorf("exit %d, the source asked %d times; want %d, never asked, the hash refused and the name hidden:\n%s", code, asked.Load(), exit.Usage, all)
+	}
+}
+
 // refusedListing is a listing an adapter refused, with the one line that mends it.
 type refusedListing struct{ model.Refusal }
 
