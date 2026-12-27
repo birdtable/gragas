@@ -127,6 +127,10 @@ func TestTheJourneyOfAProjectWithTheFiveServedToolsEndsDone(t *testing.T) {
 			if code != 0 || j.sc.closing() != model.Done {
 				t.Fatalf("check: exit %d, %q\n%s", code, j.sc.closing(), said)
 			}
+			// The book binds nothing in play, so a failed build ends nothing.
+			if strings.Contains(said, "were not held") {
+				t.Errorf("check could not hold the placed files:\n%s", said)
+			}
 			if !installed && strings.Contains(said, "installed build") {
 				t.Errorf("with no package installed, check speaks of an installed build:\n%s", said)
 			}
