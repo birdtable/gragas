@@ -143,7 +143,7 @@ func boundAt(book model.Book, b audit.Binding) (bound model.Binding, trial, ok b
 // behind is the bindings that hold the entry of bd: those of the active and
 // trial rules of its tool and key below the review rung, and of its target for
 // a tool whose presets are written by hand. The entry is on trial where all of
-// those rules are, as a build has it.
+// those rules are. A build decides by key and target, so the two can differ.
 func behind(book model.Book, bd model.Binding) (out []model.Binding, trial bool) {
 	byTarget := slices.Contains(book.Identity.HandWrittenPresets, bd.Tool)
 	active := false
