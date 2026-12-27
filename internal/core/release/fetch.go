@@ -82,7 +82,7 @@ type Fetched struct {
 	// content hash gave.
 	Hash string
 	// Commit is the commit the tag names, which the lock keeps, or Want.Commit
-	// where Filled is set.
+	// where Filled is set and no tag was asked for.
 	Commit string
 	// Moved is set when the lock held the tag at another commit. It warns;
 	// it never refuses the release by itself.
@@ -94,8 +94,9 @@ type Fetched struct {
 	// Fresh is true when the release was fetched now, and false when the
 	// copy already in the cache was held to the hash and kept.
 	Fresh bool
-	// Filled is true for a copy made from an installed package: no tag was
-	// looked at, so Tag says nothing and Commit is the word of the lock.
+	// Filled is true for a copy made from an installed package. Where the
+	// source was asked for its tag, Tag is what it said and Commit is the
+	// tag's; where it was not, Tag says nothing and Commit is Want.Commit.
 	Filled bool
 	// WithdrawnChecked is false when no withdrawn list was given, so this
 	// fetch says nothing of a withdrawal.

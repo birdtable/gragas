@@ -5,16 +5,20 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/model"
 )
 
 // refusedPlan is err, why init made no plan, as the run ends on it: a release
 // refused, for its hash or for what it places, or a pin refused with its hint,
 // ends the run refused and says the next step; again is the line to type
-// after. A release that asks for a newer gragas ends it not ready. Any other
-// error, a disk or a network that failed, is itself and ends
-// it failed.
+// after. A refusal whose word is not ready ends it so, and so does a release
+// that asks for a newer gragas. Any other error, a disk or a network that
+// failed, is itself and ends it failed.
 func (f ProjectInit) refusedPlan(err error, again string, say func(string) string) error {
 	if ref, ok := errors.AsType[*release.Refusal](err); ok {
+		if ref.Word == model.NotReady {
+			return &apply.NotReadyError{Reason: ref.Msg, Hint: ref.Hint, Advice: ref.Advice}
+		}
 		return &apply.RefusedError{Reason: ref.Msg, Hint: ref.Hint, Advice: ref.Advice}
 	}
 	if what, asks, ok := NewerEngine(err); ok {
@@ -40,8 +44,11 @@ func (f ProjectInit) refusedPlan(err error, again string, say func(string) strin
 // refusedHint is the next step over ref, a release refused though it was
 // built. A content hash the form gives may be the wrong one, so the maintainer
 // says the right one; where the tag states the hash, no flag mends what the
-// tag holds.
+// tag holds. The hash of a move of the parts is the lock's, which nobody typed.
 func (f ProjectInit) refusedHint(ref *release.Refused) string {
+	if ref.Given && f.moved != nil {
+		return holdHint(pinned{rulebook: f.Rulebook, version: f.Version, field: lockFingerprint})
+	}
 	if ref.Given {
 		return "ask the maintainer of " + f.Rulebook + " for the content hash of release " + f.Version + ", and give that one with --content-hash"
 	}

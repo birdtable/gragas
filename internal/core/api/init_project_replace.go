@@ -58,7 +58,15 @@ func unlockedPin(ctx context.Context, p port.Ports, root model.Root, f ProjectIn
 	if version != "" && version != pin.Version {
 		typed = ""
 	}
-	why, err = holdsSource(ctx, p, rs, pin, typed)
+	// the named package is of the release the command names, so it can stand for
+	// the pin's release only where they are one
+	read := readPinned
+	if (version == "" || version == pin.Version) && (f.Source == "" || f.Source == pin.Source) {
+		read = func(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pinnedRelease, error) {
+			return f.Installed.read(ctx, p, rs, pin, false)
+		}
+	}
+	why, err = holdsSource(ctx, p, rs, pin, typed, read)
 	if err != nil {
 		return nil, "", planRefusal(err, sourceOf(pin, typed, contentHashFlag), "")
 	}
@@ -80,6 +88,9 @@ func sourceOf(pin model.Pin, hash, field string) pinned {
 	return pinned{role: "project", rulebook: pin.Rulebook, version: pin.Version, source: pin.Source, hash: hash, field: field}
 }
 
+// pinReader reads one pinned release, as readPinned does.
+type pinReader func(context.Context, port.Ports, Releases, pinned) (pinnedRelease, error)
+
 // notMade is said of a release whose tag states no fingerprint, after its name.
 const notMade = "was not made with gragas release"
 
@@ -91,11 +102,11 @@ const notMade = "was not made with gragas release"
 // tells the two apart (release.TagStates); a versions folder has no tag and is
 // no source. typed, the tree's hash given by a person who has it from the owner,
 // stands for a fingerprint the tag does not state. A release that is refused,
-// its tag's message included, or that cannot be read is an error.
-func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, typed string) (string, error) {
+// its tag's message included, or that cannot be read is an error. read reads it.
+func holdsSource(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, typed string, read pinReader) (string, error) {
 	rs.Fetch = true
 	want := sourceOf(pin, typed, contentHashFlag)
-	got, err := readPinned(ctx, p, rs, want)
+	got, err := read(ctx, p, rs, want)
 	if ref, ok := errors.AsType[*release.Refused](err); ok && ref.NotBuilt && ref.Cause == release.FileMissing {
 		return release.NoTable, nil
 	}
@@ -204,6 +215,9 @@ func (f ProjectInit) movingParts(p port.Ports, root model.Root) (ProjectInit, er
 	other := asPinned.otherThan(pin)
 	if f.ContentHash != lock.Fingerprint {
 		other = append(other, contentHashFlag)
+	}
+	if f.Installed.named() != "" {
+		other = append(other, packageFlag)
 	}
 	if len(other) > 0 {
 		flags := strings.Join(other, ", ")

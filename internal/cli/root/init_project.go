@@ -46,7 +46,7 @@ func (s *session) alreadyPinned(ctx context.Context) int {
 // a built release with no lock answers everything, with fill what the plan's
 // lines say of it (atPin). Any other pin ends the run, with the code answered.
 func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Ports, root model.Root, f *initFlags) (fill map[string][]string, code int, ok bool) {
-	old, built, err := coreapi.UnlockedPin(ctx, world, root, coreapi.ProjectInit{Releases: s.releases(true, ""), Rulebook: f.rulebook, Version: f.version, ContentHash: f.contentHash})
+	old, built, err := coreapi.UnlockedPin(ctx, world, root, coreapi.ProjectInit{Releases: s.releases(true, ""), Rulebook: f.rulebook, Version: f.version, ContentHash: f.contentHash, Installed: f.installed})
 	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
 		return nil, s.end(ending{word: r.Word(), what: r.Observed(), next: r.Hint(), prose: r.Advice()}), false
 	}
@@ -168,7 +168,7 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	// placed in the cache, then verified before any use, a mismatch being
 	// discarded.
 	read := func(f initFlags, kinds []string) (coreapi.ProjectChoices, error) {
-		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds, Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Engine: s.build.Version}
+		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds, Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Engine: s.build.Version, Installed: f.installed}
 		form.Releases = s.releases(true, "")
 		if err := form.CheckRelease(world); err != nil {
 			return coreapi.ProjectChoices{}, fmt.Errorf("read the release: %w", err)
@@ -221,9 +221,23 @@ func (s *session) projectForm(cmd *cobra.Command, f initFlags, fill map[string][
 		Places:   places,
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
 		Parts: f.parts, Kinds: f.kinds, Publishers: f.publishers, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
-		Moves: f.moves,
-		Files: projectFiles(), OpenHistory: func() (port.History, error) { return s.p.History("init") },
+		Moves: f.moves, Installed: f.installed,
+		Files: projectFiles(), OpenHistory: s.initHistory,
 	}, err
+}
+
+// initHistory opens the history init reads the project's units by.
+func (s *session) initHistory() (port.History, error) { return s.p.History("init") }
+
+// filled sets what no flag gave of f: from the pin where the folder has one
+// that answers (overPin), and else by answers.
+func (s *session) filled(ctx context.Context, cmd *cobra.Command, world port.Ports, root model.Root, f *initFlags, pinned bool) (fill map[string][]string, code int, ok bool) {
+	if pinned {
+		if fill, code, ok = s.overPin(ctx, cmd, world, root, f); !ok || fill != nil {
+			return fill, code, ok
+		}
+	}
+	return s.answers(ctx, cmd, world, f)
 }
 
 // initProject runs the project form; pinned says the folder has a pin.
@@ -240,18 +254,15 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	var fill map[string][]string
-	if pinned {
-		var code int
-		if fill, code, ok = s.overPin(ctx, cmd, world, root, &f); !ok {
-			return code
+	f.installed = &coreapi.InitPackage{Name: f.pkg, Root: root, Files: projectFiles(), OpenHistory: s.initHistory}
+	if cmd.Flags().Changed("package") {
+		if err := f.installed.Check(); err != nil {
+			return s.usage(err.Error(), helpLine(cmd))
 		}
 	}
-	if fill == nil {
-		var code int
-		if fill, code, ok = s.answers(ctx, cmd, world, &f); !ok {
-			return code
-		}
+	fill, code, ok := s.filled(ctx, cmd, world, root, &f, pinned)
+	if !ok {
+		return code
 	}
 	s.applied = applyGiven(cmd)
 	form, err := s.projectForm(cmd, f, fill)

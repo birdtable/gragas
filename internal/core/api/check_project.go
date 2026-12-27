@@ -199,7 +199,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if lost != "" {
 		installed = append(installed, unheldRules(rep.Book, bs, lost, liveRows(repo, date))...)
 	}
-	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, rows...)
+	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, placeSaidOnce(out.NotChecked, rows)...)
 	var hooks []model.WiringLine
 	rulesOf := func(tool string) (int, []model.RuleID) {
 		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, liveRows(repo, date))

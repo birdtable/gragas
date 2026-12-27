@@ -42,7 +42,9 @@ type upgradeRead struct {
 	given, givenHash string
 	// publishers are the publishers of checks the command says yes to.
 	publishers []string
-	said       sayer // a word of a stop as it may be said, before it is quoted
+	// packages reads a release from an installed package.
+	packages *upgradePackages
+	said     sayer // a word of a stop as it may be said, before it is quoted
 	// say is a word of the plan as the names list lets it be said.
 	say func(string) string
 }
@@ -81,6 +83,8 @@ type upgradeGot struct {
 	code codeYes
 	src  upgradeSource
 	to   pinnedRelease
+	// place is where the target is installed, for the next lock.
+	place string
 }
 
 // installedBuild is one installed build of the release: the folder it lies in,
@@ -101,18 +105,22 @@ func notReadyUpgrade(way wayOn, format string, args ...any) error {
 	return &upgradeStop{word: model.NotReady, wayOn: way, msg: fmt.Sprintf(format, args...)}
 }
 
-// fetched is the release pin names, fetched into the cache from the pin's own
-// source and held to what pin holds. One refused is refused with hint as the
-// way out; one that cannot be read is not ready.
-func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string) (pinnedRelease, error) {
+// fetched is the release pin names, as read reads it: fetched into the cache
+// from the pin's own source, or from an installed package, and held to what pin
+// holds. One refused is refused with hint as the way out; one that cannot be
+// read is not ready. A stop of read's own stays as it is.
+func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string, read moveReader) (pinnedRelease, error) {
 	rs := r.ask.Releases
 	rs.Fetch = true
-	got, err := readPinned(ctx, r.p, rs, pin)
+	got, err := read(ctx, r.p, rs, pin)
 	if err == nil {
 		return got, nil
 	}
 	if ctx.Err() != nil {
 		return pinnedRelease{}, ctx.Err()
+	}
+	if stop, ok := errors.AsType[*upgradeStop](err); ok {
+		return pinnedRelease{}, stop
 	}
 	why := err.Error()
 	if pe, ok := errors.AsType[*ParentError](err); ok && pe.Why != "" {
@@ -184,7 +192,7 @@ func (r upgradeRead) locked(ctx context.Context) (pinnedRelease, error) {
 	version := r.lock.ReleaseVersion()
 	pin := pinned{role: "release", rulebook: r.l.Pin.Rulebook, version: version, source: r.l.Pin.Source,
 		hash: r.lock.Fingerprint, field: r.lockFile + ": fingerprint", commit: r.lock.Commit}
-	got, err := r.fetched(ctx, pin, "put "+r.lockFile+" back as it was committed, or "+r.maintainer("whether release "+version+" was changed"))
+	got, err := r.fetched(ctx, pin, "put "+r.lockFile+" back as it was committed, or "+r.maintainer("whether release "+version+" was changed"), r.packages.ofLock)
 	if err != nil {
 		return pinnedRelease{}, err
 	}
