@@ -76,9 +76,9 @@ const prettierGood = "const a = \"x\";\nconst total = add(\n  veryLongArgumentNu
 
 // TestTheExplorersPrettierConfigHoldsEachOfItsKeys: a file formatted to the
 // config passes, and for each key a file that differs in that key alone is
-// listed, so each value is one Prettier reads and holds. The control is the
-// semicolon-free plant under the config with semi turned off, which passes: the
-// plant is a file the key decides.
+// listed, so each value is one Prettier reads and holds. The controls turn a key
+// to another value, under which its plant passes: the plant is a file that key
+// decides.
 func TestTheExplorersPrettierConfigHoldsEachOfItsKeys(t *testing.T) {
 	dir := prettierRoot(t)
 	put1(t, dir, ".prettierrc.yaml", prettierText(t))
@@ -109,10 +109,21 @@ func TestTheExplorersPrettierConfigHoldsEachOfItsKeys(t *testing.T) {
 			t.Errorf("the %s plant: ok %v, want it listed (a key of the config is not held):\n%s", key, ok, out)
 		}
 	}
-	// The control: semi turned off takes the semicolon-free plant.
-	put1(t, dir, ".prettierrc.yaml", strings.Replace(prettierText(t), "semi: true", "semi: false", 1))
-	put1(t, dir, "x.ts", plants["semi"])
-	if out, ok := prettierLists(t, dir); !ok {
-		t.Errorf("semi off does not take the semicolon-free file, so its plant tests nothing:\n%s", out)
+	// The controls: a key set to another value takes its plant.
+	for key, turn := range map[string][2]string{
+		"semi":    {"semi: true", "semi: false"},
+		"indent":  {"tabWidth: 2", "tabWidth: 4"},
+		"props":   {"quoteProps: as-needed", "quoteProps: preserve"},
+		"spacing": {"bracketSpacing: true", "bracketSpacing: false"},
+	} {
+		turned := strings.Replace(prettierText(t), turn[0], turn[1], 1)
+		if turned == prettierText(t) {
+			t.Fatalf("the config holds no %q to turn", turn[0])
+		}
+		put1(t, dir, ".prettierrc.yaml", turned)
+		put1(t, dir, "x.ts", plants[key])
+		if out, ok := prettierLists(t, dir); !ok {
+			t.Errorf("%q does not take the %s plant, so the plant tests nothing:\n%s", turn[1], key, out)
+		}
 	}
 }
