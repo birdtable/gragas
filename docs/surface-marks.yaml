@@ -1030,3 +1030,5 @@ changes:
     reason: "model gains SuppressedRule and the OwnWords covered, twice and unjudged, and model.ProjectCheck gains Suppressed, so a project's own lines are listed by group and its suppressions counted by rule. Internal."
   - step: "fba0b53b198b74ed1ba2853699f59a328199c4b15b6cdeb69a84e2157341bced"
     reason: "Contract 3.1: model.HoldsRecord gains OwnUnexplained and Suppressed, and the holds document and its TypeScript the members own_unexplained and suppressed, each with a default, so a 3.0 file still reads."
+  - step: "55819b184af766c37d3afa9bd79395b1b10e812067c89a1d56c1a5e26ba545ca"
+    reason: "model.DocumentsEngine names 0.8.0, the first release that writes contract 3.1. Internal."

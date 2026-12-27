@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:10429765d87abf643bbc99771ee1c32aab6510309bd2f49007e54828764616e9`
+Listing digest: `sha256:139a862bd490eaf78db3756e0c54d2e91e8c1faec1f71882ef50320bea4d0dbc`
 
-Listing sum: `8c760448e89b83b1d45b6bd65545ceffc41f5aece8c2e7f96091cc846f5db394`
+Listing sum: `e1f79f613392ea75519666722cd964b1752ddc0d508b8216b7537266db02f95e`
 
 ## internal/port
 
@@ -428,7 +428,7 @@ Listing sum: `8c760448e89b83b1d45b6bd65545ceffc41f5aece8c2e7f96091cc846f5db394`
 - `DocsProfile` (type) **internal**: `struct{Name string; Fields []DocsField; RuleURL string; GuideURL string; Nav DocsNav}` - DocsProfile is how a docs host takes the exported pages.
 - `DocsRequest` (type) **internal**: `struct{Profile string; Out, Below string; Here Root; Pinned bool; PinFile string; NamesFile string; Engine, Run string}` - DocsRequest is the request of docs: the profile the pages are written for, the folder they go into, and where the command runs.
 - `DocsTarget` (type) **internal**: `struct{Rule string; Guide string; Anchor string; URL string; Explorer string}` - DocsTarget is where a rule's page, or a section of a guide, is published.
-- `DocumentsEngine` (const) **internal**: `= "0.7.1"` - DocumentsEngine is the oldest gragas that reads the documents this one writes, contract 3.1's.
+- `DocumentsEngine` (const) **internal**: `= "0.8.0"` - DocumentsEngine is the oldest gragas that reads the documents this one writes, contract 3.1's.
 - `Done` (const) **internal**: `Word = "done"` - The eight closing words.
 - `DraftGuide` (type) **internal**: `struct{Part, Concern string; Guide GuideRef; Files PlanFiles}` - DraftGuide is the request of the draft step: the rules of one guide at its tag, drafted into one concern of one part.
 - `DryRunFooter` (type) **internal**: `struct{Flag string}` - DryRunFooter ends a screen of a plan that was not applied.
@@ -2496,3 +2496,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `db81fa011488eb50e6ba447d5f3d6cfa32b43c7d865c96c616f7e71f26db42bb` model.PresetEntry gains Trial (json trial, omitempty), set where every rule that holds the entry is on trial, so the entry is held to the severity it is built at. Internal.
 - step `7140a6a4473090a5b08243c4f782b465e3ea5b4fe2e56b337613be03fdb44f46` model gains SuppressedRule and the OwnWords covered, twice and unjudged, and model.ProjectCheck gains Suppressed, so a project's own lines are listed by group and its suppressions counted by rule. Internal.
 - step `fba0b53b198b74ed1ba2853699f59a328199c4b15b6cdeb69a84e2157341bced` Contract 3.1: model.HoldsRecord gains OwnUnexplained and Suppressed, and the holds document and its TypeScript the members own_unexplained and suppressed, each with a default, so a 3.0 file still reads.
+- step `55819b184af766c37d3afa9bd79395b1b10e812067c89a1d56c1a5e26ba545ca` model.DocumentsEngine names 0.8.0, the first release that writes contract 3.1. Internal.

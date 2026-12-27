@@ -21,7 +21,7 @@ const FormatVersion = 3
 // writes, contract 3.1's. An older one meets a bundle it can't read, so no
 // release names a minimum below it.
 // The number stands while the release that first writes 3.1 is not yet named.
-const DocumentsEngine = "0.7.1"
+const DocumentsEngine = "0.8.0"
 
 // ContractVersion is the version of the contract, the documents gragas emits
 // under --json: the one place it is written. Every document names it in one

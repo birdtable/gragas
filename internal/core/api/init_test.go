@@ -74,7 +74,7 @@ func TestInitWritesItsTablesAndTheFirstHistoryLine(t *testing.T) {
 			"  \"licence_checker_code\": null,\n" +
 			"  \"licence_presets\": \"MIT\",\n" +
 			"  \"licence_rules\": \"CC-BY-4.0\",\n" +
-			"  \"min_engine\": \"0.7.1\",\n" +
+			"  \"min_engine\": \"0.8.0\",\n" +
 			"  \"name\": \"demo\",\n" +
 			"  \"owners\": [\n" +
 			"    {\n" +
