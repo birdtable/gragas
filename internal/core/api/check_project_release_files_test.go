@@ -33,6 +33,7 @@ func TestCheckHoldsEachFileItReadsOfTheReleaseToItsDigest(t *testing.T) {
 				install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 					world = w
 					p := reads(w, root)
+					p.Facts.Build = nil // a tool that builds is asked for no installed build
 					from := "node_modules"
 					p.Facts.ResolveFrom = &from
 					p.Facts.Locate = &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
