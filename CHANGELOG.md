@@ -232,6 +232,7 @@ Keep a copy of the rulebook, or commit it, before you start: taking a refused ta
 * A tool's rules aren't checked where the config and the files its plugin reads with it make a request over 256 KiB. `gragas check` says so.
 * Where no `go.mod` lies in a project's folder or above it, as where the Go module sits in a subfolder, `gragas init` prints no hook line and no line to run golangci-lint, and `gragas check` says it did not look at CI for it. Run it in the module's folder, with `--config` naming the placed file by its path from there. For a module two folders down: `golangci-lint run --config ../../.gragas/presets/golangci-lint/.golangci.yml`.
 * ESLint: `gragas check` lists two entries of rulebook 4.0.0 as not judged, `no-cond-assign` and `import-x/consistent-type-specifier-style`. ESLint itself still runs both.
+* gragas's own CI has not checked gragas's repository with gragas since 16 December 2026. Its job `ci-self-check` ends green and checks nothing: it waits for a release of the rulebook whose plugins this gragas can open. Don't count its green.
 
 ## v0.6.1 - 2026-12-24
 ### Fixed
