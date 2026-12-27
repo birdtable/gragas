@@ -99,6 +99,9 @@ func TestTheExplorersPrettierConfigHoldsEachOfItsKeys(t *testing.T) {
 		"crlf":     strings.ReplaceAll(prettierGood, "\n", "\r\n"),
 		"width":    "const a = add(veryLongArgumentNumberOne, veryLongArgumentNumberTwo, veryLongArgumentNumberThree);\n",
 		"arrow":    "const f = x => x;\n",
+		"indent":   strings.ReplaceAll(prettierGood, "  very", "    very"),
+		"props":    "const a = { \"b\": 1 };\n",
+		"spacing":  "const a = {b: 1};\n",
 	}
 	for key, body := range plants {
 		put1(t, dir, "x.ts", body)
