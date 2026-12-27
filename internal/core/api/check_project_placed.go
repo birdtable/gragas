@@ -182,6 +182,9 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 		c.differs(path.Join(c.l.Folder, ".gragas", presetsDir, tool, c.from.owns[tool]), r.Reason, r.Hint)
 		return nil
 	}
+	if c.notServed(tool, err) {
+		return nil
+	}
 	if _, refused := errors.AsType[*release.Refused](err); refused {
 		// a release file changed since its list was held ends check refused,
 		// as it ends init and upgrade
@@ -201,6 +204,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 	c.built[tool] = built.files
 	c.lines[tool] = built.lines[tool]
 	c.ruled[tool] = built.ruled[tool]
+	c.unshown(tool)
 	c.keepBare(tool, own, one, built.files)
 	for _, line := range built.lacking {
 		c.unchecked(line)

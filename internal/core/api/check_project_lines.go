@@ -43,6 +43,10 @@ func (c *placedCheck) judgeLines(repo fs.FS, places []string, tool string) bool 
 		}
 		judged = true
 		placed := path.Join(path.Dir(lineFile(c.l.Folder, l.File)), l.Target)
+		if !c.places(tool, placed) {
+			c.astray(tool, l, placed)
+			continue
+		}
 		if _, err := fs.Stat(repo, placed); err != nil {
 			continue // what is placed and not there is a finding already
 		}

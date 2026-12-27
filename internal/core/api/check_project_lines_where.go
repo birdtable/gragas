@@ -1,7 +1,8 @@
 package coreapi
 
-// Where a line's file is, which rules its package holds, and what else in the
-// repository may be the config that loads what is placed.
+// Where a line's file is and what it points at, where a line is served at all,
+// which rules its package holds, and what else in the repository may be the
+// config that loads what is placed.
 
 import (
 	"io/fs"
@@ -9,6 +10,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -21,6 +24,54 @@ func lineFile(folder, file string) string {
 		return file
 	}
 	return path.Join(folder, file)
+}
+
+// places says whether gragas places a file of tool at placed, or below it.
+func (c *placedCheck) places(tool, placed string) bool {
+	prefix := ""
+	if belowRoot(c.l.Folder) {
+		prefix = c.l.Folder + "/"
+	}
+	at, inside := strings.CutPrefix(placed, prefix)
+	return inside && slices.ContainsFunc(c.built[tool], func(f project.PlaceFile) bool {
+		return f.Path() == at || strings.HasPrefix(f.Path(), at+"/")
+	})
+}
+
+// astray says that the line l points at placed, where gragas places no file of
+// tool: a finding where the tool holds an active must rule, else a row.
+func (c *placedCheck) astray(tool string, l plugin.AddLine, placed string) {
+	file := lineFile(c.l.Folder, l.File)
+	why := "the line asked for in " + file + " names " + plugin.Shown(placed) + ", where gragas places no file of " + tool
+	if must, held := c.mustAt(tool, l); !held || len(must) == 0 {
+		c.unchecked(tool + ": the rules placed for it may not be in force: " + why)
+		return
+	}
+	c.out.Findings = append(c.out.Findings, gateFinding(model.GateWiringMissing, "the config of "+tool, file, 0,
+		tool+": the rules placed for it are not in force: "+why, "report it to the maintainer of the plugin of "+tool))
+}
+
+// belowRoot says whether a project in folder lies below its repository's root.
+func belowRoot(folder string) bool { return folder != "" && folder != "." }
+
+// unserved is the end of a build whose tool isn't served where the project
+// lies: its build asks for a line in a config of the project's own, which
+// gragas cannot yet count from a folder.
+type unserved struct{ why apply.NotReadyError }
+
+func (u *unserved) Error() string { return u.why.Error() }
+
+func (u *unserved) Unwrap() error { return &u.why }
+
+// servedIn refuses lines, which the build of tool answered, for a project in
+// folder.
+func servedIn(folder, tool string, lines []plugin.AddLine, say func(string) string) error {
+	if !belowRoot(folder) || len(lines) == 0 {
+		return nil
+	}
+	why := say(tool) + " is not served yet for a project in a folder of its repository, as " + saidFolder(folder, say) +
+		" is: its build asks for a line in the project's own config, which gragas cannot count from a folder"
+	return &unserved{apply.NotReadyError{Reason: why, Hint: "there is no line to add for " + say(tool) + " yet", Advice: true}}
 }
 
 // rulesByFolder are, by package folder, the rules of the entries a build was

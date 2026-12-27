@@ -1,0 +1,7 @@
+kind: Fixed
+body: >-
+    A project that lies in a folder of its repository isn't served yet for a tool whose build asks for a line in
+    the project's own config: init ends not ready and places nothing, and check reports a finding. It printed a
+    line that loaded little or nothing. For a tool that asks for no line, check says that nobody has shown yet
+    that every path of the tool is counted right there.
+time: 2026-12-27T06:45:00Z

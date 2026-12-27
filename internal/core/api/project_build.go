@@ -142,6 +142,9 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 			to.files = append(to.files, project.PlaceFile{Tool: m.Tool, Name: f.Path, Data: []byte(f.Text), Own: own.path})
 		}
 	}
+	if err := servedIn(o.folder, m.Tool, got.Lines, o.say); err != nil {
+		return err
+	}
 	noteUnacted(m.Tool, got, to)
 	if to.lines == nil {
 		to.lines = map[string][]plugin.AddLine{}

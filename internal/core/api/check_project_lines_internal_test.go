@@ -48,6 +48,9 @@ func TestAConfigThatDroppedThePlacedLineIsAFinding(t *testing.T) {
 		{"a program, both", program, map[string]string{"x.json": `import a from "./` + placed + `"`, "x.other.json": `x`}, 0, 1},
 		{"a program, the named config alone", program, map[string]string{"x.json": `x`}, 0, 0},
 		{"a program, the other alone imports ours", program, map[string]string{"x.other.json": `import a from "./` + placed + `"`}, 0, 0},
+		{"gone, a hook file that cannot be read", line, map[string]string{"hook.yml/x": ``}, 0, 1},
+		{"gone, the tracked files not listed", line, nil, 0, 1},
+		{"a line that points where nothing is placed", plugin.AddLine{File: "x.json", At: "/extends", Form: plugin.LineFormString, Target: "./.gragas/presets/y/base.json"}, map[string]string{"x.json": `{}`}, 1, 0},
 		{"our folder dropped from a list", list, map[string]string{"x.yml": "dirs: [rules]\n"}, 1, 0},
 	} {
 		repo := fstest.MapFS{placed: {Data: []byte("{}")}}
@@ -59,8 +62,12 @@ func TestAConfigThatDroppedThePlacedLineIsAFinding(t *testing.T) {
 			sources: []audit.Source{{Tool: "x", Files: []string{"x.json", "x.other.json", "x.other.mjs"}}},
 			rulesOf: func(string) (int, []model.RuleID) { return 1, []model.RuleID{"a"} },
 			tracked: trackedIn(repo),
+			built:   map[string][]project.PlaceFile{"x": {{Tool: "x", Name: "base.json"}}},
 		}
-		if check.judgeLines(repo, nil, "x") == (c.line.Form == plugin.LineFormModule) {
+		if c.name == "gone, the tracked files not listed" {
+			check.tracked = nil
+		}
+		if check.judgeLines(repo, []string{"hook.yml"}, "x") == (c.line.Form == plugin.LineFormModule) {
 			t.Fatalf("%s: judged the wrong way", c.name)
 		}
 		if len(check.out.Findings) != c.findings || len(check.out.NotChecked) != c.unknown {
@@ -99,6 +106,7 @@ func TestALineIsJudgedByItsPackageBelowAProjectsFolder(t *testing.T) {
 		}
 		check := placedCheck{
 			l:       project.Loaded{Folder: "svc"},
+			built:   map[string][]project.PlaceFile{"x": {{Tool: "x", Name: "base.json"}}},
 			lines:   map[string][]plugin.AddLine{"x": {line("svc/web"), line("svc/api")}},
 			ruled:   map[string]map[string][]string{"x": {"svc/web": {"a"}, "svc/api": c.api}},
 			rulesOf: func(string) (int, []model.RuleID) { return 1, []model.RuleID{"a"} },
