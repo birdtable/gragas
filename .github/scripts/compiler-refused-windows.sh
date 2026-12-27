@@ -42,7 +42,7 @@ pwsh -NoProfile -NonInteractive -Command "
 " || red "the guard does not read back as enforced for $name: BlockDynamicCode ON, and an audit setting that is there and not ON"
 
 # The system's own words for ERROR_DYNAMIC_CODE_BLOCKED (winerror.h's 1655), with no line end: the row wants
-# them in the host's cause. With none the row would read as not blocked.
+# them in the host's cause, and fails where they are empty.
 words=$(pwsh -NoProfile -NonInteractive -Command "[System.ComponentModel.Win32Exception]::new(1655).Message" | tr -d '\r\n')
 [ -n "$words" ] || red "the system gave no words for error 1655"
 

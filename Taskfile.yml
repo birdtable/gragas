@@ -2058,3 +2058,18 @@ tasks:
     cmds:
       - cmd: sh gate/ci-try-empty.sh
         timeout: 44m
+
+  # The night's rows where the system refuses the compiler (long-runs.yml's go-nightly extra-checks). The first
+  # approves a plugin and the second changes a system setting, so each script refuses to run anywhere but on a
+  # hosted runner.
+  ci-compiler-refused:
+    desc: a project's check where the system refuses the compiler, as the night's extra check on Linux
+    cmds:
+      - cmd: bash .github/scripts/compiler-refused.sh
+        timeout: 29m
+
+  ci-compiler-refused-windows:
+    desc: a plugin where Windows blocks dynamic code, as the night's extra check on Windows
+    cmds:
+      - cmd: bash .github/scripts/compiler-refused-windows.sh
+        timeout: 29m

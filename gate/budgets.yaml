@@ -403,3 +403,7 @@ budgets:
   # trial run of birdtable/rulebook's before this row, with slow rows red. The extra check's own setup and gate/ci-prepare.sh come on top.
   # Lower it to the first night's time, times 1.5, with that run's url.
   - {id: ci-try-empty, kind: task, unit: seconds, limit: 2700}
+  # The night's rows where the system refuses the compiler (long-runs.yml): each builds gragas or two packages'
+  # tests and runs one check. Lower them to the first night's time, times 1.5, with that run's url.
+  - {id: ci-compiler-refused, kind: task, unit: seconds, limit: 1800}
+  - {id: ci-compiler-refused-windows, kind: task, unit: seconds, limit: 1800}
