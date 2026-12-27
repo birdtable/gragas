@@ -181,7 +181,7 @@ func (s *session) followed(ctx context.Context, cmd *cobra.Command, world port.P
 		f.version = v
 		_, err = read(*f, f.kinds)
 		if err == nil {
-			s.warn("release %s is newer and asks for gragas %s or later; %s is the newest this gragas can follow", newest, asks, v)
+			s.warn("release %s is newer and asks for gragas %s or later, so %s is taken", newest, asks, v)
 			return
 		}
 		if _, _, older := coreapi.NewerEngine(err); !older {
@@ -212,7 +212,12 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	if !ok {
 		return nil, code, false
 	}
-	follow := func() { s.followed(ctx, cmd, world, f, read) }
+	// a version the list did not choose is the default's, which stays as it is
+	follow := func() {
+		if chosen {
+			s.followed(ctx, cmd, world, f, read)
+		}
+	}
 	follow()
 	// what was answered is in the lines, and so is the newest version where no
 	// flag gave one, so the line to apply is for the plan shown, though a newer

@@ -20,7 +20,7 @@ func TestInitTakesTheNewestReleaseThisGragasFollows(t *testing.T) {
 	j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", newerTables())
 	code := j.run()
 	said := j.told() + sayOf(j)
-	const newer = "release 1.1.0 is newer and asks for gragas 9.9.9 or later; 1.0.0 is the newest this gragas can follow"
+	const newer = "release 1.1.0 is newer and asks for gragas 9.9.9 or later, so 1.0.0 is taken"
 	if code != exit.Declined || strings.Count(said, newer) != 1 || !strings.Contains(said, "--version 1.0.0") {
 		t.Errorf("exit %d, want %d, %q once and --version 1.0.0\n%s", code, exit.Declined, newer, said)
 	}
@@ -59,7 +59,7 @@ func TestInitStaysOnTheReleaseNamed(t *testing.T) {
 			j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", newerTables())
 			code := j.run()
 			said := j.told() + sayOf(j)
-			if code != exit.NotReady || !strings.Contains(said, "install gragas 9.9.9 or later") || strings.Contains(said, "can follow") {
+			if code != exit.NotReady || !strings.Contains(said, "install gragas 9.9.9 or later") || strings.Contains(said, "is taken") {
 				t.Errorf("exit %d, want %d and the newest one's gragas\n%s", code, exit.NotReady, said)
 			}
 		})
@@ -77,7 +77,26 @@ func TestInitThatAsksForTheRulebookFollowsToo(t *testing.T) {
 	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"demo", "", ""}})
 	code := j.run()
 	said := j.told() + sayOf(j)
-	if !strings.Contains(said, "1.0.0 is the newest this gragas can follow") || !strings.Contains(said, "--version 1.0.0") {
+	if !strings.Contains(said, "so 1.0.0 is taken") || !strings.Contains(said, "--version 1.0.0") {
 		t.Errorf("exit %d, asked %q\n%s", code, j.sc.out.Asked, said)
+	}
+}
+
+// TestInitStepsDownFromTheListsVersionAlone: with the rulebook's name and the
+// source answered at a terminal, no version was chosen from a list, and none is
+// swapped: init reads the one the person names.
+//
+// Risk: init calls the default version newer than one above it, and says it
+// follows that one.
+func TestInitStepsDownFromTheListsVersionAlone(t *testing.T) {
+	t.Parallel()
+	j, _ := releasedInit(t, nil, "--parts", "base", "--kinds", "go")
+	j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.0.0", "demo", newerTables())
+	j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{rulebookFile: releaseFile(demoBundle(t))})
+	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"demo", lineFrom, "1.0.0", ""}})
+	code := j.run()
+	said := j.told() + sayOf(j)
+	if code != exit.NotReady || !strings.Contains(said, "install gragas 9.9.9 or later") || strings.Contains(said, "is newer") {
+		t.Errorf("exit %d, want %d and the default's gragas, asked %q\n%s", code, exit.NotReady, j.sc.out.Asked, said)
 	}
 }
