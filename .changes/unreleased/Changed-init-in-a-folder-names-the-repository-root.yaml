@@ -1,0 +1,10 @@
+kind: Changed
+body: >-
+    In a folder below the repository's root, `gragas init` with no `--parts` now
+    says that a project in a folder is not served yet where a tool needs a line
+    in its config, and writes nothing, instead of asking for `--parts`. Where a
+    tool is refused for a folder, the next step says to run `gragas init` at the
+    repository's root. The row of a tool that is served in a folder also says
+    that the config judged for the project's own folder is the one at the
+    repository's root.
+time: 2026-12-27T21:00:00Z

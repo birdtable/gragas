@@ -226,6 +226,15 @@ func (s *session) projectForm(cmd *cobra.Command, f initFlags, fill map[string][
 	}, err
 }
 
+// unnamedInAFolder is what init says of a folder below its repository's root
+// where the form names no part and nothing else in it is wrong.
+func unnamedInAFolder(world port.Ports, root model.Root, form coreapi.ProjectInit, pinned bool) (what, next string, below bool) {
+	if pinned || len(form.Parts) > 0 || form.CheckRelease(world) != nil {
+		return "", "", false
+	}
+	return coreapi.NoPartsInAFolder(world.Tree, root)
+}
+
 // initProject runs the project form; pinned says the folder has a pin.
 func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFlags, pinned bool) int {
 	root, ok := s.folder()
@@ -264,6 +273,11 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		"--parts", strings.Join(f.parts, ","), "--kinds", strings.Join(f.kinds, ","), "--tools", strings.Join(f.tools, ","),
 	}); !ok {
 		return code
+	}
+	// In a folder of its repository no part is proposed, and asking for --parts
+	// alone would send the reader the wrong way.
+	if what, next, below := unnamedInAFolder(world, root, form, pinned); below {
+		return s.end(ending{word: model.NotReady, what: what, next: next, prose: true})
 	}
 	// The form is judged before any line is made from the arguments: a line
 	// that cannot quote a word names it, and the source may hold a secret.
