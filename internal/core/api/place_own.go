@@ -52,6 +52,8 @@ type toPlace struct {
 	configs map[string][]string
 	// beside are, by tool, the names it may read in place of those.
 	beside map[string][]string
+	// manifests are, by tool, the plugin the release ships for it.
+	manifests map[string]plugin.Tool
 	// runs is each tool's own command, "" where its plugin gives none
 	runs map[string]string
 	// tested is the release's tested set, which chooses a tool's plugin.

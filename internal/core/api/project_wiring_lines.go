@@ -15,10 +15,6 @@ import (
 // address that may hold a login is said in words without it, so no run ends
 // for a plugin's own words.
 func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired) ([]model.WiringLine, error) {
-	w := m.Wiring
-	if w == nil {
-		w = &modelplugin.Wiring{}
-	}
 	setting, err := settingLines(tool, m.Setting, m.Config, ask.Line, files)
 	if err != nil {
 		return nil, err
@@ -32,7 +28,7 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 	if err != nil {
 		return nil, err
 	}
-	if command != "" {
+	if command != "" && files.noModule(tool, m) == "" {
 		run := model.WiringLine{Kind: model.WiringRun, Tool: tool, Text: command}
 		out = append(out, atPlace(run, model.WiringPlace{How: model.WiringAsCommand}, "to run "+tool+" yourself"))
 	}
@@ -126,6 +122,10 @@ func oneTool(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired,
 		return err
 	}
 	out.Lines = append(out.Lines, lines...)
+	if why := files.noModule(tool, m); why != "" {
+		out.NoHook = append(out.NoHook, model.WiringNoHook{Tool: tool, Why: why + ": run it in the module's folder"})
+		return nil
+	}
 	command, why, err := hookCommand(tool, m)
 	if err != nil {
 		return err

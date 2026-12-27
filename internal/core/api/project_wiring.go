@@ -98,12 +98,7 @@ func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (mod
 	if len(ask.FromRules) > 0 {
 		out.FromRules = ShownPieces(slices.Clone(ask.FromRules), ask.FromRules)
 	}
-	// a folder that cannot be opened holds no file: each line then names a new one
-	repo, err := p.Tree.FS(ask.Root)
-	if err != nil {
-		repo = nil
-	}
-	files := wired{repo: repo, above: repositoryAbove(p.Tree, ask.Root)}
+	files := wiredAt(p.Tree, ask.Root)
 	ask.peersWaived = anyWaivesPeers(slices.Concat(tools, ask.used, ask.OnTrial), ask, packageManagerBelow(files.repo, files.above))
 	for _, tool := range slices.Compact(tools) {
 		m, ok := ask.Released[tool]

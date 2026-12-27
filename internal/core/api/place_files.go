@@ -48,7 +48,7 @@ type placedProject struct {
 // the pin's, hold one of them.
 func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProject) (toPlace, error) {
 	got := from.held
-	out := toPlace{unused: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book.Identity.Tested}
+	out := toPlace{unused: map[string]bool{}, owns: map[string]string{}, linters: map[string][]string{}, targets: map[string][]plugin.Target{}, settings: map[string]*plugin.Setting{}, runs: map[string]string{}, manifests: map[string]plugin.Tool{}, configs: map[string][]string{}, beside: map[string][]string{}, tested: from.book.Identity.Tested}
 	for _, e := range got.List.Files {
 		steps := strings.Split(e.Path, "/")
 		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
@@ -76,6 +76,7 @@ func placesOf(tree port.Tree, from pinnedRelease, parts []string, in placedProje
 // the release places for it.
 func placeTool(tree port.Tree, from pinnedRelease, m plugin.Tool, out *toPlace) error {
 	out.targets[m.Tool] = m.Targets
+	out.manifests[m.Tool] = m
 	out.settings[m.Tool] = m.Setting
 	var err error
 	if out.runs[m.Tool], _, err = hookCommand(m.Tool, m); err != nil {

@@ -22,6 +22,8 @@ type wired struct {
 	repo fs.FS
 	// above is the files of the repository's root where the project's folder is below it, else nil.
 	above fs.FS
+	// below is the project's folder in that repository.
+	below string
 }
 
 // holds says whether something stands at name, one that cannot be looked at among it.

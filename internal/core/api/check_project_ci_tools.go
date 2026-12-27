@@ -169,9 +169,8 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 		case len(must) == 0:
 			continue
 		}
-		command, unfilled := commandInCI(tool, c.manifests[tool], c.words, mask)
+		command, why := c.commandIn(in, tool, mask)
 		if command == "" {
-			why := firstSaid(mask(unfilled), "its plugin gives no command that reads the whole tree")
 			var open []model.RuleID
 			out, open = c.noCommand(ctx, in, mask(tool), why, must, out)
 			unknown = append(unknown, open...)
@@ -204,6 +203,19 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 	}
 	out.MustNotInCI = unknownMust(out, unknown)
 	return out
+}
+
+// commandIn is commandInCI in the project of in, or why there is no command:
+// one that needs a Go module has none where no go.mod serves it.
+func (c ciTools) commandIn(in wiredProject, tool string, mask func(string) string) (command, why string) {
+	if why = noGoModule(mask(tool), c.manifests[tool], in.repo, in.l.Folder); why != "" {
+		return "", why
+	}
+	command, unfilled := commandInCI(tool, c.manifests[tool], c.words, mask)
+	if command == "" {
+		return "", firstSaid(mask(unfilled), "its plugin gives no command that reads the whole tree")
+	}
+	return command, ""
 }
 
 // unplugged says of each tool that holds a must rule, and has no approved
