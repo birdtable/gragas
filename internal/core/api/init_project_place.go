@@ -92,6 +92,9 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if digestIn(own, projectPinPath) == "" {
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, besideBook(o.tree, o.root)...)
 	}
+	if left := baseLeftOut(book.Structure, f.Parts); left != "" {
+		pl.Sections[0].Lines = append(pl.Sections[0].Lines, left)
+	}
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, engineLines(got.held, f.Engine, o.say)...)
 	pl.Inputs = slices.Concat(own, inputs)
 	pl.Sections = slices.Concat(pl.Sections, offSection(shipped, lock), brings.sections(), onCI)
