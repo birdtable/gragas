@@ -28,3 +28,14 @@ func TestAFindingOfNoKeyPrintsNoEmptyPlaceForIt(t *testing.T) {
 		t.Errorf("the finding = %q", got)
 	}
 }
+
+// TestTheFixOfAMissingConfigSaysWhatToAdd: the finding of a config that is not
+// there is mended by adding the file. Risk: a fix that says to take paths out
+// of a file that is not there. Planted: the fix of several rules off.
+func TestTheFixOfAMissingConfigSaysWhatToAdd(t *testing.T) {
+	t.Parallel()
+	got := toolFix(audit.KindEntries, audit.Finding{Rule: "go.a.1", Tool: "t", File: "t.yml", Missing: "there is no t.yml: check looks for t.yml at the root of the repository, so 1 rule is not set: go.a.1 (a)"})
+	if !strings.HasPrefix(got, "add t.yml there with the setting of each key the finding names") {
+		t.Errorf("the fix = %q", got)
+	}
+}

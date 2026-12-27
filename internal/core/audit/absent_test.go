@@ -1,0 +1,49 @@
+package audit_test
+
+import (
+	"context"
+	"testing"
+	"testing/fstest"
+
+	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/model/plugin"
+)
+
+// TestAConfigThatIsNotThereIsOneFinding: a tool with no config gets one
+// finding, which says the names looked for, where, and the key of each rule.
+// Risk: a finding a rule, none of which says what to add. Planted failure: the
+// findings left one a rule.
+func TestAConfigThatIsNotThereIsOneFinding(t *testing.T) {
+	t.Parallel()
+	read := func(context.Context, plugin.PlanRequest) (plugin.EntriesResponse, error) {
+		return plugin.EntriesResponse{}, nil
+	}
+	check := func(dir string, soft bool, bindings ...audit.Binding) []audit.Finding {
+		bindings[0].Soft = soft
+		return audit.Check(t.Context(), audit.Input{
+			Repo:     fstest.MapFS{},
+			Dir:      dir,
+			Sources:  []audit.Source{{Tool: "t", Kind: audit.KindEntries, Files: []string{"t.yml", "t.yaml"}}},
+			Bindings: bindings,
+			Entries: func(string) (audit.EntriesCall, string, string) {
+				return read, "1.0.0", ""
+			},
+		}).Findings
+	}
+	a, b := audit.Binding{Rule: "go.a.1", Tool: "t", Key: "a"}, audit.Binding{Rule: "go.b.1", Tool: "t", Key: "b"}
+	for _, c := range []struct {
+		dir        string
+		soft       bool
+		bindings   []audit.Binding
+		rule, want string
+	}{
+		{"", false, []audit.Binding{a, b}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml at the root of the repository, so 2 rules are not set: go.a.1 (a), go.b.1 (b)"},
+		{"svc", true, []audit.Binding{a, b}, "go.b.1", "there is no t.yml: check looks for t.yml or t.yaml in svc, so 2 rules are not set: go.a.1 (a), go.b.1 (b)"},
+		{"", false, []audit.Binding{a}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml at the root of the repository, so 1 rule is not set: go.a.1 (a)"},
+	} {
+		got := check(c.dir, c.soft, c.bindings...)
+		if len(got) != 1 || got[0].Rule != c.rule || got[0].Missing != c.want || !got[0].Absent() {
+			t.Errorf("in %q, soft %v: findings = %v, want one of %s: %q", c.dir, c.soft, got, c.rule, c.want)
+		}
+	}
+}

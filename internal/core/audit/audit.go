@@ -360,10 +360,12 @@ func Check(ctx context.Context, in Input) Result {
 			}
 		}
 		if len(bs) > 0 {
+			start := len(res.Findings)
 			var off []offRow
 			in.off = &off
 			judgeSource(ctx, in, src, bs, &res)
 			res.foldOff(off)
+			res.foldAbsent(start, in, src, bs)
 		}
 	}
 	for _, b := range in.Bindings {
