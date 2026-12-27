@@ -371,7 +371,12 @@ func TestAReleaseOfAContractThisEngineDoesNotReadIsNotReady(t *testing.T) {
 		_, err := fetch(t, w, fingerprintOf(files), nil)
 		n, ok := errors.AsType[*release.NotReady](err)
 		if !ok || !errors.Is(err, port.ErrUnavailable) || n.Word() != model.NotReady {
-			t.Errorf("%v; want not ready, matching port.ErrUnavailable", err)
+			t.Fatalf("%v; want not ready, matching port.ErrUnavailable", err)
+		}
+		for _, way := range []string{"programs.git", "GRAGAS_GIT", "docs/settings.md"} {
+			if !strings.Contains(n.Msg, way) {
+				t.Errorf("%q; want %s named, so that a new user knows what to set", n.Msg, way)
+			}
 		}
 	})
 }
