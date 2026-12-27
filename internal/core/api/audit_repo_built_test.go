@@ -58,16 +58,16 @@ func TestARowGragasWritesForAFolderIsNotTheProjectsDebt(t *testing.T) {
 		"a package moved, with one new exclusion":         {base: built(toolsRow), head: built(cmdRow, ownRow), bare: []string{cmdRow}, found: true},
 		"a package moved, with a new one in another file": {base: built(toolsRow), head: with(built(cmdRow), ownRow), bare: []string{cmdRow}, found: true},
 		"a base from before an upgrade":                   {base: built(oldRow), head: built(testsRow, ownRow), bare: []string{testsRow}, found: true},
-		"the second build fails":                          {base: built(), head: built(toolsRow, ownRow), fails: true, found: true},
+		"the second build fails":                          {base: built(toolsRow, oldRow), head: built(cmdRow, ownRow), fails: true, found: true},
 		"moved from the root file to project.yml, the same ones": {
 			base: with(built(toolsRow), ownRow), head: built(toolsRow, ownRow), bare: []string{toolsRow}},
 		"a root file with the preset's rows beside the built one": {
-			base: with(built(shippedRow), shippedRow), head: with(built(shippedRow), shippedRow), bare: []string{shippedRow}},
+			base: with(pin(nil), shippedRow), head: with(built(shippedRow), shippedRow), bare: []string{shippedRow}},
 		"a second copy of a preset row in the root file": {
 			base: with(built(shippedRow), shippedRow), head: with(built(shippedRow), shippedRow, shippedRow), bare: []string{shippedRow}, found: true},
 		// wanted: the root file need not repeat what the preset ships.
-		"a root file that lacks a preset row the built one holds": {
-			base: with(built(shippedRow), shippedRow), head: with(built(shippedRow)), bare: []string{shippedRow}},
+		"a root file that gets the preset row it lacked": {
+			base: with(pin(nil)), head: with(built(shippedRow), shippedRow), bare: []string{shippedRow}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

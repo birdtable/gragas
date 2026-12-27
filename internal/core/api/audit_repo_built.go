@@ -61,8 +61,8 @@ func onlyLeft(was, head []audit.Counted, at string) []audit.Counted {
 
 // lessBuilt takes out of each built file the rows its plugin writes there
 // without the project's own words: the build is asked only where rows of the
-// file are left. A build that fails is said in unsaid, and the file is counted
-// as it stands.
+// file are left. A build that fails is said in unsaid, and every row the head's
+// file holds is counted.
 func (a RepoAudit) lessBuilt(ctx context.Context, count func(audit.Doc) []audit.Counted, was, head []audit.Counted) (_, _ []audit.Counted, unsaid []string) {
 	at := make([]string, 0, len(a.Bare))
 	for p := range a.Bare {
@@ -75,11 +75,11 @@ func (a RepoAudit) lessBuilt(ctx context.Context, count func(audit.Doc) []audit.
 			text, err := a.Bare[p](ctx)
 			if err != nil {
 				unsaid = append(unsaid, "the rows gragas writes into "+p+" were not told from the project's own, so all of them are counted: "+err.Error())
-				continue
+			} else {
+				own := slices.DeleteFunc(slices.Clone(head), func(c audit.Counted) bool { return !here(c) })
+				rest := lessRows(own, count(audit.Doc{Path: p, Text: text}))
+				head = append(slices.DeleteFunc(slices.Clone(head), here), rest...)
 			}
-			own := slices.DeleteFunc(slices.Clone(head), func(c audit.Counted) bool { return !here(c) })
-			rest := lessRows(own, count(audit.Doc{Path: p, Text: text}))
-			head = append(slices.DeleteFunc(slices.Clone(head), here), rest...)
 		}
 		was = onlyLeft(was, head, p)
 	}
