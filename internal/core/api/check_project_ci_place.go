@@ -44,6 +44,8 @@ type unsafePlace struct {
 type tabledSeen struct {
 	// held is the file it stands in safely, "" where none does.
 	held string
+	// starts says that a place is sure to start the line's file, safe or not.
+	starts bool
 	// read are the files there are.
 	read []string
 	// unsafe is every place it may not stand in.
@@ -80,6 +82,10 @@ func (c ciTools) tabled(ctx context.Context, in wiredProject, t tabledTool, out 
 	seen := seePlaces(in, t.places, line)
 	for _, u := range seen.unsafe {
 		out.Findings = append(out.Findings, t.unsafeStep(line, u))
+	}
+	if seen.starts && !c.plays(t.name) {
+		// for a tool in play it is said wherever its line stands
+		out.Findings = append(out.Findings, c.notHeldRuns([]string{t.name})...)
 	}
 	if seen.held != "" {
 		out.Wiring = append(out.Wiring, model.WiringSeen{Line: shownWiring(t.mask, command), File: seen.held, Present: true})
@@ -220,6 +226,7 @@ func (s *tabledSeen) behind(c project.CIStart) {
 	from := c.Workflow + ":" + strconv.Itoa(c.Line)
 	switch {
 	case c.Unsure == "":
+		s.starts = true
 		s.unsafe = append(s.unsafe, unsafePlace{file: c.File, line: c.FileLine,
 			why: "a script starts it, called at " + from + ", and gragas cannot hold what runs before and after it there"})
 	case c.File == "":
@@ -243,6 +250,7 @@ func (s *tabledSeen) judge(words project.Words, file string, data []byte, line p
 		s.unread = append(s.unread, file+": "+unread)
 	}
 	for _, p := range found {
+		s.starts = true
 		at := file + ":" + strconv.Itoa(p.Line)
 		switch {
 		case p.Unsafe != "":

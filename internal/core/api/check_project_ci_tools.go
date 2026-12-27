@@ -32,6 +32,9 @@ type ciTools struct {
 	today   string
 	// words are what the pinned release fills a run line with.
 	words runWords
+	// notHeldRuns are the findings of the tools whose line runs a copy that was
+	// not held to the lock (installedRead).
+	notHeldRuns func(tools []string) []model.GateFinding
 }
 
 // commandInCI is the command a CI job runs for tool over the whole tree, ""

@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -43,35 +42,29 @@ const theLock = "the lock"
 // that build, so a project with a lock and no installed build is one finding of
 // its own, which names those tools: a pass never hides that no file was held. A
 // tool whose plugin builds is held by its placed file, with no build installed
-// too, unless its CI line runs a file of that build. With no lock there is
-// nothing to hold a file to, and a run given no plugins, or whose plugins cannot
-// be opened, does not know where a build lies, and says so in a row that names no
-// tool: the tools' own rows say what their rules lost by it. Either ends the
-// check where a tool of inPlay runs a file of the build in CI (notHeldRuns).
-// Nothing is written and nothing is fetched.
-func installedChecks(ctx context.Context, rulebook releaseAt, l project.Loaded, units []unit, ask ProjectAsk, tested *model.Tested, inPlay []audit.Binding) (found []model.GateFinding, rows []model.NotChecked, unread []string, lost string) {
-	tree := rulebook.tree
-	held := l.Records.Lock
+// too; where its CI line runs a file of that build the finding names it as well,
+// and unread, the tools whose rules lost their files by it, does not. With no
+// lock there is nothing to hold a file to, and a run given no plugins, or whose
+// plugins cannot be opened, does not know where a build lies, and says so in a
+// row that names no tool: the tools' own rows say what their rules lost by it.
+// Where a CI line runs a file of the build either is a finding besides
+// (notHeldRuns). Nothing is written and nothing is fetched.
+func installedChecks(l project.Loaded, units []unit, by installedRead) (found []model.GateFinding, rows []model.NotChecked, unread []string, lost string) {
+	tree, held := by.release.tree, by.lock
 	version := held.ReleaseVersion() // "" with no lock
-	at := path.Join(l.Folder, ask.Files.Lock)
-	locates, opened, err := installLocates(ctx, rulebook, ask.Plugins, tested)
-	by := installedRead{lock: held, locates: locates, opened: opened}
-	if err != nil {
-		by.why = err.Error()
-	}
 	if version == "" {
-		return notHeldRuns(rulebook, inPlay, by, at), nil, nil, ""
+		return nil, nil, nil, ""
 	}
-	out := append(heldInstalled(tree, l.Root, l.Folder, held.Tools, theLock), notHeldRuns(rulebook, inPlay, by, at)...)
-	if err != nil {
-		why := "the installed build was not held to the lock: " + err.Error()
-		if errors.Is(err, errNoPlugins) {
+	out := heldInstalled(tree, l.Root, l.Folder, held.Tools, theLock)
+	if by.err != nil {
+		why := "the installed build was not held to the lock: " + by.err.Error()
+		if errors.Is(by.err, errNoPlugins) {
 			// a run given no plugins at all: no folder of the project was opened
 			return out, []model.NotChecked{{Msg: why}}, nil, ""
 		}
 		return out, []model.NotChecked{{Msg: why}}, nil, why
 	}
-	copies, refused := installedCopies(tree, l.Root, units, locates)
+	copies, refused := installedCopies(tree, l.Root, units, by.locates)
 	out = append(out, refused...)
 	for _, c := range copies {
 		if f, moved := movedBuild(tree, c, version); moved {
@@ -80,16 +73,20 @@ func installedChecks(ctx context.Context, rulebook releaseAt, l project.Loaded, 
 		}
 		out = append(out, heldInstalled(tree, l.Root, c.at, held.Files, theLock)...)
 	}
-	for _, l := range locates {
+	if len(copies) > 0 || len(refused) > 0 {
+		return out, nil, nil, ""
+	}
+	var named []string
+	for _, l := range by.locates {
 		unread = append(unread, l.read...)
+		named = append(named, l.runs...)
 	}
 	slices.Sort(unread)
-	if len(copies) > 0 || len(refused) > 0 {
-		unread = nil
-	}
-	if len(unread) > 0 {
-		out = append(out, gateFinding(model.GateNoBuildInstalled, "release "+version, at, 0,
-			"no installed build of release "+version+" was found for "+strings.Join(unread, ", ")+", so no installed file was held to the lock",
+	named = append(named, unread...)
+	slices.Sort(named)
+	if len(named) > 0 {
+		out = append(out, gateFinding(model.GateNoBuildInstalled, "release "+version, by.at, 0,
+			"no installed build of release "+version+" was found for "+strings.Join(named, ", ")+", so no installed file was held to the lock",
 			"install the project's packages where a package manager installs the release; a project that installs none has nothing to mend"))
 	}
 	return out, nil, unread, ""
@@ -171,8 +168,9 @@ type installLocate struct {
 	name, resolveFrom string
 	npm               plugin.LocateNpm
 	// read are the tools that read the release there: their plugins name this
-	// place, and build nothing or have a run line that starts a file of it.
-	read []string
+	// place and build nothing. runs are those that build, and whose run line
+	// starts a file of it.
+	read, runs []string
 }
 
 // installedCopy is one installed build: its folder at, relative to the
@@ -224,8 +222,11 @@ func installLocates(ctx context.Context, rulebook releaseAt, by AuditPlugins, te
 			at = len(out)
 			out = append(out, installLocate{name: name, resolveFrom: *m.ResolveFrom, npm: *m.Locate.Npm})
 		}
-		if m.Build == nil || takesTable(m) {
+		switch {
+		case m.Build == nil:
 			out[at].read = append(out[at].read, tool)
+		case takesTable(m):
+			out[at].runs = append(out[at].runs, tool)
 		}
 	}
 	return out, opened, nil
