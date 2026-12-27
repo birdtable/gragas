@@ -220,9 +220,18 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		}
 		out.NotChecked = append(out.NotChecked, row)
 	}
+	// holds is whether the contract was judged and holds a rule
+	holds := func(string) bool { return false }
+	if unjudged == "" {
+		holds = ask.Tiers.holdsIn(repo)
+	}
 	// with the readers refused every binding is already said
-	if unjudged != "" && ask.Readers.Refused == "" {
+	switch {
+	case ask.Readers.Refused != "":
+	case unjudged != "":
 		out.NotChecked = append(out.NotChecked, contractRows(bs, unjudged)...)
+	default:
+		out.NotChecked = append(out.NotChecked, uncitedRows(bs, ask.Tiers.table.Cites)...)
 	}
 
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date, memberSay(rep.names))...)
@@ -276,7 +285,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
-	out.Holds = holdsRecord(l, holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: unjudged == "", unread: out.Unread, refused: ask.Readers.Refused, unopened: unopened, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others})
+	out.Holds = holdsRecord(l, holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, refused: ask.Readers.Refused, unopened: unopened, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others})
 	mustOnly(rep.Book, out.Findings)
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names

@@ -32,8 +32,8 @@ const (
 
 // holdsFrom is what a check found that the four counts are made from.
 type holdsFrom struct {
-	// contract says the tier contract was judged
-	contract bool
+	// contract says whether the tier contract was judged and holds rule
+	contract func(rule string) bool
 	book     model.Book
 	units    []unit
 	judged   []audit.Judged
@@ -107,7 +107,7 @@ func notHeldIn(from holdsFrom) func(model.RuleID, model.Binding) string {
 		case b.Tool == audit.Program && audit.Computed(b.Key):
 			return computedHeld(from.repo, rule, b.Key)
 		case b.Tool == audit.Program && b.Key == audit.KeyTiers:
-			if !from.contract {
+			if !from.contract(string(rule)) {
 				return whyUncompared
 			}
 			return ""

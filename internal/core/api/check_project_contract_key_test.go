@@ -10,8 +10,8 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// The key tiers is held by no reader: the tier contract judges it. Its rules
-// are checked where the contract was judged, and said by name where not.
+// The key tiers is held by no reader: the tier contract judges it. Where the
+// contract was not judged, its rules are said by name.
 func TestCheckCountsTheTiersKeyAsTheContractJudgedIt(t *testing.T) {
 	t.Parallel()
 	tt := coreapi.LoadTiers(embedded(t).Ports().Assets)
@@ -28,13 +28,11 @@ func TestCheckCountsTheTiersKeyAsTheContractJudgedIt(t *testing.T) {
 		return out
 	}
 	for name, c := range map[string]struct {
-		files  map[string]string
-		tiers  coreapi.TierTable
-		judged bool
+		files map[string]string
+		tiers coreapi.TierTable
 	}{
-		"judged":        {map[string]string{"a.txt": "x\n"}, tt, true},
-		"no table held": {map[string]string{"a.txt": "x\n"}, coreapi.TierTable{}, false},
-		"not read":      {map[string]string{"go.mod": "module example.org/p\n", "Taskfile.yml": "- not a mapping\n"}, tt, false},
+		"no table held": {map[string]string{"a.txt": "x\n"}, coreapi.TierTable{}},
+		"not read":      {map[string]string{"go.mod": "module example.org/p\n", "Taskfile.yml": "- not a mapping\n"}, tt},
 	} {
 		for _, reader := range []bool{false, true} {
 			w, l := projectOf(t, rules, c.files, "go")
@@ -48,12 +46,6 @@ func TestCheckCountsTheTiersKeyAsTheContractJudgedIt(t *testing.T) {
 				t.Fatal(err)
 			}
 			rows := named(got)
-			if c.judged {
-				if len(rows) != 0 || got.Word() == model.NotReady {
-					t.Errorf("%s: word %v, rows %q, want the two rules checked", name, got.Word(), rows)
-				}
-				continue
-			}
 			both := slices.ContainsFunc(rows, func(m string) bool { return strings.Contains(m, "go.errors.1") }) &&
 				slices.ContainsFunc(rows, func(m string) bool { return strings.Contains(m, "go.errors.2") })
 			if !both || got.Word() != model.NotReady {

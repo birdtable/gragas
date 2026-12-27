@@ -173,6 +173,6 @@ func heldByTool(r model.Rule, sources []audit.Source, refused bool, own *model.P
 			(b.Key != audit.KeyLayout || hasSet(string(r.ID), b, own))
 	})
 	return computed || slices.ContainsFunc(configBindings(r), func(b audit.Binding) bool {
-		return !b.Off && (refused || audit.ByContract(b) || slices.ContainsFunc(sources, func(s audit.Source) bool { return s.Takes(b) }))
+		return !b.Off && (refused || slices.ContainsFunc(sources, func(s audit.Source) bool { return s.Takes(b) }))
 	})
 }

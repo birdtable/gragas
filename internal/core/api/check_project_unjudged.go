@@ -47,6 +47,18 @@ func contractRows(bs []audit.Binding, why string) []model.NotChecked {
 	return out
 }
 
+// uncitedRows say, of each rule bound to the key tiers that the table does not
+// cite, that it was not checked: the contract judges the rules it cites alone.
+func uncitedRows(bs []audit.Binding, cites func(string) bool) []model.NotChecked {
+	var out []model.NotChecked
+	for _, b := range bs {
+		if audit.ByContract(b) && !cites(b.Rule) {
+			out = append(out, model.NotChecked{Tool: b.Tool, Bindings: 1, Msg: b.Tool + ": the tier table does not cite " + b.Rule + ", so it was not checked"})
+		}
+	}
+	return out
+}
+
 // countOf is how many of the bindings are the tool's.
 func countOf(bs []audit.Binding, tool string) int {
 	n := 0
