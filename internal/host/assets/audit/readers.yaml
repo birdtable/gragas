@@ -320,9 +320,9 @@ readers:
   # gragas lists the Go files that name an operating system
   # outside the folders golangci-lint's os-host row spares (none in a product
   # with no host layer), so the config is golangci-lint's, found as above. A gragas
-  # row's kind is a key of presets/gragas/base.yaml, which a check row with
+  # row's kind is a check gragas computes itself, which a check row with
   # tool gragas names. Its files are golangci-lint's: edit that
-  # row, and this one with it (internal/preset_gragas_test.go holds them one).
+  # row, and this one with it (internal/gragas_readers_test.go holds them one).
   - tool: gragas
     files: [.golangci.json, .golangci.toml, .golangci.yaml, .golangci.yml, .golangci.properties, .golangci.props, .golangci.prop, .golangci.hcl, .golangci.tfvars, .golangci.dotenv, .golangci.env, .golangci.ini]
     kind: os-files

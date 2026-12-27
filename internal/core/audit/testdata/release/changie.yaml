@@ -1,5 +1,5 @@
-# changie base: the change-file settings gragas check holds a repository's
-# .changie.yaml to. Written by hand; a repository copies it and extends it.
+# A .changie.yaml with the change-file settings gragas check holds a repository
+# to: the reader's clean control.
 changesDir: .changes
 
 # supply.release.5: a change file in this folder is named <issue>-<kind>, as
