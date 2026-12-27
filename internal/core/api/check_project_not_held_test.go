@@ -141,24 +141,63 @@ func TestAReleaseNotHeldIsOnlySaidWhereNoTableIsRun(t *testing.T) {
 	}
 }
 
-// TestNothingClearsAReleaseNotHeld: a waiver of the tool's rule for the whole
-// project leaves the finding, and it still fails.
+// TestNothingClearsAReleaseNotHeld: a waiver, an exemption or a baseline of each
+// rule in play leaves the finding, and those of the copy the line runs, and each
+// still fails.
 //
 // Risk: a waiver of one rule lets CI start a file nothing held. Planted: the
 // finding left out where a waiver is on record.
 func TestNothingClearsAReleaseNotHeld(t *testing.T) {
 	t.Parallel()
-	w, l, a := tabledWorld(t, below(installedAt, startedRelease()), nil)
-	l.Records.Lock = nil
-	for _, id := range []string{"go.errors.1", "go.errors.2"} {
-		l.Records.Waivers.Waivers = append(l.Records.Waivers.Waivers, model.Waiver{ID: "w-" + id, Rule: id, Path: ".", Expiry: "2099-01-01", State: model.WaiverActive})
-	}
-	got, err := checkIn(t, w, l, a)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if f := ofKind(got, model.GateReleaseNotHeld); len(f) != 1 || !f[0].Fails() {
-		t.Errorf("findings = %+v, want the one, which fails", got.Findings)
+	edited, moved := startedRelease(), startedRelease()
+	edited["checks/start.x"] = "other\n"
+	moved["package.json"] = installedFiles("1.1.0")["package.json"]
+	rules := map[string]string{"go.errors.1": "lint-a", "go.errors.2": "lint-b"}
+	exempt := exemptYAML + strings.TrimPrefix(strings.NewReplacer("id: a", "id: b", "go.errors.1", "go.errors.2").Replace(exemptYAML), "exemptions:\n")
+	for name, clear := range map[string]func(files map[string]string, r *project.Records){
+		"a waiver": func(_ map[string]string, r *project.Records) {
+			for id := range rules {
+				r.Waivers.Waivers = append(r.Waivers.Waivers, model.Waiver{ID: "w-" + id, Rule: id, Path: ".", Expiry: "2099-01-01", State: model.WaiverActive})
+			}
+		},
+		"an exemption": func(files map[string]string, _ *project.Records) { files["gate/exemptions.yaml"] = exempt },
+		"a baseline": func(_ map[string]string, r *project.Records) {
+			for id, tool := range rules {
+				r.Baselines.Baselines = append(r.Baselines.Baselines, model.Baseline{ID: "b-" + id, Rule: id, Tool: tool, Count: 9, Owner: "o", ZeroBy: "2099-01-01"})
+			}
+		},
+	} {
+		for kind, c := range map[model.GateKind]struct {
+			copied map[string]string
+			unlock bool
+		}{
+			model.GateReleaseNotHeld:       {startedRelease(), true},
+			model.GateInstalledFileDiffers: {edited, false},
+			model.GateUpgradeOwed:          {moved, false},
+		} {
+			t.Run(name+", "+string(kind), func(t *testing.T) {
+				t.Parallel()
+				files, records := below(installedAt, c.copied), project.Records{}
+				clear(files, &records)
+				w, l, a := tabledWorld(t, files, nil)
+				l.Records.Waivers, l.Records.Baselines = records.Waivers, records.Baselines
+				if c.unlock {
+					l.Records.Lock = nil
+				}
+				got, err := checkIn(t, w, l, a)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if f := ofKind(got, kind); len(f) != 1 || !f[0].Fails() {
+					t.Errorf("findings = %+v, want one of %s, which fails", got.Findings, kind)
+				}
+				for _, refused := range []model.GateKind{model.GateExemption, model.GateOrphanedWaiver, model.GateBaselineGrown} {
+					if f := ofKind(got, refused); len(f) != 0 {
+						t.Errorf("findings = %+v, want the record taken", f)
+					}
+				}
+			})
+		}
 	}
 }
 
