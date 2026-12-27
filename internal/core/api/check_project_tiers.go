@@ -1,0 +1,90 @@
+package coreapi
+
+import (
+	"io/fs"
+
+	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// tierInput is what the tier contract is judged from.
+type tierInput struct {
+	repo    fs.FS
+	ask     ProjectAsk
+	words   project.Words
+	sources []audit.Source
+	date    string
+	names   *format.Names
+}
+
+// tierJudged is what became of the tier contract.
+type tierJudged struct {
+	result    audit.Result
+	race      audit.RaceRead
+	tasksRead bool
+	// unjudged is why the contract was not judged, "" where it was
+	unjudged string
+	// rows say why, where no other row does
+	rows []model.NotChecked
+}
+
+// judge judges the tier contract, where it can be judged.
+func (in tierInput) judge() tierJudged {
+	refused := in.ask.Tiers.Refused
+	switch {
+	case refused != "":
+		return tierJudged{unjudged: refused, rows: []model.NotChecked{{Msg: "the tier contract was not checked: " + refused}}}
+	case in.words.Missing() != "":
+		return tierJudged{unjudged: in.words.Missing()}
+	case in.ask.Tiers.Count() == 0:
+		const why = "no tier table is held"
+		return tierJudged{unjudged: why, rows: []model.NotChecked{{Msg: "the tier contract was not checked: " + why}}}
+	}
+	read := audit.TierInput{
+		Repo: in.repo, Sources: in.sources, Tiers: in.ask.Tiers.table, SystemsFile: SystemsFile,
+		Systems: declaredSystems(in.repo), Exempt: liveRows(in.repo, in.date), CI: ciRuns(in.words, in.repo, in.names),
+		PushHook: pushHook(in.repo, in.names), Say: sayBy(in.names),
+	}
+	result := audit.CheckTiers(read)
+	return tierJudged{result: result, race: audit.ReadRace(read), tasksRead: true}
+}
+
+// addTo is out with the findings, exceptions and rows of the contract, and a
+// row for each rule of bs that it leaves held by nothing. A tool left unjudged
+// by the contract sets t.unjudged. holds is whether the contract was judged and
+// holds a rule.
+func (t *tierJudged) addTo(out model.ProjectCheck, repo fs.FS, ask ProjectAsk, bs []audit.Binding) (judged model.ProjectCheck, holds func(string) bool) {
+	for _, f := range t.result.Findings {
+		cf := ConfigFinding(f)
+		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateTierContract, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, "mend what this names, or write an exception for the rule with its end day in "+project.ExemptionsFile)))
+	}
+	for _, e := range t.result.Exempt {
+		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
+	}
+	for _, n := range t.result.NotChecked {
+		// a tool left unjudged ends the run not ready; a row that says one part of a
+		// tool judged otherwise was not read (Partial) names no tool, since the rest
+		// of it was, and a tier row of no tool at all is held by its message
+		row := model.NotChecked{Msg: ConfigNotChecked(n).String()}
+		if !n.Partial {
+			t.unjudged = ConfigNotChecked(n).String()
+			row.Tool, row.Bindings, row.Contract = n.Tool, countOf(bs, n.Tool), true
+		}
+		out.NotChecked = append(out.NotChecked, row)
+	}
+	holds = func(string) bool { return false }
+	if t.unjudged == "" {
+		holds = ask.Tiers.holdsIn(repo)
+	}
+	// with the readers refused every binding is already said
+	switch {
+	case ask.Readers.Refused != "":
+	case t.unjudged != "":
+		out.NotChecked = append(out.NotChecked, contractRows(bs, t.unjudged)...)
+	default:
+		out.NotChecked = append(out.NotChecked, uncitedRows(bs, ask.Tiers.table.Cites)...)
+	}
+	return out, holds
+}
