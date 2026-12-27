@@ -34,6 +34,7 @@ func TestNodeMajorFindsTwoMajors(t *testing.T) {
 		{"types", "package.json", "{\"devDependencies\": {\"@types/node\": \"~20.4\"}}", "package.json:1"},
 		{"image", "svc/Dockerfile", "FROM --platform=linux/amd64 docker.io/library/node:20-alpine AS build\n", "svc/Dockerfile:1"},
 		{"workflow", ".github/workflows/ci.yml", workflow, ".github/workflows/ci.yml:6"},
+		{"a plain on key", ".github/workflows/ci.yml", "on:\n  push:\n" + workflow, ".github/workflows/ci.yml:8"},
 		{"range below", "package.json", "{\"engines\": {\"node\": \">=16 <22\"}}", "package.json:1"},
 		{"union", "package.json", "{\"engines\": {\"node\": \"^18 || 20.x\"}}", "package.json:1"},
 	} {
