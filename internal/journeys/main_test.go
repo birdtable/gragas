@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"maps"
 	"os"
 	"os/exec"
@@ -47,13 +48,20 @@ type wrapped struct{ m *testing.M }
 
 func (w *wrapped) Run() int {
 	code := w.m.Run()
-	if b.dir != "" {
-		_ = os.RemoveAll(b.dir)
-	}
-	if pluginBuilt.dir != "" {
-		_ = os.RemoveAll(pluginBuilt.dir)
-	}
+	removeBuilt(b.dir)
+	removeBuilt(pluginBuilt.dir)
 	return code
+}
+
+// removeBuilt removes a folder a build of this run made, and says when and why one was not removed: on Windows a
+// running program holds its own file, and the testkit's later removal of its root then fails without that first cause.
+func removeBuilt(dir string) {
+	if dir == "" {
+		return
+	}
+	if err := os.RemoveAll(dir); err != nil {
+		log.New(os.Stderr, "", log.LstdFlags|log.Lmicroseconds|log.LUTC).Printf("a folder of this run's build was not removed: %v", err)
+	}
 }
 
 // b is the binary of this run, built once, on the first call of gragas.

@@ -1024,3 +1024,5 @@ changes:
     reason: "model.GateNoBuildInstalled is said for the tools that read a release from an installed build alone, those whose plugin names where one lies and builds nothing. Internal."
   - step: "ef208f6ac72d871315f379a148c22a2c2aa1d12af30c6553e8d9c1c45b4eeb83"
     reason: "model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal."
+  - step: "db81fa011488eb50e6ba447d5f3d6cfa32b43c7d865c96c616f7e71f26db42bb"
+    reason: "model.PresetEntry gains Trial (json trial, omitempty), set where every rule that holds the entry is on trial, so the entry is held to the severity it is built at. Internal."

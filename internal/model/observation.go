@@ -61,6 +61,9 @@ type PresetEntry struct {
 	// overlay with a decision. Decides: whether the entry is excluded, or, if
 	// the config still holds it, unmapped.
 	Excluded *ExcludedBy `json:"excluded,omitempty"`
+	// Trial is set where every rule that holds the entry is on trial. Decides:
+	// whether the entry is held at warning, as it is built.
+	Trial bool `json:"trial,omitempty"`
 }
 
 // Provenance is where an observed entry comes from: the layer and decision of

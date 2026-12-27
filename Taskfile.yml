@@ -163,6 +163,9 @@ vars:
   # The package that job tests after cmd/gragas has ended: its large-file test holds its own two minutes, which it
   # outran under -race on a runner it shared with the rest of the tests.
   CORE_API: github.com/birdtable/gragas/internal/core/api
+  # The module's ./internal, which the night's release tier tests in a job of its own, by import path (release-root-part):
+  # that one package alone, none below it. Beside the rest under -race it outran TEST_TIMEOUT on Windows.
+  ROOT_PKG: github.com/birdtable/gragas/internal
   # The groups of the repository's own checks that the push's test runs without -race: only those whose
   # measured -race time in gate/race-push.txt is over the line a test holds. They read the tree and start no
   # goroutine of their own to race; the other groups keep -race at push. test-uncached keeps -race on every group.
@@ -628,16 +631,16 @@ tasks:
       - task: secrets-full
       - task: pty
 
-  # The tier in parts for the night's rows, which together are longer than one job may run: the tests, cmd/gragas's and internal/core/api's, the
+  # The tier in parts for the night's rows, which together are longer than one job may run: the tests, cmd/gragas's and internal/core/api's, ./internal's, the
   # heavy packages' tests, the checks with the guard and the self-check, and the scan of the whole history. Together they are the
-  # members of release-body, none left out and no test twice: test-uncached alone is in two halves (test-uncached-apart, -gragas). The history
+  # members of release-body, none left out and no test twice: test-uncached alone is in three shares (test-uncached-apart, -gragas, -root). The history
   # secrets-full scans is the same on every system, so Linux alone runs that part, and push-checks' secrets proves the scan works
   # on the other systems. The budget line of the tier (hatch budget --tier release) wraps none of the parts, since it judges the sum
   # of the rows of a system as one tier, which hatch does not yet; a person's `task release` still runs under it.
   # warm compiles the tree's tests with -race, which only this part runs over the tree: a part that runs none would pay that
   # compile for nothing under warm's budget line, and cmd/gragas's part compiles its two packages in their own test run.
   release-tests-part:
-    desc: "A part of the release tier: warm, then the tests (test-uncached but cmd/gragas and internal/core/api, gate-tests, pty); the night's ci-release-tests runs it"
+    desc: "A part of the release tier: warm, then the tests (test-uncached but cmd/gragas, internal/core/api and ./internal, gate-tests, pty); the night's ci-release-tests runs it"
     cmds:
       - task: gate-build
         timeout: 5m
@@ -660,6 +663,15 @@ tasks:
       - task: tools-check
         timeout: 1m
       - task: test-uncached-gragas
+
+  release-root-part:
+    desc: "A part of the release tier: test-uncached's ./internal, that package alone; the night's ci-release-root runs it"
+    cmds:
+      - task: gate-build
+        timeout: 5m
+      - task: tools-check
+        timeout: 1m
+      - task: test-uncached-root
 
   release-secrets-part:
     desc: "A part of the release tier: the scan of the whole history (secrets-full); the night's ci-release-secrets runs it"
@@ -1723,14 +1735,15 @@ tasks:
             $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.HEAVY}})
         timeout: 30m
 
-  # test-uncached in two, for the night's release parts: the same command and time, over every package but cmd/gragas and
-  # internal/core/api, and over those two, one after the other (internal/long_runs_test.go holds both to it).
+  # test-uncached in three, for the night's release parts: the same command and time, over every package but cmd/gragas,
+  # internal/core/api and ./internal, over the first two of those, one after the other, and over ./internal
+  # (internal/long_runs_test.go holds all three to it).
   test-uncached-apart:
     internal: true
     cmds:
       - cmd: |
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
-            $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}})
+            $({{.TOOLS}}/hatch{{exeExt}} tests packages {{.HEAVY}} {{.GRAGAS_CMD}} {{.CORE_API}} {{.ROOT_PKG}})
         timeout: 30m
 
   test-uncached-gragas:
@@ -1743,6 +1756,14 @@ tasks:
       - cmd: |
           {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
             {{.CORE_API}}
+        timeout: 30m
+
+  test-uncached-root:
+    internal: true
+    cmds:
+      - cmd: |
+          {{.TOOLS}}/hatch{{exeExt}} tests {{.HATCH_TESTS_FLAGS}} -- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \
+            {{.ROOT_PKG}}
         timeout: 30m
 
   secrets-full:
@@ -1971,13 +1992,13 @@ tasks:
         vars: {CALL_LIMIT: 4m0s}
 
   # The night's release-tier rows (long-runs.yml's go-nightly extra-checks): each sets the runner up (gate/ci-release.sh) and runs the tier
-  # as `task --force`, with SNAPSHOT=1 and NAMES_NOT_ASKED=1. Each system runs four parts side by side, and Linux the history scan too.
+  # as `task --force`, with SNAPSHOT=1 and NAMES_NOT_ASKED=1. Each system runs five parts side by side, and Linux the history scan too.
   ci-release-tests:
-    desc: a part of the release tier, the tests but cmd/gragas and internal/core/api, as the night's extra check
+    desc: a part of the release tier, the tests but cmd/gragas, internal/core/api and ./internal, as the night's extra check
     vars: {CALL_LIMIT: 4m0s}
     cmds:
-      # Longer test limits, here and on ci-release-gragas: cmd/gragas and the root ./internal outran TEST_TIMEOUT on a hosted
-      # runner while the tier's members ran side by side. Both stay under the members' own task timeout.
+      # Longer test limits, here and on ci-release-gragas and ci-release-root: cmd/gragas and ./internal outran TEST_TIMEOUT on a
+      # hosted runner while the tier's members ran side by side. Both stay under the members' own task timeout.
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} tests CALL_LIMIT={{shellQuote .CALL_LIMIT}} TEST_TIMEOUT=25m HATCH_TIMEOUT=29m
         timeout: 59m
 
@@ -1986,6 +2007,13 @@ tasks:
     vars: {CALL_LIMIT: 4m0s}
     cmds:
       - cmd: sh gate/ci-release.sh {{.TASK_EXE}} gragas CALL_LIMIT={{shellQuote .CALL_LIMIT}} TEST_TIMEOUT=25m HATCH_TIMEOUT=29m
+        timeout: 59m
+
+  ci-release-root:
+    desc: a part of the release tier, ./internal's tests, as the night's extra check
+    vars: {CALL_LIMIT: 4m0s}
+    cmds:
+      - cmd: sh gate/ci-release.sh {{.TASK_EXE}} root CALL_LIMIT={{shellQuote .CALL_LIMIT}} TEST_TIMEOUT=25m HATCH_TIMEOUT=29m
         timeout: 59m
 
   ci-release-heavy:
