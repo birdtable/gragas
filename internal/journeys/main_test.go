@@ -66,9 +66,9 @@ const (
 
 // removeBuilt removes a folder a build of this run made. On Windows a program file that is held cannot be removed, so
 // a refused removal is tried again for at most wait, with one line for each refusal. Past that the error is
-// returned and the run is red: the testkit's later removal of its root would fail without that first cause, or pass
-// although a process of the run had lived that long. A hold shorter than wait passes: its lines show where go test
-// prints a passing run's output, as the pty member does with -v, and through hatch tests they are not seen.
+// returned and the run is red: the testkit's later removal of its root would fail too, and the package then fails,
+// though every test passed. A refusal followed by a removal that works leaves no line on a green run, unless go test
+// runs with -v.
 func removeBuilt(dir string, remove func(string) error, wait, step time.Duration, out io.Writer) error {
 	if dir == "" {
 		return nil
