@@ -80,7 +80,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
-	if err := lockApproved(ctx, p, ask.Plugins.Root); err != nil {
+	ships := checkedList(l, got)
+	if err := lockApproved(ctx, p, ask.Plugins.Root, ships); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
 	keepIndex(ctx, p, l, ask, rep.Book)
@@ -257,7 +258,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	mask := loginsThen(rep.names.Mask)
 	out = baseFound(ctx, l, ask, mask, out)
 	out = wiringChecks(ctx, wiredProject{l, ask, repo}, hooks, mask, out)
-	out = ciApprovalChecks(repo, l, ask.Tiers, mask, out)
+	out = ciApprovalChecks(repo, l, ships, ask.Tiers, mask, out)
 	out = ciTools{rep.Book, bs, sc.by.inCI, liveRows(repo, date), l.Records.Waivers.Waivers, date, rulebook.words()}.check(ctx, wiredProject{l, ask, repo}, mask, out)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err

@@ -17,8 +17,9 @@ import (
 // Risk: a job that approves the plugins of an older lock, found only when it
 // ends. Planted: each case of readCIApprovals left out; a comment read as a
 // line; the digest of a plugin whose name is hidden shown; an older digest a
-// finding beside what could not be read; a digest over a lock that lacks a row;
-// the line said with no look before it.
+// finding beside what could not be read; a digest over a lock that lacks a row,
+// or that was held to no copy or to another release's; no line over a release
+// with no rulebook.json; the line said with no look before it.
 func TestCheckHoldsCIsApprovalToTheLock(t *testing.T) {
 	t.Parallel()
 	rows := []model.LockPlugin{{Name: "alpha", Version: "1.0.0", Digest: "sha256:" + strings.Repeat("a", 64)}}
@@ -27,7 +28,9 @@ func TestCheckHoldsCIsApprovalToTheLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	const ci, second, one, look = ".ci/a.yml", ".ci/b.yml", ".ci.yml", "shows what those plugins may do: look there first"
-	lacks := []model.LockFile{{Path: "rulebook.json"}, {Path: "plugins/alpha/1.0.0/plugin.json"}, {Path: "plugins/beta/1.0.0/plugin.json"}}
+	const held = "sha256:held"
+	lacks := []string{"rulebook.json", "plugins/alpha/1.0.0/plugin.json", "plugins/beta/1.0.0/plugin.json"}
+	whole := heldList{hash: held, state: listHad, files: lacks[:2]}
 	now := "gragas plugin approve --from-lock --digest " + string(sum) + " --apply"
 	old := "gragas plugin approve --from-lock --digest sha256:" + strings.Repeat("b", 64) + " --apply"
 	tiers := TierTable{}
@@ -35,7 +38,7 @@ func TestCheckHoldsCIsApprovalToTheLock(t *testing.T) {
 	for name, c := range map[string]struct {
 		files     map[string]string
 		rows      []model.LockPlugin
-		lists     []model.LockFile // of the lock's release
+		ships     *heldList // nil for a copy with a row for each
 		mask      func(string) string
 		find, row []string
 		never     string
@@ -57,7 +60,10 @@ func TestCheckHoldsCIsApprovalToTheLock(t *testing.T) {
 			row: []string{"the digest of others than the lock names now: in " + ci, second + " is larger than the read cap", now}},
 		"an older digest beside a file that can't be read": {files: map[string]string{ci: old, one + "/a.txt": "a"}, rows: rows,
 			row: []string{"the digest of others than the lock names now: in " + ci, one, now}},
-		"a lock that lacks a row": {files: map[string]string{ci: old}, rows: rows, lists: lacks},
+		"a lock that lacks a row":         {files: map[string]string{ci: old}, rows: rows, ships: &heldList{hash: held, state: listHad, files: lacks}},
+		"a list that could not be had":    {files: map[string]string{ci: old}, rows: rows, ships: &heldList{}},
+		"the list of another release":     {files: map[string]string{ci: old}, rows: rows, ships: &heldList{hash: "sha256:other", state: listHad, files: lacks[:2]}},
+		"a release with no rulebook.json": {files: map[string]string{ci: old}, rows: rows, ships: &heldList{hash: held, state: listNone}, find: []string{ci, now}},
 		"a name that is not said": {files: map[string]string{ci: old}, rows: rows, find: []string{ci, "gragas plugin approve --from-lock"}, never: string(sum),
 			mask: func(s string) string { return strings.ReplaceAll(s, "alpha", "<hidden>") }},
 	} {
@@ -72,8 +78,12 @@ func TestCheckHoldsCIsApprovalToTheLock(t *testing.T) {
 				mask = asIs
 			}
 			l := project.Loaded{Folder: "."}
-			l.Records.Lock = &model.LockRecord{Plugins: c.rows, Files: c.lists}
-			out := ciApprovalChecks(repo, l, tiers, mask, model.ProjectCheck{})
+			l.Records.Lock = &model.LockRecord{Plugins: c.rows, Fingerprint: held}
+			ships := whole
+			if c.ships != nil {
+				ships = *c.ships
+			}
+			out := ciApprovalChecks(repo, l, ships, tiers, mask, model.ProjectCheck{})
 			var found, said []string
 			for _, f := range out.Findings {
 				found = append(found, f.File+" "+f.Msg+" "+f.Fix)

@@ -12,15 +12,27 @@ import (
 )
 
 // bundlesAt is a reader of bundles that knows one answer to whose plugins a
-// folder's are, or the error of a pin that cannot be read. It lists and reads
-// no bundle.
+// folder's are, or the error of a pin that cannot be read; and what each release
+// lists, a release made with gragas release that ships none but for lists, or why
+// that can't be read. It lists and reads no bundle.
 type bundlesAt struct {
 	port.Bundles
-	is  pluginsAt
-	err error
+	is     pluginsAt
+	err    error
+	lists  []string
+	unread error
 }
 
+var _ heldReader = bundlesAt{}
+
 func (b bundlesAt) at(context.Context, string) (pluginsAt, error) { return b.is, b.err }
+
+func (b bundlesAt) ships(context.Context, pluginsAt, heldBook) (heldList, error) {
+	if b.unread != nil {
+		return heldList{}, b.unread
+	}
+	return heldList{state: listHad, files: b.lists}, nil
+}
 
 func (b bundlesAt) projectHeld(context.Context, string) (*projectHeld, error) {
 	if b.err != nil || !b.is.pinned {

@@ -45,7 +45,12 @@ func AgentsOut(p port.Ports, root model.Root, names []string, l Lines, run, engi
 		if err != nil {
 			return model.Plan{}, err
 		}
-		gone, err := lockedHarnesses(lock, names)
+		copied, uncompared, err := shipsOut(ctx, p.Bundles, root, lock, say)
+		if err != nil {
+			return model.Plan{}, err
+		}
+		ships := copied.orLock(lock)
+		gone, err := lockedHarnesses(lock, names, ships)
 		if err != nil {
 			return model.Plan{}, err
 		}
@@ -62,8 +67,8 @@ func AgentsOut(p port.Ports, root model.Root, names []string, l Lines, run, engi
 		lock.Written = removal.Written
 		var stay []string
 		was := lock.Plugins
-		lock.Plugins, stay = rowsLeft(lock, names)
-		onCI, err := harnessOnCI(was, lock, say)
+		lock.Plugins, stay = rowsLeft(lock, names, ships)
+		onCI, err := harnessOnCI(was, lock, copied, say)
 		if err != nil {
 			return model.Plan{}, err
 		}
@@ -78,7 +83,7 @@ func AgentsOut(p port.Ports, root model.Root, names []string, l Lines, run, engi
 		}
 		var pl model.Plan
 		pl, kept = removalPlan(names, stay, listed, removal, at, left)
-		pl.Sections = append(pl.Sections, onCI...)
+		pl.Sections = slices.Concat(pl.Sections, uncompared, onCI)
 		pl.Inputs = append(inputs, model.Input{Path: projectLockPath, Digest: before})
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
 		return pl, nil
@@ -128,12 +133,37 @@ func projectLockRecord(tree port.Tree, root model.Root) (model.LockRecord, model
 	return lock, apply.DigestBytes(data), nil
 }
 
+// shipsOut is what the copy of the release that lock holds ships, for an opt-out,
+// which needs no copy: where it can't be had, the list is unread, and the section
+// says that the rows were not compared, in place of the line for CI. Only a run
+// that was ended is an error.
+func shipsOut(ctx context.Context, b port.Bundles, root model.Root, lock model.LockRecord, say func(string) string) (heldList, []model.Section, error) {
+	ships, unread := shipsAt(ctx, b, root, lock)
+	if ended := ctx.Err(); ended != nil {
+		return heldList{}, nil, ended
+	}
+	if unread == nil {
+		return ships, nil, nil
+	}
+	return heldList{}, []model.Section{{Title: "the plugins of the release", Lines: []string{
+		"the rows of the lock were not compared with the release's copy, so what the release ships is read from the lock alone: " + saidSentence(unread.Error(), say)}}}, nil
+}
+
+// orLock is h where it is the list of a copy, and else what lock itself lists: for
+// which rows an opt-out takes out, and never for whether a row lacks.
+func (h heldList) orLock(lock model.LockRecord) heldList {
+	if h.state == listHad {
+		return h
+	}
+	return lockList(lock)
+}
+
 // rowsLeft is the lock's plugin rows once names are out of the project, and those
-// of names whose row stays, since the release the lock holds ships them.
-func rowsLeft(lock model.LockRecord, names []string) (rows []model.LockPlugin, stay []string) {
+// of names whose row stays, since the release, whose files ships lists, ships them.
+func rowsLeft(lock model.LockRecord, names []string, ships heldList) (rows []model.LockPlugin, stay []string) {
 	for _, e := range lock.Plugins {
 		named := slices.Contains(names, e.Name)
-		if named && !shipsRow(lock, e) {
+		if named && !shipsRow(ships, e) {
 			continue
 		}
 		if named {
@@ -146,14 +176,15 @@ func rowsLeft(lock model.LockRecord, names []string) (rows []model.LockPlugin, s
 
 // lockedHarnesses are the lock's entries of names, each of which it must hold as
 // one the project is opted in to: one that wrote files, or one whose row the
-// release does not ship, which is then taken out. The row of a plugin that is
-// shipped and wrote nothing is a tool's, or a harness's that is off.
-func lockedHarnesses(lock model.LockRecord, names []string) ([]model.LockPlugin, error) {
+// release, whose files ships lists, does not ship, which is then taken out. The
+// row of a plugin that is shipped and wrote nothing is a tool's, or a harness's
+// that is off.
+func lockedHarnesses(lock model.LockRecord, names []string, ships heldList) ([]model.LockPlugin, error) {
 	var out []model.LockPlugin
 	var held []string
 	on := lockedIn(lock)
 	for _, e := range lock.Plugins {
-		if !slices.Contains(on, e.Name) && shipsRow(lock, e) {
+		if !slices.Contains(on, e.Name) && shipsRow(ships, e) {
 			continue
 		}
 		held = append(held, e.Name)

@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -169,9 +170,9 @@ func nextOf(shown model.PluginApproval, line string) string {
 // with nothing recorded and the line to type: plan, the approve line that shows the
 // digest when it is the digest that is not the bundle's, the opt-out of a plugin
 // whose row the release does not ship, plugin list otherwise.
-// A release that is not here or cannot be read yet is not ready;
-// anything else, a record that cannot be read among
-// them, is failed.
+// A release that is not here or cannot be read yet is not ready, on the line that
+// mends the project's copy or pin where there is one; anything else, a record
+// that cannot be read among them, is failed.
 func approveEnding(s kit.Session, plan string, err error) int {
 	if coreapi.PluginRefused(err) {
 		next := "gragas plugin list"
@@ -186,9 +187,9 @@ func approveEnding(s kit.Session, plan string, err error) int {
 		return s.End(kit.Ending{Word: model.Refused, What: err.Error(), Next: next})
 	}
 	if errors.Is(err, coreapi.ErrNotReady) {
-		next := "gragas plugin list"
-		if line, ok := coreapi.PluginNext(err); ok {
-			next = line
+		next, ok := coreapi.PluginNext(err)
+		if !ok {
+			next = cmp.Or(coreapi.ProjectNext(err, plan, s.Line), "gragas plugin list")
 		}
 		return s.End(kit.Ending{Word: model.NotReady, What: "nothing was recorded: " + err.Error(), Next: next, Prose: coreapi.PluginProse(err)})
 	}

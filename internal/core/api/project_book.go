@@ -54,7 +54,9 @@ func projectBook(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 }
 
 // holdsRelease is whether l pins a release whose held copy has a rulebook.json,
-// by the walk Load made of it where that lists one.
+// by the walk Load made of it where that lists one. A copy that lost it since
+// that walk is no release without one: it is ErrNotReady, and nothing is read of
+// it.
 func holdsRelease(tree port.Tree, l project.Loaded) (bool, error) {
 	if l.Pin.Version == "" {
 		return false, nil
@@ -63,6 +65,10 @@ func holdsRelease(tree port.Tree, l project.Loaded) (bool, error) {
 		return true, nil
 	}
 	_, err := tree.ReadWithin(l.Rulebook, release.RulebookTable, release.MaxFile, port.AnyName)
+	if _, had := l.Sum.Files[release.RulebookTable]; had && errors.Is(err, fs.ErrNotExist) {
+		return false, projectNotReady(&project.CopyRefused{Path: l.PinPath,
+			Msg: fmt.Sprintf("the cached release %s of %s, or its %s, went away while it was read", l.Pin.Version, l.Pin.Rulebook, release.RulebookTable)})
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
