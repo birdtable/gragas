@@ -16,6 +16,10 @@ This version is not released yet: what it lists comes with the next release.
 
 Coming from 0.5.0. The breaking changes come first.
 
+* **0.7.0 needs rulebook 4.0.0.** Update gragas first, then the rulebook. A gragas before 0.7.0 opens neither rulebook 3.0.0 nor 4.0.0. 0.7.0 does not open rulebook 2.0.0 or older, and it does not load the plugins that rulebook 3.0.0 comes with.
+* **A project set up with 0.5.0** starts with the steps under "A project pinned to a release that holds no `rulebook.json`". `gragas upgrade` does not move it.
+* **A project in a folder of its repository:** stay on 0.5.0 for now. 0.7.0 can't set it up, whatever its language.
+
 1. **Release scripts:** put each built checker in a folder of its name below one folder, give it as `--checkers <folder>` in place of `--checker name=folder`, and give each checker its row in `checkers.jsonl`. `--go-analyzers` needs the row `go-analyzers` too.
 2. **Hook and CI lines:** take `--fail-on` out. A project's `gragas check` now ends findings on a fixed set, in a hook and in CI alike; fetch the whole history in CI.
 3. **Publishers:** say yes to each publisher of the release's checks with `--publisher <name>`: `gragas init` and `gragas upgrade` print the line and write nothing without it, and `gragas check` ends findings without it.
@@ -149,6 +153,21 @@ Keep a copy of the rulebook, or commit it, before you start: taking a refused ta
 * A name on the names list is hidden in more places and in more of the ways a text can write it, among them a shortened word, a cell of the proof grid, a plugin's log and the plan of a listed run. Where the list cannot be read, a shortened word or a word of a proof run is not shown.
 
 ### Known limits
+* A project that lies in a folder of its repository isn't served yet, whatever its language. `gragas init` ends not ready there and places nothing, and `gragas check` reports a finding.
+* `gragas check` compares the configs of five tools through the plugins of rulebook 4.0.0: ast-grep, ESLint, golangci-lint, markdownlint-cli2 and tsc. A rule that a rulebook binds to a tool without such a plugin, as `go vet`, is named as not checked.
+* On Windows there is no network block, so the configs of ESLint, tsc and markdownlint-cli2 are not checked there.
+* Keep one config of a tool in a folder. Where two lie there, `gragas check` reads one of them and doesn't say so, and the tool may run with the other.
+* A tool's config in a folder that is no package is named as not read. What stands in it is not judged.
+* ESLint: where your config ignores a whole folder, `gragas check` goes by what git tracks. A tracked file in it that ESLint would lint is a finding that names the folder. A folder with no such file, as one a tool writes and git ignores, is only counted.
+  * `gen/**` ignored at the root also reaches a tracked `packages/a/gen/`.
+  * A folder that holds only files of another ending, such as `.vue`, is not told as a finding.
+  * A pattern such as `{src,lib}/**` or `packages/*/src/**`, or an imported list of ignores, gives no finding for what it ignores.
+  * A waiver of a rule for one ignored folder also covers a folder ignored later, for that rule.
+* ESLint: `gragas check` does not see a rule that a config loosens for some files where the rules come from elsewhere, and says nothing of it: `{ files: ["**/*.test.ts"], rules: testRules }`, `{ files: ["**/*.test.ts"], extends: [testConfig] }`, a spread inside `rules`, and a computed key inside `rules`. Write the rule by its name.
+* tsc: `gragas check` compares the options of a tsconfig. It does not look at which files `include`, `exclude` or `files` leave out.
+* golangci-lint started by hand without `--config` does not read the placed file: use the line `gragas init` prints.
+* The config made for golangci-lint counts its paths from the root of the git repository. In a folder that is no git repository, golangci-lint stops with an error of its own.
+* golangci-lint reports no linter's issues from `node_modules`, but a Go file there that does not compile is still reported.
 * The Windows archive is built with every release, but installing it is not tried before the release: that is done on Linux and macOS alone.
 * When a change edits a tool's ignore file, `gragas check` may say that a file is now left out where a line that was there before matches its path but for the case of a letter, on every system. Record a waiver for it, or take the line out.
 * Two runs that start at the same moment where a tool's cache folders are not there yet can stop one of them before its tool starts, with an error about a cache folder. Run that one again: the folders are there then.
