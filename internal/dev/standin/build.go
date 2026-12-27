@@ -111,7 +111,7 @@ func packagesRefused(packages []plugin.BuildPackage) []byte {
 }
 
 // build writes the entries of each package as its standin.conf. It writes no
-// options, levels, changed or shown values, and names each as not done.
+// values, options, levels, changed or shown values, and names each as not done.
 func build(body []byte) []byte {
 	var in plugin.BuildRequest
 	if refused := read(body, &in); refused != nil {
@@ -138,6 +138,11 @@ func build(body []byte) []byte {
 		for _, e := range entries {
 			if leftOut(e, p.Folder, in.LeftOut) {
 				continue
+			}
+			if e.Value != nil {
+				for _, rule := range e.Rules {
+					notDone(rule, "value", []string{p.Folder})
+				}
 			}
 			if e.Options != nil {
 				for _, rule := range e.Rules {

@@ -422,7 +422,7 @@ type NotChecked struct {
 	Left *RulesLeft `json:"left,omitempty"`
 	// Contract says the row ends the run whatever the bindings say. It is the tier contract's own for a tool it
 	// reads that no rule binds, or an unreadable Taskfile would switch the contract off, and a plugin that did
-	// not open with no rule of a tool to name it under.
+	// not open with no rule of a tool to name it under, unless it is only not approved or not installed.
 	Contract bool `json:"contract,omitempty"`
 	// Cause is why the row ends the run not ready, "" for a row that does not.
 	Cause GateCause `json:"cause,omitempty"`

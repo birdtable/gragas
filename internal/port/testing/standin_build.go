@@ -107,7 +107,7 @@ func standinPackagesRefused(packages []plugin.BuildPackage) error {
 }
 
 // standinBuild writes the entries of each package as its standin.conf. It
-// writes no options, levels, changed or shown values, and names each as not
+// writes no values, options, levels, changed or shown values, and names each as not
 // done.
 func standinBuild(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 	out := plugin.BuildResponse{Files: []plugin.BuiltFile{}, Requires: []plugin.Requirement{}, Lines: []plugin.AddLine{}, NotDone: []plugin.NotDone{}}
@@ -131,6 +131,11 @@ func standinBuild(in plugin.BuildRequest) (plugin.BuildResponse, error) {
 		for _, e := range entries {
 			if standinLeftOut(e, p.Folder, in.LeftOut) {
 				continue
+			}
+			if e.Value != nil {
+				for _, rule := range e.Rules {
+					notDone(rule, "value", []string{p.Folder})
+				}
 			}
 			if e.Options != nil {
 				for _, rule := range e.Rules {
