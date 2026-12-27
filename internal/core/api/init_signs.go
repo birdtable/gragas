@@ -139,5 +139,5 @@ func baseLeftOutRows(st model.Structure, l project.Loaded) []model.NotChecked {
 	if left == "" {
 		return nil
 	}
-	return []model.NotChecked{{Msg: left + "; to follow one, add part:<name> to tags in " + l.PinPath}}
+	return []model.NotChecked{{Msg: left + "; to follow one, add its tag, \"part:\" and the part's name, to tags in " + l.PinPath}}
 }
