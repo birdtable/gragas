@@ -40,7 +40,7 @@ func against(ctx context.Context, book model.Book, plugins AuditPlugins, show fu
 		word, reason := link.Judge(bd, trial, e, value(bd.Tool), options(bd.Tool))
 		if word == model.ObservedWeaker {
 			// what an entry on trial is built at, not what it will be
-			if trial && bd.Severity != model.SeverityOff {
+			if trial && bd.Severity == model.SeverityError {
 				bd.Severity = model.SeverityWarning
 			}
 			return "is weaker than the rulebook's rule: " + setting(e.On, e.Severity, e.Value, e.Options, show) +

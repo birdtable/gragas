@@ -164,9 +164,10 @@ func ranked(a aspect, r Rank, key string, preset, found any) aspect {
 
 // severityAspect is the entry's severity against the preset's. An entry that
 // is off is below every severity; an entry the plugin gives no severity is
-// one of a tool that has none, which holds nothing to compare. An entry on
-// trial is built at warning, so from warning up to the binding's own severity,
-// where a tool with no warning level builds it, is the same.
+// one of a tool that has none, which holds nothing to compare. A build lowers
+// an entry on trial to warning where it is bound above that, so it is held to
+// the lower of the two, and up to the binding's own severity, where a tool with
+// no warning level builds it, is the same.
 func severityAspect(b model.Binding, trial bool, e plugin.Entry) aspect {
 	if b.Severity == "" {
 		return aspect{}
@@ -188,9 +189,8 @@ func severityAspect(b model.Binding, trial bool, e plugin.Entry) aspect {
 		}
 	}
 	least := want
-	if trial && b.Severity != model.SeverityOff {
-		least = severityRank(model.SeverityWarning)
-		want = max(want, least)
+	if trial {
+		least = min(want, severityRank(model.SeverityWarning))
 	}
 	switch {
 	case got < least:

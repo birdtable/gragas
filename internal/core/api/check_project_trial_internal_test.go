@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"testing"
@@ -25,24 +26,29 @@ func TestATrialEntryAtWarningIsNotWeaker(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		rules  []model.Status
+		bound  model.Severity // "" is error
 		entry  plugin.Entry
 		weaker bool
 	}{
-		{"on trial at warning", trial, as(plugin.SeverityWarning), false},
-		{"on trial, off", trial, off, true},
-		{"on trial below warning", trial, as(plugin.SeverityInfo), true},
-		{"an active rule holds it too", both, as(plugin.SeverityWarning), true},
-		{"active at warning", active, as(plugin.SeverityWarning), true},
-		{"on trial at error", trial, as(plugin.SeverityError), false},
+		{"on trial at warning", trial, "", as(plugin.SeverityWarning), false},
+		{"on trial, off", trial, "", off, true},
+		{"on trial below warning", trial, "", as(plugin.SeverityInfo), true},
+		{"an active rule holds it too", both, "", as(plugin.SeverityWarning), true},
+		{"active at warning", active, "", as(plugin.SeverityWarning), true},
+		{"on trial at error", trial, "", as(plugin.SeverityError), false},
+		{"on trial, bound at info, at info", trial, model.SeverityInfo, as(plugin.SeverityInfo), false},
+		{"on trial, bound at info, off", trial, model.SeverityInfo, off, true},
+		{"on trial, the tool has no severity", trial, "", plugin.Entry{Key: key, On: true}, false},
 	} {
 		var book model.Book
 		var idx project.Index
+		bound := cmp.Or(c.bound, model.SeverityError)
 		for i, status := range c.rules {
 			id := []string{"a", "b"}[i]
-			bd := model.Binding{Tool: tool, Target: "typescript", Key: key, Severity: model.SeverityError}
+			bd := model.Binding{Tool: tool, Target: "typescript", Key: key, Severity: bound}
 			book.Rules = append(book.Rules, model.Rule{ID: model.RuleID(id), Status: status, Bindings: []model.Binding{bd}})
 			idx.Rows = append(idx.Rows, project.IndexRow{ID: id, Standing: string(status)})
-			idx.Preset = append(idx.Preset, project.IndexBinding{Rule: id, Tool: tool, Target: "typescript", Key: key, Severity: "error"})
+			idx.Preset = append(idx.Preset, project.IndexBinding{Rule: id, Tool: tool, Target: "typescript", Key: key, Severity: string(bound)})
 		}
 		show := func(s string) string { return s }
 		judge, done := against(t.Context(), book, AuditPlugins{}, show)
@@ -51,7 +57,7 @@ func TestATrialEntryAtWarningIsNotWeaker(t *testing.T) {
 		if (got != "") != c.weaker {
 			t.Errorf("%s: against says %q, want weaker %v", c.name, got, c.weaker)
 		}
-		if c.weaker && slices.Equal(c.rules, trial) && !strings.HasSuffix(got, "has severity warning") {
+		if c.weaker && slices.Equal(c.rules, trial) && !strings.HasSuffix(got, "has severity "+string(builtAt(bound))) {
 			t.Errorf("%s: against says %q, want the severity the entry is built at", c.name, got)
 		}
 		if got, _ := weigh(book, show)(b, c.entry); (got != "") != c.weaker {
@@ -65,4 +71,13 @@ func TestATrialEntryAtWarningIsNotWeaker(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// builtAt is the severity an entry on trial bound at s is built at: only error
+// is lowered.
+func builtAt(s model.Severity) model.Severity {
+	if s == model.SeverityError {
+		return model.SeverityWarning
+	}
+	return s
 }
