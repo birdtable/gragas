@@ -250,7 +250,7 @@ describe.each(runs)("the iframe in a host page in %s, %s", (name, scheme) => {
     for (const m of messages.slice(1)) {
       expect(m.data).toEqual({
         type: "gragas:height",
-        height: expect.any(Number),
+        height: expect.schemaMatching(z.number().positive()),
       });
     }
     expect(o.problems).toEqual([]);
