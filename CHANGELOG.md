@@ -41,9 +41,9 @@ Coming from 0.5.0. The breaking changes come first.
 Each `gragas` line first without `--apply`, to read its plan, and then as the plan gives it.
 
 1. Where gragas wrote files for agents, `gragas init --no-agents <harness plugin>` takes them out; one that a person edited is named and left.
-2. Delete `.gragas/lock.json`, and leave `.gragas/pin.json`.
-3. `gragas init --version <newer release> --parts <parts> --kinds <kinds>`, with the parts and the kinds the project has. `--parts` is the whole list, so name the base parts too: one you don't name is left out. Leave `--kinds` out where it has none.
-4. Where step 1 was made, add and approve the harness plugin again, and `gragas init --agents <harness plugin>` writes the files for agents anew.
+2. Delete `.gragas/lock.json`. Keep `.gragas/pin.json`, and take `content_hash` out of it, and `key` if it has one.
+3. `gragas init --version <newer release> --parts <parts> --kinds <kinds>`, with the parts and the kinds the project has. `--parts` is the whole list, so name the base parts too: one you don't name is left out. Leave `--kinds` out where it has none. The plan names each plugin of the release that is not approved on this machine and the line that leads to their approval: run that line first, then this command again.
+4. Where step 1 was made, approve the release's plugins with `gragas plugin approve --from-lock`, and `gragas init --agents <harness plugin>` writes the files for agents anew.
 
 A project without files for agents makes steps 2 and 3 alone. Where step 3 names a file under `.gragas/presets/` that gragas did not place, move that file out of the project and run step 3 again; if someone had edited it, bring the edit back by hand. A file of a tool the newer release no longer has stays, and can be taken out.
 
@@ -107,7 +107,7 @@ Keep a copy of the rulebook, or commit it, before you start: taking a refused ta
 * `init` of a rulebook writes the first part's rule file, `<layer>/<part>/rules/general.jsonl`, empty, so `rule new` has a place for a first rule with no file made by hand.
 * A plugin manifest whose `delivery` disagrees with its `place` and `extends` is refused at `/delivery`: a place list is `place`, with or without `extends: true`.
 * In a project, `gragas check` ends findings, exit 1, on a fixed set with no flag, in hook and CI alike, and `--fail-on` is gone. Take the flag out of your hook and CI lines. A project's check may now end findings on what it only listed before. The CI line counts where a workflow step runs it so that its failing fails the job. It also ends findings for a CI line that was there at the merge base and is gone, and in CI for a clone with no merge base: fetch the whole history there. In a rulebook an edited or missing export and a cited rule that does not exist end it too.
-* `gragas init` makes each tool's lines from the manifest the release ships and runs no plugin, so a first init needs no approval. A tool the release ships no plugin for gets no line and is named.
+* The plan of `gragas init` and of `gragas upgrade` in a project names each plugin of the release that is not approved on this machine, and the line that shows what they may do and leads to their approval. It opens no plugin before all of them are approved, and `--apply` writes nothing until then. A tool the release ships no plugin for gets no line and is named.
 * `gragas init` prints an install line with the package manager the project already uses (npm, pnpm, yarn or bun), and where it cannot give that manager's line, says to add by hand and names the packages with their versions. Under an npm line that keeps `--legacy-peer-deps` it says that later installs need the flag too.
 * A rule in force at strength must whose checks only warn is no longer counted as enforced: it stands as planned, or as reviewed where a reviewed example holds it, and carries the new mark `warns`. A check set at severity `error` enforces it again.
 * check: where a must rule is held by a tool, a GitHub workflow must run that tool with the words that point it at its placed config, in a step or below a make, package script or shell script call of the plain form; a waiver of the rule at the path of the file that holds the line clears it. A project can turn red by a PATH line, or by a step that writes to GITHUB_ENV or GITHUB_PATH, above a line that counted before, a held check's and a CI line's too: put that line in a step or a job of its own, before what writes or sets. A call of task or yarn, or one whose name is a ${{ }} value, is not followed; where the file it goes to names the tool, check says it cannot be told whether CI runs it, lists that as not checked and counts it as held nowhere. A shared workflow of another repository is not read: waive each such rule at the path of the file that holds the line, saying what runs it and when.
@@ -155,7 +155,7 @@ Keep a copy of the rulebook, or commit it, before you start: taking a refused ta
 ### Known limits
 * A project that lies in a folder of its repository isn't served, whatever its language. `gragas init` ends not ready there and places nothing, and `gragas check` reports a finding.
 * `gragas check` compares the configs of five tools through the plugins of rulebook 4.0.0: ast-grep, ESLint, golangci-lint, markdownlint-cli2 and tsc. A rule that a rulebook binds to a tool without such a plugin, as `go vet`, is named as not checked.
-* On Windows there is no network block, so the configs of ESLint, tsc and markdownlint-cli2 are not checked there.
+* The configs of ESLint, tsc and markdownlint-cli2 are checked only behind the network block. On Linux and macOS that is `sandbox: netblock` in your settings, which is not the default. Windows has none, so they are not checked there.
 * Keep one config of a tool in a folder. Where two lie there, `gragas check` reads one of them and doesn't say so, and the tool may run with the other.
 * A tool's config in a folder that is no package is named as not read. What stands in it is not judged.
 * ESLint: where your config ignores a whole folder, `gragas check` goes by what git tracks. A tracked file in it that ESLint would lint is a finding that names the folder. A folder with no such file, as one a tool writes and git ignores, is only counted.
@@ -163,7 +163,7 @@ Keep a copy of the rulebook, or commit it, before you start: taking a refused ta
   * `gen/**` ignored at the root is also a finding for a tracked `packages/a/gen/`, though ESLint does lint that one.
   * A folder that holds only files of another ending, such as `.vue`, is not told as a finding.
   * A pattern such as `{src,lib}/**` or `packages/*/src/**`, or an imported list of ignores, gives no finding for what it ignores.
-  * A waiver is for a rule, not for a place: one written for an ignored folder also covers whatever loosens that rule later.
+  * To keep such a finding, add a row for the rule to `gate/exemptions.yaml`; `gragas waive` does not clear it. Until its `expires` day the row also covers whatever else loosens that rule in a tool's config, whatever `path` it names.
 * ESLint: `gragas check` does not see a rule that a config loosens for some files where the rules come from elsewhere, and says nothing of it: `{ files: ["**/*.test.ts"], rules: testRules }`, `{ files: ["**/*.test.ts"], extends: [testConfig] }`, a spread inside `rules`, and a computed key inside `rules`. Write the rule by its name.
 * Where an overlay's rule tightens a rule of its parent (`tightens`), its binding takes the parent's place. While the overlay's rule is on trial, the key is therefore only a warning, and `gragas check` doesn't say so.
 * tsc: `gragas check` compares the options of a tsconfig. It does not look at which files `include`, `exclude` or `files` leave out.
