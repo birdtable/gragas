@@ -22,15 +22,23 @@ func (r toolReader) presetNames() (names []string, as string) {
 		names = []string{n}
 	} else if len(r.manifest.Place) == 1 {
 		names = r.manifest.Place
-	} else if b := r.manifest.Build; len(r.manifest.Place) == 0 && b != nil && r.manifest.Config != nil {
-		// a build writes other files too, which the tool is not configured by
-		for _, n := range b.Names {
-			if slices.Contains(r.manifest.Config.Files, n) {
-				names = append(names, n)
-			}
-		}
+	} else if b := r.manifest.Build; len(r.manifest.Place) == 0 && b != nil {
+		names = builtConfigs(b.Names, r.manifest.Config)
 	}
 	return names, as
+}
+
+// builtConfigs are the built names the tool is configured by: a build writes
+// other files too. Where no built name is a config file, every one is read.
+func builtConfigs(built []string, c *plugin.ToolConfig) []string {
+	if c == nil {
+		return built
+	}
+	other := func(n string) bool { return !slices.Contains(c.Files, n) }
+	if own := slices.DeleteFunc(slices.Clone(built), other); len(own) > 0 {
+		return own
+	}
+	return built
 }
 
 // expected is what the release's own preset files of the tool read back as:
