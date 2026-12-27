@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 	"testing"
@@ -49,6 +50,7 @@ type placedProject struct {
 	links     map[string]string   // links of the project, by path, to their targets
 	bundle    func(string) string // changes the release's rulebook file
 	tags      string              // the pin's tags after part:go, each with its comma
+	folder    string              // the folder of its repository the project lies in, "" for the root
 }
 
 // check runs gragas check in the project.
@@ -136,6 +138,16 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	}
 	files[".gragas/lock.json"] = lock
 	files[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"` + c.tags + `],"version":"1.0.0"}` + "\n"
+	start := string(l.Root)
+	if c.folder != "" {
+		repo := map[string]string{".git": "gitdir: elsewhere\n"}
+		for at, text := range files {
+			if at != ".git" {
+				repo[c.folder+"/"+at] = text
+			}
+		}
+		files, start = repo, path.Join(start, c.folder)
+	}
 	w.Seed(string(l.Root), files)
 	for at, target := range c.links {
 		w.Link(l.Root, at, target)
@@ -144,7 +156,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	if c.wrap != nil {
 		c.wrap(&ports, &a)
 	}
-	got, err := coreapi.CheckProjectAt(t.Context(), ports, string(l.Root), ".gragas/pin.json", a)
+	got, err := coreapi.CheckProjectAt(t.Context(), ports, start, ".gragas/pin.json", a)
 	return got, pl, err
 }
 
