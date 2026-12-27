@@ -475,7 +475,7 @@ type ProjectCheck struct {
 	// counts.
 	Unread []RuleID `json:"-"`
 	// Holds is how far the project holds its rules, as this check found it;
-	// nil when not every tool could be compared.
+	// nil when not every tool's plugin could be asked.
 	Holds *HoldsRecord `json:"-"`
 }
 

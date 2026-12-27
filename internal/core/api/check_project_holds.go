@@ -62,7 +62,7 @@ func whyNoRecord(from holdsFrom) string {
 	case from.refused != "":
 		return "a row of the readers table was refused"
 	case len(from.unopened) > 0:
-		return "not every tool could be compared"
+		return "not every tool's plugin could be asked"
 	}
 	return "the release refuses the pin's places"
 }
@@ -206,7 +206,7 @@ func keepHolds(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectA
 	case name == "":
 		return ""
 	case h == nil:
-		why := "not every tool could be compared"
+		why := "not every tool's plugin could be asked"
 		if read != nil && read.noRecord != "" {
 			why = read.noRecord
 		}

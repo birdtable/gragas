@@ -7,6 +7,8 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestARowAboutAPlaceDoesNotStopTheRecord: every plugin opened and extends a
@@ -32,6 +34,31 @@ func TestARowAboutAPlaceDoesNotStopTheRecord(t *testing.T) {
 	}
 }
 
+// TestAToolNotComparedStillStopsTheRecord: a plugin that does not open, and a
+// tool with both a row of the readers table and a plugin, leave a tool
+// uncompared: no record is written.
+//
+// Risk: status counts a tool nothing compared as held.
+// Planted: either line that keeps the rows of what was not compared taken out.
+func TestAToolNotComparedStillStopsTheRecord(t *testing.T) {
+	t.Parallel()
+	const why = holdsName + " was not written: not every tool's plugin could be asked, so status has no count of this check"
+	for name, set := range map[string]func(*porttest.StandinPlugin, *coreapi.ProjectAsk){
+		"a plugin that does not open": func(p *porttest.StandinPlugin, _ *coreapi.ProjectAsk) { p.OpenErr = port.ErrNotApproved },
+		"a row and a plugin": func(_ *porttest.StandinPlugin, a *coreapi.ProjectAsk) {
+			a.Readers.Rows = []coreapi.Reader{{Tool: "lint-a", Files: []string{"b.json"}, Kind: "entries"}}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := checkedWithPlace(t, "", set)
+			if got.Holds != nil || !strings.Contains(placeRows(got), why) {
+				t.Errorf("the record is %+v; want none and the row %q\n%s", got.Holds, why, placeRows(got))
+			}
+		})
+	}
+}
+
 const holdsName = ".gragas/holds.json"
 
 func placeRows(p model.ProjectCheck) string {
@@ -44,7 +71,7 @@ func placeRows(p model.ProjectCheck) string {
 
 // checkedWithPlace checks a project on a release whose rules fill from a place,
 // with one plugin that extends a preset, and member put in the pin.
-func checkedWithPlace(t *testing.T, member string) model.ProjectCheck {
+func checkedWithPlace(t *testing.T, member string, set ...func(*porttest.StandinPlugin, *coreapi.ProjectAsk)) model.ProjectCheck {
 	t.Helper()
 	const tool = "lint-a"
 	book := followedBook(t)
@@ -84,6 +111,9 @@ func checkedWithPlace(t *testing.T, member string) model.ProjectCheck {
 	ask.Readers = coreapi.Readers{Words: coreapi.ShippedWords()}
 	ask.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal,
 		Clock: ports.Clock, Root: root, Command: "check", Engine: "v0.0.0-test"}
+	for _, f := range set {
+		f(p, &ask)
+	}
 	got, err := coreapi.CheckProjectAt(t.Context(), ports, string(root), pinFile, ask)
 	if err != nil {
 		t.Fatal(err)
