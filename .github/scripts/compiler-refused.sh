@@ -22,7 +22,8 @@ line='gragas: plugins run slower, on the interpreter, since the compiler did not
 work="$RUNNER_TEMP/compiler-refused"
 build="gragas_0.0.0-snapshot_linux_$(go env GOARCH)"
 mkdir -p "$work/dist/$build"
-go build -o "$work/dist/$build/gragas" ./cmd/gragas
+# No version from git's tags: a build that names an older release is refused by the project's minimum.
+go build -buildvcs=false -o "$work/dist/$build/gragas" ./cmd/gragas
 (cd "$work/dist" && tar -czf "$build.tar.gz" "$build" && sha256sum "$build.tar.gz" >checksums.txt)
 
 # The leg makes a new home and a project below $work, approves the project's one plugin there and ends with
