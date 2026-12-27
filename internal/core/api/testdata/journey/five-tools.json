@@ -1,0 +1,94 @@
+{
+  "tools": [
+    {
+      "tool": "eslint",
+      "wiring": "\"delivery\": \"extend\", \"extends\": true, \"resolve_from\": \"node_modules\", \"locate\": {\"manifest\": \"package.json\", \"name\": \"/name\", \"version\": \"/version\"}",
+      "names": [
+        "eslint.config.mjs",
+        "eslint.shown.json"
+      ],
+      "answer": "eslint",
+      "requires": [
+        "typescript-eslint",
+        "@eslint-community/eslint-plugin-eslint-comments",
+        "@tanstack/eslint-plugin-query",
+        "eslint-plugin-import-x",
+        "eslint-plugin-jsx-a11y-x",
+        "eslint-plugin-react",
+        "@eslint-react/eslint-plugin",
+        "eslint-plugin-react-hooks",
+        "eslint-plugin-react-you-might-not-need-an-effect",
+        "eslint-plugin-zod",
+        "@vitest/eslint-plugin",
+        "eslint-plugin-check-file",
+        "eslint-plugin-i18next",
+        "eslint-plugin-react-refresh",
+        "eslint-plugin-storybook"
+      ]
+    },
+    {
+      "tool": "tsc",
+      "wiring": "\"delivery\": \"extend\", \"extends\": true, \"resolve_from\": \"node_modules\", \"locate\": {\"manifest\": \"package.json\", \"name\": \"/name\", \"version\": \"/version\"}",
+      "names": [
+        "tsconfig.json",
+        "tsc.shown.json"
+      ],
+      "answer": "tsc-packages"
+    },
+    {
+      "tool": "ast-grep",
+      "wiring": "\"delivery\": \"place\", \"extends\": true, \"place\": [\"rules.yml\"], \"setting\": {\"file\": \"rules.yml\", \"at\": \"/ruleDirs\", \"form\": \"list\"}",
+      "names": [
+        "rules.yml",
+        "shown.json"
+      ],
+      "answer": "ast-grep"
+    },
+    {
+      "tool": "markdownlint-cli2",
+      "wiring": "\"delivery\": \"place\", \"extends\": true, \"place\": [\"shared.markdownlint.jsonc\"], \"setting\": {\"file\": \"shared.markdownlint.jsonc\", \"argv\": [\"--config\", \"{file}\"]}",
+      "names": [
+        "shared.markdownlint.jsonc",
+        "shown.json"
+      ],
+      "answer": "markdownlint-cli2"
+    },
+    {
+      "tool": "golangci-lint",
+      "wiring": "\"delivery\": \"place\", \"extends\": false, \"place\": [\"golangci.yml\"], \"setting\": {\"file\": \"golangci.yml\", \"argv\": [\"run\", \"--config\", \"{file}\"]}",
+      "names": [
+        "golangci.yml"
+      ],
+      "answered": "{\"files\": [{\"folder\": \"\", \"path\": \"golangci.yml\", \"text\": \"version: \\\"2\\\"\\n\", \"role\": \"built\"}], \"lines\": []}",
+      "own": ", \"own\": \"project.yml\""
+    }
+  ],
+  "presets": {
+    "presets/golangci-lint/golangci.yml": "version: \"2\"\n",
+    "presets/ast-grep/rules.yml": "# rules\n",
+    "presets/markdownlint-cli2/shared.markdownlint.jsonc": "{}\n"
+  },
+  "configs": {
+    ".markdownlint.jsonc": [
+      "{\n  \"extends\": ",
+      "\n}\n"
+    ],
+    "apps/web/tsconfig.json": [
+      "{\n  \"extends\": ",
+      "\n}\n"
+    ],
+    "tsconfig.json": [
+      "{\n  \"extends\": ",
+      "\n}\n"
+    ],
+    "eslint.config.mjs": [
+      "",
+      "\n\nexport default [\n  ",
+      "\n];\n"
+    ],
+    "sgconfig.yml": [
+      "ruleDirs:\n  - ",
+      "\n"
+    ]
+  }
+}

@@ -3,6 +3,7 @@ package journeys
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -85,7 +86,9 @@ func TestInitAsksForTheIgnoreLineWhereGitWouldTakeTheStateFile(t *testing.T) {
 		untracked := strings.Fields(gitIn(t, dir, env, "ls-files", "--others", "--exclude-standard", "--", ".gragas"))
 		for file, line := range map[string]string{".gragas/state.json": ".gragas/state.json", ".gragas/runs/first/run.json": ".gragas/runs/"} {
 			takes := slices.Contains(untracked, file)
-			if says := strings.Contains(got.stdout, " "+line+"\n    goes in a line of .gitignore"); says != takes {
+			// the lines stand in a list below the plan, so their indent is its own
+			asks := regexp.MustCompile(" " + regexp.QuoteMeta(line) + `\n +goes in a line of \.gitignore`)
+			if says := asks.MatchString(got.stdout); says != takes {
 				t.Errorf("over %q git takes %s: %v, and init asks for the line: %v\n%s%s", there, file, takes, says, got.stdout, got.stderr)
 			}
 		}
