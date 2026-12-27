@@ -122,9 +122,13 @@ func (f ProjectInit) checkPin(p port.Ports) error {
 	if f.ContentHash == "" || f.Source == "" {
 		return nil
 	}
-	// a names list that cannot be read ends this only where there is a refusal
-	// to say: without one, the plan says the list is unread
-	say, unread := planWords(p.Owned, f.NamesFile)
+	// a caller with no names file at hand gives the form its say. Else a names
+	// list that cannot be read ends this only where there is a refusal to say:
+	// without one, the plan says the list is unread
+	say, unread := f.say, error(nil)
+	if say == nil {
+		say, unread = planWords(p.Owned, f.NamesFile)
+	}
 	if unread != nil {
 		say = func(string) string { return "" }
 	}
