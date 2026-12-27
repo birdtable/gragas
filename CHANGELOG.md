@@ -26,7 +26,7 @@ Coming from 0.5.0. The breaking changes come first.
 6. **In a rulebook's repository:** run `gragas prove --apply` once, as every cell of a proof is run again.
 7. **A rulebook with checkers:** give each row of a built checker `tests`, set `checker_publishers` to true for its publisher among the `owners` of `rulebook.json`, and run `gragas release` at the top of the git repository. Where `checker_second_reviewer` is true and a built checker has no review that counts, the release is refused till it is false.
 8. **A locked plugin that writes no preset** where gragas reads no config of its tool: lock one that writes a preset, or take it out of the lock.
-9. **Waivers:** each waiver of `.gragas/waivers.json` becomes a line of `.gragas/waivers.jsonl`, with `"format":1` added and its keys sorted. This does it: `jq -cS '.waivers[] | {format: 1} + .' .gragas/waivers.json > .gragas/waivers.jsonl`. Then remove the old file; until then none of the waivers counts.
+9. **Waivers:** each waiver of `.gragas/waivers.json` becomes a line of `.gragas/waivers.jsonl`, with `"format":1` added and its keys sorted. This does it: `jq -cS '.waivers[] | {format: 1} + .' .gragas/waivers.json > .gragas/waivers.jsonl`. Do this before you record a waiver with 0.7.0: the command writes the file anew. Then remove the old file; until then none of the waivers counts.
 10. **For each tool `gragas check` lists as not ready:** approve the release's plugins with `gragas plugin approve --from-lock`, or mend the tool's config. In a rulebook's own folder, install and approve the tool's plugin. A plugin's author names the manifest `plugin.json`, builds it again, and sets `delivery` to the word a refusal names. Each plugin has to be of plugin contract 4, as the ones rulebook 4.0.0 comes with are.
 11. **Ignore lists:** record a waiver at the path a finding names for a line of an ignore file or a flag that names another ignore list, or take it out.
 12. **Readers of gragas's documents:** take the contract version of a SARIF document from `properties.contract`; a filter on `gragas.proof.1` for a proposed or retired rule reads `gragas.proof.2` too; read a release's `rulebook.json`, tables and rule files in place of `bundle.json`; drop what reads `.gragas/report.json`, the report document or `reviewed_by`; read `project_holds` for `reports`; a link to `#/here` goes to another view; read `changelog.json` in place of `trials.json`; a host that embeds the explorer gives it the rulebook's folder, ending in a slash, as `src`.
@@ -35,7 +35,7 @@ Coming from 0.5.0. The breaking changes come first.
 15. **A place nobody filled** in a preset's binding: fill the place the refusal names.
 16. **Plugins of the release a project pins:** approve them once on each machine: run `gragas plugin approve --from-lock`, read what each plugin asks for, and type the line it ends on. In CI, put that line, with its digest, before `gragas check` and in place of the lines that approve each plugin by name.
 17. **Kinds and parts:** name the kinds of each package, and declare the parts, whose rules a tool is to hold. A package that names no kind makes `gragas check` red where a rule depends on the kind.
-18. **CI:** set the base ref where a pull request cannot change it.
+18. **CI:** set `GRAGAS_BASE_REF` to the branch pull requests go into, such as `origin/main`, in a place a pull request cannot change.
 19. **A rulebook with plugins:** give each plugin its tool's name before the next release, and move a rulebook out of a folder that pins a release.
 20. **A hashed line of the names list** that holds more than its 64 digits, such as a letter count, is refused: write the 64 digits alone.
 
@@ -212,7 +212,7 @@ Keep a copy of the rulebook, or commit it, before you start: taking a refused ta
   * `gen/**` ignored at the root is also a finding for a tracked `packages/a/gen/`, though ESLint does lint that one.
   * A folder that holds only files of another ending, such as `.vue`, is not told as a finding.
   * A pattern such as `{src,lib}/**` or `packages/*/src/**`, or an imported list of ignores, gives no finding for what it ignores.
-  * To keep such a finding, add a row for the rule to `gate/exemptions.yaml`; `gragas waive` does not clear it. Until its `expires` day the row also covers whatever else loosens that rule in a tool's config, whatever `path` it names.
+  * To leave the config as it is, add a row for the rule to `gate/exemptions.yaml`; `gragas waive` does not clear it. Until its `expires` day the row also covers whatever else loosens that rule in a tool's config, whatever `path` it names.
 * ESLint: `gragas check` does not see a rule that a config loosens for some files where the rules come from elsewhere, and says nothing of it: `{ files: ["**/*.test.ts"], rules: testRules }`, `{ files: ["**/*.test.ts"], extends: [testConfig] }`, a spread inside `rules`, and a computed key inside `rules`. Write the rule by its name.
 * Where an overlay's rule tightens a rule of its parent (`tightens`), its binding takes the parent's place. While the overlay's rule is on trial, the key is therefore only a warning, and `gragas check` doesn't say so.
 * tsc: `gragas check` compares the options of a tsconfig. It does not look at which files `include`, `exclude` or `files` leave out.
