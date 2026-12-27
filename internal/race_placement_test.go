@@ -70,14 +70,31 @@ func TestTheDrainsJobSetHasNoRaceJob(t *testing.T) {
 	}
 }
 
-// nightlyRaceProblems is what is wrong with the go-nightly call of long-runs.yml, doc, as the night's job set: one call
-// that gives race a value other than off, and the race-file that names the packages to race, which must be the file the
-// gate keeps.
+// nightlyRaceProblems is what is wrong with the go-nightly call of long-runs.yml, doc, as the night's job set: the call of
+// the job nightly gives race a value other than off, and the race-file that names the packages to race, which must be the
+// file the gate keeps. One further go-nightly call may stand beside it, the scan's: that of the job scan, which runs by the
+// input scan alone and gives race off (TestAScanDispatchRunsTheScanAndNothingElseRunsLess holds the rest of it). Its race is not the night's, so only the night's call is judged for it.
 func nightlyRaceProblems(t *testing.T, doc string) (out []string) {
 	t.Helper()
-	with, calls := raceCall(t, doc, "go-nightly.yml")
-	if calls != 1 {
-		return []string{"the workflow holds " + itoa(calls) + " go-nightly calls, want the one"}
+	var f callerFile
+	ciDocInto(t, doc, &f)
+	var with map[string]string
+	var calls, night, scans int
+	for id, j := range f.Jobs {
+		if !strings.Contains(j.Uses, "/go-nightly.yml@") {
+			continue
+		}
+		calls++
+		switch {
+		case id == "nightly":
+			night++
+			with = j.With
+		case id == scanJob && j.If == "${{ inputs.scan }}" && j.With["race"] == "off":
+			scans++
+		}
+	}
+	if night != 1 || scans > 1 || calls != night+scans {
+		return []string{"the workflow holds " + itoa(calls) + " go-nightly calls, want the night's, in the job nightly, and at most that of the job scan, which runs by the input scan alone with race off"}
 	}
 	switch with["race"] {
 	case "linux", "all", "legs":
@@ -106,14 +123,31 @@ func TestTheNightlysJobSetHasARaceJob(t *testing.T) {
 	if got := nightlyRaceProblems(t, call("      race: linux\n      race-file: gate/race.txt\n")); len(got) != 0 {
 		t.Errorf("a sound night call is judged unsound: %v", got)
 	}
+	sound := call("      race: linux\n      race-file: gate/race.txt\n")
+	scanCall := func(job, cond, race string) string {
+		return "  " + job + ":\n" + cond + "    uses: o/ci/.github/workflows/go-nightly.yml" + pin + "\n    with:\n      race: " + race + "\n"
+	}
+	const onScan = "    if: ${{ inputs.scan }}\n"
+	scan := scanCall("scan", onScan, "'off'")
+	if got := nightlyRaceProblems(t, sound+scan); len(got) != 0 {
+		t.Errorf("a night call beside a sound scan call is judged unsound: %v", got)
+	}
 	for name, tc := range map[string]struct{ doc, want string }{
-		"race off":         {call("      race: 'off'\n      race-file: gate/race.txt\n"), "no race job at night"},
-		"race deleted":     {call("      race-file: gate/race.txt\n"), "go-nightly's default"},
-		"race misspelt":    {call("      race: nightly\n      race-file: gate/race.txt\n"), "no race job at night"},
-		"race-file gone":   {call("      race: linux\n"), "want gate/race.txt"},
-		"race-file moved":  {call("      race: linux\n      race-file: gate/domains.txt\n"), "want gate/race.txt"},
-		"no go-nightly":    {"jobs:\n  nightly:\n    runs-on: x\n", "0 go-nightly calls"},
-		"a second go-call": {call("      race: linux\n      race-file: gate/race.txt\n") + "  more:\n    uses: o/ci/.github/workflows/go-nightly.yml" + pin + "\n", "2 go-nightly calls"},
+		"a scan call with no if":        {sound + scanCall("scan", "", "'off'"), "2 go-nightly calls"},
+		"a scan call with another if":   {sound + scanCall("scan", "    if: ${{ inputs.scan || always() }}\n", "'off'"), "2 go-nightly calls"},
+		"a scan call with a race":       {sound + scanCall("scan", onScan, "linux"), "2 go-nightly calls"},
+		"a scan call by another name":   {sound + scanCall("more", onScan, "'off'"), "2 go-nightly calls"},
+		"a third call":                  {sound + scan + scanCall("more", "", "linux"), "3 go-nightly calls"},
+		"a second scan call":            {sound + scan + scanCall("more", onScan, "'off'"), "3 go-nightly calls"},
+		"the night off beside a scan":   {call("      race: 'off'\n      race-file: gate/race.txt\n") + scan, "no race job at night"},
+		"the scan alone, with no night": {"jobs:\n" + scan, "1 go-nightly calls"},
+		"race off":                      {call("      race: 'off'\n      race-file: gate/race.txt\n"), "no race job at night"},
+		"race deleted":                  {call("      race-file: gate/race.txt\n"), "go-nightly's default"},
+		"race misspelt":                 {call("      race: nightly\n      race-file: gate/race.txt\n"), "no race job at night"},
+		"race-file gone":                {call("      race: linux\n"), "want gate/race.txt"},
+		"race-file moved":               {call("      race: linux\n      race-file: gate/domains.txt\n"), "want gate/race.txt"},
+		"no go-nightly":                 {"jobs:\n  nightly:\n    runs-on: x\n", "0 go-nightly calls"},
+		"a second go-call":              {call("      race: linux\n      race-file: gate/race.txt\n") + "  more:\n    uses: o/ci/.github/workflows/go-nightly.yml" + pin + "\n", "2 go-nightly calls"},
 	} {
 		if got := strings.Join(nightlyRaceProblems(t, tc.doc), "\n"); !strings.Contains(got, tc.want) {
 			t.Errorf("%s: the check says %q, want it to name %q", name, got, tc.want)
