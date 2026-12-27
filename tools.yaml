@@ -383,7 +383,7 @@ tools:
   # and each program sum is of the member unpacked from it. Upstream also ships
   # windows/arm64, which no row pins: the gate runs on no such machine.
   - id: vale
-    why: the prose check of the vale preset, presets/vale, over docs and printed text (docs.voice.2)
+    why: the prose check over docs and printed text (docs.voice.2); gragas holds no vale config yet
     version: 3.26.0
     released: "2026-10-31"
     from: release

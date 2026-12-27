@@ -283,3 +283,18 @@ func ignoreKindsShareALine(t *testing.T) {
 		t.Errorf("counted %v, want %v", got, want)
 	}
 }
+
+// TestLinesNotToldFromTheReleasesAreNotWhole: where a build failed, the lines
+// gragas wrote are counted with the project's own.
+//
+// Risk: the holds file counts the release's ignore lines as suppressions.
+func TestLinesNotToldFromTheReleasesAreNotWhole(t *testing.T) {
+	t.Parallel()
+	for whole, unsaid := range map[bool][]string{true: nil, false: {"the rows were not told apart"}} {
+		l := &ignoreLines{}
+		l.compared(RepoAudit{}, nil, nil, unsaid)
+		if l.whole != whole {
+			t.Errorf("with %q unsaid, whole %v; want %v", unsaid, l.whole, whole)
+		}
+	}
+}

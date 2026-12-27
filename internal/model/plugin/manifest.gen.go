@@ -2371,7 +2371,7 @@ func (x *RequiredPackage) read(v canon.Value, p string) error {
 type PresetReadback struct {
 	// Severity is false: the tool's config holds no severity, so C23 compares none, and a plugin that declares it and reads a severity back from its own preset fails C23. true is what an absent member means, and is the same as leaving it out.
 	Severity *bool `json:"severity"`
-	// Defaults is the keys the tool turns on by itself, which C23 leaves out of the entries it reads back and the preset does not hold, and only those. In byte order, each once; an empty list is refused, leave the key out.
+	// Defaults is the keys the tool turns on by itself: C23 does not fail a plugin for one that is read back and is not in the preset. It excuses that alone: an entry the preset holds is still compared. In byte order, each once; an empty list is refused, leave the key out.
 	Defaults []string `json:"defaults"`
 }
 

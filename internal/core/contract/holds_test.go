@@ -8,7 +8,8 @@ import (
 )
 
 // TestTheHoldsFixtureReadsAndWritesAsItWas: the fixture holds both members of
-// 3.1. Risk: one of them is lost between the read and the write.
+// 3.1, and null in either is read and written back as null. Risk: a member is
+// lost between the read and the write, or "not counted" turns into none.
 func TestTheHoldsFixtureReadsAndWritesAsItWas(t *testing.T) {
 	t.Parallel()
 	_, s := world(t, schemaFiles(t))
@@ -22,5 +23,14 @@ func TestTheHoldsFixtureReadsAndWritesAsItWas(t *testing.T) {
 	}
 	if back, err := EncodeHolds(got); err != nil || !bytes.Equal(back, want) {
 		t.Errorf("EncodeHolds(ReadHolds(fixture)) = %v\n%s\nwant\n%s", err, back, want)
+	}
+	got.OwnUnexplained, got.Suppressed = nil, nil
+	null, err := EncodeHolds(got)
+	if err != nil || !bytes.Contains(null, []byte(`"own_unexplained": null`)) || !bytes.Contains(null, []byte(`"suppressed": null`)) {
+		t.Fatalf("not counted = %v\n%s\nwant both members null", err, null)
+	}
+	back, err := ReadHolds(null, s)
+	if err != nil || back.OwnUnexplained != nil || back.Suppressed != nil {
+		t.Errorf("read back = %v, own %v, suppressed %v; want neither counted", err, back.OwnUnexplained, back.Suppressed)
 	}
 }

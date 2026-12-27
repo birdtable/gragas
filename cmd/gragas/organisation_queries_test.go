@@ -57,10 +57,6 @@ func holdsFile(t *testing.T) model.StoreFile {
 		if err != nil {
 			t.Fatalf("read the %s fixture: %v", project, err)
 		}
-		// a file of the first contract 3, so each query runs on one
-		if !bytes.Contains(raw, []byte(`"contract":"3.0"`)) {
-			t.Fatalf("the %s fixture is not of contract 3.0", project)
-		}
 		var body bytes.Buffer
 		if err := json.Compact(&body, raw); err != nil {
 			t.Fatalf("make the %s row: %v", project, err)

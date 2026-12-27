@@ -51,6 +51,8 @@ gragas plugin test <folder>        hold a bundle to the checks, approving nothin
 gragas plugin record <folder> --op findings --fixture src/a.txt --apply
 ```
 
+`test` runs the plugin's module on the interpreter. A project's check runs it with the compiler where the system allows it.
+
 `record` runs the real tool through the approved plugin of that name and version, and files what the tool printed beside the bundle. It is the one of these that needs an approval.
 
 ## The calls of contract 4

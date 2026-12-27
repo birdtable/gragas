@@ -139,6 +139,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	for _, tool := range c.from.tools() {
 		if c.unheld[tool] {
 			c.unchecked("the files placed for " + tool + " were not held: the release refuses the pin's places, and rules of " + tool + " fill from places")
+			looked = false
 		} else {
 			all, err := c.tool(ctx, tool)
 			looked, halt = looked && all, errors.Join(halt, err)

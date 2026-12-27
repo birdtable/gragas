@@ -194,3 +194,38 @@ func (l lostFS) Open(name string) (fs.File, error) {
 	}
 	return f, nil
 }
+
+// TestARowAboutAPlaceLeavesTheOwnLinesCounted: a row about a place leaves the
+// count a number where every tool was compared.
+//
+// Risk: the holds file says null of lines that were looked at.
+func TestARowAboutAPlaceLeavesTheOwnLinesCounted(t *testing.T) {
+	t.Parallel()
+	got := checkedWithPlace(t, "")
+	if got.Holds == nil || got.Holds.OwnUnexplained == nil {
+		t.Errorf("the record is %+v; want the own lines counted\n%s", got.Holds, placeRows(got))
+	}
+}
+
+// TestAToolHeldBackByThePlacesLeavesTheOwnLinesUncounted: a tool the refused
+// places hold back was not looked at.
+//
+// Risk: its lines are counted as none.
+func TestAToolHeldBackByThePlacesLeavesTheOwnLinesUncounted(t *testing.T) {
+	t.Parallel()
+	fills := func(book string) string {
+		const rule = `"statement": "Name the operation that failed in the message.",`
+		return strings.Replace(strings.Replace(book, rule, rule+`
+          "bindings": [{"tool": "standin", "target": "source", "key": "deny", "value": true, "severity": "error",
+            "rung": 1, "run_point": "commit", "options": {"deny": [null]}, "fills": {"/deny/0": "views"}}],`, 1),
+			`"rules": [`, `"vocabulary": {"places": [{"id": "views", "shape": "paths", "line": "where the views lie", "example": "[\"a/**\"]"}]},
+          "rules": [`, 1)
+	}
+	got, _, err := placedProject{own: "d on\n", bundle: fills, members: `"places":{"nowhere":["a/**"]},`}.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.OwnCounted || !strings.Contains(placeRows(got), "the files placed for standin were not held") {
+		t.Errorf("counted %v; want the tool held back and uncounted\n%s", got.OwnCounted, placeRows(got))
+	}
+}

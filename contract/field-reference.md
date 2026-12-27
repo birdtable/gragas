@@ -46,21 +46,21 @@ Holds: [entity-proof-result](#entity-proof-result), [entity-tested-set](#entity-
 | made_over | array | 3.0 | required | each project file the rules were judged by ([shown](fixture/holds.json)) |
 | made_over[].digest | digestOrEmpty | 3.0 | required | the file's digest; empty for one that is not there ([shown](fixture/holds.json)) |
 | made_over[].path | path | 3.0 | required | the file's path ([shown](fixture/holds.json)) |
-| own_unexplained |  | 3.1 | required | how many of the project's own linter lines no rule explains ([shown](fixture/holds.json)) |
+| own_unexplained | integer | 3.1 | required | how many of the project's own linter lines no rule explains, in the configs of its root and its packages' folders ([shown](fixture/holds.json)) |
 | pin | object | 3.0 | required | the pin the counts were made at ([shown](fixture/holds.json)) |
 | pin.rulebook | text | 3.0 | required | the pinned rulebook ([shown](fixture/holds.json)) |
 | pin.version | textOrEmpty | 3.0 | required | the pinned version; empty where the pin follows a folder ([shown](fixture/holds.json)) |
 | places | array | 3.0 | `[]` | the places the project filled ([shown](fixture/holds.json)) |
 | places[].place | text | 3.0 | required | the place ([shown](fixture/holds.json)) |
 | places[].values | array | 3.0 | required | what the project named there ([shown](fixture/holds.json)) |
-| suppressed |  | 3.1 | required | the suppressions the project has, by rule ([shown](fixture/holds.json)) |
+| suppressed | array | 3.1 | required | the suppressions the project has, by rule ([shown](fixture/holds.json)) |
 | suppressed[].count | integer | 3.1 | required | how many suppressions silence it |
 | suppressed[].rule | id | 3.1 | required | the rule silenced |
 | suppressed[].uncited | integer | 3.1 | required | how many of them no live waiver clears |
 | unjudged | array | 3.0 | required | the other rulebooks with rules the check did not judge ([shown](fixture/holds.json)) |
 | unjudged[].as | enum | 3.0 | required | `parent` or `import` ([shown](fixture/holds.json)) |
 | unjudged[].rulebook | text | 3.0 | required | that rulebook ([shown](fixture/holds.json)) |
-| unjudged[].rules |  | 3.0 | required | how many of its rules; null where its release could not be read ([shown](fixture/holds.json)) |
+| unjudged[].rules | integer | 3.0 | required | how many of its rules; null where its release could not be read ([shown](fixture/holds.json)) |
 | waivers | array | 3.0 | required | the open waivers the counts were made under ([shown](fixture/holds.json)) |
 | waivers[].path | textOrEmpty | 3.0 | required | the paths it covers, empty for all ([shown](fixture/holds.json)) |
 | waivers[].rule | id | 3.0 | required | the waived rule ([shown](fixture/holds.json)) |
@@ -126,7 +126,7 @@ Holds: [entity-proposal](#entity-proposal).
 | runs[].results[].locations[].physicalLocation.artifactLocation | object | 1.0 | required | the file ([shown](fixture/sarif.json)) |
 | runs[].results[].locations[].physicalLocation.artifactLocation.uri | path | 1.0 | required | its path as a URI reference: relative, with forward slashes, percent-encoded ([shown](fixture/sarif.json)) |
 | runs[].results[].locations[].physicalLocation.region | object | 1.0 | `{}` | the line, none where there is none ([shown](fixture/sarif.json)) |
-| runs[].results[].locations[].physicalLocation.region.startLine |  | 1.0 | `null` | the line's number ([shown](fixture/sarif.json)) |
+| runs[].results[].locations[].physicalLocation.region.startLine | integer | 1.0 | `null` | the line's number ([shown](fixture/sarif.json)) |
 | runs[].results[].message | object | 1.0 | required | the result's message ([shown](fixture/sarif.json)) |
 | runs[].results[].message.text | text | 1.0 | required | what is wrong ([shown](fixture/sarif.json)) |
 | runs[].results[].properties | object | 1.0 | `{}` | gragas's own properties, written for a result with a fix and for a notice ([shown](fixture/sarif.json)) |
@@ -155,7 +155,7 @@ Holds: [entity-proof-result](#entity-proof-result).
 | no_pair |  | 2.1 | `null` | nothing writes this yet: why the binding has no pair to prove it, in words |
 | options | object | 1.0 | `{}` | authored: further settings of the entry |
 | owner |  | 2.6 | `null` | authored: the one place the rule gives what the entry bans to |
-| pair |  | 1.0 | `null` | authored: the number of the example pair that proves it |
+| pair | integer | 1.0 | `null` | authored: the number of the example pair that proves it |
 | pair_path | pathOrEmpty | 1.0 | `""` | authored: where the pair stands in the fixture it is run in |
 | pair_path_bad | pathOrEmpty | 2.1 | `""` | nothing writes this yet: the path the bad side of the pair stands at, where it is not `pair_path` |
 | proof |  | 1.0 | `null` | the proof grid's result for this binding, found by what decides it, not by its place; none when the grid has no cell for it |
@@ -480,10 +480,10 @@ Holds: [entity-translation](#entity-translation).
 | name | slug | 1.0 | required | authored: the rulebook's name |
 | owners | array | 1.0 | required | authored: who owns it |
 | settings | object | 2.1 | `{}` | nothing writes this yet: what the rulebook sets for the projects it judges, over gragas's own values |
-| settings.agents_max_file_bytes |  | 2.1 | `null` | nothing writes this yet: the most bytes of the agent index and of each rule file for agents |
-| settings.copy_threshold_rows |  | 2.1 | `null` | nothing writes this yet: the rows of a rulebook from which the store keeps a copy of it |
-| settings.review_max_file_bytes |  | 2.1 | `null` | nothing writes this yet: the most bytes of each file written for a reviewer |
-| settings.size_guard_tokens |  | 2.1 | `null` | nothing writes this yet: the size guard of an answer, in tokens |
+| settings.agents_max_file_bytes | integer | 2.1 | `null` | nothing writes this yet: the most bytes of the agent index and of each rule file for agents |
+| settings.copy_threshold_rows | integer | 2.1 | `null` | nothing writes this yet: the rows of a rulebook from which the store keeps a copy of it |
+| settings.review_max_file_bytes | integer | 2.1 | `null` | nothing writes this yet: the most bytes of each file written for a reviewer |
+| settings.size_guard_tokens | integer | 2.1 | `null` | nothing writes this yet: the size guard of an answer, in tokens |
 | successor |  | 1.3 | `null` | nothing writes this yet: the rulebook that replaces an archived one |
 | version | semver | 1.0 | required | authored: its version |
 

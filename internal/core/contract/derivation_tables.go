@@ -85,7 +85,7 @@ func derivationRules() map[string]string {
 		"document-holds/places":                                                             "the places the project filled",
 		"document-holds/places[].place":                                                     "the place",
 		"document-holds/places[].values":                                                    "what the project named there",
-		"document-holds/own_unexplained":                                                    "how many of the project's own linter lines no rule explains",
+		"document-holds/own_unexplained":                                                    "how many of the project's own linter lines no rule explains, in the configs of its root and its packages' folders",
 		"document-holds/suppressed":                                                         "the suppressions the project has, by rule",
 		"document-holds/suppressed[].rule":                                                  "the rule silenced",
 		"document-holds/suppressed[].count":                                                 "how many suppressions silence it",

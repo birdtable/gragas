@@ -20,7 +20,10 @@ type pluginTools struct {
 	// broken is that an installed plugin failed for another cause than that it
 	// is not installed
 	broken bool
-	book   model.Book
+	// shut are the rows of add on the tools it did not compare. Its rows about
+	// places say what a compared tool is not held to, and are none of these.
+	shut []model.NotChecked
+	book model.Book
 	// bundles read the manifest of a plugin that did not open, for its tool
 	bundles   port.Bundles
 	manifests map[string]plugin.Tool
@@ -236,6 +239,7 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 		if len(said) == 0 {
 			lines = append(lines, p.namingUnopened(ctx, a.Root, bs, failed, older)...)
 		}
+		p.shut = lines
 		return rows, said, lines
 	}
 	p.manifests, p.bound, p.inCI, p.presets, p.unlisted = opened.manifests, opened.bound, opened.inCI, opened.presets, opened.unlisted
@@ -248,9 +252,11 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 	}
 	p.entries = a.entries(p.book.Identity.Tested, rows)
 	configs, both := p.sources(rows)
+	compared := len(lines)
 	for _, tool := range both {
 		said = append(said, audit.Source{Tool: tool})
 		lines = append(lines, model.NotChecked{Tool: tool, Bindings: countOf(bs, tool), Msg: tool + " has a row in the readers table and a plugin that says where its config is, so its rules were not checked: one of the two has to go"})
 	}
+	p.shut = lines[compared:]
 	return configs, said, lines
 }

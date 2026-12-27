@@ -43,6 +43,8 @@ type heldInputs struct {
 	lockName string
 	// failed is why the first file with no digest has none; it stops the write.
 	failed error
+	// noRecord is why the check has no record of how far the rules are held.
+	noRecord string
 }
 
 // newHeldInputs takes the digests of the project's own files before anything

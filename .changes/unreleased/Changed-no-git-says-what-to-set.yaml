@@ -1,0 +1,5 @@
+kind: Changed
+body: >-
+    A command that fetches a release and has no git now says what to set: the
+    key `programs.git` in the settings file, or the variable `GRAGAS_GIT`.
+time: 2026-12-27T21:12:00Z

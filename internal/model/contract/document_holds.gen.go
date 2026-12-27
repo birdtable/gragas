@@ -31,7 +31,7 @@ type HoldsDocument struct {
 	// Since contract 3.0.
 	// Absent means [].
 	Places []HoldsDocumentPlaces `json:"places,omitempty"`
-	// how many of the project's own linter lines no rule of the release explains; null means not counted, since something it counts was not looked at.
+	// how many of the project's own linter lines no rule of the release explains, in the configs of its root and its packages' folders; null means not counted, since something it counts was not looked at.
 	// Display only.
 	// Since contract 3.1.
 	// Constraints: at least 0.

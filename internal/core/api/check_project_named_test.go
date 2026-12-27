@@ -55,7 +55,8 @@ func readerOfStandin(t *testing.T) func(*port.Ports, *coreapi.ProjectAsk) {
 func TestCheckSaysWhenNothingNamesAPlacedFile(t *testing.T) {
 	t.Parallel()
 	const unnamed = "standin: " + placedAt + " is named in none of the files check looks at ("
-	const untold = ", so check can't tell whether its rules are in force here; add to "
+	const untold = ", so check can't tell whether its rules are in force here; " +
+		"add to an entry of the list at /ruleDirs in standin.yml"
 	const unloaded = "standin: standin.yml at /ruleDirs lists neither " + placedAt + " nor a folder that holds it, and none of the files check looks at names it" + untold
 	const unconfigured = "standin: no config of its own was found (standin.yml, standin.yaml), and none of the files check looks at names " + placedAt + untold
 	for name, c := range map[string]struct {

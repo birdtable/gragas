@@ -1,1 +1,15 @@
-"../presets/prettier/base.json"
+# The format the explorer's files are held to (ts.cycle.1). Each value is
+# Prettier's own default at the pinned version (3.9.10), written out so that a
+# key can be cited and a change of default in a later Prettier moves nothing
+# unseen. internal/prettier_config_test.go runs the pinned Prettier over
+# fixtures, one for each key.
+printWidth: 80
+tabWidth: 2
+useTabs: false
+semi: true
+singleQuote: false
+quoteProps: as-needed
+trailingComma: all
+bracketSpacing: true
+arrowParens: always
+endOfLine: lf

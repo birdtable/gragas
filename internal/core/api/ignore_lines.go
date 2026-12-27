@@ -37,12 +37,13 @@ type ignoreLines struct {
 
 // compared notes what the counts read, once they held head to the merge base:
 // lost are the files of head that gave no text, and left those too large or
-// unreadable at the base, whose lines were taken out of head.
-func (l *ignoreLines) compared(a RepoAudit, lost map[string]string, left map[string]bool) {
+// unreadable at the base, whose lines were taken out of head. unsaid is what
+// the counts could not tell: the release's own lines are then still among them.
+func (l *ignoreLines) compared(a RepoAudit, lost map[string]string, left map[string]bool, unsaid []string) {
 	if l == nil {
 		return
 	}
-	l.whole = len(left) == 0 && len(l.links) == 0 && !slices.ContainsFunc(slices.Collect(maps.Keys(lost)), a.counted)
+	l.whole = len(unsaid) == 0 && len(left) == 0 && len(l.links) == 0 && !slices.ContainsFunc(slices.Collect(maps.Keys(lost)), a.counted)
 }
 
 // isIgnore says whether a counted line is a tool's ignore comment.
