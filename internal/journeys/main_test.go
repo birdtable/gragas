@@ -7,6 +7,7 @@ package journeys
 import (
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"maps"
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-files/filestest"
 
@@ -48,19 +50,45 @@ type wrapped struct{ m *testing.M }
 
 func (w *wrapped) Run() int {
 	code := w.m.Run()
-	removeBuilt(b.dir)
-	removeBuilt(pluginBuilt.dir)
+	for _, dir := range []string{b.dir, pluginBuilt.dir} {
+		if err := removeBuilt(dir, os.RemoveAll, removeWait, removeStep, os.Stderr); err != nil && code == 0 {
+			code = 1
+		}
+	}
 	return code
 }
 
-// removeBuilt removes a folder a build of this run made, and says when and why one was not removed: on Windows a
-// running program holds its own file, and the testkit's later removal of its root then fails without that first cause.
-func removeBuilt(dir string) {
+// removeWait is how long the removal of a build's folder is tried again, and removeStep the pause between two tries.
+const (
+	removeWait = 10 * time.Second
+	removeStep = time.Second
+)
+
+// removeBuilt removes a folder a build of this run made. On Windows a program file that is held cannot be removed, so
+// a refused removal is tried again for at most wait, with one line for each refusal. Past that the error is
+// returned and the run is red: the testkit's later removal of its root would fail too, and the package then fails,
+// though every test passed. A refusal followed by a removal that works leaves no line on a green run, unless go test
+// runs with -v.
+func removeBuilt(dir string, remove func(string) error, wait, step time.Duration, out io.Writer) error {
 	if dir == "" {
-		return
+		return nil
 	}
-	if err := os.RemoveAll(dir); err != nil {
-		log.New(os.Stderr, "", log.LstdFlags|log.Lmicroseconds|log.LUTC).Printf("a folder of this run's build was not removed: %v", err)
+	say := log.New(out, "", log.LstdFlags|log.Lmicroseconds|log.LUTC)
+	late := time.NewTimer(wait)
+	defer late.Stop()
+	again := time.NewTicker(step)
+	defer again.Stop()
+	for try := 1; ; try++ {
+		err := remove(dir)
+		if err == nil {
+			return nil
+		}
+		say.Printf("try %d: a folder of this run's build was not removed: %v", try, err)
+		select {
+		case <-late.C:
+			return err
+		case <-again.C:
+		}
 	}
 }
 
