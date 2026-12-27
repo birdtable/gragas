@@ -32,14 +32,18 @@ func (c *placedCheck) namedFiles(repo fs.FS) {
 	for _, wired := range c.ask.Tiers.table.Wired {
 		places = append(places, wired...)
 	}
-	if len(places) == 0 {
-		return
-	}
+	looks := len(places) > 0
 	places = append(places, c.ask.Tiers.table.Taskfiles...)
 	places = append(places, npmScriptsFile)
 	slices.Sort(places)
 	places = slices.Compact(places)
+	if !looks {
+		places = nil
+	}
 	for _, tool := range c.from.tools() {
+		if c.judgeLines(repo, places, tool) || !looks {
+			continue
+		}
 		s := c.from.settings[tool]
 		var file string
 		switch {

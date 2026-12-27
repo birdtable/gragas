@@ -1,0 +1,8 @@
+kind: Fixed
+body: >-
+    check now looks at whether a tool's config still loads the file placed for the tool, at the place init asked
+    for the line. Where the config does not name it, or is gone and no other tracked file may be a config of the
+    tool, it is a finding, for a tool with an active must rule there. Where something else may still load it, such
+    as a package the config names, a second config or a hook file that cannot be read, check only says it is not
+    checked.
+time: 2026-12-27T06:30:00Z

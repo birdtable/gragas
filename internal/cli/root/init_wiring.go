@@ -71,6 +71,9 @@ func blockLine(behind []string, file string) string {
 // belowPlan is what waits to be said below the plan: the wiring, and the one
 // read of the names list it is said through.
 type belowPlan struct {
+	// none says whether the plan left nothing to add, and is nil where no plan
+	// can.
+	none   func() bool
 	wiring func() model.ProjectWiring
 	mask   func(string) string
 	unread error
@@ -85,6 +88,8 @@ func (s *session) holdBelow(wiring func() model.ProjectWiring) {
 	}
 	s.below = &belowPlan{wiring: wiring, mask: mask, unread: unread}
 }
+
+func (b belowPlan) nothing() bool { return b.none != nil && b.none() }
 
 // takeBelow holds the waiting wiring as the run's document, the listed names
 // hidden, and is it, with nothing left waiting.
@@ -107,7 +112,7 @@ func (s *session) belowLines() []string {
 		return nil
 	}
 	b, w := s.takeBelow()
-	if s.json || s.cutBy != nil || b.unread != nil {
+	if s.json || s.cutBy != nil || b.unread != nil || b.nothing() {
 		return nil
 	}
 	lines := wiringBlock(w)
@@ -123,8 +128,9 @@ func (s *session) sayBelow() {
 	if s.below == nil {
 		return
 	}
-	b, w := s.takeBelow()
-	s.sayThrough(b.mask, b.unread, wiringBlock(w))
+	if b, w := s.takeBelow(); !b.nothing() {
+		s.sayThrough(b.mask, b.unread, wiringBlock(w))
+	}
 }
 
 // wiringBlock is the lines said for w: a head, then per wiring line its

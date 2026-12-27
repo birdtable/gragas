@@ -142,7 +142,18 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 			to.files = append(to.files, project.PlaceFile{Tool: m.Tool, Name: f.Path, Data: []byte(f.Text), Own: own.path})
 		}
 	}
+	if err := o.servedIn(m.Tool, got.Lines); err != nil {
+		return err
+	}
 	noteUnacted(m.Tool, got, to)
+	if to.lines == nil {
+		to.lines = map[string][]plugin.AddLine{}
+	}
+	to.lines[m.Tool] = got.Lines
+	if to.ruled == nil {
+		to.ruled = map[string]map[string][]string{}
+	}
+	to.ruled[m.Tool] = rulesByFolder(req.Packages)
 	if err := o.noteBuilt(m, in, got.Lines, to); err != nil {
 		return failed(err)
 	}
