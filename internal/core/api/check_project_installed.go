@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -42,19 +43,26 @@ const theLock = "the lock"
 // that build, so a project with a lock and no installed build is one finding of
 // its own, which names those tools: a pass never hides that no file was held. A
 // tool whose plugin builds is held by its placed file, with no build installed
-// too. With no lock there is nothing to hold a file to, and nothing is said. A run given no plugins, or whose plugins
-// cannot be opened, does not know where a build lies, and says so in a row that
-// names no tool: the tools' own rows say what their rules lost by it.
+// too, unless its CI line runs a file of that build. With no lock there is
+// nothing to hold a file to, and a run given no plugins, or whose plugins cannot
+// be opened, does not know where a build lies, and says so in a row that names no
+// tool: the tools' own rows say what their rules lost by it. Either ends the
+// check where a tool of inPlay runs a file of the build in CI (notHeldRuns).
 // Nothing is written and nothing is fetched.
-func installedChecks(ctx context.Context, rulebook releaseAt, l project.Loaded, units []unit, ask ProjectAsk, tested *model.Tested) (found []model.GateFinding, rows []model.NotChecked, unread []string, lost string) {
+func installedChecks(ctx context.Context, rulebook releaseAt, l project.Loaded, units []unit, ask ProjectAsk, tested *model.Tested, inPlay []audit.Binding) (found []model.GateFinding, rows []model.NotChecked, unread []string, lost string) {
 	tree := rulebook.tree
 	held := l.Records.Lock
 	version := held.ReleaseVersion() // "" with no lock
-	if version == "" {
-		return nil, nil, nil, ""
+	at := path.Join(l.Folder, ask.Files.Lock)
+	locates, opened, err := installLocates(ctx, rulebook, ask.Plugins, tested)
+	by := installedRead{lock: held, locates: locates, opened: opened}
+	if err != nil {
+		by.why = err.Error()
 	}
-	out := heldInstalled(tree, l.Root, l.Folder, held.Tools, theLock)
-	locates, err := installLocates(ctx, rulebook, ask.Plugins, tested)
+	if version == "" {
+		return notHeldRuns(rulebook, inPlay, by, at), nil, nil, ""
+	}
+	out := append(heldInstalled(tree, l.Root, l.Folder, held.Tools, theLock), notHeldRuns(rulebook, inPlay, by, at)...)
 	if err != nil {
 		why := "the installed build was not held to the lock: " + err.Error()
 		if errors.Is(err, errNoPlugins) {
@@ -80,7 +88,7 @@ func installedChecks(ctx context.Context, rulebook releaseAt, l project.Loaded, 
 		unread = nil
 	}
 	if len(unread) > 0 {
-		out = append(out, gateFinding(model.GateNoBuildInstalled, "release "+version, path.Join(l.Folder, ask.Files.Lock), 0,
+		out = append(out, gateFinding(model.GateNoBuildInstalled, "release "+version, at, 0,
 			"no installed build of release "+version+" was found for "+strings.Join(unread, ", ")+", so no installed file was held to the lock",
 			"install the project's packages where a package manager installs the release; a project that installs none has nothing to mend"))
 	}
@@ -162,8 +170,8 @@ func movedBuild(tree port.Tree, c installedCopy, locked string) (model.GateFindi
 type installLocate struct {
 	name, resolveFrom string
 	npm               plugin.LocateNpm
-	// read are the tools whose plugins name this place and build nothing, so
-	// they read the release there.
+	// read are the tools that read the release there: their plugins name this
+	// place, and build nothing or have a run line that starts a file of it.
 	read []string
 }
 
@@ -182,30 +190,29 @@ type installedCopy struct {
 // package manager. Each plugin is closed once its manifest is read, and no call
 // is made to it. A release's manifest that is not the one its list holds is an
 // error (releaseAt.read), never a release that is no package.
-func installLocates(ctx context.Context, rulebook releaseAt, by AuditPlugins, tested *model.Tested) ([]installLocate, error) {
+func installLocates(ctx context.Context, rulebook releaseAt, by AuditPlugins, tested *model.Tested) (out []installLocate, opened map[string]plugin.Tool, err error) {
 	if by.Root == "" {
-		return nil, errNoPlugins
+		return nil, nil, errNoPlugins
 	}
 	chosen, err := chosenPlugins(ctx, by.Plugins, by.Root, tested)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var manifests []plugin.Tool
-	tools := slices.Sorted(maps.Keys(chosen))
-	for _, tool := range tools {
-		manifests = append(manifests, chosen[tool].Manifest())
+	opened = map[string]plugin.Tool{}
+	for tool, pl := range chosen {
+		opened[tool] = pl.Manifest()
 	}
 	if err := closePresetPlugins(chosen); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	var out []installLocate
-	for i, m := range manifests {
+	for _, tool := range slices.Sorted(maps.Keys(opened)) {
+		m := opened[tool]
 		if m.Locate == nil || m.Locate.Npm == nil || m.ResolveFrom == nil {
 			continue
 		}
 		name, err := rulebook.packageName(*m.Locate.Npm)
 		if _, changed := errors.AsType[*release.Refused](err); changed {
-			return nil, err
+			return nil, nil, err
 		}
 		if err != nil {
 			continue
@@ -217,11 +224,11 @@ func installLocates(ctx context.Context, rulebook releaseAt, by AuditPlugins, te
 			at = len(out)
 			out = append(out, installLocate{name: name, resolveFrom: *m.ResolveFrom, npm: *m.Locate.Npm})
 		}
-		if m.Build == nil {
-			out[at].read = append(out[at].read, tools[i])
+		if m.Build == nil || takesTable(m) {
+			out[at].read = append(out[at].read, tool)
 		}
 	}
-	return out, nil
+	return out, opened, nil
 }
 
 // installedCopies are the installed builds of the project: for each unit and

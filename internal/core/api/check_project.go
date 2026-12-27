@@ -194,7 +194,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
 	rulebook := atRelease(p.Tree, l.Rulebook, got)
 	byDigest := len(out.Findings)
-	installed, rows, unread, lost := installedChecks(ctx, rulebook, l, units, ask, rep.Book.Identity.Tested)
+	installed, rows, unread, lost := installedChecks(ctx, rulebook, l, units, ask, rep.Book.Identity.Tested, bs)
 	out.Unread = mustHeldBy(rep.Book, bs, unread, liveRows(repo, date))
 	if lost != "" {
 		installed = append(installed, unheldRules(rep.Book, bs, lost, liveRows(repo, date))...)
