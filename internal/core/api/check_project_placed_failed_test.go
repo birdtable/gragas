@@ -103,3 +103,31 @@ func TestACheckWhoseBuildFailsDoesNotEndDone(t *testing.T) {
 		})
 	}
 }
+
+// TestAnOwnFileCheckCannotCompareDoesNotEndDone: where the compare fails, the
+// project's lines were held to nothing, so the row names the tool. Planted
+// failure: a row of no tool.
+func TestAnOwnFileCheckCannotCompareDoesNotEndDone(t *testing.T) {
+	t.Parallel()
+	built := buildsAs(nil, func(got plugin.BuildResponse) (plugin.BuildResponse, error) { return got, nil })
+	built.bundle = boundStandin(t)
+	install := built.install
+	built.install = func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+		p := install(w, root)
+		readsTheProject(p, "package.json")
+		p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+			return plugin.CompareResponse{}, errors.New("the module trapped")
+		}
+		return p
+	}
+	got, _, err := built.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := slices.ContainsFunc(got.Unjudged(), func(n model.NotChecked) bool {
+		return n.Tool == "standin" && strings.Contains(n.Msg, "were not held")
+	})
+	if got.Word() != model.NotReady || !named || !slices.Contains(got.Unread, "go.errors.9") {
+		t.Errorf("%s, unread %v, want not ready by a row of the tool:\n%+v", got.Word(), got.Unread, got.NotChecked)
+	}
+}

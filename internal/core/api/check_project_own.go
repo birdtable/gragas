@@ -31,17 +31,17 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 	row := "the own lines of " + tool + " were not held to release " + c.l.Pin.Version + "'s: "
 	req, own, err := c.compareRequest(ctx, tool, built, linters)
 	if err != nil {
-		c.unchecked(row + err.Error())
+		c.failed(tool, row+err.Error())
 		return notHeld(err)
 	}
 	chosen, err := chosenPlugins(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, c.from.tested)
 	if err != nil {
-		c.unchecked(row + err.Error())
+		c.failed(tool, row+err.Error())
 		return notHeld(err)
 	}
 	got, err := comparedBy(ctx, c.ask.Plugins.Reads.once(chosen[tool]), req)
 	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
-		c.unchecked(row + err.Error())
+		c.failed(tool, row+err.Error())
 		return notHeld(err)
 	}
 	c.judgeCompared(tool, own, got)
@@ -175,9 +175,9 @@ func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) []plug
 			data, there, why, err := readPlaced(c.tree, c.l.Root, at)
 			switch {
 			case err != nil:
-				c.unchecked("a config of " + tool + " was not compared: " + err.Error())
+				c.failed(tool, "a config of "+tool+" was not compared: "+err.Error())
 			case why != "":
-				c.unchecked("a config of " + tool + " was not compared: " + plugin.Shown(at) + " " + why)
+				c.failed(tool, "a config of "+tool+" was not compared: "+plugin.Shown(at)+" "+why)
 			case there:
 				out = append(out, plugin.File{Path: at, Data: bytesOfFile(data)})
 			}
