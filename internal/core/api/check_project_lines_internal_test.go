@@ -1,0 +1,57 @@
+package coreapi
+
+import (
+	"testing"
+	"testing/fstest"
+
+	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+)
+
+func TestAConfigThatDroppedThePlacedLineIsAFinding(t *testing.T) {
+	t.Parallel()
+	const placed = ".gragas/presets/x/base.json"
+	line := plugin.AddLine{File: "x.json", At: "/extends", Form: plugin.LineFormString, Target: "./" + placed}
+	list := plugin.AddLine{File: "x.yml", At: "/dirs", Form: plugin.LineFormList, Target: ".gragas/presets/x"}
+	program := plugin.AddLine{File: "x.json", Form: plugin.LineFormModule, Target: "./" + placed}
+	for _, c := range []struct {
+		name              string
+		line              plugin.AddLine
+		files             map[string]string
+		findings, unknown int
+	}{
+		{"loaded", line, map[string]string{"x.json": `{"extends": "./` + placed + `"}`}, 0, 0},
+		{"loaded in a list", line, map[string]string{"x.json": `{"extends": ["a", "./` + placed + `"]}`}, 0, 0},
+		{"empty, with comments", line, map[string]string{"x.json": "// see https://a\n{\n\t/* x */ \"a\": 1, // y\n}"}, 1, 0},
+		{"a package, which may be the project's own", line, map[string]string{"x.json": `{"extends": "@a/b"}`}, 0, 1},
+		{"gone", line, nil, 1, 0},
+		{"a file of its own", line, map[string]string{"x.json": `{"extends": "./base.json"}`}, 0, 1},
+		{"another config", line, map[string]string{"x.other.json": `{}`}, 0, 1},
+		{"another config loads it", line, map[string]string{"x.other.json": `{"config": {"extends": "./` + placed + `"}}`}, 0, 0},
+		{"a solution file", line, map[string]string{"x.json": `{"files": [], "references": [{"path": "a"}]}`}, 0, 1},
+		{"unreadable", line, map[string]string{"x.json": `{`}, 0, 1},
+		{"both, ours in the named one", line, map[string]string{"x.json": `{"extends": "./` + placed + `"}`, "x.other.json": `{}`}, 0, 1},
+		{"a program, the other config alone", program, map[string]string{"x.other.json": `export default []`}, 0, 1},
+		{"a program, both", program, map[string]string{"x.json": `import a from "./` + placed + `"`, "x.other.json": `x`}, 0, 1},
+		{"a program, the named config alone", program, map[string]string{"x.json": `x`}, 0, 0},
+		{"a program, the other alone imports ours", program, map[string]string{"x.other.json": `import a from "./` + placed + `"`}, 0, 0},
+		{"our folder dropped from a list", list, map[string]string{"x.yml": "dirs: [rules]\n"}, 1, 0},
+	} {
+		repo := fstest.MapFS{placed: {Data: []byte("{}")}}
+		for name, text := range c.files {
+			repo[name] = &fstest.MapFile{Data: []byte(text)}
+		}
+		check := placedCheck{
+			lines:   map[string][]plugin.AddLine{"x": {c.line}},
+			sources: []audit.Source{{Tool: "x", Files: []string{"x.json", "x.other.json"}}},
+			rulesOf: func(string) (int, []model.RuleID) { return 1, []model.RuleID{"a"} },
+		}
+		if check.judgeLines(repo, nil, "x") == (c.line.Form == plugin.LineFormModule) {
+			t.Fatalf("%s: judged the wrong way", c.name)
+		}
+		if len(check.out.Findings) != c.findings || len(check.out.NotChecked) != c.unknown {
+			t.Errorf("%s: findings %v, rows %v", c.name, check.out.Findings, check.out.NotChecked)
+		}
+	}
+}

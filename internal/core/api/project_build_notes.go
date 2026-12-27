@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"fmt"
+	"io/fs"
 	"path"
 	"slices"
 	"strconv"
@@ -51,8 +52,31 @@ func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugi
 		return err
 	}
 	noteLines(lines, to)
+	noteOtherConfig(repo, o.folder, m, answered, to)
 	o.ways.take(m.Tool)
 	return nil
+}
+
+// noteOtherConfig adds to to's notes each config of the project's own that is
+// there beside a file a line asks to be made, so that neither the line nor the
+// project's settings are lost in the one the tool passes over.
+func noteOtherConfig(repo fs.FS, folder string, m plugin.Tool, answered []plugin.AddLine, to *toPlace) {
+	if m.Config == nil {
+		return
+	}
+	for _, l := range answered {
+		if l.At == "" || !missing(repo, path.Join(folder, l.File)) {
+			continue
+		}
+		for _, name := range m.Config.Files {
+			there := path.Join(path.Dir(l.File), name)
+			if there == l.File || missing(repo, path.Join(folder, there)) {
+				continue
+			}
+			said := func(say func(string) string) string { return otherConfig(say(there), say(m.Tool)) }
+			to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
+		}
+	}
 }
 
 // readsNoOwn says of a tool's plugin that no file of the project's own

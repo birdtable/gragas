@@ -143,6 +143,10 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 		}
 	}
 	noteUnacted(m.Tool, got, to)
+	if to.lines == nil {
+		to.lines = map[string][]plugin.AddLine{}
+	}
+	to.lines[m.Tool] = got.Lines
 	if err := o.noteBuilt(m, in, got.Lines, to); err != nil {
 		return failed(err)
 	}
