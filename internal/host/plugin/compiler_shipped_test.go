@@ -5,6 +5,8 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"runtime/debug"
+	"slices"
 	"testing"
 	"time"
 
@@ -16,6 +18,23 @@ import (
 // compare answers, the interpreter's slowest call is many times the compiler's,
 // and under the race detector a compile outruns TimeLimit.
 const shippedLimit = 5 * time.Minute
+
+// shippedCompile is the time TestNoLimitRefusesAShippedPlugin gives a compile:
+// the product's TimeLimit, which that row is the proof of, and shippedLimit
+// under the race detector, which makes the compiler many times slower. It reads
+// the detector from the program's own build settings, and fails t where they
+// cannot be read.
+func shippedCompile(t *testing.T) time.Duration {
+	t.Helper()
+	info, ok := debug.ReadBuildInfo()
+	if !ok || !slices.ContainsFunc(info.Settings, func(s debug.BuildSetting) bool { return s.Key == "-compiler" }) {
+		t.Fatal("the test program has no build settings, so nothing says whether the race detector is on")
+	}
+	if slices.Contains(info.Settings, debug.BuildSetting{Key: "-race", Value: "true"}) {
+		return shippedLimit
+	}
+	return TimeLimit
+}
 
 // TestTheShippedPluginsAnswerAlikeInBothModes: every module under plugins,
 // given the request of each of its cases, writes the same bytes under the

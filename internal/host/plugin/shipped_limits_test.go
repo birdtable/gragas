@@ -66,7 +66,7 @@ func opensUnderTheLimits(t *testing.T, wasm []byte) {
 		t.Fatalf("the runtime runs on %s; want %s", got, wazevoPkg)
 	}
 	wasi := rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions()
-	_, least, err := compile(ctx, rt, wasi, wasm, shippedCompile)
+	_, least, err := compile(ctx, rt, wasi, wasm, shippedCompile(t))
 	if err != nil {
 		t.Fatalf("the host refuses it: %v", err)
 	}
