@@ -21,15 +21,15 @@ func TestAHarnessPlanSaysCIsLineWhereTheRowsChange(t *testing.T) {
 		return model.LockPlugin{Name: name, Version: "1.0.0", Digest: "sha256:" + strings.Repeat("a", 64)}
 	}
 	alpha, beta := row("alpha"), row("beta")
-	ships := func(names ...string) []model.LockFile {
-		files := []model.LockFile{{Path: "rulebook.json"}}
+	ships := func(names ...string) heldList {
+		out := heldList{state: listHad, files: []string{"rulebook.json"}}
 		for _, name := range names {
-			files = append(files, model.LockFile{Path: "plugins/" + name + "/1.0.0/plugin.json"})
+			out.files = append(out.files, "plugins/"+name+"/1.0.0/plugin.json")
 		}
-		return files
+		return out
 	}
 	for name, c := range map[string]struct {
-		files []model.LockFile
+		files heldList
 		was   []model.LockPlugin
 		in    []model.LockPlugin
 		out   []string
@@ -41,15 +41,17 @@ func TestAHarnessPlanSaysCIsLineWhereTheRowsChange(t *testing.T) {
 		"taken out, shipped":                   {files: ships("alpha", "beta"), was: []model.LockPlugin{alpha, beta}, out: []string{"beta"}},
 		"taken in, another plugin has no row":  {files: ships("alpha"), in: []model.LockPlugin{beta}},
 		"taken out, another plugin has no row": {files: ships("alpha", "gamma"), was: []model.LockPlugin{alpha, beta}, out: []string{"beta"}},
+		"a list that could not be had":         {was: []model.LockPlugin{alpha}, in: []model.LockPlugin{alpha, beta}},
+		"a release with no rulebook.json":      {files: heldList{state: listNone}, was: []model.LockPlugin{alpha}, in: []model.LockPlugin{alpha, beta}, over: []model.LockPlugin{alpha, beta}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			lock := model.LockRecord{Files: c.files, Plugins: c.in}
+			lock := model.LockRecord{Plugins: c.in}
 			if c.out != nil {
 				lock.Plugins = c.was
-				lock.Plugins, _ = rowsLeft(lock, c.out)
+				lock.Plugins, _ = rowsLeft(lock, c.out, c.files)
 			}
-			got, err := harnessOnCI(c.was, lock, asIs)
+			got, err := harnessOnCI(c.was, lock, c.files, asIs)
 			if err != nil {
 				t.Fatal(err)
 			}

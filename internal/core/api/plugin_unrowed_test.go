@@ -3,11 +3,14 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"maps"
+	"path"
 	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/pluginbundle"
@@ -39,43 +42,74 @@ func (refusesAll) Open(context.Context, string, model.PluginRef) (port.Plugin, e
 	return nil, port.ErrNotApproved
 }
 
+// shippedOnly is shippedBoth with, of the release's plugins, those of files
+// alone, a file more for each other of files, and no rulebook.json where files
+// name none.
+func shippedOnly(files []string) (map[string]string, []model.LockPlugin) {
+	ships, rows := shippedBoth()
+	maps.DeleteFunc(ships, func(at, _ string) bool {
+		return !slices.ContainsFunc(files, func(f string) bool { return strings.HasPrefix(at, path.Dir(f)+"/") })
+	})
+	for _, at := range files {
+		if _, there := ships[at]; !there && at != format.RulebookFile {
+			ships[at] = "{}\n"
+		}
+	}
+	if !slices.Contains(files, format.RulebookFile) {
+		ships[format.RulebookFile] = leftOut
+	}
+	return ships, rows
+}
+
 // TestALockWithoutAPluginsRowIsRefused: over a lock that has no row for a plugin
-// among the files of its release, or one at another version, the check, the plan
-// of the approval, the approval with the digest over the rows there are, the
-// opening of a plugin and the opt-in to a plugin the lock has no row for each end
-// not ready, naming each plugin without a row and saying to set the project up
-// anew. Nothing is shown and nothing is recorded. A lock with a row for each is
-// not refused so, nor is one whose release ships no plugin or was not made with
-// gragas release.
+// its release ships, or one at another version, the check, the plan of the
+// approval, the approval with the digest over the rows there are, the opening of a
+// plugin and the opt-in to a plugin the lock has no row for each end not ready,
+// naming each plugin without a row and saying to set the project up anew. Nothing
+// is shown and nothing is recorded. What ships is what the held copy lists, and
+// the lock's own list changes nothing: not one without the files of the plugin,
+// without rulebook.json or with no file, and not one with a plugin more. A lock
+// with a row for each is not refused so, nor is one whose release ships no plugin
+// or was not made with gragas release.
 //
 // Risk: one approval that leaves out a plugin of the release, or covers one the
 // lock doesn't name; or a release said not to ship a plugin it ships. Planted: the
-// question left out of each of the five; the rows read from the release's copy;
-// the version not compared.
+// question left out of each of the five; the plugins, and then rulebook.json,
+// looked for in the lock's list; the version not compared.
 func TestALockWithoutAPluginsRowIsRefused(t *testing.T) {
 	t.Parallel()
 	const table, fixture, zed, yan = "rulebook.json", "plugins/fixture/1.0.0/plugin.json", "plugins/zed/1.0.0/plugin.json", "plugins/yan/2.0.0/plugin.json"
 	for name, c := range map[string]struct {
-		files []string // of the release, as the lock lists them
+		ships []string // the release's files that are asked after
+		lists []string // the lock's list of them, nil for the same
 		less  string   // the plugin whose row is taken out
 		lacks string   // "" for a lock that is not refused
 	}{
-		"a plugin with no row":            {files: []string{table, fixture, zed, yan}, lacks: "yan 2.0.0"},
-		"two with none":                   {files: []string{table, fixture, zed, yan}, less: "fixture", lacks: "fixture 1.0.0, yan 2.0.0"},
-		"a row at another version":        {files: []string{table, fixture, "plugins/zed/2.0.0/plugin.json"}, lacks: "zed 2.0.0"},
-		"a row for each":                  {files: []string{table, fixture, zed}},
-		"a release with no plugin":        {files: []string{table, "plugins/README.md"}},
-		"a release with no rulebook.json": {files: []string{fixture, zed, yan}},
+		"a plugin with no row":              {ships: []string{table, fixture, zed, yan}, lacks: "yan 2.0.0"},
+		"two with none":                     {ships: []string{table, fixture, zed, yan}, less: "fixture", lacks: "fixture 1.0.0, yan 2.0.0"},
+		"a row at another version":          {ships: []string{table, fixture, "plugins/zed/2.0.0/plugin.json"}, lacks: "zed 2.0.0"},
+		"its files not in the lock":         {ships: []string{table, fixture, zed, yan}, lists: []string{table, fixture, zed}, lacks: "yan 2.0.0"},
+		"rulebook.json not in the lock":     {ships: []string{table, fixture, zed, yan}, lists: []string{fixture, zed, yan}, lacks: "yan 2.0.0"},
+		"no file in the lock":               {ships: []string{table, fixture, zed, yan}, lists: []string{}, lacks: "yan 2.0.0"},
+		"a row for each":                    {ships: []string{table, fixture, zed}},
+		"a row for each, one more listed":   {ships: []string{table, fixture, zed}, lists: []string{table, fixture, zed, yan}},
+		"a release with no plugin":          {ships: []string{table, "plugins/README.md"}},
+		"a release with no rulebook.json":   {ships: []string{fixture, zed, yan}},
+		"none, and the lock lists one more": {ships: []string{fixture, zed, yan}, lists: []string{table, fixture, zed, yan}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ships, rows := shippedBoth()
+			ships, rows := shippedOnly(c.ships)
 			rows = slices.DeleteFunc(rows, func(r model.LockPlugin) bool { return r.Name == c.less })
+			lists := c.lists
+			if lists == nil {
+				lists = c.ships
+			}
 			held, b, _, _ := pinnedWith(t, ships, rows, func(files map[string]string) {
 				files[unrowedLock] = lockWith(t, files[unrowedLock], func(l *model.LockRecord) {
 					had := l.Files[0].Digest
 					l.Files = nil
-					for _, at := range c.files {
+					for _, at := range lists {
 						l.Files = append(l.Files, model.LockFile{Path: at, Digest: had})
 					}
 				})
@@ -105,7 +139,7 @@ func TestALockWithoutAPluginsRowIsRefused(t *testing.T) {
 				if said := in.Refusal.Observed(); !strings.Contains(said, " ships no harness plugin yan") {
 					t.Errorf("the opt-in says %q; want that the release does not ship it", said)
 				}
-				if name == "a row for each" && (asked != nil || len(shown) != len(rows)) {
+				if strings.HasPrefix(name, "a row for each") && (asked != nil || len(shown) != len(rows)) {
 					t.Errorf("the plan shows %d plugins, %v; want the %d of the lock", len(shown), asked, len(rows))
 				}
 				for by, err := range ends {

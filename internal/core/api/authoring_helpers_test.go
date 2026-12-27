@@ -317,6 +317,11 @@ func releasePin(t *testing.T, edit func(*model.Book), more map[string]string) (*
 	return releasePinFrom(t, parentSource, edit, more)
 }
 
+// leftOut is the text of a file that releasePinFrom takes out of the release.
+// One without its rulebook.json is placed in the cache as gragas fetch places
+// it, by its sum alone.
+const leftOut = "\x00left out"
+
 // releasePinFrom is releasePin with the release fetched from source.
 func releasePinFrom(t *testing.T, source string, edit func(*model.Book), more map[string]string) (*porttest.World, project.Loaded, coreapi.ProjectAsk) {
 	t.Helper()
@@ -324,6 +329,7 @@ func releasePinFrom(t *testing.T, source string, edit func(*model.Book), more ma
 	edit(&book)
 	tag := map[string]string{format.RulebookFile: releaseJSON(bookText(t, book))}
 	maps.Copy(tag, more)
+	maps.DeleteFunc(tag, func(_, text string) bool { return text == leftOut })
 	hash := porttest.TreeSum(tag)
 	w := porttest.NewWorld(t)
 	readStandIns(w)
@@ -335,12 +341,20 @@ func releasePinFrom(t *testing.T, source string, edit func(*model.Book), more ma
 	w.SeedAssets(assets)
 	w.Seed(releasesCache, nil)
 	w.SeedRelease(source, parentTag, tag)
-	got, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, release.Want{Source: source, Version: "0.9.0", ContentHash: hash}, nil)
+	var copied model.Root
+	var err error
+	if _, built := tag[format.RulebookFile]; built {
+		var got release.Fetched
+		got, err = release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, release.Want{Source: source, Version: "0.9.0", ContentHash: hash}, nil)
+		copied = got.Root
+	} else {
+		copied, err = releasedRoot(t.Context(), w.Ports().Medium, source, parentTag)
+	}
 	if err != nil {
 		t.Fatalf("Fetch the release: %v", err)
 	}
 	root := w.Seed("/proj", map[string]string{})
-	l := project.Loaded{Root: root, Rulebook: got.Root, PinPath: ".gragas/pin.json",
+	l := project.Loaded{Root: root, Rulebook: copied, PinPath: ".gragas/pin.json",
 		Pin:     model.Pin{Rulebook: "example", Source: source, Version: "0.9.0", Format: 1},
 		Records: project.Records{Lock: &model.LockRecord{Release: "example", Version: "0.9.0", Fingerprint: hash}}}
 	return w, l, coreapi.ProjectAsk{Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}

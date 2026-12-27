@@ -163,9 +163,9 @@ func (o opened) change(p port.Ports, root model.Root, ask ProjectAsk, l Lines, r
 		}
 		was := lock.Plugins
 		lock.Plugins, lock.Written = files.plugins, files.written
-		onCI, err := harnessOnCI(was, lock, say)
+		onCI, err := o.from.onCI(ctx, root, was, lock, say)
 		if err != nil {
-			return model.Plan{}, err
+			return model.Plan{}, saidRefused(err, say)
 		}
 		data, err := project.WriteLockRecord(lock)
 		if err != nil {

@@ -23,9 +23,10 @@ var ErrRowsDigest = errors.New("the digest given is not the one over these plugi
 // no answer, so nothing past it is shown for a yes. A row of a project's lock
 // whose plugin the release does not ship is an UnshippedPlugin, never passed over.
 // A root with no lock, or a lock that names none, is a nil list and no error; a
-// lock that lacks the row of a plugin of its release is the UnrowedLock.
+// lock that lacks the row of a plugin of its release is the UnrowedLock, and one
+// whose release has no copy here to compare it with is ErrNotReady.
 func ShowLock(ctx context.Context, b port.Bundles, t port.Trust, tree port.Tree, root model.Root) ([]model.PluginApproval, error) {
-	if err := wholeLock(ctx, b, root); err != nil {
+	if err := wholeLock(ctx, b, root, heldList{}); err != nil {
 		return nil, err
 	}
 	held, err := heldOf(ctx, b, root)

@@ -34,10 +34,11 @@ func lockedFiles(t *testing.T, w *porttest.World, root model.Root, text string) 
 	return out
 }
 
-// TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt: check, explain and
-// tools over a cached copy that is not the release the lock names end not ready
-// with exit code 4, on the line that puts the release back: fetch, whether or
-// not the pin was bumped past it. status reads the lock's release too.
+// TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt: check, explain,
+// tools and the plan of approve --from-lock, over a cached copy that is not the
+// release the lock names, end not ready with exit code 4, on the line that puts
+// the release back: fetch, whether or not the pin was bumped past it. status
+// reads the lock's release too.
 // Planted failure: upgrade named, which moves the lock and mends no copy.
 func TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt(t *testing.T) {
 	t.Parallel()
@@ -55,7 +56,7 @@ func TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt(t *testing.T) {
 		"the lock's copy, the sum alone differs": {bumped: true, whole: true,
 			says: "the copy is not the tree the lock accepted, and is not read", next: "gragas fetch --apply"},
 	} {
-		for name, args := range map[string][]string{"check": {"check"}, "status": {"status"}, "explain": {"explain", "std.errors.2"}, "tools": {"tools"}} {
+		for name, args := range map[string][]string{"check": {"check"}, "status": {"status"}, "explain": {"explain", "std.errors.2"}, "tools": {"tools"}, "approve": {"plugin", "approve", "--from-lock"}} {
 			t.Run(name+"/"+how, func(t *testing.T) {
 				t.Parallel()
 				j, _ := releasedInit(t, nil, set...)
@@ -82,6 +83,9 @@ func TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt(t *testing.T) {
 				}
 				w.Seed(string(got.Root), copied)
 				w.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: pin, lock: held})
+				if name == "approve" {
+					fromTheRelease(j)
+				}
 				var out strings.Builder
 				j.p.Args, j.p.Stdout = append(args, "--json"), &out
 				code := j.run()

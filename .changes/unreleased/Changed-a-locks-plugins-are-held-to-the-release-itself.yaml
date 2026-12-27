@@ -1,0 +1,6 @@
+kind: Changed
+body: >-
+    In a project that pins a release, the plugins the lock needs a row for are read from the release's own copy, held to the lock's fingerprint, and not from the lock's list of files.
+    `gragas check`, `gragas plugin approve --from-lock`, `gragas init --agents <name>` and the opening of a plugin that is not approved end not ready where that copy can't be read, and say what brings it back, such as `gragas fetch --apply`.
+    `gragas init --no-agents <name>` still works without the copy, and its plan says that the rows were not compared.
+time: 2026-12-26T22:40:00Z
