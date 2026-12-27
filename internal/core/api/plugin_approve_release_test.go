@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -116,6 +117,34 @@ func TestAReleaseIsNamedByItsHash(t *testing.T) {
 		edit(&f)
 		if shown, err := coreapi.PluginReleaseApprovals(t.Context(), w.Ports(), "/proj", f, rs); !errors.Is(err, coreapi.ErrReleaseNamed) || !coreapi.PluginRefused(err) || len(shown) != 0 {
 			t.Errorf("%s: PluginReleaseApprovals = %+v, %v; want ErrReleaseNamed", name, shown, err)
+		}
+	}
+}
+
+// TestApproveHidesAListedNameInARefusedHash: a content hash that is refused for
+// its form is said with the names list laid on it whole, before it is cut, by
+// both steps; under a list that cannot be read none of it is said.
+//
+// Risk: a listed name typed as a hash is shown.
+func TestApproveHidesAListedNameInARefusedHash(t *testing.T) {
+	t.Parallel()
+	names := filepath.Join(t.TempDir(), "names")
+	long := "t2:" + strings.Repeat("a", 66) + " zorbquux quux"
+	for name, c := range map[string]struct{ list, hash string }{
+		"a listed word":              {"^zorbquux$\n", "t2:zorbquux"},
+		"a listed name over the cut": {"^zorbquux quux$\n", long},
+		"a list that is unread":      {"(\n", "t2:zorbquux"},
+	} {
+		w, from, rs := shippedRelease(t, nil)
+		w.SeedOutside(names, c.list)
+		from.ContentHash = c.hash
+		rs.Say = coreapi.SayBeforeCut(w.Ports().Owned, names)
+		_, shows := coreapi.PluginReleaseApprovals(t.Context(), w.Ports(), "/proj", from, rs)
+		_, records := coreapi.PluginReleaseApprove(t.Context(), w.Ports(), "/proj", from, rs, "")
+		for step, err := range map[string]error{"show": shows, "record": records} {
+			if said := allSaid(err); !errors.Is(err, coreapi.ErrReleaseNamed) || !strings.Contains(said, "which is no content hash") || strings.Contains(said, "zorbquux") {
+				t.Errorf("%s, %s: says %q, want the hash refused and the name hidden", name, step, said)
+			}
 		}
 	}
 }

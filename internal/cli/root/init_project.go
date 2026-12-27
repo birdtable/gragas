@@ -128,7 +128,8 @@ func (s *session) newestVersion(ctx context.Context, cmd *cobra.Command, world p
 	if cmd.Flags().Changed("version") || f.source == "" {
 		return false, 0, true
 	}
-	if err := (coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, ContentHash: f.contentHash}).CheckSource(world); err != nil {
+	form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, ContentHash: f.contentHash, NamesFile: s.p.Config.NamesFile}
+	if err := form.CheckSource(world); err != nil {
 		return false, s.usage(err.Error(), helpLine(cmd)), false
 	}
 	v, notes, err := coreapi.NewestRelease(ctx, world, f.source)
