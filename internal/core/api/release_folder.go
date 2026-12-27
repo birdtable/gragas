@@ -40,7 +40,7 @@ const (
 	folderCheckers = "checkers"
 	// GoAnalyzers is the name the Go analyzers' source is held under in
 	// checkers/.
-	GoAnalyzers = "go-analyzers"
+	GoAnalyzers = release.GoAnalyzers
 )
 
 // RefusalOf is an error of a release's plan or write as the run answers it:

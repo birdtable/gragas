@@ -194,6 +194,40 @@ func TestABuiltCheckerWithNoReviewIsRefusedWhereOneIsRequired(t *testing.T) {
 	}
 }
 
+// TestTheRefusalNamesTheFoldersTheReviewNeeds: the command the refusal gives
+// names --go-analyzers where the row go-analyzers is there and --checkers where
+// any other is, for each row alike. Planted: one line for every rulebook gives
+// a command that is refused.
+func TestTheRefusalNamesTheFoldersTheReviewNeeds(t *testing.T) {
+	t.Parallel()
+	const checkers, analyzers = " --checkers <folder>", " --go-analyzers <folder>"
+	for name, c := range map[string]struct {
+		rows    []string
+		folders string
+	}{
+		"a checker alone":       {[]string{"no-loops"}, checkers},
+		"the analyzers alone":   {[]string{release.GoAnalyzers}, analyzers},
+		"a checker beside them": {[]string{release.GoAnalyzers, "no-loops"}, checkers + analyzers},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var rows []model.CheckerRecord
+			for _, r := range c.rows {
+				rows = append(rows, model.CheckerRecord{Name: r, Publisher: own(r).Publisher, Digest: "sha256:1", TestsPresent: true})
+			}
+			_, refused := release.RowCode(rows, strict(), owners(), nil)
+			if len(refused) != len(rows) {
+				t.Fatalf("refused %v, want each of %v", refused, c.rows)
+			}
+			for i, r := range c.rows {
+				if want := "gragas release review " + r + c.folders + " --reviewer <owner>"; !strings.HasSuffix(refused[i].Why, want) {
+					t.Errorf("refused %q, want it to end in %q", refused[i].Why, want)
+				}
+			}
+		})
+	}
+}
+
 // TestAReviewCountsOnlyByAnotherOwner: under a second reviewer, a review by
 // the publisher or by no owner of the rulebook is refused, saying which, and
 // one by another owner is taken, beside either; for a row and for a declared

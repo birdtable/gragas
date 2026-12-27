@@ -137,10 +137,23 @@ func unreviewed(d, publisher string, owners, reviewers []string, record string) 
 	return fmt.Sprintf("no review%s is recorded of its files at %s, and the governance requires a second reviewer, an owner who is not its publisher: %s", counted, d, record)
 }
 
-// byCommand is how the review of the checker name is recorded in a rulebook
-// kept in tables.
-func byCommand(name string) string {
-	return "that owner reads the files, then records it with gragas release review " + name + " --checkers <folder> --reviewer <owner>"
+// GoAnalyzers is the name of the row of checkers.jsonl whose files are the
+// folder --go-analyzers names, and not one below the folder of --checkers.
+const GoAnalyzers = "go-analyzers"
+
+// byCommand is how the review of the checker name, one of rows, is recorded in a
+// rulebook kept in tables: with each folder that rows need, as their release
+// needs it.
+func byCommand(name string, rows []model.CheckerRecord) string {
+	analyzers := func(r model.CheckerRecord) bool { return r.Name == GoAnalyzers }
+	folders := ""
+	if slices.ContainsFunc(rows, func(r model.CheckerRecord) bool { return !analyzers(r) }) {
+		folders += " --checkers <folder>"
+	}
+	if slices.ContainsFunc(rows, analyzers) {
+		folders += " --go-analyzers <folder>"
+	}
+	return "that owner reads the files, then records it with gragas release review " + name + folders + " --reviewer <owner>"
 }
 
 // byHand is how a review is recorded in a rulebook with a checker.yaml a folder,
@@ -164,7 +177,7 @@ func RowCode(rows []model.CheckerRecord, gov model.Governance, owners []string, 
 		if !slices.Contains(gov.CheckerPublishers, r.Publisher) {
 			refused = append(refused, model.BundleRefusal{Subject: "checker code " + r.Name, Why: unnamedPublisher(r.Publisher)})
 		}
-		if why := unreviewed(r.Digest, r.Publisher, owners, r.ReviewedBy, byCommand(r.Name)); gov.CheckerSecondReviewer && why != "" {
+		if why := unreviewed(r.Digest, r.Publisher, owners, r.ReviewedBy, byCommand(r.Name, rows)); gov.CheckerSecondReviewer && why != "" {
 			refused = append(refused, model.BundleRefusal{Subject: "checker code " + r.Name, Why: why})
 		}
 		out = append(out, r)
