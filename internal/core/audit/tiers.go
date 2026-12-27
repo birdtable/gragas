@@ -203,20 +203,10 @@ func (t Tiers) Cites(rule string) bool {
 }
 
 // notInPlay is the row of a tree the table is not in play in. It names the rules a project can hold by a check of its
-// own there: the tiers, the limits, the order and the side by side run of their commands, the hook that calls them, and
-// the rules of their members and of the members' flags.
+// own there: the tiers, the limits, the order and the side by side run of their commands, and the hook that calls them.
 // It is Partial, since no tool was left unjudged.
 func (t Tiers) notInPlay() NotChecked {
 	rules := slices.Compact([]string{t.Rules.Tier, t.Rules.Timeout, t.Rules.Background, t.Rules.Order, t.Rules.Parallel, t.Rules.Hook, t.Rules.HookCalls})
-	for _, tier := range t.Tiers {
-		for _, m := range tier.Members {
-			for _, rule := range []string{m.Rule, m.FlagRule} {
-				if rule != "" && !slices.Contains(rules, rule) {
-					rules = append(rules, rule)
-				}
-			}
-		}
-	}
 	last := len(rules) - 1
 	said, are := rules[last], " is"
 	if last > 0 {

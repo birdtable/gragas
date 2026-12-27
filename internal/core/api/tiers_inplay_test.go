@@ -12,7 +12,7 @@ import (
 )
 
 // notInPlay is the row a tree with no go.mod gets of the tier contract.
-const notInPlay = "tiers: the tier table holds Go members; this tree has no go.mod: gates.command.1, gates.command.8, gates.command.12, gates.command.22, gates.hooks.1, gates.hooks.4, go.cycle.1, go.cycle.2, supply.secrets.1 and supply.scans.7 are not checked by gragas here"
+const notInPlay = "tiers: the tier table holds Go members; this tree has no go.mod: gates.command.1, gates.command.8, gates.command.12, gates.command.22, gates.hooks.1 and gates.hooks.4 are not checked by gragas here"
 
 // npmFiles is a project of npm alone, with a Taskfile when task is not "".
 func npmFiles(task string) map[string]string {

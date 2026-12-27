@@ -2,6 +2,8 @@ package coreapi
 
 import (
 	"io/fs"
+	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -85,6 +87,28 @@ func (t *tierJudged) addTo(out model.ProjectCheck, repo fs.FS, ask ProjectAsk, b
 		out.NotChecked = append(out.NotChecked, contractRows(bs, t.unjudged)...)
 	default:
 		out.NotChecked = append(out.NotChecked, uncitedRows(bs, ask.Tiers.table.Cites)...)
+		if t.tasksRead && !ask.Tiers.table.PlaysIn(repo) {
+			out.NotChecked = append(out.NotChecked, memberRows(bs, ask.Tiers.table)...)
+		}
 	}
 	return out, holds
+}
+
+// memberRows names each rule of bs bound to the key tiers that the table cites
+// and the row of a tree it is not in play in does not name: a member's. It names
+// no tool, as that row does.
+func memberRows(bs []audit.Binding, table audit.Tiers) []model.NotChecked {
+	r := table.Rules
+	said := []string{r.Tier, r.Timeout, r.Background, r.Order, r.Parallel, r.Hook, r.HookCalls}
+	var rules []string
+	for _, b := range bs {
+		if b.Key == audit.KeyTiers && table.Cites(b.Rule) && !slices.Contains(said, b.Rule) && !slices.Contains(rules, b.Rule) {
+			rules = append(rules, b.Rule)
+		}
+	}
+	if len(rules) == 0 {
+		return nil
+	}
+	return []model.NotChecked{{Msg: "tiers: the tier table holds Go members; this tree has no " + strings.Join(table.InPlay, " and no ") +
+		": the tier contract does not check " + strings.Join(rules, ", ") + " here"}}
 }

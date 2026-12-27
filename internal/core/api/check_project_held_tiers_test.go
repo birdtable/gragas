@@ -55,16 +55,13 @@ func heldUnderBoundTiers(t *testing.T, files map[string]string, bound []string, 
 		"process/gates/rules/command.yaml": "format: 3\npart: gates\nconcern: command\nrules:\n" + ruleText("gates.command.1") + ruleText("gates.command.2") + ruleText("gates.command.12"),
 		"process/gates/rules/hooks.yaml":   "format: 3\npart: gates\nconcern: hooks\nrules:\n" + ruleText("gates.hooks.1") + ruleText("gates.hooks.4"),
 	}
-	parts := []string{"gates"}
-	// the rules of the tiers' members are of other parts, held where one is bound
-	if slices.Contains(bound, "go.cycle.1") {
-		structure += "      - slug: go\n        name: Go\n        concerns:\n          - {slug: cycle, name: Cycle}\n" +
-			"      - slug: supply\n        name: Supply\n        concerns:\n          - {slug: secrets, name: Secrets}\n          - {slug: scans, name: Scans}\n"
-		sourced["process/go/rules/cycle.yaml"] = "format: 3\npart: go\nconcern: cycle\nrules:\n" + ruleText("go.cycle.1") + ruleText("go.cycle.2")
-		sourced["process/supply/rules/secrets.yaml"] = "format: 3\npart: supply\nconcern: secrets\nrules:\n" + ruleText("supply.secrets.1")
-		sourced["process/supply/rules/scans.yaml"] = "format: 3\npart: supply\nconcern: scans\nrules:\n" + ruleText("supply.scans.7")
-		parts = append(parts, "go", "supply")
-	}
+	// the rules of the tiers' members are of other parts, bound only where asked
+	structure += "      - slug: go\n        name: Go\n        concerns:\n          - {slug: cycle, name: Cycle}\n" +
+		"      - slug: supply\n        name: Supply\n        concerns:\n          - {slug: secrets, name: Secrets}\n          - {slug: scans, name: Scans}\n"
+	sourced["process/go/rules/cycle.yaml"] = "format: 3\npart: go\nconcern: cycle\nrules:\n" + ruleText("go.cycle.1") + ruleText("go.cycle.2")
+	sourced["process/supply/rules/secrets.yaml"] = "format: 3\npart: supply\nconcern: secrets\nrules:\n" + ruleText("supply.secrets.1")
+	sourced["process/supply/rules/scans.yaml"] = "format: 3\npart: supply\nconcern: scans\nrules:\n" + ruleText("supply.scans.7")
+	parts := []string{"gates", "go", "supply"}
 	sourced["structure.yaml"] = structure + "kinds: []\n"
 	book := w.Seed("book", sourced)
 	l := project.Loaded{Root: w.Seed("proj", files), Rulebook: book, PinPath: ".gragas/pin.json",
@@ -201,6 +198,13 @@ func TestATiersRuleIsHeldOnlyWhereTheContractJudgedIt(t *testing.T) {
 		got := heldUnderBoundTiers(t, c.files, c.bound)
 		if got.Holds == nil {
 			t.Fatalf("%s: no holds record", name)
+		}
+		for _, id := range members {
+			if !slices.Contains(c.bound, id) && slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool {
+				return strings.HasPrefix(n.Msg, "tiers: ") && strings.Contains(n.Msg, id)
+			}) {
+				t.Errorf("%s: a row names %s, which is not bound to the tiers: %+v", name, id, got.NotChecked)
+			}
 		}
 		var named, open []string
 		for _, id := range c.bound {
