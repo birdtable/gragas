@@ -1902,10 +1902,73 @@ tasks:
 
   # The caller's extra checks (the shared go-lib workflow's extra-checks input): one target each, named ci-<entry>, the member of the same name. The
   # user namespace sysctl is gate/ci-prepare.sh's, which the shared workflow runs before any extra check.
-  ci-os-code:
-    desc: os-code, as the caller's extra check
+  # The short checks, side by side as deps, three tasks in place of a runner each: without --failfast a red dep does
+  # not stop the others, and each prints under its own name. The two that run go test are together, and self-check,
+  # which is never beside a test, is with secrets.
+  ci-lists:
+    desc: os-code and gate-lists, as one extra check of the caller
+    deps:
+      - task: named-os-code
+      - task: named-gate-lists
+
+  # One dep of a merged extra check. go-task's last line names the first red dep alone, so each says its own name,
+  # also when what failed is a dep of the check.
+  named-os-code:
+    desc: os-code, saying its name when it is red
     cmds:
+      - defer: '{{if .EXIT_CODE}}echo "os-code is red" >&2{{end}}'
+        timeout: 1m
       - task: os-code
+        timeout: 8m
+
+  named-gate-lists:
+    desc: gate-lists, saying its name when it is red
+    cmds:
+      - defer: '{{if .EXIT_CODE}}echo "gate-lists is red" >&2{{end}}'
+        timeout: 1m
+      - task: gate-lists
+        timeout: 8m
+
+  named-secrets:
+    desc: secrets, saying its name when it is red
+    cmds:
+      - defer: '{{if .EXIT_CODE}}echo "secrets is red" >&2{{end}}'
+        timeout: 1m
+      - task: secrets
+        timeout: 8m
+
+  named-self-check:
+    desc: self-check, saying its name when it is red
+    cmds:
+      - defer: '{{if .EXIT_CODE}}echo "self-check is red" >&2{{end}}'
+        timeout: 1m
+      - task: self-check
+        timeout: 8m
+
+  named-generated-files:
+    desc: generated-files, saying its name when it is red
+    cmds:
+      - defer: '{{if .EXIT_CODE}}echo "generated-files is red" >&2{{end}}'
+        timeout: 1m
+      - task: generated-files
+        vars: {CALL_LIMIT: "{{.CALL_LIMIT}}"}
+        timeout: 8m
+
+  named-gate-registry:
+    desc: gate-registry, saying its name when it is red
+    cmds:
+      - defer: '{{if .EXIT_CODE}}echo "gate-registry is red" >&2{{end}}'
+        timeout: 1m
+      - task: gate-registry
+        timeout: 8m
+
+  named-wide-packages:
+    desc: wide-packages, saying its name when it is red
+    cmds:
+      - defer: '{{if .EXIT_CODE}}echo "wide-packages is red" >&2{{end}}'
+        timeout: 1m
+      - task: wide-packages
+        timeout: 8m
 
   ci-cross-tools-1:
     desc: cross-tools-1, as the caller's extra check, which the caller runs only when a change touches what it reads
@@ -1922,11 +1985,6 @@ tasks:
     cmds:
       - task: cross-tools-3
 
-  ci-gate-lists:
-    desc: gate-lists, as the caller's extra check
-    cmds:
-      - task: gate-lists
-
   ci-standin:
     desc: standin, as the caller's extra check
     cmds:
@@ -1935,30 +1993,16 @@ tasks:
   # The commits of the pull request past origin/main, base..head, wherever test.yml's call runs: a drain, the merge
   # queue and a pull request labelled ci:full. A push whose hook was skipped is scanned here before it lands. A drain
   # that squashes a pull request holds the squash, so the commits squashed away are read by the push hook alone.
-  ci-secrets:
-    desc: secrets, as the caller's extra check
-    cmds:
-      - task: secrets
-
-  ci-gate-registry:
-    desc: gate-registry, as the caller's extra check
-    cmds:
-      - task: gate-registry
+  ci-secrets-self-check:
+    desc: secrets and self-check, as one extra check of the caller
+    deps:
+      - task: named-secrets
+      - task: named-self-check
 
   ci-plugin-limits:
     desc: plugin-limits, as the caller's extra check
     cmds:
       - task: plugin-limits
-
-  ci-self-check:
-    desc: self-check, as the caller's extra check
-    cmds:
-      - task: self-check
-
-  ci-wide-packages:
-    desc: wide-packages, as the caller's extra check
-    cmds:
-      - task: wide-packages
 
   # explorer-test in Chromium alone, in three jobs, each a third of the explorer's own vitest run: two came too close
   # to their ten minutes. The packages' own tests run in the last third only (scripts/test-all.ts), the lightest.
@@ -1999,11 +2043,13 @@ tasks:
     cmds:
       - task: explorer-lint
 
-  ci-generated-files:
-    desc: generated-files, as the caller's extra check until the shared generated input holds it
-    cmds:
-      - task: generated-files
+  ci-generated:
+    desc: generated-files, gate-registry and wide-packages, as one extra check of the caller
+    deps:
+      - task: named-generated-files
         vars: {CALL_LIMIT: 4m0s}
+      - task: named-gate-registry
+      - task: named-wide-packages
 
   # The night's release-tier rows (long-runs.yml's go-nightly extra-checks): each sets the runner up (gate/ci-release.sh) and runs the tier
   # as `task --force`, with SNAPSHOT=1 and NAMES_NOT_ASKED=1. Each system runs five parts side by side, and Linux the history scan too.
