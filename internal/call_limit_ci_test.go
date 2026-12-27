@@ -210,7 +210,7 @@ func TestEveryRealPresetCheckCarriesTheCallLimit(t *testing.T) {
 		{"full-run's forward dropped", "SKIP_UNCHANGED={{.SKIP_UNCHANGED}}" + callLimitForward + "'\n        timeout: 56m", "SKIP_UNCHANGED={{.SKIP_UNCHANGED}}'\n        timeout: 56m"},
 		{"the push tier given a preset check, its re-entry passing no limit", "\n  pre-push-members:\n    internal: true\n    deps:\n", "\n  pre-push-members:\n    internal: true\n    deps:\n      - task: generated-files\n"},
 		{"release-body's forward dropped", `default ""}}` + callLimitForward, `default ""}}`},
-		{"ci-generated's limit dropped", "      - task: generated-files\n        vars: {CALL_LIMIT: " + ciCallLimit + "}\n", "      - task: generated-files\n"},
+		{"ci-generated's limit dropped", "      - task: named-generated-files\n        vars: {CALL_LIMIT: " + ciCallLimit + "}\n", "      - task: named-generated-files\n"},
 		{"generated-files's forward to generated-presets dropped", `NO_NETWORK: "{{.NO_NETWORK}}", CALL_LIMIT: "{{.CALL_LIMIT}}"}`, `NO_NETWORK: "{{.NO_NETWORK}}"}`},
 	} {
 		planted := strings.Replace(taskfile, p.from, p.to, 1)

@@ -486,7 +486,7 @@ func ciTargetsText(t *testing.T) string {
 	t.Helper()
 	var b strings.Builder
 	for _, name := range taskNames(t) {
-		if strings.HasPrefix(name, "ci-") {
+		if strings.HasPrefix(name, "ci-") || strings.HasPrefix(name, "named-") {
 			b.WriteString(taskSection(t, name))
 		}
 	}
@@ -495,7 +495,7 @@ func ciTargetsText(t *testing.T) string {
 
 // TestTheCITargetsRunOnMacOSBash: the Taskfile's ci-* targets, which run the tests of test.yml's extra checks
 // (and on a Mac, a person's own run of the same), use no mapfile or readarray, since a macOS shell is bash 3.2 and
-// go-task's interpreter has neither. Plant: the os-code target's own line, with a mapfile read in front of it.
+// go-task's interpreter has neither. Plant: the line that runs os-code, with a mapfile read in front of it.
 func TestTheCITargetsRunOnMacOSBash(t *testing.T) {
 	t.Parallel()
 	text := ciTargetsText(t)
