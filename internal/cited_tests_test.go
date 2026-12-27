@@ -20,7 +20,7 @@ func citedTestProblems(doc, holder string) (out []string) {
 	own, held := names(doc), names(holder)
 	cited := regexp.MustCompile(`\bTest[A-Z]\w*`)
 	fromHolder := 0
-	for _, line := range strings.Split(doc, "\n") {
+	for line := range strings.SplitSeq(doc, "\n") {
 		if !strings.HasPrefix(strings.TrimSpace(line), "//") {
 			continue
 		}
