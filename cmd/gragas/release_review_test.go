@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -276,5 +277,84 @@ func TestTheAnalyzersAreReviewedByTheirFolder(t *testing.T) {
 	}
 	if exit, said := run(release...); exit != 0 {
 		t.Errorf("gragas release: exit %d after both reviews\n%s", exit, said)
+	}
+}
+
+// TestTheReviewsPlanCoversTheBytesRead: two reviews of one checker by one owner,
+// of files one byte apart, have a plan digest each.
+// Risk: a history line whose yes could have been given to other files.
+func TestTheReviewsPlanCoversTheBytesRead(t *testing.T) {
+	t.Parallel()
+	dir, built, run := reviewBook(t)
+	var plans []string
+	for _, code := range []string{noLoopsCode, strings.Replace(noLoopsCode, "[", "(", 1)} {
+		writeIn(t, built, "no-loops/index.js", code)
+		if code, said := run("release", "review", "no-loops", "--checkers", built, "--reviewer", "ann", "--apply"); code != 0 {
+			t.Fatalf("gragas release review: exit %d\n%s", code, said)
+		}
+		lines := strings.Split(strings.TrimSpace(readIn(t, dir, "history.jsonl")), "\n")
+		var entry struct{ Kind, Plan string }
+		if err := json.Unmarshal([]byte(lines[len(lines)-1]), &entry); err != nil || entry.Kind != "checker-review" {
+			t.Fatalf("the last line is no review: %v\n%s", err, lines[len(lines)-1])
+		}
+		plans = append(plans, entry.Plan)
+	}
+	if plans[0] == "" || plans[0] == plans[1] {
+		t.Errorf("the plans are %q, want a digest for each", plans)
+	}
+}
+
+// TestAReviewThatCannotBeRecordedSaysWhy: a checker with no row, no reviewer
+// given, and a review recorded already end the command with nothing written.
+// Risk: an ending that writes a line, or says nothing of what to mend.
+func TestAReviewThatCannotBeRecordedSaysWhy(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		checker, reviewer, says string
+		twice                   bool
+	}{
+		"no row":           {"no-such", "ann", `names no checker "no-such"`, false},
+		"no reviewer":      {"no-loops", "", "--reviewer names the owner who read the files", false},
+		"recorded already": {"no-loops", "ann", "is recorded already", true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, built, run := reviewBook(t)
+			review := []string{"release", "review", c.checker, "--checkers", built, "--reviewer", c.reviewer, "--apply"}
+			if c.twice {
+				if code, said := run(review...); code != 0 {
+					t.Fatalf("the first review: exit %d\n%s", code, said)
+				}
+			}
+			before := readIn(t, dir, "history.jsonl")
+			code, said := run(review...)
+			if flat := strings.Join(strings.Fields(said), " "); code == 0 || !strings.Contains(flat, c.says) {
+				t.Errorf("exit %d, want it to end saying %q\n%s", code, c.says, said)
+			}
+			if readIn(t, dir, "history.jsonl") != before {
+				t.Error("a line was written")
+			}
+		})
+	}
+}
+
+// TestAReviewOfARulebookWithAFindingIsNotReady: a rulebook whose rule has a tag
+// nothing declares takes no review, and the ending names the finding.
+// Risk: a line added to a rulebook that no longer loads clean.
+func TestAReviewOfARulebookWithAFindingIsNotReady(t *testing.T) {
+	t.Parallel()
+	dir, built, run := reviewBook(t)
+	rules, err := filepath.Glob(filepath.Join(dir, "*", "base", "rules"))
+	if err != nil || len(rules) != 1 {
+		t.Fatalf("the rules are in %v: %v", rules, err)
+	}
+	edit(t, rules[0], "general.jsonl", `"tags":["base",`, `"tags":["base","nothing-declares-it",`)
+	before := readIn(t, dir, "history.jsonl")
+	code, said := run("release", "review", "no-loops", "--checkers", built, "--reviewer", "ann", "--apply")
+	if flat := strings.Join(strings.Fields(said), " "); code == 0 || !strings.Contains(flat, "the rulebook has 1 finding(s)") {
+		t.Errorf("exit %d, want it not ready, naming the finding\n%s", code, said)
+	}
+	if readIn(t, dir, "history.jsonl") != before {
+		t.Error("a line was written")
 	}
 }

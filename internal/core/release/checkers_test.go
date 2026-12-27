@@ -178,7 +178,7 @@ func TestABuiltCheckerWithNoReviewIsRefusedWhereOneIsRequired(t *testing.T) {
 	_, refused = release.RowCode(rows, strict(), owners(), nil)
 	if len(refused) != 1 || refused[0].Subject != "checker code wrapcheck-plugin" ||
 		!strings.Contains(refused[0].Why, "requires a second reviewer") || !strings.Contains(refused[0].Why, "gragas release review ") {
-		t.Errorf("no review: refused %v; want it refused, saying a review cannot be recorded", refused)
+		t.Errorf("no review: refused %v; want it refused, naming the command that records a review", refused)
 	}
 	unnamed := strict()
 	unnamed.CheckerPublishers = nil

@@ -56,6 +56,8 @@ For the next release, give `--previous` the folder of the last one; gragas compu
 - A tag of that name is there already: refused. A tag is never moved.
 - git names no author for `release tag`: not ready.
 
+A project then takes the release by the hash of its content ([pinning a release](pinning-a-release.md)).
+
 ## A checker that needs a review
 
 Where `checker_second_reviewer` is true, `release` refuses a built checker until an owner who is not its publisher has reviewed its files. That owner reads the files, then runs this and gives their own name:
@@ -65,8 +67,6 @@ gragas release review no-loops --checkers dist/checkers --reviewer ann --apply
 ```
 
 The review counts for those bytes alone. The reviewer's name is a statement of whoever runs the command: gragas can't prove who read the code.
-
-A project then takes the release by the hash of its content ([pinning a release](pinning-a-release.md)).
 
 ## Opening the explorer
 
