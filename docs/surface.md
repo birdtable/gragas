@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:a4c73605d36f53606d6dbe00add4c460101c43887a710879d9bfa7714b69cb99`
+Listing digest: `sha256:10429765d87abf643bbc99771ee1c32aab6510309bd2f49007e54828764616e9`
 
-Listing sum: `90d54f0dcf100ec4b8b8e69fbb5034cd4285963b8d560942c60cea6efc1bf6a7`
+Listing sum: `8c760448e89b83b1d45b6bd65545ceffc41f5aece8c2e7f96091cc846f5db394`
 
 ## internal/port
 
@@ -368,7 +368,7 @@ Listing sum: `90d54f0dcf100ec4b8b8e69fbb5034cd4285963b8d560942c60cea6efc1bf6a7`
 - `ContractFixture` (type) **internal**: `` struct{Schema int `json:"schema"`; Out string `json:"out"`; Files []string `json:"files"`; Wrote bool `json:"wrote"`} `` - ContractFixture is what `contract fixture` writes, or would write, to --out.
 - `ContractFixtureSchema` (const) **internal**: `= 1` - ContractCheckSchema, ContractFieldsSchema and ContractFixtureSchema are the schema numbers of the documents the contract commands answer with under --json.
 - `ContractNotReady` (type) **internal**: `` struct{Found string `json:"found"`; Reads string `json:"reads"`} `` - ContractNotReady names the two versions of a document in a newer major.
-- `ContractVersion` (const) **internal**: `= "3.0"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
+- `ContractVersion` (const) **internal**: `= "3.1"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
 - `Contribution` (type) **internal**: `string` - Contribution is how a rulebook takes changes from others.
 - `ContributionClosed` (const) **internal**: `Contribution = "closed"` - The three contribution modes of a governance.
 - `ContributionOpen` (const) **internal**: `Contribution = "open"` - The three contribution modes of a governance.
@@ -428,7 +428,7 @@ Listing sum: `90d54f0dcf100ec4b8b8e69fbb5034cd4285963b8d560942c60cea6efc1bf6a7`
 - `DocsProfile` (type) **internal**: `struct{Name string; Fields []DocsField; RuleURL string; GuideURL string; Nav DocsNav}` - DocsProfile is how a docs host takes the exported pages.
 - `DocsRequest` (type) **internal**: `struct{Profile string; Out, Below string; Here Root; Pinned bool; PinFile string; NamesFile string; Engine, Run string}` - DocsRequest is the request of docs: the profile the pages are written for, the folder they go into, and where the command runs.
 - `DocsTarget` (type) **internal**: `struct{Rule string; Guide string; Anchor string; URL string; Explorer string}` - DocsTarget is where a rule's page, or a section of a guide, is published.
-- `DocumentsEngine` (const) **internal**: `= "0.7.0"` - DocumentsEngine is the oldest gragas that reads the documents this one writes, contract 3.0's.
+- `DocumentsEngine` (const) **internal**: `= "0.7.1"` - DocumentsEngine is the oldest gragas that reads the documents this one writes, contract 3.1's.
 - `Done` (const) **internal**: `Word = "done"` - The eight closing words.
 - `DraftGuide` (type) **internal**: `struct{Part, Concern string; Guide GuideRef; Files PlanFiles}` - DraftGuide is the request of the draft step: the rules of one guide at its tag, drafted into one concern of one part.
 - `DryRunFooter` (type) **internal**: `struct{Flag string}` - DryRunFooter ends a screen of a plan that was not applied.
@@ -657,7 +657,7 @@ Listing sum: `90d54f0dcf100ec4b8b8e69fbb5034cd4285963b8d560942c60cea6efc1bf6a7`
 - `HistorySkipped` (type) **internal**: `` struct{Line int `json:"line"`; Why string `json:"why"`} `` - HistorySkipped is a line that could not be read, and why.
 - `Hold` (type) **internal**: `struct{Root Root; Which Lock; Since int64}` - Hold is a lock that was taken, for Lock.Release to put back.
 - `HoldsCounts` (type) **internal**: `` struct{Held int `json:"held"`; Half int `json:"half"`; Reader int `json:"reader"`; Open []StatusOpen `json:"open"`} `` - HoldsCounts add up to the rules that apply: those a tool holds, holds in part, a reader judges, and those nothing holds, each with why.
-- `HoldsRecord` (type) **internal**: `struct{Format int; Rulebook string; Version string; LockDigest string; MadeOver []JudgedBy; Held, Half, Reader int; Open []OpenRuleRecord; Waivers []WaivedRule; Places []FilledPlace; Unjudged []UnjudgedRulebook}` - HoldsRecord is how far a project holds the rules that apply to it, as a whole check found it: what .gragas/holds.json says.
+- `HoldsRecord` (type) **internal**: `struct{Format int; Rulebook string; Version string; LockDigest string; MadeOver []JudgedBy; Held, Half, Reader int; Open []OpenRuleRecord; Waivers []WaivedRule; Places []FilledPlace; Unjudged []UnjudgedRulebook; OwnUnexplained int; Suppressed []SuppressedRule}` - HoldsRecord is how far a project holds the rules that apply to it, as a whole check found it: what .gragas/holds.json says.
 - `HookWord` (type) **internal**: `struct{At []string; Word string}` - HookWord is a constant string of the document a hook answers in, at its key.
 - `Identity` (type) **internal**: `struct{Name, Email string}` - Identity is the name and address a repository commits as.
 - `IdentityKind` (type) **internal**: `string` - IdentityKind is what a rulebook is to other rulebooks.
@@ -1251,7 +1251,7 @@ Listing sum: `90d54f0dcf100ec4b8b8e69fbb5034cd4285963b8d560942c60cea6efc1bf6a7`
 
 ## internal/model/contract
 
-581 exported names.
+584 exported names.
 
 - `Binding` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Tool Text `json:"tool"`; Key Text `json:"key"`; TargetType TargetType `json:"target_type"`; Value canon.Value `json:"value,omitempty"`; Options canon.Object `json:"options,omitempty"`; Severity BindingSeverity `json:"severity"`; Reason *Text `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy TextOrEmpty `json:"remedy,omitempty"`; Pair *int `json:"pair,omitempty"`; NoPair *Text `json:"no_pair,omitempty"`; PairPath PathOrEmpty `json:"pair_path,omitempty"`; PairPathBad PathOrEmpty `json:"pair_path_bad,omitempty"`; Proof *ProofResult `json:"proof,omitempty"`; Tightens *ID `json:"tightens,omitempty"`; Checker *Slug `json:"checker,omitempty"`; Owner *BindingOwner `json:"owner,omitempty"`} `` - Binding is Binding of a rule to a tool key (entity, spec 16.1).
 - `Binding.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Binding has no field for, under its exact name, is refused.
@@ -1369,7 +1369,7 @@ Listing sum: `90d54f0dcf100ec4b8b8e69fbb5034cd4285963b8d560942c60cea6efc1bf6a7`
 - `HistoryEntry` (type) **experimental**: `` struct{Number int `json:"number"`; Kind Slug `json:"kind"`; Entity Text `json:"entity"`; Before canon.Object `json:"before,omitempty"`; After canon.Object `json:"after"`; Who Text `json:"who"`; When Timestamp `json:"when"`; Plan Digest `json:"plan"`; Command *Text `json:"command,omitempty"`; Decision *Slug `json:"decision,omitempty"`; Status *Status `json:"status,omitempty"`} `` - HistoryEntry is History entry (entity, spec 16.1).
 - `HistoryEntry.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HistoryEntry has no field for, under its exact name, is refused.
 - `HistoryEntry.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HistoryEntry.
-- `HoldsDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Format int `json:"format"`; Pin HoldsDocumentPin `json:"pin"`; LockDigest DigestOrEmpty `json:"lock_digest"`; MadeOver []HoldsDocumentMadeOver `json:"made_over"`; Holds HoldsDocumentHolds `json:"holds"`; Places []HoldsDocumentPlaces `json:"places,omitempty"`; Unjudged []HoldsDocumentUnjudged `json:"unjudged"`; Waivers []HoldsDocumentWaivers `json:"waivers"`} `` - HoldsDocument is how far a project holds the rules that apply to it, as the last whole check found it; the document came after v0.2.0, which ships without it.
+- `HoldsDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Format int `json:"format"`; Pin HoldsDocumentPin `json:"pin"`; LockDigest DigestOrEmpty `json:"lock_digest"`; MadeOver []HoldsDocumentMadeOver `json:"made_over"`; Holds HoldsDocumentHolds `json:"holds"`; Places []HoldsDocumentPlaces `json:"places,omitempty"`; OwnUnexplained int `json:"own_unexplained,omitempty"`; Suppressed []HoldsDocumentSuppressed `json:"suppressed,omitempty"`; Unjudged []HoldsDocumentUnjudged `json:"unjudged"`; Waivers []HoldsDocumentWaivers `json:"waivers"`} `` - HoldsDocument is how far a project holds the rules that apply to it, as the last whole check found it; the document came after v0.2.0, which ships without it.
 - `HoldsDocument.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocument has no field for, under its exact name, is refused.
 - `HoldsDocument.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocument.
 - `HoldsDocumentHolds` (type) **experimental**: `` struct{Held int `json:"held"`; Half int `json:"half"`; Reader int `json:"reader"`; Open []HoldsDocumentHoldsOpen `json:"open"`} `` - HoldsDocumentHolds is has the shape the schema gives it.
@@ -1387,6 +1387,9 @@ Listing sum: `90d54f0dcf100ec4b8b8e69fbb5034cd4285963b8d560942c60cea6efc1bf6a7`
 - `HoldsDocumentPlaces` (type) **experimental**: `` struct{Place Text `json:"place"`; Values []Text `json:"values"`} `` - HoldsDocumentPlaces is has the shape the schema gives it.
 - `HoldsDocumentPlaces.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentPlaces has no field for, under its exact name, is refused.
 - `HoldsDocumentPlaces.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentPlaces.
+- `HoldsDocumentSuppressed` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Count int `json:"count"`; Uncited int `json:"uncited"`} `` - HoldsDocumentSuppressed is has the shape the schema gives it.
+- `HoldsDocumentSuppressed.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentSuppressed has no field for, under its exact name, is refused.
+- `HoldsDocumentSuppressed.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentSuppressed.
 - `HoldsDocumentUnjudged` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; As HoldsDocumentUnjudgedAs `json:"as"`; Rules *int `json:"rules"`} `` - HoldsDocumentUnjudged is has the shape the schema gives it.
 - `HoldsDocumentUnjudged.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentUnjudged has no field for, under its exact name, is refused.
 - `HoldsDocumentUnjudged.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentUnjudged.
@@ -1837,7 +1840,7 @@ Listing sum: `90d54f0dcf100ec4b8b8e69fbb5034cd4285963b8d560942c60cea6efc1bf6a7`
 
 ## explorer/packages/contract
 
-148 exported names.
+149 exported names.
 
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
 - `BindingOwner` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -1873,6 +1876,7 @@ Listing sum: `90d54f0dcf100ec4b8b8e69fbb5034cd4285963b8d560942c60cea6efc1bf6a7`
 - `HoldsDocumentMadeOver` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentPin` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentPlaces` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HoldsDocumentSuppressed` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentUnjudged` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentUnjudgedAs` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentWaivers` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -2491,3 +2495,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `ef208f6ac72d871315f379a148c22a2c2aa1d12af30c6553e8d9c1c45b4eeb83` model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal.
 - step `db81fa011488eb50e6ba447d5f3d6cfa32b43c7d865c96c616f7e71f26db42bb` model.PresetEntry gains Trial (json trial, omitempty), set where every rule that holds the entry is on trial, so the entry is held to the severity it is built at. Internal.
 - step `7140a6a4473090a5b08243c4f782b465e3ea5b4fe2e56b337613be03fdb44f46` model gains SuppressedRule and the OwnWords covered, twice and unjudged, and model.ProjectCheck gains Suppressed, so a project's own lines are listed by group and its suppressions counted by rule. Internal.
+- step `fba0b53b198b74ed1ba2853699f59a328199c4b15b6cdeb69a84e2157341bced` Contract 3.1: model.HoldsRecord gains OwnUnexplained and Suppressed, and the holds document and its TypeScript the members own_unexplained and suppressed, each with a default, so a 3.0 file still reads.

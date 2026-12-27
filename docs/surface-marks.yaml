@@ -1028,3 +1028,5 @@ changes:
     reason: "model.PresetEntry gains Trial (json trial, omitempty), set where every rule that holds the entry is on trial, so the entry is held to the severity it is built at. Internal."
   - step: "7140a6a4473090a5b08243c4f782b465e3ea5b4fe2e56b337613be03fdb44f46"
     reason: "model gains SuppressedRule and the OwnWords covered, twice and unjudged, and model.ProjectCheck gains Suppressed, so a project's own lines are listed by group and its suppressions counted by rule. Internal."
+  - step: "fba0b53b198b74ed1ba2853699f59a328199c4b15b6cdeb69a84e2157341bced"
+    reason: "Contract 3.1: model.HoldsRecord gains OwnUnexplained and Suppressed, and the holds document and its TypeScript the members own_unexplained and suppressed, each with a default, so a 3.0 file still reads."

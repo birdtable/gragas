@@ -48,7 +48,7 @@
           "version": "1.0.0"
         }
       ],
-      "min_engine": "0.7.0"
+      "min_engine": "0.7.1"
     },
     "hand_written_presets": [
       "sqlfluff"

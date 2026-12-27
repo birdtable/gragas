@@ -161,6 +161,45 @@
       "description": "the places the project filled, with what it named there",
       "default": []
     },
+    "own_unexplained": {
+      "type": "integer",
+      "minimum": 0,
+      "x-introduced": "3.1",
+      "description": "how many of the project's own linter lines no rule of the release explains",
+      "default": 0
+    },
+    "suppressed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "count",
+          "uncited"
+        ],
+        "properties": {
+          "rule": {
+            "$ref": "common.schema.json#/$defs/id",
+            "x-introduced": "3.1"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "x-introduced": "3.1"
+          },
+          "uncited": {
+            "type": "integer",
+            "minimum": 0,
+            "x-introduced": "3.1",
+            "description": "how many of count no live waiver clears"
+          }
+        }
+      },
+      "x-introduced": "3.1",
+      "description": "the suppressions the project has, counted by rule",
+      "default": []
+    },
     "unjudged": {
       "type": "array",
       "items": {

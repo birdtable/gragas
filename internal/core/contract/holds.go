@@ -33,6 +33,10 @@ func ReadHolds(data []byte, s Schemas) (model.HoldsRecord, error) {
 		Waivers: mapped(doc.Waivers, func(w mc.HoldsDocumentWaivers) model.WaivedRule {
 			return model.WaivedRule{Rule: string(w.Rule), Path: string(w.Path), Until: string(w.Until)}
 		}),
+		OwnUnexplained: doc.OwnUnexplained,
+		Suppressed: mapped(doc.Suppressed, func(r mc.HoldsDocumentSuppressed) model.SuppressedRule {
+			return model.SuppressedRule{Rule: model.RuleID(r.Rule), Count: r.Count, Uncited: r.Uncited}
+		}),
 		Unjudged: mapped(doc.Unjudged, func(u mc.HoldsDocumentUnjudged) model.UnjudgedRulebook {
 			// a count not known is 0 here, copied: nothing is decided by it
 			return model.UnjudgedRulebook{Rulebook: string(u.Rulebook), As: string(u.As), Rules: *cmp.Or(u.Rules, new(0))}
@@ -52,6 +56,11 @@ func EncodeHolds(h model.HoldsRecord) ([]byte, error) {
 		Holds:    mc.HoldsDocumentHolds{Held: h.Held, Half: h.Half, Reader: h.Reader, Open: []mc.HoldsDocumentHoldsOpen{}},
 		Waivers:  []mc.HoldsDocumentWaivers{},
 		Unjudged: []mc.HoldsDocumentUnjudged{},
+
+		OwnUnexplained: h.OwnUnexplained,
+	}
+	for _, r := range slices.SortedFunc(slices.Values(h.Suppressed), func(a, b model.SuppressedRule) int { return cmp.Compare(a.Rule, b.Rule) }) {
+		doc.Suppressed = append(doc.Suppressed, mc.HoldsDocumentSuppressed{Rule: mc.ID(r.Rule), Count: r.Count, Uncited: r.Uncited})
 	}
 	for _, u := range h.Unjudged {
 		row := mc.HoldsDocumentUnjudged{Rulebook: mc.Text(u.Rulebook), As: mc.HoldsDocumentUnjudgedAs(u.As)}

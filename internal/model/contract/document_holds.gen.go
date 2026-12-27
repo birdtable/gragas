@@ -31,6 +31,17 @@ type HoldsDocument struct {
 	// Since contract 3.0.
 	// Absent means [].
 	Places []HoldsDocumentPlaces `json:"places,omitempty"`
+	// how many of the project's own linter lines no rule of the release explains.
+	// Display only.
+	// Since contract 3.1.
+	// Absent means 0.
+	// Constraints: at least 0.
+	OwnUnexplained int `json:"own_unexplained,omitempty"`
+	// the suppressions the project has, counted by rule.
+	// Display only.
+	// Since contract 3.1.
+	// Absent means [].
+	Suppressed []HoldsDocumentSuppressed `json:"suppressed,omitempty"`
 	// the other rulebooks with rules in force that the check did not judge: a parent's release counts what no nearer layer holds or excludes, an import's what the pinned rulebook neither holds nor excludes in the parts it takes; empty where every rule was judged.
 	// Display only.
 	// Since contract 3.0.
@@ -50,6 +61,8 @@ func (v HoldsDocument) ToCanon() canon.Value {
 	o["made_over"] = listOf(v.MadeOver, HoldsDocumentMadeOver.ToCanon)
 	o["holds"] = v.Holds.ToCanon()
 	keep(o, "places", listOf(v.Places, HoldsDocumentPlaces.ToCanon), len(v.Places) > 0)
+	keep(o, "own_unexplained", wholeOf(v.OwnUnexplained), v.OwnUnexplained != 0)
+	keep(o, "suppressed", listOf(v.Suppressed, HoldsDocumentSuppressed.ToCanon), len(v.Suppressed) > 0)
 	o["unjudged"] = listOf(v.Unjudged, HoldsDocumentUnjudged.ToCanon)
 	o["waivers"] = listOf(v.Waivers, HoldsDocumentWaivers.ToCanon)
 	return o
@@ -61,7 +74,7 @@ func (v *HoldsDocument) FromCanon(c canon.Value) error { return v.fromAt(c, "") 
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *HoldsDocument) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "contract", "format", "pin", "lock_digest", "made_over", "holds", "places", "unjudged", "waivers")
+	o, err := objectAt(c, at, "contract", "format", "pin", "lock_digest", "made_over", "holds", "places", "own_unexplained", "suppressed", "unjudged", "waivers")
 	if o == nil {
 		return err
 	}
@@ -73,6 +86,8 @@ func (v *HoldsDocument) fromAt(c canon.Value, at string) error {
 		field(o, at, "made_over", &v.MadeOver, listRead(readVia[HoldsDocumentMadeOver])),
 		field(o, at, "holds", &v.Holds, readVia[HoldsDocumentHolds]),
 		field(o, at, "places", &v.Places, listRead(readVia[HoldsDocumentPlaces])),
+		field(o, at, "own_unexplained", &v.OwnUnexplained, readWhole),
+		field(o, at, "suppressed", &v.Suppressed, listRead(readVia[HoldsDocumentSuppressed])),
 		field(o, at, "unjudged", &v.Unjudged, listRead(readVia[HoldsDocumentUnjudged])),
 		field(o, at, "waivers", &v.Waivers, listRead(readVia[HoldsDocumentWaivers])),
 	)
@@ -263,6 +278,48 @@ func (v *HoldsDocumentPlaces) fromAt(c canon.Value, at string) error {
 	return first(
 		field(o, at, "place", &v.Place, readVia[Text]),
 		field(o, at, "values", &v.Values, listRead(readVia[Text])),
+	)
+}
+
+// HoldsDocumentSuppressed is has the shape the schema gives it.
+type HoldsDocumentSuppressed struct {
+	// Display only.
+	// Since contract 3.1.
+	Rule ID `json:"rule"`
+	// Display only.
+	// Since contract 3.1.
+	// Constraints: at least 1.
+	Count int `json:"count"`
+	// how many of count no live waiver clears.
+	// Display only.
+	// Since contract 3.1.
+	// Constraints: at least 0.
+	Uncited int `json:"uncited"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentSuppressed.
+func (v HoldsDocumentSuppressed) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["rule"] = v.Rule.ToCanon()
+	o["count"] = wholeOf(v.Count)
+	o["uncited"] = wholeOf(v.Uncited)
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentSuppressed has no
+// field for, under its exact name, is refused.
+func (v *HoldsDocumentSuppressed) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *HoldsDocumentSuppressed) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "rule", "count", "uncited")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "rule", &v.Rule, readVia[ID]),
+		field(o, at, "count", &v.Count, readWhole),
+		field(o, at, "uncited", &v.Uncited, readWhole),
 	)
 }
 

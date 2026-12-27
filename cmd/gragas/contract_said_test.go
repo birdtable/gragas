@@ -31,7 +31,7 @@ func TestAContractFindingDoesNotSayALoginOfTheDocument(t *testing.T) {
 		{"a login across the cut", `"rulebook": "example"`, `"rulebook": "` + strings.Repeat("x", 160) + " " + login + `"`, hidden},
 		{"a password with a comma, in two words of a list", `"rulebook": "example"`, `"rulebook": ["https://bob:made", "up@example.com"]`, "a value that is not shown is not of type"},
 		{"a password with a comma, in two unknown keys", `"releases": [],`, `"releases": [], "https://bob:made": 1, "up@example.com": 1,`, "(a value that is not shown were unexpected)"},
-		{"the contract field", `"contract": "3.0",`, `"contract": "` + login + `",`, hidden},
+		{"the contract field", `"contract": "3.1",`, `"contract": "` + login + `",`, hidden},
 		{"an ordinary word", `"rulebook": "example"`, `"rulebook": "Not A Slug"`, "'Not A Slug'"},
 	} {
 		changed := bytes.Replace(changelog, []byte(c.old), []byte(c.with), 1)
