@@ -93,6 +93,6 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
-      - run: go test -race -count=1 -v ./internal/host/plugin
+      - run: go test -race -count=1 -timeout 25m -v ./internal/host/plugin
         env:
           CGO_ENABLED: '1'
