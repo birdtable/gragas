@@ -3026,7 +3026,7 @@ func ptyTaskProblems(section string, journeys map[string]bool) []string {
 		`listed=$(go test -timeout {{.TEST_TIMEOUT}} -list "$run" ./internal/journeys) || {`,
 		`            *` + names[0] + `*) ;;`,
 		`*) echo "pty: not asked: `,
-		`go test -count=1 -timeout {{.TEST_TIMEOUT}} -run "$run" ./internal/journeys`,
+		`go test -count=1 -v -timeout {{.TEST_TIMEOUT}} -run "$run" ./internal/journeys`,
 	} {
 		if !strings.Contains(section, want) {
 			bad = append(bad, "it lacks "+want)

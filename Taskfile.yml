@@ -1897,7 +1897,7 @@ tasks:
             *TestThePtyJourneysHoldAtNarrowWidths*) ;;
             *) echo "pty: not asked: the pty journeys are not built for $(go env GOOS), so none ran here"; exit 0 ;;
           esac
-          go test -count=1 -timeout {{.TEST_TIMEOUT}} -run "$run" ./internal/journeys
+          go test -count=1 -v -timeout {{.TEST_TIMEOUT}} -run "$run" ./internal/journeys
         timeout: 30m
 
   # The caller's extra checks (the shared go-lib workflow's extra-checks input): one target each, named ci-<entry>, the member of the same name. The
