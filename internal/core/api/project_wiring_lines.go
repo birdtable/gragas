@@ -23,29 +23,11 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 	if err != nil {
 		return nil, err
 	}
-	out := setting
-	if len(w.Install) > 0 {
-		text, err := installText(tool, w.Install, ask, packageManagerBelow(files.repo, files.above))
-		if err != nil {
-			return nil, fmt.Errorf("the install line of %s: %w", tool, err)
-		}
-		note := installPlace(tool, m.Programs)
-		if raises := installRaises(w); raises != "" {
-			note += ". " + raises
-		}
-		if waivesPeers(w.Install, ask, packageManagerBelow(files.repo, files.above)) {
-			note += ". " + peersWaived
-		}
-		before, err := moduleFirst(tool, w.Install, ask.Line, files)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, before...)
-		line := model.WiringLine{Kind: model.WiringInstall, Tool: tool, Text: text}
-		// the note names the shell and that it is run once, so it is the whole place
-		line.Place, line.Where = model.WiringPlace{How: model.WiringAsCommand}, note
-		out = append(out, line)
+	install, err := installLines(tool, m, ask, files)
+	if err != nil {
+		return nil, err
 	}
+	out := append(setting, install...)
 	command, _, err := filledRunLine(tool, m, runWords{Package: ask.Package, Table: ask.Table})
 	if err != nil {
 		return nil, err
@@ -55,6 +37,60 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 		out = append(out, atPlace(run, model.WiringPlace{How: model.WiringAsCommand}, "to run "+tool+" yourself"))
 	}
 	return out, nil
+}
+
+// installLines are the lines that install tool, none where its plugin gives no
+// install step.
+func installLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired) ([]model.WiringLine, error) {
+	w := m.Wiring
+	if w == nil || len(w.Install) == 0 {
+		return nil, nil
+	}
+	text, err := installText(tool, w.Install, ask, packageManagerBelow(files.repo, files.above))
+	if err != nil {
+		return nil, fmt.Errorf("the install line of %s: %w", tool, err)
+	}
+	note := installPlace(tool, m.Programs)
+	if raises := installRaises(w); raises != "" {
+		note += ". " + raises
+	}
+	if waivesPeers(w.Install, ask, packageManagerBelow(files.repo, files.above)) {
+		note += ". " + peersWaived
+	}
+	out, err := moduleFirst(tool, w.Install, ask.Line, files)
+	if err != nil {
+		return nil, err
+	}
+	line := model.WiringLine{Kind: model.WiringInstall, Tool: tool, Text: text}
+	// the note names the shell and that it is run once, so it is the whole place
+	line.Place, line.Where = model.WiringPlace{How: model.WiringAsCommand}, note
+	return append(out, line), nil
+}
+
+// onTrialSays is what is said of the install line of a tool whose rules are all
+// on trial.
+const onTrialSays = "Its rules are on trial and nothing asks for it yet"
+
+// trialLines adds to out the install lines of each tool of ask.OnTrial whose
+// plugin has a file placed: no setting, run, hook or CI line.
+func trialLines(ask ProjectWiringAsk, files wired, out *model.ProjectWiring) error {
+	for _, tool := range ask.OnTrial {
+		m, ok := ask.Released[tool]
+		if !ok || m.Build == nil && len(m.Place) == 0 {
+			continue
+		}
+		lines, err := installLines(tool, m, ask, files)
+		if err != nil {
+			return err
+		}
+		for i := range lines {
+			if lines[i].Kind == model.WiringInstall {
+				lines[i].Where += ". " + onTrialSays
+			}
+		}
+		out.Lines = append(out.Lines, lines...)
+	}
+	return nil
 }
 
 // peersWaived is what is said of an install line that keeps npm's waiver of its

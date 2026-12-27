@@ -29,6 +29,10 @@ type ProjectWiringAsk struct {
 	// FromRules are Tools where Releasing took them from the rules, since
 	// none was named.
 	FromRules []string
+	// OnTrial are the tools that Releasing found only rules on trial for, where
+	// no tool was named: init places their files, so each gets its install line
+	// and no other.
+	OnTrial []string
 	// Ignore is the state file's path, which the config's one path function
 	// names, relative to the project root.
 	Ignore string
@@ -100,7 +104,7 @@ func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (mod
 		repo = nil
 	}
 	files := wired{repo: repo, above: repositoryAbove(p.Tree, ask.Root)}
-	ask.peersWaived = anyWaivesPeers(slices.Concat(tools, ask.used), ask, packageManagerBelow(files.repo, files.above))
+	ask.peersWaived = anyWaivesPeers(slices.Concat(tools, ask.used, ask.OnTrial), ask, packageManagerBelow(files.repo, files.above))
 	for _, tool := range slices.Compact(tools) {
 		m, ok := ask.Released[tool]
 		if !ok {
@@ -113,6 +117,9 @@ func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (mod
 		if ask.Behind != nil && onlyBehind(m) {
 			ask.Behind(tool)
 		}
+	}
+	if err := trialLines(ask, files, &out); err != nil {
+		return model.ProjectWiring{}, err
 	}
 	if len(out.Without) > 0 {
 		out.Without = ShownPieces(out.Without, tools)
@@ -183,6 +190,11 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 		})
 		if noneNamed {
 			ask.FromRules = slices.Clone(ask.Tools)
+			ask.OnTrial = trialTools(got.book, f.scopes(got.book, f.tags()))
+			if f.moved != nil {
+				had := slices.Concat(usedTools(got.book, f.scopes(got.book, f.moved.Tags)), trialTools(got.book, f.scopes(got.book, f.moved.Tags)))
+				ask.OnTrial = slices.DeleteFunc(ask.OnTrial, func(tool string) bool { return slices.Contains(had, tool) })
+			}
 		}
 	}
 	return ask
