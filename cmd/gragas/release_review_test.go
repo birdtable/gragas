@@ -99,29 +99,43 @@ func TestAReleaseWithNoReviewIsRefused(t *testing.T) {
 	}
 }
 
-// TestAReviewThatWouldNotCountIsNotRecorded: the publisher, a person who is no
-// owner, and a git set to the publisher are refused with nothing written.
+// TestAReviewThatWouldNotCountIsNotRecorded: the publisher and a person
+// who is no owner are refused with nothing written.
 // Risk: a line that reads as a review and is none.
 func TestAReviewThatWouldNotCountIsNotRecorded(t *testing.T) {
 	t.Parallel()
-	for name, c := range map[string]struct{ reviewer, git, says string }{
-		"the publisher":            {"me", "a", "its publisher's own"},
-		"no owner":                 {"bo", "a", "by no owner of the rulebook"},
-		"git set to the publisher": {"ann", "ME", "git is set here to the publisher's id me"},
+	for name, c := range map[string]struct{ reviewer, says string }{
+		"the publisher": {"me", "its publisher's own"},
+		"no owner":      {"bo", "by no owner of the rulebook"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			dir, built, run := reviewBook(t)
-			configtest.MustGit(t, dir, nil, "config", "user.name", c.git)
-			before := readIn(t, dir, "history.jsonl")
-			code, said := run("release", "review", "no-loops", "--checkers", built, "--reviewer", c.reviewer, "--apply")
-			if flat := strings.Join(strings.Fields(said), " "); code == 0 || !strings.Contains(flat, c.says) {
-				t.Errorf("exit %d, want it refused saying %q\n%s", code, c.says, said)
-			}
-			if readIn(t, dir, "history.jsonl") != before {
-				t.Error("a refused review was written")
-			}
+			refusedReview(t, "a", c.reviewer, c.says)
 		})
+	}
+}
+
+// TestAReviewWhereGitIsSetToThePublisherIsRefused: an owner's review is refused,
+// with nothing written, where git is set to the publisher's id in any case of
+// letters. Risk: a publisher gives another owner's name by a slip.
+func TestAReviewWhereGitIsSetToThePublisherIsRefused(t *testing.T) {
+	t.Parallel()
+	refusedReview(t, "ME", "ann", "git is set here to the publisher's id me")
+}
+
+// refusedReview runs the review by reviewer where git's name is gitName, and holds
+// that it's refused saying says and writes nothing.
+func refusedReview(t *testing.T, gitName, reviewer, says string) {
+	t.Helper()
+	dir, built, run := reviewBook(t)
+	configtest.MustGit(t, dir, nil, "config", "user.name", gitName)
+	before := readIn(t, dir, "history.jsonl")
+	code, said := run("release", "review", "no-loops", "--checkers", built, "--reviewer", reviewer, "--apply")
+	if flat := strings.Join(strings.Fields(said), " "); code == 0 || !strings.Contains(flat, says) {
+		t.Errorf("exit %d, want it refused saying %q\n%s", code, says, said)
+	}
+	if readIn(t, dir, "history.jsonl") != before {
+		t.Error("a refused review was written")
 	}
 }
 
