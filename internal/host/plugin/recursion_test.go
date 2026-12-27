@@ -134,10 +134,10 @@ func TestATailCallIsRefused(t *testing.T) {
 	}
 	defer func() { _ = rt.Close(t.Context()) }()
 	calling := func(with byte) []byte { return wasiMod(1, code(op(with, startFn))).bytes() }
-	if _, _, err := compile(t.Context(), rt, wasi, calling(opReturnCall), TimeLimit); err == nil {
+	if _, _, err := compile(t.Context(), rt, wasi, calling(opReturnCall), shippedCompile(t)); err == nil {
 		t.Error("a module with return_call compiled")
 	}
-	if _, _, err := compile(t.Context(), rt, wasi, calling(opCall), TimeLimit); err != nil {
+	if _, _, err := compile(t.Context(), rt, wasi, calling(opCall), shippedCompile(t)); err != nil {
 		t.Errorf("the same module with a plain call = %v", err)
 	}
 }

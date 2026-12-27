@@ -96,7 +96,7 @@ func compiledIn(t *testing.T, md mode, m mod) func() error {
 	if err := instantiateWASI(ctx, rt); err != nil {
 		t.Fatal(err)
 	}
-	cm, least, err := compile(ctx, rt, rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions(), m.bytes(), TimeLimit)
+	cm, least, err := compile(ctx, rt, rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions(), m.bytes(), shippedCompile(t))
 	if err != nil {
 		t.Fatal(err)
 	}

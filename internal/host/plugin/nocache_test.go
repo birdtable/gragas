@@ -101,9 +101,10 @@ func TestACompileAndACallWriteNoFile(t *testing.T) {
 // folders in (testkit: one folder of the process's own, the temp folder among
 // them), opens and calls a plugin, closes the host, and fails on each path that
 // appeared; deepest-frame measures what a call to the deepest frame allocates
-// (stack_test.go); widest-peak and longest-body measure what the deepest calls
-// of the widest frame and of the longest body allocate (depth_test.go,
-// body_test.go). In a run of the tests it does nothing.
+// (stack_test.go); widest-peak, widest-body and widest-branches measure what
+// the deepest calls of the widest frame allocate (depth_test.go), and of that
+// frame with its most locals kept and with its most branches (body_test.go).
+// In a run of the tests it does nothing.
 func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	t.Parallel() // in a rerun child this is the only test that runs
 	args, ok := configtest.Helper()

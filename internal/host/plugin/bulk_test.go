@@ -77,7 +77,7 @@ func TestARecursionsReturnsEndAtTheTimeLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 		wasi := rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions()
-		cm, least, err := compile(ctx, rt, wasi, unwinding(100, 8).bytes(), TimeLimit)
+		cm, least, err := compile(ctx, rt, wasi, unwinding(100, 8).bytes(), shippedCompile(t))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -112,7 +112,7 @@ func TestBulkInstructionsDoNotOutrunTheTimeLimit(t *testing.T) {
 		}
 		wasi := rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions()
 		for name, o := range map[string]byte{"fill": opMemoryFill, "copy": opMemoryCopy} {
-			cm, least, err := compile(ctx, rt, wasi, bulky(o, 600).bytes(), TimeLimit)
+			cm, least, err := compile(ctx, rt, wasi, bulky(o, 600).bytes(), shippedCompile(t))
 			if errors.Is(err, port.ErrModule) {
 				t.Logf("%s, %s: refused: %v", md.name, name, err)
 				continue
@@ -166,7 +166,7 @@ func TestHostCallsDoNotOutrunTheTimeLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 		wasi := rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions()
-		cm, least, err := compile(ctx, rt, wasi, drawing(1000).bytes(), TimeLimit)
+		cm, least, err := compile(ctx, rt, wasi, drawing(1000).bytes(), shippedCompile(t))
 		if err != nil {
 			t.Fatal(err)
 		}
