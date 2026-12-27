@@ -28,6 +28,9 @@ type toPlace struct {
 	// lines are what each build asks a person to add to the project's own
 	// files, as its plugin answered them.
 	lines map[string][]plugin.AddLine
+	// ruled are, by tool built and package folder, the rules its build was
+	// asked for there.
+	ruled map[string]map[string][]string
 	// unused are the tools the release has a file for and no part of the pin
 	// uses, so that none is placed.
 	unused map[string]bool

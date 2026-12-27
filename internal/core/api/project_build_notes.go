@@ -44,7 +44,7 @@ func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugi
 	}
 	// a line's path is read from its file's folder, which a link would move
 	for i, l := range answered {
-		if linked(repo, path.Join(o.folder, l.File)) {
+		if linked(repo, lineFile(o.folder, l.File)) {
 			return &plugin.AnswerError{Path: "/lines/" + strconv.Itoa(i) + "/file", Why: "is a link or is reached through one, so the line would be read from another folder"}
 		}
 	}
@@ -70,13 +70,13 @@ func noteOtherConfig(repo fs.FS, folder string, m plugin.Tool, known []audit.Sou
 	}
 	seen := map[string]bool{}
 	for _, l := range answered {
-		if !missing(repo, path.Join(folder, l.File)) {
+		if !missing(repo, lineFile(folder, l.File)) {
 			continue
 		}
 		for _, name := range names {
 			there := path.Join(path.Dir(l.File), name)
 			// a program asks for two lines of one file, which are said once
-			if there == l.File || seen[there] || missing(repo, path.Join(folder, there)) {
+			if there == l.File || seen[there] || missing(repo, lineFile(folder, there)) {
 				continue
 			}
 			seen[there] = true

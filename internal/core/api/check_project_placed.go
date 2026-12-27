@@ -58,6 +58,10 @@ type placedCheck struct {
 	hooks *[]model.WiringLine
 	// lines are, by tool built, the lines its build answered.
 	lines map[string][]plugin.AddLine
+	// ruled are, by tool and package folder, the rules its build was asked for.
+	ruled map[string]map[string][]string
+	// tracked lists what the repository tracks.
+	tracked func() audit.TrackedFiles
 	// rulesOf is how many bindings in play tool has, and the must rules they hold
 	rulesOf func(tool string) (int, []model.RuleID)
 }
@@ -125,6 +129,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	}
 	c.built = map[string][]project.PlaceFile{}
 	c.lines = map[string][]plugin.AddLine{}
+	c.ruled = map[string]map[string][]string{}
 	c.hookLines(repo, hookTiers(read.book, packageScopes(ctx, p, l, ask, read.book)))
 	var halt error
 	for _, tool := range c.from.tools() {
@@ -195,6 +200,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) error {
 	}
 	c.built[tool] = built.files
 	c.lines[tool] = built.lines[tool]
+	c.ruled[tool] = built.ruled[tool]
 	c.keepBare(tool, own, one, built.files)
 	for _, line := range built.lacking {
 		c.unchecked(line)

@@ -17,7 +17,13 @@ func blankComments(text string) string {
 		case out[i] == '\t':
 			out[i] = ' '
 		case strings.HasPrefix(text[i:], "//"):
-			for ; i < len(out) && out[i] != '\n'; i++ {
+			for ; i < len(out) && out[i] != '\n' && out[i] != '\r'; i++ {
+				// the two other ends of a line, which are no space to a reader
+				if strings.HasPrefix(text[i:], "\u2028") || strings.HasPrefix(text[i:], "\u2029") {
+					out[i], out[i+1], out[i+2] = ' ', ' ', ' '
+					i += 2
+					break
+				}
 				out[i] = ' '
 			}
 		case strings.HasPrefix(text[i:], "/*"):

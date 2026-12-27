@@ -1,10 +1,13 @@
 package coreapi
 
 import (
+	"maps"
+	"slices"
 	"testing"
 	"testing/fstest"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -34,6 +37,12 @@ func TestAConfigThatDroppedThePlacedLineIsAFinding(t *testing.T) {
 		{"another config loads it", line, map[string]string{"x.other.json": `{"config": {"extends": "./` + placed + `"}}`}, 0, 0},
 		{"a solution file", line, map[string]string{"x.json": `{"files": [], "references": [{"path": "a"}]}`}, 0, 1},
 		{"unreadable", line, map[string]string{"x.json": `{`}, 0, 1},
+		{"gone, a config of the tool elsewhere", line, map[string]string{"a/x.build.json": `{}`}, 0, 1},
+		{"gone, only what is placed is named alike", line, map[string]string{".gragas/presets/x/x.json": `{}`}, 1, 0},
+		{"the other's config is our path, not a mapping", line, map[string]string{"x.json": `{}`, "x.other.json": `{"config": "./` + placed + `"}`}, 0, 1},
+		{"only references, an empty include", line, map[string]string{"x.json": `{"include": [], "references": [{"path": "a"}]}`}, 0, 1},
+		{"a comment ended by a lone return", line, map[string]string{"x.json": "{ // a\r\"extends\": \"./" + placed + "\"}"}, 0, 0},
+		{"a comment ended by a line separator", line, map[string]string{"x.json": "{ // a\u2028\"extends\": \"./" + placed + "\"}"}, 0, 0},
 		{"both, ours in the named one", line, map[string]string{"x.json": `{"extends": "./` + placed + `"}`, "x.other.json": `{}`}, 0, 1},
 		{"a program, the other config alone", program, map[string]string{"x.other.json": `export default []`}, 0, 1},
 		{"a program, both", program, map[string]string{"x.json": `import a from "./` + placed + `"`, "x.other.json": `x`}, 0, 1},
@@ -49,10 +58,53 @@ func TestAConfigThatDroppedThePlacedLineIsAFinding(t *testing.T) {
 			lines:   map[string][]plugin.AddLine{"x": {c.line}},
 			sources: []audit.Source{{Tool: "x", Files: []string{"x.json", "x.other.json", "x.other.mjs"}}},
 			rulesOf: func(string) (int, []model.RuleID) { return 1, []model.RuleID{"a"} },
+			tracked: trackedIn(repo),
 		}
 		if check.judgeLines(repo, nil, "x") == (c.line.Form == plugin.LineFormModule) {
 			t.Fatalf("%s: judged the wrong way", c.name)
 		}
+		if len(check.out.Findings) != c.findings || len(check.out.NotChecked) != c.unknown {
+			t.Errorf("%s: findings %v, rows %v", c.name, check.out.Findings, check.out.NotChecked)
+		}
+	}
+}
+
+func trackedIn(repo fstest.MapFS) func() audit.TrackedFiles {
+	return func() audit.TrackedFiles {
+		return audit.TrackedFiles{Known: true, Paths: slices.Sorted(maps.Keys(repo))}
+	}
+}
+
+func TestALineIsJudgedByItsPackageBelowAProjectsFolder(t *testing.T) {
+	t.Parallel()
+	const placed = "svc/.gragas/presets/x/base.json"
+	const loads = `{"extends": "../.gragas/presets/x/base.json"}`
+	line := func(folder string) plugin.AddLine {
+		return plugin.AddLine{Folder: folder, File: folder + "/x.json", At: "/extends", Form: plugin.LineFormString, Target: "../.gragas/presets/x/base.json"}
+	}
+	for _, c := range []struct {
+		name              string
+		api               []string
+		files             map[string]string
+		findings, unknown int
+	}{
+		{"loaded, and no entry in the other package", nil, map[string]string{"svc/web/x.json": loads}, 0, 0},
+		{"the line taken out", nil, map[string]string{"svc/web/x.json": `{}`}, 1, 0},
+		{"no config at all", nil, nil, 1, 0},
+		{"no must rule in the other package", []string{"b"}, map[string]string{"svc/web/x.json": `{}`, "svc/api/x.json": `{}`}, 1, 1},
+	} {
+		repo := fstest.MapFS{placed: {Data: []byte("{}")}}
+		for name, text := range c.files {
+			repo[name] = &fstest.MapFile{Data: []byte(text)}
+		}
+		check := placedCheck{
+			l:       project.Loaded{Folder: "svc"},
+			lines:   map[string][]plugin.AddLine{"x": {line("svc/web"), line("svc/api")}},
+			ruled:   map[string]map[string][]string{"x": {"svc/web": {"a"}, "svc/api": c.api}},
+			rulesOf: func(string) (int, []model.RuleID) { return 1, []model.RuleID{"a"} },
+			tracked: trackedIn(repo),
+		}
+		check.judgeLines(repo, nil, "x")
 		if len(check.out.Findings) != c.findings || len(check.out.NotChecked) != c.unknown {
 			t.Errorf("%s: findings %v, rows %v", c.name, check.out.Findings, check.out.NotChecked)
 		}
