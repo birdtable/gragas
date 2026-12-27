@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 )
@@ -59,6 +60,30 @@ func onlyLeft(was, head []audit.Counted, at string) []audit.Counted {
 	return out
 }
 
+// movedRows reads the merge base's rows of a built file that the head holds no row
+// of as rows of the head's built file of the same name, one of at, so a folder
+// that moved keeps its rows and nothing more: with no such file they are left
+// out, and make up for no new row anywhere else.
+func movedRows(was, head []audit.Counted, at []string) []audit.Counted {
+	held := map[string]bool{}
+	for _, c := range head {
+		held[c.File] = true
+	}
+	var out []audit.Counted
+	for _, c := range was {
+		_, name, built := strings.Cut(c.File, presetsAt)
+		if !built || held[c.File] || slices.Contains(at, c.File) {
+			out = append(out, c)
+			continue
+		}
+		if i := slices.IndexFunc(at, func(p string) bool { return strings.HasSuffix(p, presetsAt+name) }); i >= 0 {
+			c.File = at[i]
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // lessBuilt takes out of each built file the rows its plugin writes there
 // without the project's own words: the build is asked only where rows of the
 // file are left. A build that fails is said in unsaid, and every row the head's
@@ -69,6 +94,7 @@ func (a RepoAudit) lessBuilt(ctx context.Context, count func(audit.Doc) []audit.
 		at = append(at, p)
 	}
 	slices.Sort(at)
+	was = movedRows(was, head, at)
 	for _, p := range at {
 		here := func(c audit.Counted) bool { return c.File == p }
 		if slices.ContainsFunc(head, here) {

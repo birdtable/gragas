@@ -47,6 +47,7 @@ func TestARowGragasWritesForAFolderIsNotTheProjectsDebt(t *testing.T) {
 	for name, c := range map[string]struct {
 		base, head map[string]string
 		bare       []string
+		at         string // the folder of the head's built file
 		fails      bool
 		found      bool // one finding, which names ownRow
 	}{
@@ -68,12 +69,16 @@ func TestARowGragasWritesForAFolderIsNotTheProjectsDebt(t *testing.T) {
 		// wanted: the root file need not repeat what the preset ships.
 		"a root file that gets the preset row it lacked": {
 			base: with(pin(nil)), head: with(built(shippedRow), shippedRow), bare: []string{shippedRow}},
+		"the project's folder renamed, nothing added": {base: pin(map[string]string{"old/" + builtLint: golangci(toolsRow, ownRow)}),
+			head: pin(map[string]string{"new/" + builtLint: golangci(toolsRow, ownRow)}), at: "new/", bare: []string{toolsRow}},
+		"the project's folder renamed, with one new exclusion": {base: pin(map[string]string{"old/" + builtLint: golangci(toolsRow)}),
+			head: pin(map[string]string{"new/" + builtLint: golangci(toolsRow, ownRow)}), at: "new/", bare: []string{toolsRow}, found: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			a := adoptAudit(t, c.base, c.head)
 			a.Shipped = []coreapi.ShippedFile{{Path: ".golangci.yml", Text: golangci(shippedRow)}}
-			a.Bare = map[string]coreapi.BareBuild{builtLint: func(context.Context) (string, error) {
+			a.Bare = map[string]coreapi.BareBuild{c.at + builtLint: func(context.Context) (string, error) {
 				if c.fails {
 					return "", errors.New("the plugin did not start")
 				}
