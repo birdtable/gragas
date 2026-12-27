@@ -853,7 +853,7 @@
           "name": "parts",
           "type": "stringSlice",
           "default": "[]",
-          "usage": "A project: the parts of the rulebook it follows (comma separated)"
+          "usage": "A project: the whole list of parts it follows (comma separated); base parts not named are left out"
         },
         {
           "name": "places",

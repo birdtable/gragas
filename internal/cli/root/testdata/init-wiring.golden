@@ -41,3 +41,4 @@ Or save .git/hooks/pre-push whole, and make it executable:
   | gragas check
 Take these out, since gragas has no guard command and each now fails:
   .githooks/pre-commit:12: gragas guard staged
+Once these are in, check names any step still to add.

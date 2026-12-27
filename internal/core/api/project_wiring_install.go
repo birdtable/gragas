@@ -20,6 +20,9 @@ const installWord = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456
 // that can be pasted. Where it is the project's package manager that gives no
 // line, those words name the packages, if they pass what a line's words pass.
 func installText(tool string, words []string, ask ProjectWiringAsk, manager packageManager) (string, error) {
+	if ask.peersWaived {
+		words = withPeersWaived(words, manager)
+	}
 	own, unsaid := manager.Install(words)
 	if unsaid != "" {
 		text := byHand(tool, unsaid, ask)
@@ -51,6 +54,26 @@ func waivesPeers(words []string, ask ProjectWiringAsk, manager packageManager) b
 	}
 	out, why, err := filledWords(own, ask)
 	return err == nil && why == "" && AddressTyped(out) == "" && slices.Contains(out, "--legacy-peer-deps")
+}
+
+// anyWaivesPeers says whether the install line of one of tools keeps npm's waiver. npm then asks it of every later
+// install, so every npm line of the project carries it, whichever comes first.
+func anyWaivesPeers(tools []string, ask ProjectWiringAsk, manager packageManager) bool {
+	return slices.ContainsFunc(tools, func(tool string) bool {
+		w := ask.Released[tool].Wiring
+		return w != nil && waivesPeers(w.Install, ask, manager)
+	})
+}
+
+// withPeersWaived is words with npm's waiver, where they are an install line that npm runs and lacks it. Another
+// manager's line, and words that are no npm install, stand as they are.
+func withPeersWaived(words []string, manager packageManager) []string {
+	const waiver = "--legacy-peer-deps"
+	npm := manager.Why == "" && (manager.Name == "" || manager.Name == managerNPM)
+	if !npm || len(words) < 2 || words[0] != managerNPM || (words[1] != "install" && words[1] != "i") || slices.Contains(words, waiver) {
+		return words
+	}
+	return slices.Insert(slices.Clone(words), 2, waiver)
 }
 
 // filledWords is words with their holes filled from the pin. why is set where a

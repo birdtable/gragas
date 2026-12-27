@@ -155,7 +155,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 // intoBuild gives req the file of the project's own that m reads, where the
 // project has it, and counts it among to's inputs either way.
 func (o ownSettings) intoBuild(m plugin.Tool, in projectBooked, req *plugin.BuildRequest, to *toPlace) (ownFile, error) {
-	if m.Build.Own == nil {
+	if m.Build.Own == nil || o.bare {
 		return ownFile{}, nil
 	}
 	f, there, err := o.read(m.Tool, *m.Build.Own, in.held)

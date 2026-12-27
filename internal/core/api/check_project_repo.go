@@ -57,7 +57,7 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 		Shipped: shipped, Pin: l.PinPath, TOML: audit.TOML(ask.TOML),
 		Exempt: liveRowsAt(src, dateOf(ask.Today)),
 		Sets:   sets, Folder: l.Folder, Apart: ask.apart,
-		Lines: ask.lines,
+		Lines: ask.lines, Bare: ask.bare,
 	})
 	out.Unjudged = append(out.Unjudged, unjudgedKeys(rules, l.Pin.Version != "" && l.Records.Lock.ReleaseVersion() != "")...)
 	for _, why := range idle {
@@ -207,6 +207,7 @@ type repoAsk struct {
 	apart []string
 	// lines is given the tools' ignore comments, for suppressionChecks
 	lines *ignoreLines
+	bare  map[string]bareBuild
 }
 
 // listed is the names list the book's load read, nil for none.

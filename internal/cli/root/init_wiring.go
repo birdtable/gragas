@@ -166,7 +166,8 @@ func wiringBlock(w model.ProjectWiring) []string {
 	for _, r := range w.Remove {
 		out = append(out, fmt.Sprintf("  %s:%d: %s", r.File, r.Line, r.Command))
 	}
-	return out
+	// the lines above are not all that check asks for, so they end on it
+	return append(out, "Once these are in, check names any step still to add.")
 }
 
 // wiringLabel is the kind of a line, with the tool or the tier it is for.

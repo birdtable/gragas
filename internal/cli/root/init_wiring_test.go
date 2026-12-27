@@ -154,7 +154,7 @@ func TestTheWiringIsHeldAndSaidByOneReadOfTheNamesList(t *testing.T) {
 		s.holdBelow(func() model.ProjectWiring { return wiringOfTheGolden(t) })
 		s.sayBelow()
 		said := j.sc.output()
-		if reads != 1 || strings.Contains(said, held) != c.holds || strings.Contains(said, "gragas <name>") || !strings.Contains(said, "Add these to the project") {
+		if reads != 1 || strings.Contains(said, held) != c.holds || strings.Contains(said, "gragas <name>") || !strings.Contains(said, "Add these to the project") || !strings.Contains(said, "names any step still to add") {
 			t.Errorf("%s: %d reads:\n%s", what, reads, said)
 		}
 	}

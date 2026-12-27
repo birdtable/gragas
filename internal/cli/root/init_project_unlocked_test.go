@@ -123,7 +123,7 @@ func TestAProjectWithAnOlderLockIsSetUpAnew(t *testing.T) {
 			}
 			code := j.run()
 			said := j.told() + sayOf(j)
-			if code != exit.Refused || !strings.Contains(said, "the lock is of format 1") || !strings.Contains(said, "take .gragas/lock.json away and run gragas init") {
+			if code != exit.Refused || !strings.Contains(said, "the lock is of format 1") || !strings.Contains(said, "the release notes of gragas say how a project set up with an older one is moved") || strings.Contains(said, "the release the pin names") {
 				t.Errorf("exit %d, want it refused with the way out\n%s", code, said)
 			}
 			if j.file(agentLockPath) != older || j.file(pinPath) != pin {
