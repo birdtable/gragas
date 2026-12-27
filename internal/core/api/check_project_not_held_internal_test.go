@@ -1,0 +1,108 @@
+package coreapi
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+// TabledManifest is the manifest of a plugin of tool, as a release ships it,
+// whose run line is tabled's and whose module is the word module.
+func TabledManifest(tool string) string {
+	return `{"contract": 4, "needs": [], "kind": "tool", "name": "` + tool + `", "version": "1.0.0", "tool": "` + tool + `", "tool_versions": ">=1.0.0 <3.0.0", ` +
+		`"targets": ["source"], "provides": ["entries"], "delivery": "place", "extends": false, "place": ["standin.conf"], ` +
+		`"setting": {"file": "standin.conf", "argv": ["--config", "{file}"]}, "config": {"files": ["b.json"]}, "config_loads_code": false, "warning": false, ` +
+		`"resolve_from": "node_modules", "locate": {"manifest": "package.json", "name": "/name", "version": "/version"}, "wiring": {"run_line": "` + *tabled().Wiring.RunLine + `"}, ` +
+		`"programs": [{"id": "` + tool + `", "path": "bin/` + tool + `", "version_argv": ["--version"], "versions": ">=1.0.0 <3.0.0"}], "wasm": "` +
+		digest.Prefixed([]byte("module")) + "\"}\n"
+}
+
+// TestTheLineOfAToolNotInPlayIsHeldWhereCIStartsIt: a tool with no rule in play
+// is asked for the copy its line runs where a CI file is sure to start it, in a
+// safe step, an unsafe one or a script, and not where none does. One in play is
+// not asked here, since it is said wherever its line stands.
+//
+// Risk: a step left behind starts a file nothing held. Planted: starts not set
+// in judge loses the steps, and not set in behind loses the script.
+func TestTheLineOfAToolNotInPlayIsHeldWhereCIStartsIt(t *testing.T) {
+	t.Parallel()
+	unplayed := func(c *ciTools) { c.inPlay = nil }
+	for name, c := range map[string]struct {
+		files  map[string]string
+		change func(*ciTools)
+		want   int
+	}{
+		"a safe step":    {map[string]string{tabledFlow: safeCI}, unplayed, 1},
+		"an unsafe step": {map[string]string{tabledFlow: safeTop + unsafeJob}, unplayed, 1},
+		"a script": {map[string]string{tabledFlow: strings.Replace(safeCI, lineStep, "      - run: sh x.sh\n", 1),
+			"x.sh": tabledLine + "\n"}, unplayed, 1},
+		"no line": {map[string]string{tabledFlow: strings.Replace(safeCI, lineStep, "", 1)}, unplayed, 0},
+		"in play": {map[string]string{tabledFlow: safeCI}, func(*ciTools) {}, 0},
+	} {
+		got := checkTabled(t, c.files, func(tools *ciTools) {
+			c.change(tools)
+			tools.notHeldRuns = func(asked []string) []model.GateFinding {
+				if !slices.Equal(asked, []string{"lint"}) {
+					t.Errorf("%s: asked for %v, want lint", name, asked)
+				}
+				return []model.GateFinding{gateFinding(model.GateReleaseNotHeld, "tool lint", "lock.json", 0, "not held", "hold it")}
+			}
+		})
+		n := 0
+		for _, f := range got.Findings {
+			if f.Kind == model.GateReleaseNotHeld {
+				n++
+			}
+		}
+		if n != c.want {
+			t.Errorf("%s: %d findings that the release was not held, want %d: %+v", name, n, c.want, got.Findings)
+		}
+	}
+}
+
+// TestTheShippedLineIsReadFromTheReleasesList: the line of a tool whose plugin
+// was not opened is the one the release ships, held to its list; a manifest that
+// has not its listed digest is a finding, and one of another tool says nothing.
+//
+// Risk: a plugin that does not open, or a changed manifest, hides the line CI
+// runs. Planted: refused dropped in notHeldRuns loses the changed manifest.
+func TestTheShippedLineIsReadFromTheReleasesList(t *testing.T) {
+	t.Parallel()
+	const at = "plugins/lint/1.0.0/"
+	manifest := TabledManifest("lint")
+	for name, c := range map[string]struct {
+		tool, listed, says string
+	}{
+		"the line":           {"lint", manifest, "no approved plugin of it was opened"},
+		"a changed manifest": {"lint", manifest + "\n", "its line is not known"},
+		"another tool":       {"other", manifest, ""},
+	} {
+		w := porttest.NewWorld(t)
+		held := release.Fetched{Root: w.Seed("released", map[string]string{at + "plugin.json": manifest, at + "plugin.wasm": "module"})}
+		held.List.Files = []release.Entry{
+			{Path: at + "plugin.json", Digest: digest.Hex([]byte(c.listed))},
+			{Path: at + "plugin.wasm", Digest: digest.Hex([]byte("module"))},
+		}
+		by := installedRead{
+			release: releaseAt{tree: w.Ports().Tree, root: held.Root, held: &held},
+			pin:     "1.0.0", lock: &model.LockRecord{Release: "example", Version: "1.0.0"}, at: "lock.json",
+			opened: map[string]plugin.Tool{},
+		}
+		got := by.notHeldRuns([]string{c.tool})
+		if c.says == "" {
+			if len(got) != 0 {
+				t.Errorf("%s: %+v, want nothing said", name, got)
+			}
+			continue
+		}
+		if len(got) != 1 || !strings.Contains(got[0].Msg, c.says) || !got[0].Fails() {
+			t.Errorf("%s: %+v, want one finding saying %q, which fails", name, got, c.says)
+		}
+	}
+}

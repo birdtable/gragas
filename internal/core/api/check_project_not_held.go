@@ -130,7 +130,7 @@ func (by installedRead) notHeld(m plugin.Tool) (why, fix string) {
 // <resolve_from>/ at a word's start.
 func startedFiles(m plugin.Tool) []string {
 	var out []string
-	for _, w := range strings.Fields(*m.Wiring.RunLine) {
+	for w := range strings.FieldsSeq(*m.Wiring.RunLine) {
 		if _, file, ok := strings.Cut(w, "{"+plugin.HoleBuild+"}/"); ok {
 			out = append(out, file)
 		}
