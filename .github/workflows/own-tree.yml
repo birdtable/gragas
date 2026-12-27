@@ -1,0 +1,36 @@
+# A trial on the branch trial/own-tree, which is never merged: this repository set up with the released gragas and
+# rulebook, and checked. No secret, read access only, and a GitHub-hosted runner alone.
+name: own-tree
+on:
+  push:
+    branches: [trial/own-tree]
+permissions:
+  contents: read
+env:
+  GRAGAS_VERSION: v0.7.0
+  TREE_SHA: ${{ github.sha }}
+  BASE_SHA: 04030ab4d28a71d6526f338d7bd15ee727b22c68
+  RULEBOOK_VERSION: v4.1.0
+  # The rulebook's source at the release, whose scripts download the checkers' programs.
+  RULEBOOK_SOURCE_SHA: fe9312ece0d0120789d9ad06c4cf5202c130f85e
+  PARTS: go,cli,code,tests,arch,gates,supply,agents,ts
+  KINDS: cli,web-app,no-identity,static-data
+jobs:
+  own-tree:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: set up and check
+        env:
+          OUT: ${{ runner.temp }}/out
+        run: bash .github/ci/trial/own-tree.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: own-tree
+          path: ${{ runner.temp }}/out
+          retention-days: 5
