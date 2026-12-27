@@ -502,6 +502,7 @@ tasks:
     # self-check fetches into this tree's .gragas/, so it runs after the tests, never beside them.
     cmds:
       - task: self-check
+      - task: plugin-limits
 
   # Every full member but test, which the release tier leaves out: test-uncached runs the same packages again,
   # -race, shuffled, from nothing. The release tier takes these, push-checks and its own.
@@ -1049,6 +1050,14 @@ tasks:
     cmds:
       - cmd: "{{.GATE}} self-check"
         timeout: 10m
+
+  # No limit of the host refuses a released plugin. It loads modules fetched from other repositories, so it runs on
+  # GitHub Actions alone: anywhere else gragas-dev leaves it out and says so.
+  plugin-limits:
+    desc: Every released plugin opens under the host's limits
+    cmds:
+      - cmd: "{{.GATE}} plugin-limits"
+        timeout: 8m
 
   gen:
     desc: Regenerate every generated file (task generated-files checks them)
@@ -1935,6 +1944,11 @@ tasks:
     desc: gate-registry, as the caller's extra check
     cmds:
       - task: gate-registry
+
+  ci-plugin-limits:
+    desc: plugin-limits, as the caller's extra check
+    cmds:
+      - task: plugin-limits
 
   ci-self-check:
     desc: self-check, as the caller's extra check

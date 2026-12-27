@@ -2,7 +2,11 @@ package plugin
 
 import (
 	"context"
+	"errors"
 	"fmt"
+
+	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/api"
 
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
@@ -42,11 +46,40 @@ func (h *Host) compiled(ctx context.Context, m plugin.Tool, wasm []byte) (*opene
 	if err != nil {
 		return nil, err
 	}
-	cm, least, err := compile(ctx, rt, wasi, wasm)
+	cm, least, err := h.inTurn(ctx, rt, wasi, wasm)
 	if err != nil {
 		return nil, err
 	}
 	return &opened{host: h, rt: rt, cm: cm, least: least, opened: context.WithoutCancel(ctx), manifest: m}, nil
+}
+
+// inTurn is compile, one module of the host at a time, since each may take
+// compileWorkers cores and its own memory, and its deadline, the host's
+// TimeLimit, starts when its turn does. A module the deadline stopped is
+// refused at once for as long as the host lasts, which is one command: a
+// compile is not kept, so it would take that long again.
+func (h *Host) inTurn(ctx context.Context, rt wazero.Runtime, wasi map[string]api.FunctionDefinition, wasm []byte) (wazero.CompiledModule, int, error) {
+	select {
+	case h.turn <- struct{}{}:
+	case <-ctx.Done():
+		return nil, 0, ctx.Err()
+	}
+	defer func() { <-h.turn }()
+	if err := h.slow[string(wasm)]; err != nil {
+		return nil, 0, err
+	}
+	limit := h.cfg.TimeLimit
+	if limit == 0 {
+		limit = TimeLimit
+	}
+	cm, least, err := compile(ctx, rt, wasi, wasm, limit)
+	if over := (*plugin.LimitError)(nil); errors.As(err, &over) && over.What == plugin.LimitTime {
+		if h.slow == nil {
+			h.slow = map[string]error{}
+		}
+		h.slow[string(wasm)] = err
+	}
+	return cm, least, err
 }
 
 // trial is a module under test: an opened plugin, whose typed calls are

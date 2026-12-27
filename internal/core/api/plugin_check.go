@@ -94,12 +94,19 @@ func tryModule(ctx context.Context, p port.Ports, b plugintest.Bundle) (port.Tri
 	m, _ := plugintest.ManifestOf(b.Manifest)
 	t, err := p.Plugins.Try(ctx, m, b.Wasm)
 	switch {
-	case errors.Is(err, port.ErrModule):
+	case errors.Is(err, port.ErrModule) || overTimeCompiling(err):
 		return nil, err.Error(), nil
 	case err != nil:
 		return nil, "", fmt.Errorf("the module of the bundle could not be tried: %w", err)
 	}
 	return t, "", nil
+}
+
+// overTimeCompiling is whether err is a module whose compile went past its
+// deadline: the host refused it as it refuses any module it could not open.
+func overTimeCompiling(err error) bool {
+	limit, is := errors.AsType[*plugin.LimitError](err)
+	return is && limit.Compiling != nil
 }
 
 // rulesOf is the codec's reading of a call's answer, as a typed call of r

@@ -22,11 +22,20 @@ const interpreterPkg = "github.com/tetratelabs/wazero/internal/engine/interprete
 // and calls a plugin and reports every file that appeared.
 const writesNoFile = "writes-no-file"
 
-// openAndCall is a rig over echo, opened (which compiles its module) and
-// called once.
+// openAndCall is a rig over echo, asked for the compiler, opened (which
+// compiles its module) and called once.
 func openAndCall(t *testing.T) (*rig, port.Plugin) {
 	t.Helper()
 	r := newRig(t, manifestOf(t, echo().bytes()), echo().bytes())
+	if err := r.host.Compile(); err != nil {
+		t.Fatal(err)
+	}
+	return r, called(t, r)
+}
+
+// called is r's plugin, opened and called once.
+func called(t *testing.T, r *rig) port.Plugin {
+	t.Helper()
 	p, err := r.open(t)
 	if err != nil {
 		t.Fatal(err)
@@ -34,29 +43,42 @@ func openAndCall(t *testing.T) (*rig, port.Plugin) {
 	if _, err := p.Entries(t.Context(), plugin.EntriesRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	return r, p
+	return p
 }
 
-// TestTheRuntimeIsTheInterpreterWithNoCompilationCache: the runtime a
-// Host compiles and calls a plugin in is RuntimeConfig's, wazero's interpreter
-// with no compilation cache, so it keeps no compiled code and maps no
-// executable memory. The lint's arch.ports.6 rows
-// refuse every call that would make another; this row reads the one runtime
-// made, by its fields at the wazero go.mod pins.
-func TestTheRuntimeIsTheInterpreterWithNoCompilationCache(t *testing.T) {
-	t.Parallel()
-	r, _ := openAndCall(t)
+// runsOnWithNoCache holds r's runtime to the engine of package pkg and to no
+// compilation cache, reading its fields at the wazero go.mod pins.
+func runsOnWithNoCache(t *testing.T, r *rig, pkg string) {
+	t.Helper()
 	rt := reflect.ValueOf(r.host.rt).Elem()
 	if cache := rt.FieldByName("cache"); !cache.IsValid() || !cache.IsNil() {
-		t.Error("the host's runtime has a compilation cache; RuntimeConfig sets none")
+		t.Error("the host's runtime has a compilation cache; neither config sets one")
 	}
-	engine := rt.FieldByName("store").Elem().FieldByName("Engine").Elem().Type()
-	if engine.Kind() == reflect.Pointer {
-		engine = engine.Elem()
+	if got := engineOf(r.host.rt); got != pkg {
+		t.Errorf("the host's runtime runs on %s; want %s", got, pkg)
 	}
-	if engine.PkgPath() != interpreterPkg {
-		t.Errorf("the host's runtime runs on %s.%s; RuntimeConfig is wazero's interpreter, %s", engine.PkgPath(), engine.Name(), interpreterPkg)
-	}
+}
+
+// TestTheRuntimeIsTheInterpreterWithNoCompilationCache: the runtime a Host
+// nobody asked for the compiler compiles and calls a plugin in is wazero's
+// interpreter, with no compilation cache, so it writes no compiled code to
+// keep. The lint's arch.ports.6 rows refuse every call that would set one; this
+// row reads the one runtime made.
+func TestTheRuntimeIsTheInterpreterWithNoCompilationCache(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, manifestOf(t, echo().bytes()), echo().bytes())
+	called(t, r)
+	runsOnWithNoCache(t, r, interpreterPkg)
+}
+
+// TestTheRuntimeIsTheCompilerWithNoCompilationCache: the runtime a Host
+// compiles and calls a plugin in once Compile asked, on a system that lets the
+// compiler run, is compilerConfig's, with no compilation cache either.
+// pick_test.go holds which of the two a host takes.
+func TestTheRuntimeIsTheCompilerWithNoCompilationCache(t *testing.T) {
+	t.Parallel()
+	r, _ := openAndCall(t)
+	runsOnWithNoCache(t, r, wazevoPkg)
 }
 
 // TestACompileAndACallWriteNoFile: a host that opens a

@@ -1207,16 +1207,16 @@ func checkMembers() []string {
 // fullMembers are the deps of full-members and full-checks beside push-checks:
 // every member the push ran before the cut but its commit-level ones.
 func fullMembers() []string {
-	return []string{"wide-packages", "gate-registry", "vuln", "licences", "lint", "test", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", partsTask, "subset-build", "self-check"}
+	return []string{"wide-packages", "gate-registry", "vuln", "licences", "lint", "test", "journeys-smoke", "journeys-goldens", "explorer-typecheck", "explorer-lint", partsTask, "subset-build", "self-check", "plugin-limits"}
 }
 
 // addedMembers are the members the tiers gained after the cut, not in the old push, so the union test
 // holds them as well as the old push's: gate-lists, which runs the list tests that hold the
 // gate's own lists, shapes, which reads the push's commit messages and the names of the refs it publishes, workflows, which runs actionlint over the workflows and zizmor over .github, and the leak
 // tier's leak, and self-check, gragas check over gragas's own project and its pinned book, and explorer-test-parts,
-// which runs what explorer-test runs, in parts.
+// which runs what explorer-test runs, in parts, and plugin-limits, which opens every released plugin under the host's limits.
 func addedMembers() []string {
-	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "self-check", "shapes", partsTask}
+	return []string{"gate-lists", "generated-files", "os-code", "standin", "workflows", "leak", "self-check", "plugin-limits", "shapes", partsTask}
 }
 
 // retiredMembers are members of the old push that no tier holds any more, each gone with what it ran:
@@ -1302,7 +1302,7 @@ func TestPrePushRunsItsIndependentMembersAsDeps(t *testing.T) {
 
 // fullShapeProblems holds of the text of full, full-members, push-checks and full-checks that
 // full calls tools-check and full-members, in that order, and ends on its own budget; that
-// full-members is the deps push-checks, full-checks and test, then self-check as its only command; that push-checks and full-checks are
+// full-members is the deps push-checks, full-checks and test, then self-check and plugin-limits as its commands; that push-checks and full-checks are
 // deps alone, the latter with wide-packages and without test, which the release leaves out; that
 // every check and full member is among those deps, and that the leak and the lint of the diff are not.
 func fullShapeProblems(full, members, push, checks string) []string {
@@ -1314,10 +1314,10 @@ func fullShapeProblems(full, members, push, checks string) []string {
 		bad = append(bad, "full does not run full-members under its budget")
 	}
 	if !strings.Contains(members, "\n    deps:\n") || strings.Count(members, "\n    cmds:\n") != 1 {
-		bad = append(bad, "full-members is not deps, then the one cmds block of self-check: its members run side by side, self-check after them")
+		bad = append(bad, "full-members is not deps, then one cmds block: its members run side by side, self-check and plugin-limits after them")
 	}
-	if got, want := callsIn(members), []string{"push-checks", "full-checks", "test", "self-check"}; !slices.Equal(got, want) {
-		bad = append(bad, fmt.Sprintf("full-members calls %v, want %v: the deps, then self-check, which fetches into the tree and so runs after the tests; test is the member the release leaves out, the release takes the others", got, want))
+	if got, want := callsIn(members), []string{"push-checks", "full-checks", "test", "self-check", "plugin-limits"}; !slices.Equal(got, want) {
+		bad = append(bad, fmt.Sprintf("full-members calls %v, want %v: the deps, then self-check, which fetches into the tree and so runs after the tests, then plugin-limits; test is the member the release leaves out, the release takes the others", got, want))
 	}
 	if !depsAlone(push) || !depsAlone(checks) {
 		bad = append(bad, "push-checks or full-checks is not deps alone: its members run in order, not side by side")

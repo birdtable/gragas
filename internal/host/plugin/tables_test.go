@@ -31,7 +31,7 @@ func compilingBytes(t *testing.T, cfg wazero.RuntimeConfig, wasm []byte) error {
 		t.Fatal(err)
 	}
 	wasi := rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions()
-	cm, _, err := compile(ctx, rt, wasi, wasm)
+	cm, _, err := compile(ctx, rt, wasi, wasm, TimeLimit)
 	if err == nil {
 		_ = cm.Close(ctx)
 	}

@@ -7,9 +7,11 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
+	"github.com/tetratelabs/wazero/experimental"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -27,11 +29,16 @@ import (
 // bytes, which a call holds to MemoryLimit before it instantiates. Its
 // functions' locals are held to LocalsLimit and ModuleLocalsLimit before it
 // compiles, since compiling allocates them in the host's memory, and then
-// each function's frame to FrameLimit and its blocks to BlockLimit, since a
+// each function's frame to FrameLimit, its blocks to BlockLimit and its walk
+// to WalkLimit, its body and
+// its slots to BodyLimit and SlotSumLimit, and the module's slots and
+// functions to ModuleSlotSumLimit, ModuleSquareSumLimit and FunctionLimit,
+// since a
 // call's value stack and compiling are host memory too; and each count and
 // length it declares to the bytes of its section, since wazero makes a slice
-// of each before it reads what it counts.
-func compile(ctx context.Context, rt wazero.Runtime, wasi map[string]api.FunctionDefinition, wasm []byte) (wazero.CompiledModule, int, error) {
+// of each before it reads what it counts. The compile itself is held to limit
+// (compileWithin).
+func compile(ctx context.Context, rt wazero.Runtime, wasi map[string]api.FunctionDefinition, wasm []byte, limit time.Duration) (wazero.CompiledModule, int, error) {
 	if err := withinLocalsLimit(wasm); err != nil {
 		return nil, 0, err
 	}
@@ -41,12 +48,9 @@ func compile(ctx context.Context, rt wazero.Runtime, wasi map[string]api.Functio
 	if err := withinItsBytes(wasm); err != nil {
 		return nil, 0, err
 	}
-	cm, err := rt.CompileModule(ctx, wasm)
+	cm, err := compileWithin(ctx, rt, wasm, limit)
 	if err != nil {
-		if ctxErr := ctx.Err(); ctxErr != nil {
-			return nil, 0, ctxErr
-		}
-		return nil, 0, fmt.Errorf("%w: it does not compile: %s", port.ErrModule, plugin.Shown(err.Error()))
+		return nil, 0, err
 	}
 	n, minPages, tables, err := declared(wasm)
 	if err != nil {
@@ -58,6 +62,30 @@ func compile(ctx context.Context, rt wazero.Runtime, wasi map[string]api.Functio
 		return nil, 0, errors.Join(err, cm.Close(ctx))
 	}
 	return cm, minPages * pageSize, nil
+}
+
+// compileWithin compiles wasm in rt on compileWorkers workers, under a
+// deadline of limit. A compile the deadline stopped is over its time, as a call
+// is (plugin.LimitTime); a ctx that ended is its own error. A compile that
+// failed where probe no longer compiles either is the system's refusal and
+// does not match port.ErrModule; probe is asked before the deadline is read,
+// so one the deadline stopped is not said as that.
+func compileWithin(ctx context.Context, rt wazero.Runtime, wasm []byte, limit time.Duration) (wazero.CompiledModule, error) {
+	within, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	cm, err := recovered(experimental.WithCompilationWorkers(within, compileWorkers), rt, wasm)
+	refused := err != nil && !compiles(within, rt)
+	switch {
+	case err == nil:
+		return cm, nil
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case within.Err() != nil:
+		return nil, &plugin.LimitError{What: plugin.LimitTime, Compiling: limit}
+	case refused:
+		return nil, fmt.Errorf("its module was not compiled, since the system refused the compiler: %s", plugin.Shown(err.Error()))
+	}
+	return nil, fmt.Errorf("%w: it does not compile: %s", port.ErrModule, plugin.Shown(err.Error()))
 }
 
 // commandOfWASI is nil for a compiled module of n imports that imports WASI

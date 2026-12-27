@@ -78,7 +78,7 @@ func answering(t *testing.T, m mode, wasm []byte) func(stdin []byte) ([]byte, er
 	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
 		t.Fatal(err)
 	}
-	cm, least, err := compile(ctx, rt, rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions(), wasm)
+	cm, least, err := compile(ctx, rt, rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions(), wasm, TimeLimit)
 	if err != nil {
 		t.Fatalf("%s: %v", m.name, err)
 	}

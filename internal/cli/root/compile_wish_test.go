@@ -1,0 +1,120 @@
+package root
+
+import (
+	"io"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/spf13/cobra"
+)
+
+// TestAProjectsCheckAloneAsksForTheCompiler: of the commands run here, the
+// check run in a project asks the host for its compiler, once, and every other
+// leaves the host on its interpreter. Every command of the tree has a row, so
+// one added later is red until it has one.
+// Planted failure: the wish made where the host is, which every command pays.
+func TestAProjectsCheckAloneAsksForTheCompiler(t *testing.T) {
+	t.Parallel()
+	type row struct {
+		args     []string
+		rulebook bool // run in a rulebook's folder, not a project's
+		want     int
+	}
+	rows := map[string]row{
+		"check":               {args: []string{"check"}, want: 1},
+		"check in a rulebook": {args: []string{"check"}, rulebook: true},
+		"baseline":            {args: []string{"baseline"}},
+		"bind":                {args: []string{"bind"}},
+		"cache":               {args: []string{"cache"}},
+		"cache clear":         {args: []string{"cache", "clear"}},
+		"cache list":          {args: []string{"cache", "list"}},
+		"contract":            {args: []string{"contract"}},
+		"contract fields":     {args: []string{"contract", "fields"}},
+		"contract fixture":    {args: []string{"contract", "fixture"}},
+		"contract validate":   {args: []string{"contract", "validate"}},
+		"coverage":            {args: []string{"coverage"}},
+		"docs":                {args: []string{"docs"}},
+		"explorer":            {args: []string{"explorer"}},
+		"fetch":               {args: []string{"fetch"}},
+		"handbook":            {args: []string{"handbook"}},
+		"init":                {args: []string{"init"}},
+		"journal":             {args: []string{"journal"}},
+		"journal list":        {args: []string{"journal", "list"}},
+		"journal recover":     {args: []string{"journal", "recover"}},
+		"journal restore":     {args: []string{"journal", "restore"}},
+		"query":               {args: []string{"query"}},
+		"status":              {args: []string{"status"}},
+		"tools":               {args: []string{"tools"}},
+		"upgrade":             {args: []string{"upgrade"}},
+		"version":             {args: []string{"version"}},
+		"withdraw":            {args: []string{"withdraw"}},
+		"explain":             {args: []string{"explain", "std.errors.2"}},
+		"waive":               {args: []string{"waive", "std.errors.2"}},
+		"preset":              {args: []string{"preset"}, rulebook: true},
+		"prove":               {args: []string{"prove"}, rulebook: true},
+		"release":             {args: []string{"release"}, rulebook: true},
+		"release tag":         {args: []string{"release", "tag"}, rulebook: true},
+		"rule":                {args: []string{"rule"}, rulebook: true},
+		"rule demote":         {args: []string{"rule", "demote"}, rulebook: true},
+		"rule edit":           {args: []string{"rule", "edit"}, rulebook: true},
+		"rule new":            {args: []string{"rule", "new"}, rulebook: true},
+		"rule promote":        {args: []string{"rule", "promote"}, rulebook: true},
+		"rule retire":         {args: []string{"rule", "retire"}, rulebook: true},
+		"schema":              {args: []string{"schema"}, rulebook: true},
+		"validate":            {args: []string{"validate"}, rulebook: true},
+		"plugin add":          {args: []string{"plugin", "add", "."}, rulebook: true},
+		"plugin approve":      {args: []string{"plugin", "approve", "--from-lock"}},
+		"plugin contract":     {args: []string{"plugin", "contract"}},
+		"plugin list":         {args: []string{"plugin", "list"}},
+		"plugin record":       {args: []string{"plugin", "record", "."}, rulebook: true},
+		"plugin test":         {args: []string{"plugin", "test", "."}, rulebook: true},
+		"plugin upgrade":      {args: []string{"plugin", "upgrade", ".", "x"}, rulebook: true},
+	}
+
+	var commands []string
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		if c.Runnable() && c.HasParent() {
+			_, path, _ := strings.Cut(c.CommandPath(), " ")
+			commands = append(commands, path)
+		}
+		for _, k := range c.Commands() {
+			walk(k)
+		}
+	}
+	walk(tree(t))
+	for _, c := range commands {
+		if _, ok := rows[c]; !ok {
+			t.Errorf("the command %q has no row", c)
+		}
+	}
+
+	for name, c := range rows {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "std", "--apply")
+			j.sc.out.Seed(filepath.FromSlash("/"), nil)
+			j.run()
+			j.sc.out.SeedBundles(".", nil)
+			// the folders the cache commands list
+			for _, own := range []string{j.p.Config.CacheDir, j.p.Config.StateDir} {
+				j.sc.out.Seed(own, nil)
+			}
+			folder := map[string]string{".git": "gitdir: x\n", "go.mod": "module example.org/p\n"}
+			if c.rulebook {
+				folder[rulebookFile] = releaseFile(demoBundle(t))
+			} else {
+				folder[pinPath], folder[".gragas/lock.json"] = j.file(pinPath), j.file(".gragas/lock.json")
+			}
+			j.sc.out.Seed(".", folder)
+			asked := 0
+			j.p.Compile = func() error { asked++; return nil }
+			j.p.Args, j.p.Stdout = c.args, io.Discard
+			code := j.run()
+			if asked != c.want {
+				t.Errorf("exit %d, the compiler asked for %d times; want %d", code, asked, c.want)
+			}
+		})
+	}
+}

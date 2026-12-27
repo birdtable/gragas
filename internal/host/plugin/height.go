@@ -13,6 +13,15 @@ import (
 // grows it by append and bounds only the frames, at 2000, so a module sizes
 // the host memory it takes by what its functions push. This file finds, before
 // wazero compiles a module, how many slots each function's frame can take.
+//
+// wazero's compiler sizes a native frame by another measure: a value kept over
+// a call gets a stack slot of its own, never used again. So the pass adds up
+// too the slots of every value a body makes, and counts high: each push; the
+// locals, globals and memory's base and length again at each loop, each
+// block's end and each jump to either (br, br_if, each label of a br_table and
+// an else), where branches meet, with the values a jump carries; and the
+// globals and the memory's two again at each call and grow, after which wazero
+// reloads them.
 
 // shape is what the code section's functions need from the rest of the
 // module: the function types, each its parameters' and results' value types
@@ -24,6 +33,10 @@ type shape struct {
 	funcs    []int
 	imported int
 	globals  []byte
+	// reload is the slots of the values wazero makes anew after a call.
+	reload int
+	// held is productBounds, but where a row reads for others.
+	held bounds
 }
 
 // funcType is one function type: its parameters' and its results' value
@@ -59,9 +72,31 @@ func width(vt byte) int {
 // wazero would refuse it, and the pass stops at the first slot past limit, so
 // it holds itself to limit too.
 func withinFrameLimit(wasm []byte, limit int) (int, error) {
+	read, err := readModule(wasm, limit, productBounds())
+	return read.frame, err
+}
+
+// bounds are the pass's caps that a timed row moves: WalkLimit and
+// ModuleSlotSumLimit.
+type bounds struct {
+	walk  int64
+	slots int
+}
+
+func productBounds() bounds { return bounds{walk: WalkLimit, slots: ModuleSlotSumLimit} }
+
+// reading is the most any function of a module takes of the pass's measures:
+// slots of the value stack in one frame, and walk (WalkLimit).
+type reading struct {
+	frame int
+	walk  int64
+}
+
+// readModule is withinFrameLimit's pass, answering what it found.
+func readModule(wasm []byte, limit int, held bounds) (reading, error) {
 	const typeSection, importSection, functionSection, globalSection, codeSection = 1, 2, 3, 6, 10
-	var s shape
-	most := 0
+	s := shape{held: held}
+	var most reading
 	err := eachSection(wasm, func(id byte, body []byte) error {
 		r := &reader{b: body}
 		switch id {
@@ -71,7 +106,7 @@ func withinFrameLimit(wasm []byte, limit int) (int, error) {
 			s.readImports(r)
 		case functionSection:
 			r.each(func() {
-				s.funcs = append(s.funcs, r.index())
+				s.addFunc(r.index())
 			})
 		case globalSection:
 			r.each(func() {
@@ -82,12 +117,23 @@ func withinFrameLimit(wasm []byte, limit int) (int, error) {
 		case codeSection:
 			return s.eachFrame(r, limit, &most)
 		}
+		if len(s.funcs) > FunctionLimit {
+			return fmt.Errorf("%w: it has more than the %d functions a module may, imported and defined together", port.ErrModule, FunctionLimit)
+		}
 		return r.err
 	})
 	if err != nil && !errors.Is(err, port.ErrModule) {
 		err = fmt.Errorf("%w: its sections cannot be read: %w", port.ErrModule, err)
 	}
 	return most, err
+}
+
+// addFunc keeps the type index of one more function, up to one past
+// FunctionLimit, which is enough to refuse the module.
+func (s *shape) addFunc(typ int) {
+	if len(s.funcs) <= FunctionLimit {
+		s.funcs = append(s.funcs, typ)
+	}
 }
 
 // readTypes reads a type section's body into s.types.
@@ -111,7 +157,7 @@ func (s *shape) readImports(r *reader) {
 		r.bytes(r.count())
 		switch kind := r.byte(); kind {
 		case fn:
-			s.funcs = append(s.funcs, r.index())
+			s.addFunc(r.index())
 			s.imported++
 		case table:
 			r.byte()
@@ -129,17 +175,24 @@ func (s *shape) readImports(r *reader) {
 
 // eachFrame reads a code section's body, each function's frame in turn, and
 // keeps in most the most slots any takes; it stops at the first past limit.
-func (s *shape) eachFrame(r *reader, limit int, most *int) error {
+func (s *shape) eachFrame(r *reader, limit int, most *reading) error {
 	defined := r.count()
 	if r.err == nil && defined != len(s.funcs)-s.imported {
 		return errors.New("the code section has not the function section's count of functions")
 	}
+	const baseAndLength = 2
+	s.reload = slots(s.globals) + baseAndLength
 	var f frame
+	all := 0
+	var squares int64
 	for i := range defined {
 		size := r.index()
 		body := r.bytes(size)
 		if r.err != nil {
 			return fmt.Errorf("function %d of the code section runs past it", i)
+		}
+		if size > BodyLimit {
+			return fmt.Errorf("%w: function %d of its code section is longer than the %d bytes a function may", port.ErrModule, i, BodyLimit)
 		}
 		t := s.funcs[s.imported+i]
 		if t >= len(s.types) {
@@ -149,21 +202,35 @@ func (s *shape) eachFrame(r *reader, limit int, most *int) error {
 		switch {
 		case errors.Is(err, errPastLimit):
 			return fmt.Errorf("%w: function %d of its code section can take more than the %d slots of the value stack a frame may", port.ErrModule, i, limit)
+		case errors.Is(err, errPastSum):
+			return fmt.Errorf("%w: function %d of its code section has more than the %d slots its values may take in all", port.ErrModule, i, SlotSumLimit)
+		case errors.Is(err, errPastWalk):
+			return fmt.Errorf("%w: function %d of its code section would have the compiler walk back over more than the %d blocks a function's values may, all together", port.ErrModule, i, s.held.walk)
 		case errors.Is(err, errPastBlocks):
 			return fmt.Errorf("%w: function %d of its code section nests more than the %d blocks a function may", port.ErrModule, i, BlockLimit)
 		case err != nil:
 			return fmt.Errorf("function %d of the code section: %w", i, err)
 		}
-		*most = max(*most, n)
+		if all += f.sum; all > s.held.slots {
+			return fmt.Errorf("%w: its functions' values take more than the %d slots a module's may in all, by function %d of its code section", port.ErrModule, s.held.slots, i)
+		}
+		if squares += int64(f.sum) * int64(f.sum); squares > ModuleSquareSumLimit {
+			return fmt.Errorf("%w: the squares of its functions' slots come to more than %d, a module's limit, by function %d of its code section", port.ErrModule, int64(ModuleSquareSumLimit), i)
+		}
+		most.frame, most.walk = max(most.frame, n), max(most.walk, f.walk)
 	}
 	return nil
 }
 
-// errPastLimit is a frame's error once it takes a slot past its limit, and
+// errPastLimit is a frame's error once it takes a slot past its limit,
+// errPastSum once its values take more than SlotSumLimit slots in all,
+// errPastWalk once its walk is past WalkLimit, and
 // errPastBlocks once its code is nested in more than BlockLimit blocks.
 var (
 	errPastLimit  = errors.New("past the limit")
+	errPastSum    = errors.New("past the sum limit")
 	errPastBlocks = errors.New("past the block limit")
+	errPastWalk   = errors.New("past the walk limit")
 )
 
 // frame is the state of the pass over one function's body, kept from one
@@ -175,15 +242,24 @@ type frame struct {
 	stack  []int
 	blocks []block
 	height int
+	// sum is the slots of every value the body has made and, at each place
+	// that starts a block, of those live there; fixed is the slots of its
+	// parameters and locals.
+	sum, fixed int
+	// starts is the blocks the body has begun and the targets of its jumps,
+	// and walk, over its values, the starts before each.
+	starts int
+	walk   int64
 }
 
 // block is one block the code is in: the operands on the stack below it, its
 // parameters not counted; its type (blockType); and whether it is an if whose
-// else has not come.
+// else has not come. A branch to a loop carries its parameters, one to any
+// other block its results.
 type block struct {
-	base int
-	typ  int64
-	isIf bool
+	base         int
+	typ          int64
+	isIf, isLoop bool
 }
 
 // of is the most slots the frame of a function of type t and body takes, or
@@ -213,6 +289,8 @@ func (f *frame) of(s *shape, t funcType, body []byte, limit int) (int, error) {
 	}
 	f.stack, f.blocks, f.height = f.stack[:0], f.blocks[:0], 0
 	f.blocks = append(f.blocks, block{typ: blockOfFunc})
+	f.fixed, f.sum = fixed, fixed
+	f.starts, f.walk = 0, 0
 	most := fixed
 	for len(f.blocks) > 0 {
 		if r.err != nil {
@@ -224,14 +302,29 @@ func (f *frame) of(s *shape, t funcType, body []byte, limit int) (int, error) {
 		if err := f.step(s, t, r); err != nil {
 			return 0, err
 		}
-		if most = max(most, fixed+f.height); most > limit {
-			return 0, errPastLimit
+		most = max(most, fixed+f.height)
+		if err := f.past(most, limit, s.held.walk); err != nil {
+			return 0, err
 		}
 	}
 	if r.err == nil && len(r.b) != 0 {
 		return 0, errors.New("its body runs on past its last end")
 	}
 	return most, r.err
+}
+
+// past is the limit the body has gone past, of the frame it has had at most,
+// or nil.
+func (f *frame) past(most, limit int, walkLimit int64) error {
+	switch {
+	case most > limit:
+		return errPastLimit
+	case f.sum > SlotSumLimit:
+		return errPastSum
+	case f.walk > walkLimit:
+		return errPastWalk
+	}
+	return nil
 }
 
 // blockOfFunc is the type of a function's own block, whose results are its
@@ -249,10 +342,12 @@ func (f *frame) step(s *shape, fn funcType, r *reader) error {
 		return f.variable(s, op, r)
 	case op >= 0x28 && op <= 0x35: // loads
 		r.memarg()
+		f.access()
 		f.pop(1)
 		f.pushSlots(1)
 	case op >= 0x36 && op <= 0x3e: // stores
 		r.memarg()
+		f.access()
 		f.pop(2)
 	case op == 0x3f: // memory.size
 		r.byte()
@@ -261,6 +356,7 @@ func (f *frame) step(s *shape, fn funcType, r *reader) error {
 		r.byte()
 		f.pop(1)
 		f.pushSlots(1)
+		f.add(s.reload)
 	case op >= 0x41 && op <= 0x44: // the constants
 		r.constant(op)
 		f.pushSlots(1)
@@ -279,7 +375,7 @@ func (f *frame) step(s *shape, fn funcType, r *reader) error {
 		r.index()
 		f.pushSlots(1)
 	case op == 0xfc:
-		return f.misc(r)
+		return f.misc(s, r)
 	case op == 0xfd:
 		return f.vector(r)
 	default:
@@ -301,8 +397,9 @@ func (f *frame) control(s *shape, fn funcType, op byte, r *reader) error {
 		if !b.isIf {
 			return errors.New("it has an else outside an if")
 		}
-		params, _ := s.sig(b.typ, fn)
+		params, results := s.sig(b.typ, fn)
 		f.truncate(b.base)
+		f.add(f.fixed + f.height + s.reload + slots(results))
 		f.push(params...)
 		b.isIf = false
 	case 0x0b: // end
@@ -311,21 +408,51 @@ func (f *frame) control(s *shape, fn funcType, op byte, r *reader) error {
 		f.truncate(b.base)
 		f.blocks = f.blocks[:len(f.blocks)-1]
 		f.push(results...)
+		f.add(f.fixed + f.height + s.reload)
 	case 0x0c: // br
-		r.index()
+		err := f.branch(s, fn, r)
 		f.unreachable()
+		return err
 	case 0x0d: // br_if
-		r.index()
 		f.pop(1)
+		return f.branch(s, fn, r)
 	case 0x0e: // br_table
-		r.each(func() { r.index() })
-		r.index()
+		// Not each: a label refused here leaves the reader without an error,
+		// so the count, of up to 31 bits, would be run to its end.
+		for n, i := r.count(), 0; i <= n; i++ { // the default is the last
+			if err := f.branch(s, fn, r); err != nil {
+				return err
+			}
+		}
 		f.pop(1)
 		f.unreachable()
 	case 0x10, 0x11: // call, call_indirect
 		return f.call(s, op, r)
 	default:
 		return fmt.Errorf("it has an instruction this reading does not know, %#x", op)
+	}
+	return nil
+}
+
+// branch reads one label and counts what a jump to it makes: wazero's compiler
+// gives each argument of the target, the locals a loop changes among them, a
+// new value at every jump, and reads what it holds again.
+func (f *frame) branch(s *shape, fn funcType, r *reader) error {
+	label := r.index()
+	if r.err != nil {
+		return r.err
+	}
+	if label >= len(f.blocks) {
+		return errors.New("it branches to a block there is not")
+	}
+	b := f.blocks[len(f.blocks)-1-label]
+	params, results := s.sig(b.typ, fn)
+	if b.isLoop {
+		results = params
+	}
+	f.starts++
+	if f.add(f.fixed + f.height + s.reload + slots(results)); f.sum > SlotSumLimit {
+		return errPastSum
 	}
 	return nil
 }
@@ -348,7 +475,13 @@ func (f *frame) open(s *shape, op byte, r *reader) error {
 	if len(f.blocks) > BlockLimit {
 		return errPastBlocks
 	}
-	f.blocks = append(f.blocks, block{base: base, typ: typ, isIf: op == ifOp})
+	const loopOp = 0x03
+	f.starts++
+	f.blocks = append(f.blocks, block{base: base, typ: typ, isIf: op == ifOp, isLoop: op == loopOp})
+	// An if opens blocks of its own, as a loop does.
+	if op == loopOp || op == ifOp {
+		f.add(f.fixed + f.height + s.reload)
+	}
 	return nil
 }
 
@@ -371,6 +504,7 @@ func (f *frame) call(s *shape, op byte, r *reader) error {
 	}
 	f.pop(len(s.types[i].params))
 	f.push(s.types[i].results...)
+	f.add(s.reload)
 	return nil
 }
 
@@ -448,25 +582,30 @@ func (f *frame) local(r *reader, n int) error {
 
 // misc reads one instruction past the 0xfc prefix, whose opcode is an
 // unsigned LEB128 number, as wazero reads it.
-func (f *frame) misc(r *reader) error {
+func (f *frame) misc(s *shape, r *reader) error {
 	op := r.index()
 	switch {
 	case op <= 7: // the saturating truncations
 		f.pop(1)
 		f.pushSlots(1)
 	case op == 8: // memory.init
+		f.access()
 		r.index()
 		r.byte()
 		f.pop(3)
 	case op == 9 || op == 13: // data.drop, elem.drop
 		r.index()
 	case op == 10: // memory.copy
+		f.access()
 		r.byte()
 		r.byte()
 		f.pop(3)
 	case op == 11: // memory.fill
+		f.access()
 		r.byte()
 		f.pop(3)
+		// wazero's compiler fills by a loop, with blocks of its own.
+		f.add(f.fixed + f.height + s.reload)
 	case op == 12 || op == 14: // table.init, table.copy
 		r.index()
 		r.index()
@@ -475,12 +614,14 @@ func (f *frame) misc(r *reader) error {
 		r.index()
 		f.pop(2)
 		f.pushSlots(1)
+		f.add(s.reload)
 	case op == 16: // table.size
 		r.index()
 		f.pushSlots(1)
 	case op == 17: // table.fill
 		r.index()
 		f.pop(3)
+		f.add(f.fixed + f.height + s.reload)
 	default:
 		if r.err == nil {
 			return fmt.Errorf("it has a 0xfc instruction this reading does not know, %d", op)
@@ -498,10 +639,12 @@ func (f *frame) vector(r *reader) error {
 	switch vec := vectorKind(op); vec {
 	case vecLoad:
 		r.memarg()
+		f.access()
 		f.pop(1)
 		f.pushSlots(2)
 	case vecStore:
 		r.memarg()
+		f.access()
 		f.pop(2)
 	case vecConst:
 		r.bytes(16)
@@ -520,11 +663,13 @@ func (f *frame) vector(r *reader) error {
 		f.pushSlots(2)
 	case vecLoadLane:
 		r.memarg()
+		f.access()
 		r.byte()
 		f.pop(2)
 		f.pushSlots(2)
 	case vecStoreLane:
 		r.memarg()
+		f.access()
 		r.byte()
 		f.pop(2)
 	case vecUnary, vecSplat:
@@ -675,6 +820,20 @@ func (f *frame) push(vts ...byte) {
 func (f *frame) pushSlots(w int) {
 	f.stack = append(f.stack, w)
 	f.height += w
+	f.add(w)
+}
+
+// add counts k more slots of values made, and the walk back over every block
+// started so far that each of them can cost.
+func (f *frame) add(k int) {
+	f.sum += k
+	f.walk += int64(f.starts) * int64(k)
+}
+
+// access counts an instruction that reads or writes memory: it reads the
+// memory's base and its length, a walk each.
+func (f *frame) access() {
+	f.walk += 2 * int64(f.starts)
 }
 
 // reader reads a body that nothing has checked: each read is held to the

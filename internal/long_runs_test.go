@@ -359,7 +359,7 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 		{"on the hour", "cron: '17 2 * * *'", "cron: '0 2 * * *'"},
 		{"a call at a tag", "go-nightly.yml@main", "go-nightly.yml@v1"},
 		{"the job renamed", "  nightly:\n", "  night:\n"},
-		{"a job the report leaves out", "needs: [nightly, release-dry-run]", "needs: [nightly]"},
+		{"a job the report leaves out", "needs: [nightly, release-dry-run, compiler-refused, compiler-refused-windows]", "needs: [nightly, release-dry-run]"},
 		{"a write token on the call", "      contents: read\n      actions: read\n    uses:", "      contents: write\n      actions: read\n    uses:"},
 		{"a report that runs on a dispatch", "if: ${{ always() && github.event_name == 'schedule' }}", "if: ${{ always() }}"},
 	} {

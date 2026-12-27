@@ -1,6 +1,9 @@
 package plugin
 
-import "slices"
+import (
+	"cmp"
+	"slices"
+)
 
 // This file is the rows' assembler: a module of WebAssembly written out byte
 // by byte, so that each row's module is read in the row and no binary file is
@@ -45,11 +48,13 @@ type wasiImport struct {
 	typ          int
 }
 
-// fn is one function the module defines: its type, its locals of i32 and its
-// body, without the closing end, which the assembler writes.
+// fn is one function the module defines: its type, its locals, of i32 unless
+// of names another type, and its body, without the closing end, which the
+// assembler writes.
 type fn struct {
 	typ    int
 	locals int
+	of     byte
 	body   []byte
 }
 
@@ -175,7 +180,7 @@ func (m mod) bytes() []byte {
 			if f.locals > 0 {
 				body = append(body, 0x01)
 				body = append(body, uleb128(uint64(f.locals))...)
-				body = append(body, i32)
+				body = append(body, cmp.Or(f.of, i32))
 			} else {
 				body = append(body, 0x00)
 			}

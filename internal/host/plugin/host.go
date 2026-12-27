@@ -73,6 +73,11 @@ type Config struct {
 	// Say hides what the names list holds in the kept log of a crashed
 	// plugin, before the front of its end is cut off; nil shows it as it is.
 	Say func(log string) string
+	// Interpreting, when set, is told once, as the runtime is made, why the
+	// compiler Compile asked for did not start, so every plugin runs on
+	// wazero's interpreter, slower. The cause is a refusal of the system's or a fault of ours, and
+	// the host does not tell them apart.
+	Interpreting func(cause error)
 }
 
 // Host is the adapter of port.Plugins: one runtime, made at the first Open,
@@ -80,12 +85,25 @@ type Config struct {
 type Host struct {
 	cfg Config
 
+	// compiler, set only by a test of a system that refuses it, is picked in
+	// place of compilerConfig.
+	compiler func() wazero.RuntimeConfig
+
 	once sync.Once
 	rt   wazero.Runtime
 	wasi map[string]api.FunctionDefinition
 	err  error
 
+	// turn is held by the one compile running, and slow is the refusal of each
+	// module, by its bytes, that a compile's deadline stopped (inTurn). Only
+	// the holder of turn reads or writes slow.
+	turn chan struct{}
+	slow map[string]error
+
 	mu sync.Mutex
+	// wanted is that Compile asked for the compiler, and picked that the
+	// engine is picked, after which nobody may ask.
+	wanted, picked bool
 	// held is the modules, by the manifest's digest of their bytes, whose first compiled
 	// copy stays open until Close (hold).
 	held map[string]struct{}
@@ -111,7 +129,7 @@ func New(c Config) (*Host, error) {
 	}
 	c.Features = slices.Clone(c.Features)
 	c.Reserved = slices.Clone(c.Reserved)
-	return &Host{cfg: c}, nil
+	return &Host{cfg: c, turn: make(chan struct{}, 1)}, nil
 }
 
 // List is the plugins the lock of root names, as Bundles reads them.
@@ -223,15 +241,61 @@ func (h *Host) approved(ctx context.Context, d model.Digest) error {
 	return nil
 }
 
+// errPicked is what Compile answers once the engine is picked.
+var errPicked = errors.New("the plugin host has picked its engine, so the compiler can be asked for no more")
+
+// Compile asks for wazero's compiler in place of the interpreter, which a host
+// nobody told runs on. The engine is picked once, as the runtime is made at the
+// first Open or Try, so a wish after that is an error and changes nothing.
+func (h *Host) Compile() error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.picked {
+		return errPicked
+	}
+	h.wanted = true
+	return nil
+}
+
+// pick ends the time Compile may ask in, and is whether it asked.
+func (h *Host) pick() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.picked = true
+	return h.wanted
+}
+
+// start is a runtime on the engine picked here: the interpreter, or, where
+// Compile asked, the compiler where the system lets it run.
+func (h *Host) start(ctx context.Context) (wazero.Runtime, error) {
+	if !h.pick() {
+		return started(ctx, RuntimeConfig)
+	}
+	config := compilerConfig
+	if h.compiler != nil {
+		config = h.compiler
+	}
+	rt, err := started(ctx, config)
+	if err == nil {
+		return rt, nil
+	}
+	if h.cfg.Interpreting != nil {
+		h.cfg.Interpreting(err)
+	}
+	return started(ctx, RuntimeConfig)
+}
+
 // runtime is the host's one runtime, with WASI preview 1 instantiated in it,
 // and the functions WASI exports by name, made once under the context of the
-// first Open with its end cut off, since the runtime outlives that Open.
+// first Open with its end cut off, since the runtime outlives that Open. Its
+// engine is start's, picked here once: no module is read before the pick, and
+// the engine does not change after it.
 func (h *Host) runtime(ctx context.Context) (wazero.Runtime, map[string]api.FunctionDefinition, error) {
 	h.once.Do(func() {
 		ctx := context.WithoutCancel(ctx)
-		rt := wazero.NewRuntimeWithConfig(ctx, RuntimeConfig())
-		if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
-			h.err = errors.Join(fmt.Errorf("the plugin runtime cannot start: %w", err), rt.Close(ctx))
+		rt, err := h.start(ctx)
+		if err != nil {
+			h.err = fmt.Errorf("the plugin runtime cannot start: %w", err)
 			return
 		}
 		h.rt = rt
