@@ -19,11 +19,11 @@ import (
 // and under the race detector a compile outruns TimeLimit.
 const shippedLimit = 5 * time.Minute
 
-// shippedCompile is the time TestNoLimitRefusesAShippedPlugin gives a compile:
-// the product's TimeLimit, which that row is the proof of, and shippedLimit
-// under the race detector, which makes the compiler many times slower. It reads
-// the detector from the program's own build settings, and fails t where they
-// cannot be read.
+// shippedCompile is the time a row gives a compile: the product's TimeLimit,
+// which TestNoLimitRefusesAShippedPlugin is the proof of, and shippedLimit
+// under the race detector, which makes the compiler many times slower, so no
+// row that uses it holds a compile to TimeLimit there. It reads the detector
+// from the program's own build settings, and fails t where they cannot be read.
 func shippedCompile(t *testing.T) time.Duration {
 	t.Helper()
 	info, ok := debug.ReadBuildInfo()

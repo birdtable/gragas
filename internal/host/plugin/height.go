@@ -217,6 +217,9 @@ func (s *shape) eachFrame(r *reader, limit int, most *reading) error {
 		if squares += int64(f.sum) * int64(f.sum); squares > ModuleSquareSumLimit {
 			return fmt.Errorf("%w: the squares of its functions' slots come to more than %d, a module's limit, by function %d of its code section", port.ErrModule, int64(ModuleSquareSumLimit), i)
 		}
+		if f.bulk > BulkLimit {
+			return fmt.Errorf("%w: function %d of its code section has more than the %d instructions that fill, copy or lay memory or a table that a function may", port.ErrModule, i, BulkLimit)
+		}
 		most.frame, most.walk = max(most.frame, n), max(most.walk, f.walk)
 	}
 	return nil
@@ -242,6 +245,7 @@ type frame struct {
 	stack  []int
 	blocks []block
 	height int
+	bulk   int
 	// sum is the slots of every value the body has made and, at each place
 	// that starts a block, of those live there; fixed is the slots of its
 	// parameters and locals.
@@ -269,6 +273,7 @@ type block struct {
 // same.
 func (f *frame) of(s *shape, t funcType, body []byte, limit int) (int, error) {
 	r := &reader{b: body}
+	f.bulk = 0
 	f.locals = append(f.locals[:0], t.params...)
 	r.each(func() {
 		n := r.index()
@@ -584,6 +589,10 @@ func (f *frame) local(r *reader, n int) error {
 // unsigned LEB128 number, as wazero reads it.
 func (f *frame) misc(s *shape, r *reader) error {
 	op := r.index()
+	switch op {
+	case 8, 10, 11, 12, 14, 17: // memory.init, memory.copy, memory.fill, table.init, table.copy, table.fill
+		f.bulk++
+	}
 	switch {
 	case op <= 7: // the saturating truncations
 		f.pop(1)

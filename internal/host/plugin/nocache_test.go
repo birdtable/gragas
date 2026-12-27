@@ -101,7 +101,10 @@ func TestACompileAndACallWriteNoFile(t *testing.T) {
 // folders in (testkit: one folder of the process's own, the temp folder among
 // them), opens and calls a plugin, closes the host, and fails on each path that
 // appeared; deepest-frame measures what a call to the deepest frame allocates
-// (stack_test.go). In a run of the tests it does nothing.
+// (stack_test.go); widest-peak, widest-body and widest-branches measure what
+// the deepest calls of the widest frame allocate (depth_test.go), and of that
+// frame with its most locals kept and with its most branches (body_test.go).
+// In a run of the tests it does nothing.
 func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	t.Parallel() // in a rerun child this is the only test that runs
 	args, ok := configtest.Helper()
@@ -113,8 +116,15 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 		compileAndCallWritingNoFile(t)
 	case len(args) == 1 && args[0] == deepestFrame:
 		measureDeepestFrame(t)
+	case len(args) == 1 && args[0] == widestPeak:
+		measureWidestPeak(t)
+	case len(args) == 1 && args[0] == widestBody:
+		measureWidest(t, keeping, widestRounds)
+	case len(args) == 1 && args[0] == widestBranching:
+		measureWidest(t, shifting, widestBranches)
 	default:
-		t.Fatalf("the helper was rerun with %q; want %s or %s", args, writesNoFile, deepestFrame)
+		t.Fatalf("the helper was rerun with %q; want %s, %s, %s, %s or %s",
+			args, writesNoFile, deepestFrame, widestPeak, widestBody, widestBranching)
 	}
 }
 

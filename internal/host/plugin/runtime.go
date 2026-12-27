@@ -85,7 +85,12 @@ const (
 	// sum, not with the height of the operand stack or the body's length. A
 	// value on the stack where a block starts counts again there, since the
 	// register allocator holds each for every block. The
-	// largest sum in a shipped plugin is 138,013.
+	// largest sum in a shipped plugin is 138,013. Under the compiler a
+	// recursion of a body of branches at about this limit took about 2 MB a
+	// frame, 31 frames and 112 MB allocated a call, and one of calls about
+	// 1.6 MB a frame, 63 frames and 190 MB
+	// (TestARecursionOfTheWidestBranchingBodyEndsAsAnOverflow and
+	// TestARecursionOfTheWidestBodyEndsAsAnOverflow).
 	SlotSumLimit = 1 << 18
 	// ModuleSlotSumLimit is the most slots the values of all a module's
 	// function bodies may take together: compiling takes time with each, and
@@ -111,6 +116,11 @@ const (
 	// stops midway through a body. The most in a shipped plugin is
 	// 389,725,662, in one function.
 	WalkLimit = 1 << 29
+	// BulkLimit is the most instructions of one function that fill, copy or
+	// lay memory or a table (0xfc 8, 10, 11, 12, 14 and 17). It is part of how a
+	// call ends near TimeLimit. The most in one function of a shipped plugin is
+	// 103, and the limit leaves about a quarter over that.
+	BulkLimit = 128
 )
 
 // compileWorkers is how many of wazero's workers compile a module. With more
@@ -148,8 +158,11 @@ const (
 // the entries it declares, which Open holds to TableLimit. Standard Go's and
 // TinyGo's guests use none of it.
 //
-// A call's context ending closes the module, so a loop that never yields ends
-// at TimeLimit. The page limit is the whole of a 32-bit memory, written out: the
+// A call's context ending closes the module. wazero ends a loop of a closed
+// module at its head, and stopped, which every module is compiled under, ends a
+// recursion at the next function it enters or leaves, and a call of a WASI
+// function at the next one it calls, so code that never yields ends near
+// TimeLimit. The page limit is the whole of a 32-bit memory, written out: the
 // memory limit is the allocator's (callContext), because wazero refuses a grow
 // past its own page limit before it asks the allocator (internal/wasm/memory.go
 // in v1.12.0), and a grow refused there looks to the host like any crash. Every
@@ -185,6 +198,7 @@ func within(ctx context.Context, limit time.Duration) (context.Context, context.
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	mem := &memory{}
 	ctx = experimental.WithMemoryAllocator(ctx, experimental.MemoryAllocatorFunc(func(_, _ uint64) experimental.LinearMemory { return mem }))
+	ctx = context.WithValue(ctx, depthKey{}, new(int))
 	return ctx, cancel, mem
 }
 
@@ -223,9 +237,9 @@ func (m *memory) Reallocate(n uint64) []byte {
 // Free lets the memory go.
 func (m *memory) Free() { m.buf = nil }
 
-// instantiateWASI instantiates WASI preview 1 in rt.
+// instantiateWASI instantiates WASI preview 1 in rt, listened to by hosted.
 func instantiateWASI(ctx context.Context, rt wazero.Runtime) error {
-	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
+	if _, err := wasi_snapshot_preview1.Instantiate(experimental.WithFunctionListenerFactory(ctx, hosted{}), rt); err != nil {
 		return fmt.Errorf("WASI preview 1: %w", err)
 	}
 	return nil
