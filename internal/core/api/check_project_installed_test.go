@@ -262,7 +262,7 @@ func TestCheckSaysThatNoBuildIsInstalled(t *testing.T) {
 				if err := w.Ports().Writer.Replace(l.Root, at, []byte("a on\n")); err != nil {
 					t.Fatal(err)
 				}
-				l.Records.Lock.Files = append(l.Records.Lock.Files, model.LockFile{Path: at, Digest: digest.Prefixed([]byte("a on\n"))})
+				l.Records.Lock.Tools = append(l.Records.Lock.Tools, model.LockFile{Path: at, Digest: digest.Prefixed([]byte("a on\n"))})
 			}
 			got, err := checkIn(t, w, l, a)
 			if err != nil {
