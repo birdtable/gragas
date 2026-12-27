@@ -386,13 +386,12 @@ async function problems(
     whole,
   );
   for (const pair of met) {
-    // eslint-disable-next-line no-console -- read in a hosted run's output
-    console.error(
-      JSON.stringify({
+    process.stdout.write(
+      `${JSON.stringify({
         test: expect.getState().currentTestName,
         ...pair,
         found: "met",
-      }),
+      })}\n`,
     );
   }
   const wide = await page.evaluate(() => document.documentElement.scrollWidth);
