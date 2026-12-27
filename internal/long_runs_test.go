@@ -125,9 +125,13 @@ func releaseShares() []string {
 	return []string{"test-uncached-apart", "test-uncached-gragas", "test-uncached-root"}
 }
 
+// apartTimeout is the task timeout of test-uncached-apart, the one share with a time of its own: ci-release-tests
+// gives it test limits above test-uncached's time.
+const apartTimeout = "55m"
+
 // releaseSharesProblems is what is wrong with the shares against test-uncached: every command of theirs must be its
-// command and its time, with only the packages changed, so the parts test what a person's release tests and under the
-// same flags. The share of two runs them one after the other, cmd/gragas first: side by side, or beside the
+// command and its time, apartTimeout for test-uncached-apart, with only the packages changed, so the parts test what a
+// person's release tests and under the same flags. The share of two runs them one after the other, cmd/gragas first: side by side, or beside the
 // rest, internal/core/api outran its own test's two minutes under -race.
 func releaseSharesProblems(tasks map[string]releaseTfTask) []string {
 	type line struct {
@@ -159,12 +163,16 @@ func releaseSharesProblems(tasks map[string]releaseTfTask) []string {
 		"test-uncached-gragas": {"{{.GRAGAS_CMD}}", "{{.CORE_API}}"},
 		"test-uncached-root":   {"{{.ROOT_PKG}}"},
 	} {
+		timeout := whole[0].Timeout
+		if name == "test-uncached-apart" {
+			timeout = apartTimeout
+		}
 		want := make([]line, len(runs))
 		for i, packages := range runs {
-			want[i] = line{Cmd: strings.Replace(whole[0].Cmd, rest, packages, 1), Timeout: whole[0].Timeout}
+			want[i] = line{Cmd: strings.Replace(whole[0].Cmd, rest, packages, 1), Timeout: timeout}
 		}
 		if !slices.Equal(lines(name), want) {
-			out = append(out, name+" is not test-uncached's command and time over "+strings.Join(runs, ", then "))
+			out = append(out, name+" is not test-uncached's command over "+strings.Join(runs, ", then ")+", with a timeout of "+timeout)
 		}
 	}
 	return out
@@ -546,6 +554,7 @@ func TestTheReleaseTierPartsAreTheReleaseBody(t *testing.T) {
 		{"the package apart run by no part", "      - task: test-uncached-gragas\n", ""},
 		{"a share without -race", "-- -race -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            {{.GRAGAS_CMD}}", "-- -shuffle=on -count=1 -timeout {{.TEST_TIMEOUT}} \\\n            {{.GRAGAS_CMD}}"},
 		{"a package left out of every share", apartPackages, apartPackages + " ./internal/core"},
+		{"the tests part's share at test-uncached's time", apartPackages + ")\n        timeout: " + apartTimeout, apartPackages + ")\n        timeout: 30m"},
 		{"the heavy part left out", "      - task: test-heavy\n\n  release-checks-part:", "\n  release-checks-part:"},
 		{"a member in two parts", testsMembers, testsMembers + "      - task: names\n"},
 		{"a task only the checks part runs", checksMembers, checksMembers + "      - task: lint-extra\n"},

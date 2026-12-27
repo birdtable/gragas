@@ -75,7 +75,8 @@ jobs:
         tools.yaml
         tools/go.sum
         tools.lock
-      test-timeout: 45m
+      # This long because the shipped plugins run in both engines in these tests.
+      test-timeout: 90m
       # The release tier, which no tag waits for, on each system, a row of its own for each, held by
       # the budget row of its task in gate/budgets.yaml (internal/ci_callers_test.go). Each system runs the tier in five parts side by side,
       # the tests, cmd/gragas's and internal/core/api's, ./internal's, the heavy packages' tests and the checks, which together are longer than an hour; the scan of the
