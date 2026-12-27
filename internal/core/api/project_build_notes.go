@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -52,7 +53,7 @@ func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugi
 		return err
 	}
 	noteLines(lines, to)
-	noteOtherConfig(repo, o.folder, m, answered, to)
+	noteOtherConfig(repo, o.folder, m, o.known, answered, to)
 	o.ways.take(m.Tool)
 	return nil
 }
@@ -60,19 +61,25 @@ func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugi
 // noteOtherConfig adds to to's notes each config of the project's own that is
 // there beside a file a line asks to be made, so that neither the line nor the
 // project's settings are lost in the one the tool passes over.
-func noteOtherConfig(repo fs.FS, folder string, m plugin.Tool, answered []plugin.AddLine, to *toPlace) {
-	if m.Config == nil {
-		return
+func noteOtherConfig(repo fs.FS, folder string, m plugin.Tool, known []audit.Source, answered []plugin.AddLine, to *toPlace) {
+	var names []string
+	if m.Config != nil {
+		names = m.Config.Files
+	} else if i := slices.IndexFunc(known, func(s audit.Source) bool { return s.Tool == m.Tool }); i >= 0 {
+		names = known[i].Files
 	}
+	seen := map[string]bool{}
 	for _, l := range answered {
-		if l.At == "" || !missing(repo, path.Join(folder, l.File)) {
+		if !missing(repo, path.Join(folder, l.File)) {
 			continue
 		}
-		for _, name := range m.Config.Files {
+		for _, name := range names {
 			there := path.Join(path.Dir(l.File), name)
-			if there == l.File || missing(repo, path.Join(folder, there)) {
+			// a program asks for two lines of one file, which are said once
+			if there == l.File || seen[there] || missing(repo, path.Join(folder, there)) {
 				continue
 			}
+			seen[there] = true
 			said := func(say func(string) string) string { return otherConfig(say(there), say(m.Tool)) }
 			to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
 		}

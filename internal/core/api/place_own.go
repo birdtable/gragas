@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -100,12 +101,14 @@ type ownSettings struct {
 	// ways is where init learns which tools' lines its builds say, nil for
 	// every other command.
 	ways *lineWays
+	// known names the config files of a tool whose manifest lists none.
+	known []audit.Source
 }
 
 // own is where the project in folder keeps its settings, with the plugins the
 // command reads its tools through and the words its refusals are said in.
 func (a ProjectAsk) own(tree port.Tree, root model.Root, folder string, to placeWords) ownSettings {
-	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: to.again, say: to.say}
+	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: to.again, say: to.say, known: sourcesOf(a.Readers.Rows)}
 }
 
 // saidOf is text, which quotes the path at, as the names list lets it be said:

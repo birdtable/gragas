@@ -55,3 +55,14 @@ func TestAConfigThatDroppedThePlacedLineIsAFinding(t *testing.T) {
 		}
 	}
 }
+
+func TestInitNamesTheOtherConfigOfAProgram(t *testing.T) {
+	t.Parallel()
+	var to toPlace
+	noteOtherConfig(fstest.MapFS{"eslint.config.js": {}}, ".", plugin.Tool{Tool: "eslint"},
+		[]audit.Source{{Tool: "eslint", Files: []string{"eslint.config.js", "eslint.config.mjs"}}},
+		[]plugin.AddLine{{File: "eslint.config.mjs", Form: plugin.LineFormModule}}, &to)
+	if want := otherConfig("eslint.config.js", "eslint"); len(to.notes) != 1 || to.notes[0] != want {
+		t.Fatalf("notes %q", to.notes)
+	}
+}
