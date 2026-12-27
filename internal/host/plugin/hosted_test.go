@@ -78,7 +78,7 @@ func TestManyReturnsKeepTheAnswer(t *testing.T) {
 
 // TestOneWriteOfAllOfMemoryEndsNearTheTimeLimit: one fd_write whose list of
 // parts fills the memory, each part naming all of it, ends within 5 s of its
-// start, under a limit of short: as the plugin's own (its stdout past the
+// start (2 min under the race detector), under a limit of short: as the plugin's own (its stdout past the
 // response's limit, its stderr written and dropped) or as over the time limit.
 func TestOneWriteOfAllOfMemoryEndsNearTheTimeLimit(t *testing.T) {
 	t.Parallel()
@@ -86,7 +86,12 @@ func TestOneWriteOfAllOfMemoryEndsNearTheTimeLimit(t *testing.T) {
 	for size := int32(8); size < MemoryLimit; size *= 2 {
 		body = append(body, i32c(size), i32c(0), i32c(size), []byte{opMisc, opMemoryCopy, 0, 0})
 	}
-	const bound = 5 * time.Second
+	// The race detector slows the write's Go code many times over, so the
+	// bound is longer where shippedCompile says the program was built with it.
+	bound := 5 * time.Second
+	if shippedCompile(t) == shippedLimit {
+		bound = 2 * time.Minute
+	}
 	for name, row := range map[string]struct {
 		fd  int32
 		own plugin.Limit

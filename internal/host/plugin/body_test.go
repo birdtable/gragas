@@ -161,7 +161,8 @@ func measureWidest(t *testing.T, of func(int) mod, most int) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		callCtx, cancel, _ := callContext(ctx)
+		// A call gets TimeLimit, and shippedLimit under the race detector.
+		callCtx, cancel, _ := within(ctx, shippedCompile(t))
 		var before, after runtime.MemStats
 		runtime.GC()
 		runtime.ReadMemStats(&before)
@@ -172,7 +173,8 @@ func measureWidest(t *testing.T, of func(int) mod, most int) {
 			t.Errorf("%s: the recursion = %.300v; want a stack overflow", md.name, err)
 		}
 		deep := inst.ExportedGlobal("depth").Get()
-		okCtx, cancelOK, _ := callContext(ctx)
+		// The call after gets the same time as the recursion.
+		okCtx, cancelOK, _ := within(ctx, shippedCompile(t))
 		if _, err := inst.ExportedFunction("ok").Call(okCtx); err != nil {
 			t.Errorf("%s: a call after = %.300v; want an answer", md.name, err)
 		}
