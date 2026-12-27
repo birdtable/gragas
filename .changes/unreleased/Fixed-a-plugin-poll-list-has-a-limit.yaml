@@ -1,0 +1,3 @@
+kind: Fixed
+body: "One `poll_oneoff` call of a plugin may list at most 65,536 entries, and a call that lists more is ended. The limit bounds the memory gragas holds for one call. A plugin written in Go lists at most 65,535."
+time: 2026-12-27T21:00:00.000000000Z

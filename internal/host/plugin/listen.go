@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/experimental"
@@ -84,13 +85,23 @@ func endClosed(mod api.Module) {
 	}
 }
 
+// errPolledPast ends a call of poll_oneoff that lists more than PollLimit
+// entries.
+var errPolledPast = fmt.Errorf("a poll_oneoff call may list at most %d entries", PollLimit)
+
 // hosted is the listener of the WASI functions: a call of a closed module ends
 // at the next one it calls, so a call ends near TimeLimit whatever it calls. It
 // counts no depth.
 type hosted struct{}
 
-// NewFunctionListener is the one listener, whatever the function.
-func (h hosted) NewFunctionListener(api.FunctionDefinition) experimental.FunctionListener { return h }
+// NewFunctionListener is the one listener, but for poll_oneoff, whose count is
+// held to PollLimit too.
+func (h hosted) NewFunctionListener(def api.FunctionDefinition) experimental.FunctionListener {
+	if def.Name() == "poll_oneoff" {
+		return polled{}
+	}
+	return h
+}
 
 // Before ends the call of a closed module.
 func (hosted) Before(_ context.Context, mod api.Module, _ api.FunctionDefinition, _ []uint64, _ experimental.StackIterator) {
@@ -102,3 +113,16 @@ func (hosted) After(context.Context, api.Module, api.FunctionDefinition, []uint6
 
 // Abort does nothing.
 func (hosted) Abort(context.Context, api.Module, api.FunctionDefinition, error) {}
+
+// polled is the listener of poll_oneoff.
+type polled struct{ hosted }
+
+// Before ends the call of a closed module, as hosted does, and one whose third
+// parameter, the count of the entries it lists, is past PollLimit: before
+// wazero reads the list.
+func (p polled) Before(ctx context.Context, mod api.Module, def api.FunctionDefinition, params []uint64, stack experimental.StackIterator) {
+	p.hosted.Before(ctx, mod, def, params, stack)
+	if api.DecodeU32(params[2]) > PollLimit {
+		panic(errPolledPast)
+	}
+}
