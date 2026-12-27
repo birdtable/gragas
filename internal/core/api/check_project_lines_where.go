@@ -151,7 +151,7 @@ func (c *placedCheck) elsewhere(repo fs.FS, tool, file string, others []string) 
 }
 
 // namedLike says whether base is the config name name, or has its stem and
-// ending with something between, as tsconfig.build.json has of tsconfig.json.
+// ending with something between, as app.build.json has of app.json.
 func namedLike(base, name string) bool {
 	ext := path.Ext(name)
 	stem := strings.TrimSuffix(name, ext)

@@ -32,7 +32,7 @@ func (c *Change) NothingToAdd() bool { return c.nothingToAdd }
 // and one whose build answered no line, keeps its setting's line.
 func (c *Change) OneWayIn(w model.ProjectWiring) model.ProjectWiring {
 	if c.nothingToAdd {
-		w.Lines, w.Files = nil, nil
+		w.Lines, w.Files = []model.WiringLine{}, nil
 		return w
 	}
 	if c.ways == nil {

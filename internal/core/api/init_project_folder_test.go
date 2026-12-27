@@ -81,7 +81,7 @@ func TestInitInAFolderRefusesAToolThatAsksForALine(t *testing.T) {
 			t.Errorf("%s: %s, %q %q, pin written %v", name, out.Word, said, out.Cause, pinned)
 		}
 		left := ch.OneWayIn(model.ProjectWiring{Lines: []model.WiringLine{{Tool: "lint-a", Kind: model.WiringSetting}}}).Lines
-		if unserved := c.says == unservedSays; ch.NothingToAdd() != unserved || (len(left) == 0) != unserved {
+		if unserved := c.says == unservedSays; ch.NothingToAdd() != unserved || (len(left) == 0) != unserved || left == nil {
 			t.Errorf("%s: nothing to add %v, lines %v", name, ch.NothingToAdd(), left)
 		}
 	}
