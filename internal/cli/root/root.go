@@ -150,6 +150,8 @@ type session struct {
 	// proposed say the parts init proposed where nobody could be asked, each
 	// with what it was seen by, names hidden.
 	proposed []string
+	// releaseUnread is why the release could not be read for that proposal.
+	releaseUnread error
 	// below is what is said below the plan and above the closing word, nil when
 	// nothing waits.
 	below *belowPlan
