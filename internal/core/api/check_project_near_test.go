@@ -30,15 +30,20 @@ func (h indexed) Files(context.Context, model.Root, string) (out []model.Entry, 
 func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
 	t.Parallel()
 	got, _, err := placedProject{
-		manifest: ownConfig(),
-		files:    map[string]string{"cmd/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n")},
+		manifest: []string{`"warning": false, `, `"warning": false, "config": {"files": ["standin.yml", ".markdownlint.jsonc"]}, `},
+		files: map[string]string{
+			"cmd/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
+			"sub/.gragas/pin.json":      nestedPin,
+		},
 		wrap: func(_ *port.Ports, a *coreapi.ProjectAsk) {
 			a.Files.Manifest = ".gragas/manifest.json"
-			a.Readers = coreapi.Readers{Rows: []coreapi.Reader{{Tool: "standin", Kind: "entries", Files: []string{"standin.config.js"}}}}
+			a.Readers = coreapi.Readers{Rows: []coreapi.Reader{{Tool: "standin", Kind: "entries", Files: []string{"standin.config.js", "eslint.config.js"}}}}
 			a.OpenHistory = func() (port.History, error) {
 				return indexed{paths: []string{
 					"cmd/.gragas/manifest.json", "standin.yml", "cmd/standin.config.js", ".gragas/x/standin.yml", "docs/other.yml",
 					"docs/standin.yml", "src/legacy/standin.config.js",
+					"docs/.markdownlint.jsonc", "src/legacy/eslint.config.js",
+					"sub/.gragas/pin.json", "sub/standin.yml",
 				}}, nil
 			}
 		},
@@ -55,7 +60,7 @@ func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
 			}
 		}
 	}
-	if strings.Join(named, " ") != "docs/standin.yml src/legacy/standin.config.js" {
+	if strings.Join(named, " ") != "docs/standin.yml src/legacy/standin.config.js docs/.markdownlint.jsonc src/legacy/eslint.config.js" {
 		t.Errorf("named %q; rows %+v", named, got.NotChecked)
 	}
 }

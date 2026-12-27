@@ -5,6 +5,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/birdtable/gragas/internal/core/project"
 )
 
 // nearConfigs names each tracked config of a placed tool in a folder below the
@@ -18,9 +20,10 @@ func (c *placedCheck) nearConfigs(ctx context.Context) {
 	}
 	own := path.Join(c.l.Folder, ".gragas") + "/"
 	show := maskedShown(c.names)
+	nested := project.Nested{Projects: c.out.Nested}
 	for _, at := range trackedFiles(ctx, c.l.Root, c.ask.OpenHistory).Paths {
 		below := c.l.Folder == "" || strings.HasPrefix(at, c.l.Folder+"/")
-		if !below || read[path.Dir(at)] || strings.HasPrefix(at, own) {
+		if !below || read[path.Dir(at)] || strings.HasPrefix(at, own) || nested.Holds(strings.TrimPrefix(at, c.l.Folder+"/")) {
 			continue
 		}
 		for _, tool := range c.from.tools() {
