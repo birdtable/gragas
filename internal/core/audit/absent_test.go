@@ -2,6 +2,7 @@ package audit_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -18,11 +19,13 @@ func TestAConfigThatIsNotThereIsOneFinding(t *testing.T) {
 	read := func(context.Context, plugin.PlanRequest) (plugin.EntriesResponse, error) {
 		return plugin.EntriesResponse{}, nil
 	}
+	hide := func(s string) string { return strings.ReplaceAll(s, "hidden", "***") }
 	check := func(dir string, soft bool, bindings ...audit.Binding) []audit.Finding {
 		bindings[0].Soft = soft
 		return audit.Check(t.Context(), audit.Input{
 			Repo:     fstest.MapFS{},
 			Dir:      dir,
+			Shown:    hide,
 			Sources:  []audit.Source{{Tool: "t", Kind: audit.KindEntries, Files: []string{"t.yml", "t.yaml"}}},
 			Bindings: bindings,
 			Entries: func(string) (audit.EntriesCall, string, string) {
@@ -39,6 +42,7 @@ func TestAConfigThatIsNotThereIsOneFinding(t *testing.T) {
 	}{
 		{"", false, []audit.Binding{a, b}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml at the root of the repository, so 2 rules are not set: go.a.1 (a), go.b.1 (b)"},
 		{"svc", true, []audit.Binding{a, b}, "go.b.1", "there is no t.yml: check looks for t.yml or t.yaml in svc, so 2 rules are not set: go.a.1 (a), go.b.1 (b)"},
+		{"a/hidden", false, []audit.Binding{a}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml in a/***, so 1 rule is not set: go.a.1 (a)"},
 		{"", false, []audit.Binding{a}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml at the root of the repository, so 1 rule is not set: go.a.1 (a)"},
 	} {
 		got := check(c.dir, c.soft, c.bindings...)

@@ -11,7 +11,7 @@ const noConfigFor = ": check looks for "
 
 // Absent says f is the one finding of a config that is not there.
 func (f Finding) Absent() bool {
-	return f.Key == "" && strings.HasPrefix(f.Missing, "there is no "+f.File+noConfigFor)
+	return f.Key == "" && strings.HasPrefix(f.Missing, "there is no ") && strings.Contains(f.Missing, noConfigFor)
 }
 
 // foldAbsent makes one finding of those from start on that src's missing
@@ -53,7 +53,7 @@ func (res *Result) foldAbsent(start int, in Input, src Source, bs []Binding) {
 	}
 	where := "at the root of the repository"
 	if in.Dir != "" {
-		where = "in " + in.Dir
+		where = "in " + in.show(in.Dir)
 	}
 	count := fmt.Sprintf("%d rules are not set", len(rules))
 	if len(rules) == 1 {
