@@ -1902,10 +1902,14 @@ tasks:
 
   # The caller's extra checks (the shared go-lib workflow's extra-checks input): one target each, named ci-<entry>, the member of the same name. The
   # user namespace sysctl is gate/ci-prepare.sh's, which the shared workflow runs before any extra check.
-  ci-os-code:
-    desc: os-code, as the caller's extra check
-    cmds:
+  # The short checks, side by side as deps, three tasks in place of a runner each: without --failfast a red dep does
+  # not stop the others, and each prints under its own name. The two that run go test are together, and self-check,
+  # which is never beside a test, is with secrets.
+  ci-lists:
+    desc: os-code and gate-lists, as one extra check of the caller
+    deps:
       - task: os-code
+      - task: gate-lists
 
   ci-cross-tools-1:
     desc: cross-tools-1, as the caller's extra check, which the caller runs only when a change touches what it reads
@@ -1922,11 +1926,6 @@ tasks:
     cmds:
       - task: cross-tools-3
 
-  ci-gate-lists:
-    desc: gate-lists, as the caller's extra check
-    cmds:
-      - task: gate-lists
-
   ci-standin:
     desc: standin, as the caller's extra check
     cmds:
@@ -1935,30 +1934,16 @@ tasks:
   # The commits of the pull request past origin/main, base..head, wherever test.yml's call runs: a drain, the merge
   # queue and a pull request labelled ci:full. A push whose hook was skipped is scanned here before it lands. A drain
   # that squashes a pull request holds the squash, so the commits squashed away are read by the push hook alone.
-  ci-secrets:
-    desc: secrets, as the caller's extra check
-    cmds:
+  ci-secrets-self-check:
+    desc: secrets and self-check, as one extra check of the caller
+    deps:
       - task: secrets
-
-  ci-gate-registry:
-    desc: gate-registry, as the caller's extra check
-    cmds:
-      - task: gate-registry
+      - task: self-check
 
   ci-plugin-limits:
     desc: plugin-limits, as the caller's extra check
     cmds:
       - task: plugin-limits
-
-  ci-self-check:
-    desc: self-check, as the caller's extra check
-    cmds:
-      - task: self-check
-
-  ci-wide-packages:
-    desc: wide-packages, as the caller's extra check
-    cmds:
-      - task: wide-packages
 
   # explorer-test in Chromium alone, in three jobs, each a third of the explorer's own vitest run: two came too close
   # to their ten minutes. The packages' own tests run in the last third only (scripts/test-all.ts), the lightest.
@@ -1999,11 +1984,13 @@ tasks:
     cmds:
       - task: explorer-lint
 
-  ci-generated-files:
-    desc: generated-files, as the caller's extra check until the shared generated input holds it
-    cmds:
+  ci-generated:
+    desc: generated-files, gate-registry and wide-packages, as one extra check of the caller
+    deps:
       - task: generated-files
         vars: {CALL_LIMIT: 4m0s}
+      - task: gate-registry
+      - task: wide-packages
 
   # The night's release-tier rows (long-runs.yml's go-nightly extra-checks): each sets the runner up (gate/ci-release.sh) and runs the tier
   # as `task --force`, with SNAPSHOT=1 and NAMES_NOT_ASKED=1. Each system runs five parts side by side, and Linux the history scan too.
