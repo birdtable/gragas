@@ -158,7 +158,8 @@ func addPrintedLines(t *testing.T, j *journalProcess, configs map[string][]strin
 		}
 		files[file] = text
 	}
-	if have, want := slices.Sorted(maps.Keys(files)), slices.Sorted(maps.Keys(configs)); !slices.Equal(have, want) {
+	// got, not files: a line in a sixth file is skipped above
+	if have, want := slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(configs)); !slices.Equal(have, want) || len(files) != len(want) {
 		t.Fatalf("init named lines for %v, want %v:\n%s", have, want, said)
 	}
 	write(t, j, files)

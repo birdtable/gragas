@@ -34,6 +34,10 @@ func heldUnderBoundTiers(t *testing.T, files map[string]string, bound []string, 
 		if slices.Contains(bound, id) {
 			return gatesRule(id) + "    bindings:\n      - {tool: gragas, target: config, key: tiers, severity: error, rung: 0, run_point: push}\n"
 		}
+		// "other:<id>" binds id to another tool's key of the same name
+		if slices.Contains(bound, "other:"+id) {
+			return gatesRule(id) + "    bindings:\n      - {tool: golangci-lint, target: config, key: tiers, severity: error, rung: 0, run_point: push}\n"
+		}
 		return gatesRule(id)
 	}
 	tt := coreapi.LoadTiers(embedded(t).Ports().Assets)
@@ -189,11 +193,13 @@ func TestATiersRuleIsHeldOnlyWhereTheContractJudgedIt(t *testing.T) {
 		open  []string
 		named []string
 	}{
-		"judged":                 {cleanTiers(t), cited, nil, nil},
-		"a rule not cited":       {cleanTiers(t), []string{uncited}, []string{uncited}, []string{uncited}},
-		"not in play":            {map[string]string{"package.json": "{}\n"}, cited, cited, cited},
-		"not in play, members":   {map[string]string{"package.json": "{}\n"}, members, members, members},
-		"not in play, not cited": {map[string]string{"package.json": "{}\n"}, []string{uncited}, []string{uncited}, []string{uncited}},
+		"judged":               {cleanTiers(t), cited, nil, nil},
+		"a rule not cited":     {cleanTiers(t), []string{uncited}, []string{uncited}, []string{uncited}},
+		"not in play":          {map[string]string{"package.json": "{}\n"}, cited, cited, cited},
+		"not in play, members": {map[string]string{"package.json": "{}\n"}, members, members, members},
+		// only gragas's own key is the tier contract's: no row names this one
+		"not in play, another tool": {map[string]string{"package.json": "{}\n"}, []string{"other:go.cycle.1"}, nil, nil},
+		"not in play, not cited":    {map[string]string{"package.json": "{}\n"}, []string{uncited}, []string{uncited}, []string{uncited}},
 	} {
 		got := heldUnderBoundTiers(t, c.files, c.bound)
 		if got.Holds == nil {
@@ -222,7 +228,11 @@ func TestATiersRuleIsHeldOnlyWhereTheContractJudgedIt(t *testing.T) {
 		if !slices.Equal(named, c.named) || !slices.Equal(open, c.open) {
 			t.Errorf("%s: rows name %v, want %v; open %v, want %v: %+v", name, named, c.named, open, c.open, got.NotChecked)
 		}
-		// only a rule the table does not cite leaves the run not ready
+		// only a rule the table does not cite leaves the run not ready; the
+		// other tool of its case is not wired, which ends a run by itself
+		if name == "not in play, another tool" {
+			continue
+		}
 		unready := slices.Contains(c.named, uncited)
 		if name == "judged" && got.Word() != model.Done || (got.Word() == model.NotReady) != unready {
 			t.Errorf("%s: word %v: %+v %+v", name, got.Word(), got.Findings, got.NotChecked)
