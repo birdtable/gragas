@@ -31,6 +31,9 @@ func exemptionRow(rule, path string) string {
 func toolFix(kind string, f audit.Finding) string {
 	add := "add under exemptions: in " + project.ExemptionsFile + " (create it with that one key if the project has none) the row "
 	switch {
+	case f.Key == "":
+		// several rules off for the same paths: audit folds them into one
+		return "take those paths out of what " + f.Tool + " is told to ignore or turn off in " + f.File + ", or add under exemptions: in " + project.ExemptionsFile + " a row for each of those rules"
 	case kind == audit.KindOSFiles:
 		return "reach what differs between systems through go-proc or go-files in each Go file the finding names, or " + add + exemptionRow(f.Rule, "<the file or folder>")
 	case kind == kindRuleFiles:

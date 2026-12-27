@@ -36,6 +36,8 @@ type Binding struct {
 	// Owner is the place the rulebook lets a project name for the binding's
 	// ban, model.PlaceFile or model.PlaceFolder, "" for none.
 	Owner string
+	// Soft says the rule fails no run: a should, a may or a trial one.
+	Soft bool
 }
 
 // Finding is one rule the repository's config does not implement.
@@ -51,7 +53,7 @@ type Finding struct {
 // String is the finding as a person reads it, in the shape of the rulebook's
 // findings: "file: rule (tool key): what is missing".
 func (f Finding) String() string {
-	return f.where() + ": " + f.Rule + " (" + f.Tool + " " + f.Key + "): " + f.Missing
+	return f.where() + ": " + f.Rule + " (" + strings.TrimSpace(f.Tool+" "+f.Key) + "): " + f.Missing
 }
 
 // where is the file, and the line after a colon when the finding has one.
@@ -107,6 +109,8 @@ type Result struct {
 	// Judged is what was found of each binding a tool's plugin judged.
 	Judged []Judged `json:"-"`
 	Halt   error    `json:"-"`
+	// off are the findings of the source being read that foldOff may make one.
+	off []offRow
 }
 
 // Judged is what one read found of one binding: Why is why it does not hold,
@@ -357,6 +361,7 @@ func Check(ctx context.Context, in Input) Result {
 		}
 		if len(bs) > 0 {
 			judgeSource(ctx, in, src, bs, &res)
+			res.foldOff()
 		}
 	}
 	for _, b := range in.Bindings {

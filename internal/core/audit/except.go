@@ -117,7 +117,11 @@ func judgeExcepts(in Input, c config, b Binding, e plugin.Entry, res *Result) {
 			o := ownerOf(in, b, base, x)
 			res.Given = append(res.Given, say(b.Key+" "+where+" "+w+": given to "+in.show(o.Named)+o.Since))
 		case w != "" && reached:
-			weaker(b.Key + " " + where + " " + w)
+			missing := b.Key + " " + where + " " + w
+			weaker(missing)
+			if _, waived := lookup(in, b.Rule); !waived && !b.Off && x.On != nil && !*x.On {
+				res.off = append(res.off, offRow{say(missing), where, b.Soft})
+			}
 		case w != "":
 			res.Unmatched = append(res.Unmatched, say(b.Key+" "+where+" "+w+", and matches no tracked file today"))
 		case reached:
