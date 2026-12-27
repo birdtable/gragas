@@ -71,7 +71,7 @@ Anywhere else it is refused: there is nothing to check.
 It writes nothing there. In a project a check writes at most two
 files, each replaced whole and neither rewritten with the same
 bytes, and neither where git tracks it: .gragas/holds.json, how
-far the rules are held, when every tool could be compared; and
+far the rules are held, when every tool's plugin could be asked; and
 .gragas/state.json, what this machine found, when there is
 something new.
 
@@ -94,7 +94,7 @@ func Row() kit.Command {
 		JSONKind: "check",
 		SARIF:    true,
 		Writes: []string{
-			"in a project, .gragas/holds.json when every tool could be compared and git does not track it",
+			"in a project, .gragas/holds.json when every tool's plugin could be asked and git does not track it",
 			".gragas/state.json where git does not track it and there is something new",
 		},
 		Menu: kit.Menu{Offered: true},

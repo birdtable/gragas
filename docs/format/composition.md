@@ -10,7 +10,7 @@ A rulebook can build on another in two ways: it extends one parent, or it import
 
 ## The pins
 
-- A pin names a `rulebook` and a `version`. Its `content_hash` is the hash of that release, which the schema does not require, and `source` says where to fetch it from.
+- A parent's or an import's pin, in `rulebook.yaml`, names a `rulebook` and a `version`. Its `content_hash` is the hash of that release, which the schema does not require, and `source` says where to fetch it from.
 - `gragas init` refuses a `kind` of `overlay` with no parent, version and content hash. The schema alone does not ask for them.
 - A pinned release that was not fetched is named in a notice with what was not checked against it. One that does not match its pin is refused, and that is a finding.
 - The fixture holds no release of `fixture-parent`, so the rules below that need the parent are not checked on it.
