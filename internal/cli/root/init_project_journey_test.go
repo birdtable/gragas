@@ -3,6 +3,7 @@ package root
 import (
 	"encoding/json"
 	"maps"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -74,7 +75,7 @@ func TestTheJourneyOfAProjectWithTheFiveServedToolsEndsDone(t *testing.T) {
 			files[".git"] = "gitdir: elsewhere\n"
 			w.Seed(".", files)
 			// check opens a folder of the machine's own
-			w.Seed("/", map[string]string{})
+			w.Seed(filepath.FromSlash("/"), map[string]string{})
 			w.SeedRepo(j.root, porttest.Repo{Who: &model.Identity{Name: "A Person", Email: "a@example.test"}, Index: pkg})
 			for _, s := range five.Tools {
 				answer := s.Answered
