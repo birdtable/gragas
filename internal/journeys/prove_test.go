@@ -430,6 +430,10 @@ func TestAStoredProofOfOtherInputsIsProvedBackToItsBytes(t *testing.T) {
 	t.Parallel()
 	dir, env := standinBook(t, "true")
 	serveProof(t, dir, env["GRAGAS_CONFIG"], "BAD\n", func(args ...string) result { return run(t, dir, env, args...) })
+	// check with no base ref is refused before it shows a finding
+	commitAll(t, dir, env)
+	gitIn(t, dir, env, "branch", gateBase)
+	env["GRAGAS_BASE_REF"] = gateBase
 	const stale = "older than what it was proven on"
 	said := func(r result) string { return recordRun.ReplaceAllString(r.stdout+r.stderr, "run${1}<id>") }
 	ends(t, "prove", run(t, dir, env, "prove", "--apply"), 0, "done")
@@ -438,8 +442,9 @@ func TestAStoredProofOfOtherInputsIsProvedBackToItsBytes(t *testing.T) {
 		t.Fatalf("proof/grid.json holds no passing cell:\n%s", grid)
 	}
 	current := run(t, dir, env, "check")
-	if strings.Contains(flat(current.stdout+current.stderr), stale) {
-		t.Fatalf("check of the grid just proven says it is older:\n%s", said(current))
+	// its closing line counts the proof findings, so it did judge
+	if got := flat(current.stdout + current.stderr); !strings.Contains(got, "proof finding") || strings.Contains(got, stale) {
+		t.Fatalf("check of the grid just proven: exit %d, want a judgement that calls nothing older:\n%s", current.code, said(current))
 	}
 	other := regexp.MustCompile(`"inputs": "sha256:[0-9a-f]{64}"`).ReplaceAllString(grid, `"inputs": "sha256:`+strings.Repeat("a", 64)+`"`)
 	if other == grid {
