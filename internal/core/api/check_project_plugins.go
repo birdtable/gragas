@@ -29,7 +29,9 @@ type pluginTools struct {
 	bundles port.Bundles
 	// unopened is installedTools where a plugin did not open, which leaves none
 	// in bound: nil where each opened.
-	unopened  func() (tools map[string]bool, unnamed bool)
+	unopened func() (tools map[string]bool, unnamed bool)
+	// naming is namingUnopened where the rows of add say why in its place
+	naming    func() []model.NotChecked
 	manifests map[string]plugin.Tool
 	// bound are the manifests of every bound tool with an approved plugin,
 	// read by it or not.
@@ -215,6 +217,9 @@ func (p pluginTools) foldAbsent(res *audit.Result, l project.Loaded, src audit.S
 	if unit != "" && unit != "." {
 		where = "in " + p.show(unit) + " or a folder above it"
 	}
+	if g.packages {
+		where += audit.AndPackages
+	}
 	res.Findings = audit.FoldAbsent(res.Findings, 0, c.Files[0], c.Files, where, func(f audit.Finding) bool {
 		return slices.ContainsFunc(g.bindings, func(b audit.Binding) bool { return b.Rule == f.Rule && b.Key == f.Key && b.Soft })
 	})
@@ -259,8 +264,11 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 				lines = append(lines, model.NotChecked{Tool: b.Tool, Bindings: countOf(bs, b.Tool), Msg: b.Tool + ": its rules were not checked: " + why})
 			}
 		}
+		naming := func() []model.NotChecked { return p.namingUnopened(ctx, a.Root, bs, failed, older) }
 		if len(said) == 0 {
-			lines = append(lines, p.namingUnopened(ctx, a.Root, bs, failed, older)...)
+			lines = append(lines, naming()...)
+		} else {
+			p.naming = naming
 		}
 		p.shut = lines
 		return rows, said, lines

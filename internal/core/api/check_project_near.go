@@ -23,7 +23,7 @@ func (c *placedCheck) nearConfigs(ctx context.Context) {
 	nested := project.Nested{Projects: c.out.Nested}
 	for _, at := range trackedFiles(ctx, c.l.Root, c.ask.OpenHistory).Paths {
 		below := c.l.Folder == "" || strings.HasPrefix(at, c.l.Folder+"/")
-		if !below || read[path.Dir(at)] || strings.HasPrefix(at, own) || nested.Holds(strings.TrimPrefix(at, c.l.Folder+"/")) {
+		if !below || strings.HasPrefix(at, own) || nested.Holds(strings.TrimPrefix(at, c.l.Folder+"/")) {
 			continue
 		}
 		for _, tool := range c.from.tools() {
@@ -33,7 +33,7 @@ func (c *placedCheck) nearConfigs(ctx context.Context) {
 					names = append(names, r.Files...)
 				}
 			}
-			if slices.Contains(names, path.Base(at)) {
+			if held := configFolder(at, names); slices.ContainsFunc(names, func(n string) bool { return at == path.Join(held, n) }) && !read[held] {
 				c.unchecked(show(at) + " was not read: check reads a config of " + tool + " at the root and in the packages' folders")
 				break
 			}
