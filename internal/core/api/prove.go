@@ -223,7 +223,7 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 	}
 	w.switched = switched(p, ask.Root, filled, chain, presets)
 	jobs = w.byName(jobs)
-	if err := w.key(ctx, dir, refOf, jobs); err != nil {
+	if err := w.keyFound(ctx, dir, refOf, jobs); err != nil {
 		return out, err
 	}
 	return w.run(ctx, jobs, chosen, out)

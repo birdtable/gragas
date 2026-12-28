@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`prove` runs a rule's proof again when a file of its checker changes, wherever the rulebook's folder lies. A checker with no file at the repository's root is refused by name."
+time: 2026-12-28T06:29:21.000000000Z

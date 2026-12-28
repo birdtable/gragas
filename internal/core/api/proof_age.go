@@ -50,9 +50,15 @@ func agedCells(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	if err != nil {
 		return proofAge{}, err
 	}
+	unfound, err := rep.unfoundBindings(p.Tree, root)
+	if err != nil {
+		return proofAge{}, err
+	}
 	out := proofAge{stale: map[model.CellKey]bool{}, uncompared: uncompared, unknown: map[model.CellKey]string{}}
 	for _, c := range held {
 		switch why, ok := uncompared[toolOf[c.Binding]]; {
+		case unfound[c.Binding]:
+			out.stale[c.Key()] = true
 		case ok:
 			out.unknown[c.Key()] = why
 		case !slices.Contains(now[c.Key()], c.Inputs):
@@ -105,7 +111,7 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 	}
 	w := proveWriting{p: p, ask: ProveAsk{Root: root}, rep: rep, served: served, stuck: map[string]string{}}
 	jobs = w.byName(jobs)
-	if err := w.key(ctx, dir, refOf, jobs); err != nil {
+	if _, err := w.key(ctx, dir, refOf, jobs); err != nil {
 		return nil, nil, err
 	}
 	for _, t := range unserved {
