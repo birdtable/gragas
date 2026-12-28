@@ -80,8 +80,8 @@ type Config struct {
 	Interpreting func(cause error)
 }
 
-// Host is the adapter of port.Plugins: one runtime, made at the first Open,
-// that every plugin it opens is compiled in.
+// Host is the adapter of port.Plugins: one runtime, made at the first compile,
+// that every plugin it opens is compiled in, at that plugin's first call.
 type Host struct {
 	cfg Config
 
@@ -99,11 +99,16 @@ type Host struct {
 	// the holder of turn reads or writes slow.
 	turn chan struct{}
 	slow map[string]error
+	// compiles counts the compiles asked of compile, for a test to read. Only
+	// the holder of turn writes it.
+	compiles int
 
 	mu sync.Mutex
 	// wanted is that Compile asked for the compiler, and picked that the
 	// engine is picked, after which nobody may ask.
 	wanted, picked bool
+	// closed is that Close was called, after which nothing is opened.
+	closed bool
 	// held is the modules, by the manifest's digest of their bytes, whose first compiled
 	// copy stays open until Close (hold).
 	held map[string]struct{}
@@ -140,18 +145,18 @@ func (h *Host) List(ctx context.Context, root string) ([]model.PluginRef, error)
 // Open reads the bundle the lock of root names under ref and holds it, in
 // order, to: the bundle judge (pluginbundle.Judge: its lock digest, its files,
 // its manifest's form, contract, name, version and module digest); the
-// features the engine has; the engine's judgement of the manifest; this
-// machine's approval of the lock's digest; and its module, which must compile,
-// import nothing but the functions of WASI preview 1 and be a command. No code
-// of the module runs before a call: compiling runs none. Every refusal matches
-// its sentinel of port; a ctx that ends is its own error.
+// features the engine has; the engine's judgement of the manifest; and this
+// machine's approval of the lock's digest. Its module is not compiled here: the
+// plugin's first call compiles it (ready), so a plugin that is never called is
+// never compiled. No code of the module runs before a call. Every refusal
+// matches its sentinel of port; a ctx that ends is its own error.
 func (h *Host) Open(ctx context.Context, root string, ref model.PluginRef) (port.Plugin, error) {
 	return h.OpenFrom(ctx, h.cfg.Bundles, root, ref)
 }
 
 // OpenFrom is Open with the bundle read from from. What is held, and in which
 // order, is the same, and it is the bytes of that one read that are held,
-// approved and compiled.
+// approved and, at the first call, compiled: the plugin keeps its own copy.
 func (h *Host) OpenFrom(ctx context.Context, from port.Bundles, root string, ref model.PluginRef) (port.Plugin, error) {
 	b, err := from.Read(ctx, root, ref)
 	if err != nil {
@@ -167,22 +172,29 @@ func (h *Host) OpenFrom(ctx context.Context, from port.Bundles, root string, ref
 	if err := h.approved(ctx, b.Locked); err != nil {
 		return nil, err
 	}
-	o, err := h.compiled(ctx, m, b.Module)
-	if err != nil {
-		return nil, err
+	if h.isClosed() {
+		return nil, errClosed
 	}
-	h.hold(o, m.Wasm)
-	return o, nil
+	return &opened{host: h, opened: context.WithoutCancel(ctx), manifest: m, wasm: slices.Clone(b.Module), sum: m.Wasm}, nil
+}
+
+func (h *Host) isClosed() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.closed
 }
 
 // hold leaves o's compiled copy open until the host's Close, when it is the
-// first Open compiled of the bytes d is the digest of: the manifest's, which
+// first compiled of the bytes o.sum is the digest of: the manifest's, which
 // the bundle judge holds to the module as read. wazero counts the holders of a
 // module's compiled code by its bytes, so while this copy is open a later
-// Open, which compiles and closes its own, does not build the code again.
-func (h *Host) hold(o *opened, d string) {
+// plugin of them, which compiles and closes its own, does not build the code again.
+func (h *Host) hold(o *opened) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	d := o.sum
 	if _, ok := h.held[d]; ok {
 		return
 	}
@@ -246,7 +258,8 @@ var errPicked = errors.New("the plugin host has picked its engine, so the compil
 
 // Compile asks for wazero's compiler in place of the interpreter, which a host
 // nobody told runs on. The engine is picked once, as the runtime is made at the
-// first Open or Try, so a wish after that is an error and changes nothing.
+// first call of a plugin or Try, so a wish after that is an error and changes
+// nothing.
 func (h *Host) Compile() error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -287,7 +300,7 @@ func (h *Host) start(ctx context.Context) (wazero.Runtime, error) {
 
 // runtime is the host's one runtime, with WASI preview 1 instantiated in it,
 // and the functions WASI exports by name, made once under the context of the
-// first Open with its end cut off, since the runtime outlives that Open. Its
+// first compile with its end cut off, since the runtime outlives it. Its
 // engine is start's, picked here once: no module is read before the pick, and
 // the engine does not change after it.
 func (h *Host) runtime(ctx context.Context) (wazero.Runtime, map[string]api.FunctionDefinition, error) {
@@ -307,11 +320,13 @@ func (h *Host) runtime(ctx context.Context) (wazero.Runtime, map[string]api.Func
 // errClosed is what Open answers once the host is closed.
 var errClosed = errors.New("the plugin host is closed")
 
-// Close frees the runtime and every module compiled in it. A host never
-// opened makes no runtime after it, so Open answers errClosed; one that was
-// opened answers the closed runtime's refusal to compile. Neither the host nor
+// Close frees the runtime and every module compiled in it. Open answers
+// errClosed after it, and a host that compiled nothing makes no runtime. Neither the host nor
 // a plugin it opened is called at once with Close or after it.
 func (h *Host) Close(ctx context.Context) error {
+	h.mu.Lock()
+	h.closed = true
+	h.mu.Unlock()
 	h.once.Do(func() { h.err = errClosed })
 	if h.rt == nil {
 		return nil

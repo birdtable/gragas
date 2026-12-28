@@ -19,9 +19,10 @@ type Plugins interface {
 	// and then their version as bytes; none is a nil list and no error.
 	List(ctx context.Context, root string) ([]model.PluginRef, error)
 	// Open is the plugin ref names, its manifest read and its module held to
-	// their digest, contract, features, imports and approval. A plugin that
-	// fails one is not opened and no code of it has run, and every refusal
-	// matches a sentinel: ErrNotInstalled, ErrManifest, ErrDigest,
+	// their digest, contract, features and approval. What the module itself
+	// is, its compile and its imports, may be held at the plugin's first call
+	// instead, which then answers ErrModule. A plugin that fails one runs no
+	// code, and every refusal matches a sentinel: ErrNotInstalled, ErrManifest, ErrDigest,
 	// ErrContract, ErrFeature, ErrModule or ErrNotApproved. A cancelled or
 	// expired ctx ends a call or an Open with the context's own error, which
 	// matches context.Canceled or context.DeadlineExceeded and no sentinel

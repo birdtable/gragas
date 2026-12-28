@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unicode"
@@ -19,16 +20,48 @@ import (
 )
 
 // opened is one plugin the host opened: its manifest, as judged, and its
-// module, compiled once. Each call is a fresh instance of the module.
+// module, compiled once, at its first call. Each call is a fresh instance of
+// the module.
 type opened struct {
 	host     *Host
-	rt       wazero.Runtime
-	cm       wazero.CompiledModule
-	least    int
-	held     bool
 	opened   context.Context
 	manifest plugin.Tool
 	closed   atomic.Bool
+	// sum is the manifest's digest of the module, by which the host holds its
+	// compiled copy.
+	sum string
+
+	// mu is held over the compile, and taken before the host's. wasm is the
+	// module's bytes until it has compiled or been refused; rt, cm, least and
+	// held are set by a compile and read after it, and refused is a module's
+	// refusal.
+	mu      sync.Mutex
+	wasm    []byte
+	refused error
+	rt      wazero.Runtime
+	cm      wazero.CompiledModule
+	least   int
+	held    bool
+}
+
+// ready compiles the module of an installed plugin at its first call, and
+// names the plugin in a refusal. A ctx that ended is its own error.
+func (o *opened) ready(ctx context.Context) error {
+	o.mu.Lock()
+	compiled := o.cm != nil
+	o.mu.Unlock()
+	if compiled {
+		return nil
+	}
+	err := o.compile(ctx)
+	switch {
+	case err == nil:
+		o.host.hold(o)
+		return nil
+	case ctx.Err() != nil:
+		return ctx.Err()
+	}
+	return fmt.Errorf("the plugin %s %s could not be opened: %w", o.manifest.Name, o.manifest.Version, err)
 }
 
 var _ port.Plugin = (*opened)(nil)
@@ -106,7 +139,12 @@ func answer[T any](ctx context.Context, o *opened, op plugin.Op, body canon.Valu
 // Close frees the compiled module, under the context it was opened in, with
 // its end cut off, unless the host holds it (hold). A call after it is an error.
 func (o *opened) Close() error {
-	if o.closed.Swap(true) || o.held {
+	if o.closed.Swap(true) {
+		return nil
+	}
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.cm == nil || o.held {
 		return nil
 	}
 	if err := o.cm.Close(o.opened); err != nil {
@@ -149,6 +187,9 @@ func (o *opened) call(ctx context.Context, op plugin.Op, body canon.Value) ([]by
 	req, err := o.host.cfg.Codec.EncodeRequest(plugin.Request{Features: o.host.cfg.Features, Op: op, Body: obj})
 	if err != nil {
 		return nil, fmt.Errorf("codec encode request: %w", err)
+	}
+	if err := o.ready(ctx); err != nil {
+		return nil, err
 	}
 	return timed(o.host.cfg.Clock, o.host.cfg.CallDone, o.manifest.Name, op, func() ([]byte, error) {
 		return run(ctx, callsWithin(o.host.cfg.TimeLimit), o.rt, o.cm, o.least, input{stdin: req, say: o.host.cfg.Say})

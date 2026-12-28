@@ -240,8 +240,13 @@ func openRefused(t *testing.T, f PluginsFixture, name string, want error) {
 	before := pluginRan(f, ref)
 	p, err := opens(t, f, name)(t.Context(), ref)
 	if p != nil {
-		closeLogged(t, p)
-		t.Errorf("%s of a refused plugin answered one", name)
+		defer closeLogged(t, p)
+		// A module's refusal may wait for the plugin's first call.
+		if err == nil && errors.Is(want, port.ErrModule) {
+			err = f.Call(t.Context(), p)
+		} else {
+			t.Errorf("%s of a refused plugin answered one", name)
+		}
 	}
 	if !errors.Is(err, want) {
 		t.Errorf("%s = %v, want %v", name, err, want)
