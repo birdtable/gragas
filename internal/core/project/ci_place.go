@@ -142,8 +142,8 @@ func (ws Words) stepUnsafe(top, job *ordered.Map, steps []*ordered.Map, i int, l
 			return fmt.Sprintf("the step at line %d can be skipped, pass where it fails or run something else: %s", step.KeyLine("run"), why)
 		}
 	}
-	if slices.ContainsFunc(steps[:i], func(step *ordered.Map) bool { return ws.writesEnv(step, moved) }) {
-		return written
+	if why := ws.firstWrite(steps[:i], moved).why; why != "" {
+		return why
 	}
 	if i != len(steps)-1 {
 		return "a step comes after it, and would run what the release's code left behind: make it the job's last step"

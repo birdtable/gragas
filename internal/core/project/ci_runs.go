@@ -1,6 +1,7 @@
 package project
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -16,6 +17,10 @@ type CIRun struct {
 	// Fault is why the first job that names the command does not, empty where
 	// none names it.
 	Fault string
+	// After is the step of that job that writes the PATH or the environment,
+	// with the job's name, where the command stands after it and Fault is that
+	// alone.
+	After string
 	// Unread is what of the workflow gragas cannot read and may run the
 	// command, empty where it read it all.
 	Unread string
@@ -49,31 +54,40 @@ func (ws Words) ReadCIRun(file string, data []byte, command, folder string) CIRu
 		if !namedInAStep(job, command) {
 			continue
 		}
-		why := ws.jobRuns(model.HeldCheck{Command: command, Wired: model.HeldWired{File: file, Name: name}}, data, folder)
+		why, after := ws.jobRuns(model.HeldCheck{Command: command, Wired: model.HeldWired{File: file, Name: name}}, data, folder)
 		if why == "" {
 			return CIRun{Held: true}
 		}
-		out.Fault = first(out.Fault, why)
+		if out.Fault == "" {
+			out.Fault = why
+			if after != "" {
+				out.After = after + " of the job " + ownLine(name)
+			}
+		}
 	}
 	return out
 }
 
 // jobRuns is why the job h names does not run its command so that the
-// command's failing fails the job, empty where it does.
-func (ws Words) jobRuns(h model.HeldCheck, data []byte, folder string) string {
+// command's failing fails the job, empty where it does, and the step that
+// writes where that alone is why.
+func (ws Words) jobRuns(h model.HeldCheck, data []byte, folder string) (why, after string) {
 	texts, err := ws.jobTexts(h, data, folder)
 	if err != nil {
-		return err.Error()
+		if w, ok := errors.AsType[*writtenError](err); ok {
+			after = w.after
+		}
+		return err.Error(), after
 	}
 	fault := ""
 	for _, t := range texts {
 		held, why := runs(t, h.Command)
 		if held {
-			return ""
+			return "", ""
 		}
 		fault = first(fault, why)
 	}
-	return fmt.Sprintf("%s in %s does not run %q so that its failing counts: %s", h.Wired.Name, h.Wired.File, h.Command, fault)
+	return fmt.Sprintf("%s in %s does not run %q so that its failing counts: %s", h.Wired.Name, h.Wired.File, h.Command, fault), ""
 }
 
 // callsUnread is what job calls that may run any command of the project and

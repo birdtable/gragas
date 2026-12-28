@@ -43,9 +43,13 @@ func missingStep(mask func(string) string, tool, command string, open []model.Ru
 		why = "not run by " + strings.Join(seen.read, ", ")
 	}
 	shown := shownWiring(mask, command)
+	add := "add the step to your CI: " + shown
+	if seen.spoiled != "" && called.Why == "" {
+		add = mask(seen.spoiled)
+	}
 	return gateFinding(model.GateWiringMissing, "the CI step of "+mask(tool), "", 0,
 		mask(tool)+" holds "+joinRules(open)+", and no CI step runs "+strconv.Quote(shown)+": "+mask(why),
-		"add the step to your CI: "+shown+"; or, where a script of yours runs "+mask(tool)+", write a waiver for each rule it holds, whose path is that script")
+		add+"; or, where a script of yours runs "+mask(tool)+", write a waiver for each rule it holds, whose path is that script")
 }
 
 // noCommand says of a tool whose plugin gives no command that CI was not

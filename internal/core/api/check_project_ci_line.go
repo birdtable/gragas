@@ -26,6 +26,9 @@ type ciSeen struct {
 	// fault is why the first job that names it does not run it so that its
 	// failing counts.
 	fault string
+	// spoiled is what mends a command that stands after a step that writes the
+	// PATH or the environment, "" where fault is not that.
+	spoiled string
 	// broken are the files that could not be read, as paths, and why all that
 	// leaves the answer unknown.
 	broken, why []string
@@ -63,6 +66,9 @@ func seeCI(words project.Words, repo fs.FS, folder string, places []string, comm
 			}
 			if run.Unread != "" {
 				out.why = append(out.why, run.Unread)
+			}
+			if out.fault == "" && run.After != "" {
+				out.spoiled = "in " + file + ", change " + run.After + ", which comes before the line; the line is there already, so add no other"
 			}
 			out.fault = firstSaid(out.fault, run.Fault)
 		}
@@ -141,6 +147,9 @@ func ciLine(ctx context.Context, in wiredProject, sought soughtLine, out model.P
 	said := since + " is missing: "
 	if unsought {
 		said = " was not looked for: "
+	}
+	if seen.spoiled != "" {
+		paste = mask(seen.spoiled)
 	}
 	f := gateFinding(model.GateWiringMissing, what, first, 0, line+said+msg, paste)
 	f.Advisory = unsought

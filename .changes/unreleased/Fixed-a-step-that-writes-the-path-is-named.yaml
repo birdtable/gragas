@@ -1,0 +1,3 @@
+kind: Fixed
+body: The finding for a CI command that stands after a step writing to GITHUB_ENV or GITHUB_PATH names that step and its line or value, and the way out; where the command is in a workflow already, its fix says to change that step and offers no new workflow.
+time: 2026-12-28T03:55:00Z
