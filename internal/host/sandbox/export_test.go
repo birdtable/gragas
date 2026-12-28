@@ -11,9 +11,10 @@ import (
 )
 
 // Abandon leaves the folder sc as a run that stopped leaves it: the folder
-// and all it holds stay, beside a lock file nobody holds. go-files lets a lock
-// go only with its folder, so the folder is moved aside while it does, and the
-// lock file is made again. A folder s does not hold is left as it is.
+// and all it holds stay, beside a lock file nobody holds. Folder.Remove is the
+// only call that lets a lock go, and it removes the folder, so the folder is
+// moved aside while it runs, and the lock file is made again. A folder s does
+// not hold is left as it is.
 func Abandon(s *Sandbox, sc model.Scratch) error {
 	f := s.let(path.Base(sc.Dir))
 	if f == nil {
