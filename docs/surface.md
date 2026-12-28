@@ -22,7 +22,7 @@ Listing sum: `26848000bb8636d4735a3df61449193a72a74a119faf67c5d12d77e1d847d0b2`
 
 ## internal/port
 
-193 exported names.
+194 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -53,6 +53,7 @@ Listing sum: `26848000bb8636d4735a3df61449193a72a74a119faf67c5d12d77e1d847d0b2`
 - `ErrNoRev` (var) **internal** - ErrNoRev is what History's error matches when the revision asked for does not exist: a repository with no commit has no HEAD, and one with no merge in progress no MERGE_HEAD.
 - `ErrNotApproved` (var) **internal** - ErrNotApproved is what Open's error matches for a plugin its digest has not been approved for.
 - `ErrNotClean` (var) **internal** - ErrNotClean is what Tree.Within's and Tree.Written's error matches when the host path it is given is not clean, with a part that is one dot or two, or a separator doubled or at the end.
+- `ErrNotCompiled` (var) **internal** - ErrNotCompiled is what a call's error matches where the plugin's module did not compile at its first call, so none of its code ran.
 - `ErrNotFetched` (var) **internal** - ErrNotFetched is what Medium.Held's error matches when the releases cache holds no copy of the tag asked for: the release was never fetched.
 - `ErrNotHeld` (var) **internal** - ErrNotHeld is what a step's run matches, beside ErrRefused, when the step is held to a memory limit that this system can neither hold the run's tree to while it runs nor read the run's peak against after it: Linux with no cgroup delegated to the program.
 - `ErrNotInstalled` (var) **internal** - ErrNotInstalled is what Open's error matches for a ref no plugin is installed under: the caller's mistake, never a plugin's answer.
@@ -220,7 +221,7 @@ Listing sum: `26848000bb8636d4735a3df61449193a72a74a119faf67c5d12d77e1d847d0b2`
 
 ## internal/model
 
-1030 exported names.
+1031 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -289,6 +290,7 @@ Listing sum: `26848000bb8636d4735a3df61449193a72a74a119faf67c5d12d77e1d847d0b2`
 - `CauseHistory` (const) **internal**: `GateCause = "history"` - CauseHistory: the repository's history could not be opened or read (no git is named, git refused, or its files could not be listed or read).
 - `CauseNamesList` (const) **internal**: `GateCause = "names-list"` - CauseNamesList: the names list that is named could not be read.
 - `CauseNoFiles` (const) **internal**: `GateCause = "no-tracked-file"` - CauseNoFiles: git tracks no file of the repository's own yet.
+- `CausePlugin` (const) **internal**: `GateCause = "plugin"` - CausePlugin: the module of a tool's plugin did not compile at its first call, so the plugin was not run.
 - `CauseText` (const) **internal**: `GateCause = "text"` - CauseText: a text the person named could not be read.
 - `CauseTool` (const) **internal**: `GateCause = "tool"` - CauseTool: a tool that has bindings could not be asked.
 - `Caused` (type) **internal**: `struct{Failure; What string; Err error}` - Caused is a Failure with what was being done and the error behind it: the body of an adapter's Failed, which embeds it so that each adapter's type stays its own to errors.As (code.duplication.1: git's and the signer's were one copy).
@@ -760,7 +762,7 @@ Listing sum: `26848000bb8636d4735a3df61449193a72a74a119faf67c5d12d77e1d847d0b2`
 - `NewStoredRule` (type) **internal**: `struct{Part, Concern string; Statement string; Strength Strength; Sources []string}` - NewStoredRule is the request of rule new over the store: a draft rule, the next of its concern, proposed and authored.
 - `NewTerm` (type) **internal**: `struct{Slug string; Definition string; Literal string; Files PlanFiles}` - NewTerm is the request of term new: a word the rulebook defines once.
 - `Newest` (func) **internal**: `func(versions []string) string` - Newest is the highest of versions, each major.minor.patch, by number and not by text, or "" for none: 1.10.0 is above 1.9.0.
-- `NotChecked` (type) **internal**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Left *RulesLeft `json:"left,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Msg string `json:"msg"`} `` - NotChecked is a row of the project check that says something was not judged.
+- `NotChecked` (type) **internal**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Left *RulesLeft `json:"left,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Msg string `json:"msg"`; Refused bool `json:"-"`} `` - NotChecked is a row of the project check that says something was not judged.
 - `NotRead` (type) **internal**: `` struct{Tool string `json:"tool"`; Why string `json:"why"`} `` - NotRead is a tool whose effective config could not be read, with the reason.
 - `NotReady` (const) **internal**: `Word = "not ready"` - The eight closing words.
 - `Note` (type) **internal**: `struct{Text string}` - Note is a supporting line, less loud than the rest.
@@ -2513,3 +2515,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `60ef3cee35f9d8ba6d516d6678be7d216e0e27dfd7a1278ecc42d3ec5dcd57f2` model.GateFinding has no Counts: each finding of a rule stands for that one rule. Internal.
 - step `8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01` port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal.
 - step `f8e86fb2b281a4d4361e460132cf62cfbcd67ed18dcbfe50a644d72a6a926cac` model.NewStoredRule and model.EditStoredRule gain Sources, the slugs of the sources a rule cites, given to rule new and rule edit. Experimental.
+- step `3e77e5a6dd3b57c7a898ec15f00f4c90f4ff6f63dc6f03eb55902baa5d3bc92a` model gains CausePlugin and NotChecked.Refused, coreapi UnrunPlugin and IsUnrunPlugin, port ErrNotCompiled and the audit rows Unrun and Refused, so a plugin whose module does not compile at its first call ends a command not ready with a next step. Internal but for the port's, which is experimental.

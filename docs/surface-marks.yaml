@@ -1056,3 +1056,5 @@ changes:
     reason: "port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal."
   - step: "f8e86fb2b281a4d4361e460132cf62cfbcd67ed18dcbfe50a644d72a6a926cac"
     reason: "model.NewStoredRule and model.EditStoredRule gain Sources, the slugs of the sources a rule cites, given to rule new and rule edit. Experimental."
+  - step: "3e77e5a6dd3b57c7a898ec15f00f4c90f4ff6f63dc6f03eb55902baa5d3bc92a"
+    reason: "model gains CausePlugin and NotChecked.Refused, coreapi UnrunPlugin and IsUnrunPlugin, port ErrNotCompiled and the audit rows Unrun and Refused, so a plugin whose module does not compile at its first call ends a command not ready with a next step. Internal but for the port's, which is experimental."

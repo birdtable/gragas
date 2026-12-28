@@ -185,7 +185,7 @@ func openChosen(ctx context.Context, plugins port.Plugins, root model.Root, refs
 	pl, err := plugins.Open(ctx, string(root), ref)
 	switch {
 	case err == nil:
-		return pl, nil
+		return atFirstCall(pl, refs, ref), nil
 	case errors.Is(err, port.ErrNotApproved):
 		if un, ok := errors.AsType[*UnapprovedLock](err); ok {
 			return nil, un

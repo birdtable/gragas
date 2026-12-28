@@ -61,8 +61,16 @@ func (o *opened) ready(ctx context.Context) error {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	}
-	return fmt.Errorf("the plugin %s %s could not be opened: %w", o.manifest.Name, o.manifest.Version, err)
+	return fmt.Errorf("the plugin %s %s could not be opened: %w", o.manifest.Name, o.manifest.Version, notCompiled{err})
 }
+
+// notCompiled is why a module did not compile at its first call, in its own
+// words. It matches port.ErrNotCompiled.
+type notCompiled struct{ error }
+
+func (e notCompiled) Unwrap() error { return e.error }
+
+func (notCompiled) Is(target error) bool { return target == port.ErrNotCompiled }
 
 var _ port.Plugin = (*opened)(nil)
 

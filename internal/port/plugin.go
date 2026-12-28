@@ -131,6 +131,10 @@ var (
 	// ErrModule is what Open's error matches for a module that imports
 	// anything past WASI preview 1, or that does not compile as one.
 	ErrModule = errors.New("the plugin's module is refused")
+	// ErrNotCompiled is what a call's error matches where the plugin's module
+	// did not compile at its first call, so none of its code ran. It says
+	// nothing of why: a refused module matches ErrModule too.
+	ErrNotCompiled = errors.New("the plugin's module did not compile")
 	// ErrGrant is what a call's error matches when a step names a program
 	// the manifest does not grant.
 	ErrGrant = errors.New("the plugin named a program it is not granted")

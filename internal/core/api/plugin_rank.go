@@ -56,6 +56,9 @@ func PluginNext(err error) (string, bool) {
 	if _, ok := errors.AsType[*newestUnread](err); ok {
 		return "gragas plugin list", true
 	}
+	if IsUnrunPlugin(err) && errors.Is(err, port.ErrModule) {
+		return "gragas plugin list", true
+	}
 	if u, ok := errors.AsType[*unconfirmedCopy](err); ok {
 		return u.next(), true
 	}

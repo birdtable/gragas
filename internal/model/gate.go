@@ -383,6 +383,9 @@ type GateCause string
 
 // The causes, in the order of GateCauses.
 const (
+	// CausePlugin: the module of a tool's plugin did not compile at its
+	// first call, so the plugin was not run.
+	CausePlugin GateCause = "plugin"
 	// CauseTool: a tool that has bindings could not be asked.
 	CauseTool GateCause = "tool"
 	// CauseHistory: the repository's history could not be opened or read (no
@@ -409,7 +412,7 @@ const (
 
 // GateCauses is every cause, so that a table with a line for each is whole.
 func GateCauses() []GateCause {
-	return []GateCause{CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig}
+	return []GateCause{CausePlugin, CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig}
 }
 
 // NotChecked is a row of the project check that says something was not
@@ -433,6 +436,8 @@ type NotChecked struct {
 	Cause GateCause `json:"cause,omitempty"`
 	// Msg says what was not checked, and why.
 	Msg string `json:"msg"`
+	// Refused says the row's cause is a plugin whose module is refused.
+	Refused bool `json:"-"`
 }
 
 // ProjectCheck is gragas check in a project: the findings of its tool
