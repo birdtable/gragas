@@ -3,6 +3,7 @@ package coreapi
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -35,7 +36,7 @@ func TestAPartSeenThatThePinDoesNotHoldIsARow(t *testing.T) {
 	tracked := audit.TrackedFiles{Known: true, Paths: []string{"go.mod", "web/package.json"}}
 	said := func(s string) string { return s }
 	got := msgs(unfollowedTags(l, book, namesReact{}, tracked, said))
-	want := []string{"react: seen in web/package.json (depends on react); the pin does not follow it, so none of its rules applies: add part:react to tags in .gragas/pin.json"}
+	want := []string{"react: seen in web/package.json (depends on react); the pin does not follow it, so no rule that asks for it alone applies: gragas tags add part:react --apply"}
 	if !slices.Equal(got, want) {
 		t.Errorf("unfollowedTags = %q, want %q", got, want)
 	}
@@ -81,8 +82,8 @@ func TestATagOfAnyDimensionThatThePinLacksIsARow(t *testing.T) {
 		l := project.Loaded{Root: "/proj", PinPath: ".gragas/pin.json", Pin: model.Pin{Tags: tags}}
 		return msgs(unfollowedTags(l, book, namesReact{}, tracked, said))
 	}
-	react := "framework:react: seen in web/package.json (depends on react); the pin does not follow it, so none of its rules applies: add framework:react to tags in .gragas/pin.json"
-	charts := "library:charts: seen in web/charts.json; the pin does not follow it, so none of its rules applies: add library:charts to tags in .gragas/pin.json"
+	react := "framework:react: seen in web/package.json (depends on react); the pin does not follow it, so no rule that asks for it alone applies: gragas tags add framework:react --apply"
+	charts := "library:charts: seen in web/charts.json; the pin does not follow it, so no rule that asks for it alone applies: gragas tags add library:charts --apply"
 	for name, c := range map[string]struct{ tags, want []string }{
 		"a pin with neither":            {nil, []string{react, charts}},
 		"a pin with one":                {[]string{"framework:react"}, []string{charts}},
@@ -91,6 +92,33 @@ func TestATagOfAnyDimensionThatThePinLacksIsARow(t *testing.T) {
 	} {
 		if got := row(c.tags...); !slices.Equal(got, c.want) {
 			t.Errorf("%s: unfollowedTags = %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+// TestTheRowsWordsHoldForARuleThatNamesTwoTagsOfOneDimension: the pin holds one
+// of the two, so the rule applies while the other is said as not followed; the
+// words speak of a rule that asks for that one alone, which does not apply.
+// Planted failure: the row says none of the tag's rules applies.
+func TestTheRowsWordsHoldForARuleThatNamesTwoTagsOfOneDimension(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Signs: []model.Sign{{Dimension: "library", Tag: "charts", Pattern: "**/charts.json"}}}
+	tags := []string{"part:base", "library:maps"}
+	l := project.Loaded{Root: "/proj", PinPath: ".gragas/pin.json", Pin: model.Pin{Tags: tags}}
+	rows := msgs(unfollowedTags(l, book, namesReact{}, audit.TrackedFiles{Known: true, Paths: []string{"charts.json"}}, func(s string) string { return s }))
+	if len(rows) != 1 || !strings.Contains(rows[0], "no rule that asks for it alone applies") {
+		t.Fatalf("unfollowedTags = %q", rows)
+	}
+	scope := project.DeclaredScope(book, tags)
+	for name, c := range map[string]struct {
+		asks []string
+		want project.Verdict
+	}{
+		"both of the dimension": {[]string{"library:charts", "library:maps"}, project.InScope},
+		"the one seen alone":    {[]string{"library:charts"}, project.Applied{}.Verdict},
+	} {
+		if got := scope.Applies(model.Rule{ID: "base.general.1", Scope: &model.RuleScope{Tags: c.asks}}).Verdict; got != c.want {
+			t.Errorf("%s: verdict %v, want %v", name, got, c.want)
 		}
 	}
 }

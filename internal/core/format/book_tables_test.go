@@ -661,6 +661,20 @@ func TestLoadTablesReadsTheVocabulary(t *testing.T) {
 	}
 }
 
+// TestTwoTagsWrittenTheSameAreRefused: a tag of a dimension, bare, and the
+// same one behind its dimension's name are one name in a pin. Risk: a project
+// declares a tag and the rulebook takes it for either of two.
+func TestTwoTagsWrittenTheSameAreRefused(t *testing.T) {
+	t.Parallel()
+	err := oneNameATag([]model.VocabularyTag{{ID: "go", Dimension: "language"}, {ID: "go", Dimension: "part"}, {ID: "language.go", Dimension: "language"}})
+	if !errors.Is(err, ErrBadTables) || !strings.Contains(err.Error(), `"go" and "language.go" are both written language:go`) {
+		t.Errorf("oneNameATag = %v, want both tags named", err)
+	}
+	if err := oneNameATag([]model.VocabularyTag{{ID: "go", Dimension: "language"}, {ID: "go", Dimension: "part"}}); err != nil {
+		t.Errorf("one id in two dimensions: %v", err)
+	}
+}
+
 // TestTheStructureIsTheTagsInTheirOrder: the layers, parts, concerns and kinds
 // of a tables book are its tags, in the order the vocabulary lists them, and a
 // tag with no place in that shape is left out.

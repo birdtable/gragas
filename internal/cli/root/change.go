@@ -79,6 +79,8 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: coreapi.NextOf(err, "gragas validate")})
 	case errors.Is(err, coreapi.ErrDocsOutside):
 		return s.end(ending{word: model.Usage, what: coreapi.ErrDocsOutside.Error(), next: helpLine(c)})
+	case errors.Is(err, coreapi.ErrTagUnchanged):
+		return s.end(ending{word: model.Done, what: err.Error()})
 	case errors.Is(err, coreapi.ErrNothingToUpgrade):
 		return s.end(ending{word: model.Done, what: err.Error()})
 	case err != nil:

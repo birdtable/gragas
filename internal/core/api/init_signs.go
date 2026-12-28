@@ -123,7 +123,7 @@ func unfollowedTags(l project.Loaded, book model.Book, deps port.Dependencies, t
 		if s.Dimension == model.PartDimension {
 			name = s.Tag
 		}
-		out = append(out, model.NotChecked{Msg: name + ": seen in " + where[i] + "; the pin does not follow it, so none of its rules applies: add " + tag + " to tags in " + l.PinPath})
+		out = append(out, model.NotChecked{Msg: name + ": seen in " + where[i] + "; the pin does not follow it, so no rule that asks for it alone applies: gragas tags add " + tag + " --apply"})
 	}
 	return out
 }

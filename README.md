@@ -119,6 +119,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas explain` | Explain a rule or a tool entry by what is bound to it |
 | `gragas query` | Answer one question about the rules, asked in SQL |
 | `gragas schema` | List the tables and columns a query reads |
+| `gragas tags` | Add or remove a tag of the project's pin |
 | `gragas preset` | Write every tool's preset from the rulebook's bindings |
 | `gragas docs` | Write the rulebook's pages for a docs site into a folder |
 | `gragas explorer` | Write the explorer for this rulebook into a folder |
