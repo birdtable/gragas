@@ -992,15 +992,15 @@ func TestABatchLiesInABoundedNumberOfFolders(t *testing.T) {
 func TestABatchHoldsNoTwoPathsThatDifferInTheirExtensionAlone(t *testing.T) {
 	t.Parallel()
 	r := newRig(t)
-	for n := 1; n <= 4; n++ {
+	for n := 1; n <= 6; n++ {
 		r.say(n, "")
 	}
-	got, err := r.run(model.Isolated, theCase(3, "src/index.ts"), theCase(3, "src/index.tsx"), theCase(3, "src/index.test.ts"))
-	if err != nil || len(got) != 3 {
-		t.Fatalf("Run = %d cells, %v, want 3", len(got), err)
+	got, err := r.run(model.Isolated, theCase(3, "src/index.ts"), theCase(3, "src/index.tsx"), theCase(3, "src/index.d.ts"), theCase(3, "src/index.test.ts"))
+	if err != nil || len(got) != 4 {
+		t.Fatalf("Run = %d cells, %v, want 4", len(got), err)
 	}
-	if len(r.calls) != 4 {
-		t.Errorf("%d reads, want 4: two sides of 2 batches", len(r.calls))
+	if len(r.calls) != 6 {
+		t.Errorf("%d reads, want 6: two sides of 3 batches", len(r.calls))
 	}
 }
 

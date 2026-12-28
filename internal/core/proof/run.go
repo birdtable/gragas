@@ -643,8 +643,10 @@ func crowded(used map[string]bool, at string) bool {
 	return false
 }
 
-// stem is at less its extension.
-func stem(at string) string { return strings.TrimSuffix(at, path.Ext(at)) }
+// stem is at less its extension, and less the .d of a declaration file.
+func stem(at string) string {
+	return strings.TrimSuffix(strings.TrimSuffix(at, path.Ext(at)), ".d")
+}
 
 // found is one diagnostic of a side, its path made relative to the folder.
 type found struct{ key, path string }

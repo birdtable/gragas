@@ -80,11 +80,17 @@ func TestProveSaysWhenCasesOfOtherRulesRunToo(t *testing.T) {
 // Risk: a person takes a rule's run for the proof a release asks for.
 func TestProveSaysWhatIsStillToProve(t *testing.T) {
 	t.Parallel()
-	if have := unproved(coreapi.Proved{}); have != nil {
+	s := &session{p: newJournal(t, nil, "prove").p}
+	if have := s.unproved(model.ProveRequest{}, coreapi.Proved{}); have != nil {
 		t.Errorf("with nothing left the notes are %#v, want none", have)
 	}
-	want := []model.Block{model.Note{Text: "2 cases of the same tools still to be proved before a release: gragas prove --apply proves every rule"}}
-	if have := unproved(coreapi.Proved{Unproved: 2}); !slices.Equal(have, want) {
-		t.Errorf("the notes are %#v, want %#v", have, want)
+	for line, req := range map[string]model.ProveRequest{
+		"gragas prove --apply":                  {Only: []string{"go.a.1"}, Force: true, Level: model.Isolated},
+		"gragas prove --level isolated --apply": {Only: []string{"go.a.1"}, Force: true, Level: model.Isolated, LevelNamed: true},
+	} {
+		want := []model.Block{model.Note{Text: "2 cases of the same tools still to be proved before a release: " + line + " proves every rule"}}
+		if have := s.unproved(req, coreapi.Proved{Unproved: 2}); !slices.Equal(have, want) {
+			t.Errorf("the notes are %#v, want %#v", have, want)
+		}
 	}
 }

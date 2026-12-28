@@ -34,7 +34,7 @@ func TestNarrowRunsTheFoldersThatHoldACaseAsked(t *testing.T) {
 		"no grid":              {run: []model.RuleID{"go.a.1", "go.b.1"}, unproved: 1},
 		"every cell fresh":     {grid: proven(jobs)},
 		"the rule's one fresh": {grid: proven(jobs)[:1], unproved: 2},
-		"forced":               {grid: proven(jobs), force: true, run: []model.RuleID{"go.a.1", "go.b.1"}, unproved: 1},
+		"forced":               {grid: proven(jobs), force: true, run: []model.RuleID{"go.a.1", "go.b.1"}},
 	} {
 		p := proof.Plan(jobs, row.grid, row.force)
 		unproved, err := proof.Narrow(nil, &p, row.grid, asked, row.force)
