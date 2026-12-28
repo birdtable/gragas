@@ -1,3 +1,5 @@
+// Package rendered compares rendered files with the tree. It is product code:
+// it stays in gragas until a second live program needs it.
 package rendered
 
 import (
@@ -25,8 +27,7 @@ type File struct {
 // The compare is on bytes, never on text, so a file that differs only in its
 // line ends (\r\n for \n) differs. With no file it answers ErrNoFile.
 //
-// It holds no path of its own and names no command or folder, and it does not
-// call Splice.
+// It holds no path of its own and names no command or folder.
 func Compare(files []File, read func(path string) ([]byte, error)) ([]string, error) {
 	if len(files) == 0 {
 		return nil, ErrNoFile

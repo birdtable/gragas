@@ -7,7 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/rendered"
+	"github.com/birdtable/go-files/splice"
+
 	"github.com/birdtable/gragas/internal/sharedrow"
 )
 
@@ -27,7 +28,7 @@ var ErrNoBlock = errors.New("no generated block")
 
 // Lint is the lint file current with the generated block written from t.
 func (t *Table) Lint(current []byte) ([]byte, error) {
-	b, err := rendered.Splice(current, BeginMark, EndMark, dedent(t.rows()))
+	b, err := splice.Splice(current, BeginMark, EndMark, dedent(t.rows()))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w between %q and %q: %w", t.LintFile, ErrNoBlock, BeginMark, EndMark, err)
 	}
@@ -556,9 +557,9 @@ func (t *Table) withPrograms(lines []string) ([]string, error) {
 // replaced by rows. A file with neither marker is returned as it is.
 func (t *Table) withBlock(lines []string, what, beginMark, endMark, rows string) ([]string, error) {
 	text := strings.Join(lines, "")
-	out, err := rendered.Splice([]byte(text), beginMark, endMark, dedent(rows))
+	out, err := splice.Splice([]byte(text), beginMark, endMark, dedent(rows))
 	switch {
-	case errors.Is(err, rendered.ErrNoMarker) && !hasLine(text, beginMark) && !hasLine(text, endMark):
+	case errors.Is(err, splice.ErrNoMarker) && !hasLine(text, beginMark) && !hasLine(text, endMark):
 		return lines, nil
 	case err != nil:
 		return nil, fmt.Errorf("%s: %w: the %s block between %q and %q: %w", t.LintFile, ErrNoBlock, what, beginMark, endMark, err)
