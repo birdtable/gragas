@@ -1,3 +1,0 @@
-kind: Fixed
-body: "`gragas release` makes a release when only a plugin, a guide or checker code differs from the last release. The size of a plugin change is the size of the plugin's own step, and the plan and the proposed release note name it."
-time: 2026-12-27T21:45:00.000000000Z
