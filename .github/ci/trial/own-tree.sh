@@ -126,15 +126,30 @@ gg fetch --apply
 mkdir -p "$repo/${own%/*}"
 cp "$work/project.yml" "$repo/$own"
 echo "---------------- preset --apply"
-# A build that fails is tried once more, each try timed; the check and the upload go on either way.
-for try in 1 2; do
+# The released gragas first, timed. Where it fails, the same version is built here with a longer limit of one plugin
+# call and a report of the slowest call, and it makes the files and the check. That build is for a trial alone, never
+# for a gate or a release. A failure of the second is shown too, and the check and the upload still go on.
+made="the released gragas $GRAGAS_VERSION, at the product's limit of one plugin call"
+started=$SECONDS
+if gg preset --apply; then
+  echo "preset --apply ended 0 after $((SECONDS - started)) s"
+else
+  echo "::warning::preset --apply failed after $((SECONDS - started)) s with the released gragas"
+  GOBIN="$work/slow" GOTOOLCHAIN="$go_pin" go install -ldflags "-X main.callLimit=10m -X main.callReport=$work/calls.txt" \
+    "github.com/birdtable/gragas/cmd/gragas@$GRAGAS_VERSION"
+  gragas=$work/slow/gragas
+  made="gragas $GRAGAS_VERSION built in this run with a 10 minute limit of one plugin call, a trial's build alone"
   started=$SECONDS
-  if gg preset --apply; then
-    echo "preset --apply try $try ended 0 after $((SECONDS - started)) s"
-    break
+  code=0
+  gg preset --apply || code=$?
+  echo "preset --apply ended $code after $((SECONDS - started)) s with the built gragas"
+  # Each run of gragas writes its own slowest call over this file, so it is read before the check.
+  if [ -f "$work/calls.txt" ]; then
+    echo "slowest plugin call (plugin, operation, nanoseconds):"
+    tee "$out/slowest-call.txt" <"$work/calls.txt"
   fi
-  echo "::warning::preset --apply try $try failed after $((SECONDS - started)) s"
-done
+fi
+echo "preset and check were run by $made" | tee "$out/made-by.txt"
 
 echo "================ what was written"
 git -C "$repo" add -A
