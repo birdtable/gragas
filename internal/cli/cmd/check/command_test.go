@@ -17,6 +17,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestMain starts from the shared test setup.
@@ -295,10 +296,12 @@ func TestAPluginNotRunEndsNotReady(t *testing.T) {
 	// a refused module, on the plugin list, is asked in core/api, where the
 	// host's error may be named
 	for _, why := range []string{"over the time limit while compiling", "the system refused the compiler"} {
+		w, root := porttest.UnrunBook(t, errors.New(why))
+		_, _, unrun := coreapi.BindEntries(w.Ports(), coreapi.ProjectAsk{}, root)(context.Background(), model.Binding{Tool: "lint-a", Key: "known"}, false)
 		s := newInBook()
-		s.err = &coreapi.UnrunPlugin{Err: fmt.Errorf("the plugin demo-plugin 1.1.1 could not be opened: %w", errors.New(why))}
+		s.err = unrun
 		runCheck(t, s)
-		if e := *s.ended; e.Word != model.NotReady || !strings.Contains(e.What, "demo-plugin 1.1.1") || !strings.Contains(e.What, why) || e.Next != "gragas version" {
+		if e := *s.ended; e.Word != model.NotReady || !strings.Contains(e.What, "standin 1.0.0") || !strings.Contains(e.What, why) || e.Next != "gragas version" {
 			t.Errorf("%s ended %+v; want not ready on gragas version", why, e)
 		}
 	}

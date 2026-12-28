@@ -9,17 +9,17 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// UnrunPlugin is a call of an installed plugin whose module did not compile,
+// unrunPlugin is a call of an installed plugin whose module did not compile,
 // at its first call. It is not ready. It matches what the host said, and no
 // older version of the plugin answers in its place.
-type UnrunPlugin struct {
+type unrunPlugin struct {
 	// Several says other versions of the plugin are installed.
 	Several bool
 	// Err is the host's own error, which names the plugin and its version.
 	Err error
 }
 
-func (e *UnrunPlugin) Error() string {
+func (e *unrunPlugin) Error() string {
 	if e.Several {
 		return e.Err.Error() + "; no older version of it is used in its place"
 	}
@@ -27,16 +27,16 @@ func (e *UnrunPlugin) Error() string {
 }
 
 // Unwrap is ErrNotReady and the host's error.
-func (e *UnrunPlugin) Unwrap() []error { return []error{ErrNotReady, e.Err} }
+func (e *unrunPlugin) Unwrap() []error { return []error{ErrNotReady, e.Err} }
 
-// IsUnrunPlugin is whether err is a plugin whose module did not compile.
-func IsUnrunPlugin(err error) bool {
-	_, ok := errors.AsType[*UnrunPlugin](err)
+// isUnrunPlugin is whether err is a plugin whose module did not compile.
+func isUnrunPlugin(err error) bool {
+	_, ok := errors.AsType[*unrunPlugin](err)
 	return ok
 }
 
 // firstCall is an opened plugin whose calls say a module that did not compile
-// as UnrunPlugin. several is that other versions of it are installed.
+// as unrunPlugin. several is that other versions of it are installed.
 type firstCall struct {
 	port.Plugin
 	several bool
@@ -44,7 +44,7 @@ type firstCall struct {
 
 func (f firstCall) said(err error) error {
 	if errors.Is(err, port.ErrNotCompiled) {
-		return &UnrunPlugin{Several: f.several, Err: err}
+		return &unrunPlugin{Several: f.several, Err: err}
 	}
 	return err
 }

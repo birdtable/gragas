@@ -329,3 +329,9 @@ func PluginsInCheck(ctx context.Context, p port.Ports, start, pinFile string, as
 
 // BareBuild names the second build of a built file for the tests.
 type BareBuild = bareBuild
+
+// IsUnrunPlugin is whether err is a plugin whose module did not compile.
+func IsUnrunPlugin(err error) bool { return isUnrunPlugin(err) }
+
+// UnrunAs is err as a plugin's first call says it.
+func UnrunAs(err error) error { return firstCall{}.said(err) }

@@ -99,7 +99,7 @@ func TestAProjectCheckRowOfAPluginNotRunHasThePluginCause(t *testing.T) {
 	t.Parallel()
 	for name, why := range whyNotRun() {
 		// the command's next line over the same error
-		next, _ := coreapi.PluginNext(&coreapi.UnrunPlugin{Err: notRun("a-lint", "1.0.0", why)})
+		next, _ := coreapi.PluginNext(coreapi.UnrunAs(notRun("a-lint", "1.0.0", why)))
 		if (next == "gragas plugin list") != errors.Is(why, port.ErrModule) || next == "" {
 			t.Errorf("%s: next %q", name, next)
 		}

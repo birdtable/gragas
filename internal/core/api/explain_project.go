@@ -16,11 +16,9 @@ package coreapi
 import (
 	"context"
 	"fmt"
-	"path"
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -237,69 +235,6 @@ func (r *projectRead) preset(ctx context.Context) ([]model.PresetEntry, error) {
 	r.judged = judgedIn(units, rules)
 	r.joined = link.JoinedPreset(r.idx.PresetEntries(), r.idx.ByHand, func(i int) bool { return r.judged(model.RuleID(r.idx.Preset[i].Rule)) })
 	return r.joined, nil
-}
-
-// toolRow is tool's row in the unit at dir: its config files and the
-// observation of each entry, at each target the release binds it at.
-func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.ProjectTool {
-	row := model.ProjectTool{Tool: tool, Files: []string{}, Observations: []model.ObservedEntry{}}
-	if r.ask.Readers.Refused != "" {
-		row.Unknown = "the tool configs were not read: " + r.ask.Readers.Refused
-		return row
-	}
-	if m, found, err := r.manifestOf(ctx, tool); err != nil {
-		row.Unknown = err.Error()
-		return row
-	} else if found && m.Config != nil && m.Config.RuleFiles != nil {
-		return r.ruleFileRow(ctx, row, m, dir)
-	}
-	files, err := r.configOf(ctx, tool, dir)
-	if err != nil {
-		row.Unknown = err.Error()
-		return row
-	}
-	for _, f := range files {
-		row.Files = append(row.Files, f.Path)
-	}
-	preset, err := r.preset(ctx)
-	if err != nil {
-		row.Unknown = err.Error()
-		return row
-	}
-	tracked, base := trackedFiles(ctx, r.l.Root, r.ask.OpenHistory), ""
-	if len(files) > 0 && path.Dir(files[0].Path) != "." {
-		base = path.Dir(files[0].Path)
-	}
-	for _, target := range r.targetsOf(tool) {
-		entries, err := r.entriesOf(ctx, tool, target, files)
-		if err != nil {
-			row.Unknown = err.Error()
-			row.Observations = nil
-			return row
-		}
-		held, err := r.heldWords(ctx, tool, target, entries)
-		if err != nil {
-			row.Unknown, row.Observations = err.Error(), nil
-			return row
-		}
-		for _, o := range link.Observe(tool, target, entries, preset).Entries {
-			if said, ok := held[o.Key]; ok {
-				o.Word, o.Reason = said.word, said.reason
-			}
-			seen := r.observed(tool, target, o)
-			r.sayMasked(&seen, tracked, base, o.Key, entries)
-			row.Observations = append(row.Observations, seen)
-		}
-	}
-	return row
-}
-
-// sayMasked gives seen what it quotes of the config, its reason and its
-// exceptions, each masked by the names list and then escaped.
-func (r *projectRead) sayMasked(seen *model.ObservedEntry, tracked audit.TrackedFiles, base, key string, entries []plugin.Entry) {
-	show := maskedShown(r.names)
-	seen.Reason = show(seen.Reason)
-	seen.Except = exceptLines(tracked, base, key, entries, show)
 }
 
 // hereOf is where the working folder start is below the repository's root,
