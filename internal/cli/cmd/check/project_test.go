@@ -289,3 +289,19 @@ func TestTheClosingLineCountsTheNestedProjects(t *testing.T) {
 		}
 	}
 }
+
+// TestOwnLinesAreListedByGroup: each group is headed by what the person does
+// and how many lines it holds, and the suppressions are counted by rule. Risk:
+// a line to delete read as one to keep.
+func TestOwnLinesAreListedByGroup(t *testing.T) {
+	t.Parallel()
+	s := inProject(model.ProjectCheck{Own: []model.OwnEntry{{Word: model.OwnCovered, Msg: "one"}, {Word: model.OwnCovered, Msg: "two"}, {Word: model.OwnAdded, Msg: "three"}},
+		Suppressed: []model.SuppressedRule{{Rule: "go.a.1", Count: 3, Uncited: 1}}})
+	runCheck(t, s)
+	text := strings.Join(strings.Fields(sprint(s.ended.Lead)), " ")
+	for _, want := range []string{"delete the line (2)", "or drop it (1)", "go.a.1: 3, 1 with no waiver"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the listing holds %s; want %q", text, want)
+		}
+	}
+}

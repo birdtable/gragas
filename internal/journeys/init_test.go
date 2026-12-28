@@ -86,8 +86,9 @@ func TestInitThenValidateEndsDoneWithZeroRules(t *testing.T) {
 }
 
 // TestInitGoldens: init off a terminal without --apply (the plan, then
-// declined, exit 6), with --apply, and without --kind (usage, exit 2), at 80,
-// 60 and 40 columns, and validate over the rulebook init made. Risk: a plan
+// declined, exit 6), with --apply, without --kind (usage, exit 2), and with an
+// --installed that is no package name (usage, exit 2), at 80, 60 and 40 columns,
+// and validate over the rulebook init made. Risk: a plan
 // screen that moves unseen, a guard line that drops out of the transcript.
 func TestInitGoldens(t *testing.T) {
 	t.Parallel()
@@ -100,6 +101,7 @@ func TestInitGoldens(t *testing.T) {
 		{"init-done", append(append([]string{}, initFlags()...), "--apply"), 0},
 		{"init-usage", nil, 2},
 		{"init-project-usage", projectUsageFlags(), 2},
+		{"init-installed-usage", []string{"--kind", "project", "--installed", "../demo"}, 2},
 	}
 	for _, cols := range []string{"80", "60", "40"} {
 		for _, tc := range cases {

@@ -1,11 +1,16 @@
 package coreapi
 
 import (
+	"errors"
+	"fmt"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -50,5 +55,39 @@ func TestAMoveToFewerPartsNamesTheToolsThatGo(t *testing.T) {
 	one := model.Pin{Tags: []string{"part:base"}}
 	if got := (ProjectInit{Parts: []string{"base", "std"}, moved: &one}).goneTools(book); len(got) != 0 {
 		t.Errorf("more parts: %q", got)
+	}
+}
+
+// TestAReleaseRefusedOverItsHashHidesAListedNameInTheHint: the next step names
+// the rulebook and its version as the names list lets them be said, over a hash
+// a flag gave, over the lock's on a move of the parts and over a tag's.
+// Risk: a listed name in the line that says what to do. Planted: the name of
+// the rulebook, listed.
+func TestAReleaseRefusedOverItsHashHidesAListedNameInTheHint(t *testing.T) {
+	t.Parallel()
+	const listed = "zorbquux"
+	say := func(text string) string { return strings.ReplaceAll(text, listed, "<name>") }
+	was := model.Pin{Rulebook: listed, Version: "1.0.0"}
+	for name, c := range map[string]struct {
+		given bool
+		moved *model.Pin
+		want  string
+	}{
+		"a hash a flag gave": {given: true, want: "--content-hash"},
+		"a move's, the lock": {given: true, moved: &was, want: projectLockPath},
+		"a tag's":            {want: "--version"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := ProjectInit{Rulebook: listed, Version: "1.0.0", moved: c.moved}
+			refused := fmt.Errorf("%w: %w", ErrNotReady, &release.Refused{Cause: release.HashMismatch, Msg: "another tree", Given: c.given})
+			end, ok := errors.AsType[*apply.RefusedError](f.refusedPlan(refused, "gragas init", say))
+			if !ok {
+				t.Fatal("the plan does not end refused")
+			}
+			if strings.Contains(end.Hint, listed) || !strings.Contains(end.Hint, "<name>") || !strings.Contains(end.Hint, c.want) {
+				t.Errorf("the hint is %q; want one of %s that hides the listed name", end.Hint, c.want)
+			}
+		})
 	}
 }

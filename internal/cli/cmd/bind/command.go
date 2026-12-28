@@ -38,7 +38,7 @@ func Row() kit.Command {
 
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
-	var target, severity, runPoint, pairPath, bad, good string
+	var target, severity, runPoint, pairPath, bad, good, value string
 	var options []string
 	var rung, pair int
 	c := &cobra.Command{
@@ -50,6 +50,9 @@ approve, writes a preset of this one binding, and the entry is
 looked for in what the plugin reads back from it. An unknown rule,
 an entry not found there or read there as off, an entry the rule is
 bound to already and a rule with no example pair are refused.
+
+--value is the value the entry is given, as JSON or as text. A tool
+that keeps each rule in a file of its own takes the rule's body there.
 
 A rule with no pair takes one from --bad and --good, two files or
 two folders, which bind copies below pairs/ and names on the
@@ -72,6 +75,11 @@ rule's line in the same plan.
 		if bound.Options, err = optionsOf(options); err != nil {
 			return s.Exit(s.End(kit.Ending{Word: model.Usage, What: err.Error(), Next: "gragas bind --help"}))
 		}
+		if c.Flags().Changed("value") {
+			if bound.Value, err = valueOfWord(value); err != nil {
+				return s.Exit(s.End(kit.Ending{Word: model.Usage, What: "--value: " + err.Error(), Next: "gragas bind --help"}))
+			}
+		}
 		return s.Exit(s.Bind(cmd.Context(), cmd, model.BindStoredRule{ID: model.RuleID(args[0]), Binding: bound, Bad: filepath.ToSlash(bad), Good: filepath.ToSlash(good)}))
 	}
 	c.Flags().StringVar(&target, "target", "source", "What the entry is about")
@@ -79,6 +87,7 @@ rule's line in the same plan.
 	c.Flags().IntVar(&rung, "rung", 0, "How the entry holds the rule")
 	c.Flags().StringVar(&runPoint, "run-point", "", kit.RunPointUsage())
 	c.Flags().StringArrayVar(&options, "option", nil, "An option of the entry as name=value; repeat it for each")
+	c.Flags().StringVar(&value, "value", "", "The value of the entry, as JSON or text")
 	c.Flags().IntVar(&pair, "pair", 0, "The number of the pair that proves the binding")
 	c.Flags().StringVar(&pairPath, "pair-path", "", "The path the pair stands at where it is run")
 	c.Flags().StringVar(&bad, "bad", "", "A file or folder the entry reports, for a rule with no pair")
@@ -104,15 +113,37 @@ func optionsOf(words []string) (map[string]any, error) {
 		if _, twice := out[name]; twice {
 			return nil, fmt.Errorf("--option %s is given twice", name)
 		}
-		value, err := coreapi.ValueOf(text)
+		value, err := wordValue(text)
 		if err != nil {
-			// JSON that cannot be held as written is refused, not kept as text
-			if json.Valid([]byte(text)) {
-				return nil, fmt.Errorf("--option %s: %w", name, err)
-			}
-			value = text
+			return nil, fmt.Errorf("--option %s: %w", name, err)
 		}
 		out[name] = value
 	}
 	return out, nil
+}
+
+// valueOfWord is the value of the --value word, read as an option's is; null
+// is no value.
+func valueOfWord(text string) (any, error) {
+	if strings.TrimSpace(text) == "" {
+		return nil, errors.New("an empty word is no value")
+	}
+	value, err := wordValue(text)
+	if err == nil && value == nil {
+		err = errors.New("null is no value")
+	}
+	return value, err
+}
+
+// wordValue is text read as JSON where it is JSON and as text where it is not.
+// JSON that cannot be held as written is refused, not kept as text.
+func wordValue(text string) (any, error) {
+	value, err := coreapi.ValueOf(text)
+	if err == nil {
+		return value, nil
+	}
+	if json.Valid([]byte(text)) {
+		return nil, fmt.Errorf("the word is JSON: %w", err)
+	}
+	return text, nil
 }

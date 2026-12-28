@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"context"
 	"errors"
 	"maps"
 	"strings"
@@ -266,6 +267,124 @@ func TestAPinWithNoHashTakesNoPackage(t *testing.T) {
 			notTaken(t, w, hash, err)
 			if len(tree.opened) > 0 {
 				t.Errorf("opened %v; want no folder opened", tree.opened)
+			}
+		})
+	}
+}
+
+// TestALookByAHashIsLookingsOwn: a look for a release by a hash the caller has
+// answers what looking does, in its order: the fetched copy, the filled one,
+// and the package where a place is given. A hash that is empty or in no form is
+// refused, and is not taken for a release that is not here.
+//
+// Risk: a release with no hash is told as not fetched, so its reader goes on to
+// the source; or a look that names no package fills a copy from one.
+func TestALookByAHashIsLookingsOwn(t *testing.T) {
+	t.Parallel()
+	files := lookingFiles("one\n")
+	w, root := lookingWorld(t, packagedAt(packagePlace, files))
+	p := w.Ports()
+	want := release.Want{Source: lookingFrom, Version: "1.0.0", ContentHash: porttest.TreeSum(files), Name: "rulebook"}
+	for cause, hash := range map[release.Cause]string{release.HashEmpty: "", release.HashForm: "main"} {
+		bad := want
+		bad.ContentHash = hash
+		_, err := lookedUp(t.Context(), p, bad, root, packagePlace)
+		if ref, ok := errors.AsType[*release.Refused](err); !ok || ref.Cause != cause || errors.Is(err, port.ErrNotFetched) {
+			t.Errorf("a look by the hash %q = %v; want it refused as %s", hash, err, cause)
+		}
+	}
+	_, err := lookedUp(t.Context(), p, want, root, "")
+	notTaken(t, w, want.ContentHash, err)
+
+	filled, err := lookedUp(t.Context(), p, want, root, packagePlace)
+	if err != nil || !filled.Filled || textIn(t, w, filled) != "one\n" {
+		t.Fatalf("a look with the package = %+v, %v; want a copy filled from it", filled, err)
+	}
+	if again, err := lookedUp(t.Context(), p, want, "", ""); err != nil || again != filled {
+		t.Errorf("a look with no package = %+v, %v; want the copy filled before, %+v", again, err, filled)
+	}
+	fetched, err := p.Medium.Release(t.Context(), lookingFrom, "1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := lookedUp(t.Context(), p, want, root, packagePlace); err != nil || got.Filled || got.Root != fetched.Root {
+		t.Errorf("a look = %+v, %v; want the fetched copy at %s", got, err, fetched.Root)
+	}
+}
+
+// askedInOrder is a medium that keeps what was asked of the source and what was
+// filled, in order.
+type askedInOrder struct {
+	port.Medium
+	calls []string
+}
+
+func (m *askedInOrder) Release(ctx context.Context, from, version string) (model.Placed, error) {
+	m.calls = append(m.calls, "release")
+	return m.Medium.Release(ctx, from, version)
+}
+
+func (m *askedInOrder) Tag(ctx context.Context, from, version string) (model.TagInfo, error) {
+	m.calls = append(m.calls, "tag")
+	return m.Medium.Tag(ctx, from, version)
+}
+
+func (m *askedInOrder) Fill(ctx context.Context, hash string, files func(put func(string, []byte) error) error) (model.Root, error) {
+	m.calls = append(m.calls, "fill")
+	return m.Medium.Fill(ctx, hash, files)
+}
+
+// TestNoPackageFillsACopyBeforeItsTagIsAsked: the release's package is
+// installed, and no copy of it is in the releases cache. Where only a copy
+// that is there already may be read, nothing is filled. Where the package is
+// taken, the tag is asked first.
+//
+// Risk: a look made before the tag's word names the package, so what a pull
+// request installed fills the cache by a hash that it wrote itself. Planted: the
+// package's place in the look of each of the first three.
+func TestNoPackageFillsACopyBeforeItsTagIsAsked(t *testing.T) {
+	t.Parallel()
+	files := lookingFiles("one\n")
+	sum := porttest.TreeSum(files)
+	pin := pinned{role: "project", rulebook: "rulebook", version: "1.0.0", source: lookingFrom, hash: sum, field: "the lock"}
+	rs := Releases{Cache: "/cache/releases", Fetch: true}
+	for name, c := range map[string]struct {
+		read func(ctx context.Context, p port.Ports, root model.Root) error
+		want string
+	}{
+		"init, no package named": {want: "release", read: func(ctx context.Context, p port.Ports, root model.Root) error {
+			_, err := (&InitPackage{Root: root}).read(ctx, p, rs, pin, true)
+			return err
+		}},
+		"upgrade, the lock's release": {want: "release", read: func(ctx context.Context, p port.Ports, root model.Root) error {
+			_, err := (&upgradePackages{to: InitPackage{Root: root}}).ofLock(ctx, p, rs, pin)
+			return err
+		}},
+		"a copy by a typed hash": {want: "", read: func(ctx context.Context, p port.Ports, _ model.Root) error {
+			_, err := filledCopy(ctx, p, Releases{Cache: rs.Cache}, pin)
+			return err
+		}},
+		"init, the package named": {want: "tag, fill", read: func(ctx context.Context, p port.Ports, root model.Root) error {
+			_, err := (&InitPackage{Root: root, Name: rulesPackage}).read(ctx, p, rs, pin, false)
+			return err
+		}},
+		"upgrade, the target": {want: "tag, fill", read: func(ctx context.Context, p port.Ports, root model.Root) error {
+			_, err := new(upgradePackages).target(root, packagePlace)(ctx, p, rs, pin)
+			return err
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, root := lookingWorld(t, packagedAt(packagePlace, files))
+			w.Seed(rs.Cache, map[string]string{})
+			w.SeedTag(lookingFrom, "v1.0.0", strings.Repeat("c", 40), porttest.TagMessage("rulebook", "1.0.0", sum))
+			p := w.Ports()
+			asked := &askedInOrder{Medium: p.Medium}
+			p.Medium = asked
+			// the files are no whole rulebook, so each read ends on an error
+			err := c.read(t.Context(), p, root)
+			if got := strings.Join(asked.calls, ", "); got != c.want {
+				t.Errorf("the medium was asked %q, and the read ended on %v; want %q", got, err, c.want)
 			}
 		})
 	}

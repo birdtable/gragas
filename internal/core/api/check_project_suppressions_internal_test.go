@@ -38,7 +38,7 @@ func TestANewIgnoreCommentWantsAWaiverThatClearsItsRule(t *testing.T) {
 		bound: []audit.Binding{{Rule: "go.b.1", Tool: "lint", Key: "bb"}, {Rule: "go.a.1", Tool: "lint", Key: "aa"}},
 		today: "2026-12-24", say: func(s string) string { return s },
 	}
-	lines := &ignoreLines{clears: s.clears}
+	lines := &ignoreLines{clears: s.clears, whole: true}
 	kept := lines.take([]audit.Counted{line(1, "a.go", "x() //nolint:aa // old")}, []audit.Counted{
 		line(9, "a.go", "x() //nolint:aa // old"),
 		line(2, "a.go", "x() //nolint:aa"),
@@ -54,6 +54,12 @@ func TestANewIgnoreCommentWantsAWaiverThatClearsItsRule(t *testing.T) {
 		line(13, "a.go", "x() //nolint // w-2"),
 		line(14, "a.go", "x() //nolint:aa // w-6"),
 	})
+	// every line, old and new, counts for its rule, and those a waiver clears
+	// are not among the uncited
+	rows := []model.SuppressedRule{{Rule: "go.a.1", Count: 11, Uncited: 9}, {Rule: "go.b.1", Count: 1, Uncited: 1}}
+	if got := suppressionChecks(s, lines, model.ProjectCheck{}).Suppressed; !slices.Equal(got, rows) {
+		t.Errorf("the suppressions by rule are %+v, want %+v", got, rows)
+	}
 	// the counts are not given what a waiver clears: lines 3 and 11
 	if len(kept) != 11 || slices.ContainsFunc(kept, func(c audit.Counted) bool { return c.Line == 3 || c.Line == 11 }) {
 		t.Errorf("left for the counts: %v", kept)
@@ -275,5 +281,20 @@ func ignoreKindsShareALine(t *testing.T) {
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("counted %v, want %v", got, want)
+	}
+}
+
+// TestLinesNotToldFromTheReleasesAreNotWhole: where a build failed, the lines
+// gragas wrote are counted with the project's own.
+//
+// Risk: the holds file counts the release's ignore lines as suppressions.
+func TestLinesNotToldFromTheReleasesAreNotWhole(t *testing.T) {
+	t.Parallel()
+	for whole, unsaid := range map[bool][]string{true: nil, false: {"the rows were not told apart"}} {
+		l := &ignoreLines{}
+		l.compared(RepoAudit{}, nil, nil, unsaid)
+		if l.whole != whole {
+			t.Errorf("with %q unsaid, whole %v; want %v", unsaid, l.whole, whole)
+		}
 	}
 }

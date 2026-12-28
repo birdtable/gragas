@@ -58,7 +58,7 @@ func TestWithNoBuildOneLineSaysTheLinesComeLater(t *testing.T) {
 	}
 	// its setting's line waits too, so a person is not told one place now and
 	// another after the approval
-	if !(*o.ways)["lint"] {
+	if _, waits := (*o.ways)["lint"]; !waits {
 		t.Error("the setting's line of a tool whose build waits is still said")
 	}
 }

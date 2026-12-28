@@ -8,6 +8,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
@@ -83,15 +84,24 @@ func releasedTools(tree port.Tree, got release.Fetched) (map[string]plugin.Tool,
 	return out, nil
 }
 
+// shippedRefs are the plugins the release got lists a manifest of, by the folders
+// they stand in.
+func shippedRefs(got release.Fetched) []model.PluginRef {
+	var out []model.PluginRef
+	for _, e := range got.List.Files {
+		steps := strings.Split(e.Path, "/")
+		if len(steps) == 4 && steps[0] == folderPlugins && steps[3] == pluginbundle.ManifestFile {
+			out = append(out, model.PluginRef{Name: steps[1], Version: steps[2]})
+		}
+	}
+	return out
+}
+
 // shippedPlugins is each tool's manifest the release ships, every version of it.
 func shippedPlugins(tree port.Tree, got release.Fetched) ([]plugin.Tool, error) {
 	var out []plugin.Tool
-	for _, e := range got.List.Files {
-		steps := strings.Split(e.Path, "/")
-		if len(steps) != 4 || steps[0] != folderPlugins || steps[3] != pluginbundle.ManifestFile {
-			continue
-		}
-		m, err := releasedTool(tree, got, steps[1], steps[2])
+	for _, ref := range shippedRefs(got) {
+		m, err := releasedTool(tree, got, ref.Name, ref.Version)
 		if err != nil {
 			return nil, err
 		}

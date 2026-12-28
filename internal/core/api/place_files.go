@@ -129,10 +129,23 @@ func placing(tree port.Tree, root model.Root, folder string, from toPlace, held 
 	} else if err != nil {
 		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
 	}
+	var replaced []project.Said
+	if from.fresh {
+		made, said, ok, err := freshCopy(folder, from, held, have, inWay)
+		if err != nil {
+			return project.Placing{}, nil, err
+		}
+		if ok {
+			out, replaced, inWay = made, said, nil
+		}
+	}
 	if len(inWay) == 0 {
 		// said over files left as they are, too: what a file leaves out doesn't
 		// hang on its write
 		out.Lines, out.Said = append(out.Lines, from.notes...), append(out.Said, from.said...)
+		for _, said := range replaced {
+			out.Lines, out.Said = append(out.Lines, said(asIs)), append(out.Said, said)
+		}
 		for _, in := range from.inputs {
 			if !slices.Contains(inputs, in) {
 				inputs = append(inputs, in)
@@ -142,21 +155,26 @@ func placing(tree port.Tree, root model.Root, folder string, from toPlace, held 
 	}
 	slices.SortFunc(inWay, func(a, b project.PlaceRefusal) int { return strings.Compare(a.Path, b.Path) })
 	var why, paths []string
+	fresh := ", or type it with --fresh to be asked about replacing"
 	for _, f := range inWay {
 		at := saidBy("/", f.Path, to.say)
-		why, paths = append(why, at+" "+f.Why+wouldGo(f, to.say)), append(paths, at)
+		why, paths = append(why, at+" "+f.Why+wouldGo(f, to.say, mostGone)), append(paths, at)
+		if !f.Changed() {
+			fresh = ""
+		}
 	}
 	return project.Placing{}, nil, &apply.RefusedError{Reason: strings.Join(why, "; "),
-		Hint: "move " + strings.Join(paths, " and ") + " away, or delete it to take the release's, then type " + to.again, Advice: true}
+		Hint: "move " + strings.Join(paths, " and ") + " away, or delete it to take the release's, then type " + to.again + fresh, Advice: true}
 }
 
 // mostGone is how many of a refused file's lines a refusal shows.
 const mostGone = 10
 
 // wouldGo says which lines of a refused file the release's file does not have,
-// which placing it would lose: the first mostGone, and how many more. A line
-// that ends otherwise is not lost. It says nothing of what is no plain file.
-func wouldGo(f project.PlaceRefusal, say func(string) string) string {
+// which placing it would lose: the first most, and how many more, or all of
+// them where most is 0. A line that ends otherwise is not lost. It says nothing
+// of what is no plain file.
+func wouldGo(f project.PlaceRefusal, say func(string) string, most int) string {
 	if f.Have == nil {
 		return ""
 	}
@@ -171,8 +189,8 @@ func wouldGo(f project.PlaceRefusal, say func(string) string) string {
 		return ", and the release's file has all its lines, in another order or with more"
 	}
 	more := ""
-	if n := len(gone) - mostGone; n > 0 {
-		gone, more = gone[:mostGone], fmt.Sprintf(" and %d more", n)
+	if n := len(gone) - most; most > 0 && n > 0 {
+		gone, more = gone[:most], fmt.Sprintf(" and %d more", n)
 	}
 	shown := make([]string, 0, len(gone))
 	for _, line := range gone {

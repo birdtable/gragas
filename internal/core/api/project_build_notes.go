@@ -52,9 +52,14 @@ func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugi
 	if err != nil {
 		return err
 	}
-	noteLines(lines, to)
+	// init's document holds the lines and says them with the other things to
+	// add; a command with no such document says them with its plan
+	if o.ways == nil {
+		noteLines(lines, to)
+		to.asked = append(to.asked, lines...)
+	}
 	noteOtherConfig(repo, o.folder, m, o.known, answered, to)
-	o.ways.take(m.Tool)
+	o.ways.take(m.Tool, lines...)
 	return nil
 }
 
@@ -142,10 +147,7 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 	}
 	for _, n := range got.NotDone {
 		note(func(say func(string) string) string {
-			where := ""
-			if len(n.Folders) > 0 {
-				where = " in " + say(strings.Join(n.Folders, ", "))
-			}
+			where := inFolders(n.Folders, say)
 			return fmt.Sprintf("%s can't do %s of %s%s: %s", say(tool), plugin.Shown(say(n.What)), say(n.Rule), where, plugin.Shown(saidWords(n.Why, say)))
 		})
 	}

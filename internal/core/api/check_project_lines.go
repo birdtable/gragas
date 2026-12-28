@@ -84,13 +84,14 @@ func (c *placedCheck) otherConfigs(repo fs.FS, tool, file string) []string {
 	return others
 }
 
-// besideModule adds the row of a config that is a program and is not the only
-// one of its tool. What it loads is judged by the tool's entries, so here only
-// which of the files the tool goes by is said.
+// besideModule says what of a config that is a program the tool's entries do
+// not: the import it lost, where it is the only one of its tool, and else which
+// of the files the tool goes by.
 func (c *placedCheck) besideModule(repo fs.FS, tool string, l plugin.AddLine) {
 	file := lineFile(c.l.Folder, l.File)
 	others := c.otherConfigs(repo, tool, file)
 	if len(others) == 0 {
+		c.lostImport(repo, tool, l)
 		return
 	}
 	// one config alone that imports ours is the one the tool goes by
@@ -101,6 +102,50 @@ func (c *placedCheck) besideModule(repo fs.FS, tool string, l plugin.AddLine) {
 	}
 	c.unchecked(tool + ": the rules placed for it may not be in force: " + otherConfig(strings.Join(others, ", "), tool) +
 		"; the line imports " + plugin.Shown(l.Target) + " and was asked for in " + file)
+}
+
+// lostImport adds the finding of a program that no longer names what l imports,
+// or imports it under a name nothing uses, and in which a must rule of tool was found not held, with the lines init
+// prints. With every rule held it may load it by another road, so nothing is
+// said.
+func (c *placedCheck) lostImport(repo fs.FS, tool string, l plugin.AddLine) {
+	file := lineFile(c.l.Folder, l.File)
+	text, err := readCapped(repo, file)
+	if err != nil {
+		return
+	}
+	named, unused := importUse(string(text), strings.TrimPrefix(l.Target, "./"))
+	if named && unused == "" {
+		return
+	}
+	must, _ := c.mustAt(tool, l)
+	off := func(f model.GateFinding) bool {
+		return f.Kind == model.GateToolConfig && f.File == file && slices.Contains(must, f.Rule)
+	}
+	if !slices.ContainsFunc(c.out.Findings, off) {
+		return
+	}
+	// a second import of one file takes a second name
+	n := 1
+	for _, before := range c.lines[tool] {
+		if before.File == l.File && before.Target != l.Target && before.Form == plugin.LineFormModule {
+			n++
+		}
+		if before.Target == l.Target && before.File == l.File {
+			break
+		}
+	}
+	add := moduleLines(tool, l.Target, n, wired{repo: projectFolder(repo, c.l.Folder)}, l.File)
+	why := file + " does not import " + plugin.Shown(l.Target) +
+		"; add " + add[0].Text + " (" + add[0].Where + ") and " + add[1].Text + " (" + add[1].Where + ")"
+	fix := "add the lines to " + file
+	if named {
+		why = file + " imports " + plugin.Shown(l.Target) + " and does not use " + plugin.Shown(unused) +
+			"; add ..." + plugin.Shown(unused) + ", (" + add[1].Where + ")"
+		fix = "add the line to " + file
+	}
+	c.out.Findings = append(c.out.Findings, gateFinding(model.GateWiringMissing, "the config of "+tool, file, 0,
+		tool+": the rules placed for it are not in force: "+why, fix))
 }
 
 // judgeLine adds the finding or the row of the one line l, which loads placed.

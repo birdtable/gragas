@@ -237,12 +237,23 @@ func ownLines(ask ProjectWiringAsk, files wired, ignore []string) ([]model.Wirin
 		return atPlace(wl, place, note)
 	}
 	pointer := model.WiringLine{Kind: model.WiringPointer, Text: PointerLine}
+	node, said := nodeLines(ask, files)
+	// what the step needs comes first: a finding ends in this note and the line
+	needs := baseRefSays
+	if gitlabAlone(files) {
+		needs = baseRefGitLab
+	}
+	if said != "" {
+		needs += "; " + said
+	}
 	out := []model.WiringLine{
 		hook(model.TierPreCommit, "gragas", check, ""),
 		hook(model.TierPrePush, "gragas", check, ""),
-		atPlace(model.WiringLine{Kind: model.WiringCI, Text: check}, files.ci(), "after the install"),
+		atPlace(model.WiringLine{Kind: model.WiringCI, Text: check}, files.ci(), needs+"; after the install"),
 		atPlace(pointer, files.in(model.WiringAsLine, "AGENTS.md", ""), "the line that points the agent at the rules"),
 	}
+	// the CI's node step stands before the line that runs check
+	out = slices.Insert(out, 2, node...)
 	// said once, for both hook lines: the setting it names moves every hook
 	if path.Dir(out[0].Place.File) == gitHooks {
 		out[0].Where += ". " + toTheRepositorysHooks
@@ -258,35 +269,4 @@ func ownLines(ask ProjectWiringAsk, files wired, ignore []string) ([]model.Wirin
 		out = append(out, atPlace(wl, files.in(model.WiringAsLine, ".gitignore", ""), ""))
 	}
 	return out, nil
-}
-
-// WithoutHook is the one row of the plan that names the wired tools no hook runs, each with why, "" when there are
-// none.
-func WithoutHook(w model.ProjectWiring) string {
-	rows := make([]string, len(w.NoHook))
-	for i, n := range w.NoHook {
-		rows[i] = n.Tool + " (" + n.Why + ")"
-	}
-	if len(rows) == 0 {
-		return ""
-	}
-	return "no hook line runs " + strings.Join(rows, ", ")
-}
-
-// ToolsFromRules is the one row of the plan that says which tools the rules
-// chose, "" when the tools were named or the rules use none.
-func ToolsFromRules(w model.ProjectWiring) string {
-	if len(w.FromRules) == 0 {
-		return ""
-	}
-	return fmt.Sprintf("--tools names no tool, so the rules of the parts and kinds choose them: %s", strings.Join(w.FromRules, ", "))
-}
-
-// WithoutAdapter is the one row of the plan that names the tools the release
-// ships no adapter for, "" when every tool has one.
-func WithoutAdapter(w model.ProjectWiring) string {
-	if len(w.Without) == 0 {
-		return ""
-	}
-	return fmt.Sprintf("the release ships no adapter for %s, so no import and no install line is printed for them", strings.Join(w.Without, ", "))
 }

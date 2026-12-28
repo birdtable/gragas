@@ -78,6 +78,9 @@ func (s *session) presetWritten(ctx context.Context, c *cobra.Command, rep corea
 				rep.Files[i].State = coreapi.PresetWritten
 			}
 		}
+		if held, ok := s.data.(coreapi.PresetReport); ok {
+			rep.Lines = held.Lines
+		}
 		s.data = rep
 	}
 	return code
@@ -185,6 +188,10 @@ func (s *session) presetProject(ctx context.Context, c *cobra.Command, check boo
 		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
 	}
 	pask := k.projectAsk(string(here))
+	pask.Fresh = freshGiven(c)
+	if err := s.askCompiler(); err != nil {
+		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
+	}
 	rep, version, err := coreapi.ProjectPresetCheck(ctx, world, string(here), pinPath, pask)
 	if err != nil {
 		return s.presetNotReady(err)

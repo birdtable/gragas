@@ -177,6 +177,9 @@ func (t *Tool) envTakes(target string, chain []string, in within, depth int) err
 		}
 		return t.envOutside(target, line, path.Clean(dir), in.root)
 	}
+	if err := t.leftOut("the tool at "+hosttrust.Quote(target)+" starts "+hosttrust.Quote(line), fields[1], in); err != nil {
+		return err
+	}
 	return refused("the tool at "+hosttrust.Quote(target)+" starts "+hosttrust.Quote(line)+", and "+fields[1]+" is in no folder of the PATH a run is given",
 		"put "+fields[1]+" in a folder of the PATH, or point the setting at the program itself")
 }

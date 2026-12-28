@@ -10,7 +10,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // ofOtherParts is sc without the bindings, in each unit, of a tool the tools
@@ -76,6 +75,11 @@ func ofOtherParts(book model.Book, units []unit, sc scoped, sources []audit.Sour
 	return out, rows
 }
 
+// askedOf is bs without the tools gone says are of no unit's parts.
+func askedOf(bs []audit.Binding, gone map[string]bool) []audit.Binding {
+	return slices.DeleteFunc(slices.Clone(bs), func(b audit.Binding) bool { return gone[b.Tool] })
+}
+
 // askedNowhere is rows without those that ask for a tool gone says is of no
 // unit's parts; its counted row is ofOtherParts'.
 func askedNowhere(rows []model.NotChecked, gone map[string]bool) []model.NotChecked {
@@ -98,11 +102,20 @@ func everyTool(sc scoped) map[string]bool {
 
 // noPluginOf says of a tool that the release holds no plugin for it and none
 // is installed. Where what the release holds is not known, it says so of none.
-func noPluginOf(locked map[string]bool, bound map[string]plugin.Tool) func(string) bool {
+func noPluginOf(locked map[string]bool, installed func(string) bool) func(string) bool {
 	return func(tool string) bool {
-		_, installed := bound[tool]
-		return locked != nil && !locked[tool] && !installed
+		return locked != nil && !locked[tool] && !installed(tool)
 	}
+}
+
+// installed says whether a plugin of tool is installed, opened or not. Where one
+// did not open and its tool cannot be read, it may be any tool's.
+func (p pluginTools) installed(tool string) bool {
+	if _, opened := p.bound[tool]; opened || p.unopened == nil {
+		return opened
+	}
+	tools, unnamed := p.unopened()
+	return unnamed || tools[tool]
 }
 
 // partsLook is what ofOtherParts looks at in the project and the release.

@@ -33,7 +33,12 @@ func (e *Refused) Error() string { return e.Observed() }
 // what was being done, and unwraps to its cause.
 type Failed struct {
 	model.Caused
+	// late is a listing of a source's tags that ended at the deadline.
+	late bool
 }
+
+// Is matches port.ErrListingLate for a listing that ended at the deadline.
+func (f *Failed) Is(target error) bool { return f.late && target == port.ErrListingLate }
 
 // noIdentity is the not ready of a repository that commits as nobody, naming
 // what is missing: user.name, user.email or both, as gitrun says it. The fix
@@ -62,7 +67,7 @@ func (g *Git) failed(what string, err error) error {
 	if cerr != nil {
 		return fmt.Errorf("model new caused: %w", cerr)
 	}
-	return &Failed{c}
+	return &Failed{Caused: c}
 }
 
 // notReady is a *NotReady of what is observed, with the line that fixes it.

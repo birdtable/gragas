@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/rogpeppe/go-internal/testscript"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // TestScripts runs each script of testdata/scripts with the built gragas on
@@ -17,6 +19,8 @@ import (
 func TestScripts(t *testing.T) {
 	t.Parallel()
 	bin := gragasBin(t)
+	// a script starts the binary by name, so its lines are held here
+	scriptsOn(t, configtest.Inherited(), filepath.Join("testdata", "scripts"))
 	testscript.Run(t, testscript.Params{
 		Dir: filepath.Join("testdata", "scripts"),
 		Setup: func(env *testscript.Env) error {

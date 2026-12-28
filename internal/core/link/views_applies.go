@@ -37,8 +37,9 @@ SELECT * FROM c`},
 // logic, and no view of one holds a rule of the other.
 func ruleViews(prefix, from string) []port.Definition {
 	return []port.Definition{
-		{Name: prefix + "rule_packages", Query: `SELECT p.package_id, r.rule_id
-FROM ` + from + ` r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'`},
+		{Name: prefix + "rule_packages", Query: `SELECT a.package_id, a.rule_id
+FROM rule_answers a JOIN ` + from + ` r USING (rule_id)
+WHERE a.verdict = 'applies'`},
 		{Name: prefix + "package_rules", Query: `SELECT a.package_id, a.rule_id, s.scope_id
 FROM rule_answers a JOIN ` + from + ` r USING (rule_id) LEFT JOIN rule_scopes s USING (rule_id)
 WHERE a.verdict = 'applies'`},
