@@ -15,7 +15,7 @@ func mustOnly(book model.Book, findings []model.GateFinding) {
 	held := []model.GateKind{model.GateToolConfig, model.GateTierContract, model.GateProjectCheckMissing, model.GateNotJudged}
 	soft := map[model.RuleID]bool{}
 	for _, r := range book.Rules {
-		if r.Strength == model.Should || r.Strength == model.May || r.Status == model.Trial {
+		if softRule(r) {
 			soft[r.ID] = true
 			for _, a := range r.Aliases {
 				soft[a] = true
@@ -27,6 +27,11 @@ func mustOnly(book model.Book, findings []model.GateFinding) {
 			findings[i].Advisory = true
 		}
 	}
+}
+
+// softRule says r fails no run: a should, a may or a trial one.
+func softRule(r model.Rule) bool {
+	return r.Strength == model.Should || r.Strength == model.May || r.Status == model.Trial
 }
 
 // mustHeldBy are the must rules in force that one of the tools holds by a
