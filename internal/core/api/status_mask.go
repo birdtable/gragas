@@ -46,6 +46,11 @@ func maskedHolds(h *model.StatusHolds, say func(string) string) *model.StatusHol
 		o := &counts.Open[i]
 		o.Rule, o.Why = model.RuleID(model.Shown(say(string(o.Rule)))), model.Shown(say(o.Why))
 	}
+	counts.LeftOut = slices.Clone(counts.LeftOut)
+	for i := range counts.LeftOut {
+		r := &counts.LeftOut[i]
+		r.Rule, r.Path = model.RuleID(model.Shown(say(string(r.Rule)))), model.Shown(say(r.Path))
+	}
 	return &model.StatusHolds{Counts: &counts}
 }
 

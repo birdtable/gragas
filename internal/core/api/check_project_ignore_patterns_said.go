@@ -33,10 +33,10 @@ func patternChecks(s suppressions, lines *ignoreLines, out model.ProjectCheck) m
 	return out
 }
 
-// waivedLeftOut says whether a waiver of the rule id clears h: one at the
+// waivedLeftOut says whether a skip of the rule id clears h: one at the
 // folder wholly left out, or one at each file.
 func (s suppressions) waivedLeftOut(h leftOutHit, id string) bool {
-	open := func(at string) bool { return project.WaivedAt(s.waivers, model.RuleID(id), s.within(at), s.today) }
+	open := func(at string) bool { return project.SkippedAt(s.skips, model.RuleID(id), s.within(at), s.today) }
 	switch {
 	case h.unread != "":
 		return false

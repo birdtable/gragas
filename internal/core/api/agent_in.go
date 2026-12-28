@@ -91,7 +91,7 @@ func harnessAt(ctx context.Context, trust port.Trust, from harnessesFrom, root m
 // and the engine's version.
 func AgentsIn(ctx context.Context, p port.Ports, root model.Root, names []string, ask ProjectAsk) func(l Lines, run, engine string) *Change {
 	o := openHarnesses(ctx, p.Trust, harnessesFrom{bundles: p.Bundles, line: ask.Line}, root, slices.Compact(slices.Sorted(slices.Values(names))))
-	return func(l Lines, run, engine string) *Change { return o.change(p, root, ask, l, run, engine) }
+	return func(l Lines, run, engine string) *Change { return pinFirst(o.change(p, root, ask, l, run, engine)) }
 }
 
 // opened are the harnesses of an opt-in as they were opened: the names, where
@@ -224,4 +224,24 @@ func approveHint(line LineMaker, name, version string) string {
 		}
 	}
 	return "gragas plugin list"
+}
+
+// staleAgents says which command writes each harness's files anew, after
+// lines were kept: the plan writes the pin and leaves those files. The name is
+// the lock's, so the line maker quotes it; where it makes no line, or say hides
+// the name, the note holds no command.
+func staleAgents(lock model.LockRecord, added []model.Skip, line LineMaker, say func(string) string) (out []string) {
+	if len(added) == 0 {
+		return nil
+	}
+	for _, name := range lockedIn(lock) {
+		then := "write them anew for each harness plugin the lock names"
+		if line != nil && say(name) == name {
+			if typed, err := line([]string{"gragas", "init", "--agents", name, "--apply"}); err == nil {
+				then = "type " + typed
+			}
+		}
+		out = append(out, "the files for agents may still name what you kept: "+then)
+	}
+	return out
 }

@@ -80,7 +80,7 @@ func waiving(t *testing.T, p port.Ports, ask coreapi.ProjectAsk) (*coreapi.Chang
 	t.Helper()
 	return coreapi.Waive(t.Context(), p, model.ChangeAsk{Command: "gragas waive", Applies: "gragas waive --apply", Who: testWho, Run: "run-1"},
 		coreapi.LedgerAsk{Start: upRepo, PinFile: pinFile, Project: ask},
-		model.WaiveRule{Rule: "std.errors.2", Path: "internal/legacy", Reason: "Old code.", Kind: model.WaiverKinds()[0], Owner: "team-a", Expiry: "2027-01-01"})
+		model.WaiveRule{Rule: "std.errors.2", Path: "internal/legacy", Reason: "Old code.", Owner: "team-a", Expiry: "2027-01-01"})
 }
 
 // counting asks for a baseline of a rule of the stand-in, through the ports p.

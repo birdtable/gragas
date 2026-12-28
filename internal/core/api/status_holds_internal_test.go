@@ -45,7 +45,6 @@ func TestStatusShowsNoNumberForAHoldsFileThatIsOld(t *testing.T) {
 		"another release":          {pinned: "1.3.0", want: holdsOtherRelease},
 		"the pin changed":          {change: map[string]string{".gragas/pin.json": "{ }\n"}, want: holdsChanged},
 		"the lock changed":         {change: map[string]string{".gragas/lock.json": "{ }\n"}, want: holdsChanged},
-		"a waiver is new":          {change: map[string]string{".gragas/waivers.jsonl": "{}\n"}, want: holdsChanged},
 		"the checks are new":       {change: map[string]string{".gragas/checks.json": "{}\n"}, want: holdsChanged},
 		"a tool's config changed":  {change: map[string]string{".linter.yml": "off\n"}, want: holdsChanged},
 		"the file is not a record": {change: map[string]string{".gragas/holds.json": "{\n"}, want: holdsUnread},

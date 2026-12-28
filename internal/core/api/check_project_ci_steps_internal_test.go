@@ -44,7 +44,7 @@ func TestTheCIStepCheckReadsFromTheProjectsFolderThroughNoLink(t *testing.T) {
 			book: book, inPlay: []audit.Binding{{Rule: "a.b.1", Tool: tool}},
 			manifests: map[string]plugin.Tool{"lint": {Wiring: &plugin.Wiring{RunLine: &line}}},
 			waived:    func(string) (string, bool) { return "", false },
-			waivers:   []model.Waiver{{Rule: "a.b.1", Path: "x.sh", State: model.WaiverActive, Expiry: "2099-01-01"}},
+			skips:     []model.Skip{skipAt("a.b.1", "x.sh", "2099-01-01")},
 			today:     "2026-12-24",
 		}
 		in := wiredProject{l: project.Loaded{Folder: folder}, repo: repo, ask: ProjectAsk{
@@ -98,7 +98,7 @@ func TestACICallNotFollowedThatNamesTheToolIsListedAndNotCounted(t *testing.T) {
 			inPlay:    []audit.Binding{{Rule: "a.b.1", Tool: "lint"}},
 			manifests: map[string]plugin.Tool{"lint": {Wiring: &plugin.Wiring{RunLine: &line}}},
 			waived:    func(string) (string, bool) { return "", false },
-			waivers:   []model.Waiver{{Rule: "a.b.1", Path: waived, State: model.WaiverActive, Expiry: "2099-01-01"}},
+			skips:     []model.Skip{skipAt("a.b.1", waived, "2099-01-01")},
 			today:     "2026-12-24",
 		}
 		in := wiredProject{repo: repo, ask: ProjectAsk{

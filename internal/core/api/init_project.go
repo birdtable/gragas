@@ -3,9 +3,13 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
+	"time"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -59,6 +63,8 @@ type ProjectInit struct {
 	// replacedWhy is why no project is set up on the release of replaced, as
 	// holdsSource says it.
 	replacedWhy string
+	// pinWas is the bytes of the pin that is there, nil when there is none.
+	pinWas []byte
 	// moved is the pin of a set up project whose parts this form moves, nil
 	// when it moves none.
 	moved *model.Pin
@@ -96,10 +102,12 @@ const (
 // digest in the lock. Its yes is one line appended to the project's history,
 // the run's last step. Beside them it writes the .gitignore of the state
 // file where that is missing, and nothing else, and a project that already has
-// any of the three is not this command's to change, but for a pin with no lock
+// a pin or a lock is not this command's to change, but for a pin with no lock
 // (UnlockedPin): one written by hand to the rulebook's source, which the plan
 // names and replaces, and one of a built release, which stays as it is and gets
-// the lock it lacks. A state file that is there stays too. The state file it
+// the lock it lacks. A state file beside such a pin stays too, and one with no
+// pin beside it makes no project: it takes the list read and keeps the rest
+// (projectOwn). The state file it
 // writes holds the source's withdrawn list, read as fetch reads it
 // (readingList). A
 // release the cache does not hold is fetched only when rs.Fetch says so,
@@ -119,6 +127,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	var ch *Change
 	var notes []string
 	ways := &lineWays{}
+	kept := newKeeping(p, projectPinPath, SayBeforeCut(p.Owned, f.NamesFile))
 	plan := func(ctx context.Context) (model.Plan, error) {
 		who, err := recorded(l.Who)
 		if err != nil {
@@ -132,6 +141,11 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
+		// no pin, or an empty one, is written anew; one whose text a writer
+		// would lose is refused
+		if f.pinWas, err = writablePin(p.Tree, root, say); err != nil {
+			return model.Plan{}, err
+		}
 		f, err := f.overPin(ctx, p, root)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
@@ -141,19 +155,17 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
 		}
-		if f, err = f.readingList(ctx, p, root, got.book.Identity.Kind); err != nil {
-			return model.Plan{}, err
-		}
-		if f, err = f.answering(p, root, got); err != nil {
+		if f, err = f.listedAnswers(ctx, p, root, got); err != nil {
 			return model.Plan{}, err
 		}
 		code = f.code
+		kept.say = say
 		var pl model.Plan
 		clear(*ways)
 		f = f.overPackages(ctx, p, root)
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
 		units := initUnits(ctx, p, root, f, got.book)
-		targets, pl, notes, err = initPlan(ctx, ownSettings{tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(LoadReaders(p.Assets).Rows)}, f, got, inputs, units)
+		targets, pl, notes, err = initPlan(ctx, ownSettings{day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(LoadReaders(p.Assets).Rows), keep: kept}, f, got, inputs, units)
 		_, ch.nothingToAdd = errors.AsType[*unserved](err)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
@@ -172,7 +184,27 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	ch.unanswered = func() (string, wayOn) { return firstOpen(code, l.Applies, brings) }
 	ch.notes = func() []string { return notes }
 	ch.ways = ways
+	ch.ask(kept)
 	return ch, nil
+}
+
+// writablePin is the text of the project's pin, refused where a writer would
+// lose some of it.
+func writablePin(tree port.Tree, root model.Root, say func(string) string) ([]byte, error) {
+	was := pinBytes(tree, root, projectPinPath)
+	if err := project.PinWritable(projectPinPath, was); err != nil {
+		return nil, &apply.RefusedError{Reason: say(err.Error())}
+	}
+	return was, nil
+}
+
+// listedAnswers is f with what the source's list and the release answer.
+func (f ProjectInit) listedAnswers(ctx context.Context, p port.Ports, root model.Root, got pinnedRelease) (ProjectInit, error) {
+	f, err := f.readingList(ctx, p, root, got.book.Identity.Kind)
+	if err != nil {
+		return f, err
+	}
+	return f.answering(p, root, got)
 }
 
 // initUnits reads the packages of the project at root as they stand under the
@@ -204,7 +236,15 @@ func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedReleas
 	if f.moved != nil {
 		pin.field = lockFingerprint
 	}
-	return f.Installed.read(ctx, p, f.Releases, pin, f.moved != nil)
+	got, err := f.Installed.read(ctx, p, f.Releases, pin, f.moved != nil)
+	if name := got.book.Identity.Name; err == nil && name != f.Rulebook {
+		return pinnedRelease{}, &release.Refusal{
+			Msg:    fmt.Sprintf("what the source gives as release %s of %s is the rulebook %s", f.Version, f.Rulebook, name),
+			Hint:   "name the rulebook the release holds with --rulebook, or ask the maintainer of " + f.Rulebook + " about release " + f.Version,
+			Advice: true,
+		}
+	}
+	return got, err
 }
 
 // AtItsHash is f with the content hash of the release it names, read as the

@@ -69,6 +69,10 @@ LockedPlugins
 Loosening
 Moved
 NameList
+# OpenLine: a weaker line a person is asked about, handed back to Change.Keep.
+# It carries the masked text for the screen with the line's real place, so the
+# command never looks a place up from masked text and keeps the wrong line.
+OpenLine
 OpenRecordError
 Outcome
 OwnerFile

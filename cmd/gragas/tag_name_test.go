@@ -20,7 +20,7 @@ import (
 // Planted failure: only "kind." is taken off a tag's id.
 func TestATagOfAnyDimensionIsDeclaredWithoutItsDimensionsName(t *testing.T) {
 	t.Parallel()
-	_, dir := languageProject(t, `{"format":1,"rulebook":"my-rules","source":"book","tags":["part:base","language:go"]}`+"\n")
+	_, dir := languageProject(t, onePin(`"name":"my-rules","source":"book"`, `"part:base","language:go"`))
 
 	p := testWorld(t, nil, config.Config{StateDir: filepath.Join(t.TempDir(), "state")})
 	checked, err := coreapi.CheckProjectAt(t.Context(), p, dir, ".gragas/pin.json", coreapi.ProjectAsk{Readers: coreapi.LoadReaders(p.Assets), Today: func() string { return "2026-11-22" }})

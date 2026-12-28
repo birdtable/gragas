@@ -1,0 +1,3 @@
+kind: Changed
+body: '`gragas prove <rule>` runs only the folders of examples that hold a case of a named rule, and leaves the other cells as they were.'
+time: 2026-12-28T15:05:00Z

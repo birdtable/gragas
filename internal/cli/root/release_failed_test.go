@@ -178,8 +178,8 @@ func waiveIn(t *testing.T, reason string) *journalProcess {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}
 	j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: j.file(pinPath), ".gragas/lock.json": j.file(".gragas/lock.json")})
-	j.p.Args = []string{"waive", "std.errors.2", "--path", "internal/legacy", "--reason", reason, "--waiver-kind",
-		string(model.WaiverKinds()[0]), "--waiver-owner", "team-a", "--expiry", "2027-12-31"}
+	j.p.Args = []string{"waive", "std.errors.2", "--path", "internal/legacy", "--reason", reason,
+		"--waiver-owner", "team-a", "--expiry", "2027-12-31"}
 	return j
 }
 

@@ -50,6 +50,7 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 		return false, notHeld(err)
 	}
 	c.judgeCompared(tool, own, got)
+	c.noteStricter(tool, built, got)
 	return len(got.Unread) == 0 && len(got.Unseen) == 0, nil
 }
 
@@ -87,6 +88,39 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 		}
 		if e := c.ownLine(tool, line); !slices.Contains(c.out.Own, e) {
 			c.out.Own = append(c.out.Own, e)
+		}
+	}
+}
+
+// builtEntry is the entries a tool holds for one rule in one config file.
+type builtEntry struct{ tool, rule, file string }
+
+// noteStricter takes the entries of tool that the project's own lines make
+// stricter, say again or add to, and nothing else, in each placed file that is
+// as built. The difference of such an entry from the release's is the
+// project's own, and no finding. One that may be looser stays one.
+func (c *placedCheck) noteStricter(tool string, built []project.PlaceFile, got plugin.CompareResponse) {
+	if c.stricter == nil || len(got.Unread) > 0 {
+		return
+	}
+	only := map[string]bool{}
+	for _, l := range got.Lines {
+		noLooser := l.Verdict == plugin.VerdictCovered || l.Verdict == plugin.VerdictExtra || l.Verdict == plugin.VerdictStricter && l.Looser != nil
+		before, seen := only[l.Rule]
+		only[l.Rule] = noLooser && (before || !seen)
+	}
+	for _, m := range got.Missing {
+		only[m.Rule] = false
+	}
+	for _, f := range built {
+		at := path.Join(c.l.Folder, f.Path())
+		if !c.asBuilt[at] {
+			continue
+		}
+		for rule, ok := range only {
+			if ok {
+				c.stricter[builtEntry{tool, rule, at}] = true
+			}
 		}
 	}
 }
@@ -164,7 +198,8 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 	if err != nil {
 		return req, "", err
 	}
-	req.Packages, err = buildPackages(c.read.book, tool, c.units, entries)
+	packages, err := buildPackages(c.read.book, tool, c.units, entries)
+	req.Packages = withoutLeftOut(packages, pinLeftOut(c.read.book, c.l.Folder, c.l.Pin.Skips, dateOf(c.ask.Today)))
 	return req, own, err
 }
 

@@ -23,7 +23,7 @@ import (
 // scope in a unit (project.Scope.Applies), and a rule an exemption lifts in a
 // unit is a line of Exempt; each tool's config files are judged against the
 // bindings of the units they govern (checkConfigs), then the tier contract,
-// the exemptions, the waivers (waiverChecks), the baselines (baselineChecks),
+// the exemptions, the skips (skipChecks), the baselines (baselineChecks),
 // the installed files (installedChecks), then the names, the tracked files and the counts
 // (repoChecks), the state, the release and the project's own checks
 // (heldChecks), then the hook and CI lines init prints (wiringChecks). Of the
@@ -96,6 +96,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err != nil {
 		return model.ProjectCheck{}, nil, projectNotReady(err)
 	}
+	l.Pin.Skips = project.SkipsByRuleID(l.Pin.Skips, rep.Book.Rules)
 	sc := scopeBook(rep.Book, units)
 	sc.read = ask.read
 	bs := sc.all
@@ -171,9 +172,16 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, rows)...)
 	}
 	out.NotChecked = append(out.NotChecked, toolRuleRows(rep.Book, units, bs, l.Pin.Parts())...)
-	for _, f := range tool.Findings {
+	// a rule a skip leaves out of the whole project is judged by nothing; skipChecks lists the skip
+	skipped := orSkipped(noRow, l.Pin.Skips, date)
+	toolFound := func(f audit.Finding) model.GateFinding {
 		cf := ConfigFinding(f)
-		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateToolConfig, cf.where(), cf.File, cf.Line, f.Rule+" ("+strings.TrimSpace(f.Tool+" "+f.Key)+"): "+f.Missing, toolFix(toolKind(configs, f.Tool), f))))
+		return ruleFinding(f.Rule, gateFinding(model.GateToolConfig, cf.where(), cf.File, cf.Line, f.Rule+" ("+strings.TrimSpace(f.Tool+" "+f.Key)+"): "+f.Missing, toolFix(toolKind(configs, f.Tool), f)))
+	}
+	for _, f := range tool.Findings {
+		if _, ok := skipped(f.Rule); !ok {
+			out.Findings = append(out.Findings, toolFound(f))
+		}
 	}
 	notJudged(&out, tool)
 	for _, e := range tool.Exempt {
@@ -189,7 +197,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	halt = errors.Join(halt, judged.result.Halt)
 	out, holds := judged.addTo(out, repo, ask, bs, l.Pin.Parts())
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date, memberSay(rep.names))...)
-	out = waiverChecks(l, ask.Files.Waivers, date, out)
+	out = skipChecks(l, rep.Book.Rules, date, out)
 	out = baselineChecks(ctx, p, l, date, ask, out)
 	seat := heldSeat(rep.Book, units, ask, ask.Tiers.holdsIn(repo), l.Records.Layout, configs...)
 	out = placesRefused(rep.Book, l, rep.listed(), out)
@@ -201,13 +209,14 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	installed, rows, unread, lost := installedChecks(l, units, copies)
 	installed = append(installed, copies.notHeldRuns(toolsInPlay(askedOf(bs, gone)))...)
 	clears := wholeClears(repo, date)
+	// a skip of the whole project is said by skipChecks, a row by cleared
 	var unreadExempt, lostExempt []string
-	out.Unread = slices.DeleteFunc(mustHeldBy(rep.Book, bs, unread, noRow), func(id model.RuleID) (ok bool) {
+	out.Unread = slices.DeleteFunc(mustHeldBy(rep.Book, bs, unread, skipped), func(id model.RuleID) (ok bool) {
 		unreadExempt, ok = cleared(unreadExempt, id, clears)
 		return ok
 	})
 	if lost != "" {
-		installed = append(installed, slices.DeleteFunc(unheldRules(rep.Book, bs, lost, noRow), func(f model.GateFinding) (ok bool) {
+		installed = append(installed, slices.DeleteFunc(unheldRules(rep.Book, bs, lost, skipped), func(f model.GateFinding) (ok bool) {
 			lostExempt, ok = cleared(lostExempt, model.RuleID(f.Rule), clears)
 			return ok
 		})...)
@@ -216,17 +225,18 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, placeSaidOnce(out.NotChecked, rows)...)
 	var hooks []model.WiringLine
 	rulesOf := func(tool string) (int, []model.RuleID) {
-		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, rowOf(clears))
+		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, orSkipped(rowOf(clears), l.Pin.Skips, date))
 	}
-	bare := map[string]bareBuild{}
-	out, unheld := placedChecks(ctx, p, repo, placedCheck{bare: bare, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked})
+	bare, stricter := map[string]bareBuild{}, map[builtEntry]bool{}
+	out, unheld := placedChecks(ctx, p, repo, placedCheck{bare: bare, stricter: stricter, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked})
 	halt = errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile, unheld))
 	out = agentChecks(ctx, p, l, ask, rep.names, out)
 	ruleByDigest(out.Findings[byDigest:], repoRules(rep.Book, l.Pin.Parts()))
+	out.Findings = ownDifferences(out.Findings, &tool, stricter, toolFound)
 	pkg, stopped := packageChecks(ctx, p.Tree, l, ask.Files.Lock, rep.names)
 	out.Findings, halt = append(out.Findings, pkg...), errors.Join(halt, stopped)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
-	ignoring := suppressions{ask.Readers.Rows, rep.Book.Rules, bs, l.Records.Waivers.Waivers, l.Folder, date, loginsThen(rep.names.Mask), unitVerdicts(rep.Book, units)}
+	ignoring := suppressions{ask.Readers.Rows, rep.Book.Rules, bs, l.Pin.Skips, l.Folder, date, loginsThen(rep.names.Mask), unitVerdicts(rep.Book, units)}
 	var ignored *ignoreLines
 	if ignoring.judges() {
 		ignored = &ignoreLines{clears: ignoring.clears, binds: ignoring.binds}
@@ -234,6 +244,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	repoFound := repoChecks(ctx, p, l, rep, repo, repoAsk{ask, rulebook, judged.tasksRead, judged.race, nested.Projects, ignored, bare})
 	out = repoFound.AddTo(out)
 	out = suppressionChecks(ignoring, ignored, out)
+	out = skipPathChecks(repo, l, rep.Book.Rules, excused{date, ignoring.fingerprinted(ignored)}, heldBefore(ctx, l, ask, maskedShown(rep.names)), out)
 	if err := errors.Join(addRenderings(ctx, p, l, ask, rep.names, &out), addCitations(ctx, p, l, ask, rep, &out)); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
@@ -248,7 +259,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = wiringChecks(ctx, wiredProject{l, ask, repo}, hooks, mask, out)
 	out = ciApprovalChecks(repo, l, ships, ask.Tiers, mask, out)
 	stood := map[model.RuleID]string{}
-	out = ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, stood, rowOf(clears), l.Records.Waivers.Waivers, date, rulebook.words(), copies.notHeldRuns, gone, rulebook.manifestsOf}.check(ctx, wiredProject{l, ask, repo}, mask, out)
+	out = ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, stood, rowOf(clears), l.Pin.Skips, date, rulebook.words(), copies.notHeldRuns, gone, rulebook.manifestsOf}.check(ctx, wiredProject{l, ask, repo}, mask, out)
 	for _, id := range slices.Sorted(maps.Keys(stood)) {
 		out.Exempt, _ = cleared(out.Exempt, id, clears)
 	}

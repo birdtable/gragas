@@ -43,8 +43,8 @@ func TestAnUpgradesSectionsAreSaidByTheirWords(t *testing.T) {
 	rule := func(id string, status model.Status, by string, alias ...model.RuleID) model.Rule {
 		return model.Rule{ID: model.RuleID(id), Status: status, Strength: "must", ReplacedBy: model.RuleID(by), Aliases: alias}
 	}
-	waiver := func(id, of string) model.Waiver {
-		return model.Waiver{ID: id, Rule: of, Path: "internal/" + word + "/a", State: "active"}
+	skip := func(of string) model.Skip {
+		return model.Skip{Rule: of, In: []string{"internal/" + word + "/a"}}
 	}
 	in := project.UpgradeInput{
 		Rulebook: word, From: "1.2.0", To: "1.3.0", Chosen: "installed at x/" + word,
@@ -58,7 +58,7 @@ func TestAnUpgradesSectionsAreSaidByTheirWords(t *testing.T) {
 		},
 		OldCode: []project.CheckerCode{{Name: word + "-a", Publisher: "p", Digest: "d1"}, {Name: word + "-b", Publisher: word, Digest: "d1"}, {Name: "c", Publisher: word, Digest: "d1"}, {Name: "d", Publisher: word, Digest: "d1"}},
 		NewCode: []project.CheckerCode{{Name: word + "-a", Publisher: word, Digest: "d1"}, {Name: "c", Publisher: word, Digest: "d2"}, {Name: "d", Publisher: word, Digest: "d1"}, {Name: word + "-e", Publisher: word, Digest: "d1"}},
-		Waivers: []model.Waiver{waiver(word, word+".gone.1"), waiver("w-2", word+".old.2"), waiver("w-3", word+".key.3"), waiver("w-4", word+".done.4")},
+		Skips:   []model.Skip{skip(word + ".gone.1"), skip(word + ".old.2"), skip(word + ".key.3"), skip(word + ".done.4")},
 		Changelog: &model.Changelog{Releases: []model.ChangelogRelease{
 			{Version: "1.3.0", Entries: []model.ChangelogEntry{{
 				Entity: "rule:" + word + ".new.1", Change: "added", Sentence: "\n" + word, ConsumerAction: "\n" + word, Remedy: "\n" + word, Diff: "\n" + word}}},
@@ -67,7 +67,7 @@ func TestAnUpgradesSectionsAreSaidByTheirWords(t *testing.T) {
 		Withdrawn: word + " is not withdrawn", Newer: "1.4.0",
 		Pin:         &project.PinMove{File: ".gragas/" + word, From: "1.2.0"},
 		Fingerprint: "h2", Behind: "which its tag states",
-		Files: project.UpgradeFiles{Waivers: "a/" + word, State: "b/" + word, Lock: "c/" + word, History: "d/" + word},
+		Files: project.UpgradeFiles{Pin: "a/" + word, State: "b/" + word, Lock: "c/" + word, History: "d/" + word},
 		Own:   []model.Change{{Entity: "file:e/" + word, Field: "content", After: "\n" + word}},
 	}
 	placed, err := project.PlaceFiles(word, []project.PlaceFile{{Tool: word, Name: word, Data: []byte("x"), Own: "own/" + word}}, nil, nil)
@@ -104,7 +104,7 @@ func TestAnUpgradesSectionsAreSaidByTheirWords(t *testing.T) {
 		project.UpgradeActions: {"rule:<name>: added in 1.3.0; <name>; to do: <name>; remedy: <name>; diff: <name>"},
 		project.UpgradeWritten: {
 			"e/<name>: <name>",
-			"a/<name>: 1 waiver re-keyed, and 3 redundant waivers kept and marked closed",
+			"a/<name>: 1 skip re-keyed",
 			"b/<name>: what the source withdraws, as read today",
 			".gragas/<name>: release 1.3.0",
 			"1 placed file, named below",
@@ -112,10 +112,10 @@ func TestAnUpgradesSectionsAreSaidByTheirWords(t *testing.T) {
 			"d/<name>: one line for this yes",
 		},
 		project.UpgradeRekeyed: {
-			"waiver <name> of <name> for internal/<name>/a: redundant, and closed: <name> is gone from 1.3.0",
-			"waiver w-2 of <name> for internal/<name>/a: redundant, and closed: <name> is replaced by <name> in 1.3.0",
-			"waiver w-3 of <name> for internal/<name>/a: re-keyed: <name> is <name> in 1.3.0",
-			"waiver w-4 of <name> for internal/<name>/a: redundant, and closed: <name> is retired in 1.3.0",
+			"skip of <name> for internal/<name>/a: redundant, and kept: <name> is gone from 1.3.0",
+			"skip of <name> for internal/<name>/a: redundant, and kept: <name> is replaced by <name> in 1.3.0",
+			"skip of <name> for internal/<name>/a: re-keyed: <name> is <name> in 1.3.0",
+			"skip of <name> for internal/<name>/a: redundant, and kept: <name> is retired in 1.3.0",
 		},
 		project.UpgradePlaced: {
 			"<name>/.gragas/presets/<name>/<name>: placed, for <name>, with own/<name> merged in",

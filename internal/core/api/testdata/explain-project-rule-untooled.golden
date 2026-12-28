@@ -1,6 +1,6 @@
 {
   "schema": 3,
-  "contract": "3.1",
+  "contract": "3.2",
   "command": "explain",
   "word": "done",
   "asked": "go.naming.2",

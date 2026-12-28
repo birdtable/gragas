@@ -52,10 +52,17 @@ func TestAWaiverIsOfTheRecordUntilItsDayIsPast(t *testing.T) {
 	t.Parallel()
 	var l project.Loaded
 	for _, w := range [][2]string{{"a.b.1", "2026-12-31"}, {"a.b.1", "2026-01-01"}, {"a.b.9", "2026-12-31"}} {
-		l.Records.Waivers.Waivers = append(l.Records.Waivers.Waivers, model.Waiver{Rule: w[0], Path: "x/**", Expiry: w[1], State: model.WaiverActive})
+		l.Pin.Skips = append(l.Pin.Skips, skipAt(w[0], "x", w[1]))
 	}
-	got := liveWaivers(l, holdsFrom{book: model.Book{Rules: []model.Rule{{ID: "a.b.1"}}}, date: "2026-06-01", mask: func(s string) string { return s }})
-	if want := []model.WaivedRule{{Rule: "a.b.1", Path: "x/**", Until: "2026-12-31"}}; !slices.Equal(got, want) {
+	// a line with no until is no waiver: it is a row of what is left out, one a
+	// folder, and a line with until is none of those
+	l.Pin.Skips = append(l.Pin.Skips, skipAt("a.b.1", "z", ""), skipAt("a.b.1", "y", ""), skipAt("a.b.9", "y", ""), skipAt("a.b.2", "y", ""))
+	from := holdsFrom{book: model.Book{Rules: []model.Rule{{ID: "a.b.1"}, {ID: "a.b.2", Status: model.Retired}}}, date: "2026-06-01", mask: func(s string) string { return s }}
+	if got, want := leftForGood(l.Pin.Skips, from), []model.LeftOutRule{{Rule: "a.b.1", Path: "y"}, {Rule: "a.b.1", Path: "z"}}; !slices.Equal(got, want) {
+		t.Errorf("leftForGood = %v, want %v", got, want)
+	}
+	got := liveWaivers(l, from)
+	if want := []model.WaivedRule{{Rule: "a.b.1", Path: "x", Until: "2026-12-31"}}; !slices.Equal(got, want) {
 		t.Errorf("liveWaivers = %v, want %v", got, want)
 	}
 }

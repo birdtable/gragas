@@ -53,7 +53,8 @@ func missingStep(mask func(string) string, tool, command string, open []model.Ru
 }
 
 // noCommand says of a tool whose plugin gives no command that CI was not
-// looked at for it, or that a waiver clears it. open are the rules of the row.
+// looked at for it, or that a row or a skip clears it. open are the rules of
+// the row.
 func (c ciTools) noCommand(ctx context.Context, in wiredProject, tool, why string, must []model.RuleID, out model.ProjectCheck) (_ model.ProjectCheck, open []model.RuleID) {
 	if open = c.unwaived(ctx, in, "", must); len(open) == 0 {
 		out.Exempt = append(out.Exempt, "the CI step of "+tool+": waived")

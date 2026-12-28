@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // TestAHarnessOfABuiltReleaseIsOffUntilTheProjectOptsIn: gragas release ships
@@ -97,13 +99,7 @@ func TestCheckHoldsPlacedAgentFilesOnAMachineThatApprovedNoHarness(t *testing.T)
 
 	env := maps.Clone(author)
 	ends(t, "fetch", run(t, dir, env, "fetch", "--apply"), 0, "is fetched")
-	shown := run(t, dir, env, "plugin", "approve", "--from-lock")
-	// the line holds the one digest over all the plugins; a row holds one plugin's
-	digest := lockLine.FindStringSubmatch(strings.Join(strings.Fields(shown.stdout+shown.stderr), " "))
-	if digest == nil {
-		t.Fatalf("the approval ends on no line with a digest\n%s%s", shown.stdout, shown.stderr)
-	}
-	ends(t, "the approval", run(t, dir, env, "plugin", "approve", "--from-lock", "--digest", digest[1], "--apply"), 0, "done")
+	// harnessAdded approved the plugin on this machine, the author's
 	asPlanned(t, dir, env, "init --agents", "init", "--agents", moveHarness)
 
 	ends(t, "check with files placed", unapproved(), 4, line,
@@ -114,6 +110,8 @@ func TestCheckHoldsPlacedAgentFilesOnAMachineThatApprovedNoHarness(t *testing.T)
 	clone, env := t.TempDir(), maps.Clone(author)
 	shortFolders(t, env)
 	gitIn(t, clone, env, "clone", "-q", dir, ".")
+	gittest.SetConfig(t, clone, "gc.auto", "0")
+	gittest.SetConfig(t, clone, "maintenance.auto", "false")
 	ends(t, "fetch in the clone", run(t, clone, env, "fetch", "--apply"), 0, "is fetched")
 	ref := moveHarness + "@" + moveHarnessVersion
 	ends(t, "check in the clone", run(t, clone, env, "check"), 4, line, "gragas plugin approve "+ref)

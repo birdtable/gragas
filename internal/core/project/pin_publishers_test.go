@@ -2,6 +2,7 @@ package project_test
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -20,7 +21,7 @@ func manyPublishers(n int) []string {
 }
 
 // TestPinReadsThePublishersItNames: a pin of a release reads each publisher it
-// names, up to 64, and is written again as the same line; an empty list is
+// names, up to 64, and what is written of it reads back the same; an empty list is
 // written as none.
 // Risk: a yes to a publisher is lost, or a pin gragas writes is refused.
 func TestPinReadsThePublishersItNames(t *testing.T) {
@@ -31,8 +32,9 @@ func TestPinReadsThePublishersItNames(t *testing.T) {
 		if err != nil || !slices.Equal(pin.Publishers, names) {
 			t.Fatalf("ParsePin of %q = %q, %v; want the publishers %q", doc, pin.Publishers, err, names)
 		}
-		if got := rendered(t, pin); got != doc {
-			t.Errorf("RenderPin of the pin read from\n%q =\n%q", doc, got)
+		got := rendered(t, pin)
+		if again, err := project.ParsePin(pinNames(t), pinFile, []byte(got)); err != nil || !reflect.DeepEqual(again, pin) {
+			t.Errorf("RenderPin of the pin read from\n%q =\n%q, which reads as %+v, %v", doc, got, again, err)
 		}
 	}
 	none := rendered(t, model.Pin{Rulebook: "r", Source: ".", Tags: []string{"part:base"}, Publishers: []string{}})

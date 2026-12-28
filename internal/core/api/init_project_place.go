@@ -69,7 +69,8 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 		return nil, model.Plan{}, nil, err
 	}
 	o = o.over(shipped, brings)
-	in := projectBooked{release: got.held, book: book, pinned: f.pin().Places, held: locked}
+	in := projectBooked{release: got.held, book: book, pinned: f.pin().Places, held: locked,
+		leftOut: pinLeftOut(book, o.folder, f.pin().Skips, o.day)}
 	if in.units, err = units(f.pin()); err != nil {
 		return nil, model.Plan{}, nil, projectNotReady(err)
 	}

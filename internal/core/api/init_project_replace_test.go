@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -23,8 +24,8 @@ func sourceTree() map[string]string {
 
 // handPin is a pin written by hand to version 0.8.0 of the stand-in.
 func handPin() string {
-	return `{"format":1,"rulebook":"fixture-parent","source":"` + bookFrom +
-		`","tags":["part:base","kind:library"],"version":"0.8.0"}` + "\n"
+	return onePin(`"name":"fixture-parent","source":"`+bookFrom+
+		`","version":"0.8.0"`, `"part:base","kind:library"`)
 }
 
 // pinnedByHand is projectInitWorld with files in the project, and a tag v0.8.0
@@ -41,7 +42,7 @@ const namedViews = `"places":{"views":["a/**"]},`
 
 // handPinNaming is handPin to the rulebook's source, with namedViews.
 func handPinNaming() string {
-	return strings.Replace(handPin(), `"rulebook"`, namedViews+`"rulebook"`, 1)
+	return strings.Replace(handPin(), `"source"`, namedViews+`"source"`, 1)
 }
 
 // declareViews has each release w holds declare the place views.
@@ -98,7 +99,7 @@ func TestProjectInitReplacesAPinOfTheRulebooksSource(t *testing.T) {
 	if err != nil || pin.Version != "0.9.0" {
 		t.Errorf("the pin written = %+v, %v", pin, err)
 	}
-	if !strings.Contains(now[".gragas/pin.json"], namedViews) {
+	if !reflect.DeepEqual(pin.Places["views"], []any{"a/**"}) {
 		t.Errorf("the pin lost what the project named: %s", now[".gragas/pin.json"])
 	}
 	lock, err := project.ReadLockRecord(".gragas/lock.json", []byte(now[".gragas/lock.json"]))
@@ -203,8 +204,8 @@ func TestProjectInitReplacesNoOtherPin(t *testing.T) {
 		"a lock beside it":    {tree: sourceTree(), pin: handPin(), lock: "{}\n", says: "already there"},
 		"a built release":     {tree: built, pin: handPin(), says: "something else with --version, --kinds"},
 		"a release not there": {tree: sourceTree(), pin: strings.Replace(handPin(), "0.8.0", "0.7.0", 1), says: "0.7.0"},
-		"a folder":            {tree: sourceTree(), pin: `{"format":1,"rulebook":"fixture-parent","source":"book","tags":["part:base"]}` + "\n", says: "already there"},
-		"a pin refused":       {tree: sourceTree(), pin: "x", says: "already there"},
+		"a folder":            {tree: sourceTree(), pin: onePin(`"name":"fixture-parent","source":"book"`, `"part:base"`), says: "already there"},
+		"a pin refused":       {tree: sourceTree(), pin: "x", says: "is not written over"},
 		"another rulebook":    {tree: sourceTree(), pin: handPin(), other: "elsewhere", says: "is a switch"},
 		"the same release":    {tree: sourceTree(), pin: handPin(), again: true, says: "release 0.8.0 of fixture-parent " + release.NoTable},
 	} {

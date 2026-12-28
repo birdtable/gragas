@@ -38,7 +38,7 @@ func (w proveWriting) judged(of int) func(proof.Job, int) {
 // every job, so a cell of a tool version this machine runs is not kept twice).
 // On a dry run out holds the grid's cells, and Current says whether an apply
 // would change nothing (cli.commands.2).
-func (w *proveWriting) plan(jobs, held []proof.Job, outside map[model.CellKey]bool, out *Proved) error {
+func (w *proveWriting) plan(jobs, held []proof.Job, chosen map[model.RuleID]bool, outside map[model.CellKey]bool, out *Proved) error {
 	old, grid, err := proveGridAt(w.p, w.ask.Root, out.File)
 	if err != nil {
 		return err
@@ -46,11 +46,19 @@ func (w *proveWriting) plan(jobs, held []proof.Job, outside map[model.CellKey]bo
 	w.old = old
 	w.planned = proof.Plan(held, grid.Cells, w.ask.Force)
 	w.planned.Jobs = w.links(w.planned.Jobs, grid.Cells, out)
-	w.planned.Kept = append(w.planned.Kept, provedElsewhere(w.runnable, jobs, grid.Cells)...)
-	w.planned.Kept = append(w.planned.Kept, cellsAt(grid.Cells, outside)...)
+	if chosen != nil {
+		out.Unproved, err = proof.Narrow(w.rep.say, &w.planned, grid.Cells, chosen, w.ask.Force)
+		if err != nil {
+			return fmt.Errorf("hold the plan to the named rules: %w", err)
+		}
+	}
+	w.planned.Kept = append(append(w.planned.Kept, provedElsewhere(w.runnable, jobs, grid.Cells)...), cellsAt(grid.Cells, outside)...)
 	for _, j := range w.planned.Jobs {
-		out.Run += len(j.Cases)
 		for _, c := range j.Cases {
+			if c.Left {
+				continue
+			}
+			out.Run++
 			out.Planned = append(out.Planned, ProveCase{Binding: proof.BindingText(c.Binding.Ref(c.Rule)),
 				Rule: string(c.Rule), Entry: entryOf(c.Binding), Tool: j.Tool, Version: j.Version, Raised: raisedAt(j, c, w.ask.Level)})
 		}

@@ -42,6 +42,9 @@ Holds: [entity-proof-result](#entity-proof-result), [entity-tested-set](#entity-
 | holds.open[].rule | id | 3.0 | required | the rule's id ([shown](fixture/holds.json)) |
 | holds.open[].why | text | 3.0 | required | why nothing holds it, in gragas's own words ([shown](fixture/holds.json)) |
 | holds.reader | integer | 3.0 | required | the rules a reader holds ([shown](fixture/holds.json)) |
+| left_out | array | 3.2 | required | the rules the project leaves out with no last day ([shown](fixture/holds.json)) |
+| left_out[].path | text | 3.2 | required | where, `.` for the whole project ([shown](fixture/holds.json)) |
+| left_out[].rule | id | 3.2 | required | the rule left out ([shown](fixture/holds.json)) |
 | lock_digest | digestOrEmpty | 3.0 | required | the digest of the lock the counts were made at ([shown](fixture/holds.json)) |
 | made_over | array | 3.0 | required | each project file the rules were judged by ([shown](fixture/holds.json)) |
 | made_over[].digest | digestOrEmpty | 3.0 | required | the file's digest; empty for one that is not there ([shown](fixture/holds.json)) |

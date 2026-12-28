@@ -1,8 +1,7 @@
 package coreapi
 
-// gragas waive: the plan that adds one waiver to the project's waivers file
-// (spec 16.6), checked against the release the project's lock names. The
-// waiver is the team's record of an exception, so it is recorded for any
+// gragas waive: the plan that adds one skip line to the pin (spec 16.6),
+// checked against the release the project's lock names. The line is the team's record of an exception, so it is recorded for any
 // rule, a must rule too; gragas never writes the tool's own suppression. It
 // prints it, for each tool entry the rule binds, in the words the tool's
 // plugin gives (waive.comment), for the person to write.
@@ -13,6 +12,7 @@ import (
 	"fmt"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
@@ -28,34 +28,45 @@ import (
 // gragas's own form when a waiver is to be added; neither reads further. An active
 // waiver of the same rule and path is a plan with nothing to do.
 func Waive(ctx context.Context, p port.Ports, ask model.ChangeAsk, la LedgerAsk, rule model.WaiveRule) (*Change, *model.Refusal, error) {
-	at := la.at(la.Project.Files.Waivers, "waive "+rule.Rule)
-	return ledgerChange(ctx, p, ask, ledgerAsk[model.Waivers, model.WaiveRule, project.Waived]{kind: waiversLedger(), at: at, req: rule,
+	at := la.at(la.PinFile, "waive "+rule.Rule)
+	return ledgerChange(ctx, p, ask, ledgerAsk[model.Pin, model.WaiveRule, project.Waived]{kind: skipLedger(p), at: at, req: rule,
 		held: func(l project.Loaded) error { return waiveNested(p, l, ask, rule) }}, ledgerWrite[project.Waived]{
 		plan: func(ctx context.Context, w ledgerRead[project.Waived], command string, mask func(string) string) (model.Plan, error) {
+			// a pin --apply would not write is refused here, with no apply line
+			if !w.got.Already {
+				if _, err := project.AddSkip(w.data, w.got.Skip); err != nil {
+					return model.Plan{}, pinRefused(err)
+				}
+			}
 			lines, err := suppressionLines(ctx, p.Plugins, w.root, w.got, mask)
 			if err != nil {
 				return model.Plan{}, err
 			}
 			return planWaive(w, lines, command, mask), nil
 		},
-		render: func(g project.Waived) ([]byte, error) { return project.RenderWaivers(g.Next) },
+		render:    func(was []byte, g project.Waived) ([]byte, error) { return project.AddSkip(was, g.Skip) },
+		unchanged: standingWithNoEnd,
 		closing: func(g project.Waived, say func(string) string) string {
-			return "waiver " + say(g.Waiver.ID) + " is recorded for " + say(g.Waiver.Rule)
+			return "a skip of " + say(g.Skip.Rule) + " is written in the pin"
 		},
 	})
 }
 
+// standingWithNoEnd is what a waive with nothing to write says of a standing
+// line that has no until, so that its own expiry is not read as recorded.
+func standingWithNoEnd(w ledgerRead[project.Waived], mask func(string) string) string {
+	x := w.got.Skip
+	if !w.got.Already || x.Until != "" {
+		return ""
+	}
+	return "the skip of " + mask(x.Rule) + " on line " + strconv.Itoa(x.Line) + " of " + mask(w.file) +
+		" has no end, so it covers this until the line is changed; nothing was written"
+}
+
 // waiveNested refuses a waiver of a path that only a nested project holds, as
 // no check of this project reads it, with the line that records it from there.
-// A pattern is judged by the folders before its first wildcard, so one that
-// can match on both sides of a nested project's folder holds here.
 func waiveNested(p port.Ports, l project.Loaded, ask model.ChangeAsk, req model.WaiveRule) error {
-	steps := strings.Split(req.Path, "/")
-	literal := slices.IndexFunc(steps, func(s string) bool { return strings.ContainsAny(s, "*?[{") })
-	if literal < 0 {
-		literal = len(steps)
-	}
-	n := project.NestedAbove(p.Tree, p.FileNames, l, path.Join(l.Folder, path.Join(steps[:literal]...)))
+	n := project.NestedAbove(p.Tree, p.FileNames, l, path.Join(l.Folder, req.Path))
 	if len(n.Projects) == 0 {
 		return nil
 	}
@@ -64,13 +75,10 @@ func waiveNested(p port.Ports, l project.Loaded, ask model.ChangeAsk, req model.
 	// the nested project's own folder is every file of it
 	inner := strings.TrimPrefix(strings.TrimPrefix(full, folder), "/")
 	if inner == "" {
-		inner = "**"
+		inner = "."
 	}
 	argv := []string{"gragas", "waive", req.Rule, "--path", inner, "--reason", req.Reason,
-		"--waiver-kind", string(req.Kind), "--waiver-owner", req.Owner, "--expiry", req.Expiry}
-	if req.Ticket != "" {
-		argv = append(argv, "--ticket", req.Ticket)
-	}
+		"--waiver-owner", req.Owner, "--expiry", req.Expiry}
 	in, err := maskNested(p.Owned, ask.NamesFile, &project.InNested{Path: full, Folder: folder, Line: argv})
 	if err != nil {
 		return err
@@ -84,35 +92,35 @@ func waiveNested(p port.Ports, l project.Loaded, ask model.ChangeAsk, req model.
 	return &ledgerStop{msg: in.Error(), wayOn: way, cause: in}
 }
 
-// planWaive is the plan of w for command, with the suppression lines: nothing to do when an active
-// waiver covers the rule and the path already, and otherwise the one waiver
-// added. The delta names the waiver by its id and rule, never its path: a
-// path names the project's files, and the delta is what the journal keeps
-// (S13). Each word of the sections is shown as mask has it.
+// planWaive is the plan of w for command, with the suppression lines: nothing
+// to do when a skip covers the rule and the path already, and otherwise the one
+// line added. The delta names the rule, never the path: a path names the
+// project's files, and the delta is what the journal keeps (S13). Each word of
+// the sections is shown as mask has it.
 func planWaive(w ledgerRead[project.Waived], suppression []project.Said, command string, mask func(string) string) model.Plan {
 	out := model.Plan{Command: command, Inputs: []model.Input{w.input()}}
 	if w.got.Already {
 		return out
 	}
-	x := w.got.Waiver
-	out.Delta = model.Delta{Changes: []model.Change{{Entity: "waiver:" + x.ID, Field: "rule", After: x.Rule}}}
-	where := ofFile("", w.file, ": one waiver added")
-	if !w.exists {
-		where = ofFile("", w.file, ": made, with one waiver")
+	x := w.got.Skip
+	out.Delta = model.Delta{Changes: []model.Change{{Entity: "skip:" + x.Rule, Field: "rule", After: x.Rule}}}
+	path := "."
+	if len(x.In) > 0 {
+		path = x.In[0]
 	}
 	out.Sections = inBothForms(mask, func(say func(string) string) []model.Section {
-		lines := []string{
-			"waiver " + say(x.ID) + ": " + say(x.Rule) + " waived for " + saidBy("/", x.Path, say),
-			"kind " + string(x.Kind) + ", owner " + say(x.Owner) + ", expires " + x.Expiry,
+		changes := []string{
+			"skip: " + say(x.Rule) + " waived for " + saidBy("/", path, say),
+			"owner " + say(x.Owner) + ", until " + x.Until,
 		}
-		if x.Ticket != "" {
-			lines = append(lines, "ticket "+say(x.Ticket))
+		if n := w.got.Standing; n > 0 {
+			changes = append(changes, "line "+strconv.Itoa(n)+" of the pin has no end and already leaves out the rule's findings here: this one is for a finding about this path itself")
 		}
 		return []model.Section{
-			{Title: "what changes", Lines: append(lines, "created by "+say(x.Created.By)+" on "+x.Created.On)},
+			{Title: "what changes", Lines: changes},
 			{Title: "reason", Lines: []string{say(x.Reason)}},
 			{Title: "suppression", Lines: eachSaid(suppression, say)},
-			{Title: "what is written where", Lines: []string{where(say)}},
+			{Title: "what is written where", Lines: []string{ofFile("", w.file, ": one skip added")(say)}},
 		}
 	})
 	return out
@@ -123,16 +131,16 @@ func planWaive(w ledgerRead[project.Waived], suppression []project.Said, command
 // comment as its plugin on this host gives it, with the entry and the
 // waiver's id filled in. The comment is a plugin's answer, so it is printed
 // through plugin.Shown and never written or run: gragas edits no file of the
-// project but the waivers file. A tool whose plugin gives no comment, or with
+// project but the pin. A tool whose plugin gives no comment, or with
 // no plugin on this host, or a key that would end the comment, is a line that
 // says to write the suppression by hand. A plugin that cannot be opened ends
 // the plan, as for every command that reads one. Which lines there are is told
 // from the words as they are, never from how a screen says them.
 func suppressionLines(ctx context.Context, plugins port.Plugins, root model.Root, g project.Waived, mask func(string) string) ([]project.Said, error) {
-	x := g.Waiver
+	x := g.Skip
 	if len(g.Bindings) == 0 {
 		return []project.Said{func(say func(string) string) string {
-			return say(x.Rule) + " binds no tool entry, so there is no suppression to write; cite " + say(x.ID) + " where the exception is"
+			return say(x.Rule) + " binds no tool entry, so there is no suppression to write; cite " + say(x.Rule) + " where the exception is"
 		}}, nil
 	}
 	by, _, err := choosePlugins(ctx, plugins, root, nil)
@@ -147,7 +155,7 @@ func suppressionLines(ctx context.Context, plugins port.Plugins, root model.Root
 			continue
 		}
 		seen[[2]string{b.Tool, b.Key}] = true
-		said, lerr := suppressionLine(by, b, x.ID, mask)
+		said, lerr := suppressionLine(by, b, x.Rule, mask)
 		if lerr != nil {
 			return nil, errors.Join(lerr, closePresetPlugins(by))
 		}
@@ -165,7 +173,7 @@ func suppressionLine(by map[string]port.Plugin, b model.Binding, id string, mask
 	tool := func(say func(string) string) string { return modelplugin.Shown(say(b.Tool)) }
 	byHand := func(why string) project.Said {
 		return func(say func(string) string) string {
-			return tool(say) + ": write its own suppression of " + modelplugin.Shown(say(b.Key)) + " by hand, citing " + say(id) + ", so a reader finds the waiver (" + why + ")"
+			return tool(say) + ": write its own suppression of " + modelplugin.Shown(say(b.Key)) + " by hand, citing " + say(id) + ", so a reader finds the skip (" + why + ")"
 		}
 	}
 	pl, ok := by[b.Tool]

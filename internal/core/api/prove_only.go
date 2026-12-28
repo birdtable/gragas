@@ -81,7 +81,7 @@ func bindsChosen(book model.Book, chosen map[model.RuleID]bool) bool {
 // A job with a chosen case that places examples keeps every case that places
 // one, of any rule: a cell's inputs hold all the placed cases of its job
 // (proof.Inputs), so one keyed beside the chosen alone would be stale to every
-// later read. Plan then keeps them all, or runs them all when one is stale.
+// later read. Narrow then leaves out the folders that hold no chosen case.
 func proveOnly(jobs []proof.Job, chosen map[model.RuleID]bool) ([]proof.Job, map[model.CellKey]bool) {
 	if chosen == nil {
 		return jobs, nil
@@ -112,7 +112,7 @@ func alongside(jobs []proof.Job, chosen map[model.RuleID]bool) int {
 	n := 0
 	for _, j := range jobs {
 		for _, c := range j.Cases {
-			if chosen != nil && !chosen[c.Rule] {
+			if chosen != nil && !chosen[c.Rule] && !c.Left {
 				n++
 			}
 		}

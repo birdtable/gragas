@@ -148,7 +148,7 @@ func TestLoadRefusesAPinItCannotRead(t *testing.T) {
 	}{
 		{"a folder", map[string]string{near + "/x": "x\n"}, ""},
 		{"a pin whose folder is a link", map[string]string{near: cleanPin, "real/pin.json": cleanPin}, "sub/.gragas"},
-		{"a pin ParsePin refuses", map[string]string{near: "{\"rulebook\":[\n"}, ""},
+		{"a pin ParsePin refuses", map[string]string{near: "{\"rulebooks\":[\n"}, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -336,7 +336,7 @@ func TestAFolderThatDoesNotOpenIsNamedOnlyWhenItMayBeShown(t *testing.T) {
 // lockedPin pins its version 1.0.0.
 const releaseFrom = "https://example.com/rulebook.git"
 
-const lockedPin = `{"format":1,"rulebook":"rulebook","source":"` + releaseFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n"
+const lockedPin = `{"format":1,"rulebooks":[{"name":"rulebook","source":"` + releaseFrom + `","version":"1.0.0"}],"tags":["part:base"]}` + "\n"
 
 // fetchedRelease seeds the release v1.0.0 of releaseFrom, fetches it into
 // the world's releases cache, and answers its root and its tree's sum.

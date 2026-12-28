@@ -139,6 +139,13 @@ type answerer interface {
 // removes, which its apply holds to its own: core/api's Change.
 type confirmer interface{ Confirm(name string) }
 
+// sayWaiting has a change that waits for the root lock say so.
+func sayWaiting(h Host, change Changer) {
+	if w, ok := change.(interface{ OnWaiting(func()) }); ok {
+		w.OnWaiting(func() { h.Diag("waiting: ", "another gragas run holds the lock on this folder; waiting for it to end") })
+	}
+}
+
 // Run runs p's change through the form and returns the exit code:
 //
 //   - with --apply the change is applied, the lock taken before the plan is
@@ -160,9 +167,7 @@ func Run(ctx context.Context, h Host, p Plan) int {
 	if err != nil {
 		return h.Die(err.Error())
 	}
-	if w, ok := p.Change.(interface{ OnWaiting(func()) }); ok {
-		w.OnWaiting(func() { h.Diag("waiting: ", "another gragas run holds the lock on this folder; waiting for it to end") })
-	}
+	sayWaiting(h, p.Change)
 	if p.Applying {
 		return applying(ctx, h, p)
 	}
@@ -172,6 +177,10 @@ func Run(ctx context.Context, h Host, p Plan) int {
 	}
 	if !p.Ask {
 		return unasked(h, p, out.Plan, f.flag)
+	}
+	out, ended, code := askedFirst(ctx, h, p, out)
+	if ended {
+		return code
 	}
 	for {
 		blocks, hidden := p.planBlocks(out.Plan)

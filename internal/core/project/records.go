@@ -22,11 +22,10 @@ type Names struct {
 
 // Records are the files a project keeps beside its pin that its team
 // commits. A file that is not there is the zero value: no lock yet, no
-// waivers, no baselines.
+// baselines.
 type Records struct {
 	// Lock is nil when the project has none.
 	Lock      *model.LockRecord
-	Waivers   model.Waivers
 	Baselines model.Baselines
 	// Checks is nil when the project has no checks file.
 	Checks *model.HeldChecks
@@ -36,7 +35,7 @@ type Records struct {
 	Owners *model.ProjectOwners
 }
 
-// ReadRecords reads the lock, the waivers, the baselines, the checks, the
+// ReadRecords reads the lock, the baselines, the checks, the
 // layout and the owners beside l's pin.
 // A file that is there and refused is its parser's *FileError or
 // *NewerFile; one that cannot be read is a *FileError naming it.
@@ -48,10 +47,6 @@ func ReadRecords(tree port.Tree, l Loaded, names Names) (Records, error) {
 			if err == nil {
 				out.Lock = &lock
 			}
-			return err
-		}),
-		beside(tree, l, names.Waivers, func(file string, data []byte) (err error) {
-			out.Waivers, err = ParseWaivers(file, data)
 			return err
 		}),
 		beside(tree, l, names.Baselines, func(file string, data []byte) (err error) {

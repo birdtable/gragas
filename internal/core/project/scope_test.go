@@ -24,7 +24,7 @@ func names() project.Names {
 // one, packages/ops, that widens it.
 func monorepo() map[string]string {
 	return git(map[string]string{
-		".gragas/pin.json":                        `{"format":1,"rulebook":"fixture-base","source":"rulebook","tags":["part:base","part:go","part:web","kind:cli","kind:service"]}` + "\n",
+		".gragas/pin.json":                        onePin(`"name":"fixture-base","source":"rulebook"`, `"part:base","part:go","part:web","kind:cli","kind:service"`),
 		"rulebook/parts.yaml":                     "root\n",
 		".golangci.yml":                           "root\n",
 		"eslint.config.js":                        "root\n",
@@ -100,19 +100,24 @@ func TestScopeOfReadsNothingOutsideTheProject(t *testing.T) {
 }
 
 // TestReadRecordsTakesAnAbsentFileAsNone, and a refused one as its parser's
-// refusal.
+// refusal. A waivers.jsonl is none of the records, so whatever it holds is not
+// read.
 func TestReadRecordsTakesAnAbsentFileAsNone(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name, waivers string
-		refused       bool
-	}{{"no files", "", false}, {"a refused file", "- a\n", true}} {
+		name, file, data string
+		refused          bool
+	}{
+		{"no files", "", "", false},
+		{"a refused file", ".gragas/baselines.json", "- a\n", true},
+		{"a waivers file", ".gragas/waivers.jsonl", "- a\n", false},
+	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
 			files := git(map[string]string{".gragas/pin.json": cleanPin, "rulebook/parts.yaml": "root\n"})
-			if c.waivers != "" {
-				files[".gragas/waivers.jsonl"] = c.waivers
+			if c.file != "" {
+				files[c.file] = c.data
 			}
 			w.Seed(repoDir, files)
 			tree := w.Ports().Tree

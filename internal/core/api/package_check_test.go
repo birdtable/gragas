@@ -85,7 +85,7 @@ func TestCheckTakesAPackageSomeoneVouchesFor(t *testing.T) {
 		e.fillCopy(t)
 		locked, pinned = e.book, maps.Clone(e.book)
 		pinned[format.RulebookFile] = boundBundle(t, "1.0.1", "k")
-		e.pinTo(pinned, "1.0.1")
+		e.pinTo(t, "1.0.1")
 		e.book, e.sum = pinned, porttest.TreeSum(pinned)
 		e.fillCopy(t)
 		e.book, e.sum = locked, porttest.TreeSum(locked)

@@ -27,7 +27,8 @@ const initProject = "gragas init --kind project"
 
 // alreadyPinned ends an init in a folder whose pin is not init's to change. It
 // says how many places are open, which status lists, and why a refused pin is
-// not read. Over a placed file someone changed, the next line is the command
+// not read. A pin with no rulebooks member ends on how to set the project up
+// anew, and over a placed file someone changed, the next line is the command
 // that replaces it.
 func (s *session) alreadyPinned(ctx context.Context) int {
 	what := "already pinned: this folder follows a rulebook; --agents and --no-agents opt a harness in or out"
@@ -40,6 +41,9 @@ func (s *session) alreadyPinned(ctx context.Context) int {
 			what += "; places not named: " + strconv.Itoa(open) + ", listed by gragas status"
 		}
 		if err := coreapi.PinRefused(s.p.World, here); err != nil {
+			if next, ok := coreapi.PluginNext(err); ok {
+				return s.end(ending{word: model.NotReady, what: err.Error(), next: next, prose: coreapi.PluginProse(err)})
+			}
 			what += "; " + err.Error()
 		}
 	}
@@ -319,10 +323,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if !ok {
 		return 1
 	}
-	run := s.rec.id()
-	if run == "" {
-		run = "init-preview"
-	}
+	run := s.planID("init-preview")
 	world, err := s.withRemote(s.p.World, run)
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))

@@ -45,7 +45,8 @@ func fillIn(at reflect.Value, text string) {
 // TestNoFindingNoRowAndNoNoteSaysALogin: what check says of a project, of a
 // rulebook and of a rulebook's files holds no login in any string of it, with a
 // names list and with none. In a sentence the words beside the login stay, a
-// path that holds one is hidden whole, and saying it twice says the same.
+// path that holds one is hidden whole, and saying it twice says the same. A line
+// to type that holds one is left out whole, and one that holds none is kept.
 //
 // Risk: a password in a path, a key or an error's text stays in a report, and a
 // new field of one is left out.
@@ -61,6 +62,8 @@ func TestNoFindingNoRowAndNoNoteSaysALogin(t *testing.T) {
 		if names != nil {
 			project.Names = names
 		}
+		const typed = "gragas plugin list"
+		project.NotChecked = append(project.NotChecked, model.NotChecked{Msg: "clean", Next: typed})
 		project.Own[0].Value = `{"` + loginIn + `":["` + loginIn + `",1]}`
 		book := filledWith[model.RulebookCheck](loginIn)
 		book.Base = ""
@@ -87,10 +90,13 @@ func TestNoFindingNoRowAndNoNoteSaysALogin(t *testing.T) {
 		if f := saidProject.Findings[0]; f.Msg != kept || f.Fix != kept || f.Entity != kept || f.File != loginNotShown || saidProject.NotChecked[0].Msg != kept {
 			t.Errorf("%s: a finding is said %+v and a row %+v", name, f, saidProject.NotChecked[0])
 		}
+		if rows := saidProject.NotChecked; rows[0].Next != "" || rows[1].Next != typed {
+			t.Errorf("%s: the lines to type are said %q and %q, want none and %q", name, rows[0].Next, rows[1].Next, typed)
+		}
 		if got, want := saidProject.Own[0].Value, `{"`+kept+`":["`+kept+`",1]}`; got != want {
 			t.Errorf("%s: a value is said %s, want %s", name, got, want)
 		}
-		if project.Findings[0].Msg != loginIn || project.Own[0].Msg != loginIn {
+		if project.Findings[0].Msg != loginIn || project.Own[0].Msg != loginIn || project.NotChecked[0].Next != loginIn {
 			t.Errorf("%s: the run's own result changed: %+v", name, project)
 		}
 	}

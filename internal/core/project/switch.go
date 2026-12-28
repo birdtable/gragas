@@ -2,7 +2,7 @@ package project
 
 // gragas switch's plan (S28, S43, S71): what moving a project from the
 // rulebook it pins to another one does, rule by rule, and to the project's
-// waivers, baselines and copied presets. The plan reads a rule map in the
+// skip lines, baselines and copied presets. The plan reads a rule map in the
 // direction of the switch: the map the rulebook left publishes toward the
 // one arrived at first, then the one the rulebook arrived at publishes
 // toward the one left, read in reverse; either is used whole, never merged,
@@ -13,6 +13,7 @@ package project
 
 import (
 	"github.com/birdtable/gragas/internal/model"
+	"strings"
 )
 
 // The sections of a switch's plan, in the order a person reads them. A
@@ -41,11 +42,11 @@ func (s SwitchSide) name() string { return s.Rulebook + " " + s.Version }
 // SwitchInput is what a switch's plan is made of: the release left From and
 // the release arrived at To; Guess, the preset diff a switch with no rule
 // map matches a rule of From against To's rules by (nil matches none); and
-// the project's waivers, baselines and copied presets.
+// the pin's skip lines, baselines and copied presets.
 type SwitchInput struct {
 	From, To  SwitchSide
 	Guess     func(left model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool)
-	Waivers   []model.Waiver
+	Skips     []model.Skip
 	Baselines []model.Baseline
 }
 
@@ -61,7 +62,7 @@ type switchRow struct {
 
 // PlanSwitch is the plan of in: the pin and the lock moving from From to To,
 // the map it read and who published it, what each rule of From becomes and
-// each rule of To that nothing arrives at, the waivers re-keyed or orphaned,
+// each rule of To that nothing arrives at, the skip lines re-keyed or orphaned,
 // the baselines re-keyed or dropped, and the copied presets written again.
 // It writes nothing, so what is written where says so.
 func PlanSwitch(in SwitchInput) (model.Delta, []model.Section) {
@@ -193,7 +194,7 @@ func switchRuleLine(in SwitchInput, left model.RuleID, row switchRow) string {
 }
 
 // switchRuleOf finds a rule of From by its id or an alias it keeps, as a
-// waiver or a baseline may name it; "" when From holds neither.
+// skip or a baseline may name it; "" when From holds neither.
 func switchRuleOf(rules []model.Rule, name string) model.RuleID {
 	for _, r := range rules {
 		if string(r.ID) == name {
@@ -210,18 +211,19 @@ func switchRuleOf(rules []model.Rule, name string) model.RuleID {
 	return ""
 }
 
-// switchRekeyed are the open waivers the switch re-keys or orphans, then the
-// baselines it re-keys or drops, each in the project's order. A waiver or a
+// switchRekeyed are the skip lines the switch re-keys or orphans, then the
+// baselines it re-keys or drops, each in the project's order. A skip or a
 // baseline whose rule is the same id in To is not listed. One whose rule
 // From does not hold is orphaned or dropped too: nothing in To arrives at it.
 func switchRekeyed(in SwitchInput, rows map[model.RuleID]switchRow) []string {
 	var out []string
-	for _, w := range in.Waivers {
-		if w.State == model.WaiverClosed {
-			continue
-		}
-		if line, ok := switchMoves(in, rows, w.Rule, "orphaned"); ok {
-			out = append(out, "waiver "+w.ID+" of "+w.Rule+" for "+w.Path+": "+line)
+	for _, s := range in.Skips {
+		if line, ok := switchMoves(in, rows, s.Rule, "orphaned"); ok {
+			folders := "the whole project"
+			if len(s.In) > 0 {
+				folders = strings.Join(s.In, ", ")
+			}
+			out = append(out, "skip of "+s.Rule+" for "+folders+": "+line)
 		}
 	}
 	for _, b := range in.Baselines {

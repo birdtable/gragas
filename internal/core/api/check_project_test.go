@@ -385,7 +385,7 @@ func TestCheckProjectATaskfileTheTiersCannotReadEndsNotReady(t *testing.T) {
 func TestCheckProjectAtEndsEachRefusalOfTheLoadNotReady(t *testing.T) {
 	t.Parallel()
 	const pin = ".gragas/pin.json"
-	good := `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"
+	good := onePin(`"name":"example","source":"book"`, `"part:go"`)
 	for _, c := range []struct {
 		name  string
 		files map[string]string
@@ -394,7 +394,7 @@ func TestCheckProjectAtEndsEachRefusalOfTheLoadNotReady(t *testing.T) {
 		{"no repository around", map[string]string{pin: good}, "no .git"},
 		{"a source that is not there", map[string]string{".git": "gitdir: x\n", pin: good}, "book"},
 		{"a pin that is a folder", map[string]string{".git": "gitdir: x\n", pin + "/inside": "a\n"}, "folder"},
-		{"a pin newer than this gragas reads", map[string]string{".git": "gitdir: x\n", pin: `{"format":99,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"}, "format 99"},
+		{"a pin newer than this gragas reads", map[string]string{".git": "gitdir: x\n", pin: `{"format":99,"rulebooks":[{"name":"example","source":"book"}],"tags":["part:go"]}` + "\n"}, "format 99"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

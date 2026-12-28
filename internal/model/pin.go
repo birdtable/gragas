@@ -3,11 +3,10 @@ package model
 import "strings"
 
 // Pin is a project's pin, the one small file in which a repository names its
-// rulebook (.gragas/pin.json): one JSON object on one line, in the canonical
-// form go-files' jsonl writes, its members in byte order. Its version is
-// Format, an integer from 1, as the lock's is. It holds four members always,
-// the release a pin follows, Version, and, on its
-// own, the publishers of checker code the project takes.
+// rulebook (.gragas/pin.json). The file is one JSON object in any layout, with
+// format, rulebooks, a list of one entry, and tags. This type is what gragas
+// reads from it, not the file's own form: Rulebook, Source, Version, Places and
+// Publishers are the entry's members, with Rulebook its name.
 type Pin struct {
 	// Rulebook is the rulebook's short name, never empty.
 	Rulebook string `json:"rulebook"`
@@ -41,6 +40,9 @@ type Pin struct {
 	// Version. A name is text a release states: the lock's fingerprint of
 	// the release holds the code itself.
 	Publishers []string `json:"publishers,omitzero"`
+	// Skips are the rules the project leaves out, in the pin's order. No
+	// writer of the whole pin writes them: a write leaves them as they stand.
+	Skips []Skip `json:"skip,omitzero"`
 }
 
 // The dimensions whose tags choose rules: a rule's scope names parts and kinds.

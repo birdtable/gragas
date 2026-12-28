@@ -93,11 +93,29 @@ func carryOver(old, file string) string {
 	return "turn " + old + " into one line of JSON with its keys sorted and no spaces, as jq -cS writes it, save it as " + file + ", and delete " + old
 }
 
+// waiversUnreadChecks adds a finding for each waivers file the project holds,
+// name or an older one. No line of it is read, and gragas leaves it there.
+func waiversUnreadChecks(tree port.Tree, l project.Loaded, name string, out model.ProjectCheck) model.ProjectCheck {
+	if name == "" {
+		return out
+	}
+	for _, file := range []string{path.Join(l.Folder, name), path.Join(l.Folder, yamlName(name))} {
+		if _, err := tree.Stat(l.Root, file); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		out.Findings = append(out.Findings, gateFinding(model.GateUnreadRecord, "waivers", file, 0,
+			file+" is not read, so the waivers in it count for nothing",
+			"write each as a line of skip in "+l.PinPath+", as gragas waive does, and delete "+file))
+	}
+	return out
+}
+
 // oldRecordChecks adds what the old record files of l say: a finding for each
 // that a person wrote, and a row for the state file, which the next fetch
 // writes again.
 func oldRecordChecks(tree port.Tree, l project.Loaded, files ProjectNames, out model.ProjectCheck) model.ProjectCheck {
-	for _, r := range []struct{ what, name string }{{"waivers", files.Waivers}, {"baselines", files.Baselines}} {
+	out = waiversUnreadChecks(tree, l, files.Waivers, out)
+	for _, r := range []struct{ what, name string }{{"baselines", files.Baselines}} {
 		if old, there := oldRecord(tree, l, r.name); there {
 			out.Findings = append(out.Findings, gateFinding(model.GateUnreadRecord, r.what, old, 0,
 				unread(old)+", so the "+r.what+" in it count for nothing", carryOver(old, path.Join(l.Folder, r.name))))

@@ -74,7 +74,7 @@ func TestARuleBindOverAPluginNotRunIsNotReady(t *testing.T) {
 				coreapi.BindAsk{Root: root, Who: "me", Record: record, Entries: coreapi.BindEntries(ports, ask, root)},
 				model.BindStoredRule{ID: "go.style.1", Binding: model.Binding{Tool: "lint-a", Key: "known"}, Bad: "/examples/wrong.go", Good: "/examples/right.go"})
 
-			if !errors.Is(err, coreapi.ErrNotReady) || !errors.Is(err, why) || !coreapi.IsUnrunPlugin(err) {
+			if !errors.Is(err, coreapi.ErrNotReady) || !errors.Is(err, why) || !errors.Is(err, port.ErrNotCompiled) {
 				t.Errorf("%s, older %v: %v; want not ready, keeping the host's error", name, older, err)
 				continue
 			}
@@ -99,7 +99,7 @@ func TestAProjectCheckRowOfAPluginNotRunHasThePluginCause(t *testing.T) {
 	t.Parallel()
 	for name, why := range whyNotRun() {
 		// the command's next line over the same error
-		next, _ := coreapi.PluginNext(&coreapi.UnrunPlugin{Err: notRun("a-lint", "1.0.0", why)})
+		next, _ := coreapi.PluginNext(fmt.Errorf("%w: %w", coreapi.ErrNotReady, notRun("a-lint", "1.0.0", why)))
 		if (next == "gragas plugin list") != errors.Is(why, port.ErrModule) || next == "" {
 			t.Errorf("%s: next %q", name, next)
 		}

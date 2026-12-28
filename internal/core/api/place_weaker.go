@@ -24,7 +24,10 @@ type weakerLines struct {
 	in   []unit
 }
 
-const weakerTitle = "Your lines that are weaker than a rule, each to take out of your file"
+const (
+	weakerTitle  = "Your lines that are weaker than a rule, each to take out of your file"
+	coveredTitle = "Your lines the pin's skip covers"
+)
 
 // weakerNamed is the weaker lines sections name, as the screen says them: a
 // document is read by others, as a screen is.
@@ -37,27 +40,37 @@ func weakerNamed(sections []model.Section) []string {
 	return nil
 }
 
-// section is the section of a plan that names each weaker line, none where no
-// line is weaker. A tool whose lines are not compared is said nothing of: check
-// says why.
+// section is the sections of a plan that name each weaker line: the ones to
+// take out, and the ones a skip of the pin covers, none where no line is
+// weaker. A tool whose lines are not compared is said nothing of: check says
+// why.
 func (w weakerLines) section(ctx context.Context) []model.Section {
 	// a plugin that is not approved yet is not run
 	if w.own.release != nil && len(w.own.release.open) > 0 {
 		return nil
 	}
+	// compare is handed the pin's skipped rules too: a plugin names no line
+	// for a rule it is not handed, and a covered line would go unsaid
+	bare := w.l
+	bare.Pin.Skips = nil
 	var ask ProjectAsk
 	ask.Plugins.Plugins, ask.Plugins.Root = w.own.plugins, w.own.at
-	c := &placedCheck{tree: w.own.tree, l: w.l, ask: ask, from: w.from, read: &w.got, units: w.in}
-	var rows []project.Said
+	c := &placedCheck{tree: w.own.tree, l: bare, ask: ask, from: w.from, read: &w.got, units: w.in}
+	var weaker, covered []project.Said
 	for _, tool := range w.from.tools() {
-		rows = append(rows, w.tool(ctx, c, tool)...)
+		rows, kept := w.tool(ctx, c, tool)
+		weaker, covered = append(weaker, rows...), append(covered, kept...)
 	}
+	return append(w.saidSection(weakerTitle, weaker), w.saidSection(coveredTitle, covered)...)
+}
+
+// saidSection is the section title of rows, none for no row. The plan holds the
+// true words and the screen the masked ones, so a list neither changes the
+// plan's digest nor hides that it masked one.
+func (w weakerLines) saidSection(title string, rows []project.Said) []model.Section {
 	if len(rows) == 0 {
 		return nil
 	}
-	const title = weakerTitle
-	// the plan holds the true words and the screen the masked ones, so a
-	// list neither changes the plan's digest nor hides that it masked one
 	lines, shown := make([]string, len(rows)), make([]string, len(rows))
 	for i, row := range rows {
 		lines[i], shown[i] = row(asIs), row(w.own.say)
@@ -65,8 +78,47 @@ func (w weakerLines) section(ctx context.Context) []model.Section {
 	return []model.Section{{Title: title, Lines: lines, Shown: &model.Section{Title: title, Lines: shown}}}
 }
 
-// tool is one row for each weaker line of tool.
-func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) []project.Said {
+// tool is one row for each weaker line of tool: those to take out, and those a
+// skip covers.
+func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) (weaker, covered []project.Said) {
+	got, req, ok := w.compared(ctx, c, tool)
+	if !ok {
+		return nil, nil
+	}
+	for _, line := range got.Lines {
+		if line.Verdict != plugin.VerdictWeaker {
+			continue
+		}
+		said := weakerSaid(tool, w.l.Pin.Version, line)
+		row := weakerRow(said, line, heldText(req.Own, line))
+		at := lineAsked(line, w.l.Folder)
+		switch day, kept := w.standing(at); {
+		case kept:
+			covered = append(covered, coveredRow(said, day))
+		case w.answered(at):
+			// it is among the lines the plan keeps
+		default:
+			weaker = append(weaker, row)
+			w.leaveOpen(at, line, row)
+		}
+	}
+	return weaker, covered
+}
+
+// lineAsked is line as the question holds it in the project of folder. A line of no
+// rule is named and not asked about, and so is one that holds only beside the
+// project: with no folder it would read as one of the whole project.
+func lineAsked(line plugin.CompareLine, folder string) project.WeakLine {
+	at := project.WeakLine{Folders: asProjectNames(line.Folders, folder)}
+	if line.Rule != "" && (len(line.Folders) == 0 || len(at.Folders) > 0) {
+		at.Rules = []model.RuleID{model.RuleID(line.Rule)}
+	}
+	return at
+}
+
+// compared is the comparison of tool's lines, and false where there is none.
+func (w weakerLines) compared(ctx context.Context, c *placedCheck, tool string) (plugin.CompareResponse, plugin.CompareRequest, bool) {
+	var none plugin.CompareResponse
 	var built []project.PlaceFile
 	keeps := false
 	for _, f := range w.from.files {
@@ -77,15 +129,15 @@ func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) []pr
 	}
 	linters, _ := c.linterFiles(tool, built)
 	if !keeps && len(linters) == 0 {
-		return nil
+		return none, plugin.CompareRequest{}, false
 	}
 	req, _, err := c.compareRequest(ctx, tool, built, linters)
 	if err != nil {
-		return nil
+		return none, req, false
 	}
 	chosen, err := chosenPlugins(ctx, w.own.plugins, w.own.at, w.from.tested)
 	if err != nil {
-		return nil
+		return none, req, false
 	}
 	// a plugin that is handed what the tool prints is not asked here, where
 	// nothing runs the tool: check asks it
@@ -98,20 +150,79 @@ func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) []pr
 		got, err = comparedBy(ctx, pl, req)
 	}
 	if closed := closePresetPlugins(chosen); err != nil || closed != nil {
-		return nil
+		return none, req, false
 	}
-	var out []project.Said
-	for _, line := range got.Lines {
-		if line.Verdict != plugin.VerdictWeaker {
-			continue
-		}
-		out = append(out, weakerRow(tool, w.l.Pin.Version, line, heldText(req.Own, line)))
-	}
-	return out
+	return got, req, true
 }
 
-// weakerRow says one weaker line, holding text where it was read.
-func weakerRow(tool, version string, line plugin.CompareLine, text string) project.Said {
+// skips are the pin's lines of skip, each rule by its id.
+func (w weakerLines) skips() []model.Skip {
+	return project.SkipsByRuleID(w.l.Pin.Skips, w.got.book.Rules)
+}
+
+// standing is whether the pin's skips cover line, and to which day.
+func (w weakerLines) standing(line project.WeakLine) (string, bool) {
+	skips := w.skips()
+	if len(line.Rules) == 0 || len(line.Open(skips, w.own.keep.today)) > 0 {
+		return "", false
+	}
+	return line.KeptTo(skips, w.own.keep.today), true
+}
+
+// answered is whether the skips answered for in this run cover line.
+func (w weakerLines) answered(line project.WeakLine) bool {
+	return len(line.Rules) > 0 &&
+		len(line.Open(slices.Concat(w.skips(), w.own.keep.added), w.own.keep.today)) == 0
+}
+
+// leaveOpen has at, the line said as row, open to ask. The rules one line of
+// a file is behind are asked about together.
+func (w weakerLines) leaveOpen(at project.WeakLine, line plugin.CompareLine, row project.Said) {
+	open := at.Open(slices.Concat(w.skips(), w.own.keep.added), w.own.keep.today)
+	if len(open) == 0 {
+		return
+	}
+	say := w.own.say
+	ask := OpenLine{Row: row(say), File: saidBy("/", line.File, say), Pin: saidBy("/", w.own.keep.pin, say), file: line.File, line: at, standing: w.skips()}
+	if line.Line > 0 {
+		ask.Span = lineSpan(line)
+	}
+	for _, rule := range open {
+		ask.Rules = append(ask.Rules, say(string(rule)))
+	}
+	if !slices.Contains(at.Folders, "") {
+		for _, folder := range at.Folders {
+			ask.Folders = append(ask.Folders, saidBy("/", folder, say))
+		}
+	}
+	same := slices.IndexFunc(w.own.keep.open, func(o OpenLine) bool {
+		return ask.Span != "" && o.file == ask.file && o.Span == ask.Span && slices.Equal(o.line.Folders, at.Folders)
+	})
+	if same < 0 {
+		w.own.keep.open = append(w.own.keep.open, ask)
+		return
+	}
+	into := &w.own.keep.open[same]
+	into.line.Rules = withNew(into.line.Rules, at.Rules)
+	// from the true rules: two that are shown alike are two rules
+	into.Rules = nil
+	for _, rule := range into.line.Open(slices.Concat(w.skips(), w.own.keep.added), w.own.keep.today) {
+		into.Rules = append(into.Rules, say(string(rule)))
+	}
+}
+
+// coveredRow is said, a weaker line, with how long it is kept.
+func coveredRow(said project.Said, day string) project.Said {
+	return func(say func(string) string) string {
+		if day == "" {
+			return said(say) + "; kept for good"
+		}
+		return said(say) + "; kept to " + day
+	}
+}
+
+// weakerSaid says one weaker line and what the release asks instead.
+func weakerSaid(tool, version string, line plugin.CompareLine) project.Said {
 	return func(say func(string) string) string {
 		word := func(s string) string { return plugin.Shown(say(s)) }
 		value := func(s string) string {
@@ -120,14 +231,30 @@ func weakerRow(tool, version string, line plugin.CompareLine, text string) proje
 			}
 			return plugin.Shown(saidValues(sayNoLogin(s), say))
 		}
-		row := plugin.Shown(saidBy("/", line.File, say)) + ":" + strconv.Itoa(line.Line) + ": " + word(tool) + " " + word(line.Rule)
+		row := plugin.Shown(saidBy("/", line.File, say))
+		// a config that is code has a value in force and no line
+		held := "config"
+		if line.Line > 0 {
+			row, held = row+":"+strconv.Itoa(line.Line), "line"
+		}
+		row += ": " + word(tool) + " " + word(line.Rule)
 		if theirs := canonText(line.Theirs); theirs != "" {
-			row += " is " + value(theirs) + " in your line"
+			row += " is " + value(theirs) + " in your " + held
 		}
 		if ours := canonText(line.Ours); ours != "" {
 			row += ", and release " + word(version) + " asks " + value(ours)
 		}
-		row += "; take out " + lineSpan(line)
+		return row
+	}
+}
+
+// weakerRow is said with what to take out, holding text where it was read.
+func weakerRow(said project.Said, line plugin.CompareLine, text string) project.Said {
+	return func(say func(string) string) string {
+		if line.Line <= 0 {
+			return said(say) + "; take it out"
+		}
+		row := said(say) + "; take out " + lineSpan(line)
 		if text != "" {
 			row += ": " + saidLine(text, say)
 		}
@@ -162,4 +289,15 @@ func heldText(files []plugin.File, line plugin.CompareLine) string {
 		return strings.Join(parts, " ")
 	}
 	return ""
+}
+
+// withNew is a new slice of have and each of more that it does not hold.
+func withNew[T comparable](have, more []T) []T {
+	out := slices.Clone(have)
+	for _, m := range more {
+		if !slices.Contains(out, m) {
+			out = append(out, m)
+		}
+	}
+	return out
 }

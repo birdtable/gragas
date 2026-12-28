@@ -50,26 +50,33 @@ func projectSummary(f ProjectInit, file string) string {
 	if file == projectPinPath {
 		return "the rulebook followed: " + f.Rulebook + " " + f.Version
 	}
-	return f.stateHolds()
+	if f.list.next == nil {
+		return stateSaid(model.ProjectState{}, f.Source)
+	}
+	return stateSaid(*f.list.next, f.Source)
 }
 
 // projectOwn is the pin and the state file init writes, over what inputs read
 // of them. A pin the form replaces is written only over the bytes read, one it
 // keeps is written only to take a publisher, and a state file beside either
+// stays as it is. Beside no pin, a state file that is there is written only with
+// what the read of the withdrawn list made of it (readingList), and only over
+// the bytes read; where that read leaves nothing to keep, or nothing new, it
 // stays as it is.
 func projectOwn(f ProjectInit, inputs []model.Input) ([]model.Target, error) {
 	var own []model.Target
 	if !f.kept || f.code.moves() {
-		pin, err := project.RenderPin(f.pin())
+		pin, err := plannedPin(projectPinPath, f.pinWas, f.pin())
 		if err != nil {
-			return nil, fmt.Errorf("the pin this form would write is refused: %w", err)
+			return nil, err
 		}
 		own = []model.Target{{Path: projectPinPath, Data: pin}}
 	}
 	if len(own) > 0 && (f.replaced != nil || f.kept || f.moved != nil) {
 		own[0].Before = digestIn(inputs, projectPinPath)
 	}
-	if (f.kept || f.replaced != nil || f.moved != nil) && digestIn(inputs, projectStatePath) != "" {
+	there := digestIn(inputs, projectStatePath)
+	if there != "" && (f.kept || f.replaced != nil || f.moved != nil || f.list.next == nil) {
 		return own, nil
 	}
 	var held model.ProjectState
@@ -81,7 +88,10 @@ func projectOwn(f ProjectInit, inputs []model.Input) ([]model.Target, error) {
 	if err != nil {
 		return nil, fmt.Errorf("init: the state file: %w", err)
 	}
-	return append(own, model.Target{Path: projectStatePath, Data: state}), nil
+	if there == apply.DigestBytes(state) {
+		return own, nil
+	}
+	return append(own, model.Target{Path: projectStatePath, Data: state, Before: there}), nil
 }
 
 // keptLine says what becomes of a pin that stays, and which files of own are
@@ -171,8 +181,11 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	pl := model.Plan{Delta: model.Delta{Changes: slices.Clone(placed.Changes)}}
 	for _, t := range own {
 		c := model.Change{Entity: "file:" + t.Path, Field: "content", After: projectSummary(f, t.Path)}
-		if t.Path == projectPinPath {
+		switch {
+		case t.Path == projectPinPath:
 			c = f.pinChange(c)
+		case t.Before != "":
+			c.Before = stateSaid(f.list.held, f.Source)
 		}
 		pl.Delta.Changes = append(pl.Delta.Changes, c)
 	}

@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `.gragas/holds.json` lists the rules a project leaves out with no last day, `left_out`, and `gragas status` shows them (contract 3.2). A rulebook released with this gragas names `min_engine` as this release or later.
+time: 2026-12-28T05:40:00Z

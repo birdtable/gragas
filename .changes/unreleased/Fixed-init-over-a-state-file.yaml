@@ -1,0 +1,7 @@
+kind: Fixed
+body: >-
+  `gragas init` sets up a project whose folder holds `.gragas/state.json` and
+  neither a pin nor a lock. It writes the withdrawn list it read into that file
+  and keeps what else the file holds. Where the list could not be read, or git
+  tracks the file, the file stays as it is.
+time: 2026-12-28T13:20:00.000000000Z

@@ -5,11 +5,16 @@ package project
 // where the pin names another. What a release's changelog and its checker code
 // say is display only, so the plan shows them and they decide nothing; a
 // changelog's versions decide which of its entries are shown (ActionLines), and
-// that alone. What decides is the two releases' own rules: a waiver is redundant
+// that alone. What decides is the two releases' own rules: a skip is redundant
 // only when the rule it waives is retired, replaced or gone in the release
 // moved to.
 
 import (
+	"fmt"
+	"strconv"
+
+	"github.com/birdtable/gragas/internal/ordered"
+	"github.com/birdtable/gragas/internal/pinedit"
 	"slices"
 	"strings"
 
@@ -31,12 +36,12 @@ const (
 // UpgradeInput is what an upgrade's plan is made of: the rulebook, the
 // lock's release From and the release To it moves to, a newer one; how To was
 // chosen, and what else moves with it; each release's rules and checker code;
-// the project's waivers; and what the source's withdrawn list says of To.
+// the pin's skip lines; and what the source's withdrawn list says of To.
 type UpgradeInput struct {
 	Rulebook, From, To string
 	Old, New           []model.Rule
 	OldCode, NewCode   []CheckerCode
-	Waivers            []model.Waiver
+	Skips              []model.Skip
 	// Changelog is the changelog of release To, nil when it ships none.
 	Changelog *model.Changelog
 	// Withdrawn is what the withdrawn list says of To, in the plan's words.
@@ -78,9 +83,9 @@ type UpgradeInput struct {
 }
 
 // UpgradeFiles are the paths of the project's files an upgrade writes: the
-// waivers file, written only when the move changes a waiver, the state file,
+// pin, whose skip lines it re-keys, the state file,
 // "" when it is left as it is, the lock, and the history the yes is a line of.
-type UpgradeFiles struct{ Waivers, State, Lock, History string }
+type UpgradeFiles struct{ Pin, State, Lock, History string }
 
 // PinMove is the pin's move with an upgrade to a release it does not name yet:
 // the pin's file and the release it names.
@@ -116,14 +121,14 @@ type CheckerCode struct {
 // chosen and the pin's own move, a newer release the source lists, the rules
 // that change between them, the consumer actions To's changelog names for
 // the releases after From, what becomes of each file the releases place in the
-// project, the waivers the move makes redundant or re-keys, and the checker
+// project, the skip lines the move makes redundant or re-keys, and the checker
 // code that changes. What is written where names each file in the order it is
 // written, the line of the yes last.
 //
 // Each section holds its lines as they are, and with in.Say its shown form
 // beside them, a line for a line.
 func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
-	moves := WaiverMoves(in)
+	moves := SkipMoves(in)
 	delta := model.Delta{Changes: []model.Change{{Entity: "lock", Field: "release", Before: in.From, After: in.To}}}
 	if m := in.Pin; m != nil {
 		delta.Changes = append(delta.Changes, model.Change{Entity: "pin", Field: "version", Before: m.From, After: in.To})
@@ -131,7 +136,8 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	if in.Publishers != nil {
 		delta.Changes = append(delta.Changes, in.Publishers.Change())
 	}
-	for _, m := range moves {
+	// a redundant line stays as it is, so it is said and is no change
+	for _, m := range Rekeys(moves) {
 		delta.Changes = append(delta.Changes, m.change())
 	}
 	if len(in.Placed.Lines) > 0 {
@@ -150,7 +156,7 @@ func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 // sections are the plan's sections with each word they hold as say has it. What
 // say does to a word decides nothing: the sections and their lines are the
 // same ones, in the same order, under every say.
-func (in UpgradeInput) sections(moves []WaiverMove, say func(string) string) []model.Section {
+func (in UpgradeInput) sections(moves []SkipMove, say func(string) string) []model.Section {
 	out := []model.Section{{Title: UpgradeChanges, Lines: in.changes(say)}}
 	if lines := in.actions(say); len(lines) > 0 {
 		out = append(out, model.Section{Title: UpgradeActions, Lines: lines})
@@ -211,20 +217,13 @@ func (in UpgradeInput) changes(say func(string) string) []string {
 
 // writtenLines are the files the move writes, in the order they are written,
 // and what each holds then.
-func writtenLines(in UpgradeInput, moves []WaiverMove, say func(string) string) []string {
+func writtenLines(in UpgradeInput, moves []SkipMove, say func(string) string) []string {
 	var out []string
 	for _, c := range in.Own {
 		out = append(out, SaidBy("/", strings.TrimPrefix(c.Entity, "file:"), say)+": "+say(c.After))
 	}
-	if len(moves) > 0 {
-		closed := 0
-		for _, m := range moves {
-			if m.To == "" {
-				closed++
-			}
-		}
-		out = append(out, SaidBy("/", in.Files.Waivers, say)+": "+model.Plural(len(moves)-closed, "waiver")+" re-keyed, and "+
-			model.Plural(closed, "redundant waiver")+" kept and marked closed")
+	if n := len(Rekeys(moves)); n > 0 {
+		out = append(out, SaidBy("/", in.Files.Pin, say)+": "+model.Plural(n, "skip")+" re-keyed")
 	}
 	if in.Files.State != "" {
 		out = append(out, SaidBy("/", in.Files.State, say)+": what the source withdraws, as read today")
@@ -340,60 +339,102 @@ func ruleChanges(in UpgradeInput, say func(string) string) []string {
 	return out
 }
 
-// WaiverMove is what an upgrade makes of one open waiver: re-keyed to the id
-// To its rule has in the release moved to, or, when To is "", redundant and
-// closed, since that release holds no such rule to waive. Why says it in the
-// plan's words.
-type WaiverMove struct {
-	Waiver model.Waiver
-	To     model.RuleID
-	Why    Said
+// SkipMove is what an upgrade makes of one skip line: re-keyed to the id To its
+// rule has in the release moved to, or, when To is "", redundant, since that
+// release holds no such rule to leave out. A redundant line stays. Why says it
+// in the plan's words.
+type SkipMove struct {
+	// At is the line's place in the pin's skip, from 0.
+	At   int
+	Skip model.Skip
+	To   model.RuleID
+	Why  Said
 }
 
 // line is m as the plan says it, its words as say has them.
-func (m WaiverMove) line(say func(string) string) string {
+func (m SkipMove) line(say func(string) string) string {
 	what := "re-keyed: "
 	if m.To == "" {
-		what = "redundant, and closed: "
+		what = "redundant, and kept: "
 	}
-	return "waiver " + say(m.Waiver.ID) + " of " + say(m.Waiver.Rule) + " for " + SaidBy("/", m.Waiver.Path, say) + ": " + what + m.Why(say)
+	in := "the whole project"
+	if len(m.Skip.In) > 0 {
+		in = SaidBy("/", strings.Join(m.Skip.In, ", "), say)
+	}
+	return "skip of " + say(m.Skip.Rule) + " for " + in + ": " + what + m.Why(say)
 }
 
 // change is m in the plan's delta.
-func (m WaiverMove) change() model.Change {
-	c := model.Change{Entity: "waiver:" + m.Waiver.ID, Field: "rule", Before: m.Waiver.Rule, After: string(m.To)}
-	if m.To == "" {
-		c.Field, c.Before, c.After = "state", string(m.Waiver.State), string(model.WaiverClosed)
-	}
-	return c
+func (m SkipMove) change() model.Change {
+	return model.Change{Entity: "skip:" + m.Skip.Rule, Field: "rule", Before: m.Skip.Rule, After: string(m.To)}
 }
 
-// WaiverMoves are the open waivers the move makes redundant or re-keys
-// (S71): the rule a waiver names, by id or alias, live in From and retired,
-// replaced or gone in To makes it redundant; one To holds under another id
-// re-keys it. A waiver closed, or of a rule From does not hold or holds
-// retired, is not the move's to judge.
-func WaiverMoves(in UpgradeInput) []WaiverMove {
+// SkipMoves are the skip lines the move makes redundant or re-keys (S71): the
+// rule a line names, by id or alias, live in From and retired, replaced or gone
+// in To makes it redundant; one To holds under another id re-keys it. A line of
+// a rule From does not hold or holds retired is not the move's to judge.
+func SkipMoves(in UpgradeInput) []SkipMove {
 	old, now := indexRules(in.Old), indexRules(in.New)
-	var out []WaiverMove
-	for _, w := range in.Waivers {
-		was := old.find(model.RuleID(w.Rule))
-		if w.State == model.WaiverClosed || was == nil || was.Status == model.Retired {
+	var out []SkipMove
+	for i, s := range in.Skips {
+		was := old.find(model.RuleID(s.Rule))
+		if was == nil || was.Status == model.Retired {
 			continue
 		}
+		m := SkipMove{At: i, Skip: s}
 		r := now.find(was.ID)
 		switch {
 		case r == nil:
-			out = append(out, WaiverMove{Waiver: w, Why: whyMoved(was.ID, " is gone from ", "", in.To)})
+			m.Why = whyMoved(was.ID, " is gone from ", "", in.To)
 		case r.Status == model.Retired && r.ReplacedBy != "":
-			out = append(out, WaiverMove{Waiver: w, Why: whyMoved(was.ID, " is replaced by ", r.ReplacedBy, in.To)})
+			m.Why = whyMoved(was.ID, " is replaced by ", r.ReplacedBy, in.To)
 		case r.Status == model.Retired:
-			out = append(out, WaiverMove{Waiver: w, Why: whyMoved(was.ID, " is retired in ", "", in.To)})
+			m.Why = whyMoved(was.ID, " is retired in ", "", in.To)
 		case r.ID != was.ID:
-			out = append(out, WaiverMove{Waiver: w, To: r.ID, Why: whyMoved(was.ID, " is ", r.ID, in.To)})
+			m.To, m.Why = r.ID, whyMoved(was.ID, " is ", r.ID, in.To)
+		default:
+			continue
 		}
+		out = append(out, m)
 	}
 	return out
+}
+
+// Rekeys are the moves that change the pin.
+func Rekeys(moves []SkipMove) []SkipMove {
+	return slices.DeleteFunc(slices.Clone(moves), func(m SkipMove) bool { return m.To == "" })
+}
+
+// RekeySkips is the pin was with the rule of each re-keyed line changed, and
+// every other byte as it was. A line that no longer holds the rule its move is
+// of is a *FileError: the pin changed since the moves were made.
+func RekeySkips(was []byte, moves []SkipMove) ([]byte, error) {
+	for _, m := range Rekeys(moves) {
+		if !skipHolds(was, m.At, m.Skip.Rule) {
+			return nil, &FileError{finding(".gragas/pin.json", ordered.ElementLine(was, "skip", m.At),
+				"skip %d no longer holds the rule %s, so it is not re-keyed: run the upgrade again", m.At+1, m.Skip.Rule)}
+		}
+		out, err := pinedit.Set(was, "/skip/"+strconv.Itoa(m.At), "rule", []byte(ordered.JSON(string(m.To), -1)), readsAsJSON)
+		if err != nil {
+			return nil, fmt.Errorf("re-key a skip: %w", err)
+		}
+		was = out
+	}
+	return pinFits(was)
+}
+
+// skipHolds says whether the skip at place at of the pin data names rule.
+func skipHolds(data []byte, at int, rule string) bool {
+	doc, _, err := ordered.ParseJSON(data)
+	if err != nil {
+		return false
+	}
+	top, ok := doc.(*ordered.Map)
+	if !ok || at >= len(top.List("skip")) {
+		return false
+	}
+	line, ok := top.List("skip")[at].(*ordered.Map)
+	return ok && line.Str("rule") == rule
 }
 
 // whyMoved says what became of the rule id in release to: what, and the rule by
@@ -406,25 +447,6 @@ func whyMoved(id model.RuleID, what string, by model.RuleID, to string) Said {
 		}
 		return out + say(to)
 	}
-}
-
-// MovedWaivers is w with moves made: a waiver re-keyed names its rule's new
-// id, and a redundant one stays, closed by whom and on the day by says.
-func MovedWaivers(w model.Waivers, moves []WaiverMove, by model.Stamp) model.Waivers {
-	out := model.Waivers{Format: WaiversFormat, Waivers: slices.Clone(w.Waivers)}
-	for _, m := range moves {
-		i := slices.IndexFunc(out.Waivers, func(x model.Waiver) bool { return x.ID == m.Waiver.ID })
-		if i < 0 {
-			continue
-		}
-		if m.To != "" {
-			out.Waivers[i].Rule = string(m.To)
-			continue
-		}
-		out.Waivers[i].State = model.WaiverClosed
-		out.Waivers[i].Closed = &model.WaiverClosing{Stamp: by, Why: model.ClosedRedundant}
-	}
-	return out
 }
 
 // codeChanges are the checker code added, changed or removed between the

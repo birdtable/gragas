@@ -63,6 +63,8 @@ type Change struct {
 	applying bool
 	// weaker is what the plan made last names as weaker than a rule.
 	weaker []string
+	// question, when set, is the weaker lines to ask about and the answers.
+	question *keeping
 }
 
 // Unanswered is why the plan Preview made can't be applied by a yes to it
