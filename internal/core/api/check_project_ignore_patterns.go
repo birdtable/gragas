@@ -288,18 +288,3 @@ func (p *patternRead) ask(ctx context.Context, folder, file, patterns string, fo
 	}
 	return set, true
 }
-
-// cannot notes why of file, whose way out core says.
-func (p *patternRead) cannot(file, why string) {
-	p.note(leftOutHit{file: file, unread: why})
-}
-
-// note adds h, of an ignore file nothing is known of, once: the asks of one
-// file, at the head and at the merge base, may each meet the same.
-func (p *patternRead) note(h leftOutHit) {
-	if slices.ContainsFunc(p.trouble, func(x leftOutHit) bool { return x.file == h.file && x.unread == h.unread }) {
-		return
-	}
-	h.tool, h.path = p.tool, h.file
-	p.trouble = append(p.trouble, h)
-}
