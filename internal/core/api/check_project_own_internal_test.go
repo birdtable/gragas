@@ -36,3 +36,22 @@ func TestAnOwnLineThatLoosensARuleIsAFinding(t *testing.T) {
 		}
 	}
 }
+
+// TestARuleMissingInTheRootSaysNoEmptyFolder: the project's own folder has an
+// empty name, which is said only beside other folders.
+//
+// Risk: a finding that ends "in " and names nothing.
+func TestARuleMissingInTheRootSaysNoEmptyFolder(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		folders []string
+		want    string
+	}{
+		"the root alone":        {[]string{""}, ""},
+		"the root beside tools": {[]string{"", "tools"}, " in the root, tools"},
+	} {
+		if got := inFolders(c.folders, func(s string) string { return s }); got != c.want {
+			t.Errorf("%s: inFolders(%q) = %q, want %q", name, c.folders, got, c.want)
+		}
+	}
+}

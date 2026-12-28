@@ -246,3 +246,18 @@ func canonText(v canon.Value) string {
 	}
 	return string(b)
 }
+
+// inFolders says where a rule is missing. The project's own folder has an empty
+// name: alone it is not said.
+func inFolders(folders []string, show func(string) string) string {
+	if len(folders) == 0 || len(folders) == 1 && folders[0] == "" {
+		return ""
+	}
+	named := make([]string, len(folders))
+	for i, f := range folders {
+		if named[i] = f; f == "" {
+			named[i] = "the root"
+		}
+	}
+	return " in " + show(strings.Join(named, ", "))
+}
