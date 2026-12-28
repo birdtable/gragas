@@ -197,8 +197,9 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	byDigest := len(out.Findings)
 	installed, rows, unread, lost := installedChecks(ctx, rulebook, l, units, ask, rep.Book.Identity.Tested)
 	out.Unread = mustHeldBy(rep.Book, bs, unread, liveRows(repo, date))
+	var unjudged []unjudgedRule
 	if lost != "" {
-		installed = append(installed, unheldRules(rep.Book, bs, lost, liveRows(repo, date))...)
+		unjudged = unheldRules(rep.Book, bs, lost, liveRows(repo, date))
 	}
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, rows...)
 	var hooks []model.WiringLine
@@ -230,6 +231,11 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
 	out = heldChecks(p.Tree, l, ask, seat, rep.names, out)
 	out, partly := recordedChecks(ctx, p.Tree, l, ask, recordedBook{rep.Book, seat, rep.names}, out)
+	waivedRun := func(rule string) (string, bool) { return checksWaiver(l, ask, rule) }
+	reached := (&recordedCheck{ask: ask}).reached
+	unrecorded, exempt := unrecordedRules(recordedRules(rep.Book, seat), out, tool.Judged, checksFile(l, ask), reached, waivedRun)
+	out = notJudgedByAny(out, append(unjudged, unrecorded...))
+	out.Exempt = append(out.Exempt, exempt...)
 	mask := loginsThen(rep.names.Mask)
 	out = baseFound(ctx, l, ask, mask, out)
 	out = wiringChecks(ctx, wiredProject{l, ask, repo}, hooks, mask, out)

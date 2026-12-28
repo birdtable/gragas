@@ -128,6 +128,9 @@ type GateFinding struct {
 	// is only printed: its rule is no must rule in force, or what it says is
 	// missing is not what holds the project.
 	Advisory bool `json:"-"`
+	// Counts is how many rules a finding that lists several stands for, 0 on
+	// every other.
+	Counts int `json:"-"`
 }
 
 // failingKinds are the kinds of a project's check that end it on findings;
@@ -540,13 +543,13 @@ func (p ProjectCheck) Word() Word {
 }
 
 // NotJudged is how much the check did not judge, the last line's own number:
-// each setting that differs in no known direction, and each must rule a
-// missing build left unread.
+// each setting that differs in no known direction, each must rule nothing
+// judged, and each a missing build left unread.
 func (p ProjectCheck) NotJudged() int {
 	n := len(p.Unread)
 	for _, f := range p.Findings {
 		if f.Kind == GateNotJudged {
-			n++
+			n += max(1, f.Counts)
 		}
 	}
 	return n
