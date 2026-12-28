@@ -327,28 +327,38 @@ func TestAnApplyThatBindsAToolNoPluginWritesEndsNotReady(t *testing.T) {
 	}
 }
 
+// adding is a change that answers the line that adds what it wrote.
+type adding struct {
+	change
+	add    string
+	hidden bool
+}
+
+func (a *adding) AddPlaced(model.Root, []string, func(string) string) (string, bool) {
+	return a.add, a.hidden
+}
+
 // TestAnApplyThatPlacesFilesSaysToAddThemToGit: check holds a placed file only
-// once git tracks it, so a run that wrote one ends on the line that adds them.
+// once git tracks it, so a run that wrote one ends on the line that adds them,
+// and on words where the line cannot name a folder.
 //
 // Risk: the next check fails, and nothing said to add the files.
 func TestAnApplyThatPlacesFilesSaysToAddThemToGit(t *testing.T) {
 	t.Parallel()
-	applying := func(p *run.Plan) { p.Applying = true }
+	applied := coreapi.Outcome{Word: model.Done, Changes: []string{"a.yaml"}, Run: "r1"}
 	for name, c := range map[string]struct {
-		changes []string
-		next    string
+		add        string
+		hidden     bool
+		what, next string
 	}{
-		"none placed": {changes: []string{"a.yaml"}},
-		"placed at the root and in a part": {
-			changes: []string{".gragas/presets/a/x", ".gragas/presets/b/y", "web/.gragas/presets/a/z", "a.yaml"},
-			next:    "git add .gragas/presets web/.gragas/presets",
-		},
-		"a part with a space": {changes: []string{"my web/.gragas/presets/a/z"}, next: "git add 'my web/.gragas/presets'"},
+		"none placed":     {what: "1 file written, run r1"},
+		"a line":          {add: "git add -- x", what: "1 file written, run r1", next: "git add -- x"},
+		"a hidden folder": {hidden: true, what: "1 file written, run r1; add the files placed in each .gragas/presets folder to git"},
 	} {
 		h := &host{}
-		run.Run(t.Context(), h, plan(&change{applied: coreapi.Outcome{Word: model.Done, Changes: c.changes, Run: "r1"}}, applying))
-		if h.ended.Word != model.Done || h.ended.Next != c.next {
-			t.Errorf("%s: %+v, want next %q", name, h.ended, c.next)
+		run.Run(t.Context(), h, plan(&adding{applied: applied, add: c.add, hidden: c.hidden}, func(p *run.Plan) { p.Applying = true }))
+		if h.ended.Word != model.Done || h.ended.What != c.what || h.ended.Next != c.next {
+			t.Errorf("%s: %+v, want %q, next %q", name, h.ended, c.what, c.next)
 		}
 	}
 }

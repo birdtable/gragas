@@ -193,7 +193,7 @@ func (s suppressions) record(id, over string) string {
 	if s.say(over) != over {
 		return "gragas waive " + id + ", --path naming that file,"
 	}
-	return "gragas waive " + id + " --path " + shellWord(over)
+	return "gragas waive " + id + " --path " + model.ShellWord(over)
 }
 
 // over is the path a waiver of x, silenced by c, is recorded with: a file
@@ -247,16 +247,6 @@ func citedFor(waivers []model.Waiver, rules map[string]model.Rule, c audit.Count
 		return "cites no open waiver's id", false
 	}
 	return strings.Join(whys, " and "), false
-}
-
-// shellWord is p as one word of a command line to type.
-func shellWord(p string) string {
-	if p != "" && !strings.ContainsFunc(p, func(r rune) bool {
-		return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && !strings.ContainsRune("._/-", r)
-	}) {
-		return p
-	}
-	return "'" + strings.ReplaceAll(p, "'", `'\''`) + "'"
 }
 
 // judges says whether a bound entry is of a tool that an ignore comment, an

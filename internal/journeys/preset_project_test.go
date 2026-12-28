@@ -146,7 +146,7 @@ func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 		t.Fatal("a plan wrote the project's folder")
 	}
 	gitIn(t, dir, env, "init", "-q")
-	ends(t, "init --apply", run(t, dir, env, append(source.initGoArgs(built), "--apply")...), 0, "done", "git add .gragas/presets")
+	ends(t, "init --apply", run(t, dir, env, append(source.initGoArgs(built), "--apply")...), 0, "done", "git add -- .gragas/presets")
 	// The printed words, followed to the letter, and no other file added.
 	gitIn(t, dir, env, "add", ".gragas/presets")
 	ends(t, "check after the git add", run(t, dir, env, "check"), 0, "done")
