@@ -127,5 +127,8 @@ func TestAKeptLineIsAppliedAndCheckEndsDone(t *testing.T) {
 	if got := read(t, dir, ownPreset); got != own {
 		t.Errorf("the project's own file is %q, want %q", got, own)
 	}
+	// preset writes the pin; the files for agents are made from it, and preset
+	// names the command that writes them anew
+	asPlanned(t, dir, env, "init --agents again", "init", "--agents", moveHarness)
 	checked(t, dir, env, "after a kept line was applied")
 }
