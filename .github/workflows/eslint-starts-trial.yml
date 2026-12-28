@@ -1,0 +1,28 @@
+# A trial on the branch trial/eslint-starts, which is never merged: the ESLint runs, the time of the entries calls and
+# the time of a whole check of a new TypeScript project, with eslint 5.1.1 and with 5.1.2. No secret, read access to the
+# contents only.
+name: eslint-starts-trial
+on:
+  push:
+    branches: [trial/eslint-starts]
+permissions: {}
+jobs:
+  time:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # Both versions on one runner, each twice and in turns, so that the machine and the order are not the difference.
+      - run: sh gate/ci-measure.sh 5.1.1
+      - run: sh gate/ci-measure.sh 5.1.2
+      - run: sh gate/ci-measure.sh 5.1.1
+      - run: sh gate/ci-measure.sh 5.1.2
