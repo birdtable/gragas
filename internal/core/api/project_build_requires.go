@@ -29,18 +29,30 @@ func (o ownSettings) noteRequires(m plugin.Tool, units []unit, got plugin.BuildR
 		folders = append(folders, u.dir)
 	}
 	declared := declaredPackages(repo, folders)
-	noted := map[string]bool{}
+	// one note for each package, for the rules of all its rows
+	var names []string
+	rules := map[string][]string{}
 	for _, q := range got.Requires {
-		if declared[q.Name] || noted[q.Name] {
+		if declared[q.Name] {
 			continue
 		}
-		noted[q.Name] = true
-		install := o.installPluginLine(m, repo, q.Name)
+		if _, ok := rules[q.Name]; !ok {
+			names = append(names, q.Name)
+		}
+		rules[q.Name] = append(rules[q.Name], q.Rules...)
+	}
+	for _, name := range names {
+		slices.Sort(rules[name])
+		needed := strings.Join(slices.Compact(rules[name]), ", ")
+		install, versions := o.installPluginLine(m, repo, name), requiredVersions(m, name)
 		said := func(say func(string) string) string {
-			note := "the file of " + say(m.Tool) + " needs the package " + say(q.Name) + ", for " + say(strings.Join(q.Rules, ", "))
+			note := "the file of " + say(m.Tool) + " needs the package " + say(name) + ", for " + say(needed)
 			// a line with a name hidden in it runs nothing, so it is left out
-			if install != "" && say(install) == install {
-				note += ": install it by " + plugin.Shown(install)
+			switch {
+			case install != "" && say(install) == install:
+				note += ": " + plugin.Shown(install)
+			case versions != "":
+				note += ", at the versions " + plugin.Shown(say(versions))
 			}
 			return note
 		}
@@ -48,23 +60,42 @@ func (o ownSettings) noteRequires(m plugin.Tool, units []unit, got plugin.BuildR
 	}
 }
 
-// installPluginLine is the line that installs the package name at the range
-// m's manifest requires it at, as the project's package manager runs the
-// manifest's words, "" where no line can be made. It is printed, never run.
-func (o ownSettings) installPluginLine(m plugin.Tool, repo fs.FS, name string) string {
-	if o.line == nil || o.noLines || repo == nil || m.Wiring == nil || len(m.Wiring.InstallPlugin) == 0 {
+// requiredVersions is the range m's manifest requires the package name at, ""
+// where it requires none.
+func requiredVersions(m plugin.Tool, name string) string {
+	if m.Build == nil {
 		return ""
 	}
 	at := slices.IndexFunc(m.Build.Requires, func(r plugin.RequiredPackage) bool { return r.Name == name })
 	if at < 0 {
 		return ""
 	}
-	holes := map[string]string{plugin.HoleName: name, plugin.HoleVersions: m.Build.Requires[at].Versions}
+	return m.Build.Requires[at].Versions
+}
+
+// installPluginLine says how the package name is installed at the range m's
+// manifest requires it at, as the project's package manager runs the
+// manifest's words: a line, or words where the shell takes no line, and ""
+// where neither can be made. It is printed, never run.
+func (o ownSettings) installPluginLine(m plugin.Tool, repo fs.FS, name string) string {
+	if o.line == nil || o.noLines || repo == nil || m.Wiring == nil || len(m.Wiring.InstallPlugin) == 0 {
+		return ""
+	}
+	versions := requiredVersions(m, name)
+	if versions == "" {
+		return ""
+	}
+	holes := map[string]string{plugin.HoleName: name, plugin.HoleVersions: versions}
 	var root fs.FS
 	if o.folder != "" && o.folder != "." {
 		root = repo
 	}
-	own, unsaid := packageManagerBelow(projectFolder(repo, o.folder), root).Install(m.Wiring.InstallPlugin)
+	manager := packageManagerBelow(projectFolder(repo, o.folder), root)
+	asked := m.Wiring.InstallPlugin
+	if o.peersWaived {
+		asked = withPeersWaived(asked, manager)
+	}
+	own, unsaid := manager.Install(asked)
 	if unsaid != "" {
 		return ""
 	}
@@ -79,11 +110,14 @@ func (o ownSettings) installPluginLine(m plugin.Tool, repo fs.FS, name string) s
 	if AddressTyped(words) != "" {
 		return ""
 	}
-	line, err := lineOrWords(o.line, words)
-	if err != nil {
+	line, err := o.line(words)
+	if err == nil {
+		return "install it by " + line
+	}
+	if line, err = lineOrWords(o.line, words); err != nil {
 		return ""
 	}
-	return line
+	return "to install it, " + line
 }
 
 // declaredPackages are the names a package.json of folders, each from repo's

@@ -71,6 +71,10 @@ func (o ownSettings) built(ctx context.Context, from toPlace, in projectBooked) 
 	}
 	defer func() { err = errors.Join(err, closePresetPlugins(chosen)) }()
 	from.files = slices.Clone(from.files)
+	o.peersWaived = slices.ContainsFunc(tools, func(tool string) bool {
+		pl, found := chosen[tool]
+		return found && keepsPeersWaiver(pl.Manifest().Wiring)
+	})
 	for _, tool := range tools {
 		pl, found := chosen[tool]
 		if !found {
@@ -83,6 +87,13 @@ func (o ownSettings) built(ctx context.Context, from toPlace, in projectBooked) 
 		}
 	}
 	return from, nil
+}
+
+// keepsPeersWaiver says whether an install line of w holds npm's waiver of its
+// peer check.
+func keepsPeersWaiver(w *plugin.Wiring) bool {
+	const waiver = "--legacy-peer-deps"
+	return w != nil && (slices.Contains(w.Install, waiver) || slices.Contains(w.InstallPlugin, waiver))
 }
 
 // buildTool replaces the files of pl's tool in to with those pl builds, and adds

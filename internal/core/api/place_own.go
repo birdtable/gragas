@@ -115,6 +115,9 @@ type ownSettings struct {
 	known []audit.Source
 	// line makes an install line a note says, nil where none is made.
 	line LineMaker
+	// peersWaived is set where one of the built tools keeps npm's waiver, which
+	// every later npm line of the project then needs
+	peersWaived bool
 }
 
 // own is where the project in folder keeps its settings, with the plugins the
