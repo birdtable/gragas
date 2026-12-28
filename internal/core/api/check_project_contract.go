@@ -69,6 +69,40 @@ func (p *pluginTools) namingUnopened(ctx context.Context, root model.Root, bs []
 	return append(out, unapproved...)
 }
 
+// installedTools are the tools of the plugins installed under root, read from
+// their manifests: no code of a plugin runs. unnamed is true where the tool of
+// one cannot be read.
+func (p *pluginTools) installedTools(ctx context.Context, root model.Root) (tools map[string]bool, unnamed bool) {
+	tools = map[string]bool{}
+	if p.bundles == nil {
+		return tools, true
+	}
+	refs, err := p.bundles.List(ctx, string(root))
+	if err != nil {
+		return tools, true
+	}
+	refs, unread := newestRefs(refs)
+	unnamed = len(unread) > 0
+	for _, ref := range refs {
+		b, readErr := p.bundles.Read(ctx, string(root), ref)
+		if errors.Is(readErr, port.ErrNotInstalled) {
+			continue
+		}
+		if readErr != nil {
+			unnamed = true
+			continue
+		}
+		m, judged := pluginbundle.Installable(ref, b)
+		switch {
+		case judged != nil:
+			unnamed = true
+		case m.Tool != nil:
+			tools[m.Tool.Tool] = true
+		}
+	}
+	return tools, unnamed
+}
+
 // unreadAs opens the row of a failure of namingUnopened.
 func unreadAs(err error) string {
 	switch {

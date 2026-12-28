@@ -1,7 +1,7 @@
 {
   "none": "none",
   "adopt": "new: run check; it applies to your code once you take this release",
-  "recheck": "run check: a project that passed may now fail",
+  "recheck": "run check",
   "review": "review: this is held looser now, so check what you rely on",
   "trial": "trial: this ships as a warning for now, and counts your overrides",
   "trial_no_warning": "trial: this tool has no warning level, so it fails as an error here",

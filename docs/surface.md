@@ -588,7 +588,7 @@ Listing sum: `1f94a86987df7e1f0836a2dac3cd80675e9b3aebaa709e0f4ff92c6afe67a761`
 - `GateTierContract` (const) **internal**: `GateKind = "tier-contract"` - GateTierContract is a finding of the tier contract: a tier that does not run what the rules say it runs.
 - `GateToolConfig` (const) **internal**: `GateKind = "tool-config"` - GateToolConfig is a tool's config that holds a rule's binding weaker than the rule says, or does not hold it at all.
 - `GateTrackedFiles` (const) **internal**: `GateKind = "tracked-files"` - GateTrackedFiles is a tracked file that is a symbolic link, or tracked paths that differ only by case.
-- `GateTrial` (const) **internal**: `GateKind = "trial window passed"` - GateTrial is a rule still on trial in as many releases as the governance's trial_releases allows, or more.
+- `GateTrial` (const) **internal**: `GateKind = "trial window passed"` - GateTrial is a rule still on trial past its window: shipped in as many releases as the governance's trial_releases, or more, and not shown to be younger than 30 days.
 - `GateTwice` (const) **internal**: `GateKind = "lifecycle change made twice"` - GateTwice is one lifecycle change made on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to the same value, by any command, such as one rule promoted on each side.
 - `GateUnmapped` (const) **internal**: `GateKind = "unmapped tool entry"` - GateUnmapped is an entry a tool's upstream set holds that no rule explains (S7, S47).
 - `GateUnreadRecord` (const) **internal**: `GateKind = "unread-record"` - GateUnreadRecord is a waivers or baselines file an earlier gragas wrote, still in the project and no longer read.

@@ -6,6 +6,7 @@
 // kind is always absent and the view says so. No row of a conflict means none
 // is open: a release is refused with one.
 import type { RowsDocumentValue } from "../../../data/index.ts";
+import { dayOf, dayStart } from "../../../data/index.ts";
 import { groupById } from "../../../selectors/by-id.ts";
 import { dashable, type Dashable } from "../../../messages/index.ts";
 
@@ -97,6 +98,8 @@ interface Rule {
   readonly reviewBy: string | null;
   readonly zeroBy: string | null;
   readonly shipped: number;
+  /** When each entry that put the rule on trial was made. */
+  readonly trialTimes: readonly string[];
   readonly paired: boolean;
   readonly bound: boolean;
   readonly sourced: boolean;
@@ -117,6 +120,7 @@ function rulesOf(rows: Rows): readonly Rule[] {
   const settled = byRule(rows["rule-settled"]);
   const zeroBys = byRule(rows["rule-zero-by"]);
   const trials = byRule(rows["rule-trials"]);
+  const history = byRule(rows["rule-history"]);
   return rows.rules.map(({ id, strength, status, standing }) => ({
     id,
     strength,
@@ -127,6 +131,9 @@ function rulesOf(rows: Rows): readonly Rule[] {
     reviewBy: reviews(id)[0]?.review_by ?? null,
     zeroBy: zeroBys(id)[0]?.zero_by ?? null,
     shipped: trials(id).length,
+    trialTimes: history(id)
+      .filter((e) => e.status_after === "trial")
+      .map((e) => e.made_at),
     paired: pairs(id).length > 0,
     bound: bindings(id).length > 0,
     sourced: sources(id).length > 0,
@@ -185,6 +192,29 @@ function openConflicts(rows: Rows["conflicts"]): readonly OpenConflict[] {
   );
 }
 
+/** The days a trial lasts at least, as the gate counts them. */
+const trialDays = 30;
+const dayLength = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether the earliest of a trial's entries is under its days old on `today`.
+ * With no entry, or one whose time cannot be read or lies after `today`, the
+ * trial is not shown to be young.
+ */
+function young(times: readonly string[], today: string): boolean {
+  const ages = times.map((time) => {
+    const day = dayOf(time);
+    return day === null
+      ? Number.NaN
+      : (dayStart(today) - dayStart(day)) / dayLength;
+  });
+  return (
+    ages.length > 0 &&
+    ages.every((age) => age >= 0) &&
+    Math.max(...ages) < trialDays
+  );
+}
+
 function itemsOf(
   rules: readonly Rule[],
   governance: Rows["rulebook"][number] | undefined,
@@ -218,7 +248,8 @@ function itemsOf(
       trialsCounted &&
       rule.status === "trial" &&
       governance !== undefined &&
-      rule.shipped >= governance.trial_releases
+      rule.shipped >= governance.trial_releases &&
+      !young(rule.trialTimes, today)
     ) {
       out.push({
         ...blank(rule, "trial-overrun", null),

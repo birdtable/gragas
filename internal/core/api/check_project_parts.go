@@ -10,7 +10,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // ofOtherParts is sc without the bindings, in each unit, of a tool the tools
@@ -98,11 +97,20 @@ func everyTool(sc scoped) map[string]bool {
 
 // noPluginOf says of a tool that the release holds no plugin for it and none
 // is installed. Where what the release holds is not known, it says so of none.
-func noPluginOf(locked map[string]bool, bound map[string]plugin.Tool) func(string) bool {
+func noPluginOf(locked map[string]bool, installed func(string) bool) func(string) bool {
 	return func(tool string) bool {
-		_, installed := bound[tool]
-		return locked != nil && !locked[tool] && !installed
+		return locked != nil && !locked[tool] && !installed(tool)
 	}
+}
+
+// installed says whether a plugin of tool is installed, opened or not. Where one
+// did not open and its tool cannot be read, it may be any tool's.
+func (p pluginTools) installed(tool string) bool {
+	if _, opened := p.bound[tool]; opened || p.unopened == nil {
+		return opened
+	}
+	tools, unnamed := p.unopened()
+	return unnamed || tools[tool]
 }
 
 // partsLook is what ofOtherParts looks at in the project and the release.
