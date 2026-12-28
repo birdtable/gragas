@@ -948,7 +948,8 @@
      "$ref": "#/$defs/target"
     },
     "value": {
-     "$ref": "#/$defs/value"
+     "$ref": "#/$defs/value",
+     "description": "the setting the rule gets: it takes the place of the entry's value, or of its options where the entry has options and no value; an entry that has both keeps its options"
     },
     "folders": {
      "$ref": "#/$defs/folders"
@@ -1243,7 +1244,16 @@
     },
     "results": {
      "type": "array",
+     "description": "with the feature built-results: what the plugin's own plan, for config, gave for the files of own, every round and step in order, a run that failed too. Without the feature: empty.",
      "maxItems": 256,
+     "items": {
+      "$ref": "#/$defs/result"
+     }
+    },
+    "built_results": {
+     "type": "array",
+     "maxItems": 256,
+     "description": "with the feature built-results alone: as results is, for the files of built alone, so what the tool prints of the placed files with nothing of the project's.",
      "items": {
       "$ref": "#/$defs/result"
      }

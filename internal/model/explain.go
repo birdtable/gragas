@@ -70,6 +70,9 @@ type ExplainedRule struct {
 	// command of its history line holds it; "" for a rule never demoted, or
 	// not proposed now. Display only.
 	Demoted string `json:"demoted,omitempty"`
+	// Asked is the id or alias this rule was asked by, where several ids were
+	// asked in one call; "" otherwise. Display only.
+	Asked string `json:"asked,omitempty"`
 }
 
 // Explained is the answer to one explain: the rules that hold what was asked.

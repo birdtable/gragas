@@ -211,7 +211,7 @@ func (e *packageProject) run(t *testing.T, command string) packageRun {
 		got, err := coreapi.QueryProject(t.Context(), p, start, pinFile, model.QueryAsk{SQL: "select 1"}, ask)
 		out.said, out.err = coreapi.QueryNotes(got), err
 	case "status":
-		out.status, out.err = coreapi.StatusAt(t.Context(), p, start, pinFile, coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, WithdrawnDays: e.ask.WithdrawnDays,
+		out.status, out.err = coreapi.StatusAt(t.Context(), p, start, pinFile, coreapi.StatusAsk{Engine: "v1.0.0", Files: e.ask.Files, WithdrawnDays: e.ask.WithdrawnDays, NamesFile: e.ask.NamesFile,
 			Readers: e.ask.Readers, Releases: e.ask.Releases, Contracts: p.Schema, OpenHistory: e.ask.OpenHistory})
 	case "check":
 		out.check, out.err = coreapi.CheckProjectAt(t.Context(), p, start, pinFile, e.ask)
@@ -228,8 +228,8 @@ func (e *packageProject) run(t *testing.T, command string) packageRun {
 // copy, and fills none. So is check, for here no merge base has the release and
 // its tag states nothing (TestCheckTakesAPackageSomeoneVouchesFor has the rows
 // where one does). A copy found is the only one the release is
-// read from, and the package is not opened for it, but by check, which holds the
-// package beside a fetched copy. With none of the three every command is not
+// read from, and the package is not opened for it, but by check and status, which
+// hold the package beside a fetched copy. With none of the three every command is not
 // ready, and nothing is fetched, but for explain of a rule's id, which fetches
 // the release once (readForRule).
 //
@@ -306,7 +306,7 @@ func TestEveryReaderLooksInTheOneOrder(t *testing.T) {
 				if got.bookRead(e.filled(t)) == c.readsFetched {
 					t.Errorf("the filled copy was read: %v, want %v", got.bookRead(e.filled(t)), !c.readsFetched)
 				}
-				if opened := got.bookRead(e.root + "/" + packageIn); opened != (c.opensPackage || c.installed && command == "check") {
+				if opened := got.bookRead(e.root + "/" + packageIn); opened != (c.opensPackage || c.installed && !looksFurther(command)) {
 					t.Errorf("the package was opened: %v", opened)
 				}
 			})

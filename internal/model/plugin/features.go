@@ -1,5 +1,7 @@
 package plugin
 
+import "slices"
+
 // FeatureCacheVars is the feature a manifest needs to hold cache_vars in a
 // grant: the engine points each name a grant gives at a folder
 // of its own choosing. An engine without it refuses the plugin at open.
@@ -62,3 +64,17 @@ const FeatureQuotedGlob = "quoted-glob"
 // FeatureReadNames is the feature a manifest needs for a read step of its plan
 // to ask for the names of tracked files alone, with no content.
 const FeatureReadNames = "read-names"
+
+// FeatureBuiltResults is the feature a manifest needs to be handed the prints
+// of its plan in a compare request: results, of the project's own files, and
+// built_results, of the built files alone.
+const FeatureBuiltResults = "built-results"
+
+// SentTo is x as a plugin that needs needs is sent it: one that does not need
+// built-results is sent results empty and no built_results.
+func (x CompareRequest) SentTo(needs []string) CompareRequest {
+	if !slices.Contains(needs, FeatureBuiltResults) {
+		x.Results, x.BuiltResults = []Result{}, nil
+	}
+	return x
+}

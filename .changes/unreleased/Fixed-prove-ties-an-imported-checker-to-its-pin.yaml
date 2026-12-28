@@ -1,0 +1,3 @@
+kind: Fixed
+body: "A proof of a rule whose checker comes from another rulebook is tied to that rulebook's pin: `prove` runs it again when the pin moves."
+time: 2026-12-28T11:00:00.000000000Z

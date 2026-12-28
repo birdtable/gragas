@@ -20,7 +20,7 @@ import (
 // differ. What a finding quotes of the config is masked by names, then
 // escaped. done closes the plugins that ranked; a tool with none served is no
 // error, its differences being not judged.
-func against(ctx context.Context, book model.Book, plugins AuditPlugins, show func(string) string) (judge audit.Against, done func() error) {
+func against(ctx context.Context, book model.Book, plugins AuditPlugins, show func(string) string, judged func(model.RuleID) bool) (judge audit.Against, done func() error) {
 	rk := newRankers(plugins.Plugins, plugins.Root).reading(book.Identity)
 	// a rank is asked while other tools are read, so it takes one of their slots
 	rk.calls = plugins.Reads.callSlots()
@@ -33,7 +33,7 @@ func against(ctx context.Context, book model.Book, plugins AuditPlugins, show fu
 		return err
 	}
 	return func(b audit.Binding, e plugin.Entry) (string, string) {
-		bd, trial, ok := boundAt(book, b)
+		bd, trial, ok := boundAt(book, b, judged)
 		if !ok {
 			return "", b.Key + " has no binding to compare with"
 		}
@@ -125,14 +125,14 @@ func exceptLines(tracked audit.TrackedFiles, base, key string, entries []plugin.
 
 // boundAt is the rung 0 binding of b's rule, tool and key in book, and whether
 // its entry is on trial.
-func boundAt(book model.Book, b audit.Binding) (bound model.Binding, trial, ok bool) {
+func boundAt(book model.Book, b audit.Binding, judged func(model.RuleID) bool) (bound model.Binding, trial, ok bool) {
 	for _, r := range book.Rules {
 		if string(r.ID) != b.Rule {
 			continue
 		}
 		for _, bd := range r.Bindings {
 			if bd.Rung < model.MaxRung && bd.Tool == b.Tool && bd.Key == b.Key {
-				held, trial := behind(book, bd)
+				held, trial := behind(book, r.ID, bd, judged)
 				return link.Joined(bd, held), trial, true
 			}
 		}
@@ -143,22 +143,27 @@ func boundAt(book model.Book, b audit.Binding) (bound model.Binding, trial, ok b
 // behind is the bindings that hold the entry of bd: those of the active and
 // trial rules of its tool and key below the review rung, and of its target for
 // a tool whose presets are written by hand. The entry is on trial where all of
-// those rules are. A build decides by key and target, so the two can differ.
-func behind(book model.Book, bd model.Binding) (out []model.Binding, trial bool) {
+// those rules are. A build decides by key and target, so the two can differ. A
+// rule that is not judged brings no binding, save own, the rule of bd; it still
+// counts for the trial.
+func behind(book model.Book, own model.RuleID, bd model.Binding, judged func(model.RuleID) bool) (out []model.Binding, trial bool) {
 	byTarget := slices.Contains(book.Identity.HandWrittenPresets, bd.Tool)
-	active := false
+	found, active := false, false
 	for _, r := range book.Rules {
 		if r.Status != model.Active && r.Status != model.Trial {
 			continue
 		}
 		for _, o := range r.Bindings {
 			if o.Rung < model.MaxRung && o.Tool == bd.Tool && o.Key == bd.Key && (!byTarget || o.Target == bd.Target) {
-				out = append(out, o)
+				if r.ID == own || judged(r.ID) {
+					out = append(out, o)
+				}
+				found = true
 				active = active || r.Status == model.Active
 			}
 		}
 	}
-	return out, len(out) > 0 && !active
+	return out, found && !active
 }
 
 // setting is what an entry holds, as show makes it for a line.

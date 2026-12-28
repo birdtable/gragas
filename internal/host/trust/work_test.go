@@ -25,6 +25,7 @@ const (
 	lockAndBeKilled = "lock-and-be-killed"
 	makeAndBeKilled = "make-and-be-killed"
 	useAndBeKilled  = "use-and-be-killed"
+	useAndFail      = "use-and-fail" // the planted child
 	sweepBeside     = "sweep-beside"
 )
 
@@ -34,8 +35,8 @@ const tail = "0123456789abcdef"
 // TestTheHelperRunsOnlyWhenRerun is a second gragas, run only as a child of
 // configtest.Rerun: it takes a lock, makes its folder and fills it, and is
 // killed after the step its mode names by the system's kill, which nothing
-// catches, or it sweeps beside its parent. In a run of the tests it does
-// nothing.
+// catches, or it sweeps beside its parent; the planted child fails by itself
+// once its folder is filled. In a run of the tests it does nothing.
 func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	t.Parallel() // in a rerun child this is the only test that runs
 	args, ok := configtest.Helper()
@@ -47,7 +48,7 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	}
 	root := rootOf(t, args[1])
 	switch args[0] {
-	case lockAndBeKilled, makeAndBeKilled, useAndBeKilled:
+	case lockAndBeKilled, makeAndBeKilled, useAndBeKilled, useAndFail:
 		name, _, err := makeHeld(root, "store-", func(root *os.Root, name string) (*lock.Lock, error) {
 			if args[0] == lockAndBeKilled { // hold's first step alone
 				return lock.TakeIn(root, name+lockSuffix, "")
@@ -57,17 +58,13 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if args[0] == useAndBeKilled {
+		if args[0] == useAndBeKilled || args[0] == useAndFail {
 			fill(t, filepath.Join(args[1], name))
 		}
-		self, err := os.FindProcess(os.Getpid())
-		if err != nil {
-			t.Fatal(err)
+		if args[0] == useAndFail {
+			t.Fatal("planted: the child fails by itself")
 		}
-		if err := self.Kill(); err != nil {
-			t.Fatal(err)
-		}
-		<-t.Context().Done() // the kill ends the process here
+		configtest.KillSelf(t)
 	case sweepBeside:
 		if err := sweepLeft(root); err != nil {
 			t.Fatal(err)
@@ -80,15 +77,7 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 // rootOf is dir opened as a root until the test ends.
 func rootOf(t *testing.T, dir string) *os.Root {
 	t.Helper()
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := root.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	root := configtest.Root(t, dir)
 	return root
 }
 
@@ -125,6 +114,7 @@ func namesIn(t *testing.T, root *os.Root) []string {
 // after each step of a folder's life: its lock taken, the folder made, the
 // folder filled, a read-only folder in it. The lock file is there after each
 // kill, and the next sweep takes it and the folder.
+// Planted, a row of its own: a child that fails by itself is not a killed one.
 //
 // Risk: each killed run leaves a whole database file in the temp folder for
 // good, so the disk fills.
@@ -143,7 +133,7 @@ func TestWhatAKilledRunLeftIsTakenAwayByTheNextRun(t *testing.T) {
 			t.Parallel()
 			dir := filestest.Private(t)
 			root := rootOf(t, dir)
-			if code, out, err := configtest.Rerun(t.Context(), tt.mode, dir); code == 0 {
+			if code, out, err := configtest.Rerun(t.Context(), tt.mode, dir); !configtest.Killed(out) {
 				t.Fatalf("the owner was not killed: exit %d, %v\n%s", code, err, out)
 			}
 			left := namesIn(t, root)
@@ -169,6 +159,19 @@ func TestWhatAKilledRunLeftIsTakenAwayByTheNextRun(t *testing.T) {
 			}
 		})
 	}
+	t.Run("a child that failed by itself", func(t *testing.T) {
+		t.Parallel()
+		dir := filestest.Private(t)
+		root := rootOf(t, dir)
+		code, out, err := configtest.Rerun(t.Context(), useAndFail, dir)
+		if code != 1 || configtest.Killed(out) {
+			t.Errorf("a child that failed by itself: exit %d, %v, taken for killed %v\n%s", code, err, configtest.Killed(out), out)
+		}
+		// its read-only folder would stop the removal of dir
+		if err := sweepLeft(root); err != nil {
+			t.Fatalf("sweepLeft = %v", err)
+		}
+	})
 }
 
 // TestAFolderALiveRunHoldsIsNotTakenAway: a folder this process holds, made
@@ -228,7 +231,16 @@ func TestFreshFolderTakesAwayWhatAKilledRunLeft(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	work := rootOf(t, filepath.Dir(one))
+	// the account's work folder, which parallel tests hold too: it is not looked at
+	_, work, err := accountRoot(workApp, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := work.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	if l, err := lock.TakeIn(work, filepath.Base(one)+lockSuffix, ""); !lock.IsHeld(err) {
 		t.Errorf("the lock of the folder FreshFolder answered: %v, want it held", errors.Join(err, l.Release()))
 	}
@@ -405,10 +417,7 @@ func TestAVolumeWithNoFileLocksIsNamedInTheRefusal(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			parent := filestest.Private(t)
-			root, err := os.OpenRoot(parent)
-			if err != nil {
-				t.Fatal(err)
-			}
+			root := configtest.Root(t, parent)
 			dir, _, err := freshIn(parent, root, "store-", func(*os.Root, string) (*lock.Lock, error) { return nil, tt.err })
 			if err == nil || !errors.Is(err, tt.err) {
 				t.Fatalf("freshIn = %q, %v, want a refusal that carries %v", dir, err, tt.err)

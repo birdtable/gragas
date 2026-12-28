@@ -267,7 +267,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 // what it holds of them changes. Its lines are shown as mask has them.
 func (r projectPlaces) plan(tree port.Tree, mask func(string) string) ([]model.Target, model.Plan, error) {
 	lock := *r.l.Records.Lock
-	placed, inputs, err := placing(tree, r.l.Root, r.l.Folder, r.files, lock.Tools, placeWords{presetLine, mask})
+	placed, inputs, err := placing(tree, r.l.Root, r.l.Folder, r.files, lock.Tools, placeWords{again: presetLine, say: mask})
 	if err != nil {
 		return nil, model.Plan{}, err
 	}

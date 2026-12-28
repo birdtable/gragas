@@ -17,8 +17,8 @@ import (
 func TestAnAddressTypedIsNamedByItsFlag(t *testing.T) {
 	t.Parallel()
 	const bad = "https://someone:made-up@host.example/r"
-	links := []string{"baseline-owner", "decision", "docs-url", "licence", "owner", "param", "presets-licence",
-		"reason", "rule-owner", "statement", "ticket", "waiver-owner"}
+	links := []string{"attribution", "baseline-owner", "decision", "docs-url", "licence", "locator", "owner", "param",
+		"presets-licence", "reason", "rejected", "rule-owner", "statement", "text", "ticket", "title", "waiver-owner"}
 	taken := [][]string{{"--path", "src/100%#a"}, {"--from", "ssh://git@host.example/r"}, {"--param", "name=https://host.example/x?id=3"}, {"rules/a#b"}, {"--", "--x"},
 		{"//server/share"}, {"--path", "//server/share"}, {"--path=/books/a:b"}, {"--reason", "//server/share is full"}}
 	refused := map[string][][]string{

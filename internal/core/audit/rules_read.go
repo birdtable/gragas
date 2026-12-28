@@ -34,6 +34,8 @@ type RulesRead struct {
 	// Utils is the config's key for folders of rules to refer to, "" where the
 	// config does not set it.
 	Utils string
+	// Unrun and Refused are NotRun of the reason no rule was read.
+	Unrun, Refused bool
 }
 
 // ReadRules reads the rule files cfg names, each by the tool's plugin, as
@@ -47,7 +49,7 @@ func ReadRules(ctx context.Context, repo fs.FS, entries Entries, cfg RuleConfig)
 	c := config{Tool: cfg.Tool, RuleFiles: &cfg.Rules, File: cfg.File, Data: cfg.Data, Present: true}
 	read, why, halt := readRuleFiles(ctx, in, c)
 	if halt != nil || why != "" {
-		return RulesRead{}, why, halt
+		return RulesRead{Unrun: read.unrun, Refused: read.refused}, why, halt
 	}
 	keys := make([]string, 0, len(read.found))
 	for key := range read.found {

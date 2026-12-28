@@ -27,8 +27,6 @@ type ProjectInit struct {
 	// for. With no manifest name the project is one package.
 	Files       ProjectNames
 	OpenHistory func() (port.History, error)
-	// Fresh is --fresh: a changed placed file is replaced.
-	Fresh bool
 	// Rulebook is the rulebook's short name.
 	Rulebook string
 	// Source is where the release is fetched from: a git host, a mirror or a

@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-files/confine"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -34,10 +35,7 @@ func newSwappable(t *testing.T) *swappable {
 			t.Fatal(err)
 		}
 	}
-	if s.root, err = os.OpenRoot(top); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = s.root.Close() })
+	s.root = configtest.Root(t, top)
 	if err := confine.LinkFolder(s.root, s.x, "a"); err != nil {
 		t.Fatalf("link a to x: %v", err)
 	}

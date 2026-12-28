@@ -74,7 +74,6 @@ func (s *session) initPlaces(ctx context.Context, cmd *cobra.Command, f initFlag
 		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
 	}
 	pask := kitSession{s}.projectAsk(string(here))
-	pask.Fresh = freshGiven(cmd)
 	s.applied = applyGiven(cmd)
 	return s.changeRun(ctx, cmd, nil, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
 		w, err := s.withRemote(w, ask.Run)

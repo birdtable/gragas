@@ -183,7 +183,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 			one.files = append(one.files, f)
 		}
 	}
-	own := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say})
+	own := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{again: presetLine, say: c.say})
 	// a link where a line's file would be must not cost the comparison
 	own.noLines = true
 	built, err := own.built(ctx, one, c.in)
@@ -207,7 +207,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 		if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
 			why = withLine(r.Reason, r.Hint, c.say)
 		}
-		c.failed(tool, "the files placed for "+tool+" were not held to the project's own settings: "+why)
+		c.failedBy(tool, "the files placed for "+tool+" were not held to the project's own settings: "+why, err)
 		return false, notHeld(err)
 	}
 	c.built[tool] = built.files

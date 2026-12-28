@@ -39,6 +39,8 @@ type toolConfig struct {
 	// Missing is why the tool has no config at all, "" where it has one: it
 	// is read, and sets nothing.
 	Missing string
+	// Unrun and Refused are audit.NotRun of the error Uncompared says.
+	Unrun, Refused bool
 }
 
 // toolReader reads the configs of one tool by its approved plugin, whose
@@ -71,8 +73,9 @@ func (r toolReader) observe(ctx context.Context, unit string, target plugin.Targ
 	if c := r.manifest.Config; c != nil && c.RuleFiles != nil {
 		return r.ruleConfig(ctx, file, data)
 	}
-	got, why, err := r.ask(ctx, target, file, data)
-	return toolConfig{Files: []string{file}, Entries: got, Uncompared: why}, err
+	got, err := r.ask(ctx, target, file, data)
+	got.Files = []string{file}
+	return got, err
 }
 
 // placedName is the file the tool is run with by words of its command line, ""
@@ -154,7 +157,7 @@ func (r toolReader) ruleConfig(ctx context.Context, file string, data []byte) (t
 	if err != nil {
 		return toolConfig{}, fmt.Errorf("read the rules %s names: %w", file, err)
 	}
-	out := toolConfig{Files: []string{file}, Unread: read.Unread, Unsure: read.Unsure, Utils: read.Utils, Uncompared: why, FileOf: map[string]string{}, FilesOf: map[string][]string{}}
+	out := toolConfig{Files: []string{file}, Unread: read.Unread, Unsure: read.Unsure, Utils: read.Utils, Uncompared: why, Unrun: read.Unrun, Refused: read.Refused, FileOf: map[string]string{}, FilesOf: map[string][]string{}}
 	for _, f := range read.Found {
 		out.Entries = append(out.Entries, f.Entry)
 		// ReadRules names a file from the config's folder.
@@ -178,16 +181,16 @@ func ruleFilesModel(c plugin.ConfigRules) model.RuleFiles {
 	return out
 }
 
-// ask is the plugin's entries of one config. A plugin that cannot say is why;
-// only a read gragas does not hold ends the command.
-func (r toolReader) ask(ctx context.Context, target plugin.Target, name string, data []byte) ([]plugin.Entry, string, error) {
+// ask is the plugin's entries of one config. A plugin that cannot say leaves it
+// Uncompared; only a read gragas does not hold ends the command.
+func (r toolReader) ask(ctx context.Context, target plugin.Target, name string, data []byte) (toolConfig, error) {
 	call, version, why := r.entries(r.manifest.Tool)
 	if why != "" {
-		return nil, why, nil
+		return toolConfig{Uncompared: why}, nil
 	}
 	text := string(data)
 	if strings.ToValidUTF8(text, "") != text {
-		return nil, name + " is not UTF-8 text", nil
+		return toolConfig{Uncompared: name + " is not UTF-8 text"}, nil
 	}
 	got, err := call(ctx, plugin.PlanRequest{
 		ToolVersion: version, Have: []plugin.Result{}, For: plugin.ForConfig, Target: target,
@@ -195,11 +198,12 @@ func (r toolReader) ask(ctx context.Context, target plugin.Target, name string, 
 	})
 	switch {
 	case errors.Is(err, port.ErrNotHeld):
-		return nil, "", fmt.Errorf("read %s: %w", name, err)
+		return toolConfig{}, fmt.Errorf("read %s: %w", name, err)
 	case err != nil:
-		return nil, err.Error(), nil
+		unrun, refused := audit.NotRun(err)
+		return toolConfig{Uncompared: err.Error(), Unrun: unrun, Refused: refused}, nil
 	}
-	return got.Entries, "", nil
+	return toolConfig{Entries: got.Entries}, nil
 }
 
 // boundEntry is what rules stand behind one entry of a tool at a target.

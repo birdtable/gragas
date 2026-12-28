@@ -57,6 +57,12 @@ type agentSource struct {
 	pairs     pairsFunc     // of the release the tables are of
 }
 
+// agentFileFault is a fault of the project's own files, not of a plugin or of what
+// it renders.
+type agentFileFault struct{ error }
+
+func (f agentFileFault) Unwrap() error { return f.error }
+
 // agentsFrom plans the files of each harness of src.
 func agentsFrom(ctx context.Context, p port.Ports, src agentSource) (out agentFiles, err error) {
 	root, lock := src.root, src.lock
@@ -75,14 +81,14 @@ func agentsFrom(ctx context.Context, p port.Ports, src agentSource) (out agentFi
 			return out, err
 		}
 		if err := plainPaths(p.Tree, root, fresh, out.written, h.entry.Name); err != nil {
-			return out, err
+			return out, agentFileFault{err}
 		}
 		if err := plainHook(p.Tree, root, h.spec.Hook); err != nil {
-			return out, err
+			return out, agentFileFault{err}
 		}
 		plan, err := PlanAgentRefresh(p.Tree, root, h.entry.Name, h.spec, out.written, fresh)
 		if err != nil {
-			return out, err
+			return out, agentFileFault{err}
 		}
 		out.written = plan.Written
 		out.targets = append(out.targets, plan.Targets...)

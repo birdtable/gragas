@@ -53,8 +53,9 @@ whole gragas check found them, each
 tool of the release's tested set beside the version this
 machine last found, and the last fetch. It warns of an
 archived rulebook, a withdrawn release, a gragas below
-the release's minimum and a lock that holds another
-release than the pin. For a release it holds the pin to
+the release's minimum, a lock that holds another release
+than the pin, and an installed package that is not the
+release the lock records. For a release it holds the pin to
 the withdrawn list: a list this machine fetched recently
 enough speaks as it is, and an older one is read again at
 the source and kept in this machine's state file, the one
@@ -95,7 +96,7 @@ func ended(s kit.Session, err error) int {
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, again, s.Line), "gragas version")})
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, again, s.Line), coreapi.NextOf(err, "gragas version"))})
 	}
 	if said, ok := errors.AsType[kit.Said](err); ok {
 		return s.End(kit.Ending{Word: model.Failed, What: said.What, Steps: said.Steps})

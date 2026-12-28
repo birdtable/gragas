@@ -13,7 +13,7 @@ func explainedSaid(e model.Explained) model.Explained {
 	e.Asked, e.Tool, e.Entry = sayNoLogin(e.Asked), sayNoLogin(e.Tool), sayNoLogin(e.Entry)
 	for i := range e.Rules {
 		r := &e.Rules[i]
-		r.Demoted, r.Page, r.Explorer = sayNoLogin(r.Demoted), sayNoLogin(r.Page), sayNoLogin(r.Explorer)
+		r.Asked, r.Demoted, r.Page, r.Explorer = sayNoLogin(r.Asked), sayNoLogin(r.Demoted), sayNoLogin(r.Page), sayNoLogin(r.Explorer)
 		for j := range r.Bindings {
 			b := &r.Bindings[j]
 			b.Key, b.Preset, b.Value = sayNoLogin(b.Key), sayNoLogin(b.Preset), wholeSaid(b.Value, sayNoLogin)

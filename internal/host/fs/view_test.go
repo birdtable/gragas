@@ -68,12 +68,13 @@ func TestTheViewReadsWhatTheOldRepoReads(t *testing.T) {
 		"book":       "rulebook",
 		"out":        "../beyond",
 	})
+	// asked before the old Repo's Close is registered, so the look comes after it
+	tr := newTree(t)
 	old, err := hostfs.Open(dir)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
 	t.Cleanup(func() { _ = old.Close() })
-	tr := newTree(t)
 	root, err := tr.Open(dir)
 	if err != nil {
 		t.Fatalf("Tree.Open: %v", err)

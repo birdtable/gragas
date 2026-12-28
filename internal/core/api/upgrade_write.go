@@ -114,7 +114,7 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	if err != nil {
 		return unfit(err)
 	}
-	words := placeWords{"gragas upgrade", r.say}
+	words := placeWords{again: "gragas upgrade", say: r.say}
 	w.brings = &pluginsYes{trust: r.p.Trust, line: r.ask.Line, say: r.say}
 	if err := w.brings.ask(ctx, w.shipped, harnessRelease{rulebook: l.Pin.Rulebook, source: l.Pin.Source, version: to.pin.version, hash: to.held.Hash}); err != nil {
 		return err

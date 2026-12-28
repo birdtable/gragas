@@ -169,14 +169,14 @@ func repoFix(key string) string {
 
 // AddTo is p with the findings and rows of the three checks after its own:
 // they are the last kinds of model.ProjectKinds, so p's order holds. A row of
-// p's own that ends the run is a tool that could not be asked, the one cause
-// the tool configs and the tier contract have, and is given it here, in one
-// place, so that no row that ends the run is without its cause.
+// p's own that ends the run and has no cause is a tool that could not be asked,
+// the one cause the tool configs and the tier contract have, and is given it
+// here, so that no row that ends the run is without its cause.
 func (r RepoFindings) AddTo(p model.ProjectCheck) model.ProjectCheck {
 	p.Findings = append(slices.Clone(p.Findings), r.Gate...)
 	p.NotChecked = slices.Clone(p.NotChecked)
 	for i, n := range p.NotChecked {
-		if n.Tool != "" {
+		if n.Tool != "" && n.Cause == "" {
 			p.NotChecked[i].Cause = model.CauseTool
 		}
 	}

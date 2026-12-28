@@ -27,10 +27,16 @@ const initProject = "gragas init --kind project"
 
 // alreadyPinned ends an init in a folder whose pin is not init's to change. It
 // says how many places are open, which status lists, and why a refused pin is
-// not read. A pin with no rulebooks member ends on how to set the project up anew.
+// not read. A pin with no rulebooks member ends on how to set the project up
+// anew, and over a placed file someone changed, the next line is the command
+// that replaces it.
 func (s *session) alreadyPinned(ctx context.Context) int {
 	what := "already pinned: this folder follows a rulebook; --agents and --no-agents opt a harness in or out"
+	next := "gragas status"
 	if here, err := s.p.World.Tree.Open(""); err == nil {
+		if coreapi.PlacedChanged(s.p.World, here) {
+			next = "gragas preset --fresh"
+		}
 		if open := coreapi.OpenPlaces(ctx, s.p.World, string(here), pinPath, kitSession{s}.projectAsk(string(here))); open > 0 {
 			what += "; places not named: " + strconv.Itoa(open) + ", listed by gragas status"
 		}
@@ -41,7 +47,7 @@ func (s *session) alreadyPinned(ctx context.Context) int {
 			what += "; " + err.Error()
 		}
 	}
-	return s.end(ending{word: model.NotReady, what: what, next: "gragas status"})
+	return s.end(ending{word: model.NotReady, what: what, next: next})
 }
 
 // overPin sets what no flag gave of f, in a folder that has a pin: one init
@@ -282,7 +288,7 @@ func (s *session) projectForm(cmd *cobra.Command, f initFlags, fill map[string][
 		Places:   places,
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
 		Parts: f.parts, Kinds: f.kinds, Publishers: f.publishers, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
-		Moves: f.moves, Fresh: f.fresh, Installed: f.installed,
+		Moves: f.moves, Installed: f.installed,
 		Files: projectFiles(), OpenHistory: s.initHistory,
 	}, err
 }

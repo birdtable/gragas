@@ -23,7 +23,7 @@ func TestARuleCalledWeakerOrUnjudgedIsNotHeld(t *testing.T) {
 		"weaker beside a waived":     {Result{Findings: []Finding{mine}, Exempt: []Exempt{{mine, "2099-01-01"}}}, whyNotHeld},
 		"another's waived exception": {Result{Exempt: []Exempt{{other, "2099-01-01"}}}, ""},
 	} {
-		if got := judgedRow(Input{}, Source{}, b, "", saidCounts{}, &c.said).Why; got != c.want {
+		if got := judgedRow(Input{}, Source{}, b, rowRead{}, saidCounts{}, &c.said).Why; got != c.want {
 			t.Errorf("%s: why %q, want %q", name, got, c.want)
 		}
 	}

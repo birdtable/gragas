@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"maps"
 	"strings"
 	"testing"
 
@@ -73,6 +74,12 @@ func placeRows(p model.ProjectCheck) string {
 // with one plugin that extends a preset, and member put in the pin.
 func checkedWithPlace(t *testing.T, member string, set ...func(*porttest.StandinPlugin, *coreapi.ProjectAsk)) model.ProjectCheck {
 	t.Helper()
+	return checkedWithPlaceOver(t, member, nil, set...)
+}
+
+// checkedWithPlaceOver is checkedWithPlace with the files of more in the project.
+func checkedWithPlaceOver(t *testing.T, member string, more map[string]string, set ...func(*porttest.StandinPlugin, *coreapi.ProjectAsk)) model.ProjectCheck {
+	t.Helper()
 	const tool = "lint-a"
 	book := followedBook(t)
 	book.Vocabulary.Places = []model.Place{{ID: "views", Shape: "paths", Line: "where the views lie", Example: `["a/**"]`}}
@@ -89,6 +96,7 @@ func checkedWithPlace(t *testing.T, member string, set ...func(*porttest.Standin
 	}
 	held := heldFiles(t, w, root)
 	held[".git"] = "gitdir: elsewhere\n"
+	maps.Copy(held, more)
 	held[pinFile] = strings.Replace(held[pinFile], `"part:base"`, `"part:base","part:std"`, 1)
 	held[pinFile] = strings.Replace(held[pinFile], `"source":`, member+`"source":`, 1)
 	root = w.Seed("/proj", held)

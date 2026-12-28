@@ -54,12 +54,11 @@ func (l letGo) Run() int {
 
 // newTree is a Tree that is closed when t ends, before t's temporary folders
 // are removed: Windows refuses to remove a folder that is held open, and a
-// Tree holds every root it opened. It asks for t's temporary
-// folder first, so that the folder's removal is registered before the close
-// and so runs after it.
+// Tree holds every root it opened. It asks first for the look at what t
+// leaves open, which so comes after the close and before the folders go.
 func newTree(t testing.TB) *hostfs.Tree {
 	t.Helper()
-	t.TempDir()
+	configtest.NoOpenFiles(t)
 	tr := &hostfs.Tree{}
 	t.Cleanup(func() {
 		if err := tr.Close(); err != nil {

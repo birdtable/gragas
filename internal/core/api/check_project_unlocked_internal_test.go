@@ -133,7 +133,7 @@ func TestAToolWithNoConfigIsCountedAndAReaderThatCouldNotReadEndsTheRun(t *testi
 			sources := []audit.Source{c.src}
 			// a folder in the config's place cannot be read
 			repo := fstest.MapFS{"vale.yml/x": &fstest.MapFile{}}
-			res := audit.Check(t.Context(), audit.Input{Repo: repo, Sources: sources, Bindings: bs, Exempt: func(string) (string, bool) { return "", false }})
+			res := audit.Check(t.Context(), audit.Input{Repo: repo, Sources: sources, Bindings: bs, Exempt: func(string, string) (string, bool) { return "", false }})
 			if len(res.NotChecked) != 1 {
 				t.Fatalf("the audit left %d rows, want 1: %+v", len(res.NotChecked), res)
 			}

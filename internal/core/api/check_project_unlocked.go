@@ -102,7 +102,11 @@ func saidLeft(left *model.RulesLeft, say func(string) string) *model.RulesLeft {
 func auditRows(bs []audit.Binding, open []audit.NotChecked) []model.NotChecked {
 	rows := make([]model.NotChecked, 0, len(open))
 	for _, n := range open {
-		rows = append(rows, model.NotChecked{Tool: n.Tool, Bindings: countOf(bs, n.Tool), Msg: ConfigNotChecked(n).String()})
+		row := model.NotChecked{Tool: n.Tool, Bindings: countOf(bs, n.Tool), Msg: ConfigNotChecked(n).String()}
+		if n.Unrun {
+			row.Cause, row.Refused = model.CausePlugin, n.Refused
+		}
+		rows = append(rows, row)
 	}
 	return rows
 }

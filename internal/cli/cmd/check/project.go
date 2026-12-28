@@ -109,9 +109,15 @@ func projectSaid(p model.ProjectCheck) string {
 // were not judged.
 func unjudged(p model.ProjectCheck) string {
 	rows := p.Unjudged()
-	words := make([]string, len(rows))
-	for i, n := range rows {
-		words[i] = fmt.Sprintf("%s: %s not judged", n.Tool, model.Plural(n.Bindings, "binding"))
+	var words []string
+	for _, n := range rows {
+		word := "the agent files not held"
+		if n.Tool != "" {
+			word = fmt.Sprintf("%s: %s not judged", n.Tool, model.Plural(n.Bindings, "binding"))
+		}
+		if !slices.Contains(words, word) {
+			words = append(words, word)
+		}
 	}
 	return strings.Join(words, "; ")
 }

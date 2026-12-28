@@ -1,0 +1,29 @@
+$ gragas decision
+--- exit 0
+--- stdout
+gragas  v0.0.0-crash (ccccccc) go<version>
+
+  A decision says what was chosen, why, and what was not.
+  gragas rule promote stands on one.
+
+    gragas decision new
+
+  USAGE
+
+    gragas decision [command] [--flags]
+
+  COMMANDS
+
+    new [--flags]  Record a decision
+
+  FLAGS
+
+    --accessible   Plain questions (ACCESSIBLE)
+    --all          Help lists every command, not only those that run here
+    --config       The settings file (GRAGAS_CONFIG)
+    -h --help      Help for decision
+    --json         Answer in one JSON document
+    --no-color     No colour (NO_COLOR)
+    --plain        Print plainly: nothing moves
+
+--- stderr

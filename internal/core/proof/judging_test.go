@@ -31,7 +31,7 @@ func modules() []struct{ path, why string } {
 }
 
 // judgedAs is Judging and the digest of the files it was last answered for.
-const judgedAs = "judging-12 a36495ae44d5971d1bdfc370d874512861ca68ee0e4937423bc847841948040f"
+const judgedAs = "judging-12 23790bfaf457875337e887bc5a45266e2d2ac49e26e1e9e29582176ad809e63f"
 
 // TestAChangeToHowAVerdictIsJudgedIsAnswered holds Judging to the sources that
 // decide a verdict. A forgotten raise would read an old cell as current, so

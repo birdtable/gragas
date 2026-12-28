@@ -466,10 +466,15 @@ func (k kitSession) ContractFixture(ctx context.Context, out string, apply bool)
 	return got, nil
 }
 
-// ExplainRule says what the rulebook of the working folder holds of a rule.
-func (k kitSession) ExplainRule(ctx context.Context, asked string) (model.Explained, error) {
+// ExplainRule says what the rulebook of the working folder holds of a rule,
+// or of several, reading it once.
+func (k kitSession) ExplainRule(ctx context.Context, asked string, more ...string) (model.Explained, error) {
 	return onlyRead(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
-		return coreapi.ExplainRule(ctx, p, r, asked, coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract, Say: k.s.releases(false, "").Say})
+		ask := coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract, Say: k.s.releases(false, "").Say}
+		if len(more) > 0 {
+			return coreapi.ExplainRules(ctx, p, r, append([]string{asked}, more...), ask)
+		}
+		return coreapi.ExplainRule(ctx, p, r, asked, ask)
 	})
 }
 
