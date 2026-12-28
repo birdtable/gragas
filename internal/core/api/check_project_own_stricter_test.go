@@ -36,7 +36,8 @@ func TestAStricterOwnLineIsNoDifferenceFromTheRulebook(t *testing.T) {
 			t.Parallel()
 			for i := range c.lines {
 				c.lines[i].File, c.lines[i].Line, c.lines[i].EndLine = ownAt, i+1, i+1
-				c.lines[i].Rule, c.lines[i].Folders = "b", []string{}
+				// a line names the rule, not the key of its entry
+				c.lines[i].Rule, c.lines[i].Folders = "go.errors.9", []string{}
 			}
 			got, _, err := placedProject{own: own, have: c.have, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 				p := readsPlaced(w, root)

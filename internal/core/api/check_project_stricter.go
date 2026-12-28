@@ -12,7 +12,7 @@ import (
 // (stricter), and judges that entry held.
 func ownDifferences(found []model.GateFinding, tool *audit.Result, stricter map[builtEntry]bool, as func(audit.Finding) model.GateFinding) []model.GateFinding {
 	for _, f := range tool.Findings {
-		if !stricter[builtEntry{f.Tool, f.Key, f.File}] {
+		if !stricter[builtEntry{f.Tool, f.Rule, f.File}] {
 			continue
 		}
 		for i, j := range tool.Judged {

@@ -79,8 +79,8 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 	}
 }
 
-// builtEntry is the entry of a tool in one config file.
-type builtEntry struct{ tool, key, file string }
+// builtEntry is the entries a tool holds for one rule in one config file.
+type builtEntry struct{ tool, rule, file string }
 
 // noteStricter takes the entries of tool that the project's own lines make
 // stricter, say again or add to, and nothing else, in each placed file that is
@@ -104,9 +104,9 @@ func (c *placedCheck) noteStricter(tool string, built []project.PlaceFile, got p
 		if !c.asBuilt[at] {
 			continue
 		}
-		for key, ok := range only {
+		for rule, ok := range only {
 			if ok {
-				c.stricter[builtEntry{tool, key, at}] = true
+				c.stricter[builtEntry{tool, rule, at}] = true
 			}
 		}
 	}
