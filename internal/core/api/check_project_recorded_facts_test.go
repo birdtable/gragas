@@ -38,11 +38,11 @@ func (h execHistory) Files(ctx context.Context, root model.Root, rev string) ([]
 }
 
 // waiveBut is a waiver that stands for the case's rule, but for what is changed in it.
-func waiveBut(but func(*model.Waiver, *waived)) func(*porttest.World, *model.HeldCheck, *waived) {
+func waiveBut(but func(*model.Skip, *waived)) func(*porttest.World, *model.HeldCheck, *waived) {
 	return func(_ *porttest.World, _ *model.HeldCheck, more *waived) {
-		w := model.Waiver{ID: "w1", Rule: "go.errors.1", Path: checksPath, Expiry: "2027-01-01", State: model.WaiverActive}
+		w := skipAt("go.errors.1", checksPath, "2027-01-01")
 		but(&w, more)
-		more.waivers = []model.Waiver{w}
+		more.waivers = []model.Skip{w}
 	}
 }
 
@@ -70,11 +70,12 @@ func storeItems(found int) []string {
 // run nobody made is excused by a waiver written for something else, or by one that is over.
 func TestAWaiverForAnotherThingStandsForNoRecordedRun(t *testing.T) {
 	t.Parallel()
-	for name, but := range map[string]func(*model.Waiver, *waived){
-		"another path":      func(w *model.Waiver, _ *waived) { w.Path = "a.go" },
-		"another rule":      func(w *model.Waiver, _ *waived) { w.Rule = "go.errors.2" },
-		"closed":            func(w *model.Waiver, _ *waived) { w.State = model.WaiverClosed },
-		"no date was given": func(_ *model.Waiver, more *waived) { more.undated = true },
+	for name, but := range map[string]func(*model.Skip, *waived){
+		"another path":      func(w *model.Skip, _ *waived) { w.In = []string{"a.go"} },
+		"another rule":      func(w *model.Skip, _ *waived) { w.Rule = "go.errors.2" },
+		"the whole project": func(w *model.Skip, _ *waived) { w.In = nil },
+		"past its until":    func(w *model.Skip, _ *waived) { w.Until = "2020-01-01" },
+		"no date was given": func(_ *model.Skip, more *waived) { more.undated = true },
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

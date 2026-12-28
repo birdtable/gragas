@@ -56,10 +56,12 @@ func checkTabled(t *testing.T, files map[string]string, change func(*ciTools)) m
 	return c.check(t.Context(), in, strings.Clone, model.ProjectCheck{})
 }
 
-// waivedAt opens a waiver of the tool's rule at path.
+// waivedAt opens a waiver of the tool's rule at path, as check hands it on: one
+// of the whole project waives the rule itself.
 func waivedAt(path string) func(*ciTools) {
 	return func(c *ciTools) {
-		c.waivers = []model.Waiver{{Rule: "a.b.1", Path: path, State: model.WaiverActive, Expiry: "2099-01-01"}}
+		c.skips = []model.Skip{skipAt("a.b.1", path, "2099-01-01")}
+		c.waived = orSkipped(c.waived, c.skips, c.today)
 	}
 }
 
@@ -99,7 +101,7 @@ func TestAnOldTableIsAMissingStep(t *testing.T) {
 	if got := checkTabled(t, old, nil); !failsWith(got, "no CI step runs", "holds the digest sha256:11", tabledLine) || len(got.Wiring) != 0 {
 		t.Errorf("an old digest: %+v", got)
 	}
-	if got := checkTabled(t, old, waivedAt(".")); len(got.Findings) != 0 || len(got.Exempt) != 1 {
+	if got := checkTabled(t, old, waivedAt(".")); len(got.Findings) != 0 || len(got.Exempt) != 0 {
 		t.Errorf("an old digest in a safe place, waived: %+v", got)
 	}
 }
@@ -161,7 +163,7 @@ func TestNoWaiverClearsAnUnsafePlace(t *testing.T) {
 			t.Errorf("%s, an unsafe place: %+v", name, got)
 		}
 	}
-	if got := checkTabled(t, missing, waivedAt(".")); len(got.Findings) != 0 || len(got.Exempt) != 1 {
+	if got := checkTabled(t, missing, waivedAt(".")); len(got.Findings) != 0 || len(got.Exempt) != 0 {
 		t.Errorf("a missing step, waived: %+v", got)
 	}
 }
@@ -234,17 +236,23 @@ func TestALineThatCannotBeFilledIsSaidWhereThereIsCI(t *testing.T) {
 	should := func(c *ciTools) { c.words.Table, c.book.Rules[0].Strength = "", model.Should }
 	must := func(c *ciTools) { c.words.Table = "" }
 	unplayed := func(c *ciTools) { c.words.Table, c.inPlay = "", nil }
+	cleared := func(c *ciTools) {
+		c.words.Table = ""
+		c.waived = rowOf(map[model.RuleID]string{"a.b.1": "a row"})
+	}
 	for name, c := range map[string]struct {
 		files  map[string]string
 		change func(*ciTools)
 		rows   int
 	}{
-		"no CI file":              {map[string]string{"README.md": "x\n"}, should, 0},
-		"a workflow":              {map[string]string{tabledFlow: safeCI}, should, 1},
-		"another CI file":         {map[string]string{otherCI: "job: x\n"}, should, 1},
-		"one that is not read":    {map[string]string{otherCI + "/x": "a folder in its place"}, should, 1},
-		"no rule in play":         {map[string]string{tabledFlow: safeCI}, unplayed, 0},
-		"no CI file, a must rule": {map[string]string{"README.md": "x\n"}, must, 1},
+		// a row clears the missing step, not the place, which is held whatever the rules
+		"a must rule a row clears": {map[string]string{tabledFlow: safeCI}, cleared, 1},
+		"no CI file":               {map[string]string{"README.md": "x\n"}, should, 0},
+		"a workflow":               {map[string]string{tabledFlow: safeCI}, should, 1},
+		"another CI file":          {map[string]string{otherCI: "job: x\n"}, should, 1},
+		"one that is not read":     {map[string]string{otherCI + "/x": "a folder in its place"}, should, 1},
+		"no rule in play":          {map[string]string{tabledFlow: safeCI}, unplayed, 0},
+		"no CI file, a must rule":  {map[string]string{"README.md": "x\n"}, must, 1},
 	} {
 		if got := checkTabled(t, c.files, c.change); len(got.NotChecked) != c.rows || len(got.Findings) != 0 {
 			t.Errorf("%s: %+v, want %d rows and no finding", name, got, c.rows)

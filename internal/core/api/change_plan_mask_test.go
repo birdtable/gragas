@@ -110,7 +110,7 @@ func waiveUnder(t *testing.T, list string) *coreapi.Change {
 	t.Helper()
 	p, la := ledgerIn(t, list, ledgerFiles(madeUpName))
 	c, r, err := coreapi.Waive(t.Context(), p, model.ChangeAsk{Command: "gragas waive", Applies: "gragas waive --apply", Who: testWho, Run: "run-1"}, la,
-		model.WaiveRule{Rule: "std.errors.2", Path: "internal/legacy/a.go", Reason: "Old code.", Kind: model.WaiverKinds()[0], Owner: "team-a", Expiry: "2027-01-01", Ticket: "OPS-7"})
+		model.WaiveRule{Rule: "std.errors.2", Path: "internal/legacy/a.go", Reason: "Old code.", Owner: "team-a", Expiry: "2027-01-01"})
 	if err != nil || r != nil {
 		t.Fatalf("refused %v, err %v; want the change", r, err)
 	}
@@ -126,16 +126,12 @@ func waiveUnder(t *testing.T, list string) *coreapi.Change {
 // and a path masked whole.
 func TestAWaiversPlanHidesAListedName(t *testing.T) {
 	t.Parallel()
-	kind := string(model.WaiverKinds()[0])
 	for word, want := range map[string]map[string][]string{
-		"legacy":    {"what changes": {"waiver w-1: std.errors.2 waived for internal/<name>/a.go", "kind " + kind + ", owner team-a, expires 2027-01-01", "ticket OPS-7", "created by gragas test on 2026-11-22"}},
-		"w 1":       {"what changes": {"waiver <name>: std.errors.2 waived for internal/legacy/a.go", "kind " + kind + ", owner team-a, expires 2027-01-01", "ticket OPS-7", "created by gragas test on 2026-11-22"}},
-		"errors":    {"what changes": {"waiver w-1: <name> waived for internal/legacy/a.go", "kind " + kind + ", owner team-a, expires 2027-01-01", "ticket OPS-7", "created by gragas test on 2026-11-22"}},
-		"team a":    {"what changes": {"waiver w-1: std.errors.2 waived for internal/legacy/a.go", "kind " + kind + ", owner <name>, expires 2027-01-01", "ticket OPS-7", "created by gragas test on 2026-11-22"}},
-		"ops 7":     {"what changes": {"waiver w-1: std.errors.2 waived for internal/legacy/a.go", "kind " + kind + ", owner team-a, expires 2027-01-01", "ticket <name>", "created by gragas test on 2026-11-22"}},
-		theWordTest: {"what changes": {"waiver w-1: std.errors.2 waived for internal/legacy/a.go", "kind " + kind + ", owner team-a, expires 2027-01-01", "ticket OPS-7", "created by <name> on 2026-11-22"}},
-		"code":      {"reason": {"<name>"}},
-		madeUpName:  {"what is written where": {".gragas/<name>/w.json: made, with one waiver"}},
+		"legacy":   {"what changes": {"skip: std.errors.2 waived for internal/<name>/a.go", "owner team-a, until 2027-01-01"}},
+		"errors":   {"what changes": {"skip: <name> waived for internal/legacy/a.go", "owner team-a, until 2027-01-01"}},
+		"team a":   {"what changes": {"skip: std.errors.2 waived for internal/legacy/a.go", "owner <name>, until 2027-01-01"}},
+		"code":     {"reason": {"<name>"}},
+		"pin json": {"what is written where": {".gragas/<name>: one skip added"}},
 	} {
 		t.Run(word, func(t *testing.T) {
 			t.Parallel()
@@ -158,7 +154,7 @@ func TestTheSuppressionOfAWaiverHidesAListedName(t *testing.T) {
 	commented := wiringPlugin("lint-a", nil)
 	commented.Facts.Waive = &plugin.Waive{Comment: "// off {entry} -- {waiver}"}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "lint-a", Version: "1.0.0"}, commented)
-	g := project.Waived{Waiver: model.Waiver{ID: "w-3", Rule: "go.errors.1"}, Bindings: []model.Binding{
+	g := project.Waived{Skip: model.Skip{Rule: "go.errors.1"}, Bindings: []model.Binding{
 		{Tool: "lint-a", Key: "plain"},
 		{Tool: "lint-a", Key: "x\u202e" + madeUpName},
 		{Tool: "absent", Key: "y\u202e" + madeUpName},
@@ -169,25 +165,25 @@ func TestTheSuppressionOfAWaiverHidesAListedName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids, err := format.ParseNames([]byte(hashOf("w 3")))
+	ids, err := format.ParseNames([]byte(hashOf("go errors 1")))
 	if err != nil {
 		t.Fatal(err)
 	}
-	const by = " by hand, citing w-3, so a reader finds the waiver"
-	const hidden = " by hand, citing <name>, so a reader finds the waiver"
+	const by = " by hand, citing go.errors.1, so a reader finds the skip"
+	const hidden = " by hand, citing <name>, so a reader finds the skip"
 	for name, c := range map[string]struct {
 		say  func(string) string
 		want []string
 	}{
 		"as it is": {func(s string) string { return s }, []string{
-			"lint-a: // off plain -- w-3",
-			`lint-a: // off x\u202e` + madeUpName + " -- w-3",
+			"lint-a: // off plain -- go.errors.1",
+			`lint-a: // off x\u202e` + madeUpName + " -- go.errors.1",
 			`absent: write its own suppression of y\u202e` + madeUpName + by + " (no plugin on this host for absent)",
 			`absent: write its own suppression of z\u202e` + madeUpName + by + " (no plugin on this host for absent)",
 			`b \u202e` + madeUpName + ": write its own suppression of plain" + by + ` (no plugin on this host for b \u202e` + madeUpName + ")",
 		}},
 		"under a list": {names.Mask, []string{
-			"lint-a: // off plain -- w-3",
+			"lint-a: // off plain -- go.errors.1",
 			"lint-a: write its own suppression of <name>" + by + " (the tool's comment holds a name on the names list and is not given)",
 			"absent: write its own suppression of <name>" + by + " (no plugin on this host for absent)",
 			"absent: write its own suppression of <name>" + by + " (no plugin on this host for absent)",
@@ -208,8 +204,8 @@ func TestTheSuppressionOfAWaiverHidesAListedName(t *testing.T) {
 	}
 	g.Bindings = nil
 	for word, want := range map[string]string{
-		"go errors 1": "<name> binds no tool entry, so there is no suppression to write; cite w-3 where the exception is",
-		"w 3":         "go.errors.1 binds no tool entry, so there is no suppression to write; cite <name> where the exception is",
+		"go errors 1": "<name> binds no tool entry, so there is no suppression to write; cite <name> where the exception is",
+		"nothing":     "go.errors.1 binds no tool entry, so there is no suppression to write; cite go.errors.1 where the exception is",
 	} {
 		names, err := format.ParseNames([]byte(hashOf(word)))
 		if err != nil {
@@ -228,9 +224,8 @@ func TestTheSuppressionOfAWaiverHidesAListedName(t *testing.T) {
 func TestALedgersRunEndsWithNoListedName(t *testing.T) {
 	t.Parallel()
 	for word, want := range map[string]string{
-		"elsewhere": "waiver w-1 is recorded for std.errors.2",
-		"w 1":       "waiver <name> is recorded for std.errors.2",
-		"errors":    "waiver w-1 is recorded for <name>",
+		"elsewhere": "a skip of std.errors.2 is written in the pin",
+		"errors":    "a skip of <name> is written in the pin",
 	} {
 		endsWith(t, waiveUnder(t, hashOf(word)), "", want)
 	}
@@ -344,6 +339,3 @@ func TestAWithdrawalHidesAListedName(t *testing.T) {
 	endsWith(t, of(t, otherHash()), "1.0.0", "release 1.0.0 is withdrawn")
 	endsWith(t, of(t, hashOf("1 0 0")), "1.0.0", "release <name> is withdrawn")
 }
-
-// theWordTest is the listed word of the row that hides who counted.
-const theWordTest = "test"

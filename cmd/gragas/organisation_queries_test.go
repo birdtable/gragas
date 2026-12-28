@@ -101,6 +101,13 @@ func TestEachOrganisationQueryReturnsItsDocumentedRowsOverTwoProjects(t *testing
 				{"weakened", "go.errors.1", "2026-12-31"},
 				{"clean", "go.errors.1", "2027-06-30"},
 			}}},
+		{"left-out.sql", model.StoreRows{
+			Columns: []string{"project", "rule"},
+			Rows: [][]any{
+				{"clean", "go.errors.1"},
+				{"weakened", "web.forms.2"},
+			},
+		}},
 		{"unheld-rules.sql", model.StoreRows{
 			Columns: []string{"project", "rule", "why"},
 			Rows: [][]any{

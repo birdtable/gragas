@@ -53,6 +53,8 @@ type StatusInput struct {
 	// Units are the scopes of the project's packages: a rule is in force when
 	// it applies in one of them. None is the pin's own scope.
 	Units []Scope
+	// Day is the day the lines of skip are judged on, YYYY-MM-DD.
+	Day string
 	// Engine is this build's version.
 	Engine string
 	// NoProofs is set for a release that holds no proof grid.
@@ -61,12 +63,19 @@ type StatusInput struct {
 	Unaged bool
 }
 
-// scopes are Units, or the pin's scope where the packages were not read.
+// scopes are Units, or the pin's scope where the packages were not read, each
+// under the pin's lines of skip.
 func (in StatusInput) scopes() []Scope {
-	if len(in.Units) > 0 {
-		return in.Units
+	units := in.Units
+	if len(units) == 0 {
+		units = []Scope{DeclaredScope(in.Book, in.Loaded.Pin.Tags)}
 	}
-	return []Scope{DeclaredScope(in.Book, in.Loaded.Pin.Tags)}
+	skips := SkipsByRuleID(in.Loaded.Pin.Skips, in.Book.Rules)
+	out := make([]Scope, len(units))
+	for i, u := range units {
+		out[i] = u.Under(in.Loaded.Folder, skips, in.Day)
+	}
+	return out
 }
 
 // Status says what applies to the project and which versions are in play.

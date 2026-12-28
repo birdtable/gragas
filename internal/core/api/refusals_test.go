@@ -27,7 +27,7 @@ const (
 // replaced.
 func pinWith(t *testing.T, key, source, tags, version string) string {
 	t.Helper()
-	return `{"format":1,` + key + `"rulebook":"x","source":` + source + `,"tags":` + tags + `,"version":` + version + "}\n"
+	return `{"format":1,` + key + `"rulebooks":[{"name":"x","source":` + source + `,"version":` + version + `}],"tags":` + tags + "}\n"
 }
 
 // refusedPins is a pin for each place a refusal quotes a word of it, the word
@@ -37,23 +37,20 @@ func refusedPins(t *testing.T, v string) map[string]string {
 	q := func(s string) string { return `"` + s + `"` }
 	source, tags, one := q("https://example.test/r.git"), `["part:go"]`, q("1.0.0")
 	list := `["` + v + `"]`
-	// an unknown member in its place in byte order, or the order is refused
-	unknown := `{"format":1,"rulebook":"x","source":"r","tags":["part:go"],` + q(v) + ":1}\n"
-	if v < "rulebook" {
-		unknown = `{"format":1,` + q(v) + `:1,"rulebook":"x","source":"r","tags":["part:go"]}` + "\n"
-	}
+	const entry = `"rulebooks":[{"name":"x","source":"r"}],"tags":["part:go"]`
 	return map[string]string{
-		"format":                  `{"format":` + q(v) + `,"rulebook":"x","source":"r","tags":["part:go"]}` + "\n",
-		"an unknown member":       unknown,
-		"a member named twice":    "{" + q(v) + ":1," + q(v) + ":2}\n",
-		"a version not a string":  pinWith(t, "", source, tags, list),
-		"a version starting at v": pinWith(t, "", source, tags, q("v"+v)),
-		"a version that is none":  pinWith(t, "", source, tags, q(v)),
-		"a key":                   pinWith(t, `"key":`+q(v)+`,`, source, tags, one),
-		"tags not a list":         pinWith(t, "", source, q(v), one),
-		"a tag not a string":      pinWith(t, "", source, "["+list+"]", one),
-		"a tag with no dimension": pinWith(t, "", source, list, one),
-		"a source":                pinWith(t, "", q(v), tags, one),
+		"format":                         `{"format":` + q(v) + `,` + entry + "}\n",
+		"an unknown member":              `{"format":1,` + entry + `,` + q(v) + ":1}\n",
+		"an unknown member of the entry": onePin(`"name":"x","source":"r",`+q(v)+`:1`, `"part:go"`),
+		"a member named twice":           "{" + q(v) + ":1," + q(v) + ":2}\n",
+		"a version not a string":         pinWith(t, "", source, tags, list),
+		"a version starting at v":        pinWith(t, "", source, tags, q("v"+v)),
+		"a version that is none":         pinWith(t, "", source, tags, q(v)),
+		"a key":                          pinWith(t, `"key":`+q(v)+`,`, source, tags, one),
+		"tags not a list":                pinWith(t, "", source, q(v), one),
+		"a tag not a string":             pinWith(t, "", source, "["+list+"]", one),
+		"a tag with no dimension":        pinWith(t, "", source, list, one),
+		"a source":                       pinWith(t, "", q(v), tags, one),
 	}
 }
 
@@ -79,9 +76,9 @@ func TestARefusalHidesAListedName(t *testing.T) {
 		},
 		"two refused files": func() error {
 			twice := []byte(`{"` + hiddenName + `":1,"` + hiddenName + `":2}` + "\n")
-			_, waivers := project.ParseWaivers(".gragas/waivers.jsonl", twice)
+			_, baselines := project.ParseBaselines(".gragas/baselines.json", twice)
 			_, checks := project.ParseHeldChecks(checksFile, twice)
-			return errors.Join(waivers, checks)
+			return errors.Join(baselines, checks)
 		},
 		// the reader says where by a pointer, which writes a / as ~1
 		"a member named twice below one with a slash": func() error {
@@ -90,9 +87,9 @@ func TestARefusalHidesAListedName(t *testing.T) {
 		},
 		"two refused files said in one": func() error {
 			twice := []byte(`{"` + hiddenName + `":1,"` + hiddenName + `":2}` + "\n")
-			_, waivers := project.ParseWaivers(".gragas/waivers.jsonl", twice)
+			_, baselines := project.ParseBaselines(".gragas/baselines.json", twice)
 			_, checks := project.ParseHeldChecks(checksFile, twice)
-			return fmt.Errorf("%w; %w", waivers, checks)
+			return fmt.Errorf("%w; %w", baselines, checks)
 		},
 		"a member of the checks file twice": func() error {
 			_, err := project.ParseHeldChecks(checksFile, []byte(`{"`+hiddenName+`":1,"`+hiddenName+`":2}`+"\n"))
@@ -204,7 +201,7 @@ func TestOnlyOneWayLeadsToTheProjectReaders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	readers := []string{"Load", "LoadPin", "ReadRecords", "ParseState", "ParseBaselines", "ParseWaivers", "AtLock", "ScopeOf", "Packages", "Fetch", "FetchPlan", "Place"}
+	readers := []string{"Load", "LoadPin", "ReadRecords", "ParseState", "ParseBaselines", "AtLock", "ScopeOf", "Packages", "Fetch", "FetchPlan", "Place"}
 	read := 0
 	for _, entry := range entries {
 		name := entry.Name()

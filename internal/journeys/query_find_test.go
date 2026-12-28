@@ -41,7 +41,7 @@ func findProject(t *testing.T, env map[string]string) string {
 		"tags.jsonl": lines(tag("auth"), tag("outbound"), tag("ports"),
 			`{"description":"d","dimension_id":"part","tag_id":"go"}`, `{"description":"d","dimension_id":"layer","tag_id":"base"}`),
 		"sources.jsonl":            lines(`{"source_id":"s1","kind":"guide","title":"t","locator":"https://example.test/guide"}`),
-		"../.gragas/pin.json":      `{"format":1,"rulebook":"demo","source":"book","tags":["part:go"]}` + "\n",
+		"../.gragas/pin.json":      onePin(`"name":"demo","source":"book"`, `"part:go"`),
 		"../.gragas/manifest.json": `{"format":1,"parts":["go"]}` + "\n",
 	} {
 		p := filepath.Join(book, filepath.FromSlash(name))

@@ -105,12 +105,12 @@ func (c *recordedCheck) refuseRun(name, why, fix string) {
 // soften lists each finding of one rule's run, from at on, as one that ends no check: the rule is no must, or a waiver
 // of that rule stands at the checks file.
 func (c *recordedCheck) soften(r recordedRule, at int) {
-	waiver, waived := c.waived(r.id)
+	_, waived := c.waived(r.id)
 	for i := at; i < len(c.out.Findings); i++ {
 		f := &c.out.Findings[i]
 		f.Advisory = !r.must || waived
 		if waived {
-			f.Msg += "; the waiver " + c.text(waiver) + " stands for it"
+			f.Msg += "; a waiver stands for it"
 		}
 	}
 }

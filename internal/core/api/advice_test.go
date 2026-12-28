@@ -308,7 +308,7 @@ func TestNoAdviceIsALineToType(t *testing.T) {
 	for _, pkg := range []struct {
 		dir  string
 		many int
-	}{{".", 90}, {"../project", 7}, {"../../cli/root", 4}} {
+	}{{".", 90}, {"../project", 6}, {"../../cli/root", 4}} {
 		h, advised := sourceIn(t, pkg.dir), 0
 		for _, fn := range h.decls {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {

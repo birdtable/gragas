@@ -61,7 +61,7 @@ func shortFolders(t *testing.T, env map[string]string) {
 // releasePin is a pin of release 1.0.0 of example from source.
 func releasePin(t *testing.T, dir, source string) {
 	t.Helper()
-	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(`"format":1,"rulebook":"example","source":`+strconv.Quote(source)+`,"tags":["part:go"],"version":"1.0.0"`))
+	write(t, dir, filepath.Join(".gragas", "pin.json"), onePin(`"name":"example","source":`+strconv.Quote(source)+`,"version":"1.0.0"`, `"part:go"`))
 }
 
 // lockExample is the lock of release 1.0.0 of example, as releaseRepo tags it.
@@ -180,8 +180,8 @@ func TestFetchAndCheckOverAPinThatDoesNotLoadEndNotReadyOnItsEdit(t *testing.T) 
 	t.Parallel()
 	env := ruleEnv(t)
 	dir := projectRepo(t, "gate")
-	write(t, dir, filepath.Join(".gragas", "pin.json"), `{"format":1,"rulebook":"example","source":"book","tag":"1.0.0","tags":["part:go"]}`+"\n")
-	refused := "tag is not a member of the pin"
+	write(t, dir, filepath.Join(".gragas", "pin.json"), onePin(`"name":"example","source":"book","tag":"1.0.0"`, `"part:go"`))
+	refused := "tag is not a member of a rulebook's entry"
 	ends(t, "fetch over the pin", run(t, dir, env, "fetch"), 4, "not ready", refused, "edit .gragas/pin.json:1, then run gragas fetch")
 	ends(t, "fetch --apply over the pin", run(t, dir, env, "fetch", "--apply"), 4, "not ready", refused, "edit .gragas/pin.json:1, then run gragas fetch --apply")
 	ends(t, "check over the pin", run(t, dir, env, "check"), 4, "not ready", refused, "edit .gragas/pin.json:1, then run gragas check")

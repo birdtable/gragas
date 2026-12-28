@@ -1,6 +1,6 @@
 {
   "accepted": [],
-  "contract": "3.1",
+  "contract": "3.2",
   "profile": "docusaurus",
   "renderings": [
     {
@@ -133,8 +133,8 @@
       "omitted": [],
       "path": "handbook/keeping-a-project-current.md",
       "rules": [],
-      "source_hash": "sha256:47933d2fdea51bdcf7b5e63a2b39e66c06a987325d667d011f6ae118b1435d18",
-      "written_hash": "sha256:47933d2fdea51bdcf7b5e63a2b39e66c06a987325d667d011f6ae118b1435d18"
+      "source_hash": "sha256:846976cf0a48b114fac3da3147e788c8193479dcc9610646a4075084e133e755",
+      "written_hash": "sha256:846976cf0a48b114fac3da3147e788c8193479dcc9610646a4075084e133e755"
     },
     {
       "anchors": [

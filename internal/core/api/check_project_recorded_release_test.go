@@ -25,13 +25,13 @@ func TestWhatAReleaseTookFromARuleIsNotCompared(t *testing.T) {
 		return `{"checks":[{"command":"shelf prove","recorded":` + asks + `,"rule":"go.errors.1","wired":{"file":".husky/pre-push"}}],"format":1}` + "\n"
 	}
 	const floors = `{"floors":{"postgres":160000}}`
-	waive := []model.Waiver{{ID: "w1", Rule: "go.errors.1", Path: checksPath, Expiry: "2027-01-01", State: model.WaiverActive}}
+	waive := []model.Skip{skipAt("go.errors.1", checksPath, "2027-01-01")}
 	bare := &model.HeldRecorded{}
 	for name, c := range map[string]struct {
 		book, base string
 		now        *model.HeldRecorded
 		release    bool
-		waivers    []model.Waiver
+		waivers    []model.Skip
 		red        bool
 		said       string
 	}{
@@ -64,7 +64,7 @@ func TestWhatAReleaseTookFromARuleIsNotCompared(t *testing.T) {
 // TestARowTheReleaseReadsNoMoreSaysWhatMendsIt checks a row kept as it was. Risk: the way out that is named is red too.
 func TestARowTheReleaseReadsNoMoreSaysWhatMendsIt(t *testing.T) {
 	t.Parallel()
-	const waiver = "write a waiver for the rule with the path"
+	const waiver = "write a skip of the rule with in"
 	asks := func(r model.HeldRecorded) []model.HeldCheck {
 		return []model.HeldCheck{{Rule: "go.errors.1", Command: "shelf prove", Wired: model.HeldWired{File: ".husky/pre-push"}, Recorded: &r}}
 	}

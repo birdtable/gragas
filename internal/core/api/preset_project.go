@@ -24,9 +24,11 @@ import (
 // projectPlaces is a project at the release its lock names, and the files that
 // release places in it.
 type projectPlaces struct {
-	l     project.Loaded
-	lock  string // the lock's path, from the root
-	files toPlace
+	// pinWas is the bytes of the pin that is there.
+	pinWas []byte
+	l      project.Loaded
+	lock   string // the lock's path, from the root
+	files  toPlace
 	// inputs are the pin and the lock, digested before anything was read by
 	// them, so a change to either after that refuses the write.
 	inputs []model.Input
@@ -59,6 +61,8 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if out.inputs, err = namedInputs(p.Tree, at.Root, at.PinPath, out.lock); err != nil {
 		return projectPlaces{}, err
 	}
+	// a pin that does not read again is written anew, and the digest guards it
+	out.pinWas = pinBytes(p.Tree, at.Root, at.PinPath)
 	out.l, err = loadAtLock(ctx, p, start, pinFile, ask)
 	if hint, refused := copyHint(err); refused {
 		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: Reason(err), Next: hint, Cause: err}
@@ -97,7 +101,8 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
 	out.files.fresh = ask.Fresh
-	own := ask.own(p.Tree, out.l.Root, out.l.Folder, placeWords{presetLine, say})
+	own := ask.own(p.Tree, out.l.Root, out.l.Folder, placeWords{again: presetLine, say: say})
+	own.keep = of.keep
 	in, err := bookedAt(ctx, p, out.l, ask, got, projectBooked{pinned: pin.Places, held: out.l.Records.Lock.Tools})
 	if err != nil {
 		return projectPlaces{}, err
@@ -214,6 +219,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 	if err != nil {
 		return nil, nil, err
 	}
+	at.keep = newKeeping(p, first.l.PinPath, mask)
 	var targets []model.Target
 	folder, pin := first.l.Folder, first.l.Pin
 	kind, scope := "preset", []string{placeScope(folder), first.lock, path.Join(folder, format.ProjectHistoryFile)}
@@ -251,6 +257,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 		Record: format.ProjectRecord(p.Tree, p.Schema, first.l.Root, folder, format.Entry{Kind: kind, Entity: "release:" + pin.Rulebook + "@" + pin.Version}),
 	}
 	ch := NewChange(p, first.l.Root, spec)
+	ch.ask(at.keep)
 	ch.notes = func() []string { return notes }
 	ch.asked = func() []model.WiringLine { return asked }
 	return ch, nil, nil

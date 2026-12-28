@@ -35,7 +35,9 @@ type upgradeRead struct {
 	l        project.Loaded
 	lock     *model.LockRecord
 	lockFile string
-	ask      ProjectAsk
+	// keep takes the weaker lines open to ask.
+	keep *keeping
+	ask  ProjectAsk
 	// given is the release the command gives, and givenHash the hash of its
 	// tree, each "" for none.
 	given, givenHash string

@@ -1,0 +1,7 @@
+kind: Changed
+body: >-
+    The changelog of a release says more of a rule on trial: where the release
+    has no plugin for one of its tools, its action is `trial_unknown`, and
+    where its tool has lost its warning level, it says that it fails as an
+    error.
+time: 2026-12-28T16:01:16Z

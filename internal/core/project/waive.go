@@ -3,34 +3,33 @@ package project
 import (
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// Waived is what a waive of one request makes of the waivers file.
+// Waived is what a waive of one request makes of the pin's skip lines.
 type Waived struct {
-	// Next is the waivers file with the waiver added; the file as it was when
-	// Already is set.
-	Next model.Waivers
-	// Waiver is the waiver added, or the active one that already covers the
-	// rule and the path.
-	Waiver model.Waiver
-	// Already says an active waiver of the same rule and path is there, so
-	// there is nothing to write (cli.commands.2).
+	// Skip is the line to add, or the one that already covers the rule and
+	// the path.
+	Skip model.Skip
+	// Already says a line of the same rule and path is there, so there is
+	// nothing to write (cli.commands.2).
 	Already bool
+	// Standing is the pin's line of a skip with no until that covers the path
+	// asked for, beside which the line is added; 0 where none does.
+	Standing int
 	// Bindings are the tool entries of the release that hold the rule
 	// waived, so the plan can print each tool's own suppression.
 	Bindings []model.Binding
 }
 
-// Unchanged says the request changes nothing the file holds.
+// Unchanged says the request changes nothing the pin holds.
 func (w Waived) Unchanged() bool { return w.Already }
 
 // WaiveRefused is a request waive refuses before it plans: a field missing or
-// not what the waivers file holds, or a rule the release does not hold.
+// not what a skip line holds, or a rule the release does not hold.
 type WaiveRefused struct{ askRefused }
 
 func waiveRefused(field bool, hint wayOn, format string, args ...any) error {
@@ -44,22 +43,20 @@ const (
 )
 
 // WaiveLine is the line a refused waive points to.
-const WaiveLine = `gragas waive <rule> --path <path> --reason "<one sentence>" --waiver-kind <kind> --waiver-owner <who> --expiry <YYYY-MM-DD>`
+const WaiveLine = `gragas waive <rule> --path <path> --reason "<one sentence>" --waiver-owner <who> --expiry <YYYY-MM-DD>`
 
-// Waive adds the waiver req asks for to w, the waivers file as it stands. rules
-// are the rules of the release the lock names, today is the date, YYYY-MM-DD,
-// and who is what the waiver records as having made it, the command. A field
-// that is missing, a reason, owner or ticket of more than one line, a kind
-// outside the four, an expiry that is no date or is before today, a path
-// outside the project and a rule no id or alias of the release names are each
-// a *WaiveRefused. A rule's strength is never asked: a waiver of a must rule
-// is recorded like any other, since it is the team's record of the exception.
-// An active waiver stored under the rule's own id, of the same path,
-// not past its expiry, is Already, and nothing is added: one stored under an
-// alias clears no finding, so it is no reason to add none. A new waiver's id is w-<n>, n one more than
-// the highest the file holds, so an id a suppression comment still cites is
-// never given to another waiver.
-func Waive(w model.Waivers, req model.WaiveRule, rules []model.Rule, today, who string) (Waived, error) {
+// Waive is the skip line req asks for, beside skips, the pin's lines as they
+// stand. rules are the rules of the release the lock names and today is the
+// date, YYYY-MM-DD. A field that is missing, a reason or owner of more than
+// one line, an expiry that is no date or is before today, a path outside the
+// project and a rule no id or alias of the release names are each a
+// *WaiveRefused. A rule's strength is never asked: a skip of a must rule is
+// written like any other, since it is the team's record of the exception. A
+// line of the rule's own id and the same path, not past its until, is Already.
+// One with no until that covers the project is Already too. Under one that covers
+// another path the line is added and Standing names the other: a finding about
+// that path itself is excused by a dated line alone.
+func Waive(skips []model.Skip, req model.WaiveRule, rules []model.Rule, today string) (Waived, error) {
 	if err := WaiveFields(req, today); err != nil {
 		return Waived{}, err
 	}
@@ -68,34 +65,36 @@ func Waive(w model.Waivers, req model.WaiveRule, rules []model.Rule, today, who 
 		return Waived{}, waiveRefused(false, toType("gragas explain %s", req.Rule),
 			"no rule of the release the lock names has the id or alias %s", req.Rule)
 	}
-	for _, x := range w.Waivers {
-		// a waiver past its expiry covers nothing, whatever its state
-		// still says: check marks it expired, and a new one is added
-		if x.State != model.WaiverActive || x.Path != req.Path || x.Expiry < today {
-			continue
-		}
-		if x.Rule == string(rule.ID) {
-			return Waived{Next: w, Waiver: x, Already: true, Bindings: rule.Bindings}, nil
-		}
-	}
-	id, err := nextWaiverID(w)
-	if err != nil {
-		return Waived{}, err
-	}
 	// the rule's own id is stored, never the word typed: a finding is cleared
 	// by id alone
-	add := model.Waiver{
-		ID: id, Rule: string(rule.ID), Path: req.Path, Reason: req.Reason, Kind: req.Kind, Owner: req.Owner,
-		Expiry: req.Expiry, Ticket: req.Ticket, Created: model.Stamp{By: who, On: today}, State: model.WaiverActive,
+	add := model.Skip{Rule: string(rule.ID), Reason: req.Reason, Until: req.Expiry, Owner: req.Owner}
+	if req.Path != "." {
+		add.In = []string{req.Path}
 	}
-	next := model.Waivers{Format: WaiversFormat, Waivers: append(slices.Clone(w.Waivers), add)}
-	return Waived{Next: next, Waiver: add, Bindings: rule.Bindings}, nil
+	held := SkipsByRuleID(skips, rules)
+	// a line with no end comes first: beside it, no date asked here would hold
+	standing := 0
+	for i, s := range held {
+		if s.Until == "" && SkipMisses(s, rule.ID, req.Path, today) == "" {
+			if req.Path == "." {
+				return Waived{Skip: skips[i], Already: true, Bindings: rule.Bindings}, nil
+			}
+			standing = skips[i].Line
+			break
+		}
+	}
+	for i, s := range held {
+		if s.Rule == add.Rule && slices.Equal(s.In, add.In) && s.Until >= today {
+			return Waived{Skip: skips[i], Already: true, Bindings: rule.Bindings}, nil
+		}
+	}
+	return Waived{Skip: add, Standing: standing, Bindings: rule.Bindings}, nil
 }
 
-// WaiveFields holds each field of req to what the waivers file holds, in the
-// order the command's flags are listed: a *WaiveRefused with Field set, or
-// nil. It reads nothing, so a request that cannot be a waiver is refused
-// before the project is.
+// WaiveFields holds each field of req to what a skip line holds, in the order
+// the command's flags are listed: a *WaiveRefused with Field set, or nil. It
+// reads nothing, so a request that cannot be a waiver is refused before the
+// project is.
 func WaiveFields(req model.WaiveRule, today string) error {
 	refuse := func(format string, args ...any) error {
 		return waiveRefused(true, toType(WaiveLine), format, args...)
@@ -104,28 +103,22 @@ func WaiveFields(req model.WaiveRule, today string) error {
 	case strings.TrimSpace(req.Rule) == "":
 		return refuse("a waiver names the rule it waives, by its id or alias")
 	case req.Path == "":
-		return refuse("a waiver names the path it covers: --path, relative to the project's root")
-	case !inProject(req.Path):
-		return refuse("--path %q is not a path in the project: write it relative to the project's root, slash-separated, with no empty, . or .. step", pathWord(req.Path))
+		return refuse("a waiver names the path it covers: --path, relative to the project's root, or . for the whole project")
+	case req.Path != "." && !skipIn(req.Path):
+		return refuse("--path %q is not a path in the project: write a folder or file, no patterns, relative to the project's root, slash-separated, with no empty, . or .. step", pathWord(req.Path))
 	}
 	for _, f := range []struct {
 		flag, val string
 		most      int
-		need      bool
 	}{
-		{"--reason", req.Reason, maxWaiveReason, true},
-		{"--waiver-owner", req.Owner, maxWaiveName, true},
-		{"--ticket", req.Ticket, maxWaiveName, false},
+		{"--reason", req.Reason, maxWaiveReason},
+		{"--waiver-owner", req.Owner, maxWaiveName},
 	} {
-		if err := oneLine(f.flag, f.val, f.most, f.need); err != nil {
+		if err := oneLine(f.flag, f.val, f.most); err != nil {
 			return refuse("%s", ownWord(err.Error()))
 		}
 	}
 	switch {
-	case req.Kind == "":
-		return refuse("a waiver gives its kind: --waiver-kind, one of %s", ownList(strs(model.WaiverKinds())))
-	case !slices.Contains(model.WaiverKinds(), req.Kind):
-		return refuse("--waiver-kind %q is not one of %s", req.Kind, ownList(strs(model.WaiverKinds())))
 	case req.Expiry == "":
 		return refuse("a waiver gives the day it expires: --expiry, YYYY-MM-DD")
 	case !isDate(req.Expiry):
@@ -138,18 +131,19 @@ func WaiveFields(req model.WaiveRule, today string) error {
 	return nil
 }
 
-// oneLine holds the value of flag to one line of at most most bytes, given
-// when need is set.
-func oneLine(flag, val string, most int, need bool) error {
+// hasControl says whether val holds a line break or another control character:
+// waive and the pin's reader ask the same.
+func hasControl(val string) bool { return strings.IndexFunc(val, unicode.IsControl) >= 0 }
+
+// oneLine holds the value of flag to one line of at most most bytes.
+func oneLine(flag, val string, most int) error {
 	switch {
-	case val == "" && !need:
-		return nil
 	case strings.TrimSpace(val) == "":
 		return fmt.Errorf("a waiver gives %s, and it is empty", flag)
-	case strings.IndexFunc(val, unicode.IsControl) >= 0:
+	case hasControl(val):
 		return fmt.Errorf("%s is one line, with no line break or control character", flag)
 	case len(val) > most:
-		return fmt.Errorf("%s is %d bytes, over the %d one line of the waivers file holds", flag, len(val), most)
+		return fmt.Errorf("%s is %d bytes, over the %d one line of the pin's skip holds", flag, len(val), most)
 	}
 	return nil
 }
@@ -162,57 +156,4 @@ func ruleNamed(rules []model.Rule, name string) (model.Rule, bool) {
 		}
 	}
 	return model.Rule{}, false
-}
-
-// nextWaiverID is w-<n>, n one more than the highest n of an id w-<n> in w,
-// counting closed and orphaned waivers too; w-1 in a file with none. An id of
-// another form is not counted, and the id made is never one w holds.
-func nextWaiverID(w model.Waivers) (string, error) {
-	byHand := advise("edit the waivers file by hand")
-	high := 0
-	held := map[string]bool{}
-	for _, x := range w.Waivers {
-		held[x.ID] = true
-		digits, ok := strings.CutPrefix(x.ID, "w-")
-		if !ok || digits == "" || strings.Trim(digits, "0123456789") != "" {
-			continue
-		}
-		n, err := strconv.Atoi(digits)
-		// the largest int: no id after it can be counted
-		if err != nil || n >= int(^uint(0)>>1) {
-			return "", waiveRefused(false, byHand, "waiver id %s is too high for an id after it to be counted", x.ID)
-		}
-		high = max(high, n)
-	}
-	id := "w-" + strconv.Itoa(high+1)
-	if held[id] {
-		return "", waiveRefused(false, byHand, "the next waiver id, %s, is held already", id)
-	}
-	return id, nil
-}
-
-// WaiversLineOff is the first line, from 1, where data, the waivers file as it
-// was read, is not what RenderWaivers makes of have, its parsed form, and true
-// when it is in that form throughout.
-func WaiversLineOff(data []byte, have model.Waivers) (int, bool, error) {
-	want, err := RenderWaivers(have)
-	if err != nil {
-		return 0, false, err
-	}
-	n, ok := firstLineOff(data, want)
-	return n, ok, nil
-}
-
-// WaiversInForm is nil when data, the waivers file at file as it was read, is
-// what RenderWaivers makes of have, its parsed form, and otherwise a
-// *WaiveRefused naming the first line that differs. A waive writes the file
-// whole, so a file laid out by hand is
-// refused rather than rewritten: the plan owns the waiver it adds and no other
-// line (cli.commands.23).
-func WaiversInForm(file string, data []byte, have model.Waivers) error {
-	want, err := RenderWaivers(have)
-	if err != nil {
-		return err
-	}
-	return ownForm{"waive", "waiver", "add the waiver"}.refuses(file, data, want, waiveRefused)
 }

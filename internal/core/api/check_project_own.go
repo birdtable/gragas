@@ -151,7 +151,8 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 	if err != nil {
 		return req, "", err
 	}
-	req.Packages, err = buildPackages(c.read.book, tool, c.units, entries)
+	packages, err := buildPackages(c.read.book, tool, c.units, entries)
+	req.Packages = withoutLeftOut(packages, pinLeftOut(c.read.book, c.l.Folder, c.l.Pin.Skips, dateOf(c.ask.Today)))
 	return req, own, err
 }
 

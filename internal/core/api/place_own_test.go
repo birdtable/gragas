@@ -92,6 +92,7 @@ type placed struct {
 	why    string
 	hint   string
 	plugin *porttest.StandinPlugin
+	open   []coreapi.OpenLine // the lines the change asks about
 }
 
 // ended fills in the word a change that was made ended on.
@@ -109,9 +110,19 @@ func placers() map[string]func(t *testing.T, files map[string]string, install fu
 	return placersUnder("", "")
 }
 
+// placersKeeping is placers where keep answers for the lines a change asks
+// about before it is applied.
+func placersKeeping(keep func(*coreapi.Change)) map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
+	return placersWith("", "", keep)
+}
+
 // placersUnder is placers with the names list at names, which holds list; ""
 // is a run with none.
 func placersUnder(names, list string) map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
+	return placersWith(names, list, func(*coreapi.Change) {})
+}
+
+func placersWith(names, list string, keep func(*coreapi.Change)) map[string]func(t *testing.T, files map[string]string, install func(*porttest.World, model.Root) *porttest.StandinPlugin) placed {
 	under := func(a *coreapi.ProjectAsk) { a.NamesFile = names }
 	listed := func(w *porttest.World) {
 		if names != "" {
@@ -133,7 +144,10 @@ func placersUnder(names, list string) map[string]func(t *testing.T, files map[st
 				servedBy(w, r.root, "other", "1.0.0", "other")
 				approvesShipped(w, tree)
 			}
-			r.ended(newProjectInit(t, w, r.root, f, true).Apply(t.Context(), ""))
+			ch := newProjectInit(t, w, r.root, f, true)
+			r.open = ch.OpenLines()
+			keep(ch)
+			r.ended(ch.Apply(t.Context(), ""))
 			return r
 		},
 		"preset": func(t *testing.T, files map[string]string, install installer) placed {
@@ -154,6 +168,8 @@ func placersUnder(names, list string) map[string]func(t *testing.T, files map[st
 				r.stopped(t, err)
 				return r
 			}
+			r.open = ch.OpenLines()
+			keep(ch)
 			r.ended(ch.Apply(t.Context(), ""))
 			return r
 		},
@@ -181,6 +197,8 @@ func placersUnder(names, list string) map[string]func(t *testing.T, files map[st
 			case refusal != nil:
 				r.word, r.why, r.hint = refusal.Word(), refusal.Observed(), refusal.Hint()
 			default:
+				r.open = ch.OpenLines()
+				keep(ch)
 				r.ended(ch.Apply(t.Context(), ""))
 			}
 			return r

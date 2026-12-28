@@ -243,8 +243,7 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 		p.broken = brokenBy(failed)
 		// read only where a tool's plugin is asked after
 		p.unopened = sync.OnceValues(func() (map[string]bool, bool) { return p.installedTools(ctx, a.Root) })
-		older := olderRelease(tree, from, failed)
-		why := strings.Join(p.whyEach(failed), "; ") + older
+		why := strings.Join(p.whyEach(failed), "; ")
 		for _, b := range bs {
 			ofTool := func(s audit.Source) bool { return s.Tool == b.Tool }
 			if !slices.ContainsFunc(rows, ofTool) && !slices.ContainsFunc(said, ofTool) {
@@ -252,7 +251,7 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 				lines = append(lines, model.NotChecked{Tool: b.Tool, Bindings: countOf(bs, b.Tool), Msg: b.Tool + ": its rules were not checked: " + why})
 			}
 		}
-		naming := func() []model.NotChecked { return p.namingUnopened(ctx, a.Root, bs, failed, older) }
+		naming := func() []model.NotChecked { return p.namingUnopened(ctx, a.Root, bs, failed) }
 		if len(said) == 0 {
 			lines = append(lines, naming()...)
 		} else {

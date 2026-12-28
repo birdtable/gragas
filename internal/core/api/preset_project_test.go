@@ -219,7 +219,7 @@ func TestPresetInAProjectWithNothingToPlaceIsNotReady(t *testing.T) {
 	}{
 		"no file placed": {upProject{lists: []string{"1.0.0"}, pin: "1.0.0"}, false, "places no file in a project", "gragas status"},
 		"no lock":        {upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}, true, "no lock beside the pin holds a release", "gragas init"},
-		"a folder": {upProject{files: map[string]string{pinFile: `{"format":1,"rulebook":"fixture-parent","source":"book","tags":["part:base"]}` + "\n"}},
+		"a folder": {upProject{files: map[string]string{pinFile: onePin(`"name":"fixture-parent","source":"book"`, `"part:base"`)}},
 			true, "names a folder", "gragas status"},
 	} {
 		t.Run(name, func(t *testing.T) {

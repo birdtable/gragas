@@ -23,7 +23,7 @@ func TestACommandOverAReleaseRefusedEndsRefused(t *testing.T) {
 	set := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply"}
 	zeros := "t2:" + strings.Repeat("0", 64)
 	for name, args := range map[string][]string{
-		"waive": {"waive", "std.errors.2", "--path", "internal/legacy", "--reason", "Old code.", "--waiver-kind", string(model.WaiverKinds()[0]),
+		"waive": {"waive", "std.errors.2", "--path", "internal/legacy", "--reason", "Old code.",
 			"--waiver-owner", "team-a", "--expiry", "2027-12-31"},
 		"baseline":       {"baseline", "old-errors", "--rule", "std.errors.2", "--tool", "standin", "--count", "3", "--baseline-owner", "team-a", "--zero-by", "2027-12-31"},
 		"preset":         {"preset"},

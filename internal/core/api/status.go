@@ -119,7 +119,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 		return none, fmt.Errorf("%w: %w", ErrNotReady, err)
 	}
 	in := project.StatusInput{
-		Loaded: l, Book: rep.Book, Held: held, Engine: ask.Engine, NoProofs: !proofs,
+		Loaded: l, Book: rep.Book, Held: held, Engine: ask.Engine, NoProofs: !proofs, Day: skipDay(p, l),
 		// status opens no plugin, which comparing a proof's age takes
 		Unaged: got == nil && slices.ContainsFunc(grid.Cells, hasResult),
 	}
@@ -197,4 +197,13 @@ func withdrawnFor(ctx context.Context, p port.Ports, l project.Loaded, in projec
 	}
 	in.Withdrawn, in.WithdrawnAsOf = list, asOf
 	return in
+}
+
+// skipDay is the day the lines of skip are judged on, "" for a pin with none:
+// the clock is read only for them.
+func skipDay(p port.Ports, l project.Loaded) string {
+	if len(l.Pin.Skips) == 0 {
+		return ""
+	}
+	return p.Clock.Now().UTC().Format(time.DateOnly)
 }

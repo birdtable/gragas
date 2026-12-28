@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -8,33 +10,33 @@ import (
 )
 
 // TestNoWaiverFindingSaysTheWaiversPath: check, as a person reads it and as
-// --json, names an expired waiver, an orphaned one and one whose suppression
-// text lacks its id by their ids, and never says the path one covers.
-// Planted failure: a finding, or a row beside it, carries the waiver's path.
+// --json, names a skip past its until and one of no rule by their rules, and
+// never says the path one covers.
+// Planted failure: a finding, or a row beside it, carries the skip's path.
 func TestNoWaiverFindingSaysTheWaiversPath(t *testing.T) {
 	t.Parallel()
 	dir, run := queryProject(t)
 	const planted = "zz-planted/waived-plan.go"
-	row := func(id, state, expiry, suppression string) string {
-		return `{"created":{"when":"2026-01-01","who":"o"},"expiry":"` + expiry + `","format":1,"id":"` + id + `","kind":"legacy","owner":"o","path":"` + planted +
-			`","reason":"Why.","rule":"go.a.1","state":"` + state + `","suppression":"` + suppression + `"}`
+	pin, err := os.ReadFile(filepath.Join(dir, ".gragas", "pin.json"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	writeFiles(t, dir, map[string]string{".gragas/waivers.jsonl": strings.Join([]string{
-		row("w-1", "orphaned", "2099-01-01", "nolint:errcheck // w-1"),
-		row("w-2", "active", "2099-01-01", "nolint:errcheck"),
-		row("w-3", "expired", "2026-01-01", "nolint:errcheck // w-3"),
-	}, "\n") + "\n"})
+	row := func(rule, until string) string {
+		return `{"rule":"` + rule + `","in":["` + planted + `"],"reason":"Why.","owner":"o","until":"` + until + `"}`
+	}
+	head := strings.TrimSuffix(strings.TrimSpace(string(pin)), "}")
+	writeFiles(t, dir, map[string]string{".gragas/pin.json": head + `,"skip":[` + row("go.a.1", "2026-01-01") + "," + row("go.gone.1", "2099-01-01") + "]}\n"})
 	configtest.MustGit(t, dir, nil, "add", "-A")
-	configtest.MustGit(t, dir, nil, "commit", "-q", "-m", "three waivers")
+	configtest.MustGit(t, dir, nil, "commit", "-q", "-m", "two skips")
 	for _, args := range [][]string{{"check"}, {"check", "--json"}} {
 		_, said := run(".", args...)
-		for _, id := range []string{"w-1", "w-2", "w-3"} {
-			if !strings.Contains(said, "waiver "+id) {
-				t.Errorf("%v says nothing of %s, so its path had no place to show\n%s", args, id, said)
+		for _, rule := range []string{"go.a.1", "go.gone.1"} {
+			if !strings.Contains(said, "skip of "+rule) {
+				t.Errorf("%v says nothing of the skip of %s, so its path had no place to show\n%s", args, rule, said)
 			}
 		}
 		if strings.Contains(said, "zz-planted") || strings.Contains(said, "waived-plan") {
-			t.Errorf("%v says the path a waiver covers\n%s", args, said)
+			t.Errorf("%v says the path a skip covers\n%s", args, said)
 		}
 	}
 }

@@ -88,7 +88,7 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 	// is present in its package
 	more := matchers.Rows(pkgs, project.Facts{Paths: named.absent})
 	rows.Files, rows.FileTags = append(rows.Files, more.Files...), append(rows.FileTags, more.FileTags...)
-	files, err := factFiles(project.Answered(rules, l.Folder, pkgs, project.ImplicationsOf(vocabulary), matchers.InFolders(l.Folder, pkgs, rows), folderGlob))
+	files, err := factFiles(project.Answered(rules, l.Folder, pkgs, skippedScope(l, rules, dateOf(from.ask.Today), project.ImplicationsOf(vocabulary)), matchers.InFolders(l.Folder, pkgs, rows), folderGlob))
 	if err != nil {
 		return loadedFacts{}, err
 	}
@@ -256,4 +256,13 @@ func anyRows[T any](rows []T) []any {
 		out[i] = r
 	}
 	return out
+}
+
+// skippedScope is the scope of a package's tags under the pin's lines of skip.
+// The tables hold no aliases, so a line is matched by its rule's id.
+func skippedScope(l project.Loaded, rules []model.Rule, day string, imp project.Implications) func([]string) project.Scope {
+	skips := project.SkipsByRuleID(l.Pin.Skips, rules)
+	return func(tags []string) project.Scope {
+		return project.ScopeFrom(tags).Implying(imp).Under(l.Folder, skips, day)
+	}
 }

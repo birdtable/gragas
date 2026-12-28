@@ -54,7 +54,7 @@ func TestTheDocsPagesSayTheStandingStatusSays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeIn(t, dir, ".gragas/pin.json", `{"format":1,"rulebook":"my-rules","source":"book","tags":["part:base"]}`+"\n")
+	writeIn(t, dir, ".gragas/pin.json", onePin(`"name":"my-rules","source":"book"`, `"part:base"`))
 	commit()
 	_, code, said := loadsOf(t, cfg, dir, "status", "--json")
 	var status model.ProjectStatus

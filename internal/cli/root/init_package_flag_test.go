@@ -69,8 +69,7 @@ func packagedInit(t *testing.T, files map[string]string, end string, args ...str
 func TestInitTakesTheInstalledPackageItIsGiven(t *testing.T) {
 	t.Parallel()
 	named := []string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--kinds", "go"}
-	pinned := map[string]string{pinPath: `{"format":1,"rulebook":"demo","source":"` + lineFrom +
-		`","tags":["part:base","kind:go"],"version":"1.0.0"}` + "\n"}
+	pinned := map[string]string{pinPath: onePin(`"name":"demo","source":"`+lineFrom+`","version":"1.0.0"`, `"part:base","kind:go"`)}
 	for name, c := range map[string]struct {
 		files map[string]string
 		args  []string
@@ -138,7 +137,7 @@ func TestInitTakesNoPackageThatIsNoName(t *testing.T) {
 	for _, pinned := range []bool{false, true} {
 		j, _ := releasedInit(t, nil, "--installed", "../demo", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base")
 		if pinned {
-			j.sc.out.Seed(".", map[string]string{pinPath: `{"format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n"})
+			j.sc.out.Seed(".", map[string]string{pinPath: onePin(`"name":"demo","source":"`+lineFrom+`","version":"1.0.0"`, `"part:base"`)})
 		}
 		asked := countsAsks(j)
 		if code := j.run(); code != exit.Usage || !strings.Contains(j.told()+sayOf(j), "--installed") {

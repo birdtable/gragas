@@ -95,7 +95,7 @@ func TestInitAsksAgainForANameTheReleaseDoesNotHave(t *testing.T) {
 			if len(asked) != c.asked || asked[1] != asked[2] {
 				t.Errorf("init asked %q, want %d questions, the second twice", asked, c.asked)
 			}
-			if pin := j.file(pinPath); !strings.Contains(pin, `"tags":`+c.tags) {
+			if pin := j.file(pinPath); !strings.Contains(strings.Join(strings.Fields(pin), ""), `"tags":`+c.tags) {
 				t.Errorf("the pin is\n%s\nwant its tags %s", pin, c.tags)
 			}
 		})

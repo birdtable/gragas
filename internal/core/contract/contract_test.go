@@ -187,7 +187,7 @@ func TestEncodeRefusesAValueThatIsNotTheDocument(t *testing.T) {
 		{"another document", Changelog, &mc.PlanDocument{}, "encode a changelog: the value is a plan"},
 		{"no document", Plan, map[string]any{"contract": "3.0"}, "the value is not a document of the contract"},
 		{"an unknown kind", "memo", &mc.PlanDocument{}, `"memo" is not a document of the contract`},
-		{"another contract", Plan, &mc.PlanDocument{Contract: "4.0"}, `it names contract "4.0", and this engine writes contract 3.1`},
+		{"another contract", Plan, &mc.PlanDocument{Contract: "4.0"}, `it names contract "4.0", and this engine writes contract 3.2`},
 		{"a nil pointer", Plan, (*mc.PlanDocument)(nil), "the value is not a JSON object"},
 		{"SARIF's contract at the top", SARIF, &mc.SarifDocument{Contract: &atTop}, "it names its contract at the top"},
 	}
@@ -216,7 +216,7 @@ func TestValidateNamesBothVersionsOfANewerMajorAndEndsNotReady(t *testing.T) {
 			}
 			msg := err.Error()
 			if nr.Found.String() != found || nr.Reads != Current() || !strings.Contains(msg, "contract "+found) ||
-				!strings.Contains(msg, "up to contract 3.1") || nr.Word() != model.NotReady || nr.Kind != k {
+				!strings.Contains(msg, "up to contract 3.2") || nr.Word() != model.NotReady || nr.Kind != k {
 				t.Errorf("Validate(%s, %s): %+v, %q, word %q", k, found, nr, msg, nr.Word())
 			}
 		}
@@ -316,7 +316,7 @@ func deprecatedFiles() map[string]string {
     "again": {"anyOf": [{"$ref": "#/$defs/loop"}, {"properties": {"gone": {"x-deprecated": {"since": "3.0", "removed_in": "4.0"}}}}]}
   }
 }`,
-		SchemaDir + "/v3/common.schema.json": `{"$defs": {"thing": {"properties": {"was": {"$ref": "#/$defs/marked"}}}, "marked": {"x-deprecated": {"since": "3.1", "removed_in": "4.0"}}}}`,
+		SchemaDir + "/v3/common.schema.json": `{"$defs": {"thing": {"properties": {"was": {"$ref": "#/$defs/marked"}}}, "marked": {"x-deprecated": {"since": "3.2", "removed_in": "4.0"}}}}`,
 	}
 }
 
@@ -371,7 +371,7 @@ func TestAShapeIsPastItsWindowTwoMinorsOnOrAtTheMajorThatRemovesIt(t *testing.T)
 	}{
 		{"1.0", "1.0", "2.0", false}, {"1.1", "1.0", "2.0", false}, {"1.2", "1.0", "2.0", true},
 		{"1.4", "1.3", "2.0", false}, {"1.5", "1.3", "2.0", true}, {"0.9", "1.0", "2.0", false},
-		{"2.0", "1.9", "2.0", true}, {"3.1", "1.9", "2.0", true},
+		{"2.0", "1.9", "2.0", true}, {"3.2", "1.9", "2.0", true},
 	}
 	for _, c := range cases {
 		if got := past(v(c.found), v(c.since), v(c.gone)); got != c.want {
@@ -459,7 +459,7 @@ func TestAReadRefusesEachPlantedInputAtItsStep(t *testing.T) {
 			t.Errorf("%s (step %s): ReadChangelog = %v, want refused with %q", c.name, c.step, err, c.want)
 		}
 	}
-	for _, found := range []string{"1.0", "1.5", "2.99", "3.2", "4.0"} {
+	for _, found := range []string{"1.0", "1.5", "2.99", "3.3", "4.0"} {
 		var nr *NotReady
 		got, err := ReadChangelog(emptyChangelog(found), s)
 		if !errors.As(err, &nr) || nr.Found.String() != found || nr.Reads != Current() || got.Rulebook != "" {
@@ -472,18 +472,18 @@ func TestAReadRefusesEachPlantedInputAtItsStep(t *testing.T) {
 	// A later minor's new field fails the 3.0 schema, which closes every
 	// object; the document is still not ready, naming both versions, and not
 	// refused for the field it adds.
-	later := []byte(`{"added_in_3_2": true, "contract": "3.2", "releases": [], "rulebook": "example"}`)
-	w.Plant(Changelog.schema(3), canonical(t, later), model.Problem{Msg: "schema at /added_in_3_2: planted"})
+	later := []byte(`{"added_in_3_3": true, "contract": "3.3", "releases": [], "rulebook": "example"}`)
+	w.Plant(Changelog.schema(3), canonical(t, later), model.Problem{Msg: "schema at /added_in_3_3: planted"})
 	if got, err := Validate(Changelog, later, s); err != nil || len(got.Findings) == 0 {
 		t.Fatalf("Validate of the later minor's changelog = %+v, %v, want the planted finding", got, err)
 	}
 	var nr *NotReady
-	if _, err := ReadChangelog(later, s); !errors.As(err, &nr) || nr.Found.String() != "3.2" || nr.Reads != Current() || !strings.Contains(err.Error(), "contract 3.2") || !strings.Contains(err.Error(), "contract 3.1") {
-		t.Errorf("ReadChangelog of a 3.1 changelog with a field 3.1 lacks = %v, want not ready naming 3.2 and 3.1", err)
+	if _, err := ReadChangelog(later, s); !errors.As(err, &nr) || nr.Found.String() != "3.3" || nr.Reads != Current() || !strings.Contains(err.Error(), "contract 3.3") || !strings.Contains(err.Error(), "contract 3.2") {
+		t.Errorf("ReadChangelog of a 3.2 changelog with a field 3.2 lacks = %v, want not ready naming 3.3 and 3.2", err)
 	}
 	// Validate reads a newer minor against its major's schema.
-	if got, err := Validate(Changelog, emptyChangelog("3.2"), s); err != nil || len(got.Findings) != 0 || got.Contract.String() != "3.2" {
-		t.Errorf("Validate of a changelog in contract 3.2 =%+v, %v, want valid", got, err)
+	if got, err := Validate(Changelog, emptyChangelog("3.3"), s); err != nil || len(got.Findings) != 0 || got.Contract.String() != "3.3" {
+		t.Errorf("Validate of a changelog in contract 3.3 =%+v, %v, want valid", got, err)
 	}
 }
 

@@ -15,8 +15,8 @@ import (
 func TestAWaiverOfANestedProjectsPathIsRefused(t *testing.T) {
 	t.Parallel()
 	for path, typed := range map[string]string{
-		"x/a.go": "a.go", "x/a/b": "a/b", "x": "**", "x/**/*.go": "**/*.go",
-		"internal/legacy": "", "*/a.go": "", "x*": "", "xy/a.go": "",
+		"x/a.go": "a.go", "x/a/b": "a/b", "x": ".",
+		"internal/legacy": "", "xy/a.go": "",
 	} {
 		t.Run(path, func(t *testing.T) {
 			t.Parallel()
@@ -30,7 +30,7 @@ func TestAWaiverOfANestedProjectsPathIsRefused(t *testing.T) {
 				model.ChangeAsk{Command: "gragas waive", Applies: "gragas waive --apply", Who: testWho, Run: "run-1",
 					Line: func(argv []string) (string, error) { words = argv; return strings.Join(argv, " "), nil }},
 				coreapi.LedgerAsk{Start: upRepo, PinFile: pinFile, Project: u.asked(w)},
-				model.WaiveRule{Rule: "std.errors.2", Path: path, Reason: "Old code.", Kind: model.WaiverKinds()[0], Owner: "team-a", Expiry: "2027-01-01"})
+				model.WaiveRule{Rule: "std.errors.2", Path: path, Reason: "Old code.", Owner: "team-a", Expiry: "2027-01-01"})
 			if err != nil {
 				t.Fatalf("Waive: %v", err)
 			}
@@ -41,7 +41,7 @@ func TestAWaiverOfANestedProjectsPathIsRefused(t *testing.T) {
 				return
 			}
 			want := []string{"gragas", "waive", "std.errors.2", "--path", typed, "--reason", "Old code.",
-				"--waiver-kind", string(model.WaiverKinds()[0]), "--waiver-owner", "team-a", "--expiry", "2027-01-01"}
+				"--waiver-owner", "team-a", "--expiry", "2027-01-01"}
 			if ch != nil || r == nil || !slices.Equal(words, want) {
 				t.Fatalf("change %v, refusal %v, line %q; want a refusal with %q", ch != nil, r, words, want)
 			}
@@ -57,7 +57,7 @@ func TestAWaiverOfANestedProjectHidesAListedName(t *testing.T) {
 	t.Parallel()
 	const anchored = "^" + madeUpName + "$\n"
 	help := []string{"gragas", "waive", "--help"}
-	inFolder := []string{"gragas", "waive", "std.errors.2", "--path", "a.go", "--reason", "Old code.", "--waiver-kind", string(model.WaiverKinds()[0]), "--waiver-owner", "team-a", "--expiry", "2027-01-01"}
+	inFolder := []string{"gragas", "waive", "std.errors.2", "--path", "a.go", "--reason", "Old code.", "--waiver-owner", "team-a", "--expiry", "2027-01-01"}
 	for name, tc := range map[string]struct {
 		list, folder, path, reason, says string
 		line                             []string
@@ -83,7 +83,7 @@ func TestAWaiverOfANestedProjectHidesAListedName(t *testing.T) {
 				model.ChangeAsk{Command: "gragas waive", Applies: "gragas waive --apply", Who: testWho, Run: "run-1", NamesFile: "/names",
 					Line: func(argv []string) (string, error) { words = argv; return strings.Join(argv, " "), nil }},
 				coreapi.LedgerAsk{Start: upRepo, PinFile: pinFile, Project: u.asked(w)},
-				model.WaiveRule{Rule: "std.errors.2", Path: tc.path, Reason: tc.reason, Kind: model.WaiverKinds()[0], Owner: "team-a", Expiry: "2027-01-01"})
+				model.WaiveRule{Rule: "std.errors.2", Path: tc.path, Reason: tc.reason, Owner: "team-a", Expiry: "2027-01-01"})
 			if err != nil || r == nil {
 				t.Fatalf("refused %v, err %v; want a refusal", r, err)
 			}

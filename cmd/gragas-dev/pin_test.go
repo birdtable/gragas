@@ -18,7 +18,7 @@ func pinWorld(t *testing.T, hash string) (root, dir string) {
 	root = t.TempDir()
 	dir = filepath.Join(root, filepath.FromSlash(pinned.Releases), "0123456789abcdef", "c0ffee")
 	for name, text := range map[string]string{
-		filepath.Join(dir, "rulebook", "rulebook.yaml"): "name: book\n",
+		filepath.Join(dir, "rulebook", "rulebook.yaml"): "name: book\nversion: 1.0.0\n",
 	} {
 		if err := os.MkdirAll(filepath.Dir(name), 0o750); err != nil {
 			t.Fatal(err)
@@ -38,7 +38,7 @@ func pinWorld(t *testing.T, hash string) (root, dir string) {
 	if err := os.MkdirAll(filepath.Dir(pin), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	text := `{"format":1,"rulebook":"book","source":"https://example.com/book.git","tags":["part:go"],"version":"1.0.0"}` + "\n"
+	text := onePin(`"name":"book","source":"https://example.com/book.git","version":"1.0.0"`, `"part:go"`)
 	if err := os.WriteFile(pin, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}

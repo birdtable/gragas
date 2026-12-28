@@ -160,8 +160,7 @@ func (e *packageProject) bump(t *testing.T) map[string]string {
 	if _, err := releasedRoot(t.Context(), e.Ports().Medium, bookFrom, "v2.0.0"); err != nil {
 		t.Fatal(err)
 	}
-	pin := strings.ReplaceAll(e.files[pinFile], e.sum, porttest.TreeSum(next))
-	e.files[pinFile] = strings.ReplaceAll(pin, `"version":"1.0.0"`, `"version":"2.0.0"`)
+	e.pinTo(t, "2.0.0")
 	return next
 }
 
@@ -273,12 +272,10 @@ func TestAnIgnoreLineInAChangedPackageHidesNothing(t *testing.T) {
 			e := packageProjectOf(t)
 			e.fetchCopy(t)
 			e.ask.Readers.Rows[0].Exclusions, e.ask.Readers.Rows[0].Directive = linterCounting()[0].Exclusions, "nolint"
-			e.ask.Files.Waivers = waiversFile
 			if waived {
-				row := strings.ReplaceAll(strings.TrimPrefix(waiverRow("w-1", "active", "2027-01-01", ""), "  - "), "\n    ", "\n")
-				e.files[waiversFile] = jsonLine("format: 1\n" + strings.ReplaceAll(row, waiverPath, packageIn+"/"+added))
+				e.files[pinFile] = pinSkipping(e.files[pinFile], "go.errors.1", packageIn+"/"+added, "2027-01-01")
 			}
-			comment := "package a\n\nvar A = 1 //nolint:k // w-1\n"
+			comment := "package a\n\nvar A = 1 //nolint:k\n"
 			e.install(map[string]string{added: comment})
 			index := maps.Clone(e.files)
 			index[packageIn+"/"+added] = comment
@@ -340,11 +337,9 @@ func TestNoRecordOfTheProjectLetsAChangedPackagePass(t *testing.T) {
 			t.Parallel()
 			e := packageProjectOf(t)
 			e.fetchCopy(t)
-			row := strings.ReplaceAll(strings.TrimPrefix(waiverRow("w-1", "active", "2027-01-01", ""), "  - "), "\n    ", "\n")
-			row = strings.ReplaceAll(strings.ReplaceAll(row, waiverPath, packageIn), "go.errors.1", rule)
-			e.files[waiversFile] = jsonLine("format: 1\n" + row)
+			e.files[pinFile] = pinSkipping(e.files[pinFile], rule, packageIn, "2027-01-01")
 			e.files[baselinesFile] = baselinesOf(baselineFor("b-1", rule, "gragas", 5, "2027-01-01"))
-			e.ask.Files.Waivers, e.ask.Files.Baselines = waiversFile, baselinesFile
+			e.ask.Files.Baselines = baselinesFile
 			e.install(map[string]string{"sources.yaml": "changed: 1\n"})
 			got, err := e.checked(t, packageTree{})
 			if err != nil {

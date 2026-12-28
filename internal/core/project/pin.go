@@ -4,14 +4,15 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"slices"
 	"strings"
 	"unicode"
 
 	"github.com/birdtable/go-files/jsonl"
+
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/ordered"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -21,9 +22,12 @@ const PinFormat = 1
 
 // pinKeys are the members every pin holds, in the order a missing one is
 // named.
-func pinKeys() []string { return []string{"rulebook", "source", "tags", "format"} }
+func pinKeys() []string { return []string{"format", "rulebooks", "tags"} }
 
-// declaredKeys are the members a pin may leave out: the release it follows,
+// entryKeys are the members every rulebook's entry holds.
+func entryKeys() []string { return []string{"name", "source"} }
+
+// declaredKeys are the members an entry may leave out: the release it follows,
 // what the project names for a release's places, and the publishers of checker
 // code it takes.
 func declaredKeys() []string { return []string{"version", "places", "publishers"} }
@@ -31,11 +35,18 @@ func declaredKeys() []string { return []string{"version", "places", "publishers"
 // mostPublishers is the most publishers a pin names.
 const mostPublishers = 64
 
-// allKeys is every member a pin may hold.
-func allKeys() []string { return slices.Concat(pinKeys(), declaredKeys()) }
+// maxPinLine is the longest pin read or written, in bytes: a pin is a few names
+// and its skips, so a longer file is no pin, and is refused before it is parsed.
+const maxPinLine = 1 << 20
 
-// maxPinLine is the longest pin line read, in bytes: a pin is a few names, so a longer line is no pin, and is refused before it is held whole.
-const maxPinLine = 64 << 10
+// pinFits is data, the text of a pin about to be written, or the refusal of one
+// longer than gragas reads: every writer of the pin answers through it.
+func pinFits(data []byte) ([]byte, error) {
+	if len(data) > maxPinLine {
+		return nil, &FileError{finding(".gragas/pin.json", 0, "would be longer than %d bytes, the longest pin gragas reads, so it is not written", maxPinLine)}
+	}
+	return data, nil
+}
 
 // PinError is a pin refused: a Finding, its file, the line (0 for the whole
 // file) and what is wrong.
@@ -58,6 +69,47 @@ type CopyRefused struct {
 // the release says it as.
 func (e *CopyRefused) Unwrap() error { return &e.PinError }
 
+// PinAnew is what to do about a pin with no rulebooks member, in words: the steps
+// that set the project up anew, in the order a person does them. It names what to
+// note and takes no value of the file, which is refused: a source in it may hold a
+// login, and a publisher is a yes to run its code. The placed files go by the
+// lock's list and not by their folder, where a project keeps settings of its own
+// too: with no lock to hold them, init refuses one that is not as the release has
+// it.
+const PinAnew = "1: note what .gragas/pin.json says and the fingerprint in " + LockPath + ", and keep a copy of what you changed in a file that the lock names in tools or written. " +
+	"2: take away the pin, each file the lock names in tools, and the lock; a file of your own in .gragas/presets stays. " +
+	"3: run gragas init --kind project with what you noted: --rulebook, --from, --version, --parts and --kinds, --content-hash with the fingerprint, --places with a file of the places, and --publisher for each publisher whose checks you still want; approve a plugin first where init asks for it. " +
+	"4: where the lock named files in written, run gragas init --kind project --agents with each plugin it named there. " +
+	"A pin with no version follows a folder and takes no init: take the lock away if there is one, and let the pin hold format, tags and " + PinMember + " alone, with the places in that object if it had them"
+
+// PinMember is the rulebooks member of a pin that follows a folder, whole.
+const PinMember = `"rulebooks": [{"name": "the rulebook", "source": "the folder"}]`
+
+// RulebooksMissing is a PinError for a pin of a format this gragas reads that is
+// one JSON object with no rulebooks member. No edit of a line mends it, so what
+// to do next is PinAnew.
+type RulebooksMissing struct {
+	PinError
+}
+
+// Unwrap is the refusal as a pin refused.
+func (e *RulebooksMissing) Unwrap() error { return &e.PinError }
+
+// MissingRulebooks is the *RulebooksMissing of the pin data, of file, and nil
+// for any other data, refused or not: for a command that reads the lock and not
+// the pin, so that a lock refused beside such a pin sends nobody to init alone.
+func MissingRulebooks(file string, data []byte) error {
+	r := pinReader{file: file}
+	top, err := r.object(data)
+	if err == nil {
+		err = r.keys(top)
+	}
+	if missing, ok := errors.AsType[*RulebooksMissing](err); ok {
+		return missing
+	}
+	return nil
+}
+
 // PinNotReady is a pin written in a format newer than this gragas reads. It
 // names both, and the line of the format member.
 type PinNotReady struct {
@@ -71,10 +123,10 @@ func (e *PinNotReady) Error() string {
 	return fmt.Sprintf("%s:%d: the pin is format %d, and this gragas reads pin format %d: install a gragas that reads pin format %d", e.Path, e.Line, e.Found, e.Reads, e.Found)
 }
 
-// RenderPin is p as the pin's bytes: one canonical line, written by go-files'
-// jsonl, its members in byte order, a member p leaves empty left out, so a pin
-// read and rendered again is the same bytes. An empty Format is PinFormat.
-// The error is jsonl's: a string that is not UTF-8.
+// RenderPin is p as the bytes of a new pin: format, rulebooks with the one
+// entry, then tags, indented by two spaces with a newline at its end, a member
+// p leaves empty left out. An empty Format is PinFormat. The error is of a
+// string that is not UTF-8, or of a pin longer than one is read (pinFits).
 func RenderPin(p model.Pin) ([]byte, error) {
 	if p.Format == 0 {
 		p.Format = PinFormat
@@ -82,32 +134,31 @@ func RenderPin(p model.Pin) ([]byte, error) {
 	if len(p.Publishers) == 0 {
 		p.Publishers = nil
 	}
-	b, err := jsonl.Marshal(p)
-	if err != nil {
+	if _, err := jsonl.Marshal(p); err != nil {
 		return nil, fmt.Errorf("render the pin: %w", err)
 	}
-	return b, nil
+	return pinFits([]byte(pinText(pinTree(p))))
 }
 
 // ParsePin reads a project's pin: file is its path, for the refusals, and
 // data its bytes. Every fault is refused as "path:line: message" in a
 // *PinError. No fault answers a pin with a nil error.
 //
-// The pin is one line, read by go-files' jsonl under Canonical: one JSON
-// object in the form RenderPin writes, no space outside its strings, its
-// members in byte order, no member twice, a newline at its end, and nothing
-// after it. A format member is judged first, since a newer file's other
-// members are not this reader's to judge: one newer than PinFormat is a
-// *PinNotReady naming both, and one below 1 or not a whole number is refused.
-// Then each member a pin does not hold is refused by name, then a missing
-// one, format among them. Then each member's value: rulebook a name, tags a
-// list of dimension:name, the dimension part or kind, none twice and at
-// least one of them a part, and source a folder of the repository
-// (sourceFault), or, with a version, where the release is fetched from
-// (releaseValue); publishers a list of publishers' names, with a version
-// alone. Whether a path written in source is absolute on this
-// system is names' to answer (port.FileNames.Absolute), and names is asked
-// nothing else: no file is read.
+// The pin is one JSON object, laid out in any way whose lines end in a line
+// feed alone, with no member twice and nothing after it. A format member is
+// judged first, since a newer file's other members are not this reader's to
+// judge: one newer than PinFormat is a *PinNotReady naming both, and one below
+// 1 or not a whole number is refused. A pin of a format it reads with no
+// rulebooks member is a *RulebooksMissing. Then each member the pin, or its one
+// entry of rulebooks, does not hold is refused by name, then a missing one,
+// format among them. Then each member's value: the entry's name a name, tags a
+// list of dimension:name, the dimension part or kind, none twice and at least
+// one of them a part, and source a folder of the repository (sourceFault), or,
+// with a version, where the release is fetched from (releaseValue); publishers
+// a list of publishers' names, with a version alone. Last the skips, each
+// at its line (skips). Whether a path written in
+// source is absolute on this system is names' to answer
+// (port.FileNames.Absolute), and names is asked nothing else: no file is read.
 func ParsePin(names port.FileNames, file string, data []byte) (model.Pin, error) {
 	pin, _, err := pinReader{file: file, names: names}.parse(data)
 	return pin, err
@@ -120,7 +171,10 @@ type pinReader struct {
 	file  string
 	doc   map[string]any
 	at    int
+	lines map[string]int
 	names port.FileNames
+	// data is the file's bytes, for the line of an element that is no object.
+	data []byte
 }
 
 // refuse is a refusal of the file at line. What it quotes of the file's own
@@ -130,56 +184,51 @@ func (r pinReader) refuse(line int, format string, args ...any) error {
 	return &PinError{finding(r.file, line, format, args...)}
 }
 
+// object is data as the one JSON object a pin is, its members not judged.
+func (r pinReader) object(data []byte) (*ordered.Map, error) {
+	if why := crlfFault(r.file, data); why != "" {
+		return nil, r.refuse(1, "%s", why)
+	}
+	switch {
+	case len(data) > maxPinLine:
+		return nil, r.refuse(0, "is longer than %d bytes, which no pin is: a pin holds %s", maxPinLine, keyList())
+	case len(bytes.TrimSpace(data)) == 0:
+		return nil, r.refuse(0, "is empty: a pin holds %s", keyList())
+	}
+	doc, line, err := ordered.ParseJSON(data)
+	switch {
+	case errors.Is(err, ordered.ErrAfterValue):
+		return nil, r.refuse(line, "holds more than one JSON value: a pin is one JSON object")
+	case errors.Is(err, ordered.ErrDuplicateName):
+		return nil, r.refuse(line, "names a member twice (%v): a pin names each once", readError{err})
+	case err != nil:
+		return nil, r.refuse(line, "is not one JSON object (%v): a pin is one JSON object, and holds %s", readError{err}, keyList())
+	}
+	top, ok := doc.(*ordered.Map)
+	if !ok {
+		return nil, r.refuse(1, "is not a JSON object: a pin holds %s", keyList())
+	}
+	return top, nil
+}
+
 // parse reads data as a pin, with r's file.
 func (r pinReader) parse(data []byte) (model.Pin, pinReader, error) {
-	if why := crlfFault(r.file, data); why != "" {
-		return model.Pin{}, r, r.refuse(1, "%s", why)
+	r.data = data
+	top, err := r.object(data)
+	if err != nil {
+		return model.Pin{}, r, err
 	}
-	rd := jsonl.NewReader(bytes.NewReader(data), jsonl.Canonical(), jsonl.MaxLine(maxPinLine))
-	var doc map[string]any
-	if err := rd.Next(&doc); errors.Is(err, io.EOF) {
-		return model.Pin{}, r, r.refuse(0, "is empty: a pin holds %s", keyList())
-	} else if err != nil {
-		return model.Pin{}, r, r.lineFault(err)
-	}
-	r.doc, r.at = doc, rd.Line()
-	var more map[string]any
-	if err := rd.Next(&more); !errors.Is(err, io.EOF) {
-		line := r.at + 1
-		if le, ok := errors.AsType[*jsonl.LineError](err); ok {
-			line = le.Line
-		}
-		return model.Pin{}, r, r.refuse(line, "is a second line: a pin is one JSON object on one line")
-	}
-	if err := r.keys(); err != nil {
+	if err := r.keys(top); err != nil {
 		return model.Pin{}, r, err
 	}
 	pin, err := r.values()
 	if err != nil {
 		return model.Pin{}, r, err
 	}
+	if pin.Skips, err = r.skips(top); err != nil {
+		return model.Pin{}, r, err
+	}
 	return pin, r, nil
-}
-
-// lineFault is jsonl's refusal of the pin's line as a *PinError at that line.
-func (r pinReader) lineFault(err error) error {
-	le, ok := errors.AsType[*jsonl.LineError](err)
-	if !ok {
-		return r.refuse(0, "%v", readError{err})
-	}
-	switch {
-	case errors.Is(le.Err, jsonl.ErrBlankLine):
-		return r.refuse(le.Line, "is a blank line: a pin is one JSON object on one line, and holds %s", keyList())
-	case errors.Is(le.Err, jsonl.ErrNotObject):
-		return r.refuse(le.Line, "is not a JSON object: a pin holds %s", keyList())
-	case errors.Is(le.Err, jsonl.ErrDuplicateName):
-		return r.refuse(le.Line, "names a member twice (%v): a pin names each once", readError{le.Err})
-	case errors.Is(le.Err, jsonl.ErrLineTooLong):
-		return r.refuse(le.Line, "is longer than %d bytes, which no pin is: a pin holds %s", maxPinLine, keyList())
-	case errors.Is(le.Err, jsonl.ErrNotCanonical):
-		return r.refuse(le.Line, "is not in the form gragas writes (%v): write the pin as one line, no space outside its strings, its members in byte order and a newline at its end", readError{le.Err})
-	}
-	return r.refuse(le.Line, "is not one JSON object (%v): a pin is one JSON object on one line, and holds %s", readError{le.Err}, keyList())
 }
 
 // kindOf is the kind of JSON value v is, as jsonl reads a member into an any,
@@ -202,7 +251,7 @@ func kindOf(v any) string {
 	return "no JSON value"
 }
 
-// asJSON is v as JSON, in the canonical form the pin is read in: the value of
+// asJSON is v as JSON, in the canonical form jsonl writes: the value of
 // the one member of the line jsonl writes of {"v": v}, and each character a
 // screen does not show, which JSON may leave as it is, escaped (model.Shown).
 func asJSON(v any) jsonWord { return jsonWord{v} }
@@ -216,7 +265,7 @@ func asJSONText(v any) string {
 	return model.Shown(strings.TrimSuffix(strings.TrimPrefix(string(b), `{"v":`), "}\n"))
 }
 
-// plainOrJSON is a word of the pin's line as it stands when each of its
+// plainOrJSON is a word of the pin as it stands when each of its
 // characters prints, and as JSON when one does not.
 func plainOrJSON(s string) string {
 	if strings.IndexFunc(s, func(c rune) bool { return !unicode.IsPrint(c) }) < 0 {
@@ -225,15 +274,17 @@ func plainOrJSON(s string) string {
 	return asJSONText(s)
 }
 
-// keys judges a present format, then the members beside a pin's, then a
-// missing one, in that order.
-func (r pinReader) keys() error {
-	if raw, ok := r.doc["format"]; ok {
-		n, isNumber := raw.(float64)
+// keys judges the members of the pin and of its one rulebook's entry, and
+// gathers their values in r.doc, the rulebook's name as rulebook, each with
+// its line in r.lines.
+func (r *pinReader) keys(top *ordered.Map) error {
+	if raw, ok := top.Get("format"); ok {
+		r.at = top.KeyLine("format")
+		n, isNumber := plainPin(raw).(float64)
 		// 2^53 bounds the integers a double holds exactly, and so a whole
 		// format any JSON reader reads alike.
 		if !isNumber || n >= 1<<53 || n <= -(1<<53) || n != float64(int64(n)) {
-			return r.refuse(r.at, "format must be a whole number, %d, and it is %s", PinFormat, asJSON(raw))
+			return r.refuse(r.at, "format must be a whole number, %d, and it is %s", PinFormat, asJSON(plainPin(raw)))
 		}
 		switch format := int64(n); {
 		case format < 1:
@@ -241,32 +292,60 @@ func (r pinReader) keys() error {
 		case format > PinFormat:
 			return &PinNotReady{Path: r.file, Line: r.at, Found: format, Reads: PinFormat}
 		}
+		if _, listed := top.Get("rulebooks"); !listed {
+			return &RulebooksMissing{PinError{finding(r.file, max(top.Line, 1), "has no rulebooks member: the pin holds %s", listOf(pinKeys()))}}
+		}
 	}
-	names := make([]string, 0, len(r.doc))
-	for k := range r.doc {
-		names = append(names, k)
+	r.doc, r.lines = map[string]any{}, map[string]int{}
+	if err := r.members(top, "the pin", pinKeys(), []string{"skip"}); err != nil {
+		return err
 	}
-	slices.Sort(names)
+	raw, _ := top.Get("rulebooks")
+	r.at = top.KeyLine("rulebooks")
+	books, ok := raw.([]any)
+	var entry *ordered.Map
+	if ok && len(books) == 1 {
+		entry, ok = books[0].(*ordered.Map)
+	}
+	if !ok || entry == nil {
+		return r.refuse(r.at, "rulebooks must be a list of one rulebook, an object that holds %s", listOf(entryKeys()))
+	}
+	return r.members(entry, "a rulebook's entry", entryKeys(), declaredKeys())
+}
+
+// members judges the names of m, which is what: each a member it may hold,
+// and each of must there.
+func (r *pinReader) members(m *ordered.Map, what string, must, may []string) error {
+	holds := "holds " + listOf(must)
+	if len(may) > 0 {
+		holds += ", and may hold " + listOf(may)
+	}
+	names := slices.Sorted(slices.Values(m.Keys()))
 	for _, k := range names {
-		// a key's fingerprint was a member once, and a person who wrote one
-		// believed it was checked, so they are told it was not
-		if k == "key" {
-			return r.refuse(r.at, "key is not a member of the pin: no signature is verified, and the key it named was never checked: take key out")
+		line := m.KeyLine(k)
+		if !slices.Contains(must, k) && !slices.Contains(may, k) {
+			return r.refuse(line, "%s is not a member of %s: pin format %d %s", memberWord(k), what, PinFormat, holds)
 		}
-		// the release's hash was a member once: the lock holds it alone
-		if k == "content_hash" {
-			return r.refuse(r.at, "content_hash is not a member of the pin: the lock holds the fingerprint of the release's tree: take content_hash out")
+		as := k
+		if k == "name" {
+			as = "rulebook"
 		}
-		if !slices.Contains(allKeys(), k) {
-			return r.refuse(r.at, "%s is not a member of the pin: pin format %d holds %s, and may hold %s", memberWord(k), PinFormat, keyList(), listOf(declaredKeys()))
-		}
+		r.doc[as], r.lines[as] = plainPin(m.Val(k)), line
 	}
-	for _, k := range pinKeys() {
-		if _, ok := r.doc[k]; !ok {
-			return r.refuse(r.at, "has no %s member: a pin holds %s", k, keyList())
+	for _, k := range must {
+		if _, ok := m.Get(k); !ok {
+			return r.refuse(max(m.Line, 1), "has no %s member: %s %s", k, what, holds)
 		}
 	}
 	return nil
+}
+
+// on is r at the line of member k.
+func (r pinReader) on(k string) pinReader {
+	if line, ok := r.lines[k]; ok {
+		r.at = line
+	}
+	return r
 }
 
 // str is member k as a string, and whether it is one.
@@ -300,15 +379,17 @@ func (r pinReader) nameList(k, what string) (list []string, bad *said) {
 // values judges each member's value, once keys has passed: format is then a
 // version this gragas reads.
 func (r pinReader) values() (model.Pin, error) {
+	r = r.on("rulebook")
 	rulebook, ok := r.str("rulebook")
 	switch {
 	case !ok:
-		return model.Pin{}, r.refuse(r.at, "rulebook must be the rulebook's name, a string, and it is %s", kindOf(r.doc["rulebook"]))
+		return model.Pin{}, r.refuse(r.at, "name must be the rulebook's name, a string, and it is %s", kindOf(r.doc["rulebook"]))
 	case strings.TrimSpace(rulebook) == "":
-		return model.Pin{}, r.refuse(r.at, "rulebook is empty: write the rulebook's name")
+		return model.Pin{}, r.refuse(r.at, "name is empty: write the rulebook's name")
 	case model.SecretFault(rulebook) != "":
-		return model.Pin{}, r.refuse(r.at, "rulebook is an address that may hold a secret, so it is not shown: write the rulebook's name, and its address as source")
+		return model.Pin{}, r.refuse(r.at, "name is an address that may hold a secret, so it is not shown: write the rulebook's name, and its address as source")
 	}
+	r = r.on("source")
 	source, ok := r.str("source")
 	if !ok {
 		return model.Pin{}, r.refuse(r.at, "source must be a folder of the repository or where a release is fetched from, a string, and it is %s, not shown, since a secret in it would be", kindOf(r.doc["source"]))
@@ -319,19 +400,19 @@ func (r pinReader) values() (model.Pin, error) {
 	if why := model.SecretFault(source); why != "" && (released || sourceFault(source) != "") {
 		return model.Pin{}, r.refuse(r.at, "source %s: the pin names where a secret is asked for, never the secret, so source is not shown; %s", why, model.SourceMend)
 	}
-	version, err := r.releaseValue(source)
+	version, err := r.on("version").releaseValue(source)
 	if err != nil {
 		return model.Pin{}, err
 	}
-	tags, err := r.tags()
+	tags, err := r.on("tags").tags()
 	if err != nil {
 		return model.Pin{}, err
 	}
-	places, err := r.places()
+	places, err := r.on("places").places()
 	if err != nil {
 		return model.Pin{}, err
 	}
-	publishers, err := r.publishers(version)
+	publishers, err := r.on("publishers").publishers(version)
 	if err != nil {
 		return model.Pin{}, err
 	}
@@ -452,7 +533,7 @@ func versionAlone(version string) string {
 // too, as the adapter reads it. No form holds :: (a transport helper's name) or a
 // control character.
 // Anything else, http://, file://, a <name>:: helper, host:path or a relative
-// path, is refused here at the pin's line. The adapter stays the full judge of
+// path, is refused here at its line in the pin. The adapter stays the full judge of
 // a URL's parts when it fetches.
 func (r pinReader) releaseSource(source string) bool {
 	if strings.IndexFunc(source, unicode.IsControl) >= 0 || strings.Contains(source, "::") {
@@ -513,7 +594,7 @@ func sourceFault(source string) string {
 	return ""
 }
 
-// keyList is the four members every pin holds, for a refusal.
+// keyList is the members every pin holds, for a refusal.
 func keyList() string { return listOf(pinKeys()) }
 
 // listOf is keys as "a, b and c", "a" alone, or "nothing".

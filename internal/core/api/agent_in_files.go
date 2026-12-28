@@ -38,7 +38,7 @@ func agentsPlan(ctx context.Context, p port.Ports, root model.Root, open []harne
 	if err != nil {
 		return agentFiles{}, err
 	}
-	return agentsFrom(ctx, p, agentSource{root: root, start: string(root), open: open, lock: lock, tables: tables, names: ask.Files, namesFile: ask.NamesFile, pairs: lockPairs(p, l)})
+	return agentsFrom(ctx, p, agentSource{root: root, start: string(root), open: open, lock: lock, tables: tables, names: ask.Files, namesFile: ask.NamesFile, today: ask.Today, pairs: lockPairs(p, l)})
 }
 
 // agentSource is what the files of the harnesses are planned from: the harnesses
@@ -51,14 +51,15 @@ type agentSource struct {
 	lock      model.LockRecord
 	tables    []model.StoreFile
 	names     ProjectNames
-	namesFile string    // of the list a refusal is masked by
-	pairs     pairsFunc // of the release the tables are of
+	namesFile string        // of the list a refusal is masked by
+	today     func() string // the day a skip of the pin is judged on
+	pairs     pairsFunc     // of the release the tables are of
 }
 
 // agentsFrom plans the files of each harness of src.
 func agentsFrom(ctx context.Context, p port.Ports, src agentSource) (out agentFiles, err error) {
 	root, lock := src.root, src.lock
-	facts, err := loadFacts(ctx, p, factsFrom{ask: ProjectAsk{NamesFile: src.namesFile}, start: src.start}, src.names, src.tables, namedFiles{})
+	facts, err := loadFacts(ctx, p, factsFrom{ask: ProjectAsk{NamesFile: src.namesFile, Today: src.today}, start: src.start}, src.names, src.tables, namedFiles{})
 	if err != nil {
 		return out, storeNotReady(err)
 	}

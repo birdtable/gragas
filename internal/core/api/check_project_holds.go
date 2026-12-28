@@ -82,7 +82,11 @@ func holdsRecord(l project.Loaded, from holdsFrom) *model.HoldsRecord {
 	if err != nil {
 		return nil
 	}
+	skips := project.SkipsByRuleID(l.Pin.Skips, from.book.Rules)
 	sum := project.SumHolds(from.book.Rules, func(r model.Rule) bool {
+		if leftOutForGood(skips, r.ID) {
+			return false
+		}
 		return slices.ContainsFunc(from.units, func(u unit) bool {
 			return u.scope.Applies(r).Verdict == project.InScope
 		})
@@ -91,7 +95,8 @@ func holdsRecord(l project.Loaded, from holdsFrom) *model.HoldsRecord {
 		Format: model.FormatVersion, Rulebook: l.Pin.Rulebook, Version: l.Pin.Version,
 		Held: sum.Held, Half: sum.Half, Reader: sum.Reader,
 		Open: []model.OpenRuleRecord{}, Waivers: liveWaivers(l, from),
-		Places: places, Unjudged: from.others,
+		LeftOut: leftForGood(skips, from),
+		Places:  places, Unjudged: from.others,
 		Suppressed: from.suppressed,
 	}
 	if from.counted {
@@ -196,19 +201,6 @@ func computedHeld(repo RepoFindings, rule model.RuleID, key string) string {
 		return whyUncompared
 	}
 	return ""
-}
-
-// liveWaivers are the project's waivers of the book's rules that are live on
-// the check's day: the rule, the path and the last day, never the reason.
-func liveWaivers(l project.Loaded, from holdsFrom) []model.WaivedRule {
-	out := []model.WaivedRule{}
-	for _, w := range l.Records.Waivers.Waivers {
-		known := slices.ContainsFunc(from.book.Rules, func(r model.Rule) bool { return string(r.ID) == w.Rule })
-		if known && w.State == model.WaiverActive && from.date != "" && w.Expiry >= from.date {
-			out = append(out, model.WaivedRule{Rule: w.Rule, Path: from.mask(w.Path), Until: w.Expiry})
-		}
-	}
-	return out
 }
 
 // keepHolds writes what a whole check found of how far the project holds its

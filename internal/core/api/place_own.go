@@ -93,10 +93,14 @@ type ownSettings struct {
 	tree   port.Tree
 	root   model.Root
 	folder string // the one that holds .gragas/, from the root
+	// day judges the last day of a line of skip, for a build no pin was read for.
+	day string
 	// plugins are the installed ones and at the folder they are installed in.
 	plugins port.Plugins
 	at      model.Root
 	again   string // the line to type after a refusal
+	// keep takes the weaker lines open to ask, nil but where a plan names them.
+	keep *keeping
 	// say is a word or a path of a refusal as the names list lets it be said.
 	say func(string) string
 	// release is the approvals of the plugins of a release the project does

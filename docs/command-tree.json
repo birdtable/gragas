@@ -2510,25 +2510,13 @@
           "name": "path",
           "type": "string",
           "default": "",
-          "usage": "The file, folder or pattern the waiver covers, relative to the project's root"
+          "usage": "The file or folder the waiver covers, relative to the project's root; . for all of it"
         },
         {
           "name": "reason",
           "type": "string",
           "default": "",
           "usage": "Why it is done, on one line, as the record keeps it"
-        },
-        {
-          "name": "ticket",
-          "type": "string",
-          "default": "",
-          "usage": "A tracker reference, if there is one"
-        },
-        {
-          "name": "waiver-kind",
-          "type": "string",
-          "default": "",
-          "usage": "Why the waiver stands: false-positive, planned-fix, accepted-risk, legacy"
         },
         {
           "name": "waiver-owner",

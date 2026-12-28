@@ -118,7 +118,8 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		if _, refused := newPlaceFill(read.book, pinned); refused != nil {
 			c.unheld, pinned = toolsWithPlaces(read.book), nil
 		}
-		c.in = projectBooked{release: read.held, book: read.book, units: c.units, pinned: pinned, held: rec.Tools}
+		c.in = projectBooked{release: read.held, book: read.book, units: c.units, pinned: pinned, held: rec.Tools,
+			leftOut: pinLeftOut(read.book, c.l.Folder, c.l.Pin.Skips, dateOf(c.ask.Today))}
 	}
 	if err != nil {
 		c.unchecked("the placed files were not held to release " + l.Pin.Version + ": " + err.Error())

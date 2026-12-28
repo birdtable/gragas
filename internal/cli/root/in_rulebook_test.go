@@ -18,7 +18,7 @@ const pinsNothingHere = "this folder holds a rulebook, and gragas check reads no
 func pinsByHand(t *testing.T) map[string]map[string]string {
 	t.Helper()
 	pin := func(version string) string {
-		return `{"format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:gone"],"version":"` + version + `"}` + "\n"
+		return onePin(`"name":"demo","source":"`+lineFrom+`","version":"`+version+`"`, `"part:gone"`)
 	}
 	return map[string]map[string]string{
 		"a built release":    {pinPath: pin("1.0.0")},

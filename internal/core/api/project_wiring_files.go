@@ -40,7 +40,7 @@ func newFiles(lines []model.WiringLine) []model.WiringFile {
 func wholeAgain(files []model.WiringFile, lines []model.WiringLine) []model.WiringFile {
 	out := newFiles(lines)
 	for i, f := range out {
-		if at := slices.IndexFunc(files, func(old model.WiringFile) bool { return old.Executable && old.File == f.File }); at >= 0 {
+		if at := slices.IndexFunc(files, func(old model.WiringFile) bool { return (old.Executable || f.Unknown == noCI) && old.File == f.File }); at >= 0 {
 			out[i] = files[at]
 		}
 	}

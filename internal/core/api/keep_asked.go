@@ -1,0 +1,193 @@
+package coreapi
+
+// The question about a weaker line: which lines a plan leaves open, and the
+// skips the answers add to the pin. The skips are part of the plan, so they
+// are written with it, after its yes, and by nothing else.
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
+)
+
+// The fields of a skip a person is asked for, as CheckSkipField names them.
+const (
+	SkipUntil  = project.SkipUntil
+	SkipReason = project.SkipReason
+	SkipOwner  = project.SkipOwner
+)
+
+// An OpenLine is one weaker line of the project's that a person can be asked
+// about, in words the names list lets be said.
+type OpenLine struct {
+	// Row says the line, its value and the release's.
+	Row string
+	// File holds it, and Span is "line 3" or "lines 3 to 5" there, "" for a
+	// config that is code, where no line is known.
+	File, Span string
+	// Pin is the file a kept line is written into.
+	Pin string
+	// Rules are the rules a skip would leave out, and Folders where, none for
+	// the whole project.
+	Rules, Folders []string
+
+	line project.WeakLine
+	// standing are the skips the pin holds
+	standing []model.Skip
+}
+
+// keeping is what a change holds of the question: the lines its last plan
+// left open and the skips answered for.
+type keeping struct {
+	pin   string // from the root
+	say   func(string) string
+	today string
+	open  []OpenLine
+	added []model.Skip
+}
+
+// newKeeping is the question of a change that writes the pin at pin.
+func newKeeping(p port.Ports, pin string, say func(string) string) *keeping {
+	return &keeping{pin: pin, say: say, today: p.Clock.Now().UTC().Format(time.DateOnly)}
+}
+
+// OpenLines are the weaker lines the plan made last leaves open to ask.
+func (c *Change) OpenLines() []OpenLine {
+	if c.question == nil {
+		return nil
+	}
+	return c.question.open
+}
+
+// Keep adds the skips that keep line to the day until, "" for good, to what
+// the change plans from here on. A field waive would refuse is refused in
+// waive's words.
+func (c *Change) Keep(line OpenLine, until, reason, owner string) error {
+	skips, err := line.line.Kept(slices.Concat(line.standing, c.question.added), until, reason, owner, c.question.today)
+	if err != nil {
+		return fmt.Errorf("%w", err)
+	}
+	c.question.added = append(c.question.added, skips...)
+	return nil
+}
+
+// StillOpen is line with the rules no skip leaves out yet, and false where an
+// answer for another line has covered them all.
+func (c *Change) StillOpen(line OpenLine) (OpenLine, bool) {
+	open := line.line.Open(slices.Concat(line.standing, c.question.added), c.question.today)
+	if len(open) == len(line.line.Rules) {
+		return line, true
+	}
+	line.Rules = nil
+	for _, rule := range open {
+		line.Rules = append(line.Rules, c.question.say(string(rule)))
+	}
+	return line, len(open) > 0
+}
+
+// CheckSkipField holds one answer to what its field of a skip holds, as Keep
+// will: field is one of project's.
+func (c *Change) CheckSkipField(field, value string) error {
+	if err := project.SkipField(field, value, c.question.today); err != nil {
+		return fmt.Errorf("%w", err)
+	}
+	return nil
+}
+
+// ask has the plans of c carry the skips k is given.
+func (c *Change) ask(k *keeping) {
+	c.question = k
+	c.spec.Scope = append(c.spec.Scope, k.pin)
+	plan, render := c.spec.Plan, c.spec.Render
+	c.spec.Plan = func(ctx context.Context) (model.Plan, error) {
+		k.open = nil
+		pl, err := plan(ctx)
+		if err == nil && len(k.added) > 0 {
+			pl.Delta.Changes = append(pl.Delta.Changes, k.changes()...)
+			pl.Sections = append(pl.Sections, k.section()...)
+		}
+		return pl, err
+	}
+	c.spec.Render = func(d model.Delta) ([]model.Target, error) {
+		targets, err := render(d)
+		if err != nil || len(k.added) == 0 {
+			return targets, err
+		}
+		return k.written(c.p.Tree, c.root, targets)
+	}
+}
+
+// written is targets with the skips added to the pin: to the pin the change
+// writes anyway, or else to the one that is there.
+func (k *keeping) written(tree port.Tree, root model.Root, targets []model.Target) ([]model.Target, error) {
+	out := slices.Clone(targets)
+	at := slices.IndexFunc(out, func(t model.Target) bool { return t.Path == k.pin })
+	if at < 0 {
+		was, err := tree.Read(root, k.pin)
+		if err != nil {
+			return nil, fmt.Errorf("read the pin: %w", err)
+		}
+		at, out = 0, slices.Insert(out, 0, model.Target{Path: k.pin, Before: digestOrNone(was), Data: was})
+	}
+	for _, s := range k.added {
+		data, err := project.AddSkip(out[at].Data, s)
+		if err != nil {
+			return nil, fmt.Errorf("add the skip to the pin: %w", pinRefused(err))
+		}
+		out[at].Data = data
+	}
+	return out, nil
+}
+
+func (k *keeping) changes() []model.Change {
+	out := make([]model.Change, len(k.added))
+	for i, s := range k.added {
+		out[i] = model.Change{Entity: "skip:" + s.Rule, Field: "rule", After: s.Rule}
+	}
+	return out
+}
+
+func (k *keeping) section() []model.Section {
+	return inBothForms(k.say, func(say func(string) string) []model.Section {
+		lines := make([]string, len(k.added))
+		for i, s := range k.added {
+			row := say(s.Rule) + ": skipped"
+			if len(s.In) > 0 {
+				folders := make([]string, len(s.In))
+				for j, folder := range s.In {
+					folders[j] = saidBy("/", folder, say)
+				}
+				row += " in " + strings.Join(folders, ", ")
+			}
+			reason := project.NoReason
+			if s.Reason != "" {
+				reason = `"` + say(s.Reason) + `"`
+			}
+			if s.Until == "" {
+				lines[i] = row + " for good, " + reason
+				continue
+			}
+			lines[i] = row + " to " + s.Until + ", owner " + say(s.Owner) + ": " + reason
+		}
+		return []model.Section{{Title: "Lines you keep", Lines: lines}}
+	})
+}
+
+// asProjectNames are folders, from the root, as folder's project names them, "" for
+// its own.
+func asProjectNames(folders []string, folder string) []string {
+	out := make([]string, len(folders))
+	for i, f := range folders {
+		if folder != "" && folder != "." {
+			f = strings.TrimPrefix(strings.TrimPrefix(f, folder), "/")
+		}
+		out[i] = f
+	}
+	return out
+}

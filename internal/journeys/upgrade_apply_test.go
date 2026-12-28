@@ -2,20 +2,27 @@ package journeys
 
 import (
 	"maps"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 )
 
-// initOn sets a new project up on release r, with one waiver of
+// initOn sets a new project up on release r, with one skip of
 // base.errors.1, and commits it.
 func (s builtSource) initOn(t *testing.T, r builtRelease) string {
 	t.Helper()
 	dir := newFolder(t)
 	ends(t, "init on release "+r.version, run(t, dir, s.env, "init", "--kind", "project", "--rulebook", r.name, "--from", s.bare,
 		"--version", r.version, "--parts", "base", "--publisher", "alex", "--apply"), 0, "done")
-	write(t, dir, filepath.Join(".gragas", "waivers.jsonl"), waiverOf("base.errors.1"))
+	skipping(t, dir, "base.errors.1")
+	// a skip path the project does not hold is a finding of check
+	legacy := filepath.Join(dir, "internal", "legacy")
+	if err := os.MkdirAll(legacy, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, filepath.Join("internal", "legacy", "a.go"), "package legacy\n")
 	commitAll(t, dir, s.env)
 	return dir
 }
@@ -25,7 +32,7 @@ func (s builtSource) initOn(t *testing.T, r builtRelease) string {
 func onRelease(t *testing.T, dir string, r builtRelease) {
 	t.Helper()
 	pin := read(t, dir, filepath.Join(".gragas", "pin.json"))
-	if !strings.Contains(pin, `"version":"`+r.version+`"`) {
+	if !strings.Contains(strings.Join(strings.Fields(pin), ""), `"version":"`+r.version+`"`) {
 		t.Errorf("the pin is\n%s\nwant release %s", pin, r.version)
 	}
 	l := projectLockOf(t, dir)
@@ -65,13 +72,13 @@ func checked(t *testing.T, dir string, env map[string]string, when string) {
 // TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply: a project set up
 // by init on a release that gragas release built and release tag tagged is
 // moved to the next one. The plan names the rule tightened, the one retired,
-// the one replaced and the waiver it closes, with the replacing id, and writes
-// nothing. With --apply the pin and the lock are at the next release, the
-// waiver is closed and kept, and the history gains one line, and a second
+// the one replaced and the skip it leaves redundant, with the replacing id, and
+// writes nothing. With --apply the pin and the lock are at the next release,
+// the skip is kept as it stood, and the history gains one line, and a second
 // upgrade ends done and changes nothing. check ends done on both releases, and
 // between them it finds what only the next one asks for: the Taskfile that
 // held the first release's rule breaks the replacing one. Risk: an upgrade
-// that moves the pin without the lock, carries a waiver to another rule, never
+// that moves the pin without the lock, carries a skip to another rule, never
 // reaches its goal, or leaves a project that check can't read or still judges
 // by the release before.
 func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
@@ -95,7 +102,7 @@ func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 	ends(t, "upgrade", run(t, dir, env, "upgrade"), 6, "from release "+first.version+" to "+next.version,
 		"rule base.targets.1: should to must", "rule base.targets.2: active to retired",
 		"rule base.errors.1: replaced by base.errors.3", "rule base.errors.3: added",
-		"redundant, and closed: base.errors.1 is replaced by base.errors.3 in "+next.version,
+		"redundant, and kept: base.errors.1 is replaced by base.errors.3 in "+next.version,
 		next.fingerprint, "nothing was changed", "gragas upgrade --content-hash")
 	if now := filesBelow(t, dir); !maps.Equal(now, before) {
 		t.Fatal("the plan of an upgrade changed the project's files")
@@ -103,9 +110,9 @@ func TestAProjectOnABuiltReleaseIsMovedToTheNextByUpgradeApply(t *testing.T) {
 
 	ends(t, "upgrade --apply", run(t, dir, env, "upgrade", "--apply"), 0, "done")
 	onRelease(t, dir, next)
-	waivers := read(t, dir, filepath.Join(".gragas", "waivers.jsonl"))
-	if !strings.Contains(waivers, `"rule":"base.errors.1"`) || !strings.Contains(waivers, `"state":"closed"`) || strings.Contains(waivers, `base.errors.3`) {
-		t.Errorf("the waiver of the replaced rule was not closed as it stood:\n%s", waivers)
+	pin := read(t, dir, filepath.Join(".gragas", "pin.json"))
+	if !strings.Contains(pin, `"rule":"base.errors.1"`) || strings.Contains(pin, `base.errors.3`) {
+		t.Errorf("the skip of the replaced rule did not stay as it stood:\n%s", pin)
 	}
 	history := filepath.Join(".gragas", "history.jsonl")
 	was, now := before[filepath.Join(dir, history)], read(t, dir, history)
@@ -141,8 +148,8 @@ func TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit(t *testing
 	gitIn(t, source.book, env, "tag", "-a", "-m", "the source at 1.1.0", "v1.1.0")
 	gitIn(t, source.bare, env, "fetch", "-q", source.book, "refs/tags/v1.1.0:refs/tags/v1.1.0")
 	dir := newFolder(t)
-	put(t, dir, map[string]string{".gragas/pin.json": pinLine(`"format":1,"rulebook":"fixture-base","source":` + strconv.Quote(source.bare) +
-		`,"tags":["part:base"],"version":"1.1.0"`)})
+	put(t, dir, map[string]string{".gragas/pin.json": onePin(`"name":"fixture-base","source":`+strconv.Quote(source.bare)+
+		`,"version":"1.1.0"`, `"part:base"`)})
 	commitAll(t, dir, env)
 	before := filesBelow(t, dir)
 	ends(t, "init with no built release", run(t, dir, env, "init", "--apply"), 4, "not ready", "was not made with gragas release", "--version")
@@ -161,7 +168,7 @@ func TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit(t *testing
 	}
 	ends(t, "init --apply over a pin of a source tag", run(t, dir, env, "init", "--apply", "--publisher", "alex"), 0, "done")
 	onRelease(t, dir, built)
-	if pin := read(t, dir, filepath.Join(".gragas", "pin.json")); !strings.Contains(pin, `"publishers":["alex"]`) {
+	if pin := read(t, dir, filepath.Join(".gragas", "pin.json")); !strings.Contains(strings.Join(strings.Fields(pin), ""), `"publishers":["alex"]`) {
 		t.Errorf("the pin names no yes to alex:\n%s", pin)
 	}
 	ends(t, "init in the project set up", run(t, dir, env, "init"), 4, "already pinned")

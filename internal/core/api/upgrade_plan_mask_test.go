@@ -68,8 +68,7 @@ func upSaid(t *testing.T, u upProject) (model.Plan, map[string][]string) {
 // escaped and then masked, and the plan made from masked words.
 func TestAnUpgradesPlanHidesAListedName(t *testing.T) {
 	t.Parallel()
-	waived := threeWaivers()
-	waived.Waivers[0].Path = "internal/" + madeUpName + "/a.go"
+	waived := upMovedWith(t, skipLine("std.errors.2", "internal/"+madeUpName+"/a.go"))
 	placed := func() upProject {
 		return movedPlaces(t, map[string]string{"1.3.0": placedText, "1.4.0": placedText + "more\n"}, placedText+ownText, placedText+ownText, ownText)
 	}
@@ -90,7 +89,7 @@ func TestAnUpgradesPlanHidesAListedName(t *testing.T) {
 		}
 		return u
 	}
-	named := upMoved(t, waiversText(t, threeWaivers()))
+	named := upMoved(t)
 	named.ask = func(a *coreapi.ProjectAsk) { a.Files.State = ".gragas/" + madeUpName + ".json" }
 	entry := strings.Replace(logOf("3.0", "1.4.0", "1.2.0"), "It is held tighter.", `It follows \u202e`+madeUpName+".", 1)
 	for name, c := range map[string]struct {
@@ -99,14 +98,14 @@ func TestAnUpgradesPlanHidesAListedName(t *testing.T) {
 		title string
 		want  []string // lines of the section title
 	}{
-		"the rulebook": {upMoved(t, waiversText(t, threeWaivers())), "fixture parent", project.UpgradeChanges,
+		"the rulebook": {upMoved(t), "fixture parent", project.UpgradeChanges,
 			[]string{"the lock moves from release 1.0.0 to 1.2.0 of <name>: a minor release"}},
-		"a rule": {upMoved(t, waiversText(t, threeWaivers())), "errors", project.UpgradeRekeyed, []string{
-			"waiver w-1 of <name> for internal/legacy: redundant, and closed: <name> is retired in 1.2.0",
-			"waiver w-2 of <name> for internal/legacy: redundant, and closed: <name> is replaced by <name> in 1.2.0",
+		"a rule": {upMoved(t), "errors", project.UpgradeRekeyed, []string{
+			"skip of <name> for internal/legacy: redundant, and kept: <name> is retired in 1.2.0",
+			"skip of <name> for internal/legacy: redundant, and kept: <name> is replaced by <name> in 1.2.0",
 		}},
-		"a waiver's path": {upMoved(t, waiversText(t, waived)), madeUpName, project.UpgradeRekeyed,
-			[]string{"waiver w-1 of std.errors.2 for internal/<name>/a.go: redundant, and closed: std.errors.2 is retired in 1.2.0"}},
+		"a skip's folder": {waived, madeUpName, project.UpgradeRekeyed,
+			[]string{"skip of std.errors.2 for internal/<name>/a.go: redundant, and kept: std.errors.2 is retired in 1.2.0"}},
 		"a changelog's word": {upLogged(entry), madeUpName, project.UpgradeActions,
 			[]string{"rule:go.r140.1: tightened in 1.4.0; <name>; to do: run check"}},
 		"a file the yes writes": {named, madeUpName, project.UpgradeWritten,
@@ -167,7 +166,7 @@ func TestAnUpgradeEndsWithNoListedName(t *testing.T) {
 		noList:                   "the project is at release 1.2.0 of fixture-parent",
 		hashOf("fixture parent"): "the project is at release 1.2.0 of <name>",
 	} {
-		u := underList(upMoved(t, waiversText(t, threeWaivers())), list)
+		u := underList(upMoved(t), list)
 		u.run = "up-1"
 		ch := planned(t, upWorld(t, u), u)
 		if out := ch.Apply(t.Context(), ""); out.Word != model.Done {
@@ -188,7 +187,7 @@ func TestAnUpgradeEndsWithNoListedName(t *testing.T) {
 func TestNothingToUpgradeSaysNoListedName(t *testing.T) {
 	t.Parallel()
 	all := []string{"1.0.0", "1.2.0"}
-	folder := `{"format":1,"rulebook":"fixture-parent","source":"` + madeUpName + `/book","tags":["part:base"]}` + "\n"
+	folder := onePin(`"name":"fixture-parent","source":"`+madeUpName+`/book"`, `"part:base"`)
 	out := "format: 1\nwithdrawn:\n  - {release: 1.2.0, reason: \"held by\\n" + madeUpName + "\", date: 2026-11-20}\n"
 	for name, c := range map[string]struct {
 		u                upProject
@@ -233,7 +232,7 @@ func TestNothingToUpgradeSaysNoListedName(t *testing.T) {
 func TestAnUpgradeIsNotPlannedUnderAListThatCannotBeRead(t *testing.T) {
 	t.Parallel()
 	for name, u := range map[string]upProject{
-		"a move":     upMoved(t, waiversText(t, threeWaivers())),
+		"a move":     upMoved(t),
 		"none newer": {lists: []string{"1.0.0"}, pin: "1.0.0", lock: "1.0.0"},
 	} {
 		w := upWorld(t, underList(u, "(\n"))

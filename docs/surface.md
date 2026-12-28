@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:ad8d75e485b8daf40d67a644cb538a6bff048b697cf73f4ede5ae24ca47bbd4f`
+Listing digest: `sha256:bb401dbe508a94b2e8573862a3aded4a3a214409d68a741f664f4449004ad365`
 
-Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
+Listing sum: `f9d24daa71d40cda49447b27a67dfc70459457801350ba7f454ecc3ce22c7163`
 
 ## internal/port
 
@@ -220,7 +220,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 
 ## internal/model
 
-1030 exported names.
+1012 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -331,9 +331,6 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `Cites` (type) **internal**: `` struct{Sources []string `json:"sources,omitempty"`; Rules []RuleID `json:"rules,omitempty"`; Bindings []string `json:"bindings,omitempty"`} `` - Cites are what a decision rests on.
 - `ClearPlan` (type) **internal**: `` struct{Schema int `json:"schema"`; Runs []string `json:"runs"`; Remove int `json:"remove"`; Keep int `json:"keep"`; Open int `json:"open"`; Scratch int `json:"scratch"`; Tools int `json:"tools"`; Index int `json:"index"`; Copies int `json:"copies"`} `` - ClearPlan is what a clear would do: the closed runs older than the keep age, the closed runs it keeps, and the open runs it never touches.
 - `Cleared` (type) **internal**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Removed int `json:"removed"`; Scratch int `json:"scratch"`; InUse []string `json:"in_use,omitempty"`; Tools int `json:"tools"`; Index int `json:"index"`; Copies int `json:"copies"`; Observed string `json:"observed,omitempty"`} `` - Cleared is how a clear ended.
-- `ClosedByHand` (const) **internal**: `WaiverWhy = "by-hand"` - The reasons a waiver closes.
-- `ClosedOrphaned` (const) **internal**: `WaiverWhy = "orphaned"` - The reasons a waiver closes.
-- `ClosedRedundant` (const) **internal**: `WaiverWhy = "redundant"` - The reasons a waiver closes.
 - `Closing` (type) **internal**: `struct{}` - Closing is the last block of a screen: the word, the sentence beside it, and the line to type when the word asks for one, or the lines, one a step.
 - `Closing.Next` (method) **internal**: `func() []string` - Next is the lines to type, one a step, a copy; empty when the word has none.
 - `Closing.What` (method) **internal**: `func() string` - What is the sentence beside the word.
@@ -370,7 +367,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `ContractFixture` (type) **internal**: `` struct{Schema int `json:"schema"`; Out string `json:"out"`; Files []string `json:"files"`; Wrote bool `json:"wrote"`} `` - ContractFixture is what `contract fixture` writes, or would write, to --out.
 - `ContractFixtureSchema` (const) **internal**: `= 1` - ContractCheckSchema, ContractFieldsSchema and ContractFixtureSchema are the schema numbers of the documents the contract commands answer with under --json.
 - `ContractNotReady` (type) **internal**: `` struct{Found string `json:"found"`; Reads string `json:"reads"`} `` - ContractNotReady names the two versions of a document in a newer major.
-- `ContractVersion` (const) **internal**: `= "3.1"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
+- `ContractVersion` (const) **internal**: `= "3.2"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
 - `Contribution` (type) **internal**: `string` - Contribution is how a rulebook takes changes from others.
 - `ContributionClosed` (const) **internal**: `Contribution = "closed"` - The three contribution modes of a governance.
 - `ContributionOpen` (const) **internal**: `Contribution = "open"` - The three contribution modes of a governance.
@@ -430,7 +427,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `DocsProfile` (type) **internal**: `struct{Name string; Fields []DocsField; RuleURL string; GuideURL string; Nav DocsNav}` - DocsProfile is how a docs host takes the exported pages.
 - `DocsRequest` (type) **internal**: `struct{Profile string; Out, Below string; Here Root; Pinned bool; PinFile string; NamesFile string; Engine, Run string}` - DocsRequest is the request of docs: the profile the pages are written for, the folder they go into, and where the command runs.
 - `DocsTarget` (type) **internal**: `struct{Rule string; Guide string; Anchor string; URL string; Explorer string}` - DocsTarget is where a rule's page, or a section of a guide, is published.
-- `DocumentsEngine` (const) **internal**: `= "0.9.0"` - DocumentsEngine is the oldest gragas that reads the documents this one writes, contract 3.1's.
+- `DocumentsEngine` (const) **internal**: `= "0.13.0"` - DocumentsEngine is the oldest gragas that reads the documents this one writes, contract 3.2's.
 - `Done` (const) **internal**: `Word = "done"` - The eight closing words.
 - `DraftGuide` (type) **internal**: `struct{Part, Concern string; Guide GuideRef; Files PlanFiles}` - DraftGuide is the request of the draft step: the rules of one guide at its tag, drafted into one concern of one part.
 - `DryRunFooter` (type) **internal**: `struct{Flag string}` - DryRunFooter ends a screen of a plan that was not applied.
@@ -659,8 +656,8 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `HistoryRow` (type) **internal**: `` struct{Number int `json:"number"`; Previous *string `json:"previous"`; Kind string `json:"kind"`; Entity string `json:"entity"`; Before *Lifecycle `json:"before"`; After Lifecycle `json:"after"`; Who string `json:"who"`; When string `json:"when"`; Plan string `json:"plan"`; Decision *string `json:"decision"`} `` - HistoryRow is one entry.
 - `HistorySkipped` (type) **internal**: `` struct{Line int `json:"line"`; Why string `json:"why"`} `` - HistorySkipped is a line that could not be read, and why.
 - `Hold` (type) **internal**: `struct{Root Root; Which Lock; Since int64}` - Hold is a lock that was taken, for Lock.Release to put back.
-- `HoldsCounts` (type) **internal**: `` struct{Held int `json:"held"`; Half int `json:"half"`; Reader int `json:"reader"`; Open []StatusOpen `json:"open"`} `` - HoldsCounts add up to the rules that apply: those a tool holds, holds in part, a reader judges, and those nothing holds, each with why.
-- `HoldsRecord` (type) **internal**: `struct{Format int; Rulebook string; Version string; LockDigest string; MadeOver []JudgedBy; Held, Half, Reader int; Open []OpenRuleRecord; Waivers []WaivedRule; Places []FilledPlace; Unjudged []UnjudgedRulebook; OwnUnexplained *int; Suppressed []SuppressedRule}` - HoldsRecord is how far a project holds the rules that apply to it, as a whole check found it: what .gragas/holds.json says.
+- `HoldsCounts` (type) **internal**: `` struct{Held int `json:"held"`; Half int `json:"half"`; Reader int `json:"reader"`; Open []StatusOpen `json:"open"`; LeftOut []LeftOutRule `json:"left_out"`} `` - HoldsCounts add up to the rules that apply: those a tool holds, holds in part, a reader judges, and those nothing holds, each with why.
+- `HoldsRecord` (type) **internal**: `struct{Format int; Rulebook string; Version string; LockDigest string; MadeOver []JudgedBy; Held, Half, Reader int; Open []OpenRuleRecord; Waivers []WaivedRule; LeftOut []LeftOutRule; Places []FilledPlace; Unjudged []UnjudgedRulebook; OwnUnexplained *int; Suppressed []SuppressedRule}` - HoldsRecord is how far a project holds the rules that apply to it, as a whole check found it: what .gragas/holds.json says.
 - `HookWord` (type) **internal**: `struct{At []string; Word string}` - HookWord is a constant string of the document a hook answers in, at its key.
 - `Identity` (type) **internal**: `struct{Name, Email string}` - Identity is the name and address a repository commits as.
 - `IdentityKind` (type) **internal**: `string` - IdentityKind is what a rulebook is to other rulebooks.
@@ -704,6 +701,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `LayerEmbedded` (const) **internal**: `AdapterLayer = "embedded"` - LayerEmbedded is the adapters the engine embeds.
 - `LayerProject` (const) **internal**: `AdapterLayer = "project"` - LayerProject is a project's adapters/ folder.
 - `LayerRulebook` (const) **internal**: `AdapterLayer = "rulebook"` - LayerRulebook is a rulebook's adapters/ folder.
+- `LeftOutRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Path string `json:"path"`} `` - LeftOutRule is a rule the project leaves out with no last day, and where: "." for the whole project.
 - `Level` (type) **internal**: `string` - Level is how isolated a prepared run is.
 - `Licences` (type) **internal**: `` struct{Rules string `json:"rules"`; CheckerCode string `json:"checker_code,omitempty"`; Presets string `json:"presets,omitempty"`} `` - Licences are the SPDX expressions of the three kinds of content.
 - `Lifecycle` (type) **internal**: `` struct{Status Status `json:"status,omitempty"`; Owner string `json:"owner,omitempty"`; ReviewBy string `json:"review_by,omitempty"`; ZeroBy string `json:"zero_by,omitempty"`; ReplacedBy RuleID `json:"replaced_by,omitempty"`; Literal string `json:"literal,omitempty"`} `` - Lifecycle is the fields of an entity that a history entry guards: a change to one of them is made only with its entry.
@@ -815,7 +813,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `PathRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Statement string `json:"statement"`; Status string `json:"status"`; HeldBy []HeldBy `json:"held_by"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`} `` - PathRule is a rule that applies to a path, and how it is held.
 - `PathsOverlap` (func) **internal**: `func(a, b string) bool` - PathsOverlap says whether two slash-separated paths are one file on some file system gragas runs on, or one stands above the other: each step they share is the SameName.
 - `PerRepository` (const) **internal**: `= "repository"` - The values of a BindingOwner's Place and Per.
-- `Pin` (type) **internal**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; Places map[string]any `json:"places,omitzero"`; Publishers []string `json:"publishers,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json): one JSON object on one line, in the canonical form go-files' jsonl writes, its members in byte order.
+- `Pin` (type) **internal**: `` struct{Rulebook string `json:"rulebook"`; Source string `json:"source"`; Tags []string `json:"tags"`; Format int `json:"format"`; Version string `json:"version,omitzero"`; Places map[string]any `json:"places,omitzero"`; Publishers []string `json:"publishers,omitzero"`; Skips []Skip `json:"skip,omitzero"`} `` - Pin is a project's pin, the one small file in which a repository names its rulebook (.gragas/pin.json).
 - `Pin.Kinds` (method) **internal**: `func() []string` - Kinds are the names of the pin's kind tags, in its order; nil when none.
 - `Pin.Parts` (method) **internal**: `func() []string` - Parts are the names of the pin's part tags, in its order.
 - `Place` (type) **internal**: `struct{ID string; Shape string; Line string; Example string; Exempts bool; One bool}` - Place is one thing a project says about itself, for the options of a binding.
@@ -1077,6 +1075,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `ShownApart` (func) **internal**: `func(text string) string` - ShownApart is Shown with a space on each side of what is escaped, and each backslash doubled, so a word asked for in the names list is never joined to an escape's letters.
 - `ShownRow` (func) **internal**: `func(row []string) string` - ShownRow is a row of a BrokenCheck as a person reads it, on one line: a cell whose value SecretFault finds a fault in is "(not shown)", and the others stay, so the row can still be found.
 - `Sign` (type) **internal**: `struct{Dimension string; Tag string; Pattern string; Dependency string}` - A Sign is one way a tag shows in a project: a file whose path matches Pattern, or a dependency named Dependency in a manifest.
+- `Skip` (type) **internal**: `` struct{Rule string `json:"rule"`; In []string `json:"in,omitzero"`; Reason string `json:"reason,omitzero"`; Until string `json:"until,omitzero"`; Owner string `json:"owner,omitzero"`; ApprovedBy string `json:"approved_by,omitzero"`; ReviewBy string `json:"review_by,omitzero"`; Line int `json:"-"`} `` - Skip is one line of the pin's skip member: a rule the project leaves out.
 - `Source` (type) **internal**: `` struct{Slug string `json:"slug"`; Kind SourceKind `json:"kind"`; Title string `json:"title"`; Locator string `json:"locator"`; Attribution string `json:"attribution,omitempty"`; Verified string `json:"verified,omitempty"`} `` - Source is a thing the rules cite.
 - `SourceDecisionRecord` (const) **internal**: `SourceKind = "decision-record"` - The seven kinds of source.
 - `SourceGuide` (const) **internal**: `SourceKind = "guide"` - The seven kinds of source.
@@ -1192,25 +1191,8 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `Vocabulary` (type) **internal**: `struct{Dimensions []Dimension; Tags []VocabularyTag; RuleFileDimensions []string; Places []Place}` - Vocabulary is what a rulebook's tables say a tag can be.
 - `VocabularyTag` (type) **internal**: `struct{ID string; Dimension string; Description string; Name string; Implies []string}` - VocabularyTag is one value of a dimension.
 - `VocabularyTag.Title` (method) **internal**: `func() string` - Title is what the tag is called: its name, or its description when it has none.
-- `WaiveRule` (type) **internal**: `struct{Rule string; Path string; Reason string; Kind WaiverKind; Owner string; Expiry string; Ticket string}` - WaiveRule is the request of gragas waive: one rule waived for one path of the project, with why, who answers for it and until when (spec 16.6).
+- `WaiveRule` (type) **internal**: `struct{Rule string; Path string; Reason string; Owner string; Expiry string}` - WaiveRule is the request of gragas waive: one rule waived for one path of the project, with why, who answers for it and until when (spec 16.6).
 - `WaivedRule` (type) **internal**: `struct{Rule, Path, Until string}` - WaivedRule is a live waiver: the rule, where, and until which day.
-- `Waiver` (type) **internal**: `` struct{ID string `json:"id"`; Rule string `json:"rule"`; Path string `json:"path"`; Reason string `json:"reason"`; Kind WaiverKind `json:"kind"`; Owner string `json:"owner"`; Expiry string `json:"expiry"`; Ticket string `json:"ticket,omitzero"`; Created Stamp `json:"created"`; Suppression string `json:"suppression,omitzero"`; State WaiverState `json:"state"`; Closed *WaiverClosing `json:"closed,omitzero"`} `` - Waiver is one waived rule (spec 16.6).
-- `WaiverAcceptedRisk` (const) **internal**: `WaiverKind = "accepted-risk"` - The four kinds of waiver.
-- `WaiverActive` (const) **internal**: `WaiverState = "active"` - The four states of a waiver.
-- `WaiverClosed` (const) **internal**: `WaiverState = "closed"` - The four states of a waiver.
-- `WaiverClosing` (type) **internal**: `` struct{Stamp; Why WaiverWhy `json:"why"`} `` - WaiverClosing is who closed a waiver, when, and why; the record stays.
-- `WaiverExpired` (const) **internal**: `WaiverState = "expired"` - The four states of a waiver.
-- `WaiverFalsePositive` (const) **internal**: `WaiverKind = "false-positive"` - The four kinds of waiver.
-- `WaiverKind` (type) **internal**: `string` - WaiverKind is why a waiver stands.
-- `WaiverKinds` (func) **internal**: `func() []WaiverKind` - WaiverKinds is every kind, in the order a refusal names them.
-- `WaiverLegacy` (const) **internal**: `WaiverKind = "legacy"` - The four kinds of waiver.
-- `WaiverOrphaned` (const) **internal**: `WaiverState = "orphaned"` - The four states of a waiver.
-- `WaiverPlannedFix` (const) **internal**: `WaiverKind = "planned-fix"` - The four kinds of waiver.
-- `WaiverState` (type) **internal**: `string` - WaiverState is where a waiver is in its life.
-- `WaiverStates` (func) **internal**: `func() []WaiverState` - WaiverStates is every state, in the order a refusal names them.
-- `WaiverWhy` (type) **internal**: `string` - WaiverWhy is why a waiver was closed.
-- `WaiverWhys` (func) **internal**: `func() []WaiverWhy` - WaiverWhys is every reason, in the order a refusal names them.
-- `Waivers` (type) **internal**: `` struct{Format int `json:"format"`; Waivers []Waiver `json:"waivers"`} `` - Waivers is a project's waivers file (.gragas/waivers.jsonl).
 - `WarnArchived` (const) **internal**: `StatusWarningKind = "archived"` - The kinds of warning.
 - `WarnEngine` (const) **internal**: `StatusWarningKind = "engine"` - The kinds of warning.
 - `WarnLockMismatch` (const) **internal**: `StatusWarningKind = "lock"` - The kinds of warning.
@@ -1255,7 +1237,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 
 ## internal/model/contract
 
-584 exported names.
+587 exported names.
 
 - `Binding` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Tool Text `json:"tool"`; Key Text `json:"key"`; TargetType TargetType `json:"target_type"`; Value canon.Value `json:"value,omitempty"`; Options canon.Object `json:"options,omitempty"`; Severity BindingSeverity `json:"severity"`; Reason *Text `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy TextOrEmpty `json:"remedy,omitempty"`; Pair *int `json:"pair,omitempty"`; NoPair *Text `json:"no_pair,omitempty"`; PairPath PathOrEmpty `json:"pair_path,omitempty"`; PairPathBad PathOrEmpty `json:"pair_path_bad,omitempty"`; Proof *ProofResult `json:"proof,omitempty"`; Tightens *ID `json:"tightens,omitempty"`; Checker *Slug `json:"checker,omitempty"`; Owner *BindingOwner `json:"owner,omitempty"`} `` - Binding is Binding of a rule to a tool key (entity, spec 16.1).
 - `Binding.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Binding has no field for, under its exact name, is refused.
@@ -1373,7 +1355,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `HistoryEntry` (type) **experimental**: `` struct{Number int `json:"number"`; Kind Slug `json:"kind"`; Entity Text `json:"entity"`; Before canon.Object `json:"before,omitempty"`; After canon.Object `json:"after"`; Who Text `json:"who"`; When Timestamp `json:"when"`; Plan Digest `json:"plan"`; Command *Text `json:"command,omitempty"`; Decision *Slug `json:"decision,omitempty"`; Status *Status `json:"status,omitempty"`} `` - HistoryEntry is History entry (entity, spec 16.1).
 - `HistoryEntry.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HistoryEntry has no field for, under its exact name, is refused.
 - `HistoryEntry.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HistoryEntry.
-- `HoldsDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Format int `json:"format"`; Pin HoldsDocumentPin `json:"pin"`; LockDigest DigestOrEmpty `json:"lock_digest"`; MadeOver []HoldsDocumentMadeOver `json:"made_over"`; Holds HoldsDocumentHolds `json:"holds"`; Places []HoldsDocumentPlaces `json:"places,omitempty"`; OwnUnexplained *int `json:"own_unexplained"`; Suppressed *[]HoldsDocumentSuppressed `json:"suppressed"`; Unjudged []HoldsDocumentUnjudged `json:"unjudged"`; Waivers []HoldsDocumentWaivers `json:"waivers"`} `` - HoldsDocument is how far a project holds the rules that apply to it, as the last whole check found it; the document came after v0.2.0, which ships without it.
+- `HoldsDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Format int `json:"format"`; Pin HoldsDocumentPin `json:"pin"`; LockDigest DigestOrEmpty `json:"lock_digest"`; MadeOver []HoldsDocumentMadeOver `json:"made_over"`; Holds HoldsDocumentHolds `json:"holds"`; Places []HoldsDocumentPlaces `json:"places,omitempty"`; OwnUnexplained *int `json:"own_unexplained"`; Suppressed *[]HoldsDocumentSuppressed `json:"suppressed"`; Unjudged []HoldsDocumentUnjudged `json:"unjudged"`; LeftOut []HoldsDocumentLeftOut `json:"left_out"`; Waivers []HoldsDocumentWaivers `json:"waivers"`} `` - HoldsDocument is how far a project holds the rules that apply to it, as the last whole check found it; the document came after v0.2.0, which ships without it.
 - `HoldsDocument.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocument has no field for, under its exact name, is refused.
 - `HoldsDocument.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocument.
 - `HoldsDocumentHolds` (type) **experimental**: `` struct{Held int `json:"held"`; Half int `json:"half"`; Reader int `json:"reader"`; Open []HoldsDocumentHoldsOpen `json:"open"`} `` - HoldsDocumentHolds is has the shape the schema gives it.
@@ -1382,6 +1364,9 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `HoldsDocumentHoldsOpen` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Why Text `json:"why"`} `` - HoldsDocumentHoldsOpen is has the shape the schema gives it.
 - `HoldsDocumentHoldsOpen.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentHoldsOpen has no field for, under its exact name, is refused.
 - `HoldsDocumentHoldsOpen.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentHoldsOpen.
+- `HoldsDocumentLeftOut` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Path Text `json:"path"`} `` - HoldsDocumentLeftOut is has the shape the schema gives it.
+- `HoldsDocumentLeftOut.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentLeftOut has no field for, under its exact name, is refused.
+- `HoldsDocumentLeftOut.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentLeftOut.
 - `HoldsDocumentMadeOver` (type) **experimental**: `` struct{Path Path `json:"path"`; Digest DigestOrEmpty `json:"digest"`} `` - HoldsDocumentMadeOver is has the shape the schema gives it.
 - `HoldsDocumentMadeOver.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentMadeOver has no field for, under its exact name, is refused.
 - `HoldsDocumentMadeOver.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentMadeOver.
@@ -1844,7 +1829,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 
 ## explorer/packages/contract
 
-149 exported names.
+150 exported names.
 
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
 - `BindingOwner` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -1877,6 +1862,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `HoldsDocument` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - How far a project holds its rules (document)
 - `HoldsDocumentHolds` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentHoldsOpen` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HoldsDocumentLeftOut` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentMadeOver` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentPin` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentPlaces` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -2511,4 +2497,6 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `59e41b07d28744d3d097a82a3959fccd760b0b0f1399f8b5f28fa72af8248c96` model.ObservedEntry gains Suppress and Takes, both left out when empty, so explain ends an entry with the suppression comment of the tool and the places of the pin it takes.
 - step `45286fa55bbdae77fe15c95a2c4c9042c48fb617c6be0255500b217dcef5b3f0` port gains ErrListingLate, a listing of a source's tags that ended at the deadline, so init and upgrade say the host was not in time and nothing of an ssh agent. Experimental.
 - step `60ef3cee35f9d8ba6d516d6678be7d216e0e27dfd7a1278ecc42d3ec5dcd57f2` model.GateFinding has no Counts: each finding of a rule stands for that one rule. Internal.
+- step `412f7d60871f1cf4b1fd2f3c0ccabb6f36e712f1b1d0acee4588b7dc17e7133b` Contract 3.2: model gains Skip, a line of skip in the pin, and LeftOutRule, model.HoldsRecord and model.HoldsCounts gain LeftOut, and the holds document and its TypeScript the required member left_out, so a holds file of an earlier contract is not read; the Waiver types of the waivers file go. model.DocumentsEngine names 0.11.0, since 0.10.0 is released at contract 3.1.
 - step `8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01` port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal.
+- step `8b06bffbe1b05de55a0b53f6b8398a9658dc794e4f9ca41bd4dd73a95c8ffa22` the pin lists its rulebook and the rules a project leaves out, and init, preset and upgrade ask about each own line weaker than a rule

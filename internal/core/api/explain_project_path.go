@@ -25,6 +25,25 @@ func appliesTo(sc project.Scope, row project.IndexRow, file string) bool {
 	return a.File(file, folderGlob) == project.InScope
 }
 
+// leftOutAt is whether a line of skip leaves the rule of row out at the path
+// rel.
+func leftOutAt(sc project.Scope, row project.IndexRow, rel string) bool {
+	_, out := sc.Applies(ruleOfIndexed(row)).LeftOutAt(rel)
+	return out
+}
+
+// namedRows are each row's rule by its id and its aliases.
+func namedRows(rows []project.IndexRow) []model.Rule {
+	out := make([]model.Rule, len(rows))
+	for i, row := range rows {
+		out[i].ID = model.RuleID(row.ID)
+		for _, a := range row.Aliases {
+			out[i].Aliases = append(out[i].Aliases, model.RuleID(a))
+		}
+	}
+	return out
+}
+
 // ruleOfIndexed is the scope and exemptions of the rule row indexes.
 func ruleOfIndexed(row project.IndexRow) model.Rule {
 	r := model.Rule{ID: model.RuleID(row.ID), Scope: &model.RuleScope{Parts: row.ScopeParts, Paths: row.Scope, Kinds: row.ScopeKinds, Tags: row.ScopeTags}}

@@ -42,16 +42,20 @@ type GlobFileRow struct {
 	Path string `json:"path"`
 }
 
-// Answered is rows with the answer of each rule in each of pkgs, by what it
-// declares and what imp says that implies, and the globs of files each answer
+// Answered is rows with the answer of each rule in each of pkgs, in the scope
+// scopeOf gives its tags, and the globs of files each answer
 // turns on. Each glob is matched once against every file, from the repository's
 // root, under which folder is the project's, so no row is per rule and file.
-func Answered(rules []model.Rule, folder string, pkgs []Package, imp Implications, rows Rows, match Glob) Rows {
+func Answered(rules []model.Rule, folder string, pkgs []Package, scopeOf func(tags []string) Scope, rows Rows, match Glob) Rows {
 	globs := map[string]bool{}
 	for _, p := range pkgs {
-		scope := ScopeFrom(p.Tags).Implying(imp)
+		scope := scopeOf(p.Tags)
 		for _, r := range rules {
-			rows.answer(p.ID, string(r.ID), scope.Applies(r), globs)
+			a := scope.Applies(r)
+			if why, out := a.LeftOutAt(path.Join(folder, p.Path)); out {
+				a = Applied{Verdict: LeftOut, By: model.Exemption{Reason: why}}
+			}
+			rows.answer(p.ID, string(r.ID), a, globs)
 		}
 	}
 	named := make([]string, 0, len(globs))
