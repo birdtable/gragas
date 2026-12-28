@@ -1,0 +1,3 @@
+kind: Fixed
+body: "Where a config that is a program, such as `eslint.config.mjs`, does not import the placed file and a must rule of the tool does not hold in it, `check` names the config, the file it does not import and the two lines to add."
+time: 2026-12-27T22:30:00.000000000Z
