@@ -195,9 +195,15 @@ func ontoNoTable(t *testing.T, source builtSource, first builtRelease, dir strin
 	ref := "refs/tags/v" + version
 	gitIn(t, source.bare, source.env, "fetch", "-q", old, ref+":"+ref)
 
+	// init lays the pin out and not the lock, so the key is found at any spacing
+	was := regexp.MustCompile(`("version":\s*")` + regexp.QuoteMeta(first.version) + `"`)
 	for _, name := range []string{"pin.json", "lock.json"} {
 		at := filepath.Join(".gragas", name)
-		write(t, dir, at, replaced(t, read(t, dir, at), `"version":"`+first.version+`"`, `"version":"`+version+`"`, 1))
+		text := read(t, dir, at)
+		if n := len(was.FindAllString(text, -1)); n != 1 {
+			t.Fatalf("%s names version %s %d times, want 1:\n%s", name, first.version, n, text)
+		}
+		write(t, dir, at, was.ReplaceAllString(text, "${1}"+version+`"`))
 	}
 	lockAt := filepath.Join(".gragas", "lock.json")
 	write(t, dir, lockAt, replaced(t, read(t, dir, lockAt), `"fingerprint":"`+first.fingerprint+`"`, `"fingerprint":"`+sum+`"`, 1))
