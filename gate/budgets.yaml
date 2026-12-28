@@ -331,7 +331,7 @@ budgets:
   # The runners of the pool differ: in that run one job's best is up to 1.44 times another's. A factor is 1.5, and 1.6
   # where the slowest job's best times 1.1 is over floor times 1.5: store-whole-book and the two rows without the copy.
   # When a row is red, run the measure once more first. Red in both means the code is looked at. A floor is raised only
-  # with five new jobs and the reason said here.
+  # with five new jobs, of five nights, and the reason said here.
   - id: store-file-rules
     kind: measure
     machine: github-ubuntu-latest
@@ -445,6 +445,8 @@ budgets:
   # trial run of birdtable/rulebook's before this row, with slow rows red. The extra check's own setup and gate/ci-prepare.sh come on top.
   # Lower it to the first night's time, times 1.5, with that run's url.
   - {id: ci-try-empty, kind: task, unit: seconds, limit: 2700}
+  # The night's measure of the store (long-runs.yml): it builds cmd/gragas's test and runs the one test that times it.
+  - {id: ci-measure, kind: task, unit: seconds, limit: 1800}
   # The night's rows where the system refuses the compiler (long-runs.yml): each builds gragas or two packages'
   # tests and runs one check. Lower them to the first night's time, times 1.5, with that run's url.
   - {id: ci-compiler-refused, kind: task, unit: seconds, limit: 1800}

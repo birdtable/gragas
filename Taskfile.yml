@@ -2108,6 +2108,17 @@ tasks:
       - cmd: sh gate/ci-try-empty.sh
         timeout: 44m
 
+  # The night's measure (long-runs.yml's go-nightly extra-checks): what the store costs at 20,000 rules, on GitHub's
+  # Linux runner, the machine the floors in gate/budgets.yaml name. -v shows every figure in the log.
+  ci-measure:
+    desc: the store timed at 20,000 rules, as the night's extra check on Linux
+    env:
+      CGO_ENABLED: "1"
+      GRAGAS_MEASURE_MACHINE: github-ubuntu-latest
+    cmds:
+      - cmd: go test ./cmd/gragas -run '^TestTheStoreAnswersAtScaleWithinItsFloors$' -count=1 -v -timeout {{.TEST_TIMEOUT}}
+        timeout: 29m
+
   # The night's rows where the system refuses the compiler (long-runs.yml's go-nightly extra-checks). The first
   # approves a plugin and the second changes a system setting, so each script refuses to run anywhere but on a
   # hosted runner.
