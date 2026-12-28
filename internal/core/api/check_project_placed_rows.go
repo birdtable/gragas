@@ -37,6 +37,24 @@ func (c *placedCheck) unjudged(tool string, must []model.RuleID, msg string) {
 		Msg: msg + "; not judged: " + strings.Join(ids, ", ")})
 }
 
+// leftOut adds the row of the rules a tool's placed file lacks. Each must rule
+// of them is counted as not judged, and where the project can have it written
+// there the run is not ready.
+func (c *placedCheck) leftOut(l lackingLine) {
+	_, all := c.rulesOf(l.tool)
+	must := slices.DeleteFunc(slices.Clone(l.rules), func(id model.RuleID) bool { return !slices.Contains(all, id) })
+	if l.ends {
+		c.unjudged(l.tool, must, l.msg)
+		return
+	}
+	c.unchecked(l.msg)
+	for _, id := range must {
+		if !slices.Contains(c.out.Unread, id) {
+			c.out.Unread = append(c.out.Unread, id)
+		}
+	}
+}
+
 // unjudgedTool is unjudged over every must rule of tool.
 func (c *placedCheck) unjudgedTool(tool, msg string) {
 	_, must := c.rulesOf(tool)

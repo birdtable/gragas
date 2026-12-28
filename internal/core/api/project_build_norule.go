@@ -46,7 +46,7 @@ func (o ownSettings) noteNoRule(m plugin.Tool, in projectBooked, packages []plug
 		return line + ", since the project's parts (" + strings.Join(named, ", ") + ") have none"
 	}
 	to.notes, to.said = append(to.notes, said(asIs)), append(to.said, said)
-	to.lacking = append(to.lacking, said(o.say))
+	to.lacking = append(to.lacking, lackingLine{tool: tool, msg: said(o.say)})
 }
 
 // noteNoRuleUnbuilt says of each of tools no rule of which applies in the
