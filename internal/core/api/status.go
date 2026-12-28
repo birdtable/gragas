@@ -124,15 +124,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 		Unaged: got == nil && slices.ContainsFunc(grid.Cells, hasResult),
 	}
 	if ask.Files.State != "" {
-		in.StatePath = path.Join(l.Folder, ask.Files.State)
-		data, err := p.Tree.Read(l.Root, in.StatePath)
-		in.Present = !errors.Is(err, fs.ErrNotExist)
-		if in.Present {
-			if err == nil {
-				in.State, err = parseState(p.Owned, ask.NamesFile, in.StatePath, data)
-			}
-			in.Unread = err
-		}
+		in = withState(p, l, in, ask)
 	}
 	if l.Pin.Version != "" {
 		in = withdrawnFor(ctx, p, l, in, ask, names)
@@ -146,6 +138,11 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 	out.NotChecked = append(out.NotChecked, unjudgedLines(unjudgedOthers(ctx, p, ask.Releases, rep.Book, loginsThen(names.Mask)))...)
 	next := releaseAtPin(ctx, p, l, ProjectAsk{Releases: ask.Releases, NamesFile: ask.NamesFile})
 	out.Warnings = append(out.Warnings, publisherWarnings(p.Tree, l, got, next, loginsThen(names.Mask))...)
+	pkg, err := packageWarnings(ctx, p.Tree, l, ask.Files.Lock, names)
+	if err != nil {
+		return none, err
+	}
+	out.Warnings = append(out.Warnings, pkg...)
 	out.Holds = statusHolds(p, l, ask.Files, ask.Contracts, loginsThen(names.Mask))
 	if out.ProjectChecks, err = heldIn(ctx, p, l, asked, rep.Book); err != nil {
 		return none, err
@@ -156,6 +153,21 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 	}
 	out.RulesLeft, out.NotChecked = left, append(out.NotChecked, lines...)
 	return out, nil
+}
+
+// withState is in with this machine's state file, where there is one, or why it
+// could not be read.
+func withState(p port.Ports, l project.Loaded, in project.StatusInput, ask StatusAsk) project.StatusInput {
+	in.StatePath = path.Join(l.Folder, ask.Files.State)
+	data, err := p.Tree.Read(l.Root, in.StatePath)
+	in.Present = !errors.Is(err, fs.ErrNotExist)
+	if in.Present {
+		if err == nil {
+			in.State, err = parseState(p.Owned, ask.NamesFile, in.StatePath, data)
+		}
+		in.Unread = err
+	}
+	return in
 }
 
 // withdrawnFor is in with what the withdrawn list says of the pinned release,

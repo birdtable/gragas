@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:2c57a15aab0132e9967483bc350f5257317828da13e2a6e5cbd38a86ad753673`
+Listing digest: `sha256:15642465da90528432bb3e8bc47d7268d88cadd1dfb0146be0745c8f42bdb0d2`
 
-Listing sum: `d7787bcd8b0d3174b200e4832672764ee72004a3350122b6c5c585ae0d4ed737`
+Listing sum: `f2440089bf225f74781d0fff7cb7d91ca0c141cb22346cb425342b09d57fce16`
 
 ## internal/port
 
@@ -220,7 +220,7 @@ Listing sum: `d7787bcd8b0d3174b200e4832672764ee72004a3350122b6c5c585ae0d4ed737`
 
 ## internal/model
 
-1031 exported names.
+1032 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -1215,6 +1215,7 @@ Listing sum: `d7787bcd8b0d3174b200e4832672764ee72004a3350122b6c5c585ae0d4ed737`
 - `WarnArchived` (const) **internal**: `StatusWarningKind = "archived"` - The kinds of warning.
 - `WarnEngine` (const) **internal**: `StatusWarningKind = "engine"` - The kinds of warning.
 - `WarnLockMismatch` (const) **internal**: `StatusWarningKind = "lock"` - The kinds of warning.
+- `WarnPackage` (const) **internal**: `StatusWarningKind = "package"` - WarnPackage is an installed package, at the place the lock names, that is not the release the lock records, or nothing at that place.
 - `WarnPublisher` (const) **internal**: `StatusWarningKind = "publisher"` - WarnPublisher is a check of the release by a publisher the pin does not name.
 - `WarnWithdrawn` (const) **internal**: `StatusWarningKind = "withdrawn"` - The kinds of warning.
 - `Why` (type) **internal**: `struct{Cite string; New *NewDecision}` - Why is the decision a change of a rule's life stands on: one already in the book, cited by its slug, or a new one taken with the change.
@@ -2514,3 +2515,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `60ef3cee35f9d8ba6d516d6678be7d216e0e27dfd7a1278ecc42d3ec5dcd57f2` model.GateFinding has no Counts: each finding of a rule stands for that one rule. Internal.
 - step `8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01` port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal.
 - step `a9dc6b7f82089f7474c4ec8e44f8bfe4314f3963231db9419adce4f69f997331` model gains CausePlugin, and NotChecked gains Next, the line to type that cures a row, so placed agent files that were not held end check not ready. ProjectCheck.Word and Unjudged say so in their doc comments. Internal.
+- step `1acb84bc34152dffc61c2b7c564562cdb9a13d27ed3349fd5f6ea55bc830f6df` model gains WarnPackage, the kind of the warning by which status says, in check's words, that the installed package is not the release the lock records. Internal.

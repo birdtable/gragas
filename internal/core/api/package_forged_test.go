@@ -224,8 +224,16 @@ func TestAPinPastTheLockIsNotReadFromAFilledCopy(t *testing.T) {
 				t.Errorf("check = %v, %+v; want a finding that ends it, %q", checked.err, found, unread)
 			}
 			status := e.run(t, "status")
-			if w := status.status.Warnings; status.err != nil || len(w) != 1 || !strings.Contains(w[0].Msg, unread) {
-				t.Errorf("status = %v, %+v; want the warning %q", status.err, w, unread)
+			of := map[model.StatusWarningKind][]string{}
+			for _, w := range status.status.Warnings {
+				of[w.Kind] = append(of[w.Kind], w.Msg)
+			}
+			if w := of[model.WarnPublisher]; status.err != nil || len(w) != 1 || !strings.Contains(w[0], unread) {
+				t.Errorf("status = %v, %q; want the warning %q", status.err, w, unread)
+			}
+			// the package at the place is the pin's release, and not the lock's
+			if w := of[model.WarnPackage]; (len(w) == 1) != (place != "") || len(of) != 1+len(w) {
+				t.Errorf("status warns %q, want one of the package only where the lock names its place, and no other", of)
 			}
 		})
 	}

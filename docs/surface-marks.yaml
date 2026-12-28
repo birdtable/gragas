@@ -1056,3 +1056,5 @@ changes:
     reason: "port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal."
   - step: "a9dc6b7f82089f7474c4ec8e44f8bfe4314f3963231db9419adce4f69f997331"
     reason: "model gains CausePlugin, and NotChecked gains Next, the line to type that cures a row, so placed agent files that were not held end check not ready. ProjectCheck.Word and Unjudged say so in their doc comments. Internal."
+  - step: "1acb84bc34152dffc61c2b7c564562cdb9a13d27ed3349fd5f6ea55bc830f6df"
+    reason: "model gains WarnPackage, the kind of the warning by which status says, in check's words, that the installed package is not the release the lock records. Internal."
