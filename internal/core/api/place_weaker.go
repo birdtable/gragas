@@ -194,7 +194,11 @@ func (w weakerLines) leaveOpen(at project.WeakLine, line plugin.CompareLine, row
 	}
 	into := &w.own.keep.open[same]
 	into.line.Rules = withNew(into.line.Rules, at.Rules)
-	into.Rules = withNew(into.Rules, ask.Rules)
+	// from the true rules: two that are shown alike are two rules
+	into.Rules = nil
+	for _, rule := range into.line.Open(slices.Concat(w.skips(), w.own.keep.added), w.own.keep.today) {
+		into.Rules = append(into.Rules, say(string(rule)))
+	}
 }
 
 // coveredRow is said, a weaker line, with how long it is kept.
