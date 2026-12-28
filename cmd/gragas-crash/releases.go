@@ -98,6 +98,11 @@ func (h heldReleases) Held(ctx context.Context, from, version string) (model.Pla
 	return model.Placed{Root: model.Root(filepath.ToSlash(folder)), Info: info}, nil
 }
 
+// Filled answers port.ErrNotFetched: a cache no package filled holds no such copy.
+func (heldReleases) Filled(context.Context, string) (model.Root, error) {
+	return "", fmt.Errorf("%w: a release filled from an installed package", port.ErrNotFetched)
+}
+
 // Tag reads the message kept beside the release, with no copy of it needed.
 func (h heldReleases) Tag(_ context.Context, _, version string) (model.TagInfo, error) {
 	message, err := fs.ReadFile(os.DirFS(h.dir), version+".tag")

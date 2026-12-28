@@ -13,7 +13,6 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/contract"
-	"github.com/birdtable/gragas/internal/core/plugins"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
@@ -42,7 +41,9 @@ type upgradeRead struct {
 	given, givenHash string
 	// publishers are the publishers of checks the command says yes to.
 	publishers []string
-	said       sayer // a word of a stop as it may be said, before it is quoted
+	// packages reads a release from an installed package.
+	packages *upgradePackages
+	said     sayer // a word of a stop as it may be said, before it is quoted
 	// say is a word of the plan as the names list lets it be said.
 	say func(string) string
 }
@@ -81,11 +82,9 @@ type upgradeGot struct {
 	code codeYes
 	src  upgradeSource
 	to   pinnedRelease
+	// place is where the target is installed, for the next lock.
+	place string
 }
-
-// installedBuild is one installed build of the release: the folder it lies in,
-// relative to the project's root, and its version.
-type installedBuild struct{ at, version string }
 
 func refusedUpgrade(way wayOn, format string, args ...any) error {
 	return refusedOver(nil, way, format, args...)
@@ -101,18 +100,22 @@ func notReadyUpgrade(way wayOn, format string, args ...any) error {
 	return &upgradeStop{word: model.NotReady, wayOn: way, msg: fmt.Sprintf(format, args...)}
 }
 
-// fetched is the release pin names, fetched into the cache from the pin's own
-// source and held to what pin holds. One refused is refused with hint as the
-// way out; one that cannot be read is not ready.
-func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string) (pinnedRelease, error) {
+// fetched is the release pin names, as read reads it: fetched into the cache
+// from the pin's own source, or from an installed package, and held to what pin
+// holds. One refused is refused with hint as the way out; one that cannot be
+// read is not ready. A stop of read's own stays as it is.
+func (r upgradeRead) fetched(ctx context.Context, pin pinned, hint string, read moveReader) (pinnedRelease, error) {
 	rs := r.ask.Releases
 	rs.Fetch = true
-	got, err := readPinned(ctx, r.p, rs, pin)
+	got, err := read(ctx, r.p, rs, pin)
 	if err == nil {
 		return got, nil
 	}
 	if ctx.Err() != nil {
 		return pinnedRelease{}, ctx.Err()
+	}
+	if stop, ok := errors.AsType[*upgradeStop](err); ok {
+		return pinnedRelease{}, stop
 	}
 	why := err.Error()
 	if pe, ok := errors.AsType[*ParentError](err); ok && pe.Why != "" {
@@ -184,7 +187,7 @@ func (r upgradeRead) locked(ctx context.Context) (pinnedRelease, error) {
 	version := r.lock.ReleaseVersion()
 	pin := pinned{role: "release", rulebook: r.l.Pin.Rulebook, version: version, source: r.l.Pin.Source,
 		hash: r.lock.Fingerprint, field: r.lockFile + ": fingerprint", commit: r.lock.Commit}
-	got, err := r.fetched(ctx, pin, "put "+r.lockFile+" back as it was committed, or "+r.maintainer("whether release "+version+" was changed"))
+	got, err := r.fetched(ctx, pin, "put "+r.lockFile+" back as it was committed, or "+r.maintainer("whether release "+version+" was changed"), r.packages.ofLock)
 	if err != nil {
 		return pinnedRelease{}, err
 	}
@@ -253,43 +256,4 @@ func (r upgradeRead) kept(ctx context.Context) (machineState, error) {
 	}
 	tracked, err := trackedAt(ctx, r.l.Root, file, r.ask.OpenHistory)
 	return machineState{file: file, held: held, own: notOwn(file, tracked, err) == ""}, nil
-}
-
-// installed are the installed builds of the release, found where the tools'
-// plugins say one lies, old the release the lock holds: none when the project
-// installs none. Every build is at one version, or the project has not settled
-// which release it is moving to.
-func (r upgradeRead) installed(ctx context.Context, old pinnedRelease) ([]installedBuild, error) {
-	locates, err := installLocates(ctx, atRelease(r.p.Tree, old.held.Root, &old), r.ask.Plugins, old.book.Identity.Tested)
-	if err != nil {
-		if _, byPlugin := PluginNext(err); byPlugin || ctx.Err() != nil {
-			return nil, err
-		}
-		return nil, notReadyUpgrade(toType("gragas plugin list"), "whether a build of %s is installed is not known: %v", r.l.Pin.Rulebook, err)
-	}
-	repo, err := r.p.Tree.FS(r.l.Root)
-	if err != nil {
-		return nil, fmt.Errorf("read the project %s: %w", r.l.Root, err)
-	}
-	units, _, _, err := projectUnits(ctx, r.p, repo, r.l, r.ask, nil)
-	if err != nil {
-		return nil, projectNotReady(err)
-	}
-	copies, refused := installedCopies(r.p.Tree, r.l.Root, units, locates)
-	if len(refused) > 0 {
-		return nil, refusedUpgrade(advise("install the release again with the project's package manager "+againLine), "%s", refused[0].Msg)
-	}
-	var out []installedBuild
-	for _, c := range copies {
-		version, err := plugins.BuildVersion(r.p.Tree, c.dir, c.name, c.npm)
-		if err != nil {
-			return nil, refusedUpgrade(advise("install the release again with the project's package manager "+againLine), "the installed build %s gives no version: %v", c.at, err)
-		}
-		out = append(out, installedBuild{c.at, version})
-		if version != out[0].version {
-			return nil, refusedUpgrade(advise("install the release at one version with the project's package manager "+againLine),
-				"release %s is installed at %s, and release %s at %s: an upgrade moves the project to one release", out[0].version, out[0].at, version, c.at)
-		}
-	}
-	return out, nil
 }
