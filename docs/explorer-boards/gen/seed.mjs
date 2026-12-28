@@ -6,7 +6,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { VIEWS } from "./views.mjs";
 
-const file = fileURLToPath(new URL("../core/parts.seed.yaml", import.meta.url));
+const file = fileURLToPath(
+  new URL("../../../explorer/core/parts.seed.yaml", import.meta.url),
+);
 const cur = readFileSync(file, "utf8");
 const at = cur.indexOf("\n  - view: ", cur.indexOf("  - view: relations") + 1);
 const kept = at < 0 ? cur : cur.slice(0, at + 1);

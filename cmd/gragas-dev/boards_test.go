@@ -12,7 +12,7 @@ import (
 func TestTheBoardsCheckIsRedOnATreeWithNothingToRebuild(t *testing.T) {
 	t.Parallel()
 	root := t.TempDir()
-	for _, d := range []string{"explorer/boards", "docs/explorer-boards/canvas", "explorer/core"} {
+	for _, d := range []string{"docs/explorer-boards/gen", "docs/explorer-boards/canvas", "explorer/core"} {
 		if err := os.MkdirAll(filepath.Join(root, d), 0o700); err != nil {
 			t.Fatal(err)
 		}

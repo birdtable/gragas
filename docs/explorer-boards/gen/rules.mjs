@@ -1,5 +1,5 @@
 // The rules view: every rule, filtered, with live counts (S38, spec 17.2, 17.3).
-import { stand, markChip, esc, crumb, bar, STANDING } from "./lib.mjs";
+import { stand, markChip, esc, crumb, bar, STANDING, W } from "./lib.mjs";
 
 // A made-up rulebook: 96 rules. The shown rules are 8 of the 14 that match.
 const RULES = [
@@ -174,10 +174,10 @@ function skeleton(w) {
     return `<main class="main">${head}<div class="body"><aside class="rail">${Array.from({ length: 8 }, () => `<div class="sk" style="height:32px;margin-top:4px"></div>`).join("")}</aside><div class="col"><div class="list">${rows}</div></div></div></main>`;
   return `<main class="main">${head}${w === 900 ? `<div class="sk" style="height:44px"></div>` : `<div class="sk" style="height:44px"></div>`}<div class="list">${rows}</div></main>`;
 }
-function empty() {
+function empty(w) {
   return `<main class="main"><section class="msg" data-part="rules-empty">${crumb("rules-crumb", ["Rules"])}<h1>No rule matches</h1><p>No rule is retired and also carries the trial mark: a trial sits on enforced, reviewed or planned, never on a retired rule. <b>0</b> of 96 rules.</p><p>Remove a filter to see more. The last one you set was mark: trial.</p>${activeChips({ Standing: ["retired"], Mark: ["trial"] })}<div class="acts"><a class="btn p" data-part="rules-clear-all">Clear all filters</a><a class="btn" data-part="open-bars">See standing by part</a></div></section></main>`;
 }
-function error() {
+function error(w) {
   return `<main class="main"><section class="msg" data-part="rules-error" role="alert">${crumb("rules-crumb", ["Rules"])}<h1>No standing named enforcing</h1><p>The link filters by standing enforcing, and the rulebook has six standings: proposed, enforced, reviewed, planned, advisory, retired.</p><p>The rules are shown unfiltered below the link. Pick a standing to filter again.</p><div class="acts"><a class="btn p" data-part="rules-clear-all">Show all 96 rules</a><span class="search" data-part="search-action" style="height:44px">Search for a rule</span></div></section></main>`;
 }
 const body = (w, state) =>

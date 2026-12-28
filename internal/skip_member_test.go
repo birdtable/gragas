@@ -670,7 +670,7 @@ func TestTheCommitRunsAFormatMemberOnlyWhenAnInputIsStaged(t *testing.T) {
 		{"a Go file staged", "pkg/a.go", map[string]bool{"format": true, "tidy": true, "explorer-format": false, "boards": false}},
 		{"go.mod of the tools module staged", "tools/go.mod", map[string]bool{"format": true, "tidy": true, "explorer-format": false, "boards": false}},
 		{"an explorer file staged", "explorer/a.ts", map[string]bool{"format": false, "tidy": false, "explorer-format": true, "boards": false}},
-		{"a board script staged", "explorer/boards/build.mjs", map[string]bool{"format": false, "tidy": false, "explorer-format": true, "boards": true}},
+		{"a board script staged", "docs/explorer-boards/gen/build.mjs", map[string]bool{"format": false, "tidy": false, "explorer-format": true, "boards": true}},
 		{"the Taskfile staged", "Taskfile.yml", map[string]bool{"format": true, "tidy": true, "explorer-format": true, "boards": true}},
 		{"the parts seed staged", "explorer/core/parts.seed.yaml", map[string]bool{"format": false, "tidy": false, "explorer-format": true, "boards": true}},
 	}

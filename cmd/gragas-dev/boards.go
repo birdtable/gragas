@@ -26,10 +26,11 @@ const scriptTimeout = 10 * time.Minute
 const boardsUsage = `usage: gragas-dev boards check --node path [-C root]
 `
 
-// runBoards is the boards command. check rebuilds canvas/ and the parts seed from explorer/boards/
-// in a copy of the tree, with the node named, and fails when the copy's files differ from the
+// runBoards is the boards command. check rebuilds canvas/ and the parts seed from gen/ in a
+// copy of the tree, with the node named, and fails when the copy's files differ from the
 // tree's in either direction (a file missing or extra on either side is red). It replaces the
-// Taskfile's shell of mktemp, mkdir, cp and diff, which are not the same programs on every system.
+// Taskfile's shell of mktemp, mkdir, cp and diff, none of which is the same program on every
+// system.
 func runBoards(ctx context.Context, environ, args []string, stdout, stderr io.Writer) int {
 	talk := &say.Speaker{W: stderr}
 	if len(args) == 0 || args[0] != "check" {
@@ -39,7 +40,7 @@ func runBoards(ctx context.Context, environ, args []string, stdout, stderr io.Wr
 	fl := flag.NewFlagSet("boards check", flag.ContinueOnError)
 	fl.SetOutput(stderr)
 	node := fl.String("node", "", "the node that runs the scripts")
-	root := fl.String("C", ".", "the root holding docs/explorer-boards, explorer/boards and explorer/core")
+	root := fl.String("C", ".", "the root holding docs/explorer-boards and explorer/core")
 	if err := fl.Parse(args[1:]); err != nil || fl.NArg() != 0 || *node == "" {
 		talk.Text(boardsUsage)
 		return exitUsage
@@ -88,7 +89,7 @@ func boardsCheck(ctx context.Context, environ []string, root, node string) (prob
 	}
 	for _, script := range []string{"build.mjs", "seed.mjs"} {
 		var out bytes.Buffer
-		res, err := progRun{name: nodePath, args: []string{script}, dir: filepath.Join(tmp, "explorer", "boards"), env: environ,
+		res, err := progRun{name: nodePath, args: []string{script}, dir: filepath.Join(c, "gen"), env: environ,
 			timeout: scriptTimeout, stdout: &out, stderr: &out}.do(ctx)
 		if err == nil && res.Code != 0 {
 			err = errors.New(exitWords(res.Code))
@@ -103,25 +104,24 @@ func boardsCheck(ctx context.Context, environ []string, root, node string) (prob
 	}
 	problems = append(problems, diffs...)
 	if len(problems) > 0 {
-		problems = append(problems, "boards: canvas/ differs from a rebuild of explorer/boards/")
+		problems = append(problems, "boards: canvas/ differs from a rebuild of gen/")
 	}
 	seed := filepath.Join("explorer", "core", "parts.seed.yaml")
 	have, err1 := os.ReadFile(filepath.Join(root, seed))
 	want, err2 := os.ReadFile(filepath.Join(tmp, seed))
 	if err1 != nil || err2 != nil || !bytes.Equal(have, want) {
-		problems = append(problems, "boards: the parts seed differs from a rebuild of explorer/boards/")
+		problems = append(problems, "boards: the parts seed differs from a rebuild of gen/")
 	}
 	return problems, nil
 }
 
-// copyBoardInputs copies what the rebuild reads from root into tmp: explorer/boards, the Relations
-// pages and canvas.json of canvas/, and explorer/core. No Relations page is an error.
+// copyBoardInputs copies what the rebuild reads, from the tree at root into the folder tmp: gen/, the
+// Relations pages and canvas.json of canvas/, and explorer/core. No Relations page is an error.
 func copyBoardInputs(root, tmp string) error {
 	b := filepath.Join(root, "docs", "explorer-boards")
 	c := filepath.Join(tmp, "docs", "explorer-boards")
-	scripts := filepath.Join("explorer", "boards")
-	if err := os.CopyFS(filepath.Join(tmp, scripts), os.DirFS(filepath.Join(root, scripts))); err != nil {
-		return fmt.Errorf("copy explorer/boards: %w", err)
+	if err := os.CopyFS(filepath.Join(c, "gen"), os.DirFS(filepath.Join(b, "gen"))); err != nil {
+		return fmt.Errorf("copy fs: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Join(c, "canvas"), 0o700); err != nil {
 		return fmt.Errorf("mkdir all: %w", err)

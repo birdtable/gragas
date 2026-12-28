@@ -1,6 +1,6 @@
 // The rulebooks view: the chain a project reads, what each rulebook imports, the rule
 // maps between releases, and archived successors (S38, spec 6). Made-up rulebooks.
-import { esc } from "./lib.mjs";
+import { esc, bar } from "./lib.mjs";
 import {
   m,
   head,
@@ -50,15 +50,15 @@ const kindTag = (k) => `<span class="kt">${k}</span>`;
 const mk = (t) =>
   `<span class="st obs"><i aria-hidden="true">${{ same: "=", tighter: ">", weaker: "<", none: "." }[t]}</i>${t}</span>`;
 
-const chain = () =>
+const chain = (w) =>
   `<ol class="chain" data-part="rulebooks-chain" aria-label="The chain, base first">${CHAIN.map((c, i) => `<li data-part="rulebooks-link"><div class="lk${i === CHAIN.length - 1 ? " cur" : ""}"><div class="id">${c.id}</div><div class="tx">${esc(c.note)}</div><div class="tags">${kindTag(c.kind)}<span class="kt">v${c.ver}</span><span class="kt">${c.rules} rules</span>${i === CHAIN.length - 1 ? '<span class="kt">this project reads it</span>' : ""}</div></div></li>`).join("")}</ol>`;
 const imports = (w) =>
   `<section class="blk"><h2 class="sec">Imports and companions</h2><div data-part="rulebooks-imports">${IMPORTS.map(([i, k, t]) => `<a class="brow${w === 390 ? " stack" : ""}"><div class="main2"><div class="id">${i}</div><div class="tx">${esc(t)}</div></div><div class="tags">${kindTag(k)}</div></a>`).join("")}</div></section>`;
-const maps = () => {
+const maps = (w) => {
   const tbl = `<div class="scroll"><table class="pg" data-part="rulebooks-map"><tr><th>Left</th><th>Arrived at</th><th>Mark</th><th>Reason</th></tr>${MAPS.map(([a, b, c, d]) => `<tr data-part="rulebooks-map-row"><td class="mono">${a}</td><td class="mono">${b}</td><td>${mk(c)}</td><td style="white-space:normal">${d}</td></tr>`).join("")}</table></div>`;
   return `<section class="blk"><h2 class="sec">Rule map, acme-org 1.4.2 to acme-base 2.1.0</h2>${tbl}</section>`;
 };
-const arch = () =>
+const arch = (w) =>
   `<section class="blk"><h2 class="sec">Archived</h2><div data-part="rulebooks-archived">${ARCH.map(([i, t]) => `<a class="brow"><div class="main2"><div class="id">${i}</div><div class="tx">${esc(t)}</div></div><div class="tags">${kindTag("archived")}</div></a>`).join("")}</div></section>`;
 
 function defaultBody(w) {

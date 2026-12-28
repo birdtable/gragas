@@ -245,7 +245,6 @@ const scriptFiles = [
   "**/*.config.ts",
   "count-reporter.ts",
   "scripts/**",
-  "boards/**",
 ];
 const configFiles = [
   "*.config.js",
