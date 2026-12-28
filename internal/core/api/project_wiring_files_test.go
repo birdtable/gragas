@@ -88,8 +88,8 @@ func TestWiringNewFiles(t *testing.T) {
 }
 
 // TestABuildsLinesAreInTheWholeFiles: a build's lines come after the files are made, and the files are made
-// again with them; a hook held back stays held back, and a workflow stays whole. Planted failure: the files left as
-// they were.
+// again with them; a hook held back stays held back, and a CI file is still not given whole. Planted failure: the
+// files left as they were.
 func TestABuildsLinesAreInTheWholeFiles(t *testing.T) {
 	t.Parallel()
 	at := func(how model.WiringHow, text string) model.WiringLine {
@@ -97,7 +97,7 @@ func TestABuildsLinesAreInTheWholeFiles(t *testing.T) {
 	}
 	change := &Change{ways: &lineWays{"a": {at(model.WiringAsImport, "import a;"), at(model.WiringAsExported, "...a,")}}}
 	hook := model.WiringFile{File: "hooks/pre-commit", Unknown: "held", Executable: true}
-	flow := model.WiringFile{File: ".github/workflows/gragas.yml", Text: "the workflow\n"}
+	flow := model.WiringFile{File: ".github/workflows/gragas.yml", Unknown: noCI}
 	got := change.OneWayIn(model.ProjectWiring{
 		Lines: []model.WiringLine{
 			{Kind: model.WiringHook, Text: "a", Place: model.WiringPlace{How: model.WiringAsLine, File: hook.File, New: true, Executable: true}},

@@ -124,6 +124,16 @@ func TestAProjectWithAPlacedPresetIsMovedOffAReleaseWithNoRulebookByTheStepsItIs
 // which check ends done on.
 func onBuiltRelease(t *testing.T, edits ...func(*testing.T, builtSource)) (map[string]string, builtSource, builtRelease, string) {
 	t.Helper()
+	env, source, first, dir := initOnBuiltRelease(t, edits...)
+	checked(t, dir, env, "after init")
+	commitAll(t, dir, env)
+	return env, source, first, dir
+}
+
+// initOnBuiltRelease is onBuiltRelease before its first check, for a test whose
+// settings name something by the project's folder.
+func initOnBuiltRelease(t *testing.T, edits ...func(*testing.T, builtSource)) (map[string]string, builtSource, builtRelease, string) {
+	t.Helper()
 	env := ruleEnv(t)
 	shortFolders(t, env)
 	source := newBuiltSource(t, env)
@@ -137,8 +147,6 @@ func onBuiltRelease(t *testing.T, edits ...func(*testing.T, builtSource)) (map[s
 	dir := newFolder(t)
 	ends(t, "init on the first release", run(t, dir, env, append(source.initArgs(first), "--apply")...), 0, "done")
 	write(t, dir, "Taskfile.yml", gateTaskfile)
-	checked(t, dir, env, "after init")
-	commitAll(t, dir, env)
 	return env, source, first, dir
 }
 

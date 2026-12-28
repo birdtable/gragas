@@ -2,10 +2,16 @@ package journeys
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-proc/sandbox"
+	"github.com/birdtable/go-testkit/fake"
 )
 
 // ownPreset is the project's own file beside the placed preset.
@@ -104,13 +110,40 @@ func judgedByStandin(t *testing.T, s builtSource) {
 		"golangci-lint", `"entries", "build", "compare"`, placedWiring)
 }
 
+// linterServed gives check what it needs to read a config by the plugin of
+// golangci-lint: the network block, and a program outside the project that says
+// a version the plugin takes. It answers false on a system that has no block,
+// where check cannot end done.
+func linterServed(t *testing.T, dir string, env map[string]string) bool {
+	t.Helper()
+	const version = "1.5.0"
+	program := fake.Program(t, filestest.Private(t), "golangci-lint", fake.Out("golangci-lint has version "+version+"\n"), fake.Exit(0))
+	settings := env["GRAGAS_CONFIG"]
+	before := read(t, filepath.Dir(settings), filepath.Base(settings))
+	filestest.WriteFile(t, settings, []byte(before+"sandbox: netblock\ntool-paths:\n  "+strconv.Quote(rootName(t, dir))+":\n    golangci-lint@"+version+": "+strconv.Quote(program)+"\n"))
+	block, err := sandbox.Check(sandbox.Folders{}, "")
+	if errors.Is(err, sandbox.ErrNoSystem) {
+		return false
+	}
+	if err != nil || !block.Network {
+		t.Fatalf("sandbox.Check: %+v, %v, want a block that closes the network", block, err)
+	}
+	return true
+}
+
 // TestAKeptLineIsAppliedAndCheckEndsDone: a project with a weaker line and an
 // extra one of its own is asked about the weaker one, keeps it for good,
 // applies, and check ends 0 with the files for agents in place. Risk: a kept
 // line writes the pin and leaves what is made from the pin as it was.
 func TestAKeptLineIsAppliedAndCheckEndsDone(t *testing.T) {
 	t.Parallel()
-	env, _, _, dir := onBuiltRelease(t, takesFromNone, harnessAdded, judgedByStandin)
+	env, _, _, dir := initOnBuiltRelease(t, takesFromNone, harnessAdded, judgedByStandin)
+	if !linterServed(t, dir, env) {
+		ends(t, "with no block", run(t, dir, env, "check"), 4, "golangci-lint rules were not checked")
+		return
+	}
+	checked(t, dir, env, "after init")
+	commitAll(t, dir, env)
 	asPlanned(t, dir, env, "init --agents", "init", "--agents", moveHarness)
 	const own = "-errorlint\nmyown\n"
 	put(t, dir, map[string]string{ownPreset: own})
