@@ -17,6 +17,7 @@ import (
 const (
 	nestedPin     = `{"format":1,"rulebooks":[{"name":"example","source":"book"}],"tags":["part:go"]}` + "\n"
 	nestedOwnRow  = "x: a project of its own, not checked here"
+	oldNestedPin  = `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"
 	taskfileGated = "version: '3'\ntasks:\n  gate: {cmds: [echo]}\n"
 )
 
@@ -61,6 +62,35 @@ func TestCheckProjectLeavesANestedProjectOutAndNamesIt(t *testing.T) {
 		if !slices.Equal(got.Nested, []string{"x"}) {
 			t.Errorf("nested = %q, want x", got.Nested)
 		}
+	}
+}
+
+// Planted failures: a project in a folder whose pin has the old form is read by
+// the outer rules, or nothing says the way out; a format alone makes a folder a
+// project.
+func TestAFolderWithAPinOfTheOldFormIsAProjectOfItsOwn(t *testing.T) {
+	t.Parallel()
+	w, l := nestedProject(t, "format: 1\nparts: [go, ts]\n", map[string]string{"x/.gragas/pin.json": oldNestedPin})
+	got, err := checkIn(t, w, l, packages())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f := ofKind(got, model.GateToolConfig); len(f) != 0 || !slices.Equal(got.Nested, []string{"x"}) {
+		t.Errorf("findings = %+v, nested = %q, want none and x", f, got.Nested)
+	}
+	said := slices.ContainsFunc(messages(got), func(m string) bool {
+		return strings.HasPrefix(m, nestedOwnRow+": its pin has the old form") && strings.Contains(m, project.PinAnew)
+	})
+	if !said {
+		t.Errorf("not checked = %q, want x with the way out", messages(got))
+	}
+
+	w, l = nestedProject(t, "format: 1\nparts: [go]\n", map[string]string{"x/.gragas/pin.json": `{"format":1}` + "\n"})
+	if got, err = checkIn(t, w, l, packages()); err != nil {
+		t.Fatal(err)
+	}
+	if f := ofKind(got, model.GateToolConfig); len(f) != 1 || len(got.Nested) != 0 {
+		t.Errorf("a format alone: findings = %+v, nested = %q, want x's finding and no project", f, got.Nested)
 	}
 }
 
