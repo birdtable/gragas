@@ -23,6 +23,12 @@ func TestAWriteIsSaidByItsStepWhereverItsReasonIs(t *testing.T) {
 	if got := whyShown(&format.Names{}, run.Fault, "gragas check"); got != run.Fault {
 		t.Errorf("the reason as the tier contract shows it: %q", got)
 	}
+	// a step with no run writes by a value of its env as one with a run does
+	used := strings.Replace(flow, "      - env:", "      - uses: a/b@v1\n        env:", 1)
+	used = strings.Replace(used, "\n        run: echo x", "", 1)
+	if got := ShippedWords().read.ReadCIRun("ci.yml", []byte(used), "gragas check", "."); got.Held || got.After != "step 1 of the job a" {
+		t.Errorf("after a uses step: %+v", got)
+	}
 	seen := ciSeen{fault: run.Fault, spoiled: "in ci.yml, change step 1"}
 	f := missingStep(strings.Clone, "lint", "lint ./...", []model.RuleID{"a.b.1"}, seen, project.CICalled{})
 	if !strings.HasPrefix(f.Fix, seen.spoiled+"; or, ") {

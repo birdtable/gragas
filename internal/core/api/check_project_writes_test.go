@@ -33,3 +33,18 @@ func TestAStepThatWritesThePathIsNamedWithTheWayOut(t *testing.T) {
 	}
 	t.Error("no finding of the CI line")
 }
+
+// TestAStepThatWritesThePathIsNotAskedForAgainBesideAFileNotRead: a second CI
+// file is not read, and the line stands in the first after a step that writes.
+// Risk: a fix that says to add the line a second time.
+func TestAStepThatWritesThePathIsNotAskedForAgainBesideAFileNotRead(t *testing.T) {
+	t.Parallel()
+	now, without := wired(), wired()
+	now[wiredCI] = ciFile("      - run: echo x >> \"$GITHUB_PATH\"\n      - run: " + wiredCILine + "\n")
+	now[".github/workflows/large.yml"] = strings.Repeat("a\n", 5<<20)
+	delete(without, wiredCI)
+	got := ofKind(sinceIndexed(t, now, now, without, false, true), model.GateWiringMissing)
+	if len(got) != 1 || !strings.Contains(got[0].Fix, "change step 1") || strings.Contains(got[0].Fix, "add to ") {
+		t.Errorf("findings = %+v", got)
+	}
+}

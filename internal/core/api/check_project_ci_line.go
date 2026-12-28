@@ -107,6 +107,9 @@ func ciLine(ctx context.Context, in wiredProject, sought soughtLine, out model.P
 		seen.why = append(seen.why, "at the merge base, "+err.Error())
 	}
 	paste := addLine(wl, "run it as a step of your CI, after the install", shownWiring(mask, wl.Text))
+	if seen.spoiled != "" {
+		paste = mask(seen.spoiled)
+	}
 	line := "the line " + strconv.Quote(shownWiring(mask, wl.Text))
 	since := ""
 	if was {
@@ -127,7 +130,7 @@ func ciLine(ctx context.Context, in wiredProject, sought soughtLine, out model.P
 			msg = line + since + " is not found now: " + mask(strings.Join(why, "; "))
 		}
 		fix := "make the CI file readable to gragas"
-		if wl.Place.Unknown == "" {
+		if wl.Place.Unknown == "" || seen.spoiled != "" {
 			fix += ", or " + paste
 		}
 		out.Findings = append(out.Findings, gateFinding(model.GateWiringMissing, what, "", 0, msg, fix))
@@ -147,9 +150,6 @@ func ciLine(ctx context.Context, in wiredProject, sought soughtLine, out model.P
 	said := since + " is missing: "
 	if unsought {
 		said = " was not looked for: "
-	}
-	if seen.spoiled != "" {
-		paste = mask(seen.spoiled)
 	}
 	f := gateFinding(model.GateWiringMissing, what, first, 0, line+said+msg, paste)
 	f.Advisory = unsought
