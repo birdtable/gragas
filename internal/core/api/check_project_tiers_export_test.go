@@ -12,7 +12,7 @@ import (
 func TierFindings(repo fs.FS, rd Readers, t TierTable, today string) []model.GateFinding {
 	ask := ProjectAsk{Readers: rd, Tiers: t}
 	judged := tierInput{repo: repo, ask: ask, words: rd.Words.read, sources: sourcesOf(rd.Rows), date: today}.judge()
-	out, _ := judged.addTo(model.ProjectCheck{}, repo, ask, nil)
+	out, _ := judged.addTo(model.ProjectCheck{}, repo, ask, nil, []string{"gates"})
 	return out.Findings
 }
 

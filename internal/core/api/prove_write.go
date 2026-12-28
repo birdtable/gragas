@@ -122,7 +122,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 	r := proveRead{p: w.p, root: w.ask.Root, served: w.served}
 	var failed []model.GateFinding
 	tell := func(j proof.Job, err error) {
-		failed = append(failed, gateFinding(model.GateProofNotRun, j.Tool, "", 0, fmt.Sprintf("%s %s did not run: %v", j.Tool, j.Version, err), "mend what it says, then gragas prove --apply"))
+		failed = append(failed, gateFinding(model.GateProofNotRun, j.Tool, "", 0, fmt.Sprintf("%s %s did not run: %v", j.Tool, j.Version, err), notRunWayOn(err)))
 	}
 	var named []model.GateFinding
 	name := func(j proof.Job, err error) {
@@ -280,4 +280,12 @@ func proveGridAt(p port.Ports, root model.Root, file string) ([]byte, model.Proo
 		return nil, model.ProofGrid{}, fmt.Errorf("read the proof grid: %w", err)
 	}
 	return data, grid, nil
+}
+
+// notRunWayOn is the fix of a run that did not happen over err.
+func notRunWayOn(err error) string {
+	if errors.Is(err, proof.ErrNoTrees) {
+		return "make each side of the pair one file, not a folder, then gragas prove --apply"
+	}
+	return "mend what it says, then gragas prove --apply"
 }

@@ -14,17 +14,11 @@ import (
 // directly or through another: each dimension:name, as a pin declares it.
 type Implications map[string][]string
 
-// TagName is a tag of the rulebook as a project declares it: a part's tag is
-// its slug, and a kind's is "kind." and its slug.
-func TagName(dimension, tag string) string {
-	return dimension + ":" + strings.TrimPrefix(tag, model.KindDimension+".")
-}
-
 // ImplicationsOf are the implications of v's tags.
 func ImplicationsOf(v model.Vocabulary) Implications {
 	names, implies := map[string]string{}, map[string][]string{}
 	for _, t := range v.Tags {
-		names[t.ID], implies[t.ID] = TagName(t.Dimension, t.ID), t.Implies
+		names[t.ID], implies[t.ID] = model.TagName(t.Dimension, t.ID), t.Implies
 	}
 	out := Implications{}
 	for _, t := range v.Tags {

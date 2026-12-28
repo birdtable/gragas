@@ -24,10 +24,11 @@ import (
 func Main(m interface{ Run() int }) int { return mainKeeping(m, nil) }
 
 // MainCrash is Main for internal/journeys alone: it keeps the crash
-// settings, CrashSeedVar and CrashPointsVar, besides the shared list, and
-// nothing else; internal/testmain_test.go refuses it in any other TestMain.
+// settings, CrashSeedVar and CrashPointsVar, and GITHUB_ACTIONS, by which a
+// journey that approves a plugin is held to a CI runner, besides the shared
+// list, and nothing else; internal/testmain_test.go refuses it in any other TestMain.
 func MainCrash(m interface{ Run() int }) int {
-	return mainKeeping(m, nil, CrashSeedVar, CrashPointsVar)
+	return mainKeeping(m, nil, CrashSeedVar, CrashPointsVar, "GITHUB_ACTIONS")
 }
 
 // MainVacuous is Main for the root internal alone: it keeps

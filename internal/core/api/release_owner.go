@@ -72,7 +72,7 @@ func checkerName(name string) bool {
 func checkerFolders(in OwnerInputs) ([]OwnerFolder, error) {
 	folders := slices.Clone(in.Checkers)
 	for i, c := range folders {
-		if !checkerName(c.Name) || c.Name == GoAnalyzers {
+		if !checkerName(c.Name) || c.Name == release.GoAnalyzers {
 			called := ShownPieces([]string{c.Name}, []string{c.Name})[0]
 			// the = it was cut at may be a login's own, and so may a slash at its
 			// start, which would make a path of the whole. A folder that starts with
@@ -82,7 +82,7 @@ func checkerFolders(in OwnerInputs) ([]OwnerFolder, error) {
 			}
 			return nil, &release.Refusal{
 				Msg:  fmt.Sprintf("the checker name %q is not a name the release can hold", called),
-				Hint: "name a checker in lower case letters, digits and hyphens, and not " + GoAnalyzers, Advice: true,
+				Hint: "name a checker in lower case letters, digits and hyphens, and not " + release.GoAnalyzers, Advice: true,
 			}
 		}
 		if slices.ContainsFunc(folders[:i], func(o OwnerFolder) bool { return o.Name == c.Name }) {
@@ -93,7 +93,7 @@ func checkerFolders(in OwnerInputs) ([]OwnerFolder, error) {
 		}
 	}
 	if in.GoAnalyzers != "" {
-		folders = append(folders, OwnerFolder{Name: GoAnalyzers, Dir: in.GoAnalyzers})
+		folders = append(folders, OwnerFolder{Name: release.GoAnalyzers, Dir: in.GoAnalyzers})
 	}
 	return folders, nil
 }

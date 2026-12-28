@@ -64,7 +64,7 @@ func (out *scoped) add(r model.Rule, units []unit) {
 			out.exceptLines(string(r.ID), a.Except)
 		case project.Exempt:
 			out.exempt = append(out.exempt, exemptLine(string(r.ID), u.dir, a))
-		case project.OutOfScope, project.Undecided:
+		case project.OutOfScope, project.Undecided, project.LeftOut, project.NotTaken, project.Tie:
 		}
 	}
 	if in {
@@ -122,7 +122,7 @@ func unitVerdicts(b model.Book, units []unit) func(rule, file string) audit.Unit
 		switch units[at].scope.Applies(r).File(file, folderGlob) {
 		case project.Exempt:
 			return audit.UnitLifted
-		case project.OutOfScope, project.Undecided:
+		case project.OutOfScope, project.Undecided, project.LeftOut, project.NotTaken, project.Tie:
 			return audit.UnitOutside
 		case project.InScope:
 		}

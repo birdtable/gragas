@@ -162,7 +162,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
 		}, units, asked)
 		halt = errors.Join(tool.Halt, done())
-		out.NotChecked = append(out.NotChecked, unfollowedParts(l, p.Dependencies, rep.Book.Signs, tracked(), show)...)
+		out.NotChecked = append(out.NotChecked, unfollowedTags(l, rep.Book, p.Dependencies, tracked(), show)...)
 		showFiles(&tool, show)
 		read = slices.Concat(configs, said)
 		rows = append(rows, unjudgedTools(notByContract(bs), read, "no reader is held for this tool, so its rules were not checked")...)
@@ -185,7 +185,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	judged := tierInput{repo: repo, ask: ask, words: words, sources: sources, date: date, names: rep.names}.judge()
 	out.NotChecked = append(out.NotChecked, judged.rows...)
 	halt = errors.Join(halt, judged.result.Halt)
-	out, holds := judged.addTo(out, repo, ask, bs)
+	out, holds := judged.addTo(out, repo, ask, bs, l.Pin.Parts())
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date, memberSay(rep.names))...)
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
 	out = baselineChecks(ctx, p, l, date, ask, out)
@@ -195,12 +195,14 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = toolFileChecks(ctx, p.Tree, l, ask.Plugins, rep.Book.Identity.Tested, out)
 	rulebook := atRelease(p.Tree, l.Rulebook, got)
 	byDigest := len(out.Findings)
-	installed, rows, unread, lost := installedChecks(ctx, rulebook, l, units, ask, rep.Book.Identity.Tested)
+	copies := readInstalled(ctx, rulebook, l, ask, rep.Book.Identity.Tested)
+	installed, rows, unread, lost := installedChecks(l, units, copies)
+	installed = append(installed, copies.notHeldRuns(toolsInPlay(askedOf(bs, gone)))...)
 	out.Unread = mustHeldBy(rep.Book, bs, unread, liveRows(repo, date))
 	if lost != "" {
 		installed = append(installed, unheldRules(rep.Book, bs, lost, liveRows(repo, date))...)
 	}
-	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, rows...)
+	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, placeSaidOnce(out.NotChecked, rows)...)
 	var hooks []model.WiringLine
 	rulesOf := func(tool string) (int, []model.RuleID) {
 		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, liveRows(repo, date))
@@ -234,12 +236,12 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = baseFound(ctx, l, ask, mask, out)
 	out = wiringChecks(ctx, wiredProject{l, ask, repo}, hooks, mask, out)
 	out = ciApprovalChecks(repo, l, ships, ask.Tiers, mask, out)
-	out = ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, liveRows(repo, date), l.Records.Waivers.Waivers, date, rulebook.words()}.check(ctx, wiredProject{l, ask, repo}, mask, out)
+	out = ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, liveRows(repo, date), l.Records.Waivers.Waivers, date, rulebook.words(), copies.notHeldRuns, gone, rulebook.manifestsOf}.check(ctx, wiredProject{l, ask, repo}, mask, out)
 	out = presetLines(out, ask.Tiers, sc.by.inCI, rulebook.words(), mask)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
-	from := holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, refused: ask.Readers.Refused, unopened: sc.by.shut, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others}
+	from := holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, refused: ask.Readers.Refused, unopened: sc.by.shut, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others, own: out.Own, suppressed: out.Suppressed, counted: out.OwnCounted}
 	out.Holds = holdsRecord(l, from)
 	if out.Holds == nil && ask.read != nil {
 		ask.read.noRecord = whyNoRecord(from)

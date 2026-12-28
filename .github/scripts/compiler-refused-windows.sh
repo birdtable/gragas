@@ -18,8 +18,8 @@ red() {
 
 work="$(cygpath -u "$RUNNER_TEMP")/compiler-refused"
 mkdir -p "$work"
-go test ./internal/cli/root -run '^TestAProjectsCheckAloneAsksForTheCompiler$' -v -count=1 2>&1 | tee "$work/wish.out"
-grep -q -- '^--- PASS: TestAProjectsCheckAloneAsksForTheCompiler' "$work/wish.out" || red "the row that a project's check asks for the compiler did not run"
+go test ./internal/cli/root -run '^TestAProjectsCheckAndBuildsAskForTheCompiler$' -v -count=1 2>&1 | tee "$work/wish.out"
+grep -q -- '^--- PASS: TestAProjectsCheckAndBuildsAskForTheCompiler' "$work/wish.out" || red "the row that a project's check asks for the compiler did not run"
 
 name=blockedcode.test.exe
 go test -c -o "$work/$name" ./internal/host/plugin

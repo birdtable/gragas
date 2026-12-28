@@ -77,6 +77,9 @@ type PluginApproval struct {
 	// Harness is set for a harness plugin alone, which has no tool, grant,
 	// preset or install words.
 	Harness *PluginHarness `json:"harness,omitempty"`
+	// Copy says where the release's copy came from and what vouches for it, for
+	// a plugin of a release that no fetch brought here; "" for any other.
+	Copy string `json:"copy,omitempty"`
 	// Approved is whether Digest is approved on this machine now. Recorded is
 	// true on the answer of a run that wrote the approval.
 	Approved bool `json:"approved"`

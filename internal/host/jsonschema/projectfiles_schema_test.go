@@ -158,6 +158,8 @@ func TestTheReportNamesNoProject(t *testing.T) {
 		"holds": false, "holds.held": false, "holds.half": false, "holds.reader": false,
 		"holds.open": false, "holds.open[].rule": false, "holds.open[].why": false,
 		"places": false, "places[].place": false, "places[].values": true,
+		"own_unexplained": false, "suppressed": false, "suppressed[].rule": false,
+		"suppressed[].count": false, "suppressed[].uncited": false,
 		"unjudged": false, "unjudged[].rulebook": false, "unjudged[].as": false, "unjudged[].rules": false,
 		"waivers": false, "waivers[].rule": false, "waivers[].path": true, "waivers[].until": false,
 	}

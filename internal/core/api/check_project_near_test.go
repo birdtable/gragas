@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -64,5 +65,28 @@ func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
 	}
 	if strings.Join(named, " ") != "docs/standin.yml src/legacy/standin.config.js docs/.markdownlint.jsonc src/legacy/eslint.config.js tools/.github/standin.yml tools/.github/only.yml" {
 		t.Errorf("named %q; rows %+v", named, got.NotChecked)
+	}
+}
+
+// TestAStrayConfigCostsTheOwnLinesNoCount: the count covers the root's and the
+// packages' configs, so a config elsewhere has its row and takes no number.
+//
+// Risk: one config in a test folder leaves a project uncounted for good.
+func TestAStrayConfigCostsTheOwnLinesNoCount(t *testing.T) {
+	t.Parallel()
+	got, _, err := placedProject{
+		own:      "d on\n",
+		manifest: ownConfig(),
+		wrap: func(_ *port.Ports, a *coreapi.ProjectAsk) {
+			a.OpenHistory = func() (port.History, error) { return indexed{paths: []string{"docs/standin.yml"}}, nil }
+		},
+	}.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.OwnCounted || !slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool {
+		return strings.HasPrefix(n.Msg, "docs/standin.yml was not read")
+	}) {
+		t.Errorf("counted %v; want the row and a count; rows %+v", got.OwnCounted, got.NotChecked)
 	}
 }

@@ -192,7 +192,9 @@ func (b *ruleStoreBook) plan(ctx context.Context, p port.Ports, ch ruleChange) (
 	chain := release.ReadFile(b.history)
 	entry.Format, entry.Number, entry.Previous = model.FormatVersion, chain.Next(), chain.Last()
 	entry.Who, entry.When = b.who, p.Clock.Now().UTC().Format("2006-01-02T15:04:05Z")
-	h := sha256Of(command, planBytes(ch.writes, ch.copies))
+	// A review writes nothing but its line, so its plan is of the digest it is of.
+	// No other change has one, and its plan is of its writes alone.
+	h := sha256Of(command, append(planBytes(ch.writes, ch.copies), entry.Reviewed...))
 	entry.Plan, entry.Command = h, command
 	line, err := jsonl.Marshal(entry)
 	if err != nil {

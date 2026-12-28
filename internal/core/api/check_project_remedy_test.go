@@ -17,7 +17,8 @@ import (
 // remedy every finding of the tiers gets.
 func TestTheRemedyOfAMissingTaskfileSaysWhatToWrite(t *testing.T) {
 	t.Parallel()
-	w, l := projectOf(t, goRules(rule("go.errors.1", "proposed", "task", "lint")), map[string]string{"go.mod": "module example.org/p\n"}, "go")
+	w, l := projectOf(t, goRules(rule("go.errors.1", "proposed", "task", "lint")), map[string]string{"go.mod": "module example.org/p\n"}, "go", "gates")
+	followGates(w, goRules(rule("go.errors.1", "proposed", "task", "lint")))
 	a := asked()
 	a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets)
 	got, err := checkIn(t, w, l, a)

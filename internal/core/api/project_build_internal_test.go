@@ -169,7 +169,7 @@ func TestCheckIsNotGreenWhereTheBuildLeavesOutAChangedPlacedFile(t *testing.T) {
 		from: toPlace{files: []project.PlaceFile{{Tool: "standin", Name: "other.json"}}}}
 	c.rulesOf = func(string) (int, []model.RuleID) { return 0, nil }
 	c.ask.Plugins.Plugins, c.ask.Plugins.Root = installed{pl: openedBuild{}}, root
-	if err := c.tool(t.Context(), "standin"); err != nil {
+	if _, err := c.tool(t.Context(), "standin"); err != nil {
 		t.Fatal(err)
 	}
 	if said := fmt.Sprint(c.out.NotChecked); !strings.Contains(said, "other.json") {

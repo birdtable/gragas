@@ -14,13 +14,13 @@ import (
 func TestSeenNamesThePartsTheFilesShow(t *testing.T) {
 	t.Parallel()
 	signs := []model.Sign{
-		{Part: "web", Pattern: "**/*.tsx"},
-		{Part: "go", Pattern: "**/go.mod"},
-		{Part: "go", Pattern: "**/*.mod"},
-		{Part: "sql", Pattern: "**/*.sql"},
+		{Tag: "web", Pattern: "**/*.tsx"},
+		{Tag: "go", Pattern: "**/go.mod"},
+		{Tag: "go", Pattern: "**/*.mod"},
+		{Tag: "sql", Pattern: "**/*.sql"},
 	}
 	got := project.Seen(signs, []string{"ui/b.tsx", "svc/go.mod", "go.mod", "ui/a.tsx"}, nil)
-	want := []project.SeenPart{{Part: "go", File: "go.mod", More: 1}, {Part: "web", File: "ui/a.tsx", More: 1}}
+	want := []project.SeenTag{{Tag: "go", File: "go.mod", More: 1}, {Tag: "web", File: "ui/a.tsx", More: 1}}
 	if !slices.Equal(got, want) {
 		t.Errorf("Seen = %+v, want %+v", got, want)
 	}
@@ -32,10 +32,10 @@ func TestSeenNamesThePartsTheFilesShow(t *testing.T) {
 func TestSeenNamesThePartsTheDependenciesShow(t *testing.T) {
 	t.Parallel()
 	signs := []model.Sign{
-		{Part: "react", Dependency: "react"},
-		{Part: "react", Dependency: "react-dom"},
-		{Part: "ts", Dependency: "typescript"},
-		{Part: "ts", Pattern: "**/package.json"},
+		{Tag: "react", Dependency: "react"},
+		{Tag: "react", Dependency: "react-dom"},
+		{Tag: "ts", Dependency: "typescript"},
+		{Tag: "ts", Pattern: "**/package.json"},
 	}
 	got := project.Seen(signs, []string{"package.json"}, []project.Dependency{
 		{Name: "react-dom", Manifest: "package.json"},
@@ -43,7 +43,7 @@ func TestSeenNamesThePartsTheDependenciesShow(t *testing.T) {
 		{Name: "typescript", Manifest: "package.json"},
 		{Name: "reactive", Manifest: "a/package.json"},
 	})
-	want := []project.SeenPart{{Part: "react", File: "package.json", Dependency: "react-dom"}, {Part: "ts", File: "package.json"}}
+	want := []project.SeenTag{{Tag: "react", File: "package.json", Dependency: "react-dom"}, {Tag: "ts", File: "package.json"}}
 	if !slices.Equal(got, want) {
 		t.Errorf("Seen = %+v, want %+v", got, want)
 	}
@@ -52,7 +52,7 @@ func TestSeenNamesThePartsTheDependenciesShow(t *testing.T) {
 func TestTickAddsTheSeenPartsAndTakesNoneOff(t *testing.T) {
 	t.Parallel()
 	cs := []model.LayerChoice{{Slug: "l", Parts: []model.PartChoice{{Slug: "go"}, {Slug: "ts", On: true}, {Slug: "sql"}}}}
-	got := project.Ticked(project.Tick(cs, []project.SeenPart{{Part: "go"}}))
+	got := project.Ticked(project.Tick(cs, []project.SeenTag{{Dimension: "part", Tag: "go"}, {Dimension: "library", Tag: "sql"}}))
 	if !slices.Equal(got, []string{"go", "ts"}) {
 		t.Errorf("Tick then Ticked = %v, want go and ts", got)
 	}

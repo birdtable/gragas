@@ -171,7 +171,8 @@ type Governance struct {
 	CheckerProof ProofLevel `json:"checker_proof,omitempty"`
 	// DecisionRequired says a promotion needs a recorded decision. Decides.
 	DecisionRequired bool `json:"decision_required"`
-	// TrialReleases is the longest a trial lasts, in releases. Decides.
+	// TrialReleases is the releases a trial's window takes; the window takes
+	// 30 days too. Decides.
 	TrialReleases int `json:"trial_releases"`
 	// ReviewDays is the default cadence of a rule's review-by date, in days.
 	// Decides.

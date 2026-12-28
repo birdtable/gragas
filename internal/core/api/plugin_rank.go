@@ -38,9 +38,9 @@ func (e *UnservedTools) Unwrap() error { return ErrNotReady }
 // PluginNext is the line to type after a read ended by the plugins: the
 // install of a tool no plugin serves, what to do about a lock that lacks a row,
 // the one approval of a project's plugins, the approval of one Open refuses
-// anywhere else, or the listing where the newest version of one is not known or
-// does not open; false for any other error. PluginProse says when it is no line
-// but words.
+// anywhere else, the listing where the newest version of one is not known or
+// does not open, or how to get a release its source did not confirm; false for
+// any other error. PluginProse says when it is no line but words.
 func PluginNext(err error) (string, bool) {
 	if _, ok := errors.AsType[*UnservedTools](err); ok {
 		return "gragas plugin add <folder>", true
@@ -60,11 +60,17 @@ func PluginNext(err error) (string, bool) {
 	if _, ok := errors.AsType[*newestUnread](err); ok {
 		return "gragas plugin list", true
 	}
+	if u, ok := errors.AsType[*unconfirmedCopy](err); ok {
+		return u.next(), true
+	}
 	return "", false
 }
 
 // PluginProse says that what PluginNext gives for err is what to do in words.
 func PluginProse(err error) bool {
+	if _, ok := errors.AsType[*unconfirmedCopy](err); ok {
+		return true
+	}
 	gap, ok := errors.AsType[*UnrowedLock](err)
 	return ok && gap.Older == ""
 }
