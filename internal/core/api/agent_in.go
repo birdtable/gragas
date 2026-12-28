@@ -91,7 +91,7 @@ func harnessAt(ctx context.Context, trust port.Trust, from harnessesFrom, root m
 // and the engine's version.
 func AgentsIn(ctx context.Context, p port.Ports, root model.Root, names []string, ask ProjectAsk) func(l Lines, run, engine string) *Change {
 	o := openHarnesses(ctx, p.Trust, harnessesFrom{bundles: p.Bundles, line: ask.Line}, root, slices.Compact(slices.Sorted(slices.Values(names))))
-	return func(l Lines, run, engine string) *Change { return o.change(p, root, ask, l, run, engine) }
+	return func(l Lines, run, engine string) *Change { return pinFirst(o.change(p, root, ask, l, run, engine)) }
 }
 
 // opened are the harnesses of an opt-in as they were opened: the names, where

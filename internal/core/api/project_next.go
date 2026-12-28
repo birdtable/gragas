@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -98,4 +99,21 @@ func lockRefused(tree port.Tree, root model.Root, err error) error {
 		return projectNotReady(missing)
 	}
 	return err
+}
+
+// pinFirst is c with a plan that refuses a pin with no rulebooks member before
+// it reads the lock, which would refuse over it first.
+func pinFirst(c *Change) *Change {
+	plan := c.spec.Plan
+	c.spec.Plan = func(ctx context.Context) (model.Plan, error) {
+		pin, err := c.p.Tree.Read(c.root, projectPinPath)
+		if err == nil {
+			err = planAnew(project.MissingRulebooks(projectPinPath, pin))
+			if err != nil {
+				return model.Plan{}, err
+			}
+		}
+		return plan(ctx)
+	}
+	return c
 }

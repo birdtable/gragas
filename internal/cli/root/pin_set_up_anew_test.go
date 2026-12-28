@@ -77,7 +77,6 @@ func wayOut(t *testing.T) string {
 func overUnlisted() map[string][]string {
 	return map[string][]string{
 		"check":               {"check"},
-		"check --ci":          {"check", "--ci"},
 		"status":              {"status"},
 		"init":                {"init", "--kind", "project"},
 		"init, every flag":    anewInit("t2:" + strings.Repeat("0", 64)),

@@ -99,7 +99,7 @@ func AgentsOut(p port.Ports, root model.Root, names []string, l Lines, run, engi
 		Record: record,
 	})
 	ch.closing = func() (string, string) { return strings.TrimPrefix(alsoLeft(kept), "; "), "" }
-	return ch
+	return pinFirst(ch)
 }
 
 // writtenPaths are the files the project's lock says gragas wrote, which are what
