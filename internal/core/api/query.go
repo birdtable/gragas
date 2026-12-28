@@ -288,7 +288,7 @@ func notAnswered(ctx context.Context, q model.QueryAsk, err error) error {
 	case errors.Is(err, port.ErrNotSelect):
 		return &model.QueryRefused{Err: port.ErrNotSelect, Msg: "a query is one SELECT that only reads the tables: it parses, it changes nothing, it opens no file and no address, and it calls no function that runs other SQL"}
 	case errors.Is(err, context.DeadlineExceeded):
-		return &model.QueryRefused{Err: context.DeadlineExceeded, Msg: "the query ran longer than a query may"}
+		return outOfTime(q, err)
 	}
 	if stop, ok := errors.AsType[*model.QueryStopped](err); ok {
 		return &model.QueryRefused{Msg: shownWhy(q, stop.Why)}
