@@ -1872,34 +1872,6 @@ linters:
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/scaletest$
             - github.com/birdtable/gragas/internal/wcag$
-        layer-host-git:
-          list-mode: lax
-          files: ["**/internal/host/git/**"]
-          deny:
-            - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7, arch.ports.6: an adapter imports the port, the leaves, the one bundle judge, the one trust walk and the table of endings (host/term hands it the kit), never another adapter or the core; internal/model/plugin is the plugin contract's types, which port.StepRunner carries and host/tool's step runner answers in, with the caps of a step it holds a read to; shared packages of the row: internal/host/toml and internal/host/treepin"
-          allow:
-            - github.com/birdtable/gragas/internal/canon$
-            - github.com/birdtable/gragas/internal/config/testing$
-            - github.com/birdtable/gragas/internal/digest$
-            - github.com/birdtable/gragas/internal/exit$
-            - github.com/birdtable/gragas/internal/host/git$
-            - github.com/birdtable/gragas/internal/host/treepin$
-            - github.com/birdtable/gragas/internal/host/trust$
-            - github.com/birdtable/gragas/internal/model$
-            - github.com/birdtable/gragas/internal/model/plugin$
-            - github.com/birdtable/gragas/internal/ordered$
-            - github.com/birdtable/gragas/internal/pathglob$
-            - github.com/birdtable/gragas/internal/pluginbundle$
-            - github.com/birdtable/gragas/internal/port$
-            - github.com/birdtable/gragas/internal/port/contracttest$
-            - github.com/birdtable/gragas/internal/port/testing$
-            - github.com/birdtable/gragas/internal/repo/archivetest$
-            - github.com/birdtable/gragas/internal/repo/gatetest$
-            - github.com/birdtable/gragas/internal/repo/nettest$
-            - github.com/birdtable/gragas/internal/repo/repotest$
-            - github.com/birdtable/gragas/internal/scaletest$
-            - github.com/birdtable/gragas/internal/wcag$
         layer-host-jsonschema:
           list-mode: lax
           files: ["**/internal/host/jsonschema/**"]
@@ -2066,6 +2038,35 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/scaletest$
+            - github.com/birdtable/gragas/internal/wcag$
+        layer-host-git:
+          list-mode: lax
+          files: ["**/internal/host/git/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7, arch.ports.6, go.concurrency.7: what every adapter may, and internal/watch, which this adapter alone imports: it starts no goroutine of its own, and a fetch is held to its bound by a look beside it"
+          allow:
+            - github.com/birdtable/gragas/internal/canon$
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/digest$
+            - github.com/birdtable/gragas/internal/exit$
+            - github.com/birdtable/gragas/internal/host/git$
+            - github.com/birdtable/gragas/internal/host/treepin$
+            - github.com/birdtable/gragas/internal/host/trust$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/model/plugin$
+            - github.com/birdtable/gragas/internal/ordered$
+            - github.com/birdtable/gragas/internal/pathglob$
+            - github.com/birdtable/gragas/internal/pluginbundle$
+            - github.com/birdtable/gragas/internal/port$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
+            - github.com/birdtable/gragas/internal/watch$
             - github.com/birdtable/gragas/internal/wcag$
         layer-host-clock:
           list-mode: lax
@@ -2467,6 +2468,22 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/scaletest$
+        layer-watch:
+          list-mode: lax
+          files: ["**/internal/watch/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7, go.concurrency.7: a leaf imports nothing of gragas's; no adapter starts a goroutine or a ticker, so the one an adapter needs lives here, with its package's leak check"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
+            - github.com/birdtable/gragas/internal/watch$
         layer-answer:
           list-mode: lax
           files: ["**/internal/answer/**"]
@@ -4601,6 +4618,30 @@ linters:
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
             - pkg: plugin
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+        pure-watch:
+          list-mode: strict
+          files: ["**/internal/watch/**", "!$test"]
+          allow:
+            - context$
+            - fmt$
+            - sync$
+            - time$
+            - github.com/birdtable/gragas
+          deny:
+            - pkg: os
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: os/exec
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net$
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net/http
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: syscall
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: unsafe
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: plugin
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
         pure-answer:
           list-mode: strict
           files: ["**/internal/answer/**", "!$test"]
@@ -4981,7 +5022,7 @@ linters:
             - pkg: github.com/birdtable/go-files/journal/
               desc: "arch.ports.6: github.com/birdtable/go-files/journal is imported by internal/host/fs only"
         own-birdtable-go-files-lock:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/work.go", "!**/internal/host/trust/work_test.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/work.go", "!**/internal/host/trust/work_test.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/host/git/cache_land.go", "!**/internal/host/git/shallow_lock_test.go", "!**/internal/host/git/land_wait_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/lock$
               desc: "arch.ports.6: github.com/birdtable/go-files/lock is imported by internal/host/fs only"

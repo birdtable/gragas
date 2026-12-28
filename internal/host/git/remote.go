@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -97,10 +98,8 @@ func (g *Git) fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 		return "", g.failed("the releases cache could not be written", err)
 	}
 	defer g.done(w, &err)
-	if err := g.cache(ctx, repo, w); err != nil {
-		return "", err
-	}
-	if err := g.fetchInto(ctx, repo, w, fetch, src, append(vals, t)); err != nil {
+	g.noteFetch(from, t.text)
+	if err := g.releaseReceived(ctx, cacheRepository{cache, name, repo}, w, remoteFetch{fetch, src, append(vals, t)}, t); err != nil {
 		return "", err
 	}
 	ref, err := parseRev("refs/tags/" + t.text)
@@ -133,6 +132,67 @@ func (g *Git) fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 	return model.Root(folder), nil
 }
 
+// errReleaseTime ends a release's fetch that took releaseTime.
+var errReleaseTime = errors.New("the release's fetch took its whole time")
+
+// releaseReceived is received of the release tag t, the whole of it held to
+// g.release: git's own deadline of the fetch from the source is no shorter,
+// so it is this one limit that ends it.
+func (g *Git) releaseReceived(ctx context.Context, r cacheRepository, w work, f remoteFetch, t value) error {
+	// gitrun scales a verb's deadline by its own wait over deadline, so a
+	// test's shorter wait leaves git's own limit past the one below
+	f.v.v.Long, f.v.v.Deadline = false, releaseTime
+	within, cancel := context.WithTimeoutCause(ctx, g.release, errReleaseTime)
+	defer cancel()
+	err := g.received(within, r, w, f, landTag(t))
+	if _, refused := errors.AsType[*Refused](err); err == nil || refused || !errors.Is(context.Cause(within), errReleaseTime) {
+		return err
+	}
+	out := g.late(model.ErrFetchLate, model.ErrFetchLate.Error()+": git fetch of the tag "+t.text,
+		fmt.Errorf("the fetch did not end before the deadline (%s): %w", spoken(g.release), err))
+	if failed, ok := errors.AsType[*Failed](out); ok {
+		failed.deadline = true
+	}
+	return out
+}
+
+// noteFetch says that the release tag names is about to be fetched from
+// from, and how long that may take, with what Say hides of the line hidden.
+func (g *Git) noteFetch(from, tag string) {
+	if g.cfg.Note == nil {
+		return
+	}
+	line := "fetching release " + strings.TrimPrefix(tag, "v") + " of " + from + "; this may take up to " + spoken(g.release)
+	if g.cfg.Say != nil {
+		line = g.cfg.Say(line)
+	}
+	g.cfg.Note(line)
+}
+
+// spoken is d as a line says it: in minutes where it is two whole ones or
+// more.
+func spoken(d time.Duration) string {
+	if d >= 2*time.Minute && d%time.Minute == 0 {
+		return strconv.Itoa(int(d/time.Minute)) + " minutes"
+	}
+	return d.String()
+}
+
+// noSmartProtocol says of a source that its host serves files alone.
+const noSmartProtocol = "does not serve git's smart protocol, which gragas needs"
+
+// errNoSmartProtocol marks the failure of a fetch from such a host.
+var errNoSmartProtocol = errors.New(noSmartProtocol)
+
+// fetched names what the fetch v with vals brings: the tip, for a verb tipOf
+// made, and otherwise the tag, vals' last.
+func fetched(v verb, vals []value) string {
+	if strings.Contains(v.v.Name, "-tip") {
+		return "the tip of the default branch"
+	}
+	return "the tag " + vals[len(vals)-1].text
+}
+
 // fetchInto runs fetch into the cache's repo with vals, its source last or
 // before its tag: a fetch from a host with no credential helper has the run's
 // own empty folder as its HOME, so it reads no account's config, and an ssh
@@ -140,15 +200,18 @@ func (g *Git) fetch(ctx context.Context, from, tag string) (_ model.Root, err er
 // known_hosts line that fixes it. A failure names what was fetched: the
 // tip, for a verb tipOf made, and otherwise the tag, vals' last.
 func (g *Git) fetchInto(ctx context.Context, repo string, w work, fetch verb, src value, vals []value) error {
-	what := "the tip of the default branch"
-	if !strings.HasPrefix(fetch.v.Name, "fetch-tip") {
-		what = "the tag " + vals[len(vals)-1].text
-	}
+	what := fetched(fetch, vals)
 	in, ssh := g.fetchInput(w, fetch)
 	if _, err := g.run(ctx, repo, fetch, in, vals...); err != nil {
 		if ssh && hostKeyUnknown(err) {
 			host, port := hostOf(src.text)
 			return knownHosts(host, port).refused("ssh found that the account's known_hosts holds no key, or another key, for the host " + host + " (port " + cmp.Or(port, "22") + ")")
+		}
+		if errors.Is(err, gitrun.ErrDeadline) {
+			return g.late(model.ErrFetchLate, model.ErrFetchLate.Error()+": git fetch of "+what, err)
+		}
+		if dumbHost(err) {
+			return g.late(errNoSmartProtocol, "git fetch of "+what+" failed: the source "+noSmartProtocol+"; use an address of it that does", err)
 		}
 		return g.answer("git fetch of "+what+" failed", err)
 	}
@@ -621,6 +684,13 @@ func hostKeyUnknown(err error) bool {
 		}
 	}
 	return false
+}
+
+// dumbHost says whether git ended on a host that serves only files, which a
+// fetch with no history cannot be made from.
+func dumbHost(err error) bool {
+	ex, ok := errors.AsType[*gitrun.Exited](err)
+	return ok && strings.Contains(string(ex.Stderr), "dumb http transport does not support shallow capabilities")
 }
 
 // cache makes the bare repository of the cache at repo, once. gitrun

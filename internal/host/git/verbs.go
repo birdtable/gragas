@@ -145,11 +145,13 @@ func verbPlaced() verb {
 
 // fetchVerb is a fetch by transport, with the -c pairs of its transport
 // before it, its own options after it, and its source and the tag's
-// refspec after --end-of-options.
+// refspec after --end-of-options. It takes the commit asked for and
+// its tree with no history (--depth=1), all a release or a tip is read from,
+// so the source has to speak git's smart protocol.
 func fetchVerb(name, transport string, pairs []gitrun.Arg, own []string, source gitrun.Kind, kinds []gitrun.Kind) verb {
 	spec := slotTagSpec()
 	args := slices.Concat(pairs, words("-c", "transfer.fsckObjects=true",
-		"fetch", "--no-tags", "--no-write-fetch-head", "--no-auto-gc", "-q"),
+		"fetch", "--depth=1", "--keep", "--no-tags", "--no-write-fetch-head", "--no-auto-gc", "-q"),
 		words(own...), words("--end-of-options"), []gitrun.Arg{gitrun.Slot(source), gitrun.Slot(spec)})
 	return verb{v: gitrun.Verb{Name: name, Args: args, Max: maxStdout, Objects: true, Long: true, Writes: true,
 		NoAccount: true, Bare: true, Transports: []string{transport}},

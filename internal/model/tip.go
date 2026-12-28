@@ -20,4 +20,8 @@ type TipFile struct {
 	// path that kept tip holds no file at.
 	// Decides: whether the answer says the file is as of Commit and not live.
 	Cached bool
+	// Unread is, beside Cached, the words that say why the source was not
+	// read where it is not that it could not be reached, and else "". Display
+	// only.
+	Unread string
 }

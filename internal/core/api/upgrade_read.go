@@ -242,7 +242,7 @@ func (r upgradeRead) source(ctx context.Context) (upgradeSource, error) {
 		return upgradeSource{}, notReadyUpgrade(advise(r.reach()), "the withdrawn list of %s could not be read: %v", r.l.Pin.Rulebook, err)
 	}
 	if read.Cached {
-		return upgradeSource{}, notReadyUpgrade(advise(r.reach()), "the source of %s could not be reached, and a withdrawn list kept from an earlier fetch does not say what is withdrawn today", r.l.Pin.Rulebook)
+		return upgradeSource{}, notReadyUpgrade(advise(r.reach()), "the source of %s %s, and a withdrawn list kept from an earlier fetch does not say what is withdrawn today", r.l.Pin.Rulebook, read.Unread)
 	}
 	return upgradeSource{versions: versions, list: read.List, kept: kept}, nil
 }

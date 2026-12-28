@@ -1064,3 +1064,5 @@ changes:
     reason: "model gains NotChecked.Refused and CausePlugin says its second case, coreapi UnrunPlugin and IsUnrunPlugin, port ErrNotCompiled and the audit rows Unrun and Refused, so a plugin whose module does not compile at its first call ends a command not ready with a next step. Internal but for the port's, which is experimental."
   - step: "882ac77fa7a0f22782ed626bba29296de3a5eaa77733292f69fa33c86729487a"
     reason: "model.ExplainedRule gains Asked, the id or alias a rule was asked by where explain took several in one call. Display only."
+  - step: "b0f2108e2670ccda53e221181db1b667a6b087590a3e9cec7b5eff412fb81406"
+    reason: "model gains ErrFetchLate and FetchLateNext, a fetch that ended at the deadline, and internal/watch gains While, the look beside a fetch that holds it to its bound, so the command says the host did not finish in time and what to do next. Experimental."
