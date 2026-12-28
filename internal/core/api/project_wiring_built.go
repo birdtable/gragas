@@ -39,10 +39,6 @@ func builtLines(m modelplugin.Tool, lines []modelplugin.AddLine, build string, w
 		if l.Form == modelplugin.LineFormList {
 			how = model.WiringAsEntry
 		}
-		// a value for a key of a config is one quoted word, so where it ends is seen
-		if l.At != "" {
-			text = strconv.Quote(text)
-		}
 		line := model.WiringLine{Kind: model.WiringImport, Tool: m.Tool, Text: text}
 		out = append(out, atPlace(line, w.in(how, file, modelplugin.Shown(l.At)), ""))
 	}
@@ -66,17 +62,34 @@ func moduleLines(tool, target string, n int, w wired, file string) []model.Wirin
 	}
 }
 
+// saidText is l's text as a person is shown it: a value for a key of a config
+// is one quoted word, so where it ends is seen.
+func saidText(l model.WiringLine) string {
+	if l.Place.At != "" {
+		return strconv.Quote(l.Text)
+	}
+	return l.Text
+}
+
 // noteLines adds to to's notes each of lines, held to the names list as every
 // other line of the wiring is.
 func noteLines(lines []model.WiringLine, to *toPlace) {
 	said := func(say func(string) string, at int) string {
 		l := SaidWiring(say, model.ProjectWiring{Lines: slices.Clone(lines)}).Lines[at]
-		return l.Tool + " needs a line, which gragas never writes: " + l.Text + " goes in " + l.Where
+		return l.Tool + " needs a line, which gragas never writes: " + saidText(l) + " goes in " + l.Where
 	}
 	for i := range lines {
 		to.notes = append(to.notes, said(asIs, i))
 		to.said = append(to.said, func(say func(string) string) string { return said(say, i) })
 	}
+}
+
+// askedSaid is lines as the names list lets them be said, nil for none.
+func askedSaid(say func(string) string, lines []model.WiringLine) []model.WiringLine {
+	if len(lines) == 0 {
+		return nil
+	}
+	return SaidWiring(say, model.ProjectWiring{Lines: slices.Clone(lines)}).Lines
 }
 
 // projectFolder is the folder of the project below the root, as the places of

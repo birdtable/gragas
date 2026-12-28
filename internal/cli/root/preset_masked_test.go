@@ -200,3 +200,40 @@ func TestPresetsLineToTypeIsNotGivenWithAListedName(t *testing.T) {
 		}
 	}
 }
+
+// TestAFreshCopyIsNotAskedOfOverAListedLine: preset --fresh at a terminal, over
+// a changed placed file with a listed name in a line that goes, shows the plan
+// with the name hidden, asks nothing, writes nothing and names no flag.
+// Risk: a yes to a line that was not shown, and the line lost. Planted: the
+// masked words as the plan's own lines.
+func TestAFreshCopyIsNotAskedOfOverAListedLine(t *testing.T) {
+	t.Parallel()
+	const listed, at = "quuxzorb", ".gragas/presets/" + presetNamed + "/standin.conf"
+	const mine = "keep " + listed + "\n"
+	j, _ := releasedInit(t, presetShipped(), "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	j.sc.out.ShipsBuilds(string(j.root), presetShipped())
+	if code := j.run(); code != exit.Done {
+		t.Fatalf("init ends %d\n%s", code, j.told())
+	}
+	j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: j.file(pinPath), ".gragas/lock.json": j.file(".gragas/lock.json"), at: mine})
+	names := filepath.Join(t.TempDir(), "names")
+	j.sc.out.SeedOutside(names, listed+"\n")
+	j.p.Config.NamesFile = names
+	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"y"}})
+	lines, screens := len(j.sc.out.Said), len(j.sc.out.Shown)
+	j.p.Args = []string{"preset", "--fresh"}
+	code := j.run()
+	all := strings.Join(j.sc.out.Said[lines:], "\n")
+	for _, s := range j.sc.out.Shown[screens:] {
+		all += "\n" + said(s)
+	}
+	if code != exit.Declined || strings.Contains(all, listed) || !strings.Contains(all, "<name>") || !strings.Contains(all, "can't be shown under the names list") {
+		t.Errorf("exit %d, want %d with the plan shown masked and nothing asked:\n%s", code, exit.Declined, all)
+	}
+	if strings.Contains(all, "--apply") {
+		t.Errorf("--apply is named, which --fresh does not go with:\n%s", all)
+	}
+	if got := j.file(at); got != mine {
+		t.Errorf("the file holds %q, want it as it was", got)
+	}
+}

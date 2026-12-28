@@ -29,11 +29,12 @@ import (
 
 // beforeRun are the calls a TestMain may make. None reads the tree: the
 // first six run the tests and exit (crashMain is Main keeping the crash
-// settings, in crashMainFile alone), flag's two declare a flag,
-// and the rest are a child's entries, which answer at once, from os.Args or the
-// environment, that the run of the tests is not their child.
-// crashMain is the TestMain that keeps the crash settings from the run that
-// started the tests, and crashMainFile the one file whose TestMain may call
+// settings and GITHUB_ACTIONS, in crashMainFile alone), flag's two declare a flag,
+// firstRuntime makes a runtime in memory, in firstRuntimeFile alone, and the rest
+// are a child's entries, which answer at once, from os.Args or the environment,
+// that the run of the tests is not their child.
+// crashMain is the TestMain that keeps the crash settings and GITHUB_ACTIONS from
+// the run that started the tests, and crashMainFile the one file whose TestMain may call
 // it: any other would let them, or a name like them, through its isolation.
 // vacuousMain and vacuousMainFile are the same for the root internal's
 // VACUOUS_CHECK, and actionsMain and actionsMainFile for internal/repo/tools'
@@ -48,6 +49,9 @@ const (
 	vacuousMainFile = "internal/layers_test.go"
 	actionsMain     = "configtest.MainActions"
 	actionsMainFile = "internal/repo/tools/main_test.go"
+
+	firstRuntime     = "plugin.FirstCompilerRuntime"
+	firstRuntimeFile = "internal/host/plugin/runtime_test.go"
 )
 
 // keepingMain is a Main of configtest that keeps a name beside the shared
@@ -57,7 +61,7 @@ type keepingMain struct{ call, file, keeps string }
 // keepingMains is every such Main.
 func keepingMains() []keepingMain {
 	return []keepingMain{
-		{crashMain, crashMainFile, "the crash settings"},
+		{crashMain, crashMainFile, "the crash settings and GITHUB_ACTIONS"},
 		{vacuousMain, vacuousMainFile, "the vacuous check's flag"},
 		{actionsMain, actionsMainFile, "GITHUB_ACTIONS and CI"},
 	}
@@ -91,6 +95,12 @@ func beforeRun() []string {
 		// gragas's held word or probe word first (the sandboxed level): in a
 		// run of the tests it answers from os.Args[1] alone and reads nothing
 		"heldChild",
+		// host/plugin's one runtime under wazero's compiler, made and closed
+		// before its parallel tests, which would race on the version wazero
+		// writes as the first is made: it reads nothing of the tree, and wazero's
+		// version comes from the binary's own build record. It goes away with
+		// the first wazero release that sets its version at init (its #2536)
+		firstRuntime,
 	}
 }
 
@@ -119,6 +129,8 @@ func earlyReads(fset *token.FileSet, files map[string]*ast.File) (found []string
 						found = append(found, at(x.Pos())+": TestMain calls "+name+" before m.Run")
 					} else if k, ok := keeperOf(name); ok && rel != k.file {
 						found = append(found, at(x.Pos())+": TestMain calls "+name+", which only "+k.file+" may: it keeps "+k.keeps)
+					} else if name == firstRuntime && rel != firstRuntimeFile {
+						found = append(found, at(x.Pos())+": TestMain calls "+name+" before m.Run, which only "+firstRuntimeFile+" may")
 					}
 				case *ast.CompositeLit:
 					if id, ok := x.Type.(*ast.Ident); ok {
@@ -870,7 +882,7 @@ func isMaker(c *ast.CallExpr, f *ast.File) bool {
 }
 
 // TestOnlyTheJourneysKeepTheCrashSettings: configtest.MainCrash keeps
-// CRASH_SEED and CRASH_POINTS through a package's isolation, so a TestMain
+// CRASH_SEED, CRASH_POINTS and GITHUB_ACTIONS through a package's isolation, so a TestMain
 // that calls it anywhere but internal/journeys is a finding
 // (tests.isolation.1); the control is the journeys' own TestMain. The same
 // holds configtest.MainVacuous, which keeps VACUOUS_CHECK, to the root
@@ -903,6 +915,25 @@ func TestOnlyTheJourneysKeepTheCrashSettings(t *testing.T) {
 			t.Errorf("%s: the control was refused: %v", c.rel, found)
 		case c.want != "" && (len(found) != 1 || !strings.Contains(found[0], c.want)):
 			t.Errorf("%s: found %v, want one finding naming %q", c.rel, found, c.want)
+		}
+	}
+}
+
+// TestOnlyThePluginHostsTestsMakeARuntimeFirst: firstRuntime is a call before
+// m.Run in internal/host/plugin's TestMain alone, so a func of that name
+// anywhere else is a finding.
+func TestOnlyThePluginHostsTestsMakeARuntimeFirst(t *testing.T) {
+	t.Parallel()
+	src := "package p\n\nfunc TestMain(m *testing.M) {\n\t" + firstRuntime + "()\n\tos.Exit(configtest.Main(m))\n}\n"
+	for rel, want := range map[string]int{firstRuntimeFile: 0, "internal/core/plugin/main_test.go": 1} {
+		fset := token.NewFileSet()
+		f, err := parser.ParseFile(fset, rel, src, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found, _ := earlyReads(fset, map[string]*ast.File{rel: f})
+		if len(found) != want || want == 1 && !strings.Contains(found[0], "which only "+firstRuntimeFile+" may") {
+			t.Errorf("%s: found %v, want %d naming %s", rel, found, want, firstRuntimeFile)
 		}
 	}
 }

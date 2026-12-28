@@ -391,7 +391,7 @@ func Vars() []Var {
 			"a path that is not absolute and clean; a file it names that does not exist is not ready"},
 		{NamesFileVar, "unset: the names-file key, else no names check", "the private names file, over the names-file key",
 			"a path that is not absolute and clean; a file that cannot be read, holds a bad pattern, or has a line that begins with 64 hexadecimal digits and holds more (such as a letter count) is not ready"},
-		{BaseRefVar, "unset: the base-ref key, else check in a rulebook is not ready", "the base ref check in a rulebook holds HEAD's history against, over the base-ref key",
+		{BaseRefVar, "unset: the base-ref key, else as that key's row says", "the base ref check, in a rulebook and in a project, holds HEAD's history against, over the base-ref key",
 			refRefused},
 		{GitVar, "unset: the programs.git key, else no git", "git's absolute path, over the programs.git key: how a CI runner names git, such as the one `command -v git` prints; gragas does not look for git on `PATH`",
 			"an empty value is unset; a path that is not absolute and clean is refused; a git that is unsafe to run is refused as programs.git's is"},

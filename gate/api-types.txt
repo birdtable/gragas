@@ -3,6 +3,9 @@
 # (api_types); the count falls as types are deleted, and rises only by a ruling
 # that names each new type, with its reason on the line above it. Review holds
 # the ruling and the reason: no test reads the merge base or asks for one.
+# AskedLines: the lines preset and upgrade ask a person to add, which they
+# print as their document.
+AskedLines
 AuditPlugins
 # BindAsk: who asks for a bind, where, and how the tool is asked for its
 # entry, handed whole to Bind.
@@ -50,6 +53,9 @@ FoundTools
 Help
 HelpCommand
 Init
+# InitPackage: the installed package one run of init may take its release from,
+# and what the source said of it; the command makes one and hands it to each form.
+InitPackage
 JournalListing
 JournalRun
 Kept
@@ -127,6 +133,9 @@ Restoration
 RestoreAsk
 RestoreFile
 Result
+# ReviewAsk: the checker a review is of, its reviewer and the folders its files
+# are read from, handed whole to PlanCheckerReview.
+ReviewAsk
 ShippedFile
 Spec
 StatusAsk

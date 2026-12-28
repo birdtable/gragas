@@ -39,8 +39,9 @@ func (s *session) seeParts(ctx context.Context, c coreapi.ProjectChoices) ([]mod
 	return choices, lines
 }
 
-// seeKinds says which kinds the tracked files show, names hidden.
-func (s *session) seeKinds(ctx context.Context, c coreapi.ProjectChoices) {
+// seeOtherTags says which kinds, and which tags of other dimensions than the
+// part's, the tracked files show, names hidden.
+func (s *session) seeOtherTags(ctx context.Context, c coreapi.ProjectChoices) {
 	root, ok := s.folder()
 	if !ok {
 		return
@@ -49,7 +50,7 @@ func (s *session) seeKinds(ctx context.Context, c coreapi.ProjectChoices) {
 	if err != nil {
 		return // the run ends not ready on the same list, and says why
 	}
-	for _, line := range coreapi.SeeKinds(ctx, root, func() (port.History, error) { return s.p.History(dryRun) }, s.p.World.Dependencies, c, say) {
+	for _, line := range coreapi.SeeOtherTags(ctx, root, func() (port.History, error) { return s.p.History(dryRun) }, s.p.World.Dependencies, c, say) {
 		s.sayReport(line)
 	}
 }

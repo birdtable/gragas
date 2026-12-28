@@ -31,6 +31,12 @@ func exemptionRow(rule, path string) string {
 func toolFix(kind string, f audit.Finding) string {
 	add := "add under exemptions: in " + project.ExemptionsFile + " (create it with that one key if the project has none) the row "
 	switch {
+	case f.Absent():
+		fix := absentFix(kind, f.File) + ", or " + add + exemptionRow(f.Rule, "")
+		if f.OfOneRule() {
+			return fix
+		}
+		return fix + ", and one like it for each other rule the project does not take"
 	case f.Key == "":
 		// several rules off for the same paths: audit folds them into one
 		return "take those paths out of what " + f.Tool + " is told to ignore or turn off in " + f.File + ", or add under exemptions: in " + project.ExemptionsFile + " a row for each of those rules"
@@ -77,4 +83,15 @@ func toolKind(sources []audit.Source, tool string) string {
 // gateFinding is a finding of the project check.
 func gateFinding(kind model.GateKind, entity, file string, line int, msg, fix string) model.GateFinding {
 	return model.GateFinding{Kind: kind, Entity: entity, Msg: msg, Fix: fix, File: file, Line: line}
+}
+
+// absentFix is what to add where the config file of a tool is not there.
+func absentFix(kind, file string) string {
+	switch kind {
+	case audit.KindTaskNames:
+		return "add " + file + " with each task the finding names"
+	case kindRuleFiles:
+		return "add " + file + " whose ruleDirs names a folder, and in that folder the rulebook's rule file of each id the finding names"
+	}
+	return "add " + file + " with the setting of each key the finding names"
 }

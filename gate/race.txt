@@ -82,6 +82,7 @@ internal/model/contract
 internal/model/plugin
 internal/ordered
 internal/pathglob
+internal/pinedit
 internal/pluginbundle
 internal/port
 internal/port/contracttest

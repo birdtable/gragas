@@ -67,7 +67,7 @@ func CheckerCode(in CheckerInputs) ([]model.CheckerRecord, []model.BundleRefusal
 			refuse(c.Name, "%v", err)
 		}
 		r.Digest, r.TestsPresent = d, c.Tests != ""
-		r.ReviewedBy = reviewersOf(in.History, c.Name, d)
+		r.ReviewedBy = ReviewersOf(in.History, c.Name, d)
 		for _, why := range ownWhys(c, d, in.Governance, in.Owners, r.ReviewedBy) {
 			refuse(c.Name, "%s", why)
 		}
@@ -87,9 +87,9 @@ func carriedAs(carried []model.CheckerArtifact, c model.Checker) (model.CheckerA
 	return carried[i], true
 }
 
-// reviewersOf are the people the history records as having reviewed the
+// ReviewersOf are the people the history records as having reviewed the
 // artifact name at the digest d, each once, in the order of the history.
-func reviewersOf(history []model.HistoryEntry, name, d string) []string {
+func ReviewersOf(history []model.HistoryEntry, name, d string) []string {
 	var out []string
 	for _, h := range history {
 		if h.Kind == model.CheckerReviewKind && h.Entity == "checker:"+name && string(h.Reviewed) == d && d != "" && !slices.Contains(out, h.Who) {
@@ -105,29 +105,60 @@ func unnamedPublisher(publisher string) string {
 	return fmt.Sprintf("its publisher %s is not among the governance's checker publishers", publisher)
 }
 
-// unreviewed is the reason code of publisher at the digest d is refused for
-// want of a second reviewer, "" where one of reviewers is one: an owner of
-// the rulebook who is not the publisher, letter for letter. Of each other it
-// says which of the two it is not. No command records a review, so the words
-// name the rulebook's own line as what can be changed.
-func unreviewed(d, publisher string, owners, reviewers []string) string {
+// ReviewerFault is why a review by who counts for nothing, "" where it counts:
+// who is an owner of the rulebook and not the checker's publisher, letter for
+// letter.
+func ReviewerFault(who, publisher string, owners []string) string {
+	switch {
+	case who == publisher:
+		return "is its publisher's own"
+	case !slices.Contains(owners, who):
+		return "is by no owner of the rulebook"
+	}
+	return ""
+}
+
+// unreviewed is the reason the code of publisher at the digest d is refused for want of a second reviewer, "" where one of reviewers
+// is one. Of each other it says why it doesn't count. It names the review that
+// is missing and then record, how one is recorded.
+func unreviewed(d, publisher string, owners, reviewers []string, record string) string {
 	counted := ""
 	var not []string
 	for _, who := range reviewers {
-		switch {
-		case who == publisher:
-			not = append(not, "the one by "+who+" is its publisher's own")
-		case !slices.Contains(owners, who):
-			not = append(not, "the one by "+who+" is by no owner of the rulebook")
-		default:
+		why := ReviewerFault(who, publisher, owners)
+		if why == "" {
 			return ""
 		}
+		not = append(not, "the one by "+who+" "+why)
 	}
 	if len(not) > 0 {
 		counted = " that counts (" + strings.Join(not, "; ") + ")"
 	}
-	return fmt.Sprintf("the governance requires a second reviewer, and no %s entry%s records one at %s; this gragas cannot record a review, so what can be changed is checker_second_reviewer in rulebook.json", model.CheckerReviewKind, counted, d)
+	return fmt.Sprintf("no review%s is recorded of its files at %s, and the governance requires a second reviewer, an owner who is not its publisher: %s", counted, d, record)
 }
+
+// GoAnalyzers is the name of the row of checkers.jsonl whose files are the
+// folder --go-analyzers names, and not one below the folder of --checkers.
+const GoAnalyzers = "go-analyzers"
+
+// byCommand is how the review of the checker name, one of rows, is recorded in a
+// rulebook kept in tables: with each folder that rows need, as their release
+// needs it.
+func byCommand(name string, rows []model.CheckerRecord) string {
+	analyzers := func(r model.CheckerRecord) bool { return r.Name == GoAnalyzers }
+	folders := ""
+	if slices.ContainsFunc(rows, func(r model.CheckerRecord) bool { return !analyzers(r) }) {
+		folders += " --checkers <folder>"
+	}
+	if slices.ContainsFunc(rows, analyzers) {
+		folders += " --go-analyzers <folder>"
+	}
+	return "that owner reads the files, then records it with gragas release review " + name + folders + " --reviewer <owner>"
+}
+
+// byHand is how a review is recorded in a rulebook with a checker.yaml a folder,
+// which gragas release review does not write to.
+const byHand = "that owner reads the files, then adds the " + model.CheckerReviewKind + " entry to history.jsonl"
 
 // RowCode is each record of a built checker, one for each row of a rulebook's
 // checkers.jsonl whether or not the book declares that checker too, with who the history records as
@@ -139,14 +170,14 @@ func RowCode(rows []model.CheckerRecord, gov model.Governance, owners []string, 
 	var out []model.CheckerRecord
 	var refused []model.BundleRefusal
 	for _, r := range rows {
-		r.ReviewedBy = reviewersOf(history, r.Name, r.Digest)
+		r.ReviewedBy = ReviewersOf(history, r.Name, r.Digest)
 		if !r.TestsPresent {
 			refused = append(refused, model.BundleRefusal{Subject: "checker code " + r.Name, Why: "it has no tests: its row of checkers.jsonl names, by the key tests, no path that holds a committed file with something in it"})
 		}
 		if !slices.Contains(gov.CheckerPublishers, r.Publisher) {
 			refused = append(refused, model.BundleRefusal{Subject: "checker code " + r.Name, Why: unnamedPublisher(r.Publisher)})
 		}
-		if why := unreviewed(r.Digest, r.Publisher, owners, r.ReviewedBy); gov.CheckerSecondReviewer && why != "" {
+		if why := unreviewed(r.Digest, r.Publisher, owners, r.ReviewedBy, byCommand(r.Name, rows)); gov.CheckerSecondReviewer && why != "" {
 			refused = append(refused, model.BundleRefusal{Subject: "checker code " + r.Name, Why: why})
 		}
 		out = append(out, r)
@@ -165,7 +196,7 @@ func ownWhys(c model.Checker, d string, gov model.Governance, owners, reviewers 
 	if !slices.Contains(gov.CheckerPublishers, c.Publisher) {
 		out = append(out, unnamedPublisher(c.Publisher))
 	}
-	if why := unreviewed(d, c.Publisher, owners, reviewers); gov.CheckerSecondReviewer && why != "" {
+	if why := unreviewed(d, c.Publisher, owners, reviewers, byHand); gov.CheckerSecondReviewer && why != "" {
 		out = append(out, why)
 	}
 	return out

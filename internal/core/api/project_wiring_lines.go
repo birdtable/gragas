@@ -46,7 +46,14 @@ func installLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files w
 	if err != nil {
 		return nil, fmt.Errorf("the install line of %s: %w", tool, err)
 	}
+	outside, err := outsideLines(tool, m.Programs, w.Install, ask)
+	if err != nil {
+		return nil, fmt.Errorf("the install outside the project of %s: %w", tool, err)
+	}
 	note := installPlace(tool, m.Programs)
+	if len(outside) > 0 {
+		note += ", by the two lines below"
+	}
 	if raises := installRaises(w); raises != "" {
 		note += ". " + raises
 	}
@@ -60,7 +67,22 @@ func installLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files w
 	line := model.WiringLine{Kind: model.WiringInstall, Tool: tool, Text: text}
 	// the note names the shell and that it is run once, so it is the whole place
 	line.Place, line.Where = model.WiringPlace{How: model.WiringAsCommand}, note
-	return append(out, line), nil
+	if pnpmInstalls(w.Install, packageManagerBelow(files.repo, files.above)) {
+		line.Where += ". " + pnpmUndecided
+	}
+	return append(append(out, line), outside...), nil
+}
+
+// pnpmUndecided is said of an install line pnpm runs. gragas never prints the
+// flag that lets a package's script run: the person decides.
+const pnpmUndecided = "From pnpm 11, where a package has an install script the project hasn't decided on, pnpm adds " +
+	"it and ends with ERR_PNPM_IGNORED_BUILDS: run pnpm approve-builds '!<package>' to refuse the script, or pnpm " +
+	"approve-builds <package> to let it run, which is not tied to the installed version, and commit pnpm-workspace.yaml"
+
+// pnpmInstalls says whether manager's own words for words are pnpm's.
+func pnpmInstalls(words []string, manager packageManager) bool {
+	own, unsaid := manager.Install(words)
+	return unsaid == "" && len(own) > 0 && own[0] == "pnpm"
 }
 
 // onTrialSays is what is said of the install line of a tool whose rules are all
@@ -207,4 +229,35 @@ func lineOrWords(line LineMaker, argv []string) (string, error) {
 		words[i] = fmt.Sprintf("%q", w)
 	}
 	return "run the program " + strings.Join(words, " ") + " (the program, then its words), by hand", nil
+}
+
+// WithoutHook is the one row of the plan that names the wired tools no hook runs, each with why, "" when there are
+// none.
+func WithoutHook(w model.ProjectWiring) string {
+	rows := make([]string, len(w.NoHook))
+	for i, n := range w.NoHook {
+		rows[i] = n.Tool + " (" + n.Why + ")"
+	}
+	if len(rows) == 0 {
+		return ""
+	}
+	return "no hook line runs " + strings.Join(rows, ", ")
+}
+
+// ToolsFromRules is the one row of the plan that says which tools the rules
+// chose, "" when the tools were named or the rules use none.
+func ToolsFromRules(w model.ProjectWiring) string {
+	if len(w.FromRules) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("--tools names no tool, so the rules of the parts and kinds choose them: %s", strings.Join(w.FromRules, ", "))
+}
+
+// WithoutAdapter is the one row of the plan that names the tools the release
+// ships no adapter for, "" when every tool has one.
+func WithoutAdapter(w model.ProjectWiring) string {
+	if len(w.Without) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("the release ships no adapter for %s, so no import and no install line is printed for them", strings.Join(w.Without, ", "))
 }

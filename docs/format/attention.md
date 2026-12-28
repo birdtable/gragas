@@ -1,7 +1,7 @@
 ---
 type: spec
 status: current
-as-of: 2026-12-22
+as-of: 2026-12-28
 ---
 
 # Attention inputs
@@ -33,7 +33,7 @@ The explorer's attention view lists the items rule by rule, from a release's bun
 
 - It asks for a source, an example pair and a decision of every rule it lists, a proposed one too. A may needs a pair only once it has a binding, and a decision is asked only where `governance.decision_required` says so.
 - A review is overdue for an active rule only.
-- It also lists a trial past its window, one that has shipped in as many releases as `governance.trial_releases`, and a rule a linter now holds that the agent or review text of the last release still shows as not enforced.
+- It also lists a trial past its window, one that has shipped in as many releases as `governance.trial_releases` and whose earliest trial entry in the history is at least 30 days old (where there is none, or one has a time that cannot be read or lies after the day, the releases alone decide), and a rule a linter now holds that the agent or review text of the last release still shows as not enforced.
 
 ## What is designed only
 

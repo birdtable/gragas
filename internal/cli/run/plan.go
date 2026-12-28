@@ -102,7 +102,10 @@ type Plan struct {
 	Path string
 	// Takes is whether the command takes --apply, and Applying whether it was given.
 	Takes, Applying bool
-	Change          Changer
+	// OnlyAsked is a plan whose yes is answered at a terminal and by no flag,
+	// as --fresh's: it names no line that applies it.
+	OnlyAsked bool
+	Change    Changer
 	// Next is the command line with --apply, the line a declined run ends on.
 	Next string
 	// Held is whether a word of Next holds a listed name that Next, quoted, may
@@ -175,15 +178,15 @@ func Run(ctx context.Context, h Host, p Plan) int {
 		}
 		if why := p.unaskable(hidden); why != "" {
 			h.SetChanges(p.wouldWrite(out.Plan))
-			return h.End(p.declined(why), model.DryRunFooter{Flag: f.flag})
+			return h.End(p.declined(why), p.footer(f.flag)...)
 		}
-		answer, err := h.Ask(ctx, f.Prompt())
+		answer, err := h.Ask(ctx, p.prompt(f))
 		if err != nil && !errors.Is(err, io.EOF) {
 			return h.End(Ending{Word: model.Failed, What: "the answer could not be read: " + err.Error(), Steps: model.StepsOf(err)})
 		}
 		if !yes(answer) || err != nil {
 			h.SetChanges(p.wouldWrite(out.Plan))
-			return h.End(p.declined("nothing was changed"), model.DryRunFooter{Flag: f.flag})
+			return h.End(p.declined("nothing was changed"), p.footer(f.flag)...)
 		}
 		if end, ok := typed(ctx, h, p, out.Plan); !ok {
 			return end
@@ -204,7 +207,29 @@ func unasked(h Host, p Plan, plan model.Plan, flag string) int {
 	if end, open := p.unanswered(); open {
 		return h.End(end, blocks...)
 	}
-	return h.End(p.declined("nothing was changed"), append(blocks, model.DryRunFooter{Flag: flag})...)
+	what := "nothing was changed"
+	if p.OnlyAsked {
+		what += ": --fresh replaces a file only after a yes at a terminal"
+	}
+	return h.End(p.declined(what), append(blocks, p.footer(flag)...)...)
+}
+
+// prompt is the question asked of p: f's, with no flag beside it where no flag
+// answers it.
+func (p Plan) prompt(f Form) string {
+	if p.OnlyAsked {
+		return f.question
+	}
+	return f.Prompt()
+}
+
+// footer is the block that names the flag a plan is applied by, none where no
+// flag applies it.
+func (p Plan) footer(flag string) []model.Block {
+	if p.OnlyAsked {
+		return nil
+	}
+	return []model.Block{model.DryRunFooter{Flag: flag}}
 }
 
 // applying runs p given --apply: a plan that names what it removes is

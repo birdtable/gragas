@@ -136,7 +136,7 @@ func (s scopeInto) add(t scopeTag, matchers map[string]tagGlobs) error {
 	case t.dimension == kindDimension:
 		*s.kinds = append(*s.kinds, strings.TrimPrefix(t.tag, kindDimension+"."))
 	default:
-		*s.tags = append(*s.tags, t.dimension+":"+t.tag)
+		*s.tags = append(*s.tags, model.TagName(t.dimension, t.tag))
 	}
 	return nil
 }

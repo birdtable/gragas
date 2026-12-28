@@ -10,46 +10,46 @@ import (
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
-// configOf is the config files of tool at the project's root: the nearest of
-// the names its reader gives, none when the project has none. A tool with no
+// configOf is the config files of tool in the unit at dir, "" for the pin's
+// folder: the nearest of the names its reader gives from there up to the root,
+// as check finds it, none when the project has none. A tool with no
 // such row is found by its plugin's manifest, as check finds it, and one that
 // is not there or cannot be told is an error: it is never read as the tool's
 // defaults.
-func (r *projectRead) configOf(ctx context.Context, tool string) ([]project.ConfigFile, error) {
+func (r *projectRead) configOf(ctx context.Context, tool, dir string) ([]project.ConfigFile, error) {
+	// a file the release places and the tool is run with is what check reads
+	if m, found, err := r.manifestOf(ctx, tool); err != nil {
+		return nil, err
+	} else if found && (toolReader{manifest: m}).placedName() != "" {
+		return r.pluginConfigOf(ctx, tool, dir)
+	}
 	for _, rd := range r.ask.Readers.Rows {
 		// Its plugin is asked with no file.
 		if rd.Tool == tool && rd.Kind == audit.KindNoConfig {
 			return nil, nil
 		}
 		if rd.Tool == tool && len(rd.Files) > 0 && rd.Kind != kindCountOnly {
-			files, err := project.ConfigSet(r.p.Tree, r.l, []project.ToolFiles{{Tool: tool, Files: rd.Files}}, "")
+			files, err := project.ConfigSet(r.p.Tree, r.l, []project.ToolFiles{{Tool: tool, Files: rd.Files}}, dir)
 			if err != nil {
 				return nil, fmt.Errorf("find the config of %s: %w", tool, err)
 			}
 			return files, nil
 		}
 	}
-	return r.pluginConfigOf(ctx, tool)
+	return r.pluginConfigOf(ctx, tool, dir)
 }
 
 // pluginConfigOf is configOf for a tool its plugin's manifest names the config
 // of; none for a tool with no plugin, which reading its entries says.
-func (r *projectRead) pluginConfigOf(ctx context.Context, tool string) ([]project.ConfigFile, error) {
+func (r *projectRead) pluginConfigOf(ctx context.Context, tool, dir string) ([]project.ConfigFile, error) {
 	m, found, err := r.manifestOf(ctx, tool)
 	if err != nil || !found {
 		return nil, err
 	}
-	return manifestConfig(toolReader{tree: r.p.Tree, l: r.l, manifest: m})
-}
-
-// keepsRuleFiles is whether the plugin of tool says it keeps each rule in a
-// file of its own.
-func (r *projectRead) keepsRuleFiles(ctx context.Context, tool string) (bool, error) {
-	m, found, err := r.manifestOf(ctx, tool)
-	if err != nil || !found {
-		return false, err
+	if dir == "" {
+		dir = r.l.Folder
 	}
-	return m.Config != nil && m.Config.RuleFiles != nil, nil
+	return manifestConfig(toolReader{tree: r.p.Tree, l: r.l, manifest: m}, dir)
 }
 
 // manifestOf is the manifest of tool's plugin, found false where the project
@@ -74,10 +74,10 @@ func (r *projectRead) manifestOf(ctx context.Context, tool string) (plugin.Tool,
 }
 
 // manifestConfig is the file a plugin's manifest has its tool read in the
-// project's folder. A file that is not there or cannot be told is an error,
+// unit at dir. A file that is not there or cannot be told is an error,
 // and so is a manifest that names none.
-func manifestConfig(t toolReader) ([]project.ConfigFile, error) {
-	file, missing, why, err := t.configFile(t.l.Folder)
+func manifestConfig(t toolReader, dir string) ([]project.ConfigFile, error) {
+	file, missing, why, err := t.configFile(dir)
 	switch {
 	case err != nil:
 		return nil, err

@@ -46,7 +46,7 @@ func (k kitSession) RuleNew(ctx context.Context, cmd kit.Cmd, req model.NewStore
 	}
 	req.Part, req.Concern, _ = strings.Cut(concern, ".")
 	req.Strength = model.Strength(strength)
-	return s.ruleStore(ctx, c, planned(ctx, s, coreapi.PlanRuleNew, req))
+	return s.ruleStore(ctx, c, false, planned(ctx, s, coreapi.PlanRuleNew, req))
 }
 
 // RuleEdit plans the change of a rule's statement or strength.
@@ -71,7 +71,7 @@ func (k kitSession) RuleDemote(ctx context.Context, cmd kit.Cmd, req model.Demot
 	if code, ok := s.asked(ctx, c, qs); !ok {
 		return code
 	}
-	return s.ruleStore(ctx, c, planned(ctx, s, coreapi.PlanRuleDemote, req))
+	return s.ruleStore(ctx, c, false, planned(ctx, s, coreapi.PlanRuleDemote, req))
 }
 
 // RuleRetire plans the retirement of a rule.
@@ -97,12 +97,14 @@ func (s *session) ruleWord(ctx context.Context, cmd kit.Cmd, mk rulePlanner) int
 	if !ok {
 		return s.die("the rule command was run with %T, not a cobra command", cmd)
 	}
-	return s.ruleStore(ctx, c, mk)
+	return s.ruleStore(ctx, c, false, mk)
 }
 
 // ruleStore plans with mk, shows the plan and writes it only when --apply was
-// given: --apply is the only way a rule command writes.
-func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk rulePlanner) int {
+// given: --apply is the only way a rule command writes. Where nameless is true
+// it goes on with who "" in a repository where git is set to no name or no
+// address.
+func (s *session) ruleStore(ctx context.Context, c *cobra.Command, nameless bool, mk rulePlanner) int {
 	argv, _ := ruleArgv(c, c.Flags().Args())
 	if code, ok := s.noAddressTyped(c, argv); !ok {
 		return code
@@ -122,7 +124,7 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk rulePlanne
 	case err != nil:
 		return s.end(ending{word: model.Failed, what: "git could not be set up: " + err.Error(), steps: model.StepsOf(err)})
 	}
-	id, err := h.Who(ctx, root)
+	who, err := gitName(ctx, h, root, nameless)
 	if r, ok := coreapi.AsRefusal(err); ok {
 		// git says what it lacks, and each line that sets it
 		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps(), prose: r.Advice()})
@@ -133,10 +135,10 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk rulePlanne
 	}
 	w := s.p.World
 	w.History = h // promote counts the release tags
-	plan, err := mk(w, model.ChangeAsk{Root: root, NamesFile: s.p.Config.NamesFile}, id.Name+" <"+id.Email+">")
+	plan, err := mk(w, model.ChangeAsk{Root: root, NamesFile: s.p.Config.NamesFile}, who)
 	err = coreapi.MaskRefusal(s.p.World.Owned, s.p.Config.NamesFile, err)
-	if r, ok := coreapi.AsRefusal(err); ok {
-		return s.end(ending{word: r.Word(), what: r.Observed(), steps: r.Steps(), prose: r.Advice()})
+	if r, ok := planRefusal(err); ok {
+		return s.end(s.apart(ending{word: r.Word(), what: r.Observed(), steps: r.Steps(), prose: r.Advice()}))
 	}
 	var refused *model.RuleRefused // its hint is always advice
 	switch {
@@ -180,6 +182,29 @@ func (s *session) ruleStore(ctx context.Context, c *cobra.Command, mk rulePlanne
 	}
 	s.applied = true
 	return s.end(ending{word: model.Done, what: plan.Summary})
+}
+
+// planRefusal is err as the refusal it holds, an adapter's or the one a release's
+// checkers are refused with. Its words are as they were made, not yet masked.
+func planRefusal(err error) (*model.Refusal, bool) {
+	if r, ok := coreapi.AsRefusal(err); ok {
+		return r, true
+	}
+	r, ok, unmade := coreapi.RefusalOf(err)
+	return r, ok && unmade == nil
+}
+
+// gitName is the name and address git is set to at root, as "name <email>". Where
+// nameless is true and git can name nobody it is "" and no error.
+func gitName(ctx context.Context, h port.History, root model.Root, nameless bool) (string, error) {
+	id, err := h.Who(ctx, root)
+	if r, ok := coreapi.AsRefusal(err); ok && nameless && r.Word() == model.NotReady {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return id.Name + " <" + id.Email + ">", nil
 }
 
 // A prompted is one answer a command needs: the flag that gives it, the words
