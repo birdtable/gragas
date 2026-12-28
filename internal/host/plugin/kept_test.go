@@ -147,12 +147,16 @@ func TestAModuleThatCannotCompileIsNamedAtItsCall(t *testing.T) {
 	t.Cleanup(func() { _ = p.Close() })
 	ended, end := context.WithCancel(t.Context())
 	end()
-	// a call answers an ended ctx before it compiles, so compile is asked itself
+	// a call answers an ended ctx before it compiles, so compile is asked itself,
+	// with the turn taken: with it free, compile may take it over the ended ctx
 	o, ok := p.(*opened)
 	if !ok {
 		t.Fatalf("Open = %T, want *opened", p)
 	}
-	if err = o.compile(ended); !errors.Is(err, context.Canceled) {
+	r.host.turn <- struct{}{}
+	err = o.compile(ended)
+	<-r.host.turn
+	if !errors.Is(err, context.Canceled) {
 		t.Errorf("a compile on an ended ctx = %v, want context.Canceled", err)
 	}
 	name := "the plugin " + standinRef().Name + " " + standinRef().Version + " could not be opened: "
