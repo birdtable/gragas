@@ -162,7 +162,9 @@ func (l *looker) tokens(n int, line string, i int) error {
 		// in flow a '?' is an indicator whatever follows it
 		case (c == '-' || c == '?') && spaceAt(line, i+1) || c == '?' && l.flow > 0:
 			l.open(i)
-			l.node = -1
+			if l.flow == 0 {
+				l.node = -1
+			}
 			i++
 		case c == '&' || c == '*' || c == '!':
 			l.begin(i)
@@ -190,7 +192,7 @@ func (l *looker) begin(i int) {
 
 // value opens the level of the mapping whose ':' is at i.
 func (l *looker) value(i int) {
-	if l.node >= 0 {
+	if l.flow == 0 && l.node >= 0 {
 		i, l.node = l.node, -1
 	}
 	l.open(i)

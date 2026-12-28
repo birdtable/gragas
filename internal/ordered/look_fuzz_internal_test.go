@@ -34,7 +34,7 @@ func FuzzLook(f *testing.F) {
 		f.Add([]byte(seed))
 	}
 	// eight mappings, each a column deeper, under keys written each way
-	for _, key := range []string{"&x k", "!!str k", "[]", "{}", "&x ", "!!null "} {
+	for _, key := range []string{"&x k", "!!str k", "[]", "{}", "&x ", "!!null ", "{a: b}", "[a: b]", "[? a]", "[? a, b]", "&x {a: b}"} {
 		var seed strings.Builder
 		for i := range 8 {
 			seed.WriteString(strings.Repeat(" ", i) + key + ":\n")

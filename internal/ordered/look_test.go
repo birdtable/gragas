@@ -24,10 +24,10 @@ func tagLines(n int, end string) string {
 	return b.String() + "---" + end + "a: 1" + end
 }
 
-// deeper is 201 mappings, each a column deeper, under keys written as key.
-func deeper(key string) string {
+// deeper is n mappings, each a column deeper, under keys written as key.
+func deeper(n int, key string) string {
 	var b strings.Builder
-	for i := range 201 {
+	for i := range n {
 		b.WriteString(strings.Repeat(" ", i) + key + ":\n")
 	}
 	return b.String()
@@ -71,12 +71,12 @@ func TestADocumentOverALimitIsRefused(t *testing.T) {
 		"levels after an empty root block": {"--- |\n---\na: " + over, "more than 200 open levels"},
 		"tag lines after a comment":        {"a # c\n" + tagLines(17, "\n"), "more than 16 %TAG lines"},
 		"tag lines after a run on text":    {"a\n b # c\n" + tagLines(17, "\n"), "more than 16 %TAG lines"},
-		"keys with an anchor":              {deeper("&x k"), "more than 200 open levels"},
-		"keys with a tag":                  {deeper("!!str k"), "more than 200 open levels"},
-		"keys that are lists":              {deeper("[]"), "more than 200 open levels"},
-		"keys that are mappings":           {deeper("{}"), "more than 200 open levels"},
-		"keys that are an anchor":          {deeper("&x "), "more than 200 open levels"},
-		"keys that are a tag":              {deeper("!!null "), "more than 200 open levels"},
+		"keys with an anchor":              {deeper(201, "&x k"), "more than 200 open levels"},
+		"keys with a tag":                  {deeper(201, "!!str k"), "more than 200 open levels"},
+		"keys that are lists":              {deeper(201, "[]"), "more than 200 open levels"},
+		"keys that are mappings":           {deeper(201, "{}"), "more than 200 open levels"},
+		"keys that are an anchor":          {deeper(201, "&x "), "more than 200 open levels"},
+		"keys that are a tag":              {deeper(201, "!!null "), "more than 200 open levels"},
 		"brackets after a list as a key":   {"a:\n  []: w\n  b: " + over, "more than 200 open levels"},
 		"brackets after a block under it":  {"a:\n  []: |\n   w\n  b: " + over, "more than 200 open levels"},
 		"tag lines after a mapping":        {"a: b\n" + strings.ReplaceAll(tagLines(17, "\n"), "2000:\n", "2000/\n"), "more than 16 %TAG lines"},
@@ -88,6 +88,40 @@ func TestADocumentOverALimitIsRefused(t *testing.T) {
 			if !errors.Is(err, ordered.ErrSyntax) || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "secret") {
 				t.Errorf("%s of %s: err = %v, want %q", reader, name, err, c.want)
 			}
+		}
+	}
+}
+
+// TestTheLevelLimitHoldsUnderEveryKey: 201 mappings are refused and 200 are
+// not, however their keys are written. Risk: a ':' inside a key moves the level
+// to where the next line drops it.
+func TestTheLevelLimitHoldsUnderEveryKey(t *testing.T) {
+	t.Parallel()
+	for _, key := range []string{
+		"k", "&x k", "!!str k", "[]", "{}", "[a]", "\"a: b\"", "&x ", "!!null ",
+		"{a: b}", "[a: b]", "[? a]", "[? a, b]", "&x {a: b}",
+	} {
+		for n, over := range map[int]bool{200: false, 201: true} {
+			_, err := ordered.ParseYAML([]byte(deeper(n, key)))
+			if errors.Is(err, ordered.ErrOverLimit) != over {
+				t.Errorf("%d levels under %q: err = %v", n, key, err)
+			}
+		}
+	}
+}
+
+// TestSixteenTagLinesAreReadAtEveryLineEnd: each line end the parser knows ends
+// a line here too. Risk: two tag lines are counted as one.
+// boundary: maxTagLines (16 are read, the 17th is refused by its line)
+func TestSixteenTagLinesAreReadAtEveryLineEnd(t *testing.T) {
+	t.Parallel()
+	for _, end := range []string{"\n", "\r", "\r\n", "\u0085", "\u2028", "\u2029"} {
+		if _, err := ordered.ParseYAML([]byte(tagLines(16, end))); err != nil {
+			t.Errorf("16 lines ending %q: %v", end, err)
+		}
+		const want = "line 17: more than 16 %TAG lines"
+		if _, err := ordered.ParseYAML([]byte(tagLines(17, end))); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("17 lines ending %q: err = %v", end, err)
 		}
 	}
 }
