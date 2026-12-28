@@ -1,3 +1,0 @@
-kind: Fixed
-body: "Where a package with no config of its own is held to the root's, the finding of a missing config says that the folders of those packages were looked in too, and the fix of a single rule asks for one row."
-time: 2026-12-28T01:10:00.000000000Z
