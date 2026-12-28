@@ -66,6 +66,10 @@ type Case struct {
 	// Pair is the pair the binding names; the zero Pair for a binding with
 	// none.
 	Pair Pair
+	// Left is a case the run places in no folder and answers no cell for: it
+	// is of the job, so its place in the others' folders and keys stands
+	// (Narrow).
+	Left bool
 }
 
 // Job is every case of one tool at one version, read by one plugin.
@@ -276,52 +280,80 @@ func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.
 	if err := checkConfigPath(req.Say, j); err != nil {
 		return nil, err
 	}
-	cells := make([]model.Cell, len(j.Cases))
-	var todo []placed
-	var at []int
-	refused := func(i int, c Case, why error) {
-		cells[i].Result, cells[i].Reason = model.TruthNotRun, model.ReasonToolFailed
-		if req.Failed != nil {
-			req.Failed(j, ofCase(placed{c: c}, why))
-		}
+	todo, at, unplaced, err := placements(req.Say, j, req.Resolve)
+	if err != nil {
+		return nil, err
 	}
+	cells := make([]model.Cell, len(j.Cases))
+	others := 0
 	for i, c := range j.Cases {
 		cells[i] = cellOf(j, c, "", "")
+		why := unplaced[i]
 		switch {
+		case c.Left:
+			continue
 		case c.Binding.Rung == model.MaxRung:
 			cells[i].Result = model.TruthReviewed
 		case c.Binding.PairPath == "":
 			cells[i].Result, cells[i].Reason = model.TruthNotRun, model.ReasonNoPair
-		case c.Pair.Tree() && !j.Trees:
-			refused(i, c, fmt.Errorf("the plugin of %s %w, so the pair is not run", j.Tool, ErrNoTrees))
+		case why != nil:
+			cells[i].Result, cells[i].Reason = model.TruthNotRun, model.ReasonToolFailed
+			if req.Failed != nil {
+				req.Failed(j, ofCase(placed{c: c}, why))
+			}
 		default:
-			pl, err := Place(req.Say, c.Pair, c.Binding, j.Config)
-			if err == nil {
-				err = overLink(req.Say, pl, j.Config, cmp.Or(j.Resolve, req.Resolve))
-			}
-			if errors.Is(err, ErrPlaced) {
-				refused(i, c, err)
-				continue
-			}
-			if err != nil {
-				return nil, err
-			}
-			todo, at = append(todo, placed{c, pl}), append(at, i)
+			continue
+		}
+		others++
+	}
+	req.judged(j, others)
+	if len(todo) > 0 {
+		results, err := runBatches(ctx, ports, req, j, todo)
+		if err != nil {
+			return nil, err
+		}
+		for k, i := range at {
+			cells[i].Result, cells[i].Reason = results[k].truth, results[k].reason
+			cells[i].Reached = reached(j, results[k].truth)
 		}
 	}
-	req.judged(j, len(j.Cases)-len(todo))
-	if len(todo) == 0 {
-		return cells, nil
+	made := cells[:0]
+	for i, c := range j.Cases {
+		if !c.Left {
+			made = append(made, cells[i])
+		}
 	}
-	results, err := runBatches(ctx, ports, req, j, todo)
-	if err != nil {
-		return nil, err
+	return made, nil
+}
+
+// placements is the cases of j that a run places in folders, in the order of
+// the cases, with each one's index in j, and why each case that has a pair to
+// place and cannot be placed cannot, by its index. link is the folder linked
+// for a job that names none.
+func placements(say Say, j Job, link model.Link) (todo []placed, at []int, unplaced map[int]error, err error) {
+	unplaced = map[int]error{}
+	for i, c := range j.Cases {
+		if !Places(c) {
+			continue
+		}
+		if c.Pair.Tree() && !j.Trees {
+			unplaced[i] = fmt.Errorf("the plugin of %s %w, so the pair is not run", j.Tool, ErrNoTrees)
+			continue
+		}
+		pl, err := Place(say, c.Pair, c.Binding, j.Config)
+		if err == nil {
+			err = overLink(say, pl, j.Config, cmp.Or(j.Resolve, link))
+		}
+		if errors.Is(err, ErrPlaced) {
+			unplaced[i] = err
+			continue
+		}
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		todo, at = append(todo, placed{c, pl}), append(at, i)
 	}
-	for k, i := range at {
-		cells[i].Result, cells[i].Reason = results[k].truth, results[k].reason
-		cells[i].Reached = reached(j, results[k].truth)
-	}
-	return cells, nil
+	return todo, at, unplaced, nil
 }
 
 // cellOf is the cell of c under j, with the result and reason given, and the
@@ -367,6 +399,12 @@ func runBatches(ctx context.Context, ports port.Ports, req Request, j Job, todo 
 	req.Failed = onceEach(req.Failed)
 	var all model.Reason // why every later case is not run, once it is known
 	for _, idx := range batchesOf(todo) {
+		// The groups are made of every case, so a group that runs is the
+		// folder a run of the whole job makes; one of cases all left out is
+		// not run.
+		if !slices.ContainsFunc(idx, func(i int) bool { return !todo[i].c.Left }) {
+			continue
+		}
 		batch := make([]placed, len(idx))
 		for k, i := range idx {
 			batch[k] = todo[i]
@@ -385,9 +423,20 @@ func runBatches(ctx context.Context, ports port.Ports, req Request, j Job, todo 
 				out[i] = got[k]
 			}
 		}
-		req.judged(j, len(idx))
+		req.judged(j, kept(batch))
 	}
 	return out, nil
+}
+
+// kept is how many cases of batch are not left out.
+func kept(batch []placed) int {
+	n := 0
+	for _, p := range batch {
+		if !p.c.Left {
+			n++
+		}
+	}
+	return n
 }
 
 // onceEach is tell, told each text once.
