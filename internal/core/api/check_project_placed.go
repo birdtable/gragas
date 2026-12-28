@@ -275,30 +275,3 @@ func (c *placedCheck) bytes(f project.PlaceFile) {
 			firstDifferenceAt(project.OneLineEnd(have), project.OneLineEnd(f.Data), makes+" has", c.say), fix)
 	}
 }
-
-// keepBare keeps, for each file of files the build of tool answered, the way
-// to build it again with nothing the project's own file says.
-func (c *placedCheck) keepBare(tool string, own ownSettings, one toPlace, files []project.PlaceFile) {
-	if !slices.Contains(one.builds, tool) {
-		return
-	}
-	own.bare = true
-	in := c.in
-	for _, f := range files {
-		if f.Tool != tool {
-			continue
-		}
-		name := f.Name
-		c.bare[path.Join(c.l.Folder, f.Path())] = func(ctx context.Context) (string, error) {
-			got, err := own.built(ctx, one, in)
-			if err != nil {
-				return "", err
-			}
-			at := slices.IndexFunc(got.files, func(g project.PlaceFile) bool { return g.Tool == tool && g.Name == name })
-			if at < 0 {
-				return "", errors.New("the build wrote no " + name)
-			}
-			return string(got.files[at].Data), nil
-		}
-	}
-}
