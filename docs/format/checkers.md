@@ -120,6 +120,65 @@ A release's `rulebook.json` can hold `checker_modules`, a list with one item for
 
 A parent's and an import's checker code are read from their releases in the releases cache. A release the cache does not hold is left out with a notice, so on that run neither the import's half nor the overlay's rule against its parent is checked; a declaration by reference, the rulebook's own file, is read and listed now. No fix sends the author back to the finding they came from.
 
+## Who runs the checks
+
+gragas never runs a check. A rulebook can ship a runner beside its checks, a program for Node, and the project's own CI starts it, in a step after a green `gragas check` in the same job. gragas prints the step's line, filled from the lock, and looks for it in the CI files. It sees that the step is there, not that it ran or what it said, so `gragas check` never says that a rule such a check covers was held.
+
+The line carries the digest of the release's `checkers.jsonl`. The runner holds the installed table to that digest, and each check's files to their row in the table, before it loads any of them. Where an upgrade changes the table, a person changes the line, and the old line ends the step with 2.
+
+The digest does not cover the runner itself. `gragas check` does, which holds the installed release to the lock, and that is why the step stands after it. Where it could not hold the copy the line runs, it fails with `release-not-held`.
+
+A project says yes to a publisher by name, and the pin keeps it. That yes is no approval to run: what starts the checks is the CI line a person commits. A check by a publisher the pin does not name is not loaded, and its entries are not judged. One pull request can change the pin, the config and the CI line together, so those files need a person's review.
+
+| Exit | When |
+|---|---|
+| 0 | every entry was judged, and nothing was found |
+| 1 | a finding, or an entry that was not judged |
+| 2 | the run could not be made, such as over a wrong line, another table or a tree that is not the commit's |
+
+Each check runs in a process of its own. One that does not load, breaks off, is ended, gives no whole answer or takes over 120 seconds leaves its own entries not judged, and the other checks still run.
+
+### With which rights
+
+**This is no sandbox.** The runner has the rights of the CI step. A check's process is started under Node's permission model, which Node itself calls a seat belt: it holds code that makes a mistake, not code that means harm.
+
+| A check | What holds it |
+|---|---|
+| reads the project's tracked files | it is given them as input, and has no need to open one |
+| reads no other file, writes none and starts no program | Node's permission model, against a mistake only |
+| sees none of the step's variables | its process is started without them |
+| does not use the network | nothing |
+
+Node's page on permissions names what the model leaves open. Other modules than `node:fs`, such as `node:sqlite`, may reach files. A check can also signal the runner's own process to open its debugger, and with the network open that is a way to everything the step can reach: the disk, a token the checkout left in `.git/config`, and the variables the step began with.
+
+What stands against a check that means harm is the yes to its publisher, the digests, and a job with nothing to take:
+
+- no secret in the job, and a token that may only read the contents. A project whose rulebook is private needs a secret to fetch it, so it can't run the checks this way;
+- a checkout that does not keep its token (`persist-credentials: false`);
+- no step after this one, and no step of the job that saves a cache;
+- no action in the job beyond the checkout and what sets up the runtime, since an action can have a part that runs after the job's last step;
+- no other job that trusts a cache this one could write;
+- `pull_request`, never `pull_request_target`.
+
+What a check says is printed with control characters escaped, and never at the start of a line. The names list is not applied to it.
+
+### What gragas check does not see
+
+`gragas check` holds the line to its place in the project's CI files. It does not see these, so a person looks for them:
+
+- a reusable workflow of another repository, and an action that isn't the project's own;
+- a workflow started by `workflow_call` from one with `pull_request_target`;
+- a script that a CI file of another kind than a GitHub workflow calls;
+- a file started by a shorter path than the line's, after a change of folder;
+- what a program that is no script starts by itself, and what a shell starts from a quoted text, such as `bash -c 'x &'`;
+- a command that an earlier step of the job left running in the background;
+- a self-hosted runner that isn't wiped between two jobs;
+- an action that saves a cache unasked, which the action's own docs say, and one with `skip-save-cache: true` that still restores a cache;
+- a line left behind by a tool with no rule in play, on a run where an installed plugin can't be opened;
+- a file in the installed release that the lock does not name.
+
+A file that names the start of the line and is reached by a local action, yarn, task, another interpreter or a variable is no finding: it stands under what was not checked.
+
 ## Example
 
 ```yaml checker.schema.json
