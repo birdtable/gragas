@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -18,12 +19,33 @@ import (
 // the five, and TestNewLoadsEveryCapAtItsValue holds what it hands at the
 // values themselves, so a cap lowered or raised, in its constant or in
 // limits, fails it. The rows are also crossed at their value, by one row, and
-// the bytes by one byte. The time is crossed under testLimits, by a query with
+// the bytes by one byte, each under a longer time (unhurried), so that the cap
+// is what ends the query. The time is crossed under testLimits, by a query with
 // no end refused in 2 s (TestAQueryPastALimitIsRefusedAndTheNextIsAnswered):
 // crossing it at 10 s proves no more. The memory and the threads are DuckDB settings: each reads
 // back as the cap, and a SET that would raise it by one is refused by go-sql's
 // one-SELECT check (port.ErrNotSelect), not by the cap, and leaves it as it
 // was.
+
+// unhurried is a rulebook under the limits New loads with but for the time,
+// which is long enough that a slow machine meets the row or the byte cap first.
+func unhurried(t *testing.T) port.Rulebook {
+	t.Helper()
+	l := limits()
+	l.Timeout = 2 * time.Minute
+	rb, err := newStore(nil, nil, l).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, nil)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	t.Cleanup(func() { _ = rb.Close() })
+	return rb
+}
+
+// outOfTime says whether the time limit ended a query with err, which the
+// text of err does not say.
+func outOfTime(err error) string {
+	return fmt.Sprintf("out of time: %t", errors.Is(err, context.DeadlineExceeded))
+}
 
 // setting is DuckDB's setting name as rb answers it.
 func setting(t *testing.T, rb port.Rulebook, name string) any {
@@ -76,30 +98,30 @@ func TestNewLoadsEveryCapAtItsValue(t *testing.T) {
 // boundary: maxRows
 func TestAnAnswerOfMaxRowsIsWholeAndOneMoreIsRefused(t *testing.T) {
 	t.Parallel()
-	rb := loaded(t)
+	rb := unhurried(t)
 	got, err := rb.Select(t.Context(), "SELECT * FROM range(?)", maxRows)
 	if err != nil || len(got.Rows) != maxRows {
-		t.Fatalf("an answer at the row cap = %d rows, %v; want %d", len(got.Rows), err, maxRows)
+		t.Fatalf("an answer at the row cap = %d rows, %v (%s); want %d", len(got.Rows), err, outOfTime(err), maxRows)
 	}
 	got, err = rb.Select(t.Context(), "SELECT * FROM range(?)", maxRows+1)
 	if !errors.Is(err, query.ErrTooManyRows) {
-		t.Fatalf("an answer one past the row cap = %d rows, %v; want %v", len(got.Rows), err, query.ErrTooManyRows)
+		t.Fatalf("an answer one past the row cap = %d rows, %v (%s); want %v", len(got.Rows), err, outOfTime(err), query.ErrTooManyRows)
 	}
 }
 
 // boundary: maxBytes
 func TestAnAnswerOfMaxBytesIsWholeAndOneMoreIsRefused(t *testing.T) {
 	t.Parallel()
-	rb := loaded(t)
+	rb := unhurried(t)
 	// go-sql counts 8 for a value and the length of its text: one text of
 	// maxBytes-8 bytes is an answer of maxBytes.
 	got, err := rb.Select(t.Context(), "SELECT repeat('x', ?)", maxBytes-8)
 	if err != nil || len(got.Rows) != 1 || len(got.Rows[0]) != 1 || len(fmt.Sprint(got.Rows[0][0])) != maxBytes-8 {
-		t.Fatalf("an answer at the byte cap = %d rows, %v; want one text of %d bytes", len(got.Rows), err, maxBytes-8)
+		t.Fatalf("an answer at the byte cap = %d rows, %v (%s); want one text of %d bytes", len(got.Rows), err, outOfTime(err), maxBytes-8)
 	}
 	got, err = rb.Select(t.Context(), "SELECT repeat('x', ?)", maxBytes-7)
 	if !errors.Is(err, query.ErrTooManyBytes) {
-		t.Fatalf("an answer one byte past the byte cap = %d rows, %v; want %v", len(got.Rows), err, query.ErrTooManyBytes)
+		t.Fatalf("an answer one byte past the byte cap = %d rows, %v (%s); want %v", len(got.Rows), err, outOfTime(err), query.ErrTooManyBytes)
 	}
 }
 
