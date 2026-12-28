@@ -3,7 +3,6 @@ package coreapi
 import (
 	"slices"
 
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -18,7 +17,7 @@ func (p pluginTools) dropUnjudged(tool string, at []boundEntry, want, got *toolC
 	byTarget := slices.Contains(p.book.Identity.HandWrittenPresets, tool)
 	want.Entries, got.Entries = slices.Clone(want.Entries), slices.Clone(got.Entries)
 	for _, b := range at {
-		all := boundEntry{Tool: tool, HeldEntry: link.HeldEntry{Key: b.Key}}
+		var all boundEntry
 		for _, w := range whole {
 			if w.Key == b.Key && (!byTarget || w.Target == b.Target) {
 				all.options = append(all.options, w.options...)

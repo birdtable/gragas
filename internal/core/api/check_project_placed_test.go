@@ -31,7 +31,6 @@ const (
 // placedProject is a project at release 1.0.0, which places presetKeys for
 // standin, and what a case changes of it.
 type placedProject struct {
-	tool   string // the tool whose plugin places the file, "" for standin
 	preset string // the file the release places, "" for presetKeys
 	own    string // the project's own settings, "" for none
 	have   string // the placed file the project has, "" for the one that is right
@@ -58,8 +57,6 @@ type placedProject struct {
 // check runs gragas check in the project.
 func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.StandinPlugin, error) {
 	t.Helper()
-	tool := cmp.Or(c.tool, "standin")
-	placedAt := ".gragas/presets/" + tool + "/standin.conf"
 	files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
 	if c.own != "" {
 		files[ownAt] = c.own
@@ -81,8 +78,8 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 	if install == nil {
 		install = reads
 	}
-	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "1.0.0"})
-	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
+	w.SeedTool("standin", model.Found{Path: "/tools/standin", Version: "1.0.0"})
+	w.SeedStep("standin", plugin.Result{Kind: plugin.KindRun})
 	pl := install(w.World, l.Root)
 	if c.noMerge {
 		pl.Facts.Build.Own = nil
@@ -114,10 +111,10 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		tree[format.RulebookFile] = releaseJSON(c.bundle(tree[format.RulebookFile]))
 	}
 	spoil = append(spoil, c.manifest...)
-	shipsPlugin(t, tree, tool, places, spoil...)
-	tree["presets/"+tool+"/standin.conf"] = cmp.Or(c.preset, presetKeys)
+	shipsPlugin(t, tree, "standin", places, spoil...)
+	tree["presets/standin/standin.conf"] = cmp.Or(c.preset, presetKeys)
 	if c.unshipped {
-		delete(tree, "presets/"+tool+"/standin.conf")
+		delete(tree, "presets/standin/standin.conf")
 	}
 	maps.Copy(tree, c.release)
 	w.SeedRelease(bookFrom, "v1.0.0", tree)

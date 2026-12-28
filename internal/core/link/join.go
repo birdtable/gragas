@@ -9,29 +9,14 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// addingOption is one option of one entry under whose object a member of a new
-// name only adds to what the tool refuses.
-type addingOption struct{ tool, key, option string }
-
-// membersAdd is every such option, read in the tool's own source: depguard holds
-// each file to every list that matches it, and one list allows nothing that
-// another refuses. The engine knows no tool, so an option not listed is read as
-// one where a member may be an exemption, which lets a check see less.
-func membersAdd() []addingOption {
-	return []addingOption{{"golangci-lint", "depguard", "rules"}}
-}
-
-// JoinOptions is the options of several bindings of the entry key of tool as
-// one. All hold
+// JoinOptions is the options of several bindings of one entry as one. All hold
 // the same keys, or there is no join: the engine knows no tool, and a key one
-// leaves out may be what makes the tool ban everything it can. A value is equal
-// whole, but for the objects of an option membersAdd lists, which join member by
-// member, members of different names side by side and one of the same name equal
-// whole; an empty one there joins no filled one, since it may ban everything.
-// Where they
+// leaves out may be what makes the tool ban everything it can. Under a key two
+// objects join member by member, members of different names side by side and
+// one of the same name equal whole; any other value is equal whole. Where they
 // do not join, the second result is the path of the first key that does not,
 // its member's name after a dot. None of the arguments is changed.
-func JoinOptions(tool, key string, options ...map[string]any) (map[string]any, string) {
+func JoinOptions(options ...map[string]any) (map[string]any, string) {
 	out := map[string]any{}
 	for i, o := range options {
 		if i > 0 {
@@ -40,7 +25,7 @@ func JoinOptions(tool, key string, options ...map[string]any) (map[string]any, s
 			}
 		}
 		for _, k := range canon.SortedKeys(o) {
-			if clash := joinKey(out, k, ordered.Plain(o[k]), slices.Contains(membersAdd(), addingOption{tool, key, k})); clash != "" {
+			if clash := joinKey(out, k, ordered.Plain(o[k])); clash != "" {
 				return nil, clash
 			}
 		}
@@ -64,33 +49,26 @@ func keyApart(a, b map[string]any) string {
 }
 
 // joinKey puts v, the value of one binding's key k, to what to holds of it.
-// adds says that a member of a new name only adds there.
-func joinKey(to map[string]any, k string, v any, adds bool) string {
+func joinKey(to map[string]any, k string, v any) string {
 	have, held := to[k]
-	b, bObject := v.(map[string]any)
-	if !held {
-		if bObject {
-			own := map[string]any{}
-			for _, name := range canon.SortedKeys(b) {
-				own[name] = b[name]
-			}
-			v = own
-		}
-		to[k] = v
-		return ""
-	}
-	if stable(have) == stable(v) {
-		return ""
-	}
 	a, aObject := have.(map[string]any)
-	if !adds || !aObject || !bObject || len(a) == 0 || len(b) == 0 {
-		return k
+	b, bObject := v.(map[string]any)
+	if bObject && !held {
+		a, aObject, held = map[string]any{}, true, true
+		to[k] = a
 	}
-	for _, name := range canon.SortedKeys(b) {
-		if m, ok := a[name]; ok && stable(ordered.Plain(m)) != stable(ordered.Plain(b[name])) {
-			return k + "." + name
+	switch {
+	case !held:
+		to[k] = v
+	case aObject && bObject:
+		for _, name := range canon.SortedKeys(b) {
+			if m, ok := a[name]; ok && stable(ordered.Plain(m)) != stable(ordered.Plain(b[name])) {
+				return k + "." + name
+			}
+			a[name] = b[name]
 		}
-		a[name] = b[name]
+	case stable(have) != stable(v):
+		return k
 	}
 	return ""
 }
@@ -107,11 +85,10 @@ func takingOptions(b model.Binding) []map[string]any {
 // joinOf is JoinOptions over the bindings' options, and whether they join.
 func joinOf(hs []held) (map[string]any, bool) {
 	var options []map[string]any
-	var of model.Binding
 	for _, h := range hs {
-		options, of = append(options, takingOptions(h.b)...), h.b
+		options = append(options, takingOptions(h.b)...)
 	}
-	joined, clash := JoinOptions(of.Tool, of.Key, options...)
+	joined, clash := JoinOptions(options...)
 	return joined, clash == ""
 }
 
@@ -127,12 +104,19 @@ func addsNothing(hs []held, h held) bool {
 }
 
 // optionsDiffer is whether the bindings' options make a conflict: they do not
-// join. A trial rule's may put a member of a new name beside those of the
-// active rules, which the join leaves as they are; anything else it would
-// change does not join (S8).
+// join, or a trial rule's put something to an active rule's, which would let a
+// trial take an active check's place (S8).
 func optionsDiffer(hs []held) bool {
-	_, ok := joinOf(hs)
-	return !ok
+	all, ok := joinOf(hs)
+	if !ok {
+		return true
+	}
+	active := having(hs, func(h held) bool { return !h.trial() })
+	if len(active) == 0 || len(active) == len(hs) {
+		return false
+	}
+	own, _ := joinOf(active)
+	return stable(own) != stable(all)
 }
 
 // joinShipped gives each entry of one key the options of all their bindings
@@ -155,7 +139,7 @@ func joinShipped(entries []Entry, options [][]map[string]any, byTarget bool) {
 		all[of(e.Binding)] = append(all[of(e.Binding)], options[i]...)
 	}
 	for i, e := range entries {
-		if joined, clash := JoinOptions(e.Binding.Tool, e.Binding.Key, all[of(e.Binding)]...); clash == "" && stable(joined) != stable(e.Binding.Options) {
+		if joined, clash := JoinOptions(all[of(e.Binding)]...); clash == "" && stable(joined) != stable(e.Binding.Options) {
 			entries[i].Binding.Options = joined
 		}
 	}
@@ -171,7 +155,7 @@ func Joined(b model.Binding, behind []model.Binding) model.Binding {
 	for _, o := range behind {
 		options = append(options, takingOptions(o)...)
 	}
-	if joined, clash := JoinOptions(b.Tool, b.Key, options...); clash == "" && len(joined) > 0 {
+	if joined, clash := JoinOptions(options...); clash == "" && len(joined) > 0 {
 		b.Options = joined
 	}
 	return b
@@ -231,7 +215,7 @@ func Narrowed(judged func(model.RuleID) bool, entries []Entry, byTarget bool) ([
 		if len(e.Bound) == 0 {
 			continue
 		}
-		joined, clash := JoinOptions(e.Binding.Tool, e.Binding.Key, all[of(e.Binding)]...)
+		joined, clash := JoinOptions(all[of(e.Binding)]...)
 		switch {
 		case clash != "":
 			return nil, fmt.Errorf("the bindings of %s do not join: they differ at %s", e.Binding.Key, clash)
