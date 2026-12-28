@@ -63,11 +63,11 @@ func (r toolReader) expected(ctx context.Context, target plugin.Target, presets 
 		if name == "" {
 			name = n
 		}
-		got, why, err := r.ask(ctx, target, name, data)
-		if err != nil || why != "" {
-			return toolConfig{Uncompared: why}, err
+		got, err := r.ask(ctx, target, name, data)
+		if err != nil || got.Uncompared != "" {
+			return got, err
 		}
-		out.Files, out.Entries = append(out.Files, n), append(out.Entries, got...)
+		out.Files, out.Entries = append(out.Files, n), append(out.Entries, got.Entries...)
 	}
 	return out, nil
 }

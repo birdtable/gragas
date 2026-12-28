@@ -24,6 +24,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // Binding is one rule's binding to a tool key, as the rulebook's bindings say
@@ -85,6 +86,13 @@ type NotChecked struct {
 	// compile at its first call, and Refused that the module is refused.
 	Unrun   bool `json:"-"`
 	Refused bool `json:"-"`
+}
+
+// NotRun is whether err is a plugin whose module did not compile at its first
+// call, and whether the module is refused.
+func NotRun(err error) (unrun, refused bool) {
+	unrun = errors.Is(err, port.ErrNotCompiled)
+	return unrun, unrun && errors.Is(err, port.ErrModule)
 }
 
 // String is the tool and the reason.

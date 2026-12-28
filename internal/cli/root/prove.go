@@ -369,9 +369,6 @@ func (s *session) notProved(err error) ending {
 		return ending{word: model.NotReady, what: err.Error() + ". prove proves a rulebook's bindings", next: "gragas init"}
 	case errors.Is(err, coreapi.ErrNoCheckerFiles):
 		return ending{word: model.NotReady, what: err.Error(), next: "gragas prove"}
-	case coreapi.IsUnrunPlugin(err):
-		// the compile ran over its time, or the system refused the compiler
-		return ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas version"}
 	case errors.Is(err, coreapi.ErrNoPlugin):
 		return ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas plugin add <folder>"}
 	case errors.As(err, &findings):

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -91,30 +92,97 @@ func TestARuleBindOverAPluginNotRunIsNotReady(t *testing.T) {
 }
 
 // TestAProjectCheckRowOfAPluginNotRunHasThePluginCause: a tool's config is read
-// by a plugin that does not compile at its first call. The row ends the run not
-// ready, has the plugin cause and says whether the module is refused.
+// by a plugin that does not compile at its first call, by a readers row or by
+// the plugin's own config block. The row ends the run not ready, has the plugin
+// cause and says whether the module is refused.
 func TestAProjectCheckRowOfAPluginNotRunHasThePluginCause(t *testing.T) {
 	t.Parallel()
 	for name, why := range whyNotRun() {
-		w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
-		p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
-		p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
-		p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
-		said := notRun("a-lint", "1.0.0", why)
-		p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{}, said }
-		p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) { return plugin.EntriesResponse{}, said }
-		a.OpenHistory = tracked(t, w, l, map[string]string{"a.go": "package p\n", "a.json": "{}\n"}).OpenHistory
-		got, err := checkIn(t, w, l, a)
-		if err != nil || got.Word() != model.NotReady {
-			t.Fatalf("%s: %q, %v; want not ready", name, got.Word(), err)
+		// the command's next line over the same error
+		next, _ := coreapi.PluginNext(&coreapi.UnrunPlugin{Err: notRun("a-lint", "1.0.0", why)})
+		if (next == "gragas plugin list") != errors.Is(why, port.ErrModule) || next == "" {
+			t.Errorf("%s: next %q", name, next)
 		}
-		var row model.NotChecked
-		for _, n := range got.NotChecked {
-			if n.Cause == model.CausePlugin {
-				row = n
+	}
+	for name, why := range whyNotRun() {
+		for _, block := range []bool{false, true} {
+			rowOfAPluginNotRun(t, name, why, block)
+		}
+	}
+}
+
+// rowOfAPluginNotRun is one check of the test above: block is that the plugin
+// names its config and no readers row reads the tool.
+func rowOfAPluginNotRun(t *testing.T, name string, why error, block bool) {
+	t.Helper()
+	w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
+	p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
+	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
+	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+	said := notRun("a-lint", "1.0.0", why)
+	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{}, said }
+	p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) { return plugin.EntriesResponse{}, said }
+	if block {
+		// as a loaded project names the repository's root
+		l.Folder = ""
+		a.Readers.Rows = nil
+		p.Facts.Config = &plugin.ToolConfig{Files: []string{"a.json"}, Beside: []string{}}
+	}
+	a.OpenHistory = tracked(t, w, l, map[string]string{"a.go": "package p\n", "a.json": "{}\n"}).OpenHistory
+	got, err := checkIn(t, w, l, a)
+	if err != nil || got.Word() != model.NotReady {
+		t.Fatalf("%s, block %v: %q, %v; want not ready", name, block, got.Word(), err)
+	}
+	var row model.NotChecked
+	for _, n := range got.NotChecked {
+		if n.Cause == model.CausePlugin {
+			row = n
+		}
+	}
+	if !strings.Contains(row.Msg, "a-lint 1.0.0") || row.Refused != errors.Is(why, port.ErrModule) {
+		t.Errorf("%s, block %v: rows %+v", name, block, got.NotChecked)
+	}
+}
+
+// TestARuleFileRowOfAPluginNotRunHasThePluginCause: the plugin that reads a
+// tool's rule files does not compile at its first call.
+func TestARuleFileRowOfAPluginNotRunHasThePluginCause(t *testing.T) {
+	t.Parallel()
+	for name, why := range whyNotRun() {
+		said := notRun("ast-grep", "1.0.0", why)
+		got := astGrepCheckReading(t, func(plugin.EntriesRequest) (plugin.EntriesResponse, error) { return plugin.EntriesResponse{}, said },
+			goRules(evalRule), map[string]string{"sgconfig.yml": "ruleDirs: [rules]\n"})
+		if !slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool {
+			return n.Tool == "ast-grep" && n.Cause == model.CausePlugin && n.Refused == errors.Is(why, port.ErrModule)
+		}) {
+			t.Errorf("%s: rows %+v", name, got.NotChecked)
+		}
+	}
+}
+
+// TestACompareOfAPluginNotRunHasThePluginCause: the plugin that compares the
+// project's own file with the placed one does not compile.
+func TestACompareOfAPluginNotRunHasThePluginCause(t *testing.T) {
+	t.Parallel()
+	for name, why := range whyNotRun() {
+		built := buildsAs(nil, func(got plugin.BuildResponse) (plugin.BuildResponse, error) { return got, nil })
+		built.bundle = boundStandin(t)
+		install := built.install
+		built.install = func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+			p := install(w, root)
+			readsTheProject(p, "package.json", "standin.conf")
+			p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
+				return plugin.CompareResponse{}, notRun("standin", "1.0.0", why)
 			}
+			return p
 		}
-		if !strings.Contains(row.Msg, "a-lint 1.0.0") || row.Refused != errors.Is(why, port.ErrModule) {
+		got, _, err := built.check(t)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool {
+			return n.Tool == "standin" && n.Cause == model.CausePlugin && n.Refused == errors.Is(why, port.ErrModule)
+		}) {
 			t.Errorf("%s: rows %+v", name, got.NotChecked)
 		}
 	}

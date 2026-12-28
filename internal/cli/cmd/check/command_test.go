@@ -292,6 +292,8 @@ func TestUnderSARIFAProjectWritesEveryFindingWhateverFailOnNames(t *testing.T) {
 // host's own words and not on the plugin list.
 func TestAPluginNotRunEndsNotReady(t *testing.T) {
 	t.Parallel()
+	// a refused module, on the plugin list, is asked in core/api, where the
+	// host's error may be named
 	for _, why := range []string{"over the time limit while compiling", "the system refused the compiler"} {
 		s := newInBook()
 		s.err = &coreapi.UnrunPlugin{Err: fmt.Errorf("the plugin demo-plugin 1.1.1 could not be opened: %w", errors.New(why))}

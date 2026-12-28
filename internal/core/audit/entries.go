@@ -51,8 +51,8 @@ func readEntries(ctx context.Context, in Input, c config) (verdict, string, erro
 	case errors.Is(err, port.ErrNotHeld):
 		return nil, "", err
 	case err != nil:
-		if errors.Is(err, port.ErrNotCompiled) && in.notes != nil {
-			in.notes.unrun, in.notes.refused = true, errors.Is(err, port.ErrModule)
+		if in.notes != nil {
+			in.notes.unrun, in.notes.refused = NotRun(err)
 		}
 		return nil, err.Error(), nil
 	}
