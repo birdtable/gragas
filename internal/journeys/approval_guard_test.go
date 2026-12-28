@@ -8,11 +8,14 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // startOf is the program at bin with args, not yet started, in a run whose
-// environment is environ. Every journey's start of the binary
-// comes through it.
+// environment is environ. commandOf's programs come through it; a journey that
+// starts the built binary or the crash child another way asks onRunnerAlone
+// before it does.
 func startOf(tb testing.TB, environ []string, bin string, args ...string) *exec.Cmd {
 	tb.Helper()
 	onRunnerAlone(tb, environ, args)
@@ -48,6 +51,16 @@ func scriptsOn(tb testing.TB, environ []string, dir string) {
 			onRunnerAlone(tb, environ, strings.Fields(line))
 		}
 	}
+}
+
+// heldLine holds a line of the crash child as onRunnerAlone does.
+func (r *commandRoot) heldLine(tb testing.TB, line []string) {
+	tb.Helper()
+	environ := configtest.Inherited()
+	if r.offRunner {
+		environ = nil
+	}
+	onRunnerAlone(tb, environ, line)
 }
 
 // ended is a test that records its end instead of failing.
@@ -93,5 +106,24 @@ func TestAJourneyThatApprovesAPluginStartsOnACIRunnerAlone(t *testing.T) {
 		if (made != nil) != tc.starts || (tb.said == "") != tc.starts {
 			t.Errorf("%s: a command made %t, ended with %q, want a command %t", tc.name, made != nil, tb.said, tc.starts)
 		}
+	}
+}
+
+// TestTheCrashChildsApprovingLineStartsOnACIRunnerAlone: the crash child runs
+// the binary's commands without commandOf, and its approving line ends before
+// the child starts off a runner. Risk: the presets and the proofs of a crash
+// journey approve a plugin on a person's machine.
+func TestTheCrashChildsApprovingLineStartsOnACIRunnerAlone(t *testing.T) {
+	t.Parallel()
+	tb := &ended{TB: t}
+	r := &commandRoot{dir: t.TempDir(), offRunner: true}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		r.runTo(tb, nil, "plugin", "approve", "lint-a", "--apply")
+	}()
+	<-done
+	if !strings.Contains(tb.said, "approves a plugin") {
+		t.Errorf("the crash child's approving line ended with %q", tb.said)
 	}
 }

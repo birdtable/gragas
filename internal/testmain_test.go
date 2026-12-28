@@ -870,7 +870,7 @@ func isMaker(c *ast.CallExpr, f *ast.File) bool {
 }
 
 // TestOnlyTheJourneysKeepTheCrashSettings: configtest.MainCrash keeps
-// CRASH_SEED and CRASH_POINTS through a package's isolation, so a TestMain
+// CRASH_SEED, CRASH_POINTS and GITHUB_ACTIONS through a package's isolation, so a TestMain
 // that calls it anywhere but internal/journeys is a finding
 // (tests.isolation.1); the control is the journeys' own TestMain. The same
 // holds configtest.MainVacuous, which keeps VACUOUS_CHECK, to the root
