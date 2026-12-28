@@ -204,6 +204,10 @@ tools:
 - **A script is run by its interpreter.** When the plugin's grant names an interpreter, such as
   `node`, and the path leads to a script whose first line names that interpreter and no option,
   gragas runs the interpreter it finds on PATH with the script. Any other file is started as it is.
+- **The PATH is the one gragas is started with**, and gragas starts nothing from a folder of it that
+  its group or others can write, or that lies in the project. A hosted CI runner can set node up in
+  such a folder. The refusal names the folder and why; [Plugins on CI and on a new
+  machine](checks.md#plugins-on-ci-and-on-a-new-machine) shows the step a project's CI takes.
 
 | Key | Default | Holds | Refused when |
 |---|---|---|---|

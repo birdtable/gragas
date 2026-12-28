@@ -1,0 +1,7 @@
+kind: Fixed
+body: >-
+    Where `node`, or another program a script runs as, lies only in a folder of
+    the PATH that gragas leaves out, the refusal names that folder, says why and
+    how to mend it. It said before that the program is in no folder of the PATH.
+    The workflow in `docs/checks.md` shows where a hosted CI runner puts node.
+time: 2026-12-28T02:50:00Z

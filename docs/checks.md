@@ -282,8 +282,11 @@ jobs:
           curl -fsSLO "https://github.com/birdtable/gragas/releases/download/v${VERSION}/checksums.txt"
           sha256sum --check --ignore-missing checksums.txt
           tar -xzf "gragas_${VERSION}_linux_amd64.tar.gz"
-          install -D "gragas_${VERSION}_linux_amd64/gragas" "$HOME/.local/bin/gragas"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          install -d -m 755 "$RUNNER_TEMP/gragas-bin"
+          install -m 755 "gragas_${VERSION}_linux_amd64/gragas" "$RUNNER_TEMP/gragas-bin/gragas"
+          # for a project with node tools: a copy of node in a folder others cannot write
+          install -m 755 "$(command -v node)" "$RUNNER_TEMP/gragas-bin/node"
+          echo "$RUNNER_TEMP/gragas-bin" >> "$GITHUB_PATH"
       - name: a state folder made for this run
         run: |
           mkdir "$RUNNER_TEMP/gragas-state"
@@ -296,6 +299,10 @@ jobs:
           gragas plugin approve --from-lock --digest sha256:<the digest the plan printed> --apply
       - run: gragas check
 ```
+
+gragas reads no step as run once an earlier step of the job has written to `GITHUB_ENV` or `GITHUB_PATH`, except the lines `gragas init`'s own workflow writes, so the snippet writes those lines alone and a linter's step can follow in the same job.
+
+gragas starts no program from a folder of the PATH that its group or others can write, and a hosted runner can set node up in one. The `node` line copies the program `command -v node` finds into a folder only the runner's account can write. Put it after the step that sets node up, and put every `npm install --global` before it, since npm works out its global folder from where node lies. Leave the line out where no tool of the project runs as node.
 
 The first `gragas plugin approve` puts what each plugin asks for in the run's log, where a reviewer reads it. On the hosted Windows image the runner's temp folder fails gragas's ownership walk and the state folder is under `LOCALAPPDATA` (`.github/scripts/install-leg.sh` says how it moves both), so the snippet is for Linux and macOS runners.
 

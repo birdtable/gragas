@@ -1,0 +1,28 @@
+package coreapi
+
+import (
+	"os"
+	"strings"
+	"testing"
+)
+
+// A project that copies the workflow of docs/checks.md and runs a linter in
+// the same job has that step read as run: the page writes to GITHUB_ENV and
+// GITHUB_PATH only what init's own workflow writes.
+func TestTheWorkflowOfTheChecksPageLetsALaterStepRun(t *testing.T) {
+	t.Parallel()
+	page, err := os.ReadFile("../../../docs/checks.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, after, found := strings.Cut(strings.ReplaceAll(string(page), "\r\n", "\n"), "and the snippet below states each")
+	_, after, open := strings.Cut(after, "```yaml\n")
+	workflow, _, closed := strings.Cut(after, "```")
+	if !found || !open || !closed {
+		t.Fatal("docs/checks.md has no workflow of a project's CI")
+	}
+	workflow += "      - run: golangci-lint run\n"
+	if got := ShippedWords().read.ReadCIRun("ci.yml", []byte(workflow), "golangci-lint run", "."); !got.Held {
+		t.Errorf("a linter's step after the page's: %+v, want it read as run", got)
+	}
+}
