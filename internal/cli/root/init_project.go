@@ -158,6 +158,39 @@ func (s *session) newestVersion(ctx context.Context, cmd *cobra.Command, world p
 	return true, 0, true
 }
 
+// followed swaps the version the source's list chose, where that release asks
+// for a newer gragas than this build, for the newest one this build can follow,
+// and says so in one line. A version or a content hash that was given names its
+// release, which is never swapped. Where no release reads, the version stays,
+// and the run ends on what the newest asks for.
+func (s *session) followed(ctx context.Context, cmd *cobra.Command, world port.Ports, f *initFlags, read readChoices) {
+	if cmd.Flags().Changed("version") || f.contentHash != "" || f.rulebook == "" || f.source == "" || f.version == "" {
+		return
+	}
+	_, err := read(*f, f.kinds)
+	_, asks, newer := coreapi.NewerEngine(err)
+	if !newer {
+		return
+	}
+	newest := f.version
+	for but := []string{newest}; ; but = append(but, f.version) {
+		v, _, err := coreapi.NewestRelease(ctx, world, f.source, but...)
+		if err != nil || v == "" {
+			break
+		}
+		f.version = v
+		_, err = read(*f, f.kinds)
+		if err == nil {
+			s.warn("release %s is newer and asks for gragas %s or later, so %s is taken", newest, asks, v)
+			return
+		}
+		if _, _, older := coreapi.NewerEngine(err); !older {
+			break
+		}
+	}
+	f.version = newest
+}
+
 // answers sets what no flag and no pin gave of f: the newest version its source
 // lists, then what a person answers. It answers them by flag, as commandArgv
 // fills them in.
@@ -179,10 +212,17 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	if !ok {
 		return nil, code, false
 	}
+	// a version the list did not choose is the default's, which stays as it is
+	follow := func() {
+		if chosen {
+			s.followed(ctx, cmd, world, f, read)
+		}
+	}
+	follow()
 	// what was answered is in the lines, and so is the newest version where no
 	// flag gave one, so the line to apply is for the plan shown, though a newer
 	// release is made in between
-	fill, err := s.askProject(ctx, cmd, f, read)
+	fill, err := s.askProject(ctx, cmd, f, read, follow)
 	if code, ended := s.olderBuild(err); ended {
 		return nil, code, false
 	}
