@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -62,6 +63,73 @@ func TestTheLineOfAToolNotInPlayIsHeldWhereCIStartsIt(t *testing.T) {
 		}
 		if n != c.want {
 			t.Errorf("%s: %d findings that the release was not held, want %d: %+v", name, n, c.want, got.Findings)
+		}
+	}
+}
+
+// TestTheLineOfAToolOfOtherPartsIsHeldWhereCIStartsIt: a tool of other parts than
+// the project's is asked for the copy its line runs where a CI file starts it, by
+// the line the release ships where no plugin of it is opened, and where that line
+// is not known. An opened one is asked for once, by its own line. No line in CI
+// asks for nothing, and a CI file that could not be asked is a row.
+//
+// Risk: a project without the tool's language starts a file nothing held, and the
+// plugin that would say so is not there. Planted: ofOthers taken out of check
+// loses those with no plugin; an opened one not passed over is asked for twice, and
+// passed over whatever its line loses the one with no table; the shipped manifests not read lose those with no plugin; the
+// refused ones passed over lose theirs; the unsafe places not counted lose the
+// steps not judged; and the whys dropped lose the rows.
+func TestTheLineOfAToolOfOtherPartsIsHeldWhereCIStartsIt(t *testing.T) {
+	t.Parallel()
+	ships := func(string) ([]plugin.Tool, []error) { return []plugin.Tool{tabled()}, nil }
+	none := func(string) ([]plugin.Tool, []error) { return nil, nil }
+	refused := func(string) ([]plugin.Tool, []error) { return nil, []error{errors.New("not read")} }
+	noLine := strings.Replace(safeCI, lineStep, "", 1)
+	for name, c := range map[string]struct {
+		files      map[string]string
+		opened     bool
+		shipped    func(string) ([]plugin.Tool, []error)
+		change     func(*ciTools)
+		want, rows int
+	}{
+		"opened": {files: map[string]string{tabledFlow: safeCI}, opened: true, shipped: ships, want: 1},
+		"opened, its own line takes no table": {files: map[string]string{tabledFlow: safeCI}, opened: true, shipped: ships, want: 1,
+			change: func(c *ciTools) { c.manifests = map[string]plugin.Tool{"lint": {Tool: "lint"}} }},
+		"no plugin":           {files: map[string]string{tabledFlow: safeCI}, shipped: ships, want: 1},
+		"no plugin, unsafe":   {files: map[string]string{tabledFlow: safeTop + unsafeJob}, shipped: ships, want: 1},
+		"steps not judged":    {files: map[string]string{tabledFlow: "jobs: [\n# " + tabledLine + "\n"}, shipped: ships, want: 1},
+		"a manifest not read": {files: map[string]string{tabledFlow: noLine}, shipped: refused, want: 1},
+		"no line":             {files: map[string]string{tabledFlow: noLine}, shipped: ships},
+		"opened and no line":  {files: map[string]string{tabledFlow: noLine}, opened: true, shipped: ships},
+		"nothing ships":       {files: map[string]string{tabledFlow: safeCI}, shipped: none},
+		"another kind of CI":  {files: map[string]string{otherCI: tabledLine + "\n"}, shipped: ships, rows: 1},
+		"a line not filled": {files: map[string]string{tabledFlow: noLine}, shipped: ships, rows: 1,
+			change: func(c *ciTools) { c.words = runWords{} }},
+	} {
+		got := checkTabled(t, c.files, func(tools *ciTools) {
+			tools.others, tools.shipped = map[string]bool{"lint": true, "other": false}, c.shipped
+			tools.inPlay = nil // as askedOf leaves it
+			if !c.opened {
+				tools.manifests = nil
+			}
+			if c.change != nil {
+				c.change(tools)
+			}
+			tools.notHeldRuns = func(asked []string) []model.GateFinding {
+				if !slices.Equal(asked, []string{"lint"}) {
+					t.Errorf("%s: asked for %v, want lint", name, asked)
+				}
+				return []model.GateFinding{gateFinding(model.GateReleaseNotHeld, "tool lint", "lock.json", 0, "not held", "hold it")}
+			}
+		})
+		n := 0
+		for _, f := range got.Findings {
+			if f.Kind == model.GateReleaseNotHeld {
+				n++
+			}
+		}
+		if n != c.want || len(got.NotChecked) != c.rows {
+			t.Errorf("%s: %d findings that the release was not held and %d rows, want %d and %d: %+v", name, n, len(got.NotChecked), c.want, c.rows, got)
 		}
 	}
 }

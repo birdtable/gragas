@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
 	"path"
 	"slices"
 	"strconv"
@@ -78,7 +79,7 @@ func (c ciTools) tabled(ctx context.Context, in wiredProject, t tabledTool, out 
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "where CI runs " + t.mask(t.name) + " was not checked: " + why})
 		return out, nil
 	}
-	line := project.CILine{Text: command, Start: startIn(t.m, command), Table: c.words.Table, Check: checkInCI, Folder: path.Join(".", in.l.Folder)}
+	line := c.lineOf(in, t.m, command)
 	seen := seePlaces(in, t.places, line)
 	for _, u := range seen.unsafe {
 		out.Findings = append(out.Findings, t.unsafeStep(line, u))
@@ -114,6 +115,61 @@ func (c ciTools) tabled(ctx context.Context, in wiredProject, t tabledTool, out 
 	}
 	out.Findings = append(out.Findings, ruleFinding(string(open[0]), f))
 	return out, unknown
+}
+
+// lineOf is command, the filled run line of m, as it is looked for in CI.
+func (c ciTools) lineOf(in wiredProject, m plugin.Tool, command string) project.CILine {
+	return project.CILine{Text: command, Start: startIn(m, command), Table: c.words.Table, Check: checkInCI, Folder: path.Join(".", in.l.Folder)}
+}
+
+// ofOthers adds to out, for each tool of other parts than every unit's that has
+// no opened plugin with such a line, that the copy its line runs was not held, where a CI file
+// starts the line, or names its file in steps that could not be judged. The line
+// is the one the release ships, so a plugin that is not installed hides none;
+// tabled looks for that of an opened one. A shipped manifest that cannot be read
+// is asked for too, since its line is not known. What CI could not be asked is a
+// row.
+func (c ciTools) ofOthers(in wiredProject, places []string, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
+	var started []string
+	for _, tool := range slices.Sorted(maps.Keys(c.others)) {
+		if m, opened := c.manifests[tool]; !c.others[tool] || opened && takesTable(m) {
+			continue
+		}
+		manifests, refused := c.shipped(tool)
+		starts := len(refused) > 0
+		var whys []string
+		for _, m := range manifests {
+			if !takesTable(m) {
+				continue
+			}
+			begun, open := c.startsLine(in, places, tool, m, mask)
+			starts, whys = starts || begun, append(whys, open...)
+		}
+		if starts {
+			started = append(started, tool)
+		}
+		slices.Sort(whys)
+		out.NotChecked = append(out.NotChecked, tabledTool{name: tool, mask: mask}.notJudged(slices.Compact(whys))...)
+	}
+	if len(started) > 0 {
+		out.Findings = append(out.Findings, c.notHeldRuns(started)...)
+	}
+	return out
+}
+
+// startsLine says whether a CI file starts the run line of m, the manifest of
+// tool, or names its file where the steps could not be judged. open is why a
+// place was not looked at.
+func (c ciTools) startsLine(in wiredProject, places []string, tool string, m plugin.Tool, mask func(string) string) (starts bool, open []string) {
+	command, unfilled := commandInCI(tool, m, c.words, mask)
+	if command == "" {
+		if anyCI(in, places) {
+			open = []string{firstSaid(unfilled, "its plugin gives no command that reads the whole tree")}
+		}
+		return false, open
+	}
+	seen := seePlaces(in, places, c.lineOf(in, m, command))
+	return seen.starts || len(seen.unsafe) > 0, slices.Concat(seen.open, seen.unread)
 }
 
 // notJudged is a row for each of whys, a place that may be unsafe and was not

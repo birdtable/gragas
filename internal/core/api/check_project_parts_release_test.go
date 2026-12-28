@@ -176,6 +176,64 @@ func TestAProjectOfOtherPartsNeedsNoPluginOfAToolItDoesNotUse(t *testing.T) {
 	}
 }
 
+// TestAToolOfOtherPartsIsNotAskedForTheCopyItsLineRuns: the release ships a
+// tool of Go whose CI line starts a file of the installed release, and no plugin
+// of it is installed. A TypeScript project that shows nothing of Go is stopped
+// for the copy only where its CI starts the line; one that has the tool's config
+// or a sign of Go, and a Go project, are stopped with the line and without.
+//
+// Risk: a project fails for a plugin of a language it does not have, or starts a
+// file nothing held since its language is another. Planted: the tools of other
+// parts asked for with those in play loses the first row; ofOthers taken out of
+// check the second; and every tool taken for one of other parts the rows after.
+func TestAToolOfOtherPartsIsNotAskedForTheCopyItsLineRuns(t *testing.T) {
+	t.Parallel()
+	const tool = "golangci-lint"
+	const folder = "plugins/" + tool + "/1.0.0/"
+	// the line of a plugin with a setting carries the setting's words
+	setting := " --config " + project.PlaceFile{Tool: tool, Name: "standin.conf"}.Path()
+	manifest := strings.Replace(coreapi.TabledManifest(tool), "--table {table}", "--table {table}"+setting, 1)
+	ships := withChecks(t, map[string]string{
+		folder + "plugin.json": manifest, folder + "plugin.wasm": "module",
+		"package.json": installedFiles("1.0.0")["package.json"],
+	}, bookCheck{name: "no-dots", publisher: "alex", text: "// a check\n"})
+	shape := releaseShape{beside: ships}
+	flow := "on: [push]\npermissions:\n  contents: read\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check\n" +
+		"      - run: runner " + installedAt + "/checks/start.x --table " + digest.Prefixed([]byte(ships["checkers.jsonl"])) + setting + "\n"
+	for name, c := range map[string]struct {
+		part, file, text string
+		line             bool
+		want             int
+	}{
+		"nothing of Go there":              {part: "ts", file: "a.ts", text: "x\n"},
+		"nothing of Go but the line in CI": {part: "ts", file: "a.ts", text: "x\n", line: true, want: 1},
+		"a config is there":                {part: "ts", file: "b.json", text: "{}\n", want: 1},
+		"a config and the line":            {part: "ts", file: "b.json", text: "{}\n", line: true, want: 1},
+		"a sign is there":                  {part: "ts", file: "go.mod", text: "module x\n", want: 1},
+		"a sign and the line":              {part: "ts", file: "go.mod", text: "module x\n", line: true, want: 1},
+		"a Go project":                     {part: "go", file: "go.mod", text: "module x\n", want: 1},
+		"a Go project with the line":       {part: "go", file: "go.mod", text: "module x\n", line: true, want: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{c.file: c.text}
+			if c.line {
+				files[".github/workflows/ci.yml"] = flow
+			}
+			w, l, a := linterPinned(t, c.part, files, false, shape)
+			a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets)
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f := ofKind(got, model.GateReleaseNotHeld)
+			if len(f) != c.want || c.want == 1 && !f[0].Fails() {
+				t.Errorf("findings = %+v, want %d that the release was not held", f, c.want)
+			}
+		})
+	}
+}
+
 // TestAToolOfAnotherPartThatNothingReadsHasOnlyTheCountedRow: a tool with no
 // reader and no plugin in the release is of Go, and a TypeScript project that
 // shows nothing of Go is told once that its rule is of another part.

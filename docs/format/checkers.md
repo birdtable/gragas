@@ -136,7 +136,7 @@ gragas never runs a check. A rulebook can ship a runner beside its checks, a pro
 
 The line carries the digest of the release's `checkers.jsonl`. The runner holds the installed table to that digest, and each check's files to their row in the table, before it loads any of them. Where an upgrade changes the table, a person changes the line, and the old line ends the step with 2.
 
-The digest does not cover the runner itself. `gragas check` does, which holds the installed release to the lock, and that is why the step stands after it. Where it could not hold the copy the line runs, it fails with `release-not-held`.
+The digest does not cover the runner itself. `gragas check` does, which holds the installed release to the lock, and that is why the step stands after it. Where it could not hold the copy the line runs, it fails with `release-not-held`. For a tool of other parts than the project's, it does so only where a CI file starts the line.
 
 A project says yes to a publisher by name, and the pin keeps it. That yes is no approval to run: what starts the checks is the CI line a person commits. A check by a publisher the pin does not name is not loaded, and its entries are not judged. One pull request can change the pin, the config and the CI line together, so those files need a person's review.
 
