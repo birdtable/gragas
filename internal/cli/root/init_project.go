@@ -46,7 +46,7 @@ func (s *session) alreadyPinned(ctx context.Context) int {
 // a built release with no lock answers everything, with fill what the plan's
 // lines say of it (atPin). Any other pin ends the run, with the code answered.
 func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Ports, root model.Root, f *initFlags) (fill map[string][]string, code int, ok bool) {
-	old, built, err := coreapi.UnlockedPin(ctx, world, root, coreapi.ProjectInit{Releases: s.releases(true, ""), Rulebook: f.rulebook, Version: f.version, ContentHash: f.contentHash})
+	old, built, err := coreapi.UnlockedPin(ctx, world, root, coreapi.ProjectInit{Releases: s.releases(true, ""), Rulebook: f.rulebook, Version: f.version, ContentHash: f.contentHash, Installed: f.installed})
 	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
 		return nil, s.end(ending{word: r.Word(), what: r.Observed(), next: r.Hint(), prose: r.Advice()}), false
 	}
@@ -122,12 +122,11 @@ func (f *initFlags) atPin(cmd *cobra.Command, pin model.Pin) map[string][]string
 
 // newestVersion sets f's version, which no flag named, to the newest one its
 // source lists that its withdrawn list does not name, and reports whether it
-// did. A source that holds none, or whose versions cannot be read, is asked
-// for the version; for an ssh:// one that could not be listed the run says the
-// listing's error and its mend first, then what an agent's key can't do yet, and
-// ends there where nobody can be asked. The source is judged before
-// it is asked for its versions: one that is refused ends the run, with the
-// code answered.
+// did. A source that holds none is asked for the version. For one that could
+// not be listed the run says the listing's error and its mend first, with what
+// an agent's key can't do yet for an ssh:// one that was not merely late, and
+// ends there where nobody can be asked. The source is judged before it is asked
+// for its versions: one that is refused ends the run, with the code answered.
 func (s *session) newestVersion(ctx context.Context, cmd *cobra.Command, world port.Ports, f *initFlags) (chosen bool, code int, ok bool) {
 	if cmd.Flags().Changed("version") || f.source == "" {
 		return false, 0, true
@@ -137,16 +136,10 @@ func (s *session) newestVersion(ctx context.Context, cmd *cobra.Command, world p
 		return false, s.usage(err.Error(), helpLine(cmd)), false
 	}
 	v, notes, err := coreapi.NewestRelease(ctx, world, f.source)
-	if why := coreapi.UnlistedSSH(f.source); err != nil && why != "" {
-		said := "the versions of the source could not be listed: " + err.Error()
-		if mend := coreapi.ListingMend(err); mend != "" {
-			said += ": " + mend
+	if err != nil {
+		if code, ok := s.unlisted(cmd, f.source, err); !ok {
+			return false, code, false
 		}
-		why = said + "; " + why + ": if that is so, name the version with --version, or clone the repository and give the clone's folder with --from"
-		if !s.canAsk() {
-			return false, s.usage(why, helpLine(cmd)), false
-		}
-		s.warn("%s", why)
 	}
 	if err != nil || v == "" {
 		return false, 0, true
@@ -156,6 +149,31 @@ func (s *session) newestVersion(ctx context.Context, cmd *cobra.Command, world p
 	}
 	f.version = v
 	return true, 0, true
+}
+
+// unlisted says why source's versions could not be listed, as err has it. Off
+// a terminal it ends the run; at one it warns, and the version is asked for.
+func (s *session) unlisted(cmd *cobra.Command, source string, err error) (code int, ok bool) {
+	said := "the versions of the source could not be listed: " + err.Error()
+	if mend := coreapi.ListingMend(err); mend != "" {
+		said += ": " + mend
+	}
+	next, round := helpLine(cmd), "name the version with --version"
+	switch agent := coreapi.UnlistedSSH(source); {
+	case errors.Is(err, port.ErrListingLate):
+		next, round = "run it again, or "+round, ""
+	case agent != "":
+		said += "; " + agent + ": if that is so, name the version with --version, or clone the repository and give the clone's folder with --from"
+		round = ""
+	}
+	if s.canAsk() {
+		s.warn("%s", said)
+		return 0, true
+	}
+	if round != "" {
+		said += "; " + round
+	}
+	return s.usage(said, next), false
 }
 
 // followed swaps the version the source's list chose, where that release asks
@@ -201,7 +219,7 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	// placed in the cache, then verified before any use, a mismatch being
 	// discarded.
 	read := func(f initFlags, kinds []string) (coreapi.ProjectChoices, error) {
-		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds, Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Engine: s.build.Version}
+		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds, Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Engine: s.build.Version, Installed: f.installed}
 		form.Releases = s.releases(true, "")
 		if err := form.CheckRelease(world); err != nil {
 			return coreapi.ProjectChoices{}, fmt.Errorf("read the release: %w", err)
@@ -261,9 +279,33 @@ func (s *session) projectForm(cmd *cobra.Command, f initFlags, fill map[string][
 		Places:   places,
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
 		Parts: f.parts, Kinds: f.kinds, Publishers: f.publishers, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
-		Moves: f.moves,
-		Files: projectFiles(), OpenHistory: func() (port.History, error) { return s.p.History("init") },
+		Moves: f.moves, Fresh: f.fresh, Installed: f.installed,
+		Files: projectFiles(), OpenHistory: s.initHistory,
 	}, err
+}
+
+// initHistory opens the history init reads the project's units by.
+func (s *session) initHistory() (port.History, error) { return s.p.History("init") }
+
+// filled sets what no flag gave of f: from the pin where the folder has one
+// that answers (overPin), and else by answers.
+func (s *session) filled(ctx context.Context, cmd *cobra.Command, world port.Ports, root model.Root, f *initFlags, pinned bool) (fill map[string][]string, code int, ok bool) {
+	if pinned {
+		if fill, code, ok = s.overPin(ctx, cmd, world, root, f); !ok || fill != nil {
+			return fill, code, ok
+		}
+	}
+	return s.answers(ctx, cmd, world, f)
+}
+
+// unnamedInAFolder is what init says of a folder below its repository's root
+// where the form names no part and nothing else in it is wrong. A release that
+// could not be read is left to refusedForm, which says why.
+func (s *session) unnamedInAFolder(world port.Ports, root model.Root, form coreapi.ProjectInit, pinned bool) (what, way string, below bool) {
+	if pinned || s.releaseUnread != nil || len(form.Parts) > 0 || form.CheckRelease(world) != nil {
+		return "", "", false
+	}
+	return coreapi.NoPartsInAFolder(world.Tree, root)
 }
 
 // initProject runs the project form; pinned says the folder has a pin.
@@ -280,18 +322,18 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	var fill map[string][]string
-	if pinned {
-		var code int
-		if fill, code, ok = s.overPin(ctx, cmd, world, root, &f); !ok {
-			return code
+	f.installed = &coreapi.InitPackage{Name: f.pkg, Root: root, Files: projectFiles(), OpenHistory: s.initHistory}
+	if cmd.Flags().Changed("installed") {
+		if err := f.installed.Check(); err != nil {
+			return s.usage(err.Error(), helpLine(cmd))
 		}
 	}
-	if fill == nil {
-		var code int
-		if fill, code, ok = s.answers(ctx, cmd, world, &f); !ok {
-			return code
-		}
+	if err := s.askCompiler(); err != nil {
+		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
+	}
+	fill, code, ok := s.filled(ctx, cmd, world, root, &f, pinned)
+	if !ok {
+		return code
 	}
 	s.applied = applyGiven(cmd)
 	form, err := s.projectForm(cmd, f, fill)
@@ -304,6 +346,11 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		"--parts", strings.Join(f.parts, ","), "--kinds", strings.Join(f.kinds, ","), "--tools", strings.Join(f.tools, ","),
 	}); !ok {
 		return code
+	}
+	// In a folder of its repository no part is proposed, and asking for --parts
+	// alone would send the reader the wrong way.
+	if what, way, below := s.unnamedInAFolder(world, root, form, pinned); below {
+		return s.end(ending{word: model.NotReady, what: what, next: "set gragas up at the repository's root: " + way, prose: true})
 	}
 	// The form is judged before any line is made from the arguments: a line
 	// that cannot quote a word names it, and the source may hold a secret.

@@ -107,7 +107,7 @@ func TestTwoBoundEntriesOffAreTwoFindings(t *testing.T) {
 // TestAKeyWithNoEntryIsAFindingNamingTheFileOrItsAbsence: a binding whose key
 // the plugin gives no entry of is a finding; with no config there, the
 // plugin is asked with none, and the finding names the first file the tool
-// would take.
+// would take and every name looked for.
 // Risk: a rule whose key the config does not hold passes as on.
 func TestAKeyWithNoEntryIsAFindingNamingTheFileOrItsAbsence(t *testing.T) {
 	t.Parallel()
@@ -119,7 +119,7 @@ func TestAKeyWithNoEntryIsAFindingNamingTheFileOrItsAbsence(t *testing.T) {
 	}
 	none := &seam{}
 	gone := audit.Check(t.Context(), audit.Input{Sources: standinOnly(), Repo: fstest.MapFS{}, Bindings: b, Entries: none.entries})
-	if len(gone.Findings) != 1 || gone.Findings[0].Missing != "there is no standin.conf, so depguard is not set" || gone.Findings[0].File != "standin.conf" {
+	if len(gone.Findings) != 1 || gone.Findings[0].Missing != "there is no standin.conf: check looks for standin.conf or standin.cfg at the root of the repository, so 1 rule is not held: s.lint.9 (depguard)" || gone.Findings[0].File != "standin.conf" {
 		t.Errorf("no config: %+v", gone.Findings)
 	}
 	if len(none.asked) != 1 || len(none.asked[0].Config) != 0 {

@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -84,6 +85,10 @@ func refusedAtBase(list NameList, err error) string {
 	return model.Shown(say(err.Error()))
 }
 
+// noSuchRef starts mergeBase's answer for a base ref this clone does not have,
+// which baseFix reads.
+const noSuchRef = "no merge base, for this clone has no ref "
+
 // mergeBase is the history and the merge base of HEAD and the base ref, or why
 // there is none.
 func mergeBase(ctx context.Context, l project.Loaded, ask ProjectAsk) (h port.History, base, why string) {
@@ -99,6 +104,9 @@ func mergeBase(ctx context.Context, l project.Loaded, ask ProjectAsk) (h port.Hi
 	}
 	base, err = h.Base(ctx, l.Root, ask.BaseRef, "HEAD")
 	if err != nil {
+		if errors.Is(err, port.ErrNoRev) {
+			return nil, "", noSuchRef + ask.BaseRef + ": " + err.Error()
+		}
 		return nil, "", "no merge base of " + ask.BaseRef + " and HEAD: " + err.Error()
 	}
 	return h, base, ""

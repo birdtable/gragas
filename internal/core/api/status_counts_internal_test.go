@@ -57,6 +57,7 @@ func TestStatusCountsTheRulesNothingChecks(t *testing.T) {
 	bound := func(id model.RuleID, strength model.Strength, tool string) model.Rule {
 		return model.Rule{ID: id, Status: model.Active, Strength: strength, Bindings: []model.Binding{{Tool: tool, Key: "k", Rung: 1}}}
 	}
+	unread := []model.Rule{bound("base.vet.1", model.Must, "unread"), bound("base.vet.2", model.Should, "unread")}
 	lint := []model.Rule{bound("base.lint.1", model.Must, "golangci-lint"), bound("base.lint.2", model.Should, "golangci-lint")}
 	prose := []model.Rule{bound("base.words.1", model.Must, "vale"), bound("base.words.2", model.Should, "vale")}
 	const manifestName = ".gragas/manifest.json"
@@ -75,16 +76,17 @@ func TestStatusCountsTheRulesNothingChecks(t *testing.T) {
 		want     model.StatusLeft
 		says     []string
 	}{
-		"a tool of other parts":   {rules: lint, want: otherParts, says: []string{"golangci-lint"}},
-		"its config is there":     {rules: lint, files: map[string]string{".golangci.yml": "version: \"2\"\n"}},
-		"a go.mod is there":       {rules: lint, files: map[string]string{"go.mod": "module example.org/p\n"}, says: []string{"seen in go.mod"}},
-		"a tool with no plugin":   {rules: prose, want: model.StatusLeft{NoPlugin: 2, NoPluginMust: 1}, says: []string{"vale"}},
-		"another unit keeps it":   {rules: lint, parts: []string{"base", "go", "ts"}, units: true, files: map[string]string{manifestName: unit("ts"), "web/" + manifestName: unit("go")}},
-		"no unit keeps it":        {rules: lint, parts: []string{"base", "go", "ts"}, units: true, files: map[string]string{manifestName: unit("ts"), "web/" + manifestName: unit("ts")}, want: otherParts, says: []string{"golangci-lint"}},
-		"a pin on a folder":       {rules: append(slices.Clone(lint), prose...), noPin: true},
-		"the readers are refused": {rules: lint, refused: "the readers' table is refused", says: []string{"were not counted: the readers' table is refused"}},
-		"a package is not read":   {rules: lint, units: true, files: map[string]string{"web/" + manifestName: "{"}, says: []string{"were not counted: ", "manifest.json"}},
-		"a manifest is refused":   {rules: lint, manifest: "{", says: []string{"were not counted: ", "plugins/golangci-lint/1.0.0"}},
+		"a tool of other parts":                    {rules: lint, want: otherParts, says: []string{"golangci-lint"}},
+		"a tool of other parts that nothing reads": {rules: unread, want: otherParts, says: []string{"unread"}},
+		"its config is there":                      {rules: lint, files: map[string]string{".golangci.yml": "version: \"2\"\n"}},
+		"a go.mod is there":                        {rules: lint, files: map[string]string{"go.mod": "module example.org/p\n"}, says: []string{"seen in go.mod"}},
+		"a tool with no plugin":                    {rules: prose, want: model.StatusLeft{NoPlugin: 2, NoPluginMust: 1}, says: []string{"vale"}},
+		"another unit keeps it":                    {rules: lint, parts: []string{"base", "go", "ts"}, units: true, files: map[string]string{manifestName: unit("ts"), "web/" + manifestName: unit("go")}},
+		"no unit keeps it":                         {rules: lint, parts: []string{"base", "go", "ts"}, units: true, files: map[string]string{manifestName: unit("ts"), "web/" + manifestName: unit("ts")}, want: otherParts, says: []string{"golangci-lint"}},
+		"a pin on a folder":                        {rules: append(slices.Clone(lint), prose...), noPin: true},
+		"the readers are refused":                  {rules: lint, refused: "the readers' table is refused", says: []string{"were not counted: the readers' table is refused"}},
+		"a package is not read":                    {rules: lint, units: true, files: map[string]string{"web/" + manifestName: "{"}, says: []string{"were not counted: ", "manifest.json"}},
+		"a manifest is refused":                    {rules: lint, manifest: "{", says: []string{"were not counted: ", "plugins/golangci-lint/1.0.0"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -123,8 +125,8 @@ func TestStatusCountsTheRulesNothingChecks(t *testing.T) {
 				ask.Files.Manifest = manifestName
 			}
 			book := model.Book{
-				ToolParts: map[string][]string{"golangci-lint": {"go"}},
-				Signs:     []model.Sign{{Part: "go", Pattern: "go.mod"}},
+				ToolParts: map[string][]string{"golangci-lint": {"go"}, "unread": {"go"}},
+				Signs:     []model.Sign{{Dimension: "part", Tag: "go", Pattern: "go.mod"}},
 				Rules:     c.rules,
 			}
 

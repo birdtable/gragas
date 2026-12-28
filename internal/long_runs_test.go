@@ -712,7 +712,8 @@ func TestTheNightScansTheWholeHistoryOnLinux(t *testing.T) {
 
 // tryProblems is what is wrong with the way from the night to its try in empty projects: the nightly's row, on Linux alone
 // (no systems), the target that runs the script, and the script, which refuses any runner but a hosted one before it
-// fetches anything, takes the rulebook by one full commit and checks it has it, and starts its script without the Go
+// fetches anything, takes the rulebook by one full commit and checks it has it, drops the clone's release tags above
+// the version that commit declares, and starts its script without the Go
 // settings and the tools of this repository.
 func tryProblems(entries []extraCheck, taskfile, script string) []string {
 	var out []string
@@ -735,6 +736,15 @@ func tryProblems(entries []extraCheck, taskfile, script string) []string {
 	}
 	if !regexp.MustCompile(`(?m)^rulebook=[0-9a-f]{40}$`).MatchString(script) || !strings.Contains(script, `[ "$got" = "$rulebook" ]`) {
 		out = append(out, "gate/ci-try-empty.sh does not take the rulebook by a full commit and check it")
+	}
+	for _, line := range []string{
+		"\ndeclared=$(jq -r .version \"$dir/rulebook/rulebook.json\")\n",
+		"\n  [ \"$highest\" = \"v$declared\" ] || git -C \"$dir\" tag -d \"$tag\"\n",
+		"\n[ \"$last\" = \"v$declared\" ] ||\n",
+	} {
+		if at := strings.Index(script, line); at < 0 || at > strings.Index(script, "\nexec bash .github/ci/gragas-try-empty.sh \"$sha\"\n") {
+			out = append(out, "gate/ci-try-empty.sh does not hold the rulebook's release tags to the pinned version: no "+strings.TrimSpace(line))
+		}
 	}
 	for _, line := range []string{"\nunset GOFLAGS GOTOOLCHAIN GOWORK GOPROXY GRAGAS_DEV_RELEASES\n", "\ntools=$PWD/.tools/bin\n", "\nPATH=$path\n"} {
 		if at := strings.Index(script, line); at < 0 || at > strings.Index(script, "\nexec bash .github/ci/gragas-try-empty.sh \"$sha\"\n") {
@@ -767,6 +777,9 @@ func TestTheNightTriesTheCommitInEmptyProjects(t *testing.T) {
 		{"the rulebook by a branch", workflow, taskfile, cut(script, "\nrulebook=", "\nrulebook=main #")},
 		{"the Go settings handed on", workflow, taskfile, cut(script, "unset GOFLAGS GOTOOLCHAIN ", "unset GOFLAGS ")},
 		{"this repository's tools left on PATH", workflow, taskfile, cut(script, "\nPATH=$path\n", "\n")},
+		{"the declared version not read", workflow, taskfile, cut(script, "\ndeclared=$(jq -r .version", "\ndeclared=$(echo")},
+		{"a later release's tag kept", workflow, taskfile, cut(script, ` || git -C "$dir" tag -d "$tag"`, "")},
+		{"the last release not checked", workflow, taskfile, cut(script, `[ "$last" = "v$declared" ]`, "true")},
 		{"the commit not checked", workflow, taskfile, cut(script, `[ "$got" = "$rulebook" ]`, "true")},
 	} {
 		if len(tryProblems(nightlyEntries(t, plant.wf), plant.tf, plant.sh)) == 0 {

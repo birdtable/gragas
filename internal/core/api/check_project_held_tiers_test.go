@@ -30,6 +30,12 @@ func heldUnderTiers(t *testing.T, files map[string]string, rules ...string) mode
 // bound to the key tiers.
 func heldUnderBoundTiers(t *testing.T, files map[string]string, bound []string, rules ...string) model.ProjectCheck {
 	t.Helper()
+	return heldUnderParts(t, []string{"gates", "go", "supply"}, files, bound, rules...)
+}
+
+// heldUnderParts is heldUnderBoundTiers over a pin that follows parts alone.
+func heldUnderParts(t *testing.T, parts []string, files map[string]string, bound []string, rules ...string) model.ProjectCheck {
+	t.Helper()
 	ruleText := func(id string) string {
 		if slices.Contains(bound, id) {
 			return gatesRule(id) + "    bindings:\n      - {tool: gragas, target: config, key: tiers, severity: error, rung: 0, run_point: push}\n"
@@ -65,7 +71,6 @@ func heldUnderBoundTiers(t *testing.T, files map[string]string, bound []string, 
 	sourced["process/go/rules/cycle.yaml"] = "format: 3\npart: go\nconcern: cycle\nrules:\n" + ruleText("go.cycle.1") + ruleText("go.cycle.2")
 	sourced["process/supply/rules/secrets.yaml"] = "format: 3\npart: supply\nconcern: secrets\nrules:\n" + ruleText("supply.secrets.1")
 	sourced["process/supply/rules/scans.yaml"] = "format: 3\npart: supply\nconcern: scans\nrules:\n" + ruleText("supply.scans.7")
-	parts := []string{"gates", "go", "supply"}
 	sourced["structure.yaml"] = structure + "kinds: []\n"
 	book := w.Seed("book", sourced)
 	l := project.Loaded{Root: w.Seed("proj", files), Rulebook: book, PinPath: ".gragas/pin.json",

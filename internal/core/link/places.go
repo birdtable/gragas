@@ -44,11 +44,11 @@ type Filled struct {
 
 // spot is one line of a binding's fills: where in the options, and what goes
 // there. path is the pointer's steps; step is the key of a mapping or the
-// number of an item below what is filled, field the field of that item; "" for
-// none.
+// number of an item below what is filled, field the field of that item, inner
+// the number of an item of that field's list; "" for none.
 type spot struct {
-	path                   []string
-	at, step, field, place string
+	path                          []string
+	at, step, field, inner, place string
 	// named is the place, or its group as id.group.
 	named    string
 	not, one bool
@@ -62,8 +62,11 @@ type spot struct {
 // with "!" in front where each value is excluded. A pointer goes through
 // mappings, at most five steps: a whole option or a key of a mapping takes the
 // list; an item's values stand in its stead; a field of an item has the item
-// stand once for each value. A mapping reached that way that all fell out of is
-// taken out too. options is not changed.
+// stand once for each value; an item of a list in such a field has the values
+// stand in its stead, and a list in an item left empty that way takes its key
+// out, or its item where a group nobody named was one of its spots.
+// A mapping reached that way that all fell out of is taken out too. options is
+// not changed.
 func Fill(options map[string]any, fills any, places map[string]Place) (Filled, error) {
 	if fills == nil {
 		return Filled{Options: options}, nil
@@ -150,7 +153,7 @@ func spotOf(at string, named any, places map[string]Place) (spot, Place, error) 
 	}
 	parts := strings.Split(at, "/")
 	if len(parts) < 2 || len(parts) > 6 || parts[0] != "" || slices.Contains(parts[1:], "") {
-		return spot{}, Place{}, fmt.Errorf("fills %s is no pointer to an option, a key, an item or an item's field, at most five steps down", at)
+		return spot{}, Place{}, fmt.Errorf("fills %s is no pointer to an option, a key, an item, an item's field or an item of its list, at most five steps down", at)
 	}
 	unescape := strings.NewReplacer("~1", "/", "~0", "~")
 	for _, p := range parts[1:] {
@@ -201,7 +204,8 @@ func within(m map[string]any, spots []spot, depth int) (out map[string]any, bare
 // is left out of what it stands in, bare as put says.
 func under(have any, group []spot, depth int) (filled any, left, bare bool, err error) {
 	m, mapping := have.(map[string]any)
-	deep, here, err := parted(group, mapping, depth)
+	_, list := have.([]any)
+	deep, here, err := parted(group, mapping, list, depth)
 	if err != nil {
 		return nil, false, false, err
 	}
@@ -231,22 +235,26 @@ func under(have any, group []spot, depth int) (filled any, left, bare bool, err 
 	return have, left, bare || omitted && (left || empty), nil
 }
 
-// parted splits the spots of what stands at path[depth], a mapping or not, into
-// those that go on through it and those that end at it, with their last steps.
-func parted(group []spot, mapping bool, depth int) (deep, here []spot, err error) {
+// parted splits the spots of what stands at path[depth], a mapping, a list or
+// neither, into those that go on through it and those that end at it, with their
+// last steps.
+func parted(group []spot, mapping, list bool, depth int) (deep, here []spot, err error) {
 	for _, s := range group {
 		switch {
 		case mapping && len(s.path) > depth+2:
 			deep = append(deep, s)
-		case len(s.path) > depth+3:
+		case len(s.path) > depth+4 || len(s.path) > depth+3 && !list:
 			return nil, nil, fmt.Errorf("fills %s goes on through what is no mapping", s.at)
 		default:
-			s.step, s.field = "", ""
+			s.step, s.field, s.inner = "", "", ""
 			if len(s.path) > depth+1 {
 				s.step = s.path[depth+1]
 			}
 			if len(s.path) > depth+2 {
 				s.field = s.path[depth+2]
+			}
+			if len(s.path) > depth+3 {
+				s.inner = s.path[depth+3]
 			}
 			here = append(here, s)
 		}
@@ -380,6 +388,24 @@ func stead(item any, group []spot) ([]any, error) {
 	if !ok {
 		return nil, fmt.Errorf("fills %s names a field of an item that has none", s.at)
 	}
+	fields, group, emptied, err := inItem(fields, group)
+	if err != nil {
+		return nil, err
+	}
+	if len(group) == 0 {
+		if emptied || len(fields) == 0 {
+			return nil, nil
+		}
+		return []any{fields}, nil
+	}
+	return onFields(fields, group, emptied)
+}
+
+// onFields is the item of fields once for each value of the spots of group,
+// which name a field each; none where emptied is true or a field is named by
+// nothing.
+func onFields(fields map[string]any, group []spot, emptied bool) ([]any, error) {
+	s := group[0]
 	for _, g := range group {
 		if have, ok := fields[g.field]; g.field == "" || !ok || have != nil {
 			return nil, fmt.Errorf("fills %s names a field that is not null", g.at)
@@ -388,8 +414,9 @@ func stead(item any, group []spot) ([]any, error) {
 			return nil, fmt.Errorf("fills %s and %s fill one item from two places", s.at, g.at)
 		}
 	}
-	// an item with a field nothing names is left out whole
-	if slices.ContainsFunc(group, func(g spot) bool { return len(g.values) == 0 }) {
+	// an item with a field nothing names, or with a list left empty, is left out
+	// whole
+	if emptied || slices.ContainsFunc(group, func(g spot) bool { return len(g.values) == 0 }) {
 		return nil, nil
 	}
 	// two fields of one item take the same value of the one place; groups of a
@@ -406,4 +433,52 @@ func stead(item any, group []spot) ([]any, error) {
 		out[i] = one
 	}
 	return out, nil
+}
+
+// inItem is the item of fields with the spots of group that name an item of a
+// list in it filled, and the other spots of group, which name a field. emptied
+// is true where such a list has no item left.
+func inItem(fields map[string]any, group []spot) (out map[string]any, rest []spot, emptied bool, err error) {
+	lists := map[string][]spot{}
+	var names []string
+	for _, g := range group {
+		if g.inner == "" {
+			rest = append(rest, g)
+			continue
+		}
+		name := g.field
+		if lists[name] == nil {
+			names = append(names, name)
+		}
+		g.step, g.field, g.inner = g.inner, "", ""
+		lists[name] = append(lists[name], g)
+	}
+	out = cloned(fields)
+	for _, name := range names {
+		at := lists[name][0].at
+		have, held := fields[name]
+		if !held {
+			return nil, nil, false, fmt.Errorf("fills %s names a field that is not there", at)
+		}
+		list, ok := have.([]any)
+		if !ok {
+			return nil, nil, false, fmt.Errorf("fills %s goes on through what is no mapping", at)
+		}
+		filled, err := listed(list, lists[name])
+		if err != nil {
+			return nil, nil, false, err
+		}
+		out[name] = filled
+		// a list left empty takes its item with it only where a group nobody
+		// named was one of its spots; where an exempting place was, only the key
+		// goes, so what the item holds stays held
+		if len(filled) == 0 {
+			if slices.ContainsFunc(lists[name], func(s spot) bool { return s.omitted }) {
+				emptied = true
+			} else {
+				delete(out, name)
+			}
+		}
+	}
+	return out, rest, emptied, nil
 }

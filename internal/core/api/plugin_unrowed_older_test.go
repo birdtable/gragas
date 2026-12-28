@@ -1,53 +1,74 @@
 package coreapi_test
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// TestARowlessLockOfAnOlderReleaseSaysToUpgrade: a lock an earlier gragas wrote
-// has no plugin row, and where the release ships its plugins on a contract this
-// gragas no longer reads, the refusal says to take a newer rulebook. Over plugins
-// of the contract it reads, the lock was changed, and it says so as ever.
+// TestTheWayOutOfALockWithoutARowWorks: over a lock with no plugin row, the
+// upgrade that the words name first writes a row for each plugin of the newer
+// release, whether or not gragas reads the contract of the held one's plugins.
+// Once the lock is taken away the upgrade has nothing to start from, so the
+// words name that second.
 //
-// Risk: a project set up before the contract moved reads its lock as damaged and
-// is told to remove it. Planted: the one message for every missing row, and the
-// first plugin without a row alone looked at.
-func TestARowlessLockOfAnOlderReleaseSaysToUpgrade(t *testing.T) {
+// Risk: a person takes the lock away as told, init refuses the release for its
+// plugin's contract, and no command is left. Planted: the two steps in the other
+// order.
+func TestTheWayOutOfALockWithoutARowWorks(t *testing.T) {
 	t.Parallel()
-	const table, yan, zed = "rulebook.json", "plugins/yan/2.0.0/plugin.json", "plugins/zed/1.0.0/plugin.json"
+	next, ok := coreapi.PluginNext(&coreapi.UnrowedLock{Plugins: []model.PluginRef{{Name: "other-lint", Version: "1.0.0"}}})
+	if first := strings.Index(next, "run gragas upgrade"); !ok || first < 0 || strings.Index(next, project.LockAnew) < first {
+		t.Errorf("says to do %q; want gragas upgrade, then the lock taken away", next)
+	}
 	for name, c := range map[string]struct {
-		ships []string
-		older bool // zed, the last without a row, is on an older contract
-		lacks string
+		contract string
+		gone     bool
 	}{
-		"an older contract":                {ships: []string{table, zed}, older: true},
-		"an older contract, not the first": {ships: []string{table, yan, zed}, older: true},
-		"no contract to tell by":           {ships: []string{table, zed}, lacks: "zed 1.0.0"},
+		"a contract gragas reads":         {contract: "4"},
+		"another contract":                {contract: "3"},
+		"another contract, the lock gone": {contract: "3", gone: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ships, rows := shippedOnly(c.ships)
-			if c.older {
-				ships[zed] = `{"contract": 1}`
+			const man = "plugins/other-lint/1.0.0/plugin.json"
+			held, newer := installingRelease(t, "1.0.0", "a@1.0.0", "b@2.0.0"), installingRelease(t, "1.2.0", "a@1.1.0", "b@2.0.0")
+			if !strings.Contains(held[man], `"contract": 4`) {
+				t.Fatalf("%s names no contract 4:\n%s", man, held[man])
 			}
-			held, b, _, _ := pinnedWith(t, ships, rows[:0], func(files map[string]string) {
-				files[unrowedLock] = lockWith(t, files[unrowedLock], func(l *model.LockRecord) { l.Plugins = nil })
-			})
-			_, err := coreapi.ShowLock(t.Context(), b, held.Ports().Trust, held.Ports().Tree, "/proj")
-			if _, ok := errors.AsType[*coreapi.UnrowedLock](err); !ok || !errors.Is(err, coreapi.ErrNotReady) {
-				t.Fatalf("ends on %v, want the lock without a row, not ready", err)
+			held[man] = strings.Replace(held[man], `"contract": 4`, `"contract": `+c.contract, 1)
+			lock := lockWith(t, upLockOf("1.0.0", porttest.TreeSum(held), held), func(l *model.LockRecord) { l.Plugins = nil })
+			u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", files: map[string]string{pinFile: upPin("1.0.0"), upLock: lock},
+				ask: func(a *coreapi.ProjectAsk) { a.Line = spaced },
+				plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+					w.SeedFolderRelease(upFrom, "v1.0.0", held)
+					w.SeedFolderRelease(upFrom, "v1.2.0", newer)
+				}}
+			if c.gone {
+				delete(u.files, upLock)
 			}
-			next, _ := coreapi.PluginNext(err)
-			upgrades := strings.HasSuffix(err.Error(), " of the rulebook is older than this gragas can open: take a newer one with `gragas upgrade`") &&
-				next == "gragas upgrade" && !coreapi.PluginProse(err)
-			lacks := strings.HasSuffix(err.Error(), ": it lacks "+c.lacks) && strings.Contains(next, "run gragas init")
-			if upgrades != c.older || lacks == c.older {
-				t.Errorf("said %q, then %q; upgrade wanted %v", err, next, c.older)
+			w := upWorld(t, u)
+			ch, refusal, err := upgradeIn(t, w, u)
+			if c.gone {
+				if ch != nil || err != nil || refusal == nil || refusal.Word() != model.NotReady {
+					t.Fatalf("with no lock: %v, %+v, %v; want not ready", ch, refusal, err)
+				}
+				return
+			}
+			if refusal != nil || err != nil {
+				t.Fatalf("the upgrade is refused: %+v, %v", refusal, err)
+			}
+			if out := ch.Apply(t.Context(), ""); out.Word != model.Done {
+				t.Fatalf("the upgrade ends %s: %+v, %v", out.Word, out.Refusal, out.Cause)
+			}
+			now, _ := w.File(upRepo, upLock)
+			got, err := project.ReadLockRecord(upLock, []byte(now))
+			if err != nil || len(got.Plugins) != 2 {
+				t.Errorf("the lock has the rows %v, %v; want one for each of the two plugins", got.Plugins, err)
 			}
 		})
 	}

@@ -328,7 +328,7 @@ func TestAManifestsConfigIsAFileOrAnError(t *testing.T) {
 	} {
 		w := porttest.NewWorld(t)
 		root := w.Seed("/proj", map[string]string{".gragas/presets/lint/set.yml": "placed"})
-		got, err := manifestConfig(toolReader{tree: w.Ports().Tree, l: project.Loaded{Root: root, PinPath: ".gragas/pin.json"}, manifest: c.manifest})
+		got, err := manifestConfig(toolReader{tree: w.Ports().Tree, l: project.Loaded{Root: root, PinPath: ".gragas/pin.json"}, manifest: c.manifest}, "")
 		said, files := "", []string{}
 		if err != nil {
 			said = err.Error()

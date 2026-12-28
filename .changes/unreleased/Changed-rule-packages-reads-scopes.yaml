@@ -1,0 +1,7 @@
+kind: Changed
+body: >-
+    The views `rule_packages` and `proposed_rule_packages` give a rule to the
+    packages it applies to. A rule whose scope or exemption keeps a package out,
+    or that is undecided there, is not listed for it. `package_rules` gives the
+    same pairs with the scope beside them.
+time: 2026-12-28T01:50:00Z

@@ -77,7 +77,7 @@ func TestAGoCheckerNeedsAGoModuleAbove(t *testing.T) {
 		inPlay: []audit.Binding{{Rule: "a.b.1", Tool: "lint"}}, manifests: map[string]plugin.Tool{"lint": checker},
 		waived: func(string) (string, bool) { return "", false }, today: "2026-12-24",
 	}
-	got := look.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
+	got := look.judged(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
 	row := "whether CI runs lint, which holds a.b.1, was not checked: " + why
 	if got.Word() != model.Done || got.MustNotInCI != 1 || len(got.Findings) != 0 || len(got.NotChecked) != 1 || got.NotChecked[0].Msg != row || got.NotChecked[0].Tool != "" {
 		t.Errorf("check ends %v: %+v", got.Word(), got)
@@ -86,13 +86,13 @@ func TestAGoCheckerNeedsAGoModuleAbove(t *testing.T) {
 	// a held step and a waiver of a script's path are said as they are
 	repo = fstest.MapFS{flow: {Data: []byte("on: [push]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: lint run\n")}}
 	in.repo = repo
-	if got := look.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{}); len(got.Wiring) != 1 || !got.Wiring[0].Present || len(got.NotChecked) != 0 || got.MustNotInCI != 0 {
+	if got := look.judged(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{}); len(got.Wiring) != 1 || !got.Wiring[0].Present || len(got.NotChecked) != 0 || got.MustNotInCI != 0 {
 		t.Errorf("a held step: %+v", got)
 	}
 	repo = fstest.MapFS{flow: {Data: []byte("on: [push]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n")}, "x.sh": {Data: []byte("lint run\n")}}
 	in.repo, in.ask.OpenHistory = repo, func() (port.History, error) { return filesListed{files: repo}, nil }
 	look.waivers = []model.Waiver{{Rule: "a.b.1", Path: "x.sh", State: model.WaiverActive, Expiry: "2099-01-01"}}
-	if got := look.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{}); len(got.Exempt) != 1 || len(got.NotChecked) != 0 {
+	if got := look.judged(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{}); len(got.Exempt) != 1 || len(got.NotChecked) != 0 {
 		t.Errorf("a waiver at a script's path: %+v", got)
 	}
 }

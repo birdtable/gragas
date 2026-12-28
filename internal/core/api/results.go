@@ -26,8 +26,11 @@ type Result struct {
 	Next    string   `json:"next,omitempty"`
 	Run     string   `json:"run,omitempty"`
 	Changes []string `json:"changes,omitempty"`
-	Data    any      `json:"data,omitempty"`
-	Error   *Error   `json:"error,omitempty"`
+	// Weaker is the lines of the project's own that the plan names as weaker
+	// than a rule, as a screen says them.
+	Weaker []string `json:"weaker,omitempty"`
+	Data   any      `json:"data,omitempty"`
+	Error  *Error   `json:"error,omitempty"`
 }
 
 // Error is why a run did not get there.

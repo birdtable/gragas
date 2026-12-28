@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // tierInput is what the tier contract is judged from.
@@ -56,15 +57,30 @@ func (in tierInput) judge() tierJudged {
 // addTo is out with the findings, exceptions and rows of the contract, and a
 // row for each rule of bs that it leaves held by nothing. A tool left unjudged
 // by the contract sets t.unjudged. holds is whether the contract was judged and
-// holds a rule.
-func (t *tierJudged) addTo(out model.ProjectCheck, repo fs.FS, ask ProjectAsk, bs []audit.Binding) (judged model.ProjectCheck, holds func(string) bool) {
+// holds a rule. A finding of a rule whose part is not in parts, the pin's, is
+// none: one row names those parts instead.
+func (t *tierJudged) addTo(out model.ProjectCheck, repo fs.FS, ask ProjectAsk, bs []audit.Binding, parts []string) (judged model.ProjectCheck, holds func(string) bool) {
+	var unfollowed []string
 	for _, f := range t.result.Findings {
-		cf := ConfigFinding(f)
-		mend := "mend what this names,"
-		if f.Key == "tiers" { // the one finding of a Taskfile that is not there
-			mend = "write " + cf.File + " with a task under tasks: for each tier named here, then run the check again, which names what each still lacks;"
+		if part, _, _ := strings.Cut(f.Rule, "."); !slices.Contains(parts, part) {
+			unfollowed = append(unfollowed, part)
+			continue
 		}
-		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateTierContract, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, mend+" or write an exception for the rule with its end day in "+project.ExemptionsFile)))
+		cf := ConfigFinding(f)
+		mend, paste := ask.Tiers.table.Paste(f.Key, declaredSystems(repo))
+		switch {
+		case f.Key == "tiers": // the one finding of a Taskfile that is not there
+			mend, paste = "write "+cf.File+" as below", ask.Tiers.table.FirstTaskfile(declaredSystems(repo))
+		case mend == "":
+			mend = "mend what this names"
+		}
+		fix := strings.Join(slices.Concat([]string{mend + ", or write an exception for the rule with its end day in " + project.ExemptionsFile}, paste), "\n")
+		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateTierContract, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, fix)))
+	}
+	if len(unfollowed) > 0 {
+		slices.Sort(unfollowed)
+		said := strings.Join(slices.Compact(unfollowed), " and ")
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the tier contract belongs to gates, and what it found of the rules of " + said + " ends no check: the pin does not follow " + said})
 	}
 	for _, e := range t.result.Exempt {
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
@@ -115,4 +131,32 @@ func memberRows(bs []audit.Binding, table audit.Tiers) []model.NotChecked {
 	}
 	return []model.NotChecked{{Msg: "tiers: the tier table holds Go members; this tree has no " + strings.Join(table.InPlay, " and no ") +
 		": the tier contract does not check " + strings.Join(rules, ", ") + " here"}}
+}
+
+// presetLines is out with each tier finding's pasted line of a tool written as
+// its plugin runs it, where that run names the setting a release places: a row
+// with no setting would hold the tool's own defaults. A plugin that places no
+// setting leaves the row as it is.
+func presetLines(out model.ProjectCheck, t TierTable, manifests map[string]plugin.Tool, words runWords, mask func(string) string) model.ProjectCheck {
+	for _, tier := range t.table.Tiers {
+		for _, m := range tier.Members {
+			if len(m.All) == 0 {
+				continue
+			}
+			tool, _, _ := strings.Cut(m.All[0], " ")
+			if s := manifests[tool].Setting; s == nil || s.Argv == nil {
+				continue
+			}
+			command, _ := commandInCI(tool, manifests[tool], words, mask)
+			if !strings.HasPrefix(command, m.All[0]+" ") {
+				continue
+			}
+			for i, f := range out.Findings {
+				if f.Kind == model.GateTierContract {
+					out.Findings[i].Fix = strings.ReplaceAll(f.Fix, " "+m.All[0]+" ", " "+command+" ")
+				}
+			}
+		}
+	}
+	return out
 }

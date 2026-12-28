@@ -52,9 +52,10 @@ func (b shippedBundles) Read(ctx context.Context, _ string, ref model.PluginRef)
 // root is not opted in to it. from holds the source, the version and the content
 // hash, and all three are needed: the hash is never taken from the release
 // itself. The release is read from the releases cache alone, and one it does not
-// hold is ErrNotReady.
+// hold is ErrNotReady. For a copy an installed package filled the source is
+// asked for the tag, each time, and each approval says so in Copy.
 func PluginReleaseApprovals(ctx context.Context, p port.Ports, root model.Root, from model.NamedRelease, rs Releases) ([]model.PluginApproval, error) {
-	b, err := heldBundles(ctx, p, from, rs)
+	b, filled, err := heldBundles(ctx, p, from, rs)
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +63,9 @@ func PluginReleaseApprovals(ctx context.Context, p port.Ports, root model.Root, 
 	if err != nil {
 		return nil, err
 	}
-	return showing{b: b, t: p.Trust, tree: p.Tree, root: root, held: held, released: true, all: true}.lock(ctx)
+	shown, err := showing{b: b, t: p.Trust, tree: p.Tree, root: root, held: held, released: true, all: true}.lock(ctx)
+	sayCopy(shown, filled)
+	return shown, err
 }
 
 // PluginReleaseApprove records the approval of every plugin of the release
@@ -78,32 +81,37 @@ func PluginReleaseApprove(ctx context.Context, p port.Ports, root model.Root, fr
 }
 
 // heldBundles is the plugins of the release from names, as the releases cache
-// holds it, held to from's content hash. Nothing is fetched.
-func heldBundles(ctx context.Context, p port.Ports, from model.NamedRelease, rs Releases) (shippedBundles, error) {
+// holds it, held to from's content hash, and whether an installed package
+// filled that copy, which is read only where the cache has no fetched one. No
+// file of a release is fetched.
+func heldBundles(ctx context.Context, p port.Ports, from model.NamedRelease, rs Releases) (b shippedBundles, filled bool, err error) {
 	if from.ContentHash == "" {
-		return nil, fmt.Errorf("%w: give the release's content hash with --content-hash, as the plan that names the release prints it", ErrReleaseNamed)
+		return nil, false, fmt.Errorf("%w: give the release's content hash with --content-hash, as the plan that names the release prints it", ErrReleaseNamed)
 	}
 	// The three words are held to the form init holds them to, before one of
 	// them is said or looked up; the rulebook's name is a stand-in.
 	form := ProjectInit{Rulebook: "any", Source: from.Source, Version: from.Version, ContentHash: from.ContentHash, say: rs.Say}
 	if err := form.CheckRelease(p); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrReleaseNamed, err)
+		return nil, false, fmt.Errorf("%w: %w", ErrReleaseNamed, err)
 	}
 	if rs.Cache == "" {
-		return nil, fmt.Errorf("%w: no cache folder is set, so no release is read", ErrNotReady)
+		return nil, false, fmt.Errorf("%w: no cache folder is set, so no release is read", ErrNotReady)
 	}
 	// No name is held to the release's own: the words that name it give none.
-	got, err := heldCopy(ctx, p, Releases{Cache: rs.Cache, Say: rs.Say}, pinned{
-		role: "release", version: from.Version, source: from.Source, hash: from.ContentHash, field: "--content-hash", say: rs.Say,
-	})
+	pin := pinned{role: "release", version: from.Version, source: from.Source, hash: from.ContentHash, field: "--content-hash", say: rs.Say}
+	alone := Releases{Cache: rs.Cache, Say: rs.Say}
+	got, err := heldCopy(ctx, p, alone, pin)
+	if errors.Is(err, port.ErrNotFetched) {
+		got, err = filledCopy(ctx, p, alone, pin)
+	}
 	if err != nil {
-		return nil, heldRefused(from, causeOf(err))
+		return nil, false, heldRefused(from, causeOf(err))
 	}
 	shipped, err := releasedPlugins(p.Tree, got)
 	if err != nil {
-		return nil, heldRefused(from, err)
+		return nil, false, heldRefused(from, err)
 	}
-	return shipped, nil
+	return shipped, got.Filled, nil
 }
 
 // causeOf is the cause a *ParentError holds, and any other error as it is: its

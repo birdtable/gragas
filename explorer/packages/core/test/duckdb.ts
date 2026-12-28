@@ -24,6 +24,8 @@ export interface OpenDuckDB {
   readonly register: (name: string, bytes: Uint8Array) => void;
   /** Registers every file below a folder, named by its path below it, and returns the names in path order. */
   readonly registerFolder: (dir: string) => string[];
+  /** Empties the database: no table and no registered file is left, and it takes queries again. */
+  readonly clear: () => void;
   readonly close: () => void;
 }
 
@@ -65,7 +67,14 @@ const RowSchema = z.record(z.string(), z.unknown());
 export async function openDuckDB(): Promise<OpenDuckDB> {
   const db = await createDuckDB(bundles(), new VoidLogger(), NODE_RUNTIME);
   await db.instantiate();
-  const conn = db.connect();
+  let conn = db.connect();
+  const drop = (): void => {
+    // The blocking build has no worker to end: drop the files, close the
+    // connection and reset the instance, and the wasm memory goes with it.
+    db.dropFiles();
+    conn.close();
+    db.reset();
+  };
   return {
     rows(sql) {
       // to_json turns each row into one JSON text, so no Arrow type reaches a test.
@@ -88,12 +97,10 @@ export async function openDuckDB(): Promise<OpenDuckDB> {
         db.registerFileBuffer(name, readFileSync(join(dir, name)));
       return names;
     },
-    close() {
-      // The blocking build has no worker to end: drop the files, close the
-      // connection and reset the instance, and the wasm memory goes with it.
-      db.dropFiles();
-      conn.close();
-      db.reset();
+    clear() {
+      drop();
+      conn = db.connect();
     },
+    close: drop,
   };
 }

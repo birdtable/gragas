@@ -25,7 +25,8 @@ func TestTheBindGoldens(t *testing.T) {
 	args := []string{"bind", "base.general.1", "ruff", "E1", "--target", "source", "--severity", "error", "--rung", "1", "--run-point", "commit",
 		"--option", "max=1", "--pair", "1", "--pair-path", "a.py", "--apply"}
 	pairs := []string{"bind", "base.general.1", "ruff", "E1", "--rung", "1", "--run-point", "commit", "--bad", "bad.py", "--good", "good.py"}
-	for name, line := range map[string][]string{"bind-no-rulebook-80": args, "bind-pairs-no-rulebook-80": pairs} {
+	value := []string{"bind", "base.general.1", "ruff", "E1", "--rung", "1", "--run-point", "commit", "--value", "7"}
+	for name, line := range map[string][]string{"bind-no-rulebook-80": args, "bind-pairs-no-rulebook-80": pairs, "bind-value-no-rulebook-80": value} {
 		env := ruleEnv(t)
 		env["COLUMNS"] = "80"
 		r := run(t, t.TempDir(), env, line...)

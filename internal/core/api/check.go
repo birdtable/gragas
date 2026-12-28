@@ -177,7 +177,7 @@ func rulebookCitations(ctx context.Context, p port.Ports, ask CheckAsk, rep Book
 // gateIn reads what the gate judges: the books and history.jsonl at HEAD and
 // at the merge base, each commit since judged, and the releases.
 func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, say func(string) string, out *model.RulebookCheck) (release.GateIn, *model.Refusal, error) {
-	in := release.GateIn{Say: say}
+	in := release.GateIn{Say: say, Now: p.Clock.Now()}
 	base, err := p.History.Base(ctx, ask.Root, ask.BaseRef, "HEAD")
 	if r, ok := gitRefusal(err, ask.BaseRef); ok {
 		return in, r, nil
@@ -289,7 +289,7 @@ func gitRefusal(err error, ref string) (*model.Refusal, bool) {
 	var why, hint string
 	switch {
 	case errors.Is(err, port.ErrNoRev):
-		why, hint = "the base ref "+ref+" is not in this repository, so there is no merge base to hold the history to", "git fetch origin, then gragas check again"
+		why, hint = "there is no merge base of "+ref+" and HEAD to hold the history to: "+err.Error(), "git fetch origin, or set "+BaseRefKey+" to a ref this clone has, then gragas check again"
 	case errors.Is(err, port.ErrNoBase):
 		why, hint = "the base ref "+ref+" and HEAD have no one merge base: "+err.Error(), "set "+BaseRefKey+" to the branch this one was made from"
 	default:

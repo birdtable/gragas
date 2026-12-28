@@ -28,16 +28,14 @@ import (
 // It answers, beside the compiled module, the least size of its memory in
 // bytes, which a call holds to MemoryLimit before it instantiates. Its
 // functions' locals are held to LocalsLimit and ModuleLocalsLimit before it
-// compiles, since compiling allocates them in the host's memory, and then
-// each function's frame to FrameLimit, its blocks to BlockLimit and its walk
-// to WalkLimit, its body and
-// its slots to BodyLimit and SlotSumLimit, and the module's slots and
-// functions to ModuleSlotSumLimit, ModuleSquareSumLimit and FunctionLimit,
-// since a
-// call's value stack and compiling are host memory too; and each count and
-// length it declares to the bytes of its section, since wazero makes a slice
-// of each before it reads what it counts. The compile itself is held to limit
-// (compileWithin).
+// compiles, since compiling allocates them in the host's memory, and then each
+// function's frame to FrameLimit, its blocks to BlockLimit and its walk to
+// WalkLimit, its body and its slots to BodyLimit and SlotSumLimit, and the
+// module's slots and functions to ModuleSlotSumLimit, ModuleSquareSumLimit and
+// FunctionLimit, since a call's value stack and compiling are host memory too;
+// and each count and length it declares to the bytes of its section, since
+// wazero makes a slice of each before it reads what it counts. The compile
+// itself is held to limit (compileWithin).
 func compile(ctx context.Context, rt wazero.Runtime, wasi map[string]api.FunctionDefinition, wasm []byte, limit time.Duration) (wazero.CompiledModule, int, error) {
 	if err := withinLocalsLimit(wasm); err != nil {
 		return nil, 0, err

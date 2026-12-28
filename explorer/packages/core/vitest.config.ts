@@ -23,6 +23,9 @@ export default defineConfig({
     // render in a real browser and run from the workspace's browser project (../../vitest.config.ts).
     include: ["test/**/*.test.ts", "views/**/*.test.ts"],
     environment: "node",
+    // A limit is for a hang, not for a slow runner: DuckDB's WebAssembly build is dear to open on one.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     // The count reporter appends the run's test count for task explorer-test.
     reporters: ["default", "../../count-reporter.ts"],
   },
