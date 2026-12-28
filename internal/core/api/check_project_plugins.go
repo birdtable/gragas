@@ -5,6 +5,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -22,7 +23,10 @@ type pluginTools struct {
 	broken bool
 	book   model.Book
 	// bundles read the manifest of a plugin that did not open, for its tool
-	bundles   port.Bundles
+	bundles port.Bundles
+	// unopened is installedTools where a plugin did not open, which leaves none
+	// in bound: nil where each opened.
+	unopened  func() (tools map[string]bool, unnamed bool)
 	manifests map[string]plugin.Tool
 	// bound are the manifests of every bound tool with an approved plugin,
 	// read by it or not.
@@ -224,6 +228,8 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 	if err != nil {
 		failed := eachFailure(err)
 		p.broken = brokenBy(failed)
+		// read only where a tool's plugin is asked after
+		p.unopened = sync.OnceValues(func() (map[string]bool, bool) { return p.installedTools(ctx, a.Root) })
 		older := olderRelease(tree, from, failed)
 		why := strings.Join(p.whyEach(failed), "; ") + older
 		for _, b := range bs {
