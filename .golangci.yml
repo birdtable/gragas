@@ -4884,7 +4884,7 @@ linters:
             - pkg: github.com/birdtable/go-files/write/
               desc: "arch.ports.6: github.com/birdtable/go-files/write is imported by internal/host/fs only"
         own-birdtable-go-files-confine:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/held.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/archive.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-dev/remove.go", "!**/cmd/gragas-generate/main.go", "!**/cmd/gragas-release/archive.go", "!**/cmd/gragas-release/build.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/host/tool/held.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/*.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/held.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/git/remote.go", "!**/internal/host/git/archive.go", "!**/internal/host/git/*_test.go", "!**/cmd/gragas-new/*.go", "!**/cmd/gragas-dev/remove.go", "!**/cmd/gragas-generate/main.go", "!**/cmd/gragas-release/archive.go", "!**/cmd/gragas-release/build.go", "!**/internal/port/testing/world_names.go", "!**/internal/host/tool/cache.go", "!**/internal/host/tool/home.go", "!**/internal/host/tool/packagebin.go", "!**/internal/host/tool/step.go", "!**/internal/host/tool/step_read.go", "!**/internal/host/tool/step_words.go", "!**/internal/host/tool/held.go", "!**/internal/config/testing/standin.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/confine$
               desc: "arch.ports.6: github.com/birdtable/go-files/confine is imported by internal/host/fs only"
@@ -4911,8 +4911,15 @@ linters:
               desc: "arch.ports.6: github.com/birdtable/go-files/journal is imported by internal/host/fs only"
             - pkg: github.com/birdtable/go-files/journal/
               desc: "arch.ports.6: github.com/birdtable/go-files/journal is imported by internal/host/fs only"
+        own-birdtable-go-files-scratch:
+          files: ["$all", "!**/internal/host/sandbox/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          deny:
+            - pkg: github.com/birdtable/go-files/scratch$
+              desc: "arch.ports.6: github.com/birdtable/go-files/scratch is imported by internal/host/sandbox only"
+            - pkg: github.com/birdtable/go-files/scratch/
+              desc: "arch.ports.6: github.com/birdtable/go-files/scratch is imported by internal/host/sandbox only"
         own-birdtable-go-files-lock:
-          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/work.go", "!**/internal/host/trust/work_test.go", "!**/internal/host/sandbox/sandbox.go", "!**/internal/host/sandbox/inuse.go", "!**/internal/host/sandbox/inuse_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
+          files: ["$all", "!**/internal/host/fs/*.go", "!**/internal/host/trust/work.go", "!**/internal/host/trust/work_test.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: github.com/birdtable/go-files/lock$
               desc: "arch.ports.6: github.com/birdtable/go-files/lock is imported by internal/host/fs only"

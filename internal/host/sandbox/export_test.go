@@ -1,16 +1,28 @@
 package sandbox
 
 import (
+	"errors"
 	"io/fs"
+	"os"
 	"path"
+	"path/filepath"
 
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// Abandon drops the lock of the folder sc as a run that stopped drops it:
-// the lock is let go and its file and the folder stay, as they stay when the
-// process that held them ends.
-func Abandon(s *Sandbox, sc model.Scratch) error { return s.let(path.Base(sc.Dir)).Release() }
+// Abandon leaves the folder sc as a run that stopped leaves it: the folder
+// and all it holds stay, beside a lock file nobody holds. go-files lets a lock
+// go only with its folder, so the folder is moved aside while it does, and the
+// lock file is made again. A folder s does not hold is left as it is.
+func Abandon(s *Sandbox, sc model.Scratch) error {
+	f := s.let(path.Base(sc.Dir))
+	if f == nil {
+		return nil
+	}
+	dir := filepath.FromSlash(sc.Dir)
+	aside := filepath.Join(filepath.Dir(dir), "aside-"+f.Name())
+	return errors.Join(os.Rename(dir, aside), f.Remove(), os.Rename(aside, dir), os.WriteFile(dir+".lock", nil, 0o600))
+}
 
 // Judge is judge, for the owner a test cannot plant without root.
 func Judge(path, owner, me string) error { return judge(path, owner, me) }
