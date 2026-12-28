@@ -38,6 +38,12 @@ type PlacesAsk struct {
 	Project        ProjectAsk
 	// Named is what init --places writes, nil for preset.
 	Named map[string]any
+	// Tag is the tag tags add writes into the pin, or with Remove takes out.
+	Tag    string
+	Remove bool
+	// tags are the pin's tags as tags add or remove is about to write them,
+	// nil for the rest.
+	tags []string
 }
 
 // PlacesProject is init --places in a project that is pinned: the change that
