@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:3a45119ef6f4b5d9f20e9690ac0beee1020654c8de72780dd2b198cc7fdbbb45`
+Listing digest: `sha256:1205ba2f8880b4cf9502ab46ada05e09656327284d5c6575fccefb6ec89e6a04`
 
-Listing sum: `c3eb7a99ea87098d93f942cca6abe7f97bd55a7b221ad264ce7b3a656e0ee153`
+Listing sum: `51e6e0019a7ae6b7e29f19da0031ac702c02a22be0d606106a51513f0ae51c54`
 
 ## internal/port
 
-191 exported names.
+192 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -69,6 +69,7 @@ Listing sum: `c3eb7a99ea87098d93f942cca6abe7f97bd55a7b221ad264ce7b3a656e0ee153`
 - `ErrOwnedTooLong` (var) **internal** - ErrOwnedTooLong is a file over the most the owned read reads, 1 MiB, refused whole.
 - `ErrOwnedWritable` (var) **internal** - ErrOwnedWritable is a file its group or another account can write.
 - `ErrPastCap` (var) **internal** - ErrPastCap is what History.Blob and Blobs answer, matching this, for a file larger than one read hands back.
+- `ErrReachesFile` (var) **internal** - ErrReachesFile is what Rulebook.Select's error matches, with ErrNotSelect, when the engine refuses a query that reaches for a file or an address.
 - `ErrRefused` (var) **internal** - ErrRefused is what a run's error matches, a step's through Steps or a folder Sandbox would not prepare, when what was asked does not fit, and so nothing was started.
 - `ErrRulebookRefused` (var) **internal** - ErrRulebookRefused is what Store.Load's error matches when it refuses the rulebook itself: no tables, a file not in the form a table names, a row that breaks a key, a check that returns a row.
 - `ErrRunOpen` (var) **internal** - ErrRunOpen is a file journal that holds an open run: one a killed process, or a roll-back that failed, left.
@@ -2504,3 +2505,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `55819b184af766c37d3afa9bd79395b1b10e812067c89a1d56c1a5e26ba545ca` model.DocumentsEngine names 0.9.0, the first release that writes contract 3.1. Internal.
 - step `f62b9d7f84c99cdb6fbe50ebeeadd5ebd7d38d795faae0b46de6f24e90e03df0` model.DocumentsEngine names 0.9.0, since 0.8.0 is released at contract 3.0. Internal.
 - step `b15f76938da9a7f5297806c32a57128d1ef4a1c7b407e5ab7e0ba1e0d3a29269` model.Sign names its dimension and tag, model.TagName takes a dimension's own name off any tag id, and init and check look for the tags of every dimension.
+- step `8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01` port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal.

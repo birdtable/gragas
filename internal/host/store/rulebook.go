@@ -194,7 +194,8 @@ type rulebook struct {
 // (maxBytes) or context.DeadlineExceeded (maxTime), or is DuckDB's
 // out-of-memory error (maxMemory), a *duckdb.Error of ErrorTypeOutOfMemory.
 // A query that would spill past the memory limit reaches for a file, which
-// the lockdown refuses, so its error matches port.ErrNotSelect, as above.
+// the lockdown refuses, so its error matches port.ErrNotSelect, as above, and
+// port.ErrReachesFile, as does that of a query that reads a file.
 func (r *rulebook) Select(ctx context.Context, q string, params ...any) (model.StoreRows, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -202,7 +203,10 @@ func (r *rulebook) Select(ctx context.Context, q string, params ...any) (model.S
 		return model.StoreRows{}, fmt.Errorf("store: select: %w", port.ErrClosed)
 	}
 	a, err := r.run.Run(ctx, q, bound(params)...)
-	if errors.Is(err, query.ErrNotOneSelect) || refusedByEngine(err) {
+	if refusedByEngine(err) {
+		return model.StoreRows{}, fmt.Errorf("store: select: %w: %w: %w", port.ErrNotSelect, port.ErrReachesFile, err)
+	}
+	if errors.Is(err, query.ErrNotOneSelect) {
 		return model.StoreRows{}, fmt.Errorf("store: select: %w: %w", port.ErrNotSelect, err)
 	}
 	if err != nil {
@@ -212,8 +216,9 @@ func (r *rulebook) Select(ctx context.Context, q string, params ...any) (model.S
 }
 
 // stopped is err as model.QueryStopped, for a limit or DuckDB's own refusal,
-// whose words are its message without the excerpt that points into the query.
-// Any other error is as it was.
+// whose words are its message without the excerpt that points into the query,
+// except for want of memory, which is said in gragas's words: DuckDB advises a
+// setting no query may change. Any other error is as it was.
 func stopped(err error) error {
 	var de *duckdb.Error
 	switch {
@@ -221,6 +226,8 @@ func stopped(err error) error {
 		return &model.QueryStopped{Why: "the answer has more rows than a query may give", Err: err}
 	case errors.Is(err, query.ErrTooManyBytes):
 		return &model.QueryStopped{Why: "the answer is larger than a query may give", Err: err}
+	case errors.As(err, &de) && de.Type == duckdb.ErrorTypeOutOfMemory:
+		return &model.QueryStopped{Why: "the query needs more memory than a query may take; ask for fewer rows or columns", Err: err}
 	case errors.As(err, &de):
 		said, _, _ := strings.Cut(de.Msg, "\n\nLINE ")
 		return &model.QueryStopped{Why: strings.Join(strings.Fields(said), " "), Err: err}

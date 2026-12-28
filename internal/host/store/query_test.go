@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/go-sql/query"
 	"github.com/duckdb/duckdb-go/v2"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -99,6 +100,46 @@ func pastMemory(t *testing.T, rb *rulebook, q string) {
 	t.Errorf("Select(%q) = %v, %v; want DuckDB's out-of-memory error or %v", q, got, err, context.DeadlineExceeded)
 }
 
+// A sort past the memory limit would spill, so it is refused as a query that
+// reaches for a file, which is what tells its caller to ask for less. It has
+// the full time of a query, so the time limit does not end it first.
+func TestAQueryThatWouldSpillIsRefusedAsReachingForAFile(t *testing.T) {
+	t.Parallel()
+	limit := testLimits()
+	limit.Timeout = maxTime
+	loaded, err := newStore(nil, nil, limit).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, nil)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	t.Cleanup(func() { _ = loaded.Close() })
+	rb := loaded.(*rulebook)
+	before := folder(t, rb.dir)
+	refused(t, rb, "SELECT range FROM range(50000000) ORDER BY hash(range)", port.ErrReachesFile)
+	unchanged(t, rb, before)
+}
+
+// A write is no SELECT, and reaches for no file.
+func TestAWriteIsNotRefusedAsReachingForAFile(t *testing.T) {
+	t.Parallel()
+	rb, _ := guarded(t)
+	_, err := rb.Select(t.Context(), "DELETE FROM parents")
+	if !errors.Is(err, port.ErrNotSelect) || errors.Is(err, port.ErrReachesFile) {
+		t.Errorf("a write = %v, want ErrNotSelect and not ErrReachesFile", err)
+	}
+}
+
+// The out-of-memory answer is in gragas's own words: the database advises a
+// setting no query may change.
+func TestAQueryOutOfMemoryIsToldToAskForLess(t *testing.T) {
+	t.Parallel()
+	err := stopped(&duckdb.Error{Type: duckdb.ErrorTypeOutOfMemory, Msg: "Out of Memory Error: raise memory_limit"})
+	stop, ok := errors.AsType[*model.QueryStopped](err)
+	const want = "the query needs more memory than a query may take; ask for fewer rows or columns"
+	if !ok || stop.Why != want {
+		t.Errorf("stopped = %v, want it to say %q", err, want)
+	}
+}
+
 // sqlText is s as a quoted SQL text.
 func sqlText(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
@@ -162,7 +203,7 @@ func TestAFileReadIsRefusedAndReadsNothing(t *testing.T) {
 		"SELECT * FROM " + lit,
 		"SELECT * FROM glob(" + lit + ")",
 	} {
-		refused(t, rb, q, port.ErrNotSelect)
+		refused(t, rb, q, port.ErrReachesFile)
 	}
 	refused(t, rb, "COPY parents TO "+sqlText(filepath.Join(t.TempDir(), "out.csv")), port.ErrNotSelect)
 	unchanged(t, rb, before)
@@ -217,7 +258,7 @@ func TestANetworkReadIsRefusedAndReachesNoServer(t *testing.T) {
 		"SELECT * FROM " + sqlText(url+"/x.parquet"),
 		"SELECT * FROM read_parquet('s3://bucket/x.parquet')",
 	} {
-		refused(t, rb, q, port.ErrNotSelect)
+		refused(t, rb, q, port.ErrReachesFile)
 	}
 	if n := hits.Load(); n != 0 {
 		t.Errorf("the listener was reached %d times, want 0", n)
