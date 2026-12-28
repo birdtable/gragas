@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"time"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -50,6 +52,7 @@ func (o *opened) compile(ctx context.Context) error {
 	if o.refused != nil {
 		return o.refused
 	}
+	fmt.Fprintf(os.Stderr, "TIME plugin %s wasm %d bytes\n", o.manifest.Name, len(o.wasm))
 	rt, wasi, err := o.host.runtime(ctx)
 	if err != nil {
 		return err
@@ -85,7 +88,9 @@ func (h *Host) inTurn(ctx context.Context, rt wazero.Runtime, wasi map[string]ap
 		limit = TimeLimit
 	}
 	h.compiles++
+	began := time.Now()
 	cm, least, err := compile(ctx, rt, wasi, wasm, limit)
+	fmt.Fprintf(os.Stderr, "TIME compile %d bytes %d ms\n", len(wasm), time.Since(began).Milliseconds())
 	if over := (*plugin.LimitError)(nil); errors.As(err, &over) && over.What == plugin.LimitTime {
 		if h.slow == nil {
 			h.slow = map[string]error{}

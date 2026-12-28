@@ -1,0 +1,63 @@
+# Temporary: one measuring run of a plugin's first compile and its calls. Not for main.
+name: trial-compile-times
+
+on:
+  push:
+    branches: [trial/compile-times]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: build
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=1 GOWORK=off go build -trimpath -o "$RUNNER_TEMP/gragas" ./cmd/gragas
+      - name: a TypeScript project on the public release, measured
+        run: |
+          set -uo pipefail
+          g="$RUNNER_TEMP/gragas"
+          from=https://github.com/birdtable/rulebook
+          version=6.1.1
+          hash=t2:f58ef3ed41c6dce240bf30fe1ed7d38e443bf53c11fb6b347f9972ee5c66b423
+          umask 022
+          mkdir -p "$HOME/.config/gragas"
+          printf 'version: 1\nprograms:\n  git: %s\n' "$(command -v git)" >"$HOME/.config/gragas/settings.yaml"
+          git config --global user.name trial
+          git config --global user.email trial@example.invalid
+          mkdir -p "$RUNNER_TEMP/proj/src"
+          cd "$RUNNER_TEMP/proj"
+          git init -q -b main
+          printf '{"name": "trial", "private": true, "type": "module"}\n' >package.json
+          printf 'export const n: number = 1;\n' >src/a.ts
+          git add -A
+          git commit -q -m start
+          one() {
+            local name=$1 begin code
+            shift
+            begin=$(date +%s%3N)
+            "$g" "$@" </dev/null >"$RUNNER_TEMP/$name.out" 2>"$RUNNER_TEMP/$name.err"
+            code=$?
+            echo "== $name: exit $code, $(($(date +%s%3N) - begin)) ms for the process"
+            grep '^TIME' "$RUNNER_TEMP/$name.err"
+            echo "-- the end of what it said"
+            { cat "$RUNNER_TEMP/$name.out"; grep -v '^TIME' "$RUNNER_TEMP/$name.err"; } | tail -n 40
+          }
+          echo "runner: $(nproc) cores"
+          one ask plugin approve --from "$from" --version "$version" --content-hash "$hash"
+          digest=$(cat "$RUNNER_TEMP/ask.out" "$RUNNER_TEMP/ask.err" | grep -o 'sha256:[0-9a-f]\{64\}' | tail -n 1)
+          one approve plugin approve --from "$from" --version "$version" --content-hash "$hash" --digest "$digest" --apply
+          one init init --kind project --from "$from" --rulebook gragas-rules --version "$version" --content-hash "$hash" --parts ts --apply
+          git add -A
+          git commit -q -m init
+          for i in 1 2 3; do one "check-$i" check; done

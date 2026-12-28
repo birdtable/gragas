@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -192,6 +193,10 @@ func (o *opened) call(ctx context.Context, op plugin.Op, body canon.Value) ([]by
 		return nil, err
 	}
 	return timed(o.host.cfg.Clock, o.host.cfg.CallDone, o.manifest.Name, op, func() ([]byte, error) {
+		began := time.Now()
+		defer func() {
+			fmt.Fprintf(os.Stderr, "TIME call %s %s %d ms\n", o.manifest.Name, op, time.Since(began).Milliseconds())
+		}()
 		return run(ctx, callsWithin(o.host.cfg.TimeLimit), o.rt, o.cm, o.least, input{stdin: req, say: o.host.cfg.Say})
 	})
 }
