@@ -69,6 +69,11 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 		c.out.Findings = append(c.out.Findings, gateFinding(model.GateToolConfig, tool+" "+u.File, u.File, 0,
 			u.File+" is not judged: the plugin of "+tool+" did not read it: "+c.say(u.Why), "mend "+u.File))
 	}
+	// a file that was read and not seen whole ends no run: its row names no
+	// tool, so no rule of the tool is counted unjudged
+	for _, u := range got.Unseen {
+		c.unchecked(u.File + " is not judged whole: the plugin of " + tool + " could not see all of it: " + c.say(u.Why))
+	}
 	for _, m := range got.Missing {
 		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+inFolders(m.Folders, show))
 	}
@@ -121,7 +126,7 @@ func unhanded(req plugin.CompareRequest, got plugin.CompareResponse) (string, bo
 			return l.File, true
 		}
 	}
-	for _, u := range got.Unread {
+	for _, u := range slices.Concat(got.Unread, got.Unseen) {
 		if !given[u.File] {
 			return u.File, true
 		}

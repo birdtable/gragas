@@ -127,7 +127,7 @@ func (o *opened) Compare(ctx context.Context, in plugin.CompareRequest) (plugin.
 		return out, err
 	}
 	if err := out.HeldTo(o.manifest.Needs); err != nil {
-		return out, fmt.Errorf("%w", err)
+		return plugin.CompareResponse{}, fmt.Errorf("%w", err)
 	}
 	return out, nil
 }

@@ -77,7 +77,7 @@ func PluginTest(ctx context.Context, p port.Ports, dir string, say func(string) 
 		}
 	}
 	codec := wire.New(p.FileNames)
-	e := plugintest.Engine{Contract: wire.Contract, Features: wire.Features(), Opener: p.Plugins.Judge, Ends: rangeEnds, Encode: codec.EncodeRequest, Rules: rulesOf(codec), Say: say}
+	e := plugintest.Engine{Contract: wire.Contract, Features: wire.Features(), Opener: p.Plugins.Judge, Ends: rangeEnds, Encode: codec.EncodeRequest, Rules: rulesOf(codec, needsOf(b)), Say: say}
 	out.Checks = plugintest.Run(ctx, e, b)
 	if err := ctx.Err(); err != nil {
 		return out, err
@@ -109,9 +109,16 @@ func overTimeCompiling(err error) bool {
 	return is && limit.Compiling != nil
 }
 
+// needsOf is what the bundle's manifest needs, nothing where C1 reads none.
+func needsOf(b plugintest.Bundle) []string {
+	m, _ := plugintest.ManifestOf(b.Manifest)
+	return m.Needs
+}
+
 // rulesOf is the codec's reading of a call's answer, as a typed call of r
-// reads it: C9's and C13's rules, past the response schema (C8).
-func rulesOf(c *wire.Codec) func(r plugin.Request, answer []byte, grants []string) error {
+// reads it: C9's and C13's rules, past the response schema (C8), and a compare
+// answer held to what the plugin needs.
+func rulesOf(c *wire.Codec, needs []string) func(r plugin.Request, answer []byte, grants []string) error {
 	return func(r plugin.Request, answer []byte, grants []string) error {
 		var err error
 		switch r.Op {
@@ -139,7 +146,10 @@ func rulesOf(c *wire.Codec) func(r plugin.Request, answer []byte, grants []strin
 				_, err = c.DecodeBuild(answer, mark)
 			}
 		case plugin.OpCompare:
-			_, err = c.DecodeCompare(answer)
+			var got plugin.CompareResponse
+			if got, err = c.DecodeCompare(answer); err == nil {
+				err = got.HeldTo(needs)
+			}
 		case plugin.OpReport:
 			_, err = c.DecodeReport(answer)
 		case plugin.OpComments:

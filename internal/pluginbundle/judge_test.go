@@ -319,6 +319,33 @@ func TestABundleOverMaxBundleIsRefusedBeforeItIsSummed(t *testing.T) {
 	}
 }
 
+// TestAToolThatCannotExtendNamesItsOwnFileOrComparesItsConfigs: a manifest
+// with a build, extends false and no build.own is read where it names configs
+// and provides compare, and refused where either is missing.
+// Risk: a tool whose own lines nothing reads.
+func TestAToolThatCannotExtendNamesItsOwnFileOrComparesItsConfigs(t *testing.T) {
+	t.Parallel()
+	const built, compared = `"provides": ["entries", "build"]`, `"provides": ["entries", "build", "compare"]`
+	const build = `, "build": {"names": ["standin.conf"], "inputs": [], "mark": false}`
+	const config = `, "config": {"files": ["standin.yml"]}`
+	for name, c := range map[string]struct {
+		provides, more string
+		read           bool
+	}{
+		"configs compared":     {compared, build + config, true},
+		"compare, no config":   {compared, build, false},
+		"config, not compared": {built, build + config, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := pluginbundle.ReadManifest("standin 1.0.0", manifest(t, `"provides": ["entries"]`, c.provides+c.more))
+			if c.read && err != nil || !c.read && (err == nil || !strings.Contains(err.Error(), "has no build.own")) {
+				t.Errorf("ReadManifest = %v; want it read: %v", err, c.read)
+			}
+		})
+	}
+}
+
 // TestReadManifestJudgesAManifestReadOutsideABundle: a manifest read from a
 // release is held to the bound, the contract and the schema's keys as one of
 // an installed bundle is, and one that holds is answered decoded. Risk: a

@@ -132,17 +132,37 @@ func (r pluginRead) release(made model.Scratch) error {
 	return errors.Join(held, r.sandbox.Release(made))
 }
 
+// placedNames is name and the other configs placed with it: every one decides
+// the level, not the one named alone.
+func (r pluginRead) placedNames(name string) []string {
+	names := []string{name}
+	for _, c := range r.more {
+		names = append(names, c.Path)
+	}
+	return names
+}
+
+// namedConfig is what the scratch folder and the request hold of the config
+// named name, nothing where name is "". keep is the folder it keeps where the
+// scratch folder has the project's shape; the others keep it too.
+func namedConfig(name, dir, under, at string, data []byte) (keep string, files []model.File, cfg []plugin.Config) {
+	if name == "" {
+		return "", nil, []plugin.Config{}
+	}
+	if at != path.Base(name) {
+		keep = dir
+	}
+	text := string(data)
+	return keep, []model.File{{Path: path.Join(under, at), Data: data}}, []plugin.Config{{Path: at, Data: &plugin.Bytes{Text: &text}}}
+}
+
 // entries is the entries call over the config named name, whose content is
 // data, with the floor configFloor gives the name. The scratch folder holds that
 // copy and nothing of the repository, and is released whatever happens; a
 // folder that did not reach the level the name asks is refused by the step
 // runner when a step asks to run.
 func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, target plugin.Target, name string, data []byte) (out plugin.EntriesResponse, err error) {
-	// every config placed decides the level, not the one named alone
-	names := []string{name}
-	for _, c := range r.more {
-		names = append(names, c.Path)
-	}
+	names := r.placedNames(name)
 	floor, level := configsFloor(names, loadsCode(p.Manifest()))
 	var reached model.Level // none until a folder is made
 	defer func() {
@@ -168,18 +188,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	}
 	floor, level = r.atLeast(floor, level)
 	at, under, links, above := r.configIn(p.Manifest(), name, dir, links, level)
-	var files []model.File
-	cfg := []plugin.Config{}
-	// the folder the named config keeps where the scratch folder has the
-	// project's shape; the others keep it too
-	keep := ""
-	if name != "" && at != path.Base(name) {
-		keep = dir
-	}
-	if name != "" {
-		text := string(data)
-		files, cfg = []model.File{{Path: path.Join(under, at), Data: data}}, []plugin.Config{{Path: at, Data: &plugin.Bytes{Text: &text}}}
-	}
+	keep, files, cfg := namedConfig(name, dir, under, at, data)
 	if files, cfg, err = alsoPlaced(r.more, dir, keep, under, files, cfg); err != nil {
 		return plugin.EntriesResponse{}, err
 	}

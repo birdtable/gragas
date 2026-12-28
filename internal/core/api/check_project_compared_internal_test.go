@@ -17,9 +17,10 @@ func TestACompareAnswerNamesOnlyFilesItWasGiven(t *testing.T) {
 		got     plugin.CompareResponse
 		refused bool
 	}{
-		"given files":    {got: plugin.CompareResponse{Lines: []plugin.CompareLine{{File: "own.json"}}, Unread: []plugin.Unread{{File: "built.json"}}}},
+		"given files":    {got: plugin.CompareResponse{Lines: []plugin.CompareLine{{File: "own.json"}}, Unread: []plugin.Unread{{File: "built.json"}}, Unseen: []plugin.Unread{{File: "own.json"}}}},
 		"another line":   {got: plugin.CompareResponse{Lines: []plugin.CompareLine{{File: "other.json"}}}, refused: true},
 		"another unread": {got: plugin.CompareResponse{Unread: []plugin.Unread{{File: "other.json"}}}, refused: true},
+		"another unseen": {got: plugin.CompareResponse{Unseen: []plugin.Unread{{File: "other.json"}}}, refused: true},
 	} {
 		got, err := comparedBy(t.Context(), comparing{answer: c.got}, req)
 		switch {

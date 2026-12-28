@@ -333,6 +333,36 @@ func TestSavedCasesOfTheOtherOperationsAreReadAsTheirOwn(t *testing.T) {
 	}
 }
 
+// TestPluginTestHoldsAnUnseenAnswerToTheNeed: a compare answer with unseen
+// passes C9 where the bundle needs compare-unseen and fails it where not.
+// Risk: a plugin that passes plugin test and whose answer a check refuses.
+func TestPluginTestHoldsAnUnseenAnswerToTheNeed(t *testing.T) {
+	t.Parallel()
+	for name, needs := range map[string]string{"needed": `["compare-unseen"]`, "not needed": `[]`} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := pluginBundle()
+			f["plugin.json"] = strings.Replace(f["plugin.json"], `"needs":[]`, `"needs":`+needs, 1)
+			f["plugin.json"] = strings.Replace(f["plugin.json"], `"needs": []`, `"needs": `+needs, 1)
+			if !strings.Contains(f["plugin.json"], needs) {
+				t.Fatalf("the manifest has another shape now: %s", f["plugin.json"])
+			}
+			f["testdata/cases/4-compare/request.json"] = `{"body":{"built":[],"own":[],"packages":[],"results":[],"tool_version":"10.13.0"},"contract":4,"features":[],"op":"compare"}`
+			f["testdata/cases/4-compare/response.json"] = `{"ok":{"lines":[],"missing":[],"unread":[],"unseen":[{"file":"a.json","why":"a part from a package"}]}}`
+			got, _ := pluginRun(t, f, pluginModule(t, f, nil))
+			want := model.CheckFailed
+			if name == "needed" {
+				want = model.CheckPassed
+			}
+			for _, c := range got.Checks {
+				if c.N == 9 && c.Status != want {
+					t.Errorf("C9 is %s %v, want %s", c.Status, c.What, want)
+				}
+			}
+		})
+	}
+}
+
 // TestPluginTestHoldsTheManifestToTheOpener: C25 is the plugins port's Judge
 // of the manifest as read, and its refusal is the check's reason.
 func TestPluginTestHoldsTheManifestToTheOpener(t *testing.T) {

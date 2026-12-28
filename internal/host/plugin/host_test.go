@@ -81,6 +81,8 @@ type codec struct {
 	requests int
 	answers  [][]byte
 	bodies   []canon.Value
+	// compared is what every compare answer decodes to
+	compared plugin.CompareResponse
 }
 
 var _ Codec = (*codec)(nil)
@@ -121,7 +123,7 @@ func (c *codec) DecodeBuild(data []byte, _ string) (plugin.BuildResponse, error)
 }
 
 func (c *codec) DecodeCompare(data []byte) (plugin.CompareResponse, error) {
-	return plugin.CompareResponse{}, c.decoded(data)
+	return c.compared, c.decoded(data)
 }
 
 func (c *codec) DecodeReport(data []byte) (plugin.ReportResponse, error) {

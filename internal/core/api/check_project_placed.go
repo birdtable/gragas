@@ -227,6 +227,11 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 		keeps = keeps || f.Own != ""
 	}
 	if !keeps {
+		// configs alone hold the own lines of a tool that cannot extend and has
+		// nothing built in: none found is said, and ends no run
+		if all && !c.from.manifests[tool].Extends && len(c.from.linters[tool]) > 0 {
+			c.unchecked("no config of " + tool + " was found")
+		}
 		return all, nil
 	}
 	compared, err := c.compare(ctx, tool, built.files, linters)
