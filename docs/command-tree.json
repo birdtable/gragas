@@ -784,6 +784,12 @@
           "usage": "A part taken from another rulebook, RULEBOOK@VERSION=PART,PART=t2:\u003c64 hex digits\u003e (repeat for more)"
         },
         {
+          "name": "installed",
+          "type": "string",
+          "default": "",
+          "usage": "A project: the installed package to take the release from, by its name; without it init fetches the release from its source"
+        },
+        {
           "name": "kind",
           "type": "string",
           "default": "",
@@ -830,12 +836,6 @@
           "type": "stringArray",
           "default": "[]",
           "usage": "Who owns the rulebook, shown in its views; a review of checker code counts only by an owner (repeat for more)"
-        },
-        {
-          "name": "package",
-          "type": "string",
-          "default": "",
-          "usage": "A project: the installed package to take the release from, by its name; without it init fetches the release from its source"
         },
         {
           "name": "parent",

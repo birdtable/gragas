@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:512e35a04a19298ce9d67e67651c1e2b95e2560a1c9cf25fa779e9010418f960`
+Listing digest: `sha256:9742b9ece7691a043d784bfc15dcf07874b0e11bd13064c10e7932783d0e79c3`
 
-Listing sum: `f84e5783df78b450b3cb11395b8932896af3d8d950f85e1159d26dca68bdce4f`
+Listing sum: `128c04065cdd61986a813c097c54d56c5ce0b8b36e12ecb9506f98849a6c4eea`
 
 ## internal/port
 
@@ -218,7 +218,7 @@ Listing sum: `f84e5783df78b450b3cb11395b8932896af3d8d950f85e1159d26dca68bdce4f`
 
 ## internal/model
 
-1028 exported names.
+1029 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -580,6 +580,7 @@ Listing sum: `f84e5783df78b450b3cb11395b8932896af3d8d950f85e1159d26dca68bdce4f`
 - `GateRecordedRunMissing` (const) **internal**: `GateKind = "recorded-run-missing"` - GateRecordedRunMissing is a must rule the project asks a recorded run for and no run shows, from the run point the rule is held from.
 - `GateRecordedRunRefused` (const) **internal**: `GateKind = "recorded-run-refused"` - GateRecordedRunRefused is a recorded run that does not show its command ran on HEAD's tree and passed, or a row of the checks file that asks for what no run can be held to.
 - `GateRefused` (const) **internal**: `GateKind = "plugin refused an entry"` - GateRefused is an entry the plugin of its tool refused to write into a preset: the plugin's first refusal of the run.
+- `GateReleaseNotHeld` (const) **internal**: `GateKind = "release-not-held"` - GateReleaseNotHeld is a tool whose CI line runs a file of the installed release, and a check that could not hold that copy to the lock.
 - `GateRenderingEdited` (const) **internal**: `GateKind = "rendering-edited"` - GateRenderingEdited is an exported file that is not what was written, or a manifest that lists what no export writes.
 - `GateRenderingMissing` (const) **internal**: `GateKind = "rendering-missing"` - GateRenderingMissing is a file a manifest lists that is gone.
 - `GateRenderingStale` (const) **internal**: `GateKind = "rendering-stale"` - GateRenderingStale is an exported file whose source has moved since it was written.
@@ -2495,6 +2496,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c4ca8b5ff933acd0a9b62d06d99a755bc11d588ea8d96df955f268a8f4a1f284` model.GateNoBuildInstalled is said for the tools that read a release from an installed build alone, those whose plugin names where one lies and builds nothing. Internal.
 - step `ef208f6ac72d871315f379a148c22a2c2aa1d12af30c6553e8d9c1c45b4eeb83` model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal.
 - step `db81fa011488eb50e6ba447d5f3d6cfa32b43c7d865c96c616f7e71f26db42bb` model.PresetEntry gains Trial (json trial, omitempty), set where every rule that holds the entry is on trial, so the entry is held to the severity it is built at. Internal.
+- step `1a3dac827d64ad47b6b62ad020cba2e2f1ecdfda1d1a8ea7f69d2aba31ae809b` model gains GateReleaseNotHeld, a tool whose CI line runs a file of the installed release where check could not hold that copy to the lock. Internal.
 - step `0d9594e3e71bb0372c397d0b1b68bebe4e7dccc5fcceb9b6076edb5ed0cd1886` model.HistoryEntry leaves After out of its JSON when it is empty, so a line that changes no lifecycle, a checker's review, holds no after. Internal.
 - step `7140a6a4473090a5b08243c4f782b465e3ea5b4fe2e56b337613be03fdb44f46` model gains SuppressedRule and the OwnWords covered, twice and unjudged, and model.ProjectCheck gains Suppressed, so a project's own lines are listed by group and its suppressions counted by rule. Internal.
 - step `3246a6c73150ea928a72ae152a713f0f866687da7525f53d266ab858d9d3e4f7` Contract 3.1: model.HoldsRecord gains OwnUnexplained and Suppressed, and the holds document and its TypeScript the members own_unexplained and suppressed, each required and null where it was not counted; model.ProjectCheck says whether its own lines were counted. Internal.

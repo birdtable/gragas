@@ -73,6 +73,8 @@ func lockText(k model.GateKind) string {
 	switch k {
 	case model.GateUpgradeOwed:
 		return "The lock holds another release than the pin: an upgrade's yes is owed"
+	case model.GateReleaseNotHeld:
+		return "A tool's CI line runs a file of the installed release, and that copy could not be held to the lock"
 	case model.GateLockChanged:
 		return "The lock holds its release to another fingerprint than at the merge base, and one release has one fingerprint"
 	default:

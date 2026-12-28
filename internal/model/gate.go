@@ -139,7 +139,7 @@ func failingKinds() []GateKind {
 		GateInstalledFileDiffers, GateBaselinePastZeroBy, GateBaselineGrown, GateProjectCheckMissing,
 		GateRenderingEdited, GateRenderingMissing, GateWiringMissing, GatePlacedOutOfDate, GateNotJudged,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened,
-		GateCheckPublisher, GatePackageNotTaken, GateLockChanged}
+		GateCheckPublisher, GatePackageNotTaken, GateLockChanged, GateReleaseNotHeld}
 }
 
 // Fails says whether f ends a project's check on findings.
@@ -314,6 +314,10 @@ const (
 	// GateLockChanged is a lock whose fingerprint is not the merge base's, its
 	// release and version the same: one release has one fingerprint.
 	GateLockChanged GateKind = "lock-changed"
+	// GateReleaseNotHeld is a tool whose CI line runs a file of the installed
+	// release, and a check that could not hold that copy to the lock. It always
+	// ends the run on findings.
+	GateReleaseNotHeld GateKind = "release-not-held"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -326,7 +330,7 @@ func ProjectKinds() []GateKind {
 		GateRenderingStale, GateRenderingEdited, GateRenderingMissing, GateWiringMissing,
 		GatePlacedOutOfDate, GateNotJudged, GateCitedRuleMissing,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened, GateCheckPublisher,
-		GatePackageNotTaken, GatePackageNotThere, GateLockChanged}
+		GatePackageNotTaken, GatePackageNotThere, GateLockChanged, GateReleaseNotHeld}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind

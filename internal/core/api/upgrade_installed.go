@@ -18,7 +18,7 @@ type installedBuild struct{ at, version string }
 // installs none. Every build is at one version, or the project has not settled
 // which release it is moving to.
 func (r upgradeRead) installed(ctx context.Context, old pinnedRelease) ([]installedBuild, error) {
-	locates, err := installLocates(ctx, atRelease(r.p.Tree, old.held.Root, &old), r.ask.Plugins, old.book.Identity.Tested)
+	locates, _, err := installLocates(ctx, atRelease(r.p.Tree, old.held.Root, &old), r.ask.Plugins, old.book.Identity.Tested)
 	if err != nil {
 		if _, byPlugin := PluginNext(err); byPlugin || ctx.Err() != nil {
 			return nil, err
