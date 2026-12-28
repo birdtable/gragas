@@ -95,6 +95,7 @@ func changing() map[string][]string {
 		"waive": {"go.style.1"}, "baseline": {"old"}, "withdraw": {"1.0.0"}, "upgrade": nil, "preset": nil, "release": nil, "release review": {"no-loops"},
 		"rule new": nil, "rule edit": {"go.style.1"}, "rule promote": {"go.style.1"}, "rule demote": {"go.style.1"}, "rule retire": {"go.style.1"},
 		"plugin add": {"bundle"}, "plugin upgrade": {"bundle", "demo"}, "plugin record": {"bundle"},
+		"tags add": {"language:go"}, "tags remove": {"language:go"},
 	}
 }
 

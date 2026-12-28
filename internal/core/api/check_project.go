@@ -163,7 +163,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
 		}, units, asked)
 		halt = errors.Join(tool.Halt, done())
-		out.NotChecked = append(out.NotChecked, unfollowedTags(l, rep.Book, p.Dependencies, tracked(), show)...)
+		out.NotChecked = append(out.NotChecked, unfollowedTags(l, rep.Book, p.Dependencies, tracked(), show, ask.Line)...)
 		showFiles(&tool, show)
 		read = slices.Concat(configs, said)
 		rows = append(rows, unjudgedTools(notByContract(bs), read, "no reader is held for this tool, so its rules were not checked")...)

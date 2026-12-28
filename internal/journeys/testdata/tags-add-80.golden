@@ -1,0 +1,20 @@
+$ gragas tags add kind:service
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+pin
+  .gragas/pin.json: tags gains kind:service, for the whole project
+
+rules
+  begin to apply: none
+  cease to apply: none
+
+what is written where
+  replace .gragas/pin.json
+  append to .gragas/history.jsonl
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  declined   nothing was changed
+    gragas tags add kind:service --apply
+--- stderr
