@@ -13,6 +13,18 @@ const noConfigFor = ": check looks for "
 // atTheRoot is where a config of the whole repository is looked for.
 const atTheRoot = "at the root of the repository"
 
+// AndPackages ends where the root's config was looked for, when a package with
+// none of its own is held to it: its folders were looked in too.
+const AndPackages = " and in the packages' folders"
+
+// oneRule counts a fold of a single rule.
+const oneRule = "1 rule is not held"
+
+// OfOneRule says the finding of a config that is not there holds one rule.
+func (f Finding) OfOneRule() bool {
+	return f.Absent() && strings.Contains(f.Missing, ", so "+oneRule+": ")
+}
+
 // Absent says f is the one finding of a config that is not there. The file is
 // left out of the match, since a folder may be put on it after.
 func (f Finding) Absent() bool {
@@ -51,7 +63,7 @@ func FoldAbsent(findings []Finding, start int, file string, names []string, wher
 	}
 	count := fmt.Sprintf("%d rules are not held", len(rules))
 	if len(rules) == 1 {
-		count = "1 rule is not held"
+		count = oneRule
 	}
 	rep.Key = ""
 	rep.Missing = fmt.Sprintf("there is no %s%s%s %s, so %s: %s",
@@ -69,6 +81,9 @@ func (res *Result) foldAbsent(start int, in Input, src Source, bs []Binding) {
 	where := atTheRoot
 	if in.Dir != "" {
 		where = "in " + in.show(in.Dir)
+	}
+	if in.Packages {
+		where += AndPackages
 	}
 	res.Findings = FoldAbsent(res.Findings, start, c.File, src.Files, where, func(f Finding) bool {
 		return slices.ContainsFunc(bs, func(b Binding) bool { return b.Rule == f.Rule && b.Key == f.Key && b.Soft })

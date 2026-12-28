@@ -208,6 +208,9 @@ func (p pluginTools) foldAbsent(res *audit.Result, l project.Loaded, src audit.S
 	if unit != "" && unit != "." {
 		where = "in " + p.show(unit) + " or a folder above it"
 	}
+	if g.packages {
+		where += audit.AndPackages
+	}
 	res.Findings = audit.FoldAbsent(res.Findings, 0, c.Files[0], c.Files, where, func(f audit.Finding) bool {
 		return slices.ContainsFunc(g.bindings, func(b audit.Binding) bool { return b.Rule == f.Rule && b.Key == f.Key && b.Soft })
 	})
