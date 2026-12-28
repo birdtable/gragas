@@ -1,6 +1,0 @@
-kind: Changed
-body: >-
-    Where a project's lock lacks the row of a plugin its release ships, the next
-    step names `gragas upgrade` first, and taking the lock away for where there
-    is no newer release.
-time: 2026-12-28T06:00:00Z

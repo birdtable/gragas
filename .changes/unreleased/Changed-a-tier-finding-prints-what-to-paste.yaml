@@ -1,3 +1,0 @@
-kind: Changed
-body: The finding of a missing Taskfile or a missing tier task prints it whole, and the finding of a missing tier member prints its cmds entries and names a command that is near it, so a project meets the tier contract in one round.
-time: 2026-12-28T04:30:00Z
