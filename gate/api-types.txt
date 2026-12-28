@@ -166,9 +166,6 @@ UnknownRule
 # UnrowedLock: a run ended by a lock with no row for a plugin of its release;
 # the command root words its ending.
 UnrowedLock
-# UnrunPlugin: a plugin whose module did not compile, which a command ends
-# not ready on and no older version stands in for.
-UnrunPlugin
 UnservedTools
 # UnshippedPlugin: a row of the lock whose plugin its release does not ship, a
 # refusal the command root words.
