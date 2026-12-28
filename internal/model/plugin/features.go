@@ -55,6 +55,10 @@ const FeatureFilesRead = "files-read"
 // exception as it judges the entry.
 const FeatureEntryExcept = "entry-except"
 
+// FeatureQuotedGlob is the feature a manifest needs to hold a glob in double
+// quotes in a run line or in the line that records.
+const FeatureQuotedGlob = "quoted-glob"
+
 // FeatureReadNames is the feature a manifest needs for a read step of its plan
 // to ask for the names of tracked files alone, with no content.
 const FeatureReadNames = "read-names"

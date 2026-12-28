@@ -6,6 +6,7 @@
     "files-read",
     "off-entries",
     "pair-trees",
+    "quoted-glob",
     "read-names",
     "refusal-list",
     "tool-baseline",

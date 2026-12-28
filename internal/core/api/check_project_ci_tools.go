@@ -60,7 +60,7 @@ func commandInCI(tool string, m plugin.Tool, from runWords, mask func(string) st
 		return tabledInCI(tool, m, from, setting, mask)
 	}
 	if w := m.Wiring; w != nil && w.RunLine != nil {
-		line, err := plugin.Fill(*w.RunLine, map[string]string{"tool": tool})
+		line, err := plugin.FillLine(*w.RunLine, map[string]string{"tool": tool})
 		if err != nil || slices.Contains(strings.Fields(line), "--staged") {
 			return "", ""
 		}

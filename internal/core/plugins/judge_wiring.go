@@ -85,6 +85,9 @@ func judgeWiring(m plugin.Tool) error {
 	if err := judgePairTrees(m); err != nil {
 		return err
 	}
+	if err := judgeQuotedGlob(m); err != nil {
+		return err
+	}
 	if err := judgeWaive(m); err != nil {
 		return err
 	}
@@ -179,6 +182,27 @@ func judgePairTrees(m plugin.Tool) error {
 		return &ManifestError{Path: "/pair_trees", Why: fmt.Sprintf("pair_trees is true and needs does not name %s, so an engine that does not know the field would not refuse the plugin", plugin.Shown(plugin.FeaturePairTrees))}
 	}
 	return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no pair_trees: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeaturePairTrees))}
+}
+
+// judgeQuotedGlob holds the quoted globs of the lines and the feature
+// quoted-glob to each other.
+func judgeQuotedGlob(m plugin.Tool) error {
+	need := slices.Index(m.Needs, plugin.FeatureQuotedGlob)
+	var lines []*string
+	if w := m.Wiring; w != nil {
+		lines = []*string{w.RunLine, w.RunLineAll}
+		if w.Baseline != nil {
+			lines = append(lines, w.Baseline.Command)
+		}
+	}
+	holds := slices.ContainsFunc(lines, func(l *string) bool { return l != nil && plugin.HoldsGlob(*l) })
+	if holds == (need >= 0) {
+		return nil
+	}
+	if holds {
+		return &ManifestError{Path: "/wiring", Why: fmt.Sprintf("a line holds a quoted glob and needs does not name %s, so an engine without it would not refuse the plugin by name", plugin.Shown(plugin.FeatureQuotedGlob))}
+	}
+	return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and no line holds a quoted glob: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureQuotedGlob))}
 }
 
 // judgePlace holds each name of place to one step of the schema's form, and

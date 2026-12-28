@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -95,7 +96,7 @@ func callsUnread(job *ordered.Map) string {
 // namedInAStep is whether the text of a step of job holds command.
 func namedInAStep(job *ordered.Map, command string) bool {
 	for _, step := range ordered.Maps(job.List("steps")) {
-		if strings.Contains(step.Str("run"), command) {
+		if strings.Contains(plugin.SameQuotes(step.Str("run"), command), command) {
 			return true
 		}
 	}

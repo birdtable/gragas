@@ -44,7 +44,7 @@
             "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
             "maxLength": 64
           },
-          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; waive-rule, {rule} in waive.comment, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone"
+          "description": "features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; quoted-glob, a glob in double quotes in run_line, run_line_all or baseline.command, each held with the other; waive-rule, {rule} in waive.comment, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone"
         },
         "kind": {
           "const": "tool",
@@ -174,14 +174,14 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256,
-              "pattern": "^([A-Za-z0-9@._/:,=+ -]|\\{tool\\}|\\{build\\}|\\{table\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+$",
-              "description": "the run line gragas prints for a person to read, never runs: words, a space between them, and one command substitution such as $(go tool {tool}); {tool} is the tool's name, which gragas fills. Where the plugin's own run is not what a person is shown (go vet). gragas also fills {table}, the digest of the release's checkers.jsonl as the lock writes it (sha256: and hex), and {build}, the release's package name; a line with {table} takes no substitution. A line with {table} needs locate (manifest, name and version), resolve_from and the text <resolve_from>/{build}/, so that it names the copy check holds; {build} stands only there. Which word of the line is the program is not judged: the approval of the plugin covers that. It goes into no hook"
+              "pattern": "^(\"[A-Za-z0-9._/,-]*(\\*|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})([A-Za-z0-9._/,*-]|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})*\"|([A-Za-z0-9@._/:,=+-]|\\{tool\\}|\\{build\\}|\\{table\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+)?( +(\"[A-Za-z0-9._/,-]*(\\*|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})([A-Za-z0-9._/,*-]|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})*\"|([A-Za-z0-9@._/:,=+-]|\\{tool\\}|\\{build\\}|\\{table\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+)?)*$",
+              "description": "the run line gragas prints for a person to read, never runs: words and globs in double quotes (a * or a set in braces with a comma, among letters, digits and . / _ - , alone; it needs the feature quoted-glob), a space between them, and one command substitution such as $(go tool {tool}); {tool} is the tool's name, which gragas fills. Where the plugin's own run is not what a person is shown (go vet). gragas also fills {table}, the digest of the release's checkers.jsonl as the lock writes it (sha256: and hex), and {build}, the release's package name; a line with {table} takes no substitution. A line with {table} needs locate (manifest, name and version), resolve_from and the text <resolve_from>/{build}/, so that it names the copy check holds; {build} stands only there. Which word of the line is the program is not judged: the approval of the plugin covers that. It goes into no hook"
             },
             "run_line_all": {
               "type": "string",
               "minLength": 1,
               "maxLength": 256,
-              "pattern": "^([A-Za-z0-9@._/:,=+ -]|\\{tool\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+$",
+              "pattern": "^(\"[A-Za-z0-9._/,-]*(\\*|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})([A-Za-z0-9._/,*-]|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})*\"|([A-Za-z0-9@._/:,=+-]|\\{tool\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+)?( +(\"[A-Za-z0-9._/,-]*(\\*|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})([A-Za-z0-9._/,*-]|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})*\"|([A-Za-z0-9@._/:,=+-]|\\{tool\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+)?)*$",
               "description": "the run line over the whole tree, for CI, where nothing is staged: the words of run_line, printed and never run by gragas. Allowed only where run_line has --staged"
             },
             "baseline": {
@@ -193,7 +193,7 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 256,
-                  "pattern": "^([A-Za-z0-9@._/:,=+ -]|\\{tool\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+$",
+                  "pattern": "^(\"[A-Za-z0-9._/,-]*(\\*|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})([A-Za-z0-9._/,*-]|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})*\"|([A-Za-z0-9@._/:,=+-]|\\{tool\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+)?( +(\"[A-Za-z0-9._/,-]*(\\*|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})([A-Za-z0-9._/,*-]|\\{[A-Za-z0-9._/*-]*(,[A-Za-z0-9._/*-]*)+\\})*\"|([A-Za-z0-9@._/:,=+-]|\\{tool\\}|\\$\\([A-Za-z0-9@._/:,=+ {}-]*\\))+)?)*$",
                   "description": "the line that records what the tool finds today, in the words of run_line, printed and never run by gragas"
                 },
                 "setting": {

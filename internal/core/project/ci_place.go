@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -92,7 +93,7 @@ func (ws Words) ReadCIPlaces(data []byte, line CILine) (places []CIPlace, unread
 
 // place is what the step at i of job, which names the line's file, says of it.
 func (ws Words) place(top, job *ordered.Map, steps []*ordered.Map, i int, line CILine) CIPlace {
-	text := strings.TrimSpace(steps[i].Str("run"))
+	text := plugin.SameQuotes(strings.TrimSpace(steps[i].Str("run")), line.Text)
 	p := CIPlace{Line: steps[i].KeyLine("run"), Stands: text == line.Text, Old: line.oldTable(text)}
 	p.Unsafe = first(jobUnsafe(top, job), ws.stepUnsafe(top, job, steps, i, line))
 	if p.Unsafe == "" && !p.Stands && p.Old == "" {
