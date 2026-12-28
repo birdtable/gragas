@@ -12,17 +12,18 @@ import (
 // rootWay is how a project in a folder is set up at its repository's root,
 // with the one limit of it that a run has shown.
 const rootWay = "run gragas init at the repository's root and the install lines it prints there; check then reads the tools' " +
-	"configs at the root, where a tsconfig.json in a folder that is no package's is not read"
+	"configs at the root, and may not read one in a folder that is no package's"
 
 // NoPartsInAFolder is what init says in place of asking for --parts, for a
 // project in a folder below its repository's root: the tracked files are not
 // listed there, so no part is proposed, and naming parts alone does not serve
-// a tool that needs a line in its config. It answers false at the root, and
-// where the repository around root cannot be looked for.
-func NoPartsInAFolder(tree port.Tree, root model.Root) (what, next string, below bool) {
+// a tool that needs a line in its config. way is how to set the root up. It
+// answers false at the root, and where the repository around root cannot be
+// looked for.
+func NoPartsInAFolder(tree port.Tree, root model.Root) (what, way string, below bool) {
 	if above, err := project.FolderBelow(tree, string(root)); err != nil || !belowRoot(above) {
 		return "", "", false
 	}
 	return "a project in a folder of its repository, as this one is, is not served yet where a tool needs a line in its config, " +
-		"so no part is proposed here", "gragas is set up at the repository's root: " + rootWay, true
+		"so no part is proposed here", rootWay, true
 }

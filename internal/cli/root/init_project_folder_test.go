@@ -15,7 +15,7 @@ import (
 // further.
 func TestInitInAFolderWithoutPartsNamesTheRoot(t *testing.T) {
 	t.Parallel()
-	const says, next = "is not served yet where a tool needs a line in its config", "gragas is set up at the repository's root"
+	const says, next = "is not served yet where a tool needs a line in its config", "set gragas up at the repository's root: run gragas init at the repository's root"
 	for name, c := range map[string]struct {
 		dir    string
 		parts  []string
