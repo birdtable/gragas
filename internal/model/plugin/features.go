@@ -59,6 +59,11 @@ const FeatureEntryExcept = "entry-except"
 // quotes in a run line or in the line that records.
 const FeatureQuotedGlob = "quoted-glob"
 
+// FeatureJudges is the feature a manifest needs to hold wiring.judges, the
+// files its run line collects by itself: an engine without it refuses the
+// plugin.
+const FeatureJudges = "judges"
+
 // FeatureReadNames is the feature a manifest needs for a read step of its plan
 // to ask for the names of tracked files alone, with no content.
 const FeatureReadNames = "read-names"

@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pathglob"
 )
 
 // The bounds the manifest schema states on place and waive.comment, held here
@@ -86,6 +87,9 @@ func judgeWiring(m plugin.Tool) error {
 		return err
 	}
 	if err := judgeQuotedGlob(m); err != nil {
+		return err
+	}
+	if err := judgeJudges(m); err != nil {
 		return err
 	}
 	if err := judgeWaive(m); err != nil {
@@ -203,6 +207,38 @@ func judgeQuotedGlob(m plugin.Tool) error {
 		return &ManifestError{Path: "/wiring", Why: fmt.Sprintf("a line holds a quoted glob and needs does not name %s", plugin.Shown(plugin.FeatureQuotedGlob))}
 	}
 	return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and no line holds a quoted glob: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureQuotedGlob))}
+}
+
+// judgeJudges holds wiring.judges and the feature judges to each other, and
+// each of its globs to the grammar, below the folder it is read from.
+func judgeJudges(m plugin.Tool) error {
+	need := slices.Index(m.Needs, plugin.FeatureJudges)
+	var globs []string
+	if m.Wiring != nil {
+		globs = m.Wiring.Judges
+	}
+	switch {
+	case globs == nil && need < 0:
+		return nil
+	case globs == nil:
+		return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no wiring.judges: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureJudges))}
+	case need < 0:
+		return &ManifestError{Path: "/wiring", Why: fmt.Sprintf("wiring holds judges and needs does not name %s", plugin.Shown(plugin.FeatureJudges))}
+	case len(globs) == 0:
+		return &ManifestError{Path: "/wiring/judges", Why: "judges holds no glob; leave it out to have the line always asked for"}
+	}
+	for i, g := range globs {
+		at := fmt.Sprintf("/wiring/judges/%d", i)
+		if _, err := pathglob.Parse(g); err != nil {
+			return &ManifestError{Path: at, Why: plugin.Shown(err.Error())}
+		}
+		for part := range strings.SplitSeq(g, "/") {
+			if part == "." || part == ".." {
+				return &ManifestError{Path: at, Why: plugin.Shown(g) + " has a step that is . or .., and a glob stays below the folder it is read from"}
+			}
+		}
+	}
+	return nil
 }
 
 // judgePlace holds each name of place to one step of the schema's form, and
