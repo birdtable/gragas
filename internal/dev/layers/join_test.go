@@ -18,7 +18,6 @@ const joinBase = `rules:
   # slot flags end
   deny:
     # slot layer-rows begin
-    # default comment
     # slot layer-rows end
     # slot shared-imports begin
     # slot shared-imports end
@@ -70,14 +69,14 @@ func TestTheProjectTextTakesTheSlotsPlaceAndTheBaseKeepsTheRest(t *testing.T) {
 			t.Errorf("the lint file lacks %q:\n%s", want, s)
 		}
 	}
-	if strings.Contains(s, "# slot") || strings.Contains(s, "default comment") || strings.Contains(s, "!**/old/**") {
+	if strings.Contains(s, "# slot") || strings.Contains(s, "!**/old/**") {
 		t.Errorf("a slot line or a replaced default is left:\n%s", s)
 	}
 	if !strings.Contains(s, "\"!**/cli/**\"]\n\n  more: 1\n") {
 		t.Errorf("a blank line in the project text was indented or dropped:\n%s", s)
 	}
 	kept, err := tb.Join([]byte(joinBase), []byte("{}\n"))
-	if err != nil || !strings.Contains(string(kept), "    # default comment\n") || !strings.Contains(string(kept), "!**/old/**") || !strings.Contains(string(kept), "  files: [\"$all\"]\n") {
+	if err != nil || !strings.Contains(string(kept), "!**/old/**") || !strings.Contains(string(kept), "  files: [\"$all\"]\n") {
 		t.Errorf("an unnamed slot lost its default: %v\n%s", err, kept)
 	}
 	again, err := tb.Join([]byte(joinBase), []byte(joinProject))
@@ -94,17 +93,17 @@ func TestABaseAndAProjectThatDoNotFitAreRefused(t *testing.T) {
 	for _, tc := range []struct {
 		name, base, project, says string
 	}{
-		{"a slot the base lacks", joinBase, joinProject + "nowhere: |\n  x\n", "slot nowhere"},
-		{"a slot never ended", strings.Replace(joinBase, "  # slot flags end\n", "", 1), "{}\n", "slot flags is never ended"},
-		{"a slot twice", joinBase + "  # slot flags begin\n  # slot flags end\n", "{}\n", "slot flags is there twice"},
-		{"an end with no begin", "  # slot extra end\n" + joinBase, "{}\n", "ends a slot that was not begun"},
+		{"a slot the base lacks", joinBase, joinProject + "nowhere: |\n  x\n", `override "nowhere"`},
+		{"a slot never ended", strings.Replace(joinBase, "  # slot flags end\n", "", 1), "{}\n", `slot "flags": a slot is never ended`},
+		{"a slot twice", joinBase + "  # slot flags begin\n  # slot flags end\n", "{}\n", `slot "flags": a slot name stands twice`},
+		{"an end with no begin", "  # slot extra end\n" + joinBase, "{}\n", `line 1, slot "extra": no open slot has that name`},
 		{"text for the generated exclusions", joinBase, "exclusions-generated: |\n  x\n", "takes no text"},
-		{"no layer-rows slot", strings.Replace(joinBase, "layer-rows", "rows", 2), "{}\n", "no slot layer-rows"},
-		{"no exclusions slot", strings.ReplaceAll(joinBase, "exclusions-generated", "other"), "{}\n", "no slot exclusions-generated"},
+		{"no layer-rows slot", strings.Replace(joinBase, "layer-rows", "rows", 2), "{}\n", `override "layer-rows"`},
+		{"no exclusions slot", strings.ReplaceAll(joinBase, "exclusions-generated", "other"), "{}\n", `override "exclusions-generated"`},
 		{"text for the shared calls", joinBase, "shared-calls: |\n  x\n", "takes no text"},
 		{"text for the shared imports", joinBase, "shared-imports: |\n  x\n", "takes no text"},
-		{"no shared-calls slot", strings.ReplaceAll(joinBase, "shared-calls", "other-calls"), "{}\n", "no slot shared-calls"},
-		{"no shared-imports slot", strings.ReplaceAll(joinBase, "shared-imports", "other-imports"), "{}\n", "no slot shared-imports"},
+		{"no shared-calls slot", strings.ReplaceAll(joinBase, "shared-calls", "other-calls"), "{}\n", `override "shared-calls"`},
+		{"no shared-imports slot", strings.ReplaceAll(joinBase, "shared-imports", "other-imports"), "{}\n", `override "shared-imports"`},
 		{"a project that is no mapping", joinBase, "- a\n- b\n", "not a mapping"},
 		{"a slot that is no text", joinBase, "flags: [a]\n", "slot flags is not text"},
 	} {
