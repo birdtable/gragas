@@ -122,7 +122,7 @@ func (o *opened) Build(ctx context.Context, in plugin.BuildRequest) (plugin.Buil
 }
 
 func (o *opened) Compare(ctx context.Context, in plugin.CompareRequest) (plugin.CompareResponse, error) {
-	return answer(ctx, o, plugin.OpCompare, in.ToCanon(), o.host.cfg.Codec.DecodeCompare)
+	return answer(ctx, o, plugin.OpCompare, in.SentTo(o.manifest.Needs).ToCanon(), o.host.cfg.Codec.DecodeCompare)
 }
 
 func (o *opened) Report(ctx context.Context, in plugin.ReportRequest) (plugin.ReportResponse, error) {
