@@ -66,6 +66,10 @@ func TestPluginApproveShowsWhatItCoversAndWritesOnlyWithApply(t *testing.T) {
 // lockLine is the line a plan of the lock's approval ends on, with its digest.
 var lockLine = regexp.MustCompile(`gragas plugin approve --from-lock --digest (sha256:[0-9a-f]{64}) --apply`)
 
+// lockDigest reads that digest where it stands, after its label or its flag,
+// on the same line or the next.
+var lockDigest = regexp.MustCompile(`digest (sha256:[0-9a-f]{64})`)
+
 // TestPluginApproveFromLockCoversTheLockAndWritesOnlyWithApply: --from-lock
 // takes the place of a name, the dry run shows each plugin the lock names,
 // records nothing and ends on the line with the one digest over them, and

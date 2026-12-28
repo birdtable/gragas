@@ -134,6 +134,9 @@ func PlanRuleNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, who str
 	if err != nil {
 		return nil, err
 	}
+	if err := b.citing(&rule, req.Sources); err != nil {
+		return nil, err
+	}
 	line, err := writeRuleLine(rule)
 	if err != nil {
 		return nil, err
@@ -141,6 +144,9 @@ func PlanRuleNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, who str
 	entry := model.HistoryEntry{Kind: "new", Entity: "rule:" + string(rule.ID), After: model.Lifecycle{Status: rule.Status}, Changed: changedWords(ruleLine{}, rule)}
 	w := model.RuleWrite{Path: below(b.dir, file), Data: line, Append: true, Before: digestOrNone(b.rules[file])}
 	argv := []string{"gragas", "rule", "new", "--concern", req.Part + "." + req.Concern, "--statement", req.Statement, "--strength", string(req.Strength)}
+	for _, ref := range req.Sources {
+		argv = append(argv, "--source", ref)
+	}
 	writes, moved := []model.RuleWrite{w}, []movedLine{{file: file, is: line}}
 	if hasLock {
 		listed := []byte(string(rule.ID) + "\n")
@@ -212,8 +218,8 @@ func (b *ruleStoreBook) draft(req model.NewStoredRule, listed []string) (ruleLin
 // the rule's line is rewritten where it is, the owner among its tags, every other
 // line stays byte for byte, and one entry records it.
 func PlanRuleEdit(ctx context.Context, p port.Ports, ask model.ChangeAsk, who string, record Liner, req model.EditStoredRule) (*model.RuleStorePlan, error) {
-	if req.Statement == nil && req.Strength == nil && req.Owner == nil && req.ReviewBy == nil && req.ZeroBy == nil {
-		return nil, &model.RuleRefused{Msg: "nothing to change", Hint: "give --statement, --strength, --rule-owner, --review-by or --zero-by"}
+	if req.Statement == nil && req.Strength == nil && req.Owner == nil && req.ReviewBy == nil && req.ZeroBy == nil && len(req.Sources) == 0 {
+		return nil, &model.RuleRefused{Msg: "nothing to change", Hint: "give --statement, --strength, --rule-owner, --review-by, --zero-by or --source"}
 	}
 	b, err := readRuleBook(p, ask, who, record)
 	if err != nil {
@@ -229,7 +235,13 @@ func PlanRuleEdit(ctx context.Context, p port.Ports, ask model.ChangeAsk, who st
 			argv = append(argv, f.flag, *f.give)
 		}
 	}
+	for _, ref := range req.Sources {
+		argv = append(argv, "--source", ref)
+	}
 	return b.rewrite(ctx, p, ruleTarget{id: req.ID, kind: "edit", argv: argv, owner: req.Owner}, func(r *ruleLine) error {
+		if err := b.citing(r, req.Sources); err != nil {
+			return err
+		}
 		return editRow(r, &req)
 	})
 }

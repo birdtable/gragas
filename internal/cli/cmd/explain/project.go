@@ -32,6 +32,9 @@ func inProject(c *cobra.Command, s kit.Session, args []string) (bool, int) {
 	if !pinned {
 		return false, 0
 	}
+	if len(args) > 2 {
+		return true, s.End(kit.Ending{Word: model.Usage, What: "in a project explain takes at most two words; several rule ids are asked in a rulebook", Next: "gragas explain " + args[0]})
+	}
 	e, err := s.ExplainProject(ctx, args)
 	if err != nil {
 		return true, projectRefused(s, err)

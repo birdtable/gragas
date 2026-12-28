@@ -203,29 +203,6 @@ func outOfTurn(turn *sync.Mutex, entries audit.Entries) audit.Entries {
 	}
 }
 
-// followIn is the audit's Follow for the project at root: every link on the way to a folder is followed while it stays
-// inside the root.
-func followIn(tree port.Tree, root model.Root) func(string) (string, error) {
-	return func(dir string) (string, error) {
-		for range maxLinksFollowed {
-			// the root itself is no link, and Within answers no name for it
-			if path.Join(".", dir) == "." {
-				return ".", nil
-			}
-			to, err := tree.Within(root, path.Join(string(root), dir))
-			linked, ok := errors.AsType[*model.LinkedError](err)
-			if !ok {
-				return to, err
-			}
-			dir = linked.To
-		}
-		return "", errors.New("it is a link in a loop")
-	}
-}
-
-// maxLinksFollowed bounds a chain of links.
-const maxLinksFollowed = 40
-
 // leftOut is each of the tool's bindings as not held: a config left out of the
 // read may be the one that switches its rule off.
 func leftOut(tool string, bs []audit.Binding) []audit.Judged {
@@ -274,8 +251,11 @@ func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configG
 		}
 		one.Repo, one.Root, one.Dir = sub, in.Repo, g.dir
 		dir := g.dir
+		if at := in.Exempt; at != nil {
+			one.Exempt = rowsBelow(at, dir)
+		}
 		if at := in.ExemptAt; at != nil {
-			one.ExemptAt = func(rule, file string) (string, bool) { return at(rule, path.Join(dir, file)) }
+			one.ExemptAt = rowsBelow(at, dir)
 		}
 		if of := in.UnitOf; of != nil {
 			one.UnitOf = func(rule, file string) audit.Unit { return of(rule, path.Join(dir, file)) }

@@ -1,0 +1,9 @@
+kind: Changed
+body: >-
+    A recorded run's `run.json` is read in format 2. A command may say the
+    terminal it ran at, with `terminal`: its `cols`, its `rows` and which of
+    `stdin`, `stdout` and `stderr` were at it. Its `env` holds `CI`,
+    `CLICOLOR_FORCE`, `COLUMNS`, `NO_COLOR` and `TERM`, and one that isn't there
+    was not set. A run of another format is refused, and the finding names the
+    format to write.
+time: 2026-12-28T06:10:00Z

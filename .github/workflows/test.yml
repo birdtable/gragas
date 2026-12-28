@@ -1,7 +1,7 @@
 # gragas's tests and checks: birdtable/ci's go-lib.yml and its verdict, and nothing else. A job here has no steps
 # of its own. The tests are go-lib's unit job over the domains of gate/domains.txt (the journeys and the root
 # internal cut into parts), with no race job (the race run is the nightly's, in long-runs.yml, over the packages of
-# gate/race.txt); a skip is red unless a row of allowed-skips names it. gragas's own rules run on itself as extra-checks, the Taskfile's ci-* targets. Every
+# gate/race.txt); a skip is red unless a row of allowed-skips names it. gragas's own rules run on itself as extra-checks, the Taskfile's ci-* targets; the self-check among them (gragas check over gragas) runs nothing today. Every
 # setting and every job: birdtable/ci docs/go-lib.md. Linux alone: Windows and macOS are tested in long-runs.yml's
 # go-nightly call and, for a tag's archives, in release.yml's go-release install.
 #

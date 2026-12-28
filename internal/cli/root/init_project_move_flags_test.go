@@ -25,8 +25,8 @@ func TestAMoveOfThePartsRefusesAFlagItDoesNotTake(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			j, _ := releasedInit(t, nil, append([]string{"--parts", "base,std", "--apply"}, args...)...)
-			pin := `{"format":1,"rulebook":"demo","source":"` + lineFrom +
-				`","tags":["part:base","kind:go"],"version":"1.0.0"}` + "\n"
+			pin := onePin(`"name":"demo","source":"`+lineFrom+
+				`","version":"1.0.0"`, `"part:base","kind:go"`)
 			j.sc.out.Seed(".", map[string]string{pinPath: pin, ".gragas/lock.json": "{}\n"})
 			code := j.run()
 			if said := j.told() + sayOf(j); code != exit.Usage || j.sc.closing() != model.Usage || !strings.Contains(said, "does not take "+name+":") {

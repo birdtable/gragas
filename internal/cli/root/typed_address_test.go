@@ -96,6 +96,7 @@ func changing() map[string][]string {
 		"rule new": nil, "rule edit": {"go.style.1"}, "rule promote": {"go.style.1"}, "rule demote": {"go.style.1"}, "rule retire": {"go.style.1"},
 		"plugin add": {"bundle"}, "plugin upgrade": {"bundle", "demo"}, "plugin record": {"bundle"},
 		"tags add": {"language:go"}, "tags remove": {"language:go"},
+		"source new": nil, "decision new": nil,
 	}
 }
 
@@ -106,6 +107,8 @@ func needed() map[string][]string {
 		"rule new":       {"--concern", "go.style", "--statement", "Name returns.", "--strength", "should"},
 		"rule demote":    {"--reason", "It is not ready."},
 		"rule retire":    {"--reason", "It is not ready."},
+		"source new":     {"--slug", "effective-go", "--source-kind", "guide", "--title", "Effective Go", "--locator", "https://go.dev/doc/effective_go"},
+		"decision new":   {"--slug", "wrap", "--title", "Wrap errors", "--text", "The cause is kept.", "--rejected", "return it bare: the step is lost"},
 	}
 }
 
@@ -447,6 +450,15 @@ func TestAChangeTakesALink(t *testing.T) {
 			j := ruleStoreRun(t, "edit", "go.style.1", "--statement", link, "--apply")
 			if code := j.run(); code != exit.Done || !strings.Contains(j.file(storedAt), link) {
 				t.Errorf("exit %d, want the statement written:\n%s", code, j.told()+sayOf(j))
+			}
+		})
+		t.Run("a source, "+link, func(t *testing.T) {
+			t.Parallel()
+			j := ruleStoreRun(t)
+			j.sc.out.Seed(".", map[string]string{storedAt: storedRule, "history.jsonl": "", "rulebook.json": "{}\n", "sources.jsonl": ""})
+			j.p.Args = []string{"source", "new", "--slug", "checks", "--source-kind", "guide", "--title", link, "--locator", link, "--attribution", link, "--apply"}
+			if code := j.run(); code != exit.Done || strings.Count(j.file("sources.jsonl"), link) != 3 {
+				t.Errorf("exit %d, want the source written with its three links:\n%s\n%s", code, j.told()+sayOf(j), j.file("sources.jsonl"))
 			}
 		})
 		t.Run("a waiver, "+link, func(t *testing.T) {

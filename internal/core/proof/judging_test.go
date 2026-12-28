@@ -31,7 +31,7 @@ func modules() []struct{ path, why string } {
 }
 
 // judgedAs is Judging and the digest of the files it was last answered for.
-const judgedAs = "judging-12 2e7ae27fea24ab0742b26cdab5e72054ab599b334b6df6895d742415f60d59e0"
+const judgedAs = "judging-13 4758621a32725ce0bb7787a89fcc8b6cbb46ca357fc61a06333b9fbaf309f925"
 
 // TestAChangeToHowAVerdictIsJudgedIsAnswered holds Judging to the sources that
 // decide a verdict. A forgotten raise would read an old cell as current, so
@@ -93,6 +93,7 @@ func judged() []struct{ path, why string } {
 	return []struct{ path, why string }{
 		{"core/proof", "places the cases, reads what a run found of them and gives the cell its word"},
 		{"core/plugins", "reads back what a plugin answers and turns it into findings"},
+		{"core/wire", "decodes every plugin answer a verdict is read from"},
 		{"host/plugin", "calls the plugin and reads its answer"},
 		{"model/plugin", "the plugin's contract: what an answer is read as"},
 		{"host/sandbox", "decides what a tool can reach while it judges"},

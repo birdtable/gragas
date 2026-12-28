@@ -24,6 +24,8 @@ type pluginTools struct {
 	// places say what a compared tool is not held to, and are none of these.
 	shut []model.NotChecked
 	book model.Book
+	// judged is whether a rule is judged in any package: nil for every rule
+	judged func(model.RuleID) bool
 	// bundles read the manifest of a plugin that did not open, for its tool
 	bundles port.Bundles
 	// unopened is installedTools where a plugin did not open, which leaves none
@@ -43,7 +45,7 @@ type pluginTools struct {
 	// unlisted is why a preset file was not read, by tool and name.
 	unlisted map[string]map[string]string
 	entries  audit.Entries
-	exempt   func(rule string) (string, bool)
+	exempt   func(rule, file string) (string, bool)
 	show     func(string) string
 	// pinned is what the project's pin names, and waits the bindings left
 	// out for a place it does not.
@@ -90,55 +92,6 @@ func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a Audi
 	return out, closePresetPlugins(chosen)
 }
 
-// readByPlugin is whether m says what its tool is read from: a config block,
-// or a file the tool is run with and entries that read it. A plugin that
-// places a file and serves no entries leaves its tool to its readers row.
-func readByPlugin(m plugin.Tool) bool {
-	placed := m.Setting != nil && m.Setting.Argv != nil && m.Setting.Argv.File != ""
-	return m.Config != nil || placed && slices.Contains(m.Provides, plugin.OpEntries)
-}
-
-// sources are rows with each plugin's tool added, and the tools both name:
-// neither is taken for one of them. A row that reads the project and a manifest
-// that agrees with it are not two: the row stands.
-func (p pluginTools) sources(rows []audit.Source) (out []audit.Source, both []string) {
-	out = slices.Clone(rows)
-	tools := make([]string, 0, len(p.manifests))
-	for tool := range p.manifests {
-		tools = append(tools, tool)
-	}
-	slices.Sort(tools)
-	for _, tool := range tools {
-		if i := slices.IndexFunc(rows, func(s audit.Source) bool { return s.Tool == tool }); i >= 0 {
-			if !agrees(rows[i], p.manifests[tool].Config) {
-				both = append(both, tool)
-				out = slices.DeleteFunc(out, func(s audit.Source) bool { return s.Tool == tool })
-			}
-			delete(p.manifests, tool)
-			continue
-		}
-		s := audit.Source{Tool: tool, Kind: audit.KindEntries}
-		if c := p.manifests[tool].Config; c != nil {
-			s.Files, s.Beside = c.Files, c.Beside
-			// a finding's fix then names a rule file, not a key of the config
-			if c.RuleFiles != nil {
-				files := ruleFilesModel(*c.RuleFiles)
-				s.RuleFiles = &files
-			}
-		}
-		out = append(out, s)
-	}
-	return out, both
-}
-
-// agrees is whether a manifest's config says what a row that reads the project
-// says: that other files of the project are read, and the same config names.
-// Without the member a read step of the plugin is refused, so the row alone
-// cannot stand for it.
-func agrees(row audit.Source, c *plugin.ToolConfig) bool {
-	return row.Project && c != nil && c.Project != nil && *c.Project && slices.Equal(row.Files, c.Files)
-}
-
 // group judges one plugin's tool in one config group: the project's config as
 // it applies there against the release's preset, target by target.
 func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded, src audit.Source, g configGroup) audit.Result {
@@ -176,22 +129,58 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		if len(got.Files) > 0 {
 			file = got.Files[0]
 		}
+		p.dropUnjudged(src.Tool, at, &want, &got)
 		findings, unchecked, judged := heldFindings(src.Tool, file, at, want, got, p.exempt)
-		res.Judged = append(res.Judged, underWaiver(judged, p.exempt)...)
+		res.Judged = append(res.Judged, underWaiver(judged, got, file, p.exempt)...)
 		for _, f := range findings {
-			if until, ok := p.exempt(f.Rule); ok {
+			if until, ok := waivedIn(p.exempt, f.Rule, entryFiles(got, file, f.Key)); ok {
 				res.Exempt = append(res.Exempt, audit.Exempt{Finding: f, Until: until})
 				continue
 			}
 			res.Findings = append(res.Findings, f)
 		}
 		for _, why := range unchecked {
-			res.NotChecked = append(res.NotChecked, audit.NotChecked{Tool: src.Tool, Why: why})
+			res.NotChecked = append(res.NotChecked, uncomparedRow(src.Tool, why, want, got))
 		}
 		addUnread(&res, src.Tool, got.Unread)
 	}
 	p.foldAbsent(&res, l, src, g, unit)
 	return res
+}
+
+// dropUnjudged takes from want, the release's preset, and from got the options
+// of the entries of at that only rules judged in no package bring: the build
+// of this project writes none of them.
+func (p pluginTools) dropUnjudged(tool string, at []boundEntry, want, got *toolConfig) {
+	if p.judged == nil {
+		return
+	}
+	whole := boundIn(p.book, func(_ model.Rule, bd model.Binding) bool { return bd.Tool == tool })
+	byTarget := slices.Contains(p.book.Identity.HandWrittenPresets, tool)
+	want.Entries, got.Entries = slices.Clone(want.Entries), slices.Clone(got.Entries)
+	for _, b := range at {
+		var all boundEntry
+		for _, w := range whole {
+			if w.Key == b.Key && (!byTarget || w.Target == b.Target) {
+				all.options = append(all.options, w.options...)
+			}
+		}
+		drop, _ := waivedOnly(all, func(rule, _ string) (string, bool) { return "", !p.judged(model.RuleID(rule)) })
+		dropOptions(want.Entries, b.Key, drop)
+		dropOptions(got.Entries, b.Key, drop)
+	}
+}
+
+// uncomparedRow is the row of why, with the flags of the side that says it
+// where its plugin was not run.
+func uncomparedRow(tool, why string, sides ...toolConfig) audit.NotChecked {
+	row := audit.NotChecked{Tool: tool, Why: why}
+	for _, side := range sides {
+		if side.Unrun && side.Uncompared == why {
+			row.Unrun, row.Refused = true, side.Refused
+		}
+	}
+	return row
 }
 
 // foldAbsent makes one finding of those of a config the tool looks for and
@@ -243,8 +232,7 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 		p.broken = brokenBy(failed)
 		// read only where a tool's plugin is asked after
 		p.unopened = sync.OnceValues(func() (map[string]bool, bool) { return p.installedTools(ctx, a.Root) })
-		older := olderRelease(tree, from, failed)
-		why := strings.Join(p.whyEach(failed), "; ") + older
+		why := strings.Join(p.whyEach(failed), "; ")
 		for _, b := range bs {
 			ofTool := func(s audit.Source) bool { return s.Tool == b.Tool }
 			if !slices.ContainsFunc(rows, ofTool) && !slices.ContainsFunc(said, ofTool) {
@@ -252,7 +240,7 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 				lines = append(lines, model.NotChecked{Tool: b.Tool, Bindings: countOf(bs, b.Tool), Msg: b.Tool + ": its rules were not checked: " + why})
 			}
 		}
-		naming := func() []model.NotChecked { return p.namingUnopened(ctx, a.Root, bs, failed, older) }
+		naming := func() []model.NotChecked { return p.namingUnopened(ctx, a.Root, bs, failed) }
 		if len(said) == 0 {
 			lines = append(lines, naming()...)
 		} else {

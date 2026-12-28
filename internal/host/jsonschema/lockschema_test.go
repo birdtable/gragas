@@ -16,7 +16,7 @@ func TestLockSchemaTakesWhatTheReaderDoes(t *testing.T) {
 	t.Parallel()
 	s := projectSchema(t)
 	digest := func(c string) string { return "sha256:" + strings.Repeat(c, 64) }
-	one := `{"commit":"","files":[],"fingerprint":"t2:` + strings.Repeat("0", 64) + `","format":3,"package":"","plugins":[{"digest":"` + digest("b") +
+	one := `{"commit":"","files":[],"fingerprint":"t2:` + strings.Repeat("0", 64) + `","format":4,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"package":"","plugins":[{"digest":"` + digest("b") +
 		`","name":"docs","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.4.0","written":[]}`
 	entry := func(p, c string) string { return `{"digest":"` + digest(c) + `","path":"` + p + `","plugin":"docs"}` }
 	change := func(doc, old, new string) string { return strings.Replace(doc, old, new, 1) }
@@ -29,8 +29,9 @@ func TestLockSchemaTakesWhatTheReaderDoes(t *testing.T) {
 		"none written":       {one, true},
 		"two written":        {two, true},
 		"no list":            {change(one, `,"written":[]`, ""), false},
-		"a lower form":       {change(one, `"format":3`, `"format":2`), false},
-		"a higher form":      {change(one, `"format":3`, `"format":4`), false},
+		"a lower form":       {change(one, `"format":4`, `"format":3`), false},
+		"a higher form":      {change(one, `"format":4`, `"format":5`), false},
+		"a row half filled":  {change(one, `"version":""}`, `"version":"0.8.0"}`), false},
 		"no package member":  {change(one, `"package":"",`, ""), false},
 		"a package":          {at("node_modules/@house/rules"), true},
 		"a name like git's":  {at("vendor/.github"), true},

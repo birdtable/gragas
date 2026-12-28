@@ -1,6 +1,7 @@
 package link
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -161,8 +162,9 @@ func Joined(b model.Binding, behind []model.Binding) model.Binding {
 }
 
 // JoinedPreset is preset with the options of each entry joined with those of
-// every other of its tool and key that the preset sets.
-func JoinedPreset(preset []model.PresetEntry, byTarget []string) []model.PresetEntry {
+// every other of its tool and key that the preset sets and
+// whose rule is judged, asked by the entry's index in preset.
+func JoinedPreset(preset []model.PresetEntry, byTarget []string, judged func(i int) bool) []model.PresetEntry {
 	of := func(b model.Binding) [3]string {
 		if slices.Contains(byTarget, b.Tool) {
 			return [3]string{b.Tool, b.Key, string(b.Target)}
@@ -170,16 +172,60 @@ func JoinedPreset(preset []model.PresetEntry, byTarget []string) []model.PresetE
 		return [3]string{b.Tool, b.Key}
 	}
 	behind := map[[3]string][]model.Binding{}
-	for _, e := range preset {
-		if e.Excluded == nil {
+	for i, e := range preset {
+		if e.Excluded == nil && judged(i) {
 			behind[of(e.Binding)] = append(behind[of(e.Binding)], e.Binding)
 		}
 	}
 	out := slices.Clone(preset)
 	for i, e := range out {
 		if e.Excluded == nil {
-			out[i].Binding = Joined(e.Binding, behind[of(e.Binding)])
+			with := behind[of(e.Binding)]
+			if !judged(i) {
+				with = append(slices.Clip(with), e.Binding)
+			}
+			out[i].Binding = Joined(e.Binding, with)
 		}
 	}
 	return out
+}
+
+// Narrowed is entries as one project is built and checked: the options of each
+// are joined over the rules judged of its key, and of its target where
+// byTarget, so a rule the project does not follow brings none. A binding with
+// no options, as a place can leave one, is no part of the join. entries is not
+// changed. Options that do not join are an error.
+func Narrowed(judged func(model.RuleID) bool, entries []Entry, byTarget bool) ([]Entry, error) {
+	of := func(b model.Binding) [2]string {
+		if byTarget {
+			return [2]string{b.Key, string(b.Target)}
+		}
+		return [2]string{b.Key}
+	}
+	all := map[[2]string][]map[string]any{}
+	for _, e := range entries {
+		for _, b := range e.Bound {
+			if judged(b.Rule) && len(b.Binding.Options) > 0 {
+				all[of(e.Binding)] = append(all[of(e.Binding)], takingOptions(b.Binding)...)
+			}
+		}
+	}
+	out := slices.Clone(entries)
+	for i, e := range out {
+		if len(e.Bound) == 0 {
+			continue
+		}
+		joined, clash := JoinOptions(all[of(e.Binding)]...)
+		switch {
+		case clash != "":
+			return nil, fmt.Errorf("the bindings of %s do not join: they differ at %s", e.Binding.Key, clash)
+		case len(joined) == 0:
+			if len(e.Binding.Options) > 0 {
+				out[i].Binding.Options = nil
+			}
+		case stable(joined) != stable(e.Binding.Options):
+			out[i].Binding.Options = joined
+		}
+	}
+	return out, nil
 }

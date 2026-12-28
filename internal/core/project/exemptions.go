@@ -132,11 +132,20 @@ func CheckExemptions(data []byte, active map[string]bool, today string, repo fs.
 		} else if exit != "" && !strings.Contains(exit, "#") && !exists(repo, exit) {
 			add(row.Line, "%s: its exit %s is a file that does not exist", id, exit)
 		}
+		sayPathNoText(row, id, add)
 		if !active[rule] {
 			add(row.Line, "%s is unused: %s is not an active rule of the rulebook", id, rule)
 		}
 	}
 	return out
+}
+
+// sayPathNoText adds a finding for a row whose path is set and is no text.
+func sayPathNoText(row *ordered.Map, id string, add func(int, string, ...any)) {
+	v, set := row.Get("path")
+	if _, text := v.(string); set && !text {
+		add(row.Line, "%s: its path is not text, so the row clears nothing", id)
+	}
 }
 
 // rowsOf is the rows of the file's exemptions list that are mappings and

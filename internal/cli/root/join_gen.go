@@ -9,6 +9,7 @@ import (
 	checkcmd "github.com/birdtable/gragas/internal/cli/cmd/check"
 	contractcmd "github.com/birdtable/gragas/internal/cli/cmd/contract"
 	coveragecmd "github.com/birdtable/gragas/internal/cli/cmd/coverage"
+	decisioncmd "github.com/birdtable/gragas/internal/cli/cmd/decision"
 	docscmd "github.com/birdtable/gragas/internal/cli/cmd/docs"
 	explaincmd "github.com/birdtable/gragas/internal/cli/cmd/explain"
 	explorercmd "github.com/birdtable/gragas/internal/cli/cmd/explorer"
@@ -22,6 +23,7 @@ import (
 	releasecmd "github.com/birdtable/gragas/internal/cli/cmd/release"
 	rulecmd "github.com/birdtable/gragas/internal/cli/cmd/rule"
 	schemacmd "github.com/birdtable/gragas/internal/cli/cmd/schema"
+	sourcecmd "github.com/birdtable/gragas/internal/cli/cmd/source"
 	statuscmd "github.com/birdtable/gragas/internal/cli/cmd/status"
 	tagscmd "github.com/birdtable/gragas/internal/cli/cmd/tags"
 	toolscmd "github.com/birdtable/gragas/internal/cli/cmd/tools"
@@ -42,6 +44,7 @@ func built() []builtCommand {
 		{Row: checkcmd.Row(), New: checkcmd.New},
 		{Row: contractcmd.Row(), New: contractcmd.New},
 		{Row: coveragecmd.Row(), New: coveragecmd.New},
+		{Row: decisioncmd.Row(), New: decisioncmd.New},
 		{Row: docscmd.Row(), New: docscmd.New},
 		{Row: explaincmd.Row(), New: explaincmd.New},
 		{Row: explorercmd.Row(), New: explorercmd.New},
@@ -55,6 +58,7 @@ func built() []builtCommand {
 		{Row: releasecmd.Row(), New: releasecmd.New},
 		{Row: rulecmd.Row(), New: rulecmd.New},
 		{Row: schemacmd.Row(), New: schemacmd.New},
+		{Row: sourcecmd.Row(), New: sourcecmd.New},
 		{Row: statuscmd.Row(), New: statuscmd.New},
 		{Row: tagscmd.Row(), New: tagscmd.New},
 		{Row: toolscmd.Row(), New: toolscmd.New},

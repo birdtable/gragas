@@ -238,3 +238,43 @@ func TestBumpTakesEveryVersionTheOldReadingTook(t *testing.T) {
 		}
 	}
 }
+
+// TestALooserCheckOfAMustOnTrialIsAMinor: a must on trial before and after
+// ships its check as a warning, so a check of it that is looser, or can't be
+// compared, is a minor. At every other pair of statuses it is a major.
+func TestALooserCheckOfAMustOnTrialIsAMinor(t *testing.T) {
+	t.Parallel()
+	was := bind("t", "k", "warning", 1, 1)
+	changes := map[string]model.Binding{
+		"looser":        bind("t", "k", "off", 1, 1),
+		"can't compare": bind("t", "k", "warning", 2, 1),
+		"tighter":       bind("t", "k", "error", 1, 1),
+	}
+	at := func(st model.Status, b model.Binding) model.Rule {
+		r := strRule("a.b.1", model.Must, b)
+		r.Status = st
+		return r
+	}
+	cases := []struct {
+		old, now              model.Status
+		looser, cant, tighter release.Level
+	}{
+		{model.Trial, model.Trial, release.LevelMinor, release.LevelMinor, release.LevelMinor},
+		{model.Active, model.Active, release.LevelMajor, release.LevelMajor, release.LevelMinor},
+		{model.Active, model.Trial, release.LevelMajor, release.LevelMajor, release.LevelMajor},
+		{model.Trial, model.Active, release.LevelMajor, release.LevelMajor, release.LevelMinor},
+		{model.Proposed, model.Trial, release.LevelMajor, release.LevelMajor, release.LevelMinor},
+		{model.Trial, model.Proposed, release.LevelMajor, release.LevelMajor, release.LevelMajor},
+	}
+	for _, c := range cases {
+		for name, want := range map[string]release.Level{"looser": c.looser, "can't compare": c.cant, "tighter": c.tighter} {
+			t.Run(string(c.old)+" to "+string(c.now)+", "+name, func(t *testing.T) {
+				t.Parallel()
+				got := bumpOf(t, bundle("1.2.3", at(c.old, was)), bundle("1.2.4", at(c.now, changes[name])))
+				if got.Level != want {
+					t.Fatalf("got %v, want %v (%v)", got.Level, want, got.Behind)
+				}
+			})
+		}
+	}
+}

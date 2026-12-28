@@ -42,10 +42,10 @@ type initFlags struct {
 	agents, noAgents              []string
 	publishers                    []string
 	places, confirm               string
-	fresh                         bool
 	// pkg is the installed package a project's release is taken from, and
 	// installed what the run reads of it, one for every form it builds.
 	pkg       string
+	checksums string
 	installed *coreapi.InitPackage
 	// moves says --parts moves the parts of a pinned project.
 	moves bool
@@ -117,14 +117,20 @@ Without --installed, init fetches the release from its source.
 	fl.StringArrayVar(&f.publishers, "publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")
 	fl.StringSliceVar(&f.agents, "agents", nil, "A pinned project: the harness plugins to write files for agents through, or to bring up to date (comma separated)")
 	fl.StringSliceVar(&f.noAgents, "no-agents", nil, "A pinned project: the harness plugins to opt out of, whose written files are removed (comma separated)")
+	fl.StringVar(&f.checksums, "gragas-checksums", "", checksumsUsage)
 	fl.StringVar(&f.places, "places", "", "A project: a file naming its places, in the pin's own shape: {\"places\":{...}}")
 	fl.StringVar(&f.confirm, "confirm", "", kit.ConfirmUsage)
 	fl.Bool("apply", false, "Write the files")
-	fl.BoolVar(&f.fresh, "fresh", false, "In a project, replace a changed placed file by the release's, after a yes at a terminal")
-	c.MarkFlagsMutuallyExclusive("fresh", "apply")
 	c.RunE = func(cmd *cobra.Command, _ []string) error { return exitErr(s.init(ctx, cmd, f)) }
 	return c
 }
+
+// checksumsUsage is what --gragas-checksums takes; upgrade's usage says the
+// same words.
+const checksumsUsage = "The checksums.txt of this gragas release, as a file: the lock's gragas row is written from it; without it the row stays as it is"
+
+// namesChecksums is what an empty --gragas-checksums is told, by both commands.
+const namesChecksums = "it names the file of this gragas release's sums"
 
 const (
 	initRulebook = "gragas init --kind rulebook"
@@ -139,7 +145,8 @@ func (s *session) uncheckedFolder(err error) int {
 
 // initHere is init in a folder that is a project or a rulebook already, or that
 // f says is to be a project beside its rulebook: the exit code, and false where
-// the folder is neither and init goes on to ask. check reads a rulebook in the
+// the folder is neither and init goes on to ask. An empty --gragas-checksums is
+// refused in any folder. check reads a rulebook in the
 // folder itself before any pin, and a pin before a rulebook in rulebook/, so a
 // project is set up only where check reads its pin.
 func (s *session) initHere(ctx context.Context, cmd *cobra.Command, f initFlags) (int, bool) {
@@ -148,6 +155,8 @@ func (s *session) initHere(ctx context.Context, cmd *cobra.Command, f initFlags)
 	project := f.kind == kindProject || f.kind == "" && pinned
 	book, err := kitSession{s}.HoldsRulebook(ctx)
 	switch {
+	case cmd.Flags().Changed("gragas-checksums") && f.checksums == "":
+		return s.usage("--gragas-checksums is empty: "+namesChecksums, helpLine(cmd)), true
 	case err != nil:
 		return s.uncheckedFolder(err), true
 	case book && f.kind == kindProject:
@@ -182,7 +191,7 @@ func (s *session) besideOldLayout(old string) int {
 // their base holds, and those only a project reads. Nothing judges what one of
 // them is given in this form, so no line repeats it.
 func projectOnly() []string {
-	return []string{"kind", "from", "rulebook", "content-hash", "installed", "parts", "kinds", "tools", "publisher", "places", "confirm"}
+	return []string{"kind", "from", "rulebook", "content-hash", "installed", "parts", "kinds", "tools", "publisher", "places", "gragas-checksums", "confirm"}
 }
 
 // rulebookOnly is the same for the project form's lines.
@@ -213,10 +222,6 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 		return s.initProject(ctx, cmd, f, false)
 	default:
 		return s.noSuchKind(f.kind)
-	}
-	// a rulebook places no file, and its plan is applied by --apply too
-	if f.fresh {
-		return s.usage("--fresh is for the placed files of a project, which a rulebook has none of", helpLine(cmd))
 	}
 	if f.name == "" {
 		got, ok := s.askFor(ctx, cmd, "Name of the rulebook", "--name")

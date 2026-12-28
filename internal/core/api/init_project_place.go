@@ -76,8 +76,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if files, err = o.built(ctx, files, in); err != nil {
 		return nil, model.Plan{}, nil, err
 	}
-	files.fresh = f.Fresh
-	placed, inputs, err := brings.placing(o, files, locked, placeWords{o.again, o.say})
+	placed, inputs, err := brings.placing(o, files, locked, placeWords{again: o.again, say: o.say, noFresh: true})
 	if err != nil {
 		return nil, model.Plan{}, nil, err
 	}
@@ -111,7 +110,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if same {
 		// only what is gone is written, and with nothing gone the run ends
 		// done and writes no yes
-		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed, o.say), f.code.sections(), brings.sections())
+		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed, o.say), f.code.sections(), brings.sections(), movedTagSection(f.Version, got.held.Moved))
 		targets = placed.Targets
 	}
 	weaker := weakerLines{own: o, got: got, from: files, in: in.units, l: project.Loaded{Root: o.root, Folder: o.folder, Pin: f.pin(), Records: project.Records{Lock: &model.LockRecord{Tools: locked}}}}
@@ -225,9 +224,6 @@ func otherLockForm(p port.Ports, root model.Root) error {
 	}
 	if _, ok := releasePin(p.FileNames, pin); !ok {
 		return nil
-	}
-	if project.OlderLockForm(lock) {
-		return &release.Refusal{Msg: projectLockPath + ": " + why, Hint: "the release notes of gragas say how a project set up with an older one is moved", Advice: true}
 	}
 	return &release.Refusal{Msg: projectLockPath + ": " + why, Hint: "use the gragas that wrote it, or " + project.LockAnew, Advice: true}
 }

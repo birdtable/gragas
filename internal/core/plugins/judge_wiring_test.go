@@ -371,3 +371,35 @@ func TestJudgeHoldsAQuotedGlobToItsFeature(t *testing.T) {
 		}
 	}
 }
+
+// wiring.judges and the feature judges are held together, and each entry is a
+// glob that stays below the project.
+func TestJudgeHoldsJudgesToItsFeatureAndItsGrammar(t *testing.T) {
+	t.Parallel()
+	need := []string{plugin.FeatureJudges}
+	for _, c := range []struct {
+		name   string
+		judges []string
+		needs  []string
+		path   string
+	}{
+		{"both", []string{".github/workflows/**/*.yml", "**/action.yml"}, need, ""},
+		{"neither", nil, nil, ""},
+		{"no feature", []string{"a.yml"}, nil, "/wiring"},
+		{"the feature alone", nil, need, "/needs/0"},
+		{"an empty list", []string{}, need, "/wiring/judges"},
+		{"an absolute glob", []string{"/a.yml"}, need, "/wiring/judges/0"},
+		{"a step up", []string{"a.yml", "d/../a.yml"}, need, "/wiring/judges/1"},
+		{"a step in place", []string{"./a.yml"}, need, "/wiring/judges/0"},
+		{"braces", []string{"*.{yml,yaml}"}, need, "/wiring/judges/0"},
+		{"an empty part", []string{"a//b"}, need, "/wiring/judges/0"},
+		{"** beside other characters", []string{"a**"}, need, "/wiring/judges/0"},
+	} {
+		m := extending()
+		m.Wiring, m.Needs = &plugin.Wiring{Judges: c.judges}, c.needs
+		err := plugins.Judge(m)
+		if (err == nil) != (c.path == "") || err != nil && !strings.Contains(err.Error(), c.path) {
+			t.Errorf("%s: %v, want a refusal at %q", c.name, err, c.path)
+		}
+	}
+}

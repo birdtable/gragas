@@ -61,7 +61,7 @@ func pinnedWith(t *testing.T, ships map[string]string, rows []model.LockPlugin, 
 	}
 	files := map[string]string{
 		".git": "gitdir: elsewhere\n", ".gragas/lock.json": string(lock), "sub/a.txt": "a\n",
-		".gragas/pin.json": `{"format":1,"rulebook":"example","source":"` + l.Pin.Source + `","tags":["part:base"],"version":"0.9.0"}` + "\n",
+		".gragas/pin.json": onePin(`"name":"example","source":"`+l.Pin.Source+`","version":"0.9.0"`, `"part:base"`),
 	}
 	if edit != nil {
 		edit(files)
@@ -228,7 +228,7 @@ func TestAProjectThatPinsAFolderHasThePluginsOfThatFolder(t *testing.T) {
 	t.Parallel()
 	_, b, _ := pinnedPlugins(t, nil, func(f map[string]string) {
 		delete(f, ".gragas/lock.json")
-		f[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"book","tags":["part:base"]}` + "\n"
+		f[".gragas/pin.json"] = onePin(`"name":"example","source":"book"`, `"part:base"`)
 		f["book/"+format.RulebookFile] = "{}\n"
 	})
 	want := model.PluginRef{Name: "book", Version: "1.0.0"}
@@ -262,7 +262,7 @@ func TestARulebookBesideAReleasesPinIsRefused(t *testing.T) {
 		"a release's pin":        {"", "/proj", []string{format.RulebookFile, ".gragas/pin.json"}},
 		"a release's pin, below": {"", "/proj/sub", []string{format.RulebookFile, ".gragas/pin.json"}},
 		"a pin that is no JSON":  {"{", "/proj", []string{".gragas/pin.json"}},
-		"the pin of a folder":    {`{"format":1,"rulebook":"example","source":"book","tags":["part:base"]}` + "\n", "/proj", nil},
+		"the pin of a folder":    {onePin(`"name":"example","source":"book"`, `"part:base"`), "/proj", nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

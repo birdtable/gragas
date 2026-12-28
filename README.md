@@ -86,7 +86,7 @@ if ($sum -and (Select-String -Quiet -SimpleMatch "$sum  $name.tar.gz" checksums.
 
 The folder on Linux and macOS is `~/.local/bin`, and on Windows `%LOCALAPPDATA%\Programs\gragas`. Add it to your `PATH` where it is not on it.
 
-In CI, install gragas the same way and run `gragas check`. gragas runs no linter on your code, so your CI has to run your linters itself, over the whole tree.
+In CI, run `gragas check --ci`. `gragas init` prints a GitHub workflow that installs the gragas your lock names and runs it ([Plugins on CI](docs/checks.md#plugins-on-ci-and-on-a-new-machine)). gragas runs no linter on your code, so your CI has to run your linters itself, over the whole tree.
 
 gragas does not look for git on `PATH`, so name git by its absolute path. In the settings file, that is the `programs.git` key. The file is `$XDG_CONFIG_HOME/gragas/settings.yaml`, else `$HOME/.config/gragas/settings.yaml`; on Windows, `gragas\settings.yaml` in `%LOCALAPPDATA%`, else `%USERPROFILE%\AppData\Local`.
 
@@ -113,6 +113,8 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas validate` | Check a rulebook and list what is wrong in it |
 | `gragas rule` | Add or change a rule, with its history. Takes new, edit, promote, demote, retire |
 | `gragas bind` | Bind a rule to the tool entry that holds it |
+| `gragas source` | Add a source a rule can cite. Takes new |
+| `gragas decision` | Record a decision, with what it rejected. Takes new |
 | `gragas coverage` | List the rules bound to a tool and those bound to none |
 | `gragas tools` | List the tools the rules bind to |
 | `gragas plugin` | Prove, list, approve, add or upgrade a plugin, or say which contract this gragas speaks. Takes test, contract, list, approve, add, upgrade, record |
@@ -169,7 +171,7 @@ tini is a minimal init, the one Docker's `--init` uses. gragas needs it on Linux
 | `internal/` | the CLI's packages, in layers: `docs/layers.md` |
 | `layers.yaml` | the CLI's layer table; `docs/layers.md` and `.golangci.yml` (with `presets/golangci-lint/golangci.yml` and `lint/project.yml`) are generated from it |
 | `gate/` | the registry the checks and the landing read: members, budgets, baselines, verdicts |
-| `gate/exemptions.yaml` | the rules gragas does not meet, each with the file whose change retires it; the full tier's `self-check` member runs `gragas check` over gragas |
+| `gate/exemptions.yaml` | the rules gragas does not meet, each with the file whose change retires it; the full tier's `self-check` member is to run `gragas check` over gragas; today it runs nothing and judges nothing |
 
 ## Read next
 

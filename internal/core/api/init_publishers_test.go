@@ -236,12 +236,13 @@ func setUp(t *testing.T, checks ...bookCheck) (*porttest.World, model.Root) {
 // publishersNamed is the publishers member of pin with the comma after it, ""
 // for a pin with none.
 func publishersNamed(pin string) string {
-	_, rest, ok := strings.Cut(pin, `"publishers":[`)
+	const member = ",\n      \"publishers\": ["
+	_, rest, ok := strings.Cut(pin, member)
 	if !ok {
 		return ""
 	}
-	names, _, _ := strings.Cut(rest, "],")
-	return `"publishers":[` + names + "],"
+	names, _, _ := strings.Cut(rest, "]")
+	return member + names + "]"
 }
 
 // TestAYesAloneIsRefused: a yes to a name no check bears, one in a project with

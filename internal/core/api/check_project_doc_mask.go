@@ -53,6 +53,11 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 	}
 	for i := range p.NotChecked {
 		text(&p.NotChecked[i].Tool, &p.NotChecked[i].Msg)
+		// A line to type with a name hidden in it runs nothing: it is left out,
+		// and the line the cause has of its own is said.
+		if say(p.NotChecked[i].Next) != p.NotChecked[i].Next {
+			p.NotChecked[i].Next = ""
+		}
 		p.NotChecked[i].Left = saidLeft(p.NotChecked[i].Left, say)
 	}
 	// a run's list is a *format.Names, and a value is read as JSON by it

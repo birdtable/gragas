@@ -89,7 +89,7 @@ func upgradeRepo(t *testing.T, env map[string]string, releases map[string]map[st
 // upgradePin is a pin of release v of fixture-parent from source.
 func upgradePin(t *testing.T, dir, source, v string) {
 	t.Helper()
-	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(`"format":1,"rulebook":"fixture-parent","source":`+strconv.Quote(source)+`,"tags":["part:go"],"version":`+strconv.Quote(v)))
+	write(t, dir, filepath.Join(".gragas", "pin.json"), onePin(`"name":"fixture-parent","source":`+strconv.Quote(source)+`,"version":`+strconv.Quote(v), `"part:go"`))
 }
 
 // fetchRelease pins release v and fetches, in a project that has a lock: the
@@ -111,7 +111,7 @@ func upgradeLock(t *testing.T, dir, rulebook, v string, files map[string]string)
 	}
 	// The canonical line of the record, its members in the order RFC 8785 gives.
 	line := `{"commit":"","files":[` + strings.Join(listed, ",") + `],` +
-		`"fingerprint":"` + fingerprintOf(t, files) + `","format":3,"package":"","plugins":[],"release":"` + rulebook + `","tools":[],"version":"` + v + `","written":[]}` + "\n"
+		`"fingerprint":"` + fingerprintOf(t, files) + `","format":4,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"package":"","plugins":[],"release":"` + rulebook + `","tools":[],"version":"` + v + `","written":[]}` + "\n"
 	write(t, dir, filepath.Join(".gragas", "lock.json"), line)
 }
 
@@ -191,16 +191,6 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	goldenShown(t, "upgrade-fresh-plan-80", scrub(transcript(asked, freshPlan), dir))
 	if !maps.Equal(filesBelow(t, dir), before) {
 		t.Fatal("upgrade --fresh changed the project's files")
-	}
-	// 0.9.0, where no count the plan says of the rules is 1
-	initArgs := []string{"init", "--kind", "project", "--rulebook", "fixture-parent", "--from", source, "--version", "0.9.0", "--parts", "std", "--fresh"}
-	fresh := newFolder(t)
-	empty := filesBelow(t, fresh)
-	initPlan := run(t, fresh, env, initArgs...)
-	ends(t, "init --fresh", initPlan, 6, "nothing was changed: --fresh replaces a file only after a yes at a terminal")
-	goldenShown(t, "init-fresh-plan-80", joinedSource(strings.ReplaceAll(scrub(transcript(initArgs, initPlan), fresh), source, "<source>")))
-	if !maps.Equal(filesBelow(t, fresh), empty) {
-		t.Fatal("init --fresh changed the folder's files")
 	}
 	otherHash := []string{"upgrade", "--content-hash", "t2:" + strings.Repeat("0", 64), "--publisher", "acme"}
 	held := run(t, dir, env, otherHash...)

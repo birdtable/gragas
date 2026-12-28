@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/cli/kit"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
@@ -39,7 +40,7 @@ func (noTOML) Read([]byte) (map[string]any, error) { return nil, nil }
 
 const (
 	pinFile = ".gragas/pin.json"
-	pinBody = `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"
+	pinBody = `{"format":1,"rulebooks":[{"name":"example","source":"book"}],"tags":["part:go"]}` + "\n"
 	gitFile = "gitdir: x\n"
 )
 
@@ -121,7 +122,7 @@ func TestCheckProjectEndsOnTheProjectsOwnWords(t *testing.T) {
 		{"a source not there", "/w/repo", map[string]map[string]string{"/w/repo": {pinFile: pinBody, ".git": gitFile}}, "book"},
 		{"no .git above the pin", "/w/sub", map[string]map[string]string{"/w": {pinFile: pinBody}, "/w/sub": {"a.txt": "a\n"}}, "no .git"},
 	} {
-		_, ref, err := joined(t, c.folder, c.roots).CheckProject(t.Context(), "")
+		_, ref, err := joined(t, c.folder, c.roots).CheckProject(t.Context(), kit.CheckRun{})
 		if ref != nil || !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: CheckProject = %v, %v; want ErrNotReady naming %q", c.name, ref, err, c.says)
 		}
@@ -135,7 +136,7 @@ func TestCheckProjectStopsWhereTheFolderDoesNotOpenAgain(t *testing.T) {
 	t.Parallel()
 	k := joined(t, "/w/repo", map[string]map[string]string{"/w/repo": {pinFile: pinBody, ".git": gitFile}})
 	k.s.p.World.Tree = &opensOnce{Tree: k.s.p.World.Tree}
-	got, ref, err := k.CheckProject(t.Context(), "")
+	got, ref, err := k.CheckProject(t.Context(), kit.CheckRun{})
 	if ref != nil || err == nil || errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "the working folder could not be opened") || len(got.Findings)+len(got.NotChecked) != 0 {
 		t.Errorf("CheckProject = %+v, %v, %v; want the folder not opened and nothing judged", got, ref, err)
 	}

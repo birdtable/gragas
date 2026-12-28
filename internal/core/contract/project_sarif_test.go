@@ -58,3 +58,19 @@ func TestProjectResultsMapEachKindToItsOwnCheckAtItsFile(t *testing.T) {
 		t.Error("a gate finding encoded under the project checks, want it refused")
 	}
 }
+
+// TestAnUninstalledReleaseIsANoteInSARIFOnlyWhereCheckListsIt: the two kinds
+// that say nothing is installed are notes where check only lists them, as it
+// does without --ci, and fail where it does not. Risk: a report read by a CI's
+// screen calls a finding an error that ended no check, or hides one that did.
+func TestAnUninstalledReleaseIsANoteInSARIFOnlyWhereCheckListsIt(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []model.GateKind{model.GateNoBuildInstalled, model.GatePackageNotThere} {
+		for _, listed := range []bool{true, false} {
+			got := ProjectResults([]model.GateFinding{{Kind: kind, Msg: "nothing is installed", Advisory: listed}})
+			if len(got) != 1 || got[0].Notice != listed {
+				t.Errorf("%s, listed alone %v: %+v, want a note %v", kind, listed, got, listed)
+			}
+		}
+	}
+}

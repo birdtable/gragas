@@ -28,7 +28,7 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 	if err != nil {
 		return nil, err
 	}
-	if command != "" && files.noModule(tool, m) == "" {
+	if command != "" && files.noModule(tool, m) == "" && files.judged.nothing(m) == "" {
 		run := model.WiringLine{Kind: model.WiringRun, Tool: tool, Text: command}
 		out = append(out, atPlace(run, model.WiringPlace{How: model.WiringAsCommand}, "to run "+tool+" yourself"))
 	}
@@ -144,6 +144,10 @@ func oneTool(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wired,
 		return err
 	}
 	out.Lines = append(out.Lines, lines...)
+	if why := files.judged.nothing(m); why != "" {
+		out.NoHook = append(out.NoHook, model.WiringNoHook{Tool: tool, Why: why})
+		return nil
+	}
 	if why := files.noModule(tool, m); why != "" {
 		out.NoHook = append(out.NoHook, model.WiringNoHook{Tool: tool, Why: why + ": run it in the module's folder"})
 		return nil

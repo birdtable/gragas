@@ -248,6 +248,10 @@ func TestInitRefusesAPackageThatIsNotTheRelease(t *testing.T) {
 		"another hash is typed": {word: model.Refused, says: "--content-hash", make: func(_ *testing.T, e *namedPackage) {
 			e.form.ContentHash = "t2:" + strings.Repeat("d", 64)
 		}},
+		"the files of another rulebook": {word: model.Refused, says: "is the rulebook fixture-parent", make: func(_ *testing.T, e *namedPackage) {
+			e.form.Rulebook = "other"
+			e.says(porttest.TagMessage("other", "0.9.0", e.hash))
+		}},
 		"no hash anywhere": {word: model.Refused, says: "made with gragas release", make: func(_ *testing.T, e *namedPackage) { e.says("a tag\n") }},
 	} {
 		t.Run(name, func(t *testing.T) {

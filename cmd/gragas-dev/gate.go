@@ -85,8 +85,8 @@ func realMachine(environ []string) machine {
 type rulesOf func() ([]gate.Rule, error)
 
 // pinnedBook is the rules of the release the repository at dir pins, read from
-// its releases folder (pinned.Book of environ, gragas-dev's own) by the pin's
-// content hash, which task tools places: those of its rule files, where the
+// its releases folder (pinned.Book of environ, gragas-dev's own) by the release's
+// fingerprint, which task tools places: those of its rule files, where the
 // release is a package, and else those of its rulebook folder.
 func pinnedBook(dir string, environ []string) (rulesOf, error) {
 	rel, err := pinned.Book(dir, environ)

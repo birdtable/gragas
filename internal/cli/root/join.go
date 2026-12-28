@@ -185,7 +185,7 @@ const pinPath = ".gragas/pin.json"
 // folder, and held to the rulebook its pin names (coreapi.CheckProject). A pin
 // or a book not ready to read is the error; a tool that could not be vouched
 // for is the refusal.
-func (k kitSession) CheckProject(ctx context.Context, at model.RunPoint) (model.ProjectCheck, *model.Refusal, error) {
+func (k kitSession) CheckProject(ctx context.Context, run kit.CheckRun) (model.ProjectCheck, *model.Refusal, error) {
 	here, err := k.s.p.World.Tree.Open("")
 	if err != nil {
 		return model.ProjectCheck{}, nil, fmt.Errorf("the working folder could not be opened: %w", err)
@@ -199,7 +199,7 @@ func (k kitSession) CheckProject(ctx context.Context, at model.RunPoint) (model.
 		// a check that goes on would read every tool without its plugin
 		return model.ProjectCheck{}, nil, errors.New("the working folder could not be opened: it opened once and not again")
 	}
-	ask.RunPoint = at
+	ask.RunPoint, ask.NeedInstall = run.At, run.CI
 	if err := k.s.askCompiler(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
@@ -466,10 +466,15 @@ func (k kitSession) ContractFixture(ctx context.Context, out string, apply bool)
 	return got, nil
 }
 
-// ExplainRule says what the rulebook of the working folder holds of a rule.
-func (k kitSession) ExplainRule(ctx context.Context, asked string) (model.Explained, error) {
+// ExplainRule says what the rulebook of the working folder holds of a rule,
+// or of several, reading it once.
+func (k kitSession) ExplainRule(ctx context.Context, asked string, more ...string) (model.Explained, error) {
 	return onlyRead(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
-		return coreapi.ExplainRule(ctx, p, r, asked, coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract, Say: k.s.releases(false, "").Say})
+		ask := coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract, Say: k.s.releases(false, "").Say}
+		if len(more) > 0 {
+			return coreapi.ExplainRules(ctx, p, r, append([]string{asked}, more...), ask)
+		}
+		return coreapi.ExplainRule(ctx, p, r, asked, ask)
 	})
 }
 

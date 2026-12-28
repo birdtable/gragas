@@ -146,6 +146,8 @@ func TestNoBaseIsNotTheSameRelease(t *testing.T) {
 	}
 	unread := followedFiles(t, nil)
 	unread[projectLockPath] = "{}\n"
+	notHeld := followedFiles(t, nil)
+	notHeld[projectPinPath] = strings.Replace(notHeld[projectPinPath], "{", `{"content_hash": "t2:aa",`, 1)
 	for name, c := range map[string]struct {
 		files map[string]string
 		repo  porttest.Repo
@@ -156,6 +158,7 @@ func TestNoBaseIsNotTheSameRelease(t *testing.T) {
 		"more than one":             {files, many, askedOfMain()},
 		"the base is HEAD":          {files, head, askedOfMain()},
 		"no pin at the base":        {files, workFrom(porttest.Rev{Files: without(projectPinPath)}), askedOfMain()},
+		"a pin refused at the base": {files, workFrom(porttest.Rev{Files: notHeld}), askedOfMain()},
 		"no lock at the base":       {files, workFrom(porttest.Rev{Files: without(projectLockPath)}), askedOfMain()},
 		"the pin a link there":      {files, linked(projectPinPath), askedOfMain()},
 		"the lock a link there":     {files, linked(projectLockPath), askedOfMain()},

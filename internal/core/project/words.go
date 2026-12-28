@@ -28,6 +28,9 @@ type Words struct {
 	ProgramEnds []string
 	// HookFirstLine is the first line of a hook init prints.
 	HookFirstLine string
+	// Workflow is the whole GitHub workflow init prints, for a project at its
+	// repository's root.
+	Workflow string
 	// Refused says why the file was not read.
 	Refused string
 }
@@ -83,6 +86,9 @@ func ParseWords(data []byte) (Words, error) {
 	}
 	if ws.HookFirstLine = doc.Str("hook_first_line"); ws.HookFirstLine == "" {
 		return Words{}, errors.New("it gives no hook_first_line")
+	}
+	if ws.Workflow = doc.Str("workflow"); ws.Workflow == "" {
+		return Words{}, errors.New("it gives no workflow")
 	}
 	return ws, nil
 }

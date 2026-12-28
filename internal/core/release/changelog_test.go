@@ -45,7 +45,7 @@ func TestATrialOnAToolWithNoWarningFailsAsAnError(t *testing.T) {
 	t.Parallel()
 	d := release.Delta{Rules: []release.RuleDiff{{
 		ID: "r1", Changes: []release.RuleChange{release.RuleStatus},
-		WasStatus: model.Proposed, Status: model.Trial,
+		WasStatus: model.Proposed, Status: model.Trial, Tools: []string{"tsc"},
 		Bindings: []release.BindingDiff{{Entry: release.BoundEntry{Tool: "tsc", Target: "config", Key: "strict"}, Change: release.BindingAdded}},
 	}}}
 	rel, err := release.Changelog(release.ChangelogInputs{
@@ -61,6 +61,32 @@ func TestATrialOnAToolWithNoWarningFailsAsAnError(t *testing.T) {
 	for _, e := range rel.Entries {
 		if e.ConsumerAction != "phrase of trial_no_warning" {
 			t.Errorf("%s: consumer action %q", e.Entity, e.ConsumerAction)
+		}
+	}
+}
+
+// A rule that comes to trial and drops a tool is not told how the dropped tool
+// shows it.
+func TestATrialRuleIsNotToldOfAToolItDropped(t *testing.T) {
+	t.Parallel()
+	d := release.Delta{Rules: []release.RuleDiff{{
+		ID: "r1", Changes: []release.RuleChange{release.RuleStatus},
+		WasStatus: model.Proposed, Status: model.Trial, Tools: []string{"eslint"},
+		Bindings: []release.BindingDiff{{Entry: release.BoundEntry{Tool: "tsc", Target: "config", Key: "strict"}, Change: release.BindingRemoved}},
+	}}}
+	dropped := func(tool string) bool { return tool == "tsc" }
+	for name, in := range map[string]release.ChangelogInputs{
+		"no warning": {NoWarning: dropped},
+		"no plugin":  {NoPlugin: dropped},
+	} {
+		in.Version, in.Date, in.Delta, in.Actions = "1.1.0", "2026-12-06", d, table()
+		in.Bumped = release.Bumped{Version: "1.1.0", Level: release.LevelMinor}
+		rel, err := release.Changelog(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := rel.Entries[0].ConsumerAction; got != "phrase of trial" {
+			t.Errorf("%s: consumer action %q", name, got)
 		}
 	}
 }
@@ -138,5 +164,55 @@ func TestAChangedCheckerIsItsOwnAction(t *testing.T) {
 	}
 	if len(rel.Entries) != 1 || rel.Entries[0].ConsumerAction != "phrase of checker_code" {
 		t.Fatalf("got %+v", rel.Entries)
+	}
+}
+
+// TestACheckThatCantBeComparedIsNotCalledLooser: the changelog says which of
+// the two a check is.
+func TestACheckThatCantBeComparedIsNotCalledLooser(t *testing.T) {
+	t.Parallel()
+	for change, want := range map[release.BindingChange]string{
+		release.BindingLoosened:      "A check is looser.",
+		release.BindingCannotCompare: "A check changed, and gragas can't tell whether it is stricter or looser.",
+	} {
+		d := release.Delta{Rules: []release.RuleDiff{{
+			ID: "r1", WasStatus: model.Trial, Status: model.Trial,
+			Bindings: []release.BindingDiff{{Entry: release.BoundEntry{Tool: "tsc", Target: "config", Key: "strict"}, Change: change}},
+		}}}
+		rel, err := release.Changelog(release.ChangelogInputs{
+			Version: "1.1.0", Date: "2026-12-28", Bumped: release.Bumped{Version: "1.1.0", Level: release.LevelMinor},
+			Delta: d, Actions: table(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rel.Entries) != 1 || rel.Entries[0].Sentence != want {
+			t.Errorf("change %v: entries %+v, want the sentence %q", change, rel.Entries, want)
+		}
+	}
+}
+
+// TestANewTrialRuleSaysItsToolAndCountsAsBefore: an added rule on trial has
+// no binding entry, so its own entry says what its tool does, and the number
+// is that of any added rule.
+func TestANewTrialRuleSaysItsToolAndCountsAsBefore(t *testing.T) {
+	t.Parallel()
+	d := release.Delta{Rules: []release.RuleDiff{{
+		ID: "r1", Changes: []release.RuleChange{release.RuleAdded}, Status: model.Trial, Tools: []string{"tsc"},
+	}}}
+	bumped, err := release.Bump(d, "1.0.0")
+	if err != nil || bumped.Version != "1.1.0" {
+		t.Fatalf("an added rule makes %q, %v; want 1.1.0", bumped.Version, err)
+	}
+	for want, in := range map[string]release.ChangelogInputs{
+		"phrase of trial_no_warning": {NoWarning: func(string) bool { return true }},
+		"phrase of trial_unknown":    {NoPlugin: func(string) bool { return true }},
+		"phrase of adopt":            {},
+	} {
+		in.Version, in.Bumped, in.Delta, in.Actions = "1.1.0", bumped, d, table()
+		rel, err := release.Changelog(in)
+		if err != nil || len(rel.Entries) != 1 || rel.Entries[0].ConsumerAction != want {
+			t.Errorf("entries %v, %v; want one with %q", rel.Entries, err, want)
+		}
 	}
 }

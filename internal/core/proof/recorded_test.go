@@ -77,7 +77,7 @@ func (c change) of(t *testing.T, base string) []byte {
 
 const sum = "cc60bfc6bf6f629241d3878f769521d2d9a996583c3278533e12ea72280f1cec"
 
-const acceptedRun = `{"format":1,"tree":"0123456789abcdef0123456789abcdef01234567","os":"linux","commands":[` +
+const acceptedRun = `{"format":2,"tree":"0123456789abcdef0123456789abcdef01234567","os":"linux","commands":[` +
 	`{"tool":"shelf","version":"1.0.0","args":["list"],"exit":0,"env":{"NO_COLOR":"1","TERM":"xterm"},` +
 	`"outputs":[{"name":"list.out","size":18,"sha256":"` + sum + `"}]}]}`
 
@@ -103,7 +103,7 @@ func TestARecordedRunRefusals(t *testing.T) {
 		{"too deep", `["list"]`, strings.Repeat("[", 2000) + strings.Repeat("]", 2000), "too deep at byte 637"},
 		{"number with a point", `"size":18`, `"size":18.0`, "a number that is not plain digits at byte 221"},
 		{"negative number", `"exit":0`, `"exit":-0`, "a number that is not plain digits at byte 144"},
-		{"format", `"format":1`, `"format":2`, "format: not 1"},
+		{"format", `"format":2`, `"format":1`, "format: not 2"},
 		{"empty tree", `"0123456789abcdef0123456789abcdef01234567"`, `""`, "tree: not 40 or 64 small hex digits"},
 		{"os", `"linux"`, `"acme"`, "os: not linux, darwin or windows"},
 		{"a key beside the commands", `,"commands":[`, `,"commands":[],"acme":[`, "an unknown key"},
@@ -269,6 +269,7 @@ func TestARecordHoldsOneBaseOnePlanOneTrainAndOneTag(t *testing.T) {
 
 func FuzzARecordedRun(f *testing.F) {
 	f.Add([]byte(acceptedRun))
+	f.Add([]byte(acceptedTerminalRun))
 	f.Fuzz(func(t *testing.T, b []byte) {
 		run, err := proof.ReadRecordedRun("list", b)
 		if (run == nil) == (err == nil) {

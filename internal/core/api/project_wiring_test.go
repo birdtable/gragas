@@ -59,7 +59,7 @@ func TestProjectWiringIsEveryLineInOneValue(t *testing.T) {
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<git -c core.quotePath=false diff --cached --name-only --relative --diff-filter=ACMR> | line<gragas query rules-for-files --files-from - --hook>", Where: rulesSays, Optional: true},
 		{Kind: model.WiringHook, Tier: model.TierPreCommit, Text: "line<gragas check>", Where: "the pre-commit hook"},
 		{Kind: model.WiringHook, Tier: model.TierPrePush, Text: "line<gragas check>", Where: "the pre-push hook"},
-		{Kind: model.WiringCI, Text: "line<gragas check>", Where: "one step of your CI, after the install"},
+		{Kind: model.WiringCI, Text: "line<gragas check --ci>", Where: "one step of your CI, after the install"},
 		{Kind: model.WiringPointer, Text: coreapi.PointerLine, Where: "AGENTS.md, as the line that points the agent at the rules"},
 		{Kind: model.WiringIgnore, Text: ".gragas/state.json", Where: ".gitignore"},
 		{Kind: model.WiringIgnore, Text: ".gragas/holds.json", Where: ".gitignore"},
@@ -157,7 +157,7 @@ func TestAShellThatGivesNoLineForTheInstallStepGetsItInWords(t *testing.T) {
 	if l := got.Lines[0]; l.Kind != model.WiringInstall || l.Text != want {
 		t.Errorf("install line = %+v; want its words %s", l, want)
 	}
-	if l := unscripted(t, got.Lines)[3]; l.Text != "line<gragas check>" {
+	if l := unscripted(t, got.Lines)[3]; l.Text != "line<gragas check --ci>" {
 		t.Errorf("a gragas line = %+v; want the maker's", l)
 	}
 }

@@ -111,7 +111,7 @@ type TierInput struct {
 	Tiers       Tiers
 	SystemsFile string
 	Systems     []Declared
-	Exempt      func(rule string) (until string, ok bool)
+	Exempt      func(rule, file string) (until string, ok bool)
 	// Remote is the text of each remote include by its address (read from go-task's cache or the
 	// pinned module); an address it lacks leaves the include unread, a finding that names it.
 	// go-task itself checks the checksum: when it fetches the file.
@@ -408,7 +408,7 @@ type tierRun struct {
 func (t *tierRun) add(rule, key string, line int, missing string) {
 	f := Finding{Rule: rule, Tool: TaskTool, Key: key, File: t.file, Line: line, Missing: missing}
 	if t.in.Exempt != nil {
-		if until, ok := t.in.Exempt(rule); ok {
+		if until, ok := t.in.Exempt(rule, t.file); ok {
 			t.res.Exempt = append(t.res.Exempt, Exempt{f, until})
 			return
 		}

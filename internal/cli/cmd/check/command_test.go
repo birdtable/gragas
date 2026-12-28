@@ -17,6 +17,7 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestMain starts from the shared test setup.
@@ -56,6 +57,8 @@ type inBook struct {
 	projectAsked *bool
 	// point is the run point the check was told
 	point *model.RunPoint
+	// ci is whether it was told --ci
+	ci *bool
 }
 
 func (s inBook) JSON() bool                                  { return s.json }
@@ -67,8 +70,8 @@ func (s inBook) Exit(int) error                              { return nil }
 func (s inBook) End(e kit.Ending) int                        { *s.ended = e; return 0 }
 func (s inBook) HoldsRulebook(context.Context) (bool, error) { return s.here, nil }
 func (s inBook) HoldsPin(context.Context) (bool, error)      { return s.pinned, nil }
-func (s inBook) CheckProject(_ context.Context, at model.RunPoint) (model.ProjectCheck, *model.Refusal, error) {
-	*s.projectAsked, *s.point = true, at
+func (s inBook) CheckProject(_ context.Context, run kit.CheckRun) (model.ProjectCheck, *model.Refusal, error) {
+	*s.projectAsked, *s.point, *s.ci = true, run.At, run.CI
 	return s.project, s.projectRef, s.projectErr
 }
 func (s inBook) CheckRulebook(context.Context) (model.RulebookCheck, *model.Refusal, error) {
@@ -78,7 +81,7 @@ func (s inBook) CheckRulebook(context.Context) (model.RulebookCheck, *model.Refu
 
 // newInBook is an inBook whose rulebook's check answers with nothing found.
 func newInBook() inBook {
-	return inBook{asked: new(bool), ended: &kit.Ending{}, written: new(any), encoded: new([]byte), projectAsked: new(bool), point: new(model.RunPoint)}
+	return inBook{asked: new(bool), ended: &kit.Ending{}, written: new(any), encoded: new([]byte), projectAsked: new(bool), point: new(model.RunPoint), ci: new(bool)}
 }
 
 // runCheck runs check over s with args.
@@ -284,5 +287,40 @@ func TestUnderSARIFAProjectWritesEveryFindingWhateverFailOnNames(t *testing.T) {
 	runCheck(t, none)
 	if e := *none.ended; e.Word != model.Refused || *none.projectAsked || len(*none.encoded) != 0 {
 		t.Errorf("no rulebook and no pin: ended %+v, project asked %t; want refused and nothing written", e, *none.projectAsked)
+	}
+}
+
+// TestAPluginNotRunEndsNotReady: a plugin whose module did not compile at its
+// first call, for a cause that is not the module's, ends check not ready in the
+// host's own words and not on the plugin list.
+func TestAPluginNotRunEndsNotReady(t *testing.T) {
+	t.Parallel()
+	// a refused module, on the plugin list, is asked in core/api, where the
+	// host's error may be named
+	for _, why := range []string{"over the time limit while compiling", "the system refused the compiler"} {
+		w, root := porttest.UnrunBook(t, errors.New(why))
+		_, _, unrun := coreapi.BindEntries(w.Ports(), coreapi.ProjectAsk{}, root)(context.Background(), model.Binding{Tool: "lint-a", Key: "known"}, false)
+		s := newInBook()
+		s.err = unrun
+		runCheck(t, s)
+		if e := *s.ended; e.Word != model.NotReady || !strings.Contains(e.What, "standin 1.0.0") || !strings.Contains(e.What, why) || e.Next != "gragas version" {
+			t.Errorf("%s ended %+v; want not ready on gragas version", why, e)
+		}
+	}
+}
+
+// TestAPluginRowsNextLine: the rows of a plugin that was not run come before
+// the tools', and say the plugin list only where a module is refused.
+func TestAPluginRowsNextLine(t *testing.T) {
+	t.Parallel()
+	for refused, next := range map[bool]string{true: "gragas plugin list", false: "gragas version"} {
+		s := inProject(model.ProjectCheck{NotChecked: []model.NotChecked{
+			{Tool: "lint-z", Bindings: 1, Cause: model.CauseTool, Msg: "not found"},
+			{Tool: "lint-a", Bindings: 1, Cause: model.CausePlugin, Refused: refused, Msg: "not run"},
+		}})
+		runCheck(t, s)
+		if e := *s.ended; e.Word != model.NotReady || e.Next != next {
+			t.Errorf("refused %v ended %+v; want not ready on %s", refused, e, next)
+		}
 	}
 }

@@ -24,7 +24,7 @@ func names() project.Names {
 // one, packages/ops, that widens it.
 func monorepo() map[string]string {
 	return git(map[string]string{
-		".gragas/pin.json":                        `{"format":1,"rulebook":"fixture-base","source":"rulebook","tags":["part:base","part:go","part:web","kind:cli","kind:service"]}` + "\n",
+		".gragas/pin.json":                        onePin(`"name":"fixture-base","source":"rulebook"`, `"part:base","part:go","part:web","kind:cli","kind:service"`),
 		"rulebook/parts.yaml":                     "root\n",
 		".golangci.yml":                           "root\n",
 		"eslint.config.js":                        "root\n",

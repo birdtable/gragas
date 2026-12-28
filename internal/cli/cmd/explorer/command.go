@@ -82,7 +82,7 @@ func run(s kit.Session, got model.ExplorerExport, err error) int {
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err),
-			Next: cmp.Or(coreapi.ProjectNext(err, "gragas explorer", s.Line), "gragas explorer --help")})
+			Next: cmp.Or(coreapi.ProjectNext(err, "gragas explorer", s.Line), coreapi.NextOf(err, "gragas explorer --help"))})
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
 		return s.End(kit.Ending{Word: model.NotReady, What: err.Error(), Next: "gragas init"})
 	case err != nil:

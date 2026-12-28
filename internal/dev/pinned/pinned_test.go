@@ -16,7 +16,7 @@ import (
 )
 
 // pinText is a pin of release 1.0.0.
-const pinText = `{"format":1,"rulebook":"book","source":"https://example.com/book.git","tags":["part:go"],"version":"1.0.0"}` + "\n"
+const pinText = `{"format":1,"rulebooks":[{"name":"book","source":"https://example.com/book.git","version":"1.0.0"}],"tags":["part:go"]}` + "\n"
 
 // writePin writes the pin at root and, beside it, the fingerprint file holding
 // line, or none when line is "".
@@ -34,7 +34,7 @@ func world(t *testing.T) (root, dir, sum string) {
 	t.Helper()
 	root = t.TempDir()
 	dir = filepath.Join(root, filepath.FromSlash(pinned.Releases), "0123456789abcdef", "c0ffee")
-	write(t, filepath.Join(dir, "rulebook", "rulebook.yaml"), "name: book\n")
+	write(t, filepath.Join(dir, "rulebook", "rulebook.yaml"), "name: book\nversion: 1.0.0\n")
 	write(t, filepath.Join(dir, "presets", "a", "a.yml"), "a: 1\n")
 	// the source's bare repository beside the releases is no release
 	write(t, filepath.Join(root, filepath.FromSlash(pinned.Releases), "0123456789abcdef.git", "HEAD"), "ref: x\n")
@@ -97,6 +97,51 @@ func TestBookIsTheReleaseAtThePinsHash(t *testing.T) {
 			t.Errorf("BookIn with no releases folder = %v; want an error naming %q", err, pinned.FetchLine)
 		}
 	})
+}
+
+// TestBookIsOfThePinsVersion: a release that sums to the fingerprint file's line and states
+// another version than the pin, or none, is refused with the pin and the fingerprint file named,
+// whether it is its source files or a package. Risk: the pin's version raised alone, and the
+// gate green on the release before it.
+func TestBookIsOfThePinsVersion(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ file, text, says string }{
+		"the source files of another version": {"rulebook/rulebook.yaml", "name: book\nversion: 0.9.0\n", "release 0.9.0"},
+		"the source files of no version":      {"rulebook/rulebook.yaml", "name: book\n", "no version"},
+		"a package of another version":        {"rulebook.json", `{"name":"book","version":"0.9.0"}` + "\n", "release 0.9.0"},
+		"a package of no version":             {"rulebook.json", "{}\n", "no version"},
+		"a package that does not read":        {"rulebook.json", "{\n", "rulebook.json"},
+		"the source files of the version":     {"rulebook/rulebook.yaml", "name: book\nversion: 1.0.0\n", ""},
+		"a version in quotes":                 {"rulebook/rulebook.yaml", "name: book\nversion: \"1.0.0\" # the first\n", ""},
+		"a version of something else":         {"rulebook/rulebook.yaml", "name: book\nimports:\n  - version: 1.0.0\n", "no version"},
+		"a package of the version":            {"rulebook.json", `{"name":"book","version":"1.0.0"}` + "\n", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			root, dir, _ := world(t)
+			write(t, filepath.Join(dir, filepath.FromSlash(c.file)), c.text)
+			sum, err := treepin.Tree(dir, 100, 1<<20)
+			if err != nil {
+				t.Fatal(err)
+			}
+			writePin(t, root, sum+"\n")
+			rel, err := pinned.BookIn(root, inClone(root))
+			if c.says == "" {
+				if err != nil || rel.Dir != dir {
+					t.Errorf("BookIn = %+v, %v; want %s", rel, err, dir)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("BookIn = %+v; want it refused, saying %q", rel, c.says)
+			}
+			for _, want := range []string{c.says, pinned.PinFile, pinned.FingerprintFile} {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("BookIn = %v; want an error naming %q", err, want)
+				}
+			}
+		})
+	}
 }
 
 // TestABookLookupChangesNothing: Book reads the releases folder and writes nothing in it, so

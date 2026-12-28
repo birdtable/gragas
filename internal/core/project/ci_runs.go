@@ -25,6 +25,13 @@ type CIRun struct {
 	// Unread is what of the workflow gragas cannot read and may run the
 	// command, empty where it read it all.
 	Unread string
+	// Plain is the source line of the first call of the command that leaves its
+	// last option out (gragas check, of gragas check --ci), whatever starts its
+	// job, 0 where there is none.
+	Plain int
+	// Unjudged is why gragas cannot say whether there is such a call: the
+	// workflow cannot be read, or a text names one in a way it does not judge.
+	Unjudged string
 	// OverLimit is the refusal of a workflow past a YAML limit, empty otherwise.
 	OverLimit string
 }
@@ -35,17 +42,19 @@ type CIRun struct {
 // a slash path from the tree's root, "." the root itself.
 func (ws Words) ReadCIRun(file string, data []byte, command, folder string) CIRun {
 	if ws.Missing() != "" {
-		return CIRun{Unread: ws.notJudged()}
+		return CIRun{Unread: ws.notJudged(), Unjudged: ws.notJudged()}
 	}
 	v, err := ordered.ParseTextKeys(data)
 	top, ok := v.(*ordered.Map)
 	if errors.Is(err, ordered.ErrOverLimit) {
-		return CIRun{OverLimit: file + " is not read: " + err.Error()}
+		why := file + " is not read: " + err.Error()
+		return CIRun{OverLimit: why, Unjudged: why}
 	}
 	if err != nil || !ok {
-		return CIRun{Unread: file + " cannot be read as a mapping"}
+		why := file + " cannot be read as a mapping"
+		return CIRun{Unread: why, Unjudged: why}
 	}
-	var out CIRun
+	out := plainCalls(file, top, data, command)
 	// a workflow no change starts runs nothing before main, whatever it calls
 	started := startedByAChange(top.Val("on"))
 	jobs := sub(top, "jobs")
@@ -62,13 +71,35 @@ func (ws Words) ReadCIRun(file string, data []byte, command, folder string) CIRu
 		}
 		why, after := ws.jobRuns(model.HeldCheck{Command: command, Wired: model.HeldWired{File: file, Name: name}}, data, folder)
 		if why == "" {
-			return CIRun{Held: true}
+			return CIRun{Held: true, Plain: out.Plain, Unjudged: out.Unjudged}
 		}
 		if out.Fault == "" {
 			out.Fault = why
 			if after != "" {
 				out.After = after + " of the job " + ownLine(name)
 			}
+		}
+	}
+	return out
+}
+
+// plainCalls is what the workflow top and its jobs say of calls of command that
+// leave its option out.
+func plainCalls(file string, top *ordered.Map, data []byte, command string) CIRun {
+	var out CIRun
+	call, ok := withoutOption(command)
+	if !ok {
+		return out
+	}
+	out.Unjudged = call.handedOn(file, "the workflow", top, data, "env")
+	jobs := sub(top, "jobs")
+	for _, name := range jobs.Keys() {
+		if job := jobs.Sub(name); job != nil {
+			line, unjudged := call.in(file, name, job, data)
+			if out.Plain == 0 {
+				out.Plain = line
+			}
+			out.Unjudged = first(out.Unjudged, unjudged)
 		}
 	}
 	return out

@@ -157,6 +157,8 @@ type Wiring struct {
 	Baseline *WiringBaseline `json:"baseline"`
 	// InstallRaises is what the install changes in the consumer's project beyond adding the tool: go, it raises the project's go line. gragas words the sentence; the plugin gives only the fact.
 	InstallRaises []InstallRaise `json:"install_raises"`
+	// Judges is the files the tool's run_line collects by itself when it names none: globs in gragas's glob grammar (names that may hold * and ?, and ** alone for any number of folders), from the project's root and, where the project is a folder of a repository, from the repository's root too, case exact. gragas asks for no run line of the tool while no tracked or untracked file matches one, and says so; a file git ignores doesn't count, nor does one inside a submodule or an untracked repository in the folder. It only tells gragas when the line has something to judge: it neither runs the tool nor chooses its files. Left out: the line is always asked for. It needs the feature judges, each held with the other.
+	Judges []string `json:"judges"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -181,6 +183,9 @@ func (x Wiring) ToCanon() canon.Value {
 	if x.InstallRaises != nil {
 		o["install_raises"] = listOf(x.InstallRaises, func(x0 InstallRaise) canon.Value { return canon.String(x0) })
 	}
+	if x.Judges != nil {
+		o["judges"] = listOf(x.Judges, func(x0 string) canon.Value { return canon.String(x0) })
+	}
 	return o
 }
 
@@ -196,7 +201,7 @@ func (x *Wiring) read(v canon.Value, p string) error {
 	if err != nil {
 		return err
 	}
-	if err := known(o, p, "install", "install_plugin", "run_line", "run_line_all", "baseline", "install_raises"); err != nil {
+	if err := known(o, p, "install", "install_plugin", "run_line", "run_line_all", "baseline", "install_raises", "judges"); err != nil {
 		return err
 	}
 	if len(o) < 1 {
@@ -289,6 +294,26 @@ func (x *Wiring) read(v canon.Value, p string) error {
 				x.InstallRaises[i1] = InstallRaise(s2)
 			}
 			if err := distinct(x.InstallRaises, pointer(p, "install_raises")); err != nil {
+				return err
+			}
+		}
+	}
+	{
+		m, ok := o["judges"]
+		if ok {
+			a1, err := array(m, pointer(p, "judges"), 1, 16)
+			if err != nil {
+				return err
+			}
+			x.Judges = make([]string, len(a1))
+			for i1, e1 := range a1 {
+				s2, err := text(e1, index(pointer(p, "judges"), i1), 1, 256, nil)
+				if err != nil {
+					return err
+				}
+				x.Judges[i1] = s2
+			}
+			if err := distinct(x.Judges, pointer(p, "judges")); err != nil {
 				return err
 			}
 		}
@@ -2671,7 +2696,7 @@ func (x *ManifestComments) read(v canon.Value, p string) error {
 
 // Tool is a plugin of a tool: gragas wires the tool's preset in, runs it and reads what it finds.
 type Tool struct {
-	// Needs is features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; quoted-glob, a glob in double quotes in run_line, run_line_all or baseline.command, each held with the other (an engine from before this one refuses such a line by its form, with ErrManifest and not ErrFeature, since it judges the form first); waive-rule, {rule} in waive.comment, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone.
+	// Needs is features beyond the base; contract 2 starts with none. An engine without one refuses the plugin at open (ErrFeature). The features: cache-vars, a grant's cache_vars; a manifest that holds cache_vars needs it, and one that needs it holds cache_vars in a grant, or the opener refuses it; off-entries, a preset entry switched off (off: true, no severity), which the engine sends only to a plugin that needs it and refuses to have the file of any other built; tool-baseline, the manifest's baseline; a manifest that holds baseline needs it, and one that needs it holds baseline, or the opener refuses it; refusal-list, every refusal of a build given in one error; pair-trees, the member pair_trees, each held with the other; quoted-glob, a glob in double quotes in run_line, run_line_all or baseline.command, each held with the other (an engine from before this one refuses such a line by its form, with ErrManifest and not ErrFeature, since it judges the form first); waive-rule, {rule} in waive.comment, each held with the other; files-read, the plugin says which fixtures its tool read (findings.response.read); entry-except, an entry says where it does not hold (entries.response.except); read-names, a read step may ask for names alone; judges, wiring.judges; a manifest that holds wiring.judges needs it, and one that needs it holds wiring.judges, or the opener refuses it.
 	Needs []string `json:"needs"`
 	// Name is the bundle's folder.
 	Name string `json:"name"`

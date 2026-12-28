@@ -15,7 +15,7 @@ import (
 // link.Observe gives the entry against the key as the preset sets it, every rule's options joined.
 // Weaker is a finding, and so is a difference it gives no word to, since a
 // rule that differs may be one that finds nothing.
-func weigh(book model.Book, show func(string) string) audit.Weigh {
+func weigh(book model.Book, show func(string) string, judged func(model.RuleID) bool) audit.Weigh {
 	return func(b audit.Binding, e plugin.Entry) (string, []string) {
 		for _, r := range book.Rules {
 			if string(r.ID) != b.Rule {
@@ -25,7 +25,7 @@ func weigh(book model.Book, show func(string) string) audit.Weigh {
 				if bd.Rung >= model.MaxRung || bd.Tool != b.Tool || bd.Key != b.Key {
 					continue
 				}
-				held, trial := behind(book, bd)
+				held, trial := behind(book, r.ID, bd, judged)
 				got := link.Observe(bd.Tool, bd.Target, []plugin.Entry{e}, []model.PresetEntry{{Binding: link.Joined(bd, held), Trial: trial}}).Entries[0]
 				switch {
 				case got.Word == model.ObservedWeaker && !e.On:

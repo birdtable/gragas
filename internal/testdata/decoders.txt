@@ -35,6 +35,7 @@ internal/dev/tokens/tokens.go	Parse	FuzzParseTokens
 internal/host/npm/npm.go	decode	FuzzReaderAnswersRowsOrAnErrorNeverBoth
 internal/host/term/palette.go	ParsePalette	FuzzParsePalette
 internal/ordered/yaml.go	decodeOne	FuzzParseYAML
+internal/ordered/json.go	ParseJSON	FuzzParseJSON
 internal/core/api/docs_profile.go	notJSON	FuzzNotJSON
 internal/core/api/explorer_copy.go	ReadExplorerCopy	FuzzExplorerCopy
 internal/core/api/mask_document.go	documentMask.hide	FuzzMaskDocument

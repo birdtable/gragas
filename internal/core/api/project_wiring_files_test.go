@@ -32,7 +32,7 @@ func HookStart(t *testing.T) string {
 func TestAWiringFileTakesAKeyAsItsPointerNamesIt(t *testing.T) {
 	t.Parallel()
 	at := ordered.PointerOf("a/b~c", "~1")
-	got := newFiles([]model.WiringLine{{Kind: model.WiringSetting, Text: "x", Place: model.WiringPlace{How: model.WiringAsValue, File: "tsconfig.json", At: at, New: true}}})
+	got := newFiles([]model.WiringLine{{Kind: model.WiringSetting, Text: "x", Place: model.WiringPlace{How: model.WiringAsValue, File: "tsconfig.json", At: at, New: true}}}, "")
 	want := "{\n  \"a/b~c\": {\n    \"~1\": \"x\"\n  }\n}\n"
 	if len(got) != 1 || got[0].Text != want {
 		t.Errorf("%q: %+v, want %q", at, got, want)
@@ -58,7 +58,7 @@ func TestWiringNewFiles(t *testing.T) {
 		hook(model.WiringAsFirst, "set -e"),
 		hook(model.WiringAsLine, "eslint ."),
 		hook(model.WiringAsLine, "gragas check"),
-		line(model.WiringCI, model.WiringAsEntry, ".github/workflows/gragas.yml", "/jobs/gragas/steps", "gragas check"),
+		line(model.WiringCI, model.WiringAsEntry, ".github/workflows/gragas.yml", "/jobs/gragas/steps", "gragas check --ci"),
 		line(model.WiringImport, model.WiringAsEntry, "sgconfig.yml", "/ruleDirs", ".gragas/presets/a"),
 		line(model.WiringImport, model.WiringAsEntry, "sgconfig.yml", "/ruleDirs", "true"),
 		line(model.WiringImport, model.WiringAsValue, ".markdownlint.jsonc", "/extends", ".gragas/presets/a.jsonc"),
@@ -69,11 +69,11 @@ func TestWiringNewFiles(t *testing.T) {
 		{File: "tsconfig.json", Text: "{\n  \"compilerOptions\": {\n    \"a/b\": \"x\"\n  },\n" +
 			"  \"extends\": [\n    \"a/tsconfig.json\"\n  ]\n}\n"},
 		{File: "hooks/pre-commit", Text: HookStart(t) + "\nset -e\neslint .\ngragas check\n", Executable: true},
-		{File: ".github/workflows/gragas.yml", Unknown: noCI},
+		{File: ".github/workflows/gragas.yml", Text: "the workflow\n"},
 		{File: "sgconfig.yml", Text: "ruleDirs:\n  - .gragas/presets/a\n  - \"true\"\n"},
 		{File: ".markdownlint.jsonc", Text: "{\n  \"extends\": \".gragas/presets/a.jsonc\"\n}\n"},
 	}
-	got := newFiles(lines)
+	got := newFiles(lines, "the workflow\n")
 	if len(got) != len(want) {
 		t.Fatalf("files: %+v", got)
 	}
@@ -109,6 +109,49 @@ func TestABuildsLinesAreInTheWholeFiles(t *testing.T) {
 	want := []model.WiringFile{{File: "eslint.config.mjs", Text: "import a;\n\nexport default [\n  ...a,\n];\n"}, hook}
 	if !slices.Equal(got, want) {
 		t.Errorf("files: %+v, want %+v", got, want)
+	}
+}
+
+// TestABuildLeavesTheCIFilesAsTheyWere: a CI file is one shipped text and not made of its lines, so a build that adds
+// a line to another file changes neither the new one nor the one that goes in place of a file already there. Planted
+// failure: the CI file made again of its lines; the one in place of another left out.
+func TestABuildLeavesTheCIFilesAsTheyWere(t *testing.T) {
+	t.Parallel()
+	config := model.WiringLine{Kind: model.WiringImport, Tool: "a", Text: "import a;", Place: model.WiringPlace{How: model.WiringAsImport, File: "eslint.config.mjs", New: true}}
+	for name, c := range map[string]struct {
+		file model.WiringFile
+		new  bool
+	}{
+		"a new one":                {file: model.WiringFile{File: ".github/workflows/gragas.yml", Text: "the workflow\n"}, new: true},
+		"one in place of another":  {file: model.WiringFile{File: ".github/workflows/gragas.yml", Text: "the workflow\n", Instead: true}},
+		"one gragas does not make": {file: model.WiringFile{File: ".gitlab-ci.yml", Unknown: noCI}, new: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			change := &Change{ways: &lineWays{"a": {config}}}
+			got := change.OneWayIn(model.ProjectWiring{
+				Lines: []model.WiringLine{{Kind: model.WiringCI, Text: "gragas check --ci", Place: model.WiringPlace{How: model.WiringAsEntry, File: c.file.File, New: c.new}}},
+				Files: []model.WiringFile{c.file},
+			}).Files
+			if len(got) != 2 || got[0].File != config.Place.File || got[1] != c.file {
+				t.Errorf("files: %+v, want the config and %+v", got, c.file)
+			}
+		})
+	}
+}
+
+// TestABuildBringsNoWorkflowBack: init gives no whole workflow where a step spoils the line a CI file has, and a build
+// that makes the files again gives none either. Planted failure: the workflow made again of the CI line.
+func TestABuildBringsNoWorkflowBack(t *testing.T) {
+	t.Parallel()
+	config := model.WiringLine{Kind: model.WiringImport, Tool: "a", Text: "import a;", Place: model.WiringPlace{How: model.WiringAsImport, File: "eslint.config.mjs", New: true}}
+	change := &Change{ways: &lineWays{"a": {config}}}
+	got := change.OneWayIn(model.ProjectWiring{
+		Lines:   []model.WiringLine{{Kind: model.WiringCI, Text: "gragas check --ci", Place: model.WiringPlace{How: model.WiringAsEntry, File: ".github/workflows/gragas.yml", New: true}}},
+		Spoiled: "in .github/workflows/test.yml, change step 1",
+	}).Files
+	if len(got) != 1 || got[0].File != config.Place.File {
+		t.Errorf("files: %+v, want the config alone", got)
 	}
 }
 

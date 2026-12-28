@@ -30,6 +30,9 @@ type ProjectAsk struct {
 	CI bool
 	// Fresh is --fresh: preset and upgrade replace a changed placed file.
 	Fresh bool
+	// NeedInstall is true where the command line says the release has to be
+	// installed (--ci). It is typed, and never worked out from the environment.
+	NeedInstall bool
 	// Files names the project's files beside the pin; a file with no name is
 	// not read.
 	Files ProjectNames

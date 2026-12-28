@@ -69,7 +69,7 @@ func TestNoCommandSaysALoginThatStandsAsAPathOfTheLock(t *testing.T) {
 func lockWithALogin(t *testing.T, bumped bool) *journalProcess {
 	t.Helper()
 	const lock, login = ".gragas/lock.json", "someone:zq12pw@host.example"
-	j, hash := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
+	j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
 	if code := j.run(); code != exit.Done {
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}
@@ -80,11 +80,14 @@ func lockWithALogin(t *testing.T, bumped bool) *journalProcess {
 	}
 	files := lockedFiles(t, w, got.Root, text)
 	if bumped {
-		next := w.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", files)
+		w.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", files)
 		if _, err := w.Ports().Medium.Release(t.Context(), lineFrom, "1.1.0"); err != nil {
 			t.Fatal(err)
 		}
-		pin = strings.NewReplacer(hash, next, `"version":"1.0.0"`, `"version":"1.1.0"`).Replace(pin)
+		at := pin
+		if pin = strings.Replace(at, `"version": "1.0.0"`, `"version": "1.1.0"`, 1); pin == at {
+			t.Fatalf("the pin's version was not found in it:\n%s", pin)
+		}
 	}
 	var record model.LockRecord
 	if err := json.Unmarshal([]byte(text), &record); err != nil {

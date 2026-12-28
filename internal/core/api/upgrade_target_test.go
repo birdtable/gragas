@@ -98,7 +98,8 @@ func (u upProject) release(t *testing.T, version string) map[string]string {
 
 // upPin is the pin of release version of the stand-in.
 func upPin(version string) string {
-	return `{"format":1,"rulebook":"fixture-parent","source":"` + upFrom + `","tags":["part:base"],"version":"` + version + `"}` + "\n"
+	return "{\n  \"format\": 1,\n  \"rulebooks\": [\n    {\n      \"name\": \"fixture-parent\",\n      \"source\": \"" + upFrom +
+		"\",\n      \"version\": \"" + version + "\"\n    }\n  ],\n  \"tags\": [\n    \"part:base\"\n  ]\n}\n"
 }
 
 // upLockOf is the lock of release version whose files are files and whose
@@ -113,7 +114,7 @@ func upLockOf(version, sum string, files map[string]string) string {
 	for _, ref := range slices.SortedFunc(maps.Keys(shipped), func(a, b model.PluginRef) int { return strings.Compare(a.Name, b.Name) }) {
 		rows = append(rows, `{"digest":"`+string(pluginbundle.BundleOf(shipped[ref]).Read)+`","name":"`+ref.Name+`","version":"`+ref.Version+`"}`)
 	}
-	return `{"commit":"","files":[` + strings.Join(list, ",") + `],"fingerprint":"` + sum + `","format":3,"package":"","plugins":[` + strings.Join(rows, ",") + `],"release":"fixture-parent","tools":[],"version":"` + version + `","written":[]}` + "\n"
+	return `{"commit":"","files":[` + strings.Join(list, ",") + `],"fingerprint":"` + sum + `","format":4,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"package":"","plugins":[` + strings.Join(rows, ",") + `],"release":"fixture-parent","tools":[],"version":"` + version + `","written":[]}` + "\n"
 }
 
 // withFile is files with data at p.

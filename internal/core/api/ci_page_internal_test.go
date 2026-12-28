@@ -16,7 +16,7 @@ func TestTheWorkflowOfTheChecksPageLetsALaterStepRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, after, found := strings.Cut(strings.ReplaceAll(string(page), "\r\n", "\n"), "and the snippet below states each")
+	_, after, found := strings.Cut(strings.ReplaceAll(string(page), "\r\n", "\n"), "and the workflow below keeps to each")
 	_, after, open := strings.Cut(after, "```yaml\n")
 	workflow, _, closed := strings.Cut(after, "```")
 	if !found || !open || !closed {
@@ -28,7 +28,7 @@ func TestTheWorkflowOfTheChecksPageLetsALaterStepRun(t *testing.T) {
 	if !strings.Contains(workflow, "          GRAGAS_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}\n") {
 		t.Error("the page's check step names no base, so check finds no merge base")
 	}
-	if got := ShippedWords().read.ReadCIRun("ci.yml", []byte(workflow), "gragas check", "."); !got.Held {
+	if got := ShippedWords().read.ReadCIRun("ci.yml", []byte(workflow), "gragas check --ci", "."); !got.Held {
 		t.Errorf("the page's check step: %+v, want it read as the CI line", got)
 	}
 	workflow += "      - run: golangci-lint run\n"

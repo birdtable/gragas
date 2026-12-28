@@ -13,7 +13,7 @@ import (
 // quote nothing of the line.
 func TestARecordWithCRLFEndsIsRefusedWithItsRemedy(t *testing.T) {
 	t.Parallel()
-	const line = `{"format":1,"rulebook":"unquoted-word"}` + "\r\n"
+	const line = `{"format":1,"rulebooks":[{"name":"unquoted-word"}]}` + "\r\n"
 	for file, read := range map[string]func(string, []byte) error{
 		".gragas/pin.json": func(f string, d []byte) error {
 			_, err := project.ParsePin(pinNames(t), f, d)
