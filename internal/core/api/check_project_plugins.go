@@ -2,14 +2,12 @@ package coreapi
 
 import (
 	"context"
-	"path"
 	"slices"
 	"strings"
 	"sync"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -90,25 +88,6 @@ func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a Audi
 		fill.complete(ctx, tree, from.held, pl, bs, releaseSide{presets[tool], unlisted[tool]})
 	}
 	return out, closePresetPlugins(chosen)
-}
-
-// releaseFilesOf are the files of the release got that the tool of m is held
-// to, by the name each is placed under, and why one was not read.
-func releaseFilesOf(tree port.Tree, got release.Fetched, m plugin.Tool) (files map[string][]byte, unlisted map[string]string) {
-	files, unlisted = map[string][]byte{}, map[string]string{}
-	names := m.Place
-	if len(names) == 0 && m.Build != nil {
-		names = m.Build.Names
-	}
-	for _, name := range names {
-		data, err := listedFile(tree, got, path.Join(presetsDir, m.Tool, name), "it is not compared")
-		if err != nil {
-			unlisted[name] = err.Error()
-			continue
-		}
-		files[name] = data
-	}
-	return files, unlisted
 }
 
 // readByPlugin is whether m says what its tool is read from: a config block,

@@ -11,8 +11,10 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // ruleFileRow is row, the row of the tool of m, read in the unit at dir.
@@ -166,4 +168,23 @@ func wordOfHeld(h link.Held, on bool, got toolConfig) checkedWord {
 	case link.HeldDiffers, link.HeldNotJudged, link.HeldUnmapped:
 	}
 	return checkedWord{reason: missing}
+}
+
+// releaseFilesOf are the files of the release got that the tool of m is held
+// to, by the name each is placed under, and why one was not read.
+func releaseFilesOf(tree port.Tree, got release.Fetched, m plugin.Tool) (files map[string][]byte, unlisted map[string]string) {
+	files, unlisted = map[string][]byte{}, map[string]string{}
+	names := m.Place
+	if len(names) == 0 && m.Build != nil {
+		names = m.Build.Names
+	}
+	for _, name := range names {
+		data, err := listedFile(tree, got, path.Join(presetsDir, m.Tool, name), "it is not compared")
+		if err != nil {
+			unlisted[name] = err.Error()
+			continue
+		}
+		files[name] = data
+	}
+	return files, unlisted
 }
