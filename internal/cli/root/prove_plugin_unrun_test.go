@@ -21,7 +21,7 @@ func TestProveOverAPluginNotRunEndsNotReady(t *testing.T) {
 		errors.New("over the time limit while compiling"): "gragas version",
 		errors.New("the system refused the compiler"):     "gragas version",
 	} {
-		err := fmt.Errorf("prove go.style.1: %w", &coreapi.UnrunPlugin{Err: fmt.Errorf("the plugin demo-plugin 1.1.1 could not be opened: %w", why)})
+		err := fmt.Errorf("prove go.style.1: %w", fmt.Errorf("the plugin demo-plugin 1.1.1 could not be opened: %w: %w, %w", why, port.ErrNotCompiled, coreapi.ErrNotReady))
 		if e := (&session{}).notProved(err); e.word != model.NotReady || !strings.Contains(e.what, "demo-plugin 1.1.1") || e.next != next {
 			t.Errorf("%v ended %+v; want not ready on %s", why, e, next)
 		}
