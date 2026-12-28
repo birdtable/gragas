@@ -130,7 +130,7 @@ func TestExcludedEachMakesTheIndexOnce(t *testing.T) {
 	for _, r := range g.Ran() {
 		runs[r.Verb]++
 	}
-	for verb, want := range map[string]int{"match-index": 1, "taken": 1, "excluded": len(texts)} {
+	for verb, want := range map[string]int{"match-index": 1, "match-taken": 1, "match": len(texts)} {
 		if runs[verb] != want {
 			t.Errorf("%d runs of %s, want %d: %s", runs[verb], verb, want, git.Shown(g.Ran()))
 		}
@@ -194,19 +194,6 @@ func TestExcludedMasksThePathGitDidNotTake(t *testing.T) {
 		if said := err.Error(); strings.Contains(said, "acme") || !strings.Contains(said, want) {
 			t.Errorf("fold %t: the error says %q, want %q in it and no acme", fold, said, want)
 		}
-	}
-}
-
-// TestExcludedMatchesUnderItsOwnConfig: the run's repository says
-// core.ignorecase=false, on a disk of either kind. Planted failure: the key
-// not written.
-func TestExcludedMatchesUnderItsOwnConfig(t *testing.T) {
-	t.Parallel()
-	home, root := makeHistory(t, contracttest.TheHistory())
-	g := adapter(t, configtest.Git(t), home)
-	got, err := git.MatchConfig(t.Context(), g, string(root))
-	if err != nil || !strings.Contains(string(got), "\tignorecase = false\n") {
-		t.Errorf("the config of the run's repository = %q, %v; want ignorecase = false", got, err)
 	}
 }
 

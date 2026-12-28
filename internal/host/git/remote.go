@@ -888,6 +888,33 @@ func (g *Git) done(w work, err *error) {
 	}
 }
 
+// runnerIn is runner with the folders of its runs in a work folder of this
+// run's own, apart from every folder of apart, which the caller ends with
+// done: gitrun removes each at its call's end, and a killed run leaves them
+// where a later run takes them away. what is the failure of a folder that
+// could not be made.
+func (g *Git) runnerIn(ctx context.Context, what string, apart ...string) (*gitrun.Git, work, error) {
+	r, err := g.runner(ctx)
+	if err != nil {
+		return nil, work{}, err
+	}
+	w, err := newWork(g.cfg.Mounts, "", apart...)
+	if err != nil {
+		return nil, work{}, g.failed(what, err)
+	}
+	in, err := r.WorkIn(w.dir)
+	if err == nil {
+		return in, w, nil
+	}
+	if errors.Is(err, gitrun.ErrValue) && strings.ContainsRune(w.dir, filepath.ListSeparator) {
+		err = separatorInTemp()
+	} else {
+		err = g.answer(what, err)
+	}
+	g.done(w, &err)
+	return nil, work{}, err
+}
+
 // change is one named path of a commit: its line of index info, and
 // whether it is a removal.
 type change struct {
@@ -1424,8 +1451,9 @@ func checkMessage(m string) error {
 
 // TagFolder stores folder in the repository at root as one commit and the
 // annotated tag name on it, each holding message. The tree is gitrun's
-// TreeOf of folder, written through an index of its own, so root's index,
-// work tree, HEAD and branches are as they were; the commit is
+// TreeOf of folder, written through an index of its own in a work folder of
+// this run's (runnerIn), kept apart from root and from folder, so root's
+// index, work tree, HEAD and branches are as they were; the commit is
 // CommitTreeAs's, on the commit HEAD names or on none when there is no
 // commit yet, and moves no ref; the tag is MakeTag's, unsigned, its ref
 // written only where there is none. Author, committer and tagger are the
@@ -1481,9 +1509,9 @@ func (g *Git) TagFolder(ctx context.Context, root model.Root, folder, name, mess
 	if err != nil {
 		return model.FolderTag{}, err
 	}
-	tree, err := r.TreeOf(ctx, dir, src)
+	tree, err := g.treeOf(ctx, dir, src)
 	if err != nil {
-		return model.FolderTag{}, g.answer("the folder's tree could not be written", err)
+		return model.FolderTag{}, err
 	}
 	commit, err := r.CommitTreeAs(ctx, dir, tree, parent, message, gitrun.Identity{})
 	if err != nil {
@@ -1497,6 +1525,22 @@ func (g *Git) TagFolder(ctx context.Context, root model.Root, folder, name, mess
 		return model.FolderTag{}, g.answer("the tag could not be made", err)
 	}
 	return model.FolderTag{Tag: t.text, Object: obj, Commit: commit, Tree: tree, Parent: parent}, nil
+}
+
+// treeOf is the tree of folder, written into the repository at dir. gitrun
+// copies every file of folder first, into the work folder of runnerIn, which
+// is gone, or its failure said, before a commit or a tag is made.
+func (g *Git) treeOf(ctx context.Context, dir, folder string) (tree string, err error) {
+	r, w, err := g.runnerIn(ctx, "the folder the tree is written in could not be made", dir, folder)
+	if err != nil {
+		return "", err
+	}
+	defer g.done(w, &err)
+	tree, err = r.TreeOf(ctx, dir, folder)
+	if err != nil {
+		return "", g.answer("the folder's tree could not be written", err)
+	}
+	return tree, nil
 }
 
 // tagThere is the refusal of a tag already there: it matches fs.ErrExist,

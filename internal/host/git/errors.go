@@ -3,6 +3,8 @@ package git
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
+	"strconv"
 
 	"github.com/birdtable/go-gitrun/gitrun"
 
@@ -105,6 +107,16 @@ func belowTop() error {
 // shallowClone is the not ready of a read a shallow clone cannot answer.
 func shallowClone(what string) error {
 	return notReady("the repository is a shallow clone, so "+what+" may not be in it", "git fetch --unshallow")
+}
+
+// separatorInTemp is the not ready of a temp folder whose path holds the
+// character that parts a list of paths on this system, a colon or, on
+// Windows, a semicolon: git takes the folders it stops looking above as such
+// a list, so gitrun keeps no run in a folder below it.
+func separatorInTemp() error {
+	parts := strconv.QuoteRune(filepath.ListSeparator)
+	return notReady("the path of the temp folder holds "+parts+", which parts one path from the next in a list, so git cannot be told to stay in the folder gragas makes there",
+		"set the temp folder (TMPDIR, or TMP on Windows) to a folder whose path holds no "+parts)
 }
 
 // mergeInProgress is the not ready of an index that holds a path at more
