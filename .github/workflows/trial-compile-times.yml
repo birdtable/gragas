@@ -25,7 +25,8 @@ jobs:
           CGO_ENABLED=1 GOWORK=off go build -trimpath -o "$RUNNER_TEMP/gragas" ./cmd/gragas
       - name: a TypeScript project on the public release, measured
         run: |
-          set -uo pipefail
+          # the runner's shell starts with -e, and a code that is not 0 is read here
+          set +e -uo pipefail
           g="$RUNNER_TEMP/gragas"
           from=https://github.com/birdtable/rulebook
           version=6.1.1
