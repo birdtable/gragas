@@ -298,14 +298,20 @@ jobs:
           [ "$approved" -eq 0 ] || { echo "a plugin is approved before this run approved one"; exit 1; }
           gragas plugin approve --from-lock
           gragas plugin approve --from-lock --digest sha256:<the digest the plan printed> --apply
+      # install the project's own packages here (npm ci, pnpm install), before
+      # its linters' steps: gragas installs none
       - run: gragas check
+        env:
+          GRAGAS_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}
 ```
+
+`GRAGAS_BASE_REF` names the branch `gragas check` compares with: on a pull request the one it merges into, on a push the default branch. On a push to the default branch itself the merge base is HEAD, which `gragas check` says in a row and is no finding. A pull request can change that line as it can the rest of the workflow, so review a change to it.
 
 `fetch-depth: 0` checks out the history: a shallow checkout holds no merge base, and `gragas check` then says what it could not judge and does not pass.
 
 gragas reads no step as run once an earlier step of the job has written to `GITHUB_ENV` or `GITHUB_PATH`, except the lines `gragas init`'s own workflow writes, so the snippet writes those lines alone and a linter's step can follow in the same job.
 
-gragas starts no program from a folder of the PATH that its group or others can write, and a hosted runner can set node up in one. The `node` line copies the program `command -v node` finds into a folder only the runner's account can write. Put it after the step that sets node up, and put every `npm install --global` before it, since npm works out its global folder from where node lies. Leave the line out where no tool of the project runs as node.
+gragas starts no program from a folder of the PATH that its group or others can write, and a hosted runner can set node up in one. The `node` line copies the program `command -v node` finds into a folder only the runner's account can write. Put it after the step that sets node up, and put every `npm install --global` before it, since npm works out its global folder from where node lies. The copy says nothing of where that node came from: it is whatever the step before set up. Leave the line out where no tool of the project runs as node.
 
 The first `gragas plugin approve` puts what each plugin asks for in the run's log, where a reviewer reads it. On the hosted Windows image the runner's temp folder fails gragas's ownership walk and the state folder is under `LOCALAPPDATA` (`.github/scripts/install-leg.sh` says how it moves both), so the snippet is for Linux and macOS runners.
 
