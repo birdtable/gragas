@@ -1,3 +1,3 @@
 kind: Fixed
-body: "In `cmd`, the line to paste after a tool's version run failed starts the program when its path has a space. A menu that SIGTERM ends is backed out of, where it counted as choosing the row that was held; so is a plain menu (`--accessible`) at Ctrl-D with nothing typed, where it chose the first row."
+body: "In `cmd`, the line to paste after a tool's version run failed starts the program also when its path holds a space or a character such as `=`, `,` or `;`. A menu that SIGTERM ends chooses nothing. A plain menu (`--accessible`) chooses nothing at Ctrl-D or when its terminal is gone."
 time: 2026-12-28T00:57:00.000000000Z

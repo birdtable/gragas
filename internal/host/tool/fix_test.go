@@ -22,9 +22,9 @@ import (
 // returning Quote's line whatever its error (the refused row red, an empty
 // line where the step should be); runFix joining the words bare, as the old
 // fix did (the refused row red, the escape raw); Quote writing cmd's program
-// as it writes the other words, ^"/a b/lint-a^", as go-shell v0.2.1 did (the
-// cmd row red: behind the caret cmd does not see the quote, cuts the name at the
-// space and starts another program).
+// as it writes the other words, ^"/a b/lint-a^" (the cmd row red: behind the
+// caret cmd does not see the quote, cuts the name at the space and starts
+// another program).
 func TestAVersionRunsFixIsALineForTheDialectOrTheStepInWords(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
