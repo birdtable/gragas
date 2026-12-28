@@ -16,7 +16,8 @@ import (
 // MaskedProject is p with each login, with a names list or with none, and each
 // listed name hidden in every string that a project, its files or a plugin can
 // have written. The lists it changes are copies. A place that holds a login is
-// hidden whole. A masked file path names no file, which is meant.
+// hidden whole. A masked file path names no file, which is meant. A line to type
+// that hiding would change is left out: half a line is no line to type.
 // Unmatched, Nested and Wiring stay true: they are counted or printed in no
 // form, and whoever prints one masks it here first.
 func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
@@ -54,6 +55,9 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 	for i := range p.NotChecked {
 		text(&p.NotChecked[i].Tool, &p.NotChecked[i].Msg)
 		p.NotChecked[i].Left = saidLeft(p.NotChecked[i].Left, say)
+		if next := p.NotChecked[i].Next; say(next) != next {
+			p.NotChecked[i].Next = ""
+		}
 	}
 	// a run's list is a *format.Names, and a value is read as JSON by it
 	list, isList := p.Names.(*format.Names)
