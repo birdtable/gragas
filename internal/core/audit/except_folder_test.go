@@ -43,17 +43,18 @@ func TestAFolderAToolIsToldToIgnoreIsOneFinding(t *testing.T) {
 	}
 	// a rule that fails no run does not stand for one that does
 	for _, c := range []struct {
+		claim      string
 		waived     string
 		soft       bool
 		rule, want string
 	}{
-		{"", false, "go.a.1", "3 rules are off for gen/**: go.a.1, go.b.1, go.c.1"},
-		{"go.a.1", false, "go.b.1", "2 rules are off for gen/**: go.b.1, go.c.1"},
-		{"", true, "go.b.1", "3 rules are off for gen/**: go.a.1, go.b.1, go.c.1"},
+		{"one finding names every rule", "", false, "go.a.1", "3 rules are off for gen/**: go.a.1, go.b.1, go.c.1"},
+		{"a waived rule is not named", "go.a.1", false, "go.b.1", "2 rules are off for gen/**: go.b.1, go.c.1"},
+		{"a rule that fails no run does not stand for one that does", "", true, "go.b.1", "3 rules are off for gen/**: go.a.1, go.b.1, go.c.1"},
 	} {
 		got := check(c.waived, c.soft).Findings
 		if len(got) != 1 || got[0].Rule != c.rule || got[0].Missing != c.want {
-			t.Errorf("waived %q, soft %v: findings = %v, want one of %s: %q", c.waived, c.soft, got, c.rule, c.want)
+			t.Errorf("%s: findings = %v, want one of %s: %q", c.claim, got, c.rule, c.want)
 		}
 	}
 }
