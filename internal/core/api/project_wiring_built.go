@@ -80,6 +80,20 @@ func noteLines(lines []model.WiringLine, to *toPlace) {
 	}
 }
 
+// An AskedLines is what preset and upgrade ask a person to add to the
+// project's own files, in their document.
+type AskedLines struct {
+	Lines []model.WiringLine `json:"lines"`
+}
+
+// askedSaid is lines as the names list lets them be said, nil for none.
+func askedSaid(say func(string) string, lines []model.WiringLine) []model.WiringLine {
+	if len(lines) == 0 {
+		return nil
+	}
+	return SaidWiring(say, model.ProjectWiring{Lines: slices.Clone(lines)}).Lines
+}
+
 // projectFolder is the folder of the project below the root, as the places of
 // its lines read it, or none where it cannot be read: each line then names a
 // new file.

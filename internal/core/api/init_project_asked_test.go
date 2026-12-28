@@ -2,12 +2,14 @@ package coreapi_test
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestInitsDocumentHoldsTheLinesABuildAsksFor. Risk: a program that follows the
@@ -49,5 +51,69 @@ func TestInitsDocumentHoldsTheLinesABuildAsksFor(t *testing.T) {
 	// said once, with the other things to add
 	if slices.ContainsFunc(ch.Notes(), func(n string) bool { return strings.Contains(n, "needs a line") }) {
 		t.Errorf("the plan says the lines apart too: %q", ch.Notes())
+	}
+}
+
+// asksForALine has the stand-in's build answer one module's line beside what it
+// builds.
+func asksForALine(w *porttest.World, root model.Root) {
+	p := joins(w, root)
+	build := p.OnBuild
+	p.OnBuild = func(in plugin.BuildRequest) (plugin.BuildResponse, error) {
+		got, err := build(in)
+		got.Lines = []plugin.AddLine{{File: "app.config.mjs", Form: plugin.LineFormModule, Target: "./" + placedAt}}
+		return got, err
+	}
+}
+
+// TestPresetAndUpgradeHoldTheLinesTheirNotesSay. Risk: a program that follows
+// the document leaves out a line only the text says.
+func TestPresetAndUpgradeHoldTheLinesTheirNotesSay(t *testing.T) {
+	t.Parallel()
+	const before, after = "the lines of 1.3.0\n", "the lines of 1.4.0\n"
+	for name, plan := range map[string]func(t *testing.T) *coreapi.Change{
+		"preset": func(t *testing.T) *coreapi.Change {
+			t.Helper()
+			u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}
+			u.files = map[string]string{upLock: presetHolds(t, u, placedText), placedAt: ""}
+			w, root, _, change := presetIn(t, u)
+			asksForALine(w, root)
+			ch, err := change()
+			if err != nil {
+				t.Fatal(err)
+			}
+			return ch
+		},
+		"upgrade": func(t *testing.T) *coreapi.Change {
+			t.Helper()
+			u := movedPlaces(t, map[string]string{"1.3.0": before, "1.4.0": after}, before, before, "")
+			w := upWorld(t, u)
+			asksForALine(w, model.Root(upRepo))
+			return planned(t, w, u)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ch := plan(t)
+			if out := ch.Apply(t.Context(), ""); out.Word != model.Done {
+				t.Fatalf("apply: %q, %+v", out.Word, out.Refusal)
+			}
+			var said, held []string
+			for _, n := range ch.Notes() {
+				if strings.Contains(n, "needs a line") {
+					said = append(said, n)
+				}
+			}
+			for _, l := range ch.Asked() {
+				text := l.Text
+				if l.Place.At != "" {
+					text = strconv.Quote(text)
+				}
+				held = append(held, l.Tool+" needs a line, which gragas never writes: "+text+" goes in "+l.Where)
+			}
+			if len(held) != 2 || !slices.Equal(said, held) {
+				t.Errorf("the notes say %q, and the document holds %q", said, held)
+			}
+		})
 	}
 }

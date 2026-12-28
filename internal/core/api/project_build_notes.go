@@ -56,6 +56,7 @@ func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugi
 	// add; a command with no such document says them with its plan
 	if o.ways == nil {
 		noteLines(lines, to)
+		to.asked = append(to.asked, lines...)
 	}
 	noteOtherConfig(repo, o.folder, m, o.known, answered, to)
 	o.ways.take(m.Tool, lines...)
