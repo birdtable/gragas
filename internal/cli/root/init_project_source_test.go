@@ -178,7 +178,7 @@ func TestInitOfAProjectSaysWhyAnSSHSourceNeedsItsVersionNamed(t *testing.T) {
 	unknown := refusedListing{r}
 	const again = "run it again, or name the version with --version"
 	late := fmt.Errorf("run r-1: %w", port.ErrListingLate)
-	const tardy = "did not list its tags in time"
+	const tardy = "did not list its versions in time"
 	for name, c := range map[string]struct {
 		from    string
 		err     error
