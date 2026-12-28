@@ -1,6 +1,7 @@
 package tool
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -44,7 +45,7 @@ func TestAProgramInALeftOutFolderIsSaidToBeThere(t *testing.T) {
 			t.Fatalf("%s: no refusal", c.name)
 		}
 		said := err.Error()
-		if r, ok := err.(*Refused); ok { //nolint:errorlint // the refusal itself
+		if r, ok := errors.AsType[*Refused](err); ok {
 			said += "\n" + r.Hint()
 		}
 		for _, want := range c.want {

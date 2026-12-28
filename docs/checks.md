@@ -273,6 +273,7 @@ jobs:
       - uses: actions/checkout@<a full commit sha>
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: gragas from its release archive, its sum checked
         working-directory: ${{ runner.temp }}
         env:
@@ -299,6 +300,8 @@ jobs:
           gragas plugin approve --from-lock --digest sha256:<the digest the plan printed> --apply
       - run: gragas check
 ```
+
+`fetch-depth: 0` checks out the history: a shallow checkout holds no merge base, and `gragas check` then says what it could not judge and does not pass.
 
 gragas reads no step as run once an earlier step of the job has written to `GITHUB_ENV` or `GITHUB_PATH`, except the lines `gragas init`'s own workflow writes, so the snippet writes those lines alone and a linter's step can follow in the same job.
 
