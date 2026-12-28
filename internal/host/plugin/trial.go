@@ -53,10 +53,14 @@ func (h *Host) compiled(ctx context.Context, m plugin.Tool, wasm []byte) (*opene
 	return &opened{host: h, rt: rt, cm: cm, least: least, opened: context.WithoutCancel(ctx), manifest: m}, nil
 }
 
-// inTurn is compile, one module of the host at a time, since each may take
-// compileWorkers cores and its own memory, and its deadline, the host's
+// turns is how many modules a host compiles at once on procs processors: as
+// many as give each compile its compileWorkers, and one at the least.
+func turns(procs int) int { return max(1, procs/compileWorkers) }
+
+// inTurn is compile, turns modules of the host at once at most, since each may
+// take compileWorkers cores and its own memory, and its deadline, the host's
 // TimeLimit, starts when its turn does. A module the deadline stopped is
-// refused at once for as long as the host lasts, which is one command: a
+// refused from then on for as long as the host lasts, which is one command: a
 // compile is not kept, so it would take that long again.
 func (h *Host) inTurn(ctx context.Context, rt wazero.Runtime, wasi map[string]api.FunctionDefinition, wasm []byte) (wazero.CompiledModule, int, error) {
 	select {
@@ -65,7 +69,7 @@ func (h *Host) inTurn(ctx context.Context, rt wazero.Runtime, wasi map[string]ap
 		return nil, 0, ctx.Err()
 	}
 	defer func() { <-h.turn }()
-	if err := h.slow[string(wasm)]; err != nil {
+	if err := h.stopped(wasm); err != nil {
 		return nil, 0, err
 	}
 	limit := h.cfg.TimeLimit
@@ -74,12 +78,26 @@ func (h *Host) inTurn(ctx context.Context, rt wazero.Runtime, wasi map[string]ap
 	}
 	cm, least, err := compile(ctx, rt, wasi, wasm, limit)
 	if over := (*plugin.LimitError)(nil); errors.As(err, &over) && over.What == plugin.LimitTime {
-		if h.slow == nil {
-			h.slow = map[string]error{}
-		}
-		h.slow[string(wasm)] = err
+		h.stop(wasm, err)
 	}
 	return cm, least, err
+}
+
+// stopped is the refusal a deadline left of wasm, nil for none.
+func (h *Host) stopped(wasm []byte) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.slow[string(wasm)]
+}
+
+// stop keeps err as the refusal of wasm.
+func (h *Host) stop(wasm []byte, err error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.slow == nil {
+		h.slow = map[string]error{}
+	}
+	h.slow[string(wasm)] = err
 }
 
 // trial is a module under test: an opened plugin, whose typed calls are

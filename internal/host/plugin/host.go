@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -94,9 +95,9 @@ type Host struct {
 	wasi map[string]api.FunctionDefinition
 	err  error
 
-	// turn is held by the one compile running, and slow is the refusal of each
-	// module, by its bytes, that a compile's deadline stopped (inTurn). Only
-	// the holder of turn reads or writes slow.
+	// turn holds a token of each compile running, turns of them at most, and
+	// slow, under mu, is the refusal of each module, by its bytes, that a
+	// compile's deadline stopped (inTurn).
 	turn chan struct{}
 	slow map[string]error
 
@@ -129,7 +130,7 @@ func New(c Config) (*Host, error) {
 	}
 	c.Features = slices.Clone(c.Features)
 	c.Reserved = slices.Clone(c.Reserved)
-	return &Host{cfg: c, turn: make(chan struct{}, 1)}, nil
+	return &Host{cfg: c, turn: make(chan struct{}, turns(runtime.GOMAXPROCS(0)))}, nil
 }
 
 // List is the plugins the lock of root names, as Bundles reads them.
