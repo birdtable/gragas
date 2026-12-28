@@ -69,13 +69,16 @@ func TestDecisionNewIsOneADecisionStepCanStandOn(t *testing.T) {
 	w, p, root := ruleStoreWorld(t, ruleLineA)
 	ctx, ask := context.Background(), model.ChangeAsk{Root: root}
 	req := model.NewDecisionRecord{Slug: "wrap", Title: "Wrap", Text: "It keeps the cause.", Rejected: []string{"return bare"}}
-	plan, err := coreapi.PlanDecisionNew(ctx, p, ask, "me", barred, req)
+	plan, err := coreapi.PlanDecisionNew(ctx, p, ask, "A Person <a@example.test>", barred, req)
 	ruleApplied(t, p, root, plan, err)
 	got, _ := w.File(root, "decisions.jsonl")
-	for _, part := range []string{`"decision_id":"wrap"`, `"rejected":["return bare"]`, `"cited_sources":[]`, `"cited_rules":[]`, `"cited_bindings":[]`, `"who":"me"`, `"decided_on":"`} {
+	for _, part := range []string{`"decision_id":"wrap"`, `"rejected":["return bare"]`, `"cited_sources":[]`, `"cited_rules":[]`, `"cited_bindings":[]`, `"who":"A Person"`, `"decided_on":"`} {
 		if !strings.Contains(got, part) {
 			t.Errorf("decisions.jsonl has no %s:\n%s", part, got)
 		}
+	}
+	if history, _ := w.File(root, "history.jsonl"); !strings.Contains(history, "a@example.test") {
+		t.Errorf("history.jsonl does not name who made the change:\n%s", history)
 	}
 	req.Slug, req.Rejected = "other", nil
 	if _, err := coreapi.PlanDecisionNew(ctx, p, ask, "me", barred, req); err == nil || !strings.Contains(err.Error(), "an option it did not take") {

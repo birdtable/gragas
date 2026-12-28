@@ -22,7 +22,8 @@ the change. An empty --rule-owner, --review-by or --zero-by takes it away.
 The owner is a tag owner.<name> that tags.jsonl already holds. The
 status has commands of its own.
 --source cites one more source, and may be given more than once; it takes
-none away.
+none away. A source the rule cites already stays as it is, one cited for
+the check too.
 
   gragas rule edit <rule-id> --strength should
   gragas rule edit <rule-id> --statement "Wrap every error." --apply`,

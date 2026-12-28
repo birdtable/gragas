@@ -32,6 +32,7 @@ func TestAPersonWritesARuleBindsPromotesAndProvesIt(t *testing.T) {
 		"--bad", "seed/bad.txt", "--good", "seed/good.txt", "--pair-path", "src/x.txt", "--apply")
 	must("rule", "promote", "go.errors.1", "--decision", "wrap", "--apply")
 	must("prove", "--apply")
+	must("validate")
 	if grid := gridAt(t, dir); !strings.Contains(grid, `"go.errors.1#`) || !strings.Contains(grid, `"pass"`) {
 		t.Errorf("proof/grid.json holds no passing cell of go.errors.1:\n%s", grid)
 	}

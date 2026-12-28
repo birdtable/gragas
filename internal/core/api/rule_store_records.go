@@ -107,7 +107,7 @@ func PlanDecisionNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, who
 	row := decisionRow{
 		ID: req.Slug, Title: req.Title, Text: req.Text, Rejected: req.Rejected,
 		Sources: []string{}, Rules: []string{}, Bindings: []string{},
-		Who: who, Day: p.Clock.Now().UTC().Format("2006-01-02"),
+		Who: nameAlone(who), Day: p.Clock.Now().UTC().Format("2006-01-02"),
 	}
 	return b.record1(ctx, p, newRecord{entity: "decision", slug: req.Slug, file: decisionsFile, key: "decision_id", row: row, argv: argv})
 }
@@ -185,6 +185,12 @@ func (b *ruleStoreBook) slugs(name, key string) ([]string, error) {
 			out = append(out, slug)
 		}
 	}
+}
+
+// nameAlone is who without the address: the decisions table is published.
+func nameAlone(who string) string {
+	name, _, _ := strings.Cut(who, " <")
+	return name
 }
 
 // newSource is the line that records a source, with the words a person fills in.

@@ -119,7 +119,7 @@ func (b *ruleStoreBook) holdsWhatAStepNeeds(r ruleLine, decision string) error {
 	}
 	if !paired && (r.Strength != model.May || bound) {
 		missing = append(missing, "example pair")
-		hints = append(hints, "add its pair to the rule's line")
+		hints = append(hints, "make its pair with gragas bind "+string(r.ID)+" <tool> <entry> --rung <rung> --run-point <point> --bad <path> --good <path> --apply")
 	}
 	if len(missing) > 0 {
 		return &model.RuleRefused{Msg: fmt.Sprintf("%s has no %s, and a rule is not promoted without it", r.ID, strings.Join(missing, ", no ")), Hint: strings.Join(hints, "; ")}

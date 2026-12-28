@@ -57,7 +57,7 @@ func citedRefs(r ruleLine) string {
 	return strings.Join(refs, "\n")
 }
 
-// changedWords are the words of a rule that moved, in the order of their names.
+// changedWords are the words of a rule that moved, statement, sources, strength.
 func changedWords(was, now ruleLine) []model.FieldChange {
 	var out []model.FieldChange
 	of := func(v string) model.Digest {

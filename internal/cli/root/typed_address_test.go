@@ -449,6 +449,15 @@ func TestAChangeTakesALink(t *testing.T) {
 				t.Errorf("exit %d, want the statement written:\n%s", code, j.told()+sayOf(j))
 			}
 		})
+		t.Run("a source, "+link, func(t *testing.T) {
+			t.Parallel()
+			j := ruleStoreRun(t)
+			j.sc.out.Seed(".", map[string]string{storedAt: storedRule, "history.jsonl": "", "rulebook.json": "{}\n", "sources.jsonl": ""})
+			j.p.Args = []string{"source", "new", "--slug", "checks", "--kind", "guide", "--title", link, "--locator", link, "--attribution", link, "--apply"}
+			if code := j.run(); code != exit.Done || strings.Count(j.file("sources.jsonl"), link) != 3 {
+				t.Errorf("exit %d, want the source written with its three links:\n%s\n%s", code, j.told()+sayOf(j), j.file("sources.jsonl"))
+			}
+		})
 		t.Run("a waiver, "+link, func(t *testing.T) {
 			t.Parallel()
 			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
