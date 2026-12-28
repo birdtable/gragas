@@ -76,7 +76,7 @@ git -C "$repo" branch -f base "$BASE_SHA"
 # The tree's own node packages, from their lock files, with no install script run.
 npm install --silent --ignore-scripts --no-audit --no-fund -g --prefix "$work/pnpm" pnpm@12.15.0
 for folder in explorer tools/.node; do
-  (cd "$repo/$folder" && "$work/pnpm/bin/pnpm" install --frozen-lockfile --ignore-scripts) ||
+  (cd "$repo/$folder" && "$work/pnpm/bin/pnpm" install --frozen-lockfile --ignore-scripts --config.engine-strict=false) ||
     echo "::warning::the node packages of $folder were not installed"
 done
 
@@ -126,7 +126,15 @@ gg fetch --apply
 mkdir -p "$repo/${own%/*}"
 cp "$work/project.yml" "$repo/$own"
 echo "---------------- preset --apply"
-gg preset --apply
+# A build that fails is tried once more, each try timed; the check and the upload go on either way.
+for try in 1 2; do
+  started=$SECONDS
+  if gg preset --apply; then
+    echo "preset --apply try $try ended 0 after $((SECONDS - started)) s"
+    break
+  fi
+  echo "::warning::preset --apply try $try failed after $((SECONDS - started)) s"
+done
 
 echo "================ what was written"
 git -C "$repo" add -A
