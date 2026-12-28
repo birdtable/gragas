@@ -269,7 +269,7 @@ describe("a project's holds.json", () => {
       }),
     });
     expect(project()?.textContent).toContain(
-      "holds.json is contract 4.0, and this explorer reads 3.1.",
+      "holds.json is contract 4.0, and this explorer reads 3.2.",
     );
   });
 
