@@ -225,7 +225,7 @@ func TestAReleaseOfARulebookWithNoMinEngineSaysSo(t *testing.T) {
 	t.Parallel()
 	_, dir, run, commit := tablesProject(t)
 	row := readIn(t, dir, "rulebook.json")
-	without := regexp.MustCompile(`\n *"min_engine": "0\.8\.0",`).ReplaceAllString(row, "")
+	without := regexp.MustCompile(`\n *"min_engine": "0\.9\.0",`).ReplaceAllString(row, "")
 	if without == row {
 		t.Fatalf("init's row names no min_engine to leave out: %s", row)
 	}
