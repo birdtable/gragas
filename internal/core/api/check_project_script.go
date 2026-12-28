@@ -10,11 +10,7 @@ import (
 func scriptTokens(text string) []string {
 	var out []string
 	for i := 0; i < len(text); {
-		before := ""
-		if len(out) > 0 {
-			before = out[len(out)-1]
-		}
-		n, kept := scriptToken(text[i:], before)
+		n, kept := scriptToken(text[i:])
 		if kept {
 			out = append(out, text[i:i+n])
 		}
@@ -24,9 +20,9 @@ func scriptTokens(text string) []string {
 }
 
 // scriptToken is the length of what text starts with, and whether it is a token
-// rather than a comment or a space; before is the token in front of it. A quote
-// ends at its line's end, a template only at its own mark.
-func scriptToken(text, before string) (n int, kept bool) {
+// rather than a comment or a space. A quote ends at its line's end, a template
+// only at its own mark.
+func scriptToken(text string) (n int, kept bool) {
 	switch {
 	case strings.HasPrefix(text, "//"):
 		line, _, _ := strings.Cut(text, "\n")
@@ -40,8 +36,6 @@ func scriptToken(text, before string) (n int, kept bool) {
 		return 3, true
 	case strings.IndexByte("\"'`", text[0]) >= 0:
 		return quoted(text), true
-	case text[0] == '/' && opensRegex(before):
-		return regexLiteral(text), true
 	}
 	for n < len(text) && wordByte(text[n]) {
 		n++
@@ -67,44 +61,20 @@ func quoted(text string) int {
 	return len(text)
 }
 
-// opensRegex is whether a slash after the token before opens a regular
-// expression rather than divides.
-func opensRegex(before string) bool {
-	return before == "" || before == "return" || len(before) == 1 && strings.Contains("(,=:[!&|?{};>", before)
-}
-
-// regexLiteral is the length of the regular expression text starts with, its
-// slashes counted. A slash in a class does not end it, and its line's end does.
-func regexLiteral(text string) int {
-	class := false
-	for i := 1; i < len(text); i++ {
-		switch text[i] {
-		case '\\':
-			i++
-		case '[':
-			class = true
-		case ']':
-			class = false
-		case '/':
-			if !class {
-				return i + 1
-			}
-		case '\n':
-			return i
-		}
-	}
-	return len(text)
-}
-
 // wordByte is whether c may be part of a name. A byte past ASCII is taken as one.
 func wordByte(c byte) bool {
 	return c == '_' || c == '$' || c >= 0x80 || '0' <= c && c <= '9' || 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
 }
 
-// importUse is whether a string of tokens holds want, and the name it is
-// imported under where nothing uses it. unused is "" where the name is used or
-// want is named any other way.
-func importUse(tokens []string, want string) (named bool, unused string) {
+// importUse is whether a string of the program text holds want, and the name it
+// is imported under where nothing uses it. unused is "" where the name is used
+// or want is named any other way. Where these tokens can't be sure of the
+// program, nothing is to say of it: named is true and unused is "".
+func importUse(text, want string) (named bool, unused string) {
+	tokens := scriptTokens(text)
+	if hides(tokens, text, want) {
+		return true, ""
+	}
 	bound := map[string]bool{}
 	at := map[int]bool{}
 	other := false
@@ -127,8 +97,8 @@ func importUse(tokens []string, want string) (named bool, unused string) {
 		if bound[t] && !at[i] && (i == 0 || tokens[i-1] != ".") {
 			return named, ""
 		}
-		// a template's holes are not read, so a name in one counts as used
-		if t[0] == '`' && strings.Contains(t, "${") && unused != "" && strings.Contains(t, unused) {
+		// a template is not read, so a name in one counts as used
+		if t[0] == '`' && unused != "" && strings.Contains(t, unused) {
 			return named, ""
 		}
 	}
@@ -136,6 +106,12 @@ func importUse(tokens []string, want string) (named bool, unused string) {
 		return named, ""
 	}
 	return named, unused
+}
+
+// hides is whether want, which text holds, may stand where tokens do not show
+// it: a slash may open a regular expression, which hides what follows it.
+func hides(tokens []string, text, want string) bool {
+	return slices.Contains(tokens, "/") && strings.Contains(text, want)
 }
 
 // boundName is the index in before of the name that the string after it is
