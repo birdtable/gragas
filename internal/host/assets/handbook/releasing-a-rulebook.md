@@ -47,6 +47,8 @@ git push origin HEAD v1.0.0
 
 For the next release, give `--previous` the folder of the last one; gragas computes the version.
 
+A must that is weakened makes the release a major, and a check of it that is looser, or that gragas can't compare with the old one, is such a weakening. Where the rule is on trial in both releases, a check like that is a minor.
+
 ## What can stop you
 
 - git is not named: not ready. Set `programs.git`, or `GRAGAS_GIT`.
