@@ -1,0 +1,3 @@
+kind: Changed
+body: "A panic of the WebAssembly runtime while it instantiates a plugin's module ends that call as the plugin's crash."
+time: 2026-12-28T03:55:00Z
