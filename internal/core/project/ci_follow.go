@@ -121,13 +121,10 @@ func (w *callWalk) leftOut(job *ordered.Map, held []heldText) {
 	if job == nil {
 		return
 	}
-	wrote := false
-	for _, step := range ordered.Maps(job.List("steps")) {
-		text, why := step.Str("run"), "its job or step can be skipped, run elsewhere or be green when it fails"
-		if wrote {
-			why = written
-		}
-		wrote = wrote || w.words.writesEnv(step, w.moved)
+	steps := ordered.Maps(job.List("steps"))
+	for i, step := range steps {
+		text := step.Str("run")
+		why := first(w.words.firstWrite(steps[:i], w.moved).why, "its job or step can be skipped, run elsewhere or be green when it fails")
 		if slices.ContainsFunc(held, func(t heldText) bool { return t.text == text }) {
 			continue
 		}

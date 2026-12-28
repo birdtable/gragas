@@ -117,7 +117,7 @@ func (ws Words) stepLines(top, job *ordered.Map, folder string) []ciLine {
 	for _, step := range ordered.Maps(job.List("steps")) {
 		stopped := wrote || first(onCondition(step), carried(step, "its step has ", "continue-on-error")) != "" ||
 			first(elsewhere(top, job, step, folder), first(stepShell(top, job, step), shellEnv(step))) != ""
-		wrote = wrote || ws.writesEnv(step, moved)
+		wrote = wrote || ws.writesEnv(step, moved) != ""
 		if !stopped {
 			out = append(out, countedLines(step.Str("run"), ws.goPath(!moved))...)
 		}

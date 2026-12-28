@@ -26,6 +26,9 @@ type ciSeen struct {
 	// fault is why the first job that names it does not run it so that its
 	// failing counts.
 	fault string
+	// spoiled is what mends a command that stands after a step that writes the
+	// PATH or the environment, "" where fault is not that.
+	spoiled string
 	// broken are the files that could not be read, as paths, and why all that
 	// leaves the answer unknown.
 	broken, why []string
@@ -64,6 +67,9 @@ func seeCI(words project.Words, repo fs.FS, folder string, places []string, comm
 			if run.Unread != "" {
 				out.why = append(out.why, run.Unread)
 			}
+			if out.fault == "" && run.After != "" {
+				out.spoiled = "in " + file + ", change " + run.After + ", which comes before the line; the line is there already, so add no other"
+			}
 			out.fault = firstSaid(out.fault, run.Fault)
 		}
 		out.read = append(out.read, file)
@@ -101,6 +107,9 @@ func ciLine(ctx context.Context, in wiredProject, sought soughtLine, out model.P
 		seen.why = append(seen.why, "at the merge base, "+err.Error())
 	}
 	paste := addLine(wl, "run it as a step of your CI, after the install", shownWiring(mask, wl.Text))
+	if seen.spoiled != "" {
+		paste = mask(seen.spoiled)
+	}
 	line := "the line " + strconv.Quote(shownWiring(mask, wl.Text))
 	since := ""
 	if was {
@@ -121,7 +130,7 @@ func ciLine(ctx context.Context, in wiredProject, sought soughtLine, out model.P
 			msg = line + since + " is not found now: " + mask(strings.Join(why, "; "))
 		}
 		fix := "make the CI file readable to gragas"
-		if wl.Place.Unknown == "" {
+		if wl.Place.Unknown == "" || seen.spoiled != "" {
 			fix += ", or " + paste
 		}
 		out.Findings = append(out.Findings, gateFinding(model.GateWiringMissing, what, "", 0, msg, fix))
