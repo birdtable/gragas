@@ -4,7 +4,7 @@ $ gragas rule retire go.errors.2
 gragas  v0.0.0-crash (ccccccc) go<version>
 core/go/rules/errors.jsonl before: {"id":"go.errors.2","statement":"Wrap errors.","strength":"must","status":"proposed","origin":"authored","tags":["core","go"]}
 core/go/rules/errors.jsonl after:  {"id":"go.errors.2","statement":"Wrap errors.","strength":"must","status":"retired","origin":"authored","tags":["core","go"]}
-history.jsonl adds: {"after":{"status":"retired"},"before":{"status":"proposed"},"command":"gragas rule retire go.errors.2","entity":"rule:go.errors.2","format":3,"kind":"retire","number":5,"plan":"sha256:760c8de2bb0bebb4b2e6c4c8b1c30f8f5cd804cb12b7b91c72b34f982352fb59","previous":"sha256:d88db6d8074878f4f8a5da4249323ded8936fc46b6bd167a8b23e7d77ef0d6e1","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+history.jsonl adds: {"after":{"status":"retired"},"before":{"status":"proposed"},"command":"gragas rule retire go.errors.2","entity":"rule:go.errors.2","format":3,"kind":"retire","number":5,"plan":"sha256:760c8de2bb0bebb4b2e6c4c8b1c30f8f5cd804cb12b7b91c72b34f982352fb59","previous":"sha256:d8d121cb3bb1cab309fcd4c332821746f7f3673b13e37d036b13a64f2a61a321","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   declined   retire go.errors.2: nothing was written
     gragas rule retire go.errors.2 --apply

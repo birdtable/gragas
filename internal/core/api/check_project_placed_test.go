@@ -51,6 +51,7 @@ type placedProject struct {
 	bundle    func(string) string // changes the release's rulebook file
 	tags      string              // the pin's tags after part:go, each with its comma
 	folder    string              // the folder of its repository the project lies in, "" for the root
+	members   string              // members put in the pin, each with its comma
 }
 
 // check runs gragas check in the project.
@@ -137,7 +138,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		}
 	}
 	files[".gragas/lock.json"] = lock
-	files[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"` + c.tags + `],"version":"1.0.0"}` + "\n"
+	files[".gragas/pin.json"] = `{"format":1,` + c.members + `"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"` + c.tags + `],"version":"1.0.0"}` + "\n"
 	start := string(l.Root)
 	if c.folder != "" {
 		repo := map[string]string{".git": "gitdir: elsewhere\n"}
@@ -413,7 +414,8 @@ func canonOf(v canon.Value) string {
 
 // TestCheckListsWhatTheProjectsOwnSettingsAdd: a line for a rule the release
 // does not have, one it has off that is on, and one with a stricter value are
-// listed as the project's own, and are no finding. A line that turns a rule off
+// listed as the project's own, and are no finding, nor is one the release
+// holds already, listed to be deleted. A line that turns a rule off
 // and a rule the built file lost are findings that name the rule, though the
 // plugin let the merge through.
 // Risk: a rule turned off by a file no one reads, or an exclusion no one sees.
@@ -436,10 +438,10 @@ func TestCheckListsWhatTheProjectsOwnSettingsAdd(t *testing.T) {
 		"one added with its options": {own: "d on {\"z\":1,\"a\":[2]}\n", says: []string{`1: standin d: added, value {"a":[2],"z":1}`}},
 		"one the release has off":    {own: "c on\n", says: []string{"1: standin c: differs from the release's"}},
 		"other options":              {own: "b on {\"max\":2}\n", says: []string{`1: standin b: differs from the release's, value {"max":2}`}},
-		"the release's own again":    {own: "b on {\"max\":3}\na on\nc off\n"},
+		"the release's own again":    {own: "b on {\"max\":3}\na on\nc off\n", says: []string{`1: standin b: the same as the release's, value {"max":3}`, "2: standin a: the same as the release's", "3: standin c: the same as the release's"}},
 		"a control character":        {own: "dESC[2J on\n", says: []string{`1: standin d\x1b[2J: added`}},
 		"one turned off":             {own: "a off\n", says: []string{"1: standin a: weaker than release 1.0.0's"}, found: ":1: standin a is weaker than release 1.0.0's"},
-		"one left out":               {own: "a on\n", have: "a on\nc off\n", install: drops, found: " leaves standin without what release 1.0.0 gives it for b"},
+		"one left out":               {own: "a on\n", have: "a on\nc off\n", install: drops, says: []string{"1: standin a: the same as the release's"}, found: " leaves standin without what release 1.0.0 gives it for b"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -517,7 +519,8 @@ func TestCheckSaysWhatTheProjectMadeWeaker(t *testing.T) {
 	}{
 		"weaker":                 {plugin.VerdictWeaker, &yes, model.OwnWeaker, " is weaker than release 1.0.0's"},
 		"stricter":               {plugin.VerdictStricter, &no, model.OwnDiffers, ""},
-		"not ranked":             {plugin.VerdictStricter, nil, model.OwnDiffers, " is not judged: the plugin can't tell"},
+		"not ranked":             {plugin.VerdictStricter, nil, model.OwnUnjudged, " is not judged: the plugin can't tell"},
+		"covered":                {plugin.VerdictCovered, nil, model.OwnCovered, ""},
 		"twice, the same either": {plugin.VerdictTwice, &no, "twice", ""},
 		"twice, not ranked":      {plugin.VerdictTwice, nil, "twice", " is not judged: the plugin can't tell"},
 	} {

@@ -54,6 +54,11 @@ type holdsFrom struct {
 	mask     func(string) string
 	// others are the other rulebooks with rules the check did not judge.
 	others []model.UnjudgedRulebook
+	// own and suppressed are what the check found of the project's own lines.
+	own        []model.OwnEntry
+	suppressed []model.SuppressedRule
+	// counted says own holds every own line (model.ProjectCheck.OwnCounted)
+	counted bool
 }
 
 // whyNoRecord is why holdsRecord has no record of from.
@@ -87,6 +92,16 @@ func holdsRecord(l project.Loaded, from holdsFrom) *model.HoldsRecord {
 		Held: sum.Held, Half: sum.Half, Reader: sum.Reader,
 		Open: []model.OpenRuleRecord{}, Waivers: liveWaivers(l, from),
 		Places: places, Unjudged: from.others,
+		Suppressed: from.suppressed,
+	}
+	if from.counted {
+		n := 0
+		for _, e := range from.own {
+			if e.Word == model.OwnAdded {
+				n++
+			}
+		}
+		out.OwnUnexplained = &n
 	}
 	for _, o := range sum.Open {
 		out.Open = append(out.Open, model.OpenRuleRecord{Rule: o.Rule, Why: o.Why})

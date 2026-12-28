@@ -1,5 +1,5 @@
 {
-  "contract": "3.0",
+  "contract": "3.1",
   "format": 3,
   "holds": {
     "half": 0,
@@ -9,10 +9,12 @@
   },
   "lock_digest": "",
   "made_over": [],
+  "own_unexplained": null,
   "pin": {
     "rulebook": "example",
     "version": ""
   },
+  "suppressed": null,
   "unjudged": [],
   "waivers": []
 }
