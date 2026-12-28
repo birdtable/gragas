@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/publish"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -89,6 +90,7 @@ func chapterFilled(source string) string {
 	return strings.TrimSpace(strings.NewReplacer(
 		"{{closing-words}}", strconv.Itoa(len(model.Words())),
 		"{{standings}}", strconv.Itoa(len(model.Standings())),
+		"{{trial-days}}", strconv.Itoa(release.TrialDays),
 		"{{inline-data-limit}}", fmt.Sprintf("%d MiB", model.InlineDataLimit>>20),
 	).Replace(text))
 }

@@ -1,0 +1,76 @@
+package audit
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+)
+
+// noConfigFor starts the names looked for in a finding of a config that is not
+// there.
+const noConfigFor = ": check looks for "
+
+// atTheRoot is where a config of the whole repository is looked for.
+const atTheRoot = "at the root of the repository"
+
+// Absent says f is the one finding of a config that is not there. The file is
+// left out of the match, since a folder may be put on it after.
+func (f Finding) Absent() bool {
+	return f.Key == "" && strings.HasPrefix(f.Missing, "there is no ") && strings.Contains(f.Missing, noConfigFor)
+}
+
+// FoldAbsent makes one finding of those from start on that say file is not
+// there: the file is one thing to add. names are the names looked for and where
+// is the folder, both as they are shown. It names a rule that fails the run
+// where one of them does, and the key of each rule. A finding that says
+// anything else of the file is left as it is.
+func FoldAbsent(findings []Finding, start int, file string, names []string, where string, soft func(Finding) bool) []Finding {
+	var said, rules []string
+	var rep Finding
+	kept := findings[:start:start]
+	at := -1
+	for _, f := range findings[start:] {
+		if f.File != file || !strings.HasPrefix(f.Missing, "there is no "+file) {
+			kept = append(kept, f)
+			continue
+		}
+		if at < 0 {
+			at, rep = len(kept), f
+		} else if soft(rep) && !soft(f) {
+			rep = f
+		}
+		if one := f.Rule + " (" + f.Key + ")"; !slices.Contains(said, one) {
+			said = append(said, one)
+		}
+		if !slices.Contains(rules, f.Rule) {
+			rules = append(rules, f.Rule)
+		}
+	}
+	if at < 0 {
+		return findings
+	}
+	count := fmt.Sprintf("%d rules are not held", len(rules))
+	if len(rules) == 1 {
+		count = "1 rule is not held"
+	}
+	rep.Key = ""
+	rep.Missing = fmt.Sprintf("there is no %s%s%s %s, so %s: %s",
+		file, noConfigFor, strings.Join(names, " or "), where, count, strings.Join(said, ", "))
+	return slices.Insert(kept, at, rep)
+}
+
+// foldAbsent folds what src's missing config made. A tool whose rules are files
+// of the project has none, since what it lacks is no config.
+func (res *Result) foldAbsent(start int, in Input, src Source, bs []Binding) {
+	c := find(in.Repo, src)
+	if c.Present || c.Unread != "" || c.File == "" || byPath(src.Kind) || src.Project {
+		return
+	}
+	where := atTheRoot
+	if in.Dir != "" {
+		where = "in " + in.show(in.Dir)
+	}
+	res.Findings = FoldAbsent(res.Findings, start, c.File, src.Files, where, func(f Finding) bool {
+		return slices.ContainsFunc(bs, func(b Binding) bool { return b.Rule == f.Rule && b.Key == f.Key && b.Soft })
+	})
+}
