@@ -38,9 +38,6 @@ const (
 	folderLicense = "LICENSE"
 	// folderCheckers holds the owner's checker code, by its name.
 	folderCheckers = "checkers"
-	// GoAnalyzers is the name the Go analyzers' source is held under in
-	// checkers/.
-	GoAnalyzers = release.GoAnalyzers
 )
 
 // RefusalOf is an error of a release's plan or write as the run answers it:

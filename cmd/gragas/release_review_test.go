@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
 )
 
 // reviewBook is a rulebook that asks for a second reviewer, with the owners me,
@@ -353,6 +354,68 @@ func TestAReviewOfARulebookWithAFindingIsNotReady(t *testing.T) {
 	code, said := run("release", "review", "no-loops", "--checkers", built, "--reviewer", "ann", "--apply")
 	if flat := strings.Join(strings.Fields(said), " "); code == 0 || !strings.Contains(flat, "the rulebook has 1 finding(s)") {
 		t.Errorf("exit %d, want it not ready, naming the finding\n%s", code, said)
+	}
+	if readIn(t, dir, "history.jsonl") != before {
+		t.Error("a line was written")
+	}
+}
+
+// TestAReviewShowsNoListedNameOfAFinding: a finding whose words hold a listed
+// name ends the review with that name hidden, and a list that is set and can't
+// be asked ends it not ready, with nothing of the finding said.
+// Risk: a private name in a build's log.
+func TestAReviewShowsNoListedNameOfAFinding(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		list func(t *testing.T, dir string)
+		says string
+	}{
+		"a list":       {func(t *testing.T, dir string) { t.Helper(); writeIn(t, dir, "names", "zorbquux\n") }, "the rulebook has 1 finding(s)"},
+		"no such file": {func(*testing.T, string) {}, "put the names list where the setting says"},
+		"no name":      {func(t *testing.T, dir string) { t.Helper(); writeIn(t, dir, "names", "\n") }, "put the names in the list"},
+		"not readable": {func(t *testing.T, dir string) {
+			t.Helper()
+			if err := os.Mkdir(filepath.Join(dir, "names"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}, "put the names file, a regular file, at the path"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cfg, lists := lockConfig(t), t.TempDir()
+			dir, built, _ := reviewBookOver(t, cfg, "no-loops")
+			rules, err := filepath.Glob(filepath.Join(dir, "*", "base", "rules"))
+			if err != nil || len(rules) != 1 {
+				t.Fatalf("the rules are in %v: %v", rules, err)
+			}
+			edit(t, rules[0], "general.jsonl", `"tags":["base",`, `"tags":["base","zorbquux",`)
+			c.list(t, lists)
+			cfg.NamesFile = filepath.Join(lists, "names")
+			cfg.Settings.Programs.Git = configtest.Git(t)
+			before := readIn(t, dir, "history.jsonl")
+			code, said := ranOver(t.Context(), t, cfg, dir, hoststore.New(storeFiles(), nil, coreapi.StoreFill()...),
+				"release", "review", "no-loops", "--checkers", built, "--reviewer", "ann", "--apply")
+			if flat := strings.Join(strings.Fields(said), " "); code == 0 || !strings.Contains(flat, c.says) || strings.Contains(flat, "zorb") {
+				t.Errorf("exit %d, want it to end saying %q and nothing of the name\n%s", code, c.says, said)
+			}
+			if readIn(t, dir, "history.jsonl") != before {
+				t.Error("a line was written")
+			}
+		})
+	}
+}
+
+// TestAReviewWithNoFolderSaysWhichFlagGivesIt: a review with no --checkers is
+// refused, and the ending holds the refusal's advice.
+// Risk: a refusal that reads as a fault of gragas and leaves out what to do.
+func TestAReviewWithNoFolderSaysWhichFlagGivesIt(t *testing.T) {
+	t.Parallel()
+	dir, _, run := reviewBook(t)
+	before := readIn(t, dir, "history.jsonl")
+	code, said := run("release", "review", "no-loops", "--reviewer", "ann", "--apply")
+	flat := strings.Join(strings.Fields(said), " ")
+	if code == 0 || !strings.Contains(flat, "refused the rulebook holds checkers, and no --checkers folder is given") || !strings.Contains(flat, "then give --checkers the folder that holds one folder for each") {
+		t.Errorf("exit %d, want it refused, saying what to give\n%s", code, said)
 	}
 	if readIn(t, dir, "history.jsonl") != before {
 		t.Error("a line was written")

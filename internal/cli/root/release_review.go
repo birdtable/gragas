@@ -29,7 +29,7 @@ func (k kitSession) ReleaseReview(ctx context.Context, cmd kit.Cmd, checker, rev
 			return code
 		}
 	}
-	return s.ruleStoreBy(ctx, c, true, func(w port.Ports, ask model.ChangeAsk, gitName string) (*model.RuleStorePlan, error) {
+	return s.ruleStore(ctx, c, true, func(w port.Ports, ask model.ChangeAsk, gitName string) (*model.RuleStorePlan, error) {
 		return coreapi.PlanCheckerReview(ctx, w, ask, gitName, recordLine,
 			coreapi.ReviewAsk{Checker: checker, Reviewer: reviewer, CheckersDir: req.Checkers, GoAnalyzers: req.GoAnalyzers})
 	})

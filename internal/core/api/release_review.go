@@ -27,7 +27,7 @@ type ReviewAsk struct {
 
 // folder is the one of the two folders the files of req's checker are read from.
 func (req ReviewAsk) folder() string {
-	if req.Checker == GoAnalyzers {
+	if req.Checker == release.GoAnalyzers {
 		return req.GoAnalyzers
 	}
 	return req.CheckersDir
@@ -37,46 +37,57 @@ func (req ReviewAsk) folder() string {
 // req.Reviewer read the built files of req.Checker, at the digest a release
 // made from the same folders lists. The digest is worked out here and never
 // typed. A reviewer the release would not count is refused, and so is a review
-// recorded already.
+// recorded already. A names list that is set and can't be asked is not ready
+// before a word of the rulebook is read: what it would hide is not known.
 //
 // gitName is the name git is set to here, as "name <email>", or "" for none. It
 // is a setting anybody types, so it proves nothing. The plan's notes show it
 // and no byte that is written holds it; where it is the publisher's the review
 // is refused, which stops a slip and no more.
 func PlanCheckerReview(ctx context.Context, p port.Ports, ask model.ChangeAsk, gitName string, record Liner, req ReviewAsk) (*model.RuleStorePlan, error) {
-	b, err := readRuleBook(p, ask, req.Reviewer, record)
+	_, notice, err := readBookNames(p.Owned, ask.NamesFile)
 	if err != nil {
+		return nil, listNotReady(err)
+	}
+	if err := listThere(notice); err != nil {
 		return nil, err
 	}
-	rep, err := LoadBook(ctx, p, ask.Root)
+	b, err := readRuleBook(p, ask, req.Reviewer, record)
 	if err != nil {
+		return nil, listNotReady(err)
+	}
+	rep, err := LoadBookNamed(ctx, p, ask.Root, ask.NamesFile)
+	if err != nil {
+		return nil, listNotReady(err)
+	}
+	if err := listThere(rep.NamesOff); err != nil {
 		return nil, err
 	}
 	if len(rep.Findings) > 0 {
-		return nil, fmt.Errorf("%w: the rulebook has %d finding(s), the first: %s: %s; run gragas check", ErrNotReady, len(rep.Findings), rep.Findings[0].Entity, rep.Findings[0].Msg)
+		first := textSaid(b.names, rep.Findings[0].Entity+": "+rep.Findings[0].Msg)
+		return nil, fmt.Errorf("%w: the rulebook has %d finding(s), the first: %s; run gragas check", ErrNotReady, len(rep.Findings), first)
 	}
 	_, rows, err := compiledCheckers(ctx, p, ask.Root, b.dir, req.CheckersDir, req.GoAnalyzers)
 	if err != nil {
 		return nil, err
 	}
-	refuse := func(hint, format string, a ...any) error {
-		return &model.RuleRefused{Msg: textSaid(b.names, fmt.Sprintf(format, a...)), Hint: hint}
-	}
 	at := slices.IndexFunc(rows, func(r model.CheckerRecord) bool { return r.Name == req.Checker })
 	if at < 0 {
-		return nil, refuse("give a checker by the name its row has", "checkers.jsonl names no checker %q", req.Checker)
+		return nil, &model.RuleRefused{Msg: textSaid(b.names, fmt.Sprintf("checkers.jsonl names no checker %q", req.Checker)),
+			Hint: "give a checker by the name its row has"}
 	}
 	row := rows[at]
 	if why := release.ReviewerFault(req.Reviewer, row.Publisher, rep.Book.Identity.Owners); why != "" {
-		return nil, refuse("a review is by an owner of the rulebook who is not the checker's publisher",
-			"a review of %s by %s would not count: it %s", row.Name, req.Reviewer, why)
+		return nil, &model.RuleRefused{Msg: textSaid(b.names, fmt.Sprintf("a review of %s by %s would not count: it %s", row.Name, req.Reviewer, why)),
+			Hint: "a review is by an owner of the rulebook who is not the checker's publisher"}
 	}
 	if gitIsSetTo(gitName, row.Publisher) {
-		return nil, refuse("an owner who isn't the publisher runs this, on their own machine",
-			"git is set here to the publisher's id %s; a publisher's own review doesn't count", row.Publisher)
+		return nil, &model.RuleRefused{Msg: textSaid(b.names, fmt.Sprintf("git is set here to the publisher's id %s; a publisher's own review doesn't count", row.Publisher)),
+			Hint: "an owner who isn't the publisher runs this, on their own machine"}
 	}
 	if slices.Contains(release.ReviewersOf(rep.Book.History, row.Name, row.Digest), req.Reviewer) {
-		return nil, refuse("nothing is left to record", "the review of these files of %s by %s is recorded already", row.Name, req.Reviewer)
+		return nil, &model.RuleRefused{Msg: textSaid(b.names, fmt.Sprintf("the review of these files of %s by %s is recorded already", row.Name, req.Reviewer)),
+			Hint: "nothing is left to record"}
 	}
 	// The line kept leaves the folders out, private or not: they are this
 	// machine's, and the digest names the files.
