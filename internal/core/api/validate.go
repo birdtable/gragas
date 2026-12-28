@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -80,6 +81,11 @@ func Validate(ctx context.Context, p port.Ports, root model.Root, namesFile stri
 // the run's error.
 func ValidateReleased(ctx context.Context, p port.Ports, root model.Root, namesFile string, rs Releases) (model.Validation, error) {
 	rep, v, err := validated(ctx, p, root, namesFile, rs)
+	// check says these itself, of the chain it ranks, so validated does not; the
+	// link reads no book with a finding
+	if err == nil && len(v.Findings) == 0 {
+		v.Findings = link.OptionConflictFindings(rep.Book)
+	}
 	// check reads files by the folder as validated gives it; here it is printed
 	maskValidation(rep.names, &v)
 	return v, err

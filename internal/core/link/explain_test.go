@@ -1,6 +1,7 @@
 package link_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/link"
@@ -78,5 +79,31 @@ func TestExplainRuleTellsTheProofTheGridGives(t *testing.T) {
 				t.Errorf("binding the grid holds nothing of: proof %s, want reviewed", got)
 			}
 		})
+	}
+}
+
+// On an entry that a rule in force and a trial rule share, the explanation
+// marks the trial rule as on trial, and that one alone.
+// Risk: nothing a person can ask says that the rule that ends their build is
+// on trial.
+func TestExplainMarksTheTrialRuleOfASharedEntry(t *testing.T) {
+	t.Parallel()
+	bound := func(id model.RuleID, status model.Status) model.Rule {
+		return model.Rule{ID: id, Strength: model.Must, Status: status, Bindings: []model.Binding{
+			{Tool: "lint-a", Target: model.TargetSource, Key: "bans", Severity: model.SeverityError, Rung: 1, RunPoint: "edit"},
+		}}
+	}
+	b := model.Book{Rules: []model.Rule{bound("go.a.1", model.Active), bound("go.a.2", model.Trial)}}
+	held, err := link.Derive(b, nil, model.Chain{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := link.ExplainEntry(b, nil, held, nil, "lint-a", "bans")
+	marked := map[model.RuleID]bool{}
+	for _, r := range e.Rules {
+		marked[r.Rule] = slices.Contains(r.Marks, model.MarkTrial)
+	}
+	if len(marked) != 2 || marked["go.a.1"] || !marked["go.a.2"] {
+		t.Errorf("trial marks %v, want go.a.2 alone: %+v", marked, e.Rules)
 	}
 }

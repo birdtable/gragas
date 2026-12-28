@@ -138,7 +138,7 @@ func joinCompleted(entries []Entry, options [][]map[string]any, byTarget bool) e
 		all[of(e.Binding)] = append(all[of(e.Binding)], options[i]...)
 	}
 	for i, e := range entries {
-		joined, clash := JoinOptions(all[of(e.Binding)]...)
+		joined, clash := JoinOptions(e.Binding.Tool, e.Binding.Key, all[of(e.Binding)]...)
 		if clash != "" {
 			return fmt.Errorf("the bindings of %s do not join once filled: they differ at %s", e.Binding.Key, clash)
 		}

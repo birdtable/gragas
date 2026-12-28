@@ -79,6 +79,9 @@ func TestTwoPlacesForOneSpotAreRefusedAtTheRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, b := range []*model.Binding{&one[0].Binding, &one[0].Bound[0].Binding, &one[0].Bound[1].Binding} {
+		b.Tool, b.Key = "golangci-lint", "depguard"
+	}
 	done, err := link.Complete(one, places, false, func(model.RuleID) bool { return false })
 	if err != nil || len(done.Entries) != 1 {
 		t.Fatalf("two lists of two names: %+v, %v; want one entry", done, err)

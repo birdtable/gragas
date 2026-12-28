@@ -191,3 +191,63 @@ func TestANewTrialRuleSaysItsToolAndCountsAsBefore(t *testing.T) {
 		}
 	}
 }
+
+// A trial rule whose binding stands in an entry that a rule in force holds at
+// error is built at that severity: the consumer action says it fails.
+// Risk: the changelog calls a rule that ends a build a warning.
+func TestATrialInAnEntryInForceFailsAsAnError(t *testing.T) {
+	t.Parallel()
+	bound := func(id model.RuleID, status model.Status, severity model.Severity, key string) model.Rule {
+		return model.Rule{ID: id, Status: status, Bindings: []model.Binding{{Tool: "golangci-lint", Target: "config", Key: key, Severity: severity}}}
+	}
+	for name, c := range map[string]struct {
+		held   model.Rule
+		action string
+	}{
+		"held at error":   {bound("r2", model.Active, model.SeverityError, "depguard"), "trial_shared_entry"},
+		"held at warning": {bound("r2", model.Active, model.SeverityWarning, "depguard"), "trial"},
+		"held on trial":   {bound("r2", model.Trial, model.SeverityError, "depguard"), "trial"},
+		"another entry":   {bound("r2", model.Active, model.SeverityError, "forbidigo"), "trial"},
+	} {
+		rel, err := release.Changelog(release.ChangelogInputs{
+			Version: "1.1.0", Date: "2026-12-28", Bumped: release.Bumped{Version: "1.1.0", Level: release.LevelMinor},
+			Actions: table(),
+			Book:    model.Book{Rules: []model.Rule{bound("r1", model.Trial, model.SeverityError, "depguard"), c.held}},
+			Delta: release.Delta{Rules: []release.RuleDiff{{
+				ID: "r1", Changes: []release.RuleChange{release.RuleStatus},
+				WasStatus: model.Proposed, Status: model.Trial,
+				Bindings: []release.BindingDiff{{Entry: release.BoundEntry{Tool: "golangci-lint", Target: "config", Key: "depguard"}, Change: release.BindingAdded}},
+			}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rel.Entries) != 2 {
+			t.Fatalf("%s: one entry for the status and one for the binding, got %d", name, len(rel.Entries))
+		}
+		status, binding := rel.Entries[0].ConsumerAction, rel.Entries[1].ConsumerAction
+		if status != "phrase of "+c.action {
+			t.Errorf("%s: the status's consumer action %q, want that of %s", name, status, c.action)
+		}
+		if (binding == "phrase of trial_shared_entry") != (c.action == "trial_shared_entry") {
+			t.Errorf("%s: the binding's consumer action %q", name, binding)
+		}
+	}
+}
+
+// A trial rule whose entry comes into force has one line, a tightened one, that
+// says it fails.
+func TestASharedBindingSaysTheTrialRuleFails(t *testing.T) {
+	t.Parallel()
+	rel, err := release.Changelog(release.ChangelogInputs{
+		Version: "1.1.0", Date: "2026-12-28", Bumped: release.Bumped{Version: "1.1.0", Level: release.LevelMinor},
+		Actions: table(),
+		Delta: release.Delta{Rules: []release.RuleDiff{{ID: "r1", Status: model.Trial, Bindings: []release.BindingDiff{{
+			Entry:  release.BoundEntry{Tool: "golangci-lint", Target: "config", Key: "depguard"},
+			Change: release.BindingTightened, Shared: true,
+		}}}}},
+	})
+	if err != nil || len(rel.Entries) != 1 || rel.Entries[0].ConsumerAction != "phrase of trial_shared_entry" || rel.Entries[0].Change != model.ChangeTightened {
+		t.Fatalf("entries %+v, %v", rel.Entries, err)
+	}
+}

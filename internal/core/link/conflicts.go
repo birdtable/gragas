@@ -22,7 +22,7 @@ import (
 // conflict. Values are compared through the rank op of the plugin that serves
 // the tool, so two spellings it reads as one value,
 // off among them, are the same value; options by their members, joined where no
-// key has two values, but never a trial rule's into an active rule's; severity
+// key has two values, a trial rule's too, under names of its own; severity
 // as the engine's.
 //
 // Only the bindings of rules that hold, status active or trial, at rung 0 to 5
@@ -62,6 +62,18 @@ func ChainOf(book model.Book, rank func(tool string) Rank) model.Chain {
 		}
 		if c, ok := conflictOf(book, live, r); ok {
 			out.Conflicts = append(out.Conflicts, c)
+		}
+	}
+	return out
+}
+
+// OptionConflictFindings is a line for each open conflict of options in book,
+// naming every rule in it. It asks no plugin, so validate can say them.
+func OptionConflictFindings(book model.Book) []model.Finding {
+	var out []model.Finding
+	for _, c := range Conflicts(book, nil) {
+		if c.Open() && slices.Contains(c.Differs, model.DiffOptions) {
+			out = append(out, model.Finding{Entity: entityOf(c.Entry), Msg: openLine(c)})
 		}
 	}
 	return out
