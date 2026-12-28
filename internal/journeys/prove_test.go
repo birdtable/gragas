@@ -460,3 +460,51 @@ func TestAStoredProofOfOtherInputsIsProvedBackToItsBytes(t *testing.T) {
 		t.Errorf("check after the second proof: exit %d\n%s\nwant exit %d\n%s", again.code, said(again), current.code, said(current))
 	}
 }
+
+// TestAProofOfAPinnedCheckerStoredInTheOldFormIsProvedAgain: the old key of a
+// binding's checker was the digest of the files in checkers/<name>/ and no
+// more, which is the key of the book's own checker still. So a grid proven
+// while the row is the book's own is the grid stored for that checker in the
+// old form once the row takes it from the import the book pins. check ends
+// findings (1) naming the rule and the prove line, that line ends done, and
+// check then says what it said before. Risk: a proof of code a consumer loads
+// from a pinned rulebook, read as current whatever the pin names.
+func TestAProofOfAPinnedCheckerStoredInTheOldFormIsProvedAgain(t *testing.T) {
+	t.Parallel()
+	const own = `{"licence":"MIT","name":"wrap-plugin","publisher":"alex","tests":"testdata","tool":"standin"}` + "\n"
+	const taken = `{"from":"shared-go","licence":"MIT","name":"wrap-plugin","publisher":"alex","tests":"testdata","tool":"standin"}` + "\n"
+	dir, env := standinBook(t, "true")
+	pin := `{"imports":[{"content_hash":"t2:` + strings.Repeat("a", 64) + `","other_rulebook":"shared-go",` +
+		`"source":"https://example.com/shared-go.git","takes":["part:ui"],"version":"2.0.0"}],`
+	write(t, dir, "rulebook.json", strings.Replace(read(t, dir, "rulebook.json"), "{", pin, 1))
+	editRule(t, dir, "go.errors.1", map[string]any{"bindings": []map[string]any{{
+		"tool": "standin", "target": "source", "entry": "no-bad", "value": true, "checker": "wrap-plugin",
+		"severity": "error", "rung": 0, "run_point": "push", "pair": 1, "pair_path": "src/x.txt",
+	}}})
+	put(t, dir, map[string]string{"checkers.jsonl": own, "checkers/wrap-plugin/testdata/a.txt": "a case\n"})
+	ends(t, "validate", validateRun(t, dir, "80", "--apply"), 0, "done")
+	serveProof(t, dir, env["GRAGAS_CONFIG"], "BAD\n", func(args ...string) result { return run(t, dir, env, args...) })
+	commitAll(t, dir, env)
+	gitIn(t, dir, env, "branch", gateBase)
+	env["GRAGAS_BASE_REF"] = gateBase
+	const stale = "older than what it was proven on"
+	said := func(r result) string { return recordRun.ReplaceAllString(r.stdout+r.stderr, "run${1}<id>") }
+	ends(t, "prove", run(t, dir, env, "prove", "--apply"), 0, "done")
+	old := gridAt(t, dir)
+	if !strings.Contains(old, `"pass"`) {
+		t.Fatalf("proof/grid.json holds no passing cell:\n%s", old)
+	}
+	current := run(t, dir, env, "check")
+	if got := flat(current.stdout + current.stderr); !strings.Contains(got, "proof finding") || strings.Contains(got, stale) {
+		t.Fatalf("check of the grid just proven: exit %d, want a judgement that calls nothing older:\n%s", current.code, said(current))
+	}
+	put(t, dir, map[string]string{"checkers.jsonl": taken})
+	ends(t, "check of the old key", run(t, dir, env, "check"), 1, "go.errors.1", stale, "gragas prove --apply")
+	ends(t, "prove again", run(t, dir, env, "prove", "--apply"), 0, "done")
+	if got := gridAt(t, dir); got == old || !strings.Contains(got, `"pass"`) {
+		t.Errorf("the second proof wrote no new passing cell:\n%s", got)
+	}
+	if again := run(t, dir, env, "check"); again.code != current.code || said(again) != said(current) {
+		t.Errorf("check after the second proof: exit %d\n%s\nwant exit %d\n%s", again.code, said(again), current.code, said(current))
+	}
+}
