@@ -54,8 +54,8 @@ func pluginSteps(ctx context.Context, p port.Ports, ask ReleaseAsk, book model.B
 
 // inputSteps is how the inputs of the plugins served, as the rulebook holds
 // them, differ from those in the folder of the last release. That folder holds
-// a tool's preset files and its inputs together: a file there that no pattern
-// of the manifest's preset files matches is an input. A tool that is served no
+// a tool's preset files and its inputs together: a file there that the manifest
+// names as an input, or that no pattern of its preset files matches, is an input. A tool that is served no
 // longer is a step of its plugin.
 func inputSteps(p port.Ports, ask ReleaseAsk, served map[string]port.Plugin) ([]release.PluginStep, error) {
 	root, name, err := openTyped(p.Tree, "previous release", ask.Previous)
@@ -92,12 +92,19 @@ func inputSteps(p port.Ports, ask ReleaseAsk, served map[string]port.Plugin) ([]
 		}
 		for _, f := range held {
 			rel := strings.TrimPrefix(f.Path, at+"/")
-			if !slices.ContainsFunc(presets, func(g pathglob.Glob) bool { return g.Match(rel) }) {
+			if oldInput(rel, build.Inputs, presets) {
 				before = append(before, f)
 			}
 		}
 	}
 	return release.InputSteps(before, now), nil
+}
+
+// oldInput says whether rel, a tool's file in the folder of the last release, is
+// an input: one the manifest names is, whatever pattern of a preset file matches
+// it.
+func oldInput(rel string, inputs []string, presets []pathglob.Glob) bool {
+	return slices.Contains(inputs, rel) || !slices.ContainsFunc(presets, func(g pathglob.Glob) bool { return g.Match(rel) })
 }
 
 // previousPluginFiles are the plugin files of the release folder at dir, none where
