@@ -114,6 +114,10 @@ type Plan struct {
 	// Ask is whether a person can answer, so not under --json, in CI or off a
 	// terminal.
 	Ask bool
+	// Here is the working folder, which a line naming a file is pasted in.
+	Here model.Root
+	// Line is argv as one line to paste, or an error where no line carries it.
+	Line func(argv []string) (string, error)
 	// Name is the thing a step that cannot be taken back removes, which is
 	// asked for besides the yes (cli.commands.3): typed at a terminal, or given
 	// by --confirm, whose words are Confirmed. What says what it is, as
@@ -321,6 +325,7 @@ func endApplied(h Host, p Plan, out coreapi.Outcome) int {
 			}
 		}
 		var wrote []string
+		var added []string
 		gone := 0
 		for _, at := range out.Changes {
 			if removed[at] {
@@ -329,6 +334,7 @@ func endApplied(h Host, p Plan, out coreapi.Outcome) int {
 				continue
 			}
 			wrote = append(wrote, "wrote "+p.maskedPath(at))
+			added = append(added, at)
 		}
 		h.AddChanges(wrote)
 		if p.Applying {
@@ -341,9 +347,42 @@ func endApplied(h Host, p Plan, out coreapi.Outcome) int {
 		if gone > 0 {
 			what += fmt.Sprintf(", %d removed", gone)
 		}
-		return h.End(appliedEnding(p, what+", run "+out.Run))
+		return h.End(sayingAdd(p, appliedEnding(p, what+", run "+out.Run), added))
 	}
 	return endOutcome(h, p, out)
+}
+
+// adder is a change that says the command that adds the placed files it wrote.
+type adder interface {
+	AddPlaced(here model.Root, wrote []string, mask func(string) string) ([]string, bool)
+}
+
+// sayingAdd is e with the command that adds the files placed among wrote to
+// git, where there are any: check holds a placed file only once git tracks it.
+// It is the line to run next, unless e has one already. Where no line can carry
+// the folders, words say it.
+func sayingAdd(p Plan, e Ending, wrote []string) Ending {
+	a, ok := p.Change.(adder)
+	if !ok {
+		return e
+	}
+	folders, hidden := a.AddPlaced(p.Here, wrote, p.Mask)
+	if len(folders) == 0 && !hidden {
+		return e
+	}
+	add, err := "", model.ErrInWords
+	if !hidden && p.Line != nil {
+		add, err = p.Line(append([]string{"git", "add", "--"}, folders...))
+	}
+	switch {
+	case err != nil:
+		e.What += "; add the files placed in each .gragas/presets folder to git"
+	case e.Next == "":
+		e.Next = add
+	default:
+		e.What += "; add the placed files to git: " + add
+	}
+	return e
 }
 
 // appliedEnding is how a run that applied ends, what being the files it
