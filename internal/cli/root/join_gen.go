@@ -23,7 +23,6 @@ import (
 	rulecmd "github.com/birdtable/gragas/internal/cli/cmd/rule"
 	schemacmd "github.com/birdtable/gragas/internal/cli/cmd/schema"
 	statuscmd "github.com/birdtable/gragas/internal/cli/cmd/status"
-	tagscmd "github.com/birdtable/gragas/internal/cli/cmd/tags"
 	toolscmd "github.com/birdtable/gragas/internal/cli/cmd/tools"
 	upgradecmd "github.com/birdtable/gragas/internal/cli/cmd/upgrade"
 	validatecmd "github.com/birdtable/gragas/internal/cli/cmd/validate"
@@ -56,7 +55,6 @@ func built() []builtCommand {
 		{Row: rulecmd.Row(), New: rulecmd.New},
 		{Row: schemacmd.Row(), New: schemacmd.New},
 		{Row: statuscmd.Row(), New: statuscmd.New},
-		{Row: tagscmd.Row(), New: tagscmd.New},
 		{Row: toolscmd.Row(), New: toolscmd.New},
 		{Row: upgradecmd.Row(), New: upgradecmd.New},
 		{Row: validatecmd.Row(), New: validatecmd.New},

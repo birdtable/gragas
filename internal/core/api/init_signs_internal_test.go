@@ -3,7 +3,6 @@ package coreapi
 import (
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/audit"
@@ -35,16 +34,16 @@ func TestAPartSeenThatThePinDoesNotHoldIsARow(t *testing.T) {
 	book := model.Book{Signs: []model.Sign{{Dimension: "part", Tag: "go", Pattern: "**/go.mod"}, {Dimension: "part", Tag: "react", Dependency: "react"}}}
 	tracked := audit.TrackedFiles{Known: true, Paths: []string{"go.mod", "web/package.json"}}
 	said := func(s string) string { return s }
-	got := msgs(unfollowedTags(l, book, namesReact{}, tracked, said, spacedLine))
-	want := []string{"react: seen in web/package.json (depends on react); the pin does not follow it, so no rule that asks for it alone applies: gragas tags add part:react --apply"}
+	got := msgs(unfollowedTags(l, book, namesReact{}, tracked, said))
+	want := []string{"react: seen in web/package.json (depends on react); the pin does not follow it, so none of its rules applies: add part:react to tags in .gragas/pin.json"}
 	if !slices.Equal(got, want) {
 		t.Errorf("unfollowedTags = %q, want %q", got, want)
 	}
-	rows := unfollowedTags(l, book, readsNone{}, tracked, said, spacedLine)
+	rows := unfollowedTags(l, book, readsNone{}, tracked, said)
 	if len(rows) != 2 || rows[0].Msg != "read the dependencies of go.mod: unread; no tag was looked for in it" {
 		t.Errorf("unfollowedTags with no manifest read = %v", rows)
 	}
-	if rows := unfollowedTags(l, model.Book{}, namesReact{}, tracked, said, spacedLine); len(rows) != 0 {
+	if rows := unfollowedTags(l, model.Book{}, namesReact{}, tracked, said); len(rows) != 0 {
 		t.Errorf("unfollowedTags with no signs = %v", rows)
 	}
 }
@@ -80,10 +79,10 @@ func TestATagOfAnyDimensionThatThePinLacksIsARow(t *testing.T) {
 	said := func(s string) string { return s }
 	row := func(tags ...string) []string {
 		l := project.Loaded{Root: "/proj", PinPath: ".gragas/pin.json", Pin: model.Pin{Tags: tags}}
-		return msgs(unfollowedTags(l, book, namesReact{}, tracked, said, spacedLine))
+		return msgs(unfollowedTags(l, book, namesReact{}, tracked, said))
 	}
-	react := "framework:react: seen in web/package.json (depends on react); the pin does not follow it, so no rule that asks for it alone applies: gragas tags add framework:react --apply"
-	charts := "library:charts: seen in web/charts.json; the pin does not follow it, so no rule that asks for it alone applies: gragas tags add library:charts --apply"
+	react := "framework:react: seen in web/package.json (depends on react); the pin does not follow it, so none of its rules applies: add framework:react to tags in .gragas/pin.json"
+	charts := "library:charts: seen in web/charts.json; the pin does not follow it, so none of its rules applies: add library:charts to tags in .gragas/pin.json"
 	for name, c := range map[string]struct{ tags, want []string }{
 		"a pin with neither":            {nil, []string{react, charts}},
 		"a pin with one":                {[]string{"framework:react"}, []string{charts}},
@@ -93,77 +92,5 @@ func TestATagOfAnyDimensionThatThePinLacksIsARow(t *testing.T) {
 		if got := row(c.tags...); !slices.Equal(got, c.want) {
 			t.Errorf("%s: unfollowedTags = %q, want %q", name, got, c.want)
 		}
-	}
-}
-
-// TestTheRowsWordsHoldForARuleThatNamesTwoTagsOfOneDimension: the pin holds one
-// of the two, so the rule applies while the other is said as not followed; the
-// words speak of a rule that asks for that one alone, which does not apply.
-// Planted failure: the row says none of the tag's rules applies.
-func TestTheRowsWordsHoldForARuleThatNamesTwoTagsOfOneDimension(t *testing.T) {
-	t.Parallel()
-	book := model.Book{Signs: []model.Sign{{Dimension: "library", Tag: "charts", Pattern: "**/charts.json"}}}
-	tags := []string{"part:base", "library:maps"}
-	l := project.Loaded{Root: "/proj", PinPath: ".gragas/pin.json", Pin: model.Pin{Tags: tags}}
-	rows := msgs(unfollowedTags(l, book, namesReact{}, audit.TrackedFiles{Known: true, Paths: []string{"charts.json"}}, func(s string) string { return s }, spacedLine))
-	if len(rows) != 1 || !strings.Contains(rows[0], "no rule that asks for it alone applies") {
-		t.Fatalf("unfollowedTags = %q", rows)
-	}
-	scope := project.DeclaredScope(book, tags)
-	for name, c := range map[string]struct {
-		asks []string
-		want project.Verdict
-	}{
-		"both of the dimension": {[]string{"library:charts", "library:maps"}, project.InScope},
-		"the one seen alone":    {[]string{"library:charts"}, project.Applied{}.Verdict},
-	} {
-		if got := scope.Applies(model.Rule{ID: "base.general.1", Scope: &model.RuleScope{Tags: c.asks}}).Verdict; got != c.want {
-			t.Errorf("%s: verdict %v, want %v", name, got, c.want)
-		}
-	}
-}
-
-// spacedLine stands in for the line maker: a word with a space is quoted.
-func spacedLine(argv []string) (string, error) {
-	words := slices.Clone(argv)
-	for i, w := range words {
-		if strings.Contains(w, " ") {
-			words[i] = "'" + w + "'"
-		}
-	}
-	return strings.Join(words, " "), nil
-}
-
-// TestALineThatHoldsATagQuotesItOrIsNotSaid: the two lines that name a tag of
-// the rulebook, check's row and the refusal's next step, quote a tag that a
-// shell would read as more than one word, and leave the line out where a
-// listed name would be in it. Risk: a person pastes a line in which a
-// rulebook's tag runs a command of its own.
-// Planted failure: the tag is joined into the line as it stands.
-func TestALineThatHoldsATagQuotesItOrIsNotSaid(t *testing.T) {
-	t.Parallel()
-	const hostile = "a; touch b"
-	l := project.Loaded{Root: "/proj", PinPath: ".gragas/pin.json"}
-	book := model.Book{Signs: []model.Sign{{Dimension: "library", Tag: hostile, Pattern: "**/x.json"}}}
-	tracked := audit.TrackedFiles{Known: true, Paths: []string{"x.json"}}
-	said := func(s string) string { return s }
-	hidden := func(s string) string { return strings.ReplaceAll(s, "touch", "[name]") }
-	row := msgs(unfollowedTags(l, book, namesReact{}, tracked, said, spacedLine))
-	if len(row) != 1 || !strings.HasSuffix(row[0], ": gragas tags add 'library:a; touch b' --apply") {
-		t.Errorf("row = %q, want the tag quoted", row)
-	}
-	row = msgs(unfollowedTags(l, book, namesReact{}, tracked, hidden, spacedLine))
-	if len(row) != 1 || strings.Contains(row[0], "touch") || strings.Contains(row[0], "gragas tags") {
-		t.Errorf("row with a listed name = %q, want it hidden and no line", row)
-	}
-	declared := []string{"library:" + hostile}
-	at := PlacesAsk{Tag: hostile, Project: ProjectAsk{Line: spacedLine}}
-	ref, err := unknownTag(declared, at, said)
-	if err != nil || ref.Hint() != "gragas tags add 'library:a; touch b'" {
-		t.Errorf("unknownTag = %+v, %v, want the tag quoted", ref, err)
-	}
-	ref, err = unknownTag(declared, at, hidden)
-	if err != nil || ref.Hint() != "gragas status" || strings.Contains(ref.Observed(), "touch") {
-		t.Errorf("unknownTag with a listed name = %+v, %v, want it hidden and no line", ref, err)
 	}
 }

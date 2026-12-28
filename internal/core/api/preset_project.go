@@ -82,9 +82,6 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 			out.tracked = append([]string{}, files...)
 		}
 	}
-	if of.tags != nil {
-		out.l.Pin.Tags = of.tags
-	}
 	pin := out.l.Pin
 	unfit := func(err error) error {
 		return &model.PresetStop{Word: model.Refused, Why: fmt.Sprintf("release %s of %s: %v", pin.Version, pin.Rulebook, err),
@@ -93,7 +90,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if out.files, err = placesOf(p.Tree, got, pin.Parts(), placedProject{root: out.l.Root, folder: out.l.Folder}); err != nil {
 		return projectPlaces{}, unfit(err)
 	}
-	if len(out.files.tools()) == 0 && !held && named == nil && of.tags == nil {
+	if len(out.files.tools()) == 0 && !held && named == nil {
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
 	out.files.fresh = ask.Fresh

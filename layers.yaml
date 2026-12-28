@@ -188,7 +188,6 @@ layers:
       - internal/model/plugin
       - internal/ordered
       - internal/pathglob
-      - internal/pinedit
       - internal/pluginbundle
       - internal/port
       - internal/rendered

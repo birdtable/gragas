@@ -101,28 +101,11 @@ func readVocabulary(ctx context.Context, rb port.Rulebook) (model.Vocabulary, er
 		return v, err
 	}
 	v.Tags = implied.Tags
-	if err := oneNameATag(v.Tags); err != nil {
-		return v, err
-	}
 	if v.RuleFileDimensions, err = readRuleFileDimensions(ctx, rb); err != nil {
 		return v, err
 	}
 	v.Places, err = readPlaces(ctx, rb)
 	return v, err
-}
-
-// oneNameATag refuses two tags of one dimension that a pin writes the same, as
-// go and language.go of language are: a pin could not say which it means.
-func oneNameATag(tags []model.VocabularyTag) error {
-	written := map[string]string{}
-	for _, t := range tags {
-		name := model.TagName(t.Dimension, t.ID)
-		if first, taken := written[name]; taken {
-			return fmt.Errorf("%w: the tags %q and %q are both written %s", ErrBadTables, first, t.ID, name)
-		}
-		written[name] = t.ID
-	}
-	return nil
 }
 
 func readPlaces(ctx context.Context, rb port.Rulebook) ([]model.Place, error) {

@@ -103,7 +103,7 @@ func seenTags(root model.Root, deps port.Dependencies, signs []model.Sign, track
 // unfollowedTags is a row for each tag the tracked files show that the pin
 // does not have, neither declared nor implied by one that is: none of its rules
 // applies to anybody. A part is said by its name, another tag as dimension:name.
-func unfollowedTags(l project.Loaded, book model.Book, deps port.Dependencies, tracked audit.TrackedFiles, say func(string) string, line LineMaker) []model.NotChecked {
+func unfollowedTags(l project.Loaded, book model.Book, deps port.Dependencies, tracked audit.TrackedFiles, say func(string) string) []model.NotChecked {
 	if len(book.Signs) == 0 || deps == nil || !tracked.Known {
 		return nil
 	}
@@ -123,11 +123,7 @@ func unfollowedTags(l project.Loaded, book model.Book, deps port.Dependencies, t
 		if s.Dimension == model.PartDimension {
 			name = s.Tag
 		}
-		msg := say(name) + ": seen in " + where[i] + "; the pin does not follow it, so no rule that asks for it alone applies"
-		if typed := tagsLine(line, say, "add", tag, "--apply"); typed != "" {
-			msg += ": " + typed
-		}
-		out = append(out, model.NotChecked{Msg: msg})
+		out = append(out, model.NotChecked{Msg: name + ": seen in " + where[i] + "; the pin does not follow it, so none of its rules applies: add " + tag + " to tags in " + l.PinPath})
 	}
 	return out
 }
