@@ -1,0 +1,6 @@
+kind: Added
+body: >-
+    The explorer's coverage view shows how far a project holds the rules, from a
+    holds.json laid beside the hosted page and named with holds=1 in the page's
+    address: the four numbers and each open rule with its reason, only for the release the page is of.
+time: 2026-12-28T01:40:00Z

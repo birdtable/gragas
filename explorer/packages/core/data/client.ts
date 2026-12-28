@@ -5,10 +5,12 @@
 import { QueryClient, type QueryExecuteOptions } from "@tanstack/react-query";
 import { keys } from "./keys.ts";
 import {
+  loadHolds,
   loadProofGrid,
   loadRows,
   type DataSource,
   type DocumentFile,
+  type HoldsValue,
   type Loaded,
   type ProofGridValue,
 } from "./load.ts";
@@ -45,6 +47,7 @@ export async function ruleIsMissing(
 export const rowsFile = "rows.json";
 
 const nameOf: Record<DocumentFile, keyof typeof keys> = {
+  "holds.json": "holds",
   "proof.json": "proof",
   "rows.json": "rows",
 };
@@ -88,6 +91,10 @@ export function proofQuery(source: DataSource): DocumentQuery<ProofGridValue> {
   return documentQuery("proof.json", () => loadProofGrid(source));
 }
 
+export function holdsQuery(source: DataSource): DocumentQuery<HoldsValue> {
+  return documentQuery("holds.json", () => loadHolds(source));
+}
+
 export function rowsQuery(
   source: DataSource,
 ): DocumentQuery<RowsDocumentValue> {
@@ -111,6 +118,21 @@ export async function startRows(
   source: DataSource,
 ): Promise<void> {
   await settled(client.query(rowsQuery(source)));
+}
+
+/**
+ * Starts a project's holds.json, for the one view that shows it, once the rows
+ * are read: only a hosted page, whose rows came over the network, and only one
+ * whose host says the file is there, asks for it. A page that carries its data
+ * in itself reads none.
+ */
+export async function startHolds(
+  client: QueryClient,
+  source: DataSource,
+): Promise<void> {
+  const rows = client.getQueryData<Loaded<RowsDocumentValue>>(keys.rows());
+  if (source.holds !== true || rows?.from !== "network") return;
+  await settled(client.query(holdsQuery(source)));
 }
 
 /** Retry, offered on every failed load: asks again whatever the freshness says. */

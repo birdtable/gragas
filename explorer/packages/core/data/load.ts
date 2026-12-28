@@ -4,11 +4,16 @@
 // it with the generated schema. A document that cannot be read is a LoadError
 // carrying one closed `LoadFailure`, so the query client keeps the last good
 // data and the data region reads the failure; nothing here retries or caches.
-import { ProofResult, type Problem } from "@gragas/contract";
+import {
+  HoldsDocument,
+  parse,
+  ProofResult,
+  type Problem,
+} from "@gragas/contract";
 import * as z from "zod";
 import { RowsDocument, type RowsDocumentValue } from "./rows.gen.ts";
 
-export type DocumentFile = "proof.json" | "rows.json";
+export type DocumentFile = "holds.json" | "proof.json" | "rows.json";
 
 /** The program's version a page has when its build was given none. */
 export const unstampedProgram = "v0.0.0-dev";
@@ -79,6 +84,8 @@ export interface DataSource {
    * carry; unstampedProgram when the build names none.
    */
   readonly program?: string | undefined;
+  /** The host says a holds.json lies beside the page (declaredHolds). */
+  readonly holds?: boolean | undefined;
 }
 
 async function fetched(
@@ -181,6 +188,34 @@ export async function loadProofGrid(
   return { value: found.data, from: "network" };
 }
 
+export type HoldsValue = z.output<typeof HoldsDocument>;
+
+/**
+ * A project's holds.json, which whoever hosts the page may lay beside it:
+ * fetched on demand and never inlined. `startHolds` asks for it only where the
+ * page is hosted and its host says the file is there.
+ */
+export async function loadHolds(
+  source: DataSource,
+): Promise<Loaded<HoldsValue>> {
+  const file = "holds.json";
+  const found = parse(HoldsDocument, json(file, await fetched(source, file)));
+  if (found.status === "not-ready") {
+    const { documentVersion, readerVersion } = found;
+    throw new LoadError({
+      kind: "not-ready",
+      file,
+      documentVersion,
+      readerVersion,
+    });
+  }
+  if (found.status === "error") {
+    const problems = [...found.problems];
+    throw new LoadError({ kind: "invalid", file, problems });
+  }
+  return { value: found.value, from: "network" };
+}
+
 /**
  * The base a hosted copy's documents sit beside when the build names none: the
  * folder of the page itself (such as https://wiki.example/explorer/), so the
@@ -202,6 +237,15 @@ export function declaredOrigin(search: string): string | undefined {
   const url = new URL(value);
   if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
   return url.origin === value ? value : undefined;
+}
+
+/**
+ * Whether the host says, in the page's own query string
+ * (`index.html?holds=1#/coverage`), that a holds.json lies beside the page. A
+ * yes and nothing more: no path and no address is taken from it.
+ */
+export function declaredHolds(search: string): boolean {
+  return new URLSearchParams(search).get("holds") === "1";
 }
 
 /**
