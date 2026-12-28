@@ -232,7 +232,7 @@ func TestAProjectInitWritesNoStateFilesGitignoreOverOneThatAppeared(t *testing.T
 // Planted failure: a yes given to a plan that leaves out a file it writes.
 func TestAnUpgradePlanPrintsTheStateFilesGitignoreFirst(t *testing.T) {
 	t.Parallel()
-	_, plan, r, err := upgraded(t, upMoved(t, waiversText(t, threeWaivers())))
+	_, plan, r, err := upgraded(t, upMoved(t))
 	if r != nil || err != nil {
 		t.Fatalf("got %+v, %v; want a plan", r, err)
 	}
@@ -254,7 +254,7 @@ func TestAnUpgradePlanPrintsTheStateFilesGitignoreFirst(t *testing.T) {
 // upgrade, whose lock stays at the release it was at.
 func TestAnUpgradeWritesNoStateFilesGitignoreOverOneThatAppeared(t *testing.T) {
 	t.Parallel()
-	u := upMoved(t, waiversText(t, threeWaivers()))
+	u := upMoved(t)
 	w := upWorld(t, u)
 	ports := w.Ports()
 	tree := &appearing{Tree: ports.Tree, w: w}

@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas init`, `gragas preset` and `gragas upgrade` at a terminal ask about each line of yours that is weaker than a rule: follow the rule, keep your line for good, or keep it to a day. A kept line is a `skip` in `.gragas/pin.json`, written with the plan after its yes.
+time: 2026-12-28T15:40:00Z

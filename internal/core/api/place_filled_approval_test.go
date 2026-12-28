@@ -71,7 +71,7 @@ func TestAPlanWithAPlaceNamedOpensNoPluginBeforeTheApproval(t *testing.T) {
 				t.Errorf("init opened the plugin %d times with no place named", want)
 			}
 
-			b, p := over(strings.Replace(pin, `"rulebook"`, namedViews+`"rulebook"`, 1))
+			b, p := over(strings.Replace(pin, `"source"`, namedViews+`"source"`, 1))
 			ch = b.change(t)
 			if out, ok := ch.Preview(t.Context()); !ok {
 				t.Fatalf("no plan with a place named: %s, %+v, %v", out.Word, out.Refusal, out.Cause)

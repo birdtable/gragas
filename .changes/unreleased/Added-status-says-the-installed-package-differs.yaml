@@ -1,0 +1,6 @@
+kind: Added
+body: >-
+  `gragas status` warns where the installed package the lock names is not the
+  release the lock records, or is not there, in the words of `gragas check` and
+  with the same way out. It ends with exit 0.
+time: 2026-12-28T16:00:00.000000000Z

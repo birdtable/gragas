@@ -57,8 +57,7 @@ func TestAProjectReadsAReleaseOfTableFilesHeldFileByFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	edit(t, next, "rulebook.json", `"version": "1.0.0"`, `"version": "1.1.0"`)
-	pin := strings.Replace(readIn(t, dir, ".gragas/pin.json"), `"version":"1.0.0"`, `"version":"1.1.0"`, 1)
-	writeIn(t, dir, ".gragas/pin.json", pin)
+	edit(t, dir, ".gragas/pin.json", `"version": "1.0.0"`, `"version": "1.1.0"`)
 	if code, said := run("fetch", "--apply"); code != 0 {
 		t.Fatalf("gragas fetch --apply: exit %d\n%s", code, said)
 	}

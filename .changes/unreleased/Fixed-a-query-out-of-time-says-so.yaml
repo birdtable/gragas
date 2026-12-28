@@ -1,0 +1,3 @@
+kind: Fixed
+body: A query that runs past its time limit says so, with the limit, and asks you to ask for less. One you stop yourself is not reported as a fault of the query.
+time: 2026-12-28T14:30:00Z

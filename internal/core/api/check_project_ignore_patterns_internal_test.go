@@ -157,9 +157,9 @@ func TestTheLinesOfAnIgnoreFileAreAskedAtOnce(t *testing.T) {
 // clears a folder, or any yes clears an ignore file that cannot be read.
 func TestAFileLeftOutByAPatternWantsAWaiverAtItsOwnPath(t *testing.T) {
 	t.Parallel()
-	waivers := func(paths ...string) (out []model.Waiver) {
+	waivers := func(paths ...string) (out []model.Skip) {
 		for _, p := range paths {
-			out = append(out, model.Waiver{ID: "w-" + p, Rule: "sec.a.1", Path: p, Expiry: "2027-01-01", State: model.WaiverActive})
+			out = append(out, skipAt("sec.a.1", p, "2027-01-01"))
 		}
 		return out
 	}
@@ -174,11 +174,12 @@ func TestAFileLeftOutByAPatternWantsAWaiverAtItsOwnPath(t *testing.T) {
 	unread := leftOutHit{tool: "prettier", path: ".prettierignore", file: ".prettierignore", unread: "it is a link or cannot be read"}
 	for name, c := range map[string]struct {
 		hit     leftOutHit
-		waivers []model.Waiver
+		waivers []model.Skip
 		want    int
 	}{
 		"a file with no yes":          {file, nil, 1},
 		"a yes at the file":           {file, waivers("src/a.js"), 0},
+		"a line with no until":        {file, []model.Skip{forGood(skipAt("sec.a.1", "src/a.js", "2027-01-01"))}, 1},
 		"a yes at the folder above":   {file, waivers("src"), 1},
 		"a yes at the ignore file":    {file, waivers(".prettierignore"), 1},
 		"a yes for the whole project": {file, waivers("."), 1},
@@ -190,7 +191,7 @@ func TestAFileLeftOutByAPatternWantsAWaiverAtItsOwnPath(t *testing.T) {
 		"an unread ignore file":       {unread, waivers(".prettierignore", "."), 1},
 	} {
 		with := s
-		with.waivers = c.waivers
+		with.skips = c.waivers
 		got := suppressionChecks(with, &ignoreLines{leftOut: []leftOutHit{c.hit}}, model.ProjectCheck{})
 		if len(got.Findings) != c.want {
 			t.Errorf("%s: findings %v, want %d", name, got.Findings, c.want)

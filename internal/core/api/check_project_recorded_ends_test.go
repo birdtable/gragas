@@ -26,7 +26,7 @@ func TestOnlyAMustRulesRecordedFindingEndsTheCheck(t *testing.T) {
 	fault := slices.Clone(goodItems())
 	fault[2] = strings.Replace(fault[2], "conflict", "not-found", 1)
 	waive := func(rule, expiry string) func(*porttest.World, *model.HeldCheck, *waived) {
-		return waiveBut(func(w *model.Waiver, _ *waived) { w.Rule, w.Expiry = rule, expiry })
+		return waiveBut(func(w *model.Skip, _ *waived) { w.Rule, w.Until = rule, expiry })
 	}
 	noRow := func(_ *porttest.World, row *model.HeldCheck, _ *waived) { row.Command = "shelf show" }
 	other := strings.Repeat("f", 40)
@@ -55,10 +55,10 @@ func TestOnlyAMustRulesRecordedFindingEndsTheCheck(t *testing.T) {
 			recordedCase{tree: other, strength: "should"}, model.GateRecordedRunRefused, false, "",
 		},
 		"must, fault, its waiver": {
-			recordedCase{items: fault, ask: waive("go.errors.1", "2027-01-01")}, model.GateRecordedRunFault, false, "the waiver w1 stands for it",
+			recordedCase{items: fault, ask: waive("go.errors.1", "2027-01-01")}, model.GateRecordedRunFault, false, "; a waiver stands for it",
 		},
 		"must, refused run, its waiver": {
-			recordedCase{tree: other, ask: waive("go.errors.1", "2027-01-01")}, model.GateRecordedRunRefused, false, "the waiver w1 stands for it",
+			recordedCase{tree: other, ask: waive("go.errors.1", "2027-01-01")}, model.GateRecordedRunRefused, false, "; a waiver stands for it",
 		},
 		"must, fault, its waiver past its day": {
 			recordedCase{items: fault, ask: waive("go.errors.1", "2026-01-01")}, model.GateRecordedRunFault, true, "",
@@ -97,10 +97,10 @@ func TestAWeakerRowOfAShouldRuleEndsNoCheck(t *testing.T) {
 	held := rule("go.errors.1", "active", "gragas", "record-store-mutation-1")
 	now := []model.HeldCheck{{Rule: "go.errors.1", Command: "shelf prove", Wired: model.HeldWired{File: ".husky/pre-push"}}}
 	should := strings.Replace(held, "strength: must", "strength: should", 1)
-	waived := []model.Waiver{{ID: "w1", Rule: "go.errors.1", Path: checksPath, Expiry: "2027-01-01", State: model.WaiverActive}}
+	waived := []model.Skip{skipAt("go.errors.1", checksPath, "2027-01-01")}
 	for name, c := range map[string]struct {
 		book          string
-		waivers       []model.Waiver
+		waivers       []model.Skip
 		release       bool
 		listed, fails bool
 	}{

@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-gitrun/gitrun"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // tarOf is a tar of hs, each regular file's content its name's bytes
@@ -46,11 +48,7 @@ func placing(t *testing.T) (*Git, *os.Root, string) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
+	root := configtest.Root(t, dir)
 	return g, root, dir
 }
 

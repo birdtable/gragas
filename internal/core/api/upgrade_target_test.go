@@ -98,7 +98,8 @@ func (u upProject) release(t *testing.T, version string) map[string]string {
 
 // upPin is the pin of release version of the stand-in.
 func upPin(version string) string {
-	return `{"format":1,"rulebook":"fixture-parent","source":"` + upFrom + `","tags":["part:base"],"version":"` + version + `"}` + "\n"
+	return "{\n  \"format\": 1,\n  \"rulebooks\": [\n    {\n      \"name\": \"fixture-parent\",\n      \"source\": \"" + upFrom +
+		"\",\n      \"version\": \"" + version + "\"\n    }\n  ],\n  \"tags\": [\n    \"part:base\"\n  ]\n}\n"
 }
 
 // upLockOf is the lock of release version whose files are files and whose
@@ -418,8 +419,6 @@ func TestAnUpgradeRefusesATarget(t *testing.T) {
 		"an installed build with no version": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", installed: "1.2.0",
 			files: map[string]string{installedAt + "/package.json": "{\"name\":\"@example/rulebook\"}\n"}},
 			word: model.Refused, says: []string{installedAt, "gives no version"}, hint: "package manager"},
-		"a waivers file an earlier gragas wrote": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0", files: map[string]string{".gragas/waivers.yaml": "format: 1\nwaivers: []\n"}},
-			word: model.Refused, says: []string{".gragas/waivers.yaml is not read any more", "re-keys or closes"}, hint: "save the lines as " + upWaivers + ", and delete .gragas/waivers.yaml"},
 		"a list that takes a withdrawal back": {u: upProject{lists: all, pin: "1.0.0", lock: "1.0.0",
 			files: map[string]string{upState: jsonLine("format: 2\nwithdrawn:\n  - {source: " + upFrom + ", read: \"2026-11-01\", releases: [1.3.0]}\n")}},
 			word: model.Refused, says: []string{"no longer withdraws 1.3.0"}, hint: "maintainer of fixture-parent"},

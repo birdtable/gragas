@@ -1,0 +1,10 @@
+$ gragas decision new --slug wrap --title Wrap errors --text The cause is kept. --rejected return it bare: the step is lost
+--- exit 6
+--- stdout
+gragas  v0.0.0-crash (ccccccc) go<version>
+decisions.jsonl adds: {"cited_bindings":[],"cited_rules":[],"cited_sources":[],"decided_on":"2026-11-08","decision_id":"wrap","rejected":["return it bare: the step is lost"],"text":"The cause is kept.","title":"Wrap errors","who":"Test Person"}
+history.jsonl adds: {"command":"gragas decision new --slug wrap --title 'Wrap errors' --text 'The cause is kept.' --rejected 'return it bare: the step is lost'","entity":"decision:wrap","format":3,"kind":"new","number":2,"plan":"sha256:78b712adcc4b65bbb7012fffe34682537c5917073714d30a292c70a13397ca8b","previous":"sha256:4303ec05e40934bb62b20aca6bcacf97c6e8118ed6c0460ebc8666cb383737cc","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+
+  declined   add the decision wrap: nothing was written
+    gragas decision new --slug wrap --title 'Wrap errors' --text 'The cause is kept.' --rejected 'return it bare: the step is lost' --apply
+--- stderr

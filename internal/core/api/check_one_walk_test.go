@@ -82,7 +82,7 @@ func pinnedProject(t *testing.T, locked string) (projWorld, model.Root, coreapi.
 		}
 		copies[version] = root
 	}
-	files[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"],"version":"1.1.0"}` + "\n"
+	files[".gragas/pin.json"] = onePin(`"name":"example","source":"`+bookFrom+`","version":"1.1.0"`, `"part:go"`)
 	// a release past the lock is read only where its tag states its fingerprint
 	w.SeedTag(bookFrom, "v1.1.0", strings.Repeat("ab", 20), porttest.TagMessage("example", "1.1.0", sums["1.1.0"]))
 	files[".gragas/lock.json"] = lockOfRelease(locked, bundles[locked], sums[locked])

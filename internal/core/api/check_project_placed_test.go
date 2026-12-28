@@ -52,6 +52,7 @@ type placedProject struct {
 	tags      string              // the pin's tags after part:go, each with its comma
 	folder    string              // the folder of its repository the project lies in, "" for the root
 	members   string              // members put in the pin, each with its comma
+	skips     string              // the lines of the pin's skip
 }
 
 // check runs gragas check in the project.
@@ -138,7 +139,10 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		}
 	}
 	files[".gragas/lock.json"] = lock
-	files[".gragas/pin.json"] = `{"format":1,` + c.members + `"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"` + c.tags + `],"version":"1.0.0"}` + "\n"
+	files[".gragas/pin.json"] = onePin(c.members+`"name":"example","source":"`+bookFrom+`","version":"1.0.0"`, `"part:go"`+c.tags)
+	if c.skips != "" {
+		files[".gragas/pin.json"] = strings.Replace(files[".gragas/pin.json"], `"tags":`, `"skip":[`+c.skips+`],"tags":`, 1)
+	}
 	start := string(l.Root)
 	if c.folder != "" {
 		repo := map[string]string{".git": "gitdir: elsewhere\n"}

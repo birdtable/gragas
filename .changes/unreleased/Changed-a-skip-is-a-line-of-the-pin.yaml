@@ -1,0 +1,3 @@
+kind: Changed
+body: "A rule a project leaves out is a line of `skip` in `.gragas/pin.json`, such as `{\"rule\": \"go.errors.1\", \"in\": [\"internal/legacy\"], \"reason\": \"old code\", \"owner\": \"platform\", \"until\": \"2027-03-31\"}`. With `until` the line is a waiver: it holds `reason` and `owner`, and after that day the rule applies again. Without `until` it stands as long as the line does, and `check` lists it; without `in` as well, it takes the rule out of the project. `gragas waive` writes such a line. `check` names a line whose rule the release does not hold, or whose path the project does not hold."
+time: 2026-12-28T05:05:00Z

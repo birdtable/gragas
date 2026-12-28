@@ -190,7 +190,7 @@ func (t *tablesOf) answer(rules []appliesRule, packages []appliesPackage, files 
 	for _, f := range files {
 		rows.Files = append(rows.Files, project.FileRow{Path: f, Package: int64(packageFor(packages, f) + 1)})
 	}
-	rows = project.Answered(book, "", declared, nil, rows, project.PathGlob)
+	rows = project.Answered(book, "", declared, project.ScopeFrom, rows, project.PathGlob)
 	for _, a := range rows.Answers {
 		t.rows["rule_answers"] = append(t.rows["rule_answers"], a)
 	}

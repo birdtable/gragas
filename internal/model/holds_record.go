@@ -14,6 +14,7 @@ type HoldsRecord struct {
 	Held, Half, Reader int
 	Open               []OpenRuleRecord
 	Waivers            []WaivedRule
+	LeftOut            []LeftOutRule
 	Places             []FilledPlace
 	// Unjudged are the other rulebooks with rules the check did not judge.
 	Unjudged []UnjudgedRulebook
@@ -57,6 +58,13 @@ type JudgedBy struct{ Path, Digest string }
 type OpenRuleRecord struct {
 	Rule RuleID
 	Why  string
+}
+
+// LeftOutRule is a rule the project leaves out with no last day, and where:
+// "." for the whole project.
+type LeftOutRule struct {
+	Rule RuleID `json:"rule"`
+	Path string `json:"path"`
 }
 
 // WaivedRule is a live waiver: the rule, where, and until which day.

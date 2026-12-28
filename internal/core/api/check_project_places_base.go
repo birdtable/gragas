@@ -202,12 +202,10 @@ func placeWeaker(l project.Loaded, rules baseRules, at weakened, today string, o
 	}
 	pin := strings.TrimPrefix(l.PinPath, l.Folder+"/")
 	for _, id := range held {
-		// a waiver of the rule at the pin's own path clears it, none of a
-		// folder above it
-		if slices.ContainsFunc(l.Records.Waivers.Waivers, func(w model.Waiver) bool {
-			return w.Path == pin && project.WaiverMisses(w, model.RuleID(id), pin, today) == ""
-		}) {
-			out.Exempt = append(out.Exempt, "place "+at.label+": "+id+": weaker than at the merge base, and a waiver at "+l.PinPath+" clears it")
+		// a skip that names the pin clears it, none of a folder
+		// above it
+		if project.SkippedAt(l.Pin.Skips, model.RuleID(id), pin, today) {
+			out.Exempt = append(out.Exempt, "place "+at.label+": "+id+": weaker than at the merge base, and a skip that names "+l.PinPath+" clears it")
 			continue
 		}
 		out.Findings = append(out.Findings, ruleFinding(id, gateFinding(model.GateTrackedFiles, "place "+at.label, l.PinPath, 0,

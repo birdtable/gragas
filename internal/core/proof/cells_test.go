@@ -232,3 +232,40 @@ func (d *draw) Shuffle(n int, swap func(i, j int)) {
 		swap(i, d.IntN(i+1))
 	}
 }
+
+// TestAReviewedCellKeepsItsInputsBesideTwoPathsOfOneStem: a review runs in no
+// folder, and a run is handed the stale cases alone, so a key that looked at
+// the job's paths would be written otherwise than the next plan reads it.
+func TestAReviewedCellKeepsItsInputsBesideTwoPathsOfOneStem(t *testing.T) {
+	t.Parallel()
+	j, _ := inputsJob()
+	before := proof.Inputs(j, j.Cases[2])
+	j.Cases[1].Binding.PairPath = "a.ts"
+	if got := proof.Inputs(j, j.Cases[2]); got != before {
+		t.Errorf("a reviewed case's inputs changed: %s, was %s", got, before)
+	}
+}
+
+// TestOnlyAJobWithTwoPathsOfOneStemHasNewInputs: a run parts two placed
+// paths that differ in their extension alone into two folders, so the cells
+// such a job had are stale; every other job keeps the digest it had. Each
+// digest here was made before the folders were parted.
+func TestOnlyAJobWithTwoPathsOfOneStemHasNewInputs(t *testing.T) {
+	t.Parallel()
+	for name, row := range map[string]struct {
+		path   string
+		before model.Digest
+		kept   bool
+	}{
+		"two extensions of one stem": {"a.ts", "sha256:24f0b298b9db2898cc4892d25bad44fd6b0e0b490813e28c2a9dc4932c113265", false},
+		"a declaration beside it":    {"a.d.go", "sha256:fd4765c0098975453571a6d4a82762b0e29b9daadaa1108528561608feb75bf7", false},
+		"two stems":                  {"b.go", "sha256:3ab2471251ba7f98c7dd406ec8d2445e80d506a586e74a24d3b82172616d496a", true},
+		"one path twice":             {"a.go", "sha256:682c47f7ee110eae054b0958a63b7986626a6f79dc0083e56f5cbde36ce6ae00", true},
+	} {
+		j, c := inputsJob()
+		j.Cases[1].Binding.PairPath = row.path
+		if got := proof.Inputs(j, c); (got == row.before) != row.kept {
+			t.Errorf("%s: inputs %s, before %s, kept %t", name, got, row.before, row.kept)
+		}
+	}
+}

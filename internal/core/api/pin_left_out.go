@@ -1,0 +1,82 @@
+package coreapi
+
+// What the pin's lines of skip leave out of a project's build (spec S16): the
+// build is handed them as left_out, and the plugin leaves the rules out.
+
+import (
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+)
+
+// pinLeftOut is what the lines of skip of the project in folder leave out of
+// its build on day, each rule of book by its id, the folders from the
+// repository's root. A line whose day has passed, or one with an until and no
+// day to judge it on, leaves out nothing.
+func pinLeftOut(book model.Book, folder string, skips []model.Skip, day string) []plugin.RuleLeftOut {
+	held := make(map[model.RuleID]bool, len(book.Rules))
+	for _, r := range book.Rules {
+		held[r.ID] = true
+	}
+	out := []plugin.RuleLeftOut{}
+	for _, s := range project.SkipsByRuleID(skips, book.Rules) {
+		first := ""
+		if len(s.In) > 0 {
+			first = s.In[0]
+		}
+		if !held[model.RuleID(s.Rule)] || project.SkipMisses(s, model.RuleID(s.Rule), first, day) != "" {
+			continue
+		}
+		folders := make([]string, len(s.In))
+		for i, in := range s.In {
+			folders[i] = path.Join(folder, in)
+		}
+		slices.Sort(folders)
+		out = append(out, plugin.RuleLeftOut{Rule: s.Rule, Folders: folders, Until: s.Until})
+	}
+	slices.SortStableFunc(out, func(a, b plugin.RuleLeftOut) int { return strings.Compare(a.Rule, b.Rule) })
+	return out
+}
+
+// withKept is left with what the skips answered for in this run leave out:
+// the pin the plan writes holds them, and a check of it builds without their
+// rules.
+func (o ownSettings) withKept(book model.Book, left []plugin.RuleLeftOut) []plugin.RuleLeftOut {
+	if o.keep == nil || len(o.keep.added) == 0 {
+		return left
+	}
+	out := slices.Concat(left, pinLeftOut(book, o.folder, o.keep.added, o.keep.today))
+	slices.SortStableFunc(out, func(a, b plugin.RuleLeftOut) int { return strings.Compare(a.Rule, b.Rule) })
+	return out
+}
+
+// withoutLeftOut is packages as left leaves them, for a request that takes no
+// left_out: a rule is in no entry of a package whose folder it is left out of,
+// and an entry with no rule left is none.
+func withoutLeftOut(packages []plugin.BuildPackage, left []plugin.RuleLeftOut) []plugin.BuildPackage {
+	out := slices.Clone(packages)
+	for i, pkg := range out {
+		gone := func(rule string) bool {
+			return slices.ContainsFunc(left, func(l plugin.RuleLeftOut) bool {
+				return l.Rule == rule && (len(l.Folders) == 0 || slices.ContainsFunc(l.Folders, func(f string) bool {
+					return pkg.Folder == f || strings.HasPrefix(pkg.Folder, f+"/")
+				}))
+			})
+		}
+		entries := []plugin.BuildEntry{}
+		for _, e := range pkg.Entries {
+			rules := slices.DeleteFunc(slices.Clone(e.Rules), gone)
+			if len(rules) == 0 && len(e.Rules) > 0 {
+				continue
+			}
+			e.Rules = rules
+			entries = append(entries, e)
+		}
+		out[i].Entries = entries
+	}
+	return out
+}

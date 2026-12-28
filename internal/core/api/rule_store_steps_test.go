@@ -26,11 +26,13 @@ func stepRule(strength model.Strength, status model.Status) string {
 	return `{"id":"go.style.1","statement":"Wrap errors.","strength":"` + string(strength) + `","status":"` + string(status) + `","origin":"authored","tags":["go","lang"]` + stepSources + stepPairs + "}\n"
 }
 
-// stepBook is a rulebook with one rule, and the decision a step stands on.
+// stepBook is a rulebook with one rule, the decision a step stands on and the
+// row of one tool.
 func stepBook(rule string) map[string]string {
 	return map[string]string{
 		"history.jsonl": "", "rulebook.json": `{"trial_releases":2}` + "\n", rulesAt: rule,
 		"decisions.jsonl": `{"decision_id":"wrap"}` + "\n",
+		"tools.jsonl":     `{"tool_id":"golangci-lint","description":"Lints Go source.","hand_written_presets":false}` + "\n",
 	}
 }
 
@@ -78,8 +80,11 @@ func TestAPromoteNamesWhatTheRuleLacks(t *testing.T) {
 				t.Fatalf("got %v, want %q", err, tc.want)
 			}
 			var r *model.RuleRefused
-			if tc.decision == "other" && (!errors.As(err, &r) || !strings.Contains(r.Hint, "decisions.jsonl with decision_id, title, text,")) {
-				t.Fatalf("the refusal does not say what row to write: %+v", r)
+			if tc.drop == "both" && (!errors.As(err, &r) || !strings.Contains(r.Hint, "gragas rule edit go.style.1 --source <slug> --apply")) {
+				t.Fatalf("the refusal does not say what command cites a source: %+v", r)
+			}
+			if tc.decision == "other" && (!errors.As(err, &r) || !strings.Contains(r.Hint, "gragas decision new --slug <slug>")) {
+				t.Fatalf("the refusal does not say what command records it: %+v", r)
 			}
 		})
 	}

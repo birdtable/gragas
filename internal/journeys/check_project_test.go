@@ -5,7 +5,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -32,12 +31,7 @@ func projectRepo(t *testing.T, tasks string) string {
 }
 
 // bookPin is the pin of the book beside the project, one JSON line.
-const bookPin = `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"
-
-// pinLine is a pin's line holding the members rest.
-func pinLine(rest string) string {
-	return "{" + rest + "}\n"
-}
+const bookPin = `{"format":1,"rulebooks":[{"name":"example","source":"book"}],"tags":["part:go"]}` + "\n"
 
 // followedWiring are files that hold the hook and CI lines init prints, as a
 // project that added them has, so that check says none of them is missing. Its
@@ -121,7 +115,7 @@ func TestCheckBelowAPinJudgesTheProjectAgainstTheBook(t *testing.T) {
 func TestCheckOfAReleaseNotFetchedIsNotReady(t *testing.T) {
 	t.Parallel()
 	dir := projectRepo(t, "gate")
-	pin := pinLine(`"format":1,"rulebook":"example","source":` + strconv.Quote(filepath.ToSlash(filepath.Join(t.TempDir(), "none.git"))) + `,"tags":["part:go"],"version":"1.0.0"`)
+	pin := onePin(`"name":"example","source":"https://books.invalid/example.git","version":"1.0.0"`, `"part:go"`)
 	filestest.WriteFile(t, filepath.Join(dir, ".gragas", "pin.json"), []byte(pin))
 	lockExample(t, dir)
 	r := run(t, dir, ruleEnv(t), "check")
@@ -199,7 +193,7 @@ func TestTheProjectCheckOfARuleScopedByKindIsAGoldenAt80Columns(t *testing.T) {
 			t.Parallel()
 			env := ruleEnv(t)
 			env["COLUMNS"] = "80"
-			dir := projectRepoOf(t, kindsBook(), `{"format":1,"rulebook":"example","source":"book","tags":["part:go"`+tc.kinds+`]}`+"\n", "lint")
+			dir := projectRepoOf(t, kindsBook(), onePin(`"name":"example","source":"book"`, `"part:go"`+tc.kinds), "lint")
 			holdTiers(t, dir, "lint")
 			r := run(t, dir, env, "check")
 			if r.code != tc.code {

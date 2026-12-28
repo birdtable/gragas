@@ -50,15 +50,13 @@ func (h heldTo) project(t *testing.T, publisher string) (*porttest.World, model.
 				t.Fatal(err)
 			}
 		}
-		pin = strings.Replace(pin, `"version":"0.9.0"`, `"version":"1.0.0"`, 1)
+		pin = pinMovedTo(t, pin, "1.0.0")
 	}
 	files[pinFile] = pin
 	ask := coreapi.ProjectAsk{Today: today, Engine: "v1.0.0", Files: coreapi.ProjectNames{Lock: lockPath},
 		Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}
 	if h.waived {
-		row := strings.ReplaceAll(waiverRow("w-1", "active", "2027-06-01", ""), waiverPath, pinFile)
-		files[waiversFile] = jsonLine("format: 1\n" + strings.ReplaceAll(strings.TrimPrefix(row, "  - "), "\n    ", "\n"))
-		ask.Files.Waivers = waiversFile
+		files[pinFile] = pinSkipping(pin, "go.errors.1", pinFile, "2027-06-01")
 	}
 	if h.names != "" {
 		w.SeedOutside("/names", h.names)

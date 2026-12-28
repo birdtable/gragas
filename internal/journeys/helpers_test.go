@@ -14,6 +14,8 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/treesum"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // ruleEnv is the isolated environment of a rule command: fresh state folders
@@ -81,11 +83,7 @@ func fingerprintOf(t *testing.T, files map[string]string) string {
 		}
 		write(t, dir, filepath.FromSlash(name), body)
 	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer root.Close()
+	root := configtest.Root(t, dir)
 	skip := func(rel string) bool { return rel == ".git" || strings.HasPrefix(rel, ".git/") }
 	sum, _, err := treesum.Sum(root, ".", treesum.Caps{Entries: 20_000, Bytes: 256 << 20, Skip: skip})
 	if err != nil {

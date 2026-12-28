@@ -43,6 +43,8 @@ type UpgradeAsk struct {
 
 	// packages holds what the tags said in this run; Upgrade makes it.
 	packages *upgradePackages
+	// keep takes the weaker lines open to ask.
+	keep *keeping
 }
 
 // ErrNothingToUpgrade is an upgrade whose lock already holds its target, or
@@ -96,16 +98,16 @@ type upgrading struct {
 }
 
 // Upgrade is the change that moves the project ua names from the release its
-// lock holds to its target: the waivers the move re-keys or closes, what the
+// lock holds to its target: the skip lines the move re-keys, what the
 // source withdraws, the pin when it names another release, the files the
 // target places, the lock, and the line of the yes in the project's history,
 // last. The project is read again under the lock, and a file that changed
 // after it was read is refused. A project with no lock is not ready, offering
 // init, and so is one whose source, plugins or releases cannot be read. A lock
-// that names another rulebook, a waivers file an earlier gragas wrote, a target
-// that is older, withdrawn or not listed, an installed build that is not the
-// release chosen, a release or an installed file that is not the one a record
-// holds, and a placed file someone changed or wrote are refused. A target the
+// that names another rulebook, a target that is older, withdrawn or not
+// listed, an installed build that is not the release chosen, a release or an
+// installed file that is not the one a record holds, and a placed file someone
+// changed or wrote are refused. A target the
 // lock holds, or a pin that names a folder, is ErrNothingToUpgrade. What the run
 // says is masked by the names list, and one that cannot be read ends it first.
 func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeAsk) (*Change, *model.Refusal, error) {
@@ -117,7 +119,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	if err != nil {
 		return nil, nil, unreadNotReady(err)
 	}
-	ua.packages = &upgradePackages{}
+	ua.packages, ua.keep = &upgradePackages{}, newKeeping(p, "", names.Mask)
 	first, err := readUpgrade(ctx, p, who, ua, names)
 	if r, stopped, err := upgradeEnding(err); stopped || err != nil {
 		return nil, r, err
@@ -166,6 +168,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 		},
 	}
 	ch = NewChange(p, first.root, spec)
+	ch.ask(ua.keep)
 	ch.closing = func() (string, string) { return cur.closing(ch.ran) }
 	ch.notes = func() []string { return cur.notes }
 	ch.asked = func() []model.WiringLine { return cur.asked }
@@ -243,11 +246,8 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 		}
 		return upgrading{}, err
 	}
-	if old, there := oldRecord(p.Tree, l, pask.Files.Waivers); there {
-		return upgrading{}, refusedUpgrade(advise(carryOver(old, besidePin(l, pask.Files.Waivers))), "%s, so the waivers in it are not among those the upgrade re-keys or closes", unread(old))
-	}
-	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash, publishers: ua.Publishers, packages: ua.packages, said: said, say: say, line: ua.Line}
-	w := upgradeWrite{r: r, by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)}, waivers: rec.Waivers}
+	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash, publishers: ua.Publishers, packages: ua.packages, keep: ua.keep, said: said, say: say, line: ua.Line}
+	w := upgradeWrite{r: r, by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)}}
 	if err := w.read(); err != nil {
 		return upgrading{}, err
 	}

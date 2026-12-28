@@ -23,7 +23,7 @@ import (
 func TestALedgersRefusalHidesAListedName(t *testing.T) {
 	t.Parallel()
 	waive := func(edit func(*model.WaiveRule)) func(*testing.T, port.Ports, coreapi.LedgerAsk) (*coreapi.Change, *model.Refusal, error) {
-		req := model.WaiveRule{Rule: "std.errors.2", Path: "internal/a.go", Reason: "Old code.", Kind: model.WaiverKinds()[0], Owner: "team-a", Expiry: "2027-01-01"}
+		req := model.WaiveRule{Rule: "std.errors.2", Path: "internal/a.go", Reason: "Old code.", Owner: "team-a", Expiry: "2027-01-01"}
 		edit(&req)
 		return func(t *testing.T, p port.Ports, la coreapi.LedgerAsk) (*coreapi.Change, *model.Refusal, error) {
 			t.Helper()
@@ -48,14 +48,12 @@ func TestALedgersRefusalHidesAListedName(t *testing.T) {
 			"no rule of the release the lock names has the id or alias <name>", "gragas waive --help"},
 		"a waiver's path": {waive(func(r *model.WaiveRule) { r.Path = "/work/" + madeUpName + "/a.go" }), madeUpName, nil,
 			`--path "/work/<name>/a.go" is not`, project.WaiveLine},
-		"a waiver's kind, behind an escape": {waive(func(r *model.WaiveRule) { r.Kind = model.WaiverKind("x\u202e" + madeUpName) }), madeUpName, nil,
-			`<name>" is not one of `, project.WaiveLine},
 		"a baseline's rule": {count(func(r *model.CountBaseline) { r.Rule = madeUpName }), madeUpName, nil,
 			"no rule of the release the lock names has the id or alias <name>", "gragas baseline --help"},
 		"a baseline that is not there": {count(func(r *model.CountBaseline) { *r = model.CountBaseline{ID: madeUpName, Count: 1, Counted: true} }), madeUpName, nil,
 			"the baselines file holds no baseline <name>, and a new one gives --rule", project.BaselineLine},
-		"an old record's folder": {waive(func(*model.WaiveRule) {}), madeUpName, map[string]string{".gragas/" + madeUpName + "/w.yaml": "a\n"},
-			".gragas/<name>/w.yaml is not read any more", "save it as .gragas/<name>/w.json"},
+		"an old record's folder": {count(func(*model.CountBaseline) {}), madeUpName, map[string]string{".gragas/" + madeUpName + "/b.yaml": "a\n"},
+			".gragas/<name>/b.yaml is not read any more", "save it as .gragas/<name>/b.json"},
 	} {
 		for list, hidden := range map[string]bool{hashOf(c.word): true, "^" + c.word + "$\n": true, otherHash(): false} {
 			p, la := ledgerIn(t, list, ledgerFiles(madeUpName))
@@ -189,7 +187,7 @@ func TestACommentThatCannotBeFilledInHidesAListedName(t *testing.T) {
 	p := wiringPlugin("lint-a", nil)
 	p.Facts.Waive = &plugin.Waive{Comment: "// \u202e" + madeUpName + " {"}
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "lint-a", Version: "1.0.0"}, p)
-	g := project.Waived{Waiver: model.Waiver{ID: "w-3", Rule: "go.errors.1"}, Bindings: []model.Binding{{Tool: "lint-a", Key: "plain"}}}
+	g := project.Waived{Skip: model.Skip{Rule: "go.errors.1"}, Bindings: []model.Binding{{Tool: "lint-a", Key: "plain"}}}
 	for list, want := range map[string]string{
 		madeUpHash():              "the suppression comment of lint-a: it cannot be filled in, and it holds a name on the names list and is not given",
 		hashOf("lint a"):          "the suppression comment of <name>: ",

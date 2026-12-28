@@ -41,7 +41,9 @@ the tool entry, severity, rung and run point, what the proof says
 of it and the preset file it is written to. The rule is asked for
 by its id or by an alias it had before it was renumbered. With a
 tool and an entry key it says which rules are bound to that entry, or that
-no rule explains it. The page and explorer links are printed where
+no rule explains it. In a rulebook several ids may be asked in one
+call, which reads the rulebook once: each rule is answered in the order
+asked, and an id no rule has refuses the whole call. The page and explorer links are printed where
 the rulebook's identity gives a base address, and never guessed. It
 reads and changes nothing.
 
@@ -70,15 +72,33 @@ fingerprint. Beside that it writes the explain index and the config
 cache, which are no record, and nothing else.
 
   gragas explain <id>
+  gragas explain <id> <id> ...
   gragas explain <tool> <key>
   gragas explain <path>`
 
 // New is the cobra command, drawn through the session of the run.
 func New(s kit.Session) *cobra.Command {
 	return &cobra.Command{
-		Use: "explain <id> | <tool> <key> | <path>", Short: Row().Summary, Long: long, Args: cobra.RangeArgs(1, 2),
+		Use: "explain <id> | <tool> <key> | <path>", Short: Row().Summary, Long: long, Args: words,
 		RunE: func(c *cobra.Command, args []string) error { return s.Exit(run(c, s, args)) },
 	}
+}
+
+// several says args asks for several rules by id: more than one word, the
+// first of them of a rule id's form, which no tool's name has.
+func several(args []string) bool { return len(args) > 1 && coreapi.IsRuleID(args[0]) }
+
+// words takes one or two words, or any number of rule ids.
+func words(c *cobra.Command, args []string) error {
+	if !several(args) {
+		return cobra.RangeArgs(1, 2)(c, args)
+	}
+	for _, a := range args[1:] {
+		if !coreapi.IsRuleID(a) {
+			return fmt.Errorf("%q is no rule id: where the first word is one, every word is one", a)
+		}
+	}
+	return nil
 }
 
 func run(c *cobra.Command, s kit.Session, args []string) int {
@@ -87,9 +107,12 @@ func run(c *cobra.Command, s kit.Session, args []string) int {
 	}
 	var e model.Explained
 	var err error
-	if len(args) == 1 {
+	switch {
+	case len(args) == 1:
 		e, err = s.ExplainRule(c.Context(), args[0])
-	} else {
+	case several(args):
+		e, err = s.ExplainRule(c.Context(), args[0], args[1:]...)
+	default:
 		e, err = s.ExplainEntry(c.Context(), args[0], args[1])
 	}
 	if err != nil {
@@ -135,6 +158,8 @@ func said(e model.Explained) string {
 		return fmt.Sprintf("%s is now %s", e.Asked, e.Alias)
 	case e.Tool != "":
 		return fmt.Sprintf("%s %s is bound by %s", e.Tool, e.Entry, model.Plural(len(e.Rules), "rule"))
+	case len(e.Rules) > 1:
+		return model.Plural(len(e.Rules), "rule") + " explained"
 	}
 	r := e.Rules[0]
 	return fmt.Sprintf("%s: %s", r.Rule, standing(r))
@@ -154,9 +179,7 @@ func lead(e model.Explained) []model.Block {
 	}
 	for _, r := range e.Rules {
 		out = append(out, model.Heading{Text: fmt.Sprintf("%s: %s (%s)", r.Rule, standing(r), r.Status)})
-		if r.Demoted != "" {
-			out = append(out, model.Note{Text: "demoted to proposed: " + r.Demoted})
-		}
+		out = append(out, before(r)...)
 		if len(r.Bindings) == 0 {
 			out = append(out, model.Note{Text: "bound to no tool entry"})
 		} else {
@@ -179,6 +202,19 @@ func lead(e model.Explained) []model.Block {
 		if len(links) > 0 {
 			out = append(out, model.Note{Text: strings.Join(links, ", ")})
 		}
+	}
+	return out
+}
+
+// before are the notes of r above its bindings: the id it was asked by where
+// that is an old one, in an answer of several, and the reason of a demote.
+func before(r model.ExplainedRule) []model.Block {
+	var out []model.Block
+	if r.Asked != "" && r.Asked != string(r.Rule) {
+		out = append(out, model.Note{Text: fmt.Sprintf("%s is now %s", r.Asked, r.Rule)})
+	}
+	if r.Demoted != "" {
+		out = append(out, model.Note{Text: "demoted to proposed: " + r.Demoted})
 	}
 	return out
 }

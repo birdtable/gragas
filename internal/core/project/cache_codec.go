@@ -35,7 +35,7 @@ func encodeIndex(idx Index) (canon.Object, error) {
 		}
 		preset = append(preset, o)
 	}
-	return canon.Object{"lock": canon.String(idx.Lock), "book": canon.String(idx.Book), "manifests": ms, "rows": rows, "preset": preset, "implies": encodeImplications(idx.Implies),
+	return canon.Object{"lock": canon.String(idx.Lock), "book": canon.String(idx.Book), "manifests": ms, "rows": rows, "preset": preset, "by_hand": canonStrs(idx.ByHand), "implies": encodeImplications(idx.Implies),
 		"docs_url": canon.String(idx.DocsURL), "explorer_url": canon.String(idx.ExplorerURL)}, nil
 }
 
@@ -171,6 +171,13 @@ func decodeIndex(body canon.Object) (Index, bool) {
 	}
 	if idx.Implies, ok = decodeImplies(body["implies"]); !ok {
 		return Index{}, false
+	}
+	byHand, ok := strList(body["by_hand"])
+	if !ok {
+		return Index{}, false
+	}
+	if len(byHand) > 0 {
+		idx.ByHand = byHand
 	}
 	preset, ok := body["preset"].(canon.Array)
 	if !ok {

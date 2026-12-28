@@ -50,11 +50,22 @@ func fixtureChecked(t *testing.T, name string) model.ProjectCheck {
 		"v3/rulemap.schema.json")
 	fetched, sum := fixtureRelease(t, w)
 	files := filesBelow(t, path.Join(fixtureProjects, name))
-	root := w.Seed("/proj", files)
 	pin, err := project.ParsePin(w.Ports().FileNames, ".gragas/pin.json", []byte(files[".gragas/pin.json"]))
 	if err != nil {
 		t.Fatalf("the %s fixture's pin: %v", name, err)
 	}
+	// each fixture project's skip is given to the pin here, one that runs in the
+	// clean one and one that ended in the weakened one. The weakened one also
+	// keeps a waivers file of the old kind, which check says is not read
+	skip, at := skipAt("go.errors.1", "legacy", "2027-06-30"), "/proj-without"
+	if name == "weakened" {
+		skip, at = skipAt("go.errors.1", "old", "2026-10-01"), "/proj-with"
+		files[".gragas/waivers.jsonl"] = "{}\n"
+	}
+	// the project holds the path the skip is in
+	files[skip.In[0]+"/kept.txt"] = "kept\n"
+	root := w.Seed(at, files)
+	pin.Skips = []model.Skip{skip}
 	index := maps.Clone(files)
 	delete(index, ".gragas/state.json")
 	base := maps.Clone(index)
@@ -113,7 +124,7 @@ func listed(p model.ProjectCheck) string {
 // control of every kind the weakened one plants: a kind the weakened list
 // holds is never in the clean one, and the clean one holds no finding.
 // Planted failure: the weakened project's state file names its release
-// withdrawn, its waiver file holds an expired waiver, its baseline counts
+// withdrawn, its pin holds a skip that has ended, its baseline counts
 // past its zero-by and above the count at the merge base; the clean one's
 // do not. A kind the check learns to find in the weakened project joins its list
 // and this one.

@@ -37,7 +37,7 @@ func recordedBaseChecks(l project.Loaded, was, now []model.HeldCheck, rules base
 			continue
 		}
 		f := gateFinding(model.GateRecordedAskWeakened, rule, c.file, 0, msg,
-			"write it back in "+c.file+", or keep a row of the rule there and write a waiver for the rule with the path "+ask.Files.Checks)
+			"write it back in "+c.file+", or keep a row of the rule there and write a skip of the rule with in "+ask.Files.Checks+", until, reason and owner")
 		f.Advisory = released(l) && !mustRule(rules.book, w.Rule)
 		c.out.Findings = append(c.out.Findings, f)
 	}
@@ -50,7 +50,7 @@ func withoutTheRun(was []model.HeldCheck, rule, checks string) string {
 	if !slices.ContainsFunc(was, func(w model.HeldCheck) bool { return w.Rule == rule && w.Recorded != nil }) {
 		return ""
 	}
-	return "; to go on without its recorded run, keep the row, take recorded out of it and write a waiver for the rule with the path " + checks
+	return "; to go on without its recorded run, keep the row, take recorded out of it and write a skip of the rule with in " + checks + ", until, reason and owner"
 }
 
 // askedRow is a row by its rule and its command.
@@ -139,17 +139,11 @@ func (c *recordedCheck) lineOnce(msg string) {
 	}
 }
 
-// checksWaiver is the active waiver of the project that stands for the rule at its checks file, and whether there is one.
-// One whose expiry is past, or cannot be told since no date was given, stands for nothing.
+// checksWaiver says whether a skip that names the checks file stands for the rule.
+// One past its until, or whose until cannot be told since no date was given,
+// stands for nothing.
 func checksWaiver(l project.Loaded, ask ProjectAsk, rule string) (string, bool) {
-	today := dateOf(ask.Today)
-	i := slices.IndexFunc(l.Records.Waivers.Waivers, func(w model.Waiver) bool {
-		return w.State == model.WaiverActive && w.Rule == rule && w.Path == ask.Files.Checks && w.Expiry >= today
-	})
-	if today == "" || i < 0 {
-		return "", false
-	}
-	return l.Records.Waivers.Waivers[i].ID, true
+	return "", project.SkippedAt(l.Pin.Skips, model.RuleID(rule), ask.Files.Checks, dateOf(ask.Today))
 }
 
 // mustRule is whether the book holds the rule as a must rule in force. No finding about another one ends a check.

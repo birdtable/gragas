@@ -7,6 +7,7 @@ internal/cli/cmd/cache
 internal/cli/cmd/check
 internal/cli/cmd/contract
 internal/cli/cmd/coverage
+internal/cli/cmd/decision
 internal/cli/cmd/docs
 internal/cli/cmd/explain
 internal/cli/cmd/explorer
@@ -20,6 +21,7 @@ internal/cli/cmd/query
 internal/cli/cmd/release
 internal/cli/cmd/rule
 internal/cli/cmd/schema
+internal/cli/cmd/source
 internal/cli/cmd/status
 internal/cli/cmd/tags
 internal/cli/cmd/tools

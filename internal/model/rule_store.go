@@ -32,6 +32,8 @@ type NewStoredRule struct {
 	// Statement is the rule in one sentence and Strength how firmly it binds.
 	Statement string
 	Strength  Strength
+	// Sources are the slugs of the sources the statement rests on.
+	Sources []string
 }
 
 // EditStoredRule is the request of rule edit over the store: the words of a
@@ -45,6 +47,9 @@ type EditStoredRule struct {
 	// Owner is the name in the rule's tag of dimension owner.
 	Owner            *string
 	ReviewBy, ZeroBy *string
+	// Sources are the slugs of sources to cite; an edit adds them and takes
+	// none away.
+	Sources []string
 }
 
 // RetireStoredRule is the request of rule retire over the store: the rule

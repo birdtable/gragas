@@ -50,7 +50,7 @@ type recordedCase struct {
 
 // waived is what a case may change beside its row.
 type waived struct {
-	waivers []model.Waiver
+	waivers []model.Skip
 	noGit   bool
 	undated bool
 }
@@ -112,7 +112,7 @@ func (c recordedCase) check(t *testing.T) model.ProjectCheck {
 	}
 	l.Folder = c.folder
 	l.Records.Checks = &model.HeldChecks{Format: 1, Checks: []model.HeldCheck{row}}
-	l.Records.Waivers.Waivers = more.waivers
+	l.Pin.Skips = more.waivers
 	head := model.HeadTree{Commit: commit, Tree: tree, Untracked: []string{}}
 	if c.head != nil {
 		c.head(&head)
@@ -173,7 +173,7 @@ func TestARecordedRunIsHeldToItsRule(t *testing.T) {
 	fault := slices.Clone(goodItems())
 	fault[2] = strings.Replace(fault[2], "conflict", "not-found", 1)
 	waive := func(expiry string) func(*porttest.World, *model.HeldCheck, *waived) {
-		return waiveBut(func(w *model.Waiver, _ *waived) { w.Expiry = expiry })
+		return waiveBut(func(w *model.Skip, _ *waived) { w.Until = expiry })
 	}
 	none := []model.GateKind(nil)
 	missing, refused := []model.GateKind{model.GateRecordedRunMissing}, []model.GateKind{model.GateRecordedRunRefused}

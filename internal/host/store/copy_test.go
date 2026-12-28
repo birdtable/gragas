@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/go-sql/ddl"
 	testenv "github.com/birdtable/go-testkit"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -153,6 +154,7 @@ func (w writer) Remove(root model.Root, path string) error {
 // cacheOf is a Cache in a fresh folder whose copies are counted in builds.
 func cacheOf(t *testing.T, threshold int, builds *atomic.Int32) *Cache {
 	t.Helper()
+	configtest.NoOpenFiles(t)
 	dir := model.Root(t.TempDir())
 	return &Cache{Dir: dir, Version: "v1", Threshold: threshold, Lock: &lock{}, Writer: writer{root: dir, builds: builds}}
 }

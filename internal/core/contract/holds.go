@@ -33,6 +33,9 @@ func ReadHolds(data []byte, s Schemas) (model.HoldsRecord, error) {
 		Waivers: mapped(doc.Waivers, func(w mc.HoldsDocumentWaivers) model.WaivedRule {
 			return model.WaivedRule{Rule: string(w.Rule), Path: string(w.Path), Until: string(w.Until)}
 		}),
+		LeftOut: mapped(doc.LeftOut, func(r mc.HoldsDocumentLeftOut) model.LeftOutRule {
+			return model.LeftOutRule{Rule: model.RuleID(r.Rule), Path: string(r.Path)}
+		}),
 		OwnUnexplained: doc.OwnUnexplained,
 		Suppressed:     readSuppressed(doc.Suppressed),
 		Unjudged: mapped(doc.Unjudged, func(u mc.HoldsDocumentUnjudged) model.UnjudgedRulebook {
@@ -67,6 +70,7 @@ func EncodeHolds(h model.HoldsRecord) ([]byte, error) {
 		Holds:    mc.HoldsDocumentHolds{Held: h.Held, Half: h.Half, Reader: h.Reader, Open: []mc.HoldsDocumentHoldsOpen{}},
 		Waivers:  []mc.HoldsDocumentWaivers{},
 		Unjudged: []mc.HoldsDocumentUnjudged{},
+		LeftOut:  []mc.HoldsDocumentLeftOut{},
 
 		OwnUnexplained: h.OwnUnexplained,
 	}
@@ -95,6 +99,11 @@ func EncodeHolds(h model.HoldsRecord) ([]byte, error) {
 		return cmp.Or(cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.Path, b.Path), cmp.Compare(a.Until, b.Until))
 	}) {
 		doc.Waivers = append(doc.Waivers, mc.HoldsDocumentWaivers{Rule: mc.ID(w.Rule), Path: mc.TextOrEmpty(w.Path), Until: mc.Date(w.Until)})
+	}
+	for _, r := range slices.SortedFunc(slices.Values(h.LeftOut), func(a, b model.LeftOutRule) int {
+		return cmp.Or(cmp.Compare(a.Rule, b.Rule), cmp.Compare(a.Path, b.Path))
+	}) {
+		doc.LeftOut = append(doc.LeftOut, mc.HoldsDocumentLeftOut{Rule: mc.ID(r.Rule), Path: mc.Text(r.Path)})
 	}
 	for _, p := range slices.SortedFunc(slices.Values(h.Places), func(a, b model.FilledPlace) int { return cmp.Compare(a.Place, b.Place) }) {
 		doc.Places = append(doc.Places, mc.HoldsDocumentPlaces{Place: mc.Text(p.Place), Values: mapped(p.Values, func(v string) mc.Text { return mc.Text(v) })})

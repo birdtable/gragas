@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	testenv "github.com/birdtable/go-testkit"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // putWhole is replaceIn as the tests below call it.
@@ -42,11 +44,7 @@ func TestReplaceInHoldsTheWriteToTheRoot(t *testing.T) {
 			target = filepath.Join("..", "outside")
 		}
 		testenv.Link(t, target, filepath.Join(dir, "out"))
-		root, err := os.OpenRoot(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = root.Close() })
+		root := configtest.Root(t, dir)
 		if err := putWhole(root, filepath.Join("out", "x"), []byte("x")); err == nil {
 			t.Errorf("climb %v: a write through a link out of the root was not refused", climb)
 		}
@@ -60,11 +58,7 @@ func TestReplaceInHoldsTheWriteToTheRoot(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "a"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
+	root := configtest.Root(t, dir)
 	for _, p := range []string{".", filepath.Join("a", ".."), "", filepath.Join("..", "x"), filepath.Join(above, "x")} {
 		if err := putWhole(root, p, []byte("x")); err == nil {
 			t.Errorf("%q: a path that is no file inside the root was not refused", p)

@@ -20,6 +20,9 @@ func recordKeys() []string {
 // id), the same the overlay contract reads a record's first line with.
 var subjectForm = regexp.MustCompile(`^[a-z]+\.[a-z0-9]+(?:-[a-z0-9]+)*\.[1-9][0-9]*$`)
 
+// IsRuleID says s has the form of a rule id.
+func IsRuleID(s string) bool { return subjectForm.MatchString(s) }
+
 // ReadRecord reads the one binding record data, which stands at path below
 // the rulebook's folder (S34, S70): its subject on the first line, then the
 // binding the rulebook holds the borrowed rule to, in the keys of a rule's

@@ -24,5 +24,6 @@ A query runs where the store has loaded that rulebook folder, as `.read docs/org
 
 | File | Answers |
 |---|---|
+| `left-out.sql` | the rules each project leaves out with no last day, in the whole project or at a path; a file of a contract before 3.2 gives no row, which does not say its project leaves none out |
 | `unheld-rules.sql` | the rules in force that no tool and no reader holds in a project, with why; a rule held in part is not among them, nor is a rule of a parent or an imported rulebook, one that an overlay dropped included; `unjudged` in the project's holds file tells of the parents' and imports' rules that the check did not judge |
 | `waivers-by-end.sql` | every project's live waivers of the pinned rulebook's own rules, the nearest end first |

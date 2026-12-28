@@ -55,6 +55,7 @@ func statusHolds(p port.Ports, l project.Loaded, files ProjectNames, contracts p
 	}
 	out := &model.StatusHolds{Counts: &model.HoldsCounts{
 		Held: got.Held, Half: got.Half, Reader: got.Reader, Open: []model.StatusOpen{},
+		LeftOut: append([]model.LeftOutRule{}, got.LeftOut...),
 	}}
 	for _, o := range got.Open {
 		out.Counts.Open = append(out.Counts.Open, model.StatusOpen(o))

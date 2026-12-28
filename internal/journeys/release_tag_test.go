@@ -223,7 +223,7 @@ func TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag(t *testing.T) {
 	ends(t, "init from the tag", r, 0, "done")
 	pin := read(t, project, filepath.Join(".gragas", "pin.json"))
 	lock := read(t, project, filepath.Join(".gragas", "lock.json"))
-	if !strings.Contains(pin, `"version":"`+version+`"`) || !strings.Contains(lock, `"fingerprint":"`+fingerprint+`"`) {
+	if !strings.Contains(strings.Join(strings.Fields(pin), ""), `"version":"`+version+`"`) || !strings.Contains(lock, `"fingerprint":"`+fingerprint+`"`) {
 		t.Errorf("the pin is\n%s\nand the lock\n%s\nwant release %s at %s", pin, lock, version, fingerprint)
 	}
 }

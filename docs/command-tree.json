@@ -542,6 +542,105 @@
       "json_kind": "coverage"
     },
     {
+      "path": "gragas decision",
+      "state": "built",
+      "positionals": "",
+      "context": "rulebook",
+      "flags": null,
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
+      "path": "gragas decision new",
+      "state": "built",
+      "positionals": "",
+      "context": "rulebook",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "rejected",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "An option not taken, with why"
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "default": "",
+          "usage": "The name it is cited by"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "default": "",
+          "usage": "What was decided, and why"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "default": "",
+          "usage": "What it is called"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
       "path": "gragas docs",
       "state": "built",
       "positionals": "",
@@ -771,12 +870,6 @@
           "type": "string",
           "default": "",
           "usage": "The base URL of the published pages"
-        },
-        {
-          "name": "fresh",
-          "type": "bool",
-          "default": "false",
-          "usage": "In a project, replace a changed placed file by the release's, after a yes at a terminal"
         },
         {
           "name": "from",
@@ -1955,6 +2048,12 @@
           "usage": "Who answers for it: the name in an owner tag"
         },
         {
+          "name": "source",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A source it rests on, by its slug"
+        },
+        {
           "name": "statement",
           "type": "string",
           "default": "",
@@ -2018,6 +2117,12 @@
           "type": "string",
           "default": "",
           "usage": "The concern, as part.concern"
+        },
+        {
+          "name": "source",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A source it rests on, by its slug"
         },
         {
           "name": "statement",
@@ -2185,6 +2290,111 @@
         }
       ],
       "json_kind": "schema"
+    },
+    {
+      "path": "gragas source",
+      "state": "built",
+      "positionals": "",
+      "context": "rulebook",
+      "flags": null,
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
+      "path": "gragas source new",
+      "state": "built",
+      "positionals": "",
+      "context": "rulebook",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "attribution",
+          "type": "string",
+          "default": "",
+          "usage": "Who wrote it"
+        },
+        {
+          "name": "locator",
+          "type": "string",
+          "default": "",
+          "usage": "Where it is: a URL, an ISBN, a DOI, an RFC or a decision's slug"
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "default": "",
+          "usage": "The name it is cited by"
+        },
+        {
+          "name": "source-kind",
+          "type": "string",
+          "default": "",
+          "usage": "standard, guide, study, incident, decision-record, vendor-document or own-decision"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "default": "",
+          "usage": "What it is called"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
     },
     {
       "path": "gragas status",
@@ -2510,25 +2720,13 @@
           "name": "path",
           "type": "string",
           "default": "",
-          "usage": "The file, folder or pattern the waiver covers, relative to the project's root"
+          "usage": "The file or folder the waiver covers, relative to the project's root; . for all of it"
         },
         {
           "name": "reason",
           "type": "string",
           "default": "",
           "usage": "Why it is done, on one line, as the record keeps it"
-        },
-        {
-          "name": "ticket",
-          "type": "string",
-          "default": "",
-          "usage": "A tracker reference, if there is one"
-        },
-        {
-          "name": "waiver-kind",
-          "type": "string",
-          "default": "",
-          "usage": "Why the waiver stands: false-positive, planned-fix, accepted-risk, legacy"
         },
         {
           "name": "waiver-owner",

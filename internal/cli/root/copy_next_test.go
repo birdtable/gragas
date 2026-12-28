@@ -75,7 +75,10 @@ func TestAReadingCommandOverACopyThatChangedNamesWhatMendsIt(t *testing.T) {
 					if _, err := w.Ports().Medium.Release(t.Context(), lineFrom, "1.1.0"); err != nil {
 						t.Fatal(err)
 					}
-					pin = strings.Replace(pin, `"version":"1.0.0"`, `"version":"1.1.0"`, 1)
+					at := pin
+					if pin = strings.Replace(at, `"version": "1.0.0"`, `"version": "1.1.0"`, 1); pin == at {
+						t.Fatalf("the pin's version was not found in it:\n%s", pin)
+					}
 				}
 				copied := maps.Clone(planted)
 				if c.whole {

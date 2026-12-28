@@ -279,3 +279,27 @@ func TestStatusOfAListThatTakesAWithdrawalBackIsNotCheckedAndWritesNothing(t *te
 		t.Errorf("status wrote after a refused list: %q, want %q", got, body)
 	}
 }
+
+// TestStatusGivesNoCountForAHoldsFileWithNoLeftOut: the built binary reads a
+// holds file as a contract before 3.2 wrote it, which says nothing of the
+// rules left out, and says it cannot be read; the same file with left_out is
+// read, and set aside for its release.
+// Risk: a file that does not say what is left out gives a count, as if none
+// were.
+func TestStatusGivesNoCountForAHoldsFileWithNoLeftOut(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	dir := projectRepo(t, "gate")
+	const record = `{"contract":"3.1","format":3,"holds":{"held":1,"half":0,"reader":0,"open":[]},"lock_digest":"",` +
+		`"made_over":[],"own_unexplained":null,"pin":{"rulebook":"other","version":"1.0.0"},"suppressed":null,` +
+		`"unjudged":[],"waivers":[]}` + "\n"
+	for body, want := range map[string]string{
+		record: "not compared: it cannot be read",
+		strings.Replace(record, `"made_over"`, `"left_out":[],"made_over"`, 1): "not compared: it was made over another release than the pin names",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, ".gragas", "holds.json"), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		ends(t, "status", run(t, dir, env, "status"), 0, "How many rules hold is "+want+".")
+	}
+}

@@ -53,8 +53,9 @@ whole gragas check found them, each
 tool of the release's tested set beside the version this
 machine last found, and the last fetch. It warns of an
 archived rulebook, a withdrawn release, a gragas below
-the release's minimum and a lock that holds another
-release than the pin. For a release it holds the pin to
+the release's minimum, a lock that holds another release
+than the pin, and an installed package that is not the
+release the lock records. For a release it holds the pin to
 the withdrawn list: a list this machine fetched recently
 enough speaks as it is, and an older one is read again at
 the source and kept in this machine's state file, the one
@@ -95,7 +96,7 @@ func ended(s kit.Session, err error) int {
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, again, s.Line), "gragas version")})
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, again, s.Line), coreapi.NextOf(err, "gragas version"))})
 	}
 	if said, ok := errors.AsType[kit.Said](err); ok {
 		return s.End(kit.Ending{Word: model.Failed, What: said.What, Steps: said.Steps})
@@ -181,14 +182,33 @@ func held(p model.ProjectStatus) []model.Block {
 		fmt.Sprintf("a reader judges: %d", n.Reader),
 		fmt.Sprintf("open: %d", len(n.Open)),
 	}})
-	if len(n.Open) == 0 {
-		return out
+	return append(append(out, openRules(n.Open)...), leftOutRules(n.LeftOut)...)
+}
+
+// openRules is the table of the rules nothing holds.
+func openRules(open []model.StatusOpen) []model.Block {
+	rows := [][]string{}
+	for _, o := range open {
+		rows = append(rows, []string{string(o.Rule), o.Why})
 	}
-	t := model.Table{Columns: []model.Column{{Title: "open rule", Priority: 9}, {Title: "why", Priority: 7}}}
-	for _, o := range n.Open {
-		t.Rows = append(t.Rows, []string{string(o.Rule), o.Why})
+	return pairs("open rule", "why", rows)
+}
+
+// leftOutRules is the table of the rules left out with no last day.
+func leftOutRules(left []model.LeftOutRule) []model.Block {
+	rows := [][]string{}
+	for _, r := range left {
+		rows = append(rows, []string{string(r.Rule), r.Path})
 	}
-	return append(out, t)
+	return pairs("left out with no end", "path", rows)
+}
+
+// pairs is a table of two columns, nothing where it has no row.
+func pairs(first, second string, rows [][]string) []model.Block {
+	if len(rows) == 0 {
+		return nil
+	}
+	return []model.Block{model.Table{Columns: []model.Column{{Title: first, Priority: 9}, {Title: second, Priority: 7}}, Rows: rows}}
 }
 
 // toldOf is a value, or "none" and why.

@@ -45,7 +45,7 @@ func undeclaredProject(t *testing.T, when, kinds string) func(folder string, arg
 		"book/tools.jsonl":       lines(`{"tool_id":"golangci-lint","description":"d","hand_written_presets":false}`),
 		"book/rule_scopes.jsonl": readIn(t, book, "rule_scopes.jsonl") + lines(`{"rule_id":"go.a.5","scope_id":"command"}`),
 		"book/exemptions.jsonl":  lines(`{"rule_id":"go.a.4","scope_id":"command","reason":"A command says it by itself."}`),
-		".gragas/pin.json":       `{"format":1,"rulebook":"my-rules","source":"book","tags":[` + kinds + `"part:go"]}` + "\n",
+		".gragas/pin.json":       onePin(`"name":"my-rules","source":"book"`, kinds+`"part:go"`),
 	})
 	if kinds == noKind {
 		// Check stops at a manifest that names what its pin does not.
@@ -252,7 +252,7 @@ func TestAQueryInAHookPrintsTheSame(t *testing.T) {
 		}
 	}
 	mistyped, nowhere := queryProject(t)
-	writeFiles(t, mistyped, map[string]string{".gragas/pin.json": `{"format":1,"rulebook":"my-rules","source":"bok","tags":["part:go"]}` + "\n"})
+	writeFiles(t, mistyped, map[string]string{".gragas/pin.json": onePin(`"name":"my-rules","source":"bok"`, `"part:go"`)})
 	for name, c := range map[string]struct {
 		run         func(string, ...string) (int, string)
 		folder, sql string

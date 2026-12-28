@@ -108,7 +108,7 @@ func PlanRuleBind(ctx context.Context, p port.Ports, ask BindAsk, req model.Bind
 		entry.Changed = append(entry.Changed, model.FieldChange{Field: "pairs"})
 	}
 	ch := ruleChange{argv: argv, kept: kept, summary: "bind " + string(req.ID), rule: storedOf(row), entry: entry, writes: append(made.writes, writes...), moved: moved, copies: given}
-	plan, err := b.plan(ctx, p, ch)
+	plan, err := b.planWithTool(ctx, p, bound.Tool, ch)
 	if err != nil {
 		return nil, err
 	}

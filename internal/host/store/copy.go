@@ -317,7 +317,7 @@ func (c *Cache) open(ctx context.Context, folder, name string, l query.Limits) (
 	if err != nil {
 		return want, nil, fmt.Errorf("store: load: the speed copy: %w", err)
 	}
-	return want, &rulebook{run: run, dir: dir, remove: remove}, nil
+	return want, &rulebook{run: run, limit: l.Timeout, dir: dir, remove: remove}, nil
 }
 
 // sumOf is the digest kept beside the copy name in folder, or "" when there is

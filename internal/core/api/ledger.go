@@ -52,11 +52,16 @@ type ledgerKind[F, Q any, G interface{ Unchanged() bool }] struct {
 	inForm func(file string, data []byte, have F) error
 }
 
-// waiversLedger is the waivers file, which waive adds to.
-func waiversLedger() ledgerKind[model.Waivers, model.WaiveRule, project.Waived] {
-	return ledgerKind[model.Waivers, model.WaiveRule, project.Waived]{
-		what: "waivers", fields: project.WaiveFields, parse: project.ParseWaivers,
-		apply: project.Waive, inForm: project.WaiversInForm,
+// skipLedger is the pin, which waive adds a skip line to. It is spliced, so it
+// need be in no form of gragas's.
+func skipLedger(p port.Ports) ledgerKind[model.Pin, model.WaiveRule, project.Waived] {
+	return ledgerKind[model.Pin, model.WaiveRule, project.Waived]{
+		what: "pin", fields: project.WaiveFields,
+		parse: func(file string, data []byte) (model.Pin, error) { return project.ParsePin(p.FileNames, file, data) },
+		apply: func(pin model.Pin, req model.WaiveRule, rules []model.Rule, today, _ string) (project.Waived, error) {
+			return project.Waive(pin.Skips, req, rules, today)
+		},
+		inForm: func(string, []byte, model.Pin) error { return nil },
 	}
 }
 
@@ -194,14 +199,16 @@ func refusedAt(label string, err error, mask func(string) string) error {
 
 // ledgerWrite is how a ledger command plans and writes what its request
 // makes of the file, G: the plan of a reading for the command named, the
-// bytes it writes the file whole with, and the closing words. A plan may
+// bytes it writes the file with, and the closing words. A plan may
 // read more than the ledger (waive opens the plugins for their suppression),
 // so it takes the plan's context and may end it with an error. The names list
 // hides its names in what a screen shows of the plan, and in the closing words.
 type ledgerWrite[G any] struct {
 	plan    func(ctx context.Context, r ledgerRead[G], command string, mask func(string) string) (model.Plan, error)
-	render  func(G) ([]byte, error)
+	render  func(was []byte, g G) ([]byte, error)
 	closing func(g G, say func(string) string) string
+	// unchanged, when set, is what a run with nothing to write still names.
+	unchanged func(r ledgerRead[G], mask func(string) string) string
 }
 
 // ledgerChange is the change la asks of its ledger, as rw plans and writes
@@ -233,9 +240,9 @@ func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context
 			if len(d.Changes) == 0 {
 				return nil, nil
 			}
-			data, err := rw.render(cur.got)
+			data, err := rw.render(cur.data, cur.got)
 			if err != nil {
-				return nil, err
+				return nil, pinRefused(err)
 			}
 			t := model.Target{Path: cur.file, Data: data}
 			if cur.exists {
@@ -246,7 +253,19 @@ func ledgerChange[F, Q any, G interface{ Unchanged() bool }](ctx context.Context
 	}
 	ch := NewChange(p, first.root, spec)
 	ch.closing = func() (string, string) { return rw.closing(cur.got, mask), "" }
+	if rw.unchanged != nil {
+		ch.unchanged = func() string { return rw.unchanged(cur, mask) }
+	}
 	return ch, nil, nil
+}
+
+// pinRefused is err as a refusal where a writer of the pin refused the file,
+// and err itself otherwise.
+func pinRefused(err error) error {
+	if fe, ok := errors.AsType[*project.FileError](err); ok {
+		return &apply.RefusedError{Reason: fe.Error()}
+	}
+	return err
 }
 
 // ledgerRefusal is err as the refusal a ledger command ends on: a field of

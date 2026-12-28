@@ -466,10 +466,15 @@ func (k kitSession) ContractFixture(ctx context.Context, out string, apply bool)
 	return got, nil
 }
 
-// ExplainRule says what the rulebook of the working folder holds of a rule.
-func (k kitSession) ExplainRule(ctx context.Context, asked string) (model.Explained, error) {
+// ExplainRule says what the rulebook of the working folder holds of a rule,
+// or of several, reading it once.
+func (k kitSession) ExplainRule(ctx context.Context, asked string, more ...string) (model.Explained, error) {
 	return onlyRead(ctx, k, func(ctx context.Context, p port.Ports, r model.Root) (model.Explained, error) {
-		return coreapi.ExplainRule(ctx, p, r, asked, coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract, Say: k.s.releases(false, "").Say})
+		ask := coreapi.ExplainAsk{Words: splitLine, Contracts: k.s.p.Contract, Say: k.s.releases(false, "").Say}
+		if len(more) > 0 {
+			return coreapi.ExplainRules(ctx, p, r, append([]string{asked}, more...), ask)
+		}
+		return coreapi.ExplainRule(ctx, p, r, asked, ask)
 	})
 }
 
@@ -560,10 +565,14 @@ func (k kitSession) withRemote(run string) (port.Ports, error) {
 	return k.s.withRemote(k.s.p.World, run)
 }
 
+// oldWaiversFile is the file waivers were kept in before they were lines of the
+// pin. No run reads it: check says so where it finds one.
+const oldWaiversFile = config.ProjectDir + "/waivers.jsonl"
+
 // projectFiles names the project's files beside the pin.
 func projectFiles() coreapi.ProjectNames {
 	return coreapi.ProjectNames{
-		Lock: config.ProjectPath(config.ProjectLock, ""), Waivers: config.ProjectPath(config.ProjectWaivers, ""),
+		Lock: config.ProjectPath(config.ProjectLock, ""), Waivers: oldWaiversFile,
 		Baselines: config.ProjectPath(config.ProjectBaselines, ""), State: config.ProjectPath(config.ProjectState, ""),
 		Checks: config.ProjectPath(config.ProjectChecks, ""), Layout: config.ProjectPath(config.ProjectLayout, ""), Owners: config.ProjectPath(config.ProjectOwners, ""), Manifest: config.ProjectPath(config.ProjectManifest, ""),
 		Holds: config.ProjectPath(config.ProjectHolds, ""),

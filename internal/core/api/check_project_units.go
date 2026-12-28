@@ -143,7 +143,11 @@ func unitRows(sc scoped, units []unit, pinPath string, walked int) []model.NotCh
 func nestedRows(n project.Nested, mask func(string) string) []model.NotChecked {
 	var out []model.NotChecked
 	for _, dir := range n.Projects {
-		out = append(out, model.NotChecked{Msg: mask(dir) + ": a project of its own, not checked here"})
+		row := mask(dir) + ": a project of its own, not checked here"
+		if slices.Contains(n.OldForm, dir) {
+			row += ": its pin has the old form, with no rulebooks member. In that folder, " + pinAnew
+		}
+		out = append(out, model.NotChecked{Msg: row})
 	}
 	for _, r := range n.Refused {
 		r.Mask(mask)

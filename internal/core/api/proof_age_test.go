@@ -14,16 +14,26 @@ import (
 )
 
 // provedGrid is the grid an apply of prove writes over the prove world of
-// rules and more, held to the rules only names.
+// rules and more: one run of every rule, or one run held to each rule only
+// names, in turn. The last run is done.
 func provedGrid(t *testing.T, rules string, more map[string]string, only ...string) string {
 	t.Helper()
 	pw := newProveWorld(t, rules, more)
 	pw.steps.bad = "errors.go:1:wrap-errors:wrap the error\n"
 	ask := proveAsk(pw.root, true)
-	ask.Only = only
-	got, err := coreapi.Prove(t.Context(), pw.ports, ask)
-	if err != nil {
-		t.Fatal(err)
+	runs := [][]string{nil}
+	if len(only) > 0 {
+		runs = slices.Collect(slices.Chunk(only, 1))
+	}
+	var got coreapi.Proved
+	first := ask.Run
+	for i, held := range runs {
+		// each run has a journal of its own
+		ask.Run, ask.Only = first+strings.Repeat("-next", i), held
+		var err error
+		if got, err = coreapi.Prove(t.Context(), pw.ports, ask); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if got.Word != model.Done {
 		t.Fatalf("the grid to judge is %+v, want done", got)
@@ -33,13 +43,13 @@ func provedGrid(t *testing.T, rules string, more map[string]string, only ...stri
 
 // TestCheckSaysAProofIsOlderThanWhatItWasProvenOn: a grid prove wrote is
 // clean on the same book and plugin, at any level, whether every rule was
-// proven or one by name. A changed pair, plugin version, bundle or preset ends check on findings, naming the binding, though each cell still says
+// proven at once or each by name. A changed pair, plugin version, bundle or preset ends check on findings, naming the binding, though each cell still says
 // pass. Risk: a pass proven on something else read as the book's.
 func TestCheckSaysAProofIsOlderThanWhatItWasProvenOn(t *testing.T) {
 	t.Parallel()
 	rules, pairs := twoBoundRules()
 	grid := provedGrid(t, rules, pairs)
-	named := provedGrid(t, rules, pairs, "go.errors.3")
+	named := provedGrid(t, rules, pairs, "go.errors.3", "go.errors.1")
 	with := func(path, data string) map[string]string {
 		more := map[string]string{proveGrid: grid}
 		maps.Copy(more, pairs)

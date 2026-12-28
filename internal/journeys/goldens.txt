@@ -82,6 +82,7 @@ TestTheRefusedFlagGoldens
 TestTheRepositoryCheckScreensAreGoldens
 TestTheRuleCommandGoldens
 TestTheRuleEditAndRetireGoldens
+TestTheSourceAndDecisionGoldens
 TestTheRulePromoteAndDemoteGoldens
 TestTheSchemaGoldens
 TestTheStatusCaseGoldens

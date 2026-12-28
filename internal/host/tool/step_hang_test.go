@@ -10,6 +10,7 @@ import (
 
 	testenv "github.com/birdtable/go-testkit"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/tool"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -88,11 +89,7 @@ func TestAPipeIsRefusedAndHoldsNoRead(t *testing.T) {
 			t.Parallel()
 			p, release := testenv.HoldRead(t)
 			defer release()
-			root, err := os.OpenRoot(filepath.Dir(p))
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = root.Close() })
+			root := configtest.Root(t, filepath.Dir(p))
 			got, err := ends(t, name, func() ([]plugin.File, error) { return read(root, filepath.Base(p)) })
 			if !errors.Is(err, port.ErrRefused) || !strings.Contains(err.Error(), "no regular file") {
 				t.Errorf("%s of a pipe = %q, %v, want refused as no regular file, matching port.ErrRefused", name, paths(got), err)

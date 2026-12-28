@@ -24,7 +24,7 @@ func TestAnUpgradeHoldsTheLineToApplyToTheReleasePlanned(t *testing.T) {
 				if code := j.run(); code != exit.Done {
 					t.Fatalf("init ends %d\n%s", code, j.told())
 				}
-				next := releaseFile(strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t)))
+				next := releaseFile(strings.Replace(demoBundle(t), `"version": "0.9.0"`, `"version": "1.1.0"`, 1))
 				hash := j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{rulebookFile: next})
 				pin := j.file(pinPath)
 				if pinAtTarget {

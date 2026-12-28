@@ -1,5 +1,5 @@
 {
-  "contract": "3.1",
+  "contract": "3.2",
   "format": 3,
   "holds": {
     "half": 0,
@@ -7,6 +7,7 @@
     "open": [],
     "reader": 0
   },
+  "left_out": [],
   "lock_digest": "",
   "made_over": [],
   "own_unexplained": null,

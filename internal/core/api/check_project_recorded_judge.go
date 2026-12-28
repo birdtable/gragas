@@ -82,7 +82,7 @@ func recordedChecks(ctx context.Context, tree port.Tree, l project.Loaded, ask P
 		if released(l) && (rule == "" || !slices.ContainsFunc(book.book.Rules, func(r model.Rule) bool { return string(r.ReplacedBy) == rule })) {
 			return mend
 		}
-		return mend + ", and write a waiver for the rule with the path " + c.word(ask.Files.Checks) + " where the merge base asks for it"
+		return mend + ", and write a skip of the rule with in " + c.word(ask.Files.Checks) + ", until, reason and owner, where the merge base asks for it"
 	}
 	c.rules = recordedRules(book.book, book.seat)
 	if l.Records.Checks != nil {

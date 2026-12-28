@@ -1,1 +1,25 @@
-{"format":1,"rulebook":"gragas-rules","source":"https://github.com/birdtable/rulebook.git","tags":["part:go","part:cli","part:code","part:tests","part:arch","part:gates","part:supply","part:agents","part:ts","kind:cli","kind:web-app","kind:no-identity","kind:static-data"],"version":"1.1.0"}
+{
+  "format": 1,
+  "rulebooks": [
+    {
+      "name": "gragas-rules",
+      "version": "1.1.0",
+      "source": "https://github.com/birdtable/rulebook.git"
+    }
+  ],
+  "tags": [
+    "part:go",
+    "part:cli",
+    "part:code",
+    "part:tests",
+    "part:arch",
+    "part:gates",
+    "part:supply",
+    "part:agents",
+    "part:ts",
+    "kind:cli",
+    "kind:web-app",
+    "kind:no-identity",
+    "kind:static-data"
+  ]
+}

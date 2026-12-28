@@ -203,7 +203,7 @@ func TestAnUpgradeToAReleaseWithoutTheHarnessAsksToOptOut(t *testing.T) {
 	runs(t, j, exit.Done, "init", "--agents", "helper", "--apply")
 	was := helperWritten(j)
 	j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{
-		rulebookFile: releaseFile(strings.NewReplacer(`"name": "fixture-parent"`, `"name": "demo"`, `"version": "0.9.0"`, `"version": "1.1.0"`).Replace(demoBundle(t))),
+		rulebookFile: releaseFile(strings.Replace(demoBundle(t), `"version": "0.9.0"`, `"version": "1.1.0"`, 1)),
 		storedAt:     storedRule, "history.jsonl": "",
 	})
 	said := inOneLine(runs(t, j, exit.NotReady, "upgrade", "--apply"))

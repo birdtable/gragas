@@ -40,7 +40,7 @@ func FuzzAChange(f *testing.F) {
 		`{"a":1,"a":2}`,
 		`{"a":["x\"],\u005b"],"b\n":1}`,
 		`{"a":[1,`,
-		`{"format":1,"rulebook":"fixture-parent","source":"example.com/book","tags":["part:base","kind:library"],"version":"0.8.0"}` + "\n",
+		`{"format":1,"rulebooks":[{"name":"fixture-parent","source":"example.com/book","version":"0.8.0"}],"tags":["part:base","kind:library"]}` + "\n",
 	} {
 		for op := range doCount {
 			f.Add([]byte(text), op, "/a", "b", []byte(`"v"`), 0)

@@ -1,41 +1,96 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "pin.schema.json",
-  "title": "A project's pin: .gragas/pin.json, one canonical JSON line in which a repository names its rulebook (pin format 1)",
-  "description": "Four members every pin holds. With a version, source is where the release is fetched from and never a folder of the repository; without one, source is a folder of the repository. A pin holds no content hash: the lock's fingerprint holds the release. tags are what the project declares, and publishers, whose checker code the project takes, comes only with a version. format is an integer from 1, named and numbered as the lock's is. internal/core/project reads the pin in Go through go-files' jsonl, which also holds it to one line in canonical form, and holds it to the same rules, with the file and line of each refusal",
+  "title": "A project's pin: .gragas/pin.json, the file in which a repository names its rulebook (pin format 1)",
+  "description": "Three members every pin holds. rulebooks lists one entry, the project's rulebook: its name, its source, the version of the release it follows, the places the project names and the publishers it said yes to. With a version, source is where the release is fetched from and never a folder of the repository; without one, source is a folder of the repository. A pin holds no content hash: the lock's fingerprint holds the release. tags are what the project declares. format is an integer from 1, named and numbered as the lock's is. internal/core/project reads the pin in Go, in any layout, and holds it to these rules, with the file and line of each refusal",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "rulebook",
-    "source",
+    "rulebooks",
     "tags",
     "format"
   ],
-  "dependentRequired": {
-    "publishers": [
-      "version"
-    ]
-  },
   "properties": {
-    "rulebook": {
-      "type": "string",
-      "allOf": [
-        {
-          "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
+    "rulebooks": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 1,
+      "description": "the project's rulebook: one entry",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "source"
+        ],
+        "dependentRequired": {
+          "publishers": [
+            "version"
+          ]
         },
-        {
-          "pattern": "^(?:/(?:[^:/\\\\][^:]*)?|[A-Za-z]:[/\\\\](?:[^:/\\\\][^:]*)?|(?:[^:?#%/\\\\][^:@?#%]*|[/\\\\](?:[^:@?#%/\\\\][^:@?#%]*)?)?(?::[^@?#%]*)?|[/\\\\]{2,}(?:[^:@?#%/\\\\]+(?:[/\\\\][^@?#%]*)?)?|ssh://[^:/@?#%]*@[^@?#%]*)$"
+        "properties": {
+          "name": {
+            "type": "string",
+            "allOf": [
+              {
+                "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
+              },
+              {
+                "pattern": "^(?:/(?:[^:/\\\\][^:]*)?|[A-Za-z]:[/\\\\](?:[^:/\\\\][^:]*)?|(?:[^:?#%/\\\\][^:@?#%]*|[/\\\\](?:[^:@?#%/\\\\][^:@?#%]*)?)?(?::[^@?#%]*)?|[/\\\\]{2,}(?:[^:@?#%/\\\\]+(?:[/\\\\][^@?#%]*)?)?|ssh://[^:/@?#%]*@[^@?#%]*)$"
+              },
+              {
+                "pattern": "^(?:[^:]*(?::(?:[/\\\\]?(?:[^/\\\\][\\s\\S]*)?|[/\\\\]{2,}(?:(?:[^:/@]*@[^:@/\\\\]*|[^:@/\\\\]+|(?:[^:/@]*@)?(?:\\[[0-9A-Fa-f.]*:[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*\\][^:@/\\\\]*(?::0*(?:[0-9]{1,4}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?|(?:[^:@/\\\\\\[][^:@/\\\\]*)?:0*(?:[0-9]{1,4}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])))(?:[/\\\\][^@]*)?)?))?|[Ff][Ii][Ll][Ee]:[/\\\\]{3}(?:[^/\\\\][\\s\\S]*)?)$"
+              }
+            ],
+            "description": "the rulebook's short name, not blank, and never an address that may hold a secret: no query, fragment or percent sign, an @ only as its first character, after the user of an ssh:// URL or in an absolute path, after two slashes at its start no colon before the next slash, and after a scheme and two slashes no colon before the next slash but an IPv6 address's in square brackets and the one before a port number, 0 to 65535 (a file: URL with three slashes has no host); a text in brackets that has an IPv6 address's characters and is none is refused by the reader alone"
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "description": "without a version, the folder of the repository that holds the rulebook, relative to the folder holding .gragas/: slash-separated, no leading or trailing slash, no empty, . or .. step, no colon; . alone is that folder. With a version, where the release is fetched from: an https:// URL with no user, an ssh:// URL with no password, or an absolute, clean path with no .. step and no colon after its root; a root that is a drive, as in C:/work/book.git, counts on Windows alone"
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$",
+            "description": "the release the project follows, a semantic version written whole with no v and no build; its tag is v and the version"
+          },
+          "places": {
+            "type": "object",
+            "description": "what the project names, by a place's id; the reader holds what each may name"
+          },
+          "publishers": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "maxLength": 64,
+              "pattern": "^@?[a-z0-9_][a-z0-9._-]*$"
+            },
+            "description": "the publishers of checker code a person of this project said yes to, each by the name a release gives it, in byte order, none twice; the reader alone holds the order"
+          }
         },
-        {
-          "pattern": "^(?:[^:]*(?::(?:[/\\\\]?(?:[^/\\\\][\\s\\S]*)?|[/\\\\]{2,}(?:(?:[^:/@]*@[^:@/\\\\]*|[^:@/\\\\]+|(?:[^:/@]*@)?(?:\\[[0-9A-Fa-f.]*:[0-9A-Fa-f.]*:[0-9A-Fa-f:.]*\\][^:@/\\\\]*(?::0*(?:[0-9]{1,4}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]))?|(?:[^:@/\\\\\\[][^:@/\\\\]*)?:0*(?:[0-9]{1,4}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5])))(?:[/\\\\][^@]*)?)?))?|[Ff][Ii][Ll][Ee]:[/\\\\]{3}(?:[^/\\\\][\\s\\S]*)?)$"
+        "if": {
+          "required": [
+            "version"
+          ]
+        },
+        "then": {
+          "properties": {
+            "source": {
+              "pattern": "^(?:https://[^/@:?#%]+(?::[0-9]+)?(?:/[^@:?#%]*)?|ssh://(?:[^/@:?#%]+@)?[^/@:?#%]+(?::[0-9]+)?(?:/[^@:?#%]*)?|(?:[A-Za-z]:(?:\\\\[^/:]*)?)?(?:/(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+))+)$"
+            }
+          }
+        },
+        "else": {
+          "properties": {
+            "source": {
+              "pattern": "^(?:\\.|(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+)(?:/(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+))*)$"
+            }
+          }
         }
-      ],
-      "description": "the rulebook's short name, not blank, and never an address that may hold a secret: no query, fragment or percent sign, an @ only as its first character, after the user of an ssh:// URL or in an absolute path, after two slashes at its start no colon before the next slash, and after a scheme and two slashes no colon before the next slash but an IPv6 address's in square brackets and the one before a port number, 0 to 65535 (a file: URL with three slashes has no host); a text in brackets that has an IPv6 address's characters and is none is refused by the reader alone"
-    },
-    "source": {
-      "type": "string",
-      "minLength": 1,
-      "description": "without a version, the folder of the repository that holds the rulebook, relative to the folder holding .gragas/: slash-separated, no leading or trailing slash, no empty, . or .. step, no colon; . alone is that folder. With a version, where the release is fetched from: an https:// URL with no user, an ssh:// URL with no password, or an absolute, clean path with no .. step and no colon after its root; a root that is a drive, as in C:/work/book.git, counts on Windows alone"
+      }
     },
     "tags": {
       "type": "array",
@@ -50,46 +105,52 @@
       },
       "description": "the tags the project declares, each dimension:name, the name not blank, none twice: a part tag names a part in play, at least one, and a kind tag a kind of program, which a manifest narrows"
     },
+    "skip": {
+      "type": "array",
+      "description": "the rules the project leaves out, a line each. A line with no in is of the whole project; a line with until is a waiver, holds reason and owner, and runs to the end of that day",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule"
+        ],
+        "dependentRequired": {
+          "until": [
+            "reason",
+            "owner"
+          ]
+        },
+        "properties": {
+          "rule": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "in": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "allOf": [
+                {
+                  "pattern": "^(?:[^/:*?\\\\.][^/:*?\\\\]*|\\.[^/:*?\\\\.][^/:*?\\\\]*|\\.\\.[^/:*?\\\\]+)(?:/(?:[^/:*?\\\\.][^/:*?\\\\]*|\\.[^/:*?\\\\.][^/:*?\\\\]*|\\.\\.[^/:*?\\\\]+))*$"
+                },
+                {
+                  "pattern": "^[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000](?:[\\s\\S]*[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000])?$"
+                }
+              ]
+            },
+            "description": "folders or files of the project, no patterns, relative and slash-separated, none twice"
+          },
+          "reason": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "until": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"},
+          "owner": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "approved_by": {"type": "string", "pattern": "[^\t\n\u000b\f\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"},
+          "review_by": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"}
+        }
+      }
+    },
     "format": {
       "type": "integer",
       "const": 1,
       "description": "the pin file's own version, not the rulebook's format"
-    },
-    "version": {
-      "type": "string",
-      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$",
-      "description": "the release the project follows, a semantic version written whole with no v and no build; its tag is v and the version"
-    },
-    "publishers": {
-      "type": "array",
-      "minItems": 1,
-      "maxItems": 64,
-      "uniqueItems": true,
-      "items": {
-        "type": "string",
-        "maxLength": 64,
-        "pattern": "^@?[a-z0-9_][a-z0-9._-]*$"
-      },
-      "description": "the publishers of checker code a person of this project said yes to, each by the name a release gives it, in byte order, none twice; the reader alone holds the order"
-    }
-  },
-  "if": {
-    "required": [
-      "version"
-    ]
-  },
-  "then": {
-    "properties": {
-      "source": {
-        "pattern": "^(?:https://[^/@:?#%]+(?::[0-9]+)?(?:/[^@:?#%]*)?|ssh://(?:[^/@:?#%]+@)?[^/@:?#%]+(?::[0-9]+)?(?:/[^@:?#%]*)?|(?:[A-Za-z]:(?:\\\\[^/:]*)?)?(?:/(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+))+)$"
-      }
-    }
-  },
-  "else": {
-    "properties": {
-      "source": {
-        "pattern": "^(?:\\.|(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+)(?:/(?:[^/:.][^/:]*|\\.[^/:.][^/:]*|\\.\\.[^/:]+))*)$"
-      }
     }
   }
 }

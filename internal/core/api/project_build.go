@@ -29,6 +29,8 @@ type projectBooked struct {
 	units   []unit
 	pinned  map[string]any
 	held    []model.LockFile
+	// leftOut is what the pin's lines of skip leave out of the build.
+	leftOut []plugin.RuleLeftOut
 }
 
 // bookedAt is what the build of the project at l is made from: of, which holds
@@ -44,6 +46,7 @@ func bookedAt(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAs
 		return projectBooked{}, projectNotReady(err)
 	}
 	of.release, of.book, of.units = got.held, got.book, units
+	of.leftOut = pinLeftOut(got.book, l.Folder, l.Pin.Skips, dateOf(ask.Today))
 	return of, nil
 }
 
@@ -65,6 +68,7 @@ func (o ownSettings) built(ctx context.Context, from toPlace, in projectBooked) 
 		}
 		return from, o.noteNoRuleUnbuilt(tools, in, &from)
 	}
+	in.leftOut = o.withKept(in.book, in.leftOut)
 	chosen, err := chosenPlugins(ctx, o.plugins, o.at, from.tested)
 	if err != nil {
 		return toPlace{}, o.unopened(err)
@@ -113,6 +117,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if req.Packages, err = buildPackages(in.book, m.Tool, in.units, entries); err != nil {
 		return failed(err)
 	}
+	req.LeftOut = append(req.LeftOut, in.leftOut...)
 	o.noteNoRule(m, in, req.Packages, to)
 	o.noteLeftOut(m, in, req.Packages, out, to)
 	own, err := o.intoBuild(m, in, &req, to)

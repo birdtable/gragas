@@ -19,7 +19,7 @@ import (
 func folderPin(source string) func(map[string]string) {
 	return func(f map[string]string) {
 		delete(f, ".gragas/lock.json")
-		f[".gragas/pin.json"] = `{"format":1,"rulebook":"example","source":"` + source + `","tags":["part:base"]}` + "\n"
+		f[".gragas/pin.json"] = onePin(`"name":"example","source":"`+source+`"`, `"part:base"`)
 	}
 }
 

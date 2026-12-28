@@ -96,6 +96,7 @@ func changing() map[string][]string {
 		"rule new": nil, "rule edit": {"go.style.1"}, "rule promote": {"go.style.1"}, "rule demote": {"go.style.1"}, "rule retire": {"go.style.1"},
 		"plugin add": {"bundle"}, "plugin upgrade": {"bundle", "demo"}, "plugin record": {"bundle"},
 		"tags add": {"language:go"}, "tags remove": {"language:go"},
+		"source new": nil, "decision new": nil,
 	}
 }
 
@@ -106,6 +107,8 @@ func needed() map[string][]string {
 		"rule new":       {"--concern", "go.style", "--statement", "Name returns.", "--strength", "should"},
 		"rule demote":    {"--reason", "It is not ready."},
 		"rule retire":    {"--reason", "It is not ready."},
+		"source new":     {"--slug", "effective-go", "--source-kind", "guide", "--title", "Effective Go", "--locator", "https://go.dev/doc/effective_go"},
+		"decision new":   {"--slug", "wrap", "--title", "Wrap errors", "--text", "The cause is kept.", "--rejected", "return it bare: the step is lost"},
 	}
 }
 
@@ -449,6 +452,15 @@ func TestAChangeTakesALink(t *testing.T) {
 				t.Errorf("exit %d, want the statement written:\n%s", code, j.told()+sayOf(j))
 			}
 		})
+		t.Run("a source, "+link, func(t *testing.T) {
+			t.Parallel()
+			j := ruleStoreRun(t)
+			j.sc.out.Seed(".", map[string]string{storedAt: storedRule, "history.jsonl": "", "rulebook.json": "{}\n", "sources.jsonl": ""})
+			j.p.Args = []string{"source", "new", "--slug", "checks", "--source-kind", "guide", "--title", link, "--locator", link, "--attribution", link, "--apply"}
+			if code := j.run(); code != exit.Done || strings.Count(j.file("sources.jsonl"), link) != 3 {
+				t.Errorf("exit %d, want the source written with its three links:\n%s\n%s", code, j.told()+sayOf(j), j.file("sources.jsonl"))
+			}
+		})
 		t.Run("a waiver, "+link, func(t *testing.T) {
 			t.Parallel()
 			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")
@@ -456,10 +468,10 @@ func TestAChangeTakesALink(t *testing.T) {
 				t.Fatalf("init ends %d\n%s", code, j.told())
 			}
 			j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: j.file(pinPath), ".gragas/lock.json": j.file(".gragas/lock.json")})
-			j.p.Args = []string{"waive", "std.errors.2", "--path", "internal/legacy", "--reason", link, "--waiver-kind", "legacy",
-				"--waiver-owner", link, "--expiry", "2027-12-31", "--ticket", link, "--apply"}
-			if code := j.run(); code != exit.Done || strings.Count(j.file(".gragas/waivers.jsonl"), link) != 3 {
-				t.Errorf("exit %d, want the waiver written with its three links:\n%s\n%s", code, j.told()+sayOf(j), j.file(".gragas/waivers.jsonl"))
+			j.p.Args = []string{"waive", "std.errors.2", "--path", "internal/legacy", "--reason", link,
+				"--waiver-owner", link, "--expiry", "2027-12-31", "--apply"}
+			if code := j.run(); code != exit.Done || strings.Count(j.file(pinPath), link) != 2 {
+				t.Errorf("exit %d, want the skip written with its two links:\n%s\n%s", code, j.told()+sayOf(j), j.file(pinPath))
 			}
 		})
 	}
@@ -510,7 +522,7 @@ func TestAUsageErrorRepeatsNoAddress(t *testing.T) {
 			}
 		}
 	}
-	j := newJournal(t, nil, "waive", "go.style.1", "--ticket", "https://host.example/x?id=3", "--reasn", "x")
+	j := newJournal(t, nil, "waive", "go.style.1", "--waiver-owner", "https://host.example/x?id=3", "--reasn", "x")
 	if code := j.run(); code != exit.Usage || !strings.Contains(j.told()+sayOf(j), "unknown flag: --reasn") || !strings.Contains(j.told()+sayOf(j), "--reason") {
 		t.Errorf("exit %d, want the flag not known and the one nearest:\n%s", code, j.told()+sayOf(j))
 	}

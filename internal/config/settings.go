@@ -162,7 +162,7 @@ func (p place) refuse(format string, args ...any) *Problem {
 // refusals, which each name the file and the line.
 func Parse(file string, data []byte) (Settings, error) {
 	s := Defaults()
-	v, err := ordered.ParseJSON(data)
+	v, err := ordered.ParseJSONFile(data)
 	if err != nil {
 		return Defaults(), notJSON(file, err)
 	}

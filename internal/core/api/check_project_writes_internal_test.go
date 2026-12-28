@@ -3,6 +3,7 @@ package coreapi
 import (
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -33,5 +34,9 @@ func TestAWriteIsSaidByItsStepWhereverItsReasonIs(t *testing.T) {
 	f := missingStep(strings.Clone, "lint", "lint ./...", []model.RuleID{"a.b.1"}, seen, project.CICalled{})
 	if !strings.HasPrefix(f.Fix, seen.spoiled+"; or, ") {
 		t.Errorf("the fix = %q", f.Fix)
+	}
+	seen = seeCI(ShippedWords().read, fstest.MapFS{".github/workflows/ci.yml": {Data: []byte(flow)}}, "", []string{".github/workflows/*.yml"}, "gragas check")
+	if !strings.Contains(seen.spoiled, "change step 1 of the job a") {
+		t.Errorf("what mends the workflow as read = %q", seen.spoiled)
 	}
 }

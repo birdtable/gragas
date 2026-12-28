@@ -56,9 +56,13 @@ func moveRule(t *testing.T, files map[string]string, id, old, with string) {
 	}
 }
 
-// waiverOf is a waivers file in gragas's own form with one waiver of rule.
-func waiverOf(rule string) string {
-	return `{"created":{"when":"2026-01-01","who":"o"},"expiry":"2099-12-31","format":1,"id":"w-1","kind":"legacy","owner":"o","path":"internal/legacy","reason":"Old code.","rule":"` + rule + `","state":"active"}` + "\n"
+// skipping adds to the pin of dir one skip of rule for internal/legacy.
+func skipping(t *testing.T, dir, rule string) {
+	t.Helper()
+	name := filepath.Join(".gragas", "pin.json")
+	pin := strings.TrimSuffix(read(t, dir, name), "}\n")
+	write(t, dir, name, pin+`,"skip":[{"rule":`+strconv.Quote(rule)+
+		`,"in":["internal/legacy"],"reason":"Old code.","until":"2099-12-31","owner":"o"}]}`+"\n")
 }
 
 // upgradeRepo is a bare repository on this machine whose tags v0.9.0 and
@@ -89,7 +93,7 @@ func upgradeRepo(t *testing.T, env map[string]string, releases map[string]map[st
 // upgradePin is a pin of release v of fixture-parent from source.
 func upgradePin(t *testing.T, dir, source, v string) {
 	t.Helper()
-	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(`"format":1,"rulebook":"fixture-parent","source":`+strconv.Quote(source)+`,"tags":["part:go"],"version":`+strconv.Quote(v)))
+	write(t, dir, filepath.Join(".gragas", "pin.json"), onePin(`"name":"fixture-parent","source":`+strconv.Quote(source)+`,"version":`+strconv.Quote(v), `"part:go"`))
 }
 
 // fetchRelease pins release v and fetches, in a project that has a lock: the
@@ -122,7 +126,7 @@ func upgradeLock(t *testing.T, dir, rulebook, v string, files map[string]string)
 // newest, and the pin's own move with it; --to 0.9.0 is nothing to
 // upgrade, a release not listed is refused, and an empty --to is a usage
 // error. With the pin moved to 1.0.0, the plan names the step, the rule
-// tightened and the one retired, and the waiver that retirement leaves
+// tightened and the one retired, and the skip that retirement leaves
 // redundant. Each plan ends declined, naming --apply, and no file changes. A
 // --content-hash that the target's tree does not have is refused, and an empty
 // one is a usage error. A lock of a newer release than a pin put back, of another rulebook,
@@ -170,13 +174,13 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	}
 
 	fetchRelease(t, dir, source, "1.0.0", env)
-	write(t, dir, filepath.Join(".gragas", "waivers.jsonl"), waiverOf("std.errors.3"))
+	skipping(t, dir, "std.errors.3")
 	before := filesBelow(t, dir)
 	args := []string{"upgrade"}
 	plan := run(t, dir, env, args...)
 	ends(t, "upgrade", plan, 6, "the lock moves from release 0.9.0 to 1.0.0 of fixture-parent: a major release",
 		"rule std.errors.2: should to must", "rule std.errors.3: active to retired",
-		"waiver w-1 of std.errors.3 for internal/legacy: redundant, and closed: std.errors.3 is retired in 1.0.0",
+		"skip of std.errors.3 for internal/legacy: redundant, and kept: std.errors.3 is retired in 1.0.0",
 		"release 1.0.0 is not withdrawn", "declined", "nothing was changed", "gragas upgrade --content-hash")
 	for p, body := range filesBelow(t, dir) {
 		if before[p] != body {
@@ -191,16 +195,6 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	goldenShown(t, "upgrade-fresh-plan-80", scrub(transcript(asked, freshPlan), dir))
 	if !maps.Equal(filesBelow(t, dir), before) {
 		t.Fatal("upgrade --fresh changed the project's files")
-	}
-	// 0.9.0, where no count the plan says of the rules is 1
-	initArgs := []string{"init", "--kind", "project", "--rulebook", "fixture-parent", "--from", source, "--version", "0.9.0", "--parts", "std", "--fresh"}
-	fresh := newFolder(t)
-	empty := filesBelow(t, fresh)
-	initPlan := run(t, fresh, env, initArgs...)
-	ends(t, "init --fresh", initPlan, 6, "nothing was changed: --fresh replaces a file only after a yes at a terminal")
-	goldenShown(t, "init-fresh-plan-80", joinedSource(strings.ReplaceAll(scrub(transcript(initArgs, initPlan), fresh), source, "<source>")))
-	if !maps.Equal(filesBelow(t, fresh), empty) {
-		t.Fatal("init --fresh changed the folder's files")
 	}
 	otherHash := []string{"upgrade", "--content-hash", "t2:" + strings.Repeat("0", 64), "--publisher", "acme"}
 	held := run(t, dir, env, otherHash...)

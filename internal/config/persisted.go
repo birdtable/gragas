@@ -98,7 +98,6 @@ const (
 	// ProjectHistory is the project's history: one line for each yes, the
 	// run's last step.
 	ProjectHistory
-	ProjectWaivers
 	ProjectBaselines
 	// ProjectSettings is the project's own settings, over the rulebook's.
 	ProjectSettings
@@ -124,7 +123,7 @@ const (
 func ProjectFiles() []ProjectFile {
 	return []ProjectFile{
 		ProjectPin, ProjectLock, ProjectHistory,
-		ProjectWaivers, ProjectBaselines, ProjectSettings,
+		ProjectBaselines, ProjectSettings,
 		ProjectChecks, ProjectLayout, ProjectOwners,
 		ProjectHolds, ProjectPresets, ProjectState,
 		ProjectManifest,
@@ -157,8 +156,6 @@ func ProjectPath(f ProjectFile, of string) string {
 		return path.Join(ProjectDir, "lock.json")
 	case ProjectHistory:
 		return path.Join(ProjectDir, "history.jsonl")
-	case ProjectWaivers:
-		return path.Join(ProjectDir, "waivers.jsonl")
 	case ProjectBaselines:
 		return path.Join(ProjectDir, "baselines.json")
 	case ProjectChecks:
@@ -225,7 +222,7 @@ func Persisted() []Kept {
 			Rebuilt: "no, and it lives in the owner's git repository", Durability: "append, one line, flushed"},
 		{Names: []string{ProjectPath(ProjectHistory, "")}, Place: InProject, WrittenBy: "every project plan that ends in a yes, as its run's last step; the lock holds no yes",
 			Rebuilt: "no, and it lives in the owner's git repository", Durability: "append, one line, flushed"},
-		{Names: []string{ProjectPath(ProjectLock, ""), PinFile, ProjectPath(ProjectWaivers, ""), ProjectPath(ProjectBaselines, "")}, Place: InProject,
+		{Names: []string{ProjectPath(ProjectLock, ""), PinFile, ProjectPath(ProjectBaselines, "")}, Place: InProject,
 			WrittenBy: "the project plans", Rebuilt: "no, and they live in the owner's git repository", Durability: "replaced whole, flushed"},
 		{Names: []string{ProjectPath(ProjectChecks, ""), ProjectPath(ProjectLayout, ""), ProjectPath(ProjectOwners, "")}, Place: InProject, WrittenBy: "nothing: a person writes it",
 			Rebuilt: "no, and it lives in the owner's git repository", Durability: "not written by gragas", Built: true},

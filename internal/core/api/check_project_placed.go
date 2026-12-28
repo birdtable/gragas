@@ -51,6 +51,11 @@ type placedCheck struct {
 	in projectBooked
 	// bare is filled with the second build of each built file.
 	bare map[string]bareBuild
+	// stricter is filled with the entries of a built file that the project's own
+	// lines make no looser than the release's.
+	stricter map[builtEntry]bool
+	// asBuilt are the placed files that are what is placed there now.
+	asBuilt map[string]bool
 	// built is, by tool, the files its plugin's build answered: no entry
 	// where the run had no answer of it.
 	built map[string][]project.PlaceFile
@@ -118,7 +123,8 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 		if _, refused := newPlaceFill(read.book, pinned); refused != nil {
 			c.unheld, pinned = toolsWithPlaces(read.book), nil
 		}
-		c.in = projectBooked{release: read.held, book: read.book, units: c.units, pinned: pinned, held: rec.Tools}
+		c.in = projectBooked{release: read.held, book: read.book, units: c.units, pinned: pinned, held: rec.Tools,
+			leftOut: pinLeftOut(read.book, c.l.Folder, c.l.Pin.Skips, dateOf(c.ask.Today))}
 	}
 	if err != nil {
 		c.unchecked("the placed files were not held to release " + l.Pin.Version + ": " + err.Error())
@@ -130,6 +136,7 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 	}
 	c.built = map[string][]project.PlaceFile{}
 	c.lines = map[string][]plugin.AddLine{}
+	c.asBuilt = map[string]bool{}
 	c.ruled = map[string]map[string][]string{}
 	c.hookLines(repo, hookTiers(read.book, packageScopes(ctx, p, l, ask, read.book)))
 	var halt error
@@ -182,7 +189,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 			one.files = append(one.files, f)
 		}
 	}
-	own := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say})
+	own := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{again: presetLine, say: c.say})
 	// a link where a line's file would be must not cost the comparison
 	own.noLines = true
 	built, err := own.built(ctx, one, c.in)
@@ -206,7 +213,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 		if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
 			why = withLine(r.Reason, r.Hint, c.say)
 		}
-		c.failed(tool, "the files placed for "+tool+" were not held to the project's own settings: "+why)
+		c.failedBy(tool, "the files placed for "+tool+" were not held to the project's own settings: "+why, err)
 		return false, notHeld(err)
 	}
 	c.built[tool] = built.files
@@ -265,6 +272,9 @@ func (c *placedCheck) bytes(f project.PlaceFile) {
 	case !there:
 		c.differs(at, "the placed file "+at+" is not there, and release "+c.l.Pin.Version+" places it", placeAgain)
 	case bytes.Equal(project.OneLineEnd(have), project.OneLineEnd(f.Data)):
+		if c.asBuilt != nil {
+			c.asBuilt[at] = true
+		}
 	case held:
 		// it is as the lock holds it, or it would be named already: gragas
 		// placed it, and would now write another
