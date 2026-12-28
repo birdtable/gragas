@@ -58,7 +58,7 @@ func cases() []plugintest.Case {
 	cfg := func(scratch string) string { return `"config":[],"have":[],"scratch":"` + scratch + `"` }
 	optioned := strings.Replace(presetIn, `"options":null`, `"options":{"x":1}`, 1)
 	return []plugintest.Case{
-		kase("1-entries", "entries", `{"config":[],"have":[`+ran+`],"scratch":"/s","target":"source",`+v10+`}`, ok(`{"entries":[`+entry+`]}`)),
+		kase("1-entries", "entries", `{"config":[{"data":{"text":"# MARK\nk: 1\n"},"path":"p.yml"}],"have":[`+ran+`],"scratch":"/s","target":"source",`+v10+`}`, ok(`{"entries":[`+entry+`]}`)),
 		kase("2-findings", "findings", `{`+cfg("/s2")+`,"fixtures":[],`+v10+`}`,
 			ok(`{"findings":[{"key":"k","line":1,"message":"m","path":"a.go","severity":"error"}],"ran":true}`)),
 		kase("3-findings", "findings", `{`+cfg("/s3")+`,"fixtures":[],`+v10+`}`, ok(`{"findings":[],"ran":true}`)),

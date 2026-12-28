@@ -334,8 +334,7 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 	if b.Plugin == nil {
 		return skipped(23, unopened(b))
 	}
-	rule := readbackOf(o)
-	var what, said []string
+	got := tally{plugin: b.Plugin, rule: readbackOf(o)}
 	golden := 0
 	for _, c := range read(b, plugin.OpBuild) {
 		var r plugin.BuildResponse
@@ -347,23 +346,47 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 			continue
 		}
 		golden++
-		have, reads, found := recordedHave(b, req.ToolVersion)
-		if !found {
+		runs := recordedRuns(b, req.ToolVersion)
+		if len(runs) == 0 {
 			return skipped(23, fmt.Sprintf("no entries case for tool version %s holds a recorded run (have) to read %s back with", req.ToolVersion, c.name))
 		}
-		if _, _, ok := readPlace(have); reads && !ok {
-			return skipped(23, fmt.Sprintf("the recorded runs for tool version %s end at round 2 step 15, where no step is left to hand the files of %s over in", req.ToolVersion, c.name))
+		if why := got.packages(ctx, c.name, req, r, runs); why != "" {
+			return skipped(23, why)
 		}
-		red, lines := rule.readBack(ctx, b.Plugin, c.name, req, recording{have, reads}, r)
-		what, said = append(what, red...), append(said, lines...)
 	}
 	if golden == 0 {
 		return skipped(23, "testdata/cases holds no build golden to read back")
 	}
-	out := result(23, what)
-	// what was not compared is said after what is wrong, and fails nothing
-	out.What = append(out.What, said...)
-	return out
+	return roundTripResult(got.what, got.said, got.passed, got.compared)
+}
+
+// tally is what C23 has found so far: what reads back wrong, what a read-back
+// left uncompared, the packages no recording stands for, and how many were read
+// back.
+type tally struct {
+	plugin             Caller
+	rule               readbackRule
+	what, said, passed []string
+	compared           int
+}
+
+// packages reads back each package of one build golden that a recording of
+// runs stands for. It returns why C23 cannot run, or "".
+func (t *tally) packages(ctx context.Context, name string, req *plugin.BuildRequest, r plugin.BuildResponse, runs []recording) string {
+	for _, pkg := range req.Packages {
+		rec, ok := recordedFor(runs, builtFor(r, pkg.Folder))
+		if !ok {
+			t.passed = append(t.passed, notCompared(name, pkg.Folder, req.ToolVersion))
+			continue
+		}
+		if _, _, ok := readPlace(rec.have); rec.reads && !ok {
+			return fmt.Sprintf("the recorded runs for tool version %s end at round 2 step 15, where no step is left to hand the files of %s over in", req.ToolVersion, name)
+		}
+		t.compared++
+		red, lines := t.rule.readBack(ctx, t.plugin, name, req, pkg, rec)
+		t.what, t.said = append(t.what, red...), append(t.said, lines...)
+	}
+	return ""
 }
 
 // plain is whether the files req asks for are its entries and nothing else.
@@ -418,34 +441,6 @@ func readbackOf(o canon.Object) readbackRule {
 	return rule
 }
 
-// recordedHave is the run's results the first entries case of a tool version
-// holds in its have: the recording that stands in for the tool's run, which a
-// plugin whose entries come from the tool's own output reads. Only the results
-// of running the tool are kept: a read result is the recording's
-// read of other files, which a plugin that reads files would read in place of
-// the preset's, so a recording of reads alone gives the read-back no result.
-// reads is whether that have held a read result: the plugin reads files, so the
-// read-back hands it the preset's files as a read; a plugin whose
-// recording holds none reads no files, and is given the preset in its config
-// alone, once, as a check would, so the preset is not counted twice against the
-// entries cap. found is false where no case of that version holds a have.
-func recordedHave(b Bundle, version string) (have []plugin.Result, reads, found bool) {
-	for _, c := range read(b, plugin.OpEntries) {
-		if req, ok := c.req.(*plugin.EntriesRequest); ok && req.ToolVersion == version && len(req.Have) > 0 {
-			for _, r := range req.Have {
-				switch r.Kind {
-				case plugin.KindRun:
-					have = append(have, r)
-				case plugin.KindRead:
-					reads = true
-				}
-			}
-			return have, reads, true
-		}
-	}
-	return nil, false, false
-}
-
 // readPlace is where the read of the preset's files stands among the recorded
 // results, inside the contract's bounds (a round is 0 to 2, a step 0 to 15): in
 // the last recorded round at the step after its last one while that is at most
@@ -468,13 +463,6 @@ func readPlace(have []plugin.Result) (round, step int, ok bool) {
 		return round + 1, 0, true
 	}
 	return 0, 0, false
-}
-
-// recording is what the first entries case of a tool version holds of a run:
-// the run results of its have, and whether it also held a read.
-type recording struct {
-	have  []plugin.Result
-	reads bool
 }
 
 // split is what a read-back of target t hands the plugin: the preset's files
@@ -543,31 +531,24 @@ func matches(globs []pathglob.Glob, path string) bool {
 	return slices.ContainsFunc(globs, func(g pathglob.Glob) bool { return g.Match(path) })
 }
 
-// readBack writes the files of each package of a build golden as config, has
+// readBack writes the files of one package of a build golden as config, has
 // the plugin read them for each target, and says where the entries differ from
 // the package's.
-func (rb readbackRule) readBack(ctx context.Context, p Caller, name string, req *plugin.BuildRequest, rec recording, r plugin.BuildResponse) ([]string, []string) {
+func (rb readbackRule) readBack(ctx context.Context, p Caller, name string, req *plugin.BuildRequest, pkg plugin.BuildPackage, rec recording) ([]string, []string) {
 	var what, said []string
-	for _, pkg := range req.Packages {
-		var built []plugin.BuiltFile
-		for _, f := range r.Files {
-			if f.Role == plugin.RoleBuilt && f.Folder == pkg.Folder {
-				built = append(built, f)
-			}
+	byTarget, trial := entriesByTarget(pkg.Entries)
+	for t, want := range byTarget {
+		cfg, have := rec.split(ctx, p, req.ToolVersion, t, rec.built)
+		got, err := p.Entries(ctx, plugin.EntriesRequest{ToolVersion: req.ToolVersion, Config: cfg, Have: have, Target: t})
+		if err != nil {
+			what = append(what, fmt.Sprintf("case %s: reading the built files back for %s failed: %v", name, t, err))
+			continue
 		}
-		byTarget, trial := entriesByTarget(pkg.Entries)
-		for t, want := range byTarget {
-			cfg, have := rec.split(ctx, p, req.ToolVersion, t, built)
-			got, err := p.Entries(ctx, plugin.EntriesRequest{ToolVersion: req.ToolVersion, Config: cfg, Have: have, Target: t})
-			if err != nil {
-				what = append(what, fmt.Sprintf("case %s: reading the built files back for %s failed: %v", name, t, err))
-				continue
-			}
-			held := rb
-			held.fromFile = len(req.Inputs) > 0
-			red, lines := diff(name, t, want, got.Entries, trial[t], held)
-			what, said = append(what, red...), append(said, lines...)
-		}
+		held := rb
+		held.fromFile = len(req.Inputs) > 0
+		want, entries, wrong, unread := inFiles(name, t, scopesOf(pkg, t), want, got.Entries, held.except)
+		red, lines := diff(name, t, want, entries, trial[t], held)
+		what, said = append(append(what, wrong...), red...), append(append(said, unread...), lines...)
 	}
 	return what, said
 }

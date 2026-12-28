@@ -215,3 +215,24 @@ func TestPluginTestTypesNoLoginTypedAsAFolder(t *testing.T) {
 		}
 	}
 }
+
+// TestTheOrdinaryOutputCountsWhatWasNotCompared: C23's row in the table says
+// how many packages were not compared, without --json, on a run that is done.
+func TestTheOrdinaryOutputCountsWhatWasNotCompared(t *testing.T) {
+	t.Parallel()
+	const count = "not compared: 1 of 2 packages of the build goldens"
+	a := answer(slices.Repeat([]string{model.CheckPassed}, model.PluginChecks)...)
+	a.Checks[22].What = []string{count, "case 7-build: app: not compared"}
+	s := &session{answer: a}
+	run(t, s, "test", "plugins/lint-a/2.0.0")
+	if s.ending == nil || s.ending.Word != model.Done || len(s.ending.Lead) != 2 {
+		t.Fatalf("ending %+v, want done with the table", s.ending)
+	}
+	table, ok := s.ending.Lead[1].(model.Table)
+	if !ok || len(table.Rows) != model.PluginChecks {
+		t.Fatalf("the second block is %T, want the table of checks", s.ending.Lead[1])
+	}
+	if got := table.Rows[22][2]; !strings.Contains(got, count) {
+		t.Errorf("C23's row says %q, want %q in it", got, count)
+	}
+}
