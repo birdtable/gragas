@@ -24,6 +24,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // Binding is one rule's binding to a tool key, as the rulebook's bindings say
@@ -81,6 +82,17 @@ type NotChecked struct {
 	Why  string `json:"why"`
 	// Partial says the tool was judged and one part of it was not.
 	Partial bool `json:"partial,omitempty"`
+	// Unrun says the tool's plugin was not run, since its module did not
+	// compile at its first call, and Refused that the module is refused.
+	Unrun   bool `json:"-"`
+	Refused bool `json:"-"`
+}
+
+// NotRun is whether err is a plugin whose module did not compile at its first
+// call, and whether the module is refused.
+func NotRun(err error) (unrun, refused bool) {
+	unrun = errors.Is(err, port.ErrNotCompiled)
+	return unrun, unrun && errors.Is(err, port.ErrModule)
 }
 
 // String is the tool and the reason.
@@ -110,6 +122,8 @@ type Result struct {
 	// Judged is what was found of each binding a tool's plugin judged.
 	Judged []Judged `json:"-"`
 	Halt   error    `json:"-"`
+	// unrun and refused are the next row's, set by its read.
+	unrun, refused bool
 }
 
 // Judged is what one read found of one binding: Why is why it does not hold,
@@ -414,7 +428,8 @@ func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *R
 		return
 	}
 	if why != "" {
-		res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: why})
+		res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: why, Unrun: res.unrun, Refused: res.refused})
+		res.unrun, res.refused = false, false
 		return
 	}
 	slices.SortStableFunc(bs, func(x, y Binding) int { return strings.Compare(x.Rule, y.Rule) })

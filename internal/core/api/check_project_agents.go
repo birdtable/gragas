@@ -138,9 +138,9 @@ func (a agentSay) unchecked(out model.ProjectCheck, cause model.GateCause, err e
 	if nr, ok := errors.AsType[*project.NotReady](err); ok && row.Next == "" && textSaid(a.names, nr.Next) == nr.Next {
 		row.Next = nr.Next
 	}
-	// a harness that is not installed or not approved is cured by its own step
-	// alone, never by a list of plugins
-	if cause == model.CausePlugin && row.Next == "" && !ready {
+	// a harness that is not installed or not approved is cured by its own step,
+	// and one whose step is not known or not said by the list of plugins
+	if cause == model.CausePlugin && row.Next == "" {
 		row.Next = "gragas plugin list"
 	}
 	row.Msg = a.shown(msg)

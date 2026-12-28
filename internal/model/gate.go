@@ -383,7 +383,9 @@ type GateCause string
 
 // The causes, in the order of GateCauses.
 const (
-	// CausePlugin: a harness plugin did not render the placed agent files.
+	// CausePlugin: a harness plugin did not render the placed agent files, or
+	// the module of a tool's plugin did not compile at its first call, so the
+	// plugin was not run.
 	CausePlugin GateCause = "plugin"
 	// CauseTool: a tool that has bindings could not be asked.
 	CauseTool GateCause = "tool"
@@ -440,6 +442,8 @@ type NotChecked struct {
 	Next string `json:"-"`
 	// Msg says what was not checked, and why.
 	Msg string `json:"msg"`
+	// Refused says the row's cause is a plugin whose module is refused.
+	Refused bool `json:"-"`
 }
 
 // ProjectCheck is gragas check in a project: the findings of its tool

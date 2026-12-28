@@ -39,6 +39,8 @@ type ruleRead struct {
 	utils bool
 	// folders is how many folders were looked at.
 	folders int
+	// unrun and refused are NotRun of the error that left every rule unread.
+	unrun, refused bool
 }
 
 type ruleEntry struct {
@@ -55,7 +57,7 @@ func judgeRuleFiles(ctx context.Context, in Input, c config, bs []Binding, res *
 		res.Halt = errors.Join(res.Halt, halt)
 		return
 	case why != "":
-		res.NotChecked = append(res.NotChecked, NotChecked{Tool: c.Tool, Why: why})
+		res.NotChecked = append(res.NotChecked, NotChecked{Tool: c.Tool, Why: why, Unrun: read.unrun, Refused: read.refused})
 		return
 	}
 	for _, u := range read.unread {
@@ -154,6 +156,7 @@ func readRuleFiles(ctx context.Context, in Input, c config) (out ruleRead, why s
 	case errors.Is(err, port.ErrNotHeld):
 		return out, "", err
 	case err != nil:
+		out.unrun, out.refused = NotRun(err)
 		return out, err.Error(), nil
 	}
 	if !c.Present {

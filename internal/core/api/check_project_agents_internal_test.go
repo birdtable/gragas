@@ -36,3 +36,19 @@ func TestARowOfUnheldAgentFilesCarriesTheStepThatCuresIt(t *testing.T) {
 		})
 	}
 }
+
+// Risk: a harness with no step to say, or with one that holds a listed name,
+// ends check on a line that cures nothing, or on the name.
+func TestARowOfUnheldAgentFilesWithNoStepToSayNamesThePluginList(t *testing.T) {
+	t.Parallel()
+	names, err := format.ParseNames([]byte("zorblax\n"))
+	if err != nil {
+		t.Fatalf("the made-up list: %v", err)
+	}
+	for name, hint := range map[string]string{"no step": "", "a step with a listed name": "gragas plugin add zorblax"} {
+		got := agentSay{names: names}.unchecked(model.ProjectCheck{}, model.CausePlugin, &apply.NotReadyError{Reason: "not ready", Hint: hint}).NotChecked
+		if len(got) != 1 || got[0].Next != "gragas plugin list" || strings.Contains(got[0].Msg, "zorblax") || strings.Contains(got[0].Msg, "plugin add") {
+			t.Errorf("%s: the row is %+v, want the list of plugins as its line and the step unsaid", name, got)
+		}
+	}
+}

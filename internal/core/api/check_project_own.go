@@ -28,17 +28,17 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 	row := "the own lines of " + tool + " were not held to release " + c.l.Pin.Version + "'s: "
 	req, own, err := c.compareRequest(ctx, tool, built, linters)
 	if err != nil {
-		c.failed(tool, row+err.Error())
+		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
 	}
 	chosen, err := chosenPlugins(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, c.from.tested)
 	if err != nil {
-		c.failed(tool, row+err.Error())
+		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
 	}
 	got, err := comparedBy(ctx, c.ask.Plugins.Reads.once(chosen[tool]), req)
 	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
-		c.failed(tool, row+err.Error())
+		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
 	}
 	c.judgeCompared(tool, own, got)

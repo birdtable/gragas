@@ -206,7 +206,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 		if r, ok := errors.AsType[*apply.NotReadyError](err); ok {
 			why = withLine(r.Reason, r.Hint, c.say)
 		}
-		c.failed(tool, "the files placed for "+tool+" were not held to the project's own settings: "+why)
+		c.failedBy(tool, "the files placed for "+tool+" were not held to the project's own settings: "+why, err)
 		return false, notHeld(err)
 	}
 	c.built[tool] = built.files

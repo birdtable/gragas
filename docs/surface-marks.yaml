@@ -1060,3 +1060,5 @@ changes:
     reason: "model gains WarnPackage, the kind of the warning by which status says, in check's words, that the installed package is not the release the lock records. Internal."
   - step: "f8e86fb2b281a4d4361e460132cf62cfbcd67ed18dcbfe50a644d72a6a926cac"
     reason: "model.NewStoredRule and model.EditStoredRule gain Sources, the slugs of the sources a rule cites, given to rule new and rule edit. Experimental."
+  - step: "f52bdde428ecb2d935d5399f7128562c236f1db967ad2c070c656f86c511321f"
+    reason: "model gains NotChecked.Refused and CausePlugin says its second case, coreapi UnrunPlugin and IsUnrunPlugin, port ErrNotCompiled and the audit rows Unrun and Refused, so a plugin whose module does not compile at its first call ends a command not ready with a next step. Internal but for the port's, which is experimental."

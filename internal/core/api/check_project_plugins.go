@@ -189,12 +189,24 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 			res.Findings = append(res.Findings, f)
 		}
 		for _, why := range unchecked {
-			res.NotChecked = append(res.NotChecked, audit.NotChecked{Tool: src.Tool, Why: why})
+			res.NotChecked = append(res.NotChecked, uncomparedRow(src.Tool, why, want, got))
 		}
 		addUnread(&res, src.Tool, got.Unread)
 	}
 	p.foldAbsent(&res, l, src, g, unit)
 	return res
+}
+
+// uncomparedRow is the row of why, with the flags of the side that says it
+// where its plugin was not run.
+func uncomparedRow(tool, why string, sides ...toolConfig) audit.NotChecked {
+	row := audit.NotChecked{Tool: tool, Why: why}
+	for _, side := range sides {
+		if side.Unrun && side.Uncompared == why {
+			row.Unrun, row.Refused = true, side.Refused
+		}
+	}
+	return row
 }
 
 // foldAbsent makes one finding of those of a config the tool looks for and
