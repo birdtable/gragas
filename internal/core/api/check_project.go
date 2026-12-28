@@ -197,7 +197,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	byDigest := len(out.Findings)
 	copies := readInstalled(ctx, rulebook, l, ask, rep.Book.Identity.Tested)
 	installed, rows, unread, lost := installedChecks(l, units, copies)
-	installed = append(installed, copies.notHeldRuns(toolsInPlay(bs))...)
+	installed = append(installed, copies.notHeldRuns(toolsInPlay(askedOf(bs, gone)))...)
 	out.Unread = mustHeldBy(rep.Book, bs, unread, liveRows(repo, date))
 	if lost != "" {
 		installed = append(installed, unheldRules(rep.Book, bs, lost, liveRows(repo, date))...)
@@ -236,7 +236,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = baseFound(ctx, l, ask, mask, out)
 	out = wiringChecks(ctx, wiredProject{l, ask, repo}, hooks, mask, out)
 	out = ciApprovalChecks(repo, l, ships, ask.Tiers, mask, out)
-	out = ciTools{rep.Book, bs, sc.by.inCI, liveRows(repo, date), l.Records.Waivers.Waivers, date, rulebook.words(), copies.notHeldRuns}.check(ctx, wiredProject{l, ask, repo}, mask, out)
+	out = ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, liveRows(repo, date), l.Records.Waivers.Waivers, date, rulebook.words(), copies.notHeldRuns, gone, rulebook.manifestsOf}.check(ctx, wiredProject{l, ask, repo}, mask, out)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}

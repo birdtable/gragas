@@ -72,13 +72,13 @@ func (c ciTools) tabled(ctx context.Context, in wiredProject, t tabledTool, out 
 		if len(c.unwaived(ctx, in, "", t.must)) > 0 {
 			return c.noCommand(ctx, in, t.mask(t.name), why, t.must, out)
 		}
-		if !c.plays(t.name) || !anyCI(in, t.places) {
+		if !c.plays(t.name) && !c.others[t.name] || !anyCI(in, t.places) {
 			return out, nil
 		}
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "where CI runs " + t.mask(t.name) + " was not checked: " + why})
 		return out, nil
 	}
-	line := project.CILine{Text: command, Start: startIn(t.m, command), Table: c.words.Table, Check: checkInCI, Folder: path.Join(".", in.l.Folder)}
+	line := c.lineOf(in, t.m, command)
 	seen := seePlaces(in, t.places, line)
 	for _, u := range seen.unsafe {
 		out.Findings = append(out.Findings, t.unsafeStep(line, u))
@@ -114,6 +114,11 @@ func (c ciTools) tabled(ctx context.Context, in wiredProject, t tabledTool, out 
 	}
 	out.Findings = append(out.Findings, ruleFinding(string(open[0]), f))
 	return out, unknown
+}
+
+// lineOf is command, the filled run line of m, as it is looked for in CI.
+func (c ciTools) lineOf(in wiredProject, m plugin.Tool, command string) project.CILine {
+	return project.CILine{Text: command, Start: startIn(m, command), Table: c.words.Table, Check: checkInCI, Folder: path.Join(".", in.l.Folder)}
 }
 
 // notJudged is a row for each of whys, a place that may be unsafe and was not

@@ -19,8 +19,9 @@ import (
 
 // A run line with {table} starts a file of the installed release in CI, in the
 // step after a check that passed. So where a tool with a rule in play has such
-// a line, or a CI file holds the line of one with none, a check that could not
-// hold the installed copy to the lock does not pass. The finding names no rule,
+// a line, or a CI file holds the line of one with none or of one of other parts
+// than the project's, a check that could not hold the installed copy to the lock
+// does not pass. The finding names no rule,
 // so nothing that clears a rule clears it. A copy that is not there is no such
 // finding: the line then starts nothing.
 
