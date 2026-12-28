@@ -46,7 +46,7 @@ func comparing(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 func comparingBound(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 	w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
 		book, ok := bookIn(data)
-		book.Rules = append(book.Rules, model.Rule{ID: "std.errors.9", Status: model.Active, Strength: model.Must,
+		book.Rules = append(book.Rules, model.Rule{ID: "base.errors.9", Status: model.Active, Strength: model.Must,
 			Bindings: []model.Binding{{Tool: "standin", Target: "source", Key: "a", Rung: 1, RunPoint: model.RunCommit, Value: map[string]any{}, Options: map[string]any{}}}})
 		return book, ok
 	})
@@ -57,7 +57,7 @@ func comparingBound(w *porttest.World, root model.Root) *porttest.StandinPlugin 
 	p.OnCompare = func(in plugin.CompareRequest) (plugin.CompareResponse, error) {
 		out, err := every(in)
 		handed := slices.ContainsFunc(in.Packages, func(pkg plugin.BuildPackage) bool {
-			return slices.ContainsFunc(pkg.Entries, func(e plugin.BuildEntry) bool { return slices.Contains(e.Rules, "std.errors.9") })
+			return slices.ContainsFunc(pkg.Entries, func(e plugin.BuildEntry) bool { return slices.Contains(e.Rules, "base.errors.9") })
 		})
 		lines := []plugin.CompareLine{}
 		for _, l := range out.Lines {
@@ -65,7 +65,7 @@ func comparingBound(w *porttest.World, root model.Root) *porttest.StandinPlugin 
 				if !handed {
 					continue
 				}
-				l.Rule = "std.errors.9"
+				l.Rule = "base.errors.9"
 			}
 			lines = append(lines, l)
 		}
@@ -136,7 +136,7 @@ func TestAPlanNamesEachOwnLineThatIsWeakerThanARule(t *testing.T) {
 		t.Run(command, func(t *testing.T) {
 			t.Parallel()
 			got := run(t, map[string]string{ownAt: ownThree}, comparingBound)
-			want := []string{ownAt + `:1: standin std.errors.9 is "off" in your line, and release ` + versions[command] + ` asks "error"; take out line 1: "a off"`}
+			want := []string{ownAt + `:1: standin base.errors.9 is "off" in your line, and release ` + versions[command] + ` asks "error"; take out line 1: "a off"`}
 			if said := weakerSaid(got.plan); !slices.Equal(said, want) {
 				t.Errorf("%s (%s %s): the plan says %q, want %q", command, got.word, got.why, said, want)
 			}
@@ -162,7 +162,7 @@ func TestAPlanNamesEachOwnLineThatIsWeakerThanARule(t *testing.T) {
 // said nothing of.
 func TestAKeptRuleIsLeftOutOfTheSameBuildAndASkippedOneIsCovered(t *testing.T) {
 	t.Parallel()
-	const rule = "std.errors.9"
+	const rule = "base.errors.9"
 	versions := map[string]string{"preset": "1.0.0", "upgrade": "1.1.0"}
 	for command := range versions {
 		t.Run(command, func(t *testing.T) {

@@ -129,7 +129,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	var ch *Change
 	var notes []string
 	ways := &lineWays{}
-	kept := newKeeping(p, projectPinPath, nil)
+	kept := newKeeping(p, projectPinPath, SayBeforeCut(p.Owned, f.NamesFile))
 	plan := func(ctx context.Context) (model.Plan, error) {
 		who, err := recorded(l.Who)
 		if err != nil {

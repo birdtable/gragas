@@ -145,7 +145,7 @@ func placersWith(names, list string, keep func(*coreapi.Change)) map[string]func
 				approvesShipped(w, tree)
 			}
 			ch := newProjectInit(t, w, r.root, f, true)
-			r.open = ch.OpenLines()
+			r.open = asksAfterThePlan(t, ch)
 			keep(ch)
 			r.ended(ch.Apply(t.Context(), ""))
 			return r
@@ -168,7 +168,7 @@ func placersWith(names, list string, keep func(*coreapi.Change)) map[string]func
 				r.stopped(t, err)
 				return r
 			}
-			r.open = ch.OpenLines()
+			r.open = asksAfterThePlan(t, ch)
 			keep(ch)
 			r.ended(ch.Apply(t.Context(), ""))
 			return r
@@ -197,13 +197,21 @@ func placersWith(names, list string, keep func(*coreapi.Change)) map[string]func
 			case refusal != nil:
 				r.word, r.why, r.hint = refusal.Word(), refusal.Observed(), refusal.Hint()
 			default:
-				r.open = ch.OpenLines()
+				r.open = asksAfterThePlan(t, ch)
 				keep(ch)
 				r.ended(ch.Apply(t.Context(), ""))
 			}
 			return r
 		},
 	}
+}
+
+// asksAfterThePlan is the lines ch asks about, read as the command reads them:
+// after the plan is made, for a change that has none yet leaves no line open.
+func asksAfterThePlan(t *testing.T, ch *coreapi.Change) []coreapi.OpenLine {
+	t.Helper()
+	ch.Preview(t.Context())
+	return ch.OpenLines()
 }
 
 // rootOf is the project's folder upProject.world seeds.

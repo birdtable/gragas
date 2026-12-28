@@ -119,7 +119,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	if err != nil {
 		return nil, nil, unreadNotReady(err)
 	}
-	ua.packages, ua.keep = &upgradePackages{}, newKeeping(p, "", nil)
+	ua.packages, ua.keep = &upgradePackages{}, newKeeping(p, "", names.Mask)
 	first, err := readUpgrade(ctx, p, who, ua, names)
 	if r, stopped, err := upgradeEnding(err); stopped || err != nil {
 		return nil, r, err
