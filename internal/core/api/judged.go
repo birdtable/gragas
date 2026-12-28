@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 
@@ -68,4 +69,20 @@ func sayNothing(out *model.ProjectCheck, tool, why string) {
 	if !slices.ContainsFunc(out.NotChecked, func(n model.NotChecked) bool { return n.Msg == msg }) {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Tool: tool, Msg: msg})
 	}
+}
+
+// nothingHere says of each tool with nothing to judge that no line is asked
+// for it. unknown are its must rules that no waiver clears, which nothing
+// runs and so none counts as held.
+func (c ciTools) nothingHere(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) (_ model.ProjectCheck, unknown []model.RuleID) {
+	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
+		why := c.judged.nothing(c.manifests[tool])
+		if why == "" {
+			continue
+		}
+		sayNothing(&out, mask(tool), mask(why))
+		must := mustHeldBy(c.book, c.inPlay, []string{tool}, noRow)
+		unknown = append(unknown, c.unwaived(ctx, in, "", must)...)
+	}
+	return out, unknown
 }

@@ -62,3 +62,12 @@ func (c ciTools) noCommand(ctx context.Context, in wiredProject, tool, why strin
 	out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether CI runs " + tool + ", which holds " + joinRules(open) + ", was not checked: " + why})
 	return out, open
 }
+
+// joinRules is the ids as one list.
+func joinRules(ids []model.RuleID) string {
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = string(id)
+	}
+	return strings.Join(out, ", ")
+}

@@ -392,6 +392,8 @@ func TestJudgeHoldsJudgesToItsFeatureAndItsGrammar(t *testing.T) {
 		{"a step up", []string{"a.yml", "d/../a.yml"}, need, "/wiring/judges/1"},
 		{"a step in place", []string{"./a.yml"}, need, "/wiring/judges/0"},
 		{"braces", []string{"*.{yml,yaml}"}, need, "/wiring/judges/0"},
+		{"an empty part", []string{"a//b"}, need, "/wiring/judges/0"},
+		{"** beside other characters", []string{"a**"}, need, "/wiring/judges/0"},
 	} {
 		m := extending()
 		m.Wiring, m.Needs = &plugin.Wiring{Judges: c.judges}, c.needs

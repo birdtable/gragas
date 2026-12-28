@@ -8,7 +8,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/pathglob"
 )
 
 // The bounds the manifest schema states on place and waive.comment, held here
@@ -229,16 +228,30 @@ func judgeJudges(m plugin.Tool) error {
 	}
 	for i, g := range globs {
 		at := fmt.Sprintf("/wiring/judges/%d", i)
-		if _, err := pathglob.Parse(g); err != nil {
-			return &ManifestError{Path: at, Why: plugin.Shown(err.Error())}
-		}
-		for part := range strings.SplitSeq(g, "/") {
-			if part == "." || part == ".." {
-				return &ManifestError{Path: at, Why: plugin.Shown(g) + " has a step that is . or .., and a glob stays below the folder it is read from"}
-			}
+		if why := globFaultBelow(g); why != "" {
+			return &ManifestError{Path: at, Why: plugin.Shown(g) + " " + why}
 		}
 	}
 	return nil
+}
+
+// globFaultBelow says why g is not a glob of gragas's grammar that stays below
+// the folder it is read from, "" where it is one.
+func globFaultBelow(g string) string {
+	if strings.ContainsAny(g, `[]{}\`) {
+		return "has a glob character beyond *, ? and **"
+	}
+	for part := range strings.SplitSeq(g, "/") {
+		switch {
+		case part == "":
+			return "has an empty part"
+		case part == "." || part == "..":
+			return "has a step that is . or .., and a glob stays below the folder it is read from"
+		case part != "**" && strings.Contains(part, "**"):
+			return "has ** with other characters in its part"
+		}
+	}
+	return ""
 }
 
 // judgePlace holds each name of place to one step of the schema's form, and

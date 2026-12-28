@@ -25,7 +25,7 @@ func TestAToolHasSomethingToJudgeAsItCollects(t *testing.T) {
 		file               string
 		actionlint, zizmor bool
 	}{
-		{"", false, false},
+		{"go.sum", false, false},
 		{".github/workflows/a.yml", true, true},
 		{".github/workflows/a.yaml", true, true},
 		{".github/workflows/a.YML", false, false},
@@ -46,10 +46,7 @@ func TestAToolHasSomethingToJudgeAsItCollects(t *testing.T) {
 		{"dependabot.yml", false, false},
 		{"sub/.github/dependabot.yml", false, false},
 	} {
-		on := toJudge{paths: []string{"go.mod"}, listed: true}
-		if c.file != "" {
-			on.paths = append(on.paths, c.file)
-		}
+		on := toJudge{paths: []string{"go.mod", c.file}, listed: true}
 		for tool, want := range map[string]struct {
 			globs []string
 			has   bool

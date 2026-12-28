@@ -253,22 +253,6 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 	return out
 }
 
-// nothingHere says of each tool with nothing to judge that no line is asked
-// for it. unknown are its must rules that no waiver clears, which nothing
-// runs and so none counts as held.
-func (c ciTools) nothingHere(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) (_ model.ProjectCheck, unknown []model.RuleID) {
-	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
-		why := c.judged.nothing(c.manifests[tool])
-		if why == "" {
-			continue
-		}
-		sayNothing(&out, mask(tool), mask(why))
-		must := mustHeldBy(c.book, c.inPlay, []string{tool}, noRow)
-		unknown = append(unknown, c.unwaived(ctx, in, "", must)...)
-	}
-	return out, unknown
-}
-
 // unplugged says of each tool that holds a must rule, and has no approved
 // plugin to say how it is run, that CI was not looked at for it. A tool whose
 // rules are said to be unchecked already is not said again. unknown are the
@@ -298,15 +282,6 @@ func (c ciTools) unplugged(ctx context.Context, in wiredProject, places []string
 		}
 	}
 	return out, unknown
-}
-
-// joinRules is the ids as one list.
-func joinRules(ids []model.RuleID) string {
-	out := make([]string, len(ids))
-	for i, id := range ids {
-		out[i] = string(id)
-	}
-	return strings.Join(out, ", ")
 }
 
 // followedCI is what the steps of the files show of command, and then what the
