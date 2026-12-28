@@ -63,8 +63,8 @@ func ruleAnswers() ddl.Table {
 		Columns: []ddl.Column{
 			{Name: "package_id", Type: ddl.Integer, Comment: "the package answered for"},
 			required("rule_id", "the rule"),
-			required("verdict", "applies, exempt or undecided"),
-			{Name: "reason", Type: ddl.Text, Nullable: true, Comment: "why an exempt rule is lifted, else null"},
+			required("verdict", "applies, exempt, undecided, left_out, not_taken or tie"),
+			{Name: "reason", Type: ddl.Text, Nullable: true, Comment: "why a rule is exempt or left out, else null"},
 		},
 		PrimaryKey:  []string{"package_id", "rule_id"},
 		ForeignKeys: []ddl.ForeignKey{refer("packages", "package_id"), refer("rules", "rule_id")},
