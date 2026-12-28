@@ -57,11 +57,12 @@ func (a RepoAudit) takeOf(count func(audit.Doc) []audit.Counted, path, text stri
 
 // readTracked is the take of each tracked file that is not a link, read one
 // at a time from the work tree; a file gone from the work tree, or one that
-// is not a regular file, is left out and counted in unread, and one past
+// is not a regular file, is left out and counted in unread (deleted counts
+// the gone ones among them), and one past
 // maxRead is named in skipped. A file that fails leaves the ones before it
 // taken and the ones after it read. lost is each file that is there and was
 // not read, with why; a file gone from the work tree is deleted, not lost.
-func (a RepoAudit) readTracked(tracked []audit.Tracked) (takes []take, skipped []string, unread int, lost map[string]string) {
+func (a RepoAudit) readTracked(tracked []audit.Tracked) (takes []take, skipped []string, unread, deleted int, lost map[string]string) {
 	lost = map[string]string{}
 	count := audit.NewCounter(countings(a.Counting))
 	for _, t := range tracked {
@@ -81,14 +82,16 @@ func (a RepoAudit) readTracked(tracked []audit.Tracked) (takes []take, skipped [
 			}
 		case err != nil:
 			unread++
-			if !errors.Is(err, fs.ErrNotExist) {
+			if errors.Is(err, fs.ErrNotExist) {
+				deleted++
+			} else {
 				lost[t.Path] = "could not be read"
 			}
 		default:
 			takes = append(takes, a.takeOf(count, t.Path, text))
 		}
 	}
-	return takes, skipped, unread, lost
+	return takes, skipped, unread, deleted, lost
 }
 
 // formsAlone says the counts read p for a tool's ignore comments and nothing

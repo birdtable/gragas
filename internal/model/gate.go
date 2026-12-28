@@ -408,11 +408,17 @@ const (
 	// CauseFolders: a must rule binds the script check, and the checks file
 	// names no folder to look in.
 	CauseFolders GateCause = "check-folders"
+	// CauseBuild: a must rule's tool reads its release from an installed
+	// build, and none was found.
+	CauseBuild GateCause = "installed-build"
+	// CausePlaced: whether a must rule placed for a tool is in force cannot
+	// be told.
+	CausePlaced GateCause = "placed"
 )
 
 // GateCauses is every cause, so that a table with a line for each is whole.
 func GateCauses() []GateCause {
-	return []GateCause{CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig, CauseFolders}
+	return []GateCause{CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig, CauseFolders, CauseBuild, CausePlaced}
 }
 
 // NotChecked is a row of the project check that says something was not

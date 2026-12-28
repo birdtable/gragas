@@ -70,7 +70,7 @@ var toolPrefix = regexp.MustCompile(`\{\{[^{}]*\}\}/`)
 func ReadRace(in TierInput) RaceRead {
 	i := slices.IndexFunc(in.Sources, func(s Source) bool { return s.Tool == TaskTool })
 	if i < 0 {
-		return RaceRead{Unread: "no task runner is read"}
+		return RaceRead{Unread: noTaskRunner}
 	}
 	c := find(in.Repo, in.Sources[i])
 	if !c.Present {

@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -21,6 +22,7 @@ type repoRow struct {
 	halts    bool
 	cause    model.GateCause
 	bindings int
+	counted  bool
 }
 
 // row says a check, or a part of one, was not made, and leaves the ending as
@@ -48,6 +50,30 @@ func (r *repoRun) unread(key string, cause model.GateCause, why string) {
 	r.part(key, why)
 }
 
+// namesUnread is unread for the names check, which judges nothing where the
+// project has no list or an empty one: there the file is a part of it.
+func (r *repoRun) namesUnread(a RepoAudit, cause model.GateCause, why string) {
+	if a.Names == nil || a.Names.Len() == 0 {
+		r.part(audit.KeyNames, why)
+		return
+	}
+	r.unread(audit.KeyNames, cause, why)
+}
+
+// unreadTracked says how many tracked files were not read. A file deleted and
+// not yet staged holds no name, so those alone end nothing.
+func (r *repoRun) unreadTracked(a RepoAudit, unread, deleted int) {
+	if unread == 0 {
+		return
+	}
+	why := fmt.Sprint(unread) + " tracked files could not be read from the work tree and were not read for names"
+	if unread == deleted {
+		r.part(audit.KeyNames, why)
+		return
+	}
+	r.namesUnread(a, model.CauseFile, why)
+}
+
 // unfolded takes the rows of the tracked-files check for a path that was not
 // compared for a twin that differs only by case (a name of it no system can
 // hold). Each is a part of the check, as a file too large to read
@@ -59,11 +85,15 @@ func (r *repoRun) unfolded(rows []audit.NotChecked) {
 	for _, n := range rows {
 		if audit.NotMadeAtAll(n) {
 			key := strings.TrimPrefix(n.Tool, audit.Program+" ")
-			if slices.Contains(r.must, key) {
+			must := slices.Contains(r.must, key)
+			if must && !audit.NobodyEnds(n) {
 				r.cannot(key, notMadeCause(n), n.Why)
 				continue
 			}
 			r.leftOpen(key)
+			n.Partial = true
+			r.Rows = append(r.Rows, repoRow{NotChecked: n, counted: must})
+			continue
 		}
 		n.Partial = true
 		r.Rows = append(r.Rows, repoRow{NotChecked: n})
@@ -150,7 +180,7 @@ func (r repoRun) masked(l NameList) RepoFindings {
 		if n.halts {
 			out.Unjudged = append(out.Unjudged, model.NotChecked{Tool: n.Tool, Bindings: n.bindings, Cause: n.cause, Msg: n.Why})
 		} else {
-			out.Unjudged = append(out.Unjudged, model.NotChecked{Msg: n.String()})
+			out.Unjudged = append(out.Unjudged, model.NotChecked{Msg: n.String(), Counted: n.counted})
 		}
 	}
 	return out
@@ -192,14 +222,14 @@ func repoFix(key string) string {
 
 // AddTo is p with the findings and rows of the three checks after its own:
 // they are the last kinds of model.ProjectKinds, so p's order holds. A row of
-// p's own that ends the run is a tool that could not be asked, the one cause
-// the tool configs and the tier contract have, and is given it here, in one
-// place, so that no row that ends the run is without its cause.
+// p's own that ends the run and has no cause is a tool that could not be
+// asked, the one cause the tool configs and the tier contract have, and is
+// given it here, so that no row that ends the run is without its cause.
 func (r RepoFindings) AddTo(p model.ProjectCheck) model.ProjectCheck {
 	p.Findings = append(slices.Clone(p.Findings), r.Gate...)
 	p.NotChecked = slices.Clone(p.NotChecked)
 	for i, n := range p.NotChecked {
-		if n.Tool != "" {
+		if n.Tool != "" && n.Cause == "" {
 			p.NotChecked[i].Cause = model.CauseTool
 		}
 	}

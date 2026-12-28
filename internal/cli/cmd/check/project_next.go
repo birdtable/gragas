@@ -22,6 +22,8 @@ func nextOrder() []nextRow {
 		{model.CauseHistory, "name git in the programs.git setting, and run in the top folder of the repository", "nothing of the history is read until it opens"},
 		{model.CauseNoFiles, "git add the project's files", "the names, the counts and the file sets are read over the files git tracks"},
 		{model.CauseBase, "fetch the base ref, or set base-ref (GRAGAS_BASE_REF) to one this clone has", "the counts are held against the merge base"},
+		{model.CauseBuild, "install the project's packages", "the installed files are held to the release where they lie"},
+		{model.CausePlaced, "mend what the ending says of each placed file and its line", "a placed rule holds only where its tool loads the file"},
 		{model.CauseTool, "gragas tools", "the tool rows are judged by the tools themselves"},
 		{model.CauseNamesList, "set names-file (GRAGAS_NAMES_FILE) to a private file this account can read", "the names check reads its list first"},
 		{model.CauseText, "fix the text the ending names: it must be there, readable, under 8 MiB, owned by this account and not writable by others", "the names check reads the texts named"},

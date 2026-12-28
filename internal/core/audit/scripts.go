@@ -65,7 +65,7 @@ func CheckScripts(rules RepoRules, in ScriptInput) ([]Finding, []NotChecked) {
 		}
 	}
 	if len(in.TaskFiles) == 0 {
-		r.cannot("no tier table is held, so the tiers were not read")
+		r.cannot(noTierTable)
 	}
 	r.packageScripts()
 	r.taskFile()
@@ -154,7 +154,7 @@ func (r *reach) entries() {
 		case slices.Contains([]string{"lefthook.yml", "lefthook.yaml", ".lefthook.yml", ".lefthook.yaml", ".pre-commit-config.yaml"}, p):
 			r.hookConfig(p)
 		case p == ".gitlab-ci.yml":
-			r.cannot(p + " is not read")
+			r.cannot(gitlabUnread)
 		case top == ".husky" || top == ".githooks" || top == ".lefthook" || slices.Contains(r.in.Hooks, p):
 			r.hooks[p] = true
 			r.file(p)

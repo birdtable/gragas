@@ -33,7 +33,7 @@ func (c *placedCheck) unjudged(tool string, must []model.RuleID, msg string) {
 			c.out.Unread = append(c.out.Unread, id)
 		}
 	}
-	c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Tool: tool, Bindings: bindings, Cause: model.CauseFile,
+	c.out.NotChecked = append(c.out.NotChecked, model.NotChecked{Tool: tool, Bindings: bindings, Cause: model.CausePlaced,
 		Msg: msg + "; not judged: " + strings.Join(ids, ", ")})
 }
 

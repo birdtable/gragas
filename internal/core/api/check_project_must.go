@@ -74,7 +74,7 @@ func unbuiltRows(book model.Book, inPlay []audit.Binding, tools []string, unread
 				bindings++
 			}
 		}
-		rows = append(rows, model.NotChecked{Tool: tool, Bindings: bindings, Cause: model.CauseFile,
+		rows = append(rows, model.NotChecked{Tool: tool, Bindings: bindings, Cause: model.CauseBuild,
 			Msg: tool + ": no installed build of release " + version + " was found; install the project's packages; not judged: " + strings.Join(ids, ", ")})
 	}
 	return rows

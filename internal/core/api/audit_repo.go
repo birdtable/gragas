@@ -222,25 +222,23 @@ func checkRepo(ctx context.Context, a RepoAudit) repoRun {
 
 	a.Lines.linked(a, tracked)
 	a.Lines.flagged(ctx, a, tracked)
-	takes, skipped, unread, lost := a.readTracked(tracked)
+	takes, skipped, unread, deleted, lost := a.readTracked(tracked)
 	for _, p := range skipped {
-		out.unread(audit.KeyNames, model.CauseFile, p+" is larger than "+fmt.Sprint(maxRead>>20)+" MiB and was not read")
+		out.namesUnread(a, model.CauseFile, p+" is larger than "+fmt.Sprint(maxRead>>20)+" MiB and was not read")
 	}
 	more, refused := a.readTexts()
 	takes = append(takes, more...)
 	links, linksErr := a.readLinks(ctx, tracked)
 	takes = append(takes, links...)
 	if linksErr != nil {
-		out.unread(audit.KeyNames, model.CauseHistory, "the tracked links could not be read and were not read for names: "+linksErr.Error())
+		out.namesUnread(a, model.CauseHistory, "the tracked links could not be read and were not read for names: "+linksErr.Error())
 	}
 	if n := binaryCount(takes); n > 0 {
 		// Not checked, and never a halt: a tracked image would make every
 		// repository not ready.
 		out.part(audit.KeyNames, fmt.Sprint(n)+" files hold a NUL byte and were not read for names")
 	}
-	if unread > 0 {
-		out.unread(audit.KeyNames, model.CauseFile, fmt.Sprint(unread)+" tracked files could not be read from the work tree and were not read for names")
-	}
+	out.unreadTracked(a, unread, deleted)
 	base, baseErr := a.mergeBase(ctx)
 	out.names(ctx, a, namesIn{tracked: tracked, takes: takes, refused: refused}, base, baseErr)
 	out.counts(ctx, a, takes, lost, base, baseErr)
