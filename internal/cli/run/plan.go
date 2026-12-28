@@ -116,6 +116,8 @@ type Plan struct {
 	Ask bool
 	// Here is the working folder, which a line naming a file is pasted in.
 	Here model.Root
+	// Line is argv as one line to paste, or an error where no line carries it.
+	Line func(argv []string) (string, error)
 	// Name is the thing a step that cannot be taken back removes, which is
 	// asked for besides the yes (cli.commands.3): typed at a terminal, or given
 	// by --confirm, whose words are Confirmed. What says what it is, as
@@ -352,22 +354,29 @@ func endApplied(h Host, p Plan, out coreapi.Outcome) int {
 
 // adder is a change that says the command that adds the placed files it wrote.
 type adder interface {
-	AddPlaced(here model.Root, wrote []string, mask func(string) string) (string, bool)
+	AddPlaced(here model.Root, wrote []string, mask func(string) string) ([]string, bool)
 }
 
 // sayingAdd is e with the command that adds the files placed among wrote to
 // git, where there are any: check holds a placed file only once git tracks it.
-// It is the line to run next, unless e has one already.
+// It is the line to run next, unless e has one already. Where no line can carry
+// the folders, words say it.
 func sayingAdd(p Plan, e Ending, wrote []string) Ending {
 	a, ok := p.Change.(adder)
 	if !ok {
 		return e
 	}
-	add, hidden := a.AddPlaced(p.Here, wrote, p.Mask)
+	folders, hidden := a.AddPlaced(p.Here, wrote, p.Mask)
+	if len(folders) == 0 && !hidden {
+		return e
+	}
+	add, err := "", model.ErrInWords
+	if !hidden && p.Line != nil {
+		add, err = p.Line(append([]string{"git", "add", "--"}, folders...))
+	}
 	switch {
-	case hidden:
+	case err != nil:
 		e.What += "; add the files placed in each .gragas/presets folder to git"
-	case add == "":
 	case e.Next == "":
 		e.Next = add
 	default:

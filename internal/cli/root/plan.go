@@ -85,7 +85,7 @@ func (s *session) plan(ctx context.Context, pr planRun) int {
 		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + unopened.Error(), steps: model.StepsOf(unopened)})
 	}
 	code := run.Run(ctx, planHost{s}, run.Plan{
-		Here: here,
+		Here: here, Line: s.line,
 		Path: pr.cmd.CommandPath(), Takes: pr.cmd.Flags().Lookup(strings.TrimPrefix(applyFlag, "--")) != nil,
 		Applying: err == nil && applying, OnlyAsked: fresh, Change: pr.change, Next: pr.next, Held: hidden, Ask: pr.ask,
 		Name: pr.name, What: pr.what, Confirmed: pr.confirmed, Mask: mask,
