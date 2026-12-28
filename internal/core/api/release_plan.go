@@ -235,9 +235,11 @@ func WriteRelease(ctx context.Context, p port.Ports, out string, plan ReleasePla
 // derivationOf is what the release's change is derived from: how bindings
 // compare by the rank of the plugins that serve their tools, and the books the
 // rule maps are made toward. A tool no plugin serves is compared as written.
+// It says too which tools have no warning level, and which have lost it.
 func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model.Bundle, d release.Derivation) (release.Derivation, error) {
 	rk := newRankers(p.Plugins, ask.Root).reading(draft.Book.Identity)
 	rk.open(ctx)
+	d.NoWarning, d.NoPlugin = warningsOf(rk.by)
 	d.Compare = bindingCompare(rk.of(ctx))
 	toward, err := towardBooks(ctx, p, ask.Releases, draft.Book, ruleMapCompare(rk.of(ctx)))
 	cerr := rk.close()
@@ -245,6 +247,10 @@ func derivationOf(ctx context.Context, p port.Ports, ask ReleaseAsk, draft model
 		return release.Derivation{}, cerr
 	}
 	d.Toward = toward
+	if err != nil {
+		return d, err
+	}
+	d.LostWarning, err = lostWarningOf(p, ask, d.Previous, d.NoWarning)
 	return d, err
 }
 

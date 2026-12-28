@@ -49,8 +49,12 @@ type Derivation struct {
 	Toward []Toward
 	// NoWarning, DiffLink and Words are the changelog's: see ChangelogInputs.
 	NoWarning func(tool string) bool
-	DiffLink  func(model.RuleID) string
-	Words     Words
+	NoPlugin  func(tool string) bool
+	// LostWarning says a tool had a warning level in the last release and has
+	// none in this one. nil says so of none.
+	LostWarning func(tool string) bool
+	DiffLink    func(model.RuleID) string
+	Words       Words
 }
 
 // Derived is what a Derivation gives for one bundle.
@@ -84,7 +88,7 @@ func Derive(b model.Bundle, d Derivation) (Derived, error) {
 	}
 	out.Changelog, err = Changelog(ChangelogInputs{
 		Version: b.Release.Version, Date: b.Release.Date, Bumped: out.Bumped, Delta: delta,
-		Was: was, Now: b.Code, Actions: d.Actions, NoWarning: d.NoWarning, DiffLink: d.DiffLink, Words: d.Words, Plugins: d.Plugins, RulesLevel: out.rules,
+		Was: was, Now: b.Code, Actions: d.Actions, NoWarning: d.NoWarning, NoPlugin: d.NoPlugin, DiffLink: d.DiffLink, Words: d.Words, Plugins: d.Plugins, RulesLevel: out.rules,
 	})
 	if err != nil {
 		return Derived{}, err
@@ -117,7 +121,7 @@ func bumpOf(b model.Bundle, d Derivation) (Derived, Delta, error) {
 		out.Bumped = Bumped{Version: version, Level: LevelMajor}
 		return out, Diff(model.Bundle{}, b, d.Compare), nil
 	}
-	delta := Diff(*d.Previous, b, d.Compare)
+	delta := lostWarning(Diff(*d.Previous, b, d.Compare), b.Book.Rules, d.LostWarning)
 	bumped, err := Bump(delta, d.Previous.Release.Version)
 	if err != nil {
 		return Derived{}, Delta{}, err
