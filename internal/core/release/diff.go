@@ -430,7 +430,6 @@ func exempted(r model.Rule) (paths, kinds []string) {
 	return paths, kinds
 }
 
-// entryOf is the entry a binding is at.
 // toolsOf is the tool of each of bindings.
 func toolsOf(bindings []model.Binding) []string {
 	var out []string
@@ -440,6 +439,7 @@ func toolsOf(bindings []model.Binding) []string {
 	return out
 }
 
+// entryOf is the entry a binding is at.
 func entryOf(b model.Binding) BoundEntry { return BoundEntry{b.Tool, b.Target, b.Key} }
 
 func compareEntry(a, b BoundEntry) int {

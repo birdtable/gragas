@@ -55,5 +55,6 @@ func tightenedIn(rules []RuleDiff, r model.Rule, entries []BoundEntry) []RuleDif
 			d.Bindings[i].LostWarning = true
 		}
 	}
+	slices.SortStableFunc(d.Bindings, func(a, b BindingDiff) int { return compareEntry(a.Entry, b.Entry) })
 	return rules
 }

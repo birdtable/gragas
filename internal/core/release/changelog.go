@@ -237,19 +237,15 @@ func (b *builder) ruleChange(r RuleDiff, c RuleChange) (kind model.ChangeKind, a
 func (b *builder) statusChange(r RuleDiff) (model.ChangeKind, Action, string, string) {
 	order := []model.Status{model.Proposed, model.Trial, model.Active}
 	was, now := slices.Index(order, r.WasStatus), slices.Index(order, r.Status)
-	tools := slices.Clone(r.Tools)
-	for _, bd := range r.Bindings {
-		tools = append(tools, bd.Entry.Tool)
-	}
 	switch {
-	case r.Status == model.Trial && anyOf(b.in.NoWarning, tools):
+	case r.Status == model.Trial && anyOf(b.in.NoWarning, r.Tools):
 		return model.ChangeChanged, ActionTrialNoWarning, "", "A rule is on trial, and it fails as an error for a tool with no warning."
 	case r.Status == model.Trial:
 		kind := model.ChangeTightened
 		if was > now {
 			kind = model.ChangeWeakened
 		}
-		if anyOf(b.in.NoPlugin, tools) {
+		if anyOf(b.in.NoPlugin, r.Tools) {
 			return kind, ActionTrialUnknown, "", "A rule is on trial, and this release has no plugin for one of its tools."
 		}
 		return kind, ActionTrial, "", "A rule is on trial and shows as a warning."
