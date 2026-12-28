@@ -1,3 +1,0 @@
-kind: Changed
-body: gragas reads a YAML file with at most 16 `%TAG` lines and 200 open levels. A file past a limit is refused, with the line and the limit named.
-time: 2026-12-28T09:00:00Z
