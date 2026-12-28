@@ -184,6 +184,22 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 		}
 	}
 	goldenShown(t, "upgrade-plan-80", scrub(transcript(args, plan), dir))
+	// --fresh off a terminal: its plan, the yes no flag gives, and no file changed
+	asked := []string{"upgrade", "--fresh"}
+	freshPlan := run(t, dir, env, asked...)
+	ends(t, "upgrade --fresh", freshPlan, 6, "nothing was changed: --fresh replaces a file only after a yes at a terminal")
+	goldenShown(t, "upgrade-fresh-plan-80", scrub(transcript(asked, freshPlan), dir))
+	// 0.9.0, where no count the plan says of the rules is 1
+	initArgs := []string{"init", "--kind", "project", "--rulebook", "fixture-parent", "--from", source, "--version", "0.9.0", "--parts", "std", "--fresh"}
+	fresh := newFolder(t)
+	initPlan := run(t, fresh, env, initArgs...)
+	ends(t, "init --fresh", initPlan, 6, "nothing was changed: --fresh replaces a file only after a yes at a terminal")
+	goldenShown(t, "init-fresh-plan-80", strings.ReplaceAll(scrub(transcript(initArgs, initPlan), fresh), source, "<source>"))
+	for p, body := range filesBelow(t, dir) {
+		if before[p] != body {
+			t.Fatalf("upgrade --fresh changed %s", p)
+		}
+	}
 	otherHash := []string{"upgrade", "--content-hash", "t2:" + strings.Repeat("0", 64), "--publisher", "acme"}
 	held := run(t, dir, env, otherHash...)
 	ends(t, "upgrade with a hash the target does not have", held, 5, "refused", "hash-mismatch", "maintainer of fixture-parent")
