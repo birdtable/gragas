@@ -15,7 +15,8 @@
 # so go-nightly runs its deps and vulnerability legs and no unit job or extra check, and release-dry-run is skipped.
 # The job measure times the store at 20,000 rules on GitHub's Linux runner: once each night, and on a dispatch with
 # measure on five times side by side, with nightly and release-dry-run skipped. With scan on too, the scan runs and
-# the measure does not.
+# the measure does not. A dispatch with measure alone leaves no job "nightly / deps": on main, every tag after it is
+# refused until a scan or a night has run there; at a branch's head it touches no tag.
 name: long-runs
 
 run-name: long runs at ${{ github.sha }}
@@ -189,6 +190,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: false
       - run: go test ./cmd/gragas -run '^TestTheStoreAnswersAtScaleWithinItsFloors$' -count=1 -v -timeout 20m
         env:
           CGO_ENABLED: "1"
