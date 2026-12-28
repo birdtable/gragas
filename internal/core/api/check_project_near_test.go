@@ -30,7 +30,7 @@ func (h indexed) Files(context.Context, model.Root, string) (out []model.Entry, 
 func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
 	t.Parallel()
 	got, _, err := placedProject{
-		manifest: []string{`"warning": false, `, `"warning": false, "config": {"files": ["standin.yml", ".markdownlint.jsonc", ".github/standin.yml"]}, `},
+		manifest: []string{`"warning": false, `, `"warning": false, "config": {"files": ["standin.yml", ".markdownlint.jsonc", ".github/standin.yml", ".github/only.yml"]}, `},
 		files: map[string]string{
 			"cmd/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
 			"sub/.gragas/pin.json":      nestedPin,
@@ -45,6 +45,7 @@ func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
 					"docs/.markdownlint.jsonc", "src/legacy/eslint.config.js",
 					"sub/.gragas/pin.json", "sub/standin.yml",
 					".github/standin.yml", "tools/.github/standin.yml",
+					".github/only.yml", "tools/.github/only.yml",
 				}}, nil
 			}
 		},
@@ -61,7 +62,7 @@ func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
 			}
 		}
 	}
-	if strings.Join(named, " ") != "docs/standin.yml src/legacy/standin.config.js docs/.markdownlint.jsonc src/legacy/eslint.config.js tools/.github/standin.yml" {
+	if strings.Join(named, " ") != "docs/standin.yml src/legacy/standin.config.js docs/.markdownlint.jsonc src/legacy/eslint.config.js tools/.github/standin.yml tools/.github/only.yml" {
 		t.Errorf("named %q; rows %+v", named, got.NotChecked)
 	}
 }
