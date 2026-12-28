@@ -586,13 +586,24 @@ func TestCheckSaysNoConfigWasFoundToCompare(t *testing.T) {
 	}{"no config": {want: 1}, "a config": {files: map[string]string{"standin.yml": "d on\n"}}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
+			var handed []string
 			got, _, err := placedProject{manifest: manifest, files: c.files, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 				p := reads(w, root)
 				p.Facts.Build.Own = nil
+				compare := p.OnCompare
+				p.OnCompare = func(in plugin.CompareRequest) (plugin.CompareResponse, error) {
+					for _, f := range in.Own {
+						handed = append(handed, string(f.Path))
+					}
+					return compare(in)
+				}
 				return p
 			}}.check(t)
 			if err != nil {
 				t.Fatal(err)
+			}
+			if want := slices.Collect(maps.Keys(c.files)); !slices.Equal(handed, want) {
+				t.Errorf("compare was handed %q, want %q", handed, want)
 			}
 			said := 0
 			for _, n := range got.NotChecked {

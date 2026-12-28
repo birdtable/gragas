@@ -205,7 +205,7 @@ func ownSaid(t *plugin.Tool) error {
 	}
 	switch name := plugin.Shown(t.Name); {
 	case !t.Extends && t.Build.Own == nil && (t.Config == nil || !slices.Contains(t.Provides, plugin.OpCompare)):
-		return fmt.Errorf("the plugin %s says extends false and has no build.own: name in it the file that holds a project's own lines", name)
+		return fmt.Errorf("the plugin %s says extends false and has no build.own: name in it the file that holds a project's own lines, or name the plugin's configs and provide compare", name)
 	case t.Extends && t.Build.Own != nil:
 		return fmt.Errorf("the plugin %s says extends true and has a build.own: take it out, since a project's own lines stand in its own config", name)
 	}
