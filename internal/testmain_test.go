@@ -29,11 +29,11 @@ import (
 
 // beforeRun are the calls a TestMain may make. None reads the tree: the
 // first six run the tests and exit (crashMain is Main keeping the crash
-// settings, in crashMainFile alone), flag's two declare a flag,
+// settings and GITHUB_ACTIONS, in crashMainFile alone), flag's two declare a flag,
 // and the rest are a child's entries, which answer at once, from os.Args or the
 // environment, that the run of the tests is not their child.
-// crashMain is the TestMain that keeps the crash settings from the run that
-// started the tests, and crashMainFile the one file whose TestMain may call
+// crashMain is the TestMain that keeps the crash settings and GITHUB_ACTIONS from
+// the run that started the tests, and crashMainFile the one file whose TestMain may call
 // it: any other would let them, or a name like them, through its isolation.
 // vacuousMain and vacuousMainFile are the same for the root internal's
 // VACUOUS_CHECK, and actionsMain and actionsMainFile for internal/repo/tools'
@@ -57,7 +57,7 @@ type keepingMain struct{ call, file, keeps string }
 // keepingMains is every such Main.
 func keepingMains() []keepingMain {
 	return []keepingMain{
-		{crashMain, crashMainFile, "the crash settings"},
+		{crashMain, crashMainFile, "the crash settings and GITHUB_ACTIONS"},
 		{vacuousMain, vacuousMainFile, "the vacuous check's flag"},
 		{actionsMain, actionsMainFile, "GITHUB_ACTIONS and CI"},
 	}
