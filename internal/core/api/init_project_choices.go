@@ -51,6 +51,15 @@ func (c ProjectChoices) Summary(parts, kinds []string) model.Counts {
 	return project.Count(c.Book, project.DeclaredScope(c.Book, model.DeclaredTags(parts, kinds)))
 }
 
+// sayCount is n and the words that follow it, one's for 1 and many's for any
+// other number.
+func sayCount(n int, one, many string) string {
+	if n == 1 {
+		many = one
+	}
+	return fmt.Sprintf("%d %s", n, many)
+}
+
 // summarySection is the plan's line of how many rules apply, how many are bound to
 // a tool and how many only review text holds.
 func summarySection(f ProjectInit, book model.Book, tools map[string]plugin.Tool) model.Section {
@@ -63,13 +72,13 @@ func summarySection(f ProjectInit, book model.Book, tools map[string]plugin.Tool
 		}
 	}
 	lines := []string{
-		fmt.Sprintf("%d rules apply to the parts followed", c.Apply),
-		fmt.Sprintf("%d are bound to a tool, which enforces them when the project runs it", c.Tool-unserved),
-		fmt.Sprintf("%d are held only by review text", c.Review),
+		sayCount(c.Apply, "rule applies to the parts followed", "rules apply to the parts followed"),
+		sayCount(c.Tool-unserved, "is bound to a tool, which enforces it when the project runs it", "are bound to a tool, which enforces them when the project runs it"),
+		sayCount(c.Review, "is held only by review text", "are held only by review text"),
 		"the release is placed in the releases cache, outside this folder, then verified before any use; a mismatch is discarded",
 	}
 	if unserved > 0 {
-		lines = slices.Insert(lines, 2, fmt.Sprintf("%d are bound to a tool at a target its plugin doesn't serve, so no tool enforces them", unserved))
+		lines = slices.Insert(lines, 2, sayCount(unserved, "is bound to a tool at a target its plugin doesn't serve, so no tool enforces it", "are bound to a tool at a target its plugin doesn't serve, so no tool enforces them"))
 	}
 	if n := project.UndecidedRules(book, scopes...); n > 0 {
 		where := "with --kinds"
@@ -77,7 +86,7 @@ func summarySection(f ProjectInit, book model.Book, tools map[string]plugin.Tool
 		if f.kept || f.moved != nil {
 			where = "in the tags of " + projectPinPath + ", as kind:<name>"
 		}
-		lines = append(lines, fmt.Sprintf("no kind is named and %d rule(s) depend on one, so check will end red: name the project's kinds %s", n, where))
+		lines = append(lines, "no kind is named and "+sayCount(n, "rule depends on one", "rules depend on one")+", so check will end red: name the project's kinds "+where)
 	}
 	if f.packagesUnread(book, f.tags()) {
 		lines = append(lines, "the packages' manifests could not be read, so these counts, the tools and the hooks are of the pin's own scope alone")

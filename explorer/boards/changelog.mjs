@@ -11,6 +11,10 @@ import {
   TABLE_CSS,
 } from "./kit.mjs";
 
+/** @typedef {import("./lib.mjs").Width} Width */
+/** @typedef {import("./lib.mjs").Standing} Standing */
+
+/** @type {{ v: string, when: string, bump: string, items: { id: string, kind: string, s: Standing, action: string, remedy: string }[] }[]} */
 const RELEASES = [
   {
     v: "v0.1.0",
@@ -63,12 +67,21 @@ const RELEASES = [
     ],
   },
 ];
+/**
+ * @param {(typeof RELEASES)[number]["items"][number]} x
+ * @param {Width} w
+ */
 const item = (x, w) =>
   `<div class="brow${w === 390 ? " stack" : ""}" data-part="changelog-entry"><div class="main2"><div class="id">${x.id}</div><div class="tx" data-part="changelog-action"><b>Consumer action.</b> ${esc(x.action)}</div>${x.remedy ? `<div class="tx" data-part="changelog-remedy"><b>Remedy.</b> ${esc(x.remedy)}</div>` : ""}</div><div class="tags"><span class="kt" data-part="changelog-kind">${esc(x.kind)}</span>${stand(x.s)}</div></div>`;
+/**
+ * @param {(typeof RELEASES)[number]} r
+ * @param {Width} w
+ */
 const release = (r, w) =>
   `<section class="blk" data-part="changelog-release"><div class="rh"><h2 class="sec">${r.v} · ${esc(r.when)}</h2><span class="kt" data-part="changelog-bump">bump: ${esc(r.bump)}</span></div><div class="list">${r.items.map((x) => item(x, w)).join("")}</div></section>`;
 const key = () =>
   `<aside class="keybox" data-part="changelog-key"><h2 class="sec">Kinds of change</h2><ul><li>added</li><li>tightened</li><li>weakened</li><li>explanation changed</li><li>translation changed</li><li>retired</li></ul><p class="tx2">The bump is computed from the diff of rules, bindings and presets.</p></aside>`;
+/** @param {Width} w */
 function defaultBody(w) {
   const h = head(
     "changelog-head",
@@ -104,6 +117,7 @@ const error = () =>
     act("open-changelog", "Open the changelog"),
     "alert",
   );
+/** @type {import("./lib.mjs").Body} */
 const body = (w, s) =>
   s === "loading"
     ? skeleton(w, "changelog-head", "the changelog", 4)
@@ -113,6 +127,7 @@ const body = (w, s) =>
         ? error()
         : defaultBody(w);
 
+/** @type {import("./lib.mjs").View} */
 export const view = {
   key: "changelog",
   title: "Changelog",

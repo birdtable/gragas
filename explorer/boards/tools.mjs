@@ -11,6 +11,10 @@ import {
   TABLE_CSS,
 } from "./kit.mjs";
 
+/** @typedef {import("./lib.mjs").Width} Width */
+/** @typedef {import("./lib.mjs").Observation} Observation */
+
+/** @type {{ id: string, ver: string, entries: number, rules: number, obs: Partial<Record<Observation, number>> }[]} */
 const TOOLS = [
   {
     id: "errorlint",
@@ -41,6 +45,7 @@ const TOOLS = [
     obs: { "as-set": 6, absent: 2, tighter: 1 },
   },
 ];
+/** @param {Partial<Record<Observation, number>>} o */
 const obsRow = (o) =>
   Object.entries(o)
     .map(
@@ -48,9 +53,14 @@ const obsRow = (o) =>
         `<span class="oc">${obs(k)}<span class="n mono">${n}</span></span>`,
     )
     .join("");
+/**
+ * @param {(typeof TOOLS)[number]} t
+ * @param {Width} w
+ */
 const toolRow = (t, w) =>
   `<a class="brow${w === 390 ? " stack" : ""}" data-part="tools-row"><div class="main2"><div class="id">${t.id}</div><div class="tx">${t.entries} ${t.entries === 1 ? "entry" : "entries"} · ${t.rules} ${t.rules === 1 ? "rule" : "rules"} · plugin for ${t.ver}</div></div><div class="tags">${obsRow(t.obs)}</div></a>`;
 const count = () => "<b>4</b> tools";
+/** @param {Width} w */
 const tools = (w) =>
   `<section class="blk"><h2 class="sec">Tools</h2><div class="list" data-part="tools-list">${TOOLS.map((t) => toolRow(t, w)).join("")}</div></section>`;
 const key = () =>
@@ -59,6 +69,7 @@ const key = () =>
   )
     .map((k) => `<li>${obs(k)}</li>`)
     .join("")}</ul></aside>`;
+/** @param {Width} w */
 function defaultBody(w) {
   const h = head("tools-head", ["Tools"], "Tools", count());
   if (w === 1440)
@@ -88,6 +99,7 @@ const error = () =>
     act("open-rules", "Open the rules"),
     "alert",
   );
+/** @type {import("./lib.mjs").Body} */
 const body = (w, s) =>
   s === "loading"
     ? skeleton(w, "tools-head", "the tools", 4)
@@ -97,6 +109,7 @@ const body = (w, s) =>
         ? error()
         : defaultBody(w);
 
+/** @type {import("./lib.mjs").View} */
 export const view = {
   key: "tools",
   title: "Tools",

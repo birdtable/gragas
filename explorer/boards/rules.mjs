@@ -1,7 +1,18 @@
 // The rules view: every rule, filtered, with live counts (S38, spec 17.2, 17.3).
-import { stand, markChip, esc, crumb, bar, STANDING, W } from "./lib.mjs";
+import { stand, markChip, esc, crumb, bar, STANDING } from "./lib.mjs";
 
 // A made-up rulebook: 96 rules. The shown rules are 8 of the 14 that match.
+/** @typedef {import("./lib.mjs").Width} Width */
+/** @typedef {import("./lib.mjs").Standing} Standing */
+/** @typedef {import("./lib.mjs").Mark} Mark */
+/**
+ * @typedef {{ id: string, text: string, standing: Standing, part: string, strength: string, trial?: boolean, unproven?: boolean }} Rule
+ * @typedef {[name: string, count: number | undefined, key?: string]} Option
+ * @typedef {"Standing" | "Strength" | "Part" | "Kind" | "Mark"} Head
+ * @typedef {{ head: Head, opts: Option[] }} Group
+ */
+
+/** @type {Rule[]} */
 const RULES = [
   {
     id: "go.errors.4",
@@ -62,6 +73,7 @@ const RULES = [
     strength: "must",
   },
 ];
+/** @type {Group[]} */
 const FILTERS = [
   {
     head: "Standing",
@@ -112,8 +124,13 @@ const FILTERS = [
     ],
   },
 ];
+/** @type {Partial<Record<Head, string[]>>} */
 const ON = { Part: ["go.errors", "go.code"] }; // the filters the default frame has set
 
+/**
+ * @param {Head} head
+ * @param {string} name
+ */
 function chip(head, name) {
   return head === "Standing"
     ? stand(name)
@@ -121,12 +138,19 @@ function chip(head, name) {
       ? markChip(name)
       : "";
 }
+/**
+ * @param {Head} head
+ * @param {Option} o
+ * @param {boolean} sel
+ */
 function opt(head, o, sel) {
   return `<label class="kind${sel ? " on" : ""}" data-part="rules-filter-option"><span class="box${sel ? " on" : ""}" aria-hidden="true">${sel ? "v" : ""}</span><span>${chip(head, o[0]) || esc(o[0])}</span><span class="n">${o[1]}</span></label>`;
 }
+/** @param {Group} g */
 function filterGroup(g) {
   return `<fieldset class="fg" data-part="rules-filter"><legend>${g.head}</legend>${g.opts.map((o) => opt(g.head, o, (ON[g.head] || []).includes(o[0]))).join("")}</fieldset>`;
 }
+/** @param {Partial<Record<Head, string[]>>} [on] */
 const activeChips = (on = ON) =>
   `<div class="act-chips" data-part="rules-active"><span class="lbl">Showing</span>${Object.entries(
     on,
@@ -138,6 +162,10 @@ const activeChips = (on = ON) =>
       ),
     )
     .join("")}<a class="clr" data-part="rules-clear">Clear all</a></div>`;
+/**
+ * @param {Rule} r
+ * @param {Width} w
+ */
 function row(r, w) {
   const tags =
     stand(r.standing, { trial: !!r.trial }) +
@@ -145,13 +173,16 @@ function row(r, w) {
     (r.unproven ? markChip("unproven") : "");
   return `<a class="r${w === 390 ? " stack" : ""}" data-part="rules-row"><div class="main2"><div class="id">${r.id}</div><div class="tx">${esc(r.text)}</div><div class="meta">${r.part} · ${r.strength}</div></div><div class="tags">${tags}</div></a>`;
 }
+/** @param {Width} w */
 const list = (w) =>
   `<div class="list" data-part="rules-list" role="list">${RULES.map((r) => row(r, w)).join("")}</div>`;
 const count = `<p class="count" data-part="rules-count" role="status" aria-live="polite"><b>8</b> of 96 rules</p>`;
 const sortCtl = `<span class="btn" data-part="rules-sort">Sort: id</span>`;
+/** @param {Width} w */
 const head = (w) =>
   `<section class="focus" data-part="rules-head">${crumb("rules-crumb", ["Rules"])}<div class="t"><h1 class="plain">Rules</h1>${count}</div>${w === 1440 ? "" : ""}</section>`;
 
+/** @param {Width} w */
 function defaultBody(w) {
   if (w === 1440) {
     return `<main class="main">${head(w)}<div class="body"><aside class="rail" data-part="rules-filters" aria-label="Filters"><h2>Filter</h2>${FILTERS.map(filterGroup).join("")}</aside><div class="col">${activeChips()}<div class="tools"><span class="search" data-part="rules-find" style="flex:1">Find in these rules</span>${sortCtl}</div>${list(w)}</div></div></main>`;
@@ -163,6 +194,7 @@ function defaultBody(w) {
   return `<main class="main">${head(w)}<span class="btn" data-part="rules-filters-button" style="width:100%;justify-content:space-between"><span>Filters (2)</span><span aria-hidden="true">+</span></span>${activeChips()}<span class="search" data-part="rules-find" style="height:44px">Find in these rules</span>${list(w)}</main>`;
 }
 
+/** @param {Width} w */
 function skeleton(w) {
   const rows = Array.from(
     { length: w === 390 ? 5 : 7 },
@@ -174,12 +206,13 @@ function skeleton(w) {
     return `<main class="main">${head}<div class="body"><aside class="rail">${Array.from({ length: 8 }, () => `<div class="sk" style="height:32px;margin-top:4px"></div>`).join("")}</aside><div class="col"><div class="list">${rows}</div></div></div></main>`;
   return `<main class="main">${head}${w === 900 ? `<div class="sk" style="height:44px"></div>` : `<div class="sk" style="height:44px"></div>`}<div class="list">${rows}</div></main>`;
 }
-function empty(w) {
+function empty() {
   return `<main class="main"><section class="msg" data-part="rules-empty">${crumb("rules-crumb", ["Rules"])}<h1>No rule matches</h1><p>No rule is retired and also carries the trial mark: a trial sits on enforced, reviewed or planned, never on a retired rule. <b>0</b> of 96 rules.</p><p>Remove a filter to see more. The last one you set was mark: trial.</p>${activeChips({ Standing: ["retired"], Mark: ["trial"] })}<div class="acts"><a class="btn p" data-part="rules-clear-all">Clear all filters</a><a class="btn" data-part="open-bars">See standing by part</a></div></section></main>`;
 }
-function error(w) {
+function error() {
   return `<main class="main"><section class="msg" data-part="rules-error" role="alert">${crumb("rules-crumb", ["Rules"])}<h1>No standing named enforcing</h1><p>The link filters by standing enforcing, and the rulebook has six standings: proposed, enforced, reviewed, planned, advisory, retired.</p><p>The rules are shown unfiltered below the link. Pick a standing to filter again.</p><div class="acts"><a class="btn p" data-part="rules-clear-all">Show all 96 rules</a><span class="search" data-part="search-action" style="height:44px">Search for a rule</span></div></section></main>`;
 }
+/** @type {import("./lib.mjs").Body} */
 const body = (w, state) =>
   state === "loading"
     ? skeleton(w)
@@ -189,7 +222,9 @@ const body = (w, state) =>
         ? error(w)
         : defaultBody(w);
 
+/** @type {import("./kit.mjs").Triple} */
 const m = (a, b, c) => [a, b, c];
+/** @type {import("./lib.mjs").View} */
 export const view = {
   key: "rules",
   title: "Rules",

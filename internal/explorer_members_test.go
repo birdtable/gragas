@@ -126,6 +126,7 @@ func TestTheFormatMemberReadsNoBuildOutputAndNoGeneratedFile(t *testing.T) {
 func TestTheBoardsMemberIsRedOnAPlantedEditAndGreenOnACleanCopy(t *testing.T) {
 	copyDir := t.TempDir()
 	copyTree(t, "docs/explorer-boards", copyDir)
+	copyTree(t, "explorer/boards", copyDir)
 	copyTree(t, "explorer/core", copyDir)
 	if out, ok := runTask(t, "boards", "BOARDS_ROOT="+filepath.ToSlash(copyDir)); !ok {
 		t.Fatalf("a clean copy: ok %v, output %q, want a pass counting its files", ok, out)

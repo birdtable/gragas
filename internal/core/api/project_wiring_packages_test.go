@@ -74,7 +74,7 @@ func TestInitSaysToEditThePinThatStays(t *testing.T) {
 		"a move":     {ProjectInit{Parts: []string{"go"}, moved: &pin}, "in the tags of .gragas/pin.json"},
 	} {
 		lines := summarySection(c.form, book, nil).Lines
-		if last := lines[len(lines)-1]; !strings.Contains(last, "no kind is named and 1 rule(s)") || !strings.Contains(last, c.want) {
+		if last := lines[len(lines)-1]; !strings.Contains(last, "no kind is named and 1 rule depends on one") || !strings.Contains(last, c.want) {
 			t.Errorf("%s: line = %q, want it %s", name, last, c.want)
 		}
 	}

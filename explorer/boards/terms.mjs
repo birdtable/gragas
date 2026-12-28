@@ -11,6 +11,9 @@ import {
   TABLE_CSS,
 } from "./kit.mjs";
 
+/** @typedef {import("./lib.mjs").Width} Width */
+
+/** @type {{ t: string, d: string, used: number, lit?: string }[]} */
 const TERMS = [
   {
     t: "wrapped error",
@@ -35,12 +38,18 @@ const TERMS = [
   },
   { t: "fixture", d: "A file a test reads and does not write.", used: 5 },
 ];
+/**
+ * @param {(typeof TERMS)[number]} x
+ * @param {Width} w
+ */
 const row = (x, w) =>
   `<a class="brow${w === 390 ? " stack" : ""}" data-part="terms-row"><div class="main2"><div class="id plain">${esc(x.t)}</div><div class="tx">${esc(x.d)}</div>${x.lit ? `<div class="tx">Literal <span class="mono lit">${esc(x.lit)}</span></div>` : ""}</div><div class="tags"><span class="kt" data-part="terms-used">used by ${x.used} rules</span></div></a>`;
+/** @param {Width} w */
 const list = (w) =>
   `<div class="list" data-part="terms-list">${TERMS.map((x) => row(x, w)).join("")}</div>`;
 const index = () =>
   `<nav class="kinds" data-part="terms-index" aria-label="Jump to a letter">${["F", "P", "R", "S", "W"].map((l) => `<a class="kind" data-part="terms-letter">${l}</a>`).join("")}</nav>`;
+/** @param {Width} w */
 function defaultBody(w) {
   const h = head(
     "terms-head",
@@ -76,6 +85,7 @@ const error = () =>
     act("open-terms", "Open the terms"),
     "alert",
   );
+/** @type {import("./lib.mjs").Body} */
 const body = (w, s) =>
   s === "loading"
     ? skeleton(w, "terms-head", "the terms", 5)
@@ -85,6 +95,7 @@ const body = (w, s) =>
         ? error()
         : defaultBody(w);
 
+/** @type {import("./lib.mjs").View} */
 export const view = {
   key: "terms",
   title: "Terms",

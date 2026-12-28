@@ -11,6 +11,11 @@ import {
   TABLE_CSS,
 } from "./kit.mjs";
 
+/** @typedef {import("./lib.mjs").Width} Width */
+/** @typedef {import("./lib.mjs").Standing} Standing */
+/** @typedef {import("./lib.mjs").Mark} Mark */
+
+/** @type {[string, number | string][]} */
 const KINDS = [
   ["Unproven binding", 1],
   ["Missing pair, source or decision", 1],
@@ -21,6 +26,7 @@ const KINDS = [
   ["High override rate", "two batches needed"],
   ["Bound to a linter, still in review text", 0],
 ];
+/** @type {{ id: string, s: Standing, marks: Mark[], kind: string, why: string, fix: string }[]} */
 const ITEMS = [
   {
     id: "go.errors.3",
@@ -63,14 +69,22 @@ const ITEMS = [
     fix: "Promote it, or retire it.",
   },
 ];
+/** @param {[string, number | string]} kind */
 const chip = ([k, n]) =>
   `<a class="kind" data-part="attention-kind"><span>${esc(k)}</span><span class="n mono">${typeof n === "number" ? n : esc(n)}</span></a>`;
+/** @param {Width} w */
 const kinds = (w) =>
   `<nav class="kinds${w === 390 ? " wrap" : ""}" data-part="attention-kinds" aria-label="Kinds of attention">${KINDS.map(chip).join("")}</nav>`;
+/**
+ * @param {(typeof ITEMS)[number]} x
+ * @param {Width} w
+ */
 const row = (x, w) =>
   `<a class="brow${w === 390 ? " stack" : ""}" data-part="attention-row"><div class="main2"><div class="id">${x.id}</div><div class="tx" data-part="attention-why"><b>${esc(x.kind)}.</b> ${esc(x.why)}</div><div class="tx"><b>Fix.</b> ${esc(x.fix)}</div></div><div class="tags">${stand(x.s)}${x.marks.map(markChip).join("")}</div></a>`;
+/** @param {Width} w */
 const list = (w) =>
   `<div class="list" data-part="attention-list">${ITEMS.map((x) => row(x, w)).join("")}</div>`;
+/** @param {Width} w */
 function defaultBody(w) {
   const h = head(
     "attention-head",
@@ -105,6 +119,7 @@ const error = () =>
     act("open-attention", "Open attention"),
     "alert",
   );
+/** @type {import("./lib.mjs").Body} */
 const body = (w, s) =>
   s === "loading"
     ? skeleton(w, "attention-head", "the attention list", 5)
@@ -114,6 +129,7 @@ const body = (w, s) =>
         ? error()
         : defaultBody(w);
 
+/** @type {import("./lib.mjs").View} */
 export const view = {
   key: "attention",
   title: "Attention",

@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { declaredOrigin } from "@gragas/core";
+import { declaredHolds, declaredOrigin } from "@gragas/core";
 import { startHeightPosts, type HostMessage } from "../src/host-effects.ts";
 
 test.each([
@@ -19,6 +19,17 @@ test.each([
   ["", undefined],
 ])("declaredOrigin(%j) is %j", (search, want) => {
   expect(declaredOrigin(search)).toBe(want);
+});
+
+test.each([
+  ["?holds=1", true],
+  ["?origin=https://wiki.example&holds=1", true],
+  ["?holds=0", false],
+  ["?holds=https://wiki.example/holds.json", false],
+  ["?holds", false],
+  ["", false],
+])("declaredHolds(%j) is %j", (search, want) => {
+  expect(declaredHolds(search)).toBe(want);
 });
 
 interface Posted {
