@@ -37,6 +37,10 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 		dir = r.l.Folder
 	}
 	tracked := trackedFiles(ctx, r.l.Root, r.ask.OpenHistory)
+	preset, err := r.preset(ctx)
+	if err != nil {
+		return unknown(err.Error())
+	}
 	for _, target := range r.targetsOf(row.Tool) {
 		want, err := t.expected(ctx, plugin.Target(target), side.presets)
 		if err != nil {
@@ -49,14 +53,15 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 		if got.Uncompared != "" {
 			return unknown(got.Uncompared)
 		}
-		r.ruleFileEntries(&row, book, target, heldSides{want, got, side.waits}, tracked)
+		r.dropUnjudged(book, row.Tool, target, &want, &got)
+		r.ruleFileEntries(&row, book, target, heldSides{want, got, side.waits}, preset, tracked)
 	}
 	return row
 }
 
 // ruleFileEntries adds to row the files and the entries of got at target, each
 // that a rule of book stands behind held to want.
-func (r *projectRead) ruleFileEntries(row *model.ProjectTool, book model.Book, target model.TargetType, sides heldSides, tracked audit.TrackedFiles) {
+func (r *projectRead) ruleFileEntries(row *model.ProjectTool, book model.Book, target model.TargetType, sides heldSides, preset []model.PresetEntry, tracked audit.TrackedFiles) {
 	got := sides.got
 	for _, f := range got.Files {
 		if !slices.Contains(row.Files, f) {
@@ -68,7 +73,7 @@ func (r *projectRead) ruleFileEntries(row *model.ProjectTool, book model.Book, t
 	if len(got.Files) > 0 && path.Dir(got.Files[0]) != "." {
 		base = path.Dir(got.Files[0])
 	}
-	for _, o := range link.Observe(row.Tool, target, got.Entries, r.idx.PresetEntries()).Entries {
+	for _, o := range link.Observe(row.Tool, target, got.Entries, preset).Entries {
 		if said, ok := held[o.Key]; ok {
 			o.Word, o.Reason = said.word, said.reason
 		}
@@ -100,7 +105,20 @@ func (r *projectRead) heldWords(ctx context.Context, tool string, target model.T
 	if err != nil || want.Uncompared != "" || len(want.Entries) == 0 {
 		return nil, err
 	}
-	return checkedWords(book, tool, target, heldSides{want, toolConfig{Entries: entries}, side.waits}), nil
+	if _, err := r.preset(ctx); err != nil {
+		return nil, err
+	}
+	got := toolConfig{Entries: entries}
+	r.dropUnjudged(book, tool, target, &want, &got)
+	return checkedWords(book, tool, target, heldSides{want, got, side.waits}), nil
+}
+
+// dropUnjudged takes from the two sides of tool at target what check takes
+// from them: the options only rules judged in no package bring. preset has
+// been asked.
+func (r *projectRead) dropUnjudged(book model.Book, tool string, target model.TargetType, want, got *toolConfig) {
+	at := boundIn(book, func(_ model.Rule, bd model.Binding) bool { return bd.Tool == tool && bd.Target == target })
+	pluginTools{book: book, judged: r.judged}.dropUnjudged(tool, at, want, got)
 }
 
 // checkedWord is explain's word of an entry and, where it has none, why.

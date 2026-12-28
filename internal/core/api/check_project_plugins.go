@@ -24,6 +24,8 @@ type pluginTools struct {
 	// places say what a compared tool is not held to, and are none of these.
 	shut []model.NotChecked
 	book model.Book
+	// judged is whether a rule is judged in any package: nil for every rule
+	judged func(model.RuleID) bool
 	// bundles read the manifest of a plugin that did not open, for its tool
 	bundles port.Bundles
 	// unopened is installedTools where a plugin did not open, which leaves none
@@ -176,6 +178,7 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		if len(got.Files) > 0 {
 			file = got.Files[0]
 		}
+		p.dropUnjudged(src.Tool, at, &want, &got)
 		findings, unchecked, judged := heldFindings(src.Tool, file, at, want, got, p.exempt)
 		res.Judged = append(res.Judged, underWaiver(judged, p.exempt)...)
 		for _, f := range findings {

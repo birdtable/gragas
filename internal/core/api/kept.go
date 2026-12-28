@@ -154,11 +154,6 @@ func builtIndex(ctx context.Context, p port.Ports, l project.Loaded, ask Project
 		return project.Index{}, err
 	}
 	idx := project.IndexOf(book, ms, resolved)
-	for i, e := range link.JoinedPreset(idx.PresetEntries(), book.Identity.HandWrittenPresets) {
-		if len(e.Binding.Options) > 0 {
-			idx.Preset[i].Options = e.Binding.Options
-		}
-	}
 	return idx, nil
 }
 

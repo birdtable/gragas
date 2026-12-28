@@ -20,7 +20,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -59,6 +58,10 @@ type projectRead struct {
 	// names is the names list, nil for none, read before the project is.
 	names *format.Names
 	book  func() (model.Book, error)
+	// joined is the preset as preset answers it, nil until asked.
+	joined []model.PresetEntry
+	// judged says which rules are judged in some package, set with joined.
+	judged func(model.RuleID) bool
 }
 
 // loadAtLock loads the project at start and reads it at the release its lock
@@ -212,6 +215,29 @@ func (r *projectRead) readEntries(ctx context.Context, tool string, target model
 	return r.ask.entriesOf(ctx, book.Identity.Tested, tool, plugin.Target(target), files[0].Path, data)
 }
 
+// preset is the index's preset with the options of each entry joined over the
+// rules judged in some package, as the build writes them.
+func (r *projectRead) preset(ctx context.Context) ([]model.PresetEntry, error) {
+	if r.joined != nil {
+		return r.joined, nil
+	}
+	repo, err := r.p.Tree.FS(r.l.Root)
+	if err != nil {
+		return nil, fmt.Errorf("open the project to read: %w", err)
+	}
+	units, _, _, err := projectUnits(ctx, r.p, repo, r.l, r.ask, r.idx.Implies)
+	if err != nil {
+		return nil, fmt.Errorf("read the project's packages: %w", err)
+	}
+	rules := make([]model.Rule, len(r.idx.Rows))
+	for i, row := range r.idx.Rows {
+		rules[i] = ruleOfIndexed(row)
+	}
+	r.judged = judgedIn(units, rules)
+	r.joined = link.JoinedPreset(r.idx.PresetEntries(), r.idx.ByHand, func(i int) bool { return r.judged(model.RuleID(r.idx.Preset[i].Rule)) })
+	return r.joined, nil
+}
+
 // toolRow is tool's row in the unit at dir: its config files and the
 // observation of each entry, at each target the release binds it at.
 func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.ProjectTool {
@@ -234,7 +260,11 @@ func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.Proje
 	for _, f := range files {
 		row.Files = append(row.Files, f.Path)
 	}
-	preset := r.idx.PresetEntries()
+	preset, err := r.preset(ctx)
+	if err != nil {
+		row.Unknown = err.Error()
+		return row
+	}
 	tracked, base := trackedFiles(ctx, r.l.Root, r.ask.OpenHistory), ""
 	if len(files) > 0 && path.Dir(files[0].Path) != "." {
 		base = path.Dir(files[0].Path)
@@ -261,25 +291,4 @@ func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.Proje
 		}
 	}
 	return row
-}
-
-// sayMasked gives seen what it quotes of the config, its reason and its
-// exceptions, each masked by the names list and then escaped.
-func (r *projectRead) sayMasked(seen *model.ObservedEntry, tracked audit.TrackedFiles, base, key string, entries []plugin.Entry) {
-	show := maskedShown(r.names)
-	seen.Reason = show(seen.Reason)
-	seen.Except = exceptLines(tracked, base, key, entries, show)
-}
-
-// hereOf is where the working folder start is below the repository's root,
-// "" for the root itself.
-func hereOf(tree port.Tree, root model.Root, start string) (string, error) {
-	if start == string(root) {
-		return "", nil
-	}
-	rel, err := tree.Within(root, start)
-	if err != nil {
-		return "", fmt.Errorf("place the working folder %s in the repository %s: %w", start, root, err)
-	}
-	return rel, nil
 }
