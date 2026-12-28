@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   loadRuleFiles,
   tableSql,
@@ -68,15 +68,6 @@ const handMade: TableSource[] = [
 
 let db: OpenDuckDB;
 
-// A fresh database per test: a registered name or a table never leaks across tests.
-beforeEach(async () => {
-  db = await openDuckDB();
-});
-
-afterEach(() => {
-  db.close();
-});
-
 function load(sources: readonly TableSource[]): Promise<readonly string[]> {
   return loadRuleFiles(
     { registerFileBuffer: (name, bytes) => db.register(name, bytes) },
@@ -86,6 +77,19 @@ function load(sources: readonly TableSource[]): Promise<readonly string[]> {
 }
 
 describe("loadRuleFiles", () => {
+  // One opening, which is the dear part, and an empty database for each test.
+  beforeAll(async () => {
+    db = await openDuckDB();
+  });
+
+  afterEach(() => {
+    db.clear();
+  });
+
+  afterAll(() => {
+    db.close();
+  });
+
   it("loads the hand-made rule files and answers a file_rules-style query", async () => {
     expect(db.rows("select version() as version")).toEqual([
       { version: "v1.4.3" },

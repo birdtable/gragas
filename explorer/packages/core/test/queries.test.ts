@@ -4,15 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  afterAll,
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-} from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as z from "zod";
 import type { RuleFile } from "./loader.ts";
 import type { LoaderConnection } from "./loader.ts";
@@ -47,10 +39,15 @@ const files: RuleFile[] = readdirSync(join(folder, "tables")).map((path) => ({
 let db: OpenDuckDB;
 let connection: LoaderConnection;
 
-async function open(): Promise<void> {
+// One opening for the file, which is the dear part; each store starts empty.
+beforeAll(async () => {
   db = await openDuckDB();
   connection = { query: (sql) => db.exec(sql) };
-}
+});
+
+afterAll(() => {
+  db.close();
+});
 
 function make(given: readonly RuleFile[] = files): Promise<void> {
   return makeStore(
@@ -63,12 +60,8 @@ function make(given: readonly RuleFile[] = files): Promise<void> {
 // Every shipped query only reads, so their cases share one store.
 describe("the shared SQL on 1.4.3, from one store", () => {
   beforeAll(async () => {
-    await open();
+    db.clear();
     await make();
-  });
-
-  afterAll(() => {
-    db.close();
   });
 
   it("has the rows of every shipped query", () => {
@@ -89,10 +82,8 @@ describe("the shared SQL on 1.4.3, from one store", () => {
 });
 
 describe("the shared SQL on 1.4.3", () => {
-  beforeEach(open);
-
-  afterEach(() => {
-    db.close();
+  beforeEach(() => {
+    db.clear();
   });
 
   it("numbers the columns no line holds, from 1 in line order", async () => {
