@@ -27,7 +27,10 @@ set_up "$work/speed" ts all
 # eslint plugin costs with and without the host's listener and its end of a call by context.
 . .github/ci/pins.sh
 pinned_node "$work"
-module=$work/bundles/eslint/plugins/eslint/5.1.1/plugin.wasm
+released=$work/released
+GIT_TERMINAL_PROMPT=0 git -c credential.helper= clone --quiet --depth 1 --branch eslint/v5.1.1 \
+	https://github.com/birdtable/gragas-plugins.git "$released"
+module=$released/plugins/eslint/5.1.1/plugin.wasm
 echo "8e0998ceb45c5b7a145e04f47c91bf5897e576c039bc577d022b7e56bddc68ce  $module" | sha256sum -c -
 nproc
 cd "$source"
