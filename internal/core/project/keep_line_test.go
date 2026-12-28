@@ -44,6 +44,11 @@ func TestAWeakerLineIsAskedAboutUntilASkipCoversIt(t *testing.T) {
 	if got := whole.Open(kept, "2027-03-02"); len(got) != 2 {
 		t.Errorf("after its last day: open %v", got)
 	}
+	// a folder kept to a day keeps it: the skip names the other one alone
+	open, err := inTwo.Kept([]model.Skip{{Rule: "a", In: []string{"web"}, Until: "2027-01-01"}}, "", "", "", today)
+	if err != nil || len(open) != 1 || !slices.Equal(open[0].In, []string{"api"}) {
+		t.Errorf("kept beside a dated folder: %+v, %v", open, err)
+	}
 	root, err := project.WeakLine{Rules: []model.RuleID{"a"}, Folders: []string{""}}.Kept(nil, "2027-03-01", "r", "o", today)
 	if err != nil || len(root) != 1 || root[0].In != nil {
 		t.Errorf("a line at the root: %+v, %v", root, err)

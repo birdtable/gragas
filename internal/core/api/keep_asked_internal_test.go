@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -54,18 +55,23 @@ func TestAKeptLinesSkipIsAddedToThePinThePlanWrites(t *testing.T) {
 // has a value and no line.
 func TestACoveredLineSaysHowLongAndNothingToTakeOut(t *testing.T) {
 	t.Parallel()
-	row := func(say func(string) string) string {
-		return say("a.yaml:3: tool rule is 800 in your line, and release 1.2.0 asks 400; take out line 3: \"max: 800\"")
+	// the project's own value holds the words the row's ending begins with
+	line := plugin.CompareLine{File: "a.yaml", Rule: "rule", Line: 3, EndLine: 3, Theirs: canon.String("a; take b"), Ours: canon.String("400")}
+	said := weakerSaid("tool", "1.2.0", line)
+	head := said(asIs)
+	if got := weakerRow(said, line, "max: 800")(asIs); !strings.HasPrefix(got, head+"; take out line 3: ") || !strings.Contains(head, "; take b") {
+		t.Errorf("the row to take out: %q, over %q", got, head)
 	}
 	for day, want := range map[string]string{
-		"":           "a.yaml:3: tool rule is 800 in your line, and release 1.2.0 asks 400; kept for good",
-		"2027-03-01": "a.yaml:3: tool rule is 800 in your line, and release 1.2.0 asks 400; kept to 2027-03-01",
+		"":           head + "; kept for good",
+		"2027-03-01": head + "; kept to 2027-03-01",
 	} {
-		if got := coveredRow(row, day)(asIs); got != want {
+		if got := coveredRow(said, day)(asIs); got != want {
 			t.Errorf("kept to %q: %q, want %q", day, got, want)
 		}
 	}
-	code := weakerRow("eslint", "1.2.0", plugin.CompareLine{File: "eslint.config.mjs", Rule: "max-lines"}, "")(asIs)
+	inCode := plugin.CompareLine{File: "eslint.config.mjs", Rule: "max-lines"}
+	code := weakerRow(weakerSaid("eslint", "1.2.0", inCode), inCode, "")(asIs)
 	if strings.Contains(code, ":0") || !strings.Contains(code, "; take it out") {
 		t.Errorf("a config that is code: %q", code)
 	}
@@ -124,5 +130,28 @@ func TestTheRulesOfOneLineAreAskedTogetherAndAKeptRuleIsNotAskedAgain(t *testing
 	}
 	if line, open := c.StillOpen(k.open[1]); open {
 		t.Errorf("asked again about %+v", line)
+	}
+}
+
+// Risk: a skip names a folder cut mid-name, or a line beside the project is
+// asked about as one of the whole project.
+func TestAWeakLinesFoldersAreNamedAsTheProjectNamesThem(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		project, folder string
+		want            []string
+	}{
+		"its own":                   {"app", "app", []string{""}},
+		"one above":                 {"apps/web", "apps", []string{""}},
+		"one below":                 {"app", "app/x/y", []string{"x/y"}},
+		"one beside":                {"app", "apple", []string{}},
+		"below one beside":          {"app", "apple/x", []string{}},
+		"the root of the whole one": {"", "apple/x", []string{"apple/x"}},
+	} {
+		line := plugin.CompareLine{Rule: "a", Folders: []string{c.folder}}
+		got := lineAsked(line, c.project)
+		if !slices.Equal(got.Folders, c.want) || (len(got.Rules) > 0) != (len(c.want) > 0) {
+			t.Errorf("%s: asked as %+v, want folders %q", name, got, c.want)
+		}
 	}
 }

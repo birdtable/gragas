@@ -179,15 +179,22 @@ func (k *keeping) section() []model.Section {
 	})
 }
 
-// asProjectNames are folders, from the root, as folder's project names them, "" for
-// its own.
+// asProjectNames are folders, from the root, as folder's project names them: ""
+// for its own and for one above it, the rest for one below. One beside it is
+// none of the project's and is left out.
 func asProjectNames(folders []string, folder string) []string {
-	out := make([]string, len(folders))
-	for i, f := range folders {
-		if folder != "" && folder != "." {
-			f = strings.TrimPrefix(strings.TrimPrefix(f, folder), "/")
+	if folder == "" || folder == "." {
+		return slices.Clone(folders)
+	}
+	out := []string{}
+	for _, f := range folders {
+		rest, below := strings.CutPrefix(f, folder+"/")
+		switch {
+		case below:
+			out = append(out, rest)
+		case f == "" || f == "." || f == folder || strings.HasPrefix(folder, f+"/"):
+			out = append(out, "")
 		}
-		out[i] = f
 	}
 	return out
 }

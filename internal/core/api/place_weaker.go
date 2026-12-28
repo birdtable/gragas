@@ -88,15 +88,12 @@ func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) (wea
 		if line.Verdict != plugin.VerdictWeaker {
 			continue
 		}
-		row := weakerRow(tool, w.l.Pin.Version, line, heldText(req.Own, line))
-		// a line of no rule is named and not asked about
-		at := project.WeakLine{Folders: asProjectNames(line.Folders, w.l.Folder)}
-		if line.Rule != "" {
-			at.Rules = []model.RuleID{model.RuleID(line.Rule)}
-		}
+		said := weakerSaid(tool, w.l.Pin.Version, line)
+		row := weakerRow(said, line, heldText(req.Own, line))
+		at := lineAsked(line, w.l.Folder)
 		switch day, kept := w.standing(at); {
 		case kept:
-			covered = append(covered, coveredRow(row, day))
+			covered = append(covered, coveredRow(said, day))
 		case w.answered(at):
 			// it is among the lines the plan keeps
 		default:
@@ -105,6 +102,17 @@ func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) (wea
 		}
 	}
 	return weaker, covered
+}
+
+// lineAsked is line as the question holds it in the project of folder. A line of no
+// rule is named and not asked about, and so is one that holds only beside the
+// project: with no folder it would read as one of the whole project.
+func lineAsked(line plugin.CompareLine, folder string) project.WeakLine {
+	at := project.WeakLine{Folders: asProjectNames(line.Folders, folder)}
+	if line.Rule != "" && (len(line.Folders) == 0 || len(at.Folders) > 0) {
+		at.Rules = []model.RuleID{model.RuleID(line.Rule)}
+	}
+	return at
 }
 
 // compared is the comparison of tool's lines, and false where there is none.
@@ -189,22 +197,18 @@ func (w weakerLines) leaveOpen(at project.WeakLine, line plugin.CompareLine, row
 	into.Rules = slices.Concat(into.Rules, ask.Rules)
 }
 
-// coveredRow is row without what to take out, with how long it is kept.
-func coveredRow(row project.Said, day string) project.Said {
+// coveredRow is said, a weaker line, with how long it is kept.
+func coveredRow(said project.Said, day string) project.Said {
 	return func(say func(string) string) string {
-		text, _, _ := strings.Cut(row(say), takeOut)
 		if day == "" {
-			return text + "; kept for good"
+			return said(say) + "; kept for good"
 		}
-		return text + "; kept to " + day
+		return said(say) + "; kept to " + day
 	}
 }
 
-// takeOut starts what a row says to do about its line.
-const takeOut = "; take "
-
-// weakerRow says one weaker line, holding text where it was read.
-func weakerRow(tool, version string, line plugin.CompareLine, text string) project.Said {
+// weakerSaid says one weaker line and what the release asks instead.
+func weakerSaid(tool, version string, line plugin.CompareLine) project.Said {
 	return func(say func(string) string) string {
 		word := func(s string) string { return plugin.Shown(say(s)) }
 		value := func(s string) string {
@@ -226,10 +230,17 @@ func weakerRow(tool, version string, line plugin.CompareLine, text string) proje
 		if ours := canonText(line.Ours); ours != "" {
 			row += ", and release " + word(version) + " asks " + value(ours)
 		}
+		return row
+	}
+}
+
+// weakerRow is said with what to take out, holding text where it was read.
+func weakerRow(said project.Said, line plugin.CompareLine, text string) project.Said {
+	return func(say func(string) string) string {
 		if line.Line <= 0 {
-			return row + takeOut + "it out"
+			return said(say) + "; take it out"
 		}
-		row += takeOut + "out " + lineSpan(line)
+		row := said(say) + "; take out " + lineSpan(line)
 		if text != "" {
 			row += ": " + saidLine(text, say)
 		}

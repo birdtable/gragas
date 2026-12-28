@@ -49,6 +49,8 @@ type loadedFacts struct {
 type factsFrom struct {
 	ask   ProjectAsk
 	start string
+	// added are skips the pin is about to take, judged with its own
+	added []model.Skip
 }
 
 // namedFiles are the files a run names, paths from the project's folder: those
@@ -61,6 +63,7 @@ func loadFacts(ctx context.Context, p port.Ports, from factsFrom, names ProjectN
 	if err != nil {
 		return loadedFacts{}, projectNotReady(err)
 	}
+	l.Pin.Skips = slices.Concat(l.Pin.Skips, from.added)
 	matchers, dims, rules, vocabulary, err := readTagging(ctx, p.Store, book)
 	if err != nil {
 		return loadedFacts{}, err
