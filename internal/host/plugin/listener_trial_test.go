@@ -4,7 +4,8 @@ package plugin
 // with and without the listener of functions, and with and without the end of a call by its context. It changes no
 // product code: each variant is built here.
 //
-// TRIAL_WASM is the released plugin.wasm, TRIAL_PROJECT a set-up project with ESLint installed.
+// The package's TestMain isolates the environment, so what the run is given comes as flags: -trial.wasm is the released
+// plugin.wasm, -trial.project a set-up project with ESLint installed, -trial.path the PATH that finds node.
 
 import (
 	"bytes"
@@ -12,6 +13,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"flag"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,6 +31,12 @@ import (
 )
 
 const trialRuns = 5
+
+var (
+	trialWASM    = flag.String("trial.wasm", "", "the released plugin.wasm")
+	trialProject = flag.String("trial.project", "", "a set-up project with ESLint installed")
+	trialPath    = flag.String("trial.path", "", "the PATH that finds node")
+)
 
 type trialText struct {
 	Text   *string `json:"text,omitempty"`
@@ -73,10 +81,11 @@ type variant struct {
 }
 
 func TestTrialListenerCost(t *testing.T) {
-	wasmPath, project := os.Getenv("TRIAL_WASM"), os.Getenv("TRIAL_PROJECT")
-	if wasmPath == "" || project == "" {
-		t.Skip("TRIAL_WASM and TRIAL_PROJECT are not set")
+	wasmPath, project := *trialWASM, *trialProject
+	if wasmPath == "" || project == "" || *trialPath == "" {
+		t.Fatal("-trial.wasm, -trial.project and -trial.path are not all given")
 	}
+	t.Setenv("PATH", *trialPath)
 	ctx := context.Background()
 	wasm, err := os.ReadFile(wasmPath)
 	if err != nil {

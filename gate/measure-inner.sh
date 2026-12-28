@@ -35,5 +35,5 @@ echo "8e0998ceb45c5b7a145e04f47c91bf5897e576c039bc577d022b7e56bddc68ce  $module"
 nproc
 cd "$source"
 GOTOOLCHAIN="go$(cd "$root" && . .github/ci/pins.sh && pin go)" GOWORK=off GOFLAGS=-mod=readonly \
-	TRIAL_WASM="$module" TRIAL_PROJECT="$work/speed" \
-	go test -count=1 -v -timeout 20m -run '^TestTrialListenerCost$' ./internal/host/plugin
+	go test -count=1 -v -timeout 20m -run '^TestTrialListenerCost$' ./internal/host/plugin \
+	-args -trial.wasm="$module" -trial.project="$work/speed" -trial.path="$PATH"
