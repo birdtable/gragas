@@ -1,0 +1,3 @@
+kind: Changed
+body: "For a node tool `init` prints the install of its own package alone outside the project, with its `tool-paths` entry, and `check`'s fix line says the same."
+time: 2026-12-28T02:55:00Z

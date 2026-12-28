@@ -450,7 +450,7 @@ func identityRows() map[string]model.StoreRows {
 		testedAdaptersQuery: {Columns: []string{"name", "version"}, Rows: [][]any{{"lint-adapter", "2.0.0"}}},
 		handPresetToolQuery: {Columns: []string{"tool_id"}, Rows: [][]any{{"style"}}},
 		toolPartsQuery:      {Columns: []string{"tool_id", "part"}, Rows: [][]any{{"style", "go"}, {"style", "ts"}}},
-		signsQuery:          {Columns: []string{"tag_id", "pattern", "name"}, Rows: [][]any{{"go", "**/go.mod", ""}, {"web", "", "react"}}},
+		signsQuery:          {Columns: []string{"dimension_id", "tag_id", "pattern", "name"}, Rows: [][]any{{"kind", "kind.cli", "**/main.go", ""}, {"part", "go", "**/go.mod", ""}, {"part", "web", "", "react"}}},
 		checkersQuery:       {Columns: []string{"name", "tool", "publisher", "from_rulebook", "licence", "digest"}, Rows: [][]any{{"no-loops", "lint", "@oak", nil, "MIT", nil}, {"short-names", "lint", "elm", "base", "MIT", "sha256:cc"}}},
 	}
 }
@@ -485,8 +485,9 @@ func TestLoadTablesReadsWhoTheRulebookIs(t *testing.T) {
 	if parts := map[string][]string{"style": {"go", "ts"}}; !reflect.DeepEqual(got.ToolParts, parts) {
 		t.Errorf("the tools' parts are %v, want %v", got.ToolParts, parts)
 	}
-	if signs := []model.Sign{{Part: "go", Pattern: "**/go.mod"}, {Part: "web", Dependency: "react"}}; !slices.Equal(got.Signs, signs) {
-		t.Errorf("the parts' signs are %v, want %v", got.Signs, signs)
+	signs := []model.Sign{{Dimension: "kind", Tag: "cli", Pattern: "**/main.go"}, {Dimension: "part", Tag: "go", Pattern: "**/go.mod"}, {Dimension: "part", Tag: "web", Dependency: "react"}}
+	if !slices.Equal(got.Signs, signs) {
+		t.Errorf("the tags' signs are %v, want %v", got.Signs, signs)
 	}
 }
 

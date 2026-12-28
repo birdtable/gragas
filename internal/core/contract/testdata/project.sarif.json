@@ -1,6 +1,6 @@
 {
   "properties": {
-    "contract": "3.0"
+    "contract": "3.1"
   },
   "runs": [
     {
@@ -1612,6 +1612,50 @@
             "text": "a finding with no file"
           },
           "ruleId": "gragas.project.34"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding"
+          },
+          "properties": {
+            "gragas": {
+              "fix": "mend it"
+            }
+          },
+          "ruleId": "gragas.project.35"
+        },
+        {
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tools/lint.yml"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a finding with no line"
+          },
+          "ruleId": "gragas.project.35"
+        },
+        {
+          "message": {
+            "text": "a finding with no file"
+          },
+          "ruleId": "gragas.project.35"
         }
       ],
       "tool": {
@@ -1765,7 +1809,7 @@
             {
               "id": "gragas.project.25",
               "shortDescription": {
-                "text": "A setting of a tool's config is not judged: it differs from the rulebook's in no known direction, or it was not read whole"
+                "text": "A rule that nothing judged, or a setting of a tool's config that is not judged: it differs from the rulebook's in no known direction or was not read whole"
               }
             },
             {
@@ -1820,6 +1864,12 @@
               "id": "gragas.project.34",
               "shortDescription": {
                 "text": "The lock holds its release to another fingerprint than at the merge base, and one release has one fingerprint"
+              }
+            },
+            {
+              "id": "gragas.project.35",
+              "shortDescription": {
+                "text": "A tool's CI line runs a file of the installed release, and that copy could not be held to the lock"
               }
             }
           ],

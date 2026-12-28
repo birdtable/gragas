@@ -23,8 +23,9 @@ const (
 	testedAdaptersQuery = `SELECT name, version FROM tested_adapters ORDER BY name`
 	handPresetToolQuery = `SELECT tool_id FROM tools WHERE hand_written_presets ORDER BY tool_id`
 	toolPartsQuery      = `SELECT tool_id, unnest(parts) AS part FROM tools ORDER BY tool_id, part`
-	signsQuery          = `SELECT m.tag_id, m.pattern, m.name FROM tag_matchers m JOIN tags t USING (tag_id) WHERE t.dimension_id = 'part' AND m.matcher_kind IN ('path', 'file_present', 'dependency') ORDER BY m.tag_id, m.matcher_id`
-	kindSignsQuery      = `SELECT m.tag_id, m.pattern, m.name FROM tag_matchers m JOIN tags t USING (tag_id) WHERE t.dimension_id = 'kind' AND m.matcher_kind IN ('path', 'file_present', 'dependency') ORDER BY m.tag_id, m.matcher_id`
+	// A path matcher alone makes a tag a file tag, which no pin declares, so it
+	// is a sign for a part and a kind only.
+	signsQuery = `SELECT t.dimension_id, m.tag_id, m.pattern, m.name FROM tag_matchers m JOIN tags t USING (tag_id) WHERE m.matcher_kind IN ('file_present', 'dependency') OR (m.matcher_kind = 'path' AND t.dimension_id IN ('part', 'kind')) ORDER BY t.dimension_id, m.tag_id, m.matcher_id`
 )
 
 // rulebookColumns is the columns of rulebookQuery's row, in the query's order:
@@ -247,16 +248,15 @@ func readToolParts(ctx context.Context, rb port.Rulebook) (map[string][]string, 
 	return out, nil
 }
 
-// readSigns are the files and dependencies the tag matchers say show each tag
-// query reads.
-func readSigns(ctx context.Context, rb port.Rulebook, query string) ([]model.Sign, error) {
-	rows, err := ask(ctx, rb, "tag_matchers", query, "tag_id", "pattern", "name")
+// readSigns are the files and dependencies the tag matchers say show a tag.
+func readSigns(ctx context.Context, rb port.Rulebook) ([]model.Sign, error) {
+	rows, err := ask(ctx, rb, "tag_matchers", signsQuery, "dimension_id", "tag_id", "pattern", "name")
 	if err != nil {
 		return nil, err
 	}
 	var out []model.Sign
 	for _, r := range rows {
-		out = append(out, model.Sign{Part: r[0], Pattern: r[1], Dependency: r[2]})
+		out = append(out, model.Sign{Dimension: r[0], Tag: strings.TrimPrefix(r[1], r[0]+"."), Pattern: r[2], Dependency: r[3]})
 	}
 	return out, nil
 }

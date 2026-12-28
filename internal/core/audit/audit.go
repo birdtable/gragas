@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -242,7 +243,9 @@ type Input struct {
 	// Dir is the folder of the project Repo is rooted at, "" for the project's
 	// own. An entries read is told it with the config's name, so a plugin reads
 	// a package's config from the package's folder.
-	Dir      string
+	Dir string
+	// Packages says a package with no config of its own is held to Repo's.
+	Packages bool
 	Sources  []Source
 	Bindings []Binding
 	Exempt   func(rule string) (until string, ok bool)
@@ -360,10 +363,12 @@ func Check(ctx context.Context, in Input) Result {
 			}
 		}
 		if len(bs) > 0 {
+			start := len(res.Findings)
 			var off []offRow
 			in.off = &off
 			judgeSource(ctx, in, src, bs, &res)
 			res.foldOff(off)
+			res.foldAbsent(start, in, src, bs)
 		}
 	}
 	for _, b := range in.Bindings {
@@ -483,9 +488,8 @@ func lookup(in Input, rule string) (string, bool) {
 // find reads the tool's config from the repository root. The file is the first
 // of its names that is there, or the first name when none is.
 func find(repo fs.FS, src Source) config {
-	listed := names(repo)
 	for _, n := range src.Files {
-		if listed != nil && !listed[n] {
+		if !asWritten(repo, n) {
 			continue
 		}
 		if b, err := fs.ReadFile(repo, n); err == nil {
@@ -502,41 +506,76 @@ func find(repo fs.FS, src Source) config {
 }
 
 // besideThere is why src's rules are not checked: a file the tool may read in
-// place of the one the check reads is at the root, or one whose name differs
+// place of the one the check reads is there, or one whose name differs
 // from such a file's by case alone, which a disk that folds case gives the
 // tool. "" where none is.
 func besideThere(repo fs.FS, src Source) string {
 	if len(src.Beside) == 0 {
 		return ""
 	}
-	listed := names(repo)
-	if listed == nil {
+	if names(repo) == nil {
 		return "the root cannot be listed, so which config " + src.Tool + " reads is not known"
 	}
 	for _, n := range src.Beside {
-		if listed[n] {
+		if asWritten(repo, n) {
 			return n + " is there, which " + src.Tool + " may read for its config, and only " + src.Files[0] + " is read, so its rules are not checked"
 		}
 	}
-	return inAnotherCase(listed, src)
+	return inAnotherCase(repo, src)
 }
 
-// inAnotherCase is why src's rules are not checked where a name at the root is
-// a config's name of the tool in another case. "" where none is.
-func inAnotherCase(listed map[string]bool, src Source) string {
-	names := make([]string, 0, len(listed))
-	for n := range listed {
-		names = append(names, n)
-	}
-	slices.Sort(names)
+// inAnotherCase is why src's rules are not checked where a path is a config's
+// name of the tool in another case, at any of its steps. "" where none is.
+func inAnotherCase(repo fs.FS, src Source) string {
 	for _, want := range slices.Concat(src.Files, src.Beside) {
-		for _, n := range names {
-			if n != want && model.SameName(n, want) {
+		for _, n := range inAnyCase(repo, ".", strings.Split(want, "/")) {
+			if n != want {
 				return n + " differs from " + want + " by case alone, and a disk that folds case gives it to " + src.Tool + ", so its rules are not checked"
 			}
 		}
 	}
 	return ""
+}
+
+// inAnyCase is each path below dir that a disk folding case gives for the path
+// of steps.
+func inAnyCase(repo fs.FS, dir string, steps []string) []string {
+	listed, err := fs.ReadDir(repo, dir)
+	if err != nil {
+		return nil
+	}
+	var found []string
+	for _, e := range listed {
+		if !model.SameName(e.Name(), steps[0]) {
+			continue
+		}
+		if at := path.Join(dir, e.Name()); len(steps) == 1 {
+			found = append(found, at)
+		} else {
+			found = append(found, inAnyCase(repo, at, steps[1:])...)
+		}
+	}
+	return found
+}
+
+// asWritten says the path name may be opened: each of its steps is there by
+// its exact name, so a host that folds case reads the same file as one that
+// keeps it. A folder that cannot be listed leaves it to the read to say.
+func asWritten(repo fs.FS, name string) bool {
+	dir := "."
+	for step := range strings.SplitSeq(name, "/") {
+		listed, err := fs.ReadDir(repo, dir)
+		if err != nil {
+			// a folder not there, or a file on the way, holds nothing
+			info, serr := fs.Stat(repo, dir)
+			return !errors.Is(err, fs.ErrNotExist) && (serr != nil || info.IsDir())
+		}
+		if !slices.ContainsFunc(listed, func(e fs.DirEntry) bool { return e.Name() == step }) {
+			return false
+		}
+		dir = path.Join(dir, step)
+	}
+	return true
 }
 
 // names is the entries of the repository's root by their exact names, nil when

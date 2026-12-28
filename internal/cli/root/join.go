@@ -200,12 +200,8 @@ func (k kitSession) CheckProject(ctx context.Context, at model.RunPoint) (model.
 		return model.ProjectCheck{}, nil, errors.New("the working folder could not be opened: it opened once and not again")
 	}
 	ask.RunPoint = at
-	// a project's check is the one run that asks for the compiler: every other
-	// opens its plugins for too little work to pay a compile
-	if k.s.p.Compile != nil {
-		if err := k.s.p.Compile(); err != nil {
-			return model.ProjectCheck{}, nil, fmt.Errorf("ask for the compiler: %w", err)
-		}
+	if err := k.s.askCompiler(); err != nil {
+		return model.ProjectCheck{}, nil, err
 	}
 	got, err := coreapi.CheckProjectAt(ctx, world, string(here), pinPath, ask)
 	if ref, ok := coreapi.AsRefusal(err); ok {
@@ -583,4 +579,18 @@ func (k kitSession) withdrawnDays() int {
 		return 0
 	}
 	return days
+}
+
+// askCompiler asks for the compiler for a run that does enough work in a
+// project's plugins to pay the compile: check, preset, upgrade and init. Each
+// asks once, before a plugin opens; every other command stays on the
+// interpreter.
+func (s *session) askCompiler() error {
+	if s.p.Compile == nil {
+		return nil
+	}
+	if err := s.p.Compile(); err != nil {
+		return fmt.Errorf("ask for the compiler: %w", err)
+	}
+	return nil
 }

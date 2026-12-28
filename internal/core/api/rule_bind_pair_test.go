@@ -26,7 +26,7 @@ func TestABindOfTwoExamplesWritesTheRulesPair(t *testing.T) {
 	}
 	w, p, root := stepWorld(t, stepBook(rule), nil)
 	w.Seed("/examples", map[string]string{"wrong.go": "package a\n", "right.go": "package a // right\n"})
-	has := func(context.Context, model.Binding) ([]plugin.Entry, []string, error) {
+	has := func(context.Context, model.Binding, bool) ([]plugin.Entry, []string, error) {
 		return []plugin.Entry{{Key: "errorlint", On: true}}, nil, nil
 	}
 	ask := coreapi.BindAsk{Root: root, Who: "me", Record: record, Entries: has}
@@ -66,7 +66,7 @@ func TestABindOfTwoFoldersStandsAtTheFileTheyDifferIn(t *testing.T) {
 		"wrong/go.mod": "module m\n", "wrong/a/a.go": "package a\n",
 		"right/go.mod": "module m\n", "right/a/a.go": "package a // right\n",
 	})
-	has := func(context.Context, model.Binding) ([]plugin.Entry, []string, error) {
+	has := func(context.Context, model.Binding, bool) ([]plugin.Entry, []string, error) {
 		return []plugin.Entry{{Key: "errorlint", On: true}}, nil, nil
 	}
 	ask := coreapi.BindAsk{Root: root, Who: "me", Record: barred, Entries: has}

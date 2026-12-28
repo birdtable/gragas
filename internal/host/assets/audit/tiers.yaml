@@ -6,7 +6,8 @@
 # when `any` is there, one of its words. `tree` says the command starts a
 # process tree, so it needs a `timeout:`; `per_system` asks one command for
 # each system the repository declares in .gragas/systems; `flag` is a word the
-# command must carry. `get` is where the member's program is got, said when no command holds it. A command counts only when go-task runs it on every host and
+# command must carry. `example` is the cmds entries a finding prints to be pasted, each counted by the audit;
+# `near` is the words of a command a person may take for the member, which never holds it. `get` is where the member's program is got, said when no command holds it. A command counts only when go-task runs it on every host and
 # its failure fails the tier: a mapping with a key beyond cmd, timeout, silent, set,
 # shopt and vars (ignore_error, platforms, if, for, defer, task, env) holds nothing,
 # and a tier task with ignore_error, platforms, if, status, sources or generates is
@@ -86,25 +87,36 @@ tiers:
       - id: format
         rule: go.cycle.1
         any: [gofmt, "golangci-lint fmt"]
+        example: ['out="$(gofmt -l .)" && test -z "$out"']
+        near: ["go fmt"]
         # Only a command that ends red on an unformatted file holds it. These are read by their flags.
         unformatted:
-          fix: 'write golangci-lint fmt --diff, or test what gofmt -l prints, as test -z "$(gofmt -l .)"'
+          fix: 'write golangci-lint fmt --diff, or test what gofmt -l prints, as out="$(gofmt -l .)" && test -z "$out"'
           formatters:
             - {program: gofmt, diffs: [d], writes: [w], lists: l, since: Go 1.26, needs_path: true}
             - {program: golangci-lint, command: fmt, diffs: [diff, d, diff-colored]}
-      - {id: tidy, rule: go.cycle.1, all: ["go mod tidy", "-diff"]}
+      - {id: tidy, rule: go.cycle.1, all: ["go mod tidy", "-diff"], example: ["go mod tidy -diff"], near: ["go mod tidy"]}
   - name: pre-push
     members:
-      - {id: vet, rule: go.cycle.2, all: ["go vet"], tree: true}
-      - {id: build, rule: gates.command.1, all: ["go build"], tree: true, per_system: true}
-      - {id: lint, rule: go.cycle.2, all: ["golangci-lint run"], tree: true, per_system: true, flag: "--allow-parallel-runners", flag_rule: gates.command.22}
-      - {id: gitleaks, rule: supply.secrets.1, any: [gitleaks, "hatch leak"], tree: true, get: "https://github.com/gitleaks/gitleaks#installing"}
+      - {id: vet, rule: go.cycle.2, all: ["go vet"], tree: true, example: ["{cmd: go vet ./..., timeout: 5m}"]}
+      - {id: build, rule: gates.command.1, all: ["go build"], tree: true, per_system: true, example: ["{cmd: go build ./..., timeout: 5m}"]}
+      - {id: lint, rule: go.cycle.2, all: ["golangci-lint run"], tree: true, per_system: true, flag: "--allow-parallel-runners", flag_rule: gates.command.22, example: ["{cmd: golangci-lint run --allow-parallel-runners ./..., timeout: 5m}"]}
+      - {id: gitleaks, rule: supply.secrets.1, any: [gitleaks, "hatch leak"], tree: true, get: "https://github.com/gitleaks/gitleaks#installing", example: ["{cmd: gitleaks git --no-banner, timeout: 5m}"]}
   # full holds what the push leaves out: the land job runs it after pre-push, before main.
   - name: full
     members:
-      - {id: tests, rule: gates.command.1, any: [gotestsum, "hatch tests"], tree: true}
-      - {id: govulncheck, rule: supply.scans.7, all: [govulncheck], tree: true, get: "https://go.dev/doc/tutorial/govulncheck"}
-      - {id: check, rule: gates.command.1, all: ["gragas check"], tree: true}
+      - id: tests
+        rule: gates.command.1
+        any: [gotestsum, "hatch tests"]
+        tree: true
+        get: "https://github.com/gotestyourself/gotestsum#install"
+        # one command: each run has its own log, outside the tree, and no log is red
+        example:
+          - |-
+            {cmd: 'log="$(mktemp)" && gotestsum -- ./... | tee "$log" && ! grep -q "DONE 0 tests" "$log"', set: [pipefail], timeout: 10m}
+        near: ["go test"]
+      - {id: govulncheck, rule: supply.scans.7, all: [govulncheck], tree: true, get: "https://go.dev/doc/tutorial/govulncheck", example: ["{cmd: govulncheck ./..., timeout: 5m}"]}
+      - {id: check, rule: gates.command.1, all: ["gragas check"], tree: true, example: ["{cmd: gragas check, timeout: 10m}"]}
   - name: release
     members: []
     whole: true

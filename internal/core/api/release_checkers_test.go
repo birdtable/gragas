@@ -85,7 +85,7 @@ func TestTheReleaseHoldsACheckerForEachRowAndNoOther(t *testing.T) {
 		}
 		var want, built []string
 		if c.analyzers {
-			want = []string{GoAnalyzers}
+			want = []string{release.GoAnalyzers}
 		}
 		if c.given {
 			want, built = append(want, "house"), []string{dir + "/house"}

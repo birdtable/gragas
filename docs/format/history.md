@@ -33,7 +33,7 @@ Schema: [history.schema.json](../../internal/host/assets/format/schema/v3/histor
 | `after.zero_by` | no | The zero-by date after |
 | `after.replaced_by` | no | The replacing rule's id after |
 | `after.literal` | no | A term's literal after |
-| `who` | yes | Who made the change |
+| `who` | yes | Who made the change. On a `checker-review` entry it is the reviewer's owner id, as it was typed; nothing of git's identity is kept there |
 | `when` | yes | When, as a timestamp |
 | `plan` | yes | The digest of the plan the yes accepted |
 | `decision` | no | The slug of the decision the entry records, when the command takes one |
@@ -49,7 +49,7 @@ Schema: [history.schema.json](../../internal/host/assets/format/schema/v3/histor
 | `ids_lock` | no | The digest of ids.lock when it restarted, which the restart keeps as it is; written on restart entries only |
 | `engine` | no | The engine that wrote the restart, by its version; written on restart entries only |
 | `reason` | no | Why the history began again, on one line; written on restart entries only |
-| `reviewed` | no | The digest of the checker code artifact a review is of, made from the artifact's files and listed under `checker_code` in a release's `changelog.json`. Required on a `checker-review` entry, whose entity is `checker:<name>` and whose `who` is the reviewer. A review counts for that digest alone, so changed code needs a review of its own, and only where `who` is an owner of the rulebook other than the artifact's publisher |
+| `reviewed` | no | The digest of the checker code artifact a review is of, made from the artifact's files and listed under `checker_code` in a release's `changelog.json`. Required on a `checker-review` entry, whose entity is `checker:<name>` and whose `who` is the reviewer. A review counts for that digest alone, so changed code needs a review of its own, and only where `who` is an owner of the rulebook other than the artifact's publisher. `gragas release review` writes the entry |
 
 ## Rules the fields come with
 

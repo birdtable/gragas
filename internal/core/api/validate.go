@@ -129,6 +129,13 @@ func validated(ctx context.Context, p port.Ports, root model.Root, namesFile str
 		}
 		findings = append(slices.Clone(findings), written...)
 	}
+	// a release fills every binding and stops at the first the link refuses, so an
+	// author is told here in the same words
+	if !rep.Refused {
+		if err := checkFills(rep.Book); err != nil {
+			findings = append(slices.Clone(findings), model.Finding{Entity: "rulebook", Msg: textSaid(rep.names, err.Error())})
+		}
+	}
 	if strings.Contains(rep.Book.Identity.ExplorerURL, "#") {
 		findings = append(slices.Clone(findings), model.Finding{Entity: "rulebook", File: rep.identityFile(),
 			Msg: "explorer_url holds a \"#\", which a route of the explorer cannot follow: no explorer link is made"})

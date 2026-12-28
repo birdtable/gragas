@@ -1,0 +1,19 @@
+$ gragas release review sample --reviewer sam --checkers <repo>/owner/checkers --go-analyzers <repo>/owner/analyzers
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+checker: sample, published by alex
+files read: <repo>/owner/checkers
+their digest: sha256:<sum>
+reviewer: sam
+git is set here to: Test Person <test@example.test>
+The reviewer's name is a statement of whoever runs this command. gragas asks no server who that is. It can't prove who read the code, that anybody did, or that two names are two people. Who brought this line to the main branch is shown by its commit and its pull request: have an owner who isn't the publisher approve that.
+history.jsonl adds: {"command":"gragas release review sample --reviewer sam","entity":"checker:sample","format":3,"kind":"checker-review","number":17,"plan":"sha256:<sum>","previous":"sha256:<sum>","reviewed":"sha256:<sum>","when":"<time>","who":"sam"}
+
+  declined   record the review of sample by sam: nothing was written
+    gragas release review sample --reviewer sam --checkers
+<repo>/owner/checkers
+--go-analyzers
+<repo>/owner/analyzers
+--apply
+--- stderr

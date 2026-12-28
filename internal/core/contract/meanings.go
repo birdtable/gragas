@@ -94,7 +94,7 @@ func fieldMeanings() map[string]map[string]string {
 			"imports": "rulebooks it takes parts of", "imports[].rulebook": "the imported rulebook", "imports[].version": "the version imported",
 			"imports[].parts": "the parts taken", "imports[].content_hash": "the digest of the imported release",
 			"governance": "how rules change", "governance.contribution": "how to propose a change", "governance.decision_required": "whether a promotion needs a recorded decision",
-			"governance.review_days": "the default days until a rule is reviewed", "governance.trial_releases": "the longest a trial lasts, in releases",
+			"governance.review_days": "the default days until a rule is reviewed", "governance.trial_releases": "the releases a trial's window takes; the window takes 30 days too",
 			"hand_written_presets": "tools whose presets the owners write by hand", "successor": "the rulebook that replaces an archived one",
 			"licences": "the licences of its contents", "licences.rules": "of the rules", "licences.presets": "of the presets", "licences.checker_code": "of the checker code",
 		},

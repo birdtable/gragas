@@ -66,7 +66,9 @@ func TestTheCheckHoldsItsHookFindingToTheNamesList(t *testing.T) {
 		"an option with a login":  {"--token=zq1x", "a word of the wrapper (not shown: it may hold a login)", "zq1x"},
 		"a value that is a login": {"--url=https://bob:zq1x@$HOST", "a word of the wrapper (not shown: it may hold a login)", "zq1x"},
 	} {
-		w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), nil, "go")
+		book := goRules(rule("go.errors.1", "active", "task", "lint"))
+		w, l := projectOf(t, book, nil, "go", "gates")
+		followGates(w, book)
 		w.SeedOutside("/names", "zorbquux\n")
 		l.Root = w.Seed("shown", map[string]string{
 			"Taskfile.yml": taskfileWith, "go.mod": "module x\n", "hooks/pre-push": "#!sh\nexec hatch hook pre-push " + c.word + " -- task pre-push\n",

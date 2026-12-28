@@ -605,6 +605,7 @@ func (w *crashRoot) kill(t *testing.T, what, want string, args ...string) {
 	t.Helper()
 	// The child's flags name its root and its journal, so it needs no folder or
 	// variable of its own and testenv starts it in the isolated environment.
+	onRunnerAlone(t, configtest.Inherited(), args)
 	ctx, cancel := context.WithTimeout(t.Context(), killDeadline)
 	defer cancel()
 	run, err := testenv.Build("cmd/gragas-crash").Start(ctx, append([]string{args[0], "-root", w.root, "-state", w.journal}, args[1:]...)...)

@@ -147,7 +147,7 @@ func collect(out *[]FieldRow, node *ordered.Map, prefix string) {
 	keys := slices.Clone(props.Keys())
 	slices.Sort(keys)
 	for _, k := range keys {
-		p := props.Sub(k)
+		p := notNull(props.Sub(k))
 		typ := p.Str("type")
 		if ref := p.Str("$ref"); ref != "" {
 			typ = strings.TrimSuffix(strings.TrimPrefix(ref, "common.schema.json#/$defs/"), ".schema.json")
@@ -156,10 +156,10 @@ func collect(out *[]FieldRow, node *ordered.Map, prefix string) {
 			typ = "enum"
 		}
 		def := "required"
-		if d, has := p.Get("default"); has {
+		if d, has := props.Sub(k).Get("default"); has {
 			def = ordered.JSON(d, 0)
 		}
-		*out = append(*out, FieldRow{Name: prefix + k, Type: typ, Since: p.Str("x-introduced"), Default: def})
+		*out = append(*out, FieldRow{Name: prefix + k, Type: typ, Since: props.Sub(k).Str("x-introduced"), Default: def})
 		if typ == "object" {
 			collect(out, p, prefix+k+".")
 		}
@@ -167,4 +167,20 @@ func collect(out *[]FieldRow, node *ordered.Map, prefix string) {
 			collect(out, items, prefix+k+"[].")
 		}
 	}
+}
+
+// notNull is the schema of a number or a list that may be null, without the
+// null, and any other member's as it is.
+func notNull(p *ordered.Map) *ordered.Map {
+	branches, _ := p.Get("anyOf")
+	list, isList := branches.([]any)
+	if !isList || len(list) != 2 {
+		return p
+	}
+	value, isMap := list[0].(*ordered.Map)
+	null, isNull := list[1].(*ordered.Map)
+	if !isMap || !isNull || null.Str("type") != "null" || value.Str("type") != "integer" && value.Str("type") != "array" {
+		return p
+	}
+	return value
 }
