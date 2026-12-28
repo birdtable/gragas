@@ -62,11 +62,7 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 			u.File+" is not judged: the plugin of "+tool+" did not read it: "+c.say(u.Why), "mend "+u.File))
 	}
 	for _, m := range got.Missing {
-		at := ""
-		if len(m.Folders) > 0 {
-			at = " in " + show(strings.Join(m.Folders, ", "))
-		}
-		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+at)
+		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+inFolders(m.Folders, show))
 	}
 	for _, line := range got.Lines {
 		where := line.File + ":" + strconv.Itoa(line.Line) + ": " + tool + " " + show(line.Rule)
@@ -250,4 +246,19 @@ func canonText(v canon.Value) string {
 		return err.Error()
 	}
 	return string(b)
+}
+
+// inFolders says where a rule is missing. The project's own folder has an empty
+// name: alone it is not said.
+func inFolders(folders []string, show func(string) string) string {
+	if len(folders) == 0 || len(folders) == 1 && folders[0] == "" {
+		return ""
+	}
+	named := make([]string, len(folders))
+	for i, f := range folders {
+		if named[i] = f; f == "" {
+			named[i] = "the root"
+		}
+	}
+	return " in " + show(strings.Join(named, ", "))
 }
