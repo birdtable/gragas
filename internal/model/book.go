@@ -20,7 +20,6 @@ const FormatVersion = 3
 // DocumentsEngine is the oldest gragas that reads the documents this one
 // writes, contract 3.1's. An older one meets a bundle it can't read, so no
 // release names a minimum below it.
-// The number stands while the release that first writes 3.1 is not yet named.
 const DocumentsEngine = "0.9.0"
 
 // ContractVersion is the version of the contract, the documents gragas emits
