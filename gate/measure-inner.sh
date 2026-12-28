@@ -36,4 +36,15 @@ nproc
 cd "$source"
 GOTOOLCHAIN="go$(cd "$root" && . .github/ci/pins.sh && pin go)" GOWORK=off GOFLAGS=-mod=readonly \
 	go test -count=1 -v -timeout 20m -run '^TestTrialListenerCost$' ./internal/host/plugin \
-	-args -trial.wasm="$module" -trial.project="$work/speed" -trial.path="$PATH"
+	-args -trial.wasm="$module" -trial.project="$work/speed" -trial.path="$PATH" | tee "$work/trial.log"
+
+# A green run with a short table is no result: four variants, five rounds.
+rows() {
+	local got
+	got=$(grep -c -- "$1" "$work/trial.log" || true)
+	[ "$got" -eq "$2" ] || { echo "::error::$got rows of '$1', not $2"; exit 1; }
+}
+rows ': compiled in ' 4
+rows 'making the request: ' 5
+rows ': call [0-9]* ms, reading the answer ' 20
+rows ': new instance [0-9]* ms' 20

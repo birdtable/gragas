@@ -97,25 +97,6 @@ func TestTrialListenerCost(t *testing.T) {
 		{name: "3 listener, no close", listener: true, ends: false},
 		{name: "4 no listener, no close", listener: false, ends: false},
 	}
-	for _, v := range variants {
-		rt, err := started(ctx, func() wazero.RuntimeConfig { return compilerConfig().WithCloseOnContextDone(v.ends) })
-		if err != nil {
-			t.Fatal(err)
-		}
-		within, cancel := context.WithTimeout(ctx, 5*time.Minute)
-		compileCtx := within
-		if v.listener {
-			compileCtx = listened(within)
-		}
-		began := time.Now()
-		cm, err := recovered(experimental.WithCompilationWorkers(compileCtx, compileWorkers), rt, wasm)
-		cancel()
-		if err != nil {
-			t.Fatal(err)
-		}
-		v.rt, v.cm = rt, cm
-		t.Logf("%s: compiled in %d ms", v.name, time.Since(began).Milliseconds())
-	}
 	codec := wire.New(&hostfs.Tree{})
 	encode := func(op plugin.Op, body map[string]any) []byte {
 		t.Helper()
@@ -159,6 +140,34 @@ func TestTrialListenerCost(t *testing.T) {
 		t.Fatal(err)
 	}
 	config := []any{map[string]any{"path": "eslint.config.js", "data": textOf(read("eslint.config.js"))}}
+	// Everything that needs no module comes first, so it can be tried where no plugin may be loaded.
+	version := exec.Command(filepath.Join(project, "node_modules", ".bin", "eslint"), "--version")
+	version.Dir = project
+	said, err := version.Output()
+	if err != nil {
+		t.Fatalf("eslint does not start: %v", err)
+	}
+	t.Logf("eslint says %s", bytes.TrimSpace(said))
+	encode(plugin.OpPlan, map[string]any{"tool_version": installed.Version, "config": config, "have": []any{}, "for": "config", "target": "source", "round": 0})
+	for _, v := range variants {
+		rt, err := started(ctx, func() wazero.RuntimeConfig { return compilerConfig().WithCloseOnContextDone(v.ends) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		within, cancel := context.WithTimeout(ctx, 5*time.Minute)
+		compileCtx := within
+		if v.listener {
+			compileCtx = listened(within)
+		}
+		began := time.Now()
+		cm, err := recovered(experimental.WithCompilationWorkers(compileCtx, compileWorkers), rt, wasm)
+		cancel()
+		if err != nil {
+			t.Fatal(err)
+		}
+		v.rt, v.cm = rt, cm
+		t.Logf("%s: compiled in %d ms", v.name, time.Since(began).Milliseconds())
+	}
 	have := []any{}
 	for round := 0; ; round++ {
 		out := call(variants[0], encode(plugin.OpPlan, map[string]any{
