@@ -220,3 +220,32 @@ func TestAToolOfAnotherPartThatNothingReadsHasOnlyTheCountedRow(t *testing.T) {
 		})
 	}
 }
+
+// Risk: a plugin a person installed does not open and check says nothing of it,
+// since its tool is of parts the project does not have.
+func TestCheckKeepsTheRowOfAnInstalledPluginThatDoesNotOpen(t *testing.T) {
+	t.Parallel()
+	for name, manifest := range map[string][]byte{
+		"its manifest names its tool": listManifest("aaa", "1.0.0"),
+		"its manifest is not read":    []byte("{"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, l, a := linterPinned(t, "ts", map[string]string{"index.ts": "export {};\n"}, false, releaseShape{bound: "standin"})
+			servedBy(w.World, l.Root, "aaa", "1.0.0", "standin")
+			ports := w.Ports()
+			var b porttest.Bundles
+			b.Put(string(l.Root), model.PluginRef{Name: "aaa", Version: "1.0.0"}, manifest, listWasm())
+			ports.Bundles = &b
+			a.Plugins.Plugins = failsOpen{ports.Plugins, map[string]error{"aaa": port.ErrContract}}
+			got, err := coreapi.CheckProjectLoaded(t.Context(), ports, l, a)
+			if err != nil {
+				t.Fatalf("check failed: %v", err)
+			}
+			row, ok := rowOf(got, "standin")
+			if !ok || !strings.Contains(row.Msg, "aaa 1.0.0") {
+				t.Errorf("rows = %+v, want one of standin that names the plugin", got.NotChecked)
+			}
+		})
+	}
+}
