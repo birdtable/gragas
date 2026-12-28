@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"testing"
 
@@ -278,4 +279,52 @@ func TestAPlaceIsFoundByItsPath(t *testing.T) {
 			t.Errorf("%s: Append = %q, %v, want %q", name, got, err, c.out)
 		}
 	}
+}
+
+// TestAnyLayoutKeepsTheBytesOfOtherMembers: in every layout, a member set
+// anew, put in or taken out leaves the bytes around it, and one put in and
+// taken out again gives the first bytes back.
+func TestAnyLayoutKeepsTheBytesOfOtherMembers(t *testing.T) {
+	t.Parallel()
+	for _, pin := range layouts() {
+		at := strings.Index(pin, `"a":`)
+		value := at + strings.Index(pin[at:], "1")
+		set, err := pinedit.Set([]byte(pin), "", "a", []byte(`"x"`), strict)
+		if want := pin[:value] + `"x"` + pin[value+1:]; err != nil || string(set) != want {
+			t.Errorf("%q with a set = %q, %v, want %q", pin, set, err, want)
+		}
+		added, err := pinedit.Set([]byte(pin), "", "n", []byte("4"), strict)
+		if err != nil {
+			t.Errorf("%q with n put in: %v", pin, err)
+			continue
+		}
+		if back, err := pinedit.Unset(added, "", "n", strict); err != nil || string(back) != pin {
+			t.Errorf("%q there and back = %q, %v", pin, back, err)
+		}
+		for _, name := range []string{"a", "skip", "z"} {
+			got, err := pinedit.Unset([]byte(pin), "", name, strict)
+			if err != nil || !onlyTakesOut(pin, string(got), name) {
+				t.Errorf("%q without %s = %q, %v", pin, name, got, err)
+			}
+		}
+	}
+}
+
+// onlyTakesOut is whether got is pin with one run of bytes gone, the member
+// name with it, and each other member still there as it was written.
+func onlyTakesOut(pin, got, name string) bool {
+	head := 0
+	for head < len(got) && pin[head] == got[head] {
+		head++
+	}
+	tail := 0
+	for tail < len(got)-head && pin[len(pin)-1-tail] == got[len(got)-1-tail] {
+		tail++
+	}
+	var before, after map[string]json.RawMessage
+	if head+tail != len(got) || json.Unmarshal([]byte(pin), &before) != nil || json.Unmarshal([]byte(got), &after) != nil {
+		return false
+	}
+	delete(before, name)
+	return maps.EqualFunc(before, after, func(a, b json.RawMessage) bool { return bytes.Equal(a, b) })
 }
