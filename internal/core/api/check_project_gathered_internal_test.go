@@ -2,8 +2,10 @@ package coreapi
 
 import (
 	"testing"
+	"testing/fstest"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -59,9 +61,16 @@ func TestAMustRuleThatWaitsForAPlaceIsNotJudged(t *testing.T) {
 		"a check of the project": {waits: waits, held: []model.HeldRow{{Rule: "a.b.1"}}},
 		"a waiver stands for it": {waits: waits, waived: true},
 	} {
-		got := unplacedRules(book, inPlay, pluginTools{waits: c.waits}, model.ProjectCheck{ProjectChecks: c.held},
-			func(model.RuleID) bool { return c.elsewhere }, func(string) (string, bool) { return "", c.waived })
-		if len(got) != c.want || c.want == 1 && (got[0].missing != "waits for views" || got[0].add != "name views in the pin's places") {
+		clears := map[model.RuleID]string{}
+		if c.waived {
+			clears["a.b.1"] = "a waiver"
+		}
+		got, exempt := unplacedRules(book, inPlay, pluginTools{waits: c.waits}, model.ProjectCheck{ProjectChecks: c.held},
+			func(model.RuleID) bool { return c.elsewhere }, clears)
+		if (len(exempt) == 1) != c.waived {
+			t.Errorf("%s: exempt %q", name, exempt)
+		}
+		if len(got) != c.want || c.want == 1 && (got[0].missing != "waits for views" || got[0].add != "name views in the pin's places, or write a waiver for the whole project") {
 			t.Errorf("%s: %+v, want %d", name, got, c.want)
 		}
 	}
@@ -86,5 +95,54 @@ func TestARuleTwoToolsHoldNamesBothSteps(t *testing.T) {
 	const fix = "all of these: a step that runs one and a step that runs two"
 	if f.Msg != msg || f.Fix != fix || f.Counts != 1 || f.Rule != "a.b.1" {
 		t.Errorf("finding = %+v", f)
+	}
+}
+
+// TestOnlyARowOrWaiverOfTheWholeProjectClearsARule: one for a folder or a file
+// leaves the rule in the finding.
+//
+// Risk: a row for one folder turns a rule off everywhere, unsaid.
+func TestOnlyARowOrWaiverOfTheWholeProjectClearsARule(t *testing.T) {
+	t.Parallel()
+	const today = "2026-12-24"
+	book := model.Book{Rules: []model.Rule{{ID: "a.b.1", Status: model.Active, Strength: model.Must}}}
+	inPlay := []audit.Binding{{Rule: "a.b.1", Tool: "standin"}}
+	for name, c := range map[string]struct {
+		row     string
+		waivers []model.Waiver
+		cleared bool
+	}{
+		"a row with no path":     {row: `{"rule":"a.b.1","expires":"2099-01-01"}`, cleared: true},
+		"a row of the root":      {row: `{"rule":"a.b.1","path":".","expires":"2099-01-01"}`, cleared: true},
+		"a row of a folder":      {row: `{"rule":"a.b.1","path":"tools","expires":"2099-01-01"}`},
+		"a row that has expired": {row: `{"rule":"a.b.1","expires":"2026-01-01"}`},
+		"a waiver of everything": {waivers: []model.Waiver{{Rule: "a.b.1", Path: ".", State: model.WaiverActive, Expiry: "2099-01-01"}}, cleared: true},
+		"a waiver at a path":     {waivers: []model.Waiver{{Rule: "a.b.1", Path: "x.go", State: model.WaiverActive, Expiry: "2099-01-01"}}},
+	} {
+		repo := fstest.MapFS{project.ExemptionsFile: {Data: []byte(`{"exemptions":[` + c.row + `]}`)}}
+		clears := wholeWaivers(wholeClears(repo, today), book, c.waivers, today)
+		_, said := cleared(nil, "a.b.1", clears)
+		if said != c.cleared {
+			t.Errorf("%s: cleared %v, want %v", name, said, c.cleared)
+		}
+		rows, exempt := unheldRules(book, inPlay, "no build", clears)
+		if c.cleared && (len(rows) != 0 || len(exempt) != 1) || !c.cleared && (len(rows) != 1 || len(exempt) != 0) {
+			t.Errorf("%s: rows %+v, exempt %q", name, rows, exempt)
+		}
+	}
+}
+
+// TestAnUnreadRuleTheFindingListsIsCountedOnce holds the closing line's number.
+func TestAnUnreadRuleTheFindingListsIsCountedOnce(t *testing.T) {
+	t.Parallel()
+	unread := []model.RuleID{"a.b.1", "a.b.2"}
+	rules := []unjudgedRule{{"a.b.1", "no CI step", "a step"}}
+	out := notJudgedByAny(model.ProjectCheck{Unread: unread}, rules)
+	out.Unread = notListed(out.Unread, rules)
+	if got := out.NotJudged(); got != 2 {
+		t.Errorf("not judged = %d, want 2", got)
+	}
+	if unread[0] != "a.b.1" {
+		t.Errorf("the list given was changed: %q", unread)
 	}
 }

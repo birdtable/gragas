@@ -42,7 +42,7 @@ func TestAMustRuleNoRecordedRunIsAskedForIsAFinding(t *testing.T) {
 			if len(f) != 1 || !f[0].Fails() || f[0].Rule != c.rule || f[0].Counts != c.count || !strings.Contains(f[0].Msg, c.said) {
 				t.Errorf("findings %+v, want one of %d rules that fails: %q", f, c.count, c.said)
 			}
-			if way := "recorded on the rule's row of " + checksPath + " (add the row where there is none), or a waiver for the rule"; f[0].Fix != way {
+			if way := "recorded on the rule's row of " + checksPath + " (add the row where there is none), or a waiver for the rule whose path is " + checksPath; f[0].Fix != way {
 				t.Errorf("fix %q, want %q", f[0].Fix, way)
 			}
 			if got.NotJudged() < c.count {

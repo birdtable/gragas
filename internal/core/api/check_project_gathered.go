@@ -5,14 +5,18 @@ package coreapi
 // gathered.
 
 import (
+	"io/fs"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // unjudgedRule is a must rule in force that nothing judged: what is missing,
@@ -22,15 +26,58 @@ type unjudgedRule struct {
 	missing, add string
 }
 
+// wholeClears are the rules that a row of the exemptions file for the whole
+// project stands for, one with no path or ".": a row for a folder or a file
+// leaves its rule. Each value is what stands.
+func wholeClears(src fs.FS, today string) map[model.RuleID]string {
+	out := map[model.RuleID]string{}
+	if data, err := fs.ReadFile(src, project.ExemptionsFile); err == nil {
+		eachLive(data, today, func(rule, _ string, row *ordered.Map) {
+			if at := strings.TrimSuffix(row.Str("path"), "/"); at == "" || at == "." {
+				out[model.RuleID(rule)] = "a row of " + project.ExemptionsFile
+			}
+		})
+	}
+	return out
+}
+
+// wholeWaivers adds to clears each rule of book that a waiver of the whole
+// project stands for.
+func wholeWaivers(clears map[model.RuleID]string, book model.Book, waivers []model.Waiver, today string) map[model.RuleID]string {
+	out := maps.Clone(clears)
+	for _, r := range book.Rules {
+		if slices.ContainsFunc(waivers, func(w model.Waiver) bool { return project.WaiverMisses(w, r.ID, "", today) == "" }) {
+			out[r.ID] = "a waiver"
+		}
+	}
+	return out
+}
+
+// noRow is the lookup that clears no rule, for a list that says what it clears.
+func noRow(string) (string, bool) { return "", false }
+
+// cleared says of a rule that what clears it, if anything does.
+func cleared(exempt []string, id model.RuleID, clears map[model.RuleID]string) ([]string, bool) {
+	by, ok := clears[id]
+	if ok {
+		exempt = addNew(exempt, []string{string(id) + " is not judged, and " + by + " stands for it"})
+	}
+	return exempt, ok
+}
+
 // unheldRules are the must rules in force that a tool of the bindings in play
 // holds, where why says that no installed build could be looked for: which of
 // them a build holds is not known, so none reads as judged.
-func unheldRules(book model.Book, inPlay []audit.Binding, why string, waived func(rule string) (string, bool)) []unjudgedRule {
+func unheldRules(book model.Book, inPlay []audit.Binding, why string, clears map[model.RuleID]string) ([]unjudgedRule, []string) {
 	var out []unjudgedRule
-	for _, id := range mustHeldBy(book, inPlay, toolsInPlay(inPlay), waived) {
-		out = append(out, unjudgedRule{id, why, "mend what this names, then run the check again"})
+	var exempt []string
+	for _, id := range mustHeldBy(book, inPlay, toolsInPlay(inPlay), noRow) {
+		var ok bool
+		if exempt, ok = cleared(exempt, id, clears); !ok {
+			out = append(out, unjudgedRule{id, why, "mend what this names, then run the check again"})
+		}
 	}
-	return out
+	return out, exempt
 }
 
 // unrecordedRules are the must rules in force, at a run point this run has
@@ -54,7 +101,7 @@ func unrecordedRules(rules []recordedRule, out model.ProjectCheck, elsewhere fun
 			exempt = addNew(exempt, []string{r.id + " has no run recorded, and a waiver stands for it"})
 			continue
 		}
-		found = append(found, unjudgedRule{model.RuleID(r.id), "no run recorded", "recorded on the rule's row of " + file + " (add the row where there is none), or a waiver for the rule"})
+		found = append(found, unjudgedRule{model.RuleID(r.id), "no run recorded", "recorded on the rule's row of " + file + " (add the row where there is none), or a waiver for the rule whose path is " + file})
 	}
 	return found, exempt
 }
@@ -79,13 +126,14 @@ func judgedElsewhere(from holdsFrom) func(model.RuleID) bool {
 // unplacedRules are the must rules in force that wait for a place the pin does
 // not name, and that nothing else judged: no tool read, no row of the project's
 // checks and no recorded run.
-func unplacedRules(book model.Book, inPlay []audit.Binding, by pluginTools, out model.ProjectCheck, elsewhere func(model.RuleID) bool, waived func(rule string) (string, bool)) []unjudgedRule {
+func unplacedRules(book model.Book, inPlay []audit.Binding, by pluginTools, out model.ProjectCheck, elsewhere func(model.RuleID) bool, clears map[model.RuleID]string) ([]unjudgedRule, []string) {
 	f, err := newPlaceFill(book, by.pinned)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	var found []unjudgedRule
-	for _, id := range mustHeldBy(book, inPlay, toolsInPlay(inPlay), waived) {
+	var exempt []string
+	for _, id := range mustHeldBy(book, inPlay, toolsInPlay(inPlay), noRow) {
 		r := string(id)
 		if elsewhere(id) ||
 			slices.ContainsFunc(out.ProjectChecks, func(row model.HeldRow) bool { return row.Rule == r }) ||
@@ -93,11 +141,15 @@ func unplacedRules(book model.Book, inPlay []audit.Binding, by pluginTools, out 
 			continue
 		}
 		if places := waitedFor(book, id, by.waits, f.places); len(places) > 0 {
+			var ok bool
+			if exempt, ok = cleared(exempt, id, clears); ok {
+				continue
+			}
 			list := strings.Join(places, ", ")
-			found = append(found, unjudgedRule{id, "waits for " + list, "name " + list + " in the pin's places"})
+			found = append(found, unjudgedRule{id, "waits for " + list, "name " + list + " in the pin's places, or write a waiver for the whole project"})
 		}
 	}
-	return found
+	return found, exempt
 }
 
 // waitedFor are the places that a waiting binding of the rule waits for.
@@ -181,4 +233,12 @@ func notJudgedByAny(out model.ProjectCheck, rules []unjudgedRule) model.ProjectC
 	}
 	out.Findings = append(out.Findings, f)
 	return out
+}
+
+// notListed are the unread rules that the finding of rules does not list, so a
+// rule that is in both is counted once.
+func notListed(unread []model.RuleID, rules []unjudgedRule) []model.RuleID {
+	return slices.DeleteFunc(slices.Clone(unread), func(id model.RuleID) bool {
+		return slices.ContainsFunc(rules, func(r unjudgedRule) bool { return r.id == id })
+	})
 }

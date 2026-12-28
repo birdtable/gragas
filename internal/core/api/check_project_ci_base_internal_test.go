@@ -143,6 +143,10 @@ func TestAStepTheMergeBaseRanIsNotLetOffByACIFileThatCannotBeFollowed(t *testing
 	line := "{tool} run"
 	ran := fstest.MapFS{flow: {Data: []byte("on: [push]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: lint run\n")}}
 	other := fstest.MapFS{"Jenkinsfile": {Data: []byte("x\n")}}
+	called := fstest.MapFS{
+		flow:       {Data: []byte("on: [push]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make lint\n")},
+		"Makefile": {Data: []byte(".PHONY: lint\nlint:\n\tlint run\n")},
+	}
 	c := ciTools{
 		book:      model.Book{Rules: []model.Rule{{ID: "a.b.1", Strength: model.Must, Status: model.Active}}},
 		inPlay:    []audit.Binding{{Rule: "a.b.1", Tool: "lint"}},
@@ -157,8 +161,13 @@ func TestAStepTheMergeBaseRanIsNotLetOffByACIFileThatCannotBeFollowed(t *testing
 	}{
 		"ran at the base":  {ran, 1, 0},
 		"never a workflow": {other, 0, 1},
+		"ran by a call":    {called, 1, 0},
+		"cannot be read":   {ran, 0, 2},
 	} {
 		history := atBase{head: other, base: h.base}
+		if name == "cannot be read" {
+			history.broken = errors.New("no object")
+		}
 		in := wiredProject{repo: other, ask: ProjectAsk{
 			Readers:     Readers{Words: ShippedWords()},
 			Tiers:       TierTable{table: audit.Tiers{Wired: map[string][]string{string(model.WiringCI): {flow}}}},
