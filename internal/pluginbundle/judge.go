@@ -175,7 +175,11 @@ func readManifest(who string, data []byte) (plugin.Manifest, error) {
 		})
 	}
 	if n, ok := o["contract"].(canon.Int); ok && n != contract {
-		return plugin.Manifest{}, fmt.Errorf("%w: %s of %s is of contract %d, and this gragas reads contract %d", port.ErrContract, ManifestFile, who, n, contract)
+		refused := fmt.Errorf("%w: %s of %s is of contract %d, and this gragas reads contract %d", port.ErrContract, ManifestFile, who, n, contract)
+		if n < contract {
+			return plugin.Manifest{}, olderContract{refused, who}
+		}
+		return plugin.Manifest{}, refused
 	}
 	var m plugin.Manifest
 	if err := m.FromCanon(o); err != nil {

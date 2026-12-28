@@ -44,7 +44,7 @@ func (p *pluginTools) whyEach(failed []error) []string {
 // be told from a tampered one, or no approval opens it. A module is compiled at
 // its plugin's first call, so one the host would refuse is not among failed:
 // where no rule calls its plugin it is not noticed.
-func (p *pluginTools) namingUnopened(ctx context.Context, root model.Root, bs []audit.Binding, failed []error) []model.NotChecked {
+func (p *pluginTools) namingUnopened(ctx context.Context, root model.Root, bs []audit.Binding, failed []error, older string) []model.NotChecked {
 	var out, unapproved []model.NotChecked
 	said := map[string]bool{}
 	for _, err := range failed {
@@ -52,6 +52,9 @@ func (p *pluginTools) namingUnopened(ctx context.Context, root model.Root, bs []
 			continue
 		}
 		msg := unreadAs(err) + p.whyNotOpened(err)
+		if olderThanReads(err) != "" {
+			msg += older
+		}
 		if said[msg] {
 			continue
 		}
