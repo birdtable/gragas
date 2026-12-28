@@ -57,7 +57,11 @@ if [ "$eslint" = 5.1.2 ]; then
   sed -i -E "s#^  eslint@5\.1\.1: .*#  eslint@5.1.2: {tag: eslint/v5.1.2, object: cfdf2fd886ef9027ce4066a9d4cdaa54006d810e, commit: b9730b2f8ee4f976bc741dcc995936860bdfbb3f, digest: \"$digest\"}#" \
     "$dir/tools.yaml"
   grep -q '^  eslint@5\.1\.2: ' "$dir/tools.yaml"
-  git -C "$dir" add plugins tools.yaml
+  # The release checks hold one fixed sum of each plugin's two shipped files, and name its folder by version.
+  two=sha256:39fc33ca1b2fe251f23de9319c366b41efccfcb1bdaaab9f64283435e8450eae
+  sed -i -E "s#^eslint@5\.1\.1 sha256:[0-9a-f]{64}\$#eslint@5.1.2 $two#" "$dir/.github/ci/release-checks-test.sh"
+  grep -q "^eslint@5\.1\.2 $two\$" "$dir/.github/ci/release-checks-test.sh"
+  git -C "$dir" add plugins tools.yaml .github/ci/release-checks-test.sh
   git -C "$dir" -c user.name=measure -c user.email=measure@example.invalid commit --quiet -m "trial: eslint 5.1.2"
 fi
 
