@@ -147,7 +147,7 @@ func askField(ctx context.Context, h Host, keeper Keeper, q skipQuestion) (strin
 
 // followed says what to take out, which gragas leaves to the person.
 func followed(line coreapi.OpenLine) string {
-	const nothing = " yourself: gragas writes nothing into that file, and your "
+	const nothing = " yourself: that file is yours to change, and your "
 	switch {
 	case line.Span == "":
 		return "take it out of " + line.File + nothing + "setting wins while it is there"

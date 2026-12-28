@@ -69,6 +69,9 @@ LockedPlugins
 Loosening
 Moved
 NameList
+# OpenLine: a weaker line of the project a person is asked about, which the
+# caller hands back to Change.Keep.
+OpenLine
 OpenRecordError
 Outcome
 OwnerFile

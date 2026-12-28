@@ -18,9 +18,9 @@ import (
 
 // The fields of a skip a person is asked for, as CheckSkipField names them.
 const (
-	SkipUntil  = project.SkipUntil
-	SkipReason = project.SkipReason
-	SkipOwner  = project.SkipOwner
+	SkipUntil  = model.SkipUntil
+	SkipReason = model.SkipReason
+	SkipOwner  = model.SkipOwner
 )
 
 // An OpenLine is one weaker line of the project's that a person can be asked

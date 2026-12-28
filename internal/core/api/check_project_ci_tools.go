@@ -133,10 +133,8 @@ func ownName(tool string, m plugin.Tool) string {
 	return name
 }
 
-// unwaived are the rules of must that nothing clears: a row for the whole
-// project (waived), or a skip at the path of a file that holds the line, which
-// is a file that names program. A rule that a skip of the whole project leaves
-// out is in no must (kept).
+// unwaived are the rules of must that no row for the whole project (waived)
+// and no skip at the path of a file that names program clears.
 func (c ciTools) unwaived(ctx context.Context, in wiredProject, program string, must []model.RuleID) []model.RuleID {
 	return slices.DeleteFunc(slices.Clone(must), func(rule model.RuleID) bool {
 		if by, ok := c.waived(string(rule)); ok {

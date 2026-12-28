@@ -22,3 +22,10 @@ type Skip struct {
 	// Line is the line of the pin the element starts on.
 	Line int `json:"-"`
 }
+
+// The fields of a skip a person is asked for.
+const (
+	SkipUntil  = "until"
+	SkipReason = "reason"
+	SkipOwner  = "owner"
+)

@@ -74,9 +74,9 @@ func (line WeakLine) Kept(skips []model.Skip, until, reason, owner, today string
 
 // The fields of a skip a person is asked for.
 const (
-	SkipUntil  = "until"
-	SkipReason = "reason"
-	SkipOwner  = "owner"
+	SkipUntil  = model.SkipUntil
+	SkipReason = model.SkipReason
+	SkipOwner  = model.SkipOwner
 )
 
 // SkipField holds value to what field of a skip holds, as waive does.

@@ -62,12 +62,12 @@ func TestACoveredLineSaysHowLongAndNothingToTakeOut(t *testing.T) {
 	if got := weakerRow(said, line, "max: 800")(asIs); !strings.HasPrefix(got, head+"; take out line 3: ") || !strings.Contains(head, "; take b") {
 		t.Errorf("the row to take out: %q, over %q", got, head)
 	}
-	for day, want := range map[string]string{
-		"":           head + "; kept for good",
-		"2027-03-01": head + "; kept to 2027-03-01",
+	for name, c := range map[string]struct{ day, want string }{
+		"kept for good": {"", head + "; kept for good"},
+		"kept to a day": {"2027-03-01", head + "; kept to 2027-03-01"},
 	} {
-		if got := coveredRow(said, day)(asIs); got != want {
-			t.Errorf("kept to %q: %q, want %q", day, got, want)
+		if got := coveredRow(said, c.day)(asIs); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}
 	inCode := plugin.CompareLine{File: "eslint.config.mjs", Rule: "max-lines"}

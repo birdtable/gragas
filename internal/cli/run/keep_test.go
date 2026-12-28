@@ -56,9 +56,9 @@ func TestEachWeakerLineIsAskedAboutBeforeThePlan(t *testing.T) {
 		"follow": {
 			answers: []string{"follow", "follow", "y"}, ask: true,
 			said: []string{
-				"take out line 3 of a.yaml yourself: gragas writes nothing into that file, and your line wins while it is there",
+				"take out line 3 of a.yaml yourself: that file is yours to change, and your line wins while it is there",
 				"not asked: an answer above keeps a already",
-				"take it out of b.mjs yourself: gragas writes nothing into that file, and your setting wins while it is there",
+				"take it out of b.mjs yourself: that file is yours to change, and your setting wins while it is there",
 			},
 		},
 		"for good, with no reason, and to a day": {

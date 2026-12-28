@@ -52,7 +52,7 @@ func TestAPinnedReleaseIsReadThroughTheRealTree(t *testing.T) {
 	repo, copied := t.TempDir(), t.TempDir()
 	sum := "t2:" + strings.Repeat("0", 64)
 	pin := onePin(`"name":"rulebook","source":"https://example.com/rulebook.git","version":"1.0.0"`, `"part:base"`)
-	lock := `{"commit":"","files":[],"fingerprint":"` + sum + `","format":4,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"package":"","plugins":[],"release":"rulebook","tools":[],"version":"1.0.0","written":[]}` + "\n"
+	lock := `{"commit":"","files":[],"fingerprint":"` + sum + `","format":3,"package":"","plugins":[],"release":"rulebook","tools":[],"version":"1.0.0","written":[]}` + "\n"
 	for name, data := range map[string]string{
 		filepath.Join(repo, ".git", "HEAD"):         "ref: refs/heads/main\n",
 		filepath.Join(repo, ".gragas", "pin.json"):  pin,
