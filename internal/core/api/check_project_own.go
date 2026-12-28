@@ -23,7 +23,7 @@ import (
 // compare asks the plugin of tool to compare the project's own files with built,
 // the files placed for it with those lines in them. What could not be compared
 // is a row; the error is a run that halts the check. It says whether the
-// plugin read every file it was handed.
+// plugin read and saw whole every file it was handed.
 func (c *placedCheck) compare(ctx context.Context, tool string, built []project.PlaceFile, linters []plugin.File) (bool, error) {
 	row := "the own lines of " + tool + " were not held to release " + c.l.Pin.Version + "'s: "
 	req, own, err := c.compareRequest(ctx, tool, built, linters)
@@ -50,7 +50,7 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 		return false, notHeld(err)
 	}
 	c.judgeCompared(tool, own, got)
-	return len(got.Unread) == 0, nil
+	return len(got.Unread) == 0 && len(got.Unseen) == 0, nil
 }
 
 // judgeCompared adds what got says of tool to the check. A rule that is

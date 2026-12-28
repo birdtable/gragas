@@ -527,6 +527,9 @@ func TestCheckSaysAFileSeenInPartAndEndsNothing(t *testing.T) {
 		return got
 	}
 	without, with := run(t, nil), run(t, []plugin.Unread{{File: ownAt, Why: "a part from a package"}})
+	if !without.OwnCounted || with.OwnCounted {
+		t.Errorf("own lines counted %v without the file and %v with it, want true and false", without.OwnCounted, with.OwnCounted)
+	}
 	rows := slices.DeleteFunc(slices.Clone(with.NotChecked), func(n model.NotChecked) bool {
 		return !strings.Contains(n.Msg, ownAt) || !strings.Contains(n.Msg, "a part from a package")
 	})
