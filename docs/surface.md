@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:82ba82606b0e836e531a6d5e5e39fe464145aa0b51a24004cc7cf910772c2d55`
+Listing digest: `sha256:ba2a4f28a9f98951b259e6eebb9901535a4699fb525fe9f2186ecce81e15e798`
 
-Listing sum: `73d65c6e694d8c0c0179f9920d5ee6137643d43e0cc35e122977f56cc1336c35`
+Listing sum: `f4a51fd377358970265664f00c19380f0ccb03acd806fa78c295a224f39990b0`
 
 ## internal/port
 
@@ -890,7 +890,7 @@ Listing sum: `73d65c6e694d8c0c0179f9920d5ee6137643d43e0cc35e122977f56cc1336c35`
 - `ProjectStatus` (type) **internal**: `` struct{Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Release Told `json:"release"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds"`; Groups []StatusGroup `json:"standings"`; Holds *StatusHolds `json:"holds,omitzero"`; Tools []StatusTool `json:"tools"`; LastFetch Told `json:"last_fetch"`; Warnings []StatusWarning `json:"warnings"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; NotChecked []string `json:"not_checked"`; RulesLeft StatusLeft `json:"rules_not_checked,omitzero"`} `` - ProjectStatus is what applies to a project, and which versions are in play, read from its pin, the rulebook the pin names, and the files beside the pin.
 - `ProjectTool` (type) **internal**: `` struct{Tool string `json:"tool"`; Files []string `json:"files"`; Observations []ObservedEntry `json:"observations"`; Unknown string `json:"unknown,omitempty"`} `` - ProjectTool is one tool of a project: its config files and the observation of each entry, the entries no rule explains among them.
 - `ProjectTools` (type) **internal**: `` struct{Release string `json:"release"`; Tools []ProjectTool `json:"tools"`} `` - ProjectTools is the tools of a project, against the release its lock names.
-- `ProjectWiring` (type) **internal**: `` struct{Schema int `json:"schema"`; Lines []WiringLine `json:"lines"`; From string `json:"from,omitempty"`; Without []string `json:"without,omitempty"`; NoHook []WiringNoHook `json:"no_hook,omitempty"`; Files []WiringFile `json:"files,omitempty"`; FromRules []string `json:"from_rules,omitempty"`; Proposed []string `json:"proposed,omitempty"`; Remove []WiringRemoved `json:"remove,omitempty"`; Plain []WiringPlain `json:"plain,omitempty"`; Unjudged []string `json:"unjudged,omitempty"`} `` - ProjectWiring is every line the project form of init prints, in one value: the lines a check of the project reads to say which are present.
+- `ProjectWiring` (type) **internal**: `` struct{Schema int `json:"schema"`; Lines []WiringLine `json:"lines"`; From string `json:"from,omitempty"`; Without []string `json:"without,omitempty"`; NoHook []WiringNoHook `json:"no_hook,omitempty"`; Files []WiringFile `json:"files,omitempty"`; FromRules []string `json:"from_rules,omitempty"`; Proposed []string `json:"proposed,omitempty"`; Remove []WiringRemoved `json:"remove,omitempty"`; Plain []WiringPlain `json:"plain,omitempty"`; Unjudged []string `json:"unjudged,omitempty"`; Spoiled string `json:"spoiled,omitempty"`} `` - ProjectWiring is every line the project form of init prints, in one value: the lines a check of the project reads to say which are present.
 - `ProjectWiringSchema` (const) **internal**: `= 2` - ProjectWiringSchema is the schema number of ProjectWiring, the document the project form of init answers with under --json.
 - `PromoteRule` (type) **internal**: `struct{ID string; Why Why; Releases int; PresetDiff string; Files PlanFiles}` - PromoteRule is the request of rule promote: a rule moves up one step of its life, proposed to trial for a must or a should, trial to active once a release has gone by, proposed to active for a may.
 - `PromoteStoredRule` (type) **internal**: `struct{ID RuleID; Decision string}` - PromoteStoredRule is the request of rule promote over the store: the rule moves one step up, on Decision, a decision the rulebook holds.
@@ -2521,3 +2521,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `45286fa55bbdae77fe15c95a2c4c9042c48fb617c6be0255500b217dcef5b3f0` port gains ErrListingLate, a listing of a source's tags that ended at the deadline, so init and upgrade say the host was not in time and nothing of an ssh agent. Experimental.
 - step `60ef3cee35f9d8ba6d516d6678be7d216e0e27dfd7a1278ecc42d3ec5dcd57f2` model.GateFinding has no Counts: each finding of a rule stands for that one rule. Internal.
 - step `8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01` port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal.
+- step `80cec3650de7fd6424dc6b5dfeba51fb96872f6ecb439c66991dacb83266247b` model.ProjectWiring gains Spoiled, left out when empty: the step to change where a CI file holds the line after a step that spoils it. init writes it under --json. Internal.

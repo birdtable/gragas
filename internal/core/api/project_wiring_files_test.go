@@ -140,6 +140,21 @@ func TestABuildLeavesTheCIFilesAsTheyWere(t *testing.T) {
 	}
 }
 
+// TestABuildBringsNoWorkflowBack: init gives no whole workflow where a step spoils the line a CI file has, and a build
+// that makes the files again gives none either. Planted failure: the workflow made again of the CI line.
+func TestABuildBringsNoWorkflowBack(t *testing.T) {
+	t.Parallel()
+	config := model.WiringLine{Kind: model.WiringImport, Tool: "a", Text: "import a;", Place: model.WiringPlace{How: model.WiringAsImport, File: "eslint.config.mjs", New: true}}
+	change := &Change{ways: &lineWays{"a": {config}}}
+	got := change.OneWayIn(model.ProjectWiring{
+		Lines:   []model.WiringLine{{Kind: model.WiringCI, Text: "gragas check --ci", Place: model.WiringPlace{How: model.WiringAsEntry, File: ".github/workflows/gragas.yml", New: true}}},
+		Spoiled: "in .github/workflows/test.yml, change step 1",
+	}).Files
+	if len(got) != 1 || got[0].File != config.Place.File {
+		t.Errorf("files: %+v, want the config alone", got)
+	}
+}
+
 func TestWiringToolsWithoutTheFlag(t *testing.T) {
 	t.Parallel()
 	rule := func(id model.RuleID, status model.Status, bound ...model.Binding) model.Rule {

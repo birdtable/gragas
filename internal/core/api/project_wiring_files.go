@@ -42,14 +42,19 @@ func newFiles(lines []model.WiringLine, workflow string) []model.WiringFile {
 
 // wholeAgain are the whole files of lines that changed after files was made of them. A hook script stays as it was:
 // it may be held back for its first line, and no build changes it. A CI file stays too, the one that goes in place of
-// a file already there among them: it is one shipped text, not made of its lines.
+// a file already there among them: it is one shipped text, not made of its lines. One that files does not hold is not
+// made here.
 func wholeAgain(files []model.WiringFile, lines []model.WiringLine) []model.WiringFile {
-	out := newFiles(lines, "")
-	for i, f := range out {
-		if at := slices.IndexFunc(files, func(old model.WiringFile) bool {
+	var out []model.WiringFile
+	for _, f := range newFiles(lines, "") {
+		at := slices.IndexFunc(files, func(old model.WiringFile) bool {
 			return (old.Executable || isWorkflow(old.File)) && old.File == f.File
-		}); at >= 0 {
-			out[i] = files[at]
+		})
+		switch {
+		case at >= 0:
+			out = append(out, files[at])
+		case !isWorkflow(f.File):
+			out = append(out, f)
 		}
 	}
 	return append(out, slices.DeleteFunc(slices.Clone(files), func(old model.WiringFile) bool { return !old.Instead })...)

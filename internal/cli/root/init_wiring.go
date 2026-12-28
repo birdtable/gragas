@@ -169,6 +169,9 @@ func wiringBlock(w model.ProjectWiring) []string {
 		}
 		out = append(out, wholeFile(f.Text)...)
 	}
+	if w.Spoiled != "" {
+		out = append(out, "For the line of your CI, do this alone:", "  "+w.Spoiled)
+	}
 	if len(w.Remove) > 0 {
 		out = append(out, "Take these out, since gragas has no guard command and each now fails:")
 	}

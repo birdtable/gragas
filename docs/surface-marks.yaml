@@ -1062,3 +1062,5 @@ changes:
     reason: "model.GateFinding has no Counts: each finding of a rule stands for that one rule. Internal."
   - step: "8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01"
     reason: "port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal."
+  - step: "80cec3650de7fd6424dc6b5dfeba51fb96872f6ecb439c66991dacb83266247b"
+    reason: "model.ProjectWiring gains Spoiled, left out when empty: the step to change where a CI file holds the line after a step that spoils it. init writes it under --json. Internal."

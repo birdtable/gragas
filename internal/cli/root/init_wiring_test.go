@@ -68,6 +68,20 @@ func TestTheWiringBlockOfAProjectInitIsAGolden(t *testing.T) {
 	configtest.Golden(t, "init-wiring.golden", []byte(got))
 }
 
+// TestTheWiringBlockNamesTheStepThatSpoilsTheCILine: where a CI file has the line after a step that spoils it, the
+// block says once which step to change. Planted failure: the words left out.
+func TestTheWiringBlockNamesTheStepThatSpoilsTheCILine(t *testing.T) {
+	t.Parallel()
+	const step = "in .github/workflows/gragas.yml, change step 1 of the job a"
+	got := strings.Join(wiringBlock(model.ProjectWiring{Spoiled: step}), "\n")
+	if strings.Count(got, "  "+step) != 1 {
+		t.Errorf("the block doesn't name the step once:\n%s", got)
+	}
+	if got := strings.Join(wiringBlock(model.ProjectWiring{}), "\n"); strings.Contains(got, "CI") {
+		t.Errorf("a block with no such step speaks of the CI:\n%s", got)
+	}
+}
+
 // TestEveryKindAndTierOfTheWiringIsInTheGolden: the block's lines cover each
 // kind and each tier the model names, so a kind added without a line breaks
 // here and not in a check that reads it.

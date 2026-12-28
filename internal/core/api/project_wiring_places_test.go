@@ -249,6 +249,7 @@ func TestEveryWordOfAWiringIsMasked(t *testing.T) {
 		Remove:    []model.WiringRemoved{{File: "quux/hook", Line: 1, Command: "gragas guard quux"}},
 		Plain:     []model.WiringPlain{{File: "quux.yml", Line: 1}},
 		Unjudged:  []string{"quux.yml cannot be read"},
+		Spoiled:   "in quux.yml, change step 1",
 	}
 	before, err := json.Marshal(in)
 	if err != nil {

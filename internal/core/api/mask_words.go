@@ -222,7 +222,7 @@ func SaidWiring(mask func(string) string, w model.ProjectWiring) model.ProjectWi
 		}
 		w.Files[i].Unknown = mask(w.Files[i].Unknown)
 	}
-	w.From = mask(w.From)
+	w.From, w.Spoiled = mask(w.From), mask(w.Spoiled)
 	w.NoHook = slices.Clone(w.NoHook)
 	for i := range w.NoHook {
 		w.NoHook[i].Tool, w.NoHook[i].Why = mask(w.NoHook[i].Tool), mask(w.NoHook[i].Why)

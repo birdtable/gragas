@@ -234,4 +234,7 @@ type ProjectWiring struct {
 	Plain []WiringPlain `json:"plain,omitempty"`
 	// Unjudged is why it is not known whether another CI file, or call, does.
 	Unjudged []string `json:"unjudged,omitempty"`
+	// Spoiled is the step to change where a CI file holds the line after a step that
+	// spoils it and no CI file runs it: no workflow is among Files then.
+	Spoiled string `json:"spoiled,omitempty"`
 }

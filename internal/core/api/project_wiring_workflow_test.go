@@ -20,6 +20,7 @@ func TestInitSaysWhatAProjectsOwnCILacks(t *testing.T) {
 	job := func(run string) string {
 		return "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: " + run + "\n"
 	}
+	spoiled := job("echo x >> \"$GITHUB_PATH\"") + "      - run: gragas check --ci\n"
 	words := coreapi.LoadCIWords(embedded(t).Ports().Assets)
 	for name, c := range map[string]struct {
 		files    map[string]string
@@ -27,17 +28,21 @@ func TestInitSaysWhatAProjectsOwnCILacks(t *testing.T) {
 		instead  bool // for a job of a file that is there
 		plain    []model.WiringPlain
 		unjudged string
+		spoiled  string // the file whose first step is to be changed
 	}{
-		"no CI":                       {},
-		"a call in another workflow":  {files: map[string]string{other: job("gragas check")}, whole: true, plain: []model.WiringPlain{{File: other, Line: 6}}},
-		"two calls in one file":       {files: map[string]string{other: job("gragas check") + "      - run: gragas check --json\n"}, whole: true, plain: []model.WiringPlain{{File: other, Line: 6}}},
-		"a call in the named file":    {files: map[string]string{own: job("gragas check")}, whole: true, instead: true, plain: []model.WiringPlain{{File: own, Line: 6}}},
-		"the named file has no call":  {files: map[string]string{own: job("true")}, whole: true, instead: true},
-		"the named file runs it":      {files: map[string]string{own: job("gragas check --ci")}},
-		"it runs, and one is left":    {files: map[string]string{own: job("gragas check --ci"), other: job("gragas check")}, plain: []model.WiringPlain{{File: other, Line: 6}}},
-		"another file runs it":        {files: map[string]string{own: job("true"), other: job("gragas check --ci")}},
-		"the named file is no YAML":   {files: map[string]string{own: "a: [\n"}, whole: true, instead: true, unjudged: own},
-		"GitLab, which it can't read": {files: map[string]string{".gitlab-ci.yml": "gragas:\n  script: [gragas check]\n"}},
+		"no CI":                           {},
+		"a call in another workflow":      {files: map[string]string{other: job("gragas check")}, whole: true, plain: []model.WiringPlain{{File: other, Line: 6}}},
+		"two calls in one file":           {files: map[string]string{other: job("gragas check") + "      - run: gragas check --json\n"}, whole: true, plain: []model.WiringPlain{{File: other, Line: 6}}},
+		"a call in the named file":        {files: map[string]string{own: job("gragas check")}, whole: true, instead: true, plain: []model.WiringPlain{{File: own, Line: 6}}},
+		"the named file has no call":      {files: map[string]string{own: job("true")}, whole: true, instead: true},
+		"the named file runs it":          {files: map[string]string{own: job("gragas check --ci")}},
+		"it runs, and one is left":        {files: map[string]string{own: job("gragas check --ci"), other: job("gragas check")}, plain: []model.WiringPlain{{File: other, Line: 6}}},
+		"another file runs it":            {files: map[string]string{own: job("true"), other: job("gragas check --ci")}},
+		"the named file is no YAML":       {files: map[string]string{own: "a: [\n"}, whole: true, instead: true, unjudged: own},
+		"a step spoils the named file's":  {files: map[string]string{own: spoiled}, spoiled: own},
+		"a step spoils another file's":    {files: map[string]string{other: spoiled}, spoiled: other},
+		"one is spoiled, another runs it": {files: map[string]string{own: spoiled, other: job("gragas check --ci")}},
+		"GitLab, which it can't read":     {files: map[string]string{".gitlab-ci.yml": "gragas:\n  script: [gragas check]\n"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -66,6 +71,13 @@ func TestInitSaysWhatAProjectsOwnCILacks(t *testing.T) {
 			}
 			if said := strings.Join(got.Unjudged, "; "); (said == "") != (c.unjudged == "") || !strings.Contains(said, c.unjudged) {
 				t.Errorf("not judged = %q, want one that names %q", said, c.unjudged)
+			}
+			step := ""
+			if c.spoiled != "" {
+				step = "in " + c.spoiled + ", change step 1 of the job a, which comes before the line; the line is there already, so add no other"
+			}
+			if got.Spoiled != step {
+				t.Errorf("the step to change = %q, want %q", got.Spoiled, step)
 			}
 		})
 	}
