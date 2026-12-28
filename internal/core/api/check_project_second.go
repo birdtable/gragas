@@ -58,10 +58,10 @@ func (c *placedCheck) second(repo fs.FS, tool string) {
 		at := plugin.Shown(path.Join(c.l.Folder, stop))
 		if onWay {
 			links[stop] = true
-			c.unchecked("gragas doesn't look behind " + at + " for a config of " + tool)
+			c.unjudgedTool(tool, "gragas doesn't look behind "+at+" for a config of "+tool)
 			continue
 		}
-		c.unchecked(tool + " may take its config from " + at + " when it runs without " + plugin.Shown(words) + "; gragas didn't look inside")
+		c.unjudgedTool(tool, tool+" may take its config from "+at+" when it runs without "+plugin.Shown(words)+"; gragas didn't look inside")
 	}
 }
 
@@ -77,7 +77,7 @@ func (c *placedCheck) stands(repo fs.FS, tool, name string) (stop string, onWay 
 		entries, err := fs.ReadDir(repo, dir)
 		if err != nil {
 			if !errors.Is(err, fs.ErrNotExist) {
-				c.unchecked("a config of " + tool + " was not looked for: " + err.Error())
+				c.unjudgedTool(tool, "a config of "+tool+" was not looked for: "+err.Error())
 			}
 			return "", false
 		}

@@ -37,6 +37,12 @@ func (c *placedCheck) unjudged(tool string, must []model.RuleID, msg string) {
 		Msg: msg + "; not judged: " + strings.Join(ids, ", ")})
 }
 
+// unjudgedTool is unjudged over every must rule of tool.
+func (c *placedCheck) unjudgedTool(tool, msg string) {
+	_, must := c.rulesOf(tool)
+	c.unjudged(tool, must, msg)
+}
+
 // failed adds the row of a tool whose build failed. Nothing of the project's
 // own was compared, so the row names the tool: with a rule that applies here
 // check ends not ready, and each must rule of it counts as not judged.

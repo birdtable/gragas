@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,7 +30,8 @@ func namedRows(p model.ProjectCheck) []string {
 	var out []string
 	for _, n := range p.NotChecked {
 		if strings.Contains(n.Msg, "nothing loads") || strings.Contains(n.Msg, "lists neither") || strings.Contains(n.Msg, "names neither") || strings.Contains(n.Msg, "no config of its own") || strings.Contains(n.Msg, "is named in none") || strings.Contains(n.Msg, "is loaded is not known") || strings.Contains(n.Msg, "is named is not known") {
-			if n.Tool != "" {
+			// a row names its tool only where a must rule of it isn't judged
+			if (n.Tool != "") != strings.Contains(n.Msg, "; not judged: ") {
 				out = append(out, "A TOOL FIELD: "+n.Msg)
 			}
 			out = append(out, n.Msg)
@@ -103,7 +105,7 @@ func TestCheckSaysWhenNothingNamesAPlacedFile(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			in := placedProject{files: c.files, wrap: readerOfStandin(t)}
+			in := placedProject{files: c.files, wrap: readerOfStandin(t), bundle: boundStandin(t)}
 			if c.at {
 				in.manifest = atSetting()
 			}
@@ -122,6 +124,9 @@ func TestCheckSaysWhenNothingNamesAPlacedFile(t *testing.T) {
 				if !strings.Contains(said[0], want) {
 					t.Errorf("check says\n%s\nwant %q in it", said[0], want)
 				}
+			}
+			if len(c.want) > 0 && (!strings.Contains(said[0], "; not judged: go.errors.9") || !slices.Contains(got.Unread, "go.errors.9")) {
+				t.Errorf("check says\n%s\nunread %v, want the must rules not judged", said[0], got.Unread)
 			}
 		})
 	}
@@ -205,5 +210,24 @@ func TestCheckKnowsNothingOfALinkedHook(t *testing.T) {
 	said := namedRows(got)
 	if len(said) != 1 || !strings.Contains(said[0], "is named is not known: "+wiredPreCommit+" is a link") {
 		t.Errorf("check says %q, want that the linked hook was not read", said)
+	}
+}
+
+// A file the tool may take its config from, which gragas didn't look inside,
+// leaves a must rule of the tool not judged. Planted failure: a plain row, and
+// check done over a rule it does not know to be in force.
+func TestCheckJudgesNoMustRuleBesideAConfigItDidNotRead(t *testing.T) {
+	t.Parallel()
+	in := placedProject{manifest: ownConfig(), files: map[string]string{"package.json": "{}\n", namedTask: "- " + namedRun + "\n"},
+		wrap: readerOfStandin(t), bundle: boundStandin(t)}
+	got, _, err := in.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	beside := func(n model.NotChecked) bool {
+		return n.Tool == "standin" && strings.Contains(n.Msg, "may take its config from package.json") && strings.HasSuffix(n.Msg, "; not judged: go.errors.9")
+	}
+	if !slices.ContainsFunc(got.NotChecked, beside) || !slices.Contains(got.Unread, "go.errors.9") {
+		t.Errorf("check says %v, unread %v", got.NotChecked, got.Unread)
 	}
 }

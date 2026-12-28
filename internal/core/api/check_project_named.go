@@ -102,8 +102,8 @@ func (c *placedCheck) namedFile(repo fs.FS, places []string, tool string, s *plu
 	if len(read) > 0 {
 		looked = strings.Join(read, ", ")
 	}
-	c.unchecked(tool + ": " + at + " is named in none of the files check looks at (" + looked +
-		"), so check can't tell whether its rules are in force here" + paste)
+	c.unjudgedTool(tool, tool+": "+at+" is named in none of the files check looks at ("+looked+
+		"), so check can't tell whether its rules are in force here"+paste)
 }
 
 // configNames are the names tool looks for its config under. The sources hold
@@ -121,7 +121,7 @@ func (c *placedCheck) configNames(tool string) []string {
 // unnamedUnknown is the row for a placed file that no file read names, where
 // one could not be read.
 func (c *placedCheck) unnamedUnknown(tool, placed string, unread []string) {
-	c.unchecked(tool + ": whether " + placed + " is named is not known: " + strings.Join(unread, "; "))
+	c.unjudgedTool(tool, tool+": whether "+placed+" is named is not known: "+strings.Join(unread, "; "))
 }
 
 // placedNamedIn says whether a file of places holds the path rel of the project
@@ -152,11 +152,12 @@ func placedNamedIn(repo fs.FS, folder string, places []string, rel string) (read
 // or cannot be read. unread is why a file that may name it was not read.
 func (c *placedCheck) loadedAt(repo fs.FS, tool string, at *plugin.SettingAt, placed string, unread []string, paste string) {
 	unknown := func(why string) {
-		c.unchecked(tool + ": whether " + placed + " is loaded is not known: " + why)
+		c.unjudgedTool(tool, tool+": whether "+placed+" is loaded is not known: "+why)
 	}
 	names := c.configNames(tool)
 	if len(names) == 0 {
-		unknown("no config file of " + tool + " is known here")
+		// the plugin names no config: nothing in the project ends this
+		c.unchecked(tool + ": whether " + placed + " is loaded is not known: no config file of " + tool + " is known here")
 		return
 	}
 	config, data, err := firstConfig(repo, c.l.Folder, names)
@@ -192,7 +193,7 @@ func (c *placedCheck) loadedAt(repo fs.FS, tool string, at *plugin.SettingAt, pl
 		c.unnamedUnknown(tool, placed, unread)
 		return
 	}
-	c.unchecked(tool + ": " + found + ", so check can't tell whether its rules are in force here" + paste)
+	c.unjudgedTool(tool, tool+": "+found+", so check can't tell whether its rules are in force here"+paste)
 }
 
 // linked says whether name, or a folder above it, is a link.
