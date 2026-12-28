@@ -9,9 +9,6 @@ import (
 
 // TestAWaiverClearsAFindingOnlyOfItsRuleUnderItsPathUntilItsDay. Risk: a
 // waiver of one file clears another's, or one past its day still clears.
-//
-// The rulebook's checkers/rulebook-checks/test/rules.test.mjs holds a copy of
-// these rows: one that changes here changes there.
 func TestAWaiverClearsAFindingOnlyOfItsRuleUnderItsPathUntilItsDay(t *testing.T) {
 	t.Parallel()
 	const today = "2026-12-24"

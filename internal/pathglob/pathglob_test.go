@@ -27,9 +27,6 @@ func match(t *testing.T, glob, path string) bool {
 // case exact, a root file named by **/ or by its name alone. Planted: folding
 // case (the case row red), ** taking one folder at least (the none row red),
 // * crossing a slash (the part row red).
-//
-// The rulebook's checkers/rulebook-checks/test/rules.test.mjs holds a copy of
-// the rows of this file: one that changes here changes there.
 func TestAGlobHasStarQuestionAndDoubleStarOnlyMatchedCaseExact(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
