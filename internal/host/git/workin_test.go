@@ -267,6 +267,15 @@ func foldersNamed(t *testing.T, dir, prefix string) []string {
 // folder's tree.
 const tagAndBeKilled = "tag-and-be-killed"
 
+// killsItself is the line the helper prints just before the kill, and tagEnded
+// begins what it says when TagFolder returned: a child that was killed printed
+// the first and not the second. A code cannot tell the two apart, as Windows
+// gives a killed process the code 1.
+const (
+	killsItself = "the tagging run kills itself now"
+	tagEnded    = "TagFolder = "
+)
+
 // TestTheHelperRunsOnlyWhenRerun is a second gragas, run only as a child of
 // configtest.Rerun: it tags a folder, and once git has read the copies of the
 // folder's files it is ended by the system's kill, which nothing catches. No
@@ -279,17 +288,18 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	if len(args) != 5 || args[0] != tagAndBeKilled {
 		t.Fatalf("the helper was given %q", args)
 	}
-	temp, home, root, folder := args[1], args[2], args[3], args[4]
-	for _, kv := range proc.HomeEnv(temp) {
-		k, v, _ := strings.Cut(kv, "=")
-		t.Setenv(k, v)
-	}
+	dir, home, root, folder := args[1], args[2], args[3], args[4]
+	tempIn(t, dir, "tmp")
 	g := git.AfterEachRun(t, adapter(t, configtest.Git(t), home), func(verb string) {
 		if verb != "tree-blobs" {
 			return
 		}
 		self, err := os.FindProcess(os.Getpid())
 		if err != nil {
+			t.Error(err)
+			return
+		}
+		if _, err := os.Stdout.WriteString(killsItself + "\n"); err != nil {
 			t.Error(err)
 			return
 		}
@@ -300,22 +310,26 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 		<-t.Context().Done() // the kill ends the process here
 	})
 	made, err := g.TagFolder(t.Context(), model.Root(root), folder, "v1.0.0", "release")
-	t.Fatalf("TagFolder = %+v, %v; want this process killed in it", made, err)
+	t.Fatalf(tagEnded+"%+v, %v; want this process killed in it", made, err)
 }
 
 // TestWhatAKilledTagLeftIsTakenAwayByTheNext: a run killed while it writes a
 // folder's tree leaves its copies of the folder's files in its work folder and
-// makes no tag, and the next run takes them away and makes the tag. It sets
-// the temp folder, so it cannot be parallel. Planted failure: gitrun's own
+// makes no tag, and the next run takes them away and makes the tag. The killed
+// run sets its temp folder itself, and this process sets the same one after it:
+// a child is given a home only while HOME is the one the isolation made. It
+// sets the temp folder, so it cannot be parallel. Planted failure: gitrun's own
 // runner used for the tree, whose copies no run takes away.
 func TestWhatAKilledTagLeftIsTakenAwayByTheNext(t *testing.T) {
 	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
 	root, folder := string(w.root), folderOf(t, releaseFiles())
 	g := w.adapter(t)
-	dir := tempAt(t, "tmp")
-	if code, out, err := configtest.Rerun(t.Context(), tagAndBeKilled, filepath.Join(dir, "tmp"), w.home, root, folder); code == 0 {
-		t.Fatalf("the tagging run was not killed: exit %d, %v\n%s", code, err, out)
+	dir := resolved(t, filestest.Private(t))
+	code, out, err := configtest.Rerun(t.Context(), tagAndBeKilled, dir, w.home, root, folder)
+	if said := string(out); !strings.Contains(said, killsItself) || strings.Contains(said, tagEnded) {
+		t.Fatalf("the tagging run was not killed: exit %d, %v\n%s", code, err, said)
 	}
+	tempIn(t, dir, "tmp")
 	left := foldersNamed(t, dir, "gitrun-tree-")
 	if len(left) != 1 || workFolder(left[0]) == "" {
 		t.Fatalf("the killed run left the copies' folders %q; want one, in a work folder", left)
