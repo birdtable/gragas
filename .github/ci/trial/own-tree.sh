@@ -101,7 +101,7 @@ gg() {
 # set aside and put back before the presets are built.
 own=.gragas/presets/golangci-lint/project.yml
 cp "$repo/$own" "$work/project.yml"
-git -C "$repo" rm -q -r .gragas sgconfig.yml .golangci.yml lint presets/golangci-lint
+git -C "$repo" rm -q -r --ignore-unmatch .gragas sgconfig.yml .golangci.yml lint presets/golangci-lint
 rm -rf "${repo:?}/.gragas"
 git -C "$repo" commit -q -m "trial: the old setup taken away"
 init=(init --kind project --rulebook gragas-rules --from "$from" --version "${RULEBOOK_VERSION#v}"
