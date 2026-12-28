@@ -35,19 +35,20 @@ func TestAConfigThatIsNotThereIsOneFinding(t *testing.T) {
 	}
 	a, b := audit.Binding{Rule: "go.a.1", Tool: "t", Key: "a"}, audit.Binding{Rule: "go.b.1", Tool: "t", Key: "b"}
 	for _, c := range []struct {
+		name       string
 		dir        string
 		soft       bool
 		bindings   []audit.Binding
 		rule, want string
 	}{
-		{"", false, []audit.Binding{a, b}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml at the root of the repository, so 2 rules are not held: go.a.1 (a), go.b.1 (b)"},
-		{"svc", true, []audit.Binding{a, b}, "go.b.1", "there is no t.yml: check looks for t.yml or t.yaml in svc, so 2 rules are not held: go.a.1 (a), go.b.1 (b)"},
-		{"a/hidden", false, []audit.Binding{a}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml in a/***, so 1 rule is not held: go.a.1 (a)"},
-		{"", false, []audit.Binding{a}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml at the root of the repository, so 1 rule is not held: go.a.1 (a)"},
+		{"at the root one finding names each rule and its key", "", false, []audit.Binding{a, b}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml at the root of the repository, so 2 rules are not held: go.a.1 (a), go.b.1 (b)"},
+		{"in a folder a rule that fails no run does not stand for one that does", "svc", true, []audit.Binding{a, b}, "go.b.1", "there is no t.yml: check looks for t.yml or t.yaml in svc, so 2 rules are not held: go.a.1 (a), go.b.1 (b)"},
+		{"the folder is said as it may be shown", "a/hidden", false, []audit.Binding{a}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml in a/***, so 1 rule is not held: go.a.1 (a)"},
+		{"one rule is said in the singular", "", false, []audit.Binding{a}, "go.a.1", "there is no t.yml: check looks for t.yml or t.yaml at the root of the repository, so 1 rule is not held: go.a.1 (a)"},
 	} {
 		got := check(c.dir, c.soft, c.bindings...)
 		if len(got) != 1 || got[0].Rule != c.rule || got[0].Missing != c.want || !got[0].Absent() {
-			t.Errorf("in %q, soft %v: findings = %v, want one of %s: %q", c.dir, c.soft, got, c.rule, c.want)
+			t.Errorf("%s: in %q, soft %v: findings = %v, want one of %s: %q", c.name, c.dir, c.soft, got, c.rule, c.want)
 		}
 	}
 }
