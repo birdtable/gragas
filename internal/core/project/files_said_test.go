@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// TestARecordsRefusalSaysNoLogin: no refusal of the state file, the waivers,
+// TestARecordsRefusalSaysNoLogin: no refusal of the state file,
 // the baselines or the held checks says a login in a word it quotes, or in the id it names a row
 // by, and a listed name is hidden before the word is escaped. Risk: a
 // credential written into a record is printed.
@@ -28,16 +28,6 @@ func TestARecordsRefusalSaysNoLogin(t *testing.T) {
 		return err
 	}
 	stamp := model.Stamp{By: "alex", On: "2026-01-02"}
-	waivers := func(rows ...model.Waiver) error {
-		data, err := project.RenderWaivers(model.Waivers{Format: project.WaiversFormat, Waivers: rows})
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, err = project.ParseWaivers("waivers.jsonl", data)
-		return err
-	}
-	waiver := model.Waiver{ID: bad, Rule: "r", Path: "a.go", Reason: "why", Kind: model.WaiverKinds()[0], Owner: "alex",
-		Expiry: "2026-02-01", Created: stamp, State: model.WaiverStates()[0]}
 	baselines := func(rows ...model.Baseline) error {
 		data, err := project.RenderBaselines(model.Baselines{Format: project.BaselinesFormat, Baselines: rows})
 		if err != nil {
@@ -51,19 +41,12 @@ func TestARecordsRefusalSaysNoLogin(t *testing.T) {
 		return err
 	}
 	base := model.Baseline{ID: bad, Rule: "r", Tool: "lint-a", Count: 1, Owner: "alex", ZeroBy: "2026-02-01", Created: stamp, Counted: stamp}
-	with := func(w model.Waiver, plant func(*model.Waiver)) model.Waiver {
-		plant(&w)
-		return w
-	}
 	due := base
 	due.ZeroBy = bad
 	for name, err := range map[string]error{
 		"a step":              state(model.ProjectState{Tools: []model.StateTool{{Name: bad, Version: "1", Step: bad}}}),
 		"a release twice":     state(model.ProjectState{Withdrawn: []model.WithdrawnList{{Source: "s", Read: "2026-01-02", Releases: []string{bad, bad}}}}),
 		"a day read":          state(model.ProjectState{Withdrawn: []model.WithdrawnList{{Source: "s", Read: bad}}}),
-		"a waiver's path":     waivers(with(waiver, func(w *model.Waiver) { w.Path = bad })),
-		"a waiver's kind":     waivers(with(waiver, func(w *model.Waiver) { w.Kind = model.WaiverKind(bad) })),
-		"a waiver twice":      waivers(waiver, waiver),
 		"a baseline's day":    baselines(due),
 		"a held check's file": held("zq@example.com/x"),
 		"a baseline twice":    baselines(base, base),

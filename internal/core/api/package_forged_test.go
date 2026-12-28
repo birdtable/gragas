@@ -39,7 +39,7 @@ func (e *packageProject) forge(t *testing.T, bundled bool) map[string]string {
 		t.Fatal(err)
 	}
 	e.files[project.LockPath] = string(lock)
-	e.pinTo(book, "1.0.1")
+	e.pinTo(t, "1.0.1")
 	for at, text := range book {
 		e.files[path.Join(forgedAt, at)] = text
 	}
@@ -47,10 +47,10 @@ func (e *packageProject) forge(t *testing.T, bundled bool) map[string]string {
 	return book
 }
 
-// pinTo moves the pin to version, whose files are book.
-func (e *packageProject) pinTo(book map[string]string, version string) {
-	pin := strings.ReplaceAll(e.files[pinFile], e.sum, porttest.TreeSum(book))
-	e.files[pinFile] = strings.ReplaceAll(pin, `"version":"1.0.0"`, `"version":"`+version+`"`)
+// pinTo moves the pin to version.
+func (e *packageProject) pinTo(t *testing.T, version string) {
+	t.Helper()
+	e.files[pinFile] = pinMovedTo(t, e.files[pinFile], version)
 }
 
 // awaySource is a source nothing reaches.
@@ -214,7 +214,7 @@ func TestAPinPastTheLockIsNotReadFromAFilledCopy(t *testing.T) {
 			}
 			next := maps.Clone(e.book)
 			next[format.RulebookFile] = boundBundle(t, "1.0.1", "k")
-			e.pinTo(next, "1.0.1")
+			e.pinTo(t, "1.0.1")
 			e.book, e.sum = next, porttest.TreeSum(next)
 			e.install(nil)
 			e.fillCopy(t)

@@ -8,7 +8,8 @@ import (
 )
 
 // builtText is the config of p: the line of each entry in by key, then
-// beside. A value or options of an entry are named as not done.
+// beside. A stricter line of beside takes its entry's place, since a config
+// holds a key once. A value or options of an entry are named as not done.
 func builtText(in *plugin.BuildRequest, p plugin.BuildPackage, beside string, notDone func(rule, what string, folders []string)) string {
 	entries := slices.Clone(p.Entries)
 	slices.SortStableFunc(entries, func(x, y plugin.BuildEntry) int { return strings.Compare(x.Key, y.Key) })
@@ -30,10 +31,21 @@ func builtText(in *plugin.BuildRequest, p plugin.BuildPackage, beside string, no
 				notDone(rule, "options", []string{p.Folder})
 			}
 		}
-		sb.WriteString(lineOf(e.Key, stateOf(e.Off, e.Severity)) + "\n")
+		if state := stateOf(e.Off, e.Severity); !stricterIn(beside, e.Key, state) {
+			sb.WriteString(lineOf(e.Key, state) + "\n")
+		}
 	}
 	sb.WriteString(beside)
 	return sb.String()
+}
+
+// stricterIn is whether a line of beside gives key a stronger state than state.
+func stricterIn(beside, key, state string) bool {
+	return slices.ContainsFunc(strings.Split(beside, "\n"), func(l string) bool {
+		e, refused := entryOf(strings.TrimSpace(l), "")
+		off := !e.On
+		return refused == nil && e.Key == key && strength(stateOf(&off, e.Severity)) > strength(state)
+	})
 }
 
 // valuesNotDone names each level, changed and shown value of in as not done.

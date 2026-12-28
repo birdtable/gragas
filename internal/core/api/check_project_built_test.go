@@ -44,15 +44,7 @@ func checkBuilt(t *testing.T, theirs, mine string, packages map[string]string) s
 	maps.Copy(files, packages)
 	c := placedProject{own: "d on\n", have: mine, files: files, tags: `,"kind:cli","kind:service"`,
 		// one rule of the part go binds the counts
-		bundle: func(book string) string {
-			const was = `"id": "std.errors.1"`
-			before, after, found := strings.Cut(book, was)
-			if !found {
-				t.Fatal("the stand-in bundle holds no " + was)
-			}
-			return strings.Replace(before, `"layers"`, `"kinds": [{"name": "CLI", "slug": "cli"}, {"name": "Service", "slug": "service"}], "layers"`, 1) + `"id": "go.errors.1"` + strings.Replace(after, `"bindings": [`,
-				`"bindings": [{"tool": "gragas", "key": "directive", "value": true, "severity": "error", "rung": 0, "run_point": "commit"},`, 1)
-		},
+		bundle: oneGoRule(t),
 		install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 			p := reads(w, root)
 			p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
@@ -94,4 +86,19 @@ func checkBuilt(t *testing.T, theirs, mine string, packages map[string]string) s
 		t.Errorf("the builds were asked with the own file: %v, want once with and once without", builds)
 	}
 	return said
+}
+
+// oneGoRule makes the stand-in bundle's rule go.errors.1, of the part go, which
+// binds gragas's own counts.
+func oneGoRule(t *testing.T) func(string) string {
+	t.Helper()
+	return func(book string) string {
+		const was = `"id": "std.errors.1"`
+		before, after, found := strings.Cut(book, was)
+		if !found {
+			t.Fatal("the stand-in bundle holds no " + was)
+		}
+		return strings.Replace(before, `"layers"`, `"kinds": [{"name": "CLI", "slug": "cli"}, {"name": "Service", "slug": "service"}], "layers"`, 1) + `"id": "go.errors.1"` + strings.Replace(after, `"bindings": [`,
+			`"bindings": [{"tool": "gragas", "key": "directive", "value": true, "severity": "error", "rung": 0, "run_point": "commit"},`, 1)
+	}
 }

@@ -34,23 +34,45 @@ func (s suppressions) judgeFileLine(c audit.Counted, f ignoreForm) []silenced {
 		x.entry, x.at = rule, over
 		switch {
 		case c.Line == 0:
-			x.entry, x.why = "the file", "is a link or cannot be read, which no waiver clears"
+			x.entry, x.why = "the file", "is a link or cannot be read, which no skip clears"
 			x.mend = "put a plain file that can be read in its place, or the folder itself where a folder above it is a link"
 		case !read:
-			x.entry, x.why = "a line that is no fingerprint", "cannot be read, which no waiver clears"
+			x.entry, x.why = "a line that is no fingerprint", "cannot be read, which no skip clears"
 			x.mend = "mend the line or take it out"
 		case over == "":
 			// no path of the project names a file outside its folder
 			x.at = "."
-			x.why = "names a file outside the project's folder, which only an open waiver of the whole project clears"
-			x.cleared = slices.ContainsFunc(s.waivers, func(w model.Waiver) bool {
-				return project.WaiverMisses(w, x.rule.ID, "", s.today) == ""
+			x.why = "names a file outside the project's folder, which only a skip of the whole project clears"
+			x.cleared = slices.ContainsFunc(s.skips, func(k model.Skip) bool {
+				return project.SkipMisses(k, x.rule.ID, "", s.today) == ""
 			})
 		default:
-			x.why = "has no open waiver at exactly " + s.say(file)
-			x.cleared = project.WaivedAt(s.waivers, x.rule.ID, over, s.today)
+			x.why = "has no skip at exactly " + s.say(file)
+			x.cleared = project.SkippedAt(s.skips, x.rule.ID, over, s.today)
 		}
 		out = append(out, x)
+	}
+	return out
+}
+
+// fingerprinted is each rule and path, from the project's folder, that a
+// fingerprint line of an ignore file that was read leaves out, a new line or
+// one from before the merge base.
+func (s suppressions) fingerprinted(lines *ignoreLines) map[[2]string]bool {
+	out := map[[2]string]bool{}
+	forms := ignoreForms(s.rows)
+	for _, c := range slices.Concat(lines.newLines(), lines.oldLines()) {
+		f := forms[c.Kind]
+		if f.list != listFingerprint || c.Line == 0 {
+			continue
+		}
+		file, rule, _, read := fingerprint(c.Text)
+		if !read {
+			continue
+		}
+		for _, x := range s.leftOut(f.tool, rule, read, s.book()) {
+			out[[2]string{string(x.rule.ID), s.within(file)}] = true
+		}
 	}
 	return out
 }

@@ -26,6 +26,9 @@ func errors4() model.Rule {
 // misses where it is; a pin with no kinds drops or holds a rule scoped by
 // kind; a path exemption takes the whole package; an exemption
 // with no field lifts everything.
+//
+// The rulebook's checkers/rulebook-checks/test/rules.test.mjs holds a copy of
+// the rows on paths: one that changes here changes there.
 func TestAppliesReadsTheScopeThenTheExemptions(t *testing.T) {
 	t.Parallel()
 	scope := func(kinds ...string) project.Scope { return project.Scope{Parts: []string{"go"}, Kinds: kinds} }

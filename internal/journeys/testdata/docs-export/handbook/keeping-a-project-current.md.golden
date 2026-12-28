@@ -35,11 +35,11 @@ Where a part tag changes in a project of a release, the plan also writes the fil
 
 ## Record an exception
 
-A waiver is the team's record that a rule does not hold for a path until a date. It takes a reason, a kind, an owner and an expiry:
+A waiver is the team's record that a rule does not hold for a path until a date. It takes a reason, an owner and an expiry:
 
 ```text
 gragas waive <rule-id> --path internal/legacy --reason "old code, rewritten in spring" \
-  --waiver-kind planned-fix --waiver-owner platform --expiry 2027-03-31 --apply
+  --waiver-owner platform --expiry 2027-03-31 --apply
 ```
 
 No suppression is ever written into your code. The plan prints what each bound tool needs, for you to write.

@@ -105,7 +105,7 @@ func checkJudgesWhatTheViewsHold(t *testing.T, made string, kinds []string, pgx 
 	dir := t.TempDir()
 	files := map[string]string{
 		".git/HEAD":             "ref: refs/heads/main\n",
-		".gragas/pin.json":      `{"format":1,"rulebook":"my-rules","source":"book","tags":[` + strings.Join(tags, ",") + `]}` + "\n",
+		".gragas/pin.json":      onePin(`"name":"my-rules","source":"book"`, strings.Join(tags, ",")),
 		".gragas/manifest.json": `{"format":1,"kinds":[` + strings.Join(named, ",") + `],"parts":["base"]}` + "\n",
 		"Taskfile.yml":          "version: '3'\ntasks:\n  lint: {cmds: [echo]}\n",
 		"main.go":               "package main\n",

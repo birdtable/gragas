@@ -171,7 +171,7 @@ func readSwitch(ctx context.Context, p port.Ports, sa SwitchAsk) (switching, err
 		Guess: func(left model.Rule, arrived []model.Rule) (model.RuleID, model.MapMark, bool) {
 			return link.Guess(rank, left, arrived)
 		},
-		Waivers: rec.Waivers.Waivers, Baselines: rec.Baselines.Baselines,
+		Skips: l.Pin.Skips, Baselines: rec.Baselines.Baselines,
 	}}
 	files := []string{l.PinPath}
 	if f := sa.Project.Files.Lock; f != "" {

@@ -188,7 +188,7 @@ func TestPinPlaceHoldsTheTagToTheCommittedLine(t *testing.T) {
 	}
 	commit("source.yaml", "name: book\n")
 	gitIn(t, work, "rm", "-q", "source.yaml")
-	commit("rulebook.json", "{}\n")
+	commit("rulebook.json", `{"version":"1.5.0"}`+"\n")
 	gitIn(t, work, "tag", "-a", "-m", "release", "v1.5.0")
 	built := gitIn(t, work, "rev-parse", "HEAD")
 
@@ -205,7 +205,7 @@ func TestPinPlaceHoldsTheTagToTheCommittedLine(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	write(pinned.PinFile, `{"format":1,"rulebook":"book","source":`+strconv.Quote(filepath.ToSlash(work))+`,"tags":["part:go"],"version":"1.5.0"}`+"\n")
+	write(pinned.PinFile, onePin(`"name":"book","source":`+strconv.Quote(filepath.ToSlash(work))+`,"version":"1.5.0"`, `"part:go"`))
 
 	// a first placing prints the line to write, keeps nothing and is red
 	var o, e bytes.Buffer

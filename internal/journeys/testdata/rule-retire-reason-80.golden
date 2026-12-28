@@ -4,7 +4,7 @@ $ gragas rule retire go.errors.2 --reason superseded
 gragas  v0.0.0-crash (ccccccc) go<version>
 core/go/rules/errors.jsonl before: {"id":"go.errors.2","statement":"Wrap errors.","strength":"must","status":"proposed","origin":"authored","tags":["core","go"]}
 core/go/rules/errors.jsonl after:  {"id":"go.errors.2","statement":"Wrap errors.","strength":"must","status":"retired","origin":"authored","tags":["core","go"]}
-history.jsonl adds: {"after":{"status":"retired"},"before":{"status":"proposed"},"command":"gragas rule retire go.errors.2 --reason superseded","entity":"rule:go.errors.2","format":3,"kind":"retire","number":5,"plan":"sha256:583a9d0d1d31d1ae12507018ea602364a39aea04d8beef351c3ea930b3186b5f","previous":"sha256:d8d121cb3bb1cab309fcd4c332821746f7f3673b13e37d036b13a64f2a61a321","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+history.jsonl adds: {"after":{"status":"retired"},"before":{"status":"proposed"},"command":"gragas rule retire go.errors.2 --reason superseded","entity":"rule:go.errors.2","format":3,"kind":"retire","number":5,"plan":"sha256:583a9d0d1d31d1ae12507018ea602364a39aea04d8beef351c3ea930b3186b5f","previous":"sha256:a163a5e8c90163ab1d71e03ac14a758fc8f6fbc1230b36db475fabacc86a5c10","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   declined   retire go.errors.2: nothing was written
     gragas rule retire go.errors.2 --reason superseded --apply

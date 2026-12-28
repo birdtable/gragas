@@ -19,7 +19,6 @@ import (
 const (
 	StateFormat     = 2
 	ManifestFormat  = 1
-	WaiversFormat   = 1
 	BaselinesFormat = 1
 )
 
@@ -259,74 +258,6 @@ func ParseManifest(file string, data []byte) (model.PackageManifest, error) {
 // RenderManifest writes m as a manifest's bytes.
 func RenderManifest(m model.PackageManifest) ([]byte, error) { return render("the manifest", m) }
 
-// waiverLine is one line of the waivers file: a waiver and the format it is
-// written in.
-type waiverLine struct {
-	Format int `json:"format"`
-	model.Waiver
-}
-
-// ParseWaivers reads a project's waivers (spec 16.6): JSON lines, one waiver
-// a line, and an empty file holds none. Each waiver needs its id, rule,
-// path, reason, kind, owner, expiry, created and state; an id is not written
-// twice, and closed is there exactly when the state is closed. A project with
-// no waivers file has no waivers: the caller does not call this then.
-func ParseWaivers(file string, data []byte) (model.Waivers, error) {
-	out := model.Waivers{Format: WaiversFormat}
-	seen := map[string]bool{}
-	for i, line := range bytes.SplitAfter(data, []byte("\n")) {
-		if len(line) == 0 {
-			break // after the last line's end
-		}
-		var l waiverLine
-		if _, err := readFile(file, "the waivers file", WaiversFormat, line, &l); err != nil {
-			return model.Waivers{}, atLine(err, i+1)
-		}
-		w := l.Waiver
-		c := &faults{file: file, line: i + 1}
-		what := named("waiver", w.ID, i)
-		c.str(what, "id", w.ID)
-		c.str(what, "rule", w.Rule)
-		c.str(what, "path", w.Path)
-		c.path(what, "path", w.Path)
-		c.str(what, "reason", w.Reason)
-		c.oneOf(what, "kind", string(w.Kind), strs(model.WaiverKinds()))
-		c.str(what, "owner", w.Owner)
-		c.date(what, "expiry", w.Expiry)
-		c.stamp(what+" created", w.Created)
-		c.oneOf(what, "state", string(w.State), strs(model.WaiverStates()))
-		if x := w.Closed; x != nil {
-			c.stamp(what+" closed", x.Stamp)
-			c.oneOf(what+" closed", "why", string(x.Why), strs(model.WaiverWhys()))
-		}
-		switch {
-		case seen[w.ID]:
-			c.fail(what, "id %s is written twice: an id is a waiver's alone", plainWord(w.ID))
-		case w.State == model.WaiverClosed && w.Closed == nil:
-			c.fail(what, "is closed and has no closed: write who closed it, on which day, and why")
-		case w.State != model.WaiverClosed && w.Closed != nil:
-			c.fail(what, "has closed, and its state is %s: a closed waiver's state is closed", w.State)
-		}
-		if c.err != nil {
-			return model.Waivers{}, c.err
-		}
-		seen[w.ID] = true
-		out.Waivers = append(out.Waivers, w)
-	}
-	return out, nil
-}
-
-// atLine is err, a refusal of one line read alone, at that line of its file.
-func atLine(err error, line int) error {
-	if e, ok := errors.AsType[*FileError](err); ok {
-		e.Line = line
-	}
-	if e, ok := errors.AsType[*NewerFile](err); ok {
-		e.Line = line
-	}
-	return err
-}
-
 // ownForm is a records file whose command writes it whole: the command by
 // name, one of the file's records, and what a person does by hand instead.
 type ownForm struct{ what, noun, byHand ownWord }
@@ -352,19 +283,6 @@ func writesCount(list any, i int) bool {
 	}
 	row, ok := rows[i].(map[string]any)
 	return ok && row["count"] != nil
-}
-
-// RenderWaivers writes w as the waivers file's bytes.
-func RenderWaivers(w model.Waivers) ([]byte, error) {
-	var out []byte
-	for _, x := range w.Waivers {
-		line, err := render("the waivers file", waiverLine{Format: w.Format, Waiver: x})
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, line...)
-	}
-	return out, nil
 }
 
 // ParseBaselines reads a project's baselines (spec 16.7). The list is
@@ -421,12 +339,4 @@ func RenderBaselines(b model.Baselines) ([]byte, error) { return render("the bas
 func (c *faults) stamp(what string, s model.Stamp) {
 	c.str(what, "who", s.By)
 	c.date(what, "when", s.On)
-}
-
-func strs[S ~string](xs []S) []string {
-	out := make([]string, len(xs))
-	for i, x := range xs {
-		out[i] = string(x)
-	}
-	return out
 }

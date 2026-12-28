@@ -161,8 +161,8 @@ func Book(root string, environ []string) (Release, error) {
 
 // BookIn is the release the pin at root names, found in the releases folder
 // rels by its fingerprint: of the folders placed there, the one whose tree
-// sums to the line of FingerprintFile. None is an error naming FetchLine, so a
-// test that reads it is red, never skipped. Nothing is written. A test that
+// sums to the line of FingerprintFile, and which states the pin's version. None
+// is an error naming FetchLine, so a test that reads it is red, never skipped. Nothing is written. A test that
 // places a release of its own names its folder here, so ReleasesVar never
 // sends it to the clone's.
 func BookIn(root, rels string) (Release, error) {
@@ -189,7 +189,8 @@ func BookIn(root, rels string) (Release, error) {
 			return Release{}, fmt.Errorf("sum the release folder %s: %w", dir, err)
 		}
 		if sum == hash {
-			return Release{Pin: pin, Hash: hash, Dir: dir, Releases: rels, Commit: commit}, nil
+			rel := Release{Pin: pin, Hash: hash, Dir: dir, Releases: rels, Commit: commit}
+			return rel, rel.ofPinsVersion()
 		}
 		seen = append(seen, sum)
 	}

@@ -199,7 +199,7 @@ func TestCheckNamesTheRuleOfAChangedInstalledAndPlacedFile(t *testing.T) {
 			l.Records.Lock.Tools = []model.LockFile{{Path: placed, Digest: digest.Prefixed([]byte("{}\n"))}}
 			if c.waived {
 				for _, id := range []string{"go.errors.2", "go.errors.3"} {
-					l.Records.Waivers.Waivers = append(l.Records.Waivers.Waivers, model.Waiver{ID: "w-" + id, Rule: id, Path: "."})
+					l.Pin.Skips = append(l.Pin.Skips, model.Skip{Rule: id})
 				}
 			}
 			got, err := checkIn(t, w, l, a)

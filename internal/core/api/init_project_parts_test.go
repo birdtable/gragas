@@ -165,7 +165,7 @@ func TestAMoveOfThePartsKeepsThePublishers(t *testing.T) {
 	if done := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); done.Word != model.Done || done.Nothing {
 		t.Fatalf("the move ends %s: %+v, %v", done.Word, done.Refusal, done.Cause)
 	}
-	if pin := heldFiles(t, w, root)[pinFile]; publishersNamed(pin) != `"publishers":["birch"],` {
+	if pin := heldFiles(t, w, root)[pinFile]; publishersNamed(pin) != ",\n      \"publishers\": [\n        \"birch\"\n      ]" {
 		t.Errorf("the pin is %s", pin)
 	}
 

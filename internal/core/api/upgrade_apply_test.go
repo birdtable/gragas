@@ -7,7 +7,6 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -37,22 +36,38 @@ func movedRelease(t *testing.T) map[string]string {
 	return files
 }
 
-// threeWaivers is a waivers file of one waiver the move to movedRelease makes
-// redundant as retired, one it closes as replaced and one it leaves alone.
-func threeWaivers() model.Waivers {
-	out := model.Waivers{Format: project.WaiversFormat}
-	for i, rule := range []string{"std.errors.2", "std.errors.3", "std.errors.4"} {
-		out.Waivers = append(out.Waivers, model.Waiver{ID: "w-" + string(rune('1'+i)), Rule: rule, Path: "internal/legacy", Reason: "Old code.",
-			Kind: model.WaiverKinds()[0], Owner: "team-a", Expiry: "2027-01-01", Created: model.Stamp{By: "gragas waive", On: "2026-11-01"}, State: model.WaiverActive})
-	}
-	return out
+// skippedPin is the pin at version with each of skips as a line of its own.
+func skippedPin(version string, skips ...string) string {
+	return strings.Replace(upPin(version), "\n  ]\n}\n", "\n  ],\n  \"skip\": [\n    "+strings.Join(skips, ",\n    ")+"\n  ]\n}\n", 1)
 }
 
+// skipLine is a line of skip that leaves rule out in the folder in.
+func skipLine(rule, in string) string {
+	return `{"rule": "` + rule + `", "in": ["` + in + `"]}`
+}
+
+// fourSkips are skips of one rule the move to movedRelease retires, one it
+// replaces and two it leaves alone, the first named by the caller.
+func fourSkips(renamed string) []string {
+	return []string{skipLine("std.errors.2", "internal/legacy"), skipLine("std.errors.3", "internal/legacy"),
+		skipLine(renamed, "internal/legacy"), skipLine("std.errors.1", "internal/legacy")}
+}
+
+// oldWaivers is a waivers file left in the project, which nothing reads.
+const oldWaivers = "{}\n"
+
 // upMoved is a project on 1.0.0 whose source lists movedRelease as 1.2.0, with
-// waivers as its waivers file.
-func upMoved(t *testing.T, waivers string) upProject {
+// fourSkips in its pin and a waivers file beside it.
+func upMoved(t *testing.T) upProject {
 	t.Helper()
-	return upProject{lists: []string{"1.0.0"}, pin: "1.0.0", lock: "1.0.0", files: map[string]string{upWaivers: waivers},
+	return upMovedWith(t, fourSkips("std.errors.4")...)
+}
+
+// upMovedWith is upMoved with skips as the pin's lines of skip.
+func upMovedWith(t *testing.T, skips ...string) upProject {
+	t.Helper()
+	return upProject{lists: []string{"1.0.0"}, pin: "1.0.0", lock: "1.0.0",
+		files: map[string]string{pinFile: skippedPin("1.0.0", skips...), upWaivers: oldWaivers},
 		plant: func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 			t.Helper()
 			w.SeedFolderRelease(upFrom, "v1.2.0", movedRelease(t))
@@ -69,28 +84,6 @@ func upFiles(w *porttest.World) map[string]string {
 	return out
 }
 
-// waiversText is w as gragas writes the waivers file.
-func waiversText(t *testing.T, w model.Waivers) string {
-	t.Helper()
-	b, err := project.RenderWaivers(w)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
-// offForm is w with an empty ticket written out, which reads the same and is
-// not how gragas writes the file.
-func offForm(t *testing.T, w model.Waivers) string {
-	t.Helper()
-	text := waiversText(t, w)
-	out := strings.ReplaceAll(text, `"state":"active"}`, `"state":"active","ticket":""}`)
-	if out == text {
-		t.Fatal("no waiver was given a ticket")
-	}
-	return out
-}
-
 // planned is the change of u's upgrade in w, which must be one to make.
 func planned(t *testing.T, w *porttest.World, u upProject) *coreapi.Change {
 	t.Helper()
@@ -101,15 +94,15 @@ func planned(t *testing.T, w *porttest.World, u upProject) *coreapi.Change {
 	return ch
 }
 
-// TestAnUpgradeWritesTheMoveAndItsYes: the yes writes the waivers, those of a
-// retired and of a replaced rule closed with the record kept, the state file, the pin and the lock at the
-// release moved to, and one line of the project's history; and a second
-// upgrade has nothing to do.
+// TestAnUpgradeWritesTheMoveAndItsYes: the yes writes the state file, the pin
+// at the release moved to with each skip as it was, the lock, and one line of the
+// project's history; the waivers file is left as it is, and a second upgrade
+// has nothing to do.
 //
 // Risk: a pin at one release and a lock at another, or a move with no record.
 func TestAnUpgradeWritesTheMoveAndItsYes(t *testing.T) {
 	t.Parallel()
-	u := upMoved(t, waiversText(t, threeWaivers()))
+	u := upMoved(t)
 	w := upWorld(t, u)
 	ch := planned(t, w, u)
 	out := ch.Apply(t.Context(), "")
@@ -118,19 +111,14 @@ func TestAnUpgradeWritesTheMoveAndItsYes(t *testing.T) {
 	}
 	got, to := upFiles(w), movedRelease(t)
 	sum := porttest.TreeSum(to)
-	if want := upPin("1.2.0"); got[pinFile] != want {
+	if want := skippedPin("1.2.0", fourSkips("std.errors.4")...); got[pinFile] != want {
 		t.Errorf("the pin is\n%s\nwant\n%s", got[pinFile], want)
 	}
 	if want := upLockOf("1.2.0", sum, to); got[upLock] != want {
 		t.Errorf("the lock is\n%s\nwant\n%s", got[upLock], want)
 	}
-	want := threeWaivers()
-	want.Waivers[0].State = model.WaiverClosed
-	want.Waivers[0].Closed = &model.WaiverClosing{By: testWho, On: "2026-11-22", Why: model.ClosedRedundant}
-	want.Waivers[1].State = model.WaiverClosed
-	want.Waivers[1].Closed = &model.WaiverClosing{By: testWho, On: "2026-11-22", Why: model.ClosedRedundant}
-	if s := waiversText(t, want); got[upWaivers] != s {
-		t.Errorf("the waivers are\n%s\nwant\n%s", got[upWaivers], s)
+	if got[upWaivers] != oldWaivers {
+		t.Errorf("the upgrade changed the waivers file to\n%s", got[upWaivers])
 	}
 	if !strings.Contains(got[upState], upFrom) {
 		t.Errorf("the state file does not name the source read:\n%s", got[upState])
@@ -147,18 +135,16 @@ func TestAnUpgradeWritesTheMoveAndItsYes(t *testing.T) {
 	}
 }
 
-// TestAnUpgradeWritesOnlyWhatTheMoveChanges: a waivers file no waiver of which
-// moves is left as it is, even one gragas would write otherwise, a pin that names the
-// release already stays, and a state file git tracks is not written.
+// TestAnUpgradeWritesOnlyWhatTheMoveChanges: a pin no skip of which moves and
+// that names the release already is left as it is, even one gragas would write
+// otherwise, and a state file git tracks is not written.
 //
 // Risk: an upgrade that rewrites a person's file for nothing.
 func TestAnUpgradeWritesOnlyWhatTheMoveChanges(t *testing.T) {
 	t.Parallel()
-	stays := threeWaivers()
-	stays.Waivers = stays.Waivers[2:]
-	other := offForm(t, stays)
+	stays := skippedPin("1.2.0", `{ "rule" :"std.errors.1" }`)
 	tracked := `{"format":2,"withdrawn":[]}` + "\n"
-	u := upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.2.0", lock: "1.0.0", files: map[string]string{upWaivers: other, upState: tracked},
+	u := upProject{lists: []string{"1.0.0", "1.2.0"}, pin: "1.2.0", lock: "1.0.0", files: map[string]string{pinFile: stays, upState: tracked},
 		plant: func(_ *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
 			w.SeedRepo(upRepo, porttest.Repo{Index: map[string]string{upState: tracked}})
 		}}
@@ -168,7 +154,7 @@ func TestAnUpgradeWritesOnlyWhatTheMoveChanges(t *testing.T) {
 		t.Fatalf("the upgrade ended %+v, want done", out)
 	}
 	after := upFiles(w)
-	for _, p := range []string{pinFile, upWaivers, upState} {
+	for _, p := range []string{pinFile, upState} {
 		if after[p] != before[p] {
 			t.Errorf("the upgrade changed %s to\n%s", p, after[p])
 		}
@@ -186,10 +172,10 @@ func TestAnUpgradeWritesOnlyWhatTheMoveChanges(t *testing.T) {
 // Planted: the digests taken after the source is read.
 func TestAnUpgradeWritesOverNoEdit(t *testing.T) {
 	t.Parallel()
-	for _, file := range []string{pinFile, upLock, upWaivers, upState} {
+	for _, file := range []string{pinFile, upLock, upState} {
 		t.Run(file, func(t *testing.T) {
 			t.Parallel()
-			u := upMoved(t, waiversText(t, threeWaivers()))
+			u := upMoved(t)
 			w := upWorld(t, u)
 			armed, edited := false, ""
 			u.ask = func(a *coreapi.ProjectAsk) {
@@ -229,7 +215,7 @@ func TestAnUpgradeWritesOverNoEdit(t *testing.T) {
 // history for one move.
 func TestAnUpgradeAnotherRunMadeFirstIsDone(t *testing.T) {
 	t.Parallel()
-	u := upMoved(t, waiversText(t, threeWaivers()))
+	u := upMoved(t)
 	w := upWorld(t, u)
 	first := planned(t, w, u)
 	u.run = "run-2"
@@ -246,13 +232,32 @@ func TestAnUpgradeAnotherRunMadeFirstIsDone(t *testing.T) {
 	}
 }
 
-// TestAnUpgradeRewritesNoWaiversFileOffItsForm: a waivers file the move
-// changes a waiver of, in another form than gragas writes, is refused by its
-// line. Risk: a whole-file write over lines the move does not own.
-func TestAnUpgradeRewritesNoWaiversFileOffItsForm(t *testing.T) {
+// TestAnUpgradeWritesNoPinThatIsNotRead: a pin at its cap, moved to a version
+// whose number is a byte longer, ends the upgrade refused by the pin's bound,
+// with the folder as it was. Risk: a project whose pin no command reads.
+func TestAnUpgradeWritesNoPinThatIsNotRead(t *testing.T) {
 	t.Parallel()
-	_, _, r, err := upgraded(t, upMoved(t, offForm(t, threeWaivers())))
-	if err != nil || r == nil || r.Word() != model.Refused || !strings.Contains(r.Observed(), upWaivers+" is not in gragas's own form from line") {
-		t.Errorf("got %+v, %v; want %s refused by its line", r, err, upWaivers)
+	const most = 1 << 20
+	line := func(reason string) string { return `{"rule": "std.errors.1", "reason": "` + reason + `"}` }
+	u := upMovedWith(t, line(strings.Repeat("a", most-len(skippedPin("1.0.0", line(""))))))
+	u.run = "run-1"
+	u.plant = func(t *testing.T, w *porttest.World, _ *porttest.StandinPlugin) {
+		t.Helper()
+		w.SeedFolderRelease(upFrom, "v1.10.0", upRelease(t, "1.10.0"))
+	}
+	w := upWorld(t, u)
+	was := upFiles(w)
+	if len(was[pinFile]) != most {
+		t.Fatalf("the pin planted is %d bytes, want %d", len(was[pinFile]), most)
+	}
+	ch, r, err := upgradeIn(t, w, u)
+	if ch != nil || err != nil || r == nil {
+		t.Fatalf("got a change %t, %+v, %v; want a refusal", ch != nil, r, err)
+	}
+	if r.Word() != model.Refused || !strings.Contains(r.Observed(), pinFile+" cannot be written") || !strings.Contains(r.Observed(), "longer than 1048576 bytes") {
+		t.Errorf("got %s %q; want refused by the pin's bound", r.Word(), r.Observed())
+	}
+	if now := upFiles(w); !maps.Equal(now, was) {
+		t.Error("the refused upgrade wrote")
 	}
 }

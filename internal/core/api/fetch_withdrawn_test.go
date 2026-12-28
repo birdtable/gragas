@@ -42,7 +42,7 @@ func pinnedWorld(t *testing.T, list string) *porttest.World {
 	w.SeedRelease(bookFrom, "v1.0.0", bookFiles())
 	w.Seed(fetchRepo, map[string]string{
 		".git":              "gitdir: elsewhere\n",
-		pinFile:             `{"format":1,"rulebook":"book","source":"` + bookFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n",
+		pinFile:             onePin(`"name":"book","source":"`+bookFrom+`","version":"1.0.0"`, `"part:base"`),
 		".gragas/lock.json": lockJSON("book", "1.0.0", digest.Prefixed(nil), "", sum),
 	})
 	if list == "" {

@@ -91,7 +91,7 @@ func TestACallThatMayStartTheFileIsSaid(t *testing.T) {
 		}
 		files := besideSafe("", c.files)
 		files[tabledFlow] = missing + more
-		if got := checkTabled(t, files, waivedAt(".")); len(got.Findings) != 0 || len(got.Exempt) != 1 || !saysOnce(got, c.said) {
+		if got := checkTabled(t, files, waivedAt(".")); len(got.Findings) != 0 || len(got.Exempt) != 0 || !saysOnce(got, c.said) {
 			t.Errorf("%s, the missing step waived: %+v, want one row that says %q", name, got, c.said)
 		}
 	}

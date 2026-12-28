@@ -68,13 +68,17 @@ func TestACommandTheMergeBaseRanIsNotLetOffAsCannotBeTold(t *testing.T) {
 			"x.sh":         {Data: []byte("lint run\n")},
 		}
 	}
-	check := func(h atBase, waived string) model.ProjectCheck {
+	check := func(h atBase, waived string, lines ...func(model.Skip) model.Skip) model.ProjectCheck {
+		skip := skipAt("a.b.1", waived, "2099-01-01")
+		for _, change := range lines {
+			skip = change(skip)
+		}
 		c := ciTools{
 			book:      model.Book{Rules: []model.Rule{{ID: "a.b.1", Strength: model.Must, Status: model.Active}}},
 			inPlay:    []audit.Binding{{Rule: "a.b.1", Tool: "lint"}},
 			manifests: map[string]plugin.Tool{"lint": {Wiring: &plugin.Wiring{RunLine: &line}}},
 			waived:    func(string) (string, bool) { return "", false },
-			waivers:   []model.Waiver{{Rule: "a.b.1", Path: waived, State: model.WaiverActive, Expiry: "2099-01-01"}},
+			skips:     []model.Skip{skip},
 			today:     "2026-12-24",
 		}
 		in := wiredProject{repo: h.head, ask: ProjectAsk{
@@ -94,6 +98,9 @@ func TestACommandTheMergeBaseRanIsNotLetOffAsCannotBeTold(t *testing.T) {
 		}
 		if got := check(atBase{head: task, base: tree(before)}, "x.sh"); len(got.Findings) != 0 || len(got.Exempt) != 1 {
 			t.Errorf("%q then a task, waived: %+v", before, got)
+		}
+		if got := check(atBase{head: task, base: tree(before)}, "x.sh", forGood); len(got.Findings) != 1 {
+			t.Errorf("%q then a task, under a line with no until: %+v", before, got)
 		}
 	}
 	if got := check(atBase{head: task, base: task}, "none"); len(got.Findings) != 0 || len(got.NotChecked) != 1 {

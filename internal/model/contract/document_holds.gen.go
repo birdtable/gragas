@@ -44,6 +44,10 @@ type HoldsDocument struct {
 	// Display only.
 	// Since contract 3.0.
 	Unjudged []HoldsDocumentUnjudged `json:"unjudged"`
+	// the rules the project leaves out with no last day, in the whole project or at a path, one row a path; the path is `.` for the whole project.
+	// Display only.
+	// Since contract 3.2.
+	LeftOut []HoldsDocumentLeftOut `json:"left_out"`
 	// Display only.
 	// Since contract 3.0.
 	Waivers []HoldsDocumentWaivers `json:"waivers"`
@@ -64,6 +68,7 @@ func (v HoldsDocument) ToCanon() canon.Value {
 	o["suppressed"] = canon.Null{}
 	keepPtr(o, "suppressed", v.Suppressed, func(x []HoldsDocumentSuppressed) canon.Value { return listOf(x, HoldsDocumentSuppressed.ToCanon) })
 	o["unjudged"] = listOf(v.Unjudged, HoldsDocumentUnjudged.ToCanon)
+	o["left_out"] = listOf(v.LeftOut, HoldsDocumentLeftOut.ToCanon)
 	o["waivers"] = listOf(v.Waivers, HoldsDocumentWaivers.ToCanon)
 	return o
 }
@@ -74,7 +79,7 @@ func (v *HoldsDocument) FromCanon(c canon.Value) error { return v.fromAt(c, "") 
 
 // fromAt is FromCanon of the value at the JSON Pointer at.
 func (v *HoldsDocument) fromAt(c canon.Value, at string) error {
-	o, err := objectAt(c, at, "contract", "format", "pin", "lock_digest", "made_over", "holds", "places", "own_unexplained", "suppressed", "unjudged", "waivers")
+	o, err := objectAt(c, at, "contract", "format", "pin", "lock_digest", "made_over", "holds", "places", "own_unexplained", "suppressed", "unjudged", "left_out", "waivers")
 	if o == nil {
 		return err
 	}
@@ -89,6 +94,7 @@ func (v *HoldsDocument) fromAt(c canon.Value, at string) error {
 		field(o, at, "own_unexplained", &v.OwnUnexplained, ptrRead(readWhole)),
 		field(o, at, "suppressed", &v.Suppressed, ptrRead(listRead(readVia[HoldsDocumentSuppressed]))),
 		field(o, at, "unjudged", &v.Unjudged, listRead(readVia[HoldsDocumentUnjudged])),
+		field(o, at, "left_out", &v.LeftOut, listRead(readVia[HoldsDocumentLeftOut])),
 		field(o, at, "waivers", &v.Waivers, listRead(readVia[HoldsDocumentWaivers])),
 	)
 }
@@ -387,6 +393,40 @@ func (v *HoldsDocumentUnjudged) fromAt(c canon.Value, at string) error {
 		field(o, at, "rulebook", &v.Rulebook, readVia[Text]),
 		field(o, at, "as", &v.As, readVia[HoldsDocumentUnjudgedAs]),
 		field(o, at, "rules", &v.Rules, ptrRead(readWhole)),
+	)
+}
+
+// HoldsDocumentLeftOut is has the shape the schema gives it.
+type HoldsDocumentLeftOut struct {
+	// Display only.
+	// Since contract 3.2.
+	Rule ID `json:"rule"`
+	// Display only.
+	// Since contract 3.2.
+	Path Text `json:"path"`
+}
+
+// ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentLeftOut.
+func (v HoldsDocumentLeftOut) ToCanon() canon.Value {
+	o := canon.Object{}
+	o["rule"] = v.Rule.ToCanon()
+	o["path"] = v.Path.ToCanon()
+	return o
+}
+
+// FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentLeftOut has no
+// field for, under its exact name, is refused.
+func (v *HoldsDocumentLeftOut) FromCanon(c canon.Value) error { return v.fromAt(c, "") }
+
+// fromAt is FromCanon of the value at the JSON Pointer at.
+func (v *HoldsDocumentLeftOut) fromAt(c canon.Value, at string) error {
+	o, err := objectAt(c, at, "rule", "path")
+	if o == nil {
+		return err
+	}
+	return first(
+		field(o, at, "rule", &v.Rule, readVia[ID]),
+		field(o, at, "path", &v.Path, readVia[Text]),
 	)
 }
 

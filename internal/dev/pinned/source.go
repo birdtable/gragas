@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/host/treepin"
+	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // SourceExt ends the name of the folder, beside a source's releases, that
@@ -68,6 +69,50 @@ func (r Release) Built() (bool, error) {
 		return false, fmt.Errorf("the release's %s is no plain file", format.RulebookFile)
 	}
 	return true, nil
+}
+
+// ofPinsVersion is nil where the release states the pin's version, and else an
+// error naming both files that change together: the fingerprint alone would
+// find the release before a version raised in the pin.
+func (r Release) ofPinsVersion() error {
+	version, err := r.version()
+	if err != nil {
+		return fmt.Errorf("the release %s and %s name: %w", PinFile, FingerprintFile, err)
+	}
+	if version == r.Pin.Version {
+		return nil
+	}
+	found := "a release that states no version"
+	if version != "" {
+		found = "release " + version
+	}
+	return fmt.Errorf("%s names release %s, and %s holds the fingerprint of %s: change the two together", PinFile, r.Pin.Version, FingerprintFile, found)
+}
+
+// version is the version the release states: a built one in
+// format.RulebookFile, any other in format.IdentityFile of its rulebook folder.
+func (r Release) version() (string, error) {
+	built, err := r.Built()
+	if err != nil {
+		return "", err
+	}
+	file, parse := "rulebook/"+format.IdentityFile, ordered.ParseYAML
+	if built {
+		file, parse = format.RulebookFile, ordered.ParseStrict
+	}
+	data, err := fs.ReadFile(os.DirFS(r.Dir), file)
+	if err != nil {
+		return "", fmt.Errorf("read the release's version: %w", err)
+	}
+	doc, err := parse(data)
+	if err != nil {
+		return "", fmt.Errorf("the release's %s: %w", file, err)
+	}
+	top, ok := doc.(*ordered.Map)
+	if !ok {
+		return "", fmt.Errorf("the release's %s holds no members", file)
+	}
+	return top.Str("version"), nil
 }
 
 // Source is the folder that holds the rulebook's source the release is made

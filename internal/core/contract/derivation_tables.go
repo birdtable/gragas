@@ -15,7 +15,7 @@ func derivationTables() kinds {
 			"entity-term":      {format + "terms.schema.json", format + "defs.schema.json"},
 			"entity-source":    {format + "sources.schema.json", format + "defs.schema.json"},
 			"entity-decision":  {format + "decisions.schema.json", format + "defs.schema.json"},
-			"entity-exclusion": {format + "exclusions.schema.json", format + "defs.schema.json", project + "waivers.schema.json"},
+			"entity-exclusion": {format + "exclusions.schema.json", format + "defs.schema.json"},
 		},
 		AuthoredFields: map[string]string{
 			"entity-release/date":             "the release command's date, which the person who releases states (S57)",
@@ -85,6 +85,9 @@ func derivationRules() map[string]string {
 		"document-holds/places":                                                             "the places the project filled",
 		"document-holds/places[].place":                                                     "the place",
 		"document-holds/places[].values":                                                    "what the project named there",
+		"document-holds/left_out":                                                           "the rules the project leaves out with no last day",
+		"document-holds/left_out[].rule":                                                    "the rule left out",
+		"document-holds/left_out[].path":                                                    "where, `.` for the whole project",
 		"document-holds/own_unexplained":                                                    "how many of the project's own linter lines no rule explains, in the configs of its root and its packages' folders",
 		"document-holds/suppressed":                                                         "the suppressions the project has, by rule",
 		"document-holds/suppressed[].rule":                                                  "the rule silenced",

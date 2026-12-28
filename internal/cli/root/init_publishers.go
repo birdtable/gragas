@@ -37,10 +37,7 @@ func (s *session) initPublishers(ctx context.Context, cmd *cobra.Command, world 
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	run := s.rec.id()
-	if run == "" {
-		run = "init-preview"
-	}
+	run := s.planID("init-preview")
 	s.applied = applyGiven(cmd)
 	ask := coreapi.ProjectAsk{Publishers: f.publishers, Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Releases: s.releases(true, line), Line: s.line}
 	lines := coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}

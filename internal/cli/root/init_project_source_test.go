@@ -43,10 +43,10 @@ func (c askCounter) Held(ctx context.Context, from, version string) (model.Place
 func TestInitOfAProjectJudgesTheSourceBeforeAnyRead(t *testing.T) {
 	t.Parallel()
 	const from = "https://u:hunter2@example.test/demo.git"
-	hand := map[string]string{pinPath: `{"format":1,"rulebook":"demo","source":"` + from +
-		`","tags":["part:base"],"version":"0.8.0"}` + "\n"}
+	hand := map[string]string{pinPath: onePin(`"name":"demo","source":"`+from+
+		`","version":"0.8.0"`, `"part:base"`)}
 	const refused = "source holds"
-	hashed := map[string]string{pinPath: `{"content_hash":"t2:aa","format":1,"rulebook":"demo","source":"/src/demo","tags":["part:base"],"version":"0.8.0"}` + "\n"}
+	hashed := map[string]string{pinPath: onePin(`"name":"demo","source":"/src/demo","version":"0.8.0","content_hash":"t2:aa"`, `"part:base"`)}
 	for name, c := range map[string]struct {
 		files         map[string]string
 		args, answers []string
@@ -58,7 +58,7 @@ func TestInitOfAProjectJudgesTheSourceBeforeAnyRead(t *testing.T) {
 		"no version and no name":    {args: []string{"--from", from}, code: exit.Usage, says: refused},
 		"no version, at a terminal": {args: []string{"--from", from}, answers: []string{"demo", "1.0.0", "", "core", "go", "n"}, code: exit.Usage, says: refused},
 		"a pin by hand":             {files: hand, code: exit.NotReady, says: "already pinned"},
-		"a pin that holds its hash": {files: hashed, code: exit.NotReady, says: "take content_hash out"},
+		"a pin that holds its hash": {files: hashed, code: exit.NotReady, says: "content_hash is not a member of a rulebook's entry"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

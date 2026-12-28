@@ -39,10 +39,14 @@ func TestAHookOrCILineThatNamesAnIgnoreListIsAFinding(t *testing.T) {
 	// only the flag's own file, by its path from the project's folder, clears
 	// it; .ci is outside that folder, so no path names it
 	for path, want := range map[string]int{".": 2, "hooks": 2, "hooks/*": 2, ".ci/a.yml": 2, "hooks/pre-push": 1} {
-		s.waivers = []model.Waiver{{ID: "w-1", Rule: "sec.a.1", Path: path, Expiry: "2027-01-01", State: model.WaiverActive}}
+		s.skips = []model.Skip{skipAt("sec.a.1", path, "2027-01-01")}
 		if out := flagChecks(s, lines, model.ProjectCheck{}).Findings; len(out) != want {
 			t.Errorf("under a waiver of %s: %v, want %d", path, out, want)
 		}
+	}
+	s.skips = []model.Skip{forGood(skipAt("sec.a.1", "hooks/pre-push", "2027-01-01"))}
+	if out := flagChecks(s, lines, model.ProjectCheck{}).Findings; len(out) != 2 {
+		t.Errorf("under a line with no until: %v, want 2", out)
 	}
 	folded := &ignoreLines{}
 	folded.passes(a.Counting, ".ci/b.yml", "jobs:\n  x:\n    run: >-\n      scan dir\n      -i x\n")
@@ -56,9 +60,7 @@ func TestAHookOrCILineThatNamesAnIgnoreListIsAFinding(t *testing.T) {
 func TestAWaiverOfAProjectInAFolderTakesItsOwnPaths(t *testing.T) {
 	t.Parallel()
 	rows := []Reader{{Tool: "scan", Kind: kindCountOnly, Directive: "noscan", Ignores: []string{".scanignore"}, Lists: map[string]string{".scanignore": listFingerprint}}}
-	waiver := func(path string) []model.Waiver {
-		return []model.Waiver{{ID: "w-1", Rule: "sec.a.1", Path: path, Expiry: "2027-01-01", State: model.WaiverActive}}
-	}
+	waiver := func(path string) []model.Skip { return []model.Skip{skipAt("sec.a.1", path, "2027-01-01")} }
 	s := suppressions{
 		rows:  rows,
 		rules: []model.Rule{{ID: "sec.a.1", Strength: model.Must, Status: model.Active}},
@@ -84,7 +86,7 @@ func TestAWaiverOfAProjectInAFolderTakesItsOwnPaths(t *testing.T) {
 		"an outside fingerprint":     {line(".scanignore", "b.env:key-a:3\n"), ".", true},
 	} {
 		with := s
-		with.waivers = waiver(c.at)
+		with.skips = waiver(c.at)
 		if got := with.clears(c.line); got != c.want {
 			t.Errorf("%s: clears %v, want %v", name, got, c.want)
 		}

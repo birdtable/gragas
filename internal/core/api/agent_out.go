@@ -99,7 +99,7 @@ func AgentsOut(p port.Ports, root model.Root, names []string, l Lines, run, engi
 		Record: record,
 	})
 	ch.closing = func() (string, string) { return strings.TrimPrefix(alsoLeft(kept), "; "), "" }
-	return ch
+	return pinFirst(ch)
 }
 
 // writtenPaths are the files the project's lock says gragas wrote, which are what
@@ -128,7 +128,7 @@ func projectLockRecord(tree port.Tree, root model.Root) (model.LockRecord, model
 	}
 	lock, err := project.ReadLockRecord(projectLockPath, data)
 	if err != nil {
-		return model.LockRecord{}, "", fmt.Errorf("the lock: %w", err)
+		return model.LockRecord{}, "", planAnew(lockRefused(tree, root, fmt.Errorf("the lock: %w", err)))
 	}
 	return lock, apply.DigestBytes(data), nil
 }

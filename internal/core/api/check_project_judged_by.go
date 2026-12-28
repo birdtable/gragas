@@ -194,7 +194,7 @@ func digestAt(p port.Ports, root model.Root, name string) (string, error) {
 // fixedJudgedBy are the project files every record is judged by.
 func fixedJudgedBy(l project.Loaded, files ProjectNames) []string {
 	names := []string{l.PinPath, project.ExemptionsFile}
-	for _, name := range []string{files.Waivers, files.Checks, files.Layout, files.Owners} {
+	for _, name := range []string{files.Checks, files.Layout, files.Owners} {
 		if name != "" {
 			names = append(names, path.Join(l.Folder, name))
 		}

@@ -1,2 +1,2 @@
-finding orphaned-waiver	waiver w-1	.gragas/waivers.jsonl:0	waiver w-1 for go.errors.1 is orphaned: no rule took it over after a switch
-finding waiver-suppression	waiver w-2	.gragas/waivers.jsonl:0	waiver w-2 for go.errors.1 has a suppression text that does not carry its id, so the tool's comment or entry cannot be traced to it
+finding orphaned-waiver	skip of go.errors.9	.gragas/pin.json:3	skip of go.errors.9 leaves out nothing: the release holds no rule with that id
+finding expired-waiver	skip of go.errors.1	.gragas/pin.json:4	skip of go.errors.1 ended on 2026-11-01, so the rule applies again

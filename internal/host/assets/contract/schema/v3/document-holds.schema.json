@@ -13,6 +13,7 @@
     "made_over",
     "holds",
     "waivers",
+    "left_out",
     "unjudged",
     "own_unexplained",
     "suppressed"
@@ -254,6 +255,29 @@
       },
       "x-introduced": "3.0",
       "description": "the other rulebooks with rules in force that the check did not judge: a parent's release counts what no nearer layer holds or excludes, an import's what the pinned rulebook neither holds nor excludes in the parts it takes; empty where every rule was judged"
+    },
+    "left_out": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "path"
+        ],
+        "properties": {
+          "rule": {
+            "$ref": "common.schema.json#/$defs/id",
+            "x-introduced": "3.2"
+          },
+          "path": {
+            "$ref": "common.schema.json#/$defs/text",
+            "x-introduced": "3.2"
+          }
+        }
+      },
+      "x-introduced": "3.2",
+      "description": "the rules the project leaves out with no last day, in the whole project or at a path, one row a path; the path is `.` for the whole project"
     },
     "waivers": {
       "type": "array",

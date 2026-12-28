@@ -22,7 +22,7 @@ func TestTheGateReadsABuiltRelease(t *testing.T) {
 	t.Parallel()
 	dir := copyGate(t)
 	release := filepath.Join(dir, ".tools", "releases", "0123456789abcdef", "c0ffee")
-	writeFile(t, filepath.Join(release, "rulebook.json"), "{}\n")
+	writeFile(t, filepath.Join(release, "rulebook.json"), `{"version":"1.0.0"}`+"\n")
 	writeFile(t, filepath.Join(release, "base", "core", "rules", "errors.jsonl"),
 		`{"id":"base.errors.1","strength":"must","status":"active","origin":"migrated","files":["repository","*.go"],"tags":["base"]}`+"\n")
 	writeFile(t, filepath.Join(release, "base", "core", "rules", "naming.jsonl"),
@@ -32,7 +32,7 @@ func TestTheGateReadsABuiltRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(dir, ".gragas", "pin.json"),
-		`{"format":1,"rulebook":"book","source":"https://example.com/book.git","tags":["part:go"],"version":"1.0.0"}`+"\n")
+		onePin(`"name":"book","source":"https://example.com/book.git","version":"1.0.0"`, `"part:go"`))
 	writeFile(t, filepath.Join(dir, ".gragas", "pin-fingerprint"), sum+"\n")
 	rewrite(t, dir, project.ExemptionsFile, func(s string) string {
 		s = strings.Replace(s, "rule: cli.look.5", "rule: base.errors.1", 1)

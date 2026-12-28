@@ -73,7 +73,7 @@ func unheldBy(table []config.Kept, place config.Place, written []string) []strin
 }
 
 // TestEveryPathTheWritePathWritesIsInThePersistedFilesTable: a rulebook's plan
-// (generated data, then a history line) and a project's plan (waivers and
+// (generated data, then a history line) and a project's plan (the pin and
 // baselines, then the lock rewritten whole) are run through apply, and each
 // path the Writer took is a row of config.Persisted in the place it was
 // written (architecture 5.5, store.seams.4). A table without the history row
@@ -85,7 +85,7 @@ func TestEveryPathTheWritePathWritesIsInThePersistedFilesTable(t *testing.T) {
 	rulebook := applied(t, map[string]string{"history.jsonl": "{}\n", "rulebook/rules.json": "{}\n"},
 		[]string{"rulebook/rules.json", "rulebook/ids.lock"}, "history.jsonl", true)
 	project := applied(t, map[string]string{".gragas/lock.json": "x: 1\n"},
-		[]string{".gragas/waivers.jsonl", ".gragas/baselines.json"}, ".gragas/lock.json", false)
+		[]string{".gragas/pin.json", ".gragas/baselines.json"}, ".gragas/lock.json", false)
 
 	if len(rulebook) != 3 || len(project) != 3 {
 		t.Fatalf("wrote %v and %v: the walk below checks too little", rulebook, project)

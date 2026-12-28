@@ -197,7 +197,7 @@ func matches(pattern, name string) bool {
 func (s suppressions) judgeFlag(f flagged) []silenced {
 	out := s.leftOut(f.tool, "", false, s.book())
 	for i := range out {
-		out[i].cleared = f.Line > 0 && project.WaivedAt(s.waivers, out[i].rule.ID, s.within(f.file), s.today)
+		out[i].cleared = f.Line > 0 && project.SkippedAt(s.skips, out[i].rule.ID, s.within(f.file), s.today)
 	}
 	return out
 }

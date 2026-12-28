@@ -1,0 +1,30 @@
+package coreapi
+
+import (
+	"slices"
+
+	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/model"
+)
+
+// ownDifferences takes from found each finding that an entry differs from the
+// rulebook's rule where the difference is the project's own stricter lines
+// (stricter), and judges that entry held.
+func ownDifferences(found []model.GateFinding, tool *audit.Result, stricter map[builtEntry]bool, as func(audit.Finding) model.GateFinding) []model.GateFinding {
+	for _, f := range tool.Findings {
+		if !stricter[builtEntry{f.Tool, f.Rule, f.File}] {
+			continue
+		}
+		for i, j := range tool.Judged {
+			if j.Rule != f.Rule || j.Tool != f.Tool || j.Key != f.Key || j.Why != whyDiffers {
+				continue
+			}
+			tool.Judged[i].Why = ""
+			said := as(f)
+			found = slices.DeleteFunc(found, func(g model.GateFinding) bool {
+				return g.Kind == said.Kind && g.File == said.File && g.Msg == said.Msg
+			})
+		}
+	}
+	return found
+}

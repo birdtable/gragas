@@ -19,6 +19,9 @@ import (
 type Nested struct {
 	// Projects are the folders that are projects of their own, in path order.
 	Projects []string
+	// OldForm are those of Projects whose pin has the old form, to be set up
+	// anew in that folder.
+	OldForm []string
 	// Refused are the folders whose pin makes no project, in path order, each
 	// with why. They are read as if they had no pin.
 	Refused []Finding
@@ -35,7 +38,7 @@ func (n Nested) Holds(p string) bool {
 // repository: each folder below l.Folder where paths hold a pin, or a .gragas
 // that is no folder. A folder named as the pin's
 // own, .gragas, is never one. A project is one whose pin is
-// read with no link followed, and parses.
+// read with no link followed, and parses or has the old form.
 func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Nested {
 	pinFile := l.PinPath
 	if l.Folder != "" {
@@ -61,6 +64,8 @@ func NestedOf(tree port.Tree, names port.FileNames, l Loaded, paths []string) Ne
 		switch {
 		case err == nil:
 			out.Projects = append(out.Projects, dir)
+		case oldForm(pin, data, err):
+			out.Projects, out.OldForm = append(out.Projects, dir), append(out.OldForm, dir)
 		case errors.Is(err, fs.ErrNotExist):
 		default:
 			out.Refused = append(out.Refused, finding(dir, 0, "%s", pinRefusal{pin, err}))

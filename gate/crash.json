@@ -117,7 +117,7 @@
       "command": "waive",
       "covers": ["waive"],
       "seed": "project",
-      "args": ["waive", "go.errors.1", "--path", "internal/legacy", "--reason", "old code, rewritten next quarter", "--waiver-kind", "planned-fix", "--waiver-owner", "team-a", "--expiry", "2099-12-31", "--apply"],
+      "args": ["waive", "go.errors.1", "--path", "internal/legacy", "--reason", "old code, rewritten next quarter", "--waiver-owner", "team-a", "--expiry", "2099-12-31", "--apply"],
       "points": 4
     },
     {

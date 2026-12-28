@@ -6,6 +6,7 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -37,9 +38,11 @@ func archivedByList(rulebook, asOf string, a model.StateArchive) string {
 	return "warning: the rulebook " + rulebook + " is archived, " + asOf + ": it takes no further changes; the list names the successor " + release.Shown(a.Successor) + ", archived on " + a.Date
 }
 
-// initList is what init read of the withdrawn list: the state file as the read
-// leaves it, nil where it keeps none, and what a warning says.
+// initList is what init read of the withdrawn list: the state file as it was
+// and as the read leaves it, nil where init is to keep none, and what a warning
+// says.
 type initList struct {
+	held model.ProjectState
 	next *model.ProjectState
 	rows []string
 }
@@ -50,10 +53,30 @@ type initList struct {
 // where a pin names it already, as check warns. A list not read leaves a
 // warning that says why. An archive, named by the release's identity (of) or
 // by the list, is warned of in check's words.
+//
+// The plan's inputs are read before the state file is read here
+// (projectInitInputs), and the write takes their digest: a check or a fetch that
+// writes the file between the two reads makes that digest stale, so the plan is
+// refused and what was written stays. A state file git tracks is not this
+// machine's, so it holds the list to nothing, as in check. Where git cannot be
+// asked, the file may be this machine's, and the list is held to it.
 func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.Root, of model.IdentityKind) (ProjectInit, error) {
 	held, present, err := heldState(p.Tree, root, projectStatePath)
+	if newer, ok := errors.AsType[*project.NewerFile](err); ok {
+		return f, &apply.NotReadyError{
+			Reason: fmt.Sprintf("%s is format %d, and this gragas reads %s format %d", projectStatePath, newer.Found, newer.Name, newer.Reads),
+			Hint:   fmt.Sprintf("install a gragas that reads %s format %d", newer.Name, newer.Found), Advice: true,
+		}
+	}
 	if err != nil {
 		return f, fetchSaid(p.Owned, f.NamesFile, err)
+	}
+	own := true
+	if present {
+		var tracked bool
+		if tracked, own = f.ownState(ctx, root); tracked {
+			held = model.ProjectState{}
+		}
 	}
 	// the list's words are said by the names list, and kept as they are
 	names, _, err := readBookNames(p.Owned, f.NamesFile)
@@ -73,7 +96,10 @@ func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.R
 	if err != nil {
 		return f, err
 	}
-	f.list.next = kept.next
+	f.list.held, f.list.next = held, kept.next
+	if !own {
+		f.list.next = nil
+	}
 	asOf := "as the list read on " + today + " says"
 	if w.Cached {
 		asOf = asOfCachedList
@@ -99,14 +125,26 @@ func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.R
 	return f, nil
 }
 
-// stateHolds is what the state file init writes will hold.
-func (f ProjectInit) stateHolds() string {
-	says := "what gragas found of this machine's tools, none yet"
-	if f.list.next == nil {
+// ownState is whether git tracks the state file at root, and whether the file is
+// known to be this machine's own: one git tracks, or one git cannot be asked
+// about, is not, and is never written, as check never writes it.
+func (f ProjectInit) ownState(ctx context.Context, root model.Root) (tracked, own bool) {
+	tracked, err := trackedAt(ctx, root, projectStatePath, f.OpenHistory)
+	return tracked, notOwn(projectStatePath, tracked, err) == ""
+}
+
+// stateSaid is what the state file s holds, for a plan: whether tools were
+// found, and the withdrawn list of source where one was read.
+func stateSaid(s model.ProjectState, source string) string {
+	says := "what gragas found of this machine's tools"
+	if len(s.Tools) == 0 {
+		says += ", none yet"
+	}
+	own := s.For(source)
+	if own.LastFetch == "" {
 		return says
 	}
-	own := f.list.next.For(f.Source)
-	kept := f.list.next.List(f.Source)
+	kept := s.List(source)
 	list := "none withdrawn"
 	if len(kept.Releases) > 0 {
 		list = "withdrawn " + strings.Join(kept.Releases, ", ")

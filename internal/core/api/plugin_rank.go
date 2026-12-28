@@ -34,7 +34,8 @@ func (e *UnservedTools) Error() string {
 // Unwrap is ErrNotReady.
 func (e *UnservedTools) Unwrap() error { return ErrNotReady }
 
-// PluginNext is the line to type after a read ended by the plugins: the
+// PluginNext is the line to type after a read ended by the plugins, or by a pin
+// with no rulebooks member, which each of its callers may meet first: the
 // install of a tool no plugin serves, what to do about a lock that lacks a row,
 // the one approval of a project's plugins, the approval of one Open refuses
 // anywhere else, the listing where the newest version of one is not known or
@@ -46,6 +47,9 @@ func PluginNext(err error) (string, bool) {
 	}
 	if _, ok := errors.AsType[*UnrowedLock](err); ok {
 		return rowsAnew, true
+	}
+	if listsNoRulebook(err) {
+		return pinAnew, true
 	}
 	if _, ok := errors.AsType[*UnapprovedLock](err); ok {
 		return "gragas plugin approve --from-lock", true
@@ -76,7 +80,7 @@ func PluginProse(err error) bool {
 		return true
 	}
 	_, ok := errors.AsType[*UnrowedLock](err)
-	return ok
+	return ok || listsNoRulebook(err)
 }
 
 // presetChain is the resolved chain of book, the rulebook at root, as its

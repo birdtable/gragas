@@ -52,6 +52,12 @@ export const HoldsDocumentUnjudged = z.strictObject({
 });
 export type HoldsDocumentUnjudged = z.infer<typeof HoldsDocumentUnjudged>;
 
+export const HoldsDocumentLeftOut = z.strictObject({
+  rule: Id,
+  path: Text,
+});
+export type HoldsDocumentLeftOut = z.infer<typeof HoldsDocumentLeftOut>;
+
 export const HoldsDocumentWaivers = z.strictObject({
   rule: Id,
   path: TextOrEmpty,
@@ -71,6 +77,7 @@ export const HoldsDocument = z.strictObject({
   own_unexplained: z.number().int().min(0).nullable(),
   suppressed: z.array(HoldsDocumentSuppressed).nullable(),
   unjudged: z.array(HoldsDocumentUnjudged),
+  left_out: z.array(HoldsDocumentLeftOut),
   waivers: z.array(HoldsDocumentWaivers),
 });
 export type HoldsDocument = z.infer<typeof HoldsDocument>;

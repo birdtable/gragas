@@ -34,3 +34,18 @@ func TestTheHoldsFixtureReadsAndWritesAsItWas(t *testing.T) {
 		t.Errorf("read back = %v, own %v, suppressed %v; want neither counted", err, back.OwnUnexplained, back.Suppressed)
 	}
 }
+
+// TestTheHoldsFixtureKeepsWhatIsLeftOut reads the rows of the fixture.
+// Risk: a row is lost between the read and the write.
+func TestTheHoldsFixtureKeepsWhatIsLeftOut(t *testing.T) {
+	t.Parallel()
+	_, s := world(t, schemaFiles(t))
+	want, err := os.ReadFile(path.Join(fixtureDir, "holds.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadHolds(want, s)
+	if err != nil || len(got.LeftOut) != 1 {
+		t.Fatalf("the fixture = %v, left out %v; want one row", err, got.LeftOut)
+	}
+}

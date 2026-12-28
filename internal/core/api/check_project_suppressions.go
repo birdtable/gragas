@@ -12,29 +12,29 @@ import (
 
 // suppressions is what an ignore comment is judged against.
 type suppressions struct {
-	rows    []Reader
-	rules   []model.Rule
-	bound   []audit.Binding
-	waivers []model.Waiver
-	folder  string
-	today   string
-	say     func(string) string
+	rows   []Reader
+	rules  []model.Rule
+	bound  []audit.Binding
+	skips  []model.Skip
+	folder string
+	today  string
+	say    func(string) string
 	// unitOf is what the book makes of a rule in the unit of a file, a path
 	// from the repository's root; nil judges every rule everywhere.
 	unitOf func(rule, file string) audit.Unit
 }
 
 // silenced is a rule an ignore comment silences, by the entry it names or with
-// every other, and why no waiver it cites clears it.
+// every other, and why no skip leaves it out.
 type silenced struct {
 	rule    model.Rule
 	tool    string
 	entry   string
 	why     string
 	cleared bool
-	// at is the file the waiver is to take in, where it is not the line's own.
+	// at is the folder the skip is to take in, where it is not the line's own.
 	at string
-	// mend is what is done where no waiver clears it.
+	// mend is what is done where no skip clears it.
 	mend string
 }
 
@@ -56,27 +56,24 @@ func isMust(r model.Rule) bool {
 }
 
 // judge is what c silences. A comment that names entries silences the rule of
-// each, and wants a waiver for each. One that names none silences all its tool
-// holds, and wants one waiver of a must rule among them: it gives that one
+// each, and wants a skip for each. One that names none silences all its tool
+// holds, and wants one skip of a must rule among them: it gives that one
 // rule, a must rule where the tool holds one.
 func (s suppressions) judge(c audit.Counted) []silenced {
 	f, ok := ignoreForms(s.rows)[c.Kind]
 	if !ok {
 		return nil
 	}
-	ids := map[string]bool{}
-	for _, w := range s.waivers {
-		ids[w.ID] = true
-	}
 	book := s.book()
 	if f.file {
 		return s.judgeFileLine(c, f)
 	}
-	// a name a binding answers to stays a name, or a waiver that has it as its
-	// id would hide its rule from the comment
-	for id := range ids {
-		if slices.ContainsFunc(s.bound, func(b audit.Binding) bool { return !b.Off && b.Tool == f.tool && answersTo(b.Key, id) }) {
-			delete(ids, id)
+	// a comment cites the rule of its skip, which is no entry of the tool's; a
+	// name a binding answers to stays a name, or it would hide its rule
+	ids := map[string]bool{}
+	for id := range book {
+		if !slices.ContainsFunc(s.bound, func(b audit.Binding) bool { return !b.Off && b.Tool == f.tool && answersTo(b.Key, id) }) {
+			ids[id] = true
 		}
 	}
 	names, all := f.named(c.Text, ids)
@@ -90,7 +87,7 @@ func (s suppressions) judge(c audit.Counted) []silenced {
 		seen[b.Rule] = true
 		in := c
 		in.File = s.within(c.File)
-		why, cleared := citedFor(s.waivers, book, in, b.Rule, s.today)
+		why, cleared := skippedFor(s.skips, in.File, b.Rule, s.today)
 		out = append(out, silenced{rule: book[b.Rule], tool: b.Tool, entry: b.Key, why: why, cleared: cleared})
 	}
 	if !all || len(out) == 0 {
@@ -125,15 +122,15 @@ func (s suppressions) judged(r model.Rule, file string) bool {
 	return s.unitOf == nil || s.unitOf(string(r.ID), file) == audit.UnitJudged
 }
 
-// clears says whether c silences a rule and a waiver stands for each it does.
+// clears says whether c silences a rule and a skip stands for each it does.
 func (s suppressions) clears(c audit.Counted) bool {
 	got := s.judge(c)
 	return len(got) > 0 && !slices.ContainsFunc(got, func(x silenced) bool { return !x.cleared })
 }
 
-// suppressionChecks holds each tool's ignore comment to the waivers: one that
-// is new since the merge base and silences a rule wants the id of a waiver
-// that clears that rule in that file (project.WaiverMisses). For a must rule in
+// suppressionChecks holds each tool's ignore comment to the pin's skips: one
+// that is new since the merge base and silences a rule wants a skip that
+// leaves that rule out in that file (project.SkipMisses). For a must rule in
 // force and judged in the file's unit the comment ends the check; for any
 // other it is listed. A comment
 // that was there before is listed by name and is no finding.
@@ -170,7 +167,7 @@ func suppressionChecks(s suppressions, lines *ignoreLines, out model.ProjectChec
 	for _, c := range lines.oldLines() {
 		for _, x := range s.judge(c) {
 			if !x.cleared {
-				out.Exempt = append(out.Exempt, fmt.Sprintf("%s (%s %s) at %s:%d: %s from before the merge base, with no waiver",
+				out.Exempt = append(out.Exempt, fmt.Sprintf("%s (%s %s) at %s:%d: %s from before the merge base, with no skip",
 					x.rule.ID, x.tool, s.say(x.entry), s.say(c.File), c.Line, forms[c.Kind].speaks().old))
 			}
 		}
@@ -222,31 +219,25 @@ func (s suppressions) within(file string) string {
 	return rest
 }
 
-// citedFor says whether a waiver the line cites clears rule in its file, and
-// where none does, why.
-func citedFor(waivers []model.Waiver, rules map[string]model.Rule, c audit.Counted, rule, today string) (why string, cleared bool) {
-	var whys []string
-	for _, w := range waivers {
-		if !citesID(c.Text, w.ID) {
-			continue
-		}
-		miss := project.WaiverMisses(w, model.RuleID(rule), c.File, today)
-		if miss == "" {
+// skippedFor says whether a skip of the pin leaves rule out in file, and where
+// none does, why.
+func skippedFor(skips []model.Skip, file, rule, today string) (why string, cleared bool) {
+	why = "has no skip of its rule for this file"
+	for _, s := range skips {
+		switch project.SkipMisses(s, model.RuleID(rule), file, today) {
+		case "":
 			return "", true
-		}
-		said := string(miss)
-		if old, ok := rules[w.Rule]; ok && old.Status == model.Retired {
-			said = "which is of a rule that was retired"
-			if old.ReplacedBy != "" {
-				said += "; its successor is " + string(old.ReplacedBy)
+		case project.SkipEnded:
+			// only a skip that would cover this line with no until ended for it
+			open := s
+			open.Until = ""
+			if project.SkipMisses(open, model.RuleID(rule), file, today) == "" {
+				why = "has a skip of its rule that ended on " + s.Until
 			}
+		case project.SkipNoDay, project.SkipOtherRule, project.SkipOtherPath:
 		}
-		whys = append(whys, "cites "+w.ID+", "+said)
 	}
-	if len(whys) == 0 {
-		return "cites no open waiver's id", false
-	}
-	return strings.Join(whys, " and "), false
+	return why, false
 }
 
 // shellWord is p as one word of a command line to type.
