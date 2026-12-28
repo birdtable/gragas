@@ -181,10 +181,11 @@ func skipped(n int, why string) model.PluginCheck {
 	return model.PluginCheck{N: n, Name: name(n), Status: model.CheckNotRun, What: []string{why}}
 }
 
-// notAsked is a check for an operation the manifest does not provide: it asks
-// nothing of the bundle, says which operation, and counts toward done.
-func notAsked(n int, why string) model.PluginCheck {
-	return model.PluginCheck{N: n, Name: name(n), Status: model.CheckNotAsked, What: []string{why}}
+// notAsked is a check that asks nothing of the bundle, as it stands: one for an
+// operation the manifest does not provide, or C23 with no package it has a
+// recording for. It says why, and counts toward done.
+func notAsked(n int, why ...string) model.PluginCheck {
+	return model.PluginCheck{N: n, Name: name(n), Status: model.CheckNotAsked, What: why}
 }
 
 const unread = "the manifest was not read (see C1)"
