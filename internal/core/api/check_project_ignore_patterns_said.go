@@ -28,6 +28,11 @@ func patternChecks(s suppressions, lines *ignoreLines, out model.ProjectCheck) m
 				id+" ("+h.tool+"): "+said, way))
 			g.Advisory = !isMust(x.rule)
 			out.Findings = append(out.Findings, g)
+			if h.unread != "" && isMust(x.rule) {
+				// a must rule under a file whose lines are not known is not judged
+				out.NotChecked = append(out.NotChecked, model.NotChecked{Tool: h.tool, Bindings: 1, Cause: model.CauseFile,
+					Msg: fmt.Sprintf("%s was not judged: %s:%d: %s; %s", id, file, h.line, said, way)})
+			}
 		}
 	}
 	return out
