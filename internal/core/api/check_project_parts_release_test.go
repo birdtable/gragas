@@ -100,7 +100,7 @@ func linterPinned(t *testing.T, part string, files map[string]string, prose bool
 	w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
 		book, ok := bookIn(data)
 		book.ToolParts = map[string][]string{tool: {"go"}}
-		book.Signs = []model.Sign{{Part: "go", Pattern: "go.mod"}}
+		book.Signs = []model.Sign{{Dimension: "part", Tag: "go", Pattern: "go.mod"}}
 		return book, ok
 	})
 	w.SeedSchemas("v3/identity.schema.json")

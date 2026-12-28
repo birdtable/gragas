@@ -70,11 +70,10 @@ type Book struct {
 	// ToolParts are, by tool, the parts the book's tools table says it is for.
 	// A tool with none is for every project.
 	ToolParts map[string][]string `json:"-"`
-	// Signs are the files that show a part in a project: the path and
-	// file_present matchers of the parts' tags, ordered by part and row.
+	// Signs are what shows a tag in a project, for the tags of every dimension
+	// the book declares: the file_present and dependency matchers, and the path
+	// matchers of a part's or a kind's tag; ordered by dimension, tag and row.
 	Signs []Sign `json:"-"`
-	// KindSigns are the same for a kind: Part is the kind's tag.
-	KindSigns []Sign `json:"-"`
 	// Vocabulary is what a tag can be, in a book loaded from the tables.
 	Vocabulary Vocabulary `json:"-"`
 }
@@ -109,10 +108,12 @@ type Opaque struct {
 	Data []byte
 }
 
-// A Sign is one way a part shows in a project: a file whose path matches
+// A Sign is one way a tag shows in a project: a file whose path matches
 // Pattern, or a dependency named Dependency in a manifest. One of the two is set.
 type Sign struct {
-	Part       string
+	// Dimension and Tag are the tag as a project declares it, dimension:name.
+	Dimension  string
+	Tag        string
 	Pattern    string
 	Dependency string
 }
