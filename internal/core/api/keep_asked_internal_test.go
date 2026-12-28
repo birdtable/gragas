@@ -133,6 +133,22 @@ func TestTheRulesOfOneLineAreAskedTogetherAndAKeptRuleIsNotAskedAgain(t *testing
 	}
 }
 
+// Risk: two keys of one line behind one rule write the same skip twice, or two
+// files whose names mask alike are asked about as one line.
+func TestOneLinesRuleIsAskedOnceAndTwoFilesAreTwoLines(t *testing.T) {
+	t.Parallel()
+	mask := func(s string) string { return strings.ReplaceAll(s, "secret", "***") }
+	k := &keeping{pin: "pin.json", say: mask, today: "2027-01-01"}
+	w := weakerLines{own: ownSettings{say: mask, keep: k}}
+	for _, file := range []string{"secret.yaml", "secret.yaml", "***.yaml"} {
+		w.leaveOpen(project.WeakLine{Rules: []model.RuleID{"a"}},
+			plugin.CompareLine{File: file, Line: 3, EndLine: 3}, func(func(string) string) string { return "a" })
+	}
+	if len(k.open) != 2 || !slices.Equal(k.open[0].Rules, []string{"a"}) || len(k.open[0].line.Rules) != 1 {
+		t.Errorf("asked about %+v", k.open)
+	}
+}
+
 // Risk: a skip names a folder cut mid-name, or a line beside the project is
 // asked about as one of the whole project.
 func TestAWeakLinesFoldersAreNamedAsTheProjectNamesThem(t *testing.T) {

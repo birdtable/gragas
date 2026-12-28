@@ -67,6 +67,9 @@ func seeCI(words project.Words, repo fs.FS, folder string, places []string, comm
 			if run.Unread != "" {
 				out.why = append(out.why, run.Unread)
 			}
+			if out.fault == "" && run.After != "" {
+				out.spoiled = "in " + file + ", change " + run.After + ", which comes before the line; the line is there already, so add no other"
+			}
 			out.fault = firstSaid(out.fault, run.Fault)
 		}
 		out.read = append(out.read, file)
@@ -104,6 +107,9 @@ func ciLine(ctx context.Context, in wiredProject, sought soughtLine, out model.P
 		seen.why = append(seen.why, "at the merge base, "+err.Error())
 	}
 	paste := addLine(wl, "run it as a step of your CI, after the install", shownWiring(mask, wl.Text))
+	if seen.spoiled != "" {
+		paste = mask(seen.spoiled)
+	}
 	line := "the line " + strconv.Quote(shownWiring(mask, wl.Text))
 	since := ""
 	if was {

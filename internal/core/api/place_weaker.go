@@ -173,7 +173,7 @@ func (w weakerLines) leaveOpen(at project.WeakLine, line plugin.CompareLine, row
 		return
 	}
 	say := w.own.say
-	ask := OpenLine{Row: row(say), File: saidBy("/", line.File, say), Pin: saidBy("/", w.own.keep.pin, say), line: at, standing: w.skips()}
+	ask := OpenLine{Row: row(say), File: saidBy("/", line.File, say), Pin: saidBy("/", w.own.keep.pin, say), file: line.File, line: at, standing: w.skips()}
 	if line.Line > 0 {
 		ask.Span = lineSpan(line)
 	}
@@ -186,15 +186,15 @@ func (w weakerLines) leaveOpen(at project.WeakLine, line plugin.CompareLine, row
 		}
 	}
 	same := slices.IndexFunc(w.own.keep.open, func(o OpenLine) bool {
-		return ask.Span != "" && o.File == ask.File && o.Span == ask.Span && slices.Equal(o.line.Folders, at.Folders)
+		return ask.Span != "" && o.file == ask.file && o.Span == ask.Span && slices.Equal(o.line.Folders, at.Folders)
 	})
 	if same < 0 {
 		w.own.keep.open = append(w.own.keep.open, ask)
 		return
 	}
 	into := &w.own.keep.open[same]
-	into.line.Rules = slices.Concat(into.line.Rules, at.Rules)
-	into.Rules = slices.Concat(into.Rules, ask.Rules)
+	into.line.Rules = withNew(into.line.Rules, at.Rules)
+	into.Rules = withNew(into.Rules, ask.Rules)
 }
 
 // coveredRow is said, a weaker line, with how long it is kept.
@@ -275,4 +275,15 @@ func heldText(files []plugin.File, line plugin.CompareLine) string {
 		return strings.Join(parts, " ")
 	}
 	return ""
+}
+
+// withNew is a new slice of have and each of more that it does not hold.
+func withNew[T comparable](have, more []T) []T {
+	out := slices.Clone(have)
+	for _, m := range more {
+		if !slices.Contains(out, m) {
+			out = append(out, m)
+		}
+	}
+	return out
 }

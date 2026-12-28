@@ -37,6 +37,8 @@ type OpenLine struct {
 	// the whole project.
 	Rules, Folders []string
 
+	// file is the line's file by its own name, which File may mask
+	file string
 	line project.WeakLine
 	// standing are the skips the pin holds
 	standing []model.Skip
