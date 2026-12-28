@@ -23,6 +23,9 @@ type LineMaker func(argv []string) (string, error)
 type ProjectWiringAsk struct {
 	// Root is the project's folder, where the plugins are installed.
 	Root model.Root
+	// OpenHistory opens what lists the files a manifest's wiring.judges is
+	// held against; nil leaves every line asked for.
+	OpenHistory func() (port.History, error)
 	// Tools are the tools whose config gets the preset, named as a binding
 	// names its tool.
 	Tools []string
@@ -102,7 +105,7 @@ func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (m
 		out.FromRules = ShownPieces(slices.Clone(ask.FromRules), ask.FromRules)
 	}
 	files := wiredAt(p.Tree, ask.Root)
-	files.judged = judgedAt(ctx, &p, ask.Root)
+	files.judged = judgedAt(ctx, p.Tree, ask.Root, ask.OpenHistory)
 	ask.peersWaived = anyWaivesPeers(slices.Concat(tools, ask.used, ask.OnTrial), ask, packageManagerBelow(files.repo, files.above))
 	for _, tool := range slices.Compact(tools) {
 		m, ok := ask.Released[tool]

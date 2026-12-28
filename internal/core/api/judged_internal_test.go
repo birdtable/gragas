@@ -46,7 +46,7 @@ func TestAToolHasSomethingToJudgeAsItCollects(t *testing.T) {
 		{"dependabot.yml", false, false},
 		{"sub/.github/dependabot.yml", false, false},
 	} {
-		on := toJudge{paths: []string{"go.mod", c.file}, listed: true}
+		on := filesToJudge("go.mod", c.file)
 		for tool, want := range map[string]struct {
 			globs []string
 			has   bool
@@ -61,7 +61,7 @@ func TestAToolHasSomethingToJudgeAsItCollects(t *testing.T) {
 	if why := (toJudge{}).nothing(m); why != "" {
 		t.Errorf("files that could not be listed: %q, want the lines asked for", why)
 	}
-	if why := (toJudge{listed: true}).nothing(plugin.Tool{Wiring: &plugin.Wiring{}}); why != "" {
+	if why := filesToJudge().nothing(plugin.Tool{Wiring: &plugin.Wiring{}}); why != "" {
 		t.Errorf("no judges: %q, want the lines asked for", why)
 	}
 }
@@ -99,7 +99,7 @@ func TestCheckAsksForAStepOnceThereIsAFileToJudge(t *testing.T) {
 			manifests: manifests,
 			waived:    func(string) (string, bool) { return "", false },
 			today:     "2026-12-24",
-			judged:    toJudge{paths: c.files, listed: true},
+			judged:    filesToJudge(c.files...),
 		}
 		got := look.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
 		says := len(slices.DeleteFunc(slices.Clone(got.NotChecked), func(n model.NotChecked) bool {
@@ -109,4 +109,34 @@ func TestCheckAsksForAStepOnceThereIsAFileToJudge(t *testing.T) {
 			t.Errorf("%s: %+v", name, got)
 		}
 	}
+}
+
+// check asks for no hook line of a tool with nothing to judge, and asks for it
+// again once a workflow is added.
+func TestCheckAsksForAHookLineOnceAWorkflowIsAdded(t *testing.T) {
+	t.Parallel()
+	line := "lint run"
+	from := toPlace{
+		builds:    []string{"lint"},
+		runs:      map[string]string{"lint": line},
+		manifests: map[string]plugin.Tool{"lint": {Wiring: &plugin.Wiring{RunLine: &line, Judges: []string{".github/workflows/**/*.yml"}}}},
+	}
+	for name, c := range map[string]struct {
+		files       []string
+		hooks, says int
+	}{
+		"no workflow":      {says: 1},
+		"a workflow added": {files: []string{".github/workflows/ci.yml"}, hooks: 1},
+	} {
+		var hooks []model.WiringLine
+		check := placedCheck{judged: filesToJudge(c.files...), from: from, hooks: &hooks}
+		check.hookLines(fstest.MapFS{}, map[string]string{"lint": model.TierPreCommit})
+		if len(hooks) != c.hooks || len(check.out.NotChecked) != c.says {
+			t.Errorf("%s: hook lines %+v, not checked %+v", name, hooks, check.out.NotChecked)
+		}
+	}
+}
+
+func filesToJudge(paths ...string) toJudge {
+	return toJudge{list: func() ([]string, bool) { return paths, true }}
 }

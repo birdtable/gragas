@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"testing"
 
+	testenv "github.com/birdtable/go-testkit"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -35,5 +36,22 @@ func TestWorkPathsAreTrackedAndUntrackedAndNotIgnored(t *testing.T) {
 	got, err := g.WorkPaths(t.Context(), model.Root(filepath.Join(string(root), "sub")))
 	if want := []string{".gitignore", "held.yml", "new.yml"}; err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("WorkPaths of a folder = %v, %v; want %v", got, err, want)
+	}
+}
+
+// A folder git cannot open is a failure, never a list without its files.
+func TestWorkPathsFailsOverAFolderItCannotOpen(t *testing.T) {
+	t.Parallel()
+	if !testenv.KeepsModes(t) {
+		return
+	}
+	home, root, _ := standsAt(t, nil)
+	shut := filepath.Join(string(root), "shut")
+	if err := os.Mkdir(shut, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(shut, 0o700) })
+	if got, err := adapter(t, configtest.Git(t), home).WorkPaths(t.Context(), root); err == nil {
+		t.Errorf("WorkPaths = %v, want an error", got)
 	}
 }

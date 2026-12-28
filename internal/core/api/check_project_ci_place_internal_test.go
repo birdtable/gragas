@@ -198,6 +198,28 @@ func TestALineLeftBehindIsHeldToItsPlace(t *testing.T) {
 	}
 }
 
+// A tool with nothing to judge is asked for no step, and a step that starts it
+// is still held to its place.
+func TestAStepOfAToolWithNothingToJudgeIsHeldToItsPlace(t *testing.T) {
+	t.Parallel()
+	nothing := func(c *ciTools) {
+		c.judged = filesToJudge()
+		for name, m := range c.manifests {
+			w := *m.Wiring
+			w.Judges = []string{"*.lint"}
+			m.Wiring = &w
+			c.manifests[name] = m
+		}
+	}
+	got := checkTabled(t, map[string]string{tabledFlow: safeTop + unsafeJob}, nothing)
+	if !failsWith(got, unsafeSaid, tabledLine) || got.Findings[0].Rule != "" {
+		t.Errorf("an unsafe place: %+v, want one finding that names no rule", got)
+	}
+	if got := checkTabled(t, map[string]string{tabledFlow: strings.Replace(safeCI, lineStep, "", 1)}, nothing); len(got.Findings) != 0 {
+		t.Errorf("no step: %+v, want no finding", got)
+	}
+}
+
 // TestAnotherCIFileThatNamesTheFileIsSaid: gragas reads no place in a CI file
 // that is no workflow, so one that names the line's file is a row, beside a safe
 // step, a missing one and a waived one. Risk: the file runs there and the check

@@ -37,6 +37,7 @@ func (s *session) projectWiring(ctx context.Context, world port.Ports, form core
 		// the plan reads the release again and ends refused over it
 		ask = ask.OfNoTool()
 	}
+	ask.OpenHistory = s.initHistory
 	ask.Behind = func(tool string) { behind = append(behind, tool) }
 	w, err = coreapi.ProjectWiringOf(ctx, world, ask)
 	if err != nil {

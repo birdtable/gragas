@@ -7,11 +7,13 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // init prints no hook line and no run line of a tool until a tracked or
-// untracked file is one it judges.
+// untracked file is one it judges. The world holds no history, as a command's
+// does not: the files are listed by the one the ask opens.
 func TestInitPrintsNoRunLineOfAToolWithNothingToJudge(t *testing.T) {
 	t.Parallel()
 	line := "lint run"
@@ -28,8 +30,12 @@ func TestInitPrintsNoRunLineOfAToolWithNothingToJudge(t *testing.T) {
 		w := porttest.NewWorld(t)
 		root := w.Seed("proj", map[string]string{".git": ""})
 		w.SeedRepo(root, porttest.Repo{Index: c.index, Head: &model.HeadTree{Untracked: c.untracked}})
-		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
-			Root: root, Tools: []string{"lint"}, Released: map[string]plugin.Tool{"lint": m}, Line: markedLine,
+		world := w.Ports()
+		history := world.History
+		world.History = nil
+		got, err := coreapi.ProjectWiringOf(t.Context(), world, coreapi.ProjectWiringAsk{
+			OpenHistory: func() (port.History, error) { return history, nil },
+			Root:        root, Tools: []string{"lint"}, Released: map[string]plugin.Tool{"lint": m}, Line: markedLine,
 			Hooks: map[string]string{"lint": "pre-commit"},
 		})
 		if err != nil {

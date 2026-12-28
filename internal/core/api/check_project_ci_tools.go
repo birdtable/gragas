@@ -210,14 +210,16 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
 		must := mustHeldBy(c.book, c.inPlay, []string{tool}, noRow)
 		switch m := c.manifests[tool]; {
-		case c.judged.nothing(m) != "":
-			continue
 		case takesTable(m):
+			// with nothing to judge no line is asked for, and one that stands is still held to its place
+			if c.judged.nothing(m) != "" {
+				must = nil
+			}
 			var open []model.RuleID
 			out, open = c.tabled(ctx, in, tabledTool{tool, m, must, places, mask}, out)
 			unknown = append(unknown, open...)
 			continue
-		case len(must) == 0:
+		case len(must) == 0 || c.judged.nothing(m) != "":
 			continue
 		}
 		command, unfilled := commandInCI(tool, c.manifests[tool], c.words, mask)

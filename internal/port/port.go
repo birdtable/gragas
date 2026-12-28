@@ -514,7 +514,7 @@ type Lock interface {
 // History reads a repository's own history, read-only. A rev is a tag, a
 // commit or a branch name; "" is the index.
 //
-// Every History of this module also answers Bases(ctx context.Context,
+// Every History of this module that reads git also answers Bases(ctx context.Context,
 // root model.Root, a, b string) ([]string, error): the full object name of
 // every merge base of revs a and b, sorted, as git merge-base --all names
 // them, one where Base answers one, more than one after a criss-cross

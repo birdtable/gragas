@@ -157,7 +157,7 @@ type Wiring struct {
 	Baseline *WiringBaseline `json:"baseline"`
 	// InstallRaises is what the install changes in the consumer's project beyond adding the tool: go, it raises the project's go line. gragas words the sentence; the plugin gives only the fact.
 	InstallRaises []InstallRaise `json:"install_raises"`
-	// Judges is the files the tool's run_line collects by itself when it names none: globs in gragas's glob grammar (names that may hold * and ?, and ** alone for any number of folders), from the project's root and, where the project is a folder of a repository, from the repository's root too, case exact. gragas asks for no run line of the tool while no tracked or untracked file matches one, and says so; a file git ignores doesn't count. It only tells gragas when the line has something to judge: it neither runs the tool nor chooses its files. Left out: the line is always asked for. It needs the feature judges, each held with the other.
+	// Judges is the files the tool's run_line collects by itself when it names none: globs in gragas's glob grammar (names that may hold * and ?, and ** alone for any number of folders), from the project's root and, where the project is a folder of a repository, from the repository's root too, case exact. gragas asks for no run line of the tool while no tracked or untracked file matches one, and says so; a file git ignores doesn't count, nor does one inside a submodule or an untracked repository in the folder. It only tells gragas when the line has something to judge: it neither runs the tool nor chooses its files. Left out: the line is always asked for. It needs the feature judges, each held with the other.
 	Judges []string `json:"judges"`
 }
 

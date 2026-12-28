@@ -218,7 +218,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, rowOf(clears))
 	}
 	bare := map[string]bareBuild{}
-	onDisk := judgedAt(ctx, &p, l.Root)
+	onDisk := judgedAt(ctx, p.Tree, l.Root, ask.OpenHistory)
 	out, unheld := placedChecks(ctx, p, repo, placedCheck{judged: onDisk, bare: bare, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked})
 	halt = errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile, unheld))
 	out = agentChecks(ctx, p, l, ask, rep.names, out)

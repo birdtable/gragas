@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
@@ -15,47 +16,60 @@ import (
 // toJudge is what a manifest's wiring.judges is held against: the
 // tracked and untracked files that git does not ignore, by their paths from
 // the project's root and, where the project is a folder of a repository, from
-// the repository's root too. listed is false where they could not be listed,
-// and every file is then taken to be there.
+// the repository's root too. list answers them at the first manifest that
+// judges, and no more than once. Where it is nil or says false they could not
+// be listed, and every file is then taken to be there.
 type toJudge struct {
-	paths  []string
-	listed bool
+	list func() ([]string, bool)
 }
 
-// judgedAt lists the files of the project at root.
-func judgedAt(ctx context.Context, p *port.Ports, root model.Root) toJudge {
-	lister, ok := p.History.(interface {
+// judgedAt is the files of the project at root. A command's world holds no
+// history, so they are listed by the one open opens, as at the first use.
+func judgedAt(ctx context.Context, tree port.Tree, root model.Root, open func() (port.History, error)) toJudge {
+	return toJudge{list: sync.OnceValues(func() ([]string, bool) { return workPaths(ctx, tree, root, open) })}
+}
+
+func workPaths(ctx context.Context, tree port.Tree, root model.Root, open func() (port.History, error)) ([]string, bool) {
+	history, err := historyOf(open)
+	if err != nil {
+		return nil, false
+	}
+	lister, ok := history.(interface {
 		WorkPaths(context.Context, model.Root) ([]string, error)
 	})
 	if !ok {
-		return toJudge{}
+		return nil, false
 	}
 	paths, err := lister.WorkPaths(ctx, root)
 	if err != nil {
-		return toJudge{}
+		return nil, false
 	}
-	top, err := p.Tree.Locate(string(root), ".git")
+	top, err := tree.Locate(string(root), ".git")
 	if err != nil {
-		return toJudge{}
+		return nil, false
 	}
 	if top != root {
 		above, err := lister.WorkPaths(ctx, top)
 		if err != nil {
-			return toJudge{}
+			return nil, false
 		}
 		paths = append(paths, above...)
 	}
-	return toJudge{paths: paths, listed: true}
+	return paths, true
 }
 
 // nothing is why m's tool has nothing to judge here, "" where it has, where
 // its manifest does not say what it judges, and where nothing was listed.
 func (j toJudge) nothing(m modelplugin.Tool) string {
-	if !j.listed || m.Wiring == nil || len(m.Wiring.Judges) == 0 {
+	if j.list == nil || m.Wiring == nil || len(m.Wiring.Judges) == 0 {
+		return ""
+	}
+	paths, listed := j.list()
+	if !listed {
 		return ""
 	}
 	for _, glob := range m.Wiring.Judges {
-		if slices.ContainsFunc(j.paths, func(at string) bool { return project.PathGlob(glob, at) }) {
+		if slices.ContainsFunc(paths, func(at string) bool { return project.PathGlob(glob, at) }) {
 			return ""
 		}
 	}
@@ -73,7 +87,8 @@ func sayNothing(out *model.ProjectCheck, tool, why string) {
 
 // nothingHere says of each tool with nothing to judge that no line is asked
 // for it. unknown are its must rules that no waiver clears, which nothing
-// runs and so none counts as held.
+// runs and so none counts as held, also with no CI file to hold a step: a rule
+// of a tool with nothing to judge is never held.
 func (c ciTools) nothingHere(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) (_ model.ProjectCheck, unknown []model.RuleID) {
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
 		why := c.judged.nothing(c.manifests[tool])
