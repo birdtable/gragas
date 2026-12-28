@@ -153,3 +153,36 @@ func TestAReadOfNamesIsHeldAtMaxNamesByTheDecoder(t *testing.T) {
 		t.Errorf("a result of %d paths: %v, want a *Fault at /paths", MaxNames+1, err)
 	}
 }
+
+// TestACompareRequestsPrintsAreSentToAPluginThatNeedsThemAlone: a plugin whose
+// manifest does not need built-results is sent results empty and no
+// built_results member; one that needs it is sent both as they are. Planted:
+// SentTo leaving BuiltResults, and leaving Results.
+// Risk: a plugin refusing a member it does not know, or comparing prints it
+// never asked for.
+func TestACompareRequestsPrintsAreSentToAPluginThatNeedsThemAlone(t *testing.T) {
+	t.Parallel()
+	printed := []Result{{Kind: "run", Files: []File{}}}
+	req := CompareRequest{Packages: []BuildPackage{}, Built: []File{}, Own: []File{}, Results: printed, BuiltResults: printed}
+	for _, c := range []struct {
+		needs        []string
+		results      int
+		builtResults bool
+	}{
+		{nil, 0, false},
+		{[]string{FeatureReadNames}, 0, false},
+		{[]string{FeatureReadNames, FeatureBuiltResults}, 1, true},
+	} {
+		sent, ok := req.SentTo(c.needs).ToCanon().(canon.Object)
+		if !ok {
+			t.Fatalf("needs %v: the request is not an object", c.needs)
+		}
+		results, ok := sent["results"].(canon.Array)
+		if !ok || len(results) != c.results {
+			t.Errorf("needs %v: results is %v, want %d of them", c.needs, sent["results"], c.results)
+		}
+		if _, there := sent["built_results"]; there != c.builtResults {
+			t.Errorf("needs %v: built_results there is %t, want %t", c.needs, there, c.builtResults)
+		}
+	}
+}

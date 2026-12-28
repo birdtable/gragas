@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -132,6 +133,67 @@ func TestCheckSaysWhyThePackageIsNotTaken(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestStatusSaysOfThePackageWhatCheckSays: with a good fetched copy in the
+// releases cache, status says nothing of the package as it was released. Of one
+// with one byte changed, of a place with nothing there, and of a package past
+// the lock with the pin, it warns once, in the words of check's finding and its
+// way out, names no file of the package, and still answers. A listed name in the
+// place is hidden.
+//
+// Risk: a person asks where the project stands and is not told that its tools
+// read a changed package. Planted: statusRead without packageWarnings.
+func TestStatusSaysOfThePackageWhatCheckSays(t *testing.T) {
+	t.Parallel()
+	const marked = "zorbquux"
+	for name, c := range map[string]struct {
+		set  func(t *testing.T, e *packageProject)
+		says string // "" for no warning
+	}{
+		"the release": {set: func(_ *testing.T, e *packageProject) { e.install(nil) }},
+		"one byte changed": {says: "its files are not those of the release", set: func(_ *testing.T, e *packageProject) {
+			was := e.book["sources.yaml"]
+			e.install(map[string]string{"sources.yaml": was[:len(was)-1] + " "})
+		}},
+		"nothing there": {says: "nothing is there", set: func(*testing.T, *packageProject) {}},
+		"ahead of the lock with the pin": {says: "accept the upgrade plan to release 2.0.0", set: func(t *testing.T, e *packageProject) {
+			t.Helper()
+			e.install(e.bump(t))
+		}},
+		"a listed name in its place": {says: format.MaskedName, set: func(_ *testing.T, e *packageProject) {
+			e.files[project.LockPath] = strings.ReplaceAll(e.files[project.LockPath], packageIn, packageIn+"/"+marked)
+			e.SeedOutside("/names", marked+"\n")
+			e.ask.NamesFile = "/names"
+			e.install(map[string]string{marked + "/a.md": "one\n"})
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := packageProjectOf(t)
+			e.fetchCopy(t)
+			c.set(t, e)
+			checked, status := e.run(t, "check"), e.run(t, "status")
+			if checked.err != nil || status.err != nil {
+				t.Fatalf("check ended with %v and status with %v, want an answer of each", checked.err, status.err)
+			}
+			var want, got []string
+			for _, f := range ofPackage(checked.check) {
+				want = append(want, f.Msg+"; "+f.Fix)
+			}
+			for _, w := range status.status.Warnings {
+				if w.Kind == model.WarnPackage {
+					got = append(got, w.Msg)
+				}
+			}
+			if !slices.Equal(got, want) || (len(got) == 1) != (c.says != "") {
+				t.Fatalf("status warns %q, want check's %q", got, want)
+			}
+			if said := strings.Join(got, ""); !strings.Contains(said, c.says) || strings.Contains(said, "sources.yaml") || strings.Contains(said, marked) {
+				t.Errorf("status warns %q, want %q, no file of the package and no listed name", said, c.says)
+			}
+		})
 	}
 }
 

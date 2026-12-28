@@ -1,0 +1,11 @@
+$ gragas rule edit go.errors.1 --source review-comments
+--- exit 6
+--- stdout
+gragas  v0.0.0-crash (ccccccc) go<version>
+core/go/rules/errors.jsonl before: {"id":"go.errors.1","statement":"Wrap errors.","strength":"must","status":"proposed","origin":"authored","tags":["core","go"],"sources":[{"ref":"effective-go","backs":"statement"}]}
+core/go/rules/errors.jsonl after:  {"id":"go.errors.1","statement":"Wrap errors.","strength":"must","status":"proposed","origin":"authored","tags":["core","go"],"sources":[{"ref":"effective-go","backs":"statement"},{"ref":"review-comments","backs":"statement"}]}
+history.jsonl adds: {"after":{"status":"proposed"},"before":{"status":"proposed"},"changed":[{"after":"sha256:63580f38817943d2c72a6d17237b26a4bbf49b03c5eb95bd687bfe49424062c7","before":"sha256:921df85974417fb2ce18852f70159a232ad76743207927d64f060367b73192ed","field":"sources"}],"command":"gragas rule edit go.errors.1 --source review-comments","entity":"rule:go.errors.1","format":3,"kind":"edit","number":3,"plan":"sha256:cede249914fae0115b2592b599fe84fad26c2be5f94d198bb2f91ffe2bd93089","previous":"sha256:52c5e573dbd17b9b095c8250abbd8d95097e70a6712bbac5d7904bae12c195c4","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+
+  declined   edit go.errors.1: nothing was written
+    gragas rule edit go.errors.1 --source review-comments --apply
+--- stderr

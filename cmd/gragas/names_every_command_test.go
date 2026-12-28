@@ -154,7 +154,10 @@ func sayNotEach(t *testing.T, p named, onceOnly bool) {
 		"gragas schema":       {"rules"},
 		"gragas status":       nil, "gragas tools": nil,
 		"gragas tags": nil, "gragas tags add": {"language:go"}, "gragas tags remove": {"language:go"},
-		"gragas upgrade": nil, "gragas validate": nil, "gragas version": nil,
+		"gragas source": nil, "gragas decision": nil,
+		"gragas source new":   {"--slug", "effective-go", "--source-kind", "guide", "--title", "Effective Go", "--locator", "https://go.dev/doc/effective_go"},
+		"gragas decision new": {"--slug", "wrap", "--title", "Wrap errors", "--text", "The cause is kept.", "--rejected", "return it bare: the step is lost"},
+		"gragas upgrade":      nil, "gragas validate": nil, "gragas version": nil,
 		"gragas waive":    {"base.general.1", "--reason", "later"},
 		"gragas withdraw": {"v1.0.0", "--reason", "wrong"},
 		"gragas docs":     {"--profile", "docusaurus", "--out"}, // each run adds a folder of its own

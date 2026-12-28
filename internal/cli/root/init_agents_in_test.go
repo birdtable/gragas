@@ -430,6 +430,12 @@ func TestCheckReportsAStaleRendering(t *testing.T) {
 				t.Fatal(err)
 			}
 		}, file + " is a folder", "move " + file + " away, then type gragas init", exit.Findings},
+		"a link": {func(j *journalProcess) {
+			if err := j.sc.out.Ports().Writer.Remove(j.root, file); err != nil {
+				t.Fatal(err)
+			}
+			j.sc.out.Link(j.root, file, "elsewhere")
+		}, file + " is a link", "move " + file + " away, then type gragas init", exit.Findings},
 		"gone": {func(j *journalProcess) {
 			if err := j.sc.out.Ports().Writer.Remove(j.root, file); err != nil {
 				t.Fatal(err)
@@ -440,7 +446,7 @@ func TestCheckReportsAStaleRendering(t *testing.T) {
 			if err := j.sc.out.Ports().Writer.Remove(j.root, file); err != nil {
 				t.Fatal(err)
 			}
-		}, file + " is not there", "type gragas init --agents 'helper; echo made-up #' --apply", exit.Findings},
+		}, file + " is not there", "type gragas init --agents 'helper; echo made-up #' --apply", exit.NotReady},
 		"a path that is a command": {func(j *journalProcess) {
 			relock(t, j, file, ".helper/a b;c.md")
 			if err := j.sc.out.Ports().Writer.Replace(j.root, ".helper/a b;c.md", []byte("mine\n")); err != nil {
@@ -832,7 +838,7 @@ func TestAgentFilesReadTheHistoryTheRunOpens(t *testing.T) {
 		t.Errorf("check of stale files: exit %d\n%s", code, got)
 	}
 	j.p.History = none
-	if code, got := said(); !strings.Contains(got, "the agent files were not held") || strings.Contains(got, "out of date") {
+	if code, got := said(); code != exit.NotReady || !strings.Contains(got, "the agent files were not held") || strings.Contains(got, "out of date") {
 		t.Errorf("check with no git: exit %d\n%s", code, got)
 	}
 }

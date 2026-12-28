@@ -110,6 +110,9 @@ const (
 	// WarnPublisher is a check of the release by a publisher the pin does not
 	// name.
 	WarnPublisher StatusWarningKind = "publisher"
+	// WarnPackage is an installed package, at the place the lock names, that
+	// is not the release the lock records, or nothing at that place.
+	WarnPackage StatusWarningKind = "package"
 )
 
 // StatusWarning is one warning, in a sentence.

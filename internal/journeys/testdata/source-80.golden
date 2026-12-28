@@ -1,0 +1,30 @@
+$ gragas source
+--- exit 0
+--- stdout
+gragas  v0.0.0-crash (ccccccc) go<version>
+
+  A source is what a rule's words or its check rest on: a
+  standard, a guide, a study, an incident, a decision record, a vendor's
+  document or a decision of your own.
+
+    gragas source new
+
+  USAGE
+
+    gragas source [command] [--flags]
+
+  COMMANDS
+
+    new [--flags]  Add a source
+
+  FLAGS
+
+    --accessible   Plain questions (ACCESSIBLE)
+    --all          Help lists every command, not only those that run here
+    --config       The settings file (GRAGAS_CONFIG)
+    -h --help      Help for source
+    --json         Answer in one JSON document
+    --no-color     No colour (NO_COLOR)
+    --plain        Print plainly: nothing moves
+
+--- stderr

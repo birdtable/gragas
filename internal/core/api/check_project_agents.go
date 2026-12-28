@@ -3,13 +3,17 @@ package coreapi
 // The agent files of a project as check reads them (spec S15, S17): each file
 // gragas wrote through a harness plugin is held to the lock's list and to what
 // the lock's release renders now. All three findings are of a stale rendering,
-// and none ends a check that did not ask to fail on it.
+// and none ends a check that did not ask to fail on it. Files that could not be
+// held end it not ready.
 
 import (
 	"context"
+	"errors"
 	"path"
 	"slices"
+	"strings"
 
+	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/digest"
@@ -19,21 +23,23 @@ import (
 
 // agentChecks adds to out each file of the lock's list that is gone or was
 // edited since it was written, and each one the release renders otherwise now.
-// What could not be rendered again is a row that names no tool.
+// What could not be held is a row that names no tool and ends the run.
 func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectAsk, names *format.Names, out model.ProjectCheck) model.ProjectCheck {
 	held := l.Records.Lock
 	if len(held.WrittenFiles()) == 0 {
 		return out
 	}
 	say := agentSay{line: ask.Line, names: names}
-	unchecked := func(err error) { out = say.unchecked(out, err) }
+	unchecked := func(cause model.GateCause, err error) { out = say.unchecked(out, cause, err) }
 	start := path.Join(string(l.Root), l.Folder)
 	root, err := p.Tree.Open(start)
 	if err != nil {
-		unchecked(err)
+		unchecked(model.CauseFile, err)
 		return out
 	}
-	named := map[string]bool{}
+	// blocked holds, by harness, a file of it that is not there as a file: no
+	// refresh of that harness can be planned over it
+	named, blocked := map[string]bool{}, map[string]string{}
 	for _, w := range held.Written {
 		have, there, why, err := readPlaced(p.Tree, root, w.Path)
 		at := path.Join(l.Folder, w.Path)
@@ -45,8 +51,10 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 		state := digest.Compare("", string(w.Digest), "", now)
 		switch {
 		case err != nil:
-			unchecked(err)
+			unchecked(model.CauseFile, err)
+			blocked[w.Plugin] = w.Path
 		case why != "":
+			blocked[w.Plugin] = w.Path
 			out = say.finding(out, model.GateRenderingEdited, at, at+" "+why, w.Plugin, true)
 		case state == digest.Missing:
 			out = say.finding(out, model.GateRenderingMissing, at, at+" is not there, and gragas wrote it", w.Plugin, false)
@@ -62,7 +70,13 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 	for _, name := range lockedIn(*held) {
 		h, err := harnessAt(ctx, p.Trust, from, root, name)
 		if err != nil {
-			unchecked(err)
+			unchecked(model.CausePlugin, err)
+			continue
+		}
+		// the file is said already, and does not end the run a second time
+		if at, ok := blocked[name]; ok {
+			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: say.shown("the other agent files of the harness plugin " + name +
+				" were not held to what the release renders, until " + path.Join(l.Folder, at) + " is a file that can be read")})
 			continue
 		}
 		src.open = append(src.open, h)
@@ -71,12 +85,12 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 		return out
 	}
 	if _, src.tables, _, err = pinnedTables(ctx, p, l, ask); err != nil {
-		unchecked(err)
+		unchecked(model.CausePlugin, err)
 		return out
 	}
 	// what the release renders for the project is read over its tracked files
 	if p.History, err = historyOf(ask.OpenHistory); err != nil {
-		unchecked(err)
+		unchecked(model.CauseHistory, err)
 		return out
 	}
 	return say.stale(ctx, p, src, l.Folder, named, out)
@@ -100,8 +114,37 @@ type agentSay struct {
 
 func (a agentSay) shown(text string) string { return model.Shown(textSaid(a.names, text)) }
 
-func (a agentSay) unchecked(out model.ProjectCheck, err error) model.ProjectCheck {
-	out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: a.shown("the agent files were not held to what the release renders: " + err.Error())})
+// unchecked adds the row of agent files that were not held. It ends the run,
+// and where err has a line to type that cures it, the row says it.
+func (a agentSay) unchecked(out model.ProjectCheck, cause model.GateCause, err error) model.ProjectCheck {
+	row := model.NotChecked{Contract: true, Cause: cause}
+	msg := "the agent files were not held to what the release renders: " + err.Error()
+	r, ready := errors.AsType[*apply.NotReadyError](err)
+	if ready && r.Hint != "" {
+		hint, said := r.Hint, textSaid(a.names, r.Hint) == r.Hint
+		// an approval line that holds a listed name is said as the one that
+		// names nothing, and approves what the lock holds
+		if !said && strings.HasPrefix(hint, "gragas plugin approve ") {
+			hint, said = a.typed("gragas", "plugin", "approve", "--from-lock")
+		}
+		switch {
+		case !said:
+		case r.Advice:
+			msg, row.Next = msg+"; "+hint, hint
+		default:
+			msg, row.Next = msg+"; type "+hint, hint
+		}
+	}
+	if nr, ok := errors.AsType[*project.NotReady](err); ok && row.Next == "" && textSaid(a.names, nr.Next) == nr.Next {
+		row.Next = nr.Next
+	}
+	// a harness that is not installed or not approved is cured by its own step,
+	// and one whose step is not known or not said by the list of plugins
+	if cause == model.CausePlugin && row.Next == "" {
+		row.Next = "gragas plugin list"
+	}
+	row.Msg = a.shown(msg)
+	out.NotChecked = append(out.NotChecked, row)
 	return out
 }
 
@@ -121,7 +164,11 @@ func (a agentSay) typed(argv ...string) (string, bool) {
 func (a agentSay) stale(ctx context.Context, p port.Ports, src agentSource, folder string, named map[string]bool, out model.ProjectCheck) model.ProjectCheck {
 	files, err := agentsFrom(ctx, p, src)
 	if err != nil {
-		return a.unchecked(out, err)
+		cause := model.CausePlugin
+		if _, file := errors.AsType[agentFileFault](err); file {
+			cause = model.CauseFile
+		}
+		return a.unchecked(out, cause, err)
 	}
 	listed := map[string]string{}
 	for _, w := range files.written {

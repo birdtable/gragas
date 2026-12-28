@@ -1,0 +1,8 @@
+$ gragas source new --slug effective-go --title Effective Go --locator https://go.dev/doc/effective_go --apply
+--- exit 2
+--- stdout
+gragas  v0.0.0-crash (ccccccc) go<version>
+
+  usage      --source-kind is needed: What kind is it (standard, guide, study, incident, decision-record, vendor-document or own-decision)?
+    gragas help source new
+--- stderr

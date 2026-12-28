@@ -286,3 +286,47 @@ func TestUnderSARIFAProjectWritesEveryFindingWhateverFailOnNames(t *testing.T) {
 		t.Errorf("no rulebook and no pin: ended %+v, project asked %t; want refused and nothing written", e, *none.projectAsked)
 	}
 }
+
+// TestAPluginNotRunEndsNotReady: a plugin whose module did not compile at its
+// first call, for a cause that is not the module's, ends check not ready in the
+// host's own words and not on the plugin list.
+func TestAPluginNotRunEndsNotReady(t *testing.T) {
+	t.Parallel()
+	// a refused module, on the plugin list, is asked in core/api, where the
+	// host's error may be named
+	for _, why := range []string{"over the time limit while compiling", "the system refused the compiler"} {
+		s := newInBook()
+		s.err = fmt.Errorf("the plugin demo-plugin 1.1.1 could not be opened: %w: %w", errors.New(why), coreapi.ErrNotReady)
+		runCheck(t, s)
+		if e := *s.ended; e.Word != model.NotReady || !strings.Contains(e.What, "demo-plugin 1.1.1") || !strings.Contains(e.What, why) || e.Next != "gragas version" {
+			t.Errorf("%s ended %+v; want not ready on gragas version", why, e)
+		}
+	}
+}
+
+// TestAPluginRowsNextLine: the rows of a plugin that was not run come before
+// the tools', and the first of them says the line: the plugin list for a
+// refused module and for a harness, the version for a compile over its time.
+func TestAPluginRowsNextLine(t *testing.T) {
+	t.Parallel()
+	tool := model.NotChecked{Tool: "lint-z", Bindings: 1, Cause: model.CauseTool, Msg: "not found"}
+	harness := model.NotChecked{Contract: true, Cause: model.CausePlugin, Next: "gragas plugin list", Msg: "not held"}
+	refused := model.NotChecked{Tool: "lint-a", Bindings: 1, Cause: model.CausePlugin, Refused: true, Msg: "not run"}
+	late := model.NotChecked{Tool: "lint-b", Bindings: 1, Cause: model.CausePlugin, Msg: "over the time limit while compiling"}
+	for name, c := range map[string]struct {
+		rows []model.NotChecked
+		next string
+	}{
+		"a harness":                      {[]model.NotChecked{tool, harness}, "gragas plugin list"},
+		"a refused module":               {[]model.NotChecked{tool, refused}, "gragas plugin list"},
+		"a compile over its time":        {[]model.NotChecked{tool, late}, "gragas version"},
+		"a harness, then a late compile": {[]model.NotChecked{harness, late}, "gragas plugin list"},
+		"a late compile, then a harness": {[]model.NotChecked{late, harness}, "gragas version"},
+	} {
+		s := inProject(model.ProjectCheck{NotChecked: c.rows})
+		runCheck(t, s)
+		if e := *s.ended; e.Word != model.NotReady || e.Next != c.next {
+			t.Errorf("%s ended %+v; want not ready on %s", name, e, c.next)
+		}
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"path"
 	"slices"
 
+	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -26,6 +27,16 @@ func (c *placedCheck) failed(tool, msg string) {
 		if !slices.Contains(c.out.Unread, id) {
 			c.out.Unread = append(c.out.Unread, id)
 		}
+	}
+}
+
+// failedBy is failed for err, with the plugin cause where the plugin was not
+// run.
+func (c *placedCheck) failedBy(tool, msg string, err error) {
+	c.failed(tool, msg)
+	if unrun, refused := audit.NotRun(err); unrun {
+		row := &c.out.NotChecked[len(c.out.NotChecked)-1]
+		row.Cause, row.Refused = model.CausePlugin, refused
 	}
 }
 

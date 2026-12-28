@@ -20,7 +20,7 @@ func TestEveryFlagOfInitIsOnAFormsList(t *testing.T) {
 	t.Parallel()
 	both := []string{"version", "apply"}
 	// the rulebook form refuses these as a usage error and repeats no value
-	refused := []string{"agents", "no-agents", "fresh"}
+	refused := []string{"agents", "no-agents"}
 	runs(t, initProcess(t, nil), exit.Usage, "init", "--kind", "rulebook", "--name", "demo", "--owner", "team-a", "--fresh")
 	var has []string
 	(&session{}).initCmd(t.Context()).Flags().VisitAll(func(f *pflag.Flag) {

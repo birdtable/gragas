@@ -234,7 +234,7 @@ func TestEachBoundToolIsReadOneWayOrSaid(t *testing.T) {
 	}
 }
 
-func noWaiver(string) (string, bool) { return "", false }
+func noWaiver(string, string) (string, bool) { return "", false }
 
 // TestAWaivedRulesOptionsAreNotAsked: two rules share an entry and one is
 // waived. Risk: the waiver does nothing for its own rule, or it hides the
@@ -251,7 +251,7 @@ func TestAWaivedRulesOptionsAreNotAsked(t *testing.T) {
 	}
 	bound := []boundEntry{{Tool: "lint", Key: "k", On: true, Rules: []model.RuleID{"a.b.1", "a.b.2"},
 		options: []ruleOptions{{"a.b.1", option("one")}, {"a.b.2", option("two")}}}}
-	second := func(rule string) (string, bool) { return "2030-01-01", rule == "a.b.2" }
+	second := func(rule, _ string) (string, bool) { return "2030-01-01", rule == "a.b.2" }
 	for name, c := range map[string]struct {
 		got      toolConfig
 		findings int

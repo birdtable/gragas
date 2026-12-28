@@ -51,7 +51,7 @@ func TestATrialEntryAtWarningIsNotWeaker(t *testing.T) {
 			idx.Preset = append(idx.Preset, project.IndexBinding{Rule: id, Tool: tool, Target: "typescript", Key: key, Severity: string(bound)})
 		}
 		show := func(s string) string { return s }
-		judge, done := against(t.Context(), book, AuditPlugins{}, show)
+		judge, done := against(t.Context(), book, AuditPlugins{}, show, everyRule)
 		b := audit.Binding{Rule: "a", Tool: tool, Key: key}
 		got, _ := judge(b, c.entry)
 		if (got != "") != c.weaker {
@@ -60,7 +60,7 @@ func TestATrialEntryAtWarningIsNotWeaker(t *testing.T) {
 		if c.weaker && slices.Equal(c.rules, trial) && !strings.HasSuffix(got, "has severity "+string(builtAt(bound))) {
 			t.Errorf("%s: against says %q, want the severity the entry is built at", c.name, got)
 		}
-		if got, _ := weigh(book, show)(b, c.entry); (got != "") != c.weaker {
+		if got, _ := weigh(book, show, everyRule)(b, c.entry); (got != "") != c.weaker {
 			t.Errorf("%s: weigh says %q, want weaker %v", c.name, got, c.weaker)
 		}
 		seen := link.Observe(tool, "typescript", []plugin.Entry{c.entry}, idx.PresetEntries()).Entries[0]
@@ -81,3 +81,6 @@ func builtAt(s model.Severity) model.Severity {
 	}
 	return s
 }
+
+// everyRule judges every rule, as a release does.
+func everyRule(model.RuleID) bool { return true }

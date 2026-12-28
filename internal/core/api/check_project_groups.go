@@ -250,16 +250,6 @@ func unspoken(bs []audit.Binding, judged []audit.Judged) []audit.Judged {
 	return out
 }
 
-// addNew is all and each of more it does not hold.
-func addNew[T comparable](all, more []T) []T {
-	for _, m := range more {
-		if !slices.Contains(all, m) {
-			all = append(all, m)
-		}
-	}
-	return all
-}
-
 // checkGroup judges src's config file in g's folder against g's bindings. A
 // package's file is read with the repository set to its folder, and its
 // findings, its waived findings, and the exemption rows, units and kinds it is
@@ -274,8 +264,11 @@ func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configG
 		}
 		one.Repo, one.Root, one.Dir = sub, in.Repo, g.dir
 		dir := g.dir
+		if at := in.Exempt; at != nil {
+			one.Exempt = rowsBelow(at, dir)
+		}
 		if at := in.ExemptAt; at != nil {
-			one.ExemptAt = func(rule, file string) (string, bool) { return at(rule, path.Join(dir, file)) }
+			one.ExemptAt = rowsBelow(at, dir)
 		}
 		if of := in.UnitOf; of != nil {
 			one.UnitOf = func(rule, file string) audit.Unit { return of(rule, path.Join(dir, file)) }

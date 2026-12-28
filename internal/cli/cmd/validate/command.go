@@ -148,7 +148,7 @@ func notReady(s kit.Session, err error) int {
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
-		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: "gragas version"})
+		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: coreapi.NextOf(err, "gragas version")})
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
 		return s.End(kit.Ending{Word: model.Refused, What: err.Error() + ". validate reads a rulebook", Next: "gragas init"})
 	}

@@ -127,6 +127,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	var unopened []model.NotChecked
 	locked := lockedTools(p.Tree, got)
 	tracked := sync.OnceValue(func() audit.TrackedFiles { return trackedFiles(ctx, l.Root, ask.OpenHistory) })
+	followed := judgedIn(units, rep.Book.Rules)
 	switch {
 	case ask.Readers.Refused != "":
 		out.NotChecked = append(out.NotChecked, unjudgedTools(bs, nil, "the tool configs were not checked: "+ask.Readers.Refused)...)
@@ -137,13 +138,13 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
 		owned, found, open = ownersSinceBase(ctx, l, ask, owned, rep.names)
 		out.Findings, out.NotChecked = append(out.Findings, found...), append(out.NotChecked, open...)
-		sc.by = pluginTools{book: rep.Book, bundles: p.Bundles, exempt: liveRows(repo, date), show: show, pinned: l.Pin.Places}
+		sc.by = pluginTools{book: rep.Book, bundles: p.Bundles, exempt: liveRowsAt(repo, date), show: show, pinned: l.Pin.Places, judged: followed}
 		var said []audit.Source
 		reading := ask.Plugins.sharingReads(ctx)
 		sc.shared = reading.shared
 		configs, said, unopened = sc.by.add(ctx, p.Tree, reading, got, bs, sources)
 		reading.shared.name(configs)
-		judge, done := against(ctx, rep.Book, ask.Plugins, show)
+		judge, done := against(ctx, rep.Book, ask.Plugins, show, followed)
 		// a plugin of another language need not be installed: the release says
 		// its config files' names. An installed one that fails stops them all
 		absent, bad := absentManifests(p.Tree, got, sc.by.bound, sc.by.broken)
@@ -157,10 +158,10 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, refusedRows(bad, bs)...)
 		out.NotChecked = append(out.NotChecked, others...)
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
-			Repo: repo, Follow: followIn(p.Tree, l.Root), Sources: configs, Exempt: liveRows(repo, date),
-			ExemptAt: liveRowsAt(repo, date), Entries: reading.entries(rep.Book.Identity.Tested, configs), TOML: audit.TOML(ask.TOML),
+			Repo: repo, Follow: followIn(p.Tree, l.Root), Sources: configs, Exempt: liveRowsAt(repo, date),
+			ExemptAt: liveRowsNamed(repo, date), Entries: reading.entries(rep.Book.Identity.Tested, configs), TOML: audit.TOML(ask.TOML),
 			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
-			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
+			Weigh: weigh(rep.Book, show, followed), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
 		}, units, asked)
 		halt = errors.Join(tool.Halt, done())
 		out.NotChecked = append(out.NotChecked, unfollowedTags(l, rep.Book, p.Dependencies, tracked(), show, ask.Line)...)

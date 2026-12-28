@@ -48,7 +48,6 @@ func boundaryInput(repo fstest.MapFS, exempt map[string]bool) audit.Input {
 			Host: "linters.settings.depguard.rules.os-host.files",
 		}},
 		Bindings: []audit.Binding{{Rule: "arch.ports.25", Tool: "gragas", Key: audit.KindOSBoundary}},
-		Exempt:   func(string) (string, bool) { return "2099-01-01", true },
 		ExemptAt: func(_, file string) (string, bool) {
 			return "2099-01-01", exempt[file]
 		},

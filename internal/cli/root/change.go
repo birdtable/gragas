@@ -65,26 +65,8 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 	w := s.p.World
 	w.History = h
 	ch, ref, err := mk(w, ask)
-	next, byPlugin := coreapi.PluginNext(err)
-	switch {
-	case byPlugin:
-		// a value no installed plugin ranks, or a plugin not approved
-		return s.end(ending{word: model.NotReady, what: err.Error(), next: next, prose: coreapi.PluginProse(err)})
-	case ref != nil:
-		return s.end(ending{word: ref.Word(), what: ref.Observed(), steps: ref.Steps(), prose: ref.Advice()})
-	case errors.Is(err, coreapi.ErrNotReady):
-		// validate names what is not ready: a file the engine cannot read; a
-		// parent not read at its pin names its own next line, the same
-		// command with --apply, which fetches it
-		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: coreapi.NextOf(err, "gragas validate")})
-	case errors.Is(err, coreapi.ErrDocsOutside):
-		return s.end(ending{word: model.Usage, what: coreapi.ErrDocsOutside.Error(), next: helpLine(c)})
-	case errors.Is(err, coreapi.ErrTagUnchanged):
-		return s.end(ending{word: model.Done, what: err.Error()})
-	case errors.Is(err, coreapi.ErrNothingToUpgrade):
-		return s.end(ending{word: model.Done, what: err.Error()})
-	case err != nil:
-		return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error(), steps: model.StepsOf(err)})
+	if ref != nil || err != nil {
+		return s.notPlanned(c, ref, err)
 	}
 	if s.heldLine != "" {
 		line = s.heldLine
@@ -183,4 +165,28 @@ func flagValues(f *pflag.Flag) []string {
 		return sv.GetSlice()
 	}
 	return []string{f.Value.String()}
+}
+
+// notPlanned ends a change that was refused or could not be planned.
+func (s *session) notPlanned(c *cobra.Command, ref *model.Refusal, err error) int {
+	next, byPlugin := coreapi.PluginNext(err)
+	switch {
+	case byPlugin:
+		// a value no installed plugin ranks, or a plugin not approved
+		return s.end(ending{word: model.NotReady, what: err.Error(), next: next, prose: coreapi.PluginProse(err)})
+	case ref != nil:
+		return s.end(ending{word: ref.Word(), what: ref.Observed(), steps: ref.Steps(), prose: ref.Advice()})
+	case errors.Is(err, coreapi.ErrNotReady):
+		// validate names what is not ready: a file the engine cannot read; a
+		// parent not read at its pin names its own next line, the same
+		// command with --apply, which fetches it
+		return s.end(ending{word: model.NotReady, what: coreapi.Reason(err), next: coreapi.NextOf(err, "gragas validate")})
+	case errors.Is(err, coreapi.ErrDocsOutside):
+		return s.end(ending{word: model.Usage, what: coreapi.ErrDocsOutside.Error(), next: helpLine(c)})
+	case errors.Is(err, coreapi.ErrTagUnchanged):
+		return s.end(ending{word: model.Done, what: err.Error()})
+	case errors.Is(err, coreapi.ErrNothingToUpgrade):
+		return s.end(ending{word: model.Done, what: err.Error()})
+	}
+	return s.end(ending{word: model.Failed, what: "the plan could not be made: " + err.Error(), steps: model.StepsOf(err)})
 }
