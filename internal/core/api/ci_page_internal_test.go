@@ -25,6 +25,12 @@ func TestTheWorkflowOfTheChecksPageLetsALaterStepRun(t *testing.T) {
 	if !strings.Contains(workflow, "          fetch-depth: 0\n") {
 		t.Error("the page's checkout takes no history, so check finds no merge base")
 	}
+	if !strings.Contains(workflow, "          GRAGAS_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}\n") {
+		t.Error("the page's check step names no base, so check finds no merge base")
+	}
+	if got := ShippedWords().read.ReadCIRun("ci.yml", []byte(workflow), "gragas check", "."); !got.Held {
+		t.Errorf("the page's check step: %+v, want it read as the CI line", got)
+	}
 	workflow += "      - run: golangci-lint run\n"
 	if got := ShippedWords().read.ReadCIRun("ci.yml", []byte(workflow), "golangci-lint run", "."); !got.Held {
 		t.Errorf("a linter's step after the page's: %+v, want it read as run", got)
