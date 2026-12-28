@@ -1,0 +1,131 @@
+package journeys
+
+import (
+	"context"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+// ownPreset is the project's own file beside the placed preset.
+const ownPreset = ".gragas/presets/golangci-lint/project.conf"
+
+// A reply is an answer typed once the terminal asks what holds asked.
+type reply struct{ asked, answer string }
+
+// answeredAt runs gragas at a terminal, types each reply once its question
+// shows, and wants the run to end 0.
+func answeredAt(t *testing.T, dir string, env map[string]string, replies []reply, args ...string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), ptyWait)
+	defer cancel()
+	cmd := command(t, dir, env, args...)
+	cmd.Env = append(cmd.Env, "TERM=xterm-256color")
+	p, err := startPty(ctx, cmd, 200, ptyRows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	// a screen wraps a long question, so the spaces are left out of both
+	joined := func(s string) string { return strings.Join(strings.Fields(s), "") }
+	for _, r := range replies {
+		screen, ok := p.WaitFor(ptyWait, func(screen string, _ time.Duration) bool {
+			return strings.Contains(joined(screen), joined(r.asked))
+		})
+		if !ok {
+			t.Fatalf("gragas %s asks nothing with %q:\n%s", strings.Join(args, " "), r.asked, screen)
+		}
+		p.Send(r.answer + "\r")
+	}
+	if code := p.Wait(); code != 0 {
+		t.Fatalf("gragas %s ends %d at the terminal", strings.Join(args, " "), code)
+	}
+}
+
+// TestASkipAndAnOwnFileHoldThroughUpgradeAndAFreshCopy: the pin's skip for one
+// folder and the project's own file stay as they were through an upgrade and a
+// fresh copy of a changed built file, the own file byte for byte. A changed
+// built file is replaced only with the option and a yes. Risk: a command that
+// writes the preset again takes the project's own words with it.
+func TestASkipAndAnOwnFileHoldThroughUpgradeAndAFreshCopy(t *testing.T) {
+	t.Parallel()
+	env := ruleEnv(t)
+	shortFolders(t, env)
+	source := newPlacingSource(t, env)
+	first := source.release(t, "")
+	dir := newFolder(t)
+	ends(t, "init", run(t, dir, env, append(source.initGoArgs(first), "--kinds", "service", "--apply")...), 0, "done")
+	skipping(t, dir, "base.errors.1")
+	put(t, dir, map[string]string{"internal/legacy/old.go": "package legacy\n"})
+	const own = "# a line of my own\nmyown\n"
+	write(t, dir, ownPreset, own)
+	commitAll(t, dir, env)
+
+	source.moveOn(t, "2.0.0")
+	source.release(t, first.folder)
+	ends(t, "upgrade --apply", run(t, dir, env, "upgrade", "--apply"), 0, "done")
+	held := func(after string) {
+		t.Helper()
+		if got := read(t, dir, ownPreset); got != own {
+			t.Errorf("%s the project's own file is %q, want %q", after, got, own)
+		}
+		if pin := read(t, dir, filepath.Join(".gragas", "pin.json")); !strings.Contains(pin, `"rule":"base.errors.1","in":["internal/legacy"]`) {
+			t.Errorf("%s the pin holds the skip no more:\n%s", after, pin)
+		}
+	}
+	held("after the upgrade")
+
+	built := read(t, dir, placedPreset)
+	changed := built + "changed-by-hand\n"
+	write(t, dir, placedPreset, changed)
+	ends(t, "preset --apply over a changed built file", run(t, dir, env, "preset", "--apply"), 5, "changed-by-hand")
+	ends(t, "preset --fresh with no terminal", run(t, dir, env, "preset", "--fresh"), 6, "only after a yes at a terminal")
+	if got := read(t, dir, placedPreset); got != changed {
+		t.Fatalf("a run with no yes replaced the changed file:\n%s", got)
+	}
+	answeredAt(t, dir, env, []reply{{"apply?", "y"}}, "preset", "--fresh")
+	if got := read(t, dir, placedPreset); got != built {
+		t.Errorf("the fresh copy is\n%s\nwant\n%s", got, built)
+	}
+	held("after the fresh copy")
+}
+
+// judgedByStandin binds base.errors.1 to golangci-lint again, at the target the
+// stand-in plugin serves, and ships that plugin, which reads, builds and
+// compares, so that check can end 0 on a release with a placed preset.
+func judgedByStandin(t *testing.T, s builtSource) {
+	t.Helper()
+	const errs, grid = "core/base/rules/errors.jsonl", "proof/grid.json"
+	write(t, s.book, errs, replaced(t, read(t, s.book, errs), `"tool":"task","target":"config","entry":"gate"`,
+		`"tool":"golangci-lint","target":"source","entry":"errorlint"`, 1))
+	write(t, s.book, grid, replaced(t, read(t, s.book, grid), "base.errors.1/task/gate", "base.errors.1/golangci-lint/errorlint", 1))
+	servePresetsProviding(t, s.book, func(args ...string) result { return run(t, s.book, s.env, args...) },
+		"golangci-lint", `"entries", "build", "compare"`, placedWiring)
+}
+
+// TestAKeptLineIsAppliedAndCheckEndsDone: a project with a weaker line and an
+// extra one of its own is asked about the weaker one, keeps it for good,
+// applies, and check ends 0 with the files for agents in place. Risk: a kept
+// line writes the pin and leaves what is made from the pin as it was.
+func TestAKeptLineIsAppliedAndCheckEndsDone(t *testing.T) {
+	t.Parallel()
+	env, _, _, dir := onBuiltRelease(t, takesFromNone, harnessAdded, judgedByStandin)
+	asPlanned(t, dir, env, "init --agents", "init", "--agents", moveHarness)
+	const own = "-errorlint\nmyown\n"
+	put(t, dir, map[string]string{ownPreset: own})
+	commitAll(t, dir, env)
+
+	answeredAt(t, dir, env, []reply{
+		{"follow the rule, keep your line for good", "keep"},
+		{"why, in one sentence?", ""},
+		{"apply?", "y"},
+	}, "preset")
+	if pin := read(t, dir, filepath.Join(".gragas", "pin.json")); strings.Count(pin, `"rule":`) != 1 || !strings.Contains(pin, `"rule":"base.errors.1"`) {
+		t.Errorf("want one skip, of the rule the weaker line is behind:\n%s", pin)
+	}
+	if got := read(t, dir, ownPreset); got != own {
+		t.Errorf("the project's own file is %q, want %q", got, own)
+	}
+	checked(t, dir, env, "after a kept line was applied")
+}

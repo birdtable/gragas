@@ -1053,7 +1053,7 @@ changes:
   - step: "60ef3cee35f9d8ba6d516d6678be7d216e0e27dfd7a1278ecc42d3ec5dcd57f2"
     reason: "model.GateFinding has no Counts: each finding of a rule stands for that one rule. Internal."
   - step: "412f7d60871f1cf4b1fd2f3c0ccabb6f36e712f1b1d0acee4588b7dc17e7133b"
-    reason: "Contract 3.2: model gains Skip, a line of skip in the pin, and LeftOutRule, model.HoldsRecord and model.HoldsCounts gain LeftOut, and the holds document and its TypeScript the required member left_out, so a holds file of an earlier contract is not read; the Waiver types of the waivers file go. model.DocumentsEngine names 0.11.0, since 0.10.0 is released at contract 3.1."
+    reason: "Contract 3.2: model gains Skip, a line of skip in the pin, and LeftOutRule, model.HoldsRecord and model.HoldsCounts gain LeftOut, and the holds document and its TypeScript the required member left_out, so a holds file of an earlier contract is not read; the Waiver types of the waivers file go. model.DocumentsEngine names 0.13.0, since 0.10.0 is released at contract 3.1."
   - step: "8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01"
     reason: "port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal."
   - step: "8b06bffbe1b05de55a0b53f6b8398a9658dc794e4f9ca41bd4dd73a95c8ffa22"

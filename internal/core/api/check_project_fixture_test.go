@@ -124,7 +124,7 @@ func listed(p model.ProjectCheck) string {
 // control of every kind the weakened one plants: a kind the weakened list
 // holds is never in the clean one, and the clean one holds no finding.
 // Planted failure: the weakened project's state file names its release
-// withdrawn, its waiver file holds an expired waiver, its baseline counts
+// withdrawn, its pin holds a skip that has ended, its baseline counts
 // past its zero-by and above the count at the merge base; the clean one's
 // do not. A kind the check learns to find in the weakened project joins its list
 // and this one.
