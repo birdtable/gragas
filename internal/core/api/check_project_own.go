@@ -7,7 +7,6 @@ package coreapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"path"
 	"slices"
 	"strconv"
@@ -17,7 +16,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/port"
 )
 
 // compare asks the plugin of tool to compare the project's own files with built,
@@ -123,49 +121,6 @@ func (c *placedCheck) noteStricter(tool string, built []project.PlaceFile, got p
 			}
 		}
 	}
-}
-
-// comparedBy is pl's answer to req.
-func comparedBy(ctx context.Context, pl port.Plugin, req plugin.CompareRequest) (plugin.CompareResponse, error) {
-	if pl == nil {
-		return plugin.CompareResponse{}, errors.New("no plugin is installed for it")
-	}
-	m := pl.Manifest()
-	if !slices.Contains(m.Provides, plugin.OpCompare) {
-		return plugin.CompareResponse{}, errors.New("its plugin compares nothing")
-	}
-	vr, err := model.ParseRange(m.ToolVersions)
-	if err != nil || vr.Lower.Version == "" {
-		return plugin.CompareResponse{}, errors.New("the manifest's tool_versions names no version to compare for")
-	}
-	req.ToolVersion = vr.Lower.Version
-	got, err := pl.Compare(ctx, req)
-	if err != nil {
-		return got, err
-	}
-	if file, ok := unhanded(req, got); ok {
-		return plugin.CompareResponse{}, fmt.Errorf("the plugin %s names %s, which it was not given", m.Name, plugin.Shown(file))
-	}
-	return got, nil
-}
-
-// unhanded is a file got names that is none of those req hands over.
-func unhanded(req plugin.CompareRequest, got plugin.CompareResponse) (string, bool) {
-	given := map[string]bool{}
-	for _, f := range slices.Concat(req.Built, req.Own) {
-		given[f.Path] = true
-	}
-	for _, l := range got.Lines {
-		if !given[l.File] {
-			return l.File, true
-		}
-	}
-	for _, u := range slices.Concat(got.Unread, got.Unseen) {
-		if !given[u.File] {
-			return u.File, true
-		}
-	}
-	return "", false
 }
 
 // compareRequest is what compare is handed for tool, without its version, and
