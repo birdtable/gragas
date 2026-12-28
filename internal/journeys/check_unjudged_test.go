@@ -1,0 +1,65 @@
+package journeys
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// TestCheckIsNotReadyOverAMustRuleItsScriptCheckCouldNotMake: a must rule on
+// uncalled scripts, in a project that names no folder to look in, ends check
+// not ready. Under a should rule the same project ends done. Risk: a rule
+// nothing judged reads as one that holds.
+func TestCheckIsNotReadyOverAMustRuleItsScriptCheckCouldNotMake(t *testing.T) {
+	t.Parallel()
+	const rules = "language/go/rules/errors.yaml"
+	for _, c := range []struct {
+		strength string
+		code     int
+		says     string
+	}{
+		{"must", 4, "check_folders"},
+		{"should", 0, "done"},
+	} {
+		env := ruleEnv(t)
+		book := projectBook()
+		book[rules] += "  - id: go.errors.2\n    statement: Call every script.\n    strength: " + c.strength + "\n    status: active\n    origin: authored\n    sources:\n      - {ref: effective-go, backs: rule}\n    bindings:\n      - {tool: gragas, target: config, key: uncalled-scripts, severity: error, rung: 0, run_point: push}\n"
+		dir := projectRepoOf(t, book, bookPin, "gate")
+		holdTiers(t, dir, "gate")
+		if err := os.Remove(filepath.Join(dir, ".git")); err != nil {
+			t.Fatal(err)
+		}
+		gitIn(t, dir, env, "init", "-q")
+		commitAll(t, dir, env)
+		ends(t, "check under a "+c.strength+" rule", run(t, dir, env, "check"), c.code, c.says)
+	}
+}
+
+// TestCheckIsNotReadyBeforeThePackagesAreInstalled: a CI job that runs check
+// before it installs the project's packages finds no installed build of the
+// release, so a must rule of a tool that reads its release from one is not
+// judged and check ends not ready. Risk: a job that ran nothing ends green.
+func TestCheckIsNotReadyBeforeThePackagesAreInstalled(t *testing.T) {
+	t.Parallel()
+	dir, env := builtProject(t, standinReadsItsBuild)
+	ends(t, "check with nothing installed", run(t, dir, env, "check"), 4,
+		"install the project's packages", "not judged: base.errors.1")
+}
+
+// standinReadsItsBuild is standinBound with a standin that builds nothing and
+// names where the installed build of a release lies.
+func standinReadsItsBuild(t *testing.T, s builtSource) {
+	t.Helper()
+	const (
+		errs  = "core/base/rules/errors.jsonl"
+		tools = "tools.jsonl"
+		task  = `{"description":"task"`
+		bound = `{"tool":"task","target":"config","entry":"gate"`
+	)
+	write(t, s.book, tools, replaced(t, read(t, s.book, tools), task,
+		`{"description":"standin","hand_written_presets":false,"tool_id":"standin"}`+"\n"+task, 1))
+	write(t, s.book, errs, replaced(t, read(t, s.book, errs), bound,
+		`{"tool":"standin","target":"source","entry":"errcheck","severity":"error","rung":2,"run_point":"push"},`+bound, 1))
+	standinApproved(t, s.book, s.env, `"provides": ["entries"], "delivery": "none", "extends": false, "warning": false, "code_configs": [], "config": {"files": ["standin.conf"]}, "locate": {"go-tool": {"modfile": "tools/go.mod", "module": "example.org/standin"}}`)
+	commitAll(t, s.book, s.env)
+}
