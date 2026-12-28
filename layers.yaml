@@ -1275,6 +1275,14 @@ external:
       - {owner: internal/host/term, why: "HereDialect hands main go-console/ui's dialect of the shell gragas was started from, for the shell setting's auto"}
       - {owner: internal/host/tool, why: "a version run that exits non-zero is refused with its line to paste quoted by shell.Quote for the dialect main hands tool.Config, or, with none or an argv Quote refuses, the step in words; the hand-joined line it replaces quoted the path alone", files: [tool.go, locate.go, tests]}
       - {owner: internal/host/trust, why: "fixLine and handOver quote go-files' owner-and-mode fix steps for cmd or a POSIX shell with shell.Quote, in place of the hand-written quoters a refusal's fix line used"}
+  # The hashed lines of the names list are read, and looked for in a text, by
+  # hatch's own package, so this check and hatch's push scan find the same names.
+  # The list's pattern lines stay the format context's: hatch has no call for
+  # them. Pure: the package imports the standard library alone, opens no file
+  # and reads no variable.
+  - path: github.com/birdtable/hatch/namelist
+    owner: internal/core/format
+    pure: true
   - path: github.com/birdtable/go-console/uitest
     owner: internal/host/term
     # The frames of the plan form and of the terminal's look are held to

@@ -1,0 +1,6 @@
+kind: Fixed
+body: >-
+    A check against the names list finds a hashed name in two more places: a
+    name joined by hyphens whose hash was made of it as written, and a name
+    that stands right against a letter of another script.
+time: 2026-12-28T02:12:44Z

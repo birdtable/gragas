@@ -9,8 +9,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/hatch/namelist"
 )
 
 // Names is a list of names that rule text must not hold, such as the names of
@@ -23,8 +23,9 @@ import (
 // which names the line of a bad pattern.
 type Names struct {
 	patterns []name
-	// hashes are the names written as the SHA-256 of their words (names_hash.go).
-	hashes map[[digest.Size]byte]struct{}
+	// hashed is the names written as the SHA-256 of their words (names_hash.go),
+	// nil when the list holds none.
+	hashed *namelist.List
 	// unsure is the lines Unsure warns of.
 	unsure []unsureLine
 }
@@ -80,8 +81,11 @@ func ParseNames(data []byte) (*Names, error) {
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	sc.Buffer(nil, len(data)+1)
 	line := 0
+	// hashed is the hash lines, each at its own number, and every other line blank.
+	var hashed []string
 	for sc.Scan() {
 		line++
+		hashed = append(hashed, "")
 		text := strings.TrimSpace(sc.Text())
 		if text == "" || strings.HasPrefix(text, "#") {
 			continue
@@ -91,7 +95,7 @@ func ParseNames(data []byte) (*Names, error) {
 			n.unsure = append(n.unsure, u)
 		}
 		if isHashLine(text) {
-			n.addHash(text)
+			hashed[line-1] = text
 			continue
 		}
 		if hashStart.MatchString(text) {
@@ -103,6 +107,14 @@ func ParseNames(data []byte) (*Names, error) {
 		}
 		n.patterns = append(n.patterns, p)
 	}
+	list, err := namelist.Read([]byte(strings.Join(hashed, "\n")))
+	if bad, ok := errors.AsType[*namelist.LineError](err); ok {
+		return nil, &BadNames{Line: bad.Line, Err: fmt.Errorf("%w: %w", errUnread, bad)}
+	}
+	if err != nil && !errors.Is(err, namelist.ErrEmpty) { // a list of patterns alone holds no hash
+		return nil, fmt.Errorf("read the hashed names: %w", err)
+	}
+	n.hashed = list
 	return n, nil
 }
 
@@ -122,13 +134,13 @@ func (n *Names) Find(text string) string {
 	return ""
 }
 
-// Len is how many names the list holds: its patterns and its hashes. A list of
-// none can find nothing, which a gate that must not pass silently refuses.
+// Len is how many names the list holds: its patterns and its hash lines. A list
+// of none can find nothing, which a gate that must not pass silently refuses.
 func (n *Names) Len() int {
 	if n == nil {
 		return 0
 	}
-	return len(n.patterns) + len(n.hashes)
+	return len(n.patterns) + n.hashed.Len()
 }
 
 // Unsure is the warning of the lines that hold a tab, or a space or sign that
