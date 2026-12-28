@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/tally"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -164,6 +165,7 @@ func (b *bound) program(ctx context.Context, round, step int, id string) (model.
 // started in the scratch folder. Nothing is placed or started before the note
 // is written, and nothing at all when it fails.
 func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugin.Result, err error) {
+	defer tally.Start("tool", fmt.Sprintf("%s round=%d step=%d", r.Program, round, step))()
 	level, err := b.level(r.Level)
 	if err != nil {
 		return plugin.Result{}, err

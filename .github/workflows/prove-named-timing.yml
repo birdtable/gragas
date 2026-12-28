@@ -1,0 +1,22 @@
+# A trial on the branch trial/prove-named-time, which is never merged: the time of "gragas prove <rule>" for one new
+# ESLint rule over the public rulebook, step by step. No secret, read access to the contents only.
+name: prove-named-timing
+on:
+  push:
+    branches: [trial/prove-named-time]
+permissions: {}
+jobs:
+  time:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: bash gate/prove-named.sh
