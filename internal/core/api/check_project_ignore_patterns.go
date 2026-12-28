@@ -36,6 +36,9 @@ type leftOutHit struct {
 	// unasked says the ask for the lines failed.
 	unasked bool
 	unread  string
+	// way is what mends unread in an adapter's own words, "" where core says
+	// it.
+	way string
 	// under is the folder of which every tracked file is left out, "" for
 	// none; files are the newly left out that path stands for.
 	under string
@@ -260,9 +263,14 @@ func (p *patternRead) takenBack(file, text string) string {
 }
 
 // ask is the files patterns leave out from folder; where git does not say, it
-// notes that of file and answers none.
+// notes that of file and answers none. An error that is not ready is no fault
+// of the ignore file, so its own words and way out are noted.
 func (p *patternRead) ask(ctx context.Context, folder, file, patterns string, fold bool) (map[string]bool, bool) {
 	out, err := p.git.Excluded(ctx, p.a.Root, folder, []byte(patterns), fold)
+	if r, ok := AsRefusal(err); ok && r.Word() == model.NotReady {
+		p.note(leftOutHit{file: file, unread: r.Observed(), way: strings.Join(r.Steps(), "; then ")})
+		return nil, false
+	}
 	if err != nil {
 		why := "git could not say what it leaves out"
 		if !fold {
@@ -281,11 +289,17 @@ func (p *patternRead) ask(ctx context.Context, folder, file, patterns string, fo
 	return set, true
 }
 
-// cannot notes once why of file: the asks of one file, at the head and at the
-// merge base, may each meet the same.
+// cannot notes why of file, whose way out core says.
 func (p *patternRead) cannot(file, why string) {
-	if slices.ContainsFunc(p.trouble, func(h leftOutHit) bool { return h.file == file && h.unread == why }) {
+	p.note(leftOutHit{file: file, unread: why})
+}
+
+// note adds h, of an ignore file nothing is known of, once: the asks of one
+// file, at the head and at the merge base, may each meet the same.
+func (p *patternRead) note(h leftOutHit) {
+	if slices.ContainsFunc(p.trouble, func(x leftOutHit) bool { return x.file == h.file && x.unread == h.unread }) {
 		return
 	}
-	p.trouble = append(p.trouble, leftOutHit{tool: p.tool, path: file, file: file, unread: why})
+	h.tool, h.path = p.tool, h.file
+	p.trouble = append(p.trouble, h)
 }

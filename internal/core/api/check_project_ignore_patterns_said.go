@@ -68,7 +68,11 @@ func (s suppressions) patternSaid(h leftOutHit, id, over string) (said, way stri
 		if strings.HasPrefix(h.unread, notTakenWhy) {
 			way = "rename that file; the ignore file is not at fault"
 		}
-		return "what the ignore file leaves out is not known: " + h.unread + ", which no waiver clears", way
+		why := h.unread
+		if h.way != "" {
+			why, way = s.say(h.unread), s.say(h.way)
+		}
+		return "what the ignore file leaves out is not known: " + why + ", which no waiver clears", way
 	}
 	what, later := s.say(h.path), ""
 	if h.folder {

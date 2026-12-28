@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	"github.com/birdtable/go-proc/proc"
 )
 
 // prettierRepo is a project that pins a book with a rule that binds Prettier,
@@ -117,4 +118,46 @@ func TestCheckNotesAFileANewIgnoreLineLeavesOut(t *testing.T) {
 func TestCheckNotesANewIgnoreLineInACaseExactClone(t *testing.T) {
 	t.Parallel()
 	newLineIsNoted(t, false)
+}
+
+// TestCheckNamesATempFolderItCannotMatchIn: with a temp folder whose path holds
+// the character that parts a list of paths, check says to set another one and
+// not to mend the ignore file; with a plain temp folder the same project has no
+// such finding.
+// Risk: the person is sent to an ignore file that is not at fault.
+// Cheaper: a unit test's stand-in for git makes no work folder.
+func TestCheckNamesATempFolderItCannotMatchIn(t *testing.T) {
+	t.Parallel()
+	dir, env := prettierRepo(t, false)
+	filestest.WriteFile(t, filepath.Join(dir, "later.md"), []byte("later\n"))
+	commitAll(t, dir, env)
+	top := filestest.Private(t)
+	saidWith := func(name string) string {
+		temp := filepath.Join(top, name)
+		if err := os.Mkdir(temp, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		vars, err := proc.TempEnv(temp)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, kv := range vars {
+			k, v, _ := strings.Cut(kv, "=")
+			env[k] = v
+		}
+		return ignoreSaid(t, dir, env)
+	}
+	const unknown, notAtFault = "leaves out is not known", "of the ignore file apart"
+	parted := saidWith("a" + string(os.PathListSeparator) + "b")
+	for _, want := range []string{unknown, "the path of the temp folder holds", "set the temp folder"} {
+		if !strings.Contains(parted, want) {
+			t.Errorf("a temp folder that parts a list: check does not say %q\n%s", want, parted)
+		}
+	}
+	if strings.Contains(parted, notAtFault) {
+		t.Errorf("a temp folder that parts a list: check says %q\n%s", notAtFault, parted)
+	}
+	if plain := saidWith("ab"); strings.Contains(plain, unknown) {
+		t.Errorf("the same project, a plain temp folder: check says %q\n%s", unknown, plain)
+	}
 }
