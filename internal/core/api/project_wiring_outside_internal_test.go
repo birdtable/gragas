@@ -24,6 +24,10 @@ func TestANodeToolGetsItsOwnPackageOutsideTheProject(t *testing.T) {
 	if got[1].Text != "eslint@10.16.0: <folder-outside-the-project>/eslint/node_modules/.bin/eslint" || !strings.Contains(got[1].Where, "/work/shop") {
 		t.Errorf("the entry is %q, %q", got[1].Text, got[1].Where)
 	}
+	bare := []string{"npm", "install", "--save-dev", "eslint", "eslint@latest"}
+	if none, err := outsideLines("eslint", programs, bare, ProjectWiringAsk{}); err != nil || none != nil {
+		t.Errorf("words that pin no version get %+v, %v", none, err)
+	}
 	machine := []modelplugin.Program{{Found: &modelplugin.ProgramFound{}}}
 	if none, err := outsideLines("golangci-lint", machine, words, ProjectWiringAsk{}); err != nil || none != nil {
 		t.Errorf("a tool of the machine gets %+v, %v", none, err)
