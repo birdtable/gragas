@@ -1,8 +1,0 @@
-kind: Changed
-body: >-
-    In a folder below the repository's root, `gragas init` with no `--parts`
-    says that a project in a folder is not served yet where a tool needs a line
-    in its config, writes nothing and ends with exit 4. Where a tool is refused
-    for a folder, the next step says to run `gragas init` at the repository's
-    root.
-time: 2026-12-27T21:00:00Z

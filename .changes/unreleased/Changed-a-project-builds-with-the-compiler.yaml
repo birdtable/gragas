@@ -1,3 +1,0 @@
-kind: Changed
-body: "A project's `check`, `preset`, `upgrade` and `init` run plugins with wazero's compiler where the system allows it, and with the interpreter elsewhere. A rulebook's own commands, `plugin test` and every other command use the interpreter."
-time: 2026-12-28T01:20:00.000000000Z

@@ -1,7 +1,0 @@
-kind: Changed
-body: >-
-    A project's check lists its own settings by group, each with what to do with
-    them, lines the release holds already among them, and counts by rule what
-    its ignore comments and ignore files silence, and how many of those have no
-    waiver.
-time: 2026-12-27T21:10:00Z
