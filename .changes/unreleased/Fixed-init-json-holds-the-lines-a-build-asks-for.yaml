@@ -1,0 +1,3 @@
+kind: Fixed
+body: "`init --json` holds in its lines every line a plugin's build asks a person to add, and `init` says them with the other things to add."
+time: 2026-12-28T02:17:00Z

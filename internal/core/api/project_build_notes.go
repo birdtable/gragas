@@ -52,9 +52,13 @@ func (o ownSettings) noteBuilt(m plugin.Tool, in projectBooked, answered []plugi
 	if err != nil {
 		return err
 	}
-	noteLines(lines, to)
+	// init's document holds the lines and says them with the other things to
+	// add; a command with no such document says them with its plan
+	if o.ways == nil {
+		noteLines(lines, to)
+	}
 	noteOtherConfig(repo, o.folder, m, o.known, answered, to)
-	o.ways.take(m.Tool)
+	o.ways.take(m.Tool, lines...)
 	return nil
 }
 
