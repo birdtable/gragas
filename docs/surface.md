@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:7ce7e97865681202b8140ab46a087f1387ef2cdd39d34a19b684723e74e77d36`
+Listing digest: `sha256:512e35a04a19298ce9d67e67651c1e2b95e2560a1c9cf25fa779e9010418f960`
 
-Listing sum: `0222ba045aaf1775440cc04d6cdb5c9d93204b5ff14d7d5cebeb7b7bd7dd905f`
+Listing sum: `f84e5783df78b450b3cb11395b8932896af3d8d950f85e1159d26dca68bdce4f`
 
 ## internal/port
 
@@ -428,7 +428,7 @@ Listing sum: `0222ba045aaf1775440cc04d6cdb5c9d93204b5ff14d7d5cebeb7b7bd7dd905f`
 - `DocsProfile` (type) **internal**: `struct{Name string; Fields []DocsField; RuleURL string; GuideURL string; Nav DocsNav}` - DocsProfile is how a docs host takes the exported pages.
 - `DocsRequest` (type) **internal**: `struct{Profile string; Out, Below string; Here Root; Pinned bool; PinFile string; NamesFile string; Engine, Run string}` - DocsRequest is the request of docs: the profile the pages are written for, the folder they go into, and where the command runs.
 - `DocsTarget` (type) **internal**: `struct{Rule string; Guide string; Anchor string; URL string; Explorer string}` - DocsTarget is where a rule's page, or a section of a guide, is published.
-- `DocumentsEngine` (const) **internal**: `= "0.8.0"` - DocumentsEngine is the oldest gragas that reads the documents this one writes, contract 3.1's.
+- `DocumentsEngine` (const) **internal**: `= "0.9.0"` - DocumentsEngine is the oldest gragas that reads the documents this one writes, contract 3.1's.
 - `Done` (const) **internal**: `Word = "done"` - The eight closing words.
 - `DraftGuide` (type) **internal**: `struct{Part, Concern string; Guide GuideRef; Files PlanFiles}` - DraftGuide is the request of the draft step: the rules of one guide at its tag, drafted into one concern of one part.
 - `DryRunFooter` (type) **internal**: `struct{Flag string}` - DryRunFooter ends a screen of a plan that was not applied.
@@ -588,7 +588,7 @@ Listing sum: `0222ba045aaf1775440cc04d6cdb5c9d93204b5ff14d7d5cebeb7b7bd7dd905f`
 - `GateTierContract` (const) **internal**: `GateKind = "tier-contract"` - GateTierContract is a finding of the tier contract: a tier that does not run what the rules say it runs.
 - `GateToolConfig` (const) **internal**: `GateKind = "tool-config"` - GateToolConfig is a tool's config that holds a rule's binding weaker than the rule says, or does not hold it at all.
 - `GateTrackedFiles` (const) **internal**: `GateKind = "tracked-files"` - GateTrackedFiles is a tracked file that is a symbolic link, or tracked paths that differ only by case.
-- `GateTrial` (const) **internal**: `GateKind = "trial window passed"` - GateTrial is a rule still on trial in as many releases as the governance's trial_releases allows, or more.
+- `GateTrial` (const) **internal**: `GateKind = "trial window passed"` - GateTrial is a rule still on trial past its window: shipped in as many releases as the governance's trial_releases, or more, and not shown to be younger than 30 days.
 - `GateTwice` (const) **internal**: `GateKind = "lifecycle change made twice"` - GateTwice is one lifecycle change made on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to the same value, by any command, such as one rule promoted on each side.
 - `GateUnmapped` (const) **internal**: `GateKind = "unmapped tool entry"` - GateUnmapped is an entry a tool's upstream set holds that no rule explains (S7, S47).
 - `GateUnreadRecord` (const) **internal**: `GateKind = "unread-record"` - GateUnreadRecord is a waivers or baselines file an earlier gragas wrote, still in the project and no longer read.
@@ -2498,4 +2498,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `0d9594e3e71bb0372c397d0b1b68bebe4e7dccc5fcceb9b6076edb5ed0cd1886` model.HistoryEntry leaves After out of its JSON when it is empty, so a line that changes no lifecycle, a checker's review, holds no after. Internal.
 - step `7140a6a4473090a5b08243c4f782b465e3ea5b4fe2e56b337613be03fdb44f46` model gains SuppressedRule and the OwnWords covered, twice and unjudged, and model.ProjectCheck gains Suppressed, so a project's own lines are listed by group and its suppressions counted by rule. Internal.
 - step `3246a6c73150ea928a72ae152a713f0f866687da7525f53d266ab858d9d3e4f7` Contract 3.1: model.HoldsRecord gains OwnUnexplained and Suppressed, and the holds document and its TypeScript the members own_unexplained and suppressed, each required and null where it was not counted; model.ProjectCheck says whether its own lines were counted. Internal.
-- step `55819b184af766c37d3afa9bd79395b1b10e812067c89a1d56c1a5e26ba545ca` model.DocumentsEngine names 0.8.0, the first release that writes contract 3.1. Internal.
+- step `55819b184af766c37d3afa9bd79395b1b10e812067c89a1d56c1a5e26ba545ca` model.DocumentsEngine names 0.9.0, the first release that writes contract 3.1. Internal.
+- step `f62b9d7f84c99cdb6fbe50ebeeadd5ebd7d38d795faae0b46de6f24e90e03df0` model.DocumentsEngine names 0.9.0, since 0.8.0 is released at contract 3.0. Internal.

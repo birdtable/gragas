@@ -79,7 +79,14 @@ func TestAnExceptionIsJudgedByWhatItReaches(t *testing.T) {
 			second := audit.Binding{Rule: "go.a.2", Tool: "t", Key: "l"}
 			res, alone, both := check(first), check(second), check(first, second)
 			// the second rule of both is answered from what the first asked
-			if !slices.Equal(both.Findings, slices.Concat(res.Findings, alone.Findings)) ||
+			// two rules off for the same paths are one finding
+			want := slices.Concat(res.Findings, alone.Findings)
+			if len(want) == 2 {
+				where := strings.TrimSuffix(strings.TrimPrefix(want[0].Missing, "k "), " is weaker: off")
+				want = want[:1]
+				want[0].Key, want[0].Missing = "", "2 rules are off "+where+": go.a.1, go.a.2"
+			}
+			if !slices.Equal(both.Findings, want) ||
 				!slices.Equal(both.Unjudged, slices.Concat(res.Unjudged, alone.Unjudged)) ||
 				!slices.Equal(both.Unmatched, slices.Concat(res.Unmatched, alone.Unmatched)) {
 				t.Errorf("two rules in one check = %+v, want what each says alone: %+v, %+v", both, res, alone)

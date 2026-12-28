@@ -212,7 +212,7 @@ func TestANewRulebookCanMakeItsFirstRelease(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("release --apply: exit %d\n%s", code, said)
 	}
-	if got := readIn(t, dir, "rulebook.json"); !strings.Contains(got, `"min_engine": "0.8.0"`) {
+	if got := readIn(t, dir, "rulebook.json"); !strings.Contains(got, `"min_engine": "0.9.0"`) {
 		t.Errorf("rulebook.json after the release: %s", got)
 	}
 }
@@ -235,7 +235,7 @@ func TestAReleaseOfARulebookWithNoMinEngineSaysSo(t *testing.T) {
 	for _, args := range [][]string{{"release", "--releases", releases}, {"release", "--releases", releases, "--apply"}} {
 		code, said := run(args...)
 		flat := strings.Join(strings.Fields(said), " ")
-		for _, want := range []string{"not ready", "names no min_engine, the oldest gragas that reads it", `"min_engine":"0.8.0" or later`, "rulebook.json"} {
+		for _, want := range []string{"not ready", "names no min_engine, the oldest gragas that reads it", `"min_engine":"0.9.0" or later`, "rulebook.json"} {
 			if code != 4 || !strings.Contains(flat, want) {
 				t.Errorf("gragas %v: exit %d, want 4 and %q\n%s", args, code, want, said)
 			}
