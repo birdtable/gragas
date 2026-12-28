@@ -142,7 +142,10 @@ func TestAKeptLineIsAppliedAndCheckEndsDone(t *testing.T) {
 		ends(t, "with no block", run(t, dir, env, "check"), 4, "golangci-lint rules were not checked")
 		return
 	}
-	checked(t, dir, env, "after init")
+	// the first check that reads the linter records the tool it found in
+	// state.json; the next one has nothing new to write
+	ends(t, "check after init", run(t, dir, env, "check"), 0, "done")
+	checked(t, dir, env, "once more after init")
 	commitAll(t, dir, env)
 	asPlanned(t, dir, env, "init --agents", "init", "--agents", moveHarness)
 	const own = "-errorlint\nmyown\n"

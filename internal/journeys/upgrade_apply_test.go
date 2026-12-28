@@ -4,6 +4,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -65,7 +66,15 @@ func checked(t *testing.T, dir string, env map[string]string, when string) {
 	delete(before, holds)
 	delete(now, holds)
 	if !maps.Equal(now, before) {
-		t.Errorf("check %s changed the project's files", when)
+		names := slices.Sorted(maps.Keys(now))
+		names = append(names, slices.Sorted(maps.Keys(before))...)
+		slices.Sort(names)
+		names = slices.DeleteFunc(slices.Compact(names), func(at string) bool {
+			was, had := before[at]
+			is, has := now[at]
+			return had == has && was == is
+		})
+		t.Errorf("check %s changed the project's files: %v", when, names)
 	}
 }
 

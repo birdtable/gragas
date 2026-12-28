@@ -154,6 +154,8 @@ func TestCheckJudgesNoToolConfigOfASkippedRule(t *testing.T) {
 	}{
 		"the whole project": {model.Skip{Rule: "go.errors.1"}, 0},
 		"one folder":        {model.Skip{Rule: "go.errors.1", In: []string{"old"}}, 1},
+		"until a later day": {model.Skip{Rule: "go.errors.1", Until: "2099-01-01"}, 0},
+		"ended":             {model.Skip{Rule: "go.errors.1", Until: "2000-01-01"}, 1},
 	} {
 		w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), map[string]string{}, "go")
 		l.Pin.Skips = []model.Skip{c.skip}
