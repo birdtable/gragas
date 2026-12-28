@@ -5936,12 +5936,12 @@ linters:
       # tests.isolation.1: the ban of os.OpenRoot is for test files.
       - path-except: _test\.go$
         linters: [forbidigo]
-        text: "a test opens a root by configtest\\.Root"
+        text: "tests\\.isolation\\.1:"
       # Two files open a root and close it at once: Noted has no test to
       # hand on, and the look at a held folder closes before it answers.
       - path: ^internal/host/(fs/export_test|tool/stood_test)\.go$
         linters: [forbidigo]
-        text: "a test opens a root by configtest\\.Root"
+        text: "tests\\.isolation\\.1:"
       # A test may make these calls; product code and a shared test helper may not.
       - path: _test\.go$
         linters: [forbidigo]
