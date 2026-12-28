@@ -464,7 +464,7 @@ Holds: [entity-translation](#entity-translation).
 | governance.contribution | enum | 1.0 | required | authored: how to propose a change |
 | governance.decision_required | boolean | 1.0 | required | authored: whether a promotion needs a recorded decision |
 | governance.review_days | integer | 1.0 | required | authored: the default days until a rule is reviewed |
-| governance.trial_releases | integer | 1.0 | required | authored: the longest a trial lasts, in releases |
+| governance.trial_releases | integer | 1.0 | required | authored: the releases a trial's window takes; the window takes 30 days too |
 | hand_written_presets | array | 2.0 | `[]` | authored: tools whose presets the owners write by hand |
 | imports | array | 1.0 | `[]` | authored: rulebooks it takes parts of |
 | imports[].content_hash | contentHashOrEmpty | 1.0 | `""` | authored: the digest of the imported release |
