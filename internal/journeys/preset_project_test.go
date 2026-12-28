@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	testenv "github.com/birdtable/go-testkit"
 )
 
@@ -141,12 +142,16 @@ func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 	}
 	noGoRuleForBaseAlone(t, env, source, built)
 	dir := newFolder(t)
-	ends(t, "init with no yes", run(t, dir, env, source.initGoArgs(built)...), 6, placedPreset, "nothing was changed")
+	// a Go rule of the release is scoped to a kind, so the project names it
+	args := append(source.initGoArgs(built), "--kinds", "service")
+	ends(t, "init with no yes", run(t, dir, env, args...), 6, placedPreset, "nothing was changed")
 	if _, err := os.Lstat(filepath.Join(dir, ".gragas")); err == nil {
 		t.Fatal("a plan wrote the project's folder")
 	}
 	gitIn(t, dir, env, "init", "-q")
-	ends(t, "init --apply", run(t, dir, env, append(source.initGoArgs(built), "--apply")...), 0, "done", "git add -- .gragas/presets")
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
+	ends(t, "init --apply", run(t, dir, env, append(args, "--apply")...), 0, "done", "git add -- .gragas/presets")
 	// The printed words, followed to the letter, and no other file added.
 	gitIn(t, dir, env, "add", "--", ".gragas/presets")
 	ends(t, "check after the git add", run(t, dir, env, "check"), 0, "done")
