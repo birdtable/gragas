@@ -17,7 +17,9 @@ func TestTheRulesOfAFileAreThoseOfThePlainQuery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rb, err := b.Load(t.Context(), New(scaletest.TableFiles(), nil))
+	l := limits()
+	l.Timeout = unhurriedTime
+	rb, err := b.Load(t.Context(), newStore(scaletest.TableFiles(), nil, l))
 	if err != nil {
 		t.Fatal(err)
 	}

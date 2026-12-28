@@ -20,19 +20,22 @@ import (
 // values themselves, so a cap lowered or raised, in its constant or in
 // limits, fails it. The rows are also crossed at their value, by one row, and
 // the bytes by one byte, each under a longer time (unhurried), so that the cap
-// is what ends the query. The time is crossed under testLimits, by a query with
-// no end refused in 2 s (TestAQueryPastALimitIsRefusedAndTheNextIsAnswered):
-// crossing it at 10 s proves no more. The memory and the threads are DuckDB settings: each reads
-// back as the cap, and a SET that would raise it by one is refused by go-sql's
-// one-SELECT check (port.ErrNotSelect), not by the cap, and leaves it as it
-// was.
+// is what ends the query. The time is crossed at its value, by a query with no
+// end (TestAQueryPastALimitIsRefusedAndTheNextIsAnswered). The memory and the
+// threads are DuckDB settings: each reads back as the cap, and a SET that would
+// raise it by one is refused by go-sql's one-SELECT check (port.ErrNotSelect),
+// not by the cap, and leaves it as it was.
+
+// unhurriedTime is the time of a test that is not about time: the opening of a
+// file runs under it as each query does, and a slow machine ends neither.
+const unhurriedTime = 2 * time.Minute
 
 // unhurried is a rulebook under the limits New loads with but for the time,
 // which is long enough that a slow machine meets the row or the byte cap first.
 func unhurried(t *testing.T) port.Rulebook {
 	t.Helper()
 	l := limits()
-	l.Timeout = 2 * time.Minute
+	l.Timeout = unhurriedTime
 	rb, err := newStore(nil, nil, l).Load(t.Context(), testTables(), []port.TableCheck{onePlaceless()}, nil, nil)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
