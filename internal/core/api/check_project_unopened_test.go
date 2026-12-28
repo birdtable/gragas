@@ -185,6 +185,7 @@ func TestCheckSaysTheAgentFilesOfAnUnapprovedHarnessWereNotHeld(t *testing.T) {
 		Steps:   ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
 		Root: l.Root, Command: "check", Engine: "v0.0.0-test", Tree: ports.Tree, Writer: ports.Writer,
 	}
+	a.Line = func(argv []string) (string, error) { return strings.Join(argv, " "), nil }
 	got, err := coreapi.CheckProjectLoaded(t.Context(), ports, l, a)
 	if err != nil {
 		t.Fatalf("check failed: %v", err)
@@ -199,9 +200,12 @@ func TestCheckSaysTheAgentFilesOfAnUnapprovedHarnessWereNotHeld(t *testing.T) {
 			t.Errorf("said %q, want %q", all, want)
 		}
 	}
-	// as before this change: the row of the agent files names no tool and ends nothing
-	if got.Word() == model.NotReady {
-		t.Errorf("check ended %q", got.Word())
+	// the placed file was not held, so the run is not ready, though no rule
+	// needs the plugin
+	ending := got.Unjudged()
+	if got.Word() != model.NotReady || len(ending) != 1 || ending[0].Cause != model.CausePlugin ||
+		ending[0].Next != "gragas plugin approve fixture@1.0.0" || !strings.Contains(ending[0].Msg, ending[0].Next) {
+		t.Errorf("check ended %q by %+v, want not ready with the line that approves the plugin", got.Word(), ending)
 	}
 }
 

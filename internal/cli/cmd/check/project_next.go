@@ -39,6 +39,7 @@ func nextOrder() []nextRow {
 func nextOf(p model.ProjectCheck) (next, because string) {
 	held := map[model.GateCause]bool{}
 	refused := false
+	own := map[model.GateCause]string{}
 	for _, n := range p.Unjudged() {
 		c := n.Cause
 		if c == "" {
@@ -46,6 +47,9 @@ func nextOf(p model.ProjectCheck) (next, because string) {
 		}
 		held[c] = true
 		refused = refused || n.Refused
+		if own[c] == "" {
+			own[c] = n.Next
+		}
 	}
 	var first *nextRow
 	var more []string
@@ -65,6 +69,9 @@ func nextOf(p model.ProjectCheck) (next, because string) {
 	}
 	if len(more) > 0 {
 		because = "first the " + string(first.cause) + " cause, then " + joinWords(more) + ": " + first.why
+	}
+	if line := own[first.cause]; line != "" {
+		return line, because
 	}
 	if first.cause == model.CausePlugin && refused {
 		return "gragas plugin list", because

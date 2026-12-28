@@ -383,8 +383,9 @@ type GateCause string
 
 // The causes, in the order of GateCauses.
 const (
-	// CausePlugin: the module of a tool's plugin did not compile at its
-	// first call, so the plugin was not run.
+	// CausePlugin: a plugin was not run, or could not do its part: the module
+	// of a tool's plugin did not compile at its first call, or a harness plugin
+	// did not render the placed agent files.
 	CausePlugin GateCause = "plugin"
 	// CauseTool: a tool that has bindings could not be asked.
 	CauseTool GateCause = "tool"
@@ -434,6 +435,9 @@ type NotChecked struct {
 	Contract bool `json:"contract,omitempty"`
 	// Cause is why the row ends the run not ready, "" for a row that does not.
 	Cause GateCause `json:"cause,omitempty"`
+	// Next is the line to type that cures this row, "" where the cause's own
+	// line does.
+	Next string `json:"-"`
 	// Msg says what was not checked, and why.
 	Msg string `json:"msg"`
 	// Refused says the row's cause is a plugin whose module is refused.
@@ -544,13 +548,13 @@ type OwnEntry struct {
 	Msg string `json:"msg"`
 }
 
-// Unjudged are the rows of NotChecked that have a tool behind them with at
-// least one binding not judged. A tool no rule binds leaves a row that says so and ends nothing, but a row
-// marked Contract always ends the run.
+// Unjudged are the rows of NotChecked that end the run: a row marked
+// Contract, and one of a tool with at least one binding not judged. A tool no
+// rule binds leaves a row that says so and ends nothing.
 func (p ProjectCheck) Unjudged() []NotChecked {
 	var out []NotChecked
 	for _, n := range p.NotChecked {
-		if n.Tool != "" && (n.Bindings > 0 || n.Contract) {
+		if n.Contract || n.Tool != "" && n.Bindings > 0 {
 			out = append(out, n)
 		}
 	}
