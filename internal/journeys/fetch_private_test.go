@@ -13,11 +13,11 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
-// setPrograms writes env's settings file with programs, each a key and the
-// path it names.
-func setPrograms(t *testing.T, env map[string]string, programs ...string) {
+// setPrograms writes env's settings file with programs, each the path of the
+// program it is the key of.
+func setPrograms(t *testing.T, env map[string]string, programs map[string]string) {
 	t.Helper()
-	filestest.WriteFile(t, env["GRAGAS_CONFIG"], []byte("version: 1\nprograms: {"+strings.Join(programs, ", ")+"}\n"))
+	filestest.WriteFile(t, env["GRAGAS_CONFIG"], []byte(settingsText(t, map[string]any{"programs": programs})))
 }
 
 // fetchesLocked fetches the release the project in dir is locked to, which is
@@ -58,7 +58,7 @@ func TestAPrivateRulebookIsFetchedOverSSHByTheSSHTheSettingsName(t *testing.T) {
 	releasePin(t, dir, source)
 	lockExample(t, dir)
 
-	setPrograms(t, env, "git: "+git)
+	setPrograms(t, env, map[string]string{"git": git})
 	ends(t, "fetch with no ssh", run(t, dir, env, "fetch", "--apply"), 4, "not ready", "programs.ssh")
 
 	seen := filestest.Private(t)
@@ -67,7 +67,7 @@ func TestAPrivateRulebookIsFetchedOverSSHByTheSSHTheSettingsName(t *testing.T) {
 		configtest.WriteArgs(args), configtest.WriteEnv(vars),
 		fake.When("*git@127.0.0.1 git-upload-pack '/book.git'", configtest.ExecInstead(configtest.Git(t), "upload-pack", bare)),
 		fake.Err("the journey's ssh was asked for something else\n"), fake.Exit(255))
-	setPrograms(t, env, "git: "+git, "ssh: "+ssh)
+	setPrograms(t, env, map[string]string{"git": git, "ssh": ssh})
 	fetchesLocked(t, dir, env)
 	if got := linesOf(t, args); !slices.Contains(got, "StrictHostKeyChecking=yes") || !slices.Contains(got, "2222") {
 		t.Errorf("ssh ran with %q, want the host's key checked and the source's port", got)

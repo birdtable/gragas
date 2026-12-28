@@ -49,11 +49,11 @@ func TestARefusedVariableIsNamedInTheNextStep(t *testing.T) {
 		}
 	}
 
-	file := filepath.Join(folders(t, map[string]string{config.HomeVar: home}).Config, "settings.yaml")
-	for _, row := range []string{"names-file: rel", "base-ref: -x", "shell: tcsh", "mounts: [rel]"} {
+	file := filepath.Join(folders(t, map[string]string{config.HomeVar: home}).Config, "settings.json")
+	for _, row := range []string{`"names-file": "rel"`, `"base-ref": "-x"`, `"shell": "tcsh"`, `"mounts": ["rel"]`} {
 		_, err := config.Load(env(map[string]string{config.HomeVar: home}), "", func(p string, m []string) ([]byte, error) {
 			if p == file {
-				return []byte("version: 1\n" + row + "\n"), nil
+				return []byte(doc(row)), nil
 			}
 			return missing(p, m)
 		})
@@ -116,7 +116,7 @@ func TestARefusedMountEntryOfAReadFileHoldsNoPath(t *testing.T) {
 	t.Parallel()
 	home := filepath.Join(dir, "secretfolder", "h")
 	cfg := folders(t, map[string]string{config.HomeVar: home}).Config
-	for name, file := range map[string]string{"the settings file": "settings.yaml", "the tools file": "tools.yaml"} {
+	for name, file := range map[string]string{"the settings file": "settings.json", "the tools file": "tools.yaml"} {
 		refuse := filepath.Join(cfg, file)
 		_, err := config.Load(env(map[string]string{config.HomeVar: home}), "", func(p string, _ []string) ([]byte, error) {
 			if p == refuse {

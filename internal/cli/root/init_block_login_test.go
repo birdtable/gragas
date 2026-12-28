@@ -15,8 +15,8 @@ import (
 func TestInitNamesTheSettingsFileWithoutALogin(t *testing.T) {
 	t.Parallel()
 	for name, file := range map[string]string{
-		"with no scheme": "conf/someone:zq12pw@host.example/settings.yaml",
-		"as an address":  "conf/https:/someone:zq12pw@host.example/settings.yaml",
+		"with no scheme": "conf/someone:zq12pw@host.example/settings.json",
+		"as an address":  "conf/https:/someone:zq12pw@host.example/settings.json",
 	} {
 		for end, apply := range map[string]bool{"a dry run": false, "applied": true} {
 			t.Run(name+", "+end, func(t *testing.T) {

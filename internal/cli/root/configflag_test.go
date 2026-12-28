@@ -82,7 +82,7 @@ func TestHelpTakesTheLookFromTheFileConfigNames(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	never, always := filepath.Join(dir, "never.yaml"), filepath.Join(dir, "always.yaml")
-	files := map[string]string{never: "version: 1\ncolour: never\n", always: "version: 1\ncolour: always\n"}
+	files := map[string]string{never: `{"version": 1, "colour": "never"}`, always: `{"version": 1, "colour": "always"}`}
 	read := func(p string, _ []string) ([]byte, error) {
 		if body, ok := files[p]; ok {
 			return []byte(body), nil

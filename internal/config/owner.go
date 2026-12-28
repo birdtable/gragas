@@ -74,7 +74,7 @@ func SystemHome() (string, error) {
 // or, where the system cannot say the account's home, to run as an account it holds.
 // A home variable that is unset is left to Load, which is not ready with no home.
 func OwnersSettingsFile(getenv func(string) string, accountHome func() (string, error)) *Problem {
-	const why = "the names check reads its list only from the owner's own settings file, the config folder's settings.yaml under the account's own home as the system gives it, since a variable could name another file whose names-file key names a list that finds nothing"
+	const why = "the names check reads its list only from the owner's own settings file, the config folder's settings.json under the account's own home as the system gives it, since a variable could name another file whose names-file key names a list that finds nothing"
 	if getenv(ConfigVar) != "" {
 		return notReady(unset(ConfigVar), "%s is set, and %s", ConfigVar, why)
 	}

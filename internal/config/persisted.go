@@ -25,6 +25,13 @@ const (
 	FileRunLog
 )
 
+// settingsName is the settings file's name in the config folder, and
+// notSettings the name of a YAML file there, which is refused and never read.
+const (
+	settingsName = "settings.json"
+	notSettings  = "settings.yaml"
+)
+
 // Path is where f is, "" when its folder is unknown. Every path of
 // gragas's own files is made here.
 func (c Config) Path(f File) string {
@@ -33,7 +40,7 @@ func (c Config) Path(f File) string {
 		if c.Named {
 			return c.SettingsFile
 		}
-		return under(c.ConfigDir, "settings.yaml")
+		return under(c.ConfigDir, settingsName)
 	case FileTools:
 		if c.Settings.Tools != "" {
 			return c.Settings.Tools
@@ -212,7 +219,7 @@ func Persisted() []Kept {
 			Rebuilt:   "not state", Durability: "a kernel advisory lock, and a note of the holder's start time, read for a message alone", Built: true},
 		{Names: []string{"runs.jsonl"}, Place: InState, WrittenBy: "gen --apply, and every run that writes, one line at a time under the log lock",
 			Rebuilt: "no, but it is a record, not a source", Durability: "append, one JSON line per run", Built: true},
-		{Names: []string{"settings.yaml", "tools.yaml"}, Place: InConfig, WrittenBy: "nothing: a person writes them",
+		{Names: []string{settingsName, "tools.yaml"}, Place: InConfig, WrittenBy: "nothing: a person writes them",
 			Rebuilt: "no", Durability: "not written by gragas"},
 		{Names: []string{"history.jsonl"}, Place: InRepository, WrittenBy: "every plan that ends in a rulebook yes",
 			Rebuilt: "no, and it lives in the owner's git repository", Durability: "append, one line, flushed"},

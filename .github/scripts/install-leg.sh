@@ -210,8 +210,8 @@ if [ "$RUNNER_OS" = Windows ]; then
   mkdir "$work/localappdata"
   export LOCALAPPDATA="$work/localappdata"
 else
-  (umask 022 && mkdir -p "$home/.config/gragas" && printf 'version: 1\nsandbox: netblock\nprograms:\n  git: %s\ntool-paths:\n  %s:\n    %s: %s\n' "$(command -v git)" "$root" "golangci-lint@$tool_version" "$toolpath" > "$home/.config/gragas/settings.yaml")
-  cat "$home/.config/gragas/settings.yaml"
+  (umask 022 && mkdir -p "$home/.config/gragas" && printf '{\n  "version": 1,\n  "sandbox": "netblock",\n  "programs": {"git": "%s"},\n  "tool-paths": {"%s": {"%s": "%s"}}\n}\n' "$(command -v git)" "$root" "golangci-lint@$tool_version" "$toolpath" > "$home/.config/gragas/settings.json")
+  cat "$home/.config/gragas/settings.json"
 fi
 
 cd "$book"

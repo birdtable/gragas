@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 )
@@ -105,11 +104,11 @@ func TestAPlanMadeInPowerShellIsThePlanPOSIXChecks(t *testing.T) {
 func initIn(t *testing.T, dir, sh, key string, args ...string) result {
 	t.Helper()
 	env, _ := folders(t)
-	data := "version: 1\nprograms:\n  git: " + strconv.Quote(journeyGit(t)) + "\n" // a Windows path holds backslashes, which a quoted scalar escapes
+	keys := map[string]any{"programs": map[string]string{"git": journeyGit(t)}}
 	if key != "" {
-		data += "shell: " + key + "\n"
+		keys["shell"] = key
 	}
-	settings, _ := settingsFile(t, data)
+	settings, _ := settingsFile(t, settingsText(t, keys))
 	env["GRAGAS_CONFIG"] = settings
 	env["GRAGAS_NAMES_FILE"] = ""
 	env["GRAGAS_SHELL"] = sh

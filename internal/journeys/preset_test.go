@@ -56,8 +56,8 @@ func TestPresetJSONSaysWrittenOnlyForARunThatEndedDone(t *testing.T) {
 	// the settings name no git, so the apply ends not ready after the check
 	bare := map[string]string{}
 	maps.Copy(bare, env)
-	nogit := filepath.Join(filepath.Dir(env["GRAGAS_CONFIG"]), "nogit.yaml")
-	filestest.WriteFile(t, nogit, []byte("version: 1\n"))
+	nogit := filepath.Join(filepath.Dir(env["GRAGAS_CONFIG"]), "nogit.json")
+	filestest.WriteFile(t, nogit, []byte(`{"version": 1}`))
 	bare["GRAGAS_CONFIG"] = nogit
 	r := run(t, dir, bare, "preset", "--json", "--apply")
 	if r.code != 4 || states(r) != "differs" {

@@ -5075,9 +5075,9 @@ linters:
           files: ["$all", "!**/internal/canon/*.go", "!**/internal/ordered/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: encoding/json/jsontext$
-              desc: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer alone"
+              desc: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer and its reader of a JSON settings file"
             - pkg: encoding/json/jsontext/
-              desc: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer alone"
+              desc: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer and its reader of a JSON settings file"
         own-encoding-json-v2:
           files: ["$all", "!**/internal/core/project/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:

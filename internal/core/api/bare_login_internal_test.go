@@ -35,7 +35,7 @@ func TestALoginWithNoSchemeIsTold(t *testing.T) {
 		"someone:zq\"12pw@host.example":             true,
 		"npm:alias@1.2.3":                           false,
 		"npm:@scope/name@1.2.3":                     false,
-		"settings.yaml:12:standin@1.4.2:":           false,
+		"settings.json:12:standin@1.4.2:":           false,
 		"standin@1.0.0":                             false,
 		"git@host.example:path":                     false,
 		LoginWord(t, "drive-folder"):                false,

@@ -1,4 +1,4 @@
-// Package ordered holds YAML documents as values that keep their key order and
+// Package ordered holds YAML and JSON documents as values that keep their key order and
 // source lines, and encodes them as JSON the way the rulebook's outputs were
 // first written: key order kept, one-space indent, non-ASCII left as is.
 //
@@ -32,7 +32,7 @@ type Map struct {
 	repeats  []Repeat
 }
 
-// Repeat is a key written twice in one mapping of a YAML document: the
+// Repeat is a key written twice in one mapping of a document: the
 // line it was written on before (First), and the line it was written again
 // on (Again).
 type Repeat struct {
@@ -40,7 +40,7 @@ type Repeat struct {
 	First, Again int
 }
 
-// Repeats is every key the YAML document wrote twice in this mapping, in
+// Repeats is every key the document wrote twice in this mapping, in
 // the order they were written again. The caller must not change the slice.
 func (m *Map) Repeats() []Repeat { return m.repeats }
 

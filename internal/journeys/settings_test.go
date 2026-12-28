@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -20,15 +21,42 @@ import (
 func settingsFile(t *testing.T, body string) (file, dir string) {
 	t.Helper()
 	dir = testenv.ShortDir(t)
-	file = filepath.Join(dir, "settings.yaml")
+	file = filepath.Join(dir, "settings.json")
 	filestest.WriteFile(t, file, []byte(body))
 	return file, dir
+}
+
+// settingsText is a settings file of version 1 with keys.
+func settingsText(t *testing.T, keys map[string]any) string {
+	t.Helper()
+	all := map[string]any{"version": 1}
+	maps.Copy(all, keys)
+	b, err := json.MarshalIndent(all, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b) + "\n"
+}
+
+// addSettings writes keys into the settings file, beside those it has.
+func addSettings(t *testing.T, file string, keys map[string]any) {
+	t.Helper()
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all map[string]any
+	if err := json.Unmarshal(b, &all); err != nil {
+		t.Fatalf("%s: %v", file, err)
+	}
+	maps.Copy(all, keys)
+	filestest.WriteFile(t, file, []byte(settingsText(t, all)))
 }
 
 // TestABadSettingsFileEndsTheRunNamingItsLine: a settings file with an
 // unknown key ends every run refused, before the command, naming the file,
 // the line and the keys there are. The run's --json document is held by a
-// golden, with the file put back as <config>/settings.yaml; the text run is
+// golden, with the file put back as <config>/settings.json; the text run is
 // held by its exit and words. The text is no golden: its reason wraps at the
 // terminal's width, at most 96 columns, at a point the file's path decides,
 // and that path's length is the system's temp folder's. Risk: a run that starts
@@ -36,7 +64,7 @@ func settingsFile(t *testing.T, body string) (file, dir string) {
 // file.
 func TestABadSettingsFileEndsTheRunNamingItsLine(t *testing.T) {
 	t.Parallel()
-	file, _ := settingsFile(t, "version: 1\n\ncolr: never\n")
+	file, _ := settingsFile(t, "{\n  \"version\": 1,\n  \"colr\": \"never\"\n}\n")
 	env := map[string]string{"GRAGAS_CONFIG": file}
 	r := run(t, fixture(t), env, "check")
 	if said := flat(r.stdout + r.stderr); r.code != 5 || !strings.Contains(said, file+":3:") || !strings.Contains(said, `unknown key "colr"`) {
@@ -52,8 +80,8 @@ func TestABadSettingsFileEndsTheRunNamingItsLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := "$ GRAGAS_CONFIG=<config>/settings.yaml gragas --json check\n--- stdout\n" + j.stdout + "--- stderr\n" + j.stderr
-	uitest.Golden(t, "settings-refused-json", strings.ReplaceAll(got, strings.Trim(string(quoted), `"`), "<config>/settings.yaml"))
+	got := "$ GRAGAS_CONFIG=<config>/settings.json gragas --json check\n--- stdout\n" + j.stdout + "--- stderr\n" + j.stderr
+	uitest.Golden(t, "settings-refused-json", strings.ReplaceAll(got, strings.Trim(string(quoted), `"`), "<config>/settings.json"))
 }
 
 // TestARelativeHomeEndsTheRunNotReadyNamingHome: with no XDG folder

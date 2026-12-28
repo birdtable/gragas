@@ -12,11 +12,12 @@ This page takes a new rulebook, kept in tables, to its first tagged release.
 
 Make the folder a git repository, and name git in your [settings file](../../../../docs/settings.md):
 
-```yaml
-version: 1
-programs:
-  git: /usr/bin/git
-base-ref: main
+```json
+{
+  "version": 1,
+  "programs": {"git": "/usr/bin/git"},
+  "base-ref": "main"
+}
 ```
 
 Every command that writes is a dry run until you add `--apply`. The dry run shows the plan and ends on the line to type.

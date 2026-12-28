@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -141,7 +140,7 @@ func TestAReleaseOfASettledConflictIsRefusedAndWritesNothing(t *testing.T) {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
+	settings, _ := settingsFile(t, settingsText(t, map[string]any{"programs": map[string]string{"git": journeyGit(t)}}))
 	refused := []string{"release", "--releases", out, "--checkers", checkers, "--apply"}
 	r := run(t, book, map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}, refused...)
 	uitest.Golden(t, "release-refused-80", releaseShown(refused, r, dir))
@@ -191,7 +190,7 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 		}
 	}
 	// The fingerprint is a tree sum taken through git, so the settings name it.
-	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
+	settings, _ := settingsFile(t, settingsText(t, map[string]any{"programs": map[string]string{"git": journeyGit(t)}}))
 	env := map[string]string{"COLUMNS": "80", "GRAGAS_CONFIG": settings}
 	plan := []string{"release", "--releases", out,
 		"--package", filepath.Join(dir, "owner", "rulebook.pkg"),
@@ -272,7 +271,7 @@ func TestAYoungRulebookIsReleasedWithTheReasonsOfItsAbsentHealthNumbers(t *testi
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n")
+	settings, _ := settingsFile(t, settingsText(t, map[string]any{"programs": map[string]string{"git": journeyGit(t)}}))
 	r := run(t, book, map[string]string{"COLUMNS": "120", "GRAGAS_CONFIG": settings}, "release", "--releases", out, "--checkers", builtCheckers(t), "--apply")
 	const why = "no live rule has a review-by"
 	if r.code != 0 || !strings.Contains(r.stdout+r.stderr, "review-currency: "+why) {

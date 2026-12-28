@@ -76,8 +76,8 @@
       "omitted": [],
       "path": "handbook/adding-a-plugin-and-a-tool.md",
       "rules": [],
-      "source_hash": "sha256:1b74de16e31cd6911fa0abbf3407e4337c57bd59af7d0acb76032d64f8c65c88",
-      "written_hash": "sha256:1b74de16e31cd6911fa0abbf3407e4337c57bd59af7d0acb76032d64f8c65c88"
+      "source_hash": "sha256:3ea928f2a9bb437311badc7fedd246a5adeccbab7df4932a4899a60747072eb8",
+      "written_hash": "sha256:3ea928f2a9bb437311badc7fedd246a5adeccbab7df4932a4899a60747072eb8"
     },
     {
       "anchors": [
@@ -193,8 +193,8 @@
       "omitted": [],
       "path": "handbook/proving-a-rulebook.md",
       "rules": [],
-      "source_hash": "sha256:9a0e489ee5b53412bdb7ae7d73f04ff9e6c28d05ec5ba339c0d8cb24793111ca",
-      "written_hash": "sha256:9a0e489ee5b53412bdb7ae7d73f04ff9e6c28d05ec5ba339c0d8cb24793111ca"
+      "source_hash": "sha256:5f7101b3ee14a0dec8e824b184d2fb59b8d996f6ef29769c5734197f40202705",
+      "written_hash": "sha256:5f7101b3ee14a0dec8e824b184d2fb59b8d996f6ef29769c5734197f40202705"
     },
     {
       "anchors": [
@@ -225,8 +225,8 @@
       "omitted": [],
       "path": "handbook/releasing-a-rulebook.md",
       "rules": [],
-      "source_hash": "sha256:50a62a672d04fe9670182e26e06e20371840a4273360cdb33706b94ce98b8666",
-      "written_hash": "sha256:50a62a672d04fe9670182e26e06e20371840a4273360cdb33706b94ce98b8666"
+      "source_hash": "sha256:9f23bdf93fe99029d1a4c1f3ba8feab18e1a507baee36cec82c96309ea412471",
+      "written_hash": "sha256:9f23bdf93fe99029d1a4c1f3ba8feab18e1a507baee36cec82c96309ea412471"
     },
     {
       "anchors": [

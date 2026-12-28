@@ -414,7 +414,7 @@ func (s *Sandbox) check(p model.Prepare) error {
 	case model.Isolated:
 	case model.Sandboxed:
 		if !s.cfg.Block {
-			return fmt.Errorf("the sandboxed level is go-proc's network block, and the sandbox setting is not netblock: write sandbox: netblock in the settings file: %w", port.ErrUnavailable)
+			return fmt.Errorf("the sandboxed level is go-proc's network block, and the sandbox setting is not netblock: write \"sandbox\": \"netblock\" in the settings file: %w", port.ErrUnavailable)
 		}
 		if s.cfg.StartCheck == nil {
 			return fmt.Errorf("the sandboxed level needs its start check, and this build wires none: %w", port.ErrUnavailable)

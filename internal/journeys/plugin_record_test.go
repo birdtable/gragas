@@ -124,12 +124,7 @@ func recordProject(t *testing.T, o recordOpts) (dir string, env map[string]strin
 	}
 	program := testenv.Build("internal/host/tool/testdata/standin/prog").Trimpath().Install(t, tools, "standin")
 	physical := rootName(t, dir)
-	settings, err := os.ReadFile(env["GRAGAS_CONFIG"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	settings = append(settings, "tool-paths:\n  "+physical+":\n    standin@1.4.2: "+program+"\n"...)
-	filestest.WriteFile(t, env["GRAGAS_CONFIG"], settings)
+	addSettings(t, env["GRAGAS_CONFIG"], map[string]any{"tool-paths": map[string]any{physical: map[string]string{"standin@1.4.2": program}}})
 	if o.unadded {
 		return dir, env
 	}

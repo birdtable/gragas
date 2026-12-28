@@ -17,9 +17,9 @@ import (
 // blockSettings is where the settings of these runs are, and blockSays the
 // line they may say, whole.
 const (
-	blockSettings = "conf/settings.yaml"
-	blockSays     = "loads runs only behind the network block, which is off. To turn it on, write sandbox: netblock in " + blockSettings +
-		", which starts with version: 1. gragas may then run code from a project's configs, with no network of its own and only the folders gragas grants. " +
+	blockSettings = "conf/settings.json"
+	blockSays     = "loads runs only behind the network block, which is off. To turn it on, write \"sandbox\": \"netblock\" in " + blockSettings +
+		", a JSON object that also holds \"version\": 1. gragas may then run code from a project's configs, with no network of its own and only the folders gragas grants. " +
 		"The setting is your own, and holds for every project where you run it."
 )
 
@@ -101,9 +101,9 @@ func TestTheBlocksLineWritesASettingsFileGragasTakes(t *testing.T) {
 		t.Fatalf("exit %d, want declined\n%s", code, j.told())
 	}
 	_, said, _ := strings.Cut(j.told()+sayOf(j), "To turn it on, write ")
-	setting, said, _ := strings.Cut(said, " in "+blockSettings+", which starts with ")
+	setting, said, _ := strings.Cut(said, " in "+blockSettings+", a JSON object that also holds ")
 	version, _, _ := strings.Cut(said, ". ")
-	got, err := config.Parse(blockSettings, []byte(version+"\n"+setting+"\n"))
+	got, err := config.Parse(blockSettings, []byte("{"+version+", "+setting+"}\n"))
 	if err != nil || got.Sandbox != "netblock" {
 		t.Fatalf("a file of %q and %q: sandbox %q, %v; want netblock", version, setting, got.Sandbox, err)
 	}

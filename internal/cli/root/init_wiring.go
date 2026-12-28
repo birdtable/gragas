@@ -60,14 +60,14 @@ func (s *session) sayBlock(ctx context.Context, behind []string) {
 
 // blockLine names the setting, the file it goes in and what it allows. It says
 // what the block does, and never that it makes a tool safe to run. The file may
-// not be there yet, so the line says what one starts with too.
+// not be there yet, so the line says what else one holds.
 func blockLine(behind []string, file string) string {
 	run := " runs"
 	if len(behind) > 1 {
 		run = " run"
 	}
-	return strings.Join(behind, ", ") + run + " only behind the network block, which is off. To turn it on, write sandbox: netblock in " + file +
-		", which starts with version: 1. gragas may then run code from a project's configs, with no network of its own and only the folders gragas grants. " +
+	return strings.Join(behind, ", ") + run + " only behind the network block, which is off. To turn it on, write \"sandbox\": \"netblock\" in " + file +
+		", a JSON object that also holds \"version\": 1. gragas may then run code from a project's configs, with no network of its own and only the folders gragas grants. " +
 		"The setting is your own, and holds for every project where you run it."
 }
 

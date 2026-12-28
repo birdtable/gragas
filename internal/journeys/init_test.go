@@ -39,7 +39,7 @@ func initRun(t *testing.T, dir, cols string, args ...string) result {
 	t.Helper()
 	env, _ := folders(t)
 	git := journeyGit(t)
-	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+git+"\n")
+	settings, _ := settingsFile(t, settingsText(t, map[string]any{"programs": map[string]string{"git": git}}))
 	env["GRAGAS_CONFIG"] = settings
 	env["COLUMNS"] = cols
 	env["GRAGAS_NAMES_FILE"] = ""

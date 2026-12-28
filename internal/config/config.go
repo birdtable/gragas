@@ -297,9 +297,21 @@ func badVar(name, why, takes string) *Problem {
 // with envMounts, GRAGAS_MOUNTS's folders, alone: the mounts key cannot let
 // its own file be read. envNames, envRef and envMounts are the environment's,
 // which decide over the file's. A file by does not name that is not there is
-// the defaults.
+// the defaults. A settings.yaml is refused by its name, the one by names and the
+// one in the config folder, beside a settings.json too: passed over, it would be
+// a run with no sandbox and no names file that a person asked for.
 func (c *Config) readSettings(read func(path string, mounts []string) ([]byte, error), by, envNames, envRef string, envMounts []string) error {
+	if c.Named && strings.EqualFold(filepath.Base(c.SettingsFile), notSettings) {
+		p := refused("%s names %s, and gragas reads no %s: the settings file is one JSON object", by, c.SettingsFile, notSettings)
+		p.Next = "write what it says as JSON in a file called " + settingsName + ", and name that one"
+		return p
+	}
 	data, err := read(c.SettingsFile, envMounts)
+	if !c.Named && (err == nil || errors.Is(err, fs.ErrNotExist)) {
+		if p := c.oldFile(read, notSettings, c.SettingsFile, "the settings file", envMounts); p != nil {
+			return p
+		}
+	}
 	switch {
 	case errors.Is(err, fs.ErrNotExist) && c.Named:
 		return notReady(unset(by)+", or write the file", "%s names %s, which does not exist", by, c.SettingsFile)
@@ -324,6 +336,22 @@ func (c *Config) readSettings(read func(path string, mounts []string) ([]byte, e
 		c.Mounts = native(s.Mounts)
 	}
 	return nil
+}
+
+// oldFile refuses a file called name in the config folder, which gragas does not
+// read in place of file. What the reader says of it is not asked: any answer but
+// that nothing is there is a file a person may take for the one in force.
+func (c *Config) oldFile(read func(path string, mounts []string) ([]byte, error), name, file, what string, envMounts []string) *Problem {
+	old := under(c.ConfigDir, name)
+	if old == "" {
+		return nil
+	}
+	if _, err := read(old, envMounts); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	p := refused("%s is there, and gragas does not read it: %s is %s, one JSON object", old, what, file)
+	p.Next = "write what it says as JSON in " + file + ", and remove " + old
+	return p
 }
 
 // readTools reads the tools file through read into c.Machine: the tools key's,
@@ -387,7 +415,7 @@ type Var struct {
 // lists them. The terminal's own (TERM, COLUMNS, ACCESSIBLE) are host/term's.
 func Vars() []Var {
 	return append(append([]Var{
-		{ConfigVar, "the config folder's settings.yaml", "the settings file, in place of the one in the config folder",
+		{ConfigVar, "the config folder's settings.json", "the settings file, in place of the one in the config folder",
 			"a path that is not absolute and clean; a file it names that does not exist is not ready"},
 		{NamesFileVar, "unset: the names-file key, else no names check", "the private names file, over the names-file key",
 			"a path that is not absolute and clean; a file that cannot be read, holds a bad pattern, or has a line that begins with 64 hexadecimal digits and holds more (such as a letter count) is not ready"},

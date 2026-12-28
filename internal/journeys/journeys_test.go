@@ -4,7 +4,6 @@ import (
 	"maps"
 	"path/filepath"
 	"regexp"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -24,16 +23,16 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 	// The format 3 book check passes in, with the base its gate holds the
 	// history to.
 	repo, gate := gateRepo(t)
-	unknownKey, _ := settingsFile(t, "version: 1\ncolr: never\n")
-	newer, _ := settingsFile(t, "version: 2\n")
+	unknownKey, _ := settingsFile(t, `{"version": 1, "colr": "never"}`)
+	newer, _ := settingsFile(t, `{"version": 2}`)
 	// The settings file's reader refuses each of these two before a byte is
 	// parsed: one larger than the most it reads (host/trust's MaxOwned,
 	// 1 MiB), and one every other account may write. That one is made so by
 	// go-files' trusttest.Loosen when its row starts, and is put back when the
 	// row ends: a mode bit on Unix, an access list entry on Windows. A volume
 	// that keeps no access list skips that row alone.
-	tooLarge, _ := settingsFile(t, "version: 1\n#"+strings.Repeat("x", 1<<20)+"\n")
-	shared, _ := settingsFile(t, "version: 1\n")
+	tooLarge, _ := settingsFile(t, `{"version": 1}`+strings.Repeat(" ", 1<<20))
+	shared, _ := settingsFile(t, `{"version": 1}`)
 	plants := map[string]func(t *testing.T){
 		"a settings file others may write": func(t *testing.T) {
 			t.Helper()
@@ -47,8 +46,8 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 	reasons := map[string]*regexp.Regexp{
 		"a settings file others may write": regexp.MustCompile(`can be written by|lets \S+ change it`),
 	}
-	twice, _ := settingsFile(t, "version: 1\ncolour: never\ncolour: always\n")
-	good, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+strconv.Quote(journeyGit(t))+"\n") // the release is read through git, so the file names it
+	twice, _ := settingsFile(t, `{"version": 1, "colour": "never", "colour": "always"}`)
+	good, _ := settingsFile(t, settingsText(t, map[string]any{"programs": map[string]string{"git": journeyGit(t)}})) // the release is read through git, so the file names it
 	tests := []struct {
 		name string
 		dir  string
@@ -68,7 +67,7 @@ func TestEveryExitCodeIsTheOneTheTableNames(t *testing.T) {
 		{"a settings file larger than gragas reads", repo, map[string]string{"GRAGAS_CONFIG": tooLarge}, []string{"check"}, 5, false},
 		{"a settings file others may write", repo, map[string]string{"GRAGAS_CONFIG": shared}, []string{"check"}, 5, false},
 		{"a settings file newer than this gragas", repo, map[string]string{"GRAGAS_CONFIG": newer}, []string{"check"}, 4, false},
-		{"GRAGAS_CONFIG naming no file", repo, map[string]string{"GRAGAS_CONFIG": filepath.Join(t.TempDir(), "none.yaml")}, []string{"check"}, 4, false},
+		{"GRAGAS_CONFIG naming no file", repo, map[string]string{"GRAGAS_CONFIG": filepath.Join(t.TempDir(), "none.json")}, []string{"check"}, 4, false},
 		{"a settings file with a key written twice", repo, map[string]string{"GRAGAS_CONFIG": twice}, []string{"check"}, 5, false},
 		{"--config naming a bad file", repo, nil, []string{"check", "--config", unknownKey}, 5, false},
 		{"--config over a bad GRAGAS_CONFIG", repo, map[string]string{"GRAGAS_CONFIG": unknownKey}, []string{"check", "--config", good}, 0, false},

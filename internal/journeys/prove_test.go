@@ -122,12 +122,7 @@ func serveProofWith(t *testing.T, dir, config string, by proofBy, do func(args .
 	if by.beside != nil {
 		by.beside(tools)
 	}
-	settings, err := os.ReadFile(config)
-	if err != nil {
-		t.Fatal(err)
-	}
-	settings = append(settings, "tool-paths:\n  "+physical+":\n    standin@1.4.2: "+program+"\n"...)
-	filestest.WriteFile(t, config, settings)
+	addSettings(t, config, map[string]any{"tool-paths": map[string]any{physical: map[string]string{"standin@1.4.2": program}}})
 	if r := do("plugin", "add", authorFolder, "--apply"); r.code != 0 {
 		t.Fatalf("plugin add: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}

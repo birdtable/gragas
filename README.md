@@ -88,12 +88,13 @@ The folder on Linux and macOS is `~/.local/bin`, and on Windows `%LOCALAPPDATA%\
 
 In CI, install gragas the same way and run `gragas check`. gragas runs no linter on your code, so your CI has to run your linters itself, over the whole tree.
 
-gragas does not look for git on `PATH`, so name git by its absolute path. In the settings file, that is the `programs.git` key. The file is `$XDG_CONFIG_HOME/gragas/settings.yaml`, else `$HOME/.config/gragas/settings.yaml`; on Windows, `gragas\settings.yaml` in `%LOCALAPPDATA%`, else `%USERPROFILE%\AppData\Local`.
+gragas does not look for git on `PATH`, so name git by its absolute path. In the settings file, that is the `programs.git` key. The file is `$XDG_CONFIG_HOME/gragas/settings.json`, else `$HOME/.config/gragas/settings.json`; on Windows, `gragas\settings.json` in `%LOCALAPPDATA%`, else `%USERPROFILE%\AppData\Local`.
 
-```yaml
-version: 1
-programs:
-  git: /usr/bin/git
+```json
+{
+  "version": 1,
+  "programs": {"git": "/usr/bin/git"}
+}
 ```
 
 The `GRAGAS_GIT` variable names git too, over the `programs.git` key. [Settings](docs/settings.md) has the rest.
