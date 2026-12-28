@@ -107,7 +107,7 @@ func TestAnUpgradesSectionsAreSaidByTheirWords(t *testing.T) {
 			"a/<name>: 1 waiver re-keyed, and 3 redundant waivers kept and marked closed",
 			"b/<name>: what the source withdraws, as read today",
 			".gragas/<name>: release 1.3.0",
-			"1 placed file, each named below",
+			"1 placed file, named below",
 			"c/<name>: release 1.3.0, its commit, its fingerprint and the digest of each of its files",
 			"d/<name>: one line for this yes",
 		},

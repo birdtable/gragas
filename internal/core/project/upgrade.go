@@ -236,7 +236,11 @@ func writtenLines(in UpgradeInput, moves []WaiverMove, say func(string) string) 
 		out = append(out, SaidBy("/", m.File, say)+": the publishers this yes takes")
 	}
 	if n := len(in.Placed.Targets); n > 0 {
-		out = append(out, model.Plural(n, "placed file")+", each named below")
+		named := ", each named below"
+		if n == 1 {
+			named = ", named below"
+		}
+		out = append(out, model.Plural(n, "placed file")+named)
 	}
 	return append(out, SaidBy("/", in.Files.Lock, say)+": release "+say(in.To)+", its commit, its fingerprint and the digest of each of its files",
 		SaidBy("/", in.Files.History, say)+": one line for this yes"+takenLines(in.Taken))
