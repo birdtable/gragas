@@ -24,6 +24,8 @@ type wired struct {
 	above fs.FS
 	// below is the project's folder in that repository.
 	below string
+	// judged is what a manifest's wiring.judges is held against.
+	judged toJudge
 }
 
 // holds says whether something stands at name, one that cannot be looked at among it.

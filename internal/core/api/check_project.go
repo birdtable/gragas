@@ -218,7 +218,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, rowOf(clears))
 	}
 	bare := map[string]bareBuild{}
-	out, unheld := placedChecks(ctx, p, repo, placedCheck{bare: bare, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked})
+	onDisk := judgedAt(ctx, &p, l.Root)
+	out, unheld := placedChecks(ctx, p, repo, placedCheck{judged: onDisk, bare: bare, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked})
 	halt = errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile, unheld))
 	out = agentChecks(ctx, p, l, ask, rep.names, out)
 	ruleByDigest(out.Findings[byDigest:], repoRules(rep.Book, l.Pin.Parts()))
@@ -247,7 +248,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = wiringChecks(ctx, wiredProject{l, ask, repo}, hooks, mask, out)
 	out = ciApprovalChecks(repo, l, ships, ask.Tiers, mask, out)
 	stood := map[model.RuleID]string{}
-	out = ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, stood, rowOf(clears), l.Records.Waivers.Waivers, date, rulebook.words(), copies.notHeldRuns, gone, rulebook.manifestsOf}.check(ctx, wiredProject{l, ask, repo}, mask, out)
+	out = ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, stood, rowOf(clears), l.Records.Waivers.Waivers, date, rulebook.words(), copies.notHeldRuns, gone, rulebook.manifestsOf, onDisk}.check(ctx, wiredProject{l, ask, repo}, mask, out)
 	for _, id := range slices.Sorted(maps.Keys(stood)) {
 		out.Exempt, _ = cleared(out.Exempt, id, clears)
 	}

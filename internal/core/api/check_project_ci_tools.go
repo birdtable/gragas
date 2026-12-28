@@ -41,6 +41,8 @@ type ciTools struct {
 	// manifests the release ships of a tool and why each other was not read.
 	others  map[string]bool
 	shipped func(tool string) ([]plugin.Tool, []error)
+	// judged is what a manifest's wiring.judges is held against.
+	judged toJudge
 }
 
 // commandInCI is the command a CI job runs for tool over the whole tree, ""
@@ -196,15 +198,20 @@ func (c ciTools) notHeld(ctx context.Context, in wiredProject, mask func(string)
 // and not failed. A tool whose line holds {table} is held to its place besides,
 // whatever its rules, and with none in play too (tabled).
 func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
+	out, unjudged := c.nothingHere(ctx, in, mask, out)
 	places := in.ask.Tiers.table.Wired[string(model.WiringCI)]
 	if len(places) == 0 || in.ask.Readers.Words.Missing() != "" {
+		out.MustNotInCI = unknownMust(out, unjudged)
 		return out
 	}
 	out, unknown := c.unplugged(ctx, in, places, mask, out)
+	unknown = append(unknown, unjudged...)
 	out = c.ofOthers(in, places, mask, out)
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
 		must := mustHeldBy(c.book, c.inPlay, []string{tool}, noRow)
 		switch m := c.manifests[tool]; {
+		case c.judged.nothing(m) != "":
+			continue
 		case takesTable(m):
 			var open []model.RuleID
 			out, open = c.tabled(ctx, in, tabledTool{tool, m, must, places, mask}, out)
@@ -244,6 +251,22 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 	}
 	out.MustNotInCI = unknownMust(out, unknown)
 	return out
+}
+
+// nothingHere says of each tool with nothing to judge that no line is asked
+// for it. unknown are its must rules that no waiver clears, which nothing
+// runs and so none counts as held.
+func (c ciTools) nothingHere(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) (_ model.ProjectCheck, unknown []model.RuleID) {
+	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
+		why := c.judged.nothing(c.manifests[tool])
+		if why == "" {
+			continue
+		}
+		sayNothing(&out, mask(tool), mask(why))
+		must := mustHeldBy(c.book, c.inPlay, []string{tool}, noRow)
+		unknown = append(unknown, c.unwaived(ctx, in, "", must)...)
+	}
+	return out, unknown
 }
 
 // unplugged says of each tool that holds a must rule, and has no approved

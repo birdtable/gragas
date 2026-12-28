@@ -87,7 +87,7 @@ type ProjectWiringAsk struct {
 // so none has to be approved. A tool the release ships no adapter for gets no
 // import and no install line and is named in Without. A command line that the
 // line maker cannot make is an error that names the line, and none is printed.
-func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (model.ProjectWiring, error) {
+func ProjectWiringOf(ctx context.Context, p port.Ports, ask ProjectWiringAsk) (model.ProjectWiring, error) {
 	out := model.ProjectWiring{Schema: model.ProjectWiringSchema, Lines: []model.WiringLine{}, From: ask.From}
 	if ask.Unread != nil {
 		return model.ProjectWiring{}, ask.Unread
@@ -102,6 +102,7 @@ func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (mod
 		out.FromRules = ShownPieces(slices.Clone(ask.FromRules), ask.FromRules)
 	}
 	files := wiredAt(p.Tree, ask.Root)
+	files.judged = judgedAt(ctx, &p, ask.Root)
 	ask.peersWaived = anyWaivesPeers(slices.Concat(tools, ask.used, ask.OnTrial), ask, packageManagerBelow(files.repo, files.above))
 	for _, tool := range slices.Compact(tools) {
 		m, ok := ask.Released[tool]
