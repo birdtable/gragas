@@ -8,8 +8,9 @@ import (
 
 var (
 	// container is the quote and list marks a line of a body begins with.
-	container  = regexp.MustCompile(`^(?:[ \t]|> ?|[-*] |\d+\. )*`)
-	moduleLine = regexp.MustCompile(`^(?:import|export)\b`)
+	container = regexp.MustCompile(`^(?:[ \t]|> ?|[-*] |\d+\. )*`)
+	// a word of a module's statement ends where no letter follows, in any script
+	moduleLine = regexp.MustCompile(`^(?:import|export)(?:\P{L}|$)`)
 )
 
 // FuzzASectionsBody (tests.generated.1): a section's body is Markdown a
