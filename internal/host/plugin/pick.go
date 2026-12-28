@@ -2,8 +2,10 @@ package plugin
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/tally"
 
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
@@ -53,6 +55,7 @@ func recovered(ctx context.Context, rt wazero.Runtime, wasm []byte) (cm wazero.C
 			cm, err = nil, fmt.Errorf("the compiler panicked: %v", p)
 		}
 	}()
+	defer tally.Start("compile", fmt.Sprintf("bytes=%d module=%x", len(wasm), sha256.Sum256(wasm)))()
 	cm, err = rt.CompileModule(ctx, wasm)
 	return cm, errors.Join(err) // the same words, for compileWithin to say
 }

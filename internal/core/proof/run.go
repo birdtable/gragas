@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/tally"
 	"path"
 	"slices"
 	"strings"
@@ -408,6 +409,13 @@ type sides struct {
 // runSides runs the good side of a batch and then the bad. A side that cannot
 // be counted is an error, or, where Failed is set, the batch's fault.
 func runSides(ctx context.Context, ports port.Ports, req Request, j Job, batch []placed) (out sides, err error) {
+	folders := map[string]bool{}
+	for _, p := range batch {
+		for f := range foldersOf(p) {
+			folders[f] = true
+		}
+	}
+	defer tally.Start("batch", fmt.Sprintf("%s cases=%d folders=%d", j.Tool, len(batch), len(folders)))()
 	out.good, out.why, err = runSide(ctx, ports, req, j, batch, func(p placed) []model.File { return p.pl.Good })
 	if err == nil && out.why != model.ReasonSandboxMissing && out.why != model.ReasonToolMissing {
 		var why model.Reason
@@ -456,6 +464,7 @@ const toolAtFault = 3
 // itself. Where the first toolAtFault all fail in the batch's words, no more
 // is run and the whole job's cases from here are tool failed.
 func alone(ctx context.Context, ports port.Ports, req Request, j Job, batch []placed, whole error) ([]verdict, model.Reason, error) {
+	defer tally.Start("alone", fmt.Sprintf("%s cases=%d", j.Tool, len(batch)))()
 	out := make([]verdict, 0, len(batch))
 	var faults []error
 	same := 0
@@ -537,6 +546,11 @@ func batchesOf(todo []placed) [][]int {
 			g, alone[len(groups)] = len(groups), true
 		}
 		for ; g < len(groups); g++ {
+			if !alone[g] && crowded(used[g], at) {
+				tally.Start("closed", "path")()
+			} else if !alone[g] && joined(folders[g], in) > mostFolders {
+				tally.Start("closed", "folders")()
+			}
 			if !alone[g] && !crowded(used[g], at) && joined(folders[g], in) <= mostFolders {
 				break
 			}

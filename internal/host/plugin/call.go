@@ -3,8 +3,10 @@ package plugin
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/birdtable/gragas/internal/tally"
 	"sync/atomic"
 	"time"
 	"unicode"
@@ -149,6 +151,7 @@ func (o *opened) call(ctx context.Context, op plugin.Op, body canon.Value) ([]by
 	if err != nil {
 		return nil, fmt.Errorf("codec encode request: %w", err)
 	}
+	defer tally.Start("call", fmt.Sprintf("%s %s request=%x", o.manifest.Name, op, sha256.Sum256(req)))()
 	return timed(o.host.cfg.Clock, o.host.cfg.CallDone, o.manifest.Name, op, func() ([]byte, error) {
 		return run(ctx, callsWithin(o.host.cfg.TimeLimit), o.rt, o.cm, o.least, input{stdin: req, say: o.host.cfg.Say})
 	})
