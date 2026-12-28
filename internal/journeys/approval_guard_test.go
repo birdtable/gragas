@@ -12,16 +12,6 @@ import (
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
-// startOf is the program at bin with args, not yet started, in a run whose
-// environment is environ. commandOf's programs come through it; a journey that
-// starts the built binary or the crash child another way asks onRunnerAlone
-// before it does.
-func startOf(tb testing.TB, environ []string, bin string, args ...string) *exec.Cmd {
-	tb.Helper()
-	onRunnerAlone(tb, environ, args)
-	return exec.CommandContext(tb.Context(), bin, args...) //nolint:gosec // the binary this suite built
-}
-
 // onRunnerAlone ends the test where args records a plugin approval and the run
 // is not GitHub Actions', which sets GITHUB_ACTIONS to true on every step, as
 // gragas-dev's members that approve plugins ask it. It never skips: a skip

@@ -241,6 +241,16 @@ func command(t *testing.T, dir string, env map[string]string, args ...string) *e
 	return commandOf(t, gragasBin(t), dir, env, args...)
 }
 
+// startOf is the program at bin with args, not yet started, in a run whose
+// environment is environ. commandOf's programs come through it; a journey that
+// starts the built binary or the crash child another way asks onRunnerAlone
+// before it does.
+func startOf(tb testing.TB, environ []string, bin string, args ...string) *exec.Cmd {
+	tb.Helper()
+	onRunnerAlone(tb, environ, args)
+	return exec.CommandContext(tb.Context(), bin, args...) //nolint:gosec // the binary this suite built
+}
+
 // commandOf is the binary at bin ready to run in dir, its environment the
 // isolated one with env on top. GRAGAS_SHELL is posix, so every line to paste
 // a golden or a journey compares is the same whatever shell started the
