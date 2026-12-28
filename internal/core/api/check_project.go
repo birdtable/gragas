@@ -236,13 +236,13 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	elsewhere := judgedElsewhere(holdsFrom{book: rep.Book, judged: tool.Judged, contract: holds, unread: out.Unread, held: out.ProjectChecks, repo: repoFound})
 	unrecorded, exempt := unrecordedRules(recordedRules(rep.Book, seat), out, elsewhere, checksFile(l, ask), reached, waivedRun)
 	unplaced := unplacedRules(rep.Book, bs, sc.by, out, elsewhere, liveRows(repo, date))
-	out = notJudgedByAny(out, slices.Concat(unjudged, unrecorded, unplaced))
 	out.Exempt = append(out.Exempt, exempt...)
 	mask := loginsThen(rep.names.Mask)
 	out = baseFound(ctx, l, ask, mask, out)
 	out = wiringChecks(ctx, wiredProject{l, ask, repo}, hooks, mask, out)
 	out = ciApprovalChecks(repo, l, ships, ask.Tiers, mask, out)
-	out = ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, liveRows(repo, date), l.Records.Waivers.Waivers, date, rulebook.words()}.check(ctx, wiredProject{l, ask, repo}, mask, out)
+	out, unrun := ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, liveRows(repo, date), l.Records.Waivers.Waivers, date, rulebook.words()}.check(ctx, wiredProject{l, ask, repo}, mask, out)
+	out = notJudgedByAny(out, slices.Concat(unjudged, unrecorded, unplaced, unrun))
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}

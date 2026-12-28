@@ -30,7 +30,7 @@ func unknownMust(out model.ProjectCheck, ids []model.RuleID) int {
 
 // missingStep is the finding of a tool whose command no CI step runs, with why
 // none was found.
-func missingStep(mask func(string) string, tool, command string, open []model.RuleID, seen ciSeen, called project.CICalled) model.GateFinding {
+func missingStep(mask func(string) string, tool, command string, open []model.RuleID, seen ciSeen, called project.CICalled) []unjudgedRule {
 	why := "no file it is looked for in is there"
 	switch {
 	case seen.fault != "":
@@ -43,9 +43,14 @@ func missingStep(mask func(string) string, tool, command string, open []model.Ru
 		why = "not run by " + strings.Join(seen.read, ", ")
 	}
 	shown := shownWiring(mask, command)
-	return gateFinding(model.GateWiringMissing, "the CI step of "+mask(tool), "", 0,
-		mask(tool)+" holds "+joinRules(open)+", and no CI step runs "+strconv.Quote(shown)+": "+mask(why),
-		"add the step to your CI: "+shown+"; or, where a script of yours runs "+mask(tool)+", write a waiver for each rule it holds, whose path is that script")
+	rows := make([]unjudgedRule, 0, len(open))
+	for _, id := range open {
+		rows = append(rows, unjudgedRule{
+			id, "no CI step runs " + strconv.Quote(shown) + " (" + mask(why) + ")",
+			"add the step to your CI: " + shown + "; or, where a script of yours runs " + mask(tool) + ", write a waiver for each rule it holds, whose path is that script",
+		})
+	}
+	return rows
 }
 
 // noCommand says of a tool whose plugin gives no command that CI was not
