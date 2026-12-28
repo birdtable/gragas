@@ -178,51 +178,77 @@ func TestBulkInstructionsDoNotOutrunTheTimeLimit(t *testing.T) {
 	}
 }
 
-// drawn is the bytes drawing asks of one random_get.
-const drawn = 32 << 20
-
-// drawing is a command whose _start asks WASI n times for drawn random bytes.
+// drawing is a command whose _start calls random_get n times for one byte and
+// adds 1 to the byte at 0 after each call that came back.
 func drawing(n int) mod {
 	var body [][]byte
 	for range n {
-		body = append(body, i32c(0), i32c(drawn), op(opCall, startFn), []byte{opDrop})
+		body = append(body, i32c(1), i32c(1), op(opCall, startFn), []byte{opDrop},
+			i32c(0), i32c(0), memArg(opI32Load8, 0, 0), i32c(1), op(opI32Add), memArg(opI32Store8, 0, 0))
 	}
-	m := wasiMod(drawn/pageSize, code(body...))
+	m := wasiMod(1, code(body...))
 	m.imports = append(m.imports, wasiImport{module: "wasi_snapshot_preview1", name: "random_get", typ: len(m.types)})
 	m.types = append(m.types, fnType{params: []byte{i32, i32}, results: []byte{i32}})
 	m.exports[0].index++
 	return m
 }
 
-// TestHostCallsDoNotOutrunTheTimeLimit: a function of many WASI calls ends near
-// the time limit, in both engines.
+// startsClosed holds _start at its entry until its module is closed, and keeps
+// a view of the first byte of the module's memory, which outlives the call.
+type startsClosed struct{ count []byte }
+
+func (s *startsClosed) NewFunctionListener(api.FunctionDefinition) experimental.FunctionListener {
+	return s
+}
+
+func (s *startsClosed) Before(_ context.Context, mod api.Module, _ api.FunctionDefinition, _ []uint64, _ experimental.StackIterator) {
+	s.count, _ = mod.Memory().Read(0, 1)
+	for !mod.IsClosed() {
+		runtime.Gosched()
+	}
+}
+
+func (*startsClosed) After(context.Context, api.Module, api.FunctionDefinition, []uint64) {}
+
+func (*startsClosed) Abort(context.Context, api.Module, api.FunctionDefinition, error) {}
+
+// TestHostCallsDoNotOutrunTheTimeLimit: a function that calls WASI ends at its
+// next call once the time limit has closed its module, in both engines. The
+// calls that came back are counted, so a slow machine changes nothing; hard
+// only ends a test that hangs.
 func TestHostCallsDoNotOutrunTheTimeLimit(t *testing.T) {
 	t.Parallel()
-	const near = 5 * time.Second
-	ctx := context.WithoutCancel(t.Context())
 	for _, md := range modes() {
-		rt := wazero.NewRuntimeWithConfig(ctx, md.config())
-		t.Cleanup(func() { _ = rt.Close(ctx) })
-		if err := instantiateWASI(ctx, rt); err != nil {
-			t.Fatal(err)
-		}
-		wasi := rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions()
-		cm, least, err := compile(ctx, rt, wasi, drawing(1000).bytes(), shippedCompile(t))
-		if err != nil {
-			t.Fatal(err)
-		}
-		ended := make(chan error, 1)
-		go func() {
-			_, err := run(ctx, callsWithin(short), rt, cm, least, input{})
-			ended <- err
-		}()
-		select {
-		case err := <-ended:
-			if limitOf(err) != plugin.LimitTime {
-				t.Errorf("%s, 1000 calls of random_get under a limit of %s = %v; want over the time limit", md.name, short, err)
+		t.Run(md.name, func(t *testing.T) {
+			t.Parallel()
+			start := &startsClosed{}
+			ctx := context.WithValue(context.WithoutCancel(t.Context()), alsoListened{}, experimental.FunctionListenerFactory(start))
+			rt := wazero.NewRuntimeWithConfig(ctx, md.config())
+			t.Cleanup(func() { _ = rt.Close(ctx) })
+			if err := instantiateWASI(ctx, rt); err != nil {
+				t.Fatal(err)
 			}
-		case <-time.After(near):
-			t.Fatalf("%s, 1000 calls of random_get had not ended %s into a limit of %s", md.name, near, short)
-		}
+			wasi := rt.Module(wasi_snapshot_preview1.ModuleName).ExportedFunctionDefinitions()
+			cm, least, err := compile(ctx, rt, wasi, drawing(10).bytes(), shippedCompile(t))
+			if err != nil {
+				t.Fatal(err)
+			}
+			ended := make(chan error, 1)
+			go func() {
+				_, err := run(ctx, callsWithin(short), rt, cm, least, input{})
+				ended <- err
+			}()
+			select {
+			case err := <-ended:
+				if limitOf(err) != plugin.LimitTime {
+					t.Errorf("calls of random_get under a limit of %s = %v; want over the time limit", short, err)
+				}
+				if len(start.count) != 1 || start.count[0] != 0 {
+					t.Errorf("calls of random_get that came back in a closed module: %d; want a count of 0", start.count)
+				}
+			case <-time.After(hard):
+				t.Fatalf("calls of random_get had not ended %s into a limit of %s", hard, short)
+			}
+		})
 	}
 }
