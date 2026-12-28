@@ -1,0 +1,11 @@
+$ gragas check
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  not ready  check project: no rule was checked: .gragas/pin.json:1: rulebook
+  not fetched: release 1.0.0 of example from https://books.invalid/example.git
+  is not in the releases cache: fetch it with gragas fetch --apply; gragas check
+  runs without --ci at .github/workflows/nightly.yml:6, and would pass there
+  with nothing installed: write gragas check --ci
+    gragas fetch --apply
+--- stderr

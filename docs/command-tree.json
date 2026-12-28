@@ -329,6 +329,12 @@
       "context": "both",
       "flags": [
         {
+          "name": "ci",
+          "type": "bool",
+          "default": "false",
+          "usage": "fail where the release is not installed, as a CI job has to"
+        },
+        {
           "name": "run-point",
           "type": "string",
           "default": "",
@@ -783,6 +789,12 @@
           "type": "string",
           "default": "",
           "usage": "Where a release is fetched from: the one a project pins, or the one whose plugins are approved"
+        },
+        {
+          "name": "gragas-checksums",
+          "type": "string",
+          "default": "",
+          "usage": "The checksums.txt of this gragas release, as a file: the lock's gragas row is written from it; without it the row stays as it is"
         },
         {
           "name": "import",
@@ -2261,6 +2273,12 @@
           "type": "bool",
           "default": "false",
           "usage": "In a project, replace a changed placed file by the release's, after a yes at a terminal"
+        },
+        {
+          "name": "gragas-checksums",
+          "type": "string",
+          "default": "",
+          "usage": "The checksums.txt of this gragas release, as a file: the lock's gragas row is written from it; without it the row stays as it is"
         },
         {
           "name": "publisher",

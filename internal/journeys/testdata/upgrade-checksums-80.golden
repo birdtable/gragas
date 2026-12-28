@@ -1,0 +1,108 @@
+$ gragas upgrade --gragas-checksums checksums.txt
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+What changes
+  the lock moves from release 0.9.0 to 1.0.0 of fixture-parent: a major release
+  release 1.0.0 is the target: the newest the source lists, with no installed
+  build found
+  release 1.0.0 is held to fingerprint
+  t2:006a0c20dc08adc1a92d82f15a7a1ba9815a39f11ee322fc8d5e2d323ec8224e, which its
+  tag states
+  .gragas/pin.json moves from release 0.9.0 to 1.0.0
+  release 1.0.0 is not withdrawn, as the source's list says now
+  rule std.errors.2: should to must
+  rule std.errors.3: active to retired
+
+Consumer actions
+  none is known: release 1.0.0 ships no changelog.json
+
+What is written where
+  .gragas/.gitignore: git does not take this machine's state file, state.json,
+  holds.json, which check makes, or the folder runs/
+  .gragas/.gitattributes: git checks out gragas's records with LF line ends
+  .gragas/pin.json: release 1.0.0
+  .gragas/lock.json: release 1.0.0, its commit, its fingerprint and the digest
+  of each of its files
+  .gragas/history.jsonl: one line for this yes
+
+The gragas release the lock names
+  the lock holds gragas 1.2.3 to these sums
+  linux_amd64 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  linux_arm64 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  darwin_arm64 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  windows_amd64 aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+  they were read from the file named with --gragas-checksums
+
+Where your CI does not run gragas check --ci yet, save this as a new file in .github/workflows. It installs the gragas the lock names:
+  | name: gragas
+  | on: [push, pull_request]
+  | permissions:
+  |   contents: read
+  | jobs:
+  |   gragas:
+  |     # Linux and macOS runners. The job holds no secret.
+  |     runs-on: ubuntu-latest
+  |     env:
+  |       GRAGAS_GIT: /usr/bin/git
+  |     steps:
+  |       - uses: actions/checkout@<a full commit sha>
+  |         with:
+  |           persist-credentials: false
+  |           fetch-depth: 0
+  |       - name: install the gragas the lock names, held to the lock's sum
+  |         run: |
+  |           set -eu
+  |           stop() { echo "::error::$1"; exit 1; }
+  |           lock=.gragas/lock.json
+  |           command -v jq > /dev/null || stop "this runner has no jq to read $lock with"
+  |           case "$(uname -s)_$(uname -m)" in
+  |             Linux_x86_64) system=linux_amd64 ;;
+  |             Linux_aarch64) system=linux_arm64 ;;
+  |             Darwin_arm64) system=darwin_arm64 ;;
+  |             *) stop "gragas has no release for this kind of runner that these lines install" ;;
+  |           esac
+  |           version=$(jq -er '.gragas.version | select(test("\\A[0-9]+\\.[0-9]+\\.[0-9]+\\z"))' "$lock") ||
+  |             stop "$lock names no gragas release: gragas upgrade writes its row, from the release's checksums.txt named with --gragas-checksums"
+  |           want=$(jq -er --arg s "$system" '.gragas.sums[$s] | select(test("\\A[0-9a-f]{64}\\z"))' "$lock") ||
+  |             stop "$lock holds no sum of gragas for $system"
+  |           archive="$RUNNER_TEMP/gragas.tar.gz"
+  |           curl -fsSL -o "$archive" "https://github.com/birdtable/gragas/releases/download/v$version/gragas_${version}_$system.tar.gz" ||
+  |             stop "gragas $version could not be downloaded"
+  |           if command -v sha256sum > /dev/null; then got=$(sha256sum < "$archive"); else got=$(shasum -a 256 < "$archive"); fi
+  |           [ "${got%% *}" = "$want" ] || stop "the archive of gragas $version has another sum than $lock holds, so nothing was unpacked"
+  |           mkdir "$RUNNER_TEMP/gragas-release"
+  |           install -d -m 755 "$RUNNER_TEMP/gragas-bin"
+  |           tar -xzf - -C "$RUNNER_TEMP/gragas-release" < "$archive"
+  |           install -m 755 "$RUNNER_TEMP/gragas-release/gragas_${version}_$system/gragas" "$RUNNER_TEMP/gragas-bin/gragas"
+  |           echo "$RUNNER_TEMP/gragas-bin" >> "$GITHUB_PATH"
+  |       - name: a state folder made for this run
+  |         run: |
+  |           mkdir "$RUNNER_TEMP/gragas-state"
+  |           echo "XDG_STATE_HOME=$RUNNER_TEMP/gragas-state" >> "$GITHUB_ENV"
+  |       - name: fetch the rulebook's release
+  |         run: gragas fetch --apply
+  |       # Leave this step out where the lock names no plugin.
+  |       - name: approve what the lock pins at this commit
+  |         run: |
+  |           approved=$(gragas plugin list --json | jq '[.rows[] | select(.approved)] | length')
+  |           [ "$approved" -eq 0 ] || { echo "a plugin is approved before this run approved one"; exit 1; }
+  |           gragas plugin approve --from-lock
+  |           gragas plugin approve --from-lock --digest sha256:<the digest the plan printed> --apply
+  |       # Install the project's own packages here (npm ci, pnpm install), before
+  |       # its linters' steps: gragas installs none.
+  |       # Leave this step out where no tool of the project runs as node.
+  |       - name: a copy of node in a folder others cannot write
+  |         run: install -m 755 "$(command -v node)" "$RUNNER_TEMP/gragas-bin/node"
+  |       - name: check
+  |         run: gragas check --ci
+  |         env:
+  |           GRAGAS_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}
+This was a dry run and nothing was changed. Add --apply to make these changes.
+
+  declined   nothing was changed
+    gragas upgrade --content-hash
+t2:006a0c20dc08adc1a92d82f15a7a1ba9815a39f11ee322fc8d5e2d323ec8224e
+--gragas-checksums checksums.txt --to 1.0.0 --apply
+--- stderr

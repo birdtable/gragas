@@ -109,7 +109,7 @@ func (s *session) takeBelow() (belowPlan, model.ProjectWiring) {
 // none where sayThrough would say none.
 func (s *session) belowLines() []string {
 	if s.below == nil {
-		return nil
+		return s.workflowLines()
 	}
 	b, w := s.takeBelow()
 	if s.json || s.cutBy != nil || b.unread != nil || b.nothing() {
@@ -162,9 +162,7 @@ func wiringBlock(w model.ProjectWiring) []string {
 		default:
 			out = append(out, "Or save "+f.File+" whole:")
 		}
-		for l := range strings.SplitSeq(strings.TrimSuffix(f.Text, "\n"), "\n") {
-			out = append(out, "  | "+l)
-		}
+		out = append(out, wholeFile(f.Text)...)
 	}
 	if len(w.Remove) > 0 {
 		out = append(out, "Take these out, since gragas has no guard command and each now fails:")
@@ -174,6 +172,29 @@ func wiringBlock(w model.ProjectWiring) []string {
 	}
 	// the lines above are not all that check asks for, so they end on it
 	return append(out, "Once these are in, check names any step still to add.")
+}
+
+// wholeFile is the lines of a file a person saves.
+func wholeFile(text string) []string {
+	var out []string
+	for l := range strings.SplitSeq(strings.TrimSuffix(text, "\n"), "\n") {
+		out = append(out, "  | "+l)
+	}
+	return out
+}
+
+// workflowLines is the workflow of a plan that gives one, said once and never
+// beside a document. Every word of it is gragas's own.
+func (s *session) workflowLines() []string {
+	if s.workflow == nil || s.json || s.cutBy != nil {
+		return nil
+	}
+	text := s.workflow()
+	s.workflow = nil
+	if text == "" {
+		return nil
+	}
+	return append([]string{"Where your CI does not run gragas check --ci yet, save this as a new file in .github/workflows. It installs the gragas the lock names:"}, wholeFile(text)...)
 }
 
 // wiringLabel is the kind of a line, with the tool or the tier it is for.

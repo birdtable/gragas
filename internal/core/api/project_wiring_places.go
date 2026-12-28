@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/ordered"
@@ -136,6 +137,15 @@ func (w wired) ci() model.WiringPlace {
 		return w.in(model.WiringAsEntry, ".gitlab-ci.yml", "/gragas/script")
 	}
 	return model.WiringPlace{How: model.WiringAsEntry, Unknown: "no CI gragas knows is set up here"}
+}
+
+// workflow is the text of a whole workflow for the project, "" for one below its repository's root: the text's steps
+// run at the root.
+func (w wired) workflow(words project.Words) string {
+	if w.above != nil {
+		return ""
+	}
+	return words.Workflow
 }
 
 // config is the place in the tool's own config: the first of the names its

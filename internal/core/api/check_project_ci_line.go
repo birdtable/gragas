@@ -29,6 +29,13 @@ type ciSeen struct {
 	// broken are the files that could not be read, as paths, and why all that
 	// leaves the answer unknown.
 	broken, why []string
+	// plain are the calls of the command without its option, each as file:line.
+	plain []string
+	// unjudged is why it is not known whether there is another: a file that
+	// could not be read, a call that could not be judged, and, where no file
+	// holds the line, what a job runs that gragas does not read. A CI file of a
+	// kind gragas does not read is none of them.
+	unjudged []string
 }
 
 // isWorkflow says whether GitHub runs file: the one kind of CI file gragas
@@ -37,10 +44,12 @@ func isWorkflow(file string) bool {
 	return path.Dir(file) == workflowsFolder && slices.Contains([]string{".yml", ".yaml"}, path.Ext(file))
 }
 
-// seeCI reads the CI files places name for command.
+// seeCI reads the CI files places name for command, every one of them: a file
+// that holds the line hides no call without its option in another.
 func seeCI(words project.Words, repo fs.FS, folder string, places []string, command string) ciSeen {
 	files, unlisted := wiredFiles(repo, folder, places)
-	out := ciSeen{why: unlisted}
+	out := ciSeen{why: unlisted, unjudged: slices.Clone(unlisted)}
+	var unread []string // what the jobs run that gragas does not read
 	if len(unlisted) > 0 {
 		out.broken = []string{workflowsFolder}
 	}
@@ -49,26 +58,51 @@ func seeCI(words project.Words, repo fs.FS, folder string, places []string, comm
 		switch {
 		case errors.Is(err, fs.ErrNotExist) || err != nil && underAFile(repo, file):
 			continue
-		case errors.Is(err, errPastCap):
-			out.broken, out.why = append(out.broken, file), append(out.why, file+" is larger than the read cap")
 		case err != nil:
-			out.broken, out.why = append(out.broken, file), append(out.why, err.Error())
+			out = out.unreadable(file, err)
 		case !isWorkflow(file):
 			out.why = append(out.why, file+" is no GitHub workflow, the one kind of CI file gragas reads for the line")
 		default:
-			run := words.ReadCIRun(file, []byte(text), command, folder)
-			if run.Held {
-				out.held = file
-				return out
-			}
-			if run.Unread != "" {
-				out.why = append(out.why, run.Unread)
-			}
-			out.fault = firstSaid(out.fault, run.Fault)
+			out, unread = out.with(file, words.ReadCIRun(file, []byte(text), command, folder), unread)
 		}
 		out.read = append(out.read, file)
 	}
+	if out.held == "" {
+		out.unjudged = append(out.unjudged, unread...)
+	}
 	return out
+}
+
+// with is s and what the workflow file says, and unread with what its jobs run
+// that gragas does not read.
+func (s ciSeen) with(file string, run project.CIRun, unread []string) (ciSeen, []string) {
+	if run.Held && s.held == "" {
+		s.held = file
+	}
+	if run.Plain > 0 {
+		s.plain = append(s.plain, file+":"+strconv.Itoa(run.Plain))
+	}
+	if run.Unjudged != "" {
+		s.unjudged = append(s.unjudged, run.Unjudged)
+	}
+	if run.Unread != "" {
+		s.why = append(s.why, run.Unread)
+		if run.Unread != run.Unjudged {
+			unread = append(unread, run.Unread)
+		}
+	}
+	s.fault = firstSaid(s.fault, run.Fault)
+	return s, unread
+}
+
+// unreadable is s with one more file that could not be read, as err says.
+func (s ciSeen) unreadable(file string, err error) ciSeen {
+	why := err.Error()
+	if errors.Is(err, errPastCap) {
+		why = file + " is larger than the read cap"
+	}
+	s.broken, s.why, s.unjudged = append(s.broken, file), append(s.why, why), append(s.unjudged, why)
+	return s
 }
 
 func firstSaid(a, b string) string {

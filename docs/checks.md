@@ -203,7 +203,7 @@ The install run installs and approves a plugin on each system the way a user wou
 1. Start from a new, empty home: `HOME` set to a new, empty folder with no XDG folder set (a runner that sets one fails the leg); on Windows also `LOCALAPPDATA`, since `HOME` moves nothing there. Approvals live in the state folder (`docs/settings.md`). The settings file that names git is written below the new home, except on Windows; it holds no approval.
 2. Add the bundle by path, in the rulebook's repository: `gragas plugin add <bundle folder>`, which shows each file and the lock entry and ends 6, then the same line with `--apply`. Adding approves nothing: `gragas plugin list` then holds golangci-lint alone, not approved, and a leg where it or any other plugin reads as approved fails.
 3. Approve it by digest, on the command line: `gragas plugin approve golangci-lint@<version>` shows the digest, the tool and every grant, and ends on the line to type; that line's digest must be the one `tools.yaml` pins, and `gragas plugin approve golangci-lint@<version> --digest sha256:<digest> --apply` records the approval. No prompt is answered: a runner has no terminal (`docs/architecture.md`, 4.1).
-4. The release: with the plugin approved, `gragas release` and `gragas release tag` make the rulebook's release, and the project is pinned to it (`gragas init --kind project`), whose plugins are the ones the release ships, so nothing is added to it. A release ships a plugin's manifest and module alone, and an approval is of the digest over every file of a bundle, so the release's plugin wants an approval of its own, which `init` asks for before it writes anything: the first `init` ends 4, naming the release's content hash and the one digest over its plugins. The two files the release's tag holds are then held to the bundle's byte for byte, `gragas plugin approve --from <source> --version <version> --content-hash <hash>` shows what the approval covers and must end on that digest, the same line with `--digest sha256:<digest> --apply` approves it, and `init`, run again, ends 0.
+4. The release: with the plugin approved, `gragas release` and `gragas release tag` make the rulebook's release, and the project is pinned to it (`gragas init --kind project`, its `--gragas-checksums` naming the sums file the leg holds its archive to), whose plugins are the ones the release ships, so nothing is added to it. A release ships a plugin's manifest and module alone, and an approval is of the digest over every file of a bundle, so the release's plugin wants an approval of its own, which `init` asks for before it writes anything: the first `init` ends 4, naming the release's content hash and the one digest over its plugins. The two files the release's tag holds are then held to the bundle's byte for byte, `gragas plugin approve --from <source> --version <version> --content-hash <hash>` shows what the approval covers and must end on that digest, the same line with `--digest sha256:<digest> --apply` approves it, and `init`, run again, ends 0.
 5. The run: `gragas check`, run in the project's folder below its pin, ends green, exit 0; then, with govet switched off in the placed `.golangci.yml`, it ends on the rule's finding, exit 1. `check` takes no `-C`: run it in the project's folder.
 
 **The run's record** is each leg's job summary: the system, the release archive and its sha256 from the release's checksum file, the commit, that the home was new and empty, the plugin and the folder it came from, the approved digest that step 3 recorded, and the closing word and exit of `gragas check`. Each leg writes the digest it approved to go-release's `DIGEST_FILE`, and with `install-digest` naming both runners go-release's `check` is green only when the Linux and macOS legs each wrote one and they are the same: the systems are seen to have run the same bundle, and the pin holds it to the bundle the gragas-plugins tag rebuilds. No Windows leg runs: on Windows a settings file ends a run not ready, since the owner of the file and who may write it are not read, so git cannot be named and `plugin add` stops before the check. A leg that names no approved digest is not a run.
@@ -262,69 +262,98 @@ The full tier's `plugin-limits` member holds the host's limits to the released p
 `gragas check` over a plugin-bound rule passes only where each plugin the lock pins is approved, and approval is kept in the state folder, outside every repository (`docs/settings.md`, `docs/architecture.md`: Trust is per machine), so a clone carries none. No setting approves for a machine, and no committed file does: a digest that approved by being committed would be a clone carrying trust, and gragas cannot tell a CI runner from a person's machine, since `CI` and every such marker is a variable anyone sets.
 
 - **A person's new machine.** The person runs `gragas plugin approve <name>@<version>`, reads the digest, the tool and every grant it shows, and types the line it ends on. For every plugin of a release at once, before a project pins it, it is `gragas plugin approve --from <source> --version <version> --content-hash <hash>`, which reads the release from the releases cache, holds it to that hash and ends on a line with the one digest over its plugins. It fetches no release. Where the cache has only a copy that an installed package gave, it asks the source for the release's one tag, shows the plugins only if that tag states the same hash, and says where the copy came from. The plan of `gragas init` and of `gragas upgrade` prints that command, with the digest of the release it read, where a plugin of the release is not approved. In a project that pins a release, a run that needs a plugin of it this machine has not approved ends not ready once, before `gragas check` judges anything, names every one that is not approved, and ends on `gragas plugin approve --from-lock`, which shows them all and ends on the line with the one digest. Nothing else approves there. Where the project's lock has no row for some plugin of its release, both end not ready and name it, and no row is filled in: take `.gragas/lock.json` away and set the project up anew with `gragas init`. What the release ships is read from the copy of it that the run reads, held to the lock's fingerprint, and not from the lock: where there is no such copy, whether a row lacks is not known, and both end not ready on the command that brings one.
-- **A project's CI.** The job approves, in a state folder made for its run, what the lock pins at the commit it checked out, with `gragas plugin approve --from-lock --digest <digest> --apply`, and then runs `gragas check`. In a project that pins a release, that lock is the project's own `.gragas/lock.json`; in a rulebook's repository it is `plugins/lock.json`. The digest is the one over the name, version and bundle digest of every plugin the lock names, a harness plugin the project has not opted in to among them, and `gragas plugin approve --from-lock` ends on the line that holds it. The plan of `gragas init`, one that takes a harness in with `--agents` or out with `--no-agents` too, and of `gragas upgrade` says that line, wherever the lock it writes has a row for each plugin of its release and names other plugins than the lock before, and says to look first at what those plugins may do, which `gragas plugin approve --from-lock` shows. Where the copy of the release can't be had, the plan with `--no-agents` says that the lock's rows were not compared with it, in place of the line. `gragas check` looks for it in the files it looks for the line `gragas check` in: where the digest there is another than the lock's plugins give, and no line has theirs, it is a `wiring-missing` finding that names the files and holds the line to type; where no such line is seen, or a digest or a file can't be read, a row says that what CI approves is not known. The person's yes, on CI, is the review of the lock and of that line before they land. The command holds each bundle to the lock: where one differs from its lock entry, or the digest is another or left out, nothing of the lock is approved. gragas's own `.github/workflows/install-run.yml`, `generated-presets` and `self-check` approve in a state folder of their run too, digest by digest, and so does `task gen`'s preset step, which writes the presets with `gragas-dev preset-plugins -write` through the pinned plugins approved in a state folder of its run, so regenerating them asks no one to approve by hand. These members run on GitHub Actions alone (`GITHUB_ACTIONS`): anywhere else each is left out and says so, and on another CI it is red. Until `plugins/lock.json` is in the tree, `generated-presets`, `self-check` and that preset step run nothing: no preset is compared or written.
+- **A project's CI.** The job approves, in a state folder made for its run, what the lock pins at the commit it checked out, with `gragas plugin approve --from-lock --digest <digest> --apply`, and then runs `gragas check --ci`. In a project that pins a release, that lock is the project's own `.gragas/lock.json`; in a rulebook's repository it is `plugins/lock.json`. The digest is the one over the name, version and bundle digest of every plugin the lock names, a harness plugin the project has not opted in to among them, and `gragas plugin approve --from-lock` ends on the line that holds it. The plan of `gragas init`, one that takes a harness in with `--agents` or out with `--no-agents` too, and of `gragas upgrade` says that line, wherever the lock it writes has a row for each plugin of its release and names other plugins than the lock before, and says to look first at what those plugins may do, which `gragas plugin approve --from-lock` shows. Where the copy of the release can't be had, the plan with `--no-agents` says that the lock's rows were not compared with it, in place of the line. `gragas check` looks for it in the files it looks for the line `gragas check --ci` in: where the digest there is another than the lock's plugins give, and no line has theirs, it is a `wiring-missing` finding that names the files and holds the line to type; where no such line is seen, or a digest or a file can't be read, a row says that what CI approves is not known. The person's yes, on CI, is the review of the lock and of that line before they land. The command holds each bundle to the lock: where one differs from its lock entry, or the digest is another or left out, nothing of the lock is approved. gragas's own `.github/workflows/install-run.yml`, `generated-presets` and `self-check` approve in a state folder of their run too, digest by digest, and so does `task gen`'s preset step, which writes the presets with `gragas-dev preset-plugins -write` through the pinned plugins approved in a state folder of its run, so regenerating them asks no one to approve by hand. These members run on GitHub Actions alone (`GITHUB_ACTIONS`): anywhere else each is left out and says so, and on another CI it is red. Until `plugins/lock.json` is in the tree, `generated-presets`, `self-check` and that preset step run nothing: no preset is compared or written.
 
-Four things hold for that job, and the snippet below states each:
+Four things hold for that job, and the workflow below keeps to each:
 
 1. The workflow and the lock come from one commit: it approves only under an event whose workflow is the one at the commit it checks out (`push`, `pull_request`), and never under `pull_request_target` or `workflow_run` with a checkout of a pull request's head, where the base's workflow, token and secrets would approve a digest the head wrote.
-2. The job that approves reads with `permissions: contents: read` and uses no `secrets.`. A plugin runs under the grants it was shown, and on CI no one reads them before it runs, so what the job can reach the plugin can reach within its grants. A job that needs a secret runs as a separate job after this one.
+2. The job that approves reads with `permissions: contents: read` and uses no `secrets.`, with one exception, for a private rulebook (below). A plugin runs under the grants it was shown, and on CI no one reads them before it runs, so what the job can reach the plugin can reach within its grants. A job that needs a secret runs as a separate job after this one.
 3. The state folder is new, under `$RUNNER_TEMP` and outside the checkout, and the job holds that nothing is approved before it approves. It is never cached, uploaded or restored from another run: an approval that travelled between runs would be a committed approval by another road.
 4. The workflow holds the one digest over the lock's plugins, as the plan printed it, and never works it out itself. A pull request that changes a plugin has to change that line too, where a reviewer sees it; it doesn't stop one that changes both. A change of rules alone leaves the line as it is.
 
+`gragas init` prints this whole file for a project at its repository's root, and `gragas upgrade` prints it with the plan that gives the lock its first `gragas` row:
+
 ```yaml
+name: gragas
 on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  check:
+  gragas:
+    # Linux and macOS runners. The job holds no secret.
     runs-on: ubuntu-latest
+    env:
+      GRAGAS_GIT: /usr/bin/git
     steps:
       - uses: actions/checkout@<a full commit sha>
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: gragas from its release archive, its sum checked
-        working-directory: ${{ runner.temp }}
-        env:
-          VERSION: <the version the project uses>
+      - name: install the gragas the lock names, held to the lock's sum
         run: |
-          curl -fsSLO "https://github.com/birdtable/gragas/releases/download/v${VERSION}/gragas_${VERSION}_linux_amd64.tar.gz"
-          curl -fsSLO "https://github.com/birdtable/gragas/releases/download/v${VERSION}/checksums.txt"
-          sha256sum --check --ignore-missing checksums.txt
-          tar -xzf "gragas_${VERSION}_linux_amd64.tar.gz"
+          set -eu
+          stop() { echo "::error::$1"; exit 1; }
+          lock=.gragas/lock.json
+          command -v jq > /dev/null || stop "this runner has no jq to read $lock with"
+          case "$(uname -s)_$(uname -m)" in
+            Linux_x86_64) system=linux_amd64 ;;
+            Linux_aarch64) system=linux_arm64 ;;
+            Darwin_arm64) system=darwin_arm64 ;;
+            *) stop "gragas has no release for this kind of runner that these lines install" ;;
+          esac
+          version=$(jq -er '.gragas.version | select(test("\\A[0-9]+\\.[0-9]+\\.[0-9]+\\z"))' "$lock") ||
+            stop "$lock names no gragas release: gragas upgrade writes its row, from the release's checksums.txt named with --gragas-checksums"
+          want=$(jq -er --arg s "$system" '.gragas.sums[$s] | select(test("\\A[0-9a-f]{64}\\z"))' "$lock") ||
+            stop "$lock holds no sum of gragas for $system"
+          archive="$RUNNER_TEMP/gragas.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/birdtable/gragas/releases/download/v$version/gragas_${version}_$system.tar.gz" ||
+            stop "gragas $version could not be downloaded"
+          if command -v sha256sum > /dev/null; then got=$(sha256sum < "$archive"); else got=$(shasum -a 256 < "$archive"); fi
+          [ "${got%% *}" = "$want" ] || stop "the archive of gragas $version has another sum than $lock holds, so nothing was unpacked"
+          mkdir "$RUNNER_TEMP/gragas-release"
           install -d -m 755 "$RUNNER_TEMP/gragas-bin"
-          install -m 755 "gragas_${VERSION}_linux_amd64/gragas" "$RUNNER_TEMP/gragas-bin/gragas"
-          # for a project with node tools: a copy of node in a folder others cannot write
-          install -m 755 "$(command -v node)" "$RUNNER_TEMP/gragas-bin/node"
+          tar -xzf - -C "$RUNNER_TEMP/gragas-release" < "$archive"
+          install -m 755 "$RUNNER_TEMP/gragas-release/gragas_${version}_$system/gragas" "$RUNNER_TEMP/gragas-bin/gragas"
           echo "$RUNNER_TEMP/gragas-bin" >> "$GITHUB_PATH"
       - name: a state folder made for this run
         run: |
           mkdir "$RUNNER_TEMP/gragas-state"
           echo "XDG_STATE_HOME=$RUNNER_TEMP/gragas-state" >> "$GITHUB_ENV"
+      - name: fetch the rulebook's release
+        run: gragas fetch --apply
+      # Leave this step out where the lock names no plugin.
       - name: approve what the lock pins at this commit
         run: |
           approved=$(gragas plugin list --json | jq '[.rows[] | select(.approved)] | length')
           [ "$approved" -eq 0 ] || { echo "a plugin is approved before this run approved one"; exit 1; }
           gragas plugin approve --from-lock
           gragas plugin approve --from-lock --digest sha256:<the digest the plan printed> --apply
-      # install the project's own packages here (npm ci, pnpm install), before
-      # its linters' steps: gragas installs none
-      - run: gragas check
+      # Install the project's own packages here (npm ci, pnpm install), before
+      # its linters' steps: gragas installs none.
+      # Leave this step out where no tool of the project runs as node.
+      - name: a copy of node in a folder others cannot write
+        run: install -m 755 "$(command -v node)" "$RUNNER_TEMP/gragas-bin/node"
+      - name: check
+        run: gragas check --ci
         env:
           GRAGAS_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}
 ```
+
+Two values are typed by a person: the full commit sha of the checkout action, and the digest the plan printed. The install step reads the version and the sum of gragas from the project's `.gragas/lock.json`, and never takes a sum from the release it downloads. Where the lock has no `gragas` row, the runner has no `jq`, the download fails, the sum is another or the runner is of another kind, the step ends as an error and nothing is unpacked. `gragas upgrade` writes the row from the release's `checksums.txt`, named with `--gragas-checksums`. `gragas check --ci` fails where the release the project pins is not installed. Without `--ci`, a check that finds nothing of the release says that no rule was checked and ends with exit 0, but with exit 4 where a workflow of the project runs `gragas check` without `--ci` or can't be read, naming the file. A `gragas check` in a script, in the default of a workflow's input, or in a CI whose files gragas doesn't read, isn't seen, so type `--ci` there yourself.
 
 `GRAGAS_BASE_REF` names the branch `gragas check` compares with: on a pull request the one it merges into, on a push the default branch. On a push to the default branch itself the merge base is HEAD, which `gragas check` says in a row and is no finding. A pull request can change that line as it can the rest of the workflow, so review a change to it.
 
 `fetch-depth: 0` checks out the history: a shallow checkout holds no merge base, and `gragas check` then says what it could not judge and does not pass.
 
-gragas reads no step as run once an earlier step of the job has written to `GITHUB_ENV` or `GITHUB_PATH`, except the lines `gragas init`'s own workflow writes, so the snippet writes those lines alone and a linter's step can follow in the same job.
+gragas reads no step as run once an earlier step of the job has written to `GITHUB_ENV` or `GITHUB_PATH`, except the lines `gragas init`'s own workflow writes, so the workflow writes those lines alone and a linter's step can follow in the same job.
 
-gragas starts no program from a folder of the PATH that its group or others can write, and a hosted runner can set node up in one. The `node` line copies the program `command -v node` finds into a folder only the runner's account can write. Put it after the step that sets node up, and put every `npm install --global` before it, since npm works out its global folder from where node lies. The copy says nothing of where that node came from: it is whatever the step before set up. Leave the line out where no tool of the project runs as node.
+gragas starts no program from a folder of the PATH that its group or others can write, and a hosted runner can set node up in one. The `node` step copies the program `command -v node` finds into a folder only the runner's account can write. Put it after the step that sets node up, and put every `npm install --global` before it, since npm works out its global folder from where node lies. The copy says nothing of where that node came from: it is whatever the step before set up. Leave the step out where no tool of the project runs as node.
 
-The first `gragas plugin approve` puts what each plugin asks for in the run's log, where a reviewer reads it. On the hosted Windows image the runner's temp folder fails gragas's ownership walk and the state folder is under `LOCALAPPDATA` (`.github/scripts/install-leg.sh` says how it moves both), so the snippet is for Linux and macOS runners.
+The first `gragas plugin approve` puts what each plugin asks for in the run's log, where a reviewer reads it. Where the lock names no plugin, leave the approving step out. On the hosted Windows image the runner's temp folder fails gragas's ownership walk and the state folder is under `LOCALAPPDATA` (`.github/scripts/install-leg.sh` says how it moves both), so the workflow is for Linux and macOS runners.
 
-On a pull request the branch's own workflow runs, so a pull request can change the lock line and the workflow together. What protects the runner is what protects a person: the plugin runs only under the grants it shows, on a runner that is thrown away. What protects main is the review of both lines before the merge. No account's state folder is touched.
+**A private rulebook.** The job's `GITHUB_TOKEN` reads its own repository only, so `gragas fetch --apply` needs a credential for a rulebook in another private one. That is the one secret the job may hold. It reads that one repository and nothing else, it stands in the `env` of the fetching step alone, before the approving step, and it leaves nothing behind: no git config and no key file. A pull request from a fork gets no secret, so its fetching step fails. Don't use `pull_request_target` to get round that.
+
+On a pull request the branch's own workflow runs, so a pull request can change the lock line and the workflow together. What protects the runner is what protects a person: the plugin runs only under the grants it shows, on a runner that is thrown away. What protects main is the review before the merge: have an owner review every change to `.github/workflows/` and to `.gragas/lock.json`, and make this job a required status check of the branch. No account's state folder is touched.
 
 ## The delegated cgroup
 

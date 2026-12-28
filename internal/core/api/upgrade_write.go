@@ -201,6 +201,15 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	u.targets = append(append(u.targets, w.placed.Targets...), w.agents.targets...)
 	next := w.nextLock(u.in, got.to.held)
 	next.Package = got.place
+	u.warning = movedTagSection(u.in.To, got.to.moved)
+	var rowLines []string
+	if next.Gragas, rowLines, err = gragasRow(w.r.stamp, w.r.checksums, next.Gragas); err != nil {
+		return upgrading{}, err
+	}
+	if held := w.r.lock.Gragas.Version; next.Gragas.Version != held {
+		u.in.Gragas = &project.GragasMove{From: held, To: next.Gragas.Version}
+		u.workflow = firstWorkflow(w.r.p, l, held)
+	}
 	if w.folders != nil {
 		next.Plugins, next.Written = w.agents.plugins, w.agents.written
 	}
@@ -208,6 +217,11 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	if u.onCI, err = ciSections(w.r.lock.Plugins, next.Plugins, w.r.say); err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
 	}
+	// no line of it holds a word of the project or its source, so the shown
+	// form is the section itself
+	u.row = model.Section{Title: "The gragas release the lock names", Lines: rowLines}
+	shown := u.row
+	u.row.Shown = &shown
 	data, err := project.WriteLockRecord(next)
 	if err != nil {
 		return upgrading{}, fmt.Errorf("upgrade: %w", err)
@@ -254,10 +268,13 @@ func (w upgradeWrite) nextPin(in project.UpgradeInput, got upgradeGot) (model.Ta
 // nextLock is the lock moved to the release held: its commit, its fingerprint
 // and the digest of each of its files, and of each file it places. The other
 // tool files and the plugins the lock names stay, since an upgrade installs
-// neither; the entry and the list of a harness are files' to set.
+// neither; the entry and the list of a harness are files' to set. Where the
+// release stays, so does the commit the lock names it at: a tag that moved is
+// said (movedTagSaid), and never written over the lock's.
 func (w upgradeWrite) nextLock(in project.UpgradeInput, held release.Fetched) model.LockRecord {
 	next := *w.r.lock
-	next.Release, next.Version, next.Commit, next.Fingerprint = in.Rulebook, in.To, held.Commit, held.Hash
+	next.Release, next.Version, next.Fingerprint = in.Rulebook, in.To, held.Hash
+	next.Commit = heldCommit(*w.r.lock, next.Release, next.Version, next.Fingerprint, held.Commit)
 	next.Tools = slices.Concat([]model.LockFile{}, w.placed.Tools)
 	next.Files = make([]model.LockFile, 0, len(held.List.Files))
 	for _, f := range held.List.Files {

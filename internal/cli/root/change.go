@@ -88,6 +88,7 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 		line = s.heldLine
 	}
 	pr.cmd, pr.change, pr.next = c, ch, line
+	s.workflow = ch.Workflow
 	code := s.plan(ctx, pr)
 	s.holdAsked(ch.Asked())
 	return code

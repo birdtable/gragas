@@ -76,10 +76,66 @@ func TestALockWithAnotherFingerprintAtOneVersionIsAFinding(t *testing.T) {
 				}
 			}
 			said := slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool {
-				return strings.HasPrefix(n.Msg, "whether the lock's fingerprint changed") && strings.Contains(n.Msg, c.unchecked)
+				return strings.HasPrefix(n.Msg, "whether the lock's fingerprint or gragas row changed") && strings.Contains(n.Msg, c.unchecked)
 			})
 			if said != (c.unchecked != "") {
 				t.Errorf("not checked: %+v, want a row on the lock's fingerprint: %t, saying %q", got.NotChecked, c.unchecked != "", c.unchecked)
+			}
+		})
+	}
+}
+
+// TestALockWhoseGragasRowNoRunWritesIsAFinding: the row is held to the merge
+// base's, also where the rulebook's release moved. Risk: an edit of the lock
+// makes CI take another archive under a release's own number, or empties the
+// row so that a second change brings other sums.
+func TestALockWhoseGragasRowNoRunWritesIsAFinding(t *testing.T) {
+	t.Parallel()
+	row := func(version, c string) model.LockGragas {
+		s := strings.Repeat(c, 64)
+		return model.LockGragas{Version: version, Sums: model.GragasSums{DarwinArm64: s, LinuxAmd64: s, LinuxArm64: s, WindowsAmd64: s}}
+	}
+	was := model.LockRecord{Release: "example", Version: "1.0.0", Commit: strings.Repeat("ab", 20), Fingerprint: "t2:" + strings.Repeat("a", 64),
+		Files: []model.LockFile{}, Tools: []model.LockFile{}, Plugins: []model.LockPlugin{}, Gragas: row("0.9.0", "a")}
+	for name, c := range map[string]struct {
+		release, version string
+		now              model.LockGragas
+		says             string
+	}{
+		"the same row":                   {"example", "1.0.0", was.Gragas, ""},
+		"a newer gragas":                 {"example", "1.0.0", row("0.10.0", "b"), ""},
+		"other sums":                     {"example", "1.0.0", row("0.9.0", "b"), "to other sums"},
+		"other sums in an upgrade":       {"example", "1.2.0", row("0.9.0", "b"), "to other sums"},
+		"other sums of another rulebook": {"other", "1.0.0", row("0.9.0", "b"), "to other sums"},
+		"emptied":                        {"example", "1.0.0", model.LockGragas{}, "names no gragas release"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			base, err := project.WriteLockRecord(was)
+			if err != nil {
+				t.Fatal(err)
+			}
+			files := map[string]string{"a.go": "package p\n"}
+			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "gragas", "record-store-mutation-1")), files, "go")
+			now := was
+			now.Release, now.Version, now.Gragas = c.release, c.version, c.now
+			l.Records.Lock = &now
+			w.SeedRepo(l.Root, porttest.Repo{Index: files,
+				Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"},
+				Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: map[string]string{project.LockPath: string(base)}}}})
+			a := asked()
+			a.BaseRef = "origin/main"
+			a.OpenHistory = func() (port.History, error) { return w.Ports().History, nil }
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found := ofKind(got, model.GateLockChanged)
+			switch {
+			case c.says == "" && len(found) != 0:
+				t.Errorf("findings %+v, want none", found)
+			case c.says != "" && (len(found) != 1 || !strings.Contains(found[0].Msg, c.says)):
+				t.Errorf("findings %+v, want one that says %q; not checked: %+v", found, c.says, got.NotChecked)
 			}
 		})
 	}

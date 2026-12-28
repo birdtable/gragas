@@ -12,8 +12,9 @@ import (
 )
 
 // newFiles are the files the lines name that are not there yet, in the order the lines first name them, each whole or
-// with why gragas makes none. A line that is offered and that no check reads for is left out.
-func newFiles(lines []model.WiringLine) []model.WiringFile {
+// with why gragas makes none. workflow is the text of a CI file, "" where the project cannot take it. A line that is
+// offered and that no check reads for is left out.
+func newFiles(lines []model.WiringLine, workflow string) []model.WiringFile {
 	var names []string
 	in := map[string][]model.WiringLine{}
 	for _, l := range lines {
@@ -28,6 +29,10 @@ func newFiles(lines []model.WiringLine) []model.WiringFile {
 	}
 	var out []model.WiringFile
 	for _, name := range names {
+		if in[name][0].Kind == model.WiringCI {
+			out = append(out, newCIFile(name, workflow))
+			continue
+		}
 		out = append(out, newFile(name, in[name]))
 	}
 	return out
@@ -35,8 +40,18 @@ func newFiles(lines []model.WiringLine) []model.WiringFile {
 
 const noForm = "gragas makes no whole file of this form: put its lines in by their places"
 
-// noCI is why a CI file is not given whole: it would be red without a step that installs gragas.
-const noCI = "gragas has no step that installs it in CI yet: put each line into a workflow of yours, by its place"
+// noCI is why a CI file is not given whole.
+const noCI = "gragas gives the whole file for GitHub Actions alone, and for a project at its repository's root: " +
+	"put the line into a job of yours, after the steps that install gragas and fetch the release"
+
+// newCIFile is the CI file name whole, where it is a GitHub workflow and there is a text for it. The install in it has
+// to stand before the line, so the file is one shipped text, not made of its lines.
+func newCIFile(name, workflow string) model.WiringFile {
+	if workflow == "" || !isWorkflow(name) {
+		return model.WiringFile{File: name, Unknown: noCI}
+	}
+	return model.WiringFile{File: name, Text: workflow}
+}
 
 // newFile is the file name made of lines, in the one form their places share.
 func newFile(name string, lines []model.WiringLine) model.WiringFile {
@@ -55,9 +70,6 @@ func newFile(name string, lines []model.WiringLine) model.WiringFile {
 	}
 	if !ok {
 		out.Text, out.Unknown = "", noForm
-	}
-	if lines[0].Kind == model.WiringCI {
-		out.Unknown = noCI
 	}
 	return out
 }

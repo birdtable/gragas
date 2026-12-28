@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:8a39a05a4708c062477543db8d099d2db54efb872e093890921c6e779d41e4d0`
+Listing digest: `sha256:541688a39fa450212ecbe6b3abd1b54b34fc85997b0d51e4af70170fba2575b6`
 
-Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
+Listing sum: `fa3092a253540fe3f813c78a0ee8e9bf8143f2f6da2115a64fc2ae7308d510b9`
 
 ## internal/port
 
@@ -219,7 +219,7 @@ Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 
 ## internal/model
 
-1030 exported names.
+1034 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -325,6 +325,7 @@ Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 - `CheckerRow` (type) **internal**: `` struct{Name string `json:"name"`; Tool string `json:"tool"`; Publisher string `json:"publisher"`; Rulebook string `json:"rulebook"`; ByReference bool `json:"by_reference"`} `` - CheckerRow is one artifact of checker code as the tools listing shows it: the rulebook's own under the rulebook's name, an import's by reference under the import's.
 - `CheckersDir` (const) **internal**: `= "checkers"` - CheckersDir is the folder of a rulebook that holds its checker code, one folder per artifact, each with its declaration (architecture 7.1).
 - `ChecksOf` (func) **internal**: `func(rows []HeldRow, rule string) []HeldRow` - ChecksOf are the rows of one rule.
+- `ChecksumsLimit` (const) **internal**: `= 64 << 10` - ChecksumsLimit is the most bytes a release's checksums.txt may hold.
 - `Choice` (type) **internal**: `struct{Label, Blurb, Value string; Gap bool}` - Choice is one row of a menu: what it is called, what it does and the value picking it answers.
 - `Citation` (type) **internal**: `` struct{Ref string `json:"ref"`; Where string `json:"where,omitempty"`; Says string `json:"says,omitempty"`; Backs Backing `json:"backs"`} `` - Citation is one use of a source by a rule.
 - `Cites` (type) **internal**: `` struct{Sources []string `json:"sources,omitempty"`; Rules []RuleID `json:"rules,omitempty"`; Bindings []string `json:"bindings,omitempty"`} `` - Cites are what a decision rests on.
@@ -558,7 +559,7 @@ Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 - `GateInstalledFileDiffers` (const) **internal**: `GateKind = "installed-file-differs"` - GateInstalledFileDiffers is a file the lock holds a digest for that the project's copy holds with another digest, or does not hold: a file of the release in the project's installed build, or one init placed below .gragas/presets; or a placed file that is not what the release and the project's own settings make now.
 - `GateKind` (type) **internal**: `string` - GateKind is what one finding of a rulebook's gate is about: history held against the merge base, a pin, or a trial (S14, S40, A38).
 - `GateKinds` (func) **internal**: `func() []GateKind` - GateKinds are the kinds in the order a listing groups them: the history's, then the link's.
-- `GateLockChanged` (const) **internal**: `GateKind = "lock-changed"` - GateLockChanged is a lock whose fingerprint is not the merge base's, its release and version the same: one release has one fingerprint.
+- `GateLockChanged` (const) **internal**: `GateKind = "lock-changed"` - GateLockChanged is a lock whose fingerprint is not the merge base's, its release and version the same, or whose gragas row lost its release or holds it to other sums: one release has one fingerprint and one set of sums.
 - `GateNames` (const) **internal**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
 - `GateNoAdapter` (const) **internal**: `GateKind = "binding with no adapter"` - GateNoAdapter is a binding to a tool no installed plugin serves, which the identity does not list as hand-written.
 - `GateNoBuildInstalled` (const) **internal**: `GateKind = "no-build-installed"` - GateNoBuildInstalled is a project with a lock and no installed build of the release, where a tool reads its release from one: its plugin says where a build lies and builds nothing.
@@ -604,6 +605,7 @@ Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 - `GateZeroBy` (const) **internal**: `GateKind = "planned past its zero-by"` - GateZeroBy is a must or should rule that no effective binding holds (planned) past the zero-by date it names.
 - `Goal` (type) **internal**: `struct{Files []Input}` - A Goal is what must hold once the plan is applied: the digest each written file has afterwards.
 - `Governance` (type) **internal**: `` struct{Contribution Contribution `json:"contribution"`; CheckerPublishers []string `json:"checker_publishers,omitempty"`; CheckerSecondReviewer bool `json:"checker_second_reviewer,omitempty"`; CheckerProof ProofLevel `json:"checker_proof,omitempty"`; DecisionRequired bool `json:"decision_required"`; TrialReleases int `json:"trial_releases"`; ReviewDays int `json:"review_days"`} `` - Governance is what a rulebook publishes about changing it.
+- `GragasSums` (type) **internal**: `` struct{DarwinArm64 string `json:"darwin_arm64"`; LinuxAmd64 string `json:"linux_amd64"`; LinuxArm64 string `json:"linux_arm64"`; WindowsAmd64 string `json:"windows_amd64"`} `` - GragasSums are the sha256 of the four archives of a release, each 64 lower-case hex digits, by the system the archive is for.
 - `GrantAdded` (const) **internal**: `= "added"` - Grant changes, as a later approval is compared with the plugin's prior one by the grants' ids and digests.
 - `GrantChange` (type) **internal**: `` struct{ID string `json:"id"`; Change string `json:"change"`} `` - GrantChange is one grant that differs between the prior approval of a plugin and the bundle in hand: Change is GrantAdded, GrantRemoved or GrantChanged.
 - `GrantChanged` (const) **internal**: `= "changed"` - GrantChanged is a grant whose id is in both and whose digest is not: its scope or its program changed in place.
@@ -718,8 +720,9 @@ Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 - `LiveRule` (func) **internal**: `func(r Rule) bool` - LiveRule says whether a rule is a rule of the release: active or trial.
 - `Lock` (type) **internal**: `string` - Lock names one of the three locks a run takes.
 - `LockFile` (type) **internal**: `` struct{Path string `json:"path"`; Digest string `json:"digest"`} `` - LockFile is a file the lock holds by digest.
+- `LockGragas` (type) **internal**: `` struct{Version string `json:"version"`; Sums GragasSums `json:"sums"`} `` - LockGragas is one release of gragas, held by the sums its checksums.txt stated when the lock was written.
 - `LockPlugin` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest string `json:"digest"`} `` - LockPlugin is a plugin entry of the lock.
-- `LockRecord` (type) **internal**: `` struct{Format int `json:"format"`; Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Package string `json:"package"`; Files []LockFile `json:"files"`; Tools []LockFile `json:"tools"`; Plugins []LockPlugin `json:"plugins"`; Written []WrittenFile `json:"written"`} `` - LockRecord is the lock of a project in its final form: what the release resolved to and the digests that hold it, read from and written to .gragas/lock.json.
+- `LockRecord` (type) **internal**: `` struct{Format int `json:"format"`; Release string `json:"release"`; Version string `json:"version"`; Commit string `json:"commit"`; Fingerprint string `json:"fingerprint"`; Package string `json:"package"`; Files []LockFile `json:"files"`; Tools []LockFile `json:"tools"`; Plugins []LockPlugin `json:"plugins"`; Written []WrittenFile `json:"written"`; Gragas LockGragas `json:"gragas"`} `` - LockRecord is the lock of a project in its final form: what the release resolved to and the digests that hold it, read from and written to .gragas/lock.json.
 - `LockRecord.ReleaseFingerprint` (method) **internal**: `func() string` - ReleaseFingerprint is the fingerprint the lock holds its release to, or "" when there is no lock.
 - `LockRecord.ReleaseVersion` (method) **internal**: `func() string` - ReleaseVersion is the release the lock holds, or "" when there is no lock.
 - `LockRecord.WrittenFiles` (method) **internal**: `func() []WrittenFile` - WrittenFiles are the files gragas wrote through a plugin, as the lock lists them, or none when there is no lock.
@@ -760,6 +763,7 @@ Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 - `NewTerm` (type) **internal**: `struct{Slug string; Definition string; Literal string; Files PlanFiles}` - NewTerm is the request of term new: a word the rulebook defines once.
 - `Newest` (func) **internal**: `func(versions []string) string` - Newest is the highest of versions, each major.minor.patch, by number and not by text, or "" for none: 1.10.0 is above 1.9.0.
 - `NotChecked` (type) **internal**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Left *RulesLeft `json:"left,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Msg string `json:"msg"`} `` - NotChecked is a row of the project check that says something was not judged.
+- `NotInstalled` (type) **internal**: `` struct{Said string `json:"said"`; NoRule bool `json:"no_rule_checked"`; Next string `json:"next,omitempty"`} `` - NotInstalled is a check that found nothing of the release where the project should have it installed.
 - `NotRead` (type) **internal**: `` struct{Tool string `json:"tool"`; Why string `json:"why"`} `` - NotRead is a tool whose effective config could not be read, with the reason.
 - `NotReady` (const) **internal**: `Word = "not ready"` - The eight closing words.
 - `Note` (type) **internal**: `struct{Text string}` - Note is a supporting line, less loud than the rest.
@@ -865,7 +869,7 @@ Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 - `PresetYAML` (const) **internal**: `PresetFormat = "yaml"` - The three preset formats.
 - `Problem` (type) **internal**: `struct{Line int; Msg string}` - Problem is one way a document fails a schema: the line of the place in the document that failed (0 when unknown) and a sentence saying how.
 - `ProgramKind` (type) **internal**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Description string `json:"description,omitempty"`} `` - ProgramKind is a named trait of a program, such as service or library.
-- `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Suppressed []SuppressedRule `json:"suppressed,omitzero"`; OwnCounted bool `json:"-"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`; Holds *HoldsRecord `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
+- `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Suppressed []SuppressedRule `json:"suppressed,omitzero"`; OwnCounted bool `json:"-"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`; NotInstalled *NotInstalled `json:"nothing_installed,omitempty"`; Holds *HoldsRecord `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.HeldByOwnCheck` (method) **internal**: `func() []string` - HeldByOwnCheck is HeldByOwnCheck of the check's rows.
 - `ProjectCheck.Left` (method) **internal**: `func(otherParts bool) (rules, must int)` - Left is how many rules the rows of p leave unchecked for the one reason, otherParts, and how many of those are a must.
 - `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, each must rule nothing judged, and each a missing build left unread.
@@ -2504,6 +2508,9 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `3246a6c73150ea928a72ae152a713f0f866687da7525f53d266ab858d9d3e4f7` Contract 3.1: model.HoldsRecord gains OwnUnexplained and Suppressed, and the holds document and its TypeScript the members own_unexplained and suppressed, each required and null where it was not counted; model.ProjectCheck says whether its own lines were counted. Internal.
 - step `55819b184af766c37d3afa9bd79395b1b10e812067c89a1d56c1a5e26ba545ca` model.DocumentsEngine names 0.9.0, the first release that writes contract 3.1. Internal.
 - step `f62b9d7f84c99cdb6fbe50ebeeadd5ebd7d38d795faae0b46de6f24e90e03df0` model.DocumentsEngine names 0.9.0, since 0.8.0 is released at contract 3.0. Internal.
+- step `3162be128086cc1a0a326242f152adc01b5c0043b348ffb7369f6175ff3d7997` model.LockRecord gains Gragas, a release of gragas held by the sums of its archives, with the types model.LockGragas and model.GragasSums. Internal.
+- step `75c93e97a7422ff4d54b79d7efda1bf58cafa56a914530122743f7b826f75794` model gains ChecksumsLimit, the most bytes a release's checksums.txt may hold, read by the command and by the one reader of the file; GateLockChanged covers a gragas row no run writes. Internal.
+- step `14532800087437b9975137ee1e86ab3741a2f1991a0bd7a22f0f9f536f8e6e7b` model.ProjectCheck gains NotInstalled, with the type of that name: what a project's check says first where nothing of the release is installed, and whether a rule was checked at all. check --json writes it as nothing_installed. GateNoBuildInstalled and GatePackageNotThere fail a check run with --ci. Internal.
 - step `b15f76938da9a7f5297806c32a57128d1ef4a1c7b407e5ab7e0ba1e0d3a29269` model.Sign names its dimension and tag, model.TagName takes a dimension's own name off any tag id, and init and check look for the tags of every dimension.
 - step `9f10c311ca06274592ae9299874182de91f1d820285ed87133bd2c13a232a80e` model.GateFinding gains Counts, the rules a finding that lists several stands for, so the closing line counts each. Not in the JSON. Internal.
 - step `3ca8a59f4044b7fc8bef6c967ba17cea4f3367ed56b568597dfc86cf9bb6072c` model.ProjectExplained gains Unit and model.ObservedEntry gains Elsewhere, both left out when empty, so explain in a project of several packages says which one it answered for and where an entry stands otherwise.

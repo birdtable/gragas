@@ -21,18 +21,19 @@ func ciFile(steps string) string {
 // Risk: a lost CI line isn't said.
 func TestTheCILineIsAStepThatRunsIt(t *testing.T) {
 	t.Parallel()
-	plain := "      - run: gragas check\n"
+	plain := "      - run: gragas check --ci\n"
 	for name, c := range map[string]struct {
 		files map[string]string
 		held  bool
 	}{
 		"the plain step":            {map[string]string{wiredCI: ciFile(plain)}, true},
-		"another command after &&":  {map[string]string{wiredCI: ciFile("      - run: gragas check && echo done\n")}, true},
+		"another command after &&":  {map[string]string{wiredCI: ciFile("      - run: gragas check --ci && echo done\n")}, true},
 		"in a second workflow":      {map[string]string{wiredCI: ciFile("      - run: true\n"), ".github/workflows/z.yml": ciFile(plain)}, true},
-		"a step's name":             {map[string]string{wiredCI: ciFile("      - name: gragas check\n        run: true\n")}, false},
-		"a failing let by":          {map[string]string{wiredCI: ciFile("      - run: gragas check || true\n")}, false},
-		"only said":                 {map[string]string{wiredCI: ciFile("      - run: echo \"gragas check\"\n")}, false},
-		"another command":           {map[string]string{wiredCI: ciFile("      - run: gragas check --help\n")}, false},
+		"a step's name":             {map[string]string{wiredCI: ciFile("      - name: gragas check --ci\n        run: true\n")}, false},
+		"a failing let by":          {map[string]string{wiredCI: ciFile("      - run: gragas check --ci || true\n")}, false},
+		"only said":                 {map[string]string{wiredCI: ciFile("      - run: echo \"gragas check --ci\"\n")}, false},
+		"another command":           {map[string]string{wiredCI: ciFile("      - run: gragas check --ci --help\n")}, false},
+		"without its option":        {map[string]string{wiredCI: ciFile("      - run: gragas check\n")}, false},
 		"a job that never runs":     {map[string]string{wiredCI: "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    if: false\n    steps:\n" + plain}, false},
 		"a job whose failing is ok": {map[string]string{wiredCI: "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    continue-on-error: true\n    steps:\n" + plain}, false},
 		"no change starts it":       {map[string]string{wiredCI: "on: workflow_dispatch\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n" + plain}, false},
@@ -59,7 +60,7 @@ func TestAnotherCIThanGitHubsIsNotReadForTheLine(t *testing.T) {
 	t.Parallel()
 	files := wired()
 	delete(files, wiredCI)
-	files[".gitlab-ci.yml"] = "a:\n  script:\n    - gragas check\n"
+	files[".gitlab-ci.yml"] = "a:\n  script:\n    - gragas check --ci\n"
 	got := wiringOf(t, files)
 	rows := notKnown(got)
 	if len(rows) != 1 || !strings.Contains(rows[0], ".gitlab-ci.yml") || len(ofKind(got, model.GateWiringMissing)) != 0 {
@@ -78,7 +79,7 @@ func TestAnotherCIThanGitHubsIsNotReadForTheLine(t *testing.T) {
 func TestALineThatDoesNotCountIsSaidBesideAnUnreadCall(t *testing.T) {
 	t.Parallel()
 	files := wired()
-	files[wiredCI] = ciFile("      - run: gragas check || true\n") + "  b:\n    uses: o/r/.github/workflows/x.yml@v1\n"
+	files[wiredCI] = ciFile("      - run: gragas check --ci || true\n") + "  b:\n    uses: o/r/.github/workflows/x.yml@v1\n"
 	got := wiringOf(t, files)
 	rows := notKnown(got)
 	if len(rows) != 1 || !strings.Contains(rows[0], "another workflow") || !strings.Contains(rows[0], "so that its failing counts") ||

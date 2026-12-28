@@ -20,7 +20,7 @@ const (
 	tabledLine = "runner node_modules/@example/rules/checks/start.x --table sha256:22"
 	oldLine    = "runner node_modules/@example/rules/checks/start.x --table sha256:11"
 	safeTop    = "on: [push]\npermissions:\n  contents: read\njobs:\n"
-	checkStep  = "      - run: gragas check\n"
+	checkStep  = "      - run: gragas check --ci\n"
 	lineStep   = "      - run: " + tabledLine + "\n"
 	safeCI     = safeTop + "  a:\n    runs-on: ubuntu-latest\n    steps:\n" + checkStep + lineStep
 	// unsafeJob starts the file with no check before it.

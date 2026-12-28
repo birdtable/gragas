@@ -139,7 +139,7 @@ func ProjectWiringOf(_ context.Context, p port.Ports, ask ProjectWiringAsk) (mod
 		return model.ProjectWiring{}, err
 	}
 	out.Lines = stopAtTheFirst(append(out.Lines, own...), ask.Words.read)
-	out.Files = withoutFirstLine(newFiles(out.Lines), ask.Words.read)
+	out.Files = withoutFirstLine(newFiles(out.Lines, files.workflow(ask.Words.read)), ask.Words.read)
 	out.Remove = removedLines(p, ask.Root, ask.Tiers)
 	return out, nil
 }
@@ -224,6 +224,10 @@ func ownLines(ask ProjectWiringAsk, files wired, ignore []string) ([]model.Wirin
 	if err != nil {
 		return nil, fmt.Errorf("the line that runs check: %w", err)
 	}
+	inCI, err := lineOrWords(ask.Line, []string{"gragas", "check", "--ci"})
+	if err != nil {
+		return nil, fmt.Errorf("the line that runs check in CI: %w", err)
+	}
 	rules, err := stagedRulesLine(ask.Line)
 	if err != nil {
 		return nil, fmt.Errorf("the line that lists the staged files' rules: %w", err)
@@ -249,7 +253,7 @@ func ownLines(ask ProjectWiringAsk, files wired, ignore []string) ([]model.Wirin
 	out := []model.WiringLine{
 		hook(model.TierPreCommit, "gragas", check, ""),
 		hook(model.TierPrePush, "gragas", check, ""),
-		atPlace(model.WiringLine{Kind: model.WiringCI, Text: check}, files.ci(), needs+"; after the install"),
+		atPlace(model.WiringLine{Kind: model.WiringCI, Text: inCI}, files.ci(), needs+"; after the install"),
 		atPlace(pointer, files.in(model.WiringAsLine, "AGENTS.md", ""), "the line that points the agent at the rules"),
 	}
 	// the CI's node step stands before the line that runs check
