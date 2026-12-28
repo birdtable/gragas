@@ -3,50 +3,20 @@ $ gragas check
 gragas  v1.2.3 (abc1234) go<version>
 
 Findings that end the check
-kind            about               what is wrong, and the fix
-tier-contract   Taskfile.yml:2      gates.command.1 (task pre-commit): no task
-                                    pre-commit Fix: mend what this names, or
-                                    write an exception for the rule with its end
-                                    day in gate/exemptions.yaml
-tier-contract   Taskfile.yml:2      gates.command.1 (task pre-push): no task
-                                    pre-push Fix: mend what this names, or write
-                                    an exception for the rule with its end day
-                                    in gate/exemptions.yaml
-tier-contract   Taskfile.yml:2      gates.command.1 (task full): no task full
-                                    Fix: mend what this names, or write an
-                                    exception for the rule with its end day in
-                                    gate/exemptions.yaml
-tier-contract   Taskfile.yml:2      gates.command.1 (task release): no task
-                                    release Fix: mend what this names, or write
-                                    an exception for the rule with its end day
-                                    in gate/exemptions.yaml
-tier-contract   Taskfile.yml:2      gates.command.1 (task land landing): no task
-                                    landing: the land job, which runs pre-push
-                                    then full on the merged tree before main
-                                    Fix: mend what this names, or write an
-                                    exception for the rule with its end day in
-                                    gate/exemptions.yaml
-tier-contract   .githooks/pre-push  gates.hooks.1 (task pre-push hook): the hook
-                                    .githooks/pre-push is there and cannot be
-                                    read inside the repository (read
-                                    .githooks/pre-push: it is a folder, not a
-                                    file), so what it calls is not checked Fix:
-                                    mend what this names, or write an exception
-                                    for the rule with its end day in
-                                    gate/exemptions.yaml
-wiring-missing  the CI line         the line "gragas check" is missing: not run
-                                    by .github/workflows/ci.yml Fix: add to an
-                                    entry of the list at /jobs/gragas/steps in
-                                    .github/workflows/gragas.yml, which is not
-                                    there yet; on GitHub Actions, give that step
-                                    the env GRAGAS_BASE_REF: origin/${{
-                                    github.base_ref ||
-                                    github.event.repository.default_branch }}
-                                    and the checkout fetch-depth: 0, or check
-                                    finds no merge base; after the install:
-                                    gragas check
+kind            about        what is wrong, and the fix
+wiring-missing  the CI line  the line "gragas check" is missing: not run by
+                             .github/workflows/ci.yml Fix: add to an entry of
+                             the list at /jobs/gragas/steps in
+                             .github/workflows/gragas.yml, which is not there
+                             yet; on GitHub Actions, give that step the env
+                             GRAGAS_BASE_REF: origin/${{ github.base_ref ||
+                             github.event.repository.default_branch }} and the
+                             checkout fetch-depth: 0, or check finds no merge
+                             base; after the install: gragas check
 
 Not checked
+  the tier contract belongs to gates, and what it found of the rules of gates
+  ends no check: the pin does not follow gates
   systems: none declared in .gragas/systems, so one build and one lint member
   are asked for
   names: no list named, so the names check did not run
@@ -64,6 +34,6 @@ Not checked
   whether CI runs task, which holds go.errors.1, was not checked: no approved
   plugin of it says how it is run
 
-  findings   7 findings, 0 exempt, 8 not checked, 0 not judged, 1 MUST rule not
+  findings   1 finding, 0 exempt, 9 not checked, 0 not judged, 1 MUST rule not
   known to run in CI
 --- stderr
