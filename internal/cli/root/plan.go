@@ -80,11 +80,16 @@ func (s *session) plan(ctx context.Context, pr planRun) int {
 	if fresh {
 		pr.next = ""
 	}
-	return run.Run(ctx, planHost{s}, run.Plan{
+	code := run.Run(ctx, planHost{s}, run.Plan{
 		Path: pr.cmd.CommandPath(), Takes: pr.cmd.Flags().Lookup(strings.TrimPrefix(applyFlag, "--")) != nil,
 		Applying: err == nil && applying, OnlyAsked: fresh, Change: pr.change, Next: pr.next, Held: hidden, Ask: pr.ask,
 		Name: pr.name, What: pr.what, Confirmed: pr.confirmed, Mask: mask,
 	})
+	// the answer holds no section of a plan
+	if named, ok := pr.change.(interface{ Weaker() []string }); ok {
+		s.weaker = named.Weaker()
+	}
+	return code
 }
 
 // planHost is the session as the form's Host.

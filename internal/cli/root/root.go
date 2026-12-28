@@ -173,6 +173,8 @@ type session struct {
 	saidUnhidden bool
 	// data is the answer's data under --json, set by the command.
 	data any
+	// weaker is the lines a plan names as weaker than a rule, for the answer.
+	weaker []string
 	// ended is the closing word the run drew, nil before one is; changes are
 	// the lines of what was, or would be, written; fault is the last failure
 	// said, and died the last error the tree said.

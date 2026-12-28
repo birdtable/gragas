@@ -58,6 +58,8 @@ type Change struct {
 	unanswered func() (why string, way wayOn)
 	// applying is whether the plan is made to be applied, not to be shown.
 	applying bool
+	// weaker is what the plan made last names as weaker than a rule.
+	weaker []string
 }
 
 // Unanswered is why the plan Preview made can't be applied by a yes to it
@@ -117,8 +119,20 @@ func (c *Change) Confirm(name string) { c.spec.Confirmed = name }
 // NewChange is the change s makes to root through p.
 func NewChange(p port.Ports, root model.Root, s Spec) *Change {
 	s.Said = saidCommand
-	return &Change{p: p, root: root, spec: s, lockWait: LockWait}
+	c := &Change{p: p, root: root, spec: s, lockWait: LockWait}
+	if made := s.Plan; made != nil {
+		c.spec.Plan = func(ctx context.Context) (model.Plan, error) {
+			pl, err := made(ctx)
+			c.weaker = weakerNamed(pl.Sections)
+			return pl, err
+		}
+	}
+	return c
 }
+
+// Weaker is the lines of the project's own that the plan made last names as
+// weaker than a rule, as a screen says them.
+func (c *Change) Weaker() []string { return c.weaker }
 
 // recorded is who a plan records as making it: the command's own name, which
 // the command hands in. It is never read from git: a rulebook is shared and

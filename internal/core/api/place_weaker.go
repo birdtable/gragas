@@ -22,6 +22,19 @@ type weakerLines struct {
 	in   []unit
 }
 
+const weakerTitle = "Your lines that are weaker than a rule, each to take out of your file"
+
+// weakerNamed is the weaker lines sections name, as the screen says them: a
+// document is read by others, as a screen is.
+func weakerNamed(sections []model.Section) []string {
+	for _, s := range sections {
+		if s.Title == weakerTitle && s.Shown != nil {
+			return s.Shown.Lines
+		}
+	}
+	return nil
+}
+
 // section is the section of a plan that names each weaker line, none where no
 // line is weaker. A tool whose lines are not compared is said nothing of: check
 // says why.
@@ -40,7 +53,7 @@ func (w weakerLines) section(ctx context.Context) []model.Section {
 	if len(rows) == 0 {
 		return nil
 	}
-	const title = "Your lines that are weaker than a rule, each to take out of your file"
+	const title = weakerTitle
 	// the plan holds the true words and the screen the masked ones, so a
 	// list neither changes the plan's digest nor hides that it masked one
 	lines, shown := make([]string, len(rows)), make([]string, len(rows))
