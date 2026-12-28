@@ -188,6 +188,12 @@
           "type": "string",
           "default": "source",
           "usage": "What the entry is about"
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "default": "",
+          "usage": "The value of the entry, as JSON or text"
         }
       ],
       "exits": [
