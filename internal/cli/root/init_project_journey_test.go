@@ -99,11 +99,11 @@ func TestTheJourneyOfAProjectWithTheFiveServedToolsEndsDone(t *testing.T) {
 			// the plan says each line a config needs, and --apply says each again
 			plan, planned := j.sc.output()+sayOf(j), slices.Clone(j.p.Args)
 			j.p.Args = slices.Concat(planned, []string{"--apply"})
-			before := len(j.sc.out.Said)
+			before, listed := len(j.sc.out.Said), len(sayOf(j))
 			if code := j.run(); code != 0 {
 				t.Fatalf("init --apply: exit %d\n%s", code, j.told())
 			}
-			applied := strings.Join(j.sc.out.Said[before:], "\n")
+			applied := strings.Join(j.sc.out.Said[before:], "\n") + sayOf(j)[listed:]
 			for _, line := range printedLine.FindAllString(plan, -1) {
 				if !strings.Contains(applied, line) {
 					t.Errorf("init --apply does not say %q", line)
