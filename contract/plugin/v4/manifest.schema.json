@@ -1206,7 +1206,7 @@
       "minLength": 1,
       "maxLength": 128,
       "pattern": "^\\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?(/\\.?[A-Za-z0-9_]([A-Za-z0-9._-]*[A-Za-z0-9_-])?)*$",
-      "description": "one file below the project's folder: a name, or names joined by /, each as placeName, so never . or .., no pattern and no backslash"
+      "description": "one file below the project's folder: a name, or names joined by /, each as placeName, so never . or .., no pattern and no backslash. A name that git or gragas reads as its own is refused, but for .github as the first of exactly two steps, byte for byte: gragas reads a config there and writes to no path of files or beside"
     },
     "placeName": {
       "type": "string",
