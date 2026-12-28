@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:ad8d75e485b8daf40d67a644cb538a6bff048b697cf73f4ede5ae24ca47bbd4f`
+Listing digest: `sha256:3f9f4b00052b91a6430b4b567c40637a5f9eb187365846ae01adf9dd98409dce`
 
-Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
+Listing sum: `688315a04231a94966fdf20bdad8bb8664acc8fd8ee0c03b41d8a5836c4cb55b`
 
 ## internal/port
 
-193 exported names.
+194 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -53,6 +53,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `ErrNoRev` (var) **internal** - ErrNoRev is what History's error matches when the revision asked for does not exist: a repository with no commit has no HEAD, and one with no merge in progress no MERGE_HEAD.
 - `ErrNotApproved` (var) **internal** - ErrNotApproved is what Open's error matches for a plugin its digest has not been approved for.
 - `ErrNotClean` (var) **internal** - ErrNotClean is what Tree.Within's and Tree.Written's error matches when the host path it is given is not clean, with a part that is one dot or two, or a separator doubled or at the end.
+- `ErrNotCompiled` (var) **internal** - ErrNotCompiled is what a call's error matches where the plugin's module did not compile at its first call, so none of its code ran.
 - `ErrNotFetched` (var) **internal** - ErrNotFetched is what Medium.Held's error matches when the releases cache holds no copy of the tag asked for: the release was never fetched.
 - `ErrNotHeld` (var) **internal** - ErrNotHeld is what a step's run matches, beside ErrRefused, when the step is held to a memory limit that this system can neither hold the run's tree to while it runs nor read the run's peak against after it: Linux with no cgroup delegated to the program.
 - `ErrNotInstalled` (var) **internal** - ErrNotInstalled is what Open's error matches for a ref no plugin is installed under: the caller's mistake, never a plugin's answer.
@@ -220,7 +221,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 
 ## internal/model
 
-1030 exported names.
+1032 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -289,6 +290,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `CauseHistory` (const) **internal**: `GateCause = "history"` - CauseHistory: the repository's history could not be opened or read (no git is named, git refused, or its files could not be listed or read).
 - `CauseNamesList` (const) **internal**: `GateCause = "names-list"` - CauseNamesList: the names list that is named could not be read.
 - `CauseNoFiles` (const) **internal**: `GateCause = "no-tracked-file"` - CauseNoFiles: git tracks no file of the repository's own yet.
+- `CausePlugin` (const) **internal**: `GateCause = "plugin"` - CausePlugin: a harness plugin did not render the placed agent files, or the module of a tool's plugin did not compile at its first call, so the plugin was not run.
 - `CauseText` (const) **internal**: `GateCause = "text"` - CauseText: a text the person named could not be read.
 - `CauseTool` (const) **internal**: `GateCause = "tool"` - CauseTool: a tool that has bindings could not be asked.
 - `Caused` (type) **internal**: `struct{Failure; What string; Err error}` - Caused is a Failure with what was being done and the error behind it: the body of an adapter's Failed, which embeds it so that each adapter's type stays its own to errors.As (code.duplication.1: git's and the signer's were one copy).
@@ -441,7 +443,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `Ecosystems` (func) **internal**: `func() []Ecosystem` - Ecosystems is the closed set.
 - `EditRule` (type) **internal**: `struct{ID string; Owner, ReviewBy, ZeroBy *string; AddParts, AddPaths, AddKinds []string; Relates, Conflicts, Depends, Covers []RuleID; Cite []string; Uncite []string; ExemptKind, ExemptReason string; Files PlanFiles}` - EditRule is the request of rule edit: the lifecycle fields that a hand edit of the file could also change, and nothing that has a command of its own.
 - `EditSource` (type) **internal**: `struct{Slug string; Title *string; Locator *string; Attribution *string; Files PlanFiles}` - EditSource is the request of source edit: the title, the locator or the attribution of a source.
-- `EditStoredRule` (type) **internal**: `struct{ID RuleID; Statement *string; Strength *Strength; Owner *string; ReviewBy, ZeroBy *string}` - EditStoredRule is the request of rule edit over the store: the words of a rule, how firmly it binds, who answers for it and its two dates.
+- `EditStoredRule` (type) **internal**: `struct{ID RuleID; Statement *string; Strength *Strength; Owner *string; ReviewBy, ZeroBy *string; Sources []string}` - EditStoredRule is the request of rule edit over the store: the words of a rule, how firmly it binds, who answers for it and its two dates.
 - `EditTerm` (type) **internal**: `struct{Slug string; Literal *string; Files PlanFiles}` - EditTerm is the request of term edit: the lifecycle fields of a term, which is its literal.
 - `EnginePart` (const) **internal**: `= "gragas"` - EnginePart is the first word of every id the engine's own checks carry, and a word the format reserves: both loaders refuse a part, or a part's alias, spelled so, and a rule's id or alias whose first word it is, for every status, each as a finding at its line.
 - `EngineRelease` (func) **internal**: `func(version string) string` - EngineRelease is the release a build's version names, as a tested set's minimum engine holds it: major.minor.patch, without the v, the prerelease or the build.
@@ -472,7 +474,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `Explained` (type) **internal**: `` struct{Asked string `json:"asked"`; Alias RuleID `json:"alias,omitempty"`; Tool string `json:"tool,omitempty"`; Entry string `json:"entry,omitempty"`; Rules []ExplainedRule `json:"rules"`; Unmapped bool `json:"unmapped"`} `` - Explained is the answer to one explain: the rules that hold what was asked.
 - `ExplainedBinding` (type) **internal**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Proof Truth `json:"proof"`; Cells []ExplainedCell `json:"cells,omitempty"`; Untested []string `json:"untested,omitempty"`; OutsideTested bool `json:"outside_tested,omitempty"`; Computed bool `json:"computed,omitempty"`; Preset string `json:"preset,omitempty"`} `` - ExplainedBinding is one binding of an explained rule.
 - `ExplainedCell` (type) **internal**: `` struct{ToolVersion string `json:"tool_version"`; Result Truth `json:"result"`; Rung int `json:"rung"`; Level RunLevel `json:"level"`; Reason Reason `json:"reason,omitempty"`} `` - ExplainedCell is one cell of the proof grid as explain tells it: the result of a binding under one tool version.
-- `ExplainedRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`; Demoted string `json:"demoted,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
+- `ExplainedRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`; Demoted string `json:"demoted,omitempty"`; Asked string `json:"asked,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
 - `ExplorerCopy` (type) **internal**: `` struct{Version string `json:"version"`; Digest string `json:"digest"`; Packagings []ExplorerPackaging `json:"packagings"`} `` - ExplorerCopy is the manifest of the explorer the program embeds.
 - `ExplorerExport` (type) **internal**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Released bool `json:"released"`; Version string `json:"version,omitempty"`; Written []string `json:"written"`; Removed []string `json:"removed"`; Edited []string `json:"edited"`; Left []string `json:"left"`; Why string `json:"why,omitempty"`; Hint string `json:"hint,omitempty"`; OverInline bool `json:"-"`} `` - ExplorerExport is how a write of the explorer ended.
 - `ExplorerExportSchema` (const) **internal**: `= 1` - ExplorerExportSchema is the schema number of ExplorerExport.
@@ -757,10 +759,10 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `NewRule` (type) **internal**: `struct{Part, Concern string; Statement string; Strength Strength; Scope *RuleScope; Definition string; Owner, ReviewBy string; Cite []string; Own bool; Decision *NewDecision; Files PlanFiles}` - NewRule is the request of rule new: a draft rule with its anatomy and no more.
 - `NewScreen` (func) **internal**: `func(blocks ...Block) (Screen, error)` - NewScreen builds a screen of blocks.
 - `NewSource` (type) **internal**: `struct{Slug string; Kind SourceKind; Title string; Locator string; Attribution string; Files PlanFiles}` - NewSource is the request of source new: a thing a rule can cite.
-- `NewStoredRule` (type) **internal**: `struct{Part, Concern string; Statement string; Strength Strength}` - NewStoredRule is the request of rule new over the store: a draft rule, the next of its concern, proposed and authored.
+- `NewStoredRule` (type) **internal**: `struct{Part, Concern string; Statement string; Strength Strength; Sources []string}` - NewStoredRule is the request of rule new over the store: a draft rule, the next of its concern, proposed and authored.
 - `NewTerm` (type) **internal**: `struct{Slug string; Definition string; Literal string; Files PlanFiles}` - NewTerm is the request of term new: a word the rulebook defines once.
 - `Newest` (func) **internal**: `func(versions []string) string` - Newest is the highest of versions, each major.minor.patch, by number and not by text, or "" for none: 1.10.0 is above 1.9.0.
-- `NotChecked` (type) **internal**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Left *RulesLeft `json:"left,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Msg string `json:"msg"`} `` - NotChecked is a row of the project check that says something was not judged.
+- `NotChecked` (type) **internal**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Left *RulesLeft `json:"left,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Next string `json:"-"`; Msg string `json:"msg"`; Refused bool `json:"-"`} `` - NotChecked is a row of the project check that says something was not judged.
 - `NotRead` (type) **internal**: `` struct{Tool string `json:"tool"`; Why string `json:"why"`} `` - NotRead is a tool whose effective config could not be read, with the reason.
 - `NotReady` (const) **internal**: `Word = "not ready"` - The eight closing words.
 - `Note` (type) **internal**: `struct{Text string}` - Note is a supporting line, less loud than the rest.
@@ -870,8 +872,8 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `ProjectCheck.HeldByOwnCheck` (method) **internal**: `func() []string` - HeldByOwnCheck is HeldByOwnCheck of the check's rows.
 - `ProjectCheck.Left` (method) **internal**: `func(otherParts bool) (rules, must int)` - Left is how many rules the rows of p leave unchecked for the one reason, otherParts, and how many of those are a must.
 - `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, and each must rule a missing build left unread.
-- `ProjectCheck.Unjudged` (method) **internal**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
-- `ProjectCheck.Word` (method) **internal**: `func() Word` - Word is how check ends in a project: not ready when a tool with bindings was not checked, whatever else was found; findings when one of them fails it (GateFinding.Fails); otherwise done.
+- `ProjectCheck.Unjudged` (method) **internal**: `func() []NotChecked` - Unjudged are the rows of NotChecked that end the run: a row marked Contract, and one of a tool with at least one binding not judged.
+- `ProjectCheck.Word` (method) **internal**: `func() Word` - Word is how check ends in a project: not ready when a tool with bindings was not checked or a row is the tier contract's own, as the row of agent files that were not held is, whatever else was found; findings when one of them fails it (GateFinding.Fails); otherwise done.
 - `ProjectCheckID` (func) **internal**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
 - `ProjectExplained` (type) **internal**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Unit string `json:"unit,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; Undecided []RuleID `json:"undecided,omitempty"`; NoProject string `json:"-"`; SourceUnasked string `json:"-"`; Says *RuleText `json:"says,omitempty"`; Places []string `json:"places,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **internal**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
@@ -1214,6 +1216,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `WarnArchived` (const) **internal**: `StatusWarningKind = "archived"` - The kinds of warning.
 - `WarnEngine` (const) **internal**: `StatusWarningKind = "engine"` - The kinds of warning.
 - `WarnLockMismatch` (const) **internal**: `StatusWarningKind = "lock"` - The kinds of warning.
+- `WarnPackage` (const) **internal**: `StatusWarningKind = "package"` - WarnPackage is an installed package, at the place the lock names, that is not the release the lock records, or nothing at that place.
 - `WarnPublisher` (const) **internal**: `StatusWarningKind = "publisher"` - WarnPublisher is a check of the release by a publisher the pin does not name.
 - `WarnWithdrawn` (const) **internal**: `StatusWarningKind = "withdrawn"` - The kinds of warning.
 - `Why` (type) **internal**: `struct{Cite string; New *NewDecision}` - Why is the decision a change of a rule's life stands on: one already in the book, cited by its slug, or a new one taken with the change.
@@ -2512,3 +2515,8 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `45286fa55bbdae77fe15c95a2c4c9042c48fb617c6be0255500b217dcef5b3f0` port gains ErrListingLate, a listing of a source's tags that ended at the deadline, so init and upgrade say the host was not in time and nothing of an ssh agent. Experimental.
 - step `60ef3cee35f9d8ba6d516d6678be7d216e0e27dfd7a1278ecc42d3ec5dcd57f2` model.GateFinding has no Counts: each finding of a rule stands for that one rule. Internal.
 - step `8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01` port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal.
+- step `a9dc6b7f82089f7474c4ec8e44f8bfe4314f3963231db9419adce4f69f997331` model gains CausePlugin, and NotChecked gains Next, the line to type that cures a row, so placed agent files that were not held end check not ready. ProjectCheck.Word and Unjudged say so in their doc comments. Internal.
+- step `1acb84bc34152dffc61c2b7c564562cdb9a13d27ed3349fd5f6ea55bc830f6df` model gains WarnPackage, the kind of the warning by which status says, in check's words, that the installed package is not the release the lock records. Internal.
+- step `f8e86fb2b281a4d4361e460132cf62cfbcd67ed18dcbfe50a644d72a6a926cac` model.NewStoredRule and model.EditStoredRule gain Sources, the slugs of the sources a rule cites, given to rule new and rule edit. Experimental.
+- step `f52bdde428ecb2d935d5399f7128562c236f1db967ad2c070c656f86c511321f` model gains NotChecked.Refused and CausePlugin says its second case, coreapi UnrunPlugin and IsUnrunPlugin, port ErrNotCompiled and the audit rows Unrun and Refused, so a plugin whose module does not compile at its first call ends a command not ready with a next step. Internal but for the port's, which is experimental.
+- step `882ac77fa7a0f22782ed626bba29296de3a5eaa77733292f69fa33c86729487a` model.ExplainedRule gains Asked, the id or alias a rule was asked by where explain took several in one call. Display only.

@@ -3126,9 +3126,10 @@ func (x *RuleLevel) read(v canon.Value, p string) error {
 
 // RuleChange is a message or part of one of plugin contract 2.
 type RuleChange struct {
-	Rule    string      `json:"rule"`
-	Key     string      `json:"key"`
-	Target  Target      `json:"target"`
+	Rule   string `json:"rule"`
+	Key    string `json:"key"`
+	Target Target `json:"target"`
+	// Value is the setting the rule gets: it takes the place of the entry's value, or of its options where the entry has options and no value; an entry that has both keeps its options.
 	Value   canon.Value `json:"value"`
 	Folders []string    `json:"folders"`
 }
@@ -3953,7 +3954,10 @@ type CompareRequest struct {
 	Packages    []BuildPackage `json:"packages"`
 	Built       []File         `json:"built"`
 	Own         []File         `json:"own"`
-	Results     []Result       `json:"results"`
+	// Results is with the feature built-results: what the plugin's own plan, for config, gave for the files of own, every round and step in order, a run that failed too. Without the feature: empty.
+	Results []Result `json:"results"`
+	// BuiltResults is with the feature built-results alone: as results is, for the files of built alone, so what the tool prints of the placed files with nothing of the project's.
+	BuiltResults []Result `json:"built_results"`
 }
 
 // ToCanon is x as canon's value tree: a member that is optional and not set is
@@ -3965,6 +3969,9 @@ func (x CompareRequest) ToCanon() canon.Value {
 	o["built"] = listOf(x.Built, func(x0 File) canon.Value { return x0.ToCanon() })
 	o["own"] = listOf(x.Own, func(x0 File) canon.Value { return x0.ToCanon() })
 	o["results"] = listOf(x.Results, func(x0 Result) canon.Value { return x0.ToCanon() })
+	if x.BuiltResults != nil {
+		o["built_results"] = listOf(x.BuiltResults, func(x0 Result) canon.Value { return x0.ToCanon() })
+	}
 	return o
 }
 
@@ -4052,6 +4059,21 @@ func (x *CompareRequest) read(v canon.Value, p string) error {
 		for i1, e1 := range a1 {
 			if err := x.Results[i1].read(e1, index(pointer(p, "results"), i1)); err != nil {
 				return err
+			}
+		}
+	}
+	{
+		m, ok := o["built_results"]
+		if ok {
+			a1, err := array(m, pointer(p, "built_results"), 0, 256)
+			if err != nil {
+				return err
+			}
+			x.BuiltResults = make([]Result, len(a1))
+			for i1, e1 := range a1 {
+				if err := x.BuiltResults[i1].read(e1, index(pointer(p, "built_results"), i1)); err != nil {
+					return err
+				}
 			}
 		}
 	}

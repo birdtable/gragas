@@ -24,6 +24,8 @@ type pluginTools struct {
 	// places say what a compared tool is not held to, and are none of these.
 	shut []model.NotChecked
 	book model.Book
+	// judged is whether a rule is judged in any package: nil for every rule
+	judged func(model.RuleID) bool
 	// bundles read the manifest of a plugin that did not open, for its tool
 	bundles port.Bundles
 	// unopened is installedTools where a plugin did not open, which leaves none
@@ -43,7 +45,7 @@ type pluginTools struct {
 	// unlisted is why a preset file was not read, by tool and name.
 	unlisted map[string]map[string]string
 	entries  audit.Entries
-	exempt   func(rule string) (string, bool)
+	exempt   func(rule, file string) (string, bool)
 	show     func(string) string
 	// pinned is what the project's pin names, and waits the bindings left
 	// out for a place it does not.
@@ -176,22 +178,35 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		if len(got.Files) > 0 {
 			file = got.Files[0]
 		}
+		p.dropUnjudged(src.Tool, at, &want, &got)
 		findings, unchecked, judged := heldFindings(src.Tool, file, at, want, got, p.exempt)
-		res.Judged = append(res.Judged, underWaiver(judged, p.exempt)...)
+		res.Judged = append(res.Judged, underWaiver(judged, got, file, p.exempt)...)
 		for _, f := range findings {
-			if until, ok := p.exempt(f.Rule); ok {
+			if until, ok := waivedIn(p.exempt, f.Rule, entryFiles(got, file, f.Key)); ok {
 				res.Exempt = append(res.Exempt, audit.Exempt{Finding: f, Until: until})
 				continue
 			}
 			res.Findings = append(res.Findings, f)
 		}
 		for _, why := range unchecked {
-			res.NotChecked = append(res.NotChecked, audit.NotChecked{Tool: src.Tool, Why: why})
+			res.NotChecked = append(res.NotChecked, uncomparedRow(src.Tool, why, want, got))
 		}
 		addUnread(&res, src.Tool, got.Unread)
 	}
 	p.foldAbsent(&res, l, src, g, unit)
 	return res
+}
+
+// uncomparedRow is the row of why, with the flags of the side that says it
+// where its plugin was not run.
+func uncomparedRow(tool, why string, sides ...toolConfig) audit.NotChecked {
+	row := audit.NotChecked{Tool: tool, Why: why}
+	for _, side := range sides {
+		if side.Unrun && side.Uncompared == why {
+			row.Unrun, row.Refused = true, side.Refused
+		}
+	}
+	return row
 }
 
 // foldAbsent makes one finding of those of a config the tool looks for and

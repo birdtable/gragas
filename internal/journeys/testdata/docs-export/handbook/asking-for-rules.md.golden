@@ -11,6 +11,8 @@ gragas explain <tool> <key>    the rules that hold one entry of a tool's config
 
 Add `--json` to get the same as one document.
 
+In a rulebook, `gragas explain <id> <id> ...` answers several rules in one call, in the order asked, and reads the rulebook once.
+
 A path that no part of the rulebook covers is answered with no rules. An entry that no rule explains is named as unmapped, with its tool.
 
 ## Search and count

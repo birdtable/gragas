@@ -156,6 +156,13 @@ func pinAstGrepRelease(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.
 // astGrepCheckOf is astGrepCheck with the go rules of goFile.
 func astGrepCheckOf(t *testing.T, goFile string, files map[string]string, links ...[2]string) model.ProjectCheck {
 	t.Helper()
+	return astGrepCheckReading(t, ruleEntries, goFile, files, links...)
+}
+
+// astGrepCheckReading is astGrepCheckOf with the plugin's entries call given.
+func astGrepCheckReading(t *testing.T, entries func(plugin.EntriesRequest) (plugin.EntriesResponse, error), goFile string,
+	files map[string]string, links ...[2]string) model.ProjectCheck {
+	t.Helper()
 	const tool = "ast-grep"
 	w, l := projectOf(t, goFile, files, "go")
 	l.Root = w.Seed("/proj", files)
@@ -173,7 +180,7 @@ func astGrepCheckOf(t *testing.T, goFile string, files map[string]string, links 
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "1.1.0"})
 	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
 	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
-	p.OnEntries = ruleEntries
+	p.OnEntries = entries
 	p.Facts.Place = []string{"rules.yml"}
 	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"rules.yml"}}
 	w.PluginsOf().Install(string(l.Root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)

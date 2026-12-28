@@ -97,7 +97,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
 	out.files.fresh = ask.Fresh
-	own := ask.own(p.Tree, out.l.Root, out.l.Folder, placeWords{presetLine, say})
+	own := ask.own(p.Tree, out.l.Root, out.l.Folder, placeWords{again: presetLine, say: say})
 	in, err := bookedAt(ctx, p, out.l, ask, got, projectBooked{pinned: pin.Places, held: out.l.Records.Lock.Tools})
 	if err != nil {
 		return projectPlaces{}, err
@@ -260,7 +260,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 // what it holds of them changes. Its lines are shown as mask has them.
 func (r projectPlaces) plan(tree port.Tree, mask func(string) string) ([]model.Target, model.Plan, error) {
 	lock := *r.l.Records.Lock
-	placed, inputs, err := placing(tree, r.l.Root, r.l.Folder, r.files, lock.Tools, placeWords{presetLine, mask})
+	placed, inputs, err := placing(tree, r.l.Root, r.l.Folder, r.files, lock.Tools, placeWords{again: presetLine, say: mask})
 	if err != nil {
 		return nil, model.Plan{}, err
 	}

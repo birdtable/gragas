@@ -18,7 +18,7 @@ import (
 // not read says nothing of any entry, and where neither was, both are said.
 // bound are the entries of that tool and target (boundIn), judged the word of each of them, want what the release's own preset reads back as, got the
 // project's config, file the config the findings name.
-func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, exempt func(string) (string, bool)) (findings []audit.Finding, unchecked []string, judged []audit.Judged) {
+func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, exempt func(string, string) (string, bool)) (findings []audit.Finding, unchecked []string, judged []audit.Judged) {
 	for _, side := range []toolConfig{want, got} {
 		if side.Uncompared != "" {
 			unchecked = append(unchecked, side.Uncompared)
@@ -63,7 +63,7 @@ func heldFindings(tool, file string, bound []boundEntry, want, got toolConfig, e
 // unwaived are the entries of bound to hold the project to, with the options
 // only waived rules bring taken from wanted and runs; an entry whose options do
 // not join is said unchecked and judged so.
-func unwaived(tool string, bound []boundEntry, wanted, runs []plugin.Entry, exempt func(string) (string, bool)) (entries []link.HeldEntry, unchecked []string, judged []audit.Judged) {
+func unwaived(tool string, bound []boundEntry, wanted, runs []plugin.Entry, exempt func(string, string) (string, bool)) (entries []link.HeldEntry, unchecked []string, judged []audit.Judged) {
 	for _, b := range bound {
 		drop, clash := waivedOnly(b, exempt)
 		if clash != "" {
@@ -115,11 +115,35 @@ func heldWhy(word link.HeldWord, missing, unjudged string) string {
 	return whyUncompared
 }
 
+// entryFiles are the files that hold the entry key: each of its rule files, for
+// a tool that keeps them, else the config's file.
+func entryFiles(got toolConfig, file, key string) []string {
+	if in := got.FilesOf[key]; len(in) > 0 {
+		return in
+	}
+	return []string{file}
+}
+
+// waivedIn is the live row that clears rule in every one of files, which are
+// one or more: the one that expires first.
+func waivedIn(exempt func(string, string) (string, bool), rule string, files []string) (until string, ok bool) {
+	for _, file := range files {
+		u, live := exempt(rule, file)
+		if !live {
+			return "", false
+		}
+		if until == "" || u < until {
+			until = u
+		}
+	}
+	return until, until != ""
+}
+
 // underWaiver is judged with the reason of each entry that does not hold, of a
-// rule under a live waiver, said as the waiver.
-func underWaiver(judged []audit.Judged, exempt func(string) (string, bool)) []audit.Judged {
+// rule under a live waiver of every file that holds it, said as the waiver.
+func underWaiver(judged []audit.Judged, got toolConfig, file string, exempt func(string, string) (string, bool)) []audit.Judged {
 	for i, j := range judged {
-		if until, ok := exempt(j.Rule); ok && j.Why != "" {
+		if until, ok := waivedIn(exempt, j.Rule, entryFiles(got, file, j.Key)); ok && j.Why != "" {
 			judged[i].Why = "waived until " + until
 		}
 	}
@@ -183,11 +207,11 @@ func heldSaid(h link.Held, on bool, got toolConfig) (missing, why string) {
 // waivedOnly is the options of b's entry that only rules under a live waiver
 // bring, which check does not ask: a tree of keys, nil at each one to drop.
 // clash is the key the rules not waived do not join on.
-func waivedOnly(b boundEntry, exempt func(string) (string, bool)) (drop map[string]any, clash string) {
+func waivedOnly(b boundEntry, exempt func(string, string) (string, bool)) (drop map[string]any, clash string) {
 	var all, rest []map[string]any
 	for _, o := range b.options {
 		all = append(all, o.options)
-		if _, waived := exempt(string(o.rule)); !waived {
+		if _, waived := exempt(string(o.rule), ""); !waived {
 			rest = append(rest, o.options)
 		}
 	}

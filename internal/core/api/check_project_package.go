@@ -51,3 +51,14 @@ func packageChecks(ctx context.Context, tree port.Tree, l project.Loaded, lockFi
 	return []model.GateFinding{gateFinding(kind, say.shown("package "+copyPath(own.Package)), path.Join(l.Folder, lockFile), 0,
 		say.shown(packageReason(own.Package, why)), say.shown(fix))}, nil
 }
+
+// packageWarnings are status's words on the installed package: those of check's
+// finding (packageChecks) and its way out, so the two never say otherwise.
+func packageWarnings(ctx context.Context, tree port.Tree, l project.Loaded, lockFile string, names *format.Names) ([]model.StatusWarning, error) {
+	found, err := packageChecks(ctx, tree, l, lockFile, names)
+	out := make([]model.StatusWarning, 0, len(found))
+	for _, f := range found {
+		out = append(out, model.StatusWarning{Kind: model.WarnPackage, Msg: f.Msg + "; " + f.Fix})
+	}
+	return out, err
+}

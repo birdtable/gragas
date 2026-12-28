@@ -24,6 +24,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // Binding is one rule's binding to a tool key, as the rulebook's bindings say
@@ -81,6 +82,17 @@ type NotChecked struct {
 	Why  string `json:"why"`
 	// Partial says the tool was judged and one part of it was not.
 	Partial bool `json:"partial,omitempty"`
+	// Unrun says the tool's plugin was not run, since its module did not
+	// compile at its first call, and Refused that the module is refused.
+	Unrun   bool `json:"-"`
+	Refused bool `json:"-"`
+}
+
+// NotRun is whether err is a plugin whose module did not compile at its first
+// call, and whether the module is refused.
+func NotRun(err error) (unrun, refused bool) {
+	unrun = errors.Is(err, port.ErrNotCompiled)
+	return unrun, unrun && errors.Is(err, port.ErrModule)
 }
 
 // String is the tool and the reason.
@@ -110,6 +122,8 @@ type Result struct {
 	// Judged is what was found of each binding a tool's plugin judged.
 	Judged []Judged `json:"-"`
 	Halt   error    `json:"-"`
+	// unrun and refused are the next row's, set by its read.
+	unrun, refused bool
 }
 
 // Judged is what one read found of one binding: Why is why it does not hold,
@@ -230,9 +244,11 @@ const (
 
 // Input is what one run reads. Sources are the tools the check reads, in the
 // order they are reported. Bindings are those of the applicable rules only;
-// Exempt says whether a rule has a live exemption row, and until when;
-// ExemptAt whether a live row of the rule names the file at a slash path, by
-// the file or a folder of it. A nil Entries or TOML means that kind's rules
+// Exempt says whether a live exemption row of the rule clears the file at a
+// slash path, or with file "" a finding that names no file, and until when.
+// ExemptAt is the same of an os-files or os-boundary rule, whose rows name
+// their files.
+// A nil Entries or TOML means that kind's rules
 // are not checked. Kinds are the kinds the project's units declare, the pin's
 // and its packages'; KindsAt those the unit of the file at a slash path
 // declares, and a nil KindsAt gives Kinds for every file, as one unit. UnitOf
@@ -248,7 +264,7 @@ type Input struct {
 	Packages bool
 	Sources  []Source
 	Bindings []Binding
-	Exempt   func(rule string) (until string, ok bool)
+	Exempt   func(rule, file string) (until string, ok bool)
 	ExemptAt func(rule, file string) (until string, ok bool)
 	Entries  Entries
 	TOML     TOML
@@ -412,7 +428,8 @@ func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *R
 		return
 	}
 	if why != "" {
-		res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: why})
+		res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: why, Unrun: res.unrun, Refused: res.refused})
+		res.unrun, res.refused = false, false
 		return
 	}
 	slices.SortStableFunc(bs, func(x, y Binding) int { return strings.Compare(x.Rule, y.Rule) })
@@ -423,14 +440,14 @@ func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *R
 		}
 		said := saidSoFar(res)
 		missing := judge(b)
-		res.Judged = append(res.Judged, judgedRow(in, src, b, missing, said, res))
+		res.Judged = append(res.Judged, judgedRow(in, src, b, rowRead{missing, c.File}, said, res))
 		if missing == "" {
 			continue
 		}
 		f := Finding{Rule: b.Rule, Tool: b.Tool, Key: b.Key, File: c.File, Missing: missing}
 		// An os-files or os-boundary finding is files no row names: a row of
 		// its rule for another file waives none of them.
-		if until, ok := lookup(in, b.Rule); ok && !byPath(src.Kind) {
+		if until, ok := lookup(in, b.Rule, c.File); ok && !byPath(src.Kind) {
 			res.Exempt = append(res.Exempt, Exempt{f, until})
 			continue
 		}
@@ -450,6 +467,10 @@ const (
 // saidCounts is how much a result said at one moment.
 type saidCounts struct{ findings, unjudged, exempt int }
 
+// rowRead is what a reader says is missing of a binding, "" for nothing, and
+// the file it read.
+type rowRead struct{ missing, file string }
+
 func saidSoFar(res *Result) saidCounts {
 	return saidCounts{len(res.Findings), len(res.Unjudged), len(res.Exempt)}
 }
@@ -457,13 +478,13 @@ func saidSoFar(res *Result) saidCounts {
 // judgedRow is what a reader found of b: what it says is missing, else what
 // was said of b while it was judged, a weaker or an unjudged setting or a
 // waived one.
-func judgedRow(in Input, src Source, b Binding, missing string, before saidCounts, res *Result) Judged {
+func judgedRow(in Input, src Source, b Binding, read rowRead, before saidCounts, res *Result) Judged {
 	out := Judged{Rule: b.Rule, Tool: b.Tool, Key: b.Key}
 	of := func(f Finding) bool { return f.Rule == b.Rule && f.Tool == b.Tool && f.Key == b.Key }
 	switch {
-	case missing != "":
+	case read.missing != "":
 		out.Why = whyNotHeld
-		if until, ok := lookup(in, b.Rule); ok && !byPath(src.Kind) {
+		if until, ok := lookup(in, b.Rule, read.file); ok && !byPath(src.Kind) {
 			out.Why = whyWaived + until
 		}
 	case slices.ContainsFunc(res.Findings[before.findings:], of):
@@ -478,11 +499,11 @@ func judgedRow(in Input, src Source, b Binding, missing string, before saidCount
 	return out
 }
 
-func lookup(in Input, rule string) (string, bool) {
+func lookup(in Input, rule, file string) (string, bool) {
 	if in.Exempt == nil {
 		return "", false
 	}
-	return in.Exempt(rule)
+	return in.Exempt(rule, file)
 }
 
 // find reads the tool's config from the repository root. The file is the first

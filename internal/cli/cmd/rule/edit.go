@@ -10,6 +10,7 @@ import (
 // editCmd is gragas rule edit.
 func editCmd(s kit.Session) *cobra.Command {
 	var statement, strength, owner, reviewBy, zeroBy string
+	var sources []string
 	c := &cobra.Command{
 		Use:   "edit <id>",
 		Short: "Change a rule's statement, strength, owner or dates",
@@ -20,6 +21,9 @@ stays as it is; one entry of history.jsonl records
 the change. An empty --rule-owner, --review-by or --zero-by takes it away.
 The owner is a tag owner.<name> that tags.jsonl already holds. The
 status has commands of its own.
+--source cites one more source, and may be given more than once; it takes
+none away. A source the rule cites already stays as it is, one cited for
+the check too.
 
   gragas rule edit <rule-id> --strength should
   gragas rule edit <rule-id> --statement "Wrap every error." --apply`,
@@ -27,7 +31,7 @@ status has commands of its own.
 		Annotations: map[string]string{"writes": "with --apply"},
 	}
 	c.RunE = func(cmd *cobra.Command, args []string) error {
-		req := model.EditStoredRule{ID: model.RuleID(args[0])}
+		req := model.EditStoredRule{ID: model.RuleID(args[0]), Sources: sources}
 		if cmd.Flags().Changed("statement") {
 			req.Statement = &statement
 		}
@@ -51,6 +55,7 @@ status has commands of its own.
 	f.StringVar(&owner, "rule-owner", "", "Who answers for it: the name in an owner tag")
 	f.StringVar(&reviewBy, "review-by", "", "The day it is to be reviewed by, YYYY-MM-DD")
 	f.StringVar(&zeroBy, "zero-by", "", "The zero-by date, YYYY-MM-DD")
+	f.StringArrayVar(&sources, "source", nil, "A source it rests on, by its slug")
 	f.Bool("apply", false, "Write the files")
 	return c
 }

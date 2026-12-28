@@ -39,6 +39,8 @@ type ruleRead struct {
 	utils bool
 	// folders is how many folders were looked at.
 	folders int
+	// unrun and refused are NotRun of the error that left every rule unread.
+	unrun, refused bool
 }
 
 type ruleEntry struct {
@@ -55,7 +57,7 @@ func judgeRuleFiles(ctx context.Context, in Input, c config, bs []Binding, res *
 		res.Halt = errors.Join(res.Halt, halt)
 		return
 	case why != "":
-		res.NotChecked = append(res.NotChecked, NotChecked{Tool: c.Tool, Why: why})
+		res.NotChecked = append(res.NotChecked, NotChecked{Tool: c.Tool, Why: why, Unrun: read.unrun, Refused: read.refused})
 		return
 	}
 	for _, u := range read.unread {
@@ -70,7 +72,7 @@ func judgeRuleFiles(ctx context.Context, in Input, c config, bs []Binding, res *
 			judgeExcepts(in, c, b, hits[0].entry, res)
 		}
 		missing, file, unjudged := judgeRule(in, c, read, b)
-		row := judgedRow(in, Source{Tool: c.Tool}, b, missing, said, res)
+		row := judgedRow(in, Source{Tool: c.Tool}, b, rowRead{missing, file}, said, res)
 		if unjudged != "" {
 			row.Why = whyUncompared
 		}
@@ -80,7 +82,7 @@ func judgeRuleFiles(ctx context.Context, in Input, c config, bs []Binding, res *
 			res.NotChecked = append(res.NotChecked, NotChecked{Tool: c.Tool, Why: b.Rule + " was not checked: " + unjudged, Partial: true})
 		case missing != "":
 			f := Finding{Rule: b.Rule, Tool: b.Tool, Key: b.Key, File: file, Missing: missing}
-			if until, ok := lookup(in, b.Rule); ok {
+			if until, ok := lookup(in, b.Rule, file); ok {
 				res.Exempt = append(res.Exempt, Exempt{f, until})
 				continue
 			}
@@ -154,6 +156,7 @@ func readRuleFiles(ctx context.Context, in Input, c config) (out ruleRead, why s
 	case errors.Is(err, port.ErrNotHeld):
 		return out, "", err
 	case err != nil:
+		out.unrun, out.refused = NotRun(err)
 		return out, err.Error(), nil
 	}
 	if !c.Present {
