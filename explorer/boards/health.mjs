@@ -11,6 +11,8 @@ import {
   TABLE_CSS,
 } from "./kit.mjs";
 
+/** @typedef {import("./lib.mjs").Width} Width */
+
 const NUMBERS = [
   {
     n: "Rules bound to a tool",
@@ -44,12 +46,14 @@ const NUMBERS = [
     how: "From proposed to active, over the rules that got there.",
   },
 ];
+/** @param {(typeof NUMBERS)[number]} x */
 const card = (x) =>
   `<div class="hcard" data-part="health-card"><div class="hn">${esc(x.n)}</div><div class="hv mono" data-part="health-value">${esc(x.v)}</div><div class="tx2">${esc(x.how)}</div><div class="claim" data-part="health-claim">Claimed by the release: none yet. The engine computes <b>${esc(x.v)}</b> now.</div></div>`;
 const grid = () =>
   `<div class="hgrid" data-part="health-grid">${NUMBERS.map(card).join("")}</div>`;
 const note = () =>
   `<aside class="keybox" data-part="health-note"><h2 class="sec">How to read these</h2><p class="tx2">The engine computes each number from the bundle. A release claims the same seven. Where the two differ the card says so, and the release is wrong, not the engine. Signals from any project are never folded in, so no number names one.</p></aside>`;
+/** @param {Width} w */
 function defaultBody(w) {
   const h = head(
     "health-head",
@@ -84,6 +88,7 @@ const error = () =>
     act("open-changelog", "Open the changelog"),
     "alert",
   );
+/** @type {import("./lib.mjs").Body} */
 const body = (w, s) =>
   s === "loading"
     ? skeleton(w, "health-head", "health", 4)
@@ -93,6 +98,7 @@ const body = (w, s) =>
         ? error()
         : defaultBody(w);
 
+/** @type {import("./lib.mjs").View} */
 export const view = {
   key: "health",
   title: "Health",

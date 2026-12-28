@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 import { page, WIDTHS } from "./lib.mjs";
 
 import { VIEWS } from "./views.mjs";
+/** @type {Record<import("./lib.mjs").Width, string>} */
 const NAMES = { 390: "Phone", 900: "Tablet", 1440: "Desktop" };
+/** @param {string} k */
 const camel = (k) =>
   k
     .split("-")
@@ -14,6 +16,7 @@ const camel = (k) =>
     .join("");
 const want = process.argv.slice(2);
 for (const key of want.length ? want : VIEWS) {
+  /** @type {{ view: import("./lib.mjs").View }} */
   const { view } = await import(`./${key}.mjs`);
   for (const w of WIDTHS) {
     const file = fileURLToPath(

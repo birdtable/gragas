@@ -11,11 +11,14 @@ const cur = readFileSync(file, "utf8");
 const at = cur.indexOf("\n  - view: ", cur.indexOf("  - view: relations") + 1);
 const kept = at < 0 ? cur : cur.slice(0, at + 1);
 const seen = new Set([...kept.matchAll(/- name: (\S+)/g)].map((x) => x[1]));
+/** @param {import("./lib.mjs").Cell} v */
 const fmt = (v) =>
   v === null ? "null" : typeof v === "string" ? JSON.stringify(v) : String(v);
+/** @param {string} s */
 const q = (s) => JSON.stringify(s);
 let out = kept;
 for (const key of VIEWS) {
+  /** @type {{ view: import("./lib.mjs").View }} */
   const { view } = await import(`./${key}.mjs`);
   const own = view.parts.filter((p) => !seen.has(p.name));
   own.forEach((p) => seen.add(p.name));

@@ -11,6 +11,8 @@ import {
   TABLE_CSS,
 } from "./kit.mjs";
 
+/** @typedef {import("./lib.mjs").Width} Width */
+
 const CHAIN = [
   {
     id: "acme-base",
@@ -34,24 +36,32 @@ const CHAIN = [
     note: "Overlay of acme-org at 1.4.2. Prefix web.",
   },
 ];
+/** @type {[id: string, kind: string, text: string][]} */
 const IMPORTS = [
   ["acme-docs", "import", "part docs.voice, ids namespaced docs-"],
   ["acme-style", "companion", "cites a public guide by anchor"],
 ];
+/** @typedef {"same" | "tighter" | "weaker" | "none"} MapMark */
+
+/** @type {[left: string, arrived: string, mark: MapMark, reason: string][]} */
 const MAPS = [
   ["org.7", "go.errors.4", "tighter", "the overlay sets a stricter severity"],
   ["web.2", "go.code.3", "same", "the same rule under a new id"],
   ["web.5", "none", "none", "dropped, with decision web-d4"],
 ];
+/** @type {[id: string, text: string][]} */
 const ARCH = [
   ["acme-legacy", "archived 2026-06-01, successor acme-base, 41 rules mapped"],
 ];
+/** @param {string} k */
 const kindTag = (k) => `<span class="kt">${k}</span>`;
+/** @param {MapMark} t */
 const mk = (t) =>
   `<span class="st obs"><i aria-hidden="true">${{ same: "=", tighter: ">", weaker: "<", none: "." }[t]}</i>${t}</span>`;
 
 const chain = () =>
   `<ol class="chain" data-part="rulebooks-chain" aria-label="The chain, base first">${CHAIN.map((c, i) => `<li data-part="rulebooks-link"><div class="lk${i === CHAIN.length - 1 ? " cur" : ""}"><div class="id">${c.id}</div><div class="tx">${esc(c.note)}</div><div class="tags">${kindTag(c.kind)}<span class="kt">v${c.ver}</span><span class="kt">${c.rules} rules</span>${i === CHAIN.length - 1 ? '<span class="kt">this project reads it</span>' : ""}</div></div></li>`).join("")}</ol>`;
+/** @param {Width} w */
 const imports = (w) =>
   `<section class="blk"><h2 class="sec">Imports and companions</h2><div data-part="rulebooks-imports">${IMPORTS.map(([i, k, t]) => `<a class="brow${w === 390 ? " stack" : ""}"><div class="main2"><div class="id">${i}</div><div class="tx">${esc(t)}</div></div><div class="tags">${kindTag(k)}</div></a>`).join("")}</div></section>`;
 const maps = () => {
@@ -61,6 +71,7 @@ const maps = () => {
 const arch = () =>
   `<section class="blk"><h2 class="sec">Archived</h2><div data-part="rulebooks-archived">${ARCH.map(([i, t]) => `<a class="brow"><div class="main2"><div class="id">${i}</div><div class="tx">${esc(t)}</div></div><div class="tags">${kindTag("archived")}</div></a>`).join("")}</div></section>`;
 
+/** @param {Width} w */
 function defaultBody(w) {
   const h = head(
     "rulebooks-head",
@@ -95,6 +106,7 @@ const error = () =>
     act("open-rules", "Open the rules"),
     "alert",
   );
+/** @type {import("./lib.mjs").Body} */
 const body = (w, s) =>
   s === "loading"
     ? skeleton(w, "rulebooks-head", "the rulebooks", 4)
@@ -104,6 +116,7 @@ const body = (w, s) =>
         ? error()
         : defaultBody(w);
 
+/** @type {import("./lib.mjs").View} */
 export const view = {
   key: "rulebooks",
   title: "Rulebooks",

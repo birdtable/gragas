@@ -3,6 +3,12 @@
 // has its numbers as text, so a bar is never the only way to read the view.
 import { stand, markChip, crumb, bar, STANDING } from "./lib.mjs";
 
+/** @typedef {import("./lib.mjs").Width} Width */
+/** @typedef {import("./lib.mjs").Standing} Standing */
+/** @typedef {import("./lib.mjs").Mark} Mark */
+/** @typedef {Partial<Record<Standing, number>>} Counts */
+
+/** @type {Standing[]} */
 const ORDER = [
   "enforced",
   "reviewed",
@@ -11,6 +17,7 @@ const ORDER = [
   "proposed",
   "retired",
 ];
+/** @type {{ part: string, c: Counts }[]} */
 const PARTS = [
   { part: "go.errors", c: { enforced: 3, reviewed: 1, planned: 1 } },
   { part: "go.code", c: { enforced: 1, advisory: 1, retired: 1 } },
@@ -33,8 +40,10 @@ const PARTS = [
 const TOTAL = Object.fromEntries(
   ORDER.map((k) => [k, PARTS.reduce((n, p) => n + (p.c[k] || 0), 0)]),
 );
+/** @param {Counts} c */
 const sum = (c) => Object.values(c).reduce((a, b) => a + b, 0);
 const ALL = sum(TOTAL);
+/** @type {[mark: Mark, count: number][]} */
 const MARKS = [
   ["trial", 6],
   ["blocked", 2],
@@ -42,6 +51,13 @@ const MARKS = [
 ];
 
 // One stacked bar. width is the bar's pixel width, scale the rules a full bar stands for.
+/**
+ * @param {Counts} c
+ * @param {number} width
+ * @param {number} height
+ * @param {number} scale
+ * @param {string} part
+ */
 function stack(c, width, height, scale, part) {
   const segs = ORDER.filter((k) => c[k])
     .map((k) => {
@@ -57,6 +73,7 @@ function stack(c, width, height, scale, part) {
 }
 const legend = () =>
   `<ul class="legend" data-part="bars-legend">${ORDER.map((k) => `<li>${stand(k)}<span class="n mono">${TOTAL[k]}</span></li>`).join("")}</ul>`;
+/** @param {Counts} c */
 const sentence = (c) =>
   ORDER.filter((k) => c[k])
     .map((k) => `${STANDING[k].sym} ${c[k]} ${k}`)
@@ -73,14 +90,24 @@ const marks = () =>
 const head = () =>
   `<section class="focus" data-part="bars-head">${crumb("bars-crumb", ["Standing"])}<div class="t"><h1 class="plain">Standing</h1><p class="count" data-part="rules-count"><b>${ALL}</b> rules in 4 parts</p></div></section>`;
 
+/**
+ * @param {Width} w
+ * @param {number} barW
+ * @param {number} scale
+ */
 function partRows(w, barW, scale) {
   return PARTS.map(
     (p) =>
       `<a class="prow${w === 390 ? " stack1" : ""}" data-part="bars-part"><div class="pn"><span class="id">${p.part}</span><span class="n mono">${sum(p.c)}</span></div>${stack(p.c, barW, w === 390 ? 20 : 32, scale, p.part)}${w === 390 ? `<div class="sent">${sentence(p.c)}</div>` : ""}</a>`,
   ).join("");
 }
+/** @param {Width} w */
 function defaultBody(w) {
   const scale = Math.max(...PARTS.map((p) => sum(p.c)));
+  /**
+   * @param {number} bw
+   * @param {number} h
+   */
   const total = (bw, h) =>
     `<div class="total" data-part="bars-total"><h2>The whole rulebook</h2>${stack(TOTAL, bw, h, ALL, "all parts")}${legend()}${marks()}</div>`;
   if (w === 1440)
@@ -89,7 +116,9 @@ function defaultBody(w) {
     return `<main class="main">${head()}${total(852, 40)}<h2 class="sec">By part</h2>${partRows(w, 600, scale)}${table()}</main>`;
   return `<main class="main">${head()}${total(358, 32)}<h2 class="sec">By part</h2>${partRows(w, 358, scale)}${table()}</main>`;
 }
+/** @param {Width} w */
 function skeleton(w) {
+  /** @param {number} n */
   const b = (n) =>
     Array.from(
       { length: n },
@@ -105,6 +134,7 @@ function empty() {
 function error() {
   return `<main class="main"><section class="msg" data-part="bars-error" role="alert">${crumb("bars-crumb", ["Standing"])}<h1>This bundle has no standing</h1><p>The bundle was built without the bindings, and standing is derived from them, so it cannot be counted. The rules themselves are in the bundle.</p><p>Build it again with <span class="mono">gragas explorer</span>.</p><div class="acts"><a class="btn p" data-part="open-rules">Open the rules</a></div></section></main>`;
 }
+/** @type {import("./lib.mjs").Body} */
 const body = (w, s) =>
   s === "loading"
     ? skeleton(w)
@@ -114,7 +144,9 @@ const body = (w, s) =>
         ? error()
         : defaultBody(w);
 
+/** @type {import("./kit.mjs").Triple} */
 const m = (a, b, c) => [a, b, c];
+/** @type {import("./lib.mjs").View} */
 export const view = {
   key: "standing-bars",
   title: "Standing",
