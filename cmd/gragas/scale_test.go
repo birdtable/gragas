@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,8 +14,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/filestest"
+
 	"github.com/birdtable/gragas/internal/config"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/host/assets"
 	"github.com/birdtable/gragas/internal/host/clock"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/port"
 	"github.com/birdtable/gragas/internal/scaletest"
 )
@@ -22,26 +28,140 @@ import (
 const (
 	scaleRules = 20_000
 	// scaleRuns is how often each question is asked, each time of a store opened
-	// for it. The best is judged: other work on a machine only ever adds time.
+	// for it, save the two that read the whole book. The best is judged: other
+	// work on a machine only ever adds time.
 	scaleRuns = 10
+	// scaleLoadAsk is the question that pays for a load of the files.
+	scaleLoadAsk = "store-load-without-copy"
+	// scaleWholeBookAsk and scaleWholeBookFilesAsk are the questions that read
+	// the book's folder, and no store of the scale book: with the speed copy,
+	// and without it.
+	scaleWholeBookAsk      = "store-whole-book"
+	scaleWholeBookFilesAsk = "store-whole-book-without-copy"
+	// scaleCommitFiles is the files of the commit asked about: of the last 500
+	// commits of this repository up to 3252254c, merges left out, nine in ten
+	// add or change no more than 43 files (the median is 3).
+	scaleCommitFiles = 43
 )
 
 // scaleAsks is each question the measure asks, by the id of its row of kind
 // measure in gate/budgets.yaml. It answers how many rows it found.
-func scaleAsks() map[string]func(context.Context, scaletest.Book, port.Rulebook) (int, error) {
+func scaleAsks(copied, files func(context.Context) (int, error)) map[string]func(context.Context, scaletest.Book, port.Rulebook) (int, error) {
 	search := func(text string) func(context.Context, scaletest.Book, port.Rulebook) (int, error) {
 		return func(ctx context.Context, _ scaletest.Book, rb port.Rulebook) (int, error) {
 			found, err := scaletest.Search(ctx, rb, text)
 			return len(found), err
 		}
 	}
+	saved := func(name string) func(context.Context, scaletest.Book, port.Rulebook) (int, error) {
+		return func(ctx context.Context, _ scaletest.Book, rb port.Rulebook) (int, error) {
+			rows, err := coreapi.RunSaved(ctx, assets.New(), rb, nil, name)
+			return len(rows.Rows), err
+		}
+	}
 	return map[string]func(context.Context, scaletest.Book, port.Rulebook) (int, error){
+		"store-agent-index":  saved("agent-index"),
+		"store-agent-rules":  saved("agent-rules"),
+		"store-review-rules": saved("review-rules"),
+		// What the before-edit hook's line asks of the file about to be edited.
+		"store-hook-line": func(ctx context.Context, b scaletest.Book, rb port.Rulebook) (int, error) {
+			found, err := coreapi.RulesForFiles(ctx, assets.New(), rb, []string{b.Written()}, false)
+			if len(found.Unknown) != 0 {
+				return 0, fmt.Errorf("%v is no file of the book", found.Unknown)
+			}
+			return len(found.Groups), err
+		},
+		// What the pre-commit line that init prints asks of a commit's files.
+		"store-commit-files": func(ctx context.Context, b scaletest.Book, rb port.Rulebook) (int, error) {
+			found, err := coreapi.RulesForFiles(ctx, assets.New(), rb, b.Committed(scaleCommitFiles), false)
+			if len(found.Unknown) != 0 {
+				return 0, fmt.Errorf("%v is no file of the book", found.Unknown)
+			}
+			return len(found.Groups), err
+		},
+		// What explain, status and check ask: the whole book, read from its
+		// folder, with the copy. A person's command waits for it.
+		scaleWholeBookAsk: func(ctx context.Context, _ scaletest.Book, _ port.Rulebook) (int, error) {
+			return copied(ctx)
+		},
+		// The same read with no copy, from the files. check in CI waits for it.
+		scaleWholeBookFilesAsk: func(ctx context.Context, _ scaletest.Book, _ port.Rulebook) (int, error) {
+			return files(ctx)
+		},
+		"store-rule-text": func(ctx context.Context, _ scaletest.Book, rb port.Rulebook) (int, error) {
+			rows, err := scaletest.RuleText(ctx, rb, "areaa.rule.1")
+			return len(rows.Rows), err
+		},
+		// Asked of a store that keeps no copy, so the files load.
+		scaleLoadAsk: func(ctx context.Context, b scaletest.Book, rb port.Rulebook) (int, error) {
+			rows, err := scaletest.FileRules(ctx, rb, b.Written())
+			return len(rows.Rows), err
+		},
 		"store-file-rules": func(ctx context.Context, b scaletest.Book, rb port.Rulebook) (int, error) {
 			rows, err := scaletest.FileRules(ctx, rb, b.Written())
 			return len(rows.Rows), err
 		},
 		"store-search-word":     search("library"),
 		"store-search-sentence": search("the caught error in area 12 is narrowed to its own type before rule 340 reads it tsx"),
+	}
+}
+
+// loadedFolder writes b as a rulebook's folder, and answers two reads of that
+// whole book: copied, with the speed copy, which is opened anew at each read,
+// and fresh, with no copy, from the files at each read. The first copied read,
+// which writes the copy, is made here and timed nowhere. A refused book, or one
+// short of a rule, is an error and never a time.
+func loadedFolder(t *testing.T, b scaletest.Book) (copied, fresh func(context.Context) (int, error)) {
+	t.Helper()
+	files, err := b.Folder()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	for p, data := range files {
+		full := filepath.Join(dir, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		filestest.WriteFile(t, full, data)
+	}
+	p := testWorld(t, nil, config.Config{})
+	root := opened(t, p, dir)
+	// not the world's store, which keeps what it loaded for its process
+	read := func(s port.Store) func(context.Context) (int, error) {
+		ports := p
+		ports.Store = s
+		return func(ctx context.Context) (int, error) {
+			rep, err := coreapi.LoadBook(ctx, ports, root)
+			switch {
+			case err != nil:
+				return 0, fmt.Errorf("load the whole book: %w", err)
+			case rep.Refused || len(rep.Book.Rules) != b.All():
+				return 0, fmt.Errorf("the whole book loads as %d of %d rules, refused %t: %v", len(rep.Book.Rules), b.All(), rep.Refused, rep.Findings[:min(len(rep.Findings), 5)])
+			}
+			return len(rep.Book.Rules), nil
+		}
+	}
+	s, _ := copyingStoreOf(t, storeFiles(), coreapi.StoreFill()...)
+	copied = read(s)
+	if _, err := copied(t.Context()); err != nil || t.Failed() {
+		t.Fatalf("no copy of the whole book is kept: %v", err)
+	}
+	return copied, read(hoststore.New(storeFiles(), nil, coreapi.StoreFill()...))
+}
+
+// TestEachQuestionOfTheScaleMeasureFindsRows asks each question once of a
+// small book, on every run. The book has an area for each file of the commit,
+// so no file of it is unknown. Risk: a question that times an empty answer.
+func TestEachQuestionOfTheScaleMeasureFindsRows(t *testing.T) {
+	t.Parallel()
+	b, err := scaletest.Rules(scaleCommitFiles * scaletest.RulesPerArea)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := copyingStore(t)
+	for id, ask := range scaleAsks(loadedFolder(t, b)) {
+		scaleTime(t, b, s, id, ask)
 	}
 }
 
@@ -111,7 +231,7 @@ func readScaleFloors(t *testing.T) []scaleFloor {
 func TestEachQuestionOfTheScaleMeasureHasItsFloor(t *testing.T) {
 	t.Parallel()
 	asks, rows := []string{}, []string{}
-	for id := range scaleAsks() {
+	for id := range scaleAsks(nil, nil) {
 		asks = append(asks, id)
 	}
 	for _, f := range readScaleFloors(t) {
@@ -175,15 +295,21 @@ func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, _ := copyingStore(t)
+	asks, times := scaleAsks(loadedFolder(t, b)), map[string][]time.Duration{}
 	// The first open loads the files and keeps the copy: once, not ten times.
-	built := scaleTime(t, b, s, scaleAsks()["store-file-rules"])
+	built := scaleTime(t, b, s, "store-file-rules", asks["store-file-rules"])
 	if t.Failed() {
 		t.Fatal("no copy is kept, so every open would load the files: nothing is measured")
 	}
-	asks, times := scaleAsks(), map[string][]time.Duration{}
+	ids := slices.Sorted(maps.Keys(asks))
+	fresh := hoststore.New(scaletest.TableFiles(), nil, scaletest.Fill()...)
 	for range scaleRuns {
-		for _, f := range floors {
-			times[f.id] = append(times[f.id], scaleTime(t, b, s, asks[f.id]))
+		for _, id := range ids {
+			store := s
+			if id == scaleLoadAsk {
+				store = fresh
+			}
+			times[id] = append(times[id], scaleTime(t, b, store, id, asks[id]))
 		}
 	}
 	load := "unknown"
@@ -194,9 +320,13 @@ func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) {
 	}
 	t.Logf("the files loaded in %d ms, once", built.Milliseconds())
 	t.Logf("%d rules on %s, load %s, %s", scaleRules, machine, load, clock.Clock{}.Now().Format(time.RFC3339))
+	// Every question is timed and said, its row or none, so that a first run
+	// shows the figures a floor is written from.
+	for _, id := range ids {
+		t.Logf("%s: best %d ms, worst %d ms of %v", id, slices.Min(times[id]).Milliseconds(), slices.Max(times[id]).Milliseconds(), times[id])
+	}
 	for _, f := range floors {
-		best, worst := slices.Min(times[f.id]), slices.Max(times[f.id])
-		t.Logf("%s: best %d ms, worst %d ms of %v", f.id, best.Milliseconds(), worst.Milliseconds(), times[f.id])
+		best := slices.Min(times[f.id])
 		if machine != f.machine {
 			t.Logf("%s: not judged, its floor is of %s", f.id, f.machine)
 		}
@@ -206,21 +336,28 @@ func TestTheStoreAnswersAtScaleWithinItsFloors(t *testing.T) {
 	}
 }
 
-// scaleTime is how long it takes to open b in s and ask it once.
-func scaleTime(t *testing.T, b scaletest.Book, s port.Store, ask func(context.Context, scaletest.Book, port.Rulebook) (int, error)) time.Duration {
+// scaleTime is how long it takes to open b in s and ask it the question id
+// once. The whole book is read from its folder, and no command opens the store
+// of the scale book for it: its two questions are timed alone.
+func scaleTime(t *testing.T, b scaletest.Book, s port.Store, id string, ask func(context.Context, scaletest.Book, port.Rulebook) (int, error)) time.Duration {
 	t.Helper()
+	var rb port.Rulebook
 	start := clock.Clock{}.Now()
-	rb, err := b.Load(t.Context(), s)
-	if err != nil {
-		t.Fatal(err)
+	if id != scaleWholeBookAsk && id != scaleWholeBookFilesAsk {
+		var err error
+		if rb, err = b.Load(t.Context(), s); err != nil {
+			t.Fatalf("%s: %v", id, err)
+		}
 	}
 	found, err := ask(t.Context(), b, rb)
 	took := clock.Clock{}.Now().Sub(start)
 	if err != nil || found == 0 {
-		t.Errorf("a question found %d rows, %v", found, err)
+		t.Errorf("%s found %d rows, %v", id, found, err)
 	}
-	if err := rb.Close(); err != nil {
-		t.Error(err)
+	if rb != nil {
+		if err := rb.Close(); err != nil {
+			t.Error(err)
+		}
 	}
 	return took
 }
