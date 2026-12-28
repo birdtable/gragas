@@ -52,7 +52,7 @@ func (g *Git) ExcludedEach(ctx context.Context, root model.Root, folder string, 
 	defer g.done(w, &err)
 	matches, err := r.Excluded(ctx, dir, folder, texts, fold)
 	if err != nil {
-		return nil, g.unmatched(err)
+		return nil, g.unmatched(err, fold)
 	}
 	out := make([]model.Match, len(matches))
 	for i, m := range matches {
@@ -64,13 +64,14 @@ func (g *Git) ExcludedEach(ctx context.Context, root model.Root, folder string, 
 // unmatched is err of gitrun's Excluded in this adapter's words. gitrun's own
 // name a path as the index holds it, so the two that do are said anew: a path
 // git did not take, masked and cut, and a file and a folder of one name, which
-// is gitrun's ErrValue here, with no path.
-func (g *Git) unmatched(err error) error {
+// is gitrun's ErrValue of a match with fold, with no path. By exact case an
+// ErrValue is something else, and that reason is not given.
+func (g *Git) unmatched(err error, fold bool) error {
 	if not, ok := errors.AsType[*gitrun.NotTaken](err); ok {
 		return g.failed("files could not be matched against the patterns",
 			&notTaken{count: not.Count, first: clip(g.cfg.Say, []byte(not.First))})
 	}
-	if errors.Is(err, gitrun.ErrValue) {
+	if fold && errors.Is(err, gitrun.ErrValue) {
 		return g.failed("the patterns cannot be matched with letters of either case alike",
 			errors.New("the index holds a file and a folder whose names differ by case alone"))
 	}

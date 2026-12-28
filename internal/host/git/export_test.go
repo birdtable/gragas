@@ -129,6 +129,10 @@ func AfterEachRun(t *testing.T, g *Git, after func(verb string)) *Git {
 	return g
 }
 
+// UnmatchedValue is what a match answers for gitrun's ErrValue, asked with
+// fold or by exact case.
+func UnmatchedValue(g *Git, fold bool) error { return g.unmatched(gitrun.ErrValue, fold) }
+
 // Walked is what the trust walk saw of path, which a test loosened, as the
 // adapter walks it as, git or a fetch's source or the source's git dir:
 // the words a refusal must hand on as they are, since go-files's detail is

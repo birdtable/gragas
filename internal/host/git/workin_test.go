@@ -130,14 +130,15 @@ func TestATempFolderThatPartsAListIsRefusedInPlainWords(t *testing.T) {
 	_, matched := g.Excluded(t.Context(), w.root, "", []byte("rules.yaml\n"), false)
 	_, tagged := g.TagFolder(t.Context(), w.root, folder, "v1.0.0", "release")
 	for name, err := range map[string]error{"Excluded": matched, "TagFolder": tagged} {
-		if !isNotReady(err) {
+		not, ok := errors.AsType[*git.NotReady](err)
+		if !ok {
 			t.Errorf("%s = %v; want not ready", name, err)
 			continue
 		}
-		for _, want := range []string{"the path of the temp folder holds", "set the temp folder (TMPDIR, or TMP on Windows)"} {
-			if said := err.Error() + "\n" + strings.Join(model.StepsOf(err), "\n"); !strings.Contains(said, want) {
-				t.Errorf("%s says %q; want %q in it", name, said, want)
-			}
+		const seen, fix = "the path of the temp folder holds", "set the temp folder (TMPDIR, or TMP on Windows)"
+		if !strings.Contains(not.Observed(), seen) || !strings.Contains(not.Hint(), fix) {
+			t.Errorf("%s says %q, and to do %q; want %q in the first and %q in the second",
+				name, not.Observed(), not.Hint(), seen, fix)
 		}
 	}
 	if got := story(t, w.home, string(w.root), "tag", "-l"); got != "" {

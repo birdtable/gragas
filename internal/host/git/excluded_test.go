@@ -100,6 +100,22 @@ func TestExcludedRefusesWhatItCannotMatch(t *testing.T) {
 	}
 }
 
+// TestExcludedBlamesTheCaseOfNamesOnlyWithFold: a value gitrun refuses is said
+// to be a file and a folder whose names differ by case alone where letters of
+// either case are alike, and by exact case it is the general failure. Planted
+// failure: the reason given whatever was asked.
+func TestExcludedBlamesTheCaseOfNamesOnlyWithFold(t *testing.T) {
+	t.Parallel()
+	home, _ := makeHistory(t, contracttest.TheHistory())
+	g := adapter(t, configtest.Git(t), home)
+	for fold, want := range map[bool]string{true: "whose names differ by case alone", false: "the files could not be matched against the patterns"} {
+		said := git.UnmatchedValue(g, fold).Error()
+		if !strings.Contains(said, want) || !fold && strings.Contains(said, "case alone") {
+			t.Errorf("fold %t: the error says %q, want %q", fold, said, want)
+		}
+	}
+}
+
 // TestExcludedEachAnswersEachTextByItself: several texts, matched in one
 // index, are each answered alone, the first again as at first. One that cannot
 // be written without case is Unwritable, told from one that leaves nothing
