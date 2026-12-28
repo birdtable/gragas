@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -370,6 +371,9 @@ func resolve(s string, line int) (any, error) {
 		}
 		return v, nil
 	case reFloat.MatchString(s):
+		if canon.ExponentOut(strings.ReplaceAll(s, "_", "")) != 0 {
+			return nil, syntaxAt(line, "the exponent of a number is out of range")
+		}
 		return parseFloat(s)
 	case reTime.MatchString(s):
 		return Timestamp(s), nil

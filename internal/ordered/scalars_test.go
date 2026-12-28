@@ -292,3 +292,24 @@ func TestAnEncodingTheSourceFinderCannotFollowIsRefused(t *testing.T) {
 		t.Errorf("one leading UTF-8 mark: %+v, want it read and the tag found", s)
 	}
 }
+
+// TestAnExponentOfSixDigitsIsRefused: a number past the bound on an exponent is
+// refused by both readings of a YAML document.
+func TestAnExponentOfSixDigitsIsRefused(t *testing.T) {
+	t.Parallel()
+	for name, doc := range map[string]string{
+		"up":                "a: 1.0e+100000\n",
+		"down":              "a: 1.0e-100000\n",
+		"with no point":     "a: 1e100000\n",
+		"after underscores": "a: 1_0.0e+100000\n",
+		"801 digits, 1.1":   "a: 1" + strings.Repeat("0", 800) + ".0e-800\n",
+		"801 digits, 1.2":   "a: 1" + strings.Repeat("0", 800) + "e-800\n",
+	} {
+		if _, err := ordered.Scalars([]byte(doc)); !errors.Is(err, ordered.ErrSyntax) {
+			t.Errorf("%s: %v, want a syntax error", name, err)
+		}
+	}
+	if _, err := ordered.Scalars([]byte("a: 1.0e-00005\n")); err != nil {
+		t.Errorf("five digits: %v", err)
+	}
+}

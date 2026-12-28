@@ -138,6 +138,9 @@ func TestCompareOrdersByUTF16CodeUnits(t *testing.T) {
 		{"above U+FFFF after U+D7FF", string(rune(0xd7ff)), emoji, -1},
 		{"two above U+FFFF by code point", string(rune(0x1f601)), emoji, 1},
 		{"two above U+FFFF with other first units", string(rune(0x10000)), string(rune(0x10400)), -1},
+		{"a bad byte before the replacement character", "\xef\x80", "\ufffd", -1},
+		{"a bad byte before another by what follows it", "\xef\xc3\xa9", "\xef\x80", -1},
+		{"and before the replacement character too", "\xef\xc3\xa9", "\ufffd", -1},
 		{"bytes that are not UTF-8 are never equal to other bytes", "\xff", "\xfe", 1},
 		{"bad bytes and the replacement character are two strings", "\xff", "�", 1},
 	}

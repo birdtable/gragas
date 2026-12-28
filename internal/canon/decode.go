@@ -323,7 +323,12 @@ func (d *decoder) number() (Value, error) {
 	}
 	lit := string(d.b[start:d.i])
 	f, err := strconv.ParseFloat(lit, 64)
+	past := ExponentOut(lit)
 	switch {
+	case past < 0:
+		return nil, &Error{Kind: Underflow, Offset: start, Detail: "the exponent is out of range"}
+	case past > 0:
+		return nil, &Error{Kind: TooLarge, Offset: start, Detail: "the exponent is out of range"}
 	case err != nil || math.Abs(f) > MaxSafe:
 		// err is ErrRange alone here, a magnitude past a binary64's.
 		return nil, &Error{Kind: TooLarge, Offset: start, Detail: lit + " is past 2^53 - 1, so a reader would round it"}

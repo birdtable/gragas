@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -97,9 +98,9 @@ func (w *scalarWalk) walk(n *yaml.Node, key bool) error {
 		} else if w.startsWithBang(n) {
 			tag = "!"
 		}
-		var r12 any = n.Value
-		if plain && tag == "" {
-			r12 = resolve12(n.Value)
+		r12, err := reading12(n, plain && tag == "")
+		if err != nil {
+			return err
 		}
 		w.out = append(w.out, Scalar{Text: n.Value, Line: n.Line, Key: key, Plain: plain, Tag: tag, Read11: r11, Read12: r12})
 	case yaml.MappingNode:
@@ -153,6 +154,18 @@ func sourceLines(s string) [][]rune {
 		}
 	}
 	return append(lines, rs[start:])
+}
+
+// reading12 is n's value by the 1.2 schema where it is plain and untagged,
+// and its text where not. It refuses an exponent past the bound.
+func reading12(n *yaml.Node, plain bool) (any, error) {
+	switch {
+	case !plain:
+		return n.Value, nil
+	case re12Float.MatchString(n.Value) && canon.ExponentOut(n.Value) != 0:
+		return nil, syntaxAt(n.Line, "the exponent of a number is out of range")
+	}
+	return resolve12(n.Value), nil
 }
 
 // resolve12 is a plain scalar's value by the YAML 1.2 core schema.
