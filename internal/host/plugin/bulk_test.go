@@ -97,10 +97,34 @@ func (r *returnsPastClose) After(_ context.Context, mod api.Module, _ api.Functi
 
 func (*returnsPastClose) Abort(context.Context, api.Module, api.FunctionDefinition, error) {}
 
+// runUntilHeld runs cm under a limit of short, and again under twice the limit
+// for as long as held says no call was held: the limit covers the instantiation
+// too, so on a slow machine it can be over before the listener's function runs,
+// and such a call shows nothing. Each call has to end over the time limit, and
+// hard is over all of them together. held is read between calls alone.
+func runUntilHeld(ctx context.Context, t *testing.T, rt wazero.Runtime, cm wazero.CompiledModule, least int, held func() bool) {
+	t.Helper()
+	over := time.After(hard)
+	for limit := short; !held(); limit *= 2 {
+		ended := make(chan error, 1)
+		go func() {
+			_, err := run(ctx, callsWithin(limit), rt, cm, least, input{})
+			ended <- err
+		}()
+		select {
+		case err := <-ended:
+			if limitOf(err) != plugin.LimitTime {
+				t.Fatalf("a call under a limit of %s = %v; want over the time limit", limit, err)
+			}
+		case <-over:
+			t.Fatalf("%s after the first call none was held and ended, the last under a limit of %s", hard, limit)
+		}
+	}
+}
+
 // TestARecursionsReturnsEndAtTheTimeLimit: a call that fills memory as its
 // recursion returns ends at the next return once the time limit has closed its
-// module, in both engines. The returns are counted, so a slow machine changes
-// nothing; hard only ends a test that hangs.
+// module, in both engines. The returns are counted, not timed.
 func TestARecursionsReturnsEndAtTheTimeLimit(t *testing.T) {
 	t.Parallel()
 	for _, md := range modes() {
@@ -118,21 +142,9 @@ func TestARecursionsReturnsEndAtTheTimeLimit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			ended := make(chan error, 1)
-			go func() {
-				_, err := run(ctx, callsWithin(short), rt, cm, least, input{})
-				ended <- err
-			}()
-			select {
-			case err := <-ended:
-				if limitOf(err) != plugin.LimitTime {
-					t.Errorf("fills on the way back under a limit of %s = %v; want over the time limit", short, err)
-				}
-				if !returns.held || returns.past != 0 {
-					t.Errorf("a return was held until the module was closed: %t, and %d came after it; want true and none", returns.held, returns.past)
-				}
-			case <-time.After(hard):
-				t.Fatalf("fills on the way back had not ended %s into a limit of %s", hard, short)
+			runUntilHeld(ctx, t, rt, cm, least, func() bool { return returns.held })
+			if returns.past != 0 {
+				t.Errorf("%d returns came after the one held until the module was closed; want none", returns.past)
 			}
 		})
 	}
@@ -214,8 +226,7 @@ func (*startsClosed) Abort(context.Context, api.Module, api.FunctionDefinition, 
 
 // TestHostCallsDoNotOutrunTheTimeLimit: a function that calls WASI ends at its
 // next call once the time limit has closed its module, in both engines. The
-// calls that came back are counted, so a slow machine changes nothing; hard
-// only ends a test that hangs.
+// calls that came back are counted, not timed.
 func TestHostCallsDoNotOutrunTheTimeLimit(t *testing.T) {
 	t.Parallel()
 	for _, md := range modes() {
@@ -233,21 +244,9 @@ func TestHostCallsDoNotOutrunTheTimeLimit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			ended := make(chan error, 1)
-			go func() {
-				_, err := run(ctx, callsWithin(short), rt, cm, least, input{})
-				ended <- err
-			}()
-			select {
-			case err := <-ended:
-				if limitOf(err) != plugin.LimitTime {
-					t.Errorf("calls of random_get under a limit of %s = %v; want over the time limit", short, err)
-				}
-				if len(start.count) != 1 || start.count[0] != 0 {
-					t.Errorf("calls of random_get that came back in a closed module: %d; want a count of 0", start.count)
-				}
-			case <-time.After(hard):
-				t.Fatalf("calls of random_get had not ended %s into a limit of %s", hard, short)
+			runUntilHeld(ctx, t, rt, cm, least, func() bool { return len(start.count) == 1 })
+			if start.count[0] != 0 {
+				t.Errorf("%d calls of random_get came back in a closed module; want none", start.count[0])
 			}
 		})
 	}
