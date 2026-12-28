@@ -237,12 +237,23 @@ func ownLines(ask ProjectWiringAsk, files wired, ignore []string) ([]model.Wirin
 		return atPlace(wl, place, note)
 	}
 	pointer := model.WiringLine{Kind: model.WiringPointer, Text: PointerLine}
+	node, said := nodeLines(ask, files)
+	// what the step needs comes first: a finding ends in this note and the line
+	needs := baseRefSays
+	if gitlabAlone(files) {
+		needs = baseRefGitLab
+	}
+	if said != "" {
+		needs += "; " + said
+	}
 	out := []model.WiringLine{
 		hook(model.TierPreCommit, "gragas", check, ""),
 		hook(model.TierPrePush, "gragas", check, ""),
-		atPlace(model.WiringLine{Kind: model.WiringCI, Text: check}, files.ci(), "after the install"),
+		atPlace(model.WiringLine{Kind: model.WiringCI, Text: check}, files.ci(), needs+"; after the install"),
 		atPlace(pointer, files.in(model.WiringAsLine, "AGENTS.md", ""), "the line that points the agent at the rules"),
 	}
+	// the CI's node step stands before the line that runs check
+	out = slices.Insert(out, 2, node...)
 	// said once, for both hook lines: the setting it names moves every hook
 	if path.Dir(out[0].Place.File) == gitHooks {
 		out[0].Where += ". " + toTheRepositorysHooks
