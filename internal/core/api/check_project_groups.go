@@ -20,10 +20,11 @@ import (
 
 // configGroup is one config file of a tool and the bindings it is held to: of
 // every rule in scope in a unit that file governs. Dir is the folder the file
-// is in, "" for the repository's root.
+// is in, "" for the repository's root. packages: a package's folder had none.
 type configGroup struct {
 	dir      string
 	bindings []audit.Binding
+	packages bool
 }
 
 // configGroups are src's config files and their bindings, the root's first,
@@ -32,11 +33,10 @@ type configGroup struct {
 // below the pin's folder; else, and for the pin's folder itself, the one at
 // the repository's root, as the check read it before packages. An os-files
 // or os-boundary source reads the whole repository, so it is the root's
-// alone. A folder that cannot be looked in is a row, and its unit is the
-// root's.
+// alone. A folder that cannot be looked in is a row, its unit the root's.
 func configGroups(tree port.Tree, l project.Loaded, src audit.Source, units []unit, sc scoped) ([]configGroup, []model.NotChecked) {
 	var rows []model.NotChecked
-	held := map[string][]audit.Binding{}
+	held, packages := map[string][]audit.Binding{}, false
 	for i, u := range units {
 		bs := takenBy(sc.inUnit[i], src)
 		if len(bs) == 0 {
@@ -48,7 +48,7 @@ func configGroups(tree port.Tree, l project.Loaded, src audit.Source, units []un
 			if err != nil {
 				rows = append(rows, model.NotChecked{Msg: src.Tool + ": the config of " + u.dir + " was looked for at the repository's root alone: " + err.Error()})
 			}
-			dir = d
+			dir, packages = d, packages || d == "" && err == nil
 		}
 		for _, b := range bs {
 			if !slices.Contains(held[dir], b) {
@@ -59,7 +59,7 @@ func configGroups(tree port.Tree, l project.Loaded, src audit.Source, units []un
 	dirs := slices.Sorted(maps.Keys(held))
 	out := make([]configGroup, 0, len(dirs))
 	for _, d := range dirs {
-		out = append(out, configGroup{dir: d, bindings: inOrder(sc.all, held[d])})
+		out = append(out, configGroup{dir: d, bindings: inOrder(sc.all, held[d]), packages: d == "" && packages})
 	}
 	return out, rows
 }
@@ -269,7 +269,7 @@ func addNew[T comparable](all, more []T) []T {
 // looked up by name paths of the repository's root.
 func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configGroup) audit.Result {
 	one := in
-	one.Sources, one.Bindings = []audit.Source{src}, g.bindings
+	one.Sources, one.Bindings, one.Packages = []audit.Source{src}, g.bindings, g.packages
 	if g.dir != "" {
 		sub, err := fs.Sub(in.Repo, g.dir)
 		if err != nil {

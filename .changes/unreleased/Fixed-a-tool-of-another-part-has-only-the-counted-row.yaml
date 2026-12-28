@@ -1,3 +1,0 @@
-kind: Fixed
-body: "`check` and `status` ask a project to act on no tool of a language it shows nothing of, when the release holds no plugin for that tool: a Go project reads the rules of `vitest` once, counted with the rules of other parts."
-time: 2026-12-27T21:50:00.000000000Z
