@@ -12,7 +12,7 @@ require (
 	github.com/birdtable/go-shell v0.2.1
 	github.com/birdtable/go-socket v0.9.4
 	github.com/birdtable/go-sql v0.5.1
-	github.com/birdtable/go-testkit v0.16.0
+	github.com/birdtable/go-testkit v0.18.0
 	github.com/birdtable/go-testkit/contain v0.1.5
 	github.com/bmatcuk/doublestar/v4 v4.10.7
 	github.com/duckdb/duckdb-go/v2 v2.20001.0
