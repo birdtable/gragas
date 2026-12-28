@@ -219,6 +219,13 @@ func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugi
 		return plugin.Result{}, err
 	}
 	out, err := b.t.start(ctx, l)
+	return stepResult(root, r.Collect, out, err)
+}
+
+// stepResult is the plugin's result of a step's run that start answered out
+// and err: a run ended at its cap is a result, cut, and every other error is
+// the step's. collected are the files to take from below root.
+func stepResult(root *os.Root, collected []string, out model.Output, err error) (plugin.Result, error) {
 	cut := false
 	if e, ok := errors.AsType[*Ended](err); ok && e.Why == EndedCap {
 		cut, err = true, nil
@@ -226,7 +233,7 @@ func (b *bound) run(ctx context.Context, round, step int, r plugin.Run) (_ plugi
 	if err != nil {
 		return plugin.Result{}, err
 	}
-	files, err := collect(root, r.Collect)
+	files, err := collect(root, collected)
 	if err != nil {
 		return plugin.Result{}, err
 	}

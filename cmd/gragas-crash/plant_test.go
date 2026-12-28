@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/exit"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
@@ -41,6 +42,8 @@ type plantWorld struct{ dir, root, state string }
 
 func newPlantWorld(t *testing.T) plantWorld {
 	t.Helper()
+	// asked before the plant's release is registered, so the look comes after it
+	configtest.NoOpenFiles(t)
 	dir := t.TempDir()
 	w := plantWorld{dir: dir, root: filepath.Join(dir, "root"), state: filepath.Join(dir, "state")}
 	if err := os.Mkdir(w.root, 0o755); err != nil {

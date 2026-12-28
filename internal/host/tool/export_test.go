@@ -213,3 +213,24 @@ func RunFix(d shell.Dialect, path string, argv []string) string { return runFix(
 
 // ChildLine is childLine, for its row.
 func ChildLine(say func(string) string, stderr []byte) string { return childLine(say, stderr) }
+
+// HeldEndOf is what start makes of a held run of lint-a whose code file holds
+// code and that go-proc answered res and err: heldOutcome, then outcome. It is
+// a step's run, or a version run behind the block.
+func HeldEndOf(t *Tool, ctx context.Context, version bool, code *os.File, res proc.Result, err error) (model.Output, error) {
+	l := launch{name: "lint-a", shape: shapeStep, path: "/tools/lint-a", wait: time.Minute, mib: 512, hold: &holding{}}
+	if version {
+		l.shape = shapeVersion
+	}
+	w := &wrapper{code: code}
+	said := w.answer()
+	if herr := t.heldOutcome(ctx, l, w, said, res, err); herr != nil {
+		return model.Output{}, herr
+	}
+	return t.outcome(ctx, l, said, false, res, err)
+}
+
+// StepResultOf is stepResult.
+func StepResultOf(root *os.Root, out model.Output, err error) (plugin.Result, error) {
+	return stepResult(root, nil, out, err)
+}

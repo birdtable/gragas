@@ -11,6 +11,7 @@ import (
 
 	testenv "github.com/birdtable/go-testkit"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/host/tool"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -102,11 +103,7 @@ func scratchWith(t *testing.T, files map[string]string) (string, *os.Root) {
 			t.Fatal(err)
 		}
 	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
+	root := configtest.Root(t, dir)
 	return dir, root
 }
 

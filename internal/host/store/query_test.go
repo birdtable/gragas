@@ -132,7 +132,7 @@ func TestAWriteIsNotRefusedAsReachingForAFile(t *testing.T) {
 // setting no query may change.
 func TestAQueryOutOfMemoryIsToldToAskForLess(t *testing.T) {
 	t.Parallel()
-	err := stopped(&duckdb.Error{Type: duckdb.ErrorTypeOutOfMemory, Msg: "Out of Memory Error: raise memory_limit"})
+	err := stopped(&duckdb.Error{Type: duckdb.ErrorTypeOutOfMemory, Msg: "Out of Memory Error: raise memory_limit"}, maxTime)
 	stop, ok := errors.AsType[*model.QueryStopped](err)
 	const want = "the query needs more memory than a query may take; ask for fewer rows or columns"
 	if !ok || stop.Why != want {

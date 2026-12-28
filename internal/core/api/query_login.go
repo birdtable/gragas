@@ -1,6 +1,8 @@
 package coreapi
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"strings"
 
@@ -10,6 +12,16 @@ import (
 
 // wordsHidden stands where the database's own words are left out.
 const wordsHidden = "the database's words may repeat an address that holds a user or a password before its host, so they are not shown"
+
+// outOfTime is the refusal of q, which err says its time limit ended: in the
+// store's words where it gave some.
+func outOfTime(q model.QueryAsk, err error) *model.QueryRefused {
+	why := "the query ran longer than a query may"
+	if stop, ok := errors.AsType[*model.QueryStopped](err); ok {
+		why = shownWhy(q, stop.Why)
+	}
+	return &model.QueryRefused{Err: context.DeadlineExceeded, Msg: why}
+}
 
 // shownWhy is why, what the store says of q when it stopped it, as a refusal
 // says it: as it is, or the database's kind of error alone where its words may

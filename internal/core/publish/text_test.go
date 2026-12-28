@@ -23,6 +23,12 @@ func TestARulebooksTextChangesNoStructureOfAPage(t *testing.T) {
 		"import x from \"y\"":   `&#x69;mport x from "y"`,
 		"  export const a = 1":  "&#x65;xport const a = 1",
 		"important":             "important",
+		// where the word ends, in text, as in code (bodyPlants)
+		"import":   "&#x69;mport",
+		"import a": "&#x69;mport a",
+		"import_a": `&#x69;mport\_a`,
+		"import1":  "import1",
+		"importé":  "importé",
 	} {
 		if got := docsInline(in); got != want {
 			t.Errorf("docsInline(%q) = %q, want %q", in, got, want)

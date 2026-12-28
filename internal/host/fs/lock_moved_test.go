@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/confine"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -143,11 +144,7 @@ func TestALockWhoseStateFolderIsALinkTurnedBeforeTheTakeIsTakenInTheCheckedFolde
 						t.Fatal(err)
 					}
 				}
-				r, err := os.OpenRoot(base)
-				if err != nil {
-					t.Fatal(err)
-				}
-				t.Cleanup(func() { _ = r.Close() })
+				r := configtest.Root(t, base)
 				if err := confine.LinkFolder(r, first, "state"); err != nil {
 					t.Fatalf("the state folder as a link: %v", err)
 				}

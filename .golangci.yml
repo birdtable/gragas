@@ -5273,6 +5273,12 @@ linters:
         - pattern: \.WithCompilationCache$
           pkg: ^github\.com/tetratelabs/wazero$
           msg: "arch.ports.6: a runtime is made from plugin.RuntimeConfig, wazero's interpreter, with no compilation cache"
+        # A test opens a root by configtest.Root, which closes it and fails the test
+        # for what is left open in it. The exclusions below spare product code and
+        # two test files.
+        - pattern: ^os\.OpenRoot$
+          pkg: ^os$
+          msg: "tests.isolation.1: a test opens a root by configtest.Root, which closes it and looks for what is left open"
         - pattern: ^time\.Now$
           msg: "arch.ports.1: only the Clock adapter reads the clock; every other package, a test of the core included, asks the Clock port"
         # Product code and a test of host/fs resolve a path with confine.Resolve, which
@@ -5927,6 +5933,15 @@ linters:
       - path-except: ^(internal/dev/gate|internal/repo|cmd/gragas-dev)/
         linters: [forbidigo]
         text: "gates\\.readers\\.1:"
+      # tests.isolation.1: the ban of os.OpenRoot is for test files.
+      - path-except: _test\.go$
+        linters: [forbidigo]
+        text: "tests\\.isolation\\.1:"
+      # Two files open a root and close it at once: Noted has no test to
+      # hand on, and the look at a held folder closes before it answers.
+      - path: ^internal/host/(fs/export_test|tool/stood_test)\.go$
+        linters: [forbidigo]
+        text: "tests\\.isolation\\.1:"
       # A test may make these calls; product code and a shared test helper may not.
       - path: _test\.go$
         linters: [forbidigo]

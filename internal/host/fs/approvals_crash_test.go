@@ -18,20 +18,18 @@ import (
 // approves standin 2 on the machine whose state folder is state, and at step
 // of the record's write kills itself with the system's kill, which nothing
 // catches, so no deferred call of the write or of the lock runs.
-func approveAndBeKilled(t *testing.T, state, step string) {
+// With fails, the planted child, it fails by itself at step instead, and ends
+// with code 1.
+func approveAndBeKilled(t *testing.T, state, step string, fails bool) {
 	t.Helper()
 	w := hostfs.WithStep(hostfs.Writer{Tree: newTree(t)}, func(at string) {
 		if at != step {
 			return
 		}
-		self, err := os.FindProcess(os.Getpid())
-		if err != nil {
-			t.Fatal(err)
+		if fails {
+			t.Fatalf("planted: the child fails by itself at %q", step)
 		}
-		if err := self.Kill(); err != nil {
-			t.Fatal(err)
-		}
-		<-t.Context().Done() // the kill ends the process here
+		configtest.KillSelf(t)
 	})
 	err := hostfs.NewApprovalsOfNoClone(w, lockInstant(), state, nil).Approve(t.Context(), standin(2))
 	t.Logf("the approve ended with no kill at %q: %v", step, err)
@@ -68,8 +66,8 @@ func (m machine) recordOrNone(t *testing.T) []byte {
 // the killed run's lock or its file aside, and approves over them.
 // Risk: a record torn by a kill, which every later run refuses, or one that
 // answers yes for an approval no run finished.
-// Planted: Approve writing the record in place (os.WriteFile), and a kill
-// that never fell.
+// Planted: Approve writing the record in place (os.WriteFile), a kill that
+// never fell, and, a row of its own at each step, a child that fails by itself.
 func TestAnApproveKilledAtAnyStepLeavesTheOldRecordOrTheNew(t *testing.T) {
 	t.Parallel()
 	for _, seeded := range []bool{true, false} {
@@ -103,8 +101,14 @@ func TestAnApproveKilledAtAnyStepLeavesTheOldRecordOrTheNew(t *testing.T) {
 					want = whole.recordOrNone(t)
 				}
 
+				failed := seed(t)
+				code, out, err := configtest.Rerun(t.Context(), failMode, failed.dir, tc.step)
+				if code != 1 || configtest.Killed(out) {
+					t.Errorf("a child that failed by itself at %q: exit %d, %v, taken for killed %v\n%s", tc.step, code, err, configtest.Killed(out), out)
+				}
+
 				m := seed(t)
-				if code, out, err := configtest.Rerun(t.Context(), approveMode, m.dir, tc.step); code == 0 {
+				if code, out, err := configtest.Rerun(t.Context(), approveMode, m.dir, tc.step); !configtest.Killed(out) {
 					t.Fatalf("the approve was not killed: exit %d, %v\n%s", code, err, out)
 				}
 				if got := m.recordOrNone(t); !bytes.Equal(got, want) || (got == nil) != (want == nil) {

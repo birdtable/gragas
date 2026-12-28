@@ -22,6 +22,7 @@ import (
 const (
 	holdMode    = "hold"
 	approveMode = "approve-and-be-killed"
+	failMode    = "approve-and-fail"
 )
 
 // gateRoot is the root of the gate lock, the lock the test holds and the
@@ -32,16 +33,17 @@ const gateRoot model.Root = "gate"
 // configtest.Rerun: hold <state> <root> <which> <gate> <held> takes the lock
 // which of root in the state folder, writes the file held to say so, waits for
 // the gate lock in the folder gate, which the test holds, and then lets both
-// go; approve-and-be-killed <state> <step> is approveAndBeKilled. In a run of
-// the tests it does nothing.
+// go; approve-and-be-killed <state> <step> is approveAndBeKilled, and
+// approve-and-fail <state> <step> its planted child. In a run of the tests it
+// does nothing.
 func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	t.Parallel() // in a rerun child this is the only test that runs
 	args, ok := configtest.Helper()
 	if !ok {
 		return
 	}
-	if len(args) == 3 && args[0] == approveMode {
-		approveAndBeKilled(t, args[1], args[2])
+	if len(args) == 3 && (args[0] == approveMode || args[0] == failMode) {
+		approveAndBeKilled(t, args[1], args[2], args[0] == failMode)
 		return
 	}
 	if len(args) != 6 || args[0] != holdMode {

@@ -222,6 +222,14 @@ func (w *wrapper) answer() string {
 	return HeldNotStarted
 }
 
+// silent is whether the code file was read and holds nothing: the child
+// never answered. A file that could not be read is not silent.
+func (w *wrapper) silent() bool {
+	var b [1]byte
+	n, err := w.code.ReadAt(b[:], 0)
+	return n == 0 && errors.Is(err, io.EOF)
+}
+
 // verdict is the held run's answer once proc.Run returned res: nil when the
 // tool ran, and the error that is the step's otherwise. A block this
 // machine could not set is the sandbox missing (noBlock), with the child's

@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/go-files/confine"
 	testenv "github.com/birdtable/go-testkit"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -109,15 +110,7 @@ func TestTheFileJournalAndTheLockRefuseAStateFolderAProjectCarries(t *testing.T)
 // folder of the test's own, never one whose entries a row counts.
 func volumeFolds(t *testing.T, dir string) bool {
 	t.Helper()
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		if err := root.Close(); err != nil {
-			t.Error(err)
-		}
-	}()
+	root := configtest.Root(t, dir)
 	folds, err := confine.Collide(root, "fold-probe", "FOLD-PROBE")
 	if err != nil {
 		t.Fatal(err)

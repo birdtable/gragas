@@ -82,6 +82,8 @@ func TestATagOfNoRuleIsRefusedByItsKey(t *testing.T) {
 // that names the setting the person already set. Planted: main handing the
 // store no mounts.
 func TestTheWorldsStoreTakesTheConfiguredMounts(t *testing.T) {
+	// asked before BindRun: the mount it closes is closed before the look
+	configtest.NoOpenFiles(t)
 	trusttest.BindRun(t, trusttest.Nosuid, func(entry, dir string) {
 		for _, name := range configtest.TempNames(t) {
 			t.Setenv(name, dir)
