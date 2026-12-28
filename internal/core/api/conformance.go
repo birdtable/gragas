@@ -156,6 +156,18 @@ func conformanceOf(parts []string, res audit.Result) Conformance {
 // is not there, cannot be read or holds no date to compare gives no row, so its
 // rules are findings; the exemptions check says what is wrong with the file.
 func liveRowsAt(src fs.FS, today string) func(rule, file string) (string, bool) {
+	return rowLookup(src, today, true)
+}
+
+// liveRowsNamed is liveRowsAt for a rule judged file by file (the files of one
+// operating system, the Node versions, the race read), where a row with no path
+// clears no file.
+func liveRowsNamed(src fs.FS, today string) func(rule, file string) (string, bool) {
+	return rowLookup(src, today, false)
+}
+
+// rowLookup is the two lookups; bare says whether a row with no path clears.
+func rowLookup(src fs.FS, today string, bare bool) func(rule, file string) (string, bool) {
 	type row struct {
 		path, until string
 		whole       bool
@@ -165,7 +177,7 @@ func liveRowsAt(src fs.FS, today string) func(rule, file string) (string, bool) 
 		eachLive(data, today, func(rule, exp string, r *ordered.Map) {
 			at := r.Str("path")
 			_, set := r.Get("path")
-			rows[rule] = append(rows[rule], row{strings.TrimSuffix(at, "/"), exp, !set || at == "." || at == "./"})
+			rows[rule] = append(rows[rule], row{strings.TrimSuffix(at, "/"), exp, !set && bare || at == "." || at == "./"})
 		})
 	}
 	return func(rule, file string) (until string, ok bool) {

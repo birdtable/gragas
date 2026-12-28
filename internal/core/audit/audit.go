@@ -246,6 +246,8 @@ const (
 // order they are reported. Bindings are those of the applicable rules only;
 // Exempt says whether a live exemption row of the rule clears the file at a
 // slash path, or with file "" a finding that names no file, and until when.
+// ExemptAt is the same of an os-files or os-boundary rule, whose rows name
+// their files.
 // A nil Entries or TOML means that kind's rules
 // are not checked. Kinds are the kinds the project's units declare, the pin's
 // and its packages'; KindsAt those the unit of the file at a slash path
@@ -263,6 +265,7 @@ type Input struct {
 	Sources  []Source
 	Bindings []Binding
 	Exempt   func(rule, file string) (until string, ok bool)
+	ExemptAt func(rule, file string) (until string, ok bool)
 	Entries  Entries
 	TOML     TOML
 	Kinds    []string

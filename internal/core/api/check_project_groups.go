@@ -277,6 +277,9 @@ func checkGroup(ctx context.Context, in audit.Input, src audit.Source, g configG
 		if at := in.Exempt; at != nil {
 			one.Exempt = rowsBelow(at, dir)
 		}
+		if at := in.ExemptAt; at != nil {
+			one.ExemptAt = rowsBelow(at, dir)
+		}
 		if of := in.UnitOf; of != nil {
 			one.UnitOf = func(rule, file string) audit.Unit { return of(rule, path.Join(dir, file)) }
 		}

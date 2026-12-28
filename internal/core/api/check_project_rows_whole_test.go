@@ -123,3 +123,48 @@ func TestTheCheckClearsAPluginsFindingByARowThatCoversItsConfig(t *testing.T) {
 		})
 	}
 }
+
+// TestARowWithNoPathClearsNoFileOfARuleJudgedFileByFile: the operating-system
+// files, the Node versions and the race read are cleared by a row that names a
+// path, "." for the whole project.
+//
+// Planted: one lookup for every reader, so a row with no path clears them.
+func TestARowWithNoPathClearsNoFileOfARuleJudgedFileByFile(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		rule, key, path string
+		cleared         bool
+	}{
+		"os files, no path":          {rule: "go.errors.7", key: "os-files"},
+		"os files, the project":      {rule: "go.errors.7", key: "os-files", path: "    path: .\n", cleared: true},
+		"node, no path":              {rule: "go.errors.8", key: "node-major"},
+		"node, the project":          {rule: "go.errors.8", key: "node-major", path: "    path: .\n", cleared: true},
+		"race, no path":              {rule: "go.errors.9", key: "go-race"},
+		"race, the project, slashed": {rule: "go.errors.9", key: "go-race", path: "    path: ./\n", cleared: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			files := map[string]string{
+				"go.mod": "module example.org/p\n", "Taskfile.yml": taskfileWith, ".golangci.yml": "version: \"2\"\n",
+				"x_linux.go": "package p\n\nfunc f() { go f() }\n",
+				"api/.nvmrc": "22\n", "web/Dockerfile": "FROM node:20\n",
+				rowsFile: "exemptions:\n  - rule: " + c.rule + "\n" + c.path + "    expires: \"2099-01-01\"\n",
+			}
+			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate"), rule(c.rule, "active", "gragas", c.key)), files, "go")
+			a := tracked(t, w, l, files)
+			if c.key == "os-files" {
+				a.Readers.Rows = append(a.Readers.Rows, coreapi.Reader{Tool: "gragas", Files: []string{".golangci.yml"}, Kind: "os-files"})
+			}
+			// The race read is judged only under a tier table.
+			a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets)
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			left := slices.ContainsFunc(got.Findings, func(f model.GateFinding) bool { return strings.HasPrefix(f.Msg, c.rule+" ") })
+			if left == c.cleared {
+				t.Errorf("left %v: %+v\nexempt %q\nnot checked %+v", left, got.Findings, got.Exempt, got.NotChecked)
+			}
+		})
+	}
+}

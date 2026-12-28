@@ -158,7 +158,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, refusedRows(bad, bs)...)
 		out.NotChecked = append(out.NotChecked, others...)
 		tool, rows = checkConfigs(ctx, p.Tree, l, audit.Input{
-			Repo: repo, Follow: followIn(p.Tree, l.Root), Sources: configs, Exempt: liveRowsAt(repo, date), Entries: reading.entries(rep.Book.Identity.Tested, configs), TOML: audit.TOML(ask.TOML),
+			Repo: repo, Follow: followIn(p.Tree, l.Root), Sources: configs, Exempt: liveRowsAt(repo, date),
+			ExemptAt: liveRowsNamed(repo, date), Entries: reading.entries(rep.Book.Identity.Tested, configs), TOML: audit.TOML(ask.TOML),
 			Kinds: unitKinds(units), KindsAt: unitKindsAt(units), UnitOf: unitVerdicts(rep.Book, units),
 			Weigh: weigh(rep.Book, show, followed), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
 		}, units, asked)
