@@ -6,6 +6,8 @@ import (
 	"testing/fstest"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // TestAProjectThatWritesWhatTheFirstFindingSaysHasNoTierFinding: the finding of
@@ -52,12 +54,59 @@ func TestACommandThatIsNearAMemberIsNamedAsOne(t *testing.T) {
 	}), "\n")
 	for _, want := range []string{
 		"the task full has no tests member: it runs go test, which does not count; gotestsum or hatch tests does",
-		"- {cmd: gotestsum -- ./... | tee test.log, set: [pipefail], timeout: 10m}",
-		`- grep -q "DONE 0 tests" test.log && exit 1 || true`,
+		`- {cmd: 'log="$(mktemp)" && gotestsum -- ./... | tee "$log" && ! grep -q "DONE 0 tests" "$log"', set: [pipefail], timeout: 10m}`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("it does not say %q:\n%s", want, got)
 		}
+	}
+}
+
+// TestATaskfileWithNoTierIsToldEachTaskWhole: a project with tasks of its own
+// and none of the tiers gets every tier's task at once, and adding them as
+// printed leaves no tier finding.
+//
+// Risk: the members come at the run after the tasks.
+func TestATaskfileWithNoTierIsToldEachTaskWhole(t *testing.T) {
+	t.Parallel()
+	repo := fstest.MapFS{
+		"go.mod":                   {Data: []byte("module example.com/a\n")},
+		"Taskfile.yml":             {Data: []byte("version: '3'\ntasks:\n  test:\n    cmds: [go test ./...]\n")},
+		"hooks/pre-push":           {Data: []byte("#!/bin/sh\nexec task pre-push\n")},
+		".github/workflows/ci.yml": {Data: []byte("on: [push, pull_request]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: task landing\n")},
+	}
+	file := string(repo["Taskfile.yml"].Data)
+	for _, f := range tierFindings(t, repo) {
+		_, printed, ok := strings.Cut(f, "\n")
+		if !ok {
+			t.Fatalf("it prints no task: %q", f)
+		}
+		file += printed + "\n"
+	}
+	repo["Taskfile.yml"] = &fstest.MapFile{Data: []byte(file)}
+	if got := tierFindings(t, repo); len(got) != 0 {
+		t.Errorf("the printed tasks are not enough:\n%s\n\n%s", strings.Join(got, "\n"), file)
+	}
+}
+
+// TestTheLintLineIsThePluginsWhereItNamesASetting: the pasted row reads the
+// placed setting, and a release that places none leaves the row as it is.
+//
+// Risk: a pasted row that holds the tool's own defaults.
+func TestTheLintLineIsThePluginsWhereItNamesASetting(t *testing.T) {
+	t.Parallel()
+	const placed, plain = "golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml", "golangci-lint run --allow-parallel-runners ./..."
+	line := placed
+	table := coreapi.LoadTiers(embedded(t).Ports().Assets)
+	in := func() model.ProjectCheck {
+		return model.ProjectCheck{Findings: []model.GateFinding{{Kind: model.GateTierContract, Fix: "add\n- {cmd: " + plain + ", timeout: 5m}"}}}
+	}
+	got := coreapi.PresetLines(in(), table, map[string]plugin.Tool{"golangci-lint": {Wiring: &plugin.Wiring{RunLine: &line}}})
+	if want := placed + " --allow-parallel-runners ./..."; !strings.Contains(got.Findings[0].Fix, want) {
+		t.Errorf("fix = %q, want %q", got.Findings[0].Fix, want)
+	}
+	if got := coreapi.PresetLines(in(), table, nil); !strings.Contains(got.Findings[0].Fix, plain) {
+		t.Errorf("with no plugin: %q", got.Findings[0].Fix)
 	}
 }
 

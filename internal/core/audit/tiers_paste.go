@@ -1,26 +1,61 @@
 package audit
 
 import (
+	"path"
 	"slices"
 	"strings"
 )
 
-// Entries is the cmds entries that hold the member a finding's key names, as
-// "full tests", or "pre-push build linux/arm64" for one system of systems; nil
-// for a key of anything else.
-func (t Tiers) Entries(key string, systems []Declared) []string {
+// Paste is what a finding of key has to be pasted, and what to do with it: the
+// cmds entries of a member ("full tests", "full empty", or "pre-push build
+// linux/arm64" for one system), or a whole task where the task is not there
+// ("full", "land landing"). Both are "" and nil for a key of anything else.
+func (t Tiers) Paste(key string, systems []Declared) (string, []string) {
+	const entry, task = "add the cmds entry below to the task", "add the task below under tasks:"
+	if t.Land.Task != "" && key == "land "+t.Land.Task {
+		return task, t.landing()
+	}
 	for _, tier := range t.Tiers {
+		if key == tier.Name {
+			return task, t.block(tier, systems)
+		}
 		for _, m := range tier.Members {
 			name := tier.Name + " " + m.ID
-			if key == name {
-				return t.entries(m, systems)
+			// the count line is read by the tests member's own entry
+			if key == name || key == tier.Name+" empty" && slices.Contains(m.Any, "gotestsum") {
+				return entry, t.entries(m, systems)
 			}
 			if s, ok := strings.CutPrefix(key, name+" "); ok && m.PerSystem && slices.Contains(t.Known, s) {
-				return t.entries(m, []Declared{{Name: s}})
+				return entry, t.entries(m, []Declared{{Name: s}})
 			}
 		}
 	}
-	return nil
+	return "", nil
+}
+
+// block is a tier's task as its lines, as they stand under tasks:.
+func (t Tiers) block(tier Tier, systems []Declared) []string {
+	var entries []string
+	for _, m := range tier.Members {
+		entries = append(entries, t.entries(m, systems)...)
+	}
+	if len(entries) == 0 {
+		return []string{"  " + tier.Name + ": {cmds: []}"}
+	}
+	out := []string{"  " + tier.Name + ":", "    cmds:"}
+	for _, e := range entries {
+		out = append(out, "      "+e)
+	}
+	return out
+}
+
+// landing is the land job's task as its lines, as it stands under tasks:.
+func (t Tiers) landing() []string {
+	out := []string{"  " + t.Land.Task + ":", "    cmds:"}
+	for _, call := range t.Land.Calls {
+		out = append(out, "      - task: "+call)
+	}
+	return out
 }
 
 // entries is m's examples as list items, one for each declared system where the
@@ -60,31 +95,19 @@ func (t Tiers) FirstTaskfile(systems []Declared) []string {
 	out := []string{"version: '3'", "tasks:"}
 	var got []string
 	for _, tier := range t.Tiers {
-		var entries []string
+		out = append(out, t.block(tier, systems)...)
 		for _, m := range tier.Members {
-			entries = append(entries, t.entries(m, systems)...)
 			if m.Get != "" {
 				got = append(got, "# to get "+m.ID+", see "+m.Get)
 			}
 		}
-		if len(entries) == 0 {
-			out = append(out, "  "+tier.Name+": {cmds: []}")
-			continue
-		}
-		out = append(out, "  "+tier.Name+":", "    cmds:")
-		for _, e := range entries {
-			out = append(out, "      "+e)
-		}
 	}
 	if t.Land.Task != "" {
-		out = append(out, "  "+t.Land.Task+":", "    cmds:")
-		for _, call := range t.Land.Calls {
-			out = append(out, "      - task: "+call)
-		}
-		out = append(out, "# a CI job runs task "+t.Land.Task+" for every change")
+		out = append(append(out, t.landing()...), "# a CI job runs task "+t.Land.Task+" for every change")
 	}
 	if len(t.Hook) > 0 && len(t.HookCalls) > 0 {
-		out = append(out, "# "+t.Hook[0]+" runs: "+strings.Join(t.HookCalls, " and "))
+		out = append(out, "# "+t.Hook[0]+" runs: "+strings.Join(t.HookCalls, " and "),
+			"# git runs it once each clone has run: git config core.hooksPath "+path.Dir(t.Hook[0])+" (the setting moves every hook)")
 	}
 	return append(out, got...)
 }

@@ -87,7 +87,7 @@ tiers:
       - id: format
         rule: go.cycle.1
         any: [gofmt, "golangci-lint fmt"]
-        example: ['test -z "$(gofmt -l .)"']
+        example: ['out="$(gofmt -l .)" && test -z "$out"']
         near: ["go fmt"]
         # Only a command that ends red on an unformatted file holds it. These are read by their flags.
         unformatted:
@@ -110,10 +110,10 @@ tiers:
         any: [gotestsum, "hatch tests"]
         tree: true
         get: "https://github.com/gotestyourself/gotestsum#install"
-        # the second entry makes a run with no tests red (empty, above)
+        # one command: each run has its own log, outside the tree, and no log is red
         example:
-          - "{cmd: gotestsum -- ./... | tee test.log, set: [pipefail], timeout: 10m}"
-          - 'grep -q "DONE 0 tests" test.log && exit 1 || true'
+          - |-
+            {cmd: 'log="$(mktemp)" && gotestsum -- ./... | tee "$log" && ! grep -q "DONE 0 tests" "$log"', set: [pipefail], timeout: 10m}
         near: ["go test"]
       - {id: govulncheck, rule: supply.scans.7, all: [govulncheck], tree: true, get: "https://go.dev/doc/tutorial/govulncheck", example: ["{cmd: govulncheck ./..., timeout: 5m}"]}
       - {id: check, rule: gates.command.1, all: ["gragas check"], tree: true, example: ["{cmd: gragas check, timeout: 10m}"]}

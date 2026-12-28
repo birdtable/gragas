@@ -4,6 +4,7 @@ import (
 	"io/fs"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // TierFindings is the findings the check of a project says of the tier contract
@@ -16,4 +17,12 @@ func TierFindings(repo fs.FS, rd Readers, t TierTable, today string) []model.Gat
 }
 
 // TierEntries is the cmds entries the finding of key prints.
-func TierEntries(t TierTable, key string) []string { return t.table.Entries(key, nil) }
+func TierEntries(t TierTable, key string) []string {
+	_, lines := t.table.Paste(key, nil)
+	return lines
+}
+
+// PresetLines is presetLines with the shipped words.
+func PresetLines(out model.ProjectCheck, t TierTable, manifests map[string]plugin.Tool) model.ProjectCheck {
+	return presetLines(out, t, manifests, runWords{}, func(s string) string { return s })
+}

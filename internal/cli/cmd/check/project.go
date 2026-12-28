@@ -185,7 +185,8 @@ func pasted(found []model.GateFinding) []model.Block {
 		first, rest, ok := strings.Cut(f.Fix, "\n")
 		if ok {
 			rows[i].Fix = first
-			under = append(under, model.Note{Text: "To paste for " + f.Msg + ":"}, model.Copied{Lines: strings.Split(rest, "\n")})
+			about, _, _ := strings.Cut(f.Msg, "): ")
+			under = append(under, model.Note{Text: "To paste for " + f.Entity + ", " + about + "):"}, model.Copied{Lines: strings.Split(rest, "\n")})
 		}
 	}
 	return append([]model.Block{gateTable(rows)}, under...)

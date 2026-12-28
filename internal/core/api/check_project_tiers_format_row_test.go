@@ -25,6 +25,7 @@ func TestThePrintedFormatRowIsRedOnAnUnformattedFile(t *testing.T) {
 	}{
 		"formatted":   {"package a\n\nfunc a() {}\n", false},
 		"unformatted": {"package a\nfunc   a( ){ }\n", true},
+		"no parse":    {"package a\nfunc {\n", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // tierInput is what the tier contract is judged from.
@@ -60,14 +61,14 @@ func (in tierInput) judge() tierJudged {
 func (t *tierJudged) addTo(out model.ProjectCheck, repo fs.FS, ask ProjectAsk, bs []audit.Binding) (judged model.ProjectCheck, holds func(string) bool) {
 	for _, f := range t.result.Findings {
 		cf := ConfigFinding(f)
-		mend, paste := "mend what this names,", ask.Tiers.table.Entries(f.Key, declaredSystems(repo))
+		mend, paste := ask.Tiers.table.Paste(f.Key, declaredSystems(repo))
 		switch {
 		case f.Key == "tiers": // the one finding of a Taskfile that is not there
-			mend, paste = "write "+cf.File+" as below,", ask.Tiers.table.FirstTaskfile(declaredSystems(repo))
-		case len(paste) > 0:
-			mend = "add the cmds entry below to the task,"
+			mend, paste = "write "+cf.File+" as below", ask.Tiers.table.FirstTaskfile(declaredSystems(repo))
+		case mend == "":
+			mend = "mend what this names"
 		}
-		fix := strings.Join(slices.Concat([]string{mend + " or write an exception for the rule with its end day in " + project.ExemptionsFile}, paste), "\n")
+		fix := strings.Join(slices.Concat([]string{mend + ", or write an exception for the rule with its end day in " + project.ExemptionsFile}, paste), "\n")
 		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateTierContract, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, fix)))
 	}
 	for _, e := range t.result.Exempt {
@@ -119,4 +120,28 @@ func memberRows(bs []audit.Binding, table audit.Tiers) []model.NotChecked {
 	}
 	return []model.NotChecked{{Msg: "tiers: the tier table holds Go members; this tree has no " + strings.Join(table.InPlay, " and no ") +
 		": the tier contract does not check " + strings.Join(rules, ", ") + " here"}}
+}
+
+// presetLines is out with each tier finding's pasted line of a tool written as
+// its plugin runs it, where that run names the setting a release places: a row
+// with no setting would hold the tool's own defaults.
+func presetLines(out model.ProjectCheck, t TierTable, manifests map[string]plugin.Tool, words runWords, mask func(string) string) model.ProjectCheck {
+	for _, tier := range t.table.Tiers {
+		for _, m := range tier.Members {
+			if len(m.All) == 0 {
+				continue
+			}
+			tool, _, _ := strings.Cut(m.All[0], " ")
+			command, _ := commandInCI(tool, manifests[tool], words, mask)
+			if !strings.HasPrefix(command, m.All[0]+" ") {
+				continue
+			}
+			for i, f := range out.Findings {
+				if f.Kind == model.GateTierContract {
+					out.Findings[i].Fix = strings.ReplaceAll(f.Fix, " "+m.All[0]+" ", " "+command+" ")
+				}
+			}
+		}
+	}
+	return out
 }
