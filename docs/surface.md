@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:2784b825cf68055662f688dc0668d1341696b08b60fd7dfd4084bf8be2f18fde`
+Listing digest: `sha256:3f9f4b00052b91a6430b4b567c40637a5f9eb187365846ae01adf9dd98409dce`
 
-Listing sum: `e0584e209a90b721e4108fa020af92188106de5617ad970bd7de71bb05236ce1`
+Listing sum: `688315a04231a94966fdf20bdad8bb8664acc8fd8ee0c03b41d8a5836c4cb55b`
 
 ## internal/port
 
@@ -474,7 +474,7 @@ Listing sum: `e0584e209a90b721e4108fa020af92188106de5617ad970bd7de71bb05236ce1`
 - `Explained` (type) **internal**: `` struct{Asked string `json:"asked"`; Alias RuleID `json:"alias,omitempty"`; Tool string `json:"tool,omitempty"`; Entry string `json:"entry,omitempty"`; Rules []ExplainedRule `json:"rules"`; Unmapped bool `json:"unmapped"`} `` - Explained is the answer to one explain: the rules that hold what was asked.
 - `ExplainedBinding` (type) **internal**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Proof Truth `json:"proof"`; Cells []ExplainedCell `json:"cells,omitempty"`; Untested []string `json:"untested,omitempty"`; OutsideTested bool `json:"outside_tested,omitempty"`; Computed bool `json:"computed,omitempty"`; Preset string `json:"preset,omitempty"`} `` - ExplainedBinding is one binding of an explained rule.
 - `ExplainedCell` (type) **internal**: `` struct{ToolVersion string `json:"tool_version"`; Result Truth `json:"result"`; Rung int `json:"rung"`; Level RunLevel `json:"level"`; Reason Reason `json:"reason,omitempty"`} `` - ExplainedCell is one cell of the proof grid as explain tells it: the result of a binding under one tool version.
-- `ExplainedRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`; Demoted string `json:"demoted,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
+- `ExplainedRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`; Demoted string `json:"demoted,omitempty"`; Asked string `json:"asked,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
 - `ExplorerCopy` (type) **internal**: `` struct{Version string `json:"version"`; Digest string `json:"digest"`; Packagings []ExplorerPackaging `json:"packagings"`} `` - ExplorerCopy is the manifest of the explorer the program embeds.
 - `ExplorerExport` (type) **internal**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Released bool `json:"released"`; Version string `json:"version,omitempty"`; Written []string `json:"written"`; Removed []string `json:"removed"`; Edited []string `json:"edited"`; Left []string `json:"left"`; Why string `json:"why,omitempty"`; Hint string `json:"hint,omitempty"`; OverInline bool `json:"-"`} `` - ExplorerExport is how a write of the explorer ended.
 - `ExplorerExportSchema` (const) **internal**: `= 1` - ExplorerExportSchema is the schema number of ExplorerExport.
@@ -2519,3 +2519,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `1acb84bc34152dffc61c2b7c564562cdb9a13d27ed3349fd5f6ea55bc830f6df` model gains WarnPackage, the kind of the warning by which status says, in check's words, that the installed package is not the release the lock records. Internal.
 - step `f8e86fb2b281a4d4361e460132cf62cfbcd67ed18dcbfe50a644d72a6a926cac` model.NewStoredRule and model.EditStoredRule gain Sources, the slugs of the sources a rule cites, given to rule new and rule edit. Experimental.
 - step `f52bdde428ecb2d935d5399f7128562c236f1db967ad2c070c656f86c511321f` model gains NotChecked.Refused and CausePlugin says its second case, coreapi UnrunPlugin and IsUnrunPlugin, port ErrNotCompiled and the audit rows Unrun and Refused, so a plugin whose module does not compile at its first call ends a command not ready with a next step. Internal but for the port's, which is experimental.
+- step `882ac77fa7a0f22782ed626bba29296de3a5eaa77733292f69fa33c86729487a` model.ExplainedRule gains Asked, the id or alias a rule was asked by where explain took several in one call. Display only.

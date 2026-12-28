@@ -1062,3 +1062,5 @@ changes:
     reason: "model.NewStoredRule and model.EditStoredRule gain Sources, the slugs of the sources a rule cites, given to rule new and rule edit. Experimental."
   - step: "f52bdde428ecb2d935d5399f7128562c236f1db967ad2c070c656f86c511321f"
     reason: "model gains NotChecked.Refused and CausePlugin says its second case, coreapi UnrunPlugin and IsUnrunPlugin, port ErrNotCompiled and the audit rows Unrun and Refused, so a plugin whose module does not compile at its first call ends a command not ready with a next step. Internal but for the port's, which is experimental."
+  - step: "882ac77fa7a0f22782ed626bba29296de3a5eaa77733292f69fa33c86729487a"
+    reason: "model.ExplainedRule gains Asked, the id or alias a rule was asked by where explain took several in one call. Display only."
