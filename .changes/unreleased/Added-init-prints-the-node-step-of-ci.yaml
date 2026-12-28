@@ -1,0 +1,3 @@
+kind: Added
+body: "Where a tool of the plan runs as node, `init` prints beside its CI line the GitHub Actions step that puts node into a folder of the job's own, which gragas can start it from."
+time: 2026-12-28T02:50:00Z

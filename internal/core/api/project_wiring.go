@@ -243,6 +243,8 @@ func ownLines(ask ProjectWiringAsk, files wired, ignore []string) ([]model.Wirin
 		atPlace(model.WiringLine{Kind: model.WiringCI, Text: check}, files.ci(), "after the install"),
 		atPlace(pointer, files.in(model.WiringAsLine, "AGENTS.md", ""), "the line that points the agent at the rules"),
 	}
+	// the CI's node step stands before the line that runs check
+	out = slices.Insert(out, 2, nodeLines(ask, files)...)
 	// said once, for both hook lines: the setting it names moves every hook
 	if path.Dir(out[0].Place.File) == gitHooks {
 		out[0].Where += ". " + toTheRepositorysHooks

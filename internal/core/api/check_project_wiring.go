@@ -46,7 +46,7 @@ func wiringChecks(ctx context.Context, in wiredProject, tools []model.WiringLine
 	}
 	for _, wl := range stopAtTheFirst(lines, words) {
 		key, what := wiredAs(wl)
-		if places := in.ask.Tiers.table.Wired[key]; len(places) > 0 && !wl.Optional {
+		if places := in.ask.Tiers.table.Wired[key]; len(places) > 0 && !wl.Optional && !slices.Contains(nodeStep(), wl.Text) {
 			sought := soughtLine{wl, what, mask, places}
 			if wl.Kind == model.WiringCI {
 				out = ciLine(ctx, in, sought, out)
