@@ -1042,3 +1042,5 @@ changes:
     reason: "model.DocumentsEngine names 0.9.0, since 0.8.0 is released at contract 3.0. Internal."
   - step: "b15f76938da9a7f5297806c32a57128d1ef4a1c7b407e5ab7e0ba1e0d3a29269"
     reason: "model.Sign names its dimension and tag, model.TagName takes a dimension's own name off any tag id, and init and check look for the tags of every dimension."
+  - step: "3ca8a59f4044b7fc8bef6c967ba17cea4f3367ed56b568597dfc86cf9bb6072c"
+    reason: "model.ProjectExplained gains Unit and model.ObservedEntry gains Elsewhere, both left out when empty, so explain in a project of several packages says which one it answered for and where an entry stands otherwise."

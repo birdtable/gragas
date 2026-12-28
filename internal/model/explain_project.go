@@ -40,6 +40,9 @@ type ObservedEntry struct {
 	// names, or the overlay and decision that dropped the rule. "" for the
 	// other words.
 	Text string `json:"text,omitempty"`
+	// Elsewhere names, a line each, the packages where the entry stands
+	// otherwise than in the one answered for.
+	Elsewhere []string `json:"elsewhere,omitempty"`
 	// Except says, a line each, where the entry does not hold as written.
 	Except []string `json:"except,omitempty"`
 	// Page and Explorer are the links of the first rule where the identity
@@ -67,6 +70,9 @@ type ProjectExplained struct {
 	// Rule is the id the rule has now, for a rule subject asked by an old
 	// alias; "" otherwise.
 	Rule RuleID `json:"rule,omitempty"`
+	// Unit is the folder whose configs are answered for, in a project of more
+	// than one package; "" otherwise.
+	Unit string `json:"unit,omitempty"`
 	// Observations are the answer, in the preset's order.
 	Observations []ObservedEntry `json:"observations"`
 	// NotRead are the tools whose config was not read, so what is said of

@@ -116,6 +116,9 @@ func projectLead(e model.ProjectExplained) []model.Block {
 	}
 	out = append(out, ruleBlocks(e.Says)...)
 	out = append(out, notes(e.Places)...)
+	if e.Unit != "" {
+		out = append(out, model.Note{Text: "read for " + e.Unit})
+	}
 	if e.NoProject != "" {
 		out = append(out, model.Note{Text: e.NoProject})
 	}
@@ -146,6 +149,9 @@ func observedNotes(o model.ObservedEntry) []model.Block {
 	var out []model.Block
 	if o.Text != "" {
 		out = append(out, model.Note{Text: o.Key + ": " + o.Text})
+	}
+	if len(o.Elsewhere) > 0 {
+		out = append(out, model.Note{Text: o.Key + ": " + strings.Join(o.Elsewhere, "; ")})
 	}
 	if o.Word == "" && o.Reason != "" {
 		out = append(out, model.Note{Text: o.Key + ": no word, " + o.Reason})

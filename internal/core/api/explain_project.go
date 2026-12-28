@@ -48,6 +48,10 @@ type projectRead struct {
 	kept  bool
 	// here is the working folder below the root, "" for the root itself.
 	here string
+	// units are the folders that hold a manifest, the pin's first, and unit
+	// the one answered for, "" for the pin's (unitsFor).
+	units []string
+	unit  string
 	// noProject says why a folder above the path asked is no nested project.
 	noProject string
 	// undecided are, for a path, the rules not decided there (rowsAt).
@@ -208,9 +212,9 @@ func (r *projectRead) readEntries(ctx context.Context, tool string, target model
 	return r.ask.entriesOf(ctx, book.Identity.Tested, tool, plugin.Target(target), files[0].Path, data)
 }
 
-// toolRow is tool's row: its config files and the observation of each entry,
-// at each target the release binds it at.
-func (r *projectRead) toolRow(ctx context.Context, tool string) model.ProjectTool {
+// toolRow is tool's row in the unit at dir: its config files and the
+// observation of each entry, at each target the release binds it at.
+func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.ProjectTool {
 	row := model.ProjectTool{Tool: tool, Files: []string{}, Observations: []model.ObservedEntry{}}
 	if r.ask.Readers.Refused != "" {
 		row.Unknown = "the tool configs were not read: " + r.ask.Readers.Refused
@@ -223,7 +227,7 @@ func (r *projectRead) toolRow(ctx context.Context, tool string) model.ProjectToo
 		row.Unknown = "the tool keeps its rules in files of their own, which explain does not read yet; gragas check compares only its rules bound at rung 0"
 		return row
 	}
-	files, err := r.configOf(ctx, tool)
+	files, err := r.configOf(ctx, tool, dir)
 	if err != nil {
 		row.Unknown = err.Error()
 		return row

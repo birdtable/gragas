@@ -56,7 +56,10 @@ answers with no rules. Each entry is as-set, tighter, weaker, absent, unmapped o
 layer, the decision and the switch behind it. An entry no rule
 explains is unmapped and names its tool; an excluded rule's overlay
 and decision are named. A newer pin changes nothing it says until
-the lock follows it.
+the lock follows it. In a project of several packages it answers for
+the package of the path asked, else of the working folder, reads each
+tool's config as check does there, says which package that is, and
+names each package where an entry stands otherwise.
 
 A rule asked for by its id is answered with its statement, its reasoning
 and one example pair, also when no tool enforces it. The pair is read

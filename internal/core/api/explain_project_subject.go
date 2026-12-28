@@ -62,6 +62,9 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 		out.SourceUnasked = sourceUnasked
 	}
 	out.Undecided = r.undecided
+	if out.Unit, err = r.unitsFor(ctx, subject, asked); err != nil {
+		return model.ProjectExplained{}, err
+	}
 	if subject == model.SubjectPath {
 		out.Rules = pathRules(rows)
 	}
@@ -72,12 +75,14 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 		}
 		out.Says = &says
 	}
+	var read []model.ProjectTool
 	for _, tool := range tools {
-		row := r.toolRow(ctx, tool)
+		row := r.toolRow(ctx, tool, r.unit)
 		if row.Unknown != "" {
 			out.NotRead = append(out.NotRead, model.NotRead{Tool: tool, Why: row.Unknown})
 			continue
 		}
+		read = append(read, row)
 		for _, o := range row.Observations {
 			if slices.Contains(wanted[tool], o.Key) {
 				out.Observations = append(out.Observations, o)
@@ -93,6 +98,7 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 		out.Observations = append(out.Observations, model.ObservedEntry{Tool: asked[0], Key: asked[1], Word: model.ObservedUnmapped, Rules: []model.RuleID{},
 			Text: "unmapped: no rule explains this entry (" + asked[0] + ")"})
 	}
+	r.addElsewhere(ctx, read, out.Observations)
 	return out, nil
 }
 
@@ -284,7 +290,7 @@ func ToolsProject(ctx context.Context, p port.Ports, start, pinFile string, ask 
 	}
 	out := model.ProjectTools{Release: r.l.Pin.Version, Tools: []model.ProjectTool{}}
 	for _, tool := range r.toolsOf() {
-		out.Tools = append(out.Tools, r.toolRow(ctx, tool))
+		out.Tools = append(out.Tools, r.toolRow(ctx, tool, ""))
 	}
 	return maskedTools(out, names), nil
 }

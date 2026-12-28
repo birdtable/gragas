@@ -103,7 +103,7 @@ func (e *saidUnder) As(target any) bool {
 // its pair's files, and the entries, the layers and the links it gives.
 func maskedExplained(e model.ProjectExplained, names *format.Names) model.ProjectExplained {
 	say := loginsThen(names.Mask)
-	e.Asked, e.Release = say(e.Asked), say(e.Release)
+	e.Asked, e.Release, e.Unit = say(e.Asked), say(e.Release), say(e.Unit)
 	e.Observations, e.NotRead = maskedObserved(e.Observations, say), slices.Clone(e.NotRead)
 	for i := range e.NotRead {
 		n := &e.NotRead[i]
@@ -143,6 +143,7 @@ func maskedObserved(all []model.ObservedEntry, say func(string) string) []model.
 	for i := range out {
 		o := &out[i]
 		o.Tool, o.Key, o.Text = say(o.Tool), say(o.Key), say(o.Text)
+		o.Elsewhere = maskedEach(o.Elsewhere, func(line string) string { return saidSentence(line, say) })
 	}
 	return out
 }
