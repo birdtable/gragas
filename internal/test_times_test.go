@@ -19,7 +19,7 @@ func preparedTimesProblems(script string) []string {
 }
 
 // TestTheSplitHasTestTimesWithNoCache: the unit jobs are cut by package time, and a package with no time weighs its
-// size, which left internal/journeys and cmd/gragas whole in one job each. Plants: the copy dropped, and the copy
+// size, which leaves internal/journeys and cmd/gragas whole in one job each. Plants: the copy dropped, and the copy
 // after the changes job has left.
 func TestTheSplitHasTestTimesWithNoCache(t *testing.T) {
 	t.Parallel()
