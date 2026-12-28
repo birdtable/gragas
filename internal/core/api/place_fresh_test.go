@@ -119,24 +119,22 @@ func TestAnUpgradeWithAFreshCopyNamesTheFileItReplaces(t *testing.T) {
 	}
 }
 
-// TestAProjectInitWithAFreshCopyWritesOverAChangedPlacedFile: init takes the
-// same option. Risk: a second init refusing for ever what preset replaces.
-func TestAProjectInitWithAFreshCopyWritesOverAChangedPlacedFile(t *testing.T) {
+// TestAProjectInitOverAChangedPlacedFileNamesNoFreshFlag: init takes no
+// --fresh, so its refusal of a changed placed file does not name it. Risk: a
+// person sent to type a flag that is not there.
+func TestAProjectInitOverAChangedPlacedFileNamesNoFreshFlag(t *testing.T) {
 	t.Parallel()
 	w, root, f := placingWorld(t, placingRelease(t))
 	if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done {
 		t.Fatalf("the first init = %+v", out)
 	}
 	writeInto(t, w, root, placedAt, "mine\n")
-	if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Refused {
+	out := newProjectInit(t, w, root, f, true).Apply(t.Context(), "")
+	if out.Word != model.Refused || out.Refusal == nil {
 		t.Fatalf("a second init = %+v, want the changed file refused", out)
 	}
-	f.Fresh = true
-	if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done {
-		t.Fatalf("a second init with a fresh copy = %+v, %+v", out, out.Refusal)
-	}
-	if got, _ := w.File(root, placedAt); got != placedText {
-		t.Errorf("the file holds %q, want the release's", got)
+	if said := out.Refusal.Hint(); strings.Contains(said, "--fresh") || !strings.Contains(said, "move ") {
+		t.Errorf("the refusal says to do %q, want the file moved away and no --fresh", said)
 	}
 }
 
@@ -174,31 +172,26 @@ func TestAFreshCopysPlanIsOneUnderEveryNamesList(t *testing.T) {
 	}
 }
 
-// TestAListedNameAcrossTheCutIsNotDrawnInPartByInit: a listed name that
-// crosses byte 60 of a replaced line is masked before the line is cut, so no
-// part of it is shown. Risk: the head of a private name on the screen, with the
-// plan asked about. Planted: init's section with no shown form.
-func TestAListedNameAcrossTheCutIsNotDrawnInPartByInit(t *testing.T) {
+// TestPlacedChangedIsAPlacedFileWithOtherBytes: init names preset --fresh over
+// such a file alone. Risk: the command named where nothing was changed, or not
+// named where it helps.
+func TestPlacedChangedIsAPlacedFileWithOtherBytes(t *testing.T) {
 	t.Parallel()
 	w, root, f := placingWorld(t, placingRelease(t))
 	if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done {
-		t.Fatalf("the first init = %+v", out)
+		t.Fatalf("init = %+v", out)
 	}
-	writeInto(t, w, root, placedAt, strings.Repeat("a", 55)+" zorbquux\n")
-	w.SeedOutside("/names", "zorbquux\n")
-	f.Fresh, f.NamesFile = true, "/names"
-	out, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
-	if !ok {
-		t.Fatalf("preview = %+v, %+v", out, out.Refusal)
-	}
-	for _, s := range out.Plan.Sections {
-		if !strings.Contains(strings.Join(s.Lines, "\n"), "is replaced by the release's") {
-			continue
+	for name, c := range map[string]struct {
+		text string
+		want bool
+	}{
+		"as placed":            {placedText, false},
+		"with other line ends": {strings.ReplaceAll(placedText, "\n", "\r\n"), false},
+		"changed":              {"mine\n", true},
+	} {
+		writeInto(t, w, root, placedAt, c.text)
+		if got := coreapi.PlacedChanged(w.Ports(), root); got != c.want {
+			t.Errorf("%s: PlacedChanged = %t, want %t", name, got, c.want)
 		}
-		if s.Shown == nil || strings.Contains(strings.Join(s.Shown.Lines, "\n"), "zorb") || !strings.Contains(strings.Join(s.Lines, "\n"), "zorb") {
-			t.Errorf("the plan holds %q and shows %+v", s.Lines, s.Shown)
-		}
-		return
 	}
-	t.Fatalf("no section names the replaced file: %+v", out.Plan.Sections)
 }

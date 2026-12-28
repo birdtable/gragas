@@ -35,6 +35,9 @@ func TestAFreshPlanShowsWhatGoesAndWritesNothing(t *testing.T) {
 	ends(t, "init --apply", run(t, dir, env, append(source.initGoArgs(first), "--apply")...), 0, "done")
 	write(t, dir, filepath.FromSlash(placedPreset), read(t, dir, placedPreset)+"# a line of the team's own\n# and one more\n")
 
+	// init replaces nothing there, and names the command that does
+	ends(t, "init over a changed placed file", run(t, dir, env, "init", "--kind", "project"), 4, "already pinned", "gragas preset --fresh")
+
 	// each plan is a test of its own, so one run shows every plan that is wrong
 	shown := func(name string, args []string) {
 		t.Run(name, func(t *testing.T) {

@@ -28,3 +28,18 @@ func PinRefused(p port.Ports, root model.Root) error {
 	}
 	return nil
 }
+
+// PlacedChanged is whether a file the lock at root holds as placed is there
+// with other bytes: the one `gragas preset --fresh` replaces. A file that is
+// gone, and one that cannot be read, is not one.
+func PlacedChanged(p port.Ports, root model.Root) bool {
+	for _, held := range heldLock(p.Tree, root).Tools {
+		if !project.Placed(held.Path) {
+			continue
+		}
+		if data, err := p.Tree.Read(root, held.Path); err == nil && !project.AsPlaced(data, held.Digest) {
+			return true
+		}
+	}
+	return false
+}

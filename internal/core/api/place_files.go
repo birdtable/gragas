@@ -109,6 +109,8 @@ func placeTool(tree port.Tree, from pinnedRelease, m plugin.Tool, out *toPlace) 
 type placeWords struct {
 	again string
 	say   func(string) string
+	// noFresh says the command does not take --fresh, so no refusal names it.
+	noFresh bool
 }
 
 // placing is what placing files does to the project in folder, whose lock
@@ -156,6 +158,9 @@ func placing(tree port.Tree, root model.Root, folder string, from toPlace, held 
 	slices.SortFunc(inWay, func(a, b project.PlaceRefusal) int { return strings.Compare(a.Path, b.Path) })
 	var why, paths []string
 	fresh := ", or type it with --fresh to be asked about replacing"
+	if to.noFresh {
+		fresh = ""
+	}
 	for _, f := range inWay {
 		at := saidBy("/", f.Path, to.say)
 		why, paths = append(why, at+" "+f.Why+wouldGo(f, to.say, mostGone)), append(paths, at)

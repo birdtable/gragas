@@ -189,7 +189,7 @@ func (c *placedCheck) tool(ctx context.Context, tool string) (bool, error) {
 			one.files = append(one.files, f)
 		}
 	}
-	own := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say})
+	own := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{again: presetLine, say: c.say})
 	// a link where a line's file would be must not cost the comparison
 	own.noLines = true
 	built, err := own.built(ctx, one, c.in)

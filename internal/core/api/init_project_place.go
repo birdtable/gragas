@@ -76,8 +76,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if files, err = o.built(ctx, files, in); err != nil {
 		return nil, model.Plan{}, nil, err
 	}
-	files.fresh = f.Fresh
-	placed, inputs, err := brings.placing(o, files, locked, placeWords{o.again, o.say})
+	placed, inputs, err := brings.placing(o, files, locked, placeWords{again: o.again, say: o.say, noFresh: true})
 	if err != nil {
 		return nil, model.Plan{}, nil, err
 	}
