@@ -101,7 +101,7 @@ var ErrSourceForm = errors.New("the source is in no form a release is fetched fr
 // ErrListingLate is what an error of Medium's Versions matches when the
 // source's host had not listed its tags by the run's deadline. A silent host
 // and a slow one end the same way.
-var ErrListingLate = errors.New("the source's host did not list its tags in time")
+var ErrListingLate = errors.New("the source's host did not list its versions in time")
 
 // ErrSourceUnread is what an error of Medium's Release, Held and Versions
 // matches when the source is a path that could not be looked at, so whether
