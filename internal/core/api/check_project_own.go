@@ -98,7 +98,7 @@ type builtEntry struct{ tool, rule, file string }
 // as built. The difference of such an entry from the release's is the
 // project's own, and no finding. One that may be looser stays one.
 func (c *placedCheck) noteStricter(tool string, built []project.PlaceFile, got plugin.CompareResponse) {
-	if c.stricter == nil || len(got.Unread) > 0 {
+	if c.stricter == nil || len(got.Unread) > 0 || len(got.Unseen) > 0 {
 		return
 	}
 	only := map[string]bool{}

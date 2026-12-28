@@ -12,7 +12,8 @@ import (
 // TestAStricterOwnLineIsNoDifferenceFromTheRulebook: the placed file holds the
 // project's own lines, so an entry they make stricter, or add to, differs from
 // the release's preset. That ends nothing. A weaker or unranked line of the
-// entry, and a placed file that is not as built, keep the finding.
+// entry, a file seen in part and a placed file that is not as built keep the
+// finding.
 // Risk: a project that is stricter than the rulebook can never be green.
 func TestAStricterOwnLineIsNoDifferenceFromTheRulebook(t *testing.T) {
 	t.Parallel()
@@ -21,15 +22,17 @@ func TestAStricterOwnLineIsNoDifferenceFromTheRulebook(t *testing.T) {
 	stricter := plugin.CompareLine{Verdict: plugin.VerdictStricter, Looser: &no}
 	extra := plugin.CompareLine{Verdict: plugin.VerdictExtra}
 	for name, c := range map[string]struct {
-		lines []plugin.CompareLine
-		have  string
-		kept  bool
+		lines  []plugin.CompareLine
+		have   string
+		unseen []plugin.Unread
+		kept   bool
 	}{
 		"stricter":             {lines: []plugin.CompareLine{stricter}},
 		"stricter and extra":   {lines: []plugin.CompareLine{stricter, extra}},
 		"stricter and weaker":  {lines: []plugin.CompareLine{stricter, {Verdict: plugin.VerdictWeaker, Looser: &yes}}, kept: true},
 		"not ranked":           {lines: []plugin.CompareLine{{Verdict: plugin.VerdictStricter}}, kept: true},
 		"no line says it":      {kept: true},
+		"a file seen in part":  {lines: []plugin.CompareLine{stricter}, unseen: []plugin.Unread{{File: ownAt, Why: "a part from a package"}}, kept: true},
 		"a placed file edited": {lines: []plugin.CompareLine{stricter}, have: presetKeys + "b on {\"max\":9}\n", kept: true},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -41,8 +44,9 @@ func TestAStricterOwnLineIsNoDifferenceFromTheRulebook(t *testing.T) {
 			}
 			got, _, err := placedProject{own: own, have: c.have, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 				p := readsPlaced(w, root)
+				p.Facts.Needs = append(p.Facts.Needs, plugin.FeatureCompareUnseen)
 				p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
-					return plugin.CompareResponse{Lines: c.lines}, nil
+					return plugin.CompareResponse{Lines: c.lines, Unseen: c.unseen}, nil
 				}
 				w.Seed("/cache/scratch/run-1", nil) // scriptedSandbox's folder
 				return p
