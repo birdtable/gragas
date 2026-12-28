@@ -581,8 +581,9 @@ func (k kitSession) withdrawnDays() int {
 	return days
 }
 
-// askCompiler asks for the compiler for a run that does enough work in a
-// project's plugins to pay the compile: check, preset, upgrade and init. Each
+// askCompiler asks for the compiler for a run that does enough work in
+// plugins to pay the compile: a project's check, preset, upgrade and init, and a
+// rulebook's prove. Each
 // asks once, before a plugin opens; every other command stays on the
 // interpreter.
 func (s *session) askCompiler() error {

@@ -37,6 +37,10 @@ func (k kitSession) Prove(ctx context.Context, cmd kit.Cmd, req model.ProveReque
 	if req.Show {
 		return s.proveShow(ctx, root)
 	}
+	// after --show has left: it opens no plugin
+	if err := s.askCompiler(); err != nil {
+		return s.proveFailed(c, err)
+	}
 	s.applied = applyGiven(c)
 	ask := coreapi.ProveAsk{Root: root, Say: s.releases(false, "").Say, Command: "gragas prove", Engine: s.build.String(), MinimumEngine: model.EngineRelease(s.build.Version), Run: s.rec.id(),
 		Level: req.Level, LevelNamed: req.LevelNamed, Force: req.Force, Apply: s.applied, Only: req.Only,
