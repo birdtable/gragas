@@ -3,6 +3,7 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -136,6 +137,7 @@ func TestAnUpgradeFromAnSSHSourceThatIsNotListedSaysTheWayRound(t *testing.T) {
 		t.Fatal(err)
 	}
 	login := errors.New("the host asked for a login")
+	late := fmt.Errorf("run r-1: %w", port.ErrListingLate)
 	for name, c := range map[string]struct {
 		source, given string
 		err           error
@@ -146,6 +148,8 @@ func TestAnUpgradeFromAnSSHSourceThatIsNotListedSaysTheWayRound(t *testing.T) {
 		"ssh, a version given": {source: "ssh://git@example.test/acme.git", given: "1.3.0", err: login, says: login.Error(), ssh: true},
 		"ssh, no ssh set":      {source: "ssh://git@example.test/acme.git", err: refusedListing{r}, says: seen, first: mend, ssh: true},
 		"https":                {source: "https://example.test/acme", err: login, says: login.Error()},
+		"ssh, late":            {source: "ssh://git@example.test/acme.git", err: late, says: late.Error(), first: "run gragas upgrade again; if it ends the same way"},
+		"https, late":          {source: "https://example.test/acme", err: late, says: late.Error(), first: "run gragas upgrade again; if it ends the same way"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -165,7 +169,7 @@ func TestAnUpgradeFromAnSSHSourceThatIsNotListedSaysTheWayRound(t *testing.T) {
 			if !strings.HasPrefix(stop.hint, c.first) {
 				t.Errorf("the way out is %q, want what mends the listing first: %q", stop.hint, c.first)
 			}
-			if !strings.Contains(stop.hint, againLine) {
+			if !strings.Contains(stop.hint, "run gragas upgrade again") {
 				t.Errorf("the way round is %q, want the upgrade run again", stop.hint)
 			}
 		})

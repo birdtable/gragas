@@ -2,13 +2,18 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/config"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/contract"
+	"github.com/birdtable/gragas/internal/exit"
+	hoststore "github.com/birdtable/gragas/internal/host/store"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -224,5 +229,41 @@ func TestTheRulesForTheRealPathAreGroupedInFull(t *testing.T) {
 	}
 	if len(in) != byFile+byPackage {
 		t.Errorf("%d rules, want %d, each in one group", len(in), byFile+byPackage)
+	}
+}
+
+// TestARulebooksOwnSavedQueryIsHeldToOneSelectThatReads: query runs a query a
+// rulebook's folder stores by its name, and one that writes inside a WITH, or
+// calls a function that does more than read, is refused with what a query is.
+// The control is a stored query that reads, which is answered.
+// Risk: the SQL of a rulebook someone else wrote is run with less asked of it
+// than SQL the caller typed.
+func TestARulebooksOwnSavedQueryIsHeldToOneSelectThatReads(t *testing.T) {
+	t.Parallel()
+	cfg := lockConfig(t)
+	// The state folder is trusted only where no other account may write.
+	if err := os.Chmod(filepath.Dir(cfg.StateDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Settings.Programs.Git = configtest.Git(t)
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"rulebook.jsonl": `{"only_row":1,"rule_file_dimensions":["part"],"contract":1,"language":"en","kind":"base","name":"b","version":"1.0.0","statement_words":0,"reasoning_words":0,"contribution":"closed","checker_second_reviewer":false,"decision_required":false,"trial_releases":1,"review_days":1,"licence_rules":"MIT"}` + "\n",
+		"saved_queries.jsonl": `{"description":"d","name":"my-count","sql":"SELECT count(*) AS n FROM rules"}` + "\n" +
+			`{"description":"d","name":"my-sequence","sql":"SELECT nextval('s')"}` + "\n" +
+			`{"description":"d","name":"my-write","sql":"WITH d AS (DELETE FROM rules RETURNING rule_id) SELECT * FROM d"}` + "\n",
+	})
+	for name, want := range map[string]struct {
+		code int
+		says string
+	}{
+		"my-count":    {exit.Done, "1 row"},
+		"my-sequence": {exit.Refused, "a query is one SELECT that only reads the tables"},
+		"my-write":    {exit.Refused, "a query is one SELECT that only reads the tables"},
+	} {
+		code, said := ranOver(t.Context(), t, cfg, dir, hoststore.New(storeFiles(), nil, coreapi.StoreFill()...), "query", name)
+		if code != want.code || !strings.Contains(strings.Join(strings.Fields(said), " "), want.says) {
+			t.Errorf("query %s: exit %d, want %d and %q\n%s", name, code, want.code, want.says, said)
+		}
 	}
 }

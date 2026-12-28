@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -47,6 +48,9 @@ type GateIn struct {
 	// Releases are the rulebook's releases, each with the digests of the
 	// entries its history.jsonl holds.
 	Releases []Release
+	// Now is the day of the run, which the trial window's days are counted to;
+	// the zero time shows no trial younger than they are.
+	Now time.Time
 	// Gone says where a rulebook.yaml is missing or doubled although the
 	// merge base holds one, as "HEAD holds none"; "" when it is not. Gate
 	// then judges nothing else: there is no one rulebook to hold.
@@ -83,7 +87,7 @@ type Release struct {
 // rule added or gone, every field of a rule the history holds and every
 // release of the withdrawn list is as the entries leave it; a parent
 // or import pin changes only with its upgrade entry; and no rule stays on
-// trial past the governance's trial_releases. The findings are in the order
+// trial past its window (TrialPassed). The findings are in the order
 // of model.GateKinds, and of one kind in the order they are found.
 func Gate(in GateIn) []model.GateFinding {
 	if in.Gone != "" {
@@ -452,10 +456,43 @@ func GovernanceFields(g model.Governance) []GovernanceField {
 	}
 }
 
-// trials lists each rule on trial that has shipped on trial in as many
-// releases as the governance allows, or more: that many releases each hold an
-// entry of it that leaves it on trial. The governance is the merge base's: the branch
-// never sets its own trial window (a change to it is governance's finding).
+// TrialDays is how long a rule is on trial, at the least, before its window
+// is past: releases can come days apart, and a trial is time in use.
+const TrialDays = 30
+
+// TrialPassed is the releases that shipped r on trial (TrialShipped), and
+// whether its window of most releases is past: that many releases or more
+// shipped it, and it is not shown to be younger than TrialDays at now.
+func TrialPassed(c Chain, r model.Rule, releases []Release, most int, now time.Time) (shipped []string, past bool) {
+	shipped = TrialShipped(c, r, releases)
+	return shipped, len(shipped) >= most && !youngTrial(c, r, releases, now)
+}
+
+// youngTrial is whether r has been on trial for less than TrialDays at now.
+// The days run from the earliest entry that leaves it on trial and that a
+// release holds, so an entry no release holds gives no date. A time that
+// cannot be read, or that lies after now, shows nothing young.
+func youngTrial(c Chain, r model.Rule, releases []Release, now time.Time) bool {
+	on := trialEntries(c, r)
+	var first time.Time
+	for _, e := range c.Entries {
+		if !on[e.Digest] || len(shippedOn(map[model.Digest]bool{e.Digest: true}, releases)) == 0 {
+			continue
+		}
+		at, err := time.Parse(time.RFC3339, e.When)
+		if err != nil || at.After(now) {
+			return false
+		}
+		if first.IsZero() || at.Before(first) {
+			first = at
+		}
+	}
+	return !first.IsZero() && now.Before(first.AddDate(0, 0, TrialDays))
+}
+
+// trials lists each rule on trial whose window is past (TrialPassed). The
+// governance is the merge base's: the branch never sets its own trial window
+// (a change to it is governance's finding).
 func trials(in GateIn, now Chain) []model.GateFinding {
 	g := in.Book.Identity.Governance
 	if !in.NoBase {
@@ -471,16 +508,15 @@ func trials(in GateIn, now Chain) []model.GateFinding {
 			continue
 		}
 		entity := "rule:" + string(r.ID)
-		on := trialEntries(now, r)
-		if len(on) == 0 {
+		if len(trialEntries(now, r)) == 0 {
 			continue // no entry put it on trial: unrecorded lists the status
 		}
-		shipped := shippedOn(on, in.Releases)
-		if len(shipped) < most {
+		shipped, past := TrialPassed(now, r, in.Releases, most, in.Now)
+		if !past {
 			continue
 		}
 		out = append(out, gateFinding(model.GateTrial, "", 0, entity,
-			fmt.Sprintf("%s has shipped on trial in %d releases (%s), and the governance's trial_releases is %d", r.ID, len(shipped), strings.Join(shipped, ", "), most),
+			fmt.Sprintf("%s has shipped on trial in %d releases (%s), the governance's trial_releases is %d, and the trial is not shown to be younger than %d days", r.ID, len(shipped), strings.Join(shipped, ", "), most, TrialDays),
 			"gragas rule promote "+string(r.ID)+", or gragas rule retire "+string(r.ID)))
 	}
 	return out

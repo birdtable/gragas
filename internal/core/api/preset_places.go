@@ -15,7 +15,7 @@ import (
 
 // checkFills fills each binding of the rulebook once with its places' examples,
 // so that a spot, a place or a group that is not there is refused at the
-// release and not in the first project that names the place.
+// release, and at validate, and not in the first project that names the place.
 func checkFills(book model.Book) error {
 	values, groups := examples(book.Vocabulary.Places)
 	places, err := link.Named(values, book.Vocabulary.Places, groups)

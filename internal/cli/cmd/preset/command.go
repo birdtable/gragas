@@ -44,7 +44,8 @@ In a project, it writes the files the release the lock names places
 there: one below .gragas/presets/<tool>/ for each tool whose config
 cannot extend an installed build, with its digest in the lock. A file
 that is gone is written again, and one someone changed is refused by
-name. It fetches nothing, and a release that places no file is not
+name, or with --fresh replaced by the release's after a yes at a
+terminal. It fetches nothing, and a release that places no file is not
 ready.
 
 A rulebook can also hold a list of every entry a tool has, in
@@ -70,6 +71,10 @@ it compared, and exits 1 when one differs.
 	f.BoolVar(&check, "check", false, "Fail when a file would change")
 	f.Bool("apply", false, "Write the files")
 	f.String("start-upstream", "", "Start the list of one tool's own entries")
+	f.Bool("fresh", false, "In a project, replace a changed placed file by the release's, after a yes at a terminal")
 	c.MarkFlagsMutuallyExclusive("check", "start-upstream")
+	c.MarkFlagsMutuallyExclusive("fresh", "apply")
+	c.MarkFlagsMutuallyExclusive("fresh", "check")
+	c.MarkFlagsMutuallyExclusive("fresh", "start-upstream")
 	return c
 }

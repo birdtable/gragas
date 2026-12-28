@@ -25,6 +25,9 @@ type Scope struct {
 	// Tags are the pin's tags of every other dimension, each dimension:name; a
 	// manifest does not narrow them.
 	Tags []string
+	// Day is the day the scope is answered on, YYYY-MM-DD, for a line of the
+	// project that ends: whoever asks hands it in, and nothing reads a clock.
+	Day string
 	// Name is the manifest's label, "" when it has none.
 	Name string
 	// Widened are the findings of a manifest that names a part or a kind the

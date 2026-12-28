@@ -2,9 +2,9 @@ package coreapi
 
 import (
 	"context"
-	"path"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/core/project"
@@ -25,7 +25,12 @@ type pluginTools struct {
 	shut []model.NotChecked
 	book model.Book
 	// bundles read the manifest of a plugin that did not open, for its tool
-	bundles   port.Bundles
+	bundles port.Bundles
+	// unopened is installedTools where a plugin did not open, which leaves none
+	// in bound: nil where each opened.
+	unopened func() (tools map[string]bool, unnamed bool)
+	// naming is namingUnopened where the rows of add say why in its place
+	naming    func() []model.NotChecked
 	manifests map[string]plugin.Tool
 	// bound are the manifests of every bound tool with an approved plugin,
 	// read by it or not.
@@ -75,22 +80,11 @@ func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a Audi
 			continue
 		}
 		manifests[tool] = m
-		presets[tool], unlisted[tool] = map[string][]byte{}, map[string]string{}
 		if from == nil {
+			presets[tool], unlisted[tool] = map[string][]byte{}, map[string]string{}
 			continue
 		}
-		names := m.Place
-		if len(names) == 0 && m.Build != nil {
-			names = m.Build.Names
-		}
-		for _, name := range names {
-			data, err := listedFile(tree, from.held, path.Join(presetsDir, tool, name), "it is not compared")
-			if err != nil {
-				unlisted[tool][name] = err.Error()
-				continue
-			}
-			presets[tool][name] = data
-		}
+		presets[tool], unlisted[tool] = releaseFilesOf(tree, from.held, m)
 		fill.complete(ctx, tree, from.held, pl, bs, releaseSide{presets[tool], unlisted[tool]})
 	}
 	return out, closePresetPlugins(chosen)
@@ -196,7 +190,27 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		}
 		addUnread(&res, src.Tool, got.Unread)
 	}
+	p.foldAbsent(&res, l, src, g, unit)
 	return res
+}
+
+// foldAbsent makes one finding of those of a config the tool looks for and
+// that is in no folder from unit up.
+func (p pluginTools) foldAbsent(res *audit.Result, l project.Loaded, src audit.Source, g configGroup, unit string) {
+	c := p.manifests[src.Tool].Config
+	if c == nil || len(c.Files) == 0 {
+		return
+	}
+	where := "at the root of the repository"
+	if unit != "" && unit != "." {
+		where = "in " + p.show(unit) + " or a folder above it"
+	}
+	if g.packages {
+		where += audit.AndPackages
+	}
+	res.Findings = audit.FoldAbsent(res.Findings, 0, c.Files[0], c.Files, where, func(f audit.Finding) bool {
+		return slices.ContainsFunc(g.bindings, func(b audit.Binding) bool { return b.Rule == f.Rule && b.Key == f.Key && b.Soft })
+	})
 }
 
 // addUnread says each file or folder of tool's config that was not read, once:
@@ -227,6 +241,8 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 	if err != nil {
 		failed := eachFailure(err)
 		p.broken = brokenBy(failed)
+		// read only where a tool's plugin is asked after
+		p.unopened = sync.OnceValues(func() (map[string]bool, bool) { return p.installedTools(ctx, a.Root) })
 		older := olderRelease(tree, from, failed)
 		why := strings.Join(p.whyEach(failed), "; ") + older
 		for _, b := range bs {
@@ -236,8 +252,11 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 				lines = append(lines, model.NotChecked{Tool: b.Tool, Bindings: countOf(bs, b.Tool), Msg: b.Tool + ": its rules were not checked: " + why})
 			}
 		}
+		naming := func() []model.NotChecked { return p.namingUnopened(ctx, a.Root, bs, failed, older) }
 		if len(said) == 0 {
-			lines = append(lines, p.namingUnopened(ctx, a.Root, bs, failed, older)...)
+			lines = append(lines, naming()...)
+		} else {
+			p.naming = naming
 		}
 		p.shut = lines
 		return rows, said, lines

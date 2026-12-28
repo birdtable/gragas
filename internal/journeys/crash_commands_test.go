@@ -79,6 +79,9 @@ func workloads(t *testing.T) []workload {
 // A commandRoot is one run's folders: the root the command works in, its
 // environment, and the state folder its lock and journal live in.
 type commandRoot struct {
+	// offRunner holds the root's lines as a run off a CI runner would, for the
+	// test of that.
+	offRunner  bool
 	dir, state string
 	env        map[string]string
 	// tags are the tags the child's one commit carries (gragas-crash run
@@ -280,8 +283,9 @@ func (r *commandRoot) run() []string {
 
 // runTo runs the command line to its end in the child, with the run mode's
 // flags before --.
-func (r *commandRoot) runTo(t *testing.T, flags []string, line ...string) result {
+func (r *commandRoot) runTo(t testing.TB, flags []string, line ...string) result {
 	t.Helper()
+	r.heldLine(t, line)
 	res := r.child().Run(append(append(append(r.run(), flags...), "--"), line...)...)
 	if res.Code == -1 {
 		t.Fatalf("could not run gragas-crash:\n%s", res.Stderr)
@@ -338,6 +342,7 @@ func (r *commandRoot) stopAt(t *testing.T, at int, stage string, line ...string)
 // planted stop.
 func (r *commandRoot) start(t *testing.T, at int, stage string, plant string, line ...string) holder {
 	t.Helper()
+	r.heldLine(t, line)
 	flags := append(r.run(), "-stop", strconv.Itoa(at))
 	if plant != "" {
 		flags = append(flags, "-plant", plant)

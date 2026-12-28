@@ -55,9 +55,12 @@ func (e *Refused) Is(target error) bool {
 	return target == port.ErrRefused || e.notHeld && target == port.ErrNotHeld
 }
 
+// notRun ends what every refused observed.
+const notRun = ", so it is not run"
+
 // refused is a *Refused with the lines that fix it, one a step.
 func refused(observed string, fix ...string) error {
-	r, err := model.NewRefusal(model.Refused, observed+", so it is not run", nil, fix...)
+	r, err := model.NewRefusal(model.Refused, observed+notRun, nil, fix...)
 	if err != nil {
 		return fmt.Errorf("%w: %w", port.ErrRefused, err)
 	}

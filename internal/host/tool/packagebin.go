@@ -215,6 +215,9 @@ func (t *Tool) resolve(root model.Root, p place, in within) (target, script stri
 func (t *Tool) program(name, what string, in within) (string, error) {
 	target, err := t.findInterpreter(name, in)
 	if errors.Is(err, fs.ErrNotExist) {
+		if out := t.leftOut(what+" is a script that runs as "+name, name, in); out != nil {
+			return "", out
+		}
 		return "", refused(what+" is a script that runs as "+name+", and "+name+" is in no folder of the PATH a run is given", "put "+name+" in a folder of the PATH")
 	}
 	return target, err

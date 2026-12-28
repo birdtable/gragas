@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,11 +27,11 @@ func (h indexed) Files(context.Context, model.Root, string) (out []model.Entry, 
 // TestCheckNamesAConfigItDoesNotRead: a tracked config of a placed tool in a
 // folder that is no package's is named as not read, by the release's own names
 // and by the readers'; one at the root, in a package's folder or below .gragas
-// is not. Planted failure: check names none, or every config it finds.
+// is not. A name with a folder is matched whole. Planted failure: check names none, or every config it finds.
 func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
 	t.Parallel()
 	got, _, err := placedProject{
-		manifest: []string{`"warning": false, `, `"warning": false, "config": {"files": ["standin.yml", ".markdownlint.jsonc"]}, `},
+		manifest: []string{`"warning": false, `, `"warning": false, "config": {"files": ["standin.yml", ".markdownlint.jsonc", ".github/standin.yml", ".github/only.yml"]}, `},
 		files: map[string]string{
 			"cmd/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"),
 			"sub/.gragas/pin.json":      nestedPin,
@@ -44,6 +45,8 @@ func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
 					"docs/standin.yml", "src/legacy/standin.config.js",
 					"docs/.markdownlint.jsonc", "src/legacy/eslint.config.js",
 					"sub/.gragas/pin.json", "sub/standin.yml",
+					".github/standin.yml", "tools/.github/standin.yml",
+					".github/only.yml", "tools/.github/only.yml",
 				}}, nil
 			}
 		},
@@ -60,7 +63,30 @@ func TestCheckNamesAConfigItDoesNotRead(t *testing.T) {
 			}
 		}
 	}
-	if strings.Join(named, " ") != "docs/standin.yml src/legacy/standin.config.js docs/.markdownlint.jsonc src/legacy/eslint.config.js" {
+	if strings.Join(named, " ") != "docs/standin.yml src/legacy/standin.config.js docs/.markdownlint.jsonc src/legacy/eslint.config.js tools/.github/standin.yml tools/.github/only.yml" {
 		t.Errorf("named %q; rows %+v", named, got.NotChecked)
+	}
+}
+
+// TestAStrayConfigCostsTheOwnLinesNoCount: the count covers the root's and the
+// packages' configs, so a config elsewhere has its row and takes no number.
+//
+// Risk: one config in a test folder leaves a project uncounted for good.
+func TestAStrayConfigCostsTheOwnLinesNoCount(t *testing.T) {
+	t.Parallel()
+	got, _, err := placedProject{
+		own:      "d on\n",
+		manifest: ownConfig(),
+		wrap: func(_ *port.Ports, a *coreapi.ProjectAsk) {
+			a.OpenHistory = func() (port.History, error) { return indexed{paths: []string{"docs/standin.yml"}}, nil }
+		},
+	}.check(t)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.OwnCounted || !slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool {
+		return strings.HasPrefix(n.Msg, "docs/standin.yml was not read")
+	}) {
+		t.Errorf("counted %v; want the row and a count; rows %+v", got.OwnCounted, got.NotChecked)
 	}
 }

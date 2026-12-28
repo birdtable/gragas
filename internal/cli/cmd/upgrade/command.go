@@ -62,7 +62,8 @@ of the project for each release it moves over, the waivers the move
 re-keys or leaves without a rule, the placed files it changes, the
 checker code that changes and the pin's own move. A placed file someone
 changed is refused by name, with the lines that would go: move it away
-or delete it and run again. So is a waivers.yaml that an earlier gragas
+or delete it and run again, or give --fresh, which shows every line
+that goes and replaces the file after a yes at a terminal. So is a waivers.yaml that an earlier gragas
 wrote, which is not read any more.
 
 A check the release ships by a publisher the pin does not name asks
@@ -104,5 +105,7 @@ or another rulebook, is refused; a project with no lock is not ready.
 	c.Flags().String("content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none")
 	c.Flags().StringArray("publisher", nil, "A publisher whose checks the project takes, as the plan names it (repeat for more)")
 	c.Flags().BoolVar(s.ApplyFlag(), "apply", false, "Write the files")
+	c.Flags().Bool("fresh", false, "In a project, replace a changed placed file by the release's, after a yes at a terminal")
+	c.MarkFlagsMutuallyExclusive("fresh", "apply")
 	return c
 }

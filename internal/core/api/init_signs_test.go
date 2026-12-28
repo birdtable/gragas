@@ -46,7 +46,7 @@ func TestSeePartsSaysWhatTheTrackedFilesShow(t *testing.T) {
 	t.Parallel()
 	c := coreapi.ProjectChoices{
 		Layers: []model.LayerChoice{{Slug: "language", Parts: []model.PartChoice{{Slug: "go"}, {Slug: "ts"}, {Slug: "react"}}}},
-		Book:   model.Book{Signs: []model.Sign{{Part: "go", Pattern: "**/go.mod"}, {Part: "react", Dependency: "react"}}},
+		Book:   model.Book{Signs: []model.Sign{{Dimension: "part", Tag: "go", Pattern: "**/go.mod"}, {Dimension: "part", Tag: "react", Dependency: "react"}}},
 	}
 	said := func(s string) string { return s }
 	choices, lines, found := coreapi.SeeParts(t.Context(), "/proj", func() (port.History, error) {
@@ -65,15 +65,18 @@ func TestSeePartsSaysWhatTheTrackedFilesShow(t *testing.T) {
 	}
 }
 
-// TestSeeKindsSaysWhatTheTrackedFilesShow: each kind seen has its line, a
-// manifest that was not read is said, and so is a list of files that could not
-// be had; a release with no sign of a kind says nothing. Planted failures: a
-// line is dropped, or the kind is said with its dimension.
-func TestSeeKindsSaysWhatTheTrackedFilesShow(t *testing.T) {
+// TestSeeOtherTagsSaysWhatTheTrackedFilesShow: each tag seen that is no part
+// has its line, a kind by its name and another as dimension:name, a manifest
+// that was not read is said, and so is a list of files that could not be had; a
+// release with no such sign says nothing. Planted failures: a line is dropped,
+// the kind is said with its dimension, or a part is named.
+func TestSeeOtherTagsSaysWhatTheTrackedFilesShow(t *testing.T) {
 	t.Parallel()
-	c := coreapi.ProjectChoices{Book: model.Book{KindSigns: []model.Sign{
-		{Part: model.KindDimension + ".cli", Pattern: "**/main.go"},
-		{Part: model.KindDimension + ".service", Dependency: "express"},
+	c := coreapi.ProjectChoices{Book: model.Book{Signs: []model.Sign{
+		{Dimension: model.KindDimension, Tag: "cli", Pattern: "**/main.go"},
+		{Dimension: model.KindDimension, Tag: "service", Dependency: "express"},
+		{Dimension: "library", Tag: "http", Dependency: "express"},
+		{Dimension: model.PartDimension, Tag: "go", Pattern: "**/main.go"},
 	}}}
 	said := func(s string) string { return s }
 	open := func() (port.History, error) {
@@ -81,19 +84,20 @@ func TestSeeKindsSaysWhatTheTrackedFilesShow(t *testing.T) {
 	}
 	deps := manifests{"web/package.json": {"express"}}
 	want := []string{
-		"read the dependencies of bad/package.json: bad/package.json: not a package.json; no kind is proposed from it",
+		"read the dependencies of bad/package.json: bad/package.json: not a package.json; no tag is proposed from it",
 		"proposed: cli, seen in cmd/main.go and 1 more",
 		"proposed: service, seen in web/package.json (depends on express)",
+		"proposed: library:http, seen in web/package.json (depends on express)",
 	}
-	if lines := coreapi.SeeKinds(t.Context(), "/proj", open, deps, c, said); !slices.Equal(lines, want) {
-		t.Errorf("SeeKinds = %q, want %q", lines, want)
+	if lines := coreapi.SeeOtherTags(t.Context(), "/proj", open, deps, c, said); !slices.Equal(lines, want) {
+		t.Errorf("SeeOtherTags = %q, want %q", lines, want)
 	}
 	none := func() (port.History, error) { return nil, errors.New("no git") }
-	want = []string{"the tracked files could not be listed, so no kind is proposed from them"}
-	if lines := coreapi.SeeKinds(t.Context(), "/proj", none, nil, c, said); !slices.Equal(lines, want) {
-		t.Errorf("SeeKinds with no history = %q, want %q", lines, want)
+	want = []string{"the tracked files could not be listed, so no tag is proposed from them"}
+	if lines := coreapi.SeeOtherTags(t.Context(), "/proj", none, nil, c, said); !slices.Equal(lines, want) {
+		t.Errorf("SeeOtherTags with no history = %q, want %q", lines, want)
 	}
-	if lines := coreapi.SeeKinds(t.Context(), "/proj", open, deps, coreapi.ProjectChoices{}, said); lines != nil {
-		t.Errorf("SeeKinds with no sign = %q, want none", lines)
+	if lines := coreapi.SeeOtherTags(t.Context(), "/proj", open, deps, coreapi.ProjectChoices{}, said); lines != nil {
+		t.Errorf("SeeOtherTags with no sign = %q, want none", lines)
 	}
 }

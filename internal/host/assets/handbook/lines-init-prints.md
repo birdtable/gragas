@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-as-of: 2026-12-23
+as-of: 2026-12-28
 ---
 
 # The lines init prints
@@ -13,6 +13,7 @@ as-of: 2026-12-23
 | the pre-commit hook | `gragas check` |
 | the pre-push hook | `gragas check` |
 | one step of your CI | `gragas check` |
+| the same job on GitHub Actions, before that step, where a tool runs as node | the lines that put node in a folder of the job's own account, first on PATH |
 | AGENTS.md | a line that points the agent at `gragas status` and `gragas explain <path>` |
 | `.gitignore` | `.gragas/state.json` |
 

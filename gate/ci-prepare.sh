@@ -21,7 +21,14 @@ if [ -n "${GITHUB_ENV:-}" ]; then
 fi
 
 # go-lib's changes job lists packages and runs none of the tools, and no cache holds them for it.
+# That job also cuts the unit jobs by each package's test time (test.yml's split). The times a long run on main measures are
+# kept in a cache GitHub may evict, so gate/test-times.json holds a set of them: go-lib restores its cache after this
+# step, and newer times from there are written over these.
 if [ "${GITHUB_JOB:-}" = changes ]; then
+  if [ -n "${RUNNER_TEMP:-}" ]; then
+    mkdir -p "$RUNNER_TEMP/go-lib-times"
+    cp gate/test-times.json "$RUNNER_TEMP/go-lib-times/times.json"
+  fi
   echo "changes only lists packages: no tools here"
   exit 0
 fi
