@@ -56,7 +56,17 @@ func TestTheQueriesOfALargeRulebookAnswerTheSameRows(t *testing.T) {
 	if len(found.Rows) == 0 {
 		t.Error("find: no rule")
 	}
-	same("find", "d60e59ba90242382", found.Rows, err)
+	// A score's last digits are the processor's: Go fuses a multiply and an
+	// add on arm64 and not on amd64. So each score is summed to nine digits,
+	// and the rules, their order and their words as they are.
+	for _, row := range found.Rows {
+		score, ok := row[2].(float64)
+		if !ok {
+			t.Fatalf("find: the score %v is no number", row[2])
+		}
+		row[2] = fmt.Sprintf("%.9g", score)
+	}
+	same("find", "f45228b6616081a9", found.Rows, err)
 	for name, c := range map[string]struct {
 		proposed bool
 		want     string
