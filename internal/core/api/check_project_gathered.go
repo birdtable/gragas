@@ -27,13 +27,14 @@ type unjudgedRule struct {
 }
 
 // wholeClears are the rules that a row of the exemptions file for the whole
-// project stands for, one with no path or ".": a row for a folder or a file
-// leaves its rule. Each value is what stands.
+// project stands for, one with no path, "." or "./". A row with any other
+// path, one that is no text included, leaves its rule. Each value is what
+// stands.
 func wholeClears(src fs.FS, today string) map[model.RuleID]string {
 	out := map[model.RuleID]string{}
 	if data, err := fs.ReadFile(src, project.ExemptionsFile); err == nil {
 		eachLive(data, today, func(rule, _ string, row *ordered.Map) {
-			if at := strings.TrimSuffix(row.Str("path"), "/"); at == "" || at == "." {
+			if at, set := row.Get("path"); !set || at == "." || at == "./" {
 				out[model.RuleID(rule)] = "a row of " + project.ExemptionsFile
 			}
 		})
@@ -146,7 +147,7 @@ func unplacedRules(book model.Book, inPlay []audit.Binding, by pluginTools, out 
 				continue
 			}
 			list := strings.Join(places, ", ")
-			found = append(found, unjudgedRule{id, "waits for " + list, "name " + list + " in the pin's places, or write a waiver for the whole project"})
+			found = append(found, unjudgedRule{id, "waits for " + list, "name " + list + " in the pin's places, or write a waiver of the rule for the whole project"})
 		}
 	}
 	return found, exempt

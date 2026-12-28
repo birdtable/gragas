@@ -70,7 +70,7 @@ func TestAMustRuleThatWaitsForAPlaceIsNotJudged(t *testing.T) {
 		if (len(exempt) == 1) != c.waived {
 			t.Errorf("%s: exempt %q", name, exempt)
 		}
-		if len(got) != c.want || c.want == 1 && (got[0].missing != "waits for views" || got[0].add != "name views in the pin's places, or write a waiver for the whole project") {
+		if len(got) != c.want || c.want == 1 && (got[0].missing != "waits for views" || got[0].add != "name views in the pin's places, or write a waiver of the rule for the whole project") {
 			t.Errorf("%s: %+v, want %d", name, got, c.want)
 		}
 	}
@@ -112,12 +112,18 @@ func TestOnlyARowOrWaiverOfTheWholeProjectClearsARule(t *testing.T) {
 		waivers []model.Waiver
 		cleared bool
 	}{
-		"a row with no path":     {row: `{"rule":"a.b.1","expires":"2099-01-01"}`, cleared: true},
-		"a row of the root":      {row: `{"rule":"a.b.1","path":".","expires":"2099-01-01"}`, cleared: true},
-		"a row of a folder":      {row: `{"rule":"a.b.1","path":"tools","expires":"2099-01-01"}`},
-		"a row that has expired": {row: `{"rule":"a.b.1","expires":"2026-01-01"}`},
-		"a waiver of everything": {waivers: []model.Waiver{{Rule: "a.b.1", Path: ".", State: model.WaiverActive, Expiry: "2099-01-01"}}, cleared: true},
-		"a waiver at a path":     {waivers: []model.Waiver{{Rule: "a.b.1", Path: "x.go", State: model.WaiverActive, Expiry: "2099-01-01"}}},
+		"a row with no path":        {row: `{"rule":"a.b.1","expires":"2099-01-01"}`, cleared: true},
+		"a row of the root":         {row: `{"rule":"a.b.1","path":".","expires":"2099-01-01"}`, cleared: true},
+		"a row of the root slashed": {row: `{"rule":"a.b.1","path":"./","expires":"2099-01-01"}`, cleared: true},
+		"a row with a list":         {row: `{"rule":"a.b.1","path":["tools"],"expires":"2099-01-01"}`},
+		"a row with a number":       {row: `{"rule":"a.b.1","path":1,"expires":"2099-01-01"}`},
+		"a row with a null":         {row: `{"rule":"a.b.1","path":null,"expires":"2099-01-01"}`},
+		"a row with an empty path":  {row: `{"rule":"a.b.1","path":"","expires":"2099-01-01"}`},
+		"a row with a slash":        {row: `{"rule":"a.b.1","path":"/","expires":"2099-01-01"}`},
+		"a row of a folder":         {row: `{"rule":"a.b.1","path":"tools","expires":"2099-01-01"}`},
+		"a row that has expired":    {row: `{"rule":"a.b.1","expires":"2026-01-01"}`},
+		"a waiver of everything":    {waivers: []model.Waiver{{Rule: "a.b.1", Path: ".", State: model.WaiverActive, Expiry: "2099-01-01"}}, cleared: true},
+		"a waiver at a path":        {waivers: []model.Waiver{{Rule: "a.b.1", Path: "x.go", State: model.WaiverActive, Expiry: "2099-01-01"}}},
 	} {
 		repo := fstest.MapFS{project.ExemptionsFile: {Data: []byte(`{"exemptions":[` + c.row + `]}`)}}
 		clears := wholeWaivers(wholeClears(repo, today), book, c.waivers, today)
