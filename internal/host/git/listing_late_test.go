@@ -18,16 +18,29 @@ import (
 func TestAListingAtItsDeadlineSaysTheHostWasNotInTime(t *testing.T) {
 	t.Parallel()
 	ssh := program(t, "ssh")
-	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
-	s, _, _ := serveHanging(t)
-	writeFile(t, filepath.Join(w.home, ".ssh", "known_hosts"), s.known())
-	g := git.WithWait(w.hostAdapter(t, func(cfg *git.Config) { cfg.SSH = ssh }), 5*time.Second)
-	got, _, err := g.Versions(t.Context(), "ssh://127.0.0.1:"+s.port+sourcePath)
-	var failed *git.Failed
-	if !errors.Is(err, port.ErrListingLate) || !errors.Is(err, git.ErrDeadline) || !errors.As(err, &failed) {
-		t.Fatalf("Versions = %q, %v; want a failure that the host was not in time", got, err)
-	}
-	if !strings.Contains(err.Error(), port.ErrListingLate.Error()) {
-		t.Errorf("says %q, want %q", err, port.ErrListingLate)
+	// as TestAFetchAtItsDeadlineEndsItsSSH: a listing is given twelve times
+	// the wait too, and a try whose ssh was not reached in time says nothing,
+	// so the wait is doubled
+	for wait := time.Second; ; wait *= 2 {
+		w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+		s, reached, _ := serveHanging(t)
+		writeFile(t, filepath.Join(w.home, ".ssh", "known_hosts"), s.known())
+		g := git.WithWait(w.hostAdapter(t, func(cfg *git.Config) { cfg.SSH = ssh }), wait)
+		got, _, err := g.Versions(t.Context(), "ssh://127.0.0.1:"+s.port+sourcePath)
+		var failed *git.Failed
+		if !errors.Is(err, port.ErrListingLate) || !errors.Is(err, git.ErrDeadline) || !errors.As(err, &failed) {
+			t.Fatalf("Versions = %q, %v; want a failure that the host was not in time", got, err)
+		}
+		if !strings.Contains(err.Error(), port.ErrListingLate.Error()) {
+			t.Errorf("says %q, want %q", err, port.ErrListingLate)
+		}
+		select {
+		case <-reached:
+			return
+		default:
+			if wait >= 8*time.Second {
+				t.Fatalf("the ssh never reached the server, even given a wait of %s", wait)
+			}
+		}
 	}
 }

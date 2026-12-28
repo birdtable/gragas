@@ -6,7 +6,7 @@ require (
 	github.com/Masterminds/semver/v3 v3.4.0
 	github.com/birdtable/go-console v0.27.0
 	github.com/birdtable/go-files v0.37.0
-	github.com/birdtable/go-gitrun v0.9.1
+	github.com/birdtable/go-gitrun v0.13.1
 	github.com/birdtable/go-proc v0.51.0
 	github.com/birdtable/go-run v0.12.2
 	github.com/birdtable/go-shell v0.7.0
