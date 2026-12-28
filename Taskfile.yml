@@ -1021,7 +1021,7 @@ tasks:
       - cmd: go run -trimpath ./cmd/gragas-docs --check
         timeout: 3m
 
-  # The presets through the plugins tools.yaml pins: gragas-dev holds plugins/lock.yaml to the pins,
+  # The presets through the plugins tools.yaml pins: gragas-dev holds plugins/lock.json to the pins,
   # approves each by its pinned digest in a state folder it makes for this run, never the account's, and runs
   # gragas preset --check through them. A plugin missing, a digest off its pin and a changed bundle are red. A plant
   # sets PRESET_ROOT on the command line to a copy holding tools.yaml, plugins/, presets/, .gragas/pin.json and the

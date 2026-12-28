@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -76,7 +77,7 @@ func main() {
 // fakeReport is the fake's answer to --json preset --check: the tree's
 // presets, the three the pinned plugins' manifests name, compared and the same.
 const fakeReport = `{"schema": "gragas.result/v1", "command": "preset", "ended": "done", "msg": "the fake: 1 preset file compared",
-"data": {"files": [{"path": "presets/golangci-lint/.golangci.yml","tool": "golangci-lint", "state": "same"}, {"path": "presets/eslint/eslint.config.js", "tool": "eslint", "state": "same"}, {"path": "presets/tsc/tsconfig.json", "tool": "tsc", "state": "same"}], "compared": 3}}`
+"data": {"files": [{"path": "presets/golangci-lint/.golangci.yml","tool": "golangci-lint", "state": "same"}, {"path": "presets/eslint/eslint.config.mjs", "tool": "eslint", "state": "same"}, {"path": "presets/tsc/tsconfig.json", "tool": "tsc", "state": "same"}], "compared": 3}}`
 
 // TestTheApprovalStaysOutOfTheAccountsStateFolder: the member runs with the state folder's variable
 // set, as an account's own may be, to a folder that stands in for the
@@ -88,7 +89,7 @@ func TestTheApprovalStaysOutOfTheAccountsStateFolder(t *testing.T) {
 	v, src := fakeGragasModule(t)
 	account := t.TempDir()
 	environ := append(slices.Clone(configtest.Inherited()), v+"="+account)
-	root, environ := contract3Root(t, environ)
+	root, environ := treeRoot(t, environ)
 	n, marked, said, err := presetPlugins(t.Context(), environ, src, root, "", 0)
 	// The member names each pinned plugin no rule binds before the check's
 	// answer, so the fake's line is the last.
@@ -114,7 +115,7 @@ func TestTheWriteRunsApplyNamesGitInItsSettings(t *testing.T) {
 	t.Parallel()
 	v, src := fakeGragasModule(t)
 	environ := append(slices.Clone(configtest.Inherited()), v+"="+t.TempDir())
-	root, environ := contract3Root(t, environ)
+	root, environ := treeRoot(t, environ)
 	_, _, wrote, said, err := presetPluginsRun(t.Context(), environ, src, root, presetOpts{write: true})
 	if wrote != 0 {
 		t.Fatalf("the member with -write over the tree wrote %d files; want none, the fake's apply changes nothing", wrote)
@@ -127,13 +128,10 @@ func TestTheWriteRunsApplyNamesGitInItsSettings(t *testing.T) {
 	}
 }
 
-// contract3Root is a root of the tree's own pins, plugins and presets, in a
-// folder of the test's, with the plugin lock this gragas reads: the tree's
-// plugins/lock.json once its bundles are at that contract, and until then
-// one written here from the pins of tools.yaml, so the member's lock check is
-// held to the lock this gragas reads and not to the tree's. environ gains the
-// tree's releases folder, which the pin of the root is found in.
-func contract3Root(t *testing.T, environ []string) (string, []string) {
+// treeRoot is a copy of the tree's own pins, plugins and presets in a folder
+// of the test's. environ gains the tree's releases folder, which the pin of
+// the root is found in.
+func treeRoot(t *testing.T, environ []string) (string, []string) {
 	t.Helper()
 	root := t.TempDir()
 	for _, name := range []string{".gragas", "plugins", "presets"} {
@@ -141,60 +139,36 @@ func contract3Root(t *testing.T, environ []string) (string, []string) {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"tools.yaml"} {
-		data, err := os.ReadFile(filepath.Join("..", "..", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(root, name), data, 0o600); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.WriteFile(filepath.Join(root, "tools.yaml"), mustRead(t, filepath.Join("..", "..", "tools.yaml")), 0o600); err != nil {
+		t.Fatal(err)
 	}
+	// A file a pinned manifest names and the tree does not hold is placed, so
+	// the member finds every file it compares or holds to the mark.
 	pins, err := readPluginPins(mustRead(t, filepath.Join(root, "tools.yaml")))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Until the tree's bundles are at contract 4, their manifests are
-	// written here too, each with the preset its plugin makes.
-	for _, p := range pins {
-		file, ok := map[string]string{"ast-grep": "rules.yml", "conftest": "", "eslint": "eslint.config.js", "golangci-lint": ".golangci.yml", "tsc": "tsconfig.json"}[p.name]
-		if !ok {
-			t.Fatalf("%s is pinned, and this root does not say its preset", p.ref())
+	names, err := pinnedPresetPaths(root, pins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only the tools the fake's report lists; a copy of a preset the tree
+	// holds for the tool stands in, so a marked one opens with the mark.
+	held := map[string]string{"eslint": "eslint.config.js", "golangci-lint": "golangci.yml", "tsc": "tsconfig.json"}
+	for name := range names {
+		tool := path.Base(path.Dir(name))
+		if held[tool] == "" {
+			continue
 		}
-		preset := ""
-		if file != "" {
-			preset = `{"requires": [], "names": ["` + file + `"], "inputs": [], "mark": true}`
-		}
-		manifest := filepath.Join(root, "plugins", p.name, p.version, "plugin.json")
-		if _, err := os.Stat(manifest); errors.Is(err, os.ErrNotExist) {
-			if err := os.WriteFile(manifest, []byte(toolManifest(p.name, preset)), 0o600); err != nil {
+		made := filepath.Join(root, filepath.FromSlash(name))
+		if _, err := os.Stat(made); errors.Is(err, os.ErrNotExist) {
+			if err := os.MkdirAll(filepath.Dir(made), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(made, mustRead(t, filepath.Join(root, "presets", tool, held[tool])), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		}
-		// A preset the fake's report compares and the tree does not hold yet
-		// (the tree's are what its lock's bundles make) is placed, so -write
-		// finds every file it compares.
-		if strings.Contains(fakeReport, `"presets/`+p.name+"/"+file+`"`) {
-			made := filepath.Join(root, "presets", p.name, file)
-			if _, err := os.Stat(made); errors.Is(err, os.ErrNotExist) {
-				if err := os.WriteFile(made, []byte("{}\n"), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
-		}
-	}
-	// The lock is sorted by name and then version.
-	slices.SortFunc(pins, func(a, b pluginPin) int { return strings.Compare(a.ref(), b.ref()) })
-	entries := make([]string, 0, len(pins))
-	for _, p := range pins {
-		entries = append(entries, `{"name": "`+p.name+`", "version": "`+p.version+`", "source": "file:`+p.name+`", "digest": "`+p.digest+`"}`)
-	}
-	lock := `{"contract": 4, "plugins": [` + strings.Join(entries, ", ") + "]}\n"
-	if err := os.WriteFile(filepath.Join(root, "plugins", "lock.json"), []byte(lock), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Remove(filepath.Join(root, "plugins", "lock.yaml")); err != nil && !errors.Is(err, os.ErrNotExist) {
-		t.Fatal(err)
 	}
 	clone, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
@@ -260,7 +234,7 @@ func TestTheMembersCallLimitIsStampedOnTheGragasItBuilds(t *testing.T) {
 		{2 * time.Minute, "the fake: 1 preset file compared, its calls held to 2m0s", "each plugin call held to a limit of 2m0s this run's build stamped"},
 	} {
 		environ := append(slices.Clone(configtest.Inherited()), v+"="+t.TempDir())
-		root, environ := contract3Root(t, environ)
+		root, environ := treeRoot(t, environ)
 		_, _, said, err := presetPlugins(t.Context(), environ, src, root, "", row.limit)
 		lines := strings.Split(said, "\n")
 		if err != nil || lines[len(lines)-1] != row.last || !strings.HasPrefix(lines[0], "gragas preset --check ran in ") || !strings.HasSuffix(lines[0], row.held) {
