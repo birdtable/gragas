@@ -100,7 +100,7 @@ const anatomy = () =>
     "Anatomy",
     `<dl class="anat">${ANATOMY.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl><div class="pair2" data-part="rule-example"><figure class="ex bad"><figcaption><i aria-hidden="true">!</i> Does not pass</figcaption><pre>return fmt.Errorf("read: %v", err)</pre></figure><figure class="ex good"><figcaption><i aria-hidden="true">+</i> Passes</figcaption><pre>return fmt.Errorf("read: %w", err)</pre></figure></div>`,
   );
-function bindings(w) {
+function bindings() {
   const rows = BINDINGS.map(
     (b) =>
       `<div class="brow" data-part="binding-row"><div class="main2"><div class="id">${b.tool}</div><div class="tx">${b.key} · rung ${b.rung} · run at ${b.run} · ${b.sev}</div></div><div class="tags">${obs(b.obs)}</div></div>`,
@@ -199,7 +199,7 @@ function empty(w) {
     return `<main class="main">${hd}<div class="body">${contents(w)}<div class="col rcol">${s}</div></div></main>`;
   return `<main class="main">${hd}${contents(w)}${s}</main>`;
 }
-function error(w) {
+function error() {
   return `<main class="main"><section class="msg" data-part="rule-error" role="alert">${crumb("rule-crumb", ["Rules", "go.errors.99"])}<h1>No rule go.errors.99</h1><p>This rulebook has no rule with this id, and no rule that was renumbered from it.</p><p>Check the id in the link, or search for it. A renumbered rule keeps its old id as an alias, so the old link would have found it.</p><div class="acts"><a class="btn p" data-part="open-rules">Open the rules</a><span class="search" data-part="search-action" style="height:44px">Search for a rule</span></div></section></main>`;
 }
 const body = (w, state) =>
