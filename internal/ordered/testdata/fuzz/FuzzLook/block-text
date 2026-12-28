@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("note: |\n  first line\n  second line\n")
