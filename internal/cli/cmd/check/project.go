@@ -131,10 +131,12 @@ func projectLead(p model.ProjectCheck) []model.Block {
 		}
 	}
 	if len(ends) > 0 {
-		out = append(out, model.Heading{Text: "Findings that end the check"}, gateTable(ends))
+		out = append(out, model.Heading{Text: "Findings that end the check"})
+		out = append(out, pasted(ends)...)
 	}
 	if len(listed) > 0 {
-		out = append(out, model.Heading{Text: "Listed only"}, gateTable(listed))
+		out = append(out, model.Heading{Text: "Listed only"})
+		out = append(out, pasted(listed)...)
 	}
 	out = append(out, kit.HeldBlocks(p.ProjectChecks)...)
 	out = append(out, recordedBlocks(p.Recorded)...)
@@ -202,4 +204,20 @@ func ownBlocks(own []model.OwnEntry) []model.Block {
 		}
 	}
 	return out
+}
+
+// pasted is gateTable and, under it, the lines of each fix that are there to be
+// pasted: a cell takes no line break, so a row has the fix's first line alone.
+func pasted(found []model.GateFinding) []model.Block {
+	rows := slices.Clone(found)
+	var under []model.Block
+	for i, f := range rows {
+		first, rest, ok := strings.Cut(f.Fix, "\n")
+		if ok {
+			rows[i].Fix = first
+			about, _, _ := strings.Cut(f.Msg, "): ")
+			under = append(under, model.Note{Text: "To paste for " + f.Entity + ", " + about + "):"}, model.Copied{Lines: strings.Split(rest, "\n")})
+		}
+	}
+	return append([]model.Block{gateTable(rows)}, under...)
 }
