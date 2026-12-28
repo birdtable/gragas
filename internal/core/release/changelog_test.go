@@ -140,3 +140,28 @@ func TestAChangedCheckerIsItsOwnAction(t *testing.T) {
 		t.Fatalf("got %+v", rel.Entries)
 	}
 }
+
+// TestACheckThatCantBeComparedIsNotCalledLooser: the changelog says which of
+// the two a check is.
+func TestACheckThatCantBeComparedIsNotCalledLooser(t *testing.T) {
+	t.Parallel()
+	for change, want := range map[release.BindingChange]string{
+		release.BindingLoosened:      "A check is looser.",
+		release.BindingCannotCompare: "A check changed, and gragas can't tell whether it is stricter or looser.",
+	} {
+		d := release.Delta{Rules: []release.RuleDiff{{
+			ID: "r1", WasStatus: model.Trial, Status: model.Trial,
+			Bindings: []release.BindingDiff{{Entry: release.BoundEntry{Tool: "tsc", Target: "config", Key: "strict"}, Change: change}},
+		}}}
+		rel, err := release.Changelog(release.ChangelogInputs{
+			Version: "1.1.0", Date: "2026-12-28", Bumped: release.Bumped{Version: "1.1.0", Level: release.LevelMinor},
+			Delta: d, Actions: table(),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rel.Entries) != 1 || rel.Entries[0].Sentence != want {
+			t.Errorf("change %v: entries %+v, want the sentence %q", change, rel.Entries, want)
+		}
+	}
+}
