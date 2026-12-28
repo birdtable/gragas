@@ -1,0 +1,86 @@
+$ gragas upgrade --fresh
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+What changes
+  the lock moves from release 1.2.0 to 2.0.0 of fixture-base: a major release
+  release 2.0.0 is the target: the newest the source lists, with no installed
+  build found
+  release 2.0.0 is held to fingerprint
+  t2:<sum>, which its
+  tag states
+  .gragas/pin.json moves from release 1.2.0 to 2.0.0
+  release 2.0.0 is not withdrawn, as the source's list says now
+  rule base.errors.1: replaced by base.errors.3
+  rule base.errors.3: added
+  rule base.targets.1: should to must
+  rule base.targets.2: active to retired
+
+Consumer actions
+  base.errors.1: retired in 2.0.0; A rule is retired.; to do: stop relying on
+  it; the remedy names its successor, if there is one; remedy: base.errors.3
+  base.errors.1: replaced in 2.0.0; A rule is replaced by another.; to do: move
+  to the rule that replaces it, named in the remedy; remedy: base.errors.3
+  base.errors.1: golangci-lint config errorlint: weakened in 2.0.0; A rule loses
+  a check.; to do: review: this is held looser now, so check what you rely on
+  base.errors.3: added in 2.0.0; A new rule is added.; to do: new: run check; it
+  applies to your code once you take this release
+  base.targets.1: tightened in 2.0.0; A rule asks for more than it did.; to do:
+  run check
+  base.targets.2: retired in 2.0.0; A rule is retired.; to do: stop relying on
+  it; the remedy names its successor, if there is one
+  base.targets.2: iac-lint iac tagged: weakened in 2.0.0; A rule loses a check.;
+  to do: review: this is held looser now, so check what you rely on
+  base.targets.2: message-lint commit subject-length: weakened in 2.0.0; A rule
+  loses a check.; to do: review: this is held looser now, so check what you rely
+  on
+  base.targets.2: package-lint package licence-listed: weakened in 2.0.0; A rule
+  loses a check.; to do: review: this is held looser now, so check what you rely
+  on
+  base.targets.2: registry-lint telemetry-registry named: weakened in 2.0.0; A
+  rule loses a check.; to do: review: this is held looser now, so check what you
+  rely on
+  base.targets.2: spec-lint api-spec documented: weakened in 2.0.0; A rule loses
+  a check.; to do: review: this is held looser now, so check what you rely on
+  go.errors.3: golangci-lint source staticcheck.SA4006: weakened in 2.0.0; A
+  check is looser.; to do: review: this is held looser now, so check what you
+  rely on
+  preset: iac-lint iac tagged: weakened in 2.0.0; The preset drops an entry.; to
+  do: the preset drops an entry: your tool no longer reports it unless you keep
+  it
+  preset: message-lint commit subject-length: weakened in 2.0.0; The preset
+  drops an entry.; to do: the preset drops an entry: your tool no longer reports
+  it unless you keep it
+  preset: package-lint package licence-listed: weakened in 2.0.0; The preset
+  drops an entry.; to do: the preset drops an entry: your tool no longer reports
+  it unless you keep it
+  preset: registry-lint telemetry-registry named: weakened in 2.0.0; The preset
+  drops an entry.; to do: the preset drops an entry: your tool no longer reports
+  it unless you keep it
+  preset: spec-lint api-spec documented: weakened in 2.0.0; The preset drops an
+  entry.; to do: the preset drops an entry: your tool no longer reports it
+  unless you keep it
+
+What is written where
+  .gragas/pin.json: release 2.0.0
+  1 placed file, each named below
+  .gragas/lock.json: release 2.0.0, its commit, its fingerprint and the digest
+  of each of its files
+  .gragas/history.jsonl: one line for this yes
+
+Files the release places
+  .gragas/presets/golangci-lint/standin.conf: replaced by the release's, for
+  golangci-lint
+  the file placed for golangci-lint leaves out base.errors.2, base.errors.3,
+  base.naming.1, go.errors.1, go.layout.2, for a target the tool's plugin
+  doesn't cover
+  golangci-lint can't do value of go.errors.3: the standin writes none
+  .gragas/presets/golangci-lint/standin.conf is replaced by the release's, and
+  what it holds that would go is "staticcheck.SA4006 error", "# a line of the
+  team's own", "# and one more"
+
+  declined   nothing was changed: --fresh replaces a file only after a yes at a
+  terminal
+    gragas help upgrade
+--- stderr

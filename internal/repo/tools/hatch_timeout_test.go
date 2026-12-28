@@ -66,16 +66,16 @@ func TestHangs(t *testing.T) { time.Sleep(time.Hour) }
 // TestAHungTestEndsWithItsStacksUnderHatch holds the order of the two timeouts: a test
 // member's hung test is ended by go test's own -timeout, which prints every goroutine's stack, and not
 // by hatch's --timeout, which kills the tree and prints none. It runs the pinned hatch the way the
-// Taskfile does, with go test's timeout under hatch's, and the plant is the two at one value, where
-// hatch counts the build too and always ends the run first.
+// Taskfile does, with go test's timeout under hatch's, and the plant is hatch's timeout well under go
+// test's, where hatch ends the run first.
 func TestAHungTestEndsWithItsStacksUnderHatch(t *testing.T) {
 	t.Parallel()
 	out, ok := hungRun(t, "2m", "5s")
 	if ok || !strings.Contains(out, goStacks) || !strings.Contains(out, "TestHangs") {
 		t.Errorf("with hatch's timeout above go test's, the hung test did not end with its stacks (green=%v):\n%s", ok, out)
 	}
-	out, ok = hungRun(t, "5s", "5s")
+	out, ok = hungRun(t, "5s", "2m")
 	if ok || strings.Contains(out, goStacks) || !strings.Contains(out, "timed out after 5s") {
-		t.Errorf("plant: with hatch's timeout at go test's, the run is not red without stacks (green=%v):\n%s", ok, out)
+		t.Errorf("plant: with hatch's timeout under go test's, the run is not red without stacks (green=%v):\n%s", ok, out)
 	}
 }

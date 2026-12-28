@@ -162,42 +162,36 @@ type unheld struct {
 	open          []model.RuleID
 	seen          ciSeen
 	called        project.CICalled
-	places        []string
 }
 
-// notHeld says of a tool whose step no CI file holds and no waiver clears either
-// that its rules are not judged, or, where another system's CI file is there
-// and no workflow, that gragas cannot follow it: then they are the rules whose
-// run in CI is not known, unless a workflow of the merge base ran the command. A step held and a waiver stand whatever the folder
-// holds: the module is asked about only here, where a step would be asked for.
-func (c ciTools) notHeld(ctx context.Context, in wiredProject, mask func(string) string, u unheld, out model.ProjectCheck) (model.ProjectCheck, []model.RuleID, []unjudgedRule) {
+// notHeld adds to out what is said of a tool whose step no CI file holds and no
+// waiver clears, and returns the rules whose run in CI is not known. A step
+// held and a waiver stand whatever the folder holds: the module is asked about
+// only here, where a step would be asked for.
+func (c ciTools) notHeld(ctx context.Context, in wiredProject, mask func(string) string, u unheld, out model.ProjectCheck) (model.ProjectCheck, []model.RuleID) {
 	tool, command, open, seen, called := u.tool, u.command, u.open, u.seen, u.called
 	if why := noGoModule(mask(tool), c.manifests[tool], in.repo, in.l.Folder); why != "" {
-		out, unknown := c.noCommand(ctx, in, mask(tool), why, open, out)
-		return out, unknown, nil
+		return c.noCommand(ctx, in, mask(tool), why, open, out)
 	}
-	if !slices.ContainsFunc(seen.read, isWorkflow) && len(seen.broken) == 0 {
-		if file := unreadCI(in.repo); file != "" {
-			ran, why := ranAtBase(ctx, in, u.places, command)
-			if ran == "" {
-				return unfollowed(mask, u, file, why, out), open, nil
-			}
-			seen.fault = "at the merge base " + ran + " ran it, and check cannot follow " + file
-		}
+	f := missingStep(mask, tool, command, open, seen, called)
+	// with no workflow gragas reads it is printed and not failed
+	f.Advisory = !slices.ContainsFunc(seen.read, isWorkflow) && len(seen.broken) == 0
+	out.Findings = append(out.Findings, ruleFinding(string(open[0]), f))
+	if f.Advisory {
+		return out, open
 	}
-	return out, nil, missingStep(mask, tool, command, open, seen, called)
+	return out, nil
 }
 
 // check adds to out, for each tool that holds a must rule in force, whether a
-// CI job runs its command; the rules of one that none runs are returned as not
-// judged. A tool whose line holds {table} is held to its place besides,
+// CI job runs its command. A project with no CI file gragas reads is told so
+// and not failed. A tool whose line holds {table} is held to its place besides,
 // whatever its rules, and with none in play too (tabled).
-func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) (model.ProjectCheck, []unjudgedRule) {
+func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) string, out model.ProjectCheck) model.ProjectCheck {
 	places := in.ask.Tiers.table.Wired[string(model.WiringCI)]
 	if len(places) == 0 || in.ask.Readers.Words.Missing() != "" {
-		return out, nil
+		return out
 	}
-	var unjudged []unjudgedRule
 	out, unknown := c.unplugged(ctx, in, places, mask, out)
 	out = c.ofOthers(in, places, mask, out)
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
@@ -237,13 +231,11 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 			continue
 		}
 		var missed []model.RuleID
-		var rows []unjudgedRule
-		out, missed, rows = c.notHeld(ctx, in, mask, unheld{tool, command, open, seen, called, places}, out)
+		out, missed = c.notHeld(ctx, in, mask, unheld{tool, command, open, seen, called}, out)
 		unknown = append(unknown, missed...)
-		unjudged = append(unjudged, rows...)
 	}
 	out.MustNotInCI = unknownMust(out, unknown)
-	return out, unjudged
+	return out
 }
 
 // unplugged says of each tool that holds a must rule, and has no approved

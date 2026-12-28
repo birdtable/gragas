@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 
@@ -290,7 +291,11 @@ func TestTheSubsetListIsHeldToARealGitBase(t *testing.T) {
 		git(t, dir, "init", "-q", "-b", "main")
 		gittest.SetConfig(t, dir, "gc.auto", "0")
 		gittest.SetConfig(t, dir, "maintenance.auto", "false")
-		git(t, dir, "add", "-A")
+		// Three copies of the tree are added at once, which can pass git's own
+		// limit on a busy Windows runner.
+		if _, errOut, code, err := configtest.GitWithin(t, dir, configtest.Inherited(), 10*time.Minute, "add", "-A"); err != nil || code != 0 {
+			t.Fatalf("git add -A in %s: exit %d, %v: %s", dir, code, err, errOut)
+		}
 		git(t, dir, "commit", "-q", "-m", "the base")
 		git(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
 	}
