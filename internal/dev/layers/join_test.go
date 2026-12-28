@@ -18,6 +18,7 @@ const joinBase = `rules:
   # slot flags end
   deny:
     # slot layer-rows begin
+    # default comment
     # slot layer-rows end
     # slot shared-imports begin
     # slot shared-imports end
@@ -69,19 +70,44 @@ func TestTheProjectTextTakesTheSlotsPlaceAndTheBaseKeepsTheRest(t *testing.T) {
 			t.Errorf("the lint file lacks %q:\n%s", want, s)
 		}
 	}
-	if strings.Contains(s, "# slot") || strings.Contains(s, "!**/old/**") {
+	if strings.Contains(s, "# slot") || strings.Contains(s, "default comment") || strings.Contains(s, "!**/old/**") {
 		t.Errorf("a slot line or a replaced default is left:\n%s", s)
 	}
 	if !strings.Contains(s, "\"!**/cli/**\"]\n\n  more: 1\n") {
 		t.Errorf("a blank line in the project text was indented or dropped:\n%s", s)
 	}
 	kept, err := tb.Join([]byte(joinBase), []byte("{}\n"))
-	if err != nil || !strings.Contains(string(kept), "!**/old/**") || !strings.Contains(string(kept), "  files: [\"$all\"]\n") {
+	if err != nil || !strings.Contains(string(kept), "    # default comment\n") || !strings.Contains(string(kept), "!**/old/**") || !strings.Contains(string(kept), "  files: [\"$all\"]\n") {
 		t.Errorf("an unnamed slot lost its default: %v\n%s", err, kept)
 	}
 	again, err := tb.Join([]byte(joinBase), []byte(joinProject))
 	if err != nil || string(again) != s {
 		t.Errorf("a second join differs: %v", err)
+	}
+}
+
+// TestTheBasesLayerRowsStandByteForByteBeforeTheMarkers: where the project
+// names no layer-rows, the base's own lines stay as they are, whatever their
+// indent, with the programs' token not written out, and the table's block
+// follows them at the slot's indent; a named one with no text takes them out.
+// Risk: a base's line that is dropped, moved or indented anew.
+func TestTheBasesLayerRowsStandByteForByteBeforeTheMarkers(t *testing.T) {
+	t.Parallel()
+	tb := parse(t, small)
+	block := "    " + layers.BeginMark + "\n"
+	for name, lines := range map[string]string{
+		"none": "", "less indent": "  # less\n# none\n", "more indent": "      # more\n", "a tab, a blank line and spaces at the end": "\t# tab\n\n    # end  \n",
+		"the programs' token": "    # {{programs}}\n",
+	} {
+		base := strings.Replace(joinBase, "    # default comment\n", lines, 1)
+		got, err := tb.Join([]byte(base), []byte("{}\n"))
+		if want := "  deny:\n" + lines + block; err != nil || !strings.Contains(string(got), want) {
+			t.Errorf("%s: %v, the lint file lacks\n%s\nin\n%s", name, err, want, got)
+		}
+		got, err = tb.Join([]byte(base), []byte("layer-rows: \"\"\n"))
+		if want := "  deny:\n" + block; err != nil || !strings.Contains(string(got), want) {
+			t.Errorf("%s, named with no text: %v, the lint file lacks\n%s\nin\n%s", name, err, want, got)
+		}
 	}
 }
 

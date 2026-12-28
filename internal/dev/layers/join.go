@@ -1,9 +1,12 @@
 package layers
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/birdtable/go-files/splice"
 
 	"github.com/birdtable/gragas/internal/slots"
 )
@@ -50,7 +53,7 @@ func (t *Table) Join(base, project []byte) ([]byte, error) {
 	for name, s := range text {
 		text[name] = strings.ReplaceAll(s, ProgramsToken, t.ProgramGlobs())
 	}
-	if err := t.fill(text); err != nil {
+	if base, err = t.fill(base, text); err != nil {
 		return nil, err
 	}
 	joined, err := slots.Join(base, text, slots.Options{Mark: LintMark, BaseName: t.LintBase, ProjectName: t.LintProject})
@@ -62,24 +65,48 @@ func (t *Table) Join(base, project []byte) ([]byte, error) {
 
 // fill puts the text of each slot the table owns into the project's overrides:
 // the marker lines its blocks are written between. All but layer-rows refuse a
-// text of the project's; layer-rows keeps it, before the markers.
-func (t *Table) fill(text map[string]string) error {
+// text of the project's; layer-rows keeps it, before the markers. Where the
+// project names no layer-rows, the slot keeps the base's own lines as they are,
+// and the markers follow them in the base fill answers.
+func (t *Table) fill(base []byte, text map[string]string) ([]byte, error) {
 	for _, own := range []struct{ name, from, marks string }{
 		{SlotExclusions, File, t.exclusionMarks()},
 		{SlotSharedCalls, SharedFile, CallsBeginMark + "\n" + CallsEndMark + "\n"},
 		{SlotSharedImports, SharedFile, ImportsBeginMark + "\n" + ImportsEndMark + "\n"},
 	} {
 		if _, named := text[own.name]; named {
-			return fmt.Errorf("%s: %w: slot %s is filled from %s and takes no text", t.LintProject, ErrSlots, own.name, own.from)
+			return nil, fmt.Errorf("%s: %w: slot %s is filled from %s and takes no text", t.LintProject, ErrSlots, own.name, own.from)
 		}
 		text[own.name] = own.marks
 	}
-	rows := text[SlotLayerRows]
+	rows, named := text[SlotLayerRows]
+	if !named {
+		if marked, ok := markRows(base); ok {
+			return marked, nil
+		}
+	}
 	if rows != "" && !strings.HasSuffix(rows, "\n") {
 		rows += "\n"
 	}
 	text[SlotLayerRows] = rows + BeginMark + "\n" + EndMark + "\n"
-	return nil
+	return base, nil
+}
+
+// markRows is base with the layer rows' marker lines before the end line of its
+// layer-rows slot, at the slot's indent, and every other byte as it was. It
+// answers false for a base that lacks the slot or whose slots are broken, which
+// slots.Join then refuses.
+func markRows(base []byte) ([]byte, bool) {
+	_, spans, err := splice.Slots(base, nil)
+	at := slices.IndexFunc(spans, func(s splice.Span) bool { return s.Name == SlotLayerRows })
+	if err != nil || at < 0 {
+		return nil, false
+	}
+	// A span counts no slot line: above this slot's end line, base also has the
+	// two of each slot before it and its own begin line.
+	end := spans[at].Last + 2*at + 1
+	marks := []byte(spans[at].Indent + BeginMark + "\n" + spans[at].Indent + EndMark + "\n")
+	return bytes.Join(slices.Insert(bytes.SplitAfter(base, []byte("\n")), end, marks), nil), true
 }
 
 // exclusionMarks are the marker pairs of the exclusions the table fills, for

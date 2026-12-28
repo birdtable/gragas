@@ -54,10 +54,11 @@ type Options struct {
 	BaseName, ProjectName string
 }
 
-// Join is the lint file the base and the overrides make, each override a slot's
-// name and the text that takes its default's place, written without its indent.
-// Its first line is o.Mark, in place of the preset's mark the base opens with.
-// An override for a slot the base does not have is an ErrSlots.
+// Join is the lint file the base and the overrides make, by slot name the texts
+// that take the defaults' places, each written without an indent: Join puts the
+// slot's own before every line that is not blank. The result's first line is
+// o.Mark, in place of the preset's mark where the base opens with one. An
+// override for a slot the base does not have is an ErrSlots.
 func Join(base []byte, overrides map[string]string, o Options) ([]byte, error) {
 	bySlot := make(map[string][]byte, len(overrides))
 	for name, text := range overrides {
