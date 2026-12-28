@@ -47,7 +47,7 @@ func TestTheValueWordIsReadAsAnOptionsIs(t *testing.T) {
 			t.Errorf("%s: got %v, %v; want %v", name, got, err, tc.want)
 		}
 	}
-	for _, text := range []string{"null", `{"a":1,"a":2}`} {
+	for _, text := range []string{"", "  ", "null", `{"a":1,"a":2}`} {
 		if _, err := valueOfWord(text); err == nil {
 			t.Errorf("%s was taken", text)
 		}

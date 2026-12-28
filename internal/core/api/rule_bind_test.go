@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -110,6 +111,9 @@ func TestABindsLineKeepsItsValue(t *testing.T) {
 	plan, err := bindRule(t, stepRule(model.Must, model.Trial), "go.style.1", b)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(plan.Writes, func(w model.RuleWrite) bool { return strings.Contains(string(w.Data), `"value":{"pattern":"a($X)"}`) }) {
+		t.Error("no file of the plan holds the value on the rule's line")
 	}
 	history := string(plan.Writes[len(plan.Writes)-1].Data)
 	if want := `--value {\"pattern\":\"a($X)\"}`; !strings.Contains(history, want) {

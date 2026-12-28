@@ -131,7 +131,7 @@ func boundEntryRead(ctx context.Context, ask EntriesOfBinding, bound model.Bindi
 	}
 	on := func(e plugin.Entry) bool { return e.Key == bound.Key && e.On }
 	if bound.Severity != model.SeverityOff && !slices.ContainsFunc(entries, on) {
-		return nil, &model.RuleRefused{Msg: fmt.Sprintf("%s reads its entry %s as off%s", bound.Tool, bound.Key, why), Hint: "give what switches it on with --option"}
+		return nil, &model.RuleRefused{Msg: fmt.Sprintf("%s reads its entry %s as off%s", bound.Tool, bound.Key, why), Hint: "give what switches it on with --value or --option"}
 	}
 	return notes, nil
 }

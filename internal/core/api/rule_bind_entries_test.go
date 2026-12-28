@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/canon"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
@@ -35,7 +36,9 @@ func TestABindsEntriesAreWhatTheToolReadsFromThePresetOfThatBinding(t *testing.T
 	p.Facts.Provides = append(p.Facts.Provides, plugin.OpBuild)
 	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 	answered := []string{"standin.conf"}
+	var built []any // the value of each entry the plugin was asked to write
 	p.OnBuild = func(r plugin.BuildRequest) (plugin.BuildResponse, error) {
+		built = append(built, r.Packages[0].Entries[0].Value)
 		out := plugin.BuildResponse{}
 		for _, path := range answered {
 			out.Files = append(out.Files, plugin.BuiltFile{Path: path, Role: plugin.RoleBuilt, Text: r.Packages[0].Entries[0].Key + "\n"})
@@ -70,6 +73,19 @@ func TestABindsEntriesAreWhatTheToolReadsFromThePresetOfThatBinding(t *testing.T
 	if !errors.As(err, &refused) || !strings.Contains(refused.Msg, "lint-z") {
 		t.Errorf("a tool with no plugin: %v", err)
 	}
+	// a tool that keeps each rule in a file of its own is refused a binding
+	// with no body before its plugin writes, and is given the body it has
+	p.Facts.Config = &plugin.ToolConfig{RuleFiles: &plugin.ConfigRules{}}
+	built = nil
+	bare := model.Binding{Tool: "lint-a", Target: model.TargetSource, Key: "known", Severity: model.SeverityError}
+	if _, _, err := entries(context.Background(), bare); !errors.As(err, &refused) || len(built) != 0 {
+		t.Errorf("no body: %v, %d builds", err, len(built))
+	}
+	bare.Value = "a body"
+	if _, _, err := entries(context.Background(), bare); err != nil || len(built) != 1 || built[0] != canon.String("a body") {
+		t.Errorf("a body: %v, built %v", err, built)
+	}
+	p.Facts.Config = nil
 	// an answer that lacks the declared file is refused, and reads no entry
 	for _, paths := range [][]string{nil, {"other.conf"}} {
 		answered = paths

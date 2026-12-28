@@ -125,6 +125,9 @@ func optionsOf(words []string) (map[string]any, error) {
 // valueOfWord is the value of the --value word, read as an option's is; null
 // is no value.
 func valueOfWord(text string) (any, error) {
+	if strings.TrimSpace(text) == "" {
+		return nil, errors.New("an empty word is no value")
+	}
 	value, err := wordValue(text)
 	if err == nil && value == nil {
 		err = errors.New("null is no value")

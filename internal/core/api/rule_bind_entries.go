@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
@@ -71,8 +72,24 @@ func pluginToBind(served map[string]port.Plugin, b model.Binding) (port.Plugin, 
 // a file of its own: the value is the rule's body, and without it the file
 // holds none. An entry bound off needs none.
 func bodyGiven(m plugin.Tool, b model.Binding) error {
-	if b.Value != nil || b.Severity == model.SeverityOff || m.Config == nil || m.Config.RuleFiles == nil {
+	if !emptyValue(b.Value) || b.Severity == model.SeverityOff || m.Config == nil || m.Config.RuleFiles == nil {
 		return nil
 	}
 	return &model.RuleRefused{Msg: fmt.Sprintf("%s has no body for the rule %s", b.Tool, b.Key), Hint: "give the rule's body as --value"}
+}
+
+// emptyValue says that v gives a rule file no body: no value, blank text, an
+// empty object or an empty list.
+func emptyValue(v any) bool {
+	switch v := v.(type) {
+	case nil:
+		return true
+	case string:
+		return strings.TrimSpace(v) == ""
+	case map[string]any:
+		return len(v) == 0
+	case []any:
+		return len(v) == 0
+	}
+	return false
 }

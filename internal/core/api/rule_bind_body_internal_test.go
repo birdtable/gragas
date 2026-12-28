@@ -19,6 +19,9 @@ func TestARuleFileToolNeedsTheRulesBody(t *testing.T) {
 		refused bool
 	}{
 		"no body":         {tool: files, binding: model.Binding{Severity: model.SeverityError}, refused: true},
+		"blank text":      {tool: files, binding: model.Binding{Severity: model.SeverityError, Value: " "}, refused: true},
+		"an empty object": {tool: files, binding: model.Binding{Severity: model.SeverityError, Value: map[string]any{}}, refused: true},
+		"an empty list":   {tool: files, binding: model.Binding{Severity: model.SeverityError, Value: []any{}}, refused: true},
 		"a body":          {tool: files, binding: model.Binding{Severity: model.SeverityError, Value: map[string]any{"pattern": "a"}}},
 		"off":             {tool: files, binding: model.Binding{Severity: model.SeverityOff}},
 		"one config file": {tool: plugin.Tool{Config: &plugin.ToolConfig{}}, binding: model.Binding{}},
