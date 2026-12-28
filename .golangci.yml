@@ -2256,7 +2256,7 @@ linters:
           files: ["**/internal/pinedit/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; it reads no file, so what it writes is a function of the bytes and the change handed in"
+              desc: "arch.layers.7, arch.layers.11: internal/pinedit is a leaf and imports nothing of gragas's; it reads no file, so what it writes is a function of the bytes and the change handed in"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/pinedit$

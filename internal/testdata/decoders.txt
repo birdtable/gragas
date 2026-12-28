@@ -56,3 +56,5 @@ internal/core/project/lock.go	namedFormat	FuzzReadLockRecord
 internal/core/api/query_event.go	hookString	FuzzHookPath
 internal/core/api/query_event.go	member	FuzzHookPath
 internal/core/project/quoted.go	readError.members	FuzzReadLockRecord
+internal/pinedit/scan.go	scan	FuzzAChange
+internal/pinedit/scan.go	single	FuzzAChange

@@ -843,7 +843,7 @@ layers:
       - slices
       - strconv
       - strings
-    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; it reads no file, so what it writes is a function of the bytes and the change handed in"
+    why: "arch.layers.7, arch.layers.11: internal/pinedit is a leaf and imports nothing of gragas's; it reads no file, so what it writes is a function of the bytes and the change handed in"
 
   - layer: contract-model
     kind: pure
