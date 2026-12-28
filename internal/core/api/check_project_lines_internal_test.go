@@ -3,6 +3,7 @@ package coreapi
 import (
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -72,6 +73,11 @@ func TestAConfigThatDroppedThePlacedLineIsAFinding(t *testing.T) {
 		}
 		if len(check.out.Findings) != c.findings || len(check.out.NotChecked) != c.unknown {
 			t.Errorf("%s: findings %v, rows %v", c.name, check.out.Findings, check.out.NotChecked)
+		}
+		for _, row := range check.out.NotChecked {
+			if row.Tool != "x" || !strings.HasSuffix(row.Msg, "; not judged: a") || !slices.Equal(check.out.Unread, []model.RuleID{"a"}) {
+				t.Errorf("%s: row %v, unread %v", c.name, row, check.out.Unread)
+			}
 		}
 	}
 }

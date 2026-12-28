@@ -100,8 +100,9 @@ func (c *placedCheck) besideModule(repo fs.FS, tool string, l plugin.AddLine) {
 			return
 		}
 	}
-	c.unchecked(tool + ": the rules placed for it may not be in force: " + otherConfig(strings.Join(others, ", "), tool) +
-		"; the line imports " + plugin.Shown(l.Target) + " and was asked for in " + file)
+	must, _ := c.mustAt(tool, l)
+	c.unjudged(tool, must, tool+": the rules placed for it may not be in force: "+otherConfig(strings.Join(others, ", "), tool)+
+		"; the line imports "+plugin.Shown(l.Target)+" and was asked for in "+file)
 }
 
 // lostImport adds the finding of a program that no longer names what l imports,
@@ -174,8 +175,8 @@ func (c *placedCheck) judgeLine(repo fs.FS, tool string, l plugin.AddLine, place
 	row := tool + ": the rules placed for it may not be in force: "
 	none := (state == lineGone || state == lineEmpty) && len(must) > 0 && namesNone(repo, others, l, placed)
 	if len(others) > 0 && !none {
-		c.unchecked(row + otherConfig(strings.Join(others, ", "), tool) + "; the line is " + plugin.Shown(l.Target) +
-			" at " + plugin.Shown(l.At) + ", asked for in " + file)
+		c.unjudged(tool, must, row+otherConfig(strings.Join(others, ", "), tool)+"; the line is "+plugin.Shown(l.Target)+
+			" at "+plugin.Shown(l.At)+", asked for in "+file)
 		return
 	}
 	paste := "; add " + plugin.Shown(l.Target) + " to " + file + " at " + plugin.Shown(l.At)
@@ -207,7 +208,7 @@ func (c *placedCheck) judgeLine(repo fs.FS, tool string, l plugin.AddLine, place
 		paste += "; " + otherConfig(there, tool)
 	}
 	if !finding || doubt != "" {
-		c.unchecked(row + why + doubt + paste)
+		c.unjudged(tool, must, row+why+doubt+paste)
 		return
 	}
 	c.out.Findings = append(c.out.Findings, gateFinding(model.GateWiringMissing, "the config of "+tool, file, 0,
