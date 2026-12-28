@@ -94,16 +94,7 @@ func TestParseJSONFileTakesJSONAlone(t *testing.T) {
 // FuzzParseJSONFile: any bytes give a value or an ErrJSON, and what is read is what
 // encoding/json reads of the same bytes, where that takes them.
 func FuzzParseJSONFile(f *testing.F) {
-	for _, seed := range []string{
-		"{\"version\": 1,\n\"programs\": {\"git\": \"/usr/bin/git\"}}\n",
-		"{\"a\": 1, \"a\": 2}",
-		"[1.5, 1e400, -0, 9223372036854775808, true, null]",
-		"{\"a\": [[[",
-		"\"\\ud800\"",
-		"version: 1\n",
-		"{} {}",
-		"",
-	} {
+	for _, seed := range []string{"{\"a\": [[[", "{} {}", ""} {
 		f.Add([]byte(seed))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {

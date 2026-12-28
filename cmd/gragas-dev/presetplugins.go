@@ -533,9 +533,8 @@ func newApprovedRun(ctx context.Context, environ []string, src, root string, o r
 	return run, nil
 }
 
-// writeRunSettings writes the run's own settings file. A run that fetches reads the releases cache
-// through git, as does preset --apply, and a run whose settings name no git ends not ready (exit 4),
-// so the file of either names the git on the PATH by its absolute path; any other run names nothing.
+// writeRunSettings writes the run's own settings file. A fetch and preset --apply read through git, and end
+// not ready (exit 4) where none is named, so theirs names the PATH's git by its absolute path; others none.
 func writeRunSettings(file string, namesGit bool) error {
 	settings := canon.Object{"version": canon.Int(config.Version)}
 	if namesGit {
