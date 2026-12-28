@@ -23,6 +23,7 @@ import (
 const (
 	sourcesFile   = "sources.jsonl"
 	decisionsFile = "decisions.jsonl"
+	toolsFile     = "tools.jsonl"
 )
 
 // sourceRow is a new line of sources.jsonl.
@@ -165,6 +166,37 @@ func (b *ruleStoreBook) record1(ctx context.Context, p port.Ports, ch newRecord)
 		writes:  []model.RuleWrite{{Path: below(b.dir, ch.file), Data: line, Append: true, Before: digestOrNone(was)}},
 		moved:   []movedLine{{file: ch.file, is: line}},
 	})
+}
+
+// toolRow is a new line of tools.jsonl.
+type toolRow struct {
+	ID          string `json:"tool_id"`
+	Description string `json:"description"`
+	HandWritten bool   `json:"hand_written_presets"`
+}
+
+// planWithTool plans ch, with the line of tool where the rulebook holds no row
+// of it: a binding names a tool by its row, and no command of its own
+// writes one.
+func (b *ruleStoreBook) planWithTool(ctx context.Context, p port.Ports, tool string, ch ruleChange) (*model.RuleStorePlan, error) {
+	held, err := b.slugs(toolsFile, "tool_id")
+	if err != nil {
+		return nil, err
+	}
+	if slices.Contains(held, tool) {
+		return b.plan(ctx, p, ch)
+	}
+	line, err := jsonl.Marshal(toolRow{ID: tool, Description: "the tool " + tool})
+	if err != nil {
+		return nil, fmt.Errorf("write the tool line: %w", err)
+	}
+	was, err := p.Tree.Read(b.root, below(b.dir, toolsFile))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("read %s: %w", toolsFile, err)
+	}
+	add := model.RuleWrite{Path: below(b.dir, toolsFile), Data: line, Append: true, Before: digestOrNone(was)}
+	ch.writes, ch.moved = append(ch.writes, add), append(ch.moved, movedLine{file: toolsFile, is: line})
+	return b.plan(ctx, p, ch)
 }
 
 // slugs are the values the column key has in the table the store loads under
