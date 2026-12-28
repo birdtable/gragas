@@ -170,6 +170,9 @@ func decodeOne(data []byte) (*yaml.Node, error) {
 	if err := utf8Only(data); err != nil {
 		return nil, err
 	}
+	if err := look(data); err != nil {
+		return nil, err
+	}
 	dec := yaml.NewDecoder(strings.NewReader(string(data)))
 	var doc yaml.Node
 	if err := dec.Decode(&doc); err != nil {

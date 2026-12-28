@@ -38,7 +38,7 @@ func TestNestingIsHeldAtMaxDepthByEachWalkAndByTheParser(t *testing.T) {
 	if _, err := ParseYAML(text(maxDepth)); err != nil {
 		t.Errorf("ParseYAML at maxDepth = %v", err)
 	}
-	if _, err := ParseYAML(text(maxDepth + 1)); err == nil || !strings.Contains(err.Error(), "deeper than") {
+	if _, err := ParseYAML(text(maxDepth + 1)); err == nil || !strings.Contains(err.Error(), "more than 200 open levels") {
 		t.Errorf("ParseYAML at maxDepth+1 = %v, want the depth refused", err)
 	}
 }

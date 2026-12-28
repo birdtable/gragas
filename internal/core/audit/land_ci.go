@@ -17,6 +17,9 @@ type CIRead struct {
 	Fault, File string
 	// Unread is the first thing gragas cannot read that may run the command.
 	Unread string
+	// OverLimit is why the first workflow past a YAML limit is not read, and
+	// OverLimitFile that workflow.
+	OverLimit, OverLimitFile string
 }
 
 // landInCI holds the land task to a CI job that runs it before a change is on
@@ -36,6 +39,8 @@ func (t *tierRun) landInCI(rule, key string) {
 	}
 	switch {
 	case ci.Held:
+	case ci.OverLimit != "":
+		t.addAt(ci.OverLimitFile, rule, key+" in CI", 0, ci.OverLimit)
 	case ci.Files == 0:
 		unread(noWorkflow)
 	case ci.Unread != "":
