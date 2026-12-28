@@ -3,8 +3,10 @@ package coreapi
 // The files that are not there yet, each whole, made of the lines that go into it.
 
 import (
+	"maps"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -33,6 +35,18 @@ func newFiles(lines []model.WiringLine) []model.WiringFile {
 	return out
 }
 
+// wholeAgain are the whole files of lines that changed after files was made of them. A hook script stays as it was:
+// it may be held back for its first line, and no build changes it.
+func wholeAgain(files []model.WiringFile, lines []model.WiringLine) []model.WiringFile {
+	out := newFiles(lines)
+	for i, f := range out {
+		if at := slices.IndexFunc(files, func(old model.WiringFile) bool { return old.Executable && old.File == f.File }); at >= 0 {
+			out[i] = files[at]
+		}
+	}
+	return out
+}
+
 const noForm = "gragas makes no whole file of this form: put its lines in by their places"
 
 // noCI is why a CI file is not given whole: it would be red without a step that installs gragas.
@@ -50,8 +64,10 @@ func newFile(name string, lines []model.WiringLine) model.WiringFile {
 		out.Text, out.Executable, ok = script(lines), lines[0].Place.Executable, true
 	case slices.Contains([]string{".js", ".mjs", ".ts"}, ext) && all(model.WiringAsImport, model.WiringAsExported):
 		out.Text, ok = module(lines), true
-	case ext == ".json" && all(model.WiringAsValue, model.WiringAsEntry):
+	case (ext == ".json" || ext == ".jsonc") && all(model.WiringAsValue, model.WiringAsEntry):
 		out.Text, ok = document(lines)
+	case (ext == ".yml" || ext == ".yaml") && all(model.WiringAsValue, model.WiringAsEntry):
+		out.Text, ok = yamlDocument(lines)
 	}
 	if !ok {
 		out.Text, out.Unknown = "", noForm
@@ -100,6 +116,49 @@ func document(lines []model.WiringLine) (string, bool) {
 	}
 	text, err := canon.Encode(root, canon.Document)
 	return string(text), err == nil
+}
+
+// yamlDocument is a YAML config that holds each line's text under a key at its top: as the value, or as one more
+// entry of the list there. false where two lines cannot both stand, or a line goes deeper than the top.
+func yamlDocument(lines []model.WiringLine) (string, bool) {
+	root := canon.Object{}
+	for _, l := range lines {
+		rest, ok := strings.CutPrefix(l.Place.At, "/")
+		if !ok || strings.Contains(rest, "/") || !setAt(root, strings.Split(rest, "/"), l.Text, l.Place.How == model.WiringAsEntry) {
+			return "", false
+		}
+	}
+	var b strings.Builder
+	for _, key := range slices.Sorted(maps.Keys(root)) {
+		switch held := root[key].(type) {
+		case canon.String:
+			b.WriteString(yamlScalar(key) + ": " + yamlScalar(string(held)) + "\n")
+		case canon.Array:
+			b.WriteString(yamlScalar(key) + ":\n")
+			for _, v := range held {
+				text, ok := v.(canon.String)
+				if !ok {
+					return "", false
+				}
+				b.WriteString("  - " + yamlScalar(string(text)) + "\n")
+			}
+		}
+	}
+	return b.String(), true
+}
+
+// yamlScalar is text as YAML reads it back: bare where it is a path, or a word of letters that YAML takes for
+// nothing else, and quoted otherwise.
+func yamlScalar(text string) string {
+	const letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+	path := strings.Contains(text, "/") && strings.Trim(text, letters+"0123456789_./-") == "" && strings.TrimLeft(text, letters+"_.") != text
+	word := text != "" && strings.Trim(text, letters) == "" && !slices.ContainsFunc(
+		[]string{"true", "false", "null", "yes", "no", "on", "off", "y", "n"},
+		func(other string) bool { return strings.EqualFold(other, text) })
+	if path || word {
+		return text
+	}
+	return strconv.Quote(text)
 }
 
 // setAt puts text into in at the pointer's steps.
