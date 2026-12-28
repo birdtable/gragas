@@ -65,10 +65,11 @@ func (t bookTables) identity(book model.Book) {
 		}
 	}
 	for _, sign := range book.Signs {
-		t.add("signs", sign.Part, sign.Pattern, sign.Dependency)
-	}
-	for _, sign := range book.KindSigns {
-		t.add("kindSigns", sign.Part, sign.Pattern, sign.Dependency)
+		id := sign.Tag
+		if sign.Dimension == model.KindDimension {
+			id = model.KindDimension + "." + id
+		}
+		t.add("signs", sign.Dimension, id, sign.Pattern, sign.Dependency)
 	}
 }
 

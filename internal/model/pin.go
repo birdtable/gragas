@@ -58,6 +58,13 @@ type MissingTag struct {
 	Warns bool
 }
 
+// TagName is a tag of the rulebook as a project declares it, dimension:name:
+// its id without its own dimension's name in front, so the kind kind.cli is
+// kind:cli, and a part's tag stays its slug.
+func TagName(dimension, tag string) string {
+	return dimension + ":" + strings.TrimPrefix(tag, dimension+".")
+}
+
 // DeclaredTags are parts and kinds as a pin declares them.
 func DeclaredTags(parts, kinds []string) []string {
 	var tags []string
