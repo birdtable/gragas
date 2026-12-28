@@ -13,6 +13,12 @@ import * as stories from "./coverage.stories.tsx";
 import { CoverageRegion, type CoverageRegionProps } from "./coverage.tsx";
 import { rowsOf } from "./fixture.ts";
 import { keepRules } from "../../test/rows.ts";
+import { holdsOf } from "../../test/holds.ts";
+import {
+  LoadError,
+  type HoldsValue,
+  type QuerySnapshot,
+} from "../../data/index.ts";
 
 let shown: Rendered | undefined;
 afterEach(() => {
@@ -185,6 +191,108 @@ describe("the other states", () => {
     shown = render(draw(args("Stale")));
     expect(shown.container.querySelectorAll("meter").length).toBeGreaterThan(2);
     expect(shown.container.textContent).toContain("2 min");
+  });
+});
+
+const loadedHolds = (value: HoldsValue): QuerySnapshot<HoldsValue> => ({
+  status: "success",
+  data: { value, from: "network" },
+  error: null,
+  dataUpdatedAt: 0,
+  errorUpdatedAt: 0,
+});
+const failedHolds = (
+  kind: "missing" | "disconnected",
+): QuerySnapshot<HoldsValue> => ({
+  status: "error",
+  data: undefined,
+  error: new LoadError({ kind, file: "holds.json" }),
+  dataUpdatedAt: 0,
+  errorUpdatedAt: 0,
+});
+const project = (): Element | null =>
+  shown?.container.querySelector('[data-part="coverage-project"]') ?? null;
+const drawHolds = (holds: QuerySnapshot<HoldsValue>): Rendered =>
+  render(draw({ ...args("Default"), holds }));
+
+describe("a project's holds.json", () => {
+  test("of the page's release shows its four numbers and each open rule with its reason as text", async () => {
+    shown = drawHolds(loadedHolds(holdsOf()));
+    const items = [...(project()?.querySelectorAll("li") ?? [])].map(
+      (li) => li.textContent,
+    );
+    expect(items).toEqual([
+      "held: 7",
+      "held by half: 2",
+      "for a reader: 1",
+      "open: 2",
+      "base.errors.1 waits for a place",
+      "web.forms.3 <b>no tool</b>",
+    ]);
+    expect(project()?.querySelector("b")).toBeNull();
+    expect(project()?.querySelector("a")?.getAttribute("href")).toBe(
+      "#/rules/base.errors.1",
+    );
+    await shown.settled();
+    expect(await violations()).toEqual([]);
+    expect(targetsBelowFloor(document.body)).toEqual([]);
+  });
+
+  test("of another release says which and shows none of its numbers", () => {
+    shown = drawHolds(loadedHolds(holdsOf({ version: "0.0.1" })));
+    expect(project()?.textContent).toContain("0.0.1");
+    expect(project()?.querySelector("li")).toBeNull();
+  });
+
+  test("on a page of working files shows no number, though name and version are its own", () => {
+    const data = { ...rowsOf(), released: false };
+    shown = render(
+      draw({
+        ...args("Default"),
+        region: { state: "ready", file: "rows.json", value: data },
+        holds: loadedHolds(holdsOf()),
+      }),
+    );
+    expect(project()?.textContent).toContain("working files");
+    expect(project()?.textContent).toContain(holdsOf().pin.version);
+    expect(project()?.querySelector("li")).toBeNull();
+  });
+
+  test("of another major of the contract is told with both versions", () => {
+    shown = drawHolds({
+      ...failedHolds("disconnected"),
+      error: new LoadError({
+        kind: "not-ready",
+        file: "holds.json",
+        documentVersion: "4.0",
+        readerVersion: "3.1",
+      }),
+    });
+    expect(project()?.textContent).toContain(
+      "holds.json is contract 4.0, and this explorer reads 3.1.",
+    );
+  });
+
+  test("that is not there leaves the view as it is without one", () => {
+    shown = drawHolds(failedHolds("missing"));
+    expect(project()).toBeNull();
+    expect(shown.container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  test("that could not be read is said, with Retry", () => {
+    let retried = 0;
+    shown = render(
+      draw({
+        ...args("Default"),
+        holds: failedHolds("disconnected"),
+        onRetryHolds: () => {
+          retried += 1;
+        },
+      }),
+    );
+    expect(project()?.textContent).toContain("holds.json could not be read.");
+    project()?.querySelector("button")?.click();
+    expect(retried).toBe(1);
   });
 });
 
