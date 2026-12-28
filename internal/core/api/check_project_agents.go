@@ -157,7 +157,7 @@ func (a agentSay) stale(ctx context.Context, p port.Ports, src agentSource, fold
 	files, err := agentsFrom(ctx, p, src)
 	if err != nil {
 		cause := model.CausePlugin
-		if _, file := errors.AsType[fileFault](err); file {
+		if _, file := errors.AsType[agentFileFault](err); file {
 			cause = model.CauseFile
 		}
 		return a.unchecked(out, cause, err)

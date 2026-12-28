@@ -1060,3 +1060,5 @@ changes:
     reason: "model gains CausePlugin and NotChecked.Refused, coreapi UnrunPlugin and IsUnrunPlugin, port ErrNotCompiled and the audit rows Unrun and Refused, so a plugin whose module does not compile at its first call ends a command not ready with a next step. Internal but for the port's, which is experimental."
   - step: "a9dc6b7f82089f7474c4ec8e44f8bfe4314f3963231db9419adce4f69f997331"
     reason: "model gains CausePlugin, and NotChecked gains Next, the line to type that cures a row, so placed agent files that were not held end check not ready. Internal."
+  - step: "b6b3f83d4bb15b118d3c4d898119099b2e6fae558b3e281bb6d543dc67d568f5"
+    reason: "model.ProjectCheck.Word says that a placed agent file not held to what the release renders ends the check not ready. A doc comment. Internal."
