@@ -1,8 +1,7 @@
 kind: Changed
 body: >-
-    The views `rule_packages` and `proposed_rule_packages` give a rule only to
-    the packages it applies to. A package now leaves the view for a rule whose
-    scope or exemption keeps it out, and for one that is undecided there, so the
-    view names the rules `check` holds. The columns are unchanged.
-    `package_rules` gives the same pairs with the scope beside them.
+    The views `rule_packages` and `proposed_rule_packages` give a rule to the
+    packages it applies to. A rule whose scope or exemption keeps a package out,
+    or that is undecided there, is not listed for it. `package_rules` gives the
+    same pairs with the scope beside them.
 time: 2026-12-28T01:50:00Z
