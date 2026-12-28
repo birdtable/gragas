@@ -1,9 +1,9 @@
-# A trial on the branch trial/prove-named-time, which is never merged: the time of "gragas prove <rule>" for one new
+# A trial on the branch trial/prove-named-time-2, which is never merged: the time of "gragas prove <rule>" for one new
 # ESLint rule over the public rulebook, step by step. No secret, read access to the contents only.
 name: prove-named-timing
 on:
   push:
-    branches: [trial/prove-named-time]
+    branches: [trial/prove-named-time-2]
 permissions: {}
 jobs:
   time:
