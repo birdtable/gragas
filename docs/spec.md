@@ -610,6 +610,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 1 | validate | R | listing of findings and notices | done; findings |
 | 1 | rule (new, edit, promote, demote, retire) | R | plan | done; declined; refused |
 | 1 | bind | R | plan | done; declined; refused; not ready |
+| 1 | source (new) | R | plan | done; declined; refused |
 | 3 | coverage | B | listing | done |
 | 3 | tools | B | listing | done |
 | 3 | explain | B | listing | done |
@@ -638,7 +639,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | all | journal (list, recover, restore) | A | listing; recover rolls an interrupted run back; restore prints the lines and runs nothing | done; refused |
 | all | cache (list, clear) | A | listing | done; refused |
 
-Twenty-nine named commands and the bare menu, counting each family once. Eleven of them end in a plan: rule, bind, tags, preset, release, withdraw, init, waive, baseline, upgrade and fetch. The contract family has three subcommands, and the rule family five. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40).
+Thirty named commands and the bare menu, counting each family once. Twelve of them end in a plan: rule, bind, source, tags, preset, release, withdraw, init, waive, baseline, upgrade and fetch. The contract family has three subcommands, and the rule family five. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40).
 
 ### 15.2 The five reading commands in a project
 

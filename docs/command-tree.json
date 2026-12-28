@@ -2187,6 +2187,111 @@
       "json_kind": "schema"
     },
     {
+      "path": "gragas source",
+      "state": "built",
+      "positionals": "",
+      "context": "rulebook",
+      "flags": null,
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
+      "path": "gragas source new",
+      "state": "built",
+      "positionals": "",
+      "context": "rulebook",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "attribution",
+          "type": "string",
+          "default": "",
+          "usage": "Who wrote it"
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "default": "",
+          "usage": "standard, guide, study, incident, decision-record, vendor-document or own-decision"
+        },
+        {
+          "name": "locator",
+          "type": "string",
+          "default": "",
+          "usage": "Where it is: a URL, an ISBN, a DOI, an RFC or a decision's slug"
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "default": "",
+          "usage": "The name a rule cites it by"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "default": "",
+          "usage": "What it is called"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
       "path": "gragas status",
       "state": "built",
       "positionals": "",

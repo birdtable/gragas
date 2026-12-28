@@ -203,6 +203,8 @@ type Sources interface {
 	RuleRetire(ctx context.Context, cmd Cmd, req model.RetireStoredRule) int
 	// Bind plans one more binding of a rule, its entry asked of the tool's plugin.
 	Bind(ctx context.Context, cmd Cmd, req model.BindStoredRule) int
+	// SourceNew plans one more source a rule can cite.
+	SourceNew(ctx context.Context, cmd Cmd, req model.NewSource) int
 }
 
 // Presets are the write of the tools' presets and the proof run of the

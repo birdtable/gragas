@@ -22,6 +22,7 @@ import (
 	releasecmd "github.com/birdtable/gragas/internal/cli/cmd/release"
 	rulecmd "github.com/birdtable/gragas/internal/cli/cmd/rule"
 	schemacmd "github.com/birdtable/gragas/internal/cli/cmd/schema"
+	sourcecmd "github.com/birdtable/gragas/internal/cli/cmd/source"
 	statuscmd "github.com/birdtable/gragas/internal/cli/cmd/status"
 	tagscmd "github.com/birdtable/gragas/internal/cli/cmd/tags"
 	toolscmd "github.com/birdtable/gragas/internal/cli/cmd/tools"
@@ -55,6 +56,7 @@ func built() []builtCommand {
 		{Row: releasecmd.Row(), New: releasecmd.New},
 		{Row: rulecmd.Row(), New: rulecmd.New},
 		{Row: schemacmd.Row(), New: schemacmd.New},
+		{Row: sourcecmd.Row(), New: sourcecmd.New},
 		{Row: statuscmd.Row(), New: statuscmd.New},
 		{Row: tagscmd.Row(), New: tagscmd.New},
 		{Row: toolscmd.Row(), New: toolscmd.New},

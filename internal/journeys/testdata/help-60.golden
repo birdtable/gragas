@@ -18,6 +18,10 @@ $ gragas --help
   plan the binding
     gragas bind <id> <tool> <entry> ... --apply
   write it
+    gragas source new
+  add a source
+    gragas source new --slug <slug> ... --apply
+  write it
     gragas coverage
   list it
     gragas coverage --json
@@ -190,6 +194,8 @@ $ gragas --help
     schema [table]                        List the tables
                                           and columns a
                                           query reads
+    source [command]                      Add a source a
+                                          rule can cite
     tools                                 List the tools the
                                           rules bind to
     upgrade [--flags]                     Move a project to

@@ -19,6 +19,8 @@ $ gragas --help
   keep its id
     gragas bind <id> <tool> <entry> ...                    plan the binding
     gragas bind <id> <tool> <entry> ... --apply            write it
+    gragas source new                                      add a source
+    gragas source new --slug <slug> ... --apply            write it
     gragas coverage                                        list it
     gragas coverage --json                                 as one JSON document
     gragas tools                                           list them
@@ -137,6 +139,7 @@ $ gragas --help
     rule [command]                        Add or change a rule, with its history
     schema [table]                        List the tables and columns a query
                                           reads
+    source [command]                      Add a source a rule can cite
     tools                                 List the tools the rules bind to
     upgrade [--flags]                     Move a project to a newer release of
                                           its rulebook

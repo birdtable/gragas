@@ -12,6 +12,8 @@ $ gragas
     gragas rule retire <id>                                retire a rule and keep its id
     gragas bind <id> <tool> <entry> ...                    plan the binding
     gragas bind <id> <tool> <entry> ... --apply            write it
+    gragas source new                                      add a source
+    gragas source new --slug <slug> ... --apply            write it
     gragas coverage                                        list it
     gragas coverage --json                                 as one JSON document
     gragas tools                                           list them
@@ -103,6 +105,7 @@ $ gragas
     release [command] [--flags]           Write the rulebook's release folder and print its fingerprint
     rule [command]                        Add or change a rule, with its history
     schema [table]                        List the tables and columns a query reads
+    source [command]                      Add a source a rule can cite
     status                                Say what applies to this project and which versions are in play
     tags [command]                        Add or remove a tag of the project's pin
     tools                                 List the tools the rules bind to
