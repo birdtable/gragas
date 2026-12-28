@@ -36,7 +36,7 @@ func Compare(a, b string) int {
 			return cmp.Compare(ra, rb)
 		}
 		// One rune from two spellings: bytes that are not UTF-8.
-		return strings.Compare(a, b)
+		return strings.Compare(a[:na], b[:nb])
 	}
 	return cmp.Compare(len(a), len(b))
 }

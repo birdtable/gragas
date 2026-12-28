@@ -161,7 +161,7 @@ func CheckTiers(in TierInput) Result {
 	default:
 		v, err := ordered.ParseAliased(c.Data)
 		doc, ok := v.(*ordered.Map)
-		if refused := (*ordered.SyntaxError)(nil); errors.Is(err, ordered.ErrAliasKey) && errors.As(err, &refused) {
+		if refused := (*ordered.SyntaxError)(nil); (errors.Is(err, ordered.ErrAliasKey) || errors.Is(err, ordered.ErrOverLimit)) && errors.As(err, &refused) {
 			// a Taskfile that can't be judged fails the tier
 			t.add(in.Tiers.Rules.Tier, "taskfile", refused.Line, c.File+" is not read: "+refused.Detail)
 			return res

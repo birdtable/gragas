@@ -1,6 +1,7 @@
 package canon_test
 
 import (
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -99,6 +100,10 @@ func TestDecodeRefusesWhatTwoReadersCouldReadTwoWays(t *testing.T) {
 		{"a number too small for a binary64", "1e-400", canon.Underflow, 0},
 		{"a number too small, negative, in an object", `{"a":-2e-324}`, canon.Underflow, 5},
 		{"a number too small with digits after its point", "0.0001e-400", canon.Underflow, 0},
+		{"an exponent of six digits, up", "1e100000", canon.TooLarge, 0},
+		{"an exponent of six digits, down", "1e-100000", canon.Underflow, 0},
+		{"an exponent of six digits after many places", "0." + zeros(9999) + "1e100005", canon.TooLarge, 0},
+		{"an exponent of six digits after many digits", "1" + zeros(9999) + "e-100005", canon.Underflow, 0},
 		{"arrays one level past MaxDepth", strings.Repeat("[", canon.MaxDepth+1) + strings.Repeat("]", canon.MaxDepth+1), canon.TooDeep, canon.MaxDepth},
 		{"objects one level past MaxDepth", strings.Repeat(`{"a":`, canon.MaxDepth) + "{}" + strings.Repeat("}", canon.MaxDepth), canon.TooDeep, 5 * canon.MaxDepth},
 	}
@@ -170,3 +175,41 @@ func TestADecodedNumberEncodesInTheFormOfRFC8785(t *testing.T) {
 // u is s with each "U+" made a backslash and a u, so a test input holds JSON
 // \u escapes written plainly: u(`"U+0061"`) is the JSON string "a" escaped.
 func u(s string) string { return strings.ReplaceAll(s, "U+", `\u`) }
+
+func zeros(n int) string { return strings.Repeat("0", n) }
+
+// TestDecodeReadsAnExponentOfUpToFiveDigitsExactly (boundary: maxExponentDigits):
+// five digits are read, and leading zeros and a zero number are outside the
+// bound.
+func TestDecodeReadsAnExponentOfUpToFiveDigitsExactly(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		in   string
+		want canon.Value
+	}{
+		"leading zeros do not count": {"1e0000000005", canon.Int(100000)},
+		"zero stays zero":            {"0e100005", canon.Int(0)},
+		"zero with a minus":          {"0e-100005", canon.Int(0)},
+		"five digits":                {"0." + zeros(99998) + "1e99999", canon.Int(1)},
+	} {
+		if got, err := canon.Decode([]byte(c.in)); err != nil || got != c.want {
+			t.Errorf("%s: %v, %v; want %v", name, got, err, c.want)
+		}
+	}
+}
+
+// TestDecodeRefusesALongNumberWithAnExponent (boundary: maxWholeDigits): 800
+// digits before the point are read with an exponent, 801 are not, and leading
+// zeros do not count.
+func TestDecodeRefusesALongNumberWithAnExponent(t *testing.T) {
+	t.Parallel()
+	_, err := canon.Decode([]byte("1" + zeros(800) + "e-800"))
+	if ce, ok := errors.AsType[*canon.Error](err); !ok || ce.Kind != canon.TooLarge {
+		t.Errorf("801 digits: %v, want %v", err, canon.TooLarge)
+	}
+	for _, lit := range []string{"1" + zeros(799) + "e-799", "0." + zeros(99998) + "1e99999"} {
+		if v, err := canon.Decode([]byte(lit)); err != nil || v != canon.Int(1) {
+			t.Errorf("%d bytes: %v, %v; want 1", len(lit), v, err)
+		}
+	}
+}
