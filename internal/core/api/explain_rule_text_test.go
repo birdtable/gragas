@@ -63,6 +63,12 @@ func explainWorld(t *testing.T, extra map[string]string) *explained {
 // explainWorldOf is explainWorld with the release edited before it is published.
 func explainWorldOf(t *testing.T, edit func(release map[string]string), extra ...map[string]string) *explained {
 	t.Helper()
+	return explainWorldOfBook(t, func(*model.Book) {}, edit, extra...)
+}
+
+// explainWorldOfBook is explainWorldOf with the release's book edited too.
+func explainWorldOfBook(t *testing.T, ofBook func(*model.Book), edit func(release map[string]string), extra ...map[string]string) *explained {
+	t.Helper()
 	doc := releasedBook(t)
 	doc.Identity.Extends, doc.Exclusions = nil, nil
 	for i := range doc.Rules {
@@ -74,6 +80,7 @@ func explainWorldOf(t *testing.T, edit func(release map[string]string), extra ..
 			doc.Rules[i].Bindings = nil
 		}
 	}
+	ofBook(&doc)
 	data := bookText(t, doc)
 	e := &explained{World: porttest.NewWorld(t), release: map[string]string{
 		format.RulebookFile: releaseJSON(data), "package.json": "{\"name\":\"@example/rulebook\",\"version\":\"0.9.0\"}\n",
