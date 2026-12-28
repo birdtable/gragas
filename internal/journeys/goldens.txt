@@ -85,6 +85,7 @@ TestTheRulePromoteAndDemoteGoldens
 TestTheSchemaGoldens
 TestTheStatusCaseGoldens
 TestTheStatusGoldens
+TestTheTagsTranscripts
 TestTheToolsGoldens
 TestTheValidateGoldens
 TestToolsJSONCarriesTheContractVersionAndEveryEntryWithItsRules
