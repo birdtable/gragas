@@ -4,12 +4,9 @@
 const documents = "document";
 
 export const keys = {
-  holds: () => [documents, "holds"] as const,
   proof: () => [documents, "proof"] as const,
   rows: () => [documents, "rows"] as const,
 } as const;
 
 export type DocumentKey =
-  | ReturnType<typeof keys.holds>
-  | ReturnType<typeof keys.proof>
-  | ReturnType<typeof keys.rows>;
+  ReturnType<typeof keys.proof> | ReturnType<typeof keys.rows>;
