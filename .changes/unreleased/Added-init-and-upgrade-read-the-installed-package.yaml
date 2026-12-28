@@ -1,7 +1,0 @@
-kind: Added
-body: >-
-    `gragas init --installed <name>` takes a project's release from the package its package manager installed, and `gragas upgrade` reads a release that is installed the same way.
-    Each asks the source for the release's tag and not for its files, and takes the package only where the tag states the fingerprint the package's files have.
-    `gragas plugin approve --from` reads a copy that came from a package only where the tag states the `--content-hash` you typed, and says where the copy came from.
-    `gragas check` says when the lock names no place for the installed package.
-time: 2026-12-27T21:10:00Z

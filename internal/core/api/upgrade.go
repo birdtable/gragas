@@ -89,6 +89,7 @@ type upgrading struct {
 	runLines model.Section
 	// notes are the notes on the placed files, for the applied run.
 	notes               []string
+	asked               []model.WiringLine
 	folders, lost, kept []string
 }
 
@@ -165,6 +166,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	ch = NewChange(p, first.root, spec)
 	ch.closing = func() (string, string) { return cur.closing(ch.ran) }
 	ch.notes = func() []string { return cur.notes }
+	ch.asked = func() []model.WiringLine { return cur.asked }
 	ch.unanswered = func() (string, wayOn) { return firstOpen(cur.code, ask.Applies, cur.plugins) }
 	return ch, nil, nil
 }

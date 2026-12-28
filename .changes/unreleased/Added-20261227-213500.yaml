@@ -1,4 +1,0 @@
-kind: Added
-body: >-
-  `.gragas/holds.json` counts the project's own linter lines no rule explains, and its suppressions by rule (contract 3.1): ignore comments and the lines of ignore files that are counted one by one, not ignore patterns or the ignore flags of a hook or CI line. A count is null where not everything it counts was looked at. `check --json` gives `suppressed` too, as `[]` where they were counted and none found. A rulebook released with this gragas names `min_engine` as this release or later.
-time: 2026-12-27T21:35:00Z

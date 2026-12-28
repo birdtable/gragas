@@ -419,3 +419,29 @@ func TestCallsAtOnceGiveTheSameBytes(t *testing.T) {
 		}
 	}
 }
+
+// TestAPanicAtInstantiationIsThePluginsCrash: a panic of wazero's while a
+// module is instantiated ends the call as port.ErrTrap. The module has a
+// passive element segment, which wazero v1.12.0 panics on; it is compiled
+// past compile, which refuses one. Planted red: with InstantiateModule called
+// directly in run, the panic goes up and ends the test.
+func TestAPanicAtInstantiationIsThePluginsCrash(t *testing.T) {
+	t.Parallel()
+	ctx := context.WithoutCancel(t.Context())
+	rt, _, err := (&Host{}).runtime(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = rt.Close(ctx) })
+	m := wasiMod(1, nil)
+	m.tables = []limits{{least: 1, most: -1}}
+	m.elements = [][]byte{slices.Concat([]byte{0x01, 0x00}, uleb128(1), uleb128(0))}
+	cm, err := rt.CompileModule(ctx, m.bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := run(t.Context(), callContext, rt, cm, 1, input{})
+	if out != nil || !errors.Is(err, port.ErrTrap) || !strings.Contains(err.Error(), "instantiating the module panicked") {
+		t.Fatalf("a call whose instantiation panics = %q, %v; want port.ErrTrap", out, err)
+	}
+}
