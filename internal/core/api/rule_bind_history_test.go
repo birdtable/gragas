@@ -21,8 +21,8 @@ func TestABindIsKeptInTheHistory(t *testing.T) {
 		return line, nil
 	}
 	_, p, root := stepWorld(t, stepBook(stepRule(model.Must, model.Trial)), nil)
-	has := func(context.Context, model.Binding) (coreapi.BindRead, error) {
-		return coreapi.BindRead{Entries: []plugin.Entry{{Key: "errorlint", On: true}}}, nil
+	has := func(context.Context, model.Binding, bool) ([]plugin.Entry, []string, error) {
+		return []plugin.Entry{{Key: "errorlint", On: true}}, nil, nil
 	}
 	plan, err := coreapi.PlanRuleBind(context.Background(), p, coreapi.BindAsk{Root: root, Who: "me", Record: record, Entries: has},
 		model.BindStoredRule{ID: "go.style.1", Binding: model.Binding{Tool: "golangci-lint", Key: "errorlint", Pair: 1, PairPath: "a.go",

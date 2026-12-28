@@ -124,7 +124,8 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 			d, bundle[j.Tool] = b.Locked, b.Locked
 		}
 		jobs[i].Engine, jobs[i].Checkers, jobs[i].Plugin = proof.Judging, code, d
-		jobs[i].Trees = proof.TakesTrees(w.served[j.Tool].Manifest())
+		takes := w.served[j.Tool].Manifest().PairTrees
+		jobs[i].Trees = takes != nil && *takes
 		if j.Level == "" {
 			jobs[i].Level = ask.Level
 		}

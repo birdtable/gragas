@@ -289,7 +289,7 @@ func gitRefusal(err error, ref string) (*model.Refusal, bool) {
 	var why, hint string
 	switch {
 	case errors.Is(err, port.ErrNoRev):
-		why, hint = "the base ref "+ref+" is not in this repository, so there is no merge base to hold the history to", "git fetch origin, then gragas check again"
+		why, hint = "there is no merge base of "+ref+" and HEAD to hold the history to: "+err.Error(), "git fetch origin, or set "+BaseRefKey+" to a ref this clone has, then gragas check again"
 	case errors.Is(err, port.ErrNoBase):
 		why, hint = "the base ref "+ref+" and HEAD have no one merge base: "+err.Error(), "set "+BaseRefKey+" to the branch this one was made from"
 	default:

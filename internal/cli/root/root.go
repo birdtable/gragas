@@ -51,8 +51,8 @@ type Process struct {
 	// read the others; they arrive with their adapters, Schema with the assets.
 	World port.Ports
 	// Compile asks the plugin host of World for its compiler, and is an error
-	// once the host has picked its engine. A project's check alone calls it,
-	// before it opens a plugin; nil is a host with no engine to pick.
+	// once the host has picked its engine. A project's check, preset, upgrade
+	// and init call it, before a plugin opens; nil is a host with no engine.
 	Compile func() error
 	// ReadStore is the Store of the commands that only read the rulebook
 	// (validate, explain, coverage, tools), which may load a speed copy. A
@@ -173,6 +173,8 @@ type session struct {
 	saidUnhidden bool
 	// data is the answer's data under --json, set by the command.
 	data any
+	// weaker is the lines a plan names as weaker than a rule, for the answer.
+	weaker []string
 	// ended is the closing word the run drew, nil before one is; changes are
 	// the lines of what was, or would be, written; fault is the last failure
 	// said, and died the last error the tree said.

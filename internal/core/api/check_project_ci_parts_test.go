@@ -43,7 +43,7 @@ func TestCIAsksNoStepOfAToolOfAnotherPart(t *testing.T) {
 						if c.of != nil {
 							book.ToolParts = map[string][]string{"standin": c.of}
 						}
-						book.Signs = []model.Sign{{Part: "ts", Pattern: "*.ts"}}
+						book.Signs = []model.Sign{{Dimension: "part", Tag: "ts", Pattern: "*.ts"}}
 						// one must rule of the pinned part that the tool holds
 						book.Rules = append(book.Rules, model.Rule{ID: "go.errors.9", Status: model.Active, Strength: model.Must,
 							Bindings: []model.Binding{{Tool: "standin", Key: "a", Rung: 1, RunPoint: model.RunCommit, Value: map[string]any{}, Options: map[string]any{}}}})
@@ -62,8 +62,8 @@ func TestCIAsksNoStepOfAToolOfAnotherPart(t *testing.T) {
 				t.Fatal(err)
 			}
 			asked := false
-			for _, f := range ofKind(got, model.GateWiringMissing) {
-				asked = asked || strings.Contains(f.Msg, "standin holds ")
+			for _, f := range ofKind(got, model.GateNotJudged) {
+				asked = asked || strings.Contains(f.Msg, `no CI step runs "standin run"`)
 			}
 			if asked != c.asked {
 				t.Errorf("asked %v, want %v: %+v %+v", asked, c.asked, got.Findings, got.NotChecked)

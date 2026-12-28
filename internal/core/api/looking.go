@@ -96,6 +96,22 @@ func (m looking) Held(ctx context.Context, from, version string) (model.Placed, 
 	return filled, nil
 }
 
+// lookedUp is the copy looking holds of the release want names, for a caller
+// that has its hash and says who confirmed it. at is the place of the installed
+// package in root that may fill it, given only once the source's tag stated the
+// hash, and "" before that: a package fills nothing until its release is known.
+// A hash that is empty or in no form is refused here, since Held answers it as
+// a release that is not fetched, which leads a reader to the source.
+func lookedUp(ctx context.Context, p port.Ports, want release.Want, root model.Root, at string) (model.Placed, error) {
+	want.NeedHash = true
+	if err := release.WantForm(want); err != nil {
+		return model.Placed{}, fmt.Errorf("look in the releases cache: %w", err)
+	}
+	return looking{Medium: p.Medium, tree: p.Tree, say: want.Say, at: model.ProjectRelease{
+		Root: root, Rulebook: want.Name, Source: want.Source, Version: want.Version, Fingerprint: want.ContentHash, Package: at,
+	}}.Held(ctx, want.Source, want.Version)
+}
+
 // packageLeft is a release that no copy was found of, with why the installed
 // package was not taken for it. It is a release not fetched and nothing else:
 // why is said and never unwrapped, so a package that was refused does not make

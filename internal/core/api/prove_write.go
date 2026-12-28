@@ -122,7 +122,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 	r := proveRead{p: w.p, root: w.ask.Root, served: w.served}
 	var failed []model.GateFinding
 	tell := func(j proof.Job, err error) {
-		failed = append(failed, gateFinding(model.GateProofNotRun, j.Tool, "", 0, fmt.Sprintf("%s %s did not run: %v", j.Tool, j.Version, err), "mend what it says, then gragas prove --apply"))
+		failed = append(failed, gateFinding(model.GateProofNotRun, j.Tool, "", 0, fmt.Sprintf("%s %s did not run: %v", j.Tool, j.Version, err), notRunWayOn(err)))
 	}
 	var named []model.GateFinding
 	name := func(j proof.Job, err error) {
@@ -283,17 +283,10 @@ func proveGridAt(p port.Ports, root model.Root, file string) ([]byte, model.Proo
 	return data, grid, nil
 }
 
-// sayOneFile says, before a case is run, each pair of several files whose
-// tool's plugin takes none: the run's findings come when every case has run.
-func (w proveWriting) sayOneFile() {
-	if w.ask.Hint == nil {
-		return
+// notRunWayOn is the fix of a run that did not happen over err.
+func notRunWayOn(err error) string {
+	if errors.Is(err, proof.ErrNoTrees) {
+		return "make each side of the pair one file, not a folder, then gragas prove --apply"
 	}
-	for _, j := range w.planned.Jobs {
-		for _, c := range j.Cases {
-			if !j.Trees && c.Pair.Tree() && c.Binding.Rung != model.MaxRung && c.Binding.PairPath != "" {
-				w.ask.Hint(fmt.Sprintf("rule %s, pair %d: %v", c.Rule, c.Binding.Pair, proof.OneFileAlone(j.Tool)))
-			}
-		}
-	}
+	return "mend what it says, then gragas prove --apply"
 }

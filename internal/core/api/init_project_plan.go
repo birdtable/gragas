@@ -140,7 +140,7 @@ func (f ProjectInit) pinChange(c model.Change) model.Change {
 // release version of rulebook: the release's tag where it states that one, and
 // else the person, whose yes to the plan is then all there is.
 func vouched(got release.Fetched, rulebook, version, hash string) string {
-	if got.Filled {
+	if got.Filled && got.Tag == (model.TagInfo{}) {
 		return "its tag was not asked in this run"
 	}
 	if stated, err := release.TagStates(got.Tag, rulebook, version); err == nil && stated == hash {
@@ -152,7 +152,8 @@ func vouched(got release.Fetched, rulebook, version, hash string) string {
 // projectPlan is the files, those the release places first and the lock last,
 // and the plan for the release got. The lock holds the plugins of was, those of
 // the release and of the harnesses; these, the files written through them and the
-// package's place stay.
+// package's place stay, but for a package the form names and takes, whose place
+// is the one written.
 func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed project.Placing, was model.LockRecord) ([]model.Target, model.Plan, error) {
 	var files []model.LockFile
 	var plugins []string
@@ -163,7 +164,7 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 		}
 	}
 	lock := model.LockRecord{
-		Release: f.Rulebook, Version: f.Version, Commit: got.Commit, Fingerprint: f.ContentHash, Package: was.Package,
+		Release: f.Rulebook, Version: f.Version, Commit: got.Commit, Fingerprint: f.ContentHash, Package: f.taken.over(was.Package),
 		Files: files, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: slices.Concat([]model.LockPlugin{}, was.Plugins), Written: was.Written,
 	}
 	targets := slices.Concat(placed.Targets, own)
@@ -182,9 +183,10 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	}
 	targets = append(targets, model.Target{Path: lockPath(), Data: data})
 	pl.Sections = []model.Section{{Title: "what changes", Lines: []string{
-		fmt.Sprintf("the project follows %s %s, fetched from %s and held to %s, %s", f.Rulebook, f.Version, f.Source, f.ContentHash, vouched(got, f.Rulebook, f.Version, f.ContentHash)),
+		fmt.Sprintf("the project follows %s %s, %s and held to %s, %s", f.Rulebook, f.Version, f.readFrom(got), f.ContentHash, vouched(got, f.Rulebook, f.Version, f.ContentHash)),
 		"its parts are " + strings.Join(f.Parts, ", "),
 	}}}
+	pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.takenLines(got)...)
 	if f.replaced != nil {
 		// the true lines are raw, so the plan is one plan under every list;
 		// the pin's line has a drawn form too, said before its source is cut
@@ -201,7 +203,7 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	if f.kept {
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.keptLine(own))
 	}
-	pl.Sections = append(pl.Sections, placedSection(placed)...)
+	pl.Sections = append(pl.Sections, placedSection(placed, f.say)...)
 	pl.Sections = append(pl.Sections, f.code.sections()...)
 	if len(plugins) > 0 {
 		pl.Sections = append(pl.Sections, model.Section{Title: "plugins the release carries", Lines: plugins})

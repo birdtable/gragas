@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -38,6 +39,12 @@ type PresetFileState struct {
 	First string      `json:"first,omitempty"`
 }
 
+// AskedLines is what preset and upgrade ask a person to add to the project's
+// own files, in their document.
+type AskedLines struct {
+	Lines []model.WiringLine `json:"lines"`
+}
+
 // A PresetReport is what gragas preset answers with under --json: every file
 // compared, how many that is, the files the project owns, and the tools the
 // identity lists as hand-written. Neither of the last two is compared.
@@ -48,6 +55,9 @@ type PresetReport struct {
 	HandWritten []string          `json:"hand_written,omitempty"`
 	// Notes say what of the upstream lists is not written, and why.
 	Notes []string `json:"notes,omitempty"`
+	// Lines are what a project's preset asks a person to add to the project's
+	// own files.
+	Lines []model.WiringLine `json:"lines,omitempty"`
 	// NoneKept says the rulebook keeps no generated preset in its tree
 	// (presets_in_tree is false): none is compared or written.
 	NoneKept bool `json:"none_kept,omitempty"`

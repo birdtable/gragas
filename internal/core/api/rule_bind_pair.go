@@ -23,6 +23,7 @@ type boundPair struct {
 	writes []model.RuleWrite
 	shown  []string
 	notes  []string
+	folder bool // the examples are folders
 }
 
 // pairFrom is the pair made of the examples typed as bad and good, with the
@@ -42,6 +43,8 @@ func (b *ruleStoreBook) pairFrom(p port.Ports, id model.RuleID, bad, good string
 	if err != nil {
 		return out, err
 	}
+	// a folder's files lie below the side's name, and one file is the side
+	out.folder = slices.ContainsFunc(goodFiles, func(f model.File) bool { return strings.Contains(f.Path, "/") })
 	files := slices.Concat(badFiles, goodFiles)
 	why, err := proof.CheckPair(say, p.FileNames, id, n, bound.Target, files)
 	if err != nil {
@@ -210,30 +213,22 @@ func planBytes(writes []model.RuleWrite, framed bool) []byte {
 	return data
 }
 
-// treePair is whether pair n of the rule, made where the bind makes it, has
-// sides of several files.
-func (b *ruleStoreBook) treePair(p port.Ports, id model.RuleID, n int, made boundPair) (bool, error) {
-	dir := below(b.dir, proof.PairsDir+"/"+string(id)+"/"+strconv.Itoa(n))
-	good := dir + "/good/"
-	if slices.ContainsFunc(made.writes, func(w model.RuleWrite) bool { return strings.HasPrefix(w.Path, good) }) {
-		return true, nil
+// givenFolder is whether the pair a bind runs has sides of several files: the
+// one it makes, or the one it names, already there.
+func (b *ruleStoreBook) givenFolder(p port.Ports, id model.RuleID, bound model.Binding, made boundPair, given bool) (bool, error) {
+	if given || bound.Rung == model.MaxRung {
+		return made.folder, nil
 	}
+	return b.folderStands(p, id, bound.Pair)
+}
+
+// folderStands is whether pair n of the rule, already there, has sides of
+// several files.
+func (b *ruleStoreBook) folderStands(p port.Ports, id model.RuleID, n int) (bool, error) {
+	dir := below(b.dir, proof.PairsDir+"/"+string(id)+"/"+strconv.Itoa(n))
 	entries, err := p.Tree.List(b.root, dir, model.Every)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return false, fmt.Errorf("list the rule's pair: %w", err)
 	}
-	return slices.ContainsFunc(entries, func(e model.Entry) bool { return !e.Dir && strings.HasPrefix(e.Path, good) }), nil
-}
-
-// oneFileOnly refuses a bind that runs a pair of several files with a tool whose
-// plugin takes none.
-func (b *ruleStoreBook) oneFileOnly(p port.Ports, id model.RuleID, bound model.Binding, made boundPair, oneFile bool) error {
-	if !oneFile || bound.Rung == model.MaxRung {
-		return nil
-	}
-	tree, err := b.treePair(p, id, bound.Pair, made)
-	if err != nil || !tree {
-		return err
-	}
-	return &model.RuleRefused{Msg: fmt.Sprintf("pair %d of %s is of several files: %v", bound.Pair, id, proof.OneFileAlone(bound.Tool)), Hint: "give a pair of one file: a file as --bad and one as --good"}
+	return slices.ContainsFunc(entries, func(e model.Entry) bool { return !e.Dir && strings.HasPrefix(e.Path, dir+"/good/") }), nil
 }

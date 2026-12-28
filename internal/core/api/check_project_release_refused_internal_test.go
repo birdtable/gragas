@@ -33,7 +33,7 @@ func TestCheckHandsAPluginNoChangedInputAndEndsRefused(t *testing.T) {
 	c := placedCheck{tree: w.Ports().Tree, l: project.Loaded{Root: root},
 		from: toPlace{files: []project.PlaceFile{{Tool: "standin", Name: "built.json"}}}, in: projectBooked{release: held}}
 	c.ask.Plugins.Plugins, c.ask.Plugins.Root = installed{pl: pl}, root
-	err = c.tool(t.Context(), "standin")
+	_, err = c.tool(t.Context(), "standin")
 	if _, ok := errors.AsType[*release.Refused](err); !ok {
 		t.Errorf("check of the placed file: %v, want the release refused", err)
 	}

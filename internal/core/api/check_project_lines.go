@@ -114,7 +114,7 @@ func (c *placedCheck) lostImport(repo fs.FS, tool string, l plugin.AddLine) {
 	if err != nil {
 		return
 	}
-	named, unused := importUse(scriptTokens(text), strings.TrimPrefix(l.Target, "./"))
+	named, unused := importUse(string(text), strings.TrimPrefix(l.Target, "./"))
 	if named && unused == "" {
 		return
 	}

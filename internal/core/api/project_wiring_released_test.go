@@ -126,26 +126,33 @@ func TestInitSaysNothingOfAReleaseItCouldNotRead(t *testing.T) {
 }
 
 // TestInitPrintsTheRunLineTheApprovalShows: both come from one function, word
-// for word.
+// for word; of a line with {build} and {table} the approval, which has no
+// release, shows the two words as written, and init puts the release's in.
 func TestInitPrintsTheRunLineTheApprovalShows(t *testing.T) {
 	t.Parallel()
-	command := "{tool} run --staged"
-	m := plugin.Tool{Tool: "alpha", Wiring: &plugin.Wiring{RunLine: &command}}
-	w := porttest.NewWorld(t)
-	got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
-		Root: w.Seed("proj", nil), Tools: []string{"alpha"}, Released: map[string]plugin.Tool{"alpha": m}, Line: markedLine,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var printed []string
-	for _, l := range got.Lines {
-		if l.Kind == model.WiringRun {
-			printed = append(printed, l.Text)
+	const pkg, table = "@example/rules", "sha256:22"
+	from := "node_modules"
+	locate := &plugin.Locate{Npm: &plugin.LocateNpm{Manifest: "package.json", Name: "/name", Version: "/version"}}
+	for name, command := range map[string]string{"plain": "{tool} run --staged", "a table": startingLine} {
+		m := plugin.Tool{Tool: "alpha", ResolveFrom: &from, Locate: locate, Wiring: &plugin.Wiring{RunLine: &command}}
+		w := porttest.NewWorld(t)
+		got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), coreapi.ProjectWiringAsk{
+			Root: w.Seed("proj", nil), Tools: []string{"alpha"}, Released: map[string]plugin.Tool{"alpha": m}, Line: markedLine,
+			Package: func(plugin.LocateNpm) (string, error) { return pkg, nil }, Table: table,
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
-	}
-	if shown := coreapi.ApprovalLines(m)[0]; len(printed) != 1 || printed[0] != shown {
-		t.Errorf("init prints %q, the approval shows %q", printed, shown)
+		var printed []string
+		for _, l := range got.Lines {
+			if l.Kind == model.WiringRun {
+				printed = append(printed, l.Text)
+			}
+		}
+		want := strings.NewReplacer("{build}", pkg, "{table}", table).Replace(coreapi.ApprovalLines(m)[0])
+		if len(printed) != 1 || printed[0] != want {
+			t.Errorf("%s: init prints %q, the approval's line filled is %q", name, printed, want)
+		}
 	}
 }
 

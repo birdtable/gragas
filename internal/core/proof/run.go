@@ -30,6 +30,9 @@ var ErrLevel = errors.New("the sandbox does not reach the level asked")
 // (gates.plants.1).
 var ErrOutput = errors.New("the tool's output is refused")
 
+// ErrNoTrees is a pair of several files for a tool whose plugin takes none.
+var ErrNoTrees = errors.New("takes no pair of several files")
+
 // Findings runs one side: the job's tool, through the plugin that serves it,
 // over the fixtures placed in sc (their paths relative to sc.Dir), with the
 // job's config set, and answers what the read came to. A context imports no
@@ -290,7 +293,7 @@ func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.
 		case c.Binding.PairPath == "":
 			cells[i].Result, cells[i].Reason = model.TruthNotRun, model.ReasonNoPair
 		case c.Pair.Tree() && !j.Trees:
-			refused(i, c, OneFileAlone(j.Tool))
+			refused(i, c, fmt.Errorf("the plugin of %s %w, so the pair is not run", j.Tool, ErrNoTrees))
 		default:
 			pl, err := Place(req.Say, c.Pair, c.Binding, j.Config)
 			if err == nil {

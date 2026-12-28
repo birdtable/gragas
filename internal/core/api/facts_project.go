@@ -198,7 +198,7 @@ func readTagging(ctx context.Context, s port.Store, book []model.StoreFile) (m p
 }
 
 // declarable is the tag of each value of the rulebook by the name a project
-// declares it with (project.TagName).
+// declares it with (model.TagName).
 func declarable(ctx context.Context, rb port.Rulebook) (map[string]string, error) {
 	got, err := rb.Select(ctx, "SELECT dimension_id, tag_id FROM tags ORDER BY tag_id")
 	if err != nil {
@@ -207,7 +207,7 @@ func declarable(ctx context.Context, rb port.Rulebook) (map[string]string, error
 	out := map[string]string{}
 	for _, r := range got.Rows {
 		dimension, tag := cell[string](r[0]), cell[string](r[1])
-		out[project.TagName(dimension, tag)] = tag
+		out[model.TagName(dimension, tag)] = tag
 	}
 	return out, nil
 }

@@ -36,7 +36,7 @@ func newFiles(lines []model.WiringLine) []model.WiringFile {
 const noForm = "gragas makes no whole file of this form: put its lines in by their places"
 
 // noCI is why a CI file is not given whole: it would be red without a step that installs gragas.
-const noCI = "gragas has no step that installs it in CI yet: put the line into a workflow of yours, by its place"
+const noCI = "gragas has no step that installs it in CI yet: put each line into a workflow of yours, by its place"
 
 // newFile is the file name made of lines, in the one form their places share.
 func newFile(name string, lines []model.WiringLine) model.WiringFile {

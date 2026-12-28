@@ -2,7 +2,7 @@ package coreapi
 
 // What the project's own lines make of the release's file for a tool, as the
 // tool's plugin compares the two (spec S14, S42): a rule the built file does not
-// give the linter is a finding, and each own line that is not covered is listed.
+// give the linter is a finding, and each own line is listed.
 
 import (
 	"context"
@@ -20,32 +20,29 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// ownTwice is a line without effect, for the project's own files set the same
-// thing again.
-const ownTwice model.OwnWord = "twice"
-
 // compare asks the plugin of tool to compare the project's own files with built,
 // the files placed for it with those lines in them. What could not be compared
-// is a row; the error is a run that halts the check.
-func (c *placedCheck) compare(ctx context.Context, tool string, built []project.PlaceFile, linters []plugin.File) error {
+// is a row; the error is a run that halts the check. It says whether the
+// plugin read every file it was handed.
+func (c *placedCheck) compare(ctx context.Context, tool string, built []project.PlaceFile, linters []plugin.File) (bool, error) {
 	row := "the own lines of " + tool + " were not held to release " + c.l.Pin.Version + "'s: "
 	req, own, err := c.compareRequest(ctx, tool, built, linters)
 	if err != nil {
 		c.failed(tool, row+err.Error())
-		return notHeld(err)
+		return false, notHeld(err)
 	}
 	chosen, err := chosenPlugins(ctx, c.ask.Plugins.Plugins, c.ask.Plugins.Root, c.from.tested)
 	if err != nil {
 		c.failed(tool, row+err.Error())
-		return notHeld(err)
+		return false, notHeld(err)
 	}
 	got, err := comparedBy(ctx, c.ask.Plugins.Reads.once(chosen[tool]), req)
 	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
 		c.failed(tool, row+err.Error())
-		return notHeld(err)
+		return false, notHeld(err)
 	}
 	c.judgeCompared(tool, own, got)
-	return nil
+	return len(got.Unread) == 0, nil
 }
 
 // judgeCompared adds what got says of tool to the check. A rule that is
@@ -65,11 +62,7 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 			u.File+" is not judged: the plugin of "+tool+" did not read it: "+c.say(u.Why), "mend "+u.File))
 	}
 	for _, m := range got.Missing {
-		at := ""
-		if len(m.Folders) > 0 {
-			at = " in " + show(strings.Join(m.Folders, ", "))
-		}
-		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+at)
+		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+inFolders(m.Folders, show))
 	}
 	for _, line := range got.Lines {
 		where := line.File + ":" + strconv.Itoa(line.Line) + ": " + tool + " " + show(line.Rule)
@@ -79,7 +72,7 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 		case line.Looser == nil && line.Verdict != plugin.VerdictCovered && line.Verdict != plugin.VerdictExtra:
 			found(line.Rule, line.File, line.Line, where+" is not judged: the plugin can't tell whether it is weaker than "+release+"'s")
 		}
-		if e, listed := c.ownLine(tool, line); listed && !slices.Contains(c.out.Own, e) {
+		if e := c.ownLine(tool, line); !slices.Contains(c.out.Own, e) {
 			c.out.Own = append(c.out.Own, e)
 		}
 	}
@@ -145,6 +138,8 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 		}
 		if there && own == "" {
 			own = kept.path
+			// own lines are counted from it, so it is of the record
+			c.ask.read.noteBytes(kept.path, kept.data)
 			req.Own = append(req.Own, plugin.File{Path: kept.path, Data: bytesOfFile(kept.data)})
 		}
 	}
@@ -163,9 +158,9 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 // linterFiles are the configs of tool that the project's packages keep of
 // their own, where what is placed is extended: each file a config's name finds
 // in a unit's folder that gragas does not place. What could not be read is a
-// row.
-func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) []plugin.File {
-	var out []plugin.File
+// row, and then all is false.
+func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) (out []plugin.File, all bool) {
+	all = true
 	for _, u := range c.units {
 		for _, name := range c.from.linters[tool] {
 			at := path.Join(u.dir, name)
@@ -175,26 +170,28 @@ func (c *placedCheck) linterFiles(tool string, built []project.PlaceFile) []plug
 			data, there, why, err := readPlaced(c.tree, c.l.Root, at)
 			switch {
 			case err != nil:
+				all = false
 				c.failed(tool, "a config of "+tool+" was not compared: "+err.Error())
 			case why != "":
+				all = false
 				c.failed(tool, "a config of "+tool+" was not compared: "+plugin.Shown(at)+" "+why)
 			case there:
+				c.ask.read.noteBytes(at, data)
 				out = append(out, plugin.File{Path: at, Data: bytesOfFile(data)})
 			}
 		}
 	}
-	return out
+	return out, all
 }
 
-// ownLine is line as one of the project's own, and whether it is listed: a
-// covered line is the release's.
-func (c *placedCheck) ownLine(tool string, line plugin.CompareLine) (model.OwnEntry, bool) {
+// ownLine is line as one of the project's own.
+func (c *placedCheck) ownLine(tool string, line plugin.CompareLine) model.OwnEntry {
 	e := model.OwnEntry{File: line.File, Tool: tool, Key: line.Rule, On: true, Value: canonText(line.Theirs)}
 	show := maskedShown(c.names)
 	says := ""
 	switch line.Verdict {
 	case plugin.VerdictCovered:
-		return e, false
+		e.Word, says = model.OwnCovered, "the same as the release's"
 	case plugin.VerdictStricter:
 		e.Word, says = model.OwnDiffers, "differs from the release's"
 	case plugin.VerdictWeaker:
@@ -202,13 +199,17 @@ func (c *placedCheck) ownLine(tool string, line plugin.CompareLine) (model.OwnEn
 	case plugin.VerdictExtra:
 		e.Word, says = model.OwnAdded, "added"
 	case plugin.VerdictTwice:
-		e.Word, says = ownTwice, "set twice"
+		e.Word, says = model.OwnTwice, "set twice"
+	}
+	// as judgeCompared finds it: neither side is known to be the looser
+	if line.Looser == nil && line.Verdict == plugin.VerdictStricter {
+		e.Word, says = model.OwnUnjudged, "not judged"
 	}
 	e.Msg = line.File + ":" + strconv.Itoa(line.Line) + ": " + tool + " " + show(line.Rule) + ": " + says
 	if value := maskedValue(c.names, e.Value); value != "" {
 		e.Msg += ", value " + show(value)
 	}
-	return e, true
+	return e
 }
 
 // say is text as a finding of c says it.
@@ -245,4 +246,19 @@ func canonText(v canon.Value) string {
 		return err.Error()
 	}
 	return string(b)
+}
+
+// inFolders says where a rule is missing. The project's own folder has an empty
+// name: alone it is not said.
+func inFolders(folders []string, show func(string) string) string {
+	if len(folders) == 0 || len(folders) == 1 && folders[0] == "" {
+		return ""
+	}
+	named := make([]string, len(folders))
+	for i, f := range folders {
+		if named[i] = f; f == "" {
+			named[i] = "the root"
+		}
+	}
+	return " in " + show(strings.Join(named, ", "))
 }

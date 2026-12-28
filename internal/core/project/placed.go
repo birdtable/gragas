@@ -219,7 +219,7 @@ func (o placeOne) refused() string {
 	case o.locked == "":
 		return "is there and gragas did not place it"
 	}
-	return "was changed after it was placed"
+	return changedWhy
 }
 
 // into adds the file to out: its line, its write and its row of the lock.

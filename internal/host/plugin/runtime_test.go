@@ -10,7 +10,10 @@ import (
 	"github.com/birdtable/gragas/internal/host/plugin"
 )
 
-func TestMain(m *testing.M) { os.Exit(configtest.Main(m)) }
+func TestMain(m *testing.M) {
+	plugin.FirstCompilerRuntime()
+	os.Exit(configtest.Main(m))
+}
 
 // addModule is a module that exports add(i32, i32) i32.
 func addModule() []byte {

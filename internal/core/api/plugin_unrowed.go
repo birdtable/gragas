@@ -17,7 +17,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -25,16 +24,15 @@ import (
 // release it holds. It is ErrNotReady.
 type UnrowedLock struct {
 	Plugins []model.PluginRef
-	// Older is the version of the pinned release where it ships one of them on
-	// a contract this gragas no longer reads: an earlier gragas wrote no such
-	// row, and nobody changed the lock.
-	Older string
 }
 
+// rowsAnew is what to do about a lock that lacks a row, in words. The upgrade
+// stands first, since it starts from the lock: once that is taken away there is
+// only init, which refuses a release with a plugin of a contract gragas does not
+// read.
+const rowsAnew = "run gragas upgrade, which takes a newer release and writes a row for each of its plugins; where there is no newer one, " + project.LockAnew
+
 func (e *UnrowedLock) Error() string {
-	if e.Older != "" {
-		return olderSaid(e.Older)
-	}
 	names := make([]string, 0, len(e.Plugins))
 	for _, ref := range e.Plugins {
 		names = append(names, plugin.Shown(ref.Name)+" "+plugin.Shown(ref.Version))
@@ -211,7 +209,6 @@ func wholeLock(ctx context.Context, b port.Bundles, root model.Root, own heldLis
 			}
 		}
 		if gap := gapOf(book.lock, ships); gap != nil {
-			gap.Older = olderPinned(ctx, r, at, book, gap.Plugins)
 			return gap
 		}
 	}
@@ -230,29 +227,4 @@ func gapOf(lock *model.LockRecord, ships heldList) *UnrowedLock {
 		return &UnrowedLock{Plugins: lacks}
 	}
 	return nil
-}
-
-// olderPinned is the version of book's release where its held copy ships one of
-// lacks on a contract older than this gragas reads, else "". It only chooses
-// words, so a copy or a manifest that cannot be read says nothing.
-func olderPinned(ctx context.Context, r heldReader, at pluginsAt, book heldBook, lacks []model.PluginRef) string {
-	b, ok := r.(*PinnedBundles)
-	if !ok {
-		return ""
-	}
-	got, err := b.copyOf(ctx, at, book)
-	if err != nil {
-		return ""
-	}
-	for _, ref := range lacks {
-		data, err := listedFile(b.from.Ports.Tree, got, path.Join(folderPlugins, ref.Name, ref.Version, pluginbundle.ManifestFile), "it is not read")
-		if err != nil {
-			continue
-		}
-		if _, err := pluginbundle.ReadManifest(ref.Name+" "+ref.Version, data); olderThanReads(err) != "" {
-			_, version := book.release()
-			return version
-		}
-	}
-	return ""
 }

@@ -27,7 +27,7 @@ func TestAToolOfOtherPartsWithNoConfigIsNotAskedAndItsRulesAreCounted(t *testing
 	web := audit.Binding{Rule: "base.errors.1", Tool: "stylelint", Key: "no-empty-source"}
 	book := model.Book{
 		ToolParts: map[string][]string{"golangci-lint": {"go"}, "eslint": {"ts"}, "ruff": {"py"}, "stylelint": {"web"}},
-		Signs:     []model.Sign{{Part: "go", Pattern: "go.mod"}, {Part: "ts", Pattern: "tsconfig.json"}, {Part: "py", Pattern: "pyproject.toml"}},
+		Signs:     []model.Sign{{Dimension: "part", Tag: "go", Pattern: "go.mod"}, {Dimension: "part", Tag: "ts", Pattern: "tsconfig.json"}, {Dimension: "part", Tag: "py", Pattern: "pyproject.toml"}},
 		Rules:     []model.Rule{{ID: "base.errors.1", Strength: model.Must}, {ID: "base.secrets.1", Strength: model.Must}, {ID: "base.style.1", Strength: model.Must}},
 	}
 	var sources []audit.Source

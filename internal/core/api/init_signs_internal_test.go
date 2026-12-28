@@ -31,22 +31,66 @@ func (readsNone) Read(model.Root, string) ([]model.Dependency, error) {
 func TestAPartSeenThatThePinDoesNotHoldIsARow(t *testing.T) {
 	t.Parallel()
 	l := project.Loaded{Root: "/proj", PinPath: ".gragas/pin.json", Pin: model.Pin{Tags: []string{"part:go"}}}
-	signs := []model.Sign{{Part: "go", Pattern: "**/go.mod"}, {Part: "react", Dependency: "react"}}
+	book := model.Book{Signs: []model.Sign{{Dimension: "part", Tag: "go", Pattern: "**/go.mod"}, {Dimension: "part", Tag: "react", Dependency: "react"}}}
 	tracked := audit.TrackedFiles{Known: true, Paths: []string{"go.mod", "web/package.json"}}
 	said := func(s string) string { return s }
-	var got []string
-	for _, row := range unfollowedParts(l, namesReact{}, signs, tracked, said) {
-		got = append(got, row.Msg)
-	}
+	got := msgs(unfollowedTags(l, book, namesReact{}, tracked, said))
 	want := []string{"react: seen in web/package.json (depends on react); the pin does not follow it, so none of its rules applies: add part:react to tags in .gragas/pin.json"}
 	if !slices.Equal(got, want) {
-		t.Errorf("unfollowedParts = %q, want %q", got, want)
+		t.Errorf("unfollowedTags = %q, want %q", got, want)
 	}
-	rows := unfollowedParts(l, readsNone{}, signs, tracked, said)
-	if len(rows) != 2 || rows[0].Msg != "read the dependencies of go.mod: unread; no part was looked for in it" {
-		t.Errorf("unfollowedParts with no manifest read = %v", rows)
+	rows := unfollowedTags(l, book, readsNone{}, tracked, said)
+	if len(rows) != 2 || rows[0].Msg != "read the dependencies of go.mod: unread; no tag was looked for in it" {
+		t.Errorf("unfollowedTags with no manifest read = %v", rows)
 	}
-	if rows := unfollowedParts(l, namesReact{}, nil, tracked, said); len(rows) != 0 {
-		t.Errorf("unfollowedParts with no signs = %v", rows)
+	if rows := unfollowedTags(l, model.Book{}, namesReact{}, tracked, said); len(rows) != 0 {
+		t.Errorf("unfollowedTags with no signs = %v", rows)
+	}
+}
+
+func msgs(rows []model.NotChecked) []string {
+	var out []string
+	for _, row := range rows {
+		out = append(out, row.Msg)
+	}
+	return out
+}
+
+// TestATagOfAnyDimensionThatThePinLacksIsARow: a made-up rulebook with a
+// library dimension, shown by a file, and a framework one, shown by a
+// dependency, has a row for each tag shown that the pin neither declares nor
+// implies. Risk: the rules of a dimension the code does not name apply to
+// nobody, silently.
+// Planted failure: the signs of parts alone are looked for.
+func TestATagOfAnyDimensionThatThePinLacksIsARow(t *testing.T) {
+	t.Parallel()
+	book := model.Book{
+		Signs: []model.Sign{
+			{Dimension: "framework", Tag: "react", Dependency: "react"},
+			{Dimension: "library", Tag: "charts", Pattern: "**/charts.json"},
+		},
+		Vocabulary: model.Vocabulary{Tags: []model.VocabularyTag{
+			{ID: "react", Dimension: "framework"},
+			{ID: "charts", Dimension: "library"},
+			{ID: "dash", Dimension: "library", Implies: []string{"charts"}},
+		}},
+	}
+	tracked := audit.TrackedFiles{Known: true, Paths: []string{"web/charts.json", "web/package.json"}}
+	said := func(s string) string { return s }
+	row := func(tags ...string) []string {
+		l := project.Loaded{Root: "/proj", PinPath: ".gragas/pin.json", Pin: model.Pin{Tags: tags}}
+		return msgs(unfollowedTags(l, book, namesReact{}, tracked, said))
+	}
+	react := "framework:react: seen in web/package.json (depends on react); the pin does not follow it, so none of its rules applies: add framework:react to tags in .gragas/pin.json"
+	charts := "library:charts: seen in web/charts.json; the pin does not follow it, so none of its rules applies: add library:charts to tags in .gragas/pin.json"
+	for name, c := range map[string]struct{ tags, want []string }{
+		"a pin with neither":            {nil, []string{react, charts}},
+		"a pin with one":                {[]string{"framework:react"}, []string{charts}},
+		"a tag another one implies":     {[]string{"framework:react", "library:dash"}, nil},
+		"one name in another dimension": {[]string{"part:react", "library:charts"}, []string{react}},
+	} {
+		if got := row(c.tags...); !slices.Equal(got, c.want) {
+			t.Errorf("%s: unfollowedTags = %q, want %q", name, got, c.want)
+		}
 	}
 }

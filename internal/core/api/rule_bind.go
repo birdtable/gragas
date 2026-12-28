@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -16,17 +18,10 @@ import (
 
 // EntriesOfBinding asks the tool's plugin what the tool reads from a config
 // that holds the binding alone: the entries of its own config, so an entry the
-// tool does not have is not among them.
-type EntriesOfBinding func(ctx context.Context, b model.Binding) (BindRead, error)
-
-// BindRead is what the tool of a binding says of it: the entries it reads, what
-// its plugin says of the preset it made, such as what it left out, and whether
-// the plugin takes a pair of one file alone.
-type BindRead struct {
-	Entries []plugin.Entry
-	Notes   []string
-	OneFile bool
-}
+// tool does not have is not among them. notes is what the plugin says of the
+// preset it made, such as what it left out. folder says that b is given a pair
+// of folders, which a tool whose plugin takes none is refused.
+type EntriesOfBinding func(ctx context.Context, b model.Binding, folder bool) (entries []plugin.Entry, notes []string, err error)
 
 // BindAsk is who asks for a bind, where, and how the tool is asked for its
 // entry.
@@ -58,20 +53,23 @@ func PlanRuleBind(ctx context.Context, p port.Ports, ask BindAsk, req model.Bind
 	if err := mayBind(rule, bound, given); err != nil {
 		return nil, err
 	}
-	read, err := boundEntryRead(ctx, ask.Entries, bound)
-	if err != nil {
-		return nil, err
-	}
 	var made boundPair
-	typed := bound
 	if given {
 		if made, err = b.pairFrom(p, req.ID, req.Bad, req.Good, bound, SayBeforeCut(p.Owned, ask.NamesFile)); err != nil {
 			return nil, err
 		}
-		bound.Pair, bound.PairPath = made.line.Number, made.path
 	}
-	if err := b.oneFileOnly(p, req.ID, bound, made, read.OneFile); err != nil {
+	folder, err := b.givenFolder(p, req.ID, bound, made, given)
+	if err != nil {
 		return nil, err
+	}
+	notes, err := boundEntryRead(ctx, ask.Entries, bound, folder, b.names)
+	if err != nil {
+		return nil, err
+	}
+	typed := bound
+	if given {
+		bound.Pair, bound.PairPath = made.line.Number, made.path
 	}
 	added, err := lineBindingOf(bound)
 	if err != nil {
@@ -116,28 +114,40 @@ func PlanRuleBind(ctx context.Context, p port.Ports, ask BindAsk, req model.Bind
 	}
 	plan.Shown = append(plan.Shown, made.shown...)
 	plan.Notes = append(plan.Notes, made.notes...)
-	for _, note := range read.Notes {
-		plan.Notes = append(plan.Notes, bound.Tool+" says: "+plugin.Shown(textSaid(b.names, note)))
-	}
+	plan.Notes = append(plan.Notes, toolNotes(bound.Tool, notes, b.names)...)
 	return plan, nil
 }
 
-// boundEntryRead asks the tool for the entry bound holds and refuses one the
-// tool does not have, or reads as off where bound is to have it on.
-func boundEntryRead(ctx context.Context, ask EntriesOfBinding, bound model.Binding) (BindRead, error) {
-	read, err := ask(ctx, bound)
-	entries := read.Entries
-	if err != nil {
-		return read, fmt.Errorf("ask %s for its entry %s: %w", bound.Tool, bound.Key, err)
+// toolNotes are the tool's notes as a plan shows them.
+func toolNotes(tool string, notes []string, names *format.Names) []string {
+	said := make([]string, 0, len(notes))
+	for _, note := range notes {
+		said = append(said, tool+" says: "+plugin.Shown(textSaid(names, note)))
 	}
+	return said
+}
+
+// boundEntryRead asks the tool for the entry bound holds and refuses one the
+// tool does not have, or reads as off where bound is to have it on. notes is
+// what the tool said, which a refusal of the entry says too.
+func boundEntryRead(ctx context.Context, ask EntriesOfBinding, bound model.Binding, folder bool, names *format.Names) (notes []string, err error) {
+	entries, notes, err := ask(ctx, bound, folder)
+	if err != nil {
+		return nil, fmt.Errorf("ask %s for its entry %s: %w", bound.Tool, bound.Key, err)
+	}
+	var said strings.Builder
+	for _, note := range notes {
+		said.WriteString("; " + bound.Tool + " says: " + plugin.Shown(textSaid(names, note)))
+	}
+	why := said.String()
 	if !slices.ContainsFunc(entries, func(e plugin.Entry) bool { return e.Key == bound.Key }) {
-		return read, &model.RuleRefused{Msg: fmt.Sprintf("%s has no entry %s", bound.Tool, bound.Key), Hint: "give the entry by the name the tool's config has for it"}
+		return nil, &model.RuleRefused{Msg: fmt.Sprintf("%s has no entry %s%s", bound.Tool, bound.Key, why), Hint: "give the entry by the name the tool's config has for it"}
 	}
 	on := func(e plugin.Entry) bool { return e.Key == bound.Key && e.On }
 	if bound.Severity != model.SeverityOff && !slices.ContainsFunc(entries, on) {
-		return read, &model.RuleRefused{Msg: fmt.Sprintf("%s reads its entry %s as off", bound.Tool, bound.Key), Hint: "give what switches it on with --option"}
+		return nil, &model.RuleRefused{Msg: fmt.Sprintf("%s reads its entry %s as off%s", bound.Tool, bound.Key, why), Hint: "give what switches it on with --value or --option"}
 	}
-	return read, nil
+	return notes, nil
 }
 
 // mayBind is why rule takes no binding like bound, nil when it does.
@@ -203,6 +213,13 @@ func bindArgv(id model.RuleID, b model.Binding) ([]string, error) {
 	if b.PairPath != "" {
 		argv = append(argv, "--pair-path", b.PairPath)
 	}
+	if b.Value != nil {
+		text, err := optionText(b.Value)
+		if err != nil {
+			return nil, fmt.Errorf("the value could not be written: %w", err)
+		}
+		argv = append(argv, "--value", text)
+	}
 	for _, name := range canon.SortedKeys(b.Options) {
 		text, err := optionText(b.Options[name])
 		if err != nil {
@@ -213,7 +230,7 @@ func bindArgv(id model.RuleID, b model.Binding) ([]string, error) {
 	return argv, nil
 }
 
-// optionText is the value of an --option word that reads back as v: text as it
+// optionText is the value of an --option or --value word that reads back as v: text as it
 // is, unless it would read as JSON.
 func optionText(v any) (string, error) {
 	if text, is := v.(string); is && !json.Valid([]byte(text)) {

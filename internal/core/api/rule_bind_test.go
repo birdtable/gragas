@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,8 +17,8 @@ func bindRule(t *testing.T, line string, id model.RuleID, b model.Binding) (*mod
 	t.Helper()
 	record := func(argv []string) (string, error) { return strings.Join(argv, " "), nil }
 	_, p, root := stepWorld(t, stepBook(line), nil)
-	has := func(context.Context, model.Binding) (coreapi.BindRead, error) {
-		return coreapi.BindRead{Entries: []plugin.Entry{{Key: "errorlint", On: true}, {Key: "asleep"}}, Notes: []string{"one option is left out"}}, nil
+	has := func(context.Context, model.Binding, bool) ([]plugin.Entry, []string, error) {
+		return []plugin.Entry{{Key: "errorlint", On: true}, {Key: "asleep"}}, []string{"one option is left out"}, nil
 	}
 	return coreapi.PlanRuleBind(context.Background(), p, coreapi.BindAsk{Root: root, Who: "me", Record: record, Entries: has},
 		model.BindStoredRule{ID: id, Binding: b})
@@ -85,5 +86,37 @@ func TestABindIsRefusedByName(t *testing.T) {
 				t.Fatalf("got %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// TestAnEntryTheToolLeftOutIsRefusedWithItsWords: what the tool says of the
+// preset it made is part of the refusal.
+// Risk: a value the tool does not know reads as an entry it does not have.
+func TestAnEntryTheToolLeftOutIsRefusedWithItsWords(t *testing.T) {
+	t.Parallel()
+	b := errorlint()
+	b.Key = "nosuch"
+	_, err := bindRule(t, stepRule(model.Must, model.Trial), "go.style.1", b)
+	if want := "has no entry nosuch; golangci-lint says: one option is left out"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("got %v, want %q", err, want)
+	}
+}
+
+// TestABindsLineKeepsItsValue: the history's command line says the value bound.
+// Risk: the line typed again binds the entry without it.
+func TestABindsLineKeepsItsValue(t *testing.T) {
+	t.Parallel()
+	b := errorlint()
+	b.Value = map[string]any{"pattern": "a($X)"}
+	plan, err := bindRule(t, stepRule(model.Must, model.Trial), "go.style.1", b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(plan.Writes, func(w model.RuleWrite) bool { return strings.Contains(string(w.Data), `"value":{"pattern":"a($X)"}`) }) {
+		t.Error("no file of the plan holds the value on the rule's line")
+	}
+	history := string(plan.Writes[len(plan.Writes)-1].Data)
+	if want := `--value {\"pattern\":\"a($X)\"}`; !strings.Contains(history, want) {
+		t.Fatalf("history %s, want %s", history, want)
 	}
 }

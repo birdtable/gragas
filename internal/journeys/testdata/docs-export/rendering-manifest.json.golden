@@ -1,6 +1,6 @@
 {
   "accepted": [],
-  "contract": "3.0",
+  "contract": "3.1",
   "profile": "docusaurus",
   "renderings": [
     {
@@ -144,8 +144,8 @@
       "omitted": [],
       "path": "handbook/lines-init-prints.md",
       "rules": [],
-      "source_hash": "sha256:b5ea69a39a5b2ed77bdd52393a528e62e92880a48d5b60c60dadc5c28265d77b",
-      "written_hash": "sha256:b5ea69a39a5b2ed77bdd52393a528e62e92880a48d5b60c60dadc5c28265d77b"
+      "source_hash": "sha256:7f8187b51d90dcadf77ac8960fbd20280a892be11ff3cf225fffc8a3c74bebe8",
+      "written_hash": "sha256:7f8187b51d90dcadf77ac8960fbd20280a892be11ff3cf225fffc8a3c74bebe8"
     },
     {
       "anchors": [
@@ -160,8 +160,8 @@
       "omitted": [],
       "path": "handbook/pinning-a-release.md",
       "rules": [],
-      "source_hash": "sha256:fc58b68b2be1965a73a57e395bd6a4f15db6105c499748351d894d6b3a152e43",
-      "written_hash": "sha256:fc58b68b2be1965a73a57e395bd6a4f15db6105c499748351d894d6b3a152e43"
+      "source_hash": "sha256:3b4b8937183d56d3c947b1fcdee30fe2f272ba32184ea0bc3a93c1fdc535ed0a",
+      "written_hash": "sha256:3b4b8937183d56d3c947b1fcdee30fe2f272ba32184ea0bc3a93c1fdc535ed0a"
     },
     {
       "anchors": [
@@ -216,6 +216,7 @@
         "the-commands",
         "what-you-see",
         "what-can-stop-you",
+        "a-checker-that-needs-a-review",
         "opening-the-explorer"
       ],
       "attribution": [],
@@ -223,8 +224,8 @@
       "omitted": [],
       "path": "handbook/releasing-a-rulebook.md",
       "rules": [],
-      "source_hash": "sha256:f8a19b9260f0e1665daf4e409efce0e5f5bfd8a919d1bd906a2baa9e79cfe83e",
-      "written_hash": "sha256:f8a19b9260f0e1665daf4e409efce0e5f5bfd8a919d1bd906a2baa9e79cfe83e"
+      "source_hash": "sha256:50a62a672d04fe9670182e26e06e20371840a4273360cdb33706b94ce98b8666",
+      "written_hash": "sha256:50a62a672d04fe9670182e26e06e20371840a4273360cdb33706b94ce98b8666"
     },
     {
       "anchors": [
