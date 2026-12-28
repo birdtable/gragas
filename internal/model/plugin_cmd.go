@@ -21,9 +21,9 @@ const (
 	CheckNotAsked = "not asked"
 )
 
-// PluginCheck is one numbered check of the plugin design's 24, with where it
+// PluginCheck is one numbered check of the plugin design, with where it
 // stands over the bundle. A failure names the check by N, so a person reads
-// which of the 24 it was.
+// which it was.
 type PluginCheck struct {
 	// N is the check's number, 1 to 26.
 	N int `json:"n"`

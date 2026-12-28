@@ -1,8 +1,9 @@
 package coreapi
 
 // The operation behind gragas plugin test: it reads one plugin bundle through
-// the port and holds it to checks C1 to C23 of the plugin design and to C25,
-// the opener's judgement. The checks are core/plugintest's; the contract
+// the port and holds it to the checks of its kind: a tool's to C1 to C23 of the
+// plugin design and to C25, the opener's judgement, and a harness plugin's to
+// C1, C2, C3, C5, C25 and C26. The checks are core/plugintest's; the contract
 // number, the features the engine speaks and the codec that writes each request
 // and reads each answer are core/wire's, and the two contexts meet here. The
 // module is the host's to
