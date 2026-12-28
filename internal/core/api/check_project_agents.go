@@ -36,7 +36,9 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 		unchecked(model.CauseFile, err)
 		return out
 	}
-	named := map[string]bool{}
+	// blocked holds, by harness, a file of it that is not there as a file: no
+	// refresh of that harness can be planned over it
+	named, blocked := map[string]bool{}, map[string]string{}
 	for _, w := range held.Written {
 		have, there, why, err := readPlaced(p.Tree, root, w.Path)
 		at := path.Join(l.Folder, w.Path)
@@ -49,7 +51,9 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 		switch {
 		case err != nil:
 			unchecked(model.CauseFile, err)
+			blocked[w.Plugin] = w.Path
 		case why != "":
+			blocked[w.Plugin] = w.Path
 			out = say.finding(out, model.GateRenderingEdited, at, at+" "+why, w.Plugin, true)
 		case state == digest.Missing:
 			out = say.finding(out, model.GateRenderingMissing, at, at+" is not there, and gragas wrote it", w.Plugin, false)
@@ -66,6 +70,12 @@ func agentChecks(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 		h, err := harnessAt(ctx, p.Trust, from, root, name)
 		if err != nil {
 			unchecked(model.CausePlugin, err)
+			continue
+		}
+		// the file is said already, and does not end the run a second time
+		if at, ok := blocked[name]; ok {
+			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: say.shown("the other agent files of the harness plugin " + name +
+				" were not held to what the release renders, until " + path.Join(l.Folder, at) + " is a file that can be read")})
 			continue
 		}
 		src.open = append(src.open, h)
@@ -108,7 +118,8 @@ func (a agentSay) shown(text string) string { return model.Shown(textSaid(a.name
 func (a agentSay) unchecked(out model.ProjectCheck, cause model.GateCause, err error) model.ProjectCheck {
 	row := model.NotChecked{Contract: true, Cause: cause}
 	msg := "the agent files were not held to what the release renders: " + err.Error()
-	if r, ok := errors.AsType[*apply.NotReadyError](err); ok && r.Hint != "" && textSaid(a.names, r.Hint) == r.Hint {
+	r, ready := errors.AsType[*apply.NotReadyError](err)
+	if ready && r.Hint != "" && textSaid(a.names, r.Hint) == r.Hint {
 		if r.Advice {
 			msg += "; " + r.Hint
 		} else {
@@ -116,7 +127,12 @@ func (a agentSay) unchecked(out model.ProjectCheck, cause model.GateCause, err e
 			row.Next = r.Hint
 		}
 	}
-	if cause == model.CausePlugin && row.Next == "" {
+	if nr, ok := errors.AsType[*project.NotReady](err); ok && row.Next == "" && textSaid(a.names, nr.Next) == nr.Next {
+		row.Next = nr.Next
+	}
+	// a harness that is not installed or not approved is cured by its own step
+	// alone, never by a list of plugins
+	if cause == model.CausePlugin && row.Next == "" && !ready {
 		row.Next = "gragas plugin list"
 	}
 	row.Msg = a.shown(msg)
@@ -140,7 +156,11 @@ func (a agentSay) typed(argv ...string) (string, bool) {
 func (a agentSay) stale(ctx context.Context, p port.Ports, src agentSource, folder string, named map[string]bool, out model.ProjectCheck) model.ProjectCheck {
 	files, err := agentsFrom(ctx, p, src)
 	if err != nil {
-		return a.unchecked(out, model.CausePlugin, err)
+		cause := model.CausePlugin
+		if _, file := errors.AsType[fileFault](err); file {
+			cause = model.CauseFile
+		}
+		return a.unchecked(out, cause, err)
 	}
 	listed := map[string]string{}
 	for _, w := range files.written {

@@ -255,7 +255,18 @@ func TestCheckWordsAStoppedRunAsItIs(t *testing.T) {
 	}
 }
 
-// Risk: a harness that fails for another reason than approval ends a run done,
+// failsQueries are assets whose saved queries do not read, so no agent file
+// renders.
+type failsQueries struct{ port.Assets }
+
+func (f failsQueries) Read(p string) ([]byte, error) {
+	if strings.HasPrefix(p, "queries/") {
+		return nil, errors.New("made-up render fault")
+	}
+	return f.Assets.Read(p)
+}
+
+// Risk: a harness that does not render ends a run done,
 // or a project with no placed agent file is held for its harness.
 func TestCheckHoldsOnlyPlacedAgentFilesToTheirHarness(t *testing.T) {
 	t.Parallel()
@@ -278,6 +289,17 @@ func TestCheckHoldsOnlyPlacedAgentFilesToTheirHarness(t *testing.T) {
 			b.Put(string(l.Root), model.PluginRef{Name: "fixture", Version: "1.0.0"}, harnessManifest("fixture", "1.0.0"), listWasm())
 			ports := w.Ports()
 			ports.Bundles = &b
+			if c.ends > 0 {
+				// approved as a row of the stand-in in memory, so the render is reached
+				bundle, err := b.Read(t.Context(), string(l.Root), model.PluginRef{Name: "fixture", Version: "1.0.0"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := ports.Trust.Approve(t.Context(), model.Approval{Digest: bundle.Read, Ref: "fixture@1.0.0", Grants: bundle.Read}); err != nil {
+					t.Fatal(err)
+				}
+				ports.Assets = failsQueries{ports.Assets}
+			}
 			a := asked()
 			a.Plugins = coreapi.AuditPlugins{
 				Plugins: failsOpen{ports.Plugins, map[string]error{"fixture": errors.New("broken")}},
@@ -300,6 +322,9 @@ func TestCheckHoldsOnlyPlacedAgentFilesToTheirHarness(t *testing.T) {
 			}
 			if c.ends > 0 && (got.Word() != model.NotReady || ending[0].Cause != model.CausePlugin || ending[0].Next == "") {
 				t.Errorf("check ended %q by %+v, want not ready with a line to type", got.Word(), ending)
+			}
+			if c.ends > 0 && !strings.Contains(ending[0].Msg, "made-up render fault") {
+				t.Errorf("the row says %q, want the render's own reason", ending[0].Msg)
 			}
 		})
 	}
