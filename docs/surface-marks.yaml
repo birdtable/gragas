@@ -1054,3 +1054,5 @@ changes:
     reason: "model.GateFinding has no Counts: each finding of a rule stands for that one rule. Internal."
   - step: "8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01"
     reason: "port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal."
+  - step: "a9dc6b7f82089f7474c4ec8e44f8bfe4314f3963231db9419adce4f69f997331"
+    reason: "model gains CausePlugin, and NotChecked gains Next, the line to type that cures a row, so placed agent files that were not held end check not ready. ProjectCheck.Word and Unjudged say so in their doc comments. Internal."

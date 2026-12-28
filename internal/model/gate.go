@@ -383,6 +383,8 @@ type GateCause string
 
 // The causes, in the order of GateCauses.
 const (
+	// CausePlugin: a harness plugin did not render the placed agent files.
+	CausePlugin GateCause = "plugin"
 	// CauseTool: a tool that has bindings could not be asked.
 	CauseTool GateCause = "tool"
 	// CauseHistory: the repository's history could not be opened or read (no
@@ -409,14 +411,15 @@ const (
 
 // GateCauses is every cause, so that a table with a line for each is whole.
 func GateCauses() []GateCause {
-	return []GateCause{CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig}
+	return []GateCause{CausePlugin, CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig}
 }
 
 // NotChecked is a row of the project check that says something was not
 // judged. A row with a Tool names a tool that has bindings and could not be
 // asked, with how many of its bindings were not judged: such a row ends the
 // run "not ready", and its Cause says why. A row with no Tool (no rule binds,
-// a part not taken, no names list named) is said and changes nothing.
+// a part not taken, no names list named) is said and changes nothing, unless
+// Contract is set on it.
 type NotChecked struct {
 	// Tool is the tool behind the row, "" for a row with none.
 	Tool string `json:"tool,omitempty"`
@@ -427,10 +430,14 @@ type NotChecked struct {
 	Left *RulesLeft `json:"left,omitempty"`
 	// Contract says the row ends the run whatever the bindings say. It is the tier contract's own for a tool it
 	// reads that no rule binds, or an unreadable Taskfile would switch the contract off, and a plugin that did
-	// not open with no rule of a tool to name it under, unless it is only not approved or not installed.
+	// not open with no rule of a tool to name it under, unless it is only not approved or not installed. It is also
+	// the row of placed agent files that were not held to what the release renders.
 	Contract bool `json:"contract,omitempty"`
 	// Cause is why the row ends the run not ready, "" for a row that does not.
 	Cause GateCause `json:"cause,omitempty"`
+	// Next is the line to type that cures this row, "" where the cause's own
+	// line does.
+	Next string `json:"-"`
 	// Msg says what was not checked, and why.
 	Msg string `json:"msg"`
 }
@@ -539,13 +546,13 @@ type OwnEntry struct {
 	Msg string `json:"msg"`
 }
 
-// Unjudged are the rows of NotChecked that have a tool behind them with at
-// least one binding not judged. A tool no rule binds leaves a row that says so and ends nothing, but a row
-// marked Contract always ends the run.
+// Unjudged are the rows of NotChecked that end the run: a row marked
+// Contract, and one of a tool with at least one binding not judged. A tool no
+// rule binds leaves a row that says so and ends nothing.
 func (p ProjectCheck) Unjudged() []NotChecked {
 	var out []NotChecked
 	for _, n := range p.NotChecked {
-		if n.Tool != "" && (n.Bindings > 0 || n.Contract) {
+		if n.Contract || n.Tool != "" && n.Bindings > 0 {
 			out = append(out, n)
 		}
 	}
@@ -553,7 +560,8 @@ func (p ProjectCheck) Unjudged() []NotChecked {
 }
 
 // Word is how check ends in a project: not ready when a tool with bindings
-// was not checked, whatever else was found; findings when one of them fails it
+// was not checked or a row is the tier contract's own, as the row of agent
+// files that were not held is, whatever else was found; findings when one of them fails it
 // (GateFinding.Fails); otherwise done.
 func (p ProjectCheck) Word() Word {
 	switch {

@@ -22,6 +22,7 @@ func nextOrder() []nextRow {
 		{model.CauseHistory, "name git in the programs.git setting, and run in the top folder of the repository", "nothing of the history is read until it opens"},
 		{model.CauseNoFiles, "git add the project's files", "the names, the counts and the file sets are read over the files git tracks"},
 		{model.CauseBase, "fetch the base ref, or set base-ref (GRAGAS_BASE_REF) to one this clone has", "the counts are held against the merge base"},
+		{model.CausePlugin, "gragas plugin list", "a plugin that was not run judges nothing"},
 		{model.CauseTool, "gragas tools", "the tool rows are judged by the tools themselves"},
 		{model.CauseNamesList, "set names-file (GRAGAS_NAMES_FILE) to a private file this account can read", "the names check reads its list first"},
 		{model.CauseText, "fix the text the ending names: it must be there, readable, under 8 MiB, owned by this account and not writable by others", "the names check reads the texts named"},
@@ -37,12 +38,16 @@ func nextOrder() []nextRow {
 // cause, as every row was before the cause was set.
 func nextOf(p model.ProjectCheck) (next, because string) {
 	held := map[model.GateCause]bool{}
+	own := map[model.GateCause]string{}
 	for _, n := range p.Unjudged() {
 		c := n.Cause
 		if c == "" {
 			c = model.CauseTool
 		}
 		held[c] = true
+		if own[c] == "" {
+			own[c] = n.Next
+		}
 	}
 	var first *nextRow
 	var more []string
@@ -62,6 +67,9 @@ func nextOf(p model.ProjectCheck) (next, because string) {
 	}
 	if len(more) > 0 {
 		because = "first the " + string(first.cause) + " cause, then " + joinWords(more) + ": " + first.why
+	}
+	if line := own[first.cause]; line != "" {
+		return line, because
 	}
 	return first.next, because
 }
