@@ -14,8 +14,9 @@ const noConfigFor = ": check looks for "
 const atTheRoot = "at the root of the repository"
 
 // AndPackages ends where the root's config was looked for, when a package with
-// none of its own is held to it: its folders were looked in too.
-const AndPackages = " and in the packages' folders"
+// none of its own is held to it: its folder was looked in too. A package with a
+// config of its own is not held to it, so the words name no other.
+const AndPackages = " and in the folder of each package held to it"
 
 // oneRule counts a fold of a single rule.
 const oneRule = "1 rule is not held"

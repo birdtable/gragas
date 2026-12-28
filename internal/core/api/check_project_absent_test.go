@@ -29,7 +29,7 @@ func TestAPluginToolWithNoConfigIsOneFinding(t *testing.T) {
 // package's folder is thought never looked for. Planted: the root alone said.
 func TestAMissingConfigNamesThePackagesFoldersLookedIn(t *testing.T) {
 	t.Parallel()
-	const where = " at the root of the repository and in the packages' folders, so 1 rule is not held: "
+	const where = " at the root of the repository and in the folder of each package held to it, so 1 rule is not held: "
 	manifest := jsonLine("format: 1\nparts: [go]\n")
 	w, l := kindsProject(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{"pkg/.gragas/manifest.json": manifest})
 	byRow, err := checkIn(t, w, l, packages())
@@ -37,7 +37,21 @@ func TestAMissingConfigNamesThePackagesFoldersLookedIn(t *testing.T) {
 		t.Fatal(err)
 	}
 	byPlugin := astGrepCheckOf(t, goRules(evalRule), map[string]string{"rules/a.yml": asSet, "pkg/.gragas/manifest.json": manifest})
-	for name, got := range map[string]model.ProjectCheck{"a tool read by its row": byRow, "a tool read by its plugin": byPlugin} {
+	// of two packages, one has a config of its own: its folder is held to that
+	w, l = kindsProject(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{
+		"pkg/.gragas/manifest.json": manifest, "own/.gragas/manifest.json": manifest,
+		"own/Taskfile.yml": "version: '3'\ntasks:\n  gate:\n    cmds: ['true']\n",
+	})
+	rowOfTwo, err := checkIn(t, w, l, packages())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pluginOfTwo := astGrepCheckOf(t, goRules(evalRule), map[string]string{
+		"rules/a.yml": asSet, "pkg/.gragas/manifest.json": manifest, "own/.gragas/manifest.json": manifest,
+		"own/sgconfig.yml": "ruleDirs: [rules]\n", "own/rules/a.yml": asSet,
+	})
+	for name, got := range map[string]model.ProjectCheck{"a tool read by its row": byRow, "a tool read by its plugin": byPlugin,
+		"a row, of two packages": rowOfTwo, "a plugin, of two packages": pluginOfTwo} {
 		found := ofKind(got, model.GateToolConfig)
 		if len(found) != 1 || !strings.Contains(found[0].Msg, where) || strings.Contains(found[0].Fix, "one like it") {
 			t.Errorf("%s: findings = %+v", name, found)
