@@ -173,3 +173,32 @@ func TestAFreshCopysPlanIsOneUnderEveryNamesList(t *testing.T) {
 		t.Errorf("the digest moves with the list: %s and %s", digests[0], digests[1])
 	}
 }
+
+// TestAListedNameAcrossTheCutIsNotDrawnInPartByInit: a listed name that
+// crosses byte 60 of a replaced line is masked before the line is cut, so no
+// part of it is shown. Risk: the head of a private name on the screen, with the
+// plan asked about. Planted: init's section with no shown form.
+func TestAListedNameAcrossTheCutIsNotDrawnInPartByInit(t *testing.T) {
+	t.Parallel()
+	w, root, f := placingWorld(t, placingRelease(t))
+	if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done {
+		t.Fatalf("the first init = %+v", out)
+	}
+	writeInto(t, w, root, placedAt, strings.Repeat("a", 55)+" zorbquux\n")
+	w.SeedOutside("/names", "zorbquux\n")
+	f.Fresh, f.NamesFile = true, "/names"
+	out, ok := newProjectInit(t, w, root, f, true).Preview(t.Context())
+	if !ok {
+		t.Fatalf("preview = %+v, %+v", out, out.Refusal)
+	}
+	for _, s := range out.Plan.Sections {
+		if !strings.Contains(strings.Join(s.Lines, "\n"), "is replaced by the release's") {
+			continue
+		}
+		if s.Shown == nil || strings.Contains(strings.Join(s.Shown.Lines, "\n"), "zorb") || !strings.Contains(strings.Join(s.Lines, "\n"), "zorb") {
+			t.Errorf("the plan holds %q and shows %+v", s.Lines, s.Shown)
+		}
+		return
+	}
+	t.Fatalf("no section names the replaced file: %+v", out.Plan.Sections)
+}
