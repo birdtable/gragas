@@ -776,7 +776,7 @@ layers:
       - internal/rendered
       - internal/sharedrow
       - internal/wcag
-    holds: "ordered (YAML values with their lines, the one YAML owner), model (types only), markdown (the one Markdown owner), wcag (the one WCAG contrast ratio, read by the terminal's palette check and the token generator's), rendered (the splice of a text between two marker lines and the compare of rendered files with the tree), sharedrow (what a shared row's owner exclusion matches in the lint file: the generator that renders it and the count that leaves it out both call it)"
+    holds: "ordered (YAML values with their lines, the one YAML owner), model (types only), markdown (the one Markdown owner), wcag (the one WCAG contrast ratio, read by the terminal's palette check and the token generator's), rendered (the compare of rendered files with the tree), sharedrow (what a shared row's owner exclusion matches in the lint file: the generator that renders it and the count that leaves it out both call it)"
     template: "a leaf package"
     product: "internal/ordered and internal/rendered stay in gragas until a second live program needs them; platform builds no YAML and no text package; internal/markdown, internal/sharedrow and internal/wcag are gragas's too, and no platform home is named for them in this table"
     may: []
@@ -1042,7 +1042,7 @@ layers:
     kind: pure
     packages:
       - internal/slots
-    holds: "slots: the join of a preset's base and a project's overrides into the project's lint file, by the slot lines the base carries (`# slot <name> begin` and `end`); the one reader of those lines, called by gragas preset for a project and by gragas-dev layers for gragas's own repository, which fills the slots its table owns through a callback"
+    holds: "slots: the join of a preset's base and a project's overrides into the project's lint file, by the slot lines the base carries (`# slot <name> begin` and `end`), which go-files' splice reads and fills; called by gragas-dev layers for gragas's own repository, which hands in the text of the slots its table owns as overrides"
     template: "a leaf package"
     product: "gragas's: the slot lines are the golangci-lint preset's own format; no platform home is named in this table"
     may:
@@ -1250,12 +1250,15 @@ external:
       - {owner: internal/core/asking, why: "the shipped saved queries are rows of JSON lines, read through it"}
       - {owner: internal/host/store, why: "load.Lines answers a *jsonl.LineError for a bad line, and the adapter reads its Line to name it in the refusal"}
       - {owner: internal/scaletest, why: "the generator reads its seed rows and writes the rows it repeats through it, in place of a codec of its own", files: [scaletest.go]}
-  # The slot lines of a lint preset are read and filled by go-files' splice,
-  # over the bytes the caller hands it: the package does no I/O, so a pure
-  # package may import it.
+  # The lines between two marker lines of a text, and the slot lines of a lint
+  # preset, are read and filled by go-files' splice, over the bytes the caller
+  # hands it: the package does no I/O, so a pure package may import it.
   - path: github.com/birdtable/go-files/splice
-    owner: internal/slots
+    owner: internal/dev/layers
     pure: true
+    also:
+      - {owner: internal/cli/root, why: "the README's command table is written between its two marker lines through splice.Splice", files: [describe.go]}
+      - {owner: internal/slots, why: "the slot lines of a lint preset are read and filled through splice.Slots", files: [slots.go]}
   # The published tables are go-sql ddl.Table values: the contract context
   # declares them and holds their goldens, and ddl imports the standard library
   # alone, so the package stays pure. The Store port takes the values as they
