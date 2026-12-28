@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -23,10 +24,10 @@ func TestTheRemedyOfAMissingTaskfileSaysWhatToWrite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "write Taskfile.yml with a task under tasks: for each tier named here, then run the check again, " +
-		"which names what each still lacks; or write an exception for the rule with its end day in " + project.ExemptionsFile
-	if f := ofKind(got, model.GateTierContract); len(f) != 1 || f[0].Fix != want {
-		t.Errorf("findings of the tiers = %+v, want one with the fix %q", f, want)
+	want := "write Taskfile.yml as below, or write an exception for the rule with its end day in " +
+		project.ExemptionsFile + "\nversion: '3'\ntasks:\n"
+	if f := ofKind(got, model.GateTierContract); len(f) != 1 || !strings.HasPrefix(f[0].Fix, want) {
+		t.Errorf("findings of the tiers = %+v, want one whose fix begins %q", f, want)
 	}
 }
 

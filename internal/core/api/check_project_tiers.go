@@ -60,11 +60,15 @@ func (in tierInput) judge() tierJudged {
 func (t *tierJudged) addTo(out model.ProjectCheck, repo fs.FS, ask ProjectAsk, bs []audit.Binding) (judged model.ProjectCheck, holds func(string) bool) {
 	for _, f := range t.result.Findings {
 		cf := ConfigFinding(f)
-		mend := "mend what this names,"
-		if f.Key == "tiers" { // the one finding of a Taskfile that is not there
-			mend = "write " + cf.File + " with a task under tasks: for each tier named here, then run the check again, which names what each still lacks;"
+		mend, paste := "mend what this names,", ask.Tiers.table.Entries(f.Key, declaredSystems(repo))
+		switch {
+		case f.Key == "tiers": // the one finding of a Taskfile that is not there
+			mend, paste = "write "+cf.File+" as below,", ask.Tiers.table.FirstTaskfile(declaredSystems(repo))
+		case len(paste) > 0:
+			mend = "add the cmds entry below to the task,"
 		}
-		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateTierContract, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, mend+" or write an exception for the rule with its end day in "+project.ExemptionsFile)))
+		fix := strings.Join(slices.Concat([]string{mend + " or write an exception for the rule with its end day in " + project.ExemptionsFile}, paste), "\n")
+		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateTierContract, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, fix)))
 	}
 	for _, e := range t.result.Exempt {
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
