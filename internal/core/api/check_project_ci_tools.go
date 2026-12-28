@@ -32,6 +32,13 @@ type ciTools struct {
 	today   string
 	// words are what the pinned release fills a run line with.
 	words runWords
+	// notHeldRuns are the findings of the tools whose line runs a copy that was
+	// not held to the lock (installedRead).
+	notHeldRuns func(tools []string) []model.GateFinding
+	// others are the tools of other parts than every unit's, and shipped are the
+	// manifests the release ships of a tool and why each other was not read.
+	others  map[string]bool
+	shipped func(tool string) ([]plugin.Tool, []error)
 }
 
 // commandInCI is the command a CI job runs for tool over the whole tree, ""
@@ -186,6 +193,7 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 		return out
 	}
 	out, unknown := c.unplugged(ctx, in, places, mask, out)
+	out = c.ofOthers(in, places, mask, out)
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
 		must := mustHeldBy(c.book, c.inPlay, []string{tool}, c.waived)
 		switch m := c.manifests[tool]; {

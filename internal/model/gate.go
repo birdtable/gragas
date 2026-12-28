@@ -139,7 +139,7 @@ func failingKinds() []GateKind {
 		GateInstalledFileDiffers, GateBaselinePastZeroBy, GateBaselineGrown, GateProjectCheckMissing,
 		GateRenderingEdited, GateRenderingMissing, GateWiringMissing, GatePlacedOutOfDate, GateNotJudged,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened,
-		GateCheckPublisher, GatePackageNotTaken, GateLockChanged}
+		GateCheckPublisher, GatePackageNotTaken, GateLockChanged, GateReleaseNotHeld}
 }
 
 // Fails says whether f ends a project's check on findings.
@@ -314,6 +314,10 @@ const (
 	// GateLockChanged is a lock whose fingerprint is not the merge base's, its
 	// release and version the same: one release has one fingerprint.
 	GateLockChanged GateKind = "lock-changed"
+	// GateReleaseNotHeld is a tool whose CI line runs a file of the installed
+	// release, and a check that could not hold that copy to the lock. It always
+	// ends the run on findings.
+	GateReleaseNotHeld GateKind = "release-not-held"
 )
 
 // ProjectKinds are the kinds of the project check, in the order a listing
@@ -326,7 +330,7 @@ func ProjectKinds() []GateKind {
 		GateRenderingStale, GateRenderingEdited, GateRenderingMissing, GateWiringMissing,
 		GatePlacedOutOfDate, GateNotJudged, GateCitedRuleMissing,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened, GateCheckPublisher,
-		GatePackageNotTaken, GatePackageNotThere, GateLockChanged}
+		GatePackageNotTaken, GatePackageNotThere, GateLockChanged, GateReleaseNotHeld}
 }
 
 // ProjectCheckID is the id SARIF names a finding of the project check of kind
@@ -447,9 +451,15 @@ type ProjectCheck struct {
 	// Wiring are the printed wiring lines the check read the project's files
 	// for, whether present or not, none when no line names a file it reads.
 	Wiring []WiringSeen `json:"wiring,omitempty"`
-	// Own are the entries the project's own settings add to the files a release
-	// places, or change in them: information, which ends no run.
+	// Own are the entries of the project's own settings, each with how it
+	// stands to the release's: information, which ends no run.
 	Own []OwnEntry `json:"own,omitempty"`
+	// Suppressed counts the rules the project's ignore comments and ignore
+	// files silence, by rule: nil where not all of them were looked at.
+	Suppressed []SuppressedRule `json:"suppressed,omitzero"`
+	// OwnCounted says every tool's own lines were looked at, so Own holds
+	// all of them.
+	OwnCounted bool `json:"-"`
 	// Names hides the listed names in a document made of this check, nil for
 	// none. The fields here keep the true text, which is what was judged.
 	Names interface{ Mask(string) string } `json:"-"`
@@ -480,6 +490,15 @@ type ProjectCheck struct {
 	Holds *HoldsRecord `json:"-"`
 }
 
+// SuppressedRule is how often a project silences one rule in its tools' own
+// comments and ignore files.
+type SuppressedRule struct {
+	Rule RuleID `json:"rule"`
+	// Count is all of them, Uncited those no waiver clears.
+	Count   int `json:"count"`
+	Uncited int `json:"uncited"`
+}
+
 // OwnWord is how an entry of a project's own settings stands to the release's.
 type OwnWord string
 
@@ -493,9 +512,16 @@ const (
 	// OwnWeaker is one the release has on that the project has with a lower
 	// severity, or with a value the tool's plugin ranks weaker.
 	OwnWeaker OwnWord = "weaker"
+	// OwnCovered is one the release holds already.
+	OwnCovered OwnWord = "covered"
+	// OwnTwice is a line without effect, for the project's own files set the
+	// same thing again.
+	OwnTwice OwnWord = "twice"
+	// OwnUnjudged is one the tool's plugin can't rank against the release's.
+	OwnUnjudged OwnWord = "unjudged"
 )
 
-// OwnEntry is one entry of a tool that a project's own settings add or change.
+// OwnEntry is one entry of a tool that a project's own settings hold.
 type OwnEntry struct {
 	// File is the project's settings file, by its path from the root.
 	File string `json:"file"`

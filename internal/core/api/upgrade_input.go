@@ -64,7 +64,7 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 		Install: install,
 
 		Fingerprint: to.held.Hash,
-		Behind:      vouched(to.held, r.l.Pin.Rulebook, t.version, to.held.Hash),
+		Behind:      vouched(to.held, r.l.Pin.Rulebook, t.version, to.held.Hash) + buildSaid(builds, to.held, r.l.Pin.Rulebook, t.version),
 	}
 	if r.l.Pin.Version != t.version {
 		in.Pin = &project.PinMove{File: r.l.PinPath, From: r.l.Pin.Version}
@@ -72,5 +72,5 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 	if code.moves() {
 		in.Publishers = &project.PublishersMove{File: r.l.PinPath, From: r.l.Pin.Publishers, To: code.answer.Publishers}
 	}
-	return upgradeGot{in: in, code: code, src: src, to: to}, nil
+	return upgradeGot{in: in, code: code, src: src, to: to, place: buildPlace(builds, r.lock.Package)}, nil
 }

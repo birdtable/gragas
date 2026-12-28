@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	testenv "github.com/birdtable/go-testkit"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // standinRun is crashRun with no flag of its own.
@@ -22,6 +24,7 @@ func standinRun(t *testing.T, dir string, env map[string]string, args ...string)
 // before them.
 func crashRun(t *testing.T, dir string, env map[string]string, flags []string, args ...string) result {
 	t.Helper()
+	onRunnerAlone(t, configtest.Inherited(), args)
 	env = maps.Clone(env)
 	env["COLUMNS"] = "200"
 	placedEnv := placed(env)

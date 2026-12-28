@@ -21,7 +21,7 @@ func TestABindIsKeptInTheHistory(t *testing.T) {
 		return line, nil
 	}
 	_, p, root := stepWorld(t, stepBook(stepRule(model.Must, model.Trial)), nil)
-	has := func(context.Context, model.Binding) ([]plugin.Entry, []string, error) {
+	has := func(context.Context, model.Binding, bool) ([]plugin.Entry, []string, error) {
 		return []plugin.Entry{{Key: "errorlint", On: true}}, nil, nil
 	}
 	plan, err := coreapi.PlanRuleBind(context.Background(), p, coreapi.BindAsk{Root: root, Who: "me", Record: record, Entries: has},

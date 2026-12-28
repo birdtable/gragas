@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/config"
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	hoststore "github.com/birdtable/gragas/internal/host/store"
@@ -117,6 +118,12 @@ func lineBookUnder(t *testing.T, names string) (string, func(...string) (int, st
 	if names != "" {
 		cfg.NamesFile = names
 	}
+	return lineBookOver(t, cfg)
+}
+
+// lineBookOver is lineBook over cfg, whose folders a test looks into.
+func lineBookOver(t *testing.T, cfg config.Config) (string, func(...string) (int, string)) {
+	t.Helper()
 	// The state folder is trusted only where no other account may write.
 	if err := os.Chmod(filepath.Dir(cfg.StateDir), 0o700); err != nil {
 		t.Fatal(err)

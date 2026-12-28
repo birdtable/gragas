@@ -62,7 +62,7 @@
         "checker_second_reviewer": {"type": "boolean"},
         "checker_proof": {"enum": ["isolated", "sandboxed"], "description": "the proof level third-party checker code must reach"},
         "decision_required": {"type": "boolean"},
-        "trial_releases": {"type": "integer", "minimum": 1, "description": "the longest a trial lasts, in releases"},
+        "trial_releases": {"type": "integer", "minimum": 1, "description": "the releases a trial's window takes; the window takes 30 days too"},
         "review_days": {"type": "integer", "minimum": 1, "description": "the default cadence of review-by"}
       }
     },

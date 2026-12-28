@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
@@ -44,7 +45,7 @@ func TestAReleaseOfACheckerBuiltAgainWhileItIsReadIsRefused(t *testing.T) {
 	}{
 		"a built check": {checker: "house-eslint", dir: ownerESLint, file: "index.js",
 			files: map[string]string{"index.js": "export default {other: 1}\n", "rules/no-x.js": "export const x = 1\n"}},
-		"the Go analyzers": {checker: coreapi.GoAnalyzers, dir: "/owner/analyzers", file: "wrap/wrap.go",
+		"the Go analyzers": {checker: release.GoAnalyzers, dir: "/owner/analyzers", file: "wrap/wrap.go",
 			files: map[string]string{"go.mod": "module house/analyzers\n", "wrap/wrap.go": "package wrap\n\nvar X int\n"}},
 	} {
 		t.Run(name, func(t *testing.T) {

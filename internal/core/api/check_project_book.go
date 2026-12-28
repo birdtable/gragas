@@ -109,7 +109,7 @@ func bookReady(rep BookReport, l project.Loaded) error {
 func tagsLacking(b model.Book, declared []string) []string {
 	have := map[string]bool{}
 	for _, t := range b.Vocabulary.Tags {
-		have[project.TagName(t.Dimension, t.ID)] = true
+		have[model.TagName(t.Dimension, t.ID)] = true
 	}
 	return slices.DeleteFunc(slices.Clone(project.ScopeFrom(declared).Tags), func(t string) bool { return have[t] })
 }

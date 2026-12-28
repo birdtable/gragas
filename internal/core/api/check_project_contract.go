@@ -70,9 +70,10 @@ func (p *pluginTools) namingUnopened(ctx context.Context, root model.Root, bs []
 }
 
 // leftUnnamed are the rows that name the plugins which did not open where every
-// row of unopened, which said why, is of a tool gone says is of no unit's parts.
+// row of unopened with rules bound, which said why, is of a tool gone says is of
+// no unit's parts. A row with none bound names no plugin.
 func (p pluginTools) leftUnnamed(unopened []model.NotChecked, gone map[string]bool) []model.NotChecked {
-	if p.naming == nil || slices.ContainsFunc(unopened, func(n model.NotChecked) bool { return !gone[n.Tool] }) {
+	if p.naming == nil || slices.ContainsFunc(unopened, func(n model.NotChecked) bool { return n.Bindings > 0 && !gone[n.Tool] }) {
 		return nil
 	}
 	return p.naming()

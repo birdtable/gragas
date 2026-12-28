@@ -195,6 +195,7 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	}
 	u.targets = append(append(u.targets, w.placed.Targets...), w.agents.targets...)
 	next := w.nextLock(u.in, got.to.held)
+	next.Package = got.place
 	if w.folders != nil {
 		next.Plugins, next.Written = w.agents.plugins, w.agents.written
 	}

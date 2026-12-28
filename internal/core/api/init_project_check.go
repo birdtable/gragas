@@ -70,6 +70,11 @@ func (f ProjectInit) releaseProblem() string {
 	case f.ContentHash != "" && !strings.HasPrefix(f.ContentHash, release.TreeHash):
 		return "--content-hash is the sum of the release's tree, t2: and 64 hex digits: a pin holds no other"
 	}
+	if f.Installed.named() != "" {
+		if err := f.Installed.Check(); err != nil {
+			return err.Error()
+		}
+	}
 	return ""
 }
 
