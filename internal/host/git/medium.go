@@ -148,6 +148,9 @@ func (g *Git) remoteTagNames(ctx context.Context, src value) ([]string, error) {
 			host, port := hostOf(src.text)
 			return nil, knownHosts(host, port).refused("ssh found that the account's known_hosts holds no key, or another key, for the host " + host + " (port " + cmp.Or(port, "22") + ")")
 		}
+		if errors.Is(err, gitrun.ErrDeadline) {
+			return nil, g.lateListing(err)
+		}
 		return nil, g.answer("git ls-remote of the source's tags failed", err)
 	}
 	var names []string
@@ -159,6 +162,19 @@ func (g *Git) remoteTagNames(ctx context.Context, src value) ([]string, error) {
 		names = append(names, name)
 	}
 	return names, nil
+}
+
+// lateListing is err, a listing that ended at the deadline, as a *Failed
+// that says the host was not in time, over gitrun's own cause.
+func (g *Git) lateListing(err error) error {
+	if f, ok := errors.AsType[*gitrun.Failed](err); ok {
+		err = f.Err
+	}
+	out := g.failed(port.ErrListingLate.Error(), err)
+	if f, ok := errors.AsType[*Failed](out); ok {
+		f.late = true
+	}
+	return out
 }
 
 // isFolder says whether from is a versions folder: a path, never a URL.
