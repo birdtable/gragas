@@ -44,7 +44,7 @@ func TestTheSourceAndDecisionGoldens(t *testing.T) {
 		{"decision-new-apply-80", 0, apply(decision)},
 		{"rule-new-source-80", 6, rule},
 		{"rule-new-source-apply-80", 0, apply(rule)},
-		{"", 0, []string{"source", "new", "--slug", "review-comments", "--source-kind", "guide", "--title", "Code Review Comments",
+		{"source-new-second-apply-80", 0, []string{"source", "new", "--slug", "review-comments", "--source-kind", "guide", "--title", "Code Review Comments",
 			"--locator", "https://go.dev/wiki/CodeReviewComments", "--apply"}},
 		{"rule-edit-source-80", 6, edit},
 		{"rule-edit-source-apply-80", 0, apply(edit)},
@@ -53,8 +53,6 @@ func TestTheSourceAndDecisionGoldens(t *testing.T) {
 		if r.code != tc.code {
 			t.Errorf("%v: exit %d, want %d\n%s%s", tc.args, r.code, tc.code, r.stdout, r.stderr)
 		}
-		if tc.name != "" {
-			uitest.Golden(t, tc.name, scrub(transcript(tc.args, r), dir))
-		}
+		uitest.Golden(t, tc.name, scrub(transcript(tc.args, r), dir))
 	}
 }
