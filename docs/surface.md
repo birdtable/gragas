@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:79d8377016903325c084c372fbd40dbadc6287481847ed30f3693f7bf0038983`
+Listing digest: `sha256:46687be58de2813df0c3967f71ee267402ff28645a50360c3417d6a9bdb6c205`
 
-Listing sum: `26848000bb8636d4735a3df61449193a72a74a119faf67c5d12d77e1d847d0b2`
+Listing sum: `c58cc964667b89221df46423ca6a2f4ac765a12e2a7a4d0e786fcc5f3cf27602`
 
 ## internal/port
 
