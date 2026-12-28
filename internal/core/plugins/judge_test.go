@@ -474,6 +474,7 @@ func TestJudgeHoldsPresetReadbackToItsLimits(t *testing.T) {
 		plant     func(m *plugin.Tool)
 		path, say string
 	}{
+		"a scope of one package":                  {with(plugin.PresetReadback{Scope: new("package")}), "/build/readback/scope", "the one word it takes"},
 		"a readback with no member":               {with(plugin.PresetReadback{}), "/build/readback", "holds no member"},
 		"an empty defaults":                       {with(plugin.PresetReadback{Defaults: []string{}}), "/build/readback/defaults", "is empty"},
 		"more defaults than the bound":            {with(plugin.PresetReadback{Defaults: over}), "/build/readback/defaults", "the bound is 1024"},
@@ -496,6 +497,7 @@ func TestJudgeHoldsPresetReadbackToItsLimits(t *testing.T) {
 		}
 	}
 	for name, r := range map[string]plugin.PresetReadback{
+		"scope alone":                        {Scope: new("repository")},
 		"severity alone":                     {Severity: new(false)},
 		"defaults in byte order":             {Defaults: []string{"B", "a", "b"}},
 		"severity and defaults":              {Severity: new(true), Defaults: []string{"gofmt", "govet"}},

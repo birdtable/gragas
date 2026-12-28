@@ -337,6 +337,7 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 	rule := readbackOf(o)
 	var what, said []string
 	golden := 0
+	differ := false
 	for _, c := range read(b, plugin.OpBuild) {
 		var r plugin.BuildResponse
 		if c.resp.Ok == nil || r.FromCanon(c.resp.Ok) != nil {
@@ -347,6 +348,7 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 			continue
 		}
 		golden++
+		differ = differ || keysDiffer(req)
 		have, reads, found := recordedHave(b, req.ToolVersion)
 		if !found {
 			return skipped(23, fmt.Sprintf("no entries case for tool version %s holds a recorded run (have) to read %s back with", req.ToolVersion, c.name))
@@ -354,16 +356,27 @@ func roundTrip(ctx context.Context, b Bundle, o canon.Object) model.PluginCheck 
 		if _, _, ok := readPlace(have); reads && !ok {
 			return skipped(23, fmt.Sprintf("the recorded runs for tool version %s end at round 2 step 15, where no step is left to hand the files of %s over in", req.ToolVersion, c.name))
 		}
-		red, lines := rule.readBack(ctx, b.Plugin, c.name, req, recording{have, reads}, r)
+		red, lines := rule.reader()(ctx, b.Plugin, c.name, req, recording{have, reads}, r)
 		what, said = append(what, red...), append(said, lines...)
 	}
-	if golden == 0 {
+	if rule.repository && !differ {
+		what = append(what, "no build golden has two packages that ask for different keys, which a manifest whose readback scope is repository needs")
+	} else if golden == 0 {
 		return skipped(23, "testdata/cases holds no build golden to read back")
 	}
 	out := result(23, what)
 	// what was not compared is said after what is wrong, and fails nothing
 	out.What = append(out.What, said...)
 	return out
+}
+
+// reader is how a build golden is read back: package by package, or once for
+// the repository.
+func (rb readbackRule) reader() func(context.Context, Caller, string, *plugin.BuildRequest, recording, plugin.BuildResponse) ([]string, []string) {
+	if rb.repository {
+		return rb.readRepository
+	}
+	return rb.readBack
 }
 
 // plain is whether the files req asks for are its entries and nothing else.
@@ -392,6 +405,8 @@ type readbackRule struct {
 	// fromFile is whether the request hands the plugin a settings file among
 	// its inputs; diff's caller sets it.
 	fromFile bool
+	// repository is whether the tool has one config for the whole repository.
+	repository bool
 }
 
 // readbackOf reads the declaration from the manifest; a manifest with none
@@ -406,6 +421,7 @@ func readbackOf(o canon.Object) readbackRule {
 	if r.FromCanon(p["readback"]) != nil {
 		return rule
 	}
+	rule.repository = r.Scope != nil
 	if r.Severity != nil {
 		rule.severity = *r.Severity
 	}

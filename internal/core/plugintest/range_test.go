@@ -794,3 +794,13 @@ func TestOptionsOfASettingsFileAreSaidAndNotCompared(t *testing.T) {
 		}
 	}
 }
+
+// TestARepositoryReadbackNeedsAGoldenOfTwoPackagesThatDiffer: a manifest whose
+// readback scope is repository is red with goldens of one package alone.
+func TestARepositoryReadbackNeedsAGoldenOfTwoPackagesThatDiffer(t *testing.T) {
+	t.Parallel()
+	same := func(k plugin.Entry) []plugin.Entry { return []plugin.Entry{k} }
+	if c, said := sayC23(t, withReadback(t, "    scope: repository\n", same)); c.Status != model.CheckFailed || !strings.Contains(said, "two packages that ask for different keys") {
+		t.Errorf("C23 with goldens of one package: %s %s, want failed", c.Status, said)
+	}
+}
