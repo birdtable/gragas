@@ -83,7 +83,9 @@ func (u *upgradePackages) ofLock(ctx context.Context, p port.Ports, rs Releases,
 	}
 	want := pin.want()
 	want.NeedHash = true
-	filled, err := release.Filled(ctx, p.Medium, want)
+	// The hash is the lock's. The tag confirms it below, before the copy is
+	// read, so no package is named here to fill one.
+	filled, err := lookedUp(ctx, p, want, "", "")
 	if errors.Is(err, port.ErrNotFetched) {
 		return readPinned(ctx, p, rs, pin)
 	}

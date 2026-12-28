@@ -159,7 +159,9 @@ func (i *InitPackage) read(ctx context.Context, p port.Ports, rs Releases, pin p
 		return readPinned(ctx, p, rs, pin)
 	}
 	if name == "" {
-		if _, err := release.Filled(ctx, p.Medium, want); errors.Is(err, port.ErrNotFetched) {
+		// The hash is the project's own and no tag has confirmed it yet, so this
+		// only asks whether a copy is there: no package is named to fill one.
+		if _, err := lookedUp(ctx, p, want, "", ""); errors.Is(err, port.ErrNotFetched) {
 			return readPinned(ctx, p, rs, pin)
 		}
 	}
@@ -192,31 +194,25 @@ func (i *InitPackage) read(ctx context.Context, p port.Ports, rs Releases, pin p
 	return got, err
 }
 
-// copied is the copy in the releases cache that an install filled with the
-// release want names, filled now from the package at at where there is none.
+// copied is the copy in the releases cache of the release want names, as
+// looking finds it, filled now from the package at at where there is none. The
+// hash of want is the one the source's tag stated (vouched). A package that is
+// not the release is a refusal, and never a release that is not fetched, which
+// would lead on to the source.
 func (i *InitPackage) copied(ctx context.Context, p port.Ports, want release.Want, at string) (model.Placed, error) {
-	got, err := release.Filled(ctx, p.Medium, want)
-	if err == nil {
-		return got, nil
+	got, err := lookedUp(ctx, p, want, i.Root, at)
+	if left, ok := errors.AsType[*packageLeft](err); ok {
+		return model.Placed{}, notTheRelease(at, want.Name+" "+want.Version, left.why)
 	}
-	if at == "" || !errors.Is(err, port.ErrNotFetched) {
+	if errors.Is(err, port.ErrNotFetched) {
 		return model.Placed{}, fmt.Errorf("look in the releases cache: %w", err)
 	}
-	got, err = i.installed(p, at).release(ctx, want)
-	if ctx.Err() != nil {
-		return model.Placed{}, ctx.Err()
-	}
-	if err != nil {
-		return model.Placed{}, notTheRelease(at, want.Name+" "+want.Version, err)
-	}
-	return got, nil
+	return got, err
 }
 
-// installed is the package at at.
+// installed is the package at at, to compare: it fills nothing.
 func (i *InitPackage) installed(p port.Ports, at string) installedPackage {
-	return installedPackage{tree: p.Tree, root: i.Root, at: at, fill: func(ctx context.Context, pkg model.Root, want release.Want) (model.Placed, error) {
-		return release.Fill(ctx, p.Medium, p.Tree, pkg, want)
-	}}
+	return installedPackage{tree: p.Tree, root: i.Root, at: at}
 }
 
 // notTheRelease is the refusal of the package at at in place of the release

@@ -43,9 +43,11 @@ func (*unconfirmedCopy) next() string {
 func filledCopy(ctx context.Context, p port.Ports, rs Releases, pin pinned) (release.Fetched, error) {
 	want := pin.want()
 	want.NeedHash = true
-	copied, err := release.Filled(ctx, p.Medium, want)
+	// The hash is the typed one. The tag is asked below, before anything of the
+	// copy is shown, so no package is named here to fill one.
+	copied, err := lookedUp(ctx, p, want, "", "")
 	if err != nil {
-		return release.Fetched{}, fmt.Errorf("look for a filled copy: %w", err)
+		return release.Fetched{}, err
 	}
 	pin.through = copyOf{Medium: p.Medium, copied: copied}
 	got, err := heldCopy(ctx, p, rs, pin)
