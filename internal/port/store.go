@@ -13,6 +13,12 @@ import (
 // second statement, a pragma or an attach. Nothing it names ran.
 var ErrNotSelect = errors.New("the query is not one SELECT")
 
+// ErrReachesFile is what Rulebook.Select's error matches, with ErrNotSelect,
+// when the engine refuses a query that reaches for a file or an address. A
+// query that needs more memory than it may take reaches for one too, to spill,
+// and the engine says the same of both.
+var ErrReachesFile = errors.New("the query reaches for a file, to read it or to spill past its memory")
+
 // ErrRulebookRefused is what Store.Load's error matches when it refuses the rulebook
 // itself: no tables, a file not in the form a table names, a row that breaks a
 // key, a check that returns a row. An error that does not match it is the

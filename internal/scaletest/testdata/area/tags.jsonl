@@ -1,2 +1,2 @@
 {"tag_id":"dir-{area}","dimension_id":"area","description":"The files of area {area}."}
-{"tag_id":"area-{area}","dimension_id":"part","description":"The rules of area {area}."}
+{"tag_id":"{part}","dimension_id":"part","description":"The rules of area {area}."}

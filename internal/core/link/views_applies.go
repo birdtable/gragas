@@ -43,10 +43,30 @@ WHERE a.verdict = 'applies'`},
 		{Name: prefix + "package_rules", Query: `SELECT a.package_id, a.rule_id, s.scope_id
 FROM rule_answers a JOIN ` + from + ` r USING (rule_id) LEFT JOIN rule_scopes s USING (rule_id)
 WHERE a.verdict = 'applies'`},
-		{Name: prefix + "file_rules", Query: `SELECT f.path, p.rule_id, p.scope_id
-FROM files f JOIN ` + prefix + `package_rules p USING (package_id)
-WHERE (NOT EXISTS (SELECT 1 FROM rule_globs g WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND NOT g.is_exemption)
-    OR EXISTS (SELECT 1 FROM rule_globs g JOIN glob_files m USING (pattern) WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND NOT g.is_exemption AND m.path = f.path))
-  AND NOT EXISTS (SELECT 1 FROM rule_globs g JOIN glob_files m USING (pattern) WHERE g.package_id = p.package_id AND g.rule_id = p.rule_id AND g.is_exemption AND m.path = f.path)`},
+		// A rule with a path glob starts from the files its globs match, and one
+		// with none from its package's files. Every file of a package joined
+		// with every rule of it, to be filtered after, is a product the engine
+		// holds, and a large rulebook's is past the memory a query may take.
+		// The second half takes m.path, so that a filter on the path reaches the
+		// matches. It reads the globs by their number for each rule: two globs
+		// of one rule may match one file, which holds the rule once.
+		{Name: prefix + "file_rules", Query: `SELECT h.path, h.rule_id, h.scope_id FROM (
+  SELECT f.path, p.package_id, p.rule_id, p.scope_id
+  FROM files f JOIN (SELECT * FROM ` + prefix + `package_rules q WHERE NOT EXISTS
+      (SELECT 1 FROM rule_globs g WHERE g.package_id = q.package_id AND g.rule_id = q.rule_id AND NOT g.is_exemption)) p USING (package_id)
+  UNION ALL
+  SELECT m.path, p.package_id, p.rule_id, p.scope_id
+  FROM (` + globMatches("n.globs = 1", "") + `
+    UNION ALL ` + globMatches("n.globs > 1", "DISTINCT ") + `) m
+  JOIN ` + prefix + `package_rules p USING (package_id, rule_id) JOIN files f USING (path, package_id)) h
+WHERE NOT EXISTS (SELECT 1 FROM rule_globs g JOIN glob_files m USING (pattern) WHERE g.package_id = h.package_id AND g.rule_id = h.rule_id AND g.is_exemption AND m.path = h.path)`},
 	}
+}
+
+// globMatches is each file a rule's path globs match, for the rules whose
+// number of them, n.globs, is as which says.
+func globMatches(which, distinct string) string {
+	return `SELECT ` + distinct + `g.package_id, g.rule_id, m.path FROM rule_globs g
+    JOIN (SELECT package_id, rule_id, count(*) AS globs FROM rule_globs WHERE NOT is_exemption GROUP BY package_id, rule_id) n USING (package_id, rule_id)
+    JOIN glob_files m USING (pattern) WHERE NOT g.is_exemption AND ` + which
 }

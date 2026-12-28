@@ -273,18 +273,18 @@ func selected(ctx context.Context, rb port.Rulebook, q model.QueryAsk, name stri
 }
 
 // notAnswered is err, which the store answered q with, as the query's refusal:
-// the query was typed by the caller, so what stops it is theirs to mend. A
-// caller that stopped, or a store that is closed, is the run's failure. err is
-// judged by its kind and its text is never read: the store's words may hold a
-// login in a form no check knows. So what goes out wraps the kind alone, and an
-// error of no known kind is answered without its words: with the names that have
-// no match (unmatched), or the general advice.
+// the caller typed the query, so what stops it is theirs to mend. A caller that
+// stopped, or a closed store, is the run's failure. err is judged by its kind,
+// never its text, which may hold a login in a form no check knows. An error of
+// no known kind gets the names that have no match, or the general advice.
 func notAnswered(ctx context.Context, q model.QueryAsk, err error) error {
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case errors.Is(err, port.ErrClosed):
 		return fmt.Errorf("run the query: %w", port.ErrClosed)
+	case errors.Is(err, port.ErrReachesFile):
+		return &model.QueryRefused{Err: port.ErrReachesFile, Msg: "the query was refused: it needs more memory than a query may take, or it reads a file or an address, which no query may; ask for fewer rows, columns or files"}
 	case errors.Is(err, port.ErrNotSelect):
 		return &model.QueryRefused{Err: port.ErrNotSelect, Msg: "a query is one SELECT that only reads the tables: it parses, it changes nothing, it opens no file and no address, and it calls no function that runs other SQL"}
 	case errors.Is(err, context.DeadlineExceeded):

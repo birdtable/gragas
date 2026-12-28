@@ -84,6 +84,7 @@ func TestARefusedQueryRepeatsNoLogin(t *testing.T) {
 	unknown := errors.New("no argument for https://someone")
 	const advice = "the query was not run; check that each $name in it has a value and that each value has its $name: " + wordsHidden
 	const oneSelect = "a query is one SELECT that only reads the tables: it parses, it changes nothing, it opens no file and no address, and it calls no function that runs other SQL"
+	const reaches = "the query was refused: it needs more memory than a query may take, or it reads a file or an address, which no query may; ask for fewer rows, columns or files"
 	stopped := func(why string) error { return &model.QueryStopped{Why: why, Err: errors.New(why)} }
 	for name, c := range map[string]struct {
 		q    model.QueryAsk
@@ -101,6 +102,7 @@ func TestARefusedQueryRepeatsNoLogin(t *testing.T) {
 		"a limit":                     {typed, stopped(limit), limit},
 		"not one SELECT":              {typed, errors.Join(port.ErrNotSelect, errors.New(login)), oneSelect},
 		"not one SELECT, an excerpt":  {plain, errors.Join(port.ErrNotSelect, unknown), oneSelect},
+		"a file or memory":            {typed, errors.Join(port.ErrNotSelect, port.ErrReachesFile, errors.New(login)), reaches},
 		"past its time, an excerpt":   {plain, errors.Join(context.DeadlineExceeded, unknown), "the query ran longer than a query may"},
 		"a limit, an excerpt":         {plain, &model.QueryStopped{Why: limit, Err: unknown}, limit},
 		"an error of no type":         {typed, errors.New("no argument for " + login), advice},
@@ -113,7 +115,7 @@ func TestARefusedQueryRepeatsNoLogin(t *testing.T) {
 			continue
 		}
 		var kind error
-		for _, k := range []error{port.ErrNotSelect, context.DeadlineExceeded} {
+		for _, k := range []error{port.ErrNotSelect, port.ErrReachesFile, context.DeadlineExceeded} {
 			if errors.Is(c.err, k) {
 				kind = k
 			}
