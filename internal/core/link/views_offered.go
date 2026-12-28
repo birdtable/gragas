@@ -21,7 +21,7 @@ func Offered() []OfferedView {
 // are what of says.
 func offeredRules(prefix, of string) []OfferedView {
 	return []OfferedView{
-		{prefix + "rule_packages", "each package with each rule of its parts, among the " + of},
+		{prefix + "rule_packages", "each rule with each package it applies to, among the " + of},
 		{prefix + "file_rules", "each file with each rule that applies to it and the scope that held, among the " + of},
 		{prefix + "package_rules", "each package with each rule that applies to it, among the " + of},
 	}

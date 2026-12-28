@@ -147,9 +147,9 @@ proposed_file_rules     project   each file with each rule that applies to it
 proposed_package_rules  project   each package with each rule that applies to
                                   it, among the proposed rules, which no check
                                   holds
-proposed_rule_packages  project   each package with each rule of its parts,
+proposed_rule_packages  project   each rule with each package it applies to,
                                   among the proposed rules, which no check holds
-rule_packages           project   each package with each rule of its parts,
+rule_packages           project   each rule with each package it applies to,
                                   among the rules in force
 rule_standing           rulebook  each rule with its status, its strength, its
                                   standing and its marks
