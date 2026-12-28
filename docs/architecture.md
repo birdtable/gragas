@@ -265,6 +265,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `release/` | a rulebook | retired: the layout of older releases; a release that has the folder is refused |
 | `changelog.json` | a rulebook | a file of the rulebook's release folder |
 | `health.json` | a rulebook | a file of the rulebook's release folder |
+| `holds.json` | a project | the copy of its `.gragas/holds.json` that a host lays beside the explorer's page (spec S38) |
 | `proof.json` | a rulebook | a file of the rulebook's release folder |
 | `checkers.jsonl` | a rulebook | a file of the rulebook the engine works on |
 | `checkers/` | a rulebook | a folder of the rulebook the engine works on |
