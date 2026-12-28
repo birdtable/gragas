@@ -27,13 +27,12 @@ type configGroup struct {
 	packages bool
 }
 
-// configGroups are src's config files and their bindings, the root's first,
-// then the packages' folders in path order. A unit's file is the nearest of
-// src's names at its folder or above it (project.ConfigSet), when that is
-// below the pin's folder; else, and for the pin's folder itself, the one at
-// the repository's root, as the check read it before packages. An os-files
-// or os-boundary source reads the whole repository, so it is the root's
-// alone. A folder that cannot be looked in is a row, its unit the root's.
+// configGroups are src's config files and their bindings, the root's first, then the
+// packages' folders in path order. A unit's file is the nearest of src's names at its
+// folder or above it (project.ConfigSet), when that is below the pin's folder; else,
+// and for the pin's folder itself, the one at the repository's root. An os-files or
+// os-boundary source reads the whole repository, so it is the root's alone. A folder
+// that cannot be looked in is a row, its unit the root's.
 func configGroups(tree port.Tree, l project.Loaded, src audit.Source, units []unit, sc scoped) ([]configGroup, []model.NotChecked) {
 	var rows []model.NotChecked
 	held, packages := map[string][]audit.Binding{}, false
@@ -103,11 +102,10 @@ func inOrder(all, some []audit.Binding) []audit.Binding {
 	return out
 }
 
-// checkConfigs judges each source's config files, each with the bindings of
-// the units it governs (configGroups): the root's file first, each by
-// checkGroup. The sources are judged side by side: each holds the one turn
-// while it judges and gives it up while its plugin reads, so reads overlap and
-// nothing else does. What is said is put together in the sources' order.
+// checkConfigs judges each source's config files, each with the bindings of the units
+// it governs (configGroups): the root's file first, each by checkGroup. The sources are
+// judged side by side: each holds the one turn while it judges and gives it up while
+// its plugin reads, so reads overlap. What is said is put together in their order.
 func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audit.Input, units []unit, sc scoped) (res audit.Result, rows []model.NotChecked) {
 	res = audit.Result{Findings: []audit.Finding{}, Exempt: []audit.Exempt{}, NotChecked: []audit.NotChecked{}}
 	// deferred, so the reads' run is ended where a read panics too
@@ -131,8 +129,7 @@ func checkConfigs(ctx context.Context, tree port.Tree, l project.Loaded, in audi
 			res.Judged = append(res.Judged, leftOut(src.Tool, sc.all)...)
 		}
 		for at, got := range of[i].got {
-			// Two packages' configs may name one rule file, and what is said
-			// of it is said once.
+			// what two packages' configs both say of one rule file is said once
 			res.Findings = addNew(res.Findings, got.Findings)
 			res.Exempt = addNew(res.Exempt, got.Exempt)
 			for _, n := range got.NotChecked {
