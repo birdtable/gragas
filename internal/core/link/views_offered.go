@@ -13,6 +13,7 @@ func Offered() []OfferedView {
 		{"rules_in_force", "the rules a check holds, those active or on trial, each with its strength"},
 		{"tag_levels", "each tag, whether it is judged for a file or for a package, and the field a scope counts it in"},
 		{"tag_closure", "each tag with every tag it implies, directly or through another"},
+		{"rule_file_groups", "each rule in force that holds of files, with its part, its file tags and the patterns the rule files and the review file put it under"},
 	}, offeredRules("", "rules in force"),
 		offeredRules("proposed_", "proposed rules, which no check holds"))
 }

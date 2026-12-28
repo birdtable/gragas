@@ -68,13 +68,35 @@ func TestAReviewFilePastItsBudgetDropsTheCodeAndThenCounts(t *testing.T) {
 		{ID: "go.a.1", Questions: []model.ReviewQuestion{{Question: "one?"}}, Pair: &model.RulePair{Number: 1, Good: code, Bad: code}},
 		{ID: "go.a.2", Questions: []model.ReviewQuestion{{Question: "two?"}}},
 	}
-	short := project.ReviewFile(rules, 400)
-	if len(short) > 400 || strings.Contains(short, "```") || !strings.Contains(short, "## go.a.2\n") || !strings.Contains(short, "`gragas explain go.a.1` shows its example pair.\n") {
+	short := project.ReviewFile(rules, nil, 600)
+	if len(short) > 600 || strings.Contains(short, "```") || !strings.Contains(short, "### go.a.2\n") || !strings.Contains(short, "`gragas explain go.a.1` shows its example pair.\n") {
 		t.Errorf("past the budget = %d bytes, %q", len(short), short)
 	}
-	counted := project.ReviewFile(rules, 220)
-	if len(counted) > 220 || strings.Contains(counted, "## go.a.2\n") || !strings.HasSuffix(counted, " more: `gragas query review-rules` names the rules only a review holds.\n") {
+	counted := project.ReviewFile(rules, nil, 450)
+	if len(counted) > 450 || strings.Contains(counted, "### go.a.2\n") || !strings.Contains(counted, " more: `gragas query review-rules` names every rule a review holds.\n") {
 		t.Errorf("far past the budget = %d bytes, %q", len(counted), counted)
+	}
+}
+
+// TestAReviewFileHeadsEachGroupByItsPatterns: a rule stands under the patterns
+// of its group, one that no group holds under the heading for every change, and
+// one a tool checks too says that only its question is the reader's.
+// Risk: a reader asks a rule of the wrong files, or does a tool's work again.
+func TestAReviewFileHeadsEachGroupByItsPatterns(t *testing.T) {
+	t.Parallel()
+	rules := []model.ReviewRule{
+		{ID: "go.a.1", ToolChecked: true, Questions: []model.ReviewQuestion{{Question: "one?"}}},
+		{ID: "gates.a.1", Questions: []model.ReviewQuestion{{Question: "two?"}}},
+	}
+	groups := []model.RuleGroup{
+		{Part: "go", Patterns: []string{"cmd/**", "internal/**"}, Rules: []model.GroupRule{{ID: "go.a.1"}}},
+		{Part: "ts", Patterns: []string{"web/**"}, Rules: []model.GroupRule{{ID: "ts.a.1"}}},
+	}
+	got := project.ReviewFile(rules, groups, project.ReviewFileBudget)
+	want := "\n## Every change\n\n### gates.a.1\n\nAsk: two?\n`gragas explain gates.a.1` shows its example pair.\n" +
+		"\n## For files of the go part: \"cmd/**\", \"internal/**\"\n\n### go.a.1\n\nA tool checks this rule too: only the question is yours.\nAsk: one?\n`gragas explain go.a.1` shows its example pair.\n"
+	if !strings.HasSuffix(got, want) || strings.Contains(got, "web/**") {
+		t.Errorf("review file = %q, want it to end %q", got, want)
 	}
 }
 
@@ -83,7 +105,7 @@ func TestAReviewFilePastItsBudgetDropsTheCodeAndThenCounts(t *testing.T) {
 func TestAPairsFileNameStaysOnItsLine(t *testing.T) {
 	t.Parallel()
 	bad := model.PairText{File: "pairs/go.a.1/1/good.`x\n## gone", Text: "a\n"}
-	got := project.ReviewFile([]model.ReviewRule{{ID: "go.a.1", Pair: &model.RulePair{Number: 1, Good: bad, Bad: bad}}}, 4096)
+	got := project.ReviewFile([]model.ReviewRule{{ID: "go.a.1", Pair: &model.RulePair{Number: 1, Good: bad, Bad: bad}}}, nil, 4096)
 	if strings.Contains(got, "\n## gone") || !strings.Contains(got, "Good (pairs/go.a.1/1/good.`x ## gone):\n\n```\na\n```\n") {
 		t.Errorf("review file = %q", got)
 	}
@@ -149,5 +171,68 @@ func TestAPatternIsNeverReadAsTwoByItsSeparator(t *testing.T) {
 				t.Errorf("files = %v, %v; want %q", got, err, tc.want)
 			}
 		})
+	}
+}
+
+// TestAReviewFileFitsASkillFile: the bound stays under the 30,000 bytes a
+// reviewer reads of a skill file it takes in.
+// Risk: a bound raised past that, and a reviewer that skips the whole file.
+func TestAReviewFileFitsASkillFile(t *testing.T) {
+	t.Parallel()
+	if project.ReviewFileBudget > 30000 {
+		t.Errorf("ReviewFileBudget = %d, want 30000 at the most", project.ReviewFileBudget)
+	}
+}
+
+// TestTheReviewFileSaysEveryCut: ten rules stand under two headings. Wherever
+// the budget ends the file, it counts the rules that lack one of their places.
+// Risk: a file cut in a second heading reads as whole.
+func TestTheReviewFileSaysEveryCut(t *testing.T) {
+	t.Parallel()
+	var rules []model.ReviewRule
+	var held []model.GroupRule
+	for i := range 10 {
+		id := fmt.Sprintf("go.a.%d", i+1)
+		rules, held = append(rules, model.ReviewRule{ID: id}), append(held, model.GroupRule{ID: id})
+	}
+	groups := []model.RuleGroup{
+		{Part: "go", Patterns: []string{"a/**"}, Rules: held},
+		{Part: "go", Patterns: []string{"b/**"}, Rules: held},
+	}
+	whole := project.ReviewFile(rules, groups, 1<<20)
+	second := strings.LastIndex(whole, "\n## ")
+	sixth := strings.LastIndex(whole, "\n### go.a.6\n")
+	more := func(n int) string {
+		return fmt.Sprintf("\n%d more: `gragas query review-rules` names every rule a review holds.\n", n)
+	}
+	for name, tc := range map[string]struct{ budget, entries, left int }{
+		"cut inside the second heading": {sixth + len(more(5)), 15, 5},
+		"cut after the first heading":   {second + len(more(10)), 10, 10},
+		"everything fits":               {len(whole), 20, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got := project.ReviewFile(rules, groups, tc.budget)
+			if len(got) > tc.budget || strings.Count(got, "\n### ") != tc.entries {
+				t.Errorf("%d bytes of %d and %d entries, want %d:\n%s", len(got), tc.budget, strings.Count(got, "\n### "), tc.entries, got)
+			}
+			if tc.left == 0 && got != whole || tc.left > 0 && !strings.Contains(got, more(tc.left)) {
+				t.Errorf("want %d counted as cut:\n%s", tc.left, got)
+			}
+		})
+	}
+}
+
+// TestTheCutReviewFileKeepsWhatOnlyAReviewHolds: of two rules, the one a tool
+// checks too stands first, and the budget has room for one.
+// Risk: the question nobody else asks is the one that goes.
+func TestTheCutReviewFileKeepsWhatOnlyAReviewHolds(t *testing.T) {
+	t.Parallel()
+	long := []model.ReviewQuestion{{Question: strings.Repeat("q", 200)}}
+	rules := []model.ReviewRule{{ID: "go.a.1", ToolChecked: true, Questions: long}, {ID: "go.a.2"}}
+	budget := len(project.ReviewFile(rules, nil, 1<<20)) - 1
+	got := project.ReviewFile(rules, nil, budget)
+	if len(got) > budget || !strings.Contains(got, "\n### go.a.2\n") || strings.Contains(got, "go.a.1") || !strings.Contains(got, "\n1 more: ") {
+		t.Errorf("%d bytes of %d:\n%s", len(got), budget, got)
 	}
 }

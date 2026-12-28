@@ -67,11 +67,8 @@ func AgentRules(ctx context.Context, assets port.Assets, rb port.Rulebook, harne
 			return nil, fmt.Errorf("the agent rule files: a row of %s is %v, not %d texts", agentRulesQuery, r, len(c))
 		}
 		tags, excluded := cellLines(c[2]), cellLines(c[3])
-		if n := len(groups); n == 0 || groups[n-1].Part != c[1] || !slices.Equal(groups[n-1].Tags, tags) || !slices.Equal(groups[n-1].Excluded, excluded) {
-			groups = append(groups, model.RuleGroup{Rulebook: c[0], Part: c[1], Tags: tags, Excluded: excluded, Patterns: cellLines(c[4])})
-		}
-		g := &groups[len(groups)-1]
-		g.Rules = append(g.Rules, model.GroupRule{ID: c[5], Statement: c[6], Page: model.RulePage(c[7], model.RuleID(c[5]))})
+		of := model.RuleGroup{Rulebook: c[0], Part: c[1], Tags: tags, Excluded: excluded, Patterns: cellLines(c[4])}
+		groups = inGroup(groups, of, model.GroupRule{ID: c[5], Statement: c[6], Page: model.RulePage(c[7], model.RuleID(c[5]))})
 	}
 	budget, err := agentFileBudget(ctx, rb, project.AgentRulesBudget)
 	if err != nil {
@@ -82,6 +79,39 @@ func AgentRules(ctx context.Context, assets port.Assets, rb port.Rulebook, harne
 		return nil, fmt.Errorf("the agent rule files: %w", err)
 	}
 	return files, nil
+}
+
+// inGroup is groups with rule in the last of them, which of begins where it has
+// another part or other tags. The rows come ordered by both.
+func inGroup(groups []model.RuleGroup, of model.RuleGroup, rule model.GroupRule) []model.RuleGroup {
+	if n := len(groups); n == 0 || groups[n-1].Part != of.Part || !slices.Equal(groups[n-1].Tags, of.Tags) || !slices.Equal(groups[n-1].Excluded, of.Excluded) {
+		groups = append(groups, of)
+	}
+	last := &groups[len(groups)-1]
+	last.Rules = append(last.Rules, rule)
+	return groups
+}
+
+// fileGroups are the groups of rule_file_groups, each with the ids of its rules.
+func fileGroups(ctx context.Context, rb port.Rulebook) ([]model.RuleGroup, error) {
+	got, err := rb.Select(ctx, "SELECT part, tags, excluded, patterns, rule_id FROM rule_file_groups ORDER BY part, tags, excluded, rule_id")
+	if err != nil {
+		return nil, fmt.Errorf("read the rule file groups: %w", err)
+	}
+	var groups []model.RuleGroup
+	for _, r := range got.Rows {
+		var c [5]string
+		ok := len(r) == len(c)
+		for i := 0; ok && i < len(c); i++ {
+			c[i], ok = r[i].(string)
+		}
+		if !ok {
+			return nil, fmt.Errorf("a row of rule_file_groups is %v, not %d texts", r, len(c))
+		}
+		of := model.RuleGroup{Part: c[0], Tags: cellLines(c[1]), Excluded: cellLines(c[2]), Patterns: cellLines(c[3])}
+		groups = inGroup(groups, of, model.GroupRule{ID: c[4]})
+	}
+	return groups, nil
 }
 
 // agentFileBudget is the most bytes of one file written for agents: what rb's
@@ -100,8 +130,9 @@ func agentFileBudget(ctx context.Context, rb port.Rulebook, own int) (int, error
 }
 
 // ReviewFile is the review file of a reviewer's harness: each rule in force
-// that only a review holds, with its questions and the example pair of the
-// first, which pair reads, nil where it has none to give. A pair it cannot read
+// that a review holds, under the file patterns of its group, with its questions
+// and the example pair of the first, which pair reads, nil where it has none to
+// give. A pair it cannot read
 // ends the render, so a passing fault never writes another file. It writes
 // nothing.
 func ReviewFile(ctx context.Context, assets port.Assets, rb port.Rulebook, pair func(model.RuleID, int) (*model.RulePair, error), harness plugin.HarnessSpec) (model.AgentFile, error) {
@@ -111,15 +142,16 @@ func ReviewFile(ctx context.Context, assets port.Assets, rb port.Rulebook, pair 
 	}
 	var rules []model.ReviewRule
 	for _, r := range got.Rows {
-		if len(r) != 4 {
-			return model.AgentFile{}, fmt.Errorf("the review file: a row of %s holds %d cells, not 4", reviewRulesQuery, len(r))
+		if len(r) != 5 {
+			return model.AgentFile{}, fmt.Errorf("the review file: a row of %s holds %d cells, not 5", reviewRulesQuery, len(r))
 		}
 		id, ok1 := r[0].(string)
 		question, ok2 := r[1].(string)
 		value, ok3 := r[2].(string)
 		number, ok4 := r[3].(int64)
-		if !ok1 || !ok2 || !ok3 || !ok4 {
-			return model.AgentFile{}, fmt.Errorf("the review file: a row of %s is %v, not three texts and a count", reviewRulesQuery, r)
+		checked, ok5 := r[4].(bool)
+		if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 {
+			return model.AgentFile{}, fmt.Errorf("the review file: a row of %s is %v, not three texts, a count and a truth", reviewRulesQuery, r)
 		}
 		if n := len(rules); n == 0 || rules[n-1].ID != id {
 			got, err := pair(model.RuleID(id), int(number))
@@ -127,12 +159,16 @@ func ReviewFile(ctx context.Context, assets port.Assets, rb port.Rulebook, pair 
 				// the reader's words may hold a full path, so none are passed on.
 				return model.AgentFile{}, fmt.Errorf("the review file: the example pair %d of %s could not be read", number, id)
 			}
-			rules = append(rules, model.ReviewRule{ID: id, Pair: got})
+			rules = append(rules, model.ReviewRule{ID: id, ToolChecked: checked, Pair: got})
 		}
 		last := &rules[len(rules)-1]
 		last.Questions = append(last.Questions, model.ReviewQuestion{Question: oneLine(question), When: oneLine(entryText(value))})
 	}
-	return model.AgentFile{Path: path.Join(harness.Folder, harness.Index), Text: project.ReviewFile(rules, project.ReviewFileBudget)}, nil
+	groups, err := fileGroups(ctx, rb)
+	if err != nil {
+		return model.AgentFile{}, fmt.Errorf("the review file: %w", err)
+	}
+	return model.AgentFile{Path: path.Join(harness.Folder, harness.Index), Text: project.ReviewFile(rules, groups, project.ReviewFileBudget)}, nil
 }
 
 // oneLine is rulebook text on one line, as the rule files write a statement, so

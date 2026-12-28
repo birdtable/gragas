@@ -1054,3 +1054,5 @@ changes:
     reason: "model.GateFinding has no Counts: each finding of a rule stands for that one rule. Internal."
   - step: "8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01"
     reason: "port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal."
+  - step: "41cf3284f0a782a80cde2f8598e86ac2e204526581598bdc7871731980cc4dec"
+    reason: "model.ReviewRule gains ToolChecked and project.ReviewFile takes the groups of the rule files, so a review file marks a rule a tool checks too and parts the rules by file patterns. Internal."

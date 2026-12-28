@@ -26,6 +26,9 @@ func projectFactTables() []string {
 // readTable finds a table a SELECT names after FROM or JOIN.
 var readTable = regexp.MustCompile(`(?i)\b(?:FROM|JOIN)\s+([a-z_]+)`)
 
+// withName finds a name a WITH defines.
+var withName = regexp.MustCompile(`(?:^WITH |\), )([a-z_]+) AS \(`)
+
 // The test lives in api, the one place the contexts meet: link may not import
 // the contract context, and the tables it publishes are the contract's.
 
@@ -40,8 +43,17 @@ func TestEveryTableAViewReadsIsPublishedOrAProjectFact(t *testing.T) {
 		known = append(known, tb.Name)
 	}
 	for _, d := range link.Definitions() {
+		var own []string // the names this view's WITH defines, which no other view may read
+		if d.Name == "rule_file_groups" {
+			for _, m := range withName.FindAllStringSubmatch(d.Query, -1) {
+				own = append(own, m[1])
+			}
+		}
 		for _, m := range readTable.FindAllStringSubmatch(d.Query, -1) {
 			name := m[1]
+			if slices.Contains(own, name) {
+				continue
+			}
 			if name == "c" && strings.Contains(d.Query, "WITH RECURSIVE c ") {
 				continue // the recursive table of tag_closure
 			}
@@ -71,7 +83,7 @@ func TestTheDefinitionsAreOneSelectEachAndNamedOnce(t *testing.T) {
 			t.Errorf("definition %s holds more than one statement", d.Name)
 		}
 	}
-	if len(link.Definitions()) != 10 {
-		t.Errorf("the link context hands over %d definitions, want the 8 evaluation views and 2 of standing", len(link.Definitions()))
+	if len(link.Definitions()) != 11 {
+		t.Errorf("the link context hands over %d definitions, want the 9 evaluation views and 2 of standing", len(link.Definitions()))
 	}
 }

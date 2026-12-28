@@ -23,11 +23,13 @@ type RuleGroup struct {
 // its page, empty where the rulebook publishes none.
 type GroupRule struct{ ID, Statement, Page string }
 
-// ReviewRule is a rule in force that only a review holds, as the review file
-// says it.
+// ReviewRule is a rule in force that a review holds, as the review file says it.
 type ReviewRule struct {
-	ID        string
-	Questions []ReviewQuestion
+	ID string
+	// ToolChecked says a tool holds the rule too, so that only its question is
+	// the reviewer's.
+	ToolChecked bool
+	Questions   []ReviewQuestion
 	// Pair is the example pair of the first question, nil where its files were
 	// not read.
 	Pair *RulePair

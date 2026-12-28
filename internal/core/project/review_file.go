@@ -2,57 +2,176 @@ package project
 
 import (
 	"fmt"
+	"math"
 	"path"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
 )
 
 const (
-	reviewHead = "# Rules only a review holds\n\n"
-	reviewAsk  = "No tool holds these rules. Ask each question of a change.\n"
-	reviewNone = "No rule in force is held by review alone.\n"
+	reviewHead = "# Rules a review holds\n\n"
+	reviewAsk  = "Ask each question of a change: those under \"Every change\", and those under a heading whose patterns a changed file matches.\n" +
+		"`gragas query review-rules-for-files --file <path>` lists them for the files of a change, and `gragas query --file <path>` gives every rule of a file.\n"
+	reviewNone = "No rule in force is held by a review.\n"
+	reviewTool = "A tool checks this rule too: only the question is yours.\n"
 )
+
+// reviewSection is a heading of the review file and the rules under it.
+type reviewSection struct {
+	head  string
+	rules []model.ReviewRule
+}
 
 // ReviewFile is the text of a reviewer's file for rules, held to budget bytes:
 // with their example pairs where they fit, else with the command that shows
-// each pair, else as many rules as fit and a line that counts the rest.
-func ReviewFile(rules []model.ReviewRule, budget int) string {
+// each pair, else as many as fit, those a tool checks cut first, and a line that
+// counts the rules left out.
+// A rule stands under the patterns of each group of groups that holds it, and
+// one that none holds under the heading for every change.
+func ReviewFile(rules []model.ReviewRule, groups []model.RuleGroup, budget int) string {
 	if len(rules) == 0 {
 		return reviewHead + reviewNone
 	}
-	entries := func(code bool) []string {
-		out := make([]string, len(rules))
-		for i, r := range rules {
-			out[i] = reviewEntry(r, code)
-		}
-		return out
-	}
-	head := reviewHead + reviewAsk
+	sections := reviewSections(rules, groups)
 	for _, code := range []bool{true, false} {
-		if text := head + strings.Join(entries(code), ""); len(text) <= budget {
+		if text, left := reviewText(sections, code, math.MaxInt); left == 0 && len(text) <= budget {
 			return text
 		}
 	}
-	all := entries(false)
-	text, n := head, 0
-	more := func(left int) string {
-		return fmt.Sprintf("\n%d more: `gragas query review-rules` names the rules only a review holds.\n", left)
+	text, _ := reviewText(sections, false, budget)
+	return text
+}
+
+// reviewSections parts rules by the groups that hold them.
+func reviewSections(rules []model.ReviewRule, groups []model.RuleGroup) []reviewSection {
+	every, grouped := reviewSection{head: "Every change"}, map[string]bool{}
+	var out []reviewSection
+	for _, g := range groups {
+		quoted := make([]string, len(g.Patterns))
+		for i, p := range g.Patterns {
+			quoted[i] = strconv.Quote(p)
+		}
+		sec := reviewSection{head: groupOf(g) + ": " + strings.Join(quoted, ", ")}
+		for _, r := range rules {
+			if slices.ContainsFunc(g.Rules, func(x model.GroupRule) bool { return x.ID == r.ID }) {
+				sec.rules, grouped[r.ID] = append(sec.rules, r), true
+			}
+		}
+		if len(sec.rules) > 0 {
+			out = append(out, sec)
+		}
 	}
-	for n < len(all) && len(text)+len(all[n])+len(more(len(all)-n-1)) <= budget {
-		text += all[n]
-		n++
+	for _, r := range rules {
+		if !grouped[r.ID] {
+			every.rules = append(every.rules, r)
+		}
 	}
-	return text + more(len(all)-n)
+	if len(every.rules) > 0 {
+		out = append([]reviewSection{every}, out...)
+	}
+	return out
+}
+
+// reviewText is the file of sections with as many entries as leave room, within
+// budget, for the line that counts what is cut, and how many rules lack at least
+// one of their places: a rule stands under every heading it belongs to, so one
+// that is said once may still be cut further down. The entries of the rules a
+// tool checks too are cut first, since another still asks what those ask.
+func reviewText(sections []reviewSection, code bool, budget int) (string, int) {
+	c := reviewCut{sections: sections, code: code, budget: budget, owed: map[string]int{},
+		kept: make([][]string, len(sections)), size: len(reviewHead + reviewAsk)}
+	for i, sec := range sections {
+		c.kept[i] = make([]string, len(sec.rules))
+		for _, r := range sec.rules {
+			c.owed[r.ID]++
+		}
+	}
+	c.left = len(c.owed)
+	if c.keep(false) {
+		c.keep(true)
+	}
+	var text strings.Builder
+	text.WriteString(reviewHead + reviewAsk + cutLine(c.left))
+	for i, sec := range sections {
+		if entries := strings.Join(c.kept[i], ""); entries != "" {
+			text.WriteString(sec.heading() + entries)
+		}
+	}
+	return text.String(), c.left
+}
+
+// reviewCut is the entries of a review file taken in so far: their texts by
+// section and rule, the bytes they make, the places each rule still lacks and
+// the rules that lack one.
+type reviewCut struct {
+	sections   []reviewSection
+	code       bool
+	budget     int
+	owed       map[string]int
+	kept       [][]string
+	size, left int
+}
+
+// keep takes in the entries of the rules a tool checks or of those it does not,
+// and says whether all of them fit.
+func (c *reviewCut) keep(checked bool) bool {
+	for i, sec := range c.sections {
+		for j, r := range sec.rules {
+			if r.ToolChecked == checked && !c.take(i, j) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// take takes in the entry of rule j of section i where it fits.
+func (c *reviewCut) take(i, j int) bool {
+	id := c.sections[i].rules[j].ID
+	next := reviewEntry(c.sections[i].rules[j], c.code)
+	add, after := len(next), c.left
+	if !slices.ContainsFunc(c.kept[i], func(entry string) bool { return entry != "" }) {
+		add += len(c.sections[i].heading())
+	}
+	if c.owed[id] == 1 {
+		after--
+	}
+	if c.budget != math.MaxInt && c.size+len(cutLine(after))+add > c.budget {
+		return false
+	}
+	c.kept[i][j], c.size, c.left = next, c.size+add, after
+	c.owed[id]--
+	return true
+}
+
+// cutLine is the line in the head of a file that leaves out n rules somewhere.
+func cutLine(n int) string {
+	if n == 0 {
+		return ""
+	}
+	return reviewMore(n)
+}
+
+// heading is the lines that open the section in the file.
+func (s reviewSection) heading() string { return "\n## " + s.head + "\n" }
+
+// reviewMore is the line that counts the rules the file leaves out somewhere.
+func reviewMore(left int) string {
+	return fmt.Sprintf("\n%d more: `gragas query review-rules` names every rule a review holds.\n", left)
 }
 
 // reviewEntry is one rule's lines. Each line of rulebook text stands behind a
 // label, and each example inside a fence it cannot close.
 func reviewEntry(r model.ReviewRule, code bool) string {
 	var out strings.Builder
-	out.WriteString("\n## " + r.ID + "\n\n")
+	out.WriteString("\n### " + r.ID + "\n\n")
+	if r.ToolChecked {
+		out.WriteString(reviewTool)
+	}
 	for _, q := range r.Questions {
 		out.WriteString("Ask: " + q.Question + "\n")
 		if q.When != "" {

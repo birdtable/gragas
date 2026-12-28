@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:ad8d75e485b8daf40d67a644cb538a6bff048b697cf73f4ede5ae24ca47bbd4f`
+Listing digest: `sha256:3a33feeb1b5848f2731f5fe7232967286df65eeea633c987b6f66182e8597594`
 
-Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
+Listing sum: `6f6b42d2f9ac14a84a1a277a7a62212d97d51da5933cf551a35a13d0ee81b1f2`
 
 ## internal/port
 
@@ -988,7 +988,7 @@ Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 - `RetireTerm` (type) **internal**: `struct{Slug string; Why Why; Files PlanFiles}` - RetireTerm is the request of term retire: the term stays in its file with the status retired.
 - `Retired` (const) **internal**: `Status = "retired"` - The four statuses.
 - `ReviewQuestion` (type) **internal**: `struct{Question string; When string}` - ReviewQuestion is one question a reviewer asks of a change for a rule, and when it applies, "" for always.
-- `ReviewRule` (type) **internal**: `struct{ID string; Questions []ReviewQuestion; Pair *RulePair}` - ReviewRule is a rule in force that only a review holds, as the review file says it.
+- `ReviewRule` (type) **internal**: `struct{ID string; ToolChecked bool; Questions []ReviewQuestion; Pair *RulePair}` - ReviewRule is a rule in force that a review holds, as the review file says it.
 - `Root` (type) **internal**: `string` - Root names one root the engine reads or writes: a rulebook's repository, a project, the engine's own state folder, or a folder an adapter placed.
 - `RootLock` (const) **internal**: `Lock = "root"` - RootLock keeps two writers off one root.
 - `Rule` (type) **internal**: `` struct{ID RuleID `json:"id"`; Aliases []RuleID `json:"aliases,omitempty"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Scope *RuleScope `json:"scope,omitempty"`; Exemptions []Exemption `json:"exemptions,omitempty"`; Reasoning *Reasoning `json:"reasoning,omitempty"`; Pairs []Pair `json:"pairs,omitempty"`; Owner string `json:"owner,omitempty"`; ReviewBy string `json:"review_by,omitempty"`; ZeroBy string `json:"zero_by,omitempty"`; Relations *Relations `json:"relations,omitempty"`; Origin Origin `json:"origin"`; Sources []Citation `json:"sources,omitempty"`; Bindings []Binding `json:"bindings,omitempty"`; ReplacedBy RuleID `json:"replaced_by,omitempty"`; Tags []RuleTag `json:"-"`; Standing string `json:"-"`} `` - Rule is one rule, from a YAML file or a Markdown block.
@@ -2512,3 +2512,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `45286fa55bbdae77fe15c95a2c4c9042c48fb617c6be0255500b217dcef5b3f0` port gains ErrListingLate, a listing of a source's tags that ended at the deadline, so init and upgrade say the host was not in time and nothing of an ssh agent. Experimental.
 - step `60ef3cee35f9d8ba6d516d6678be7d216e0e27dfd7a1278ecc42d3ec5dcd57f2` model.GateFinding has no Counts: each finding of a rule stands for that one rule. Internal.
 - step `8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01` port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal.
+- step `41cf3284f0a782a80cde2f8598e86ac2e204526581598bdc7871731980cc4dec` model.ReviewRule gains ToolChecked and project.ReviewFile takes the groups of the rule files, so a review file marks a rule a tool checks too and parts the rules by file patterns. Internal.
