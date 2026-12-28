@@ -205,16 +205,24 @@ func judged(p string, folder string, s said, entries []plugin.BuildEntry, overri
 	return out
 }
 
-// missingFrom is the rules whose entry the built config of p does not give.
+// builtOf is whether f is the config of the package at folder: as build names
+// it, or placed under the folder of a tool's presets.
+func builtOf(folder string, f plugin.File) bool {
+	placed := path.Base(f.Path) == configFile && path.Dir(path.Dir(f.Path)) == path.Join(folder, ".gragas/presets")
+	return f.Path == builtPath(folder) || placed
+}
+
+// missingFrom is the rules whose entry the built config of p does not give, at
+// its state or a stronger one.
 func missingFrom(p plugin.BuildPackage, built []plugin.File) []plugin.Missing {
 	var lines []said
-	if i := slices.IndexFunc(built, func(f plugin.File) bool { return f.Path == builtPath(p.Folder) }); i >= 0 {
+	if i := slices.IndexFunc(built, func(f plugin.File) bool { return builtOf(p.Folder, f) }); i >= 0 {
 		lines, _ = linesOf(built[i])
 	}
 	var out []plugin.Missing
 	for _, e := range p.Entries {
 		want := stateOf(e.Off, e.Severity)
-		if slices.ContainsFunc(lines, func(s said) bool { return s.key == e.Key && s.state == want }) {
+		if slices.ContainsFunc(lines, func(s said) bool { return s.key == e.Key && strength(s.state) >= strength(want) }) {
 			continue
 		}
 		for _, rule := range e.Rules {
