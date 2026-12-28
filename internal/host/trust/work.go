@@ -69,7 +69,7 @@ func FreshFolder(apart, mounts []string, prefix string) (dir string, remove func
 
 // notMade is err, scratch.Make's in the temp folder parent, naming that folder.
 // Where no lock could be taken it says what may be wrong with the volume, and
-// no more than may: a full disk is answered the same way.
+// no more than may: a full disk can be answered the same way.
 func notMade(parent string, err error) error {
 	if errors.Is(err, scratch.ErrNoLock) {
 		return fmt.Errorf("no file could be locked in the temp folder %s: a possible reason is a volume without file locks, and then the temp folder is to be on one that has them: %w", parent, err)
