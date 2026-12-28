@@ -185,7 +185,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	judged := tierInput{repo: repo, ask: ask, words: words, sources: sources, date: date, names: rep.names}.judge()
 	out.NotChecked = append(out.NotChecked, judged.rows...)
 	halt = errors.Join(halt, judged.result.Halt)
-	out, holds := judged.addTo(out, repo, ask, bs)
+	out, holds := judged.addTo(out, repo, ask, bs, l.Pin.Parts())
 	out.Findings = append(out.Findings, exemptionFindings(repo, rep.Book, date, memberSay(rep.names))...)
 	out = waiverChecks(l, ask.Files.Waivers, date, out)
 	out = baselineChecks(ctx, p, l, date, ask, out)
