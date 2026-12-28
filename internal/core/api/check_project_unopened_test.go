@@ -279,8 +279,8 @@ func TestCheckHoldsOnlyPlacedAgentFilesToTheirHarness(t *testing.T) {
 			ports := w.Ports()
 			ports.Bundles = &b
 			if c.ends > 0 {
-				// approved as a row of the stand-in in memory, so the render is reached,
-				// and it fails: the book here is YAML, which no query reads
+				// approved as a row of the stand-in in memory, so the run gets past
+				// the approval to the book, which is YAML here and no query reads
 				bundle, err := b.Read(t.Context(), string(l.Root), model.PluginRef{Name: "fixture", Version: "1.0.0"})
 				if err != nil {
 					t.Fatal(err)

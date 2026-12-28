@@ -11,6 +11,7 @@ import (
 	"errors"
 	"path"
 	"slices"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
 	"github.com/birdtable/gragas/internal/core/format"
@@ -119,12 +120,19 @@ func (a agentSay) unchecked(out model.ProjectCheck, cause model.GateCause, err e
 	row := model.NotChecked{Contract: true, Cause: cause}
 	msg := "the agent files were not held to what the release renders: " + err.Error()
 	r, ready := errors.AsType[*apply.NotReadyError](err)
-	if ready && r.Hint != "" && textSaid(a.names, r.Hint) == r.Hint {
-		if r.Advice {
-			msg += "; " + r.Hint
-		} else {
-			msg += "; type " + r.Hint
-			row.Next = r.Hint
+	if ready && r.Hint != "" {
+		hint, said := r.Hint, textSaid(a.names, r.Hint) == r.Hint
+		// an approval line that holds a listed name is said as the one that
+		// names nothing, and approves what the lock holds
+		if !said && strings.HasPrefix(hint, "gragas plugin approve ") {
+			hint, said = a.typed("gragas", "plugin", "approve", "--from-lock")
+		}
+		switch {
+		case !said:
+		case r.Advice:
+			msg, row.Next = msg+"; "+hint, hint
+		default:
+			msg, row.Next = msg+"; type "+hint, hint
 		}
 	}
 	if nr, ok := errors.AsType[*project.NotReady](err); ok && row.Next == "" && textSaid(a.names, nr.Next) == nr.Next {
