@@ -2,8 +2,10 @@ package coreapi
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/model"
 	modelplugin "github.com/birdtable/gragas/internal/model/plugin"
 )
 
@@ -11,12 +13,13 @@ import (
 // project with a node tool starts no node, and nothing told how.
 func TestTheCINodeStepIsSaidForAToolThatRunsAsNode(t *testing.T) {
 	t.Parallel()
-	ask := ProjectWiringAsk{Tools: []string{"eslint", "golangci-lint"}, Released: map[string]modelplugin.Tool{
+	ask := ProjectWiringAsk{Line: plainWords, Tools: []string{"eslint", "golangci-lint"}, Released: map[string]modelplugin.Tool{
 		"eslint":        {Programs: []modelplugin.Program{{Script: &modelplugin.ProgramScript{Interpreter: "node"}}}},
 		"golangci-lint": {Programs: []modelplugin.Program{{Found: &modelplugin.ProgramFound{}}}},
 	}}
 	var got []string
-	for _, l := range nodeLines(ask, holding()) {
+	step, _ := nodeLines(ask, holding())
+	for _, l := range step {
 		got = append(got, l.Text)
 	}
 	want := []string{
@@ -27,11 +30,40 @@ func TestTheCINodeStepIsSaidForAToolThatRunsAsNode(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("the step is %q, want %q", got, want)
 	}
-	if other := nodeLines(ask, holding(".gitlab-ci.yml")); len(other) != 1 || slices.Contains(want, other[0].Text) {
-		t.Errorf("another CI gets %+v, want the reason alone", other)
+	ciLines := func(files wired) (texts, where []string) {
+		lines, err := ownLines(ask, files, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, l := range lines {
+			if l.Kind == model.WiringCI {
+				texts, where = append(texts, l.Text), append(where, l.Where)
+			}
+		}
+		return texts, where
+	}
+	if texts, _ := ciLines(holding()); !slices.Equal(texts, append(slices.Clone(want), "gragas check")) {
+		t.Errorf("init's CI lines are %q, want the step straight before check", texts)
+	}
+	if _, where := ciLines(holding()); !strings.Contains(where[len(where)-1], "GRAGAS_BASE_REF: origin/") {
+		t.Errorf("check's CI line is placed with %q, want the base to compare with", where)
+	}
+	texts, where := ciLines(holding(".gitlab-ci.yml"))
+	if !slices.Equal(texts, []string{"gragas check"}) || !strings.Contains(where[0], nodeReason) {
+		t.Errorf("another CI gets %q, %q, want check's line alone with the reason", texts, where)
+	}
+	// check asks ownLines for its lines, and names no tool: no line of the step
+	asked, err := ownLines(ProjectWiringAsk{Line: plainWords}, holding(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range asked {
+		if slices.Contains(want, l.Text) {
+			t.Errorf("check asks for %q", l.Text)
+		}
 	}
 	ask.Tools = []string{"golangci-lint"}
-	if none := nodeLines(ask, holding()); len(none) != 0 {
+	if none, said := nodeLines(ask, holding()); len(none) != 0 || said != "" {
 		t.Errorf("a project with no node tool gets %+v", none)
 	}
 }

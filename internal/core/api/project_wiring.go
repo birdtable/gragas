@@ -244,7 +244,14 @@ func ownLines(ask ProjectWiringAsk, files wired, ignore []string) ([]model.Wirin
 		atPlace(pointer, files.in(model.WiringAsLine, "AGENTS.md", ""), "the line that points the agent at the rules"),
 	}
 	// the CI's node step stands before the line that runs check
-	out = slices.Insert(out, 2, nodeLines(ask, files)...)
+	node, said := nodeLines(ask, files)
+	if !gitlabAlone(files) {
+		out[2].Where = strings.TrimPrefix(out[2].Where+". "+baseRefSays, ". ")
+	}
+	if said != "" {
+		out[2].Where = strings.TrimPrefix(out[2].Where+". "+said, ". ")
+	}
+	out = slices.Insert(out, 2, node...)
 	// said once, for both hook lines: the setting it names moves every hook
 	if path.Dir(out[0].Place.File) == gitHooks {
 		out[0].Where += ". " + toTheRepositorysHooks
