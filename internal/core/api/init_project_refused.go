@@ -29,7 +29,7 @@ func (f ProjectInit) refusedPlan(err error, again string, say func(string) strin
 	case !ok:
 		return err
 	case RefusedRelease(err):
-		return &apply.RefusedError{Reason: err.Error(), Hint: wayOut(err, pinned{role: "project", rulebook: f.Rulebook, say: say}, f.refusedHint(ref)), Advice: true}
+		return &apply.RefusedError{Reason: err.Error(), Hint: wayOut(err, pinned{role: "project", rulebook: f.Rulebook, say: say}, f.refusedHint(ref, say)), Advice: true}
 	}
 	// the release is the one asked for, and what it places is refused
 	why := "release " + f.Version + " of " + f.Rulebook + ": " + err.Error()
@@ -45,14 +45,17 @@ func (f ProjectInit) refusedPlan(err error, again string, say func(string) strin
 // built. A content hash the form gives may be the wrong one, so the maintainer
 // says the right one; where the tag states the hash, no flag mends what the
 // tag holds. The hash of a move of the parts is the lock's, which nobody typed.
-func (f ProjectInit) refusedHint(ref *release.Refused) string {
+// The rulebook and the version are named as say lets them be said.
+func (f ProjectInit) refusedHint(ref *release.Refused, say func(string) string) string {
+	book := say(f.Rulebook)
+	version := say(f.Version)
 	if ref.Given && f.moved != nil {
-		return holdHint(pinned{rulebook: f.Rulebook, version: f.Version, field: lockFingerprint})
+		return holdHint(pinned{rulebook: book, version: version, field: lockFingerprint, say: say})
 	}
 	if ref.Given {
-		return "ask the maintainer of " + f.Rulebook + " for the content hash of release " + f.Version + ", and give that one with --content-hash"
+		return "ask the maintainer of " + book + " for the content hash of release " + version + ", and give that one with --content-hash"
 	}
-	return "ask the maintainer of " + f.Rulebook + " about release " + f.Version + ", or name another one with --version"
+	return "ask the maintainer of " + book + " about release " + version + ", or name another one with --version"
 }
 
 // typedAgain is line, init's own, as a sentence of a refusal says to type it
