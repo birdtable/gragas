@@ -235,7 +235,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	reached := (&recordedCheck{ask: ask}).reached
 	elsewhere := judgedElsewhere(holdsFrom{book: rep.Book, judged: tool.Judged, contract: holds, unread: out.Unread, held: out.ProjectChecks, repo: repoFound})
 	unrecorded, exempt := unrecordedRules(recordedRules(rep.Book, seat), out, elsewhere, checksFile(l, ask), reached, waivedRun)
-	unplaced := unplacedRules(rep.Book, bs, sc.by.waits, l.Pin.Places, out, elsewhere, liveRows(repo, date))
+	unplaced := unplacedRules(rep.Book, bs, sc.by, out, elsewhere, liveRows(repo, date))
 	out = notJudgedByAny(out, slices.Concat(unjudged, unrecorded, unplaced))
 	out.Exempt = append(out.Exempt, exempt...)
 	mask := loginsThen(rep.names.Mask)

@@ -59,7 +59,7 @@ func TestAMustRuleThatWaitsForAPlaceIsNotJudged(t *testing.T) {
 		"a check of the project": {waits: waits, held: []model.HeldRow{{Rule: "a.b.1"}}},
 		"a waiver stands for it": {waits: waits, waived: true},
 	} {
-		got := unplacedRules(book, inPlay, c.waits, nil, model.ProjectCheck{ProjectChecks: c.held},
+		got := unplacedRules(book, inPlay, pluginTools{waits: c.waits}, model.ProjectCheck{ProjectChecks: c.held},
 			func(model.RuleID) bool { return c.elsewhere }, func(string) (string, bool) { return "", c.waived })
 		if len(got) != c.want || c.want == 1 && (got[0].missing != "waits for views" || got[0].add != "name views in the pin's places") {
 			t.Errorf("%s: %+v, want %d", name, got, c.want)

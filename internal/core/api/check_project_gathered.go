@@ -79,8 +79,8 @@ func judgedElsewhere(from holdsFrom) func(model.RuleID) bool {
 // unplacedRules are the must rules in force that wait for a place the pin does
 // not name, and that nothing else judged: no tool read, no row of the project's
 // checks and no recorded run.
-func unplacedRules(book model.Book, inPlay []audit.Binding, waits map[waitingBinding]bool, pinned map[string]any, out model.ProjectCheck, elsewhere func(model.RuleID) bool, waived func(rule string) (string, bool)) []unjudgedRule {
-	f, err := newPlaceFill(book, pinned)
+func unplacedRules(book model.Book, inPlay []audit.Binding, by pluginTools, out model.ProjectCheck, elsewhere func(model.RuleID) bool, waived func(rule string) (string, bool)) []unjudgedRule {
+	f, err := newPlaceFill(book, by.pinned)
 	if err != nil {
 		return nil
 	}
@@ -92,7 +92,7 @@ func unplacedRules(book model.Book, inPlay []audit.Binding, waits map[waitingBin
 			slices.ContainsFunc(out.Recorded, func(row model.RecordedRow) bool { return row.Rule == r && row.State != model.RecordedIsNotChecked }) {
 			continue
 		}
-		if places := waitedFor(book, id, waits, f.places); len(places) > 0 {
+		if places := waitedFor(book, id, by.waits, f.places); len(places) > 0 {
 			list := strings.Join(places, ", ")
 			found = append(found, unjudgedRule{id, "waits for " + list, "name " + list + " in the pin's places"})
 		}
