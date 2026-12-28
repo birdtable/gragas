@@ -9,6 +9,8 @@ import (
 	"testing"
 	"testing/fstest"
 
+	stdcensus "github.com/birdtable/go-testkit/census"
+
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/census"
 )
@@ -26,12 +28,12 @@ const dist = `[
 
 // fakeGo is a go tool that answers the dist list with dist and go list std
 // with listing[GOOS]; it starts no program.
-func fakeGo(dist string, listing map[string]string) census.Go {
+func fakeGo(dist string, listing map[string]string) stdcensus.Go {
 	return func(_ context.Context, env []string, args ...string) ([]byte, error) {
-		if slices.Equal(args, census.DistArgs()) {
+		if slices.Equal(args, stdcensus.DistArgs()) {
 			return []byte(dist), nil
 		}
-		if !slices.Equal(args, census.ListArgs()) {
+		if !slices.Equal(args, stdcensus.ListArgs()) {
 			return nil, errors.New("the fake go tool was asked " + strings.Join(args, " "))
 		}
 		for _, e := range env {
@@ -103,8 +105,8 @@ func settle() error { return Sys() }
 // Doc says one thing. It works on aos alone.
 func Doc() {}
 `),
-		"src/p/p_a.go":             file("package p\n\nfunc helper() {}\n\n// Only is one system's.\nfunc Only() {}\n\nconst Sep = '/'\n"),
-		"src/p/p_b.go":             file("package p\n\nfunc helper() {}\n\nconst Sep = '\\\\'\n"),
+		"src/p/p_a.go":             file("package p\n\nfunc helper() {}\n\n// Only is one system's.\nfunc Only() {}\n\nconst Sep = '/'\n\nvar Var = 1\n"),
+		"src/p/p_b.go":             file("package p\n\nfunc helper() {}\n\nconst Sep = '\\\\'\n\nvar Var = 2\n"),
 		"src/internal/q/q.go":      file("package q\n\nfunc Hidden() {}\n"),
 		"src/internal/q/q_a.go":    file("package q\n\nfunc PerSys() {}\n\nconst Sep = 1\n"),
 		"src/internal/q/q_b.go":    file("package q\n\nfunc PerSys() {}\n\nconst Sep = 2\n"),
@@ -121,95 +123,12 @@ func listing() map[string]string {
 	}
 }
 
-func TestTheCensusFindsEachReason(t *testing.T) {
-	t.Parallel()
-	c, err := census.Take(t.Context(), fakeGo(dist, listing()), goroot())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := []census.Port{{GOOS: "aos", GOARCH: "x"}, {GOOS: "bos", GOARCH: "x"}}; !slices.Equal(c.Ports, want) {
-		t.Errorf("the ports are %v, want %v: an arch some first-class system lacks is left out, and a port not first class too", c.Ports, want)
-	}
-	if c.Packages != 2 || c.Read != 15 {
-		t.Errorf("read %d packages and %d identifiers, want 2 and 15: internal/q is no program's to import", c.Packages, c.Read)
-	}
-	reach := []string{census.WhyReach}
-	want := []census.Ident{
-		{Name: "p.Doc", Why: []string{census.WhyDoc}, Doc: "It works on aos alone."},
-		{Name: "p.Helped", Why: reach, Via: "p.helper"},
-		{Name: "p.Inner", Why: reach, Via: "internal/q.PerSys"},
-		{Name: "p.Only", Why: []string{census.WhyPartial, census.WhyFile}},
-		{Name: "p.Other", Why: reach, Via: "internal/q.Sep"},
-		{Name: "p.Sep", Why: []string{census.WhyDefined, census.WhyFile}},
-		{Name: "p.Sys", Why: []string{census.WhySyscall}},
-		{Name: "p.T.Exported", Why: reach, Via: "p.helper"},
-		{Name: "p.TwoHop", Why: reach, Via: "p.mid"},
-		{Name: "p.ViaMethod", Why: reach, Via: "p..Exported"},
-		{Name: "p.Wraps", Why: reach, Via: "p.settle"},
-	}
-	if !slices.EqualFunc(c.Differ, want, func(a, b census.Ident) bool {
-		return a.Name == b.Name && a.Doc == b.Doc && a.Via == b.Via && slices.Equal(a.Why, b.Why)
-	}) {
-		t.Errorf("the census found\n%v\nwant\n%v", c.Differ, want)
-	}
-	if got := c.TSV(); !strings.Contains(got, "p.Doc\t"+census.WhyDoc+"\tIt works on aos alone.\t\n") {
-		t.Errorf("the TSV does not carry the doc sentence that matched:\n%s", got)
-	}
-}
-
-// TestOsMethodsAreFollowedThroughAField: a method of os that reaches what
-// differs through a field of another package's type is found, and the same
-// shape in another package is not followed.
-func TestOsMethodsAreFollowedThroughAField(t *testing.T) {
-	t.Parallel()
-	file := func(s string) *fstest.MapFile { return &fstest.MapFile{Data: []byte(s)} }
-	user := func(pkg string) *fstest.MapFile {
-		return file("package " + pkg + "\n\nimport \"internal/poll\"\n\ntype File struct{ pfd *poll.FD }\n\nfunc (f *File) Chown() { func() { f.pfd.Fchown() }() }\n")
-	}
-	src := fstest.MapFS{
-		"src/os/common.go":            user("os"),
-		"src/p/common.go":             user("p"),
-		"src/internal/poll/poll.go":   file("package poll\n\ntype FD struct{}\n"),
-		"src/internal/poll/poll_a.go": file("package poll\n\nfunc (*FD) Fchown() {}\n"),
-		"src/internal/poll/poll_b.go": file("package poll\n\nfunc (*FD) Fchown() {}\n"),
-	}
-	c, err := census.Take(t.Context(), fakeGo(dist, map[string]string{
-		"aos": "os common.go\np common.go\ninternal/poll poll.go poll_a.go\n",
-		"bos": "os common.go\np common.go\ninternal/poll poll.go poll_b.go\n",
-	}), src)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(c.Differ) != 1 || c.Differ[0].Name != "os.File.Chown" || c.Differ[0].Via != "internal/poll..Fchown" {
-		t.Errorf("the census found %v, want os.File.Chown alone, through internal/poll..Fchown", c.Differ)
-	}
-}
-
-func TestACensusWithNothingToReadIsRefused(t *testing.T) {
-	t.Parallel()
-	noFirst := `[{"GOOS": "aos", "GOARCH": "x", "FirstClass": false}]`
-	if _, err := census.Take(t.Context(), fakeGo(noFirst, listing()), goroot()); !errors.Is(err, census.ErrNoPort) {
-		t.Errorf("a dist list with no first-class port gave %v, want %v", err, census.ErrNoPort)
-	}
-	empty := map[string]string{"aos": "p\n", "bos": "p\n"}
-	if _, err := census.Take(t.Context(), fakeGo(dist, empty), goroot()); !errors.Is(err, census.ErrNoIdent) {
-		t.Errorf("a listing whose packages build no file gave %v, want %v", err, census.ErrNoIdent)
-	}
-	none := map[string]string{"aos": "", "bos": ""}
-	if _, err := census.Take(t.Context(), fakeGo(dist, none), goroot()); err == nil {
-		t.Error("a listing that names no package was taken as a census")
-	}
-	if _, err := census.Take(t.Context(), fakeGo(dist, listing()), fstest.MapFS{}); err == nil {
-		t.Error("a GOROOT that holds none of the files the listing names was taken as a census")
-	}
-}
-
 // theCensus is a census of three identifiers, two of one package.
-func theCensus() *census.Census {
-	return &census.Census{Differ: []census.Ident{
-		{Name: "os.Exit", Why: []string{census.WhySyscall}},
-		{Name: "os/exec.Cmd.Run", Why: []string{census.WhyDoc}},
-		{Name: "syscall.Kill", Why: []string{census.WhyPartial}},
+func theCensus() *stdcensus.Census {
+	return &stdcensus.Census{Differ: []stdcensus.Ident{
+		{Name: "os.Exit", Why: []string{stdcensus.WhySyscall}},
+		{Name: "os/exec.Cmd.Run", Why: []string{stdcensus.WhyDoc}},
+		{Name: "syscall.Kill", Why: []string{stdcensus.WhyPartial}},
 	}}
 }
 
@@ -243,16 +162,16 @@ func TestTheListIsHeldToTheCensusAndTheLint(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name string
-		c    *census.Census
+		c    *stdcensus.Census
 		list string
 		lint census.Lint
 		want string
 	}{
-		{"an undecided identifier", &census.Census{Differ: append(theCensus().Differ, census.Ident{Name: "os.Getpid", Why: []string{census.WhySyscall}})}, theList, theLint(),
+		{"an undecided identifier", &stdcensus.Census{Differ: append(theCensus().Differ, stdcensus.Ident{Name: "os.Getpid", Why: []string{stdcensus.WhySyscall}})}, theList, theLint(),
 			"os.Getpid differs by system (reaches syscall) and has no line in gate/os-api.txt"},
-		{"a line the census does not find", &census.Census{Differ: theCensus().Differ[1:]}, theList, theLint(),
+		{"a line the census does not find", &stdcensus.Census{Differ: theCensus().Differ[1:]}, theList, theLint(),
 			"os.Exit names nothing the census found"},
-		{"a package line the census finds nothing of", &census.Census{Differ: theCensus().Differ[:2]}, theList, theLint(),
+		{"a package line the census finds nothing of", &stdcensus.Census{Differ: theCensus().Differ[:2]}, theList, theLint(),
 			"syscall.* names nothing the census found"},
 		{"an identifier decided twice", theCensus(), theList + "syscall.Kill allow a reason\n", theLint(),
 			"syscall.Kill is decided by its own line and by line"},
@@ -270,10 +189,10 @@ func TestTheListIsHeldToTheCensusAndTheLint(t *testing.T) {
 			"no depguard rule on every file denies syscall"},
 		{"a package ban whose deny ends in more than one $", theCensus(), theList, census.Lint{Forbid: theLint().Forbid, Deny: []census.Deny{{Pkg: "syscall$$", Desc: "arch.ports.24: no", Files: []string{"$all"}}}},
 			"no depguard rule on every file denies syscall"},
-		{"a census that read nothing", &census.Census{}, theList, theLint(),
-			census.ErrNoIdent.Error()},
+		{"a census that read nothing", &stdcensus.Census{}, theList, theLint(),
+			stdcensus.ErrNoIdent.Error()},
 		{"no census", nil, theList, theLint(),
-			census.ErrNoIdent.Error()},
+			stdcensus.ErrNoIdent.Error()},
 	} {
 		ds, bad := census.ParseDecisions(tc.list)
 		if len(bad) != 0 {
@@ -294,12 +213,13 @@ p.Doc allow a reason
 p.Only later the move to a platform call
 p.Sep later the move to a platform call
 p.Sys allow a reason
+p.Var allow a reason
 p.helper allow a reason
 `
 
 func TestAnAllowedRootSettlesWhatReachesItAlone(t *testing.T) {
 	t.Parallel()
-	c, err := census.Take(t.Context(), fakeGo(dist, listing()), goroot())
+	c, err := stdcensus.Take(t.Context(), fakeGo(dist, listing()), goroot())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,6 +251,36 @@ func TestAnAllowedRootSettlesWhatReachesItAlone(t *testing.T) {
 	}
 }
 
+// TestALineOnAnExportedNameIsNoRoot: the census's Reaches says yes to an
+// exported func, const or var that differs, and a line on one is still held
+// to the census's own entry for it, not taken as a root's. Planted: the
+// entry of each gone, with its line left.
+func TestALineOnAnExportedNameIsNoRoot(t *testing.T) {
+	t.Parallel()
+	ds, bad := census.ParseDecisions(rootedList)
+	if len(bad) != 0 {
+		t.Fatalf("the list does not read: %v", bad)
+	}
+	for _, name := range []string{"p.Only", "p.Sep", "p.Var"} {
+		c, err := stdcensus.Take(t.Context(), fakeGo(dist, listing()), goroot())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !c.Reaches(name) {
+			t.Fatalf("the census does not reach %s, so the plant plants nothing", name)
+		}
+		read := len(c.Differ)
+		c.Differ = slices.DeleteFunc(c.Differ, func(id stdcensus.Ident) bool { return id.Name == name })
+		if len(c.Differ) != read-1 {
+			t.Fatalf("the census has %d entries for %s, want one", read-len(c.Differ), name)
+		}
+		got := census.Hold(c, ds, census.Lint{})
+		if len(got) != 1 || !strings.Contains(got[0], name+" names nothing the census found") {
+			t.Errorf("a line on %s, which has no entry, is taken as a root's: want one problem that says it names nothing the census found, got %v", name, got)
+		}
+	}
+}
+
 // TestABanSettlesNoWrapperButAnAllowedRootDoes plants the two sides of
 // the rule for a root. A ban says the difference is wrong,
 // so a name that reaches a banned one is banned too, or allowed with its own
@@ -339,7 +289,7 @@ func TestAnAllowedRootSettlesWhatReachesItAlone(t *testing.T) {
 // root, is green.
 func TestABanSettlesNoWrapperButAnAllowedRootDoes(t *testing.T) {
 	t.Parallel()
-	c, err := census.Take(t.Context(), fakeGo(dist, listing()), goroot())
+	c, err := stdcensus.Take(t.Context(), fakeGo(dist, listing()), goroot())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -422,7 +372,7 @@ func TestTheLaterLinesOnlyShrink(t *testing.T) {
 // issue's or a plan row's number is refused, and one in words passes.
 func TestALaterLineSaysWhatItWaitsForInWords(t *testing.T) {
 	t.Parallel()
-	c := &census.Census{Differ: []census.Ident{{Name: "os.Chmod"}}}
+	c := &stdcensus.Census{Differ: []stdcensus.Ident{{Name: "os.Chmod"}}}
 	for _, tc := range []struct {
 		rest    string
 		refused bool
@@ -441,45 +391,4 @@ func TestALaterLineSaysWhatItWaitsForInWords(t *testing.T) {
 			t.Errorf("later %q: refused is %v, want %v; the problems are %v", tc.rest, refused, tc.refused, got)
 		}
 	}
-}
-
-// FuzzFirstClass holds the dist list's reader to what the census leans on: it
-// never panics, and a list it reads gives ports whose every GOARCH has a port
-// for every GOOS among them, and systems sorted, each once, that hold every
-// port's GOOS.
-func FuzzFirstClass(f *testing.F) {
-	for _, seed := range []string{"", "[", "[]", "null", "{}", dist,
-		`[{"GOOS":"a","GOARCH":"x","FirstClass":true}]`,
-		`[{"GOOS":"","GOARCH":"x","FirstClass":true}]`,
-		`[{"GOOS":"a","GOARCH":"x","FirstClass":false}]`} {
-		f.Add([]byte(seed))
-	}
-	f.Fuzz(func(t *testing.T, data []byte) {
-		ports, systems, err := census.FirstClass(data)
-		if err != nil {
-			return
-		}
-		if len(ports) == 0 {
-			t.Fatal("a list that reads gave no port and no error")
-		}
-		if !slices.IsSorted(systems) || len(slices.Compact(slices.Clone(systems))) != len(systems) {
-			t.Fatalf("systems %v are not sorted, each once", systems)
-		}
-		goos, on := map[string]bool{}, map[string]map[string]bool{}
-		for _, p := range ports {
-			if _, ok := slices.BinarySearch(systems, p.GOOS); !ok {
-				t.Fatalf("port %s has a GOOS that systems %v lack", p, systems)
-			}
-			goos[p.GOOS] = true
-			if on[p.GOARCH] == nil {
-				on[p.GOARCH] = map[string]bool{}
-			}
-			on[p.GOARCH][p.GOOS] = true
-		}
-		for arch, has := range on {
-			if len(has) != len(goos) {
-				t.Fatalf("GOARCH %s has %d of the %d systems among the ports %v", arch, len(has), len(goos), ports)
-			}
-		}
-	})
 }
