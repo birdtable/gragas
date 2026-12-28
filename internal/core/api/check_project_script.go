@@ -10,7 +10,11 @@ import (
 func scriptTokens(text string) []string {
 	var out []string
 	for i := 0; i < len(text); {
-		n, kept := scriptToken(text[i:])
+		before := ""
+		if len(out) > 0 {
+			before = out[len(out)-1]
+		}
+		n, kept := scriptToken(text[i:], before)
 		if kept {
 			out = append(out, text[i:i+n])
 		}
@@ -20,9 +24,9 @@ func scriptTokens(text string) []string {
 }
 
 // scriptToken is the length of what text starts with, and whether it is a token
-// rather than a comment or a space. A quote ends at its line's end, a template
-// only at its own mark.
-func scriptToken(text string) (n int, kept bool) {
+// rather than a comment or a space; before is the token in front of it. A quote
+// ends at its line's end, a template only at its own mark.
+func scriptToken(text, before string) (n int, kept bool) {
 	switch {
 	case strings.HasPrefix(text, "//"):
 		line, _, _ := strings.Cut(text, "\n")
@@ -36,6 +40,8 @@ func scriptToken(text string) (n int, kept bool) {
 		return 3, true
 	case strings.IndexByte("\"'`", text[0]) >= 0:
 		return quoted(text), true
+	case text[0] == '/' && opensRegex(before):
+		return regexLiteral(text), true
 	}
 	for n < len(text) && wordByte(text[n]) {
 		n++
@@ -55,6 +61,35 @@ func quoted(text string) int {
 		case text[i] == text[0]:
 			return i + 1
 		case text[i] == '\n' && text[0] != '`':
+			return i
+		}
+	}
+	return len(text)
+}
+
+// opensRegex is whether a slash after the token before opens a regular
+// expression rather than divides.
+func opensRegex(before string) bool {
+	return before == "" || before == "return" || len(before) == 1 && strings.Contains("(,=:[!&|?{};>", before)
+}
+
+// regexLiteral is the length of the regular expression text starts with, its
+// slashes counted. A slash in a class does not end it, and its line's end does.
+func regexLiteral(text string) int {
+	class := false
+	for i := 1; i < len(text); i++ {
+		switch text[i] {
+		case '\\':
+			i++
+		case '[':
+			class = true
+		case ']':
+			class = false
+		case '/':
+			if !class {
+				return i + 1
+			}
+		case '\n':
 			return i
 		}
 	}
@@ -90,6 +125,10 @@ func importUse(tokens []string, want string) (named bool, unused string) {
 	for i, t := range tokens {
 		// a property of that name is not the import
 		if bound[t] && !at[i] && (i == 0 || tokens[i-1] != ".") {
+			return named, ""
+		}
+		// a template's holes are not read, so a name in one counts as used
+		if t[0] == '`' && strings.Contains(t, "${") && unused != "" && strings.Contains(t, unused) {
 			return named, ""
 		}
 	}

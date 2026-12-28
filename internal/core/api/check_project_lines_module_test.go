@@ -34,6 +34,9 @@ func TestCheckNamesTheImportAProgramConfigLost(t *testing.T) {
 		"the import is spread":             {config: imported + "...gragas,\na off\n"},
 		"the import is used unspread":      {config: imported + "extends:[gragas],\na off\n"},
 		"a glob is no comment":             {config: "files:[\"**/*.ts\"],\n" + imported + "...gragas,\n/*end*/\na off\n"},
+		"the name is used in a template":   {config: imported + "message:`${gragas}`,\na off\n"},
+		"a regex holds a backtick":         {config: imported + "ignores:[/`/],\n...gragas,\na off\n"},
+		"a regex holds a comment's opener": {config: imported + "ignores:[/[/*]/],\n...gragas,\na off\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
