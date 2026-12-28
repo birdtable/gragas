@@ -1,0 +1,4 @@
+kind: Fixed
+body: >-
+  `gragas check` ends on a finding of the tier contract only where the pin follows the part of the rule the finding cites. What the contract finds of a rule of another part is no finding, and one line under "not checked" names that part.
+time: 2026-12-28T03:40:00+01:00

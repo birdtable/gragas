@@ -47,6 +47,9 @@ type Change struct {
 	// notes, when set, is what the plan made last says of the files it places,
 	// for an applied run, which shows no plan.
 	notes func() []string
+	// asked, when set, is the lines the plan made last asks a person to add
+	// and says in its notes.
+	asked func() []model.WiringLine
 	// nothingToAdd is set by a plan of init that ends on an unserved tool.
 	nothingToAdd bool
 	// ways are the tools whose line a build of init says (OneWayIn).
@@ -98,6 +101,15 @@ func (c *Change) Notes() []string {
 		return nil
 	}
 	return c.notes()
+}
+
+// Asked is the lines the plan made last asks a person to add and says in its
+// notes, none for a change that asks for none.
+func (c *Change) Asked() []model.WiringLine {
+	if c.asked == nil {
+		return nil
+	}
+	return c.asked()
 }
 
 // Unchanged is what a run with nothing to write still names, as the plan made

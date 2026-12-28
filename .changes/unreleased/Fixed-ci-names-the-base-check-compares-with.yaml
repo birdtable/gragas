@@ -1,0 +1,3 @@
+kind: Fixed
+body: "The workflow on the checks page names the base `gragas check` compares with, in `GRAGAS_BASE_REF`, and with no base named the fix of the finding says to name one."
+time: 2026-12-28T03:15:00Z

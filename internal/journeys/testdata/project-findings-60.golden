@@ -3,63 +3,15 @@ $ gragas check
 gragas  v1.2.3 (abc1234) go<version>
 
 Findings that end the check
-kind           about           what is wrong, and the fix
-tool-config    Taskfile.yml    go.errors.1 (task gate): no
-                               task gate Fix: set gate in
-                               Taskfile.yml as the rule says
-tier-contract  Taskfile.yml:2  gates.command.1 (task
-                               pre-commit): no task
-                               pre-commit Fix: mend what
-                               this names, or write an
-                               exception for the rule with
-                               its end day in
-                               gate/exemptions.yaml
-tier-contract  Taskfile.yml:2  gates.command.1 (task
-                               pre-push): no task pre-push
-                               Fix: mend what this names, or
-                               write an exception for the
-                               rule with its end day in
-                               gate/exemptions.yaml
-tier-contract  Taskfile.yml:2  gates.command.1 (task full):
-                               no task full Fix: mend what
-                               this names, or write an
-                               exception for the rule with
-                               its end day in
-                               gate/exemptions.yaml
-tier-contract  Taskfile.yml:2  gates.command.1 (task
-                               release): no task release
-                               Fix: mend what this names, or
-                               write an exception for the
-                               rule with its end day in
-                               gate/exemptions.yaml
-tier-contract  Taskfile.yml:2  gates.command.1 (task land
-                               landing): no task landing:
-                               the land job, which runs
-                               pre-push then full on the
-                               merged tree before main Fix:
-                               mend what this names, or
-                               write an exception for the
-                               rule with its end day in
-                               gate/exemptions.yaml
-tier-contract  hooks/pre-push  gates.hooks.1 (task pre-push
-                               hook): there is no pre-push
-                               hook file (hooks/pre-push,
-                               .githooks/pre-push,
-                               .husky/pre-push); git runs a
-                               hook in hooks or .githooks
-                               only once core.hooksPath
-                               names that folder, the
-                               setting moves every hook, so
-                               the pre-commit hook goes
-                               there too, and a hook in
-                               .git/hooks is not in the
-                               repository, so it doesn't
-                               count Fix: mend what this
-                               names, or write an exception
-                               for the rule with its end day
-                               in gate/exemptions.yaml
+kind         about         what is wrong, and the fix
+tool-config  Taskfile.yml  go.errors.1 (task gate): no task
+                           gate Fix: set gate in
+                           Taskfile.yml as the rule says
 
 Not checked
+  the tier contract belongs to gates, and what it found of
+  the rules of gates ends no check: the pin does not follow
+  gates
   systems: none declared in .gragas/systems, so one build
   and one lint member are asked for
   names: no list named, so the names check did not run
@@ -71,14 +23,13 @@ Not checked
   cited rule ids were not checked: git's index could not be
   listed
   what judged a must rule at the merge base was not
-  compared: no base ref is named: set base-ref in the
-  settings file, or GRAGAS_BASE_REF; fetch the whole history
-  (fetch-depth: 0 in actions/checkout, or git fetch
-  --unshallow), or set GRAGAS_BASE_REF to a ref this clone
-  has
+  compared: no base ref is named; name the branch this one
+  merges into, such as origin/main, in GRAGAS_BASE_REF on
+  the check step or in base-ref in the settings file, with
+  fetch-depth: 0 in actions/checkout beside it
   whether CI runs task, which holds go.errors.1, was not
   checked: no approved plugin of it says how it is run
 
-  findings   7 findings, 0 exempt, 7 not checked, 0 not
+  findings   1 finding, 0 exempt, 8 not checked, 0 not
   judged, 1 MUST rule not known to run in CI
 --- stderr
