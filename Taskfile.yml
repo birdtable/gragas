@@ -1677,7 +1677,8 @@ tasks:
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
         timeout: 5m
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0" --env "CI=true" -- run test:own'
-        timeout: 10m
+        # what the part's 16 minutes leave beside the 5 for the browsers
+        timeout: 11m
 
   explorer-test-chromium:
     desc: The explorer workspace's browser projects in Chromium, a part of explorer-test-parts

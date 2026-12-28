@@ -17,6 +17,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -118,8 +119,15 @@ async function copyFrom(dir: string): Promise<Map<string, Buffer>> {
 
 describe("the explorer's copy", () => {
   it("has the same bytes from two folders", { timeout: 300_000 }, async () => {
-    const one = await copyFrom(join(scratch, "one"));
-    const two = await copyFrom(join(scratch, "another", "deeper", "two"));
+    // Side by side: each folder has its own sources, install and output, and
+    // both install from the one store with no network. The second starts over
+    // a second later, so a date written to the second still tells them apart.
+    const [one, two] = await Promise.all([
+      copyFrom(join(scratch, "one")),
+      sleep(1_100).then(() =>
+        copyFrom(join(scratch, "another", "deeper", "two")),
+      ),
+    ]);
     expect(one.size).toBeGreaterThan(0);
     expect(differing(one, two)).toEqual([]);
   });
