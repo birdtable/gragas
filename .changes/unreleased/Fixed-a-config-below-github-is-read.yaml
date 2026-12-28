@@ -1,6 +1,0 @@
-kind: Fixed
-body: >-
-    A plugin can name a config of the project below `.github/`, as actionlint and
-    zizmor keep theirs: gragas reads it and writes to no such path. A config in
-    another letter case is said at every step of its path.
-time: 2026-12-28T00:55:00Z

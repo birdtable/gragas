@@ -1,3 +1,0 @@
-kind: Fixed
-body: "`query` answers a write inside a `WITH`, and a call of a function that writes or changes a setting, such as `nextval`, with what a query is: one SELECT that only reads the tables. It ends with exit 5."
-time: 2026-12-28T00:30:00.000000000Z

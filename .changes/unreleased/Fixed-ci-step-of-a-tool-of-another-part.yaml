@@ -1,3 +1,0 @@
-kind: Fixed
-body: "`check` asks for a CI step only of a tool the project is asked for, so a Go project that follows the general parts needs no ESLint step; one file, sign or config of the tool's part asks for it."
-time: 2026-12-28T01:55:00Z
