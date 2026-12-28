@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -26,8 +27,8 @@ func TestABindOfTwoExamplesWritesTheRulesPair(t *testing.T) {
 	}
 	w, p, root := stepWorld(t, stepBook(rule), nil)
 	w.Seed("/examples", map[string]string{"wrong.go": "package a\n", "right.go": "package a // right\n"})
-	has := func(context.Context, model.Binding) ([]plugin.Entry, []string, error) {
-		return []plugin.Entry{{Key: "errorlint", On: true}}, nil, nil
+	has := func(context.Context, model.Binding) (coreapi.BindRead, error) {
+		return coreapi.BindRead{Entries: []plugin.Entry{{Key: "errorlint", On: true}}}, nil
 	}
 	ask := coreapi.BindAsk{Root: root, Who: "me", Record: record, Entries: has}
 	req := model.BindStoredRule{ID: "go.style.1", Binding: model.Binding{Tool: "golangci-lint", Key: "errorlint"}, Bad: "/examples/wrong.go", Good: "/examples/right.go"}
@@ -66,8 +67,8 @@ func TestABindOfTwoFoldersStandsAtTheFileTheyDifferIn(t *testing.T) {
 		"wrong/go.mod": "module m\n", "wrong/a/a.go": "package a\n",
 		"right/go.mod": "module m\n", "right/a/a.go": "package a // right\n",
 	})
-	has := func(context.Context, model.Binding) ([]plugin.Entry, []string, error) {
-		return []plugin.Entry{{Key: "errorlint", On: true}}, nil, nil
+	has := func(context.Context, model.Binding) (coreapi.BindRead, error) {
+		return coreapi.BindRead{Entries: []plugin.Entry{{Key: "errorlint", On: true}}}, nil
 	}
 	ask := coreapi.BindAsk{Root: root, Who: "me", Record: barred, Entries: has}
 	req := model.BindStoredRule{ID: "go.style.1", Binding: model.Binding{Tool: "golangci-lint", Key: "errorlint"}, Bad: "/examples/wrong/", Good: "/examples/right"}
@@ -83,5 +84,58 @@ func TestABindOfTwoFoldersStandsAtTheFileTheyDifferIn(t *testing.T) {
 		if !strings.Contains(shown, want) {
 			t.Errorf("shown:\n%s\nwant %s", shown, want)
 		}
+	}
+}
+
+// TestABindRefusesAPairOfSeveralFilesThatItsPluginDoesNotRun: a plugin that
+// takes a pair of one file alone is not bound to one of two folders, made by
+// the bind or standing there already; a plugin that takes them is, and so is a
+// pair of one file.
+// Risk: a binding written that prove refuses minutes later.
+func TestABindRefusesAPairOfSeveralFilesThatItsPluginDoesNotRun(t *testing.T) {
+	t.Parallel()
+	examples := map[string]string{
+		"wrong/go.mod": "module m\n", "wrong/a/a.go": "package a\n",
+		"right/go.mod": "module m\n", "right/a/a.go": "package a // right\n",
+		"wrong.go": "package a\n", "right.go": "package a // right\n",
+	}
+	standing := map[string]string{"pairs/go.style.1/1/bad/a.go": "package a\n", "pairs/go.style.1/1/good/a.go": "package a // right\n"}
+	for name, c := range map[string]struct {
+		bad, good string
+		oneFile   bool
+		refused   bool
+	}{
+		"two folders, one file taken":     {bad: "/examples/wrong", good: "/examples/right", oneFile: true, refused: true},
+		"two folders, trees taken":        {bad: "/examples/wrong", good: "/examples/right"},
+		"two files, one file taken":       {bad: "/examples/wrong.go", good: "/examples/right.go", oneFile: true},
+		"a tree standing, one file taken": {oneFile: true, refused: true},
+		"a tree standing, trees taken":    {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			rule := stepRule(model.Must, model.Trial)
+			b, files := errorlint(), map[string]string{}
+			if c.bad != "" {
+				rule = strings.Replace(rule, stepPairs, "", 1)
+				b.Pair, b.PairPath = 0, ""
+			}
+			maps.Copy(files, stepBook(rule))
+			if c.bad == "" {
+				maps.Copy(files, standing)
+			}
+			w, p, root := stepWorld(t, files, nil)
+			w.Seed("/examples", examples)
+			has := func(context.Context, model.Binding) (coreapi.BindRead, error) {
+				return coreapi.BindRead{Entries: []plugin.Entry{{Key: "errorlint", On: true}}, OneFile: c.oneFile}, nil
+			}
+			_, err := coreapi.PlanRuleBind(context.Background(), p, coreapi.BindAsk{Root: root, Who: "me", Record: barred, Entries: has},
+				model.BindStoredRule{ID: "go.style.1", Binding: b, Bad: c.bad, Good: c.good})
+			switch {
+			case c.refused && (err == nil || !strings.Contains(err.Error(), "takes no pair of several files")):
+				t.Errorf("err = %v, want the pair of several files refused", err)
+			case !c.refused && err != nil:
+				t.Errorf("refused: %v", err)
+			}
+		})
 	}
 }

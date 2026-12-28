@@ -128,6 +128,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 	name := func(j proof.Job, err error) {
 		named = append(named, gateFinding(model.GateProofFailing, j.Tool, "", 0, fmt.Sprintf("%s %s: %v", j.Tool, j.Version, err), "change that example until the binding reports it, or delete it"))
 	}
+	w.sayOneFile()
 	out.Unsaid = unsaid(w.planned.Jobs, w.served)
 	for _, name := range out.Unsaid {
 		if w.ask.Hint != nil {
@@ -280,4 +281,19 @@ func proveGridAt(p port.Ports, root model.Root, file string) ([]byte, model.Proo
 		return nil, model.ProofGrid{}, fmt.Errorf("read the proof grid: %w", err)
 	}
 	return data, grid, nil
+}
+
+// sayOneFile says, before a case is run, each pair of several files whose
+// tool's plugin takes none: the run's findings come when every case has run.
+func (w proveWriting) sayOneFile() {
+	if w.ask.Hint == nil {
+		return
+	}
+	for _, j := range w.planned.Jobs {
+		for _, c := range j.Cases {
+			if !j.Trees && c.Pair.Tree() && c.Binding.Rung != model.MaxRung && c.Binding.PairPath != "" {
+				w.ask.Hint(fmt.Sprintf("rule %s, pair %d: %v", c.Rule, c.Binding.Pair, proof.OneFileAlone(j.Tool)))
+			}
+		}
+	}
 }

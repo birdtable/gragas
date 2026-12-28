@@ -60,12 +60,12 @@ func TestABindsEntriesAreWhatTheToolReadsFromThePresetOfThatBinding(t *testing.T
 	entries := coreapi.BindEntries(ports, ask, root)
 
 	for key, want := range map[string]int{"known": 1, "unknown": 0} {
-		got, _, err := entries(context.Background(), model.Binding{Tool: "lint-a", Target: model.TargetSource, Key: key, Severity: model.SeverityError})
-		if err != nil || len(got) != want {
-			t.Errorf("%s: %d entries, %v; want %d", key, len(got), err, want)
+		read, err := entries(context.Background(), model.Binding{Tool: "lint-a", Target: model.TargetSource, Key: key, Severity: model.SeverityError})
+		if err != nil || len(read.Entries) != want {
+			t.Errorf("%s: %d entries, %v; want %d", key, len(read.Entries), err, want)
 		}
 	}
-	_, _, err := entries(context.Background(), model.Binding{Tool: "lint-z", Target: model.TargetSource, Key: "known"})
+	_, err := entries(context.Background(), model.Binding{Tool: "lint-z", Target: model.TargetSource, Key: "known"})
 	var refused *model.RuleRefused
 	if !errors.As(err, &refused) || !strings.Contains(refused.Msg, "lint-z") {
 		t.Errorf("a tool with no plugin: %v", err)
@@ -73,7 +73,7 @@ func TestABindsEntriesAreWhatTheToolReadsFromThePresetOfThatBinding(t *testing.T
 	// an answer that lacks the declared file is refused, and reads no entry
 	for _, paths := range [][]string{nil, {"other.conf"}} {
 		answered = paths
-		_, _, err := entries(context.Background(), model.Binding{Tool: "lint-a", Target: model.TargetSource, Key: "known", Severity: model.SeverityError})
+		_, err := entries(context.Background(), model.Binding{Tool: "lint-a", Target: model.TargetSource, Key: "known", Severity: model.SeverityError})
 		if _, ok := errors.AsType[*plugin.AnswerError](err); !ok {
 			t.Errorf("an answer of %v: %v", paths, err)
 		}

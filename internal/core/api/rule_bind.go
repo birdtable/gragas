@@ -16,9 +16,17 @@ import (
 
 // EntriesOfBinding asks the tool's plugin what the tool reads from a config
 // that holds the binding alone: the entries of its own config, so an entry the
-// tool does not have is not among them. notes is what the plugin says of the
-// preset it made, such as what it left out.
-type EntriesOfBinding func(ctx context.Context, b model.Binding) (entries []plugin.Entry, notes []string, err error)
+// tool does not have is not among them.
+type EntriesOfBinding func(ctx context.Context, b model.Binding) (BindRead, error)
+
+// BindRead is what the tool of a binding says of it: the entries it reads, what
+// its plugin says of the preset it made, such as what it left out, and whether
+// the plugin takes a pair of one file alone.
+type BindRead struct {
+	Entries []plugin.Entry
+	Notes   []string
+	OneFile bool
+}
 
 // BindAsk is who asks for a bind, where, and how the tool is asked for its
 // entry.
@@ -50,7 +58,7 @@ func PlanRuleBind(ctx context.Context, p port.Ports, ask BindAsk, req model.Bind
 	if err := mayBind(rule, bound, given); err != nil {
 		return nil, err
 	}
-	notes, err := boundEntryRead(ctx, ask.Entries, bound)
+	read, err := boundEntryRead(ctx, ask.Entries, bound)
 	if err != nil {
 		return nil, err
 	}
@@ -61,6 +69,9 @@ func PlanRuleBind(ctx context.Context, p port.Ports, ask BindAsk, req model.Bind
 			return nil, err
 		}
 		bound.Pair, bound.PairPath = made.line.Number, made.path
+	}
+	if err := b.oneFileOnly(p, req.ID, bound, made, read.OneFile); err != nil {
+		return nil, err
 	}
 	added, err := lineBindingOf(bound)
 	if err != nil {
@@ -105,28 +116,28 @@ func PlanRuleBind(ctx context.Context, p port.Ports, ask BindAsk, req model.Bind
 	}
 	plan.Shown = append(plan.Shown, made.shown...)
 	plan.Notes = append(plan.Notes, made.notes...)
-	for _, note := range notes {
+	for _, note := range read.Notes {
 		plan.Notes = append(plan.Notes, bound.Tool+" says: "+plugin.Shown(textSaid(b.names, note)))
 	}
 	return plan, nil
 }
 
 // boundEntryRead asks the tool for the entry bound holds and refuses one the
-// tool does not have, or reads as off where bound is to have it on. notes is
-// what the tool said.
-func boundEntryRead(ctx context.Context, ask EntriesOfBinding, bound model.Binding) (notes []string, err error) {
-	entries, notes, err := ask(ctx, bound)
+// tool does not have, or reads as off where bound is to have it on.
+func boundEntryRead(ctx context.Context, ask EntriesOfBinding, bound model.Binding) (BindRead, error) {
+	read, err := ask(ctx, bound)
+	entries := read.Entries
 	if err != nil {
-		return nil, fmt.Errorf("ask %s for its entry %s: %w", bound.Tool, bound.Key, err)
+		return read, fmt.Errorf("ask %s for its entry %s: %w", bound.Tool, bound.Key, err)
 	}
 	if !slices.ContainsFunc(entries, func(e plugin.Entry) bool { return e.Key == bound.Key }) {
-		return nil, &model.RuleRefused{Msg: fmt.Sprintf("%s has no entry %s", bound.Tool, bound.Key), Hint: "give the entry by the name the tool's config has for it"}
+		return read, &model.RuleRefused{Msg: fmt.Sprintf("%s has no entry %s", bound.Tool, bound.Key), Hint: "give the entry by the name the tool's config has for it"}
 	}
 	on := func(e plugin.Entry) bool { return e.Key == bound.Key && e.On }
 	if bound.Severity != model.SeverityOff && !slices.ContainsFunc(entries, on) {
-		return nil, &model.RuleRefused{Msg: fmt.Sprintf("%s reads its entry %s as off", bound.Tool, bound.Key), Hint: "give what switches it on with --option"}
+		return read, &model.RuleRefused{Msg: fmt.Sprintf("%s reads its entry %s as off", bound.Tool, bound.Key), Hint: "give what switches it on with --option"}
 	}
-	return notes, nil
+	return read, nil
 }
 
 // mayBind is why rule takes no binding like bound, nil when it does.

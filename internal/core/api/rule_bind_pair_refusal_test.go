@@ -23,8 +23,8 @@ func pairWorld(t *testing.T, rule string, files map[string]string) (*porttesting
 
 // bindPair plans the bind of go.style.1 with the two examples typed.
 func bindPair(p port.Ports, root model.Root, bad, good, at string) (*model.RuleStorePlan, error) {
-	has := func(context.Context, model.Binding) ([]plugin.Entry, []string, error) {
-		return []plugin.Entry{{Key: "errorlint", On: true}}, nil, nil
+	has := func(context.Context, model.Binding) (coreapi.BindRead, error) {
+		return coreapi.BindRead{Entries: []plugin.Entry{{Key: "errorlint", On: true}}}, nil
 	}
 	ask := coreapi.BindAsk{Root: root, Who: "me", Record: barred, Entries: has}
 	req := model.BindStoredRule{ID: "go.style.1", Binding: model.Binding{Tool: "golangci-lint", Key: "errorlint", PairPath: at}, Bad: bad, Good: good}

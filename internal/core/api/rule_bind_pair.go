@@ -209,3 +209,31 @@ func planBytes(writes []model.RuleWrite, framed bool) []byte {
 	}
 	return data
 }
+
+// treePair is whether pair n of the rule, made where the bind makes it, has
+// sides of several files.
+func (b *ruleStoreBook) treePair(p port.Ports, id model.RuleID, n int, made boundPair) (bool, error) {
+	dir := below(b.dir, proof.PairsDir+"/"+string(id)+"/"+strconv.Itoa(n))
+	good := dir + "/good/"
+	if slices.ContainsFunc(made.writes, func(w model.RuleWrite) bool { return strings.HasPrefix(w.Path, good) }) {
+		return true, nil
+	}
+	entries, err := p.Tree.List(b.root, dir, model.Every)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("list the rule's pair: %w", err)
+	}
+	return slices.ContainsFunc(entries, func(e model.Entry) bool { return !e.Dir && strings.HasPrefix(e.Path, good) }), nil
+}
+
+// oneFileOnly refuses a bind that runs a pair of several files with a tool whose
+// plugin takes none.
+func (b *ruleStoreBook) oneFileOnly(p port.Ports, id model.RuleID, bound model.Binding, made boundPair, oneFile bool) error {
+	if !oneFile || bound.Rung == model.MaxRung {
+		return nil
+	}
+	tree, err := b.treePair(p, id, bound.Pair, made)
+	if err != nil || !tree {
+		return err
+	}
+	return &model.RuleRefused{Msg: fmt.Sprintf("pair %d of %s is of several files: %v", bound.Pair, id, proof.OneFileAlone(bound.Tool)), Hint: "give a pair of one file: a file as --bad and one as --good"}
+}

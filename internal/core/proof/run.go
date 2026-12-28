@@ -286,7 +286,7 @@ func runJob(ctx context.Context, ports port.Ports, req Request, j Job) ([]model.
 		case c.Binding.PairPath == "":
 			cells[i].Result, cells[i].Reason = model.TruthNotRun, model.ReasonNoPair
 		case c.Pair.Tree() && !j.Trees:
-			refused(i, c, fmt.Errorf("the plugin of %s takes no pair of several files, so the pair is not run", j.Tool))
+			refused(i, c, OneFileAlone(j.Tool))
 		default:
 			pl, err := Place(req.Say, c.Pair, c.Binding, j.Config)
 			if err == nil {
