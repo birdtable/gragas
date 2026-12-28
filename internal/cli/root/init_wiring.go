@@ -28,6 +28,9 @@ func (s *session) projectWiring(ctx context.Context, world port.Ports, form core
 	ask.Unused = func(tool string) {
 		s.sayReport(tool + ": no part of this project uses it, so no line is printed for it")
 	}
+	ask.LeftOut = func(left []string) {
+		s.sayReport("--tools leaves out what rules of these parts use, so no line is printed for: " + strings.Join(left, ", "))
+	}
 	// without --tools the release says which tools the parts use
 	ask = form.Releasing(ctx, world, root, ask)
 	if ask.Unread != nil {
