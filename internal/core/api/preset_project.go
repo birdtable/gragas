@@ -214,6 +214,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 		kind, scope = "init", append(scope, first.l.PinPath)
 	}
 	var notes []string
+	var asked []model.WiringLine
 	spec := Spec{
 		Command: ask.Command, Applies: ask.Applies, Engine: ask.Engine, Run: ask.Run,
 		Scope: scope,
@@ -227,6 +228,11 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 			if len(plan.Sections) > 0 {
 				notes = saidNotes(project.Placing{Lines: plan.Sections[0].Lines}, r.files.said, mask)
 			}
+			// a plan that places nothing says no note
+			asked = nil
+			if len(notes) > 0 {
+				asked = askedSaid(mask, r.files.asked)
+			}
 			if err == nil && r.named != nil {
 				targets, plan, err = r.naming(targets, plan, mask)
 			}
@@ -238,6 +244,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 	}
 	ch := NewChange(p, first.l.Root, spec)
 	ch.notes = func() []string { return notes }
+	ch.asked = func() []model.WiringLine { return asked }
 	return ch, nil, nil
 }
 

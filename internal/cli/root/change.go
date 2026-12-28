@@ -88,7 +88,30 @@ func (s *session) changeRun(ctx context.Context, c *cobra.Command, args []string
 		line = s.heldLine
 	}
 	pr.cmd, pr.change, pr.next = c, ch, line
-	return s.plan(ctx, pr)
+	code := s.plan(ctx, pr)
+	s.holdAsked(ch.Asked())
+	return code
+}
+
+// askedLines is what preset and upgrade ask a person to add to the project's
+// own files, in their document.
+type askedLines struct {
+	Lines []model.WiringLine `json:"lines"`
+}
+
+// holdAsked puts lines, what the plan of a change asks a person to add, in the
+// run's document: preset's report, else a document of its own.
+func (s *session) holdAsked(lines []model.WiringLine) {
+	if len(lines) == 0 {
+		return
+	}
+	switch data := s.data.(type) {
+	case coreapi.PresetReport:
+		data.Lines = lines
+		s.data = data
+	case nil:
+		s.data = askedLines{Lines: lines}
+	}
 }
 
 // noGit ends a run that needs the history of the repository when the settings

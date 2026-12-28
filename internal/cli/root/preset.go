@@ -78,6 +78,9 @@ func (s *session) presetWritten(ctx context.Context, c *cobra.Command, rep corea
 				rep.Files[i].State = coreapi.PresetWritten
 			}
 		}
+		if held, ok := s.data.(coreapi.PresetReport); ok {
+			rep.Lines = held.Lines
+		}
 		s.data = rep
 	}
 	return code
