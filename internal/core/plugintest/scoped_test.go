@@ -30,6 +30,9 @@ func TestAnEntryAskedInSomeFilesIsReadBackWithThem(t *testing.T) {
 	onOutside := func(g string) plugin.Except { return plugin.Except{Outside: []string{g}, On: &yes, Severity: &sev} }
 	const some, none, all = `"files":["src/**"],"exempt":[]`, `"files":[],"exempt":["gen/**"]`, `"files":[],"exempt":[]`
 	const both = `"files":["src/**"],"exempt":["gen/**"]`
+	const offSome = `"off":true,"files":["src/**"],"exempt":[]`
+	warn := plugin.Severity("warning")
+	unsaid := func(x plugin.Except) plugin.Except { x.On, x.Severity = nil, &warn; return x }
 	const two = some + `},{"key":"k","options":null,"rules":["s"],"severity":"error","target":"source","trial":false,"value":1,"files":["lib/**"],"exempt":[]`
 	twoOutside := plugin.Except{Outside: []string{"lib/**", "src/**"}, On: &no}
 	for _, c := range []struct {
@@ -52,6 +55,12 @@ func TestAnEntryAskedInSomeFilesIsReadBackWithThem(t *testing.T) {
 		{"files and left out, on and off", both, held(false, onIn("src/**"), offIn("gen/**")), model.CheckPassed, "not compared"},
 		{"a partial exception", some, held(true, plugin.Except{Partial: &yes, At: new(string)}), model.CheckPassed, "not compared"},
 		{"no entry-except in needs", some, plugin.Entry{Key: "k", On: true, Severity: &sev, Value: canonInt(1)}, model.CheckPassed, "not compared"},
+		{"left out, an exception with no on", none, held(true, unsaid(offIn("gen/**"))), model.CheckFailed, "other files"},
+		{"files, an exception with no on", some, held(true, unsaid(offOutside("src/**"))), model.CheckFailed, "other files"},
+		{"bound off in files, read off", offSome, held(false), model.CheckPassed, ""},
+		{"bound off in files, off in them", offSome, held(false, offIn("src/**")), model.CheckPassed, ""},
+		{"bound off in files, on in them", offSome, held(false, onIn("src/**")), model.CheckFailed, "read back on"},
+		{"bound off in files, read on", offSome, held(true), model.CheckFailed, "read back on"},
 		{"two items of one key", two, held(true, twoOutside), model.CheckPassed, ""},
 		{"two items, the files of one", two, held(true, offOutside("src/**")), model.CheckFailed, "other files"},
 	} {

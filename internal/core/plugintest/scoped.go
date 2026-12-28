@@ -14,6 +14,7 @@ import (
 // why says why a read-back cannot be compared with them, "" where it can.
 type scope struct {
 	files, exempt []string
+	off           bool
 	why           string
 }
 
@@ -32,23 +33,35 @@ func scopesOf(pkg plugin.BuildPackage, t plugin.Target) map[string]scope {
 		if slices.ContainsFunc(of, func(e plugin.BuildEntry) bool { return len(e.Files) == 0 && len(e.Exempt) == 0 }) {
 			continue
 		}
-		var files, exempt []string
-		for _, e := range of {
-			files, exempt = append(files, e.Files...), append(exempt, e.Exempt...)
-		}
-		s := scope{}
-		if len(of) > 1 && len(exempt) > 0 {
-			s.why = "its rules are asked in different files with some left out"
-		}
-		var below, belowOut bool
-		s.files, below = fromFolder(pkg.Folder, files)
-		s.exempt, belowOut = fromFolder(pkg.Folder, exempt)
-		if !below || !belowOut {
-			s.why = "a glob of the preset is not below the package's folder"
-		}
-		out[key] = s
+		out[key] = scopeOf(pkg.Folder, of)
 	}
 	return out
+}
+
+// scopeOf is the scope of one key's items, none of which holds everywhere.
+func scopeOf(folder string, of []plugin.BuildEntry) scope {
+	var files, exempt []string
+	offs := 0
+	for _, e := range of {
+		files, exempt = append(files, e.Files...), append(exempt, e.Exempt...)
+		if e.Off != nil && *e.Off {
+			offs++
+		}
+	}
+	s := scope{off: offs == len(of)}
+	if offs > 0 && !s.off {
+		s.why = "its rules are on in some files and off in others"
+	}
+	if len(of) > 1 && len(exempt) > 0 {
+		s.why = "its rules are asked in different files with some left out"
+	}
+	var below, belowOut bool
+	s.files, below = fromFolder(folder, files)
+	s.exempt, belowOut = fromFolder(folder, exempt)
+	if !below || !belowOut {
+		s.why = "a glob of the preset is not below the package's folder"
+	}
+	return s
 }
 
 // fromFolder is globs, which count from the repository's root, as they count
@@ -90,6 +103,8 @@ func inFiles(name string, t plugin.Target, scopes map[string]scope, want []plugi
 		}
 		in, wrong, unread := e, "", s.why
 		switch {
+		case s.off && s.why == "" && !e.On && len(e.Except) == 0:
+			// off with no exception is off in its files, whatever a read can say
 		case !needed && e.Except != nil:
 			g = append(g, e) // exceptRead says what is wrong with it
 			drop[e.Key] = true
@@ -136,7 +151,8 @@ func setOf(lines []string) map[string]bool {
 // switch the entry on, and whether one is partial.
 type exceptions struct {
 	files, outside []string
-	outsides, ons  int
+	outsides       int
+	ons, offs      int
 	partial        bool
 }
 
@@ -148,6 +164,9 @@ func exceptionsOf(e plugin.Entry) exceptions {
 		}
 		if x.On != nil && *x.On {
 			out.ons++
+		}
+		if x.On != nil && !*x.On {
+			out.offs++
 		}
 		if x.Outside != nil {
 			out.outsides++
@@ -173,6 +192,11 @@ func readIn(s scope, e plugin.Entry) (in plugin.Entry, wrong, unread string) {
 	switch {
 	case x.partial:
 		return e, "", "an exception is read back as partial"
+	case s.off && (e.On || x.ons > 0):
+		return e, "is bound off in the preset and read back on in some files", ""
+	case s.off:
+		e.Except = []plugin.Except{}
+		return e, "", ""
 	case len(e.Except) == 0 && e.On:
 		return e, "reads back holding everywhere, and the preset asks it in some files alone", ""
 	case len(e.Except) == 0:
@@ -190,7 +214,7 @@ func readIn(s scope, e plugin.Entry) (in plugin.Entry, wrong, unread string) {
 // readOn is readIn of an entry that holds: off outside its files, and off in
 // the files left out.
 func readOn(s scope, e plugin.Entry, x exceptions) (plugin.Entry, string) {
-	if x.ons > 0 || !slices.Equal(x.files, s.exempt) || x.outsides != min(len(s.files), 1) || !slices.Equal(x.outside, s.files) {
+	if x.offs != len(e.Except) || !slices.Equal(x.files, s.exempt) || x.outsides != min(len(s.files), 1) || !slices.Equal(x.outside, s.files) {
 		return e, otherFiles
 	}
 	e.Except = []plugin.Except{}
