@@ -1,0 +1,2 @@
+kind: Fixed
+body: prove switches a boolean option bound false to true, as it switched one bound true to false, so a correct pair for such an option passes. A key bound with both values is not switched, and the reason says so.

@@ -37,6 +37,10 @@ func TestAnOptionIsProvenByTheBadExampleWithItSwitchedOff(t *testing.T) {
 		{"a value that is not on", "error", []string{"", code}, model.TruthFail, "[]"},
 		{"a finding carries the key", true, []string{"", "strict src/a.go\n"}, model.TruthPass, "[]"},
 		{"a config refused with the option off alone", true, []string{"", code, refused, code, "", code}, model.TruthPass, "[[strict] [strict a] [strict b] [b]]"},
+		{"a false option that alone finds the fault", false, []string{"", code, ""}, model.TruthPass, "[[strict]]"},
+		{"a false one not told apart from another", false, []string{"", code, code, code, "", ""}, model.TruthFail, "[[strict] [strict a] [strict b] [b]]"},
+		{"a key bound with both values", true, []string{"", code}, model.TruthFail, "[]"},
+		{"a config refused with a false one switched alone", false, []string{"", code, refused, code, "", code}, model.TruthPass, "[[strict] [strict a] [strict b] [b]]"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -54,6 +58,9 @@ func TestAnOptionIsProvenByTheBadExampleWithItSwitchedOff(t *testing.T) {
 			offs := [][]string{}
 			req := r.request(model.Isolated, one)
 			req.Jobs[0].Switches = []string{"a", "b", "strict"}
+			if c.name == "a key bound with both values" {
+				req.Jobs[0].Switches, req.Jobs[0].Both = []string{"a", "b"}, []string{"strict"}
+			}
 			req.Switched = func(_ context.Context, _ proof.Job, off []string) ([]model.File, error) {
 				offs = append(offs, off)
 				return nil, nil

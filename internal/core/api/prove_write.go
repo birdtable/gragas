@@ -86,7 +86,7 @@ type proveWriting struct {
 	// stuck is why each tool cannot be run beside the folder it loads from,
 	// by the tool's name.
 	stuck map[string]string
-	// switched writes a job's config with options off.
+	// switched writes a job's config with options flipped.
 	switched proof.Switched
 	planned  proof.Planned
 	old      []byte
