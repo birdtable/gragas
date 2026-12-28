@@ -40,11 +40,8 @@ func fileJSON(t *testing.T, path string) string {
 func TestProjectFileSchemasTakeTheGoldens(t *testing.T) {
 	t.Parallel()
 	s := projectSchema(t)
-	for _, kind := range []string{"lock", "state", "manifest", "waivers", "baselines"} {
+	for _, kind := range []string{"lock", "state", "manifest", "baselines"} {
 		for _, name := range []string{"full.json", "least.json"} {
-			if kind == "waivers" {
-				name += "l"
-			}
 			for doc := range strings.SplitSeq(goldenJSON(t, kind, name), "\n") {
 				if doc == "" {
 					continue
@@ -93,7 +90,6 @@ func TestProjectFileSchemasTakeTheFixtureProjects(t *testing.T) {
 func TestProjectFileSchemasRefuse(t *testing.T) {
 	t.Parallel()
 	s := projectSchema(t)
-	waiver := `{"format": 1, "id": "w-1", "rule": "r", "path": "a.go", "reason": "Why.", "kind": "legacy", "owner": "o", "expiry": "2027-01-01", "created": {"who": "o", "when": "2026-01-01"}, "state": "active"}`
 	baseline := `{"id": "b-1", "rule": "r", "tool": "eslint", "count": 3, "owner": "o", "zero_by": "2027-01-01", "created": {"who": "o", "when": "2026-01-01"}, "last_counted": {"who": "ci", "when": "2026-02-01"}}`
 	for _, c := range []struct{ kind, why, doc string }{
 		{"lock", "an engine", `{"engine":"1.0.0",` + strings.TrimPrefix(goldenJSON(t, "lock", "least.json"), "{")},
@@ -110,11 +106,6 @@ func TestProjectFileSchemasRefuse(t *testing.T) {
 		{"state", "an unknown key in an archive", `{"format": 2, "withdrawn": [{"source": "a", "read": "2026-12-01", "archived": {"successor": "s", "date": "2026-11-10", "why": "w"}}]}`},
 		{"manifest", "no parts", `{"format": 1, "kinds": ["service"]}`},
 		{"manifest", "a part twice", `{"format": 1, "parts": ["base", "base"]}`},
-		{"waivers", "an unknown key", strings.Replace(waiver, `"id"`, `"severity": "low", "id"`, 1)},
-		{"waivers", "no owner", strings.Replace(waiver, `"owner": "o", `, "", 1)},
-		{"waivers", "a bad date", strings.Replace(waiver, `2027-01-01`, `soon`, 1)},
-		{"waivers", "a closed waiver with no closing", strings.Replace(waiver, `"active"`, `"closed"`, 1)},
-		{"waivers", "an active waiver with a closing", strings.Replace(waiver, `"state": "active"`, `"state": "active", "closed": {"who": "o", "when": "2026-02-01", "why": "by-hand"}`, 1)},
 		{"baselines", "no owner", `{"format": 1, "baselines": [` + strings.Replace(baseline, `"owner": "o", `, "", 1) + `]}`},
 		{"baselines", "a negative count", `{"format": 1, "baselines": [` + strings.Replace(baseline, `"count": 3`, `"count": -1`, 1) + `]}`},
 		{"baselines", "a bad zero-by", `{"format": 1, "baselines": [` + strings.Replace(baseline, `"2027-01-01"`, `"2027-1-1"`, 1) + `]}`},

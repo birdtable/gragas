@@ -195,9 +195,10 @@ func ontoNoTable(t *testing.T, source builtSource, first builtRelease, dir strin
 	ref := "refs/tags/v" + version
 	gitIn(t, source.bare, source.env, "fetch", "-q", old, ref+":"+ref)
 
-	for _, name := range []string{"pin.json", "lock.json"} {
+	// the pin is indented and the lock is not
+	for name, member := range map[string]string{"pin.json": `"version": "`, "lock.json": `"version":"`} {
 		at := filepath.Join(".gragas", name)
-		write(t, dir, at, replaced(t, read(t, dir, at), `"version":"`+first.version+`"`, `"version":"`+version+`"`, 1))
+		write(t, dir, at, replaced(t, read(t, dir, at), member+first.version+`"`, member+version+`"`, 1))
 	}
 	lockAt := filepath.Join(".gragas", "lock.json")
 	write(t, dir, lockAt, replaced(t, read(t, dir, lockAt), `"fingerprint":"`+first.fingerprint+`"`, `"fingerprint":"`+sum+`"`, 1))
