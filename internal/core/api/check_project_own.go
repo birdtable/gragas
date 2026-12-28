@@ -40,7 +40,7 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 	if pl != nil {
 		if err = c.prints(ctx, tool, pl.Manifest().Needs, &req); err != nil {
 			err = errors.Join(err, closePresetPlugins(chosen))
-			c.failed(tool, row+err.Error())
+			c.failedBy(tool, row+err.Error(), err)
 			return false, notHeld(err)
 		}
 	}

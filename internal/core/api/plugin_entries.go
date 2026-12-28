@@ -138,11 +138,16 @@ func (r pluginRead) release(made model.Scratch) error {
 // folder that did not reach the level the name asks is refused by the step
 // runner when a step asks to run.
 func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, target plugin.Target, name string, data []byte) (out plugin.EntriesResponse, err error) {
-	floor, level := configFloor(name, loadsCode(p.Manifest()))
+	// every config placed decides the level, not the one named alone
+	names := []string{name}
+	for _, c := range r.more {
+		names = append(names, c.Path)
+	}
+	floor, level := configsFloor(names, loadsCode(p.Manifest()))
 	var reached model.Level // none until a folder is made
 	defer func() {
 		if err != nil && name != "" {
-			err = unstated(p.Manifest(), []string{name}, reached, err)
+			err = unstated(p.Manifest(), names, reached, err)
 		}
 	}()
 	dir := path.Dir(path.Clean(name))
@@ -165,11 +170,17 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	at, under, links, above := r.configIn(p.Manifest(), name, dir, links, level)
 	var files []model.File
 	cfg := []plugin.Config{}
+	// the folder the named config keeps where the scratch folder has the
+	// project's shape; the others keep it too
+	keep := ""
+	if name != "" && at != path.Base(name) {
+		keep = dir
+	}
 	if name != "" {
 		text := string(data)
 		files, cfg = []model.File{{Path: path.Join(under, at), Data: data}}, []plugin.Config{{Path: at, Data: &plugin.Bytes{Text: &text}}}
 	}
-	if files, cfg, err = alsoPlaced(r.more, dir, under, files, cfg); err != nil {
+	if files, cfg, err = alsoPlaced(r.more, dir, keep, under, files, cfg); err != nil {
 		return plugin.EntriesResponse{}, err
 	}
 	// given back after the folder's release, whose defer is below
@@ -218,9 +229,10 @@ func (r pluginRead) keep(ran []plugin.Result) {
 }
 
 // alsoPlaced adds more to what a read places and tells the plugin of, each by its
-// path from the folder dir of the config the read is of, under the scratch
-// folder's under. A file outside dir has no such path, so the read is refused.
-func alsoPlaced(more []plugin.Config, dir, under string, files []model.File, cfg []plugin.Config) ([]model.File, []plugin.Config, error) {
+// path from the folder dir of the config the read is of, after keep, under the
+// scratch folder's under. A file outside dir has no such path, so the read is
+// refused.
+func alsoPlaced(more []plugin.Config, dir, keep, under string, files []model.File, cfg []plugin.Config) ([]model.File, []plugin.Config, error) {
 	for _, c := range more {
 		at := c.Path
 		if dir != "" {
@@ -229,6 +241,7 @@ func alsoPlaced(more []plugin.Config, dir, under string, files []model.File, cfg
 				return nil, nil, fmt.Errorf("%s is not in %s, the folder the config is read in", c.Path, dir)
 			}
 		}
+		at = path.Join(keep, at)
 		if c.Data == nil || c.Data.Text == nil {
 			return nil, nil, fmt.Errorf("%s: the config holds no text", c.Path)
 		}
