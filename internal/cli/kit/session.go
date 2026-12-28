@@ -221,6 +221,10 @@ type Presets interface {
 	// release and the fingerprint recomputed from the folder: the dry run
 	// says the tag and ends on the apply line, --apply makes it.
 	ReleaseTag(ctx context.Context, cmd Cmd, folder string) int
+	// ReleaseReview records that reviewer read the built files of checker, the
+	// ones in the folders req names, as one line of history.jsonl at the digest
+	// gragas works out: the dry run shows the line, --apply writes it.
+	ReleaseReview(ctx context.Context, cmd Cmd, checker, reviewer string, req model.ReleaseRequest) int
 }
 
 // Exports are the operations of the docs and explorer commands.

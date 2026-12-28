@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:31df30b33ed4d58bdf2559bfd10704c4b163d658c336ddb3698bbe3ed7414c2d`
+Listing digest: `sha256:512e35a04a19298ce9d67e67651c1e2b95e2560a1c9cf25fa779e9010418f960`
 
-Listing sum: `eab8c29ff85d04198791942e402073cb1c760c135429a45b5263926b97f0b5c9`
+Listing sum: `f84e5783df78b450b3cb11395b8932896af3d8d950f85e1159d26dca68bdce4f`
 
 ## internal/port
 
@@ -650,7 +650,7 @@ Listing sum: `eab8c29ff85d04198791942e402073cb1c760c135429a45b5263926b97f0b5c9`
 - `HeldState` (type) **internal**: `string` - HeldState is how one entry of the checks file stands.
 - `HeldWired` (type) **internal**: `` struct{File string `json:"file"`; Name string `json:"name,omitzero"`} `` - HeldWired is the place that runs a command.
 - `HistoryAsk` (type) **internal**: `struct{Root Root; Rev string; Rule string; Entity string}` - HistoryAsk is what a history listing is asked for.
-- `HistoryEntry` (type) **internal**: `` struct{Format int `json:"format"`; Number int `json:"number"`; Previous Digest `json:"previous,omitempty"`; Kind string `json:"kind"`; Entity string `json:"entity"`; Before *Lifecycle `json:"before,omitempty"`; After Lifecycle `json:"after"`; Who string `json:"who"`; When string `json:"when"`; Plan Digest `json:"plan"`; Command string `json:"command,omitempty"`; Decision string `json:"decision,omitempty"`; Reverts Digest `json:"reverts,omitempty"`; Statements map[RuleID]Digest `json:"statements,omitempty"`; Changed []FieldChange `json:"changed,omitempty"`; Restarts Digest `json:"restarts,omitempty"`; Tree Digest `json:"tree,omitempty"`; IDsLock Digest `json:"ids_lock,omitempty"`; Engine string `json:"engine,omitempty"`; Reason string `json:"reason,omitempty"`; Reviewed Digest `json:"reviewed,omitempty"`; Digest Digest `json:"-"`} `` - HistoryEntry is one line of history.jsonl.
+- `HistoryEntry` (type) **internal**: `` struct{Format int `json:"format"`; Number int `json:"number"`; Previous Digest `json:"previous,omitempty"`; Kind string `json:"kind"`; Entity string `json:"entity"`; Before *Lifecycle `json:"before,omitempty"`; After Lifecycle `json:"after,omitzero"`; Who string `json:"who"`; When string `json:"when"`; Plan Digest `json:"plan"`; Command string `json:"command,omitempty"`; Decision string `json:"decision,omitempty"`; Reverts Digest `json:"reverts,omitempty"`; Statements map[RuleID]Digest `json:"statements,omitempty"`; Changed []FieldChange `json:"changed,omitempty"`; Restarts Digest `json:"restarts,omitempty"`; Tree Digest `json:"tree,omitempty"`; IDsLock Digest `json:"ids_lock,omitempty"`; Engine string `json:"engine,omitempty"`; Reason string `json:"reason,omitempty"`; Reviewed Digest `json:"reviewed,omitempty"`; Digest Digest `json:"-"`} `` - HistoryEntry is one line of history.jsonl.
 - `HistoryFinding` (type) **internal**: `` struct{Kind string `json:"kind"`; Number int `json:"number"`; Line int `json:"line"`; Msg string `json:"msg"`} `` - HistoryFinding is a broken link or a gap in the chain.
 - `HistoryListing` (type) **internal**: `` struct{Schema int `json:"schema"`; Source string `json:"source"`; File string `json:"file"`; Total int `json:"total"`; Next int `json:"next"`; Entries []HistoryRow `json:"entries"`; Skipped []HistorySkipped `json:"skipped"`; Findings []HistoryFinding `json:"findings"`; Notes []string `json:"notes"`} `` - HistoryListing is the answer.
 - `HistoryRow` (type) **internal**: `` struct{Number int `json:"number"`; Previous *string `json:"previous"`; Kind string `json:"kind"`; Entity string `json:"entity"`; Before *Lifecycle `json:"before"`; After Lifecycle `json:"after"`; Who string `json:"who"`; When string `json:"when"`; Plan string `json:"plan"`; Decision *string `json:"decision"`} `` - HistoryRow is one entry.
@@ -2495,6 +2495,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c4ca8b5ff933acd0a9b62d06d99a755bc11d588ea8d96df955f268a8f4a1f284` model.GateNoBuildInstalled is said for the tools that read a release from an installed build alone, those whose plugin names where one lies and builds nothing. Internal.
 - step `ef208f6ac72d871315f379a148c22a2c2aa1d12af30c6553e8d9c1c45b4eeb83` model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal.
 - step `db81fa011488eb50e6ba447d5f3d6cfa32b43c7d865c96c616f7e71f26db42bb` model.PresetEntry gains Trial (json trial, omitempty), set where every rule that holds the entry is on trial, so the entry is held to the severity it is built at. Internal.
+- step `0d9594e3e71bb0372c397d0b1b68bebe4e7dccc5fcceb9b6076edb5ed0cd1886` model.HistoryEntry leaves After out of its JSON when it is empty, so a line that changes no lifecycle, a checker's review, holds no after. Internal.
 - step `7140a6a4473090a5b08243c4f782b465e3ea5b4fe2e56b337613be03fdb44f46` model gains SuppressedRule and the OwnWords covered, twice and unjudged, and model.ProjectCheck gains Suppressed, so a project's own lines are listed by group and its suppressions counted by rule. Internal.
 - step `3246a6c73150ea928a72ae152a713f0f866687da7525f53d266ab858d9d3e4f7` Contract 3.1: model.HoldsRecord gains OwnUnexplained and Suppressed, and the holds document and its TypeScript the members own_unexplained and suppressed, each required and null where it was not counted; model.ProjectCheck says whether its own lines were counted. Internal.
 - step `55819b184af766c37d3afa9bd79395b1b10e812067c89a1d56c1a5e26ba545ca` model.DocumentsEngine names 0.9.0, the first release that writes contract 3.1. Internal.

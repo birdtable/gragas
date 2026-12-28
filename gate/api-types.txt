@@ -130,6 +130,9 @@ Restoration
 RestoreAsk
 RestoreFile
 Result
+# ReviewAsk: the checker a review is of, its reviewer and the folders its files
+# are read from, handed whole to PlanCheckerReview.
+ReviewAsk
 ShippedFile
 Spec
 StatusAsk

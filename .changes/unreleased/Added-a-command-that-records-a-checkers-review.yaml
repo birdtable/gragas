@@ -1,0 +1,6 @@
+kind: Added
+body: >-
+    `gragas release review <checker> --checkers <folder> --reviewer <owner>` records in `history.jsonl` that an owner who is not the checker's publisher read its built files, at the digest gragas works out from them. Without `--apply` it shows the line and writes nothing.
+    A rulebook that sets `checker_second_reviewer` can then release that checker, for those bytes alone, and the refusal of `gragas release` names this command.
+    The reviewer's name is a statement of whoever runs the command: gragas can't prove who read the code.
+time: 2026-12-27T21:20:00Z

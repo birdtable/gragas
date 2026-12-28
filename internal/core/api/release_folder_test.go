@@ -258,7 +258,7 @@ func TestAnOwnerInputNamedOutsideItsPlaceIsRefused(t *testing.T) {
 	for name, change := range map[string]func(*coreapi.OwnerInputs){
 		"a path":            func(in *coreapi.OwnerInputs) { in.Checkers[0].Name = "../bundle" },
 		"upper case":        func(in *coreapi.OwnerInputs) { in.Checkers[0].Name = "House" },
-		"the analyzers'":    func(in *coreapi.OwnerInputs) { in.Checkers[0].Name = coreapi.GoAnalyzers },
+		"the analyzers'":    func(in *coreapi.OwnerInputs) { in.Checkers[0].Name = release.GoAnalyzers },
 		"twice":             func(in *coreapi.OwnerInputs) { in.Checkers = append(in.Checkers, in.Checkers[0]) },
 		"a package path":    func(in *coreapi.OwnerInputs) { in.Package.Name = "sub/house.pkg" },
 		"a package of dots": func(in *coreapi.OwnerInputs) { in.Package.Name = ".." },
