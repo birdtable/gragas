@@ -154,11 +154,7 @@ func TestAFolderLinkIsJudgedWhereItLeads(t *testing.T) {
 	base, away := filepath.Join(top, "tree"), filepath.Join(top, "away")
 	write(t, base, map[string]string{"in/a": "a", "x": "x"})
 	write(t, away, map[string]string{"sub/x": "x", "x": "x"})
-	root, err := os.OpenRoot(base)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
+	root := configtest.Root(t, base)
 	for at, target := range map[string]string{"junc-out": away, "junc-in": filepath.Join(base, "in")} {
 		if err := confine.LinkFolder(root, target, at); err != nil {
 			t.Fatalf("LinkFolder(%s -> %s): %v", at, target, err)
@@ -197,6 +193,7 @@ func TestAFolderLinkIsJudgedWhereItLeads(t *testing.T) {
 
 func TestClosingATreeLetsGoOfItsFoldersAndIsSafeTwice(t *testing.T) {
 	t.Parallel()
+	configtest.NoOpenFiles(t)
 	dir := t.TempDir()
 	tree := &hostfs.Tree{}
 	root, err := tree.Open(dir)

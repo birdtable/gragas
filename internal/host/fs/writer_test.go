@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	testenv "github.com/birdtable/go-testkit"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 
 	"github.com/birdtable/gragas/internal/model"
@@ -18,6 +19,7 @@ import (
 // opened is a tree with dir opened as its root, and a writer over it.
 func opened(t *testing.T, dir string) (*hostfs.Tree, hostfs.Writer, model.Root) {
 	t.Helper()
+	configtest.NoOpenFiles(t, dir)
 	tr := newTree(t)
 	root, err := tr.Open(dir)
 	if err != nil {

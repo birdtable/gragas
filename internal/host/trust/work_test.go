@@ -77,15 +77,7 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 // rootOf is dir opened as a root until the test ends.
 func rootOf(t *testing.T, dir string) *os.Root {
 	t.Helper()
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := root.Close(); err != nil {
-			t.Error(err)
-		}
-	})
+	root := configtest.Root(t, dir)
 	return root
 }
 
@@ -239,7 +231,16 @@ func TestFreshFolderTakesAwayWhatAKilledRunLeft(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	work := rootOf(t, filepath.Dir(one))
+	// the account's work folder, which parallel tests hold too: it is not looked at
+	_, work, err := accountRoot(workApp, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := work.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	if l, err := lock.TakeIn(work, filepath.Base(one)+lockSuffix, ""); !lock.IsHeld(err) {
 		t.Errorf("the lock of the folder FreshFolder answered: %v, want it held", errors.Join(err, l.Release()))
 	}
@@ -416,10 +417,7 @@ func TestAVolumeWithNoFileLocksIsNamedInTheRefusal(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 			parent := filestest.Private(t)
-			root, err := os.OpenRoot(parent)
-			if err != nil {
-				t.Fatal(err)
-			}
+			root := configtest.Root(t, parent)
 			dir, _, err := freshIn(parent, root, "store-", func(*os.Root, string) (*lock.Lock, error) { return nil, tt.err })
 			if err == nil || !errors.Is(err, tt.err) {
 				t.Fatalf("freshIn = %q, %v, want a refusal that carries %v", dir, err, tt.err)

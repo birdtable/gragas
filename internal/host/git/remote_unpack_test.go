@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-files/confine"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // unpacking is an adapter and an open cache in a folder of the test's own,
@@ -20,11 +22,7 @@ func unpacking(t *testing.T) (g *Git, cache *os.Root, dir, folder string) {
 		t.Fatal(err)
 	}
 	dir = t.TempDir()
-	cache, err = os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = cache.Close() })
+	cache = configtest.Root(t, dir)
 	return g, cache, dir, filepath.Join(dir, "r", "c")
 }
 

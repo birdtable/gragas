@@ -9,6 +9,7 @@ import (
 
 	testenv "github.com/birdtable/go-testkit"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/join"
 	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/dev/say"
@@ -163,11 +164,7 @@ func TestGenCommandsFollowsNoLinkOutOfTheRepository(t *testing.T) {
 func TestTheSurfaceFollowsNoLinkOutOfTheRepository(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer root.Close()
+	root := configtest.Root(t, dir)
 	outside := outsideWith(t, "outside.txt", "x\n")
 	link(t, outside, filepath.Join(dir, "docs"))
 	var out say.Speaker
@@ -200,11 +197,7 @@ func TestTheSurfacedPackagesAreReadThroughTheRoot(t *testing.T) {
 		}
 	}
 	link(t, outside, filepath.Join(dir, "internal"))
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer root.Close()
+	root := configtest.Root(t, dir)
 	if srcs, err := readSurfaced(root); err == nil {
 		t.Errorf("%d surfaced packages were read through a linked folder", len(srcs))
 	}
