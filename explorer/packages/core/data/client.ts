@@ -122,15 +122,16 @@ export async function startRows(
 
 /**
  * Starts a project's holds.json, for the one view that shows it, once the rows
- * are read: only a hosted page, whose rows came over the network, asks for it.
- * A page that carries its data in itself reads none.
+ * are read: only a hosted page, whose rows came over the network, and only one
+ * whose host says the file is there, asks for it. A page that carries its data
+ * in itself reads none.
  */
 export async function startHolds(
   client: QueryClient,
   source: DataSource,
 ): Promise<void> {
   const rows = client.getQueryData<Loaded<RowsDocumentValue>>(keys.rows());
-  if (rows?.from !== "network") return;
+  if (source.holds !== true || rows?.from !== "network") return;
   await settled(client.query(holdsQuery(source)));
 }
 

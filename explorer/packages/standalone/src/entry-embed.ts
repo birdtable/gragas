@@ -6,6 +6,7 @@
 import "./jitless.ts";
 import {
   createExplorerClient,
+  declaredHolds,
   documentBlocks,
   pageBase,
   type DataSource,
@@ -26,6 +27,7 @@ const source: DataSource = {
   base: build.dataBase ?? pageBase(document),
   inline: documentBlocks(document),
   program: build.program,
+  holds: declaredHolds(window.location.search),
 };
 const router = createAppRouter({
   client: createExplorerClient(),

@@ -1,5 +1,5 @@
-// What the coverage view shows of a project's holds.json: nothing with no file,
-// else the file's own numbers, and only when the page is of a release and the
+// What the coverage view shows of a project's holds.json: nothing where none was
+// asked for, else the file's own numbers, and only when the page is of a release and the
 // file is of that release.
 // Nothing here is counted again from the page's rows.
 import {
@@ -32,9 +32,8 @@ export function projectHolds(
   if (held === undefined) {
     const failure =
       snapshot.error instanceof LoadError ? snapshot.error.failure : undefined;
-    if (snapshot.status !== "error" || failure?.kind === "missing") {
-      return { kind: "none" };
-    }
+    // A file the host said was there and is not is a failure like any other.
+    if (snapshot.status !== "error") return { kind: "none" };
     return failure?.kind === "not-ready"
       ? {
           kind: "not-ready",

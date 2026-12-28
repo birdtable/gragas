@@ -189,17 +189,25 @@ describe("a project's holds.json", () => {
 
   it("is never asked for by a page that carries its own rows", async () => {
     const client = createExplorerClient();
-    const own = { base, inline: blocks({ "rows.json": rowsOf() }) };
+    const inline = blocks({ "rows.json": rowsOf() });
+    const own = { base, inline, holds: true };
     await startRows(client, own);
     await startHolds(client, own);
     expect(requests).toEqual([]);
+  });
+
+  it("is never asked for where the host does not say it is there", async () => {
+    const client = createExplorerClient();
+    await startRows(client, hosted);
+    await startHolds(client, hosted);
+    expect(requests).toEqual(["/rows.json"]);
   });
 
   it("is asked for once a hosted page has read its rows", async () => {
     server.use(answers(`${base}holds.json`, { status: 404 }));
     const client = createExplorerClient();
     await startRows(client, hosted);
-    await startHolds(client, hosted);
+    await startHolds(client, { ...hosted, holds: true });
     expect(requests).toEqual(["/rows.json", "/holds.json"]);
   });
 

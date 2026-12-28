@@ -84,6 +84,8 @@ export interface DataSource {
    * carry; unstampedProgram when the build names none.
    */
   readonly program?: string | undefined;
+  /** The host says a holds.json lies beside the page (declaredHolds). */
+  readonly holds?: boolean | undefined;
 }
 
 async function fetched(
@@ -191,7 +193,7 @@ export type HoldsValue = z.output<typeof HoldsDocument>;
 /**
  * A project's holds.json, which whoever hosts the page may lay beside it:
  * fetched on demand and never inlined. `startHolds` asks for it only where the
- * page is hosted.
+ * page is hosted and its host says the file is there.
  */
 export async function loadHolds(
   source: DataSource,
@@ -235,6 +237,15 @@ export function declaredOrigin(search: string): string | undefined {
   const url = new URL(value);
   if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
   return url.origin === value ? value : undefined;
+}
+
+/**
+ * Whether the host says, in the page's own query string
+ * (`index.html?holds=1#/coverage`), that a holds.json lies beside the page. A
+ * yes and nothing more: no path and no address is taken from it.
+ */
+export function declaredHolds(search: string): boolean {
+  return new URLSearchParams(search).get("holds") === "1";
 }
 
 /**

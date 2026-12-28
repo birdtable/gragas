@@ -273,10 +273,21 @@ describe("a project's holds.json", () => {
     );
   });
 
-  test("that is not there leaves the view as it is without one", () => {
-    shown = drawHolds(failedHolds("missing"));
+  test("that was not asked for leaves the view as it is without one", () => {
+    shown = drawHolds({
+      status: "pending",
+      data: undefined,
+      error: null,
+      dataUpdatedAt: 0,
+      errorUpdatedAt: 0,
+    });
     expect(project()).toBeNull();
     expect(shown.container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  test("that the host said was there and is not is said", () => {
+    shown = drawHolds(failedHolds("missing"));
+    expect(project()?.textContent).toContain("holds.json could not be read.");
   });
 
   test("that could not be read is said, with Retry", () => {
