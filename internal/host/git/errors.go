@@ -8,6 +8,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitrun"
 
+	hosttrust "github.com/birdtable/gragas/internal/host/trust"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -118,6 +119,23 @@ func separatorInTemp() error {
 	parts := strconv.QuoteRune(filepath.ListSeparator)
 	return notReady("the path of the temp folder holds "+parts+", which parts one path from the next in a list, so git cannot be told to stay in the folder gragas makes there",
 		"set the temp folder (TMPDIR, or TMP on Windows) to a folder whose path holds no "+parts)
+}
+
+// tempRefused is the not ready of a temp folder hosttrust.FreshFolder makes no
+// folder in, in its own words and with every step of its fix: one the trust
+// walk refuses, where the step is to set another if the walk names none, or one
+// where no file can be locked. It is nil for any other err.
+func tempRefused(err error) error {
+	if u, ok := errors.AsType[*hosttrust.Unsafe](err); ok {
+		if len(u.Fix) == 0 {
+			return notReady(u.Observed, "set the temp folder (TMPDIR, or TMP on Windows) to a folder of your own")
+		}
+		return notReady(u.Observed, u.Fix...)
+	}
+	if l, ok := errors.AsType[*hosttrust.NoLocks](err); ok {
+		return notReady(l.Observed(), l.Fix())
+	}
+	return nil
 }
 
 // mergeInProgress is the not ready of an index that holds a path at more

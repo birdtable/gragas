@@ -160,8 +160,8 @@ func TestATempFolderThatPartsAListIsRefusedInPlainWords(t *testing.T) {
 // that name the temp folder and the work tree, with the trust walk's fix as the
 // step to take, and no tag is made. It sets the temp folder, so it cannot be
 // parallel. Planted failures: treeOf hands runnerIn no folder to stay apart
-// from; the not ready of a refusal with a fix left out of runnerIn (a failure,
-// whose words leave the fix out).
+// from; tempRefused left out of runnerIn (a failure, whose words leave the fix
+// out).
 func TestATempFolderInTheRepositoryIsRefusedWithItsWayOut(t *testing.T) {
 	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
 	folder := folderOf(t, releaseFiles())
@@ -187,12 +187,13 @@ func TestATempFolderInTheRepositoryIsRefusedWithItsWayOut(t *testing.T) {
 	}
 }
 
-// TestATempFolderRefusedWithNoFixIsAFailure: a file where gragas's own folder
-// of the temp folder goes is refused by the trust walk with no fix, so there is
-// no step to name: the match fails, and says what is there. It sets the temp
-// folder, so it cannot be parallel. Planted failure: runnerIn's not ready made
-// of a refusal with no fix too, which model.NewRefusal does not take.
-func TestATempFolderRefusedWithNoFixIsAFailure(t *testing.T) {
+// TestATempFolderRefusedWithNoFixSaysToSetAnother: a file where gragas's own
+// folder of the temp folder goes is refused by the trust walk with no fix, so
+// the match is not ready, says what is there, and its step is to set another
+// temp folder. It sets the temp folder, so it cannot be parallel. Planted
+// failure: tempRefused's step for a refusal with no fix left out, so that
+// model.NewRefusal takes none.
+func TestATempFolderRefusedWithNoFixSaysToSetAnother(t *testing.T) {
 	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
 	g := w.adapter(t)
 	dir := tempAt(t, "tmp")
@@ -212,8 +213,14 @@ func TestATempFolderRefusedWithNoFixIsAFailure(t *testing.T) {
 	}
 	writeFile(t, own[0], "a file\n")
 	err := match()
-	if _, ok := errors.AsType[*git.Failed](err); !ok || !strings.Contains(err.Error(), "is a regular file, not a folder") {
-		t.Errorf("Excluded with a file at %s = %v; want a failure that says what is there", own[0], err)
+	not, ok := errors.AsType[*git.NotReady](err)
+	if !ok {
+		t.Fatalf("Excluded with a file at %s = %v; want not ready", own[0], err)
+	}
+	fix := []string{"set the temp folder (TMPDIR, or TMP on Windows) to a folder of your own"}
+	if !strings.Contains(not.Observed(), "is a regular file, not a folder") || !slices.Equal(not.Steps(), fix) {
+		t.Errorf("Excluded with a file at %s says %q, with the steps %q; want what is there, and the steps %q",
+			own[0], not.Observed(), not.Steps(), fix)
 	}
 }
 

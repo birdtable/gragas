@@ -891,18 +891,17 @@ func (g *Git) done(w work, err *error) {
 // runnerIn is runner with the folders of its runs in a work folder of this
 // run's own, apart from every folder of apart, which the caller ends with
 // done: gitrun removes each at its call's end, and a killed run leaves them
-// where a later run takes them away. A temp folder the trust walk refuses with
-// a fix is a *NotReady in the walk's words, with every step of the fix. what is
-// the failure of a folder that could not be made for any other reason, a
-// refusal with no fix among them.
+// where a later run takes them away. A temp folder that is refused is the
+// *NotReady of tempRefused. what is the failure of a folder that could not be
+// made for any other reason.
 func (g *Git) runnerIn(ctx context.Context, what string, apart ...string) (*gitrun.Git, work, error) {
 	r, err := g.runner(ctx)
 	if err != nil {
 		return nil, work{}, err
 	}
 	w, err := newWork(g.cfg.Mounts, "", apart...)
-	if u, ok := errors.AsType[*hosttrust.Unsafe](err); ok && len(u.Fix) > 0 {
-		return nil, work{}, notReady(u.Observed, u.Fix...)
+	if refused := tempRefused(err); refused != nil {
+		return nil, work{}, refused
 	}
 	if err != nil {
 		return nil, work{}, g.failed(what, err)

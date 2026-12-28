@@ -53,7 +53,7 @@ const (
 // them, and no folder a live run holds. A folder that cannot be taken away
 // stays for a later call and fails no caller that gets its own folder: it is
 // said only beside the error of a call that does not. A prefix that starts as
-// a Home's is refused.
+// a Home's is refused. A temp folder where no file can be locked is a *NoLocks.
 func FreshFolder(apart, mounts []string, prefix string) (dir string, remove func() error, err error) {
 	if strings.HasPrefix(prefix, homePrefix) {
 		return "", nil, fmt.Errorf("a fresh folder named %q would be swept as a run's Home: its prefix starts %q", prefix, homePrefix)
@@ -72,7 +72,7 @@ func freshIn(parent string, root *os.Root, prefix string, take func(root *os.Roo
 	swept := sweepLeft(root)
 	name, held, err := makeHeld(root, prefix, take)
 	if _, ok := errors.AsType[*noLock](err); ok && !lock.IsHeld(err) {
-		err = fmt.Errorf("no file could be locked in the temp folder %s: put the temp folder on a volume that supports file locks: %w", parent, err)
+		err = &NoLocks{Folder: parent, Err: err}
 	}
 	if err != nil {
 		return "", nil, errors.Join(err, swept, root.Close())
@@ -101,6 +101,24 @@ func makeHeld(root *os.Root, prefix string, take func(root *os.Root, name string
 	}
 	return "", nil, err
 }
+
+// NoLocks is a temp folder where no file could be locked, and why, for a caller
+// that says what was seen and the fix apart. Its words as an error hold both.
+type NoLocks struct {
+	Folder string
+	Err    error
+}
+
+func (e *NoLocks) Error() string { return e.seen() + ": " + e.Fix() + ": " + e.Err.Error() }
+func (e *NoLocks) Unwrap() error { return e.Err }
+
+// Observed is what was seen, with the system's answer and without the fix.
+func (e *NoLocks) Observed() string { return e.seen() + ": " + e.Err.Error() }
+
+// Fix is the one step that mends it.
+func (*NoLocks) Fix() string { return "put the temp folder on a volume that supports file locks" }
+
+func (e *NoLocks) seen() string { return "no file could be locked in the temp folder " + e.Folder }
 
 // noLock is a fresh folder's lock that could not be taken, and why.
 type noLock struct {

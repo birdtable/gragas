@@ -417,6 +417,9 @@ func TestAVolumeWithNoFileLocksIsNamedInTheRefusal(t *testing.T) {
 			if said != tt.locks {
 				t.Errorf("the refusal is %q: it names the temp folder and its volume's locks = %t, want %t", err, said, tt.locks)
 			}
+			if _, ok := errors.AsType[*NoLocks](err); ok != tt.locks {
+				t.Errorf("the refusal %v is a *NoLocks = %t, want %t", err, ok, tt.locks)
+			}
 		})
 	}
 }
