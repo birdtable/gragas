@@ -1,3 +1,0 @@
-kind: Fixed
-body: "In `cmd`, the line to paste after a tool's version run failed starts the program also when its path holds a space or a character such as `=`, `,` or `;`. A menu that SIGTERM ends chooses nothing. A plain menu (`--accessible`) chooses nothing at Ctrl-D (Ctrl-Z on Windows) or when its terminal is gone."
-time: 2026-12-28T00:57:00.000000000Z

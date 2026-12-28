@@ -1,3 +1,0 @@
-kind: Changed
-body: A YAML file of the project that may use anchors, such as a Taskfile, writes each key out. A key written as an alias (*name) is refused by its line, and check reports a Taskfile with one as a finding. An alias as a value is allowed.
-time: 2026-12-28T08:40:00Z

@@ -1,9 +1,0 @@
-kind: Fixed
-body: >-
-  plugin test compares an entry asked in some files alone with those files,
-  however the read-back says them, and counts one that cannot be compared as
-  not compared.
-  plugin test reads a package of a build golden with a recorded run of that
-  package's own files alone. A package with no such recording is counted as not
-  compared, with its case and folder, and does not turn the run red.
-time: 2026-12-28T06:26:09Z

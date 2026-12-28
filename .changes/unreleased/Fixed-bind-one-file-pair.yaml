@@ -1,2 +1,0 @@
-kind: Fixed
-body: bind refuses a pair of several files for a tool whose plugin takes a pair of one file alone, and prove says such a pair before it runs the cases.

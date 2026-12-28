@@ -1,3 +1,0 @@
-kind: Changed
-body: "In a project's `check`, where no CI step runs the tool that holds a must rule, or the installed build that holds it was not read, only a row of `gate/exemptions.yaml` with no path, `.` or `./` clears the rule, and it is listed as exempt. A row whose `path` is not text clears nothing."
-time: 2026-12-28T05:30:00Z

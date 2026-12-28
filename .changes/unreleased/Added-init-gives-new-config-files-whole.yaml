@@ -1,4 +1,0 @@
-kind: Added
-body: >-
-  `init` prints a new `sgconfig.yml`, `.markdownlint.jsonc` or `eslint.config.mjs` whole, in the text and in `files[].text` of `--json`, where the file is not there yet and every line of it has a place.
-time: 2026-12-28T05:40:00Z
