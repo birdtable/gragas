@@ -41,8 +41,8 @@ const Setting = "programs.git"
 // deadline, prints past the cap or exits in a way the verb does not expect.
 const FailureKind model.Kind = "git"
 
-// deadline is how long a run of git may take, a fetch twelve times it: the
-// longest gitrun takes (WithDeadline).
+// deadline is how long a run of git may take, a fetch and a listing of a
+// host's refs twelve times it: the longest gitrun takes (WithDeadline).
 const deadline = 10 * time.Second
 
 // Config is what the adapter is made from. Every field comes from config,

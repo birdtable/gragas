@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -98,13 +99,33 @@ var ErrDeadline = gitrun.ErrDeadline
 
 // WithWait is g with its deadline at wait, so a test can end a run at it
 // without waiting the ten seconds every run is given: gitrun's
-// WithDeadline, which takes no more than ten seconds, and a fetch twelve
-// times it.
+// WithDeadline, which takes no more than ten seconds, and a fetch and a
+// listing of a host's refs twelve times it.
 func WithWait(g *Git, wait time.Duration) *Git {
 	g.wait = wait
 	if err := g.build(); err != nil {
 		panic(err)
 	}
+	return g
+}
+
+// AfterEachRun is g with after called once each run of git has ended, with the
+// run's verb, on the goroutine that ran it, so a test can end its process
+// between two runs of one call.
+func AfterEachRun(t *testing.T, g *Git, after func(verb string)) *Git {
+	t.Helper()
+	r, err := gitrun.New(filepath.FromSlash(g.cfg.Git),
+		gitrun.WithCheck(func(ctx context.Context, _ string) (string, error) { return g.program(ctx) }),
+		gitrun.WithDeadline(g.wait),
+		gitrun.WithHome(g.cfg.Home),
+		gitrun.WithOnRun(func(r gitrun.Ran) {
+			g.record(r)
+			after(r.Verb)
+		}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.gitrun = r
 	return g
 }
 
