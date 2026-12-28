@@ -1,0 +1,3 @@
+kind: Added
+body: "A plugin's run line and the line that records can hold a glob in double quotes, such as `\"**/*.css\"`; a plugin that uses one needs the feature `quoted-glob`. `gragas check` finds the CI step with the glob in double or in single quotes."
+time: 2026-12-28T09:20:00Z

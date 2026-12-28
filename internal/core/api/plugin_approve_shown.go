@@ -61,7 +61,7 @@ func filledShown(tool string, line *string) string {
 	if line == nil {
 		return ""
 	}
-	text, err := modelplugin.Fill(*line, map[string]string{"tool": tool})
+	text, err := modelplugin.FillLine(*line, map[string]string{"tool": tool})
 	if err != nil {
 		text = *line
 	}
