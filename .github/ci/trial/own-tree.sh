@@ -70,7 +70,7 @@ echo "================ the project"
 repo=$work/tree
 git clone -q "$root" "$repo"
 git -C "$repo" remote set-url origin https://github.com/birdtable/gragas
-git -C "$repo" checkout -q -b trial "$TREE_SHA"
+git -C "$repo" checkout -q -b own-tree-run "$TREE_SHA"
 git -C "$repo" branch -f base "$BASE_SHA"
 
 # The tree's own node packages, from their lock files, with no install script run.
