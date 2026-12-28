@@ -187,6 +187,29 @@ func TestATempFolderInTheRepositoryIsRefusedWithItsWayOut(t *testing.T) {
 	}
 }
 
+// TestATempFolderInTheReleaseFolderIsRefused: with the temp folder inside the
+// release folder, which lies outside the repository, a tagged folder is not
+// ready, in words that name the temp folder, and no tag is made. It sets the
+// temp folder, so it cannot be parallel. Planted failure: treeOf hands runnerIn
+// the repository alone to stay apart from.
+func TestATempFolderInTheReleaseFolderIsRefused(t *testing.T) {
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+	folder := resolved(t, filestest.Private(t))
+	write(t, folder, releaseFiles())
+	g := w.adapter(t)
+	tempIn(t, folder, "tmp")
+	_, err := g.TagFolder(t.Context(), w.root, folder, "v1.0.0", "release")
+	const seen = "the temp folder is, or is inside, or holds,"
+	if not, ok := errors.AsType[*git.NotReady](err); !ok {
+		t.Errorf("TagFolder = %v; want not ready", err)
+	} else if !strings.Contains(not.Observed(), seen) {
+		t.Errorf("TagFolder says %q; want %q in it", not.Observed(), seen)
+	}
+	if got := story(t, w.home, string(w.root), "tag", "-l"); got != "" {
+		t.Errorf("the tags are %q, want none", got)
+	}
+}
+
 // TestATempFolderRefusedWithNoFixSaysToSetAnother: a file where gragas's own
 // folder of the temp folder goes is refused by the trust walk with no fix, so
 // the match is not ready, says what is there, and its step is to set another
