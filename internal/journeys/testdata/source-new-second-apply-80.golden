@@ -3,7 +3,7 @@ $ gragas source new --slug review-comments --source-kind guide --title Code Revi
 --- stdout
 gragas  v0.0.0-crash (ccccccc) go<version>
 sources.jsonl adds: {"kind":"guide","locator":"https://go.dev/wiki/CodeReviewComments","source_id":"review-comments","title":"Code Review Comments"}
-history.jsonl adds: {"command":"gragas source new --slug review-comments --source-kind guide --title 'Code Review Comments' --locator https://go.dev/wiki/CodeReviewComments","entity":"source:review-comments","format":3,"kind":"new","number":3,"plan":"sha256:5a7141c4185bc9d1f2782a713adc462595e08b9617043ec13850ea6852ed9125","previous":"sha256:52c5e573dbd17b9b095c8250abbd8d95097e70a6712bbac5d7904bae12c195c4","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+history.jsonl adds: {"command":"gragas source new --slug review-comments --source-kind guide --title 'Code Review Comments' --locator https://go.dev/wiki/CodeReviewComments","entity":"source:review-comments","format":3,"kind":"new","number":3,"plan":"sha256:5a7141c4185bc9d1f2782a713adc462595e08b9617043ec13850ea6852ed9125","previous":"sha256:377fb5366ebc6775724ef7db3f95fb05e80b2c0f9b4717091b2076c5935c401a","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
 
   done       add the source review-comments
 --- stderr
