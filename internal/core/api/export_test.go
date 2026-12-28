@@ -235,7 +235,7 @@ func MaskCall(names *format.Names, err error) error { return maskCall(names, err
 
 // WeighSaid is what weigh says of e against b.
 func WeighSaid(book model.Book, show func(string) string, b audit.Binding, e plugin.Entry) string {
-	said, _ := weigh(book, show)(b, e)
+	said, _ := weigh(book, show, everyRule)(b, e)
 	return said
 }
 

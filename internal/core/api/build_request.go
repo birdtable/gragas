@@ -19,6 +19,10 @@ func buildPackages(book model.Book, tool string, units []unit, entries []link.En
 	for _, r := range book.Rules {
 		rules[r.ID] = r
 	}
+	entries, err := link.Narrowed(judgedIn(units, book.Rules), entries, slices.Contains(book.Identity.HandWrittenPresets, tool))
+	if err != nil {
+		return nil, fmt.Errorf("narrow the options of %s: %w", tool, err)
+	}
 	out := []plugin.BuildPackage{}
 	for _, u := range units {
 		scope, at := u.scope, u.dir
@@ -28,13 +32,22 @@ func buildPackages(book model.Book, tool string, units []unit, entries []link.En
 		tags := append(model.DeclaredTags(scope.Parts, scope.Kinds), scope.Tags...)
 		slices.Sort(tags)
 		pkg := plugin.BuildPackage{Folder: at, Tags: slices.Compact(tags)}
-		var err error
 		if pkg.Entries, err = buildEntries(tool, link.ByFiles(reachOf(scope, rules), entries)); err != nil {
 			return nil, err
 		}
 		out = append(out, pkg)
 	}
 	return out, nil
+}
+
+// judgedIn is whether a rule of rules is judged in any of units, as reachOf
+// judges it in one. The build and check both narrow by it.
+func judgedIn(units []unit, rules []model.Rule) func(model.RuleID) bool {
+	judged := map[model.RuleID]bool{}
+	for _, r := range rules {
+		judged[r.ID] = slices.ContainsFunc(units, func(u unit) bool { return u.scope.Applies(r).Verdict == project.InScope })
+	}
+	return func(id model.RuleID) bool { return judged[id] }
 }
 
 // reachOf is the Reach of a package of scope, as the apply function answers

@@ -1,0 +1,3 @@
+kind: Fixed
+body: A project's placed files hold the options of the rules it follows. An option only rules that no package follows bring is not written, and `check` does not ask for it. A repository with several packages gets the options of every rule one of them follows.
+time: 2026-12-28T12:30:00-08:00

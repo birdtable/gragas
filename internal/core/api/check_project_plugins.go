@@ -24,6 +24,8 @@ type pluginTools struct {
 	// places say what a compared tool is not held to, and are none of these.
 	shut []model.NotChecked
 	book model.Book
+	// judged is whether a rule is judged in any package: nil for every rule
+	judged func(model.RuleID) bool
 	// bundles read the manifest of a plugin that did not open, for its tool
 	bundles port.Bundles
 	// unopened is installedTools where a plugin did not open, which leaves none
@@ -176,6 +178,7 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 		if len(got.Files) > 0 {
 			file = got.Files[0]
 		}
+		p.dropUnjudged(src.Tool, at, &want, &got)
 		findings, unchecked, judged := heldFindings(src.Tool, file, at, want, got, p.exempt)
 		res.Judged = append(res.Judged, underWaiver(judged, got, file, p.exempt)...)
 		for _, f := range findings {
@@ -192,6 +195,29 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 	}
 	p.foldAbsent(&res, l, src, g, unit)
 	return res
+}
+
+// dropUnjudged takes from want, the release's preset, and from got the options
+// of the entries of at that only rules judged in no package bring: the build
+// of this project writes none of them.
+func (p pluginTools) dropUnjudged(tool string, at []boundEntry, want, got *toolConfig) {
+	if p.judged == nil {
+		return
+	}
+	whole := boundIn(p.book, func(_ model.Rule, bd model.Binding) bool { return bd.Tool == tool })
+	byTarget := slices.Contains(p.book.Identity.HandWrittenPresets, tool)
+	want.Entries, got.Entries = slices.Clone(want.Entries), slices.Clone(got.Entries)
+	for _, b := range at {
+		var all boundEntry
+		for _, w := range whole {
+			if w.Key == b.Key && (!byTarget || w.Target == b.Target) {
+				all.options = append(all.options, w.options...)
+			}
+		}
+		drop, _ := waivedOnly(all, func(rule string) (string, bool) { return "", !p.judged(model.RuleID(rule)) })
+		dropOptions(want.Entries, b.Key, drop)
+		dropOptions(got.Entries, b.Key, drop)
+	}
 }
 
 // foldAbsent makes one finding of those of a config the tool looks for and
