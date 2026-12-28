@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/Masterminds/semver/v3 v3.4.0
 	github.com/birdtable/go-console v0.25.2
-	github.com/birdtable/go-files v0.32.2
+	github.com/birdtable/go-files v0.36.0
 	github.com/birdtable/go-gitrun v0.9.1
 	github.com/birdtable/go-proc v0.51.0
 	github.com/birdtable/go-run v0.12.2

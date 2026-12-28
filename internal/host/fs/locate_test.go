@@ -13,16 +13,14 @@ import (
 
 // TestLocateGivesTheAnswersOfItsOsStatWalk: Locate's walk is
 // go-files' confine.Nearest, which asks each folder with Lstat, and Locate
-// gives the answers its os.Stat walk gave, so no caller sees the move. A
-// marker that is a link to nothing does not count and the walk goes on above
-// it, while one that is a link to a file counts where it is; and a folder
-// where the marker's inner name is a file ends the walk on that error, whether
-// a folder above holds the marker or none does, as does a start that is a
-// file. Planted failures: the os.Stat
-// check of the found folder taken out answers the folder of the dangling link;
-// innerFile taken out walks past the file to the marker above, or to "not
-// found"; and a start that is a file ends the walk on that error for a marker
-// of one name too, where innerFile skipping such a marker walks up past it.
+// answers by os.Stat. A marker that is a link to nothing does not count and
+// the walk goes on above it, while one that is a link to a file counts where
+// it is; and a folder where the marker's inner name is a file ends the walk on
+// that error, whether a folder above holds the marker or none does, as does a
+// start that is a file. Planted failures: the os.Stat check of the found
+// folder taken out answers the folder of the dangling link; and any error of
+// Nearest answered as fs.ErrNotExist says "not found" where a file is in the
+// way, of the marker's path or of the start.
 func TestLocateGivesTheAnswersOfItsOsStatWalk(t *testing.T) {
 	t.Parallel()
 	t.Run("a marker that is a dangling link does not count, a link to a file does", func(t *testing.T) {
