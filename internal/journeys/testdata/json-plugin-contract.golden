@@ -3,6 +3,7 @@
   "features": [
     "built-results",
     "cache-vars",
+    "compare-unseen",
     "entry-except",
     "files-read",
     "off-entries",
