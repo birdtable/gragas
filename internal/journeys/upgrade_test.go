@@ -189,16 +189,18 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	freshPlan := run(t, dir, env, asked...)
 	ends(t, "upgrade --fresh", freshPlan, 6, "nothing was changed: --fresh replaces a file only after a yes at a terminal")
 	goldenShown(t, "upgrade-fresh-plan-80", scrub(transcript(asked, freshPlan), dir))
+	if !maps.Equal(filesBelow(t, dir), before) {
+		t.Fatal("upgrade --fresh changed the project's files")
+	}
 	// 0.9.0, where no count the plan says of the rules is 1
 	initArgs := []string{"init", "--kind", "project", "--rulebook", "fixture-parent", "--from", source, "--version", "0.9.0", "--parts", "std", "--fresh"}
 	fresh := newFolder(t)
+	empty := filesBelow(t, fresh)
 	initPlan := run(t, fresh, env, initArgs...)
 	ends(t, "init --fresh", initPlan, 6, "nothing was changed: --fresh replaces a file only after a yes at a terminal")
-	goldenShown(t, "init-fresh-plan-80", strings.ReplaceAll(scrub(transcript(initArgs, initPlan), fresh), source, "<source>"))
-	for p, body := range filesBelow(t, dir) {
-		if before[p] != body {
-			t.Fatalf("upgrade --fresh changed %s", p)
-		}
+	goldenShown(t, "init-fresh-plan-80", joinedSource(strings.ReplaceAll(scrub(transcript(initArgs, initPlan), fresh), source, "<source>")))
+	if !maps.Equal(filesBelow(t, fresh), empty) {
+		t.Fatal("init --fresh changed the folder's files")
 	}
 	otherHash := []string{"upgrade", "--content-hash", "t2:" + strings.Repeat("0", 64), "--publisher", "acme"}
 	held := run(t, dir, env, otherHash...)
