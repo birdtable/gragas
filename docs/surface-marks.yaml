@@ -1042,3 +1042,5 @@ changes:
     reason: "model.DocumentsEngine names 0.9.0, since 0.8.0 is released at contract 3.0. Internal."
   - step: "b15f76938da9a7f5297806c32a57128d1ef4a1c7b407e5ab7e0ba1e0d3a29269"
     reason: "model.Sign names its dimension and tag, model.TagName takes a dimension's own name off any tag id, and init and check look for the tags of every dimension."
+  - step: "9f10c311ca06274592ae9299874182de91f1d820285ed87133bd2c13a232a80e"
+    reason: "model.GateFinding gains Counts, the rules a finding that lists several stands for, so the closing line counts each. Not in the JSON. Internal."

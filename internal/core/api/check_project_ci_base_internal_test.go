@@ -83,7 +83,7 @@ func TestACommandTheMergeBaseRanIsNotLetOffAsCannotBeTold(t *testing.T) {
 			BaseRef:     "main",
 			OpenHistory: func() (port.History, error) { return h, nil },
 		}}
-		return c.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
+		return c.judged(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
 	}
 	task := tree("task lint")
 	for _, before := range []string{"lint run", "make lint"} {
@@ -129,6 +129,57 @@ func TestACommandTheMergeBaseRanIsNotLetOffAsCannotBeTold(t *testing.T) {
 		got := check(atBase{head: task, base: unread}, "none")
 		if len(got.Findings) != 0 || len(got.NotChecked) != 2 || !strings.Contains(got.NotChecked[1].Msg, want) {
 			t.Errorf("a base workflow that %s: %+v", want, got)
+		}
+	}
+}
+
+// TestAStepTheMergeBaseRanIsNotLetOffByACIFileThatCannotBeFollowed: the
+// workflow is gone and another system's file is there.
+//
+// Risk: a change moves a tool out of every CI that is read and stays green.
+func TestAStepTheMergeBaseRanIsNotLetOffByACIFileThatCannotBeFollowed(t *testing.T) {
+	t.Parallel()
+	const flow = ".github/workflows/ci.yml"
+	line := "{tool} run"
+	ran := fstest.MapFS{flow: {Data: []byte("on: [push]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: lint run\n")}}
+	other := fstest.MapFS{"Jenkinsfile": {Data: []byte("x\n")}}
+	called := fstest.MapFS{
+		flow:       {Data: []byte("on: [push]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make lint\n")},
+		"Makefile": {Data: []byte(".PHONY: lint\nlint:\n\tlint run\n")},
+	}
+	c := ciTools{
+		book:      model.Book{Rules: []model.Rule{{ID: "a.b.1", Strength: model.Must, Status: model.Active}}},
+		inPlay:    []audit.Binding{{Rule: "a.b.1", Tool: "lint"}},
+		manifests: map[string]plugin.Tool{"lint": {Wiring: &plugin.Wiring{RunLine: &line}}},
+		waived:    func(string) (string, bool) { return "", false },
+		today:     "2026-12-24",
+	}
+	for name, h := range map[string]struct {
+		base     fstest.MapFS
+		findings int
+		listed   int
+	}{
+		"ran at the base":  {ran, 1, 0},
+		"never a workflow": {other, 0, 1},
+		"ran by a call":    {called, 1, 0},
+		"cannot be read":   {ran, 0, 2},
+	} {
+		history := atBase{head: other, base: h.base}
+		if name == "cannot be read" {
+			history.broken = errors.New("no object")
+		}
+		in := wiredProject{repo: other, ask: ProjectAsk{
+			Readers:     Readers{Words: ShippedWords()},
+			Tiers:       TierTable{table: audit.Tiers{Wired: map[string][]string{string(model.WiringCI): {flow}}}},
+			BaseRef:     "main",
+			OpenHistory: func() (port.History, error) { return history, nil },
+		}}
+		got := c.judged(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
+		if len(got.Findings) != h.findings || len(got.NotChecked) != h.listed {
+			t.Errorf("%s: %+v", name, got)
+		}
+		if h.findings > 0 && !strings.Contains(got.Findings[0].Msg, "cannot follow Jenkinsfile") {
+			t.Errorf("%s: %s", name, got.Findings[0].Msg)
 		}
 	}
 }

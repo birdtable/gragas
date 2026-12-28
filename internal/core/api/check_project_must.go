@@ -51,19 +51,3 @@ func mustHeldBy(book model.Book, inPlay []audit.Binding, tools []string, waived 
 	}
 	return out
 }
-
-// unheldRules is a finding for each must rule in force that a tool of the
-// bindings in play holds, where why says that no installed build could be
-// looked for: which of them a build holds is not known, so none reads as judged.
-func unheldRules(book model.Book, inPlay []audit.Binding, why string, waived func(rule string) (string, bool)) []model.GateFinding {
-	tools := make([]string, 0, len(inPlay))
-	for _, b := range inPlay {
-		tools = append(tools, b.Tool)
-	}
-	var out []model.GateFinding
-	for _, id := range mustHeldBy(book, inPlay, tools, waived) {
-		out = append(out, ruleFinding(string(id), gateFinding(model.GateNotJudged, string(id), "", 0,
-			string(id)+" is not judged: "+why, "mend what this names, then run the check again")))
-	}
-	return out
-}

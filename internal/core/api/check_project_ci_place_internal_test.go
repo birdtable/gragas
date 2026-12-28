@@ -53,7 +53,7 @@ func checkTabled(t *testing.T, files map[string]string, change func(*ciTools)) m
 		Tiers:       TierTable{table: audit.Tiers{Wired: map[string][]string{string(model.WiringCI): {".github/workflows/*.yml", otherCI}}}},
 		OpenHistory: func() (port.History, error) { return filesListed{files: repo}, nil },
 	}}
-	return c.check(t.Context(), in, strings.Clone, model.ProjectCheck{})
+	return c.judged(t.Context(), in, strings.Clone, model.ProjectCheck{})
 }
 
 // waivedAt opens a waiver of the tool's rule at path.

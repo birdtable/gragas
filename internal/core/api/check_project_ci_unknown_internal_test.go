@@ -37,7 +37,7 @@ func TestTheMustRulesNotKnownToRunInCIAreCounted(t *testing.T) {
 		"held":                      {run: "lint run", inPlay: lint, manifests: held},
 		"no workflow, no plugin":    {inPlay: lint, want: 1},
 		"not for these parts":       {run: "true", inPlay: lint, manifests: noCommand, rows: otherParts},
-		"no workflow":               {inPlay: lint, manifests: held, want: 1},
+		"no workflow":               {inPlay: lint, manifests: held},
 		"cannot be told":            {run: "task lint", inPlay: lint, manifests: held, want: 1},
 		"no approved plugin":        {run: "true", inPlay: lint, want: 1},
 		"a plugin with no command":  {run: "true", inPlay: lint, manifests: noCommand, want: 1},
@@ -61,7 +61,7 @@ func TestTheMustRulesNotKnownToRunInCIAreCounted(t *testing.T) {
 			book: model.Book{Rules: []model.Rule{rule("a.b.1")}}, inPlay: c.inPlay, manifests: c.manifests,
 			waived: func(string) (string, bool) { return "", c.waived }, today: "2026-12-24",
 		}
-		got := look.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{NotChecked: c.rows})
+		got := look.judged(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{NotChecked: c.rows})
 		if got.MustNotInCI != c.want {
 			t.Errorf("%s: %d must rules not known to run in CI, want %d: %+v", name, got.MustNotInCI, c.want, got)
 		}

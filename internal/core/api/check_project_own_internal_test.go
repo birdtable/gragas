@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -33,6 +34,27 @@ func TestAnOwnLineThatLoosensARuleIsAFinding(t *testing.T) {
 		}})
 		if len(check.out.Findings) != c.want {
 			t.Errorf("%s: %+v", name, check.out.Findings)
+		}
+	}
+}
+
+// TestARuleMissingInTheRootSaysNoEmptyFolder: the project's own folder has an
+// empty name, which is said only beside other folders.
+//
+// Risk: a finding that ends "in " and names nothing.
+func TestARuleMissingInTheRootSaysNoEmptyFolder(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		folders []string
+		want    string
+	}{
+		"the root alone":        {[]string{""}, "for b"},
+		"the root beside tools": {[]string{"", "tools"}, "for b in the root, tools"},
+	} {
+		check := &placedCheck{}
+		check.judgeCompared("standin", "standin.yml", plugin.CompareResponse{Missing: []plugin.Missing{{Rule: "b", Folders: c.folders}}})
+		if len(check.out.Findings) != 1 || !strings.HasSuffix(check.out.Findings[0].Msg, c.want) {
+			t.Errorf("%s: %+v, want one finding ending %q", name, check.out.Findings, c.want)
 		}
 	}
 }
