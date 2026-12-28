@@ -61,10 +61,6 @@ func runPresetPlugins(ctx context.Context, environ []string, args []string, stdo
 		talk.Text(presetPluginsUsage)
 		return exitUsage
 	}
-	if lockWaitsForContract3(*root) {
-		talk.Text("gragas-dev preset-plugins: plugins/lock.yaml holds the plugins at contract 2, and this gragas reads plugins/lock.json; the preset step waits for the contract 3 bundles and runs nothing\n")
-		return exitDone
-	}
 	if code, left := leftOutOffGitHub(talk, environ, "preset-plugins", "the presets", "the presets were neither checked nor written"); left {
 		return code
 	}
@@ -103,21 +99,6 @@ func leftOutOffGitHub(talk *say.Speaker, environ []string, member, held, undone 
 	}
 	talk.Text("gragas-dev " + member + ": left out, since it approves plugins and runs on GitHub Actions alone (GITHUB_ACTIONS is not true); " + undone + "\n")
 	return exitDone, true
-}
-
-// lockWaitsForContract3 is whether root holds the plugin lock of the contract
-// before this one (plugins/lock.yaml) and no plugins/lock.json: its bundles are
-// contract 2, which this gragas refuses to open, so the step has nothing to
-// run. With neither file, or with a lock.json at all (one that fails to
-// decode included), the step runs and is red as it was. The change that puts
-// the contract 3 bundles in plugins/ deletes this function and its branch in
-// runPresetPlugins.
-func lockWaitsForContract3(root string) bool {
-	if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(hostfs.PluginLockPath))); !errors.Is(err, fs.ErrNotExist) {
-		return false
-	}
-	_, err := os.Stat(filepath.Join(root, filepath.FromSlash("plugins/lock.yaml")))
-	return err == nil
 }
 
 // pluginPin is what tools.yaml pins of one plugin: its name and version, the
