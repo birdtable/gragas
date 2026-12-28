@@ -28,20 +28,17 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 		return unknown(err.Error())
 	}
 	t := toolReader{tree: r.p.Tree, l: r.l, manifest: m, entries: r.ask.Plugins.entries(book.Identity.Tested, sourcesOf(r.ask.Readers.Rows))}
-	var presets map[string][]byte
-	if r.l.Pin.Version != "" {
-		held, _, err := releaseAtLock(ctx, r.p, r.l, r.ask)
-		if err != nil {
-			return unknown(err.Error())
-		}
-		presets, t.unlisted = releaseFilesOf(r.p.Tree, held.held, m)
+	side, err := r.releaseSideOf(ctx, row.Tool, m)
+	if err != nil {
+		return unknown(err.Error())
 	}
+	t.unlisted = side.unlisted
 	if dir == "" {
 		dir = r.l.Folder
 	}
 	tracked := trackedFiles(ctx, r.l.Root, r.ask.OpenHistory)
 	for _, target := range r.targetsOf(row.Tool) {
-		want, err := t.expected(ctx, plugin.Target(target), presets)
+		want, err := t.expected(ctx, plugin.Target(target), side.presets)
 		if err != nil {
 			return unknown(err.Error())
 		}
@@ -52,20 +49,21 @@ func (r *projectRead) ruleFileRow(ctx context.Context, row model.ProjectTool, m 
 		if got.Uncompared != "" {
 			return unknown(got.Uncompared)
 		}
-		r.ruleFileEntries(&row, book, target, want, got, tracked)
+		r.ruleFileEntries(&row, book, target, heldSides{want, got, side.waits}, tracked)
 	}
 	return row
 }
 
 // ruleFileEntries adds to row the files and the entries of got at target, each
 // that a rule of book stands behind held to want.
-func (r *projectRead) ruleFileEntries(row *model.ProjectTool, book model.Book, target model.TargetType, want, got toolConfig, tracked audit.TrackedFiles) {
+func (r *projectRead) ruleFileEntries(row *model.ProjectTool, book model.Book, target model.TargetType, sides heldSides, tracked audit.TrackedFiles) {
+	got := sides.got
 	for _, f := range got.Files {
 		if !slices.Contains(row.Files, f) {
 			row.Files = append(row.Files, f)
 		}
 	}
-	held := checkedWords(book, row.Tool, target, want, got)
+	held := checkedWords(book, row.Tool, target, sides)
 	base := ""
 	if len(got.Files) > 0 && path.Dir(got.Files[0]) != "." {
 		base = path.Dir(got.Files[0])
@@ -92,18 +90,17 @@ func (r *projectRead) heldWords(ctx context.Context, tool string, target model.T
 	if err != nil {
 		return nil, err
 	}
-	held, _, err := releaseAtLock(ctx, r.p, r.l, r.ask)
+	t := toolReader{tree: r.p.Tree, l: r.l, manifest: m, entries: r.ask.Plugins.entries(book.Identity.Tested, sourcesOf(r.ask.Readers.Rows))}
+	side, err := r.releaseSideOf(ctx, tool, m)
 	if err != nil {
 		return nil, err
 	}
-	t := toolReader{tree: r.p.Tree, l: r.l, manifest: m, entries: r.ask.Plugins.entries(book.Identity.Tested, sourcesOf(r.ask.Readers.Rows))}
-	presets, unlisted := releaseFilesOf(r.p.Tree, held.held, m)
-	t.unlisted = unlisted
-	want, err := t.expected(ctx, plugin.Target(target), presets)
+	t.unlisted = side.unlisted
+	want, err := t.expected(ctx, plugin.Target(target), side.presets)
 	if err != nil || want.Uncompared != "" || len(want.Entries) == 0 {
 		return nil, err
 	}
-	return checkedWords(book, tool, target, want, toolConfig{Entries: entries}), nil
+	return checkedWords(book, tool, target, heldSides{want, toolConfig{Entries: entries}, side.waits}), nil
 }
 
 // checkedWord is explain's word of an entry and, where it has none, why.
@@ -112,40 +109,42 @@ type checkedWord struct {
 	reason string
 }
 
+// heldSides are the two configs check compares, and why a binding is not
+// judged for a place of the pin.
+type heldSides struct {
+	want, got toolConfig
+	waits     map[waitingBinding]string
+}
+
 // checkedWords are, by key, the words of the entries of tool at target that
-// rules of book stand behind: got, the project's read, held to want, the
-// release's own files, as check holds them.
-func checkedWords(book model.Book, tool string, target model.TargetType, want, got toolConfig) map[string]checkedWord {
-	filled := map[string]bool{}
-	bound := boundIn(book, func(_ model.Rule, bd model.Binding) bool {
+// rules of book stand behind: the project's read held to the release's own
+// files, as check holds them. A binding that waits for a place is not judged.
+func checkedWords(book model.Book, tool string, target model.TargetType, sides heldSides) map[string]checkedWord {
+	out := map[string]checkedWord{}
+	bound := boundIn(book, func(rule model.Rule, bd model.Binding) bool {
 		if bd.Tool != tool || bd.Target != target {
 			return false
 		}
-		if bd.Fills != nil {
-			filled[bd.Key] = true
+		why, waits := sides.waits[waitingBinding{string(rule.ID), tool, bd.Key}]
+		if waits {
+			out[bd.Key] = checkedWord{reason: why}
 		}
-		return true
+		return !waits
 	})
-	out := map[string]checkedWord{}
 	entries := make([]link.HeldEntry, len(bound))
 	for i, b := range bound {
 		entries[i] = b.HeldEntry
-		switch {
-		case want.Uncompared != "":
-			out[b.Key] = checkedWord{reason: want.Uncompared}
-		case filled[b.Key]:
-			out[b.Key] = checkedWord{reason: "the pin's places fill the release's own file, which explain does not compare; gragas check does"}
+		if sides.want.Uncompared != "" {
+			out[b.Key] = checkedWord{reason: sides.want.Uncompared}
 		}
 	}
-	if want.Uncompared != "" {
+	if sides.want.Uncompared != "" {
 		return out
 	}
-	for _, h := range link.HeldAgainst(entries, want.Entries, got.Entries) {
-		at := slices.IndexFunc(bound, func(b boundEntry) bool { return b.Key == h.Key })
-		if at < 0 || filled[h.Key] {
-			continue
+	for _, h := range link.HeldAgainst(entries, sides.want.Entries, sides.got.Entries) {
+		if at := slices.IndexFunc(bound, func(b boundEntry) bool { return b.Key == h.Key }); at >= 0 {
+			out[h.Key] = wordOfHeld(h, bound[at].On, sides.got)
 		}
-		out[h.Key] = wordOfHeld(h, bound[at].On, got)
 	}
 	return out
 }
@@ -160,7 +159,10 @@ func wordOfHeld(h link.Held, on bool, got toolConfig) checkedWord {
 	case link.HeldAsSet:
 		return checkedWord{word: model.ObservedAsSet}
 	case link.HeldTighter:
-		return checkedWord{word: model.ObservedTighter}
+		// on where the rulebook binds it off is check's finding, not stricter
+		if missing == "" {
+			return checkedWord{word: model.ObservedTighter}
+		}
 	case link.HeldOff, link.HeldWeaker:
 		return checkedWord{word: model.ObservedWeaker}
 	case link.HeldAbsent:

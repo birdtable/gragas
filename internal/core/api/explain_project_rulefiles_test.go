@@ -15,15 +15,16 @@ import (
 )
 
 // astGrepWorld is an explainWorld of files whose release binds go.errors.1 to
-// ast-grep's no-eval and ships that rule, with ast-grep's plugin installed.
-func astGrepWorld(t *testing.T, files map[string]string) *explained {
+// ast-grep's no-eval at severity and ships that rule, with ast-grep's plugin
+// installed.
+func astGrepWorld(t *testing.T, severity model.Severity, files map[string]string) *explained {
 	t.Helper()
 	const tool, rule = "ast-grep", "go.errors.1"
 	doc := releasedBook(t)
 	doc.Identity.Extends, doc.Exclusions = nil, nil
 	at := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == rule })
 	b := doc.Rules[at].Bindings[0]
-	b.Tool, b.Key, b.Rung, b.Severity = tool, "no-eval", 0, "warning"
+	b.Tool, b.Key, b.Rung, b.Severity = tool, "no-eval", 0, severity
 	b.Value, b.Options = map[string]any{"pattern": "eval($A)"}, map[string]any{"language": "JavaScript"}
 	for i := range doc.Rules {
 		// no rule here turns on a kind: the pin names none
@@ -35,7 +36,7 @@ func astGrepWorld(t *testing.T, files map[string]string) *explained {
 	doc.Rules[at].Bindings = []model.Binding{b}
 	e := explainWorldOf(t, func(release map[string]string) {
 		release[format.RulebookFile] = releaseJSON(bookText(t, doc))
-		release["presets/"+tool+"/rules.yml"] = asSet
+		release["presets/"+tool+"/rules.yml"] = strings.Replace(asSet, "warning", string(severity), 1)
 	}, files)
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = tool
@@ -73,8 +74,10 @@ func TestExplainSaysOfARuleFileWhatCheckSays(t *testing.T) {
 		rule            string
 		word            model.ObservationWord
 		reason, finding string
+		off             bool
 	}{
 		"as the rulebook's": {rule: asSet, word: model.ObservedAsSet},
+		"on, bound off":     {rule: asSet, off: true, reason: "binds it off", finding: "binds it off"},
 		"stricter":          {rule: strings.Replace(asSet, "warning", "error", 1), word: model.ObservedTighter},
 		"off":               {rule: strings.Replace(asSet, "warning", "off", 1), word: model.ObservedWeaker, finding: "no-eval is off"},
 		"a lower severity":  {rule: strings.Replace(asSet, "warning", "hint", 1), reason: "a severity is no severity of the engine", finding: "severity"},
@@ -84,7 +87,11 @@ func TestExplainSaysOfARuleFileWhatCheckSays(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			e := astGrepWorld(t, map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": c.rule})
+			severity := model.SeverityWarning
+			if c.off {
+				severity = model.SeverityOff
+			}
+			e := astGrepWorld(t, severity, map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": c.rule})
 			got, err := e.explain(t, "", "go.errors.1")
 			if err != nil {
 				t.Fatal(err)
