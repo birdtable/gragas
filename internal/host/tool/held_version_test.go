@@ -139,13 +139,17 @@ func TestAHeldVersionRunThatIsEndedSaysItWasBehindTheBlock(t *testing.T) {
 		wait time.Duration
 		most int
 	}{
-		tool.EndedDeadline: {[]fake.Step{fake.Sleep(30 * time.Second)}, time.Second, 1 << 20},
+		tool.EndedDeadline: {[]fake.Step{fake.Sleep(2 * time.Minute)}, time.Second, 1 << 20},
 		tool.EndedCap:      {printing(strings.Repeat("x", 4096), 0), versionWait, 64},
 	} {
 		for _, block := range []bool{true, false} {
 			root := private(t)
 			c := blocked(t, root, program(t, private(t)+"/lint-a", row.body))
 			c.Block, c.VersionWait = block, row.wait
+			if block && why == tool.EndedDeadline {
+				// Behind the block gragas's binary starts first and then the tool: a slow runner takes seconds to arm it.
+				c.VersionWait = 15 * time.Second
+			}
 			tl := tool.New(c)
 			tl.Bound(versionWait, row.most)
 			_, err := tl.Bind(t.Context(), scriptScope(t, root, stepManifest(), model.Isolated, &notes{}))
