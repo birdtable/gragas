@@ -17,10 +17,14 @@ import (
 // there is one, and whether a CI file held the CI line there (S40).
 
 // baseFix is what to do where mergeBase answered why for the base ref ref. With
-// none named, name one, since fetching never clears that; with a named one that
-// has no merge base here, fetch the history; else the history was not read.
+// none named, name one, since fetching never clears that; with a named one this
+// clone does not have, fetch it or name one it has; with one that has no merge
+// base here, fetch the history; else the history was not read.
 func baseFix(ref, why string) string {
 	switch {
+	case strings.HasPrefix(why, noSuchRef):
+		return "fetch it (fetch-depth: 0 in actions/checkout, or git fetch), or name a ref this clone has in " +
+			BaseRefVar + " on the check step or in " + BaseRefKey + " in the settings file"
 	case strings.HasPrefix(why, "no merge base of "):
 		return "fetch the whole history (fetch-depth: 0 in actions/checkout, or git fetch --unshallow)"
 	case ref == "":

@@ -62,6 +62,28 @@ func TestInitNamesTheBlockWhereThisMachineHasOne(t *testing.T) {
 	if after, err := os.ReadFile(settings); err != nil || string(after) != string(before) {
 		t.Errorf("the settings file is now %q, %v; want it as it was", after, err)
 	}
+	if want == 1 && t.Failed() {
+		sayWhyNoBlockIsNamed(t, dir, env)
+	}
+}
+
+// sayWhyNoBlockIsNamed logs why the binary may have left the line out. init
+// drops the start check's answer, so this writes the setting and runs tools,
+// which asks the same check before it asks a tool its version, and names what
+// did not pass.
+func sayWhyNoBlockIsNamed(t *testing.T, dir string, env map[string]string) {
+	t.Helper()
+	settings := env["GRAGAS_CONFIG"]
+	before, err := os.ReadFile(settings)
+	if err == nil {
+		err = os.WriteFile(settings, append(before, "\nsandbox: netblock\n"...), 0o600)
+	}
+	if err != nil {
+		t.Logf("the settings file could not take the setting: %v", err)
+		return
+	}
+	r := run(t, dir, env, "tools")
+	t.Logf("with sandbox: netblock, tools exits %d and says\n%s%s", r.code, r.stdout, r.stderr)
 }
 
 // TestInitSaysNoLineToAPersonWhoWroteNone: sandbox: none in the settings file
