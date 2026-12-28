@@ -43,7 +43,7 @@ type pluginTools struct {
 	// unlisted is why a preset file was not read, by tool and name.
 	unlisted map[string]map[string]string
 	entries  audit.Entries
-	exempt   func(rule string) (string, bool)
+	exempt   func(rule, file string) (string, bool)
 	show     func(string) string
 	// pinned is what the project's pin names, and waits the bindings left
 	// out for a place it does not.
@@ -177,9 +177,9 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 			file = got.Files[0]
 		}
 		findings, unchecked, judged := heldFindings(src.Tool, file, at, want, got, p.exempt)
-		res.Judged = append(res.Judged, underWaiver(judged, p.exempt)...)
+		res.Judged = append(res.Judged, underWaiver(judged, got, file, p.exempt)...)
 		for _, f := range findings {
-			if until, ok := p.exempt(f.Rule); ok {
+			if until, ok := waivedIn(p.exempt, f.Rule, entryFiles(got, file, f.Key)); ok {
 				res.Exempt = append(res.Exempt, audit.Exempt{Finding: f, Until: until})
 				continue
 			}

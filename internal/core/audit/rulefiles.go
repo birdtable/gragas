@@ -70,7 +70,7 @@ func judgeRuleFiles(ctx context.Context, in Input, c config, bs []Binding, res *
 			judgeExcepts(in, c, b, hits[0].entry, res)
 		}
 		missing, file, unjudged := judgeRule(in, c, read, b)
-		row := judgedRow(in, Source{Tool: c.Tool}, b, missing, said, res)
+		row := judgedRow(in, Source{Tool: c.Tool}, b, rowRead{missing, file}, said, res)
 		if unjudged != "" {
 			row.Why = whyUncompared
 		}
@@ -80,7 +80,7 @@ func judgeRuleFiles(ctx context.Context, in Input, c config, bs []Binding, res *
 			res.NotChecked = append(res.NotChecked, NotChecked{Tool: c.Tool, Why: b.Rule + " was not checked: " + unjudged, Partial: true})
 		case missing != "":
 			f := Finding{Rule: b.Rule, Tool: b.Tool, Key: b.Key, File: file, Missing: missing}
-			if until, ok := lookup(in, b.Rule); ok {
+			if until, ok := lookup(in, b.Rule, file); ok {
 				res.Exempt = append(res.Exempt, Exempt{f, until})
 				continue
 			}

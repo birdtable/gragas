@@ -57,7 +57,7 @@ func TestARowWhosePathIsNoTextClearsNothing(t *testing.T) {
 	t.Parallel()
 	for name, path := range map[string]string{"a list": `["tools"]`, "a number": "1", "a null": "null"} {
 		repo := fstest.MapFS{project.ExemptionsFile: {Data: []byte(`{"exemptions":[{"rule":"a.b.1","path":` + path + `,"expires":"2099-01-01"}]}`)}}
-		if _, ok := liveRows(repo, "2026-12-24")("a.b.1"); ok {
+		if _, ok := liveRowsAt(repo, "2026-12-24")("a.b.1", "tools"); ok {
 			t.Errorf("%s: the row clears", name)
 		}
 	}

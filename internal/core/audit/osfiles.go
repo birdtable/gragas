@@ -178,9 +178,9 @@ func unwaived(in Input, rule string, files []string) []string {
 		if unitOf(in, rule, f) == UnitLifted {
 			continue
 		}
-		if in.ExemptAt == nil {
+		if in.Exempt == nil {
 			out = append(out, f)
-		} else if _, ok := in.ExemptAt(rule, f); !ok {
+		} else if _, ok := in.Exempt(rule, f); !ok {
 			out = append(out, f)
 		}
 	}

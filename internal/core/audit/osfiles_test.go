@@ -122,8 +122,7 @@ func osInput(repo fstest.MapFS, exempt map[string]bool) audit.Input {
 		}},
 		Bindings: []audit.Binding{{Rule: "arch.ports.24", Tool: "gragas", Key: audit.KindOSFiles}},
 		// A row for the rule waives no file it does not name.
-		Exempt: func(string) (string, bool) { return "2099-01-01", true },
-		ExemptAt: func(_, file string) (string, bool) {
+		Exempt: func(_, file string) (string, bool) {
 			return "2099-01-01", exempt[file]
 		},
 	}

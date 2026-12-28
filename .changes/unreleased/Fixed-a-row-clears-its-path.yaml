@@ -1,0 +1,7 @@
+kind: Fixed
+body: >-
+  An exemptions row with a path clears a finding of that file, or of a file in
+  that folder, and no other. A row for the whole project has no path, "." or
+  "./", and it alone clears a finding with no file and the options of a rule. A
+  row whose path is not text clears nothing, and check says so.
+time: 2026-12-28T08:10:00+01:00
