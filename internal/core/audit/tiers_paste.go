@@ -8,7 +8,7 @@ import (
 
 // Paste is what a finding of key has to be pasted, and what to do with it: the
 // cmds entries of a member ("full tests", "full empty", or "pre-push build
-// linux/arm64" for one system), or a whole task where the task is not there
+// <system>" for one system), or a whole task where the task is not there
 // ("full", "land landing"). Both are "" and nil for a key of anything else.
 func (t Tiers) Paste(key string, systems []Declared) (string, []string) {
 	const entry, task = "add the cmds entry below to the task", "add the task below under tasks:"

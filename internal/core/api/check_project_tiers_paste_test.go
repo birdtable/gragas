@@ -17,7 +17,11 @@ import (
 // Risk: a user meets the contract in rounds, one word at a time.
 func TestAProjectThatWritesWhatTheFirstFindingSaysHasNoTierFinding(t *testing.T) {
 	t.Parallel()
-	for name, systems := range map[string]string{"no system declared": "", "two systems": "linux/amd64 darwin/arm64"} {
+	known := coreapi.TierSystems(coreapi.LoadTiers(embedded(t).Ports().Assets))
+	if len(known) < 2 {
+		t.Fatalf("want two known systems: %q", known)
+	}
+	for name, systems := range map[string]string{"no system declared": "", "two systems": strings.Join(known[:2], " ")} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			repo := fstest.MapFS{"go.mod": {Data: []byte("module example.com/a\n")}}
@@ -33,7 +37,7 @@ func TestAProjectThatWritesWhatTheFirstFindingSaysHasNoTierFinding(t *testing.T)
 				t.Fatalf("it prints no file: %q", first[0])
 			}
 			repo["Taskfile.yml"] = &fstest.MapFile{Data: []byte(printed + "\n")}
-			repo["hooks/pre-push"] = &fstest.MapFile{Data: []byte("#!/bin/sh\nexec task pre-push\n")}
+			repo["hooks/pre-push"] = &fstest.MapFile{Data: []byte("exec task pre-push\n")}
 			repo[".github/workflows/ci.yml"] = &fstest.MapFile{Data: []byte("on: [push, pull_request]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: task landing\n")}
 			if got := tierFindings(t, repo); len(got) != 0 {
 				t.Errorf("the printed file is not enough:\n%s\n\n%s", strings.Join(got, "\n"), printed)
@@ -72,7 +76,7 @@ func TestATaskfileWithNoTierIsToldEachTaskWhole(t *testing.T) {
 	repo := fstest.MapFS{
 		"go.mod":                   {Data: []byte("module example.com/a\n")},
 		"Taskfile.yml":             {Data: []byte("version: '3'\ntasks:\n  test:\n    cmds: [go test ./...]\n")},
-		"hooks/pre-push":           {Data: []byte("#!/bin/sh\nexec task pre-push\n")},
+		"hooks/pre-push":           {Data: []byte("exec task pre-push\n")},
 		".github/workflows/ci.yml": {Data: []byte("on: [push, pull_request]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: task landing\n")},
 	}
 	file := string(repo["Taskfile.yml"].Data)
@@ -101,12 +105,21 @@ func TestTheLintLineIsThePluginsWhereItNamesASetting(t *testing.T) {
 	in := func() model.ProjectCheck {
 		return model.ProjectCheck{Findings: []model.GateFinding{{Kind: model.GateTierContract, Fix: "add\n- {cmd: " + plain + ", timeout: 5m}"}}}
 	}
-	got := coreapi.PresetLines(in(), table, map[string]plugin.Tool{"golangci-lint": {Wiring: &plugin.Wiring{RunLine: &line}}})
+	got := coreapi.PresetLines(in(), table, map[string]plugin.Tool{"golangci-lint": {
+		Setting: &plugin.Setting{Argv: &plugin.SettingArgv{File: ".golangci.yml", Argv: []string{"run", "--config", "{file}"}}},
+		Wiring:  &plugin.Wiring{RunLine: &line},
+	}})
 	if want := placed + " --allow-parallel-runners ./..."; !strings.Contains(got.Findings[0].Fix, want) {
 		t.Errorf("fix = %q, want %q", got.Findings[0].Fix, want)
 	}
 	if got := coreapi.PresetLines(in(), table, nil); !strings.Contains(got.Findings[0].Fix, plain) {
 		t.Errorf("with no plugin: %q", got.Findings[0].Fix)
+	}
+	// a run line of a plugin with no setting is not the row's
+	vet := "go vet -vettool x ./..."
+	fix := model.ProjectCheck{Findings: []model.GateFinding{{Kind: model.GateTierContract, Fix: "- {cmd: go vet ./..., timeout: 5m}"}}}
+	if got := coreapi.PresetLines(fix, table, map[string]plugin.Tool{"go": {Wiring: &plugin.Wiring{RunLine: &vet}}}); got.Findings[0].Fix != "- {cmd: go vet ./..., timeout: 5m}" {
+		t.Errorf("a row of a plugin with no setting changed: %q", got.Findings[0].Fix)
 	}
 }
 

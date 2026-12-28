@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -33,8 +34,8 @@ func TestThePrintedFormatRowIsRedOnAnUnformattedFile(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(dir, "a.go"), []byte(c.source), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			cmd := exec.CommandContext(t.Context(), "sh", "-c", entries[0][len("- "):]) //nolint:gosec // the row the embedded table prints, run as a user would run it
-			cmd.Dir = dir
+			cmd := exec.CommandContext(t.Context(), "sh")
+			cmd.Dir, cmd.Stdin = dir, strings.NewReader(entries[0][len("- "):])
 			if err := cmd.Run(); (err != nil) != c.red {
 				t.Errorf("%s: %v, want red %t", entries[0], err, c.red)
 			}

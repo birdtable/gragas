@@ -124,7 +124,8 @@ func memberRows(bs []audit.Binding, table audit.Tiers) []model.NotChecked {
 
 // presetLines is out with each tier finding's pasted line of a tool written as
 // its plugin runs it, where that run names the setting a release places: a row
-// with no setting would hold the tool's own defaults.
+// with no setting would hold the tool's own defaults. A plugin that places no
+// setting leaves the row as it is.
 func presetLines(out model.ProjectCheck, t TierTable, manifests map[string]plugin.Tool, words runWords, mask func(string) string) model.ProjectCheck {
 	for _, tier := range t.table.Tiers {
 		for _, m := range tier.Members {
@@ -132,6 +133,9 @@ func presetLines(out model.ProjectCheck, t TierTable, manifests map[string]plugi
 				continue
 			}
 			tool, _, _ := strings.Cut(m.All[0], " ")
+			if s := manifests[tool].Setting; s == nil || s.Argv == nil {
+				continue
+			}
 			command, _ := commandInCI(tool, manifests[tool], words, mask)
 			if !strings.HasPrefix(command, m.All[0]+" ") {
 				continue

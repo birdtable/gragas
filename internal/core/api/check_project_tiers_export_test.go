@@ -26,3 +26,6 @@ func TierEntries(t TierTable, key string) []string {
 func PresetLines(out model.ProjectCheck, t TierTable, manifests map[string]plugin.Tool) model.ProjectCheck {
 	return presetLines(out, t, manifests, runWords{}, func(s string) string { return s })
 }
+
+// TierSystems is the systems the table knows.
+func TierSystems(t TierTable) []string { return t.table.Known }
