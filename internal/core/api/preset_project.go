@@ -258,7 +258,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 	}
 	ch := NewChange(p, first.l.Root, spec)
 	ch.ask(at.keep)
-	ch.notes = func() []string { return notes }
+	ch.notes = func() []string { return slices.Concat(notes, staleAgents(*first.l.Records.Lock, at.keep.added)) }
 	ch.asked = func() []model.WiringLine { return asked }
 	return ch, nil, nil
 }
@@ -282,4 +282,16 @@ func (r projectPlaces) plan(tree port.Tree, mask func(string) string) ([]model.T
 	}
 	pl.Delta.Changes = append(slices.Clone(pl.Delta.Changes), model.Change{Entity: "file:" + r.lock, Field: "content", After: "the digest of each file placed"})
 	return append(slices.Clone(placed.Targets), model.Target{Path: r.lock, Before: r.inputs[1].Digest, Data: data}), pl, nil
+}
+
+// staleAgents says which command writes each harness's files anew, after
+// lines were kept: the plan writes the pin and leaves those files.
+func staleAgents(lock model.LockRecord, added []model.Skip) (out []string) {
+	if len(added) == 0 {
+		return nil
+	}
+	for _, name := range lockedIn(lock) {
+		out = append(out, "the files for agents still name what you kept: type gragas init --agents "+name+" --apply")
+	}
+	return out
 }
