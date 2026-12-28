@@ -35,6 +35,16 @@ as not compared, and with none compared C23 is not asked. A bundle that fails a 
 on findings; one where none failed and a check that applies did not run
 ends not ready. It reads the bundle and writes nothing.
 
+A bundle whose manifest says it is a harness plugin serves no tool, and is
+held to six checks, each of which has to pass: C1, the manifest passes the
+harness schema; C2, the contract is the engine's and it needs no feature;
+C3, name, version and wasm digest are the bundle's; C5, the module imports
+nothing but WASI preview 1; C25, the manifest is one plugin add takes; and
+C26, the module does nothing: a request of each operation of the contract
+ends with exit code 0 and prints nothing. A folder of testdata/cases or
+testdata/recordings in such a bundle is red at C26, since nothing would run
+it. The files a harness plugin places are not judged here.
+
   gragas plugin test <folder>
   gragas plugin test <folder> --json`,
 		Args: cobra.ExactArgs(1),
@@ -53,7 +63,11 @@ func runTest(c *cobra.Command, s kit.Session, dir string) int {
 	for _, k := range got.Checks {
 		count[k.Status]++
 	}
-	what := fmt.Sprintf("%s: %d passed, %d failed, %d not run, %d not asked", got.Bundle, count[model.CheckPassed], count[model.CheckFailed], count[model.CheckNotRun], count[model.CheckNotAsked])
+	bundle := got.Bundle
+	if got.Kind == model.PluginTestHarness {
+		bundle += ", a harness plugin"
+	}
+	what := fmt.Sprintf("%s: %d passed, %d failed, %d not run, %d not asked", bundle, count[model.CheckPassed], count[model.CheckFailed], count[model.CheckNotRun], count[model.CheckNotAsked])
 	word := got.Word()
 	next := ""
 	if word == model.NotReady {

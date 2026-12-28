@@ -28,7 +28,7 @@ import (
 )
 
 // PluginTest reads the bundle in dir, plugins/<name>/<version>, and runs the
-// checks over it. It reads and writes nothing else. An error is a folder that
+// checks of its kind over it: a harness plugin's six, or a tool's. It reads and writes nothing else. An error is a folder that
 // cannot be opened or that refOfFolder refuses, or a file that cannot be read; a bundle that fails a check
 // is no error, it is the answer. say hides what the names list holds in an
 // answer a failure shows, before it is cut; nil says it as it is.
@@ -78,7 +78,13 @@ func PluginTest(ctx context.Context, p port.Ports, dir string, say func(string) 
 	}
 	codec := wire.New(p.FileNames)
 	e := plugintest.Engine{Contract: wire.Contract, Features: wire.Features(), Opener: p.Plugins.Judge, Ends: rangeEnds, Encode: codec.EncodeRequest, Rules: rulesOf(codec, needsOf(b)), Say: say}
-	out.Checks = plugintest.Run(ctx, e, b)
+	if plugintest.IsHarness(b.Manifest) {
+		out.Kind = model.PluginTestHarness
+		e.Harness = func(m plugin.Harness) error { return pluginbundle.JudgeHarnessManifest(ref, m) }
+		out.Checks = plugintest.RunHarness(ctx, e, b)
+	} else {
+		out.Checks = plugintest.Run(ctx, e, b)
+	}
 	if err := ctx.Err(); err != nil {
 		return out, err
 	}

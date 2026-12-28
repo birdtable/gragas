@@ -1,5 +1,7 @@
 package model
 
+import "slices"
+
 // PluginTestSchema is the schema number of the document `plugin test` answers
 // with under --json.
 const PluginTestSchema = 1
@@ -23,7 +25,7 @@ const (
 // stands over the bundle. A failure names the check by N, so a person reads
 // which of the 24 it was.
 type PluginCheck struct {
-	// N is the check's number, 1 to 24.
+	// N is the check's number, 1 to 26.
 	N int `json:"n"`
 	// Name is what the check holds, in a few words.
 	Name string `json:"name"`
@@ -40,6 +42,8 @@ type PluginCheck struct {
 type PluginTest struct {
 	Schema int    `json:"schema"`
 	Bundle string `json:"bundle"`
+	// Kind is harness for a harness plugin's bundle and left out for a tool's.
+	Kind string `json:"kind,omitempty"`
 	// Cases are the folders of testdata/cases the wire checks read.
 	Cases  []string      `json:"cases"`
 	Checks []PluginCheck `json:"checks"`
@@ -53,13 +57,23 @@ const PluginChecks = 24
 // PluginOpenerCheck is C25, the opener's own judgement of the manifest.
 const PluginOpenerCheck = 25
 
+// PluginIdleCheck is C26, that a harness plugin's module does nothing.
+const PluginIdleCheck = 26
+
+// PluginTestHarness is the kind of a harness plugin's bundle.
+const PluginTestHarness = "harness"
+
 // pluginEvidenceEnd is the last of the evidence checks, which begin at C18.
 const pluginEvidenceEnd = 23
 
 // Word is the closing word: findings when any check failed, not ready when
 // none failed and some did not run or the list is not C1 to C23 and C25, each
-// once, done only when each of those passed or was not asked.
+// once, done only when each of those passed or was not asked. A harness
+// plugin's bundle is done only when each of its six checks passed.
 func (p PluginTest) Word() Word {
+	if p.Kind == PluginTestHarness {
+		return p.harnessWord()
+	}
 	notRun := false
 	seen := make(map[int]bool, PluginChecks)
 	for _, c := range p.Checks {
@@ -84,4 +98,23 @@ func (p PluginTest) Word() Word {
 		return NotReady
 	}
 	return Done
+}
+
+func (p PluginTest) harnessWord() Word {
+	var ran []int
+	word := Done
+	for _, c := range p.Checks {
+		ran = append(ran, c.N)
+		switch c.Status {
+		case CheckFailed:
+			return Findings
+		case CheckPassed:
+		default:
+			word = NotReady
+		}
+	}
+	if !slices.Equal(ran, []int{1, 2, 3, 5, PluginOpenerCheck, PluginIdleCheck}) {
+		return NotReady
+	}
+	return word
 }

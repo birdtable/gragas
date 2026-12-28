@@ -1,5 +1,6 @@
-// Package plugintest holds gragas plugin test's checks C1 to C23 and C25 of the
-// plugin design, each numbered so a failure names its check. C24 holds gragas
+// Package plugintest holds gragas plugin test's checks of the plugin design,
+// each numbered so a failure names its check: C1 to C23 and C25 of a tool's
+// plugin, and C1, C2, C3, C5, C25 and C26 of a harness plugin. C24 holds gragas
 // itself and is the host's.
 //
 // It reads bytes it is handed, never a file: the core's operation reads the
@@ -33,7 +34,10 @@ import (
 // has, the one value of the codec.
 type Engine struct {
 	// Opener is the opener's judgement of a manifest (port.Plugins.Judge), C25.
-	Opener   func(m plugin.Tool) error
+	Opener func(m plugin.Tool) error
+	// Harness is plugin add's judgement of a harness plugin's manifest, C25 of
+	// its bundle.
+	Harness  func(m plugin.Harness) error
 	Contract int
 	Features []string
 	// Ends answers, for a tool version range, the versions it serves at its
@@ -120,6 +124,7 @@ func name(n int) string {
 		22: "rank has a pair each for tighter, weaker and same, and a swap swaps the answer",
 		23: "a build's files, recorded, read back as the same entries",
 		25: "the manifest is one the opener takes",
+		26: "the module does nothing, and the bundle holds no test of it",
 	}[n]
 }
 

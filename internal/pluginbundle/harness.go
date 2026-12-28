@@ -46,6 +46,12 @@ func JudgeHarness(ref model.PluginRef, b model.PluginBundle) (plugin.Harness, er
 	return *m.Harness, nil
 }
 
+// JudgeHarnessManifest is judgeHarness for plugin test, which reads a bundle
+// that no lock names.
+func JudgeHarnessManifest(ref model.PluginRef, h plugin.Harness) error {
+	return judgeHarness(ref, h)
+}
+
 // judgeHarness is what a harness's manifest is held to beyond JudgeManifest.
 func judgeHarness(ref model.PluginRef, h plugin.Harness) error {
 	who := plugin.Shown(ref.Name) + " " + plugin.Shown(ref.Version)

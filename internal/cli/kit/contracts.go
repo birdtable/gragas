@@ -47,8 +47,8 @@ type Contracts interface {
 // core, called once.
 type Plugins interface {
 	PluginApprovals
-	// PluginTest reads the plugin bundle in dir and holds it to checks C1 to
-	// C23 and C25 of the plugin design. A bundle that fails a check is told in the
+	// PluginTest reads the plugin bundle in dir and holds it to the checks of
+	// the plugin design for its kind. A bundle that fails a check is told in the
 	// answer and is no error; an error is a bundle that cannot be read.
 	PluginTest(ctx context.Context, dir string) (model.PluginTest, error)
 	// PluginList lists the plugins the working folder's lock names, each with the

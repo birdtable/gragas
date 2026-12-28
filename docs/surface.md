@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:d91d13dff7444c096922a599839a71959c6048c47de39c6b17a38bb51586504a`
+Listing digest: `sha256:2fb23e29b3882956051d6571cd37f2c170bee10c8ff8921dad7833d19080f1c9`
 
-Listing sum: `123ce825107fb5640f7e5201d817f2b91177319234093d66437d5b1fa90fdf86`
+Listing sum: `49d9ec0791f782827be69c8d1d36280b5f1e9d4a2bdbab7cf100ed5e57a75067`
 
 ## internal/port
 
@@ -224,7 +224,7 @@ Listing sum: `123ce825107fb5640f7e5201d817f2b91177319234093d66437d5b1fa90fdf86`
 
 ## internal/model
 
-1025 exported names.
+1027 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -852,11 +852,13 @@ Listing sum: `123ce825107fb5640f7e5201d817f2b91177319234093d66437d5b1fa90fdf86`
 - `PluginGrant` (type) **internal**: `` struct{ID string `json:"id"`; Where string `json:"where"`; Path string `json:"path"`; Manifest string `json:"manifest"`; ScriptAt string `json:"script_at"`; Interpreter string `json:"interpreter"`; Versions string `json:"versions"`; VersionArgv []string `json:"version_argv"`; VersionPattern string `json:"version_pattern"`; WholeLine bool `json:"whole_line"`; CacheVars []string `json:"cache_vars"`} `` - PluginGrant is one program a plugin may ask the engine to run, as `plugin approve` shows it before the yes.
 - `PluginHarness` (type) **internal**: `` struct{Off bool `json:"off,omitempty"`; Folder string `json:"folder"`; Index string `json:"index"`; FilePattern *PluginFilePattern `json:"file_pattern,omitempty"`; Hook *PluginHook `json:"hook,omitempty"`} `` - PluginHarness is what a harness plugin's approval covers, which runs no program: where its files go, and the hook a person will be asked to add.
 - `PluginHook` (type) **internal**: `` struct{File string `json:"file"`; Event string `json:"event"`; Matcher string `json:"matcher"`; Argv []string `json:"argv"`} `` - PluginHook is a harness's before-edit hook: the settings file the line is added to, the event, the matcher ("" for none) and the words of its command.
+- `PluginIdleCheck` (const) **internal**: `= 26` - PluginIdleCheck is C26, that a harness plugin's module does nothing.
 - `PluginOpenerCheck` (const) **internal**: `= 25` - PluginOpenerCheck is C25, the opener's own judgement of the manifest.
 - `PluginRef` (type) **internal**: `struct{Name string; Version string}` - PluginRef names one installed plugin: the folder name of its bundle and the plugin's own version (plugins/<name>/<version>/).
 - `PluginRow` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Tool string `json:"tool"`; Harness bool `json:"harness,omitempty"`; Digest Digest `json:"digest"`; Approved bool `json:"approved"`; Note string `json:"note"`} `` - PluginRow is one installed plugin as `plugin list` shows it.
-- `PluginTest` (type) **internal**: `` struct{Schema int `json:"schema"`; Bundle string `json:"bundle"`; Cases []string `json:"cases"`; Checks []PluginCheck `json:"checks"`} `` - PluginTest is what `plugin test` found in one bundle: the checks it holds the bundle to, in order.
+- `PluginTest` (type) **internal**: `` struct{Schema int `json:"schema"`; Bundle string `json:"bundle"`; Kind string `json:"kind,omitempty"`; Cases []string `json:"cases"`; Checks []PluginCheck `json:"checks"`} `` - PluginTest is what `plugin test` found in one bundle: the checks it holds the bundle to, in order.
 - `PluginTest.Word` (method) **internal**: `func() Word` - Word is the closing word: findings when any check failed, not ready when none failed and some did not run or the list is not C1 to C23 and C25, each once, done only when each of those passed or was not asked.
+- `PluginTestHarness` (const) **internal**: `= "harness"` - PluginTestHarness is the kind of a harness plugin's bundle.
 - `PluginTestSchema` (const) **internal**: `= 1` - PluginTestSchema is the schema number of the document `plugin test` answers with under --json.
 - `PluginsListing` (type) **internal**: `` struct{Rows []PluginRow `json:"rows"`} `` - PluginsListing is the plugins installed under the working folder, by name and then version as bytes; none is a nil list.
 - `Plural` (func) **internal**: `func(n int, noun string) string` - Plural is n and its noun, 1 rule, 2 rules, 3 people (cli.look.3).
@@ -2535,3 +2537,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `14532800087437b9975137ee1e86ab3741a2f1991a0bd7a22f0f9f536f8e6e7b` model.ProjectCheck gains NotInstalled, with the type of that name: what a project's check says first where nothing of the release is installed, and whether a rule was checked at all. check --json writes it as nothing_installed. GateNoBuildInstalled and GatePackageNotThere fail a check run with --ci. Internal.
 - step `8abb2776300bc6434d6eed942c31babbd6c471b69c45ed31719c5c33bdbac889` model.WiringFile gains Instead, a job to put in place of one in a file that is there, and model.ProjectWiring gains Plain, with the type model.WiringPlain, and Unjudged: each CI file of a project that runs gragas check without --ci, by its first such line, and what of its CI could not be judged. init writes them under --json. Internal.
 - step `80cec3650de7fd6424dc6b5dfeba51fb96872f6ecb439c66991dacb83266247b` model.ProjectWiring gains Spoiled, left out when empty: the step to change where a CI file holds the line after a step that spoils it. init writes it under --json. Internal.
+- step `379d03e28177cd1e6c684a8b451e35524da76bb7f7d26e16ad83923eae9770e1` plugin test reads a harness plugin by its kind: model gains PluginIdleCheck, 26, PluginTestHarness and PluginTest.Kind, left out for a tool's bundle, and pluginbundle gains JudgeHarnessManifest, plugin add's judgement of a harness's manifest. Internal.
