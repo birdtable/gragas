@@ -14,6 +14,7 @@ import * as z from "zod";
 import {
   keys,
   retryLoad,
+  type HoldsValue,
   type DataState,
   type Loaded,
   rowsFile,
@@ -37,6 +38,7 @@ import {
   StackedStandingBar,
   StatusMark,
   Identifier,
+  ServerText,
 } from "../../parts/index.ts";
 import { rowsRegion } from "../../selectors/index.ts";
 import {
@@ -48,6 +50,8 @@ import {
   type Ratio,
   type ToolRow,
 } from "./model/selectors.ts";
+import { projectHolds } from "./model/holds.ts";
+import type { QuerySnapshot } from "../../data/index.ts";
 import "../../parts/base.css";
 import "./coverage.css";
 
@@ -236,14 +240,82 @@ function Upstream({ view }: Readonly<{ view: CoverageData }>): ReactElement {
   );
 }
 
+function Project({
+  snapshot,
+  rows,
+  onRetry,
+}: Readonly<{
+  snapshot: QuerySnapshot<HoldsValue>;
+  rows: RowsDocumentValue["rows"];
+  onRetry: () => void;
+}>): ReactElement | null {
+  const project = projectHolds(snapshot, rows);
+  if (project.kind === "none") return null;
+  return (
+    <section data-part="coverage-project" aria-labelledby="coverage-project">
+      <h2 id="coverage-project">{say("coverage.project")}</h2>
+      {project.kind === "failed" ? (
+        <ErrorFrame
+          message={say("shell.data.failed", { file: "holds.json" })}
+          onRetry={onRetry}
+        />
+      ) : null}
+      {project.kind === "other" ? (
+        <p>
+          {say("coverage.project.other", {
+            rulebook: project.rulebook,
+            version: project.version,
+          })}
+        </p>
+      ) : null}
+      {project.kind === "numbers" ? <Numbers holds={project.holds} /> : null}
+    </section>
+  );
+}
+
+function Numbers({
+  holds,
+}: Readonly<{ holds: HoldsValue["holds"] }>): ReactElement {
+  const n = (value: number): { n: string } => ({ n: format.number(value, 0) });
+  return (
+    <>
+      <ul>
+        <li>{say("coverage.project.held", n(holds.held))}</li>
+        <li>{say("coverage.project.half", n(holds.half))}</li>
+        <li>{say("coverage.project.reader", n(holds.reader))}</li>
+        <li>{say("coverage.project.open", n(holds.open.length))}</li>
+      </ul>
+      {holds.open.length > 0 ? (
+        <>
+          <h3>{say("coverage.project.open-rules")}</h3>
+          <ul className="gr-coverage-list">
+            {holds.open.map((o) => (
+              <li key={o.rule}>
+                <Link href={`#/rules/${o.rule}`}>
+                  <Identifier value={o.rule} />
+                </Link>{" "}
+                <ServerText text={o.why} lang="en" />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </>
+  );
+}
+
 function Content({
   data,
   chosen,
   part,
+  holds,
+  onRetryHolds,
 }: Readonly<{
   data: RowsDocumentValue;
   chosen: Chosen;
   part: string | null;
+  holds: QuerySnapshot<HoldsValue> | undefined;
+  onRetryHolds: () => void;
 }>): ReactElement {
   const view = coverageView(data.rows, chosen);
   const rows =
@@ -251,6 +323,9 @@ function Content({
   return (
     <>
       <Switch chosen={chosen} />
+      {holds === undefined ? null : (
+        <Project snapshot={holds} rows={data.rows} onRetry={onRetryHolds} />
+      )}
       <section data-part="coverage-ratios" aria-labelledby="coverage-ratios">
         <h2 id="coverage-ratios">{say("coverage.ratios")}</h2>
         <ul className="gr-coverage-ratios">
@@ -298,6 +373,9 @@ export type CoverageRegionProps = Readonly<{
   /** One part's short, when the address names one; else every part. */
   part?: string | null;
   onRetry: () => void;
+  /** The load of a project's holds.json, where the page asks for one. */
+  holds?: QuerySnapshot<HoldsValue> | undefined;
+  onRetryHolds?: () => void;
 }>;
 
 export function CoverageRegion({
@@ -305,6 +383,8 @@ export function CoverageRegion({
   chosen,
   part = null,
   onRetry,
+  holds,
+  onRetryHolds = onRetry,
 }: CoverageRegionProps): ReactElement {
   return (
     <section data-view="coverage" data-state={region.state}>
@@ -342,7 +422,13 @@ export function CoverageRegion({
         ) : null}
       </Live>
       {region.state === "ready" || region.state === "stale" ? (
-        <Content data={region.value} chosen={chosen} part={part} />
+        <Content
+          data={region.value}
+          chosen={chosen}
+          part={part}
+          holds={holds}
+          onRetryHolds={onRetryHolds}
+        />
       ) : null}
     </section>
   );
@@ -357,6 +443,10 @@ export function CoveragePage({
     queryKey: keys.rows(),
     queryFn: skipToken,
   });
+  const holds = useQuery<Loaded<HoldsValue>>({
+    queryKey: keys.holds(),
+    queryFn: skipToken,
+  });
   return (
     <CoverageRegion
       region={rowsRegion(rows, rows.dataUpdatedAt)}
@@ -364,6 +454,10 @@ export function CoveragePage({
       part={search.part ?? null}
       onRetry={() => {
         void retryLoad(client, rowsFile);
+      }}
+      holds={holds}
+      onRetryHolds={() => {
+        void retryLoad(client, "holds.json");
       }}
     />
   );

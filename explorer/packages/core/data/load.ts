@@ -4,11 +4,11 @@
 // it with the generated schema. A document that cannot be read is a LoadError
 // carrying one closed `LoadFailure`, so the query client keeps the last good
 // data and the data region reads the failure; nothing here retries or caches.
-import { ProofResult, type Problem } from "@gragas/contract";
+import { HoldsDocument, ProofResult, type Problem } from "@gragas/contract";
 import * as z from "zod";
 import { RowsDocument, type RowsDocumentValue } from "./rows.gen.ts";
 
-export type DocumentFile = "proof.json" | "rows.json";
+export type DocumentFile = "holds.json" | "proof.json" | "rows.json";
 
 /** The program's version a page has when its build was given none. */
 export const unstampedProgram = "v0.0.0-dev";
@@ -172,6 +172,27 @@ export async function loadProofGrid(
 ): Promise<Loaded<ProofGridValue>> {
   const file = "proof.json";
   const found = ProofGridSchema.safeParse(
+    json(file, await fetched(source, file)),
+  );
+  if (!found.success) {
+    const problems = problemsOf(found.error);
+    throw new LoadError({ kind: "invalid", file, problems });
+  }
+  return { value: found.data, from: "network" };
+}
+
+export type HoldsValue = z.output<typeof HoldsDocument>;
+
+/**
+ * A project's holds.json, which whoever hosts the page may lay beside it:
+ * fetched on demand and never inlined. `startHolds` asks for it only where the
+ * page is hosted.
+ */
+export async function loadHolds(
+  source: DataSource,
+): Promise<Loaded<HoldsValue>> {
+  const file = "holds.json";
+  const found = HoldsDocument.safeParse(
     json(file, await fetched(source, file)),
   );
   if (!found.success) {
