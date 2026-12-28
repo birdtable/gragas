@@ -734,3 +734,18 @@ func TestALinkAtTheVersionsFolderIsNoCopy(t *testing.T) {
 		t.Errorf("%d entries behind the link, %v; want the %d of before", len(after), err, len(before))
 	}
 }
+
+// TestTheCopyingStoreHasNewsLimitsButForATimeItIsGiven: a store with a speed
+// copy loads with New's limits, and a QueryTime replaces the time alone.
+// Planted failure: QueryTime is not read.
+func TestTheCopyingStoreHasNewsLimitsButForATimeItIsGiven(t *testing.T) {
+	t.Parallel()
+	want := limits()
+	if got := WithCache(nil, &Cache{}).(adapter).limits; got != want {
+		t.Errorf("with no time of its own = %+v, want %+v", got, want)
+	}
+	want.Timeout = 2 * time.Minute
+	if got := WithCache(nil, &Cache{QueryTime: want.Timeout}).(adapter).limits; got != want {
+		t.Errorf("with a time of its own = %+v, want %+v", got, want)
+	}
+}

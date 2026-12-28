@@ -64,7 +64,7 @@ Consumer actions
 
 What is written where
   .gragas/pin.json: release 2.0.0
-  1 placed file, each named below
+  1 placed file, named below
   .gragas/lock.json: release 2.0.0, its commit, its fingerprint and the digest
   of each of its files
   .gragas/history.jsonl: one line for this yes

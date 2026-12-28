@@ -275,7 +275,21 @@ func TestAnUpgradePlanSaysItWritesThePlacedFiles(t *testing.T) {
 	}
 }
 
-// TestAnUpgradePlanKeepsTheOrderOfItsSections: every section a plan can have, in
+// The count of the placed files reads as English for none, one and two.
+func TestAnUpgradePlanCountsThePlacedFilesInWords(t *testing.T) {
+	t.Parallel()
+	for n, want := range []string{"", "1 placed file, named below", "2 placed files, each named below"} {
+		in := upgradeIn()
+		in.Placed = project.Placing{Targets: []model.Target{{Path: "a.yml"}, {Path: "b.yml"}}[:n]}
+		_, secs := project.PlanUpgrade(in)
+		w := sectionOf(t, secs, project.UpgradeWritten)
+		if got := slices.IndexFunc(w, func(l string) bool { return strings.Contains(l, "placed file") }); (got >= 0) != (want != "") || got >= 0 && w[got] != want {
+			t.Errorf("of %d: what is written where = %q, want the line %q", n, w, want)
+		}
+	}
+}
+
+// TestAnUpgradePlanKeepsTheOrderOfItsSections:every section a plan can have, in
 // the order of spec 15.3, with the placed files among the renderings, after what
 // is re-keyed. Risk: a person who reads the same plan in another order each time.
 func TestAnUpgradePlanKeepsTheOrderOfItsSections(t *testing.T) {

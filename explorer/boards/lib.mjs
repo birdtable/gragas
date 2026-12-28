@@ -3,6 +3,38 @@
 // (rules.mjs, relations.mjs, ...) gives its own body, its note and its parts.
 // Made-up names only (tests.doubles.7). No chart library: bars and graphs are own parts.
 
+/**
+ * @typedef {"proposed" | "enforced" | "reviewed" | "planned" | "advisory" | "retired"} Standing
+ * @typedef {"as-set" | "tighter" | "weaker" | "absent" | "unmapped" | "excluded"} Observation
+ * @typedef {"trial" | "blocked" | "unproven"} Mark
+ * @typedef {{ sym: string, word: string }} Glyph
+ * @typedef {390 | 900 | 1440} Width
+ * @typedef {{ name: string, gut: number, hdr: number, row: number, ctl: number, rail?: number, list?: number }} Sizes
+ * @typedef {"light" | "dark"} Theme
+ * @typedef {"default" | "loading" | "empty" | "error"} BodyState
+ * @typedef {BodyState | "stale" | "grown"} State
+ * @typedef {(w: Width, state: BodyState) => string} Body
+ * @typedef {number | string | null} Cell
+ * @typedef {[phone: Cell, tablet: Cell, desktop: Cell]} Measured
+ * @typedef {{ name: string, purpose: string, measured: Record<string, Measured> }} Part
+ * @typedef {{ purpose: string, conveys: string[], layout: Record<Width, string>, standing: string }} Note
+ */
+/**
+ * What a view module exports as `view`.
+ * @typedef {object} View
+ * @property {string} key
+ * @property {string} title
+ * @property {string | null} nav
+ * @property {string} route
+ * @property {Body} body
+ * @property {string} [css]
+ * @property {Record<State, string>} caps
+ * @property {Note} note
+ * @property {string[]} [differs]
+ * @property {Part[]} parts
+ */
+
+/** @type {Record<Standing, Glyph>} */
 export const STANDING = {
   proposed: { sym: "?", word: "proposed" },
   enforced: { sym: "+", word: "enforced" },
@@ -11,6 +43,7 @@ export const STANDING = {
   advisory: { sym: "-", word: "advisory" },
   retired: { sym: "x", word: "retired" },
 };
+/** @type {Record<Observation, Glyph>} */
 export const OBS = {
   "as-set": { sym: "=", word: "as-set" },
   tighter: { sym: ">", word: "tighter" },
@@ -21,6 +54,7 @@ export const OBS = {
 };
 
 // The numbers each width draws (web.parts.17). Three named breakpoints (web.layout.4).
+/** @type {Record<Width, Sizes>} */
 export const W = {
   390: { name: "phone", gut: 16, hdr: 60, row: 64, ctl: 44 },
   900: { name: "tablet", gut: 24, hdr: 60, row: 56, ctl: 44 },
@@ -34,6 +68,7 @@ export const W = {
     list: 392,
   },
 };
+/** @type {Width[]} */
 export const WIDTHS = [390, 900, 1440];
 
 export const css = `
@@ -149,16 +184,22 @@ body{margin:0;background:#FBFAF7;font-family:"IBM Plex Sans",system-ui,sans-seri
 .live{font-size:calc(13px*var(--tg,1));color:var(--muted);display:flex;align-items:center;gap:8px}
 `;
 
+/** @param {unknown} s */
 export const esc = (s) =>
   String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const logo = `<svg width="24" height="24" viewBox="0 0 64 64" role="img" aria-label="Gragás"><path fill="var(--logo-vane)" d="M57 5 C 41 8, 23 21, 18 40 L 22 43 C 34 31, 46 19, 57 5 Z"/><path fill="var(--logo-shade)" d="M57 5 C 52 22, 40 37, 27 46 L 22 43 C 34 31, 46 19, 57 5 Z"/><path d="M57 5 C 46 19, 34 31, 22 43 L 8 58" fill="none" stroke="var(--logo-quill)" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 const icoSearch = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20 20l-4-4M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z"/></svg>`;
 const icoMenu = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`;
 
+/**
+ * @param {Standing} name
+ * @param {{ big?: boolean, trial?: boolean }} [options]
+ */
 export function stand(name, { big = false, trial = false } = {}) {
   const s = STANDING[name];
   return `<span class="st ${name}${trial ? " hollow" : ""}${big ? " big" : ""}" data-part="standing"><i aria-hidden="true">${s.sym}</i>${s.word}</span>`;
 }
+/** @param {Observation} name */
 export function obs(name) {
   const s = OBS[name];
   return `<span class="st obs" data-part="observation"><i aria-hidden="true">${s.sym}</i>${s.word}</span>`;
@@ -166,7 +207,9 @@ export function obs(name) {
 export const mark = `<span class="mk" data-part="mark"><i aria-hidden="true">^</i>trial</span>`;
 
 // A mark beside a standing (spec 17.3). Trial is the hollow symbol and the word.
+/** @type {Record<Mark, string>} */
 export const MARKS = { trial: "^", blocked: "!", unproven: "*" };
+/** @param {Mark} name */
 export function markChip(name) {
   return `<span class="mk ${name}" data-part="mark"><i aria-hidden="true">${MARKS[name]}</i>${name}</span>`;
 }
@@ -180,6 +223,10 @@ export const NAV = [
   ["changelog", "Changelog"],
 ];
 
+/**
+ * @param {Width} w
+ * @param {string | null} active
+ */
 export function header(w, active) {
   const nav =
     w >= 1440
@@ -193,13 +240,22 @@ export function header(w, active) {
   return `<header class="hdr" data-part="header"><a class="brand">${logo}<span>Gragás</span></a>${chip}${nav}${right}</header><div class="unrel" data-part="unreleased-strip"><span class="chipv">v0.1.0 <b>unreleased</b></span>This rulebook has no release yet.</div>`;
 }
 
+/**
+ * @param {string} part
+ * @param {string[]} trail
+ */
 export function crumb(part, trail) {
   return `<div class="crumb" data-part="${part}">${trail.map((t, i) => (i < trail.length - 1 ? `<a>${esc(t)}</a><span aria-hidden="true">/</span>` : `<span>${esc(t)}</span>`)).join("")}</div>`;
 }
 
+/**
+ * @param {string} wd
+ * @param {number} [h]
+ */
 export const bar = (wd, h = 14) =>
   `<div class="sk" style="width:${wd};height:${h}px"></div>`;
 
+/** @type {Record<State, string>} */
 export const STATES = {
   default: "Default",
   loading: "Loading",
@@ -208,6 +264,7 @@ export const STATES = {
   stale: "Stale",
   grown: "Text grown",
 };
+/** @type {[State, Theme][]} */
 export const STATE_ORDER = [
   ["default", "light"],
   ["default", "dark"],
@@ -228,6 +285,12 @@ export const staleBanner = `<div class="banner" data-part="stale-banner" role="s
 // frame: one width, theme and state of a view. view.body(w, state) gives the <main> of
 // default, loading, empty and error; stale and grown are the default with a banner or
 // text at 200 percent.
+/**
+ * @param {View} view
+ * @param {Width} w
+ * @param {Theme} theme
+ * @param {State} state
+ */
 export function frame(view, w, theme, state) {
   const grown = state === "grown";
   const kind = state === "stale" || grown ? "default" : state;
@@ -240,7 +303,12 @@ export function frame(view, w, theme, state) {
 
 // partsTable: the measured numbers of the view's own parts at width w. A part's measured
 // is {measure: [phone, tablet, desktop]} with null where the part is not drawn.
+/** @type {Record<Width, 0 | 1 | 2>} */
 const IDX = { 390: 0, 900: 1, 1440: 2 };
+/**
+ * @param {View} view
+ * @param {Width} w
+ */
 export function partsTable(view, w) {
   const rows = view.parts.map((p) => {
     const cells = Object.entries(p.measured)
@@ -261,6 +329,10 @@ export function partsTable(view, w) {
   return `<table data-part="parts-table"><tr><th>Part</th><th>Number</th></tr>${rows.map((r) => `<tr><td><code>${r[0]}</code></td><td>${r[1]}</td></tr>`).join("")}</table>`;
 }
 
+/**
+ * @param {View} view
+ * @param {Width} w
+ */
 export function firstNote(view, w) {
   const n = view.note;
   return `<aside class="note" data-part="note"><h2>${view.title} at ${w} (${W[w].name})</h2>
@@ -271,10 +343,19 @@ export function firstNote(view, w) {
 <h3>Measured parts</h3>${partsTable(view, w)}</aside>`;
 }
 
+/**
+ * @param {View} view
+ * @param {State} state
+ * @param {Theme} theme
+ */
 export function capNote(view, state, theme) {
   return `<aside class="note cap" data-part="note"><b>${STATES[state]}, ${theme}</b>${view.caps[state]}${state === "grown" ? " The unreleased chip moves from the header to a strip under it." : ""}</aside>`;
 }
 
+/**
+ * @param {View} view
+ * @param {Width} w
+ */
 export function board(view, w) {
   const rows = STATE_ORDER.map(
     ([s, t], i) =>
@@ -287,6 +368,7 @@ export function board(view, w) {
 // loaded by a path from the page's folder (canvas/), so no page asks a font service. The
 // weights vendored are the ones that exist: Sans 400, 500 and 600, Mono 400 and 500.
 const FONTS = "../../../explorer/packages/tokens/fonts";
+/** @type {[family: string, folder: string, stem: string, weights: [string, number][]][]} */
 const faces = [
   [
     "IBM Plex Sans",
@@ -317,6 +399,11 @@ const fontFaces = faces
   )
   .join("");
 
+/**
+ * @param {View} view
+ * @param {Width} w
+ * @param {string} [extraCss]
+ */
 export function page(view, w, extraCss = "") {
   return `<!doctype html>
 <html lang="en">

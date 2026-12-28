@@ -3,6 +3,7 @@
 import "./jitless.ts";
 import {
   createExplorerClient,
+  declaredHolds,
   documentBlocks,
   type DataSource,
 } from "@gragas/core";
@@ -16,6 +17,7 @@ const source: DataSource = {
   base: build.dataBase ?? "",
   inline: documentBlocks(document),
   program: build.program,
+  holds: declaredHolds(window.location.search),
 };
 const router = createAppRouter({ client: createExplorerClient(), source });
 

@@ -18,8 +18,11 @@ import {
   createExplorerClient,
   documentBase,
   keys,
+  loadHolds,
   loadProofGrid,
   loadRoot,
+  startHolds,
+  startRows,
   missingFrame,
   noRowsFrame,
   retryLoad,
@@ -35,6 +38,7 @@ import {
 } from "../index.ts";
 import { base, blocks, documents, noBlocks, snapshotOf } from "./support.ts";
 import { rowsOf } from "./rows.ts";
+import { holdsOf } from "./holds.ts";
 
 const served = documents();
 const server = setupServer(
@@ -172,6 +176,66 @@ describe("the proof grid", () => {
     const loaded = await loadProofGrid(hosted);
     expect(loaded.value.length).toBeGreaterThan(0);
     expect(requests).toEqual(["/proof.json"]);
+  });
+});
+
+describe("a project's holds.json", () => {
+  it("is asked of the hosted page and read by the contract's schema", async () => {
+    server.use(answers(`${base}holds.json`, () => ({ document: holdsOf() })));
+    const loaded = await loadHolds(hosted);
+    expect(loaded.value.holds.held).toBe(7);
+    expect(requests).toEqual(["/holds.json"]);
+  });
+
+  it("is never asked for by a page that carries its own rows", async () => {
+    const client = createExplorerClient();
+    const inline = blocks({ "rows.json": rowsOf() });
+    const own = { base, inline, holds: true };
+    await startRows(client, own);
+    await startHolds(client, own);
+    expect(requests).toEqual([]);
+  });
+
+  it("is never asked for where the host does not say it is there", async () => {
+    const client = createExplorerClient();
+    await startRows(client, hosted);
+    await startHolds(client, hosted);
+    expect(requests).toEqual(["/rows.json"]);
+  });
+
+  it("is asked for once a hosted page has read its rows", async () => {
+    server.use(answers(`${base}holds.json`, { status: 404 }));
+    const client = createExplorerClient();
+    await startRows(client, hosted);
+    await startHolds(client, { ...hosted, holds: true });
+    expect(requests).toEqual(["/rows.json", "/holds.json"]);
+  });
+
+  it("of a shape the contract does not have is invalid", async () => {
+    server.use(
+      answers(`${base}holds.json`, () => ({
+        document: { ...holdsOf(), format: "one" },
+      })),
+    );
+    await expect(loadHolds(hosted)).rejects.toMatchObject({
+      failure: { kind: "invalid", file: "holds.json" },
+    });
+  });
+
+  it("of a newer major of the contract is not ready, naming both versions", async () => {
+    server.use(
+      answers(`${base}holds.json`, () => ({
+        document: { ...holdsOf(), contract: "4.0" },
+      })),
+    );
+    await expect(loadHolds(hosted)).rejects.toMatchObject({
+      failure: {
+        kind: "not-ready",
+        file: "holds.json",
+        documentVersion: "4.0",
+        readerVersion: "3.1",
+      },
+    });
   });
 });
 
