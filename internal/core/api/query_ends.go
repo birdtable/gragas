@@ -62,7 +62,7 @@ func QueryNext(err error, pinned bool, line func([]string) (string, error)) stri
 	if !pinned && errors.Is(err, port.ErrRulebookRefused) {
 		return "gragas validate"
 	}
-	if IsUnrunPlugin(err) {
+	if isUnrunPlugin(err) {
 		return NextOf(err, "")
 	}
 	if next := ProjectNext(err, "gragas query", line); next != "" {

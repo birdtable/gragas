@@ -41,7 +41,7 @@ func TestACommandOverAPluginNotRunEndsNotReady(t *testing.T) {
 		errors.New("over the time limit while compiling"): "gragas version",
 		errors.New("the system refused the compiler"):     "gragas version",
 	} {
-		err := &coreapi.UnrunPlugin{Err: fmt.Errorf("the plugin demo-plugin 1.1.1 could not be opened: %w", why)}
+		err := fmt.Errorf("the plugin demo-plugin 1.1.1 could not be opened: %w: %w, %w", why, port.ErrNotCompiled, coreapi.ErrNotReady)
 		for name, end := range map[string]func(*session) int{
 			"preset":    func(s *session) int { return s.presetNotReady(err) },
 			"prove":     func(s *session) int { return s.proveNotReady(err) },

@@ -133,7 +133,7 @@ func NextOf(err error, or string) string {
 	if pe, ok := errors.AsType[*ParentError](err); ok && pe.Next != "" {
 		return pe.Next
 	}
-	if IsUnrunPlugin(err) {
+	if isUnrunPlugin(err) {
 		next, _ := PluginNext(err)
 		return next
 	}
