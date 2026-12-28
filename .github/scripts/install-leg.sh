@@ -141,8 +141,8 @@ echo "gragas is $where"
 gragas version
 
 # The project the check runs over: a repository with no .golangci.yml of its own, a module of one file
-# and the four tiers' Taskfile and hook, pinned to a release made below of one part, go, with one active rule
-# bound to golangci-lint at target source. Its golangci-lint is the plugin manifest's own install
+# the four tiers' Taskfile and hook, and a workflow that runs golangci-lint, pinned to a release made
+# below of one part, go, with one active rule bound to golangci-lint at target source. Its golangci-lint is the plugin manifest's own install
 # line, into a folder of the run's outside the project: every find of a release binary is pinned, so
 # a place below the project is never taken, and the settings name this one under tool-paths for the
 # project's root.
@@ -159,11 +159,15 @@ git -C "$book" config user.email 'install-leg@example.test'
 printf 'module example.test/project\n\ngo 1.25\n' > "$project/go.mod"
 printf 'package project\n\n// Answer is the answer.\nconst Answer = 42\n' > "$project/project.go"
 # A go.mod at the root asks for the four tiers' Taskfile and its hook, taken whole from the fixture
-# check's own tests read, so the two cannot drift.
+# check's own tests read, so the two cannot drift. So is the workflow; the must rule bound to
+# golangci-lint asks for one step more, a CI step that runs the tool over the placed preset.
 tiers=internal/core/api/testdata/tiers/clean
 cp "$tiers/Taskfile.yml" "$project/Taskfile.yml"
 cp -R "$tiers/hooks" "$project/hooks"
 chmod +x "$project/hooks/pre-push"
+mkdir -p "$project/.github/workflows"
+cp "$tiers/.github/workflows/ci.yml" "$project/.github/workflows/ci.yml"
+printf '      - run: golangci-lint run --config .gragas/presets/golangci-lint/.golangci.yml\n' >> "$project/.github/workflows/ci.yml"
 pin=$(grep -E '^  golangci-lint@[0-9]+\.[0-9]+\.[0-9]+: \{' tools.yaml || true)
 [ "$(printf '%s\n' "$pin" | grep -c .)" -eq 1 ] || fail "tools.yaml pins no one golangci-lint plugin"
 plugin_version=$(printf '%s\n' "$pin" | sed -E 's/^  golangci-lint@([0-9.]+): .*/\1/')
