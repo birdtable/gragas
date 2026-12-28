@@ -10,18 +10,19 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/audit"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
 // ofOtherParts is sc without the bindings, in each unit, of a tool the tools
 // table says is for other parts than the unit's and that has no config there
 // (configured), so that no file's absence is a finding for it. A config that
-// is there is judged as ever. A rule left with no binding in any unit is in a
+// is there is judged as ever. A tool nothing here reads has no config to look
+// for, and goes by its parts alone. A rule left with no binding in any unit is in a
 // row that names and counts it and ends no run. sc.all stays as it is. A unit
 // whose own files show one of the tool's parts (signs) is asked as before, and
 // a row says which part and file; where that look could not be finished, one
 // row says why.
-func ofOtherParts(book model.Book, units []unit, sc scoped, sources []audit.Source, configured func(audit.Source, string) bool,
-	signs func(int) unitSigns) (scoped, []model.NotChecked) {
+func ofOtherParts(book model.Book, units []unit, sc scoped, sources []audit.Source, look partsLook) (scoped, []model.NotChecked) {
 	out := sc
 	out.inUnit = slices.Clone(sc.inUnit)
 	lost := map[string][]string{}
@@ -30,10 +31,8 @@ func ofOtherParts(book model.Book, units []unit, sc scoped, sources []audit.Sour
 	unread := ""
 	for i, u := range units {
 		unused := func(b audit.Binding) bool {
-			at := slices.IndexFunc(sources, func(s audit.Source) bool { return s.Takes(b) })
-			return at >= 0 && len(sources[at].Files) > 0 && !sources[at].WholeRepo() &&
-				toolUnused(book.ToolParts, b.Tool, u.scope.Parts) && !configured(sources[at], u.dir) &&
-				noSign(book.Signs, seenFor(signs(i), &unread), u.dir, book.ToolParts[b.Tool], said)
+			return toolUnused(book.ToolParts, b.Tool, u.scope.Parts) && unconfigured(b, sources, look, u.dir) &&
+				noSign(book.Signs, seenFor(look.signs(i), &unread), u.dir, book.ToolParts[b.Tool], said)
 		}
 		out.inUnit[i], gone[i] = splitBindings(sc.inUnit[i], unused)
 	}
@@ -75,6 +74,56 @@ func ofOtherParts(book model.Book, units []unit, sc scoped, sources []audit.Sour
 		rows = append(rows, model.NotChecked{Tool: b.Tool, Left: left, Msg: b.Tool + ": no tool of these rules is for this project's parts, so they were not checked: " + strings.Join(rules, ", ")})
 	}
 	return out, rows
+}
+
+// askedNowhere is rows without those that ask for a tool gone says is of no
+// unit's parts; its counted row is ofOtherParts'.
+func askedNowhere(rows []model.NotChecked, gone map[string]bool) []model.NotChecked {
+	return slices.DeleteFunc(rows, func(n model.NotChecked) bool {
+		if n.Left != nil {
+			return !n.Left.OtherParts && gone[n.Tool]
+		}
+		return n.Bindings > 0 && gone[n.Tool]
+	})
+}
+
+// everyTool are the tools sc binds in any unit.
+func everyTool(sc scoped) map[string]bool {
+	out := map[string]bool{}
+	for _, b := range sc.all {
+		out[b.Tool] = true
+	}
+	return out
+}
+
+// noPluginOf says of a tool that the release holds no plugin for it and none
+// is installed. Where what the release holds is not known, it says so of none.
+func noPluginOf(locked map[string]bool, bound map[string]plugin.Tool) func(string) bool {
+	return func(tool string) bool {
+		_, installed := bound[tool]
+		return locked != nil && !locked[tool] && !installed
+	}
+}
+
+// partsLook is what ofOtherParts looks at in the project and the release.
+type partsLook struct {
+	// configured says whether a config of a source's tool may hold in a folder
+	configured func(audit.Source, string) bool
+	noPlugin   func(tool string) bool
+	// signs is what the files of the unit at an index show
+	signs func(int) unitSigns
+}
+
+// unconfigured says whether nothing in the folder dir asks for b: its reader
+// finds no config there, or nothing reads its tool at all. A tool with a
+// reader that names no file, or that takes another key, is asked as before.
+func unconfigured(b audit.Binding, sources []audit.Source, look partsLook, dir string) bool {
+	if at := slices.IndexFunc(sources, func(s audit.Source) bool { return s.Takes(b) }); at >= 0 {
+		src := sources[at]
+		return len(src.Files) > 0 && !src.WholeRepo() && !look.configured(src, dir)
+	}
+	return look.noPlugin(b.Tool) && !audit.ByContract(b) &&
+		!slices.ContainsFunc(sources, func(s audit.Source) bool { return s.Tool == b.Tool })
 }
 
 // splitBindings are the bindings of bound that stay and those out takes.
