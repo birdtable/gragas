@@ -59,7 +59,11 @@ func PlanRuleBind(ctx context.Context, p port.Ports, ask BindAsk, req model.Bind
 			return nil, err
 		}
 	}
-	notes, err := boundEntryRead(ctx, ask.Entries, bound, made.folder, b.names)
+	folder, err := b.givenFolder(p, req.ID, bound, made, given)
+	if err != nil {
+		return nil, err
+	}
+	notes, err := boundEntryRead(ctx, ask.Entries, bound, folder, b.names)
 	if err != nil {
 		return nil, err
 	}
@@ -110,10 +114,17 @@ func PlanRuleBind(ctx context.Context, p port.Ports, ask BindAsk, req model.Bind
 	}
 	plan.Shown = append(plan.Shown, made.shown...)
 	plan.Notes = append(plan.Notes, made.notes...)
-	for _, note := range notes {
-		plan.Notes = append(plan.Notes, bound.Tool+" says: "+plugin.Shown(textSaid(b.names, note)))
-	}
+	plan.Notes = append(plan.Notes, toolNotes(bound.Tool, notes, b.names)...)
 	return plan, nil
+}
+
+// toolNotes are the tool's notes as a plan shows them.
+func toolNotes(tool string, notes []string, names *format.Names) []string {
+	said := make([]string, 0, len(notes))
+	for _, note := range notes {
+		said = append(said, tool+" says: "+plugin.Shown(textSaid(names, note)))
+	}
+	return said
 }
 
 // boundEntryRead asks the tool for the entry bound holds and refuses one the

@@ -217,9 +217,9 @@ func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err err
 		return out, fmt.Errorf("plan the jobs: %w", err)
 	}
 	w := proveWriting{p: p, ask: ask, rep: rep, runnable: runnable, served: served, noPreset: noPreset, stuck: map[string]string{}}
-	on := switches(book, chain, presets)
+	one, both := switches(book, chain, presets)
 	for i := range jobs {
-		jobs[i].Switches = on[jobs[i].Tool]
+		jobs[i].Switches, jobs[i].Both = one[jobs[i].Tool], both[jobs[i].Tool]
 	}
 	w.switched = switched(p, ask.Root, filled, chain, presets)
 	jobs = w.byName(jobs)

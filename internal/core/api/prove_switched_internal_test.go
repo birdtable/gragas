@@ -8,30 +8,31 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// TestSwitchingOffTouchesOnlyTheNamedOptionsThatWereOn: the config of a run
-// with an option off differs from the job's by that option alone, and the book
-// the run was planned from is left as it was.
-func TestSwitchingOffTouchesOnlyTheNamedOptionsThatWereOn(t *testing.T) {
+// TestSwitchingTouchesOnlyTheNamedBooleanOptions: the config of a run with an
+// option switched differs from the job's by that option alone, true to false
+// and false to true, and the book the run was planned from is left as it was.
+func TestSwitchingTouchesOnlyTheNamedBooleanOptions(t *testing.T) {
 	t.Parallel()
 	book := model.Book{Rules: []model.Rule{{Bindings: []model.Binding{
 		{Tool: "tsc", Key: "strict", Value: true},
 		{Tool: "tsc", Key: "other", Value: true},
 		{Tool: "tsc", Key: "target", Value: "strict"},
 		{Tool: "lint", Key: "strict", Value: true},
+		{Tool: "tsc", Key: "allowUnusedLabels", Value: false},
 	}}}}
-	got := switchedOff(book, "tsc", []string{"strict", "target"}).Rules[0].Bindings
-	for i, want := range []any{false, true, "strict", true} {
+	got := flipped(book, "tsc", []string{"strict", "target", "allowUnusedLabels"}).Rules[0].Bindings
+	for i, want := range []any{false, true, "strict", true, true} {
 		if got[i].Value != want {
 			t.Errorf("binding %d = %v, want %v", i, got[i].Value, want)
 		}
 	}
 	if book.Rules[0].Bindings[0].Value != true {
-		t.Error("the book switched off was changed itself")
+		t.Error("the book switched was changed itself")
 	}
 }
 
 // TestARefusedSwitchedPresetCostsOneCase: a plugin that will not write its
-// preset with an option off leaves that one case uncounted; a fault of our
+// preset with an option switched leaves that one case uncounted; a fault of our
 // own still ends the run.
 func TestARefusedSwitchedPresetCostsOneCase(t *testing.T) {
 	t.Parallel()
