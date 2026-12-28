@@ -1,3 +1,0 @@
-kind: Fixed
-body: A rulebook release compares each preset input with the last release's. One that is new, has other contents or is no longer shipped is named in the changelog by its path and makes the release a minor at least.
-time: 2026-12-28T13:20:00Z
