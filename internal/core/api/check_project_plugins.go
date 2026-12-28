@@ -26,7 +26,9 @@ type pluginTools struct {
 	bundles port.Bundles
 	// unopened is installedTools where a plugin did not open, which leaves none
 	// in bound: nil where each opened.
-	unopened  func() (tools map[string]bool, unnamed bool)
+	unopened func() (tools map[string]bool, unnamed bool)
+	// naming is namingUnopened where the rows of add say why in its place
+	naming    func() []model.NotChecked
 	manifests map[string]plugin.Tool
 	// bound are the manifests of every bound tool with an approved plugin,
 	// read by it or not.
@@ -239,8 +241,11 @@ func (p *pluginTools) add(ctx context.Context, tree port.Tree, a AuditPlugins, f
 				lines = append(lines, model.NotChecked{Tool: b.Tool, Bindings: countOf(bs, b.Tool), Msg: b.Tool + ": its rules were not checked: " + why})
 			}
 		}
+		naming := func() []model.NotChecked { return p.namingUnopened(ctx, a.Root, bs, failed, older) }
 		if len(said) == 0 {
-			lines = append(lines, p.namingUnopened(ctx, a.Root, bs, failed, older)...)
+			lines = append(lines, naming()...)
+		} else {
+			p.naming = naming
 		}
 		return rows, said, lines
 	}

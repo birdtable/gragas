@@ -69,6 +69,15 @@ func (p *pluginTools) namingUnopened(ctx context.Context, root model.Root, bs []
 	return append(out, unapproved...)
 }
 
+// leftUnnamed are the rows that name the plugins which did not open where every
+// row of unopened, which said why, is of a tool gone says is of no unit's parts.
+func (p pluginTools) leftUnnamed(unopened []model.NotChecked, gone map[string]bool) []model.NotChecked {
+	if p.naming == nil || slices.ContainsFunc(unopened, func(n model.NotChecked) bool { return !gone[n.Tool] }) {
+		return nil
+	}
+	return p.naming()
+}
+
 // installedTools are the tools of the plugins installed under root, read from
 // their manifests: no code of a plugin runs. unnamed is true where the tool of
 // one cannot be read.
