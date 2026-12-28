@@ -270,34 +270,3 @@ func ownLines(ask ProjectWiringAsk, files wired, ignore []string) ([]model.Wirin
 	}
 	return out, nil
 }
-
-// WithoutHook is the one row of the plan that names the wired tools no hook runs, each with why, "" when there are
-// none.
-func WithoutHook(w model.ProjectWiring) string {
-	rows := make([]string, len(w.NoHook))
-	for i, n := range w.NoHook {
-		rows[i] = n.Tool + " (" + n.Why + ")"
-	}
-	if len(rows) == 0 {
-		return ""
-	}
-	return "no hook line runs " + strings.Join(rows, ", ")
-}
-
-// ToolsFromRules is the one row of the plan that says which tools the rules
-// chose, "" when the tools were named or the rules use none.
-func ToolsFromRules(w model.ProjectWiring) string {
-	if len(w.FromRules) == 0 {
-		return ""
-	}
-	return fmt.Sprintf("--tools names no tool, so the rules of the parts and kinds choose them: %s", strings.Join(w.FromRules, ", "))
-}
-
-// WithoutAdapter is the one row of the plan that names the tools the release
-// ships no adapter for, "" when every tool has one.
-func WithoutAdapter(w model.ProjectWiring) string {
-	if len(w.Without) == 0 {
-		return ""
-	}
-	return fmt.Sprintf("the release ships no adapter for %s, so no import and no install line is printed for them", strings.Join(w.Without, ", "))
-}
