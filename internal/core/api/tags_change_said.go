@@ -63,7 +63,9 @@ func unknownTag(declared []string, at PlacesAsk, mask func(string) string) (*mod
 		if at.Remove {
 			verb = "remove"
 		}
-		next = "gragas tags " + verb + " " + mask(near[0])
+		if typed := tagsLine(at.Project.Line, mask, verb, near[0]); typed != "" {
+			next = typed
+		}
 	case len(all) > 0:
 		why += "; it declares " + mask(asking.Names(all))
 	}
@@ -72,6 +74,20 @@ func unknownTag(declared []string, at PlacesAsk, mask func(string) string) (*mod
 		return nil, fmt.Errorf("say the refusal: %w", err)
 	}
 	return &r, nil
+}
+
+// tagsLine is "gragas tags" with words after it, as a line to paste: a tag is a
+// word of the rulebook, so the line maker quotes it. It answers "" where there
+// is no line maker or line, and where say would hide one of the words.
+func tagsLine(line LineMaker, say func(string) string, words ...string) string {
+	if line == nil || slices.ContainsFunc(words, func(w string) bool { return say(w) != w }) {
+		return ""
+	}
+	typed, err := lineOrWords(line, append([]string{"gragas", "tags"}, words...))
+	if err != nil {
+		return ""
+	}
+	return typed
 }
 
 // rulesInForce are the ids of the rules, active or on trial, that apply in any
