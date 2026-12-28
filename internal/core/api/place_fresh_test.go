@@ -181,17 +181,31 @@ func TestPlacedChangedIsAPlacedFileWithOtherBytes(t *testing.T) {
 	if out := newProjectInit(t, w, root, f, true).Apply(t.Context(), ""); out.Word != model.Done {
 		t.Fatalf("init = %+v", out)
 	}
+	released, err := w.Ports().Tree.Read(root, ".gragas/pin.json")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, c := range map[string]struct {
-		text string
-		want bool
+		text, pin string
+		want      bool
 	}{
-		"as placed":            {placedText, false},
-		"with other line ends": {strings.ReplaceAll(placedText, "\n", "\r\n"), false},
-		"changed":              {"mine\n", true},
+		"as placed":            {text: placedText, pin: string(released)},
+		"with other line ends": {text: strings.ReplaceAll(placedText, "\n", "\r\n"), pin: string(released)},
+		"changed":              {text: "mine\n", pin: string(released), want: true},
+		"a refused pin":        {text: "mine\n", pin: "{}\n"},
+		"a folder's pin":       {text: "mine\n", pin: `{"format":1,"rulebook":"example","source":"book","tags":["part:base"]}` + "\n"},
 	} {
+		writeInto(t, w, root, ".gragas/pin.json", c.pin)
 		writeInto(t, w, root, placedAt, c.text)
 		if got := coreapi.PlacedChanged(w.Ports(), root); got != c.want {
 			t.Errorf("%s: PlacedChanged = %t, want %t", name, got, c.want)
 		}
+	}
+	writeInto(t, w, root, placedAt, "mine\n")
+	if err := w.Ports().Writer.Remove(root, ".gragas/pin.json"); err != nil {
+		t.Fatal(err)
+	}
+	if coreapi.PlacedChanged(w.Ports(), root) {
+		t.Error("the lock stands and the pin is gone: PlacedChanged = true, want false")
 	}
 }
