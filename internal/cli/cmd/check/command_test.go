@@ -296,7 +296,7 @@ func TestAPluginNotRunEndsNotReady(t *testing.T) {
 	// host's error may be named
 	for _, why := range []string{"over the time limit while compiling", "the system refused the compiler"} {
 		s := newInBook()
-		s.err = &coreapi.UnrunPlugin{Err: fmt.Errorf("the plugin demo-plugin 1.1.1 could not be opened: %w", errors.New(why))}
+		s.err = fmt.Errorf("the plugin demo-plugin 1.1.1 could not be opened: %w: %w", errors.New(why), coreapi.ErrNotReady)
 		runCheck(t, s)
 		if e := *s.ended; e.Word != model.NotReady || !strings.Contains(e.What, "demo-plugin 1.1.1") || !strings.Contains(e.What, why) || e.Next != "gragas version" {
 			t.Errorf("%s ended %+v; want not ready on gragas version", why, e)

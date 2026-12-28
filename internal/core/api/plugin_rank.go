@@ -56,7 +56,7 @@ func PluginNext(err error) (string, bool) {
 	if _, ok := errors.AsType[*newestUnread](err); ok {
 		return "gragas plugin list", true
 	}
-	if IsUnrunPlugin(err) {
+	if isUnrunPlugin(err) {
 		// otherwise the compile ran over its time, or the system refused the
 		// compiler
 		if errors.Is(err, port.ErrModule) {
