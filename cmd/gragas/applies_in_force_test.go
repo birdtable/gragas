@@ -53,7 +53,7 @@ func TestTheViewsHoldTheRulesCheckHoldsInForce(t *testing.T) {
 
 	for name, rows := range map[string]string{
 		"dimensions.jsonl":   `{"description":"d","dimension_id":"path","when_missing":"nothing"}`,
-		"tags.jsonl":         `{"description":"d","dimension_id":"path","tag_id":"path.all"}` + "\n" + `{"description":"d","dimension_id":"kind","tag_id":"kind.cli"}`,
+		"tags.jsonl":         `{"description":"d","dimension_id":"path","tag_id":"path.all"}` + "\n" + `{"description":"d","dimension_id":"kind","tag_id":"kind.cli"}` + "\n" + `{"description":"d","dimension_id":"kind","tag_id":"kind.service"}` + "\n" + `{"description":"d","dimension_id":"kind","tag_id":"kind.library"}`,
 		"tag_matchers.jsonl": `{"matcher_kind":"path","name":null,"pattern":"**","tag_id":"path.all"}`,
 		"scopes.jsonl":       `{"description":"d","scope_id":"a-program"}` + "\n" + `{"description":"d","scope_id":"all-files"}`,
 		"scope_tags.jsonl":   `{"is_excluded":false,"scope_id":"a-program","tag_id":"kind.cli"}` + "\n" + `{"is_excluded":false,"scope_id":"all-files","tag_id":"path.all"}`,
@@ -66,11 +66,40 @@ func TestTheViewsHoldTheRulesCheckHoldsInForce(t *testing.T) {
 		writeIn(t, made, name, string(was)+rows+"\n")
 	}
 
+	for _, c := range []struct {
+		name  string
+		kinds []string
+		want  int
+	}{
+		// the eight rules check judges are four with no scope or a file's, which
+		// every project gets, and two of a program alone
+		{"a program", []string{"cli"}, 6},
+		{"a service", []string{"service"}, 4},
+		{"a library", []string{"library"}, 4},
+		{"a program and a service", []string{"cli", "service"}, 6},
+		{"a library and a program", []string{"library", "cli"}, 6},
+		{"no kind", nil, 4},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			checkJudgesWhatTheViewsHold(t, made, c.kinds, c.want)
+		})
+	}
+}
+
+// checkJudgesWhatTheViewsHold writes a project of the kinds over the rulebook in
+// made, and holds check and the three views to the same rules.
+func checkJudgesWhatTheViewsHold(t *testing.T, made string, kinds []string, want int) {
+	t.Helper()
+	tags, named := []string{`"part:base"`}, []string{}
+	for _, k := range kinds {
+		tags, named = append(tags, `"kind:`+k+`"`), append(named, `"`+k+`"`)
+	}
 	dir := t.TempDir()
 	files := map[string]string{
 		".git/HEAD":             "ref: refs/heads/main\n",
-		".gragas/pin.json":      `{"format":1,"rulebook":"my-rules","source":"book","tags":["part:base","kind:cli"]}` + "\n",
-		".gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["base"]}` + "\n",
+		".gragas/pin.json":      `{"format":1,"rulebook":"my-rules","source":"book","tags":[` + strings.Join(tags, ",") + `]}` + "\n",
+		".gragas/manifest.json": `{"format":1,"kinds":[` + strings.Join(named, ",") + `],"parts":["base"]}` + "\n",
 		"Taskfile.yml":          "version: '3'\ntasks:\n  lint: {cmds: [echo]}\n",
 		"main.go":               "package main\n",
 	}
@@ -124,8 +153,8 @@ func TestTheViewsHoldTheRulesCheckHoldsInForce(t *testing.T) {
 	slices.Sort(judged)
 	judged = slices.Compact(judged)
 	// the rules check judges are the active and the trial ones of each group
-	if len(judged) != 6 {
-		t.Fatalf("check judged %q, want six rules; findings %+v", judged, checked.Findings)
+	if len(judged) != want {
+		t.Fatalf("check judged %q, want %d rules; findings %+v", judged, want, checked.Findings)
 	}
 
 	p.History = headHolds{paths: &[]string{".gragas/manifest.json", ".gragas/pin.json", "Taskfile.yml", "main.go"}}
