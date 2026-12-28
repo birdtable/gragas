@@ -1,6 +1,6 @@
 {
   "accepted": [],
-  "contract": "3.0",
+  "contract": "3.1",
   "profile": "docusaurus",
   "renderings": [
     {
@@ -104,8 +104,8 @@
       "omitted": [],
       "path": "handbook/changing-a-rule.md",
       "rules": [],
-      "source_hash": "sha256:265b98826629564f9825dc75d042199f58640624705d54faf59d90b36ae8e8c5",
-      "written_hash": "sha256:265b98826629564f9825dc75d042199f58640624705d54faf59d90b36ae8e8c5"
+      "source_hash": "sha256:e6a54a1b4c75de8c51dfd830362da80761ec608141fd46cef14365e6eda53215",
+      "written_hash": "sha256:e6a54a1b4c75de8c51dfd830362da80761ec608141fd46cef14365e6eda53215"
     },
     {
       "anchors": [

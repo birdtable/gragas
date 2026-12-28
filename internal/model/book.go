@@ -18,17 +18,16 @@ package model
 const FormatVersion = 3
 
 // DocumentsEngine is the oldest gragas that reads the documents this one
-// writes, contract 3.0's. An older one meets a bundle it can't read, so no
+// writes, contract 3.1's. An older one meets a bundle it can't read, so no
 // release names a minimum below it.
-// The number stands while the release that first writes 3.0 is not yet named.
-const DocumentsEngine = "0.7.0"
+const DocumentsEngine = "0.9.0"
 
 // ContractVersion is the version of the contract, the documents gragas emits
 // under --json: the one place it is written. Every document names it in one
 // top-level field (cli.output.1), but SARIF in properties.contract, and the
 // schemas under
 // internal/host/assets/contract/schema/ are those of this version.
-const ContractVersion = "3.0"
+const ContractVersion = "3.1"
 
 // RuleID is a rule's id, part.concern.number, frozen at birth and never
 // reused. Decides: it is the key every reference to a rule uses.

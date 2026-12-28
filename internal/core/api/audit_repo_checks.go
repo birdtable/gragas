@@ -191,6 +191,7 @@ func (r *repoRun) counts(ctx context.Context, a RepoAudit, takes []take, lost ma
 	a.Lines.unread(a, lost)
 	a.Lines.patterned(ctx, a, base, files)
 	found, unsaid := a.compare(ctx, was, head, adopting)
+	a.Lines.compared(a, lost, left, unsaid)
 	r.Findings = append(r.Findings, found...)
 	for _, why := range unsaid {
 		r.part(audit.KeyCounts, why)

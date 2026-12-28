@@ -148,7 +148,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		absent, bad := absentManifests(p.Tree, got, sc.by.bound, sc.by.broken)
 		named, _ := withReleased(absent, configs)
 		asked, others := ofOtherParts(rep.Book, units, sc, named, partsLook{
-			configured: configIn(repo), noPlugin: noPluginOf(locked, sc.by.bound),
+			configured: configIn(repo), noPlugin: noPluginOf(locked, sc.by.installed),
 			signs: signsOf(rep.Book.Signs, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root)),
 		})
 		gone = droppedEverywhere(everyTool(sc), sc, asked)
@@ -238,7 +238,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
-	from := holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, refused: ask.Readers.Refused, unopened: sc.by.shut, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others}
+	from := holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, refused: ask.Readers.Refused, unopened: sc.by.shut, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others, own: out.Own, suppressed: out.Suppressed, counted: out.OwnCounted}
 	out.Holds = holdsRecord(l, from)
 	if out.Holds == nil && ask.read != nil {
 		ask.read.noRecord = whyNoRecord(from)
