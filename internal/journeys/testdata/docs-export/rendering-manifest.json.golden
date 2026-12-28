@@ -76,8 +76,8 @@
       "omitted": [],
       "path": "handbook/adding-a-plugin-and-a-tool.md",
       "rules": [],
-      "source_hash": "sha256:0f544015a32c1c63fcc67e6435ca50054113c2e5397a89c0d28a35e259298c31",
-      "written_hash": "sha256:0f544015a32c1c63fcc67e6435ca50054113c2e5397a89c0d28a35e259298c31"
+      "source_hash": "sha256:1b74de16e31cd6911fa0abbf3407e4337c57bd59af7d0acb76032d64f8c65c88",
+      "written_hash": "sha256:1b74de16e31cd6911fa0abbf3407e4337c57bd59af7d0acb76032d64f8c65c88"
     },
     {
       "anchors": [
@@ -104,8 +104,8 @@
       "omitted": [],
       "path": "handbook/changing-a-rule.md",
       "rules": [],
-      "source_hash": "sha256:265b98826629564f9825dc75d042199f58640624705d54faf59d90b36ae8e8c5",
-      "written_hash": "sha256:265b98826629564f9825dc75d042199f58640624705d54faf59d90b36ae8e8c5"
+      "source_hash": "sha256:e6a54a1b4c75de8c51dfd830362da80761ec608141fd46cef14365e6eda53215",
+      "written_hash": "sha256:e6a54a1b4c75de8c51dfd830362da80761ec608141fd46cef14365e6eda53215"
     },
     {
       "anchors": [

@@ -87,16 +87,16 @@ func TestChangelogDisabledIsOneFindingAndATemplateIsLeftToTheTool(t *testing.T) 
 	}
 }
 
-// The presets are the reader's clean control: a repository that copies one
-// has no finding, and a change file named the way the changie preset's
+// The two release configs of testdata are the reader's clean control: neither
+// has a finding, and a change file named the way the changie one's
 // fragmentFileFormat names it meets supply.release.5.
-func TestThePresetsAreCleanToTheirOwnRules(t *testing.T) {
+func TestTheCleanReleaseConfigsHaveNoFinding(t *testing.T) {
 	t.Parallel()
-	gr, err := os.ReadFile("../../../presets/goreleaser/base.yaml")
+	gr, err := os.ReadFile("testdata/release/goreleaser.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	ch, err := os.ReadFile("../../../presets/changie/base.yaml")
+	ch, err := os.ReadFile("testdata/release/changie.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,11 +109,11 @@ func TestThePresetsAreCleanToTheirOwnRules(t *testing.T) {
 		".changes/unreleased/1037-changed.yaml": {},
 	}
 	if got := checkRelease(t, repo); len(got.Findings)+len(got.Exempt)+len(got.NotChecked) != 0 {
-		t.Errorf("the presets report %+v, want nothing", got)
+		t.Errorf("the clean configs report %+v, want nothing", got)
 	}
 	for _, want := range []string{"versionExt:", "fragmentFileFormat:"} {
 		if !strings.Contains(string(ch), want) {
-			t.Errorf("the changie preset does not set %s", want)
+			t.Errorf("the changie config does not set %s", want)
 		}
 	}
 }

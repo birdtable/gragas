@@ -120,7 +120,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	// the rows alone.
 	configs := sources
 	var read []audit.Source
-	// gone are the tools only the release names, asked for in no unit
+	// gone are the tools of other parts than every unit's, asked for in none
 	var gone map[string]bool
 	// unopened are the rows of the tools whose plugin could not be asked.
 	var unopened []model.NotChecked
@@ -146,10 +146,12 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		// a plugin of another language need not be installed: the release says
 		// its config files' names. An installed one that fails stops them all
 		absent, bad := absentManifests(p.Tree, got, sc.by.bound, sc.by.broken)
-		named, added := withReleased(absent, configs)
-		asked, others := ofOtherParts(rep.Book, units, sc, named, configIn(repo),
-			signsOf(rep.Book.Signs, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root)))
-		gone = droppedEverywhere(added, sc, asked)
+		named, _ := withReleased(absent, configs)
+		asked, others := ofOtherParts(rep.Book, units, sc, named, partsLook{
+			configured: configIn(repo), noPlugin: noPluginOf(locked, sc.by.installed),
+			signs: signsOf(rep.Book.Signs, tracked, units, nested.Projects, readManifests(p.Dependencies, l.Root)),
+		})
+		gone = droppedEverywhere(everyTool(sc), sc, asked)
 		out.NotChecked = append(out.NotChecked, unopened...)
 		out.NotChecked = append(out.NotChecked, refusedRows(bad, bs)...)
 		out.NotChecked = append(out.NotChecked, others...)
@@ -176,9 +178,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
 	}
 	out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, auditRows(bs, tool.NotChecked))...)
-	out.NotChecked = slices.DeleteFunc(out.NotChecked, func(n model.NotChecked) bool {
-		return n.Left == nil && n.Bindings > 0 && gone[n.Tool]
-	})
+	out.NotChecked = askedNowhere(out.NotChecked, gone)
 
 	words := ask.Readers.Words.read
 	out.NotChecked = append(out.NotChecked, wordsRows(words)...)
@@ -238,7 +238,11 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
-	out.Holds = holdsRecord(l, holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, refused: ask.Readers.Refused, unopened: unopened, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others})
+	from := holdsFrom{book: rep.Book, units: units, judged: tool.Judged, contract: holds, unread: out.Unread, refused: ask.Readers.Refused, unopened: sc.by.shut, held: out.ProjectChecks, repo: repoFound, recorded: out.Recorded, partly: partly, date: date, mask: mask, others: others}
+	out.Holds = holdsRecord(l, from)
+	if out.Holds == nil && ask.read != nil {
+		ask.read.noRecord = whyNoRecord(from)
+	}
 	mustOnly(rep.Book, out.Findings)
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names

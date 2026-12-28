@@ -1,5 +1,5 @@
-# goreleaser base: the release settings gragas check holds a repository's
-# .goreleaser.yaml to. Written by hand; a repository copies it and extends it.
+# A .goreleaser.yaml with the release settings gragas check holds a repository
+# to: the reader's clean control.
 version: 2
 
 archives:
