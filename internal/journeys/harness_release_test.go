@@ -67,3 +67,42 @@ func TestAHarnessOfABuiltReleaseIsOffUntilTheProjectOptsIn(t *testing.T) {
 	}
 	checked(t, dir, env, "with the harness on")
 }
+
+// TestCheckHoldsPlacedAgentFilesOnAMachineThatApprovedNoHarness: a project
+// whose agent files are placed is checked on a machine that approved nothing.
+// The files cannot be held to the release there, so check ends not ready and
+// gives the line that approves the harness. Before anything is placed, the same
+// kind of machine says nothing of agent files and ends done.
+//
+// Risk: an edited agent file goes unseen under a check that ends done.
+func TestCheckHoldsPlacedAgentFilesOnAMachineThatApprovedNoHarness(t *testing.T) {
+	t.Parallel()
+	author, _, _, dir := onBuiltRelease(t, takesFromNone, harnessAdded)
+	// a machine with the same project, the release fetched and nothing approved
+	unapproved := func() result {
+		t.Helper()
+		env := maps.Clone(author)
+		shortFolders(t, env)
+		ends(t, "fetch", run(t, dir, env, "fetch", "--apply"), 0, "is fetched")
+		return run(t, dir, env, "check")
+	}
+	const line = "the agent files were not held"
+	none := unapproved()
+	ends(t, "check with nothing placed", none, 0, "done")
+	if strings.Contains(flat(none.stdout+none.stderr), line) {
+		t.Errorf("with nothing placed check speaks of agent files\n%s%s", none.stdout, none.stderr)
+	}
+
+	env := maps.Clone(author)
+	ends(t, "fetch", run(t, dir, env, "fetch", "--apply"), 0, "is fetched")
+	shown := run(t, dir, env, "plugin", "approve", "--from-lock")
+	digest := lockLine.FindStringSubmatch(strings.Join(strings.Fields(shown.stdout+shown.stderr), " "))
+	if digest == nil {
+		t.Fatalf("the approval ends on no line with a digest\n%s%s", shown.stdout, shown.stderr)
+	}
+	ends(t, "the approval", run(t, dir, env, "plugin", "approve", "--from-lock", "--digest", digest[1], "--apply"), 0, "done")
+	asPlanned(t, dir, env, "init --agents", "init", "--agents", moveHarness)
+
+	ends(t, "check with files placed", unapproved(), 4, line,
+		"gragas plugin approve "+moveHarness+"@"+moveHarnessVersion)
+}
