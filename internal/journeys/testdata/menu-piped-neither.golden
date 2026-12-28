@@ -14,6 +14,8 @@ $ gragas
     gragas bind <id> <tool> <entry> ... --apply            write it
     gragas source new                                      add a source
     gragas source new --slug <slug> ... --apply            write it
+    gragas decision new                                    record a decision
+    gragas decision new --slug <slug> ... --apply          write it
     gragas coverage                                        list it
     gragas coverage --json                                 as one JSON document
     gragas tools                                           list them
@@ -90,6 +92,7 @@ $ gragas
     check [--flags]                       Check a project against its rules, or a rulebook against its gate
     contract [command]                    Check documents, read fields, write a fixture
     coverage                              List the rules bound to a tool and those bound to none
+    decision [command]                    Record a decision, with what it rejected
     docs [--flags]                        Write the rulebook's pages for a docs site into a folder
     explain <id> | <tool> <key> | <path>  Explain a rule or a tool entry by what is bound to it
     explorer [--flags]                    Write the explorer for this rulebook into a folder

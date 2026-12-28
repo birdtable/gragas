@@ -542,6 +542,105 @@
       "json_kind": "coverage"
     },
     {
+      "path": "gragas decision",
+      "state": "built",
+      "positionals": "",
+      "context": "rulebook",
+      "flags": null,
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
+      "path": "gragas decision new",
+      "state": "built",
+      "positionals": "",
+      "context": "rulebook",
+      "flags": [
+        {
+          "name": "apply",
+          "type": "bool",
+          "default": "false",
+          "usage": "Write the files"
+        },
+        {
+          "name": "rejected",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "An option not taken, with why"
+        },
+        {
+          "name": "slug",
+          "type": "string",
+          "default": "",
+          "usage": "The name it is cited by"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "default": "",
+          "usage": "What was decided, and why"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "default": "",
+          "usage": "What it is called"
+        }
+      ],
+      "exits": [
+        {
+          "word": "done",
+          "code": 0
+        },
+        {
+          "word": "usage",
+          "code": 2
+        },
+        {
+          "word": "busy",
+          "code": 3
+        },
+        {
+          "word": "not ready",
+          "code": 4
+        },
+        {
+          "word": "refused",
+          "code": 5
+        },
+        {
+          "word": "declined",
+          "code": 6
+        }
+      ],
+      "json_kind": "plan"
+    },
+    {
       "path": "gragas docs",
       "state": "built",
       "positionals": "",

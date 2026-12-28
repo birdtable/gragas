@@ -25,6 +25,10 @@ $ gragas --help --all
   add a source
     gragas source new --slug <slug> ...
   --apply            write it
+    gragas decision new
+  record a decision
+    gragas decision new --slug <slug>
+  ... --apply          write it
     gragas coverage
   list it
     gragas coverage --json
@@ -192,6 +196,10 @@ $ gragas --help --all
                          bound to a tool
                          and those bound
                          to none
+    decision [command]   Record a
+                         decision, with
+                         what it
+                         rejected
     docs [--flags]       Write the
                          rulebook's
                          pages for a

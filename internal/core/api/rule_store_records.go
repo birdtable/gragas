@@ -33,6 +33,20 @@ type sourceRow struct {
 	Attribution string           `json:"attribution,omitempty"`
 }
 
+// decisionRow is a new line of decisions.jsonl. It cites nothing yet, and each
+// of those lists is written empty.
+type decisionRow struct {
+	ID       string   `json:"decision_id"`
+	Title    string   `json:"title"`
+	Text     string   `json:"text"`
+	Rejected []string `json:"rejected"`
+	Sources  []string `json:"cited_sources"`
+	Rules    []string `json:"cited_rules"`
+	Bindings []string `json:"cited_bindings"`
+	Who      string   `json:"who"`
+	Day      string   `json:"decided_on"`
+}
+
 // PlanSourceNew plans a source the rulebook does not hold yet.
 func PlanSourceNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, who string, record Liner, req model.NewSource) (*model.RuleStorePlan, error) {
 	if err := isRecordSlug("source", req.Slug); err != nil {
@@ -62,6 +76,39 @@ func PlanSourceNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, who s
 	}
 	row := sourceRow{ID: req.Slug, Kind: req.Kind, Title: req.Title, Locator: req.Locator, Attribution: req.Attribution}
 	return b.record1(ctx, p, newRecord{entity: "source", slug: req.Slug, file: sourcesFile, key: "source_id", row: row, argv: argv})
+}
+
+// PlanDecisionNew plans a decision, made today by who, with the options it
+// rejected.
+func PlanDecisionNew(ctx context.Context, p port.Ports, ask model.ChangeAsk, who string, record Liner, req model.NewDecisionRecord) (*model.RuleStorePlan, error) {
+	if err := isRecordSlug("decision", req.Slug); err != nil {
+		return nil, err
+	}
+	if err := eachOneLine([]optionWord{{"--title", req.Title}, {"--text", req.Text}}); err != nil {
+		return nil, err
+	}
+	if len(req.Rejected) == 0 {
+		return nil, &model.RuleRefused{Msg: "a decision names an option it did not take", Hint: "give it, with why, as --rejected"}
+	}
+	for _, r := range req.Rejected {
+		if err := eachOneLine([]optionWord{{"--rejected", r}}); err != nil {
+			return nil, err
+		}
+	}
+	b, err := readRuleBook(p, ask, who, record)
+	if err != nil {
+		return nil, err
+	}
+	argv := []string{"gragas", "decision", "new", "--slug", req.Slug, "--title", req.Title, "--text", req.Text}
+	for _, r := range req.Rejected {
+		argv = append(argv, "--rejected", r)
+	}
+	row := decisionRow{
+		ID: req.Slug, Title: req.Title, Text: req.Text, Rejected: req.Rejected,
+		Sources: []string{}, Rules: []string{}, Bindings: []string{},
+		Who: who, Day: p.Clock.Now().UTC().Format("2006-01-02"),
+	}
+	return b.record1(ctx, p, newRecord{entity: "decision", slug: req.Slug, file: decisionsFile, key: "decision_id", row: row, argv: argv})
 }
 
 func isRecordSlug(what, slug string) error {

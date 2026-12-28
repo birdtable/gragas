@@ -16,6 +16,8 @@ $ gragas --help
     gragas bind <id> <tool> <entry> ... --apply            write it
     gragas source new                                      add a source
     gragas source new --slug <slug> ... --apply            write it
+    gragas decision new                                    record a decision
+    gragas decision new --slug <slug> ... --apply          write it
     gragas coverage                                        list it
     gragas coverage --json                                 as one JSON document
     gragas tools                                           list them
@@ -108,6 +110,8 @@ $ gragas --help
                                           fixture
     coverage                              List the rules bound to a tool and
                                           those bound to none
+    decision [command]                    Record a decision, with what it
+                                          rejected
     docs [--flags]                        Write the rulebook's pages for a docs
                                           site into a folder
     explain <id> | <tool> <key> | <path>  Explain a rule or a tool entry by what

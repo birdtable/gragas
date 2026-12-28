@@ -205,6 +205,8 @@ type Sources interface {
 	Bind(ctx context.Context, cmd Cmd, req model.BindStoredRule) int
 	// SourceNew plans one more source a rule can cite.
 	SourceNew(ctx context.Context, cmd Cmd, req model.NewSource) int
+	// DecisionNew plans a decision a rule's step can stand on.
+	DecisionNew(ctx context.Context, cmd Cmd, req model.NewDecisionRecord) int
 }
 
 // Presets are the write of the tools' presets and the proof run of the

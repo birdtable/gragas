@@ -33,3 +33,26 @@ func (k kitSession) SourceNew(ctx context.Context, cmd kit.Cmd, req model.NewSou
 	req.Kind = model.SourceKind(kind)
 	return s.ruleStore(ctx, c, false, planned(ctx, s, coreapi.PlanSourceNew, req))
 }
+
+// DecisionNew asks for what the request leaves out, then plans the decision.
+func (k kitSession) DecisionNew(ctx context.Context, cmd kit.Cmd, req model.NewDecisionRecord) int {
+	s := k.s
+	c, ok := cmd.(*cobra.Command)
+	if !ok {
+		return s.die("the decision command was run with %T, not a cobra command", cmd)
+	}
+	var rejected string
+	qs := []prompted{
+		{flag: "--slug", ask: "What slug will it be named by?", to: &req.Slug},
+		{flag: "--title", ask: "What is it called?", to: &req.Title},
+		{flag: "--text", ask: "What was decided, and why?", to: &req.Text},
+		{flag: "--rejected", ask: "Which option was not taken, and why?", to: &rejected},
+	}
+	if code, ok := s.asked(ctx, c, qs); !ok {
+		return code
+	}
+	if rejected != "" {
+		req.Rejected = []string{rejected}
+	}
+	return s.ruleStore(ctx, c, false, planned(ctx, s, coreapi.PlanDecisionNew, req))
+}

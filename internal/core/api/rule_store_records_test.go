@@ -32,3 +32,26 @@ func TestSourceNewAddsOneLineThatARuleCanCite(t *testing.T) {
 		t.Errorf("a slug the book holds: %v", err)
 	}
 }
+
+// TestDecisionNewIsOneADecisionStepCanStandOn: the line holds each column a
+// decision has, its lists empty, and a decision that rejected nothing is
+// refused.
+// Risk: the line is one the store does not load, so no rule can be promoted.
+func TestDecisionNewIsOneADecisionStepCanStandOn(t *testing.T) {
+	t.Parallel()
+	w, p, root := ruleStoreWorld(t, ruleLineA)
+	ctx, ask := context.Background(), model.ChangeAsk{Root: root}
+	req := model.NewDecisionRecord{Slug: "wrap", Title: "Wrap", Text: "It keeps the cause.", Rejected: []string{"return bare"}}
+	plan, err := coreapi.PlanDecisionNew(ctx, p, ask, "me", barred, req)
+	ruleApplied(t, p, root, plan, err)
+	got, _ := w.File(root, "decisions.jsonl")
+	for _, part := range []string{`"decision_id":"wrap"`, `"rejected":["return bare"]`, `"cited_sources":[]`, `"cited_rules":[]`, `"cited_bindings":[]`, `"who":"me"`, `"decided_on":"`} {
+		if !strings.Contains(got, part) {
+			t.Errorf("decisions.jsonl has no %s:\n%s", part, got)
+		}
+	}
+	req.Slug, req.Rejected = "other", nil
+	if _, err := coreapi.PlanDecisionNew(ctx, p, ask, "me", barred, req); err == nil || !strings.Contains(err.Error(), "an option it did not take") {
+		t.Errorf("a decision that rejected nothing: %v", err)
+	}
+}
