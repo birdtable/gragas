@@ -326,3 +326,25 @@ func TestAnApplyThatBindsAToolNoPluginWritesEndsNotReady(t *testing.T) {
 		t.Fatalf("%+v", h.ended)
 	}
 }
+
+// TestAPlanOnlyAskedNamesNoFlagThatAppliesIt: a fresh copy's yes is given at a
+// terminal alone. Risk: a script told to type --apply, which would not ask.
+func TestAPlanOnlyAskedNamesNoFlagThatAppliesIt(t *testing.T) {
+	t.Parallel()
+	only := func(p *run.Plan) { p.OnlyAsked, p.Next = true, "" }
+	h := &host{}
+	run.Run(t.Context(), h, plan(&change{}, only))
+	if len(h.asked) != 0 || h.ended.Word != model.Declined || h.ended.Next != "" || !strings.Contains(h.ended.What, "only after a yes at a terminal") {
+		t.Fatalf("nobody to ask: %+v asked %v", h.ended, h.asked)
+	}
+	if slices.ContainsFunc(h.lead, func(b model.Block) bool { _, is := b.(model.DryRunFooter); return is }) {
+		t.Errorf("lead = %+v, want no footer", h.lead)
+	}
+	for answer, word := range map[string]model.Word{"y": model.Done, "n": model.Declined} {
+		h := &host{answers: []string{answer}}
+		run.Run(t.Context(), h, plan(&change{applied: coreapi.Outcome{Word: model.Done, Run: "r1"}}, func(p *run.Plan) { only(p); p.Ask = true }))
+		if h.ended.Word != word || !slices.Equal(h.asked, []string{"apply?"}) {
+			t.Errorf("%s: %+v asked %q", answer, h.ended, h.asked)
+		}
+	}
+}

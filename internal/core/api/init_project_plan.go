@@ -203,7 +203,7 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	if f.kept {
 		pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.keptLine(own))
 	}
-	pl.Sections = append(pl.Sections, placedSection(placed)...)
+	pl.Sections = append(pl.Sections, placedSection(placed, f.say)...)
 	pl.Sections = append(pl.Sections, f.code.sections()...)
 	if len(plugins) > 0 {
 		pl.Sections = append(pl.Sections, model.Section{Title: "plugins the release carries", Lines: plugins})

@@ -91,6 +91,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if len(out.files.tools()) == 0 && !held && named == nil {
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
+	out.files.fresh = ask.Fresh
 	own := ask.own(p.Tree, out.l.Root, out.l.Folder, placeWords{presetLine, say})
 	in, err := bookedAt(ctx, p, out.l, ask, got, projectBooked{pinned: pin.Places, held: out.l.Records.Lock.Tools})
 	if err != nil {
@@ -256,10 +257,7 @@ func (r projectPlaces) plan(tree port.Tree, mask func(string) string) ([]model.T
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
-	pl := model.Plan{Inputs: slices.Concat(r.inputs, inputs), Delta: model.Delta{Changes: placed.Changes}, Sections: placedSection(placed)}
-	for i, s := range pl.Sections {
-		pl.Sections[i].Shown = &model.Section{Title: s.Title, Lines: placed.LinesSaid(mask)}
-	}
+	pl := model.Plan{Inputs: slices.Concat(r.inputs, inputs), Delta: model.Delta{Changes: placed.Changes}, Sections: placedSection(placed, mask)}
 	if slices.Equal(placed.Tools, lock.Tools) {
 		return placed.Targets, pl, nil
 	}

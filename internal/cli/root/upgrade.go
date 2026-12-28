@@ -49,7 +49,7 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 		return s.uncheckedFolder(err)
 	}
 	pask := k.projectAsk(string(here))
-	pask.Releases = s.releases(true, "")
+	pask.Releases, pask.Fresh = s.releases(true, ""), freshGiven(c)
 	s.applied = applyGiven(c)
 	if !book {
 		if err := s.askCompiler(); err != nil {

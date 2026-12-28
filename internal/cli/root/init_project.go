@@ -261,7 +261,7 @@ func (s *session) projectForm(cmd *cobra.Command, f initFlags, fill map[string][
 		Places:   places,
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
 		Parts: f.parts, Kinds: f.kinds, Publishers: f.publishers, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
-		Moves: f.moves, Installed: f.installed,
+		Moves: f.moves, Fresh: f.fresh, Installed: f.installed,
 		Files: projectFiles(), OpenHistory: s.initHistory,
 	}, err
 }
