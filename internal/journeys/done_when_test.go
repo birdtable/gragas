@@ -5,7 +5,6 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -119,9 +118,10 @@ func linterServed(t *testing.T, dir string, env map[string]string) bool {
 	t.Helper()
 	const version = "1.5.0"
 	program := fake.Program(t, filestest.Private(t), "golangci-lint", fake.Out("golangci-lint has version "+version+"\n"), fake.Exit(0))
-	settings := env["GRAGAS_CONFIG"]
-	before := read(t, filepath.Dir(settings), filepath.Base(settings))
-	filestest.WriteFile(t, settings, []byte(before+"sandbox: netblock\ntool-paths:\n  "+strconv.Quote(rootName(t, dir))+":\n    golangci-lint@"+version+": "+strconv.Quote(program)+"\n"))
+	addSettings(t, env["GRAGAS_CONFIG"], map[string]any{
+		"sandbox":    "netblock",
+		"tool-paths": map[string]any{rootName(t, dir): map[string]string{"golangci-lint@" + version: program}},
+	})
 	block, err := sandbox.Check(sandbox.Folders{}, "")
 	if errors.Is(err, sandbox.ErrNoSystem) {
 		return false
