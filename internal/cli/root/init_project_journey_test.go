@@ -134,7 +134,7 @@ func TestTheJourneyOfAProjectWithTheFiveServedToolsEndsDone(t *testing.T) {
 }
 
 // printedLine is one line init says a config needs: its text, then the file.
-var printedLine = regexp.MustCompile(`needs a line, which gragas never writes: (.+?) goes in (?:a line among the imports at the top of|an entry of the list at \S+ in|an entry of the list|the value at \S+ in) (\S+?)(?: exports)?, which`)
+var printedLine = regexp.MustCompile(`(?m)^ +import \S+ +(.+)\n +goes in (?:a line among the imports at the top of|an entry of the list at \S+ in|an entry of the list|the value at \S+ in) (\S+?)(?: exports)?, which`)
 
 // addPrintedLines writes each config the run named, holding every line it
 // printed for it exactly as printed, in the form the run said it goes in. It

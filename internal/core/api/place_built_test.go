@@ -106,8 +106,12 @@ func TestABuiltLineIsSaidAsAnsweredAndNotThroughALink(t *testing.T) {
 		if linked {
 			w.Link(root, "web/app.cfg", "../elsewhere.cfg")
 		}
-		out := initialise(t)
-		said := fmt.Sprint(out.Plan.Sections)
+		var change *coreapi.Change
+		out := initialise(t, &change)
+		said := ""
+		if out.Word == model.Done {
+			said = fmt.Sprint(change.OneWayIn(model.ProjectWiring{}).Lines)
+		}
 		switch {
 		case !linked && (out.Word != model.Done || !strings.Contains(said, target) || !strings.Contains(said, "web/app.cfg") || strings.Contains(said, "web/web/")):
 			t.Errorf("%s: %s\n%s", out.Word, out.Cause, said)
@@ -148,7 +152,8 @@ func TestAToolWhoseBuildAnswersALineHasNoSettingLineBesideIt(t *testing.T) {
 		}
 		want := []string{"install", "its own", "another's"}
 		if answers {
-			want = []string{"install", "another's"}
+			// the line the build asks for stands in the setting's place
+			want = []string{".gragas/presets/standin/standin.conf", "install", "another's"}
 		}
 		if !slices.Equal(got, want) || len(said.Lines) != 3 || said.Lines[1].Text != "its own" {
 			t.Errorf("answers %v: said %q, want %q", answers, got, want)

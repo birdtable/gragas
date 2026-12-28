@@ -39,10 +39,6 @@ func builtLines(m modelplugin.Tool, lines []modelplugin.AddLine, build string, w
 		if l.Form == modelplugin.LineFormList {
 			how = model.WiringAsEntry
 		}
-		// a value for a key of a config is one quoted word, so where it ends is seen
-		if l.At != "" {
-			text = strconv.Quote(text)
-		}
 		line := model.WiringLine{Kind: model.WiringImport, Tool: m.Tool, Text: text}
 		out = append(out, atPlace(line, w.in(how, file, modelplugin.Shown(l.At)), ""))
 	}
@@ -71,12 +67,31 @@ func moduleLines(tool, target string, n int, w wired, file string) []model.Wirin
 func noteLines(lines []model.WiringLine, to *toPlace) {
 	said := func(say func(string) string, at int) string {
 		l := SaidWiring(say, model.ProjectWiring{Lines: slices.Clone(lines)}).Lines[at]
-		return l.Tool + " needs a line, which gragas never writes: " + l.Text + " goes in " + l.Where
+		text := l.Text
+		// a value for a key of a config is one quoted word, so where it ends is seen
+		if l.Place.At != "" {
+			text = strconv.Quote(text)
+		}
+		return l.Tool + " needs a line, which gragas never writes: " + text + " goes in " + l.Where
 	}
 	for i := range lines {
 		to.notes = append(to.notes, said(asIs, i))
 		to.said = append(to.said, func(say func(string) string) string { return said(say, i) })
 	}
+}
+
+// An AskedLines is what preset and upgrade ask a person to add to the
+// project's own files, in their document.
+type AskedLines struct {
+	Lines []model.WiringLine `json:"lines"`
+}
+
+// askedSaid is lines as the names list lets them be said, nil for none.
+func askedSaid(say func(string) string, lines []model.WiringLine) []model.WiringLine {
+	if len(lines) == 0 {
+		return nil
+	}
+	return SaidWiring(say, model.ProjectWiring{Lines: slices.Clone(lines)}).Lines
 }
 
 // projectFolder is the folder of the project below the root, as the places of
