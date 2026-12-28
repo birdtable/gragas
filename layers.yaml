@@ -826,6 +826,25 @@ layers:
       - strings
     why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's, so no package of internal/ can change what the grammar says; internal/pathglob is imported by host/tool's read step, the plugin test (core/plugintest), the engine's codec (core/wire), core/api's mirror of the files a read step matches and core/project's tag matchers"
 
+  - layer: pinedit
+    kind: pure
+    packages:
+      - internal/pinedit
+    holds: "one change to the pin text that leaves every other byte: an element put into a list or taken out, a member set or taken out, spliced at the offsets the standard decoder gives; the strict reader is handed in and asked before the change and of the result; pure, no I/O"
+    template: "a leaf package"
+    product: "gragas's until platform rules otherwise: the writer of the pin; the decoder is the standard library's, and no platform home is named in this table"
+    may: []
+    std:
+      - bytes
+      - encoding/json
+      - errors
+      - fmt
+      - io
+      - slices
+      - strconv
+      - strings
+    why: "arch.layers.7, arch.layers.11: a leaf imports nothing of gragas's; it reads no file, so what it writes is a function of the bytes and the change handed in"
+
   - layer: contract-model
     kind: pure
     packages:
