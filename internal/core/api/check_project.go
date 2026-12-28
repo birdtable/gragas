@@ -178,7 +178,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
 	}
 	out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, auditRows(bs, tool.NotChecked))...)
-	out.NotChecked = askedNowhere(out.NotChecked, gone)
+	out.NotChecked = append(askedNowhere(out.NotChecked, gone), sc.by.leftUnnamed(unopened, gone)...)
 
 	words := ask.Readers.Words.read
 	out.NotChecked = append(out.NotChecked, wordsRows(words)...)
