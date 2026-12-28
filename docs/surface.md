@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:15642465da90528432bb3e8bc47d7268d88cadd1dfb0146be0745c8f42bdb0d2`
+Listing digest: `sha256:44887866a39ecd3e81757833a2c705bac57712f07d171ced4ba1782a84b6d7e1`
 
-Listing sum: `f2440089bf225f74781d0fff7cb7d91ca0c141cb22346cb425342b09d57fce16`
+Listing sum: `eb2c703c71a40448ae3b5600af873bec5d97c09cb0006b04cb79023440123ac2`
 
 ## internal/port
 
@@ -442,7 +442,7 @@ Listing sum: `f2440089bf225f74781d0fff7cb7d91ca0c141cb22346cb425342b09d57fce16`
 - `Ecosystems` (func) **internal**: `func() []Ecosystem` - Ecosystems is the closed set.
 - `EditRule` (type) **internal**: `struct{ID string; Owner, ReviewBy, ZeroBy *string; AddParts, AddPaths, AddKinds []string; Relates, Conflicts, Depends, Covers []RuleID; Cite []string; Uncite []string; ExemptKind, ExemptReason string; Files PlanFiles}` - EditRule is the request of rule edit: the lifecycle fields that a hand edit of the file could also change, and nothing that has a command of its own.
 - `EditSource` (type) **internal**: `struct{Slug string; Title *string; Locator *string; Attribution *string; Files PlanFiles}` - EditSource is the request of source edit: the title, the locator or the attribution of a source.
-- `EditStoredRule` (type) **internal**: `struct{ID RuleID; Statement *string; Strength *Strength; Owner *string; ReviewBy, ZeroBy *string}` - EditStoredRule is the request of rule edit over the store: the words of a rule, how firmly it binds, who answers for it and its two dates.
+- `EditStoredRule` (type) **internal**: `struct{ID RuleID; Statement *string; Strength *Strength; Owner *string; ReviewBy, ZeroBy *string; Sources []string}` - EditStoredRule is the request of rule edit over the store: the words of a rule, how firmly it binds, who answers for it and its two dates.
 - `EditTerm` (type) **internal**: `struct{Slug string; Literal *string; Files PlanFiles}` - EditTerm is the request of term edit: the lifecycle fields of a term, which is its literal.
 - `EnginePart` (const) **internal**: `= "gragas"` - EnginePart is the first word of every id the engine's own checks carry, and a word the format reserves: both loaders refuse a part, or a part's alias, spelled so, and a rule's id or alias whose first word it is, for every status, each as a finding at its line.
 - `EngineRelease` (func) **internal**: `func(version string) string` - EngineRelease is the release a build's version names, as a tested set's minimum engine holds it: major.minor.patch, without the v, the prerelease or the build.
@@ -758,7 +758,7 @@ Listing sum: `f2440089bf225f74781d0fff7cb7d91ca0c141cb22346cb425342b09d57fce16`
 - `NewRule` (type) **internal**: `struct{Part, Concern string; Statement string; Strength Strength; Scope *RuleScope; Definition string; Owner, ReviewBy string; Cite []string; Own bool; Decision *NewDecision; Files PlanFiles}` - NewRule is the request of rule new: a draft rule with its anatomy and no more.
 - `NewScreen` (func) **internal**: `func(blocks ...Block) (Screen, error)` - NewScreen builds a screen of blocks.
 - `NewSource` (type) **internal**: `struct{Slug string; Kind SourceKind; Title string; Locator string; Attribution string; Files PlanFiles}` - NewSource is the request of source new: a thing a rule can cite.
-- `NewStoredRule` (type) **internal**: `struct{Part, Concern string; Statement string; Strength Strength}` - NewStoredRule is the request of rule new over the store: a draft rule, the next of its concern, proposed and authored.
+- `NewStoredRule` (type) **internal**: `struct{Part, Concern string; Statement string; Strength Strength; Sources []string}` - NewStoredRule is the request of rule new over the store: a draft rule, the next of its concern, proposed and authored.
 - `NewTerm` (type) **internal**: `struct{Slug string; Definition string; Literal string; Files PlanFiles}` - NewTerm is the request of term new: a word the rulebook defines once.
 - `Newest` (func) **internal**: `func(versions []string) string` - Newest is the highest of versions, each major.minor.patch, by number and not by text, or "" for none: 1.10.0 is above 1.9.0.
 - `NotChecked` (type) **internal**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Left *RulesLeft `json:"left,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Next string `json:"-"`; Msg string `json:"msg"`} `` - NotChecked is a row of the project check that says something was not judged.
@@ -2516,3 +2516,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01` port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal.
 - step `a9dc6b7f82089f7474c4ec8e44f8bfe4314f3963231db9419adce4f69f997331` model gains CausePlugin, and NotChecked gains Next, the line to type that cures a row, so placed agent files that were not held end check not ready. ProjectCheck.Word and Unjudged say so in their doc comments. Internal.
 - step `1acb84bc34152dffc61c2b7c564562cdb9a13d27ed3349fd5f6ea55bc830f6df` model gains WarnPackage, the kind of the warning by which status says, in check's words, that the installed package is not the release the lock records. Internal.
+- step `f8e86fb2b281a4d4361e460132cf62cfbcd67ed18dcbfe50a644d72a6a926cac` model.NewStoredRule and model.EditStoredRule gain Sources, the slugs of the sources a rule cites, given to rule new and rule edit. Experimental.

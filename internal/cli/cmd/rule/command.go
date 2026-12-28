@@ -1,9 +1,10 @@
 // Package rule is the rule command: it adds a draft rule, changes its words,
-// moves it up and down its life and retires it, each word a plan shown first and written only with --apply.
-// A rule is one line of its concern's file, and each change is one entry of
-// history.jsonl; the words of a rule's reasoning, its tags, scopes, sources and
-// bindings have commands of their own. It lives in a package of its own below
-// internal/cli/cmd; the root joins it from the generated join_gen.go.
+// moves it up and down its life and retires it, each word a plan shown first and
+// written only with --apply. A rule is one line of its concern's file, and each
+// change is one entry of history.jsonl. A source is recorded by source new and
+// cited by --source here, and bind has its own command; a rule's reasoning, its
+// tags but the owner and its scopes have none. It lives in a package of its own
+// below internal/cli/cmd; the root joins it from the generated join_gen.go.
 package rule
 
 import (

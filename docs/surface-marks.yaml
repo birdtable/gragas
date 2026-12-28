@@ -1058,3 +1058,5 @@ changes:
     reason: "model gains CausePlugin, and NotChecked gains Next, the line to type that cures a row, so placed agent files that were not held end check not ready. ProjectCheck.Word and Unjudged say so in their doc comments. Internal."
   - step: "1acb84bc34152dffc61c2b7c564562cdb9a13d27ed3349fd5f6ea55bc830f6df"
     reason: "model gains WarnPackage, the kind of the warning by which status says, in check's words, that the installed package is not the release the lock records. Internal."
+  - step: "f8e86fb2b281a4d4361e460132cf62cfbcd67ed18dcbfe50a644d72a6a926cac"
+    reason: "model.NewStoredRule and model.EditStoredRule gain Sources, the slugs of the sources a rule cites, given to rule new and rule edit. Experimental."

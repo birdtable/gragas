@@ -99,6 +99,16 @@ type proofBy struct {
 // serveProofWith is serveProof by by.
 func serveProofWith(t *testing.T, dir, config string, by proofBy, do func(args ...string) result) {
 	t.Helper()
+	pair := provePair(by.bad)
+	pair["pairs/go.errors.1/1/good.txt"] = by.good
+	put(t, dir, pair)
+	installStandin(t, dir, config, by, do)
+}
+
+// installStandin installs and approves the standin plugin of by in the
+// rulebook at dir and names its program in the settings file at config.
+func installStandin(t *testing.T, dir, config string, by proofBy, do func(args ...string) result) {
+	t.Helper()
 	module, err := os.ReadFile(pluginBuild(t))
 	if err != nil {
 		t.Fatal(err)
@@ -110,9 +120,6 @@ func serveProofWith(t *testing.T, dir, config string, by proofBy, do func(args .
 	manifest := `{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0", "tool": "standin", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": ["entries", "findings", "build"], "delivery": "none", "extends": false, "warning": false, ` + configs + by.members +
 		`"programs": [{"id": "standin", "path": "bin/standin", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "build": {"requires": [], "names": ["standin.conf"], "inputs": [], "mark": true, "own": "project.conf"}, "wasm": "` + sha256Of(module) + `"}` + "\n"
 	put(t, filepath.Join(dir, authorFolder), map[string]string{"plugin.json": manifest, "plugin.wasm": string(module)})
-	pair := provePair(by.bad)
-	pair["pairs/go.errors.1/1/good.txt"] = by.good
-	put(t, dir, pair)
 	physical := rootName(t, dir)
 	tools, err := confine.Resolve(t.TempDir())
 	if err != nil {

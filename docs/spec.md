@@ -610,6 +610,8 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 1 | validate | R | listing of findings and notices | done; findings |
 | 1 | rule (new, edit, promote, demote, retire) | R | plan | done; declined; refused |
 | 1 | bind | R | plan | done; declined; refused; not ready |
+| 1 | source (new) | R | plan | done; declined; refused |
+| 1 | decision (new) | R | plan | done; declined; refused |
 | 3 | coverage | B | listing | done |
 | 3 | tools | B | listing | done |
 | 3 | explain | B | listing | done |
@@ -638,7 +640,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | all | journal (list, recover, restore) | A | listing; recover rolls an interrupted run back; restore prints the lines and runs nothing | done; refused |
 | all | cache (list, clear) | A | listing | done; refused |
 
-Twenty-nine named commands and the bare menu, counting each family once. Eleven of them end in a plan: rule, bind, tags, preset, release, withdraw, init, waive, baseline, upgrade and fetch. The contract family has three subcommands, and the rule family five. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40).
+Thirty-one named commands and the bare menu, counting each family once. Thirteen of them end in a plan: rule, bind, source, decision, tags, preset, release, withdraw, init, waive, baseline, upgrade and fetch. The contract family has three subcommands, and the rule family five. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40).
 
 ### 15.2 The five reading commands in a project
 
@@ -894,12 +896,12 @@ Ten flows. Each step names the command, the domain in brackets, and the file tou
 
 ### Flow 1: write a rule, bind it, prove it, release
 
-1. rule new [2]: the form asks statement, strength, scope, reasoning, a source (or "own decision"), a decision; the plan shows the rule as proposed. Yes → a rule file (or a block in the guide), the sources file, the decisions file, the history file.
+1. rule new [2]: the form asks statement, strength, scope, reasoning, a source (or "own decision"), a decision; the plan shows the rule as proposed. Yes → a rule file (or a block in the guide), the sources file, the decisions file, the history file. The source is recorded before it with source new and named by --source, and the decision with decision new, which rule promote names.
 2. A maintainer or an agent writes the example pair and the prose by plain file edit [1]: the fixture files, the rule's reasoning.
 3. validate [1]: the prose lint and required fields pass; a listing, done.
 4. bind [3]: the form asks tool, entry, rung, run point, severity, remedy, the pair's path; the plan shows the entry, "preset: ships at promotion" (a proposed rule ships in no preset) and "standing after proof and promotion: enforced, trial". Yes → the binding record, the history file.
-5. prove [4]: the pair runs on every tool version the gate supplies at the declared path, at the recorded level; the versions found become the proposed tested set; the proof grid, done.
-6. rule promote [2]: proposed → trial; the plan shows "ships at warning severity" and the preset diff; yes → the rule's status, the generated preset data, the history file.
+5. rule promote [2]: proposed → trial; the plan shows "ships at warning severity" and the preset diff; yes → the rule's status, the generated preset data, the history file.
+6. prove [4]: the pair runs on every tool version the gate supplies at the declared path, at the recorded level; the versions found become the proposed tested set; the proof grid, done. It comes after the promotion: a proposed rule ships in no preset, so no tool config holds it to be proven.
 7. release [5]: the plan shows the version (the first release of a rulebook takes the one identity declares, S68; each release after it the computed bump, here minor), the changelog entry with its consumer action and its plain sentence, the release note (S75), the preset, the tested set as proposed by prove, the health numbers, each owner input with its digest, and the fingerprint; yes (`--apply`) → the folder written at `<releases>/<version>/` with the rulebook's files, the changelog, the presets and the pairs, and its fingerprint printed, then the records as files: the version and the tested set in `rulebook.yaml` and one `release` line in `history.jsonl`. gragas makes no commit and no tag: the owner lands the records and the folder by a pull request, and tags and pushes.
 8. After at least one release and inside the window, rule promote [2] again: trial → active, with the decision; yes → the status, the history file. The next release [5] carries "trial ended, now active" with the consumer action.
 
