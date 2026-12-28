@@ -51,6 +51,11 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	pask := k.projectAsk(string(here))
 	pask.Releases = s.releases(true, "")
 	s.applied = applyGiven(c)
+	if !book {
+		if err := s.askCompiler(); err != nil {
+			return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
+		}
+	}
 	return s.ruleChange(ctx, c, nil, func(w port.Ports, ask model.ChangeAsk) (*coreapi.Change, *model.Refusal, error) {
 		w, err := s.withRemote(w, "upgrade")
 		if err != nil {
