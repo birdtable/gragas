@@ -117,7 +117,8 @@ func ends(t *testing.T, what string, r result, code int, says ...string) {
 // TestFetchKeepsAReleaseAtTheLocksFingerprintAndFetchesAChangedCopyAgain: the
 // built binary over a project that pins a release of a local tagged bare
 // repository. With no lock, fetch is not ready and keeps nothing. With the
-// lock, a dry run plans the fetch and reaches nothing, fetch --apply places the
+// lock, check --ci is not ready and check says that no rule was checked, a dry
+// run plans the fetch and reaches nothing, fetch --apply places the
 // copy and check judges the project against it; a byte planted in the copy is
 // refused by the next check, and fetch --apply removes the copy and fetches it
 // again, after which a second fetch has nothing to do. Risk: a release read
@@ -140,7 +141,8 @@ func TestFetchKeepsAReleaseAtTheLocksFingerprintAndFetchesAChangedCopyAgain(t *t
 
 	lockExample(t, dir)
 	sum := fingerprintOf(t, projectBook())
-	ends(t, "check before the fetch", run(t, dir, env, "check"), 4, "not ready", "gragas fetch --apply")
+	ends(t, "check --ci before the fetch", run(t, dir, env, "check", "--ci"), 4, "not ready", "gragas fetch --apply")
+	ends(t, "check before the fetch", run(t, dir, env, "check"), 0, "no rule was checked", "gragas fetch --apply")
 	ends(t, "fetch without --apply", run(t, dir, env, "fetch"), 0, "nothing was fetched yet", "gragas fetch --apply")
 	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched", sum)
 	ends(t, "check of the fetched release", run(t, dir, env, "check"), 0, "done")

@@ -164,8 +164,8 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 		}
 	}
 	lock := model.LockRecord{
-		Release: f.Rulebook, Version: f.Version, Commit: got.Commit, Fingerprint: f.ContentHash, Package: f.taken.over(was.Package),
-		Files: files, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: slices.Concat([]model.LockPlugin{}, was.Plugins), Written: was.Written,
+		Release: f.Rulebook, Version: f.Version, Commit: heldCommit(was, f.Rulebook, f.Version, f.ContentHash, got.Commit), Fingerprint: f.ContentHash, Package: f.taken.over(was.Package),
+		Files: files, Gragas: f.row, Tools: slices.Concat([]model.LockFile{}, placed.Tools), Plugins: slices.Concat([]model.LockPlugin{}, was.Plugins), Written: was.Written,
 	}
 	targets := slices.Concat(placed.Targets, own)
 	pl := model.Plan{Delta: model.Delta{Changes: slices.Clone(placed.Changes)}}
@@ -187,6 +187,7 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 		"its parts are " + strings.Join(f.Parts, ", "),
 	}}}
 	pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.takenLines(got)...)
+	pl.Sections[0].Lines = append(pl.Sections[0].Lines, f.rowLines...)
 	if f.replaced != nil {
 		// the true lines are raw, so the plan is one plan under every list;
 		// the pin's line has a drawn form too, said before its source is cut
@@ -210,7 +211,7 @@ func projectPlan(f ProjectInit, got release.Fetched, own []model.Target, placed 
 	}
 	warnings := slices.Clone(f.list.rows)
 	if m := got.Moved; m != nil {
-		warnings = append(warnings, fmt.Sprintf("the tag for %s moved: the lock holds it at %s and it names %s now; the content hash still holds, so the release is the same one", f.Version, m.Locked, m.Now))
+		warnings = append(warnings, movedTagSaid(f.Version, m))
 	}
 	if len(warnings) > 0 {
 		pl.Sections = append(pl.Sections, model.Section{Title: "warning", Lines: warnings})

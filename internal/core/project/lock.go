@@ -25,10 +25,9 @@ const LockPath = ".gragas/lock.json"
 // a digest for each file of a release, and a release is bounded.
 const lockLine = 8 << 20
 
-// LockFormat is the one form of the lock this gragas reads and writes. Forms 1
-// and 2 were an older gragas's, which named no package and left the files
-// written out where there were none. No reader of them is kept.
-const LockFormat = 3
+// LockFormat is the one form of the lock this gragas reads and writes. No
+// reader of another is kept.
+const LockFormat = 4
 
 // LockAnew is what to do about a lock this gragas does not read, in words: init
 // over a pin with no lock makes one, and over a lock that is there makes none.
@@ -109,25 +108,7 @@ func OtherLockForm(data []byte) string {
 
 // formatFault is the refusal of a lock of the format f, which is not LockFormat.
 func formatFault(f int) fault {
-	return faultf(otherForm+": "+lockWayOut(f), f, LockFormat)
-}
-
-// OlderLockWayOut is the way out of a lock of a format below LockFormat. Such a
-// lock pins a release this gragas cannot read either, so setting the project up
-// anew from that pin is no way out of it.
-const OlderLockWayOut = "the release notes of gragas say how a project set up with an older one is moved"
-
-// OlderLockForm reports whether the lock data names a format below LockFormat.
-func OlderLockForm(data []byte) bool {
-	f, named := namedFormat(data)
-	return named && f < LockFormat
-}
-
-func lockWayOut(f int) string {
-	if f < LockFormat {
-		return OlderLockWayOut
-	}
-	return "use the gragas that wrote it, or " + LockAnew
+	return faultf(otherForm+": use the gragas that wrote it, or "+LockAnew, f, LockFormat)
 }
 
 // WriteLockRecord writes l as the lock's bytes: one canonical line, members in
@@ -232,7 +213,33 @@ func lockFault(l model.LockRecord) fault {
 			return faultf("plugins: %s is not after %s: write each name once, in byte order", plainWord(p.Name), plainWord(l.Plugins[i-1].Name))
 		}
 	}
+	if f := gragasFault(l.Gragas); f.format != "" {
+		return f
+	}
 	return writtenFault(l)
+}
+
+var gragasVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
+
+// gragasFault is what is wrong with the lock's row of gragas: unless it is
+// empty in every part, a version x.y.z and the sum of each of the four
+// archives.
+func gragasFault(g model.LockGragas) fault {
+	if g == (model.LockGragas{}) {
+		return fault{}
+	}
+	if !gragasVersion.MatchString(g.Version) {
+		return faultf("gragas: version %q is not x.y.z", plainWord(g.Version))
+	}
+	for _, s := range []struct{ system, sum string }{
+		{"darwin_arm64", g.Sums.DarwinArm64}, {"linux_amd64", g.Sums.LinuxAmd64},
+		{"linux_arm64", g.Sums.LinuxArm64}, {"windows_amd64", g.Sums.WindowsAmd64},
+	} {
+		if len(s.sum) != 64 || !isHex(s.sum) {
+			return faultf("gragas: the sum for %s is not 64 lower-case hex digits", s.system)
+		}
+	}
+	return fault{}
 }
 
 // isPackagePlace says whether p may be the place of an installed package: a

@@ -32,7 +32,7 @@ func HookStart(t *testing.T) string {
 func TestAWiringFileTakesAKeyAsItsPointerNamesIt(t *testing.T) {
 	t.Parallel()
 	at := ordered.PointerOf("a/b~c", "~1")
-	got := newFiles([]model.WiringLine{{Kind: model.WiringSetting, Text: "x", Place: model.WiringPlace{How: model.WiringAsValue, File: "tsconfig.json", At: at, New: true}}})
+	got := newFiles([]model.WiringLine{{Kind: model.WiringSetting, Text: "x", Place: model.WiringPlace{How: model.WiringAsValue, File: "tsconfig.json", At: at, New: true}}}, "")
 	want := "{\n  \"a/b~c\": {\n    \"~1\": \"x\"\n  }\n}\n"
 	if len(got) != 1 || got[0].Text != want {
 		t.Errorf("%q: %+v, want %q", at, got, want)
@@ -58,16 +58,16 @@ func TestWiringNewFiles(t *testing.T) {
 		hook(model.WiringAsFirst, "set -e"),
 		hook(model.WiringAsLine, "eslint ."),
 		hook(model.WiringAsLine, "gragas check"),
-		line(model.WiringCI, model.WiringAsEntry, ".github/workflows/gragas.yml", "/jobs/gragas/steps", "gragas check"),
+		line(model.WiringCI, model.WiringAsEntry, ".github/workflows/gragas.yml", "/jobs/gragas/steps", "gragas check --ci"),
 	}
 	want := []model.WiringFile{
 		{File: "eslint.config.mjs", Text: "import gragas from \"a/eslint.mjs\";\n\nexport default [\n  ...gragas,\n];\n"},
 		{File: "tsconfig.json", Text: "{\n  \"compilerOptions\": {\n    \"a/b\": \"x\"\n  },\n" +
 			"  \"extends\": [\n    \"a/tsconfig.json\"\n  ]\n}\n"},
 		{File: "hooks/pre-commit", Text: HookStart(t) + "\nset -e\neslint .\ngragas check\n", Executable: true},
-		{File: ".github/workflows/gragas.yml", Unknown: noCI},
+		{File: ".github/workflows/gragas.yml", Text: "the workflow\n"},
 	}
-	got := newFiles(lines)
+	got := newFiles(lines, "the workflow\n")
 	if len(got) != len(want) {
 		t.Fatalf("files: %+v", got)
 	}

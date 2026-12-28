@@ -26,6 +26,7 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	for _, f := range []struct{ name, is string }{
 		{"to", "it names the release to upgrade to"},
 		{"content-hash", "it gives the hash the release's tree must have"},
+		{"gragas-checksums", namesChecksums},
 	} {
 		v, err := c.Flags().GetString(f.name)
 		if err != nil {
@@ -39,6 +40,14 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 	publishers, err := c.Flags().GetStringArray("publisher")
 	if err != nil {
 		return s.die("the upgrade command has no --publisher: %v", err)
+	}
+	// a typed address is a fault of the line; a file not read is not ready
+	if why := coreapi.AddressTyped([]string{"--gragas-checksums", given["gragas-checksums"]}); why != "" {
+		return s.end(ending{word: model.Usage, what: why, next: helpLine(c)})
+	}
+	checksums, err := s.checksumsFile(given["gragas-checksums"])
+	if err != nil {
+		return s.end(ending{word: model.NotReady, what: err.Error(), next: helpLine(c)})
 	}
 	here, err := s.p.World.Tree.Open("")
 	if err != nil {
@@ -66,6 +75,6 @@ func (k kitSession) Upgrade(ctx context.Context, cmd kit.Cmd) int {
 			s.heldLine = line
 			return line, err
 		}
-		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Version: given["to"], ContentHash: given["content-hash"], Publishers: publishers, Project: pask, Line: s.line, HeldLine: held})
+		return coreapi.Upgrade(ctx, w, ask, coreapi.UpgradeAsk{Start: string(here), PinFile: pinPath, InRulebook: book, Version: given["to"], ContentHash: given["content-hash"], Checksums: checksums, Build: s.build.Version, Publishers: publishers, Project: pask, Line: s.line, HeldLine: held})
 	})
 }

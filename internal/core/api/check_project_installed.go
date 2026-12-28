@@ -40,7 +40,8 @@ const theLock = "the lock"
 //
 // A tool whose plugin locates a build and builds nothing reads its release from
 // that build, so a project with a lock and no installed build is one finding of
-// its own, which names those tools: a pass never hides that no file was held. A
+// its own, which names those tools: a pass never hides that no file was held, and
+// heldInstall says whether it fails the run. A
 // tool whose plugin builds is held by its placed file, with no build installed
 // too; where its CI line runs a file of that build the finding names it as well,
 // and unread, the tools whose rules lost their files by it, does not. With no

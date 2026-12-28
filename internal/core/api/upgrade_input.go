@@ -34,7 +34,9 @@ func (r upgradeRead) input(ctx context.Context) (upgradeGot, error) {
 		newer = ""
 	}
 	if t.version == r.lock.ReleaseVersion() {
-		return upgradeGot{}, r.atLock(t, builds, newer)
+		if err := r.atLock(t, builds, newer); err != nil {
+			return upgradeGot{}, err
+		}
 	}
 	to, err := r.target(ctx, t, builds)
 	if err != nil {

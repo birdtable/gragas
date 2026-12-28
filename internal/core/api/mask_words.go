@@ -227,7 +227,7 @@ func SaidWiring(mask func(string) string, w model.ProjectWiring) model.ProjectWi
 	for i := range w.NoHook {
 		w.NoHook[i].Tool, w.NoHook[i].Why = mask(w.NoHook[i].Tool), mask(w.NoHook[i].Why)
 	}
-	for _, words := range []*[]string{&w.Without, &w.FromRules, &w.Proposed} {
+	for _, words := range []*[]string{&w.Without, &w.FromRules, &w.Proposed, &w.Unjudged} {
 		*words = slices.Clone(*words)
 		for i := range *words {
 			(*words)[i] = mask((*words)[i])
@@ -236,6 +236,10 @@ func SaidWiring(mask func(string) string, w model.ProjectWiring) model.ProjectWi
 	w.Remove = slices.Clone(w.Remove)
 	for i := range w.Remove {
 		w.Remove[i].File, w.Remove[i].Command = mask(w.Remove[i].File), mask(w.Remove[i].Command)
+	}
+	w.Plain = slices.Clone(w.Plain)
+	for i := range w.Plain {
+		w.Plain[i].File = mask(w.Plain[i].File)
 	}
 	return w
 }

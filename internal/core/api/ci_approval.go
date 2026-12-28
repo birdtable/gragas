@@ -60,7 +60,7 @@ func ciSections(was, now []model.LockPlugin, say func(string) string) ([]model.S
 		if step == "" {
 			return []string{"the lock names no plugin now: take the line with " + lockApproval + " out of your CI"}
 		}
-		return []string{"one step of your CI before gragas check, in place of each older line that approves this project's plugins, once this plan is applied: " + step}
+		return []string{"one step of your CI before gragas check --ci, in place of each older line that approves this project's plugins, once this plan is applied: " + step}
 	}
 	return []model.Section{{Title: title, Lines: lines(step), Shown: &model.Section{Title: title, Lines: lines(shown)}}}, nil
 }

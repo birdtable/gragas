@@ -52,6 +52,9 @@ func wiringOfTheGolden(t *testing.T) model.ProjectWiring {
 		{Kind: model.WiringRun, Tool: "vet", Text: "$(go tool vet) run", Where: "a shell in the project, to run vet yourself"},
 	}, own.Lines...)
 	own.Remove = []model.WiringRemoved{{File: ".githooks/pre-commit", Line: 12, Command: "gragas guard staged"}}
+	own.Files = append(own.Files, model.WiringFile{File: ".github/workflows/gragas.yml", Text: "name: gragas\n", Instead: true})
+	own.Plain = []model.WiringPlain{{File: ".github/workflows/test.yml", Line: 9}}
+	own.Unjudged = []string{".github/workflows/old.yml cannot be read as a mapping"}
 	return own
 }
 

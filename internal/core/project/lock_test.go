@@ -20,7 +20,7 @@ func lockSum(s string) string { return digest.Prefixed([]byte(s)) }
 
 func aLock() model.LockRecord {
 	return model.LockRecord{
-		Format: 3, Release: "house", Version: "1.4.0", Commit: strings.Repeat("ab", 20), Fingerprint: "SHA256:abc",
+		Format: 4, Release: "house", Version: "1.4.0", Commit: strings.Repeat("ab", 20), Fingerprint: "SHA256:abc",
 		Files:   []model.LockFile{{Path: "rules/a.yaml", Digest: lockSum("a")}, {Path: "rules/b.yaml", Digest: lockSum("b")}},
 		Tools:   []model.LockFile{{Path: ".gragas/tools/lint.json", Digest: lockSum("t")}},
 		Plugins: []model.LockPlugin{{Name: "docs", Version: "0.3.1", Digest: lockSum("p")}},
@@ -207,7 +207,7 @@ func TestTheLockIsRefusedWhenItIsNotOneCanonicalLine(t *testing.T) {
 // it would write back to other bytes.
 func TestTheLockRefusesAMemberMissingOrNull(t *testing.T) {
 	t.Parallel()
-	const least = `{"commit":"","files":[],"fingerprint":"0","format":3,"package":"","plugins":[],"release":"0","tools":[],"version":"0.0.0","written":[]}` + "\n"
+	const least = `{"commit":"","files":[],"fingerprint":"0","format":4,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"package":"","plugins":[],"release":"0","tools":[],"version":"0.0.0","written":[]}` + "\n"
 	if _, err := project.ReadLockRecord(project.LockPath, []byte(least)); err != nil {
 		t.Fatalf("the lock with every member: %v", err)
 	}
@@ -215,7 +215,8 @@ func TestTheLockRefusesAMemberMissingOrNull(t *testing.T) {
 		{`"commit":""`, "a member is missing or null"},
 		{`"files":[]`, "are each a list"},
 		{`"fingerprint":"0"`, "fingerprint is empty"},
-		{`"format":3`, "format is missing"},
+		{`"format":4`, "format is missing"},
+		{`"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""}`, "a member is missing or null"},
 		{`"package":""`, "a member is missing or null"},
 		{`"plugins":[]`, "are each a list"},
 		{`"release":"0"`, "release is empty"},
@@ -292,32 +293,29 @@ func TestALockOfAnotherFormIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	of := func(format string) string { return strings.Replace(string(good), `"format":3`, `"format":`+format, 1) }
+	of := func(format string) string { return strings.Replace(string(good), `"format":4`, `"format":`+format, 1) }
 	older := strings.Replace(strings.Replace(of("1"), `"package":"",`, "", 1), `,"written":[]`, "", 1)
 	for name, c := range map[string]struct{ in, format string }{
 		"below one":                    {of("-1"), "-1"},
 		"zero":                         {of("0"), "0"},
 		"lower":                        {of("2"), "2"},
+		"one below":                    {of("3"), "3"},
 		"lower, as it was written":     {older, "1"},
-		"higher":                       {of("4"), "4"},
-		"higher, with a member of its": {strings.Replace(of("4"), "{", `{"aaa":1,`, 1), "4"},
+		"higher":                       {of("5"), "5"},
+		"higher, with a member of its": {strings.Replace(of("5"), "{", `{"aaa":1,`, 1), "5"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			fe := lockRefused(t, []byte(c.in))
-			if want := "of format " + c.format + ", and this gragas reads format 3 alone"; !strings.Contains(fe.Msg, want) {
+			if want := "of format " + c.format + ", and this gragas reads format 4 alone"; !strings.Contains(fe.Msg, want) {
 				t.Errorf("refused as %q, want it to say %q", fe.Msg, want)
 			}
-			// an older lock pins a release this gragas cannot read, so only a
-			// newer one is mended from its pin
-			newer := c.format == "4"
-			notes := strings.Contains(fe.Msg, "the release notes of gragas say how a project set up with an older one is moved")
-			if notes == newer || strings.Contains(fe.Msg, "the release the pin names") != newer {
+			if !strings.Contains(fe.Msg, "use the gragas that wrote it, or") || !strings.Contains(fe.Msg, "the release the pin names") {
 				t.Errorf("way out of format %s: %q", c.format, fe.Msg)
 			}
 		})
 	}
-	for _, format := range []int{-1, 1, 2, 4} {
+	for _, format := range []int{-1, 1, 2, 3, 5} {
 		l := aLock()
 		l.Format = format
 		if out, err := project.WriteLockRecord(l); err == nil {
@@ -430,7 +428,7 @@ func TestTheLockListsTheFilesWritten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(out), `"format":3,`) || !strings.Contains(string(out), `"written":[]`) {
+	if !strings.Contains(string(out), `"format":4,`) || !strings.Contains(string(out), `"written":[]`) {
 		t.Errorf("with no file written: %s", out)
 	}
 }
@@ -541,5 +539,44 @@ func TestALockWithWrittenFilesReadsBackAsItWasWritten(t *testing.T) {
 	}
 	if !bytes.Equal(first, second) {
 		t.Errorf("written again:\n%s\nwas first:\n%s", second, first)
+	}
+}
+
+// TestTheLocksRowOfGragasHoldsAVersionAndFourSums: the row is read back as it
+// was written, and one with a version or a sum of another form, a system more or
+// a system less, or written as null is refused. Risk: a printed CI line that
+// takes a sum no release stated.
+func TestTheLocksRowOfGragasHoldsAVersionAndFourSums(t *testing.T) {
+	t.Parallel()
+	sum := func(c string) string { return strings.Repeat(c, 64) }
+	rec := aLock()
+	rec.Gragas = model.LockGragas{Version: "0.8.0", Sums: model.GragasSums{DarwinArm64: sum("a"), LinuxAmd64: sum("b"), LinuxArm64: sum("c"), WindowsAmd64: sum("d")}}
+	data, err := project.WriteLockRecord(rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := project.ReadLockRecord(project.LockPath, data)
+	if err != nil || !reflect.DeepEqual(got, rec) {
+		t.Fatalf("read %+v, %v; want %+v", got, err, rec)
+	}
+	row := `"gragas":{"sums":{"darwin_arm64":"` + sum("a") + `",`
+	for name, c := range map[string][2]string{
+		"a version with a v":      {`"version":"0.8.0"}`, `"version":"v0.8.0"}`},
+		"a prerelease":            {`"version":"0.8.0"}`, `"version":"0.8.0-rc.1"}`},
+		"three systems":           {row, `"gragas":{"sums":{`},
+		"five systems":            {row, row + `"freebsd_amd64":"` + sum("e") + `",`},
+		"a short sum":             {sum("b"), sum("b")[1:]},
+		"an upper case sum":       {sum("c"), sum("C")},
+		"the row written as null": {string(data[strings.Index(string(data), `"gragas":`):strings.Index(string(data), `,"package":`)]), `"gragas":null`},
+	} {
+		in := strings.Replace(string(data), c[0], c[1], 1)
+		if in == string(data) {
+			t.Errorf("%s: the case changed nothing in %s", name, data)
+			continue
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			lockRefused(t, []byte(in))
+		})
 	}
 }
