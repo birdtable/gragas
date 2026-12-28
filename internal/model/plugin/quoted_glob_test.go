@@ -22,6 +22,7 @@ func TestSameQuotes(t *testing.T) {
 		`stylelint '**/*.css'`: command,
 		`stylelint **/*.css`:   `stylelint **/*.css`,
 		`stylelint "**/*.css"`: command,
+		`echo \'**/*.css'`:     `echo \'**/*.css'`,
 	} {
 		if got := SameQuotes(text, command); got != want {
 			t.Errorf("%q: got %q, want %q", text, got, want)

@@ -200,7 +200,7 @@ func judgeQuotedGlob(m plugin.Tool) error {
 		return nil
 	}
 	if holds {
-		return &ManifestError{Path: "/wiring", Why: fmt.Sprintf("a line holds a quoted glob and needs does not name %s, so an engine without it would not refuse the plugin by name", plugin.Shown(plugin.FeatureQuotedGlob))}
+		return &ManifestError{Path: "/wiring", Why: fmt.Sprintf("a line holds a quoted glob and needs does not name %s", plugin.Shown(plugin.FeatureQuotedGlob))}
 	}
 	return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and no line holds a quoted glob: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureQuotedGlob))}
 }

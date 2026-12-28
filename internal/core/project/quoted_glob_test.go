@@ -13,6 +13,9 @@ func TestRunsAQuotedGlob(t *testing.T) {
 		"node_modules/.bin/stylelint **/*.css\n":                 false,
 		"node_modules/.bin/stylelint \"*.css\"\n":                false,
 		"echo \"" + "node_modules/.bin/stylelint '**/*.css'\"\n": false,
+		// An escaped quote opens nothing, so line 2 stays inside echo's quotes.
+		"echo \\'**/*.css' \"\n" + command + "\n'\n":                        false,
+		"echo \\'**/*.css' \"\nnode_modules/.bin/stylelint '**/*.css'\n'\n": false,
 	} {
 		if got, why := runs(heldText{text: text, ends: true}, command); got != want {
 			t.Errorf("%q: %v (%s), want %v", text, got, why, want)

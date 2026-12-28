@@ -33,10 +33,13 @@ func FillLine(line string, vals map[string]string) (string, error) {
 
 // SameQuotes is text with each quoted glob of command that it holds in single
 // quotes written in double quotes: a shell takes the two as one word. A glob
-// with no quote stays as it is, since the shell expands it.
+// with no quote stays as it is, since the shell expands it. Only a quote that
+// starts a word is rewritten: an escaped one opens nothing, and writing over it
+// would change what the text after it stands inside.
 func SameQuotes(text, command string) string {
 	for _, g := range quotedGlob.FindAllString(command, -1) {
-		text = strings.ReplaceAll(text, "'"+g[1:len(g)-1]+"'", g)
+		single := regexp.MustCompile(`(^|[ \t\n])` + regexp.QuoteMeta("'"+g[1:len(g)-1]+"'"))
+		text = single.ReplaceAllString(text, "${1}"+g)
 	}
 	return text
 }
