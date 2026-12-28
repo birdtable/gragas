@@ -32,7 +32,10 @@ func copyingStoreOf(t *testing.T, files map[string]string, fill ...string) (port
 	}
 	return hoststore.WithCache(files, &hoststore.Cache{
 		Dir: root, Version: "v1", Threshold: 1,
-		Lock: &hostfs.Lock{Dir: t.TempDir(), Clock: clock.Clock{}}, Writer: hostfs.Writer{Tree: tree},
+		// the scale tests are not about time: under the race detector a
+		// query over 20,000 rules passes the product's 10 s
+		QueryTime: 2 * time.Minute,
+		Lock:      &hostfs.Lock{Dir: t.TempDir(), Clock: clock.Clock{}}, Writer: hostfs.Writer{Tree: tree},
 		Report: func(msg string) { t.Errorf("the copy: %s", msg) },
 	}, fill...), string(root)
 }

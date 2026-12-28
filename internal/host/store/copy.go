@@ -90,6 +90,10 @@ type Cache struct {
 	// lines of the files that are not blank. Below it a Load writes its own
 	// private file and keeps no copy. The caller sets it.
 	Threshold int
+	// QueryTime is the time each query and the opening of a file may take, in
+	// place of maxTime. The wiring leaves it zero, which is maxTime: it is for
+	// a test of the program that is not about time.
+	QueryTime time.Duration
 	// Lock is taken on the version's folder, waiting for another process
 	// that builds there, so two never build at once. The wiring backs it
 	// with internal/host/fs's Lock.
@@ -124,7 +128,11 @@ type Cache struct {
 // purpose, since whoever can write the copy can write its digest. The change
 // that first calls WithCache holds that by a test.
 func WithCache(files map[string]string, c *Cache, fill ...string) port.Store {
-	return adapter{files: maps.Clone(files), mounts: slices.Clone(c.Mounts), fill: slices.Clone(fill), limits: limits(), cache: c}
+	l := limits()
+	if c.QueryTime > 0 {
+		l.Timeout = c.QueryTime
+	}
+	return adapter{files: maps.Clone(files), mounts: slices.Clone(c.Mounts), fill: slices.Clone(fill), limits: l, cache: c}
 }
 
 // loadFresh loads the files into a private folder and opens the store there.
