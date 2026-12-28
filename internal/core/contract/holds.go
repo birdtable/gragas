@@ -33,6 +33,8 @@ func ReadHolds(data []byte, s Schemas) (model.HoldsRecord, error) {
 		Waivers: mapped(doc.Waivers, func(w mc.HoldsDocumentWaivers) model.WaivedRule {
 			return model.WaivedRule{Rule: string(w.Rule), Path: string(w.Path), Until: string(w.Until)}
 		}),
+		OwnUnexplained: doc.OwnUnexplained,
+		Suppressed:     readSuppressed(doc.Suppressed),
 		Unjudged: mapped(doc.Unjudged, func(u mc.HoldsDocumentUnjudged) model.UnjudgedRulebook {
 			// a count not known is 0 here, copied: nothing is decided by it
 			return model.UnjudgedRulebook{Rulebook: string(u.Rulebook), As: string(u.As), Rules: *cmp.Or(u.Rules, new(0))}
@@ -41,6 +43,19 @@ func ReadHolds(data []byte, s Schemas) (model.HoldsRecord, error) {
 			return model.FilledPlace{Place: string(p.Place), Values: mapped(p.Values, func(v mc.Text) string { return string(v) })}
 		}),
 	}, nil
+}
+
+// readSuppressed is the rows of s, nil where the file says they were not
+// counted.
+func readSuppressed(s *[]mc.HoldsDocumentSuppressed) []model.SuppressedRule {
+	if s == nil {
+		return nil
+	}
+	out := []model.SuppressedRule{}
+	for _, r := range *s {
+		out = append(out, model.SuppressedRule{Rule: model.RuleID(r.Rule), Count: r.Count, Uncited: r.Uncited})
+	}
+	return out
 }
 
 // EncodeHolds is the canonical bytes of h. Every list is written in one
@@ -52,6 +67,15 @@ func EncodeHolds(h model.HoldsRecord) ([]byte, error) {
 		Holds:    mc.HoldsDocumentHolds{Held: h.Held, Half: h.Half, Reader: h.Reader, Open: []mc.HoldsDocumentHoldsOpen{}},
 		Waivers:  []mc.HoldsDocumentWaivers{},
 		Unjudged: []mc.HoldsDocumentUnjudged{},
+
+		OwnUnexplained: h.OwnUnexplained,
+	}
+	if h.Suppressed != nil {
+		rows := []mc.HoldsDocumentSuppressed{}
+		for _, r := range slices.SortedFunc(slices.Values(h.Suppressed), func(a, b model.SuppressedRule) int { return cmp.Compare(a.Rule, b.Rule) }) {
+			rows = append(rows, mc.HoldsDocumentSuppressed{Rule: mc.ID(r.Rule), Count: r.Count, Uncited: r.Uncited})
+		}
+		doc.Suppressed = &rows
 	}
 	for _, u := range h.Unjudged {
 		row := mc.HoldsDocumentUnjudged{Rulebook: mc.Text(u.Rulebook), As: mc.HoldsDocumentUnjudgedAs(u.As)}

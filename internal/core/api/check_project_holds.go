@@ -54,6 +54,22 @@ type holdsFrom struct {
 	mask     func(string) string
 	// others are the other rulebooks with rules the check did not judge.
 	others []model.UnjudgedRulebook
+	// own and suppressed are what the check found of the project's own lines.
+	own        []model.OwnEntry
+	suppressed []model.SuppressedRule
+	// counted says own holds every own line (model.ProjectCheck.OwnCounted)
+	counted bool
+}
+
+// whyNoRecord is why holdsRecord has no record of from.
+func whyNoRecord(from holdsFrom) string {
+	switch {
+	case from.refused != "":
+		return "a row of the readers table was refused"
+	case len(from.unopened) > 0:
+		return "not every tool's plugin could be asked"
+	}
+	return "the release refuses the pin's places"
 }
 
 // holdsRecord is the record of what from holds, without the digests of the
@@ -76,6 +92,16 @@ func holdsRecord(l project.Loaded, from holdsFrom) *model.HoldsRecord {
 		Held: sum.Held, Half: sum.Half, Reader: sum.Reader,
 		Open: []model.OpenRuleRecord{}, Waivers: liveWaivers(l, from),
 		Places: places, Unjudged: from.others,
+		Suppressed: from.suppressed,
+	}
+	if from.counted {
+		n := 0
+		for _, e := range from.own {
+			if e.Word == model.OwnAdded {
+				n++
+			}
+		}
+		out.OwnUnexplained = &n
 	}
 	for _, o := range sum.Open {
 		out.Open = append(out.Open, model.OpenRuleRecord{Rule: o.Rule, Why: o.Why})
@@ -195,7 +221,11 @@ func keepHolds(ctx context.Context, p port.Ports, l project.Loaded, ask ProjectA
 	case name == "":
 		return ""
 	case h == nil:
-		return name + " was not written: not every tool could be compared, so status has no count of this check"
+		why := "not every tool's plugin could be asked"
+		if read != nil && read.noRecord != "" {
+			why = read.noRecord
+		}
+		return name + " was not written: " + why + ", so status has no count of this check"
 	}
 	file := path.Join(l.Folder, name)
 	if _, err := p.Tree.ReadWithin(l.Root, file, maxHolds, port.SoleName); !errors.Is(err, fs.ErrNotExist) {

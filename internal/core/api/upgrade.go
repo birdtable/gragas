@@ -40,6 +40,9 @@ type UpgradeAsk struct {
 	// Line makes a command line of the plan; without it the plan names no
 	// install line.
 	Line LineMaker
+
+	// packages holds what the tags said in this run; Upgrade makes it.
+	packages *upgradePackages
 }
 
 // ErrNothingToUpgrade is an upgrade whose lock already holds its target, or
@@ -111,6 +114,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 	if err != nil {
 		return nil, nil, unreadNotReady(err)
 	}
+	ua.packages = &upgradePackages{}
 	first, err := readUpgrade(ctx, p, who, ua, names)
 	if r, stopped, err := upgradeEnding(err); stopped || err != nil {
 		return nil, r, err
@@ -238,7 +242,7 @@ func readMove(ctx context.Context, p port.Ports, who string, ua UpgradeAsk, said
 	if old, there := oldRecord(p.Tree, l, pask.Files.Waivers); there {
 		return upgrading{}, refusedUpgrade(advise(carryOver(old, besidePin(l, pask.Files.Waivers))), "%s, so the waivers in it are not among those the upgrade re-keys or closes", unread(old))
 	}
-	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash, publishers: ua.Publishers, said: said, say: say, line: ua.Line}
+	r := upgradeRead{p: p, l: l, lock: rec.Lock, lockFile: lockFile, ask: pask, given: ua.Version, givenHash: ua.ContentHash, publishers: ua.Publishers, packages: ua.packages, said: said, say: say, line: ua.Line}
 	w := upgradeWrite{r: r, by: model.Stamp{By: who, On: p.Clock.Now().UTC().Format(time.DateOnly)}, waivers: rec.Waivers}
 	if err := w.read(); err != nil {
 		return upgrading{}, err

@@ -246,6 +246,12 @@
     "summary": ""
   },
   {
+    "name": "HoldsDocumentSuppressed",
+    "kind": "const",
+    "signature": "zod schema; z.infer of it is the type of the same name",
+    "summary": ""
+  },
+  {
     "name": "HoldsDocumentUnjudgedAs",
     "kind": "const",
     "signature": "zod schema; z.infer of it is the type of the same name",

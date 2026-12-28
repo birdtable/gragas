@@ -65,11 +65,13 @@ func installedChecks(ctx context.Context, rulebook releaseAt, l project.Loaded, 
 	}
 	copies, refused := installedCopies(tree, l.Root, units, locates)
 	out = append(out, refused...)
+	var ofLock []string
 	for _, c := range copies {
 		if f, moved := movedBuild(tree, c, version); moved {
 			out = append(out, f)
 			continue
 		}
+		ofLock = append(ofLock, c.at)
 		out = append(out, heldInstalled(tree, l.Root, c.at, held.Files, theLock)...)
 	}
 	for _, l := range locates {
@@ -84,7 +86,7 @@ func installedChecks(ctx context.Context, rulebook releaseAt, l project.Loaded, 
 			"no installed build of release "+version+" was found for "+strings.Join(unread, ", ")+", so no installed file was held to the lock",
 			"install the project's packages where a package manager installs the release; a project that installs none has nothing to mend"))
 	}
-	return out, nil, unread, ""
+	return out, placeUnnamed(held, ofLock), unread, ""
 }
 
 // heldInstalled is a finding for each file that is not, below the folder dir of

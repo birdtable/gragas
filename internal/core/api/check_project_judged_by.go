@@ -43,6 +43,8 @@ type heldInputs struct {
 	lockName string
 	// failed is why the first file with no digest has none; it stops the write.
 	failed error
+	// noRecord is why the check has no record of how far the rules are held.
+	noRecord string
 }
 
 // newHeldInputs takes the digests of the project's own files before anything
@@ -87,6 +89,19 @@ func (j *heldInputs) note(name string) {
 		return
 	}
 	j.first[name] = sum
+}
+
+// noteBytes takes the digest of data, the bytes read of name, the first time
+// name is met.
+func (j *heldInputs) noteBytes(name string, data []byte) {
+	if j == nil {
+		return
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if _, seen := j.first[name]; !seen {
+		j.first[name] = digest.Prefixed(data)
+	}
 }
 
 // unsummed is why a file the check read has no digest, nil when all have one.

@@ -50,6 +50,9 @@ FoundTools
 Help
 HelpCommand
 Init
+# InitPackage: the installed package one run of init may take its release from,
+# and what the source said of it; the command makes one and hands it to each form.
+InitPackage
 JournalListing
 JournalRun
 Kept
