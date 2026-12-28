@@ -10,7 +10,7 @@ import (
 // fetchedFrom is the sentence of a plan that names the source. The screen is
 // wrapped before the run's folder is masked, so the breaks round the source
 // can move with the length of its path.
-var fetchedFrom = regexp.MustCompile(`fetched\s+from\s+<source>\s+and\s+held\s+to\s+t2:`)
+var fetchedFrom = regexp.MustCompile(`fetched\s+from\s+<source>\s+and\s+held\s+to\s+(t2:\S+),\s+which\s+its\s+tag\s+states`)
 
 // TestAFreshPlanShowsWhatGoesAndWritesNothing: the built binary in a project
 // whose placed preset a person changed. init, preset and, over a next release,
@@ -35,7 +35,7 @@ func TestAFreshPlanShowsWhatGoesAndWritesNothing(t *testing.T) {
 		ends(t, name, r, 6, "a line of the team's own", "and one more",
 			"nothing was changed: --fresh replaces a file only after a yes at a terminal")
 		got := strings.ReplaceAll(scrub(transcript(args, r), dir), source.bare, "<source>")
-		got = fetchedFrom.ReplaceAllString(got, "fetched from\n  <source>\n  and held to\n  t2:")
+		got = fetchedFrom.ReplaceAllString(got, "fetched from\n  <source>\n  and held to\n  $1, which its\n  tag states")
 		// a release's sums move with the day of the run
 		goldenShown(t, name, releaseDay.ReplaceAllString(releaseSum.ReplaceAllString(got, "$1:<sum>"), "<day>"))
 		if now := read(t, dir, placedPreset); now != changed {
