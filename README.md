@@ -124,7 +124,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas explorer` | Write the explorer for this rulebook into a folder |
 | `gragas handbook` | Read gragas's handbook |
 | `gragas prove` | Run every rule's pairs through its tool and write the proof grid |
-| `gragas release` | Write the rulebook's release folder and print its fingerprint. Takes tag |
+| `gragas release` | Write the rulebook's release folder and print its fingerprint. Takes tag, review |
 | `gragas withdraw` | Withdraw a release that should not be used |
 | `gragas init` | Set up a project or a rulebook |
 | `gragas status` | Say what applies to this project and which versions are in play |
@@ -140,6 +140,8 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas cache` | List what gragas keeps in its cache or clear it. Takes list, clear |
 
 <!-- commands:end -->
+
+A project in a folder below its repository's root is not served yet where a tool needs a line in its config, as ESLint, the TypeScript compiler and ast-grep do. Set gragas up at the repository's root: run `gragas init` there and the install lines it prints. `gragas check` then reads the tools' configs at the root; a `tsconfig.json` in a folder that is no package's is not read.
 
 ## The checks
 

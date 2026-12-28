@@ -70,6 +70,9 @@ func (s *session) initPlaces(ctx context.Context, cmd *cobra.Command, f initFlag
 	if err != nil {
 		return s.end(ending{word: model.Failed, what: "the working folder could not be opened: " + err.Error(), steps: model.StepsOf(err)})
 	}
+	if err := s.askCompiler(); err != nil {
+		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
+	}
 	pask := kitSession{s}.projectAsk(string(here))
 	pask.Fresh = freshGiven(cmd)
 	s.applied = applyGiven(cmd)

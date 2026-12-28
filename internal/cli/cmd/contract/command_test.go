@@ -82,6 +82,9 @@ func (s *session) RuleEdit(context.Context, kit.Cmd, model.EditStoredRule) int  
 func (s *session) RulePromote(context.Context, kit.Cmd, model.PromoteStoredRule) int { return 0 }
 func (s *session) RuleDemote(context.Context, kit.Cmd, model.DemoteStoredRule) int   { return 0 }
 func (s *session) RuleRetire(context.Context, kit.Cmd, model.RetireStoredRule) int   { return 0 }
+func (s *session) ReleaseReview(context.Context, kit.Cmd, string, string, model.ReleaseRequest) int {
+	return 0
+}
 func (s *session) DecisionSupersede(context.Context, kit.Cmd, model.SupersedeDecision) int {
 	return 0
 }

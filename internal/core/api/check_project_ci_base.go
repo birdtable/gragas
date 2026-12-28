@@ -37,7 +37,7 @@ func cannotTell(ctx context.Context, in wiredProject, mask func(string) string, 
 	shown := shownWiring(mask, u.command)
 	f := gateFinding(model.GateWiringMissing, "the CI step of "+mask(u.tool), "", 0,
 		"at the merge base "+mask(file)+" ran "+strconv.Quote(shown)+" in a way gragas follows, and now "+row.Msg,
-		"add the step to your CI: "+shown+"; or, where a script of yours runs "+mask(u.tool)+", write a waiver of the rule whose path is that script")
+		"add the step to your CI: "+shown+"; or, where a script of yours runs "+mask(u.tool)+", write a waiver for each rule it holds, whose path is that script")
 	out.Findings = append(out.Findings, ruleFinding(string(u.rules[0]), f))
 	return out
 }

@@ -123,6 +123,9 @@ func planSeveral(s kit.Session, of several, shown []model.PluginApproval) int {
 	}
 	pending := 0
 	lead := slices.Clone(of.lead)
+	if said := shown[0].Copy; said != "" {
+		lead = append(lead, model.List{Items: []string{"copy         " + said}})
+	}
 	for _, a := range shown {
 		if !a.Approved {
 			pending++

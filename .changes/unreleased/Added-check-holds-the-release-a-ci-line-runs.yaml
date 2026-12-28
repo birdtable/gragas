@@ -1,0 +1,6 @@
+kind: Added
+body: >-
+    Where a tool's CI line runs a file of the installed release, `check` holds
+    that copy to the lock, and ends with the finding `release-not-held` where it
+    could not. The finding says why and what to do.
+time: 2026-12-27T22:30:00Z

@@ -25,10 +25,19 @@ const (
 	// Undecided is a rule whose answer turns on the kind, in a folder that
 	// declares none: it is never counted as held.
 	Undecided
+	// LeftOut is a rule the project leaves out by a line of its own, listed for
+	// as long as the line stands.
+	LeftOut
+	// NotTaken is a rule the project does not take from its rulebook.
+	NotTaken
+	// Tie is a rule two equal lines of the project answer differently: it is
+	// asked, and never counted as held.
+	Tie
 )
 
 // Applied is a rule's verdict in a folder. By, Kind are the exemption that
-// lifted an Exempt rule and the declared kind that did. Files are the globs a
+// lifted an Exempt rule and the declared kind that did; By.Reason is also why
+// a LeftOut rule is left out. Files are the globs a
 // rule scoped by files holds in, and Except the exemptions that take files
 // away from an InScope one.
 type Applied struct {

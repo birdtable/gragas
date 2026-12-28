@@ -92,7 +92,7 @@ func runsWith(c *cobra.Command, login string, args, more []string) [][]string {
 // arguments.
 func changing() map[string][]string {
 	return map[string][]string{
-		"waive": {"go.style.1"}, "baseline": {"old"}, "withdraw": {"1.0.0"}, "upgrade": nil, "preset": nil, "release": nil,
+		"waive": {"go.style.1"}, "baseline": {"old"}, "withdraw": {"1.0.0"}, "upgrade": nil, "preset": nil, "release": nil, "release review": {"no-loops"},
 		"rule new": nil, "rule edit": {"go.style.1"}, "rule promote": {"go.style.1"}, "rule demote": {"go.style.1"}, "rule retire": {"go.style.1"},
 		"plugin add": {"bundle"}, "plugin upgrade": {"bundle", "demo"}, "plugin record": {"bundle"},
 	}
@@ -101,9 +101,10 @@ func changing() map[string][]string {
 // needed are the flags a command asks for before it plans.
 func needed() map[string][]string {
 	return map[string][]string{
-		"rule new":    {"--concern", "go.style", "--statement", "Name returns.", "--strength", "should"},
-		"rule demote": {"--reason", "It is not ready."},
-		"rule retire": {"--reason", "It is not ready."},
+		"release review": {"--reviewer", "me"},
+		"rule new":       {"--concern", "go.style", "--statement", "Name returns.", "--strength", "should"},
+		"rule demote":    {"--reason", "It is not ready."},
+		"rule retire":    {"--reason", "It is not ready."},
 	}
 }
 

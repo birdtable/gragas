@@ -186,6 +186,9 @@ func (s *session) presetProject(ctx context.Context, c *cobra.Command, check boo
 	}
 	pask := k.projectAsk(string(here))
 	pask.Fresh = freshGiven(c)
+	if err := s.askCompiler(); err != nil {
+		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
+	}
 	rep, version, err := coreapi.ProjectPresetCheck(ctx, world, string(here), pinPath, pask)
 	if err != nil {
 		return s.presetNotReady(err)

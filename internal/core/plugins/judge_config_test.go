@@ -98,3 +98,43 @@ func TestTheConfigNamesPlainFiles(t *testing.T) {
 		}
 	}
 }
+
+// TestAConfigMayLieBelowTheGithubFolder: a path of exactly two steps in files
+// and beside may begin with .github, and nothing else of git's passes there
+// or anywhere a plugin's file is placed. Risk: a plugin reads git's own files,
+// or writes below .github.
+func TestAConfigMayLieBelowTheGithubFolder(t *testing.T) {
+	t.Parallel()
+	with := func(c plugin.ToolConfig) plugin.Tool {
+		m := placing()
+		m.Config = &c
+		return m
+	}
+	both := plugin.ToolConfig{Files: []string{".github/actionlint.yaml", ".github/.lint.yml"}, Beside: []string{".github/zizmor.yml"}}
+	if err := plugins.Judge(with(both)); err != nil {
+		t.Fatalf("a config below .github is refused: %v", err)
+	}
+	for _, name := range []string{
+		".github", ".github/workflows/x.yml", ".GitHub/x", ".git/config", ".github/.gitconfig",
+		".github/.gragas", "x/.github/y",
+	} {
+		for at, c := range map[string]plugin.ToolConfig{
+			"/config/files/0":  {Files: []string{name}},
+			"/config/beside/0": {Files: []string{"a"}, Beside: []string{name}},
+		} {
+			var refused *plugins.ManifestError
+			if err := plugins.Judge(with(c)); !errors.As(err, &refused) || refused.Path != at {
+				t.Errorf("%s: %v, want it refused at %s", name, err, at)
+			}
+		}
+	}
+	as := with(plugin.ToolConfig{Files: []string{"a"}, RuleFiles: &plugin.ConfigRules{Dirs: "d", Ext: []string{".yml"}, As: ".github/x.yml"}})
+	placed := placing()
+	placed.Place[0] = ".github/x.yml"
+	for at, m := range map[string]plugin.Tool{"/config/rule_files/as": as, "/place/0": placed} {
+		var refused *plugins.ManifestError
+		if err := plugins.Judge(m); !errors.As(err, &refused) || refused.Path != at {
+			t.Errorf("%v, want it refused at %s", err, at)
+		}
+	}
+}

@@ -17,13 +17,29 @@ import (
 func TestCheckNamesTheImportAProgramConfigLost(t *testing.T) {
 	t.Parallel()
 	const target = "./.gragas/presets/standin/standin.conf"
+	const imported = "import\tgragas\tfrom\t\"" + target + "\";\n"
 	for name, c := range map[string]struct {
 		config string
 		want   int
+		// says is what the finding holds, the two lines where it is nil
+		says []string
 	}{
-		"the import is gone":      {config: "a off\n", want: 1},
-		"the import is commented": {config: "//import\"" + target + "\"\na off\n", want: 1},
-		"the import is there":     {config: "import\"" + target + "\"\na off\n"},
+		"the import is gone":               {config: "a off\n", want: 1},
+		"the import is commented":          {config: "//import\"" + target + "\"\na off\n", want: 1},
+		"the import is there":              {config: "import\"" + target + "\"\na off\n"},
+		"the import is in a block comment": {config: "/*\n" + imported + "*/\na off\n", want: 1},
+		"the import is not spread":         {config: imported + "a off\n", want: 1, says: []string{"does not use gragas", "add ...gragas,"}},
+		"the spread is commented":          {config: imported + "/*...gragas,*/\n//...gragas,\na off\n", want: 1, says: []string{"add ...gragas,"}},
+		"another name is not spread":       {config: "const\tours\t=\trequire(\"" + target + "\");\na off\n", want: 1, says: []string{"add ...ours,"}},
+		"the import is spread":             {config: imported + "...gragas,\na off\n"},
+		"the import is used unspread":      {config: imported + "extends:[gragas],\na off\n"},
+		"a glob is no comment":             {config: "files:[\"**/*.ts\"],\n" + imported + "...gragas,\n/*end*/\na off\n"},
+		"a template holds the name":        {config: imported + "message:`use,gragas`,\na off\n"},
+		"a slash hides what follows":       {config: imported + "n:2/1,\na off\n"},
+		"a slash and the import is gone":   {config: "n:2/1,\na off\n", want: 1},
+		"the name is used in a template":   {config: imported + "message:`${gragas}`,\na off\n"},
+		"a regex holds a backtick":         {config: imported + "ignores:[/`/],\n...gragas,\na off\n"},
+		"a regex holds a comment's opener": {config: imported + "ignores:[/[/*]/],\n...gragas,\na off\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -54,7 +70,11 @@ func TestCheckNamesTheImportAProgramConfigLost(t *testing.T) {
 				t.Fatalf("findings of the line = %+v, want %d; all %+v, not checked %+v", said, c.want, got.Findings, got.NotChecked)
 			}
 			for _, f := range said {
-				for _, part := range []string{`import gragas from "` + target + `";`, "...gragas,", "standin.yml"} {
+				says := c.says
+				if says == nil {
+					says = []string{`import gragas from "` + target + `";`, "...gragas,"}
+				}
+				for _, part := range append(says, "standin.yml") {
 					if !strings.Contains(f.Msg, part) {
 						t.Errorf("the finding says %q, want %q in it", f.Msg, part)
 					}

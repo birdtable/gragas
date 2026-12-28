@@ -53,8 +53,8 @@ func (u *unitSigns) look(signs []model.Sign, p string, read manifestReader) {
 	}
 	// the name alone too, so a sign counts in any folder of the unit
 	for _, s := range project.Seen(signs, []string{p, path.Base(p)}, deps) {
-		if u.parts[s.Part] == "" {
-			u.parts[s.Part] = p
+		if u.parts[s.Tag] == "" {
+			u.parts[s.Tag] = p
 		}
 	}
 }
@@ -63,6 +63,7 @@ func (u *unitSigns) look(signs []model.Sign, p string, read manifestReader) {
 // above it, and of none under a nested project.
 func signsOf(signs []model.Sign, tracked func() audit.TrackedFiles, units []unit, nested []string, read manifestReader) func(int) unitSigns {
 	seen := map[int]unitSigns{}
+	signs = project.SignsIn(signs, model.PartDimension)
 	return func(i int) unitSigns {
 		if got, ok := seen[i]; ok {
 			return got
@@ -107,7 +108,7 @@ func noSign(signs []model.Sign, got unitSigns, dir string, parts []string, said 
 	}
 	none := got.unread == ""
 	for _, part := range parts {
-		if !slices.ContainsFunc(signs, func(s model.Sign) bool { return s.Part == part }) {
+		if !slices.ContainsFunc(signs, func(s model.Sign) bool { return s.Dimension == model.PartDimension && s.Tag == part }) {
 			none = false
 		}
 		if file := got.parts[part]; file != "" {

@@ -35,6 +35,13 @@ export const HoldsDocumentPlaces = z.strictObject({
 });
 export type HoldsDocumentPlaces = z.infer<typeof HoldsDocumentPlaces>;
 
+export const HoldsDocumentSuppressed = z.strictObject({
+  rule: Id,
+  count: z.number().int().min(1),
+  uncited: z.number().int().min(0),
+});
+export type HoldsDocumentSuppressed = z.infer<typeof HoldsDocumentSuppressed>;
+
 export const HoldsDocumentUnjudgedAs = z.enum(["parent", "import"]);
 export type HoldsDocumentUnjudgedAs = z.infer<typeof HoldsDocumentUnjudgedAs>;
 
@@ -61,6 +68,8 @@ export const HoldsDocument = z.strictObject({
   made_over: z.array(HoldsDocumentMadeOver),
   holds: HoldsDocumentHolds,
   places: z.array(HoldsDocumentPlaces).default([]),
+  own_unexplained: z.number().int().min(0).nullable(),
+  suppressed: z.array(HoldsDocumentSuppressed).nullable(),
   unjudged: z.array(HoldsDocumentUnjudged),
   waivers: z.array(HoldsDocumentWaivers),
 });

@@ -119,7 +119,7 @@ func (r toolReader) configFile(unit string) (file, missing, why string, err erro
 	if err != nil {
 		return "", "", "", fmt.Errorf("open the repository: %w", err)
 	}
-	if why = otherCase(repo, unit, path.Dir(file), tool, slices.Concat(c.Files, c.Beside)); why != "" || file != "" {
+	if why = otherCase(repo, unit, configFolder(file, c.Files), tool, slices.Concat(c.Files, c.Beside)); why != "" || file != "" {
 		if why != "" {
 			file = ""
 		}
@@ -142,28 +142,6 @@ func (r toolReader) nearest(unit string, names []string) (string, error) {
 		return "", nil
 	}
 	return got[0].Path, nil
-}
-
-// otherCase is why which config tool reads is not known: a name of unit or a
-// folder above it, as far as top, that is one of want in another letter case.
-// A folder that cannot be listed is said too.
-func otherCase(repo fs.FS, unit, top, tool string, want []string) string {
-	for dir := path.Join(".", unit); ; dir = path.Dir(dir) {
-		listed, err := fs.ReadDir(repo, dir)
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
-			return "the folder " + dir + " cannot be listed, so which config " + tool + " reads is not known"
-		}
-		for _, e := range listed {
-			for _, w := range want {
-				if e.Name() != w && model.SameName(e.Name(), w) {
-					return path.Join(dir, e.Name()) + " differs from " + w + " by case alone, and a disk that folds case gives it to " + tool
-				}
-			}
-		}
-		if dir == top || dir == "." {
-			return ""
-		}
-	}
 }
 
 // ruleConfig is the rules of the rule files the config at file names.

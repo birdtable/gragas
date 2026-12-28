@@ -104,14 +104,18 @@ func (c *placedCheck) besideModule(repo fs.FS, tool string, l plugin.AddLine) {
 		"; the line imports " + plugin.Shown(l.Target) + " and was asked for in " + file)
 }
 
-// lostImport adds the finding of a program that no longer names what l imports
-// and in which a must rule of tool was found not held, with the lines init
+// lostImport adds the finding of a program that no longer names what l imports,
+// or imports it under a name nothing uses, and in which a must rule of tool was found not held, with the lines init
 // prints. With every rule held it may load it by another road, so nothing is
 // said.
 func (c *placedCheck) lostImport(repo fs.FS, tool string, l plugin.AddLine) {
 	file := lineFile(c.l.Folder, l.File)
 	text, err := readCapped(repo, file)
-	if err != nil || namesInCode(text, strings.TrimPrefix(l.Target, "./")) {
+	if err != nil {
+		return
+	}
+	named, unused := importUse(string(text), strings.TrimPrefix(l.Target, "./"))
+	if named && unused == "" {
 		return
 	}
 	must, _ := c.mustAt(tool, l)
@@ -132,20 +136,16 @@ func (c *placedCheck) lostImport(repo fs.FS, tool string, l plugin.AddLine) {
 		}
 	}
 	add := moduleLines(tool, l.Target, n, wired{repo: projectFolder(repo, c.l.Folder)}, l.File)
-	c.out.Findings = append(c.out.Findings, gateFinding(model.GateWiringMissing, "the config of "+tool, file, 0,
-		tool+": the rules placed for it are not in force: "+file+" does not import "+plugin.Shown(l.Target)+
-			"; add "+add[0].Text+" ("+add[0].Where+") and "+add[1].Text+" ("+add[1].Where+")",
-		"add the lines to "+file))
-}
-
-// namesInCode says whether a line of text that is no line comment holds want.
-func namesInCode(text, want string) bool {
-	for line := range strings.SplitSeq(text, "\n") {
-		if strings.Contains(line, want) && !strings.HasPrefix(strings.TrimSpace(line), "//") {
-			return true
-		}
+	why := file + " does not import " + plugin.Shown(l.Target) +
+		"; add " + add[0].Text + " (" + add[0].Where + ") and " + add[1].Text + " (" + add[1].Where + ")"
+	fix := "add the lines to " + file
+	if named {
+		why = file + " imports " + plugin.Shown(l.Target) + " and does not use " + plugin.Shown(unused) +
+			"; add ..." + plugin.Shown(unused) + ", (" + add[1].Where + ")"
+		fix = "add the line to " + file
 	}
-	return false
+	c.out.Findings = append(c.out.Findings, gateFinding(model.GateWiringMissing, "the config of "+tool, file, 0,
+		tool+": the rules placed for it are not in force: "+why, fix))
 }
 
 // judgeLine adds the finding or the row of the one line l, which loads placed.
