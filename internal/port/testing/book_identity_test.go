@@ -13,9 +13,9 @@ import (
 // Planted failure: the rows of the signs are not written.
 func TestAHeldBookKeepsItsSigns(t *testing.T) {
 	t.Parallel()
-	book := model.Book{Signs: []model.Sign{{Part: "go", Pattern: "go.mod"}, {Part: "web", Dependency: "react"}}}
+	book := model.Book{Signs: []model.Sign{{Dimension: "kind", Tag: "cli", Pattern: "main.go"}, {Dimension: "part", Tag: "web", Dependency: "react"}}}
 	got := porttest.BookRows(map[string]string{"signs": "signs"}, book)["signs"].Rows
-	want := [][]any{{"go", "go.mod", ""}, {"web", "", "react"}}
+	want := [][]any{{"kind", "kind.cli", "main.go", ""}, {"part", "web", "", "react"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the rows of the signs are %v, want %v", got, want)
 	}

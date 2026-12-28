@@ -17,6 +17,12 @@ type HoldsRecord struct {
 	Places             []FilledPlace
 	// Unjudged are the other rulebooks with rules the check did not judge.
 	Unjudged []UnjudgedRulebook
+	// OwnUnexplained is how many of the project's own linter lines no rule
+	// explains, in the configs of its root and its packages' folders, and Suppressed what it silences, by rule. Each is nil where
+	// not counted, since something it counts was not looked at: 0 and an
+	// empty list say none was found.
+	OwnUnexplained *int
+	Suppressed     []SuppressedRule
 }
 
 // UnjudgedRulebook is another rulebook with rules in force that no run of a

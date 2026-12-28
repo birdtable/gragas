@@ -182,7 +182,7 @@ func notRunFix(why model.Reason) string {
 	case model.ReasonLimitHit:
 		return "make the binding's run fit its limits, or raise them, then prove it again"
 	case model.ReasonToolFailed:
-		return "mend what the tool said, then prove the binding again"
+		return "mend what prove says of it, then prove the binding again"
 	case model.ReasonNoPair:
 		return "add an example pair to the binding, then prove it again"
 	}

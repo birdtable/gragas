@@ -33,6 +33,10 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 	p.Exempt = slices.Clone(p.Exempt)
 	p.NotChecked, p.Own, p.ProjectChecks = slices.Clone(p.NotChecked), slices.Clone(p.Own), slices.Clone(p.ProjectChecks)
 	p.Recorded = slices.Clone(p.Recorded)
+	p.Suppressed = slices.Clone(p.Suppressed)
+	for i := range p.Suppressed {
+		p.Suppressed[i].Rule = model.RuleID(say(string(p.Suppressed[i].Rule)))
+	}
 	p.Given, p.FileSets = slices.Clone(p.Given), slices.Clone(p.FileSets)
 	for i := range p.Exempt {
 		text(&p.Exempt[i])

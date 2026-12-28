@@ -228,7 +228,7 @@ func TestCheckProjectReadsAstGrepsRuleFiles(t *testing.T) {
 	}{
 		"as the rulebook's":        {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": asSet}},
 		"stricter, deeper":         {files: map[string]string{"sgconfig.yaml": sgconfig, "rules/sub/a.yaml": strings.Replace(asSet, "warning", "error", 1)}},
-		"no config":                {files: map[string]string{"rules/a.yml": asSet}, finding: "sgconfig.yml: go.errors.1 (ast-grep no-eval): there is no sgconfig.yml"},
+		"no config":                {files: map[string]string{"rules/a.yml": asSet}, finding: "sgconfig.yml: go.errors.1 (ast-grep): there is no sgconfig.yml: check looks for sgconfig.yml or sgconfig.yaml at the root of the repository, so 1 rule is not held: go.errors.1 (no-eval)"},
 		"no such rule":             {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": strings.Replace(asSet, "no-eval", "other", 1)}, finding: absent},
 		"not an ending":            {files: map[string]string{"sgconfig.yml": sgconfig, "rules/a.YML": asSet, "rules/b.txt": asSet}, finding: absent},
 		"a hidden file":            {files: map[string]string{"sgconfig.yml": sgconfig, "rules/.a.yml": asSet}},

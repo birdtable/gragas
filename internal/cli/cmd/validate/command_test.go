@@ -237,6 +237,9 @@ func (s *session) Undo(context.Context, kit.Cmd) int                            
 func (s *session) Bind(context.Context, kit.Cmd, model.BindStoredRule) int                 { return 0 }
 func (s *session) Rebind(context.Context, kit.Cmd, model.RebindRule) int                   { return 0 }
 func (s *session) Unbind(context.Context, kit.Cmd, model.UnbindRule) int                   { return 0 }
+func (s *session) ReleaseReview(context.Context, kit.Cmd, string, string, model.ReleaseRequest) int {
+	return 0
+}
 
 func (s *session) Conflicts(context.Context) (model.ConflictsListing, error) {
 	return model.ConflictsListing{}, nil

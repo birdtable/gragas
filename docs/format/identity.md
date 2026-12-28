@@ -44,7 +44,7 @@ Schema: [identity.schema.json](../../internal/host/assets/format/schema/v3/ident
 | `governance.checker_second_reviewer` | no | Whether checker code needs a second reviewer: one of `owners` other than its publisher |
 | `governance.checker_proof` | no | `isolated` or `sandboxed`: the proof level checker code from a third party must reach |
 | `governance.decision_required` | yes | Whether a promotion to trial or active needs a recorded decision |
-| `governance.trial_releases` | yes | The longest a trial lasts, in releases, at least 1 |
+| `governance.trial_releases` | yes | The releases a trial's window takes, at least 1; the window takes 30 days too |
 | `governance.review_days` | yes | The default cadence of a rule's `review_by`, in days, at least 1 |
 | `tested` | no | The set a release was proven with. Proposed by the proof and fixed at the release's yes |
 | `tested.tools` | no | The tools and the version of each |

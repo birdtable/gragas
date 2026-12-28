@@ -74,7 +74,9 @@ func judgeConfigNames(tool string, c *plugin.ToolConfig) error {
 
 // judgeConfigPath holds a name of files or beside to names joined by /, each
 // as judgeConfigName says, so a path never leaves the folder it is read in.
-// own passes only as a whole path, the file at the folder's root.
+// own passes only as a whole path, the file at the folder's root. A path of
+// two steps may begin with .github, byte for byte: gragas reads a config there
+// and writes to no path of files or beside.
 func judgeConfigPath(at, path, own string) error {
 	if len(path) > maxPlaceName {
 		return &ManifestError{Path: at, Why: plugin.Shown(path) + " is longer than a path of a file may be"}
@@ -82,7 +84,11 @@ func judgeConfigPath(at, path, own string) error {
 	if strings.Contains(path, "/") {
 		own = ""
 	}
-	for step := range strings.SplitSeq(path, "/") {
+	steps := strings.Split(path, "/")
+	if len(steps) == 2 && steps[0] == ".github" {
+		steps = steps[1:]
+	}
+	for _, step := range steps {
 		if err := judgeConfigName(at, step, own); err != nil {
 			return err
 		}

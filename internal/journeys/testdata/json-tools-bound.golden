@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "contract": "3.0",
+  "contract": "3.1",
   "command": "tools",
   "word": "not ready",
   "unserved": [

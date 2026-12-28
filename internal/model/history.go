@@ -46,8 +46,9 @@ type HistoryEntry struct {
 	// Before is the entity's lifecycle fields before the change; nil when the
 	// entity is new. Decides.
 	Before *Lifecycle `json:"before,omitempty"`
-	// After is the entity's lifecycle fields after the change. Decides.
-	After Lifecycle `json:"after"`
+	// After is the entity's lifecycle fields after the change; none on
+	// an entry that changes no lifecycle, as a review's. Decides.
+	After Lifecycle `json:"after,omitzero"`
 	// Who made the change. Display only.
 	Who string `json:"who"`
 	// When it was made, as UTC text to the second. Display only.

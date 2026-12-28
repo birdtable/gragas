@@ -45,7 +45,7 @@ func projectText(k model.GateKind) string {
 	case model.GatePlacedOutOfDate:
 		return "A placed file is as gragas placed it, and the lock's release would now write another"
 	case model.GateNotJudged:
-		return "A setting of a tool's config is not judged: it differs from the rulebook's in no known direction, or it was not read whole"
+		return "A rule that nothing judged, or a setting of a tool's config that is not judged: it differs from the rulebook's in no known direction or was not read whole"
 	case model.GateUnreadRecord:
 		return "A waivers or baselines file of an earlier gragas is no longer read"
 	case model.GateProjectCheckMissing:
@@ -73,6 +73,8 @@ func lockText(k model.GateKind) string {
 	switch k {
 	case model.GateUpgradeOwed:
 		return "The lock holds another release than the pin: an upgrade's yes is owed"
+	case model.GateReleaseNotHeld:
+		return "A tool's CI line runs a file of the installed release, and that copy could not be held to the lock"
 	case model.GateLockChanged:
 		return "The lock holds its release to another fingerprint than at the merge base, and one release has one fingerprint"
 	default:

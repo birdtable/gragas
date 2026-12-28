@@ -23,6 +23,8 @@ type ProjectInit struct {
 	// for. With no manifest name the project is one package.
 	Files       ProjectNames
 	OpenHistory func() (port.History, error)
+	// Fresh is --fresh: a changed placed file is replaced.
+	Fresh bool
 	// Rulebook is the rulebook's short name.
 	Rulebook string
 	// Source is where the release is fetched from: a git host, a mirror or a
@@ -39,6 +41,9 @@ type ProjectInit struct {
 	packages func(model.Book, []string) []project.Scope
 	// Publishers are the publishers of checks the command says yes to.
 	Publishers []string
+	// Installed is the installed package the command names and what this run knows
+	// of it, one value for every form of a run. Nil names none.
+	Installed *InitPackage
 	// Moves says the command moves the parts of a pinned project (PartsToMove):
 	// Parts are those it is to follow, and the other answers are the pin's.
 	Moves bool
@@ -75,6 +80,8 @@ type ProjectInit struct {
 	unread error
 	// list is what the plan read of the withdrawn list.
 	list initList
+	// taken is what the plan says and writes of the installed package.
+	taken packageTaken
 }
 
 const (
@@ -132,12 +139,9 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
 		}
 		f.say = say
-		got, err := readRelease(ctx, p, f)
+		f, got, err := f.reading(ctx, p)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
-		}
-		if f.ContentHash == "" {
-			f.ContentHash = got.held.Hash
 		}
 		if f, err = f.readingList(ctx, p, root, got.book.Identity.Kind); err != nil {
 			return model.Plan{}, err
@@ -191,13 +195,18 @@ func lockPath() string { return projectLockPath }
 
 // readRelease is the release the form names, read by the one path that holds a
 // pinned release to its hash: fetched into the cache when the form's releases
-// say so, and otherwise read from it alone.
+// say so, and otherwise read from it alone. A named installed package may stand
+// for the source (InitPackage.read). The hash of a move of the parts is the
+// lock's, which nobody typed, and a refusal of it says so.
 func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedRelease, error) {
 	if f.unread != nil {
 		return pinnedRelease{}, f.unread
 	}
-	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: "--content-hash", engine: &f.Engine}
-	return readPinned(ctx, p, f.Releases, pin)
+	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: contentHashFlag, engine: &f.Engine}
+	if f.moved != nil {
+		pin.field = lockFingerprint
+	}
+	return f.Installed.read(ctx, p, f.Releases, pin, f.moved != nil)
 }
 
 // AtItsHash is f with the content hash of the release it names, read as the
@@ -211,11 +220,12 @@ func (f ProjectInit) AtItsHash(ctx context.Context, p port.Ports, root model.Roo
 		return f
 	}
 	// a form the pin refuses reads nothing, its --from source least of all
-	if _, err := f.overPin(ctx, p, root); err != nil {
+	over, err := f.overPin(ctx, p, root)
+	if err != nil {
 		f.unread = err
 		return f
 	}
-	got, err := readRelease(ctx, p, f)
+	got, err := readRelease(ctx, p, over)
 	if err != nil {
 		f.unread = err
 		return f

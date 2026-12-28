@@ -2250,6 +2250,22 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/scaletest$
+        layer-pinedit:
+          list-mode: lax
+          files: ["**/internal/pinedit/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.layers.7, arch.layers.11: internal/pinedit is a leaf and imports nothing of gragas's; it reads no file, so what it writes is a function of the bytes and the change handed in"
+          allow:
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/pinedit$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-model-contract:
           list-mode: lax
           files: ["**/internal/model/contract/**"]
@@ -4290,6 +4306,34 @@ linters:
             - strings$
             - github.com/birdtable/gragas
             - github.com/bmatcuk/doublestar/v4
+          deny:
+            - pkg: os
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: os/exec
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net$
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: net/http
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: syscall
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: unsafe
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+            - pkg: plugin
+              desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"
+        pure-pinedit:
+          list-mode: strict
+          files: ["**/internal/pinedit/**", "!$test"]
+          allow:
+            - bytes$
+            - encoding/json$
+            - errors$
+            - fmt$
+            - io$
+            - slices$
+            - strconv$
+            - strings$
+            - github.com/birdtable/gragas
           deny:
             - pkg: os
               desc: "arch.ports.1: the core reaches the operating system, the network and other programs only through a port"

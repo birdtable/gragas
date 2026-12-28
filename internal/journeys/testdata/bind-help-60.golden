@@ -15,6 +15,11 @@ $ gragas bind --help
   bound to already and a rule with no example pair are
   refused.
 
+  --value is the value the entry is given, as JSON or as
+  text. A tool
+  that keeps each rule in a file of its own takes the rule's
+  body there.
+
   A rule with no pair takes one from --bad and --good, two
   files or
   two folders, which bind copies below pairs/ and names on
@@ -57,5 +62,6 @@ $ gragas bind --help
     --rung        How the entry holds the rule
     --severity    How loudly the tool reports it (error)
     --target      What the entry is about (source)
+    --value       The value of the entry, as JSON or text
 
 --- stderr

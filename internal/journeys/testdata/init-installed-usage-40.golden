@@ -1,0 +1,10 @@
+$ gragas init --kind project --installed ../demo
+--- exit 2
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  usage      --installed is the name of
+  an installed package, as its
+  package.json says it
+    gragas help init
+--- stderr

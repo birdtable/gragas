@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/release"
@@ -95,8 +96,8 @@ func TestAPromoteNamesWhatTheRuleLacks(t *testing.T) {
 }
 
 // TestATrialEndsOnlyAfterAReleaseThatHoldsIt: a must goes to trial, and on to
-// active only once a release tag holds the entry that put it on trial, and no
-// more tags than trial_releases. A tag made before the trial opens no way, and
+// active only once a release tag holds the entry that put it on trial, and not past
+// its window: more tags than trial_releases, the trial 30 days old. A tag made before the trial opens no way, and
 // with no tag at all the step is not ready rather than refused.
 // Risk: a rule is active with no release ever having warned of it.
 func TestATrialEndsOnlyAfterAReleaseThatHoldsIt(t *testing.T) {
@@ -114,18 +115,22 @@ func TestATrialEndsOnlyAfterAReleaseThatHoldsIt(t *testing.T) {
 		tags     map[string]porttesting.Rev
 		want     string
 		notReady bool
+		later    time.Duration // since the trial began
 	}{
 		"no tag":            {want: "no release tag", notReady: true},
 		"a tag from before": {tags: map[string]porttesting.Rev{"v1.0.0": tagOf("b", "")}, want: "no release holds it on trial"},
 		"past the window": {tags: map[string]porttesting.Rev{"v1.0.0": tagOf("b", trial), "v1.1.0": tagOf("c", trial), "v1.2.0": tagOf("d", trial)},
-			want: "past its window of 2 releases: 3"},
+			want: "past its window of 2 releases: 3", later: 31 * 24 * time.Hour},
+		"releases days apart": {tags: map[string]porttesting.Rev{"v1.0.0": tagOf("b", trial), "v1.1.0": tagOf("c", trial), "v1.2.0": tagOf("d", trial)},
+			later: 4 * 24 * time.Hour},
 		"one release": {tags: map[string]porttesting.Rev{"v1.0.0": tagOf("b", ""), "v1.1.0": tagOf("c", trial)}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			files := stepBook(rules)
 			files["history.jsonl"] = trial
-			_, p, root := stepWorld(t, files, tc.tags)
+			w, p, root := stepWorld(t, files, tc.tags)
+			w.Instant(ruleStoreAt().Add(tc.later))
 			plan, err := promote(t, p, root)
 			if tc.want == "" {
 				if err != nil || plan.Rule.Status != model.Active {

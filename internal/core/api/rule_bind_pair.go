@@ -23,6 +23,7 @@ type boundPair struct {
 	writes []model.RuleWrite
 	shown  []string
 	notes  []string
+	folder bool // the examples are folders
 }
 
 // pairFrom is the pair made of the examples typed as bad and good, with the
@@ -42,6 +43,8 @@ func (b *ruleStoreBook) pairFrom(p port.Ports, id model.RuleID, bad, good string
 	if err != nil {
 		return out, err
 	}
+	// a folder's files lie below the side's name, and one file is the side
+	out.folder = slices.ContainsFunc(goodFiles, func(f model.File) bool { return strings.Contains(f.Path, "/") })
 	files := slices.Concat(badFiles, goodFiles)
 	why, err := proof.CheckPair(say, p.FileNames, id, n, bound.Target, files)
 	if err != nil {

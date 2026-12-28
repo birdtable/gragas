@@ -3,6 +3,7 @@ package root
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -106,6 +107,39 @@ func TestInitWithNoVersionHidesAListedNameInARefusedHash(t *testing.T) {
 	}
 }
 
+// TestInitOfAProjectHidesALoginAndAListedNameInAListingError: the error of an
+// https source that could not be listed is said with a login and a listed name
+// in it hidden and the rest as it is, off a terminal and at one.
+//
+// Risk: the error, or the warning, is said around the mask.
+func TestInitOfAProjectHidesALoginAndAListedNameInAListingError(t *testing.T) {
+	t.Parallel()
+	for name, answers := range map[string][]string{"off a terminal": nil, "at a terminal": {"1.0.0", "", "n"}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			j := initProcess(t, nil, "--kind", "project", "--rulebook", "demo", "--from", "https://example.test/demo.git", "--parts", "core", "--kinds", "go")
+			j.p.Config.CacheDir = fakeCache()
+			j.p.Remote = func(string) (port.Remote, error) { return NoRemote{}, nil }
+			j.p.Medium = func(string) (port.Medium, error) {
+				return unlisted{Medium: NoMedium{}, err: errors.New(loginSaid + " by zorbquux")}, nil
+			}
+			j.sc.out.SeedOutside(namesAt(), "zorbquux\n")
+			j.p.Config.NamesFile = namesAt()
+			if answers != nil {
+				j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: answers})
+			}
+			j.run()
+			all := strings.Join(strings.Fields(j.told()+sayOf(j)), " ")
+			if !strings.Contains(all, "could not be listed") || !strings.Contains(all, "refused") {
+				t.Errorf("the run lacks the listing's error:\n%s", all)
+			}
+			if strings.Contains(all, "zq12pw") || strings.Contains(all, "zorbquux") {
+				t.Errorf("the run says the login or the listed name:\n%s", all)
+			}
+		})
+	}
+}
+
 // refusedListing is a listing an adapter refused, with the one line that mends it.
 type refusedListing struct{ model.Refusal }
 
@@ -121,13 +155,13 @@ func (m unlisted) Versions(context.Context, string) ([]string, []string, error) 
 	return nil, nil, m.err
 }
 
-// TestInitOfAProjectSaysWhyAnSSHSourceNeedsItsVersionNamed: the versions of an
-// ssh:// source that could not be listed end the run with the listing's own
-// error, the line that mends it where the adapter gave one, what is true of a
-// key only the agent holds, and the two ways round that, off a terminal; at
-// one they are said before the version is asked for. A source of another kind
-// is asked for its version as before. Planted failure: the listing's error
-// dropped, so a person with an unknown host key is told of the agent alone.
+// TestInitOfAProjectSaysWhyAnSSHSourceNeedsItsVersionNamed: the versions of a
+// source that could not be listed end the run with the listing's own error and
+// the line that mends it where the adapter gave one, off a terminal; at one
+// they are said before the version is asked for. An ssh:// source adds what is
+// true of a key only the agent holds, and the two ways round that, unless the
+// host was merely late. Planted failure: the listing's error dropped, so a
+// person is told that --version has a wrong form, or of the agent alone.
 func TestInitOfAProjectSaysWhyAnSSHSourceNeedsItsVersionNamed(t *testing.T) {
 	t.Parallel()
 	const (
@@ -142,6 +176,9 @@ func TestInitOfAProjectSaysWhyAnSSHSourceNeedsItsVersionNamed(t *testing.T) {
 		t.Fatal(err)
 	}
 	unknown := refusedListing{r}
+	const again = "run it again, or name the version with --version"
+	late := fmt.Errorf("run r-1: %w", port.ErrListingLate)
+	const tardy = "did not list its versions in time"
 	for name, c := range map[string]struct {
 		from    string
 		err     error
@@ -151,7 +188,12 @@ func TestInitOfAProjectSaysWhyAnSSHSourceNeedsItsVersionNamed(t *testing.T) {
 		"a host that is not there":   {from: ssh, err: errors.New(lost), says: []string{lost, why}},
 		"a refusal and its mend":     {from: ssh, err: unknown, says: []string{seen, mend, why}},
 		"a refusal, at a terminal":   {from: ssh, err: unknown, answers: []string{"1.0.0", "", "n"}, says: []string{seen, mend, why}},
-		"https, asked for as it was": {from: "https://example.test/demo.git", err: errors.New(lost)},
+		"https":                      {from: "https://example.test/demo.git", err: errors.New(lost), says: []string{lost, "--version"}},
+		"https, at a terminal":       {from: "https://example.test/demo.git", err: errors.New(lost), answers: []string{"1.0.0", "", "n"}, says: []string{lost}},
+		"https, late":                {from: "https://example.test/demo.git", err: late, says: []string{tardy, again}},
+		"https, late, at a terminal": {from: "https://example.test/demo.git", err: late, answers: []string{"1.0.0", "", "n"}, says: []string{tardy}},
+		"ssh, late":                  {from: ssh, err: late, says: []string{tardy, again}},
+		"ssh, late, at a terminal":   {from: ssh, err: late, answers: []string{"1.0.0", "", "n"}, says: []string{tardy}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -172,10 +214,11 @@ func TestInitOfAProjectSaysWhyAnSSHSourceNeedsItsVersionNamed(t *testing.T) {
 					t.Errorf("the run lacks %q:\n%s", want, all)
 				}
 			}
-			if c.says == nil && strings.Contains(all, why) {
-				t.Errorf("the run speaks of the agent for %s:\n%s", c.from, all)
+			agent := c.from == ssh && !errors.Is(c.err, port.ErrListingLate)
+			if got := strings.Contains(all, why); got != agent {
+				t.Errorf("the run speaks of the agent: %v, want %v for %s\n%s", got, agent, c.from, all)
 			}
-			if got := strings.Contains(all, "--version") && strings.Contains(all, "clone"); c.says != nil && !got {
+			if got := strings.Contains(all, "--version") && strings.Contains(all, "clone"); agent && !got {
 				t.Errorf("the run lacks a way round, --version or a clone:\n%s", all)
 			}
 			if asked := len(j.sc.out.Asked) > 0; asked != (c.answers != nil) {

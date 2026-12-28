@@ -74,8 +74,9 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFla
 // pre-tick of this question attaches.
 //
 // The release's kinds are listed before the question, with those the tracked
-// files show as a proposal, and a release with none is asked nothing. An empty
-// answer stays empty.
+// files show as a proposal, and a release with none is asked nothing. The tags
+// of other dimensions that the files show are named with them, or alone. An
+// empty answer stays empty.
 //
 // An answer with a kind the release does not have is said, as the plan would
 // say it, and the question asked again; an empty one gives none. A release that
@@ -85,10 +86,11 @@ func (s *session) askKinds(ctx context.Context, cmd *cobra.Command, f initFlags,
 		if got, err := read(f, nil); err == nil {
 			has := got.Kinds()
 			if len(has) == 0 {
+				s.seeOtherTags(ctx, got)
 				return nil
 			}
 			s.sayReport("The release's kinds: " + strings.Join(has, ", "))
-			s.seeKinds(ctx, got)
+			s.seeOtherTags(ctx, got)
 			s.sayReport("Name every kind a package of the project has: one package narrows them with kinds: [<kind>] in its " +
 				config.ProjectPath(config.ProjectManifest, "") + ", and never adds one")
 		}

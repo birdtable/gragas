@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/pluginbundle"
@@ -15,6 +16,29 @@ import (
 // standin.conf as its build: a release's placed file is built by its plugin,
 // which runs for no plan before it is approved.
 func (w *World) ShipsBuilds(root string, tree map[string]string) {
+	w.ships(root, tree, func(*StandinPlugin) {})
+}
+
+// ShipsWeaker is ShipsBuilds with plugins that compare too: line 1 of each of
+// the project's own files turns the rule "a" off, weaker than the rule.
+func (w *World) ShipsWeaker(root string, tree map[string]string) {
+	w.ships(root, tree, func(p *StandinPlugin) {
+		p.Facts.Provides = append(p.Facts.Provides, plugin.OpCompare)
+		p.OnCompare = func(in plugin.CompareRequest) (plugin.CompareResponse, error) {
+			out := plugin.CompareResponse{Lines: []plugin.CompareLine{}, Missing: []plugin.Missing{}, Unread: []plugin.Unread{}}
+			looser := true
+			for _, f := range in.Own {
+				out.Lines = append(out.Lines, plugin.CompareLine{
+					File: f.Path, Line: 1, EndLine: 1, Folders: []string{}, Rule: "a", Verdict: plugin.VerdictWeaker,
+					Looser: &looser, Theirs: canon.String("off"), Ours: canon.String("error"),
+				})
+			}
+			return out, nil
+		}
+	})
+}
+
+func (w *World) ships(root string, tree map[string]string, more func(*StandinPlugin)) {
 	files := map[model.PluginRef][]model.File{}
 	for _, at := range slices.Sorted(maps.Keys(tree)) {
 		if parts := strings.SplitN(at, "/", 4); len(parts) == 4 && parts[0] == "plugins" {
@@ -37,6 +61,7 @@ func (w *World) ShipsBuilds(root string, tree map[string]string) {
 			}
 			return plugin.BuildResponse{Files: []plugin.BuiltFile{{Path: "standin.conf", Text: text.String(), Role: plugin.RoleBuilt}}}, nil
 		}
+		more(p)
 		w.PluginsOf().Install(root, ref, p)
 	}
 }

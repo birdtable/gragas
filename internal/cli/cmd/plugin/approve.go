@@ -58,9 +58,11 @@ the bundle digest that was trusted.
 release ships, for a project that does not pin the release yet. It needs
 --version and --content-hash, the hash the release's tree must have, as the plan
 of gragas init prints them. The release is read from the releases cache, held to
-that hash, and never fetched: one that is not there is not ready. --digest is
-the one digest over its plugins, as with --from-lock. It records approvals alone
-and writes nothing in the project.
+that hash, and never fetched: one that is not there is not ready. Where the
+cache has only the copy an installed package gave, the source is asked for one
+tag, on every run, and the plugins are shown once that tag states the same hash.
+--digest is the one digest over its plugins, as with --from-lock. It records
+approvals alone and writes nothing in the project.
 
   gragas plugin approve alpha
   gragas plugin approve alpha@1.0.0 --digest sha256:<digest> --apply

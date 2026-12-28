@@ -62,7 +62,7 @@ func upgradable(l project.Loaded, lock *model.LockRecord, file, given string, sa
 // that the release is refused, when it is not the one pinned; and otherwise
 // noLock, which holds whatever the release is.
 func unlocked(ctx context.Context, p port.Ports, rs Releases, l project.Loaded, noLock error) error {
-	why, err := holdsSource(ctx, p, rs, l.Pin, "")
+	why, err := holdsSource(ctx, p, rs, l.Pin, "", readPinned)
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()
@@ -216,7 +216,8 @@ func (r upgradeRead) givenHeld(version, hash, file string) error {
 
 // target is the release chosen, read and held: to the hash given on the
 // command, when one is, and to what its source states of it, whether the pin
-// names it or not. Every installed build is held to its files.
+// names it or not. Every installed build is held to its files, and the one whose
+// place the next lock names is held whole.
 func (r upgradeRead) target(ctx context.Context, t upgradeTarget, builds []installedBuild) (pinnedRelease, error) {
 	pin := pinned{role: "project", rulebook: r.l.Pin.Rulebook, version: t.version, source: r.l.Pin.Source, engine: &r.ask.Engine}
 	hint := r.maintainer("for release " + t.version + " as its tag's message states it")
@@ -224,7 +225,7 @@ func (r upgradeRead) target(ctx context.Context, t upgradeTarget, builds []insta
 		pin.hash, pin.field = r.givenHash, contentHashFlag
 		hint = holdHint(pin)
 	}
-	got, err := r.fetched(ctx, pin, hint)
+	got, err := r.fetched(ctx, pin, hint, r.packages.target(r.l.Root, buildPlace(builds, "")))
 	if err != nil {
 		return pinnedRelease{}, err
 	}
@@ -235,7 +236,28 @@ func (r upgradeRead) target(ctx context.Context, t upgradeTarget, builds []insta
 	for _, f := range got.held.List.Files {
 		files = append(files, model.LockFile{Path: f.Path, Digest: digest.Prefix + f.Digest})
 	}
-	return got, r.heldBuilds(builds, t.version, files, "release "+t.version)
+	if err := r.heldBuilds(builds, t.version, files, "release "+t.version); err != nil {
+		return pinnedRelease{}, err
+	}
+	return got, r.heldWhole(ctx, builds, t.version, got.held)
+}
+
+// heldWhole refuses the installed build whose place the next lock names where
+// it is not the release got, whichever way that was read: heldBuilds sees only
+// the files the release lists, and a package may hold one more.
+func (r upgradeRead) heldWhole(ctx context.Context, builds []installedBuild, version string, got release.Fetched) error {
+	at := buildPlace(builds, "")
+	if at == "" {
+		return nil
+	}
+	err := installedPackage{tree: r.p.Tree, root: r.l.Root, at: at}.differs(ctx, digestsOf(got))
+	switch {
+	case err == nil:
+		return nil
+	case ctx.Err() != nil:
+		return ctx.Err()
+	}
+	return refusedUpgrade(installAgain(version), "%s", wrongPackage(at, r.l.Pin.Rulebook+" "+version, err))
 }
 
 // changelog is the changelog of the release to, nil when it ships none, which
