@@ -76,28 +76,19 @@ afterAll(() => {
   rmSync(scratch, { recursive: true, force: true });
 }, 120_000);
 
-// optionsIn is how a command runs in the folder dir.
-function optionsIn(dir: string): {
-  cwd: string;
-  env: NodeJS.ProcessEnv;
-  maxBuffer: number;
-} {
-  return {
-    cwd: dir,
-    env: { ...process.env, VITE_GRAGAS_VERSION: "v0.0.0-folders" },
-    maxBuffer: 64 * 1024 * 1024,
-  };
-}
-
-// installInto puts the workspace's sources in the folder dir and installs what
-// the copy's builds use.
-async function installInto(dir: string): Promise<void> {
+// copyFrom puts the workspace's sources into dir, installs and builds there,
+// and returns the copy's files.
+async function copyFrom(dir: string): Promise<Map<string, Buffer>> {
   mkdirSync(dir, { recursive: true });
   cpSync(workspace, dir, {
     recursive: true,
     filter: (path) => !left.has(basename(path)),
   });
-  const options = optionsIn(dir);
+  const options = {
+    cwd: dir,
+    env: { ...process.env, VITE_GRAGAS_VERSION: "v0.0.0-folders" },
+    maxBuffer: 64 * 1024 * 1024,
+  };
   // The folders may be on another file system than the workspace, where pnpm
   // would take a store of its own: an empty one, with no network to fill it.
   const store = (
@@ -115,12 +106,6 @@ async function installInto(dir: string): Promise<void> {
     ],
     options,
   );
-}
-
-// buildCopyIn builds the contract and the copy of the workspace installed in
-// dir, and returns the copy's files.
-async function buildCopyIn(dir: string): Promise<Map<string, Buffer>> {
-  const options = optionsIn(dir);
   await pnpm(["--filter", "@gragas/contract", "run", "build"], options);
   const out = join(dir, "copy");
   await run(
@@ -133,25 +118,8 @@ async function buildCopyIn(dir: string): Promise<Map<string, Buffer>> {
 
 describe("the explorer's copy", () => {
   it("has the same bytes from two folders", { timeout: 300_000 }, async () => {
-    // The two install side by side, each into its own folder from the one
-    // store. They build one after the other, so a whole build lies between any
-    // write of the first folder and the same write of the second, and a date
-    // written to the second tells them apart.
-    const first = join(scratch, "one");
-    const second = join(scratch, "another", "deeper", "two");
-    // Both installs end before either's failure is thrown: the folders are
-    // removed next.
-    const installed = await Promise.allSettled([
-      installInto(first),
-      installInto(second),
-    ]);
-    for (const i of installed) {
-      if (i.status === "rejected") {
-        throw i.reason;
-      }
-    }
-    const one = await buildCopyIn(first);
-    const two = await buildCopyIn(second);
+    const one = await copyFrom(join(scratch, "one"));
+    const two = await copyFrom(join(scratch, "another", "deeper", "two"));
     expect(one.size).toBeGreaterThan(0);
     expect(differing(one, two)).toEqual([]);
   });
