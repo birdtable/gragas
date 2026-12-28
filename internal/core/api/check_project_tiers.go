@@ -56,15 +56,26 @@ func (in tierInput) judge() tierJudged {
 // addTo is out with the findings, exceptions and rows of the contract, and a
 // row for each rule of bs that it leaves held by nothing. A tool left unjudged
 // by the contract sets t.unjudged. holds is whether the contract was judged and
-// holds a rule.
-func (t *tierJudged) addTo(out model.ProjectCheck, repo fs.FS, ask ProjectAsk, bs []audit.Binding) (judged model.ProjectCheck, holds func(string) bool) {
+// holds a rule. A finding of a rule whose part is not in parts, the pin's, is
+// none: one row names those parts instead.
+func (t *tierJudged) addTo(out model.ProjectCheck, repo fs.FS, ask ProjectAsk, bs []audit.Binding, parts []string) (judged model.ProjectCheck, holds func(string) bool) {
+	var unfollowed []string
 	for _, f := range t.result.Findings {
+		if part, _, _ := strings.Cut(f.Rule, "."); !slices.Contains(parts, part) {
+			unfollowed = append(unfollowed, part)
+			continue
+		}
 		cf := ConfigFinding(f)
 		mend := "mend what this names,"
 		if f.Key == "tiers" { // the one finding of a Taskfile that is not there
 			mend = "write " + cf.File + " with a task under tasks: for each tier named here, then run the check again, which names what each still lacks;"
 		}
 		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateTierContract, cf.where(), cf.File, cf.Line, f.Rule+" ("+f.Tool+" "+f.Key+"): "+f.Missing, mend+" or write an exception for the rule with its end day in "+project.ExemptionsFile)))
+	}
+	if len(unfollowed) > 0 {
+		slices.Sort(unfollowed)
+		said := strings.Join(slices.Compact(unfollowed), " and ")
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "the tier contract belongs to gates, and what it found of the rules of " + said + " ends no check: the pin does not follow " + said})
 	}
 	for _, e := range t.result.Exempt {
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())

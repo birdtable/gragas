@@ -43,6 +43,16 @@ func TestNoMergeBaseFailsInCIAndIsPrintedElsewhere(t *testing.T) {
 	if len(f) != 1 || !f[0].Fails() || !strings.Contains(f[0].Msg, "no merge base") || !strings.Contains(f[0].Fix, "fetch the whole history") {
 		t.Errorf("in CI: %+v", got.Findings)
 	}
+	if strings.Contains(f[0].Fix, coreapi.BaseRefVar) {
+		t.Errorf("a ref is named, and the fix asks for one: %q", f[0].Fix)
+	}
+	fix := coreapi.BaseFix("", "no base ref is named")
+	if !strings.Contains(fix, coreapi.BaseRefVar) || !strings.Contains(fix, "fetch-depth: 0") || strings.Contains(fix, "fetch the whole history") {
+		t.Errorf("no ref is named: %q", fix)
+	}
+	if fix := coreapi.BaseFix("origin/main", "the history could not be opened: no .git"); strings.Contains(fix, "fetch") {
+		t.Errorf("no history is read: %q", fix)
+	}
 	got = sinceBase(t, wired(), nil, false)
 	said := 0
 	for _, n := range got.NotChecked {

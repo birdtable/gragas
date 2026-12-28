@@ -99,11 +99,11 @@ func TestTheJourneyOfAProjectWithTheFiveServedToolsEndsDone(t *testing.T) {
 			// the plan says each line a config needs, and --apply says each again
 			plan, planned := j.sc.output()+sayOf(j), slices.Clone(j.p.Args)
 			j.p.Args = slices.Concat(planned, []string{"--apply"})
-			before := len(j.sc.out.Said)
+			before, listed := len(j.sc.out.Said), len(sayOf(j))
 			if code := j.run(); code != 0 {
 				t.Fatalf("init --apply: exit %d\n%s", code, j.told())
 			}
-			applied := strings.Join(j.sc.out.Said[before:], "\n")
+			applied := strings.Join(j.sc.out.Said[before:], "\n") + sayOf(j)[listed:]
 			for _, line := range printedLine.FindAllString(plan, -1) {
 				if !strings.Contains(applied, line) {
 					t.Errorf("init --apply does not say %q", line)
@@ -134,7 +134,7 @@ func TestTheJourneyOfAProjectWithTheFiveServedToolsEndsDone(t *testing.T) {
 }
 
 // printedLine is one line init says a config needs: its text, then the file.
-var printedLine = regexp.MustCompile(`needs a line, which gragas never writes: (.+?) goes in (?:a line among the imports at the top of|an entry of the list at \S+ in|an entry of the list|the value at \S+ in) (\S+?)(?: exports)?, which`)
+var printedLine = regexp.MustCompile(`(?m)^ +import \S+ +(.+)\n +goes in (?:a line among the imports at the top of|an entry of the list at \S+ in|an entry of the list|the value at \S+ in) (\S+?)(?: exports)?, which`)
 
 // addPrintedLines writes each config the run named, holding every line it
 // printed for it exactly as printed, in the form the run said it goes in. It
