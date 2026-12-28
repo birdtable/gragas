@@ -220,12 +220,11 @@ func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.Proje
 		row.Unknown = "the tool configs were not read: " + r.ask.Readers.Refused
 		return row
 	}
-	if own, err := r.keepsRuleFiles(ctx, tool); err != nil {
+	if m, found, err := r.manifestOf(ctx, tool); err != nil {
 		row.Unknown = err.Error()
 		return row
-	} else if own {
-		row.Unknown = "the tool keeps its rules in files of their own, which explain does not read yet; gragas check compares only its rules bound at rung 0"
-		return row
+	} else if found && m.Config != nil && m.Config.RuleFiles != nil {
+		return r.ruleFileRow(ctx, row, m, dir)
 	}
 	files, err := r.configOf(ctx, tool, dir)
 	if err != nil {
@@ -247,7 +246,15 @@ func (r *projectRead) toolRow(ctx context.Context, tool, dir string) model.Proje
 			row.Observations = nil
 			return row
 		}
+		held, err := r.heldWords(ctx, tool, target, entries)
+		if err != nil {
+			row.Unknown, row.Observations = err.Error(), nil
+			return row
+		}
 		for _, o := range link.Observe(tool, target, entries, preset).Entries {
+			if said, ok := held[o.Key]; ok {
+				o.Word, o.Reason = said.word, said.reason
+			}
 			seen := r.observed(tool, target, o)
 			r.sayMasked(&seen, tracked, base, o.Key, entries)
 			row.Observations = append(row.Observations, seen)

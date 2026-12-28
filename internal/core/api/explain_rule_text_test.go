@@ -3,7 +3,6 @@ package coreapi_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"github.com/birdtable/gragas/internal/core/format"
 	"maps"
 	"path"
@@ -385,11 +384,11 @@ func TestExplainNeverShowsAPairFileChangedAfterTheBuildWasHeld(t *testing.T) {
 	}
 }
 
-// TestExplainSaysItDoesNotReadRuleFiles: the config of a tool that keeps each
-// rule in a file of its own is not given to its plugin, and no entry of it is
-// said to be absent.
+// TestExplainGivesNoWordWhereTheReleaseShipsNoRuleFile: of a tool that keeps
+// each rule in a file of its own, a release that ships none leaves no entry to
+// be said absent, and why is said.
 // Risk: explain calls every rule of a project that has them all missing.
-func TestExplainSaysItDoesNotReadRuleFiles(t *testing.T) {
+func TestExplainGivesNoWordWhereTheReleaseShipsNoRuleFile(t *testing.T) {
 	t.Parallel()
 	e := explainWorld(t, nil)
 	for _, r := range releasedBook(t).Rules {
@@ -405,12 +404,12 @@ func TestExplainSaysItDoesNotReadRuleFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.NotRead) == 0 {
-		t.Fatalf("NotRead is empty: %+v", got)
+	if len(got.Observations) == 0 {
+		t.Fatalf("no observations: %+v", got)
 	}
-	for _, n := range got.NotRead {
-		if s := fmt.Sprint(n); !strings.Contains(s, "explain does not read yet") {
-			t.Errorf("not read = %q, want the rule files said", s)
+	for _, o := range got.Observations {
+		if o.Word != "" || !strings.Contains(o.Reason, "the release holds no file") {
+			t.Errorf("%s %s: %q (%s), want no word and why", o.Tool, o.Key, o.Word, o.Reason)
 		}
 	}
 }

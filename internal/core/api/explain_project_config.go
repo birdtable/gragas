@@ -17,6 +17,12 @@ import (
 // is not there or cannot be told is an error: it is never read as the tool's
 // defaults.
 func (r *projectRead) configOf(ctx context.Context, tool, dir string) ([]project.ConfigFile, error) {
+	// a file the release places and the tool is run with is what check reads
+	if m, found, err := r.manifestOf(ctx, tool); err != nil {
+		return nil, err
+	} else if found && (toolReader{manifest: m}).placedName() != "" {
+		return r.pluginConfigOf(ctx, tool, dir)
+	}
 	for _, rd := range r.ask.Readers.Rows {
 		// Its plugin is asked with no file.
 		if rd.Tool == tool && rd.Kind == audit.KindNoConfig {
@@ -44,16 +50,6 @@ func (r *projectRead) pluginConfigOf(ctx context.Context, tool, dir string) ([]p
 		dir = r.l.Folder
 	}
 	return manifestConfig(toolReader{tree: r.p.Tree, l: r.l, manifest: m}, dir)
-}
-
-// keepsRuleFiles is whether the plugin of tool says it keeps each rule in a
-// file of its own.
-func (r *projectRead) keepsRuleFiles(ctx context.Context, tool string) (bool, error) {
-	m, found, err := r.manifestOf(ctx, tool)
-	if err != nil || !found {
-		return false, err
-	}
-	return m.Config != nil && m.Config.RuleFiles != nil, nil
 }
 
 // manifestOf is the manifest of tool's plugin, found false where the project

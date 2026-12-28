@@ -1,0 +1,186 @@
+package coreapi_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/gragas/internal/canon"
+	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
+	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
+)
+
+// astGrepWorld is an explainWorld of files whose release binds go.errors.1 to
+// ast-grep's no-eval and ships that rule, with ast-grep's plugin installed.
+func astGrepWorld(t *testing.T, files map[string]string) *explained {
+	t.Helper()
+	const tool, rule = "ast-grep", "go.errors.1"
+	doc := releasedBook(t)
+	doc.Identity.Extends, doc.Exclusions = nil, nil
+	at := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == rule })
+	b := doc.Rules[at].Bindings[0]
+	b.Tool, b.Key, b.Rung, b.Severity = tool, "no-eval", 0, "warning"
+	b.Value, b.Options = map[string]any{"pattern": "eval($A)"}, map[string]any{"language": "JavaScript"}
+	for i := range doc.Rules {
+		// no rule here turns on a kind: the pin names none
+		doc.Rules[i].Bindings, doc.Rules[i].Exemptions, doc.Rules[i].Scope = nil, nil, nil
+		if doc.Rules[i].Origin == model.Imported {
+			doc.Rules[i].Origin = model.Authored
+		}
+	}
+	doc.Rules[at].Bindings = []model.Binding{b}
+	e := explainWorldOf(t, func(release map[string]string) {
+		release[format.RulebookFile] = releaseJSON(bookText(t, doc))
+		release["presets/"+tool+"/rules.yml"] = asSet
+	}, files)
+	p := porttest.NewStandinPlugin()
+	p.Facts.Tool = tool
+	utils := "utilDirs"
+	p.Facts.Config = &plugin.ToolConfig{Files: []string{"sgconfig.yml", "sgconfig.yaml"}, Beside: []string{}, RuleFiles: &plugin.ConfigRules{
+		Dirs: "ruleDirs", Utils: &utils, Ext: []string{".yml", ".yaml"}, As: "rules.yml", Unsure: []string{"languageGlobs"},
+	}}
+	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
+	p.OnEntries = ruleEntries
+	p.Facts.Place = []string{"rules.yml"}
+	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"rules.yml"}}
+	e.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
+	e.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "1.1.0"})
+	e.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
+	e.PluginsOf().Install(string(e.root), model.PluginRef{Name: tool, Version: "1.0.0"}, p)
+	ports := e.Ports()
+	e.ask.Readers = coreapi.LoadReaders(embedded(t).Ports().Assets)
+	a := &e.ask.Plugins
+	a.Plugins, a.Steps, a.Sandbox, a.FileJournal, a.Clock = ports.Plugins, ports.Steps, &scriptedSandbox{level: model.Isolated}, ports.FileJournal, &tickingClock{}
+	// a rule asked fetches the release, which the check below reads of the cache
+	if _, err := e.explain(t, "", untooled); err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+// TestExplainSaysOfARuleFileWhatCheckSays: for the same rule file, explain's
+// word of the rule is the one check's findings give.
+// Risk: explain says as-set of a rule whose body was changed, which check
+// fails.
+func TestExplainSaysOfARuleFileWhatCheckSays(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		rule            string
+		word            model.ObservationWord
+		reason, finding string
+	}{
+		"as the rulebook's": {rule: asSet, word: model.ObservedAsSet},
+		"stricter":          {rule: strings.Replace(asSet, "warning", "error", 1), word: model.ObservedTighter},
+		"off":               {rule: strings.Replace(asSet, "warning", "off", 1), word: model.ObservedWeaker, finding: "no-eval is off"},
+		"a lower severity":  {rule: strings.Replace(asSet, "warning", "hint", 1), reason: "a severity is no severity of the engine", finding: "severity"},
+		"no such rule":      {rule: strings.Replace(asSet, "no-eval", "other", 1), word: model.ObservedAbsent, finding: "no-eval is not set"},
+		"another pattern":   {rule: strings.Replace(asSet, "eval($A)", "zzz", 1), reason: "differs from the rulebook's rule: the value", finding: "differs from the rulebook's rule: the value"},
+		"narrowed":          {rule: asSet + "ignores: src\n", reason: "differs from the rulebook's rule: the options", finding: "differs from the rulebook's rule: the options"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := astGrepWorld(t, map[string]string{"sgconfig.yml": sgconfig, "rules/a.yml": c.rule})
+			got, err := e.explain(t, "", "go.errors.1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Observations) != 1 {
+				t.Fatalf("observations = %+v, not read = %+v; want the one entry", got.Observations, got.NotRead)
+			}
+			if o := got.Observations[0]; o.Key != "no-eval" || o.Word != c.word || !strings.Contains(o.Reason, c.reason) {
+				t.Errorf("%s: %q (%s), want %q %q", o.Key, o.Word, o.Reason, c.word, c.reason)
+			}
+			check, err := coreapi.CheckProjectAt(t.Context(), e.Ports(), string(e.root), ".gragas/pin.json", e.ask)
+			if err != nil {
+				t.Fatal(err)
+			}
+			findings, rows := astGrepSays(check)
+			if all := strings.Join(findings, "\n"); (c.finding == "") != (all == "") || !strings.Contains(all, c.finding) {
+				t.Errorf("check found %q, rows %q; want %q", all, rows, c.finding)
+			}
+		})
+	}
+}
+
+// TestExplainLeadsALineOfEachToolsFileToItsRule: for each tool that has a
+// plugin, the key of a line of its placed or installed file leads to the rule
+// behind it and how it stands; a file the release places and the tool is run
+// with is the one read.
+// Risk: explain reads the project's own file where check reads the placed one.
+func TestExplainLeadsALineOfEachToolsFileToItsRule(t *testing.T) {
+	t.Parallel()
+	const rule, key = "go.errors.1", "no-eval"
+	for name, c := range map[string]struct {
+		tool, file, own string
+	}{
+		"golangci-lint, placed": {tool: "golangci-lint", file: ".gragas/presets/golangci-lint/golangci.yml", own: ".golangci.yml"},
+		"eslint":                {tool: "eslint", file: "eslint.config.js"},
+		"tsc":                   {tool: "tsc", file: "tsconfig.json"},
+		"conftest":              {tool: "conftest", file: "conftest.toml"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			doc := releasedBook(t)
+			doc.Identity.Extends, doc.Exclusions = nil, nil
+			at := slices.IndexFunc(doc.Rules, func(r model.Rule) bool { return r.ID == rule })
+			b := doc.Rules[at].Bindings[0]
+			b.Tool, b.Key, b.Rung, b.Value, b.Options = c.tool, key, 0, true, nil
+			for i := range doc.Rules {
+				doc.Rules[i].Bindings, doc.Rules[i].Exemptions, doc.Rules[i].Scope = nil, nil, nil
+				if doc.Rules[i].Origin == model.Imported {
+					doc.Rules[i].Origin = model.Authored
+				}
+			}
+			doc.Rules[at].Bindings = []model.Binding{b}
+			files := map[string]string{c.file: "set\n"}
+			if c.own != "" {
+				files[c.own] = "own\n"
+			}
+			e := explainWorldOf(t, func(release map[string]string) {
+				release[format.RulebookFile] = releaseJSON(bookText(t, doc))
+				release["presets/"+c.tool+"/golangci.yml"] = "set\n"
+			}, files)
+			p := porttest.NewStandinPlugin()
+			p.Facts.Tool = c.tool
+			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: c.tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
+			if c.own != "" {
+				p.Facts.Place = []string{"golangci.yml"}
+				p.Facts.Setting = &plugin.Setting{Argv: &plugin.SettingArgv{File: "golangci.yml", Argv: []string{"--config", "{file}"}}}
+			}
+			if c.tool == "tsc" {
+				p.Facts.Config = &plugin.ToolConfig{Files: []string{c.file}, Beside: []string{}}
+			}
+			p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
+			p.OnEntries = func(req plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+				on := *req.Config[0].Data.Text == "set\n"
+				return plugin.EntriesResponse{Entries: []plugin.Entry{{Key: key, On: on, Value: canon.Bool(true), Options: canon.Object{}}}}, nil
+			}
+			e.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
+			e.SeedTool(c.tool, model.Found{Path: "/tools/" + c.tool, Version: "1.1.0"})
+			e.SeedStep(c.tool, plugin.Result{Kind: plugin.KindRun})
+			e.PluginsOf().Install(string(e.root), model.PluginRef{Name: c.tool, Version: "1.0.0"}, p)
+			ports := e.Ports()
+			e.ask.Readers = coreapi.LoadReaders(embedded(t).Ports().Assets)
+			a := &e.ask.Plugins
+			a.Plugins, a.Steps, a.Sandbox, a.FileJournal, a.Clock = ports.Plugins, ports.Steps, &scriptedSandbox{level: model.Isolated}, ports.FileJournal, &tickingClock{}
+			if _, err := e.explain(t, "", untooled); err != nil {
+				t.Fatal(err)
+			}
+			got, err := e.explain(t, "", c.tool, key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(got.Observations) != 1 {
+				t.Fatalf("observations = %+v, not read = %+v; want the one entry", got.Observations, got.NotRead)
+			}
+			if o := got.Observations[0]; o.Word != model.ObservedAsSet || !slices.Contains(o.Rules, rule) {
+				t.Errorf("%s: %q (%s), rules %v; want as-set of %s", o.Key, o.Word, o.Reason, o.Rules, rule)
+			}
+		})
+	}
+}
