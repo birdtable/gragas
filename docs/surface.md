@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:46687be58de2813df0c3967f71ee267402ff28645a50360c3417d6a9bdb6c205`
+Listing digest: `sha256:3e95847823db1588120740de5af4fdc5fae78ac6eda3f167f0367749e807f3a9`
 
-Listing sum: `c58cc964667b89221df46423ca6a2f4ac765a12e2a7a4d0e786fcc5f3cf27602`
+Listing sum: `4db790e40e1c7b49a0e1c68f849358b8ab0b8bd5a1ad763de26a0027a41bbe7c`
 
 ## internal/port
 
@@ -474,7 +474,7 @@ Listing sum: `c58cc964667b89221df46423ca6a2f4ac765a12e2a7a4d0e786fcc5f3cf27602`
 - `Explained` (type) **internal**: `` struct{Asked string `json:"asked"`; Alias RuleID `json:"alias,omitempty"`; Tool string `json:"tool,omitempty"`; Entry string `json:"entry,omitempty"`; Rules []ExplainedRule `json:"rules"`; Unmapped bool `json:"unmapped"`} `` - Explained is the answer to one explain: the rules that hold what was asked.
 - `ExplainedBinding` (type) **internal**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Value any `json:"value,omitempty"`; Severity Severity `json:"severity"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Proof Truth `json:"proof"`; Cells []ExplainedCell `json:"cells,omitempty"`; Untested []string `json:"untested,omitempty"`; OutsideTested bool `json:"outside_tested,omitempty"`; Computed bool `json:"computed,omitempty"`; Preset string `json:"preset,omitempty"`} `` - ExplainedBinding is one binding of an explained rule.
 - `ExplainedCell` (type) **internal**: `` struct{ToolVersion string `json:"tool_version"`; Result Truth `json:"result"`; Rung int `json:"rung"`; Level RunLevel `json:"level"`; Reason Reason `json:"reason,omitempty"`} `` - ExplainedCell is one cell of the proof grid as explain tells it: the result of a binding under one tool version.
-- `ExplainedRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`; Demoted string `json:"demoted,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
+- `ExplainedRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Status Status `json:"status"`; Standing Standing `json:"standing"`; Marks []Mark `json:"marks"`; Bindings []ExplainedBinding `json:"bindings"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`; Demoted string `json:"demoted,omitempty"`; Asked string `json:"asked,omitempty"`} `` - ExplainedRule is one rule as explain tells it.
 - `ExplorerCopy` (type) **internal**: `` struct{Version string `json:"version"`; Digest string `json:"digest"`; Packagings []ExplorerPackaging `json:"packagings"`} `` - ExplorerCopy is the manifest of the explorer the program embeds.
 - `ExplorerExport` (type) **internal**: `` struct{Schema int `json:"schema"`; Word Word `json:"word"`; Released bool `json:"released"`; Version string `json:"version,omitempty"`; Written []string `json:"written"`; Removed []string `json:"removed"`; Edited []string `json:"edited"`; Left []string `json:"left"`; Why string `json:"why,omitempty"`; Hint string `json:"hint,omitempty"`; OverInline bool `json:"-"`} `` - ExplorerExport is how a write of the explorer ended.
 - `ExplorerExportSchema` (const) **internal**: `= 1` - ExplorerExportSchema is the schema number of ExplorerExport.
@@ -2518,3 +2518,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `3e77e5a6dd3b57c7a898ec15f00f4c90f4ff6f63dc6f03eb55902baa5d3bc92a` model gains CausePlugin and NotChecked.Refused, coreapi UnrunPlugin and IsUnrunPlugin, port ErrNotCompiled and the audit rows Unrun and Refused, so a plugin whose module does not compile at its first call ends a command not ready with a next step. Internal but for the port's, which is experimental.
 - step `a9dc6b7f82089f7474c4ec8e44f8bfe4314f3963231db9419adce4f69f997331` model gains CausePlugin, and NotChecked gains Next, the line to type that cures a row, so placed agent files that were not held end check not ready. Internal.
 - step `b6b3f83d4bb15b118d3c4d898119099b2e6fae558b3e281bb6d543dc67d568f5` model.ProjectCheck.Word says that a placed agent file not held to what the release renders ends the check not ready. A doc comment. Internal.
+- step `882ac77fa7a0f22782ed626bba29296de3a5eaa77733292f69fa33c86729487a` model.ExplainedRule gains Asked, the id a rule was asked by where one call asks several, left out when empty. Internal.
