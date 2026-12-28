@@ -60,8 +60,8 @@ func TestProveSaysWhenCasesOfOtherRulesRunToo(t *testing.T) {
 	t.Parallel()
 	for n, want := range map[int]string{
 		0: "",
-		1: "1 case of another rule runs too: it places examples in the same tool run as the named rules'",
-		2: "2 cases of other rules run too: they place examples in the same tool run as the named rules'",
+		1: "1 case of another rule runs too: it places examples in a folder with one of the named rules'",
+		2: "2 cases of other rules run too: they place examples in folders with the named rules'",
 	} {
 		var got []model.Block
 		if want != "" {
@@ -69,6 +69,28 @@ func TestProveSaysWhenCasesOfOtherRulesRunToo(t *testing.T) {
 		}
 		if have := alongside(coreapi.Proved{Alongside: n}); !slices.Equal(have, got) {
 			t.Errorf("%d: the notes are %#v, want %#v", n, have, got)
+		}
+	}
+}
+
+// TestProveSaysWhatIsStillToProve: a run held to some rules that leaves cases
+// of their tools with no fresh cell says how many and names the command that
+// proves them.
+//
+// Risk: a person takes a rule's run for the proof a release asks for.
+func TestProveSaysWhatIsStillToProve(t *testing.T) {
+	t.Parallel()
+	s := &session{p: newJournal(t, nil, "prove").p}
+	if have := s.unproved(model.ProveRequest{}, coreapi.Proved{}); have != nil {
+		t.Errorf("with nothing left the notes are %#v, want none", have)
+	}
+	for line, req := range map[string]model.ProveRequest{
+		"gragas prove --apply":                  {Only: []string{"go.a.1"}, Force: true, Level: model.Isolated},
+		"gragas prove --level isolated --apply": {Only: []string{"go.a.1"}, Force: true, Level: model.Isolated, LevelNamed: true},
+	} {
+		want := []model.Block{model.Note{Text: "2 cases of the same tools still to be proved before a release: " + line + " proves every rule"}}
+		if have := s.unproved(req, coreapi.Proved{Unproved: 2}); !slices.Equal(have, want) {
+			t.Errorf("the notes are %#v, want %#v", have, want)
 		}
 	}
 }

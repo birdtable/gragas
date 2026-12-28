@@ -84,8 +84,11 @@ type Proved struct {
 	// Run is how many cases the plan runs, and Kept how many cells it keeps.
 	Run, Kept int
 	// Alongside is how many cases of the plan are of rules Only does not name:
-	// they place examples in a tool run of a named rule's case (proveOnly).
+	// they place examples in a folder that a named rule's case is run in.
 	Alongside int
+	// Unproved is how many cases of the tool runs of Only's rules are left
+	// with no fresh cell: a run of every rule proves them.
+	Unproved int
 	// Unserved are the tools the book binds that no case of the run is for:
 	// no plugin serves the tool, or the tested set names no version of it.
 	Unserved []string
@@ -146,8 +149,9 @@ type Proved struct {
 // from the cells. A cell this machine has no job for, of a tool it does not
 // serve or a version it does not run, is kept while its binding is in the
 // book: one machine's lack does not erase another machine's evidence. A run
-// held to some rules (Only) keeps every other rule's cells as they stand, but
-// for the placed cases run beside a chosen one (proveOnly).
+// held to some rules (Only) runs the folders that hold a case of theirs, each
+// the folder a run of every rule makes (proof.Narrow), and keeps every other
+// cell as it stands.
 func Prove(ctx context.Context, p port.Ports, ask ProveAsk) (out Proved, err error) {
 	defer func() { out = out.said() }()
 	rep, dir, err := proveBook(ctx, p, ask.Root, ask.Say, &out)
@@ -244,7 +248,7 @@ func (w proveWriting) run(ctx context.Context, jobs []proof.Job, chosen map[mode
 		}
 		return out, nil
 	}
-	err := w.plan(jobs, held, outside, &out)
+	err := w.plan(jobs, held, chosen, outside, &out)
 	out.Alongside = alongside(w.planned.Jobs, chosen)
 	if err == nil && w.ask.Apply {
 		out, err = w.write(ctx, out)

@@ -55,7 +55,7 @@ func TestAProvesNotesSayNoLogin(t *testing.T) {
 		Unserved: []string{"lint-b", tool}, Unversioned: []string{tool}, Missing: map[string]string{"lint-b": "lint-b is not found"}}
 	s := &session{p: newJournal(t, nil, "prove").p}
 	var said []string
-	for _, b := range s.proveLead(got) {
+	for _, b := range s.proveLead(model.ProveRequest{}, got) {
 		said = append(said, b.(model.Note).Text)
 	}
 	if len(said) != 5 || !strings.Contains(said[2], "at lint-b@1.2.3/lint.config.go has") {

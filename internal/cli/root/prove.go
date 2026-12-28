@@ -67,11 +67,11 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 	case !s.applied && got.Current:
 		return s.reported(ending{word: model.Done, what: "nothing to do"}, s.unserved(got)...)
 	case !s.applied:
-		lead := s.provePlan(got)
+		lead := s.provePlan(req, got)
 		lead = append(lead, model.DryRunFooter{Flag: applyFlag})
 		return s.reported(ending{word: model.Declined, what: "nothing was changed", next: s.proveApplyLine(c, req)}, lead...)
 	}
-	lead := s.proveLead(got)
+	lead := s.proveLead(req, got)
 	lead = append(lead, proveTable(s.proofRows(got.Cells, got.Names))...)
 	what := fmt.Sprintf("%s run, %s kept", model.Plural(got.Run, "case"), model.Plural(got.Kept, "cell"))
 	switch {
@@ -98,8 +98,8 @@ func (s *session) proveEnded(c *cobra.Command, req model.ProveRequest, got corea
 // provePlan is the dry run's screen: the cases that would run, the tools this
 // machine cannot run, and the one file the run writes (architecture.md: a
 // report write's plan is the file set).
-func (s *session) provePlan(got coreapi.Proved) []model.Block {
-	lead := s.proveLead(got)
+func (s *session) provePlan(req model.ProveRequest, got coreapi.Proved) []model.Block {
+	lead := s.proveLead(req, got)
 	if len(got.Planned) > 0 {
 		var cases []string
 		for _, pc := range got.Planned {
@@ -115,8 +115,8 @@ func (s *session) provePlan(got coreapi.Proved) []model.Block {
 
 // proveLead is what the plan and the end of a run each say first: the linked
 // tools, the raised examples and the tools this machine cannot run.
-func (s *session) proveLead(got coreapi.Proved) []model.Block {
-	return slices.Concat(s.linked(got), raisedNotes(got, s.noLogin()), alongside(got), s.unserved(got), unconfigured(got))
+func (s *session) proveLead(req model.ProveRequest, got coreapi.Proved) []model.Block {
+	return slices.Concat(s.linked(got), raisedNotes(got, s.noLogin()), alongside(got), s.unproved(req, got), s.unserved(got), unconfigured(got))
 }
 
 // alongside notes the cases of rules the person did not name that the plan
@@ -126,10 +126,21 @@ func alongside(got coreapi.Proved) []model.Block {
 	case 0:
 		return nil
 	case 1:
-		return []model.Block{model.Note{Text: "1 case of another rule runs too: it places examples in the same tool run as the named rules'"}}
+		return []model.Block{model.Note{Text: "1 case of another rule runs too: it places examples in a folder with one of the named rules'"}}
 	default:
-		return []model.Block{model.Note{Text: model.Plural(n, "case") + " of other rules run too: they place examples in the same tool run as the named rules'"}}
+		return []model.Block{model.Note{Text: model.Plural(n, "case") + " of other rules run too: they place examples in folders with the named rules'"}}
 	}
+}
+
+// unproved notes the cases that a run held to named rules leaves to a run of
+// every rule, and names that run's command, at the level this run named.
+func (s *session) unproved(req model.ProveRequest, got coreapi.Proved) []model.Block {
+	if got.Unproved == 0 {
+		return nil
+	}
+	every := req
+	every.Only, every.Force = nil, false
+	return []model.Block{model.Note{Text: model.Plural(got.Unproved, "case") + " of the same tools still to be proved before a release: " + s.again(s.proveArgv(every, true)) + " proves every rule"}}
 }
 
 // unconfigured notes each binding that was not run for want of a config.
