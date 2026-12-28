@@ -226,13 +226,19 @@ func TestInitPrintsNoLineOfAnUnapprovedPlugin(t *testing.T) {
 // that a rule needs one more.
 func TestInitNamesTheToolsItsListLeavesOut(t *testing.T) {
 	t.Parallel()
-	const said = "--tools leaves out what rules of these parts use, so no line is printed for: golangci-lint"
+	// the tool the stand-in's rules use, as its book names it
+	_, rest, _ := strings.Cut(demoBundle(t), `"tool": "`)
+	used, _, _ := strings.Cut(rest, `"`)
+	if used == "" {
+		t.Fatal("the stand-in's book names no tool")
+	}
+	said := "--tools leaves out what rules of these parts use, so no line is printed for: " + used
 	for name, c := range map[string]struct {
 		tools []string
 		times int
 	}{
 		"another tool alone": {tools: []string{"--tools", "unsure"}, times: 1},
-		"the tool named":     {tools: []string{"--tools", "golangci-lint"}},
+		"the tool named":     {tools: []string{"--tools", used}},
 		"no list":            {},
 	} {
 		j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "std"}, c.tools...)...)

@@ -32,5 +32,9 @@ func standinCases() map[string]string {
 		// test's C20 requires of every plugin.
 		"12-plan/request.json":  `{"body":{"config":[{"data":{"text":"errcheck\nextends ../base.conf\n"},"path":"standin.conf"}],"fixtures":[],"for":"config","have":[],"round":0,"scratch":"/s","target":"source","tool_version":"1.0.0"},"contract":4,"features":[],"op":"plan"}`,
 		"12-plan/response.json": `{"error":{"code":"refused","message":"the standin hands no tool this config: it sets extends, which reaches beyond its one file","path":"/config/0/data"}}`,
+		// A run recorded over the file 10-build builds, path and text, so
+		// plugin test's C23 has a package to read back.
+		"13-entries/request.json":  `{"body":{"config":[{"data":{"text":"# gragas\nerrcheck error\n"},"path":"standin.conf"}],"have":[{"cut":false,"files":[],"exit":0,"kind":"run","round":0,"step":0,"stderr":{"text":""},"stdout":{"text":"errcheck error\n"}}],"scratch":"/s","target":"source","tool_version":"1.0.0"},"contract":4,"features":[],"op":"entries"}`,
+		"13-entries/response.json": `{"ok":{"entries":[{"key":"errcheck","on":true,"severity":"error"}]}}`,
 	}
 }

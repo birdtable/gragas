@@ -54,6 +54,8 @@ func newPlanWorld(t *testing.T, answers ...string) *planWorld {
 	w.SeedTerminal(porttest.Term{Width: 80, Answers: answers})
 	diag.SeedTerminal(porttest.Term{})
 	pw := &planWorld{t: t, w: w, diag: diag}
+	// the working folder, which the plan opens
+	w.Seed(".", nil)
 	pw.root = w.Seed("/work/rulebook", map[string]string{
 		"identity.yaml": "name: demo\n", "rules/a.yaml": "status: active\n", "history.jsonl": `{"n":1}` + "\n",
 	})

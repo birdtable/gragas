@@ -41,6 +41,9 @@ func beside(t *testing.T, m mod, limit time.Duration, at *atStart) (echoing, hos
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = hostile.Close() })
+	if err := readied(t, compiling, hostile); err != nil {
+		t.Fatal(err)
+	}
 	return echoing, hostile
 }
 

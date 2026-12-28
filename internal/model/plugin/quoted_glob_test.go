@@ -43,7 +43,7 @@ func TestRunLinePatterns(t *testing.T) {
 			}
 		}
 		for _, line := range []string{
-			`x *`, `x **/*.css`, `x {a,b}`, `x "a.css"`, `x "{tool}*"`, `x "$HOME/*"`, "x \"`id`*\"", `x "a\*"`,
+			`x *`, `x **/*.css`, `x {a,b}`, `x "a.css"`, `x "{tool}*"`, `x "$NAME/*"`, "x \"`id`*\"", `x "a\*"`,
 			`x "a *"`, `x "!*"`, `x "*;"`, `x "*&"`, `x "*|"`, `x "*>"`, `x "*<"`, `x "*("`, `x "*)"`, `x "*?"`,
 			`x "*[a]"`, `x "*~"`, `x "*#"`, `x "*'"`, `x "*`, `x a"*"`, `x "*"b`, `x '*'`, `x ""`,
 		} {

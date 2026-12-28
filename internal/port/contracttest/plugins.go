@@ -331,8 +331,12 @@ func pluginsCalls(t *testing.T, build func(t *testing.T) PluginsFixture) {
 	t.Run("a call that succeeds answers no error", func(t *testing.T) {
 		f := build(t)
 		p := openPlugin(t, f, f.Installed[0])
+		before := pluginRan(f, f.Installed[0])
 		if err := f.Call(t.Context(), p); err != nil {
 			t.Errorf("the fixture's call = %v, want it to succeed", err)
+		}
+		if after := pluginRan(f, f.Installed[0]); after <= before {
+			t.Errorf("a call that succeeded left the count of runs at %d, from %d", after, before)
 		}
 	})
 	t.Run("the manifest is read at Open and is no call", func(t *testing.T) {
