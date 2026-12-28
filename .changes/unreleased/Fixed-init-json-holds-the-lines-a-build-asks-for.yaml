@@ -1,3 +1,0 @@
-kind: Fixed
-body: "Under `--json`, `init`, `preset` and `upgrade` hold in `data.lines` the lines a plugin's build asks a person to add, and `init` says them with the other things to add."
-time: 2026-12-28T02:17:00Z

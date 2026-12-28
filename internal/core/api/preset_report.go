@@ -39,6 +39,12 @@ type PresetFileState struct {
 	First string      `json:"first,omitempty"`
 }
 
+// AskedLines is what preset and upgrade ask a person to add to the project's
+// own files, in their document.
+type AskedLines struct {
+	Lines []model.WiringLine `json:"lines"`
+}
+
 // A PresetReport is what gragas preset answers with under --json: every file
 // compared, how many that is, the files the project owns, and the tools the
 // identity lists as hand-written. Neither of the last two is compared.

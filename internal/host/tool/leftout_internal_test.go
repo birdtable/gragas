@@ -40,7 +40,7 @@ func TestAProgramInALeftOutFolderIsSaidToBeThere(t *testing.T) {
 	}
 	trusttest.Loosen(t, open, trusttest.OthersWrite)
 	script := filepath.Join(outside, "lint")
-	if err := os.WriteFile(script, []byte("#!/usr/bin/env node\n"), 0o600); err != nil {
+	if err := os.WriteFile(script, []byte("#!env node\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
@@ -70,7 +70,7 @@ func TestAProgramInALeftOutFolderIsSaidToBeThere(t *testing.T) {
 	}
 	tl := &Tool{cfg: Config{Path: open}}
 	in := tl.within(model.Root(filepath.ToSlash(root)), true)
-	err := tl.envTakes(filepath.ToSlash(script), []string{"/usr/bin/env"}, in, 0)
+	err := tl.envTakes(filepath.ToSlash(script), []string{"env"}, in, 0)
 	if err == nil || !strings.Contains(err.Error(), "is left out") || !strings.Contains(err.Error(), open) {
 		t.Errorf("env over a name in a left-out folder: %v; want the folder named", err)
 	}
