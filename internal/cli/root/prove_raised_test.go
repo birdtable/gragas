@@ -26,7 +26,7 @@ func TestARaisedExampleIsNotedOnThePlanAndAtTheEnd(t *testing.T) {
 		return out
 	}
 	s := &session{}
-	for name, blocks := range map[string][]model.Block{"plan": s.provePlan(got), "end": s.proveLead(got)} {
+	for name, blocks := range map[string][]model.Block{"plan": s.provePlan(model.ProveRequest{}, got), "end": s.proveLead(model.ProveRequest{}, got)} {
 		said := noted(blocks)
 		if len(said) != len(raised) {
 			t.Fatalf("%s: the notes are %q, want one an example", name, said)
@@ -37,7 +37,7 @@ func TestARaisedExampleIsNotedOnThePlanAndAtTheEnd(t *testing.T) {
 			}
 		}
 	}
-	if got := noted(s.provePlan(coreapi.Proved{})); len(got) != 0 {
+	if got := noted(s.provePlan(model.ProveRequest{}, coreapi.Proved{})); len(got) != 0 {
 		t.Errorf("a plan that raised none notes %q", got)
 	}
 }
@@ -60,7 +60,7 @@ func TestAToolNotRunForWantOfALevelSaysWhyAndBothWaysOn(t *testing.T) {
 		"run":            {model.ProveLink{Tool: "lint-a", Unlisted: true}, 1, []string{why, "no example was weighed"}, []string{"not run"}},
 		"linked as well": {model.ProveLink{Tool: "lint-a", Folder: "node_modules", Unlisted: true, Unnamed: true}, 2, []string{why, "loads code from the project's node_modules"}, nil},
 	} {
-		blocks := (&session{}).proveLead(coreapi.Proved{Linked: []model.ProveLink{c.link}})
+		blocks := (&session{}).proveLead(model.ProveRequest{}, coreapi.Proved{Linked: []model.ProveLink{c.link}})
 		var text strings.Builder
 		for _, b := range blocks {
 			text.WriteString(b.(model.Note).Text + "\n")

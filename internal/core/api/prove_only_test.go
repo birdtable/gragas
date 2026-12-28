@@ -55,12 +55,14 @@ func cellOf(cells []model.Cell, rule string) (model.Truth, bool) {
 	return "", false
 }
 
-// TestProveHeldToOneRuleRunsEveryPlacedCaseOfItsTool: go.errors.1 and
-// go.errors.3 place their examples in one tool's folders. A first run held to
-// go.errors.3 runs both, and leaves a grid a full run has nothing to run in.
-// Risk: a cell keyed beside the chosen rules alone, which every later read
+// TestProveHeldToOneRuleRunsOnlyItsFolders: go.errors.1 and go.errors.3 both
+// place errors.go, so a full run gives each its own folder. A run held to
+// go.errors.3 runs that folder alone, one case, and says the other is still to
+// be proved; a full run after it runs what is left, and then the rule's run
+// has nothing to run. Risk: a rule's run that takes as long as the whole
+// tool's, or a cell keyed beside the chosen rule alone, which every later read
 // takes for out of date.
-func TestProveHeldToOneRuleRunsEveryPlacedCaseOfItsTool(t *testing.T) {
+func TestProveHeldToOneRuleRunsOnlyItsFolders(t *testing.T) {
 	t.Parallel()
 	rules, pairs := twoBoundRules()
 	pw := newProveWorld(t, rules, pairs)
@@ -72,18 +74,14 @@ func TestProveHeldToOneRuleRunsEveryPlacedCaseOfItsTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Word != model.Done || got.Run != 2 || got.Kept != 0 || got.Alongside != 1 {
-		t.Fatalf("got %+v, want done with both cases run, one of them another rule's", got)
+	if got.Run != 1 || got.Kept != 0 || got.Alongside != 0 || got.Unproved != 1 || len(got.Planned) != 1 || len(got.Cells) != 1 {
+		t.Fatalf("got %+v, want the named rule's one case run and the other left to prove", got)
 	}
-	if len(told) < 2 || told[0] != [2]int{0, 2} || told[1][0] == 0 || told[len(told)-1] != [2]int{2, 2} {
-		t.Errorf("judged %v, want 0 of 2 once, first, and 2 of 2 last", told)
+	if r, ok := cellOf(got.Cells, "go.errors.3"); !ok || r == model.TruthNotRun {
+		t.Errorf("go.errors.3's cell is %q, want it run", r)
 	}
-	full, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !full.Current || full.Run != 0 || full.Kept != 2 || full.Alongside != 0 {
-		t.Fatalf("a full dry run after it is %+v, want both cells kept", full)
+	if len(told) != 2 || told[0] != [2]int{0, 1} || told[1] != [2]int{1, 1} {
+		t.Errorf("judged %v, want 0 of 1 and then 1 of 1", told)
 	}
 	again := proveAsk(pw.root, true)
 	again.Run, again.Only = "run-2", []string{"go.errors.3"}
@@ -91,8 +89,27 @@ func TestProveHeldToOneRuleRunsEveryPlacedCaseOfItsTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if kept.Run != 0 || kept.Kept != 2 || kept.Wrote || kept.Alongside != 0 {
+	if kept.Run != 0 || kept.Kept != 1 || kept.Wrote || kept.Unproved != 1 {
 		t.Fatalf("a second run held to the rule is %+v, want nothing run or written", kept)
+	}
+	all := proveAsk(pw.root, true)
+	all.Run = "run-3"
+	full, err := coreapi.Prove(t.Context(), pw.ports, all)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the placed cases of a job are planned together, so both run
+	if full.Run != 2 || full.Unproved != 0 || len(full.Cells) != 2 {
+		t.Fatalf("a full run after it is %+v, want both cases run", full)
+	}
+	after := proveAsk(pw.root, false)
+	after.Only = []string{"go.errors.3"}
+	last, err := coreapi.Prove(t.Context(), pw.ports, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !last.Current || last.Run != 0 || last.Kept != 2 || last.Unproved != 0 {
+		t.Fatalf("a dry run held to the rule after it is %+v, want both cells kept", last)
 	}
 }
 
