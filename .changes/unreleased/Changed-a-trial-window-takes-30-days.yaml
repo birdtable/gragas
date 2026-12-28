@@ -1,6 +1,6 @@
 kind: Changed
 body: >-
-    The window of a trial now takes both releases and time. It is past once as
+    The window of a trial takes both releases and time. It is past once as
     many releases as `governance.trial_releases` have shipped the rule on trial
     and the trial is not shown to be younger than 30 days.
 time: 2026-12-28T00:15:00Z
