@@ -42,7 +42,7 @@ import (
 // alone. A review and a case with no pair place nothing, so they hold none and
 // stand in none's key.
 //
-// A job with two placed paths of one stem has one part more, for every cell:
+// A placed case of a job with two placed paths of one stem has one part more:
 // a run parts such paths into two folders, so a cell it kept from before that
 // was proven in a folder no run makes.
 //
@@ -76,7 +76,7 @@ func Inputs(j Job, c Case) model.Digest {
 	for _, p := range j.Resolved {
 		part("resolved " + p)
 	}
-	if oneStemTwice(j.Cases) {
+	if Places(c) && oneStemTwice(j.Cases) {
 		part("parted by stem")
 	}
 	var beside []Case

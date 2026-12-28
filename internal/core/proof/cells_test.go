@@ -233,6 +233,19 @@ func (d *draw) Shuffle(n int, swap func(i, j int)) {
 	}
 }
 
+// TestAReviewedCellKeepsItsInputsBesideTwoPathsOfOneStem: a review runs in no
+// folder, and a run is handed the stale cases alone, so a key that looked at
+// the job's paths would be written otherwise than the next plan reads it.
+func TestAReviewedCellKeepsItsInputsBesideTwoPathsOfOneStem(t *testing.T) {
+	t.Parallel()
+	j, _ := inputsJob()
+	before := proof.Inputs(j, j.Cases[2])
+	j.Cases[1].Binding.PairPath = "a.ts"
+	if got := proof.Inputs(j, j.Cases[2]); got != before {
+		t.Errorf("a reviewed case's inputs changed: %s, was %s", got, before)
+	}
+}
+
 // TestOnlyAJobWithTwoPathsOfOneStemHasNewInputs: a run parts two placed
 // paths that differ in their extension alone into two folders, so the cells
 // such a job had are stale; every other job keeps the digest it had. Each
