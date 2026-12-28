@@ -18,7 +18,7 @@ func TestAWaiverOfANestedProjectsPathIsRefused(t *testing.T) {
 		"x/a.go": "a.go", "x/a/b": "a/b", "x": "**", "x/**/*.go": "**/*.go",
 		"internal/legacy": "", "*/a.go": "", "x*": "", "xy/a.go": "",
 	} {
-		for form, pin := range map[string]string{"": nestedPin, " old": oldNestedPin} {
+		for form, pin := range map[string]string{", a pin of its own": nestedPin, ", a pin of the old form": oldNestedPin} {
 			t.Run(path+form, func(t *testing.T) {
 				t.Parallel()
 				u, sum := parted(t)
