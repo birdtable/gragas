@@ -42,6 +42,10 @@ import (
 // alone. A review and a case with no pair place nothing, so they hold none and
 // stand in none's key.
 //
+// A job with two placed paths of one stem has one part more, for every cell:
+// a run parts such paths into two folders, so a cell it kept from before that
+// was proven in a folder no run makes.
+//
 // Each part is framed by its length, so no two lists of parts make one text:
 // bytes moved from one part into the next change the digest.
 func Inputs(j Job, c Case) model.Digest {
@@ -72,6 +76,9 @@ func Inputs(j Job, c Case) model.Digest {
 	for _, p := range j.Resolved {
 		part("resolved " + p)
 	}
+	if oneStemTwice(j.Cases) {
+		part("parted by stem")
+	}
 	var beside []Case
 	if Places(c) {
 		beside = slices.DeleteFunc(slices.Clone(j.Cases), func(m Case) bool { return !Places(m) })
@@ -84,6 +91,23 @@ func Inputs(j Job, c Case) model.Digest {
 		part(string(j.Checkers[m.Binding.Checker]))
 	}
 	return model.Digest(digest.Prefixed(b.Bytes()))
+}
+
+// oneStemTwice is whether two placed cases name paths that differ in their
+// extension alone, so a run proves them in two folders.
+func oneStemTwice(cases []Case) bool {
+	at := map[string]string{}
+	for _, c := range cases {
+		if !Places(c) {
+			continue
+		}
+		p := c.Binding.PairPath
+		if first, ok := at[stem(p)]; ok && first != p {
+			return true
+		}
+		at[stem(p)] = p
+	}
+	return false
 }
 
 // Places is whether runJob places c's examples in a folder and runs the tool
