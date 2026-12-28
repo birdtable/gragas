@@ -25,6 +25,7 @@ import {
   createSay,
   missingFrame,
   noRowsFrame,
+  notReadyFrame,
   staleBanner,
   catalogueLanguage,
 } from "../../messages/index.ts";
@@ -242,14 +243,14 @@ function Upstream({ view }: Readonly<{ view: CoverageData }>): ReactElement {
 
 function Project({
   snapshot,
-  rows,
+  page,
   onRetry,
 }: Readonly<{
   snapshot: QuerySnapshot<HoldsValue>;
-  rows: RowsDocumentValue["rows"];
+  page: RowsDocumentValue;
   onRetry: () => void;
 }>): ReactElement | null {
-  const project = projectHolds(snapshot, rows);
+  const project = projectHolds(snapshot, page);
   if (project.kind === "none") return null;
   return (
     <section data-part="coverage-project" aria-labelledby="coverage-project">
@@ -260,9 +261,15 @@ function Project({
           onRetry={onRetry}
         />
       ) : null}
-      {project.kind === "other" ? (
+      {project.kind === "not-ready" ? (
+        <ErrorFrame
+          message={notReadyFrame("holds.json", project.written, project.reader)}
+          onRetry={onRetry}
+        />
+      ) : null}
+      {project.kind === "other" || project.kind === "unreleased" ? (
         <p>
-          {say("coverage.project.other", {
+          {say(`coverage.project.${project.kind}`, {
             rulebook: project.rulebook,
             version: project.version,
           })}
@@ -324,7 +331,7 @@ function Content({
     <>
       <Switch chosen={chosen} />
       {holds === undefined ? null : (
-        <Project snapshot={holds} rows={data.rows} onRetry={onRetryHolds} />
+        <Project snapshot={holds} page={data} onRetry={onRetryHolds} />
       )}
       <section data-part="coverage-ratios" aria-labelledby="coverage-ratios">
         <h2 id="coverage-ratios">{say("coverage.ratios")}</h2>

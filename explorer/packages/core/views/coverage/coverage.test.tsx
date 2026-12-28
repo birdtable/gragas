@@ -244,6 +244,35 @@ describe("a project's holds.json", () => {
     expect(project()?.querySelector("li")).toBeNull();
   });
 
+  test("on a page of working files shows no number, though name and version are its own", () => {
+    const data = { ...rowsOf(), released: false };
+    shown = render(
+      draw({
+        ...args("Default"),
+        region: { state: "ready", file: "rows.json", value: data },
+        holds: loadedHolds(holdsOf()),
+      }),
+    );
+    expect(project()?.textContent).toContain("working files");
+    expect(project()?.textContent).toContain(holdsOf().pin.version);
+    expect(project()?.querySelector("li")).toBeNull();
+  });
+
+  test("of another major of the contract is told with both versions", () => {
+    shown = drawHolds({
+      ...failedHolds("disconnected"),
+      error: new LoadError({
+        kind: "not-ready",
+        file: "holds.json",
+        documentVersion: "4.0",
+        readerVersion: "3.1",
+      }),
+    });
+    expect(project()?.textContent).toContain(
+      "holds.json is contract 4.0, and this explorer reads 3.1.",
+    );
+  });
+
   test("that is not there leaves the view as it is without one", () => {
     shown = drawHolds(failedHolds("missing"));
     expect(project()).toBeNull();

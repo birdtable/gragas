@@ -206,11 +206,27 @@ describe("a project's holds.json", () => {
   it("of a shape the contract does not have is invalid", async () => {
     server.use(
       answers(`${base}holds.json`, () => ({
-        document: { ...holdsOf(), contract: "4.0" },
+        document: { ...holdsOf(), format: "one" },
       })),
     );
     await expect(loadHolds(hosted)).rejects.toMatchObject({
       failure: { kind: "invalid", file: "holds.json" },
+    });
+  });
+
+  it("of a newer major of the contract is not ready, naming both versions", async () => {
+    server.use(
+      answers(`${base}holds.json`, () => ({
+        document: { ...holdsOf(), contract: "4.0" },
+      })),
+    );
+    await expect(loadHolds(hosted)).rejects.toMatchObject({
+      failure: {
+        kind: "not-ready",
+        file: "holds.json",
+        documentVersion: "4.0",
+        readerVersion: "3.1",
+      },
     });
   });
 });

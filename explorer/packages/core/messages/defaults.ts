@@ -220,6 +220,8 @@ export const defaultMessages = {
   "coverage.project.open-rules": "Open rules",
   "coverage.project.other":
     "holds.json is of {rulebook} {version}, not of the release of this page, so none of its numbers is shown.",
+  "coverage.project.unreleased":
+    "This page is of working files, not of a release, and holds.json is of {rulebook} {version}, so none of its numbers is shown.",
   "coverage.no-part": "No part has the short {part} in this rulebook.",
   "coverage.held": "Rules bound to a tool",
   "coverage.held.of": "{n} of {m} live rules have an entry",

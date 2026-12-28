@@ -4,7 +4,12 @@
 // it with the generated schema. A document that cannot be read is a LoadError
 // carrying one closed `LoadFailure`, so the query client keeps the last good
 // data and the data region reads the failure; nothing here retries or caches.
-import { HoldsDocument, ProofResult, type Problem } from "@gragas/contract";
+import {
+  HoldsDocument,
+  parse,
+  ProofResult,
+  type Problem,
+} from "@gragas/contract";
 import * as z from "zod";
 import { RowsDocument, type RowsDocumentValue } from "./rows.gen.ts";
 
@@ -192,14 +197,21 @@ export async function loadHolds(
   source: DataSource,
 ): Promise<Loaded<HoldsValue>> {
   const file = "holds.json";
-  const found = HoldsDocument.safeParse(
-    json(file, await fetched(source, file)),
-  );
-  if (!found.success) {
-    const problems = problemsOf(found.error);
+  const found = parse(HoldsDocument, json(file, await fetched(source, file)));
+  if (found.status === "not-ready") {
+    const { documentVersion, readerVersion } = found;
+    throw new LoadError({
+      kind: "not-ready",
+      file,
+      documentVersion,
+      readerVersion,
+    });
+  }
+  if (found.status === "error") {
+    const problems = [...found.problems];
     throw new LoadError({ kind: "invalid", file, problems });
   }
-  return { value: found.data, from: "network" };
+  return { value: found.value, from: "network" };
 }
 
 /**
