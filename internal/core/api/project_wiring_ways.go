@@ -60,5 +60,6 @@ func (c *Change) OneWayIn(w model.ProjectWiring) model.ProjectWiring {
 		}
 	}
 	w.Lines = slices.Concat(asked, w.Lines)
+	w.Files = wholeAgain(w.Files, w.Lines)
 	return w
 }
