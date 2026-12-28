@@ -172,7 +172,12 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, rows)...)
 	}
 	out.NotChecked = append(out.NotChecked, toolRuleRows(rep.Book, units, bs, l.Pin.Parts())...)
+	// a rule a skip leaves out of the whole project is judged by nothing; skipChecks lists the skip
+	skipped := orSkipped(noRow, l.Pin.Skips, date)
 	for _, f := range tool.Findings {
+		if _, ok := skipped(f.Rule); ok {
+			continue
+		}
 		cf := ConfigFinding(f)
 		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateToolConfig, cf.where(), cf.File, cf.Line, f.Rule+" ("+strings.TrimSpace(f.Tool+" "+f.Key)+"): "+f.Missing, toolFix(toolKind(configs, f.Tool), f))))
 	}
@@ -203,7 +208,6 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	installed = append(installed, copies.notHeldRuns(toolsInPlay(askedOf(bs, gone)))...)
 	clears := wholeClears(repo, date)
 	// a skip of the whole project is said by skipChecks, a row by cleared
-	skipped := orSkipped(noRow, l.Pin.Skips, date)
 	var unreadExempt, lostExempt []string
 	out.Unread = slices.DeleteFunc(mustHeldBy(rep.Book, bs, unread, skipped), func(id model.RuleID) (ok bool) {
 		unreadExempt, ok = cleared(unreadExempt, id, clears)

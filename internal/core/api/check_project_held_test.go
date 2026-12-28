@@ -143,3 +143,26 @@ func TestCheckReadsAProjectChecksFileFromTheRoot(t *testing.T) {
 		t.Errorf("states = %v, want %v: %+v", heldStates(got), want, got.ProjectChecks)
 	}
 }
+
+// Planted failure: a rule a skip leaves out of the whole project is still
+// judged against its tool's configuration, or a skip of one folder hides it.
+func TestCheckJudgesNoToolConfigOfASkippedRule(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		skip model.Skip
+		want int
+	}{
+		"the whole project": {model.Skip{Rule: "go.errors.1"}, 0},
+		"one folder":        {model.Skip{Rule: "go.errors.1", In: []string{"old"}}, 1},
+	} {
+		w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), map[string]string{}, "go")
+		l.Pin.Skips = []model.Skip{c.skip}
+		got, err := checkIn(t, w, l, asked())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f := ofKind(got, model.GateToolConfig); len(f) != c.want {
+			t.Errorf("%s: tool findings = %+v, want %d", name, f, c.want)
+		}
+	}
+}

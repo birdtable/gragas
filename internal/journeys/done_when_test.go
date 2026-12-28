@@ -154,7 +154,7 @@ func TestAKeptLineIsAppliedAndCheckEndsDone(t *testing.T) {
 		{"why, in one sentence?", ""},
 		{"apply?", "y"},
 	}, "preset")
-	if pin := read(t, dir, filepath.Join(".gragas", "pin.json")); strings.Count(pin, `"rule":`) != 1 || !strings.Contains(pin, `"rule":"base.errors.1"`) {
+	if pin := read(t, dir, filepath.Join(".gragas", "pin.json")); strings.Count(pin, `"rule":`) != 1 || !strings.Contains(pin, `"rule": "base.errors.1"`) {
 		t.Errorf("want one skip, of the rule the weaker line is behind:\n%s", pin)
 	}
 	if got := read(t, dir, ownPreset); got != own {
