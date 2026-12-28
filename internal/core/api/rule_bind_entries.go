@@ -25,9 +25,9 @@ func BindEntries(p port.Ports, ask ProjectAsk, root model.Root) EntriesOfBinding
 			return nil, nil, err
 		}
 		defer func() { err = errors.Join(err, closePresetPlugins(served)) }()
-		pl, ok := served[b.Tool]
-		if !ok {
-			return nil, nil, &model.RuleRefused{Msg: "no installed plugin serves " + b.Tool, Hint: "add the plugin with gragas plugin add, then approve it with gragas plugin approve", NotReady: true}
+		pl, err := pluginToBind(served, b)
+		if err != nil {
+			return nil, nil, err
 		}
 		// build takes an entry by the rules it serves, and the rule being bound
 		// has no id yet
@@ -55,4 +55,24 @@ func BindEntries(p port.Ports, ask ProjectAsk, root model.Root) EntriesOfBinding
 		}
 		return entries, notes, nil
 	}
+}
+
+// pluginToBind is the plugin that serves b's tool, refused where none does or
+// where b lacks what its tool needs.
+func pluginToBind(served map[string]port.Plugin, b model.Binding) (port.Plugin, error) {
+	pl, ok := served[b.Tool]
+	if !ok {
+		return nil, &model.RuleRefused{Msg: "no installed plugin serves " + b.Tool, Hint: "add the plugin with gragas plugin add, then approve it with gragas plugin approve", NotReady: true}
+	}
+	return pl, bodyGiven(pl.Manifest(), b)
+}
+
+// bodyGiven refuses a binding with no value for a tool that keeps each rule in
+// a file of its own: the value is the rule's body, and without it the file
+// holds none. An entry bound off needs none.
+func bodyGiven(m plugin.Tool, b model.Binding) error {
+	if b.Value != nil || b.Severity == model.SeverityOff || m.Config == nil || m.Config.RuleFiles == nil {
+		return nil
+	}
+	return &model.RuleRefused{Msg: fmt.Sprintf("%s has no body for the rule %s", b.Tool, b.Key), Hint: "give the rule's body as --value"}
 }

@@ -30,3 +30,26 @@ func TestOptionWordsAreNameAndValue(t *testing.T) {
 		}
 	}
 }
+
+// TestTheValueWordIsReadAsAnOptionsIs: JSON is that value and any other is
+// text; null and JSON that cannot be held as written are refused.
+func TestTheValueWordIsReadAsAnOptionsIs(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		text string
+		want any
+	}{
+		"a JSON object": {`{"pattern":"a($X)"}`, map[string]any{"pattern": "a($X)"}},
+		"plain text":    {"always", "always"},
+		"a number":      {"2", float64(2)},
+	} {
+		if got, err := valueOfWord(tc.text); err != nil || !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: got %v, %v; want %v", name, got, err, tc.want)
+		}
+	}
+	for _, text := range []string{"null", `{"a":1,"a":2}`} {
+		if _, err := valueOfWord(text); err == nil {
+			t.Errorf("%s was taken", text)
+		}
+	}
+}

@@ -87,3 +87,32 @@ func TestABindIsRefusedByName(t *testing.T) {
 		})
 	}
 }
+
+// TestAnEntryTheToolLeftOutIsRefusedWithItsWords: what the tool says of the
+// preset it made is part of the refusal.
+// Risk: a value the tool does not know reads as an entry it does not have.
+func TestAnEntryTheToolLeftOutIsRefusedWithItsWords(t *testing.T) {
+	t.Parallel()
+	b := errorlint()
+	b.Key = "nosuch"
+	_, err := bindRule(t, stepRule(model.Must, model.Trial), "go.style.1", b)
+	if want := "has no entry nosuch; golangci-lint says: one option is left out"; err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("got %v, want %q", err, want)
+	}
+}
+
+// TestABindsLineKeepsItsValue: the history's command line says the value bound.
+// Risk: the line typed again binds the entry without it.
+func TestABindsLineKeepsItsValue(t *testing.T) {
+	t.Parallel()
+	b := errorlint()
+	b.Value = map[string]any{"pattern": "a($X)"}
+	plan, err := bindRule(t, stepRule(model.Must, model.Trial), "go.style.1", b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	history := string(plan.Writes[len(plan.Writes)-1].Data)
+	if want := `--value {\"pattern\":\"a($X)\"}`; !strings.Contains(history, want) {
+		t.Fatalf("history %s, want %s", history, want)
+	}
+}

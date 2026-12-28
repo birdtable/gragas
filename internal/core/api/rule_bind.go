@@ -7,8 +7,10 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -50,7 +52,7 @@ func PlanRuleBind(ctx context.Context, p port.Ports, ask BindAsk, req model.Bind
 	if err := mayBind(rule, bound, given); err != nil {
 		return nil, err
 	}
-	notes, err := boundEntryRead(ctx, ask.Entries, bound)
+	notes, err := boundEntryRead(ctx, ask.Entries, bound, b.names)
 	if err != nil {
 		return nil, err
 	}
@@ -113,18 +115,23 @@ func PlanRuleBind(ctx context.Context, p port.Ports, ask BindAsk, req model.Bind
 
 // boundEntryRead asks the tool for the entry bound holds and refuses one the
 // tool does not have, or reads as off where bound is to have it on. notes is
-// what the tool said.
-func boundEntryRead(ctx context.Context, ask EntriesOfBinding, bound model.Binding) (notes []string, err error) {
+// what the tool said, which a refusal of the entry says too.
+func boundEntryRead(ctx context.Context, ask EntriesOfBinding, bound model.Binding, names *format.Names) (notes []string, err error) {
 	entries, notes, err := ask(ctx, bound)
 	if err != nil {
 		return nil, fmt.Errorf("ask %s for its entry %s: %w", bound.Tool, bound.Key, err)
 	}
+	var said strings.Builder
+	for _, note := range notes {
+		said.WriteString("; " + bound.Tool + " says: " + plugin.Shown(textSaid(names, note)))
+	}
+	why := said.String()
 	if !slices.ContainsFunc(entries, func(e plugin.Entry) bool { return e.Key == bound.Key }) {
-		return nil, &model.RuleRefused{Msg: fmt.Sprintf("%s has no entry %s", bound.Tool, bound.Key), Hint: "give the entry by the name the tool's config has for it"}
+		return nil, &model.RuleRefused{Msg: fmt.Sprintf("%s has no entry %s%s", bound.Tool, bound.Key, why), Hint: "give the entry by the name the tool's config has for it"}
 	}
 	on := func(e plugin.Entry) bool { return e.Key == bound.Key && e.On }
 	if bound.Severity != model.SeverityOff && !slices.ContainsFunc(entries, on) {
-		return nil, &model.RuleRefused{Msg: fmt.Sprintf("%s reads its entry %s as off", bound.Tool, bound.Key), Hint: "give what switches it on with --option"}
+		return nil, &model.RuleRefused{Msg: fmt.Sprintf("%s reads its entry %s as off%s", bound.Tool, bound.Key, why), Hint: "give what switches it on with --option"}
 	}
 	return notes, nil
 }
@@ -192,6 +199,13 @@ func bindArgv(id model.RuleID, b model.Binding) ([]string, error) {
 	if b.PairPath != "" {
 		argv = append(argv, "--pair-path", b.PairPath)
 	}
+	if b.Value != nil {
+		text, err := optionText(b.Value)
+		if err != nil {
+			return nil, fmt.Errorf("the value could not be written: %w", err)
+		}
+		argv = append(argv, "--value", text)
+	}
 	for _, name := range canon.SortedKeys(b.Options) {
 		text, err := optionText(b.Options[name])
 		if err != nil {
@@ -202,7 +216,7 @@ func bindArgv(id model.RuleID, b model.Binding) ([]string, error) {
 	return argv, nil
 }
 
-// optionText is the value of an --option word that reads back as v: text as it
+// optionText is the value of an --option or --value word that reads back as v: text as it
 // is, unless it would read as JSON.
 func optionText(v any) (string, error) {
 	if text, is := v.(string); is && !json.Valid([]byte(text)) {
