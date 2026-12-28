@@ -327,6 +327,32 @@ func TestAnApplyThatBindsAToolNoPluginWritesEndsNotReady(t *testing.T) {
 	}
 }
 
+// TestAnApplyThatPlacesFilesSaysToAddThemToGit: check holds a placed file only
+// once git tracks it, so a run that wrote one ends on the line that adds them.
+//
+// Risk: the next check fails, and nothing said to add the files.
+func TestAnApplyThatPlacesFilesSaysToAddThemToGit(t *testing.T) {
+	t.Parallel()
+	applying := func(p *run.Plan) { p.Applying = true }
+	for name, c := range map[string]struct {
+		changes []string
+		next    string
+	}{
+		"none placed": {changes: []string{"a.yaml"}},
+		"placed at the root and in a part": {
+			changes: []string{".gragas/presets/a/x", ".gragas/presets/b/y", "web/.gragas/presets/a/z", "a.yaml"},
+			next:    "git add .gragas/presets web/.gragas/presets",
+		},
+		"a part with a space": {changes: []string{"my web/.gragas/presets/a/z"}, next: "git add 'my web/.gragas/presets'"},
+	} {
+		h := &host{}
+		run.Run(t.Context(), h, plan(&change{applied: coreapi.Outcome{Word: model.Done, Changes: c.changes, Run: "r1"}}, applying))
+		if h.ended.Word != model.Done || h.ended.Next != c.next {
+			t.Errorf("%s: %+v, want next %q", name, h.ended, c.next)
+		}
+	}
+}
+
 // TestAPlanOnlyAskedNamesNoFlagThatAppliesIt: a fresh copy's yes is given at a
 // terminal alone. Risk: a script told to type --apply, which would not ask.
 func TestAPlanOnlyAskedNamesNoFlagThatAppliesIt(t *testing.T) {

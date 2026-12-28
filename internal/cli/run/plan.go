@@ -321,6 +321,7 @@ func endApplied(h Host, p Plan, out coreapi.Outcome) int {
 			}
 		}
 		var wrote []string
+		var added []string
 		gone := 0
 		for _, at := range out.Changes {
 			if removed[at] {
@@ -329,6 +330,7 @@ func endApplied(h Host, p Plan, out coreapi.Outcome) int {
 				continue
 			}
 			wrote = append(wrote, "wrote "+p.maskedPath(at))
+			added = append(added, p.maskedPath(at))
 		}
 		h.AddChanges(wrote)
 		if p.Applying {
@@ -341,9 +343,23 @@ func endApplied(h Host, p Plan, out coreapi.Outcome) int {
 		if gone > 0 {
 			what += fmt.Sprintf(", %d removed", gone)
 		}
-		return h.End(appliedEnding(p, what+", run "+out.Run))
+		return h.End(sayingAdd(appliedEnding(p, what+", run "+out.Run), coreapi.AddPlaced(added)))
 	}
 	return endOutcome(h, p, out)
+}
+
+// sayingAdd is e with add, the command that adds the files placed to git, where
+// there is one: check holds a placed file only once git tracks it. It is the
+// line to run next, unless e has one already.
+func sayingAdd(e Ending, add string) Ending {
+	switch {
+	case add == "":
+	case e.Next == "":
+		e.Next = add
+	default:
+		e.What += "; add the placed files to git: " + add
+	}
+	return e
 }
 
 // appliedEnding is how a run that applied ends, what being the files it

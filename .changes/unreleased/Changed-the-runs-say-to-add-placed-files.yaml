@@ -1,0 +1,3 @@
+kind: Changed
+body: "`init`, `upgrade` and `preset` print the `git add` that adds the files they placed, and `check` says to add a placed file that git does not track."
+time: 2026-12-28T09:05:00Z

@@ -170,7 +170,7 @@ func (c closing) standing(p string, entries []model.Entry) (bool, string, error)
 	case at.Dir, missing && i < 0:
 		return false, "", nil
 	case i < 0:
-		return false, "it is not tracked", nil
+		return false, "it is not tracked: add it to git, then check again", nil
 	case at.Special || entries[i].Special || entries[i].Submodule:
 		return false, "it is no plain file", nil
 	}
