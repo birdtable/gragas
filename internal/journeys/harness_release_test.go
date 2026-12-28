@@ -100,7 +100,8 @@ func TestCheckHoldsPlacedAgentFilesOnAMachineThatApprovedNoHarness(t *testing.T)
 	env := maps.Clone(author)
 	ends(t, "fetch", run(t, dir, env, "fetch", "--apply"), 0, "is fetched")
 	shown := run(t, dir, env, "plugin", "approve", "--from-lock")
-	digest := lockDigest.FindStringSubmatch(flat(shown.stdout + shown.stderr))
+	// the line holds the one digest over all the plugins; a row holds one plugin's
+	digest := lockLine.FindStringSubmatch(strings.Join(strings.Fields(shown.stdout+shown.stderr), " "))
 	if digest == nil {
 		t.Fatalf("the approval shows no digest\n%s%s", shown.stdout, shown.stderr)
 	}
