@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:c5acb171db55eab2089f057a4739415e5853dcbb1fa05b262fad13f061678188`
+Listing digest: `sha256:ad8d75e485b8daf40d67a644cb538a6bff048b697cf73f4ede5ae24ca47bbd4f`
 
-Listing sum: `9fa0aae65910b4d5ee9620e787f3f1f405a3838f532835c98f1289ddd0df2905`
+Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 
 ## internal/port
 
-192 exported names.
+193 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
