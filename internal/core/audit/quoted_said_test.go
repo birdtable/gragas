@@ -20,7 +20,7 @@ func TestAQuotedCommandIsSaidBeforeItIsCut(t *testing.T) {
 	for _, waived := range []bool{false, true} {
 		run := &tierRun{in: TierInput{Say: hide}, res: &Result{}}
 		if waived {
-			run.in.Exempt = func(string) (string, bool) { return "later", true }
+			run.in.Exempt = func(string, string) (string, bool) { return "later", true }
 		}
 		for _, runs := range []string{pad + "zorb quux", pad + "plim dax"} {
 			run.landRuns("rule.1", "land", runs, 1)

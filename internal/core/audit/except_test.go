@@ -130,7 +130,7 @@ func TestAKeyHeldTwiceWithNoWaiverHasNoWord(t *testing.T) {
 			return "", ""
 		},
 		Tracked: audit.TrackedFiles{Known: true, Paths: []string{"a.go"}},
-		Exempt:  func(string) (string, bool) { return "", false },
+		Exempt:  func(string, string) (string, bool) { return "", false },
 	})
 	const says = "k has entries that differ in their setting"
 	if len(res.Unjudged) != 1 || res.Unjudged[0].Missing != says || len(res.Findings) != 0 || len(res.Exempt) != 0 {
@@ -179,7 +179,7 @@ func TestAnExemptRowAndAKeyHeldTwiceAreSaidAsTheRestIs(t *testing.T) {
 					return "", ""
 				},
 				Tracked: audit.TrackedFiles{Known: true, Paths: []string{"a.go"}},
-				Exempt:  func(string) (string, bool) { return "2027-01-01", true },
+				Exempt:  func(string, string) (string, bool) { return "2027-01-01", true },
 			})
 			if len(res.Unjudged) != c.unjudged || len(res.Exempt) != c.rows || len(res.Findings) != 0 {
 				t.Fatalf("unjudged = %v, exempt = %v, findings = %v; want %d with no word and %d waived",

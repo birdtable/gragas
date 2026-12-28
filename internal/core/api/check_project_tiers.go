@@ -47,7 +47,7 @@ func (in tierInput) judge() tierJudged {
 	}
 	read := audit.TierInput{
 		Repo: in.repo, Sources: in.sources, Tiers: in.ask.Tiers.table, SystemsFile: SystemsFile,
-		Systems: declaredSystems(in.repo), Exempt: liveRows(in.repo, in.date), CI: ciRuns(in.words, in.repo, in.names),
+		Systems: declaredSystems(in.repo), Exempt: liveRowsAt(in.repo, in.date), CI: ciRuns(in.words, in.repo, in.names),
 		PushHook: pushHook(in.repo, in.names), Say: sayBy(in.names),
 	}
 	result := audit.CheckTiers(read)

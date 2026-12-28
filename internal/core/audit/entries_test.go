@@ -260,7 +260,7 @@ func TestAToolWhosePluginCannotAnswerIsNotCheckedOrHalts(t *testing.T) {
 func TestAnExemptedRuleIsExemptNotAFinding(t *testing.T) {
 	t.Parallel()
 	s := &seam{}
-	live := func(rule string) (string, bool) { return "2027-03-31", rule == "s.lint.2" }
+	live := func(rule, _ string) (string, bool) { return "2027-03-31", rule == "s.lint.2" }
 	got := audit.Check(t.Context(), audit.Input{Sources: standinOnly(), Repo: conf("errcheck\n"), Bindings: standinBound(), Entries: s.entries, Exempt: live})
 	if len(got.Findings) != 1 || got.Findings[0].Rule != "s.lint.3" {
 		t.Errorf("findings = %v, want only s.lint.3", got.Findings)
@@ -268,7 +268,7 @@ func TestAnExemptedRuleIsExemptNotAFinding(t *testing.T) {
 	if len(got.Exempt) != 1 || got.Exempt[0].Until != "2027-03-31" || !strings.HasSuffix(got.Exempt[0].String(), "(exempt until 2027-03-31)") {
 		t.Errorf("exempt = %v", got.Exempt)
 	}
-	expired := func(string) (string, bool) { return "", false }
+	expired := func(string, string) (string, bool) { return "", false }
 	if r := audit.Check(t.Context(), audit.Input{Sources: standinOnly(), Repo: conf("errcheck\n"), Bindings: standinBound(), Entries: s.entries, Exempt: expired}); len(r.Findings) != 2 {
 		t.Errorf("expired row: %v, want two findings", r.Findings)
 	}

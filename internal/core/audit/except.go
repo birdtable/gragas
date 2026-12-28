@@ -76,7 +76,7 @@ func saysUnjudged(in Input, c config, b Binding, missing string, res *Result) {
 // unlessWaived adds f to the list into, or to res's exempt where rule is
 // waived.
 func unlessWaived(in Input, rule string, f Finding, res *Result, into *[]Finding) {
-	if until, ok := lookup(in, rule); ok {
+	if until, ok := lookup(in, rule, f.File); ok {
 		res.Exempt = append(res.Exempt, Exempt{f, until})
 		return
 	}
@@ -119,7 +119,7 @@ func judgeExcepts(in Input, c config, b Binding, e plugin.Entry, res *Result) {
 		case w != "" && reached:
 			missing := b.Key + " " + where + " " + w
 			weaker(missing)
-			if _, waived := lookup(in, b.Rule); !waived && !b.Off && x.On != nil && !*x.On {
+			if _, waived := lookup(in, b.Rule, c.File); !waived && !b.Off && x.On != nil && !*x.On {
 				*in.off = append(*in.off, offRow{say(missing), where, b.Soft})
 			}
 		case w != "":

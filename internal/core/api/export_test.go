@@ -39,7 +39,7 @@ func LoadBookComposed(ctx context.Context, p port.Ports, root model.Root, c form
 // LiveRowsAt is the per-file lookup of the exemptions file's live rows, which
 // gragas check's os-files reader waives by.
 func LiveRowsAt(src fs.ReadFileFS, today string) func(rule, file string) (string, bool) {
-	return liveRowsAt(src, today)
+	return liveRowsNamed(src, today)
 }
 
 // PartsIn is the part names of a parts file's text, for the test of its separators.

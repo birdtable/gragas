@@ -1,8 +1,8 @@
 package coreapi
 
 import (
-	"errors"
 	"io/fs"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -146,51 +146,56 @@ func conformanceOf(parts []string, res audit.Result) Conformance {
 	return out
 }
 
-// liveRows is a lookup from a rule to the expiry of its exemption row that has
-// not passed today. A file that is not there, cannot be read or holds no date
-// to compare gives no row, so its rules are findings; the exemptions check
-// says what is wrong with the file.
-func liveRows(src fs.FS, today string) func(string) (string, bool) {
-	rows := map[string]string{}
-	data, err := fs.ReadFile(src, project.ExemptionsFile)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) || today == "" {
-		return func(string) (string, bool) { return "", false }
-	}
-	if err == nil {
-		addLive(rows, data, today)
-	}
-	return func(rule string) (string, bool) { until, ok := rows[rule]; return until, ok }
+// liveRowsAt is a lookup from a rule and a file, a slash path from the root,
+// to the latest expiry of a live row of that rule that clears the file: a row
+// of the whole project (no path, "." or "./"), of the file, or of a folder of
+// it. A finding with no file, "", takes a row of the whole project. A file that
+// is not there, cannot be read or holds no date to compare gives no row, so its
+// rules are findings; the exemptions check says what is wrong with the file.
+func liveRowsAt(src fs.FS, today string) func(rule, file string) (string, bool) {
+	return rowLookup(src, today, true)
 }
 
-// liveRowsAt is a lookup from a rule and a file, a slash path from the root,
-// to the expiry of a live row of that rule whose path is the file or a folder
-// of it ("." is every file). What liveRows reads as no row, so does this.
-func liveRowsAt(src fs.FS, today string) func(rule, file string) (string, bool) {
-	type row struct{ path, until string }
+// liveRowsNamed is liveRowsAt for a rule judged file by file (the files of one
+// operating system, the Node versions, the race read), where a row with no path
+// clears no file.
+func liveRowsNamed(src fs.FS, today string) func(rule, file string) (string, bool) {
+	return rowLookup(src, today, false)
+}
+
+// rowLookup is the two lookups; bare says whether a row with no path clears.
+func rowLookup(src fs.FS, today string, bare bool) func(rule, file string) (string, bool) {
+	type row struct {
+		path, until string
+		whole       bool
+	}
 	rows := map[string][]row{}
 	if data, err := fs.ReadFile(src, project.ExemptionsFile); err == nil {
 		eachLive(data, today, func(rule, exp string, r *ordered.Map) {
-			rows[rule] = append(rows[rule], row{strings.TrimSuffix(r.Str("path"), "/"), exp})
+			at := r.Str("path")
+			_, set := r.Get("path")
+			rows[rule] = append(rows[rule], row{strings.TrimSuffix(at, "/"), exp, !set && bare || at == "." || at == "./"})
 		})
 	}
-	return func(rule, file string) (string, bool) {
+	return func(rule, file string) (until string, ok bool) {
 		for _, r := range rows[rule] {
-			if r.path == "." || r.path == file || strings.HasPrefix(file, r.path+"/") {
-				return r.until, true
+			covers := r.whole || r.path != "" && (r.path == file || strings.HasPrefix(file, r.path+"/"))
+			if covers && r.until > until {
+				until, ok = r.until, true
 			}
 		}
-		return "", false
+		return until, ok
 	}
 }
 
-// addLive puts into rows each rule of the exemptions file data whose expiry is
-// a real day not before today, the latest expiry where a rule has two rows.
-func addLive(rows map[string]string, data []byte, today string) {
-	eachLive(data, today, func(rule, exp string, _ *ordered.Map) {
-		if cur, dup := rows[rule]; !dup || exp > cur {
-			rows[rule] = exp
+// rowsBelow is at asked of a file of the folder dir. No file stays none.
+func rowsBelow(at func(rule, file string) (string, bool), dir string) func(rule, file string) (string, bool) {
+	return func(rule, file string) (string, bool) {
+		if file != "" {
+			file = path.Join(dir, file)
 		}
-	})
+		return at(rule, file)
+	}
 }
 
 // eachLive calls fn with each row of the exemptions file data that names a
@@ -253,6 +258,6 @@ func declaredSystems(src fs.FS) []audit.Declared {
 func TierContract(src fs.FS, rd Readers, t TierTable, today string) Conformance {
 	return conformanceOf(nil, audit.CheckTiers(audit.TierInput{
 		Repo: src, Sources: sourcesOf(rd.Rows), Tiers: t.table, SystemsFile: SystemsFile,
-		Systems: declaredSystems(src), Exempt: liveRows(src, today), CI: ciRuns(rd.Words.read, src, nil), PushHook: pushHook(src, nil), Say: sayBy(nil),
+		Systems: declaredSystems(src), Exempt: liveRowsAt(src, today), CI: ciRuns(rd.Words.read, src, nil), PushHook: pushHook(src, nil), Say: sayBy(nil),
 	}))
 }

@@ -23,8 +23,18 @@ func (p pluginTools) dropUnjudged(tool string, at []boundEntry, want, got *toolC
 				all.options = append(all.options, w.options...)
 			}
 		}
-		drop, _ := waivedOnly(all, func(rule string) (string, bool) { return "", !p.judged(model.RuleID(rule)) })
+		drop, _ := waivedOnly(all, func(rule, _ string) (string, bool) { return "", !p.judged(model.RuleID(rule)) })
 		dropOptions(want.Entries, b.Key, drop)
 		dropOptions(got.Entries, b.Key, drop)
 	}
+}
+
+// addNew is all and each of more it does not hold.
+func addNew[T comparable](all, more []T) []T {
+	for _, m := range more {
+		if !slices.Contains(all, m) {
+			all = append(all, m)
+		}
+	}
+	return all
 }
