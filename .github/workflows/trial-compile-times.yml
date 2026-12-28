@@ -62,3 +62,5 @@ jobs:
           git add -A
           git commit -q -m init
           for i in 1 2 3; do one "check-$i" check; done
+          # the log is what is read: a filter that finds no line does not fail the run
+          exit 0
