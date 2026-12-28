@@ -53,8 +53,9 @@ const (
 	// merge base: no command writes the governance with its entry, so
 	// every such change is one made by hand.
 	GateGovernance GateKind = "governance changed without its entry"
-	// GateTrial is a rule still on trial in as many releases as the
-	// governance's trial_releases allows, or more.
+	// GateTrial is a rule still on trial past its window: shipped in as
+	// many releases as the governance's trial_releases, or more, and not
+	// shown to be younger than 30 days.
 	GateTrial GateKind = "trial window passed"
 )
 
