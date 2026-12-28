@@ -1,0 +1,2 @@
+kind: Removed
+body: '`gragas init` takes no `--fresh`: in a project that is set up, `gragas preset --fresh` replaces a placed file someone changed.'

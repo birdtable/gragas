@@ -132,7 +132,7 @@ func (c *placedCheck) compareRequest(ctx context.Context, tool string, built []p
 		if f.Own == "" {
 			continue
 		}
-		kept, there, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{presetLine, c.say}).read(tool, c.from.owns[tool], c.l.Records.Lock.Tools)
+		kept, there, err := c.ask.own(c.tree, c.l.Root, c.l.Folder, placeWords{again: presetLine, say: c.say}).read(tool, c.from.owns[tool], c.l.Records.Lock.Tools)
 		if err != nil {
 			return req, "", err
 		}

@@ -773,12 +773,6 @@
           "usage": "The base URL of the published pages"
         },
         {
-          "name": "fresh",
-          "type": "bool",
-          "default": "false",
-          "usage": "In a project, replace a changed placed file by the release's, after a yes at a terminal"
-        },
-        {
           "name": "from",
           "type": "string",
           "default": "",
