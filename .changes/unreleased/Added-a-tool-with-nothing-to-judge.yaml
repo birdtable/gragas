@@ -1,3 +1,3 @@
 kind: Added
-body: "A plugin may say which files its tool judges by itself (wiring.judges). init and check ask for no hook line and no CI step of the tool while the project holds none, and check says so."
+body: "A plugin may say which files its tool judges by itself (wiring.judges). init and check ask for no hook line, no CI step and no command-line setting of the tool while the project holds none, and check says so."
 time: 2026-12-28T12:00:00.000000000Z

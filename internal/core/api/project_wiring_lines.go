@@ -19,6 +19,10 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 	if err != nil {
 		return nil, err
 	}
+	// the words of a command line have no place where no line is asked for
+	if m.Setting != nil && m.Setting.Argv != nil && files.judged.nothing(m) != "" {
+		setting = nil
+	}
 	install, err := installLines(tool, m, ask, files)
 	if err != nil {
 		return nil, err

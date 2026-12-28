@@ -17,7 +17,8 @@ import (
 func TestInitPrintsNoRunLineOfAToolWithNothingToJudge(t *testing.T) {
 	t.Parallel()
 	line := "lint run"
-	m := plugin.Tool{Tool: "lint", Wiring: &plugin.Wiring{RunLine: &line, Judges: []string{"*.lint"}}}
+	setting := &plugin.Setting{Argv: &plugin.SettingArgv{File: "c.json", Argv: []string{"--config", "{file}"}}}
+	m := plugin.Tool{Tool: "lint", Setting: setting, Wiring: &plugin.Wiring{RunLine: &line, Judges: []string{"*.lint"}}}
 	for _, c := range []struct {
 		index     map[string]string
 		untracked []string

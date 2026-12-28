@@ -13,7 +13,9 @@ import (
 // line, and the member does nothing.
 func TestInitAndCheckAskForNoLineOfAToolWithNothingToJudge(t *testing.T) {
 	t.Parallel()
-	const line, why = "golangci-lint run", "nothing to judge"
+	// the run line holds the setting's words, or check asks for another step
+	const line, why = "golangci-lint run --config .gragas/presets/golangci-lint/" + presetFile, "nothing to judge"
+	const setting = "setting golangci-lint"
 	env := ruleEnv(t)
 	source := newBuiltSource(t, env)
 	wiring := placedWiring + `, "wiring": {"judges": ["*.lint"], "run_line": "` + line + `"}`
@@ -26,8 +28,8 @@ func TestInitAndCheckAskForNoLineOfAToolWithNothingToJudge(t *testing.T) {
 	}
 	write(t, dir, filepath.FromSlash(".github/workflows/ci.yml"), "on: [push]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: \"true\"\n")
 	args := append(source.initArgs(built), "--tools", "golangci-lint", "--apply")
-	if r := run(t, dir, env, args...); r.code != 0 || strings.Contains(flat(r.stdout), line) {
-		t.Errorf("init with nothing to judge: exit %d, want no run line\n%s%s", r.code, r.stdout, r.stderr)
+	if r := run(t, dir, env, args...); r.code != 0 || strings.Contains(flat(r.stdout), line) || strings.Contains(flat(r.stdout), setting) {
+		t.Errorf("init with nothing to judge: exit %d, want no run line and no setting\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	if r := run(t, dir, env, "check"); !strings.Contains(flat(r.stdout), why) || strings.Contains(flat(r.stdout), line) {
 		t.Errorf("check with nothing to judge: exit %d, want the reason and no line\n%s%s", r.code, r.stdout, r.stderr)
