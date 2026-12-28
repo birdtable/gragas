@@ -61,10 +61,18 @@ func TestJoinedPresetSetsWhatThePresetSets(t *testing.T) {
 	of := func(name string, severity model.Severity) model.PresetEntry {
 		return model.PresetEntry{Binding: model.Binding{Tool: "lint", Key: "k", Severity: severity, Options: map[string]any{"names": map[string]any{name: true}}}}
 	}
-	got := link.JoinedPreset([]model.PresetEntry{of("a", "error"), of("b", "error"), of("c", model.SeverityOff)}, nil)
+	preset := []model.PresetEntry{of("a", "error"), of("b", "error"), of("c", model.SeverityOff)}
+	got := link.JoinedPreset(preset, nil, func(int) bool { return true })
 	for i, want := range []string{"map[names:map[a:true b:true]]", "map[names:map[a:true b:true]]", "map[names:map[c:true]]"} {
 		if said := fmt.Sprint(got[i].Binding.Options); said != want {
 			t.Errorf("entry %d sets %s, want %s", i, said, want)
+		}
+	}
+	// a rule not judged brings its options to its own entry alone
+	got = link.JoinedPreset(preset, nil, func(i int) bool { return i == 0 })
+	for i, want := range []string{"map[names:map[a:true]]", "map[names:map[a:true b:true]]"} {
+		if said := fmt.Sprint(got[i].Binding.Options); said != want {
+			t.Errorf("with a alone judged, entry %d sets %s, want %s", i, said, want)
 		}
 	}
 }

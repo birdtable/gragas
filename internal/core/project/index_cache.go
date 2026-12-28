@@ -44,7 +44,7 @@ import (
 
 // CacheFormat is the layout of the files this build writes. A file of any
 // other format, or written by another gragas version, is rebuilt.
-const CacheFormat = 3
+const CacheFormat = 4
 
 // The two kinds of file, as the first line of each names it.
 const (
@@ -117,6 +117,9 @@ type Index struct {
 	// Preset is the book's resolved chain, each entry with its provenance,
 	// which link.Observe reads (index_preset.go).
 	Preset []IndexBinding
+	// ByHand are the tools whose presets are written by hand, which decides
+	// which entries of Preset join.
+	ByHand []string
 	// Implies is what each tag of the book implies, which widens what a path
 	// declares.
 	Implies Implications

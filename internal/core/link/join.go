@@ -162,8 +162,9 @@ func Joined(b model.Binding, behind []model.Binding) model.Binding {
 }
 
 // JoinedPreset is preset with the options of each entry joined with those of
-// every other of its tool and key that the preset sets.
-func JoinedPreset(preset []model.PresetEntry, byTarget []string) []model.PresetEntry {
+// every other of its tool and key that the preset sets and
+// whose rule is judged, asked by the entry's index in preset.
+func JoinedPreset(preset []model.PresetEntry, byTarget []string, judged func(i int) bool) []model.PresetEntry {
 	of := func(b model.Binding) [3]string {
 		if slices.Contains(byTarget, b.Tool) {
 			return [3]string{b.Tool, b.Key, string(b.Target)}
@@ -171,15 +172,19 @@ func JoinedPreset(preset []model.PresetEntry, byTarget []string) []model.PresetE
 		return [3]string{b.Tool, b.Key}
 	}
 	behind := map[[3]string][]model.Binding{}
-	for _, e := range preset {
-		if e.Excluded == nil {
+	for i, e := range preset {
+		if e.Excluded == nil && judged(i) {
 			behind[of(e.Binding)] = append(behind[of(e.Binding)], e.Binding)
 		}
 	}
 	out := slices.Clone(preset)
 	for i, e := range out {
 		if e.Excluded == nil {
-			out[i].Binding = Joined(e.Binding, behind[of(e.Binding)])
+			with := behind[of(e.Binding)]
+			if !judged(i) {
+				with = append(slices.Clip(with), e.Binding)
+			}
+			out[i].Binding = Joined(e.Binding, with)
 		}
 	}
 	return out
