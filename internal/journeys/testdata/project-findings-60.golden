@@ -9,38 +9,38 @@ tool-config    Taskfile.yml    go.errors.1 (task gate): no
                                Taskfile.yml as the rule says
 tier-contract  Taskfile.yml:2  gates.command.1 (task
                                pre-commit): no task
-                               pre-commit Fix: mend what
-                               this names, or write an
-                               exception for the rule with
-                               its end day in
+                               pre-commit Fix: add the task
+                               below under tasks:, or write
+                               an exception for the rule
+                               with its end day in
                                gate/exemptions.yaml
 tier-contract  Taskfile.yml:2  gates.command.1 (task
                                pre-push): no task pre-push
-                               Fix: mend what this names, or
+                               Fix: add the task below under
+                               tasks:, or write an exception
+                               for the rule with its end day
+                               in gate/exemptions.yaml
+tier-contract  Taskfile.yml:2  gates.command.1 (task full):
+                               no task full Fix: add the
+                               task below under tasks:, or
                                write an exception for the
                                rule with its end day in
-                               gate/exemptions.yaml
-tier-contract  Taskfile.yml:2  gates.command.1 (task full):
-                               no task full Fix: mend what
-                               this names, or write an
-                               exception for the rule with
-                               its end day in
                                gate/exemptions.yaml
 tier-contract  Taskfile.yml:2  gates.command.1 (task
                                release): no task release
-                               Fix: mend what this names, or
-                               write an exception for the
-                               rule with its end day in
-                               gate/exemptions.yaml
+                               Fix: add the task below under
+                               tasks:, or write an exception
+                               for the rule with its end day
+                               in gate/exemptions.yaml
 tier-contract  Taskfile.yml:2  gates.command.1 (task land
                                landing): no task landing:
                                the land job, which runs
                                pre-push then full on the
                                merged tree before main Fix:
-                               mend what this names, or
-                               write an exception for the
-                               rule with its end day in
-                               gate/exemptions.yaml
+                               add the task below under
+                               tasks:, or write an exception
+                               for the rule with its end day
+                               in gate/exemptions.yaml
 tier-contract  hooks/pre-push  gates.hooks.1 (task pre-push
                                hook): there is no pre-push
                                hook file (hooks/pre-push,
@@ -58,6 +58,34 @@ tier-contract  hooks/pre-push  gates.hooks.1 (task pre-push
                                names, or write an exception
                                for the rule with its end day
                                in gate/exemptions.yaml
+To paste for Taskfile.yml:2, gates.command.1 (task
+pre-commit):
+  pre-commit:
+    cmds:
+      - out="$(gofmt -l .)" && test -z "$out"
+      - go mod tidy -diff
+To paste for Taskfile.yml:2, gates.command.1 (task
+pre-push):
+  pre-push:
+    cmds:
+      - {cmd: go vet ./..., timeout: 5m}
+      - {cmd: go build ./..., timeout: 5m}
+      - {cmd: golangci-lint run --allow-parallel-runners ./..., timeout: 5m}
+      - {cmd: gitleaks git --no-banner, timeout: 5m}
+To paste for Taskfile.yml:2, gates.command.1 (task full):
+  full:
+    cmds:
+      - {cmd: 'log="$(mktemp)" && gotestsum -- ./... | tee "$log" && ! grep -q "DONE 0 tests" "$log"', set: [pipefail], timeout: 10m}
+      - {cmd: govulncheck ./..., timeout: 5m}
+      - {cmd: gragas check, timeout: 10m}
+To paste for Taskfile.yml:2, gates.command.1 (task release):
+  release: {cmds: []}
+To paste for Taskfile.yml:2, gates.command.1 (task land
+landing):
+  landing:
+    cmds:
+      - task: pre-push
+      - task: full
 
 Not checked
   systems: none declared in .gragas/systems, so one build

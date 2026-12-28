@@ -91,7 +91,7 @@ tiers:
         near: ["go fmt"]
         # Only a command that ends red on an unformatted file holds it. These are read by their flags.
         unformatted:
-          fix: 'write golangci-lint fmt --diff, or test what gofmt -l prints, as test -z "$(gofmt -l .)"'
+          fix: 'write golangci-lint fmt --diff, or test what gofmt -l prints, as out="$(gofmt -l .)" && test -z "$out"'
           formatters:
             - {program: gofmt, diffs: [d], writes: [w], lists: l, since: Go 1.26, needs_path: true}
             - {program: golangci-lint, command: fmt, diffs: [diff, d, diff-colored]}
