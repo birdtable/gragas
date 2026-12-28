@@ -985,6 +985,25 @@ func TestABatchLiesInABoundedNumberOfFolders(t *testing.T) {
 	}
 }
 
+// Of two files that differ in their extension alone a TypeScript project takes
+// one, so a batch holds neither beside the other.
+// Risk: the tool faults on the file left out, and every case of the batch runs
+// again alone, two rounds each.
+func TestABatchHoldsNoTwoPathsThatDifferInTheirExtensionAlone(t *testing.T) {
+	t.Parallel()
+	r := newRig(t)
+	for n := 1; n <= 4; n++ {
+		r.say(n, "")
+	}
+	got, err := r.run(model.Isolated, theCase(3, "src/index.ts"), theCase(3, "src/index.tsx"), theCase(3, "src/index.test.ts"))
+	if err != nil || len(got) != 3 {
+		t.Fatalf("Run = %d cells, %v, want 3", len(got), err)
+	}
+	if len(r.calls) != 4 {
+		t.Errorf("%d reads, want 4: two sides of 2 batches", len(r.calls))
+	}
+}
+
 // What the plugin says of a tool that did not run is shown far enough to act
 // on, as other outside text is, and says where it is cut.
 // Risk: a hosted run fails on words nobody can read, or one that drives the

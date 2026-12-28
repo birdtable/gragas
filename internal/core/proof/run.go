@@ -578,7 +578,10 @@ func firstWhy(a, b model.Reason) model.Reason {
 const mostFolders = 16
 
 // batchesOf groups the indexes of cases so that no group places two files at
-// one path or one inside another, or lies in more than mostFolders folders. A
+// one path, at paths that differ in their extension alone, or one inside
+// another, or lies in more than mostFolders folders: of src/a.ts and
+// src/a.tsx a TypeScript project takes one, and a tool that cannot read the
+// other faults the group, whose cases then each run alone. A
 // case that alone lies in more is a group of its own, and so is a case of a
 // pair of trees: its other files are there for its own entry, and would be in
 // reach of another pair's.
@@ -629,15 +632,19 @@ func joined(a, b map[string]bool) int {
 	return n
 }
 
-// crowded is whether at is a path of used, or above or below one.
+// crowded is whether at is a path of used but for its extension, or above or
+// below one.
 func crowded(used map[string]bool, at string) bool {
 	for u := range used {
-		if u == at || strings.HasPrefix(u, at+"/") || strings.HasPrefix(at, u+"/") {
+		if stem(u) == stem(at) || strings.HasPrefix(u, at+"/") || strings.HasPrefix(at, u+"/") {
 			return true
 		}
 	}
 	return false
 }
+
+// stem is at less its extension.
+func stem(at string) string { return strings.TrimSuffix(at, path.Ext(at)) }
 
 // found is one diagnostic of a side, its path made relative to the folder.
 type found struct{ key, path string }
