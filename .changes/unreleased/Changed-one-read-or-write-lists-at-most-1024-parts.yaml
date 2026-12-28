@@ -1,0 +1,6 @@
+kind: Changed
+body: >-
+    One read or write of a plugin may list at most 1024 parts (`fd_read`,
+    `fd_pread`, `fd_write` and `fd_pwrite`). A call that lists more is ended,
+    as a failed call. A plugin built with Go lists one.
+time: 2026-12-28T06:01:42Z

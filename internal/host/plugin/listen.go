@@ -86,19 +86,26 @@ func endClosed(mod api.Module) {
 }
 
 // errPolledPast ends a call of poll_oneoff that lists more than PollLimit
-// entries.
-var errPolledPast = fmt.Errorf("a poll_oneoff call may list at most %d entries", PollLimit)
+// entries, and errPartsPast one of a read or a write that lists more than
+// PartLimit parts.
+var (
+	errPolledPast = fmt.Errorf("a poll_oneoff call may list at most %d entries", PollLimit)
+	errPartsPast  = fmt.Errorf("one read or write may list at most %d parts", PartLimit)
+)
 
 // hosted is the listener of the WASI functions: a call of a closed module ends
 // at the next one it calls, so a call ends near TimeLimit whatever it calls. It
 // counts no depth.
 type hosted struct{}
 
-// NewFunctionListener is the one listener, but for poll_oneoff, whose count is
-// held to PollLimit too.
+// NewFunctionListener is the one listener, but for the functions that take a
+// list, whose count is held to a limit too.
 func (h hosted) NewFunctionListener(def api.FunctionDefinition) experimental.FunctionListener {
-	if def.Name() == "poll_oneoff" {
-		return polled{}
+	switch def.Name() {
+	case "poll_oneoff":
+		return listed{most: PollLimit, past: errPolledPast}
+	case "fd_read", "fd_pread", "fd_write", "fd_pwrite":
+		return listed{most: PartLimit, past: errPartsPast}
 	}
 	return h
 }
@@ -114,15 +121,19 @@ func (hosted) After(context.Context, api.Module, api.FunctionDefinition, []uint6
 // Abort does nothing.
 func (hosted) Abort(context.Context, api.Module, api.FunctionDefinition, error) {}
 
-// polled is the listener of poll_oneoff.
-type polled struct{ hosted }
+// listed is the listener of a function whose third parameter counts the
+// entries of a list.
+type listed struct {
+	hosted
+	most uint32
+	past error
+}
 
-// Before ends the call of a closed module, as hosted does, and one whose third
-// parameter, the count of the entries it lists, is past PollLimit: before
-// wazero reads the list.
-func (p polled) Before(ctx context.Context, mod api.Module, def api.FunctionDefinition, params []uint64, stack experimental.StackIterator) {
-	p.hosted.Before(ctx, mod, def, params, stack)
-	if api.DecodeU32(params[2]) > PollLimit {
-		panic(errPolledPast)
+// Before ends the call of a closed module, as hosted does, and one that lists
+// more than most: before wazero reads the list.
+func (l listed) Before(ctx context.Context, mod api.Module, def api.FunctionDefinition, params []uint64, stack experimental.StackIterator) {
+	l.hosted.Before(ctx, mod, def, params, stack)
+	if api.DecodeU32(params[2]) > l.most {
+		panic(l.past)
 	}
 }

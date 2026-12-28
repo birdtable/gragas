@@ -3,12 +3,14 @@ package plugin
 import (
 	"context"
 	"encoding/binary"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/tetratelabs/wazero"
 
-	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/port"
 )
 
 // ran compiles m in a runtime of md, with WASI as the host has it, and answers
@@ -76,35 +78,20 @@ func TestManyReturnsKeepTheAnswer(t *testing.T) {
 	}
 }
 
-// TestOneWriteOfAllOfMemoryEndsNearTheTimeLimit: one fd_write whose list of
-// parts fills the memory, each part naming all of it, ends within 5 s of its
-// start (2 min under the race detector), under a limit of short: as the plugin's own (its stdout past the
-// response's limit, its stderr written and dropped) or as over the time limit.
-func TestOneWriteOfAllOfMemoryEndsNearTheTimeLimit(t *testing.T) {
+// TestOneWriteOfAllOfMemoryIsRefused: one fd_write whose list of parts fills
+// the memory, each part naming all of it, is ended at PartLimit.
+func TestOneWriteOfAllOfMemoryIsRefused(t *testing.T) {
 	t.Parallel()
 	body := [][]byte{i32c(4), i32c(MemoryLimit), memArg(opI32Store, 2, 0)}
 	for size := int32(8); size < MemoryLimit; size *= 2 {
 		body = append(body, i32c(size), i32c(0), i32c(size), []byte{opMisc, opMemoryCopy, 0, 0})
 	}
-	// The race detector slows the write's Go code many times over, so the
-	// bound is longer where shippedCompile says the program was built with it.
-	bound := 5 * time.Second
-	if shippedCompile(t) == shippedLimit {
-		bound = 2 * time.Minute
-	}
-	for name, row := range map[string]struct {
-		fd  int32
-		own plugin.Limit
-	}{"stdout": {1, plugin.LimitResponse}, "stderr": {2, ""}} {
-		fd := row.fd
+	for _, fd := range []int32{1, 2} {
 		m := wasiMod(MemoryLimit/pageSize, code(code(body...), i32c(fd), i32c(0), i32c(MemoryLimit/8), i32c(0), op(opCall, fdWrite), []byte{opDrop}))
 		for _, md := range modes() {
-			_, err := ran(t, md, m, short, bound)
-			switch limit := limitOf(err); {
-			case limit == plugin.LimitTime, limit == row.own && (limit != "" || err == nil):
-				t.Logf("%s, %s: %v", md.name, name, err)
-			default:
-				t.Errorf("%s, %s = %v; want the plugin's own ending or over the time limit", md.name, name, err)
+			_, err := ran(t, md, m, 0, hard)
+			if !errors.Is(err, port.ErrTrap) || limitOf(err) != "" || !strings.Contains(err.Error(), errPartsPast.Error()) {
+				t.Errorf("%s, fd %d = %v; want the call ended at PartLimit", md.name, fd, err)
 			}
 		}
 	}
