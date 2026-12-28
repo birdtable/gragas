@@ -1,3 +1,3 @@
 kind: Fixed
-body: 'A plugin whose module does not compile at its first call ends `check`, `prove`, `preset` and `rule bind` as `not ready`, naming the plugin and its version. A refused module gives the next step `gragas plugin list`, any other cause `gragas version`. In a project `check`, the rows of such a plugin have the cause `plugin`.'
+body: 'A plugin whose module does not compile at its first call ends `check`, `prove`, `preset` and `bind` as `not ready`, naming the plugin and its version. A refused module gives the next step `gragas plugin list`, any other cause `gragas version`. In a project `check`, the rows of such a plugin have the cause `plugin`.'
 time: 2026-12-28T12:00:00Z
