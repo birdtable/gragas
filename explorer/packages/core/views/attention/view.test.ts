@@ -197,10 +197,34 @@ describe("the clock", () => {
 });
 
 describe("a trial past its window", () => {
-  it("is one that shipped in at least as many releases as the governance allows", () => {
-    expect(rulesOf(early, "trial-overrun")).toEqual([]);
-    const tight = governed({ trial_releases: 1 });
-    const view = viewOf(tight, earlyDay);
+  // go.errors.3 has shipped once and went on trial on 2026-11-03.
+  const tight = governed({ trial_releases: 1 });
+  type Entry = Page["rows"]["rule-history"][number];
+  const trialEntry = (made_at: string, number = 11): Entry => ({
+    id: "go.errors.3",
+    number,
+    kind: "promote",
+    made_at,
+    who: "alex",
+    plan: "",
+    decision: "",
+    status_after: "trial",
+  });
+  const withEntries = (...entries: Entry[]): Page => ({
+    ...tight,
+    rows: {
+      ...tight.rows,
+      "rule-history": [
+        ...tight.rows["rule-history"].filter((e) => e.id !== "go.errors.3"),
+        ...entries,
+      ],
+    },
+  });
+  const overrun = (of: Page, day: string): string[] =>
+    rulesOf(viewOf(of, day), "trial-overrun");
+
+  it("has shipped in the releases the governance allows and run for 30 days", () => {
+    const view = viewOf(tight, "2026-12-20");
     expect(rulesOf(view, "trial-overrun")).toEqual(["go.errors.3"]);
     expect(
       view.groups.find((g) => g.kind === "trial-overrun")?.items[0]?.trial,
@@ -208,6 +232,50 @@ describe("a trial past its window", () => {
       shipped: 1,
       allowed: 1,
     });
+  });
+
+  it("is none before the releases, however long it has run", () => {
+    expect(overrun(page, "2027-04-01")).toEqual([]);
+  });
+
+  it("is none with the releases reached and too few days", () => {
+    expect(overrun(tight, earlyDay)).toEqual([]);
+  });
+
+  it("counts the 30th day after the first trial entry", () => {
+    expect(overrun(tight, "2026-12-02")).toEqual([]);
+    expect(overrun(tight, "2026-12-03")).toEqual(["go.errors.3"]);
+  });
+
+  it("counts from the earliest trial entry, whatever its number", () => {
+    const later = trialEntry("2026-12-01T09:00:00Z", 11);
+    const earlier = trialEntry("2026-11-03T09:00:00Z", 14);
+    expect(overrun(withEntries(later, earlier), "2026-12-03")).toEqual([
+      "go.errors.3",
+    ]);
+    expect(overrun(withEntries(later), "2026-12-03")).toEqual([]);
+  });
+
+  it("goes by the releases alone with no trial entry", () => {
+    expect(overrun(withEntries(), earlyDay)).toEqual(["go.errors.3"]);
+  });
+
+  it("goes by the releases alone where the entry's time cannot be read", () => {
+    const unreadable = withEntries(trialEntry("a while ago"));
+    expect(overrun(unreadable, earlyDay)).toEqual(["go.errors.3"]);
+  });
+
+  it("goes by the releases alone where any entry's time cannot be told", () => {
+    const young = trialEntry("2026-11-03T09:00:00Z");
+    for (const other of ["a while ago", "2026-11-23T09:00:00Z"]) {
+      const both = withEntries(young, trialEntry(other, 12));
+      expect(overrun(both, earlyDay)).toEqual(["go.errors.3"]);
+    }
+  });
+
+  it("goes by the releases alone where the entry lies after today", () => {
+    const ahead = withEntries(trialEntry("2026-11-23T09:00:00Z"));
+    expect(overrun(ahead, earlyDay)).toEqual(["go.errors.3"]);
   });
 });
 

@@ -17,6 +17,12 @@ export function today(): Day {
   return new Date(source()).toISOString().slice(0, 10);
 }
 
+/** The day of an instant such as `made_at`, or null where it cannot be read. */
+export function dayOf(instant: string): Day | null {
+  const at = Date.parse(instant);
+  return Number.isNaN(at) ? null : new Date(at).toISOString().slice(0, 10);
+}
+
 /** The instant a day starts at, in UTC milliseconds, for the formatter. */
 export function dayStart(day: Day): number {
   return Date.parse(`${day}T00:00:00Z`);
