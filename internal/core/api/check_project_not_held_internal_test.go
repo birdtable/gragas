@@ -78,7 +78,8 @@ func TestTheLineOfAToolNotInPlayIsHeldWhereCIStartsIt(t *testing.T) {
 // loses those with no plugin; an opened one not passed over is asked for twice, and
 // passed over whatever its line loses the one with no table; the shipped manifests not read lose those with no plugin; the
 // refused ones passed over lose theirs; the unsafe places not counted lose the
-// steps not judged; and the whys dropped lose the rows.
+// steps not judged; the whys dropped lose the rows; and an opened one whose line
+// is not filled passed over loses its own.
 func TestTheLineOfAToolOfOtherPartsIsHeldWhereCIStartsIt(t *testing.T) {
 	t.Parallel()
 	ships := func(string) ([]plugin.Tool, []error) { return []plugin.Tool{tabled()}, nil }
@@ -105,6 +106,8 @@ func TestTheLineOfAToolOfOtherPartsIsHeldWhereCIStartsIt(t *testing.T) {
 		"another kind of CI":  {files: map[string]string{otherCI: tabledLine + "\n"}, shipped: ships, rows: 1},
 		"a line not filled": {files: map[string]string{tabledFlow: noLine}, shipped: ships, rows: 1,
 			change: func(c *ciTools) { c.words = runWords{} }},
+		"opened, a line not filled": {files: map[string]string{tabledFlow: safeCI}, opened: true, shipped: ships, rows: 1,
+			change: func(c *ciTools) { c.words, c.book.Rules = runWords{}, nil }},
 	} {
 		got := checkTabled(t, c.files, func(tools *ciTools) {
 			tools.others, tools.shipped = map[string]bool{"lint": true, "other": false}, c.shipped

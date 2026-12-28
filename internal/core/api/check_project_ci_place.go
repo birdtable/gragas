@@ -72,7 +72,7 @@ func (c ciTools) tabled(ctx context.Context, in wiredProject, t tabledTool, out 
 		if len(c.unwaived(ctx, in, "", t.must)) > 0 {
 			return c.noCommand(ctx, in, t.mask(t.name), why, t.must, out)
 		}
-		if !c.plays(t.name) || !anyCI(in, t.places) {
+		if !c.plays(t.name) && !c.others[t.name] || !anyCI(in, t.places) {
 			return out, nil
 		}
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "where CI runs " + t.mask(t.name) + " was not checked: " + why})
