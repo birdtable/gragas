@@ -70,7 +70,8 @@ jobs:
       cgo: true
       os-pr: '["ubuntu-latest", "windows-latest"]'
       os-extra: '["macos-latest", "macos-26-intel"]'
-      macos-max-parallel: 2
+      # Of the organisation's five macOS runners a night holds at most three, so two stay free for other runs.
+      macos-max-parallel: 3
       race: linux
       fuzztime: 1m
       only-if-moved: false
