@@ -76,7 +76,7 @@ func TestTheRecordedAnswersOfTheServedPluginsAreTaken(t *testing.T) {
 		}
 		var got []string
 		for _, l := range lines {
-			got = append(got, l.Place.File+": "+l.Text)
+			got = append(got, l.Place.File+": "+saidText(l))
 		}
 		if strings.Join(got, "\n") != strings.Join(c.want, "\n") {
 			t.Errorf("%s prints\n%s\nwant\n%s", c.answer, strings.Join(got, "\n"), strings.Join(c.want, "\n"))

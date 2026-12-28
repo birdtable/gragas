@@ -16,9 +16,20 @@ import (
 // What the project check asks of the merge base about the check itself: that
 // there is one, and whether a CI file held the CI line there (S40).
 
-// baseFix is what to do where no merge base is found.
-const baseFix = "fetch the whole history (fetch-depth: 0 in actions/checkout, or git fetch --unshallow), or set " +
-	BaseRefVar + " to a ref this clone has"
+// baseFix is what to do where mergeBase answered why for the base ref ref. With
+// none named, name one, since fetching never clears that; with a named one that
+// has no merge base here, fetch the history; else the history was not read.
+func baseFix(ref, why string) string {
+	switch {
+	case strings.HasPrefix(why, "no merge base of "):
+		return "fetch the whole history (fetch-depth: 0 in actions/checkout, or git fetch --unshallow)"
+	case ref == "":
+		return "name the branch this one merges into, such as origin/main, in " + BaseRefVar + " on the check step or in " +
+			BaseRefKey + " in the settings file, with fetch-depth: 0 in actions/checkout beside it"
+	default:
+		return "run check in a git checkout of the project, whose history git can read"
+	}
+}
 
 // baseFound says that nothing could be compared with the merge base, where
 // none is found: a finding in CI, and a row on a person's machine, which is
@@ -34,15 +45,20 @@ func baseFound(ctx context.Context, l project.Loaded, ask ProjectAsk, mask func(
 		}
 		return out
 	}
+	fix := baseFix(ask.BaseRef, why)
+	if ask.OpenHistory != nil && ask.BaseRef == "" {
+		// the fix names where to set one, so the reason does not say it twice
+		why = "no base ref is named"
+	}
 	msg := "what judged a must rule at the merge base was not compared: " + mask(why)
 	if !ask.CI {
 		if slices.ContainsFunc(out.NotChecked, func(n model.NotChecked) bool { return strings.Contains(n.Msg, "merge base") }) {
 			return out
 		}
-		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: msg + "; " + baseFix})
+		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: msg + "; " + fix})
 		return out
 	}
-	out.Findings = append(out.Findings, gateFinding(model.GateNotJudged, "the merge base", "", 0, msg, baseFix))
+	out.Findings = append(out.Findings, gateFinding(model.GateNotJudged, "the merge base", "", 0, msg, fix))
 	return out
 }
 
