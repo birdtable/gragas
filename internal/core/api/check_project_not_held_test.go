@@ -285,7 +285,7 @@ func TestTheCopyInTheProjectsFolderIsHeldBesideEachPackages(t *testing.T) {
 //
 // Risk: a tool that builds and runs a file of the release is not named, or a
 // project before its first install is stopped. Planted: the runs left out of the
-// text loses the name.
+// text loses the name; the runs counted as reads leaves the rule unread.
 func TestNothingInstalledIsListedAndDoesNotFail(t *testing.T) {
 	t.Parallel()
 	w, l, a := tabledWorld(t, nil, nil)
@@ -299,5 +299,8 @@ func TestNothingInstalledIsListedAndDoesNotFail(t *testing.T) {
 	}
 	if n := ofKind(got, model.GateReleaseNotHeld); len(n) != 0 {
 		t.Errorf("findings = %+v, want none that a copy was not held", n)
+	}
+	if len(got.Unread) != 0 {
+		t.Errorf("unread = %v, want no rule of a tool that builds", got.Unread)
 	}
 }

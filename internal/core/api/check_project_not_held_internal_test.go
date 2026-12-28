@@ -69,26 +69,42 @@ func TestTheLineOfAToolNotInPlayIsHeldWhereCIStartsIt(t *testing.T) {
 // TestTheShippedLineIsReadFromTheReleasesList: the line of a tool whose plugin
 // was not opened is the one the release ships, held to its list; a manifest that
 // has not its listed digest is a finding, and one of another tool says nothing.
+// Where the release ships more versions of the plugin, the one with the line is
+// found wherever it stands among them.
 //
 // Risk: a plugin that does not open, or a changed manifest, hides the line CI
-// runs. Planted: refused dropped in notHeldRuns loses the changed manifest.
+// runs. Planted: refused dropped in notHeldRuns loses the changed manifest; the
+// first version alone read, or the last, loses the line between two.
 func TestTheShippedLineIsReadFromTheReleasesList(t *testing.T) {
 	t.Parallel()
 	const at = "plugins/lint/1.0.0/"
 	manifest := TabledManifest("lint")
+	lineless := strings.Replace(manifest, `"wiring": {"run_line": "`+*tabled().Wiring.RunLine+`"}, `, "", 1)
 	for name, c := range map[string]struct {
 		tool, listed, says string
+		others             []string // versions shipped besides, with no line
 	}{
-		"the line":           {"lint", manifest, "no approved plugin of it was opened"},
-		"a changed manifest": {"lint", manifest + "\n", "its line is not known"},
-		"another tool":       {"other", manifest, ""},
+		"the line":                              {"lint", manifest, "no approved plugin of it was opened", nil},
+		"the line between two versions without": {"lint", manifest, "no approved plugin of it was opened", []string{"0.9.0", "2.0.0"}},
+		"a changed manifest":                    {"lint", manifest + "\n", "its line is not known", nil},
+		"another tool":                          {"other", manifest, "", nil},
 	} {
 		w := porttest.NewWorld(t)
-		held := release.Fetched{Root: w.Seed("released", map[string]string{at + "plugin.json": manifest, at + "plugin.wasm": "module"})}
+		files := map[string]string{at + "plugin.json": manifest, at + "plugin.wasm": "module"}
+		var held release.Fetched
 		held.List.Files = []release.Entry{
 			{Path: at + "plugin.json", Digest: digest.Hex([]byte(c.listed))},
 			{Path: at + "plugin.wasm", Digest: digest.Hex([]byte("module"))},
 		}
+		for _, version := range c.others {
+			own, dir := strings.Replace(lineless, `"version": "1.0.0"`, `"version": "`+version+`"`, 1), "plugins/lint/"+version+"/"
+			files[dir+"plugin.json"], files[dir+"plugin.wasm"] = own, "module"
+			held.List.Files = append(held.List.Files,
+				release.Entry{Path: dir + "plugin.json", Digest: digest.Hex([]byte(own))},
+				release.Entry{Path: dir + "plugin.wasm", Digest: digest.Hex([]byte("module"))})
+		}
+		held.Root = w.Seed("released", files)
+		slices.SortFunc(held.List.Files, func(a, b release.Entry) int { return strings.Compare(a.Path, b.Path) })
 		by := installedRead{
 			release: releaseAt{tree: w.Ports().Tree, root: held.Root, held: &held},
 			pin:     "1.0.0", lock: &model.LockRecord{Release: "example", Version: "1.0.0"}, at: "lock.json",
