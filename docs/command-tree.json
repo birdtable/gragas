@@ -766,6 +766,12 @@
           "usage": "The base URL of the published pages"
         },
         {
+          "name": "fresh",
+          "type": "bool",
+          "default": "false",
+          "usage": "In a project, replace a changed placed file by the release's, after a yes at a terminal"
+        },
+        {
           "name": "from",
           "type": "string",
           "default": "",
@@ -1463,6 +1469,12 @@
           "type": "bool",
           "default": "false",
           "usage": "Fail when a file would change"
+        },
+        {
+          "name": "fresh",
+          "type": "bool",
+          "default": "false",
+          "usage": "In a project, replace a changed placed file by the release's, after a yes at a terminal"
         },
         {
           "name": "start-upstream",
@@ -2171,6 +2183,12 @@
           "type": "string",
           "default": "",
           "usage": "The hash the release's tree must have, t2:\u003c64 hex digits\u003e; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none"
+        },
+        {
+          "name": "fresh",
+          "type": "bool",
+          "default": "false",
+          "usage": "In a project, replace a changed placed file by the release's, after a yes at a terminal"
         },
         {
           "name": "publisher",

@@ -134,6 +134,7 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 		}
 		return err
 	}
+	files.fresh = r.ask.Fresh
 	w.placed, w.placedFrom, err = w.brings.placing(own, files, held, words)
 	w.notes = saidNotes(w.placed, files.said, words.say)
 	return err

@@ -42,6 +42,7 @@ type initFlags struct {
 	agents, noAgents              []string
 	publishers                    []string
 	places, confirm               string
+	fresh                         bool
 	// moves says --parts moves the parts of a pinned project.
 	moves bool
 }
@@ -108,6 +109,8 @@ discarded.
 	fl.StringVar(&f.places, "places", "", "A project: a file naming its places, in the pin's own shape: {\"places\":{...}}")
 	fl.StringVar(&f.confirm, "confirm", "", kit.ConfirmUsage)
 	fl.Bool("apply", false, "Write the files")
+	fl.BoolVar(&f.fresh, "fresh", false, "In a project, replace a changed placed file by the release's, after a yes at a terminal")
+	c.MarkFlagsMutuallyExclusive("fresh", "apply")
 	c.RunE = func(cmd *cobra.Command, _ []string) error { return exitErr(s.init(ctx, cmd, f)) }
 	return c
 }
@@ -199,6 +202,10 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 		return s.initProject(ctx, cmd, f, false)
 	default:
 		return s.noSuchKind(f.kind)
+	}
+	// a rulebook places no file, and its plan is applied by --apply too
+	if f.fresh {
+		return s.usage("--fresh is for the placed files of a project, which a rulebook has none of", helpLine(cmd))
 	}
 	if f.name == "" {
 		got, ok := s.askFor(ctx, cmd, "Name of the rulebook", "--name")
