@@ -164,12 +164,42 @@ func projectLead(p model.ProjectCheck) []model.Block {
 		}
 		out = append(out, model.Heading{Text: "Not checked"}, model.List{Items: items})
 	}
-	if len(p.Own) > 0 {
-		items := make([]string, len(p.Own))
-		for i, e := range p.Own {
-			items[i] = e.Msg
+	out = append(out, ownBlocks(p.Own)...)
+	if len(p.Suppressed) > 0 {
+		items := make([]string, len(p.Suppressed))
+		for i, r := range p.Suppressed {
+			items[i] = fmt.Sprintf("%s: %d, %d with no waiver", r.Rule, r.Count, r.Uncited)
 		}
-		out = append(out, model.Heading{Text: "The project's own settings"}, model.List{Items: items})
+		out = append(out, model.Heading{Text: "Suppressions by rule"}, model.List{Items: items})
+	}
+	return out
+}
+
+// ownBlocks lists the project's own lines by group, in the order a person
+// would act on them, each headed by what they do.
+func ownBlocks(own []model.OwnEntry) []model.Block {
+	groups := []struct {
+		word model.OwnWord
+		text string
+	}{
+		{model.OwnWeaker, "weaker than the release's: fix it, or record a waiver"},
+		{model.OwnAdded, "no rule explains it: make it a rule of the rulebook or of the project, or drop it"},
+		{model.OwnTwice, "set twice: keep one of the two"},
+		{model.OwnCovered, "the same as the release's: delete the line"},
+		{model.OwnDiffers, "stricter than the release's: keep it"},
+		{model.OwnUnjudged, "not judged: see the findings"},
+	}
+	var out []model.Block
+	for _, g := range groups {
+		var items []string
+		for _, e := range own {
+			if e.Word == g.word {
+				items = append(items, e.Msg)
+			}
+		}
+		if len(items) > 0 {
+			out = append(out, model.Heading{Text: fmt.Sprintf("The project's own settings, %s (%d)", g.text, len(items))}, model.List{Items: items})
+		}
 	}
 	return out
 }
