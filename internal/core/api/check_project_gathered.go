@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -25,12 +26,8 @@ type unjudgedRule struct {
 // holds, where why says that no installed build could be looked for: which of
 // them a build holds is not known, so none reads as judged.
 func unheldRules(book model.Book, inPlay []audit.Binding, why string, waived func(rule string) (string, bool)) []unjudgedRule {
-	tools := make([]string, 0, len(inPlay))
-	for _, b := range inPlay {
-		tools = append(tools, b.Tool)
-	}
 	var out []unjudgedRule
-	for _, id := range mustHeldBy(book, inPlay, tools, waived) {
+	for _, id := range mustHeldBy(book, inPlay, toolsInPlay(inPlay), waived) {
 		out = append(out, unjudgedRule{id, why, "mend what this names, then run the check again"})
 	}
 	return out
@@ -77,6 +74,64 @@ func judgedElsewhere(from holdsFrom) func(model.RuleID) bool {
 			})
 		})
 	}
+}
+
+// unplacedRules are the must rules in force that wait for a place the pin does
+// not name, and that nothing else judged: no tool read, no row of the project's
+// checks and no recorded run.
+func unplacedRules(book model.Book, inPlay []audit.Binding, waits map[waitingBinding]bool, pinned map[string]any, out model.ProjectCheck, elsewhere func(model.RuleID) bool, waived func(rule string) (string, bool)) []unjudgedRule {
+	f, err := newPlaceFill(book, pinned)
+	if err != nil {
+		return nil
+	}
+	var found []unjudgedRule
+	for _, id := range mustHeldBy(book, inPlay, toolsInPlay(inPlay), waived) {
+		r := string(id)
+		if elsewhere(id) ||
+			slices.ContainsFunc(out.ProjectChecks, func(row model.HeldRow) bool { return row.Rule == r }) ||
+			slices.ContainsFunc(out.Recorded, func(row model.RecordedRow) bool { return row.Rule == r && row.State != model.RecordedIsNotChecked }) {
+			continue
+		}
+		if places := waitedFor(book, id, waits, f.places); len(places) > 0 {
+			list := strings.Join(places, ", ")
+			found = append(found, unjudgedRule{id, "waits for " + list, "name " + list + " in the pin's places"})
+		}
+	}
+	return found
+}
+
+// waitedFor are the places that a waiting binding of the rule waits for.
+func waitedFor(book model.Book, id model.RuleID, waits map[waitingBinding]bool, named map[string]link.Place) []string {
+	var out []string
+	for _, rule := range book.Rules {
+		if rule.ID != id {
+			continue
+		}
+		for _, bd := range rule.Bindings {
+			if bd.Fills == nil || !waits[waitingBinding{string(id), bd.Tool, bd.Key}] {
+				continue
+			}
+			filled, err := link.Fill(bd.Options, bd.Fills, named)
+			if err != nil {
+				continue
+			}
+			for _, place := range filled.Waits {
+				if !slices.Contains(out, place) {
+					out = append(out, place)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// toolsInPlay are the tools of the bindings, each as often as it has one.
+func toolsInPlay(bs []audit.Binding) []string {
+	out := make([]string, 0, len(bs))
+	for _, b := range bs {
+		out = append(out, b.Tool)
+	}
+	return out
 }
 
 // notJudgedByAny adds the one finding that lists every rule of rules, each once,
