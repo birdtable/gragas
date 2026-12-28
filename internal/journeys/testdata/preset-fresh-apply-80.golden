@@ -1,0 +1,7 @@
+$ gragas preset --fresh --apply
+--- exit 2
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+--- stderr
+error: if any flags in the group [fresh apply] are set none of the others can be; [apply fresh] were all set
+       see `gragas preset --help`
