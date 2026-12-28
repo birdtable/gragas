@@ -129,9 +129,9 @@ func placing(tree port.Tree, root model.Root, folder string, from toPlace, held 
 	} else if err != nil {
 		return project.Placing{}, nil, fmt.Errorf("the files the release places: %w", err)
 	}
-	var replaced []string
+	var replaced []project.Said
 	if from.fresh {
-		made, said, ok, err := freshCopy(folder, from, held, have, inWay, to.say)
+		made, said, ok, err := freshCopy(folder, from, held, have, inWay)
 		if err != nil {
 			return project.Placing{}, nil, err
 		}
@@ -143,8 +143,9 @@ func placing(tree port.Tree, root model.Root, folder string, from toPlace, held 
 		// said over files left as they are, too: what a file leaves out doesn't
 		// hang on its write
 		out.Lines, out.Said = append(out.Lines, from.notes...), append(out.Said, from.said...)
-		// after those: a line past the end of Said is one finished text
-		out.Lines = append(out.Lines, replaced...)
+		for _, said := range replaced {
+			out.Lines, out.Said = append(out.Lines, said(asIs)), append(out.Said, said)
+		}
 		for _, in := range from.inputs {
 			if !slices.Contains(inputs, in) {
 				inputs = append(inputs, in)

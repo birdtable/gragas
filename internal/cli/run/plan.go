@@ -178,7 +178,7 @@ func Run(ctx context.Context, h Host, p Plan) int {
 		}
 		if why := p.unaskable(hidden); why != "" {
 			h.SetChanges(p.wouldWrite(out.Plan))
-			return h.End(p.declined(why), model.DryRunFooter{Flag: f.flag})
+			return h.End(p.declined(why), p.footer(f.flag)...)
 		}
 		answer, err := h.Ask(ctx, p.prompt(f))
 		if err != nil && !errors.Is(err, io.EOF) {
