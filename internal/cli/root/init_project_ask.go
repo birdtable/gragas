@@ -23,7 +23,7 @@ import (
 // answered; an answer a flag or a replaced pin gave is not among them. The
 // error is of a release that asks for a newer gragas: its parts and kinds are
 // not asked for.
-func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFlags, read readChoices) (map[string][]string, error) {
+func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFlags, read readChoices, follow func()) (map[string][]string, error) {
 	answered := map[string][]string{}
 	if !s.canAsk() {
 		return answered, nil
@@ -33,11 +33,15 @@ func (s *session) askProject(ctx context.Context, cmd *cobra.Command, f *initFla
 			*to, answered[flag] = got, []string{got}
 		}
 	}
-	if f.rulebook == "" {
+	unnamed := f.rulebook == ""
+	if unnamed {
 		ask(&f.rulebook, "rulebook", "The short name of the rulebook this project follows")
 	}
 	if f.source == "" {
 		ask(&f.source, "from", "Where the release is fetched from")
+	}
+	if unnamed {
+		follow() // only a release of a named rulebook can be read
 	}
 	if !cmd.Flags().Changed("version") {
 		ask(&f.version, "version", "The release's version, as 1.0.0")

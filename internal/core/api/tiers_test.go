@@ -274,8 +274,9 @@ func TestAMemberGoTaskDoesNotRunOrCannotFailIsAFindingAndHoldsNothing(t *testing
 		"has no tests member",
 		"has no build member for darwin/arm64",
 		"has no lint member",
-		"has no gitleaks member",
-		"has no govulncheck member",
+		// a row of a program the project has to install says where it is got
+		"has no gitleaks member; to get gitleaks, see https://github.com/gitleaks/gitleaks#installing",
+		"has no govulncheck member; to get govulncheck, see https://go.dev/doc/tutorial/govulncheck",
 	} {
 		if !slices.ContainsFunc(got, func(l string) bool { return strings.Contains(l, want) }) {
 			t.Errorf("no finding with %q in:\n%s", want, strings.Join(got, "\n"))
