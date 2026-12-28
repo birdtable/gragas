@@ -11,8 +11,8 @@ import (
 
 // While runs run, and look every interval beside it and once more after run
 // has ended. A look that answers an error, or panics beside run, cancels run's
-// context. ended is the
-// first such error and nil where every look passed; err is run's own.
+// context. ended is the first such error and nil where every look passed; err
+// is run's own.
 func While(ctx context.Context, every time.Duration, run func(context.Context) error, look func() error) (ended, err error) {
 	bounded, stop := context.WithCancel(ctx)
 	defer stop()
