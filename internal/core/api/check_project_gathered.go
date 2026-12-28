@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/audit"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -37,9 +38,9 @@ func unheldRules(book model.Book, inPlay []audit.Binding, why string, waived fun
 
 // unrecordedRules are the must rules in force, at a run point this run has
 // reached, that only a recorded run would show and that no row asks one for. A
-// row that asks is the recorded run's own finding, and a rule that a tool read
-// or a run of it judged is out.
-func unrecordedRules(rules []recordedRule, out model.ProjectCheck, judged []audit.Judged, file string, reached func(model.RunPoint) bool, waived func(rule string) (string, bool)) ([]unjudgedRule, []string) {
+// row that asks is the recorded run's own finding, and a rule that a run or
+// another of its bindings judged (elsewhere) is out.
+func unrecordedRules(rules []recordedRule, out model.ProjectCheck, elsewhere func(model.RuleID) bool, file string, reached func(model.RunPoint) bool, waived func(rule string) (string, bool)) ([]unjudgedRule, []string) {
 	var found []unjudgedRule
 	var exempt []string
 	for _, r := range rules {
@@ -49,16 +50,33 @@ func unrecordedRules(rules []recordedRule, out model.ProjectCheck, judged []audi
 			continue
 		case slices.ContainsFunc(rows, func(row model.RecordedRow) bool { return row.Asked || row.State != model.RecordedIsNotChecked }):
 			continue
-		case slices.ContainsFunc(judged, func(j audit.Judged) bool { return j.Rule == r.id }):
+		case elsewhere(model.RuleID(r.id)):
 			continue
 		}
 		if _, ok := waived(r.id); ok {
-			exempt = append(exempt, r.id+" is judged by nothing, and a waiver stands for it")
+			exempt = addNew(exempt, []string{r.id + " has no run recorded, and a waiver stands for it"})
 			continue
 		}
-		found = append(found, unjudgedRule{model.RuleID(r.id), "no recorded run is asked for", "a row of " + file + " for the rule, with recorded"})
+		found = append(found, unjudgedRule{model.RuleID(r.id), "no run recorded", "recorded on the rule's row of " + file + " (add the row where there is none), or a waiver for the rule"})
 	}
 	return found, exempt
+}
+
+// judgedElsewhere is whether a binding of the rule that is no recorded one was
+// compared, held or not: one that is not held has its own finding.
+func judgedElsewhere(from holdsFrom) func(model.RuleID) bool {
+	notHeld := notHeldIn(from)
+	return func(id model.RuleID) bool {
+		return slices.ContainsFunc(from.book.Rules, func(r model.Rule) bool {
+			return r.ID == id && slices.ContainsFunc(r.Bindings, func(b model.Binding) bool {
+				if proof.IsRecorded(b) {
+					return false
+				}
+				why := notHeld(id, b)
+				return why != whyUncompared && why != whyNoTool && !strings.HasSuffix(why, whyConfigLeft)
+			})
+		})
+	}
 }
 
 // notJudgedByAny adds the one finding that lists every rule of rules, each once,
@@ -90,9 +108,9 @@ func notJudgedByAny(out model.ProjectCheck, rules []unjudgedRule) model.ProjectC
 			adds = append(adds, k.add)
 		}
 	}
-	head := strconv.Itoa(len(seen)) + " must rules are judged by nothing"
+	head := strconv.Itoa(len(seen)) + " must rules are not judged"
 	if len(seen) == 1 {
-		head = "1 must rule is judged by nothing"
+		head = "1 must rule is not judged"
 	}
 	f := gateFinding(model.GateNotJudged, "must rules", "", 0, head+": "+strings.Join(said, "; "), strings.Join(adds, "; "))
 	f.Counts = len(seen)

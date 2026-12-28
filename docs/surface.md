@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:490504af04f183748b322c4996565a311c537b2331fdc9259cc8dcef8b042d44`
+Listing digest: `sha256:60d92f7cea072242b0462185a6b4a40b761f053ccedd1df1b6b71d136d46c35d`
 
-Listing sum: `1f94a86987df7e1f0836a2dac3cd80675e9b3aebaa709e0f4ff92c6afe67a761`
+Listing sum: `bea56b7b51e5a5649ae535744b0f0345f08d130bd2cf768083b6587ea09a4f6f`
 
 ## internal/port
 
@@ -550,7 +550,7 @@ Listing sum: `1f94a86987df7e1f0836a2dac3cd80675e9b3aebaa709e0f4ff92c6afe67a761`
 - `GateDiverged` (const) **internal**: `GateKind = "lifecycle field moved two ways"` - GateDiverged is one lifecycle field moved two ways on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to different values, such as one rule promoted on one side and retired on the other.
 - `GateExemption` (const) **internal**: `GateKind = "exemption"` - GateExemption is a row of the project's exemptions that is expired, names a retired rule, or names no rule.
 - `GateExpiredWaiver` (const) **internal**: `GateKind = "expired-waiver"` - GateExpiredWaiver is a waiver of the project's that is written as expired, or whose expiry is before today, and is not closed (spec 16.6).
-- `GateFinding` (type) **internal**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding; Advisory bool `json:"-"`} `` - GateFinding is one finding of the gate.
+- `GateFinding` (type) **internal**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding; Advisory bool `json:"-"`; Counts int `json:"-"`} `` - GateFinding is one finding of the gate.
 - `GateFinding.Fails` (method) **internal**: `func() bool` - Fails says whether f ends a project's check on findings.
 - `GateGap` (const) **internal**: `GateKind = "history gap"` - GateGap is a sequence number no entry holds although a higher one does.
 - `GateGovernance` (const) **internal**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base: no command writes the governance with its entry, so every such change is one made by hand.
@@ -863,7 +863,7 @@ Listing sum: `1f94a86987df7e1f0836a2dac3cd80675e9b3aebaa709e0f4ff92c6afe67a761`
 - `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`; Holds *HoldsRecord `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.HeldByOwnCheck` (method) **internal**: `func() []string` - HeldByOwnCheck is HeldByOwnCheck of the check's rows.
 - `ProjectCheck.Left` (method) **internal**: `func(otherParts bool) (rules, must int)` - Left is how many rules the rows of p leave unchecked for the one reason, otherParts, and how many of those are a must.
-- `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, and each must rule a missing build left unread.
+- `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, each must rule nothing judged, and each a missing build left unread.
 - `ProjectCheck.Unjudged` (method) **internal**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **internal**: `func() Word` - Word is how check ends in a project: not ready when a tool with bindings was not checked, whatever else was found; findings when one of them fails it (GateFinding.Fails); otherwise done.
 - `ProjectCheckID` (func) **internal**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
@@ -2486,3 +2486,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `c4ca8b5ff933acd0a9b62d06d99a755bc11d588ea8d96df955f268a8f4a1f284` model.GateNoBuildInstalled is said for the tools that read a release from an installed build alone, those whose plugin names where one lies and builds nothing. Internal.
 - step `ef208f6ac72d871315f379a148c22a2c2aa1d12af30c6553e8d9c1c45b4eeb83` model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal.
 - step `db81fa011488eb50e6ba447d5f3d6cfa32b43c7d865c96c616f7e71f26db42bb` model.PresetEntry gains Trial (json trial, omitempty), set where every rule that holds the entry is on trial, so the entry is held to the severity it is built at. Internal.
+- step `9f10c311ca06274592ae9299874182de91f1d820285ed87133bd2c13a232a80e` model.GateFinding gains Counts, the rules a finding that lists several stands for, so the closing line counts each. Not in the JSON. Internal.

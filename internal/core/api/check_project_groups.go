@@ -232,11 +232,14 @@ func leftOut(tool string, bs []audit.Binding) []audit.Judged {
 	var out []audit.Judged
 	for _, b := range bs {
 		if b.Tool == tool {
-			out = append(out, audit.Judged{Rule: b.Rule, Tool: b.Tool, Key: b.Key, Why: "a config of " + tool + " was not compared"})
+			out = append(out, audit.Judged{Rule: b.Rule, Tool: b.Tool, Key: b.Key, Why: "a config of " + tool + " " + whyConfigLeft})
 		}
 	}
 	return out
 }
+
+// whyConfigLeft ends the reason of a binding whose config was left out.
+const whyConfigLeft = "was not compared"
 
 // unspoken is each binding of a group that its read gave no word of: it was not
 // compared there, whatever another package's config holds.

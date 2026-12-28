@@ -18,8 +18,8 @@ func TestAMustRuleNoRecordedRunIsAskedForIsAFinding(t *testing.T) {
 		rule  model.RuleID
 		said  string
 	}{
-		"one must rule":       {recordedCase{at: model.RunPush}, 1, "go.errors.1", "1 must rule is judged by nothing: go.errors.1: no recorded run is asked for"},
-		"two, in one":         {recordedCase{at: model.RunPush, rules: second}, 2, "", "2 must rules are judged by nothing: go.errors.1, go.errors.2: no recorded run is asked for"},
+		"one must rule":       {recordedCase{at: model.RunPush}, 1, "go.errors.1", "1 must rule is not judged: go.errors.1: no run recorded"},
+		"two, in one":         {recordedCase{at: model.RunPush, rules: second}, 2, "", "2 must rules are not judged: go.errors.1, go.errors.2: no run recorded"},
 		"should":              {recordedCase{at: model.RunPush, strength: "should"}, 0, "", ""},
 		"on trial":            {recordedCase{at: model.RunPush, status: "trial"}, 0, "", ""},
 		"before its point":    {recordedCase{at: model.RunCommit}, 0, "", ""},
@@ -42,7 +42,7 @@ func TestAMustRuleNoRecordedRunIsAskedForIsAFinding(t *testing.T) {
 			if len(f) != 1 || !f[0].Fails() || f[0].Rule != c.rule || f[0].Counts != c.count || !strings.Contains(f[0].Msg, c.said) {
 				t.Errorf("findings %+v, want one of %d rules that fails: %q", f, c.count, c.said)
 			}
-			if way := "a row of " + checksPath + " for the rule, with recorded"; f[0].Fix != way {
+			if way := "recorded on the rule's row of " + checksPath + " (add the row where there is none), or a waiver for the rule"; f[0].Fix != way {
 				t.Errorf("fix %q, want %q", f[0].Fix, way)
 			}
 			if got.NotJudged() < c.count {

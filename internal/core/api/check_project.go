@@ -233,7 +233,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out, partly := recordedChecks(ctx, p.Tree, l, ask, recordedBook{rep.Book, seat, rep.names}, out)
 	waivedRun := func(rule string) (string, bool) { return checksWaiver(l, ask, rule) }
 	reached := (&recordedCheck{ask: ask}).reached
-	unrecorded, exempt := unrecordedRules(recordedRules(rep.Book, seat), out, tool.Judged, checksFile(l, ask), reached, waivedRun)
+	unrecorded, exempt := unrecordedRules(recordedRules(rep.Book, seat), out, judgedElsewhere(holdsFrom{book: rep.Book, judged: tool.Judged, contract: holds, unread: out.Unread, held: out.ProjectChecks, repo: repoFound}), checksFile(l, ask), reached, waivedRun)
 	out = notJudgedByAny(out, append(unjudged, unrecorded...))
 	out.Exempt = append(out.Exempt, exempt...)
 	mask := loginsThen(rep.names.Mask)
