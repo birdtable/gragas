@@ -1877,6 +1877,23 @@ tasks:
           echo "release-undraft: $tag published, the draft $id, which holds the bytes verify read"
         timeout: 2m
 
+  fuzz-look:
+    desc: FuzzLook alone, on the trial branch trial/fuzz-look
+    cmds:
+      - cmd: |
+          set -o pipefail
+          go test -json -count=1 ./internal/ordered -run '^$' -fuzz '^FuzzLook$' -fuzztime 5m |
+            jq -ncR --unbuffered 'foreach (inputs, null) as $l (0;
+              if $l == null then . elif ($l | fromjson? | type == "object" and ((has("Output") | not) or (.Output | test("^(fuzz: elapsed|ok|FAIL|PASS|testing: warning)")))) // false then . else . + 1 end;
+              if $l == null then ("held back lines: \(.)\n" | stderr | empty)
+              else $l | fromjson? | select(type == "object" and ((has("Output") | not) or (.Output | test("^(fuzz: elapsed|ok|FAIL|PASS|testing: warning)")))) end)' |
+            tee -a "$CI_TEST_JSON" || {
+            echo "FuzzLook failed"
+            if [ -n "$(git ls-files --others -- internal/ordered/testdata/fuzz/FuzzLook)" ]; then echo "a file was saved"; fi
+            exit 1
+          }
+        timeout: 8m
+
   crash:
     desc: Crash injection at 400 seeded boundaries, 100 recoveries in their roll-back, and every boundary of each writing command of gate/crash.json
     env:

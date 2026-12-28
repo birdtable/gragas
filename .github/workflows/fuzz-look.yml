@@ -1,0 +1,31 @@
+# FuzzLook alone, once, for a release: a trial branch, never landed. The log of both jobs is the result.
+name: fuzz-look
+
+on:
+  push:
+    branches: [trial/fuzz-look]
+
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('fuzz-look-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('fuzz-look-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('fuzz-look-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('fuzz-look-unread-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('fuzz-look-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('fuzz-look-ci-full-{0}', github.ref)
+    || format('fuzz-look-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz-look:
+    permissions:
+      contents: read
+    uses: birdtable/ci/.github/workflows/go-flake-hunt.yml@main
+    with:
+      task: fuzz-look
+      shards: '3'
+      minutes: '10'
+      prepare: gate/ci-prepare.sh
