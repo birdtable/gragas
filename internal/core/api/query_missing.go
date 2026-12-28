@@ -131,7 +131,7 @@ func undeclared(ctx context.Context, f loadedFacts) ([]model.Undeclared, error) 
 	tags := map[string][]string{}
 	for _, r := range got.Rows {
 		dimension, tag := cell[string](r[0]), cell[string](r[1])
-		tags[dimension] = append(tags[dimension], project.TagName(dimension, tag))
+		tags[dimension] = append(tags[dimension], model.TagName(dimension, tag))
 	}
 	var out []model.Undeclared
 	for _, m := range f.missing {

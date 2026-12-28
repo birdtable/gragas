@@ -256,8 +256,7 @@ func readSigns(ctx context.Context, rb port.Rulebook) ([]model.Sign, error) {
 	}
 	var out []model.Sign
 	for _, r := range rows {
-		// a kind's tag is "kind." and its slug
-		out = append(out, model.Sign{Dimension: r[0], Tag: strings.TrimPrefix(r[1], kindDimension+"."), Pattern: r[2], Dependency: r[3]})
+		out = append(out, model.Sign{Dimension: r[0], Tag: strings.TrimPrefix(r[1], r[0]+"."), Pattern: r[2], Dependency: r[3]})
 	}
 	return out, nil
 }

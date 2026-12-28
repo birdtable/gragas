@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:62f1b4a441453a528c1ede8e293b1e2461b916e3f285e1fdf13301d1082c887b`
+Listing digest: `sha256:c38272358d4d4f46dc42f0e39c4396e613b99b1ba19526cea45d0079a5349d06`
 
-Listing sum: `0ec92e6cd021fcf63024e03cac02df7a51ce2cafc9ef7951b1203af8d2755f58`
+Listing sum: `c028a5005dcba4eb599ce6ffd659f20770c2ce777df75efd2f2bdcd9a617f1c1`
 
 ## internal/port
 
@@ -218,7 +218,7 @@ Listing sum: `0ec92e6cd021fcf63024e03cac02df7a51ce2cafc9ef7951b1203af8d2755f58`
 
 ## internal/model
 
-1028 exported names.
+1029 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -264,7 +264,7 @@ Listing sum: `0ec92e6cd021fcf63024e03cac02df7a51ce2cafc9ef7951b1203af8d2755f58`
 - `BindingRef` (type) **internal**: `struct{Rule RuleID; Binding string}` - BindingRef names one binding of a rule by what decides it: the rule and the binding's deciding fields (every field but the remedy, which is display only), never its place in the rule's Bindings.
 - `BindingSeverities` (func) **internal**: `func() []Severity` - BindingSeverities is the closed set a rule's binding takes: Severities, then off, below every one of them.
 - `Block` (type) **internal**: `interface{}` - A Block is one part of a Screen.
-- `Book` (type) **internal**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; RuleMaps []RuleMapDecl; History []HistoryEntry; ToolParts map[string][]string `json:"-"`; Signs []Sign `json:"-"`; KindSigns []Sign `json:"-"`; Vocabulary Vocabulary `json:"-"`} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
+- `Book` (type) **internal**: `` struct{Identity RulebookIdentity; Structure Structure; Rules []Rule; Clashed []Rule `json:"-"`; Anchors map[RuleID]string; Terms []Term; Sources []Source; Decisions []Decision; Exclusions []Exclusion; RuleMaps []RuleMapDecl; History []HistoryEntry; ToolParts map[string][]string `json:"-"`; Signs []Sign `json:"-"`; Vocabulary Vocabulary `json:"-"`} `` - Book is one rulebook as the format context loads it: the identity and the structure, and every entity of the other files.
 - `BrokenCheck` (type) **internal**: `struct{Check string; Rows [][]string; More int}` - BrokenCheck is what one check of the tables found in a load: its first rows, each the values its query answered, and how many more there were.
 - `BrokenChecks` (type) **internal**: `struct{Checks []BrokenCheck}` - BrokenChecks is what the store's refusal of a load carries when checks find rows: every such check, in the order they were handed over.
 - `BrokenChecks.Error` (method) **internal**: `func() string` - Error is each check by name with its rows, on one line.
@@ -1073,7 +1073,7 @@ Listing sum: `0ec92e6cd021fcf63024e03cac02df7a51ce2cafc9ef7951b1203af8d2755f58`
 - `Shown` (func) **internal**: `func(text string) string` - Shown is text with each character that is Unshowable written as its escape, so it reorders and hides nothing where it is printed.
 - `ShownApart` (func) **internal**: `func(text string) string` - ShownApart is Shown with a space on each side of what is escaped, and each backslash doubled, so a word asked for in the names list is never joined to an escape's letters.
 - `ShownRow` (func) **internal**: `func(row []string) string` - ShownRow is a row of a BrokenCheck as a person reads it, on one line: a cell whose value SecretFault finds a fault in is "(not shown)", and the others stay, so the row can still be found.
-- `Sign` (type) **internal**: `struct{Part string; Pattern string; Dependency string}` - A Sign is one way a part shows in a project: a file whose path matches Pattern, or a dependency named Dependency in a manifest.
+- `Sign` (type) **internal**: `struct{Dimension string; Tag string; Pattern string; Dependency string}` - A Sign is one way a tag shows in a project: a file whose path matches Pattern, or a dependency named Dependency in a manifest.
 - `Source` (type) **internal**: `` struct{Slug string `json:"slug"`; Kind SourceKind `json:"kind"`; Title string `json:"title"`; Locator string `json:"locator"`; Attribution string `json:"attribution,omitempty"`; Verified string `json:"verified,omitempty"`} `` - Source is a thing the rules cite.
 - `SourceDecisionRecord` (const) **internal**: `SourceKind = "decision-record"` - The seven kinds of source.
 - `SourceGuide` (const) **internal**: `SourceKind = "guide"` - The seven kinds of source.
@@ -1124,6 +1124,7 @@ Listing sum: `0ec92e6cd021fcf63024e03cac02df7a51ce2cafc9ef7951b1203af8d2755f58`
 - `TableRewrite` (type) **internal**: `struct{Writes []RuleWrite; Lines int}` - TableRewrite is the write validate plans: each table file with a line that is not in its canonical form, whole, in that form.
 - `Tag` (type) **internal**: `struct{Name string; Commit string}` - Tag is a tag of a repository and the commit it names.
 - `TagInfo` (type) **internal**: `struct{Commit string; Message string; Annotated bool; Folder bool}` - TagInfo is what a fetched release's tag says: the commit it names and, for an annotated tag, its message.
+- `TagName` (func) **internal**: `func(dimension, tag string) string` - TagName is a tag of the rulebook as a project declares it, dimension:name: its id without its own dimension's name in front, so the kind kind.cli is kind:cli, and a part's tag stays its slug.
 - `Target` (type) **internal**: `struct{Path string; Before Digest; Data []byte; Append bool; Delete bool}` - A Target is one file a plan writes, as format.Render makes it.
 - `TargetAPISpec` (const) **internal**: `TargetType = "api-spec"` - The twelve target types.
 - `TargetCommit` (const) **internal**: `TargetType = "commit"` - The twelve target types.
@@ -2498,3 +2499,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `3246a6c73150ea928a72ae152a713f0f866687da7525f53d266ab858d9d3e4f7` Contract 3.1: model.HoldsRecord gains OwnUnexplained and Suppressed, and the holds document and its TypeScript the members own_unexplained and suppressed, each required and null where it was not counted; model.ProjectCheck says whether its own lines were counted. Internal.
 - step `55819b184af766c37d3afa9bd79395b1b10e812067c89a1d56c1a5e26ba545ca` model.DocumentsEngine names 0.9.0, the first release that writes contract 3.1. Internal.
 - step `f62b9d7f84c99cdb6fbe50ebeeadd5ebd7d38d795faae0b46de6f24e90e03df0` model.DocumentsEngine names 0.9.0, since 0.8.0 is released at contract 3.0. Internal.
+- step `b15f76938da9a7f5297806c32a57128d1ef4a1c7b407e5ab7e0ba1e0d3a29269` model.Sign names its dimension and tag, model.TagName takes a dimension's own name off any tag id, and init and check look for the tags of every dimension.
