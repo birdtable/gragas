@@ -456,7 +456,7 @@ func TestTheBrowsersLinesOfTheTaskfile(t *testing.T) {
 			"task explorer-test runs a browser and sets PLAYWRIGHT_BROWSERS_PATH in its env to no plain string"},
 		{"the member named with a wildcard", strings.Replace(real, member, "\n  explorer-*:\n", 1), "task explorer-* runs a browser and is named with *"},
 		// each part of explorer-test-parts holds the same two lines, and is held on its own
-		{"the own part with no pin check", browsersInTask(real, "explorer-test-own", check, ""), "task explorer-test-own runs a browser with no browsers pin check before it"},
+		{"the own part with no pin check", browsersInTask(real, "explorer-test-own", strings.Replace(check, "5m", "2m", 1), ""), "task explorer-test-own runs a browser with no browsers pin check before it"},
 		{"the Chromium part with no pin check", browsersInTask(real, "explorer-test-chromium", check, ""), "task explorer-test-chromium runs a browser with no browsers pin check before it"},
 		{"the WebKit part from another folder", browsersInTask(real, "explorer-test-webkit", "{{.ROOT_DIR}}/.tools/playwright-1.65.0", "other/browsers"),
 			"tasks.explorer-test-webkit.cmds.1.cmd names PLAYWRIGHT_BROWSERS_PATH 1 times and sets it to {{.ROOT_DIR}}/.tools/playwright-1.65.0 0"},

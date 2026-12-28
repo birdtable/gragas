@@ -131,9 +131,22 @@ interface Build {
 // parsedFiles are the source files every build shares, by language and path.
 const parsedFiles = new Map<string, ts.SourceFile>();
 
-// build compiles one package with its tsconfig.build.json, into memory. A
-// plant is a source file added under its src, as the compiler sees it.
+// plainBuilds are the builds with no plant, one for each package: two tests
+// read the same one.
+const plainBuilds = new Map<string, Build>();
+
 function build(folder: string, plant?: string): Build {
+  if (plant !== undefined) return compile(folder, plant);
+  const known = plainBuilds.get(folder);
+  if (known !== undefined) return known;
+  const made = compile(folder);
+  plainBuilds.set(folder, made);
+  return made;
+}
+
+// compile compiles one package with its tsconfig.build.json, into memory. A
+// plant is a source file added under its src, as the compiler sees it.
+function compile(folder: string, plant?: string): Build {
   const dir = join(packagesDir, folder);
   const parsed = ts.getParsedCommandLineOfConfigFile(
     join(dir, "tsconfig.build.json"),

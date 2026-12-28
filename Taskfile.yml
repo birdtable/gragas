@@ -1675,9 +1675,10 @@ tasks:
     deps: [explorer-contract]
     cmds:
       - cmd: "{{.GATE}} browsers --platform {{OS}}/{{ARCH}}"
-        timeout: 5m
+        timeout: 2m
       - cmd: '{{.GATE}} pnpm -C explorer --tools "{{.TOOLS}}" --env "PLAYWRIGHT_BROWSERS_PATH={{.ROOT_DIR}}/.tools/playwright-1.65.0" --env "CI=true" -- run test:own'
-        timeout: 10m
+        # the part's 16 minutes: 2 for the browsers, 13 here, 1 for the contract's build
+        timeout: 13m
 
   explorer-test-chromium:
     desc: The explorer workspace's browser projects in Chromium, a part of explorer-test-parts
