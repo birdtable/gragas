@@ -405,11 +405,14 @@ const (
 	// CauseConfig: a tool config changed and what it switches off cannot be
 	// told.
 	CauseConfig GateCause = "config"
+	// CauseFolders: a must rule binds the script check, and the checks file
+	// names no folder to look in.
+	CauseFolders GateCause = "check-folders"
 )
 
 // GateCauses is every cause, so that a table with a line for each is whole.
 func GateCauses() []GateCause {
-	return []GateCause{CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig}
+	return []GateCause{CauseTool, CauseHistory, CauseNoFiles, CauseBase, CauseNamesList, CauseText, CauseFile, CauseBaseCopy, CauseConfig, CauseFolders}
 }
 
 // NotChecked is a row of the project check that says something was not

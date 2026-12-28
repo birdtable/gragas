@@ -38,6 +38,16 @@ func (r *repoRun) part(key, why string) {
 	r.Rows = append(r.Rows, repoRow{NotChecked: n})
 }
 
+// unread says a file of a check was not judged: a gap where a must rule binds
+// the check, and a part of it otherwise, which ends nothing.
+func (r *repoRun) unread(key string, cause model.GateCause, why string) {
+	if slices.Contains(r.must, key) {
+		r.gap(key, cause, why)
+		return
+	}
+	r.part(key, why)
+}
+
 // unfolded takes the rows of the tracked-files check for a path that was not
 // compared for a twin that differs only by case (a name of it no system can
 // hold). Each is a part of the check, as a file too large to read
@@ -48,11 +58,24 @@ func (r *repoRun) part(key, why string) {
 func (r *repoRun) unfolded(rows []audit.NotChecked) {
 	for _, n := range rows {
 		if audit.NotMadeAtAll(n) {
-			r.leftOpen(strings.TrimPrefix(n.Tool, audit.Program+" "))
+			key := strings.TrimPrefix(n.Tool, audit.Program+" ")
+			if slices.Contains(r.must, key) {
+				r.cannot(key, notMadeCause(n), n.Why)
+				continue
+			}
+			r.leftOpen(key)
 		}
 		n.Partial = true
 		r.Rows = append(r.Rows, repoRow{NotChecked: n})
 	}
+}
+
+// notMadeCause is why a whole check of unfolded was not made.
+func notMadeCause(n audit.NotChecked) model.GateCause {
+	if audit.NoCheckFolders(n) {
+		return model.CauseFolders
+	}
+	return model.CauseFile
 }
 
 // gap says a file of a check was not judged and may hold what the check looks

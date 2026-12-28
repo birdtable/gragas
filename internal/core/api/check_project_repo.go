@@ -53,7 +53,7 @@ func repoChecks(ctx context.Context, p port.Ports, l project.Loaded, rep BookRep
 		Root: l.Root, Src: readFS{src}, TasksRead: ask.tasksRead, Raced: ask.race.Raced, RaceUnread: ask.race.Unread,
 		CheckFolders: checks.CheckFolders, Uncalled: checks.Uncalled, Today: dateOf(ask.Today),
 		TaskFiles: ask.Tiers.table.Taskfiles, Tiers: tiers, Hooks: ask.Tiers.hookAndCIFiles(), FileNames: p.FileNames, Names: rep.names, Base: ask.BaseRef,
-		Rules: rules, Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows), ProgramEnds: ask.Readers.Words.read.ProgramEnds,
+		Rules: rules, Must: mustKeys(rep.Book, l.Pin.Parts()), Parts: l.Pin.Parts(), Counting: Countings(ask.Readers.Rows), ProgramEnds: ask.Readers.Words.read.ProgramEnds,
 		Shipped: shipped, Pin: l.PinPath, TOML: audit.TOML(ask.TOML),
 		Exempt: liveRowsAt(src, dateOf(ask.Today)),
 		Sets:   sets, Folder: l.Folder, Apart: ask.apart,
@@ -143,6 +143,22 @@ func repoRules(b model.Book, parts []string) map[string]string {
 		}
 	}
 	return RepoRulesOf(out)
+}
+
+// mustKeys is the keys of the program a must rule of the parts binds at rung 0.
+func mustKeys(b model.Book, parts []string) []string {
+	var out []string
+	for _, r := range b.Rules {
+		if part, _, _ := strings.Cut(string(r.ID), "."); r.Status != model.Active || !isMust(r) || !slices.Contains(parts, part) {
+			continue
+		}
+		for _, bd := range r.Bindings {
+			if bd.Rung == 0 && bd.Tool == audit.Program {
+				out = append(out, bd.Key)
+			}
+		}
+	}
+	return out
 }
 
 // readFS reads a whole file of an fs.FS by name, as the repository checks ask.

@@ -109,6 +109,9 @@ const (
 	noRace    = "a race run was not checked: "
 )
 
+// NoCheckFolders says n is the row of a script check with no folder to look in.
+func NoCheckFolders(n NotChecked) bool { return n.Why == noFolders }
+
 // NotMadeAtAll says whether the row of the script or the race check says the
 // whole check was not made, and no part of it.
 func NotMadeAtAll(n NotChecked) bool {

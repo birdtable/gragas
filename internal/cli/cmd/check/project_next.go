@@ -28,6 +28,7 @@ func nextOrder() []nextRow {
 		{model.CauseFile, "make each file the ending names readable and under 8 MiB, or take it out of the change", "a file that was not counted may hold a new line"},
 		{model.CauseBaseCopy, "take the counted lines out of each file the ending names: its copy at the merge base is past 8 MiB and could not be counted", "a counted line cannot be told from an old one without that copy"},
 		{model.CauseConfig, "write the config the ending names as YAML that parses, with a set of linters that can be listed", "the linters it switches off are held against the merge base"},
+		{model.CauseFolders, "name the folders that hold the project's scripts in check_folders of the checks file", "a script is asked for a caller only in those folders"},
 	}
 }
 
