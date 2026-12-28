@@ -142,6 +142,37 @@ func ExplainRule(ctx context.Context, p port.Ports, root model.Root, asked strin
 	return explainedSaid(withDemotions(l.book, withCells(l, out), ask.Words)), nil
 }
 
+// IsRuleID says s has the form of a rule id or alias, part.concern.number. A
+// tool's name has no dot, so it never has that form.
+func IsRuleID(s string) bool { return link.IsRuleID(s) }
+
+// ExplainRules is ExplainRule of each of asked, with the rulebook read once:
+// one row for each, in the order asked, each naming the word it was asked by.
+// The first word no rule holds refuses the whole answer.
+func ExplainRules(ctx context.Context, p port.Ports, root model.Root, asked []string, ask ExplainAsk) (model.Explained, error) {
+	if err := noAddress(asked...); err != nil {
+		return model.Explained{}, err
+	}
+	if err := ctx.Err(); err != nil {
+		return model.Explained{}, err
+	}
+	l, err := rulebookHere(ctx, p, root, true, ask.Contracts, ask.Say)
+	if err != nil {
+		return model.Explained{}, err
+	}
+	out := model.Explained{Asked: strings.Join(asked, " "), Rules: make([]model.ExplainedRule, 0, len(asked))}
+	for _, a := range asked {
+		one, ok := link.ExplainRule(l.book, l.grid, l.held, l.shipped, a)
+		if !ok {
+			return model.Explained{}, &UnknownRule{Asked: a}
+		}
+		r := one.Rules[0]
+		r.Asked = a
+		out.Rules = append(out.Rules, r)
+	}
+	return explainedSaid(withDemotions(l.book, withCells(l, out), ask.Words)), nil
+}
+
 // ExplainEntry is the rules of the rulebook at root that hold the entry key of
 // tool; none is the unmapped answer, not an error. ask is as ExplainRule's.
 func ExplainEntry(ctx context.Context, p port.Ports, root model.Root, tool, key string, ask ExplainAsk) (model.Explained, error) {
