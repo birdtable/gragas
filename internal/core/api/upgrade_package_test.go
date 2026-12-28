@@ -255,8 +255,8 @@ func TestARefusedPackageNeverLeadsAnUpgradeToTheSource(t *testing.T) {
 			}
 			before := heldFiles(t, m.World, upRepo)
 			word, told := m.run(t)
-			if word != c.word || !strings.Contains(told, c.says) || strings.Contains(told, "--package") {
-				t.Errorf("the upgrade ended %s: %s; want %s, saying %q and nothing of --package", word, told, c.word, c.says)
+			if word != c.word || !strings.Contains(told, c.says) || strings.Contains(told, "--installed") {
+				t.Errorf("the upgrade ended %s: %s; want %s, saying %q and nothing of --installed", word, told, c.word, c.says)
 			}
 			if got := m.asked.of["release"]; got != 1 {
 				t.Errorf("the source was asked for %d releases; want the lock's alone", got)
@@ -315,8 +315,8 @@ func TestUpgradeHoldsThePackageWhole(t *testing.T) {
 			}
 			before := heldFiles(t, m.World, upRepo)
 			word, told := m.run(t)
-			if want := "the installed package at " + installedAt + " is not taken"; word != model.Refused || !strings.Contains(told, want) || strings.Contains(told, "--package") {
-				t.Errorf("the upgrade ended %s: %s; want refused, saying %q and nothing of --package", word, told, want)
+			if want := "the installed package at " + installedAt + " is not taken"; word != model.Refused || !strings.Contains(told, want) || strings.Contains(told, "--installed") {
+				t.Errorf("the upgrade ended %s: %s; want refused, saying %q and nothing of --installed", word, told, want)
 			}
 			asBefore(t, before, heldFiles(t, m.World, upRepo))
 		})

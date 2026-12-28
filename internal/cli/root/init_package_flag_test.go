@@ -41,11 +41,11 @@ func countsAsks(j *journalProcess) *askedMedium {
 	return asked
 }
 
-// packagedInit is a run of init --package over a folder that holds files, and
+// packagedInit is a run of init --installed over a folder that holds files, and
 // release 1.0.0 of demo installed, its rulebook file ending in end.
 func packagedInit(t *testing.T, files map[string]string, end string, args ...string) (*journalProcess, *askedMedium) {
 	t.Helper()
-	j, _ := releasedInit(t, nil, append([]string{"--package", "@example/demo"}, args...)...)
+	j, _ := releasedInit(t, nil, append([]string{"--installed", "@example/demo"}, args...)...)
 	held := map[string]string{path.Join(installedDemo, rulebookFile): releaseFile(demoBundle(t)) + end}
 	maps.Copy(held, files)
 	// the program's own tree opens the working folder by its absolute path, and
@@ -56,7 +56,7 @@ func packagedInit(t *testing.T, files map[string]string, end string, args ...str
 	return j, countsAsks(j)
 }
 
-// TestInitTakesTheInstalledPackageItIsGiven: init --package takes the release
+// TestInitTakesTheInstalledPackageItIsGiven: init --installed takes the release
 // from the installed package. The source is asked for the release's one tag,
 // once in the whole command, and for no files. The line the plan ends on names
 // the package too; typed as it is, it writes the lock, with the package's
@@ -82,7 +82,7 @@ func TestInitTakesTheInstalledPackageItIsGiven(t *testing.T) {
 			t.Parallel()
 			j, asked := packagedInit(t, c.files, "", c.args...)
 			line := applyLine(t, j)
-			if got := strings.Join(line, " "); !strings.Contains(got, "--package @example/demo") {
+			if got := strings.Join(line, " "); !strings.Contains(got, "--installed @example/demo") {
 				t.Errorf("the line to apply is %q, and leaves the package out", got)
 			}
 			if !strings.Contains(j.told(), installedDemo) {
@@ -118,7 +118,7 @@ func TestInitAsksItsQuestionsOverTheInstalledPackage(t *testing.T) {
 	t.Parallel()
 	j, asked := packagedInit(t, nil, "", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0")
 	j.sc.out.SeedTerminal(porttest.Term{Asking: true, Answers: []string{"", "", "n"}})
-	if line := strings.Join(applyLine(t, j), " "); !strings.Contains(line, "--package @example/demo") || !strings.Contains(line, "--parts base") {
+	if line := strings.Join(applyLine(t, j), " "); !strings.Contains(line, "--installed @example/demo") || !strings.Contains(line, "--parts base") {
 		t.Errorf("the line to apply is %q, want the package and the part answered", line)
 	}
 	if !slices.ContainsFunc(j.sc.out.Asked, func(q string) bool { return strings.Contains(q, "The numbers of the parts") }) {
@@ -129,20 +129,20 @@ func TestInitAsksItsQuestionsOverTheInstalledPackage(t *testing.T) {
 	}
 }
 
-// TestInitTakesNoPackageThatIsNoName: a --package that is no package's name is
+// TestInitTakesNoPackageThatIsNoName: an --installed that is no package's name is
 // a usage error that names the flag, before the source is asked for anything.
 //
 // Risk: a path or an address is looked up under node_modules, or is told back.
 func TestInitTakesNoPackageThatIsNoName(t *testing.T) {
 	t.Parallel()
 	for _, pinned := range []bool{false, true} {
-		j, _ := releasedInit(t, nil, "--package", "../demo", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base")
+		j, _ := releasedInit(t, nil, "--installed", "../demo", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base")
 		if pinned {
 			j.sc.out.Seed(".", map[string]string{pinPath: `{"format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n"})
 		}
 		asked := countsAsks(j)
-		if code := j.run(); code != exit.Usage || !strings.Contains(j.told()+sayOf(j), "--package") {
-			t.Errorf("over a pin (%t) init ends %d; want a usage error naming --package\n%s", pinned, code, j.told())
+		if code := j.run(); code != exit.Usage || !strings.Contains(j.told()+sayOf(j), "--installed") {
+			t.Errorf("over a pin (%t) init ends %d; want a usage error naming --installed\n%s", pinned, code, j.told())
 		}
 		if r, n := asked.releases.Load(), asked.tags.Load(); r+n != 0 {
 			t.Errorf("over a pin (%t) the source was asked for %d releases and %d tags", pinned, r, n)

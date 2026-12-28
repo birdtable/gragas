@@ -13,8 +13,8 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// packageFlag is init's flag that names an installed package.
-const packageFlag = "--package"
+// installedFlag is init's flag that names an installed package.
+const installedFlag = "--installed"
 
 // InitPackage is the installed package one run of init may take its release
 // from, and what the source said of the release in that run. A command makes
@@ -55,7 +55,7 @@ func (i *InitPackage) named() string {
 // is no package's name. A command calls it before it reads the project.
 func (i *InitPackage) Check() error {
 	if !plugins.IsPackageName(i.named()) {
-		return errors.New(packageFlag + " is the name of an installed package, as its package.json says it")
+		return errors.New(installedFlag + " is the name of an installed package, as its package.json says it")
 	}
 	return nil
 }
@@ -119,7 +119,7 @@ func (i *InitPackage) place(ctx context.Context, p port.Ports) (string, error) {
 		return "", &release.Refusal{Msg: err.Error(), Hint: packageOut, Advice: true}
 	case at == "":
 		return "", &release.Refusal{
-			Msg:  packageFlag + " names " + i.Name + ", and no such package is installed in the project",
+			Msg:  installedFlag + " names " + i.Name + ", and no such package is installed in the project",
 			Hint: "install the project's packages, or " + packageOut, Advice: true, Word: model.NotReady,
 		}
 	}
@@ -127,7 +127,7 @@ func (i *InitPackage) place(ctx context.Context, p port.Ports) (string, error) {
 }
 
 // packageOut is the way on without the package.
-const packageOut = "leave " + packageFlag + " out, and init fetches the release from its source"
+const packageOut = "leave " + installedFlag + " out, and init fetches the release from its source"
 
 // read is the release pin names for init, by readPinned. The copy fetched from
 // the source comes first, as for every reader. Without one, the named package is

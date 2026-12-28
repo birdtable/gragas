@@ -51,7 +51,7 @@ func (f ProjectInit) movingParts(p port.Ports, root model.Root) (ProjectInit, er
 		other = append(other, contentHashFlag)
 	}
 	if f.Installed.named() != "" {
-		other = append(other, packageFlag)
+		other = append(other, installedFlag)
 	}
 	if len(other) > 0 {
 		flags := strings.Join(other, ", ")

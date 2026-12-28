@@ -78,11 +78,11 @@ into the releases cache, outside the folder: it is placed
 there, then verified before any use, and a mismatch is
 discarded.
 
-With --package NAME a project's release is taken from that
+With --installed NAME a project's release is taken from that
 installed package, once the release's tag in the source states
 the hash the package's files have, and the lock names where
 the package is. A package that is not that release is refused.
-Without --package, init fetches the release from its source.
+Without --installed, init fetches the release from its source.
 
   gragas init --kind rulebook --name my-rules --owner me
   gragas init --kind rulebook --name my-rules --owner me --apply
@@ -109,7 +109,7 @@ Without --package, init fetches the release from its source.
 	fl.StringVar(&f.rulebook, "rulebook", "", "A project: the short name of the rulebook it follows")
 	fl.StringVar(&f.source, "from", "", "Where a release is fetched from: the one a project pins, or the one whose plugins are approved")
 	fl.StringVar(&f.contentHash, "content-hash", "", "The hash the release's tree must have, t2:<64 hex digits>; a git tag states it in its message, so init and upgrade need it only for a tag with no fingerprint line, and for a versions folder, which states none")
-	fl.StringVar(&f.pkg, "package", "", "A project: the installed package to take the release from, by its name; without it init fetches the release from its source")
+	fl.StringVar(&f.pkg, "installed", "", "A project: the installed package to take the release from, by its name; without it init fetches the release from its source")
 	fl.StringSliceVar(&f.parts, "parts", nil, "A project: the whole list of parts it follows (comma separated); base parts not named are left out")
 	fl.StringSliceVar(&f.kinds, "kinds", nil, "A project: the kinds of its files (comma separated)")
 	fl.StringSliceVar(&f.tools, "tools", nil, "A project: only these tools in the printed wiring (comma separated); without it, those the rules of its parts use")
@@ -179,7 +179,7 @@ func (s *session) besideOldLayout(old string) int {
 // their base holds, and those only a project reads. Nothing judges what one of
 // them is given in this form, so no line repeats it.
 func projectOnly() []string {
-	return []string{"kind", "from", "rulebook", "content-hash", "package", "parts", "kinds", "tools", "publisher", "places", "confirm"}
+	return []string{"kind", "from", "rulebook", "content-hash", "installed", "parts", "kinds", "tools", "publisher", "places", "confirm"}
 }
 
 // rulebookOnly is the same for the project form's lines.

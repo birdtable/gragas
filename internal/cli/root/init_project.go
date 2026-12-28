@@ -305,7 +305,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		return s.usage(err.Error(), helpLine(cmd))
 	}
 	f.installed = &coreapi.InitPackage{Name: f.pkg, Root: root, Files: projectFiles(), OpenHistory: s.initHistory}
-	if cmd.Flags().Changed("package") {
+	if cmd.Flags().Changed("installed") {
 		if err := f.installed.Check(); err != nil {
 			return s.usage(err.Error(), helpLine(cmd))
 		}

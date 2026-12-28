@@ -32,7 +32,7 @@ func (*unconfirmedCopy) Unwrap() error { return ErrNotReady }
 // next is what to do about it, in words: each of these reads the release from
 // its source and not from the package.
 func (*unconfirmedCopy) next() string {
-	return "let the source be reached, or fetch the release from it: with gragas fetch --apply where the project's lock holds it, else with the plan of gragas init without --package, or of gragas upgrade, given the same --content-hash"
+	return "let the source be reached, or fetch the release from it: with gragas fetch --apply where the project's lock holds it, else with the plan of gragas init without --installed, or of gragas upgrade, given the same --content-hash"
 }
 
 // filledCopy is the release pin names as an install filled it, held to pin's

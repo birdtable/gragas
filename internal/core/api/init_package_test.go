@@ -446,7 +446,7 @@ func TestMovingThePartsTakesNoHashAsTyped(t *testing.T) {
 		"a silent tag":         {tag: "a tag\n", word: model.Done, calls: "release 1, tag 1", says: "fetched from " + bookFrom},
 		"the tag states other": {tag: porttest.TagMessage("fixture-parent", "0.9.0", "t2:"+strings.Repeat("d", 64)), word: model.Refused, calls: "tag 1", says: ".gragas/lock.json"},
 		"the source is away":   {away: true, word: model.NotReady, says: "its source"},
-		"a package is named":   {named: true, word: model.Refused, says: "leave --package out"},
+		"a package is named":   {named: true, word: model.Refused, says: "leave --installed out"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -506,7 +506,7 @@ func TestARefusedPackageNeverGoesOnToTheSource(t *testing.T) {
 		"a changed package": {says: packageIn, make: func(_ *testing.T, e *namedPackage) {
 			e.install("", map[string]string{"sources.yaml": e.book["sources.yaml"] + "# changed\n"})
 		}},
-		"a changed filled copy": {says: "leave --package out", make: func(t *testing.T, e *namedPackage) {
+		"a changed filled copy": {says: "leave --installed out", make: func(t *testing.T, e *namedPackage) {
 			t.Helper()
 			files := maps.Clone(e.book)
 			files["sources.yaml"] += "# changed\n"
