@@ -56,6 +56,7 @@ func placedWorld(t *testing.T, config string, places map[string]any) *explained 
 	p.Facts.Targets = []plugin.Target{plugin.TargetSource}
 	p.Facts.Config = &plugin.ToolConfig{Files: []string{"a.json"}, Beside: []string{}}
 	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"a.json"}}
+	p.Facts.Waive = &plugin.Waive{Comment: "// off {entry} {waiver}"}
 	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: tool, Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
 	p.OnPlan = func(plugin.PlanRequest) (plugin.PlanResponse, error) { return plugin.PlanResponse{Final: true}, nil }
 	p.OnBuild = func(req plugin.BuildRequest) (plugin.BuildResponse, error) {
@@ -125,6 +126,10 @@ func TestExplainFillsAPlaceAsCheckDoes(t *testing.T) {
 			}
 			if o := got.Observations[0]; o.Word != c.word || !strings.Contains(o.Reason, c.reason) {
 				t.Errorf("%s: %q (%s), want %q %q", o.Key, o.Word, o.Reason, c.word, c.reason)
+			}
+			o := got.Observations[0]
+			if want := "lint-a: // off deny <waiver id>"; o.Suppress != want || !slices.Equal(o.Takes, []string{"views"}) {
+				t.Errorf("suppress %q, takes %v; want %q and views", o.Suppress, o.Takes, want)
 			}
 			check, err := coreapi.CheckProjectAt(t.Context(), e.Ports(), string(e.root), ".gragas/pin.json", e.ask)
 			if err != nil {

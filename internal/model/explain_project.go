@@ -45,6 +45,11 @@ type ObservedEntry struct {
 	Elsewhere []string `json:"elsewhere,omitempty"`
 	// Except says, a line each, where the entry does not hold as written.
 	Except []string `json:"except,omitempty"`
+	// Suppress is the tool's own comment that switches the entry off at one
+	// place, with the waiver's id left to fill in; "" where the tool has none.
+	Suppress string `json:"suppress,omitempty"`
+	// Takes are the places of the pin the entry takes a name or a value from.
+	Takes []string `json:"takes,omitempty"`
 	// Page and Explorer are the links of the first rule where the identity
 	// gives a base address, "" otherwise (S72).
 	Page     string `json:"page,omitempty"`

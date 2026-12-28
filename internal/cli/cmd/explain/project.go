@@ -159,6 +159,12 @@ func observedNotes(o model.ObservedEntry) []model.Block {
 	for _, x := range o.Except {
 		out = append(out, model.Note{Text: o.Key + ": except " + x})
 	}
+	if o.Suppress != "" {
+		out = append(out, model.Note{Text: o.Key + ": suppression for " + o.Suppress})
+	}
+	if len(o.Takes) > 0 {
+		out = append(out, model.Note{Text: o.Key + ": takes the pin's places " + strings.Join(o.Takes, ", ")})
+	}
 	var links []string
 	if o.Page != "" {
 		links = append(links, "page "+o.Page)

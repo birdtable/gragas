@@ -99,7 +99,7 @@ func explainedProject(ctx context.Context, p port.Ports, start, pinFile string, 
 			Text: "unmapped: no rule explains this entry (" + asked[0] + ")"})
 	}
 	r.addElsewhere(ctx, read, out.Observations)
-	return out, nil
+	return out, r.addWaysOut(ctx, out.Observations)
 }
 
 // heldRuleText is ruleText with the example pair read of the release as it was
