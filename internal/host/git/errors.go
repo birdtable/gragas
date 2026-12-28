@@ -72,9 +72,10 @@ func (g *Git) failed(what string, err error) error {
 	return &Failed{Caused: c}
 }
 
-// notReady is a *NotReady of what is observed, with the line that fixes it.
-func notReady(observed, fix string) error {
-	r, err := model.NewRefusal(model.NotReady, observed, nil, fix)
+// notReady is a *NotReady of what is observed, with the lines that fix it, one
+// a step.
+func notReady(observed string, fix ...string) error {
+	r, err := model.NewRefusal(model.NotReady, observed, nil, fix...)
 	if err != nil {
 		return fmt.Errorf("model new refusal: %w", err)
 	}

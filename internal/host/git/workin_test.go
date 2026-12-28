@@ -50,6 +50,13 @@ func isGone(t *testing.T, folder string) {
 func tempAt(t *testing.T, name string) string {
 	t.Helper()
 	dir := resolved(t, filestest.Private(t))
+	tempIn(t, dir, name)
+	return dir
+}
+
+// tempIn sets this process's temp folder to a new folder named name in dir.
+func tempIn(t *testing.T, dir, name string) {
+	t.Helper()
 	for _, kv := range proc.HomeEnv(filepath.Join(dir, name)) {
 		k, v, _ := strings.Cut(kv, "=")
 		t.Setenv(k, v)
@@ -60,7 +67,6 @@ func tempAt(t *testing.T, name string) string {
 	if !strings.HasPrefix(os.TempDir(), dir) {
 		t.Fatalf("the temp folder is %s, not below %s", os.TempDir(), dir)
 	}
-	return dir
 }
 
 // TestTheMatchAndTheTreeRunInAWorkFolder: each run of a match, and each index
@@ -146,6 +152,68 @@ func TestATempFolderThatPartsAListIsRefusedInPlainWords(t *testing.T) {
 	}
 	if left := foldersNamed(t, dir, ".gragas-"); len(left) != 0 {
 		t.Errorf("the refusals left %q", left)
+	}
+}
+
+// TestATempFolderInTheRepositoryIsRefusedWithItsWayOut: with the temp folder
+// inside the repository, a match and a tagged folder are not ready, in words
+// that name the temp folder and the work tree, with the trust walk's fix as the
+// step to take, and no tag is made. It sets the temp folder, so it cannot be
+// parallel. Planted failures: treeOf hands runnerIn no folder to stay apart
+// from; the not ready of a refusal with a fix left out of runnerIn (a failure,
+// whose words leave the fix out).
+func TestATempFolderInTheRepositoryIsRefusedWithItsWayOut(t *testing.T) {
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+	folder := folderOf(t, releaseFiles())
+	g := w.adapter(t)
+	tempIn(t, filepath.FromSlash(string(w.root)), "tmp")
+	_, matched := g.Excluded(t.Context(), w.root, "", []byte("rules.yaml\n"), false)
+	_, tagged := g.TagFolder(t.Context(), w.root, folder, "v1.0.0", "release")
+	for name, err := range map[string]error{"Excluded": matched, "TagFolder": tagged} {
+		not, ok := errors.AsType[*git.NotReady](err)
+		if !ok {
+			t.Errorf("%s = %v; want not ready", name, err)
+			continue
+		}
+		const seen = "the temp folder is, or is inside, or holds, the work tree"
+		fix := []string{"give the temp folder a folder outside the work tree"}
+		if !strings.Contains(not.Observed(), seen) || !slices.Equal(not.Steps(), fix) {
+			t.Errorf("%s says %q, with the steps %q; want %q in the first, and the steps %q",
+				name, not.Observed(), not.Steps(), seen, fix)
+		}
+	}
+	if got := story(t, w.home, string(w.root), "tag", "-l"); got != "" {
+		t.Errorf("the tags are %q, want none", got)
+	}
+}
+
+// TestATempFolderRefusedWithNoFixIsAFailure: a file where gragas's own folder
+// of the temp folder goes is refused by the trust walk with no fix, so there is
+// no step to name: the match fails, and says what is there. It sets the temp
+// folder, so it cannot be parallel. Planted failure: runnerIn's not ready made
+// of a refusal with no fix too, which model.NewRefusal does not take.
+func TestATempFolderRefusedWithNoFixIsAFailure(t *testing.T) {
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+	g := w.adapter(t)
+	dir := tempAt(t, "tmp")
+	match := func() error {
+		_, err := g.Excluded(t.Context(), w.root, "", []byte("rules.yaml\n"), false)
+		return err
+	}
+	if err := match(); err != nil {
+		t.Fatal(err)
+	}
+	own := foldersNamed(t, dir, "gragas-work")
+	if len(own) != 1 {
+		t.Fatalf("gragas's own folders of the temp folder are %q, want one", own)
+	}
+	if err := os.Rename(own[0], filepath.Join(dir, "moved")); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, own[0], "a file\n")
+	err := match()
+	if _, ok := errors.AsType[*git.Failed](err); !ok || !strings.Contains(err.Error(), "is a regular file, not a folder") {
+		t.Errorf("Excluded with a file at %s = %v; want a failure that says what is there", own[0], err)
 	}
 }
 
