@@ -218,9 +218,8 @@ func TestTheReopenedHandleRefusesAWrite(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 	t.Cleanup(func() { _ = rb.Close() })
-	// go-sql's guarded runner is the reopened handle: it opens the file read
-	// only, and a write inside a WITH, which its one-SELECT check passes, is
-	// refused by that read-only database.
+	// go-sql's guarded runner is the reopened handle: its one-SELECT check
+	// refuses each of these before it runs, and it opens the file read only.
 	for _, stmt := range []string{
 		`INSERT INTO parents VALUES ('p9')`, `DELETE FROM parents`, `CREATE TABLE extra (a INTEGER)`,
 		`WITH d AS (DELETE FROM parents RETURNING parent_id) SELECT * FROM d`,
