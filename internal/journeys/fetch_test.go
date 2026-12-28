@@ -61,7 +61,7 @@ func shortFolders(t *testing.T, env map[string]string) {
 // releasePin is a pin of release 1.0.0 of example from source.
 func releasePin(t *testing.T, dir, source string) {
 	t.Helper()
-	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(`"format":1,"rulebook":"example","source":`+strconv.Quote(source)+`,"tags":["part:go"],"version":"1.0.0"`))
+	write(t, dir, filepath.Join(".gragas", "pin.json"), onePin(`"name":"example","source":`+strconv.Quote(source)+`,"version":"1.0.0"`, `"part:go"`))
 }
 
 // lockExample is the lock of release 1.0.0 of example, as releaseRepo tags it.
@@ -117,7 +117,8 @@ func ends(t *testing.T, what string, r result, code int, says ...string) {
 // TestFetchKeepsAReleaseAtTheLocksFingerprintAndFetchesAChangedCopyAgain: the
 // built binary over a project that pins a release of a local tagged bare
 // repository. With no lock, fetch is not ready and keeps nothing. With the
-// lock, a dry run plans the fetch and reaches nothing, fetch --apply places the
+// lock, check --ci is not ready and check says that no rule was checked, a dry
+// run plans the fetch and reaches nothing, fetch --apply places the
 // copy and check judges the project against it; a byte planted in the copy is
 // refused by the next check, and fetch --apply removes the copy and fetches it
 // again, after which a second fetch has nothing to do. Risk: a release read
@@ -140,7 +141,8 @@ func TestFetchKeepsAReleaseAtTheLocksFingerprintAndFetchesAChangedCopyAgain(t *t
 
 	lockExample(t, dir)
 	sum := fingerprintOf(t, projectBook())
-	ends(t, "check before the fetch", run(t, dir, env, "check"), 4, "not ready", "gragas fetch --apply")
+	ends(t, "check --ci before the fetch", run(t, dir, env, "check", "--ci"), 4, "not ready", "gragas fetch --apply")
+	ends(t, "check before the fetch", run(t, dir, env, "check"), 0, "no rule was checked", "gragas fetch --apply")
 	ends(t, "fetch without --apply", run(t, dir, env, "fetch"), 0, "nothing was fetched yet", "gragas fetch --apply")
 	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched", sum)
 	ends(t, "check of the fetched release", run(t, dir, env, "check"), 0, "done")
@@ -180,8 +182,8 @@ func TestFetchAndCheckOverAPinThatDoesNotLoadEndNotReadyOnItsEdit(t *testing.T) 
 	t.Parallel()
 	env := ruleEnv(t)
 	dir := projectRepo(t, "gate")
-	write(t, dir, filepath.Join(".gragas", "pin.json"), `{"format":1,"rulebook":"example","source":"book","tag":"1.0.0","tags":["part:go"]}`+"\n")
-	refused := "tag is not a member of the pin"
+	write(t, dir, filepath.Join(".gragas", "pin.json"), onePin(`"name":"example","source":"book","tag":"1.0.0"`, `"part:go"`))
+	refused := "tag is not a member of a rulebook's entry"
 	ends(t, "fetch over the pin", run(t, dir, env, "fetch"), 4, "not ready", refused, "edit .gragas/pin.json:1, then run gragas fetch")
 	ends(t, "fetch --apply over the pin", run(t, dir, env, "fetch", "--apply"), 4, "not ready", refused, "edit .gragas/pin.json:1, then run gragas fetch --apply")
 	ends(t, "check over the pin", run(t, dir, env, "check"), 4, "not ready", refused, "edit .gragas/pin.json:1, then run gragas check")

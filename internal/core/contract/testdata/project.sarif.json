@@ -752,7 +752,6 @@
           "ruleId": "gragas.project.16"
         },
         {
-          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -770,14 +769,12 @@
           },
           "properties": {
             "gragas": {
-              "fix": "mend it",
-              "notice": true
+              "fix": "mend it"
             }
           },
           "ruleId": "gragas.project.17"
         },
         {
-          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -790,22 +787,11 @@
           "message": {
             "text": "a finding with no line"
           },
-          "properties": {
-            "gragas": {
-              "notice": true
-            }
-          },
           "ruleId": "gragas.project.17"
         },
         {
-          "level": "note",
           "message": {
             "text": "a finding with no file"
-          },
-          "properties": {
-            "gragas": {
-              "notice": true
-            }
           },
           "ruleId": "gragas.project.17"
         },
@@ -1512,7 +1498,6 @@
           "ruleId": "gragas.project.32"
         },
         {
-          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -1530,14 +1515,12 @@
           },
           "properties": {
             "gragas": {
-              "fix": "mend it",
-              "notice": true
+              "fix": "mend it"
             }
           },
           "ruleId": "gragas.project.33"
         },
         {
-          "level": "note",
           "locations": [
             {
               "physicalLocation": {
@@ -1550,22 +1533,11 @@
           "message": {
             "text": "a finding with no line"
           },
-          "properties": {
-            "gragas": {
-              "notice": true
-            }
-          },
           "ruleId": "gragas.project.33"
         },
         {
-          "level": "note",
           "message": {
             "text": "a finding with no file"
-          },
-          "properties": {
-            "gragas": {
-              "notice": true
-            }
           },
           "ruleId": "gragas.project.33"
         },

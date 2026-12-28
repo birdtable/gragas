@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	nestedPin     = `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n"
+	nestedPin     = `{"format":1,"rulebooks":[{"name":"example","source":"book"}],"tags":["part:go"]}` + "\n"
 	nestedOwnRow  = "x: a project of its own, not checked here"
 	taskfileGated = "version: '3'\ntasks:\n  gate: {cmds: [echo]}\n"
 )

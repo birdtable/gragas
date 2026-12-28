@@ -184,7 +184,7 @@ func TestTheFingerprintIsReadFromTheTagMessage(t *testing.T) {
 	other := "t2:" + strings.Repeat("0", 64)
 	w := worldTagged(t, files, porttest.TagMessage(name, version, other))
 	_, err = fetch(t, w, "", nil)
-	refusedAs(t, err, release.HashMismatch, "the tag's message", other, sum)
+	refusedAs(t, err, release.HashMismatch, "the tag's message", other, sum, source)
 	if cached(t, w) != "" {
 		t.Error("the refused copy is kept in the cache; want it removed")
 	}
@@ -315,7 +315,7 @@ func TestAReleaseIsRefusedAtEachFault(t *testing.T) {
 		cause   release.Cause
 		words   []string
 	}{
-		"a hash of another release":    {files, porttest.TagMessage(name, version, sum), "t2:" + strings.Repeat("1", 64), release.HashMismatch, []string{field, version}},
+		"a hash of another release":    {files, porttest.TagMessage(name, version, sum), "t2:" + strings.Repeat("1", 64), release.HashMismatch, []string{field, version, source}},
 		"a message of another version": {files, porttest.TagMessage(name, "9.9.9", sum), "", release.TagMessageBad, []string{"9.9.9"}},
 		"a message of no release":      {files, "just a tag\n", "", release.TagMessageBad, []string{"just a tag", release.MadeFirst, "--content-hash"}},
 		"a fingerprint of no form":     {files, "release " + name + " " + version + "\n\nfingerprint: sha256:" + strings.Repeat("a", 64) + "\n", "", release.TagMessageBad, []string{"fingerprint"}},

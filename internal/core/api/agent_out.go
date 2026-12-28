@@ -128,7 +128,7 @@ func projectLockRecord(tree port.Tree, root model.Root) (model.LockRecord, model
 	}
 	lock, err := project.ReadLockRecord(projectLockPath, data)
 	if err != nil {
-		return model.LockRecord{}, "", fmt.Errorf("the lock: %w", err)
+		return model.LockRecord{}, "", planAnew(lockRefused(tree, root, fmt.Errorf("the lock: %w", err)))
 	}
 	return lock, apply.DigestBytes(data), nil
 }

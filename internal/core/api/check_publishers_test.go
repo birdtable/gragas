@@ -50,7 +50,7 @@ func (h heldTo) project(t *testing.T, publisher string) (*porttest.World, model.
 				t.Fatal(err)
 			}
 		}
-		pin = strings.Replace(pin, `"version":"0.9.0"`, `"version":"1.0.0"`, 1)
+		pin = pinMovedTo(t, pin, "1.0.0")
 	}
 	files[pinFile] = pin
 	ask := coreapi.ProjectAsk{Today: today, Engine: "v1.0.0", Files: coreapi.ProjectNames{Lock: lockPath},

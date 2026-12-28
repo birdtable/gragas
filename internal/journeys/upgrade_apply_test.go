@@ -25,7 +25,7 @@ func (s builtSource) initOn(t *testing.T, r builtRelease) string {
 func onRelease(t *testing.T, dir string, r builtRelease) {
 	t.Helper()
 	pin := read(t, dir, filepath.Join(".gragas", "pin.json"))
-	if !strings.Contains(pin, `"version":"`+r.version+`"`) {
+	if !strings.Contains(strings.Join(strings.Fields(pin), ""), `"version":"`+r.version+`"`) {
 		t.Errorf("the pin is\n%s\nwant release %s", pin, r.version)
 	}
 	l := projectLockOf(t, dir)
@@ -141,8 +141,8 @@ func TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit(t *testing
 	gitIn(t, source.book, env, "tag", "-a", "-m", "the source at 1.1.0", "v1.1.0")
 	gitIn(t, source.bare, env, "fetch", "-q", source.book, "refs/tags/v1.1.0:refs/tags/v1.1.0")
 	dir := newFolder(t)
-	put(t, dir, map[string]string{".gragas/pin.json": pinLine(`"format":1,"rulebook":"fixture-base","source":` + strconv.Quote(source.bare) +
-		`,"tags":["part:base"],"version":"1.1.0"`)})
+	put(t, dir, map[string]string{".gragas/pin.json": onePin(`"name":"fixture-base","source":`+strconv.Quote(source.bare)+
+		`,"version":"1.1.0"`, `"part:base"`)})
 	commitAll(t, dir, env)
 	before := filesBelow(t, dir)
 	ends(t, "init with no built release", run(t, dir, env, "init", "--apply"), 4, "not ready", "was not made with gragas release", "--version")
@@ -161,7 +161,7 @@ func TestAProjectPinnedByHandToASourceTagIsSetUpOnABuiltReleaseByInit(t *testing
 	}
 	ends(t, "init --apply over a pin of a source tag", run(t, dir, env, "init", "--apply", "--publisher", "alex"), 0, "done")
 	onRelease(t, dir, built)
-	if pin := read(t, dir, filepath.Join(".gragas", "pin.json")); !strings.Contains(pin, `"publishers":["alex"]`) {
+	if pin := read(t, dir, filepath.Join(".gragas", "pin.json")); !strings.Contains(strings.Join(strings.Fields(pin), ""), `"publishers":["alex"]`) {
 		t.Errorf("the pin names no yes to alex:\n%s", pin)
 	}
 	ends(t, "init in the project set up", run(t, dir, env, "init"), 4, "already pinned")

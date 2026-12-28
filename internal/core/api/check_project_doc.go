@@ -20,6 +20,8 @@ type ProjectDoc struct {
 	Findings   []DocFinding       `json:"findings"`
 	Exempt     []string           `json:"exempt"`
 	NotChecked []model.NotChecked `json:"not_checked"`
+	// NotInstalled is absent where the release is installed, or need not be.
+	NotInstalled *model.NotInstalled `json:"nothing_installed,omitempty"`
 	// NotJudged is the last line's own number (model.ProjectCheck.NotJudged).
 	NotJudged int `json:"not_judged"`
 	// MustNotInCI is model.ProjectCheck.MustNotInCI, absent for none.
@@ -54,7 +56,7 @@ func ProjectDocOf(p model.ProjectCheck, word model.Word) ProjectDoc {
 		found[i] = DocFinding{GateFinding: f, Fails: f.Fails()}
 	}
 	return ProjectDoc{Schema: CheckSchema, Contract: model.ContractVersion, Command: "check", Word: string(word),
-		Findings: found, NotJudged: p.NotJudged(), MustNotInCI: p.MustNotInCI, Exempt: append([]string{}, p.Exempt...),
+		Findings: found, NotInstalled: p.NotInstalled, NotJudged: p.NotJudged(), MustNotInCI: p.MustNotInCI, Exempt: append([]string{}, p.Exempt...),
 		NotChecked: append([]model.NotChecked{}, p.NotChecked...), Own: slices.Clone(p.Own),
 		Suppressed:    slices.Clone(p.Suppressed),
 		ProjectChecks: slices.Clone(p.ProjectChecks), FileSets: slices.Clone(p.FileSets), Given: slices.Clone(p.Given),

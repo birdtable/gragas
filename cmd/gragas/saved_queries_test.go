@@ -84,7 +84,7 @@ func TestTheRulesForAFileAreGroupedByEachScopeThatHeld(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
 		".git/HEAD":             "ref: refs/heads/main\n",
-		".gragas/pin.json":      `{"format":1,"rulebook":"fixture-base","source":"book","tags":["part:go","kind:cli"]}` + "\n",
+		".gragas/pin.json":      onePin(`"name":"fixture-base","source":"book"`, `"part:go","kind:cli"`),
 		"book/README.md":        "a rulebook\n",
 		".gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["go"]}` + "\n",
 		"go.mod":                "module example.com/a\n\ngo 1.27\n",
@@ -194,7 +194,7 @@ func TestTheRulesForTheRealPathAreGroupedInFull(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
 		".git/HEAD":             "ref: refs/heads/main\n",
-		".gragas/pin.json":      `{"format":1,"rulebook":"fixture-base","source":"book","tags":["part:go","kind:cli"]}` + "\n",
+		".gragas/pin.json":      onePin(`"name":"fixture-base","source":"book"`, `"part:go","kind:cli"`),
 		"book/README.md":        "a rulebook\n",
 		".gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["go"]}` + "\n",
 		"go.mod":                "module example.com/a\n\ngo 1.27\n",

@@ -1,0 +1,15 @@
+kind: Added
+body: >-
+  `gragas init` prints a whole GitHub workflow for a project at its repository's
+  root: it installs the gragas release the lock names, held to the lock's sum,
+  fetches the rulebook's release, approves the lock's plugins by the digest you
+  type in and runs `gragas check --ci`. `gragas upgrade` prints it where the
+  lock gets its first `gragas` row. Where the project has a
+  `.github/workflows/gragas.yml` that does not run the line, `gragas init`
+  says to put the job `gragas` of the printed file there, in place of the job
+  that runs gragas. The job holds its own read-only permissions. `gragas init`
+  names each CI file of the project that runs `gragas check` without `--ci`, by
+  the first line that does.
+  `gragas check` looks for
+  `gragas check --ci` as the line of a project's CI.
+time: 2026-12-28T03:50:00.000000000Z

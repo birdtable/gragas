@@ -3,9 +3,11 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -49,6 +51,9 @@ type ProjectInit struct {
 	Moves bool
 	// Releases is where the release is read from or fetched into.
 	Releases Releases
+	// Checksums is the text of the named file of this gragas release's sums,
+	// the lock's gragas row written from it; nil leaves the row as it is.
+	Checksums []byte
 	// Engine is this build's version, as the build recorded it: the release's
 	// engine minimum is held to it.
 	Engine string
@@ -61,14 +66,22 @@ type ProjectInit struct {
 	// replacedWhy is why no project is set up on the release of replaced, as
 	// holdsSource says it.
 	replacedWhy string
+	// pinWas is the bytes of the pin that is there, nil when there is none.
+	pinWas []byte
 	// moved is the pin of a set up project whose parts this form moves, nil
 	// when it moves none.
 	moved *model.Pin
+	// lockCommit is the commit the project's lock names this form's release at,
+	// "" where it holds another release or names none.
+	lockCommit string
 	// gone are the tools the parts moved from had and the new ones have not.
 	gone []string
 	// say hides what the names list holds in the drawn form of a line that cuts
 	// a word; nil draws it as it is. Nothing written or digested goes through it.
 	say func(string) string
+	// row is the lock's gragas row and rowLines what the plan says of it.
+	row      model.LockGragas
+	rowLines []string
 	// kept says the project has the pin this form says, of a built release and
 	// with no lock: it stays as it is, and the files beside it are made.
 	kept bool
@@ -134,6 +147,8 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
+		// no pin, or one that does not read, is written anew
+		f.pinWas = pinBytes(p.Tree, root, projectPinPath)
 		f, err := f.overPin(ctx, p, root)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
@@ -147,6 +162,9 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 			return model.Plan{}, err
 		}
 		if f, err = f.answering(p, root, got); err != nil {
+			return model.Plan{}, err
+		}
+		if f.row, f.rowLines, err = gragasRow(f.Engine, f.Checksums, heldLock(p.Tree, root).Gragas); err != nil {
 			return model.Plan{}, err
 		}
 		code = f.code
@@ -202,11 +220,19 @@ func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedReleas
 	if f.unread != nil {
 		return pinnedRelease{}, f.unread
 	}
-	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: contentHashFlag, engine: &f.Engine}
+	pin := pinned{role: "project", rulebook: f.Rulebook, version: f.Version, source: f.Source, hash: f.ContentHash, field: contentHashFlag, commit: f.lockCommit, engine: &f.Engine}
 	if f.moved != nil {
 		pin.field = lockFingerprint
 	}
-	return f.Installed.read(ctx, p, f.Releases, pin, f.moved != nil)
+	got, err := f.Installed.read(ctx, p, f.Releases, pin, f.moved != nil)
+	if name := got.book.Identity.Name; err == nil && name != f.Rulebook {
+		return pinnedRelease{}, &release.Refusal{
+			Msg:    fmt.Sprintf("what the source gives as release %s of %s is the rulebook %s", f.Version, f.Rulebook, name),
+			Hint:   "name the rulebook the release holds with --rulebook, or ask the maintainer of " + f.Rulebook + " about release " + f.Version,
+			Advice: true,
+		}
+	}
+	return got, err
 }
 
 // AtItsHash is f with the content hash of the release it names, read as the

@@ -187,6 +187,16 @@ func waitingLines(book model.Book, was, now map[string]link.Place) []string {
 	return lines
 }
 
+// plannedPin is the pin's file was with the values of pin, for a plan. A pin
+// that cannot be written refuses the plan, so no file is written.
+func plannedPin(file string, was []byte, pin model.Pin) ([]byte, error) {
+	data, err := project.RewritePin(was, pin)
+	if err != nil {
+		return nil, &apply.RefusedError{Reason: file + " cannot be written: " + err.Error(), Hint: "shorten what the pin holds: its places, its tags or its publishers", Advice: true}
+	}
+	return data, nil
+}
+
 // naming adds to a plan of placed files the pin that names what they are made
 // with, written first, and the plan's lines on the places.
 func (r projectPlaces) naming(targets []model.Target, pl model.Plan, say func(string) string) ([]model.Target, model.Plan, error) {
@@ -195,9 +205,9 @@ func (r projectPlaces) naming(targets []model.Target, pl model.Plan, say func(st
 		return nil, model.Plan{}, &apply.RefusedError{Reason: saidSentence(err.Error(), say)}
 	}
 	pl.Sections = slices.Insert(pl.Sections, 0, section)
-	data, err := project.RenderPin(r.l.Pin)
+	data, err := plannedPin(r.l.PinPath, r.pinWas, r.l.Pin)
 	if err != nil {
-		return nil, model.Plan{}, fmt.Errorf("the pin with the places: %w", err)
+		return nil, model.Plan{}, err
 	}
 	// r.inputs holds the pin first, then the lock
 	if apply.DigestBytes(data) == r.inputs[0].Digest {

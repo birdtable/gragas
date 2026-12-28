@@ -15,7 +15,9 @@ import (
 // pin newer than this gragas reads, a lock's release the cache does not hold,
 // and a cached copy the lock's digest does not hold, at the lock's release or
 // at the pin's own where the lock holds it (heldAtPin), are each ErrNotReady,
-// in the project's own words: the caller ends the run on not ready.
+// in the project's own words: the caller ends the run on not ready. The one
+// exception is a release that is on this machine in no form, in a run that does
+// not need it (uncheckedFor).
 // Every read of the release goes through checkReaders.
 func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectCheck, error) {
 	rd := checkReaders(ctx, p, start, pinFile, ask)
@@ -27,8 +29,9 @@ func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, as
 	if l.Records, err = projectRecords(p, ask.NamesFile, l, ask.Files); err != nil {
 		return model.ProjectCheck{}, projectNotReady(err)
 	}
+	pinned := l
 	if l, err = atLock(ctx, p, rd, ask.NamesFile, l, l.Records.Lock); err != nil {
-		return model.ProjectCheck{}, projectNotReady(err)
+		return uncheckedFor(p, pinned, ask, err)
 	}
 	if err := heldAtPin(p.Tree, l); err != nil {
 		return model.ProjectCheck{}, projectNotReady(maskedRefusal(p.Owned, ask.NamesFile, err))

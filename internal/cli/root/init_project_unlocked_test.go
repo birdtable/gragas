@@ -16,8 +16,8 @@ func unlockedInit(t *testing.T, more map[string]string, args ...string) *journal
 	t.Helper()
 	j, _ := releasedInit(t, more, args...)
 	j.sc.out.SeedAnnotatedRelease(lineFrom, "v1.1.0", "demo", map[string]string{rulebookFile: releaseFile("{}\n")})
-	j.sc.out.Seed(".", map[string]string{pinPath: `{"format":1,"rulebook":"demo","source":"` + lineFrom +
-		`","tags":["part:base","kind:go"],"version":"1.0.0"}` + "\n"})
+	j.sc.out.Seed(".", map[string]string{pinPath: onePin(`"name":"demo","source":"`+lineFrom+
+		`","version":"1.0.0"`, `"part:base","kind:go"`)})
 	return j
 }
 
@@ -94,8 +94,7 @@ func TestInitRefusesAFlagThePinWithNoLockDoesNotSay(t *testing.T) {
 	}
 }
 
-// TestAProjectWithAnOlderLockIsSetUpAnew: over a lock of format 1, as an older
-// gragas wrote it, init and init with other parts are refused with the step that
+// TestAProjectWithAnOlderLockIsSetUpAnew: over a lock of format 1, init and init with other parts are refused with the step that
 // works, and the project stays as it is. That step, taken, ends in the lock of
 // the pin's release, and the pin stays.
 // Risk: a person sent from init to upgrade and back. Planted failure: init says
@@ -108,7 +107,7 @@ func TestAProjectWithAnOlderLockIsSetUpAnew(t *testing.T) {
 		t.Fatalf("the lock is not made: exit %d\n%s", code, made.told())
 	}
 	lock := made.file(agentLockPath)
-	older := strings.NewReplacer(`"format":3`, `"format":1`, `"package":"",`, "", `,"written":[]`, "").Replace(lock)
+	older := strings.NewReplacer(`"format":4`, `"format":1`, `"package":"",`, "", `"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},`, "", `,"written":[]`, "").Replace(lock)
 	if strings.Contains(older, "package") || strings.Contains(older, "written") || !strings.Contains(older, `"format":1`) {
 		t.Fatalf("the older lock is %s", older)
 	}
@@ -123,7 +122,7 @@ func TestAProjectWithAnOlderLockIsSetUpAnew(t *testing.T) {
 			}
 			code := j.run()
 			said := j.told() + sayOf(j)
-			if code != exit.Refused || !strings.Contains(said, "the lock is of format 1") || !strings.Contains(said, "the release notes of gragas say how a project set up with an older one is moved") || strings.Contains(said, "the release the pin names") {
+			if code != exit.Refused || !strings.Contains(said, "the lock is of format 1") || !strings.Contains(said, "use the gragas that wrote it, or") {
 				t.Errorf("exit %d, want it refused with the way out\n%s", code, said)
 			}
 			if j.file(agentLockPath) != older || j.file(pinPath) != pin {

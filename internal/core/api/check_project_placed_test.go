@@ -138,7 +138,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		}
 	}
 	files[".gragas/lock.json"] = lock
-	files[".gragas/pin.json"] = `{"format":1,` + c.members + `"rulebook":"example","source":"` + bookFrom + `","tags":["part:go"` + c.tags + `],"version":"1.0.0"}` + "\n"
+	files[".gragas/pin.json"] = onePin(c.members+`"name":"example","source":"`+bookFrom+`","version":"1.0.0"`, `"part:go"`+c.tags)
 	start := string(l.Root)
 	if c.folder != "" {
 		repo := map[string]string{".git": "gitdir: elsewhere\n"}

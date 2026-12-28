@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas init --kind project` and `gragas upgrade` take `--gragas-checksums <file>`, the `checksums.txt` of this gragas release, and write the lock's `gragas` row from it: the version and the sum of each of the four archives. Without it the row stays as it is, and the plan says so.
+time: 2026-12-28T02:56:00Z

@@ -24,9 +24,11 @@ import (
 // projectPlaces is a project at the release its lock names, and the files that
 // release places in it.
 type projectPlaces struct {
-	l     project.Loaded
-	lock  string // the lock's path, from the root
-	files toPlace
+	// pinWas is the bytes of the pin that is there.
+	pinWas []byte
+	l      project.Loaded
+	lock   string // the lock's path, from the root
+	files  toPlace
 	// inputs are the pin and the lock, digested before anything was read by
 	// them, so a change to either after that refuses the write.
 	inputs []model.Input
@@ -59,6 +61,8 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if out.inputs, err = namedInputs(p.Tree, at.Root, at.PinPath, out.lock); err != nil {
 		return projectPlaces{}, err
 	}
+	// a pin that does not read again is written anew, and the digest guards it
+	out.pinWas = pinBytes(p.Tree, at.Root, at.PinPath)
 	out.l, err = loadAtLock(ctx, p, start, pinFile, ask)
 	if hint, refused := copyHint(err); refused {
 		return projectPlaces{}, &model.PresetStop{Word: model.Refused, Why: Reason(err), Next: hint, Cause: err}

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -179,5 +180,30 @@ func movedTagWarning(l project.Loaded, got *pinnedRelease) string {
 	if got == nil || got.moved == nil {
 		return ""
 	}
-	return fmt.Sprintf("warning: the tag for %s moved: the lock holds it at %s and it names %s now; the content hash still holds, so the release is the same one", l.Pin.Version, got.moved.Locked, got.moved.Now)
+	return "warning: " + movedTagSaid(l.Pin.Version, got.moved)
+}
+
+// heldCommit is the commit lock names the release at, and now where it holds
+// another release or the release to another fingerprint, or names no commit. init
+// and upgrade leave it in the lock: a tag that moved is said, not written over it.
+func heldCommit(lock model.LockRecord, name, version, fingerprint, now string) string {
+	if lock.Commit == "" || lock.Release != name || lock.Version != version || lock.Fingerprint != fingerprint {
+		return now
+	}
+	return lock.Commit
+}
+
+// movedTagSection is the warning of a plan that leaves the lock's commit where
+// the tag of version moved, none where it did not.
+func movedTagSection(version string, m *release.Moved) []model.Section {
+	if m == nil {
+		return nil
+	}
+	return []model.Section{{Title: "warning", Lines: []string{movedTagSaid(version, m)}}}
+}
+
+// movedTagSaid is what check, init and upgrade say of the tag of release
+// version that names another commit than the lock.
+func movedTagSaid(version string, m *release.Moved) string {
+	return fmt.Sprintf("the tag for %s moved: the lock holds it at %s and it names %s now; the content hash still holds, so the release is the same one", version, m.Locked, m.Now)
 }

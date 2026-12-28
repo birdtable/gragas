@@ -67,7 +67,7 @@ func queryProjectOver(t *testing.T) (string, config.Config, func(folder string, 
 			`{"is_excluded":false,"scope_id":"command-or-library","tag_id":"kind.library"}`),
 		"book/rule_scopes.jsonl": lines(`{"rule_id":"go.a.1","scope_id":"command-or-library"}`, `{"rule_id":"go.a.3","scope_id":"command"}`),
 
-		".gragas/pin.json":        `{"format":1,"rulebook":"my-rules","source":"book","tags":["kind:cli","kind:library","kind:server","part:go"]}` + "\n",
+		".gragas/pin.json":        onePin(`"name":"my-rules","source":"book"`, `"kind:cli","kind:library","kind:server","part:go"`),
 		"a/.gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["go"]}` + "\n",
 		"b/.gragas/manifest.json": `{"format":1,"kinds":["library"],"parts":["go"]}` + "\n",
 		"c/.gragas/manifest.json": `{"format":1,"kinds":["server"],"parts":["go"]}` + "\n",

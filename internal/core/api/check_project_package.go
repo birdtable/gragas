@@ -19,7 +19,8 @@ import (
 // whatever copy the release was read from: the project's own tools read the
 // package, so a good copy in the releases cache does not mend a changed one.
 // One that is there and could not be read whole was not shown to be the
-// release, and is a finding as a changed one is. A lock that names no package,
+// release, and is a finding as a changed one is. One that is not there is a kind
+// of its own, which heldInstall fails or lists. A lock that names no package,
 // and a pin of a folder, have none. Where the pin was bumped past the lock, the
 // package may be the pin's release already, so the way out is the upgrade's, as
 // upgrade-owed says it. A run that was stopped found nothing, and its error is

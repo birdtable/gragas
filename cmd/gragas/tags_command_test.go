@@ -18,8 +18,8 @@ import (
 // Planted failure: the tag is put before the ones the pin holds.
 func TestATagIsAddedAndRemovedAndThePinKeepsItsBytes(t *testing.T) {
 	t.Parallel()
-	const before = `{"format":1,"rulebook":"my-rules","source":"book","tags":["part:base"]}` + "\n"
-	const after = `{"format":1,"rulebook":"my-rules","source":"book","tags":["part:base","language:go"]}` + "\n"
+	const entry = `"name":"my-rules","source":"book"`
+	before, after := onePin(entry, `"part:base"`), onePin(entry, `"part:base","language:go"`)
 	cfg, dir := languageProject(t, before)
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}, {"add", "-A"}, {"commit", "-qm", "start"}} {
 		configtest.MustGit(t, dir, nil, args...)

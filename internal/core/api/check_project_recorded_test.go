@@ -73,7 +73,7 @@ func recordedFiles(tree, commit string, exit int, items []string) map[string]str
 	const dir = ".gragas/runs/first/"
 	return map[string]string{
 		dir + "record.jsonl": record,
-		dir + "run.json": fmt.Sprintf(`{"format":1,"tree":%q,"os":"linux","commands":[{"tool":"shelf","version":"1.0.0","args":["prove"],"exit":%d,`+
+		dir + "run.json": fmt.Sprintf(`{"format":2,"tree":%q,"os":"linux","commands":[{"tool":"shelf","version":"1.0.0","args":["prove"],"exit":%d,`+
 			`"env":{},"outputs":[{"name":"record.jsonl","size":%d,"sha256":%q}]}]}`, tree, exit, len(record), digest.Hex([]byte(record))),
 	}
 }
@@ -307,5 +307,24 @@ func TestARecordedRowThatNamesWhatItsRuleDoesNotReadIsRefused(t *testing.T) {
 	}}.check(t)
 	if !strings.Contains(everyWord(t, got), "recorded.minimums is not read for this rule") || len(recordedKinds(got)) != 1 {
 		t.Errorf("not refused: %+v", got.Findings)
+	}
+}
+
+// TestARunOfAFormatThatIsNotReadIsToldWhatToWrite checks the way out of a run.json whose format is refused. Risk: it
+// says to make the run again, the same command writes the same file, and the project never gets through.
+func TestARunOfAFormatThatIsNotReadIsToldWhatToWrite(t *testing.T) {
+	t.Parallel()
+	files := recordedFiles(strings.Repeat("e", 40), strings.Repeat("d", 40), 0, goodItems())
+	const at = ".gragas/runs/first/run.json"
+	files[at] = strings.Replace(files[at], `"format":2`, `"format":1`, 1)
+	got := recordedCase{at: model.RunPush, none: true, beside: files}.check(t)
+	i := slices.IndexFunc(got.Findings, func(f model.GateFinding) bool { return f.Kind == model.GateRecordedRunRefused })
+	if i < 0 {
+		t.Fatalf("the run is not refused: %+v", got.Findings)
+	}
+	const fix = `have the command write "format": 2 in run.json (gragas's docs/checks.md has the form), take the run's ` +
+		`folder out, and make the run again on a clean checkout of HEAD`
+	if got.Findings[i].Fix != fix {
+		t.Errorf("fix %q, want %q", got.Findings[i].Fix, fix)
 	}
 }

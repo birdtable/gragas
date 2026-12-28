@@ -90,7 +90,7 @@ func checkedWithPlace(t *testing.T, member string, set ...func(*porttest.Standin
 	held := heldFiles(t, w, root)
 	held[".git"] = "gitdir: elsewhere\n"
 	held[pinFile] = strings.Replace(held[pinFile], `"part:base"`, `"part:base","part:std"`, 1)
-	held[pinFile] = strings.Replace(held[pinFile], `"rulebook":`, member+`"rulebook":`, 1)
+	held[pinFile] = strings.Replace(held[pinFile], `"source":`, member+`"source":`, 1)
 	root = w.Seed("/proj", held)
 	ask := coreapi.ProjectAsk{Today: today, Engine: "v1.0.0", Files: coreapi.ProjectNames{Lock: lockPath, Holds: holdsName},
 		Releases: coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}}

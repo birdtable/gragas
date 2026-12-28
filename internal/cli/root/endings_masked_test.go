@@ -14,8 +14,8 @@ const endingsList = "686869264faf15f92223468b7ace456406cc169c0c12362bc20410dd8c7
 
 // pinOf is a pin of release 1.0.0 of rulebook, with no lock.
 func pinOf(rulebook string) string {
-	return `{"format":1,"rulebook":"` + rulebook + `","source":"` + lineFrom +
-		`","tags":["part:base"],"version":"1.0.0"}` + "\n"
+	return onePin(`"name":"`+rulebook+`","source":"`+lineFrom+
+		`","version":"1.0.0"`, `"part:base"`)
 }
 
 // TestACheckThatEndsEarlyHidesAListedName: a run of check that ends before its

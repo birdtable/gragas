@@ -14,7 +14,8 @@ const (
 	wiredPreCommit = ".githooks/pre-commit"
 	wiredPrePush   = ".githooks/pre-push"
 	wiredCI        = ".github/workflows/ci.yml"
-	wiredCILine    = "gragas check"
+	wiredHookLine  = "gragas check"
+	wiredCILine    = "gragas check --ci"
 )
 
 // wired is a project whose two hooks and whose CI hold init's lines, among
@@ -105,9 +106,11 @@ func TestCheckSaysWhichHookAndCILinesAreMissing(t *testing.T) {
 				continue
 			}
 			missing = append(missing, f.Entity)
-			line := wiredCILine
 			// the CI line of a CI gragas reads alone fails the check
-			ci := f.Entity == "the CI line"
+			ci, line := f.Entity == "the CI line", wiredHookLine
+			if ci {
+				line = wiredCILine
+			}
 			if fails := ci && c.name != "no file at all"; f.Fails() != fails {
 				t.Errorf("%s: the finding of %s fails: %t, want %t", c.name, f.Entity, f.Fails(), fails)
 			}

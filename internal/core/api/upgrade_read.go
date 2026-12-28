@@ -46,6 +46,10 @@ type upgradeRead struct {
 	said     sayer // a word of a stop as it may be said, before it is quoted
 	// say is a word of the plan as the names list lets it be said.
 	say func(string) string
+	// stamp is this build's version, and checksums the text of the named file
+	// of its sums, nil for none.
+	stamp     string
+	checksums []byte
 }
 
 // upgradeSource is what the pin's source says now: the versions it lists, and

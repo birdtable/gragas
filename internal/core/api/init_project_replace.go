@@ -138,10 +138,13 @@ func (f ProjectInit) overPin(ctx context.Context, p port.Ports, root model.Root)
 		return f, err
 	}
 	if old == nil {
-		if !f.Moves {
-			return f, nil
+		if f.Moves {
+			if f, err = f.movingParts(p, root); err != nil {
+				return f, err
+			}
 		}
-		return f.movingParts(p, root)
+		f.lockCommit = heldCommit(heldLock(p.Tree, root), f.Rulebook, f.Version, f.ContentHash, "")
+		return f, nil
 	}
 	if why == "" {
 		return f.keeping(*old)

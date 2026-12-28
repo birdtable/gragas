@@ -27,15 +27,15 @@ func optedIn(t *testing.T, args ...string) *journalProcess {
 	written := func(p, text string) string {
 		return `{"digest":"` + sum(text) + `","path":"` + p + `","plugin":"helper"}`
 	}
-	lock := `{"commit":"","files":[],"fingerprint":"` + hash + `","format":3,"package":"","plugins":[{"digest":"` + sum("bundle") +
+	lock := `{"commit":"","files":[],"fingerprint":"` + hash + `","format":4,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"package":"","plugins":[{"digest":"` + sum("bundle") +
 		`","name":"helper","version":"1.0.0"}],"release":"demo","tools":[],"version":"1.0.0","written":[` +
 		strings.Join([]string{
 			written(".helper/RULES.md", "index\n"), written(".helper/dir.md", "a folder\n"),
 			written(".helper/go.md", "go\n"), written(".helper/gone.md", "gone\n"),
 		}, ",") + "]}\n"
 	j.sc.out.Seed(".", map[string]string{
-		pinPath: `{"format":1,"rulebook":"demo","source":"` + lineFrom +
-			`","tags":["part:base"],"version":"1.0.0"}` + "\n",
+		pinPath: onePin(`"name":"demo","source":"`+lineFrom+
+			`","version":"1.0.0"`, `"part:base"`),
 		agentLockPath:      lock,
 		".helper/RULES.md": "index\n", ".helper/go.md": "mine now\n",
 		".helper/dir.md/kept": "x\n", ".helper/notes.md": "a person's\n",

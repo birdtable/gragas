@@ -63,7 +63,7 @@ func TestARecordedRunOverTheBoundSaysWhereToLook(t *testing.T) {
 			files[dir+name] = large
 			outputs = append(outputs, fmt.Sprintf(`{"name":%q,"size":%d,"sha256":%q}`, name, len(large), digest.Hex([]byte(large))))
 		}
-		files[dir+"run.json"] = fmt.Sprintf(`{"format":1,"tree":%q,"os":"linux","commands":[{"tool":"shelf","version":"1.0.0","args":["prove"],"exit":0,"env":{},"outputs":[%s]}]}`,
+		files[dir+"run.json"] = fmt.Sprintf(`{"format":2,"tree":%q,"os":"linux","commands":[{"tool":"shelf","version":"1.0.0","args":["prove"],"exit":0,"env":{},"outputs":[%s]}]}`,
 			strings.Repeat("e", 40), strings.Join(outputs, ","))
 	}
 	got := recordedCase{at: model.RunPush, none: true, beside: files}.check(t)

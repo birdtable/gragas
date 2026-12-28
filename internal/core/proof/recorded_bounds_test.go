@@ -25,7 +25,7 @@ func many(s string, n int) string {
 }
 
 func runOf(commands ...string) string {
-	return `{"format":1,"os":"linux","commands":[` + strings.Join(commands, ",") + `]}`
+	return `{"format":2,"os":"linux","commands":[` + strings.Join(commands, ",") + `]}`
 }
 
 func commandOf(args, outputs string) string {

@@ -179,7 +179,7 @@ func cleanTiers(t *testing.T) map[string]string {
 	shebang, _, _ := strings.Cut(files["hooks/pre-push"], "\n")
 	files["hooks/pre-commit"] = shebang + "\nset -e\ngragas check\n"
 	files["hooks/pre-push"] = strings.Replace(files["hooks/pre-push"], "\n", "\nset -e\ngragas check\n", 1)
-	files[".github/workflows/gragas.yml"] = "on: push\njobs:\n  gragas:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check\n"
+	files[".github/workflows/gragas.yml"] = "on: push\njobs:\n  gragas:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n"
 	return files
 }
 

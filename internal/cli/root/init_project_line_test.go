@@ -58,8 +58,8 @@ func readFile(t *testing.T, name string) string {
 	return string(b)
 }
 
-// demoBundle is the parent stand-in's book with the parts base and std, and no
-// kind.
+// demoBundle is the parent stand-in's book under the name demo, with the parts
+// base and std, and no kind.
 func demoBundle(t *testing.T) string {
 	t.Helper()
 	const at = "\"structure\": {\n    \"format\": 0"
@@ -67,6 +67,7 @@ func demoBundle(t *testing.T) string {
 	if !strings.Contains(book, at) {
 		t.Fatalf("the stand-in's structure no longer opens with %q", at)
 	}
+	book = strings.Replace(book, `"name": "fixture-parent"`, `"name": "demo"`, 1)
 	return strings.Replace(book, at, at+`,
     "layers": [{"slug": "base", "name": "Base", "parts": [{"slug": "base", "name": "Base"}]},
       {"slug": "stack", "name": "Stack", "parts": [{"slug": "std", "name": "Standard"}]}]`, 1)
@@ -149,7 +150,7 @@ func TestInitOfAProjectHoldsTheLineToApplyToTheReleasePlanned(t *testing.T) {
 func TestInitOfAProjectSaysWhatWasAnsweredInTheLineToApply(t *testing.T) {
 	t.Parallel()
 	source := map[string]string{"rulebook.yaml": "format: 3\nname: demo\n"}
-	hand := `{"format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"0.8.0"}` + "\n"
+	hand := onePin(`"name":"demo","source":"`+lineFrom+`","version":"0.8.0"`, `"part:base"`)
 	_, hash := releasedInit(t, kindsTree(t))
 	for name, c := range map[string]struct {
 		args, answers []string

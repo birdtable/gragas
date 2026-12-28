@@ -89,7 +89,7 @@ func upgradeRepo(t *testing.T, env map[string]string, releases map[string]map[st
 // upgradePin is a pin of release v of fixture-parent from source.
 func upgradePin(t *testing.T, dir, source, v string) {
 	t.Helper()
-	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(`"format":1,"rulebook":"fixture-parent","source":`+strconv.Quote(source)+`,"tags":["part:go"],"version":`+strconv.Quote(v)))
+	write(t, dir, filepath.Join(".gragas", "pin.json"), onePin(`"name":"fixture-parent","source":`+strconv.Quote(source)+`,"version":`+strconv.Quote(v), `"part:go"`))
 }
 
 // fetchRelease pins release v and fetches, in a project that has a lock: the
@@ -111,7 +111,7 @@ func upgradeLock(t *testing.T, dir, rulebook, v string, files map[string]string)
 	}
 	// The canonical line of the record, its members in the order RFC 8785 gives.
 	line := `{"commit":"","files":[` + strings.Join(listed, ",") + `],` +
-		`"fingerprint":"` + fingerprintOf(t, files) + `","format":3,"package":"","plugins":[],"release":"` + rulebook + `","tools":[],"version":"` + v + `","written":[]}` + "\n"
+		`"fingerprint":"` + fingerprintOf(t, files) + `","format":4,"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},"package":"","plugins":[],"release":"` + rulebook + `","tools":[],"version":"` + v + `","written":[]}` + "\n"
 	write(t, dir, filepath.Join(".gragas", "lock.json"), line)
 }
 

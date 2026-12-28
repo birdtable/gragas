@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  `.gragas/lock.json` has one form, format 4, which holds a `gragas` row: a gragas release and the sha256 of each of its archives, empty where none was read.
+time: 2026-12-28T01:30:00Z

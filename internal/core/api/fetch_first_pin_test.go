@@ -63,7 +63,7 @@ func TestFetchOfAFirstPinReadsWhatTheTagStates(t *testing.T) {
 			w.CommitTip(bookFrom, "README.md", "a rulebook\n")
 			w.Seed(fetchRepo, map[string]string{
 				".git":   "gitdir: elsewhere\n",
-				pinFile:  `{"format":1,"rulebook":"book","source":"` + bookFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n",
+				pinFile:  onePin(`"name":"book","source":"`+bookFrom+`","version":"1.0.0"`, `"part:base"`),
 				lockPath: lockJSON("book", "0.9.0", digest.Prefixed([]byte("a bundle")), "", sum),
 			})
 			got, err := fetchOn(t, w, "2026-11-22")

@@ -208,7 +208,7 @@ func TestAQueryInAHookEndsZeroWhateverIsWrong(t *testing.T) {
 	check("a staged name that cannot be shown", code, out, diag)
 	for name, broken := range map[string]map[string]string{
 		"a broken pin": {".gragas/pin.json": "{"},
-		"a rulebook that cannot be read": {".gragas/pin.json": `{"format":1,"rulebook":"my-rules","source":"book","tags":[]}`,
+		"a rulebook that cannot be read": {".gragas/pin.json": `{"format":1,"rulebooks":[{"name":"my-rules","source":"book"}],"tags":[]}`,
 			"book/core/base/rules/general.jsonl": "{\n"},
 	} {
 		writeFiles(t, dir, broken)
@@ -231,7 +231,7 @@ func TestAHookGivesTheNumberOfRulesItCouldNotDecide(t *testing.T) {
 {"dimension_id":"layer","description":"d","when_missing":"nothing"}
 {"dimension_id":"part","description":"d","when_missing":"nothing"}
 `,
-		".gragas/pin.json": `{"format":1,"rulebook":"my-rules","source":"book","tags":["part:go"]}` + "\n",
+		".gragas/pin.json": onePin(`"name":"my-rules","source":"book"`, `"part:go"`),
 	})
 	for _, p := range []string{"a", "b", "c"} {
 		writeFiles(t, dir, map[string]string{p + "/.gragas/manifest.json": `{"format":1,"parts":["go"]}` + "\n"})

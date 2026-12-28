@@ -144,7 +144,7 @@ func checkWithAReadStep(t *testing.T, project, conf, submodule string, extra map
 	top := t.TempDir()
 	dir := filepath.Join(top, project)
 	files := map[string]string{
-		".gragas/pin.json":      `{"format":1,"rulebook":"my-rules","source":"book","tags":["part:base"]}` + "\n",
+		".gragas/pin.json":      onePin(`"name":"my-rules","source":"book"`, `"part:base"`),
 		".gragas/manifest.json": `{"format":1,"parts":["base"]}` + "\n",
 		conf:                    "version: '2'\n",
 	}

@@ -34,7 +34,7 @@ func checkReaders(ctx context.Context, p port.Ports, start, pinFile string, ask 
 	})}
 	past := furtherReaders(p, SayBeforeCut(p.Owned, ask.NamesFile))
 	return port.Readers{Medium: p.Medium, Remote: p.Remote, For: func(at model.ProjectRelease) port.Medium {
-		return confirming{Medium: p.Medium, past: past.For(at), at: at, say: SayBeforeCut(p.Owned, ask.NamesFile), road: road}
+		return confirming{Medium: p.Medium, tree: p.Tree, past: past.For(at), at: at, say: SayBeforeCut(p.Owned, ask.NamesFile), road: road}
 	}}
 }
 
@@ -73,6 +73,7 @@ type confirming struct {
 	port.Medium
 	// past looks on, past the fetched copy, as looking says.
 	past port.Medium
+	tree port.Tree
 	at   model.ProjectRelease
 	say  func(word string) string
 	road *checkRoad
@@ -93,11 +94,11 @@ func (m confirming) Held(ctx context.Context, from, version string) (model.Place
 	if release.WantForm(want) != nil {
 		return got, err
 	}
-	if m.at.Package == "" {
+	if (installedPackage{tree: m.tree, root: m.at.Root, at: m.at.Package}).gone() {
 		// with no package and no filled copy there is nothing to confirm, and
 		// with no package past fills none
 		if _, none := m.past.Held(ctx, from, version); errors.Is(none, port.ErrNotFetched) {
-			return got, err
+			return model.Placed{}, none
 		}
 	}
 	info, why := m.road.confirmed(ctx, m.Medium, m.at, want)

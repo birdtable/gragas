@@ -27,7 +27,7 @@ const initProject = "gragas init --kind project"
 
 // alreadyPinned ends an init in a folder whose pin is not init's to change. It
 // says how many places are open, which status lists, and why a refused pin is
-// not read.
+// not read. A pin with no rulebooks member ends on how to set the project up anew.
 func (s *session) alreadyPinned(ctx context.Context) int {
 	what := "already pinned: this folder follows a rulebook; --agents and --no-agents opt a harness in or out"
 	if here, err := s.p.World.Tree.Open(""); err == nil {
@@ -35,6 +35,9 @@ func (s *session) alreadyPinned(ctx context.Context) int {
 			what += "; places not named: " + strconv.Itoa(open) + ", listed by gragas status"
 		}
 		if err := coreapi.PinRefused(s.p.World, here); err != nil {
+			if next, ok := coreapi.PluginNext(err); ok {
+				return s.end(ending{word: model.NotReady, what: err.Error(), next: next, prose: coreapi.PluginProse(err)})
+			}
 			what += "; " + err.Error()
 		}
 	}
@@ -85,7 +88,7 @@ func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Po
 // by name. A move takes the parts, the yes to code, the tools of the printed
 // wiring, and the pin's release said again, which the plan holds to the pin.
 func notAMoves(cmd *cobra.Command) []string {
-	takes := []string{"kind", "parts", "publisher", "tools", "apply", "confirm", "rulebook", "from", "version", "content-hash"}
+	takes := []string{"kind", "parts", "publisher", "tools", "apply", "confirm", "rulebook", "from", "version", "content-hash", "gragas-checksums"}
 	var other []string
 	cmd.Flags().Visit(func(f *pflag.Flag) {
 		if cmd.LocalFlags().Lookup(f.Name) != nil && !slices.Contains(takes, f.Name) {
@@ -275,11 +278,13 @@ func (s *session) projectForm(cmd *cobra.Command, f initFlags, fill map[string][
 		version = f.version
 	}
 	places, err := s.placesFile(cmd, f.places)
+	checksums, unread := s.checksumsFile(f.checksums)
+	err = errors.Join(err, unread)
 	return coreapi.ProjectInit{
 		Places:   places,
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
 		Parts: f.parts, Kinds: f.kinds, Publishers: f.publishers, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
-		Moves: f.moves, Fresh: f.fresh, Installed: f.installed,
+		Moves: f.moves, Fresh: f.fresh, Installed: f.installed, Checksums: checksums,
 		Files: projectFiles(), OpenHistory: s.initHistory,
 	}, err
 }
