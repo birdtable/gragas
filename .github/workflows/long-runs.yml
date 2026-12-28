@@ -95,7 +95,8 @@ jobs:
       # (gate/ci-try-empty.sh), so a red is seen the night before a tag. The two ci-compiler-refused rows hold that a
       # plugin still runs where the system refuses a program the code it writes at run time: on Linux the guard is
       # MemoryDenyWriteExecute, and a project's check says the line (.github/scripts/compiler-refused.sh); on Windows it is
-      # the block on dynamic code, set for a test binary's name (.github/scripts/compiler-refused-windows.sh).
+      # the block on dynamic code, set for a test binary's name (.github/scripts/compiler-refused-windows.sh). The row
+      # ci-measure times the store at 20,000 rules on GitHub's Linux runner, the machine its floors are of.
       extra-checks: |
         [{"task": "ci-release-tests", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-gragas", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
@@ -104,6 +105,7 @@ jobs:
          {"task": "ci-release-checks", "systems": ["ubuntu-latest", "windows-latest", "macos-latest"], "timeout": 60},
          {"task": "ci-release-secrets", "timeout": 60},
          {"task": "ci-try-empty", "timeout": 45},
+         {"task": "ci-measure", "timeout": 30},
          {"task": "ci-compiler-refused", "systems": ["ubuntu-latest", "ubuntu-24.04-arm"], "timeout": 30},
          {"task": "ci-compiler-refused-windows", "systems": ["windows-latest"], "timeout": 30}]
       # The eight packages of the core domain that hold no test file: four cli command packages, the command

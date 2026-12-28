@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	testenv "github.com/birdtable/go-testkit"
 )
 
@@ -141,11 +142,28 @@ func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 	}
 	noGoRuleForBaseAlone(t, env, source, built)
 	dir := newFolder(t)
-	ends(t, "init with no yes", run(t, dir, env, source.initGoArgs(built)...), 6, placedPreset, "nothing was changed")
+	// a Go rule of the release is scoped to a kind, so the project names it
+	args := append(source.initGoArgs(built), "--kinds", "service")
+	ends(t, "init with no yes", run(t, dir, env, args...), 6, placedPreset, "nothing was changed")
 	if _, err := os.Lstat(filepath.Join(dir, ".gragas")); err == nil {
 		t.Fatal("a plan wrote the project's folder")
 	}
-	ends(t, "init --apply", run(t, dir, env, append(source.initGoArgs(built), "--apply")...), 0, "done")
+	gitIn(t, dir, env, "init", "-q")
+	gittest.SetConfig(t, dir, "gc.auto", "0")
+	gittest.SetConfig(t, dir, "maintenance.auto", "false")
+	ends(t, "init --apply", run(t, dir, env, append(args, "--apply")...), 0, "done", "git add -- .gragas/presets")
+	// The printed words, followed to the letter, and no other file added.
+	gitIn(t, dir, env, "add", "--", ".gragas/presets")
+	// No plugin here reads the tool the release binds, so check judges none of
+	// its rules and is not ready. That is its one reason: no finding, and no
+	// kind left unnamed. A first check that ends 0 is not shown here.
+	checked := run(t, dir, env, "check")
+	ends(t, "check after the git add", checked, 4, "golangci-lint: no reader is held for this tool")
+	for _, other := range []string{"Findings that end the check", "names no kind"} {
+		if said := flat(checked.stdout + checked.stderr); strings.Contains(said, other) {
+			t.Errorf("check after the git add says %q:\n%s", other, said)
+		}
+	}
 	if got := read(t, dir, placedPreset); got != want {
 		t.Fatalf("init placed\n%s\nwant the release's\n%s", got, want)
 	}

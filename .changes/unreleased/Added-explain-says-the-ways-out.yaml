@@ -1,5 +1,0 @@
-kind: Added
-body: >-
-    In a project, `gragas explain` ends an entry's answer with the tool's own suppression comment, where the
-    tool has one, and names the places of the pin the entry takes.
-time: 2026-12-28T05:40:00Z

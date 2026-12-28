@@ -24,6 +24,8 @@ $ gragas
     gragas query --file main.go                            list the rules for a file
     gragas schema                                          list the tables
     gragas schema rules                                    list one table's columns
+    gragas tags add <tag>                                  show the rules that would begin to apply
+    gragas tags remove <tag> --apply                       take it out of the pin
     gragas preset                                          show the preset files that are new or differ
     gragas preset --check                                  name each file that differs, writing nothing
     gragas docs --profile docusaurus --out site/docs       write the pages into site/docs
@@ -102,6 +104,7 @@ $ gragas
     rule [command]                        Add or change a rule, with its history
     schema [table]                        List the tables and columns a query reads
     status                                Say what applies to this project and which versions are in play
+    tags [command]                        Add or remove a tag of the project's pin
     tools                                 List the tools the rules bind to
     upgrade [--flags]                     Move a project to a newer release of its rulebook
     validate [--flags]                    Check a rulebook and list what is wrong in it

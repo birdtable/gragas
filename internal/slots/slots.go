@@ -8,25 +8,19 @@
 // and what lies between them is the base's default. The project file is a
 // mapping from a slot's name to the text that takes the default's place; a slot
 // the project does not name keeps the default. The slot lines are not written
-// to the lint file. It is the one reader of the slot lines: gragas preset joins
-// a project's file with it, and gragas-dev layers joins gragas's own, filling
-// the slots its table owns through Options.Fill.
+// to the lint file. go-files' splice.Slots reads them and puts each text at its
+// slot's indent; this package keeps what is the lint file's own: its first
+// line, the project file and the linters a project enables.
 package slots
 
 import (
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 	"strings"
 
-	"github.com/birdtable/gragas/internal/ordered"
-)
+	"github.com/birdtable/go-files/splice"
 
-const (
-	slotBegin = "# slot "
-	slotEnd   = " end"
-	slotStart = " begin"
+	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // Mark is the lint file's first line a project's copy opens with: gragas preset
@@ -52,193 +46,97 @@ const linterListEnd = "# generated:linters:end"
 // closed or named twice, or text for a slot the base does not have.
 var ErrSlots = errors.New("the base and the project do not fit")
 
-// Options say what a join is of and what the caller fills itself.
+// Options say what a join is of.
 type Options struct {
 	// Mark is the first line of the result, ending in a newline.
 	Mark string
 	// BaseName and ProjectName name the two inputs in an error.
 	BaseName, ProjectName string
-	// Expand writes out the tokens of a project's text before it is placed;
-	// nil leaves the text as it is.
-	Expand func(string) string
-	// Fill answers the lines a slot becomes when the caller owns it: handled
-	// says it did, and the slot's default and the project's text for it are
-	// not read. nil fills none.
-	Fill func(name, indent string, body []string, given string, named bool) (lines []string, handled bool, err error)
-	// Required are the slots the base must have, in the caller's words: one it
-	// lacks is an ErrSlots.
-	Required []string
 }
 
-// A Span is the lines of one slot in the joined text: First to Last, counted
-// from 1, the lines between the slot's two lines as they are written. A slot
-// that is empty has Last before First.
-type Span struct {
-	Name        string
-	First, Last int
-}
-
-// Joined is the lint file and where its slots lie in it.
-type Joined struct {
-	Text  []byte
-	Spans []Span
-}
-
-// In is the name of the slot line n of the text lies in, or "" when it lies
-// in none.
-func (j Joined) In(n int) string {
-	for _, s := range j.Spans {
-		if n >= s.First && n <= s.Last {
-			return s.Name
+// Join is the lint file the base and the overrides make, by slot name the texts
+// that take the defaults' places, each written without an indent: Join puts the
+// slot's own before every line that is not blank. The result's first line is
+// o.Mark, in place of the preset's mark where the base opens with one. An
+// override for a slot the base does not have is an ErrSlots.
+func Join(base []byte, overrides map[string]string, o Options) ([]byte, error) {
+	bySlot := make(map[string][]byte, len(overrides))
+	for name, text := range overrides {
+		if name != LintersEnable {
+			bySlot[name] = []byte(text)
 		}
 	}
-	return ""
-}
-
-// Join is the lint file the base and the project make. Its first line is
-// o.Mark, in place of the preset's mark the base opens with.
-func Join(base, project []byte, o Options) (Joined, error) {
-	text, err := projectText(project)
+	joined, _, err := splice.Slots(base, bySlot)
 	if err != nil {
-		return Joined{}, fmt.Errorf("%s: %w", o.ProjectName, err)
+		return nil, fmt.Errorf("%s with %s: %w: %w", o.BaseName, o.ProjectName, ErrSlots, err)
 	}
-	lines := strings.SplitAfter(string(base), "\n")
-	out := []string{o.Mark}
-	if strings.HasPrefix(lines[0], presetMarkStart) {
-		lines = lines[1:]
+	text := string(joined)
+	if strings.HasPrefix(text, presetMarkStart) {
+		_, text, _ = strings.Cut(text, "\n")
 	}
-	seen := map[string]bool{}
-	var spans []Span
-	placed := false // the project's linters-enable text found its end line
-	for i := 0; i < len(lines); i++ {
-		name, indent, ok := slotLine(lines[i], slotStart)
-		if !ok {
-			got, atEnd, err := plainLine(o, i, lines[i], text)
-			if err != nil {
-				return Joined{}, err
+	if extra, named := overrides[LintersEnable]; named {
+		if text, err = withLinters(string(base), text, extra, o); err != nil {
+			return nil, err
+		}
+	}
+	return []byte(o.Mark + text), nil
+}
+
+// withLinters is text, the joined base, with extra, the project's linters-enable
+// lines, before the line that ends the base's list of linters, at that line's
+// indent. It runs on the joined text, so extra is never read for slot lines. A
+// slot's text may hold such a line too, so the base must have one of its own and
+// the joined text no second: extra never goes before a line of the project's.
+func withLinters(base, text, extra string, o Options) (string, error) {
+	_, own := listEnd(base)
+	at, ends := listEnd(text)
+	if own == 0 || ends == 0 {
+		return "", fmt.Errorf("%s: %w: it names %s, and %s has no %q line of its own to put it before", o.ProjectName, ErrSlots, LintersEnable, o.BaseName, linterListEnd)
+	}
+	if ends > 1 {
+		return "", fmt.Errorf("%s: %w: it names %s, and %s with its slots filled has %d %q lines, not one", o.ProjectName, ErrSlots, LintersEnable, o.BaseName, ends, linterListEnd)
+	}
+	indent, _, _ := strings.Cut(text[at:], linterListEnd)
+	slot := indent + "# slot " + LintersEnable + " begin\n" + indent + "# slot " + LintersEnable + " end\n"
+	lines, _, err := splice.Slots([]byte(slot), map[string][]byte{LintersEnable: []byte(extra)})
+	if err != nil {
+		return "", fmt.Errorf("%s: %w: %w", o.ProjectName, ErrSlots, err)
+	}
+	return text[:at] + string(lines) + text[at:], nil
+}
+
+// listEnd is where the first line that ends a list of linters starts in text,
+// and how many such lines text has.
+func listEnd(text string) (first, count int) {
+	at := 0
+	for line := range strings.Lines(text) {
+		if strings.TrimSpace(line) == linterListEnd {
+			if count == 0 {
+				first = at
 			}
-			out = append(out, got...)
-			placed = placed || atEnd
-			continue
+			count++
 		}
-		if seen[name] {
-			return Joined{}, fmt.Errorf("%s: %w: slot %s is there twice", o.BaseName, ErrSlots, name)
-		}
-		seen[name] = true
-		end := slices.IndexFunc(lines[i+1:], func(l string) bool { n, _, ok := slotLine(l, slotEnd); return ok && n == name })
-		if end < 0 {
-			return Joined{}, fmt.Errorf("%s: %w: slot %s is never ended", o.BaseName, ErrSlots, name)
-		}
-		filled, err := fill(o, name, indent, lines[i+1:i+1+end], text)
-		if err != nil {
-			return Joined{}, err
-		}
-		spans = append(spans, Span{Name: name, First: len(out) + 1, Last: len(out) + len(filled)})
-		out = append(out, filled...)
-		i += end + 1
+		at += len(line)
 	}
-	if err := fits(o, seen, text); err != nil {
-		return Joined{}, err
-	}
-	if _, named := text[LintersEnable]; named && !placed {
-		return Joined{}, fmt.Errorf("%s: %w: it names %s, and %s has no %q line to put it before", o.ProjectName, ErrSlots, LintersEnable, o.BaseName, linterListEnd)
-	}
-	return Joined{Text: []byte(strings.Join(out, "")), Spans: spans}, nil
+	return first, count
 }
 
-// plainLine is the lines a line outside every slot becomes: itself, with the
-// project's linters-enable text before it when it ends the list of linters
-// (atEnd). A line that ends a slot nobody begun is refused.
-func plainLine(o Options, i int, line string, text map[string]string) (out []string, atEnd bool, err error) {
-	if _, _, stray := slotLine(line, slotEnd); stray {
-		return nil, false, fmt.Errorf("%s: %w: line %d ends a slot that was not begun", o.BaseName, ErrSlots, i+1)
-	}
-	extra, named := text[LintersEnable]
-	if named && strings.TrimSpace(line) == linterListEnd {
-		return append(indented(extra, line[:len(line)-len(strings.TrimLeft(line, " "))]), line), true, nil
-	}
-	return []string{line}, false, nil
-}
-
-// fill is the lines a slot becomes: the caller's, the project's text for it, or
-// the base's default in body.
-func fill(o Options, name, indent string, body []string, text map[string]string) ([]string, error) {
-	given, named := text[name]
-	if o.Fill != nil {
-		if lines, handled, err := o.Fill(name, indent, body, given, named); handled || err != nil {
-			return lines, err
-		}
-	}
-	if named {
-		if o.Expand != nil {
-			given = o.Expand(given)
-		}
-		return indented(given, indent), nil
-	}
-	return body, nil
-}
-
-// fits holds the project's slots to the base's: each one named is in the base,
-// and each one the caller requires is there.
-func fits(o Options, seen map[string]bool, text map[string]string) error {
-	for _, name := range slices.Sorted(maps.Keys(text)) {
-		if !seen[name] && name != LintersEnable {
-			return fmt.Errorf("%s: %w: %s names slot %s, which %s does not have", o.ProjectName, ErrSlots, name, name, o.BaseName)
-		}
-	}
-	for _, name := range o.Required {
-		if !seen[name] {
-			return fmt.Errorf("%s: %w: it has no slot %s, which the table fills", o.BaseName, ErrSlots, name)
-		}
-	}
-	return nil
-}
-
-// slotLine reads a slot line of the given kind: its name and its indent.
-func slotLine(l, kind string) (name, indent string, ok bool) {
-	trimmed := strings.TrimSpace(l)
-	if !strings.HasPrefix(trimmed, slotBegin) || !strings.HasSuffix(trimmed, kind) {
-		return "", "", false
-	}
-	name = strings.TrimSuffix(strings.TrimPrefix(trimmed, slotBegin), kind)
-	if name == "" || strings.ContainsAny(name, " \t") {
-		return "", "", false
-	}
-	return name, l[:len(l)-len(strings.TrimLeft(l, " "))], true
-}
-
-// Indented is text's lines, each behind indent unless it is empty.
-func Indented(text, indent string) []string { return indented(text, indent) }
-
-func indented(text, indent string) []string {
-	if text == "" {
-		return nil
-	}
-	lines := strings.SplitAfter(strings.TrimSuffix(text, "\n"), "\n")
-	for i, l := range lines {
-		if strings.TrimSpace(l) != "" {
-			lines[i] = indent + l
-		}
-	}
-	lines[len(lines)-1] = strings.TrimSuffix(lines[len(lines)-1], "\n") + "\n"
-	return lines
-}
-
-// projectText reads the project file: a mapping from slot name to text.
-func projectText(project []byte) (map[string]string, error) {
+// Overrides reads the project file, named name in an error: a mapping from slot
+// name to text.
+func Overrides(project []byte, name string) (map[string]string, error) {
 	v, err := ordered.ParseYAML(project)
 	if err != nil {
-		return nil, fmt.Errorf("parse the project file: %w", err)
+		return nil, fmt.Errorf("%s: parse the project file: %w", name, err)
 	}
 	m, ok := v.(*ordered.Map)
 	if !ok {
-		return nil, fmt.Errorf("%w: it is not a mapping of slot names to text", ErrSlots)
+		return nil, fmt.Errorf("%s: %w: it is not a mapping of slot names to text", name, ErrSlots)
 	}
 	out := map[string]string{}
 	for _, k := range m.Keys() {
 		s, isText := m.Val(k).(string)
 		if !isText {
-			return nil, fmt.Errorf("%w: slot %s is not text", ErrSlots, k)
+			return nil, fmt.Errorf("%s: %w: slot %s is not text", name, ErrSlots, k)
 		}
 		out[k] = s
 	}

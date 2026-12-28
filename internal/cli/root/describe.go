@@ -14,13 +14,13 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/go-files/splice"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/exit"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/rendered"
 )
 
 // Paths of the generated documents, from the repository's root.
@@ -60,7 +60,7 @@ func Documents(ctx context.Context, readme []byte) ([]Document, error) {
 	if err != nil {
 		return nil, err
 	}
-	spliced, err := splice(readme, readmeTable(reg))
+	spliced, err := withTable(readme, readmeTable(reg))
 	if err != nil {
 		return nil, err
 	}
@@ -71,9 +71,9 @@ func Documents(ctx context.Context, readme []byte) ([]Document, error) {
 	}, nil
 }
 
-// splice replaces what stands between the README's markers by table.
-func splice(readme []byte, table string) ([]byte, error) {
-	out, err := rendered.Splice(readme, ReadmeBegin, ReadmeEnd, []byte("\n"+table+"\n"))
+// withTable is the README with table between its markers.
+func withTable(readme []byte, table string) ([]byte, error) {
+	out, err := splice.Splice(readme, ReadmeBegin, ReadmeEnd, []byte("\n"+table+"\n"))
 	if err != nil {
 		return nil, fmt.Errorf("%s has no command table between its markers %s: %w", ReadmeFile, ReadmeBegin, err)
 	}

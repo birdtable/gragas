@@ -11,6 +11,7 @@ coverage TestTheCoverageGoldens
 docs TestTheDocsCommandGoldens
 explorer TestExplorerWritesARulebookMarkedUnreleased
 handbook TestTheHandbookReadsInAnyFolder
+tags TestTagsAreAddedToThePinAndOnlyDeclaredOnes
 tools TestTheToolsGoldens
 init TestInitThenValidateEndsDoneWithZeroRules
 check TestTheCheckGoldens

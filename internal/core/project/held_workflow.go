@@ -72,19 +72,17 @@ func (ws Words) jobTexts(h model.HeldCheck, data []byte, folder string) ([]heldT
 		return nil, fault(why)
 	}
 	var out []heldText
-	skipped, named, wrote := "", false, false
-	moved := ws.movesGoPath(top, job)
-	for _, step := range ordered.Maps(job.List("steps")) {
+	skipped, named := "", false
+	moved, steps := ws.movesGoPath(top, job), ordered.Maps(job.List("steps"))
+	write := ws.firstWrite(steps, moved)
+	for i, step := range steps {
 		text, ok := step.Val("run").(string)
 		if !ok {
 			continue
 		}
 		why := first(onCondition(step), carried(step, "its step has ", "continue-on-error"))
 		why = first(why, first(elsewhere(top, job, step, folder), stepShell(top, job, step)))
-		if wrote {
-			why = first(why, written)
-		}
-		wrote = wrote || ws.writesEnv(step, moved)
+		why = first(why, write.stops(i))
 		if why = first(why, shellEnv(step)); why == "" && strings.Contains(text, "${{") {
 			why = "its step's text holds a ${{ }}, which the CI fills in before a shell reads it, with whatever stands there: hand the value over in env"
 		}
@@ -97,9 +95,20 @@ func (ws Words) jobTexts(h model.HeldCheck, data []byte, folder string) ([]heldT
 		}
 	}
 	if skipped != "" && !named {
+		// the step holds the command and nothing but the write spoils it
+		if skipped == write.why {
+			return nil, &writtenError{fault(skipped), write.step}
+		}
 		return nil, fault(skipped)
 	}
 	return out, nil
+}
+
+// writtenError is the fault of a job whose command stands in a step, and only
+// an earlier step, after, that writes the PATH or the environment spoils it.
+type writtenError struct {
+	error
+	after string
 }
 
 // writtenTwice is a key some mapping in v holds twice, empty where none does.

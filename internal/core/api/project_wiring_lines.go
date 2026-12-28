@@ -130,7 +130,7 @@ func runLine(tool string, w *modelplugin.Wiring) (string, error) {
 	if w == nil || w.RunLine == nil {
 		return "", nil
 	}
-	text, err := modelplugin.Fill(*w.RunLine, map[string]string{"tool": tool})
+	text, err := modelplugin.FillLine(*w.RunLine, map[string]string{"tool": tool})
 	if err != nil {
 		return "", fmt.Errorf("the run line of %s: %w", tool, err)
 	}

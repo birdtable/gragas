@@ -1,0 +1,36 @@
+$ gragas upgrade --fresh
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+What changes
+  the lock moves from release 0.9.0 to 1.0.0 of fixture-parent: a major release
+  release 1.0.0 is the target: the release .gragas/pin.json names
+  release 1.0.0 is held to fingerprint
+  t2:006a0c20dc08adc1a92d82f15a7a1ba9815a39f11ee322fc8d5e2d323ec8224e, which its
+  tag states
+  release 1.0.0 is not withdrawn, as the source's list says now
+  rule std.errors.2: should to must
+  rule std.errors.3: active to retired
+
+Consumer actions
+  none is known: release 1.0.0 ships no changelog.json
+
+What is written where
+  .gragas/.gitignore: git does not take this machine's state file, state.json,
+  holds.json, which check makes, or the folder runs/
+  .gragas/.gitattributes: git checks out gragas's records with LF line ends
+  .gragas/waivers.jsonl: 0 waivers re-keyed, and 1 redundant waiver kept and
+  marked closed
+  .gragas/lock.json: release 1.0.0, its commit, its fingerprint and the digest
+  of each of its files
+  .gragas/history.jsonl: one line for this yes
+
+Re-keyed or orphaned
+  waiver w-1 of std.errors.3 for internal/legacy: redundant, and closed:
+  std.errors.3 is retired in 1.0.0
+
+  declined   nothing was changed: --fresh replaces a file only after a yes at a
+  terminal
+    gragas help upgrade
+--- stderr

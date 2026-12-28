@@ -16,6 +16,8 @@
   gragas query --file main.go                            list the rules for a file
   gragas schema                                          list the tables
   gragas schema rules                                    list one table's columns
+  gragas tags add <tag>                                  show the rules that would begin to apply
+  gragas tags remove <tag> --apply                       take it out of the pin
   gragas preset                                          show the preset files that are new or differ
   gragas preset --check                                  name each file that differs, writing nothing
   gragas docs --profile docusaurus --out site/docs       write the pages into site/docs

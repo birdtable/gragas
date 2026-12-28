@@ -86,7 +86,7 @@ type proveWriting struct {
 	// stuck is why each tool cannot be run beside the folder it loads from,
 	// by the tool's name.
 	stuck map[string]string
-	// switched writes a job's config with options off.
+	// switched writes a job's config with options flipped.
 	switched proof.Switched
 	planned  proof.Planned
 	old      []byte
@@ -128,6 +128,7 @@ func (w proveWriting) write(ctx context.Context, out Proved) (Proved, error) {
 	name := func(j proof.Job, err error) {
 		named = append(named, gateFinding(model.GateProofFailing, j.Tool, "", 0, fmt.Sprintf("%s %s: %v", j.Tool, j.Version, err), "change that example until the binding reports it, or delete it"))
 	}
+	w.sayOneFile()
 	out.Unsaid = unsaid(w.planned.Jobs, w.served)
 	for _, name := range out.Unsaid {
 		if w.ask.Hint != nil {

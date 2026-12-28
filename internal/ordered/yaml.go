@@ -257,6 +257,9 @@ func (c *converter) convertMap(n *yaml.Node, depth int) (any, error) {
 		if kn.Tag == "!!merge" {
 			return nil, syntax("line %d: merge keys (<<) are not supported; write the keys out", kn.Line)
 		}
+		if err := keyKind(kn); err != nil {
+			return nil, err
+		}
 		k, err := c.key(kn, depth)
 		if err != nil {
 			return nil, err
@@ -291,6 +294,21 @@ func keyShown(k any) string {
 		return Repr(k)
 	}
 	return kind + ", not shown; quote it if it is text"
+}
+
+// keyKind refuses a key that is a mapping or a list by its kind, before it is
+// converted: what is inside it is never named.
+func keyKind(kn *yaml.Node) error {
+	var k any
+	switch kn.Kind {
+	case yaml.MappingNode:
+		k = (*Map)(nil)
+	case yaml.SequenceNode:
+		k = []any(nil)
+	default:
+		return nil
+	}
+	return syntax("line %d: a mapping key must be a string, got %s", kn.Line, docWord(keyShown(k)))
 }
 
 // key converts a mapping's key node.

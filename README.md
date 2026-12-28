@@ -119,6 +119,7 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas explain` | Explain a rule or a tool entry by what is bound to it |
 | `gragas query` | Answer one question about the rules, asked in SQL |
 | `gragas schema` | List the tables and columns a query reads |
+| `gragas tags` | Add or remove a tag of the project's pin. Takes add, remove |
 | `gragas preset` | Write every tool's preset from the rulebook's bindings |
 | `gragas docs` | Write the rulebook's pages for a docs site into a folder |
 | `gragas explorer` | Write the explorer for this rulebook into a folder |
@@ -140,6 +141,8 @@ Every command gragas has, from one registry. The full table, with where each run
 | `gragas cache` | List what gragas keeps in its cache or clear it. Takes list, clear |
 
 <!-- commands:end -->
+
+After `gragas init`, `upgrade` or `preset` writes files into `.gragas/presets`, add them to git, with the `git add` the run ends on, before `gragas check`: check holds a placed file only once git tracks it.
 
 A project in a folder below its repository's root is not served yet where a tool needs a line in its config, as ESLint, the TypeScript compiler and ast-grep do. Set gragas up at the repository's root: run `gragas init` there and the install lines it prints. `gragas check` then reads the tools' configs at the root; a `tsconfig.json` in a folder that is no package's is not read.
 

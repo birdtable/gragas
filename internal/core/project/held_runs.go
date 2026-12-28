@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
@@ -83,6 +84,7 @@ func runs(t heldText, command string) (ok bool, why string) {
 	if why := noShell(t.text); why != "" {
 		return false, why
 	}
+	t.text = plugin.SameQuotes(t.text, command)
 	// the line reader reads no $( ), so each one the command itself writes is
 	// one word, in the command and in the text
 	for i, s := range substitution.FindAllString(command, -1) {

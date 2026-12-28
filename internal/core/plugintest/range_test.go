@@ -423,6 +423,10 @@ func filesReadPlugin(drop string) *porttest.StandinPlugin {
 // plugin's recording holds it beside or in place of a run.
 const readOf = `{"cut":false,"files":[{"data":{"text":"id: from-rules-a\n"},"path":"rules/a.yml"}],"kind":"read","round":0,"step":0}`
 
+// readOwn is a recorded read of the golden's own file, which a recording with a
+// run holds where its run was made over the preset.
+const readOwn = `{"cut":false,"files":[{"data":{"text":"# MARK\nk: 1\n"},"path":"p.yml"}],"kind":"read","round":0,"step":0}`
+
 // withReadRecording is a bundle whose recorded have holds the result of
 // reading another rule file and no run, as a files-read plugin's does.
 func withReadRecording(t *testing.T, p *porttest.StandinPlugin) plugintest.Bundle {
@@ -461,8 +465,9 @@ func TestTheRoundTripKeepsTheReadOfTheFilesInsideTheContract(t *testing.T) {
 	inner := p.OnEntries
 	var seen []plugin.Result
 	p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+		// the case's own replay holds the file in its config too; the read-back does not
 		for _, r := range in.Have {
-			if r.Kind == plugin.KindRead && len(r.Files) > 0 && r.Files[0].Path == "p.yml" {
+			if r.Kind == plugin.KindRead && len(r.Files) > 0 && r.Files[0].Path == "p.yml" && len(in.Config) == 0 {
 				seen = append(seen, r)
 			}
 		}
@@ -472,7 +477,7 @@ func TestTheRoundTripKeepsTheReadOfTheFilesInsideTheContract(t *testing.T) {
 	b.Plugin = opened(t, p)
 	for i, c := range b.Cases {
 		if c.Name == "1-entries" {
-			b.Cases[i].Request = []byte(strings.Replace(string(c.Request), ran, strings.Replace(ran, `"round":0`, `"round":2`, 1)+","+readOf, 1))
+			b.Cases[i].Request = []byte(strings.Replace(string(c.Request), ran, strings.Replace(ran, `"round":0`, `"round":2`, 1)+","+readOwn, 1))
 		}
 	}
 	if got := run(t, resave(b)); got[23].Status != model.CheckPassed {
@@ -498,7 +503,7 @@ func TestTheRoundTripSaysWhenNoStepIsLeftForTheFiles(t *testing.T) {
 	for i, c := range b.Cases {
 		if c.Name == "1-entries" {
 			last := strings.Replace(strings.Replace(ran, `"round":0`, `"round":2`, 1), `"step":0`, `"step":15`, 1)
-			b.Cases[i].Request = []byte(strings.Replace(string(c.Request), ran, last+","+readOf, 1))
+			b.Cases[i].Request = []byte(strings.Replace(string(c.Request), ran, last+","+readOwn, 1))
 		}
 	}
 	got := run(t, resave(b))
@@ -522,7 +527,7 @@ func TestARunPluginIsGivenThePresetOnceInItsConfig(t *testing.T) {
 		wantRead  bool
 	}{
 		{"a recorded run", ran, false},
-		{"a recorded run and a read", ran + "," + readOf, true},
+		{"a recorded run and a read", ran + "," + readOwn, true},
 	} {
 		p := standin()
 		inner := p.OnEntries
@@ -556,7 +561,8 @@ func TestARunPluginIsGivenThePresetOnceInItsConfig(t *testing.T) {
 		for i, k := range b.Cases {
 			switch k.Name {
 			case "1-entries":
-				b.Cases[i].Request = []byte(strings.Replace(string(k.Request), ran, c.recording, 1))
+				request := strings.Replace(string(k.Request), ran, c.recording, 1)
+				b.Cases[i].Request = []byte(strings.ReplaceAll(request, "# MARK\\nk: 1\\n", "# MARK\\n"+big+"\\nk: 1\\n"))
 			case "7-build":
 				b.Cases[i].Response = []byte(strings.Replace(string(k.Response), "# MARK\\nk: 1\\n", "# MARK\\n"+big+"\\nk: 1\\n", 1))
 			}
@@ -617,7 +623,8 @@ func TestAPresetTheReadGlobMatchesIsHandedOverOnce(t *testing.T) {
 	for i, k := range b.Cases {
 		switch k.Name {
 		case "1-entries":
-			b.Cases[i].Request = []byte(strings.Replace(string(k.Request), ran, ran+","+readOf, 1))
+			request := strings.Replace(string(k.Request), ran, ran+","+readOwn, 1)
+			b.Cases[i].Request = []byte(strings.ReplaceAll(request, "# MARK\\nk: 1\\n", "# MARK\\n"+big+"\\nk: 1\\n"))
 		case "7-build":
 			b.Cases[i].Response = []byte(strings.Replace(string(k.Response), "# MARK\\nk: 1\\n", "# MARK\\n"+big+"\\nk: 1\\n", 1))
 		}
@@ -733,7 +740,7 @@ func TestThePlanIsAskedAsTheEngineAsksIt(t *testing.T) {
 	b.Plugin = opened(t, p)
 	for i, c := range b.Cases {
 		if c.Name == "1-entries" {
-			b.Cases[i].Request = []byte(strings.Replace(string(c.Request), ran, ran+","+readOf, 1))
+			b.Cases[i].Request = []byte(strings.Replace(string(c.Request), ran, ran+","+readOwn, 1))
 		}
 	}
 	run(t, resave(b))

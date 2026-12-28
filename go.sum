@@ -26,8 +26,8 @@ github.com/atotto/clipboard v0.1.4 h1:EH0zSVneZPSuFR11BlR9YppQTVDbh5+16AmcJi4g1z
 github.com/atotto/clipboard v0.1.4/go.mod h1:ZY9tmq7sm5xIbd9bOK4onWV4S6X0u6GY7Vn0Yu86PYI=
 github.com/aymanbagabas/go-udiff v0.4.1 h1:OEIrQ8maEeDBXQDoGCbbTTXYJMYRCRO1fnodZ12Gv5o=
 github.com/aymanbagabas/go-udiff v0.4.1/go.mod h1:0L9PGwj20lrtmEMeyw4WKJ/TMyDtvAoK9bf2u/mNo3w=
-github.com/birdtable/go-console v0.25.2 h1:vGYUXhwc1FlESwXGrZ8Cv+ywuATuC+J3c4PmbE1uKnQ=
-github.com/birdtable/go-console v0.25.2/go.mod h1:gSLQH9tnl/hIqMEpcmJjrc1X2AbnGlgkZLvuqrWqgAI=
+github.com/birdtable/go-console v0.27.0 h1:O1P1tF657ZKxgBXoWafruy4IzBD1Kgwfips5/+5sl9U=
+github.com/birdtable/go-console v0.27.0/go.mod h1:5AFJ0jeQgbYsBziF7TD7nNPs2j34DuBVaLZCRhCb4yI=
 github.com/birdtable/go-files v0.37.0 h1:7mX7eVegfOMm+6cGe1cY5zgkvE0hWcUDA/epejJzwu4=
 github.com/birdtable/go-files v0.37.0/go.mod h1:AxFbIfcaHk7Q8v9/UVt/DPly74qUtg352PQ0Nbm9Qd8=
 github.com/birdtable/go-gitrun v0.9.1 h1:u490Qhooul+ImKlwwfyvyNh8ZOBFNjBLEObomvq/MSE=
@@ -36,8 +36,8 @@ github.com/birdtable/go-proc v0.51.0 h1:wNdqfq9g/SyVKXi78FPRkpmqTj4MsK/KmPMOYPH+
 github.com/birdtable/go-proc v0.51.0/go.mod h1:vM365kpBKXJdtrGv7CQBYVvJ298nu8Yq10GroUbzzQA=
 github.com/birdtable/go-run v0.12.2 h1:XHdSn6BQPVENDKc/TZg9oGN7tV29JhZBB4xcgK83KM8=
 github.com/birdtable/go-run v0.12.2/go.mod h1:zxJT6UZK7PujCMVpzu0P1S/reCa9ZeW4g4/49b0f690=
-github.com/birdtable/go-shell v0.2.1 h1:8U9RZfXzzicRKpO6r8ewb661rsoGBVC2gOnvu0/1+tM=
-github.com/birdtable/go-shell v0.2.1/go.mod h1:W0uEVIDiP5m7YKTDssKvjL7DAlASNWAS//cDzzYTOyE=
+github.com/birdtable/go-shell v0.7.0 h1:RekqgN/GKBlsHMjd0L0nGjWurFcwU0gPcuXV9CYvmQ4=
+github.com/birdtable/go-shell v0.7.0/go.mod h1:pXmCdeL2sEN6c4nlRoG4vdk/zpMH3DRMPXSQisuhPig=
 github.com/birdtable/go-socket v0.9.4 h1:2VYQQgN6z7O05x5iNzHX6GxDy5Rrv4fVnGd7CguAfbw=
 github.com/birdtable/go-socket v0.9.4/go.mod h1:3Zdhcup89//b8E1rWAiUjGVWboKK1hEh+bHPhkQYu3s=
 github.com/birdtable/go-sql v0.7.1 h1:jxWe69HgQJF6Tq8x9orK6JuAgRfF3MFsTwxOgLweX20=

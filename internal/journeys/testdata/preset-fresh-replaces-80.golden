@@ -1,0 +1,23 @@
+$ gragas preset --fresh
+--- exit 6
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+files the release places
+  .gragas/presets/golangci-lint/standin.conf: replaced by the release's, for
+  golangci-lint
+  the file placed for golangci-lint leaves out base.errors.1, base.errors.2,
+  base.naming.1, go.errors.1, go.layout.2, for a target the tool's plugin
+  doesn't cover
+  golangci-lint can't do value of go.errors.3: the standin writes none
+  .gragas/presets/golangci-lint/standin.conf is replaced by the release's, and
+  what it holds that would go is "# a line of the team's own", "# and one more"
+
+what is written where
+  replace .gragas/presets/golangci-lint/standin.conf
+  append to .gragas/history.jsonl
+
+  declined   nothing was changed: --fresh replaces a file only after a yes at a
+  terminal
+    gragas help preset
+--- stderr

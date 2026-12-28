@@ -125,6 +125,10 @@ const (
 	// the memory the host holds for one call. A guest built by Go lists at
 	// most 65,535.
 	PollLimit = 1 << 16
+	// PartLimit is the most parts one read or write may list (fd_read,
+	// fd_pread, fd_write and fd_pwrite). It is part of how a call ends near
+	// TimeLimit. A guest built by Go lists one.
+	PartLimit = 1 << 10
 )
 
 // compileWorkers is how many of wazero's workers compile a module. With more

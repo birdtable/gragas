@@ -62,8 +62,8 @@ func TestCIAsksNoStepOfAToolOfAnotherPart(t *testing.T) {
 				t.Fatal(err)
 			}
 			asked := false
-			for _, f := range ofKind(got, model.GateNotJudged) {
-				asked = asked || strings.Contains(f.Msg, `no CI step runs "standin run"`)
+			for _, f := range ofKind(got, model.GateWiringMissing) {
+				asked = asked || strings.Contains(f.Msg, "standin holds ")
 			}
 			if asked != c.asked {
 				t.Errorf("asked %v, want %v: %+v %+v", asked, c.asked, got.Findings, got.NotChecked)

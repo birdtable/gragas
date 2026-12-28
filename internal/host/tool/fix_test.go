@@ -21,7 +21,10 @@ import (
 // Planted: runFix saying every fix in words (the dialect row red); runFix
 // returning Quote's line whatever its error (the refused row red, an empty
 // line where the step should be); runFix joining the words bare, as the old
-// fix did (the refused row red, the escape raw).
+// fix did (the refused row red, the escape raw); Quote writing cmd's program
+// as it writes the other words, ^"/a b/lint-a^" (the cmd row red: behind the
+// caret cmd does not see the quote, cuts the name at the space and starts
+// another program).
 func TestAVersionRunsFixIsALineForTheDialectOrTheStepInWords(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -32,6 +35,8 @@ func TestAVersionRunsFixIsALineForTheDialectOrTheStepInWords(t *testing.T) {
 	}{
 		"a dialect and an argv it quotes": {shell.POSIX, "/a b/it's", []string{"--version"},
 			`run '/a b/it'\''s' --version and fix what it says`},
+		"cmd and a program with a space": {shell.Cmd, "/a b/lint-a", []string{"--version"},
+			`run "/a b/lint-a" --version and fix what it says`},
 		"no dialect": {0, "/tools/lint-a", []string{"--version"},
 			`run the program at "/tools/lint-a" with the words "--version" and fix what it says`},
 		"a dialect and an argv it refuses": {shell.POSIX, "/tools/lint-a", []string{"--ver\x1bsion"},

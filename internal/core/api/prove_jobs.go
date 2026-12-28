@@ -98,7 +98,7 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 // key sets on each job what its cells are keyed by beside the tool: the
 // engine as the ask judges, the run level, the ask's for a job that has none
 // of its own (byName), the digest of the checker code the
-// book's bindings name, read below dir, the rulebook's folder, the digest
+// book's bindings name, read where checkerHome says, the digest
 // of the bundle of the job's plugin, as the lock of the root names it under
 // the ref the plugin was opened by (refOf), and, for a plugin that names
 // resolve_from, the folder a run links and the pinned packages found in it
@@ -106,11 +106,11 @@ func foundVersion(ctx context.Context, p port.Ports, ask ProveAsk, tool string, 
 // and the other tools go on. The jobs are planned as RunHeld
 // keys the cells it writes, so a cell is stale under another way of judging, another
 // level, other checker code or another bundle of its plugin.
-func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]model.PluginRef, jobs []proof.Job) error {
+func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]model.PluginRef, jobs []proof.Job) (map[string]model.Digest, error) {
 	p, ask := w.p, w.ask
-	code, err := proof.CheckerCode(w.rep.say, p.Tree, dir, w.rep.Book.Rules)
+	code, err := proof.CheckerCode(w.rep.say, p.Tree, w.rep.checkerHome(ask.Root, dir), w.rep.Book.Rules)
 	if err != nil {
-		return fmt.Errorf("read the checkers' code: %w", err)
+		return nil, fmt.Errorf("read the checkers' code: %w", err)
 	}
 	bundle := map[string]model.Digest{}
 	for i, j := range jobs {
@@ -119,7 +119,7 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 			ref := refOf[j.Tool]
 			b, err := p.Bundles.Read(ctx, string(ask.Root), ref)
 			if err != nil {
-				return fmt.Errorf("the bundle of the plugin %s %s could not be read: %w", ref.Name, ref.Version, err)
+				return nil, fmt.Errorf("the bundle of the plugin %s %s could not be read: %w", ref.Name, ref.Version, err)
 			}
 			d, bundle[j.Tool] = b.Locked, b.Locked
 		}
@@ -134,7 +134,7 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 			w.stuck[j.Tool] = err.Error()
 		}
 	}
-	return nil
+	return code, nil
 }
 
 // provedElsewhere is the cells of grid no job of jobs is for, kept as they

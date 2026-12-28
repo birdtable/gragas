@@ -124,6 +124,7 @@
         "keeping-a-project-current",
         "move-to-a-newer-release",
         "write-the-placed-files-again",
+        "change-the-projects-tags",
         "record-an-exception",
         "count-a-debt-down"
       ],
@@ -132,8 +133,8 @@
       "omitted": [],
       "path": "handbook/keeping-a-project-current.md",
       "rules": [],
-      "source_hash": "sha256:96f132d762aa643c992d1924896b6ba017064005b32c8c727cb5f084b0f700b9",
-      "written_hash": "sha256:96f132d762aa643c992d1924896b6ba017064005b32c8c727cb5f084b0f700b9"
+      "source_hash": "sha256:47933d2fdea51bdcf7b5e63a2b39e66c06a987325d667d011f6ae118b1435d18",
+      "written_hash": "sha256:47933d2fdea51bdcf7b5e63a2b39e66c06a987325d667d011f6ae118b1435d18"
     },
     {
       "anchors": [

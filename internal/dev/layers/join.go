@@ -1,18 +1,20 @@
 package layers
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/birdtable/go-files/splice"
 
 	"github.com/birdtable/gragas/internal/slots"
 )
 
 // The lint file is written whole from three inputs: the shared base, the
-// project's overrides and this table. The slot lines and the join of the three
-// are internal/slots', the one reader of them, which gragas preset joins a
-// project's own file with; this table fills the slots only gragas's own
-// repository has, the layer rows and the Clock and program exclusions, whether
+// project's overrides and this table. The join is internal/slots'; this table
+// adds the overrides of the slots only gragas's own repository has, the layer
+// rows, the shared owners' rows and the Clock and program exclusions, whether
 // or not the project names them.
 
 // The slots the table fills. A project's text for layer-rows is the comment
@@ -44,65 +46,81 @@ var ErrSlots = slots.ErrSlots
 // in place and filled: what gragas-dev writes to the file the table names.
 // Its first line is LintMark, in place of the preset's mark the base opens with.
 func (t *Table) Join(base, project []byte) ([]byte, error) {
-	j, err := slots.Join(base, project, slots.Options{
-		Mark:        LintMark,
-		BaseName:    t.LintBase,
-		ProjectName: t.LintProject,
-		Expand:      t.expand,
-		Fill:        t.fill,
-		Required:    []string{SlotLayerRows, SlotExclusions, SlotSharedCalls, SlotSharedImports},
-	})
+	text, err := slots.Overrides(project, t.LintProject)
 	if err != nil {
 		return nil, fmt.Errorf("%w", err)
 	}
-	return t.Lint(j.Text)
+	for name, s := range text {
+		text[name] = strings.ReplaceAll(s, ProgramsToken, t.ProgramGlobs())
+	}
+	if base, err = t.fill(base, text); err != nil {
+		return nil, err
+	}
+	joined, err := slots.Join(base, text, slots.Options{Mark: LintMark, BaseName: t.LintBase, ProjectName: t.LintProject})
+	if err != nil {
+		return nil, fmt.Errorf("%w", err)
+	}
+	return t.Lint(joined)
 }
 
-// fill is the lines a slot the table owns becomes, with handled true; any
-// other slot is the join's.
-func (t *Table) fill(name, indent string, body []string, given string, named bool) ([]string, bool, error) {
-	switch name {
-	case SlotExclusions:
-		if named {
-			return nil, true, fmt.Errorf("%s: %w: slot %s is filled from %s and takes no text", t.LintProject, ErrSlots, name, File)
+// fill puts the text of each slot the table owns into the project's overrides:
+// the marker lines its blocks are written between. All but layer-rows refuse a
+// text of the project's; layer-rows keeps it, before the markers. Where the
+// project names no layer-rows, the slot keeps the base's own lines as they are,
+// and the markers follow them in the base fill answers.
+func (t *Table) fill(base []byte, text map[string]string) ([]byte, error) {
+	for _, own := range []struct{ name, from, marks string }{
+		{SlotExclusions, File, t.exclusionMarks()},
+		{SlotSharedCalls, SharedFile, CallsBeginMark + "\n" + CallsEndMark + "\n"},
+		{SlotSharedImports, SharedFile, ImportsBeginMark + "\n" + ImportsEndMark + "\n"},
+	} {
+		if _, named := text[own.name]; named {
+			return nil, fmt.Errorf("%s: %w: slot %s is filled from %s and takes no text", t.LintProject, ErrSlots, own.name, own.from)
 		}
-		return t.exclusionMarks(indent), true, nil
-	case SlotSharedCalls, SlotSharedImports:
-		if named {
-			return nil, true, fmt.Errorf("%s: %w: slot %s is filled from %s and takes no text", t.LintProject, ErrSlots, name, SharedFile)
-		}
-		if name == SlotSharedCalls {
-			return []string{indent + CallsBeginMark + "\n", indent + CallsEndMark + "\n"}, true, nil
-		}
-		return []string{indent + ImportsBeginMark + "\n", indent + ImportsEndMark + "\n"}, true, nil
-	case SlotLayerRows:
-		lead := body
-		if named {
-			lead = slots.Indented(t.expand(given), indent)
-		}
-		return append(slices.Clone(lead), indent+BeginMark+"\n", indent+EndMark+"\n"), true, nil
+		text[own.name] = own.marks
 	}
-	return nil, false, nil
+	rows, named := text[SlotLayerRows]
+	if !named {
+		if marked, ok := markRows(base); ok {
+			return marked, nil
+		}
+	}
+	if rows != "" && !strings.HasSuffix(rows, "\n") {
+		rows += "\n"
+	}
+	text[SlotLayerRows] = rows + BeginMark + "\n" + EndMark + "\n"
+	return base, nil
+}
+
+// markRows is base with the layer rows' marker lines before the end line of its
+// layer-rows slot, at the slot's indent, and every other byte as it was. It
+// answers false for a base that lacks the slot or whose slots are broken, which
+// slots.Join then refuses.
+func markRows(base []byte) ([]byte, bool) {
+	_, spans, err := splice.Slots(base, nil)
+	at := slices.IndexFunc(spans, func(s splice.Span) bool { return s.Name == SlotLayerRows })
+	if err != nil || at < 0 {
+		return nil, false
+	}
+	// A span counts no slot line: above this slot's end line, base also has the
+	// two of each slot before it and its own begin line.
+	end := spans[at].Last + 2*at + 1
+	marks := []byte(spans[at].Indent + BeginMark + "\n" + spans[at].Indent + EndMark + "\n")
+	return bytes.Join(slices.Insert(bytes.SplitAfter(base, []byte("\n")), end, marks), nil), true
 }
 
 // exclusionMarks are the marker pairs of the exclusions the table fills, for
 // the blocks it has: the Clock adapter's and the programs' adapters', and
 // the shared owners', which is there with no row too.
-func (t *Table) exclusionMarks(indent string) []string {
-	var out []string
+func (t *Table) exclusionMarks() string {
+	var out string
 	if t.ClockAdapter() != "" {
-		out = append(out, indent+ClockBeginMark+"\n", indent+ClockEndMark+"\n")
+		out += ClockBeginMark + "\n" + ClockEndMark + "\n"
 	}
 	if len(t.ProgramAdapters()) > 0 {
-		out = append(out, indent+ProgramsBeginMark+"\n", indent+ProgramsEndMark+"\n")
+		out += ProgramsBeginMark + "\n" + ProgramsEndMark + "\n"
 	}
-	out = append(out, indent+OwnersBeginMark+"\n", indent+OwnersEndMark+"\n")
-	return out
-}
-
-// expand is text with the programs' token written out.
-func (t *Table) expand(text string) string {
-	return strings.ReplaceAll(text, ProgramsToken, t.ProgramGlobs())
+	return out + OwnersBeginMark + "\n" + OwnersEndMark + "\n"
 }
 
 // ProgramGlobs are the files of the programs' adapters as depguard globs, each

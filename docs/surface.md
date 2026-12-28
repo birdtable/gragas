@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:8a39a05a4708c062477543db8d099d2db54efb872e093890921c6e779d41e4d0`
+Listing digest: `sha256:ad8d75e485b8daf40d67a644cb538a6bff048b697cf73f4ede5ae24ca47bbd4f`
 
-Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
+Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 
 ## internal/port
 
-192 exported names.
+193 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -70,6 +70,7 @@ Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 - `ErrOwnedTooLong` (var) **internal** - ErrOwnedTooLong is a file over the most the owned read reads, 1 MiB, refused whole.
 - `ErrOwnedWritable` (var) **internal** - ErrOwnedWritable is a file its group or another account can write.
 - `ErrPastCap` (var) **internal** - ErrPastCap is what History.Blob and Blobs answer, matching this, for a file larger than one read hands back.
+- `ErrReachesFile` (var) **internal** - ErrReachesFile is what Rulebook.Select's error matches, with ErrNotSelect, when the engine refuses a query that reaches for a file or an address.
 - `ErrRefused` (var) **internal** - ErrRefused is what a run's error matches, a step's through Steps or a folder Sandbox would not prepare, when what was asked does not fit, and so nothing was started.
 - `ErrRulebookRefused` (var) **internal** - ErrRulebookRefused is what Store.Load's error matches when it refuses the rulebook itself: no tables, a file not in the form a table names, a row that breaks a key, a check that returns a row.
 - `ErrRunOpen` (var) **internal** - ErrRunOpen is a file journal that holds an open run: one a killed process, or a roll-back that failed, left.
@@ -135,7 +136,7 @@ Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 - `Plugins` (type) **internal**: `interface{}` - Plugins is the installed plugins of one root.
 - `Plugins.Judge` (method) **internal**: `func(m plugin.Tool) error` - Judge is what Open holds a manifest's content to past its bundle: the features it needs, the engine's judgement of it and the names a step's environment sets itself.
 - `Plugins.List` (method) **internal**: `func(ctx context.Context, root string) ([]model.PluginRef, error)` - List is the plugins installed under root, in the order of their name and then their version as bytes; none is a nil list and no error.
-- `Plugins.Open` (method) **internal**: `func(ctx context.Context, root string, ref model.PluginRef) (Plugin, error)` - Open is the plugin ref names, its manifest read and its module held to their digest, contract, features, imports and approval.
+- `Plugins.Open` (method) **internal**: `func(ctx context.Context, root string, ref model.PluginRef) (Plugin, error)` - Open is the plugin ref names, its manifest read and its module held to their digest, contract, features and approval.
 - `Plugins.OpenFrom` (method) **internal**: `func(ctx context.Context, from Bundles, root string, ref model.PluginRef) (Plugin, error)` - OpenFrom is Open with the bundle of ref read from the bundles from, once, and held to all that Open holds one to, this machine's approval included: a release a project is about to pin brings its plugins with it, before any lock of the project names them.
 - `Plugins.Try` (method) **internal**: `func(ctx context.Context, m plugin.Tool, wasm []byte) (Trial, error)` - Try is the module wasm of a bundle under test, which no lock names, compiled and held to what a plugin's module is as Open holds it (gragas plugin test, C5), with m the manifest the caller read, or the zero value where it read none: the grants a plan's step is held to.
 - `Ports` (type) **internal**: `` struct{Tree Tree `port:"required"`; Writer Writer `port:"required"`; Lock Lock `port:"required"`; History History `port:"required"`; Remote Remote `port:"required"`; Medium Medium `port:"required"`; Sandbox Sandbox `port:"optional"`; Schema Schema `port:"required"`; Clock Clock `port:"required"`; Assets Assets `port:"required"`; Terminal Terminal `port:"required"`; Owned Owned `port:"required"`; FileNames FileNames `port:"required"`; Trust Trust `port:"required"`; Steps Steps `port:"required"`; Bundles Bundles `port:"required"`; Plugins Plugins `port:"required"`; FileJournal FileJournal `port:"required"`; Dependencies Dependencies `port:"optional"`; Store Store `port:"required"`; Seals Seals `port:"required"`} `` - Ports is every port gragas reaches the world through, filled once by cmd/gragas and handed down.
@@ -314,7 +315,7 @@ Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 - `ChangelogEntry` (type) **internal**: `` struct{Release string `json:"release"`; Entity string `json:"entity"`; Change ChangeKind `json:"change"`; Sentence string `json:"sentence,omitempty"`; ConsumerAction string `json:"consumer_action,omitempty"`; Remedy string `json:"remedy,omitempty"`; Diff string `json:"diff,omitempty"`} `` - ChangelogEntry is one change of one release, with what a project does about it (docs/spec.md S11, S75).
 - `ChangelogRelease` (type) **internal**: `struct{Version string; Date string; Bump string; Note string; Entries []ChangelogEntry; OnTrial []RuleID; Code []ListedChecker}` - ChangelogRelease is one release's entries.
 - `CheckFailed` (const) **internal**: `= "failed"` - CheckFailed is a check that ran and found something wrong.
-- `CheckNotAsked` (const) **internal**: `= "not asked"` - CheckNotAsked is a check the bundle asks nothing of: it is for an operation the manifest does not list in provides.
+- `CheckNotAsked` (const) **internal**: `= "not asked"` - CheckNotAsked is a check the bundle asks nothing of: it is for an operation the manifest does not list in provides, or it is C23 with no package of a build golden that a recording stands for.
 - `CheckNotRun` (const) **internal**: `= "not run"` - CheckNotRun is a check that did not run, and says why in its What.
 - `CheckPassed` (const) **internal**: `= "passed"` - CheckPassed is a check that ran and found nothing wrong.
 - `Checker` (type) **internal**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Tool string `json:"tool"`; Publisher string `json:"publisher"`; Tests string `json:"tests,omitempty"`; Licence string `json:"licence,omitempty"`; From string `json:"from,omitempty"`} `` - Checker is one declaration of checker code in a rulebook (S23, S3): the rulebook's own plugin, analyzer, pattern rule or policy, with its own tests, or an import's artifact the rulebook declares by reference.
@@ -551,7 +552,7 @@ Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 - `GateDiverged` (const) **internal**: `GateKind = "lifecycle field moved two ways"` - GateDiverged is one lifecycle field moved two ways on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to different values, such as one rule promoted on one side and retired on the other.
 - `GateExemption` (const) **internal**: `GateKind = "exemption"` - GateExemption is a row of the project's exemptions that is expired, names a retired rule, or names no rule.
 - `GateExpiredWaiver` (const) **internal**: `GateKind = "expired-waiver"` - GateExpiredWaiver is a waiver of the project's that is written as expired, or whose expiry is before today, and is not closed (spec 16.6).
-- `GateFinding` (type) **internal**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding; Advisory bool `json:"-"`; Counts int `json:"-"`} `` - GateFinding is one finding of the gate.
+- `GateFinding` (type) **internal**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding; Advisory bool `json:"-"`} `` - GateFinding is one finding of the gate.
 - `GateFinding.Fails` (method) **internal**: `func() bool` - Fails says whether f ends a project's check on findings.
 - `GateGap` (const) **internal**: `GateKind = "history gap"` - GateGap is a sequence number no entry holds although a higher one does.
 - `GateGovernance` (const) **internal**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base: no command writes the governance with its entry, so every such change is one made by hand.
@@ -562,7 +563,7 @@ Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 - `GateNames` (const) **internal**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
 - `GateNoAdapter` (const) **internal**: `GateKind = "binding with no adapter"` - GateNoAdapter is a binding to a tool no installed plugin serves, which the identity does not list as hand-written.
 - `GateNoBuildInstalled` (const) **internal**: `GateKind = "no-build-installed"` - GateNoBuildInstalled is a project with a lock and no installed build of the release, where a tool reads its release from one: its plugin says where a build lies and builds nothing.
-- `GateNotJudged` (const) **internal**: `GateKind = "not-judged"` - GateNotJudged is a rule nothing judged, or a setting of a tool's config that differs from the rulebook's where no direction is known or was not read whole.
+- `GateNotJudged` (const) **internal**: `GateKind = "not-judged"` - GateNotJudged is a setting of a tool's config that differs from the rulebook's where no direction is known, or that was not read whole.
 - `GateOldList` (const) **internal**: `GateKind = "upstream list older than the tested version"` - GateOldList is a tool's upstream list read from a version older than the newest the tested set names.
 - `GateOrphanedWaiver` (const) **internal**: `GateKind = "orphaned-waiver"` - GateOrphanedWaiver is a waiver a switch could not re-key to a rule, until a person closes it or re-keys it (S71).
 - `GateOutOfRange` (const) **internal**: `GateKind = "entry outside the adapter's tool range"` - GateOutOfRange is a bound tool whose version the tested set names outside the tool versions its plugin serves.
@@ -868,7 +869,7 @@ Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 - `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Suppressed []SuppressedRule `json:"suppressed,omitzero"`; OwnCounted bool `json:"-"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`; Holds *HoldsRecord `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.HeldByOwnCheck` (method) **internal**: `func() []string` - HeldByOwnCheck is HeldByOwnCheck of the check's rows.
 - `ProjectCheck.Left` (method) **internal**: `func(otherParts bool) (rules, must int)` - Left is how many rules the rows of p leave unchecked for the one reason, otherParts, and how many of those are a must.
-- `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, each must rule nothing judged, and each a missing build left unread.
+- `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, and each must rule a missing build left unread.
 - `ProjectCheck.Unjudged` (method) **internal**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **internal**: `func() Word` - Word is how check ends in a project: not ready when a tool with bindings was not checked, whatever else was found; findings when one of them fails it (GateFinding.Fails); otherwise done.
 - `ProjectCheckID` (func) **internal**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
@@ -2509,3 +2510,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `3ca8a59f4044b7fc8bef6c967ba17cea4f3367ed56b568597dfc86cf9bb6072c` model.ProjectExplained gains Unit and model.ObservedEntry gains Elsewhere, both left out when empty, so explain in a project of several packages says which one it answered for and where an entry stands otherwise.
 - step `59e41b07d28744d3d097a82a3959fccd760b0b0f1399f8b5f28fa72af8248c96` model.ObservedEntry gains Suppress and Takes, both left out when empty, so explain ends an entry with the suppression comment of the tool and the places of the pin it takes.
 - step `45286fa55bbdae77fe15c95a2c4c9042c48fb617c6be0255500b217dcef5b3f0` port gains ErrListingLate, a listing of a source's tags that ended at the deadline, so init and upgrade say the host was not in time and nothing of an ssh agent. Experimental.
+- step `60ef3cee35f9d8ba6d516d6678be7d216e0e27dfd7a1278ecc42d3ec5dcd57f2` model.GateFinding has no Counts: each finding of a rule stands for that one rule. Internal.
+- step `8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01` port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal.

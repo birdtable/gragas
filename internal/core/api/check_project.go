@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -162,7 +163,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 			Weigh: weigh(rep.Book, show), Against: judge, Shown: show, Tracked: tracked(), Owners: owned,
 		}, units, asked)
 		halt = errors.Join(tool.Halt, done())
-		out.NotChecked = append(out.NotChecked, unfollowedTags(l, rep.Book, p.Dependencies, tracked(), show)...)
+		out.NotChecked = append(out.NotChecked, unfollowedTags(l, rep.Book, p.Dependencies, tracked(), show, ask.Line)...)
 		showFiles(&tool, show)
 		read = slices.Concat(configs, said)
 		rows = append(rows, unjudgedTools(notByContract(bs), read, "no reader is held for this tool, so its rules were not checked")...)
@@ -198,17 +199,23 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	copies := readInstalled(ctx, rulebook, l, ask, rep.Book.Identity.Tested)
 	installed, rows, unread, lost := installedChecks(l, units, copies)
 	installed = append(installed, copies.notHeldRuns(toolsInPlay(askedOf(bs, gone)))...)
-	out.Unread = mustHeldBy(rep.Book, bs, unread, liveRows(repo, date))
-	var unjudged []unjudgedRule
-	var lostExempt []string
 	clears := wholeClears(repo, date)
+	var unreadExempt, lostExempt []string
+	out.Unread = slices.DeleteFunc(mustHeldBy(rep.Book, bs, unread, noRow), func(id model.RuleID) (ok bool) {
+		unreadExempt, ok = cleared(unreadExempt, id, clears)
+		return ok
+	})
 	if lost != "" {
-		unjudged, lostExempt = unheldRules(rep.Book, bs, lost, clears)
+		installed = append(installed, slices.DeleteFunc(unheldRules(rep.Book, bs, lost, noRow), func(f model.GateFinding) (ok bool) {
+			lostExempt, ok = cleared(lostExempt, model.RuleID(f.Rule), clears)
+			return ok
+		})...)
 	}
+	out.Exempt = append(out.Exempt, slices.Concat(unreadExempt, lostExempt)...)
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, placeSaidOnce(out.NotChecked, rows)...)
 	var hooks []model.WiringLine
 	rulesOf := func(tool string) (int, []model.RuleID) {
-		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, liveRows(repo, date))
+		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, rowOf(clears))
 	}
 	bare := map[string]bareBuild{}
 	out, unheld := placedChecks(ctx, p, repo, placedCheck{bare: bare, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked})
@@ -235,19 +242,15 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
 	out = heldChecks(p.Tree, l, ask, seat, rep.names, out)
 	out, partly := recordedChecks(ctx, p.Tree, l, ask, recordedBook{rep.Book, seat, rep.names}, out)
-	waivedRun := func(rule string) (string, bool) { return checksWaiver(l, ask, rule) }
-	reached := (&recordedCheck{ask: ask}).reached
-	elsewhere := judgedElsewhere(holdsFrom{book: rep.Book, judged: tool.Judged, contract: holds, unread: out.Unread, held: out.ProjectChecks, repo: repoFound})
-	unrecorded, exempt := unrecordedRules(recordedRules(rep.Book, seat), out, elsewhere, checksFile(l, ask), reached, waivedRun)
-	unplaced, placeExempt := unplacedRules(rep.Book, bs, sc.by, out, elsewhere, wholeWaivers(clears, rep.Book, l.Records.Waivers.Waivers, date))
-	out.Exempt = append(out.Exempt, slices.Concat(exempt, lostExempt, placeExempt)...)
 	mask := loginsThen(rep.names.Mask)
 	out = baseFound(ctx, l, ask, mask, out)
 	out = wiringChecks(ctx, wiredProject{l, ask, repo}, hooks, mask, out)
 	out = ciApprovalChecks(repo, l, ships, ask.Tiers, mask, out)
-	out, unrun := ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, liveRows(repo, date), l.Records.Waivers.Waivers, date, rulebook.words(), copies.notHeldRuns, gone, rulebook.manifestsOf}.check(ctx, wiredProject{l, ask, repo}, mask, out)
-	rules := slices.Concat(unjudged, unrecorded, unplaced, unrun)
-	out = notJudgedByAny(out, rules)
+	stood := map[model.RuleID]string{}
+	out = ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, stood, rowOf(clears), l.Records.Waivers.Waivers, date, rulebook.words(), copies.notHeldRuns, gone, rulebook.manifestsOf}.check(ctx, wiredProject{l, ask, repo}, mask, out)
+	for _, id := range slices.Sorted(maps.Keys(stood)) {
+		out.Exempt, _ = cleared(out.Exempt, id, clears)
+	}
 	out = presetLines(out, ask.Tiers, sc.by.inCI, rulebook.words(), mask)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
@@ -257,7 +260,6 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if out.Holds == nil && ask.read != nil {
 		ask.read.noRecord = whyNoRecord(from)
 	}
-	out.Unread = notListed(out.Unread, rules)
 	mustOnly(rep.Book, out.Findings)
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names

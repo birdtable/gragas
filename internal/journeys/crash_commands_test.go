@@ -122,6 +122,10 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		// no waivers or baselines file yet: waive adds the first waiver and
 		// baseline records the first baseline
 		dir = projectRepo(t, "gate")
+	case "project-tags":
+		// the same project with a book that declares one tag the pin does
+		// not hold, which tags add puts in it
+		dir = projectRepoOf(t, serviceBook(), bookPin, "gate")
 	case "behind":
 		dir = behindRepo(t)
 	default:

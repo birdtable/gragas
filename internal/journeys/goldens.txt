@@ -4,6 +4,7 @@
 # or a line that is no such test, is red.
 TestABadSettingsFileEndsTheRunNamingItsLine
 TestABaselineIsRecordedThenOnlyShrinks
+TestAFreshPlanShowsWhatGoesAndWritesNothing
 TestAReleaseFolderIsTaggedOnceWithNoHookAndInitPinsTheTag
 TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease
 TestAReleaseOfASettledConflictIsRefusedAndWritesNothing
@@ -85,6 +86,7 @@ TestTheRulePromoteAndDemoteGoldens
 TestTheSchemaGoldens
 TestTheStatusCaseGoldens
 TestTheStatusGoldens
+TestTheTagsTranscripts
 TestTheToolsGoldens
 TestTheValidateGoldens
 TestToolsJSONCarriesTheContractVersionAndEveryEntryWithItsRules

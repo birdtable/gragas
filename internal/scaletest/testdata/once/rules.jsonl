@@ -1,1 +1,1 @@
-{"rule_id":"package.exempt","statement":"A library names the error it returns.","strength":"must","status":"active","origin":"authored"}
+{"rule_id":"package.exempt.1","statement":"A library names the error it returns.","strength":"must","status":"active","origin":"authored"}

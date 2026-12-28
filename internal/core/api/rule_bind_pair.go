@@ -212,3 +212,23 @@ func planBytes(writes []model.RuleWrite, framed bool) []byte {
 	}
 	return data
 }
+
+// givenFolder is whether the pair a bind runs has sides of several files: the
+// one it makes, or the one it names, already there.
+func (b *ruleStoreBook) givenFolder(p port.Ports, id model.RuleID, bound model.Binding, made boundPair, given bool) (bool, error) {
+	if given || bound.Rung == model.MaxRung {
+		return made.folder, nil
+	}
+	return b.folderStands(p, id, bound.Pair)
+}
+
+// folderStands is whether pair n of the rule, already there, has sides of
+// several files.
+func (b *ruleStoreBook) folderStands(p port.Ports, id model.RuleID, n int) (bool, error) {
+	dir := below(b.dir, proof.PairsDir+"/"+string(id)+"/"+strconv.Itoa(n))
+	entries, err := p.Tree.List(b.root, dir, model.Every)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return false, fmt.Errorf("list the rule's pair: %w", err)
+	}
+	return slices.ContainsFunc(entries, func(e model.Entry) bool { return !e.Dir && strings.HasPrefix(e.Path, dir+"/good/") }), nil
+}

@@ -13,8 +13,9 @@ const (
 	// CheckNotRun is a check that did not run, and says why in its What.
 	CheckNotRun = "not run"
 	// CheckNotAsked is a check the bundle asks nothing of: it is for an
-	// operation the manifest does not list in provides. It names the operation
-	// in its What, and counts toward done as a passed check does.
+	// operation the manifest does not list in provides, or it is C23 with no
+	// package of a build golden that a recording stands for. It says which in
+	// its What, and counts toward done as a passed check does.
 	CheckNotAsked = "not asked"
 )
 

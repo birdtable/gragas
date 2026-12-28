@@ -65,6 +65,7 @@ func TestEveryCommandRunsOverARulebookKeptAsTables(t *testing.T) {
 		{"withdraw", "v1.0.0", "--reason", "wrong"}, {"status"}, {"baseline"}, {"prove"},
 		{"waive", "base.general.1", "--reason", "later"}, {"explain", "--project"}, {"check", "--project"}, {"upgrade"},
 		{"rule", "edit", "base.general.1", "--statement", "Say why not."},
+		{"tags", "add", "language:go"},
 	} {
 		code, said := run(args...)
 		t.Logf("gragas %v: exit %d\n%s", args, code, said)
