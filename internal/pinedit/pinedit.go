@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Judge is the pin's strict reader: nil where data is a pin it takes. It is
@@ -28,6 +29,7 @@ var (
 	errNoObject = errors.New("no object is there")
 	errNoPlace  = errors.New("the list has no element at that place")
 	errNoMember = errors.New("the object has no member of that name")
+	errNotText  = errors.New("the name is not UTF-8 text")
 )
 
 // Append puts element, one JSON value, after the last one of the list at the
@@ -67,6 +69,10 @@ func Remove(data []byte, list string, at int, judge Judge) ([]byte, error) {
 // the whole text, the value. A member that is not there is put after the last.
 func Set(data []byte, object, name string, value []byte, judge Judge) ([]byte, error) {
 	return change(data, judge, func(text []byte) ([]byte, error) {
+		// a name that is not text would be written as another one
+		if strings.ToValidUTF8(name, "") != name {
+			return nil, errNotText
+		}
 		obj, ok := containerAt(text, object, '{')
 		if !ok {
 			return nil, fmt.Errorf("%q: %w", object, errNoObject)
