@@ -23,5 +23,7 @@ got=$(git -C "$dir" rev-parse HEAD)
 unset GOFLAGS GOTOOLCHAIN GOWORK GOPROXY GRAGAS_DEV_RELEASES
 here=$PWD
 cp "$here/gate/measure-inner.sh" "$dir/.github/ci/measure-inner.sh"
+# The try sets up only a checkout with no local change.
+echo .github/ci/measure-inner.sh >>"$dir/.git/info/exclude"
 cd "$dir"
 exec bash .github/ci/measure-inner.sh "$sha"
