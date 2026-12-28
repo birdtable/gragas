@@ -60,7 +60,22 @@ func installLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files w
 	line := model.WiringLine{Kind: model.WiringInstall, Tool: tool, Text: text}
 	// the note names the shell and that it is run once, so it is the whole place
 	line.Place, line.Where = model.WiringPlace{How: model.WiringAsCommand}, note
+	if pnpmInstalls(w.Install, packageManagerBelow(files.repo, files.above)) {
+		line.Where += ". " + pnpmUndecided
+	}
 	return append(out, line), nil
+}
+
+// pnpmUndecided is said of an install line pnpm runs. gragas never prints the
+// flag that lets a package's script run: the person decides.
+const pnpmUndecided = "Where a package has an install script the project hasn't decided on, pnpm adds it and ends with " +
+	"ERR_PNPM_IGNORED_BUILDS: run pnpm approve-builds <package> to let the script run, or pnpm approve-builds '!<package>' " +
+	"to refuse it, and commit pnpm-workspace.yaml"
+
+// pnpmInstalls says whether manager's own words for words are pnpm's.
+func pnpmInstalls(words []string, manager packageManager) bool {
+	own, unsaid := manager.Install(words)
+	return unsaid == "" && len(own) > 0 && own[0] == "pnpm"
 }
 
 // onTrialSays is what is said of the install line of a tool whose rules are all
