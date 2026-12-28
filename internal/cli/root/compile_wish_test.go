@@ -41,6 +41,7 @@ func TestAProjectsCheckAndBuildsAskForTheCompiler(t *testing.T) {
 		"fetch":               {args: []string{"fetch"}},
 		"handbook":            {args: []string{"handbook"}},
 		"init":                {args: []string{"init"}, want: 1},
+		"init --places":       {args: []string{"init", "--places", "places.json"}, want: 1},
 		"journal":             {args: []string{"journal"}},
 		"journal list":        {args: []string{"journal", "list"}},
 		"journal recover":     {args: []string{"journal", "recover"}},
@@ -105,7 +106,7 @@ func TestAProjectsCheckAndBuildsAskForTheCompiler(t *testing.T) {
 			for _, own := range []string{j.p.Config.CacheDir, j.p.Config.StateDir} {
 				j.sc.out.Seed(own, nil)
 			}
-			folder := map[string]string{".git": "gitdir: x\n", "go.mod": "module example.org/p\n"}
+			folder := map[string]string{".git": "gitdir: x\n", "go.mod": "module example.org/p\n", "places.json": `{"places":{"v":["a"]}}`}
 			if c.rulebook {
 				folder[rulebookFile] = releaseFile(demoBundle(t))
 			} else {
