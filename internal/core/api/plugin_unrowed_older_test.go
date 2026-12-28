@@ -15,15 +15,24 @@ import (
 // of the contract it reads, the lock was changed, and it says so as ever.
 //
 // Risk: a project set up before the contract moved reads its lock as damaged and
-// is told to remove it. Planted: the one message for every missing row.
+// is told to remove it. Planted: the one message for every missing row, and the
+// first plugin without a row alone looked at.
 func TestARowlessLockOfAnOlderReleaseSaysToUpgrade(t *testing.T) {
 	t.Parallel()
-	const table, zed = "rulebook.json", "plugins/zed/1.0.0/plugin.json"
-	for name, older := range map[string]bool{"an older contract": true, "no contract to tell by": false} {
+	const table, yan, zed = "rulebook.json", "plugins/yan/2.0.0/plugin.json", "plugins/zed/1.0.0/plugin.json"
+	for name, c := range map[string]struct {
+		ships []string
+		older bool // zed, the last without a row, is on an older contract
+		lacks string
+	}{
+		"an older contract":                {ships: []string{table, zed}, older: true},
+		"an older contract, not the first": {ships: []string{table, yan, zed}, older: true},
+		"no contract to tell by":           {ships: []string{table, zed}, lacks: "zed 1.0.0"},
+	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ships, rows := shippedOnly([]string{table, zed})
-			if older {
+			ships, rows := shippedOnly(c.ships)
+			if c.older {
 				ships[zed] = `{"contract": 1}`
 			}
 			held, b, _, _ := pinnedWith(t, ships, rows[:0], func(files map[string]string) {
@@ -36,9 +45,9 @@ func TestARowlessLockOfAnOlderReleaseSaysToUpgrade(t *testing.T) {
 			next, _ := coreapi.PluginNext(err)
 			upgrades := strings.HasSuffix(err.Error(), " of the rulebook is older than this gragas can open: take a newer one with `gragas upgrade`") &&
 				next == "gragas upgrade" && !coreapi.PluginProse(err)
-			lacks := strings.HasSuffix(err.Error(), ": it lacks zed 1.0.0") && strings.Contains(next, "run gragas init")
-			if upgrades != older || lacks == older {
-				t.Errorf("said %q, then %q; upgrade wanted %v", err, next, older)
+			lacks := strings.HasSuffix(err.Error(), ": it lacks "+c.lacks) && strings.Contains(next, "run gragas init")
+			if upgrades != c.older || lacks == c.older {
+				t.Errorf("said %q, then %q; upgrade wanted %v", err, next, c.older)
 			}
 		})
 	}

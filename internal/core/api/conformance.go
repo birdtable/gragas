@@ -29,7 +29,7 @@ type ConfigFinding struct {
 // String is the finding as a person reads it, in the shape of the rulebook's
 // findings: "file: rule (tool key): what is missing".
 func (f ConfigFinding) String() string {
-	return f.where() + ": " + f.Rule + " (" + f.Tool + " " + f.Key + "): " + f.Missing
+	return f.where() + ": " + f.Rule + " (" + strings.TrimSpace(f.Tool+" "+f.Key) + "): " + f.Missing
 }
 
 // where is the file, and the line after a colon when the finding has one.

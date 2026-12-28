@@ -1,0 +1,5 @@
+kind: Changed
+body: >-
+    The changelog of a release says `run check` as the action for a rule or
+    check that changed or got stricter.
+time: 2026-12-27T22:17:00Z

@@ -33,12 +33,12 @@ func ListingMend(err error) string {
 }
 
 // NewestRelease is the highest version of the source that its withdrawn list
-// does not name, read through the storage medium, and the notes of what the
-// medium left out. "" with no error means the source holds no such release; a
+// does not name and that is none of but, read through the storage medium, and
+// the notes of what the medium left out. "" with no error means the source holds no such release; a
 // source the medium cannot read or reach, or one that is neither a versions
 // folder nor a git repository, answers the medium's error.
-func NewestRelease(ctx context.Context, p port.Ports, source string) (version string, notes []string, err error) {
-	version, notes, err = release.Newest(ctx, p.Medium, source)
+func NewestRelease(ctx context.Context, p port.Ports, source string, but ...string) (version string, notes []string, err error) {
+	version, notes, err = release.Newest(ctx, p.Medium, source, but...)
 	if err != nil {
 		return "", nil, fmt.Errorf("the newest release of %s: %w", source, err)
 	}
