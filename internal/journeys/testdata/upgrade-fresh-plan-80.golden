@@ -20,15 +20,13 @@ What is written where
   .gragas/.gitignore: git does not take this machine's state file, state.json,
   holds.json, which check makes, or the folder runs/
   .gragas/.gitattributes: git checks out gragas's records with LF line ends
-  .gragas/waivers.jsonl: 0 waivers re-keyed, and 1 redundant waiver kept and
-  marked closed
   .gragas/lock.json: release 1.0.0, its commit, its fingerprint and the digest
   of each of its files
   .gragas/history.jsonl: one line for this yes
 
 Re-keyed or orphaned
-  waiver w-1 of std.errors.3 for internal/legacy: redundant, and closed:
-  std.errors.3 is retired in 1.0.0
+  skip of std.errors.3 for internal/legacy: redundant, and kept: std.errors.3 is
+  retired in 1.0.0
 
   declined   nothing was changed: --fresh replaces a file only after a yes at a
   terminal

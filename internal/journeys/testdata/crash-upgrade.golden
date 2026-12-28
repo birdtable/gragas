@@ -1,7 +1,7 @@
 $ gragas upgrade --apply
 --- before
 1b16be93a52e77e60f177cc94104aa7c61151d3a654e35a335e6be39a5fada86 .git
-f6a15cfda59c162af0d192b5e8003dc1aa02cc81695326d6618a1349d78c1c4f .gragas/lock.json
+8f2f14926cfaed8ec9e6138c0f75e2dfc42ec5fa7d547b02aa6faff2eae8c36f .gragas/lock.json
 3b5c6746009dafd840c4e8443e786196bc426b7b1a4da734db29daf4159e1543 .gragas/pin.json
 --- after
 1b16be93a52e77e60f177cc94104aa7c61151d3a654e35a335e6be39a5fada86 .git
