@@ -124,7 +124,7 @@ func TestEveryFileIsMadeByOneFunction(t *testing.T) {
 	at := folders(t, e)
 	c := config.FromEnv(env(e))
 	for f, want := range map[config.File]string{
-		config.FileSettings: filepath.Join(at.Config, "settings.json"), config.FileTools: filepath.Join(at.Config, "tools.yaml"),
+		config.FileSettings: filepath.Join(at.Config, "settings.json"), config.FileTools: filepath.Join(at.Config, "tools.json"),
 		config.FileRunLog: filepath.Join(at.State, "runs.jsonl"),
 	} {
 		if got := c.Path(f); got != want {
@@ -138,8 +138,8 @@ func TestEveryFileIsMadeByOneFunction(t *testing.T) {
 	if moved.SettingsFile != filepath.Join(dir, "elsewhere", "s.yaml") || !moved.Named || moved.Path(config.FileSettings) != filepath.Join(dir, "elsewhere", "s.yaml") {
 		t.Errorf("GRAGAS_CONFIG: settings file %q, named %v", moved.SettingsFile, moved.Named)
 	}
-	moved.Settings.Tools = filepath.Join(dir, "t", "tools.yaml")
-	if moved.Path(config.FileTools) != filepath.Join(dir, "t", "tools.yaml") {
+	moved.Settings.Tools = filepath.Join(dir, "t", "tools.json")
+	if moved.Path(config.FileTools) != filepath.Join(dir, "t", "tools.json") {
 		t.Errorf("the tools key: %q", moved.Path(config.FileTools))
 	}
 	if none := config.FromEnv(env(nil)); none.Path(config.FileRunLog) != "" || none.SettingsFile != "" {
@@ -212,7 +212,7 @@ func TestEveryKeyHasADefaultAReaderADocRowAndARefusal(t *testing.T) {
 		"programs":      `"programs": {"git": "usr/bin/git"}`,
 		"sandbox":       `"sandbox": "docker"`,
 		"netblock":      `"netblock": "yes"`,
-		"tools":         fmt.Sprintf(`"tools": %q`, filepath.Join(dir, "etc")+"/../tools.yaml"),
+		"tools":         fmt.Sprintf(`"tools": %q`, filepath.Join(dir, "etc")+"/../tools.json"),
 		"tool-paths":    fmt.Sprintf(`"tool-paths": {%q: {"golangci": %q}}`, filepath.Join(dir, "src"), filepath.Join(dir, "bin", "golangci")),
 		"mirrors":       `"mirrors": {"https://example.com/rules": "https://alex:hunter2@example.com/rules"}`,
 		"keep":          `"keep": "30 days"`,
@@ -274,7 +274,7 @@ func TestEachKeyIsReadAtItsNonDefault(t *testing.T) {
 `
 	data = fmt.Sprintf(data, filepath.Join(dir, "opt", "git", "bin", "git"),
 		filepath.Join(dir, "usr", "bin", "ssh"), filepath.Join(dir, "usr", "libexec", "git-core", "git-credential-store"),
-		filepath.Join(dir, "home", "alex", "tools.yaml"),
+		filepath.Join(dir, "home", "alex", "tools.json"),
 		filepath.Join(dir, "src", "app"), filepath.Join(dir, "opt", "golangci", "bin", "golangci-lint"),
 		filepath.Join(dir, "srv", "mirror", "rulebook"), filepath.Join(dir, "home", "alex", "names.txt"), filepath.Join(dir, "srv", "data"))
 	s, err := config.Parse(filepath.Join(dir, "c", "settings.json"), []byte(data))
@@ -285,7 +285,7 @@ func TestEachKeyIsReadAtItsNonDefault(t *testing.T) {
 	want := config.Settings{Version: 1, Language: "en", Colour: "never", Shell: "powershell",
 		Programs: config.Programs{Git: filepath.Join(dir, "opt", "git", "bin", "git"),
 			SSH: filepath.Join(dir, "usr", "bin", "ssh"), Credential: filepath.Join(dir, "usr", "libexec", "git-core", "git-credential-store")},
-		Sandbox: "netblock", SandboxSet: true, Tools: filepath.Join(dir, "home", "alex", "tools.yaml"),
+		Sandbox: "netblock", SandboxSet: true, Tools: filepath.Join(dir, "home", "alex", "tools.json"),
 		// A tool's root and path are held in the slash form.
 		ToolPaths: map[string]map[string]string{filepath.ToSlash(filepath.Join(dir, "src", "app")): {"golangci-lint@2.1.6": filepath.ToSlash(filepath.Join(dir, "opt", "golangci", "bin", "golangci-lint"))}},
 		Mirrors:   map[string]string{"https://example.com/rulebook": filepath.Join(dir, "srv", "mirror", "rulebook"), "ssh://git@example.com/rulebook": "file:///srv/mirror/rulebook"},
@@ -526,7 +526,7 @@ func TestLoadEndsOnWhatTheReaderFound(t *testing.T) {
 	t.Parallel()
 	home := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}
 	file := filepath.Join(folders(t, home).Config, "settings.json")
-	tools := filepath.Join(folders(t, home).Config, "tools.yaml")
+	tools := filepath.Join(folders(t, home).Config, "tools.json")
 	unsafe := refusing{"can be written by its group", []string{"chmod go-w '" + file + "'"}}
 	tests := []struct {
 		name  string
@@ -544,8 +544,8 @@ func TestLoadEndsOnWhatTheReaderFound(t *testing.T) {
 			config.NotReady, "the settings file " + file + " exists, and its owner and mode cannot be checked"},
 		{"an unsafe tools file is refused", home, map[string]string{file: doc()}, map[string]error{tools: refusing{"is not a regular file", nil}},
 			config.Refused, "the tools file " + tools + " is not a regular file"},
-		{"the tools key moves the file checked", home, map[string]string{file: doc(fmt.Sprintf(`"tools": %q`, filepath.Join(dir, "t", "tools.yaml")))}, map[string]error{filepath.Join(dir, "t", "tools.yaml"): refusing{"is owned by account 7", nil}},
-			config.Refused, "the tools file " + filepath.Join(dir, "t", "tools.yaml") + " is owned by account 7"},
+		{"the tools key moves the file checked", home, map[string]string{file: doc(fmt.Sprintf(`"tools": %q`, filepath.Join(dir, "t", "tools.json")))}, map[string]error{filepath.Join(dir, "t", "tools.json"): refusing{"is owned by account 7", nil}},
+			config.Refused, "the tools file " + filepath.Join(dir, "t", "tools.json") + " is owned by account 7"},
 		{"an unsafe tools file with no settings file is refused", home, nil, map[string]error{tools: refusing{"can be written by others", nil}},
 			config.Refused, "the tools file " + tools + " can be written by others"},
 		{"a GRAGAS_CONFIG that climbs is refused", map[string]string{appdirs.HomeVar: filepath.Join(dir, "h"), config.ConfigVar: filepath.Join(dir, "x") + "/../s.yaml"}, nil, nil,
@@ -595,7 +595,7 @@ func TestLoadEndsOnWhatTheReaderFound(t *testing.T) {
 			t.Errorf("%+v, %v; want the defaults from %s", c.Settings, err, file)
 		}
 	})
-	machine := fmt.Sprintf("version: 1\ntools:\n  lint-a@1.2.3: %s\n", filepath.Join(dir, "opt", "lint-a", "1.2.3", "lint-a"))
+	machine := fmt.Sprintf(`{"version": 1, "tools": {"lint-a@1.2.3": %q}}`, filepath.Join(dir, "opt", "lint-a", "1.2.3", "lint-a"))
 	t.Run("a safe tools file with no settings file gives the defaults and its tools", func(t *testing.T) {
 		t.Parallel()
 		c, err := config.Load(env(home), "", reader(map[string]string{tools: machine}, nil))
@@ -605,14 +605,14 @@ func TestLoadEndsOnWhatTheReaderFound(t *testing.T) {
 	})
 	t.Run("a safe file is read and the tools file the tools key names is parsed", func(t *testing.T) {
 		t.Parallel()
-		c, err := config.Load(env(home), "", reader(map[string]string{file: doc(`"keep": "2d"`, fmt.Sprintf(`"tools": %q`, filepath.Join(dir, "t", "tools.yaml"))), filepath.Join(dir, "t", "tools.yaml"): machine}, nil))
+		c, err := config.Load(env(home), "", reader(map[string]string{file: doc(`"keep": "2d"`, fmt.Sprintf(`"tools": %q`, filepath.Join(dir, "t", "tools.json"))), filepath.Join(dir, "t", "tools.json"): machine}, nil))
 		if err != nil || c.Settings.Keep != "2d" || len(c.Machine.Tools) != 1 {
 			t.Errorf("%+v %+v, %v; want keep 2d and one tool", c.Settings, c.Machine, err)
 		}
 	})
 	t.Run("a tools file refused inside ends the run with nothing of either file", func(t *testing.T) {
 		t.Parallel()
-		c, err := config.Load(env(home), "", reader(map[string]string{file: doc(`"keep": "2d"`), tools: "version: 1\ntool:\n"}, nil))
+		c, err := config.Load(env(home), "", reader(map[string]string{file: doc(`"keep": "2d"`), tools: doc(`"tool": {}`)}, nil))
 		p, ok := errors.AsType[*config.Problem](err)
 		if !ok || p.Kind != config.Refused || !strings.HasPrefix(p.What, tools+`:2: unknown key "tool"`) {
 			t.Fatalf("%v, want refused at %s:2", err, tools)
@@ -1189,6 +1189,69 @@ func systemRowNames(t testing.TB) map[string]bool {
 	return names
 }
 
+// TestAYAMLToolsFileIsRefusedByItsName: a tools.yaml in the config folder is
+// never passed over, since the run would say a tool the person placed there is
+// not found. It is refused alone, beside a tools.json and when it can't be read,
+// with a settings file or without, and so is one the tools key names. A run that
+// ends on it carries nothing of the settings file. A tools key that names
+// another file leaves the folder alone.
+// Planted failure: a load that asks for tools.json only.
+func TestAYAMLToolsFileIsRefusedByItsName(t *testing.T) {
+	dir := t.TempDir()
+	t.Parallel()
+	home := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}
+	cfg := folders(t, home).Config
+	settings, file, old := filepath.Join(cfg, "settings.json"), filepath.Join(cfg, "tools.json"), filepath.Join(cfg, "tools.yaml")
+	const text = "version: 1\ntools: {}\n"
+	key := func(p string) string { return doc(`"keep": "2d"`, fmt.Sprintf(`"tools": %q`, p)) }
+	there := old + " is there, and gragas does not read it: the tools file is " + file + ", one JSON object"
+	next := "write what it says as JSON in " + file + ", and remove " + old
+	mine, upper := filepath.Join(dir, "own", "tools.yaml"), filepath.Join(dir, "own", "Tools.YAML")
+	named := func(p string) string {
+		return "the tools key of " + settings + " names " + p + ", and gragas reads no tools.yaml: the tools file is one JSON object"
+	}
+	const nextNamed = "write what it says as JSON in a file called tools.json, and name that one"
+	for _, tc := range []struct {
+		name       string
+		files      map[string]string
+		errs       map[string]error
+		what, next string
+	}{
+		{"alone", map[string]string{old: text}, nil, there, next},
+		{"empty", map[string]string{old: ""}, nil, there, next},
+		{"beside a settings.json", map[string]string{settings: doc(`"keep": "2d"`), old: text}, nil, there, next},
+		{"beside a tools.json", map[string]string{file: doc(), old: text}, nil, there, next},
+		{"one that can't be read", nil, map[string]error{old: fs.ErrPermission}, there, next},
+		{"one another account can write", nil, map[string]error{old: refusing{"is writable by its group", nil}}, there, next},
+		{"one the tools key names", map[string]string{settings: key(mine), mine: text}, nil, named(mine), nextNamed},
+		{"one the tools key names in capitals", map[string]string{settings: key(upper), upper: text}, nil, named(upper), nextNamed},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			c, err := config.Load(env(home), "", reader(tc.files, tc.errs))
+			p, ok := errors.AsType[*config.Problem](err)
+			if !ok || p.Kind != config.Refused || p.What != tc.what || p.Next != tc.next {
+				t.Fatalf("%v\nwant refused: %s\nnext: %s", err, tc.what, tc.next)
+			}
+			if !equal(c.Settings, config.Defaults()) || c.Machine.Tools != nil {
+				t.Errorf("a refused load holds %+v %+v, want the defaults", c.Settings, c.Machine)
+			}
+		})
+	}
+
+	other := filepath.Join(dir, "own", "t.json")
+	read := reader(map[string]string{old: text, settings: key(other), other: doc()}, nil)
+	c, err := config.Load(env(home), "", func(p string, mounts []string) ([]byte, error) {
+		if p == old {
+			t.Errorf("%s was looked at, and the tools key names %s", old, other)
+		}
+		return read(p, mounts)
+	})
+	if err != nil || c.Machine.Version != 1 || c.Settings.Keep != "2d" {
+		t.Errorf("a file named elsewhere: %+v %+v, %v", c.Settings, c.Machine, err)
+	}
+}
+
 // TestAFixOfTwoStepsIsNotInTheSentence: a settings file or a tools file refused
 // with a fix of two steps gives them as the problem's steps and leaves them out
 // of its sentence; one of one step is in the sentence alone. Risk: two commands
@@ -1198,7 +1261,7 @@ func TestAFixOfTwoStepsIsNotInTheSentence(t *testing.T) {
 	t.Parallel()
 	home := map[string]string{appdirs.HomeVar: filepath.Join(t.TempDir(), "h")}
 	at := folders(t, home).Config
-	for _, name := range []string{"settings.json", "tools.yaml"} {
+	for _, name := range []string{"settings.json", "tools.json"} {
 		file := filepath.Join(at, name)
 		for _, fix := range [][]string{{"chmod o-w a"}, {"chmod o-w a", "chmod o-w b"}} {
 			_, err := config.Load(env(home), "", reader(nil, map[string]error{file: refusing{"can be written by others", fix}}))

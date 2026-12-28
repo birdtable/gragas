@@ -116,7 +116,7 @@ func TestARefusedMountEntryOfAReadFileHoldsNoPath(t *testing.T) {
 	t.Parallel()
 	home := filepath.Join(dir, "secretfolder", "h")
 	cfg := folders(t, map[string]string{config.HomeVar: home}).Config
-	for name, file := range map[string]string{"the settings file": "settings.json", "the tools file": "tools.yaml"} {
+	for name, file := range map[string]string{"the settings file": "settings.json", "the tools file": "tools.json"} {
 		refuse := filepath.Join(cfg, file)
 		_, err := config.Load(env(map[string]string{config.HomeVar: home}), "", func(p string, _ []string) ([]byte, error) {
 			if p == refuse {

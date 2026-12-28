@@ -354,28 +354,12 @@ func (c *Config) oldFile(read func(path string, mounts []string) ([]byte, error)
 	return p
 }
 
-// readTools reads the tools file through read into c.Machine: the tools key's,
-// or the config folder's, with envMounts alone, as the settings file is. It is
-// read with a settings file or without, and who may write it checked, since it
-// names programs gragas will run. A missing one is no tools: the tool
-// adapter's last step then names no place. A run that ends here carries
-// nothing of the settings file: c's settings, names file, base ref and mounts
-// go back to the defaults and envNames, envRef and envMounts.
+// readTools reads the tools file through read into c.Machine, as toolsFile
+// says, with envMounts alone, as the settings file is. A run that ends here
+// carries nothing of the settings file: c's settings, names file, base ref and
+// mounts go back to the defaults and envNames, envRef and envMounts.
 func (c *Config) readTools(read func(path string, mounts []string) ([]byte, error), envNames, envRef string, envMounts []string) error {
-	tools := c.Path(FileTools)
-	if tools == "" {
-		return nil
-	}
-	data, err := read(tools, envMounts)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil
-	case err != nil:
-		c.Settings, c.NamesFile, c.BaseRef, c.Mounts = Defaults(), envNames, envRef, envMounts
-		c.withGitEnv()
-		return readProblem("the tools file", tools, err)
-	}
-	m, err := ParseTools(tools, data)
+	m, err := c.toolsFile(read, envMounts)
 	if err != nil {
 		c.Settings, c.NamesFile, c.BaseRef, c.Mounts = Defaults(), envNames, envRef, envMounts
 		c.withGitEnv()
@@ -383,6 +367,39 @@ func (c *Config) readTools(read func(path string, mounts []string) ([]byte, erro
 	}
 	c.Machine = m
 	return nil
+}
+
+// toolsFile is what the tools file says: the tools key's, or the config
+// folder's. It is read with a settings file or without, and who may write it
+// checked, since it names programs gragas will run. A missing one is no tools:
+// the tool adapter's last step then names no place. A tools.yaml is refused by
+// its name, as a settings.yaml is: the one the key names and, with no key, the
+// one in the config folder, beside a tools.json too.
+func (c *Config) toolsFile(read func(path string, mounts []string) ([]byte, error), envMounts []string) (Machine, error) {
+	tools := c.Path(FileTools)
+	if tools == "" {
+		return Machine{}, nil
+	}
+	named := c.Settings.Tools != ""
+	if named && strings.EqualFold(filepath.Base(tools), notTools) {
+		p := refused("the tools key of %s names %s, and gragas reads no %s: the tools file is one JSON object", c.SettingsFile, tools, notTools)
+		p.Next = "write what it says as JSON in a file called " + toolsName + ", and name that one"
+		return Machine{}, p
+	}
+	data, err := read(tools, envMounts)
+	missing := errors.Is(err, fs.ErrNotExist)
+	if err != nil && !missing {
+		return Machine{}, readProblem("the tools file", tools, err)
+	}
+	if !named {
+		if p := c.oldFile(read, notTools, tools, "the tools file", envMounts); p != nil {
+			return Machine{}, p
+		}
+	}
+	if missing {
+		return Machine{}, nil
+	}
+	return ParseTools(tools, data)
 }
 
 // withGitEnv puts GRAGAS_GIT over the programs.git the settings hold, when it is set.

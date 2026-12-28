@@ -43,7 +43,7 @@ type Settings struct {
 	// SandboxSet is whether the file has the key sandbox, with none too: a
 	// person who wrote it has answered.
 	SandboxSet bool
-	// Tools is the per-machine tools file, "" for <config>/gragas/tools.yaml.
+	// Tools is the per-machine tools file, "" for <config>/gragas/tools.json.
 	Tools string
 	// ToolPaths is a tool's location on this machine, per project root:
 	// root, then tool@version, then the path.
@@ -128,8 +128,8 @@ func keys() []Key {
 			Refused: "not a table, any key in it, or sandbox is not " + name, read: readOptions(name)})
 	}
 	return append(out,
-		Key{Name: "tools", Default: "the config folder's tools.yaml", Holds: "the per-machine tools file, held to the same owner and mode as this file",
-			Refused: "a path that is not absolute and clean", read: readPath(func(s *Settings) *string { return &s.Tools })},
+		Key{Name: "tools", Default: "the config folder's tools.json", Holds: "the per-machine tools file, held to the same owner and mode as this file",
+			Refused: "a path that is not absolute and clean, or one to a file called tools.yaml", read: readPath(func(s *Settings) *string { return &s.Tools })},
 		Key{Name: "tool-paths", Default: "none", Holds: "a table: per project root, written with no link in it (as pwd -P prints it; a root written through a link matches no project), a table of tool@version to the tool's absolute path",
 			Refused: "a root or path that is not absolute and clean, or a name that is not tool@version", read: readToolPaths},
 		Key{Name: "mirrors", Default: "none", Holds: "a table: a rulebook source to a mirror of it, each an absolute path or an https, ssh or file URL",

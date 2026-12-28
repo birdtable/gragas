@@ -3,6 +3,7 @@ package config_test
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path"
@@ -22,9 +23,9 @@ const toolsFixtures = "testdata/tools"
 // rootToken stands for a test's own folder in a fixture, as testdata says.
 const rootToken = "{root}"
 
-// aValue is a tools fixture's path value: a scalar after "key: " that starts
+// aValue is a tools fixture's path value: a string after "key": that starts
 // with the root token. A relative path does not, so it is left alone.
-var aValue = regexp.MustCompile(`(?m)(:[ \t]+)\{root\}(/\S+)`)
+var aValue = regexp.MustCompile(`(:[ \t]+)"\{root\}(/[^"\s]+)"`)
 
 // placeholder stands for the test's folder in the golden.
 const placeholder = "<dir>"
@@ -57,7 +58,7 @@ func underDir(dir string, b []byte) ([]byte, *strings.Replacer) {
 				pairs = append(pairs, s, cleaned, strconv.Quote(s), strconv.Quote(cleaned))
 			}
 		}
-		return append(append([]byte(nil), g[1]...), built...)
+		return append(append([]byte(nil), g[1]...), strconv.Quote(built)...)
 	})
 	return out, strings.NewReplacer(longestFirst(pairs)...)
 }
@@ -99,8 +100,8 @@ func TestTheToolsFileIsReadAtEveryKey(t *testing.T) {
 	// The file is written in the slash form a setting takes: the test's
 	// folder in it is slashed too, or a system whose paths use \ reads a mixed path
 	// that is neither form's clean one.
-	text := strings.ReplaceAll(string(read(t, "full.yaml")), rootToken, filepath.ToSlash(dir))
-	m, err := config.ParseTools(filepath.Join(dir, "c", "tools.yaml"), []byte(text))
+	text := strings.ReplaceAll(string(read(t, "full.json")), rootToken, filepath.ToSlash(dir))
+	m, err := config.ParseTools(filepath.Join(dir, "c", "tools.json"), []byte(text))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +110,7 @@ func TestTheToolsFileIsReadAtEveryKey(t *testing.T) {
 	if m.Version != 1 || !maps.Equal(m.Tools, want) {
 		t.Errorf("ParseTools = %+v", m)
 	}
-	if m, err := config.ParseTools(filepath.Join(dir, "c", "tools.yaml"), []byte("version: 1\n")); err != nil || m.Tools != nil || m.Version != 1 {
+	if m, err := config.ParseTools(filepath.Join(dir, "c", "tools.json"), []byte(doc())); err != nil || m.Tools != nil || m.Version != 1 {
 		t.Errorf("the version alone: %+v, %v", m, err)
 	}
 }
@@ -122,8 +123,8 @@ func TestEveryToolsKeyIsRefusedAtItsLine(t *testing.T) {
 	t.Parallel()
 	keys := config.ToolsKeys()
 	bad := map[string]string{
-		"version": "version: two",
-		"tools":   "tools: {eslint: " + filepath.Join(dir, "opt", "eslint") + "}",
+		"version": `"version": "two"`,
+		"tools":   fmt.Sprintf(`"tools": {"eslint": %q}`, filepath.Join(dir, "opt", "eslint")),
 	}
 	for _, k := range keys {
 		line, ok := bad[k.Name]
@@ -131,11 +132,11 @@ func TestEveryToolsKeyIsRefusedAtItsLine(t *testing.T) {
 			t.Errorf("%s has no planted bad value", k.Name)
 			continue
 		}
-		data, want := "version: 1\n"+line+"\n", filepath.Join(dir, "c", "tools.yaml")+":2: "+k.Name
+		data, want := doc(line), filepath.Join(dir, "c", "tools.json")+":2: "+k.Name
 		if k.Name == "version" {
-			data, want = line+"\n", filepath.Join(dir, "c", "tools.yaml")+":1: version"
+			data, want = "{"+line+"}\n", filepath.Join(dir, "c", "tools.json")+":1: version"
 		}
-		_, err := config.ParseTools(filepath.Join(dir, "c", "tools.yaml"), []byte(data))
+		_, err := config.ParseTools(filepath.Join(dir, "c", "tools.json"), []byte(data))
 		if p, ok := errors.AsType[*config.Problem](err); !ok || p.Kind != config.Refused || !strings.HasPrefix(p.What, want) {
 			t.Errorf("%s: %q, want refused starting %q (%v)", k.Name, data, want, err)
 		}
@@ -143,9 +144,9 @@ func TestEveryToolsKeyIsRefusedAtItsLine(t *testing.T) {
 	if len(bad) != len(keys) {
 		t.Errorf("%d planted values for %d keys", len(bad), len(keys))
 	}
-	_, err := config.ParseTools(filepath.Join(dir, "c", "tools.yaml"), read(t, "newer.yaml"))
+	_, err := config.ParseTools(filepath.Join(dir, "c", "tools.json"), read(t, "newer.json"))
 	if p, ok := errors.AsType[*config.Problem](err); !ok || p.Kind != config.NotReady ||
-		p.What != filepath.Join(dir, "c", "tools.yaml")+":1: the tools file is version 2, and this gragas reads version 1" {
+		p.What != filepath.Join(dir, "c", "tools.json")+":2: the tools file is version 2, and this gragas reads version 1" {
 		t.Errorf("a newer file: %v, want not ready naming both versions", err)
 	}
 }
@@ -156,14 +157,14 @@ func TestEveryToolsKeyIsRefusedAtItsLine(t *testing.T) {
 func TestTheToolsFileNamesNoSandbox(t *testing.T) {
 	dir := t.TempDir()
 	t.Parallel()
-	file := filepath.Join(dir, "c", "tools.yaml")
+	file := filepath.Join(dir, "c", "tools.json")
 	for name, table := range map[string]string{
-		"container": "{runtime: " + filepath.Join(dir, "bin", "podman") + "}",
-		"sandbox":   "{userns: " + filepath.Join(dir, "bin", "bwrap") + "}",
+		"container": fmt.Sprintf(`{"runtime": %q}`, filepath.Join(dir, "bin", "podman")),
+		"sandbox":   fmt.Sprintf(`{"userns": %q}`, filepath.Join(dir, "bin", "bwrap")),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			_, err := config.ParseTools(file, []byte("version: 1\n"+name+": "+table+"\n"))
+			_, err := config.ParseTools(file, []byte(doc(strconv.Quote(name)+": "+table)))
 			want := file + `:2: unknown key "` + name + `": the keys are version, tools`
 			if p, ok := errors.AsType[*config.Problem](err); !ok || p.Kind != config.Refused || p.What != want {
 				t.Errorf("%v, want refused as %q", err, want)
@@ -229,13 +230,13 @@ func FuzzParseTools(f *testing.F) {
 	}
 	dir := f.TempDir()
 	for _, e := range entries {
-		f.Add(bytes.ReplaceAll(read(f, e.Name()), []byte(rootToken), []byte(dir)))
+		f.Add(bytes.ReplaceAll(read(f, e.Name()), []byte(rootToken), []byte(filepath.ToSlash(dir))))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
-		m, err := config.ParseTools(filepath.Join(dir, "c", "tools.yaml"), data)
+		m, err := config.ParseTools(filepath.Join(dir, "c", "tools.json"), data)
 		if err != nil {
 			p, ok := errors.AsType[*config.Problem](err)
-			if !ok || !strings.HasPrefix(p.What, filepath.Join(dir, "c", "tools.yaml")) {
+			if !ok || !strings.HasPrefix(p.What, filepath.Join(dir, "c", "tools.json")) {
 				t.Fatalf("%v is no Problem at the file", err)
 			}
 			if m.Version != 0 || m.Tools != nil {
@@ -262,12 +263,17 @@ func FuzzParseTools(f *testing.F) {
 	})
 }
 
-// TestTheToolsFileDoesNotShowAKeyThatIsAMapping: the refusal of its YAML holds
-// none of the key's words.
-func TestTheToolsFileDoesNotShowAKeyThatIsAMapping(t *testing.T) {
+// TestTheRefusalOfNoJSONHoldsNoWordOfTheToolsFile: a tools file that is not JSON
+// is refused at its line, with none of its keys or values said.
+func TestTheRefusalOfNoJSONHoldsNoWordOfTheToolsFile(t *testing.T) {
 	t.Parallel()
-	_, err := config.ParseTools("tools.yaml", []byte("version: 1\ntools: {{token: made-up}: 1}\n"))
-	if err == nil || !strings.Contains(err.Error(), "got a mapping, not shown") || strings.Contains(err.Error(), "made-up") {
-		t.Errorf("ParseTools = %v; want the key's kind alone", err)
+	for _, data := range []string{
+		"{\"version\": 1,\n\"tools\": {\"made-up\" 1}}\n",
+		"{\"version\": 1,\n\"tools\": {\"made-up\": made-up}}\n",
+	} {
+		_, err := config.ParseTools("tools.json", []byte(data))
+		if err == nil || !strings.HasPrefix(err.Error(), "tools.json:2: is not JSON: ") || strings.Contains(err.Error(), "made-up") {
+			t.Errorf("ParseTools(%q) = %v; want it refused at line 2, with no word of the file", data, err)
+		}
 	}
 }

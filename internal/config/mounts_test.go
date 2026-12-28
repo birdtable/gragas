@@ -29,9 +29,9 @@ func TestTheMountsAreTheVariablesOverTheKeysAndTheFilesAreReadWithTheVariableAlo
 	// .config/gragas is one system's, and another's reads elsewhere.
 	cfg := folders(t, map[string]string{appdirs.HomeVar: home}).Config
 	file := filepath.Join(cfg, "settings.json")
-	tools := filepath.Join(cfg, "tools.yaml")
+	tools := filepath.Join(cfg, "tools.json")
 	key, a, b := filepath.Join(dir, "srv", "key"), filepath.Join(dir, "srv", "a"), filepath.Join(dir, "srv", "b")
-	files := map[string]string{file: doc(fmt.Sprintf(`"mounts": [%q]`, filepath.ToSlash(key))), tools: "version: 1\n"}
+	files := map[string]string{file: doc(fmt.Sprintf(`"mounts": [%q]`, filepath.ToSlash(key))), tools: doc()}
 	read := func(seen map[string][]string) func(string, []string) ([]byte, error) {
 		return func(p string, mounts []string) ([]byte, error) {
 			seen[p] = mounts

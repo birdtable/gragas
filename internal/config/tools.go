@@ -1,7 +1,7 @@
 package config
 
-// The per-machine tools file, <config>/gragas/tools.yaml or the file the
-// settings' tools key names: one YAML document a person writes, saying where
+// The per-machine tools file, <config>/gragas/tools.json or the file the
+// settings' tools key names: one JSON object a person writes, saying where
 // each tool version lives on this machine. host/fs
 // reads it after it checked who may write it, and Load parses it here.
 // The tool adapter tries it last, after the settings and the adapter's paths.
@@ -56,16 +56,16 @@ func toolsKeys() []toolsKey {
 // refusals, which each name the file and the line. A key written twice is
 // refused, as in the settings file.
 func ParseTools(file string, data []byte) (Machine, error) {
-	v, err := ordered.ParseYAML(data)
+	v, err := ordered.ParseJSONFile(data)
 	if err != nil {
-		return Machine{}, at(file, 0, "is not YAML: %v", err)
+		return Machine{}, notJSON(file, err)
 	}
 	doc, ok := v.(*ordered.Map)
 	if !ok {
-		return Machine{}, at(file, 0, "is not a table of tools: it must start with version: %d", ToolsVersion)
+		return Machine{}, at(file, 0, "is not a table of tools: write one JSON object, with \"version\": %d", ToolsVersion)
 	}
 	if _, ok := doc.Get("version"); !ok {
-		return Machine{}, at(file, doc.Line, "has no version: write version: %d first", ToolsVersion)
+		return Machine{}, at(file, doc.Line, "has no version: write \"version\": %d in it", ToolsVersion)
 	}
 	known := toolsKeys()
 	var m Machine

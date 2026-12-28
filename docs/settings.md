@@ -111,7 +111,7 @@ object, in any layout and key order, with no comments and nothing after it:
 | `programs` | none named | a table: the absolute path of git, ssh and credential | not a table, a key that is not one of the three, a path that is not absolute and clean, or an ssh or credential path that holds a single quote |  |
 | `sandbox` | none | the sandboxed level's adapter: none or netblock, with its options in a table named after it | another value, naming the ones this build has |  |
 | `netblock` | no options | the options of the sandbox netblock; this build has none | not a table, any key in it, or sandbox is not netblock |  |
-| `tools` | the config folder's tools.yaml | the per-machine tools file, held to the same owner and mode as this file | a path that is not absolute and clean |  |
+| `tools` | the config folder's tools.json | the per-machine tools file, held to the same owner and mode as this file | a path that is not absolute and clean, or one to a file called tools.yaml |  |
 | `tool-paths` | none | a table: per project root, written with no link in it (as pwd -P prints it; a root written through a link matches no project), a table of tool@version to the tool's absolute path | a root or path that is not absolute and clean, or a name that is not tool@version |  |
 | `mirrors` | none | a table: a rulebook source to a mirror of it, each an absolute path or an https, ssh or file URL | a value that is neither, an https or ssh URL with no host, a URL with a password in it, a user on any but ssh, or a value, host or user that starts with a dash |  |
 | `keep` | 30d | how long the closed runs of the journal and their copies are kept: a count of days (d) or hours (h) | not a whole number from 1 to 9999 followed by d or h |  |
@@ -181,14 +181,18 @@ gives the reason, so it is not read as a misspelling; remove the line.
 ## The tools file
 
 The tools file says where each tool version lives on this machine (A8). It is
-`<config>/gragas/tools.yaml`, or the file the `tools` key names. A person writes it, the way the
-rulebook's gate shows; gragas never writes it and never installs a tool.
+`<config>/gragas/tools.json`, or the file the `tools` key names. A person writes it, the way the
+rulebook's gate shows; gragas never writes it and never installs a tool. It is one JSON object, as
+the settings file is:
 
-```yaml
-version: 1
-tools:
-  golangci-lint@2.15.0: /opt/golangci-lint/2.15.0/golangci-lint
-  eslint@10.16.0: /home/me/tools/eslint/node_modules/.bin/eslint
+```json
+{
+  "version": 1,
+  "tools": {
+    "golangci-lint@2.15.0": "/opt/golangci-lint/2.15.0/golangci-lint",
+    "eslint@10.16.0": "/home/me/tools/eslint/node_modules/.bin/eslint"
+  }
+}
 ```
 
 - **It is read like the settings file.** Its owner and mode are checked on the open file, on every
@@ -197,6 +201,10 @@ tools:
   version ends the run not ready, naming both. An unknown key, a key in another case, a key
   written twice and a value of the wrong shape are each refused at the file and the line. A run
   that ends on the tools file carries nothing of either file.
+- **A `tools.yaml` in the config folder is refused**, alone or beside a `tools.json`, and so is one
+  that the `tools` key names: gragas does not read it, and no tools is not what it asks for. The
+  refusal names the file and says to write what it says as JSON in `tools.json`. When the `tools`
+  key names another file, the config folder is not looked at.
 - **A tool is found in a fixed order** (A8): the path the settings' `tool-paths` give it for the
   project, then the tools file's line for it, the newest version there that the approved plugin's
   grant takes. The first of the two that holds a program is the one, and it ends the find. When it
