@@ -78,6 +78,15 @@ func firstSaid(a, b string) string {
 	return b
 }
 
+// addLine says where line goes: the place wl names, or, where gragas has no
+// file to name, a sentence of its own with why and what to do byHand.
+func addLine(wl model.WiringLine, byHand, line string) string {
+	if why := wl.Place.Unknown; why != "" {
+		return "gragas can name no file for this line, since " + why + "; " + byHand + ": " + line
+	}
+	return "add to " + wl.Where + ": " + line
+}
+
 // ciLine looks for the CI line and adds what it saw: held, missing or not
 // known, and whether it was held at the merge base.
 func ciLine(ctx context.Context, in wiredProject, sought soughtLine, out model.ProjectCheck) model.ProjectCheck {
@@ -91,7 +100,7 @@ func ciLine(ctx context.Context, in wiredProject, sought soughtLine, out model.P
 	if err != nil {
 		seen.why = append(seen.why, "at the merge base, "+err.Error())
 	}
-	paste := "add to " + wl.Where + ": " + shownWiring(mask, wl.Text)
+	paste := addLine(wl, "run it as a step of your CI, after the install", shownWiring(mask, wl.Text))
 	line := "the line " + strconv.Quote(shownWiring(mask, wl.Text))
 	since := ""
 	if was {
@@ -111,8 +120,11 @@ func ciLine(ctx context.Context, in wiredProject, sought soughtLine, out model.P
 		if was {
 			msg = line + since + " is not found now: " + mask(strings.Join(why, "; "))
 		}
-		out.Findings = append(out.Findings, gateFinding(model.GateWiringMissing, what, "", 0, msg,
-			"make the CI file readable to gragas, or "+paste))
+		fix := "make the CI file readable to gragas"
+		if wl.Place.Unknown == "" {
+			fix += ", or " + paste
+		}
+		out.Findings = append(out.Findings, gateFinding(model.GateWiringMissing, what, "", 0, msg, fix))
 		return out
 	}
 	first, msg := "", "no file it is looked for in is there"

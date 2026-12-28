@@ -451,7 +451,7 @@ export const defaultMessages = {
     "Its review-by date is past: the owner confirms, changes or retires it.",
   "attention.why.past-zero-by": "It is still planned after its zero-by date.",
   "attention.why.trial-overrun":
-    "It has shipped in {shipped} releases as a trial; the allowance is {allowed}.",
+    "It has shipped in {shipped} releases as a trial; the allowance is {allowed} releases and 30 days.",
   "attention.why.blocked":
     "A binding of this rule is in an unresolved entry conflict.",
   "attention.override-rate.none": "override rate: no batches given",
