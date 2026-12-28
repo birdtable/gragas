@@ -1,0 +1,25 @@
+# A trial on the branch trial/listener-cost, which is never merged: what the host's function listener and its end of a
+# call by context cost in one entries call of the released eslint plugin. No secret, read access to the contents only.
+# gate/ci-measure.sh sets up a new TypeScript project on this hosted runner; its inner script runs the trial test.
+name: listener-trial
+on:
+  push:
+    branches: [trial/listener-cost]
+permissions: {}
+jobs:
+  time:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: set up the project, then time the four variants
+        run: sh gate/ci-measure.sh
