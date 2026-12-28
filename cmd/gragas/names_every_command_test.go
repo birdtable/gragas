@@ -153,6 +153,7 @@ func sayNotEach(t *testing.T, p named, onceOnly bool) {
 		"gragas rule demote":  {"base.general.1", "--reason", "no source holds"},
 		"gragas schema":       {"rules"},
 		"gragas status":       nil, "gragas tools": nil,
+		"gragas tags": nil, "gragas tags add": {"language:go"}, "gragas tags remove": {"language:go"},
 		"gragas upgrade": nil, "gragas validate": nil, "gragas version": nil,
 		"gragas waive":    {"base.general.1", "--reason", "later"},
 		"gragas withdraw": {"v1.0.0", "--reason", "wrong"},

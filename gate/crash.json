@@ -59,6 +59,13 @@
       "exit": "when the row has a workload for plugin add, upgrade and record"
     },
     {
+      "command": "tags",
+      "covers": ["tags add", "tags remove"],
+      "seed": "project-tags",
+      "args": ["tags", "add", "kind:service", "--apply"],
+      "points": 4
+    },
+    {
       "command": "preset",
       "covers": ["preset"],
       "seed": "unwritten",

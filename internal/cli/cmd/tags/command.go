@@ -18,7 +18,7 @@ const Order = 234
 // Row is the one declaration of tags (cli.commands.20, .26).
 func Row() kit.Command {
 	return kit.Command{
-		Name: "tags", Order: Order, Spec: true, Context: kit.InProject, Ends: kit.EndsPlan, State: kit.Built,
+		Name: "tags", Then: []string{"add", "remove"}, Order: Order, Spec: true, Context: kit.InProject, Ends: kit.EndsPlan, State: kit.Built,
 		Summary: "Add or remove a tag of the project's pin",
 		Examples: [2]kit.Example{
 			{Line: "gragas tags add <tag>", Does: "show the rules that would begin to apply"},

@@ -616,6 +616,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | 3 | query | B | listing | done; refused; not ready |
 | 3 | schema | A | listing | done |
 | 3 | plugin (test, contract, list, approve, add, upgrade, record) | B | listing, one row to a check | done; findings; not ready; refused; declined |
+| 8 | tags (add, remove) | P | plan | done; declined; refused; not ready |
 | 3 | preset | B | plan | done; findings; declined; refused; not ready |
 | 6 | docs | B | listing | done; findings; declined; not ready; refused |
 | 6 | handbook | A | listing | done |
@@ -637,7 +638,7 @@ Context: R a rulebook's repo, P a project, B both, A any (also "neither"). "Ends
 | all | journal (list, recover, restore) | A | listing; recover rolls an interrupted run back; restore prints the lines and runs nothing | done; refused |
 | all | cache (list, clear) | A | listing | done; refused |
 
-Twenty-eight named commands and the bare menu, counting each family once. Ten of them end in a plan: rule, bind, preset, release, withdraw, init, waive, baseline, upgrade and fetch. The contract family has three subcommands, and the rule family five. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40).
+Twenty-nine named commands and the bare menu, counting each family once. Eleven of them end in a plan: rule, bind, tags, preset, release, withdraw, init, waive, baseline, upgrade and fetch. The contract family has three subcommands, and the rule family five. Two commands run in both contexts with a different subject: upgrade (a project's pin, or a rulebook's own pins, S64) and fetch (the release a project's pin names, or the parent a rulebook extends); init asks its first question in the "neither" context (S67). check runs in both contexts with a different listing: a project's fidelity findings, or a rulebook's gate listing (S14, S40).
 
 ### 15.2 The five reading commands in a project
 
