@@ -42,15 +42,19 @@ func TestTheCINodeStepIsSaidForAToolThatRunsAsNode(t *testing.T) {
 		}
 		return texts, where
 	}
-	if texts, _ := ciLines(holding()); !slices.Equal(texts, append(slices.Clone(want), "gragas check")) {
+	workflow := holding(".github/workflows/ci.yml")
+	if texts, _ := ciLines(workflow); !slices.Equal(texts, append(slices.Clone(want), "gragas check")) {
 		t.Errorf("init's CI lines are %q, want the step straight before check", texts)
 	}
-	if _, where := ciLines(holding()); !strings.Contains(where[len(where)-1], "GRAGAS_BASE_REF: origin/") {
+	if _, where := ciLines(workflow); !strings.Contains(where[len(where)-1], "GRAGAS_BASE_REF: origin/") {
 		t.Errorf("check's CI line is placed with %q, want the base to compare with", where)
 	}
 	texts, where := ciLines(holding(".gitlab-ci.yml"))
 	if !slices.Equal(texts, []string{"gragas check"}) || !strings.Contains(where[0], nodeReason) {
 		t.Errorf("another CI gets %q, %q, want check's line alone with the reason", texts, where)
+	}
+	if said := strings.Join(append(texts, where...), " "); !strings.Contains(said, "GRAGAS_BASE_REF") || !strings.Contains(said, "origin/main") || strings.Contains(said, "${{") {
+		t.Errorf("GitLab CI is told %q, want its own words for the base", said)
 	}
 	// check asks ownLines for its lines, and names no tool: no line of the step
 	asked, err := ownLines(ProjectWiringAsk{Line: plainWords}, holding(), nil)

@@ -32,6 +32,10 @@ const nodeReason = "gragas starts no program from a folder others can write, and
 const baseRefSays = "on GitHub Actions, give that step the env GRAGAS_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }} " +
 	"and the checkout fetch-depth: 0, or check finds no merge base"
 
+// baseRefGitLab is the same for GitLab CI, in its words.
+const baseRefGitLab = "on GitLab CI, give that job the variable GRAGAS_BASE_REF naming the branch this one merges into, such as origin/main, " +
+	"and fetch the whole history, or check finds no merge base"
+
 // nodeLines are the CI lines a tool of ask that runs as node needs, none where
 // none does. A CI that is not GitHub Actions gets no line of its own: said is
 // what the line that runs check says of it, since a line's Text is pasted as

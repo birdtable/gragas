@@ -1,3 +1,3 @@
 kind: Fixed
-body: "Where a tool of the plan runs as node, `init` prints beside its CI line the GitHub Actions step that puts node into a folder of the job's own, which gragas can start it from."
+body: "Where a tool of the plan runs as node, `init` prints beside its CI line the step for GitHub Actions' Linux and macOS runners that puts node into a folder of the job's own, which gragas can start it from. Beside the CI line, `init` says which base ref and which checkout depth `check` needs in CI."
 time: 2026-12-28T02:50:00Z
