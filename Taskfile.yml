@@ -1035,7 +1035,8 @@ tasks:
   generated-presets:
     desc: The presets are what the plugins tools.yaml pins make, approved in a state folder of this run alone
     cmds:
-      - cmd: "{{.GATE}} preset-plugins -C {{shellQuote .PRESET_ROOT}}{{if .CALL_LIMIT}} -call-limit {{shellQuote .CALL_LIMIT}}{{end}}"
+      # Trial only, never merged: write the presets on the runner and print what differs.
+      - cmd: "{{.GATE}} preset-plugins -C {{shellQuote .PRESET_ROOT}} -write; code=$?; git add -N presets; git diff -- presets; exit $code"
         timeout: 6m
 
   # gragas's own project held to the rulebook release .gragas/pin.json names, by the gragas this tree builds:
