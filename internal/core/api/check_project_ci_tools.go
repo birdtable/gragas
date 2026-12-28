@@ -175,7 +175,7 @@ func (c ciTools) notHeld(ctx context.Context, in wiredProject, mask func(string)
 			if ran == "" {
 				return unfollowed(mask, u, file, why, out), open, nil
 			}
-			seen.fault = "at the merge base " + ran + " ran it, and gragas cannot follow " + file
+			seen.fault = "at the merge base " + ran + " ran it, and check cannot follow " + file
 		}
 	}
 	return out, nil, missingStep(mask, tool, command, open, seen, called)

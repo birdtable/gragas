@@ -25,7 +25,7 @@ func unreadCI(repo fs.FS) string {
 // unfollowed says that whether CI runs u's tool was not checked, as gragas
 // cannot follow file, and what of the merge base was not read, if any.
 func unfollowed(mask func(string) string, u unheld, file, why string, out model.ProjectCheck) model.ProjectCheck {
-	out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether CI runs " + mask(u.tool) + ", which holds " + joinRules(u.open) + ", was not checked: gragas cannot follow " + file})
+	out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether CI runs " + mask(u.tool) + ", which holds " + joinRules(u.open) + ", was not checked: check cannot follow " + file})
 	if why != "" {
 		out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether a step ran " + mask(u.tool) + " at the merge base was not checked: " + mask(why)})
 	}
