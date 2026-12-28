@@ -99,7 +99,7 @@ func linterPinned(t *testing.T, part string, files map[string]string, prose bool
 	hash := porttest.TreeSum(tag)
 	w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
 		book, ok := bookIn(data)
-		book.ToolParts = map[string][]string{tool: {"go"}}
+		book.ToolParts = map[string][]string{tool: {"go"}, sh.bound: {"go"}}
 		book.Signs = []model.Sign{{Part: "go", Pattern: "go.mod"}}
 		return book, ok
 	})
@@ -171,6 +171,80 @@ func TestAProjectOfOtherPartsNeedsNoPluginOfAToolItDoesNotUse(t *testing.T) {
 			}
 			if !c.counted && (counted != 0 || left == 0 || got.Word() != model.NotReady) {
 				t.Errorf("want the run not ready, ends %s: %+v", got.Word(), got.NotChecked)
+			}
+		})
+	}
+}
+
+// TestAToolOfAnotherPartThatNothingReadsHasOnlyTheCountedRow: a tool with no
+// reader and no plugin in the release is of Go, and a TypeScript project that
+// shows nothing of Go is told once that its rule is of another part.
+// Planted failures: a row that asks the project to act on the tool, or the
+// rule dropped where a part or a sign of Go is there.
+func TestAToolOfAnotherPartThatNothingReadsHasOnlyTheCountedRow(t *testing.T) {
+	t.Parallel()
+	const tool = "govulncheck"
+	for name, c := range map[string]struct {
+		part    string
+		files   map[string]string
+		counted bool
+	}{
+		"nothing of Go there":   {part: "ts", files: map[string]string{"a.ts": "x\n"}, counted: true},
+		"a sign is there":       {part: "ts", files: map[string]string{"go.mod": "module x\n"}},
+		"a tool of the project": {part: "go", files: map[string]string{"go.mod": "module x\n"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, l, a := linterPinned(t, c.part, c.files, false, releaseShape{bound: tool})
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			counted, left := 0, 0
+			for _, r := range got.NotChecked {
+				if r.Tool != tool && !strings.Contains(r.Msg, tool) {
+					continue
+				}
+				if r.Left != nil && r.Left.OtherParts {
+					counted++
+				} else {
+					left++
+				}
+			}
+			if c.counted && (counted != 1 || left != 0) {
+				t.Errorf("want the one counted row: %+v", got.NotChecked)
+			}
+			if !c.counted && (counted != 0 || left == 0) {
+				t.Errorf("want the tool asked for: %+v", got.NotChecked)
+			}
+		})
+	}
+}
+
+// Risk: a plugin a person installed does not open and check says nothing of it,
+// since its tool is of parts the project does not have.
+func TestCheckKeepsTheRowOfAnInstalledPluginThatDoesNotOpen(t *testing.T) {
+	t.Parallel()
+	for name, manifest := range map[string][]byte{
+		"its manifest names its tool": listManifest("aaa", "1.0.0"),
+		"its manifest is not read":    []byte("{"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w, l, a := linterPinned(t, "ts", map[string]string{"index.ts": "export {};\n"}, false, releaseShape{bound: "standin"})
+			servedBy(w.World, l.Root, "aaa", "1.0.0", "standin")
+			ports := w.Ports()
+			var b porttest.Bundles
+			b.Put(string(l.Root), model.PluginRef{Name: "aaa", Version: "1.0.0"}, manifest, listWasm())
+			ports.Bundles = &b
+			a.Plugins.Plugins = failsOpen{ports.Plugins, map[string]error{"aaa": port.ErrContract}}
+			got, err := coreapi.CheckProjectLoaded(t.Context(), ports, l, a)
+			if err != nil {
+				t.Fatalf("check failed: %v", err)
+			}
+			row, ok := rowOf(got, "standin")
+			if !ok || !strings.Contains(row.Msg, "aaa 1.0.0") {
+				t.Errorf("rows = %+v, want one of standin that names the plugin", got.NotChecked)
 			}
 		})
 	}
