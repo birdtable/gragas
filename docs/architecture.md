@@ -200,11 +200,6 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | Path | Whose | Where it is |
 |---|---|---|
 | `exemptions.yaml` | the gate | a list of the gate's registry folder, named by its own name (13.2) |
-| `.gitlab-ci.yml` | a project | a file of a CI system `check` cannot follow (checks.md, Tools in CI) |
-| `.circleci/config.yml` | a project | a file of a CI system `check` cannot follow (checks.md, Tools in CI) |
-| `azure-pipelines.yml` | a project | a file of a CI system `check` cannot follow (checks.md, Tools in CI) |
-| `bitbucket-pipelines.yml` | a project | a file of a CI system `check` cannot follow (checks.md, Tools in CI) |
-| `.buildkite/` | a project | a file of a CI system `check` cannot follow (checks.md, Tools in CI) |
 | `budgets.yaml` | the gate | a list of the gate's registry folder, named by its own name (13.2) |
 | `journeys.yaml` | the gate | a list of the gate's registry folder, named by its own name (13.2) |
 | `dependencies.yaml` | the gate | a list of the gate's registry folder, named by its own name (13.2) |

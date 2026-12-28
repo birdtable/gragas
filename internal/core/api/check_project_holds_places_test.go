@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -56,6 +57,21 @@ func TestAToolNotComparedStillStopsTheRecord(t *testing.T) {
 				t.Errorf("the record is %+v; want none and the row %q\n%s", got.Holds, why, placeRows(got))
 			}
 		})
+	}
+}
+
+// TestAFirstCheckWithNoCIAndNoPlacesNamedEndsOnZero: a project just set up,
+// with no CI file and with no place named where a must rule waits for one,
+// has no finding that ends its check and no rule said as not judged.
+//
+// Risk: a project is red at its first check over what it does not have yet.
+// Planted: the waiting must rule, or the missing CI step, made a finding that
+// fails.
+func TestAFirstCheckWithNoCIAndNoPlacesNamedEndsOnZero(t *testing.T) {
+	t.Parallel()
+	got := checkedWithPlace(t, "", func(p *porttest.StandinPlugin, _ *coreapi.ProjectAsk) { p.Facts.Extends, p.Facts.Config = false, nil })
+	if slices.ContainsFunc(got.Findings, model.GateFinding.Fails) || got.NotJudged() != 0 {
+		t.Errorf("%d not judged: %+v\n%s", got.NotJudged(), got.Findings, placeRows(got))
 	}
 }
 

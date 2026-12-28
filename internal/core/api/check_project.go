@@ -199,11 +199,8 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	installed, rows, unread, lost := installedChecks(l, units, copies)
 	installed = append(installed, copies.notHeldRuns(toolsInPlay(askedOf(bs, gone)))...)
 	out.Unread = mustHeldBy(rep.Book, bs, unread, liveRows(repo, date))
-	var unjudged []unjudgedRule
-	var lostExempt []string
-	clears := wholeClears(repo, date)
 	if lost != "" {
-		unjudged, lostExempt = unheldRules(rep.Book, bs, lost, clears)
+		installed = append(installed, unheldRules(rep.Book, bs, lost, liveRows(repo, date))...)
 	}
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, placeSaidOnce(out.NotChecked, rows)...)
 	var hooks []model.WiringLine
@@ -235,19 +232,11 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = oldRecordChecks(p.Tree, l, ask.Files, out)
 	out = heldChecks(p.Tree, l, ask, seat, rep.names, out)
 	out, partly := recordedChecks(ctx, p.Tree, l, ask, recordedBook{rep.Book, seat, rep.names}, out)
-	waivedRun := func(rule string) (string, bool) { return checksWaiver(l, ask, rule) }
-	reached := (&recordedCheck{ask: ask}).reached
-	elsewhere := judgedElsewhere(holdsFrom{book: rep.Book, judged: tool.Judged, contract: holds, unread: out.Unread, held: out.ProjectChecks, repo: repoFound})
-	unrecorded, exempt := unrecordedRules(recordedRules(rep.Book, seat), out, elsewhere, checksFile(l, ask), reached, waivedRun)
-	unplaced, placeExempt := unplacedRules(rep.Book, bs, sc.by, out, elsewhere, wholeWaivers(clears, rep.Book, l.Records.Waivers.Waivers, date))
-	out.Exempt = append(out.Exempt, slices.Concat(exempt, lostExempt, placeExempt)...)
 	mask := loginsThen(rep.names.Mask)
 	out = baseFound(ctx, l, ask, mask, out)
 	out = wiringChecks(ctx, wiredProject{l, ask, repo}, hooks, mask, out)
 	out = ciApprovalChecks(repo, l, ships, ask.Tiers, mask, out)
-	out, unrun := ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, liveRows(repo, date), l.Records.Waivers.Waivers, date, rulebook.words(), copies.notHeldRuns, gone, rulebook.manifestsOf}.check(ctx, wiredProject{l, ask, repo}, mask, out)
-	rules := slices.Concat(unjudged, unrecorded, unplaced, unrun)
-	out = notJudgedByAny(out, rules)
+	out = ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, liveRows(repo, date), l.Records.Waivers.Waivers, date, rulebook.words(), copies.notHeldRuns, gone, rulebook.manifestsOf}.check(ctx, wiredProject{l, ask, repo}, mask, out)
 	out = presetLines(out, ask.Tiers, sc.by.inCI, rulebook.words(), mask)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
@@ -257,7 +246,6 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	if out.Holds == nil && ask.read != nil {
 		ask.read.noRecord = whyNoRecord(from)
 	}
-	out.Unread = notListed(out.Unread, rules)
 	mustOnly(rep.Book, out.Findings)
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names
