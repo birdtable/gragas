@@ -249,3 +249,28 @@ func TestCheckKeepsTheRowOfAnInstalledPluginThatDoesNotOpen(t *testing.T) {
 		})
 	}
 }
+
+// Risk: the rows that name the plugins which did not open are all of parts the
+// project does not have, so they are dropped and a plugin goes unnamed.
+func TestCheckNamesAnUnopenedPluginNoRuleBinds(t *testing.T) {
+	t.Parallel()
+	w, l, a := linterPinned(t, "ts", map[string]string{"index.ts": "export {};\n"}, false, releaseShape{bound: "govulncheck"})
+	servedBy(w.World, l.Root, "aaa", "1.0.0", "standin")
+	servedBy(w.World, l.Root, "bbb", "1.0.0", "standin")
+	ports := w.Ports()
+	var b porttest.Bundles
+	for _, name := range []string{"aaa", "bbb"} {
+		b.Put(string(l.Root), model.PluginRef{Name: name, Version: "1.0.0"}, listManifest(name, "1.0.0"), listWasm())
+	}
+	ports.Bundles = &b
+	a.Plugins.Plugins = failsOpen{ports.Plugins, map[string]error{"aaa": port.ErrContract, "bbb": port.ErrDigest}}
+	got, err := coreapi.CheckProjectLoaded(t.Context(), ports, l, a)
+	if err != nil {
+		t.Fatalf("check failed: %v", err)
+	}
+	for _, name := range []string{"aaa 1.0.0", "bbb 1.0.0"} {
+		if !slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool { return n.Contract && strings.Contains(n.Msg, name) }) {
+			t.Errorf("rows = %+v, want one that ends the run and names %s", got.NotChecked, name)
+		}
+	}
+}
