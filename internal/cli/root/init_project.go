@@ -280,6 +280,9 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
+	if err := s.askCompiler(); err != nil {
+		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
+	}
 	var fill map[string][]string
 	if pinned {
 		var code int

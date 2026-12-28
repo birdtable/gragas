@@ -51,8 +51,8 @@ type Process struct {
 	// read the others; they arrive with their adapters, Schema with the assets.
 	World port.Ports
 	// Compile asks the plugin host of World for its compiler, and is an error
-	// once the host has picked its engine. A project's check alone calls it,
-	// before it opens a plugin; nil is a host with no engine to pick.
+	// once the host has picked its engine. A project's check, preset, upgrade
+	// and init call it, before a plugin opens; nil is a host with no engine.
 	Compile func() error
 	// ReadStore is the Store of the commands that only read the rulebook
 	// (validate, explain, coverage, tools), which may load a speed copy. A

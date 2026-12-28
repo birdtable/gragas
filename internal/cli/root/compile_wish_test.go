@@ -1,6 +1,7 @@
 package root
 
 import (
+	"errors"
 	"io"
 	"path/filepath"
 	"strings"
@@ -9,12 +10,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// TestAProjectsCheckAloneAsksForTheCompiler: of the commands run here, the
-// check run in a project asks the host for its compiler, once, and every other
-// leaves the host on its interpreter. Every command of the tree has a row, so
-// one added later is red until it has one.
+// TestAProjectsCheckAndBuildsAskForTheCompiler: of the commands run here,
+// check, preset, upgrade and init run in a project ask the host for its
+// compiler, once, and every other leaves the host on its interpreter. Every
+// command of the tree has a row, so one added later is red until it has one.
+// Where the wish is an error the command ends there.
 // Planted failure: the wish made where the host is, which every command pays.
-func TestAProjectsCheckAloneAsksForTheCompiler(t *testing.T) {
+func TestAProjectsCheckAndBuildsAskForTheCompiler(t *testing.T) {
 	t.Parallel()
 	type row struct {
 		args     []string
@@ -38,7 +40,8 @@ func TestAProjectsCheckAloneAsksForTheCompiler(t *testing.T) {
 		"explorer":            {args: []string{"explorer"}},
 		"fetch":               {args: []string{"fetch"}},
 		"handbook":            {args: []string{"handbook"}},
-		"init":                {args: []string{"init"}},
+		"init":                {args: []string{"init"}, want: 1},
+		"init --places":       {args: []string{"init", "--places", "places.json"}, want: 1},
 		"journal":             {args: []string{"journal"}},
 		"journal list":        {args: []string{"journal", "list"}},
 		"journal recover":     {args: []string{"journal", "recover"}},
@@ -46,7 +49,9 @@ func TestAProjectsCheckAloneAsksForTheCompiler(t *testing.T) {
 		"query":               {args: []string{"query"}},
 		"status":              {args: []string{"status"}},
 		"tools":               {args: []string{"tools"}},
-		"upgrade":             {args: []string{"upgrade"}},
+		"upgrade":             {args: []string{"upgrade"}, want: 1},
+		"preset in a project": {args: []string{"preset"}, want: 1},
+		"preset --check":      {args: []string{"preset", "--check"}, want: 1},
 		"version":             {args: []string{"version"}},
 		"withdraw":            {args: []string{"withdraw"}},
 		"explain":             {args: []string{"explain", "std.errors.2"}},
@@ -101,7 +106,7 @@ func TestAProjectsCheckAloneAsksForTheCompiler(t *testing.T) {
 			for _, own := range []string{j.p.Config.CacheDir, j.p.Config.StateDir} {
 				j.sc.out.Seed(own, nil)
 			}
-			folder := map[string]string{".git": "gitdir: x\n", "go.mod": "module example.org/p\n"}
+			folder := map[string]string{".git": "gitdir: x\n", "go.mod": "module example.org/p\n", "places.json": `{"places":{"v":["a"]}}`}
 			if c.rulebook {
 				folder[rulebookFile] = releaseFile(demoBundle(t))
 			} else {
@@ -109,11 +114,19 @@ func TestAProjectsCheckAloneAsksForTheCompiler(t *testing.T) {
 			}
 			j.sc.out.Seed(".", folder)
 			asked := 0
-			j.p.Compile = func() error { asked++; return nil }
+			var wish error
+			j.p.Compile = func() error { asked++; return wish }
 			j.p.Args, j.p.Stdout = c.args, io.Discard
 			code := j.run()
 			if asked != c.want {
 				t.Errorf("exit %d, the compiler asked for %d times; want %d", code, asked, c.want)
+			}
+			if c.want == 0 {
+				return
+			}
+			wish = errors.New("too late")
+			if code = j.run(); code == 0 || !strings.Contains(j.told(), "ask for the compiler: too late") {
+				t.Errorf("with the wish refused: exit %d; want the command ended by it\n%s", code, j.told())
 			}
 		})
 	}
