@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"maps"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -243,6 +244,32 @@ func TestAnUpgradeAnotherRunMadeFirstIsDone(t *testing.T) {
 	}
 	if after := upFiles(w); !maps.Equal(after, before) {
 		t.Errorf("the second upgrade wrote: %+v", after)
+	}
+}
+
+// TestAnUpgradeWritesNoPinThatIsNotRead: a pin short enough on one line, and
+// too long as the upgrade would write it, ends the upgrade refused by its
+// bound, with the folder as it was. Risk: a project whose pin no command reads.
+func TestAnUpgradeWritesNoPinThatIsNotRead(t *testing.T) {
+	t.Parallel()
+	tags := []string{`"part:base"`}
+	for i := range 4500 {
+		tags = append(tags, `"kind:k`+strconv.Itoa(1000+i)+`"`)
+	}
+	pin := `{"format":1,"rulebooks":[{"name":"fixture-parent","source":"` + upFrom + `","version":"1.0.0"}],"tags":[` + strings.Join(tags, ",") + "]}\n"
+	u := upMoved(t, waiversText(t, threeWaivers()))
+	u.files[pinFile], u.run = pin, "run-1"
+	w := upWorld(t, u)
+	was := upFiles(w)
+	ch, r, err := upgradeIn(t, w, u)
+	if ch != nil || err != nil || r == nil {
+		t.Fatalf("got %v, %+v, %v; want a refusal", ch, r, err)
+	}
+	if r.Word() != model.Refused || !strings.Contains(r.Observed(), pinFile+" cannot be written") || !strings.Contains(r.Observed(), "at most 65536 bytes") {
+		t.Errorf("got %s %q; want refused by the pin's bound", r.Word(), r.Observed())
+	}
+	if now := upFiles(w); !maps.Equal(now, was) {
+		t.Errorf("the refused upgrade wrote: %v", now)
 	}
 }
 

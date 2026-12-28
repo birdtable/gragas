@@ -258,9 +258,11 @@ func (w upgradeWrite) nextPin(in project.UpgradeInput, got upgradeGot) (model.Ta
 	if in.Pin != nil {
 		pin.Version = in.To
 	}
-	data, err := project.RenderPin(pin)
+	// a pin that does not read again is written anew, and the digest guards it
+	was := pinBytes(w.r.p.Tree, w.r.l.Root, w.r.l.PinPath)
+	data, err := plannedPin(w.r.l.PinPath, was, pin)
 	if err != nil {
-		return model.Target{}, fmt.Errorf("the pin the upgrade would write is refused: %w", err)
+		return model.Target{}, err
 	}
 	return w.pinAt.target(data), nil
 }
@@ -281,4 +283,14 @@ func (w upgradeWrite) nextLock(in project.UpgradeInput, held release.Fetched) mo
 		next.Files = append(next.Files, model.LockFile{Path: f.Path, Digest: digest.Prefix + f.Digest})
 	}
 	return next
+}
+
+// pinBytes is the pin's file, nil where it cannot be read: such a pin is
+// written anew, and the plan's digest guards what was there.
+func pinBytes(tree port.Tree, root model.Root, path string) []byte {
+	data, err := tree.Read(root, path)
+	if err != nil {
+		return nil
+	}
+	return data
 }

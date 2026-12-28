@@ -60,9 +60,9 @@ func projectSummary(f ProjectInit, file string) string {
 func projectOwn(f ProjectInit, inputs []model.Input) ([]model.Target, error) {
 	var own []model.Target
 	if !f.kept || f.code.moves() {
-		pin, err := project.RenderPin(f.pin())
+		pin, err := plannedPin(projectPinPath, f.pinWas, f.pin())
 		if err != nil {
-			return nil, fmt.Errorf("the pin this form would write is refused: %w", err)
+			return nil, err
 		}
 		own = []model.Target{{Path: projectPinPath, Data: pin}}
 	}

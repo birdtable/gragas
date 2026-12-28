@@ -48,7 +48,7 @@ func kindlessProject(t *testing.T, when string, more map[string]string) string {
 		"book/tag_relations.jsonl": `{"tag_id":"go","relation":"implies","related_tag_id":"core"}` + "\n",
 		"book/scopes.jsonl":        `{"scope_id":"command","description":"A command."}` + "\n",
 		"book/scope_tags.jsonl":    `{"scope_id":"command","tag_id":"kind.cli","is_excluded":false}` + "\n",
-		".gragas/pin.json":         `{"format":1,"rulebook":"demo","source":"book","tags":["part:go"]}` + "\n",
+		".gragas/pin.json":         onePin(`"name":"demo","source":"book"`, `"part:go"`),
 		"main.go":                  "package main\n",
 	}
 	maps.Copy(files, more)
@@ -99,7 +99,7 @@ func queryRulesProject(t *testing.T) string {
 		"book/sources.jsonl":       lines(`{"source_id":"s1","kind":"guide","title":"t","locator":"https://example.test/guide"}`),
 		"book/scopes.jsonl":        lines(`{"description":"a command","scope_id":"command"}`),
 		"book/scope_tags.jsonl":    lines(`{"is_excluded":false,"scope_id":"command","tag_id":"kind.cli"}`),
-		".gragas/pin.json":         `{"format":1,"rulebook":"demo","source":"book","tags":["kind:cli","part:go"]}` + "\n",
+		".gragas/pin.json":         onePin(`"name":"demo","source":"book"`, `"kind:cli","part:go"`),
 		"a/.gragas/manifest.yaml":  "format: 1\nparts: [go]\nkinds: [cli]\n",
 		"a/main.go":                "package main\n",
 	} {

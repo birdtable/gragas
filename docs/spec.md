@@ -713,16 +713,18 @@ Thirty-nine rows, forty-four entities: four rows hold kin with one owner and one
 
 ### 16.2 The pin
 
-The pin is `.gragas/pin.json`: one JSON object on one line, in canonical form (no space outside its strings, its members in byte order, a newline at its end). Its member names are the fields below, with `format`, the pin format, a whole number from 1, as the lock's. A pin in another form is refused, and a newer format ends "not ready". A line of a rulebook's rule file is not held to that order: its members stand in the order gragas writes a rule's fields.
+The pin is `.gragas/pin.json`: one JSON object in any layout. It holds three members: `format`, the pin format, a whole number from 1, as the lock's; `rulebooks`, a list of one entry, the project's rulebook; and `tags`, what the project declares. Another member, a missing one, a member named twice or a second rulebook is refused, and a newer format ends "not ready". A pin with no `rulebooks` is refused with the steps that set the project up anew, also where the lock beside it is refused; they name what to note first and quote nothing of the file. gragas writes the pin indented by two spaces with a newline at its end, keeps its members in the order they had, and leaves a file whose values do not change byte for byte. A line of a rulebook's rule file is another matter: its members stand in the order gragas writes a rule's fields.
 
-| Field | Meaning |
+| Member | Meaning |
 |---|---|
 | format | the pin format, 1 |
-| rulebook | the short name, resolved through the index, or a full location |
-| version | the release this project follows |
-| source | where releases come from: a git host, a path or a mirror |
-| tags | a list of `dimension:name`, none twice: `part` (at least one) for the parts in play and `kind` for the kinds declared, any trait the rulebook defines as a kind, those that switch rules off included (S73); status and the agent files filter by the kinds; a monorepo's manifests narrow the tags per package |
+| rulebooks | one entry, with the members below |
+| name | the entry's rulebook: the short name, resolved through the index, or a full location |
+| source | where releases come from: a git host, a path or a mirror. With no version, a folder of the repository |
+| version | optional: the release this project follows. The release fetched must be named as the entry is |
+| places | optional: what the project names for the release's places |
 | publishers | optional, with a version: the publishers of checker code a person of the project said yes to, by name, in byte order, none twice, at most 64. init and upgrade write it on a yes given with `--publisher`, and a yes to a publisher no check of the release is by is refused. The list starts empty for another rulebook or another source. A name is text the release states and nothing signs it; the content hash holds the code |
+| tags | a list of `dimension:name`, none twice: `part` (at least one) for the parts in play and `kind` for the kinds declared, any trait the rulebook defines as a kind, those that switch rules off included (S73); status and the agent files filter by the kinds; a monorepo's manifests narrow the tags per package |
 
 ### 16.3 The lock
 

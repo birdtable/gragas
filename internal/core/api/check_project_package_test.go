@@ -160,8 +160,7 @@ func (e *packageProject) bump(t *testing.T) map[string]string {
 	if _, err := releasedRoot(t.Context(), e.Ports().Medium, bookFrom, "v2.0.0"); err != nil {
 		t.Fatal(err)
 	}
-	pin := strings.ReplaceAll(e.files[pinFile], e.sum, porttest.TreeSum(next))
-	e.files[pinFile] = strings.ReplaceAll(pin, `"version":"1.0.0"`, `"version":"2.0.0"`)
+	e.pinTo(t, "2.0.0")
 	return next
 }
 

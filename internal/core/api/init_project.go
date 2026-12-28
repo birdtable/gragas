@@ -3,9 +3,11 @@ package coreapi
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -64,6 +66,8 @@ type ProjectInit struct {
 	// replacedWhy is why no project is set up on the release of replaced, as
 	// holdsSource says it.
 	replacedWhy string
+	// pinWas is the bytes of the pin that is there, nil when there is none.
+	pinWas []byte
 	// moved is the pin of a set up project whose parts this form moves, nil
 	// when it moves none.
 	moved *model.Pin
@@ -143,6 +147,8 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		if err != nil {
 			return model.Plan{}, err
 		}
+		// no pin, or one that does not read, is written anew
+		f.pinWas = pinBytes(p.Tree, root, projectPinPath)
 		f, err := f.overPin(ctx, p, root)
 		if err != nil {
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
@@ -218,7 +224,15 @@ func readRelease(ctx context.Context, p port.Ports, f ProjectInit) (pinnedReleas
 	if f.moved != nil {
 		pin.field = lockFingerprint
 	}
-	return f.Installed.read(ctx, p, f.Releases, pin, f.moved != nil)
+	got, err := f.Installed.read(ctx, p, f.Releases, pin, f.moved != nil)
+	if name := got.book.Identity.Name; err == nil && name != f.Rulebook {
+		return pinnedRelease{}, &release.Refusal{
+			Msg:    fmt.Sprintf("what the source gives as release %s of %s is the rulebook %s", f.Version, f.Rulebook, name),
+			Hint:   "name the rulebook the release holds with --rulebook, or ask the maintainer of " + f.Rulebook + " about release " + f.Version,
+			Advice: true,
+		}
+	}
+	return got, err
 }
 
 // AtItsHash is f with the content hash of the release it names, read as the

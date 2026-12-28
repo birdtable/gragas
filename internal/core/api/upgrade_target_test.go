@@ -98,7 +98,8 @@ func (u upProject) release(t *testing.T, version string) map[string]string {
 
 // upPin is the pin of release version of the stand-in.
 func upPin(version string) string {
-	return `{"format":1,"rulebook":"fixture-parent","source":"` + upFrom + `","tags":["part:base"],"version":"` + version + `"}` + "\n"
+	return "{\n  \"format\": 1,\n  \"rulebooks\": [\n    {\n      \"name\": \"fixture-parent\",\n      \"source\": \"" + upFrom +
+		"\",\n      \"version\": \"" + version + "\"\n    }\n  ],\n  \"tags\": [\n    \"part:base\"\n  ]\n}\n"
 }
 
 // upLockOf is the lock of release version whose files are files and whose

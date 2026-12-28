@@ -89,7 +89,7 @@ func lockedPlaces(tree port.Tree, root model.Root) (map[string]string, error) {
 	}
 	lock, err := project.ReadLockRecord(project.LockPath, data)
 	if err != nil {
-		return nil, fmt.Errorf("the lock could not be read: %w", err)
+		return nil, lockRefused(tree, root, fmt.Errorf("the lock could not be read: %w", err))
 	}
 	out := map[string]string{}
 	for _, f := range lock.Tools {

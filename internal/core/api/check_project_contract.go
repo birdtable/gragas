@@ -42,7 +42,7 @@ func (p *pluginTools) whyEach(failed []error) []string {
 // no rule needs the plugin. One that is only not installed is not named: a
 // plugin of another language need not be. Any other ends the run, for it cannot
 // be told from a tampered one, or no approval opens it.
-func (p *pluginTools) namingUnopened(ctx context.Context, root model.Root, bs []audit.Binding, failed []error, older string) []model.NotChecked {
+func (p *pluginTools) namingUnopened(ctx context.Context, root model.Root, bs []audit.Binding, failed []error) []model.NotChecked {
 	var out, unapproved []model.NotChecked
 	said := map[string]bool{}
 	for _, err := range failed {
@@ -50,9 +50,6 @@ func (p *pluginTools) namingUnopened(ctx context.Context, root model.Root, bs []
 			continue
 		}
 		msg := unreadAs(err) + p.whyNotOpened(err)
-		if olderThanReads(err) != "" {
-			msg += older
-		}
 		if said[msg] {
 			continue
 		}

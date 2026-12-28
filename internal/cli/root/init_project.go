@@ -27,7 +27,7 @@ const initProject = "gragas init --kind project"
 
 // alreadyPinned ends an init in a folder whose pin is not init's to change. It
 // says how many places are open, which status lists, and why a refused pin is
-// not read.
+// not read. A pin with no rulebooks member ends on how to set the project up anew.
 func (s *session) alreadyPinned(ctx context.Context) int {
 	what := "already pinned: this folder follows a rulebook; --agents and --no-agents opt a harness in or out"
 	if here, err := s.p.World.Tree.Open(""); err == nil {
@@ -35,6 +35,9 @@ func (s *session) alreadyPinned(ctx context.Context) int {
 			what += "; places not named: " + strconv.Itoa(open) + ", listed by gragas status"
 		}
 		if err := coreapi.PinRefused(s.p.World, here); err != nil {
+			if next, ok := coreapi.PluginNext(err); ok {
+				return s.end(ending{word: model.NotReady, what: err.Error(), next: next, prose: coreapi.PluginProse(err)})
+			}
 			what += "; " + err.Error()
 		}
 	}

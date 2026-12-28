@@ -89,7 +89,7 @@ func upgradeRepo(t *testing.T, env map[string]string, releases map[string]map[st
 // upgradePin is a pin of release v of fixture-parent from source.
 func upgradePin(t *testing.T, dir, source, v string) {
 	t.Helper()
-	write(t, dir, filepath.Join(".gragas", "pin.json"), pinLine(`"format":1,"rulebook":"fixture-parent","source":`+strconv.Quote(source)+`,"tags":["part:go"],"version":`+strconv.Quote(v)))
+	write(t, dir, filepath.Join(".gragas", "pin.json"), onePin(`"name":"fixture-parent","source":`+strconv.Quote(source)+`,"version":`+strconv.Quote(v), `"part:go"`))
 }
 
 // fetchRelease pins release v and fetches, in a project that has a lock: the

@@ -188,7 +188,7 @@ func TestAnUpgradeEndsWithNoListedName(t *testing.T) {
 func TestNothingToUpgradeSaysNoListedName(t *testing.T) {
 	t.Parallel()
 	all := []string{"1.0.0", "1.2.0"}
-	folder := `{"format":1,"rulebook":"fixture-parent","source":"` + madeUpName + `/book","tags":["part:base"]}` + "\n"
+	folder := onePin(`"name":"fixture-parent","source":"`+madeUpName+`/book"`, `"part:base"`)
 	out := "format: 1\nwithdrawn:\n  - {release: 1.2.0, reason: \"held by\\n" + madeUpName + "\", date: 2026-11-20}\n"
 	for name, c := range map[string]struct {
 		u                upProject

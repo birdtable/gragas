@@ -38,7 +38,7 @@ func TestATagOfAnyDimensionIsDeclaredWithoutItsDimensionsName(t *testing.T) {
 
 	files := map[string]string{
 		".git/HEAD":             "ref: refs/heads/main\n",
-		".gragas/pin.json":      `{"format":1,"rulebook":"my-rules","source":"book","tags":["part:base","language:go"]}` + "\n",
+		".gragas/pin.json":      onePin(`"name":"my-rules","source":"book"`, `"part:base","language:go"`),
 		".gragas/manifest.json": `{"format":1,"kinds":[],"parts":["base"]}` + "\n",
 		"Taskfile.yml":          "version: '3'\ntasks:\n  lint: {cmds: [echo]}\n",
 	}

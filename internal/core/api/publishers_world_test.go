@@ -60,7 +60,7 @@ func pinTaking(pin string, publishers ...string) string {
 	if len(publishers) == 0 {
 		return pin
 	}
-	return strings.Replace(pin, `"rulebook":`, `"publishers":["`+strings.Join(publishers, `","`)+`"],"rulebook":`, 1)
+	return strings.Replace(pin, `"source":`, `"publishers":["`+strings.Join(publishers, `","`)+`"],"source":`, 1)
 }
 
 // publishersIn are the publishers the pin of root names.

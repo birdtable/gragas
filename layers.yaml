@@ -485,7 +485,8 @@ layers:
       - internal/host/fs
       - internal/host/treepin
       - internal/model
-    why: "supply.intake.2, arch.layers.13: the release gragas pins for itself is its source files or, as a package, rulebook.json and rule files of one rule a line; internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
+      - internal/ordered
+    why: "supply.intake.2, arch.layers.13: the release gragas pins for itself is its source files or, as a package, rulebook.json and rule files of one rule a line; internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives; the version the release states is read from its identity or its rulebook.json by the one reader, internal/ordered"
 
   - layer: dev-entry
     kind: edge
@@ -1605,7 +1606,7 @@ external:
     pure: true
     also:
       - {owner: internal/ordered, why: "ordered writes the committed rules.json layout through the jsontext encoder (strings, separators, indent); canon writes the canonical bytes"}
-    why: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer alone"
+    why: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer and its reader of any layout"
   - path: encoding/json/v2
     owner: internal/core/project
     pure: true

@@ -25,8 +25,12 @@ import (
 // pinFile is the path every refusal names.
 const pinFile = "proj/.gragas/pin.json"
 
-// keyList is the refusals' list of the members every pin holds.
-const keyList = "rulebook, source, tags and format"
+// keyList is the refusals' list of the members every pin holds, and entryList
+// of those its rulebook's entry holds.
+const (
+	keyList   = "format, rulebooks and tags"
+	entryList = "name and source"
+)
 
 // cleanBase is a pin of a folder with nothing wrong: each row below edits one
 // member of it.
@@ -38,8 +42,9 @@ func cleanBase() map[string]any {
 type out struct{}
 
 // line is base with each key and value of kv set, or taken out when the
-// value is out{}, as the one canonical line gragas writes: a nil value is
-// written null.
+// value is out{}, as one line: a nil value is written null. The keys rulebook,
+// source, version, places and publishers go in the rulebook's one entry,
+// rulebook as its name; every other key is the pin's own.
 func line(t testing.TB, base map[string]any, kv ...any) string {
 	t.Helper()
 	m := maps.Clone(base)
@@ -51,6 +56,14 @@ func line(t testing.TB, base map[string]any, kv ...any) string {
 		}
 		m[k] = kv[i+1]
 	}
+	entry := map[string]any{}
+	for k, as := range map[string]string{"rulebook": "name", "source": "source", "version": "version", "places": "places", "publishers": "publishers"} {
+		if v, has := m[k]; has {
+			entry[as] = v
+			delete(m, k)
+		}
+	}
+	m["rulebooks"] = []any{entry}
 	b, err := jsonl.Marshal(m)
 	if err != nil {
 		t.Fatalf("marshal %v: %v", m, err)
@@ -60,7 +73,7 @@ func line(t testing.TB, base map[string]any, kv ...any) string {
 
 // cleanPin is cleanBase as its line, for a test that seeds a pin;
 // TestPinReadsACleanPin holds the two to one another.
-const cleanPin = `{"format":1,"rulebook":"fixture-base","source":"rulebook","tags":["part:base","part:go","part:web"]}` + "\n"
+const cleanPin = `{"format":1,"rulebooks":[{"name":"fixture-base","source":"rulebook"}],"tags":["part:base","part:go","part:web"]}` + "\n"
 
 // rendered is RenderPin of p, failing t on its error.
 func rendered(t testing.TB, p model.Pin) string {
@@ -120,28 +133,43 @@ func TestPinReadsACleanPin(t *testing.T) {
 	}
 }
 
-// TestAPinReadIsTheLineRenderPinWrites: a pin read and rendered again is the
-// same bytes, its members in byte order of their names and each member it
+// TestAPinReadIsWhatRenderPinWrites: a pin read and rendered is in the one form
+// gragas writes: format, rulebooks, tags, indented by two spaces, each member it
 // leaves empty left out, and a pin with no format is rendered at PinFormat.
 // Risk: a pin gragas writes that its own reader refuses, or two writes of one
 // pin that differ.
-func TestAPinReadIsTheLineRenderPinWrites(t *testing.T) {
+func TestAPinReadIsWhatRenderPinWrites(t *testing.T) {
 	t.Parallel()
-	for _, doc := range []string{with(t), releasePin(t), release3(t)} {
+	const kinds = "\"part:base\",\n    \"kind:service\",\n    \"kind:library\""
+	written := func(name, version, source, tags string) string {
+		if version != "" {
+			version = "\n      \"version\": \"" + version + "\","
+		}
+		return "{\n  \"format\": 1,\n  \"rulebooks\": [\n    {\n      \"name\": \"" + name + "\"," + version +
+			"\n      \"source\": \"" + source + "\"\n    }\n  ],\n  \"tags\": [\n    " + tags + "\n  ]\n}\n"
+	}
+	const at = "https://example.com/rulebook.git"
+	for doc, want := range map[string]string{
+		with(t):       written("fixture-base", "", "rulebook", "\"part:base\",\n    \"part:go\",\n    \"part:web\""),
+		releasePin(t): written("rulebook", "1.0.0", at, `"part:base"`),
+		release3(t):   written("rulebook", "1.0.0", at, kinds),
+	} {
 		pin, err := project.ParsePin(pinNames(t), pinFile, []byte(doc))
 		if err != nil {
 			t.Fatalf("ParsePin of %q: %v", doc, err)
 		}
-		if got := rendered(t, pin); got != doc {
-			t.Errorf("RenderPin of the pin read from\n%q =\n%q", doc, got)
+		if got := rendered(t, pin); got != want {
+			t.Errorf("RenderPin of the pin read from\n%q =\n%q, want\n%q", doc, got, want)
+		}
+		if again, err := project.ParsePin(pinNames(t), pinFile, []byte(want)); err != nil || !reflect.DeepEqual(again, pin) {
+			t.Errorf("ParsePin of the written\n%q = %+v, %v; want %+v", want, again, err, pin)
 		}
 	}
-	const want = `{"format":1,"rulebook":"rulebook","source":"https://example.com/rulebook.git","tags":["part:base","kind:service","kind:library"],"version":"1.0.0"}` + "\n"
 	got := rendered(t, model.Pin{
-		Rulebook: "rulebook", Source: "https://example.com/rulebook.git", Tags: []string{"part:base", "kind:service", "kind:library"},
+		Rulebook: "rulebook", Source: at, Tags: []string{"part:base", "kind:service", "kind:library"},
 		Version: "1.0.0",
 	})
-	if got != want {
+	if want := written("rulebook", "1.0.0", at, kinds); got != want {
 		t.Errorf("RenderPin of a pin with no format =\n%q, want\n%q", got, want)
 	}
 }
@@ -152,15 +180,21 @@ func TestPinRefusesAnUnknownMember(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const holds = " is not a member of the pin: pin format 1 holds " + keyList + ", and may hold version, places and publishers"
+	const holds = " is not a member of the pin: pin format 1 holds " + keyList
 	for doc, want := range map[string]string{
 		with(t, "signers", []string{"a"}): pinFile + ":1: signers" + holds,
 		with(t, "Format", 1):              pinFile + ":1: Format" + holds,
 		with(t, "content-hash", hash):     pinFile + ":1: content-hash" + holds,
+		with(t, "content_hash", hash):     pinFile + ":1: content_hash" + holds,
+		with(t, "key", nil):               pinFile + ":1: key" + holds,
+		`{"format":1,"rulebooks":[{"name":"r","source":"s","signers":["a"]}],"tags":["part:base"]}` + "\n": pinFile +
+			":1: signers is not a member of a rulebook's entry: pin format 1 holds " + entryList + ", and may hold version, places and publishers",
+		`{"format":1,"rulebooks":[{"name":"r","source":"s","content_hash":"t2:aa"}],"tags":["part:base"]}` + "\n": pinFile +
+			":1: content_hash is not a member of a rulebook's entry: pin format 1 holds " + entryList + ", and may hold version, places and publishers",
 		// The clean fixture project's pin, as the spec writes one, with no
 		// format member, so judged by the newest: every member it holds is
 		// a pin's, and it is refused for the format member it lacks.
-		string(fixture): pinFile + ":1: has no format member: a pin holds " + keyList,
+		string(fixture): pinFile + ":1: has no format member: the pin holds " + keyList,
 	} {
 		refused(t, doc, want)
 	}
@@ -169,8 +203,8 @@ func TestPinRefusesAnUnknownMember(t *testing.T) {
 func TestPinRefusesAMemberOfTheWrongType(t *testing.T) {
 	t.Parallel()
 	for doc, want := range map[string]string{
-		with(t, "rulebook", []string{"a"}):     pinFile + `:1: rulebook must be the rulebook's name, a string, and it is a list`,
-		with(t, "rulebook", nil):               pinFile + `:1: rulebook must be the rulebook's name, a string, and it is null`,
+		with(t, "rulebook", []string{"a"}):     pinFile + `:1: name must be the rulebook's name, a string, and it is a list`,
+		with(t, "rulebook", nil):               pinFile + `:1: name must be the rulebook's name, a string, and it is null`,
 		with(t, "source", 3):                   pinFile + `:1: source must be a folder of the repository or where a release is fetched from, a string, and it is a number, not shown, since a secret in it would be`,
 		with(t, "tags", "part:base"):           pinFile + `:1: tags must be a list of tag names, and it is "part:base"`,
 		with(t, "tags", nil):                   pinFile + `:1: tags must be a list of tag names, and it is null`,
@@ -209,39 +243,48 @@ func TestPinRefusesASourceThatIsNoFolderOfTheRepository(t *testing.T) {
 	}
 }
 
-// TestPinIsOneCanonicalLine: the pin is the one line RenderPin writes, and
-// go-files' jsonl refuses every other spelling of it at its line: no file, a
-// blank line, the YAML pin, a value that is no object, a space outside a
-// string, members out of order, a member twice, no newline at the end, a
-// carriage return, a second line, and a line past the longest. Risk: two
-// files that read as one pin, so a pin's bytes do not say what it pins.
-func TestPinIsOneCanonicalLine(t *testing.T) {
+// TestPinIsOneJSONObject: the pin is one JSON object, read in any layout, and
+// refused at its line otherwise: no file, a blank one, the YAML pin, a value
+// that is no object, a member twice, text after the object and a file past the
+// longest. Risk: a file that reads as two pins, so it does not say what it
+// pins.
+func TestPinIsOneJSONObject(t *testing.T) {
 	t.Parallel()
 	clean := with(t)
-	const form = "write the pin as one line, no space outside its strings, its members in byte order and a newline at its end"
 	// The two that hold no member are named for what they are.
 	const emptyFile, blankLine = "", "\n"
 	for doc, want := range map[string]string{
-		emptyFile:                       pinFile + ": is empty: a pin holds " + keyList,
-		blankLine:                       pinFile + ":1: is a blank line: a pin is one JSON object on one line, and holds " + keyList,
-		"[1]\n":                         pinFile + ":1: is not a JSON object: a pin holds " + keyList,
-		"\"pin\"\n":                     pinFile + ":1: is not a JSON object: a pin holds " + keyList,
-		strings.TrimSuffix(clean, "\n"): pinFile + ":1: is not in the form gragas writes (not in canonical form): " + form,
-		strings.Replace(clean, `"format":1`, `"format": 1`, 1):                                   pinFile + ":1: is not in the form gragas writes (not in canonical form): " + form,
-		strings.Replace(clean, `"format":1`, `"format":1.0`, 1):                                  pinFile + ":1: is not in the form gragas writes (not in canonical form): " + form,
-		`{"rulebook":"fixture-base","source":"rulebook","tags":["part:base"],"format":1}` + "\n": pinFile + ":1: is not in the form gragas writes (not in canonical form: the member name that ends at byte 76 is out of order): " + form,
-		clean + clean: pinFile + ":2: is a second line: a pin is one JSON object on one line",
-		clean + "\n":  pinFile + ":2: is a second line: a pin is one JSON object on one line",
-		clean + "x":   pinFile + ":2: is a second line: a pin is one JSON object on one line",
-		with(t, "rulebook", strings.Repeat("r", 64<<10)): pinFile + ":1: is longer than 65536 bytes, which no pin is: a pin holds " + keyList,
+		emptyFile:     pinFile + ": is empty: a pin holds " + keyList,
+		blankLine:     pinFile + ": is empty: a pin holds " + keyList,
+		"[1]\n":       pinFile + ":1: is not a JSON object: a pin holds " + keyList,
+		"\"pin\"\n":   pinFile + ":1: is not a JSON object: a pin holds " + keyList,
+		clean + clean: pinFile + ":2: holds more than one JSON value: a pin is one JSON object",
+		clean + "x":   pinFile + ":2: holds more than one JSON value: a pin is one JSON object",
+		with(t, "rulebook", strings.Repeat("r", 64<<10)): pinFile + ": is longer than 65536 bytes, which no pin is: a pin holds " + keyList,
 	} {
 		refused(t, doc, want)
 	}
-	// The refusals jsonl words itself: each is held to its line and its
-	// meaning, not to encoding/json's own text.
+	// Layouts gragas does not write are the same pin.
+	want, err := project.ParsePin(pinNames(t), pinFile, []byte(clean))
+	if err != nil {
+		t.Fatalf("ParsePin of %q: %v", clean, err)
+	}
+	for _, doc := range []string{
+		strings.TrimSuffix(clean, "\n"),
+		strings.Replace(clean, `"format":1`, `"format": 1`, 1),
+		strings.Replace(clean, `"format":1`, `"format":1.0`, 1),
+		`{"tags":["part:base","part:go","part:web"],"rulebooks":[{"source":"rulebook","name":"fixture-base"}],"format":1}` + "\n",
+		clean + "\n",
+	} {
+		if got, err := project.ParsePin(pinNames(t), pinFile, []byte(doc)); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("ParsePin of %q = %+v, %v; want %+v", doc, got, err, want)
+		}
+	}
+	// The refusals the decoder words itself: each is held to its line and its
+	// meaning, not to its own text.
 	for doc, prefix := range map[string]string{
-		"rulebook: fixture-base\nsource: rulebook\nparts: [base]\nformat: 1\n":            pinFile + ":1: is not one JSON object (",
-		`{"format":1,"format":1,"rulebook":"r","source":"s","tags":["part:base"]}` + "\n": pinFile + ":1: ",
+		"rulebook: fixture-base\nsource: rulebook\nparts: [base]\nformat: 1\n": pinFile + ":1: is not one JSON object (",
+		`{"format":1,"format":1,"rulebooks":[],"tags":["part:base"]}` + "\n":   pinFile + ":1: names a member twice (",
 	} {
 		pin, err := project.ParsePin(pinNames(t), pinFile, []byte(doc))
 		var pe *project.PinError
@@ -251,36 +294,39 @@ func TestPinIsOneCanonicalLine(t *testing.T) {
 	}
 }
 
-// TestAPinLineIsHeldAtItsCap: a pin line of 64 KiB, its newline not counted,
-// is read whole, and a line one byte longer is refused at line 1, naming the
-// cap.
+// TestAPinFileIsHeldAtItsCap: a pin of 64 KiB, its newline counted, is read
+// whole, and one a byte longer is refused, naming the cap.
 // boundary: maxPinLine
-// Risk: a pin a byte under the cap refused, or a line past it held.
-func TestAPinLineIsHeldAtItsCap(t *testing.T) {
+// Risk: a pin at the cap refused, or a file past it held.
+func TestAPinFileIsHeldAtItsCap(t *testing.T) {
 	t.Parallel()
 	const most = 64 << 10
-	// The rulebook's name pads the line: a clean pin's line with an empty
-	// name, less its newline, and the name's bytes are the line's length.
-	pad := most - (len(with(t, "rulebook", "")) - 1)
+	// The rulebook's name pads the file: a clean pin with an empty name, and
+	// the name's bytes, are the file's length.
+	pad := most - len(with(t, "rulebook", ""))
 	name := strings.Repeat("r", pad)
 	at := with(t, "rulebook", name)
-	if n := len(at) - 1; n != most {
-		t.Fatalf("the line at the cap is %d bytes, want %d", n, most)
+	if n := len(at); n != most {
+		t.Fatalf("the file at the cap is %d bytes, want %d", n, most)
 	}
 	pin, err := project.ParsePin(pinNames(t), pinFile, []byte(at))
 	if err != nil {
-		t.Fatalf("ParsePin of a line of %d bytes: %v", most, err)
+		t.Fatalf("ParsePin of a file of %d bytes: %v", most, err)
 	}
 	if pin.Rulebook != name {
-		t.Errorf("ParsePin of a line of %d bytes read a rulebook of %d bytes, want %d", most, len(pin.Rulebook), pad)
+		t.Errorf("ParsePin of a file of %d bytes read a rulebook of %d bytes, want %d", most, len(pin.Rulebook), pad)
 	}
-	refused(t, with(t, "rulebook", name+"r"), pinFile+":1: is longer than 65536 bytes, which no pin is: a pin holds "+keyList)
+	refused(t, with(t, "rulebook", name+"r"), pinFile+": is longer than 65536 bytes, which no pin is: a pin holds "+keyList)
 }
 
 func TestPinRefusesAMissingMember(t *testing.T) {
 	t.Parallel()
-	for _, key := range []string{"rulebook", "source", "tags", "format"} {
-		refused(t, with(t, key, out{}), pinFile+":1: has no "+key+" member: a pin holds "+keyList)
+	for _, key := range []string{"tags", "format"} {
+		refused(t, with(t, key, out{}), pinFile+":1: has no "+key+" member: the pin holds "+keyList)
+	}
+	refused(t, `{"format":1,"tags":["part:base"]}`+"\n", pinFile+":1: has no rulebooks member: the pin holds "+keyList)
+	for key, member := range map[string]string{"rulebook": "name", "source": "source"} {
+		refused(t, with(t, key, out{}), pinFile+":1: has no "+member+" member: a rulebook's entry holds "+entryList+", and may hold version, places and publishers")
 	}
 }
 
@@ -312,7 +358,7 @@ func TestPinRefusesAMalformedOrUnknownTag(t *testing.T) {
 func TestPinRefusesAnEmptyRulebookName(t *testing.T) {
 	t.Parallel()
 	for _, value := range []string{"", "  "} {
-		refused(t, with(t, "rulebook", value), pinFile+":1: rulebook is empty: write the rulebook's name")
+		refused(t, with(t, "rulebook", value), pinFile+":1: name is empty: write the rulebook's name")
 	}
 }
 
@@ -339,7 +385,7 @@ func TestPinFormatOlderIsRefusedByAStatedLine(t *testing.T) {
 // FuzzPin holds the reader never to panic, and to answer either a refusal
 // with no pin or a pin whose every member is set and whose source is a clean
 // folder of the repository, or with a version where a release is fetched
-// from; and a pin read is the line RenderPin writes of it.
+// from; and a pin read is read the same from what RenderPin writes of it.
 func FuzzPin(f *testing.F) {
 	for _, name := range []string{"clean.json", "fixture.json"} {
 		data, err := os.ReadFile(filepath.Join("testdata", "pin", name))
@@ -373,8 +419,9 @@ func FuzzPin(f *testing.F) {
 		case pin.Publishers != nil && (pin.Version == "" || !slices.IsSorted(pin.Publishers)):
 			t.Fatalf("ParsePin of %q = %+v with no error; publishers want a version and byte order", data, pin)
 		}
-		if rendered(t, pin) != string(data) {
-			t.Fatalf("ParsePin of %q = %+v, which RenderPin writes as %q", data, pin, rendered(t, pin))
+		again, err := project.ParsePin(pinNames(t), pinFile, []byte(rendered(t, pin)))
+		if err != nil || !reflect.DeepEqual(again, pin) {
+			t.Fatalf("ParsePin of %q = %+v, which RenderPin writes as %q, read as %+v, %v", data, pin, rendered(t, pin), again, err)
 		}
 	})
 }
@@ -515,7 +562,7 @@ func TestPinNeverShowsASecret(t *testing.T) {
 	}
 	for _, name := range []any{"https://u:" + marker + "@example.com/r.git", "example.com/r?token=" + marker, []string{marker + "@example.com/r"}} {
 		_, err := project.ParsePin(pinNames(t), pinFile, []byte(release(t, "rulebook", name)))
-		if err == nil || !strings.Contains(err.Error(), ": rulebook ") || strings.Contains(err.Error(), marker) {
+		if err == nil || !strings.Contains(err.Error(), ": name ") || strings.Contains(err.Error(), marker) {
 			t.Errorf("ParsePin of the rulebook %q = %v; want it refused, not showing the secret", name, err)
 		}
 	}
@@ -619,39 +666,6 @@ func TestPinReadsKinds(t *testing.T) {
 		t.Errorf("ParsePin of a pin of a folder with kinds = %+v, %v; want its kinds", pin, err)
 	}
 	refused(t, line(t, release3Base(), "tags", []string{"part:base", "kind:service", "kind:service"}), pinFile+`:1: tags names "kind:service" twice`)
-}
-
-// TestAPinHoldsNoContentHash: a pin that names a content hash, whatever it
-// names and with a version or none, is told that the lock holds the
-// fingerprint. Risk: a pin's hash that nothing reads any more, believed to hold
-// the release.
-func TestAPinHoldsNoContentHash(t *testing.T) {
-	t.Parallel()
-	const want = pinFile + ":1: content_hash is not a member of the pin: the lock holds the fingerprint of the release's tree: take content_hash out"
-	for _, doc := range []string{
-		release(t, "content_hash", hash),
-		release(t, "content_hash", "t2:ABC"),
-		release(t, "content_hash", []string{"a"}),
-		release(t, "content_hash", nil),
-		with(t, "content_hash", hash),
-	} {
-		refused(t, doc, want)
-	}
-}
-
-// TestAPinsKeyIsRefused: a pin that names a key's fingerprint, whatever it
-// names and with a version or none, is told that no signature is verified
-// and never checked it. Risk: a person who believes their releases are
-// verified, told only that a member is unknown.
-func TestAPinsKeyIsRefused(t *testing.T) {
-	t.Parallel()
-	const want = pinFile + ":1: key is not a member of the pin: no signature is verified, and the key it named was never checked: take key out"
-	for _, doc := range []string{
-		line(t, release3Base(), "key", "SHA256:IO3hwopf6CEo8MIkiWWZ/yfXqJ/prEGFU6WEg0el+wA"),
-		with(t, "key", nil),
-	} {
-		refused(t, doc, want)
-	}
 }
 
 // driveNames is a system whose paths start at a drive, as this test needs one
@@ -765,17 +779,24 @@ func pinNamePatterns(t *testing.T) []*regexp.Regexp {
 	}
 	var schema struct {
 		Properties struct {
-			Rulebook struct {
-				held
-				AllOf []held `json:"allOf"`
-			} `json:"rulebook"`
+			Rulebooks struct {
+				Items struct {
+					Properties struct {
+						Name struct {
+							held
+							AllOf []held `json:"allOf"`
+						} `json:"name"`
+					} `json:"properties"`
+				} `json:"items"`
+			} `json:"rulebooks"`
 		} `json:"properties"`
 	}
 	if err := json.Unmarshal(data, &schema); err != nil {
 		t.Fatal(err)
 	}
 	var out []*regexp.Regexp
-	for _, h := range append(schema.Properties.Rulebook.AllOf, schema.Properties.Rulebook.held) {
+	name := schema.Properties.Rulebooks.Items.Properties.Name
+	for _, h := range append(name.AllOf, name.held) {
 		if h.Pattern != "" {
 			out = append(out, regexp.MustCompile(h.Pattern))
 		}
@@ -794,18 +815,26 @@ func pinSourcePattern(t *testing.T) *regexp.Regexp {
 		t.Fatal(err)
 	}
 	var schema struct {
-		Then struct {
-			Properties struct {
-				Source struct {
-					Pattern string `json:"pattern"`
-				} `json:"source"`
-			} `json:"properties"`
-		} `json:"then"`
+		Properties struct {
+			Rulebooks struct {
+				Items struct {
+					Then struct {
+						Properties struct {
+							Source struct {
+								Pattern string `json:"pattern"`
+							} `json:"source"`
+						} `json:"properties"`
+					} `json:"then"`
+				} `json:"items"`
+			} `json:"rulebooks"`
+		} `json:"properties"`
 	}
-	if err := json.Unmarshal(data, &schema); err != nil || schema.Then.Properties.Source.Pattern == "" {
+	err = json.Unmarshal(data, &schema)
+	pattern := schema.Properties.Rulebooks.Items.Then.Properties.Source.Pattern
+	if err != nil || pattern == "" {
 		t.Fatalf("the pin schema holds no pattern of a release's source: %v", err)
 	}
-	return regexp.MustCompile(schema.Then.Properties.Source.Pattern)
+	return regexp.MustCompile(pattern)
 }
 
 // TestPinSchemaAndParsePinReadTheSameTags: the schema takes a declared tag

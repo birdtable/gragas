@@ -64,7 +64,7 @@ func switchWorld(t *testing.T, pinned, renamed string, target bool) (w *porttest
 	}
 	w.Seed(switchRepo, map[string]string{
 		".git":              "gitdir: elsewhere\n",
-		pinFile:             `{"format":1,"rulebook":"` + pinned + `","source":"` + switchFrom + `","tags":["part:base"],"version":"0.9.0"}` + "\n",
+		pinFile:             onePin(`"name":"`+pinned+`","source":"`+switchFrom+`","version":"0.9.0"`, `"part:base"`),
 		".gragas/lock.json": lockJSON(pinned, "0.9.0", digest.Prefixed(nil), "", fromHash),
 	})
 	return w, fromHash, toHash

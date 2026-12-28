@@ -19,7 +19,7 @@ func undecidedProject(t *testing.T) (*porttest.World, model.Root) {
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
 	root := w.Seed("proj", map[string]string{
 		".git":                               "gitdir: elsewhere\n",
-		".gragas/pin.json":                   `{"format":1,"rulebook":"example","source":"book","tags":["part:go"]}` + "\n",
+		".gragas/pin.json":                   onePin(`"name":"example","source":"book"`, `"part:go"`),
 		"svc/.gragas/manifest.json":          jsonLine("format: 1\nparts: [go]\n"),
 		"book/rulebook.yaml":                 bookIdentity,
 		"book/structure.yaml":                kindsStructure(),

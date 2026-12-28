@@ -1,1 +1,1 @@
-{"rulebook":"fixture-base","source":"https://example.com/fixture-base.git","tags":["part:base","part:go","part:web","kind:service"],"version":"1.2.0"}
+{"rulebooks":[{"name":"fixture-base","source":"https://example.com/fixture-base.git","version":"1.2.0"}],"tags":["part:base","part:go","part:web","kind:service"]}
