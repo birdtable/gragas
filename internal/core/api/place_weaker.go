@@ -5,6 +5,8 @@ package coreapi
 
 import (
 	"context"
+	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -85,7 +87,16 @@ func (w weakerLines) tool(ctx context.Context, c *placedCheck, tool string) []pr
 	if err != nil {
 		return nil
 	}
-	got, err := comparedBy(ctx, chosen[tool], req)
+	// a plugin that is handed what the tool prints is not asked here, where
+	// nothing runs the tool: check asks it
+	pl := chosen[tool]
+	if pl != nil && slices.Contains(pl.Manifest().Needs, plugin.FeatureBuiltResults) {
+		pl, err = nil, errors.New("check asks it")
+	}
+	var got plugin.CompareResponse
+	if err == nil {
+		got, err = comparedBy(ctx, pl, req)
+	}
 	if closed := closePresetPlugins(chosen); err != nil || closed != nil {
 		return nil
 	}

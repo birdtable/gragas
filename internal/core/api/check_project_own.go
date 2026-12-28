@@ -36,7 +36,15 @@ func (c *placedCheck) compare(ctx context.Context, tool string, built []project.
 		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)
 	}
-	got, err := comparedBy(ctx, c.ask.Plugins.Reads.once(chosen[tool]), req)
+	pl := c.ask.Plugins.Reads.once(chosen[tool])
+	if pl != nil {
+		if err = c.prints(ctx, tool, pl.Manifest().Needs, &req); err != nil {
+			err = errors.Join(err, closePresetPlugins(chosen))
+			c.failed(tool, row+err.Error())
+			return false, notHeld(err)
+		}
+	}
+	got, err := comparedBy(ctx, pl, req)
 	if err = errors.Join(err, closePresetPlugins(chosen)); err != nil {
 		c.failedBy(tool, row+err.Error(), err)
 		return false, notHeld(err)

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -79,6 +80,7 @@ type codec struct {
 	refused  error
 	requests int
 	answers  [][]byte
+	bodies   []canon.Value
 }
 
 var _ Codec = (*codec)(nil)
@@ -87,6 +89,7 @@ func (c *codec) EncodeRequest(r plugin.Request) ([]byte, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.requests++
+	c.bodies = append(c.bodies, r.Body)
 	return []byte("request of " + string(r.Op)), nil
 }
 
