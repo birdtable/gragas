@@ -1,8 +1,11 @@
 package coreapi
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
@@ -30,5 +33,18 @@ func TestARuleFileToolNeedsTheRulesBody(t *testing.T) {
 		if err := bodyGiven(tc.tool, tc.binding); (err != nil) != tc.refused {
 			t.Errorf("%s: got %v", name, err)
 		}
+	}
+}
+
+// TestAPairTheToolDoesNotTakeSaysTheWayOn: prove words the fix of a pair of
+// several files as bind does, since the tool was never asked.
+// Risk: a person mends a tool that said nothing.
+func TestAPairTheToolDoesNotTakeSaysTheWayOn(t *testing.T) {
+	t.Parallel()
+	if got := notRunWayOn(fmt.Errorf("go.x.1 pair 1: %w", proof.ErrNoTrees)); !strings.Contains(got, "one file") {
+		t.Errorf("got %s", got)
+	}
+	if got := notRunWayOn(proof.ErrOutput); !strings.Contains(got, "mend what it says") {
+		t.Errorf("got %s", got)
 	}
 }

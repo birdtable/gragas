@@ -17,7 +17,7 @@ func bindRule(t *testing.T, line string, id model.RuleID, b model.Binding) (*mod
 	t.Helper()
 	record := func(argv []string) (string, error) { return strings.Join(argv, " "), nil }
 	_, p, root := stepWorld(t, stepBook(line), nil)
-	has := func(context.Context, model.Binding) ([]plugin.Entry, []string, error) {
+	has := func(context.Context, model.Binding, bool) ([]plugin.Entry, []string, error) {
 		return []plugin.Entry{{Key: "errorlint", On: true}, {Key: "asleep"}}, []string{"one option is left out"}, nil
 	}
 	return coreapi.PlanRuleBind(context.Background(), p, coreapi.BindAsk{Root: root, Who: "me", Record: record, Entries: has},

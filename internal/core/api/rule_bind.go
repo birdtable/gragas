@@ -19,8 +19,9 @@ import (
 // EntriesOfBinding asks the tool's plugin what the tool reads from a config
 // that holds the binding alone: the entries of its own config, so an entry the
 // tool does not have is not among them. notes is what the plugin says of the
-// preset it made, such as what it left out.
-type EntriesOfBinding func(ctx context.Context, b model.Binding) (entries []plugin.Entry, notes []string, err error)
+// preset it made, such as what it left out. folder says that b is given a pair
+// of folders, which a tool whose plugin takes none is refused.
+type EntriesOfBinding func(ctx context.Context, b model.Binding, folder bool) (entries []plugin.Entry, notes []string, err error)
 
 // BindAsk is who asks for a bind, where, and how the tool is asked for its
 // entry.
@@ -52,16 +53,18 @@ func PlanRuleBind(ctx context.Context, p port.Ports, ask BindAsk, req model.Bind
 	if err := mayBind(rule, bound, given); err != nil {
 		return nil, err
 	}
-	notes, err := boundEntryRead(ctx, ask.Entries, bound, b.names)
-	if err != nil {
-		return nil, err
-	}
 	var made boundPair
-	typed := bound
 	if given {
 		if made, err = b.pairFrom(p, req.ID, req.Bad, req.Good, bound, SayBeforeCut(p.Owned, ask.NamesFile)); err != nil {
 			return nil, err
 		}
+	}
+	notes, err := boundEntryRead(ctx, ask.Entries, bound, made.folder, b.names)
+	if err != nil {
+		return nil, err
+	}
+	typed := bound
+	if given {
 		bound.Pair, bound.PairPath = made.line.Number, made.path
 	}
 	added, err := lineBindingOf(bound)
@@ -116,8 +119,8 @@ func PlanRuleBind(ctx context.Context, p port.Ports, ask BindAsk, req model.Bind
 // boundEntryRead asks the tool for the entry bound holds and refuses one the
 // tool does not have, or reads as off where bound is to have it on. notes is
 // what the tool said, which a refusal of the entry says too.
-func boundEntryRead(ctx context.Context, ask EntriesOfBinding, bound model.Binding, names *format.Names) (notes []string, err error) {
-	entries, notes, err := ask(ctx, bound)
+func boundEntryRead(ctx context.Context, ask EntriesOfBinding, bound model.Binding, folder bool, names *format.Names) (notes []string, err error) {
+	entries, notes, err := ask(ctx, bound, folder)
 	if err != nil {
 		return nil, fmt.Errorf("ask %s for its entry %s: %w", bound.Tool, bound.Key, err)
 	}

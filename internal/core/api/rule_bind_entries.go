@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/link"
+	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -16,7 +17,7 @@ import (
 // BindEntries asks the tool of a binding, through its installed plugin, for
 // what it reads from the preset the plugin makes of that binding alone.
 func BindEntries(p port.Ports, ask ProjectAsk, root model.Root) EntriesOfBinding {
-	return func(ctx context.Context, b model.Binding) (entries []plugin.Entry, notes []string, err error) {
+	return func(ctx context.Context, b model.Binding, folder bool) (entries []plugin.Entry, notes []string, err error) {
 		in, err := readBook(ctx, p, root, ask.Releases.Say)
 		if err != nil {
 			return nil, nil, err
@@ -26,7 +27,7 @@ func BindEntries(p port.Ports, ask ProjectAsk, root model.Root) EntriesOfBinding
 			return nil, nil, err
 		}
 		defer func() { err = errors.Join(err, closePresetPlugins(served)) }()
-		pl, err := pluginToBind(served, b)
+		pl, err := pluginToBind(served, b, folder)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -59,11 +60,14 @@ func BindEntries(p port.Ports, ask ProjectAsk, root model.Root) EntriesOfBinding
 }
 
 // pluginToBind is the plugin that serves b's tool, refused where none does or
-// where b lacks what its tool needs.
-func pluginToBind(served map[string]port.Plugin, b model.Binding) (port.Plugin, error) {
+// where b lacks what its tool needs or is given a pair its tool does not take.
+func pluginToBind(served map[string]port.Plugin, b model.Binding, folder bool) (port.Plugin, error) {
 	pl, ok := served[b.Tool]
 	if !ok {
 		return nil, &model.RuleRefused{Msg: "no installed plugin serves " + b.Tool, Hint: "add the plugin with gragas plugin add, then approve it with gragas plugin approve", NotReady: true}
+	}
+	if trees := pl.Manifest().PairTrees; folder && (trees == nil || !*trees) {
+		return nil, &model.RuleRefused{Msg: fmt.Sprintf("the plugin of %s %v, and a folder is taken as several", b.Tool, proof.ErrNoTrees), Hint: "give one file each as --bad and --good"}
 	}
 	return pl, bodyGiven(pl.Manifest(), b)
 }
