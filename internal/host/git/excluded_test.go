@@ -164,6 +164,39 @@ func TestExcludedRefusesAPathGitDidNotTake(t *testing.T) {
 	}
 }
 
+// TestExcludedMasksThePathGitDidNotTake: the path git did not take is said as
+// Config.Say has it, in the error's words and in PathNotTaken, which check
+// shows. Planted failure: the path handed on as the index holds it.
+func TestExcludedMasksThePathGitDidNotTake(t *testing.T) {
+	t.Parallel()
+	home, root := makeHistory(t, contracttest.TheHistory())
+	dir := string(root)
+	blob := story(t, home, dir, "rev-parse", ":README")
+	story(t, home, dir, "-c", "core.protectNTFS=false", "update-index", "--add", "--cacheinfo", "100644,"+blob+",acme/git~1")
+	g, err := git.New(git.Config{Git: configtest.Git(t), Home: home, Run: "run-1",
+		Say: func(s string) string { return strings.ReplaceAll(s, "acme", "[name]") }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "[name]/git~1"
+	for _, fold := range []bool{true, false} {
+		_, err := g.Excluded(t.Context(), root, "", []byte("README\n"), fold)
+		not, ok := errors.AsType[interface {
+			error
+			PathNotTaken() string
+		}](err)
+		if !ok {
+			t.Fatalf("fold %t: Excluded = %v; want a path not taken", fold, err)
+		}
+		if got := not.PathNotTaken(); got != want {
+			t.Errorf("fold %t: PathNotTaken = %q, want %q", fold, got, want)
+		}
+		if said := err.Error(); strings.Contains(said, "acme") || !strings.Contains(said, want) {
+			t.Errorf("fold %t: the error says %q, want %q in it and no acme", fold, said, want)
+		}
+	}
+}
+
 // TestExcludedMatchesUnderItsOwnConfig: the run's repository says
 // core.ignorecase=false, on a disk of either kind. Planted failure: the key
 // not written.
