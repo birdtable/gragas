@@ -434,6 +434,9 @@ type NotChecked struct {
 	Contract bool `json:"contract,omitempty"`
 	// Cause is why the row ends the run not ready, "" for a row that does not.
 	Cause GateCause `json:"cause,omitempty"`
+	// Counted puts the row in the last line's "not judged": a must rule stands
+	// behind it that nobody in the project can have judged.
+	Counted bool `json:"-"`
 	// Msg says what was not checked, and why.
 	Msg string `json:"msg"`
 }
@@ -573,6 +576,11 @@ func (p ProjectCheck) Word() Word {
 // missing build left unread.
 func (p ProjectCheck) NotJudged() int {
 	n := len(p.Unread)
+	for _, row := range p.NotChecked {
+		if row.Counted {
+			n++
+		}
+	}
 	for _, f := range p.Findings {
 		if f.Kind == GateNotJudged {
 			n++
