@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/apply"
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
@@ -107,10 +106,7 @@ func (f harnessesFrom) missing(ctx context.Context, root model.Root, name string
 	// a plugin whose row the lock lacks is shipped, and is not said to be missing
 	err = wholeLock(ctx, f.bundles, root, heldList{})
 	if gap, ok := errors.AsType[*UnrowedLock](err); ok {
-		if gap.Older != "" {
-			return &apply.NotReadyError{Reason: gap.Error(), Hint: "gragas upgrade"}
-		}
-		return &apply.NotReadyError{Reason: gap.Error(), Hint: "to mend the lock, " + project.LockAnew, Advice: true}
+		return &apply.NotReadyError{Reason: gap.Error(), Hint: "to mend the lock, " + rowsAnew, Advice: true}
 	}
 	if err != nil {
 		return f.uncompared(ctx, err)

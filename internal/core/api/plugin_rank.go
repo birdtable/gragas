@@ -10,7 +10,6 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/link"
-	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
@@ -45,11 +44,8 @@ func PluginNext(err error) (string, bool) {
 	if _, ok := errors.AsType[*UnservedTools](err); ok {
 		return "gragas plugin add <folder>", true
 	}
-	if gap, ok := errors.AsType[*UnrowedLock](err); ok {
-		if gap.Older != "" {
-			return "gragas upgrade", true
-		}
-		return project.LockAnew, true
+	if _, ok := errors.AsType[*UnrowedLock](err); ok {
+		return rowsAnew, true
 	}
 	if _, ok := errors.AsType[*UnapprovedLock](err); ok {
 		return "gragas plugin approve --from-lock", true
@@ -71,8 +67,8 @@ func PluginProse(err error) bool {
 	if _, ok := errors.AsType[*unconfirmedCopy](err); ok {
 		return true
 	}
-	gap, ok := errors.AsType[*UnrowedLock](err)
-	return ok && gap.Older == ""
+	_, ok := errors.AsType[*UnrowedLock](err)
+	return ok
 }
 
 // presetChain is the resolved chain of book, the rulebook at root, as its
