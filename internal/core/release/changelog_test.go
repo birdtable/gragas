@@ -165,3 +165,28 @@ func TestACheckThatCantBeComparedIsNotCalledLooser(t *testing.T) {
 		}
 	}
 }
+
+// TestANewTrialRuleSaysItsToolAndCountsAsBefore: an added rule on trial has
+// no binding entry, so its own entry says what its tool does, and the number
+// is that of any added rule.
+func TestANewTrialRuleSaysItsToolAndCountsAsBefore(t *testing.T) {
+	t.Parallel()
+	d := release.Delta{Rules: []release.RuleDiff{{
+		ID: "r1", Changes: []release.RuleChange{release.RuleAdded}, Status: model.Trial, Tools: []string{"tsc"},
+	}}}
+	bumped, err := release.Bump(d, "1.0.0")
+	if err != nil || bumped.Version != "1.1.0" {
+		t.Fatalf("an added rule makes %q, %v; want 1.1.0", bumped.Version, err)
+	}
+	for want, in := range map[string]release.ChangelogInputs{
+		"phrase of trial_no_warning": {NoWarning: func(string) bool { return true }},
+		"phrase of trial_unknown":    {NoPlugin: func(string) bool { return true }},
+		"phrase of adopt":            {},
+	} {
+		in.Version, in.Bumped, in.Delta, in.Actions = "1.1.0", bumped, d, table()
+		rel, err := release.Changelog(in)
+		if err != nil || len(rel.Entries) != 1 || rel.Entries[0].ConsumerAction != want {
+			t.Errorf("entries %v, %v; want one with %q", rel.Entries, err, want)
+		}
+	}
+}

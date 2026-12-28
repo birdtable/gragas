@@ -29,6 +29,7 @@ const (
 	ActionReview         Action = "review"
 	ActionTrial          Action = "trial"
 	ActionTrialNoWarning Action = "trial_no_warning"
+	ActionTrialUnknown   Action = "trial_unknown"
 	ActionRetired        Action = "retired"
 	ActionRestored       Action = "restored"
 	ActionReplaced       Action = "replaced"
@@ -41,7 +42,7 @@ const (
 // Actions are the keys of the table, in the order above.
 func Actions() []Action {
 	return []Action{
-		ActionNone, ActionAdopt, ActionRecheck, ActionReview, ActionTrial, ActionTrialNoWarning,
+		ActionNone, ActionAdopt, ActionRecheck, ActionReview, ActionTrial, ActionTrialNoWarning, ActionTrialUnknown,
 		ActionRetired, ActionRestored, ActionReplaced, ActionRenumbered, ActionCheckerCode,
 		ActionPresetAdded, ActionPresetRemoved,
 	}
@@ -103,6 +104,9 @@ type ChangelogInputs struct {
 	// NoWarning says a tool has no warning level (S53), so a binding of it
 	// on trial fails as an error. nil reads every tool as having one.
 	NoWarning func(tool string) bool
+	// NoPlugin says the release has no plugin for a tool, so how the tool
+	// shows a rule on trial is not known. nil says so of none.
+	NoPlugin func(tool string) bool
 	// DiffLink is the link to a rule's diff, "" for none. nil gives none.
 	DiffLink func(model.RuleID) string
 	// Words are the person's rewrite of the proposal.
@@ -187,6 +191,14 @@ func (b *builder) rule(r RuleDiff) {
 func (b *builder) ruleChange(r RuleDiff, c RuleChange) (kind model.ChangeKind, act Action, remedy, sentence string) {
 	switch c {
 	case RuleAdded:
+		if r.Status == model.Trial {
+			switch {
+			case anyOf(b.in.NoWarning, r.Tools):
+				return model.ChangeAdded, ActionTrialNoWarning, "", "A new rule is on trial, and it fails as an error for a tool with no warning."
+			case anyOf(b.in.NoPlugin, r.Tools):
+				return model.ChangeAdded, ActionTrialUnknown, "", "A new rule is on trial, and this release has no plugin for one of its tools."
+			}
+		}
 		return model.ChangeAdded, ActionAdopt, "", "A new rule is added."
 	case RuleRemoved:
 		return model.ChangeRetired, ActionRetired, string(r.ReplacedBy), "A rule is gone from this release."
@@ -225,13 +237,20 @@ func (b *builder) ruleChange(r RuleDiff, c RuleChange) (kind model.ChangeKind, a
 func (b *builder) statusChange(r RuleDiff) (model.ChangeKind, Action, string, string) {
 	order := []model.Status{model.Proposed, model.Trial, model.Active}
 	was, now := slices.Index(order, r.WasStatus), slices.Index(order, r.Status)
+	tools := slices.Clone(r.Tools)
+	for _, bd := range r.Bindings {
+		tools = append(tools, bd.Entry.Tool)
+	}
 	switch {
-	case r.Status == model.Trial && b.trialWithoutWarning(r):
+	case r.Status == model.Trial && anyOf(b.in.NoWarning, tools):
 		return model.ChangeChanged, ActionTrialNoWarning, "", "A rule is on trial, and it fails as an error for a tool with no warning."
 	case r.Status == model.Trial:
 		kind := model.ChangeTightened
 		if was > now {
 			kind = model.ChangeWeakened
+		}
+		if anyOf(b.in.NoPlugin, tools) {
+			return kind, ActionTrialUnknown, "", "A rule is on trial, and this release has no plugin for one of its tools."
 		}
 		return kind, ActionTrial, "", "A rule is on trial and shows as a warning."
 	case now < was:
@@ -240,32 +259,30 @@ func (b *builder) statusChange(r RuleDiff) (model.ChangeKind, Action, string, st
 	return model.ChangeTightened, ActionRecheck, "", "A rule is enforced more than it was."
 }
 
-// trialWithoutWarning says a binding of the rule is of a tool with no warning
-// level.
-func (b *builder) trialWithoutWarning(r RuleDiff) bool {
-	if b.in.NoWarning == nil {
-		return false
-	}
-	for _, bd := range r.Bindings {
-		if b.in.NoWarning(bd.Entry.Tool) {
-			return true
-		}
-	}
-	return false
+// anyOf says is holds of one of tools. A nil is holds of none.
+func anyOf(is func(tool string) bool, tools []string) bool {
+	return is != nil && slices.ContainsFunc(tools, is)
 }
 
 // bindingChange is the kind, action and sentence of one binding's change.
 func (b *builder) bindingChange(r RuleDiff, bd BindingDiff) (model.ChangeKind, Action, string) {
-	trialNoWarn := r.Status == model.Trial && b.in.NoWarning != nil && b.in.NoWarning(bd.Entry.Tool)
+	trial := r.Status == model.Trial
+	trialNoWarn := trial && anyOf(b.in.NoWarning, []string{bd.Entry.Tool})
 	switch bd.Change {
 	case BindingAdded:
 		if trialNoWarn {
 			return model.ChangeAdded, ActionTrialNoWarning, "A rule gains a check, and it fails as an error for a tool with no warning."
 		}
+		if trial && anyOf(b.in.NoPlugin, []string{bd.Entry.Tool}) {
+			return model.ChangeAdded, ActionTrialUnknown, "A rule gains a check, and this release has no plugin for its tool."
+		}
 		return model.ChangeAdded, ActionRecheck, "A rule gains a check."
 	case BindingRemoved:
 		return model.ChangeWeakened, ActionReview, "A rule loses a check."
 	case BindingTightened:
+		if bd.LostWarning {
+			return model.ChangeTightened, ActionTrialNoWarning, "A rule is on trial, and its tool has no warning level now, so it fails as an error."
+		}
 		return model.ChangeTightened, ActionRecheck, "A check is stricter."
 	case BindingLoosened:
 		return model.ChangeWeakened, ActionReview, "A check is looser."

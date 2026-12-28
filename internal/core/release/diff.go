@@ -160,6 +160,9 @@ type BindingDiff struct {
 	Was *BoundEntry
 	// Change is how the binding differs. Decides.
 	Change BindingChange
+	// LostWarning is set on a tightened binding whose tool has no warning
+	// level since this release, under a rule on trial.
+	LostWarning bool `json:",omitempty"`
 }
 
 // RuleDiff is one rule that differs between the releases.
@@ -176,6 +179,10 @@ type RuleDiff struct {
 	// Bindings are the bindings that differ, in the order of their entries.
 	// Decides.
 	Bindings []BindingDiff
+	// Tools are the tools the rule binds in the new release, changed or not:
+	// an added rule has no BindingDiff, and a rule that comes to trial may
+	// have none. The changelog's alone.
+	Tools []string `json:"-"`
 	// WasStatus is the rule's status in the old release, empty for an added
 	// rule. Decides: a must that stops being enforced is a major (S11).
 	WasStatus model.Status
@@ -289,7 +296,7 @@ func ruleDiffs(old, now []model.Rule, cmp CompareBinding) []RuleDiff {
 		out = append(out, d)
 	}
 	for _, n := range lostNew {
-		out = append(out, RuleDiff{ID: n.ID, Changes: []RuleChange{RuleAdded}, Strength: n.Strength, Status: n.Status, ReplacedBy: n.ReplacedBy})
+		out = append(out, RuleDiff{ID: n.ID, Changes: []RuleChange{RuleAdded}, Tools: toolsOf(n.Bindings), Strength: n.Strength, Status: n.Status, ReplacedBy: n.ReplacedBy})
 	}
 	slices.SortFunc(out, func(a, b RuleDiff) int { return canon.Compare(string(a.ID), string(b.ID)) })
 	return out
@@ -325,7 +332,7 @@ func sortChanges(cs []RuleChange) {
 
 // pairDiff is how a rule differs from the rule it was.
 func pairDiff(old, now model.Rule, cmp CompareBinding) RuleDiff {
-	d := RuleDiff{ID: now.ID, WasStrength: old.Strength, Strength: now.Strength, WasStatus: old.Status, Status: now.Status, ReplacedBy: now.ReplacedBy}
+	d := RuleDiff{ID: now.ID, WasStrength: old.Strength, Strength: now.Strength, WasStatus: old.Status, Status: now.Status, ReplacedBy: now.ReplacedBy, Tools: toolsOf(now.Bindings)}
 	if now.Status == model.Retired && old.Status != model.Retired {
 		d.Changes = append(d.Changes, RuleRetired)
 	}
@@ -424,6 +431,15 @@ func exempted(r model.Rule) (paths, kinds []string) {
 }
 
 // entryOf is the entry a binding is at.
+// toolsOf is the tool of each of bindings.
+func toolsOf(bindings []model.Binding) []string {
+	var out []string
+	for _, b := range bindings {
+		out = append(out, b.Tool)
+	}
+	return out
+}
+
 func entryOf(b model.Binding) BoundEntry { return BoundEntry{b.Tool, b.Target, b.Key} }
 
 func compareEntry(a, b BoundEntry) int {
