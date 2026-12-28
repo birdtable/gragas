@@ -119,6 +119,10 @@ func (u unionAt) key(k string, g plugin.Entry, ok bool) (what, said []string) {
 			}
 		}
 	}
+	// options a package gave and that are read back are that package.s: the others
+	// are then compared as they stand, a settings file or none
+	given := slices.ContainsFunc(askers, func(a plugin.BuildEntry) bool { return enc(g.Options) == enc(a.Options) })
+	rb.fromFile = rb.fromFile && !given
 	switch {
 	case len(askers) == 0:
 		if ok {
@@ -132,7 +136,7 @@ func (u unionAt) key(k string, g plugin.Entry, ok bool) (what, said []string) {
 		what = append(what, fmt.Sprintf("case %s: %s of %s reads back with a value or options that no package asks for", name, k, t))
 		return what, said
 	}
-	if !slices.ContainsFunc(askers, func(a plugin.BuildEntry) bool { return enc(g.Options) == enc(a.Options) }) {
+	if !given {
 		said = append(said, fmt.Sprintf("case %s: %s of %s reads back with options the request does not give; a settings file is among its inputs: not compared", name, k, t))
 	}
 	top, rules := 0, []string{}

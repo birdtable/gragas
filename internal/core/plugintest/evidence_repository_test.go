@@ -46,6 +46,25 @@ func row(rule, why string, folders ...string) plugin.NotDone {
 	return plugin.NotDone{Rule: rule, Why: why, Folders: folders}
 }
 
+func settingsFile() []plugin.File { return []plugin.File{{Path: "settings.json"}} }
+
+func someOptions() canon.Value { return canon.Object{"x": canon.String("1")} }
+
+func opts(e plugin.BuildEntry) plugin.BuildEntry {
+	e.Options = someOptions()
+	return e
+}
+
+func shown(e plugin.Entry) plugin.Entry {
+	e.Options = someOptions()
+	return e
+}
+
+func bare(e plugin.Entry) plugin.Entry {
+	e.Severity = nil
+	return e
+}
+
 // TestAReadBackForTheRepositoryIsTheUnionAndEverySpillIsSaid: with one config
 // for the repository, the root's files are read back against all packages
 // together, and each key a folder gets without asking for it that way has its
@@ -66,6 +85,8 @@ func TestAReadBackForTheRepositoryIsTheUnionAndEverySpillIsSaid(t *testing.T) {
 		rows     []plugin.NotDone
 		defaults map[string]bool
 		built    string
+		inputs   []plugin.File
+		unplaced bool
 		red      string
 	}{
 		"each spill has its row": {pkgs: []plugin.BuildPackage{api, web}, print: pair, rows: []plugin.NotDone{toWeb, toAPI}},
@@ -132,13 +153,21 @@ func TestAReadBackForTheRepositoryIsTheUnionAndEverySpillIsSaid(t *testing.T) {
 			pkgs:  []plugin.BuildPackage{api, folder("web", ask("deps", "two", e, "b"))},
 			print: []plugin.Entry{got("deps", e, "ab")}, red: "no package asks for",
 		},
-		"a file built in a package's folder": {pkgs: []plugin.BuildPackage{api}, print: pair[:1], built: "api", red: "is built in folder api"},
+		"a file built in a package's folder":                   {pkgs: []plugin.BuildPackage{api}, print: pair[:1], built: "api", red: "is built in folder api"},
+		"one package gave the options read back, silent":       {pkgs: []plugin.BuildPackage{api, folder("web", opts(ask("deps", "two", e, "a")))}, print: []plugin.Entry{shown(got("deps", e, "a"))}, inputs: settingsFile(), red: `folder "api" gets deps`},
+		"one package gave the options read back, said":         {pkgs: []plugin.BuildPackage{api, folder("web", opts(ask("deps", "two", e, "a")))}, print: []plugin.Entry{shown(got("deps", e, "a"))}, inputs: settingsFile(), rows: []plugin.NotDone{row("one", "deps", "api")}},
+		"one value with another package's options":             {pkgs: []plugin.BuildPackage{api, folder("web", opts(ask("deps", "two", e, "b")))}, print: []plugin.Entry{shown(got("deps", e, "a"))}, inputs: settingsFile(), rows: []plugin.NotDone{row("one", "deps", "api"), row("two", "deps", "web")}, red: "no package asks for"},
+		"options no package gave, from a settings file":        {pkgs: []plugin.BuildPackage{api}, print: []plugin.Entry{shown(got("deps", e, "a"))}, inputs: settingsFile()},
+		"on trial in one package and asked by another, silent": {pkgs: []plugin.BuildPackage{folder("api", trialled(ask("deps", "one", e, "a"))), folder("web", ask("deps", "two", e, "a"))}, print: pair[:1], red: `folder "api" gets deps`},
+		"on trial in one package and asked by another, said":   {pkgs: []plugin.BuildPackage{folder("api", trialled(ask("deps", "one", e, "a"))), folder("web", ask("deps", "two", e, "a"))}, print: pair[:1], rows: []plugin.NotDone{row("two", "deps", "api")}},
+		"no severity placed":                                   {pkgs: []plugin.BuildPackage{folder("api", ask("deps", "one", w, "a")), folder("web", ask("deps", "two", e, "a"))}, print: []plugin.Entry{bare(got("deps", e, "a"))}, unplaced: true},
+		"no severity placed, one read back":                    {pkgs: []plugin.BuildPackage{folder("api", ask("deps", "one", w, "a")), folder("web", ask("deps", "two", e, "a"))}, print: pair[:1], unplaced: true, red: "severity"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			built := plugin.BuildResponse{Files: []plugin.BuiltFile{{Folder: c.built, Path: "c.json", Text: "{}", Role: plugin.RoleBuilt}}, NotDone: c.rows}
-			rb := readbackRule{severity: true, repository: true, defaults: c.defaults}
-			what, _ := rb.readRepository(context.Background(), prints{entries: c.print}, "x", &plugin.BuildRequest{Packages: c.pkgs}, recording{}, built)
+			rb := readbackRule{severity: !c.unplaced, repository: true, defaults: c.defaults}
+			what, _ := rb.readRepository(context.Background(), prints{entries: c.print}, "x", &plugin.BuildRequest{Packages: c.pkgs, Inputs: c.inputs}, recording{}, built)
 			switch said := strings.Join(what, "\n"); {
 			case c.red == "" && said != "":
 				t.Errorf("red: %s", said)

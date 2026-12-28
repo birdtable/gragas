@@ -1,6 +1,7 @@
 package plugintest_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -802,5 +803,39 @@ func TestARepositoryReadbackNeedsAGoldenOfTwoPackagesThatDiffer(t *testing.T) {
 	same := func(k plugin.Entry) []plugin.Entry { return []plugin.Entry{k} }
 	if c, said := sayC23(t, withReadback(t, "    scope: repository\n", same)); c.Status != model.CheckFailed || !strings.Contains(said, "two packages that ask for different keys") {
 		t.Errorf("C23 with goldens of one package: %s %s, want failed", c.Status, said)
+	}
+}
+
+// TestARepositoryReadbackOfTwoPackagesGoesThroughC23: from a manifest whose
+// readback scope is repository, a golden of two packages that ask for
+// different keys passes with a row for each spill and is red with one gone.
+func TestARepositoryReadbackOfTwoPackagesGoesThroughC23(t *testing.T) {
+	t.Parallel()
+	both := func(k plugin.Entry) []plugin.Entry {
+		j := k
+		j.Key = "j"
+		return []plugin.Entry{k, j}
+	}
+	asks := func(folder, key string) string {
+		return `{"entries":[` + strings.Replace(presetIn, `"key":"k"`, `"key":"`+key+`"`, 1) + `],"folder":"` + folder + `","tags":[]}`
+	}
+	req := strings.Replace(buildIn(presetIn), `[{"entries":[`+presetIn+`],"folder":"","tags":[]}]`, `[`+asks("api", "k")+`,`+asks("web", "j")+`]`, 1)
+	spill := func(folder, key string) string {
+		return `{"folders":["` + folder + `"],"rule":"r","what":"w","why":"` + key + ` is on for the repository"}`
+	}
+	for _, c := range []struct {
+		rows   string
+		status string
+	}{
+		{spill("api", "j") + `,` + spill("web", "k"), model.CheckPassed},
+		{spill("api", "j"), model.CheckFailed},
+	} {
+		b := withReadback(t, "    scope: repository\n", both)
+		answer := strings.Replace(builtIn("p.yml", `# MARK\nk: 1\n`), `"not_done":[]`, `"not_done":[`+c.rows+`]`, 1)
+		b.Cases = slices.DeleteFunc(b.Cases, func(k plugintest.Case) bool { return k.Name == "7-build" })
+		b.Cases = append(b.Cases, kase("7-build", "build", req, answer))
+		if got, said := sayC23(t, b); got.Status != c.status {
+			t.Errorf("rows %s: %s %s, want %s", c.rows, got.Status, said, c.status)
+		}
 	}
 }
