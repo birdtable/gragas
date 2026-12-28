@@ -46,7 +46,7 @@ func (s *session) alreadyPinned(ctx context.Context) int {
 // a built release with no lock answers everything, with fill what the plan's
 // lines say of it (atPin). Any other pin ends the run, with the code answered.
 func (s *session) overPin(ctx context.Context, cmd *cobra.Command, world port.Ports, root model.Root, f *initFlags) (fill map[string][]string, code int, ok bool) {
-	old, built, err := coreapi.UnlockedPin(ctx, world, root, coreapi.ProjectInit{Releases: s.releases(true, ""), Rulebook: f.rulebook, Version: f.version, ContentHash: f.contentHash})
+	old, built, err := coreapi.UnlockedPin(ctx, world, root, coreapi.ProjectInit{Releases: s.releases(true, ""), Rulebook: f.rulebook, Version: f.version, ContentHash: f.contentHash, Installed: f.installed})
 	if r, ok, rerr := coreapi.RefusalOf(err); ok && rerr == nil {
 		return nil, s.end(ending{word: r.Word(), what: r.Observed(), next: r.Hint(), prose: r.Advice()}), false
 	}
@@ -158,6 +158,39 @@ func (s *session) newestVersion(ctx context.Context, cmd *cobra.Command, world p
 	return true, 0, true
 }
 
+// followed swaps the version the source's list chose, where that release asks
+// for a newer gragas than this build, for the newest one this build can follow,
+// and says so in one line. A version or a content hash that was given names its
+// release, which is never swapped. Where no release reads, the version stays,
+// and the run ends on what the newest asks for.
+func (s *session) followed(ctx context.Context, cmd *cobra.Command, world port.Ports, f *initFlags, read readChoices) {
+	if cmd.Flags().Changed("version") || f.contentHash != "" || f.rulebook == "" || f.source == "" || f.version == "" {
+		return
+	}
+	_, err := read(*f, f.kinds)
+	_, asks, newer := coreapi.NewerEngine(err)
+	if !newer {
+		return
+	}
+	newest := f.version
+	for but := []string{newest}; ; but = append(but, f.version) {
+		v, _, err := coreapi.NewestRelease(ctx, world, f.source, but...)
+		if err != nil || v == "" {
+			break
+		}
+		f.version = v
+		_, err = read(*f, f.kinds)
+		if err == nil {
+			s.warn("release %s is newer and asks for gragas %s or later, so %s is taken", newest, asks, v)
+			return
+		}
+		if _, _, older := coreapi.NewerEngine(err); !older {
+			break
+		}
+	}
+	f.version = newest
+}
+
 // answers sets what no flag and no pin gave of f: the newest version its source
 // lists, then what a person answers. It answers them by flag, as commandArgv
 // fills them in.
@@ -168,7 +201,7 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	// placed in the cache, then verified before any use, a mismatch being
 	// discarded.
 	read := func(f initFlags, kinds []string) (coreapi.ProjectChoices, error) {
-		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds, Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Engine: s.build.Version}
+		form := coreapi.ProjectInit{Rulebook: f.rulebook, Source: f.source, Version: f.version, ContentHash: f.contentHash, Kinds: kinds, Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Engine: s.build.Version, Installed: f.installed}
 		form.Releases = s.releases(true, "")
 		if err := form.CheckRelease(world); err != nil {
 			return coreapi.ProjectChoices{}, fmt.Errorf("read the release: %w", err)
@@ -179,10 +212,17 @@ func (s *session) answers(ctx context.Context, cmd *cobra.Command, world port.Po
 	if !ok {
 		return nil, code, false
 	}
+	// a version the list did not choose is the default's, which stays as it is
+	follow := func() {
+		if chosen {
+			s.followed(ctx, cmd, world, f, read)
+		}
+	}
+	follow()
 	// what was answered is in the lines, and so is the newest version where no
 	// flag gave one, so the line to apply is for the plan shown, though a newer
 	// release is made in between
-	fill, err := s.askProject(ctx, cmd, f, read)
+	fill, err := s.askProject(ctx, cmd, f, read, follow)
 	if code, ended := s.olderBuild(err); ended {
 		return nil, code, false
 	}
@@ -221,9 +261,33 @@ func (s *session) projectForm(cmd *cobra.Command, f initFlags, fill map[string][
 		Places:   places,
 		Rulebook: f.rulebook, Source: f.source, Version: version, ContentHash: f.contentHash,
 		Parts: f.parts, Kinds: f.kinds, Publishers: f.publishers, NamesFile: s.p.Config.NamesFile, Engine: s.build.Version,
-		Moves: f.moves,
-		Files: projectFiles(), OpenHistory: func() (port.History, error) { return s.p.History("init") },
+		Moves: f.moves, Installed: f.installed,
+		Files: projectFiles(), OpenHistory: s.initHistory,
 	}, err
+}
+
+// initHistory opens the history init reads the project's units by.
+func (s *session) initHistory() (port.History, error) { return s.p.History("init") }
+
+// filled sets what no flag gave of f: from the pin where the folder has one
+// that answers (overPin), and else by answers.
+func (s *session) filled(ctx context.Context, cmd *cobra.Command, world port.Ports, root model.Root, f *initFlags, pinned bool) (fill map[string][]string, code int, ok bool) {
+	if pinned {
+		if fill, code, ok = s.overPin(ctx, cmd, world, root, f); !ok || fill != nil {
+			return fill, code, ok
+		}
+	}
+	return s.answers(ctx, cmd, world, f)
+}
+
+// unnamedInAFolder is what init says of a folder below its repository's root
+// where the form names no part and nothing else in it is wrong. A release that
+// could not be read is left to refusedForm, which says why.
+func (s *session) unnamedInAFolder(world port.Ports, root model.Root, form coreapi.ProjectInit, pinned bool) (what, way string, below bool) {
+	if pinned || s.releaseUnread != nil || len(form.Parts) > 0 || form.CheckRelease(world) != nil {
+		return "", "", false
+	}
+	return coreapi.NoPartsInAFolder(world.Tree, root)
 }
 
 // initProject runs the project form; pinned says the folder has a pin.
@@ -240,18 +304,15 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	var fill map[string][]string
-	if pinned {
-		var code int
-		if fill, code, ok = s.overPin(ctx, cmd, world, root, &f); !ok {
-			return code
+	f.installed = &coreapi.InitPackage{Name: f.pkg, Root: root, Files: projectFiles(), OpenHistory: s.initHistory}
+	if cmd.Flags().Changed("package") {
+		if err := f.installed.Check(); err != nil {
+			return s.usage(err.Error(), helpLine(cmd))
 		}
 	}
-	if fill == nil {
-		var code int
-		if fill, code, ok = s.answers(ctx, cmd, world, &f); !ok {
-			return code
-		}
+	fill, code, ok := s.filled(ctx, cmd, world, root, &f, pinned)
+	if !ok {
+		return code
 	}
 	s.applied = applyGiven(cmd)
 	form, err := s.projectForm(cmd, f, fill)
@@ -264,6 +325,11 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 		"--parts", strings.Join(f.parts, ","), "--kinds", strings.Join(f.kinds, ","), "--tools", strings.Join(f.tools, ","),
 	}); !ok {
 		return code
+	}
+	// In a folder of its repository no part is proposed, and asking for --parts
+	// alone would send the reader the wrong way.
+	if what, way, below := s.unnamedInAFolder(world, root, form, pinned); below {
+		return s.end(ending{word: model.NotReady, what: what, next: "set gragas up at the repository's root: " + way, prose: true})
 	}
 	// The form is judged before any line is made from the arguments: a line
 	// that cannot quote a word names it, and the source may hold a secret.

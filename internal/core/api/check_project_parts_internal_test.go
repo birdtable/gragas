@@ -80,7 +80,10 @@ func TestAToolOfOtherPartsWithNoConfigIsNotAskedAndItsRulesAreCounted(t *testing
 					}
 					return nil, nil
 				})
-			got, rows := ofOtherParts(book, units, sc, sources, func(audit.Source, string) bool { return c.there }, signs)
+			got, rows := ofOtherParts(book, units, sc, sources, partsLook{
+				configured: func(audit.Source, string) bool { return c.there },
+				noPlugin:   func(string) bool { return false }, signs: signs,
+			})
 			if !slices.Equal(got.inUnit[0], c.kept) {
 				t.Errorf("kept %v, want %v", got.inUnit[0], c.kept)
 			}

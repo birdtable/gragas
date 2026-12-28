@@ -54,6 +54,7 @@ func TestAProjectsCheckAloneAsksForTheCompiler(t *testing.T) {
 		"preset":              {args: []string{"preset"}, rulebook: true},
 		"prove":               {args: []string{"prove"}, rulebook: true},
 		"release":             {args: []string{"release"}, rulebook: true},
+		"release review":      {args: []string{"release", "review", "no-loops", "--reviewer", "me"}, rulebook: true},
 		"release tag":         {args: []string{"release", "tag"}, rulebook: true},
 		"rule":                {args: []string{"rule"}, rulebook: true},
 		"rule demote":         {args: []string{"rule", "demote"}, rulebook: true},

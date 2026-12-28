@@ -157,7 +157,10 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	if err != nil {
 		return ReleasePlan{}, err
 	}
-	if prev != nil && release.Diff(*prev, draft, derive.Compare).Empty() {
+	if derive.Plugins, err = shippedSteps(ctx, p, ask, rep.Dir, draft, prev); err != nil {
+		return ReleasePlan{}, err
+	}
+	if sameRelease(prev, draft, derive) {
 		plan.Nothing = true
 		return plan, nil
 	}
@@ -190,6 +193,7 @@ func PlanRelease(ctx context.Context, p port.Ports, ask ReleaseAsk) (ReleasePlan
 	plan.LeftOut = len(aged.stale)
 	plan.Unproven = unproven(plan.Bundle, aged)
 	plan.said = append(byWords(told(plan.Bundle, aged, got.Bumped, expected)), notes...)
+	plan.said = append(plan.said, stepsSaid(derive.Plugins)...)
 	plan.Told = eachSaid(plan.said, asIs)
 	if len(plan.Refused) > 0 {
 		// a refused release has nothing a yes could write, so no folder

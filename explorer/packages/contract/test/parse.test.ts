@@ -59,14 +59,14 @@ describe("a minor's added fields", () => {
       throw new Error("no release");
     const newer = {
       ...doc,
-      contract: "3.1",
+      contract: "3.2",
       added_in_one_seven: true,
       releases: [{ ...first, also_added: 1 }, ...rest],
     };
     const read = parse(ChangelogDocument, newer);
     expect(read.status).toBe("ok");
     if (read.status !== "ok") return;
-    expect(read.contract).toBe("3.1");
+    expect(read.contract).toBe("3.2");
     expect(read.value).not.toHaveProperty("added_in_one_seven");
   });
 
@@ -84,7 +84,7 @@ describe("a minor's added fields", () => {
         ([key]) => key !== "rulebook",
       ),
     );
-    for (const contract of [CONTRACT_VERSION, "3.1"]) {
+    for (const contract of [CONTRACT_VERSION, "3.2"]) {
       const read = parse(ChangelogDocument, { ...without, contract });
       expect(read.status).toBe("error");
       if (read.status !== "error") continue;

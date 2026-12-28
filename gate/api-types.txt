@@ -50,6 +50,9 @@ FoundTools
 Help
 HelpCommand
 Init
+# InitPackage: the installed package one run of init may take its release from,
+# and what the source said of it; the command makes one and hands it to each form.
+InitPackage
 JournalListing
 JournalRun
 Kept
@@ -127,6 +130,9 @@ Restoration
 RestoreAsk
 RestoreFile
 Result
+# ReviewAsk: the checker a review is of, its reviewer and the folders its files
+# are read from, handed whole to PlanCheckerReview.
+ReviewAsk
 ShippedFile
 Spec
 StatusAsk

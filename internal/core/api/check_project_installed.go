@@ -66,11 +66,13 @@ func installedChecks(l project.Loaded, units []unit, by installedRead) (found []
 	}
 	copies, refused := installedCopies(tree, l.Root, units, by.locates)
 	out = append(out, refused...)
+	var ofLock []string
 	for _, c := range copies {
 		if f, moved := movedBuild(tree, c, version); moved {
 			out = append(out, f)
 			continue
 		}
+		ofLock = append(ofLock, c.at)
 		out = append(out, heldInstalled(tree, l.Root, c.at, held.Files, theLock)...)
 	}
 	if len(copies) > 0 || len(refused) > 0 {
@@ -89,7 +91,7 @@ func installedChecks(l project.Loaded, units []unit, by installedRead) (found []
 			"no installed build of release "+version+" was found for "+strings.Join(named, ", ")+", so no installed file was held to the lock",
 			"install the project's packages where a package manager installs the release; a project that installs none has nothing to mend"))
 	}
-	return out, nil, unread, ""
+	return out, placeUnnamed(held, ofLock), unread, ""
 }
 
 // heldInstalled is a finding for each file that is not, below the folder dir of

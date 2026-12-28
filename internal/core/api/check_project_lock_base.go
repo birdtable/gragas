@@ -10,7 +10,8 @@ import (
 
 // lockBaseChecks finds a lock that holds the release and version it held at
 // the merge base to another fingerprint. The pin states none, so a lock edited
-// by hand agrees with everything else the project keeps.
+// by hand agrees with everything else the project keeps. A lock of the same
+// rulebook that lost its package's place since is a row (placeLost).
 func lockBaseChecks(ctx context.Context, l project.Loaded, list NameList, ask ProjectAsk, out model.ProjectCheck) model.ProjectCheck {
 	now := l.Records.Lock
 	if now.ReleaseVersion() == "" {
@@ -34,7 +35,11 @@ func lockBaseChecks(ctx context.Context, l project.Loaded, list NameList, ask Pr
 	if err != nil {
 		return unchecked(file + " at the merge base could not be read")
 	}
-	if was.Release != now.Release || was.ReleaseVersion() != now.ReleaseVersion() || was.Fingerprint == now.Fingerprint {
+	if was.Release != now.Release {
+		return out
+	}
+	out.NotChecked = append(out.NotChecked, placeLost(list, file, was.Package, now.Package)...)
+	if was.ReleaseVersion() != now.ReleaseVersion() || was.Fingerprint == now.Fingerprint {
 		return out
 	}
 	out.Findings = append(out.Findings, gateFinding(model.GateLockChanged, "release "+now.ReleaseVersion(), file, 0,

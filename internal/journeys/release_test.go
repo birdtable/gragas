@@ -235,6 +235,16 @@ func TestAReleaseIsPlannedThenWrittenAndALaterOneFromItHasNothingToRelease(t *te
 	if r.code != 0 || !strings.Contains(r.stdout+r.stderr, "nothing to release") {
 		t.Errorf("a release from the folder just written: exit %d, want done with nothing to release\n%s%s", r.code, r.stdout, r.stderr)
 	}
+
+	// the same book after a release that also shipped a plugin
+	old := filepath.Join(folder, "plugins", "gone", "1.0.0")
+	if err := os.MkdirAll(old, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	put(t, old, map[string]string{"plugin.wasm": "a plugin of the last release\n"})
+	if r = run(t, book, env, again...); r.code != 6 || strings.Contains(r.stdout+r.stderr, "nothing to release") || !strings.Contains(r.stdout+r.stderr, "gone 1.0.0 is no longer shipped") {
+		t.Errorf("a release where a plugin went: exit %d, want a plan that names it\n%s%s", r.code, r.stdout, r.stderr)
+	}
 }
 
 // TestAYoungRulebookIsReleasedWithTheReasonsOfItsAbsentHealthNumbers: a book

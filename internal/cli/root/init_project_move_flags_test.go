@@ -20,6 +20,7 @@ func TestAMoveOfThePartsRefusesAFlagItDoesNotTake(t *testing.T) {
 		"--name":          {"--name", "x"},
 		"--owner":         {"--owner", "me"},
 		"--rulebook-kind": {"--rulebook-kind", "company"},
+		"--package":       {"--package", "@example/demo"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

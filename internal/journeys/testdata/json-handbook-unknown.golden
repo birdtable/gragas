@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "contract": "3.0",
+  "contract": "3.1",
   "chapters": [
     {
       "name": "adding-a-plugin-and-a-tool",

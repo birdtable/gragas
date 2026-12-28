@@ -75,6 +75,34 @@ func TestApproveARelease(t *testing.T) {
 	}
 }
 
+// TestApproveSaysWhereAReleasesCopyCameFrom: the plan says once where the copy
+// came from, where the approvals say it, and has no such line where they don't.
+//
+// Risk: a person approves what an installed package gave and takes it for a
+// fetched release. Planted: the line left out of the plan.
+func TestApproveSaysWhereAReleasesCopyCameFrom(t *testing.T) {
+	t.Parallel()
+	const said = "from a made-up place"
+	for _, copied := range []string{"", said} {
+		lock := lockOf("alpha", "beta")
+		for i := range lock {
+			lock[i].Copy = copied
+		}
+		s := &releaseSession{session: &session{lock: lock}}
+		runOn(t, s, ofTheRelease()...)
+		if s.ending == nil || s.ending.Word != model.Done {
+			t.Fatalf("ending %+v; want done", s.ending)
+		}
+		want := 0
+		if copied != "" {
+			want = 1
+		}
+		if screen := fmt.Sprint(s.ending.Lead); strings.Count(screen, said) != want || strings.Count(screen, "copy  ") != want {
+			t.Errorf("with the copy %q the plan is %s; want %d line of it", copied, screen, want)
+		}
+	}
+}
+
 // TestApproveAReleaseEndsAsItsErrorSays: a release that is refused is refused,
 // a digest that is not its plugins' is refused on the plan's line, one that is
 // not here is not ready, and a digest where it ships no plugin is refused.

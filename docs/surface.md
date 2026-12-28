@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:430975ae2cbbfa204bc0656a3b4259506476d0c9e9be7c2f6d59a12835b10bff`
+Listing digest: `sha256:9742b9ece7691a043d784bfc15dcf07874b0e11bd13064c10e7932783d0e79c3`
 
-Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
+Listing sum: `128c04065cdd61986a813c097c54d56c5ce0b8b36e12ecb9506f98849a6c4eea`
 
 ## internal/port
 
@@ -218,7 +218,7 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 
 ## internal/model
 
-1025 exported names.
+1029 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -368,7 +368,7 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 - `ContractFixture` (type) **internal**: `` struct{Schema int `json:"schema"`; Out string `json:"out"`; Files []string `json:"files"`; Wrote bool `json:"wrote"`} `` - ContractFixture is what `contract fixture` writes, or would write, to --out.
 - `ContractFixtureSchema` (const) **internal**: `= 1` - ContractCheckSchema, ContractFieldsSchema and ContractFixtureSchema are the schema numbers of the documents the contract commands answer with under --json.
 - `ContractNotReady` (type) **internal**: `` struct{Found string `json:"found"`; Reads string `json:"reads"`} `` - ContractNotReady names the two versions of a document in a newer major.
-- `ContractVersion` (const) **internal**: `= "3.0"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
+- `ContractVersion` (const) **internal**: `= "3.1"` - ContractVersion is the version of the contract, the documents gragas emits under --json: the one place it is written.
 - `Contribution` (type) **internal**: `string` - Contribution is how a rulebook takes changes from others.
 - `ContributionClosed` (const) **internal**: `Contribution = "closed"` - The three contribution modes of a governance.
 - `ContributionOpen` (const) **internal**: `Contribution = "open"` - The three contribution modes of a governance.
@@ -428,7 +428,7 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 - `DocsProfile` (type) **internal**: `struct{Name string; Fields []DocsField; RuleURL string; GuideURL string; Nav DocsNav}` - DocsProfile is how a docs host takes the exported pages.
 - `DocsRequest` (type) **internal**: `struct{Profile string; Out, Below string; Here Root; Pinned bool; PinFile string; NamesFile string; Engine, Run string}` - DocsRequest is the request of docs: the profile the pages are written for, the folder they go into, and where the command runs.
 - `DocsTarget` (type) **internal**: `struct{Rule string; Guide string; Anchor string; URL string; Explorer string}` - DocsTarget is where a rule's page, or a section of a guide, is published.
-- `DocumentsEngine` (const) **internal**: `= "0.7.0"` - DocumentsEngine is the oldest gragas that reads the documents this one writes, contract 3.0's.
+- `DocumentsEngine` (const) **internal**: `= "0.9.0"` - DocumentsEngine is the oldest gragas that reads the documents this one writes, contract 3.1's.
 - `Done` (const) **internal**: `Word = "done"` - The eight closing words.
 - `DraftGuide` (type) **internal**: `struct{Part, Concern string; Guide GuideRef; Files PlanFiles}` - DraftGuide is the request of the draft step: the rules of one guide at its tag, drafted into one concern of one part.
 - `DryRunFooter` (type) **internal**: `struct{Flag string}` - DryRunFooter ends a screen of a plan that was not applied.
@@ -589,7 +589,7 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 - `GateTierContract` (const) **internal**: `GateKind = "tier-contract"` - GateTierContract is a finding of the tier contract: a tier that does not run what the rules say it runs.
 - `GateToolConfig` (const) **internal**: `GateKind = "tool-config"` - GateToolConfig is a tool's config that holds a rule's binding weaker than the rule says, or does not hold it at all.
 - `GateTrackedFiles` (const) **internal**: `GateKind = "tracked-files"` - GateTrackedFiles is a tracked file that is a symbolic link, or tracked paths that differ only by case.
-- `GateTrial` (const) **internal**: `GateKind = "trial window passed"` - GateTrial is a rule still on trial in as many releases as the governance's trial_releases allows, or more.
+- `GateTrial` (const) **internal**: `GateKind = "trial window passed"` - GateTrial is a rule still on trial past its window: shipped in as many releases as the governance's trial_releases, or more, and not shown to be younger than 30 days.
 - `GateTwice` (const) **internal**: `GateKind = "lifecycle change made twice"` - GateTwice is one lifecycle change made on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to the same value, by any command, such as one rule promoted on each side.
 - `GateUnmapped` (const) **internal**: `GateKind = "unmapped tool entry"` - GateUnmapped is an entry a tool's upstream set holds that no rule explains (S7, S47).
 - `GateUnreadRecord` (const) **internal**: `GateKind = "unread-record"` - GateUnreadRecord is a waivers or baselines file an earlier gragas wrote, still in the project and no longer read.
@@ -651,14 +651,14 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 - `HeldState` (type) **internal**: `string` - HeldState is how one entry of the checks file stands.
 - `HeldWired` (type) **internal**: `` struct{File string `json:"file"`; Name string `json:"name,omitzero"`} `` - HeldWired is the place that runs a command.
 - `HistoryAsk` (type) **internal**: `struct{Root Root; Rev string; Rule string; Entity string}` - HistoryAsk is what a history listing is asked for.
-- `HistoryEntry` (type) **internal**: `` struct{Format int `json:"format"`; Number int `json:"number"`; Previous Digest `json:"previous,omitempty"`; Kind string `json:"kind"`; Entity string `json:"entity"`; Before *Lifecycle `json:"before,omitempty"`; After Lifecycle `json:"after"`; Who string `json:"who"`; When string `json:"when"`; Plan Digest `json:"plan"`; Command string `json:"command,omitempty"`; Decision string `json:"decision,omitempty"`; Reverts Digest `json:"reverts,omitempty"`; Statements map[RuleID]Digest `json:"statements,omitempty"`; Changed []FieldChange `json:"changed,omitempty"`; Restarts Digest `json:"restarts,omitempty"`; Tree Digest `json:"tree,omitempty"`; IDsLock Digest `json:"ids_lock,omitempty"`; Engine string `json:"engine,omitempty"`; Reason string `json:"reason,omitempty"`; Reviewed Digest `json:"reviewed,omitempty"`; Digest Digest `json:"-"`} `` - HistoryEntry is one line of history.jsonl.
+- `HistoryEntry` (type) **internal**: `` struct{Format int `json:"format"`; Number int `json:"number"`; Previous Digest `json:"previous,omitempty"`; Kind string `json:"kind"`; Entity string `json:"entity"`; Before *Lifecycle `json:"before,omitempty"`; After Lifecycle `json:"after,omitzero"`; Who string `json:"who"`; When string `json:"when"`; Plan Digest `json:"plan"`; Command string `json:"command,omitempty"`; Decision string `json:"decision,omitempty"`; Reverts Digest `json:"reverts,omitempty"`; Statements map[RuleID]Digest `json:"statements,omitempty"`; Changed []FieldChange `json:"changed,omitempty"`; Restarts Digest `json:"restarts,omitempty"`; Tree Digest `json:"tree,omitempty"`; IDsLock Digest `json:"ids_lock,omitempty"`; Engine string `json:"engine,omitempty"`; Reason string `json:"reason,omitempty"`; Reviewed Digest `json:"reviewed,omitempty"`; Digest Digest `json:"-"`} `` - HistoryEntry is one line of history.jsonl.
 - `HistoryFinding` (type) **internal**: `` struct{Kind string `json:"kind"`; Number int `json:"number"`; Line int `json:"line"`; Msg string `json:"msg"`} `` - HistoryFinding is a broken link or a gap in the chain.
 - `HistoryListing` (type) **internal**: `` struct{Schema int `json:"schema"`; Source string `json:"source"`; File string `json:"file"`; Total int `json:"total"`; Next int `json:"next"`; Entries []HistoryRow `json:"entries"`; Skipped []HistorySkipped `json:"skipped"`; Findings []HistoryFinding `json:"findings"`; Notes []string `json:"notes"`} `` - HistoryListing is the answer.
 - `HistoryRow` (type) **internal**: `` struct{Number int `json:"number"`; Previous *string `json:"previous"`; Kind string `json:"kind"`; Entity string `json:"entity"`; Before *Lifecycle `json:"before"`; After Lifecycle `json:"after"`; Who string `json:"who"`; When string `json:"when"`; Plan string `json:"plan"`; Decision *string `json:"decision"`} `` - HistoryRow is one entry.
 - `HistorySkipped` (type) **internal**: `` struct{Line int `json:"line"`; Why string `json:"why"`} `` - HistorySkipped is a line that could not be read, and why.
 - `Hold` (type) **internal**: `struct{Root Root; Which Lock; Since int64}` - Hold is a lock that was taken, for Lock.Release to put back.
 - `HoldsCounts` (type) **internal**: `` struct{Held int `json:"held"`; Half int `json:"half"`; Reader int `json:"reader"`; Open []StatusOpen `json:"open"`} `` - HoldsCounts add up to the rules that apply: those a tool holds, holds in part, a reader judges, and those nothing holds, each with why.
-- `HoldsRecord` (type) **internal**: `struct{Format int; Rulebook string; Version string; LockDigest string; MadeOver []JudgedBy; Held, Half, Reader int; Open []OpenRuleRecord; Waivers []WaivedRule; Places []FilledPlace; Unjudged []UnjudgedRulebook}` - HoldsRecord is how far a project holds the rules that apply to it, as a whole check found it: what .gragas/holds.json says.
+- `HoldsRecord` (type) **internal**: `struct{Format int; Rulebook string; Version string; LockDigest string; MadeOver []JudgedBy; Held, Half, Reader int; Open []OpenRuleRecord; Waivers []WaivedRule; Places []FilledPlace; Unjudged []UnjudgedRulebook; OwnUnexplained *int; Suppressed []SuppressedRule}` - HoldsRecord is how far a project holds the rules that apply to it, as a whole check found it: what .gragas/holds.json says.
 - `HookWord` (type) **internal**: `struct{At []string; Word string}` - HookWord is a constant string of the document a hook answers in, at its key.
 - `Identity` (type) **internal**: `struct{Name, Email string}` - Identity is the name and address a repository commits as.
 - `IdentityKind` (type) **internal**: `string` - IdentityKind is what a rulebook is to other rulebooks.
@@ -785,8 +785,11 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 - `OutputLines` (const) **internal**: `OutputFormat = "lines"` - The three output formats.
 - `OutputSARIF` (const) **internal**: `OutputFormat = "sarif"` - The three output formats.
 - `OwnAdded` (const) **internal**: `OwnWord = "added"` - OwnAdded is an entry the release does not have, or has off, or one more of an entry it has.
+- `OwnCovered` (const) **internal**: `OwnWord = "covered"` - OwnCovered is one the release holds already.
 - `OwnDiffers` (const) **internal**: `OwnWord = "differs"` - OwnDiffers is one the release has with another severity, value or options.
-- `OwnEntry` (type) **internal**: `` struct{File string `json:"file"`; Tool string `json:"tool"`; Key string `json:"key"`; On bool `json:"on"`; Word OwnWord `json:"word"`; Severity string `json:"severity,omitempty"`; Value string `json:"value,omitempty"`; Options string `json:"options,omitempty"`; Msg string `json:"msg"`} `` - OwnEntry is one entry of a tool that a project's own settings add or change.
+- `OwnEntry` (type) **internal**: `` struct{File string `json:"file"`; Tool string `json:"tool"`; Key string `json:"key"`; On bool `json:"on"`; Word OwnWord `json:"word"`; Severity string `json:"severity,omitempty"`; Value string `json:"value,omitempty"`; Options string `json:"options,omitempty"`; Msg string `json:"msg"`} `` - OwnEntry is one entry of a tool that a project's own settings hold.
+- `OwnTwice` (const) **internal**: `OwnWord = "twice"` - OwnTwice is a line without effect, for the project's own files set the same thing again.
+- `OwnUnjudged` (const) **internal**: `OwnWord = "unjudged"` - OwnUnjudged is one the tool's plugin can't rank against the release's.
 - `OwnWeaker` (const) **internal**: `OwnWord = "weaker"` - OwnWeaker is one the release has on that the project has with a lower severity, or with a value the tool's plugin ranks weaker.
 - `OwnWord` (type) **internal**: `string` - OwnWord is how an entry of a project's own settings stands to the release's.
 - `PackageManifest` (type) **internal**: `` struct{Format int `json:"format"`; Parts []string `json:"parts"`; Kinds []string `json:"kinds,omitempty"`; Name string `json:"name,omitzero"`} `` - PackageManifest is a package's manifest (<package>/.gragas/manifest.json, spec 16.5): it narrows the pin's parts and kinds for the package, never widens them.
@@ -828,7 +831,7 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 - `PlanFiles` (type) **internal**: `struct{Rules, Sources, Decisions, History string; Terms string; RuleFiles string; RuleSites string; Exclusions string; Bindings string}` - PlanFiles are the paths a rule plan writes to, relative to the root: the file the rule is written in, the terms, the files of sources and decisions, the history and an overlay's exclusions.
 - `PlanFiles.RuleFileList` (method) **internal**: `func() []string` - RuleFileList is RuleFiles as a list of paths.
 - `PlanFiles.RuleFilesOf` (method) **internal**: `func(ids []RuleID) []string` - RuleFilesOf are the rules files of the given rules, each once, in the order of the rules; a rule RuleSites does not place adds none.
-- `PluginApproval` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest Digest `json:"digest"`; GrantsDigest Digest `json:"grants_digest"`; Held []GrantHeld `json:"-"`; Since GrantsSince `json:"since"`; Tool string `json:"tool"`; ToolVersions string `json:"tool_versions"`; Grants []PluginGrant `json:"grants"`; Builds []string `json:"builds,omitempty"`; Reads []string `json:"reads,omitempty"`; ResolveFrom string `json:"resolve_from"`; Install []string `json:"install"`; RunLine string `json:"run_line,omitempty"`; RunLineAll string `json:"run_line_all,omitempty"`; BaselineCommand string `json:"baseline_command,omitempty"`; BaselineAt string `json:"baseline_at,omitempty"`; BaselineValue string `json:"baseline_value,omitempty"`; Harness *PluginHarness `json:"harness,omitempty"`; Approved bool `json:"approved"`; Recorded bool `json:"recorded"`} `` - PluginApproval is what an approval of one installed plugin covers, read from its manifest alone: the screen before the yes, and the record of it once given.
+- `PluginApproval` (type) **internal**: `` struct{Name string `json:"name"`; Version string `json:"version"`; Digest Digest `json:"digest"`; GrantsDigest Digest `json:"grants_digest"`; Held []GrantHeld `json:"-"`; Since GrantsSince `json:"since"`; Tool string `json:"tool"`; ToolVersions string `json:"tool_versions"`; Grants []PluginGrant `json:"grants"`; Builds []string `json:"builds,omitempty"`; Reads []string `json:"reads,omitempty"`; ResolveFrom string `json:"resolve_from"`; Install []string `json:"install"`; RunLine string `json:"run_line,omitempty"`; RunLineAll string `json:"run_line_all,omitempty"`; BaselineCommand string `json:"baseline_command,omitempty"`; BaselineAt string `json:"baseline_at,omitempty"`; BaselineValue string `json:"baseline_value,omitempty"`; Harness *PluginHarness `json:"harness,omitempty"`; Copy string `json:"copy,omitempty"`; Approved bool `json:"approved"`; Recorded bool `json:"recorded"`} `` - PluginApproval is what an approval of one installed plugin covers, read from its manifest alone: the screen before the yes, and the record of it once given.
 - `PluginBundle` (type) **internal**: `struct{Locked Digest; Read Digest; Manifest []byte; Module []byte; Other []File}` - PluginBundle is one installed plugin's bundle as port.Bundles read it: the digests the opener holds the files to, the two files it judges and runs, and every other file of the folder, which the digest covers.
 - `PluginCheck` (type) **internal**: `` struct{N int `json:"n"`; Name string `json:"name"`; Status string `json:"status"`; What []string `json:"what,omitempty"`} `` - PluginCheck is one numbered check of the plugin design's 24, with where it stands over the bundle.
 - `PluginChecks` (const) **internal**: `= 24` - PluginChecks is the number of checks that `plugin test` holds a bundle to, C1 to C23 and C25; done is said only when each of them passed once.
@@ -861,7 +864,7 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 - `PresetYAML` (const) **internal**: `PresetFormat = "yaml"` - The three preset formats.
 - `Problem` (type) **internal**: `struct{Line int; Msg string}` - Problem is one way a document fails a schema: the line of the place in the document that failed (0 when unknown) and a sentence saying how.
 - `ProgramKind` (type) **internal**: `` struct{Slug string `json:"slug"`; Name string `json:"name"`; Description string `json:"description,omitempty"`} `` - ProgramKind is a named trait of a program, such as service or library.
-- `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`; Holds *HoldsRecord `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
+- `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Suppressed []SuppressedRule `json:"suppressed,omitzero"`; OwnCounted bool `json:"-"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`; Holds *HoldsRecord `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.HeldByOwnCheck` (method) **internal**: `func() []string` - HeldByOwnCheck is HeldByOwnCheck of the check's rows.
 - `ProjectCheck.Left` (method) **internal**: `func(otherParts bool) (rules, must int)` - Left is how many rules the rows of p leave unchecked for the one reason, otherParts, and how many of those are a must.
 - `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, and each must rule a missing build left unread.
@@ -1117,6 +1120,7 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 - `SubjectPath` (const) **internal**: `ExplainSubject = "path"` - SubjectPath is a path of the project: the rules scoped to it.
 - `SubjectRule` (const) **internal**: `ExplainSubject = "rule"` - SubjectRule is a rule, by its id or an alias it had.
 - `SupersedeDecision` (type) **internal**: `struct{Old string; Slug string; Title, Text string; Rejected []string; Files PlanFiles}` - SupersedeDecision replaces a decision with a new record that names it.
+- `SuppressedRule` (type) **internal**: `` struct{Rule RuleID `json:"rule"`; Count int `json:"count"`; Uncited int `json:"uncited"`} `` - SuppressedRule is how often a project silences one rule in its tools' own comments and ignore files.
 - `Table` (type) **internal**: `struct{Columns []Column; Rows [][]string}` - Table is columns and rows of text.
 - `TableRewrite` (type) **internal**: `struct{Writes []RuleWrite; Lines int}` - TableRewrite is the write validate plans: each table file with a line that is not in its canonical form, whole, in that form.
 - `Tag` (type) **internal**: `struct{Name string; Commit string}` - Tag is a tag of a repository and the commit it names.
@@ -1248,7 +1252,7 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 
 ## internal/model/contract
 
-581 exported names.
+584 exported names.
 
 - `Binding` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Tool Text `json:"tool"`; Key Text `json:"key"`; TargetType TargetType `json:"target_type"`; Value canon.Value `json:"value,omitempty"`; Options canon.Object `json:"options,omitempty"`; Severity BindingSeverity `json:"severity"`; Reason *Text `json:"reason,omitempty"`; Rung Rung `json:"rung"`; RunPoint RunPoint `json:"run_point"`; Remedy TextOrEmpty `json:"remedy,omitempty"`; Pair *int `json:"pair,omitempty"`; NoPair *Text `json:"no_pair,omitempty"`; PairPath PathOrEmpty `json:"pair_path,omitempty"`; PairPathBad PathOrEmpty `json:"pair_path_bad,omitempty"`; Proof *ProofResult `json:"proof,omitempty"`; Tightens *ID `json:"tightens,omitempty"`; Checker *Slug `json:"checker,omitempty"`; Owner *BindingOwner `json:"owner,omitempty"`} `` - Binding is Binding of a rule to a tool key (entity, spec 16.1).
 - `Binding.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member Binding has no field for, under its exact name, is refused.
@@ -1366,7 +1370,7 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 - `HistoryEntry` (type) **experimental**: `` struct{Number int `json:"number"`; Kind Slug `json:"kind"`; Entity Text `json:"entity"`; Before canon.Object `json:"before,omitempty"`; After canon.Object `json:"after"`; Who Text `json:"who"`; When Timestamp `json:"when"`; Plan Digest `json:"plan"`; Command *Text `json:"command,omitempty"`; Decision *Slug `json:"decision,omitempty"`; Status *Status `json:"status,omitempty"`} `` - HistoryEntry is History entry (entity, spec 16.1).
 - `HistoryEntry.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HistoryEntry has no field for, under its exact name, is refused.
 - `HistoryEntry.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HistoryEntry.
-- `HoldsDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Format int `json:"format"`; Pin HoldsDocumentPin `json:"pin"`; LockDigest DigestOrEmpty `json:"lock_digest"`; MadeOver []HoldsDocumentMadeOver `json:"made_over"`; Holds HoldsDocumentHolds `json:"holds"`; Places []HoldsDocumentPlaces `json:"places,omitempty"`; Unjudged []HoldsDocumentUnjudged `json:"unjudged"`; Waivers []HoldsDocumentWaivers `json:"waivers"`} `` - HoldsDocument is how far a project holds the rules that apply to it, as the last whole check found it; the document came after v0.2.0, which ships without it.
+- `HoldsDocument` (type) **experimental**: `` struct{Contract Contract `json:"contract"`; Format int `json:"format"`; Pin HoldsDocumentPin `json:"pin"`; LockDigest DigestOrEmpty `json:"lock_digest"`; MadeOver []HoldsDocumentMadeOver `json:"made_over"`; Holds HoldsDocumentHolds `json:"holds"`; Places []HoldsDocumentPlaces `json:"places,omitempty"`; OwnUnexplained *int `json:"own_unexplained"`; Suppressed *[]HoldsDocumentSuppressed `json:"suppressed"`; Unjudged []HoldsDocumentUnjudged `json:"unjudged"`; Waivers []HoldsDocumentWaivers `json:"waivers"`} `` - HoldsDocument is how far a project holds the rules that apply to it, as the last whole check found it; the document came after v0.2.0, which ships without it.
 - `HoldsDocument.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocument has no field for, under its exact name, is refused.
 - `HoldsDocument.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocument.
 - `HoldsDocumentHolds` (type) **experimental**: `` struct{Held int `json:"held"`; Half int `json:"half"`; Reader int `json:"reader"`; Open []HoldsDocumentHoldsOpen `json:"open"`} `` - HoldsDocumentHolds is has the shape the schema gives it.
@@ -1384,6 +1388,9 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 - `HoldsDocumentPlaces` (type) **experimental**: `` struct{Place Text `json:"place"`; Values []Text `json:"values"`} `` - HoldsDocumentPlaces is has the shape the schema gives it.
 - `HoldsDocumentPlaces.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentPlaces has no field for, under its exact name, is refused.
 - `HoldsDocumentPlaces.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentPlaces.
+- `HoldsDocumentSuppressed` (type) **experimental**: `` struct{Rule ID `json:"rule"`; Count int `json:"count"`; Uncited int `json:"uncited"`} `` - HoldsDocumentSuppressed is has the shape the schema gives it.
+- `HoldsDocumentSuppressed.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentSuppressed has no field for, under its exact name, is refused.
+- `HoldsDocumentSuppressed.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentSuppressed.
 - `HoldsDocumentUnjudged` (type) **experimental**: `` struct{Rulebook Text `json:"rulebook"`; As HoldsDocumentUnjudgedAs `json:"as"`; Rules *int `json:"rules"`} `` - HoldsDocumentUnjudged is has the shape the schema gives it.
 - `HoldsDocumentUnjudged.FromCanon` (method) **experimental**: `func(c canon.Value) error` - FromCanon reads c, a value canon decoded, into v: a member HoldsDocumentUnjudged has no field for, under its exact name, is refused.
 - `HoldsDocumentUnjudged.ToCanon` (method) **experimental**: `func() canon.Value` - ToCanon is v as canon's value tree, as encoding/json wrote HoldsDocumentUnjudged.
@@ -1834,7 +1841,7 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 
 ## explorer/packages/contract
 
-148 exported names.
+149 exported names.
 
 - `Binding` (const) **experimental**: `zod schema; z.infer of it is the type of the same name` - Binding of a rule to a tool key (entity, spec 16.1)
 - `BindingOwner` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -1870,6 +1877,7 @@ Listing sum: `39d254ec05442b66beeccdaae499234a50881ac5c78b2cb746965725301627fc`
 - `HoldsDocumentMadeOver` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentPin` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentPlaces` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
+- `HoldsDocumentSuppressed` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentUnjudged` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentUnjudgedAs` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
 - `HoldsDocumentWaivers` (const) **experimental**: `zod schema; z.infer of it is the type of the same name`
@@ -2484,7 +2492,13 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `444bac26d45b47dad024a2862e170dc07132fc2e541291bdc803aecd6fac8938` model.Pin loses ContentHash and KeyFingerprint: the lock is the only record of a release's fingerprint, and a key was never checked. Fetch gains the release a bumped pin names (FetchPinned), NamedRelease names one without a pin, and GateLockChanged is a lock whose fingerprint changed at its own version. Experimental.
 - step `03dc64b87fb2eaa15b5b1f4c17427fa44b46011e62e03a3bdeb51bb55acedc5b` model.LockRecord gains ReleaseFingerprint, the fingerprint a lock holds and "" where there is none, so a reader needs no nil test. Internal.
 - step `79ce5f72c6a5e61ad98a4409eca82cb92f8875ec684c6089adcca1ad12094107` Medium gains Tag: what a source's tag says of a release, its commit and its message, asked of the source with nothing fetched into the releases cache, for a release whose files came from an installed package. Internal.
+- step `dbef9433283b0723576cb3f1941d9450caa7df638a3a2b09a1435772c57b5671` PluginApproval gains Copy: where the copy of a named release came from and what vouches for it, where an installed package gave it and no fetch did, so a person who approves its plugins reads that. Internal.
 - step `c4ca8b5ff933acd0a9b62d06d99a755bc11d588ea8d96df955f268a8f4a1f284` model.GateNoBuildInstalled is said for the tools that read a release from an installed build alone, those whose plugin names where one lies and builds nothing. Internal.
 - step `ef208f6ac72d871315f379a148c22a2c2aa1d12af30c6553e8d9c1c45b4eeb83` model.Copied, the block of a screen whose lines a person copies, so they are drawn whole and at the margin. Internal.
 - step `db81fa011488eb50e6ba447d5f3d6cfa32b43c7d865c96c616f7e71f26db42bb` model.PresetEntry gains Trial (json trial, omitempty), set where every rule that holds the entry is on trial, so the entry is held to the severity it is built at. Internal.
 - step `1a3dac827d64ad47b6b62ad020cba2e2f1ecdfda1d1a8ea7f69d2aba31ae809b` model gains GateReleaseNotHeld, a tool whose CI line runs a file of the installed release where check could not hold that copy to the lock. Internal.
+- step `0d9594e3e71bb0372c397d0b1b68bebe4e7dccc5fcceb9b6076edb5ed0cd1886` model.HistoryEntry leaves After out of its JSON when it is empty, so a line that changes no lifecycle, a checker's review, holds no after. Internal.
+- step `7140a6a4473090a5b08243c4f782b465e3ea5b4fe2e56b337613be03fdb44f46` model gains SuppressedRule and the OwnWords covered, twice and unjudged, and model.ProjectCheck gains Suppressed, so a project's own lines are listed by group and its suppressions counted by rule. Internal.
+- step `3246a6c73150ea928a72ae152a713f0f866687da7525f53d266ab858d9d3e4f7` Contract 3.1: model.HoldsRecord gains OwnUnexplained and Suppressed, and the holds document and its TypeScript the members own_unexplained and suppressed, each required and null where it was not counted; model.ProjectCheck says whether its own lines were counted. Internal.
+- step `55819b184af766c37d3afa9bd79395b1b10e812067c89a1d56c1a5e26ba545ca` model.DocumentsEngine names 0.9.0, the first release that writes contract 3.1. Internal.
+- step `f62b9d7f84c99cdb6fbe50ebeeadd5ebd7d38d795faae0b46de6f24e90e03df0` model.DocumentsEngine names 0.9.0, since 0.8.0 is released at contract 3.0. Internal.
