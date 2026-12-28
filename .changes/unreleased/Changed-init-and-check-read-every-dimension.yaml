@@ -1,0 +1,6 @@
+kind: Changed
+body: >-
+    `init` and `check` look for the tags of every dimension the rulebook
+    declares. `check` reports a tag that a file or a dependency shows and the
+    pin does not follow, with the line to add.
+time: 2026-12-28T00:55:00Z

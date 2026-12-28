@@ -1,0 +1,6 @@
+kind: Added
+body: >-
+    `gragas bind --value` gives the entry its value. For a tool that keeps each
+    rule in a file of its own, `bind` refuses an entry with no rule body. It also refuses two folders as `--bad`
+    and `--good` for a tool whose plugin takes no pair of several files.
+time: 2026-12-28T00:30:00Z

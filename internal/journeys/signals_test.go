@@ -15,6 +15,8 @@ import (
 
 	"github.com/birdtable/go-files/lock"
 	testenv "github.com/birdtable/go-testkit"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // approverWaits is a rulebook that holds two locked plugins and a machine that
@@ -107,6 +109,7 @@ func stoppedBy(t *testing.T, send func(*testenv.Running) error) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), signalWait)
 	defer cancel()
+	onRunnerAlone(t, configtest.Inherited(), args)
 	run, err := bin.Dir(dir).Env(kv...).Start(ctx, args...)
 	if err != nil {
 		t.Fatal(err)

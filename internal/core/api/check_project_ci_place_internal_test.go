@@ -42,6 +42,8 @@ func checkTabled(t *testing.T, files map[string]string, change func(*ciTools)) m
 		waived:    func(string) (string, bool) { return "", false },
 		today:     "2026-12-24",
 		words:     runWords{Table: "sha256:22", Package: publishedAs("@example/rules")},
+		// each copy a line runs was held
+		notHeldRuns: func([]string) []model.GateFinding { return nil },
 	}
 	if change != nil {
 		change(&c)

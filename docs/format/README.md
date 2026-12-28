@@ -92,6 +92,16 @@ The table says what moves from format 2 to format 3 and is not an algorithm. No 
 
 The table names the YAML files, and `gragas init` writes tables, each one a file of its own name that ends in .jsonl. In that form `structure.yaml` is the tables `dimensions`, `tags` and `tag_relations`; a rules file is `rules`, `rule_reasoning`, `rule_sources`, `rule_relations`, `scopes`, `scope_tags`, `exemptions` and `exemption_sources`; a rule's bindings are `tools`, `bindings` and `binding_options`; and `sources.yaml`, `terms.yaml` and `decisions.yaml` are the tables of the same names.
 
+## Tag matchers
+
+The `tag_matchers` table says how a tag is given to a file or a package: by a `path`, a `file_present`, a `dependency` or a `declared` name. Some of them also show `init` and `check` that a project has a tag:
+
+- A `file_present` or a `dependency` matcher is a sign of its tag, in every dimension the rulebook declares.
+- A `path` matcher is a sign for a tag of `part` or `kind` alone. In another dimension a tag whose matchers are all paths is a set of files, which a rule's scope reads as globs and no pin declares.
+- A `declared` matcher is no sign.
+
+`init` names a tag its signs show, and ticks only parts. `check` says each one that the pin neither declares nor implies, with the line that adds it.
+
 ## The conformance suite
 
 The fixture rulebooks under `internal/host/assets/fixture/` are the suite; its [README](../../internal/host/assets/fixture/README.md) lists what each folder exercises. The base fixture uses every field of the rulebook files, four statuses, and both source forms. A second implementation reads each fixture root as a rulebook and agrees with the schemas on every file.

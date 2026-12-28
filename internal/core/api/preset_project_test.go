@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
@@ -263,5 +264,26 @@ func TestPresetRefusesAReleaseWhosePluginIsNotItsOwn(t *testing.T) {
 	}
 	if _, there := w.File(root, placedAt); there {
 		t.Error("the file was placed")
+	}
+}
+
+// TestAPresetsCallOverItsLimitWritesNothing: a plugin's call that goes over a
+// limit while preset --apply merges the project's own settings ends the run
+// with no change to make, so no file is written. Risk: a file placed without
+// the project's lines, or with part of them.
+func TestAPresetsCallOverItsLimitWritesNothing(t *testing.T) {
+	t.Parallel()
+	u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}
+	u.files = map[string]string{upLock: presetHolds(t, u, ""), ownAt: ownText}
+	w, root, _, change := presetIn(t, u)
+	joins(w, root).OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {
+		return plugin.BuildResponse{}, &plugin.LimitError{What: plugin.LimitTime}
+	}
+	ch, err := change()
+	if _, over := errors.AsType[*plugin.LimitError](err); !over || ch != nil {
+		t.Fatalf("got the change %v, %v; want none, and the limit", ch, err)
+	}
+	if _, there := w.File(root, placedAt); there {
+		t.Errorf("%s was written", placedAt)
 	}
 }

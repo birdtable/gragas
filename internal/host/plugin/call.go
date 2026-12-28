@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/tetratelabs/wazero"
+	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/sys"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -212,7 +213,7 @@ func run(ctx context.Context, limit limited, rt wazero.Runtime, cm wazero.Compil
 		WithStdout(out).
 		WithStderr(log).
 		WithStartFunctions()
-	mod, err := rt.InstantiateModule(callCtx, cm, cfg)
+	mod, err := instantiated(callCtx, rt, cm, cfg)
 	if err == nil {
 		_, err = mod.ExportedFunction("_start").Call(callCtx)
 		err = errors.Join(err, mod.Close(context.WithoutCancel(ctx)))
@@ -221,6 +222,19 @@ func run(ctx context.Context, limit limited, rt wazero.Runtime, cm wazero.Compil
 		return nil, err
 	}
 	return out.buf.Bytes(), nil
+}
+
+// instantiated is rt's InstantiateModule, with a panic of wazero's there
+// answered as an error, which ended reads as it reads any other: the plugin's
+// crash.
+func instantiated(ctx context.Context, rt wazero.Runtime, cm wazero.CompiledModule, cfg wazero.ModuleConfig) (mod api.Module, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			mod, err = nil, fmt.Errorf("instantiating the module panicked: %v", p)
+		}
+	}()
+	mod, err = rt.InstantiateModule(ctx, cm, cfg)
+	return mod, errors.Join(err) // the same words, and an exit is still found in it
 }
 
 // ended is the error of a call that ran with err, or nil for one that exited

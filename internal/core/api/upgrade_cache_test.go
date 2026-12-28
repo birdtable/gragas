@@ -54,14 +54,14 @@ func TestAnUpgradeSaysWhatIsToBeMendedForAReleaseNotRead(t *testing.T) {
 			t.Parallel()
 			r := upgradeRead{p: port.Ports{Medium: unreadMedium{held: c.held, release: c.release}}, l: l, ask: ProjectAsk{Releases: Releases{Cache: "/cache"}}}
 			pin := pinned{role: "parent", rulebook: "acme", version: "1.2.0", source: l.Pin.Source, hash: "t2:" + strings.Repeat("0", 64), field: "the pin"}
-			_, err := r.fetched(t.Context(), pin, "")
+			_, err := r.fetched(t.Context(), pin, "", readPinned)
 			stop, ok := errors.AsType[*upgradeStop](err)
 			if !ok || stop.word != model.NotReady || stop.hint != c.hint {
 				t.Fatalf("got %+v, want not ready with %q", err, c.hint)
 			}
 			ctx, cancel := context.WithCancel(t.Context())
 			cancel()
-			if _, err := r.fetched(ctx, pin, ""); !errors.Is(err, context.Canceled) {
+			if _, err := r.fetched(ctx, pin, "", readPinned); !errors.Is(err, context.Canceled) {
 				t.Errorf("a canceled run says %v", err)
 			}
 		})

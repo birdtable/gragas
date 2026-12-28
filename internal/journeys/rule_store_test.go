@@ -14,6 +14,8 @@ import (
 	"github.com/birdtable/go-console/uitest"
 	"github.com/birdtable/go-files/filestest"
 	testenv "github.com/birdtable/go-testkit"
+
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 )
 
 // TestTheRuleCommandGoldens: gragas rule with no word shows the words that
@@ -52,6 +54,7 @@ func ruleRun(t *testing.T, dir string, args ...string) result {
 // line, which is not the command's output and is left out.
 func fixedClockRun(t *testing.T, dir, cols string, args ...string) result {
 	t.Helper()
+	onRunnerAlone(t, configtest.Inherited(), args)
 	env, _ := folders(t)
 	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+journeyGit(t)+"\n")
 	env["GRAGAS_CONFIG"] = settings

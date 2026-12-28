@@ -5,7 +5,8 @@
 // row of checkers.jsonl names its tests, and writes nothing to git: it never
 // commits, tags or pushes. Its mode release tag stores a folder it wrote in
 // the rulebook's repository as one commit and the annotated tag
-// v<version>, and pushes nothing.
+// v<version>, and pushes nothing. Its mode release review records in
+// history.jsonl that an owner read the built files of one checker.
 package release
 
 import (
@@ -21,13 +22,13 @@ const Order = 260
 // Row is the one declaration of release (cli.commands.20, .26).
 func Row() kit.Command {
 	return kit.Command{
-		Name: "release", Then: []string{"tag"}, Order: Order, Spec: true, Context: kit.InRulebook, Ends: kit.EndsPlan, State: kit.Built,
+		Name: "release", Then: []string{"tag", "review"}, Order: Order, Spec: true, Context: kit.InRulebook, Ends: kit.EndsPlan, State: kit.Built,
 		Summary: "Write the rulebook's release folder and print its fingerprint",
 		Examples: [2]kit.Example{
 			{Line: "gragas release --releases <path>", Does: "show the plan"},
 			{Line: "gragas release --releases <path> --apply", Does: "write the folder"},
 		},
-		Writes:   []string{"<releases>/<version>/", "the version and the tested set in the rulebook, and a line of history.jsonl (release)", "the tag v<version> and its commit (release tag)"},
+		Writes:   []string{"<releases>/<version>/", "the version and the tested set in the rulebook, and a line of history.jsonl (release)", "the tag v<version> and its commit (release tag)", "a line of history.jsonl (release review)"},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady, model.Busy},
 		JSONKind: "plan",
 	}
@@ -78,7 +79,7 @@ v<version>; pushing the tag is yours.
 	f.StringVar(&req.Package, "package", "", "The package file, held at the folder's root")
 	f.StringVar(&req.Checkers, "checkers", "", "The folder of the built checkers, one folder for each row of checkers.jsonl")
 	f.StringVar(&req.GoAnalyzers, "go-analyzers", "", "The folder of the Go analyzers' source, held under checkers/go-analyzers/")
-	c.AddCommand(tag(s))
+	c.AddCommand(tag(s), review(s))
 	return c
 }
 

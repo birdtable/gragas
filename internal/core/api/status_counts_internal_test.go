@@ -126,7 +126,7 @@ func TestStatusCountsTheRulesNothingChecks(t *testing.T) {
 			}
 			book := model.Book{
 				ToolParts: map[string][]string{"golangci-lint": {"go"}, "unread": {"go"}},
-				Signs:     []model.Sign{{Part: "go", Pattern: "go.mod"}},
+				Signs:     []model.Sign{{Dimension: "part", Tag: "go", Pattern: "go.mod"}},
 				Rules:     c.rules,
 			}
 

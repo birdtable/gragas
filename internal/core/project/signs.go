@@ -1,9 +1,11 @@
 package project
 
-// The parts a project's files show, by the signs of a rulebook: what init
-// proposes. --parts decides, and a sign only proposes.
+// The tags a project's files show, by the signs of a rulebook: what init
+// proposes and check compares with the pin. The pin decides, and a sign only
+// proposes.
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -11,20 +13,27 @@ import (
 	"github.com/birdtable/gragas/internal/pathglob"
 )
 
-// A SeenPart is a part whose signs some files show.
-type SeenPart struct {
-	Part string
+// A SeenTag is a tag whose signs some files show.
+type SeenTag struct {
+	// Dimension and Tag are the tag as a project declares it, dimension:name.
+	Dimension string
+	Tag       string
 	// File is the first of the files by name, Dependency the one it was seen by,
-	// empty where its path is a sign, and More how many more files show the part.
+	// empty where its path is a sign, and More how many more files show the tag.
 	File       string
 	Dependency string
 	More       int
 }
 
-// Seen are the parts the files at paths and the dependencies of their manifests
-// show, ordered by part: a file that shows a part twice counts once. A pattern
-// outside the grammar matches nothing.
-func Seen(signs []model.Sign, paths []string, deps []Dependency) []SeenPart {
+// SignsIn are the signs of the tags of one dimension.
+func SignsIn(signs []model.Sign, dimension string) []model.Sign {
+	return slices.DeleteFunc(slices.Clone(signs), func(s model.Sign) bool { return s.Dimension != dimension })
+}
+
+// Seen are the tags the files at paths and the dependencies of their manifests
+// show, ordered by dimension and tag: a file that shows a tag twice counts once.
+// A pattern outside the grammar matches nothing.
+func Seen(signs []model.Sign, paths []string, deps []Dependency) []SeenTag {
 	shown := showings{}
 	// the dependencies first, so a file whose path is a sign is said by its path
 	for _, s := range signs {
@@ -33,35 +42,41 @@ func Seen(signs []model.Sign, paths []string, deps []Dependency) []SeenPart {
 	for _, s := range signs {
 		shown.byPath(s, paths)
 	}
-	var out []SeenPart
-	for part, files := range shown {
+	var out []SeenTag
+	for tag, files := range shown {
 		first := ""
 		for at := range files {
 			if first == "" || at < first {
 				first = at
 			}
 		}
-		out = append(out, SeenPart{Part: part, File: first, Dependency: files[first], More: len(files) - 1})
+		out = append(out, SeenTag{Dimension: tag.dimension, Tag: tag.name, File: first, Dependency: files[first], More: len(files) - 1})
 	}
-	slices.SortFunc(out, func(a, b SeenPart) int { return strings.Compare(a.Part, b.Part) })
+	slices.SortFunc(out, func(a, b SeenTag) int {
+		return cmp.Or(strings.Compare(a.Dimension, b.Dimension), strings.Compare(a.Tag, b.Tag))
+	})
 	return out
 }
 
-// showings are the files that show each part, each with the dependency it was
-// seen by, empty for a path.
-type showings map[string]map[string]string
+// shownTag names a tag: two dimensions can each hold one name.
+type shownTag struct{ dimension, name string }
 
-func (sh showings) show(part, at, by string) {
-	if sh[part] == nil {
-		sh[part] = map[string]string{}
+// showings are the files that show each tag, each with the dependency it was
+// seen by, empty for a path.
+type showings map[shownTag]map[string]string
+
+func (sh showings) show(s model.Sign, at, by string) {
+	tag := shownTag{s.Dimension, s.Tag}
+	if sh[tag] == nil {
+		sh[tag] = map[string]string{}
 	}
-	sh[part][at] = by
+	sh[tag][at] = by
 }
 
 func (sh showings) byDependency(s model.Sign, deps []Dependency) {
 	for _, d := range deps {
 		if s.Dependency != "" && d.Name == s.Dependency {
-			sh.show(s.Part, d.Manifest, s.Dependency)
+			sh.show(s, d.Manifest, s.Dependency)
 		}
 	}
 }
@@ -73,18 +88,20 @@ func (sh showings) byPath(s model.Sign, paths []string) {
 	}
 	for _, at := range paths {
 		if g.Match(at) {
-			sh.show(s.Part, at, "")
+			sh.show(s, at, "")
 		}
 	}
 }
 
 // Tick is the picker with each part of seen ticked too.
-func Tick(cs []model.LayerChoice, seen []SeenPart) []model.LayerChoice {
+func Tick(cs []model.LayerChoice, seen []SeenTag) []model.LayerChoice {
 	out := make([]model.LayerChoice, len(cs))
 	for i, l := range cs {
 		l.Parts = slices.Clone(l.Parts)
 		for j := range l.Parts {
-			l.Parts[j].On = l.Parts[j].On || slices.ContainsFunc(seen, func(s SeenPart) bool { return s.Part == l.Parts[j].Slug })
+			l.Parts[j].On = l.Parts[j].On || slices.ContainsFunc(seen, func(s SeenTag) bool {
+				return s.Dimension == model.PartDimension && s.Tag == l.Parts[j].Slug
+			})
 		}
 		out[i] = l
 	}

@@ -66,7 +66,7 @@ func TestAToolsFileIsPlacedOnlyWhereThePinHasOneOfItsParts(t *testing.T) {
 // settings of a language it has no file of, or goes without its own.
 func TestTheFilesOfAProjectSayWhichToolsItGets(t *testing.T) {
 	t.Parallel()
-	signs := []model.Sign{{Part: "go", Pattern: "**/go.mod"}, {Part: "web", Dependency: "react"}}
+	signs := []model.Sign{{Dimension: "part", Tag: "go", Pattern: "**/go.mod"}, {Dimension: "part", Tag: "web", Dependency: "react"}}
 	parts := map[string][]string{"golangci-lint": {"go"}, "eslint": {"web"}}
 	react := []project.Dependency{{Name: "react", Manifest: "package.json"}}
 	for name, c := range map[string]struct {
@@ -82,7 +82,7 @@ func TestTheFilesOfAProjectSayWhichToolsItGets(t *testing.T) {
 			t.Parallel()
 			var of, placed []string
 			for _, seen := range project.Seen(signs, c.paths, c.deps) {
-				of = append(of, seen.Part)
+				of = append(of, seen.Tag)
 			}
 			for _, tool := range slices.Sorted(maps.Keys(parts)) {
 				if !toolUnused(parts, tool, of) {

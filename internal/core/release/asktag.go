@@ -13,9 +13,10 @@ import (
 // fingerprint the tag states. The commit and the message are of one tag, read
 // by one call, and TagStates reads the message: a tag of another rulebook or
 // another version is refused, and stated is "" for one that states no
-// fingerprint. A caller that gets an error has no commit to write. ConfirmTag
-// alone uses it, for check, init and upgrade, since each ask is a call to the
-// source.
+// fingerprint. A caller that gets an error has no commit to write. Each ask is a
+// call to the source, so two functions alone use it: ConfirmTag, which holds a
+// release to a hash the caller has, that of a lock or one a person gave, and
+// VouchTag, which says what a release no lock holds yet is to be held to.
 func AskTag(ctx context.Context, medium port.Medium, want Want) (info model.TagInfo, stated string, err error) {
 	if err := WantForm(want); err != nil {
 		return model.TagInfo{}, "", err

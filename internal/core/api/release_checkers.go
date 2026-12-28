@@ -93,14 +93,14 @@ func needsNoFolder(tree port.Tree, root model.Root, rows, code []model.CheckerRe
 // analyzersRow holds --go-analyzers and the row named go-analyzers to each
 // other. It answers that row with its digest, and the rows without it.
 func analyzersRow(p port.Ports, rows []model.CheckerRecord, analyzers string) (code, rest []model.CheckerRecord, err error) {
-	at := slices.IndexFunc(rows, func(r model.CheckerRecord) bool { return r.Name == GoAnalyzers })
+	at := slices.IndexFunc(rows, func(r model.CheckerRecord) bool { return r.Name == release.GoAnalyzers })
 	switch {
 	case at < 0 && analyzers != "":
-		return nil, nil, checkerRefusal("add the row "+GoAnalyzers+" to "+checkersTable+", or leave --go-analyzers out",
-			"--go-analyzers is given, and no row of %s is named %s", checkersTable, GoAnalyzers)
+		return nil, nil, checkerRefusal("add the row "+release.GoAnalyzers+" to "+checkersTable+", or leave --go-analyzers out",
+			"--go-analyzers is given, and no row of %s is named %s", checkersTable, release.GoAnalyzers)
 	case at >= 0 && analyzers == "":
 		return nil, nil, checkerRefusal("give --go-analyzers the folder of the analyzers, or take the row out of "+checkersTable,
-			"%s names %s, and no --go-analyzers folder is given", checkersTable, GoAnalyzers)
+			"%s names %s, and no --go-analyzers folder is given", checkersTable, release.GoAnalyzers)
 	case at >= 0:
 		r := rows[at]
 		if r.Digest, err = checkerDigest(p, r.Name, analyzers); err != nil {
@@ -131,9 +131,9 @@ func builtFolders(p port.Ports, dir string) (map[string]bool, string, error) {
 		}
 		built[head] = true
 	}
-	if built[GoAnalyzers] {
+	if built[release.GoAnalyzers] {
 		return nil, "", checkerRefusal("take that folder out, and give the analyzers by --go-analyzers",
-			"%s holds %s, which is given by --go-analyzers and not here", name, GoAnalyzers)
+			"%s holds %s, which is given by --go-analyzers and not here", name, release.GoAnalyzers)
 	}
 	return built, name, nil
 }

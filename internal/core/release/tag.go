@@ -81,6 +81,13 @@ func tableNames(table []byte) (rulebookLine, error) {
 	return line, nil
 }
 
+// TableName is the rulebook's name a release's rulebook.json states, read as the
+// tag step reads it. The name is text of the release, and no one has judged it.
+func TableName(table []byte) (string, error) {
+	line, err := tableNames(table)
+	return line.name, err
+}
+
 // TableVersion is the version a release's rulebook.json states, read as the
 // tag step reads it; false where it states no one.
 func TableVersion(table []byte) (string, bool) {

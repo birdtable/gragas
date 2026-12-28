@@ -161,6 +161,11 @@ func suppressionChecks(s suppressions, lines *ignoreLines, out model.ProjectChec
 	}
 	out = flagChecks(s, lines, out)
 	out = patternChecks(s, lines, out)
+	// lines is nil where no rule binds a tool that a line silences, and there
+	// is then nothing to count
+	if lines == nil || lines.whole {
+		out.Suppressed = suppressedRules(s, lines)
+	}
 	out.Exempt = append(out.Exempt, anyCommit(lines.oldLines(), forms)...)
 	for _, c := range lines.oldLines() {
 		for _, x := range s.judge(c) {

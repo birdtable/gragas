@@ -13,6 +13,9 @@ const (
 	AnswerExempt     = "exempt"
 	AnswerUndecided  = "undecided"
 	AnswerOutOfScope = "out_of_scope"
+	AnswerLeftOut    = "left_out"
+	AnswerNotTaken   = "not_taken"
+	AnswerTie        = "tie"
 )
 
 // An AnswerRow is a row of rule_answers: what Scope.Applies says of a rule in
@@ -76,6 +79,12 @@ func (rows *Rows) answer(pkg int64, rule string, a Applied, globs map[string]boo
 		row.Verdict, row.Reason = AnswerExempt, a.By.Reason
 	case Undecided:
 		row.Verdict = AnswerUndecided
+	case LeftOut:
+		row.Verdict, row.Reason = AnswerLeftOut, a.By.Reason
+	case NotTaken:
+		row.Verdict = AnswerNotTaken
+	case Tie:
+		row.Verdict = AnswerTie
 	case OutOfScope:
 		return
 	}

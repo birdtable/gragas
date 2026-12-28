@@ -91,6 +91,19 @@ func (j *heldInputs) note(name string) {
 	j.first[name] = sum
 }
 
+// noteBytes takes the digest of data, the bytes read of name, the first time
+// name is met.
+func (j *heldInputs) noteBytes(name string, data []byte) {
+	if j == nil {
+		return
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if _, seen := j.first[name]; !seen {
+		j.first[name] = digest.Prefixed(data)
+	}
+}
+
 // unsummed is why a file the check read has no digest, nil when all have one.
 func (j *heldInputs) unsummed() error {
 	if j == nil {

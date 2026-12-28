@@ -95,3 +95,21 @@ func TestTwoOpensAtOnceHoldOneCopy(t *testing.T) {
 		t.Errorf("%d of two copies held, the host holding %d modules; want one and one", held, len(r.host.held))
 	}
 }
+
+// TestAnUnapprovedPluginIsNotCompiled: with the compiler asked for, an Open
+// with no approval is refused before the host makes its runtime, so nothing is
+// compiled.
+// Planted failure: the runtime made and the module compiled ahead of the
+// approval.
+func TestAnUnapprovedPluginIsNotCompiled(t *testing.T) {
+	t.Parallel()
+	module := stateful().bytes()
+	r := newRig(t, manifestOf(t, module), module)
+	if err := r.host.Compile(); err != nil {
+		t.Fatal(err)
+	}
+	r.trust.no = true
+	if _, err := r.open(t); !errors.Is(err, port.ErrNotApproved) || r.host.rt != nil || len(r.host.held) != 0 {
+		t.Fatalf("an Open with no approval = %v, the runtime made: %t, %d modules held; want port.ErrNotApproved, no runtime and none", err, r.host.rt != nil, len(r.host.held))
+	}
+}
