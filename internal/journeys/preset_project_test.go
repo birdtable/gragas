@@ -154,7 +154,16 @@ func TestInitPlacesAPresetThatPresetKeepsInAProject(t *testing.T) {
 	ends(t, "init --apply", run(t, dir, env, append(args, "--apply")...), 0, "done", "git add -- .gragas/presets")
 	// The printed words, followed to the letter, and no other file added.
 	gitIn(t, dir, env, "add", "--", ".gragas/presets")
-	ends(t, "check after the git add", run(t, dir, env, "check"), 0, "done")
+	// No plugin here reads the tool the release binds, so check judges none of
+	// its rules and is not ready. That is its one reason: no finding, and no
+	// kind left unnamed. A first check that ends 0 is not shown here.
+	checked := run(t, dir, env, "check")
+	ends(t, "check after the git add", checked, 4, "golangci-lint: no reader is held for this tool")
+	for _, other := range []string{"Findings that end the check", "names no kind"} {
+		if said := flat(checked.stdout + checked.stderr); strings.Contains(said, other) {
+			t.Errorf("check after the git add says %q:\n%s", other, said)
+		}
+	}
 	if got := read(t, dir, placedPreset); got != want {
 		t.Fatalf("init placed\n%s\nwant the release's\n%s", got, want)
 	}
