@@ -161,10 +161,7 @@ func (l *looker) tokens(n int, line string, i int) error {
 			i++
 		// in flow a '?' is an indicator whatever follows it
 		case (c == '-' || c == '?') && spaceAt(line, i+1) || c == '?' && l.flow > 0:
-			l.open(i)
-			if l.flow == 0 {
-				l.node = -1
-			}
+			l.indicator(i)
 			i++
 		case c == '&' || c == '*' || c == '!':
 			l.begin(i)
@@ -196,6 +193,15 @@ func (l *looker) value(i int) {
 		i, l.node = l.node, -1
 	}
 	l.open(i)
+}
+
+// indicator opens the level of the '-' or '?' at i, and what follows it is a
+// new node.
+func (l *looker) indicator(i int) {
+	l.open(i)
+	if l.flow == 0 {
+		l.node = -1
+	}
 }
 
 // scalar reads the scalar at i.
