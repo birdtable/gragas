@@ -34,7 +34,7 @@ func RunHarness(ctx context.Context, e Engine, b Bundle) []model.PluginCheck {
 		checkHarnessEngine(e, o),
 		checkIdentity(b, o),
 		checkModule(b),
-		checkHarnessOpener(e, m),
+		checkHarnessOpener(e, b, m),
 		checkIdle(ctx, e, b),
 	}
 }
@@ -81,7 +81,10 @@ func checkHarnessEngine(e Engine, o canon.Object) model.PluginCheck {
 
 // checkHarnessOpener is C25 of a harness plugin: what plugin add holds its
 // manifest to, in the same words.
-func checkHarnessOpener(e Engine, m *plugin.Harness) model.PluginCheck {
+func checkHarnessOpener(e Engine, b Bundle, m *plugin.Harness) model.PluginCheck {
+	if b.Over != "" {
+		return result(model.PluginOpenerCheck, []string{b.Over})
+	}
 	if m == nil {
 		return skipped(model.PluginOpenerCheck, "the manifest is not one plugin add reads (see C1)")
 	}
@@ -95,9 +98,10 @@ func checkHarnessOpener(e Engine, m *plugin.Harness) model.PluginCheck {
 // checkIdle is C26: the module does nothing. A request of each operation of
 // the contract ends with exit code 0 and nothing on standard output, so a
 // tool's plugin whose manifest says harness does not leave its tests by that
-// word. The bundle holds no case and no recording: nothing would run one.
+// word. The bundle holds no case, no recording and no file straight in the
+// folder of either: nothing would run one.
 func checkIdle(ctx context.Context, e Engine, b Bundle) model.PluginCheck {
-	var what []string
+	what := append(looseCases(b), looseRecordings(b)...)
 	if len(b.Cases) > 0 {
 		what = append(what, "testdata/cases holds a case, and nothing would run it: a harness plugin answers no operation")
 	}

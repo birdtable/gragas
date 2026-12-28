@@ -1,0 +1,6 @@
+kind: Fixed
+body: >-
+    `gragas plugin test` fails a `plugin.json` larger than `plugin add` takes, and
+    names a file that lies straight in `testdata/cases` or `testdata/recordings`,
+    where nothing reads it.
+time: 2026-12-28T14:40:00Z

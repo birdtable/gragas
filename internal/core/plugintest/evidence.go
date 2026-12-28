@@ -72,7 +72,7 @@ func evidence(ctx context.Context, b Bundle, o canon.Object) []model.PluginCheck
 		return result(n, f())
 	}
 	return []model.PluginCheck{
-		run(18, plugin.OpEntries, func() []string { return recordings(b, read(b, plugin.OpEntries)) }),
+		checkRecordings(b, has(plugin.OpEntries), run),
 		run(19, plugin.OpFindings, func() []string {
 			return findings(read(b, plugin.OpFindings), slices.Contains(list(o["needs"]), plugin.FeatureFilesRead))
 		}),
@@ -81,6 +81,16 @@ func evidence(ctx context.Context, b Bundle, o canon.Object) []model.PluginCheck
 		run(22, plugin.OpRank, func() []string { return ranks(read(b, plugin.OpRank)) }),
 		roundTrip(ctx, b, o),
 	}
+}
+
+// checkRecordings is C18, which a plugin that does not provide entries is asked
+// too where a file lies straight in testdata/recordings.
+func checkRecordings(b Bundle, entries bool, run func(int, plugin.Op, func() []string) model.PluginCheck) model.PluginCheck {
+	what := looseRecordings(b)
+	if !entries && len(what) > 0 {
+		return result(18, what)
+	}
+	return run(18, plugin.OpEntries, func() []string { return append(what, recordings(b, read(b, plugin.OpEntries))...) })
 }
 
 // recordings is C18: every tool version an entries case asks for has a

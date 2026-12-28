@@ -57,13 +57,17 @@ func PluginTest(ctx context.Context, p port.Ports, dir string, say func(string) 
 		return out, err
 	}
 	b.HasWasm = b.Wasm != nil
-	if b.Cases, err = pluginCases(p, root, name); err != nil {
+	// plugin add's bound of a manifest, in its words.
+	if held := pluginbundle.DefaultBounds().Holds([]model.File{{Path: pluginbundle.ManifestFile, Data: b.Manifest}}); held != nil {
+		b.Over = held.Error()
+	}
+	if b.Cases, b.LooseCases, err = pluginCases(p, root, name); err != nil {
 		return out, err
 	}
 	for _, c := range b.Cases {
 		out.Cases = append(out.Cases, c.Name)
 	}
-	if b.Recordings, err = pluginRecordings(p, root, name); err != nil {
+	if b.Recordings, b.LooseRecordings, err = pluginRecordings(p, root, name); err != nil {
 		return out, err
 	}
 	if b.HasWasm {
@@ -168,18 +172,23 @@ func rulesOf(c *wire.Codec, needs []string) func(r plugin.Request, answer []byte
 	}
 }
 
-// pluginCases reads testdata/cases: one folder to a case, by name.
-func pluginCases(p port.Ports, root model.Root, dir string) ([]plugintest.Case, error) {
+// pluginCases reads testdata/cases: one folder to a case, by name. loose are
+// the paths of the files straight in it.
+func pluginCases(p port.Ports, root model.Root, dir string) (cases []plugintest.Case, loose []string, err error) {
 	listed, err := p.Tree.List(root, "testdata/cases", model.Every)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("testdata/cases of %s could not be listed: %w", dir, err)
+		return nil, nil, fmt.Errorf("testdata/cases of %s could not be listed: %w", dir, err)
 	}
 	have := map[string]bool{}
 	var names []string
 	for _, e := range listed {
 		rel := strings.TrimPrefix(e.Path, "testdata/cases/")
 		name, file, ok := strings.Cut(rel, "/")
-		if e.Dir || !ok {
+		if e.Dir {
+			continue
+		}
+		if !ok {
+			loose = append(loose, e.Path)
 			continue
 		}
 		if !have[name] {
@@ -189,7 +198,6 @@ func pluginCases(p port.Ports, root model.Root, dir string) ([]plugintest.Case, 
 		have[name] = true
 	}
 	slices.Sort(names)
-	var cases []plugintest.Case
 	for _, name := range names {
 		c := plugintest.Case{Name: name}
 		switch {
@@ -199,28 +207,32 @@ func pluginCases(p port.Ports, root model.Root, dir string) ([]plugintest.Case, 
 			c.Missing = "response.json"
 		default:
 			if c.Request, err = p.Tree.Read(root, "testdata/cases/"+name+"/request.json"); err != nil {
-				return nil, fmt.Errorf("%s/request.json could not be read: %w", name, err)
+				return nil, nil, fmt.Errorf("%s/request.json could not be read: %w", name, err)
 			}
 			if c.Response, err = p.Tree.Read(root, "testdata/cases/"+name+"/response.json"); err != nil {
-				return nil, fmt.Errorf("%s/response.json could not be read: %w", name, err)
+				return nil, nil, fmt.Errorf("%s/response.json could not be read: %w", name, err)
 			}
 		}
 		cases = append(cases, c)
 	}
-	return cases, nil
+	return cases, loose, nil
 }
 
 // pluginRecordings lists testdata/recordings: one folder to a tool version,
-// each holding the files of raw tool output.
-func pluginRecordings(p port.Ports, root model.Root, dir string) ([]plugintest.Recording, error) {
+// each holding the files of raw tool output. loose are the paths of the files
+// straight in it.
+func pluginRecordings(p port.Ports, root model.Root, dir string) (out []plugintest.Recording, loose []string, err error) {
 	listed, err := p.Tree.List(root, "testdata/recordings", model.Every)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("testdata/recordings of %s could not be listed: %w", dir, err)
+		return nil, nil, fmt.Errorf("testdata/recordings of %s could not be listed: %w", dir, err)
 	}
-	var out []plugintest.Recording
 	for _, e := range listed {
 		version, file, ok := strings.Cut(strings.TrimPrefix(e.Path, "testdata/recordings/"), "/")
-		if !ok || e.Dir {
+		if e.Dir {
+			continue
+		}
+		if !ok {
+			loose = append(loose, e.Path)
 			continue
 		}
 		i := slices.IndexFunc(out, func(r plugintest.Recording) bool { return r.Version == version })
@@ -230,7 +242,7 @@ func pluginRecordings(p port.Ports, root model.Root, dir string) ([]plugintest.R
 		}
 		out[i].Files = append(out[i].Files, file)
 	}
-	return out, nil
+	return out, loose, nil
 }
 
 // nearby is the bound itself and the versions one patch (or, at patch 0, one
