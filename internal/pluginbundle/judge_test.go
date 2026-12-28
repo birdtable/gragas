@@ -333,10 +333,11 @@ func TestReadManifestJudgesAManifestReadOutsideABundle(t *testing.T) {
 		data []byte
 		says string
 	}{
-		"over the bound":    {append(manifest(t), strings.Repeat(" ", pluginbundle.MaxManifest)...), "a manifest may hold"},
-		"an older contract": {manifest(t, `"contract": 4`, `"contract": 2`), "contract"},
-		"a key it lacks":    {manifest(t, `"needs": []`, `"needs": [], "extra": 1`), "extra"},
-		"no JSON":           {[]byte("contract: 3\n"), "plugin.json"},
+		"over the bound":       {append(manifest(t), strings.Repeat(" ", pluginbundle.MaxManifest)...), "a manifest may hold"},
+		"an older contract":    {manifest(t, `"contract": 4`, `"contract": 2`), "contract"},
+		"a key it lacks":       {manifest(t, `"needs": []`, `"needs": [], "extra": 1`), "extra"},
+		"no JSON":              {[]byte("contract: 3\n"), "plugin.json"},
+		"a six-digit exponent": {manifest(t, `"contract": 4`, `"contract": 1e100000`), "out of range"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

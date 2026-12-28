@@ -25,6 +25,8 @@ type CIRun struct {
 	// Unread is what of the workflow gragas cannot read and may run the
 	// command, empty where it read it all.
 	Unread string
+	// OverLimit is the refusal of a workflow past a YAML limit, empty otherwise.
+	OverLimit string
 }
 
 // ReadCIRun reads the workflow data in file for a job that runs command, by the
@@ -37,6 +39,9 @@ func (ws Words) ReadCIRun(file string, data []byte, command, folder string) CIRu
 	}
 	v, err := ordered.ParseTextKeys(data)
 	top, ok := v.(*ordered.Map)
+	if errors.Is(err, ordered.ErrOverLimit) {
+		return CIRun{OverLimit: file + " is not read: " + err.Error()}
+	}
 	if err != nil || !ok {
 		return CIRun{Unread: file + " cannot be read as a mapping"}
 	}

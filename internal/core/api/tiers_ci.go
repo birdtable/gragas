@@ -34,12 +34,20 @@ func ciRuns(words project.Words, repo fs.FS, names *format.Names) func(command s
 			if run.Fault != "" && out.Fault == "" {
 				out.Fault, out.File = whyShown(names, run.Fault, command), model.Shown(textSaid(names, copyPath(file)))
 			}
+			overLimit(&out, names, file, run.OverLimit)
 			out.Held = out.Held || run.Held
 			if run.Unread != "" && out.Unread == "" {
 				out.Unread = whyShown(names, run.Unread)
 			}
 		}
 		return out
+	}
+}
+
+// overLimit keeps the first workflow past a YAML limit.
+func overLimit(out *audit.CIRead, names *format.Names, file, why string) {
+	if why != "" && out.OverLimit == "" {
+		out.OverLimit, out.OverLimitFile = whyShown(names, why), model.Shown(textSaid(names, copyPath(file)))
 	}
 }
 

@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
@@ -72,7 +74,23 @@ func jsonValue(text string) (any, error) {
 	if _, err := d.Token(); err != io.EOF {
 		return nil, fmt.Errorf("decode: more than one value")
 	}
+	if pastExponent(v) {
+		return nil, fmt.Errorf("decode: the exponent of a number is out of range")
+	}
 	return plainNumbers(v), nil
+}
+
+// pastExponent says whether a number of v has an exponent past canon's bound.
+func pastExponent(v any) bool {
+	switch x := v.(type) {
+	case json.Number:
+		return canon.ExponentOut(x.String()) != 0
+	case []any:
+		return slices.ContainsFunc(x, pastExponent)
+	case map[string]any:
+		return slices.ContainsFunc(slices.Collect(maps.Values(x)), pastExponent)
+	}
+	return false
 }
 
 // plainNumbers is v with each number an int64, or a float64 where it is none.

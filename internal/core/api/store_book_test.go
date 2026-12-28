@@ -71,7 +71,7 @@ func TestATableCellsNumbersAreWholeWhereTheyCanBe(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("value %#v, want %#v", got, want)
 	}
-	for _, bad := range []string{"{", "1 2"} {
+	for _, bad := range []string{"{", "1 2", "1e100000", `{"a":[1e-100000]}`, "1" + strings.Repeat("0", 800) + "e-800"} {
 		if _, err := jsonValue(bad); err == nil {
 			t.Errorf("%q was taken", bad)
 		}
