@@ -113,12 +113,14 @@ type ownSettings struct {
 	ways *lineWays
 	// known names the config files of a tool whose manifest lists none.
 	known []audit.Source
+	// line makes an install line a note says, nil where none is made.
+	line LineMaker
 }
 
 // own is where the project in folder keeps its settings, with the plugins the
 // command reads its tools through and the words its refusals are said in.
 func (a ProjectAsk) own(tree port.Tree, root model.Root, folder string, to placeWords) ownSettings {
-	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: to.again, say: to.say, known: sourcesOf(a.Readers.Rows)}
+	return ownSettings{tree: tree, root: root, folder: folder, plugins: a.Plugins.Plugins, at: a.Plugins.Root, again: to.again, say: to.say, known: sourcesOf(a.Readers.Rows), line: a.Line}
 }
 
 // saidOf is text, which quotes the path at, as the names list lets it be said:

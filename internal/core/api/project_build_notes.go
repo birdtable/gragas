@@ -140,11 +140,6 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 			})
 		}
 	}
-	for _, q := range got.Requires {
-		note(func(say func(string) string) string {
-			return fmt.Sprintf("the file of %s needs the package %s, for %s", say(tool), say(q.Name), say(strings.Join(q.Rules, ", ")))
-		})
-	}
 	for _, n := range got.NotDone {
 		note(func(say func(string) string) string {
 			where := inFolders(n.Folders, say)

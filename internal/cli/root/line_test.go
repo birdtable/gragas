@@ -113,6 +113,7 @@ func TestEachDialectQuotesOrRefusesAsShellQuoteDoes(t *testing.T) {
 		argv []string
 		want string
 	}{
+		{"POSIX, a range of versions", shell.POSIX, []string{"npm", "install", "--save-dev", "needed@>=8 <10"}, `npm install --save-dev 'needed@>=8 <10'`},
 		{"POSIX, a spaced value", shell.POSIX, []string{"gragas", "rule", "new", "--name", "my rules", "--apply"}, "gragas rule new --name 'my rules' --apply"},
 		{"POSIX, a quote", shell.POSIX, []string{"cp", "--", "/state/a b/c", "it's.txt"}, `cp -- '/state/a b/c' 'it'\''s.txt'`},
 		{"POSIX, a %", shell.POSIX, []string{"gragas", "gen", "-C", "50%off"}, "gragas gen -C 50%off"},

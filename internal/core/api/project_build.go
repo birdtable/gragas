@@ -145,6 +145,7 @@ func (o ownSettings) buildTool(ctx context.Context, pl port.Plugin, in projectBo
 	if err := o.servedIn(m.Tool, got.Lines); err != nil {
 		return err
 	}
+	o.noteRequires(m, in.units, got, to)
 	noteUnacted(m.Tool, got, to)
 	if to.lines == nil {
 		to.lines = map[string][]plugin.AddLine{}
