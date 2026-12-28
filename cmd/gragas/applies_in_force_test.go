@@ -26,21 +26,22 @@ import (
 func TestTheViewsHoldTheRulesCheckHoldsInForce(t *testing.T) {
 	t.Parallel()
 	_, made, run, _ := tablesProject(t)
-	for range 11 {
+	for range 15 {
 		if code, said := run("rule", "new", "--concern", "base.general", "--statement", "Say why.", "--strength", "must", "--apply"); code != 0 {
 			t.Fatalf("gragas rule new: exit %d\n%s", code, said)
 		}
 	}
 	var rules, bindings string
-	// 1 to 4 have no scope, 5 to 8 a package's, 9 to 12 a file's. The project
+	// 1 to 4 have no scope, 5 to 8 a kind's, 9 to 12 a file's, 13 to 16 a
+	// library's. The project
 	// names the kind, without which a scope of a kind is undecided.
 	// check matches a path against the folder, so the glob of the files' scope
 	// is one that a folder matches too.
 	var scoped string
-	for i, status := range slices.Repeat([]string{"active", "trial", "proposed", "retired"}, 3) {
+	for i, status := range slices.Repeat([]string{"active", "trial", "proposed", "retired"}, 4) {
 		n := strconv.Itoa(i + 1)
 		if i >= 4 {
-			scope := []string{"a-program", "all-files"}[i/4-1]
+			scope := []string{"a-program", "all-files", "with-pgx"}[i/4-1]
 			scoped += `{"rule_id":"base.general.` + n + `","scope_id":"` + scope + `"}` + "\n"
 		}
 		rules += `{"origin":"authored","replaced_by_rule_id":null,"rule_id":"base.general.` + n + `","statement":"Say why.","status":"` + status + `","strength":"must"}` + "\n"
@@ -52,11 +53,11 @@ func TestTheViewsHoldTheRulesCheckHoldsInForce(t *testing.T) {
 	writeIn(t, made, "tag_matchers.jsonl", `{"matcher_kind":"declared","name":"part:base","pattern":null,"tag_id":"base"}`+"\n")
 
 	for name, rows := range map[string]string{
-		"dimensions.jsonl":   `{"description":"d","dimension_id":"path","when_missing":"nothing"}`,
-		"tags.jsonl":         `{"description":"d","dimension_id":"path","tag_id":"path.all"}` + "\n" + `{"description":"d","dimension_id":"kind","tag_id":"kind.cli"}` + "\n" + `{"description":"d","dimension_id":"kind","tag_id":"kind.service"}` + "\n" + `{"description":"d","dimension_id":"kind","tag_id":"kind.library"}`,
+		"dimensions.jsonl":   `{"description":"d","dimension_id":"path","when_missing":"nothing"}` + "\n" + `{"description":"d","dimension_id":"library","when_missing":"nothing"}`,
+		"tags.jsonl":         `{"description":"d","dimension_id":"path","tag_id":"path.all"}` + "\n" + `{"description":"d","dimension_id":"kind","tag_id":"kind.cli"}` + "\n" + `{"description":"d","dimension_id":"kind","tag_id":"kind.service"}` + "\n" + `{"description":"d","dimension_id":"kind","tag_id":"kind.library"}` + "\n" + `{"description":"d","dimension_id":"library","tag_id":"pgx"}`,
 		"tag_matchers.jsonl": `{"matcher_kind":"path","name":null,"pattern":"**","tag_id":"path.all"}`,
-		"scopes.jsonl":       `{"description":"d","scope_id":"a-program"}` + "\n" + `{"description":"d","scope_id":"all-files"}`,
-		"scope_tags.jsonl":   `{"is_excluded":false,"scope_id":"a-program","tag_id":"kind.cli"}` + "\n" + `{"is_excluded":false,"scope_id":"all-files","tag_id":"path.all"}`,
+		"scopes.jsonl":       `{"description":"d","scope_id":"a-program"}` + "\n" + `{"description":"d","scope_id":"all-files"}` + "\n" + `{"description":"d","scope_id":"with-pgx"}`,
+		"scope_tags.jsonl":   `{"is_excluded":false,"scope_id":"a-program","tag_id":"kind.cli"}` + "\n" + `{"is_excluded":false,"scope_id":"all-files","tag_id":"path.all"}` + "\n" + `{"is_excluded":false,"scope_id":"with-pgx","tag_id":"pgx"}`,
 		"rule_scopes.jsonl":  strings.TrimSuffix(scoped, "\n"),
 	} {
 		was, err := os.ReadFile(filepath.Join(made, name))
@@ -69,29 +70,35 @@ func TestTheViewsHoldTheRulesCheckHoldsInForce(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		kinds []string
+		pgx   bool
 		want  int
 	}{
-		// the eight rules check judges are four with no scope or a file's, which
-		// every project gets, and two of a program alone
-		{"a program", []string{"cli"}, 6},
-		{"a service", []string{"service"}, 4},
-		{"a library", []string{"library"}, 4},
-		{"a program and a service", []string{"cli", "service"}, 6},
-		{"a library and a program", []string{"library", "cli"}, 6},
-		{"no kind", nil, 4},
+		// check judges four rules with no scope or a file's in every project, two
+		// of a program in a program, and two of the library where it is chosen
+		{"a program", []string{"cli"}, false, 6},
+		{"a service", []string{"service"}, false, 4},
+		{"a library", []string{"library"}, false, 4},
+		{"a program and a service", []string{"cli", "service"}, false, 6},
+		{"a library and a program", []string{"library", "cli"}, false, 6},
+		{"no kind", nil, false, 4},
+		{"a service with the library", []string{"service"}, true, 6},
+		{"a program with the library", []string{"cli"}, true, 8},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			checkJudgesWhatTheViewsHold(t, made, c.kinds, c.want)
+			checkJudgesWhatTheViewsHold(t, made, c.kinds, c.pgx, c.want)
 		})
 	}
 }
 
 // checkJudgesWhatTheViewsHold writes a project of the kinds over the rulebook in
 // made, and holds check and the three views to the same rules.
-func checkJudgesWhatTheViewsHold(t *testing.T, made string, kinds []string, want int) {
+func checkJudgesWhatTheViewsHold(t *testing.T, made string, kinds []string, pgx bool, want int) {
 	t.Helper()
 	tags, named := []string{`"part:base"`}, []string{}
+	if pgx {
+		tags = append(tags, `"library:pgx"`)
+	}
 	for _, k := range kinds {
 		tags, named = append(tags, `"kind:`+k+`"`), append(named, `"`+k+`"`)
 	}
