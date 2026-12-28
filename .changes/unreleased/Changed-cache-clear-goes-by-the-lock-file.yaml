@@ -1,0 +1,7 @@
+kind: Changed
+body: >-
+    `gragas cache clear` removes the scratch folders named `box-` that no run
+    holds, and goes by the lock file beside each. A folder with no lock file
+    stays, and so does one named `run-` or `new-` in the cache's `scratch`
+    folder: delete those by hand while no gragas runs.
+time: 2026-12-28T04:00:00Z

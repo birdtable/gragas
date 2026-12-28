@@ -76,7 +76,7 @@ func tempFoldersTakeTheMounts(t *testing.T, entry, dir string) {
 	mounts := []string{entry}
 	calls := map[string]func(mounts []string) error{
 		"FreshFolder": func(mounts []string) error {
-			_, remove, err := FreshFolder(nil, mounts, "gragas-test-")
+			_, remove, err := FreshFolder(nil, mounts, testPrefix)
 			if err != nil {
 				return err
 			}
@@ -100,7 +100,7 @@ func tempFoldersTakeTheMounts(t *testing.T, entry, dir string) {
 			t.Errorf("%s with %s named = %v; want it to pass", what, entry, err)
 		}
 	}
-	made, remove, err := FreshFolder(nil, mounts, "gragas-test-")
+	made, remove, err := FreshFolder(nil, mounts, testPrefix)
 	if err != nil {
 		t.Errorf("FreshFolder with %s named = %v", entry, err)
 		return
@@ -109,7 +109,7 @@ func tempFoldersTakeTheMounts(t *testing.T, entry, dir string) {
 	if err := errors.Join(remove(), os.Chmod(account, 0o777)); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = FreshFolder(nil, mounts, "gragas-test-")
+	_, _, err = FreshFolder(nil, mounts, testPrefix)
 	if u, ok := errors.AsType[*Unsafe](err); !ok || u.Unjudged || !strings.HasPrefix(u.Observed, account+" can be written") {
 		t.Errorf("FreshFolder in %s, which others can write, with %s named = %v; want it refused as written by others", account, entry, err)
 	}
