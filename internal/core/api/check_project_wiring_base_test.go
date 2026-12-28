@@ -1,6 +1,7 @@
 package coreapi_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -62,6 +63,48 @@ func TestNoMergeBaseFailsInCIAndIsPrintedElsewhere(t *testing.T) {
 	}
 	if len(ofKind(got, model.GateNotJudged)) != 0 || said != 1 {
 		t.Errorf("on a person's machine: %+v %+v", got.Findings, got.NotChecked)
+	}
+}
+
+// noSuchBase is a history whose clone lacks the base ref.
+type noSuchBase struct{ port.History }
+
+func (noSuchBase) Base(context.Context, model.Root, string, string) (string, error) {
+	return "", port.ErrNoRev
+}
+
+// TestABaseRefThisCloneLacksIsToBeFetchedOrRenamed: a named base ref that the
+// clone does not have, such as origin/main where the branch is called master,
+// may be fetched or renamed, and the whole history is not the answer alone.
+// Risk: a person fetches the history again and again for a ref that is not there.
+func TestABaseRefThisCloneLacksIsToBeFetchedOrRenamed(t *testing.T) {
+	t.Parallel()
+	w, l := projectOf(t, goRules(rule("go.errors.1", "proposed", "task", "lint")), wired(), "go")
+	w.SeedRepo(l.Root, porttest.Repo{Index: wired()})
+	a := asked()
+	a.Tiers = coreapi.LoadTiers(embedded(t).Ports().Assets)
+	a.BaseRef, a.CI = "origin/main", true
+	a.OpenHistory = func() (port.History, error) { return noSuchBase{w.Ports().History}, nil }
+	got, err := checkIn(t, w, l, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := ofKind(got, model.GateNotJudged)
+	if len(f) != 1 || !strings.Contains(f[0].Msg, "has no ref origin/main") ||
+		!strings.Contains(f[0].Fix, "name a ref this clone has") || strings.Contains(f[0].Fix, "whole history") {
+		t.Errorf("in CI: %+v", got.Findings)
+	}
+}
+
+// TestARefusalForABaseRefThisCloneLacksNamesBothWaysOut: the refusal of a
+// check whose base ref is not in the clone says to fetch it or to set another.
+// Risk: a person fetches for a ref that the remote does not have.
+func TestARefusalForABaseRefThisCloneLacksNamesBothWaysOut(t *testing.T) {
+	t.Parallel()
+	r, ok := coreapi.GitRefusal(port.ErrNoRev, "origin/main")
+	if !ok || !strings.Contains(r.Hint(), "git fetch origin") || !strings.Contains(r.Hint(), "to a ref this clone has") ||
+		!strings.Contains(r.Observed(), port.ErrNoRev.Error()) {
+		t.Errorf("GitRefusal(ErrNoRev) = %+v, %t", r, ok)
 	}
 }
 
