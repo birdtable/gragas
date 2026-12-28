@@ -1,0 +1,3 @@
+kind: Fixed
+body: Published docs decide in one way, in text and in code, whether a line begins with the word `import` or `export`. A code span that begins with `import_a` is escaped, and text that begins with `import1` is left as it is.
+time: 2026-12-28T14:50:00Z

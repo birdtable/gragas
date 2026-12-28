@@ -289,16 +289,20 @@ const (
 	preClose  = "</code></pre>"
 )
 
-var (
-	// moduleCode is a line of code that begins as a module's does, after any
-	// marks of a quote or a list.
-	moduleCode  = regexp.MustCompile(`(?m)^(?:[ \t]|> ?|[-*] |\d+\. )*(?:import|export)\b`)
-	moduleStart = regexp.MustCompile(`^ *(?:import|export)\b`)
-)
+// codeMarks are the marks of a quote or a list a line of code begins with.
+var codeMarks = regexp.MustCompile(`^(?:[ \t]|> ?|[-*] |\d+\. )*`)
 
 // live is whether a host would run code it did not see as code.
 func live(code string) bool {
-	return strings.ContainsAny(code, "<{}") || moduleCode.MatchString(code)
+	if strings.ContainsAny(code, "<{}") {
+		return true
+	}
+	for line := range strings.SplitSeq(code, "\n") {
+		if moduleStatement(line[len(codeMarks.FindString(line)):]) {
+			return true
+		}
+	}
+	return false
 }
 
 // codeText is code on one line for a host to show between the tags: letters,
@@ -306,8 +310,8 @@ func live(code string) bool {
 // reference, so that no mark is left to read.
 func codeText(code string) string {
 	first := -1 // the letter that would begin a module's line
-	if moduleStart.MatchString(code) {
-		first = len(code) - len(strings.TrimLeft(code, " "))
+	if rest := strings.TrimLeft(code, " "); moduleStatement(rest) {
+		first = len(code) - len(rest)
 	}
 	var b strings.Builder
 	last := rune(0)
