@@ -131,7 +131,7 @@ func (a adapter) fresh(ctx context.Context, tables []ddl.Table, checks []port.Ta
 	if err != nil {
 		return nil, fmt.Errorf("store: load: %w", err)
 	}
-	return &rulebook{run: run, dir: dir, remove: remove}, nil
+	return &rulebook{run: run, limit: a.limits.Timeout, dir: dir, remove: remove}, nil
 }
 
 // write is the one handle that writes: it makes the tables, loads the files,
@@ -181,6 +181,7 @@ func dropsLast(fill []string) (derive, drop []string) {
 type rulebook struct {
 	mu     sync.RWMutex
 	run    *query.Runner
+	limit  time.Duration // the longest run lets a query take
 	dir    string
 	remove func() error
 	closed bool
@@ -193,6 +194,8 @@ type rulebook struct {
 // error matches query.ErrTooManyRows (maxRows), query.ErrTooManyBytes
 // (maxBytes) or context.DeadlineExceeded (maxTime), or is DuckDB's
 // out-of-memory error (maxMemory), a *duckdb.Error of ErrorTypeOutOfMemory.
+// A query ctx ended matches ctx's error and is no model.QueryStopped: the
+// time was its caller's, not the query's.
 // A query that would spill past the memory limit reaches for a file, which
 // the lockdown refuses, so its error matches port.ErrNotSelect, as above, and
 // port.ErrReachesFile, as does that of a query that reads a file.
@@ -209,19 +212,27 @@ func (r *rulebook) Select(ctx context.Context, q string, params ...any) (model.S
 	if errors.Is(err, query.ErrNotOneSelect) {
 		return model.StoreRows{}, fmt.Errorf("store: select: %w: %w", port.ErrNotSelect, err)
 	}
+	if err != nil && ctx.Err() != nil {
+		return model.StoreRows{}, fmt.Errorf("store: select: %w: %w", ctx.Err(), err)
+	}
 	if err != nil {
-		return model.StoreRows{}, fmt.Errorf("store: select: %w", stopped(err))
+		return model.StoreRows{}, fmt.Errorf("store: select: %w", stopped(err, r.limit))
 	}
 	return answer(a), nil
 }
 
-// stopped is err as model.QueryStopped, for a limit or DuckDB's own refusal,
+// stopped is err as model.QueryStopped, for a limit, limit being the time a
+// query may take, or DuckDB's own refusal,
 // whose words are its message without the excerpt that points into the query,
 // except for want of memory, which is said in gragas's words: DuckDB advises a
 // setting no query may change. Any other error is as it was.
-func stopped(err error) error {
+func stopped(err error, limit time.Duration) error {
 	var de *duckdb.Error
 	switch {
+	// The interrupt that ends a query at its time is a DuckDB error too, so
+	// this case is before DuckDB's.
+	case errors.Is(err, context.DeadlineExceeded):
+		return &model.QueryStopped{Why: fmt.Sprintf("the query ran longer than a query may (%s); ask for less", limit), Err: err}
 	case errors.Is(err, query.ErrTooManyRows):
 		return &model.QueryStopped{Why: "the answer has more rows than a query may give", Err: err}
 	case errors.Is(err, query.ErrTooManyBytes):

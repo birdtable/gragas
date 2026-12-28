@@ -37,7 +37,10 @@ func UnlockedPin(ctx context.Context, p port.Ports, root model.Root, f ProjectIn
 func unlockedPin(ctx context.Context, p port.Ports, root model.Root, f ProjectInit) (old *model.Pin, why string, err error) {
 	rs, rulebook, version, typed := f.Releases, f.Rulebook, f.Version, f.ContentHash
 	if _, err := p.Tree.Stat(root, projectLockPath); err == nil {
-		return nil, "", otherLockForm(p, root)
+		if err := otherLockForm(p, root); err != nil {
+			return nil, "", err
+		}
+		return nil, "", lockWithNoPin(p, root)
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return nil, "", fmt.Errorf("%s could not be read: %w", projectLockPath, err)
 	}
@@ -209,4 +212,17 @@ func replacedReason(version, why string) string {
 		why += ", so no project is set up on it"
 	}
 	return "release " + version + " " + why
+}
+
+// lockWithNoPin refuses a lock that stands where the pin is gone, naming the
+// file to bring back: a pin init made anew could name another release than the
+// lock's.
+func lockWithNoPin(p port.Ports, root model.Root) error {
+	if _, err := p.Tree.Stat(root, projectPinPath); !errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return &release.Refusal{
+		Msg:  fmt.Sprintf("%s is there and %s is gone", projectLockPath, projectPinPath),
+		Hint: "bring back " + projectPinPath + ", from the last commit that holds it", Advice: true,
+	}
 }

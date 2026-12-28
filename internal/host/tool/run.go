@@ -150,12 +150,28 @@ func startable(name, file string) error {
 // the tool: nil when the code file says the tool ran, or when go-proc
 // refused the start, the caller cancelled or nothing started, which outcome
 // tells as it tells them of every run; the verdict's error otherwise, with
-// the start recorded as the held child's.
+// the start recorded as the held child's. A deadline or a memory bound that
+// ended a child before it wrote to its code file is nil too, for outcome to
+// tell. A cap is not: a step takes a run ended at its cap for a run. A cap
+// the caller cancelled beside, before the child armed, is the cancel.
 func (t *Tool) heldOutcome(ctx context.Context, l launch, w *wrapper, said string, res proc.Result, err error) error {
+	record := func() {
+		t.record(Ran{Tool: l.name, Shape: l.shape, Argv: append([]string{l.path}, l.argv...), Dir: l.dir, Code: res.Code, PeakMiB: -1, Left: res.Left, Held: said})
+	}
+	// outcome tells a cut run before it looks for a cancel, so a cap the
+	// caller cancelled beside is answered here: no tool ran to be cut
+	if said != HeldArmed && ctx.Err() != nil && endedBy(err, proc.WhyCap) {
+		record()
+		return ctx.Err()
+	}
 	if said == HeldArmed || errors.Is(err, proc.ErrRefused) || ctx.Err() != nil || neverRan(err) {
 		return nil
 	}
-	t.record(Ran{Tool: l.name, Shape: l.shape, Argv: append([]string{l.path}, l.argv...), Dir: l.dir, Code: res.Code, PeakMiB: -1, Left: res.Left, Held: said})
+	ended := endedBy(err, proc.WhyDeadline) || endedBy(err, proc.WhyLimit)
+	if said == HeldNotStarted && ended && !endedBy(err, proc.WhyCap) && w.silent() {
+		return nil
+	}
+	record()
 	return w.verdict(l, said, res, t.cfg.Say)
 }
 
@@ -201,7 +217,9 @@ func (t *Tool) outcome(ctx context.Context, l launch, said string, judgedAfter b
 	if limit {
 		out.Code = -1
 	}
-	if ended := t.endOf(l, cut, deadline, limit, judgedAfter, res); ended != nil {
+	ended := t.endOf(l, cut, deadline, limit, judgedAfter, res)
+	out = unarmed(l, said, ended, out)
+	if ended != nil {
 		if escaped {
 			ended.Says += ", and a process outside its tree still holds its output"
 		}
@@ -417,6 +435,29 @@ func (t *Tool) endOf(l launch, cut, deadline, limit, judgedAfter bool, res proc.
 		return leftUnread(l.name, l.mib)
 	}
 	return nil
+}
+
+// unarmed is out, unless said is that a held run of l did not arm and e is how
+// it ended: heldOutcome lets only its deadline and its memory bound come here
+// so. No tool ran, so nothing printed is the tool's answer, and e is reworded
+// to say the tool had not started and what to do next.
+func unarmed(l launch, said string, e *Ended, out model.Output) model.Output {
+	if said != HeldNotStarted || e == nil {
+		return out
+	}
+	before := " before it had started behind the block"
+	if behind := l.behind(); behind != "" {
+		before = behind + ", before it had started there"
+	}
+	switch e.Why {
+	case EndedDeadline:
+		e.Says = "ran past its deadline of " + l.wait.String() + before
+		e.Next = "run the command again, and if it ends the same way, see what makes programs slow to start on this machine"
+	case EndedMemory:
+		e.Says += before
+		e.Next = "run the command again, and if it ends the same way, report it to gragas: what passed the bound was gragas's own process, not the tool"
+	}
+	return model.Output{Code: -1}
 }
 
 // leftUnread is the *Ended of a run held to a memory limit of mib whose tree

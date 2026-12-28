@@ -55,14 +55,20 @@ func docsLineStart(s string) string {
 	return s
 }
 
-// moduleStatement answers whether s begins with the word import or export, not
-// a longer word such as important.
+// moduleStatement answers whether s begins with the word import or export, in
+// text and in code alike. The word ends where no letter of any script and no
+// digit 0 to 9 follows, so important and import1 are other words, and an
+// underscore ends it: what is escaped for nothing is still read as it was.
 func moduleStatement(s string) bool {
 	rest, ok := strings.CutPrefix(s, "import")
 	if !ok {
 		rest, ok = strings.CutPrefix(s, "export")
 	}
-	return ok && (rest == "" || !unicode.IsLetter([]rune(rest)[0]))
+	if !ok || rest == "" {
+		return ok
+	}
+	next := []rune(rest)[0]
+	return !unicode.IsLetter(next) && (next < '0' || next > '9')
 }
 
 // docsFront is one line of front matter. A JSON string, or list of strings, is

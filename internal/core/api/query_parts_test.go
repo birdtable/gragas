@@ -229,6 +229,7 @@ func TestAStoppedQuerySaysWhy(t *testing.T) {
 	}{
 		"not one SELECT":      {port.ErrNotSelect, "one SELECT that only reads"},
 		"past its time":       {context.DeadlineExceeded, "ran longer than a query may"},
+		"past its own time":   {&model.QueryStopped{Why: "ran longer than a query may (10s); ask for less", Err: context.DeadlineExceeded}, "(10s); ask for less"},
 		"a file, or a spill":  {errors.Join(port.ErrNotSelect, port.ErrReachesFile), "needs more memory than a query may take"},
 		"stopped":             {&model.QueryStopped{Why: "no such table"}, "no such table"},
 		"an error of no type": {errors.New("have 0 want 1"), "each $name in it has a value"},

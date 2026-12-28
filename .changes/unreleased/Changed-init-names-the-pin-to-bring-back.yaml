@@ -1,0 +1,3 @@
+kind: Changed
+body: 'Where `.gragas/lock.json` is there and `.gragas/pin.json` is gone, `gragas init` says to bring the pin back.'
+time: 2026-12-28T12:00:00Z
