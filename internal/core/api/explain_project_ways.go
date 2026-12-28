@@ -17,7 +17,14 @@ const waiverHole = "<waiver id>"
 
 // addWaysOut gives each entry of all that a rule holds the places it takes and
 // its tool's suppression comment.
-func (r *projectRead) addWaysOut(ctx context.Context, all []model.ObservedEntry) error {
+func (r *projectRead) addWaysOut(ctx context.Context, all []model.ObservedEntry) (err error) {
+	// each tool's plugin, opened once for the answer; nil where it has none
+	opened := map[string]port.Plugin{}
+	defer func() {
+		if x := closePlugins(opened); x != nil && err == nil {
+			err = x
+		}
+	}()
 	for i := range all {
 		o := &all[i]
 		if len(o.Rules) == 0 || r.ask.Plugins.Root == "" {
@@ -34,13 +41,26 @@ func (r *projectRead) addWaysOut(ctx context.Context, all []model.ObservedEntry)
 			o.Takes = addPlacesOf(o.Takes, bd)
 			return true
 		}) {
-			if o.Suppress, err = r.suppressionOf(ctx, book, b.Tool, b.Key); err != nil {
+			if o.Suppress, err = r.suppressionOf(ctx, book, opened, b.Tool, b.Key); err != nil {
 				return err
 			}
 		}
 		slices.Sort(o.Takes)
 	}
 	return nil
+}
+
+// closePlugins closes each plugin of opened, and is the first error of it.
+func closePlugins(opened map[string]port.Plugin) (first error) {
+	for tool, pl := range opened {
+		if pl == nil {
+			continue
+		}
+		if err := pl.Close(); err != nil && first == nil {
+			first = fmt.Errorf("close the plugin of %s: %w", tool, err)
+		}
+	}
+	return first
 }
 
 // addPlacesOf is takes with each place bd fills from, once.
@@ -58,23 +78,27 @@ func addPlacesOf(takes []string, bd model.Binding) []string {
 }
 
 // suppressionOf is the line of tool's own that switches key off at one place,
-// "" with no plugin or where its plugin gives no comment.
-func (r *projectRead) suppressionOf(ctx context.Context, book model.Book, tool, key string) (string, error) {
-	pl, found, err := pluginOf(ctx, r.ask.Plugins.Plugins, r.ask.Plugins.Root, tool, book.Identity.Tested)
-	if err != nil || !found {
-		return "", err
-	}
-	var line string
-	if pl.Manifest().Waive != nil {
-		show := maskedShown(r.names)
-		said, err := suppressionLine(map[string]port.Plugin{tool: pl}, model.Binding{Tool: tool, Key: key}, waiverHole, show)
+// "" with no plugin or where its plugin gives no comment. The plugin it opens
+// is kept in opened.
+func (r *projectRead) suppressionOf(ctx context.Context, book model.Book, opened map[string]port.Plugin, tool, key string) (string, error) {
+	pl, asked := opened[tool]
+	if !asked {
+		found, ok, err := pluginOf(ctx, r.ask.Plugins.Plugins, r.ask.Plugins.Root, tool, book.Identity.Tested)
 		if err != nil {
 			return "", err
 		}
-		line = said(show)
+		if ok {
+			pl = found
+		}
+		opened[tool] = pl
 	}
-	if err := pl.Close(); err != nil {
-		return "", fmt.Errorf("close the plugin of %s: %w", tool, err)
+	if pl == nil || pl.Manifest().Waive == nil {
+		return "", nil
 	}
-	return line, nil
+	show := maskedShown(r.names)
+	said, err := suppressionLine(map[string]port.Plugin{tool: pl}, model.Binding{Tool: tool, Key: key}, waiverHole, show)
+	if err != nil {
+		return "", err
+	}
+	return said(show), nil
 }

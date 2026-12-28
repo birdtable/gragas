@@ -143,6 +143,7 @@ func maskedObserved(all []model.ObservedEntry, say func(string) string) []model.
 	for i := range out {
 		o := &out[i]
 		o.Tool, o.Key, o.Text = say(o.Tool), say(o.Key), say(o.Text)
+		o.Takes = maskedEach(o.Takes, say)
 		o.Elsewhere = maskedEach(o.Elsewhere, func(line string) string { return saidSentence(line, say) })
 	}
 	return out

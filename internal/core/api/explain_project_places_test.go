@@ -145,3 +145,20 @@ func TestExplainFillsAPlaceAsCheckDoes(t *testing.T) {
 		})
 	}
 }
+
+// TestExplainHidesAListedPlaceTheEntryTakes: a place of the pin whose id the
+// names list holds is masked where the answer says the entry takes it.
+// Risk: a listed name reaches the screen and the document through the release.
+func TestExplainHidesAListedPlaceTheEntryTakes(t *testing.T) {
+	t.Parallel()
+	e := placedWorld(t, "web/**\n", map[string]any{"views": []any{"web/**"}})
+	e.SeedOutside("/names", "views\n")
+	e.ask.NamesFile = "/names"
+	got, err := e.explain(t, "", "go.errors.1")
+	if err != nil || len(got.Observations) != 1 {
+		t.Fatalf("observations = %+v, %v; want the one entry", got.Observations, err)
+	}
+	if takes := got.Observations[0].Takes; len(takes) != 1 || strings.Contains(takes[0], "views") {
+		t.Errorf("takes %q, want the listed name hidden", takes)
+	}
+}
