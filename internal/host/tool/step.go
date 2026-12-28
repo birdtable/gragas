@@ -145,7 +145,7 @@ func (b *bound) program(ctx context.Context, round, step int, id string) (model.
 	}
 	f, err = b.t.locateGrant(ctx, b.scope.Root, g, !b.scope.OwnPlace, note)
 	if nf, ok := errors.AsType[*NotFound](err); ok {
-		return model.Found{}, notReady(nf.Error(), "install "+id+" at a version inside "+g.versions+", or name it under tool-paths in the settings file or in the tools file")
+		return model.Found{}, notReady(nf.Error(), readyFix(g))
 	}
 	if err != nil {
 		return model.Found{}, err
