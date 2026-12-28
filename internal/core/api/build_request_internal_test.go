@@ -72,3 +72,52 @@ func TestAProjectBelowTheRootIsAskedForFromTheRepositorysRoot(t *testing.T) {
 		t.Errorf("files %q and exempt %q, want both from the repository's root as written", e.Files, e.Exempt)
 	}
 }
+
+// TestTheEntriesOfSixProjectsNameTheRulesInScope: what a plugin is asked to
+// write for a linter file names the rules the one answer puts in scope, which
+// status and explain are held to in the same six projects. Planted failure: a
+// build that reads the part alone, or keeps an undecided rule.
+func TestTheEntriesOfSixProjectsNameTheRulesInScope(t *testing.T) {
+	t.Parallel()
+	book := model.Book{Rules: []model.Rule{
+		{ID: "go.a.1"},
+		{ID: "go.a.2", Scope: &model.RuleScope{Kinds: []string{"service"}}},
+		{ID: "go.a.3", Exemptions: []model.Exemption{{Kinds: []string{"library"}, Reason: "r"}}},
+		{ID: "web.a.1"},
+	}}
+	var entries []link.Entry
+	for _, r := range book.Rules {
+		entries = append(entries, link.Entry{Binding: model.Binding{Tool: "lint", Key: string(r.ID), Severity: model.SeverityError}, Rules: []model.RuleID{r.ID}})
+	}
+	for _, c := range []struct {
+		name         string
+		parts, kinds []string
+		want         []string
+	}{
+		{"a service", []string{"go"}, []string{"service"}, []string{"go.a.1", "go.a.2", "go.a.3"}},
+		{"a library", []string{"go"}, []string{"library"}, []string{"go.a.1"}},
+		{"no kind", []string{"go"}, nil, []string{"go.a.1"}},
+		{"two kinds", []string{"go"}, []string{"library", "service"}, []string{"go.a.1", "go.a.2"}},
+		{"a web page", []string{"web"}, []string{"service"}, []string{"web.a.1"}},
+		{"two parts", []string{"go", "web"}, []string{"library"}, []string{"go.a.1", "web.a.1"}},
+	} {
+		scope := project.ScopeFrom(model.DeclaredTags(c.parts, c.kinds))
+		got, err := buildPackages(book, "lint", []unit{{dir: ".", scope: scope}}, entries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var named, inScope []string
+		for _, e := range got[0].Entries {
+			named = append(named, e.Rules...)
+		}
+		for _, r := range book.Rules {
+			if scope.Applies(r).Verdict == project.InScope {
+				inScope = append(inScope, string(r.ID))
+			}
+		}
+		slices.Sort(named)
+		if !slices.Equal(named, c.want) || !slices.Equal(inScope, c.want) {
+			t.Errorf("%s: the entries name %q and the answer holds %q, want %q", c.name, named, inScope, c.want)
+		}
+	}
+}

@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:3a45119ef6f4b5d9f20e9690ac0beee1020654c8de72780dd2b198cc7fdbbb45`
+Listing digest: `sha256:8a39a05a4708c062477543db8d099d2db54efb872e093890921c6e779d41e4d0`
 
-Listing sum: `c3eb7a99ea87098d93f942cca6abe7f97bd55a7b221ad264ce7b3a656e0ee153`
+Listing sum: `3eb16df82316dc1b8144b3810f3574d297955baf7b870e3ac2cfb5f17311d113`
 
 ## internal/port
 
-191 exported names.
+192 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -45,6 +45,7 @@ Listing sum: `c3eb7a99ea87098d93f942cca6abe7f97bd55a7b221ad264ce7b3a656e0ee153`
 - `ErrGrant` (var) **internal** - ErrGrant is what a call's error matches when a step names a program the manifest does not grant.
 - `ErrHeld` (var) **internal** - ErrHeld is what Lock.Take's error matches when another process holds the lock.
 - `ErrLinked` (var) **internal** - ErrLinked is what Tree.Within's error matches when the last part of the host path it is given is a link, and the error names the file the link leads to.
+- `ErrListingLate` (var) **internal** - ErrListingLate is what an error of Medium's Versions matches when the source's host had not listed its tags by the run's deadline.
 - `ErrManifest` (var) **internal** - ErrManifest is what Open's error matches for a manifest the engine refuses: a key it does not know, a value its schema does not allow.
 - `ErrManyNames` (var) **internal** - ErrManyNames is what Tree.ReadWithin's error matches, with SoleName, when the file at the path has more than one name, by hard links.
 - `ErrModule` (var) **internal** - ErrModule is what Open's error matches for a module that imports anything past WASI preview 1, or that does not compile as one.
@@ -550,7 +551,7 @@ Listing sum: `c3eb7a99ea87098d93f942cca6abe7f97bd55a7b221ad264ce7b3a656e0ee153`
 - `GateDiverged` (const) **internal**: `GateKind = "lifecycle field moved two ways"` - GateDiverged is one lifecycle field moved two ways on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to different values, such as one rule promoted on one side and retired on the other.
 - `GateExemption` (const) **internal**: `GateKind = "exemption"` - GateExemption is a row of the project's exemptions that is expired, names a retired rule, or names no rule.
 - `GateExpiredWaiver` (const) **internal**: `GateKind = "expired-waiver"` - GateExpiredWaiver is a waiver of the project's that is written as expired, or whose expiry is before today, and is not closed (spec 16.6).
-- `GateFinding` (type) **internal**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding; Advisory bool `json:"-"`} `` - GateFinding is one finding of the gate.
+- `GateFinding` (type) **internal**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding; Advisory bool `json:"-"`; Counts int `json:"-"`} `` - GateFinding is one finding of the gate.
 - `GateFinding.Fails` (method) **internal**: `func() bool` - Fails says whether f ends a project's check on findings.
 - `GateGap` (const) **internal**: `GateKind = "history gap"` - GateGap is a sequence number no entry holds although a higher one does.
 - `GateGovernance` (const) **internal**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base: no command writes the governance with its entry, so every such change is one made by hand.
@@ -561,7 +562,7 @@ Listing sum: `c3eb7a99ea87098d93f942cca6abe7f97bd55a7b221ad264ce7b3a656e0ee153`
 - `GateNames` (const) **internal**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
 - `GateNoAdapter` (const) **internal**: `GateKind = "binding with no adapter"` - GateNoAdapter is a binding to a tool no installed plugin serves, which the identity does not list as hand-written.
 - `GateNoBuildInstalled` (const) **internal**: `GateKind = "no-build-installed"` - GateNoBuildInstalled is a project with a lock and no installed build of the release, where a tool reads its release from one: its plugin says where a build lies and builds nothing.
-- `GateNotJudged` (const) **internal**: `GateKind = "not-judged"` - GateNotJudged is a setting of a tool's config that differs from the rulebook's where no direction is known, or that was not read whole.
+- `GateNotJudged` (const) **internal**: `GateKind = "not-judged"` - GateNotJudged is a rule nothing judged, or a setting of a tool's config that differs from the rulebook's where no direction is known or was not read whole.
 - `GateOldList` (const) **internal**: `GateKind = "upstream list older than the tested version"` - GateOldList is a tool's upstream list read from a version older than the newest the tested set names.
 - `GateOrphanedWaiver` (const) **internal**: `GateKind = "orphaned-waiver"` - GateOrphanedWaiver is a waiver a switch could not re-key to a rule, until a person closes it or re-keys it (S71).
 - `GateOutOfRange` (const) **internal**: `GateKind = "entry outside the adapter's tool range"` - GateOutOfRange is a bound tool whose version the tested set names outside the tool versions its plugin serves.
@@ -769,7 +770,7 @@ Listing sum: `c3eb7a99ea87098d93f942cca6abe7f97bd55a7b221ad264ce7b3a656e0ee153`
 - `Observed` (type) **internal**: `` struct{Entries []Observation `json:"entries,omitempty"`; Unknown string `json:"unknown,omitempty"`} `` - Observed is what observing an effective config against a preset answers.
 - `ObservedAbsent` (const) **internal**: `ObservationWord = "absent"` - ObservedAbsent is a preset entry that is not in the effective config.
 - `ObservedAsSet` (const) **internal**: `ObservationWord = "as-set"` - ObservedAsSet is an entry the project runs as the preset ships it.
-- `ObservedEntry` (type) **internal**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Word ObservationWord `json:"word,omitempty"`; Reason string `json:"reason,omitempty"`; Rules []RuleID `json:"rules"`; Provenance Provenance `json:"provenance"`; Text string `json:"text,omitempty"`; Except []string `json:"except,omitempty"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`} `` - ObservedEntry is one observation in a project with what names it: the tool entry, the rules that hold it, and the sentence that says it.
+- `ObservedEntry` (type) **internal**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Word ObservationWord `json:"word,omitempty"`; Reason string `json:"reason,omitempty"`; Rules []RuleID `json:"rules"`; Provenance Provenance `json:"provenance"`; Text string `json:"text,omitempty"`; Elsewhere []string `json:"elsewhere,omitempty"`; Except []string `json:"except,omitempty"`; Suppress string `json:"suppress,omitempty"`; Takes []string `json:"takes,omitempty"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`} `` - ObservedEntry is one observation in a project with what names it: the tool entry, the rules that hold it, and the sentence that says it.
 - `ObservedExcluded` (const) **internal**: `ObservationWord = "excluded"` - ObservedExcluded is a preset entry whose rule an overlay dropped with a decision.
 - `ObservedTighter` (const) **internal**: `ObservationWord = "tighter"` - ObservedTighter is an entry the project set stricter: a stricter severity or a value the plugin's rank reads as tighter; options carry no word.
 - `ObservedUnmapped` (const) **internal**: `ObservationWord = "unmapped"` - ObservedUnmapped is an entry in the effective config that no rule explains.
@@ -867,11 +868,11 @@ Listing sum: `c3eb7a99ea87098d93f942cca6abe7f97bd55a7b221ad264ce7b3a656e0ee153`
 - `ProjectCheck` (type) **internal**: `` struct{Findings []GateFinding `json:"findings"`; Exempt []string `json:"exempt"`; NotChecked []NotChecked `json:"not_checked"`; MustNotInCI int `json:"must_rules_not_known_in_ci,omitempty"`; Wiring []WiringSeen `json:"wiring,omitempty"`; Own []OwnEntry `json:"own,omitempty"`; Suppressed []SuppressedRule `json:"suppressed,omitzero"`; OwnCounted bool `json:"-"`; Names interface{Mask(string) string} `json:"-"`; ProjectChecks []HeldRow `json:"project_checks,omitzero"`; Recorded []RecordedRow `json:"-"`; FileSets []FileSetRow `json:"file_sets,omitempty"`; Unmatched []string `json:"unmatched,omitempty"`; Given []string `json:"given,omitempty"`; Nested []string `json:"-"`; Unread []RuleID `json:"-"`; Holds *HoldsRecord `json:"-"`} `` - ProjectCheck is gragas check in a project: the findings of its tool configs, tier contract and exemptions, the rows the exemptions excuse, and what could not be judged.
 - `ProjectCheck.HeldByOwnCheck` (method) **internal**: `func() []string` - HeldByOwnCheck is HeldByOwnCheck of the check's rows.
 - `ProjectCheck.Left` (method) **internal**: `func(otherParts bool) (rules, must int)` - Left is how many rules the rows of p leave unchecked for the one reason, otherParts, and how many of those are a must.
-- `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, and each must rule a missing build left unread.
+- `ProjectCheck.NotJudged` (method) **internal**: `func() int` - NotJudged is how much the check did not judge, the last line's own number: each setting that differs in no known direction, each must rule nothing judged, and each a missing build left unread.
 - `ProjectCheck.Unjudged` (method) **internal**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **internal**: `func() Word` - Word is how check ends in a project: not ready when a tool with bindings was not checked, whatever else was found; findings when one of them fails it (GateFinding.Fails); otherwise done.
 - `ProjectCheckID` (func) **internal**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
-- `ProjectExplained` (type) **internal**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; Undecided []RuleID `json:"undecided,omitempty"`; NoProject string `json:"-"`; SourceUnasked string `json:"-"`; Says *RuleText `json:"says,omitempty"`; Places []string `json:"places,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
+- `ProjectExplained` (type) **internal**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Unit string `json:"unit,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; Undecided []RuleID `json:"undecided,omitempty"`; NoProject string `json:"-"`; SourceUnasked string `json:"-"`; Says *RuleText `json:"says,omitempty"`; Places []string `json:"places,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **internal**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectLayout` (type) **internal**: `` struct{Sets []FolderSet `json:"sets"`; Format int `json:"format"`} `` - ProjectLayout is the file sets a project declares of its own: .gragas/layout.json.
 - `ProjectOwners` (type) **internal**: `` struct{Owners []PlacedOwner `json:"owners"`; Format int `json:"format"`} `` - ProjectOwners is the places a project names as the owners of a binding's ban: .gragas/owners.json.
@@ -2504,3 +2505,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `55819b184af766c37d3afa9bd79395b1b10e812067c89a1d56c1a5e26ba545ca` model.DocumentsEngine names 0.9.0, the first release that writes contract 3.1. Internal.
 - step `f62b9d7f84c99cdb6fbe50ebeeadd5ebd7d38d795faae0b46de6f24e90e03df0` model.DocumentsEngine names 0.9.0, since 0.8.0 is released at contract 3.0. Internal.
 - step `b15f76938da9a7f5297806c32a57128d1ef4a1c7b407e5ab7e0ba1e0d3a29269` model.Sign names its dimension and tag, model.TagName takes a dimension's own name off any tag id, and init and check look for the tags of every dimension.
+- step `9f10c311ca06274592ae9299874182de91f1d820285ed87133bd2c13a232a80e` model.GateFinding gains Counts, the rules a finding that lists several stands for, so the closing line counts each. Not in the JSON. Internal.
+- step `3ca8a59f4044b7fc8bef6c967ba17cea4f3367ed56b568597dfc86cf9bb6072c` model.ProjectExplained gains Unit and model.ObservedEntry gains Elsewhere, both left out when empty, so explain in a project of several packages says which one it answered for and where an entry stands otherwise.
+- step `59e41b07d28744d3d097a82a3959fccd760b0b0f1399f8b5f28fa72af8248c96` model.ObservedEntry gains Suppress and Takes, both left out when empty, so explain ends an entry with the suppression comment of the tool and the places of the pin it takes.
+- step `45286fa55bbdae77fe15c95a2c4c9042c48fb617c6be0255500b217dcef5b3f0` port gains ErrListingLate, a listing of a source's tags that ended at the deadline, so init and upgrade say the host was not in time and nothing of an ssh agent. Experimental.

@@ -634,11 +634,11 @@ func TestThePlatformOnlyRowOfTheTableIsWhatExcusesATaskDeclaredForOneSystem(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	const row, vet = "platform_only: linux\n", `{id: vet, rule: go.cycle.2, all: ["go vet"], tree: true}`
+	const row, vet = "platform_only: linux\n", `{id: vet, rule: go.cycle.2, all: ["go vet"], tree: true`
 	if !strings.Contains(string(b), row) || !strings.Contains(string(b), vet) {
 		t.Fatalf("the table has no %q or no %q to edit", row, vet)
 	}
-	listed := strings.Replace(string(b), vet, `{id: vet, rule: go.cycle.2, all: ["go vet"], tree: true, linux_only: true}`, 1)
+	listed := strings.Replace(string(b), vet, vet+", linux_only: true", 1)
 	const task = "version: '3'\ntasks:\n  pre-push:\n    cmds:\n      - task: ns\n  ns:\n    platforms: [linux]\n" +
 		"    vars:\n      PLATFORMS_WHY: \"needs a PID namespace, which only one system has\"\n    cmds:\n      - go vet ./...\n"
 	platformsFinding := func(table string) bool {

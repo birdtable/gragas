@@ -128,6 +128,9 @@ type GateFinding struct {
 	// is only printed: its rule is no must rule in force, or what it says is
 	// missing is not what holds the project.
 	Advisory bool `json:"-"`
+	// Counts is how many rules a finding that lists several stands for, 0 on
+	// every other.
+	Counts int `json:"-"`
 }
 
 // failingKinds are the kinds of a project's check that end it on findings;
@@ -281,8 +284,8 @@ const (
 	// the lock's release with the project's own settings would now write
 	// another.
 	GatePlacedOutOfDate GateKind = "placed-file-out-of-date"
-	// GateNotJudged is a setting of a tool's config that differs from the
-	// rulebook's where no direction is known, or that was not read whole.
+	// GateNotJudged is a rule nothing judged, or a setting of a tool's config that
+	// differs from the rulebook's where no direction is known or was not read whole.
 	GateNotJudged GateKind = "not-judged"
 	// GateCitedRuleMissing is a rule id a Markdown file cites that no rule
 	// has. A made-up concern is not seen, nor an id outside a code span.
@@ -566,13 +569,13 @@ func (p ProjectCheck) Word() Word {
 }
 
 // NotJudged is how much the check did not judge, the last line's own number:
-// each setting that differs in no known direction, and each must rule a
-// missing build left unread.
+// each setting that differs in no known direction, each must rule nothing
+// judged, and each a missing build left unread.
 func (p ProjectCheck) NotJudged() int {
 	n := len(p.Unread)
 	for _, f := range p.Findings {
 		if f.Kind == GateNotJudged {
-			n++
+			n += max(1, f.Counts)
 		}
 	}
 	return n

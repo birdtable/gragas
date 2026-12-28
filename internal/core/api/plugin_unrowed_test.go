@@ -83,9 +83,11 @@ func TestALockWithoutAPluginsRowIsRefused(t *testing.T) {
 		ships []string // the release's files that are asked after
 		lists []string // the lock's list of them, nil for the same
 		less  string   // the plugin whose row is taken out
+		other string   // the manifest that is of a contract gragas does not read
 		lacks string   // "" for a lock that is not refused
 	}{
 		"a plugin with no row":              {ships: []string{table, fixture, zed, yan}, lacks: "yan 2.0.0"},
+		"one of another contract":           {ships: []string{table, fixture, zed, yan}, other: yan, lacks: "yan 2.0.0"},
 		"two with none":                     {ships: []string{table, fixture, zed, yan}, less: "fixture", lacks: "fixture 1.0.0, yan 2.0.0"},
 		"a row at another version":          {ships: []string{table, fixture, "plugins/zed/2.0.0/plugin.json"}, lacks: "zed 2.0.0"},
 		"its files not in the lock":         {ships: []string{table, fixture, zed, yan}, lists: []string{table, fixture, zed}, lacks: "yan 2.0.0"},
@@ -101,6 +103,9 @@ func TestALockWithoutAPluginsRowIsRefused(t *testing.T) {
 			t.Parallel()
 			ships, rows := shippedOnly(c.ships)
 			rows = slices.DeleteFunc(rows, func(r model.LockPlugin) bool { return r.Name == c.less })
+			if c.other != "" {
+				ships[c.other] = `{"contract": 1}`
+			}
 			lists := c.lists
 			if lists == nil {
 				lists = c.ships

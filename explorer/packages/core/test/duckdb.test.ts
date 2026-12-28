@@ -34,6 +34,20 @@ afterAll(() => {
 });
 
 describe("DuckDB under node", () => {
+  it("is empty after clear: no table and no registered file is left", () => {
+    db.register("left/behind.jsonl", new TextEncoder().encode('{"n":1}\n'));
+    db.exec(
+      "create table left_behind as select * from read_json('left/behind.jsonl')",
+    );
+    db.clear();
+    expect(db.rows("select table_name from information_schema.tables")).toEqual(
+      [],
+    );
+    expect(() =>
+      db.rows("select * from read_json('left/behind.jsonl')"),
+    ).toThrow();
+  });
+
   it("is the release that ships DuckDB 1.4.3", () => {
     expect(db.rows("select version() as version")).toEqual([
       { version: "v1.4.3" },

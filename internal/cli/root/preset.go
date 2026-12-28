@@ -188,6 +188,7 @@ func (s *session) presetProject(ctx context.Context, c *cobra.Command, check boo
 		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
 	}
 	pask := k.projectAsk(string(here))
+	pask.Fresh = freshGiven(c)
 	if err := s.askCompiler(); err != nil {
 		return s.end(ending{word: model.Failed, what: err.Error(), steps: model.StepsOf(err)})
 	}

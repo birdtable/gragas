@@ -80,7 +80,9 @@ type upgrading struct {
 	code    codeYes
 	plugins *pluginsYes
 	// onCI says the line CI approves the lock's plugins with, where it changes.
-	onCI    []model.Section
+	onCI []model.Section
+	// weaker names each of the project's lines that is weaker than a rule.
+	weaker  []model.Section
 	targets []model.Target
 	// agents is what the plan says of the harnesses' files, and folders where
 	// those are written.
@@ -151,7 +153,7 @@ func Upgrade(ctx context.Context, p port.Ports, ask model.ChangeAsk, ua UpgradeA
 			pl.Inputs = u.inputs
 			pl.Delta, pl.Sections = project.PlanUpgrade(u.in)
 			pl.Delta.Changes = append(pl.Delta.Changes, u.agents.Delta.Changes...)
-			pl.Sections = slices.Concat(pl.Sections, u.code.sections(), u.agents.Sections, u.plugins.sections(), u.onCI)
+			pl.Sections = slices.Concat(pl.Sections, u.code.sections(), u.agents.Sections, u.plugins.sections(), u.onCI, u.weaker)
 			if len(u.runLines.Lines) > 0 {
 				pl.Sections = append(pl.Sections, u.runLines)
 			}

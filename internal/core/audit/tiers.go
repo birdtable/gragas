@@ -39,6 +39,10 @@ type Member struct {
 	Unformatted *Unformatted
 	// Get says where a member's program is got, "" for a command the toolchain or the project already has.
 	Get string
+	// Example is the cmds entries that hold the member, as a finding prints them.
+	Example []string
+	// Near is the words of a command a person may take for the member.
+	Near []string
 }
 
 // Tier is one of the four tasks a repository's runner must have.
@@ -620,7 +624,7 @@ func (t *tierRun) member(tier Tier, m Member, cmds []command, task *ordered.Map)
 		}
 	}
 	if len(have) == 0 {
-		msg := "the task " + tier.Name + " has no " + m.ID + " member"
+		msg := "the task " + tier.Name + " has no " + m.ID + " member" + t.nearMiss(m, cmds)
 		if m.Get != "" {
 			msg += "; to get " + m.ID + ", see " + m.Get
 		}

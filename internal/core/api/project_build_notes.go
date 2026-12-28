@@ -147,10 +147,7 @@ func noteUnacted(tool string, got plugin.BuildResponse, to *toPlace) {
 	}
 	for _, n := range got.NotDone {
 		note(func(say func(string) string) string {
-			where := ""
-			if len(n.Folders) > 0 {
-				where = " in " + say(strings.Join(n.Folders, ", "))
-			}
+			where := inFolders(n.Folders, say)
 			return fmt.Sprintf("%s can't do %s of %s%s: %s", say(tool), plugin.Shown(say(n.What)), say(n.Rule), where, plugin.Shown(saidWords(n.Why, say)))
 		})
 	}

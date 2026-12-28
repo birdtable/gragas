@@ -121,6 +121,12 @@ func applyGiven(c *cobra.Command) bool {
 	return err == nil && on
 }
 
+// freshGiven is whether the command was given --fresh.
+func freshGiven(c *cobra.Command) bool {
+	on, err := c.Flags().GetBool("fresh")
+	return err == nil && on
+}
+
 // noAddressTyped ends the run as a usage error, ok false, when argv, the words
 // of c, hold an address that may hold a login (coreapi.AddressTyped): before a
 // plan is made, so none, its journal or the history holds it.

@@ -76,6 +76,7 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if files, err = o.built(ctx, files, in); err != nil {
 		return nil, model.Plan{}, nil, err
 	}
+	files.fresh = f.Fresh
 	placed, inputs, err := brings.placing(o, files, locked, placeWords{o.again, o.say})
 	if err != nil {
 		return nil, model.Plan{}, nil, err
@@ -110,9 +111,11 @@ func initPlan(ctx context.Context, o ownSettings, f ProjectInit, got pinnedRelea
 	if same {
 		// only what is gone is written, and with nothing gone the run ends
 		// done and writes no yes
-		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed), f.code.sections(), brings.sections())
+		pl.Delta.Changes, pl.Sections = placed.Changes, slices.Concat(placedSection(placed, o.say), f.code.sections(), brings.sections())
 		targets = placed.Targets
 	}
+	weaker := weakerLines{own: o, got: got, from: files, in: in.units, l: project.Loaded{Root: o.root, Folder: o.folder, Pin: f.pin(), Records: project.Records{Lock: &model.LockRecord{Tools: locked}}}}
+	pl.Sections = append(pl.Sections, weaker.section(ctx)...)
 	targets, pl = withOwnWrites(o, targets, pl)
 	return targets, pl, saidNotes(placed, files.said, o.say), nil
 }
@@ -230,12 +233,17 @@ func otherLockForm(p port.Ports, root model.Root) error {
 }
 
 // placedSection is the plan's section on the files the release places, none
-// when nothing becomes of them.
-func placedSection(placed project.Placing) []model.Section {
+// when nothing becomes of them, and where say is given as say shows it: each
+// word is masked before a long line is cut.
+func placedSection(placed project.Placing, say func(string) string) []model.Section {
 	if len(placed.Lines) == 0 {
 		return nil
 	}
-	return []model.Section{{Title: "files the release places", Lines: placed.Lines}}
+	s := model.Section{Title: "files the release places", Lines: placed.Lines}
+	if say != nil {
+		s.Shown = &model.Section{Title: s.Title, Lines: placed.LinesSaid(say)}
+	}
+	return []model.Section{s}
 }
 
 func isLock(t model.Target) bool { return t.Path == projectLockPath }

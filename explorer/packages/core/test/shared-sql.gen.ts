@@ -378,7 +378,7 @@ export const views: readonly { readonly name: string; readonly sql: string }[] =
   },
   {
     "name": "rule_packages",
-    "sql": "SELECT p.package_id, r.rule_id\nFROM rules_in_force r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'"
+    "sql": "SELECT a.package_id, a.rule_id\nFROM rule_answers a JOIN rules_in_force r USING (rule_id)\nWHERE a.verdict = 'applies'"
   },
   {
     "name": "package_rules",
@@ -390,7 +390,7 @@ export const views: readonly { readonly name: string; readonly sql: string }[] =
   },
   {
     "name": "proposed_rule_packages",
-    "sql": "SELECT p.package_id, r.rule_id\nFROM (SELECT rule_id FROM rules WHERE status = 'proposed') r JOIN package_tags p ON p.tag_id = split_part(r.rule_id, '.', 1) JOIN tag_levels l ON l.tag_id = p.tag_id AND l.field = 'part'"
+    "sql": "SELECT a.package_id, a.rule_id\nFROM rule_answers a JOIN (SELECT rule_id FROM rules WHERE status = 'proposed') r USING (rule_id)\nWHERE a.verdict = 'applies'"
   },
   {
     "name": "proposed_package_rules",

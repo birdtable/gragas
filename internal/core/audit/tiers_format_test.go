@@ -14,7 +14,7 @@ func formatInput(cmd string) TierInput {
 		Sources: []Source{{Tool: TaskTool, Files: []string{"Taskfile.yml"}}},
 		Tiers: Tiers{
 			Tiers: []Tier{{Name: "pre-commit", Members: []Member{{ID: "format", Rule: "t.3", Any: []string{"gofmt", "golangci-lint fmt"}, Unformatted: &Unformatted{
-				Fix: `write golangci-lint fmt --diff, or test what gofmt -l prints, as test -z "$(gofmt -l .)"`,
+				Fix: `write golangci-lint fmt --diff, or test what gofmt -l prints, as out="$(gofmt -l .)" && test -z "$out"`,
 				Formatters: []Formatter{
 					{Program: "gofmt", Diffs: []string{"d"}, Writes: []string{"w"}, Lists: "l", Since: "Go 1.26", NeedsPath: true},
 					{Program: "golangci-lint", Command: "fmt", Diffs: []string{"diff", "d", "diff-colored"}},
@@ -32,7 +32,7 @@ func formatIn(t *testing.T, cmd string) string {
 	res := CheckTiers(formatInput(cmd))
 	for _, f := range res.Findings {
 		if f.Rule == "t.3" {
-			if !strings.Contains(f.Missing, "golangci-lint fmt --diff") || !strings.Contains(f.Missing, `test -z "$(gofmt -l .)"`) {
+			if !strings.Contains(f.Missing, "golangci-lint fmt --diff") || !strings.Contains(f.Missing, `out="$(gofmt -l .)" && test -z "$out"`) {
 				t.Errorf("%q: the finding names neither form that works: %s", cmd, f.Missing)
 			}
 			return "finding"

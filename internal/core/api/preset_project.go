@@ -36,6 +36,8 @@ type projectPlaces struct {
 	was, named map[string]any
 	// tracked is the project's tracked files, for init --places to count.
 	tracked []string
+	// weaker is what a plan names the project's weaker lines from.
+	weaker weakerLines
 }
 
 // readProjectPlaces reads the project at start and what the release its lock
@@ -91,6 +93,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 	if len(out.files.tools()) == 0 && !held && named == nil {
 		return projectPlaces{}, &model.PresetStop{Word: model.NotReady, Why: "release " + pin.Version + " of " + pin.Rulebook + " places no file in a project, so there is none to write or to compare", Next: "gragas status"}
 	}
+	out.files.fresh = ask.Fresh
 	own := ask.own(p.Tree, out.l.Root, out.l.Folder, placeWords{presetLine, say})
 	in, err := bookedAt(ctx, p, out.l, ask, got, projectBooked{pinned: pin.Places, held: out.l.Records.Lock.Tools})
 	if err != nil {
@@ -103,6 +106,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		}
 		return projectPlaces{}, err
 	}
+	out.weaker = weakerLines{own: own, l: out.l, got: got, from: out.files, in: in.units}
 	return out, nil
 }
 
@@ -236,6 +240,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 			if err == nil && r.named != nil {
 				targets, plan, err = r.naming(targets, plan, mask)
 			}
+			plan.Sections = append(plan.Sections, r.weaker.section(ctx)...)
 			plan.Command, plan.Yes = ask.Command, &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: ask.Command}
 			return plan, err
 		},
@@ -256,10 +261,7 @@ func (r projectPlaces) plan(tree port.Tree, mask func(string) string) ([]model.T
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
-	pl := model.Plan{Inputs: slices.Concat(r.inputs, inputs), Delta: model.Delta{Changes: placed.Changes}, Sections: placedSection(placed)}
-	for i, s := range pl.Sections {
-		pl.Sections[i].Shown = &model.Section{Title: s.Title, Lines: placed.LinesSaid(mask)}
-	}
+	pl := model.Plan{Inputs: slices.Concat(r.inputs, inputs), Delta: model.Delta{Changes: placed.Changes}, Sections: placedSection(placed, mask)}
 	if slices.Equal(placed.Tools, lock.Tools) {
 		return placed.Targets, pl, nil
 	}
