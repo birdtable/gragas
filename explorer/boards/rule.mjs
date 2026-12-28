@@ -2,6 +2,11 @@
 // and translations (S38, spec 6, 17). One page, reached from the rules view.
 import { stand, obs, markChip, esc, crumb, bar } from "./lib.mjs";
 
+/** @typedef {import("./lib.mjs").Width} Width */
+/** @typedef {import("./lib.mjs").Standing} Standing */
+/** @typedef {import("./lib.mjs").Observation} Observation */
+
+/** @type {{ id: string, standing: Standing, trial: boolean, statement: string, facts: string[] }} */
 const R = {
   id: "go.errors.4",
   standing: "enforced",
@@ -38,6 +43,7 @@ const ANATOMY = [
   ],
   ["Decision", "wrap-errors: wrap at package edges so a caller can unwrap."],
 ];
+/** @type {{ tool: string, key: string, rung: number, run: string, sev: string, obs: Observation }[]} */
 const BINDINGS = [
   {
     tool: "errorlint",
@@ -56,6 +62,9 @@ const BINDINGS = [
     obs: "tighter",
   },
 ];
+/** @typedef {"+" | "!" | "." | "~"} Result */
+
+/** @type {{ cols: string[], rows: [tool: string, results: Result[]][] }} */
 const GRID = {
   cols: ["v1.64 i", "v1.64 s", "v1.62 i"],
   rows: [
@@ -63,12 +72,14 @@ const GRID = {
     ["wrapcheck", ["+", "!", "."]],
   ],
 };
+/** @type {Record<Result, string>} */
 const GLOSS = { "+": "pass", "!": "fail", ".": "not run", "~": "reviewed" };
 const HISTORY = [
   ["2026-10-30", "Promoted to trial", "decision wrap-errors"],
   ["2026-10-12", "Bound to wrapcheck at rung 2", "by alex"],
   ["2026-09-21", "Proposed", "by alex, source Handling errors across packages"],
 ];
+/** @type {[edge: string, id: string, standing: Standing][]} */
 const RELS = [
   ["depends on", "go.code.3", "enforced"],
   ["relates to", "go.errors.2", "enforced"],
@@ -80,11 +91,22 @@ const TRANS = [
 ];
 
 const trialChip = markChip("trial");
+/**
+ * @param {Width} w
+ * @param {string} [id]
+ * @param {boolean} [st]
+ */
 const head = (w, id = R.id, st = true) =>
   `<section class="focus" data-part="rule-head">${crumb("rule-crumb", ["Rules", id])}<div class="t"><h1>${id}</h1>${st ? stand(R.standing, { big: true, trial: true }) + trialChip : ""}</div><p class="stmt">${esc(R.statement)}</p><div class="facts">${R.facts.map((f) => `<span>${esc(f)}</span>`).join("")}</div></section>`;
+/**
+ * @param {string} name
+ * @param {string} inner
+ * @param {number | string} [n]
+ */
 const sec = (name, inner, n = "") =>
   `<section class="rsec" data-part="rule-section" id="${name}"><h2 class="gh">${name}<span class="n">${n}</span></h2>${inner}</section>`;
 
+/** @param {Width} w */
 function contents(w) {
   const items = SECTIONS.map(
     (s) => `<a class="kind" data-part="rule-contents-item">${s}</a>`,
@@ -100,7 +122,7 @@ const anatomy = () =>
     "Anatomy",
     `<dl class="anat">${ANATOMY.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl><div class="pair2" data-part="rule-example"><figure class="ex bad"><figcaption><i aria-hidden="true">!</i> Does not pass</figcaption><pre>return fmt.Errorf("read: %v", err)</pre></figure><figure class="ex good"><figcaption><i aria-hidden="true">+</i> Passes</figcaption><pre>return fmt.Errorf("read: %w", err)</pre></figure></div>`,
   );
-function bindings(w) {
+function bindings() {
   const rows = BINDINGS.map(
     (b) =>
       `<div class="brow" data-part="binding-row"><div class="main2"><div class="id">${b.tool}</div><div class="tx">${b.key} · rung ${b.rung} · run at ${b.run} · ${b.sev}</div></div><div class="tags">${obs(b.obs)}</div></div>`,
@@ -143,6 +165,7 @@ const trans = () =>
     TRANS.length,
   );
 
+/** @param {Width} w */
 function defaultBody(w) {
   const sections = [
     anatomy(),
@@ -156,7 +179,9 @@ function defaultBody(w) {
     return `<main class="main">${head(w)}<div class="body">${contents(w)}<div class="col rcol">${sections}</div></div></main>`;
   return `<main class="main">${head(w)}${contents(w)}${sections}</main>`;
 }
+/** @param {Width} w */
 function skeleton(w) {
+  /** @param {number} h */
   const blk = (h) => `<div class="sk" style="height:${h}px"></div>`;
   const h = `<section class="focus" data-part="rule-head" aria-busy="true"><div style="display:flex;gap:12px;align-items:center">${bar("200px", 32)}${bar("104px", 32)}</div>${bar("70%", 18)}<div class="live" role="status"><span aria-hidden="true">...</span>Loading the rule</div></section>`;
   const col = `${blk(120)}${blk(72)}${blk(96)}${blk(72)}`;
@@ -164,7 +189,9 @@ function skeleton(w) {
     return `<main class="main">${h}<div class="body"><aside class="rail">${Array.from({ length: 6 }, () => `<div class="sk" style="height:32px;margin-top:4px"></div>`).join("")}</aside><div class="col rcol">${col}</div></div></main>`;
   return `<main class="main">${h}${col}</main>`;
 }
+/** @param {Width} w */
 function empty(w) {
+  /** @param {string} t */
   const none = (t) => `<p class="none">${t}</p>`;
   const s = [
     sec(
@@ -199,9 +226,10 @@ function empty(w) {
     return `<main class="main">${hd}<div class="body">${contents(w)}<div class="col rcol">${s}</div></div></main>`;
   return `<main class="main">${hd}${contents(w)}${s}</main>`;
 }
-function error(w) {
+function error() {
   return `<main class="main"><section class="msg" data-part="rule-error" role="alert">${crumb("rule-crumb", ["Rules", "go.errors.99"])}<h1>No rule go.errors.99</h1><p>This rulebook has no rule with this id, and no rule that was renumbered from it.</p><p>Check the id in the link, or search for it. A renumbered rule keeps its old id as an alias, so the old link would have found it.</p><div class="acts"><a class="btn p" data-part="open-rules">Open the rules</a><span class="search" data-part="search-action" style="height:44px">Search for a rule</span></div></section></main>`;
 }
+/** @type {import("./lib.mjs").Body} */
 const body = (w, state) =>
   state === "loading"
     ? skeleton(w)
@@ -211,7 +239,9 @@ const body = (w, state) =>
         ? error(w)
         : defaultBody(w);
 
+/** @type {import("./kit.mjs").Triple} */
 const m = (a, b, c) => [a, b, c];
+/** @type {import("./lib.mjs").View} */
 export const view = {
   key: "rule",
   title: "Rule",

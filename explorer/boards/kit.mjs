@@ -2,14 +2,38 @@
 // empty or error state, and the measured-part shorthand.
 import { crumb, bar, esc } from "./lib.mjs";
 
+/** @typedef {import("./lib.mjs").Width} Width */
+/** @typedef {import("./lib.mjs").Cell} Cell */
+/** @typedef {import("./lib.mjs").Measured} Measured */
+
+/** @typedef {(a: Cell, b: Cell, c: Cell) => Measured} Triple */
+
+/**
+ * @param {Cell} a
+ * @param {Cell} b
+ * @param {Cell} c
+ * @returns {Measured}
+ */
 export const m = (a, b, c) => [a, b, c];
 
 // head: crumb, title and a count or note line.
+/**
+ * @param {string} part
+ * @param {string[]} trail
+ * @param {string} title
+ * @param {string} [note]
+ */
 export function head(part, trail, title, note = "") {
   return `<section class="focus" data-part="${part}">${crumb(`${part.replace(/-head$/, "")}-crumb`, trail)}<div class="t"><h1 class="plain">${esc(title)}</h1>${note ? `<p class="count">${note}</p>` : ""}</div></section>`;
 }
 
 // skeleton: the same frame as grey blocks and one line saying what loads.
+/**
+ * @param {Width} w
+ * @param {string} part
+ * @param {string} what
+ * @param {number} [blocks]
+ */
 export function skeleton(w, part, what, blocks = 5) {
   const rows = Array.from(
     { length: blocks },
@@ -21,9 +45,22 @@ export function skeleton(w, part, what, blocks = 5) {
 }
 
 // message: the body of an empty or error state, with one or two actions.
+/**
+ * @param {string} part
+ * @param {string[]} trail
+ * @param {string} h1
+ * @param {string[]} paras
+ * @param {string} acts
+ * @param {string} [role]
+ */
 export function message(part, trail, h1, paras, acts, role = "") {
   return `<main class="main"><section class="msg" data-part="${part}"${role ? ` role="${role}"` : ""}>${crumb(`${part.replace(/-(empty|error)$/, "")}-crumb`, trail)}<h1>${esc(h1)}</h1>${paras.map((p) => `<p>${p}</p>`).join("")}<div class="acts">${acts}</div></section></main>`;
 }
+/**
+ * @param {string} part
+ * @param {string} text
+ * @param {boolean} [primary]
+ */
 export const act = (part, text, primary = true) =>
   `<a class="btn${primary ? " p" : ""}" data-part="${part}">${esc(text)}</a>`;
 

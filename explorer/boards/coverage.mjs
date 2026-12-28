@@ -11,6 +11,11 @@ import {
   TABLE_CSS,
 } from "./kit.mjs";
 
+/** @typedef {import("./lib.mjs").Width} Width */
+/** @typedef {import("./lib.mjs").Standing} Standing */
+/** @typedef {import("./lib.mjs").Mark} Mark */
+
+/** @type {{ id: string, tx: string, s: Standing, marks: Mark[] }[]} */
 const UNHELD = [
   {
     id: "go.errors.4",
@@ -43,20 +48,37 @@ const UNEXPLAINED = [
   { id: "prose-lint.heading-case", tool: "prose-lint" },
   { id: "prose-lint.max-line", tool: "prose-lint" },
 ];
+/**
+ * @param {string} label
+ * @param {number} n
+ * @param {number} of
+ * @param {string} what
+ */
 const meter = (label, n, of, what) =>
   `<div class="cov" data-part="coverage-meter"><div class="cv"><b>${n}</b> of ${of}</div><div class="cl">${esc(label)}</div><div class="meter" role="img" aria-label="${n} of ${of} ${esc(label.toLowerCase())}"><div class="fill" style="width:${Math.round((100 * n) / of)}%"></div></div><div class="tx2">${esc(what)}</div></div>`;
 const meters = () =>
   `<section class="metres" data-part="coverage-meters">${meter("Rules bound to a tool", 14, 18, "Rules with an effective binding.")}${meter("Entries explained", 17, 21, "Entries in an effective config that a rule explains.")}</section>`;
+/**
+ * @param {(typeof UNHELD)[number]} r
+ * @param {Width} w
+ */
 const ruleRow = (r, w) =>
   `<a class="brow${w === 390 ? " stack" : ""}" data-part="coverage-rule-row"><div class="main2"><div class="id">${r.id}</div><div class="tx">${esc(r.tx)}</div></div><div class="tags">${stand(r.s)}${r.marks.map(markChip).join("")}</div></a>`;
+/**
+ * @param {(typeof UNEXPLAINED)[number]} e
+ * @param {Width} w
+ */
 const entryRow = (e, w) =>
   `<a class="brow${w === 390 ? " stack" : ""}" data-part="coverage-entry-row"><div class="main2"><div class="id">${e.id}</div><div class="tx">Entry of ${e.tool}, in the effective config. No rule explains it.</div></div><div class="tags">${obs("unmapped")}</div></a>`;
+/** @param {Width} w */
 const rules = (w) =>
   `<section class="blk"><h2 class="sec">Rules with no effective binding</h2><div class="list" data-part="coverage-rules">${UNHELD.map((r) => ruleRow(r, w)).join("")}</div></section>`;
+/** @param {Width} w */
 const entries = (w) =>
   `<section class="blk"><h2 class="sec">Entries no rule explains</h2><div class="list" data-part="coverage-entries">${UNEXPLAINED.map((e) => entryRow(e, w)).join("")}</div></section>`;
 const sets = () =>
   `<section class="blk" data-part="coverage-sets"><h2 class="sec">Covered sets</h2><div class="brow" data-part="coverage-set-row"><div class="main2"><div class="id">acme-go-base</div><div class="tx">An upstream preset adopted whole at rung 0 counts as one covered set: 12 entries and 6 rules.</div></div></div></section>`;
+/** @param {Width} w */
 function defaultBody(w) {
   const h = head(
     "coverage-head",
@@ -91,6 +113,7 @@ const error = () =>
     act("open-tools", "Open the tools"),
     "alert",
   );
+/** @type {import("./lib.mjs").Body} */
 const body = (w, s) =>
   s === "loading"
     ? skeleton(w, "coverage-head", "coverage", 4)
@@ -100,6 +123,7 @@ const body = (w, s) =>
         ? error()
         : defaultBody(w);
 
+/** @type {import("./lib.mjs").View} */
 export const view = {
   key: "coverage",
   title: "Coverage",
