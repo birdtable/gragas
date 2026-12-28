@@ -65,11 +65,7 @@ func (c *placedCheck) judgeCompared(tool, own string, got plugin.CompareResponse
 			u.File+" is not judged: the plugin of "+tool+" did not read it: "+c.say(u.Why), "mend "+u.File))
 	}
 	for _, m := range got.Missing {
-		at := ""
-		if len(m.Folders) > 0 {
-			at = " in " + show(strings.Join(m.Folders, ", "))
-		}
-		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+at)
+		found(m.Rule, own, 0, own+" leaves "+tool+" without what "+release+" gives it for "+show(m.Rule)+inFolders(m.Folders, show))
 	}
 	for _, line := range got.Lines {
 		where := line.File + ":" + strconv.Itoa(line.Line) + ": " + tool + " " + show(line.Rule)

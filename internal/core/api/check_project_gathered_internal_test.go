@@ -66,3 +66,25 @@ func TestAMustRuleThatWaitsForAPlaceIsNotJudged(t *testing.T) {
 		}
 	}
 }
+
+// TestARuleTwoToolsHoldNamesBothSteps: each tool is asked for its own step, so
+// the finding names both and counts the rule once.
+//
+// Risk: the second step shows only after the first is added.
+func TestARuleTwoToolsHoldNamesBothSteps(t *testing.T) {
+	t.Parallel()
+	out := notJudgedByAny(model.ProjectCheck{}, []unjudgedRule{
+		{"a.b.1", "no CI step runs one", "a step that runs one"},
+		{"a.b.1", "no CI step runs two", "a step that runs two"},
+		{"a.b.1", "no CI step runs two", "a step that runs two"},
+	})
+	if len(out.Findings) != 1 {
+		t.Fatalf("want one finding: %+v", out.Findings)
+	}
+	f := out.Findings[0]
+	const msg = "1 must rule is not judged: a.b.1: no CI step runs one and no CI step runs two"
+	const fix = "all of these: a step that runs one and a step that runs two"
+	if f.Msg != msg || f.Fix != fix || f.Counts != 1 || f.Rule != "a.b.1" {
+		t.Errorf("finding = %+v", f)
+	}
+}

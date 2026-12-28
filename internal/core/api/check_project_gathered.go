@@ -134,26 +134,33 @@ func toolsInPlay(bs []audit.Binding) []string {
 	return out
 }
 
-// notJudgedByAny adds the one finding that lists every rule of rules, each once,
-// those with the same thing missing named together.
+// notJudgedByAny adds the one finding that lists every rule of rules, each counted
+// once with everything it lacks, all of which it needs; rules that lack the same are
+// named together.
 func notJudgedByAny(out model.ProjectCheck, rules []unjudgedRule) model.ProjectCheck {
+	var ids []model.RuleID
+	missing, add := map[model.RuleID][]string{}, map[model.RuleID][]string{}
+	for _, r := range rules {
+		if missing[r.id] == nil {
+			ids = append(ids, r.id)
+		}
+		missing[r.id], add[r.id] = addNew(missing[r.id], []string{r.missing}), addNew(add[r.id], []string{r.add})
+	}
+	if len(ids) == 0 {
+		return out
+	}
 	type lack struct{ missing, add string }
 	var order []lack
 	named := map[lack][]string{}
-	seen := map[model.RuleID]bool{}
-	for _, r := range rules {
-		if seen[r.id] {
-			continue
+	for _, id := range ids {
+		k := lack{strings.Join(missing[id], " and "), strings.Join(add[id], " and ")}
+		if len(add[id]) > 1 {
+			k.add = "all of these: " + k.add
 		}
-		seen[r.id] = true
-		k := lack{r.missing, r.add}
 		if named[k] == nil {
 			order = append(order, k)
 		}
-		named[k] = append(named[k], string(r.id))
-	}
-	if len(seen) == 0 {
-		return out
+		named[k] = append(named[k], string(id))
 	}
 	said := make([]string, 0, len(order))
 	adds := make([]string, 0, len(order))
@@ -163,13 +170,13 @@ func notJudgedByAny(out model.ProjectCheck, rules []unjudgedRule) model.ProjectC
 			adds = append(adds, k.add)
 		}
 	}
-	head := strconv.Itoa(len(seen)) + " must rules are not judged"
-	if len(seen) == 1 {
+	head := strconv.Itoa(len(ids)) + " must rules are not judged"
+	if len(ids) == 1 {
 		head = "1 must rule is not judged"
 	}
 	f := gateFinding(model.GateNotJudged, "must rules", "", 0, head+": "+strings.Join(said, "; "), strings.Join(adds, "; "))
-	f.Counts = len(seen)
-	if len(seen) == 1 {
+	f.Counts = len(ids)
+	if len(ids) == 1 {
 		f = ruleFinding(named[order[0]][0], f)
 	}
 	out.Findings = append(out.Findings, f)

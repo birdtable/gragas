@@ -284,8 +284,8 @@ const (
 	// the lock's release with the project's own settings would now write
 	// another.
 	GatePlacedOutOfDate GateKind = "placed-file-out-of-date"
-	// GateNotJudged is a setting of a tool's config that differs from the
-	// rulebook's where no direction is known, or that was not read whole.
+	// GateNotJudged is a rule nothing judged, or a setting of a tool's config that
+	// differs from the rulebook's where no direction is known or was not read whole.
 	GateNotJudged GateKind = "not-judged"
 	// GateCitedRuleMissing is a rule id a Markdown file cites that no rule
 	// has. A made-up concern is not seen, nor an id outside a code span.

@@ -1765,7 +1765,7 @@
             {
               "id": "gragas.project.25",
               "shortDescription": {
-                "text": "A setting of a tool's config is not judged: it differs from the rulebook's in no known direction, or it was not read whole"
+                "text": "A rule that nothing judged, or a setting of a tool's config that is not judged: it differs from the rulebook's in no known direction or was not read whole"
               }
             },
             {

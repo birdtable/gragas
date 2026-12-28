@@ -1,6 +1,7 @@
 package coreapi
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -47,11 +48,13 @@ func TestARuleMissingInTheRootSaysNoEmptyFolder(t *testing.T) {
 		folders []string
 		want    string
 	}{
-		"the root alone":        {[]string{""}, ""},
-		"the root beside tools": {[]string{"", "tools"}, " in the root, tools"},
+		"the root alone":        {[]string{""}, "for b"},
+		"the root beside tools": {[]string{"", "tools"}, "for b in the root, tools"},
 	} {
-		if got := inFolders(c.folders, func(s string) string { return s }); got != c.want {
-			t.Errorf("%s: inFolders(%q) = %q, want %q", name, c.folders, got, c.want)
+		check := &placedCheck{}
+		check.judgeCompared("standin", "standin.yml", plugin.CompareResponse{Missing: []plugin.Missing{{Rule: "b", Folders: c.folders}}})
+		if len(check.out.Findings) != 1 || !strings.HasSuffix(check.out.Findings[0].Msg, c.want) {
+			t.Errorf("%s: %+v, want one finding ending %q", name, check.out.Findings, c.want)
 		}
 	}
 }
