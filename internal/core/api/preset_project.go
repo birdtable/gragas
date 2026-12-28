@@ -36,6 +36,8 @@ type projectPlaces struct {
 	was, named map[string]any
 	// tracked is the project's tracked files, for init --places to count.
 	tracked []string
+	// weaker is what a plan names the project's weaker lines from.
+	weaker weakerLines
 }
 
 // readProjectPlaces reads the project at start and what the release its lock
@@ -104,6 +106,7 @@ func readProjectPlaces(ctx context.Context, p port.Ports, of PlacesAsk, say func
 		}
 		return projectPlaces{}, err
 	}
+	out.weaker = weakerLines{own: own, l: out.l, got: got, from: out.files, in: in.units}
 	return out, nil
 }
 
@@ -237,6 +240,7 @@ func projectPlacing(ctx context.Context, p port.Ports, ask model.ChangeAsk, at P
 			if err == nil && r.named != nil {
 				targets, plan, err = r.naming(targets, plan, mask)
 			}
+			plan.Sections = append(plan.Sections, r.weaker.section(ctx)...)
 			plan.Command, plan.Yes = ask.Command, &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: ask.Command}
 			return plan, err
 		},
