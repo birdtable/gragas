@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -198,14 +199,23 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	copies := readInstalled(ctx, rulebook, l, ask, rep.Book.Identity.Tested)
 	installed, rows, unread, lost := installedChecks(l, units, copies)
 	installed = append(installed, copies.notHeldRuns(toolsInPlay(askedOf(bs, gone)))...)
-	out.Unread = mustHeldBy(rep.Book, bs, unread, liveRows(repo, date))
+	clears := wholeClears(repo, date)
+	var unreadExempt, lostExempt []string
+	out.Unread = slices.DeleteFunc(mustHeldBy(rep.Book, bs, unread, noRow), func(id model.RuleID) (ok bool) {
+		unreadExempt, ok = cleared(unreadExempt, id, clears)
+		return ok
+	})
 	if lost != "" {
-		installed = append(installed, unheldRules(rep.Book, bs, lost, liveRows(repo, date))...)
+		installed = append(installed, slices.DeleteFunc(unheldRules(rep.Book, bs, lost, noRow), func(f model.GateFinding) (ok bool) {
+			lostExempt, ok = cleared(lostExempt, model.RuleID(f.Rule), clears)
+			return ok
+		})...)
 	}
+	out.Exempt = append(out.Exempt, slices.Concat(unreadExempt, lostExempt)...)
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, placeSaidOnce(out.NotChecked, rows)...)
 	var hooks []model.WiringLine
 	rulesOf := func(tool string) (int, []model.RuleID) {
-		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, liveRows(repo, date))
+		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, rowOf(clears))
 	}
 	bare := map[string]bareBuild{}
 	out, unheld := placedChecks(ctx, p, repo, placedCheck{bare: bare, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked})
@@ -236,7 +246,11 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = baseFound(ctx, l, ask, mask, out)
 	out = wiringChecks(ctx, wiredProject{l, ask, repo}, hooks, mask, out)
 	out = ciApprovalChecks(repo, l, ships, ask.Tiers, mask, out)
-	out = ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, liveRows(repo, date), l.Records.Waivers.Waivers, date, rulebook.words(), copies.notHeldRuns, gone, rulebook.manifestsOf}.check(ctx, wiredProject{l, ask, repo}, mask, out)
+	stood := map[model.RuleID]string{}
+	out = ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, stood, rowOf(clears), l.Records.Waivers.Waivers, date, rulebook.words(), copies.notHeldRuns, gone, rulebook.manifestsOf}.check(ctx, wiredProject{l, ask, repo}, mask, out)
+	for _, id := range slices.Sorted(maps.Keys(stood)) {
+		out.Exempt, _ = cleared(out.Exempt, id, clears)
+	}
 	out = presetLines(out, ask.Tiers, sc.by.inCI, rulebook.words(), mask)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err

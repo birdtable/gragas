@@ -194,8 +194,9 @@ func addLive(rows map[string]string, data []byte, today string) {
 }
 
 // eachLive calls fn with each row of the exemptions file data that names a
-// rule and whose expiry is a real day not before today. A file that does not
-// parse, or no today, gives no row.
+// rule and whose expiry is a real day not before today. A row whose
+// path is set and is no text, a file that does not parse, or no today, gives no
+// row.
 func eachLive(data []byte, today string, fn func(rule, exp string, row *ordered.Map)) {
 	v, err := ordered.ParseStrict(data)
 	doc, ok := v.(*ordered.Map)
@@ -204,7 +205,8 @@ func eachLive(data []byte, today string, fn func(rule, exp string, row *ordered.
 	}
 	for _, row := range ordered.Maps(doc.List("exemptions")) {
 		exp, rule := expiry(row.Val("expires")), row.Str("rule")
-		if rule != "" && isDay(exp) && exp >= today {
+		at, set := row.Get("path")
+		if _, text := at.(string); rule != "" && isDay(exp) && exp >= today && (text || !set) {
 			fn(rule, exp, row)
 		}
 	}
