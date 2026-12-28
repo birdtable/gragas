@@ -73,6 +73,9 @@ type ProjectWiringAsk struct {
 	// Unused, when set, is told by Releasing each tool of Tools that no part
 	// of the form uses, for which no line is made.
 	Unused func(tool string)
+	// LeftOut, when set, is told by Releasing the tools that rules of the
+	// parts use and Tools, as a flag named them, leaves out.
+	LeftOut func(tools []string)
 }
 
 // ProjectWiringOf is every line the project form of init prints: for each
@@ -172,12 +175,9 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 		ask.used = usedTools(got.book, f.scopes(got.book, f.tags()))
 		noneNamed := len(ask.Tools) == 0
 		if noneNamed {
-			ask.Tools = usedTools(got.book, f.scopes(got.book, f.tags()))
-			if f.moved != nil {
-				// the lines of the tools the parts moved to need and the old ones did not
-				had := usedTools(got.book, f.scopes(got.book, f.moved.Tags))
-				ask.Tools = slices.DeleteFunc(slices.Clone(ask.Tools), func(tool string) bool { return slices.Contains(had, tool) })
-			}
+			ask.Tools = f.toolsToWire(got.book)
+		} else {
+			f.sayLeftOut(got.book, ask)
 		}
 		// a release whose places cannot be read is what the plan ends on
 		if _, err := placesOf(p.Tree, got, f.Parts, placedProject{root: root}); err != nil {
@@ -200,6 +200,28 @@ func (f ProjectInit) Releasing(ctx context.Context, p port.Ports, root model.Roo
 		}
 	}
 	return ask
+}
+
+// toolsToWire are the tools init prints lines of where no flag names them:
+// those the rules of the parts use and, after a move of the parts, those the
+// old parts did not.
+func (f ProjectInit) toolsToWire(book model.Book) []string {
+	tools := usedTools(book, f.scopes(book, f.tags()))
+	if f.moved == nil {
+		return tools
+	}
+	had := usedTools(book, f.scopes(book, f.moved.Tags))
+	return slices.DeleteFunc(slices.Clone(tools), func(tool string) bool { return slices.Contains(had, tool) })
+}
+
+// sayLeftOut tells ask.LeftOut the tools a flag's list leaves out.
+func (f ProjectInit) sayLeftOut(book model.Book, ask ProjectWiringAsk) {
+	out := slices.DeleteFunc(slices.Clone(f.toolsToWire(book)), func(tool string) bool {
+		return slices.Contains(ask.Tools, tool) || toolUnused(book.ToolParts, tool, f.Parts)
+	})
+	if len(out) > 0 && ask.LeftOut != nil {
+		ask.LeftOut(out)
+	}
 }
 
 // PointerLine is the line AGENTS.md carries to point an agent at the rules:

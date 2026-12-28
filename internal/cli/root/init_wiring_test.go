@@ -200,3 +200,28 @@ func TestInitPrintsNoLineOfAnUnapprovedPlugin(t *testing.T) {
 		})
 	}
 }
+
+// TestInitNamesTheToolsItsListLeavesOut: with --tools, one line names every
+// tool that rules of the parts use and the list does not hold; without the flag,
+// or with each of them in it, there is no such line.
+//
+// Risk: a project wires the tools it named and learns only at its first check
+// that a rule needs one more.
+func TestInitNamesTheToolsItsListLeavesOut(t *testing.T) {
+	t.Parallel()
+	const said = "--tools leaves out what rules of these parts use, so no line is printed for: golangci-lint"
+	for name, c := range map[string]struct {
+		tools []string
+		times int
+	}{
+		"another tool alone": {tools: []string{"--tools", "unsure"}, times: 1},
+		"the tool named":     {tools: []string{"--tools", "golangci-lint"}},
+		"no list":            {},
+	} {
+		j, _ := releasedInit(t, nil, append([]string{"--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "std"}, c.tools...)...)
+		j.run()
+		if told := j.told() + sayOf(j); strings.Count(told, said) != c.times || strings.Count(told, "--tools leaves out") != c.times {
+			t.Errorf("%s: want the line %d times:\n%s", name, c.times, told)
+		}
+	}
+}
