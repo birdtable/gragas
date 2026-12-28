@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -30,6 +31,32 @@ func TestSourceNewAddsOneLineThatARuleCanCite(t *testing.T) {
 	}
 	if _, err := coreapi.PlanSourceNew(ctx, p, ask, "me", barred, effectiveGo()); err == nil || !strings.Contains(err.Error(), "holds the source effective-go already") {
 		t.Errorf("a slug the book holds: %v", err)
+	}
+	cite := model.EditStoredRule{ID: "go.style.1", Sources: []string{"effective-go"}}
+	plan, err = coreapi.PlanRuleEdit(ctx, p, ask, "me", barred, cite)
+	ruleApplied(t, p, root, plan, err)
+	rules, _ := w.File(root, rulesAt)
+	if !strings.Contains(rules, `"sources":[{"ref":"effective-go","backs":"statement"}]`) {
+		t.Errorf("the rule does not cite the source:\n%s", rules)
+	}
+	if _, err := coreapi.PlanRuleEdit(ctx, p, ask, "me", barred, cite); err == nil || !strings.Contains(err.Error(), "holds these values already") {
+		t.Errorf("a source cited already: %v", err)
+	}
+}
+
+// TestCitingASourceThatIsNotHeldNamesTheNearOne: the refusal names the held
+// slug that is a slip away, and gives the command that records the typed one.
+// Risk: a mistyped slug leads a person to record the same source twice.
+func TestCitingASourceThatIsNotHeldNamesTheNearOne(t *testing.T) {
+	t.Parallel()
+	_, p, root := ruleStoreWorld(t, ruleLineA)
+	ctx, ask := context.Background(), model.ChangeAsk{Root: root}
+	plan, err := coreapi.PlanSourceNew(ctx, p, ask, "me", barred, effectiveGo())
+	ruleApplied(t, p, root, plan, err)
+	_, err = coreapi.PlanRuleEdit(ctx, p, ask, "me", barred, model.EditStoredRule{ID: "go.style.1", Sources: []string{"efective-go"}})
+	var r *model.RuleRefused
+	if !errors.As(err, &r) || !strings.Contains(r.Msg, "near it: effective-go") || !strings.Contains(r.Hint, "gragas source new --slug efective-go ") {
+		t.Errorf("got %+v, %v", r, err)
 	}
 }
 

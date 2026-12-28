@@ -2054,6 +2054,12 @@
           "usage": "Who answers for it: the name in an owner tag"
         },
         {
+          "name": "source",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A source to cite, by its slug"
+        },
+        {
           "name": "statement",
           "type": "string",
           "default": "",
@@ -2117,6 +2123,12 @@
           "type": "string",
           "default": "",
           "usage": "The concern, as part.concern"
+        },
+        {
+          "name": "source",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "A source the statement rests on, by its slug"
         },
         {
           "name": "statement",

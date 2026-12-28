@@ -896,12 +896,12 @@ Ten flows. Each step names the command, the domain in brackets, and the file tou
 
 ### Flow 1: write a rule, bind it, prove it, release
 
-1. rule new [2]: the form asks statement, strength, scope, reasoning, a source (or "own decision"), a decision; the plan shows the rule as proposed. Yes → a rule file (or a block in the guide), the sources file, the decisions file, the history file.
+1. rule new [2]: the form asks statement, strength, scope, reasoning, a source (or "own decision"), a decision; the plan shows the rule as proposed. Yes → a rule file (or a block in the guide), the sources file, the decisions file, the history file. The source is recorded before it with source new and named by --source, and the decision with decision new, which rule promote names.
 2. A maintainer or an agent writes the example pair and the prose by plain file edit [1]: the fixture files, the rule's reasoning.
 3. validate [1]: the prose lint and required fields pass; a listing, done.
 4. bind [3]: the form asks tool, entry, rung, run point, severity, remedy, the pair's path; the plan shows the entry, "preset: ships at promotion" (a proposed rule ships in no preset) and "standing after proof and promotion: enforced, trial". Yes → the binding record, the history file.
-5. prove [4]: the pair runs on every tool version the gate supplies at the declared path, at the recorded level; the versions found become the proposed tested set; the proof grid, done.
-6. rule promote [2]: proposed → trial; the plan shows "ships at warning severity" and the preset diff; yes → the rule's status, the generated preset data, the history file.
+5. rule promote [2]: proposed → trial; the plan shows "ships at warning severity" and the preset diff; yes → the rule's status, the generated preset data, the history file.
+6. prove [4]: the pair runs on every tool version the gate supplies at the declared path, at the recorded level; the versions found become the proposed tested set; the proof grid, done. It comes after the promotion: a proposed rule ships in no preset, so no tool config holds it to be proven.
 7. release [5]: the plan shows the version (the first release of a rulebook takes the one identity declares, S68; each release after it the computed bump, here minor), the changelog entry with its consumer action and its plain sentence, the release note (S75), the preset, the tested set as proposed by prove, the health numbers, each owner input with its digest, and the fingerprint; yes (`--apply`) → the folder written at `<releases>/<version>/` with the rulebook's files, the changelog, the presets and the pairs, and its fingerprint printed, then the records as files: the version and the tested set in `rulebook.yaml` and one `release` line in `history.jsonl`. gragas makes no commit and no tag: the owner lands the records and the folder by a pull request, and tags and pushes.
 8. After at least one release and inside the window, rule promote [2] again: trial → active, with the decision; yes → the status, the history file. The next release [5] carries "trial ended, now active" with the consumer action.
 

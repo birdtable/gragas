@@ -48,6 +48,15 @@ func storedOf(r ruleLine) model.StoredRule {
 	return out
 }
 
+// citedRefs are the slugs of the sources a rule cites, a line each.
+func citedRefs(r ruleLine) string {
+	refs := make([]string, len(r.Sources))
+	for i, s := range r.Sources {
+		refs[i] = s.Ref
+	}
+	return strings.Join(refs, "\n")
+}
+
 // changedWords are the words of a rule that moved, in the order of their names.
 func changedWords(was, now ruleLine) []model.FieldChange {
 	var out []model.FieldChange
@@ -59,6 +68,7 @@ func changedWords(was, now ruleLine) []model.FieldChange {
 	}
 	for _, f := range []struct{ field, was, now string }{
 		{"statement", was.Statement, now.Statement},
+		{"sources", citedRefs(was), citedRefs(now)},
 		{"strength", string(was.Strength), string(now.Strength)},
 	} {
 		if f.was != f.now {

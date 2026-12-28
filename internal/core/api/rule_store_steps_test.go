@@ -78,8 +78,8 @@ func TestAPromoteNamesWhatTheRuleLacks(t *testing.T) {
 				t.Fatalf("got %v, want %q", err, tc.want)
 			}
 			var r *model.RuleRefused
-			if tc.decision == "other" && (!errors.As(err, &r) || !strings.Contains(r.Hint, "decisions.jsonl with decision_id, title, text,")) {
-				t.Fatalf("the refusal does not say what row to write: %+v", r)
+			if tc.decision == "other" && (!errors.As(err, &r) || !strings.Contains(r.Hint, "gragas decision new --slug <slug>")) {
+				t.Fatalf("the refusal does not say what command records it: %+v", r)
 			}
 		})
 	}

@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-files/jsonl"
+	"github.com/birdtable/gragas/internal/core/asking"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -184,6 +185,56 @@ func (b *ruleStoreBook) slugs(name, key string) ([]string, error) {
 			out = append(out, slug)
 		}
 	}
+}
+
+// newSource is the line that records a source, with the words a person fills in.
+func newSource(slug string) string {
+	return "gragas source new --slug " + slug + " --kind <kind> --title <title> --locator <locator> --apply"
+}
+
+// newDecision is the line that records a decision, with the words a person
+// fills in.
+const newDecision = "gragas decision new --slug <slug> --title <title> --text <why> --rejected <option> --apply"
+
+// citing adds to r a source for its statement for each of refs it does not
+// cite yet, and takes none away. A ref the rulebook does not hold is refused,
+// with the held slugs near it.
+func (b *ruleStoreBook) citing(r *ruleLine, refs []string) error {
+	if len(refs) == 0 {
+		return nil
+	}
+	held, err := b.slugs(sourcesFile, "source_id")
+	if err != nil {
+		return err
+	}
+	r.Sources = slices.Clone(r.Sources)
+	for _, ref := range refs {
+		if !slices.Contains(held, ref) {
+			return b.noSource(ref, held)
+		}
+		if !slices.ContainsFunc(r.Sources, func(s lineSource) bool { return s.Ref == ref }) {
+			r.Sources = append(r.Sources, lineSource{Ref: ref, Backs: "statement"})
+		}
+	}
+	return nil
+}
+
+func (b *ruleStoreBook) noSource(ref string, held []string) error {
+	var close []string
+	for _, h := range held {
+		if asking.Nearest([]asking.Query{{Name: h}}, ref) != "" {
+			close = append(close, h)
+		}
+	}
+	msg := fmt.Sprintf("the rulebook holds no source %q", ref)
+	if len(close) > 0 {
+		msg += "; near it: " + strings.Join(close, ", ")
+	}
+	slug := ref
+	if !isRuleSlug(slug) {
+		slug = "<slug>"
+	}
+	return &model.RuleRefused{Msg: textSaid(b.names, msg), Hint: textSaid(b.names, "record it with "+newSource(slug))}
 }
 
 // withRecord is files with w made to the file name, which is added where the
