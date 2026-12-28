@@ -65,8 +65,8 @@ func TestTheCIStepCheckReadsFromTheProjectsFolderThroughNoLink(t *testing.T) {
 	if got := check(linked, "", "lint"); len(got.Findings) != 1 {
 		t.Errorf("a waiver at a link: %+v", got)
 	}
-	if got := check(fstest.MapFS{".gitlab-ci.yml": file("a:\n  script: [\"true\"]\n")}, "", "lint"); len(got.Findings) != 1 || !got.Findings[0].Advisory {
-		t.Errorf("with no workflow: %+v", got)
+	if got := check(fstest.MapFS{".gitlab-ci.yml": file("a:\n  script: [\"true\"]\n")}, "", "lint"); len(got.Findings) != 0 || got.MustNotInCI != 1 || len(got.NotChecked) != 1 || !strings.Contains(got.NotChecked[0].Msg, ".gitlab-ci.yml") {
+		t.Errorf("only another system's CI file: %+v", got)
 	}
 	if got := check(fstest.MapFS{flow: ci}, "", "other"); len(got.NotChecked) != 1 || !strings.Contains(got.NotChecked[0].Msg, "a.b.1") {
 		t.Errorf("a tool with no plugin: %+v", got)

@@ -37,7 +37,7 @@ func TestTheMustRulesNotKnownToRunInCIAreCounted(t *testing.T) {
 		"held":                      {run: "lint run", inPlay: lint, manifests: held},
 		"no workflow, no plugin":    {inPlay: lint, want: 1},
 		"not for these parts":       {run: "true", inPlay: lint, manifests: noCommand, rows: otherParts},
-		"no workflow":               {inPlay: lint, manifests: held, want: 1},
+		"no workflow":               {inPlay: lint, manifests: held},
 		"cannot be told":            {run: "task lint", inPlay: lint, manifests: held, want: 1},
 		"no approved plugin":        {run: "true", inPlay: lint, want: 1},
 		"a plugin with no command":  {run: "true", inPlay: lint, manifests: noCommand, want: 1},
