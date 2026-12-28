@@ -140,6 +140,15 @@ func TestARunWithAHomeTakesNoGoWorkFromAboveItsFolder(t *testing.T) {
 		}
 	}
 	env := tool.Env(stepHomed(private(t), nil), pathFolder())
+	// go's telemetry writes into the home, and can go on after go has ended,
+	// while the home is being removed. It is turned off with go's own command,
+	// which starts no telemetry itself, and go then reads it as off there.
+	for _, c := range []struct{ args, want []string }{{[]string{"telemetry", "off"}, nil}, {[]string{"env", "GOTELEMETRY"}, []string{"off"}}} {
+		res, err := proc.Run(t.Context(), proc.Cmd{Path: gobin, Args: c.args, Dir: filepath.FromSlash(above), Env: env, Timeout: time.Minute, MaxOutput: 1 << 16, Drain: 10 * time.Second})
+		if got := strings.Fields(string(res.Stdout)); err != nil || res.Code != 0 || !slices.Equal(got, c.want) {
+			t.Fatalf("go %q = %q, exit %d, %v; want %q\n%s", c.args, got, res.Code, err, c.want, res.Stderr)
+		}
+	}
 	for _, dir := range []string{above + "/scratch", placed} {
 		res, err := proc.Run(t.Context(), proc.Cmd{Path: gobin, Args: []string{"env", "GOWORK"}, Dir: filepath.FromSlash(dir), Env: env, Timeout: time.Minute, MaxOutput: 1 << 16, Drain: 10 * time.Second})
 		if got := strings.TrimSpace(string(res.Stdout)); err != nil || res.Code != 0 || got != "off" {
