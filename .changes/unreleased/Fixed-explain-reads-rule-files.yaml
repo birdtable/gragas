@@ -1,0 +1,5 @@
+kind: Fixed
+body: >-
+    `gragas explain` reads a placed config file and the rule files a config names, as `check` does, and holds them
+    to the release's own files, so both say the same of a line. ast-grep's rules get a word each, like any other tool's.
+time: 2026-12-28T04:05:00Z

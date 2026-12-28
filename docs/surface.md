@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:3a45119ef6f4b5d9f20e9690ac0beee1020654c8de72780dd2b198cc7fdbbb45`
+Listing digest: `sha256:bb408b095af210430320a75c4d70d6e3a955c060e2874396f791e7ce193856b2`
 
-Listing sum: `c3eb7a99ea87098d93f942cca6abe7f97bd55a7b221ad264ce7b3a656e0ee153`
+Listing sum: `5a783b40fd53065df080578d5ba761b14113cd778c6a33743f07686001e97515`
 
 ## internal/port
 
@@ -769,7 +769,7 @@ Listing sum: `c3eb7a99ea87098d93f942cca6abe7f97bd55a7b221ad264ce7b3a656e0ee153`
 - `Observed` (type) **internal**: `` struct{Entries []Observation `json:"entries,omitempty"`; Unknown string `json:"unknown,omitempty"`} `` - Observed is what observing an effective config against a preset answers.
 - `ObservedAbsent` (const) **internal**: `ObservationWord = "absent"` - ObservedAbsent is a preset entry that is not in the effective config.
 - `ObservedAsSet` (const) **internal**: `ObservationWord = "as-set"` - ObservedAsSet is an entry the project runs as the preset ships it.
-- `ObservedEntry` (type) **internal**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Word ObservationWord `json:"word,omitempty"`; Reason string `json:"reason,omitempty"`; Rules []RuleID `json:"rules"`; Provenance Provenance `json:"provenance"`; Text string `json:"text,omitempty"`; Except []string `json:"except,omitempty"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`} `` - ObservedEntry is one observation in a project with what names it: the tool entry, the rules that hold it, and the sentence that says it.
+- `ObservedEntry` (type) **internal**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`; Word ObservationWord `json:"word,omitempty"`; Reason string `json:"reason,omitempty"`; Rules []RuleID `json:"rules"`; Provenance Provenance `json:"provenance"`; Text string `json:"text,omitempty"`; Elsewhere []string `json:"elsewhere,omitempty"`; Except []string `json:"except,omitempty"`; Suppress string `json:"suppress,omitempty"`; Takes []string `json:"takes,omitempty"`; Page string `json:"page,omitempty"`; Explorer string `json:"explorer,omitempty"`} `` - ObservedEntry is one observation in a project with what names it: the tool entry, the rules that hold it, and the sentence that says it.
 - `ObservedExcluded` (const) **internal**: `ObservationWord = "excluded"` - ObservedExcluded is a preset entry whose rule an overlay dropped with a decision.
 - `ObservedTighter` (const) **internal**: `ObservationWord = "tighter"` - ObservedTighter is an entry the project set stricter: a stricter severity or a value the plugin's rank reads as tighter; options carry no word.
 - `ObservedUnmapped` (const) **internal**: `ObservationWord = "unmapped"` - ObservedUnmapped is an entry in the effective config that no rule explains.
@@ -871,7 +871,7 @@ Listing sum: `c3eb7a99ea87098d93f942cca6abe7f97bd55a7b221ad264ce7b3a656e0ee153`
 - `ProjectCheck.Unjudged` (method) **internal**: `func() []NotChecked` - Unjudged are the rows of NotChecked that have a tool behind them with at least one binding not judged.
 - `ProjectCheck.Word` (method) **internal**: `func() Word` - Word is how check ends in a project: not ready when a tool with bindings was not checked, whatever else was found; findings when one of them fails it (GateFinding.Fails); otherwise done.
 - `ProjectCheckID` (func) **internal**: `func(k GateKind) string` - ProjectCheckID is the id SARIF names a finding of the project check of kind k by, one for each kind of ProjectKinds, and "" for a kind that is not one.
-- `ProjectExplained` (type) **internal**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; Undecided []RuleID `json:"undecided,omitempty"`; NoProject string `json:"-"`; SourceUnasked string `json:"-"`; Says *RuleText `json:"says,omitempty"`; Places []string `json:"places,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
+- `ProjectExplained` (type) **internal**: `` struct{Asked string `json:"asked"`; Subject ExplainSubject `json:"subject"`; Release string `json:"release"`; Rule RuleID `json:"rule,omitempty"`; Unit string `json:"unit,omitempty"`; Observations []ObservedEntry `json:"observations"`; NotRead []NotRead `json:"not_read,omitempty"`; Rules []PathRule `json:"rules"`; Undecided []RuleID `json:"undecided,omitempty"`; NoProject string `json:"-"`; SourceUnasked string `json:"-"`; Says *RuleText `json:"says,omitempty"`; Places []string `json:"places,omitempty"`} `` - ProjectExplained is the answer to one explain in a project.
 - `ProjectKinds` (func) **internal**: `func() []GateKind` - ProjectKinds are the kinds of the project check, in the order a listing groups them.
 - `ProjectLayout` (type) **internal**: `` struct{Sets []FolderSet `json:"sets"`; Format int `json:"format"`} `` - ProjectLayout is the file sets a project declares of its own: .gragas/layout.json.
 - `ProjectOwners` (type) **internal**: `` struct{Owners []PlacedOwner `json:"owners"`; Format int `json:"format"`} `` - ProjectOwners is the places a project names as the owners of a binding's ban: .gragas/owners.json.
@@ -2504,3 +2504,5 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `55819b184af766c37d3afa9bd79395b1b10e812067c89a1d56c1a5e26ba545ca` model.DocumentsEngine names 0.9.0, the first release that writes contract 3.1. Internal.
 - step `f62b9d7f84c99cdb6fbe50ebeeadd5ebd7d38d795faae0b46de6f24e90e03df0` model.DocumentsEngine names 0.9.0, since 0.8.0 is released at contract 3.0. Internal.
 - step `b15f76938da9a7f5297806c32a57128d1ef4a1c7b407e5ab7e0ba1e0d3a29269` model.Sign names its dimension and tag, model.TagName takes a dimension's own name off any tag id, and init and check look for the tags of every dimension.
+- step `3ca8a59f4044b7fc8bef6c967ba17cea4f3367ed56b568597dfc86cf9bb6072c` model.ProjectExplained gains Unit and model.ObservedEntry gains Elsewhere, both left out when empty, so explain in a project of several packages says which one it answered for and where an entry stands otherwise.
+- step `59e41b07d28744d3d097a82a3959fccd760b0b0f1399f8b5f28fa72af8248c96` model.ObservedEntry gains Suppress and Takes, both left out when empty, so explain ends an entry with the suppression comment of the tool and the places of the pin it takes.

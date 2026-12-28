@@ -1044,3 +1044,7 @@ changes:
     reason: "model.Sign names its dimension and tag, model.TagName takes a dimension's own name off any tag id, and init and check look for the tags of every dimension."
   - step: "9f10c311ca06274592ae9299874182de91f1d820285ed87133bd2c13a232a80e"
     reason: "model.GateFinding gains Counts, the rules a finding that lists several stands for, so the closing line counts each. Not in the JSON. Internal."
+  - step: "3ca8a59f4044b7fc8bef6c967ba17cea4f3367ed56b568597dfc86cf9bb6072c"
+    reason: "model.ProjectExplained gains Unit and model.ObservedEntry gains Elsewhere, both left out when empty, so explain in a project of several packages says which one it answered for and where an entry stands otherwise."
+  - step: "59e41b07d28744d3d097a82a3959fccd760b0b0f1399f8b5f28fa72af8248c96"
+    reason: "model.ObservedEntry gains Suppress and Takes, both left out when empty, so explain ends an entry with the suppression comment of the tool and the places of the pin it takes."

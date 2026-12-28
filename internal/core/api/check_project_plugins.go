@@ -2,7 +2,6 @@ package coreapi
 
 import (
 	"context"
-	"path"
 	"slices"
 	"strings"
 	"sync"
@@ -81,22 +80,11 @@ func (p pluginTools) pluginManifests(ctx context.Context, tree port.Tree, a Audi
 			continue
 		}
 		manifests[tool] = m
-		presets[tool], unlisted[tool] = map[string][]byte{}, map[string]string{}
 		if from == nil {
+			presets[tool], unlisted[tool] = map[string][]byte{}, map[string]string{}
 			continue
 		}
-		names := m.Place
-		if len(names) == 0 && m.Build != nil {
-			names = m.Build.Names
-		}
-		for _, name := range names {
-			data, err := listedFile(tree, from.held, path.Join(presetsDir, tool, name), "it is not compared")
-			if err != nil {
-				unlisted[tool][name] = err.Error()
-				continue
-			}
-			presets[tool][name] = data
-		}
+		presets[tool], unlisted[tool] = releaseFilesOf(tree, from.held, m)
 		fill.complete(ctx, tree, from.held, pl, bs, releaseSide{presets[tool], unlisted[tool]})
 	}
 	return out, closePresetPlugins(chosen)
