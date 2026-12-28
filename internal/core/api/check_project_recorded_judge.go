@@ -120,7 +120,7 @@ func (c *recordedCheck) open(ctx context.Context, tree port.Tree, l project.Load
 	}
 	for _, r := range c.runs {
 		if r.Err != nil {
-			c.refuseRun(r.Name, c.whyOf(r.Err), recordedAgain)
+			c.refuseRun(r.Name, c.whyOf(r.Err), mendOfRun(r.Err))
 		} else if !slices.ContainsFunc(c.rows, func(h model.HeldCheck) bool { return madeBy(r, h) }) {
 			c.refuseRun(r.Name, "no row of "+c.word(c.file)+" names the command that made it", "take the run's folder out, or write its row")
 		}

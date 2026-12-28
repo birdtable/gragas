@@ -26,6 +26,10 @@ hooks/* text eol=lf
 internal/journeys/testdata/history/** -text
 internal/journeys/testdata/crash-*.golden -text
 
+# The examples of a recorded run: run.json holds the digest of the output beside it, and a
+# terminal's output ends its lines in CR LF, so each is its bytes on every system.
+internal/core/proof/testdata/recorded/** -text
+
 # The two font licences are vendored with their own CRLF ends; they stay as received, and
 # PROVENANCE.json beside them holds the digests of the font files, so the folder is -text whole.
 explorer/packages/tokens/fonts/** -text

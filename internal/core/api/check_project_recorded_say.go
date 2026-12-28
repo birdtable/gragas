@@ -87,6 +87,16 @@ func (c *recordedCheck) refuseRow(rule, why string) {
 	c.out.Recorded = append(c.out.Recorded, model.RecordedRow{Rule: rule, Asked: true, State: model.RecordedIsRefused, Why: []string{why}})
 }
 
+// mendOfRun is what mends a run that was refused. Where its format is refused, the same command would write the same
+// file, so the form to write is named.
+func mendOfRun(err error) string {
+	if r, ok := errors.AsType[*proof.RecordRefusal](err); ok && r.At == "format" {
+		return `have the command write "format": ` + strconv.Itoa(proof.RecordedRunFormat) + ` in run.json (gragas's ` +
+			`docs/checks.md has the form), take the run's folder out, and make the run again on a clean checkout of HEAD`
+	}
+	return recordedAgain
+}
+
 // refuseRun refuses a run no rule was held to, or all of them where name is empty, and says what mends it. It is a line
 // where every rule that a recorded run shows is on trial, and ends the check only where one of them is a must rule:
 // nobody can say which rule the run was made for. No waiver stands for it.
