@@ -265,7 +265,7 @@ describe("a project's holds.json", () => {
         kind: "not-ready",
         file: "holds.json",
         documentVersion: "4.0",
-        readerVersion: "3.1",
+        readerVersion: "3.2",
       }),
     });
     expect(project()?.textContent).toContain(
