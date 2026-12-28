@@ -258,7 +258,13 @@ func (h *Host) Compile() error {
 }
 
 // pick ends the time Compile may ask in, and is whether it asked.
+// interpretOnly, stamped by the measuring script alone, keeps the interpreter.
+var interpretOnly string
+
 func (h *Host) pick() bool {
+	if interpretOnly != "" {
+		return false
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.picked = true

@@ -1,4 +1,4 @@
-# On this branch alone, which is never merged: the time of each step of a new project's check.
+# On this branch alone, which is never merged: every case of the rulebook proved by each engine of the plugin host.
 name: measure
 on:
   workflow_dispatch:
@@ -7,9 +7,15 @@ permissions:
   contents: read
 
 jobs:
-  check-times:
+  grid:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 170
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [compiler, interpreter]
+    env:
+      GRID_ENGINE: ${{ matrix.engine }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,3 +26,8 @@ jobs:
           go-version-file: go.mod
           cache: false
       - run: sh gate/ci-measure.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: grid-${{ matrix.engine }}
+          path: ${{ runner.temp }}/grid
