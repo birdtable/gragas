@@ -546,8 +546,9 @@ func (rb readbackRule) readBack(ctx context.Context, p Caller, name string, req 
 		}
 		held := rb
 		held.fromFile = len(req.Inputs) > 0
-		red, lines := diff(name, t, want, got.Entries, trial[t], held)
-		what, said = append(what, red...), append(said, lines...)
+		want, entries, wrong, unread := inFiles(name, t, scopesOf(pkg, t), want, got.Entries, held.except)
+		red, lines := diff(name, t, want, entries, trial[t], held)
+		what, said = append(append(what, wrong...), red...), append(append(said, unread...), lines...)
 	}
 	return what, said
 }
