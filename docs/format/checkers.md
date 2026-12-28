@@ -175,6 +175,7 @@ What a check says is printed with control characters escaped, and never at the s
 - a self-hosted runner that isn't wiped between two jobs;
 - an action that saves a cache unasked, which the action's own docs say, and one with `skip-save-cache: true` that still restores a cache;
 - a line left behind by a tool with no rule in play, on a run where an installed plugin can't be opened;
+- a line left behind by a tool with no rule in play, where the pin names a folder or the release lists no `checkers.jsonl`;
 - a file in the installed release that the lock does not name.
 
 A file that names the start of the line and is reached by a local action, yarn, task, another interpreter or a variable is no finding: it stands under what was not checked.
