@@ -75,6 +75,11 @@ func ofOtherParts(book model.Book, units []unit, sc scoped, sources []audit.Sour
 	return out, rows
 }
 
+// askedOf is bs without the tools gone says are of no unit's parts.
+func askedOf(bs []audit.Binding, gone map[string]bool) []audit.Binding {
+	return slices.DeleteFunc(slices.Clone(bs), func(b audit.Binding) bool { return gone[b.Tool] })
+}
+
 // askedNowhere is rows without those that ask for a tool gone says is of no
 // unit's parts; its counted row is ofOtherParts'.
 func askedNowhere(rows []model.NotChecked, gone map[string]bool) []model.NotChecked {

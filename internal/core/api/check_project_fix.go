@@ -32,7 +32,11 @@ func toolFix(kind string, f audit.Finding) string {
 	add := "add under exemptions: in " + project.ExemptionsFile + " (create it with that one key if the project has none) the row "
 	switch {
 	case f.Absent():
-		return absentFix(kind, f.File) + ", or " + add + exemptionRow(f.Rule, "") + ", and one like it for each other rule the project does not take"
+		fix := absentFix(kind, f.File) + ", or " + add + exemptionRow(f.Rule, "")
+		if f.OfOneRule() {
+			return fix
+		}
+		return fix + ", and one like it for each other rule the project does not take"
 	case f.Key == "":
 		// several rules off for the same paths: audit folds them into one
 		return "take those paths out of what " + f.Tool + " is told to ignore or turn off in " + f.File + ", or add under exemptions: in " + project.ExemptionsFile + " a row for each of those rules"

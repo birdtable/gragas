@@ -114,17 +114,34 @@ func TestAWriteIsRefusedAndChangesNothing(t *testing.T) {
 		"ALTER TABLE parents ADD COLUMN extra VARCHAR",
 		"CHECKPOINT",
 		"SELECT 1; DROP TABLE children",
+		"WITH d AS (DELETE FROM parents RETURNING parent_id) SELECT * FROM d",
+		"WITH i AS (INSERT INTO parents VALUES ('p9') RETURNING parent_id) SELECT * FROM i",
+		"WITH u AS (UPDATE parents SET parent_id = 'x' RETURNING parent_id) SELECT * FROM u",
 	} {
 		refused(t, rb, q, port.ErrNotSelect)
 	}
-	// go-sql's check takes a write inside a WITH for one SELECT, and the
-	// read-only database refuses it, so the error is the database's.
-	// ErrNotSelect waits for go-sql's check to refuse it.
-	for _, q := range []string{
-		"WITH d AS (DELETE FROM parents RETURNING parent_id) SELECT * FROM d",
-		"WITH i AS (INSERT INTO parents VALUES ('p9') RETURNING parent_id) SELECT * FROM i",
+	unchanged(t, rb, before)
+}
+
+// TestAFunctionThatDoesMoreThanReadIsRefusedByName: a SELECT may not call a
+// function that writes, makes tables, or changes a setting or a registry. The
+// control is a function DuckDB does not have, which is refused as the
+// database's error, so the name is what refuses the rest.
+// Risk: a query that reads by its form changes the store by what it calls.
+func TestAFunctionThatDoesMoreThanReadIsRefusedByName(t *testing.T) {
+	t.Parallel()
+	rb, before := guarded(t)
+	for _, name := range []string{
+		"create_external_resource", "destroy_external_resource", "register_external_resource",
+		"deregister_external_resource", "register_external_resource_type", "duckdb_external_resources",
+		"check_peg_parser", "dbgen", "dsdgen", "enable_profiling", "disable_profiling",
+		"add_grammar_extension", "remove_grammar_extension", "nextval", "setval",
 	} {
-		refused(t, rb, q, nil)
+		refused(t, rb, "SELECT "+name+"()", port.ErrNotSelect)
+		refused(t, rb, "SELECT * FROM "+name+"()", port.ErrNotSelect)
+	}
+	if _, err := rb.Select(t.Context(), "SELECT no_such_function()"); err == nil || errors.Is(err, port.ErrNotSelect) {
+		t.Errorf("a function that is not there = %v, want the database's error and not ErrNotSelect", err)
 	}
 	unchanged(t, rb, before)
 }

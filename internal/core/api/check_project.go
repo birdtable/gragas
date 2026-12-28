@@ -178,7 +178,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
 	}
 	out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, auditRows(bs, tool.NotChecked))...)
-	out.NotChecked = askedNowhere(out.NotChecked, gone)
+	out.NotChecked = append(askedNowhere(out.NotChecked, gone), sc.by.leftUnnamed(unopened, gone)...)
 
 	words := ask.Readers.Words.read
 	out.NotChecked = append(out.NotChecked, wordsRows(words)...)
@@ -234,7 +234,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out = baseFound(ctx, l, ask, mask, out)
 	out = wiringChecks(ctx, wiredProject{l, ask, repo}, hooks, mask, out)
 	out = ciApprovalChecks(repo, l, ships, ask.Tiers, mask, out)
-	out = ciTools{rep.Book, bs, sc.by.inCI, liveRows(repo, date), l.Records.Waivers.Waivers, date, rulebook.words()}.check(ctx, wiredProject{l, ask, repo}, mask, out)
+	out = ciTools{rep.Book, askedOf(bs, gone), sc.by.inCI, liveRows(repo, date), l.Records.Waivers.Waivers, date, rulebook.words()}.check(ctx, wiredProject{l, ask, repo}, mask, out)
 	if err := refused(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}
