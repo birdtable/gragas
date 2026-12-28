@@ -1,6 +1,12 @@
 kind: Fixed
 body: >-
-    A check against the names list finds a hashed name in two more places: a
-    name joined by hyphens whose hash was made of it as written, and a name
-    that stands right against a letter of another script.
+    A check against the names list finds a hashed name also when it is joined
+    by hyphens and its hash was made of the name in lower case with its hyphens,
+    and when it stands right against a letter of another script. So a project's
+    names check may turn red on a name that already stands in its files, with no
+    change there. Take the name out of the file, or rename the path that holds
+    it; if the list should not hold that name, take its line out of your names
+    list. No waiver, exemption or baseline clears it. A hash made of a
+    hyphenated name with a capital is accepted and never found: give the name in
+    lower case, or make the line with `hatch names hash`, which does it.
 time: 2026-12-28T02:12:44Z

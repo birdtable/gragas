@@ -14,15 +14,17 @@ import (
 // The hashed form of the names list (supply.secrets.4). A line of exactly 64
 // hexadecimal digits is the SHA-256 of one name: its words folded to lower
 // case and joined by one space, the same words run together, or, for a name
-// joined by hyphens, the name as written. It is the line hatch names hash
-// writes for the push scan, so one file serves that scan and this check. A
-// text is read for it by hatch's own namelist: a name of one to
+// joined by hyphens, the name in lower case with its hyphens. It is the line
+// hatch names hash writes for the push scan, so one file serves that scan and
+// this check. A text is read for it by hatch's own namelist: a name of one to
 // namelist.MaxWords words is found as separate words, run together, split where
 // its case turns, joined by hyphens, and right against a letter of another
-// script, as the scan finds it. A line that begins with 64 hexadecimal digits
-// and holds more is refused, the letter count namelist would take among them:
-// this check finds whole words alone. Any other line of the file stays a
-// regular expression.
+// script. It is looked for in the text a caller hands over: the rulebook check
+// hands over one line at a time and each decoded key and value, so a name
+// broken across a line end in other text is not found there. A line that begins
+// with 64 hexadecimal digits and holds more is refused, the letter count
+// namelist would take among them: this check finds whole words alone. Any other
+// line of the file stays a regular expression.
 // The list holds no name in the clear, and a finding never prints one: it
 // says MaskedName where the name was.
 

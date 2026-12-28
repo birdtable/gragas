@@ -23,8 +23,8 @@ const (
 	hashThreeWords  = "09388bd41376a6ae891623f1ab595a48345ae43d437e11253b425ce33ea31401"
 )
 
-// hashHyphened is the SHA-256 of a stand-in name of two words as it is written,
-// with its hyphen, made by shasum. The list holds no other line of that name.
+// hashHyphened is the SHA-256 of a stand-in name of two words in lower case with
+// its hyphen, made by shasum. The list holds no other line of that name.
 const hashHyphened = "9419fabebd36e7a0bbbf887c812653f4c009afc9a7a605f2d4530e23004e73f1"
 
 func hashedNames(t *testing.T) *Names {
@@ -60,7 +60,7 @@ func TestAHashLineMadeByTheScansHasherIsFound(t *testing.T) {
 		"two or three words":                 false,
 		"example host":                       false, // a part of a name is not the name
 		"Example Host Name Of Five Words So": true,
-		// a hyphenated name hashed as written; red while the words alone were hashed
+		// a hyphenated name hashed in lower case with its hyphen; red while the words alone were hashed
 		"the Paper-Lantern plan": true,
 		"the paper lantern plan": false, // the list holds it with its hyphen alone
 		// a name against a letter of another script; red while the two were one word
