@@ -212,6 +212,16 @@ export const defaultMessages = {
   "coverage.question":
     "Rules to entries and entries to rules: what is bound to a tool, what explains nothing, what is planned?",
   "coverage.ratios": "The two ratios",
+  "coverage.project": "How far this project holds the rules",
+  "coverage.project.held": "held: {n}",
+  "coverage.project.half": "held by half: {n}",
+  "coverage.project.reader": "for a reader: {n}",
+  "coverage.project.open": "open: {n}",
+  "coverage.project.open-rules": "Open rules",
+  "coverage.project.other":
+    "holds.json is of {rulebook} {version}, not of the release of this page, so none of its numbers is shown.",
+  "coverage.project.unreleased":
+    "This page is of working files, not of a release, and holds.json is of {rulebook} {version}, so none of its numbers is shown.",
   "coverage.no-part": "No part has the short {part} in this rulebook.",
   "coverage.held": "Rules bound to a tool",
   "coverage.held.of": "{n} of {m} live rules have an entry",
