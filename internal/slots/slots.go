@@ -74,32 +74,50 @@ func Join(base []byte, overrides map[string]string, o Options) ([]byte, error) {
 		_, text, _ = strings.Cut(text, "\n")
 	}
 	if extra, named := overrides[LintersEnable]; named {
-		if text, err = withLinters(text, extra, o); err != nil {
+		if text, err = withLinters(string(base), text, extra, o); err != nil {
 			return nil, err
 		}
 	}
 	return []byte(o.Mark + text), nil
 }
 
-// withLinters is text with extra, the project's linters-enable lines, before the
-// line that ends the base's list of linters, at that line's indent. It runs on
-// the joined text, so extra is never read for slot lines.
-func withLinters(text, extra string, o Options) (string, error) {
+// withLinters is text, the joined base, with extra, the project's linters-enable
+// lines, before the line that ends the base's list of linters, at that line's
+// indent. It runs on the joined text, so extra is never read for slot lines. A
+// slot's text may hold such a line too, so the base must have one of its own and
+// the joined text no second: extra never goes before a line of the project's.
+func withLinters(base, text, extra string, o Options) (string, error) {
+	_, own := listEnd(base)
+	at, ends := listEnd(text)
+	if own == 0 || ends == 0 {
+		return "", fmt.Errorf("%s: %w: it names %s, and %s has no %q line of its own to put it before", o.ProjectName, ErrSlots, LintersEnable, o.BaseName, linterListEnd)
+	}
+	if ends > 1 {
+		return "", fmt.Errorf("%s: %w: it names %s, and %s with its slots filled has %d %q lines, not one", o.ProjectName, ErrSlots, LintersEnable, o.BaseName, ends, linterListEnd)
+	}
+	indent, _, _ := strings.Cut(text[at:], linterListEnd)
+	slot := indent + "# slot " + LintersEnable + " begin\n" + indent + "# slot " + LintersEnable + " end\n"
+	lines, _, err := splice.Slots([]byte(slot), map[string][]byte{LintersEnable: []byte(extra)})
+	if err != nil {
+		return "", fmt.Errorf("%s: %w: %w", o.ProjectName, ErrSlots, err)
+	}
+	return text[:at] + string(lines) + text[at:], nil
+}
+
+// listEnd is where the first line that ends a list of linters starts in text,
+// and how many such lines text has.
+func listEnd(text string) (first, count int) {
 	at := 0
 	for line := range strings.Lines(text) {
-		if strings.TrimSpace(line) != linterListEnd {
-			at += len(line)
-			continue
+		if strings.TrimSpace(line) == linterListEnd {
+			if count == 0 {
+				first = at
+			}
+			count++
 		}
-		indent := line[:strings.Index(line, linterListEnd)]
-		slot := indent + "# slot " + LintersEnable + " begin\n" + indent + "# slot " + LintersEnable + " end\n"
-		lines, _, err := splice.Slots([]byte(slot), map[string][]byte{LintersEnable: []byte(extra)})
-		if err != nil {
-			return "", fmt.Errorf("%s: %w: %w", o.ProjectName, ErrSlots, err)
-		}
-		return text[:at] + string(lines) + text[at:], nil
+		at += len(line)
 	}
-	return "", fmt.Errorf("%s: %w: it names %s, and %s has no %q line to put it before", o.ProjectName, ErrSlots, LintersEnable, o.BaseName, linterListEnd)
+	return first, count
 }
 
 // Overrides reads the project file, named name in an error: a mapping from slot

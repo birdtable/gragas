@@ -85,15 +85,48 @@ func TestABaseAndAProjectThatDoNotFitAreRefused(t *testing.T) {
 
 // TestLintersEnableWithNoEndLineInTheBaseIsRefused: text for linters-enable
 // needs the base's end line of the list to go before, and a base with none is
-// refused naming it. Risk: a project's linters dropped without a word.
+// refused naming it, also where a slot's text of the project's holds that line.
+// Risk: a project's linters dropped without a word, or put into another list.
 func TestLintersEnableWithNoEndLineInTheBaseIsRefused(t *testing.T) {
 	t.Parallel()
 	bare := strings.Replace(base, "    # generated:linters:end\n", "", 1)
-	_, err := join(bare, "linters-enable: |\n  - b\n")
-	if !errors.Is(err, slots.ErrSlots) || !strings.Contains(err.Error(), "generated:linters:end") {
-		t.Fatalf("Join = %v, want ErrSlots naming the end line", err)
+	for _, project := range []string{
+		"linters-enable: |\n  - b\n",
+		"linters-enable: |\n  - b\nflags: |\n  # generated:linters:end\n",
+	} {
+		_, err := join(bare, project)
+		if !errors.Is(err, slots.ErrSlots) || !strings.Contains(err.Error(), "base.yml has no \"# generated:linters:end\" line") {
+			t.Errorf("Join with %q = %v, want ErrSlots naming the end line the base lacks", project, err)
+		}
 	}
 	if _, err := join(bare, "{}\n"); err != nil {
+		t.Errorf("a project that names no linters-enable: %v, want none", err)
+	}
+}
+
+// TestASecondEndLineOfTheLintersIsRefused: where a slot's text of the project's
+// holds the line that ends the base's list of linters, text for linters-enable
+// is refused, whether the slot stands after that list or before it, and so is a
+// base with two. Without linters-enable nothing is looked for. Risk: a project's
+// linters put into another list than the base's.
+func TestASecondEndLineOfTheLintersIsRefused(t *testing.T) {
+	t.Parallel()
+	const second = "flags: |\n  # generated:linters:end\n"
+	before := "# slot flags begin\n# slot flags end\n" + strings.NewReplacer("  # slot flags begin\n", "", "  # slot flags end\n", "").Replace(base)
+	for name, tc := range map[string]struct{ base, project string }{
+		"after":       {base, second},
+		"before":      {before, second},
+		"in the base": {base + "# generated:linters:end\n", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := join(tc.base, tc.project+"linters-enable: |\n  - b\n")
+			if !errors.Is(err, slots.ErrSlots) || !strings.Contains(err.Error(), "has 2 \"# generated:linters:end\" lines, not one") {
+				t.Errorf("Join = %v, want ErrSlots saying the end line stands twice", err)
+			}
+		})
+	}
+	if _, err := join(base, second); err != nil {
 		t.Errorf("a project that names no linters-enable: %v, want none", err)
 	}
 }
