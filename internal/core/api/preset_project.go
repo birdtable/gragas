@@ -254,10 +254,7 @@ func (r projectPlaces) plan(tree port.Tree, mask func(string) string) ([]model.T
 	if err != nil {
 		return nil, model.Plan{}, err
 	}
-	pl := model.Plan{Inputs: slices.Concat(r.inputs, inputs), Delta: model.Delta{Changes: placed.Changes}, Sections: placedSection(placed)}
-	for i, s := range pl.Sections {
-		pl.Sections[i].Shown = &model.Section{Title: s.Title, Lines: placed.LinesSaid(mask)}
-	}
+	pl := model.Plan{Inputs: slices.Concat(r.inputs, inputs), Delta: model.Delta{Changes: placed.Changes}, Sections: placedSection(placed, mask)}
 	if slices.Equal(placed.Tools, lock.Tools) {
 		return placed.Targets, pl, nil
 	}

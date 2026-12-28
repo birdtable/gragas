@@ -139,3 +139,37 @@ func TestAProjectInitWithAFreshCopyWritesOverAChangedPlacedFile(t *testing.T) {
 		t.Errorf("the file holds %q, want the release's", got)
 	}
 }
+
+// TestAFreshCopysPlanIsOneUnderEveryNamesList: the plan's own line holds the
+// true words, its shown form hides the listed one, and the digest is the same
+// with the list and without. Risk: a plan that moves with a person's list, or
+// one masked in its own lines and so asked about.
+func TestAFreshCopysPlanIsOneUnderEveryNamesList(t *testing.T) {
+	t.Parallel()
+	var digests []model.Digest
+	for _, names := range []string{"", "/names"} {
+		u := upProject{lists: []string{"1.0.0"}, pin: "1.0.0", places: map[string]string{"1.0.0": placedText}}
+		u.files = map[string]string{upLock: presetHolds(t, u, placedText), placedAt: "keep zorbquux\n"}
+		u.ask = func(a *coreapi.ProjectAsk) { a.Fresh, a.NamesFile = true, names }
+		w, _, _, change := presetIn(t, u)
+		if names != "" {
+			w.SeedOutside(names, "zorbquux\n")
+		}
+		ch, err := change()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, ok := ch.Preview(t.Context())
+		if !ok || len(out.Plan.Sections) == 0 || out.Plan.Sections[0].Shown == nil {
+			t.Fatalf("preview = %+v", out)
+		}
+		digests = append(digests, out.Plan.Digest)
+		lines, shown := strings.Join(out.Plan.Sections[0].Lines, "\n"), strings.Join(out.Plan.Sections[0].Shown.Lines, "\n")
+		if !strings.Contains(lines, "keep zorbquux") || (names != "") == strings.Contains(shown, "zorbquux") {
+			t.Errorf("list %q: the plan holds %q and shows %q", names, lines, shown)
+		}
+	}
+	if digests[0] != digests[1] {
+		t.Errorf("the digest moves with the list: %s and %s", digests[0], digests[1])
+	}
+}
