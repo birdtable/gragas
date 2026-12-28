@@ -83,7 +83,7 @@ func TestACommandTheMergeBaseRanIsNotLetOffAsCannotBeTold(t *testing.T) {
 			BaseRef:     "main",
 			OpenHistory: func() (port.History, error) { return h, nil },
 		}}
-		return c.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
+		return c.judged(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{})
 	}
 	task := tree("task lint")
 	for _, before := range []string{"lint run", "make lint"} {
