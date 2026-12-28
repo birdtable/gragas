@@ -237,6 +237,48 @@ func TestTheCopyTheLineRunsIsHeldToTheLock(t *testing.T) {
 	}
 }
 
+// TestTheCopyInTheProjectsFolderIsHeldBesideEachPackages: in a project of two
+// packages with a good copy each, the copy in the project's own folder, which a
+// CI line run there starts, is held as well: edited, it is a file that differs.
+//
+// Risk: each package's copy is held, and the one CI runs is not.
+func TestTheCopyInTheProjectsFolderIsHeldBesideEachPackages(t *testing.T) {
+	t.Parallel()
+	for name, edit := range map[string]bool{"as released": false, "edited": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			own := startedRelease()
+			var want []string
+			if edit {
+				own["checks/start.x"], want = "other\n", []string{installedAt + "/checks/start.x"}
+			}
+			packages := map[string]string{"apps/one/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n"), "apps/two/.gragas/manifest.json": jsonLine("format: 1\nparts: [go]\n")}
+			files := below(installedAt, own)
+			for _, part := range []map[string]string{packages, below("apps/one/"+installedAt, startedRelease()), below("apps/two/"+installedAt, startedRelease())} {
+				maps.Copy(files, part)
+			}
+			w, l, a := tabledWorld(t, files, nil)
+			l.Folder = ""
+			a.Files.Manifest = ".gragas/manifest.json"
+			a.OpenHistory = tracked(t, w, l, packages).OpenHistory
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var differs []string
+			for _, f := range ofKind(got, model.GateInstalledFileDiffers) {
+				differs = append(differs, f.File)
+			}
+			if !slices.Equal(differs, want) {
+				t.Errorf("files that differ %v, want %v; findings %+v", differs, want, got.Findings)
+			}
+			if f := ofKind(got, model.GateReleaseNotHeld); len(f) != 0 {
+				t.Errorf("findings = %+v, want none that the copy was not held", f)
+			}
+		})
+	}
+}
+
 // TestNothingInstalledIsListedAndDoesNotFail: with no copy installed the line
 // starts nothing: check names the tool, one that builds too, and does not fail on
 // it; the rules of a tool that builds have not lost their files.
