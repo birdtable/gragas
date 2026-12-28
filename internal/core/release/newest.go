@@ -10,11 +10,11 @@ import (
 )
 
 // Newest is the highest version, by number, the source holds that its
-// withdrawn list does not name, with the notes Versions gave for what it left
-// out. The version is "" with no error when the source holds none that is not
-// withdrawn. A source whose versions cannot be listed answers the medium's
+// withdrawn list does not name and that is none of but, with the notes Versions
+// gave for what it left out. The version is "" with no error when the source
+// holds no such one. A source whose versions cannot be listed answers the medium's
 // error as it is, so the caller says to name the version.
-func Newest(ctx context.Context, medium port.Medium, source string) (version string, notes []string, err error) {
+func Newest(ctx context.Context, medium port.Medium, source string, but ...string) (version string, notes []string, err error) {
 	versions, notes, err := medium.Versions(ctx, source)
 	if err != nil {
 		return "", nil, err
@@ -24,6 +24,9 @@ func Newest(ctx context.Context, medium port.Medium, source string) (version str
 		return "", nil, fmt.Errorf("choose the newest release of %s: %w", source, err)
 	}
 	open := slices.DeleteFunc(slices.Clone(versions), func(v string) bool {
+		if slices.Contains(but, v) {
+			return true
+		}
 		for _, w := range read.List.Entries {
 			if w.Release == v {
 				return true

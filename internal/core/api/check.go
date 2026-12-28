@@ -177,7 +177,7 @@ func rulebookCitations(ctx context.Context, p port.Ports, ask CheckAsk, rep Book
 // gateIn reads what the gate judges: the books and history.jsonl at HEAD and
 // at the merge base, each commit since judged, and the releases.
 func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, say func(string) string, out *model.RulebookCheck) (release.GateIn, *model.Refusal, error) {
-	in := release.GateIn{Say: say}
+	in := release.GateIn{Say: say, Now: p.Clock.Now()}
 	base, err := p.History.Base(ctx, ask.Root, ask.BaseRef, "HEAD")
 	if r, ok := gitRefusal(err, ask.BaseRef); ok {
 		return in, r, nil

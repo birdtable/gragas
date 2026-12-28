@@ -166,7 +166,7 @@ func tierRow(row *ordered.Map, name string) (audit.Tier, error) {
 	for j, m := range ordered.Maps(row.List("members")) {
 		mem := audit.Member{
 			ID: m.Str("id"), Rule: m.Str("rule"), All: ordered.Strings(m.List("all")), Any: ordered.Strings(m.List("any")),
-			Tree: m.Truthy("tree"), PerSystem: m.Truthy("per_system"), Flag: m.Str("flag"), FlagRule: m.Str("flag_rule"), LinuxOnly: m.Truthy("linux_only"),
+			Tree: m.Truthy("tree"), PerSystem: m.Truthy("per_system"), Flag: m.Str("flag"), FlagRule: m.Str("flag_rule"), LinuxOnly: m.Truthy("linux_only"), Get: m.Str("get"),
 		}
 		if mem.ID == "" || !ruleID(mem.Rule) || len(mem.All)+len(mem.Any) == 0 || (mem.Flag != "") != (mem.FlagRule != "") || (mem.FlagRule != "" && !ruleID(mem.FlagRule)) {
 			return tier, fmt.Errorf("tier %s member %d needs an id, a rule and words to find (and a flag with its rule)", name, j+1)

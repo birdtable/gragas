@@ -6,7 +6,7 @@
 # when `any` is there, one of its words. `tree` says the command starts a
 # process tree, so it needs a `timeout:`; `per_system` asks one command for
 # each system the repository declares in .gragas/systems; `flag` is a word the
-# command must carry. A command counts only when go-task runs it on every host and
+# command must carry. `get` is where the member's program is got, said when no command holds it. A command counts only when go-task runs it on every host and
 # its failure fails the tier: a mapping with a key beyond cmd, timeout, silent, set,
 # shopt and vars (ignore_error, platforms, if, for, defer, task, env) holds nothing,
 # and a tier task with ignore_error, platforms, if, status, sources or generates is
@@ -98,12 +98,12 @@ tiers:
       - {id: vet, rule: go.cycle.2, all: ["go vet"], tree: true}
       - {id: build, rule: gates.command.1, all: ["go build"], tree: true, per_system: true}
       - {id: lint, rule: go.cycle.2, all: ["golangci-lint run"], tree: true, per_system: true, flag: "--allow-parallel-runners", flag_rule: gates.command.22}
-      - {id: gitleaks, rule: supply.secrets.1, any: [gitleaks, "hatch leak"], tree: true}
+      - {id: gitleaks, rule: supply.secrets.1, any: [gitleaks, "hatch leak"], tree: true, get: "https://github.com/gitleaks/gitleaks#installing"}
   # full holds what the push leaves out: the land job runs it after pre-push, before main.
   - name: full
     members:
       - {id: tests, rule: gates.command.1, any: [gotestsum, "hatch tests"], tree: true}
-      - {id: govulncheck, rule: supply.scans.7, all: [govulncheck], tree: true}
+      - {id: govulncheck, rule: supply.scans.7, all: [govulncheck], tree: true, get: "https://go.dev/doc/tutorial/govulncheck"}
       - {id: check, rule: gates.command.1, all: ["gragas check"], tree: true}
   - name: release
     members: []
