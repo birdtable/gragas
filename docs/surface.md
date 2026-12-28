@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:3a45119ef6f4b5d9f20e9690ac0beee1020654c8de72780dd2b198cc7fdbbb45`
+Listing digest: `sha256:5e0a7017589ae6bbffb5d1287bfc68dd56069c7fc96cdf8499edfccc7fc300a0`
 
-Listing sum: `c3eb7a99ea87098d93f942cca6abe7f97bd55a7b221ad264ce7b3a656e0ee153`
+Listing sum: `0913ea3f4644b805920f0c26d2f8783c40651092e8d8d4ba1e865be33d049543`
 
 ## internal/port
 
-191 exported names.
+192 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -45,6 +45,7 @@ Listing sum: `c3eb7a99ea87098d93f942cca6abe7f97bd55a7b221ad264ce7b3a656e0ee153`
 - `ErrGrant` (var) **internal** - ErrGrant is what a call's error matches when a step names a program the manifest does not grant.
 - `ErrHeld` (var) **internal** - ErrHeld is what Lock.Take's error matches when another process holds the lock.
 - `ErrLinked` (var) **internal** - ErrLinked is what Tree.Within's error matches when the last part of the host path it is given is a link, and the error names the file the link leads to.
+- `ErrListingLate` (var) **internal** - ErrListingLate is what an error of Medium's Versions matches when the source's host had not listed its tags by the run's deadline.
 - `ErrManifest` (var) **internal** - ErrManifest is what Open's error matches for a manifest the engine refuses: a key it does not know, a value its schema does not allow.
 - `ErrManyNames` (var) **internal** - ErrManyNames is what Tree.ReadWithin's error matches, with SoleName, when the file at the path has more than one name, by hard links.
 - `ErrModule` (var) **internal** - ErrModule is what Open's error matches for a module that imports anything past WASI preview 1, or that does not compile as one.
@@ -2504,3 +2505,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `55819b184af766c37d3afa9bd79395b1b10e812067c89a1d56c1a5e26ba545ca` model.DocumentsEngine names 0.9.0, the first release that writes contract 3.1. Internal.
 - step `f62b9d7f84c99cdb6fbe50ebeeadd5ebd7d38d795faae0b46de6f24e90e03df0` model.DocumentsEngine names 0.9.0, since 0.8.0 is released at contract 3.0. Internal.
 - step `b15f76938da9a7f5297806c32a57128d1ef4a1c7b407e5ab7e0ba1e0d3a29269` model.Sign names its dimension and tag, model.TagName takes a dimension's own name off any tag id, and init and check look for the tags of every dimension.
+- step `45286fa55bbdae77fe15c95a2c4c9042c48fb617c6be0255500b217dcef5b3f0` port gains ErrListingLate, a listing of a source's tags that ended at the deadline, so init and upgrade say the host was not in time and nothing of an ssh agent. Experimental.

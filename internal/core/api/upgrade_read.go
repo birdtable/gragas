@@ -161,6 +161,11 @@ func (r upgradeRead) unlisted(err error) error {
 	if errors.Is(err, port.ErrSourceForm) {
 		return notReadyUpgrade(advise(r.correctSource()), what, r.l.Pin.Rulebook, err)
 	}
+	if errors.Is(err, port.ErrListingLate) {
+		// a late host is no matter of the agent's key
+		return notReadyUpgrade(advise("run gragas upgrade again; if it ends the same way, see that this machine reaches "+release.Shown(r.said.say(r.l.Pin.Source))+" without a proxy, since gragas uses none"),
+			what, r.l.Pin.Rulebook, err)
+	}
 	if why := UnlistedSSH(r.l.Pin.Source); why != "" {
 		mend := ListingMend(err)
 		if mend == "" {
