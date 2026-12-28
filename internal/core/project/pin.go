@@ -591,3 +591,20 @@ func listOf(keys []string) string {
 	}
 	return strings.Join(keys[:len(keys)-1], ", ") + " and " + keys[len(keys)-1]
 }
+
+// oldForm says whether err refuses data, the pin file, as a project's pin of
+// the old form: no rulebooks member, and a rulebook or a source of its own.
+// A format alone is no such pin.
+func oldForm(file string, data []byte, err error) bool {
+	if _, ok := errors.AsType[*RulebooksMissing](err); !ok {
+		return false
+	}
+	r := pinReader{file: file}
+	top, err := r.object(data)
+	if err != nil {
+		return false
+	}
+	_, rulebook := top.Get("rulebook")
+	_, source := top.Get("source")
+	return rulebook || source
+}
