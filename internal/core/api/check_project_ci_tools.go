@@ -2,7 +2,6 @@ package coreapi
 
 import (
 	"context"
-	"io/fs"
 	"maps"
 	"path"
 	"slices"
@@ -156,12 +155,13 @@ type unheld struct {
 	open          []model.RuleID
 	seen          ciSeen
 	called        project.CICalled
+	places        []string
 }
 
 // notHeld says of a tool whose step no CI file holds and no waiver clears either
 // that its rules are not judged, or, where another system's CI file is there
 // and no workflow, that gragas cannot follow it: then they are the rules whose
-// run in CI is not known. A step held and a waiver stand whatever the folder
+// run in CI is not known, unless a workflow of the merge base ran the command. A step held and a waiver stand whatever the folder
 // holds: the module is asked about only here, where a step would be asked for.
 func (c ciTools) notHeld(ctx context.Context, in wiredProject, mask func(string) string, u unheld, out model.ProjectCheck) (model.ProjectCheck, []model.RuleID, []unjudgedRule) {
 	tool, command, open, seen, called := u.tool, u.command, u.open, u.seen, u.called
@@ -171,27 +171,14 @@ func (c ciTools) notHeld(ctx context.Context, in wiredProject, mask func(string)
 	}
 	if !slices.ContainsFunc(seen.read, isWorkflow) && len(seen.broken) == 0 {
 		if file := unreadCI(in.repo); file != "" {
-			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether CI runs " + mask(tool) + ", which holds " + joinRules(open) + ", was not checked: gragas cannot follow " + file})
-			return out, open, nil
+			ran, why := ranAtBase(ctx, in, u.places, command)
+			if ran == "" {
+				return unfollowed(mask, u, file, why, out), open, nil
+			}
+			seen.fault = "at the merge base " + ran + " ran it, and gragas cannot follow " + file
 		}
 	}
 	return out, nil, missingStep(mask, tool, command, open, seen, called)
-}
-
-// unreadCIFiles are where the CI systems gragas does not read keep their
-// pipelines, at the repository's root.
-func unreadCIFiles() []string {
-	return []string{".gitlab-ci.yml", ".circleci/config.yml", "azure-pipelines.yml", "Jenkinsfile", "bitbucket-pipelines.yml", ".buildkite"}
-}
-
-// unreadCI is the first of unreadCIFiles that is there, "" where none is.
-func unreadCI(repo fs.FS) string {
-	for _, file := range unreadCIFiles() {
-		if _, err := fs.Stat(repo, file); err == nil {
-			return file
-		}
-	}
-	return ""
 }
 
 // check adds to out, for each tool that holds a must rule in force, whether a
@@ -243,7 +230,7 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 		}
 		var missed []model.RuleID
 		var rows []unjudgedRule
-		out, missed, rows = c.notHeld(ctx, in, mask, unheld{tool, command, open, seen, called}, out)
+		out, missed, rows = c.notHeld(ctx, in, mask, unheld{tool, command, open, seen, called, places}, out)
 		unknown = append(unknown, missed...)
 		unjudged = append(unjudged, rows...)
 	}
