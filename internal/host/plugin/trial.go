@@ -54,24 +54,31 @@ func (h *Host) compiled(ctx context.Context, m plugin.Tool, wasm []byte) (*opene
 }
 
 // turns is how many modules a host compiles at once on procs processors: as
-// many as give each compile its compileWorkers, and one at the least.
-func turns(procs int) int { return max(1, procs/compileWorkers) }
+// many as give each compile its compileWorkers, one at the least and
+// compilesAtOnce at the most.
+func turns(procs int) int { return max(1, min(compilesAtOnce, procs/compileWorkers)) }
 
 // inTurn is compile, turns modules of the host at once at most, since each may
 // take compileWorkers cores and its own memory, and its deadline, the host's
-// TimeLimit, starts when its turn does. A module the deadline stopped is
-// refused from then on for as long as the host lasts, which is one command: a
-// compile is not kept, so it would take that long again.
+// TimeLimit, starts when its turn does. The same bytes are compiled once at a
+// time (alone). A module the deadline stopped is refused from then on for as
+// long as the host lasts, which is one command: a compile is not kept, so it
+// would take that long again.
 func (h *Host) inTurn(ctx context.Context, rt wazero.Runtime, wasi map[string]api.FunctionDefinition, wasm []byte) (wazero.CompiledModule, int, error) {
+	done, err := h.alone(ctx, wasm)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer done()
+	if err := h.stopped(wasm); err != nil {
+		return nil, 0, err
+	}
 	select {
 	case h.turn <- struct{}{}:
 	case <-ctx.Done():
 		return nil, 0, ctx.Err()
 	}
 	defer func() { <-h.turn }()
-	if err := h.stopped(wasm); err != nil {
-		return nil, 0, err
-	}
 	limit := h.cfg.TimeLimit
 	if limit == 0 {
 		limit = TimeLimit
@@ -81,6 +88,38 @@ func (h *Host) inTurn(ctx context.Context, rt wazero.Runtime, wasi map[string]ap
 		h.stop(wasm, err)
 	}
 	return cm, least, err
+}
+
+// alone waits until no other compile of wasm runs, and answers the func that
+// ends this one's hold, or the error of a ctx that ended first. wazero keeps one
+// compiled module for the same bytes, and a second compile of them beside the
+// first writes that module's listeners anew with no lock, while an instance may
+// be running on them.
+func (h *Host) alone(ctx context.Context, wasm []byte) (func(), error) {
+	for {
+		h.mu.Lock()
+		other, running := h.compiling[string(wasm)]
+		if !running {
+			if h.compiling == nil {
+				h.compiling = map[string]chan struct{}{}
+			}
+			ended := make(chan struct{})
+			h.compiling[string(wasm)] = ended
+			h.mu.Unlock()
+			return func() {
+				h.mu.Lock()
+				defer h.mu.Unlock()
+				delete(h.compiling, string(wasm))
+				close(ended)
+			}, nil
+		}
+		h.mu.Unlock()
+		select {
+		case <-other:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
 }
 
 // stopped is the refusal a deadline left of wasm, nil for none.

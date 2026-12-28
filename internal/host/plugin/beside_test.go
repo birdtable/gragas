@@ -8,10 +8,11 @@ import (
 )
 
 // TestAHostGivesEachCompileItsWorkers: a host compiles as many modules at
-// once as have their compileWorkers each, and one on fewer processors.
+// once as have their compileWorkers each, one on fewer processors and never
+// more than compilesAtOnce.
 func TestAHostGivesEachCompileItsWorkers(t *testing.T) {
 	t.Parallel()
-	for procs, want := range map[int]int{1: 1, 2: 1, 3: 1, 4: 2, 5: 2, 8: 4} {
+	for procs, want := range map[int]int{1: 1, 2: 1, 3: 1, 4: 2, 5: 2, 8: 2, 64: 2} {
 		if got := turns(procs); got != want {
 			t.Errorf("turns(%d) = %d; want %d", procs, got, want)
 		}

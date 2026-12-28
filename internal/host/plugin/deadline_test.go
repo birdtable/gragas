@@ -74,9 +74,9 @@ func TestACompileItsCallerEndedIsTheCallersError(t *testing.T) {
 	}
 }
 
-// TestModulesAreCompiledOneAtATime: a compile waits for the one that has the
-// host's turn, and its deadline starts when its own turn does.
-func TestModulesAreCompiledOneAtATime(t *testing.T) {
+// TestACompileWaitsWhileNoTurnIsFree: a compile waits while every turn of the
+// host is held, and its deadline starts when its own turn does.
+func TestACompileWaitsWhileNoTurnIsFree(t *testing.T) {
 	t.Parallel()
 	rt, wasi := underCompiler(t)
 	const limit, held = 2 * time.Second, 3 * time.Second

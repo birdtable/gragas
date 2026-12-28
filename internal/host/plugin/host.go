@@ -105,6 +105,9 @@ type Host struct {
 	// wanted is that Compile asked for the compiler, and picked that the
 	// engine is picked, after which nobody may ask.
 	wanted, picked bool
+	// compiling holds, by a module's bytes, a channel closed when the compile
+	// of them that runs ends (alone).
+	compiling map[string]chan struct{}
 	// held is the modules, by the manifest's digest of their bytes, whose first compiled
 	// copy stays open until Close (hold).
 	held map[string]struct{}

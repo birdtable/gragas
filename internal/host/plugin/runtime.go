@@ -133,6 +133,11 @@ const (
 // v1.12.0 never looks, and a compile runs to its end.
 const compileWorkers = 2
 
+// compilesAtOnce is the most modules a host compiles at once, whatever the
+// machine: the limits of a module bound the memory of one compile, so the
+// memory of a host's compiles is this many times that.
+const compilesAtOnce = 2
+
 // callFrames is the most frames wazero v1.12.0's interpreter keeps on its call
 // stack (callStackCeiling, internal/engine/interpreter/interpreter.go), and
 // slotSize the bytes of one slot of its value stack.
