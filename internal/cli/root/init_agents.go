@@ -44,10 +44,7 @@ func (s *session) initAgents(ctx context.Context, cmd *cobra.Command, f initFlag
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	run := s.rec.id()
-	if run == "" {
-		run = "init-preview"
-	}
+	run := s.planID("init-preview")
 	in, out := namesOf(f.agents), namesOf(f.noAgents)
 	switch {
 	case slices.Contains(in, "") || slices.Contains(out, ""):

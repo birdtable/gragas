@@ -323,10 +323,7 @@ func (s *session) initProject(ctx context.Context, cmd *cobra.Command, f initFla
 	if !ok {
 		return 1
 	}
-	run := s.rec.id()
-	if run == "" {
-		run = "init-preview"
-	}
+	run := s.planID("init-preview")
 	world, err := s.withRemote(s.p.World, run)
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))

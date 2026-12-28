@@ -2,6 +2,7 @@ package root
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"strings"
 
@@ -168,6 +169,19 @@ func (s *session) menu(ctx context.Context) ([]string, bool) {
 // canAsk is whether the run may show the menu: a person at a terminal, not
 // under --json and not in CI.
 func (s *session) canAsk() bool { return !s.json && !s.p.Config.CI && s.p.World.Terminal.CanAsk() }
+
+// planID is the id a change is planned under: the record's, else one of its own
+// where a person may yet type yes and the plan is applied, since the journal
+// takes each id once, else label, which nothing applies.
+func (s *session) planID(label string) string {
+	if id := s.rec.id(); id != "" {
+		return id
+	}
+	if s.canAsk() {
+		return rand.Text()
+	}
+	return label
+}
 
 // withRun adds the run's id to what a run that is recorded says when it
 // fails, so a person can quote it.

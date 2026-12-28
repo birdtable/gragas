@@ -174,12 +174,14 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.NotChecked = append(out.NotChecked, toolRuleRows(rep.Book, units, bs, l.Pin.Parts())...)
 	// a rule a skip leaves out of the whole project is judged by nothing; skipChecks lists the skip
 	skipped := orSkipped(noRow, l.Pin.Skips, date)
-	for _, f := range tool.Findings {
-		if _, ok := skipped(f.Rule); ok {
-			continue
-		}
+	toolFound := func(f audit.Finding) model.GateFinding {
 		cf := ConfigFinding(f)
-		out.Findings = append(out.Findings, ruleFinding(f.Rule, gateFinding(model.GateToolConfig, cf.where(), cf.File, cf.Line, f.Rule+" ("+strings.TrimSpace(f.Tool+" "+f.Key)+"): "+f.Missing, toolFix(toolKind(configs, f.Tool), f))))
+		return ruleFinding(f.Rule, gateFinding(model.GateToolConfig, cf.where(), cf.File, cf.Line, f.Rule+" ("+strings.TrimSpace(f.Tool+" "+f.Key)+"): "+f.Missing, toolFix(toolKind(configs, f.Tool), f)))
+	}
+	for _, f := range tool.Findings {
+		if _, ok := skipped(f.Rule); !ok {
+			out.Findings = append(out.Findings, toolFound(f))
+		}
 	}
 	notJudged(&out, tool)
 	for _, e := range tool.Exempt {
@@ -225,11 +227,12 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	rulesOf := func(tool string) (int, []model.RuleID) {
 		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, orSkipped(rowOf(clears), l.Pin.Skips, date))
 	}
-	bare := map[string]bareBuild{}
-	out, unheld := placedChecks(ctx, p, repo, placedCheck{bare: bare, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked})
+	bare, stricter := map[string]bareBuild{}, map[builtEntry]bool{}
+	out, unheld := placedChecks(ctx, p, repo, placedCheck{bare: bare, stricter: stricter, l: l, ask: ask, out: out, read: got, names: rep.names, sources: configs, units: units, hooks: &hooks, rulesOf: rulesOf, tracked: tracked})
 	halt = errors.Join(halt, maskedRefusal(p.Owned, ask.NamesFile, unheld))
 	out = agentChecks(ctx, p, l, ask, rep.names, out)
 	ruleByDigest(out.Findings[byDigest:], repoRules(rep.Book, l.Pin.Parts()))
+	out.Findings = ownDifferences(out.Findings, &tool, stricter, toolFound)
 	pkg, stopped := packageChecks(ctx, p.Tree, l, ask.Files.Lock, rep.names)
 	out.Findings, halt = append(out.Findings, pkg...), errors.Join(halt, stopped)
 	out.NotChecked = append(out.NotChecked, namesRows(ask.NamesFile, rep.Notices)...)
@@ -273,4 +276,26 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	showRows(out.NotChecked, maskedShown(rep.names))
 	out.Names = rep.names
 	return out, got, halt
+}
+
+// ownDifferences takes from found each finding that an entry differs from the
+// rulebook's rule where the difference is the project's own stricter lines
+// (stricter), and judges that entry held.
+func ownDifferences(found []model.GateFinding, tool *audit.Result, stricter map[builtEntry]bool, as func(audit.Finding) model.GateFinding) []model.GateFinding {
+	for _, f := range tool.Findings {
+		if !stricter[builtEntry{f.Tool, f.Key, f.File}] {
+			continue
+		}
+		for i, j := range tool.Judged {
+			if j.Rule != f.Rule || j.Tool != f.Tool || j.Key != f.Key || j.Why != whyDiffers {
+				continue
+			}
+			tool.Judged[i].Why = ""
+			said := as(f)
+			found = slices.DeleteFunc(found, func(g model.GateFinding) bool {
+				return g.Kind == said.Kind && g.File == said.File && g.Msg == said.Msg
+			})
+		}
+	}
+	return found
 }

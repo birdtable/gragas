@@ -243,10 +243,7 @@ func (s *session) init(ctx context.Context, cmd *cobra.Command, f initFlags) int
 	if err != nil {
 		return s.initUsage(cmd, err.Error(), f.name)
 	}
-	run := s.rec.id()
-	if run == "" {
-		run = "init-preview"
-	}
+	run := s.planID("init-preview")
 	change, err := coreapi.InitRulebook(world, root, form, coreapi.Lines{Command: record, Applies: line, Who: cmd.CommandPath()}, run, s.build.Version)
 	if err != nil {
 		return s.initUsage(cmd, err.Error(), f.name)

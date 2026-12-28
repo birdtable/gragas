@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -131,13 +132,31 @@ func linterServed(t *testing.T, dir string, env map[string]string) bool {
 	return true
 }
 
-// TestAKeptLineIsAppliedAndCheckEndsDone: a project with a weaker line and an
-// extra one of its own is asked about the weaker one, keeps it for good,
-// applies, and check ends 0 with the files for agents in place. Risk: a kept
-// line writes the pin and leaves what is made from the pin as it was.
+// secondLinted gives base.errors.2, which judgedAlone left with no binding,
+// one to golangci-lint at warning, so that the built config has a line a
+// project can make stricter. It makes the rule active, so that a difference of
+// it is one check counts.
+func secondLinted(t *testing.T, s builtSource) {
+	t.Helper()
+	const errs = "core/base/rules/errors.jsonl"
+	lines := strings.Split(strings.TrimSuffix(read(t, s.book, errs), "\n"), "\n")
+	i := slices.IndexFunc(lines, func(l string) bool { return strings.Contains(l, `"id":"base.errors.2"`) })
+	if i < 0 || strings.Contains(lines[i], `"bindings"`) {
+		t.Fatalf("want base.errors.2 with no binding:\n%s", strings.Join(lines, "\n"))
+	}
+	lines[i] = replaced(t, lines[i], `"status":"trial"`, `"status":"active","review_by":"2027-03-01"`, 1)
+	lines[i] = strings.TrimSuffix(lines[i], "}") + `,"bindings":[{"tool":"golangci-lint","target":"source","entry":"nilerr","severity":"warning","rung":1,"run_point":"commit"}]}`
+	write(t, s.book, errs, strings.Join(lines, "\n")+"\n")
+}
+
+// TestAKeptLineIsAppliedAndCheckEndsDone: a project with a weaker, a stricter
+// and an extra line of its own is asked about the weaker one only, keeps it for
+// good, applies, and check ends 0 with the files for agents in place. Risk: a
+// kept line writes the pin and leaves what is made from the pin as it was, or
+// a stricter line of the project is a finding.
 func TestAKeptLineIsAppliedAndCheckEndsDone(t *testing.T) {
 	t.Parallel()
-	env, _, _, dir := initOnBuiltRelease(t, takesFromNone, harnessAdded, judgedByStandin)
+	env, _, _, dir := initOnBuiltRelease(t, takesFromNone, harnessAdded, secondLinted, judgedByStandin)
 	if !linterServed(t, dir, env) {
 		ends(t, "with no block", run(t, dir, env, "check"), 4, "golangci-lint rules were not checked")
 		return
@@ -148,7 +167,10 @@ func TestAKeptLineIsAppliedAndCheckEndsDone(t *testing.T) {
 	checked(t, dir, env, "once more after init")
 	commitAll(t, dir, env)
 	asPlanned(t, dir, env, "init --agents", "init", "--agents", moveHarness)
-	const own = "-errorlint\nmyown\n"
+	if built := read(t, dir, placedPreset); !strings.Contains(built, "\nnilerr warning\n") {
+		t.Fatalf("the built config has no line to be stricter than:\n%s", built)
+	}
+	const own = "-errorlint\nnilerr\nmyown\n"
 	put(t, dir, map[string]string{ownPreset: own})
 	commitAll(t, dir, env)
 
