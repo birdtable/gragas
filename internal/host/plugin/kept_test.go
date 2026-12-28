@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 
@@ -64,9 +65,9 @@ func TestAModuleStaysCompiledUntilTheHostCloses(t *testing.T) {
 	}
 }
 
-// TestTwoOpensAtOnceHoldOneCopy: of two Opens of one bundle that run together
-// one holds its copy and the other does not. The race detector is what sees a
-// lock gone from hold.
+// TestTwoOpensAtOnceHoldOneCopy: of two plugins of one bundle that compile
+// together one holds its copy and the other does not. The race detector is what
+// sees a lock gone from hold.
 func TestTwoOpensAtOnceHoldOneCopy(t *testing.T) {
 	t.Parallel()
 	module := stateful().bytes()
@@ -77,7 +78,12 @@ func TestTwoOpensAtOnceHoldOneCopy(t *testing.T) {
 	var errs [2]error
 	var both sync.WaitGroup
 	for i := range got {
-		both.Go(func() { got[i], errs[i] = r.host.Open(t.Context(), root, standinRef()) })
+		both.Go(func() {
+			got[i], errs[i] = r.host.Open(t.Context(), root, standinRef())
+			if o, ok := got[i].(*opened); ok && errs[i] == nil {
+				errs[i] = o.ready(t.Context())
+			}
+		})
 	}
 	both.Wait()
 	held := 0
@@ -93,6 +99,75 @@ func TestTwoOpensAtOnceHoldOneCopy(t *testing.T) {
 	}
 	if held != 1 || len(r.host.held) != 1 {
 		t.Errorf("%d of two copies held, the host holding %d modules; want one and one", held, len(r.host.held))
+	}
+}
+
+// TestAPluginIsCompiledAtItsFirstCallAlone: an Open compiles nothing and makes
+// no runtime; of two plugins the one called is compiled once, however often it
+// is called, and the one never called is never compiled.
+// Planted failure: Open compiling the module.
+func TestAPluginIsCompiledAtItsFirstCallAlone(t *testing.T) {
+	t.Parallel()
+	module := stateful().bytes()
+	r := newRig(t, manifestOf(t, module), module)
+	var two [2]port.Plugin
+	for i := range two {
+		p, err := r.host.Open(t.Context(), root, standinRef())
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = p.Close() })
+		two[i] = p
+	}
+	if r.host.compiles != 0 || r.host.rt != nil {
+		t.Fatalf("two Opens with no call compiled %d times, the runtime made: %t; want none and no runtime", r.host.compiles, r.host.rt != nil)
+	}
+	for range 2 {
+		if _, err := two[0].Entries(t.Context(), plugin.EntriesRequest{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if r.host.compiles != 1 {
+		t.Errorf("two calls of one of two plugins compiled %d times, want 1", r.host.compiles)
+	}
+}
+
+// TestAModuleThatCannotCompileIsNamedAtItsCall: Open passes it, and the call
+// is refused with the plugin's name and port.ErrModule. A compile whose ctx
+// ended leaves no refusal behind, and a refused module is compiled no second time.
+// Planted failure: the refusal not kept, or an ended ctx kept as one.
+func TestAModuleThatCannotCompileIsNamedAtItsCall(t *testing.T) {
+	t.Parallel()
+	module := []byte("no module")
+	r := newRig(t, manifestOf(t, module), module)
+	p, err := r.host.Open(t.Context(), root, standinRef())
+	if err != nil {
+		t.Fatalf("Open = %v, want a plugin", err)
+	}
+	t.Cleanup(func() { _ = p.Close() })
+	ended, end := context.WithCancel(t.Context())
+	end()
+	// a call answers an ended ctx before it compiles, so compile is asked itself
+	o, ok := p.(*opened)
+	if !ok {
+		t.Fatalf("Open = %T, want *opened", p)
+	}
+	if err = o.compile(ended); !errors.Is(err, context.Canceled) {
+		t.Errorf("a compile on an ended ctx = %v, want context.Canceled", err)
+	}
+	name := "the plugin " + standinRef().Name + " " + standinRef().Version + " could not be opened: "
+	compiles := 0
+	for call := range 2 {
+		_, err = p.Entries(t.Context(), plugin.EntriesRequest{})
+		if !errors.Is(err, port.ErrModule) || !strings.HasPrefix(err.Error(), name) {
+			t.Errorf("call %d = %v, want port.ErrModule, beginning %q", call, err, name)
+		}
+		if call == 0 {
+			compiles = r.host.compiles
+		}
+	}
+	if r.host.compiles != compiles {
+		t.Errorf("%d compiles after the second call, want %d", r.host.compiles, compiles)
 	}
 }
 
