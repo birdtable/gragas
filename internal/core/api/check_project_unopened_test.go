@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -251,5 +252,55 @@ func TestCheckWordsAStoppedRunAsItIs(t *testing.T) {
 	}
 	if all := strings.Join(said, "\n"); !strings.Contains(all, "the run was stopped before the installed plugins were read: ") {
 		t.Errorf("said %q", all)
+	}
+}
+
+// Risk: a harness that fails for another reason than approval ends a run done,
+// or a project with no placed agent file is held for its harness.
+func TestCheckHoldsOnlyPlacedAgentFilesToTheirHarness(t *testing.T) {
+	t.Parallel()
+	const wrote = "rules\n"
+	for _, c := range []struct {
+		name   string
+		placed []model.WrittenFile
+		ends   int
+	}{
+		{"a harness that fails", []model.WrittenFile{{Path: "AGENTS.md", Digest: model.Digest(digest.Prefixed([]byte(wrote))), Plugin: "fixture"}}, 1},
+		{"no placed file", nil, 0},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")),
+				map[string]string{"a.go": "package p\n", "AGENTS.md": wrote}, "go")
+			l.Records.Lock = &model.LockRecord{Written: c.placed}
+			servedBy(w.World, l.Root, "fixture", "1.0.0", "golangci-lint")
+			var b porttest.Bundles
+			b.Put(string(l.Root), model.PluginRef{Name: "fixture", Version: "1.0.0"}, harnessManifest("fixture", "1.0.0"), listWasm())
+			ports := w.Ports()
+			ports.Bundles = &b
+			a := asked()
+			a.Plugins = coreapi.AuditPlugins{
+				Plugins: failsOpen{ports.Plugins, map[string]error{"fixture": errors.New("broken")}},
+				Steps:   ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
+				Root: l.Root, Command: "check", Engine: "v0.0.0-test", Tree: ports.Tree, Writer: ports.Writer,
+			}
+			a.Line = func(argv []string) (string, error) { return strings.Join(argv, " "), nil }
+			got, err := coreapi.CheckProjectLoaded(t.Context(), ports, l, a)
+			if err != nil {
+				t.Fatalf("check failed: %v", err)
+			}
+			var ending []model.NotChecked
+			for _, n := range got.Unjudged() {
+				if strings.Contains(n.Msg, "the agent files were not held") {
+					ending = append(ending, n)
+				}
+			}
+			if len(ending) != c.ends {
+				t.Fatalf("check held %+v, want %d rows of the agent files", ending, c.ends)
+			}
+			if c.ends > 0 && (got.Word() != model.NotReady || ending[0].Cause != model.CausePlugin || ending[0].Next == "") {
+				t.Errorf("check ended %q by %+v, want not ready with a line to type", got.Word(), ending)
+			}
+		})
 	}
 }
