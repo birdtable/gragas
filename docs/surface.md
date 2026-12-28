@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:c5acb171db55eab2089f057a4739415e5853dcbb1fa05b262fad13f061678188`
+Listing digest: `sha256:ad8d75e485b8daf40d67a644cb538a6bff048b697cf73f4ede5ae24ca47bbd4f`
 
-Listing sum: `9fa0aae65910b4d5ee9620e787f3f1f405a3838f532835c98f1289ddd0df2905`
+Listing sum: `2d9c104e090492003d3bf7f4e179b66ab5d0cb4011e369752ae8a0b76db56406`
 
 ## internal/port
 
-192 exported names.
+193 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -70,6 +70,7 @@ Listing sum: `9fa0aae65910b4d5ee9620e787f3f1f405a3838f532835c98f1289ddd0df2905`
 - `ErrOwnedTooLong` (var) **internal** - ErrOwnedTooLong is a file over the most the owned read reads, 1 MiB, refused whole.
 - `ErrOwnedWritable` (var) **internal** - ErrOwnedWritable is a file its group or another account can write.
 - `ErrPastCap` (var) **internal** - ErrPastCap is what History.Blob and Blobs answer, matching this, for a file larger than one read hands back.
+- `ErrReachesFile` (var) **internal** - ErrReachesFile is what Rulebook.Select's error matches, with ErrNotSelect, when the engine refuses a query that reaches for a file or an address.
 - `ErrRefused` (var) **internal** - ErrRefused is what a run's error matches, a step's through Steps or a folder Sandbox would not prepare, when what was asked does not fit, and so nothing was started.
 - `ErrRulebookRefused` (var) **internal** - ErrRulebookRefused is what Store.Load's error matches when it refuses the rulebook itself: no tables, a file not in the form a table names, a row that breaks a key, a check that returns a row.
 - `ErrRunOpen` (var) **internal** - ErrRunOpen is a file journal that holds an open run: one a killed process, or a roll-back that failed, left.
@@ -135,7 +136,7 @@ Listing sum: `9fa0aae65910b4d5ee9620e787f3f1f405a3838f532835c98f1289ddd0df2905`
 - `Plugins` (type) **internal**: `interface{}` - Plugins is the installed plugins of one root.
 - `Plugins.Judge` (method) **internal**: `func(m plugin.Tool) error` - Judge is what Open holds a manifest's content to past its bundle: the features it needs, the engine's judgement of it and the names a step's environment sets itself.
 - `Plugins.List` (method) **internal**: `func(ctx context.Context, root string) ([]model.PluginRef, error)` - List is the plugins installed under root, in the order of their name and then their version as bytes; none is a nil list and no error.
-- `Plugins.Open` (method) **internal**: `func(ctx context.Context, root string, ref model.PluginRef) (Plugin, error)` - Open is the plugin ref names, its manifest read and its module held to their digest, contract, features, imports and approval.
+- `Plugins.Open` (method) **internal**: `func(ctx context.Context, root string, ref model.PluginRef) (Plugin, error)` - Open is the plugin ref names, its manifest read and its module held to their digest, contract, features and approval.
 - `Plugins.OpenFrom` (method) **internal**: `func(ctx context.Context, from Bundles, root string, ref model.PluginRef) (Plugin, error)` - OpenFrom is Open with the bundle of ref read from the bundles from, once, and held to all that Open holds one to, this machine's approval included: a release a project is about to pin brings its plugins with it, before any lock of the project names them.
 - `Plugins.Try` (method) **internal**: `func(ctx context.Context, m plugin.Tool, wasm []byte) (Trial, error)` - Try is the module wasm of a bundle under test, which no lock names, compiled and held to what a plugin's module is as Open holds it (gragas plugin test, C5), with m the manifest the caller read, or the zero value where it read none: the grants a plan's step is held to.
 - `Ports` (type) **internal**: `` struct{Tree Tree `port:"required"`; Writer Writer `port:"required"`; Lock Lock `port:"required"`; History History `port:"required"`; Remote Remote `port:"required"`; Medium Medium `port:"required"`; Sandbox Sandbox `port:"optional"`; Schema Schema `port:"required"`; Clock Clock `port:"required"`; Assets Assets `port:"required"`; Terminal Terminal `port:"required"`; Owned Owned `port:"required"`; FileNames FileNames `port:"required"`; Trust Trust `port:"required"`; Steps Steps `port:"required"`; Bundles Bundles `port:"required"`; Plugins Plugins `port:"required"`; FileJournal FileJournal `port:"required"`; Dependencies Dependencies `port:"optional"`; Store Store `port:"required"`; Seals Seals `port:"required"`} `` - Ports is every port gragas reaches the world through, filled once by cmd/gragas and handed down.
@@ -314,7 +315,7 @@ Listing sum: `9fa0aae65910b4d5ee9620e787f3f1f405a3838f532835c98f1289ddd0df2905`
 - `ChangelogEntry` (type) **internal**: `` struct{Release string `json:"release"`; Entity string `json:"entity"`; Change ChangeKind `json:"change"`; Sentence string `json:"sentence,omitempty"`; ConsumerAction string `json:"consumer_action,omitempty"`; Remedy string `json:"remedy,omitempty"`; Diff string `json:"diff,omitempty"`} `` - ChangelogEntry is one change of one release, with what a project does about it (docs/spec.md S11, S75).
 - `ChangelogRelease` (type) **internal**: `struct{Version string; Date string; Bump string; Note string; Entries []ChangelogEntry; OnTrial []RuleID; Code []ListedChecker}` - ChangelogRelease is one release's entries.
 - `CheckFailed` (const) **internal**: `= "failed"` - CheckFailed is a check that ran and found something wrong.
-- `CheckNotAsked` (const) **internal**: `= "not asked"` - CheckNotAsked is a check the bundle asks nothing of: it is for an operation the manifest does not list in provides.
+- `CheckNotAsked` (const) **internal**: `= "not asked"` - CheckNotAsked is a check the bundle asks nothing of: it is for an operation the manifest does not list in provides, or it is C23 with no package of a build golden that a recording stands for.
 - `CheckNotRun` (const) **internal**: `= "not run"` - CheckNotRun is a check that did not run, and says why in its What.
 - `CheckPassed` (const) **internal**: `= "passed"` - CheckPassed is a check that ran and found nothing wrong.
 - `Checker` (type) **internal**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Tool string `json:"tool"`; Publisher string `json:"publisher"`; Tests string `json:"tests,omitempty"`; Licence string `json:"licence,omitempty"`; From string `json:"from,omitempty"`} `` - Checker is one declaration of checker code in a rulebook (S23, S3): the rulebook's own plugin, analyzer, pattern rule or policy, with its own tests, or an import's artifact the rulebook declares by reference.
@@ -2510,3 +2511,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `59e41b07d28744d3d097a82a3959fccd760b0b0f1399f8b5f28fa72af8248c96` model.ObservedEntry gains Suppress and Takes, both left out when empty, so explain ends an entry with the suppression comment of the tool and the places of the pin it takes.
 - step `45286fa55bbdae77fe15c95a2c4c9042c48fb617c6be0255500b217dcef5b3f0` port gains ErrListingLate, a listing of a source's tags that ended at the deadline, so init and upgrade say the host was not in time and nothing of an ssh agent. Experimental.
 - step `60ef3cee35f9d8ba6d516d6678be7d216e0e27dfd7a1278ecc42d3ec5dcd57f2` model.GateFinding has no Counts: each finding of a rule stands for that one rule. Internal.
+- step `8dfb6567aff3dd2a4ea5d70d5985c476b02d47b0bebb33ab9bd616d99cd63b01` port.ErrReachesFile, what Rulebook.Select's error matches for a query the engine refuses as reaching a file or an address, as one that would spill for want of memory is, so the refusal can say both. Internal.

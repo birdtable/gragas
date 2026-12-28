@@ -41,7 +41,9 @@ func (p *pluginTools) whyEach(failed []error) []string {
 // approved ends no run, since an approval is a person's act on each machine and
 // no rule needs the plugin. One that is only not installed is not named: a
 // plugin of another language need not be. Any other ends the run, for it cannot
-// be told from a tampered one, or no approval opens it.
+// be told from a tampered one, or no approval opens it. A module is compiled at
+// its plugin's first call, so one the host would refuse is not among failed:
+// where no rule calls its plugin it is not noticed.
 func (p *pluginTools) namingUnopened(ctx context.Context, root model.Root, bs []audit.Binding, failed []error, older string) []model.NotChecked {
 	var out, unapproved []model.NotChecked
 	said := map[string]bool{}

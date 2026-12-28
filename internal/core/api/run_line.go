@@ -88,7 +88,7 @@ func filledRunLine(tool string, m modelplugin.Tool, from runWords) (line, why st
 	if err != nil {
 		return none(modelplugin.Shown(err.Error()))
 	}
-	text, err := modelplugin.Fill(*m.Wiring.RunLine, map[string]string{
+	text, err := modelplugin.FillLine(*m.Wiring.RunLine, map[string]string{
 		"tool": tool, modelplugin.HoleBuild: name, modelplugin.HoleTable: from.Table,
 	})
 	if err != nil {

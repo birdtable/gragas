@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -23,19 +24,22 @@ func say(s string) mod {
 
 // scripted is a Codec whose answer is read from what the module wrote: an
 // answer that is a key of refusals is refused with its error, and any other
-// is the empty answer. It counts the requests it wrote: a module runs only on
-// a request, so the count is the most calls that can have reached a module.
+// is the empty answer.
 type scripted struct {
 	refusals map[string]error
-	written  atomic.Int64
 }
 
 var _ Codec = (*scripted)(nil)
 
 func (c *scripted) EncodeRequest(r plugin.Request) ([]byte, error) {
-	c.written.Add(1)
 	return []byte(r.Op), nil
 }
+
+// stoppedClock times the calls CallDone is told of, whose lengths no row
+// reads.
+type stoppedClock struct{}
+
+func (stoppedClock) Now() time.Time { return time.Unix(1, 0).UTC() }
 
 func (c *scripted) DecodePlan(data []byte, _ int, _ []string) (plugin.PlanResponse, error) {
 	return plugin.PlanResponse{}, c.refusals[string(data)]
@@ -86,8 +90,9 @@ func (a approvedBut) Approved(_ context.Context, d model.Digest) (bool, error) {
 // each failure of a call is a module that ends in it, or an answer the codec
 // refuses, since the host passes the codec's refusals on as they are:
 // ErrStepNotReady is the step runner's, planted here through the
-// codec. Ran counts the requests the codec wrote, which no call that runs no
-// code reaches.
+// codec. Ran counts the calls CallDone was told of, which are those that ran
+// a module: a request is written before the module is compiled, so a refused
+// one has a request and no run.
 func TestTheHostKeepsThePluginsContract(t *testing.T) {
 	t.Parallel()
 	contracttest.Plugins(t, pluginsFixture)
@@ -160,7 +165,10 @@ func pluginsFixture(t *testing.T) contracttest.PluginsFixture {
 		put(r, f.m)
 		failures = append(failures, contracttest.PluginFailure{Name: f.name, Ref: r, Call: plan, Is: f.is, As: f.as})
 	}
+	var ran atomic.Int64
 	h, err := New(Config{
+		CallDone: func(string, plugin.Op, time.Duration) { ran.Add(1) },
+		Clock:    stoppedClock{},
 		Bundles:  bundles,
 		Trust:    approvedBut{no: unapproved.Locked},
 		Judge:    func(plugin.Tool) error { return nil },
@@ -184,6 +192,6 @@ func pluginsFixture(t *testing.T) contracttest.PluginsFixture {
 		Refused:    refused,
 		Call:       plan,
 		Failures:   failures,
-		Ran:        func(model.PluginRef) int { return int(codec.written.Load()) },
+		Ran:        func(model.PluginRef) int { return int(ran.Load()) },
 	}
 }

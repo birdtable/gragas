@@ -1,0 +1,28 @@
+$ gragas tags
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  Add or remove a tag of the project's pin
+
+  USAGE
+
+    gragas tags [command] [--flags]
+
+  COMMANDS
+
+    add <tag> [--flags]     Add a tag to the project's pin
+    remove <tag> [--flags]  Remove a tag from the project's pin
+
+  FLAGS
+
+    --accessible            Plain questions (ACCESSIBLE)
+    --all                   Help lists every command, not only those that run
+                            here
+    --config                The settings file (GRAGAS_CONFIG)
+    -h --help               Help for tags
+    --json                  Answer in one JSON document
+    --no-color              No colour (NO_COLOR)
+    --plain                 Print plainly: nothing moves
+
+--- stderr

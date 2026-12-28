@@ -15,7 +15,7 @@ import (
 
 // Try is the module wasm of a bundle under test (gragas plugin test), held to
 // what a plugin's module is by the same code that holds an installed one at
-// Open: the host's one runtime, compile (C5) and, at every call, run with
+// its first call: the host's one runtime, compile (C5) and, at every call, run with
 // callContext's limits. It reads no lock and asks no digest and no approval:
 // the bundle's checks judge it, and nothing a trial answers is run, since
 // this package runs no step. m is the manifest the caller read, the grants a
@@ -31,26 +31,38 @@ func (h *Host) Try(ctx context.Context, m plugin.Tool, wasm []byte) (port.Trial,
 	if most := pluginbundle.DefaultBounds().Module; int64(len(wasm)) > most {
 		return nil, fmt.Errorf("%w: it is %d bytes, past the %d a module may hold", port.ErrModule, len(wasm), most)
 	}
-	o, err := h.compiled(ctx, m, wasm)
-	if err != nil {
+	o := &opened{host: h, opened: context.WithoutCancel(ctx), manifest: m, wasm: wasm}
+	if err := o.compile(ctx); err != nil {
 		return nil, err
 	}
 	return &trial{opened: o}, nil
 }
 
-// compiled is wasm compiled in the host's runtime and held by compile, as
-// the plugin of manifest m: what Open answers once the bundle is judged and
-// approved, and Try at once.
-func (h *Host) compiled(ctx context.Context, m plugin.Tool, wasm []byte) (*opened, error) {
-	rt, wasi, err := h.runtime(ctx)
-	if err != nil {
-		return nil, err
+// compile compiles o's module in the host's runtime and holds it to what a
+// plugin's module is, unless it has. A refusal is kept and answered at once by
+// every later call; a ctx that ended leaves o as it was.
+func (o *opened) compile(ctx context.Context) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.cm != nil {
+		return nil
 	}
-	cm, least, err := h.inTurn(ctx, rt, wasi, wasm)
-	if err != nil {
-		return nil, err
+	if o.refused != nil {
+		return o.refused
 	}
-	return &opened{host: h, rt: rt, cm: cm, least: least, opened: context.WithoutCancel(ctx), manifest: m}, nil
+	rt, wasi, err := o.host.runtime(ctx)
+	if err != nil {
+		return err
+	}
+	cm, least, err := o.host.inTurn(ctx, rt, wasi, o.wasm)
+	if err != nil {
+		if ctx.Err() == nil {
+			o.refused, o.wasm = err, nil
+		}
+		return err
+	}
+	o.rt, o.cm, o.least, o.wasm = rt, cm, least, nil
+	return nil
 }
 
 // inTurn is compile, one module of the host at a time, since each may take
@@ -72,6 +84,7 @@ func (h *Host) inTurn(ctx context.Context, rt wazero.Runtime, wasi map[string]ap
 	if limit == 0 {
 		limit = TimeLimit
 	}
+	h.compiles++
 	cm, least, err := compile(ctx, rt, wasi, wasm, limit)
 	if over := (*plugin.LimitError)(nil); errors.As(err, &over) && over.What == plugin.LimitTime {
 		if h.slow == nil {

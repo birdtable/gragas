@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -414,5 +415,48 @@ func TestProveRefusesALevelAndAWordItDoesNotKnow(t *testing.T) {
 		if gridAt(t, dir) != "" {
 			t.Errorf("%v: a usage error wrote proof/grid.json", args)
 		}
+	}
+}
+
+// TestAStoredProofOfOtherInputsIsProvedBackToItsBytes: a grid whose cells
+// state other inputs than the book gives is older than what it was proven on,
+// so check ends findings (1) and names the prove line, and prove --apply
+// writes the grid back byte for byte, after which check says what it said
+// before. The exit of that first check is the fixture's own and is not held
+// to a number: the check after the second proof is held to it. Risk: a stored
+// proof of other inputs read as current, or one that a new proof does not
+// bring back.
+func TestAStoredProofOfOtherInputsIsProvedBackToItsBytes(t *testing.T) {
+	t.Parallel()
+	dir, env := standinBook(t, "true")
+	serveProof(t, dir, env["GRAGAS_CONFIG"], "BAD\n", func(args ...string) result { return run(t, dir, env, args...) })
+	// check with no base ref is refused before it shows a finding
+	commitAll(t, dir, env)
+	gitIn(t, dir, env, "branch", gateBase)
+	env["GRAGAS_BASE_REF"] = gateBase
+	const stale = "older than what it was proven on"
+	said := func(r result) string { return recordRun.ReplaceAllString(r.stdout+r.stderr, "run${1}<id>") }
+	ends(t, "prove", run(t, dir, env, "prove", "--apply"), 0, "done")
+	grid := gridAt(t, dir)
+	if !strings.Contains(grid, `"pass"`) {
+		t.Fatalf("proof/grid.json holds no passing cell:\n%s", grid)
+	}
+	current := run(t, dir, env, "check")
+	// its closing line counts the proof findings, so it did judge
+	if got := flat(current.stdout + current.stderr); !strings.Contains(got, "proof finding") || strings.Contains(got, stale) {
+		t.Fatalf("check of the grid just proven: exit %d, want a judgement that calls nothing older:\n%s", current.code, said(current))
+	}
+	other := regexp.MustCompile(`"inputs": "sha256:[0-9a-f]{64}"`).ReplaceAllString(grid, `"inputs": "sha256:`+strings.Repeat("a", 64)+`"`)
+	if other == grid {
+		t.Fatalf("no cell's inputs were changed:\n%s", grid)
+	}
+	put(t, dir, map[string]string{"proof/grid.json": other})
+	ends(t, "check of other inputs", run(t, dir, env, "check"), 1, stale, "gragas prove --apply")
+	ends(t, "prove again", run(t, dir, env, "prove", "--apply"), 0, "done")
+	if got := gridAt(t, dir); got != grid {
+		t.Errorf("the second proof wrote another grid:\n%s\nwant:\n%s", got, grid)
+	}
+	if again := run(t, dir, env, "check"); again.code != current.code || said(again) != said(current) {
+		t.Errorf("check after the second proof: exit %d\n%s\nwant exit %d\n%s", again.code, said(again), current.code, said(current))
 	}
 }

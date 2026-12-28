@@ -25,6 +25,8 @@ type ciTools struct {
 	book      model.Book
 	inPlay    []audit.Binding
 	manifests map[string]plugin.Tool
+	// stood, where given, takes each rule that waived cleared and what by.
+	stood map[model.RuleID]string
 	// waived says whether an exception waives a rule, and waivers are the
 	// project's own, on the day today.
 	waived  func(rule string) (string, bool)
@@ -60,7 +62,7 @@ func commandInCI(tool string, m plugin.Tool, from runWords, mask func(string) st
 		return tabledInCI(tool, m, from, setting, mask)
 	}
 	if w := m.Wiring; w != nil && w.RunLine != nil {
-		line, err := plugin.Fill(*w.RunLine, map[string]string{"tool": tool})
+		line, err := plugin.FillLine(*w.RunLine, map[string]string{"tool": tool})
 		if err != nil || slices.Contains(strings.Fields(line), "--staged") {
 			return "", ""
 		}
@@ -136,6 +138,12 @@ func ownName(tool string, m plugin.Tool) string {
 // that names program.
 func (c ciTools) unwaived(ctx context.Context, in wiredProject, program string, must []model.RuleID) []model.RuleID {
 	return slices.DeleteFunc(slices.Clone(must), func(rule model.RuleID) bool {
+		if by, ok := c.waived(string(rule)); ok {
+			if c.stood != nil {
+				c.stood[rule] = by
+			}
+			return true
+		}
 		return slices.ContainsFunc(c.waivers, func(w model.Waiver) bool {
 			if project.WaiverMisses(w, rule, "", c.today) == "" {
 				return true
@@ -195,7 +203,7 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 	out, unknown := c.unplugged(ctx, in, places, mask, out)
 	out = c.ofOthers(in, places, mask, out)
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
-		must := mustHeldBy(c.book, c.inPlay, []string{tool}, c.waived)
+		must := mustHeldBy(c.book, c.inPlay, []string{tool}, noRow)
 		switch m := c.manifests[tool]; {
 		case takesTable(m):
 			var open []model.RuleID
@@ -253,13 +261,17 @@ func (c ciTools) unplugged(ctx context.Context, in wiredProject, places []string
 	}
 	slices.Sort(tools)
 	for _, tool := range slices.Compact(tools) {
-		must := mustHeldBy(c.book, c.inPlay, []string{tool}, c.waived)
+		must := mustHeldBy(c.book, c.inPlay, []string{tool}, noRow)
 		if len(must) == 0 {
 			continue
 		}
-		unknown = append(unknown, c.unwaived(ctx, in, "", must)...)
+		open := c.unwaived(ctx, in, "", must)
+		if len(open) == 0 {
+			continue
+		}
+		unknown = append(unknown, open...)
 		if said := slices.ContainsFunc(out.NotChecked, func(n model.NotChecked) bool { return n.Tool == tool }); flows && !said {
-			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether CI runs " + mask(tool) + ", which holds " + joinRules(must) + ", was not checked: no approved plugin of it says how it is run"})
+			out.NotChecked = append(out.NotChecked, model.NotChecked{Msg: "whether CI runs " + mask(tool) + ", which holds " + joinRules(open) + ", was not checked: no approved plugin of it says how it is run"})
 		}
 	}
 	return out, unknown

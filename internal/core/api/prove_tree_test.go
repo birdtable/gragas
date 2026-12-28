@@ -48,12 +48,19 @@ func TestAPairOfFoldersIsProvenByAPluginThatTakesOne(t *testing.T) {
 		{false, "b.go", nil, ""},
 	} {
 		pw := treeWorld(t, c.takes, c.also)
-		got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
+		var hints []string
+		ask := proveAsk(pw.root, true)
+		ask.Hint = func(s string) { hints = append(hints, s) }
+		got, err := coreapi.Prove(t.Context(), pw.ports, ask)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if held, _ := levelsOf(pw, "errs/a.go"); !slices.Equal(held, c.placed) {
 			t.Errorf("takes %t, %s: placed at %v, want %v", c.takes, c.also, held, c.placed)
+		}
+		said := slices.ContainsFunc(hints, func(s string) bool { return strings.Contains(s, "takes no pair of several files") })
+		if said == c.takes {
+			t.Errorf("takes %t: said before the run: %q", c.takes, hints)
 		}
 		if len(got.Cells) != 1 || got.Cells[0].Reached != c.proof {
 			t.Errorf("takes %t, %s: cells %+v, want one at %q", c.takes, c.also, got.Cells, c.proof)

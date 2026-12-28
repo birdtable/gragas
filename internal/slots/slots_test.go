@@ -23,8 +23,14 @@ rules:
     # slot rows end
 `
 
-func opts() slots.Options {
-	return slots.Options{Mark: slots.Mark, BaseName: "base.yml", ProjectName: "project.yml"}
+// join is base and the project file joined under Mark.
+func join(base, project string) (string, error) {
+	text, err := slots.Overrides([]byte(project), "project.yml")
+	if err != nil {
+		return "", err
+	}
+	got, err := slots.Join([]byte(base), text, slots.Options{Mark: slots.Mark, BaseName: "base.yml", ProjectName: "project.yml"})
+	return string(got), err
 }
 
 // TestAProjectsTextTakesTheSlotsPlaceAndTheRestIsTheBases: a named slot is the
@@ -34,11 +40,10 @@ func opts() slots.Options {
 // file a project owns.
 func TestAProjectsTextTakesTheSlotsPlaceAndTheRestIsTheBases(t *testing.T) {
 	t.Parallel()
-	got, err := slots.Join([]byte(base), []byte("flags: |\n  files: [\"$all\", \"!**/x/**\"]\nlinters-enable: |\n  - b\n"), opts())
+	s, err := join(base, "flags: |\n  files: [\"$all\", \"!**/x/**\"]\nlinters-enable: |\n  - b\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := string(got.Text)
 	if !strings.HasPrefix(s, slots.Mark) || strings.Contains(s, "from the rulebook") {
 		t.Errorf("the file opens %q, want Mark alone", strings.SplitAfter(s, "\n")[0])
 	}
@@ -52,96 +57,76 @@ func TestAProjectsTextTakesTheSlotsPlaceAndTheRestIsTheBases(t *testing.T) {
 	}
 }
 
-// TestTheSpansSayWhichLinesAreASlots: the line a slot's text lies on is in that
-// slot and every other is in none, so a check can say whether a difference lies
-// inside one. Risk: a span off by the mark line or by a replaced default.
-func TestTheSpansSayWhichLinesAreASlots(t *testing.T) {
-	t.Parallel()
-	got, err := slots.Join([]byte(base), []byte("flags: |\n  one\n  two\n"), opts())
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := strings.Split(string(got.Text), "\n")
-	for i, l := range lines {
-		in := got.In(i + 1)
-		switch strings.TrimSpace(l) {
-		case "one", "two":
-			if in != "flags" {
-				t.Errorf("line %d %q is in %q, want flags", i+1, l, in)
-			}
-		case "# default":
-			if in != "rows" {
-				t.Errorf("line %d %q is in %q, want rows", i+1, l, in)
-			}
-		case "linters:", "keep:", "rules:":
-			if in != "" {
-				t.Errorf("line %d %q is in %q, want none", i+1, l, in)
-			}
-		}
-	}
-}
-
-// TestABaseAndAProjectThatDoNotFitAreRefused: a slot never ended, named twice,
-// ended unbegun, text for a slot the base lacks and a required slot the base
-// lacks are each ErrSlots saying which. Risk: a misfit that writes a file.
+// TestABaseAndAProjectThatDoNotFitAreRefused: a slot never ended, begun inside
+// another, named twice or ended unbegun, text for a slot the base lacks and a
+// slot that is no text are each ErrSlots saying which, with the file. Risk: a
+// misfit that writes a file.
 func TestABaseAndAProjectThatDoNotFitAreRefused(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		base, project, says string
-		required            []string
+		base, project, file, says string
 	}{
-		"never ended": {"# slot a begin\n", "{}\n", "never ended", nil},
-		"twice":       {"# slot a begin\n# slot a end\n# slot a begin\n# slot a end\n", "{}\n", "twice", nil},
-		"unbegun":     {"# slot a end\n", "{}\n", "not begun", nil},
-		"unknown":     {"# slot a begin\n# slot a end\n", "b: x\n", "slot b", nil},
-		"required":    {"# slot a begin\n# slot a end\n", "{}\n", "slot r", []string{"r"}},
-		"not text":    {"# slot a begin\n# slot a end\n", "a: [1]\n", "not text", nil},
+		"never ended": {"# slot a begin\n", "{}\n", "base.yml", `line 1, slot "a": a slot is never ended`},
+		"inside":      {"# slot a begin\n# slot b begin\n# slot b end\n# slot a end\n", "{}\n", "base.yml", `line 1, slot "a": a slot is never ended`},
+		"twice":       {"# slot a begin\n# slot a end\n# slot a begin\n# slot a end\n", "{}\n", "base.yml", `line 3, slot "a": a slot name stands twice`},
+		"unbegun":     {"# slot a end\n", "{}\n", "base.yml", `line 1, slot "a": no open slot has that name`},
+		"unknown":     {"# slot a begin\n# slot a end\n", "b: x\n", "project.yml", `override "b": no open slot has that name`},
+		"not text":    {"# slot a begin\n# slot a end\n", "a: [1]\n", "project.yml", "slot a is not text"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			o := opts()
-			o.Required = tc.required
-			_, err := slots.Join([]byte(tc.base), []byte(tc.project), o)
-			if !errors.Is(err, slots.ErrSlots) || !strings.Contains(err.Error(), tc.says) {
-				t.Errorf("Join = %v, want ErrSlots saying %q", err, tc.says)
+			_, err := join(tc.base, tc.project)
+			if !errors.Is(err, slots.ErrSlots) || !strings.Contains(err.Error(), tc.file) || !strings.Contains(err.Error(), tc.says) {
+				t.Errorf("Join = %v, want ErrSlots naming %s and saying %q", err, tc.file, tc.says)
 			}
 		})
 	}
 }
 
-// TestTheCallerFillsTheSlotsItOwns: a slot Fill handles is its lines, not the
-// project's text or the default, and one it does not is the join's own. Risk: the
-// join of gragas's repository losing its table's blocks.
-func TestTheCallerFillsTheSlotsItOwns(t *testing.T) {
-	t.Parallel()
-	o := opts()
-	o.Fill = func(name, indent string, _ []string, _ string, _ bool) ([]string, bool, error) {
-		if name == "rows" {
-			return []string{indent + "# filled\n"}, true, nil
-		}
-		return nil, false, nil
-	}
-	got, err := slots.Join([]byte(base), []byte("rows: |\n  ignored\n"), o)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := string(got.Text)
-	if !strings.Contains(s, "    # filled\n") || strings.Contains(s, "ignored") || strings.Contains(s, "# default") || !strings.Contains(s, "files: [\"$all\"]\n") {
-		t.Errorf("the caller's slot or the default is wrong:\n%s", s)
-	}
-}
-
 // TestLintersEnableWithNoEndLineInTheBaseIsRefused: text for linters-enable
 // needs the base's end line of the list to go before, and a base with none is
-// refused naming it. Risk: a project's linters dropped without a word.
+// refused naming it, also where a slot's text of the project's holds that line.
+// Risk: a project's linters dropped without a word, or put into another list.
 func TestLintersEnableWithNoEndLineInTheBaseIsRefused(t *testing.T) {
 	t.Parallel()
 	bare := strings.Replace(base, "    # generated:linters:end\n", "", 1)
-	_, err := slots.Join([]byte(bare), []byte("linters-enable: |\n  - b\n"), opts())
-	if !errors.Is(err, slots.ErrSlots) || !strings.Contains(err.Error(), "generated:linters:end") {
-		t.Fatalf("Join = %v, want ErrSlots naming the end line", err)
+	for _, project := range []string{
+		"linters-enable: |\n  - b\n",
+		"linters-enable: |\n  - b\nflags: |\n  # generated:linters:end\n",
+	} {
+		_, err := join(bare, project)
+		if !errors.Is(err, slots.ErrSlots) || !strings.Contains(err.Error(), "base.yml has no \"# generated:linters:end\" line") {
+			t.Errorf("Join with %q = %v, want ErrSlots naming the end line the base lacks", project, err)
+		}
 	}
-	if _, err := slots.Join([]byte(bare), []byte("{}\n"), opts()); err != nil {
+	if _, err := join(bare, "{}\n"); err != nil {
+		t.Errorf("a project that names no linters-enable: %v, want none", err)
+	}
+}
+
+// TestASecondEndLineOfTheLintersIsRefused: where a slot's text of the project's
+// holds the line that ends the base's list of linters, text for linters-enable
+// is refused, whether the slot stands after that list or before it, and so is a
+// base with two. Without linters-enable nothing is looked for. Risk: a project's
+// linters put into another list than the base's.
+func TestASecondEndLineOfTheLintersIsRefused(t *testing.T) {
+	t.Parallel()
+	const second = "flags: |\n  # generated:linters:end\n"
+	before := "# slot flags begin\n# slot flags end\n" + strings.NewReplacer("  # slot flags begin\n", "", "  # slot flags end\n", "").Replace(base)
+	for name, tc := range map[string]struct{ base, project string }{
+		"after":       {base, second},
+		"before":      {before, second},
+		"in the base": {base + "# generated:linters:end\n", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := join(tc.base, tc.project+"linters-enable: |\n  - b\n")
+			if !errors.Is(err, slots.ErrSlots) || !strings.Contains(err.Error(), "has 2 \"# generated:linters:end\" lines, not one") {
+				t.Errorf("Join = %v, want ErrSlots saying the end line stands twice", err)
+			}
+		})
+	}
+	if _, err := join(base, second); err != nil {
 		t.Errorf("a project that names no linters-enable: %v, want none", err)
 	}
 }

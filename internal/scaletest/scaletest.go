@@ -28,17 +28,25 @@ import (
 )
 
 // seeds are the rows a rulebook is made of: once/ is written one time, area/
-// once for each area and rule/ once for each rule. In a row {area} is the
-// area's number, {rule} the rule's (in area/ the area's first rule's) and
-// {matcher} the number the database gives the area's matcher.
+// once for each area, rule/ once for each rule, paired/ for 22 rules of each
+// 100 and related/ for 26. In a row {area} is the area's number, {rule} the
+// rule's (in area/ the area's first rule's), {first} the area's first rule's,
+// {matcher} the number the database gives the area's matcher, {part} the
+// area's part, spelled in letters as a rule's id takes it, and {strength},
+// {status} and {scope} the rule's. A rule has one scope: every TypeScript file
+// for an area's first rule, the area's files for any other.
 //
 //go:embed testdata
 var seeds embed.FS
 
 const (
-	// rulesPerArea is how many rules one area holds. A file has its area's
+	// RulesPerArea is how many rules one area holds. A file has its area's
 	// rules and the first rule of every area, so 1 rule in 20 applies to all.
-	rulesPerArea = 20
+	RulesPerArea = 20
+	// Of an area's rules the first activeRules are active, the next trialRules
+	// on trial and the rest proposed, which apply to no file.
+	activeRules = 9
+	trialRules  = 2
 	// onceMatchers is the number of matchers once/ holds, which the database
 	// numbers before the first area's.
 	onceMatchers = 3
@@ -134,6 +142,15 @@ func FileRules(ctx context.Context, rb port.Rulebook, path string) (model.StoreR
 	return rows, nil
 }
 
+// RuleText asks rb for the statement and the reasoning of the rule id.
+func RuleText(ctx context.Context, rb port.Rulebook, id string) (model.StoreRows, error) {
+	rows, err := rb.Select(ctx, `SELECT r.statement, w.definition FROM rules r JOIN rule_reasoning w USING (rule_id) WHERE r.rule_id = ?`, id)
+	if err != nil {
+		return model.StoreRows{}, fmt.Errorf("scaletest: the text of %s: %w", id, err)
+	}
+	return rows, nil
+}
+
 // Search asks rb for the rules that match text best, best first.
 func Search(ctx context.Context, rb port.Rulebook, text string) ([]link.Match, error) {
 	found, err := link.SearchWords(ctx, rb, text)
@@ -146,20 +163,32 @@ func Search(ctx context.Context, rb port.Rulebook, text string) ([]link.Match, e
 // Written is a file a person writes in the first area.
 func (b Book) Written() string { return "src/area-1/view.ts" }
 
+// Committed is the files of a commit of n: the written file of each of the
+// first n areas, the widest a commit of n files spreads. Each file has its
+// own area's rules and shares the first rule of every area.
+func (b Book) Committed(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = "src/area-" + strconv.Itoa(i+1) + "/view.ts"
+	}
+	return out
+}
+
 // Generated is a file a tool writes there, which the first rule of every
 // area names in an exemption by its name.
 func (b Book) Generated() string { return "src/area-1/client.gen.ts" }
 
 // Applying is the number of rows that answer which rules apply to Written: the
-// first area's rules, and the first rule of each area, which has two scopes and
-// so a row for each.
-func (b Book) Applying() int { return min(b.rules, rulesPerArea) + 2*b.areas() - 1 }
+// first area's rules in force, its first rule among them, and the first rule of
+// each other area.
+func (b Book) Applying() int { return min(b.rules, activeRules+trialRules) + b.areas() - 1 }
 
-// ApplyingGenerated is that number for Generated: the first area's rules but
-// its first, which its exemption lifts there as it does each area's first.
-func (b Book) ApplyingGenerated() int { return min(b.rules, rulesPerArea) - 1 }
+// ApplyingGenerated is that number for Generated: the first area's rules in
+// force but its first, which its exemption lifts there as it does each area's
+// first.
+func (b Book) ApplyingGenerated() int { return min(b.rules, activeRules+trialRules) - 1 }
 
-func (b Book) areas() int { return (b.rules + rulesPerArea - 1) / rulesPerArea }
+func (b Book) areas() int { return (b.rules + RulesPerArea - 1) / RulesPerArea }
 
 // table is the rows of the file name: those written once, then each area's,
 // then each rule's.
@@ -169,7 +198,14 @@ func (b Book) table(name string) ([]byte, error) {
 	for _, part := range []struct {
 		folder       string
 		copies, step int // step is the rules from one copy's first to the next's
-	}{{"once", 1, 1}, {"area", b.areas(), rulesPerArea}, {"rule", b.rules, 1}} {
+		of           func(rule int) bool
+	}{
+		{"once", 1, 1, every},
+		{"area", b.areas(), RulesPerArea, every},
+		{"rule", b.rules, 1, every},
+		{"paired", b.rules, 1, paired},
+		{"related", b.rules, 1, related},
+	} {
 		seed, err := seeds.ReadFile("testdata/" + part.folder + "/" + name)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -178,7 +214,11 @@ func (b Book) table(name string) ([]byte, error) {
 			return nil, fmt.Errorf("%s: %w", part.folder, err)
 		}
 		for i := range part.copies {
-			if err := write(w, string(seed), i*part.step+1); err != nil {
+			rule := i*part.step + 1
+			if !part.of(rule) {
+				continue
+			}
+			if err := write(w, string(seed), rule); err != nil {
 				return nil, fmt.Errorf("%s: %w", part.folder, err)
 			}
 		}
@@ -186,24 +226,96 @@ func (b Book) table(name string) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
+// The shares are by the rule's number and no random one, so the same n makes
+// the same bytes.
+func every(int) bool { return true }
+
+func paired(rule int) bool { return rule*13%100 < 22 }
+
+// An area's first rule relates to none: it is the one the others relate to.
+func related(rule int) bool { return rule%RulesPerArea != 1 && rule*11%100 < 27 }
+
+// strengthOf is must for 80 rules of each 100, should for 10 and may for 10.
+func strengthOf(rule int) string {
+	switch rule % 10 {
+	case 8:
+		return "should"
+	case 9:
+		return "may"
+	}
+	return "must"
+}
+
+func statusOf(rule int) string {
+	switch at := (rule - 1) % RulesPerArea; {
+	case at < activeRules:
+		return "active"
+	case at < activeRules+trialRules:
+		return "trial"
+	}
+	return "proposed"
+}
+
+// partOf is the name of the area's part: "area" and its number in letters, a
+// to z, then aa, since a part's id holds no digit.
+func partOf(area int) string {
+	name := ""
+	for n := area; n > 0; n = (n - 1) / 26 {
+		name = string(rune('a'+(n-1)%26)) + name
+	}
+	return "area" + name
+}
+
+// scopeOf is the scope of the rule numbered rule.
+func scopeOf(rule int) string {
+	if rule%RulesPerArea == 1 {
+		return "typescript"
+	}
+	return "area-" + strconv.Itoa((rule-1)/RulesPerArea+1)
+}
+
+// globOf is the pattern of that scope.
+func globOf(rule int) string {
+	if rule%RulesPerArea == 1 {
+		return "**/*.ts"
+	}
+	return "src/area-" + strconv.Itoa((rule-1)/RulesPerArea+1) + "/**"
+}
+
 // write writes each row of seed for the rule numbered rule.
 func write(w *jsonl.Writer, seed string, rule int) error {
-	area := (rule-1)/rulesPerArea + 1
+	area := (rule-1)/RulesPerArea + 1
 	rows := strings.NewReplacer(
 		"{area}", strconv.Itoa(area),
+		"{part}", partOf(area),
+		"{scope}", scopeOf(rule),
+		"{glob}", globOf(rule),
 		"{rule}", strconv.Itoa(rule),
+		"{first}", strconv.Itoa((area-1)*RulesPerArea+1),
+		"{strength}", strengthOf(rule),
+		"{status}", statusOf(rule),
 		"{matcher}", strconv.Itoa(area+onceMatchers),
 	).Replace(seed)
-	r := jsonl.NewReader(strings.NewReader(rows))
+	return eachRow(strings.NewReader(rows), func(row json.RawMessage) error {
+		if err := w.Write(row); err != nil {
+			return fmt.Errorf("write a row: %w", err)
+		}
+		return nil
+	})
+}
+
+// eachRow hands do each line of in, read into a new T.
+func eachRow[T any](in io.Reader, do func(T) error) error {
+	r := jsonl.NewReader(in)
 	for {
-		var row json.RawMessage
+		var row T
 		if err := r.Next(&row); errors.Is(err, io.EOF) {
 			return nil
 		} else if err != nil {
 			return fmt.Errorf("read a row: %w", err)
 		}
-		if err := w.Write(row); err != nil {
-			return fmt.Errorf("write a row: %w", err)
+		if err := do(row); err != nil {
+			return err
 		}
 	}
 }

@@ -20,6 +20,7 @@ Every command gragas has, from the one registry the program is built from. Any c
 | explain | B | listing | nothing | done | explain |
 | query | B | listing | nothing | done, refused, not ready | query |
 | schema | A | listing | nothing | done | schema |
+| tags (add, remove) | P | plan | .gragas/pin.json, .gragas/presets/<tool>/ files and lock.json where a part tag changes | done, declined, refused, not ready | plan |
 | preset | B | plan | presets/<tool>/ files, upstream/<tool>.flat.json, .gragas/presets/<tool>/ files and lock.json in a project | done, findings, declined, refused, not ready | plan |
 | docs | B | listing | the files of --out that rendering-manifest.json names, rendering-manifest.json | done, findings, declined, not ready, refused | docs |
 | explorer | B | listing | the files of --out that rendering-manifest.json names, rendering-manifest.json | done, refused, not ready | explorer |

@@ -21,6 +21,7 @@ internal/cli/cmd/release
 internal/cli/cmd/rule
 internal/cli/cmd/schema
 internal/cli/cmd/status
+internal/cli/cmd/tags
 internal/cli/cmd/tools
 internal/cli/cmd/upgrade
 internal/cli/cmd/validate

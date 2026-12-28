@@ -347,3 +347,27 @@ func TestJudgeHoldsDeliveryToPlaceAndExtends(t *testing.T) {
 		}
 	}
 }
+
+// A quoted glob in a line and the feature quoted-glob are held together.
+func TestJudgeHoldsAQuotedGlobToItsFeature(t *testing.T) {
+	t.Parallel()
+	glob, plain := `stylelint "**/*.css"`, "stylelint ."
+	for _, c := range []struct {
+		name  string
+		line  *string
+		needs []string
+		path  string
+	}{
+		{"both", &glob, []string{plugin.FeatureQuotedGlob}, ""},
+		{"neither", &plain, nil, ""},
+		{"no feature", &glob, nil, "/wiring"},
+		{"the feature alone", &plain, []string{plugin.FeatureQuotedGlob}, "/needs/0"},
+	} {
+		m := extending()
+		m.Wiring, m.Needs = &plugin.Wiring{RunLine: c.line}, c.needs
+		err := plugins.Judge(m)
+		if (err == nil) != (c.path == "") || err != nil && !strings.Contains(err.Error(), c.path) {
+			t.Errorf("%s: %v, want a refusal at %q", c.name, err, c.path)
+		}
+	}
+}

@@ -106,9 +106,13 @@ type Job struct {
 	// code it stands for is here, so a cell is stale once that code changes.
 	// A checker missing from it is keyed as no code.
 	Checkers map[string]model.Digest
-	// Switches are the options the config has on, by name: what a fail may be
+	// Switches are the boolean options the config binds one way, by name: what a
+	// fail may be
 	// told apart by. None is a tool with no such options.
 	Switches []string
+	// Both are the options bound true by one rule and false by another, which are
+	// never switched.
+	Both []string
 	// Resolve, when not the zero Link, is the folder the tool finds what the
 	// config imports in, linked into every folder of the job. Resolved is
 	// what stands for it in each cell's key: the packages found there, each

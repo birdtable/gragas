@@ -85,3 +85,29 @@ func TestABindOfTwoFoldersStandsAtTheFileTheyDifferIn(t *testing.T) {
 		}
 	}
 }
+
+// TestABindOfAStandingPairSaysWhetherItsSidesAreFolders: a bind that makes no
+// pair asks the tool with what the pair it names holds, so a plugin that takes
+// no folders refuses one that stands there.
+// Risk: a binding written that prove cannot run.
+func TestABindOfAStandingPairSaysWhetherItsSidesAreFolders(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		good   string
+		folder bool
+	}{{"pairs/go.style.1/1/good.go", false}, {"pairs/go.style.1/1/good/a.go", true}} {
+		files := stepBook(stepRule(model.Must, model.Trial))
+		files[c.good] = "package good\n"
+		_, p, root := stepWorld(t, files, nil)
+		var folders []bool
+		has := func(_ context.Context, _ model.Binding, folder bool) ([]plugin.Entry, []string, error) {
+			folders = append(folders, folder)
+			return []plugin.Entry{{Key: "errorlint", On: true}}, nil, nil
+		}
+		req := model.BindStoredRule{ID: "go.style.1", Binding: model.Binding{Tool: "golangci-lint", Key: "errorlint", Pair: 1}}
+		_, err := coreapi.PlanRuleBind(context.Background(), p, coreapi.BindAsk{Root: root, Who: "me", Record: barred, Entries: has}, req)
+		if err != nil || !slices.Equal(folders, []bool{c.folder}) {
+			t.Errorf("%s: the tool was asked with folder %v, %v; want %t", c.good, folders, err, c.folder)
+		}
+	}
+}

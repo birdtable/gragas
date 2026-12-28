@@ -367,6 +367,8 @@ func (s *session) notProved(err error) ending {
 		return ending{word: model.NotReady, what: err.Error(), next: next, prose: coreapi.PluginProse(err)}
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
 		return ending{word: model.NotReady, what: err.Error() + ". prove proves a rulebook's bindings", next: "gragas init"}
+	case errors.Is(err, coreapi.ErrNoCheckerFiles):
+		return ending{word: model.NotReady, what: err.Error(), next: "gragas prove"}
 	case errors.Is(err, coreapi.ErrNoPlugin):
 		return ending{word: model.NotReady, what: coreapi.Reason(err), next: "gragas plugin add <folder>"}
 	case errors.As(err, &findings):

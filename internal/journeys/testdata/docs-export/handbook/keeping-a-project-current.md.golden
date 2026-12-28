@@ -21,6 +21,18 @@ gragas preset --check    fail where a placed file differs
 gragas preset --apply    write what is missing
 ```
 
+## Change the project's tags
+
+The pin's tags say what kind of program the project is, and so which rules apply. `gragas tags` adds or removes one, written `dimension:name`, from the tags the rulebook declares:
+
+```text
+gragas tags add <tag>                    the rules that would begin to apply
+gragas tags add <tag> --apply            write the pin
+gragas tags remove <tag> --apply         take it out
+```
+
+Where a part tag changes in a project of a release, the plan also writes the files that release places.
+
 ## Record an exception
 
 A waiver is the team's record that a rule does not hold for a path until a date. It takes a reason, a kind, an owner and an expiry:

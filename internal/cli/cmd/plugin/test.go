@@ -29,7 +29,9 @@ test, and nothing it answers is run. None of the steps a plan answers is
 run, a program it names is held to the grants and the path rules (C13)
 and never started. A check that cannot run says why; none is faked. A
 check for an operation the manifest does not provide is not asked, names
-the operation, and counts toward done. A bundle that fails a check ends
+the operation, and counts toward done. C23 reads a package of a build
+golden with a recorded run of its own files alone: the others are counted
+as not compared, and with none compared C23 is not asked. A bundle that fails a check ends
 on findings; one where none failed and a check that applies did not run
 ends not ready. It reads the bundle and writes nothing.
 

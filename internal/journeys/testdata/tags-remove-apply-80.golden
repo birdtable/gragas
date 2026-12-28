@@ -1,0 +1,7 @@
+$ gragas tags remove kind:service --apply
+--- exit 0
+--- stdout
+gragas  v1.2.3 (abc1234) go<version>
+
+  done       2 files written, run <run>
+--- stderr

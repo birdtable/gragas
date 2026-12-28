@@ -292,9 +292,9 @@ func releaseCallLimitProblems(taskfile, script string) []string {
 }
 
 // scanOnlyProblems is what is wrong with the dispatch that runs the scan alone: the input scan is not a boolean that is
-// off by default; the job nightly, whose "nightly / deps" the release reads, is skipped by something or does not hand the
-// input to go-nightly's scan-only; release-dry-run is not skipped by it alone; the scan reads less than the three
-// systems; or another job takes the name nightly.
+// off by default; the job nightly, whose "nightly / deps" the release reads, has an if, or does not hand the input to
+// go-nightly's scan-only; release-dry-run is not skipped by it; the scan reads less than the three systems; or another
+// job takes the name nightly.
 func scanOnlyProblems(w longRuns) []string {
 	var out []string
 	if in, ok := w.On.Dispatch.Inputs["scan"]; !ok || in.Type != "boolean" || in.Default != false {
@@ -302,7 +302,7 @@ func scanOnlyProblems(w longRuns) []string {
 	}
 	night := w.Jobs["nightly"]
 	if night.If != "" {
-		out = append(out, "job nightly has an if, so a run may leave the scan out: "+strconv.Quote(night.If))
+		out = append(out, "job nightly may leave the scan or the night out: its if is "+strconv.Quote(night.If))
 	}
 	if night.With["scan-only"] != "${{ inputs.scan }}" {
 		out = append(out, "job nightly does not set scan-only to the input scan alone")
@@ -311,7 +311,7 @@ func scanOnlyProblems(w longRuns) []string {
 		out = append(out, "job nightly is named "+night.Name+", not nightly")
 	}
 	if got := w.Jobs["release-dry-run"].If; got != "${{ !inputs.scan }}" {
-		out = append(out, "job release-dry-run is not skipped by the input scan alone: its if is "+strconv.Quote(got))
+		out = append(out, "job release-dry-run is not skipped by the input scan: its if is "+strconv.Quote(got))
 	}
 	for _, name := range slices.Sorted(maps.Keys(w.Jobs)) {
 		if name != "nightly" && w.Jobs[name].Name == "nightly" {
@@ -457,6 +457,57 @@ func TestTheNightlyReportsAndKeepsItself(t *testing.T) {
 		var pw longRuns
 		ciDocInto(t, planted, &pw)
 		if len(longRunsProblems(pw)) == 0 {
+			t.Errorf("plant %q: judged sound", plant.name)
+		}
+	}
+}
+
+var measureRun = regexp.MustCompile(`cmd: go test \./cmd/gragas -run '\^(\w+)\$' -count=1 -v `)
+
+// measureProblems is what is wrong with the way from the night to the timing of the store: the nightly's row, on Linux
+// alone (no systems), and the target's section of the Taskfile, beside the test file that holds its test: go test
+// passes when -run matches nothing, and the test measures nothing without its machine.
+func measureProblems(entries []extraCheck, taskfile, tests string) []string {
+	var out []string
+	rows := 0
+	for _, e := range entries {
+		if e.Task == "ci-measure" && len(e.Systems) == 0 && string(e.Timeout) == "30" {
+			rows++
+		}
+	}
+	if rows != 1 {
+		out = append(out, "the nightly has no one extra check ci-measure, on Linux alone, of 30 minutes")
+	}
+	_, section, _ := strings.Cut(taskfile, "\n  ci-measure:\n")
+	section, _, _ = strings.Cut(section, "\n\n")
+	if m := measureRun.FindStringSubmatch(section); m == nil || !strings.Contains(tests, "func "+m[1]+"(t *testing.T)") {
+		out = append(out, "ci-measure runs no test that cmd/gragas/scale_test.go holds, alone and with -v")
+	}
+	if !strings.Contains(section, "GRAGAS_MEASURE_MACHINE: github-ubuntu-latest\n") {
+		out = append(out, "ci-measure names no machine, so its test times nothing")
+	}
+	return out
+}
+
+// TestTheMeasureRunsTheTestThatTimesTheStore holds the night's row ci-measure to a test that exists and a machine that
+// is named. Risk: a lost row, a renamed test or a lost variable leaves the night green with no figure.
+func TestTheMeasureRunsTheTestThatTimesTheStore(t *testing.T) {
+	t.Parallel()
+	workflow, taskfile, tests := read(t, longRunsFile), read(t, "Taskfile.yml"), read(t, "cmd/gragas/scale_test.go")
+	for _, p := range measureProblems(nightlyEntries(t, workflow), taskfile, tests) {
+		t.Error(p)
+	}
+	for _, plant := range []struct{ name, from, to string }{
+		{"the row gone", `{"task": "ci-measure"`, `{"task": "ci-measure-gone"`},
+		{"the row on Windows", `{"task": "ci-measure", `, `{"task": "ci-measure", "systems": ["windows-latest"], `},
+		{"a test that is gone", "WithinItsFloors$", "WithinTheirFloors$"},
+		{"no machine", "GRAGAS_MEASURE_MACHINE:", "GRAGAS_MACHINE:"},
+	} {
+		wf, tf := strings.Replace(workflow, plant.from, plant.to, 1), strings.Replace(taskfile, plant.from, plant.to, 1)
+		if wf == workflow && tf == taskfile {
+			t.Fatalf("plant %q changes nothing: its text is gone", plant.name)
+		}
+		if len(measureProblems(nightlyEntries(t, wf), tf, tests)) == 0 {
 			t.Errorf("plant %q: judged sound", plant.name)
 		}
 	}

@@ -183,14 +183,30 @@ func newRigWithin(t *testing.T, manifest, module []byte, features []string, limi
 	return r
 }
 
-// open is the host's Open of standin.
+// open is the host's Open of standin, then the compile its first call would
+// make, so a row sees either's refusal. It answers no plugin beside one.
 func (r *rig) open(t *testing.T) (port.Plugin, error) {
 	t.Helper()
 	p, err := r.host.Open(t.Context(), root, standinRef())
-	if err == nil {
-		t.Cleanup(func() { _ = p.Close() })
+	if err != nil {
+		return nil, err
 	}
-	return p, err
+	t.Cleanup(func() { _ = p.Close() })
+	if err := readied(t, t.Context(), p); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// readied compiles p, which the host's Open answered, under ctx, as its first
+// call would.
+func readied(t *testing.T, ctx context.Context, p port.Plugin) error {
+	t.Helper()
+	o, ok := p.(*opened)
+	if !ok {
+		t.Fatalf("Open answered %T", p)
+	}
+	return o.ready(ctx)
 }
 
 // TestOpenRefusesBeforeAnyCodeRuns: each fault planted in a bundle that opens
@@ -347,6 +363,9 @@ func TestAHostsOwnTimeLimitHoldsItsCalls(t *testing.T) {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { _ = p.Close() })
+			if err := readied(t, compiling, p); err != nil {
+				t.Fatal(err)
+			}
 			return func(ctx context.Context) error {
 				_, err := p.Entries(ctx, plugin.EntriesRequest{})
 				return err

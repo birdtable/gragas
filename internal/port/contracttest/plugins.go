@@ -240,8 +240,13 @@ func openRefused(t *testing.T, f PluginsFixture, name string, want error) {
 	before := pluginRan(f, ref)
 	p, err := opens(t, f, name)(t.Context(), ref)
 	if p != nil {
-		closeLogged(t, p)
-		t.Errorf("%s of a refused plugin answered one", name)
+		defer closeLogged(t, p)
+		// A module's refusal may wait for the plugin's first call.
+		if err == nil && errors.Is(want, port.ErrModule) {
+			err = f.Call(t.Context(), p)
+		} else {
+			t.Errorf("%s of a refused plugin answered one", name)
+		}
 	}
 	if !errors.Is(err, want) {
 		t.Errorf("%s = %v, want %v", name, err, want)
@@ -326,8 +331,12 @@ func pluginsCalls(t *testing.T, build func(t *testing.T) PluginsFixture) {
 	t.Run("a call that succeeds answers no error", func(t *testing.T) {
 		f := build(t)
 		p := openPlugin(t, f, f.Installed[0])
+		before := pluginRan(f, f.Installed[0])
 		if err := f.Call(t.Context(), p); err != nil {
 			t.Errorf("the fixture's call = %v, want it to succeed", err)
+		}
+		if after := pluginRan(f, f.Installed[0]); after <= before {
+			t.Errorf("a call that succeeded left the count of runs at %d, from %d", after, before)
 		}
 	})
 	t.Run("the manifest is read at Open and is no call", func(t *testing.T) {

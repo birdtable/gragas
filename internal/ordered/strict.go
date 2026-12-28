@@ -1,8 +1,14 @@
 package ordered
 
 import (
+	"errors"
+
 	"go.yaml.in/yaml/v3"
 )
+
+// ErrAliasKey is the refusal of a key written as an alias, which a tool of the
+// project may read as another word than the one it stands for.
+var ErrAliasKey = errors.New("a key is written as an alias (*name)")
 
 // ParseStrict reads one YAML document from a source the engine does not
 // control, such as an adapter document of a rulebook or a project. It is
@@ -21,7 +27,8 @@ func ParseStrict(data []byte) (any, error) {
 
 // ParseAliased reads one YAML document a project owns and a tool of its own
 // reads with anchors, such as a Taskfile that shares a vars block between
-// tasks. It is ParseStrict with the anchor and the alias allowed: a merge key,
+// tasks. It is ParseStrict with the anchor allowed, and the alias where it is a
+// value: a key written as an alias is refused (ErrAliasKey), and a merge key,
 // an explicit tag and a key written twice in one mapping are refused as there.
 // An alias is expanded where it stands, within the budget ParseYAML holds it
 // to (the larger of six nodes and scalar bytes for each byte of the document
@@ -55,8 +62,8 @@ func parseChecked(data []byte, aliases, textKeys bool) (any, error) {
 }
 
 // plain refuses, below n, each node that names or reuses another (unless
-// aliases allows the anchor and the alias) and each key written twice in one
-// mapping. An alias is not followed: the node it stands for is checked where
+// aliases allows the anchor and the alias), each key that is not written out
+// as one word and each key written twice in one mapping. An alias is not followed: the node it stands for is checked where
 // it is written.
 func plain(n *yaml.Node, depth int, aliases bool) error {
 	if depth > maxDepth {
@@ -77,6 +84,11 @@ func plain(n *yaml.Node, depth int, aliases bool) error {
 	}
 	seen := map[string]int{}
 	for i, c := range n.Content {
+		if n.Kind == yaml.MappingNode && i%2 == 0 {
+			if err := writtenKey(c, aliases); err != nil {
+				return err
+			}
+		}
 		if err := plain(c, depth+1, aliases); err != nil {
 			return err
 		}
@@ -89,4 +101,13 @@ func plain(n *yaml.Node, depth int, aliases bool) error {
 		seen[c.Value] = c.Line
 	}
 	return nil
+}
+
+// writtenKey refuses a mapping's key that is an alias, or that is a mapping or
+// a list, before anything inside it is read or named.
+func writtenKey(k *yaml.Node, aliases bool) error {
+	if k.Kind == yaml.AliasNode && aliases {
+		return syntaxAt(k.Line, "%w; write the key out", ErrAliasKey)
+	}
+	return keyKind(k)
 }

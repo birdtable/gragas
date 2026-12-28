@@ -161,6 +161,11 @@ func CheckTiers(in TierInput) Result {
 	default:
 		v, err := ordered.ParseAliased(c.Data)
 		doc, ok := v.(*ordered.Map)
+		if refused := (*ordered.SyntaxError)(nil); errors.Is(err, ordered.ErrAliasKey) && errors.As(err, &refused) {
+			// a Taskfile that can't be judged fails the tier
+			t.add(in.Tiers.Rules.Tier, "taskfile", refused.Line, c.File+" is not read: "+refused.Detail)
+			return res
+		}
 		if err != nil || !ok {
 			res.NotChecked = append(res.NotChecked, NotChecked{Tool: TaskTool, Why: fmt.Sprintf("%s cannot be read as a mapping: %v", c.File, err)})
 			return res

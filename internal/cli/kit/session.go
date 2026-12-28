@@ -161,6 +161,10 @@ type Plans interface {
 	// it holds to the one its pin names, both from the releases cache. This
 	// build writes nothing: the plan is shown and the run ends declined.
 	Upgrade(ctx context.Context, cmd Cmd) int
+	// Tags plans adding tag to the project's pin, or with remove taking it
+	// out. A tag that is there already, or is not there to take out, ends
+	// done, with nothing to do.
+	Tags(ctx context.Context, cmd Cmd, tag string, remove bool) int
 	// Ledgers are the plans of the project's two ledgers, the waivers and the
 	// baselines.
 	Ledgers

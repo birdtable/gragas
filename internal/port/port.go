@@ -125,7 +125,7 @@ var ErrUnavailable = errors.New("this platform cannot serve that")
 // ErrRefused is what a run's error matches, a step's through Steps or a
 // folder Sandbox would not prepare, when what was asked does not fit, and so
 // nothing was started.
-var ErrRefused = errors.New("the call does not fit its shape")
+var ErrRefused = errors.New("it is refused")
 
 // ErrNotHeld is what a step's run matches, beside ErrRefused, when the
 // step is held to a memory limit that this system can neither hold the run's

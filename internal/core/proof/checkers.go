@@ -20,7 +20,7 @@ const MostCheckerFile = 8 << 20
 
 // CheckerCode is the digest of the checker code each binding of rules names,
 // by the checker's name: every file below checkers/<name>/ in root, the
-// rulebook's folder, in every scope, since a tool loads an untracked file as
+// repository's for a rulebook kept in tables and else its own folder, in every scope, since a tool loads an untracked file as
 // readily as a tracked one; each by its path below that folder and its bytes,
 // in path order, each part framed by its length. A checker whose folder holds
 // no file, or is not there, has the digest of no files. A checker an import
@@ -49,6 +49,10 @@ func CheckerCode(say Say, tree port.Tree, root model.Root, rules []model.Rule) (
 	}
 	return out, nil
 }
+
+// NoCheckerCode is the digest of a checker whose folder holds no file, or is
+// not there.
+func NoCheckerCode() model.Digest { return model.Digest(digest.Prefixed([]byte("1:0"))) }
 
 // checkerDigest is the digest of the files below checkers/<name>/ in root.
 func checkerDigest(say Say, tree port.Tree, root model.Root, name string) (model.Digest, error) {
