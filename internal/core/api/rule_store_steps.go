@@ -20,10 +20,11 @@ import (
 
 // PlanRulePromote plans the step up of a rule, on a decision the rulebook
 // holds: a must or a should goes from proposed to trial, and from trial to
-// active once a release has shipped it on trial and no more releases than
-// trial_releases have; a may goes straight to active. A rule with no source,
-// or with no example pair where it needs one, is refused, and what is missing
-// is named.
+// active once a release has shipped it on trial. It is refused when more
+// releases than trial_releases have and the trial is not shown to be younger
+// than release.TrialDays. A may goes straight to active. A rule with no
+// source, or with no example pair where it needs one, is refused, and what is
+// missing is named.
 func PlanRulePromote(ctx context.Context, p port.Ports, ask model.ChangeAsk, who string, record Liner, req model.PromoteStoredRule) (*model.RuleStorePlan, error) {
 	b, err := readRuleBook(p, ask, who, record)
 	if err != nil {
@@ -166,7 +167,7 @@ func (b *ruleStoreBook) nextStatus(ctx context.Context, p port.Ports, r ruleLine
 		// gate's finding says to promote
 		if shipped, past := release.TrialPassed(chain, rule, tagged, row.TrialReleases+1, p.Clock.Now()); past {
 			return r.Status, &model.RuleRefused{
-				Msg:  fmt.Sprintf("the trial of %s is past its window of %d releases: %d have shipped it", r.ID, row.TrialReleases, len(shipped)),
+				Msg:  fmt.Sprintf("the trial of %s is past its window of %d releases: %d have shipped it, and the trial is not shown to be younger than %d days", r.ID, row.TrialReleases, len(shipped), release.TrialDays),
 				Hint: "retire it",
 			}
 		}
