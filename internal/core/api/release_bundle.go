@@ -127,7 +127,7 @@ func AssembleBundle(ctx context.Context, p port.Ports, ask BundleAsk) (model.Bun
 		// identity and its release name the same one
 		book.Identity.Version = ask.Release.Version
 	}
-	held, err := link.Derive(book, proof.Truths(book, g.Cells), chain)
+	held, err := ViewStanding(ctx, p, rep.files, book, proof.Truths(book, g.Cells), chain)
 	if err != nil {
 		return model.Bundle{}, fmt.Errorf("derive what is held: %w", err)
 	}

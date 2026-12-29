@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 func covBind(tool, key string, rung model.Rung) model.Binding {
@@ -16,13 +17,43 @@ func covRule(id string, bs ...model.Binding) model.Rule {
 	return model.Rule{ID: model.RuleID(id), Status: model.Active, Strength: model.Must, Bindings: bs, Pairs: []model.Pair{{Number: 1}}}
 }
 
-func covered(t *testing.T, rules []model.Rule, g model.Grid, up map[string]model.Upstream) model.Coverage {
+// heldOf is the standing of rules as link.StandingQuery and link.HeldRows give
+// it on the fake store, which cmd/gragas holds to the view.
+func heldOf(t *testing.T, rules []model.Rule, grid model.Grid, chain model.Chain) []model.Held {
 	t.Helper()
-	book := model.Book{Rules: rules}
-	held, err := link.Derive(book, g, model.Chain{})
+	q, params, err := link.StandingQuery(rules, grid, chain)
 	if err != nil {
 		t.Fatal(err)
 	}
+	rb, err := porttest.EmptyRulebook(t.Context(), porttest.NewWorld(t).Ports())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rb.Close() }()
+	got, err := rb.Select(t.Context(), q, params...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held, err := link.HeldRows(rules, got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return held
+}
+
+// cells is the grid saying t of the bindings of r at the given places.
+func cells(r model.Rule, t model.Truth, at ...int) model.Grid {
+	g := model.Grid{}
+	for _, i := range at {
+		g[r.Bindings[i].Ref(r.ID)] = t
+	}
+	return g
+}
+
+func covered(t *testing.T, rules []model.Rule, g model.Grid, up map[string]model.Upstream) model.Coverage {
+	t.Helper()
+	book := model.Book{Rules: rules}
+	held := heldOf(t, book.Rules, g, model.Chain{})
 	return link.Coverage(book, held, up)
 }
 

@@ -265,24 +265,21 @@ func TestDeriveBlocksTheBindingsOfAnOpenConflict(t *testing.T) {
 		}
 	}
 	chain := model.Chain{Conflicts: link.Conflicts(book, nil)}
-	rows, err := link.Derive(book, grid, chain)
-	if err != nil {
-		t.Fatal(err)
-	}
+	rows := heldOf(t, book.Rules, grid, chain)
 	if got := rows[0].String(); got != "planned, blocked" {
 		t.Errorf("the rule whose only binding is in the conflict reads %q, want planned, blocked", got)
 	}
 	if got := rows[1].String(); got != "enforced, blocked" {
 		t.Errorf("the rule with another proven binding reads %q, want enforced, blocked", got)
 	}
-	clean, _ := link.Derive(book, grid, model.Chain{})
+	clean := heldOf(t, book.Rules, grid, model.Chain{})
 	if got := clean[0].String(); got != "enforced" || strings.Contains(clean[1].String(), "blocked") {
 		t.Errorf("the plant (an empty chain) reads %q and %q, want nothing blocked", got, clean[1].String())
 	}
 	resolved := chain
 	resolved.Conflicts = []model.Conflict{chain.Conflicts[0]}
 	resolved.Conflicts[0].Winner = "a.b.2"
-	if rows, _ := link.Derive(book, grid, resolved); rows[0].Has(model.MarkBlocked) {
+	if rows := heldOf(t, book.Rules, grid, resolved); rows[0].Has(model.MarkBlocked) {
 		t.Errorf("a resolved conflict still blocks: %s", rows[0])
 	}
 }

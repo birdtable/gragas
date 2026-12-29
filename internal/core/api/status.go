@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/birdtable/gragas/internal/core/format"
-	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/model"
@@ -114,7 +113,7 @@ func statusRead(ctx context.Context, p port.Ports, start, pinFile string, ask St
 	if err != nil {
 		return none, fmt.Errorf("read the proof grid: %w", err)
 	}
-	held, err := link.Derive(rep.Book, proof.Truths(rep.Book, grid.Cells), model.Chain{})
+	held, err := ViewStanding(ctx, p, rep.files, rep.Book, proof.Truths(rep.Book, grid.Cells), model.Chain{})
 	if err != nil {
 		return none, fmt.Errorf("%w: %w", ErrNotReady, err)
 	}

@@ -40,7 +40,7 @@ func gridWorld(t *testing.T, files map[string]string) (proof.Decode, *porttest.W
 }
 
 // TestTheProofGridFileDecidesTheStandingOfARule: the grid read from proof/grid.json
-// is what link.Derive reads. A passing cell makes the rule enforced, a failing
+// is what the standing query reads. A passing cell makes the rule enforced, a failing
 // cell marks it unproven, and no grid file leaves it planned.
 func TestTheProofGridFileDecidesTheStandingOfARule(t *testing.T) {
 	t.Parallel()
@@ -78,9 +78,22 @@ func TestTheProofGridFileDecidesTheStandingOfARule(t *testing.T) {
 			t.Fatalf("%s: Read: %v", name, err)
 		}
 		cells := grid.Cells
-		held, err := link.Derive(book, proof.Truths(book, cells), model.Chain{}) // a book with one rule holds no conflict
-		if err != nil || len(held) != 1 || held[0].String() != tc.want {
-			t.Errorf("%s: Derive = %v, %v, want %q", name, held, err, tc.want)
+		q, params, err := link.StandingQuery(book.Rules, proof.Truths(book, cells), model.Chain{}) // a book with one rule holds no conflict
+		if err != nil {
+			t.Fatalf("%s: StandingQuery: %v", name, err)
 		}
+		rb, err := w.Ports().Store.Load(t.Context(), contract.Tables(), nil, nil, []model.StoreFile{})
+		if err != nil {
+			t.Fatalf("%s: Load: %v", name, err)
+		}
+		got, err := rb.Select(t.Context(), q, params...)
+		if err != nil {
+			t.Fatalf("%s: Select: %v", name, err)
+		}
+		held, err := link.HeldRows(book.Rules, got)
+		if err != nil || len(held) != 1 || held[0].String() != tc.want {
+			t.Errorf("%s: held = %v, %v, want %q", name, held, err, tc.want)
+		}
+		_ = rb.Close()
 	}
 }

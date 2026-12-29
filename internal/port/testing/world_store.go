@@ -127,7 +127,9 @@ func (p storePort) Load(ctx context.Context, tables []ddl.Table, checks []port.T
 			seed.Selects, seeded = over, true
 		}
 	}
-	if !seeded {
+	// A load of no files is of an empty rulebook, which no test has to seed: it
+	// answers the standing query alone, from that query's own bound rows.
+	if !seeded && (files == nil || len(files) > 0) {
 		return nil, w.unseeded("Store.Load", "no store is seeded")
 	}
 	kept := StoreLoad{Tables: slices.Clone(tables), Checks: slices.Clone(checks), Definitions: slices.Clone(definitions), Files: make([]model.StoreFile, len(files))}
@@ -213,6 +215,9 @@ func (r *rulebook) Select(ctx context.Context, query string, params ...any) (mod
 	}
 	r.w.storeAsked = append(r.w.storeAsked, StoreAsk{Query: query, Params: slices.Clone(params)})
 	rows, ok := r.seed.Selects[strings.TrimSpace(query)]
+	if !ok {
+		rows, ok = standingRows(query, params)
+	}
 	if !ok && r.seed.Others != nil {
 		rows, ok = r.seed.Others(query), true
 	}
@@ -264,6 +269,39 @@ func (s *countedStore) Load(ctx context.Context, tables []ddl.Table, checks []po
 	return s.Store.Load(ctx, tables, checks, definitions, files)
 }
 
+// Reanswer is s with every answer of a rulebook's Select handed to as with
+// its query, to be changed in place before the caller reads it.
+func Reanswer(s port.Store, as func(query string, got model.StoreRows)) port.Store {
+	return &reansweredStore{Store: s, as: as}
+}
+
+type reansweredStore struct {
+	port.Store
+	as func(string, model.StoreRows)
+}
+
+func (s *reansweredStore) Load(ctx context.Context, tables []ddl.Table, checks []port.TableCheck, definitions []port.Definition, files []model.StoreFile) (port.Rulebook, error) {
+	rb, err := s.Store.Load(ctx, tables, checks, definitions, files)
+	if err != nil {
+		return nil, fmt.Errorf("%w", err)
+	}
+	return &reansweredRulebook{Rulebook: rb, as: s.as}, nil
+}
+
+type reansweredRulebook struct {
+	port.Rulebook
+	as func(string, model.StoreRows)
+}
+
+func (r *reansweredRulebook) Select(ctx context.Context, query string, params ...any) (model.StoreRows, error) {
+	got, err := r.Rulebook.Select(ctx, query, params...)
+	if err != nil {
+		return got, fmt.Errorf("%w", err)
+	}
+	r.as(query, got)
+	return got, nil
+}
+
 // AfterLoad is s with then called after every Load, while the rulebook it
 // answered is still open.
 func AfterLoad(s port.Store, then func()) port.Store { return &watchedStore{Store: s, then: then} }
@@ -295,4 +333,13 @@ func columnDefaults(tables []ddl.Table) map[string]map[string]string {
 		}
 	}
 	return out
+}
+
+// EmptyRulebook is a load of no files, which answers the standing query alone.
+func EmptyRulebook(ctx context.Context, p port.Ports) (port.Rulebook, error) {
+	rb, err := p.Store.Load(ctx, []ddl.Table{{Name: "rules"}}, nil, nil, []model.StoreFile{})
+	if err != nil {
+		return nil, fmt.Errorf("load an empty rulebook: %w", err)
+	}
+	return rb, nil
 }

@@ -377,3 +377,9 @@ func refusedFindings(rs []PluginRefusal) []model.GateFinding {
 	}
 	return out
 }
+
+// warnsOnly says whether the binding's tool only warns of it. A binding with no
+// severity is one of a tool that has none, and does not.
+func warnsOnly(b model.Binding) bool {
+	return b.Severity == model.SeverityWarning || b.Severity == model.SeverityInfo
+}
