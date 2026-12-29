@@ -23,6 +23,12 @@ func (p *lookPanic) String() string { return fmt.Sprintf("%v\n\n%s", p.value, p.
 // maxStack bounds the stack a lookPanic keeps.
 const maxStack = 64 << 10
 
+// keptStack is the stack of this goroutine as trace writes it, cut at maxStack.
+func keptStack(trace func(buf []byte, all bool) int) []byte {
+	buf := make([]byte, maxStack)
+	return buf[:trace(buf, false)]
+}
+
 // While runs run, and look every interval beside it and once more after run
 // has ended. A look that answers an error, or panics beside run, cancels run's
 // context. ended is the first such error and nil where every look passed; err
@@ -40,8 +46,7 @@ func While(ctx context.Context, every time.Duration, run func(context.Context) e
 		// run is ended, so it is waited for before the panic goes on
 		defer func() {
 			if v := recover(); v != nil {
-				buf := make([]byte, maxStack)
-				panicked = &lookPanic{value: v, stack: buf[:runtime.Stack(buf, false)]}
+				panicked = &lookPanic{value: v, stack: keptStack(runtime.Stack)}
 				stop()
 			}
 		}()
