@@ -16,7 +16,7 @@ The files of a rulebook are listed in [section 7.1 of the architecture](../archi
 |---|---|
 | The v3 schemas of identity, structure, terms, rule files, the Markdown block, sources, decisions, exclusions, history, rule maps and checkers | `internal/host/assets/format/schema/v3/` |
 | The fixture rulebooks, the conformance suite | `internal/host/assets/fixture/` |
-| The rule map toward another rulebook, `rulemap/<name>.yaml` | [rule maps](rulemap.md) |
+| The rule map toward another rulebook, `rulemap/<name>.json` | [rule maps](rulemap.md) |
 | These pages and the checks that hold them to the schemas | this folder |
 No page describes the `adapters/` and `profiles/` overrides, the preset, checker, proof and release folders, `.gragas/state.json` or a `migrate` command.
 
@@ -39,7 +39,7 @@ The pages below describe what a rulebook says, each under the name of its YAML f
 | [exclusions](exclusions.md) | `exclusions.yaml`: the parent rules an overlay drops |
 | [history](history.md) | `history.jsonl`: the append-only history |
 | [checkers](checkers.md) | `checkers/<name>/checker.yaml`, or the table `checkers.jsonl`: the declaration of an artifact of checker code, by name and publisher |
-| [rule maps](rulemap.md) | `rulemap/<name>.yaml`: what each rule becomes in another rulebook, read in one direction |
+| [rule maps](rulemap.md) | `rulemap/<name>.json`: what each rule becomes in another rulebook, read in one direction |
 | [ids](ids.md) | how a rule's id is made and kept |
 | [overlays and imports](composition.md) | how a rulebook builds on another, and what is checked |
 | [attention inputs](attention.md) | what the list of rules that need a maintainer is read from |

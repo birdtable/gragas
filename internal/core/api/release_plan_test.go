@@ -16,7 +16,7 @@ import (
 
 // noMaps drops the fixture's rule map, whose parent import is a release no
 // test here seeds.
-func noMaps() map[string]string { return map[string]string{"rulemap/fixture-other.yaml": ""} }
+func noMaps() map[string]string { return map[string]string{"rulemap/fixture-other.json": ""} }
 
 // planAsk is the ask for the base fixture at root, a first release.
 func planAsk(t *testing.T, root model.Root, rs coreapi.Releases) coreapi.ReleaseAsk {

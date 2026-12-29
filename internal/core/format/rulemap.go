@@ -12,15 +12,20 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// RuleMapDir is the folder of a book's rule maps: rulemap/<name>.yaml, one
+// RuleMapDir is the folder of a book's rule maps: rulemap/<name>.json, one
 // file toward each rulebook it maps to (S28).
 const RuleMapDir = "rulemap"
+
+// notARuleMap is the finding of a YAML file beside the rule maps. It names no
+// file, since the name of one may be a word the report must not say.
+const notARuleMap = "is not read: a rule map is rulemap/<name>.json; write it as that and take this file out"
 
 const rulemapSchema = "v3/rulemap.schema.json"
 
 // ruleMaps reads each file of rulemap/ in path order. A file is named for the
 // rulebook it maps toward; a row's left names a rule of this book, a row
-// names its arrival unless its mark is none, and a rule is mapped once.
+// names its arrival unless its mark is none, and a rule is mapped once. A YAML
+// file there is a finding, since no map is read from it.
 func (r reader) ruleMaps() error {
 	folder := join(r.dir, RuleMapDir)
 	// List follows a link to a folder and a revision's does not, so the disk
@@ -33,7 +38,11 @@ func (r reader) ruleMaps() error {
 		return err
 	}
 	for _, e := range entries {
-		if e.Dir || path.Ext(e.Path) != ".yaml" {
+		ext := path.Ext(e.Path)
+		if !e.Dir && (ext == ".yaml" || ext == ".yml") {
+			r.add(e.Path, 0, notARuleMap)
+		}
+		if e.Dir || ext != ".json" {
 			continue
 		}
 		doc, bad, err := readFile(r.tree, r.schema, r.root, e.Path, rulemapSchema, migrations())
@@ -44,7 +53,7 @@ func (r reader) ruleMaps() error {
 		if doc == nil {
 			continue
 		}
-		if want := strings.TrimSuffix(path.Base(e.Path), ".yaml"); doc.Str("toward") != want {
+		if want := strings.TrimSuffix(path.Base(e.Path), ext); doc.Str("toward") != want {
 			r.add(e.Path, lineOfKey(doc, "toward"), "toward is "+doc.Str("toward")+" and the file is named "+want)
 		}
 		r.out.Book.RuleMaps = append(r.out.Book.RuleMaps, r.ruleMapOf(e.Path, doc))

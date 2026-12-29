@@ -1,0 +1,4 @@
+kind: Changed
+body: |-
+  A rulebook's rule map is `rulemap/<name>.json`. A `.yaml` or `.yml` file in `rulemap/` is a finding of the check that names the file and what to write in its place.
+time: 2026-12-28T12:00:00.000000000Z

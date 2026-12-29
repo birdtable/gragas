@@ -19,7 +19,7 @@ const (
 // MapMarks are the marks in the order a person reads them.
 func MapMarks() []MapMark { return []MapMark{MapSame, MapTighter, MapWeaker, MapNone} }
 
-// RuleMapRow is one row a rulebook declares in rulemap/<name>.yaml: a rule of
+// RuleMapRow is one row a rulebook declares in rulemap/<name>.json: a rule of
 // its own, the rule of the mapped rulebook that replaces it, the mark and why.
 type RuleMapRow struct {
 	// Left is the id of the rule in this rulebook. Decides.

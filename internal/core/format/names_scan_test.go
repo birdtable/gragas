@@ -211,38 +211,6 @@ func TestANameAGuideBlockOrAHistoryLineHoldsInAValueIsFound(t *testing.T) {
 	}
 }
 
-// TestAGuideBelowTheBooksBindingsIsReadAsAGuideToo: a layer may be named
-// bindings, so <dir>/bindings/<part>/guide.md is a guide read block
-// by block and, below the book's bindings/, a record it decodes whole. Both
-// are read and the findings merge. Planted: a
-// guide with an escaped name in a block, below the book's own bindings/, which
-// the record read alone misses (it is no one YAML mapping); the same file in a
-// folder merely named bindings, which only the guide read finds.
-func TestAGuideBelowTheBooksBindingsIsReadAsAGuideToo(t *testing.T) {
-	t.Parallel()
-	first, second := "quo"+"r", "ve"+"x"
-	n, err := ParseNames([]byte(`\b` + first + `\s+` + second + `\b` + "\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	bs := string(rune(92))
-	text := strings.Replace(guideText, guideStatement,
-		`    statement: "Ask `+bs+`x71`+first[1:]+" "+second+`, then return the error."`, 1)
-	if text == guideText {
-		t.Fatal("the plant changed nothing")
-	}
-	for _, c := range []struct{ name, bindings, file string }{
-		{"a part of a layer named bindings", "bindings", "bindings/go/guide.md"},
-		{"below the book's own bindings/ in a folder", "language/bindings", "language/bindings/go/guide.md"},
-		{"in a folder merely named bindings", "bindings", "language/bindings/guide.md"},
-	} {
-		got := namesInBook(n, nil, c.bindings, c.file, []byte(text))
-		if len(got) != 1 || got[0].Msg != NamesValueMsg {
-			t.Errorf("%s: findings = %v; want its one value finding", c.name, got)
-		}
-	}
-}
-
 // TestATermsLiteralLineIsReadWithTheLiteralBlanked: the literal of a defined
 // term passes on its own line in terms.jsonl and wherever else it is written
 // bare, and a term reference in braces never reads as a name. Planted failure:

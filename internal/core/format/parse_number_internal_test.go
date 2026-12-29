@@ -9,7 +9,7 @@ import (
 // exponent of six digits is not read, and the finding says why.
 func TestAPresetsNumberPastTheBoundIsAFinding(t *testing.T) {
 	t.Parallel()
-	doc, findings, err := parse(nil, "preset.yaml", []byte("options:\n  max: 1.0e+100000\n"), "preset", nil)
+	doc, findings, err := parse(nil, "preset.json", []byte("{\"options\":\n  {\"max\": 1.0e+100000}}\n"), "preset", nil)
 	if err != nil || doc != nil || len(findings) != 1 {
 		t.Fatalf("parse = %v, %+v, %v; want one finding", doc, findings, err)
 	}

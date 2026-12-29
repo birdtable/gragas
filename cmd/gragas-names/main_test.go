@@ -250,8 +250,8 @@ func TestAListedNameAnywhereTheLoadReadsIsFoundAtItsPlaceAndNeverSaid(t *testing
 	t.Run("a path", func(t *testing.T) {
 		t.Parallel()
 		files := maps.Clone(base)
-		const from = "rulemap/fixture-other.yaml"
-		files["rulemap/fixture-"+standIn()+".yaml"] = files[from]
+		const from = "rulemap/fixture-other.json"
+		files["rulemap/fixture-"+standIn()+".json"] = files[from]
 		delete(files, from)
 		code, out, errs := machine{settings: keyed(), lists: listed(hashOf(standIn()) + "\n"), files: files}.run(t)
 		if code != exit.Failed || !strings.Contains(out, ": "+format.NamesPathMsg+"\n") {

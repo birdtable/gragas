@@ -20,10 +20,10 @@ import (
 const (
 	// NamesMsg is a line of a file the load read that holds a name.
 	NamesMsg = "this line holds a name the names list refuses"
-	// NamesValueMsg is a key of a file the load decodes (a YAML file, a
-	// fenced block of guide.md, a line of a .jsonl file) whose key or decoded
-	// value holds a name that no one line of it holds: a value folded over two
-	// lines, or written with an escape.
+	// NamesValueMsg is a key of a file the load decodes (a .json or
+	// YAML file, a fenced block of guide.md, a line of a .jsonl file) whose key or
+	// decoded value holds a name that no one line of it holds: a value folded
+	// over two lines, or written with an escape.
 	NamesValueMsg = "the value of the key on this line holds a name the names list refuses"
 	// NamesPathMsg is a file the load read whose path holds a name.
 	NamesPathMsg = "this file's path holds a name the names list refuses"
@@ -41,8 +41,8 @@ const (
 // Two limits, both true today. A file is kept by its path alone, because one
 // load reads one root; when a fetch reads a parent or an import through the
 // Tree, the key becomes (root, path). And a file the load lists and never
-// reads, as proposals/ skips what is not .yaml, is outside the scan, path
-// included: nothing decodes it, and a name in its path reaches no line.
+// reads, as a .yaml file in rulemap/, is outside the scan, path included:
+// the load's own finding names it, with a listed name in its path masked.
 type seen struct {
 	port.Tree
 	files []model.File
@@ -110,20 +110,13 @@ func Literals(terms []model.Term) []string {
 
 // NamesIn is the names check over one file, read with the term references and
 // the literals blanked: a finding for its path when the path holds a name, one
-// for each line that holds one, and, for a YAML file, one for each key whose
-// key or decoded value holds a name that no line of the value holds. A line
-// is not a value: a name a folded value breaks over two lines, or a quoted
-// value writes with an escape, is in the value the load hands on and in no
-// line. So both are read, and a place both find
-// is one finding, the line's. A nil list finds nothing.
+// for each line that holds one, and, for a file the load decodes, one for each
+// key whose key or decoded value holds a name that no line of the value holds.
+// A line is not a value: a name a folded value breaks over two lines, or a
+// quoted value writes with an escape, is in the value the load hands on and in
+// no line. So both are read, and a place both find is one finding, the line's.
+// A nil list finds nothing.
 func NamesIn(n *Names, literals []string, file string, data []byte) []Finding {
-	return namesInBook(n, literals, "", file, data)
-}
-
-// namesInBook is NamesIn for a file of a book whose bindings/ folder is bindings
-// (a path in the tree, "" when the file is of no book's): a file below it is
-// a record whatever its name.
-func namesInBook(n *Names, literals []string, bindings, file string, data []byte) []Finding {
 	if n == nil {
 		return nil
 	}
@@ -140,7 +133,7 @@ func namesInBook(n *Names, literals []string, bindings, file string, data []byte
 			out = append(out, Finding{File: file, Line: i + 1, Msg: NamesMsg, Fix: namesFix, Names: true})
 		}
 	}
-	v := valuesIn(n, b, bindings, file, data)
+	v := valuesIn(n, b, file, data)
 	for _, at := range v.held {
 		if !slices.ContainsFunc(v.span(at, len(lines)), func(l int) bool { return byLine[l] }) {
 			byLine[at] = true
@@ -173,32 +166,28 @@ func (v values) span(at, last int) []int {
 }
 
 // valuesIn reads a file as the load decodes it and holds every key and every
-// string value to the list, each at its key's line: a YAML file whole, a
-// guide.md one fenced gragas block at a time, a .jsonl file one line at a
-// time, and a file of the book's own bindings/ whole under any name. The kind
-// is what the loader does with the file, and where it reads it, not its
-// extension. Below bindings/ the kinds are a union, since a layer may be named
-// bindings and its guide.md is then both a guide and a record: both reads are
-// made and the findings merge. The load calls Tree.Stat for existence only
-// and Tree.List for names, so only Read gives content. A file the load does
-// not decode, or that does not parse, has no values here: the load says what
-// is wrong with it, and its lines are read all the same.
-func valuesIn(n *Names, b blanker, bindings, file string, data []byte) values {
+// string value to the list, each at its key's line: a .json file whole, a
+// YAML file left in checkers/ whole, a guide.md one fenced gragas block at a
+// time, and a .jsonl file one line at a time. The load calls Tree.Stat for
+// existence only and Tree.List for names, so only Read gives content. A file
+// the load does not decode, or that does not parse, has no values here: the
+// load says what is wrong with it, and its lines are read all the same.
+func valuesIn(n *Names, b blanker, file string, data []byte) values {
 	w := valueWalk{n: n, b: b}
-	record := bindings != "" && strings.HasPrefix(file, bindings+"/")
-	if record || path.Ext(file) == ".yaml" || path.Ext(file) == ".yml" {
-		w.decode(data, 0) // a record whatever its name; a YAML file whole
-	}
 	switch {
-	case path.Base(file) == GuideFile: // also a guide below bindings/: a layer may be named so
+	case path.Ext(file) == ".json":
+		w.decode(ordered.ParseJSON, data, 0)
+	case path.Ext(file) == ".yaml" || path.Ext(file) == ".yml":
+		w.decode(ordered.ParseYAML, data, 0)
+	case path.Base(file) == GuideFile:
 		for _, blk := range guideBlocks(data) {
-			w.decode([]byte(blk.Body), blk.Line)
+			w.decode(ordered.ParseYAML, []byte(blk.Body), blk.Line)
 			w.v.keys = append(w.v.keys, blk.EndLine) // the block's last value ends at its fence
 		}
 	case path.Ext(file) == ".jsonl": // a table and history.jsonl: one row a line
 		for i, line := range strings.Split(string(data), "\n") {
 			if strings.TrimSpace(line) != "" {
-				w.decode([]byte(line), i)
+				w.decode(ordered.ParseYAML, []byte(line), i)
 			}
 		}
 	}
@@ -220,10 +209,10 @@ func guideBlocks(data []byte) []markdown.Block {
 	return gragasBlocks(doc)
 }
 
-// decode holds one YAML text to the list, which starts below line off of its
-// file: a text that does not parse has no values.
-func (w *valueWalk) decode(text []byte, off int) {
-	doc, err := ordered.ParseYAML(text)
+// decode holds one text, as parse reads it, to the list. It starts below line
+// off of its file, and a text that does not parse has no values.
+func (w *valueWalk) decode(parse func([]byte) (any, error), text []byte, off int) {
+	doc, err := parse(text)
 	if err != nil {
 		return
 	}

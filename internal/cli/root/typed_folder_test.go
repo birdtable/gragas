@@ -87,7 +87,7 @@ func releasingOver(t *testing.T, typed string, more map[string]string, args ...s
 	files := below(t, "../../host/assets/fixture/base")
 	const layout = "language/go/rules/layout.jsonl"
 	files[layout] = strings.Replace(files[layout], `"entry":"wrapcheck","value":false`, `"entry":"unused","value":false`, 1)
-	delete(files, "rulemap/fixture-other.yaml")
+	delete(files, "rulemap/fixture-other.json")
 	// a release holds the built code of each checker the book holds
 	files["checkers.jsonl"] = checkerRow(t, "wrapcheck-plugin")
 	maps.Copy(files, more)

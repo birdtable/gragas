@@ -7,7 +7,6 @@
     {"path": "base/sources.yaml", "schema": "format/schema/v3/sources.schema.json", "expect": "valid"},
     {"path": "base/decisions.yaml", "schema": "format/schema/v3/decisions.schema.json", "expect": "valid"},
     {"path": "base/history.jsonl", "schema": "format/schema/v3/history.schema.json", "expect": "valid"},
-    {"path": "base/rulemap/fixture-other.yaml", "schema": "format/schema/v3/rulemap.schema.json", "expect": "valid"},
     {"path": "base/checkers/wrapcheck-plugin/checker.yaml", "schema": "format/schema/v3/checker.schema.json", "expect": "valid"},
     {"path": "base/language/web/guide.md", "schema": "format/schema/v3/block.schema.json", "expect": "valid"},
     {"path": "base/core/base/rules", "schema": "format/schema/v3/rules.schema.json", "expect": "valid"},
@@ -41,7 +40,6 @@
     {"path": "refused/structure-unknown-field.yaml", "schema": "format/schema/v3/structure.schema.json", "expect": "refused", "field": "colour"},
     {"path": "refused/decisions-no-title.yaml", "schema": "format/schema/v3/decisions.schema.json", "expect": "refused", "field": "decisions[0].title"},
     {"path": "refused/history-no-who.jsonl", "schema": "format/schema/v3/history.schema.json", "expect": "refused", "field": "who"},
-    {"path": "refused/rulemap-unknown-mark.yaml", "schema": "format/schema/v3/rulemap.schema.json", "expect": "refused", "field": "rows[0].mark"},
     {"path": "refused/checker-no-publisher.yaml", "schema": "format/schema/v3/checker.schema.json", "expect": "refused", "field": "publisher"},
     {"path": "refused/block-no-anchor.md", "schema": "format/schema/v3/block.schema.json", "expect": "refused", "field": "anchor"}
   ]

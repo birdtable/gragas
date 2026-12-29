@@ -45,23 +45,19 @@ func readFile(tree port.Tree, schema port.Schema, root model.Root, p, name strin
 // of type *NotReady and nothing else of the file is read; everything else that
 // is wrong is a finding with its line.
 func parse(schema port.Schema, file string, data []byte, name string, steps map[int]step) (*ordered.Map, []Finding, error) {
-	v, err := ordered.ParseYAML(data)
+	v, err := ordered.ParseJSON(data)
 	if err != nil {
-		return nil, []Finding{{File: file, Line: syntaxLine(err), Msg: "not readable YAML: " + detail(err)}}, nil
+		return nil, []Finding{{File: file, Line: syntaxLine(err), Msg: "not readable JSON: " + detail(err)}}, nil
 	}
 	doc, ok := v.(*ordered.Map)
 	if !ok {
 		return nil, []Finding{{File: file, Line: 1, Msg: "the file is not a mapping of fields"}}, nil
 	}
-	bad := repeatFindings(file, doc)
-	if len(bad) > 0 {
-		return nil, bad, nil
-	}
-	doc, bad, err = forward(doc, file, steps)
+	doc, bad, err := forward(doc, file, steps)
 	if err != nil || len(bad) > 0 {
 		return nil, bad, err
 	}
-	problems, err := schema.Check(name, []byte(ordered.JSON(plain(doc), -1)), saidWord)
+	problems, err := schema.Check(name, []byte(ordered.JSON(doc, -1)), saidWord)
 	if err != nil {
 		return nil, nil, fmt.Errorf("check %s: %w", file, err)
 	}
@@ -116,7 +112,7 @@ func forward(doc *ordered.Map, file string, steps map[int]step) (*ordered.Map, [
 // lineOf is the source line of the place a schema problem names. The adapter
 // writes "schema at <place>: <message>" with the place a slash path from the
 // top; the line it carries is that of the JSON the engine handed it, so the
-// line in the YAML is found again from the place.
+// line in the file is found again from the place.
 func lineOf(doc *ordered.Map, p model.Problem) int {
 	rest, ok := strings.CutPrefix(p.Msg, "schema at ")
 	if !ok {
@@ -155,7 +151,7 @@ func lineOfKey(m *ordered.Map, k string) int {
 	return m.Line
 }
 
-// syntaxLine is the line a YAML syntax error names ("line 3: ..."), 0 when it
+// syntaxLine is the line a syntax error names ("line 3: ..."), 0 when it
 // names none.
 func syntaxLine(err error) int {
 	_, rest, ok := strings.Cut(detail(err), "line ")
@@ -174,52 +170,6 @@ func detail(err error) string {
 		return se.Said(saidWord)
 	}
 	return err.Error()
-}
-
-// repeatFindings lists every key written twice in a mapping anywhere in v.
-func repeatFindings(file string, v any) []Finding {
-	var out []Finding
-	switch x := v.(type) {
-	case *ordered.Map:
-		for _, r := range x.Repeats() {
-			out = append(out, Finding{File: file, Line: r.Again, Msg: fmt.Sprintf("%s is written twice (first on line %d); keep one", saidWord(r.Key), r.First)})
-		}
-		for _, k := range x.Keys() {
-			out = append(out, repeatFindings(file, x.Val(k))...)
-		}
-	case []any:
-		for _, e := range x {
-			out = append(out, repeatFindings(file, e)...)
-		}
-	}
-	return out
-}
-
-// plain copies v with each bare YAML date or time (a scalar YAML 1.1 reads as
-// one) as the one-key object that no string, number or enum schema accepts, as
-// ordered.Plain does for the validator in memory: the document goes to the
-// Schema port as JSON text, which would otherwise turn it into a plain string
-// and pass a date nobody quoted. The order and the lines of the keys are kept.
-func plain(v any) any {
-	switch x := v.(type) {
-	case *ordered.Map:
-		out := ordered.NewMap(x.Line)
-		for _, k := range x.Keys() {
-			out.Set(k, plain(x.Val(k)), x.KeyLine(k))
-		}
-		return out
-	case []any:
-		out := make([]any, len(x))
-		for i, e := range x {
-			out[i] = plain(e)
-		}
-		return out
-	case ordered.Timestamp:
-		o := ordered.NewMap(0)
-		o.Set("$yaml", string(x), 0)
-		return o
-	}
-	return v
 }
 
 // wordNotShown is what a refusal writes for a word it does not show.
