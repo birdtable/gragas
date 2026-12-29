@@ -78,7 +78,7 @@ func FieldsOf(entity string, files port.Assets) (Fields, error) {
 		if err != nil {
 			return Fields{}, fmt.Errorf("read the %s schema: %w", name, err)
 		}
-		v, err := ordered.ParseYAML(data)
+		v, err := ordered.ParseJSON(data)
 		if err != nil {
 			return Fields{}, fmt.Errorf("the %s schema is not JSON: %w", name, err)
 		}

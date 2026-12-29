@@ -178,7 +178,7 @@ func checkerRowNames(tree port.Tree, root model.Root) ([]string, error) {
 	}
 	var out []string
 	for line := range bytes.SplitSeq(data, []byte("\n")) {
-		doc, err := ordered.ParseStrict(line)
+		doc, err := ordered.ParseJSON(line)
 		if row, ok := doc.(*ordered.Map); err == nil && ok && checkerName(row.Str("name")) {
 			out = append(out, row.Str("name"))
 		}
@@ -213,7 +213,7 @@ func rowsNameTests(tree port.Tree, root model.Root, bookDir string) (bool, error
 		return false, fmt.Errorf("read %s: %w", at, err)
 	}
 	for line := range bytes.SplitSeq(data, []byte("\n")) {
-		doc, err := ordered.ParseStrict(line)
+		doc, err := ordered.ParseJSON(line)
 		if row, ok := doc.(*ordered.Map); err == nil && ok && row.Str("tests") != "" {
 			return true, nil
 		}
@@ -237,7 +237,7 @@ func builtCheckerRows(ctx context.Context, p port.Ports, root model.Root, bookDi
 		if len(bytes.TrimSpace(line)) == 0 {
 			continue
 		}
-		doc, err := ordered.ParseStrict(line)
+		doc, err := ordered.ParseJSON(line)
 		row, ok := doc.(*ordered.Map)
 		if err != nil || !ok || !checkerName(row.Str("name")) {
 			return nil, &release.Refusal{Msg: at + " holds a line that names no checker a release can hold", Hint: "run gragas check", Advice: true}

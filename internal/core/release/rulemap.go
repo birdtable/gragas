@@ -233,7 +233,7 @@ func (m RuleMap) Encode() ([]byte, error) {
 
 // ReadRuleMap reads a file Encode wrote.
 func ReadRuleMap(data []byte) (model.BundleRuleMap, error) {
-	doc, err := ordered.ParseStrict(data)
+	doc, err := ordered.ParseJSON(data)
 	head, ok := doc.(*ordered.Map)
 	if err != nil || !ok {
 		return model.BundleRuleMap{}, refuse(FileNotPlain, "a rule map is not one object that can be read")

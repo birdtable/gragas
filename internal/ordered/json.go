@@ -4,18 +4,7 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	"errors"
-	"fmt"
-	"io"
 )
-
-// jsonDoc is one JSON text as it is read: objects keep their members' order and
-// each member's line, a whole number is an int64.
-type jsonDoc struct {
-	data []byte
-	d    *jsontext.Decoder
-	// at is the offset the lines are counted to, line the line there.
-	at, line int
-}
 
 // ErrAfterValue is text after the one JSON value.
 var ErrAfterValue = errors.New("text after the JSON value")
@@ -23,98 +12,48 @@ var ErrAfterValue = errors.New("text after the JSON value")
 // ErrDuplicateName is an object that names a member twice.
 var ErrDuplicateName = jsontext.ErrDuplicateName
 
-// ParseJSON reads data as one JSON value in any layout. A member named twice
-// and a string that is not UTF-8 are refused, as jsontext refuses them. The
-// line answered with an error is the line the decoder stopped on.
-func ParseJSON(data []byte) (any, int, error) {
-	r := &jsonDoc{data: data, d: jsontext.NewDecoder(bytes.NewReader(data)), line: 1}
-	v, err := r.value()
-	if err != nil {
-		return nil, r.nextLine(), err
+// ParseJSON reads one JSON document into the values of this package, keys in
+// their order and with their lines, for a file that is JSON by its name. It
+// takes what ParseJSONFile takes, but for two things: a key written twice in one
+// object is refused here, and a document of white space alone is nil. Each
+// refusal is a SyntaxError that names the line and does not call the document
+// YAML; one of text after the value matches ErrAfterValue, and one of a key
+// written twice ErrDuplicateName.
+func ParseJSON(data []byte) (any, error) {
+	if len(bytes.Trim(data, jsonSpace)) == 0 {
+		return nil, nil
 	}
-	// read before the decoder moves
-	after := r.nextLine()
-	if _, err := r.d.ReadToken(); !errors.Is(err, io.EOF) {
-		return nil, after, ErrAfterValue
+	v, err := readJSON(data, true)
+	if e, ok := errors.AsType[*JSONError](err); ok {
+		err = e.syntax()
 	}
-	return v, 0, nil
+	if bad, ok := errors.AsType[*SyntaxError](err); ok {
+		bad.json = true
+	}
+	return v, err
 }
 
-// nextLine is the line of the next token's first byte, where the text after the
-// last one goes wrong.
-func (r *jsonDoc) nextLine() int {
-	rest := bytes.TrimLeft(r.data[r.d.InputOffset():], " \t\r\n,:")
-	return 1 + bytes.Count(r.data[:len(r.data)-len(rest)], []byte("\n"))
+// syntax is e as a SyntaxError. A refusal of the parser's own says that the
+// document is not JSON; any other says what is wrong with it.
+func (e *JSONError) syntax() error {
+	switch {
+	case errors.Is(e.err, ErrAfterValue):
+		return ofKind(syntaxAt(e.Line, "something follows the document"), ErrAfterValue)
+	case e.err != nil:
+		return syntaxAt(e.Line, "not JSON: %w", errors.New(e.Detail))
+	}
+	return syntaxAt(e.Line, "%w", errors.New(e.Detail))
 }
 
-// lineNow is the line the decoder has read to.
-func (r *jsonDoc) lineNow() int {
-	to := int(r.d.InputOffset())
-	r.line += bytes.Count(r.data[r.at:to], []byte("\n"))
-	r.at = to
-	return r.line
+// ofKind is err, a SyntaxError, as one that matches kind too.
+func ofKind(err, kind error) error {
+	if bad, ok := errors.AsType[*SyntaxError](err); ok {
+		bad.kind = kind
+	}
+	return err
 }
 
-func (r *jsonDoc) value() (any, error) {
-	t, err := r.d.ReadToken()
-	if err != nil {
-		return nil, fmt.Errorf("%w", err)
-	}
-	switch t.Kind() {
-	case '{':
-		return r.object()
-	case '[':
-		return r.list()
-	case '"':
-		return t.String(), nil
-	case '0':
-		if n, err := t.Int(); err == nil {
-			return n, nil
-		}
-		f, err := t.Float()
-		if err != nil {
-			return nil, fmt.Errorf("%w", err)
-		}
-		return f, nil
-	case 't', 'f':
-		return t.Bool(), nil
-	case 'n', '}', ']', 0:
-		// a null is nil; an end or a broken token never comes without an error
-	}
-	return nil, nil
-}
-
-func (r *jsonDoc) object() (any, error) {
-	m := NewMap(r.lineNow())
-	for r.d.PeekKind() != '}' {
-		t, err := r.d.ReadToken()
-		if err != nil {
-			return nil, fmt.Errorf("%w", err)
-		}
-		name, line := t.String(), r.lineNow()
-		v, err := r.value()
-		if err != nil {
-			return nil, err
-		}
-		m.Set(name, v, line)
-	}
-	if _, err := r.d.ReadToken(); err != nil {
-		return nil, fmt.Errorf("%w", err)
-	}
-	return m, nil
-}
-
-func (r *jsonDoc) list() (any, error) {
-	l := []any{}
-	for r.d.PeekKind() != ']' {
-		v, err := r.value()
-		if err != nil {
-			return nil, err
-		}
-		l = append(l, v)
-	}
-	if _, err := r.d.ReadToken(); err != nil {
-		return nil, fmt.Errorf("%w", err)
-	}
-	return l, nil
+// writtenAgain is the refusal of key, written at line and at first before it.
+func writtenAgain(key string, line, first int) error {
+	return ofKind(syntaxAt(line, "the key %s is written again, first at line %d", docWord(key), first), ErrDuplicateName)
 }

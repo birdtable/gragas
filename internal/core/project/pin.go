@@ -195,7 +195,7 @@ func (r pinReader) object(data []byte) (*ordered.Map, error) {
 	case len(bytes.TrimSpace(data)) == 0:
 		return nil, r.refuse(0, "is empty: a pin holds %s", keyList())
 	}
-	doc, line, err := ordered.ParseJSON(data)
+	doc, line, err := pinJSON(data)
 	switch {
 	case errors.Is(err, ordered.ErrAfterValue):
 		return nil, r.refuse(line, "holds more than one JSON value: a pin is one JSON object")

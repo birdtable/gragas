@@ -57,7 +57,7 @@ func TestParseJSONFileTakesJSONAlone(t *testing.T) {
 		{"YAML", "version: 1\nsecret: hidden\n", 1, "invalid character"},
 		{"YAML's document mark", "---\n{\"version\": 1}\n", 1, "invalid"},
 		{"a comment", "{\n  // secret\n  \"version\": 1\n}\n", 2, "invalid character"},
-		{"a comma at the end", "{\n  \"secret\": \"hidden\",\n}\n", 2, "invalid character"},
+		{"a comma at the end", "{\n  \"secret\": \"hidden\",\n}\n", 3, "invalid character"},
 		{"single quotes", "{'version': 1}", 1, "invalid character"},
 		{"cut off", "{\n  \"secret\": {\"hidden\": 1\n", 0, "ends before it is whole"},
 		{"cut off in a string", "{\"secret\": \"hid", 1, "ends before it is whole"},

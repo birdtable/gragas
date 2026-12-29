@@ -37,7 +37,7 @@ type rulebookLine struct {
 // rulebookOf reads rulebook.json. Its other keys are the store's to judge,
 // when the release is loaded.
 func rulebookOf(table []byte) (rulebookLine, error) {
-	doc, err := ordered.ParseStrict(table)
+	doc, err := ordered.ParseJSON(table)
 	head, ok := doc.(*ordered.Map)
 	if err != nil || !ok {
 		return rulebookLine{}, refuse(FileNotPlain, "%s is not one object that can be read, so no contract the release is written to is known", RulebookTable)

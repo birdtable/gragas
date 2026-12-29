@@ -14,7 +14,7 @@ func PinWritable(file string, data []byte) error {
 	if len(bytes.TrimSpace(data)) == 0 {
 		return nil
 	}
-	doc, line, err := ordered.ParseJSON(data)
+	doc, line, err := pinJSON(data)
 	const way = ", so it is not written over: mend that line, or take the file away to have a new one"
 	switch {
 	case errors.Is(err, ordered.ErrDuplicateName):

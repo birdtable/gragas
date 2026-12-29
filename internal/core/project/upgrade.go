@@ -425,7 +425,7 @@ func RekeySkips(was []byte, moves []SkipMove) ([]byte, error) {
 
 // skipHolds says whether the skip at place at of the pin data names rule.
 func skipHolds(data []byte, at int, rule string) bool {
-	doc, _, err := ordered.ParseJSON(data)
+	doc, _, err := pinJSON(data)
 	if err != nil {
 		return false
 	}

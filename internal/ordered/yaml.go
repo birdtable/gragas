@@ -44,11 +44,12 @@ const (
 	aliasFloor  = 64 << 10
 )
 
-// ErrSyntax marks a document that is not readable YAML.
+// ErrSyntax marks a document that cannot be read. Its word is the one a refusal
+// of a YAML document starts with; a JSON document's starts with its Detail.
 var ErrSyntax = errors.New("yaml")
 
-// SyntaxError is a document that is not readable YAML: Detail says where and
-// why, with no prefix, for a person. It matches ErrSyntax.
+// SyntaxError is a document that cannot be read, YAML or JSON: Detail says where
+// and why, with no prefix, for a person. It matches ErrSyntax.
 type SyntaxError struct {
 	Detail string
 	// Line is the line the refusal is at, 0 when it is not known apart from
@@ -58,6 +59,10 @@ type SyntaxError struct {
 	// format and args are what Detail was made of, for Said.
 	format string
 	args   []any
+	// json is whether the document is JSON by its name, as ParseJSON's is.
+	json bool
+	// kind is an error it matches beside ErrSyntax, nil for none.
+	kind error
 }
 
 // docWord is a word of the document that a Detail writes out as it was read.
@@ -117,10 +122,23 @@ func changesAWord(text string, say func(string) string) bool {
 	return false
 }
 
-func (e *SyntaxError) Error() string { return ErrSyntax.Error() + ": " + e.Detail }
+func (e *SyntaxError) Error() string { return e.prefix() + e.Detail }
 
-// Is makes a SyntaxError match ErrSyntax.
-func (e *SyntaxError) Is(target error) bool { return target == ErrSyntax }
+// ErrorSaid is Error with say laid on the words of the document, as Said lays it.
+func (e *SyntaxError) ErrorSaid(say func(string) string) string { return e.prefix() + e.Said(say) }
+
+// prefix is what stands before Detail: the kind of document, for a YAML one.
+func (e *SyntaxError) prefix() string {
+	if e.json {
+		return ""
+	}
+	return ErrSyntax.Error() + ": "
+}
+
+// Is makes a SyntaxError match ErrSyntax and its kind.
+func (e *SyntaxError) Is(target error) bool {
+	return target == ErrSyntax || e.kind != nil && target == e.kind
+}
 
 // Unwrap is the parser's own error under it, if any.
 func (e *SyntaxError) Unwrap() error { return e.err }

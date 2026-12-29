@@ -8,6 +8,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/birdtable/gragas/internal/canon"
 )
@@ -45,17 +46,21 @@ func (e *JSONError) Unwrap() error { return e.err }
 // document is refused, and so are a number out of range and nesting deeper than
 // maxDepth. ParseJSON, for a file gragas writes, refuses a key written twice
 // itself; here the caller does, naming both lines.
-func ParseJSONFile(data []byte) (any, error) {
+func ParseJSONFile(data []byte) (any, error) { return readJSON(data, false) }
+
+// readJSON is the one JSON value in data. With once a key written twice in one
+// object is refused, and without it the object says so (Map.Repeats).
+func readJSON(data []byte, once bool) (any, error) {
 	if err := utf8Only(data); err != nil {
 		if s, ok := errors.AsType[*SyntaxError](err); ok {
-			return nil, &JSONError{Detail: s.Detail}
+			return nil, &JSONError{Line: 1 + bytes.Count(data[:notText(data)], []byte("\n")), Detail: s.Detail}
 		}
 		return nil, err
 	}
 	if bytes.HasPrefix(data, []byte("\xEF\xBB\xBF")) {
 		return nil, &JSONError{Line: 1, Detail: "a byte order mark stands before the document; save it as UTF-8 without one"}
 	}
-	r := &jsonReader{data: data, line: 1, d: jsontext.NewDecoder(bytes.NewReader(data), jsontext.AllowDuplicateNames(true))}
+	r := &jsonReader{data: data, line: 1, once: once, d: jsontext.NewDecoder(bytes.NewReader(data), jsontext.AllowDuplicateNames(true))}
 	t, err := r.next()
 	if errors.Is(err, io.EOF) {
 		return nil, &JSONError{Detail: "the document is empty"}
@@ -67,13 +72,35 @@ func ParseJSONFile(data []byte) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	switch _, err := r.next(); {
-	case errors.Is(err, io.EOF):
+	_, err = r.next()
+	if errors.Is(err, io.EOF) {
 		return v, nil
-	case err != nil:
-		return nil, err
 	}
-	return nil, r.refuse("more stands after the end of the document")
+	after := &JSONError{Line: r.line, Detail: "more stands after the end of the document", err: ErrAfterValue}
+	if bad, ok := errors.AsType[*JSONError](err); ok {
+		after.Detail = bad.Detail
+	}
+	return nil, after
+}
+
+// notText is the offset of the first byte of data that utf8Only refuses.
+func notText(data []byte) int {
+	for i, c := range string(data) {
+		broken := c == unicode.ReplacementChar && !bytes.HasPrefix(data[i:], []byte("\uFFFD"))
+		if c == 0 || broken || c == '\uFEFF' && i > 0 {
+			return i
+		}
+	}
+	return 0
+}
+
+// jsonSpace is the white space JSON takes between two tokens.
+const jsonSpace = " \t\r\n"
+
+// nextToken is the offset of the first byte of the token after the first read
+// bytes of data, where the text after the last whole token goes wrong.
+func nextToken(data []byte, read int64) int64 {
+	return int64(len(data) - len(bytes.TrimLeft(data[read:], jsonSpace+",:")))
 }
 
 // jsonReader reads the tokens of data, and holds the line of the last one.
@@ -83,6 +110,8 @@ type jsonReader struct {
 	// read is how much of data line has counted.
 	read int64
 	line int
+	// once is whether a key written twice in one object is refused here.
+	once bool
 }
 
 // next is the next token, io.EOF at the end of the document. No token holds a
@@ -93,8 +122,8 @@ func (r *jsonReader) next() (jsontext.Token, error) {
 		r.to(r.d.InputOffset())
 		return t, nil
 	}
+	r.to(nextToken(r.data, r.d.InputOffset()))
 	if s, ok := errors.AsType[*jsontext.SyntacticError](err); ok {
-		r.to(s.ByteOffset)
 		if errors.Is(s.Err, io.ErrUnexpectedEOF) {
 			return t, &JSONError{Line: r.line, Detail: "the document ends before it is whole", err: s.Err}
 		}
@@ -120,13 +149,14 @@ func (r *jsonReader) refuse(detail string) error { return &JSONError{Line: r.lin
 
 // value is the value that starts with t.
 func (r *jsonReader) value(t jsontext.Token, depth int) (any, error) {
-	if depth > maxDepth {
-		return nil, r.refuse("nesting deeper than " + strconv.Itoa(maxDepth))
-	}
 	switch t.Kind() {
-	case jsontext.KindBeginObject:
-		return r.object(depth)
-	case jsontext.KindBeginArray:
+	case jsontext.KindBeginObject, jsontext.KindBeginArray:
+		if depth >= maxDepth {
+			return nil, r.refuse("nesting deeper than " + strconv.Itoa(maxDepth))
+		}
+		if t.Kind() == jsontext.KindBeginObject {
+			return r.object(depth)
+		}
 		return r.array(depth)
 	case jsontext.KindString:
 		return t.String(), nil
@@ -150,6 +180,10 @@ func (r *jsonReader) object(depth int) (any, error) {
 			return m, nil
 		}
 		key, line := t.String(), r.line
+		first, again := m.keyLines[key]
+		if again && r.once {
+			return nil, writtenAgain(key, line, first)
+		}
 		if t, err = r.next(); err != nil {
 			return nil, err
 		}
@@ -157,7 +191,7 @@ func (r *jsonReader) object(depth int) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if first, again := m.keyLines[key]; again {
+		if again {
 			m.repeats = append(m.repeats, Repeat{Key: key, First: first, Again: line})
 		}
 		m.Set(key, v, line)
