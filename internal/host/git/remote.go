@@ -142,9 +142,13 @@ func (g *Git) releaseReceived(ctx context.Context, r cacheRepository, w work, f 
 	// gitrun scales a verb's deadline by its own wait over deadline, so a
 	// test's shorter wait leaves git's own limit past the one below
 	f.v.v.Long, f.v.v.Deadline = false, releaseTime
+	land := landTag(t)
+	if g.cfg.Parent {
+		f.v, land.v = withParent(f.v), withParent(land.v)
+	}
 	within, cancel := context.WithTimeoutCause(ctx, g.release, errReleaseTime)
 	defer cancel()
-	err := g.received(within, r, w, f, landTag(t))
+	err := g.received(within, r, w, f, land)
 	if _, refused := errors.AsType[*Refused](err); err == nil || refused || !errors.Is(context.Cause(within), errReleaseTime) {
 		return err
 	}

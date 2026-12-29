@@ -76,6 +76,27 @@ func TestAReleaseIsFetchedWithNoHistory(t *testing.T) {
 	}
 }
 
+// TestAFetchWithTheParentDeepensACachedRelease: an adapter made with Parent
+// takes the tag's commit and its parent and nothing older, also into a cache
+// that holds that release already with no history.
+// Risk: pin-place finds no source in a release another command fetched.
+func TestAFetchWithTheParentDeepensACachedRelease(t *testing.T) {
+	t.Parallel()
+	w := twoReleases(t)
+	commitAll(t, w.home, w.src, releaseWith("three\n"), "v3")
+	story(t, w.home, w.src, "tag", "-a", "-m", "third", "v3.0.0")
+	if _, err := w.adapter(t).Fetch(t.Context(), w.src, "v3.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	g := w.hostAdapter(t, func(c *git.Config) { c.Parent = true })
+	if _, err := g.Fetch(t.Context(), w.src, "v3.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if got := story(t, w.home, w.cacheRepo(t), "rev-list", "--count", "refs/tags/v3.0.0"); got != "2" {
+		t.Errorf("the cache holds %s commits of the tag, want it and its parent", got)
+	}
+}
+
 // TestANewTagIsFetchedIntoACacheOfWholeHistory: a cache filled with whole
 // history, as one already on a machine is, takes a later tag, and the new
 // release and an older one are whole.

@@ -92,6 +92,10 @@ type Config struct {
 	// it, so whoever reads the cache holds it open no longer; nil when nobody
 	// does. An error of it ends the Discard with nothing removed.
 	LetGo func(dir string) error
+	// Parent has a release's fetch take the tagged commit's parents too,
+	// which pin-place reads a built release's source from; else a fetch
+	// takes no history.
+	Parent bool
 	// Note is told the line said before a release is fetched; nil says none.
 	Note func(line string)
 }

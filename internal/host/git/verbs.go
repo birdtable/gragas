@@ -158,6 +158,15 @@ func fetchVerb(name, transport string, pairs []gitrun.Arg, own []string, source 
 		kinds: append(kinds, source, spec)}
 }
 
+// withParent is the fetch v one commit deeper: the commit asked for and its
+// parents, with their trees, and no history past them. What it writes is held
+// to the same bound and time.
+func withParent(v verb) verb {
+	v.v.Args = slices.Clone(v.v.Args)
+	v.v.Args[slices.Index(v.v.Args, gitrun.Word("--depth=1"))] = gitrun.Word("--depth=2")
+	return v
+}
+
 // verbFetch fetches a tag from a path on this machine: git is handed the
 // source's git dir, held before the run (holdSource), and upload-pack
 // --strict opens it and no folder beside it. git takes the last
