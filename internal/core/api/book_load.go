@@ -146,12 +146,12 @@ func entityOf(f format.Finding) string {
 
 // checkerCode is what link reads of the rulebook's checker code: the listing
 // of checkers/ below the rulebook's folder dir, every file in every scope,
-// since a tool loads an untracked file as readily as a tracked one; the
-// content of each file that stands where a declaration does; and the checker
-// code of the parent and the imports handed in. A rulebook with no checkers/
-// folder has none. Nothing is loaded or run.
-func checkerCode(p port.Ports, root model.Root, dir string, b model.Book, composed format.Composed) (link.CheckerCode, error) {
-	in := link.CheckerCode{Book: b}
+// since a tool loads an untracked file as readily as a tracked one; and the
+// checker code of the parent and the imports handed in. A rulebook with no
+// checkers/ folder has none. written is each checker.yaml of an artifact's
+// folder, for the names list: it declares nothing. Nothing is loaded or run.
+func checkerCode(p port.Ports, root model.Root, dir string, b model.Book, composed format.Composed) (in link.CheckerCode, written []model.File, err error) {
+	in = link.CheckerCode{Book: b}
 	if composed.Parent != nil {
 		in.Parent = &link.Imported{Rulebook: composed.Parent.Rulebook, Code: composed.Parent.CheckerCode}
 	}
@@ -161,19 +161,19 @@ func checkerCode(p port.Ports, root model.Root, dir string, b model.Book, compos
 	if dir == "" {
 		rows, err := checkerRowNames(p.Tree, root)
 		if err != nil {
-			return in, err
+			return in, nil, err
 		}
 		in.Named = rows
 	}
 	base := path.Join(dir, model.CheckersDir)
 	if _, err := p.Tree.Stat(root, base); errors.Is(err, fs.ErrNotExist) {
-		return in, nil
+		return in, nil, nil
 	} else if err != nil {
-		return in, err
+		return in, nil, err
 	}
 	entries, err := p.Tree.List(root, base, model.Every)
 	if err != nil {
-		return in, err
+		return in, nil, err
 	}
 	for _, e := range entries {
 		if e.Dir {
@@ -189,11 +189,11 @@ func checkerCode(p port.Ports, root model.Root, dir string, b model.Book, compos
 		}
 		data, err := p.Tree.Read(root, e.Path)
 		if err != nil {
-			return in, err
+			return in, nil, err
 		}
-		in.Files = append(in.Files, model.File{Path: rel, Data: data})
+		written = append(written, model.File{Path: rel, Data: data})
 	}
-	return in, nil
+	return in, written, nil
 }
 
 // inDir is each finding with its file below the rulebook's folder dir, as a

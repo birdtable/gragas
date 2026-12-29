@@ -102,14 +102,11 @@ func loadTableBook(ctx context.Context, p port.Ports, root model.Root, dir strin
 		return BookReport{}, maskErr(names, err)
 	}
 	// the rows declare the code; a declaration file left there is still held to the names list
-	scanned := code
-	scanned.Files = written
-	for _, f := range append(tableRows(dir, l.Checkers), checkerNames(names, l, scanned)...) {
+	for _, f := range append(tableRows(dir, l.Checkers), checkerNames(names, l, code.Listing, written)...) {
 		r.add(f)
 	}
 	var held []model.Finding
-	code.Said = func(v any) any { return wholeSaid(v, memberSay(names)) }
-	r.Checkers, held = link.Checkers(p.Schema, code)
+	r.Checkers, held = link.Checkers(code)
 	r.Findings = append(r.Findings, inDir(dir, held)...)
 	masked(names, &r)
 	return r, nil

@@ -18,9 +18,8 @@ import (
 // tableCode is checkerCode for the rulebook l, kept in tables: its
 // declarations are the rows of its table, and no file of checkers/ is one.
 func tableCode(p port.Ports, root model.Root, l format.Loaded, composed format.Composed) (code link.CheckerCode, written []model.File, err error) {
-	code, err = checkerCode(p, root, l.Dir, l.Book, composed)
-	written = code.Files
-	code.Files, code.Table, code.Rows = nil, release.CheckerTable, saidRows(l.Checkers)
+	code, written, err = checkerCode(p, root, l.Dir, l.Book, composed)
+	code.Table, code.Rows = release.CheckerTable, saidRows(l.Checkers)
 	return code, written, err
 }
 
