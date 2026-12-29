@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"os"
 	"path"
 	"path/filepath"
@@ -78,10 +79,21 @@ func (g *Git) noExportAttrs(ctx context.Context, repo string, files []entry) err
 	return nil
 }
 
-// releaseRefused is the *Refused of a release that is not unpacked.
+// releaseRefused is the *Refused of a release whose tar would not be, or is
+// not, its tree.
 func releaseRefused(observed string) error {
-	r, err := model.NewRefusal(model.Refused, observed+", so nothing is fetched", nil,
-		"tag a release whose tree git archive writes as it is: no export-ignore or export-subst attribute, and no link")
+	return notUnpacked(observed, "tag a release whose tree git archive writes as it is: no export-ignore or export-subst attribute, and no link")
+}
+
+// releaseTooBig is the *Refused of a release past a cap of its tree.
+func releaseTooBig(observed string) error {
+	return notUnpacked(observed, "tag a release that holds less: take out of its tree the files and plugin modules it does not need")
+}
+
+// notUnpacked is the *Refused of a release that is not unpacked, with its
+// next step.
+func notUnpacked(observed, next string) error {
+	r, err := model.NewRefusal(model.Refused, observed+", so nothing is fetched", nil, next)
 	if err != nil {
 		return fmt.Errorf("make the release refusal: %w", err)
 	}
@@ -137,15 +149,20 @@ func (g *Git) archiveFiles(ctx context.Context, w work, repo string, commit valu
 	return g.placeTar(root, tarball, files)
 }
 
-// withinRelease is nil where the files of a listing hold at most releaseBytes
-// together, and else the refusal.
+// withinRelease is nil where a listing is at most releaseEntries files that
+// hold at most releaseBytes together, and else the refusal, with what the
+// release holds and the bound. The sum stops at the largest int64: a listed
+// size has up to 18 digits.
 func withinRelease(files []entry) error {
-	left := int64(releaseBytes)
+	if len(files) > releaseEntries {
+		return releaseTooBig(fmt.Sprintf("the release holds %d files, more than the %d a release may hold", len(files), releaseEntries))
+	}
+	var held int64
 	for _, f := range files {
-		if f.size > left {
-			return releaseRefused(fmt.Sprintf("the release holds more than %d MiB of files", releaseBytes>>20))
-		}
-		left -= f.size
+		held += min(f.size, math.MaxInt64-held)
+	}
+	if held > releaseBytes {
+		return releaseTooBig(fmt.Sprintf("the release holds %d bytes of files, more than the %d MiB a release may hold", held, releaseBytes>>20))
 	}
 	return nil
 }
@@ -163,7 +180,6 @@ func (g *Git) placeTar(root *os.Root, r io.Reader, files []entry) error {
 	for _, f := range files {
 		listed[f.path] = f
 	}
-	written := 0
 	tr := tar.NewReader(r)
 	for {
 		h, err := tr.Next()
@@ -173,7 +189,7 @@ func (g *Git) placeTar(root *os.Root, r io.Reader, files []entry) error {
 		if err != nil {
 			return g.failed("git archive printed what it does not print", err)
 		}
-		if err := g.placeEntry(root, h, tr, listed, &written); err != nil {
+		if err := g.placeEntry(root, h, tr, listed); err != nil {
 			return err
 		}
 	}
@@ -214,9 +230,8 @@ func (g *Git) holdPlaced(ctx context.Context, w work, repo, dir string, files []
 }
 
 // placeEntry places the tar entry h, whose content tr reads, as placeTar
-// says: a folder made, a listed file written and struck from listed and
-// counted in written, git's pax header read past, and anything else refused.
-func (g *Git) placeEntry(root *os.Root, h *tar.Header, tr io.Reader, listed map[string]entry, written *int) error {
+// says: a folder made, a listed file written and struck from listed, git's pax header read past, and anything else refused.
+func (g *Git) placeEntry(root *os.Root, h *tar.Header, tr io.Reader, listed map[string]entry) error {
 	switch h.Typeflag {
 	case tar.TypeXGlobalHeader:
 		return nil
@@ -241,9 +256,6 @@ func (g *Git) placeEntry(root *os.Root, h *tar.Header, tr io.Reader, listed map[
 		delete(listed, h.Name)
 		if h.Size != f.size {
 			return releaseRefused(fmt.Sprintf("the release's tar holds %q at %d bytes, and the tag's tree lists %d bytes", h.Name, h.Size, f.size))
-		}
-		if *written++; *written > releaseEntries {
-			return releaseRefused(fmt.Sprintf("the release holds more than %d files", releaseEntries))
 		}
 		return g.writeEntry(root, name, f.exec, tr, h.Size)
 	default:

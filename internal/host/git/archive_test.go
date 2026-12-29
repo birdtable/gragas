@@ -199,18 +199,35 @@ func TestThePlacedFilesAreTheListedObjects(t *testing.T) {
 
 // boundary: releaseBytes
 // TestAListingPastTheMostAReleaseHoldsIsRefusedBeforeItsTar: files of
-// releaseBytes together are read, and one byte more is refused before a place
-// is made or git runs. Planted failure: archiveFiles without withinRelease.
+// releaseBytes together, and releaseEntries files, are read. One byte or one
+// file more is refused before a place is made or git runs, with what the
+// release holds, the bound and a next step about size. Planted failures:
+// archiveFiles without withinRelease; the sum without its stop, which passes
+// an int64.
 func TestAListingPastTheMostAReleaseHoldsIsRefusedBeforeItsTar(t *testing.T) {
 	t.Parallel()
 	g, root, _ := placing(t)
 	half := entry{path: "a", size: releaseBytes / 2}
-	if err := withinRelease([]entry{half, half}); err != nil {
-		t.Errorf("withinRelease at releaseBytes = %v", err)
+	for _, at := range [][]entry{{half, half}, make([]entry, releaseEntries)} {
+		if err := withinRelease(at); err != nil {
+			t.Errorf("withinRelease at the bound = %v", err)
+		}
 	}
-	err := g.archiveFiles(t.Context(), work{}, "", value{}, root, []entry{half, half, {path: "b", size: 1}})
-	if _, ok := errors.AsType[*Refused](err); !ok || !strings.Contains(err.Error(), "holds more than 256 MiB") {
-		t.Errorf("archiveFiles one byte past releaseBytes = %v; want the refusal", err)
+	// Ten sizes of 18 digits pass an int64.
+	huge := slices.Repeat([]entry{{path: "h", size: 999_999_999_999_999_999}}, 10)
+	for _, c := range []struct {
+		files []entry
+		says  string
+	}{
+		{[]entry{half, half, {path: "b", size: 1}}, "holds 268435457 bytes of files, more than the 256 MiB"},
+		{huge, "holds 9223372036854775807 bytes of files, more than the 256 MiB"},
+		{make([]entry, releaseEntries+1), "holds 20001 files, more than the 20000"},
+	} {
+		err := g.archiveFiles(t.Context(), work{}, "", value{}, root, c.files)
+		r, ok := errors.AsType[*Refused](err)
+		if !ok || !strings.Contains(err.Error(), c.says) || !strings.Contains(r.Hint(), "tag a release that holds less") {
+			t.Errorf("archiveFiles = %v; want the refusal that %s, with a next step about size", err, c.says)
+		}
 	}
 }
 
