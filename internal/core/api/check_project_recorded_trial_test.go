@@ -13,19 +13,20 @@ import (
 // rule on trial stops a project, or a run nobody can place is a line where a rule in force may be the one it was for.
 func TestARefusedRunIsALineWhereEveryRuleIsOnTrial(t *testing.T) {
 	t.Parallel()
-	second := func(status string) string { return recordedRow("go.errors.2", status, "value: compare-write, ") }
+	second := func(status string) model.Rule { return recordedRow("go.errors.2", status, "compare-write") }
 	for name, book := range map[string]struct {
-		first, rules string
-		red          bool
+		first string
+		rules []model.Rule
+		red   bool
 	}{
-		"one rule, on trial":       {"trial", "", false},
-		"two rules, both on trial": {"trial", second("trial"), false},
-		"one of two is active":     {"trial", second("active"), true},
+		"one rule, on trial":       {"trial", nil, false},
+		"two rules, both on trial": {"trial", goRules(second("trial")), false},
+		"one of two is active":     {"trial", goRules(second("active")), true},
 		"one of two is active, a should": {
-			"trial", strings.Replace(second("active"), "strength: must", "strength: should", 1), true,
+			"trial", goRules(changed(second("active"), func(r *model.Rule) { r.Strength = model.Should })), true,
 		},
 		"one of two is active, from a later point": {
-			"trial", strings.Replace(second("active"), "run_point: push", "run_point: release", 1), false,
+			"trial", goRules(changed(second("active"), func(r *model.Rule) { r.Bindings[0].RunPoint = "release" })), false,
 		},
 	} {
 		for what, c := range map[string]struct {

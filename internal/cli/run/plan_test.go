@@ -244,13 +244,15 @@ func TestAFailureWithNoRecordEndsFailedWithTheBareWords(t *testing.T) {
 func refusedRelease(t *testing.T) (string, error) {
 	t.Helper()
 	w := porttest.NewWorld(t)
+	w.ReadTables(coreapi.LoadQueries())
 	for _, name := range []string{"identity", "structure", "rules", "rule", "block", "sources", "decisions", "history", "common"} {
 		w.SeedSchemas("v3/" + name + ".schema.json")
 	}
 	root := w.Seed("book", map[string]string{
-		"rulebook.yaml": "format: 3\nname: house\nversion: 1.0.0\nkind: overlay\nlicences:\n  rules: CC-BY-4.0\nlanguage: en\n" +
-			"extends:\n  rulebook: fixture-parent\n  version: 0.9.0\nowners: [team-a]\n",
-		"structure.yaml": "format: 3\nlayers: []\nkinds: []\n",
+		"rulebook.json": `{"contract":3,"kind":"overlay","name":"house","version":"1.0.0","language":"en","licence_rules":"CC-BY-4.0",` +
+			`"contribution":"open","decision_required":false,"checker_second_reviewer":false,"trial_releases":1,"review_days":30,` +
+			`"rule_file_dimensions":[],"statement_words":0,"reasoning_words":0,` +
+			`"extends":[{"other_rulebook":"fixture-parent","version":"0.9.0","source":"","content_hash":""}]}` + "\n",
 	})
 	w.Seed("/releases", nil)
 	w.SeedRelease("fixture-parent", "v0.9.0", map[string]string{"README.md": "a rulebook\n"})

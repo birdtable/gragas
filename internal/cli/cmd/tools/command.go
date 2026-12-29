@@ -105,6 +105,8 @@ func notReady(s kit.Session, err error) int {
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: "gragas version"})
+	case errors.Is(err, coreapi.ErrOldForm):
+		return s.End(kit.OldForm(err))
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
 		return s.End(kit.Ending{Word: model.NotReady, What: err.Error() + ". tools lists a rulebook's tools here, or a project's where a pin is", Next: "gragas init"})
 	case errors.As(err, &findings):

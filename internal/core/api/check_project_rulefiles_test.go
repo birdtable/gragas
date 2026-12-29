@@ -22,16 +22,18 @@ import (
 )
 
 // evalRule is one rule bound to the ast-grep rule no-eval, with its body.
-const evalRule = `  - id: go.errors.1
-    statement: Hold no-eval.
-    strength: must
-    status: active
-    origin: authored
-    sources:
-      - {ref: effective-go, backs: rule}
-    bindings:
-      - {tool: ast-grep, target: source, key: no-eval, value: {pattern: eval($A)}, options: {language: JavaScript}, severity: warning, rung: 0, run_point: push}
-`
+func evalRule() model.Rule { return astRule("go.errors.1", "no-eval", "eval($A)") }
+
+func execRule() model.Rule { return astRule("go.errors.2", "no-exec", "exec($A)") }
+
+// astRule is one rule bound to the ast-grep rule of key, matching pattern.
+func astRule(id, key, pattern string) model.Rule {
+	r := rule(id, "active", "ast-grep", key)
+	b := &r.Bindings[0]
+	b.Target, b.Severity = "source", "warning"
+	b.Value, b.Options = map[string]any{"pattern": pattern}, map[string]any{"language": "JavaScript"}
+	return r
+}
 
 const (
 	sgconfig = "ruleDirs: [rules]\n"
@@ -88,7 +90,7 @@ func (c *tickingClock) Now() time.Time {
 // ships and a stand-in plugin of ast-grep installed.
 func astGrepCheck(t *testing.T, files map[string]string) model.ProjectCheck {
 	t.Helper()
-	return astGrepCheckOf(t, goRules(evalRule), files)
+	return astGrepCheckOf(t, goRules(evalRule()), files)
 }
 
 // pinAstGrepRelease pins l to a release that binds go.errors.1 to ast-grep's
@@ -153,18 +155,18 @@ func pinAstGrepRelease(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.
 	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
 }
 
-// astGrepCheckOf is astGrepCheck with the go rules of goFile.
-func astGrepCheckOf(t *testing.T, goFile string, files map[string]string, links ...[2]string) model.ProjectCheck {
+// astGrepCheckOf is astGrepCheck with the go rules given.
+func astGrepCheckOf(t *testing.T, rules []model.Rule, files map[string]string, links ...[2]string) model.ProjectCheck {
 	t.Helper()
-	return astGrepCheckReading(t, ruleEntries, goFile, files, links...)
+	return astGrepCheckReading(t, ruleEntries, rules, files, links...)
 }
 
 // astGrepCheckReading is astGrepCheckOf with the plugin's entries call given.
-func astGrepCheckReading(t *testing.T, entries func(plugin.EntriesRequest) (plugin.EntriesResponse, error), goFile string,
+func astGrepCheckReading(t *testing.T, entries func(plugin.EntriesRequest) (plugin.EntriesResponse, error), rules []model.Rule,
 	files map[string]string, links ...[2]string) model.ProjectCheck {
 	t.Helper()
 	const tool = "ast-grep"
-	w, l := projectOf(t, goFile, files, "go")
+	w, l := projectOf(t, rules, files, "go")
 	l.Root = w.Seed("/proj", files)
 	for _, ln := range links {
 		w.Link(l.Root, ln[0], ln[1])
@@ -193,10 +195,10 @@ func astGrepCheckReading(t *testing.T, entries func(plugin.EntriesRequest) (plug
 	a.Plugins = coreapi.AuditPlugins{Plugins: ports.Plugins, Steps: ports.Steps, Sandbox: &scriptedSandbox{level: model.Isolated},
 		FileJournal: ports.FileJournal, Clock: &tickingClock{}, Root: l.Root, Command: "check", Engine: "v0.0.0-test"}
 	body := "pattern"
-	if strings.Contains(goFile, "{matches: helper}") {
+	if slices.ContainsFunc(rules, func(r model.Rule) bool { v, _ := r.Bindings[0].Value.(map[string]any); return v["matches"] == "helper" }) {
 		body = "helper"
 	}
-	pinAstGrepRelease(t, w, &l, &a, body, strings.Contains(goFile, "go.errors.2"))
+	pinAstGrepRelease(t, w, &l, &a, body, slices.ContainsFunc(rules, func(r model.Rule) bool { return r.ID == "go.errors.2" }))
 	got, err := checkIn(t, w, l, a)
 	if err != nil {
 		t.Fatal(err)
@@ -268,7 +270,7 @@ func TestCheckProjectReadsAstGrepsRuleFiles(t *testing.T) {
 			if c.link[0] != "" {
 				links = append(links, c.link)
 			}
-			got := astGrepCheckOf(t, goRules(evalRule), c.files, links...)
+			got := astGrepCheckOf(t, goRules(evalRule()), c.files, links...)
 			// an absent rule beside an unread file is left unchecked, which
 			// ends the run not ready
 			if name == "a broken file alone" && !slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool {
@@ -337,7 +339,9 @@ func TestCheckProjectReadsTheRuleFilesAboveAPackage(t *testing.T) {
 // Risk: the utility is weakened and the rule passes.
 func TestCheckProjectSaysARuleThatRefersToAUtilityIsNotChecked(t *testing.T) {
 	t.Parallel()
-	book := goRules(strings.Replace(evalRule, "{pattern: eval($A)}", "{matches: helper}", 1))
+	matching := evalRule()
+	matching.Bindings[0].Value = map[string]any{"matches": "helper"}
+	book := goRules(matching)
 	rule := strings.Replace(asSet, "{pattern: eval($A)}", "{matches: helper}", 1)
 	for name, c := range map[string]struct{ config, row string }{
 		"with utilDirs":    {sgconfig + "utilDirs: [utils]\n", "no-eval refers to helper, which sgconfig.yml may define in utilDirs"},

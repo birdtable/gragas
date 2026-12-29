@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/birdtable/gragas/internal/model"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestCheckNoticesAHistoryGitDoesNotMergeByUnion (A38): a book whose folder's
@@ -28,12 +27,12 @@ func TestCheckNoticesAHistoryGitDoesNotMergeByUnion(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			files := checkFiles(checkRules, "")
+			files := checkFiles("")
 			if c.attrs != "" {
 				files = maps.Clone(files)
 				files["book/.gitattributes"] = c.attrs
 			}
-			w := porttest.NewWorld(t)
+			w := tableWorld(t)
 			w.SeedSchemas(allSchemas()...)
 			w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
 			root := w.Seed(checkRepoRoot, files)

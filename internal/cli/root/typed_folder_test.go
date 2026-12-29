@@ -1,7 +1,6 @@
 package root
 
 import (
-	"encoding/json"
 	"fmt"
 	"io/fs"
 	"maps"
@@ -86,16 +85,16 @@ func releasing(t *testing.T, typed string, args ...string) *typedRun {
 func releasingOver(t *testing.T, typed string, more map[string]string, args ...string) *typedRun {
 	t.Helper()
 	files := below(t, "../../host/assets/fixture/base")
-	const layout = "language/go/rules/layout.yaml"
-	// the rows below need no review: this gragas records none
-	const identity, second = "rulebook.yaml", "checker_second_reviewer: "
-	files[identity] = strings.Replace(files[identity], second+"true", second+"false", 1)
-	files[layout] = strings.Replace(files[layout], "key: wrapcheck\n        value: false", "key: unused\n        value: false", 1)
+	const layout = "language/go/rules/layout.jsonl"
+	files[layout] = strings.Replace(files[layout], `"entry":"wrapcheck","value":false`, `"entry":"unused","value":false`, 1)
 	delete(files, "rulemap/fixture-other.yaml")
+	// a release holds the built code of each checker the book holds
+	files["checkers.jsonl"] = checkerRow(t, "wrapcheck-plugin")
 	maps.Copy(files, more)
-	// a release is made from a book kept as tables, and holds the built code of
-	// each checker the book holds
-	files, book := asTables(t, files)
+	// the rows below need no review, which this gragas records none of, and a
+	// release from a book kept as tables asks a gragas that reads them
+	files[rulebookFile] = strings.NewReplacer(`"checker_second_reviewer": true`, `"checker_second_reviewer": false`,
+		`"min_engine": "0.9.0"`, `"min_engine": "0.13.0"`).Replace(files[rulebookFile])
 	given := slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--checkers") })
 	built := !given && len(args) > 0 && args[0] == "release"
 	if built {
@@ -106,7 +105,7 @@ func releasingOver(t *testing.T, typed string, more map[string]string, args ...s
 	if built {
 		seedBuilt(w, "/built", "wrapcheck-plugin")
 	}
-	holdTables(w, files, book)
+	w.ReadTables(coreapi.LoadQueries())
 	seedContract(t, w)
 	// the tests the rows of checkerRow name, as HEAD holds them
 	tests := map[string]string{}
@@ -146,51 +145,6 @@ func checkerRow(t *testing.T, name string) string {
 func seedBuilt(w *porttest.World, dir, checker string) {
 	w.Seed(dir, map[string]string{checker + "/built.js": "built\n"})
 	w.Seed(dir+"/"+checker, map[string]string{"built.js": "built\n"})
-}
-
-// asTables is the book files say, and the files of the same book kept as tables:
-// the files that said it are gone, and rulebook.json and checkers.jsonl stand.
-func asTables(t *testing.T, files map[string]string) (map[string]string, model.Book) {
-	t.Helper()
-	w := porttest.NewWorld(t)
-	seedContract(t, w)
-	report, err := coreapi.LoadBook(t.Context(), w.Ports(), w.Seed("/book", files))
-	if err != nil {
-		t.Fatalf("LoadBook: %v", err)
-	}
-	book := report.Book
-	out := maps.Clone(files)
-	maps.DeleteFunc(out, func(name, _ string) bool {
-		top, _, under := strings.Cut(name, "/")
-		return path.Ext(name) == ".yaml" && (!under || top == "core" || top == "language" || top == "pairs" || top == "rulemap")
-	})
-	if _, ok := out["checkers.jsonl"]; !ok {
-		out["checkers.jsonl"] = checkerRow(t, "wrapcheck-plugin")
-	}
-	// rulebook.json holds no kits
-	if tested := book.Identity.Tested; tested != nil {
-		tested.Kits = nil
-	}
-	out[rulebookFile] = fmt.Sprintf(`{"contract":3,"name":%q,"version":%q,"licence_rules":%q}`+"\n",
-		book.Identity.Name, book.Identity.Version, book.Identity.Licences.Rules)
-	return out, book
-}
-
-// holdTables has w load files, a book kept as tables, as book, and a release of
-// it at another version as book at that version.
-func holdTables(w *porttest.World, files map[string]string, book model.Book) {
-	w.ReadBooks(coreapi.LoadQueries(), func(data []byte) (model.Book, bool) {
-		var file struct{ Name, Version string }
-		if json.Unmarshal(data, &file) != nil || file.Name != book.Identity.Name {
-			return model.Book{}, false
-		}
-		was := book
-		was.Identity.Version = file.Version
-		return was, true
-	})
-	var seed porttest.StoreSeed
-	seed.HoldBook(files[rulebookFile], coreapi.LoadQueries(), book)
-	w.SeedStore(seed)
 }
 
 // typedRun is a run whose typed folder opens, with its run log and what it

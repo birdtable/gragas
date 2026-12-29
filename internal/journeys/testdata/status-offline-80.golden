@@ -19,6 +19,7 @@ Not checked
   read here
   withdrawn: not checked on this machine: the last fetch, 2020-01-01, is older
   than 7 days
+  proofs: the release holds none, so no rule's standing is read from a proof
 
-  done       1 rule applies, 0 warnings, 2 not checked
+  done       1 rule applies, 0 warnings, 3 not checked
 --- stderr

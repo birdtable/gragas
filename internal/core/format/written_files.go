@@ -15,6 +15,10 @@ import (
 // RulebookFile is the file that says who a rulebook is, at its folder's top.
 const RulebookFile = "rulebook.json"
 
+// WithdrawnFile is the withdrawn list a rulebook's repository holds, which
+// gragas withdraw writes.
+const WithdrawnFile = "withdrawn.yaml"
+
 // The files the store reads the rulebook and the guides from.
 const (
 	rulebookTableFile = "rulebook_file.jsonl"
@@ -42,6 +46,9 @@ func written(dir string, entries []model.Entry) func(string) bool {
 // the store reads it from.
 func writtenLine(dir, p string, data []byte) (file string, line []byte, err error) {
 	if p == join(dir, RulebookFile) {
+		if err := newerContract(p, data); err != nil {
+			return "", nil, err
+		}
 		// a JSON string holds no raw line break, so each one is between two
 		// values, where a space says the same
 		line = bytes.ReplaceAll(bytes.ReplaceAll(data, []byte("\n"), []byte(" ")), []byte("\r"), []byte(" "))
@@ -55,6 +62,22 @@ func writtenLine(dir, p string, data []byte) (file string, line []byte, err erro
 		return "", nil, fmt.Errorf("%s: %w", p, err)
 	}
 	return guideFilesFile, append(line, '\n'), nil
+}
+
+// newerContract is NotReady where data, the file p that says who a rulebook is,
+// names a format newer than this engine reads. It is asked before a row is
+// read, since this engine's tables do not describe a newer file. Data that says
+// no whole number is the store's to refuse.
+func newerContract(p string, data []byte) error {
+	said, err := canon.Decode(data)
+	file, ok := said.(canon.Object)
+	if err != nil || !ok {
+		return nil // the store says what is wrong with it
+	}
+	if n, ok := file["contract"].(canon.Int); ok && n > model.FormatVersion {
+		return &NotReady{File: p, Found: int(n), Reads: model.FormatVersion}
+	}
+	return nil
 }
 
 // StoreFiles are the files the Store loads a rulebook's tables from, as

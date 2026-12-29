@@ -98,18 +98,17 @@ func completedWith(t *testing.T, tag map[string]string) (*porttest.World, model.
 }
 
 // completedHolding is completedWith with the files of extra seeded in the
-// rulebook beside the rest, a state file a test holds before the run.
-func completedHolding(t *testing.T, tag, extra map[string]string) (*porttest.World, model.Root) {
+// rulebook beside the rest, a state file a test holds before the run, and the
+// book changed by edit.
+func completedHolding(t *testing.T, tag, extra map[string]string, edit ...func(*model.Book)) (*porttest.World, model.Root) {
 	t.Helper()
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json")...)
 	readStandIns(w)
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
-	files := map[string]string{
-		"rulebook.yaml": overlayIdentity(standInHash(t)), "structure.yaml": ruleStructure,
-		"language/go/rules/errors.yaml": bookRules, "language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-	}
+	w.ReadTables(coreapi.LoadQueries())
+	files := overlayFiles(standInHash(t), edit...)
 	maps.Copy(files, extra)
 	root := w.Seed("book", files)
 	w.Seed(releasesCache, nil)

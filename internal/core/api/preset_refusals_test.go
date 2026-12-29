@@ -30,7 +30,7 @@ func refusing(paths ...string) func(plugin.BuildRequest) (plugin.BuildResponse, 
 // shown.
 func TestCheckAndReleaseNameEveryRefusalOfAList(t *testing.T) {
 	t.Parallel()
-	w, root := linkCheckWorld(t, strings.Replace(presetRulesActive(), "target: config", "target: source", 1), false)
+	w, root := linkCheckWorld(t, presetRulesActive(), false)
 	p := servedBy(w, root, "standin", "1.0.0", "lint-a")
 	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
 	p.OnBuild = refusing("/packages/0/entries/0/value", "/packages/0/entries/0/severity", "/mark")
@@ -94,7 +94,7 @@ func TestCheckAndReleaseNameEveryRefusalOfAList(t *testing.T) {
 // taken back to the rules of the entry it points at.
 func TestARefusalListTheRealDecoderReadsNamesEachEntrysRules(t *testing.T) {
 	t.Parallel()
-	w, root := linkCheckWorld(t, strings.Replace(presetRulesActive(), "target: config", "target: source", 1), false)
+	w, root := linkCheckWorld(t, presetRulesActive(), false)
 	p := servedBy(w, root, "standin", "1.0.0", "lint-a")
 	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
 	p.OnBuild = func(plugin.BuildRequest) (plugin.BuildResponse, error) {

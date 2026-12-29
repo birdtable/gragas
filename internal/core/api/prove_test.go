@@ -31,8 +31,10 @@ const proveBundle = model.Digest("sha256:" + "b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1
 
 // proveRules is the preset rules with go.errors.1 active and its binding
 // naming pair 1, its examples placed at errors.go.
-func proveRules() string {
-	return strings.Replace(presetRulesActive(), "        severity: error\n", "        severity: error\n        pair: 1\n        pair_path: errors.go\n", 1)
+func proveRules() []model.Rule {
+	r := presetRulesActive()
+	r[0].Bindings[0].Pair, r[0].Bindings[0].PairPath = 1, "errors.go"
+	return r
 }
 
 // proveWorld is a repository at /repo whose rulebook, in book/, tests lint-a
@@ -49,36 +51,114 @@ type proveWorld struct {
 	standin *porttest.StandinPlugin
 }
 
-func newProveWorld(t *testing.T, rules string, more map[string]string) proveWorld {
+func newProveWorld(t *testing.T, rules []model.Rule, more map[string]string, edit ...func(*model.Book)) proveWorld {
 	t.Helper()
-	return newProveWorldServing(t, "lint-a", rules, more)
+	return newProveWorldServing(t, "lint-a", rules, more, edit...)
 }
 
 // newProveWorldServing is the prove world with tool, in place of lint-a, the
 // one the stand-in serves and the machine has at 2.5.0.
-func newProveWorldServing(t *testing.T, tool, rules string, more map[string]string) proveWorld {
+func newProveWorldServing(t *testing.T, tool string, rules []model.Rule, more map[string]string, edit ...func(*model.Book)) proveWorld {
 	t.Helper()
-	return newProveWorldAt(t, tool, "1.0.0", rules, more)
+	return newProveWorldAt(t, tool, "1.0.0", rules, more, edit...)
 }
 
 // newProveWorldAt is the prove world whose stand-in serves tool at version,
 // as both the manifest's version and the installed ref's.
-func newProveWorldAt(t *testing.T, tool, version, rules string, more map[string]string) proveWorld {
+func newProveWorldAt(t *testing.T, tool, version string, rules []model.Rule, more map[string]string, edit ...func(*model.Book)) proveWorld {
 	t.Helper()
-	w := porttest.NewWorld(t)
+	files := presetBookFiles(rules, append([]func(*model.Book){func(b *model.Book) { b.Identity.Tested = testedIdentity("0.1.0").Tested }}, edit...)...)
+	maps.Copy(files, more)
+	return proveWorldOver(t, tool, version, files)
+}
+
+// proveBookValue is the prove world's book: two rules of go.errors, the first
+// active, its binding of lint-a naming pair 1, its examples placed at
+// errors.go; the tested set holds lint-a at 2.5.0.
+func proveBookValue(edit ...func(*model.Book)) model.Book {
+	cited := []model.Citation{{Ref: "effective-go", Backs: model.BacksStatement}}
+	book := model.Book{
+		Identity:  testedIdentity("0.1.0"),
+		Structure: twoConcerns(),
+		Sources:   promotedSources(),
+		Rules: []model.Rule{
+			{
+				ID: "go.errors.1", Statement: "Wrap an error.", Strength: model.Must, Status: model.Active, Origin: model.Authored, Sources: cited,
+				Pairs:    []model.Pair{{Number: 1, Target: model.TargetSource}},
+				Bindings: []model.Binding{{Tool: "lint-a", Target: model.TargetSource, Key: "wrap-errors", Value: true, Severity: model.SeverityError, Pair: 1, PairPath: "errors.go"}},
+			},
+			{ID: "go.errors.2", Statement: "Log an error once.", Strength: model.May, Status: model.Proposed, Origin: model.Authored, Sources: cited},
+		},
+	}
+	for _, change := range edit {
+		change(&book)
+	}
+	return book
+}
+
+// boundAs edits go.errors.1's first binding.
+func boundAs(edit func(*model.Binding)) func(*model.Book) {
+	return func(b *model.Book) { edit(&b.Rules[0].Bindings[0]) }
+}
+
+// bare takes the value out of go.errors.1's binding.
+func bare(b *model.Book) { boundAs(func(x *model.Binding) { x.Value = nil })(b) }
+
+// pairsAt places go.errors.1's examples at path.
+func pairsAt(path string) func(*model.Book) {
+	return boundAs(func(b *model.Binding) { b.PairPath = path })
+}
+
+// testedAs states the tested set of min_engine 0.1.0 and tools.
+func testedAs(tools ...model.Version) func(*model.Book) {
+	return func(b *model.Book) { b.Identity.Tested = &model.Tested{Tools: tools, MinEngine: "0.1.0"} }
+}
+
+// noTested takes the tested set out of the book.
+func noTested(b *model.Book) { b.Identity.Tested = nil }
+
+// lintBToo gives go.errors.1 a second binding, of lint-b, on the same pair.
+func lintBToo(b *model.Book) {
+	second := b.Rules[0].Bindings[0]
+	second.Tool = "lint-b"
+	b.Rules[0].Bindings = append(b.Rules[0].Bindings, second)
+}
+
+// newProveWorldOf is newProveWorld over a stated book, kept as tables in book/.
+func newProveWorldOf(t *testing.T, book model.Book, more map[string]string) proveWorld {
+	t.Helper()
+	return newProveWorldServingOf(t, "lint-a", book, more)
+}
+
+// newProveWorldServingOf is newProveWorldOf serving tool.
+func newProveWorldServingOf(t *testing.T, tool string, book model.Book, more map[string]string) proveWorld {
+	t.Helper()
+	return newProveWorldVersionOf(t, tool, "1.0.0", book, more)
+}
+
+// newProveWorldVersionOf is newProveWorldServingOf with the plugin at version.
+func newProveWorldVersionOf(t *testing.T, tool, version string, book model.Book, more map[string]string) proveWorld {
+	t.Helper()
+	files := map[string]string{}
+	for name, text := range porttest.BookFiles(book) {
+		files["book/"+name] = text
+	}
+	maps.Copy(files, more)
+	return proveWorldOver(t, tool, version, files)
+}
+
+// proveWorldOver is the prove world over files and the examples of pair 1.
+func proveWorldOver(t *testing.T, tool, version string, files map[string]string) proveWorld {
+	t.Helper()
+	w := tableWorld(t)
 	w.SeedSchemas(append(allSchemas(), "v3/document-grid.schema.json")...)
 	seedGridAssets(t, w)
 	w.Instant(time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC))
-	files := map[string]string{
-		"book/rulebook.yaml":                 bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n  min_engine: 0.1.0\n",
-		"book/structure.yaml":                ruleStructure,
-		"book/sources.yaml":                  promoteSources,
-		"book/language/go/rules/errors.yaml": rules,
-		"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-		"book/pairs/go.errors.1/1/good.go":   "package x\n",
-		"book/pairs/go.errors.1/1/bad.go":    "package x // bad\n",
+	for name, text := range map[string]string{"book/pairs/go.errors.1/1/good.go": "package x\n", "book/pairs/go.errors.1/1/bad.go": "package x // bad\n"} {
+		if _, stated := files[name]; !stated {
+			files[name] = text
+		}
 	}
-	maps.Copy(files, more)
 	root := w.Seed("/repo", files)
 	w.SeedRepo(root, porttest.Repo{Who: &model.Identity{Name: "Ada", Email: "ada@example.org"}})
 	p := porttest.NewStandinPlugin()
@@ -172,7 +252,7 @@ func proveAsk(root model.Root, apply bool) coreapi.ProveAsk {
 // the book's one binding, runs no tool, writes no grid and journals nothing.
 func TestProveWithoutApplyPlansAndWritesNothing(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
 	if err != nil {
 		t.Fatal(err)
@@ -197,7 +277,7 @@ func TestProveWithoutApplyPlansAndWritesNothing(t *testing.T) {
 // forced one runs the case again and, the cell the same, writes nothing.
 func TestProveApplyWritesTheGridAndASecondRunChangesNothing(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
 		t.Fatal(err)
@@ -251,7 +331,7 @@ func TestProveApplyWritesTheGridAndASecondRunChangesNothing(t *testing.T) {
 // so the cell fails; the grid is written with it and the word is findings.
 func TestProveOfACellThatFailsEndsWithFindings(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	pw.steps.bad = ""
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
@@ -266,7 +346,7 @@ func TestProveOfACellThatFailsEndsWithFindings(t *testing.T) {
 // busy, runs nothing and writes nothing.
 func TestProveOfARootAnotherRunHoldsIsBusy(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	pw.w.HoldLock(pw.root, model.RootLock, time.Date(2026, 11, 29, 9, 59, 0, 0, time.UTC).Unix())
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
@@ -281,9 +361,7 @@ func TestProveOfARootAnotherRunHoldsIsBusy(t *testing.T) {
 // a version no plugin serves, so no job can be built: not ready, lint-a named.
 func TestProveWithNoToolOfTheTestedSetIsNotReady(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), map[string]string{
-		"book/rulebook.yaml": bookIdentity + "tested:\n  tools:\n    - {name: lint-b, version: 1.0.0}\n  min_engine: 0.1.0\n",
-	})
+	pw := newProveWorldOf(t, proveBookValue(testedAs(model.Version{Name: "lint-b", Version: "1.0.0"})), nil)
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
 		t.Fatal(err)
@@ -296,8 +374,7 @@ func TestProveWithNoToolOfTheTestedSetIsNotReady(t *testing.T) {
 // TestProveOfABookWithNoBindingHasNothingToProve: done, nothing run or written.
 func TestProveOfABookWithNoBindingHasNothingToProve(t *testing.T) {
 	t.Parallel()
-	rules := "format: 3\npart: go\nconcern: errors\nrules: []\n"
-	pw := newProveWorld(t, rules, nil)
+	pw := newProveWorldOf(t, proveBookValue(func(b *model.Book) { b.Rules = nil }), nil)
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
 		t.Fatal(err)
@@ -338,7 +415,7 @@ func (s shortChange) Replace(p string, data []byte, holds string) error {
 // meant.
 func TestProveRefusesAGridThatDoesNotReadBackAsWritten(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	pw.ports.FileJournal = shortJournal{pw.ports.FileJournal}
 	_, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err == nil || !strings.Contains(err.Error(), "does not hold the grid just written") {
@@ -379,7 +456,7 @@ func (f failingChange) Replace(p string, data []byte, holds string) error {
 // tree.
 func TestAProveWhoseWriteFailsIsRolledBackAndTheGridTakenAway(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	pw.ports.FileJournal = failingJournal{pw.ports.FileJournal}
 	_, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err == nil || !strings.Contains(err.Error(), "the disk went away") {
@@ -404,30 +481,20 @@ func proveRuns(t *testing.T, pw proveWorld) []model.FileRun {
 	return runs
 }
 
-// lintBBinding is a second binding of go.errors.1, of lint-b, on the same pair.
-const lintBBinding = `      - tool: lint-b
-        target: source
-        key: wrap-errors
-        value: true
-        severity: error
-        pair: 1
-        pair_path: errors.go
-`
-
 // TestProveKeepsTheCellsOfAToolThisMachineDoesNotServe: a grid written where
 // lint-a is served is proved again where only lint-b is. The cell of lint-a,
 // whose binding the book still has, is kept as it was beside the new cell of
 // lint-b; once the book drops lint-a's binding, its cell goes.
 func TestProveKeepsTheCellsOfAToolThisMachineDoesNotServe(t *testing.T) {
 	t.Parallel()
-	first := newProveWorld(t, proveRules(), nil)
+	first := newProveWorldOf(t, proveBookValue(), nil)
 	if _, err := coreapi.Prove(t.Context(), first.ports, proveAsk(first.root, true)); err != nil {
 		t.Fatal(err)
 	}
 	grid := read(t, first.w, first.root, proveGrid)
-	both := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-b, version: 2.5.0}\n  min_engine: 0.1.0\n"
-	rules := strings.Replace(proveRules(), "        pair_path: errors.go\n", "        pair_path: errors.go\n"+lintBBinding, 1)
-	pw := newProveWorldServing(t, "lint-b", rules, map[string]string{"book/rulebook.yaml": both, proveGrid: grid})
+	both := []model.Version{{Name: "lint-a", Version: "2.5.0"}, {Name: "lint-b", Version: "2.5.0"}}
+	rules := proveBookValue(lintBToo, testedAs(both...))
+	pw := newProveWorldServingOf(t, "lint-b", rules, map[string]string{proveGrid: grid})
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
 		t.Fatal(err)
@@ -454,14 +521,14 @@ func TestProveKeepsTheCellsOfAToolThisMachineDoesNotServe(t *testing.T) {
 // is too, though no job here is for lint-a and its version is tested.
 func TestProveDropsTheCellOfABindingTheBookDropped(t *testing.T) {
 	t.Parallel()
-	first := newProveWorld(t, proveRules(), nil)
+	first := newProveWorldOf(t, proveBookValue(), nil)
 	if _, err := coreapi.Prove(t.Context(), first.ports, proveAsk(first.root, true)); err != nil {
 		t.Fatal(err)
 	}
 	grid := read(t, first.w, first.root, proveGrid)
-	both := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-b, version: 2.5.0}\n  min_engine: 0.1.0\n"
-	dropped := strings.Replace(proveRules(), "tool: lint-a", "tool: lint-b", 1)
-	pw := newProveWorldServing(t, "lint-b", dropped, map[string]string{"book/rulebook.yaml": both, proveGrid: grid})
+	both := []model.Version{{Name: "lint-a", Version: "2.5.0"}, {Name: "lint-b", Version: "2.5.0"}}
+	dropped := proveBookValue(boundAs(func(b *model.Binding) { b.Tool = "lint-b" }), testedAs(both...))
+	pw := newProveWorldServingOf(t, "lint-b", dropped, map[string]string{proveGrid: grid})
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
 		t.Fatal(err)
@@ -481,8 +548,8 @@ func TestProveDropsTheCellOfABindingTheBookDropped(t *testing.T) {
 // version's cell.
 func TestProveDropsTheCellOfAVersionTheTestedSetDropped(t *testing.T) {
 	t.Parallel()
-	old := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.4.0}\n  min_engine: 0.1.0\n"
-	first := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": old})
+	old := model.Version{Name: "lint-a", Version: "2.4.0"}
+	first := newProveWorldOf(t, proveBookValue(testedAs(old)), nil)
 	first.w.SeedTool("lint-a", model.Found{Path: "/tools/lint-a", Version: "2.4.0"})
 	first.steps.bad = ""
 	was, err := coreapi.Prove(t.Context(), first.ports, proveAsk(first.root, true))
@@ -492,7 +559,7 @@ func TestProveDropsTheCellOfAVersionTheTestedSetDropped(t *testing.T) {
 	if len(was.Cells) != 1 || was.Cells[0].ToolVersion != "2.4.0" || was.Cells[0].Result != model.TruthFail {
 		t.Fatalf("the first grid's cells are %+v, want lint-a 2.4.0 failing", was.Cells)
 	}
-	pw := newProveWorld(t, proveRules(), map[string]string{proveGrid: read(t, first.w, first.root, proveGrid)})
+	pw := newProveWorldOf(t, proveBookValue(), map[string]string{proveGrid: read(t, first.w, first.root, proveGrid)})
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
 		t.Fatal(err)
@@ -512,7 +579,7 @@ func TestProveDropsTheCellOfAVersionTheTestedSetDropped(t *testing.T) {
 // open run; the apply binds one more to find it and one for each side.
 func TestProveOfABookWithNoTestedSetRunsTheVersionFoundAndProposesIt(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": bookIdentity})
+	pw := newProveWorldOf(t, proveBookValue(noTested), nil)
 	dry, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
 	if err != nil {
 		t.Fatal(err)
@@ -546,7 +613,7 @@ func TestProveOfABookWithNoTestedSetRunsTheVersionFoundAndProposesIt(t *testing.
 // Risk: prove runs nothing and ends done.
 func TestProveOfASetThatNamesNoToolRunsTheVersionFound(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": bookIdentity + "tested:\n  min_engine: 0.1.0\n"})
+	pw := newProveWorldOf(t, proveBookValue(testedAs()), nil)
 	// The dry run first and the clock moved on, as sidedSteps reads the sides.
 	if _, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false)); err != nil {
 		t.Fatal(err)
@@ -567,7 +634,7 @@ func TestProveOfASetThatNamesNoToolRunsTheVersionFound(t *testing.T) {
 // not taken.
 func TestProveOfAToolNotFoundSaysWhy(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": bookIdentity})
+	pw := newProveWorldOf(t, proveBookValue(noTested), nil)
 	pw.standin.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=9.0.0", VersionArgv: []string{"--version"}}}}
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
 	if err != nil {
@@ -586,7 +653,7 @@ func TestProveOfAToolNotFoundSaysWhy(t *testing.T) {
 // and the run ends on a finding that says what was said.
 func TestProveOfAToolThatCannotRunSaysSoAndIsNotDone(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	pw.steps.bad = ""
 	pw.w.SeedStep("lint-a", plugin.Result{Kind: plugin.KindRun, Exit: new(2), Cut: new(false), Files: []plugin.File{}, Stdout: &plugin.Bytes{Text: new("")}, Stderr: &plugin.Bytes{Text: new("")}})
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
@@ -607,7 +674,7 @@ func TestProveOfAToolThatCannotRunSaysSoAndIsNotDone(t *testing.T) {
 // plugin stay counted, and the unknown is shown, one line for the plugin.
 func TestProveSaysOnceThatAPluginDoesNotSayWhatItsToolRead(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	ask := proveAsk(pw.root, true)
 	var said []string
 	ask.Hint = func(line string) { said = append(said, line) }
@@ -631,7 +698,7 @@ func TestProveSaysOnceThatAPluginDoesNotSayWhatItsToolRead(t *testing.T) {
 // pass or a fail.
 func TestProveHandsTheReadOnToTheProof(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	pw.standin.Facts.Needs = []string{plugin.FeatureFilesRead}
 	findings := pw.standin.OnFindings
 	pw.standin.OnFindings = func(in plugin.FindingsRequest) (plugin.FindingsResponse, error) {

@@ -139,15 +139,16 @@ func (w proveWriting) key(ctx context.Context, dir model.Root, refOf map[string]
 	return code, nil
 }
 
-// provedElsewhere is the cells of grid no job of jobs is for, kept as they
-// are: a cell of a tool this machine does not serve, or of a version it does
-// not run, whose binding the book still has. With a tested set, only a cell of
-// a version the set names is kept, as a cell of a version the set dropped is
-// no evidence the book counts; a cell of a binding the book dropped goes.
+// provedElsewhere is the cells of grid of a tool no job of jobs runs, kept as
+// they are, whose binding the book still has. A cell of another version of a
+// tool that runs goes: a rulebook's tested tools hold one version of each.
+// With a tested set, only a cell of a version the set names is kept, as a cell
+// of a version the set dropped is no evidence the book counts; a cell of a
+// binding the book dropped goes.
 func provedElsewhere(book model.Book, jobs []proof.Job, grid []model.Cell) []model.Cell {
 	ran := map[string]bool{}
 	for _, j := range jobs {
-		ran[j.Tool+"@"+j.Version] = true
+		ran[j.Tool] = true
 	}
 	tested := map[string]bool{}
 	if t := book.Identity.Tested; t != nil {
@@ -164,7 +165,7 @@ func provedElsewhere(book model.Book, jobs []proof.Job, grid []model.Cell) []mod
 	var out []model.Cell
 	for _, c := range grid {
 		at := c.Tool + "@" + c.ToolVersion
-		if ran[at] || !bindings[c.Binding] || (book.Identity.Tested.NamesTools() && !tested[at]) {
+		if ran[c.Tool] || !bindings[c.Binding] || (book.Identity.Tested.NamesTools() && !tested[at]) {
 			continue
 		}
 		out = append(out, c)

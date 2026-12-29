@@ -125,7 +125,7 @@ func Contracts(l Loaded, c Composed) ([]Finding, []Finding, error) {
 	if id.Name == "" {
 		return nil, nil, nil
 	}
-	idFile := join(l.Dir, IdentityFile)
+	idFile := join(l.Dir, RulebookFile)
 	ck := contract{l: l, idFile: idFile, extendsFile: idFile, importsFile: idFile, holders: map[model.RuleID][]string{}}
 	if at := l.at; at != nil && at.extends != "" {
 		ck.extendsFile, ck.importsFile = at.extends, at.imported

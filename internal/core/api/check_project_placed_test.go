@@ -70,7 +70,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		files[placedAt] = have
 	}
 	maps.Copy(files, c.files)
-	w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
+	w, l, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", files)
 	readStandIns(w.World)
 	w.SeedAssets(realContractSchemas(t))
 	w.Seed(releasesCache, nil)
@@ -90,7 +90,7 @@ func (c placedProject) check(t *testing.T) (model.ProjectCheck, *porttest.Standi
 		return got, pl, err
 	}
 
-	tree := releaseBook(testedAt("0.1.0"), "k")
+	tree := releaseBook(testedIdentity("0.1.0"), "k")
 	maps.Copy(tree, upRelease(t, "1.0.0"))
 	tree[format.RulebookFile] = strings.ReplaceAll(tree[format.RulebookFile], `"fixture-parent"`, `"example"`)
 	const partless = "\"structure\": {\n    \"format\": 0\n  }"

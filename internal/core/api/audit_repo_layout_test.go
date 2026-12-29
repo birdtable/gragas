@@ -2,6 +2,7 @@ package coreapi_test
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -46,14 +47,18 @@ func TestAFileSetIsHeldToTheTrackedFilesOfTheCheck(t *testing.T) {
 }
 
 // layoutRule is the go rules with one rule that binds gragas layout to value.
-func layoutRule(value string) string {
-	return strings.Replace(goRules(rule("go.errors.1", "active", "gragas", "layout")), "key: layout", "key: layout, value: "+value, 1)
+func layoutRule(value string) []model.Rule {
+	r := rule("go.errors.1", "active", "gragas", "layout")
+	if err := json.Unmarshal([]byte(value), &r.Bindings[0].Value); err != nil {
+		panic(err)
+	}
+	return goRules(r)
 }
 
 func TestAProjectCheckHoldsTheBooksSetsAndTheProjectsOwn(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{"a.go": "package p\n", "pkg/a/README.md": "a", "pkg/b/b.txt": "b"}
-	w, l := projectOf(t, layoutRule(`[{in: "pkg/*", holds: [README.md]}]`), files, "go")
+	w, l := projectOf(t, layoutRule(`[{"in":"pkg/*","holds":["README.md"]}]`), files, "go")
 	l.Records.Layout = &model.ProjectLayout{Format: 1, Sets: []model.FolderSet{
 		{Rule: "go.errors.1", In: "pkg/*", Holds: []string{"b.txt"}},
 		{Rule: "go.errors.9", In: "pkg/*", Holds: []string{"x"}},
@@ -80,11 +85,11 @@ func TestAProjectCheckHoldsTheBooksSetsAndTheProjectsOwn(t *testing.T) {
 func TestARuleWithNoFileSetIsLeftToTheProjectsOwnCheck(t *testing.T) {
 	t.Parallel()
 	for claim, c := range map[string]struct {
-		rules string
+		rules []model.Rule
 		want  model.HeldState
 	}{
 		"a rule with no set is left to it":      {goRules(rule("go.errors.1", "active", "gragas", "layout")), model.HeldIsWired},
-		"a rule with a set is gragas's to hold": {layoutRule(`[{in: "pkg/*", holds: [README.md]}]`), model.HeldIsNoEffect},
+		"a rule with a set is gragas's to hold": {layoutRule(`[{"in":"pkg/*","holds":["README.md"]}]`), model.HeldIsNoEffect},
 	} {
 		files := map[string]string{"a.go": "package p\n", ".husky/pre-push": "sh run.sh\n"}
 		w, l := projectOf(t, c.rules, files, "go")

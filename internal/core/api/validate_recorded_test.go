@@ -10,8 +10,10 @@ import (
 )
 
 // recordedRow is a rule at status whose binding a recorded run shows, with more in the binding.
-func recordedRow(id, status, more string) string {
-	return strings.Replace(rule(id, status, "gragas", "record-store-mutation-1"), "severity: error", more+"severity: error", 1)
+func recordedRow(id, status string, judge any) model.Rule {
+	r := rule(id, status, "gragas", "record-store-mutation-1")
+	r.Bindings[0].Value = judge
+	return r
 }
 
 // TestValidateNamesABindingWhoseJudgeIsNotThere: a rule in force names a judge of recorded runs that this gragas has.
@@ -19,19 +21,21 @@ func recordedRow(id, status, more string) string {
 func TestValidateNamesABindingWhoseJudgeIsNotThere(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name, status, more, says string
+		name, status string
+		judge        any
+		says         string
 	}{
-		{"a judge there is", "active", "value: compare-write, ", ""},
-		{"another name", "active", "value: compare-wrote, ", `names the judge "compare-wrote", which this gragas does not have`},
-		{"another name on trial", "trial", "value: compare-wrote, ", `names the judge "compare-wrote", which this gragas does not have`},
-		{"no name", "active", "", "names no judge"},
-		{"a value that is no text", "active", "value: 3, ", "names no judge"},
-		{"a listed name", "active", "value: zorbquux, ", "which this gragas does not have"},
-		{"a proposed rule", "proposed", "value: compare-wrote, ", ""},
+		{"a judge there is", "active", "compare-write", ""},
+		{"another name", "active", "compare-wrote", `names the judge "compare-wrote", which this gragas does not have`},
+		{"another name on trial", "trial", "compare-wrote", `names the judge "compare-wrote", which this gragas does not have`},
+		{"no name", "active", nil, "names no judge"},
+		{"a value that is no text", "active", 3, "names no judge"},
+		{"a listed name", "active", "zorbquux", "which this gragas does not have"},
+		{"a proposed rule", "proposed", "compare-wrote", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			w, l := projectOf(t, goRules(recordedRow("go.errors.1", c.status, c.more)), nil, "go")
+			w, l := projectOf(t, goRules(recordedRow("go.errors.1", c.status, c.judge)), nil, "go")
 			w.SeedOutside("/names", "zorbquux\n")
 			v, err := coreapi.Validate(t.Context(), w.Ports(), l.Rulebook, "/names")
 			if err != nil {
@@ -63,7 +67,7 @@ func TestValidateNamesABindingWhoseJudgeIsNotThere(t *testing.T) {
 // Risk: a tool is set by a value that is not its own.
 func TestAPresetIsTheSameWithARecordedBinding(t *testing.T) {
 	t.Parallel()
-	written := func(rules string) string {
+	written := func(rules []model.Rule) string {
 		w, root := presetBook(t, rules, nil)
 		c, ref, err := coreapi.Preset(t.Context(), w.Ports(), changeAsk(root, "gragas preset"))
 		if err != nil || ref != nil {
@@ -87,11 +91,8 @@ func TestAPresetIsTheSameWithARecordedBinding(t *testing.T) {
 		}
 		return out.String()
 	}
-	const bound = "        severity: error\n"
-	with := strings.Replace(presetRulesActive(), bound, bound+"      - tool: gragas\n        target: config\n        key: record-store-mutation-1\n        value: compare-write\n"+bound, 1)
-	if with == presetRulesActive() {
-		t.Fatal("the book has no binding more")
-	}
+	with := presetRulesActive()
+	with[0].Bindings = append(with[0].Bindings, model.Binding{Tool: "gragas", Target: model.TargetConfig, Key: "record-store-mutation-1", Value: "compare-write", Severity: model.SeverityError})
 	got, want := written(with), written(presetRulesActive())
 	if got != want || !strings.Contains(want, "standin.conf") {
 		t.Errorf("the presets are\n%s\nwant\n%s", got, want)

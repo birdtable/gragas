@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/model"
+
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/audit"
 )
@@ -19,27 +21,27 @@ import (
 // typing error that no check will ever read.
 func TestABindingGragasAnswersAsksForNoPlugin(t *testing.T) {
 	t.Parallel()
-	bound := func(rung int, keys ...string) string {
-		var b strings.Builder
+	bound := func(rung int, keys ...string) []model.Rule {
+		r := presetRulesActive()
 		for _, k := range keys {
-			fmt.Fprintf(&b, "      - {tool: %s, target: config, key: %s, severity: error, rung: %d, run_point: push}\n", audit.Program, k, rung)
+			r[0].Bindings = append(r[0].Bindings, model.Binding{Tool: audit.Program, Target: model.TargetConfig, Key: k, Severity: model.SeverityError, Rung: model.Rung(rung), RunPoint: model.RunPush})
 		}
-		const after = "        severity: error\n"
-		out := strings.Replace(presetRulesActive(), after, after+b.String(), 1)
-		if out == presetRulesActive() {
-			t.Fatal("the book has no binding more")
-		}
-		return out
+		return r
 	}
 	const unknown, recorded = "lnik", "record-store-mutation-1"
+	recordedRun := func() []model.Rule {
+		r := bound(0, recorded)
+		r[0].Bindings[len(r[0].Bindings)-1].Value = "compare-write"
+		return r
+	}
 	for name, c := range map[string]struct {
-		rules string
+		rules []model.Rule
 		asks  bool
 	}{
 		"a computed key":                  {bound(0, audit.KeyLink), false},
 		"every computed key":              {bound(0, audit.ComputedKeys()...), false},
 		"a computed key at rung 1":        {bound(1, audit.KeyLink), true},
-		"a recorded run":                  {strings.Replace(bound(0, recorded), recorded+",", recorded+", value: compare-write,", 1), false},
+		"a recorded run":                  {recordedRun(), false},
 		"an unknown key":                  {bound(0, unknown), true},
 		"an unknown key beside the known": {bound(0, append(audit.ComputedKeys(), unknown)...), true},
 	} {

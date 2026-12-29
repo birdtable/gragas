@@ -16,7 +16,7 @@ import (
 // not have.
 func TestALinkedFileOrFolderOfARulebookReadsAlikeOnDiskAndAtACommit(t *testing.T) {
 	t.Parallel()
-	for name, says := range map[string]string{"terms.yaml": "is a link", "rulemap": "is not a folder"} {
+	for name, says := range map[string]string{"checkers.jsonl": "is a link", "base": "is not a file a rulebook's folder holds there"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir, env := gateRepo(t)

@@ -17,7 +17,7 @@ import (
 
 // basedCase is a project whose merge base holds one file of gragas's, checked.
 type basedCase struct {
-	rules   string
+	rules   []model.Rule
 	layout  *model.ProjectLayout
 	checks  *model.HeldChecks
 	file    string
@@ -88,7 +88,7 @@ func (c basedCase) said(t *testing.T) (found, notes []string) {
 func TestAComparisonWithTheMergeBaseIsSaidWhereItIsNotMade(t *testing.T) {
 	t.Parallel()
 	held := goRules(rule("go.errors.1", "active", "task", "gate"))
-	tooled := layoutRule(`[{in: "pkg/*", holds: [README.md]}]`)
+	tooled := layoutRule(`[{"in":"pkg/*","holds":["README.md"]}]`)
 	retired := goRules(rule("go.errors.1", "retired", "task", "gate"))
 	entry := `{"checks":[{"command":"sh run.sh","rule":"go.errors.1","wired":{"file":".husky/pre-push"}}],"format":1}` + "\n"
 	set := `{"format":1,"sets":[{"holds":["doc"],"in":"pkg/*","rule":"go.errors.1"}]}` + "\n"

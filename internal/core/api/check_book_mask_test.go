@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/contract"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestCheckInARulebookHidesAListedName: the gate's findings, the proof's and
@@ -27,9 +26,9 @@ func TestCheckInARulebookHidesAListedName(t *testing.T) {
 	t.Parallel()
 	gate := func(t *testing.T, list string) model.RulebookCheck {
 		t.Helper()
-		rules := strings.Replace(checkRules, "status: proposed", "status: active", 1)
-		head := checkFiles(rules, "{\"n\":2}\n")
-		w, root := checkWorld(t, checkRepo(checkFiles(rules, "{\"n\":1}\n"), head))
+		active := ruleStatus(model.Active)
+		head := checkFiles("{\"n\":2}\n", active)
+		w, root := checkWorld(t, checkRepo(checkFiles("{\"n\":1}\n", active), head))
 		w.Seed(checkRepoRoot, head)
 		p := w.Ports()
 		ask := coreapi.CheckAsk{Root: root, BaseRef: "origin/main",
@@ -101,12 +100,12 @@ func TestCheckInARulebookHidesAListedName(t *testing.T) {
 // Risk: the finding is returned before the list is read.
 func TestCheckInARulebookHidesAListedNameWithNoRulebook(t *testing.T) {
 	t.Parallel()
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.SeedSchemas(allSchemas()...)
 	w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
 	none := map[string]string{"go.mod": "module example\n"}
 	root := w.Seed(checkRepoRoot, none)
-	w.SeedRepo(root, checkRepo(checkFiles(checkRules, ""), none))
+	w.SeedRepo(root, checkRepo(checkFiles(""), none))
 	w.SeedOutside("/names", "book\n")
 	p := w.Ports()
 	out, ref, err := coreapi.CheckRulebook(context.Background(), p, coreapi.CheckAsk{Root: root, BaseRef: "origin/main", NamesFile: "/names",
@@ -123,8 +122,7 @@ func TestCheckInARulebookHidesAListedNameWithNoRulebook(t *testing.T) {
 // Risk: the load's mask leaves the folder, and two findings come after it.
 func TestCheckInARulebookHidesAListedFolderAndRef(t *testing.T) {
 	t.Parallel()
-	files := checkFiles(checkRules, "")
-	files["book/rulebook.yaml"] = bookIdentity + "explorer_url: \"https://example.invalid/#\"\n"
+	files := checkFiles("", func(b *model.Book) { b.Identity.ExplorerURL = "https://example.invalid/#" })
 	r := checkRepo(files, nil)
 	r.Heads["origin/quux"] = r.Heads["origin/main"]
 	r.Bases[[2]string{"origin/quux", "HEAD"}] = checkBase
@@ -151,7 +149,7 @@ func TestCheckInARulebookHidesAListedFolderAndRef(t *testing.T) {
 // Risk: its path starts with the rulebook's folder.
 func TestCheckInARulebookHidesTheFolderOfAHandEditedTable(t *testing.T) {
 	t.Parallel()
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.SeedSchemas(allSchemas()...)
 	root := w.Seed(checkRepoRoot, map[string]string{"book/history.jsonl": "", "book/rulebook.json": "{}\n",
 		"book/" + contract.TableFiles()["tag_matchers"]: "{ \"a\": 1}\n"})
@@ -221,12 +219,12 @@ func TestCheckInARulebookHidesAListedNameInWhatIsNotAvailable(t *testing.T) {
 // Risk: the names check is off and nothing says so.
 func TestCheckInARulebookSaysTheListDidNotRunWithNoRulebook(t *testing.T) {
 	t.Parallel()
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.SeedSchemas(allSchemas()...)
 	w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
 	none := map[string]string{"go.mod": "module example\n"}
 	root := w.Seed(checkRepoRoot, none)
-	w.SeedRepo(root, checkRepo(checkFiles(checkRules, ""), none))
+	w.SeedRepo(root, checkRepo(checkFiles(""), none))
 	p := w.Ports()
 	out, ref, err := coreapi.CheckRulebook(context.Background(), p, coreapi.CheckAsk{Root: root, BaseRef: "origin/main", NamesFile: "/nowhere",
 		OpenHistory: func() (port.History, error) { return p.History, nil }})

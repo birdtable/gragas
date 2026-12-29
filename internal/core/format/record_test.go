@@ -18,21 +18,24 @@ func at(day, hour int) int64 { return time.Date(2026, 11, day, hour, 0, 0, 0, ti
 
 const planA = model.Digest("sha256:2222222222222222222222222222222222222222222222222222222222222222")
 
-// recordWorld loads the fixture book with history as its history.jsonl; the
-// record function is made from the world's own ports.
+// recordWorld seeds a book with history as its history.jsonl; the record
+// function is made from the world's own ports.
 func recordWorld(t *testing.T, history string, e Entry) func(model.Yes) (model.Target, error) {
 	t.Helper()
-	files := bareBook()
+	files := map[string]string{}
 	if history != "" {
 		files[HistoryFile] = history
 	}
-	w, root := world(t, files)
-	got, err := load(t, w, root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := w.Ports()
-	return HistoryRecord(p.Tree, p.Schema, root, got, e)
+	p, root := seeded(t, files)
+	return HistoryRecord(p.Tree, p.Schema, root, Loaded{}, e)
+}
+
+func seeded(t *testing.T, files map[string]string) (port.Ports, model.Root) {
+	t.Helper()
+	w := porttest.NewWorld(t)
+	w.SeedSchemas(schemaNames()...)
+	root := w.Seed("repo", files)
+	return w.Ports(), root
 }
 
 func initEntry() Entry {
@@ -196,16 +199,9 @@ func TestAnEntryThatCannotBeALineIsRefusedByWhatIsWrong(t *testing.T) {
 // and the next record chains onto it.
 func TestTheLineIsTheLastLineOfTheFileOnceAppended(t *testing.T) {
 	t.Parallel()
-	files := bareBook()
-	files[HistoryFile] = initLine + "\n"
-	w, root := world(t, files)
-	got, err := load(t, w, root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := w.Ports()
+	p, root := seeded(t, map[string]string{HistoryFile: initLine + "\n"})
 	y := model.Yes{Who: "team-a", At: at(2, 9), Plan: planA}
-	tg, err := HistoryRecord(p.Tree, p.Schema, root, got, promoteEntry())(y)
+	tg, err := HistoryRecord(p.Tree, p.Schema, root, Loaded{}, promoteEntry())(y)
 	if err != nil || !tg.Append {
 		t.Fatalf("target = %+v, %v", tg, err)
 	}
@@ -221,15 +217,9 @@ func TestTheLineIsTheLastLineOfTheFileOnceAppended(t *testing.T) {
 	if tg.Before != digestOf([]byte(initLine+"\n")) {
 		t.Errorf("before = %s", tg.Before)
 	}
-	reloaded, err := load(t, w, root)
-	bad := 0
-	for _, f := range reloaded.Findings {
-		if f.File == HistoryFile {
-			bad++
-		}
-	}
-	if err != nil || bad != 0 || len(reloaded.Book.History) != 2 {
-		t.Errorf("the book with the new line: %v, %v", reloaded.Findings, err)
+	history, findings, err := ReadHistory(p.Tree, p.Schema, root, "")
+	if err != nil || len(findings) != 0 || len(history) != 2 {
+		t.Errorf("the history with the new line: %d entries, %v, %v", len(history), findings, err)
 	}
 }
 
@@ -239,30 +229,12 @@ func FuzzHistoryRecord(f *testing.F) {
 	f.Add("{\"number\":9007199254740993}\n", "x")
 	f.Add("[1]\n\n  \n", "")
 	f.Fuzz(func(t *testing.T, history, who string) {
-		files := bareBook()
-		files[HistoryFile] = history
-		w := porttest.NewWorld(t)
-		w.SeedSchemas(schemaNames()...)
-		root := w.Seed("repo", files)
-		p := w.Ports()
-		got, err := Load(t.Context(), p.Tree, p.Schema, root)
-		if err != nil {
-			return
-		}
-		tg, err := HistoryRecord(p.Tree, p.Schema, root, got, initEntry())(model.Yes{Who: who, At: 0, Plan: planA})
+		p, root := seeded(t, map[string]string{HistoryFile: history})
+		tg, err := HistoryRecord(p.Tree, p.Schema, root, Loaded{}, initEntry())(model.Yes{Who: who, At: 0, Plan: planA})
 		if err == nil && strings.ContainsAny(string(tg.Data), "\r\n") {
 			t.Fatalf("a line with a newline in it: %q", tg.Data)
 		}
 	})
-}
-
-// bareBook is the identity and the structure alone: a comment after the
-// structure keeps the world from adding the fixture's own files, history
-// included.
-func bareBook() map[string]string {
-	files := fixtureBook()
-	files[StructureFile] += "# bare\n"
-	return files
 }
 
 func TestTheNextNumberIsTheHighestInTheFilePlusOneWhateverTheOrder(t *testing.T) {
@@ -287,21 +259,14 @@ func TestTheNextNumberIsTheHighestInTheFilePlusOneWhateverTheOrder(t *testing.T)
 // each is a target of its own.
 func TestSeveralEntriesAreOneTargetNumberedAfterTheFileAndChainedThroughEachOther(t *testing.T) {
 	t.Parallel()
-	files := bareBook()
-	files[HistoryFile] = initLine + "\n"
-	w, root := world(t, files)
-	got, err := load(t, w, root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := w.Ports()
+	p, root := seeded(t, map[string]string{HistoryFile: initLine + "\n"})
 	y := model.Yes{Who: "team-a", At: at(2, 9), Plan: planA}
 	entries := []Entry{
 		{Kind: "edit", Entity: "source:effective-go", After: model.Lifecycle{Status: "active"}},
 		{Kind: "reference", Entity: "rule:go.errors.1", After: model.Lifecycle{Status: "proposed"}},
 		{Kind: "reference", Entity: "rule:go.errors.2", After: model.Lifecycle{Status: "active"}},
 	}
-	tg, err := HistoryRecord(p.Tree, p.Schema, root, got, entries...)(y)
+	tg, err := HistoryRecord(p.Tree, p.Schema, root, Loaded{}, entries...)(y)
 	if err != nil || !tg.Append || tg.Path != HistoryFile || tg.Before != digestOf([]byte(initLine+"\n")) {
 		t.Fatalf("target = %+v, %v", tg, err)
 	}
@@ -326,15 +291,9 @@ func TestSeveralEntriesAreOneTargetNumberedAfterTheFileAndChainedThroughEachOthe
 		prev = l
 	}
 	appendLines(t, p, root, tg)
-	reloaded, err := load(t, w, root)
-	bad := 0
-	for _, f := range reloaded.Findings {
-		if f.File == HistoryFile {
-			bad++
-		}
-	}
-	if err != nil || bad != 0 || len(reloaded.Book.History) != 4 {
-		t.Errorf("the book with the three lines: %v (%d history entries), %v", reloaded.Findings, len(reloaded.Book.History), err)
+	history, findings, err := ReadHistory(p.Tree, p.Schema, root, "")
+	if err != nil || len(findings) != 0 || len(history) != 4 {
+		t.Errorf("the history with the three lines: %d entries, %v, %v", len(history), findings, err)
 	}
 }
 
@@ -349,14 +308,8 @@ func mustDecode(t *testing.T, line string) canon.Value {
 
 func TestARecordOfNoEntryIsAnError(t *testing.T) {
 	t.Parallel()
-	files := bareBook()
-	w, root := world(t, files)
-	got, err := load(t, w, root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	p := w.Ports()
-	if _, err := HistoryRecord(p.Tree, p.Schema, root, got)(model.Yes{Who: "team-a", At: at(2, 9), Plan: planA}); err == nil {
+	p, root := seeded(t, map[string]string{})
+	if _, err := HistoryRecord(p.Tree, p.Schema, root, Loaded{})(model.Yes{Who: "team-a", At: at(2, 9), Plan: planA}); err == nil {
 		t.Error("a plan that records itself with no entry made a line")
 	}
 }

@@ -40,7 +40,7 @@ func TestOnlyAMustRulesRecordedFindingEndsTheCheck(t *testing.T) {
 	unread := func(_ *porttest.World, row *model.HeldCheck, _ *waived) {
 		row.Recorded = &model.HeldRecorded{Minimums: map[string]int64{"parcels": 3}}
 	}
-	later := strings.Replace(recordedRow("go.errors.2", "active", "value: compare-write, "), "run_point: push", "run_point: release", 1)
+	later := goRules(changed(recordedRow("go.errors.2", "active", "compare-write"), func(r *model.Rule) { r.Bindings[0].RunPoint = "release" }))
 	for name, c := range map[string]struct {
 		in    recordedCase
 		kind  model.GateKind
@@ -94,12 +94,12 @@ func TestOnlyAMustRulesRecordedFindingEndsTheCheck(t *testing.T) {
 func TestAWeakerRowOfAShouldRuleEndsNoCheck(t *testing.T) {
 	t.Parallel()
 	const was = `{"checks":[{"command":"shelf prove","recorded":{},"rule":"go.errors.1","wired":{"file":".husky/pre-push"}}],"format":1}` + "\n"
-	held := rule("go.errors.1", "active", "gragas", "record-store-mutation-1")
+	held := goRules(rule("go.errors.1", "active", "gragas", "record-store-mutation-1"))
 	now := []model.HeldCheck{{Rule: "go.errors.1", Command: "shelf prove", Wired: model.HeldWired{File: ".husky/pre-push"}}}
-	should := strings.Replace(held, "strength: must", "strength: should", 1)
+	should := goRules(changed(held[0], func(r *model.Rule) { r.Strength = model.Should }))
 	waived := []model.Skip{skipAt("go.errors.1", checksPath, "2027-01-01")}
 	for name, c := range map[string]struct {
-		book          string
+		book          []model.Rule
 		waivers       []model.Skip
 		release       bool
 		listed, fails bool

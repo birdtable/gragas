@@ -15,11 +15,8 @@ import (
 // typed by hand is published, or written over unseen.
 func TestADeclaredVersionIsTheLastReleasesOrTheNextOnes(t *testing.T) {
 	t.Parallel()
-	added := [2]string{"  - id: base.errors.2\n", "  - id: base.errors.3\n" +
-		"    statement: Wrap an error once, where it crosses a boundary.\n" +
-		"    strength: should\n    status: active\n    owner: alex\n    origin: authored\n" +
-		"    sources:\n      - {ref: outage-note, says: The outage message named no cause., backs: rule}\n" +
-		"  - id: base.errors.2\n"}
+	added := [2]string{`{"id":"base.errors.2"`, `{"id":"base.errors.3","statement":"Wrap an error once, where it crosses a boundary.","strength":"should","status":"active","origin":"authored","tags":["base","base.errors"],"sources":[{"ref":"outage-note","says":"The outage message named no cause.","backs":"statement"}]}` + "\n" +
+		`{"id":"base.errors.2"`}
 	for _, tc := range []struct {
 		name, declared string
 		refused        bool

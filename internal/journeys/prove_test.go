@@ -41,31 +41,18 @@ func rootName(t *testing.T, dir string) string {
 // proveBound is promoteRules with go.errors.1 bound to the standin on its
 // pair 1, the pair placed at src/x.txt: the standin finds a line holding BAD.
 func proveBound() string {
-	return strings.Replace(promoteRules, `    pairs:
-      - number: 1
-        target: source
-`, `    pairs:
-      - number: 1
-        target: source
-    bindings:
-      - tool: standin
-        target: source
-        key: no-bad
-        value: true
-        severity: error
-        rung: 0
-        run_point: push
-        pair: 1
-        pair_path: src/x.txt
-`, 1)
+	const pair = `"pairs":[{"number":1,"target":"source"}]`
+	return strings.Replace(promoteRules, pair,
+		pair+`,"bindings":[{"tool":"standin","target":"source","entry":"no-bad","value":true,"severity":"error","rung":0,"run_point":"push","pair":1,"pair_path":"src/x.txt"}]`, 1)
 }
 
 // provePair is the files of go.errors.1's pair 1: the bad side holds BAD.
 func provePair(bad string) map[string]string {
 	return map[string]string{
-		"language/go/rules/errors.yaml": proveBound(),
-		"pairs/go.errors.1/1/good.txt":  "fine\n",
-		"pairs/go.errors.1/1/bad.txt":   bad,
+		rulesFile:                      proveBound(),
+		"tools.jsonl":                  toolRows("standin"),
+		"pairs/go.errors.1/1/good.txt": "fine\n",
+		"pairs/go.errors.1/1/bad.txt":  bad,
 	}
 }
 
@@ -264,11 +251,7 @@ func TestProveEndsFindingsOnAPairItsToolDoesNotJudge(t *testing.T) {
 func TestProveAtTheSandboxedLevelWithNoSandboxIsNotRunSandboxMissing(t *testing.T) {
 	t.Parallel()
 	dir, env := proveProject(t, "BAD\n")
-	identity, err := os.ReadFile(filepath.Join(dir, "rulebook.yaml"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	put(t, dir, map[string]string{"rulebook.yaml": string(identity) + "tested:\n  tools:\n    - {name: standin, version: 1.4.2}\n  min_engine: 0.1.0\n"})
+	put(t, dir, map[string]string{"rulebook.json": withTested(t, read(t, dir, "rulebook.json"), "standin 1.4.2")})
 	ends(t, "prove --apply --level sandboxed", run(t, dir, env, "prove", "--apply", "--level", "sandboxed"), 1, "findings",
 		"not run, sandbox missing", "this platform cannot serve that", "prove it again on a machine that gives the sandbox")
 	if grid := gridAt(t, dir); !strings.Contains(grid, `"reason": "sandbox missing"`) || strings.Contains(grid, `"pass"`) {

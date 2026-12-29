@@ -10,13 +10,12 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // gatesRule is one active rule of the gates part that no tool binds, as the rules the tier table cites are.
-func gatesRule(id string) string {
-	return "  - id: " + id + "\n    statement: Hold " + id + ".\n    strength: must\n    status: active\n    origin: authored\n" +
-		"    sources:\n      - {ref: effective-go, backs: rule}\n"
+func gatesRule(id string) model.Rule {
+	return model.Rule{ID: model.RuleID(id), Statement: "Hold " + id + ".", Strength: model.Must, Status: model.Active, Origin: model.Authored,
+		Sources: []model.Citation{{Ref: "effective-go", Backs: model.BacksStatement}}}
 }
 
 // heldUnderTiers checks a project of the gates part whose checks file holds one entry for each of rules, each run by
@@ -36,15 +35,18 @@ func heldUnderBoundTiers(t *testing.T, files map[string]string, bound []string, 
 // heldUnderParts is heldUnderBoundTiers over a pin that follows parts alone.
 func heldUnderParts(t *testing.T, parts []string, files map[string]string, bound []string, rules ...string) model.ProjectCheck {
 	t.Helper()
-	ruleText := func(id string) string {
+	stated := func(id string) model.Rule {
+		r := gatesRule(id)
+		bind := model.Binding{Tool: "gragas", Target: "config", Key: "tiers", Severity: "error", Rung: 0, RunPoint: "push"}
 		if slices.Contains(bound, id) {
-			return gatesRule(id) + "    bindings:\n      - {tool: gragas, target: config, key: tiers, severity: error, rung: 0, run_point: push}\n"
+			r.Bindings = []model.Binding{bind}
 		}
 		// "other:<id>" binds id to another tool's key of the same name
 		if slices.Contains(bound, "other:"+id) {
-			return gatesRule(id) + "    bindings:\n      - {tool: golangci-lint, target: config, key: tiers, severity: error, rung: 0, run_point: push}\n"
+			bind.Tool = "golangci-lint"
+			r.Bindings = []model.Binding{bind}
 		}
-		return gatesRule(id)
+		return r
 	}
 	tt := coreapi.LoadTiers(embedded(t).Ports().Assets)
 	if tt.Refused != "" {
@@ -56,23 +58,24 @@ func heldUnderParts(t *testing.T, parts []string, files map[string]string, bound
 	}
 	files[".husky/pre-push"] = "task pre-push\nmake tiers\n"
 	files[checksFile] = jsonLine(`{"format":1,"checks":[` + strings.Join(entries, ",") + `]}`)
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
-	structure := "format: 3\nlayers:\n  - slug: process\n    name: Process\n    parts:\n      - slug: gates\n        name: Gates\n" +
-		"        concerns:\n          - {slug: command, name: Command}\n          - {slug: hooks, name: Hooks}\n"
-	sourced := map[string]string{
-		"rulebook.yaml": bookIdentity, "sources.yaml": projSources,
-		"process/gates/rules/command.yaml": "format: 3\npart: gates\nconcern: command\nrules:\n" + ruleText("gates.command.1") + ruleText("gates.command.2") + ruleText("gates.command.12"),
-		"process/gates/rules/hooks.yaml":   "format: 3\npart: gates\nconcern: hooks\nrules:\n" + ruleText("gates.hooks.1") + ruleText("gates.hooks.4"),
+	concern := func(slug string) model.Concern {
+		return model.Concern{Slug: slug, Name: strings.ToUpper(slug[:1]) + slug[1:]}
 	}
+	var stated3 []model.Rule
 	// the rules of the tiers' members are of other parts, bound only where asked
-	structure += "      - slug: go\n        name: Go\n        concerns:\n          - {slug: cycle, name: Cycle}\n" +
-		"      - slug: supply\n        name: Supply\n        concerns:\n          - {slug: secrets, name: Secrets}\n          - {slug: scans, name: Scans}\n"
-	sourced["process/go/rules/cycle.yaml"] = "format: 3\npart: go\nconcern: cycle\nrules:\n" + ruleText("go.cycle.1") + ruleText("go.cycle.2")
-	sourced["process/supply/rules/secrets.yaml"] = "format: 3\npart: supply\nconcern: secrets\nrules:\n" + ruleText("supply.secrets.1")
-	sourced["process/supply/rules/scans.yaml"] = "format: 3\npart: supply\nconcern: scans\nrules:\n" + ruleText("supply.scans.7")
-	sourced["structure.yaml"] = structure + "kinds: []\n"
-	book := w.Seed("book", sourced)
+	for _, id := range []string{"gates.command.1", "gates.command.2", "gates.command.12", "gates.hooks.1", "gates.hooks.4",
+		"go.cycle.1", "go.cycle.2", "supply.secrets.1", "supply.scans.7"} {
+		stated3 = append(stated3, stated(id))
+	}
+	book := w.Seed("book", projBook(stated3, func(b *model.Book) {
+		b.Structure = model.Structure{Layers: []model.Layer{{Slug: "process", Name: "Process", Parts: []model.Part{
+			{Slug: "gates", Name: "Gates", Concerns: []model.Concern{concern("command"), concern("hooks")}},
+			{Slug: "go", Name: "Go", Concerns: []model.Concern{concern("cycle")}},
+			{Slug: "supply", Name: "Supply", Concerns: []model.Concern{concern("secrets"), concern("scans")}},
+		}}}}
+	}))
 	l := project.Loaded{Root: w.Seed("proj", files), Rulebook: book, PinPath: ".gragas/pin.json",
 		Pin: model.Pin{Rulebook: "example", Source: "book", Tags: model.DeclaredTags(parts, nil), Format: 1}}
 	names := coreapi.ProjectNames{Checks: checksFile}

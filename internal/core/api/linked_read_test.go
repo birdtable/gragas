@@ -33,7 +33,7 @@ func TestABaselinesPathThatIsALinkAtTheMergeBaseIsAFinding(t *testing.T) {
 // the path, and no count of releases comes with it.
 func TestAReleaseTagWithALinkAtTheHistoryIsAnError(t *testing.T) {
 	t.Parallel()
-	files := checkFiles(checkRules, "")
+	files := checkFiles("")
 	r := checkRepo(files, nil)
 	r.Tags = map[string]porttest.Rev{"v1.2.3": {Commit: "c-tagged", Files: files, Links: map[string]string{"book/history.jsonl": "elsewhere"}}}
 	w, root := checkWorld(t, r)
@@ -69,7 +69,7 @@ func TestABaselinesFolderThatIsALinkAtTheMergeBaseNamesTheFolder(t *testing.T) {
 // folder that is the link.
 func TestAReleaseTagWithALinkAboveTheHistoryNamesTheLink(t *testing.T) {
 	t.Parallel()
-	files := checkFiles(checkRules, "")
+	files := checkFiles("")
 	r := checkRepo(files, nil)
 	r.Tags = map[string]porttest.Rev{"v1.2.3": {Commit: "c-tagged", Files: map[string]string{}, Links: map[string]string{"book": "elsewhere"}}}
 	w, root := checkWorld(t, r)

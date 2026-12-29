@@ -7,6 +7,7 @@ import (
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/core/proof"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 )
 
@@ -14,17 +15,15 @@ const (
 	saidNames = "/listed/names"
 	// saidFile is a checker's file whose path the cut falls in the middle of
 	// the made-up name of.
-	saidFile = "book/checkers/chk/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa zorb quux.js"
+	saidFile = "checkers/chk/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa zorb quux.js"
 )
 
 // checkedRules is the prove world's rules with a checker on the one binding.
-func checkedRules(t *testing.T) string {
+func checkedRules(t *testing.T) []model.Rule {
 	t.Helper()
-	rules := strings.Replace(proveRules(), "pair_path: errors.go\n", "pair_path: errors.go\n        checker: chk\n", 1)
-	if rules == proveRules() {
-		t.Fatal("no binding took the checker")
-	}
-	return rules
+	r := proveRules()
+	r[0].Bindings[0].Checker = "chk"
+	return r
 }
 
 func saysFrom(t *testing.T, pw proveWorld, list string) proof.Say {
@@ -68,8 +67,8 @@ func TestProveExplainAndReleaseHideAListedNameBeforeTheCut(t *testing.T) {
 			} {
 				rules := checkedRules(t)
 				files := map[string]string{
-					"book/checkers/chk/checker.yaml":   "format: 3\nname: chk\ntool: lint-a\npublisher: team-a\ntests: testdata\n",
-					"book/checkers/chk/testdata/a.txt": "a case\n",
+					"book/checkers.jsonl":         declared(`{"name":"chk","tool":"lint-a","publisher":"team-a","tests":"testdata"}`),
+					"checkers/chk/testdata/a.txt": "a case\n",
 				}
 				first := newProveWorld(t, rules, files)
 				first.w.SeedSchemas("v3/checker.schema.json")

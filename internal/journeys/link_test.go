@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/birdtable/go-console/uitest"
-	"github.com/birdtable/go-files/filestest"
 )
 
 // linkWorld is the link world's start: the promote rulebook with its may
@@ -32,15 +31,15 @@ func linkWorld(t *testing.T) (string, map[string]string) {
 func linkBound(t *testing.T) (string, map[string]string) {
 	t.Helper()
 	dir, env := linkWorld(t)
-	rules := read(t, dir, "language/go/rules/errors.yaml")
-	const proposed = "    strength: must\n    status: proposed\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: rule\n    pairs:\n      - number: 1\n        target: source\n"
-	const trial = "    strength: must\n    status: trial\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: rule\n    pairs:\n      - number: 1\n        target: source\n" +
-		"    bindings:\n      - {tool: golangci-lint, target: source, key: errorlint, value: true, severity: error, rung: 1, run_point: commit}\n"
+	rules := read(t, dir, rulesFile)
+	const proposed = `"strength":"must","status":"proposed","origin":"authored","tags":["go","go.errors"],"sources":[{"ref":"effective-go","backs":"statement"}],"pairs":[{"number":1,"target":"source"}]`
+	trial := strings.Replace(proposed, `"proposed"`, `"trial"`, 1) +
+		`,"bindings":[{"tool":"golangci-lint","target":"source","entry":"errorlint","value":true,"severity":"error","rung":1,"run_point":"commit"}]`
 	bound := strings.Replace(rules, proposed, trial, 1)
 	if bound == rules {
 		t.Fatalf("go.errors.1 is not the proposed must the fixture has:\n%s", rules)
 	}
-	filestest.WriteFile(t, filepath.Join(dir, "language", "go", "rules", "errors.yaml"), []byte(bound))
+	put(t, dir, map[string]string{rulesFile: bound, "tools.jsonl": toolRows("golangci-lint")})
 	if r := run(t, dir, env, "preset", "--apply"); r.code != 0 {
 		t.Fatalf("preset --apply: exit %d\n%s%s", r.code, r.stdout, r.stderr)
 	}

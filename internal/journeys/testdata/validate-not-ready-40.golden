@@ -3,7 +3,7 @@ $ gragas validate
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
-  not ready  rulebook.yaml is written in
+  not ready  rulebook.json is written in
   format 4 and this engine reads up to
   format 3; update the engine
     gragas version

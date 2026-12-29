@@ -22,27 +22,33 @@ const (
 	checkHead = "2222222222222222222222222222222222222222"
 )
 
-// checkFiles are the guard book's files below the root, with rules as the
-// rule file's text and history as history.jsonl's ("" for none).
-func checkFiles(rules, history string) map[string]string {
-	out := map[string]string{
-		"book/rulebook.yaml": bookIdentity, "book/structure.yaml": bookStructure,
-		"book/language/go/rules/errors.yaml": rules,
-	}
+// checkFiles are the guard book's table files below the root, its rule changed
+// by edit and history as history.jsonl's text ("" for none).
+func checkFiles(history string, edit ...func(*model.Book)) map[string]string {
+	out := tableBook("book/", append([]func(*model.Book){func(b *model.Book) {
+		b.Rules[0].Scope = &model.RuleScope{Paths: []string{"cmd/**"}}
+		b.Rules[0].Reasoning = &model.Reasoning{Definition: "An error says what failed."}
+	}}, edit...)...)
 	if history != "" {
 		out["book/history.jsonl"] = history
 	}
 	return out
 }
 
+// ruleStatus sets the guard rule's status, with the source a rule past proposed
+// cites.
+func ruleStatus(status model.Status) func(*model.Book) {
+	return func(b *model.Book) { b.Rules[0].Status = status }
+}
+
 // checkWorld is a world whose working folder holds the guard's book with no
 // finding of validate's, and whose history is r.
 func checkWorld(t *testing.T, r porttest.Repo) (*porttest.World, model.Root) {
 	t.Helper()
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.SeedSchemas(allSchemas()...)
 	w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
-	root := w.Seed(checkRepoRoot, checkFiles(checkRules, ""))
+	root := w.Seed(checkRepoRoot, checkFiles(""))
 	w.SeedRepo(root, r)
 	return w, root
 }
@@ -80,7 +86,7 @@ func check(t *testing.T, w *porttest.World, root model.Root, base string) (model
 
 func TestACleanBranchEndsDoneAndSaysWhatItCannotGiveYet(t *testing.T) {
 	t.Parallel()
-	w, root := checkWorld(t, checkRepo(checkFiles(checkRules, ""), nil))
+	w, root := checkWorld(t, checkRepo(checkFiles(""), nil))
 	out, ref := check(t, w, root, "origin/main")
 	if ref != nil || out.Word() != model.Done || len(out.Gate) != 0 {
 		t.Fatalf("a clean branch: %+v, validate %+v, refused %v", out.Gate, out.Validation.Findings, ref)
@@ -106,8 +112,8 @@ func TestACleanBranchEndsDoneAndSaysWhatItCannotGiveYet(t *testing.T) {
 // field passes the gate.
 func TestAProseEditCommittedIsNoGateFinding(t *testing.T) {
 	t.Parallel()
-	reworded := strings.Replace(checkRules, "An error says what failed.", "An error says what failed, and where.", 1)
-	w, root := checkWorld(t, checkRepo(checkFiles(checkRules, ""), checkFiles(reworded, "")))
+	reworded := func(b *model.Book) { b.Rules[0].Reasoning.Definition = "An error says what failed, and where." }
+	w, root := checkWorld(t, checkRepo(checkFiles(""), checkFiles("", reworded)))
 	out, ref := check(t, w, root, "origin/main")
 	if ref != nil || out.Word() != model.Done || len(out.Gate) != 0 {
 		t.Errorf("a prose edit: %+v, validate %+v, refused %v", out.Gate, out.Validation.Findings, ref)
@@ -116,7 +122,7 @@ func TestAProseEditCommittedIsNoGateFinding(t *testing.T) {
 
 func TestALineOfTheMergeBaseRewrittenIsAGateFinding(t *testing.T) {
 	t.Parallel()
-	w, root := checkWorld(t, checkRepo(checkFiles(checkRules, "{\"n\":1}\n"), checkFiles(checkRules, "{\"n\":2}\n")))
+	w, root := checkWorld(t, checkRepo(checkFiles("{\"n\":1}\n"), checkFiles("{\"n\":2}\n")))
 	out, ref := check(t, w, root, "origin/main")
 	if ref != nil {
 		t.Fatalf("refused: %v", ref.Observed())
@@ -175,7 +181,7 @@ func TestWhatCannotBeJudgedIsNotReadyNeverDone(t *testing.T) {
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, root := checkWorld(t, checkRepo(checkFiles(checkRules, ""), nil))
+			w, root := checkWorld(t, checkRepo(checkFiles(""), nil))
 			p := w.Ports()
 			ask := coreapi.CheckAsk{Root: root, BaseRef: c.base,
 				OpenHistory: func() (port.History, error) { return p.History, nil }}
@@ -208,7 +214,7 @@ func TestWhatCannotBeJudgedIsNotReadyNeverDone(t *testing.T) {
 func TestAFolderWithNoRulebookIsTheOldChecks(t *testing.T) {
 	t.Parallel()
 	plain := map[string]string{"go.mod": "module example\n"}
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	root := w.Seed("/project", plain)
 	ask := coreapi.CheckAsk{Root: root,
 		OpenHistory: func() (port.History, error) { t.Error("history opened"); return nil, errors.New("no") }}
@@ -216,7 +222,7 @@ func TestAFolderWithNoRulebookIsTheOldChecks(t *testing.T) {
 		t.Errorf("no base ref: err %v, refusal %v; want ErrNoBook", err, ref)
 	}
 
-	w = porttest.NewWorld(t)
+	w = tableWorld(t)
 	root = w.Seed("/project", plain)
 	w.SeedRepo(root, checkRepo(plain, nil))
 	p := w.Ports()
@@ -234,9 +240,9 @@ func TestAFolderWithNoRulebookIsTheOldChecks(t *testing.T) {
 // Risk: a branch turns the gate off by what it holds.
 func TestARulebookTheBaseHeldIsNeverSwitchedOffByTheBranch(t *testing.T) {
 	t.Parallel()
-	book := checkFiles(checkRules, "")
-	two := checkFiles(checkRules, "")
-	two["stray/rulebook.yaml"] = bookIdentity
+	book := checkFiles("")
+	two := checkFiles("")
+	two["stray/rulebook.json"] = book["book/rulebook.json"]
 	none := map[string]string{"go.mod": "module example\n"}
 	for name, c := range map[string]struct {
 		folder, head map[string]string
@@ -249,7 +255,7 @@ func TestARulebookTheBaseHeldIsNeverSwitchedOffByTheBranch(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := porttest.NewWorld(t)
+			w := tableWorld(t)
 			w.SeedSchemas(allSchemas()...)
 			w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
 			root := w.Seed(checkRepoRoot, c.folder)
@@ -261,7 +267,7 @@ func TestARulebookTheBaseHeldIsNeverSwitchedOffByTheBranch(t *testing.T) {
 			if out.Word() != model.Findings || len(out.Gate) != 1 || out.Gate[0].Kind != model.GateBook {
 				t.Fatalf("word %s, gate %+v; want findings with the rulebook gone or doubled", out.Word(), out.Gate)
 			}
-			if g := out.Gate[0]; !strings.Contains(g.Msg, c.says+", where the merge base holds one (book/rulebook.yaml)") {
+			if g := out.Gate[0]; !strings.Contains(g.Msg, c.says+", where the merge base holds one (book/rulebook.json)") {
 				t.Errorf("the finding %q; want %q and the base's rulebook", g.Msg, c.says)
 			}
 		})
@@ -269,18 +275,18 @@ func TestARulebookTheBaseHeldIsNeverSwitchedOffByTheBranch(t *testing.T) {
 }
 
 // TestABranchThatMovesTheBookIsAGateFinding: the shallowest book wins,
-// so a branch adding a rulebook.yaml above the base's moves the book; the gate
+// so a branch adding a rulebook.json above the base's moves the book; the gate
 // names both folders. The same folder and a base with no book give no such
 // finding.
 // Risk: a branch turns the gate off by holding a shallower book.
 func TestABranchThatMovesTheBookIsAGateFinding(t *testing.T) {
 	t.Parallel()
-	book := checkFiles(checkRules, "")
-	up := checkFiles(checkRules, "")
-	up["rulebook.yaml"] = bookIdentity
+	book := checkFiles("")
+	up := checkFiles("")
+	up["rulebook.json"] = book["book/rulebook.json"]
 	none := map[string]string{"go.mod": "module example\n"}
-	two := checkFiles(checkRules, "")
-	two["other/rulebook.yaml"] = bookIdentity // ties with book/ at one depth
+	two := checkFiles("")
+	two["other/rulebook.json"] = book["book/rulebook.json"] // ties with book/ at one depth
 	for name, c := range map[string]struct {
 		base, head map[string]string
 		moved      bool
@@ -292,7 +298,7 @@ func TestABranchThatMovesTheBookIsAGateFinding(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w := porttest.NewWorld(t)
+			w := tableWorld(t)
 			w.SeedSchemas(allSchemas()...)
 			w.Instant(time.Date(2026, 11, 17, 10, 0, 0, 0, time.UTC))
 			root := w.Seed(checkRepoRoot, c.head)
@@ -307,7 +313,7 @@ func TestABranchThatMovesTheBookIsAGateFinding(t *testing.T) {
 					says = g.Msg
 				}
 			}
-			want := "HEAD's rulebook is rulebook.yaml, so the old one is no longer judged, where the merge base holds one (book/rulebook.yaml)"
+			want := "HEAD's rulebook is rulebook.json, so the old one is no longer judged, where the merge base holds one (book/rulebook.json)"
 			if c.moved != strings.Contains(says, want) || (!c.moved && says != "") {
 				t.Errorf("gate book finding %q; moved = %v, want %q", says, c.moved, want)
 			}
@@ -321,7 +327,7 @@ func TestABranchThatMovesTheBookIsAGateFinding(t *testing.T) {
 // counted, with nothing said. Planted failure: every tag counted as a release.
 func TestCheckCountsOnlyReleaseTagsAndSaysWhenItReadNone(t *testing.T) {
 	t.Parallel()
-	files := checkFiles(checkRules, "")
+	files := checkFiles("")
 	tagged := func(names ...string) porttest.Repo {
 		r := checkRepo(files, nil)
 		r.Tags = map[string]porttest.Rev{}
@@ -354,22 +360,5 @@ func TestCheckCountsOnlyReleaseTagsAndSaysWhenItReadNone(t *testing.T) {
 		}
 	}
 }
-
-// checkRules is the book the check tests hold: one rule with a scope and
-// reasoning prose.
-const checkRules = `format: 3
-part: go
-concern: errors
-rules:
-  - id: go.errors.1
-    statement: Wrap an error.
-    strength: must
-    status: proposed
-    origin: authored
-    scope:
-      paths: ["cmd/**"]
-    reasoning:
-      definition: An error says what failed.
-`
 
 const checkRepoRoot = "/repo"

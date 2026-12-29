@@ -1,0 +1,36 @@
+{
+  "contract": 3,
+  "name": "fixture-other",
+  "version": "0.3.0",
+  "kind": "base",
+  "language": "en",
+  "min_engine": "0.9.0",
+  "docs_url": "https://example.org/fixture-other/",
+  "statement_words": 0,
+  "reasoning_words": 0,
+  "contribution": "open",
+  "checker_second_reviewer": false,
+  "decision_required": false,
+  "trial_releases": 1,
+  "review_days": 365,
+  "agents_max_file_bytes": 8192,
+  "licence_rules": "CC-BY-4.0",
+  "licence_presets": "MIT",
+  "rule_file_dimensions": [
+    "layer",
+    "part",
+    "concern"
+  ],
+  "owners": [
+    {
+      "owner_id": "alex",
+      "checker_publishers": false
+    }
+  ],
+  "tested_tools": [
+    {
+      "tool_id": "golangci-lint",
+      "version": "2.1.0"
+    }
+  ]
+}

@@ -70,7 +70,7 @@ func lockExample(t *testing.T, dir string) {
 	upgradeLock(t, dir, "example", "1.0.0", projectBook())
 }
 
-// cachedBooks is the rulebook.yaml of each copy the releases cache holds.
+// cachedBooks is the rulebook.json of each copy the releases cache holds.
 func cachedBooks(t *testing.T, env map[string]string) []string {
 	t.Helper()
 	var found []string
@@ -78,7 +78,7 @@ func cachedBooks(t *testing.T, env map[string]string) []string {
 		if err != nil {
 			return err
 		}
-		if !d.IsDir() && d.Name() == "rulebook.yaml" && strings.Contains(filepath.ToSlash(p), "/releases/") {
+		if !d.IsDir() && d.Name() == "rulebook.json" && strings.Contains(filepath.ToSlash(p), "/releases/") {
 			found = append(found, p)
 		}
 		return nil
@@ -89,7 +89,7 @@ func cachedBooks(t *testing.T, env map[string]string) []string {
 	return found
 }
 
-// cachedBook is the rulebook.yaml of the releases cache's one copy, which
+// cachedBook is the rulebook.json of the releases cache's one copy, which
 // the journey fails on when there is none or more than one.
 func cachedBook(t *testing.T, env map[string]string) string {
 	t.Helper()

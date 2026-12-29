@@ -1,0 +1,18 @@
+format: 3
+toward: fixture-other
+rows:
+  - left: go.errors.1
+    arrived: go.errors.1
+    mark: weaker
+    reason: The arrival asks wrapcheck only; errorlint is not asked.
+  - left: go.errors.2
+    arrived: go.errors.2
+    mark: tighter
+    reason: The arrival has it active; here it is proposed.
+  - left: go.layout.1
+    mark: none
+    reason: The arrival has no layout rule.
+  - left: web.forms.1
+    arrived: ui.forms.1
+    mark: same
+    reason: The same check on the same key at the same severity.

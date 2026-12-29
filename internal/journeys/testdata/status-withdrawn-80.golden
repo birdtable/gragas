@@ -20,6 +20,7 @@ gragas check.
 Not checked
   archived: not checked on this machine: no later release of the rulebook is
   read here
+  proofs: the release holds none, so no rule's standing is read from a proof
 
-  done       1 rule applies, 1 warning, 1 not checked
+  done       1 rule applies, 1 warning, 2 not checked
 --- stderr

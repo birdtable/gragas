@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
 	"github.com/birdtable/gragas/internal/port"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // stateRecordWorld is a project whose book binds the tool lint-a, tested at 2.5.0,
@@ -29,21 +28,16 @@ func stateRecordWorld(t *testing.T, state string, index map[string]string) (proj
 // tested row, one reader and one plugin each.
 func toolsRecordWorld(t *testing.T, state string, index map[string]string, tools ...string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
 	t.Helper()
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
-	tested, rules := "", []string{}
+	identity, rules := testedIdentity("0.1.0"), []model.Rule{}
+	identity.Tested.Tools = nil
 	for i, tool := range tools {
-		tested += "    - {name: " + tool + ", version: 2.5.0}\n"
+		identity.Tested.Tools = append(identity.Tested.Tools, model.Version{Name: tool, Version: "2.5.0"})
 		rules = append(rules, rule(fmt.Sprintf("go.errors.%d", i+1), "active", tool, "k"))
 	}
-	book := w.Seed("/book", map[string]string{
-		"rulebook.yaml":                 bookIdentity + "tested:\n  tools:\n" + tested + "  min_engine: 0.1.0\n",
-		"structure.yaml":                projStructure,
-		"sources.yaml":                  projSources,
-		"language/go/rules/errors.yaml": goRules(rules...),
-		"language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
-	})
+	book := w.Seed("/book", projBook(goRules(rules...), func(b *model.Book) { b.Identity = identity }))
 	files := map[string]string{"a.json": "{}\n"}
 	if state != "" {
 		files[stateFile] = state

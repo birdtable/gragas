@@ -103,7 +103,7 @@ func TestCheckTakesAPackageSomeoneVouchesFor(t *testing.T) {
 		says   string
 	}{
 		{name: "the base's release", ready: true, prepare: func(_ *testing.T, e *packageProject) { e.based() }},
-		{name: "the base's release, and a package changed under it", changed: map[string]string{"sources.yaml": "changed: true\n"}, says: "installed package",
+		{name: "the base's release, and a package changed under it", changed: map[string]string{"sources.jsonl": "changed: true\n"}, says: "installed package",
 			prepare: func(_ *testing.T, e *packageProject) { e.based() }},
 		{name: "a release the source has no tag of", tags: 1, says: "has to confirm it", prepare: bump},
 		{name: "a release whose tag states another fingerprint", tags: 1, says: "refused (" + string(release.HashMismatch) + ")", prepare: func(t *testing.T, e *packageProject) {
@@ -358,7 +358,7 @@ func TestAPackagesPluginOpensInACheckOnlyVouchedForAndApproved(t *testing.T) {
 // TestAnExportIsMadeAgainFromThePackageOfTheCheck: a check that takes the
 // installed package opens the same copy to make the project's exported pages
 // again, and says of them what it says over a fetched one. This release holds
-// too little for a page, so that is one row, on why none was made: the release's
+// no profile the export names, so that is one row, on why none was made: the release's
 // own words, and not that it was not fetched.
 //
 // Risk: a stale page passes in a project that never fetches, as one that was
@@ -395,7 +395,7 @@ func TestAnExportIsMadeAgainFromThePackageOfTheCheck(t *testing.T) {
 		return of
 	}
 	want := said(true)
-	if len(want) != 1 || !strings.Contains(want[0], format.RulebookFile) {
+	if len(want) != 1 || !strings.Contains(want[0], `no docs profile is called "internal"`) {
 		t.Fatalf("over a fetched copy the check says %q, want one row on the release's own file", want)
 	}
 	if got := said(false); !slices.Equal(got, want) {

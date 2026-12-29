@@ -84,10 +84,9 @@ func TestTheCheckCountsAnUnreadRuleOverARowOfAFolder(t *testing.T) {
 			t.Parallel()
 			w, l, a := installedWorld(t, true, map[string]string{rowsFile: c.row})
 			servedAs(w, l.Root, true, false)
-			book := releaseBook(testedAt("0.1.0"), "k")
-			book["package.json"] = installedFiles("1.0.0")["package.json"]
-			book["language/go/rules/errors.yaml"] = goRules(rule("go.errors.1", "active", "lint-a", "k"), rule("go.errors.9", "active", "lint-b", "k"))
-			w.Seed(string(w.book), book)
+			book := releaseBook(testedIdentity("0.1.0"), "k")
+			withRules(book, goRules(rule("go.errors.1", "active", "lint-a", "k"), rule("go.errors.9", "active", "lint-b", "k")))
+			installedRelease(t, w, &l, &a, book)
 			got, err := checkIn(t, w, l, a)
 			if err != nil {
 				t.Fatal(err)

@@ -1,7 +1,6 @@
 package coreapi_test
 
 import (
-	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -13,38 +12,49 @@ import (
 
 // judgedBound is a rule of the small books: its status, the lines it adds
 // below its origin, and its bindings on lint-a, each written in full.
-func judgedBound(id, status, more string, bindings ...string) string {
-	r := "  - id: " + id + "\n    statement: State " + id + ".\n    strength: should\n    status: " + status + "\n" + more
-	if !strings.Contains(more, "origin:") {
-		r += "    origin: authored\n    sources:\n      - ref: effective-go\n        backs: rule\n"
+func judgedBound(id model.RuleID, status model.Status, more func(*model.Rule), bindings ...model.Binding) model.Rule {
+	r := model.Rule{
+		ID: id, Statement: "State " + string(id) + ".", Strength: model.Should, Status: status, Origin: model.Authored,
+		Sources: []model.Citation{{Ref: "effective-go", Backs: model.BacksStatement}}, Bindings: bindings,
 	}
-	return r + "    bindings:\n      - " + strings.Join(bindings, "\n      - ") + "\n"
+	if more != nil {
+		more(&r)
+	}
+	return r
 }
 
 // judgedKey is a binding of the key wrap on lint-a.
-func judgedKey(target, severity, more string) string {
-	return "{tool: lint-a, target: " + target + ", key: wrap, severity: " + severity + ", rung: 1, run_point: push" + more + "}"
+func judgedKey(target model.TargetType, severity model.Severity, edit ...func(*model.Binding)) model.Binding {
+	b := model.Binding{Tool: "lint-a", Target: target, Key: "wrap", Severity: severity, Rung: 1, RunPoint: model.RunPush}
+	for _, e := range edit {
+		e(&b)
+	}
+	return b
 }
 
-// judgedRules is the rules file of rules.
-func judgedRules(rules ...string) string {
-	return "format: 3\npart: go\nconcern: errors\nrules:\n" + strings.Join(rules, "")
+// judgedRules are the rules of a small book.
+func judgedRules(rules ...model.Rule) []model.Rule { return rules }
+
+// given is edit as a list of edits, none where edit is nil.
+func given(edit func(*model.Book)) []func(*model.Book) {
+	if edit == nil {
+		return nil
+	}
+	return []func(*model.Book){edit}
 }
 
 // judgedWorld is the book of rules and more with a plugin of lint-a that
 // serves targets and writes its entries one a line, and the entries it was last
 // given.
-func judgedWorld(t *testing.T, rules string, more map[string]string, targets ...plugin.Target) (*porttest.World, model.Root, *[]plugin.BuildEntry) {
+func judgedWorld(t *testing.T, rules []model.Rule, edit func(*model.Book), targets ...plugin.Target) (*porttest.World, model.Root, *[]plugin.BuildEntry) {
 	t.Helper()
-	return judgedWorldOf(t, "lint-a", rules, more, targets...)
+	return judgedWorldOf(t, "lint-a", rules, edit, targets...)
 }
 
 // judgedWorldOf is judgedWorld with the plugin of lint-a under the name name.
-func judgedWorldOf(t *testing.T, name, rules string, more map[string]string, targets ...plugin.Target) (*porttest.World, model.Root, *[]plugin.BuildEntry) {
+func judgedWorldOf(t *testing.T, name string, rules []model.Rule, edit func(*model.Book), targets ...plugin.Target) (*porttest.World, model.Root, *[]plugin.BuildEntry) {
 	t.Helper()
-	files := map[string]string{"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n"}
-	maps.Copy(files, more)
-	w, root := presetWorldNoPlugin(t, rules, files)
+	w, root := presetWorldNoPlugin(t, rules, nil, given(edit)...)
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool, p.Facts.Extends, p.Facts.Targets = "lint-a", true, targets
 	p.Facts.Build = &plugin.ManifestBuild{Names: []string{"standin.conf"}, Mark: true}
@@ -64,15 +74,11 @@ func judgedWorldOf(t *testing.T, name, rules string, more map[string]string, tar
 // judgedShipped writes the presets of the judged world, commits it all, and
 // checks it: the entries the plugin was given for the committed preset, and
 // what check answered.
-func judgedShipped(t *testing.T, rules string, more map[string]string, targets ...plugin.Target) ([]plugin.BuildEntry, model.RulebookCheck) {
+func judgedShipped(t *testing.T, rules []model.Rule, edit func(*model.Book), targets ...plugin.Target) ([]plugin.BuildEntry, model.RulebookCheck) {
 	t.Helper()
-	w, root, got := judgedWorld(t, rules, more, targets...)
+	w, root, got := judgedWorld(t, rules, edit, targets...)
 	applyPresets(t, w, root)
-	files := map[string]string{
-		"book/rulebook.yaml": bookIdentity, "book/structure.yaml": ruleStructure, "book/sources.yaml": promoteSources,
-		"book/language/go/rules/errors.yaml": rules, "book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-	}
-	maps.Copy(files, more)
+	files := presetBookFiles(rules, given(edit)...)
 	w.SeedRepo(root, checkRepo(files, nil))
 	written := *got
 	out, refused := check(t, w, root, "origin/main")
@@ -95,15 +101,23 @@ func judgedEntries(es []plugin.BuildEntry) []string {
 	return out
 }
 
-const (
-	relatedTo1 = "    relations:\n      conflicts: [go.errors.1]\n"
-	relatedTo2 = "    relations:\n      conflicts: [go.errors.2]\n"
-)
+// relatedTo1 and relatedTo2 say a rule conflicts with go.errors.1 or .2.
+func relatedTo1(r *model.Rule) {
+	r.Relations = &model.Relations{Conflicts: []model.RuleID{"go.errors.1"}}
+}
 
-// judgedDecision is a decisions file that names rule's binding of wrap.
-func judgedDecision(rule string) map[string]string {
-	return map[string]string{"book/decisions.yaml": "format: 3\ndecisions:\n  - slug: wrap-once\n    title: Wrap once\n    text: One of the two is enough.\n" +
-		"    cites:\n      bindings: [\"" + rule + " lint-a wrap\"]\n    who: team-a\n    date: \"2026-10-30\"\n"}
+func relatedTo2(r *model.Rule) {
+	r.Relations = &model.Relations{Conflicts: []model.RuleID{"go.errors.2"}}
+}
+
+// judgedDecision adds a decision that names rule's binding of wrap.
+func judgedDecision(rule string) func(*model.Book) {
+	return func(b *model.Book) {
+		b.Decisions = append(b.Decisions, model.Decision{
+			Slug: "wrap-once", Title: "Wrap once", Text: "One of the two is enough.",
+			Cites: &model.Cites{Bindings: []string{rule + " lint-a wrap"}}, Who: "team-a", Date: "2026-10-30",
+		})
+	}
 }
 
 // TestThePresetHoldsTheWinnerADecisionNames: of two active rules that state one
@@ -112,8 +126,8 @@ func judgedDecision(rule string) map[string]string {
 // over a preset that holds the statement the decision turned down.
 func TestThePresetHoldsTheWinnerADecisionNames(t *testing.T) {
 	t.Parallel()
-	rules := judgedRules(judgedBound("go.errors.1", "active", relatedTo2, judgedKey("source", "error", "")),
-		judgedBound("go.errors.2", "active", relatedTo1, judgedKey("source", "warning", "")))
+	rules := judgedRules(judgedBound("go.errors.1", "active", relatedTo2, judgedKey("source", "error")),
+		judgedBound("go.errors.2", "active", relatedTo1, judgedKey("source", "warning")))
 	for winner, want := range map[string]string{"go.errors.1": "go.errors.1 source error", "go.errors.2": "go.errors.2 source warning"} {
 		t.Run(winner, func(t *testing.T) {
 			t.Parallel()
@@ -137,7 +151,9 @@ func TestThePresetHoldsTheWinnerADecisionNames(t *testing.T) {
 func TestADecisionLetsNoTrialRuleTakeAnActiveChecksPlace(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name, second, names, holds, says string
+		name               string
+		second             model.Status
+		names, holds, says string
 	}{
 		{"names the trial", "trial", "go.errors.2", "go.errors.1 source error", "promote go.errors.2, give the rules the same severity, or retire the active binding"},
 		{"names the active", "trial", "go.errors.1", "go.errors.1 source error", ""},
@@ -145,8 +161,8 @@ func TestADecisionLetsNoTrialRuleTakeAnActiveChecksPlace(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			rules := judgedRules(judgedBound("go.errors.1", "active", relatedTo2, judgedKey("source", "error", "")),
-				judgedBound("go.errors.2", c.second, relatedTo1, judgedKey("source", "warning", "")))
+			rules := judgedRules(judgedBound("go.errors.1", "active", relatedTo2, judgedKey("source", "error")),
+				judgedBound("go.errors.2", c.second, relatedTo1, judgedKey("source", "warning")))
 			got, out := judgedShipped(t, rules, judgedDecision(c.names), plugin.TargetSource)
 			if es := judgedEntries(got); !slices.Equal(es, []string{c.holds}) {
 				t.Errorf("the preset holds %q, want %q alone", es, c.holds)
@@ -170,9 +186,11 @@ func TestADecisionLetsNoTrialRuleTakeAnActiveChecksPlace(t *testing.T) {
 // looser statement the importer tightened.
 func TestThePresetHoldsTheTighterBindingOfTheImporter(t *testing.T) {
 	t.Parallel()
-	rules := judgedRules(judgedBound("go.errors.1", "active", "    origin: imported\n    sources:\n      - ref: effective-go\n        backs: rule\n", judgedKey("source", "warning", "")),
-		judgedBound("go.errors.2", "active", "", judgedKey("source", "error", ", tightens: go.errors.1")))
-	got, out := judgedShipped(t, rules, map[string]string{"book/rulebook.yaml": bookIdentity + "imports:\n  - rulebook: shared-go\n    version: 2.0.0\n    parts: [go]\n"}, plugin.TargetSource)
+	rules := judgedRules(judgedBound("go.errors.1", "active", func(r *model.Rule) { r.Origin = model.Imported }, judgedKey("source", "warning")),
+		judgedBound("go.errors.2", "active", nil, judgedKey("source", "error", func(b *model.Binding) { b.Tightens = "go.errors.1" })))
+	got, out := judgedShipped(t, rules, func(b *model.Book) {
+		b.Identity.Imports = []model.Import{{Rulebook: "shared-go", Version: "2.0.0", Parts: []string{"go"}}}
+	}, plugin.TargetSource)
 	if len(out.Gate) != 0 {
 		t.Errorf("check found %+v, want none: the tighter binding wins", out.Gate)
 	}
@@ -190,9 +208,11 @@ func TestThePresetHoldsTheTighterBindingOfTheImporter(t *testing.T) {
 func TestOneKeyStatedDifferentlyAtTwoTargetsIsAConflict(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
-		name, first, second, severity string
-		want                          []string
-		red                           bool
+		name          string
+		first, second model.Status
+		severity      model.Severity
+		want          []string
+		red           bool
 	}{
 		{"two active rules", "active", "active", "warning", nil, true},
 		{"the first on trial", "trial", "active", "warning", []string{"go.errors.2 config warning"}, true},
@@ -201,8 +221,8 @@ func TestOneKeyStatedDifferentlyAtTwoTargetsIsAConflict(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			rules := judgedRules(judgedBound("go.errors.1", c.first, "", judgedKey("source", "error", "")),
-				judgedBound("go.errors.2", c.second, "", judgedKey("config", c.severity, "")))
+			rules := judgedRules(judgedBound("go.errors.1", c.first, nil, judgedKey("source", "error")),
+				judgedBound("go.errors.2", c.second, nil, judgedKey("config", c.severity)))
 			got, out := judgedShipped(t, rules, nil, plugin.TargetSource, plugin.TargetConfig)
 			if es := judgedEntries(got); !slices.Equal(es, c.want) {
 				t.Errorf("the preset holds %q, want %q", es, c.want)
@@ -229,8 +249,8 @@ func TestOneKeyStatedDifferentlyAtTwoTargetsIsAConflict(t *testing.T) {
 // green.
 func TestABindingAtATargetItsPluginDoesNotServeIsAFinding(t *testing.T) {
 	t.Parallel()
-	rules := judgedRules(judgedBound("go.errors.1", "active", "", judgedKey("source", "error", "")),
-		judgedBound("go.errors.2", "active", "", strings.Replace(judgedKey("config", "error", ""), "key: wrap", "key: cause", 1)))
+	rules := judgedRules(judgedBound("go.errors.1", "active", nil, judgedKey("source", "error")),
+		judgedBound("go.errors.2", "active", nil, judgedKey("config", "error", func(b *model.Binding) { b.Key = "cause" })))
 	got, out := judgedShipped(t, rules, nil, plugin.TargetSource)
 	if es := judgedEntries(got); !slices.Equal(es, []string{"go.errors.1 source error"}) {
 		t.Errorf("the preset holds %q, want the source entry alone", es)

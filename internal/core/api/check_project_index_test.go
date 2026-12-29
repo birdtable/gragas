@@ -4,6 +4,8 @@ import (
 	"path"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/gragas/internal/model"
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
@@ -29,6 +31,8 @@ func TestCheckKeepsTheExplainIndexOnItsFirstNeed(t *testing.T) {
 	a.Kept = coreapi.Kept{Parent: "/kept", Name: "cache", Version: "1.0.0", Rel: func(kind, d string) string { return kind + "/" + d },
 		Abs: func(rel string) string { return path.Join("/kept/cache", rel) }}
 	file := "cache/" + path.Join("explain", digest.Hex([]byte(l.Root)))
+	heldAs(t, w, &l, &a, "1.0.0", projBook(goRules(rule("go.errors.1", "active", "task", "lint"))))
+	walkedPin(t, w, &l)
 
 	check := func() string {
 		t.Helper()
@@ -76,6 +80,10 @@ func keptWorld(t *testing.T, release bool) (projWorld, project.Loaded, coreapi.P
 	a.Files = coreapi.ProjectNames{Lock: ".gragas/lock.json", Manifest: ".gragas/manifest.json"}
 	a.Kept = coreapi.Kept{Parent: "/kept", Name: "cache", Version: coreapi.CacheVersion("v0.1.0 (81254d2) go1.27.4"),
 		Rel: func(kind, d string) string { return kind + "/" + d }, Abs: func(rel string) string { return path.Join("/kept/cache", rel) }}
+	if release {
+		heldAs(t, w, &l, &a, "1.0.0", projBook(goRules(rule("go.errors.1", "active", "task", "lint"))))
+		walkedPin(t, w, &l)
+	}
 	file := "cache/" + path.Join("explain", digest.Hex([]byte(l.Root)))
 	kept := func() (string, bool) {
 		got, ok := w.File(home, file)
@@ -108,7 +116,10 @@ func TestAKeptIndexOfARealBuildIsWarm(t *testing.T) {
 	if again, _ := kept(); again != first {
 		t.Fatalf("a second check wrote the index again, so it was never warm:\n%s\nwas\n%s", again, first)
 	}
-	l.Sum.Fingerprint = "t2:" + strings.Repeat("b", 64)
+	other := projBook(goRules(rule("go.errors.1", "active", "task", "lint")))
+	other["NOTES.md"] = "another release\n"
+	heldAs(t, w, &l, &a, "1.0.0", other)
+	walkedPin(t, w, &l)
 	if _, err := checkIn(t, w, l, a); err != nil {
 		t.Fatal(err)
 	}
@@ -129,11 +140,7 @@ func TestAFolderBookKeepsNoIndex(t *testing.T) {
 	if got, ok := kept(); ok {
 		t.Fatalf("a folder book kept an index:\n%s", got)
 	}
-	w.Seed(string(l.Rulebook), map[string]string{
-		"rulebook.yaml": bookIdentity, "structure.yaml": projStructure, "sources.yaml": projSources,
-		"language/go/rules/errors.yaml": strings.Replace(goRules(rule("go.errors.1", "active", "task", "lint")), "Hold lint.", "Hold lint everywhere.", 1),
-		"language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
-	})
+	w.Seed(string(l.Rulebook), projBook(goRules(changed(rule("go.errors.1", "active", "task", "lint"), func(r *model.Rule) { r.Statement = "Hold lint everywhere." }))))
 	if _, err := checkIn(t, w, l, a); err != nil {
 		t.Fatal(err)
 	}

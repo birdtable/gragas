@@ -2,7 +2,6 @@ package journeys
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,35 +12,18 @@ import (
 
 // boundRules is one part with two rules that bind to three tools, none of
 // which an installed plugin serves: two hold the same entry of the first.
-const boundRules = `format: 3
-part: go
-concern: errors
-rules:
-  - id: go.errors.1
-    statement: Wrap an error.
-    strength: must
-    status: proposed
-    origin: authored
-    bindings:
-      - {tool: golangci-lint, target: source, key: errorlint, severity: error, rung: 1, run_point: edit}
-      - {tool: eslint, target: source, key: no-throw-literal, severity: error, rung: 1, run_point: edit}
-  - id: go.errors.2
-    statement: Name the cause.
-    strength: should
-    status: proposed
-    origin: authored
-    bindings:
-      - {tool: golangci-lint, target: source, key: errorlint, severity: error, rung: 1, run_point: edit}
-      - {tool: golangci-lint, target: source, key: nilerr, severity: warning, rung: 1, run_point: commit}
-      - {tool: stylelint, target: source, key: color-no-invalid-hex, severity: error, rung: 1, run_point: edit}
+const boundRules = `{"id":"go.errors.1","statement":"Wrap an error.","strength":"must","status":"proposed","origin":"authored","tags":["go","go.errors"],"bindings":[{"tool":"golangci-lint","target":"source","entry":"errorlint","severity":"error","rung":1,"run_point":"edit"},{"tool":"eslint","target":"source","entry":"no-throw-literal","severity":"error","rung":1,"run_point":"edit"}]}
+{"id":"go.errors.2","statement":"Name the cause.","strength":"should","status":"proposed","origin":"authored","tags":["go","go.errors"],"bindings":[{"tool":"golangci-lint","target":"source","entry":"errorlint","severity":"error","rung":1,"run_point":"edit"},{"tool":"golangci-lint","target":"source","entry":"nilerr","severity":"warning","rung":1,"run_point":"commit"},{"tool":"stylelint","target":"source","entry":"color-no-invalid-hex","severity":"error","rung":1,"run_point":"edit"}]}
 `
 
 // boundBook is a rulebook whose tested set names two tools: one a rule binds to,
 // and one that none does.
-func boundBook() map[string]string {
+func boundBook(t *testing.T) map[string]string {
+	t.Helper()
 	return map[string]string{
-		"rulebook.yaml":                 vIdentity + "tested:\n  tools:\n    - {name: golangci-lint, version: 2.15.0}\n    - {name: tsc, version: 6.0.3}\n  min_engine: 0.1.0\n",
-		"language/go/rules/errors.yaml": boundRules,
+		"rulebook.json": withTested(t, vIdentity, "golangci-lint 2.15.0", "tsc 6.0.3"),
+		rulesFile:       boundRules,
+		"tools.jsonl":   toolRows("eslint", "golangci-lint", "stylelint", "tsc"),
 	}
 }
 
@@ -67,10 +49,10 @@ func TestTheToolsGoldens(t *testing.T) {
 		code  int
 		wants string
 	}{
-		{"tools-bound", boundBook(), 4, "gragas plugin add <folder>"},
+		{"tools-bound", boundBook(t), 4, "gragas plugin add <folder>"},
 		{"tools-no-binding", map[string]string{}, 0, "no bindings: 0 rules bound"},
 		{"tools-no-rulebook", nil, 4, "gragas init"},
-		{"tools-findings", map[string]string{"rulebook.yaml": "format: 3\nname: a\nname: b\n"}, 4, "gragas validate"},
+		{"tools-findings", twiceNamed(), 4, "gragas validate"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -93,7 +75,7 @@ func TestTheToolsListingFitsTheScreenAt60And40Columns(t *testing.T) {
 	t.Parallel()
 	var tools []string
 	for _, cols := range []string{"80", "60", "40"} {
-		r := toolsRun(t, rulebook(t, boundBook()), cols)
+		r := toolsRun(t, rulebook(t, boundBook(t)), cols)
 		if r.code != 4 {
 			t.Fatalf("exit %d at %s columns\n%s%s", r.code, cols, r.stdout, r.stderr)
 		}
@@ -146,7 +128,7 @@ func TestToolsJSONCarriesTheContractVersionAndEveryEntryWithItsRules(t *testing.
 			} `json:"entries"`
 		} `json:"tools"`
 	}
-	r := toolsRun(t, rulebook(t, boundBook()), "80", "--json")
+	r := toolsRun(t, rulebook(t, boundBook(t)), "80", "--json")
 	var d doc
 	if err := json.Unmarshal([]byte(r.stdout), &d); err != nil {
 		t.Fatalf("stdout is not one JSON document: %v\n%s", err, r.stdout)
@@ -166,7 +148,7 @@ func TestToolsJSONCarriesTheContractVersionAndEveryEntryWithItsRules(t *testing.
 // TestToolsReadsAndWritesNothing: the folder is the same after a run.
 func TestToolsReadsAndWritesNothing(t *testing.T) {
 	t.Parallel()
-	dir := rulebook(t, boundBook())
+	dir := rulebook(t, boundBook(t))
 	before := snapshot(t, dir)
 	toolsRun(t, dir, "80")
 	if after := snapshot(t, dir); strings.Join(before, "\n") != strings.Join(after, "\n") {
@@ -176,13 +158,7 @@ func TestToolsReadsAndWritesNothing(t *testing.T) {
 
 // standinRule is one more rule of the go part's errors, after promoteRules'
 // three, bound to the standin tool, which the standin plugin serves.
-const standinRule = `  - id: go.errors.4
-    statement: Say no BAD.
-    strength: may
-    status: proposed
-    origin: authored
-    bindings:
-      - {tool: standin, target: source, key: bad, severity: error, rung: 1, run_point: edit}
+const standinRule = `{"id":"go.errors.4","statement":"Say no BAD.","strength":"may","status":"proposed","origin":"authored","tags":["go","go.errors"],"bindings":[{"tool":"standin","target":"source","entry":"bad","severity":"error","rung":1,"run_point":"edit"}]}
 `
 
 // TestToolsNamesThePluginThatServesEachToolAndAnUnapprovedOneIsNotReady
@@ -207,7 +183,7 @@ func TestToolsNamesThePluginThatServesEachToolAndAnUnapprovedOneIsNotReady(t *te
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			dir, env := recordProject(t, tc.opts)
-			put(t, filepath.Join(dir, "language", "go", "rules"), map[string]string{"errors.yaml": promoteRules + standinRule})
+			put(t, dir, map[string]string{rulesFile: promoteRules + standinRule, "tools.jsonl": toolRows("standin")})
 			env["COLUMNS"] = "80"
 			r := run(t, dir, env, "tools")
 			if r.code != tc.code || !strings.Contains(r.stdout+r.stderr, tc.wants) {

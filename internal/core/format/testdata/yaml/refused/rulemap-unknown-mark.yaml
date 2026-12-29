@@ -1,0 +1,4 @@
+format: 3
+toward: fixture-other
+rows:
+  - {left: go.errors.1, arrived: go.errors.1, mark: nearly, reason: The arrival asks less.}

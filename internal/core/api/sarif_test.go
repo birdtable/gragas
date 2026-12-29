@@ -117,8 +117,7 @@ func TestValidationSARIFTakesThePlaceFromTheFieldsNeverTheEntity(t *testing.T) {
 // written as a file.
 func TestValidateSARIFOfABadBookHasEveryFindingAtItsLineAndTheNamesCheckNowhere(t *testing.T) {
 	t.Parallel()
-	files := goodBook()
-	files["rulebook.yaml"] = "format: 3\nname: a\nname: b\n"
+	files := thirdLineByHand(t)
 	w, root := validateWorld(t, files)
 	v, err := coreapi.Validate(context.Background(), w.Ports(), root, "")
 	if err != nil || len(v.Findings) != 1 || len(v.Notices) == 0 {
@@ -132,8 +131,8 @@ func TestValidateSARIFOfABadBookHasEveryFindingAtItsLineAndTheNamesCheckNowhere(
 	if len(got) != len(v.Findings)+len(v.Notices) {
 		t.Fatalf("%d results, want every finding and notice:\n%s", len(got), doc)
 	}
-	if file, line, _ := where(got[0]); file != "rulebook.yaml" || line != 3 || got[0].Level != "" {
-		t.Errorf("the finding is at %q line %d level %q, want rulebook.yaml line 3 at the default level", file, line, got[0].Level)
+	if file, line, _ := where(got[0]); file != ruleFile || line != 3 || got[0].Level != "" {
+		t.Errorf("the finding is at %q line %d level %q, want "+ruleFile+" line 3 at the default level", file, line, got[0].Level)
 	}
 	names := 0
 	for _, r := range got[1:] {
@@ -185,7 +184,7 @@ func TestValidationSARIFNamesTheReleaseTagsVersion(t *testing.T) {
 // into the notice, as it was before.
 func TestAMissingNamesFileIsNamedBySettingNeverByPath(t *testing.T) {
 	t.Parallel()
-	w, root := validateWorld(t, goodBook())
+	w, root := validateWorld(t, goodTables(t))
 	dir := "plant-home-folder"
 	base := "plant-no-such-names.txt"
 	missing := "/" + dir + "/" + base

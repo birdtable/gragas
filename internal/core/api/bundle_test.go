@@ -114,7 +114,7 @@ func TestARefusedParentIsAFindingAndOneNotReachedANotice(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused ("+string(release.HashMismatch)+")") ||
-		!strings.Contains(got[0].Fix, "extends.content_hash") || len(parentNotices(v)) != 0 {
+		!strings.Contains(got[0].Fix, "content_hash in "+format.RulebookFile) || len(parentNotices(v)) != 0 {
 		t.Errorf("a wrong hash: findings %+v, notices %q, want one finding naming the mismatch and the field", v.Findings, parentNotices(v))
 	}
 	if cachedParent(t, wrong) {
@@ -161,14 +161,15 @@ func TestAPinnedReleaseWithNoBundleAsksForABuiltOne(t *testing.T) {
 	const way = "pin a newer release of fixture-parent, or ask its maintainer for one, then "
 	source := map[string]string{"rulebook.yaml": "name: fixture-parent\n"}
 	hash := porttest.TreeSum(source)
-	extends := overlayIdentity(hash)
-	imports := strings.Replace(strings.Replace(extends, "kind: overlay", "kind: base", 1),
-		"extends:\n  rulebook: fixture-parent\n  version: 0.9.0\n  content_hash: "+hash+"\n",
-		"imports:\n  - rulebook: fixture-parent\n    version: 0.9.0\n    parts: [go]\n    content_hash: "+hash+"\n", 1)
+	extends := overlayFiles(hash)["rulebook.json"]
+	imports := overlayFiles(hash, func(b *model.Book) {
+		b.Identity.Kind, b.Identity.Extends = model.KindBase, nil
+		b.Identity.Imports = []model.Import{{Rulebook: "fixture-parent", Version: "0.9.0", Parts: []string{"go"}, ContentHash: model.Digest(hash)}}
+	})["rulebook.json"]
 	for role, identity := range map[string]string{"parent": extends, "import": imports} {
 		t.Run(role, func(t *testing.T) {
 			t.Parallel()
-			w, root := completedHolding(t, source, map[string]string{"rulebook.yaml": identity})
+			w, root := completedHolding(t, source, map[string]string{"rulebook.json": identity})
 			v, err := coreapi.ValidateReleased(t.Context(), w.Ports(), root, "", releaseAsk(w))
 			if err != nil {
 				t.Fatal(err)
@@ -199,7 +200,7 @@ type swapped struct {
 
 func (s *swapped) ReadWithin(root model.Root, p string, limit int64, names port.Names) ([]byte, error) {
 	data, err := s.Tree.ReadWithin(root, p, limit, names)
-	if p == s.at && err == nil {
+	if p == s.at && strings.HasPrefix(string(root), releasesCache) && err == nil {
 		s.reads.Add(1)
 		data = append(data, '\n')
 	}

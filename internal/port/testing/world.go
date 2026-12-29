@@ -103,6 +103,8 @@ type World struct {
 	readBooks bookReader
 	// checksQuery is the query of the table of checks, once ReadBooks gave it.
 	checksQuery string
+	// loadQueries are the load's queries, once ReadTables gave them.
+	loadQueries map[string]string
 	storeLoaded []StoreLoad
 	storeAsked  []StoreAsk
 	// dependencies is the rows Dependencies.Read answers for each root.

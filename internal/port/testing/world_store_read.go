@@ -83,8 +83,7 @@ func (w *World) ownChecks(over map[string]model.StoreRows, files []model.StoreFi
 
 // seedFor is the seed a load of files is answered from: the store's, with the
 // rows of the book the files hold over it, or false when there is neither.
-func (w *World) seedFor(files []model.StoreFile) (StoreSeed, bool) {
-	seed := StoreSeed{}
+func (w *World) seedFor(files []model.StoreFile) (seed StoreSeed, seeded, stated bool) {
 	if w.store != nil {
 		seed = *w.store
 	}
@@ -99,8 +98,8 @@ func (w *World) seedFor(files []model.StoreFile) (StoreSeed, bool) {
 			maps.Copy(over, rows)
 			w.ownChecks(over, files)
 			seed.Selects = over
-			return seed, true
+			return seed, true, true
 		}
 	}
-	return seed, w.store != nil
+	return seed, w.store != nil, false
 }

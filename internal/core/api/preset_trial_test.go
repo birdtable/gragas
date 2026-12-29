@@ -11,13 +11,21 @@ import (
 
 // mustAndShould is twoRulesOneKey with go.errors.2 a should, for a may is never
 // on trial; go.errors.1 is the must.
-func mustAndShould(sev string) string {
-	return strings.Replace(twoRulesOneKey(sev), "strength: may", "strength: should", 1)
+func mustAndShould(sev model.Severity) []model.Rule {
+	r := twoRulesOneKey(sev)
+	r[1].Strength = model.Should
+	return r
 }
 
 // trialOf is rules, of mustAndShould, with the rule of the strength on trial.
-func trialOf(rules, strength string) string {
-	return strings.Replace(rules, "strength: "+strength+"\n    status: active", "strength: "+strength+"\n    status: trial", 1)
+func trialOf(rules []model.Rule, strength model.Strength) []model.Rule {
+	r := slices.Clone(rules)
+	for i := range r {
+		if r[i].Strength == strength && r[i].Status == model.Active {
+			r[i].Status = model.Trial
+		}
+	}
+	return r
 }
 
 // TestAPresetEntryAnActiveRuleHoldsIsNoTrial: a plugin is told an entry is a
@@ -28,8 +36,9 @@ func TestAPresetEntryAnActiveRuleHoldsIsNoTrial(t *testing.T) {
 	t.Parallel()
 	both := mustAndShould("error")
 	for _, c := range []struct {
-		name, rules string
-		trial       bool
+		name  string
+		rules []model.Rule
+		trial bool
 	}{
 		{"the first rule on trial", trialOf(both, "must"), false},
 		{"the second rule on trial", trialOf(both, "should"), false},
@@ -56,8 +65,10 @@ func TestATrialRuleThatStatesAnActiveKeyOtherwiseIsAFinding(t *testing.T) {
 	t.Parallel()
 	both := mustAndShould("warning")
 	for _, c := range []struct {
-		name, rules, active string
-		severity            plugin.Severity
+		name     string
+		rules    []model.Rule
+		active   string
+		severity plugin.Severity
 	}{
 		{"the first rule on trial", trialOf(both, "must"), "go.errors.2", plugin.SeverityWarning},
 		{"the second rule on trial", trialOf(both, "should"), "go.errors.1", plugin.SeverityError},

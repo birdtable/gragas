@@ -3,57 +3,72 @@ package coreapi_test
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
+	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
+	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-const projStructure = `format: 3
-layers:
-  - slug: language
-    name: Language
-    parts:
-      - slug: go
-        name: Go
-        concerns:
-          - slug: errors
-            name: Errors
-      - slug: ts
-        name: TypeScript
-        concerns:
-          - slug: style
-            name: Style
-kinds: []
-`
-
-const projSources = `format: 3
-sources:
-  - slug: effective-go
-    kind: guide
-    title: Effective Go
-    locator: https://go.dev/doc/effective_go
-    attribution: The Go authors
-    verified: "2026-11-01"
-`
-
 // rule is one rule of the fixture book with a rung 0 binding of tool, key.
-func rule(id, status, tool, key string) string {
-	r := "  - id: " + id + "\n    statement: Hold " + key + ".\n    strength: must\n    status: " + status + "\n    origin: authored\n"
+func rule(id, status, tool, key string) model.Rule {
+	r := model.Rule{ID: model.RuleID(id), Statement: "Hold " + key + ".", Strength: model.Must, Status: model.Status(status), Origin: model.Authored,
+		Bindings: []model.Binding{{Tool: tool, Target: "config", Key: key, Severity: "error", Rung: 0, RunPoint: "push"}}}
 	if status == "retired" {
-		r += "    replaced_by: go.errors.1\n"
+		r.ReplacedBy = "go.errors.1"
 	}
 	if status != "proposed" {
-		r += "    sources:\n      - {ref: effective-go, backs: rule}\n"
+		r.Sources = []model.Citation{{Ref: "effective-go", Backs: model.BacksStatement}}
 	}
-	return r + "    bindings:\n      - {tool: " + tool + ", target: config, key: " + key + ", severity: error, rung: 0, run_point: push}\n"
+	return r
 }
 
-func goRules(rules ...string) string {
-	return "format: 3\npart: go\nconcern: errors\nrules:\n" + strings.Join(rules, "")
+func goRules(rules ...model.Rule) []model.Rule { return rules }
+
+// changed is r with edit made to it, its bindings its own.
+func changed(r model.Rule, edit func(*model.Rule)) model.Rule {
+	r.Bindings = slices.Clone(r.Bindings)
+	edit(&r)
+	return r
+}
+
+// off is r with its binding switched off.
+func off(r model.Rule) model.Rule {
+	return changed(r, func(r *model.Rule) { r.Bindings[0].Severity, r.Bindings[0].Reason = "off", "not here" })
+}
+
+// errorsFile is the table file of the go part's errors rules.
+const errorsFile = "language/go/rules/errors.jsonl"
+
+// withRules is files with the book of rules in place of the one it held; the
+// identity it held stays.
+func withRules(files map[string]string, rules []model.Rule, edit ...func(*model.Book)) map[string]string {
+	identity, held := files[format.RulebookFile]
+	maps.Copy(files, projBook(rules, edit...))
+	if held {
+		files[format.RulebookFile] = identity
+	}
+	return files
+}
+
+// projBook is the fixture book of rules, changed by edit, as its table files.
+func projBook(rules []model.Rule, edit ...func(*model.Book)) map[string]string {
+	return tableBook("", append([]func(*model.Book){func(b *model.Book) {
+		b.Structure = model.Structure{Layers: []model.Layer{{Slug: "language", Name: "Language", Parts: []model.Part{
+			{Slug: "go", Name: "Go", Concerns: []model.Concern{{Slug: "errors", Name: "Errors"}}},
+			{Slug: "ts", Name: "TypeScript", Concerns: []model.Concern{{Slug: "style", Name: "Style"}}},
+		}}}}
+		b.Sources = []model.Source{{Slug: "effective-go", Kind: "guide", Title: "Effective Go",
+			Locator: "https://go.dev/doc/effective_go", Attribution: "The Go authors", Verified: "2026-11-01"}}
+		b.Rules = rules
+	}}, edit...)...)
 }
 
 type projWorld struct {
@@ -63,15 +78,10 @@ type projWorld struct {
 
 // projectOf seeds a book with the go rules and the project with files, and
 // answers the loaded project that pins the parts.
-func projectOf(t *testing.T, goFile string, files map[string]string, parts ...string) (projWorld, project.Loaded) {
+func projectOf(t *testing.T, rules []model.Rule, files map[string]string, parts ...string) (projWorld, project.Loaded) {
 	t.Helper()
-	w := porttest.NewWorld(t)
-	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
-	book := w.Seed("book", map[string]string{
-		"rulebook.yaml": bookIdentity, "structure.yaml": projStructure, "sources.yaml": projSources,
-		"language/go/rules/errors.yaml": goFile,
-		"language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
-	})
+	w := tableWorld(t)
+	book := w.Seed("book", projBook(rules))
 	root := w.Seed("proj", files)
 	return projWorld{w, book, root}, project.Loaded{Root: root, Rulebook: book, PinPath: ".gragas/pin.json", Pin: model.Pin{Rulebook: "example", Source: "book", Tags: model.DeclaredTags(parts, nil), Format: 1}}
 }
@@ -426,4 +436,25 @@ func TestCheckProjectSaysAToolWithNoConfigFileHasNothingToCompare(t *testing.T) 
 	if got.Word() != model.NotReady {
 		t.Errorf("word = %s, want not ready", got.Word())
 	}
+}
+
+// releasedPin puts the book of files into the releases cache as version 1.0.0
+// of the pin's source, and pins l to it: a release kept as tables is read from
+// the cache, held to the lock's fingerprint. It answers where releases are kept.
+func releasedPin(t *testing.T, w projWorld, l *project.Loaded, files map[string]string) coreapi.Releases {
+	t.Helper()
+	const version = "1.0.0"
+	readStandIns(w.World)
+	w.Seed(releasesCache, nil)
+	w.SeedRelease(l.Pin.Source, "v"+version, files)
+	sum := porttest.TreeSum(files)
+	got, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache,
+		release.Want{Source: l.Pin.Source, Version: version, ContentHash: sum}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.Pin.Version, l.Rulebook = version, got.Root
+	l.Records.Lock = &model.LockRecord{Release: l.Pin.Rulebook, Version: version, Fingerprint: sum}
+	walkedPin(t, w, l)
+	return coreapi.Releases{Cache: releasesCache, Contracts: w.Ports().Schema}
 }

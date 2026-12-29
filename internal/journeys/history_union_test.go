@@ -16,16 +16,19 @@ import (
 // unionLine is the first line init writes in .gitattributes.
 const unionLine = "/history.jsonl merge=union\n"
 
-// unionRepo is the promote rulebook with go.errors.2 and go.errors.3 both
+// unionRepo is the promote rulebook with go.errors.1 and go.errors.3 both
 // may, so each goes proposed to active on one promote, and two decisions,
-// keep-a and keep-b, so a promote that cites one leaves decisions.yaml as
-// the base holds it; .gitattributes holds attrs ("" for no file). It is
-// committed on main and branched as gateBase, with the base ref named in the
-// environment.
+// keep-a and keep-b, so a promote that cites one leaves decisions.jsonl as
+// the base holds it; .gitattributes holds attrs ("" for no file). The two
+// rules have go.errors.2's line between theirs, since git takes changes of
+// lines side by side as one. It is committed on main and branched as
+// gateBase, with the base ref named in the environment.
 func unionRepo(t *testing.T, attrs string) (dir string, env map[string]string) {
 	t.Helper()
 	dir, env = stagedRepo(t)
-	write(t, dir, "language/go/rules/errors.yaml", strings.Replace(promoteRules, "statement: Return an error.\n    strength: must", "statement: Return an error.\n    strength: may", 1))
+	may := strings.NewReplacer(`"statement":"Wrap an error.","strength":"must"`, `"statement":"Wrap an error.","strength":"may"`,
+		`"statement":"Return an error.","strength":"must"`, `"statement":"Return an error.","strength":"may"`)
+	write(t, dir, rulesFile, may.Replace(promoteRules))
 	for _, slug := range []string{"keep-a", "keep-b"} {
 		handDecisionNew(t, dir, slug)
 	}
@@ -39,7 +42,7 @@ func unionRepo(t *testing.T, attrs string) (dir string, env map[string]string) {
 	return dir, env
 }
 
-// unionPromotes writes the promote of go.errors.2 citing keep-a on a branch
+// unionPromotes writes the promote of go.errors.1 citing keep-a on a branch
 // side, and go.errors.3 citing keep-b on main, by hand, each committed; the
 // repository is left on main. The lines are ones the gate cannot make again,
 // for no command writes a promote now: they serve a journey of git's merge,
@@ -51,7 +54,7 @@ func unionPromotes(t *testing.T, dir string, env map[string]string) {
 		commitAll(t, dir, env)
 	}
 	gitIn(t, dir, env, "checkout", "-q", "-b", "side")
-	promote("go.errors.2", "keep-a")
+	promote("go.errors.1", "keep-a")
 	gitIn(t, dir, env, "checkout", "-q", "main")
 	promote("go.errors.3", "keep-b")
 }
@@ -76,7 +79,7 @@ func TestInitGivesTheHistoryGitsUnionMerge(t *testing.T) {
 	if got := read(t, dir, ".gitattributes"); !strings.HasPrefix(got, unionLine) || strings.Count(got, "merge=") != 1 {
 		t.Fatalf(".gitattributes = %q, want %q first and no other merge line", got, unionLine)
 	}
-	for path, want := range map[string]string{"history.jsonl": "union", "rulebook.yaml": "unspecified", "rules/history.jsonl": "unspecified"} {
+	for path, want := range map[string]string{"history.jsonl": "union", "rulebook.json": "unspecified", "rules/history.jsonl": "unspecified"} {
 		if got := strings.TrimSpace(gitIn(t, dir, env, "check-attr", "merge", "--", path)); got != path+": merge: "+want {
 			t.Errorf("git check-attr merge %s = %q, want merge %s", path, got, want)
 		}

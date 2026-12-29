@@ -44,7 +44,7 @@ func TestTheCheckClearsARuleFilesEntryByRowsThatCoverIt(t *testing.T) {
 			t.Parallel()
 			files := map[string]string{rowsFile: rowsNaming("go.errors.1", c.paths...)}
 			maps.Copy(files, c.files)
-			got := astGrepCheckOf(t, goRules(evalRule), files)
+			got := astGrepCheckOf(t, goRules(evalRule()), files)
 			findings, _ := astGrepSays(got)
 			if (len(findings) == 0) != c.cleared {
 				t.Errorf("findings = %q", findings)

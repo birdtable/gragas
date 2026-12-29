@@ -13,7 +13,7 @@ $ gragas fetch --apply --json
   ],
   "data": {
     "schema": 1,
-    "pin": "rulebook.yaml",
+    "pin": "rulebook.json",
     "rulebook": "fixture-parent",
     "version": "0.9.0",
     "source": "<parent>",

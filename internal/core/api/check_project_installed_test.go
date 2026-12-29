@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 )
 
 // installedAt is where the plugin of installedWorld says a build lies.
@@ -34,9 +35,8 @@ func installedWorld(t *testing.T, located bool, files map[string]string) (projWo
 	t.Helper()
 	all := map[string]string{"a.json": "{}\n"}
 	maps.Copy(all, files)
-	w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", all)
-	book := releaseBook(testedAt("0.1.0"), "k")
-	book["package.json"] = installedFiles("1.0.0")["package.json"]
+	w, l, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", all)
+	book := releaseBook(testedIdentity("0.1.0"), "k")
 	w.Seed(string(w.book), book)
 	pl := servedBy(w.World, l.Root, "b-lint", "1.0.0", "lint-b")
 	if located {
@@ -50,7 +50,17 @@ func installedWorld(t *testing.T, located bool, files map[string]string) (projWo
 	}
 	slices.SortFunc(lock.Files, func(a, b model.LockFile) int { return strings.Compare(a.Path, b.Path) })
 	l.Records.Lock = lock
+	installedRelease(t, w, &l, &a, book)
 	return w, l, a
+}
+
+// installedRelease has l pin the release of book, with the files a package
+// manager installs of it, but its rulebook.json, which is the book's table.
+func installedRelease(t *testing.T, w projWorld, l *project.Loaded, a *coreapi.ProjectAsk, book map[string]string) {
+	t.Helper()
+	files := installedFiles("1.0.0")
+	maps.Copy(files, book)
+	heldAs(t, w, l, a, "1.0.0", files)
 }
 
 // below is files with each path below dir.
@@ -183,19 +193,20 @@ func TestCheckNamesTheRuleOfAChangedInstalledAndPlacedFile(t *testing.T) {
 			files := below(installedAt, installedFiles("1.0.0"))
 			files[preset] = "{\"k\":\"off\"}\n"
 			w, l, a := installedWorld(t, true, files)
-			book := releaseBook(testedAt("0.1.0"), "k")
-			book["package.json"] = installedFiles("1.0.0")["package.json"]
-			bound := func(id, key string) string {
-				severity := "severity: \"" + c.severity + "\""
-				// an entry that is off says why
-				if c.severity == "off" {
-					severity += ", reason: the project's own build"
-				}
-				return strings.Replace(rule(id, "active", "gragas", key), "severity: error", severity, 1)
+			book := releaseBook(testedIdentity("0.1.0"), "k")
+			bound := func(id, key string) model.Rule {
+				return changed(rule(id, "active", "gragas", key), func(r *model.Rule) {
+					r.Bindings[0].Severity = model.Severity(c.severity)
+					// an entry that is off says why
+					if c.severity == "off" {
+						r.Bindings[0].Reason = "the project's own build"
+					}
+				})
 			}
-			book["language/go/rules/errors.yaml"] = goRules(rule("go.errors.1", "active", "lint-a", "k"),
-				bound("go.errors.2", "installed"), bound("go.errors.3", "placed"))
-			w.Seed(string(w.book), book)
+			maps.Copy(book, projBook(goRules(rule("go.errors.1", "active", "lint-a", "k"),
+				bound("go.errors.2", "installed"), bound("go.errors.3", "placed"))))
+			book["presets/lint-a/b.json"] = "{}\n"
+			installedRelease(t, w, &l, &a, book)
 			l.Records.Lock.Tools = []model.LockFile{{Path: placed, Digest: digest.Prefixed([]byte("{}\n"))}}
 			if c.waived {
 				for _, id := range []string{"go.errors.2", "go.errors.3"} {
@@ -231,7 +242,7 @@ func TestCheckNamesTheRuleOfAChangedInstalledAndPlacedFile(t *testing.T) {
 // reason to end not ready, and fails on neither id CI names. A tool whose plugin
 // builds is held by its placed file, and one whose plugin locates none has no
 // installed build to miss: neither has the finding nor a row of its own. A
-// project with no lock has none.
+// folder pin with no lock has none.
 //
 // Risk: a pass over a project with nothing installed reads as every installed
 // file held. Planted: the finding taken out of installedChecks loses it, and one
@@ -240,25 +251,32 @@ func TestCheckNamesTheRuleOfAChangedInstalledAndPlacedFile(t *testing.T) {
 func TestCheckSaysThatNoBuildIsInstalled(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		located, builds, noLock bool
+		located, builds, folder bool
 		want                    int
 	}{
 		"not installed yet":             {located: true, want: 1},
 		"a tool that builds":            {located: true, builds: true},
 		"no plugin that locates one":    {},
 		"a tool that builds, no locate": {builds: true},
-		"no lock":                       {located: true, noLock: true},
+		"a folder pin with no lock":     {located: true, folder: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w, l, a := installedWorld(t, c.located, nil)
 			servedAs(w, l.Root, c.located, c.builds)
-			if c.noLock {
+			if c.folder {
+				onFolder(w, &l)
 				l.Records.Lock = nil
 			}
 			// check holds the placed file of a tool that builds, and not its package
-			if c.builds && l.Records.Lock != nil {
+			if c.builds {
 				const at = ".gragas/presets/lint-b/lint-b.conf"
+				built := releaseBook(testedIdentity("0.1.0"), "k")
+				// the release ships the manifest that places the tool's file
+				built["plugins/lint-b/1.0.0/plugin.json"] = strings.ReplaceAll(coreapi.TabledManifest("lint-b"), "standin.conf", "lint-b.conf")
+				built["plugins/lint-b/1.0.0/"+pluginbundle.ModuleFile] = "module"
+				built["presets/lint-b/lint-b.conf"] = "a on\n"
+				installedRelease(t, w, &l, &a, built)
 				if err := w.Ports().Writer.Replace(l.Root, at, []byte("a on\n")); err != nil {
 					t.Fatal(err)
 				}
@@ -466,44 +484,56 @@ func TestACheckFailsOnAnEditedInstalledFile(t *testing.T) {
 	}
 }
 
-// TestCheckSaysTheInstalledAndPlacedKeysAreNotJudgedWithNoLock: with no lock of
-// a release nothing holds an installed or a placed file, so a rule bound to
-// either key has its row, with no lock and under a folder pin, and the row ends
-// nothing.
+// TestCheckSaysTheInstalledAndPlacedKeysAreNotJudgedUnderAFolderPin: under a folder
+// pin nothing holds an installed or a placed file, so a rule bound to
+// either key has its row, and the row ends nothing.
 // Risk: a rule nobody judges, and check silent about it.
-func TestCheckSaysTheInstalledAndPlacedKeysAreNotJudgedWithNoLock(t *testing.T) {
+func TestCheckSaysTheInstalledAndPlacedKeysAreNotJudgedUnderAFolderPin(t *testing.T) {
 	t.Parallel()
-	for name, unlock := range map[string]func(*project.Loaded){
-		"no lock":    func(l *project.Loaded) { l.Records.Lock = nil },
-		"folder pin": func(l *project.Loaded) { l.Pin.Version, l.Records.Lock = "", nil },
-	} {
-		for _, key := range []string{"installed", "placed"} {
-			t.Run(name+", "+key, func(t *testing.T) {
-				t.Parallel()
-				w, l, a := installedWorld(t, true, below(installedAt, installedFiles("1.0.0")))
-				book := releaseBook(testedAt("0.1.0"), "k")
-				book["language/go/rules/errors.yaml"] = goRules(rule("go.errors.1", "active", "lint-a", "k"), rule("go.errors.2", "active", "gragas", key))
-				w.Seed(string(w.book), book)
-				unlock(&l)
-				got, err := checkIn(t, w, l, a)
-				if err != nil {
-					t.Fatal(err)
-				}
-				// the same run where no rule binds the key: the row ends nothing
-				book["language/go/rules/errors.yaml"] = goRules(rule("go.errors.1", "active", "lint-a", "k"))
-				w.Seed(string(w.book), book)
-				without, err := checkIn(t, w, l, a)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if endsRun(got) != endsRun(without) {
-					t.Errorf("the row moves the ending: %+v, without the rule %+v", got.Findings, without.Findings)
-				}
-				want := "go.errors.2 binds the " + key + " key, and the project has no lock of a release"
-				if !slices.ContainsFunc(got.NotChecked, func(r model.NotChecked) bool { return strings.Contains(r.Msg, want) }) {
-					t.Errorf("no row says %q: %+v", want, got.NotChecked)
-				}
-			})
-		}
+	for _, key := range []string{"installed", "placed"} {
+		t.Run(key, func(t *testing.T) {
+			t.Parallel()
+			w, l, a := installedWorld(t, true, below(installedAt, installedFiles("1.0.0")))
+			book := releaseBook(testedIdentity("0.1.0"), "k")
+			withRules(book, goRules(rule("go.errors.1", "active", "lint-a", "k"), rule("go.errors.2", "active", "gragas", key)))
+			installedRelease(t, w, &l, &a, book)
+			w.Seed(string(w.book), book)
+			onFolder(w, &l)
+			l.Records.Lock = nil
+			got, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// the same run where no rule binds the key: the row ends nothing
+			withRules(book, goRules(rule("go.errors.1", "active", "lint-a", "k")))
+			w.Seed(string(w.book), book)
+			without, err := checkIn(t, w, l, a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if endsRun(got) != endsRun(without) {
+				t.Errorf("the row moves the ending: %+v, without the rule %+v", got.Findings, without.Findings)
+			}
+			want := "go.errors.2 binds the " + key + " key, and the project has no lock of a release"
+			if !slices.ContainsFunc(got.NotChecked, func(r model.NotChecked) bool { return strings.Contains(r.Msg, want) }) {
+				t.Errorf("no row says %q: %+v", want, got.NotChecked)
+			}
+		})
+	}
+}
+
+// TestCheckOfAPinnedReleaseWithNoLockIsNotReady: a release is read at its
+// lock, so a project that pins one and has no lock ends not ready before any
+// check holds a file to the lock.
+func TestCheckOfAPinnedReleaseWithNoLockIsNotReady(t *testing.T) {
+	t.Parallel()
+	w, l, a := installedWorld(t, true, below(installedAt, installedFiles("1.0.0")))
+	installedRelease(t, w, &l, &a, releaseBook(testedIdentity("0.1.0"), "k"))
+	if _, err := checkIn(t, w, l, a); err != nil {
+		t.Fatalf("with the lock: %v", err)
+	}
+	l.Records.Lock = nil
+	if _, err := checkIn(t, w, l, a); !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "no lock beside the pin") {
+		t.Fatalf("with no lock: %v, want ErrNotReady naming the lock", err)
 	}
 }

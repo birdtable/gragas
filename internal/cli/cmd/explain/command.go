@@ -141,6 +141,8 @@ func refused(s kit.Session, err error) int {
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: "gragas version"})
+	case errors.Is(err, coreapi.ErrOldForm):
+		return s.End(kit.OldForm(err))
 	case errors.Is(err, coreapi.ErrNoBook), errors.Is(err, coreapi.ErrTwoBooks):
 		return s.End(kit.Ending{Word: model.NotReady, What: err.Error() + ". explain reads a rulebook", Next: "gragas init"})
 	case errors.As(err, &findings):

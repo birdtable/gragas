@@ -95,7 +95,7 @@ func TestAReleaseAfterOneThatHoldsAListedNameIsRefused(t *testing.T) {
 		t.Fatalf("WriteRelease of the first release: %v", err)
 	}
 	ask.Note, ask.Previous = "", path.Join(releaseOut, "1.3.0")
-	w.Seed(string(ask.Root), chainBook(t, "1.3.0", [2]string{"remedy: Return the error you were given.", "remedy: Return the error you were handed."}))
+	w.Seed(string(ask.Root), chainBook(t, "1.3.0", [2]string{`"remedy":"Return the error you were given."`, `"remedy":"Return the error you were handed."`}))
 	keptAsTables(t, w, ask.Root)
 	for _, f := range plannedOf(t, w, ask).Files {
 		if held := strings.Contains(string(f.Data), listedWord); held != (f.Path == coreapi.FolderChangelog) {

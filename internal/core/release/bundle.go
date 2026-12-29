@@ -45,14 +45,6 @@ type Inputs struct {
 	Conflicts []model.GateFinding
 	// Chain is the resolved chain the conflicts and the presets are of.
 	Chain model.Chain
-	// Checkers are the checker code artifacts the rulebook declares.
-	Checkers []model.Checker
-	// CheckerFiles are the files of each of the rulebook's own artifacts, by
-	// name, each path relative to the artifact's folder.
-	CheckerFiles map[string][]model.File
-	// Carried is the checker code of the parent and of each import, by
-	// rulebook name, as the fetch gives it.
-	Carried map[string][]model.CheckerArtifact
 	// Adapters are the plugin each tool the bindings name is served by.
 	Adapters []model.BundleAdapter
 	// Presets are the preset file of each tool a plugin writes one for, in
@@ -85,7 +77,6 @@ func AssembleBundle(in Inputs) model.Bundle {
 		Coverage:  in.Coverage,
 		Conflicts: in.Conflicts,
 		Chain:     in.Chain,
-		Checkers:  in.Checkers,
 		Adapters:  in.Adapters,
 		Presets:   in.Presets,
 		// the releases each rule on trial shipped in, which the history at
@@ -95,16 +86,6 @@ func AssembleBundle(in Inputs) model.Bundle {
 	if in.Derive == nil {
 		b.Gaps = Underived()
 	}
-	// the checker code by digest, and what it is refused over, under the
-	// governance identity holds and the reviews the history records
-	b.Code, b.Refusals = CheckerCode(CheckerInputs{
-		Declared:   in.Checkers,
-		Files:      in.CheckerFiles,
-		Carried:    in.Carried,
-		Governance: in.Book.Identity.Governance,
-		Owners:     in.Book.Identity.Owners,
-		History:    in.Book.History,
-	})
 	for _, r := range in.Book.Rules {
 		for _, x := range r.Bindings {
 			if in.Proof == nil {

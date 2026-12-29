@@ -17,9 +17,9 @@ import (
 )
 
 // Query answers q from the tables of the rulebook at root, which holds no
-// project: a query of a project's tables is refused there. A rulebook kept in
-// the old form is ErrNotReady, since the store reads tables alone, and so is
-// one the store refuses. It writes nothing.
+// project: a query of a project's tables is refused there. A rulebook kept as
+// YAML is ErrOldForm, and one the store refuses is ErrNotReady. It writes
+// nothing.
 func Query(ctx context.Context, p port.Ports, root model.Root, namesFile string, contracts port.Schema, q model.QueryAsk) (model.QueryAnswer, error) {
 	if err := ctx.Err(); err != nil {
 		return model.QueryAnswer{}, err
@@ -40,7 +40,7 @@ func queryBook(ctx context.Context, p port.Ports, root model.Root, contracts por
 	if err := refuseOpenRun(ctx, p, root); err != nil {
 		return model.QueryAnswer{}, err
 	}
-	dir, tables, err := bookTables(p.Tree, root, "the rulebook")
+	dir, tables, err := bookTables(p.Tree, root)
 	if err != nil {
 		return model.QueryAnswer{}, err
 	}

@@ -5,8 +5,11 @@ gragas  v1.2.3 (abc1234) go<version>
 
 Findings
 about            what is wrong, and the fix
-rulebook.yaml:3  name is written twice (first on line 2);
-                 keep one
+rulebook tables  loading the rulebook's tables: store: the
+                 file "rulebook.json": the store refuses
+                 what it was handed: line 1 was not loaded,
+                 since a member is named twice, and what it
+                 holds is not shown
 
 Notices
   names check: the names check did not run: no names list

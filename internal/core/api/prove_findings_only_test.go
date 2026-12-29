@@ -14,7 +14,7 @@ import (
 // is not named as one no plugin serves.
 func TestProveRunsAPluginThatServesFindingsAndNoPreset(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, strings.Replace(proveRules(), "        value: true\n", "", 1), nil)
+	pw := newProveWorldOf(t, proveBookValue(bare), nil)
 	pw.standin.Facts.Build = nil
 
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
@@ -34,7 +34,7 @@ func TestProveRunsAPluginThatServesFindingsAndNoPreset(t *testing.T) {
 // give the one reason.
 func TestABindingOnlyAConfigSaysIsNotRunWithNoPreset(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	pw.standin.Facts.Build = nil
 	says := func(of string, found []model.GateFinding) {
 		t.Helper()
@@ -61,16 +61,11 @@ func TestABindingOnlyAConfigSaysIsNotRunWithNoPreset(t *testing.T) {
 	says("check", proofCheck(t, pw.w, pw.root, true).Proof)
 }
 
-// bareRules is proveRules with a binding that needs no config.
-func bareRules() string {
-	return strings.Replace(proveRules(), "        value: true\n", "", 1)
-}
-
-// provedBare is the grid prove writes for bareRules under a plugin with no
+// provedBare is the grid prove writes for bare under a plugin with no
 // preset.
 func provedBare(t *testing.T) string {
 	t.Helper()
-	pw := newProveWorld(t, bareRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(bare), nil)
 	pw.standin.Facts.Build = nil
 	if got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true)); err != nil || got.Word != model.Done || len(got.Cells) != 1 {
 		t.Fatalf("prove: %v, %+v, want done with one cell", err, got)
@@ -93,7 +88,7 @@ func TestCheckSaysAProofIsOldOfAPluginWithNoPreset(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			pw := newProveWorld(t, bareRules(), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": tc.good})
+			pw := newProveWorldOf(t, proveBookValue(bare), map[string]string{proveGrid: grid, "book/pairs/go.errors.1/1/good.go": tc.good})
 			pw.standin.Facts.Build = nil
 			out := proofCheck(t, pw.w, pw.root, true)
 			older := slices.ContainsFunc(out.Proof, func(f model.GateFinding) bool {
@@ -114,7 +109,7 @@ func TestCheckSaysAProofIsOldOfAPluginWithNoPreset(t *testing.T) {
 // cannot run it, and the old pass is not kept as its proof.
 func TestProveDropsTheOldCellOfABindingThatNowNeedsAConfig(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), map[string]string{proveGrid: provedGrid(t, proveRules(), nil)})
+	pw := newProveWorldOf(t, proveBookValue(), map[string]string{proveGrid: provedGridOf(t, proveBookValue(), nil)})
 	pw.standin.Facts.Build = nil
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {
@@ -130,9 +125,8 @@ func TestProveDropsTheOldCellOfABindingThatNowNeedsAConfig(t *testing.T) {
 // tool has no plugin.
 func TestProveIsNotReadyWhereAToolIsUnservedBesideAnUnconfiguredOne(t *testing.T) {
 	t.Parallel()
-	rules := strings.Replace(proveRules(), "  - id: go.errors.2\n", strings.ReplaceAll(secondBoundRule, "lint-a", "lint-b")+"  - id: go.errors.2\n", 1)
-	_, pairs := twoBoundRules()
-	pw := newProveWorld(t, rules, pairs)
+	book := proveBookValue(twoBound, func(b *model.Book) { b.Rules[1].Bindings[0].Tool = "lint-b" })
+	pw := newProveWorldOf(t, book, twoBoundPairs())
 	pw.standin.Facts.Build = nil
 	got, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err != nil {

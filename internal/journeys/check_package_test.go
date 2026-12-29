@@ -41,8 +41,7 @@ func installPackage(t *testing.T, dir string, book map[string]string) {
 // changePackage changes one byte of one file of the installed package.
 func changePackage(t *testing.T, dir string, book map[string]string) {
 	t.Helper()
-	const rules = "language/go/rules/errors.yaml"
-	write(t, dir, filepath.FromSlash(packagePlace+"/"+rules), replaced(t, book[rules], "gate task.", "gate tasks", 1))
+	write(t, dir, filepath.FromSlash(packagePlace+"/"+rulesFile), replaced(t, book[rulesFile], "gate task.", "gate tasks", 1))
 }
 
 // TestCheckFailsOnOneChangedByteOfTheInstalledPackage: the built binary in a
@@ -105,7 +104,7 @@ func TestStatusSaysThatOneByteOfTheInstalledPackageChanged(t *testing.T) {
 	changePackage(t, dir, book)
 	changed := run(t, dir, env, "status")
 	ends(t, "status with one byte of the package changed", changed, 0, "done")
-	if said := flat(changed.stdout); !strings.Contains(said, at) || !strings.Contains(said, differs) || strings.Contains(said, "errors.yaml") {
+	if said := flat(changed.stdout); !strings.Contains(said, at) || !strings.Contains(said, differs) || strings.Contains(said, "errors.jsonl") {
 		t.Errorf("status with one byte of the package changed: want %q and %q, and no file named\n%s", at, differs, changed.stdout)
 	}
 }

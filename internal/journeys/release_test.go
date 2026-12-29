@@ -67,17 +67,14 @@ func releasable(t *testing.T) map[string]string {
 // rule states another way.
 const conflicting = `"entry":"wrapcheck","value":false`
 
-// releasableBook is the base fixture's book: its files that the written form
-// keeps as they are, and testdata/releasable in the place of those it writes
-// otherwise.
+// releasableBook is the base fixture's book: its files a release is planned
+// from as they are, and testdata/releasable in the place of those it writes
+// otherwise. The release states no terms and no rule map.
 func releasableBook(t *testing.T) map[string]string {
 	t.Helper()
 	files := fixtureCopy(t, "base")
 	maps.DeleteFunc(files, func(name, _ string) bool {
-		top, _, _ := strings.Cut(name, "/")
-		old := !strings.Contains(name, "/") || top == "core" || top == "language" && strings.Contains(name, "/rules/")
-		// a book kept in tables declares a checker by its row of checkers.jsonl
-		return top == "rulemap" || old && strings.HasSuffix(name, ".yaml") || name == "checkers/wrapcheck-plugin/checker.yaml"
+		return strings.HasPrefix(name, "rulemap/") || name == "terms.jsonl"
 	})
 	maps.Copy(files, folderFiles(t, filepath.Join(moduleRoot(), "internal", "journeys", "testdata", "releasable")))
 	return files

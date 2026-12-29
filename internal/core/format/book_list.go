@@ -15,15 +15,15 @@ import (
 func bookTables() []string {
 	return []string{
 		"checkers.jsonl", "decisions.jsonl", "dimensions.jsonl", HistoryFile, "places.jsonl", "scope_tags.jsonl",
-		"scopes.jsonl", "sources.jsonl", "tag_matchers.jsonl", "tag_relations.jsonl", "tags.jsonl", "tools.jsonl",
+		"scopes.jsonl", "sources.jsonl", "tag_matchers.jsonl", "tag_relations.jsonl", "tags.jsonl", "terms.jsonl", "tools.jsonl",
 	}
 }
 
-// bookOthers are the other files at the folder's top: the book's own three and
-// its licence, and those the old form kept, each of which is a finding.
+// bookOthers are the other files at the folder's top: the book's own, its
+// withdrawn list, its licence, and those the old form kept, each of which is a finding.
 func bookOthers() []string {
 	return []string{
-		RulebookFile, LockFile, AttributesFile, "LICENSE",
+		RulebookFile, LockFile, AttributesFile, WithdrawnFile, "LICENSE",
 		IdentityFile, StructureFile, TermsFile, SourcesFile, DecisionsFile, ExclusionsFile,
 	}
 }
@@ -49,24 +49,35 @@ func listed(dir string, entries []model.Entry, release []string) error {
 		if !under {
 			continue
 		}
-		table := path.Ext(rest) == ".jsonl"
 		depth := strings.Count(rest, "/")
-		var bad bool
-		switch {
-		case depth == 0 && (slices.Contains(bookTables(), rest) || slices.Contains(release, rest) || slices.Contains(bookOthers(), rest)):
-			bad = e.Dir || e.Link
-		case depth == 0:
-			bad = !e.Dir && (release == nil || table)
-		case first(rest) == pairsFolder:
-			bad = !e.Dir && table && depth < 3
-		default:
-			bad = !e.Dir && table && layers[first(rest)] && !ruleFile(dir, e.Path)
+		bad := misplaced(dir, e, rest, release, layers)
+		// a file of a listed name that a commit holds as a link is named as a
+		// link, as a read of it on disk names it
+		if bad && e.Link && depth == 0 && slices.Contains(bookTables(), rest) {
+			return fmt.Errorf("%w: %q is a link, and no link is followed in a rulebook's folder: take it out", ErrBadTables, e.Path)
 		}
 		if bad {
 			return fmt.Errorf("%w: %q is not a file a rulebook's folder holds there: take it out", ErrBadTables, e.Path)
 		}
 	}
 	return nil
+}
+
+// misplaced is whether e, at rest under the folder, is what the folder does not
+// hold there.
+func misplaced(dir string, e model.Entry, rest string, release []string, layers map[string]bool) bool {
+	table := path.Ext(rest) == ".jsonl"
+	depth := strings.Count(rest, "/")
+	switch {
+	case depth == 0 && (slices.Contains(bookTables(), rest) || slices.Contains(release, rest) || slices.Contains(bookOthers(), rest)):
+		return e.Dir || e.Link
+	case depth == 0:
+		return !e.Dir && (release == nil || table)
+	case first(rest) == pairsFolder:
+		return !e.Dir && table && depth < 3
+	default:
+		return !e.Dir && table && layers[first(rest)] && !ruleFile(dir, e.Path)
+	}
 }
 
 func first(p string) string {

@@ -29,9 +29,6 @@ func namesMinEngine(p port.Ports, ask ReleaseAsk, rep BookReport) error {
 	}
 	file := bookAt{dir: rep.Dir, tables: rep.tables}.identity()
 	set := `add "min_engine":"` + model.DocumentsEngine + `" or later to the row of ` + file
-	if !rep.tables {
-		set = "add min_engine: " + model.DocumentsEngine + " or later under tested_set in " + file
-	}
 	return &release.Refusal{
 		Word: model.NotReady,
 		Msg:  "the rulebook names no min_engine, the oldest gragas that reads it",

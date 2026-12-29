@@ -111,7 +111,22 @@ func (p storePort) Load(ctx context.Context, tables []ddl.Table, checks []port.T
 			return nil, fmt.Errorf("Store.Load: definition %q is not a name and one SELECT", d.Name)
 		}
 	}
-	seed, seeded := w.seedFor(files)
+	seed, seeded, stated := w.seedFor(files)
+	// A file the test gave a book for is that book, and not read as tables.
+	if w.loadQueries != nil && !stated {
+		rows, held, err := tableSeed(w.loadQueries, columnDefaults(tables), files)
+		if err != nil {
+			return nil, fmt.Errorf("Store.Load: %w", err)
+		}
+		if held {
+			over := maps.Clone(seed.Selects)
+			if over == nil {
+				over = map[string]model.StoreRows{}
+			}
+			maps.Copy(over, rows)
+			seed.Selects, seeded = over, true
+		}
+	}
 	if !seeded {
 		return nil, w.unseeded("Store.Load", "no store is seeded")
 	}
@@ -262,4 +277,22 @@ func (s *watchedStore) Load(ctx context.Context, tables []ddl.Table, checks []po
 	rb, err := s.Store.Load(ctx, tables, checks, definitions, files)
 	s.then()
 	return rb, err
+}
+
+// columnDefaults is the default each column of tables declares, by table and
+// column.
+func columnDefaults(tables []ddl.Table) map[string]map[string]string {
+	out := map[string]map[string]string{}
+	for _, t := range tables {
+		for _, c := range t.Columns {
+			if c.Default == nil {
+				continue
+			}
+			if out[t.Name] == nil {
+				out[t.Name] = map[string]string{}
+			}
+			out[t.Name][c.Name] = *c.Default
+		}
+	}
+	return out
 }

@@ -10,7 +10,7 @@ import (
 // listWorld is a repository holding files, with the schemas of a rulebook.
 func listWorld(t *testing.T, files map[string]string) (*porttest.World, model.Root) {
 	t.Helper()
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.SeedSchemas(validateSchemas()...)
 	return w, w.Seed("repo", files)
 }

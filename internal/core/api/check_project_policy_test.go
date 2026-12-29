@@ -18,25 +18,13 @@ import (
 )
 
 // policyRules binds two rules of a Conftest policy.
-const policyRules = `  - id: go.errors.1
-    statement: Deny root.
-    strength: must
-    status: active
-    origin: authored
-    sources:
-      - {ref: effective-go, backs: rule}
-    bindings:
-      - {tool: conftest, target: config, key: main.deny_root, severity: error, rung: 0, run_point: push}
-  - id: go.errors.2
-    statement: Deny latest.
-    strength: must
-    status: active
-    origin: authored
-    sources:
-      - {ref: effective-go, backs: rule}
-    bindings:
-      - {tool: conftest, target: config, key: main.deny_latest, severity: error, rung: 0, run_point: push}
-`
+func policyRules() []model.Rule {
+	root := rule("go.errors.1", "active", "conftest", "main.deny_root")
+	root.Statement = "Deny root."
+	latest := rule("go.errors.2", "active", "conftest", "main.deny_latest")
+	latest.Statement = "Deny latest."
+	return goRules(root, latest)
+}
 
 const policyGlobOf = "policy/**/*.rego"
 
@@ -52,7 +40,7 @@ func conftestCheck(t *testing.T, files map[string]string, links ...[2]string) (m
 func conftestCheckOf(t *testing.T, glob string, files map[string]string, links ...[2]string) (model.ProjectCheck, *porttest.World, *scriptedSandbox) {
 	t.Helper()
 	const tool = "conftest"
-	w, l := projectOf(t, goRules(policyRules), files, "go")
+	w, l := projectOf(t, policyRules(), files, "go")
 	l.Root = w.Seed("/proj", files)
 	tracked := slices.Collect(maps.Keys(files))
 	indexed := map[string]string{}

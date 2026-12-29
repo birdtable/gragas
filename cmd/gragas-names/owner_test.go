@@ -26,7 +26,7 @@ func TestTheSettingsFileIsTheOwnersAlone(t *testing.T) {
 	// The repository carries the stand-in in a statement, so a run that read
 	// the owner's list ends in a finding.
 	upper := strings.ToUpper(standIn()[:1]) + standIn()[1:]
-	repoFiles := replaced(t, fixture(t), "core/base/rules/errors.yaml", "Return an error with the step", "Ask "+upper+" to return an error with the step")
+	repoFiles := replaced(t, fixture(t), "core/base/rules/errors.jsonl", "Return an error with the step", "Ask "+upper+" to return an error with the step")
 	emptyList := home("planted", "empty-names.txt")
 	elsewhere := home("planted", "settings.yaml")
 	xdg := home("planted-xdg")

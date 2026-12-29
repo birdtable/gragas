@@ -12,43 +12,42 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// boundRules is a rules file of three proposed rules: two bind the same entry of
+// boundRules makes the book three proposed rules: two bind the same entry of
 // lint-a, one binds a second entry of lint-a and one of lint-z, a tool no
 // plugin serves.
-const boundRules = `format: 3
-part: go
-concern: errors
-rules:
-  - id: go.errors.1
-    statement: Wrap an error.
-    strength: must
-    status: proposed
-    origin: authored
-    bindings:
-      - {tool: lint-a, target: source, key: wrap, severity: error, rung: 1, run_point: edit}
-  - id: go.errors.2
-    statement: Name the cause.
-    strength: should
-    status: proposed
-    origin: authored
-    bindings:
-      - {tool: lint-a, target: source, key: wrap, severity: error, rung: 1, run_point: edit}
-      - {tool: lint-a, target: config, key: cause, severity: warning, rung: 1, run_point: commit}
-      - {tool: lint-z, target: source, key: zed, severity: error, rung: 1, run_point: edit}
-  - id: go.errors.3
-    statement: Say why.
-    strength: may
-    status: proposed
-    origin: authored
-`
-
-func boundBook(tested string) map[string]string {
-	files := goodBook()
-	files["language/go/rules/errors.yaml"] = boundRules
-	if tested != "" {
-		files["rulebook.yaml"] = bookIdentity + "tested:\n  tools:\n" + tested + "  min_engine: 0.1.0\n"
+func boundRules(b *model.Book) {
+	bind := func(tool string, target model.TargetType, key string, severity model.Severity, at model.RunPoint) model.Binding {
+		return model.Binding{Tool: tool, Target: target, Key: key, Severity: severity, Rung: 1, RunPoint: at}
 	}
-	return files
+	wrap := bind("lint-a", model.TargetSource, "wrap", model.SeverityError, model.RunEdit)
+	rule := func(id model.RuleID, statement string, strength model.Strength, bindings ...model.Binding) model.Rule {
+		return model.Rule{ID: id, Statement: statement, Strength: strength, Status: model.Proposed, Origin: model.Authored, Bindings: bindings}
+	}
+	b.Rules = []model.Rule{
+		rule("go.errors.1", "Wrap an error.", model.Must, wrap),
+		rule("go.errors.2", "Name the cause.", model.Should, wrap,
+			bind("lint-a", model.TargetConfig, "cause", model.SeverityWarning, model.RunCommit),
+			bind("lint-z", model.TargetSource, "zed", model.SeverityError, model.RunEdit)),
+		rule("go.errors.3", "Say why.", model.May),
+	}
+}
+
+// boundTables is the book of boundRules, naming tested as its tested tools.
+func boundTables(t *testing.T, tested ...model.Version) map[string]string {
+	t.Helper()
+	edits := []func(*model.Book){boundRules}
+	if len(tested) > 0 {
+		edits = append(edits, testedAs(tested...))
+	}
+	return canonicalTables(t, tableBook("", edits...))
+}
+
+// toolsWorld is listWorld over a store that reads the table files.
+func toolsWorld(t *testing.T, files map[string]string) (*porttest.World, model.Root) {
+	t.Helper()
+	w, root := listWorld(t, files)
+	w.ReadTables(coreapi.LoadQueries())
+	return w, root
 }
 
 // servedBy installs at root a stand-in plugin named name at version whose
@@ -68,7 +67,7 @@ func servedBy(w *porttest.World, root model.Root, name, version, tool string) *p
 // opened once and closed. A tool no plugin serves has none, and is Unserved.
 func TestListToolsListsEachEntryWithTheRulesThatHoldItAndTheTestedVersion(t *testing.T) {
 	t.Parallel()
-	w, root := listWorld(t, boundBook("    - {name: lint-a, version: 2.5.0}\n"))
+	w, root := toolsWorld(t, boundTables(t, model.Version{Name: "lint-a", Version: "2.5.0"}))
 	first, second := servedBy(w, root, "a-lint", "1.2.0", "lint-a"), servedBy(w, root, "b-lint", "3.0.0", "lint-a")
 	other := servedBy(w, root, "c-lint", "1.0.0", "lint-c")
 	l, err := coreapi.ListTools(context.Background(), w.Ports(), root)
@@ -102,7 +101,7 @@ func TestListToolsListsEachEntryWithTheRulesThatHoldItAndTheTestedVersion(t *tes
 // list. The control of the row above.
 func TestAListingWhoseBoundToolsAllHaveAPluginIsDone(t *testing.T) {
 	t.Parallel()
-	w, root := listWorld(t, boundBook(""))
+	w, root := toolsWorld(t, boundTables(t))
 	servedBy(w, root, "a-lint", "1.2.0", "lint-a")
 	servedBy(w, root, "z-lint", "0.1.0", "lint-z")
 	l, err := coreapi.ListTools(context.Background(), w.Ports(), root)
@@ -121,7 +120,7 @@ func TestAListingWhoseBoundToolsAllHaveAPluginIsDone(t *testing.T) {
 // by naming the tool as served by none, or by another.
 func TestAPluginThatIsRefusedEndsTheListing(t *testing.T) {
 	t.Parallel()
-	w, root := listWorld(t, boundBook(""))
+	w, root := toolsWorld(t, boundTables(t))
 	servedBy(w, root, "a-lint", "1.2.0", "lint-a")
 	servedBy(w, root, "b-lint", "1.0.0", "lint-z").OpenErr = port.ErrNotApproved
 	l, err := coreapi.ListTools(context.Background(), w.Ports(), root)
@@ -130,12 +129,12 @@ func TestAPluginThatIsRefusedEndsTheListing(t *testing.T) {
 		!strings.Contains(err.Error(), "b-lint 1.0.0") || len(l.Rows) != 0 {
 		t.Errorf("an unapproved plugin: %+v, %v; want an UnapprovedPlugin naming b-lint 1.0.0 and no rows", l, err)
 	}
-	w, root = listWorld(t, boundBook(""))
+	w, root = toolsWorld(t, boundTables(t))
 	servedBy(w, root, "b-lint", "1.0.0", "lint-z").OpenErr = port.ErrDigest
 	if _, err := coreapi.ListTools(context.Background(), w.Ports(), root); !errors.Is(err, port.ErrDigest) || errors.As(err, &un) {
 		t.Errorf("a plugin refused for its digest: %v; want ErrDigest and no UnapprovedPlugin", err)
 	}
-	w, root = listWorld(t, boundBook(""))
+	w, root = toolsWorld(t, boundTables(t))
 	w.PluginsOf().ListErr = errors.New("disk")
 	if _, err := coreapi.ListTools(context.Background(), w.Ports(), root); err == nil || !strings.Contains(err.Error(), "could not be listed") {
 		t.Errorf("a failed list: %v; want it said", err)
@@ -146,7 +145,7 @@ func TestAPluginThatIsRefusedEndsTheListing(t *testing.T) {
 // plugin, it is not Unserved, since no rule binds it.
 func TestAToolTheTestedSetNamesAndNoRuleBindsIsListedWithNoEntry(t *testing.T) {
 	t.Parallel()
-	w, root := listWorld(t, boundBook("    - {name: lint-a, version: 9.0.0}\n    - {name: lint-q, version: 1.0.0}\n"))
+	w, root := toolsWorld(t, boundTables(t, model.Version{Name: "lint-a", Version: "9.0.0"}, model.Version{Name: "lint-q", Version: "1.0.0"}))
 	l, err := coreapi.ListTools(context.Background(), w.Ports(), root)
 	if err != nil || len(l.Rows) != 3 || l.Rows[0].Plugin != nil || l.Rows[1].Tool != "lint-q" || len(l.Rows[1].Entries) != 0 || l.Rows[1].Tested != "1.0.0" || l.Rows[1].Plugin != nil {
 		t.Fatalf("ListTools = %+v, %v; want lint-a with no plugin and lint-q with no entry", l, err)
@@ -160,7 +159,7 @@ func TestAToolTheTestedSetNamesAndNoRuleBindsIsListedWithNoEntry(t *testing.T) {
 // document says 0 rules and 0 entries.
 func TestARulebookWithNoBindingListsNoTool(t *testing.T) {
 	t.Parallel()
-	w, root := listWorld(t, goodBook())
+	w, root := toolsWorld(t, goodTables(t))
 	l, err := coreapi.ListTools(context.Background(), w.Ports(), root)
 	if err != nil || len(l.Rows) != 0 || l.Rules != 0 {
 		t.Fatalf("ListTools = %+v, %v; want nothing", l, err)
@@ -176,13 +175,13 @@ func TestARulebookWithNoBindingListsNoTool(t *testing.T) {
 // neither lists a thing.
 func TestListToolsRefusesAFolderWithNoRulebookAndOneWithFindings(t *testing.T) {
 	t.Parallel()
-	w, root := listWorld(t, map[string]string{"README.md": "x"})
+	w, root := toolsWorld(t, map[string]string{"README.md": "x"})
 	if l, err := coreapi.ListTools(context.Background(), w.Ports(), root); !errors.Is(err, coreapi.ErrNoBook) || len(l.Rows) != 0 {
 		t.Errorf("no rulebook: %+v, %v; want ErrNoBook", l, err)
 	}
-	files := boundBook("")
-	files["rulebook.yaml"] = "format: 3\nname: a\nname: b\n"
-	w, root = listWorld(t, files)
+	files := boundTables(t)
+	files["rulebook.json"] = "{\n\"contract\": 3,\n\"name\" \"a\"}\n"
+	w, root = toolsWorld(t, files)
 	l, err := coreapi.ListTools(context.Background(), w.Ports(), root)
 	var f *coreapi.FindingsError
 	if !errors.As(err, &f) || f.Count < 1 || len(l.Rows) != 0 || !strings.Contains(err.Error(), "findings") {
@@ -193,8 +192,9 @@ func TestListToolsRefusesAFolderWithNoRulebookAndOneWithFindings(t *testing.T) {
 // TestListToolsEndsNotReadyOnAnOpenRun, as the other listings do.
 func TestListToolsEndsNotReadyOnAnOpenRun(t *testing.T) {
 	t.Parallel()
-	j := newJournalWorld(t, boundBook(""))
+	j := newJournalWorld(t, boundTables(t))
 	j.w.SeedSchemas(validateSchemas()...)
+	j.w.ReadTables(coreapi.LoadQueries())
 	j.openRun()
 	if _, err := coreapi.ListTools(context.Background(), j.ports, j.root); !coreapi.IsOpenRecord(err) || !errors.Is(err, coreapi.ErrNotReady) {
 		t.Errorf("an open run: %v; want the open record, not ready", err)

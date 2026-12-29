@@ -19,7 +19,7 @@ import (
 // the head and base at the merge base, under skips.
 func goneChecked(t *testing.T, work, base, links map[string]string, skips []model.Skip) model.ProjectCheck {
 	t.Helper()
-	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "scan", "key-a")+rule("go.errors.2", "active", "scan", "key-b")), work, "go")
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "scan", "key-a"), rule("go.errors.2", "active", "scan", "key-b")), work, "go")
 	w.SeedRepo(l.Root, porttest.Repo{Index: work, IndexLinks: links,
 		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"},
 		Heads: map[string]porttest.Rev{"base": {Commit: "c0", Files: base}}})

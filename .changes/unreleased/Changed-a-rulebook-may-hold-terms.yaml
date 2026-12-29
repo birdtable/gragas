@@ -1,0 +1,3 @@
+kind: Changed
+body: A rulebook may hold `terms.jsonl` again, which 0.7.0 refused. A rulebook that holds it must ask for this version of gragas or later as its `min_engine`, since an earlier one refuses the folder.
+time: 2026-12-28T18:30:00Z

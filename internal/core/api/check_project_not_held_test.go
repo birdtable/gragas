@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pluginbundle"
 )
 
 // startingLine is a run line that starts a file of the installed release.
@@ -30,11 +31,9 @@ func startedRelease() map[string]string {
 func tabledWorld(t *testing.T, files, book map[string]string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
 	t.Helper()
 	w, l, a := installedWorld(t, true, files)
-	all := releaseBook(testedAt("0.1.0"), "k")
-	all["language/go/rules/errors.yaml"] = goRules(rule("go.errors.1", "active", "lint-a", "k"), rule("go.errors.2", "active", "lint-b", "k"))
-	all["package.json"] = installedFiles("1.0.0")["package.json"]
+	all := releaseBook(testedIdentity("0.1.0"), "k")
+	withRules(all, goRules(rule("go.errors.1", "active", "lint-a", "k"), rule("go.errors.2", "active", "lint-b", "k")))
 	maps.Copy(all, book)
-	w.Seed(string(w.book), all)
 	line, from := startingLine, "node_modules"
 	pl := servedBy(w.World, l.Root, "b-lint", "1.0.0", "lint-b")
 	pl.Facts.ResolveFrom = &from
@@ -45,7 +44,8 @@ func tabledWorld(t *testing.T, files, book map[string]string) (projWorld, projec
 		l.Records.Lock.Files = append(l.Records.Lock.Files, model.LockFile{Path: p, Digest: digest.Prefixed([]byte(data))})
 	}
 	slices.SortFunc(l.Records.Lock.Files, func(a, b model.LockFile) int { return strings.Compare(a.Path, b.Path) })
-	l.Pin.Version = "1.0.0"
+	w.Seed(string(w.book), all) // what a folder pin reads
+	installedRelease(t, w, &l, &a, all)
 	walkedPin(t, w, &l)
 	return w, l, a
 }
@@ -60,19 +60,15 @@ func tabledWorld(t *testing.T, files, book map[string]string) (projWorld, projec
 // the folder's.
 func TestAReleaseNotHeldEndsCheckWhereTheTableIsRun(t *testing.T) {
 	t.Parallel()
-	shipped := map[string]string{"plugins/lint-b/1.0.0/plugin.json": coreapi.TabledManifest("lint-b")}
+	shipped := map[string]string{"plugins/lint-b/1.0.0/plugin.json": coreapi.TabledManifest("lint-b"), "plugins/lint-b/1.0.0/" + pluginbundle.ModuleFile: "module"}
 	for name, c := range map[string]struct {
 		book   map[string]string
 		change func(projWorld, *project.Loaded, *coreapi.ProjectAsk)
 		says   string // "" where the copy was held
 	}{
 		"held": {book: shipped},
-		"no lock": {says: "the project has no lock of a release",
-			change: func(_ projWorld, l *project.Loaded, _ *coreapi.ProjectAsk) { l.Records.Lock = nil }},
 		"a folder's pin beside a lock left over": {says: "the pin names a folder",
-			change: func(_ projWorld, l *project.Loaded, _ *coreapi.ProjectAsk) {
-				l.Pin.Version, l.Sum = "", model.TreeSum{}
-			}},
+			change: func(w projWorld, l *project.Loaded, _ *coreapi.ProjectAsk) { onFolder(w, l) }},
 		"no plugins": {book: shipped, says: "this run holds no plugin",
 			change: func(_ projWorld, _ *project.Loaded, a *coreapi.ProjectAsk) { a.Plugins = coreapi.AuditPlugins{} }},
 		"a plugin that does not open": {book: shipped, says: "the plugin does not open",
@@ -122,8 +118,8 @@ func withoutRow(file string) func(projWorld, *project.Loaded, *coreapi.ProjectAs
 	}
 }
 
-// TestAReleaseNotHeldIsOnlySaidWhereNoTableIsRun: with no lock and no tool whose
-// line starts a file of the release, check says nothing of a release not held.
+// TestAReleaseNotHeldIsOnlySaidWhereNoTableIsRun: under a folder pin with no tool
+// whose line starts a file of the release, check says nothing of a release not held.
 //
 // Risk: a project that runs no such line is stopped for a copy it never starts.
 // Planted: the takesTable test taken out of notHeldRuns finds one for lint-b.
@@ -131,7 +127,7 @@ func TestAReleaseNotHeldIsOnlySaidWhereNoTableIsRun(t *testing.T) {
 	t.Parallel()
 	w, l, a := tabledWorld(t, nil, nil)
 	servedAs(w, l.Root, true, false)
-	l.Records.Lock = nil
+	onFolder(w, &l)
 	got, err := checkIn(t, w, l, a)
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +167,7 @@ func TestNothingClearsAReleaseNotHeld(t *testing.T) {
 	} {
 		for kind, c := range map[model.GateKind]struct {
 			copied map[string]string
-			unlock bool
+			folder bool
 		}{
 			model.GateReleaseNotHeld:       {startedRelease(), true},
 			model.GateInstalledFileDiffers: {edited, false},
@@ -184,8 +180,8 @@ func TestNothingClearsAReleaseNotHeld(t *testing.T) {
 				clear(files, &records, &skips)
 				w, l, a := tabledWorld(t, files, nil)
 				l.Pin.Skips, l.Records.Baselines = skips, records.Baselines
-				if c.unlock {
-					l.Records.Lock = nil
+				if c.folder {
+					onFolder(w, &l)
 				}
 				got, err := checkIn(t, w, l, a)
 				if err != nil {

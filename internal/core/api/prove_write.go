@@ -35,7 +35,7 @@ func (w proveWriting) judged(of int) func(proof.Job, int) {
 // plan reads the grid and plans the run against it: the held jobs' stale
 // cases run, and kept are their fresh cells, every cell of a case outside the
 // filter as it stands, and the cells proved elsewhere (provedElsewhere, over
-// every job, so a cell of a tool version this machine runs is not kept twice).
+// every job, so no other version of a tool this machine runs is kept).
 // On a dry run out holds the grid's cells, and Current says whether an apply
 // would change nothing (cli.commands.2).
 func (w *proveWriting) plan(jobs, held []proof.Job, chosen map[model.RuleID]bool, outside map[model.CellKey]bool, out *Proved) error {

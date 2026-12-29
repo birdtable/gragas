@@ -10,8 +10,8 @@ The specification describes two things that the format does not have yet. Neithe
 
 ## Translations
 
-The design is a translation of a rulebook's text per language, each with the hash of the text it translated. What is built is `language` in [identity.schema.json](../../internal/host/assets/format/schema/v3/identity.schema.json), the language the rulebook is written in; [the base fixture's identity](../../internal/host/assets/fixture/base/rulebook.yaml) says `en`. No build reads a translations folder: in a rulebook kept as tables it is a finding, and in one kept as YAML files it is passed over.
+The design is a translation of a rulebook's text per language, each with the hash of the text it translated. What is built is `language` in [identity.schema.json](../../internal/host/assets/format/schema/v3/identity.schema.json), the language the rulebook is written in; [the base fixture's identity](../../internal/host/assets/fixture/base/rulebook.json) says `en`. No build reads a translations folder: in a rulebook kept as tables it is a finding, and in one kept as YAML files it is passed over.
 
 ## Proposals
 
-The design is a structured change that an overlay or a project carries to the rulebook it builds on. What is built is `governance.contribution` in [identity.schema.json](../../internal/host/assets/format/schema/v3/identity.schema.json), which says whether changes are open, proposals or closed; [the base fixture's identity](../../internal/host/assets/fixture/base/rulebook.yaml) says `proposals`. No command writes or reads a proposal, and a proposals folder in a rulebook is a finding.
+The design is a structured change that an overlay or a project carries to the rulebook it builds on. What is built is `governance.contribution` in [identity.schema.json](../../internal/host/assets/format/schema/v3/identity.schema.json), which says whether changes are open, proposals or closed; [the base fixture's identity](../../internal/host/assets/fixture/base/rulebook.json) says `proposals`. No command writes or reads a proposal, and a proposals folder in a rulebook is a finding.

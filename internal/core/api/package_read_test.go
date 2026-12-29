@@ -79,12 +79,12 @@ func packageProjectOf(t *testing.T) *packageProject {
 func packageProjectWith(t *testing.T, ships map[string]string, rows []model.LockPlugin) *packageProject {
 	t.Helper()
 	files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
-	w, _, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
+	w, _, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", files)
 	w.SeedAssets(realContractSchemas(t))
 	w.Seed(releasesCache, nil)
 	readStandIns(w.World)
 	bundle := boundBundle(t, "1.0.0", "k")
-	book := releaseBook(testedAt("0.1.0"), "k")
+	book := releaseBook(testedIdentity("0.1.0"), "k")
 	book[format.RulebookFile] = bundle
 	maps.Copy(book, ships)
 	w.SeedRelease(bookFrom, "v1.0.0", book)

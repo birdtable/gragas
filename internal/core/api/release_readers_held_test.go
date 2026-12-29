@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/proof"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -45,41 +44,32 @@ func (s swappedFile) ReadWithin(root model.Root, at string, limit int64, names p
 // any one reader given the unheld tree answers without the refusal.
 func TestEveryReaderOfAPinnedReleaseHoldsWhatItReads(t *testing.T) {
 	t.Parallel()
-	const upstream, shipped = "upstream/lint-b.flat.json", "presets/counted/counted.conf"
+	const upstream = "upstream/lint-b.flat.json"
 	for name, c := range map[string]struct {
 		at  string
 		run func(t *testing.T, at string) error
 	}{
-		"check, the files a release with no bundle ships": {shipped, func(t *testing.T, at string) error {
+		"status, the proof grid": {coreapi.FolderProof, func(t *testing.T, at string) error {
 			t.Helper()
-			w, l, a := releaseWorld(t, testedAt("0.1.0"), "2.5.0", "v1.0.0")
-			l.Pin.Version = "1.0.0"
-			walkedPin(t, w, &l)
-			a.Readers.Rows = append(a.Readers.Rows, coreapi.Reader{Tool: "counted", Files: []string{"counted.conf"}, Directive: "nolint"})
-			p := w.Ports()
-			p.Sandbox = &scriptedSandbox{level: model.Isolated}
-			p.Tree = swappedFile{p.Tree, at}
-			_, err := coreapi.CheckProjectLoaded(t.Context(), p, l, a)
-			return err
-		}},
-		"status, the proof grid": {proof.Path, func(t *testing.T, at string) error {
-			t.Helper()
-			w, root, _, _ := pinnedProject(t, "1.1.0")
+			w, root, a, _ := pinnedProject(t, "1.1.0")
 			book, err := releasedRoot(t.Context(), w.Ports().Medium, bookFrom, "v1.1.0")
 			if err != nil {
 				t.Fatal(err)
 			}
-			w.Seed(string(book), releaseBook(testedAt("0.1.0"), "k"))
+			files := releaseBook(testedIdentity("0.1.0"), "k")
+			files[coreapi.FolderProof] = `{"cells":[]}` + "\n"
+			w.Seed(string(book), files)
 			sum, err := w.Ports().Remote.Sum(t.Context(), book)
 			if err != nil {
 				t.Fatal(err)
 			}
 			w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
+			w.SeedTag(bookFrom, "v1.1.0", strings.Repeat("ab", 20), porttest.TagMessage("example", "1.1.0", sum))
 			w.Seed(string(root), map[string]string{".git": "gitdir: elsewhere\n", ".gragas/lock.json": relock(t, w.World, root, sum),
 				".gragas/pin.json": onePin(`"name":"example","source":"`+bookFrom+`","version":"1.1.0"`, `"part:go"`)})
 			p := w.Ports()
 			p.Tree = swappedFile{p.Tree, at}
-			_, err = coreapi.StatusAt(t.Context(), p, string(root), ".gragas/pin.json", coreapi.StatusAsk{Engine: "v1.0.0"})
+			_, err = coreapi.StatusAt(t.Context(), p, string(root), ".gragas/pin.json", coreapi.StatusAsk{Engine: "v1.0.0", Files: a.Files, Releases: a.Releases, Contracts: a.Releases.Contracts})
 			return err
 		}},
 		"coverage, the upstream sets": {upstream, func(t *testing.T, at string) error {
@@ -106,7 +96,10 @@ func TestEveryReaderOfAPinnedReleaseHoldsWhatItReads(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			err := c.run(t, c.at)
-			if err == nil || !strings.Contains(err.Error(), c.at) || !coreapi.RefusedRelease(err) {
+			// the grid of a release is held to the list of the load by its own
+			// digest, which answers not ready
+			refused := coreapi.RefusedRelease(err) || c.at == coreapi.FolderProof && errors.Is(err, coreapi.ErrNotReady)
+			if err == nil || !strings.Contains(err.Error(), c.at) || !refused {
 				t.Errorf("err = %v, want the release refused over %s", err, c.at)
 			}
 		})
@@ -178,6 +171,8 @@ func TestARefusalTheTableLoadTurnsIntoAFindingEndsTheRead(t *testing.T) {
 	w.SeedTag(bookFrom, "v1.1.0", strings.Repeat("ab", 20), porttest.TagMessage("example", "1.1.0", sum))
 	grown := maps.Clone(files)
 	grown[late] = "x\n"
+	// the load answers the rows given here, whatever the files hold
+	w.ReadTables(nil)
 	w.SeedStore(porttest.StoreSeed{Others: emptyTables})
 	p := w.Ports()
 	p.Tree = addedWhenAsked{Tree: p.Tree, w: w.World, at: late, files: grown}

@@ -296,8 +296,10 @@ func TestTheWaitIsTheCommandsAndNotEachReads(t *testing.T) {
 func TestAReadingCommandPassesOverARunOfARead(t *testing.T) {
 	t.Parallel()
 	for _, dead := range []bool{false, true} {
-		j := newJournalWorld(t, goodBook())
+		j := newJournalWorld(t, goodTables(t))
 		j.w.SeedSchemas(validateSchemas()...)
+		j.w.ReadTables(coreapi.LoadQueries())
+		j.ports = j.w.Ports()
 		beginRead(t, j.w, j.root, "read-other")
 		if dead {
 			j.w.Kill(j.root)
@@ -338,7 +340,7 @@ func TestARewriteOverARunOfAReadEndsAsAnOpenRecord(t *testing.T) {
 func TestProveApplyOverAReadsRun(t *testing.T) {
 	t.Parallel()
 	for name, dead := range map[string]bool{"dead": true, "live": false} {
-		pw := newProveWorld(t, proveRules(), nil)
+		pw := newProveWorldOf(t, proveBookValue(), nil)
 		beginRead(t, pw.w, pw.root, "run-open")
 		if dead {
 			pw.w.Kill(pw.root)
@@ -374,7 +376,7 @@ func TestProveApplyAndCacheClearWaitForTheRootLock(t *testing.T) {
 			return reads
 		}
 
-		pw := newProveWorld(t, proveRules(), nil)
+		pw := newProveWorldOf(t, proveBookValue(), nil)
 		ask := proveAsk(pw.root, true)
 		ask.Reads = waiting(pw.w, pw.root)
 		proved, err := coreapi.Prove(t.Context(), pw.ports, ask)
@@ -394,7 +396,7 @@ func TestProveApplyAndCacheClearWaitForTheRootLock(t *testing.T) {
 // asks each version under a read run, and waits for another read's.
 func TestAProveDryRunWaitsForARead(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": bookIdentity + "tested:\n  min_engine: 0.1.0\n"})
+	pw := newProveWorldOf(t, proveBookValue(testedAs()), nil)
 	other := beginRead(t, pw.w, pw.root, "read-other")
 	pw.w.HoldLock(pw.root, model.RootLock, 1794132000)
 	reads := coreapi.NewReads(pw.w.Ports().Lock)

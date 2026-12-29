@@ -45,7 +45,7 @@ func HeldCheckers(rows []model.CheckerRecord, files []Entry) error {
 			return refuse(CheckerBad, "the check %s: %v", word(r.Name), err)
 		}
 		if r.Digest != d {
-			return refuse(CheckerBad, "%s gives the check %s the digest %s, and its files have %s", CheckerTable, word(r.Name), word(r.Digest), d)
+			return refuse(CheckerBad, "%s gives the check %s the digest %s, and its files have %s", CheckerTable, word(r.Name), cell(r.Digest), d)
 		}
 	}
 	for _, e := range files {
@@ -80,17 +80,33 @@ const stepWords = "small letters, digits and hyphens, begins with no hyphen, and
 func checkerRow(r model.CheckerRecord) error {
 	switch {
 	case !plainStep(r.Name):
-		return refuse(CheckerBad, "%s names a check %s: a check's name is %s", CheckerTable, word(r.Name), stepWords)
+		return refuse(CheckerBad, "%s names a check %s: a check's name is %s", CheckerTable, cell(r.Name), stepWords)
 	case !plainStep(r.Tool):
-		return refuse(CheckerBad, "%s gives the check %s the tool %s: a tool's name is %s", CheckerTable, word(r.Name), word(r.Tool), stepWords)
+		return refuse(CheckerBad, "%s gives the check %s the tool %s: a tool's name is %s", CheckerTable, cell(r.Name), cell(r.Tool), stepWords)
 	case r.From != "" && !plainStep(r.From):
-		return refuse(CheckerBad, "%s says the check %s is from %s: a rulebook's name is %s", CheckerTable, word(r.Name), word(r.From), stepWords)
+		return refuse(CheckerBad, "%s says the check %s is from %s: a rulebook's name is %s", CheckerTable, cell(r.Name), cell(r.From), stepWords)
 	case !model.PublisherName(r.Publisher):
 		return refuse(CheckerBad, "%s gives the check %s the publisher %s: a publisher's name is at most %d small letters, digits, dots, underscores and hyphens, after one @ or none, and begins with no hyphen or dot",
-			CheckerTable, word(r.Name), word(r.Publisher), model.MostPublisherName)
+			CheckerTable, cell(r.Name), cell(r.Publisher), model.MostPublisherName)
 	}
 	return nil
 }
+
+// SaidCell is a cell of a row as a finding writes it out. A list or a mapping
+// is not written: its words may tell a login together that no judge of one text
+// sees. Nor is a text model.SecretFault refuses.
+func SaidCell(s string) string {
+	switch {
+	case strings.HasPrefix(s, "[") || strings.HasPrefix(s, "{"):
+		return "(a list or a mapping, not shown)"
+	case model.SecretFault(s) != "":
+		return "(not shown: it may hold a login)"
+	}
+	return s
+}
+
+// cell is SaidCell of s as a refusal names it.
+func cell(s string) word { return word(SaidCell(s)) }
 
 // plainStep is whether s is small ASCII letters, digits and hyphens, not
 // beginning with a hyphen, and no device's name: one step of a path on every

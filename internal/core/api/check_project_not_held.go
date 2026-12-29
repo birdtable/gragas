@@ -100,9 +100,6 @@ func (by installedRead) notHeld(m plugin.Tool) (why, fix string) {
 		return "the pin names a folder, and no release a lock could hold", "pin a release"
 	}
 	version := by.lock.ReleaseVersion()
-	if version == "" {
-		return "the project has no lock of a release", "take a release with gragas init, which writes the lock"
-	}
 	if by.err != nil {
 		return by.err.Error(), "run the check where the plugins are installed and approved"
 	}

@@ -18,7 +18,7 @@ import (
 // manifest names standin.conf, the file the stand-in answers.
 func presetPluginWorld(t *testing.T, extends bool) (*porttest.World, model.Root, *porttest.StandinPlugin) {
 	t.Helper()
-	rules := strings.Replace(presetRulesActive(), "target: config", "target: source", 1)
+	rules := presetRulesActive()
 	w, root := presetBook(t, rules, nil)
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"
@@ -149,15 +149,16 @@ func TestAPluginOfAnotherToolDoesNotServeTheTool(t *testing.T) {
 
 // twoRulesOneKey is the preset rules with go.errors.2 active and binding the
 // key go.errors.1 binds (wrap-errors, at source), as sev says.
-func twoRulesOneKey(sev string) string {
-	r := strings.Replace(presetRulesActive(), "strength: may\n    status: proposed", "strength: may\n    status: active", 1)
-	r = strings.Replace(r, "target: config", "target: source", 1)
-	return r + "    bindings:\n      - tool: lint-a\n        target: source\n        key: wrap-errors\n        value: true\n        severity: " + sev + "\n"
+func twoRulesOneKey(sev model.Severity) []model.Rule {
+	r := presetRulesActive()
+	r[1].Status = model.Active
+	r[1].Bindings = []model.Binding{{Tool: "lint-a", Target: model.TargetSource, Key: "wrap-errors", Value: true, Severity: sev}}
+	return r
 }
 
 // presetCaptured is the request the stand-in's Preset was asked, by the plugin
 // served for lint-a in a world of rules.
-func presetCaptured(t *testing.T, rules string, tune func(*porttest.StandinPlugin)) (plugin.BuildRequest, error) {
+func presetCaptured(t *testing.T, rules []model.Rule, tune func(*porttest.StandinPlugin)) (plugin.BuildRequest, error) {
 	t.Helper()
 	w, root := presetBook(t, rules, map[string]string{"presets/lint-a/in.txt": "an input\n"})
 	p := porttest.NewStandinPlugin()
@@ -222,7 +223,7 @@ func TestOneKeyTwoActiveRulesStateTwoWaysIsNotGivenToThePlugin(t *testing.T) {
 // read from elsewhere.
 func TestThePresetRequestHoldsTheToolVersionTheMarkAndTheInputs(t *testing.T) {
 	t.Parallel()
-	rules := strings.Replace(presetRulesActive(), "target: config", "target: source", 1)
+	rules := presetRulesActive()
 	got, err := presetCaptured(t, rules, func(p *porttest.StandinPlugin) { p.Facts.Extends = false })
 	if err != nil {
 		t.Fatal(err)
@@ -255,7 +256,7 @@ func TestACopyOnceFileIsTheProjectsAndAnExtendingOneIsWrittenAgain(t *testing.T)
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			const mine = "# mine\n"
-			rules := strings.Replace(presetRulesActive(), "target: config", "target: source", 1)
+			rules := presetRulesActive()
 			w, root := presetBook(t, rules, map[string]string{pluginPresetFile: mine})
 			p := porttest.NewStandinPlugin()
 			p.Facts.Tool = "lint-a"
@@ -288,7 +289,7 @@ func TestACopyOnceFileIsTheProjectsAndAnExtendingOneIsWrittenAgain(t *testing.T)
 
 // otherToolWorld is the preset world with only a plugin of another tool
 // installed, so that no plugin serves lint-a.
-func otherToolWorld(t *testing.T, rules string) (*porttest.World, model.Root) {
+func otherToolWorld(t *testing.T, rules []model.Rule) (*porttest.World, model.Root) {
 	t.Helper()
 	w, root := presetBook(t, rules, nil)
 	p := porttest.NewStandinPlugin()
@@ -344,9 +345,9 @@ func TestExplainNamesTheFileOfThePluginsManifestAndNoneForAnUnservedTool(t *test
 // Risk: a proposed rule blocks gragas preset for a tool nobody has installed.
 func TestAProposedRuleOfAnUnservedToolDoesNotRefuseThePreset(t *testing.T) {
 	t.Parallel()
-	rules := strings.Replace(presetRules, "status: proposed", "status: active", 1) +
-		"    bindings:\n      - tool: lint-b\n        target: source\n        key: log-once\n        value: true\n        severity: error\n"
-	rules = strings.Replace(rules, "target: config", "target: source", 1)
+	rules := presetRules()
+	rules[0].Status = model.Active
+	rules[1].Bindings = []model.Binding{{Tool: "lint-b", Target: model.TargetSource, Key: "log-once", Value: true, Severity: model.SeverityError}}
 	w, root := presetBook(t, rules, nil)
 	p := porttest.NewStandinPlugin()
 	p.Facts.Tool = "lint-a"

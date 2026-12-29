@@ -52,7 +52,7 @@ func parentPin(b model.Book) (pinned, bool) {
 		return pinned{}, false
 	}
 	return pinned{role: "parent", rulebook: e.Rulebook, version: e.Version, source: e.Source, hash: string(e.ContentHash),
-		field: format.IdentityFile + ": extends.content_hash"}, true
+		field: format.RulebookFile + ": extends.content_hash"}, true
 }
 
 // importPins are the pins of the book's imports, in the identity's order.
@@ -60,7 +60,7 @@ func importPins(b model.Book) []pinned {
 	out := make([]pinned, 0, len(b.Identity.Imports))
 	for i, im := range b.Identity.Imports {
 		out = append(out, pinned{role: "import", rulebook: im.Rulebook, version: im.Version, source: im.Source, hash: string(im.ContentHash),
-			field: fmt.Sprintf("%s: imports[%d].content_hash", format.IdentityFile, i)})
+			field: fmt.Sprintf("%s: imports[%d].content_hash", format.RulebookFile, i)})
 	}
 	return out
 }
@@ -172,7 +172,7 @@ type pinnedRelease struct {
 func readPinned(ctx context.Context, p port.Ports, rs Releases, pin pinned) (pinnedRelease, error) {
 	pin.say = rs.Say
 	if !versionText(pin.version) {
-		return pinnedRelease{}, &ParentError{Msg: fmt.Sprintf("%s pins the %s %s at %q, which is not a version; gragas validate lists it", format.IdentityFile, pin.role, pin.rulebook, pin.version)}
+		return pinnedRelease{}, &ParentError{Msg: fmt.Sprintf("%s pins the %s %s at %q, which is not a version; gragas validate lists it", format.RulebookFile, pin.role, pin.rulebook, pin.version)}
 	}
 	if rs.Cache == "" {
 		return pinnedRelease{}, pin.notFetched("no cache folder is set, so no release is read or fetched", rs.Again, nil)

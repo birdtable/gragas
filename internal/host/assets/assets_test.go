@@ -217,7 +217,7 @@ func TestTheFixtureRulebooksAreEmbeddedAndListed(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"fixture/README.md", "fixture/base/rulebook.yaml", "fixture/base/history.jsonl", "fixture/other/rulebook.yaml",
+		"fixture/README.md", "fixture/base/rulebook.json", "fixture/base/history.jsonl", "fixture/other/rulebook.json",
 		"fixture/projects/clean/.gragas/pin.json", "fixture/projects/weakened/.gragas/lock.json", "fixture/projects/clean/.golangci.yml",
 	} {
 		if !slices.Contains(listed, want) {

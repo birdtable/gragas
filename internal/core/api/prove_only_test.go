@@ -3,6 +3,7 @@ package coreapi_test
 import (
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,34 +13,19 @@ import (
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-// secondBoundRule is go.errors.3, bound to lint-a on its own pair 1, placed at
-// errors.go as go.errors.1's is.
-const secondBoundRule = `  - id: go.errors.3
-    statement: Name an error's cause.
-    strength: must
-    status: active
-    origin: authored
-    sources:
-      - ref: effective-go
-        backs: rule
-    pairs:
-      - number: 1
-        target: source
-    bindings:
-      - tool: lint-a
-        target: source
-        key: wrap-errors
-        value: true
-        severity: error
-        pair: 1
-        pair_path: errors.go
-`
+// twoBound binds go.errors.3, beside go.errors.1, to lint-a on its own pair 1,
+// placed at errors.go as go.errors.1's is.
+func twoBound(b *model.Book) {
+	third := b.Rules[0]
+	third.ID, third.Statement = "go.errors.3", "Name an error's cause."
+	third.Pairs = slices.Clone(third.Pairs)
+	third.Bindings = slices.Clone(third.Bindings)
+	b.Rules = slices.Insert(b.Rules, 1, third)
+}
 
-// twoBoundRules is the prove world's rules with go.errors.3 beside
-// go.errors.1, and the files of its pair.
-func twoBoundRules() (string, map[string]string) {
-	rules := strings.Replace(proveRules(), "  - id: go.errors.2\n", secondBoundRule+"  - id: go.errors.2\n", 1)
-	return rules, map[string]string{
+// twoBoundPairs are the files of go.errors.3's pair.
+func twoBoundPairs() map[string]string {
+	return map[string]string{
 		"book/pairs/go.errors.3/1/good.go": "package x\n",
 		"book/pairs/go.errors.3/1/bad.go":  "package x // bad\n",
 	}
@@ -64,8 +50,7 @@ func cellOf(cells []model.Cell, rule string) (model.Truth, bool) {
 // takes for out of date.
 func TestProveHeldToOneRuleRunsOnlyItsFolders(t *testing.T) {
 	t.Parallel()
-	rules, pairs := twoBoundRules()
-	pw := newProveWorld(t, rules, pairs)
+	pw := newProveWorldOf(t, proveBookValue(twoBound), twoBoundPairs())
 	ask := proveAsk(pw.root, true)
 	ask.Only = []string{"go.errors.3"}
 	var told [][2]int
@@ -117,8 +102,7 @@ func TestProveHeldToOneRuleRunsOnlyItsFolders(t *testing.T) {
 // the part, so both cases are planned.
 func TestProveHeldToAPartIsHeldToItsRules(t *testing.T) {
 	t.Parallel()
-	rules, pairs := twoBoundRules()
-	pw := newProveWorld(t, rules, pairs)
+	pw := newProveWorldOf(t, proveBookValue(twoBound), twoBoundPairs())
 	ask := proveAsk(pw.root, false)
 	ask.Only = []string{"go"}
 	got, err := coreapi.Prove(t.Context(), pw.ports, ask)
@@ -134,7 +118,7 @@ func TestProveHeldToAPartIsHeldToItsRules(t *testing.T) {
 // tool, so a run held to it proves nothing, though the book binds another.
 func TestProveHeldToARuleWithNoBindingHasNothingToProve(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	ask := proveAsk(pw.root, true)
 	ask.Only = []string{"go.errors.2"}
 	got, err := coreapi.Prove(t.Context(), pw.ports, ask)
@@ -149,7 +133,7 @@ func TestProveHeldToARuleWithNoBindingHasNothingToProve(t *testing.T) {
 // TestProveHeldToAWordTheBookDoesNotHaveIsErrNotInBook: the word is named.
 func TestProveHeldToAWordTheBookDoesNotHaveIsErrNotInBook(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	ask := proveAsk(pw.root, true)
 	ask.Only = []string{"go.errors.1", "sql"}
 	_, err := coreapi.Prove(t.Context(), pw.ports, ask)
@@ -163,7 +147,7 @@ func TestProveHeldToAWordTheBookDoesNotHaveIsErrNotInBook(t *testing.T) {
 // has none and the grid it would write is the one there: current.
 func TestProveDryRunSaysWhetherAnApplyWouldChangeNothing(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	before, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, false))
 	if err != nil {
 		t.Fatal(err)
@@ -190,7 +174,7 @@ func TestProveDryRunSaysWhetherAnApplyWouldChangeNothing(t *testing.T) {
 // binding digest pushes off an 80-column screen.
 func TestProveShowReadsTheLastGrid(t *testing.T) {
 	t.Parallel()
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	none, err := coreapi.ProveShow(t.Context(), pw.ports, pw.root, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -231,7 +215,7 @@ func TestProveShowReadsTheLastGrid(t *testing.T) {
 // calling done a grid that check in the same rulebook finds wrong.
 func TestProveJudgesItsGridByTheOneClassifier(t *testing.T) {
 	t.Parallel()
-	first := newProveWorld(t, proveRules(), nil)
+	first := newProveWorldOf(t, proveBookValue(), nil)
 	done, err := coreapi.Prove(t.Context(), first.ports, proveAsk(first.root, true))
 	if err != nil {
 		t.Fatal(err)
@@ -239,8 +223,8 @@ func TestProveJudgesItsGridByTheOneClassifier(t *testing.T) {
 	if done.Word != model.Done || len(done.Findings) != 0 {
 		t.Fatalf("the apply is %+v, want done with no finding", done)
 	}
-	two := bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n    - {name: lint-a, version: 2.6.0}\n  min_engine: 0.1.0\n"
-	pw := newProveWorld(t, proveRules(), map[string]string{"book/rulebook.yaml": two, proveGrid: read(t, first.w, first.root, proveGrid)})
+	two := testedAs(model.Version{Name: "lint-a", Version: "2.5.0"}, model.Version{Name: "lint-a", Version: "2.6.0"})
+	pw := newProveWorldOf(t, proveBookValue(two), map[string]string{proveGrid: read(t, first.w, first.root, proveGrid)})
 	got, err := coreapi.ProveShow(t.Context(), pw.ports, pw.root, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -260,8 +244,8 @@ func TestProveJudgesItsGridByTheOneClassifier(t *testing.T) {
 	if f.Kind != model.GateProofNotRun || f.Msg != want[0].Msg || !strings.Contains(f.Msg, "lint-a 2.6.0") {
 		t.Errorf("the finding is %+v, want the classifier's not run of lint-a 2.6.0, %q", f, want[0].Msg)
 	}
-	if f.File != "book/language/go/rules/errors.yaml" || f.Line < 1 {
-		t.Errorf("the finding is at %s:%d, want the rule's line in book/language/go/rules/errors.yaml", f.File, f.Line)
+	if f.File != "book/language/go/rules/errors.jsonl" || f.Line < 1 {
+		t.Errorf("the finding is at %s:%d, want the rule's line in book/language/go/rules/errors.jsonl", f.File, f.Line)
 	}
 }
 
@@ -282,12 +266,12 @@ func TestProveShowOfAFolderWithNoRulebookIsErrNoBook(t *testing.T) {
 // engine that is not a semver made.
 func TestProveWritesNoGridItCouldNotReadBack(t *testing.T) {
 	t.Parallel()
-	first := newProveWorld(t, proveRules(), nil)
+	first := newProveWorldOf(t, proveBookValue(), nil)
 	if _, err := coreapi.Prove(t.Context(), first.ports, proveAsk(first.root, true)); err != nil {
 		t.Fatal(err)
 	}
 	grid := read(t, first.w, first.root, proveGrid)
-	pw := newProveWorld(t, proveRules(), nil)
+	pw := newProveWorldOf(t, proveBookValue(), nil)
 	pw.w.Plant("v3/document-grid.schema.json", []byte(grid), model.Problem{Msg: "minimum_engine is not a semver"})
 	_, err := coreapi.Prove(t.Context(), pw.ports, proveAsk(pw.root, true))
 	if err == nil || !strings.Contains(err.Error(), "not one it could read back") {

@@ -39,8 +39,10 @@ func readRuleBook(p port.Ports, ask model.ChangeAsk, who string, record Liner) (
 	}
 	at, err := findBook(p.Tree, root)
 	switch {
-	case errors.Is(err, format.ErrNoBook), err == nil && !at.tables:
+	case errors.Is(err, format.ErrNoBook):
 		return nil, &model.RuleRefused{Msg: "there is no rulebook of tables here", Hint: "run it in the rulebook's repository, or give its folder with -C"}
+	case errors.Is(err, ErrOldForm):
+		return nil, &model.RuleRefused{Msg: err.Error(), Hint: "keep the rulebook as tables"}
 	case err != nil:
 		return nil, err
 	}

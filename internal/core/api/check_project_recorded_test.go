@@ -24,7 +24,7 @@ type recordedCase struct {
 	// strength and status are the rule's, must and active where empty.
 	strength, status string
 	// rules are more rules of the book, after the one the row is for.
-	rules string
+	rules []model.Rule
 	// judge is the one the rule's binding names, compare-write where empty.
 	judge string
 	// items are the record's, the good ones where nil, and exit the exit of the command that wrote it.
@@ -97,11 +97,11 @@ func (c recordedCase) check(t *testing.T) model.ProjectCheck {
 			files[path.Join(c.folder, name)] = data
 		}
 	}
-	book := strings.Replace(goRules(rule("go.errors.1", cmp.Or(c.status, "active"), "gragas", "record-store-mutation-1"), c.rules),
-		"key: record-store-mutation-1", "key: record-store-mutation-1, value: "+cmp.Or(c.judge, "compare-write"), 1)
+	first := recordedRow("go.errors.1", cmp.Or(c.status, "active"), cmp.Or(c.judge, "compare-write"))
 	if c.strength != "" {
-		book = strings.Replace(book, "strength: must", "strength: "+c.strength, 1)
+		first.Strength = model.Strength(c.strength)
 	}
+	book := append(goRules(first), c.rules...)
 	w, l := projectOf(t, book, files, "go")
 	row, more := model.HeldCheck{Rule: "go.errors.1", Command: "shelf prove", Wired: model.HeldWired{File: ".husky/pre-push"}}, waived{}
 	if !c.silent {

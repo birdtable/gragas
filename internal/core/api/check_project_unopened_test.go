@@ -31,7 +31,7 @@ func (f failsOpen) Open(ctx context.Context, root string, ref model.PluginRef) (
 func TestCheckNamesEveryPluginThatDoesNotOpen(t *testing.T) {
 	t.Parallel()
 	firsts := map[string]error{"not installed": port.ErrNotInstalled, "not approved": port.ErrNotApproved}
-	books := map[string]string{
+	books := map[string][]model.Rule{
 		"with a rule bound":               goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")),
 		"with no rule of a plugin's tool": goRules(rule("go.errors.1", "active", "task", "lint")),
 	}
@@ -101,7 +101,7 @@ func TestCheckSaysNothingOfAnUninstalledPluginNoRuleNeeds(t *testing.T) {
 
 // checkOneUnopened is check over a project with one installed plugin that does
 // not open for why.
-func checkOneUnopened(t *testing.T, why error, book string) model.ProjectCheck {
+func checkOneUnopened(t *testing.T, why error, book []model.Rule) model.ProjectCheck {
 	t.Helper()
 	w, l := projectOf(t, book, map[string]string{"a.go": "package p\n"}, "go")
 	servedBy(w.World, l.Root, "aaa", "1.0.0", "golangci-lint")
@@ -135,7 +135,7 @@ func TestCheckWeighsAPluginNoRuleNeedsByWhatIsWrongWithIt(t *testing.T) {
 	ruled := goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck"))
 	for name, c := range map[string]struct {
 		why   error
-		book  string
+		book  []model.Rule
 		ready bool
 	}{
 		"not approved":                  {port.ErrNotApproved, noRule, true},
@@ -270,8 +270,15 @@ func TestCheckHoldsOnlyPlacedAgentFilesToTheirHarness(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")),
-				map[string]string{"a.go": "package p\n", "AGENTS.md": wrote}, "go")
+			rules := goRules(rule("go.errors.1", "active", "task", "lint"))
+			// the render loads the project again by its pin, so the folder holds
+			// the repository mark, the pin and the rulebook the pin names
+			files := map[string]string{".git": "", ".gragas/pin.json": nestedPin, "a.go": "package p\n", "AGENTS.md": wrote}
+			for name, data := range projBook(rules) {
+				files["book/"+name] = data
+			}
+			w, l := projectOf(t, rules, files, "go")
+			seedsBookQueries(w.World)
 			l.Records.Lock = &model.LockRecord{Written: c.placed}
 			servedBy(w.World, l.Root, "fixture", "1.0.0", "golangci-lint")
 			var b porttest.Bundles
@@ -280,7 +287,8 @@ func TestCheckHoldsOnlyPlacedAgentFilesToTheirHarness(t *testing.T) {
 			ports.Bundles = &b
 			if c.ends > 0 {
 				// approved as a row of the stand-in in memory, so the run gets past
-				// the approval to the book, which is YAML here and no query reads
+				// the approval to the render, which fails: the world holds none of
+				// the queries gragas ships, which the agent index reads
 				bundle, err := b.Read(t.Context(), string(l.Root), model.PluginRef{Name: "fixture", Version: "1.0.0"})
 				if err != nil {
 					t.Fatal(err)
@@ -293,7 +301,10 @@ func TestCheckHoldsOnlyPlacedAgentFilesToTheirHarness(t *testing.T) {
 				Steps:   ports.Steps, Sandbox: ports.Sandbox, FileJournal: ports.FileJournal, Clock: ports.Clock,
 				Root: l.Root, Command: "check", Engine: "v0.0.0-test", Tree: ports.Tree, Writer: ports.Writer,
 			}
+			a.Files = coreapi.ProjectNames{Lock: ".gragas/lock.json", Manifest: ".gragas/manifest.json"}
 			a.Line = func(argv []string) (string, error) { return strings.Join(argv, " "), nil }
+			w.SeedRepo(l.Root, porttest.Repo{Index: map[string]string{"a.go": "package p\n", "AGENTS.md": wrote}})
+			a.OpenHistory = func() (port.History, error) { return w.Ports().History, nil }
 			got, err := coreapi.CheckProjectLoaded(t.Context(), ports, l, a)
 			if err != nil {
 				t.Fatalf("check failed: %v", err)
@@ -310,7 +321,7 @@ func TestCheckHoldsOnlyPlacedAgentFilesToTheirHarness(t *testing.T) {
 			if c.ends > 0 && (got.Word() != model.NotReady || ending[0].Cause != model.CausePlugin || ending[0].Next == "") {
 				t.Errorf("check ended %q by %+v, want not ready with a line to type", got.Word(), ending)
 			}
-			if c.ends > 0 && !strings.Contains(ending[0].Msg, "kept as YAML") {
+			if c.ends > 0 && !strings.Contains(ending[0].Msg, "the shipped queries") {
 				t.Errorf("the row says %q, want the render's own reason", ending[0].Msg)
 			}
 		})

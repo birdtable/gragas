@@ -11,13 +11,13 @@ import (
 
 // mergedBindings is go.errors.1 of presetRulesActive bound by lint-a at the
 // keys given, in that order, one binding to a key.
-func mergedBindings(keys ...string) string {
-	var b strings.Builder
+func mergedBindings(keys ...string) []model.Rule {
+	r := presetRulesActive()
+	r[0].Bindings = nil
 	for _, k := range keys {
-		b.WriteString("      - tool: lint-a\n        target: source\n        key: " + k + "\n        value: true\n        severity: error\n")
+		r[0].Bindings = append(r[0].Bindings, model.Binding{Tool: "lint-a", Target: model.TargetSource, Key: k, Value: true, Severity: model.SeverityError})
 	}
-	one := "      - tool: lint-a\n        target: source\n        key: wrap-errors\n        value: true\n        severity: error\n"
-	return strings.Replace(presetRulesActive(), one, b.String(), 1)
+	return r
 }
 
 // TestAMergedBindingsListInAnotherOrderPassesThePresetCheck: a merge of two

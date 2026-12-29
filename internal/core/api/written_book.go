@@ -1,7 +1,7 @@
 package coreapi
 
-// The rulebook a change of its records is made to, in either form, and the
-// writes a release makes to one kept as tables.
+// The rulebook a change of its records is made to, and the writes a release
+// makes to it.
 
 import (
 	"bytes"
@@ -22,27 +22,15 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// writtenBook is the rulebook a change writes its records to: what was read,
-// and whether it is kept as tables.
+// writtenBook is the rulebook a change writes its records to, as it was read.
 type writtenBook struct {
 	format.Loaded
-	tables bool
 }
 
-// loadWritten reads the rulebook under root in the form its folder holds. A
+// loadWritten reads the rulebook under root from its tables. A
 // rulebook the store refuses is an error: nothing is written to it.
 func loadWritten(ctx context.Context, p port.Ports, root model.Root, names *format.Names) (writtenBook, error) {
 	at, err := findBook(p.Tree, root)
-	if errors.Is(err, format.ErrNoBook) || err == nil && !at.tables {
-		l, err := format.LoadWith(ctx, p.Tree, p.Schema, root, format.Options{Names: names})
-		if nr, ok := errors.AsType[*format.NotReady](err); ok {
-			return writtenBook{}, fmt.Errorf("%w: %w", ErrNotReady, nr)
-		}
-		if err != nil {
-			return writtenBook{}, fmt.Errorf("load the book: %w", err)
-		}
-		return writtenBook{Loaded: l}, nil
-	}
 	if err != nil {
 		return writtenBook{}, fmt.Errorf("load the book: %w", err)
 	}
@@ -59,7 +47,7 @@ func loadWritten(ctx context.Context, p port.Ports, root model.Root, names *form
 	if _, err := p.Tree.Read(root, below(dir, format.RulebookFile)); err == nil {
 		l.Files = []string{below(dir, format.RulebookFile)}
 	}
-	return writtenBook{l, true}, nil
+	return writtenBook{l}, nil
 }
 
 // recordRelease is the record function of a yes over a release: the history
@@ -69,11 +57,9 @@ func recordRelease(p port.Ports, root model.Root, l format.Loaded, r release.Rec
 }
 
 // releaseFiles are the files a release writes its version and tested set
-// into: rulebook.yaml, or the four table files that hold them.
+// into: rulebook.json where the folder holds it, or the four table files that
+// hold them.
 func (b writtenBook) releaseFiles() []string {
-	if !b.tables {
-		return []string{below(b.Dir, format.IdentityFile)}
-	}
 	if slices.Contains(b.Files, below(b.Dir, format.RulebookFile)) {
 		return []string{below(b.Dir, format.RulebookFile)}
 	}
@@ -82,7 +68,7 @@ func (b writtenBook) releaseFiles() []string {
 }
 
 // identityName is the name of the file that says who the rulebook under root
-// is: rulebook.yaml, or the rulebook table's file.
+// is: rulebook.json, or the rulebook table's file.
 func identityName(tree port.Tree, root model.Root) (string, error) {
 	at, err := findBook(tree, root)
 	if err != nil {
@@ -91,10 +77,7 @@ func identityName(tree port.Tree, root model.Root) (string, error) {
 	if _, err := tree.Read(root, below(at.dir, format.RulebookFile)); err == nil {
 		return format.RulebookFile, nil
 	}
-	if at.tables {
-		return contract.TableFiles()["rulebook"], nil
-	}
-	return format.IdentityFile, nil
+	return contract.TableFiles()["rulebook"], nil
 }
 
 // releaseTargets are the writes of a release's version and tested set: the
@@ -102,13 +85,6 @@ func identityName(tree port.Tree, root model.Root) (string, error) {
 // the three tables of what it was tested on replaced whole. A file that would
 // not change is not written.
 func (b writtenBook) releaseTargets(tree port.Tree, root model.Root, version string, tested *model.Tested) ([]model.Target, error) {
-	if !b.tables {
-		t, err := format.IdentityAtRelease(tree, root, b.Loaded, version, tested)
-		if err != nil {
-			return nil, fmt.Errorf("write the identity: %w", err)
-		}
-		return []model.Target{t}, nil
-	}
 	if slices.Contains(b.Files, below(b.Dir, format.RulebookFile)) {
 		return rulebookFileAtRelease(tree, root, below(b.Dir, format.RulebookFile), version, tested)
 	}

@@ -170,23 +170,22 @@ func TestAMergeBaseThatIsHEADIsSaid(t *testing.T) {
 }
 
 // TestOnlyAMustRuleInForceEndsTheCheck: a finding of a should or may rule, of a
-// rule on trial, or under another name of one, is listed; a must rule's and one
+// rule on trial, is listed; a must rule's and one
 // of a rule the book does not have end the check.
 // Risk: a rule that is advice fails a project, or a must rule is let by.
 func TestOnlyAMustRuleInForceEndsTheCheck(t *testing.T) {
 	t.Parallel()
-	with := func(id, from, to string) string {
-		return strings.Replace(rule(id, "active", "vet", "unread"), from, to, 1)
+	with := func(id string, strength model.Strength) model.Rule {
+		return changed(rule(id, "active", "vet", "unread"), func(r *model.Rule) { r.Strength = strength })
 	}
 	book := goRules(
 		rule("go.errors.1", "active", "vet", "unread"),
-		with("go.errors.2", "strength: must", "strength: should"),
-		with("go.errors.3", "strength: must", "strength: may"),
+		with("go.errors.2", model.Should),
+		with("go.errors.3", model.May),
 		rule("go.errors.4", "trial", "vet", "unread"),
-		with("go.errors.5", "strength: must\n", "strength: should\n    aliases: [go.faults.5]\n"),
 	)
 	want := map[string]bool{"go.errors.1": true, "go.errors.2": false, "go.errors.3": false, "go.errors.4": false,
-		"go.faults.5": false, "go.nothing.9": true}
+		"go.nothing.9": true}
 	var entries []string
 	for id := range want {
 		entries = append(entries, id+"|make "+id+"|Taskfile.yml|check")

@@ -90,7 +90,7 @@ func TestAMaskedExemptionDecidesNothing(t *testing.T) {
 func TestASettingsFindingSaysNoListedName(t *testing.T) {
 	t.Parallel()
 	for secret, mark := range saidNot() {
-		files := goodBook()
+		files := goodTables(t)
 		files[".gragas/settings.json"] = `{"x\t` + secret + `":1}` + "\n"
 		w, root := validateWorld(t, files)
 		w.SeedOutside("/names", madeUpName+"\n")

@@ -10,29 +10,35 @@ import (
 )
 
 // at is one binding of tool at rung.
-func at(tool string, rung int) string {
-	point := "push"
+func at(tool string, rung int) model.Binding {
+	point := model.RunPoint("push")
 	if rung == 6 {
 		point = "review"
 	}
-	return "      - {tool: " + tool + ", target: config, key: k, severity: error, rung: " + string(rune('0'+rung)) + ", run_point: " + point + "}\n"
+	return model.Binding{Tool: tool, Target: "config", Key: "k", Severity: "error", Rung: model.Rung(rung), RunPoint: point}
 }
 
 // keyless is at with no key: a binding no config is compared with.
-func keyless(tool string, rung int) string {
-	return strings.Replace(at(tool, rung), ", key: k", "", 1)
+func keyless(tool string, rung int) model.Binding {
+	b := at(tool, rung)
+	b.Key = ""
+	return b
 }
 
-// bound is an active rule of the go part with extra lines and its bindings.
-func bound(id, extra string, bindings ...string) string {
-	return "  - id: " + id + "\n    statement: Hold it.\n    strength: must\n    status: active\n    origin: authored\n" +
-		"    sources:\n      - {ref: effective-go, backs: rule}\n" + extra + "    bindings:\n" + strings.Join(bindings, "")
+// bound is an active rule of the go part with its bindings, changed by edit.
+func bound(id string, edit func(*model.Rule), bindings ...model.Binding) model.Rule {
+	r := model.Rule{ID: model.RuleID(id), Statement: "Hold it.", Strength: model.Must, Status: "active", Origin: model.Authored,
+		Sources: []model.Citation{{Ref: "effective-go", Backs: model.BacksStatement}}, Bindings: bindings}
+	if edit != nil {
+		edit(&r)
+	}
+	return r
 }
 
 // uncompared is the rows that start "tool rules: ", and the whole run.
-func uncompared(t *testing.T, rules []string) ([]model.NotChecked, model.ProjectCheck) {
+func uncompared(t *testing.T, rules []model.Rule) ([]model.NotChecked, model.ProjectCheck) {
 	t.Helper()
-	w, l := projectOf(t, goRules(rules...), map[string]string{"Taskfile.yml": taskfileWith}, "go")
+	w, l := projectOf(t, rules, map[string]string{"Taskfile.yml": taskfileWith}, "go")
 	// The units' files are listed where a manifest has a name, as in a command.
 	ask := asked()
 	ask.Files.Manifest = ".gragas/manifest.yaml"
@@ -56,40 +62,40 @@ const holds = " names the files gragas placed and leaves "
 func TestCheckProjectSaysWhichToolRulesItDidNotCompare(t *testing.T) {
 	t.Parallel()
 	for label, c := range map[string]struct {
-		rules []string
+		rules []model.Rule
 		want  string
 	}{
-		"every rule compared":   {rules: []string{bound("go.errors.1", "", at("task", 0))}},
-		"compared above rung 0": {rules: []string{bound("go.errors.1", "", at("task", 1), at("eslint", 5))}},
-		"no rule of a tool":     {rules: []string{bound("go.errors.1", "", at("gragas", 1), at("review", 6))}},
+		"every rule compared":   {rules: []model.Rule{bound("go.errors.1", nil, at("task", 0))}},
+		"compared above rung 0": {rules: []model.Rule{bound("go.errors.1", nil, at("task", 1), at("eslint", 5))}},
+		"no rule of a tool":     {rules: []model.Rule{bound("go.errors.1", nil, at("gragas", 1), at("review", 6))}},
 		"one tool, compared by one of its bindings": {
-			rules: []string{bound("go.errors.1", "", at("task", 0), keyless("task", 1))},
+			rules: []model.Rule{bound("go.errors.1", nil, at("task", 0), keyless("task", 1))},
 			want:  "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (task 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and this count doesn't say whether it does",
 		},
 		"compared by one of its tools": {
-			rules: []string{bound("go.errors.1", "", at("task", 0), keyless("eslint", 1))},
+			rules: []model.Rule{bound("go.errors.1", nil, at("task", 0), keyless("eslint", 1))},
 			want:  "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (eslint 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and this count doesn't say whether it does",
 		},
 		"one": {
-			rules: []string{bound("go.errors.1", "", at("task", 0)), bound("go.errors.2", "", keyless("eslint", 1))},
+			rules: []model.Rule{bound("go.errors.1", nil, at("task", 0)), bound("go.errors.2", nil, keyless("eslint", 1))},
 			want:  "tool rules: 1 of the 2 rules bound to a tool was not compared with this project's own config (eslint 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and this count doesn't say whether it does",
 		},
 		"several, most first": {
-			rules: []string{
-				bound("go.errors.1", "", keyless("eslint", 1)), bound("go.errors.2", "", keyless("ast-grep", 2)),
-				bound("go.errors.3", "", keyless("ast-grep", 2)), bound("go.errors.4", "", at("gragas", 1), at("review", 6)),
+			rules: []model.Rule{
+				bound("go.errors.1", nil, keyless("eslint", 1)), bound("go.errors.2", nil, keyless("ast-grep", 2)),
+				bound("go.errors.3", nil, keyless("ast-grep", 2)), bound("go.errors.4", nil, at("gragas", 1), at("review", 6)),
 			},
 			want: "tool rules: 3 of the 3 rules bound to a tool were not compared with this project's own config (ast-grep 2, eslint 1). A tool holds them only where its config or its command names the files gragas placed and leaves their rules on, and this count doesn't say whether it does",
 		},
 		"one rule of two tools": {
-			rules: []string{bound("go.errors.1", "", keyless("eslint", 1), keyless("ast-grep", 2))},
+			rules: []model.Rule{bound("go.errors.1", nil, keyless("eslint", 1), keyless("ast-grep", 2))},
 			want:  "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (ast-grep 1, eslint 1; some by more than one tool). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and this count doesn't say whether it does",
 		},
 		"out of scope and exempt": {
-			rules: []string{
-				bound("go.errors.1", "    scope: {parts: [ts]}\n", keyless("eslint", 1)),
-				bound("go.errors.2", "    exemptions:\n      - {paths: [\"**\"], reason: none}\n", keyless("eslint", 1)),
-				bound("go.errors.3", "", keyless("ast-grep", 2)),
+			rules: []model.Rule{
+				bound("go.errors.1", func(r *model.Rule) { r.Scope = &model.RuleScope{Parts: []string{"ts"}} }, keyless("eslint", 1)),
+				bound("go.errors.2", func(r *model.Rule) { r.Exemptions = []model.Exemption{{Paths: []string{"**"}, Reason: "none"}} }, keyless("eslint", 1)),
+				bound("go.errors.3", nil, keyless("ast-grep", 2)),
 			},
 			want: "tool rules: 1 of the 1 rule bound to a tool was not compared with this project's own config (ast-grep 1). A tool holds it only where its config or its command names the files gragas placed and leaves its rule on, and this count doesn't say whether it does",
 		},
@@ -111,7 +117,7 @@ func TestCheckProjectSaysWhichToolRulesItDidNotCompare(t *testing.T) {
 // "none of the rules binds a tool" of rules bound above rung 0.
 func TestCheckProjectsUncomparedRowMovesNoEnding(t *testing.T) {
 	t.Parallel()
-	rows, got := uncompared(t, []string{bound("go.errors.1", "", keyless("eslint", 1))})
+	rows, got := uncompared(t, []model.Rule{bound("go.errors.1", nil, keyless("eslint", 1))})
 	if len(rows) != 1 || rows[0].Tool != "" || !strings.Contains(rows[0].Msg, holds) {
 		t.Fatalf("rows = %+v", got.NotChecked)
 	}

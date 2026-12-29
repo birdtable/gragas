@@ -250,14 +250,14 @@ func byHand(t *testing.T, path string) {
 func boundRepo(t *testing.T) string {
 	t.Helper()
 	dir := promoteRepo(t)
-	const may = "    strength: may\n    status: proposed\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: rule\n"
-	bound := "    strength: may\n    status: active\n    origin: authored\n    sources:\n      - ref: effective-go\n        backs: rule\n" +
-		"    bindings:\n      - tool: golangci-lint\n        target: source\n        key: errorlint\n        value: true\n        severity: error\n        rung: 1\n        run_point: commit\n"
+	const may = `"strength":"may","status":"proposed","origin":"authored","tags":["go","go.errors"],"sources":[{"ref":"effective-go","backs":"statement"}]`
+	bound := strings.Replace(may, `"proposed"`, `"active"`, 1) +
+		`,"bindings":[{"tool":"golangci-lint","target":"source","entry":"errorlint","value":true,"severity":"error","rung":1,"run_point":"commit"}]`
 	rules := strings.Replace(promoteRules, may, bound, 1)
 	if rules == promoteRules {
 		t.Fatal("the fixture's may rule was not bound")
 	}
-	filestest.WriteFile(t, filepath.Join(dir, "language", "go", "rules", "errors.yaml"), []byte(rules))
+	put(t, dir, map[string]string{rulesFile: rules, "tools.jsonl": toolRows("golangci-lint")})
 	return dir
 }
 

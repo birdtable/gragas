@@ -8,7 +8,6 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // TestTheProjectCheckReadsAToolsConfigThroughThePluginThatServesTheTestedVersion:
@@ -19,16 +18,10 @@ import (
 func TestTheProjectCheckReadsAToolsConfigThroughThePluginThatServesTheTestedVersion(t *testing.T) {
 	t.Parallel()
 	const tool = "lint-a"
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
-	book := w.Seed("/book", map[string]string{
-		"rulebook.yaml":                 bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n  min_engine: 0.1.0\n",
-		"structure.yaml":                projStructure,
-		"sources.yaml":                  projSources,
-		"language/go/rules/errors.yaml": goRules(rule("go.errors.1", "active", tool, "k")),
-		"language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
-	})
+	book := w.Seed("/book", releaseBook(testedIdentity("0.1.0"), "k"))
 	root := w.Seed("/proj", map[string]string{"a.json": "{}\n"})
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: "2.5.0"})
 	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})

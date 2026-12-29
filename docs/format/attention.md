@@ -25,7 +25,7 @@ Two things read the rulebook this way, and their rules differ.
 | Review overdue | the rule's `review_by` is before the release date | every rule |
 | Planned too long | the rule's `zero_by` is before the release date and its standing is planned | every rule |
 
-The fields are in [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.schema.json) and [history.schema.json](../../internal/host/assets/format/schema/v3/history.schema.json). [The Go errors file of the base fixture](../../internal/host/assets/fixture/base/language/go/rules/errors.yaml) has sources, pairs and a `review_by`, and [the base fixture's history](../../internal/host/assets/fixture/base/history.jsonl) has entries that name a `decision`.
+The fields are in [rule.schema.json](../../internal/host/assets/format/schema/v3/rule.schema.json) and [history.schema.json](../../internal/host/assets/format/schema/v3/history.schema.json). [The Go errors file of the base fixture](../../internal/host/assets/fixture/base/language/go/rules/errors.jsonl) has sources, pairs and a `review_by`, and [the base fixture's history](../../internal/host/assets/fixture/base/history.jsonl) has entries that name a `decision`.
 
 ### The explorer's view
 

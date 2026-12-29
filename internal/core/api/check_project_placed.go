@@ -98,11 +98,6 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 			return l.PinPath + " names a folder, and only a release places a file in a project"
 		})
 		return c.out, nil
-	case rec.ReleaseVersion() == "":
-		c.unread(kept, func(string) string {
-			return "the project has no lock, which holds each placed file by its digest"
-		})
-		return c.out, nil
 	}
 	// a release with no bundle has no copy read yet, and is asked for here to
 	// say why nothing of it is placed

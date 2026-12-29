@@ -80,10 +80,10 @@ func TestCheckSaysWhyThePackageIsNotTaken(t *testing.T) {
 	}{
 		{name: "the release"},
 		{name: "node_modules and .git at its root", changed: map[string]string{"node_modules/dep/index.js": "1\n", ".git/config": "x\n"}},
-		{name: "one file changed", changed: map[string]string{"sources.yaml": "zorbquux: 1\n"}, kind: model.GatePackageNotTaken, says: other},
+		{name: "one file changed", changed: map[string]string{"sources.jsonl": "zorbquux: 1\n"}, kind: model.GatePackageNotTaken, says: other},
 		{name: "a file added", changed: map[string]string{"zorbquux.js": "1\n"}, kind: model.GatePackageNotTaken, says: other},
 		{name: "a file added below a folder's .git", changed: map[string]string{"zorbquux/.git/config": "x\n"}, kind: model.GatePackageNotTaken, says: other},
-		{name: "a file gone", gone: "sources.yaml", kind: model.GatePackageNotTaken, says: other},
+		{name: "a file gone", gone: "sources.jsonl", kind: model.GatePackageNotTaken, says: other},
 		{name: "a link", over: packageTree{more: []model.Entry{{Path: "zorbquux", Link: true}}}, kind: model.GatePackageNotTaken, says: "it holds what no release holds"},
 		{name: "a pipe or a device", over: packageTree{more: []model.Entry{{Path: "zorbquux", Special: true}}}, kind: model.GatePackageNotTaken, says: "it holds what no release holds"},
 		{name: "a file that cannot be read", over: packageTree{read: func(string) error { return errors.New("zorbquux failed") }}, kind: model.GatePackageNotTaken, says: "it could not be read whole"},
@@ -128,7 +128,7 @@ func TestCheckSaysWhyThePackageIsNotTaken(t *testing.T) {
 				if !strings.Contains(f.Msg, packageIn) || !strings.Contains(f.Msg, c.says) {
 					t.Errorf("said %q, want the place and %q", f.Msg, c.says)
 				}
-				if said := f.Entity + f.Msg + f.Fix; strings.Contains(said, "zorbquux") || strings.Contains(said, "sources.yaml") {
+				if said := f.Entity + f.Msg + f.Fix; strings.Contains(said, "zorbquux") || strings.Contains(said, "sources.jsonl") {
 					t.Errorf("said %q, want no word of the package's own", said)
 				}
 			})
@@ -154,8 +154,8 @@ func TestStatusSaysOfThePackageWhatCheckSays(t *testing.T) {
 	}{
 		"the release": {set: func(_ *testing.T, e *packageProject) { e.install(nil) }},
 		"one byte changed": {says: "its files are not those of the release", set: func(_ *testing.T, e *packageProject) {
-			was := e.book["sources.yaml"]
-			e.install(map[string]string{"sources.yaml": was[:len(was)-1] + " "})
+			was := e.book["sources.jsonl"]
+			e.install(map[string]string{"sources.jsonl": was[:len(was)-1] + " "})
 		}},
 		"nothing there": {says: "nothing is there", set: func(*testing.T, *packageProject) {}},
 		"ahead of the lock with the pin": {says: "accept the upgrade plan to release 2.0.0", set: func(t *testing.T, e *packageProject) {
@@ -190,7 +190,7 @@ func TestStatusSaysOfThePackageWhatCheckSays(t *testing.T) {
 			if !slices.Equal(got, want) || (len(got) == 1) != (c.says != "") {
 				t.Fatalf("status warns %q, want check's %q", got, want)
 			}
-			if said := strings.Join(got, ""); !strings.Contains(said, c.says) || strings.Contains(said, "sources.yaml") || strings.Contains(said, marked) {
+			if said := strings.Join(got, ""); !strings.Contains(said, c.says) || strings.Contains(said, "sources.jsonl") || strings.Contains(said, marked) {
 				t.Errorf("status warns %q, want %q, no file of the package and no listed name", said, c.says)
 			}
 		})
@@ -206,7 +206,7 @@ func TestACopyChangedAsThePackageIsHoldsNothing(t *testing.T) {
 	t.Parallel()
 	e := packageProjectOf(t)
 	e.alter(e.fetchCopy(t))
-	e.install(map[string]string{"sources.yaml": e.book["sources.yaml"] + "# changed\n"})
+	e.install(map[string]string{"sources.jsonl": e.book["sources.jsonl"] + "# changed\n"})
 	if got, err := e.checked(t, packageTree{}); !errors.Is(err, coreapi.ErrNotReady) {
 		t.Errorf("check = %+v, %v; want it not ready", ofPackage(got), err)
 	}
@@ -216,7 +216,7 @@ func TestACopyChangedAsThePackageIsHoldsNothing(t *testing.T) {
 // lock, and answers that release's files.
 func (e *packageProject) bump(t *testing.T) map[string]string {
 	t.Helper()
-	next := releaseBook(testedAt("0.1.0"), "k")
+	next := releaseBook(testedIdentity("0.1.0"), "k")
 	next[format.RulebookFile] = boundBundle(t, "2.0.0", "k")
 	e.SeedRelease(bookFrom, "v2.0.0", next)
 	if _, err := releasedRoot(t.Context(), e.Ports().Medium, bookFrom, "v2.0.0"); err != nil {
@@ -402,7 +402,7 @@ func TestNoRecordOfTheProjectLetsAChangedPackagePass(t *testing.T) {
 			e.files[pinFile] = pinSkipping(e.files[pinFile], rule, packageIn, "2027-01-01")
 			e.files[baselinesFile] = baselinesOf(baselineFor("b-1", rule, "gragas", 5, "2027-01-01"))
 			e.ask.Files.Baselines = baselinesFile
-			e.install(map[string]string{"sources.yaml": "changed: 1\n"})
+			e.install(map[string]string{"sources.jsonl": "changed: 1\n"})
 			got, err := e.checked(t, packageTree{})
 			if err != nil {
 				t.Fatal(err)

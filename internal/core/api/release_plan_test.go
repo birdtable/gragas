@@ -131,13 +131,13 @@ func unsaid(version string) string {
 // winner of its one conflict.
 func settledFixture(t *testing.T) map[string]string {
 	t.Helper()
-	const file, last = "decisions.yaml", "    text: Every form field has a label the reader can see.\n"
+	const file, last = "decisions.jsonl", `"cited_bindings":[],"cited_rules":[],"cited_sources":[],"decided_on":"2026-10-20"`
 	text := filesBelow(t, fixtureBase)[file]
 	if strings.Count(text, last) != 1 {
 		t.Fatalf("%s no longer holds the decision to settle the conflict in", file)
 	}
 	out := noMaps()
-	out[file] = strings.Replace(text, last, last+"    cites:\n      bindings: [\"go.errors.1 golangci-lint wrapcheck\"]\n", 1)
+	out[file] = strings.Replace(text, last, strings.Replace(last, `[]`, `["go.errors.1 golangci-lint wrapcheck"]`, 1), 1)
 	return out
 }
 
@@ -187,13 +187,13 @@ func unreviewedPlan(t *testing.T, change map[string]string) coreapi.ReleasePlan 
 // is.
 func unblocked(t *testing.T, change map[string]string) map[string]string {
 	t.Helper()
-	const layout = "language/go/rules/layout.yaml"
+	const layout = "language/go/rules/layout.jsonl"
 	text := filesBelow(t, fixtureBase)[layout]
-	if !strings.Contains(text, "key: wrapcheck\n        value: false") {
+	if !strings.Contains(text, `"entry":"wrapcheck","value":false`) {
 		t.Fatalf("%s no longer holds the binding that conflicts", layout)
 	}
 	out := noMaps()
-	out[layout] = strings.Replace(text, "key: wrapcheck\n        value: false", "key: unused\n        value: false", 1)
+	out[layout] = strings.Replace(text, `"entry":"wrapcheck","value":false`, `"entry":"unused","value":false`, 1)
 	maps.Copy(out, change)
 	return out
 }

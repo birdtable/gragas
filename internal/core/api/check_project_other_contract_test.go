@@ -41,7 +41,7 @@ func TestCheckNamesAnInstalledPluginOfAnotherContract(t *testing.T) {
 		"standin": other(`{"contract": 4, "needs": [], "kind": "tool", "name": "standin", "version": "1.0.0"}`),
 		"fixture": other(string(harnessManifest("fixture", "1.0.0"))),
 	}
-	books := map[string]string{
+	books := map[string][]model.Rule{
 		"with a rule bound":               goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")),
 		"with no rule of a plugin's tool": goRules(rule("go.errors.1", "active", "task", "lint")),
 	}

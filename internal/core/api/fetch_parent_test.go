@@ -8,6 +8,7 @@ import (
 	"time"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
+	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
@@ -36,8 +37,8 @@ func TestFetchParentPlansWithoutFetchingThenFetchesTheParentResolveReads(t *test
 	if err != nil || plan.State != model.FetchMissing || !plan.Parent || plan.Rulebook != "fixture-parent" || plan.Version != "0.9.0" || plan.ContentHash != standInHash(t) {
 		t.Fatalf("plan = %+v, %v; want the parent pin, missing", plan, err)
 	}
-	if !strings.HasSuffix(plan.Pin, "rulebook.yaml") {
-		t.Errorf("the plan names %q as the pin, want the rulebook's rulebook.yaml", plan.Pin)
+	if !strings.HasSuffix(plan.Pin, format.RulebookFile) {
+		t.Errorf("the plan names %q as the pin, want the rulebook's %s", plan.Pin, format.RulebookFile)
 	}
 	if cachedParent(t, w) {
 		t.Fatal("the plan fetched the parent")
@@ -99,10 +100,10 @@ func TestFetchParentOfARulebookWithNoParentHasNothingToFetch(t *testing.T) {
 	w := porttest.NewWorld(t)
 	w.SeedSchemas(allSchemas()...)
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
-	root := w.Seed("book", map[string]string{
-		"rulebook.yaml": bookIdentity, "structure.yaml": ruleStructure,
-		"language/go/rules/errors.yaml": bookRules, "language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-	})
+	w.ReadTables(coreapi.LoadQueries())
+	book := statedBook()
+	book.Structure = twoConcerns()
+	root := w.Seed("book", porttest.BookFiles(book))
 	w.Seed(releasesCache, nil)
 	for name, op := range map[string]func(context.Context, *porttest.World, model.Root) (model.Fetch, error){
 		"plan": func(ctx context.Context, w *porttest.World, r model.Root) (model.Fetch, error) {
@@ -159,11 +160,7 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 	t.Parallel()
 	ctx := context.Background()
 	w, _ := completed(t)
-	noHash := strings.Replace(overlayIdentity("HASH"), "  content_hash: HASH\n", "", 1)
-	root := w.Seed("book", map[string]string{
-		"rulebook.yaml": noHash, "structure.yaml": ruleStructure,
-		"language/go/rules/errors.yaml": bookRules, "language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-	})
+	root := w.Seed("book", overlayFiles(""))
 	_, planErr := coreapi.FetchParentPlan(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	_, applyErr := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), coreapi.FetchAsk{})
 	for name, err := range map[string]error{"plan": planErr, "apply": applyErr} {
@@ -202,7 +199,7 @@ func TestFetchParentRefusesAPinWithNoContentHashPlanAndApplyAlike(t *testing.T) 
 		t.Fatal(err)
 	}
 	if got := parentRefusals(v); len(got) != 1 || !strings.Contains(got[0].Msg, "refused (hash-empty)") ||
-		!strings.Contains(got[0].Fix, "extends.content_hash") || len(parentNotices(v)) != 0 {
+		!strings.Contains(got[0].Fix, "content_hash in "+format.RulebookFile) || len(parentNotices(v)) != 0 {
 		t.Errorf("validate with the release held: findings %+v, notices %q; want one finding naming the empty hash and the field", v.Findings, parentNotices(v))
 	}
 }
@@ -344,8 +341,8 @@ func TestTheFetchPlanOfAChangedCopySaysNoPartOfAListedName(t *testing.T) {
 		w.SeedRelease(source, parentTag, tag)
 		// fetched and held under the pin's hash, which then changes
 		pinTo := func(hash string) {
-			identity := strings.Replace(overlayIdentity(hash), "  version: 0.9.0\n", "  version: 0.9.0\n  source: "+source+"\n", 1)
-			w.Seed("book", map[string]string{"rulebook.yaml": identity})
+			named := overlayFiles(hash, func(b *model.Book) { b.Identity.Extends.Source = source })
+			w.Seed("book", map[string]string{"rulebook.json": named["rulebook.json"]})
 		}
 		pinTo(standInHash(t))
 		if _, err := coreapi.FetchParent(t.Context(), w.Ports(), root, parentReleases(w), coreapi.FetchAsk{}); err != nil {

@@ -185,10 +185,10 @@ func TestAQueryReadsARulebookKeptAsTablesAlone(t *testing.T) {
 	tables := func(name, data string) (string, []model.StoreFile, error) {
 		w := porttesting.NewWorld(t)
 		root := w.Seed("/book", map[string]string{"rules/" + name: data})
-		return bookTables(w.Ports().Tree, root, "the rulebook")
+		return bookTables(w.Ports().Tree, root)
 	}
-	if dir, got, err := tables(format.IdentityFile, "name: example\n"); !errors.Is(err, ErrNotReady) || !strings.Contains(err.Error(), "the rulebook is kept as YAML (rules/"+format.IdentityFile+")") {
-		t.Errorf("a rulebook kept as YAML = %q, %v, %v, want not ready naming its file", dir, got, err)
+	if dir, got, err := tables(format.IdentityFile, "name: example\n"); !errors.Is(err, ErrOldForm) || !strings.Contains(err.Error(), "rules/"+format.IdentityFile) {
+		t.Errorf("a rulebook kept as YAML = %q, %v, %v, want it refused, naming its file", dir, got, err)
 	}
 	if dir, got, err := tables("rulebook.jsonl", book); err != nil || dir != "rules" || len(got) != 1 || string(got[0].Data) != book {
 		t.Errorf("a rulebook kept as tables = %q, %v, %v, want its one table", dir, got, err)

@@ -51,12 +51,12 @@ func TestAProjectOnAReleaseIsNeverRefusedForItsCheckersRows(t *testing.T) {
 
 	// check
 	files := map[string]string{"a.json": "{}\n", ".git": "gitdir: elsewhere\n"}
-	pw, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", files)
+	pw, l, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", files)
 	pw.SeedAssets(realContractSchemas(t))
 	pw.Seed(releasesCache, nil)
 	a.Releases = coreapi.Releases{Cache: releasesCache, Contracts: pw.Ports().Schema}
 	bundle := boundBundle(t, "1.1.0", "k")
-	tree := releaseBook(testedAt("0.1.0"), "k")
+	tree := releaseBook(testedIdentity("0.1.0"), "k")
 	tree[format.RulebookFile], tree["checkers.jsonl"] = bundle, row
 	tree["checkers/house/check.go"] = code
 	readStandIns(pw.World)

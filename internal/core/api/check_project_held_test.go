@@ -23,7 +23,7 @@ func heldCheck(t *testing.T, files map[string]string, entries ...string) model.P
 }
 
 // heldOver is heldCheck over the go rules of book.
-func heldOver(t *testing.T, book string, files map[string]string, entries ...string) model.ProjectCheck {
+func heldOver(t *testing.T, book []model.Rule, files map[string]string, entries ...string) model.ProjectCheck {
 	t.Helper()
 	rows := make([]string, len(entries))
 	for i, e := range entries {

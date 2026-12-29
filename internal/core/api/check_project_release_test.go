@@ -10,39 +10,38 @@ import (
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 // releaseWorld is a project whose book has the identity given, binds the
 // tool lint-a and is read through a plugin that finds lint-a at found. The
 // ask holds the engine given and names a lock file but no state file, so no
 // withdrawn list is read.
-func releaseWorld(t *testing.T, identity, found, engine string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
+func releaseWorld(t *testing.T, identity model.RulebookIdentity, found, engine string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
 	t.Helper()
 	return releaseWorldOf(t, identity, found, engine, map[string]string{"a.json": "{}\n"})
 }
 
 // releaseBook is the files of a book with the identity given whose one rule
 // binds key of lint-a.
-func releaseBook(identity, key string) map[string]string {
-	return map[string]string{
-		"rulebook.yaml":                 identity,
-		"structure.yaml":                projStructure,
-		"sources.yaml":                  projSources,
-		"language/go/rules/errors.yaml": goRules(rule("go.errors.1", "active", "lint-a", key)),
-		"language/ts/rules/style.yaml":  "format: 3\npart: ts\nconcern: style\nrules: []\n",
-	}
+func releaseBook(identity model.RulebookIdentity, key string) map[string]string {
+	return projBook(goRules(rule("go.errors.1", "active", "lint-a", key)), func(b *model.Book) { b.Identity = identity })
 }
 
 // releaseWorldOf is releaseWorld with the project's files given, which hold
 // a.json, the file the plugin reads.
-func releaseWorldOf(t *testing.T, identity, found, engine string, files map[string]string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
+func releaseWorldOf(t *testing.T, identity model.RulebookIdentity, found, engine string, files map[string]string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
+	t.Helper()
+	return releaseWorldOn(t, releaseBook(identity, "k"), found, engine, files)
+}
+
+// releaseWorldOn is releaseWorldOf with the files of the book given.
+func releaseWorldOn(t *testing.T, stated map[string]string, found, engine string, files map[string]string) (projWorld, project.Loaded, coreapi.ProjectAsk) {
 	t.Helper()
 	const tool = "lint-a"
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.Instant(time.Date(2026, 11, 22, 0, 0, 0, 0, time.UTC))
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/sources.schema.json")
-	book := w.Seed("/book", releaseBook(identity, "k"))
+	book := w.Seed("/book", stated)
 	root := w.Seed("/proj", files)
 	w.SeedTool(tool, model.Found{Path: "/tools/" + tool, Version: found})
 	w.SeedStep(tool, plugin.Result{Kind: plugin.KindRun})
@@ -64,12 +63,6 @@ func releaseWorldOf(t *testing.T, identity, found, engine string, files map[stri
 	a.Files = coreapi.ProjectNames{Lock: ".gragas/lock.json"}
 	a.Engine = engine
 	return pw, l, a
-}
-
-// testedAt is the book's identity with a tested set that holds lint-a at
-// 2.5.0 and asks for the engine minimum given.
-func testedAt(minEngine string) string {
-	return bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n  min_engine: " + minEngine + "\n"
 }
 
 // notCheckedWith is the rows of p whose message starts with prefix.
@@ -107,7 +100,7 @@ func TestCheckHoldsTheBuildToTheReleasesEngineMinimum(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			w, l, a := releaseWorld(t, testedAt("0.1.0"), "2.5.0", c.engine)
+			w, l, a := releaseWorldOn(t, releaseStated(testedIdentity("0.1.0"), "k"), "2.5.0", c.engine, map[string]string{"a.json": "{}\n"})
 			got, err := checkIn(t, w, l, a)
 			if c.notReady {
 				if !errors.Is(err, coreapi.ErrNotReady) || !strings.Contains(err.Error(), "0.0.9") || !strings.Contains(err.Error(), "0.1.0") {
@@ -139,18 +132,21 @@ func TestCheckHoldsTheBuildToTheReleasesEngineMinimum(t *testing.T) {
 // skip of a tested row taken out gives the clean control a finding.
 func TestCheckFindsAToolOutsideTheTestedSet(t *testing.T) {
 	t.Parallel()
+	noTools := statedBook().Identity
+	noTools.Tested = &model.Tested{MinEngine: "0.1.0"}
 	for _, c := range []struct {
-		name, identity, found string
-		finding, row          bool
+		name, found  string
+		identity     model.RulebookIdentity
+		finding, row bool
 	}{
-		{name: "outside the set", identity: testedAt("0.1.0"), found: "2.4.0", finding: true},
-		{name: "in the set", identity: testedAt("0.1.0"), found: "2.5.0"},
-		{name: "no tested set", identity: bookIdentity, found: "2.4.0", row: true},
-		{name: "a set that names no tool", identity: bookIdentity + "tested:\n  min_engine: 0.1.0\n", found: "2.4.0", row: true},
+		{name: "outside the set", identity: testedIdentity("0.1.0"), found: "2.4.0", finding: true},
+		{name: "in the set", identity: testedIdentity("0.1.0"), found: "2.5.0"},
+		{name: "no tested set", identity: statedBook().Identity, found: "2.4.0", row: true},
+		{name: "a set that names no tool", identity: noTools, found: "2.4.0", row: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			w, l, a := releaseWorld(t, c.identity, c.found, "v1.0.0")
+			w, l, a := releaseWorldOn(t, releaseStated(c.identity, "k"), c.found, "v1.0.0", map[string]string{"a.json": "{}\n"})
 			got, err := checkIn(t, w, l, a)
 			if err != nil {
 				t.Fatal(err)
@@ -190,19 +186,21 @@ func TestCheckFindsALockBehindThePin(t *testing.T) {
 		{name: "behind", lock: "0.9.0", pin: "1.0.0", how: "is behind"},
 		{name: "ahead", lock: "1.1.0", pin: "1.0.0", how: "differs from"},
 		{name: "the same", lock: "1.0.0", pin: "1.0.0"},
-		{name: "no lock", pin: "1.0.0"},
 		{name: "a folder pin", lock: "0.9.0"},
 		{name: "a pin moved to the lock", lock: "0.9.0", pin: "0.9.0", bumped: "1.0.0", how: "is behind"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			w, l, a := releaseWorld(t, testedAt("0.1.0"), "2.5.0", "v1.0.0")
+			w, l, a := releaseWorldOn(t, releaseStated(testedIdentity("0.1.0"), "k"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
 			l.Pin.Version = c.pin
-			walkedPin(t, w, &l)
 			l.Bumped = c.bumped
 			if c.lock != "" {
 				l.Records.Lock = &model.LockRecord{Release: "example", Version: c.lock}
 			}
+			if c.pin != "" {
+				heldAs(t, w, &l, &a, c.pin, releaseStated(testedIdentity("0.1.0"), "k"))
+			}
+			walkedPin(t, w, &l)
 			got, err := checkIn(t, w, l, a)
 			if err != nil {
 				t.Fatal(err)
@@ -231,18 +229,24 @@ func TestCheckFindsALockBehindThePin(t *testing.T) {
 // Planted: the KindArchived case taken out gives the archived book no finding.
 func TestCheckFindsAnArchivedRulebook(t *testing.T) {
 	t.Parallel()
+	archived := testedIdentity("0.1.0")
+	archived.Kind = model.KindArchived
 	for _, c := range []struct {
-		name, identity, pin string
-		finding, row        bool
+		name, pin    string
+		identity     model.RulebookIdentity
+		finding, row bool
 	}{
-		{name: "archived", identity: strings.Replace(testedAt("0.1.0"), "kind: base", "kind: archived", 1), pin: "1.0.0", finding: true},
-		{name: "kept, pinned to a release", identity: testedAt("0.1.0"), pin: "1.0.0", row: true},
-		{name: "kept, a folder pin", identity: testedAt("0.1.0")},
+		{name: "archived", identity: archived, pin: "1.0.0", finding: true},
+		{name: "kept, pinned to a release", identity: testedIdentity("0.1.0"), pin: "1.0.0", row: true},
+		{name: "kept, a folder pin", identity: testedIdentity("0.1.0")},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			w, l, a := releaseWorld(t, c.identity, "2.5.0", "v1.0.0")
 			l.Pin.Version = c.pin
+			if c.pin != "" {
+				heldAs(t, w, &l, &a, c.pin, releaseBook(c.identity, "k"))
+			}
 			walkedPin(t, w, &l)
 			got, err := checkIn(t, w, l, a)
 			if err != nil {

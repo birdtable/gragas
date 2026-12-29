@@ -3,13 +3,10 @@ package format
 import "github.com/birdtable/gragas/internal/model"
 
 // recorded is the digest of each statement a conversion recorded, by rule id:
-// the ones the load was given, or, given none, the ones the migrate entries of
-// the history it read hold, a later entry's digest for a rule in place of an
-// earlier one's. No history, or no migrate entry, records none.
+// the ones the migrate entries of the book's history hold, a later entry's
+// digest for a rule in place of an earlier one's. No history, or no migrate
+// entry, records none.
 func (r reader) recorded() map[model.RuleID]model.Digest {
-	if r.opts.Statements != nil {
-		return r.opts.Statements
-	}
 	return Recorded(r.out.Book.History)
 }
 

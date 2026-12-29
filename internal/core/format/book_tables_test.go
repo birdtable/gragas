@@ -132,27 +132,27 @@ func targetOf(r model.Rule, standing string, tags []model.RuleTag) model.Rule {
 	return r
 }
 
-// TestLoadTablesGivesTheYAMLBookForTheOldFixture: the rows the tables hold of
-// fixture/base load to the YAML loader's rules, but for the differences
-// targetOf lists. What else the book holds is
-// held by the tests of the identity and of the entities. The store's answers are rows tablesOf builds
-// from the YAML book, seeded in the fake Store, so this holds how the loader
-// reads the rows, not how a store makes them.
-func TestLoadTablesGivesTheYAMLBookForTheOldFixture(t *testing.T) {
+// TestLoadTablesReadsTheRowsOfTheOldFixturesRules: the rows the tables hold
+// of the rules of fixture/base load to those rules, but for the differences
+// targetOf lists. What else the book holds is held by the tests of the
+// identity and of the entities. The store's answers are rows tablesOf builds
+// from the fixture's book, seeded in the fake Store, so this holds how the
+// loader reads the rows, not how a store makes them.
+func TestLoadTablesReadsTheRowsOfTheOldFixturesRules(t *testing.T) {
 	t.Parallel()
-	yaml := loadFixture(t, "base").Book
-	if len(yaml.Rules) < 10 {
-		t.Fatalf("fixture/base has %d rules: the fixture this compares moved", len(yaml.Rules))
+	book := fixtureBooks(t)[0]
+	if len(book.Rules) < 10 {
+		t.Fatalf("fixture/base has %d rules: the fixture this compares moved", len(book.Rules))
 	}
-	first := yaml.Rules[0].ID
+	first := book.Rules[0].ID
 	// An exemption by paths, which a tag holds in the tables.
-	yaml.Rules[0].Exemptions = []model.Exemption{{Paths: []string{"gen/**"}, Kinds: []string{}, Reason: "generated"}}
+	book.Rules[0].Exemptions = []model.Exemption{{Paths: []string{"gen/**"}, Kinds: []string{}, Reason: "generated"}}
 	tags := map[model.RuleID][]model.RuleTag{first: {{Tag: "go", Dimension: "language"}, {Tag: "cli", Dimension: "kind"}}}
-	got, _, err := loadTables(t, map[string]string{"places.jsonl": "{}\n"}, tablesOf(yaml, "in force", tags))
+	got, _, err := loadTables(t, map[string]string{"places.jsonl": "{}\n"}, tablesOf(book, "in force", tags))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := slices.SortedFunc(slices.Values(yaml.Rules), func(a, b model.Rule) int { return strings.Compare(string(a.ID), string(b.ID)) })
+	want := slices.SortedFunc(slices.Values(book.Rules), func(a, b model.Rule) int { return strings.Compare(string(a.ID), string(b.ID)) })
 	for i := range want {
 		want[i] = targetOf(want[i], "in force", tags[want[i].ID])
 	}

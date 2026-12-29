@@ -44,7 +44,7 @@ func tableFiles(tree port.Tree, root model.Root) (string, []model.StoreFile, err
 	names := contract.TableFiles()
 	dir, err := format.FindTables(tree, root, names["rulebook"])
 	// Under a rulebook in the old form, table books deeper than it are fixtures.
-	if at, found := findBook(tree, root); found == nil && !at.tables {
+	if _, found := findBook(tree, root); errors.Is(found, ErrOldForm) {
 		dir, err = "", nil
 	}
 	if err != nil && !errors.Is(err, format.ErrNoBook) {
@@ -114,6 +114,9 @@ func ValidateTables(ctx context.Context, p port.Ports, root model.Root, namesFil
 	}
 	dir, files, err := tableFiles(p.Tree, root)
 	if err != nil {
+		if isNewer(err) {
+			err = fmt.Errorf("%w: %w", ErrNotReady, err)
+		}
 		return nil, maskErr(names, fmt.Errorf("validate: %w", err))
 	}
 	if err := ValidateRulebook(ctx, p.Store, files); err != nil {

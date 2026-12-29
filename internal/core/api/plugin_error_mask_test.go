@@ -36,7 +36,7 @@ func TestCheckMasksAHashedNameInAPluginsError(t *testing.T) {
 	} {
 		t.Run(c.of, func(t *testing.T) {
 			t.Parallel()
-			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
+			w, l, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
 			p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
 			p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}

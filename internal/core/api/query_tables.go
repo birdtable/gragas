@@ -21,14 +21,9 @@ import (
 )
 
 // bookTables are the table files of the rulebook at root and their folder.
-// whose is what the refusal of another form calls it.
-func bookTables(tree port.Tree, root model.Root, whose string) (string, []model.StoreFile, error) {
-	at, err := findBook(tree, root)
-	if err != nil {
+func bookTables(tree port.Tree, root model.Root) (string, []model.StoreFile, error) {
+	if _, err := findBook(tree, root); err != nil {
 		return "", nil, err
-	}
-	if !at.tables {
-		return "", nil, &queryNotReady{msg: fmt.Sprintf("%s is kept as YAML (%s), and a query reads a rulebook kept as tables", whose, at.identity())}
 	}
 	return tableFiles(tree, root)
 }
@@ -43,7 +38,7 @@ func pinnedTables(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		if err != nil {
 			return "", nil, unheld, err
 		}
-		dir, files, err := bookTables(p.Tree, l.Rulebook, "the rulebook the pin names")
+		dir, files, err := bookTables(p.Tree, l.Rulebook)
 		if err != nil {
 			return "", nil, unheld, err
 		}

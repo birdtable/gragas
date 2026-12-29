@@ -15,8 +15,7 @@ import (
 // lists configs as its code_configs.
 func configExampleWorld(t *testing.T, at string, configs ...string) proveWorld {
 	t.Helper()
-	rules, files := twoBoundRules()
-	pw := newProveWorld(t, strings.Replace(rules, "pair_path: errors.go", "pair_path: "+at, 1), files)
+	pw := newProveWorldOf(t, proveBookValue(twoBound, pairsAt(at)), twoBoundPairs())
 	pw.standin.Facts.CodeConfigs = configs
 	pw.steps.bad += at + ":1:wrap-errors:wrap the error\n"
 	return pw
@@ -62,9 +61,8 @@ func raisedIn(got coreapi.Proved) (out []string) {
 // secondAt is where go.errors.3's example is placed.
 func secondAt(t *testing.T) string {
 	t.Helper()
-	_, rest, ok := strings.Cut(secondBoundRule, "pair_path: ")
-	at, _, _ := strings.Cut(rest, "\n")
-	if !ok || at == "" {
+	at := proveBookValue(twoBound).Rules[1].Bindings[0].PairPath
+	if at == "" {
 		t.Fatal("the second rule names no pair path")
 	}
 	return at

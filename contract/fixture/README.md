@@ -1,8 +1,8 @@
 # The fixture's documents
 
 Hand-authored goldens of the contract (v2.0), written from the input in
-`internal/host/assets/fixture/` (the YAML of `base/`, `other/` and
-`projects/*`; every name in it is a stand-in from `gate/standins.txt`). They
+`internal/host/assets/fixture/` (the tables of `base/` and `other/` and the
+files of `projects/*`; every name in it is a stand-in from `gate/standins.txt`). They
 are the spec the encoders reproduce byte for byte. Nothing here is
 generated: the meaning of each field was written by hand, and `jq -S --indent
 2` only sorted keys and laid the bytes out.

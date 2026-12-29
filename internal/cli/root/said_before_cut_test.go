@@ -15,11 +15,10 @@ import (
 // released rulebook's own file.
 func boundTool(t *testing.T) string {
 	t.Helper()
-	const rules = "../../host/assets/fixture/base/language/go/rules/errors.yaml"
-	_, rule, _ := strings.Cut(readFile(t, rules), "  - id: go.errors.3\n")
-	rule, _, _ = strings.Cut(rule, "\n  - id: ")
-	_, tool, _ := strings.Cut(rule, "      - tool: ")
-	tool, _, _ = strings.Cut(tool, "\n")
+	const rules = "../../host/assets/fixture/base/language/go/rules/errors.jsonl"
+	_, rule, _ := strings.Cut(readFile(t, rules), `{"id":"go.errors.3",`)
+	_, tool, _ := strings.Cut(rule, `"bindings":[{"tool":"`)
+	tool, _, _ = strings.Cut(tool, `"`)
 	if tool == "" {
 		t.Fatalf("%s binds go.errors.3 to no tool", rules)
 	}

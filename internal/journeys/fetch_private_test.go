@@ -26,8 +26,8 @@ func fetchesLocked(t *testing.T, dir string, env map[string]string) {
 	t.Helper()
 	kept := run(t, dir, env, "fetch", "--apply")
 	ends(t, "fetch --apply", kept, 0, "is fetched", fingerprintOf(t, projectBook()))
-	if got, err := os.ReadFile(cachedBook(t, env)); err != nil || string(got) != projectBook()["rulebook.yaml"] {
-		t.Errorf("the copy fetched is %q, %v; want the release's rulebook.yaml", got, err)
+	if got, err := os.ReadFile(cachedBook(t, env)); err != nil || string(got) != projectBook()["rulebook.json"] {
+		t.Errorf("the copy fetched is %q, %v; want the release's rulebook.json", got, err)
 	}
 }
 

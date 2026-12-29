@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
-	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/format"
@@ -58,9 +57,6 @@ type BookReport struct {
 	// rulebook's own and an import's by reference; a refused one is a
 	// finding and not here.
 	Checkers []model.Checker
-	// Carried is the checker code of the parent and of each import handed in,
-	// by rulebook name: what a declaration by reference is listed against.
-	Carried map[string][]model.CheckerArtifact
 	// Held is how many migrated rules the prose lint holds, each statement
 	// still with the digest its conversion recorded.
 	Held int
@@ -104,86 +100,20 @@ func LoadBook(ctx context.Context, p port.Ports, root model.Root) (BookReport, e
 // pattern that does not compile, or a file another account owns or can write,
 // ends ErrNotReady, since the check cannot say what it would have found.
 func LoadBookNamed(ctx context.Context, p port.Ports, root model.Root, namesFile string) (BookReport, error) {
-	return loadBookWith(ctx, p, root, namesFile, nil)
-}
-
-// loadBookWith is LoadBookNamed with the statement digests that hold a migrated
-// rule from the prose lint: nil reads them from the history the
-// load reads, as every caller but one does; migrate's read-back hands in the
-// ones its conversion has just built, before its history line is written.
-func loadBookWith(ctx context.Context, p port.Ports, root model.Root, namesFile string, statements map[model.RuleID]model.Digest) (BookReport, error) {
-	return loadBookComposed(ctx, p, root, namesFile, statements, nil)
+	return loadBookComposed(ctx, p, root, namesFile, nil)
 }
 
 // bookAsRead is loadBookComposed's reading.
-func bookAsRead(ctx context.Context, p port.Ports, root model.Root, namesFile string, statements map[model.RuleID]model.Digest, compose func(model.Book) (format.Composed, error)) (BookReport, error) {
+func bookAsRead(ctx context.Context, p port.Ports, root model.Root, namesFile string, compose func(model.Book) (format.Composed, error)) (BookReport, error) {
 	names, notice, err := readBookNames(p.Owned, namesFile)
 	if err != nil {
 		return BookReport{}, err
 	}
-	at, err := bookToLoad(p.Tree, root)
+	at, err := findBook(p.Tree, root)
 	if err != nil {
 		return BookReport{}, maskErr(names, err)
 	}
-	if at.tables {
-		return loadTableBook(ctx, p, root, at.dir, heldNames{names, notice}, compose)
-	}
-	l, err := format.LoadWith(ctx, p.Tree, p.Schema, root, format.Options{Names: names, Statements: statements})
-	if nr, ok := errors.AsType[*format.NotReady](err); ok {
-		return BookReport{Dir: l.Dir}, maskErr(names, fmt.Errorf("%w: %w", ErrNotReady, nr))
-	}
-	if err != nil {
-		return BookReport{}, maskErr(names, err)
-	}
-	r := BookReport{Dir: l.Dir, Book: l.Book, Held: l.Held, Resolve: format.NewTable(l.Book.Rules).Resolve, names: names, sites: l.Sites, clashed: l.Clashed}
-	var composed format.Composed
-	if compose != nil {
-		if composed, err = compose(l.Book); err != nil {
-			return BookReport{}, maskErr(names, err)
-		}
-	}
-	// A parent or an import not read is a notice that names the checks it
-	// skipped.
-	found, notices, err := format.Contracts(l, composed)
-	if err != nil {
-		return BookReport{}, maskErr(names, err)
-	}
-	listed, unlisted := handWrittenFindings(ctx, p, root, l, below(l.Dir, format.IdentityFile))
-	found, notices = append(found, listed...), append(notices, unlisted...)
-	tracked, untracked := trackedBuildFindings(ctx, p, root, l)
-	found, notices = append(found, tracked...), append(notices, untracked...)
-	for _, f := range slices.Concat(l.Findings, found) {
-		r.add(f)
-		r.prose = append(r.prose, f.Prose)
-	}
-	code, err := checkerCode(p, root, l.Dir, l.Book, composed)
-	if err != nil {
-		return BookReport{}, maskErr(names, err)
-	}
-	for _, f := range checkerNames(names, l, code) {
-		r.add(f)
-	}
-	var held []model.Finding
-	code.Said = func(v any) any { return wholeSaid(v, memberSay(names)) }
-	r.Checkers, held = link.Checkers(p.Schema, code)
-	r.Carried = carried(code)
-	r.Findings = append(r.Findings, inDir(l.Dir, held)...)
-	for _, n := range slices.Concat(l.Notices, notices) {
-		msg := n.Msg
-		if n.File == format.NamesNoticeFile {
-			if notice != "" {
-				msg = notice
-			}
-			r.NamesOff = msg
-		}
-		if n.Fix != "" {
-			msg += " (fix: " + n.Fix + ")"
-		}
-		file, line := placeOf(n)
-		r.Notices = append(r.Notices, model.Notice{Entity: entityOf(n), Msg: msg, File: file, Line: line})
-	}
-	masked(names, &r)
-	return r, nil
+	return loadTableBook(ctx, p, root, at.dir, heldNames{names, notice}, compose)
 }
 
 // note adds each of notices to the report, with its fix in its words.
@@ -264,18 +194,6 @@ func checkerCode(p port.Ports, root model.Root, dir string, b model.Book, compos
 		in.Files = append(in.Files, model.File{Path: rel, Data: data})
 	}
 	return in, nil
-}
-
-// carried is the checker code of in's parent and imports, by rulebook name.
-func carried(in link.CheckerCode) map[string][]model.CheckerArtifact {
-	out := map[string][]model.CheckerArtifact{}
-	if in.Parent != nil {
-		out[in.Parent.Rulebook] = in.Parent.Code
-	}
-	for _, im := range in.Imports {
-		out[im.Rulebook] = append(out[im.Rulebook], im.Code...)
-	}
-	return out
 }
 
 // inDir is each finding with its file below the rulebook's folder dir, as a

@@ -19,13 +19,13 @@ import (
 // kept is the state file after the run.
 func checkOfList(t *testing.T, state, tip string, err error) (got model.ProjectCheck, kept string) {
 	t.Helper()
-	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), map[string]string{stateFile: state}, "go")
-	l.Pin.Version = "1.0.0"
-	walkedPin(t, w, &l)
+	rules := goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck"))
+	w, l := projectOf(t, rules, map[string]string{stateFile: state}, "go")
+	releases := releasedPin(t, w, &l, projBook(rules))
 	w.CommitTip(l.Pin.Source, release.WithdrawnPath, tip)
 	a := tracked(t, w, l, nil)
 	w.SeedOutside("/names", madeUpHash())
-	a.Files, a.WithdrawnDays = coreapi.ProjectNames{State: stateFile}, 7
+	a.Files, a.WithdrawnDays, a.Releases = coreapi.ProjectNames{State: stateFile}, 7, releases
 	p := w.Ports()
 	if err != nil {
 		p.Medium = unreadTip{p.Medium, err}

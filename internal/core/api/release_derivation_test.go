@@ -18,7 +18,7 @@ import (
 func nextRelease(t *testing.T, previous *model.Bundle, version string, change map[string]string) (model.Bundle, error) {
 	t.Helper()
 	golden := fixtureFacts(t)
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/block.schema.json", "v3/checker.schema.json",

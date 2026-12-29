@@ -196,7 +196,7 @@ rules:
         run_point: release
 ```
 
-The block of a guide, from the web guide of the base fixture (the guide itself is `internal/host/assets/fixture/base/language/web/guide.md`; the block is the YAML inside its `gragas` fence):
+The block of a guide, the YAML inside its `gragas` fence:
 
 ```yaml block.schema.json
 anchor: forms

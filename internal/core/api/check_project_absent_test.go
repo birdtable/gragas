@@ -13,8 +13,7 @@ import (
 // Planted: the fold left out of the plugin path.
 func TestAPluginToolWithNoConfigIsOneFinding(t *testing.T) {
 	t.Parallel()
-	exec := strings.NewReplacer("go.errors.1", "go.errors.2", "no-eval", "no-exec", "eval(", "exec(").Replace(evalRule)
-	got := astGrepCheckOf(t, goRules(evalRule, exec), map[string]string{"rules/a.yml": asSet})
+	got := astGrepCheckOf(t, goRules(evalRule(), execRule()), map[string]string{"rules/a.yml": asSet})
 	findings, _ := astGrepSays(got)
 	want := "sgconfig.yml: go.errors.1 (ast-grep): there is no sgconfig.yml: check looks for sgconfig.yml or sgconfig.yaml" +
 		" at the root of the repository, so 2 rules are not held: go.errors.1 (no-eval), go.errors.2 (no-exec)"
@@ -36,7 +35,7 @@ func TestAMissingConfigNamesThePackagesFoldersLookedIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	byPlugin := astGrepCheckOf(t, goRules(evalRule), map[string]string{"rules/a.yml": asSet, "pkg/.gragas/manifest.json": manifest})
+	byPlugin := astGrepCheckOf(t, goRules(evalRule()), map[string]string{"rules/a.yml": asSet, "pkg/.gragas/manifest.json": manifest})
 	// of two packages, one has a config of its own: its folder is held to that
 	w, l = kindsProject(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{
 		"pkg/.gragas/manifest.json": manifest, "own/.gragas/manifest.json": manifest,
@@ -46,7 +45,7 @@ func TestAMissingConfigNamesThePackagesFoldersLookedIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pluginOfTwo := astGrepCheckOf(t, goRules(evalRule), map[string]string{
+	pluginOfTwo := astGrepCheckOf(t, goRules(evalRule()), map[string]string{
 		"rules/a.yml": asSet, "pkg/.gragas/manifest.json": manifest, "own/.gragas/manifest.json": manifest,
 		"own/sgconfig.yml": "ruleDirs: [rules]\n", "own/rules/a.yml": asSet,
 	})

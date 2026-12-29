@@ -22,7 +22,7 @@ import (
 )
 
 // ReleaseRecords is the change that writes plan's records to the rulebook in
-// ask.Root: the version and the tested set of the bundle, into rulebook.yaml
+// ask.Root: the version and the tested set of the bundle, into rulebook.json
 // or the tables that hold them, and the release's history entry. It is made
 // after the folder is written, and applied by --apply alone.
 func ReleaseRecords(ctx context.Context, p port.Ports, ask model.ChangeAsk, plan ReleasePlan) (*Change, error) {

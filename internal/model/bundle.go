@@ -46,9 +46,6 @@ type Bundle struct {
 	// Conflicts are the findings of the open entry conflicts the release was
 	// made over on a yes, worded as the gate words them. Display only.
 	Conflicts []GateFinding `json:"conflicts,omitempty"`
-	// Checkers are the checker code artifacts the rulebook declares. Display
-	// only.
-	Checkers []Checker `json:"checkers,omitempty"`
 	// Code is each checker code artifact as the release lists it, by name.
 	// Decides: the bundle's checker code lists each at its digest.
 	Code []CheckerRecord `json:"code,omitempty"`

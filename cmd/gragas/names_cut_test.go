@@ -99,8 +99,8 @@ func TestTheRunsGitHidesAListedNameBeforeItCuts(t *testing.T) {
 	}
 }
 
-// TestAParentsRefusalHidesAListedName: the refusal of a parent's pin, which
-// names its source cut to a length, hides a listed name first, on screen and
+// TestAParentsRefusalHidesAListedName: the refusal to fetch from a parent
+// pin's source, which names it cut to a length, hides a listed name first, on screen and
 // in --json.
 // Risk: a listed name is shown in part.
 func TestAParentsRefusalHidesAListedName(t *testing.T) {
@@ -110,9 +110,10 @@ func TestAParentsRefusalHidesAListedName(t *testing.T) {
 	cfg.NamesFile = filepath.Join(t.TempDir(), "names")
 	writeIn(t, filepath.Dir(cfg.NamesFile), "names", "zorb quux\n")
 	dir := t.TempDir()
-	writeIn(t, dir, "rulebook.yaml", "format: 3\nname: house\nversion: 1.0.0\nkind: overlay\nlicences:\n  rules: CC-BY-4.0\nlanguage: en\n"+
-		"extends:\n  rulebook: base\n  version: 1.0.0\n  source: \""+pad+"zorb quux\"\nowners: [team-a]\ngovernance:\n  contribution: open\n  decision_required: false\n  trial_releases: 1\n  review_days: 30\n")
-	writeIn(t, dir, "structure.yaml", "format: 3\nlayers:\n  - slug: language\n    name: Language\n    parts:\n      - slug: go\n        name: Go\n        concerns:\n          - slug: errors\n            name: Errors\nkinds: []\n")
+	writeIn(t, dir, "rulebook.json", `{"contract":3,"kind":"overlay","name":"house","version":"1.0.0","language":"en","licence_rules":"CC-BY-4.0",`+
+		`"contribution":"open","decision_required":false,"checker_second_reviewer":false,"trial_releases":1,"review_days":30,`+
+		`"rule_file_dimensions":[],"statement_words":0,"reasoning_words":0,`+
+		`"extends":[{"other_rulebook":"base","version":"1.0.0","source":"`+pad+`zorb quux","content_hash":"t2:0000000000000000000000000000000000000000000000000000000000000000"}]}`+"\n")
 	for _, args := range [][]string{{"init", "-q"}, {"config", "user.email", "a@example.com"}, {"config", "user.name", "a"}, {"add", "-A"}, {"commit", "-qm", "start"}, {"branch", "-f", "base"}} {
 		configtest.MustGit(t, dir, nil, args...)
 	}
@@ -120,7 +121,7 @@ func TestAParentsRefusalHidesAListedName(t *testing.T) {
 		args := append([]string{"check"}, form...)
 		_, out, diag := ranApart(t.Context(), t, cfg, dir, runStores{plain: hoststore.New(contract.TableFiles(), nil, coreapi.StoreFill()...)}, args...)
 		said := strings.NewReplacer(`\u003c`, "<", `\u003e`, ">").Replace(out + diag)
-		if !strings.Contains(said, "refused (hash-empty)") || !strings.Contains(said, pad+"<name>") || strings.Contains(said, "zorb") {
+		if !strings.Contains(said, "parent not fetched: base 1.0.0") || !strings.Contains(said, "is none") || !strings.Contains(said, pad+"<name>") || strings.Contains(said, "zorb") {
 			t.Errorf("%v: got:\n%s", form, said)
 		}
 	}

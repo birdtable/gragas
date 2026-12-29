@@ -115,6 +115,9 @@ func New(s kit.Session) *cobra.Command {
 				return err
 			}
 			r, ref, err := s.CheckRulebook(cmd.Context())
+			if errors.Is(err, coreapi.ErrOldForm) {
+				return s.Exit(s.End(kit.OldForm(err)))
+			}
 			if errors.Is(err, coreapi.ErrNoBook) || errors.Is(err, coreapi.ErrTwoBooks) {
 				return s.Exit(s.End(kit.Ending{Word: model.Refused, What: err.Error() + noBook, Next: "gragas init"}))
 			}

@@ -159,9 +159,9 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 			if c.state != "" {
 				files[stateFile] = c.state
 			}
-			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), files, "go")
-			l.Pin.Version = "1.0.0"
-			walkedPin(t, w, &l)
+			rules := goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck"))
+			w, l := projectOf(t, rules, files, "go")
+			releases := releasedPin(t, w, &l, projBook(rules))
 			if c.tip != nil {
 				w.CommitTip(l.Pin.Source, release.WithdrawnPath, tipList(c.tip...))
 			}
@@ -184,7 +184,7 @@ func TestCheckReadsTheWithdrawnList(t *testing.T) {
 			if c.noNames {
 				a.NamesFile = ""
 			}
-			a.Files, a.WithdrawnDays = coreapi.ProjectNames{State: stateFile}, 7
+			a.Files, a.WithdrawnDays, a.Releases = coreapi.ProjectNames{State: stateFile}, 7, releases
 			got, err := checkIn(t, w, l, a)
 			if err != nil {
 				t.Fatal(err)
@@ -290,14 +290,14 @@ func TestCheckWarnsOfTheArchiveTheListNames(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck")), map[string]string{stateFile: c.state}, "go")
-			l.Pin.Version = "1.0.0"
-			walkedPin(t, w, &l)
+			rules := goRules(rule("go.errors.1", "active", "golangci-lint", "errcheck"))
+			w, l := projectOf(t, rules, map[string]string{stateFile: c.state}, "go")
+			releases := releasedPin(t, w, &l, projBook(rules))
 			if c.tip != "" {
 				w.CommitTip(l.Pin.Source, release.WithdrawnPath, c.tip)
 			}
 			a := tracked(t, w, l, nil)
-			a.Files, a.WithdrawnDays = coreapi.ProjectNames{State: stateFile}, 7
+			a.Files, a.WithdrawnDays, a.Releases = coreapi.ProjectNames{State: stateFile}, 7, releases
 			got, err := checkIn(t, w, l, a)
 			if err != nil {
 				t.Fatal(err)

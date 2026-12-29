@@ -16,20 +16,17 @@ import (
 // declaration by reference is the importer's own file, so it lists now.
 
 // checkersImport is the import the clean rulebook pins, never fetched here.
-const checkersImport = `imports:
-  - rulebook: shared-go
-    version: 2.0.0
-    parts: [ui]
-`
+const checkersImport = `"imports":[{"other_rulebook":"shared-go","version":"2.0.0","content_hash":"t2:0000000000000000000000000000000000000000000000000000000000000000","takes":["part:ui"]}]`
 
 // checkersClean is a rulebook with its own artifact, its tests in its folder,
 // and an import's declared by reference.
 func checkersClean() map[string]string {
 	return map[string]string{
-		"rulebook.yaml":                          vIdentity + checkersImport,
-		"checkers/errwrap-plugin/checker.yaml":   "format: 3\nname: errwrap-plugin\ntool: golangci-lint\npublisher: team-a\ntests: testdata\nlicence: Apache-2.0\n",
+		"rulebook.json": strings.Replace(vIdentity, `"imports":[]`, checkersImport, 1),
+		"checkers.jsonl": `{"licence":"Apache-2.0","name":"errwrap-plugin","publisher":"team-a","tests":"testdata","tool":"golangci-lint"}
+{"from":"shared-go","licence":"Apache-2.0","name":"shared-analyzer","publisher":"sam","tool":"golangci-lint"}
+`,
 		"checkers/errwrap-plugin/testdata/a.txt": "a case the plugin's own tests read\n",
-		"checkers/shared-analyzer/checker.yaml":  "format: 3\nname: shared-analyzer\ntool: golangci-lint\npublisher: sam\nfrom: shared-go\n",
 	}
 }
 
@@ -37,7 +34,8 @@ func checkersClean() map[string]string {
 // listing shows the tools and then the checker code.
 func checkersBound() map[string]string {
 	files := checkersClean()
-	files["language/go/rules/errors.yaml"] = boundRules
+	files[rulesFile] = boundRules
+	files["tools.jsonl"] = toolRows("eslint", "golangci-lint", "stylelint")
 	return files
 }
 

@@ -106,9 +106,15 @@ func TestAPlacedFileCheckedOutWithOtherLineEndsIsNoPersonsChange(t *testing.T) {
 			})
 			t.Run("check", func(t *testing.T) {
 				t.Parallel()
-				files := below(installedAt, installedFiles("1.0.0"))
-				files[placedAt] = c.have
-				w, l, a := installedWorld(t, true, files)
+				w, l, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n", placedAt: c.have})
+				tree := placingRelease(t)
+				tree["presets/standin/standin.conf"] = threeLines
+				approvesShipped(w.World, tree)
+				hosted(w.World, l.Root)
+				readStandIns(w.World)
+				// the placing release has no parts for a pin to name
+				l.Pin.Tags = nil
+				heldAs(t, w, &l, &a, "1.0.0", tree)
 				l.Records.Lock.Tools = []model.LockFile{{Path: placedAt, Digest: digest.Prefixed([]byte(threeLines))}}
 				got, err := checkIn(t, w, l, a)
 				if err != nil {

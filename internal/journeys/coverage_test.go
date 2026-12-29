@@ -10,29 +10,9 @@ import (
 
 // coverRules is a part with two active rules: one binds golangci-lint's errorlint,
 // the other adopts an upstream preset whole at rung 0, and a third has no binding.
-const coverRules = `format: 3
-part: go
-concern: errors
-rules:
-  - id: go.errors.1
-    statement: Wrap an error.
-    strength: must
-    status: active
-    origin: authored
-    bindings:
-      - {tool: golangci-lint, target: config, key: errorlint, severity: error, rung: 1, run_point: edit}
-  - id: go.errors.2
-    statement: Use the recommended set.
-    strength: should
-    status: active
-    origin: authored
-    bindings:
-      - {tool: golangci-lint, target: config, key: recommended, severity: error, rung: 0, run_point: edit}
-  - id: go.errors.3
-    statement: Name the cause.
-    strength: should
-    status: active
-    origin: authored
+const coverRules = `{"id":"go.errors.1","statement":"Wrap an error.","strength":"must","status":"active","origin":"authored","tags":["go","go.errors"],"bindings":[{"tool":"golangci-lint","target":"config","entry":"errorlint","severity":"error","rung":1,"run_point":"edit"}]}
+{"id":"go.errors.2","statement":"Use the recommended set.","strength":"should","status":"active","origin":"authored","tags":["go","go.errors"],"bindings":[{"tool":"golangci-lint","target":"config","entry":"recommended","severity":"error","rung":0,"run_point":"edit"}]}
+{"id":"go.errors.3","statement":"Name the cause.","strength":"should","status":"active","origin":"authored","tags":["go","go.errors"]}
 `
 
 // coverUpstream is the flattened set of golangci-lint: the recommended preset
@@ -40,7 +20,7 @@ rules:
 const coverUpstream = `{"version":1,"tool":"golangci-lint","sets":[{"preset":"recommended","entries":["errcheck","govet","staticcheck"]}],"observed":["errcheck","errorlint","govet","staticcheck","unused"]}`
 
 func coverBook(upstream string) map[string]string {
-	files := map[string]string{"language/go/rules/errors.yaml": coverRules}
+	files := map[string]string{rulesFile: coverRules, "tools.jsonl": toolRows("golangci-lint")}
 	if upstream != "" {
 		files["upstream/golangci-lint.flat.json"] = upstream
 	}

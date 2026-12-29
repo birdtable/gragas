@@ -130,19 +130,19 @@ func TestPresetCheckHoldsAMarkedFileAndNamesAHandWrittenTool(t *testing.T) {
 		t.Errorf("the mark removed: exit %d, want 0, the copy named as the project's and not counted as compared\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	// a binding of a tool no plugin serves, written by hand beside the first
-	edit(t, dir, "language/go/rules/errors.yaml", "        run_point: commit\n",
-		"        run_point: commit\n      - tool: lint-h\n        target: config\n        key: entry\n        value: kept\n        severity: warning\n        rung: 1\n        run_point: commit\n")
+	edit(t, dir, rulesFile, `"run_point":"commit"}]`,
+		`"run_point":"commit"},{"tool":"lint-h","target":"config","entry":"entry","value":"kept","severity":"warning","rung":1,"run_point":"commit"}]`)
+	put(t, dir, map[string]string{"tools.jsonl": toolRows("golangci-lint", "lint-h")})
 	if r := run(t, dir, env, "preset", "--check"); r.code != 4 || !strings.Contains(r.stdout, "lint-h") {
 		t.Errorf("unlisted: exit %d, want 4 naming lint-h\n%s%s", r.code, r.stdout, r.stderr)
 	}
-	identity := read(t, dir, "rulebook.yaml") + "hand_written_presets: [lint-h]\n"
-	filestest.WriteFile(t, filepath.Join(dir, "rulebook.yaml"), []byte(identity))
+	edit(t, dir, "tools.jsonl", `"hand_written_presets":false,"tool_id":"lint-h"`, `"hand_written_presets":true,"tool_id":"lint-h"`)
 	if r := run(t, dir, env, "preset", "--check"); r.code != 0 || !strings.Contains(r.stdout, "lint-h: hand-written") {
 		t.Errorf("listed: exit %d, want 0 naming lint-h as hand-written\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	if r := run(t, dir, env, "preset", "--check", "--json"); r.code != 0 || !strings.Contains(r.stdout, `"hand_written": [
       "lint-h"
     ]`) {
-		t.Errorf("listed, --json: exit %d, want 0 and hand_written [lint-h]\n%s%s\n%s", r.code, r.stdout, r.stderr, read(t, dir, "rulebook.yaml"))
+		t.Errorf("listed, --json: exit %d, want 0 and hand_written [lint-h]\n%s%s\n%s", r.code, r.stdout, r.stderr, read(t, dir, "tools.jsonl"))
 	}
 }

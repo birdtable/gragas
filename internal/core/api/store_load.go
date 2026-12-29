@@ -25,15 +25,20 @@ func loadTables(ctx context.Context, s port.Store, files []model.StoreFile) (por
 	if err := readRuleLines(files); err != nil {
 		return nil, err
 	}
+	tables := slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables())
+	if err := readTableRows(tables, files); err != nil {
+		return nil, err
+	}
 	checks, err := loadChecks()
 	if err != nil {
 		return nil, err
 	}
-	book, err := s.Load(ctx, slices.Concat(contract.Tables(), contract.StandingTables(), contract.HistoryTables(), contract.CopyTables(), contract.LineTables()), checks, link.StandingDefinitions(), files)
+	book, err := s.Load(ctx, tables, checks, link.StandingDefinitions(), files)
 	if errors.Is(err, port.ErrRulebookRefused) {
 		if short := readRulebookRow(files); short != nil {
 			return nil, short
 		}
+		return nil, placedRefusal(ctx, s, tables, files, err)
 	}
 	return book, err
 }

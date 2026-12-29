@@ -17,6 +17,11 @@ import (
 // form. It is one kind of holding more than one rulebook.
 var errBothForms = fmt.Errorf("%w: the rulebook is there in both forms", format.ErrTwoBooks)
 
+// ErrOldForm is a rulebook kept as YAML, which is read by nothing. It is not
+// ErrNoBook: the folder holds a rulebook, and no command may take it for one
+// that holds none.
+var ErrOldForm = errors.New("gragas no longer reads a rulebook kept as YAML")
+
 // bookAt is where a tree holds its rulebook and in which form.
 type bookAt struct {
 	dir    string
@@ -34,7 +39,8 @@ func (b bookAt) identity() string {
 // findBook finds the rulebook of the tree at root, in either form, without
 // reading it. Of the two forms the shallower wins, as among books of one form: a
 // deeper one is a fixture, and so are two of them. Both at one depth are
-// refused, so neither is half read.
+// refused, so neither is half read. One book of the old form is answered with
+// ErrOldForm, naming its file and the way out.
 func findBook(tree port.Tree, root model.Root) (bookAt, error) {
 	tables, terr := format.FindTables(tree, root, contract.TableFiles()["rulebook"])
 	old, oerr := format.Find(tree, root)
@@ -48,7 +54,11 @@ func findBook(tree port.Tree, root model.Root) (bookAt, error) {
 	case found(terr) && (!found(oerr) || deeper(tables) < deeper(old)):
 		return oneBook(bookAt{dir: tables, tables: true}, terr)
 	case !found(terr) || deeper(old) < deeper(tables):
-		return oneBook(bookAt{dir: old}, oerr)
+		b, err := oneBook(bookAt{dir: old}, oerr)
+		if err == nil {
+			err = fmt.Errorf("%w (%s): write it as tables, rulebook.json and its .jsonl files, and remove %s", ErrOldForm, b.identity(), b.identity())
+		}
+		return b, err
 	}
 	return bookAt{}, fmt.Errorf("%w: %s and %s; keep one", errBothForms, bookAt{tables, true}.identity(), bookAt{dir: old}.identity())
 }
@@ -64,16 +74,6 @@ func oneBook(b bookAt, err error) (bookAt, error) {
 	return b, nil
 }
 
-// bookToLoad is findBook for a load: a tree with no book is left to the loader,
-// which says what it looked for.
-func bookToLoad(tree port.Tree, root model.Root) (bookAt, error) {
-	at, err := findBook(tree, root)
-	if errors.Is(err, format.ErrNoBook) {
-		return at, nil
-	}
-	return at, err
-}
-
 // deeper is how many folders down dir is.
 func deeper(dir string) int {
 	if dir == "" {
@@ -82,18 +82,11 @@ func deeper(dir string) int {
 	return strings.Count(dir, "/") + 1
 }
 
-// read loads the book at b from tree, by the one loader its form has.
+// read loads the tables of the book at b from tree.
 func (b bookAt) read(ctx context.Context, p port.Ports, tree port.Tree, root model.Root) (format.Loaded, error) {
-	if b.tables {
-		l, err := format.LoadTables(ctx, tree, root, b.dir, format.TableStore{Load: storeLoad(p), Value: jsonValue, Schema: p.Schema}, contract.MaxDocument)
-		if err != nil {
-			return l, fmt.Errorf("the tables: %w", err)
-		}
-		return l, nil
-	}
-	l, err := format.Load(ctx, tree, p.Schema, root)
+	l, err := format.LoadTables(ctx, tree, root, b.dir, format.TableStore{Load: storeLoad(p), Value: jsonValue, Schema: p.Schema}, contract.MaxDocument)
 	if err != nil {
-		return l, fmt.Errorf("%w", err)
+		return l, fmt.Errorf("the tables: %w", err)
 	}
 	return l, nil
 }
@@ -102,8 +95,6 @@ func (b bookAt) read(ctx context.Context, p port.Ports, tree port.Tree, root mod
 type sides struct {
 	at, head port.Tree
 	base     string
-	// moving says the base holds the old form and HEAD the tables.
-	moving bool
 }
 
 // gateBooks reads the books the gate judges, the merge base's and HEAD's, gives
@@ -118,6 +109,10 @@ type sides struct {
 func gateBooks(ctx context.Context, p port.Ports, ask CheckAsk, s sides, in *release.GateIn, out *model.RulebookCheck) (format.Loaded, *model.Refusal, error) {
 	var none format.Loaded
 	was, wasErr := findBook(s.at, ask.Root)
+	// The base's book is there to be held to, though nothing reads it.
+	if errors.Is(wasErr, ErrOldForm) {
+		wasErr = nil
+	}
 	if wasErr != nil && !noOneBook(wasErr) {
 		return none, nil, fmt.Errorf("the merge base's rulebook could not be read: %w", wasErr)
 	}
@@ -126,14 +121,13 @@ func gateBooks(ctx context.Context, p port.Ports, ask CheckAsk, s sides, in *rel
 	case wasErr != nil:
 		// No book, or two: there is no one base book to hold HEAD to.
 		in.NoBase = true
-	case nowErr == nil && was.tables && !now.tables:
+	case was.tables && errors.Is(nowErr, ErrOldForm):
 		r, err := model.NewRefusal(model.Refused, "the base "+s.base+" holds the rulebook as tables, and HEAD holds it in the old form", nil, "keep the rulebook as tables")
 		if err != nil {
 			err = fmt.Errorf("make the refusal: %w", err)
 		}
 		return none, &r, err
 	default:
-		s.moving = nowErr == nil && !was.tables && now.tables
 		notice, err := baseBook(ctx, p, ask, s, was, in)
 		if err != nil {
 			return none, nil, err
@@ -170,7 +164,7 @@ func gateBooks(ctx context.Context, p port.Ports, ask CheckAsk, s sides, in *rel
 // under the names mask.
 func baseBook(ctx context.Context, p port.Ports, ask CheckAsk, s sides, was bookAt, in *release.GateIn) (*model.Notice, error) {
 	why := "the base " + s.base + " holds the rulebook in the old form, so nothing is compared with it; the next check does"
-	if !s.moving {
+	if was.tables {
 		l, err := was.read(ctx, p, s.at, ask.Root)
 		switch {
 		case errors.Is(err, port.ErrRulebookRefused) || errors.Is(err, format.ErrBadTables):
@@ -178,7 +172,7 @@ func baseBook(ctx context.Context, p port.Ports, ask CheckAsk, s sides, was book
 		case err != nil:
 			return nil, fmt.Errorf("the merge base's rulebook could not be read: %w", err)
 		default:
-			in.Base, in.Tables = l.Compared(), was.tables
+			in.Base, in.Tables = l.Book, true
 			return nil, histories(ctx, p, ask, s.at, join(was.dir, format.HistoryFile), in)
 		}
 	}

@@ -74,7 +74,7 @@ func TestCheckEndsOnceOverPluginsNotApproved(t *testing.T) {
 			}
 			// the project checked is one that ends green, and the plugins of its
 			// folder are those of the lock above
-			w, l, ask := releaseWorld(t, testedAt("0.1.0"), "2.5.0", "0.2.0")
+			w, l, ask := releaseWorld(t, testedIdentity("0.1.0"), "2.5.0", "0.2.0")
 			p := w.Ports()
 			p.Bundles, p.Trust = b, held.Ports().Trust
 			ask.Plugins.Root = "/proj"

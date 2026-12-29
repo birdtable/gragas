@@ -32,14 +32,11 @@ func TestTwoPluginsThatBothServeTheTestedVersionEndEveryPathInTheSameWords(t *te
 	both(w, root)
 	_, rankErr := coreapi.ListConflicts(ctx, w.Ports(), root)
 
-	w, root = listWorld(t, boundBook("    - {name: lint-a, version: 2.5.0}\n"))
+	w, root = toolsWorld(t, boundTables(t, model.Version{Name: "lint-a", Version: "2.5.0"}))
 	both(w, root)
 	_, listErr := coreapi.ListTools(ctx, w.Ports(), root)
 
-	w, root = presetWorldNoPlugin(t, presetRulesActive(), map[string]string{
-		"book/rulebook.yaml":                 bookIdentity + "tested:\n  tools:\n    - {name: lint-a, version: 2.5.0}\n  min_engine: 0.1.0\n",
-		"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-	})
+	w, root = presetWorldNoPlugin(t, presetRulesActive(), nil, testedBook)
 	both(w, root)
 	_, _, presetErr := coreapi.Preset(ctx, w.Ports(), changeAsk(root, "gragas preset"))
 

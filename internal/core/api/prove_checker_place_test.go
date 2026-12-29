@@ -1,35 +1,21 @@
 package coreapi_test
 
 import (
-	"encoding/json"
 	"errors"
 	"maps"
 	"strings"
 	"testing"
 
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/port"
 	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
-const checkerDeclared = "format: 3\nname: wrap-plugin\ntool: lint-a\npublisher: team-a\ntests: testdata\n"
+// checkerRow is the declaration of the checker wrap-plugin.
+const checkerRow = `{"name":"wrap-plugin","tool":"lint-a","publisher":"team-a"}` + "\n"
 
-// checkerRules is the prove rules with their binding naming a checker.
-func checkerRules() string {
-	return strings.Replace(proveRules(), "        pair_path: errors.go\n", "        pair_path: errors.go\n        checker: wrap-plugin\n", 1)
-}
-
-// noChecker lists no file of the checker wrap-plugin.
-type noChecker struct{ port.Tree }
-
-func (n noChecker) List(root model.Root, dir string, scope model.Scope) ([]model.Entry, error) {
-	if dir == "checkers/wrap-plugin" {
-		return nil, nil
-	}
-	return n.Tree.List(root, dir, scope)
-}
+// checked makes go.errors.1's binding name the checker wrap-plugin.
+func checked(b *model.Book) { boundAs(func(x *model.Binding) { x.Checker = "wrap-plugin" })(b) }
 
 // tabledProveWorld is the prove world with its rulebook kept as tables in
 // book/, below the repository's root, its binding naming the checker
@@ -43,32 +29,9 @@ func tabledProveWorld(t *testing.T, more map[string]string) proveWorld {
 // tabledProveWorldServing is tabledProveWorld with tool as the one served.
 func tabledProveWorldServing(t *testing.T, tool string, more map[string]string) proveWorld {
 	t.Helper()
-	pw := newProveWorldServing(t, tool, checkerRules(), map[string]string{
-		"book/checkers/wrap-plugin/checker.yaml":   checkerDeclared,
-		"book/checkers/wrap-plugin/testdata/a.txt": "a case\n",
-	})
-	pw.w.SeedSchemas("v3/checker.schema.json")
-	rep, err := coreapi.LoadBook(t.Context(), pw.ports, pw.root)
-	if err != nil || len(rep.Findings) > 0 {
-		t.Fatalf("the rulebook in the old form: %v, %+v", err, rep.Findings)
-	}
-	mark, err := json.Marshal(map[string]any{"contract": 3, "name": rep.Book.Identity.Name})
-	if err != nil {
-		t.Fatal(err)
-	}
-	files := map[string]string{
-		"book/" + format.RulebookFile:      string(mark) + "\n",
-		"book/pairs/go.errors.1/1/good.go": "package x\n",
-		"book/pairs/go.errors.1/1/bad.go":  "package x // bad\n",
-	}
-	files["book/checkers.jsonl"] = `{"name":"wrap-plugin","tool":"lint-a","publisher":"team-a"}` + "\n"
+	files := map[string]string{"book/checkers.jsonl": checkerRow}
 	maps.Copy(files, more)
-	pw.w.Seed(string(pw.root), files)
-	// a load hands the store rulebook.json as one line
-	pw.w.ReadBooks(format.LoadQueries(), func(data []byte) (model.Book, bool) {
-		return rep.Book, string(data) == string(mark)+" \n"
-	})
-	return pw
+	return newProveWorldServingOf(t, tool, proveBookValue(checked), files)
 }
 
 // TestProveOfATableRulebookBelowTheRootRunsACellAgainOnceItsCheckerMoved:
@@ -126,13 +89,14 @@ func TestProveOfATableRulebookRefusesACheckerWithNoFile(t *testing.T) {
 func TestProveOfATableRulebookKeysItsCellAlikeAtTheRootAndBelow(t *testing.T) {
 	t.Parallel()
 	pw := tabledProveWorld(t, map[string]string{"checkers/wrap-plugin/rule.yml": "id: wrap\n"})
-	at := pw.w.Seed("/rooted", map[string]string{
-		format.RulebookFile:             read(t, pw.w, pw.root, "book/"+format.RulebookFile),
-		"checkers.jsonl":                read(t, pw.w, pw.root, "book/checkers.jsonl"),
+	rooted := porttest.BookFiles(proveBookValue(checked))
+	maps.Copy(rooted, map[string]string{
+		"checkers.jsonl":                checkerRow,
 		"checkers/wrap-plugin/rule.yml": "id: wrap\n",
 		"pairs/go.errors.1/1/good.go":   "package x\n",
 		"pairs/go.errors.1/1/bad.go":    "package x // bad\n",
 	})
+	at := pw.w.Seed("/rooted", rooted)
 	pw.w.SeedRepo(at, porttest.Repo{Who: &model.Identity{Name: "Ada", Email: "ada@example.org"}})
 	ref := model.PluginRef{Name: "lint-a", Version: "1.0.0"}
 	pw.w.PluginsOf().Install(string(at), ref, pw.standin)
@@ -153,14 +117,14 @@ func TestProveOfATableRulebookKeysItsCellAlikeAtTheRootAndBelow(t *testing.T) {
 // cellKeyedByNoFile is a proof made where no file of the checker was listed.
 func cellKeyedByNoFile(t *testing.T) (proveWorld, []model.Cell) {
 	t.Helper()
-	// a grid proved where no file of the checker was listed, as every table
-	// rulebook's was below the root
-	before := newProveWorld(t, checkerRules(), map[string]string{
-		"book/checkers/wrap-plugin/checker.yaml":   checkerDeclared,
-		"book/checkers/wrap-plugin/testdata/a.txt": "a case\n",
+	// a grid keyed by no file of the checker, as every table rulebook's was
+	// below the root: declared as another rulebook's, prove does not look for
+	// its files
+	before := newProveWorldOf(t, proveBookValue(checked, func(b *model.Book) {
+		b.Identity.Imports = []model.Import{{Rulebook: "other", Version: "1.0.0"}}
+	}), map[string]string{
+		"book/checkers.jsonl": `{"name":"wrap-plugin","tool":"lint-a","publisher":"team-a","from":"other"}` + "\n",
 	})
-	before.w.SeedSchemas("v3/checker.schema.json")
-	before.ports.Tree = noChecker{before.ports.Tree}
 	got, err := coreapi.Prove(t.Context(), before.ports, proveAsk(before.root, true))
 	if err != nil || !got.Wrote {
 		t.Fatalf("the grid to judge: %+v, %v", got, err)

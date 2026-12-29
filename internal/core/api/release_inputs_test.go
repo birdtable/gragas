@@ -28,7 +28,7 @@ func houseBook(hash string, toward ...string) model.Book {
 
 // TestARuleMapTowardARulebookIsReadAsAPinnedReleaseIsAndRefusedUnlessHeld:
 // the toward-rulebook is read through the pinned-release path from the
-// cache, so a digest that does not match is refused; one rulebook.yaml pins
+// cache, so a digest that does not match is refused; one rulebook.json pins
 // no name for is refused as not held, naming the pin to add.
 func TestARuleMapTowardARulebookIsReadAsAPinnedReleaseIsAndRefusedUnlessHeld(t *testing.T) {
 	t.Parallel()

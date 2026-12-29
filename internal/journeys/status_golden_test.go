@@ -49,7 +49,7 @@ func TestTheStatusCaseGoldens(t *testing.T) {
 		{"archived", func(t *testing.T, _ map[string]string) string {
 			t.Helper()
 			book := projectBook()
-			book["rulebook.yaml"] = strings.Replace(book["rulebook.yaml"], "kind: base", "kind: archived", 1)
+			book["rulebook.json"] = replaced(t, book["rulebook.json"], `"kind":"base"`, `"kind":"archived"`, 1)
 			return projectRepoOf(t, book, bookPin, "gate")
 		}},
 		{"withdrawn", func(t *testing.T, env map[string]string) string {

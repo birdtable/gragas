@@ -4,210 +4,260 @@
   "command": "validate",
   "word": "findings",
   "dir": "",
-  "rules": 1,
+  "rules": 201,
   "held": 0,
   "total": 200,
   "shown": 50,
   "findings": [
     {
-      "entity": "language/go/rules/c1.yaml:8",
-      "msg": "schema at rules/0/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c1.jsonl:1",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c1.yaml:13",
-      "msg": "schema at rules/1/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c1.jsonl:2",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c1.yaml:18",
-      "msg": "schema at rules/2/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c1.jsonl:3",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c1.yaml:23",
-      "msg": "schema at rules/3/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c1.jsonl:4",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c1.yaml:28",
-      "msg": "schema at rules/4/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c1.jsonl:5",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c1.yaml:33",
-      "msg": "schema at rules/5/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c1.jsonl:6",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c1.yaml:38",
-      "msg": "schema at rules/6/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c1.jsonl:7",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c1.yaml:43",
-      "msg": "schema at rules/7/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c1.jsonl:8",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c1.yaml:48",
-      "msg": "schema at rules/8/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c1.jsonl:9",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c1.yaml:53",
-      "msg": "schema at rules/9/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c1.jsonl:10",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c2.yaml:8",
-      "msg": "schema at rules/0/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c10.jsonl:1",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c2.yaml:13",
-      "msg": "schema at rules/1/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c10.jsonl:2",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c2.yaml:18",
-      "msg": "schema at rules/2/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c10.jsonl:3",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c2.yaml:23",
-      "msg": "schema at rules/3/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c10.jsonl:4",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c2.yaml:28",
-      "msg": "schema at rules/4/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c10.jsonl:5",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c2.yaml:33",
-      "msg": "schema at rules/5/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c10.jsonl:6",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c2.yaml:38",
-      "msg": "schema at rules/6/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c10.jsonl:7",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c2.yaml:43",
-      "msg": "schema at rules/7/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c10.jsonl:8",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c2.yaml:48",
-      "msg": "schema at rules/8/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c10.jsonl:9",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c2.yaml:53",
-      "msg": "schema at rules/9/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c10.jsonl:10",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c3.yaml:8",
-      "msg": "schema at rules/0/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c11.jsonl:1",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c3.yaml:13",
-      "msg": "schema at rules/1/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c11.jsonl:2",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c3.yaml:18",
-      "msg": "schema at rules/2/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c11.jsonl:3",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c3.yaml:23",
-      "msg": "schema at rules/3/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c11.jsonl:4",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c3.yaml:28",
-      "msg": "schema at rules/4/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c11.jsonl:5",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c3.yaml:33",
-      "msg": "schema at rules/5/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c11.jsonl:6",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c3.yaml:38",
-      "msg": "schema at rules/6/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c11.jsonl:7",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c3.yaml:43",
-      "msg": "schema at rules/7/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c11.jsonl:8",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c3.yaml:48",
-      "msg": "schema at rules/8/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c11.jsonl:9",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c3.yaml:53",
-      "msg": "schema at rules/9/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c11.jsonl:10",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c4.yaml:8",
-      "msg": "schema at rules/0/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c12.jsonl:1",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c4.yaml:13",
-      "msg": "schema at rules/1/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c12.jsonl:2",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c4.yaml:18",
-      "msg": "schema at rules/2/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c12.jsonl:3",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c4.yaml:23",
-      "msg": "schema at rules/3/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c12.jsonl:4",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c4.yaml:28",
-      "msg": "schema at rules/4/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c12.jsonl:5",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c4.yaml:33",
-      "msg": "schema at rules/5/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c12.jsonl:6",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c4.yaml:38",
-      "msg": "schema at rules/6/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c12.jsonl:7",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c4.yaml:43",
-      "msg": "schema at rules/7/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c12.jsonl:8",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c4.yaml:48",
-      "msg": "schema at rules/8/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c12.jsonl:9",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c4.yaml:53",
-      "msg": "schema at rules/9/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c12.jsonl:10",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c5.yaml:8",
-      "msg": "schema at rules/0/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c13.jsonl:1",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c5.yaml:13",
-      "msg": "schema at rules/1/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c13.jsonl:2",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c5.yaml:18",
-      "msg": "schema at rules/2/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c13.jsonl:3",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c5.yaml:23",
-      "msg": "schema at rules/3/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c13.jsonl:4",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c5.yaml:28",
-      "msg": "schema at rules/4/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c13.jsonl:5",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c5.yaml:33",
-      "msg": "schema at rules/5/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c13.jsonl:6",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c5.yaml:38",
-      "msg": "schema at rules/6/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c13.jsonl:7",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c5.yaml:43",
-      "msg": "schema at rules/7/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c13.jsonl:8",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c5.yaml:48",
-      "msg": "schema at rules/8/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c13.jsonl:9",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     },
     {
-      "entity": "language/go/rules/c5.yaml:53",
-      "msg": "schema at rules/9/status: 'nonsense' is not one of ['proposed', 'trial', 'active', 'retired']"
+      "entity": "language/go/rules/c13.jsonl:10",
+      "msg": "the line was edited by hand: it is not in its canonical form",
+      "fix": "write its members in the order gragas writes a rule's, with no space between them and a newline at its end"
     }
   ],
   "notices": [
@@ -215,5 +265,28 @@
       "entity": "names check",
       "msg": "the names check did not run: no names list was given; set the names-file key or GRAGAS_NAMES_FILE"
     }
+  ],
+  "next": "gragas validate --apply",
+  "rewrite": [
+    "language/go/rules/c1.jsonl",
+    "language/go/rules/c10.jsonl",
+    "language/go/rules/c11.jsonl",
+    "language/go/rules/c12.jsonl",
+    "language/go/rules/c13.jsonl",
+    "language/go/rules/c14.jsonl",
+    "language/go/rules/c15.jsonl",
+    "language/go/rules/c16.jsonl",
+    "language/go/rules/c17.jsonl",
+    "language/go/rules/c18.jsonl",
+    "language/go/rules/c19.jsonl",
+    "language/go/rules/c2.jsonl",
+    "language/go/rules/c20.jsonl",
+    "language/go/rules/c3.jsonl",
+    "language/go/rules/c4.jsonl",
+    "language/go/rules/c5.jsonl",
+    "language/go/rules/c6.jsonl",
+    "language/go/rules/c7.jsonl",
+    "language/go/rules/c8.jsonl",
+    "language/go/rules/c9.jsonl"
   ]
 }

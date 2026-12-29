@@ -5,28 +5,6 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-func termOf(m *ordered.Map) model.Term {
-	return model.Term{Slug: m.Str("slug"), Definition: m.Str("definition"), Literal: m.Str("literal"), Status: model.Status(m.Str("status"))}
-}
-
-func sourceOf(m *ordered.Map) model.Source {
-	return model.Source{
-		Slug: m.Str("slug"), Kind: model.SourceKind(m.Str("kind")), Title: m.Str("title"), Locator: m.Str("locator"),
-		Attribution: m.Str("attribution"), Verified: m.Str("verified"),
-	}
-}
-
-func decisionOf(m *ordered.Map) model.Decision {
-	d := model.Decision{
-		Slug: m.Str("slug"), Title: m.Str("title"), Text: m.Str("text"), Rejected: ordered.Strings(m.List("rejected")),
-		Who: m.Str("who"), Date: m.Str("date"), Supersedes: m.Str("supersedes"), SupersededBy: m.Str("superseded_by"),
-	}
-	if c := m.Sub("cites"); c != nil {
-		d.Cites = &model.Cites{Sources: ordered.Strings(c.List("sources")), Rules: ruleIDs(c.List("rules")), Bindings: ordered.Strings(c.List("bindings"))}
-	}
-	return d
-}
-
 func lifecycleOf(m *ordered.Map) model.Lifecycle {
 	return model.Lifecycle{
 		Status: model.Status(m.Str("status")), Owner: m.Str("owner"), ReviewBy: m.Str("review_by"),

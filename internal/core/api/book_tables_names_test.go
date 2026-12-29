@@ -16,7 +16,8 @@ import (
 
 // TestATableRulebooksOtherFilesAreHeldToTheNamesList: the rule maps and
 // history.jsonl lie beside the tables, and no table holds them, so the names
-// check reads each of them and its path as well. Control: the same files with
+// check reads each of them and its path as well. A table's row is read by its
+// decoded values too: a name written with an escape is in no line. Control: the same files with
 // another word in the name's place are no names finding.
 func TestATableRulebooksOtherFilesAreHeldToTheNamesList(t *testing.T) {
 	t.Parallel()
@@ -34,7 +35,9 @@ func TestATableRulebooksOtherFilesAreHeldToTheNamesList(t *testing.T) {
 		"a rule map's reason": {"rulemap/other.yaml", ruleMap("other", "ask "+plant), format.NamesMsg, "rulemap/other.yaml"},
 		"a rule map's name":   {"rulemap/" + plant + ".yaml", ruleMap(plant, "it has none"), format.NamesPathMsg, "rulemap/" + format.MaskedName + ".yaml"},
 		"a history entry":     {"history.jsonl", entry(plant), format.NamesMsg, "history.jsonl"},
-		"the control":         {"rulemap/other.yaml", ruleMap("other", "it has none"), "", ""},
+		"a table row's value written with an escape": {"lang/go/rules/style.jsonl",
+			`{"statement":"ask \u0071uorvex"}` + "\n", format.NamesValueMsg, "lang/go/rules/style.jsonl"},
+		"the control": {"rulemap/other.yaml", ruleMap("other", "it has none"), "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

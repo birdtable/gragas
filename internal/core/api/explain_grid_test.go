@@ -19,8 +19,7 @@ import (
 // gives them from the binding's text. A nil grid seeds no grid file.
 func explainGridWorld(t *testing.T, grid func(text string, rung int) string) (*porttest.World, model.Root) {
 	t.Helper()
-	more := map[string]string{"book/language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n"}
-	w, root := presetWorldFiles(t, strings.ReplaceAll(presetRules, "status: proposed", "status: active"), more)
+	w, root := presetWorldFiles(t, allActive(), nil)
 	w.SeedSchemas("v3/document-grid.schema.json")
 	w.SeedAssets(realContractSchemas(t))
 	if grid == nil {
@@ -32,8 +31,8 @@ func explainGridWorld(t *testing.T, grid func(text string, rung int) string) (*p
 	}
 	r := rep.Book.Rules[0]
 	b := r.Bindings[0]
-	more["book/"+proof.Path] = grid(proof.BindingText(b.Ref(r.ID)), int(b.Rung))
-	w2, root2 := presetWorldFiles(t, strings.ReplaceAll(presetRules, "status: proposed", "status: active"), more)
+	more := map[string]string{"book/" + proof.Path: grid(proof.BindingText(b.Ref(r.ID)), int(b.Rung))}
+	w2, root2 := presetWorldFiles(t, allActive(), more)
 	w2.SeedSchemas("v3/document-grid.schema.json")
 	w2.SeedAssets(realContractSchemas(t))
 	return w2, root2
@@ -144,4 +143,11 @@ func TestExplainRefusesAProofGridItCannotRead(t *testing.T) {
 	if errors.Is(err, coreapi.ErrNoBook) {
 		t.Errorf("err = %v, the rulebook is there", err)
 	}
+}
+
+// allActive is presetRules with both rules active.
+func allActive() []model.Rule {
+	r := presetRules()
+	r[0].Status, r[1].Status = model.Active, model.Active
+	return r
 }

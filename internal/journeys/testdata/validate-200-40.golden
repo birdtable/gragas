@@ -5,56 +5,56 @@ gragas  v1.2.3 (abc1234) go<version>
 
 Findings
 about
-language/go/rules/c1.yaml:8
-language/go/rules/c1.yaml:13
-language/go/rules/c1.yaml:18
-language/go/rules/c1.yaml:23
-language/go/rules/c1.yaml:28
-language/go/rules/c1.yaml:33
-language/go/rules/c1.yaml:38
-language/go/rules/c1.yaml:43
-language/go/rules/c1.yaml:48
-language/go/rules/c1.yaml:53
-language/go/rules/c2.yaml:8
-language/go/rules/c2.yaml:13
-language/go/rules/c2.yaml:18
-language/go/rules/c2.yaml:23
-language/go/rules/c2.yaml:28
-language/go/rules/c2.yaml:33
-language/go/rules/c2.yaml:38
-language/go/rules/c2.yaml:43
-language/go/rules/c2.yaml:48
-language/go/rules/c2.yaml:53
-language/go/rules/c3.yaml:8
-language/go/rules/c3.yaml:13
-language/go/rules/c3.yaml:18
-language/go/rules/c3.yaml:23
-language/go/rules/c3.yaml:28
-language/go/rules/c3.yaml:33
-language/go/rules/c3.yaml:38
-language/go/rules/c3.yaml:43
-language/go/rules/c3.yaml:48
-language/go/rules/c3.yaml:53
-language/go/rules/c4.yaml:8
-language/go/rules/c4.yaml:13
-language/go/rules/c4.yaml:18
-language/go/rules/c4.yaml:23
-language/go/rules/c4.yaml:28
-language/go/rules/c4.yaml:33
-language/go/rules/c4.yaml:38
-language/go/rules/c4.yaml:43
-language/go/rules/c4.yaml:48
-language/go/rules/c4.yaml:53
-language/go/rules/c5.yaml:8
-language/go/rules/c5.yaml:13
-language/go/rules/c5.yaml:18
-language/go/rules/c5.yaml:23
-language/go/rules/c5.yaml:28
-language/go/rules/c5.yaml:33
-language/go/rules/c5.yaml:38
-language/go/rules/c5.yaml:43
-language/go/rules/c5.yaml:48
-language/go/rules/c5.yaml:53
+language/go/rules/c1.jsonl:1
+language/go/rules/c1.jsonl:2
+language/go/rules/c1.jsonl:3
+language/go/rules/c1.jsonl:4
+language/go/rules/c1.jsonl:5
+language/go/rules/c1.jsonl:6
+language/go/rules/c1.jsonl:7
+language/go/rules/c1.jsonl:8
+language/go/rules/c1.jsonl:9
+language/go/rules/c1.jsonl:10
+language/go/rules/c10.jsonl:1
+language/go/rules/c10.jsonl:2
+language/go/rules/c10.jsonl:3
+language/go/rules/c10.jsonl:4
+language/go/rules/c10.jsonl:5
+language/go/rules/c10.jsonl:6
+language/go/rules/c10.jsonl:7
+language/go/rules/c10.jsonl:8
+language/go/rules/c10.jsonl:9
+language/go/rules/c10.jsonl:10
+language/go/rules/c11.jsonl:1
+language/go/rules/c11.jsonl:2
+language/go/rules/c11.jsonl:3
+language/go/rules/c11.jsonl:4
+language/go/rules/c11.jsonl:5
+language/go/rules/c11.jsonl:6
+language/go/rules/c11.jsonl:7
+language/go/rules/c11.jsonl:8
+language/go/rules/c11.jsonl:9
+language/go/rules/c11.jsonl:10
+language/go/rules/c12.jsonl:1
+language/go/rules/c12.jsonl:2
+language/go/rules/c12.jsonl:3
+language/go/rules/c12.jsonl:4
+language/go/rules/c12.jsonl:5
+language/go/rules/c12.jsonl:6
+language/go/rules/c12.jsonl:7
+language/go/rules/c12.jsonl:8
+language/go/rules/c12.jsonl:9
+language/go/rules/c12.jsonl:10
+language/go/rules/c13.jsonl:1
+language/go/rules/c13.jsonl:2
+language/go/rules/c13.jsonl:3
+language/go/rules/c13.jsonl:4
+language/go/rules/c13.jsonl:5
+language/go/rules/c13.jsonl:6
+language/go/rules/c13.jsonl:7
+language/go/rules/c13.jsonl:8
+language/go/rules/c13.jsonl:9
+language/go/rules/c13.jsonl:10
 1 column not shown: what is wrong, and
 the fix
 50 of 200 findings shown. Fix these and
@@ -67,6 +67,50 @@ Notices
 0 migrated rules held from the prose
 lint until reworded; the count only
 falls.
+  would rewrite   
+  language/go/rules/c1.jsonl
+  would rewrite   
+  language/go/rules/c10.jsonl
+  would rewrite   
+  language/go/rules/c11.jsonl
+  would rewrite   
+  language/go/rules/c12.jsonl
+  would rewrite   
+  language/go/rules/c13.jsonl
+  would rewrite   
+  language/go/rules/c14.jsonl
+  would rewrite   
+  language/go/rules/c15.jsonl
+  would rewrite   
+  language/go/rules/c16.jsonl
+  would rewrite   
+  language/go/rules/c17.jsonl
+  would rewrite   
+  language/go/rules/c18.jsonl
+  would rewrite   
+  language/go/rules/c19.jsonl
+  would rewrite   
+  language/go/rules/c2.jsonl
+  would rewrite   
+  language/go/rules/c20.jsonl
+  would rewrite   
+  language/go/rules/c3.jsonl
+  would rewrite   
+  language/go/rules/c4.jsonl
+  would rewrite   
+  language/go/rules/c5.jsonl
+  would rewrite   
+  language/go/rules/c6.jsonl
+  would rewrite   
+  language/go/rules/c7.jsonl
+  would rewrite   
+  language/go/rules/c8.jsonl
+  would rewrite   
+  language/go/rules/c9.jsonl
+This was a dry run and nothing was
+changed. Add --apply to make these
+changes.
 
   findings   200 findings, 1 notice
+    gragas validate --apply
 --- stderr

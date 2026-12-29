@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -46,11 +47,13 @@ func read(t *testing.T, dir, name string) string {
 	return string(b)
 }
 
-// fixtureParentPin is where fixture-base's rulebook.yaml says its parent,
+// fixtureParentPin is where fixture-base's rulebook.json says its parent,
 // fixture-parent 0.9.0, is fetched from and the content hash it is held to:
 // a host no journey reaches. A journey that fetches the parent points the
 // pin at a release on this machine (localParent).
-const fixtureParentPin = "  source: https://example.com/fixture-parent.git\n  content_hash: t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640\n"
+const fixtureParentPin = `      "source": "https://example.com/fixture-parent.git",
+      "content_hash": "t2:ab78351089603a19341bd2b875a5f7348d516b1d60335727c5e54c1e62131640"
+`
 
 // overlayRepo is fixture-base, an overlay of fixture-parent 0.9.0 that
 // excludes std.errors.2 and has lifted its exclusion of std.errors.3.
@@ -123,11 +126,12 @@ func parentRepo(t *testing.T, env map[string]string, files map[string]string) (s
 // hash.
 func pinParent(t *testing.T, dir, source, hash string) {
 	t.Helper()
-	id := read(t, dir, "rulebook.yaml")
+	id := read(t, dir, "rulebook.json")
 	if !strings.Contains(id, fixtureParentPin) {
-		t.Fatalf("rulebook.yaml does not pin the parent as fixture-base does:\n%s", id)
+		t.Fatalf("rulebook.json does not pin the parent as fixture-base does:\n%s", id)
 	}
-	write(t, dir, "rulebook.yaml", strings.Replace(id, fixtureParentPin, "  source: "+source+"\n  content_hash: "+hash+"\n", 1))
+	pin := fmt.Sprintf("      \"source\": %q,\n      \"content_hash\": %q\n", source, hash)
+	write(t, dir, "rulebook.json", strings.Replace(id, fixtureParentPin, pin, 1))
 }
 
 // localParent points the overlay in dir at a release of the parent stand-in
@@ -165,47 +169,20 @@ func cachedParent(t *testing.T, env map[string]string) bool {
 // reads a message whatever the width wrapped it at.
 func flat(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-const promoteRules = `format: 3
-part: go
-concern: errors
-rules:
-  - id: go.errors.1
-    statement: Wrap an error.
-    strength: must
-    status: proposed
-    origin: authored
-    sources:
-      - ref: effective-go
-        backs: rule
-    pairs:
-      - number: 1
-        target: source
-  - id: go.errors.2
-    statement: Log an error once.
-    strength: may
-    status: proposed
-    origin: authored
-    sources:
-      - ref: effective-go
-        backs: rule
-  - id: go.errors.3
-    statement: Return an error.
-    strength: must
-    status: proposed
-    origin: authored
-    sources:
-      - ref: effective-go
-        backs: rule
+const promoteRules = `{"id":"go.errors.1","statement":"Wrap an error.","strength":"must","status":"proposed","origin":"authored","tags":["go","go.errors"],"sources":[{"ref":"effective-go","backs":"statement"}],"pairs":[{"number":1,"target":"source"}]}
+{"id":"go.errors.2","statement":"Log an error once.","strength":"may","status":"proposed","origin":"authored","tags":["go","go.errors"],"sources":[{"ref":"effective-go","backs":"statement"}]}
+{"id":"go.errors.3","statement":"Return an error.","strength":"must","status":"proposed","origin":"authored","tags":["go","go.errors"],"sources":[{"ref":"effective-go","backs":"statement"}]}
 `
 
-const promoteSources = "format: 3\nsources:\n  - slug: effective-go\n    kind: guide\n    title: Effective Go\n    locator: https://go.dev/doc/effective_go\n"
+const promoteSources = `{"kind":"guide","locator":"https://go.dev/doc/effective_go","source_id":"effective-go","title":"Effective Go"}
+`
 
 // promoteRepo is the history rulebook with three proposed rules of its own: a
 // must with its source and pair, a may with its source, and a must with no pair.
 func promoteRepo(t *testing.T) string {
 	t.Helper()
 	dir := historyRepo(t, "")
-	for name, body := range map[string]string{"language/go/rules/errors.yaml": promoteRules, "sources.yaml": promoteSources} {
+	for name, body := range map[string]string{rulesFile: promoteRules, "sources.jsonl": promoteSources} {
 		filestest.WriteFile(t, filepath.Join(dir, name), []byte(body))
 	}
 	return dir
@@ -216,11 +193,11 @@ func promoteRepo(t *testing.T) string {
 func bindRepo(t *testing.T) string {
 	t.Helper()
 	dir := promoteRepo(t)
-	rules := strings.Replace(promoteRules, "    strength: may\n    status: proposed\n", "    strength: may\n    status: active\n", 1)
+	rules := strings.Replace(promoteRules, `"strength":"may","status":"proposed"`, `"strength":"may","status":"active"`, 1)
 	if rules == promoteRules {
 		t.Fatal("the fixture's may rule was not made active")
 	}
-	filestest.WriteFile(t, filepath.Join(dir, "language", "go", "rules", "errors.yaml"), []byte(rules))
+	filestest.WriteFile(t, filepath.Join(dir, filepath.FromSlash(rulesFile)), []byte(rules))
 	return dir
 }
 
@@ -313,55 +290,49 @@ func canonDigest(t *testing.T, line map[string]any) string {
 	return "sha256:" + hex.EncodeToString(sumOf(string(b)))
 }
 
-// ruleStatus is errors.yaml with the status of rule id changed from old to
+// ruleStatus is the rule file with the status of rule id changed from old to
 // new, and nothing else; it fails the test when the rule is not at old.
 func ruleStatus(t *testing.T, dir, id, old, new string) {
 	t.Helper()
-	const name = "language/go/rules/errors.yaml"
-	s := read(t, dir, name)
-	at := strings.Index(s, "  - id: "+id+"\n")
-	if at < 0 {
-		t.Fatalf("%s holds no rule %s", name, id)
+	line := ruleLine(t, dir, id)
+	was := `"status":"` + old + `"`
+	if !strings.Contains(line, was) {
+		t.Fatalf("%s is not %s in %s", id, old, rulesFile)
 	}
-	rest := s[at:]
-	i := strings.Index(rest, "    status: "+old+"\n")
-	if next := strings.Index(rest[1:], "  - id: "); i < 0 || (next >= 0 && i > next) {
-		t.Fatalf("%s is not %s in %s", id, old, name)
-	}
-	write(t, dir, name, s[:at]+rest[:i]+"    status: "+new+"\n"+rest[i+len("    status: "+old+"\n"):])
+	write(t, dir, rulesFile, strings.Replace(read(t, dir, rulesFile), line, strings.Replace(line, was, `"status":"`+new+`"`, 1), 1))
 }
 
-// handDecision adds a decision of the slug to decisions.yaml, making the file
+// ruleLine is the line of the rule file that is the rule id.
+func ruleLine(t *testing.T, dir, id string) string {
+	t.Helper()
+	for line := range strings.Lines(read(t, dir, rulesFile)) {
+		if strings.HasPrefix(line, `{"id":"`+id+`",`) {
+			return line
+		}
+	}
+	t.Fatalf("%s holds no rule %s", rulesFile, id)
+	return ""
+}
+
+// handDecision adds a decision of the slug to decisions.jsonl, making the file
 // when the rulebook has none.
 func handDecision(t *testing.T, dir, slug string) {
 	t.Helper()
-	body := read2(dir, "decisions.yaml")
-	if body == "" {
-		body = "format: 3\ndecisions:\n"
-	}
-	if strings.Contains(body, "slug: "+slug+"\n") {
+	body := read2(dir, "decisions.jsonl")
+	if strings.Contains(body, `"decision_id":"`+slug+`"`) {
 		return
 	}
-	write(t, dir, "decisions.yaml", body+"  - slug: "+slug+"\n    title: Keep "+slug+"\n    text: Let it run a release.\n    rejected: [wait]\n    who: Test Person <test@example.test>\n    date: \"2026-12-01\"\n")
+	write(t, dir, "decisions.jsonl", body+fmt.Sprintf(`{"cited_bindings":[],"cited_rules":[],"cited_sources":[],"decided_on":"2026-12-01","decision_id":%q,"rejected":["wait"],"text":"Let it run a release.","title":"Keep %s","who":"Test Person <test@example.test>"}`+"\n", slug, slug))
 }
 
-// ruleIsMust is whether rule id of errors.yaml is a must.
+// ruleIsMust is whether rule id of the rule file is a must.
 func ruleIsMust(t *testing.T, dir, id string) bool {
 	t.Helper()
-	s := read(t, dir, "language/go/rules/errors.yaml")
-	at := strings.Index(s, "  - id: "+id+"\n")
-	if at < 0 {
-		t.Fatalf("errors.yaml holds no rule %s", id)
-	}
-	rest := s[at+1:]
-	if next := strings.Index(rest, "  - id: "); next >= 0 {
-		rest = rest[:next]
-	}
-	return strings.Contains(rest, "    strength: must\n")
+	return strings.Contains(ruleLine(t, dir, id), `"strength":"must"`)
 }
 
 // handDecisionNew is what decision new wrote: the decision of the slug in
-// decisions.yaml and one history line of its own.
+// decisions.jsonl and one history line of its own.
 func handDecisionNew(t *testing.T, dir, slug string) {
 	t.Helper()
 	handDecision(t, dir, slug)

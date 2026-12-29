@@ -30,14 +30,13 @@ func TestCheckHoldsAnExceptionForTheOwnerTheProjectNames(t *testing.T) {
 	} {
 		t.Run(claim, func(t *testing.T) {
 			t.Parallel()
-			w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", map[string]string{
+			w, l, a := releaseWorldOn(t, releaseStated(testedIdentity("0.1.0"), "k"), "2.5.0", "v1.0.0", map[string]string{
 				"a.json": "{}\n", "a.go": "package p\n", "own/" + name + ".go": "package p\n",
 			})
 			l.Records.Owners = &model.ProjectOwners{Format: 1, Owners: []model.PlacedOwner{{Rule: "go.errors.1", Key: "k", At: c.at}}}
-			book := releaseBook(testedAt("0.1.0"), "k")
-			book["language/go/rules/errors.yaml"] = strings.Replace(book["language/go/rules/errors.yaml"], "severity: error,",
-				"severity: error, owner: {what: the client, place: file, per: repository},", 1)
-			w.Seed("/book", book)
+			w.Seed("/book", releaseBound("k", func(b *model.Binding) {
+				b.Owner = &model.BindingOwner{What: "the client", Place: "file", Per: "repository"}
+			}))
 			p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
 			p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}

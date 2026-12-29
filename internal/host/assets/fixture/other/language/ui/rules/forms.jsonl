@@ -1,0 +1,1 @@
+{"id":"ui.forms.1","statement":"Give every form field a label the reader can see.","strength":"must","status":"active","review_by":"2027-06-01","origin":"authored","tags":["ui","ui.forms"],"bindings":[{"tool":"stylelint","target":"source","entry":"field-label","value":true,"severity":"error","rung":2,"run_point":"commit"}]}

@@ -8,12 +8,6 @@ import (
 	"github.com/birdtable/go-console/uitest"
 )
 
-// explainRules is coverRules with an alias on the first rule, which a rule
-// renumbered keeps (S62).
-func explainRules() string {
-	return strings.Replace(coverRules, "    strength: must\n", "    aliases: [go.errors.9]\n    strength: must\n", 1)
-}
-
 func explainRun(t *testing.T, dir string, args ...string) result {
 	t.Helper()
 	env, _ := folders(t)
@@ -22,10 +16,9 @@ func explainRun(t *testing.T, dir string, args ...string) result {
 	return run(t, dir, env, args...)
 }
 
-// TestTheExplainGoldens: explain of a rule by its id and by an alias, of an
+// TestTheExplainGoldens: explain of a rule by its id, of an
 // entry a rule holds and of one no rule holds, and of an id no rule has, each
-// at 80 columns against its golden (cli.look.8). Risk: an alias that does not
-// reach its rule, or an unmapped entry that does not name its tool.
+// at 80 columns against its golden (cli.look.8). Risk: an unmapped entry that does not name its tool.
 func TestTheExplainGoldens(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -35,14 +28,13 @@ func TestTheExplainGoldens(t *testing.T) {
 		wants string
 	}{
 		{"explain-rule", []string{"explain", "go.errors.1"}, 0, "go.errors.1:"},
-		{"explain-alias", []string{"explain", "go.errors.9"}, 0, "go.errors.9 is now go.errors.1"},
 		{"explain-entry", []string{"explain", "golangci-lint", "errorlint"}, 0, "go.errors.1"},
 		{"explain-unmapped", []string{"explain", "golangci-lint", "unused"}, 0, "unmapped: no rule explains this entry (golangci-lint)"},
 		{"explain-no-rule", []string{"explain", "go.errors.77"}, 2, "no rule has the id"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			dir := rulebook(t, map[string]string{"language/go/rules/errors.yaml": explainRules()})
+			dir := rulebook(t, coverBook(""))
 			r := explainRun(t, dir, tc.args...)
 			if r.code != tc.code || !strings.Contains(r.stdout+r.stderr, tc.wants) {
 				t.Errorf("exit %d, want %d naming %q\n%s%s", r.code, tc.code, tc.wants, r.stdout, r.stderr)
@@ -55,20 +47,20 @@ func TestTheExplainGoldens(t *testing.T) {
 // TestExplainIsOneDocumentUnderJSON.
 func TestExplainIsOneDocumentUnderJSON(t *testing.T) {
 	t.Parallel()
-	dir := rulebook(t, map[string]string{"language/go/rules/errors.yaml": explainRules()})
+	dir := rulebook(t, coverBook(""))
 	var e struct {
 		Contract, Command, Word string
 		Alias                   string
 		Rules                   []struct{ Rule, Standing string }
 		Unmapped                bool
 	}
-	r := explainRun(t, dir, "explain", "go.errors.9", "--json")
-	if err := json.Unmarshal([]byte(r.stdout), &e); err != nil || r.code != 0 || e.Command != "explain" || e.Alias != "go.errors.1" || len(e.Rules) != 1 || e.Rules[0].Rule != "go.errors.1" {
+	r := explainRun(t, dir, "explain", "go.errors.1", "--json")
+	if err := json.Unmarshal([]byte(r.stdout), &e); err != nil || r.code != 0 || e.Command != "explain" || e.Alias != "" || len(e.Rules) != 1 || e.Rules[0].Rule != "go.errors.1" {
 		t.Errorf("explain: %v, exit %d, %+v\n%s", err, r.code, e, r.stdout)
 	}
 }
 
-// explainGrid is a proof grid of explainRules' two bindings, as the contract
+// explainGrid is a proof grid of coverRules' two bindings, as the contract
 // writes it: go.errors.1's errorlint passes under golangci-lint 2.1.0, and
 // go.errors.2's recommended was not run, having no pair. Each cell names its
 // binding by the rule's id and the digest of what decides the binding
@@ -100,15 +92,15 @@ const explainGrid = `{
 
 // TestExplainShowsTheProofGridsCells: explain reads proof/grid.json and shows
 // the cells behind each binding's proof. A passing cell makes go.errors.1
-// enforced; with a tested set that names a second version of the tool, that
-// version has no cell, reads not run, and the rule is planned and unproven
+// enforced; with a tested set that names another version of the tool than the
+// grid's, that version has no cell, reads not run, and the rule is planned and unproven
 // again (S32). A failing cell leaves it planned and unproven, the cell shown
 // failing. A not-run cell names its reason. Risk: an explain that still reads
 // the empty grid, a failing pair counted as enforced, or a truth shown with no
 // cell behind it.
 func TestExplainShowsTheProofGridsCells(t *testing.T) {
 	t.Parallel()
-	tested := vIdentity + "tested:\n  tools:\n    - {name: golangci-lint, version: 2.1.0}\n    - {name: golangci-lint, version: 2.2.0}\n  min_engine: 0.1.0\n"
+	tested := withTested(t, vIdentity, "golangci-lint 2.2.0")
 	failing := strings.Replace(explainGrid, `"result": "pass"`, `"result": "fail"`, 1)
 	cases := []struct {
 		name     string
@@ -125,7 +117,8 @@ func TestExplainShowsTheProofGridsCells(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			dir := rulebook(t, map[string]string{"rulebook.yaml": tc.identity, "language/go/rules/errors.yaml": explainRules(), "proof/grid.json": tc.grid})
+			files := plus(coverBook(""), map[string]string{"rulebook.json": tc.identity, "proof/grid.json": tc.grid})
+			dir := rulebook(t, files)
 			r := explainRun(t, dir, tc.args...)
 			if r.code != 0 || !strings.Contains(r.stdout, tc.wants) {
 				t.Errorf("exit %d, want 0 naming %q\n%s%s", r.code, tc.wants, r.stdout, r.stderr)

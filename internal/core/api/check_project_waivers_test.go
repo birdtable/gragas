@@ -30,7 +30,7 @@ func skipAt(rule, path, until string) model.Skip {
 // from line 3, with today the date of the run.
 func waivedCheck(t *testing.T, day string, skips ...model.Skip) model.ProjectCheck {
 	t.Helper()
-	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")+rule("go.errors.2", "retired", "task", "lint")),
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint"), rule("go.errors.2", "retired", "task", "lint")),
 		map[string]string{"Taskfile.yml": taskfileWith, waiverPath: "x\n"}, "go")
 	for i, s := range skips {
 		s.Line = 3 + i

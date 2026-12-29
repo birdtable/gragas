@@ -21,7 +21,7 @@ const (
 	// NamesMsg is a line of a file the load read that holds a name.
 	NamesMsg = "this line holds a name the names list refuses"
 	// NamesValueMsg is a key of a file the load decodes (a YAML file, a
-	// fenced block of guide.md, a line of history.jsonl) whose key or decoded
+	// fenced block of guide.md, a line of a .jsonl file) whose key or decoded
 	// value holds a name that no one line of it holds: a value folded over two
 	// lines, or written with an escape.
 	NamesValueMsg = "the value of the key on this line holds a name the names list refuses"
@@ -174,7 +174,7 @@ func (v values) span(at, last int) []int {
 
 // valuesIn reads a file as the load decodes it and holds every key and every
 // string value to the list, each at its key's line: a YAML file whole, a
-// guide.md one fenced gragas block at a time, history.jsonl one line at a
+// guide.md one fenced gragas block at a time, a .jsonl file one line at a
 // time, and a file of the book's own bindings/ whole under any name. The kind
 // is what the loader does with the file, and where it reads it, not its
 // extension. Below bindings/ the kinds are a union, since a layer may be named
@@ -189,13 +189,13 @@ func valuesIn(n *Names, b blanker, bindings, file string, data []byte) values {
 	if record || path.Ext(file) == ".yaml" || path.Ext(file) == ".yml" {
 		w.decode(data, 0) // a record whatever its name; a YAML file whole
 	}
-	switch path.Base(file) {
-	case GuideFile: // also a guide below bindings/: a layer may be named so
+	switch {
+	case path.Base(file) == GuideFile: // also a guide below bindings/: a layer may be named so
 		for _, blk := range guideBlocks(data) {
 			w.decode([]byte(blk.Body), blk.Line)
 			w.v.keys = append(w.v.keys, blk.EndLine) // the block's last value ends at its fence
 		}
-	case HistoryFile:
+	case path.Ext(file) == ".jsonl": // a table and history.jsonl: one row a line
 		for i, line := range strings.Split(string(data), "\n") {
 			if strings.TrimSpace(line) != "" {
 				w.decode([]byte(line), i)

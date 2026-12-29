@@ -115,7 +115,7 @@ func TestAProjectCheckRowOfAPluginNotRunHasThePluginCause(t *testing.T) {
 // names its config and no readers row reads the tool.
 func rowOfAPluginNotRun(t *testing.T, name string, why error, block bool) {
 	t.Helper()
-	w, l, a := releaseWorldOf(t, testedAt("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
+	w, l, a := releaseWorldOf(t, testedIdentity("0.1.0"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n"})
 	p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
 	p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 	p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}
@@ -151,7 +151,7 @@ func TestARuleFileRowOfAPluginNotRunHasThePluginCause(t *testing.T) {
 	for name, why := range whyNotRun() {
 		said := notRun("ast-grep", "1.0.0", why)
 		got := astGrepCheckReading(t, func(plugin.EntriesRequest) (plugin.EntriesResponse, error) { return plugin.EntriesResponse{}, said },
-			goRules(evalRule), map[string]string{"sgconfig.yml": "ruleDirs: [rules]\n"})
+			goRules(evalRule()), map[string]string{"sgconfig.yml": "ruleDirs: [rules]\n"})
 		if !slices.ContainsFunc(got.NotChecked, func(n model.NotChecked) bool {
 			return n.Tool == "ast-grep" && n.Cause == model.CausePlugin && n.Refused == errors.Is(why, port.ErrModule)
 		}) {

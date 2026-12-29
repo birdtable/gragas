@@ -5,11 +5,9 @@ import (
 
 	configtest "github.com/birdtable/gragas/internal/config/testing"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/format"
 	"github.com/birdtable/gragas/internal/core/link"
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
-	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 const fixtureOther = "../../host/assets/fixture/other"
@@ -18,12 +16,12 @@ const fixtureOther = "../../host/assets/fixture/other"
 // no finding.
 func fixtureBook(t *testing.T, dir string) model.Book {
 	t.Helper()
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	w.SeedSchemas("v3/identity.schema.json", "v3/structure.schema.json", "v3/rules.schema.json", "v3/terms.schema.json",
 		"v3/sources.schema.json", "v3/decisions.schema.json", "v3/exclusions.schema.json", "v3/history.schema.json",
 		"v3/block.schema.json", "v3/rulemap.schema.json")
 	p := w.Ports()
-	loaded, err := format.Load(t.Context(), p.Tree, p.Schema, w.Seed("repo", filesBelow(t, dir)))
+	loaded, err := coreapi.LoadBook(t.Context(), p, w.Seed("repo", filesBelow(t, dir)))
 	if err != nil || len(loaded.Findings) != 0 || len(loaded.Book.Rules) == 0 {
 		t.Fatalf("%s: %d rules, findings %v, %v", dir, len(loaded.Book.Rules), loaded.Findings, err)
 	}

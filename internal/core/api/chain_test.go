@@ -22,18 +22,18 @@ import (
 func chainWorld(t *testing.T, bundle, pin string) (*porttest.World, model.Root) {
 	t.Helper()
 	tag, hash := parentRelease(bundle)
-	if pin == "" {
+	switch pin {
+	case "":
 		pin = hash
+	case `""`: // a pin that gives no hash
+		pin = ""
 	}
-	w := porttest.NewWorld(t)
+	w := tableWorld(t)
 	readStandIns(w)
 	w.SeedSchemas(append(allSchemas(), "v3/exclusions.schema.json")...)
 	w.SeedAssets(realContractSchemas(t))
 	w.Instant(time.Date(2026, 11, 8, 10, 0, 0, 0, time.UTC))
-	root := w.Seed("book", map[string]string{
-		"rulebook.yaml": overlayIdentity(pin), "structure.yaml": ruleStructure,
-		"language/go/rules/errors.yaml": bookRules, "language/go/rules/layout.yaml": "format: 3\npart: go\nconcern: layout\nrules: []\n",
-	})
+	root := w.Seed("book", overlayFiles(pin))
 	w.Seed(releasesCache, nil)
 	w.SeedRelease(parentSource, parentTag, tag)
 	if _, err := release.Fetch(t.Context(), port.Readers{Medium: w.Ports().Medium, Remote: w.Ports().Remote}, w.Ports().Tree, releasesCache, release.Want{Source: parentSource, Version: "0.9.0", ContentHash: hash}, nil); err != nil {
@@ -81,7 +81,7 @@ func networkOff(t *testing.T, w *porttest.World) port.Ports {
 }
 
 // TestAParentWithoutThePinsHashIsRefusedByResolveNamingTheField: a release in
-// the cache whose content hash is not the one rulebook.yaml holds is refused
+// the cache whose content hash is not the one rulebook.json holds is refused
 // (hash-mismatch) naming extends.content_hash, a refusal and not a parent
 // to fetch again, and nothing of it is resolved. A hash that is empty (a lightweight tag states none), or in
 // no form, is refused as well, naming the field, before any release is read. Risk:
@@ -96,7 +96,7 @@ func TestAParentWithoutThePinsHashIsRefusedByResolveNamingTheField(t *testing.T)
 	if !coreapi.RefusedRelease(err) || !errors.Is(err, coreapi.ErrNotReady) {
 		t.Fatalf("resolved %+v, err = %v; want the release refused", r, err)
 	}
-	for _, want := range []string{"refused (" + string(release.HashMismatch) + ")", "rulebook.yaml: extends.content_hash gives " + standInHash(t)} {
+	for _, want := range []string{"refused (" + string(release.HashMismatch) + ")", "rulebook.json: extends.content_hash gives " + standInHash(t)} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("err = %v; want it to say %q", err, want)
 		}
@@ -118,7 +118,7 @@ func TestAParentWithoutThePinsHashIsRefusedByResolveNamingTheField(t *testing.T)
 			t.Errorf("%s: err = %v; want the release refused", name, err)
 			continue
 		}
-		for _, want := range []string{"refused (" + string(c.cause) + ")", "rulebook.yaml: extends.content_hash is "} {
+		for _, want := range []string{"refused (" + string(c.cause) + ")", "rulebook.json: extends.content_hash is "} {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("%s: err = %v; want it to say %q", name, err, want)
 			}

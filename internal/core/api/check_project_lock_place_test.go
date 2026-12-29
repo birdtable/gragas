@@ -49,9 +49,8 @@ func TestCheckSaysALockThatNamesNoPlace(t *testing.T) {
 			l.Records.Lock.Package = c.place
 			if c.base != "" {
 				was := *l.Records.Lock
-				was.Package, was.Commit, was.Fingerprint = c.base, strings.Repeat("ab", 20), "t2:"+strings.Repeat("a", 64)
+				was.Package, was.Commit = c.base, strings.Repeat("ab", 20)
 				was.Tools, was.Plugins = []model.LockFile{}, []model.LockPlugin{}
-				l.Records.Lock.Fingerprint = was.Fingerprint
 				base, err := project.WriteLockRecord(was)
 				if err != nil {
 					t.Fatal(err)
