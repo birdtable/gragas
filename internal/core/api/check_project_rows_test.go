@@ -15,8 +15,8 @@ import (
 )
 
 const (
-	rowsFile   = "gate/exemptions.yaml"
-	rowStands  = "go.errors.9 is not judged, and a row of gate/exemptions.yaml stands for it"
+	rowsFile   = "gate/exemptions.json"
+	rowStands  = "go.errors.9 is not judged, and a row of gate/exemptions.json stands for it"
 	folderRow  = "exemptions:\n  - rule: go.errors.9\n    path: tools\n    expires: \"2099-01-01\"\n"
 	projectRow = "exemptions:\n  - rule: go.errors.9\n    path: .\n    expires: \"2099-01-01\"\n"
 )
@@ -43,7 +43,7 @@ func TestTheCheckAsksACIStepOverARowOfAFolder(t *testing.T) {
 	}{"a row of a folder": {row: folderRow}, "a row of the project": {row: projectRow, cleared: true}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			files := map[string]string{"a.json": "{}\n", rowsFile: c.row, ".github/workflows/ci.yml": "jobs:\n  a:\n    steps:\n      - run: echo\n"}
+			files := map[string]string{"a.json": "{}\n", rowsFile: jsonLine(c.row), ".github/workflows/ci.yml": "jobs:\n  a:\n    steps:\n      - run: echo\n"}
 			got, _, err := (placedProject{
 				bare: true, gone: true, files: maps.Clone(files), manifest: ownConfig(),
 				install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
@@ -82,7 +82,7 @@ func TestTheCheckCountsAnUnreadRuleOverARowOfAFolder(t *testing.T) {
 	}{"a row of a folder": {row: folderRow}, "a row of the project": {row: projectRow, cleared: true}} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			w, l, a := installedWorld(t, true, map[string]string{rowsFile: c.row})
+			w, l, a := installedWorld(t, true, map[string]string{rowsFile: jsonLine(c.row)})
 			servedAs(w, l.Root, true, false)
 			book := releaseBook(testedIdentity("0.1.0"), "k")
 			withRules(book, goRules(rule("go.errors.1", "active", "lint-a", "k"), rule("go.errors.9", "active", "lint-b", "k")))

@@ -299,6 +299,7 @@ func TestCheckProjectSaysWhenNoNamesListIsNamed(t *testing.T) {
 	}
 }
 
+// exemptYAML is an exemptions file of one row, for jsonLine.
 const exemptYAML = `exemptions:
   - {id: a, rule: go.errors.1, path: ., expires: "2027-03-31", reason: r, exit: "o/r#1", owner: o}
 `
@@ -306,7 +307,7 @@ const exemptYAML = `exemptions:
 // Planted failure: a live row does not excuse its rule.
 func TestCheckProjectAnExemptionRowExcusesAFinding(t *testing.T) {
 	t.Parallel()
-	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.yaml": exemptYAML}, "go")
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.json": jsonLine(exemptYAML)}, "go")
 	got, _ := checkIn(t, w, l, asked())
 	if len(got.Findings) != 0 || len(got.Exempt) != 1 || !strings.Contains(got.Exempt[0], "exempt until 2027-03-31") {
 		t.Fatalf("got %+v", got)
@@ -316,7 +317,7 @@ func TestCheckProjectAnExemptionRowExcusesAFinding(t *testing.T) {
 func TestExemptionsAnExpiredRowIsAFinding(t *testing.T) {
 	t.Parallel()
 	rows := strings.Replace(exemptYAML, "2027-03-31", "2026-01-01", 1)
-	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.yaml": rows}, "go")
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.json": jsonLine(rows)}, "go")
 	got, _ := checkIn(t, w, l, asked())
 	e := ofKind(got, model.GateExemption)
 	if len(e) != 1 || !strings.Contains(e[0].Msg, "expired on 2026-01-01") || len(ofKind(got, model.GateToolConfig)) != 1 {
@@ -327,7 +328,7 @@ func TestExemptionsAnExpiredRowIsAFinding(t *testing.T) {
 func TestExemptionsARowForARetiredRuleIsAFinding(t *testing.T) {
 	t.Parallel()
 	rows := strings.Replace(exemptYAML, "go.errors.1", "go.errors.2", 1)
-	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint"), rule("go.errors.2", "retired", "task", "x")), map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.yaml": rows}, "go")
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint"), rule("go.errors.2", "retired", "task", "x")), map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.json": jsonLine(rows)}, "go")
 	got, _ := checkIn(t, w, l, asked())
 	e := ofKind(got, model.GateExemption)
 	if len(e) != 1 || !strings.Contains(e[0].Msg, "not an active rule") {
@@ -338,7 +339,7 @@ func TestExemptionsARowForARetiredRuleIsAFinding(t *testing.T) {
 func TestExemptionsRefuseARowForNoRule(t *testing.T) {
 	t.Parallel()
 	rows := strings.Replace(exemptYAML, "go.errors.1", "go.nothing.9", 1)
-	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.yaml": rows}, "go")
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")), map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.json": jsonLine(rows)}, "go")
 	got, _ := checkIn(t, w, l, asked())
 	if e := ofKind(got, model.GateExemption); len(e) != 1 || !strings.Contains(e[0].Msg, "go.nothing.9") {
 		t.Fatalf("got %+v", got.Findings)
@@ -356,7 +357,7 @@ func TestExemptionsNoFileMeansNothingExempt(t *testing.T) {
 
 func TestExemptionsWithNoDateMakeNoRowLive(t *testing.T) {
 	t.Parallel()
-	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.yaml": exemptYAML}, "go")
+	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate")), map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.json": jsonLine(exemptYAML)}, "go")
 	a := asked()
 	a.Today = nil
 	got, _ := checkIn(t, w, l, a)

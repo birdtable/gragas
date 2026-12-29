@@ -166,7 +166,7 @@ func TestTheClosingLineCountsWhatWasNotJudged(t *testing.T) {
 func TestTheProjectDocumentHoldsTheFindingsTheirKindsAndTheRowsNotChecked(t *testing.T) {
 	t.Parallel()
 	p := model.ProjectCheck{
-		Findings: []model.GateFinding{weaker(), {Kind: model.GateExemption, Entity: "gate/exemptions.yaml:4", Msg: "the row expired on 2026-10-01"}},
+		Findings: []model.GateFinding{weaker(), {Kind: model.GateExemption, Entity: "gate/exemptions.json:4", Msg: "the row expired on 2026-10-01"}},
 		Exempt:   []string{"arch.ports.24 is exempt until 2026-12-31"},
 		NotChecked: []model.NotChecked{{Tool: "examplelint", Bindings: 36, Msg: "the pinned linter was not found"},
 			{Msg: "names: no list named"}},

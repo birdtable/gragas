@@ -66,7 +66,7 @@ func (f Finding) where() string {
 	return f.File
 }
 
-// Exempt is a finding that a row of gate/exemptions.yaml waives until Until.
+// Exempt is a finding that a row of gate/exemptions.json waives until Until.
 type Exempt struct {
 	Finding
 	Until string `json:"until"`

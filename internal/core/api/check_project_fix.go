@@ -6,7 +6,7 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// exemptionRow is the form of a row of gate/exemptions.yaml, which a project
+// exemptionRow is the form of a row of gate/exemptions.json, which a project
 // with no gate/ folder has no example of: the file is a list under exemptions,
 // and each row names its rule, where it holds, why, the artifact whose change
 // retires it, an owner and an expiry (gates.exemptions.2, gates.exemptions.4).
@@ -15,11 +15,14 @@ import (
 func exemptionRow(rule, path string) string {
 	where := ""
 	if path != "" {
-		where = ", path: " + path
+		where = `, "path": "` + path + `"`
 	}
-	return "{id: <a name for the row>, rule: " + rule + where +
-		", reason: <why>, exit: <an issue like owner/repo#12 or a file of this repository that retires it>, owner: <who>, expires: \"YYYY-MM-DD\"}"
+	return `{"id": "<a name for the row>", "rule": "` + rule + `"` + where +
+		`, "reason": "<why>", "exit": "<an issue like owner/repo#12 or a file of this repository that retires it>", "owner": "<who>", "expires": "YYYY-MM-DD"}`
 }
+
+// addRow is where a row goes.
+const addRow = "add to the exemptions list of " + project.ExemptionsFile
 
 // toolFix is the Fix line of a tool config finding: what the project can edit
 // to end it, with the file and the key. Most findings are a key of the tool's
@@ -27,9 +30,9 @@ func exemptionRow(rule, path string) string {
 // about Go files, and the change-file finding about files of the changes
 // folder, so no key of the tool's config ends either, and the line says to
 // edit the Go file or rename the change file, or to add a row to
-// gate/exemptions.yaml in the form a row takes.
+// gate/exemptions.json in the form a row takes.
 func toolFix(kind string, f audit.Finding) string {
-	add := "add under exemptions: in " + project.ExemptionsFile + " (create it with that one key if the project has none) the row "
+	add := addRow + " (create it as {\"exemptions\": [<the row>]} if the project has none) the row "
 	switch {
 	case f.Absent():
 		fix := absentFix(kind, f.File) + ", or " + add + exemptionRow(f.Rule, "")
@@ -39,7 +42,7 @@ func toolFix(kind string, f audit.Finding) string {
 		return fix + ", and one like it for each other rule the project does not take"
 	case f.Key == "":
 		// several rules off for the same paths: audit folds them into one
-		return "take those paths out of what " + f.Tool + " is told to ignore or turn off in " + f.File + ", or add under exemptions: in " + project.ExemptionsFile + " a row for each of those rules"
+		return "take those paths out of what " + f.Tool + " is told to ignore or turn off in " + f.File + ", or " + addRow + " a row for each of those rules"
 	case kind == audit.KindOSFiles:
 		return "reach what differs between systems through go-proc or go-files in each Go file the finding names, or " + add + exemptionRow(f.Rule, "<the file or folder>")
 	case kind == kindRuleFiles:
@@ -52,8 +55,8 @@ func toolFix(kind string, f audit.Finding) string {
 
 // unjudgedFix is the edit that mends a setting nobody could judge.
 func unjudgedFix(f audit.Finding) string {
-	return "write " + f.Key + " in " + f.File + " so that it can be read whole and compared, or add under exemptions: in " +
-		project.ExemptionsFile + " the row " + exemptionRow(f.Rule, "")
+	return "write " + f.Key + " in " + f.File + " so that it can be read whole and compared, or " +
+		addRow + " the row " + exemptionRow(f.Rule, "")
 }
 
 // ruleFinding is f as a finding of the rule, which says whether it fails the

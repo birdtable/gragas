@@ -36,7 +36,7 @@ func TestAFindingOfNoKeyPrintsNoEmptyPlaceForIt(t *testing.T) {
 // where a task or a rule file is wanted. Planted: one sentence for all.
 func TestTheFixOfAMissingConfigSaysWhatToAdd(t *testing.T) {
 	t.Parallel()
-	waive := ", or add under exemptions: in " + project.ExemptionsFile + " (create it with that one key if the project has none) the row " +
+	waive := ", or add to the exemptions list of " + project.ExemptionsFile + " (create it as {\"exemptions\": [<the row>]} if the project has none) the row " +
 		exemptionRow("go.a.1", "") + ", and one like it for each other rule the project does not take"
 	f := audit.Finding{Rule: "go.a.1", Tool: "t", File: "svc/t.yml", Missing: "there is no t.yml: check looks for t.yml"}
 	for kind, add := range map[string]string{

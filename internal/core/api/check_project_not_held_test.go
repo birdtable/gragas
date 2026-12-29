@@ -149,7 +149,7 @@ func TestNothingClearsAReleaseNotHeld(t *testing.T) {
 	edited["checks/start.x"] = "other\n"
 	moved["package.json"] = installedFiles("1.1.0")["package.json"]
 	rules := map[string]string{"go.errors.1": "lint-a", "go.errors.2": "lint-b"}
-	exempt := exemptYAML + strings.TrimPrefix(strings.NewReplacer("id: a", "id: b", "go.errors.1", "go.errors.2").Replace(exemptYAML), "exemptions:\n")
+	exempt := jsonLine(exemptYAML + strings.TrimPrefix(strings.NewReplacer("id: a", "id: b", "go.errors.1", "go.errors.2").Replace(exemptYAML), "exemptions:\n"))
 	for name, clear := range map[string]func(files map[string]string, r *project.Records, skips *[]model.Skip){
 		"a waiver": func(_ map[string]string, _ *project.Records, skips *[]model.Skip) {
 			for id := range rules {
@@ -157,7 +157,7 @@ func TestNothingClearsAReleaseNotHeld(t *testing.T) {
 			}
 		},
 		"an exemption": func(files map[string]string, _ *project.Records, _ *[]model.Skip) {
-			files["gate/exemptions.yaml"] = exempt
+			files["gate/exemptions.json"] = exempt
 		},
 		"a baseline": func(_ map[string]string, r *project.Records, _ *[]model.Skip) {
 			for id, tool := range rules {

@@ -102,8 +102,8 @@ func TestAWaivedSettingThatIsNotJudgedEndsDone(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			rows := strings.Replace(exemptYAML, "2027-03-31", c.expires, 1)
-			w, l, a := releaseWorldOn(t, releaseStated(testedIdentity("0.1.0"), "k"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n", "gate/exemptions.yaml": rows})
+			rows := jsonLine(strings.Replace(exemptYAML, "2027-03-31", c.expires, 1))
+			w, l, a := releaseWorldOn(t, releaseStated(testedIdentity("0.1.0"), "k"), "2.5.0", "v1.0.0", map[string]string{"a.json": "{}\n", "gate/exemptions.json": rows})
 			p := servedBy(w.World, l.Root, "a-lint", "1.0.0", "lint-a")
 			p.Facts.ToolVersions = ">=2.0.0 <3.0.0"
 			p.Facts.Programs = []plugin.Program{{Found: &plugin.ProgramFound{ID: "lint-a", Versions: ">=1.0.0", VersionArgv: []string{"--version"}}}}

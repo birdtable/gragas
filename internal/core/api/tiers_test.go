@@ -57,14 +57,14 @@ func tiersOf(t *testing.T, fixture, exemptions string) coreapi.Conformance {
 	return coreapi.TierContract(dir, rd, tt, "2026-11-15")
 }
 
-// withExemptions is a repository with a gate/exemptions.yaml laid over it.
+// withExemptions is a repository with a gate/exemptions.json laid over it.
 type withExemptions struct {
 	fs.ReadFileFS
 	data string
 }
 
 func (w withExemptions) ReadFile(name string) ([]byte, error) {
-	if name == "gate/exemptions.yaml" {
+	if name == "gate/exemptions.json" {
 		return []byte(w.data), nil
 	}
 	return w.ReadFileFS.ReadFile(name)
@@ -153,7 +153,7 @@ func TestARepoWithNoTaskfileGetsTheOneFindingThatSaysSo(t *testing.T) {
 // finding.
 func TestAFindingWithALiveExemptionRowIsExempt(t *testing.T) {
 	t.Parallel()
-	r := tiersOf(t, "bad", "exemptions:\n  - rule: gates.hooks.4\n    expires: 2026-12-31\n")
+	r := tiersOf(t, "bad", `{"exemptions": [{"rule": "gates.hooks.4", "expires": "2026-12-31"}]}`)
 	if len(r.Exempt) != 1 || r.Exempt[0].Rule != "gates.hooks.4" || r.Exempt[0].Until != "2026-12-31" {
 		t.Errorf("exempt = %+v, want the hook's rule until 2026-12-31", r.Exempt)
 	}

@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/gragas/internal/host/clock"
 )
 
-// heldExemptions is what the gate holds of gate/exemptions.yaml: the line the
+// heldExemptions is what the gate holds of gate/exemptions.json: the line the
 // tier summary prints of it, and each finding, escaped as every line the
 // registry prints is.
 type heldExemptions struct {

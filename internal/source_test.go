@@ -1161,20 +1161,20 @@ func TestAnInitFunctionOutsideMainFails(t *testing.T) {
 	fires(t, initFuncs(&low, []source{lib}), "lower inits")
 }
 
-// exemptRow is a row of gate/exemptions.yaml, as the checks that read it need it.
+// exemptRow is a row of gate/exemptions.json, as the checks that read it need it.
 type exemptRow struct{ id, path, expires string }
 
-// exemptRows are the rows of gate/exemptions.yaml for rule.
+// exemptRows are the rows of gate/exemptions.json for rule.
 func exemptRows(t *testing.T, rule string) []exemptRow {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(root, "gate", "exemptions.yaml"))
+	data, err := os.ReadFile(filepath.Join(root, "gate", "exemptions.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := ordered.ParseYAML(data)
+	v, err := ordered.ParseJSON(data)
 	doc, ok := v.(*ordered.Map)
 	if err != nil || !ok {
-		t.Fatalf("gate/exemptions.yaml cannot be read: %v", err)
+		t.Fatalf("gate/exemptions.json cannot be read: %v", err)
 	}
 	var out []exemptRow
 	for _, row := range ordered.Maps(doc.List("exemptions")) {
@@ -1185,7 +1185,7 @@ func exemptRows(t *testing.T, rule string) []exemptRow {
 	return out
 }
 
-// exempt is the paths gate/exemptions.yaml waives rule from: an exception to
+// exempt is the paths gate/exemptions.json waives rule from: an exception to
 // the source test is a recorded row with an owner and an expiry, never a
 // widened test (gates.exemptions.2).
 func exempt(t *testing.T, rule string) []string {
@@ -1202,7 +1202,7 @@ func exempt(t *testing.T, rule string) []string {
 func waived(findings, paths []string) (kept, unused []string) {
 	for _, p := range paths {
 		if !slices.ContainsFunc(findings, func(f string) bool { return strings.HasPrefix(f, p) }) {
-			unused = append(unused, "gate/exemptions.yaml waives "+p+", where nothing fires: delete the row")
+			unused = append(unused, "gate/exemptions.json waives "+p+", where nothing fires: delete the row")
 		}
 	}
 	for _, f := range findings {
@@ -1224,7 +1224,7 @@ func TestAWaiverHidesOnlyItsPathAndIsDeletedWhenUnused(t *testing.T) {
 	fires(t, unused, "delete the row")
 }
 
-// ruleAndToolWords is sourceWords less what gate/exemptions.yaml waives for
+// ruleAndToolWords is sourceWords less what gate/exemptions.json waives for
 // arch.ports.2, and the waivers that waive nothing.
 func ruleAndToolWords(t *testing.T, tb *layers.Table, all []source) []string {
 	t.Helper()

@@ -7,7 +7,7 @@ import (
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 )
 
-// exemptRows is an exemptions file with a row of arch.ports.24 for a file, one
+// exemptRows is an exemptions file, for jsonLine, with a row of arch.ports.24 for a file, one
 // for a folder, an expired one, one with no path, one with a ./ spelling, and a
 // "." row of another rule.
 const exemptRows = `exemptions:
@@ -28,7 +28,7 @@ const exemptRows = `exemptions:
 // waives every file, or a folder row waives a file beside the folder.
 func TestALiveRowWaivesItsFileOrFolderAndNoOther(t *testing.T) {
 	t.Parallel()
-	src := fstest.MapFS{"gate/exemptions.yaml": {Data: []byte(exemptRows)}}
+	src := fstest.MapFS{"gate/exemptions.json": {Data: []byte(jsonLine(exemptRows))}}
 	at := coreapi.LiveRowsAt(src, "2026-11-17")
 	for file, want := range map[string]bool{
 		"internal/journeys/pty_test.go":   true,

@@ -259,8 +259,8 @@ const (
 	// where a build lies and builds nothing. It names those tools and says that
 	// no installed file was held to the lock.
 	GateNoBuildInstalled GateKind = "no-build-installed"
-	// GateUnreadRecord is a waivers or baselines file an earlier gragas wrote,
-	// still in the project and no longer read.
+	// GateUnreadRecord is a waivers, baselines or exemptions file of a form
+	// that is not read, in the project.
 	GateUnreadRecord GateKind = "unread-record"
 	// GateProjectCheckMissing is an entry of the checks file that holds
 	// nothing: the script or the wiring it names is not there, or the project

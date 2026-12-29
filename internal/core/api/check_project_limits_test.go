@@ -10,17 +10,22 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// TestAFilePastAYAMLLimitNeverPassesACheck: a project with no finding that
+// TestAFilePastALevelLimitNeverPassesACheck: a project with no finding that
 // fails gets one when its workflow, its Taskfile or its exemptions file is past
 // the level limit. Risk: a refused file is taken for an empty one and the check
 // passes.
-func TestAFilePastAYAMLLimitNeverPassesACheck(t *testing.T) {
+func TestAFilePastALevelLimitNeverPassesACheck(t *testing.T) {
 	t.Parallel()
-	deep := "a: " + strings.Repeat("[", 201) + "\n"
-	for _, file := range []string{"", wiredCI, "Taskfile.yml", "gate/exemptions.yaml"} {
+	levels := strings.Repeat("[", 201) + "\n"
+	for name, c := range map[string]struct{ file, deep, says string }{
+		"no file past the limit": {},
+		"the workflow":           {wiredCI, "a: " + levels, "open levels"},
+		"the task file":          {"Taskfile.yml", "a: " + levels, "open levels"},
+		"the exemptions file":    {"gate/exemptions.json", `{"a": ` + levels, "nesting deeper than"},
+	} {
 		files := maps.Clone(cleanOfTiers(t))
-		if file != "" {
-			files[file] += deep
+		if c.file != "" {
+			files[c.file] += c.deep
 		}
 		got := heldUnderParts(t, []string{"gates", "go"}, files, nil)
 		failing := slices.DeleteFunc(slices.Clone(got.Findings), func(f model.GateFinding) bool { return !f.Fails() })
@@ -28,11 +33,11 @@ func TestAFilePastAYAMLLimitNeverPassesACheck(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if (file != "") != (len(failing) != 0) {
-			t.Errorf("%q: findings that fail: %+v\nrows: %+v", file, failing, got.NotChecked)
+		if (c.file != "") != (len(failing) != 0) {
+			t.Errorf("%s: findings that fail: %+v\nrows: %+v", name, failing, got.NotChecked)
 		}
-		if file != "" && !strings.Contains(string(said), "open levels") {
-			t.Errorf("%q: the limit is not named: %+v", file, failing)
+		if !strings.Contains(string(said), c.says) {
+			t.Errorf("%s: the limit is not named: %+v", name, failing)
 		}
 	}
 }

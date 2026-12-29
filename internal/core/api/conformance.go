@@ -40,7 +40,7 @@ func (f ConfigFinding) where() string {
 	return f.File
 }
 
-// ConfigExempt is a finding that a row of gate/exemptions.yaml waives until
+// ConfigExempt is a finding that a row of gate/exemptions.json waives until
 // Until.
 type ConfigExempt struct {
 	ConfigFinding
@@ -206,29 +206,18 @@ func rowsBelow(at func(rule, file string) (string, bool), dir string) func(rule,
 // path is set and is no text, a file that does not parse, or no today, gives no
 // row.
 func eachLive(data []byte, today string, fn func(rule, exp string, row *ordered.Map)) {
-	v, err := ordered.ParseStrict(data)
+	v, err := ordered.ParseJSON(data)
 	doc, ok := v.(*ordered.Map)
 	if err != nil || !ok || today == "" {
 		return
 	}
 	for _, row := range ordered.Maps(doc.List("exemptions")) {
-		exp, rule := expiry(row.Val("expires")), row.Str("rule")
+		exp, rule := row.Str("expires"), row.Str("rule")
 		at, set := row.Get("path")
 		if _, text := at.(string); rule != "" && isDay(exp) && exp >= today && (text || !set) {
 			fn(rule, exp, row)
 		}
 	}
-}
-
-// expiry is the text of an expires value: a string, or a YAML timestamp.
-func expiry(v any) string {
-	switch e := v.(type) {
-	case string:
-		return e
-	case ordered.Timestamp:
-		return string(e)
-	}
-	return ""
 }
 
 // isDay holds s to YYYY-MM-DD, a real day, so two dates compare as text.

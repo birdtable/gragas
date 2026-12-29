@@ -520,7 +520,7 @@ layers:
       - internal/model
       - internal/model/plugin
       - internal/pluginbundle
-    why: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.yaml, which the gate runs itself with its own clock (gates.exemptions.4), and with host/git and core/project's Fetch, the one fetch of the pinned rulebook into the clone's releases folder (pin-place); and internal/canon, internal/model/plugin and internal/pluginbundle, by which preset-plugins reads a pinned plugin's plugin.json as the engine reads it"
+    why: "supply.intake.2, arch.layers.13: cmd/gragas-dev calls the generators in internal/dev, and of what the shipped binary links only internal/core/project, the one check of gate/exemptions.json, which the gate runs itself with its own clock (gates.exemptions.4), and with host/git and core/project's Fetch, the one fetch of the pinned rulebook into the clone's releases folder (pin-place); and internal/canon, internal/model/plugin and internal/pluginbundle, by which preset-plugins reads a pinned plugin's plugin.json as the engine reads it"
 
   - layer: new-entry
     kind: edge

@@ -1,0 +1,3 @@
+kind: Changed
+body: A project's exemptions are `gate/exemptions.json`, an object with the list `exemptions`. A `gate/exemptions.yaml` is not read and its rows excuse nothing; `check` names it and says what to write.
+time: 2026-12-28T12:00:00.000000000Z

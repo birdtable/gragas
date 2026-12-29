@@ -23,8 +23,7 @@ func TestAnExemptionsExitLearnsNothingOfAFileOutsideTheProject(t *testing.T) {
 	t.Parallel()
 	dir, env := repoProject(t)
 	outside := filepath.Join(t.TempDir(), "outside.md")
-	put(t, dir, map[string]string{"gate/exemptions.yaml": "exemptions:\n" +
-		`  - {id: linked, rule: go.errors.1, path: ".", reason: "the list is the owner's", exit: "linked.md", owner: gate, expires: "2999-12-31"}` + "\n"})
+	put(t, dir, map[string]string{"gate/exemptions.json": `{"exemptions": [{"id": "linked", "rule": "go.errors.1", "path": ".", "reason": "the list is the owner's", "exit": "linked.md", "owner": "gate", "expires": "2999-12-31"}]}` + "\n"})
 	testenv.Link(t, outside, filepath.Join(dir, "linked.md"))
 	filestest.WriteFile(t, outside, []byte("a page\n"))
 	there := run(t, dir, env, "check")

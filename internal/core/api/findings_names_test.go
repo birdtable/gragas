@@ -35,7 +35,7 @@ func TestAnExemptionsFindingSaysNoListedName(t *testing.T) {
 				rows = strings.ReplaceAll(rows, " "+key, " "+value)
 			}
 			w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint")),
-				map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.yaml": "exemptions:\n" + rows}, "go")
+				map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.json": jsonLine("exemptions:\n" + rows)}, "go")
 			w.SeedOutside("/names", madeUpName+"\n")
 			got, err := checkIn(t, w, l, asked())
 			if err != nil {
@@ -62,7 +62,7 @@ func TestAMaskedExemptionDecidesNothing(t *testing.T) {
 		`  - {id: ` + madeUpName + `, rule: ` + madeUpName + `, path: ., expires: "2020-01-01", reason: r, exit: "o/r#1", owner: o}` + "\n" +
 		`  - {id: b, rule: go.errors.1, path: ., expires: "2027-03-31", reason: r, exit: "o/r#1", owner: o}` + "\n"
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "gate")),
-		map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.yaml": rows}, "go")
+		map[string]string{"Taskfile.yml": taskfileWith, "gate/exemptions.json": jsonLine(rows)}, "go")
 	w.SeedOutside("/names", madeUpName+"\n")
 	kinds := func(ask coreapi.ProjectAsk) ([]model.GateKind, model.Word, []string) {
 		got, err := checkIn(t, w, l, ask)

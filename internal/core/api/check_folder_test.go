@@ -153,8 +153,9 @@ func TestACheckOfAProjectThatGoesAwayIsNeverAnAnswer(t *testing.T) {
 		kind       model.GateKind
 	}{
 		"an unread record": {".gragas/waivers.yaml", "format: 1\nwaivers: []\n", model.GateUnreadRecord},
-		"an expired exemption": {"gate/exemptions.yaml", "exemptions:\n  - rule: go.errors.1\n    path: a.go\n    reason: r\n" +
-			"    exit: a.go\n    owner: o\n    expires: 2020-01-01\n", model.GateExemption},
+		"an expired exemption": {"gate/exemptions.json", jsonLine("exemptions:\n  - rule: go.errors.1\n    path: a.go\n    reason: r\n" +
+			"    exit: a.go\n    owner: o\n    expires: 2020-01-01\n"), model.GateExemption},
+		"exemptions of the old name": {"gate/exemptions.yaml", "exemptions: []\n", model.GateUnreadRecord},
 	} {
 		for _, goes := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s, gone %t", name, goes), func(t *testing.T) {

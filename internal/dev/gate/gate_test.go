@@ -14,9 +14,7 @@ import (
 // files is a small repository: every registry file with one valid row.
 func files() map[string]string {
 	return map[string]string{
-		gate.Exemptions: `exemptions:
-  - {id: exit, rule: cli.exit.1, path: ".", reason: "the spec needs exit 6", exit: "x/rulebook#34", owner: gate, expires: "2027-03-31"}
-`,
+		gate.Exemptions:             `{"exemptions": [{"id": "exit", "rule": "cli.exit.1", "path": ".", "reason": "the spec needs exit 6", "exit": "x/rulebook#34", "owner": "gate", "expires": "2027-03-31"}]}`,
 		gate.Standins:               "alex  # a person\n",
 		gate.ClosureList:            "# modules\nexample.org/one\nexample.org/two\n",
 		"gate/shared.yaml":          "shared:\n  - capability: lock\n    owner: internal/x\n  - capability: digest\n    owner: internal/digest\n    allow:\n      - {package: internal/journeys, why: \"sums alone\"}\n",
@@ -84,8 +82,8 @@ func TestAMissingOrEmptyRegistryFileFailsTheGate(t *testing.T) {
 		})
 		t.Run(f+" with no rows", func(t *testing.T) {
 			empty := "# only a comment\n"
-			if stem, ok := strings.CutSuffix(strings.TrimPrefix(f, "gate/"), ".yaml"); ok {
-				empty = stem + ": []\n"
+			if stem, ok := strings.CutSuffix(strings.TrimPrefix(f, "gate/"), ".json"); ok {
+				empty = `{"` + stem + `": []}`
 			}
 			found := gate.Check(inputs(edit(files(), func(m map[string]string) { m[f] = empty }))).Findings
 			fires(t, found, f+": ")
