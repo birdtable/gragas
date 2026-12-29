@@ -16,7 +16,7 @@
     "kind": {"$ref": "defs.schema.json#/$defs/slug", "description": "what the command did, such as promote or retire"},
     "entity": {"$ref": "defs.schema.json#/$defs/text", "description": "the entity kind and its key, such as rule:store.schemas.2"},
     "before": {"$ref": "defs.schema.json#/$defs/lifecycle", "description": "absent when the entity is new"},
-    "after": {"$ref": "defs.schema.json#/$defs/lifecycle", "description": "absent on a restart entry and on a project's line, which record no entity's change"},
+    "after": {"$ref": "defs.schema.json#/$defs/lifecycle", "description": "absent on a restart entry, on a project's line, and on an entry of a source, a decision, a tool or the governance, which record no lifecycle"},
     "changed": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["field"], "properties": {"field": {"$ref": "defs.schema.json#/$defs/slug"}, "before": {"$ref": "defs.schema.json#/$defs/digest"}, "after": {"$ref": "defs.schema.json#/$defs/digest"}}}, "description": "the fields of the entity the change moved that before and after do not hold, each with the digest of its value"},
     "who": {"$ref": "defs.schema.json#/$defs/text"},
     "when": {"$ref": "defs.schema.json#/$defs/timestamp"},

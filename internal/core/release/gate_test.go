@@ -25,11 +25,11 @@ type entry struct {
 	number       int
 	previous     string
 	command      string
-	// when is the entry's time; "" is one of 1 January 2026, "-" none.
 	// field and to make it an entry of the governance: it moves no lifecycle
 	// field and records field as to, on decision.
 	field, to, decision string
-	when                string
+	// when is the entry's time; "" is one of 1 January 2026, "-" none.
+	when string
 }
 
 // historyOf writes es as history.jsonl, each line numbered by its place and

@@ -7,6 +7,9 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
+// divergedFix is how a move made two ways is mended.
+const divergedFix = "abort the merge, drop one side's commit that makes its move, merge again, then run the command you want on the merge"
+
 // diverged lists each pair of entries since the merge base, neither on the
 // other's chain, that move one field of one entity from the same value to
 // different values: one move on each side of a merge, such as one rule
@@ -28,7 +31,7 @@ func diverged(file string, now Chain, since []HistoryEntry) []model.GateFinding 
 				out = append(out, gateFinding(model.GateDiverged, file, b.Line, entity,
 					fmt.Sprintf("%s is moved two ways since the merge base, on two branches: the %s entry %d (line %d) makes %s and the %s entry %d (line %d) makes %s, and the history does not say which of the two holds",
 						entity, a.Kind, a.Number, a.Line, fieldsChange(*a.Before, a.After), b.Kind, b.Number, b.Line, fieldsChange(*b.Before, b.After)),
-					"abort the merge, drop one side's commit that makes its move, merge again, then run the command you want on the merge"))
+					divergedFix))
 			}
 		}
 	}

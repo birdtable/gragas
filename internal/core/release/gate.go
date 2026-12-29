@@ -434,30 +434,69 @@ func governance(in GateIn, now Chain, since []HistoryEntry) []model.GateFinding 
 	var out []model.GateFinding
 	for i, b := range before {
 		a := after[i]
-		if a.Value == b.Value || governed(in, l, since, b.Name, a.Value) {
+		lasts := lastMoves(l, since, b.Name)
+		if other, ok := movedTwoWays(lasts, b.Name); ok {
+			out = append(out, gateFinding(model.GateDiverged, in.HistoryFile, other.Line, GovernanceEntity+b.Name,
+				fmt.Sprintf("governance.%s is moved two ways since the merge base, on two branches: entry %d (line %d) and entry %d (line %d) leave different values, and the history does not say which of the two holds",
+					b.Name, lasts[0].Number, lasts[0].Line, other.Number, other.Line),
+				divergedFix))
 			continue
 		}
-		out = append(out, gateFinding(model.GateGovernance, "rulebook.yaml", 0, "governance."+b.Name,
-			fmt.Sprintf("governance.%s is %s since the merge base (it was %s), and no entry of history.jsonl records the change on a decision the rulebook holds", b.Name, orNone(a.Value), orNone(b.Value)),
-			"put governance."+b.Name+" back as the merge base has it, then change it with gragas decision govern"))
+		// a field no entry moved and no person changed has nothing to record
+		if len(lasts) == 0 && a.Value == b.Value || governed(in, lasts, b.Name, a.Value) {
+			continue
+		}
+		msg := fmt.Sprintf("governance.%s is %s since the merge base (it was %s), and no entry of history.jsonl records the change on a decision the rulebook holds", b.Name, orNone(a.Value), orNone(b.Value))
+		fix := "put governance." + b.Name + " back as the merge base has it, then change it with gragas decision govern"
+		if a.Value == b.Value {
+			msg = fmt.Sprintf("governance.%s is %s, as at the merge base, but the last entry of history.jsonl since then does not record that value on a decision the rulebook holds", b.Name, orNone(a.Value))
+			fix = "change governance." + b.Name + " with gragas decision govern, not by hand"
+		}
+		out = append(out, gateFinding(model.GateGovernance, "rulebook.yaml", 0, "governance."+b.Name, msg, fix))
 	}
 	return out
 }
 
-// governed says an entry since the merge base records field as value: the
-// last one of that field, on a decision the rulebook holds.
-func governed(in GateIn, l links, since []HistoryEntry, field, value string) bool {
+// lastMoves is each entry since the merge base that moved field and that no
+// other one of the field reaches: one, or one of each side of a merge.
+func lastMoves(l links, since []HistoryEntry, field string) []HistoryEntry {
 	var moving []HistoryEntry
 	for _, e := range since {
 		if e.Entity == GovernanceEntity+field {
 			moving = append(moving, e)
 		}
 	}
+	return slices.DeleteFunc(slices.Clone(moving), func(e HistoryEntry) bool {
+		return slices.ContainsFunc(moving, func(m HistoryEntry) bool { return l.reaches(m, e.Digest) })
+	})
+}
+
+// movedTwoWays is the first of lasts that leaves field at another value than
+// lasts[0] does.
+func movedTwoWays(lasts []HistoryEntry, field string) (HistoryEntry, bool) {
+	left := func(e HistoryEntry) model.Digest {
+		for _, c := range e.Changed {
+			if c.Field == field {
+				return c.After
+			}
+		}
+		return ""
+	}
+	for _, e := range lasts {
+		if left(e) != left(lasts[0]) {
+			return e, true
+		}
+	}
+	return HistoryEntry{}, false
+}
+
+// governed says one of lasts records field as value, on a decision the
+// rulebook holds.
+func governed(in GateIn, lasts []HistoryEntry, field, value string) bool {
 	is := model.Digest(digest.Prefixed([]byte(value)))
-	return slices.ContainsFunc(moving, func(e HistoryEntry) bool {
+	return slices.ContainsFunc(lasts, func(e HistoryEntry) bool {
 		return slices.ContainsFunc(e.Changed, func(c model.FieldChange) bool { return c.Field == field && c.After == is }) &&
-			slices.ContainsFunc(in.Book.Decisions, func(d model.Decision) bool { return d.Slug == e.Decision }) &&
-			!slices.ContainsFunc(moving, func(m HistoryEntry) bool { return l.reaches(m, e.Digest) })
+			slices.ContainsFunc(in.Book.Decisions, func(d model.Decision) bool { return d.Slug == e.Decision })
 	})
 }
 
@@ -514,9 +553,11 @@ func youngTrial(c Chain, r model.Rule, releases []Release, now time.Time) bool {
 	return !first.IsZero() && now.Before(first.AddDate(0, 0, TrialDays))
 }
 
-// trials lists each rule on trial whose window is past (TrialPassed). The
-// governance is the merge base's: the branch never sets its own trial window
-// (a change to it is governance's finding, unless an entry records it).
+// trials lists each rule on trial whose window is past (TrialPassed), and each
+// that the merge base has on trial, the branch has active, and whose window is
+// past by the one release more that rule promote allows. The governance is the
+// merge base's: the branch never sets its own trial window (a change to it is
+// governance's finding, unless an entry records it).
 func trials(in GateIn, now Chain) []model.GateFinding {
 	g := in.Book.Identity.Governance
 	if !in.NoBase {
@@ -528,22 +569,39 @@ func trials(in GateIn, now Chain) []model.GateFinding {
 	}
 	var out []model.GateFinding
 	for _, r := range in.Book.Rules {
-		if r.Status != model.Trial {
+		promoted := r.Status == model.Active && onTrialAt(in.Base, r)
+		if r.Status != model.Trial && !promoted {
 			continue
+		}
+		window := most
+		if promoted {
+			window++ // as promote counts: at exactly the window it promotes
 		}
 		entity := "rule:" + string(r.ID)
 		if len(trialEntries(now, r)) == 0 {
 			continue // no entry put it on trial: unrecorded lists the status
 		}
-		shipped, past := TrialPassed(now, r, in.Releases, most, in.Now)
+		shipped, past := TrialPassed(now, r, in.Releases, window, in.Now)
 		if !past {
 			continue
 		}
+		fix := "gragas rule promote " + string(r.ID) + ", or gragas rule retire " + string(r.ID)
+		if promoted {
+			fix = "put " + string(r.ID) + " back as the merge base has it, then gragas rule retire " + string(r.ID)
+		}
 		out = append(out, gateFinding(model.GateTrial, "", 0, entity,
 			fmt.Sprintf("%s has shipped on trial in %d releases (%s), the governance's trial_releases is %d, and the trial is not shown to be younger than %d days", r.ID, len(shipped), strings.Join(shipped, ", "), most, TrialDays),
-			"gragas rule promote "+string(r.ID)+", or gragas rule retire "+string(r.ID)))
+			fix))
 	}
 	return out
+}
+
+// onTrialAt says book has r on trial with a window, under its id or one it was
+// renumbered from: rule promote counts none for a may rule.
+func onTrialAt(book model.Book, r model.Rule) bool {
+	return slices.ContainsFunc(book.Rules, func(b model.Rule) bool {
+		return b.Status == model.Trial && b.Strength != model.May && (b.ID == r.ID || slices.Contains(r.Aliases, b.ID))
+	})
 }
 
 // TrialShipped is the name of each of releases that shipped r on trial, in

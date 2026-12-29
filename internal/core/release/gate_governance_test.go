@@ -1,6 +1,7 @@
 package release_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 
@@ -69,5 +70,75 @@ func TestAnEntryDoesNotSetTheBranchsOwnTrialWindow(t *testing.T) {
 	got := release.Gate(in)
 	if want := []model.GateKind{model.GateTrial}; !slices.Equal(kindsOf(got), want) {
 		t.Fatalf("%v, want %v: %+v", kindsOf(got), want, got)
+	}
+}
+
+// TestARuleTheBranchPromotedIsStillHeldToTheMergeBasesWindow: a rule that the
+// merge base has on trial and the branch has active is judged by the merge
+// base's trial_releases, with the one release more that promote allows. A
+// window the branch raised, with its entry, lets promote through and not the
+// gate.
+// Risk: the branch raises its own window, promotes the rule, and no finding is
+// left.
+func TestARuleTheBranchPromotedIsStillHeldToTheMergeBasesWindow(t *testing.T) {
+	t.Parallel()
+	es := append(baseEntries(), entry{kind: "trial", entity: "rule:go.errors.1", status: model.Trial})
+	base, ds := historyOf(t, es...)
+	for shipped, want := range map[int][]model.GateKind{2: nil, 3: {model.GateTrial}} {
+		in := governedGate(t)
+		in.BaseHistory = base
+		in.History, _ = historyOf(t, append(es, governEntry("9", "longer"),
+			entry{kind: "promote", entity: "rule:go.errors.1", before: model.Trial})...)
+		in.Base.Rules = []model.Rule{{ID: "go.errors.1", Status: model.Trial}}
+		in.Book.Rules = []model.Rule{{ID: "go.errors.1", Status: model.Active}}
+		for i := range shipped {
+			in.Releases = append(in.Releases, release.Release{Name: fmt.Sprintf("v1.%d.0", i+1), Entries: ds})
+		}
+		if got := release.Gate(in); !slices.Equal(kindsOf(got), want) {
+			t.Errorf("shipped by %d: %v, want %v: %+v", shipped, kindsOf(got), want, got)
+		}
+	}
+	// a may rule is promoted with no window, so the gate counts none
+	in := governedGate(t)
+	in.BaseHistory = base
+	in.History, _ = historyOf(t, append(es, governEntry("9", "longer"),
+		entry{kind: "promote", entity: "rule:go.errors.1", before: model.Trial})...)
+	in.Base.Rules = []model.Rule{{ID: "go.errors.1", Status: model.Trial, Strength: model.May}}
+	in.Book.Rules = []model.Rule{{ID: "go.errors.1", Status: model.Active, Strength: model.May}}
+	for i := range 3 {
+		in.Releases = append(in.Releases, release.Release{Name: fmt.Sprintf("v1.%d.0", i+1), Entries: ds})
+	}
+	if got := release.Gate(in); len(got) != 0 {
+		t.Errorf("a may rule: %+v, want nothing", got)
+	}
+}
+
+// TestAFieldPutBackByHandIsAFinding: a field an entry moved and a person wrote
+// back to the merge base's value is a change with no entry.
+// Risk: the history says one value and the rulebook holds another.
+func TestAFieldPutBackByHandIsAFinding(t *testing.T) {
+	t.Parallel()
+	in := governedGate(t, governEntry("9", "longer"))
+	in.Book.Identity.Governance.TrialReleases = 2
+	got := release.Gate(in)
+	if want := []model.GateKind{model.GateGovernance}; !slices.Equal(kindsOf(got), want) {
+		t.Fatalf("%v, want %v: %+v", kindsOf(got), want, got)
+	}
+}
+
+// TestAFieldMovedTwoWaysOnTwoBranchesIsAFinding: two entries of one field,
+// neither on the other's chain, that leave two values are a merge the history
+// does not decide. Two that leave one value agree.
+// Risk: the gate takes whichever value the merge of rulebook.json kept.
+func TestAFieldMovedTwoWaysOnTwoBranchesIsAFinding(t *testing.T) {
+	t.Parallel()
+	_, ds := historyOf(t, append(baseEntries(), branchEntries()...)...)
+	fork := string(ds[len(ds)-1])
+	for other, want := range map[string][]model.GateKind{"5": {model.GateDiverged}, "9": nil} {
+		one, two := governEntry("9", "longer"), governEntry(other, "longer")
+		two.number, two.previous = 6, fork
+		if got := release.Gate(governedGate(t, one, two)); !slices.Equal(kindsOf(got), want) {
+			t.Errorf("9 and %s: %v, want %v: %+v", other, kindsOf(got), want, got)
+		}
 	}
 }

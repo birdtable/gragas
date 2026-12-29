@@ -274,9 +274,10 @@ func historyEntryOf(line []byte) (HistoryEntry, error) {
 			return HistoryEntry{}, err
 		}
 	}
-	// Only an entry of a rule has a lifecycle to leave: one of a source, a
-	// decision or the governance has no after.
-	if e.After, err = lifecycleField(o, "after", !restart && !review && strings.HasPrefix(e.Entity, "rule:")); err != nil {
+	// A source, a decision, a tool and the governance have no lifecycle, so
+	// their entries leave none.
+	none := slices.ContainsFunc([]string{"source:", "decision:", "tool:", GovernanceEntity}, func(kind string) bool { return strings.HasPrefix(e.Entity, kind) })
+	if e.After, err = lifecycleField(o, "after", !restart && !review && !none); err != nil {
 		return HistoryEntry{}, err
 	}
 	if _, has := o["before"]; has {

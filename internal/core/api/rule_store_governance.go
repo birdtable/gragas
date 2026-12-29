@@ -28,16 +28,16 @@ func PlanDecisionGovern(ctx context.Context, p port.Ports, ask model.ChangeAsk, 
 	if strings.ContainsAny(req.Value, "\r\n") {
 		return nil, &model.RuleRefused{Msg: "the value is on one line", Hint: "give it as --new-value"}
 	}
+	b, err := readRuleBook(p, ask, who, record)
+	if err != nil {
+		return nil, err
+	}
 	var fields []string
 	for _, f := range release.GovernanceFields(model.Governance{}) {
 		fields = append(fields, f.Name)
 	}
 	if !slices.Contains(fields, req.Field) {
-		return nil, &model.RuleRefused{Msg: fmt.Sprintf("%q is no field of the governance", req.Field), Hint: "give --setting " + strings.Join(fields, ", ")}
-	}
-	b, err := readRuleBook(p, ask, who, record)
-	if err != nil {
-		return nil, err
+		return nil, &model.RuleRefused{Msg: textSaid(b.names, fmt.Sprintf("%q is no field of the governance", req.Field)), Hint: "give --setting " + strings.Join(fields, ", ")}
 	}
 	held, err := b.slugs(decisionsFile, "decision_id")
 	if err != nil {
