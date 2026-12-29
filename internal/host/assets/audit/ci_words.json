@@ -1,0 +1,42 @@
+{
+  "shell_settings": [
+    "MAKEFLAGS",
+    "GNUMAKEFLAGS",
+    "MAKEFILES",
+    "SHELL",
+    "ENV",
+    "BASH_ENV",
+    "SHELLOPTS",
+    "BASHOPTS",
+    "PATH",
+    "NODE_OPTIONS"
+  ],
+  "make_settings": [
+    "MAKEFLAGS",
+    "GNUMAKEFLAGS",
+    "MAKEFILES",
+    "SHELL",
+    "PATH"
+  ],
+  "go_path_places": [
+    "GOPATH",
+    "GOENV",
+    "HOME",
+    "XDG_CONFIG_HOME"
+  ],
+  "go_path_lines": [
+    "export PATH=\"$PATH:$(go env GOPATH)/bin\"",
+    "export PATH=$PATH:$(go env GOPATH)/bin",
+    "export PATH=\"$(go env GOPATH)/bin:$PATH\"",
+    "export PATH=$(go env GOPATH)/bin:$PATH"
+  ],
+  "own_writes": [
+    "echo \"$(go env GOPATH)/bin\" >> \"$GITHUB_PATH\"",
+    "echo \"$RUNNER_TEMP/gragas-bin\" >> \"$GITHUB_PATH\"",
+    "echo \"XDG_STATE_HOME=$RUNNER_TEMP/gragas-state\" >> \"$GITHUB_ENV\""
+  ],
+  "program_ends": [
+    ".exe"
+  ],
+  "hook_first_line": "#!/bin/sh"
+}

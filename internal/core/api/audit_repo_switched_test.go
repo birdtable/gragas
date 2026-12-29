@@ -21,7 +21,7 @@ func switched(t *testing.T, base, head map[string]string) []coreapi.ConfigFindin
 // the merge base, so nothing is a first adoption.
 func switchedAudit(t *testing.T, base, head map[string]string) coreapi.RepoAudit {
 	t.Helper()
-	data, err := os.ReadFile("../../host/assets/audit/readers.yaml")
+	data, err := os.ReadFile("../../host/assets/audit/readers.json")
 	if err != nil {
 		t.Fatal(err)
 	}

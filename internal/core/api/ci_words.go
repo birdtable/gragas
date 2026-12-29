@@ -10,7 +10,7 @@ import (
 
 // CIWordsFile is the file of the Assets port that holds the words gragas looks
 // for in a project's own files.
-const CIWordsFile = "audit/ci_words.yaml"
+const CIWordsFile = "audit/ci_words.json"
 
 // CIWords are the words of CIWordsFile as the operations hold them: a caller
 // loads them and hands them on, and reaches nothing of them.

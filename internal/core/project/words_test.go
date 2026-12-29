@@ -13,7 +13,7 @@ import (
 // ciWords is the words file the product ships, as its reader takes it.
 func ciWords(t testing.TB) project.Words {
 	t.Helper()
-	data, err := fs.ReadFile(os.DirFS("../../host/assets/audit"), "ci_words.yaml")
+	data, err := fs.ReadFile(os.DirFS("../../host/assets/audit"), "ci_words.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func stated(t testing.TB, key string) string {
 // a CI file read without them is reported to hold nothing, or to hold.
 func TestAWordsFileThatCannotBeReadJudgesNothing(t *testing.T) {
 	t.Parallel()
-	_, err := project.ParseWords([]byte("shell_settings: [A]\n"))
+	_, err := project.ParseWords([]byte(`{"shell_settings": ["A"]}`))
 	if err == nil {
 		t.Fatal("a file with one list is read")
 	}

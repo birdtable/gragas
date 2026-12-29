@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/gragas/internal/model"
-	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // What a refusal quotes of a file is kept beside its sentence, so a caller can
@@ -124,31 +123,6 @@ func maskedValue(v any, mask func(string) string) any {
 		return out
 	}
 	return v
-}
-
-// syntaxWord is the YAML reader's refusal of a file, without the line its
-// finding stands at. Each word of the file it writes out is judged and masked
-// as it was read.
-type syntaxWord struct{ err *ordered.SyntaxError }
-
-func (w syntaxWord) String() string { return w.under(func(s string) string { return s }) }
-
-// A word that may hold a secret is hidden, and mask is laid on any other. Where
-// the words are not apart, mask is laid on the whole refusal too, for a name of
-// more than one word.
-func (w syntaxWord) masked(mask func(string) string) any { return w.under(mask) }
-
-func (w syntaxWord) under(mask func(string) string) string {
-	said := strings.TrimPrefix(w.err.Said(func(s string) string {
-		if model.SecretFault(s) != "" {
-			return hiddenWord
-		}
-		return mask(s)
-	}), fmt.Sprintf("line %d: ", w.err.Line))
-	if !w.err.Apart() {
-		return mask(said)
-	}
-	return said
 }
 
 // plainWord is a string a refusal quotes with its own verb.

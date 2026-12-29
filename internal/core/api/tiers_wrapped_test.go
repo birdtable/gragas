@@ -15,7 +15,7 @@ import (
 // project that wraps the scan is told it runs none.
 func TestAWrappedGitleaksCountsForTheSecretsScan(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	data, err := os.ReadFile("../../host/assets/audit/tiers.json")
 	if err != nil {
 		t.Fatal(err)
 	}

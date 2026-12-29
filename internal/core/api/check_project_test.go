@@ -225,7 +225,7 @@ func TestCheckProjectANotCheckedRowCarriesItsToolAndCount(t *testing.T) {
 	t.Parallel()
 	w, l := projectOf(t, goRules(rule("go.errors.1", "active", "task", "lint"), rule("go.errors.2", "active", "task", "gate")), map[string]string{"Taskfile.yml": taskfileWith}, "go")
 	a := asked()
-	a.Readers = coreapi.Readers{Words: coreapi.ShippedWords(), Refused: "audit/readers.yaml: bad row"}
+	a.Readers = coreapi.Readers{Words: coreapi.ShippedWords(), Refused: "audit/readers.json: bad row"}
 	got, _ := checkIn(t, w, l, a)
 	n, ok := rowOf(got, "task")
 	if !ok || n.Bindings != 2 || !strings.Contains(n.Msg, "bad row") {

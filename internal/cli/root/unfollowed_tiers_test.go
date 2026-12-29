@@ -17,7 +17,7 @@ import (
 func TestCheckEndsOnATierFindingOnlyWhereItsRuleIsFollowed(t *testing.T) {
 	t.Parallel()
 	const missing = "there is no Taskfile.yml, so there are no tiers"
-	table := readFile(t, "../../host/assets/audit/tiers.yaml")
+	table := readFile(t, "../../host/assets/audit/tiers.json")
 	for name, c := range map[string]struct {
 		table string
 		code  int
@@ -31,9 +31,9 @@ func TestCheckEndsOnATierFindingOnlyWhereItsRuleIsFollowed(t *testing.T) {
 			t.Parallel()
 			w := porttest.NewWorld(t)
 			w.SeedAssets(map[string]string{
-				coreapi.SystemsTableFile: readFile(t, "../../host/assets/audit/systems.yaml"),
-				coreapi.CIWordsFile:      readFile(t, "../../host/assets/audit/ci_words.yaml"),
-				coreapi.ReadersFile:      readFile(t, "../../host/assets/audit/readers.yaml"),
+				coreapi.SystemsTableFile: readFile(t, "../../host/assets/audit/systems.json"),
+				coreapi.CIWordsFile:      readFile(t, "../../host/assets/audit/ci_words.json"),
+				coreapi.ReadersFile:      readFile(t, "../../host/assets/audit/readers.json"),
 				coreapi.TiersFile:        c.table,
 			})
 			j, _ := releasedInit(t, nil, "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0", "--parts", "base", "--apply")

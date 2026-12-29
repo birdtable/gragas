@@ -1070,3 +1070,5 @@ changes:
     reason: "model.ExplainedRule gains Asked, the id or alias a rule was asked by where explain took several in one call. Display only."
   - step: "44e3a5acd4529b6229cecd1de8f746b459548892827602a694de03aa9eff2909"
     reason: "the pin of rulebooks and skips joined with the check words, rows and notices that landed before it: both sides stay."
+  - step: "44b32bda8dd951069e74240590ab83e8d79ca569d824ba36de65eefe7ab97102"
+    reason: "model.Tightening goes, since no reader of a bindings/ record is left"

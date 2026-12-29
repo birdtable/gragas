@@ -48,7 +48,7 @@ func TestAFlagTheShellPassesIsNotLost(t *testing.T) {
 // shippedProgramEnds is program_ends of the words file the product ships.
 func shippedProgramEnds(t *testing.T) []string {
 	t.Helper()
-	data, err := fs.ReadFile(os.DirFS("../../host/assets/audit"), "ci_words.yaml")
+	data, err := fs.ReadFile(os.DirFS("../../host/assets/audit"), "ci_words.json")
 	if err != nil {
 		t.Fatal(err)
 	}

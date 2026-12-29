@@ -114,22 +114,6 @@ func joined[T ~string](set []T) string {
 	return strings.Join(out, ", ")
 }
 
-// sub reads the mapping under k.
-func (r *reader) sub(m *ordered.Map, where, k string, required bool) *ordered.Map {
-	v, has := m.Get(k)
-	if !has {
-		if required {
-			r.refuse(m.Line, CheckShape, "%s is missing", at(where, k))
-		}
-		return nil
-	}
-	s, ok := v.(*ordered.Map)
-	if !ok {
-		r.refuse(m.KeyLine(k), CheckShape, "%s must be a mapping, and it is %s", at(where, k), r.repr(v))
-	}
-	return s
-}
-
 // format refuses a document of any format but this engine's: an older one,
 // since adapters began at format 3 and there is nothing to carry forward, and
 // a newer one, which is left as it is (store.schemas.2).

@@ -14,7 +14,7 @@ import (
 
 func shippedCounting(t *testing.T) []coreapi.Counting {
 	t.Helper()
-	data, err := os.ReadFile("../../host/assets/audit/readers.yaml")
+	data, err := os.ReadFile("../../host/assets/audit/readers.json")
 	if err != nil {
 		t.Fatal(err)
 	}

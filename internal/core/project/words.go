@@ -49,7 +49,7 @@ func (ws Words) notJudged() string { return "not judged: " + ws.Missing() }
 // ParseWords reads the words file. A list that is absent or empty, or holds
 // what is no text, is refused.
 func ParseWords(data []byte) (Words, error) {
-	v, err := ordered.ParseStrict(data)
+	v, err := ParseTable(data)
 	doc, ok := v.(*ordered.Map)
 	if err != nil {
 		return Words{}, fmt.Errorf("it cannot be read: %w", err)

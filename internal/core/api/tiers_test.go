@@ -24,9 +24,9 @@ func embedded(t *testing.T) *porttest.World {
 	t.Helper()
 	files := map[string]string{}
 	for name, path := range map[string]string{
-		coreapi.TiersFile:        "../../host/assets/audit/tiers.yaml",
-		coreapi.SystemsTableFile: "../../host/assets/audit/systems.yaml",
-		coreapi.ReadersFile:      "../../host/assets/audit/readers.yaml",
+		coreapi.TiersFile:        "../../host/assets/audit/tiers.json",
+		coreapi.SystemsTableFile: "../../host/assets/audit/systems.json",
+		coreapi.ReadersFile:      "../../host/assets/audit/readers.json",
 		coreapi.CIWordsFile:      "../../host/assets/" + coreapi.CIWordsFile,
 	} {
 		b, err := os.ReadFile(path)
@@ -215,37 +215,38 @@ func TestTheTierContractRunsNothingAndKeepsNoStamp(t *testing.T) {
 // half checked.
 func TestTheTierTableIsRefusedAsAWholeWhenItIsNotWhole(t *testing.T) {
 	t.Parallel()
-	good, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	good, err := os.ReadFile("../../host/assets/audit/tiers.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	sys, err := os.ReadFile("../../host/assets/audit/systems.yaml")
+	sys, err := os.ReadFile("../../host/assets/audit/systems.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for name, tc := range map[string]struct{ from, to, want string }{
-		"no in_play files":   {"  files: [go.mod]\n", "  files: []\n", "has no in_play files"},
-		"no in_play mapping": {"in_play:\n", "played:\n", "has no in_play files"},
-		"a tier gone":        {"  - name: release\n    members: []\n    whole: true\n", "", "names 3 tiers"},
+
+		"no in_play files":   {`"files": ["go.mod"]`, `"files": []`, "has no in_play files"},
+		"no in_play mapping": {`"in_play": `, `"played": `, "has no in_play files"},
+		"a tier gone":        {`, {"name": "release", "members": [], "whole": true}`, "", "names 3 tiers"},
 		// The land entry: the land job's task and the tiers it calls, the hook's among them.
-		"no land entry":          {"land:\n  task: landing\n  calls: [pre-push, full]\n", "", "has no land mapping"},
-		"a land with no task":    {"  task: landing\n", "  task: ''\n", "needs a task and the tiers"},
-		"a land with no calls":   {"  calls: [pre-push, full]\n", "  calls: []\n", "needs a task and the tiers"},
-		"a land call no tier":    {"  calls: [pre-push, full]\n", "  calls: [pre-push, nightly]\n", "\"nightly\", which is not a tier"},
-		"a land call twice":      {"  calls: [pre-push, full]\n", "  calls: [pre-push, pre-push]\n", "is named twice"},
-		"a land without push":    {"  calls: [pre-push, full]\n", "  calls: [full]\n", "does not call pre-push"},
-		"a land rule no rule id": {"  land: gates.command.1\n", "  land: gates\n", "is not a rule id"},
-		"a hook of no tier":      {"  calls: [\"task pre-push\"]\n", "  calls: [\"make check\"]\n", "its hook calls no tier of the table"},
-		"a bad rule id":          {"tier: gates.command.1", "tier: gates", "is not a rule id"},
-		"no taskfile names":      {"\ntaskfiles: [", "\nother: [", "names no taskfiles"},
-		"a member no id":         {"{id: tidy,", "{id: '',", "needs an id"},
-		"a flag no rule":         {", flag_rule: gates.command.22", "", "needs an id"},
-		"a tier misnamed":        {"name: pre-commit", "name: precommit", "want \"pre-commit\""},
+		"no land entry":          {`"land": {"task": "landing", "calls": ["pre-push", "full"]}, `, "", "has no land mapping"},
+		"a land with no task":    {`"task": "landing"`, `"task": ""`, "needs a task and the tiers"},
+		"a land with no calls":   {`"calls": ["pre-push", "full"]`, `"calls": []`, "needs a task and the tiers"},
+		"a land call no tier":    {`"calls": ["pre-push", "full"]`, `"calls": ["pre-push", "nightly"]`, "\"nightly\", which is not a tier"},
+		"a land call twice":      {`"calls": ["pre-push", "full"]`, `"calls": ["pre-push", "pre-push"]`, "is named twice"},
+		"a land without push":    {`"calls": ["pre-push", "full"]`, `"calls": ["full"]`, "does not call pre-push"},
+		"a land rule no rule id": {`"land": "gates.command.1"`, `"land": "gates"`, "is not a rule id"},
+		"a hook of no tier":      {`"calls": ["task pre-push"]`, `"calls": ["make check"]`, "its hook calls no tier of the table"},
+		"a bad rule id":          {`"tier": "gates.command.1"`, `"tier": "gates"`, "is not a rule id"},
+		"no taskfile names":      {`"taskfiles": [`, `"other": [`, "names no taskfiles"},
+		"a member no id":         {`{"id": "tidy",`, `{"id": "",`, "needs an id"},
+		"a flag no rule":         {`, "flag_rule": "gates.command.22"`, "", "needs an id"},
+		"a tier misnamed":        {`"name": "pre-commit"`, `"name": "precommit"`, "want \"pre-commit\""},
 		// Only the commit tier may carry the staged-inputs shape of skip.
-		"the push tier staged": {"  - name: pre-push\n", "  - name: pre-push\n    staged: true\n", "only the commit tier may carry"},
+		"the push tier staged": {`"name": "pre-push"`, `"name": "pre-push", "staged": true`, "only the commit tier may carry"},
 	} {
 		w := porttest.NewWorld(t)
-		w.SeedAssets(map[string]string{coreapi.TiersFile: strings.Replace(string(good), tc.from, tc.to, 1), coreapi.SystemsTableFile: string(sys)})
+		w.SeedAssets(map[string]string{coreapi.TiersFile: strings.Replace(asJSON(string(good)), tc.from, tc.to, 1), coreapi.SystemsTableFile: string(sys)})
 		r := coreapi.LoadTiers(w.Ports().Assets)
 		if r.Refused == "" || !strings.Contains(r.Refused, tc.want) || r.Count() != 0 {
 			t.Errorf("%s: TierTable = %+v, want refused with %q and no tiers", name, r, tc.want)
@@ -582,14 +583,14 @@ func TestAKeyThatStopsACallOrItsCalleeIsAFindingAndTheMemberCountsForNothing(t *
 func TestTheTaskfileNamesAreGoTasksEight(t *testing.T) {
 	t.Parallel()
 	want := []string{"Taskfile.yml", "taskfile.yml", "Taskfile.yaml", "taskfile.yaml", "Taskfile.dist.yml", "taskfile.dist.yml", "Taskfile.dist.yaml", "taskfile.dist.yaml"}
-	data, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	data, err := os.ReadFile("../../host/assets/audit/tiers.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := taskfileNames(t, string(data)); !slices.Equal(got, want) {
-		t.Errorf("tiers.yaml's taskfiles are %v, go-task v3.54.0's are %v", got, want)
+		t.Errorf("tiers.json's taskfiles are %v, go-task v3.54.0's are %v", got, want)
 	}
-	if got := taskfileNames(t, strings.Replace(string(data), "taskfile.yml, ", "", 1)); slices.Equal(got, want) {
+	if got := taskfileNames(t, strings.Replace(asJSON(string(data)), `"taskfile.yml", `, "", 1)); slices.Equal(got, want) {
 		t.Error("the table with taskfile.yml taken out still equals go-task's eight: the test holds nothing")
 	}
 }
@@ -609,7 +610,7 @@ func taskfileNames(t *testing.T, text string) []string {
 // platform_only row is the one place the rule says which system a task declared for one system lists.
 func TestTheTierTableNamesThePlatformOnlySystem(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	data, err := os.ReadFile("../../host/assets/audit/tiers.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -630,22 +631,23 @@ func TestTheTierTableNamesThePlatformOnlySystem(t *testing.T) {
 // Planted failure: tierRows no longer reads platform_only (every row below but the control turns the same).
 func TestThePlatformOnlyRowOfTheTableIsWhatExcusesATaskDeclaredForOneSystem(t *testing.T) {
 	t.Parallel()
-	b, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	b, err := os.ReadFile("../../host/assets/audit/tiers.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	const row, vet = "platform_only: linux\n", `{id: vet, rule: go.cycle.2, all: ["go vet"], tree: true`
-	if !strings.Contains(string(b), row) || !strings.Contains(string(b), vet) {
+	const row, vet = `"platform_only": "linux", `, `{"id": "vet", "rule": "go.cycle.2", "all": ["go vet"], "tree": true`
+	table := asJSON(string(b))
+	if !strings.Contains(table, row) || !strings.Contains(table, vet) {
 		t.Fatalf("the table has no %q or no %q to edit", row, vet)
 	}
-	listed := strings.Replace(string(b), vet, vet+", linux_only: true", 1)
+	listed := strings.Replace(table, vet, vet+`, "linux_only": true`, 1)
 	const task = "version: '3'\ntasks:\n  pre-push:\n    cmds:\n      - task: ns\n  ns:\n    platforms: [linux]\n" +
 		"    vars:\n      PLATFORMS_WHY: \"needs a PID namespace, which only one system has\"\n    cmds:\n      - go vet ./...\n"
 	platformsFinding := func(table string) bool {
 		files := map[string]string{coreapi.TiersFile: table}
 		for name, path := range map[string]string{
-			coreapi.SystemsTableFile: "../../host/assets/audit/systems.yaml",
-			coreapi.ReadersFile:      "../../host/assets/audit/readers.yaml",
+			coreapi.SystemsTableFile: "../../host/assets/audit/systems.json",
+			coreapi.ReadersFile:      "../../host/assets/audit/readers.json",
 		} {
 			d, err := os.ReadFile(path)
 			if err != nil {
@@ -669,7 +671,7 @@ func TestThePlatformOnlyRowOfTheTableIsWhatExcusesATaskDeclaredForOneSystem(t *t
 	}{
 		"control: the row names linux": {listed, false},
 		"the row is taken out":         {strings.Replace(listed, row, "", 1), true},
-		"the row names another system": {strings.Replace(listed, row, "platform_only: darwin\n", 1), true},
+		"the row names another system": {strings.Replace(listed, row, `"platform_only": "darwin", `, 1), true},
 	} {
 		if got := platformsFinding(c.table); got != c.red {
 			t.Errorf("%s: a platforms finding = %v, want %v", name, got, c.red)

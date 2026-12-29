@@ -21,8 +21,8 @@ func TestCheckStatusAndExplainSayTheSameOfAnEntryForATierRule(t *testing.T) {
 	const rule = "std.errors.2"
 	w := porttest.NewWorld(t)
 	w.SeedAssets(map[string]string{
-		coreapi.SystemsTableFile: readFile(t, "../../host/assets/audit/systems.yaml"),
-		coreapi.TiersFile:        strings.ReplaceAll(readFile(t, "../../host/assets/audit/tiers.yaml"), "gates.command.1", rule),
+		coreapi.SystemsTableFile: readFile(t, "../../host/assets/audit/systems.json"),
+		coreapi.TiersFile:        strings.ReplaceAll(readFile(t, "../../host/assets/audit/tiers.json"), "gates.command.1", rule),
 	})
 	tiers := coreapi.LoadTiers(w.Ports().Assets)
 	if tiers.Refused != "" {

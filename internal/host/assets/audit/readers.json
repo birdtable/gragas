@@ -1,0 +1,712 @@
+{
+  "readers": [
+    {
+      "tool": "golangci-lint",
+      "files": [
+        ".golangci.json",
+        ".golangci.toml",
+        ".golangci.yaml",
+        ".golangci.yml",
+        ".golangci.properties",
+        ".golangci.props",
+        ".golangci.prop",
+        ".golangci.hcl",
+        ".golangci.tfvars",
+        ".golangci.dotenv",
+        ".golangci.env",
+        ".golangci.ini"
+      ],
+      "kind": "count-only",
+      "counted": {
+        "fold_keys": true,
+        "exclusions": [
+          [
+            "linters",
+            "exclusions",
+            "rules"
+          ],
+          [
+            "linters",
+            "exclusions",
+            "paths"
+          ],
+          [
+            "formatters",
+            "exclusions",
+            "paths"
+          ],
+          [
+            "linters",
+            "exclusions",
+            "presets"
+          ],
+          [
+            "issues",
+            "exclude-rules"
+          ],
+          [
+            "issues",
+            "exclude"
+          ],
+          [
+            "issues",
+            "exclude-dirs"
+          ],
+          [
+            "issues",
+            "exclude-files"
+          ],
+          [
+            "run",
+            "skip-dirs"
+          ],
+          [
+            "run",
+            "skip-files"
+          ]
+        ],
+        "loosening": [
+          {
+            "at": [
+              "linters",
+              "exclusions",
+              "generated"
+            ],
+            "unless": "strict"
+          },
+          {
+            "at": [
+              "linters",
+              "exclusions",
+              "paths-except"
+            ],
+            "unless": "[]"
+          },
+          {
+            "at": [
+              "run",
+              "tests"
+            ],
+            "unless": "true"
+          },
+          {
+            "at": [
+              "run",
+              "issues-exit-code"
+            ],
+            "unless": "1"
+          },
+          {
+            "at": [
+              "issues",
+              "new"
+            ],
+            "unless": "false"
+          },
+          {
+            "at": [
+              "issues",
+              "new-from-rev"
+            ],
+            "unless": ""
+          },
+          {
+            "at": [
+              "issues",
+              "new-from-merge-base"
+            ],
+            "unless": ""
+          },
+          {
+            "at": [
+              "issues",
+              "new-from-patch"
+            ],
+            "unless": ""
+          }
+        ],
+        "directive": "nolint"
+      },
+      "comment_lists": {
+        "nolint": "colon"
+      },
+      "sets": {
+        "default": [
+          "linters",
+          "default"
+        ],
+        "enable": [
+          "linters",
+          "enable"
+        ],
+        "disable": [
+          "linters",
+          "disable"
+        ],
+        "unset": "standard",
+        "every": "all",
+        "of": {
+          "none": [],
+          "standard": [
+            "errcheck",
+            "govet",
+            "ineffassign",
+            "staticcheck",
+            "unused"
+          ],
+          "all": [
+            "arangolint",
+            "asasalint",
+            "asciicheck",
+            "bidichk",
+            "bodyclose",
+            "canonicalheader",
+            "clickhouselint",
+            "containedctx",
+            "contextcheck",
+            "copyloopvar",
+            "cyclop",
+            "decorder",
+            "depguard",
+            "dogsled",
+            "dupl",
+            "dupword",
+            "durationcheck",
+            "embeddedstructfieldcheck",
+            "errcheck",
+            "errchkjson",
+            "errname",
+            "errorlint",
+            "err113",
+            "exhaustive",
+            "exhaustruct",
+            "exhaustruct_v5",
+            "exptostd",
+            "fatcontext",
+            "forbidigo",
+            "forcetypeassert",
+            "funcorder",
+            "funlen",
+            "ginkgolinter",
+            "gocheckcompilerdirectives",
+            "gochecknoglobals",
+            "gochecknoinits",
+            "gochecksumtype",
+            "gocognit",
+            "goconst",
+            "gocritic",
+            "gocyclo",
+            "godoclint",
+            "godot",
+            "godox",
+            "goheader",
+            "gomoddirectives",
+            "gomodguard",
+            "gomodguard_v2",
+            "goprintffuncname",
+            "gosec",
+            "gosmopolitan",
+            "govet",
+            "grouper",
+            "iface",
+            "importas",
+            "inamedparam",
+            "ineffassign",
+            "interfacebloat",
+            "intrange",
+            "iotamixing",
+            "ireturn",
+            "lll",
+            "loggercheck",
+            "maintidx",
+            "makezero",
+            "mirror",
+            "misspell",
+            "mnd",
+            "modernize",
+            "musttag",
+            "nakedret",
+            "nestif",
+            "nilerr",
+            "nilnesserr",
+            "nilnil",
+            "nlreturn",
+            "noctx",
+            "noinlineerr",
+            "nolintlint",
+            "nonamedreturns",
+            "nosprintfhostport",
+            "paralleltest",
+            "perfsprint",
+            "prealloc",
+            "predeclared",
+            "promlinter",
+            "protogetter",
+            "reassign",
+            "recvcheck",
+            "revive",
+            "rowserrcheck",
+            "sloglint",
+            "spancheck",
+            "sqlclosecheck",
+            "staticcheck",
+            "tagalign",
+            "tagliatelle",
+            "testableexamples",
+            "testifylint",
+            "testpackage",
+            "thelper",
+            "tparallel",
+            "unconvert",
+            "unparam",
+            "unqueryvet",
+            "unused",
+            "usestdlibvars",
+            "usetesting",
+            "varnamelen",
+            "wastedassign",
+            "whitespace",
+            "wrapcheck",
+            "wsl",
+            "wsl_v5",
+            "zerologlint"
+          ]
+        }
+      }
+    },
+    {
+      "tool": "tsc",
+      "kind": "count-only",
+      "counted": {
+        "directives": [
+          {
+            "kind": "ts-ignore",
+            "words": [
+              "@ts-ignore",
+              "@ts-expect-error"
+            ],
+            "after": [
+              "//"
+            ],
+            "files": [
+              "*.js",
+              "*.jsx",
+              "*.mjs",
+              "*.cjs",
+              "*.ts",
+              "*.tsx",
+              "*.mts",
+              "*.cts",
+              "*.vue",
+              "*.svelte",
+              "*.astro"
+            ]
+          },
+          {
+            "kind": "ts-ignore",
+            "words": [
+              "@ts-ignore",
+              "@ts-expect-error"
+            ],
+            "after": [
+              "/*",
+              "line"
+            ],
+            "between": "stars",
+            "closed": true,
+            "files": [
+              "*.js",
+              "*.jsx",
+              "*.mjs",
+              "*.cjs",
+              "*.ts",
+              "*.tsx",
+              "*.mts",
+              "*.cts",
+              "*.vue",
+              "*.svelte",
+              "*.astro"
+            ]
+          },
+          {
+            "kind": "ts-nocheck",
+            "words": [
+              "@ts-nocheck"
+            ],
+            "after": [
+              "//"
+            ],
+            "leading": true,
+            "whole_word": true,
+            "any_case": true,
+            "files": [
+              "*.js",
+              "*.jsx",
+              "*.mjs",
+              "*.cjs",
+              "*.ts",
+              "*.tsx",
+              "*.mts",
+              "*.cts",
+              "*.vue",
+              "*.svelte",
+              "*.astro"
+            ]
+          },
+          {
+            "kind": "ts-nocheck",
+            "words": [
+              "@ts-nocheck:"
+            ],
+            "after": [
+              "//"
+            ],
+            "leading": true,
+            "any_case": true,
+            "files": [
+              "*.js",
+              "*.jsx",
+              "*.mjs",
+              "*.cjs",
+              "*.ts",
+              "*.tsx",
+              "*.mts",
+              "*.cts",
+              "*.vue",
+              "*.svelte",
+              "*.astro"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "tool": "eslint",
+      "files": [
+        "eslint.config.js",
+        "eslint.config.mjs",
+        "eslint.config.cjs",
+        "eslint.config.ts",
+        "eslint.config.mts",
+        "eslint.config.cts"
+      ],
+      "kind": "entries",
+      "counted": {
+        "directives": [
+          {
+            "kind": "eslint-disable",
+            "words": [
+              "eslint-disable",
+              "eslint-disable-line",
+              "eslint-disable-next-line"
+            ],
+            "after": [
+              "/*"
+            ],
+            "whole_word": true,
+            "files": [
+              "*.js",
+              "*.jsx",
+              "*.mjs",
+              "*.cjs",
+              "*.ts",
+              "*.tsx",
+              "*.mts",
+              "*.cts",
+              "*.vue",
+              "*.svelte",
+              "*.astro"
+            ]
+          },
+          {
+            "kind": "eslint-disable",
+            "words": [
+              "eslint-disable-line",
+              "eslint-disable-next-line"
+            ],
+            "after": [
+              "//"
+            ],
+            "whole_word": true,
+            "files": [
+              "*.js",
+              "*.jsx",
+              "*.mjs",
+              "*.cjs",
+              "*.ts",
+              "*.tsx",
+              "*.mts",
+              "*.cts",
+              "*.vue",
+              "*.svelte",
+              "*.astro"
+            ]
+          },
+          {
+            "kind": "eslint-disable",
+            "words": [
+              "eslint-disable",
+              "eslint-disable-line",
+              "eslint-disable-next-line"
+            ],
+            "after": [
+              "<!--"
+            ],
+            "whole_word": true,
+            "files": [
+              "*.vue",
+              "*.svelte"
+            ]
+          },
+          {
+            "kind": "eslint rule",
+            "words": [
+              "eslint "
+            ],
+            "after": [
+              "/*"
+            ],
+            "files": [
+              "*.js",
+              "*.jsx",
+              "*.mjs",
+              "*.cjs",
+              "*.ts",
+              "*.tsx",
+              "*.mts",
+              "*.cts",
+              "*.vue",
+              "*.svelte",
+              "*.astro"
+            ]
+          }
+        ]
+      },
+      "comment_lists": {
+        "eslint-disable": "space",
+        "eslint rule": "settings"
+      }
+    },
+    {
+      "tool": "go",
+      "kind": "no-config"
+    },
+    {
+      "tool": "ast-grep",
+      "kind": "count-only",
+      "counted": {
+        "directives": [
+          {
+            "kind": "ast-grep-ignore",
+            "words": [
+              "ast-grep-ignore"
+            ],
+            "after": [
+              "//",
+              "/*",
+              "#",
+              "<!--"
+            ],
+            "between": "non-letters",
+            "files": [
+              "*.js",
+              "*.jsx",
+              "*.mjs",
+              "*.cjs",
+              "*.ts",
+              "*.tsx",
+              "*.mts",
+              "*.cts",
+              "*.vue",
+              "*.svelte",
+              "*.astro",
+              "*.go",
+              "*.html",
+              "*.htm",
+              "*.css",
+              "*.sh",
+              "*.bash",
+              "*.yml",
+              "*.yaml"
+            ]
+          }
+        ],
+        "nested_patterns": [
+          ".gitignore",
+          ".ignore"
+        ]
+      },
+      "comment_lists": {
+        "ast-grep-ignore": "colon"
+      }
+    },
+    {
+      "tool": "conftest",
+      "files": [
+        "conftest.toml"
+      ],
+      "beside": [
+        "conftest.json",
+        "conftest.yaml",
+        "conftest.yml",
+        "conftest.properties",
+        "conftest.props",
+        "conftest.prop",
+        "conftest.hcl",
+        "conftest.tfvars",
+        "conftest.dotenv",
+        "conftest.env",
+        "conftest.ini"
+      ],
+      "kind": "entries",
+      "project": true,
+      "target": "config"
+    },
+    {
+      "tool": "gitleaks",
+      "kind": "count-only",
+      "counted": {
+        "directives": [
+          {
+            "kind": "gitleaks\u003aallow",
+            "words": [
+              "gitleaks\u003aallow"
+            ],
+            "after": [
+              "any"
+            ],
+            "files": [
+              "*"
+            ]
+          }
+        ],
+        "ignore_files": [
+          ".gitleaksignore"
+        ],
+        "ignore_flags": [
+          "--gitleaks-ignore-path",
+          "--baseline-path",
+          "-i",
+          "-b"
+        ]
+      },
+      "comment_lists": {
+        ".gitleaksignore": "fingerprint"
+      }
+    },
+    {
+      "tool": "prettier",
+      "kind": "count-only",
+      "counted": {
+        "ignore_patterns": [
+          ".prettierignore",
+          ".gitignore"
+        ],
+        "ignore_flags": [
+          "--ignore-path"
+        ]
+      }
+    },
+    {
+      "tool": "stylelint",
+      "kind": "count-only",
+      "counted": {
+        "ignore_patterns": [
+          ".stylelintignore"
+        ],
+        "ignore_flags": [
+          "--ignore-path",
+          "-i",
+          "--ignore-pattern"
+        ]
+      }
+    },
+    {
+      "tool": "html-validate",
+      "kind": "count-only",
+      "counted": {
+        "nested_patterns": [
+          ".htmlvalidateignore"
+        ]
+      }
+    },
+    {
+      "tool": "task",
+      "files": [
+        "Taskfile.yml",
+        "taskfile.yml",
+        "Taskfile.yaml",
+        "taskfile.yaml",
+        "Taskfile.dist.yml",
+        "taskfile.dist.yml",
+        "Taskfile.dist.yaml",
+        "taskfile.dist.yaml"
+      ],
+      "kind": "task-names"
+    },
+    {
+      "tool": "goreleaser",
+      "files": [
+        ".goreleaser.yaml",
+        ".goreleaser.yml"
+      ],
+      "kind": "yaml-keys"
+    },
+    {
+      "tool": "changie",
+      "files": [
+        ".changie.yaml",
+        ".changie.yml"
+      ],
+      "kind": "yaml-keys"
+    },
+    {
+      "tool": "gragas",
+      "files": [
+        ".golangci.json",
+        ".golangci.toml",
+        ".golangci.yaml",
+        ".golangci.yml",
+        ".golangci.properties",
+        ".golangci.props",
+        ".golangci.prop",
+        ".golangci.hcl",
+        ".golangci.tfvars",
+        ".golangci.dotenv",
+        ".golangci.env",
+        ".golangci.ini"
+      ],
+      "kind": "os-files",
+      "host": "linters.settings.depguard.rules.os-host.files",
+      "slots": [
+        "linters.settings.depguard.rules.os-host.files",
+        "linters.settings.depguard.rules.no-os-packages.files"
+      ],
+      "slot_kind": "platform-library"
+    },
+    {
+      "tool": "gragas",
+      "files": [
+        ".golangci.json",
+        ".golangci.toml",
+        ".golangci.yaml",
+        ".golangci.yml",
+        ".golangci.properties",
+        ".golangci.props",
+        ".golangci.prop",
+        ".golangci.hcl",
+        ".golangci.tfvars",
+        ".golangci.dotenv",
+        ".golangci.env",
+        ".golangci.ini"
+      ],
+      "kind": "os-boundary",
+      "host": "linters.settings.depguard.rules.os-host.files",
+      "slots": [
+        "linters.settings.depguard.rules.os-host.files",
+        "linters.settings.depguard.rules.no-os-packages.files"
+      ],
+      "slot_kind": "platform-library"
+    }
+  ]
+}

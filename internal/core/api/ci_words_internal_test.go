@@ -12,7 +12,7 @@ import (
 
 // ShippedWords is the words file the product ships, as its reader takes it.
 func ShippedWords() CIWords {
-	data, err := os.ReadFile("../../host/assets/audit/ci_words.yaml")
+	data, err := os.ReadFile("../../host/assets/audit/ci_words.json")
 	if err != nil {
 		panic(err)
 	}

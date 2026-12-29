@@ -58,7 +58,7 @@ type Tier struct {
 
 // Tiers is the tier table: the tiers by name and what each holds, the files a
 // pre-push hook may be in, and the rule each kind of finding cites. It is data
-// (internal/host/assets/audit/tiers.yaml); this package names no tool in it.
+// (internal/host/assets/audit/tiers.json); this package names no tool in it.
 type Tiers struct {
 	Tiers []Tier
 	// InPlay is the files of which one is at the root of a tree the table is held against; none asks every tree.

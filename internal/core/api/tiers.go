@@ -16,11 +16,11 @@ import (
 
 // TiersFile is the file of the Assets port that holds the tier table the
 // tier contract is read against.
-const TiersFile = "audit/tiers.yaml"
+const TiersFile = "audit/tiers.json"
 
 // SystemsTableFile is the file of the Assets port that holds the GOOS/GOARCH
 // pairs a declared system may be.
-const SystemsTableFile = "audit/systems.yaml"
+const SystemsTableFile = "audit/systems.json"
 
 // SystemsFile is where a repository declares the systems it builds for, until
 // `gragas resolve` is built: the names (`os/arch`) separated by spaces or
@@ -76,7 +76,7 @@ func LoadTiers(a port.Assets) TierTable {
 // id, and a land entry whose task calls tiers of the table, the hook's among
 // them.
 func tierRows(data []byte) (audit.Tiers, error) {
-	v, err := ordered.ParseStrict(data)
+	v, err := project.ParseTable(data)
 	doc, ok := v.(*ordered.Map)
 	if err != nil || !ok {
 		return audit.Tiers{}, fmt.Errorf("it is no mapping: %w", err)
@@ -241,7 +241,7 @@ func ruleID(s string) bool {
 
 // knownSystems is the pairs of the table, each "os/arch".
 func knownSystems(data []byte) ([]string, error) {
-	v, err := ordered.ParseStrict(data)
+	v, err := project.ParseTable(data)
 	doc, ok := v.(*ordered.Map)
 	if err != nil || !ok {
 		return nil, fmt.Errorf("it is no mapping: %w", err)

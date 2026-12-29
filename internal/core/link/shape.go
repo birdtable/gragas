@@ -9,16 +9,20 @@ import (
 
 // The forms a text value must have, and how a person is told each.
 const (
-	slugSays   = "lowercase letters and digits in words joined by -"
-	semverSays = "major.minor.patch"
-	wordSays   = "one word of letters, digits and . _ / -"
+	slugSays = "lowercase letters and digits in words joined by -"
 )
 
 var (
 	slugForm = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
-	wordForm = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/-]*$`)
 	stepForm = regexp.MustCompile(`^\.{0,2}[A-Za-z0-9_-][A-Za-z0-9._-]*$`)
+
+	// subjectForm is a rule id as the format schema holds one
+	// (defs.schema.json, id).
+	subjectForm = regexp.MustCompile(`^[a-z]+\.[a-z0-9]+(?:-[a-z0-9]+)*\.[1-9][0-9]*$`)
 )
+
+// IsRuleID says s has the form of a rule id.
+func IsRuleID(s string) bool { return subjectForm.MatchString(s) }
 
 // relative reads a slash-separated path below the config set: no leading
 // slash, no drive, no backslash, and no step that is . or ..

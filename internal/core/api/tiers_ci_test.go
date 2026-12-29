@@ -16,7 +16,7 @@ import (
 // or one that lands by a CI gragas cannot read is told it does not.
 func TestTheLandTaskIsHeldToACIJob(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile("../../host/assets/audit/tiers.yaml")
+	data, err := os.ReadFile("../../host/assets/audit/tiers.json")
 	if err != nil {
 		t.Fatal(err)
 	}

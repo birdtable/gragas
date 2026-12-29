@@ -35,7 +35,7 @@ func TestAPluginWithNoPresetAndNoReaderIsNotReleased(t *testing.T) {
 			t.Parallel()
 			w, ask := ownerWorld(t, "package wrap\n")
 			assets := fixtureAssets(t)
-			assets[coreapi.ReadersFile] = c.rows
+			assets[coreapi.ReadersFile] = asJSON(c.rows)
 			w.SeedAssets(assets)
 			p := porttest.NewStandinPlugin()
 			p.Facts.Name, p.Facts.Tool, p.Facts.Extends = tool, tool, true

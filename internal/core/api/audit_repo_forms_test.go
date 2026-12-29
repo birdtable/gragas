@@ -17,7 +17,7 @@ import (
 // file left out, a word matched without its case where the tool keeps it.
 func TestEachShippedIgnoreCommentIsCounted(t *testing.T) {
 	t.Parallel()
-	data, err := os.ReadFile("../../host/assets/audit/readers.yaml")
+	data, err := os.ReadFile("../../host/assets/audit/readers.json")
 	if err != nil {
 		t.Fatal(err)
 	}

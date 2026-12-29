@@ -77,22 +77,6 @@ type Book struct {
 	Vocabulary Vocabulary `json:"-"`
 }
 
-// Tightening is one bindings/ record as link reads it: a binding a rulebook
-// holds a rule it borrowed to, a parent's rule in an overlay or an imported
-// one (S34, S70). Its subject is the borrowed rule's id; the rulebook's own
-// prefix is the folder it is written in, never the id.
-type Tightening struct {
-	// Path is the record's file, relative to the book's folder.
-	Path string
-	// Subject is the borrowed rule's id.
-	Subject RuleID
-	// Binding is the binding, in the keys of a rule's binding.
-	Binding Binding
-	// Text is the record as the file holds it, for a change to name what it
-	// replaces.
-	Text string
-}
-
 // Opaque is a file kept opaque: its path below the book's folder, the digest
 // of its bytes ("sha256:" and the sum in lower-case hex) and the bytes as they
 // are. Nothing in it is read or checked by the format context; the context
