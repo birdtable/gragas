@@ -228,7 +228,7 @@ func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testin
 	rows := "format: 2\ntools:\n  - name: golangci-lint\n    version: 2.1.6\n    tested: true\n"
 
 	w, root := completedHolding(t, tag, map[string]string{stateFile: jsonLine(rows)})
-	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine(parentList))
 	got, err := fetch(w, root, day("2026-12-09"))
 	now, _ := w.File(root, stateFile)
 	if err != nil || got.State != model.FetchPlaced || got.Withdrawn == nil || got.Withdrawn.Commit == "" || got.Withdrawn.Cached {
@@ -251,12 +251,12 @@ func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testin
 	}
 
 	w, root = completedHolding(t, tag, nil)
-	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine(parentList))
 	if _, err := fetch(w, root, day("2026-12-09")); err != nil {
 		t.Fatal(err)
 	}
 	kept, _ := w.File(root, stateFile)
-	w.CommitTip(parentSource, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine("format: 1\nwithdrawn: []\n"))
 	_, err = fetch(w, root, day("2026-12-10"))
 	if r, ok := coreapi.AsRefusal(err); !ok || r.Word() != model.Refused || !strings.Contains(r.Observed(), "no longer withdraws 0.8.0") {
 		t.Errorf("a list that drops a withdrawal: %v; want refused", err)
@@ -266,7 +266,7 @@ func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testin
 	}
 
 	w, root = completedWith(t, tag)
-	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine(parentList))
 	if got, err := fetch(w, root, coreapi.FetchAsk{Today: day("2026-12-09").Today}); err != nil || got.State != model.FetchPlaced || got.Withdrawn != nil {
 		t.Errorf("no state file: %+v, %v; want the parent placed and no list read", got, err)
 	}
@@ -275,7 +275,7 @@ func TestFetchParentKeepsTheParentsWithdrawnListAndTheDayItWasReadLive(t *testin
 	}
 
 	w, root = completedHolding(t, tag, map[string]string{stateFile: jsonLine("format: 99\n")})
-	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine(parentList))
 	if _, err := fetch(w, root, day("2026-12-09")); err == nil {
 		t.Error("a newer file: no error; want it not ready")
 	}
@@ -300,7 +300,7 @@ func TestAParentsListAndAProjectsListShareOneStateFileWithoutSpeakingForEachOthe
 	other := jsonLine("format: 2\nwithdrawn:\n  - source: elsewhere\n    read: \"2026-12-08\"\n    releases:\n      - 1.0.1\n")
 
 	w, root := completedHolding(t, tag, map[string]string{stateFile: other})
-	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine(parentList))
 	if got, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask); err != nil || got.Withdrawn == nil || got.Withdrawn.Cached || got.Withdrawn.Commit == "" {
 		t.Fatalf("a project's list read yesterday: %+v, %v; want the parent's list read live", got, err)
 	}
@@ -312,7 +312,7 @@ func TestAParentsListAndAProjectsListShareOneStateFileWithoutSpeakingForEachOthe
 	}
 
 	w, root = completedHolding(t, tag, map[string]string{stateFile: jsonLine("format: 1\nwithdrawn:\n  - {source: old, read: \"2026-12-08\"}\n")})
-	w.CommitTip(parentSource, "withdrawn.yaml", parentList)
+	w.CommitTip(parentSource, "withdrawn.json", jsonLine(parentList))
 	if _, err := coreapi.FetchParent(ctx, w.Ports(), root, parentReleases(w), ask); err != nil {
 		t.Fatal(err)
 	}

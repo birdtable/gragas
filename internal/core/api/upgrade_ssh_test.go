@@ -60,7 +60,7 @@ func TestAnUpgradeOfAnSSHSourceGoesThroughACloneAndBack(t *testing.T) {
 				w.SeedRelease(from, "v"+v, files(v))
 				w.SeedTag(from, "v"+v, commit, porttest.TagMessage("fixture-parent", v, hash(v)))
 			}
-			w.CommitTip(from, "withdrawn.yaml", noneOut)
+			w.CommitTip(from, "withdrawn.json", jsonLine(noneOut))
 		}
 	}
 	w := upWorld(t, u)

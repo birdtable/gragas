@@ -125,7 +125,7 @@ func withdrawAtSource(t *testing.T, env map[string]string, source string) {
 	gitIn(t, work, env, "clone", "-q", source, ".")
 	gittest.SetConfig(t, work, "gc.auto", "0")
 	gittest.SetConfig(t, work, "maintenance.auto", "false")
-	write(t, work, "withdrawn.yaml", "format: 1\nwithdrawn:\n  - release: 1.0.0\n    reason: "+withdrawReason+"\n    date: 2026-11-20\n")
+	write(t, work, "withdrawn.json", `{"format": 1, "withdrawn": [{"release": "1.0.0", "reason": "`+withdrawReason+`", "date": "2026-11-20"}]}`)
 	commitAll(t, work, env)
 	gitIn(t, work, env, "push", "-q", "origin", "HEAD")
 }

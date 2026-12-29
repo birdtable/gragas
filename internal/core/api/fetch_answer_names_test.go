@@ -31,7 +31,7 @@ func TestAFetchAnswersWithNoListedName(t *testing.T) {
 	tag, _ := parentRelease(standIn(t))
 	pw, root := completedWith(t, tag)
 	pw.SeedOutside("/names", strings.Join(listed, "\n")+"\n")
-	pw.CommitTip(parentSource, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	pw.CommitTip(parentSource, "withdrawn.json", jsonLine("format: 1\nwithdrawn: []\n"))
 	parentPlan, err := coreapi.FetchParentPlan(t.Context(), pw.Ports(), root, parentReleases(pw), ask)
 	if err != nil {
 		t.Fatal(err)

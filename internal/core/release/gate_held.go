@@ -189,6 +189,11 @@ func withdrawnHeld(in GateIn, now Chain) []model.GateFinding {
 	finding := func(entity, msg, fix string) model.GateFinding {
 		return gateFinding(model.GateUnrecorded, WithdrawnPath, 0, entity, msg, fix)
 	}
+	if in.OldList {
+		f := finding("withdrawn list", OldWithdrawnPath+" is not read, so what it withdraws is held to no withdraw entry", CarryOldList)
+		f.File = OldWithdrawnPath
+		return []model.GateFinding{f}
+	}
 	var list Withdrawn
 	if in.WithdrawnList != nil {
 		var err error
@@ -221,7 +226,7 @@ func withdrawnHeld(in GateIn, now Chain) []model.GateFinding {
 	for _, v := range dropped {
 		out = append(out, finding("release:"+v,
 			"release "+v+" has a withdraw entry in history.jsonl, and the withdrawn list no longer names it: a withdrawal is never taken back",
-			"put the release's lines back in "+WithdrawnPath))
+			"put the release's entry back in "+WithdrawnPath))
 	}
 	return out
 }

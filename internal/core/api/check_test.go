@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -362,3 +363,35 @@ func TestCheckCountsOnlyReleaseTagsAndSaysWhenItReadNone(t *testing.T) {
 }
 
 const checkRepoRoot = "/repo"
+
+// TestAListAtTheOldNameIsOneFindingOfCheck: a commit whose rulebook holds
+// withdrawn.yaml and no withdrawn.json is one finding at that file, with the
+// file to write; with withdrawn.json beside it, the list is read there and the
+// old file is no finding.
+// Risk: check holds no withdrawal to its history line, and says nothing.
+// Planted failure: listAtHead answers old as false.
+func TestAListAtTheOldNameIsOneFindingOfCheck(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		files map[string]string
+		found int
+	}{
+		"the old name alone": {map[string]string{"withdrawn.yaml": "format: 1\nwithdrawn: []\n"}, 1},
+		"both names":         {map[string]string{"withdrawn.yaml": "format: 1\nwithdrawn: []\n", "withdrawn.json": `{"format":1,"withdrawn":[]}`}, 0},
+	} {
+		head := checkFiles("")
+		maps.Copy(head, c.files)
+		w, root := checkWorld(t, checkRepo(checkFiles(""), head))
+		out, ref := check(t, w, root, "origin/main")
+		if ref != nil {
+			t.Fatalf("%s: refused: %v", name, ref.Observed())
+		}
+		if len(out.Gate) != c.found {
+			t.Fatalf("%s: gate findings %+v, want %d", name, out.Gate, c.found)
+		}
+		if c.found == 1 && (out.Gate[0].File != release.OldWithdrawnPath || out.Word() != model.Findings ||
+			!strings.HasPrefix(out.Gate[0].Fix, "write the list as withdrawn.json")) {
+			t.Errorf("%s: %+v ended %s; want findings at %s, with the file to write", name, out.Gate[0], out.Word(), release.OldWithdrawnPath)
+		}
+	}
+}

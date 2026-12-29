@@ -45,7 +45,7 @@ func TestARefusedBookEndsAReleaseAndAWithdrawUnderANameThatMatches(t *testing.T)
 	if _, err := coreapi.ReleaseRecords(t.Context(), w.Ports(), a, coreapi.ReleasePlan{}); err == nil || !strings.Contains(err.Error(), "rules.jsonl line 2") {
 		t.Errorf("the release records of a refused rulebook ended %v", err)
 	}
-	if got := read(t, w, a.Root, "withdrawn.yaml"); got != "" {
+	if got := read(t, w, a.Root, "withdrawn.json"); got != "" {
 		t.Errorf("a refused run wrote %q", got)
 	}
 }

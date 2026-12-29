@@ -17,7 +17,12 @@ const RulebookFile = "rulebook.json"
 
 // WithdrawnFile is the withdrawn list a rulebook's repository holds, which
 // gragas withdraw writes.
-const WithdrawnFile = "withdrawn.yaml"
+const WithdrawnFile = "withdrawn.json"
+
+// OldWithdrawnFile is a withdrawn list in YAML. No load reads it, and none
+// refuses the folder for it: gragas check and gragas withdraw name the file and
+// say how its rows get to WithdrawnFile, which a "take it out" would lose.
+const OldWithdrawnFile = "withdrawn.yaml"
 
 // The files the store reads the rulebook and the guides from.
 const (

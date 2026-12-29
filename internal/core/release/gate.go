@@ -32,8 +32,11 @@ type GateIn struct {
 	// Tables says both books are kept as tables, so the rules are held to the
 	// history.
 	Tables bool
-	// WithdrawnList is withdrawn.yaml at HEAD, nil when there is none.
+	// WithdrawnList is withdrawn.json at HEAD, nil when there is none.
 	WithdrawnList []byte
+	// OldList says that HEAD holds withdrawn.yaml, which is not read, and no
+	// withdrawn.json.
+	OldList bool
 	// TipRef is the base ref, and TipHistory history.jsonl at its tip, where
 	// the rulebook stands now: a base whose history began again at a restart
 	// since the merge base holds the branch to the restart.

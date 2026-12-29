@@ -117,7 +117,7 @@ func TestInitOfAProjectNamesTheFlagItLacks(t *testing.T) {
 		}
 		j := initProcess(t, map[string]string{"a.txt": "x"}, args...)
 		j.sc.out.SeedRelease(source, "light", map[string]string{"rules.yaml": "r: 1\n"})
-		j.sc.out.CommitTip(source, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+		j.sc.out.CommitTip(source, "withdrawn.json", `{"format":1,"withdrawn":[]}`)
 		if code := j.run(); code != exit.Usage || j.sc.closing() != model.Usage {
 			t.Errorf("without %s: exit %d, word %q; want usage", omit, code, j.sc.closing())
 		}

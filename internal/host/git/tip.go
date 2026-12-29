@@ -60,7 +60,15 @@ func tipOf(v verb) verb {
 // host's default branch. A source whose own HEAD is detached, or whose
 // owner points it elsewhere, is read there; that owner could change the
 // file itself as well.
-func (g *Git) TipFile(ctx context.Context, from, path string) (_ model.TipFile, err error) {
+func (g *Git) TipFile(ctx context.Context, from, path string) (model.TipFile, error) {
+	return g.tipFile(ctx, from, path, "")
+}
+
+// tipFile is TipFile where old is "". Else path is a list that is read and old
+// a name of it that is not: port.ErrNoPlainList where the tip holds a link, a
+// submodule or a folder at path, and port.ErrOldList where it holds nothing
+// there and something at old.
+func (g *Git) tipFile(ctx context.Context, from, path, old string) (_ model.TipFile, err error) {
 	src, err := parseSource(g.cfg.Say, from)
 	if err != nil {
 		return model.TipFile{}, err
@@ -104,16 +112,17 @@ func (g *Git) TipFile(ctx context.Context, from, path string) (_ model.TipFile, 
 			return model.TipFile{}, reach
 		}
 	}
-	return g.tipAnswer(ctx, repo, path, from, reach)
+	return g.tipAnswer(ctx, repo, [2]string{path, old}, from, reach)
 }
 
-// tipAnswer reads path at the tip repo holds, and answers it: live when
+// tipAnswer reads the first of names, the second being tipRead's old, at
+// the tip repo holds, and answers it: live when
 // reach, what reaching from answered, is nil, else as the kept tip's, marked
 // Cached. A kept tip with no file at path is its commit, Cached, beside the
 // fs.ErrNotExist, so a blocked fetch is never taken for a live one; a cache
 // that kept no tip is port.ErrNotFetched.
-func (g *Git) tipAnswer(ctx context.Context, repo, path, from string, reach error) (model.TipFile, error) {
-	f, err := g.tipRead(ctx, repo, path)
+func (g *Git) tipAnswer(ctx context.Context, repo string, names [2]string, from string, reach error) (model.TipFile, error) {
+	f, err := g.tipRead(ctx, repo, names[0], names[1])
 	if reach == nil {
 		if err != nil {
 			return model.TipFile{}, err
@@ -153,9 +162,10 @@ func unreached(src value, err error) bool {
 // tipRead reads the file at path, checked, at the commit tipRef names in
 // repo, a bare repository of the cache: the commit's listing is searched
 // for path itself, and the blob of a regular file there is printed, held
-// to the listing's size and to the cap. A cache with no tipRef is a
-// *Missing.
-func (g *Git) tipRead(ctx context.Context, repo, path string) (model.TipFile, error) {
+// to the listing's size and to the cap. What stands at path instead, or at old,
+// is answered as tipFile says: one listing answers both names, so no fetch
+// comes between. A cache with no tipRef is a *Missing.
+func (g *Git) tipRead(ctx context.Context, repo, path, old string) (model.TipFile, error) {
 	ref, err := parseRev(tipRef)
 	if err != nil {
 		return model.TipFile{}, err
@@ -168,8 +178,19 @@ func (g *Git) tipRead(ctx context.Context, repo, path string) (model.TipFile, er
 	if err != nil {
 		return model.TipFile{}, err
 	}
-	i, found := slices.BinarySearchFunc(files, path, func(e entry, p string) int { return strings.Compare(e.path, p) })
+	at := func(p string) (int, bool) {
+		return slices.BinarySearchFunc(files, p, func(e entry, p string) int { return strings.Compare(e.path, p) })
+	}
+	i, found := at(path)
 	if !found || files[i].link || files[i].gitlink {
+		if old != "" {
+			if below, _ := at(path + "/"); found || below < len(files) && strings.HasPrefix(files[below].path, path+"/") {
+				return model.TipFile{}, port.ErrNoPlainList
+			}
+			if _, there := at(old); there {
+				return model.TipFile{}, port.ErrOldList
+			}
+		}
 		// the commit is named beside the error, so a read at a kept tip can
 		// say which tip held no file
 		return model.TipFile{Commit: commit.text}, fmt.Errorf("%q is no file at the tip %s: %w", clip(g.cfg.Say, []byte(path)), commit.text, fs.ErrNotExist)

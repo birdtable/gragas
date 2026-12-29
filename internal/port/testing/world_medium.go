@@ -15,7 +15,10 @@ import (
 
 // WithdrawnFile is the file a source lists what is withdrawn in, the one the
 // fake's Withdrawn reads where CommitTip put it.
-const WithdrawnFile = "withdrawn.yaml"
+const WithdrawnFile = "withdrawn.json"
+
+// OldWithdrawnFile is the name that file had as YAML, which no read answers.
+const OldWithdrawnFile = "withdrawn.yaml"
 
 type mediumPort struct{ w *World }
 
@@ -188,7 +191,8 @@ func (x mediumPort) Tag(_ context.Context, from, version string) (model.TagInfo,
 	return x.w.tagSays(from, "v"+version), nil
 }
 
-// Withdrawn answers the file withdrawn.yaml as CommitTip put it for the source.
+// Withdrawn answers the file withdrawn.json as CommitTip put it for the source,
+// and port.ErrOldList where the tip holds withdrawn.yaml alone.
 func (x mediumPort) Withdrawn(ctx context.Context, from string) (model.TipFile, error) {
 	x.w.mu.Lock()
 	_, ok := x.w.tips[from]
@@ -200,7 +204,16 @@ func (x mediumPort) Withdrawn(ctx context.Context, from string) (model.TipFile, 
 	if !ok && from != "" {
 		return model.TipFile{}, x.w.unseeded("Medium.Withdrawn", "the source %q has no default branch; call CommitTip", from)
 	}
-	return remotePort(x).TipFile(ctx, from, WithdrawnFile)
+	f, err := remotePort(x).TipFile(ctx, from, WithdrawnFile)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return f, err
+	}
+	x.w.mu.Lock()
+	defer x.w.mu.Unlock()
+	if _, old := x.w.tips[from].kept.files[OldWithdrawnFile]; old {
+		return model.TipFile{}, port.ErrOldList
+	}
+	return f, err
 }
 
 // seeded fails the test, naming call, when from has no seeded release.

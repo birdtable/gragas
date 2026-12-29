@@ -329,7 +329,7 @@ func TestAWithdrawalHidesAListedName(t *testing.T) {
 	for word, want := range map[string]map[string][]string{
 		"1 0 0":   {"what changes": {"release <name>: published, then withdrawn on 2026-11-08"}},
 		"refuses": {"reason": {"<name>"}},
-		"book":    {"what is written where": {"withdrawn.yaml: one entry added", "<name>/history.jsonl: appends one entry (withdraw)"}},
+		"book":    {"what is written where": {"withdrawn.json: one entry added", "<name>/history.jsonl: appends one entry (withdraw)"}},
 	} {
 		t.Run(word, func(t *testing.T) {
 			t.Parallel()

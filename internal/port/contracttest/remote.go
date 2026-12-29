@@ -57,7 +57,7 @@ type RemoteSetup struct {
 }
 
 // TipList is the path of the file the suite reads at From's tip.
-const TipList = "withdrawn.yaml"
+const TipList = "withdrawn.json"
 
 // RemoteMaker makes the setup for one subtest.
 type RemoteMaker func(t *testing.T) RemoteSetup

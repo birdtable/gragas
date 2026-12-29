@@ -179,7 +179,7 @@ func upWorld(t *testing.T, u upProject) *porttest.World {
 	if list == "" {
 		list = noneOut
 	}
-	w.CommitTip(upFrom, "withdrawn.yaml", list)
+	w.CommitTip(upFrom, "withdrawn.json", jsonLine(list))
 	w.Seed(releasesCache, nil)
 	files := map[string]string{".git": "gitdir: elsewhere\n", pinFile: upPin(u.pin)}
 	if u.lock != "" {

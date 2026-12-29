@@ -118,6 +118,10 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		w.data, err = nil, nil
+		if holdsOldList(p.Tree, ask.Root) {
+			return withdrawing{}, &release.Refusal{Msg: release.OldWithdrawnPath + " is not read, so what it withdraws is not known",
+				Hint: release.CarryOldList + ", then withdraw again", Advice: true}
+		}
 	case err == nil:
 		w.exists = true
 		if w.list, err = release.ParseWithdrawn(w.data); err != nil {
@@ -134,6 +138,21 @@ func readWithdrawal(ctx context.Context, p port.Ports, ask model.ChangeAsk, req 
 	}
 	w.at = model.Yes{Who: who, At: now.Unix(), Command: ask.Command}
 	return w, nil
+}
+
+// holdsOldList says whether the rulebook at root holds a list at the name that
+// is not read (release.OldWithdrawnPath). One that cannot be asked about
+// counts as there.
+func holdsOldList(tree port.Tree, root model.Root) bool {
+	_, err := tree.Stat(root, release.OldWithdrawnPath)
+	return !errors.Is(err, fs.ErrNotExist)
+}
+
+// listAtHead is the withdrawn list head holds, nil when it holds none, and
+// whether it holds one at the name that is not read alone.
+func listAtHead(head port.Tree, root model.Root) (list []byte, old bool, err error) {
+	list, err = readOr(head, root, release.WithdrawnPath)
+	return list, err == nil && list == nil && holdsOldList(head, root), err
 }
 
 // listRefused is why err, release.ParseWithdrawn's, refused the list, as mask

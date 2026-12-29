@@ -200,17 +200,19 @@ func TestARuleAddedOrGoneWithNoEntryIsOneFindingOfTheHold(t *testing.T) {
 
 // TestTheWithdrawnListIsHeldToItsWithdrawEntries: a release listed with no
 // withdraw entry and one an entry withdraws that the list dropped are a
-// finding each, and so is a list that cannot be read.
+// finding each, and so is a list that cannot be read; a list at the old name
+// is the one finding, whatever the entries withdraw.
 // Risk: a withdrawn list edited by hand hides a withdrawal.
 func TestTheWithdrawnListIsHeldToItsWithdrawEntries(t *testing.T) {
 	t.Parallel()
 	list := func(release string) []byte {
-		return []byte("format: 1\nwithdrawn:\n  - release: " + release + "\n    reason: \"Broken.\"\n    date: 2026-01-02\n")
+		return []byte(`{"format":1,"withdrawn":[{"release":"` + release + `","reason":"Broken.","date":"2026-01-02"}]}`)
 	}
 	withdraw := recorded{kind: "withdraw", entity: "release:1.0.0", before: map[string]string{"status": "active"}, after: map[string]string{"status": "retired"}}
 	for _, c := range []struct {
 		name    string
 		list    []byte
+		old     bool
 		entries []recorded
 		want    []string
 	}{
@@ -219,11 +221,13 @@ func TestTheWithdrawnListIsHeldToItsWithdrawEntries(t *testing.T) {
 		{name: "listed with no entry", list: list("1.0.0"), want: []string{"release:1.0.0"}},
 		{name: "an entry the list dropped", entries: []recorded{withdraw}, want: []string{"release:1.0.0"}},
 		{name: "one swapped for another", list: list("1.1.0"), entries: []recorded{withdraw}, want: []string{"release:1.1.0", "release:1.0.0"}},
-		{name: "unreadable", list: []byte("withdrawn: nothing"), want: []string{"withdrawn list"}},
+		{name: "unreadable", list: []byte(`{"withdrawn":"nothing"}`), want: []string{"withdrawn list"}},
+		{name: "at the old name", old: true, want: []string{"withdrawn list"}},
+		{name: "at the old name, with an entry", old: true, entries: []recorded{withdraw}, want: []string{"withdrawn list"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			in := release.GateIn{Book: gateBook(), Base: gateBook(), History: recordedHistory(t, c.entries...), BaseHistory: recordedHistory(t), WithdrawnList: c.list}
+			in := release.GateIn{Book: gateBook(), Base: gateBook(), History: recordedHistory(t, c.entries...), BaseHistory: recordedHistory(t), WithdrawnList: c.list, OldList: c.old}
 			var got []string
 			for _, f := range release.Gate(in) {
 				if f.Kind == model.GateUnrecorded {

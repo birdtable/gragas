@@ -30,7 +30,9 @@ type WithdrawnRead struct {
 // ReadWithdrawn reads the withdrawn list of the rulebook at source through
 // Medium.Withdrawn. A tip with no list has none withdrawn; a kept tip with no
 // list is still cached, as of that tip, so a blocked fetch is never read as
-// a live one. A list that breaks its format is refused malformed, and one
+// a live one. A list at OldWithdrawnPath alone is refused (OldList), so it is
+// never read as none, and so is something at WithdrawnPath that is no plain
+// file. A list that breaks its format is refused malformed, and one
 // that no longer withdraws a release kept withdraws, or no longer names the
 // archive kept names, kept being this machine's last read of the list, is
 // refused rewritten (StillWithdraws, StillArchived). A source that cannot be
@@ -39,6 +41,10 @@ func ReadWithdrawn(ctx context.Context, medium port.Medium, source string, kept 
 	var out WithdrawnRead
 	tip, err := medium.Withdrawn(ctx, source)
 	switch {
+	case errors.Is(err, port.ErrOldList):
+		return WithdrawnRead{}, OldList()
+	case errors.Is(err, port.ErrNoPlainList):
+		return WithdrawnRead{}, refuse(WithdrawnMalformed, "%s is a link, a folder or a submodule, so what it withdraws is not known: write the list as a plain file", WithdrawnPath)
 	case errors.Is(err, fs.ErrNotExist):
 		out.Commit, out.Cached = tip.Commit, tip.Cached
 	case err != nil:

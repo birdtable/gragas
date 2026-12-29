@@ -13,7 +13,7 @@ import (
 // the source's list withdrew nothing.
 func TestNoRemoteReadsNoTip(t *testing.T) {
 	t.Parallel()
-	got, err := NoRemote{}.TipFile(t.Context(), "/src/book", "withdrawn.yaml")
+	got, err := NoRemote{}.TipFile(t.Context(), "/src/book", "withdrawn.json")
 	if !errors.Is(err, port.ErrUnavailable) || !errors.Is(err, ErrNoGit) || got.Bytes != nil || got.Commit != "" || got.Cached {
 		t.Errorf("NoRemote.TipFile = %+v, %v; want port.ErrUnavailable and nothing", got, err)
 	}

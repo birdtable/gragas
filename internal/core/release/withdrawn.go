@@ -12,7 +12,21 @@ import (
 )
 
 // WithdrawnPath is where a rulebook's repository holds its withdrawn list.
-const WithdrawnPath = "withdrawn.yaml"
+const WithdrawnPath = "withdrawn.json"
+
+// OldWithdrawnPath is a list in YAML, which is known by name alone and never
+// read: a rulebook that holds it and no WithdrawnPath is refused
+// (OldList), since what it withdraws is not known.
+const OldWithdrawnPath = "withdrawn.yaml"
+
+// OldList is the refusal of a rulebook that holds its list at OldWithdrawnPath
+// and none at WithdrawnPath: what is read, and how the list gets there.
+func OldList() *Refused {
+	return refuse(WithdrawnMalformed, "%s is not read, so what it withdraws is not known: %s", OldWithdrawnPath, CarryOldList)
+}
+
+// CarryOldList is what a maintainer does with a list at OldWithdrawnPath.
+const CarryOldList = "write the list as " + WithdrawnPath + `, {"format":1,"withdrawn":[{"release":"1.2.3","reason":"one sentence","date":"2026-12-01"}]}, and delete ` + OldWithdrawnPath
 
 // WithdrawnVersion is the version of the withdrawn list this engine reads.
 const WithdrawnVersion = 1
@@ -58,23 +72,23 @@ var (
 )
 
 // ParseWithdrawn reads a withdrawn list. The format, which
-// docs/architecture.md holds, is a YAML mapping read strictly (no anchor,
-// alias, merge key, tag or key twice) with three keys: format, the whole
-// number 1; withdrawn, a list of entries each with release (a version
-// major.minor.patch), reason (a sentence) and date (YYYY-MM-DD), no release
-// named twice; and archived, absent or a mapping of successor and date. Any
-// other key is refused with its line; a newer format ends not ready.
+// docs/architecture.md holds, is one JSON object, no key in it twice, with
+// three keys: format, the whole number 1; withdrawn, a list of entries each
+// with release (a version major.minor.patch), reason (a sentence) and date
+// (YYYY-MM-DD), no release named twice; and archived, absent or an object of
+// successor and date. Any other key is refused with its line; a newer format
+// ends not ready.
 func ParseWithdrawn(data []byte) (Withdrawn, error) {
 	if len(data) > MaxWithdrawn {
 		return Withdrawn{}, refuse(WithdrawnMalformed, "%s holds %d bytes, over the %d a withdrawn list may", WithdrawnPath, len(data), MaxWithdrawn)
 	}
-	v, err := ordered.ParseStrict(data)
+	v, err := ordered.ParseJSON(data)
 	if err != nil {
 		return Withdrawn{}, refuse(WithdrawnMalformed, "%s: %v", WithdrawnPath, err)
 	}
 	top, ok := v.(*ordered.Map)
 	if !ok {
-		return Withdrawn{}, refuse(WithdrawnMalformed, "%s is not a mapping of format, withdrawn and archived", WithdrawnPath)
+		return Withdrawn{}, refuse(WithdrawnMalformed, "%s is not an object of format, withdrawn and archived", WithdrawnPath)
 	}
 	if err := onlyKeys(top, "format", "withdrawn", "archived"); err != nil {
 		return Withdrawn{}, err
@@ -155,7 +169,7 @@ func withdrawals(top *ordered.Map) ([]Withdrawal, error) {
 }
 
 // archivedOf is the archived key, or nil when it is absent, refusing one
-// that is not a mapping of successor and date. The archive is kept in the
+// that is not an object of successor and date. The archive is kept in the
 // state file, so it is held to that file's own rules: a successor that is
 // not blank once trimmed and a date that is a real day. One the state file
 // would refuse, written there, would lock every later run out of the file.
@@ -166,7 +180,7 @@ func archivedOf(top *ordered.Map) (*Archived, error) {
 	}
 	m, ok := a.(*ordered.Map)
 	if !ok {
-		return nil, refuse(WithdrawnMalformed, "%s:%d: archived is not a mapping of successor and date", WithdrawnPath, top.KeyLine("archived"))
+		return nil, refuse(WithdrawnMalformed, "%s:%d: archived is not an object of successor and date", WithdrawnPath, top.KeyLine("archived"))
 	}
 	if err := onlyKeys(m, "successor", "date"); err != nil {
 		return nil, err
@@ -188,7 +202,7 @@ func realDay(s string) bool {
 func withdrawal(item any, i, listLine int) (Withdrawal, error) {
 	m, ok := item.(*ordered.Map)
 	if !ok {
-		return Withdrawal{}, refuse(WithdrawnMalformed, "%s: entry %d of withdrawn (line %d) is not a mapping of release, reason and date", WithdrawnPath, i+1, listLine)
+		return Withdrawal{}, refuse(WithdrawnMalformed, "%s: entry %d of withdrawn (line %d) is not an object of release, reason and date", WithdrawnPath, i+1, listLine)
 	}
 	if err := onlyKeys(m, "release", "reason", "date"); err != nil {
 		return Withdrawal{}, err
@@ -205,16 +219,9 @@ func withdrawal(item any, i, listLine int) (Withdrawal, error) {
 	return e, nil
 }
 
-// dateOf is the date under "date", written plain (a YAML timestamp) or
-// quoted, when it is YYYY-MM-DD, or "".
+// dateOf is the date under "date" when it is YYYY-MM-DD, or "".
 func dateOf(m *ordered.Map) string {
-	var s string
-	switch v, _ := m.Get("date"); d := v.(type) {
-	case string:
-		s = d
-	case ordered.Timestamp:
-		s = string(d)
-	}
+	s := m.Str("date")
 	if !dateRE.MatchString(s) {
 		return ""
 	}

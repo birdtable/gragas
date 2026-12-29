@@ -20,7 +20,7 @@ import (
 	"github.com/birdtable/gragas/internal/port/contracttest"
 )
 
-const theWithdrawn = "format: 1\nwithdrawn:\n  - release: 1.2.3\n    reason: broken\n    date: 2026-12-01\n"
+const theWithdrawn = `{"format": 1, "withdrawn": [{"release": "1.2.3", "reason": "broken", "date": "2026-12-01"}]}` + "\n"
 
 // TestTheSameRulebookAsAGitRemoteAndAsAFolderIsOneRelease: one fixture rulebook
 // served as a git repository tagged v1.2.3 and as a versions folder gives the
@@ -34,14 +34,14 @@ func TestTheSameRulebookAsAGitRemoteAndAsAFolderIsOneRelease(t *testing.T) {
 	ctx := t.Context()
 
 	story(t, w.home, w.src, "tag", "-a", "-m", contracttest.TheTagMessage, "v1.2.3")
-	write(t, w.src, map[string]string{"withdrawn.yaml": theWithdrawn})
-	story(t, w.home, w.src, "add", "withdrawn.yaml")
+	write(t, w.src, map[string]string{"withdrawn.json": theWithdrawn})
+	story(t, w.home, w.src, "add", "withdrawn.json")
 	story(t, w.home, w.src, "commit", "-q", "--no-verify", "-m", "withdraw")
 	dir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
 	if err := os.MkdirAll(filepath.Join(dir, "1.2.3"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"withdrawn.yaml": theWithdrawn}) // write clears the folder first
+	write(t, dir, map[string]string{"withdrawn.json": theWithdrawn}) // write clears the folder first
 	if err := os.MkdirAll(filepath.Join(dir, "1.2.3"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestTheSameRulebookAsAGitRemoteAndAsAFolderIsOneRelease(t *testing.T) {
 // TestAVersionsFolderListsItsVersionsByNumberAndNotesWhatIsNone: the versions
 // of a folder are its subfolders named major.minor.patch, in number order; a
 // subfolder or file named otherwise is left out with one note each, and
-// withdrawn.yaml is no note.
+// withdrawn.json is no note.
 // Planted failure: 1.10.0 sorted before 1.9.0, a non-version folder listed, or
 // a left-out entry with no note.
 func TestAVersionsFolderListsItsVersionsByNumberAndNotesWhatIsNone(t *testing.T) {
@@ -104,7 +104,7 @@ func TestAVersionsFolderListsItsVersionsByNumberAndNotesWhatIsNone(t *testing.T)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"withdrawn.yaml": theWithdrawn, "README": "x"}) // write clears the folder first
+	write(t, dir, map[string]string{"withdrawn.json": theWithdrawn, "README": "x"}) // write clears the folder first
 	for _, v := range []string{"1.10.0", "1.9.0", "1.2.3", "drafts", "v1.0.0", "1.2"} {
 		if err := os.MkdirAll(filepath.Join(dir, v), 0o700); err != nil {
 			t.Fatal(err)
@@ -121,7 +121,7 @@ func TestAVersionsFolderListsItsVersionsByNumberAndNotesWhatIsNone(t *testing.T)
 		t.Errorf("notes = %q; want one each for drafts, v1.0.0, 1.2 and README", notes)
 	}
 	for _, n := range notes {
-		if strings.Contains(n, "withdrawn.yaml") {
+		if strings.Contains(n, "withdrawn.json") {
 			t.Errorf("note %q is about the withdrawn list, which is no version folder and no stray", n)
 		}
 	}
@@ -139,7 +139,7 @@ func TestAFolderNameIsQuotedInItsNote(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"withdrawn.yaml": theWithdrawn})
+	write(t, dir, map[string]string{"withdrawn.json": theWithdrawn})
 	for _, v := range []string{"1.2.3", "drafts" + bidi + "3.2.1"} {
 		if err := os.MkdirAll(filepath.Join(dir, v), 0o700); err != nil {
 			t.Fatal(err)
@@ -190,7 +190,7 @@ func TestAGitSourceAndAFolderGiveTheSameVersions(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, map[string]string{"withdrawn.yaml": theWithdrawn})
+	write(t, dir, map[string]string{"withdrawn.json": theWithdrawn})
 	for _, v := range []string{"1.10.0", "1.9.0", "1.2.3", "drafts"} {
 		if err := os.MkdirAll(filepath.Join(dir, v), 0o700); err != nil {
 			t.Fatal(err)
@@ -299,7 +299,7 @@ func TestAGitSourceInSlashFormListsTheTagsItsOwnFormDoes(t *testing.T) {
 }
 
 // TestAFolderWithNoWithdrawnListHasNoneWithdrawn: a versions folder with no
-// withdrawn.yaml answers an error matching fs.ErrNotExist, as a git tip with
+// withdrawn.json answers an error matching fs.ErrNotExist, as a git tip with
 // none does.
 // Planted failure: empty bytes and no error, or an error that does not match.
 func TestAFolderWithNoWithdrawnListHasNoneWithdrawn(t *testing.T) {
@@ -312,7 +312,7 @@ func TestAFolderWithNoWithdrawnListHasNoneWithdrawn(t *testing.T) {
 }
 
 // boundary: maxWithdrawn
-// TestAFoldersWithdrawnListIsReadUpToItsCap: a withdrawn.yaml of maxWithdrawn
+// TestAFoldersWithdrawnListIsReadUpToItsCap: a withdrawn.json of maxWithdrawn
 // bytes is read, and one byte more is refused. Planted failure: the cap taken
 // out, or > made >=.
 func TestAFoldersWithdrawnListIsReadUpToItsCap(t *testing.T) {
@@ -323,7 +323,7 @@ func TestAFoldersWithdrawnListIsReadUpToItsCap(t *testing.T) {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		write(t, dir, map[string]string{"withdrawn.yaml": strings.Repeat("a", size)})
+		write(t, dir, map[string]string{"withdrawn.json": strings.Repeat("a", size)})
 		got, err := g.Withdrawn(t.Context(), dir)
 		if (size <= git.MaxWithdrawn) != (err == nil) || (err == nil && len(got.Bytes) != size) {
 			t.Errorf("Withdrawn of %s: %d bytes, %v; want it read only up to the cap", name, len(got.Bytes), err)
@@ -331,30 +331,28 @@ func TestAFoldersWithdrawnListIsReadUpToItsCap(t *testing.T) {
 	}
 }
 
-// TestAFoldersWithdrawnListThatLeadsOutOfItIsRefused: a withdrawn.yaml that is
+// TestAFoldersWithdrawnListThatLeadsOutOfItIsRefused: a withdrawn.json that is
 // a link to a file outside the versions folder, or a folder named
-// withdrawn.yaml, is no withdrawn list, and the bytes outside are never read.
+// withdrawn.json, is port.ErrNoPlainList, and the bytes outside are never read.
 // Planted failure: the file opened by path, with no root to hold it in.
 func TestAFoldersWithdrawnListThatLeadsOutOfItIsRefused(t *testing.T) {
 	w := newRemote(t, map[string]string{"a": "a"})
 	g := w.adapter(t)
 	outside := resolved(t, filestest.Private(t))
-	write(t, outside, map[string]string{"secret.yaml": "format: 1\nwithdrawn: []\n"})
+	write(t, outside, map[string]string{"secret.json": `{"format": 1, "withdrawn": []}`})
 	dir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	testenv.Link(t, filepath.Join(outside, "secret.yaml"), filepath.Join(dir, "withdrawn.yaml"))
-	if got, err := g.Withdrawn(t.Context(), dir); err == nil {
-		t.Errorf("Withdrawn through a link out of the folder = %q, nil; want an error", got.Bytes)
-	}
+	testenv.Link(t, filepath.Join(outside, "secret.json"), filepath.Join(dir, "withdrawn.json"))
+	got, err := g.Withdrawn(t.Context(), dir)
+	isNoPlainList(t, "Withdrawn through a link out of the folder", got, err)
 	asDir := filepath.Join(resolved(t, filestest.Private(t)), "versions")
-	if err := os.MkdirAll(filepath.Join(asDir, "withdrawn.yaml"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(asDir, "withdrawn.json"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.Withdrawn(t.Context(), asDir); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("Withdrawn of a folder named withdrawn.yaml = %v; want an error matching fs.ErrNotExist", err)
-	}
+	got, err = g.Withdrawn(t.Context(), asDir)
+	isNoPlainList(t, "Withdrawn of a folder named withdrawn.json", got, err)
 }
 
 // TestAVersionThatIsNoReleaseIsLeftOutOfAFolderAndAGitSource: a folder or a

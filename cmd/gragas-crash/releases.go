@@ -107,5 +107,5 @@ func (h heldReleases) Tag(_ context.Context, _, version string) (model.TagInfo, 
 }
 
 func (heldReleases) Withdrawn(context.Context, string) (model.TipFile, error) {
-	return model.TipFile{Bytes: []byte("format: 1\nwithdrawn: []\n"), Commit: theCommit}, nil
+	return model.TipFile{Bytes: []byte(`{"format": 1, "withdrawn": []}`), Commit: theCommit}, nil
 }

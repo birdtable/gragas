@@ -90,6 +90,16 @@ var ErrNoBase = errors.New("no one merge base")
 // cache holds no copy of the tag asked for: the release was never fetched.
 var ErrNotFetched = errors.New("the release has not been fetched")
 
+// ErrOldList is what Medium.Withdrawn's error matches when the source holds
+// its withdrawn list as withdrawn.yaml, which is not read, and holds no
+// withdrawn.json: what it withdraws is not known.
+var ErrOldList = errors.New("the source holds withdrawn.yaml, which is not read, and no withdrawn.json")
+
+// ErrNoPlainList is what Medium.Withdrawn's error matches when the source holds
+// something else than a file it can read as withdrawn.json: a link, a folder or
+// a submodule. What it withdraws is not known.
+var ErrNoPlainList = errors.New("the source's withdrawn.json is a link, a folder or a submodule, which is not read")
+
 // ErrOtherFiles is what Medium.Fill's error matches when the files handed to it
 // have another fingerprint than the one asked for: nothing was placed.
 var ErrOtherFiles = errors.New("the files have another fingerprint")
@@ -704,7 +714,7 @@ type Readers struct {
 // Medium is where a rulebook's releases are kept, and answers three things of
 // a source: which versions it holds, one release, and its withdrawn list.
 // There are two: a git repository, whose versions are its tags, and a
-// versions folder, <path>/<version>/ for each version with withdrawn.yaml
+// versions folder, <path>/<version>/ for each version with withdrawn.json
 // beside them. fetch, init, upgrade and status read a release through it and
 // never through git (internal/host/git is the git medium's alone for these
 // answers).
@@ -753,11 +763,14 @@ type Medium interface {
 	// that cannot be reached within a fetch's time, are each an error with no
 	// answer.
 	Tag(ctx context.Context, from, version string) (model.TagInfo, error)
-	// Withdrawn answers the file withdrawn.yaml of the source: at the tip of
+	// Withdrawn answers the file withdrawn.json of the source: at the tip of
 	// a git source's default branch, beside the versions of a folder. It is
 	// read unsigned. A source with no such file answers no bytes and the
-	// error matching fs.ErrNotExist; one that cannot be reached answers the
-	// last copy the cache kept, marked Cached.
+	// error matching fs.ErrNotExist, or, where it holds withdrawn.yaml, the
+	// one matching ErrOldList. Something at that name that is no plain file is
+	// the error matching ErrNoPlainList; a folder's link to a plain file in the
+	// folder is read. A source that cannot be reached answers the last copy the
+	// cache kept, marked Cached.
 	Withdrawn(ctx context.Context, from string) (model.TipFile, error)
 }
 

@@ -95,9 +95,9 @@ func ledgerRoot(t *testing.T, p port.Ports) model.Root {
 // asked for once it is cut and quoted.
 func TestAWithdrawalsRefusalHidesAListedName(t *testing.T) {
 	t.Parallel()
-	const byHand = "fix withdrawn.yaml by hand, then withdraw again"
-	const escaped = "format: 1\n\"a\\n" + madeUpName + "\": 1\nwithdrawn: []\n"
-	long := "format: 1\n\"" + strings.Repeat("a", 73) + " " + madeUpName + "\": 1\nwithdrawn: []\n"
+	const byHand = "fix withdrawn.json by hand, then withdraw again"
+	const escaped = `{"format":1,"a\n` + madeUpName + `":1,"withdrawn":[]}`
+	long := `{"format":1,"` + strings.Repeat("a", 73) + " " + madeUpName + `":1,"withdrawn":[]}`
 	for name, c := range map[string]struct {
 		held, list string
 		req        model.WithdrawRelease
@@ -106,13 +106,13 @@ func TestAWithdrawalsRefusalHidesAListedName(t *testing.T) {
 		"no tag": {"", "^2\\.0\\.0$\n", withdrawReq("2.0.0"),
 			"<name> is not a release of this rulebook: it has no tag v<name>, and", "git tag --list 'v*'"},
 		"no reason": {"", "^1\\.0\\.0$\n", model.WithdrawRelease{Release: "1.0.0", Reason: " "}, "", "gragas withdraw --help"},
-		"a list with an unknown member": {"format: 1\n" + madeUpName + ": 1\nwithdrawn: []\n", "^" + madeUpName + "$\n", withdrawReq("1.0.0"),
+		"a list with an unknown member": {`{"format":1,"` + madeUpName + `":1,"withdrawn":[]}`, "^" + madeUpName + "$\n", withdrawReq("1.0.0"),
 			"<name>", byHand},
 		"a member behind an escape, a hash": {escaped, hashOf(madeUpName), withdrawReq("1.0.0"), `"a\n<name>" is no key`, byHand},
 		"a member behind an escape":         {escaped, "^" + madeUpName + "$\n", withdrawReq("1.0.0"), `"a\n<name>" is no key`, byHand},
 		"a member over the cut, a hash":     {long, hashOf(madeUpName), withdrawReq("1.0.0"), `a <name>" is no key`, byHand},
 		"a member over the cut":             {long, "^" + madeUpName + "$\n", withdrawReq("1.0.0"), `a <name>" is no key`, byHand},
-		"a list that is no YAML":            {"format: 1\n" + madeUpName + ": 1\n" + madeUpName + ": 2\n", "^" + madeUpName + "$\n", withdrawReq("1.0.0"), "withdrawn.yaml: ", byHand},
+		"a list with a key twice":           {`{"format":1,"` + madeUpName + `":1,"` + madeUpName + `":2}`, "^" + madeUpName + "$\n", withdrawReq("1.0.0"), "withdrawn.json: ", byHand},
 	} {
 		w, root := withdrawWorld(t, c.held)
 		w.SeedOutside("/names", c.list)

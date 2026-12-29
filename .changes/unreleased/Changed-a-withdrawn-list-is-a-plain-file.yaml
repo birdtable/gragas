@@ -1,0 +1,3 @@
+kind: Changed
+body: A rulebook's `withdrawn.json` is read as a plain file. A source where it is a link, a folder or a submodule is refused by name, with what to write; a versions folder may link it to a plain file of its own.
+time: 2026-12-28T12:00:00.000000000Z

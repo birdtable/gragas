@@ -49,7 +49,7 @@ func TestInitStaysOnTheReleaseNamed(t *testing.T) {
 			if c.all {
 				j = initProcess(t, nil, append([]string{"--kind", "project"}, args...)...)
 				j.sc.out.SeedAnnotatedRelease(lineFrom, "v0.9.0", "demo", older)
-				j.sc.out.CommitTip(lineFrom, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+				j.sc.out.CommitTip(lineFrom, "withdrawn.json", `{"format":1,"withdrawn":[]}`)
 				j.p.Config.CacheDir = "/cache"
 				j.sc.out.Seed(config.ReleasesDir(j.p.Config.CacheDir), nil)
 				j.p.Contract = j.p.World.Schema

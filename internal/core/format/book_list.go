@@ -20,10 +20,11 @@ func bookTables() []string {
 }
 
 // bookOthers are the other files at the folder's top: the book's own, its
-// withdrawn list, its licence, and those the old form kept, each of which is a finding.
+// withdrawn list at either name, its licence, and those the old form kept, each
+// of which is a finding.
 func bookOthers() []string {
 	return []string{
-		RulebookFile, LockFile, AttributesFile, WithdrawnFile, "LICENSE",
+		RulebookFile, LockFile, AttributesFile, WithdrawnFile, OldWithdrawnFile, "LICENSE",
 		IdentityFile, StructureFile, TermsFile, SourcesFile, DecisionsFile, ExclusionsFile,
 	}
 }

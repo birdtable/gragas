@@ -30,11 +30,12 @@ var (
 // and date.
 func FuzzParseWithdrawn(f *testing.F) {
 	for _, s := range []string{
-		"format: 1\nwithdrawn:\n  - release: 1.2.2\n    reason: a fault\n    date: 2026-11-01\narchived:\n  successor: example.com/next\n  date: 2026-12-02\n",
+		listOf(of122, archivedAs("example.com/next", "2026-12-02")),
+		listOf(""),
+		`{"format":2}`,
+		`{"format":1,"format":1}`,
 		"format: 1\nwithdrawn: []\n",
-		"format: 2\n",
-		"format: 1\nwithdrawn:\n  - &a\n    release: 1.2.2\n  - *a\n",
-		"- 1\n",
+		"[1]",
 		"",
 	} {
 		f.Add([]byte(s))

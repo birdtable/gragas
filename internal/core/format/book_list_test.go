@@ -18,7 +18,7 @@ func TestARulebooksFolderHoldsAClosedListOfFiles(t *testing.T) {
 	file := func(p string) model.Entry { return model.Entry{Path: "book/" + p} }
 	rules := file("lang/go/rules/errors.jsonl")
 	whole := []model.Entry{rules, file("lang/go/guide.md"), file("pairs/lang.go.1/1/bad.jsonl"), file("plugins/one/1.0.0/testdata/a.jsonl")}
-	for _, name := range []string{"rulebook.json", "ids.lock", ".gitattributes", "withdrawn.yaml", "LICENSE", "tags.jsonl", "terms.jsonl", "places.jsonl", "history.jsonl"} {
+	for _, name := range []string{"rulebook.json", "ids.lock", ".gitattributes", "withdrawn.json", "withdrawn.yaml", "LICENSE", "tags.jsonl", "terms.jsonl", "places.jsonl", "history.jsonl"} {
 		whole = append(whole, file(name))
 	}
 	if err := listed("book", whole, nil); err != nil {

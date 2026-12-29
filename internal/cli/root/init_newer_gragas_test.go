@@ -22,7 +22,7 @@ func newerInit(t *testing.T, files map[string]string, args ...string) *journalPr
 	j := initProcess(t, files, append([]string{"--kind", "project", "--rulebook", "demo", "--from", lineFrom, "--version", "1.0.0"}, args...)...)
 	w := j.sc.out
 	w.SeedAnnotatedRelease(lineFrom, "v1.0.0", "demo", newerTables())
-	w.CommitTip(lineFrom, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	w.CommitTip(lineFrom, "withdrawn.json", `{"format":1,"withdrawn":[]}`)
 	w.SeedStore(porttest.StoreSeed{Fails: errors.New("no store")})
 	j.p.Config.CacheDir = "/cache" // where the world places a release it fetches
 	w.Seed(config.ReleasesDir(j.p.Config.CacheDir), nil)

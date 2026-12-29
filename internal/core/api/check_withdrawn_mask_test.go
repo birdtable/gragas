@@ -55,7 +55,7 @@ func TestCheckHidesAListedNameOfTheWithdrawnList(t *testing.T) {
 	}{
 		"the archive it keeps":     {state: stateArchived("2026-11-01", behindEscape), tip: tipList("0.9.0"), hidden: madeUpName, want: listRefused + ` no longer says the rulebook is archived with the successor "` + format.MaskedName + `"`},
 		"an archive that is cut":   {state: stateArchived("2026-11-01", strings.Repeat("a", 74)+" "+madeUpName), tip: tipList("0.9.0"), hidden: madeUpName[:4], want: listRefused + " no longer says"},
-		"a key of the list":        {state: stateOf("2026-11-01"), tip: archivedTip(next) + `"` + behindEscape + "\": 1\n", hidden: madeUpName, want: `"` + format.MaskedName + `" is no key of the withdrawn list here`},
+		"a key of the list":        {state: stateOf("2026-11-01"), tip: archivedTip(next, `,"`+behindEscape+`":1`), hidden: madeUpName, want: `"` + format.MaskedName + `" is no key of the withdrawn list here`},
 		"a reason that came ready": {state: stateOf("2026-11-01"), err: fmt.Errorf("the source says %q", behindEscape), hidden: madeUpName, want: listUnread},
 	} {
 		t.Run(name, func(t *testing.T) {

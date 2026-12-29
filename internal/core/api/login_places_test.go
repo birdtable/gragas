@@ -66,9 +66,9 @@ func TestAWithdrawShowsNoLoginWithNoNamesList(t *testing.T) {
 // Risk: a password in a list's key is printed.
 func TestAWithdrawnListThatCannotBeReadSaysNoLogin(t *testing.T) {
 	t.Parallel()
-	w, root := withdrawWorld(t, "format: 1\n\"someone:zq12pw@host.example\": 1\n\"someone:zq12pw@host.example\": 2\n")
+	w, root := withdrawWorld(t, `{"format":1,"someone:zq12pw@host.example":1,"someone:zq12pw@host.example":2}`)
 	_, ref := withdraw(t, w, changeAsk(root, "gragas withdraw"), withdrawReq("1.0.0"))
-	if ref == nil || strings.Contains(ref.Observed(), "zq12pw") || !strings.Contains(ref.Observed(), "withdrawn.yaml") {
+	if ref == nil || strings.Contains(ref.Observed(), "zq12pw") || !strings.Contains(ref.Observed(), "withdrawn.json") {
 		t.Errorf("the refusal is %+v", ref)
 	}
 }

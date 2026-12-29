@@ -42,7 +42,7 @@ func releasedInit(t *testing.T, more map[string]string, args ...string) (j *jour
 	tree := map[string]string{rulebookFile: releaseFile(demoBundle(t))}
 	maps.Copy(tree, more)
 	hash = w.SeedAnnotatedRelease(lineFrom, "v1.0.0", "demo", tree)
-	w.CommitTip(lineFrom, "withdrawn.yaml", "format: 1\nwithdrawn: []\n")
+	w.CommitTip(lineFrom, "withdrawn.json", `{"format":1,"withdrawn":[]}`)
 	j.p.Config.CacheDir = "/cache" // where the world places a release it fetches
 	w.Seed(config.ReleasesDir(j.p.Config.CacheDir), nil)
 	j.p.Contract = j.p.World.Schema

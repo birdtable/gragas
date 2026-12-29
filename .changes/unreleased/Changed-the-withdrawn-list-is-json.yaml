@@ -1,0 +1,3 @@
+kind: Changed
+body: The withdrawn list of a rulebook is `withdrawn.json`. `gragas withdraw` writes it, and `check`, `init`, `fetch`, `upgrade` and `status` read it. A source that holds `withdrawn.yaml` and no `withdrawn.json` is refused, or listed by `check`, with what to write.
+time: 2026-12-28T12:00:00.000000000Z

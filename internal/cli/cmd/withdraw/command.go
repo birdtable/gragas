@@ -1,5 +1,5 @@
 // Package withdraw is the withdraw command: it adds one release of this
-// rulebook to its withdrawn list, withdrawn.yaml at the root, with the reason,
+// rulebook to its withdrawn list, withdrawn.json at the root, with the reason,
 // so every project that pins the release is told at its next fetch. Nothing
 // takes a withdrawal back (A9), so besides --apply it asks for the release by
 // name. It lives in a package of its own below internal/cli/cmd; the root
@@ -37,7 +37,7 @@ func New(s kit.Session) *cobra.Command {
 		Use:   "withdraw <release>",
 		Short: "Withdraw a release, with the reason, for good",
 		Long: `Add one release of this rulebook to its withdrawn list,
-withdrawn.yaml at the root of the rulebook, with the reason and
+withdrawn.json at the root of the rulebook, with the reason and
 today's date, and one history entry. A project that pins the
 release is told at its next fetch. The release is one this
 rulebook tagged v<release>; any other is refused.

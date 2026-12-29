@@ -95,12 +95,16 @@ func TestWriteStateLeavesAFileThatSaysTheSame(t *testing.T) {
 
 // tipList is the withdrawn list file naming the releases, as a source's tip
 // holds it.
-func tipList(versions ...string) string {
-	s := "format: 1\nwithdrawn:\n"
-	for _, v := range versions {
-		s += "  - release: " + v + "\n    reason: a rule that refuses good code\n    date: 2026-11-01\n"
+func tipList(versions ...string) string { return tipListWith("", versions...) }
+
+// tipListWith is tipList with more members of the list after its releases, each
+// written with the comma before it.
+func tipListWith(more string, versions ...string) string {
+	entries := make([]string, len(versions))
+	for i, v := range versions {
+		entries[i] = `{"release":"` + v + `","reason":"a rule that refuses good code","date":"2026-11-01"}`
 	}
-	return s
+	return `{"format":1,"withdrawn":[` + strings.Join(entries, ",") + "]" + more + "}"
 }
 
 // TestCheckReadsTheWithdrawnList: a state file that is missing or too old
@@ -247,9 +251,10 @@ func TestCheckSaysNothingOfTheListWithNoReleasePinned(t *testing.T) {
 }
 
 // archivedTip is the withdrawn list at a source's tip that withdraws 0.9.0
-// and says the rulebook is archived, with successor as its unsigned word.
-func archivedTip(successor string) string {
-	return tipList("0.9.0") + "archived:\n  successor: \"" + successor + "\"\n  date: 2026-11-10\n"
+// and says the rulebook is archived, with successor as its unsigned word, and
+// more members after that, each with the comma before it.
+func archivedTip(successor string, more ...string) string {
+	return tipListWith(`,"archived":{"successor":"`+successor+`","date":"2026-11-10"}`+strings.Join(more, ""), "0.9.0")
 }
 
 // stateArchived is stateOf with the archive the list named kept.
@@ -282,7 +287,7 @@ func TestCheckWarnsOfTheArchiveTheListNames(t *testing.T) {
 			finding: "warning: the rulebook example is archived, as the list read on 2026-11-21 says", says: "the successor \"" + next + "\", archived on 2026-11-10"},
 		{name: "read at the tip", state: stateOf("2026-11-01"), tip: archivedTip(next), recorded: true,
 			finding: "warning: the rulebook example is archived, as the list read on 2026-11-22 says", says: "the successor \"" + next + "\", archived on 2026-11-10"},
-		{name: "a successor that would steer a terminal", state: stateOf("2026-11-01"), tip: archivedTip(`next\x1b[2J`), recorded: true,
+		{name: "a successor that would steer a terminal", state: stateOf("2026-11-01"), tip: archivedTip(`next\u001b[2J`), recorded: true,
 			finding: "warning: the rulebook example is archived", says: `the successor "next\x1b[2J", archived on 2026-11-10`},
 		{name: "a list with no archive", state: stateOf("2026-11-01"), tip: tipList("0.9.0")},
 		{name: "a list that takes the archive back", state: stateArchived("2026-11-01", next), tip: tipList("0.9.0"), row: true, refused: true, recorded: true},

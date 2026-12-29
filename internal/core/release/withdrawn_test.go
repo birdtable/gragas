@@ -9,23 +9,22 @@ import (
 )
 
 // TestAWithdrawnListInItsFormatIsRead: a list in the format
-// docs/architecture.md writes down is read to its entries and its archive,
-// a date written plain or quoted, an empty list and no list at all among
-// them. Planted failure: an entry dropped, or a quoted date refused.
+// docs/architecture.md writes down is read to its entries and its archive, an
+// empty list and no list at all among them. Planted failure: an entry dropped.
 func TestAWithdrawnListInItsFormatIsRead(t *testing.T) {
 	t.Parallel()
-	got, err := release.ParseWithdrawn([]byte("format: 1\nwithdrawn:\n  - release: 1.2.2\n    reason: a rule that refuses good code\n    date: 2026-11-01\n  - release: 1.3.0\n    reason: \"a quoted reason: with a colon\"\n    date: \"2026-11-02\"\narchived:\n  successor: example.com/next\n  date: 2026-12-02\n"))
+	got, err := release.ParseWithdrawn([]byte(listOf(of122+`,{"release":"1.3.0","reason":"a reason: with a colon","date":"2026-11-02"}`, archivedAs("example.com/next", "2026-12-02"))))
 	if err != nil {
 		t.Fatalf("ParseWithdrawn = %v; want it read", err)
 	}
 	if len(got.Entries) != 2 || got.Entries[0].Release != "1.2.2" || got.Entries[0].Date != "2026-11-01" ||
-		got.Entries[1].Reason != "a quoted reason: with a colon" || got.Entries[1].Date != "2026-11-02" || got.Entries[1].Line == 0 {
+		got.Entries[1].Reason != "a reason: with a colon" || got.Entries[1].Date != "2026-11-02" || got.Entries[1].Line == 0 {
 		t.Errorf("ParseWithdrawn = %+v; want both entries with their lines", got.Entries)
 	}
 	if got.Archived == nil || *got.Archived != (release.Archived{Successor: "example.com/next", Date: "2026-12-02"}) {
 		t.Errorf("ParseWithdrawn archived = %+v; want the successor and its date", got.Archived)
 	}
-	for _, data := range []string{"format: 1\n", "format: 1\nwithdrawn: []\n", "format: 1\nwithdrawn:\n"} {
+	for _, data := range []string{`{"format":1}`, `{"format":1,"withdrawn":[]}`, `{"format":1,"withdrawn":null}`} {
 		if got, err := release.ParseWithdrawn([]byte(data)); err != nil || len(got.Entries) != 0 || got.Archived != nil {
 			t.Errorf("ParseWithdrawn(%q) = %+v, %v; want an empty list", data, got, err)
 		}
@@ -37,32 +36,35 @@ func TestAWithdrawnListInItsFormatIsRead(t *testing.T) {
 // Planted failure: any one check of ParseWithdrawn taken out.
 func TestAWithdrawnListOutOfItsFormatIsRefused(t *testing.T) {
 	t.Parallel()
-	entry := "  - release: 1.2.2\n    reason: a fault\n    date: 2026-11-01\n"
+	const entry = `{"release":"1.2.2","reason":"a fault","date":"2026-11-01"}`
 	for name, c := range map[string]struct{ data, want string }{
-		"not YAML":               {"format: [1\n", release.WithdrawnPath},
-		"a list at the top":      {"- 1\n", "not a mapping"},
-		"no format":              {"withdrawn: []\n", "format"},
-		"a format of 0":          {"format: 0\n", "format"},
-		"a format as text":       {"format: one\n", "format"},
-		"an unknown key":         {"format: 1\nmirror: example.org\n", ":2:"},
-		"a key twice":            {"format: 1\nformat: 1\n", release.WithdrawnPath},
-		"an anchor and alias":    {"format: 1\nwithdrawn:\n  - &a\n    release: 1.2.2\n    reason: r\n    date: 2026-11-01\n  - *a\n", release.WithdrawnPath},
-		"withdrawn not a list":   {"format: 1\nwithdrawn: 1.2.2\n", "not a list"},
-		"an entry not a mapping": {"format: 1\nwithdrawn:\n  - 1.2.2\n", "entry 1"},
-		"an unknown entry key":   {"format: 1\nwithdrawn:\n" + entry + "    severity: high\n", "severity"},
-		"no release":             {"format: 1\nwithdrawn:\n  - reason: a fault\n    date: 2026-11-01\n", "release is not"},
-		"a release of two parts": {"format: 1\nwithdrawn:\n  - release: 1.2\n    reason: a fault\n    date: 2026-11-01\n", "release is not"},
-		"a release with a v":     {"format: 1\nwithdrawn:\n  - release: v1.2.2\n    reason: a fault\n    date: 2026-11-01\n", "release is not"},
-		"no reason":              {"format: 1\nwithdrawn:\n  - release: 1.2.2\n    date: 2026-11-01\n", "no reason"},
-		"no date":                {"format: 1\nwithdrawn:\n  - release: 1.2.2\n    reason: a fault\n", "no date"},
-		"a date of another form": {"format: 1\nwithdrawn:\n  - release: 1.2.2\n    reason: a fault\n    date: 1 Nov 2026\n", "no date"},
-		"a release twice":        {"format: 1\nwithdrawn:\n" + entry + entry, "withdrawn twice"},
-		"archived not a mapping": {"format: 1\narchived: yes\n", "archived is not"},
-		"archived no successor":  {"format: 1\narchived:\n  date: 2026-12-02\n", "successor"},
-		"archived unknown key":   {"format: 1\narchived:\n  successor: x\n  date: 2026-12-02\n  why: y\n", "why"},
+		"not JSON":               {`{"format":[1`, release.WithdrawnPath},
+		"written as YAML":        {"format: 1\nwithdrawn: []\n", "not JSON"},
+		"nothing in it":          {"", "not an object"},
+		"a list at the top":      {"[1]", "not an object"},
+		"no format":              {`{"withdrawn":[]}`, "format"},
+		"a format of 0":          {`{"format":0}`, "format"},
+		"a format as text":       {`{"format":"1"}`, "format"},
+		"an unknown key":         {"{\"format\":1,\n\"mirror\":\"example.org\"}", ":2:"},
+		"a key twice":            {`{"format":1,"format":1}`, "is written again"},
+		"a second document":      {`{"format":1}{"format":1}`, "follows the document"},
+		"withdrawn not a list":   {`{"format":1,"withdrawn":"1.2.2"}`, "not a list"},
+		"an entry not an object": {`{"format":1,"withdrawn":["1.2.2"]}`, "entry 1"},
+		"an unknown entry key":   {listOf(strings.Replace(entry, "}", `,"severity":"high"}`, 1)), "severity"},
+		"no release":             {listOf(`{"reason":"a fault","date":"2026-11-01"}`), "release is not"},
+		"a release of two parts": {listOf(strings.Replace(entry, "1.2.2", "1.2", 1)), "release is not"},
+		"a release as a number":  {listOf(strings.Replace(entry, `"1.2.2"`, "1.2", 1)), "release is not"},
+		"a release with a v":     {listOf(strings.Replace(entry, "1.2.2", "v1.2.2", 1)), "release is not"},
+		"no reason":              {listOf(`{"release":"1.2.2","date":"2026-11-01"}`), "no reason"},
+		"no date":                {listOf(`{"release":"1.2.2","reason":"a fault"}`), "no date"},
+		"a date of another form": {listOf(strings.Replace(entry, "2026-11-01", "1 Nov 2026", 1)), "no date"},
+		"a release twice":        {listOf(entry + "," + entry), "withdrawn twice"},
+		"archived not an object": {`{"format":1,"archived":"yes"}`, "archived is not"},
+		"archived no successor":  {`{"format":1,"archived":{"date":"2026-12-02"}}`, "successor"},
+		"archived unknown key":   {`{"format":1,"archived":{"successor":"x","date":"2026-12-02","why":"y"}}`, "why"},
 		// the archive is kept in the state file, whose reader refuses these
-		"archived on no real day":     {"format: 1\narchived:\n  successor: x\n  date: 2026-02-30\n", ":3: archived names its successor and its date, a real day"},
-		"archived, a blank successor": {"format: 1\narchived:\n  successor: \"  \"\n  date: 2026-12-02\n", ":3: archived names its successor and its date, a real day"},
+		"archived on no real day":     {"{\"format\":1,\n\"archived\":\n" + `{"successor":"x","date":"2026-02-30"}}`, ":3: archived names its successor and its date, a real day"},
+		"archived, a blank successor": {"{\"format\":1,\n\"archived\":\n" + `{"successor":"  ","date":"2026-12-02"}}`, ":3: archived names its successor and its date, a real day"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -87,7 +89,7 @@ func TestAWithdrawnListOutOfItsFormatIsRefused(t *testing.T) {
 func TestAWithdrawnListIsHeldToItsByteBound(t *testing.T) {
 	t.Parallel()
 	of := func(size int) []byte {
-		const before, after = "format: 1\nwithdrawn:\n  - release: 1.2.3\n    reason: ", "\n    date: 2026-12-01\n"
+		const before, after = `{"format":1,"withdrawn":[{"release":"1.2.3","reason":"`, `","date":"2026-12-01"}]}`
 		return []byte(before + strings.Repeat("x", size-len(before)-len(after)) + after)
 	}
 	at := of(release.MaxWithdrawn)
@@ -109,7 +111,7 @@ func TestAWithdrawnListIsHeldToItsByteBound(t *testing.T) {
 // ready, naming both. Planted failure: it read as format 1, or refused.
 func TestAWithdrawnListOfANewerFormatIsNotReady(t *testing.T) {
 	t.Parallel()
-	_, err := release.ParseWithdrawn([]byte("format: 2\nwithdrawn: a shape this engine has never seen\n"))
+	_, err := release.ParseWithdrawn([]byte(`{"format":2,"withdrawn":"a shape this engine has never seen"}`))
 	notReadyAs(t, err, "withdrawn list", "2", "1")
 	n, _ := errors.AsType[*release.NotReady](err)
 	if said, whole := n.NewerList(); !whole || said != n.Msg {

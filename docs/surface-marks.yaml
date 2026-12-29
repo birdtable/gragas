@@ -1072,3 +1072,7 @@ changes:
     reason: "the pin of rulebooks and skips joined with the check words, rows and notices that landed before it: both sides stay."
   - step: "44b32bda8dd951069e74240590ab83e8d79ca569d824ba36de65eefe7ab97102"
     reason: "model.Tightening goes, since no reader of a bindings/ record is left"
+  - step: "2a79e74ca2abc3353a35c510dedd4ac8e698bce2163d680661691a76fa3b031d"
+    reason: "port gains ErrOldList, what Medium.Withdrawn answers for a source that holds withdrawn.yaml and no withdrawn.json, so a list that is not read is never taken for none withdrawn. Internal."
+  - step: "ede12aa57b3335809b221ae950fa3ab4da5dc25140d223a8e48c466cf010ec6e"
+    reason: "port gains ErrNoPlainList, what Medium.Withdrawn answers for a source whose withdrawn.json is a link, a folder or a submodule, so a list that cannot be read is never taken for none withdrawn. Internal."
