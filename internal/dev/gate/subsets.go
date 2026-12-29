@@ -89,7 +89,7 @@ func (r *Registry) subsetsShrink(head map[string]*ordered.Map) {
 		r.lengths = append(r.lengths, "subsets: the base holds no list, so none was held to it")
 		return // every row is new
 	}
-	v, err := ordered.ParseStrict(data)
+	v, err := ordered.ParseJSON(data)
 	base, ok := v.(*ordered.Map)
 	if err != nil || !ok {
 		r.add(Subsets, "the base's list does not read (%v), so it was not held to it", err)

@@ -25,7 +25,7 @@ import (
 // named by the digest of the root, and one for the account's log lock
 // (lockName), taken
 // through go-files' lock (the shared
-// module's lock.Take, gate/shared.yaml). The kernel drops the lock when the
+// module's lock.Take, gate/shared.json). The kernel drops the lock when the
 // process ends, however it ends, so a killed holder leaves nothing held
 // (store.consistency.1, go.concurrency.3).
 //

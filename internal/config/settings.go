@@ -286,7 +286,7 @@ func readVersion(s *Settings, p place, v any) *Problem {
 // reads: kind names the versions ("settings version 2") and file the file
 // ("the settings file is version 2"). A newer version is not ready, naming
 // both; anything else not a whole number of at least 1 is refused. The rule is
-// ordered.Version, the one for every versioned file (gate/shared.yaml, version);
+// ordered.Version, the one for every versioned file (gate/shared.json, version);
 // these are the settings and tools files' words for its verdicts.
 func (p place) version(v any, reads int, kind, file string) (int, *Problem) {
 	n, is := ordered.Version(v, reads)

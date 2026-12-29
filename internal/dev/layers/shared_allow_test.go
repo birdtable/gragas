@@ -107,7 +107,7 @@ func TestAnAllowanceOutOfFormIsRefused(t *testing.T) {
 		{"a why with a control character", "      - {package: internal/contract, why: \"the journeys\\x1block alone\"}\n", "holds a control character"},
 		{"an allowance with no package", "      - {why: \"the journeys lock alone\"}\n", "package is missing"},
 		{"an unknown key", "      - {package: internal/contract, why: \"the journeys lock alone\", until: M3}\n", "until is not a key"},
-		{"an allowance that is no mapping", "      - internal/contract\n", "an allowance is not a mapping"},
+		{"an allowance that is no mapping", "      - internal/contract\n", "an allowance is not an object"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -115,7 +115,7 @@ func TestAnAllowanceOutOfFormIsRefused(t *testing.T) {
 			if plant == allowed() {
 				t.Fatal("the plant changed nothing")
 			}
-			_, err := layers.ParseShared([]byte(plant), noProblems)
+			_, err := layers.ParseShared(asJSON(t, plant), noProblems)
 			if !errors.Is(err, layers.ErrShared) || !strings.Contains(err.Error(), tc.says) {
 				t.Errorf("ParseShared = %v, want ErrShared saying %q", err, tc.says)
 			}
@@ -123,7 +123,7 @@ func TestAnAllowanceOutOfFormIsRefused(t *testing.T) {
 	}
 	for name, to := range map[string]string{"an allow that is no list": "    allow: internal/contract\n", "an empty allow": "    allow:\n"} {
 		plant := strings.Replace(allowed(), "    allow:\n"+one, to, 1)
-		if _, err := layers.ParseShared([]byte(plant), noProblems); plant == allowed() || !errors.Is(err, layers.ErrShared) || !strings.Contains(err.Error(), "allow is not a list") {
+		if _, err := layers.ParseShared(asJSON(t, plant), noProblems); plant == allowed() || !errors.Is(err, layers.ErrShared) || !strings.Contains(err.Error(), "allow is not a list") {
 			t.Errorf("%s: ParseShared = %v, want ErrShared", name, err)
 		}
 	}

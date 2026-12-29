@@ -1,7 +1,7 @@
 // Package digest is gragas's one owner of SHA-256 (arch.shared.8):
 // the sum of bytes, in its raw, bare-hex and prefixed forms, and the hash a
 // caller streams into. Every other package sums through it; the lint refuses
-// crypto/sha256's New and Sum256 anywhere else (gate/shared.yaml). It holds
+// crypto/sha256's New and Sum256 anywhere else (gate/shared.json). It holds
 // no meaning of its own: canon gives a sum of canonical bytes its meaning,
 // and each caller says what it sums.
 package digest

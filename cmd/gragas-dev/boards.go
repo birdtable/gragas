@@ -149,7 +149,7 @@ func copyBoardInputs(root, tmp string) error {
 }
 
 // readTree reads every file below dir, by its slash path; a folder that is not there is empty.
-// It lists dir through host/fs's Tree.List, the walk row's owner in gate/shared.yaml, and reads
+// It lists dir through host/fs's Tree.List, the walk row's owner in gate/shared.json, and reads
 // each file through Tree.Read, which follows no link. A link, or anything else that is neither a
 // folder nor a regular file, is refused by its path, never read through.
 func readTree(dir string) (m map[string][]byte, err error) {

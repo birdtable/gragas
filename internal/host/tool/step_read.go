@@ -91,7 +91,7 @@ func walkGlob(root *os.Root, glob string, namesOnly bool) ([]string, error) {
 	}
 	var names []string
 	// host/tool may not import host/fs, whose Tree.List lists a tree elsewhere,
-	// so the walk-fs row of gate/shared.yaml allows this package, and the
+	// so the walk-fs row of gate/shared.json allows this package, and the
 	// scratch folder is walked here, through its os.Root, which no name leaves.
 	err = fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {

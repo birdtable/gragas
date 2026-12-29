@@ -43,7 +43,7 @@ func repoFiles(t *testing.T) []string {
 	if err != nil || len(decisions) == 0 {
 		t.Fatalf("the decisions: %v, %v", decisions, err)
 	}
-	files := []string{"layers.yaml", "docs/layers.md", "docs/explorer-boundaries.json", ".golangci.yml", "presets/golangci-lint/golangci.yml", "lint/project.yml", "gate/shared.yaml", "gate/schema/shared.schema.json", "docs/shared.md"}
+	files := []string{"layers.yaml", "docs/layers.md", "docs/explorer-boundaries.json", ".golangci.yml", "presets/golangci-lint/golangci.yml", "lint/project.yml", "gate/shared.json", "gate/schema/shared.schema.json", "docs/shared.md"}
 	for _, d := range decisions {
 		files = append(files, "docs/reasons/"+filepath.Base(d))
 	}
@@ -304,17 +304,17 @@ func TestTheSharedRegistryIsHeldToTheRepositorysSchema(t *testing.T) {
 	t.Parallel()
 	// The registry need hold no later row, so the plants that need one add it,
 	// as the first row, with the status and the until of the case.
-	const top = "\nshared:\n"
+	const top = "\n  \"shared\": [\n"
 	planted := func(state string) string {
-		return top + "  - capability: planted\n    owner: internal/host/fs\n    export: Tree.List\n" + state + "    since: 0.1.0\n"
+		return top + `    {"capability": "planted", "owner": "internal/host/fs", "export": "Tree.List", ` + state + `, "since": "0.1.0"},` + "\n"
 	}
 	for _, tc := range []struct{ name, file, from, to, says string }{
 		{"a schema that asks for more", "gate/schema/shared.schema.json", `"required": ["capability", "owner", `, `"required": ["planted", "capability", "owner", `, "planted"},
-		{"an owner the table lacks", "gate/shared.yaml", "owner: internal/host/fs", "owner: internal/host/gone", "owner internal/host/gone is not a package of layers.yaml"},
-		{"a later row that names no wait", "gate/shared.yaml", top, planted("    status: later\n"), "'until' is a required property"},
-		{"an until on a row that is not later", "gate/shared.yaml", top, planted("    status: local\n    until: \"the old copies are gone\"\n"), "/until: false schema"},
-		{"an until that names an issue by its number", "gate/shared.yaml", top, planted("    status: later\n    until: \"#1748\"\n"), "until: '#1748' does not match '^[a-z][^#]*$'"},
-		{"a reprieve that ends on an issue number", "gate/shared.yaml", "      until: \"the test files' raw calls move onto go-files' write helper\"\n", "      until: \"go-files#374\"\n", "tests/until: 'go-files#374' does not match '^[a-z][^#]*$'"},
+		{"an owner the table lacks", "gate/shared.json", `"owner": "internal/host/fs"`, `"owner": "internal/host/gone"`, "owner internal/host/gone is not a package of layers.yaml"},
+		{"a later row that names no wait", "gate/shared.json", top, planted(`"status": "later"`), "'until' is a required property"},
+		{"an until on a row that is not later", "gate/shared.json", top, planted(`"status": "local", "until": "the old copies are gone"`), "/until: false schema"},
+		{"an until that names an issue by its number", "gate/shared.json", top, planted(`"status": "later", "until": "#1748"`), "until: '#1748' does not match '^[a-z][^#]*$'"},
+		{"a reprieve that ends on an issue number", "gate/shared.json", `"until": "the test files' raw calls move onto go-files' write helper"`, `"until": "go-files#374"`, "tests/until: 'go-files#374' does not match '^[a-z][^#]*$'"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := copyRepo(t)
@@ -335,7 +335,7 @@ func TestTheSharedRegistryIsHeldToTheRepositorysSchema(t *testing.T) {
 }
 
 // TestTheDecisionKeysAreReadByLayersCheckToo: layers --check reads
-// gate/shared.yaml with ParseShared, so a removed list and a decision on a
+// gate/shared.json with ParseShared, so a removed list and a decision on a
 // row, an allow entry and a tests reprieve, which the gate's shrink check asks
 // for, must not be refused there (the gate's own
 // TestTheSharedRowsOnlyShrinkAgainstTheBase takes the same keys). Risk: a change that stands on a decision red in one
@@ -343,20 +343,20 @@ func TestTheSharedRegistryIsHeldToTheRepositorysSchema(t *testing.T) {
 func TestTheDecisionKeysAreReadByLayersCheckToo(t *testing.T) {
 	t.Parallel()
 	dir := copyRepo(t)
-	was := read(t, dir, "gate/shared.yaml")
+	was := read(t, dir, "gate/shared.json")
 	plant := was
 	for _, c := range []struct{ from, to string }{
-		{"      - {package: internal/journeys, why: ", "      - {decision: embedded-data-folders, package: internal/journeys, why: "},
-		{"      until: \"the test files' raw calls move onto go-files' write helper\"\n", "      until: \"the test files' raw calls move onto go-files' write helper\"\n      decision: embedded-data-folders\n"},
-		{"  - capability: digest\n", "  - capability: digest\n    decision: embedded-data-folders\n"},
-		{"\nremoved:\n", "\nremoved:\n  - {capability: sort, decision: embedded-data-folders, why: \"folded into digest\"}\n"},
+		{`{"package": "internal/journeys", "why": `, `{"decision": "embedded-data-folders", "package": "internal/journeys", "why": `},
+		{`"until": "the test files' raw calls move onto go-files' write helper"`, `"until": "the test files' raw calls move onto go-files' write helper", "decision": "embedded-data-folders"`},
+		{`"capability": "digest",`, `"capability": "digest", "decision": "embedded-data-folders",`},
+		{`"removed": [`, `"removed": [{"capability": "sort", "decision": "embedded-data-folders", "why": "folded into digest"},`},
 	} {
 		if !strings.Contains(plant, c.from) {
-			t.Fatalf("gate/shared.yaml holds no %q", c.from)
+			t.Fatalf("gate/shared.json holds no %q", c.from)
 		}
 		plant = strings.Replace(plant, c.from, c.to, 1)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "gate", "shared.yaml"), []byte(plant), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "gate", "shared.json"), []byte(plant), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if code, out, errs := do("layers", "--check", "-C", dir); code != exitDone {

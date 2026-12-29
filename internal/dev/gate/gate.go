@@ -26,7 +26,7 @@ const (
 	Crash       = "gate/crash.json"
 	Subsets     = "gate/subsets.json"
 	// Shared is the shared capabilities' rows (arch.shared.8).
-	Shared = "gate/shared.yaml"
+	Shared = "gate/shared.json"
 )
 
 // ErrMissing is a registry file that is not there; ErrEmpty one that holds

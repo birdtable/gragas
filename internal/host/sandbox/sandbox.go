@@ -597,7 +597,7 @@ func untrusted(dir string, err error) error {
 // each folder below it is made private to this account whatever the umask,
 // with no link followed and nothing made through one.
 // host/fs's state folder and host/git's releases cache make theirs the same
-// way (gate/shared.yaml private-dir). A base that is there, a
+// way (gate/shared.json private-dir). A base that is there, a
 // link included, is left as it is for base to judge.
 func (s *Sandbox) make(base string) error {
 	if _, err := os.Lstat(base); err == nil {

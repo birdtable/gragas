@@ -213,7 +213,7 @@ func TestAGrantWithNoCacheVarsOrNoToolsCacheMakesNothing(t *testing.T) {
 // absolute clean path, refuses the step before it starts, and nothing is made
 // there or through the link. A link this account left in a folder only it may
 // write is followed, as host/trust's walk follows one on the way to the state
-// folder (gate/shared.yaml, private-dir), and the folder made at its end.
+// folder (gate/shared.json, private-dir), and the folder made at its end.
 // Planted: cacheEnv handing Judge no folders apart (the project rows red);
 // cacheEnv making its folders with os.MkdirAll (the writable rows red).
 func TestAToolsCacheTheWalkDoesNotTrustIsRefusedBeforeTheStepStarts(t *testing.T) {

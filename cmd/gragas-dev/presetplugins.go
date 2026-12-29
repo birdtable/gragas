@@ -365,7 +365,7 @@ func applyPresets(ctx context.Context, gragas, dir string, env []string) error {
 // hand_written_presets and a file the project owns are not in rep's files, so
 // they are never written. A file in root that is already the copy's bytes is
 // left as it is, so a run over a current tree writes nothing. Each write is
-// Writer.Replace's, inside root (gate/shared.yaml, atomic-write).
+// Writer.Replace's, inside root (gate/shared.json, atomic-write).
 func writePresets(root, made string, pins []pluginPin, rep *presetChecked) (int, error) {
 	names, err := pinnedPresetPaths(root, pins)
 	if err != nil {

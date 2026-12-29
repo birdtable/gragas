@@ -585,7 +585,7 @@ layers:
       - internal/host/term
       - internal/host/trust
       - internal/ordered
-    why: "supply.release.6, supply.release.11, arch.layers.13: the unpack step starts the binary it unpacked, so it is its own entry and imports no command tree; of the adapters, fs writes its record whole (gate/shared.yaml, atomic-write), trust makes the folder the binary starts in fresh at 0700 in an account temp folder of its own (FreshFolder), and its start tests run behind go-proc's sandbox (supply.install.2); it reads .goreleaser.yaml through internal/ordered, the one YAML reader, a leaf"
+    why: "supply.release.6, supply.release.11, arch.layers.13: the unpack step starts the binary it unpacked, so it is its own entry and imports no command tree; of the adapters, fs writes its record whole (gate/shared.json, atomic-write), trust makes the folder the binary starts in fresh at 0700 in an account temp folder of its own (FreshFolder), and its start tests run behind go-proc's sandbox (supply.install.2); it reads .goreleaser.yaml through internal/ordered, the one YAML reader, a leaf"
 
   - layer: generate-entry
     kind: edge
@@ -764,7 +764,7 @@ layers:
     kind: host
     packages:
       - internal/host/trust
-    holds: "the thin adapter over go-files trust.Path, the one walk that checks a path before an adapter runs or reads what it names (trust-walk): it names the subject and its setting, maps the walk's refusal to the adapter's error and fix line, and keeps no walk, rule or hint table of its own. git, tool and gragas-tmp call it. It also reads the settings and tools files through go-files trust.ReadOwned, only when this account or root owns them and no group or other may write them (cli.config.12), for the entries that hand config.Load its reader. And it makes a private folder below a path not judged yet, Private: every name that is there judged top down first, the rest made through go-files trust.MkdirPrivate, for host/fs's state folder, host/git's releases cache and the sandbox's base (gate/shared.yaml, private-dir)"
+    holds: "the thin adapter over go-files trust.Path, the one walk that checks a path before an adapter runs or reads what it names (trust-walk): it names the subject and its setting, maps the walk's refusal to the adapter's error and fix line, and keeps no walk, rule or hint table of its own. git, tool and gragas-tmp call it. It also reads the settings and tools files through go-files trust.ReadOwned, only when this account or root owns them and no group or other may write them (cli.config.12), for the entries that hand config.Load its reader. And it makes a private folder below a path not judged yet, Private: every name that is there judged top down first, the rest made through go-files trust.MkdirPrivate, for host/fs's state folder, host/git's releases cache and the sandbox's base (gate/shared.json, private-dir)"
     template: "a host package beside the adapters, owned by none of them, so no adapter reaches another through it"
     product: "gragas's thin adapter over go-files trust.Path: the walk is go-files', and this package keeps none of it, so nothing here is for a platform repository to hold"
     may: []
@@ -951,7 +951,7 @@ layers:
       - slices
       - sort
       - strings
-    why: "arch.ports.1, arch.ports.8: a context imports the leaves, never an adapter, the operating system, the network or another context; the bundle is read by the core's operation through the port and handed here as bytes; the manifest is YAML read through internal/ordered, the one reader (gate/shared.yaml, ordered-yaml)"
+    why: "arch.ports.1, arch.ports.8: a context imports the leaves, never an adapter, the operating system, the network or another context; the bundle is read by the core's operation through the port and handed here as bytes; the manifest is YAML read through internal/ordered, the one reader (gate/shared.json, ordered-yaml)"
 
   - layer: plugins
     kind: pure
@@ -1163,7 +1163,7 @@ layers:
       - internal/host/fs
       - internal/model
       - internal/ordered
-    why: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.yaml); internal/repo/archivetest and internal/repo/nettest import the standard library alone, and gate/shared.yaml allows each beside the owner of the archive and the fetch"
+    why: "arch.layers.10: a stand-in imports what the layer it stands in for may; the gate's tests read the rulebook through the engine's reader, as internal/repo/gatetest does, and the identity's hand_written_presets through internal/ordered, the one YAML reader, a leaf, so the shipped list leaves out the tools preset --check compares none of; repotest sums a pinned program by internal/digest, the one sha256 the gate's tools-check sums by, and lists a tree it copies through internal/host/fs, the walk's owner (gate/shared.json); internal/repo/archivetest and internal/repo/nettest import the standard library alone, and gate/shared.json allows each beside the owner of the archive and the fetch"
 
   - layer: scale-stand-in
     kind: stand-in

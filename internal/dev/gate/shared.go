@@ -11,7 +11,12 @@ import (
 	"github.com/birdtable/gragas/internal/ordered"
 )
 
-// sharedShrink holds gate/shared.yaml to the base's, as subsetsShrink holds
+// oldShared is the name a base older than gate/shared.json holds the rows
+// under, as YAML. A base that holds only that file is still what the head is
+// held to: read as no file at all, it would let a head widen every row.
+const oldShared = "gate/shared.yaml"
+
+// sharedShrink holds gate/shared.json to the base's, as subsetsShrink holds
 // the subset list. The file says its allowances only shrink, and the count
 // in gate/baselines.yaml lets both sides grow, so this reads each row of the
 // base and finds what the head's row lets in that the base's did not: a
@@ -33,7 +38,7 @@ func (r *Registry) sharedShrink() {
 		}
 		return
 	}
-	headDoc, head, ok := r.sharedRows(cur, "the head's")
+	headDoc, head, ok := r.sharedRows(cur, ordered.ParseJSON, "the head's")
 	if !ok {
 		return
 	}
@@ -42,11 +47,20 @@ func (r *Registry) sharedShrink() {
 		r.add(Shared, "the base's file could not be read, so it was not held to it: %v", err)
 		return
 	}
+	read := ordered.ParseJSON
+	if data == nil {
+		data, err = r.in.Base(oldShared)
+		if err != nil {
+			r.add(Shared, "the base's %s could not be read, so it was not held to it: %v", oldShared, err)
+			return
+		}
+		read = ordered.ParseStrict
+	}
 	if data == nil {
 		r.lengths = append(r.lengths, "shared: the base holds no file, so none was held to it")
 		return
 	}
-	_, base, ok := r.sharedRows(data, "the base's")
+	_, base, ok := r.sharedRows(data, read, "the base's")
 	if !ok {
 		return
 	}
@@ -60,9 +74,9 @@ func (r *Registry) sharedShrink() {
 	}
 }
 
-// sharedRows is a file's rows by capability.
-func (r *Registry) sharedRows(data []byte, whose string) (*ordered.Map, map[string]*ordered.Map, bool) {
-	v, err := ordered.ParseStrict(data)
+// sharedRows is a file's rows by capability, as read reads its text.
+func (r *Registry) sharedRows(data []byte, read func([]byte) (any, error), whose string) (*ordered.Map, map[string]*ordered.Map, bool) {
+	v, err := read(data)
 	doc, isMap := v.(*ordered.Map)
 	if err != nil || !isMap {
 		r.add(Shared, "%s file does not read (%v), so it was not held to the base's", whose, err)

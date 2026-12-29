@@ -3,7 +3,7 @@
 // of its ban up to the owner, and the path of an owner's files. The
 // generator that renders the exclusion and the count that leaves it out of
 // the debt both call it, so the two cannot spell it differently
-// (gate/shared.yaml).
+// (gate/shared.json).
 package sharedrow
 
 import "regexp"

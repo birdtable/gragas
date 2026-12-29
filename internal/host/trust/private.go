@@ -34,7 +34,7 @@ import (
 // A refusal of a name the walk does not trust is an *Unsafe in the words of
 // s, as Walk gives it; any other error is go-files's, for its caller to word.
 // It is the one place host/fs's state folder and host/git's releases cache
-// are made, and the sandbox's make shares it (gate/shared.yaml, private-dir).
+// are made, and the sandbox's make shares it (gate/shared.json, private-dir).
 func Private(dir string, s Subject, who Who) (*os.Root, error) {
 	_, err := os.Lstat(dir)
 	switch {

@@ -7,10 +7,12 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/dev/layers"
+	"github.com/birdtable/gragas/internal/ordered"
 )
 
 // registry is a shared registry over the small table: a call row, an import
-// row with a shared-module export, and a later row.
+// row with a shared-module export, and a later row. It is written here as
+// YAML, which reads and plants well, and asJSON makes the file of it.
 const registry = `shared:
   - capability: lock
     owner: internal/host/x
@@ -41,9 +43,19 @@ const registry = `shared:
 // parse holds on its own.
 func noProblems(any) []string { return nil }
 
+// asJSON is doc, a registry written here as YAML, as the JSON the parse reads.
+func asJSON(t *testing.T, doc string) []byte {
+	t.Helper()
+	parsed, err := ordered.ParseStrict([]byte(doc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return []byte(ordered.JSON(parsed, -1))
+}
+
 func shared(t *testing.T, s string) *layers.Shared {
 	t.Helper()
-	sh, err := layers.ParseShared([]byte(s), noProblems)
+	sh, err := layers.ParseShared(asJSON(t, s), noProblems)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +103,7 @@ func TestASharedRegistryOutOfFormIsRefused(t *testing.T) {
 		{"an until on a row that is not later", "    status: local\n    since: 0.1.0\n  - capability: seal", "    status: local\n    until: \"the copies are gone\"\n    since: 0.1.0\n  - capability: seal", "until names what turns a later row on, and this row is local"},
 		{"a primitive that is both", "      - import: crypto/hmac", "      - {import: crypto/hmac, call: crypto/hmac.New}", "one call or one import"},
 		{"a primitive that is neither", "      - import: crypto/hmac", "      - {}", "one call or one import"},
-		{"a primitive that is no mapping", "      - import: crypto/hmac", "      - crypto/hmac", "not a mapping"},
+		{"a primitive that is no mapping", "      - import: crypto/hmac", "      - crypto/hmac", "not an object"},
 		{"a call with no name", "call: syscall.Flock", "call: syscall", "not an import path, a dot and an exported name"},
 		{"a call of an unexported name", "call: syscall.Flock", "call: syscall.flock", "not an import path, a dot and an exported name"},
 		{"an import out of form", "import: crypto/hmac", "import: Crypto/hmac", "not an import path"},
@@ -101,8 +113,6 @@ func TestASharedRegistryOutOfFormIsRefused(t *testing.T) {
 		{"a shared-module export not exported", "export: Digest", "export: digest", "the shared module's export"},
 		{"a shared row with no package", "    shared: {package: github.com/birdtable/go-run/runlog, export: Digest}\n", "", "names no shared-module package"},
 		{"an unknown key", "since: 0.1.0\n  - capability: seal", "since: 0.1.0\n    note: x\n  - capability: seal", "note is not a key"},
-		{"an anchor", "export: Seal", "export: &a Seal", "anchor"},
-		{"a key twice", "export: Seal", "export: Seal\n    export: Seal", "written again"},
 		{"no rows", registry, "shared: []\n", "holds no row"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -111,16 +121,32 @@ func TestASharedRegistryOutOfFormIsRefused(t *testing.T) {
 			if plant == registry {
 				t.Fatal("the plant changed nothing")
 			}
-			_, err := layers.ParseShared([]byte(plant), noProblems)
+			_, err := layers.ParseShared(asJSON(t, plant), noProblems)
 			if !errors.Is(err, layers.ErrShared) || !strings.Contains(err.Error(), tc.says) {
 				t.Errorf("ParseShared = %v, want ErrShared saying %q", err, tc.says)
 			}
 		})
 	}
-	if _, err := layers.ParseShared([]byte(registry), nil); !errors.Is(err, layers.ErrShared) || !strings.Contains(err.Error(), "no schema check") {
+	for name, tc := range map[string]struct{ from, to, says string }{
+		"a key twice":           {`"export": "Seal"`, `"export": "Seal", "export": "Seal"`, "written again"},
+		"text that is not JSON": {`"export": "Seal"`, `"export": Seal`, "not JSON"},
+	} {
+		text := string(asJSON(t, registry))
+		plant := strings.Replace(text, tc.from, tc.to, 1)
+		if plant == text {
+			t.Fatalf("%s: the plant changed nothing", name)
+		}
+		if _, err := layers.ParseShared([]byte(plant), noProblems); !errors.Is(err, layers.ErrShared) || !strings.Contains(err.Error(), tc.says) {
+			t.Errorf("%s: ParseShared = %v, want ErrShared saying %q", name, err, tc.says)
+		}
+	}
+	if _, err := layers.ParseShared([]byte(registry), noProblems); !errors.Is(err, layers.ErrShared) || !strings.Contains(err.Error(), "not JSON") {
+		t.Errorf("rows in YAML: ParseShared = %v, want ErrShared", err)
+	}
+	if _, err := layers.ParseShared(asJSON(t, registry), nil); !errors.Is(err, layers.ErrShared) || !strings.Contains(err.Error(), "no schema check") {
 		t.Errorf("with no schema check: %v, want ErrShared", err)
 	}
-	if _, err := layers.ParseShared([]byte(registry), func(any) []string { return []string{"line 3: planted"} }); !errors.Is(err, layers.ErrShared) || !strings.Contains(err.Error(), "planted") {
+	if _, err := layers.ParseShared(asJSON(t, registry), func(any) []string { return []string{"line 3: planted"} }); !errors.Is(err, layers.ErrShared) || !strings.Contains(err.Error(), "planted") {
 		t.Errorf("with a schema problem: %v, want ErrShared naming it", err)
 	}
 }

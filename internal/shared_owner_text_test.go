@@ -11,7 +11,7 @@ import (
 )
 
 // TestTheCountsOwnerTextIsTheGeneratorsForEveryRow: for each row of
-// gate/shared.yaml that is banned and bans a call, the count that leaves a
+// gate/shared.json that is banned and bans a call, the count that leaves a
 // row's owner exclusion out takes out the one exclusion the generator
 // rendered for that owner and no other, so the filter's text is the
 // generator's, row by row. An exclusion the generator renders for a package

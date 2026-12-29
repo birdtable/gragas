@@ -210,6 +210,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `golang.org/x/mod/modfile` | a Go library | a package the gomod adapter reads a go.mod with (4) |
 | `internal/host/assets/contract/schema/vN/` | this repository | a pattern: one folder per contract major version |
 | `gate/exemptions.yaml` | a project | a file gragas does not read and names in `check`: the exemptions are `gate/exemptions.json` (13.2) |
+| `gate/shared.yaml` | a project | a file gragas does not read and names in `check`: the shared registry is `gate/shared.json` (13.2) |
 | `withdrawn.yaml` | a rulebook's source | a file gragas refuses by its name: the withdrawn list is `withdrawn.json` (7.1) |
 | `plugins/lock.json` | a rulebook or a project | the plugin lock of the rulebook or project the engine works on |
 | `.gragas/runs/` | a project | the folder a command of the project writes its recorded runs into |

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// registry is a gate/shared.yaml of three rows: table-goldens, a banned row
+// registry is a gate/shared.json, written here as YAML, of three rows: table-goldens, a banned row
 // that bans a call; later-row, one whose ban is not rendered yet; and
 // imports-only, one that bans an import and no call.
 const registry = `shared:
@@ -47,7 +47,7 @@ func TestTheCountLeavesOutOnlyTheOwnersExclusionsOfTheRegistrysRows(t *testing.T
 	plain := "    - path: third_party\n      linters: [errcheck]\n"
 	base := map[string]string{adoptPin: "x", ".golangci.yml": lintHead + plain}
 	run := func(added string) []string {
-		head := map[string]string{adoptPin: "x", "gate/shared.yaml": registry, ".golangci.yml": lintHead + plain + added}
+		head := map[string]string{adoptPin: "x", "gate/shared.json": jsonLine(registry), ".golangci.yml": lintHead + plain + added}
 		var out []string
 		for _, f := range debt(adoptAudit(t, base, head)) {
 			out = append(out, f.Missing)

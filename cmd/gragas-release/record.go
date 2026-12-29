@@ -40,7 +40,7 @@ const (
 )
 
 // writeRecord writes r as JSON to path, whole or not at all, through the host's one writer
-// (gate/shared.yaml, atomic-write), and closes the tree: Windows will not remove a folder held open.
+// (gate/shared.json, atomic-write), and closes the tree: Windows will not remove a folder held open.
 func writeRecord(path string, r record) error {
 	tree := &hostfs.Tree{}
 	root, err := tree.Open(filepath.Dir(path))
