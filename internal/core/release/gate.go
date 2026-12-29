@@ -51,11 +51,11 @@ type GateIn struct {
 	// Now is the day of the run, which the trial window's days are counted to;
 	// the zero time shows no trial younger than they are.
 	Now time.Time
-	// Gone says where a rulebook.yaml is missing or doubled although the
+	// Gone says where a rulebook.json is missing or doubled although the
 	// merge base holds one, as "HEAD holds none"; "" when it is not. Gate
 	// then judges nothing else: there is no one rulebook to hold.
 	Gone string
-	// GoneFile is the rulebook.yaml the merge base holds, for that finding.
+	// GoneFile is the rulebook.json the merge base holds, for that finding.
 	GoneFile string
 	// Link are the enforcement link's findings of the working folder, each
 	// of a kind of model.LinkKinds. The caller has the link make them;
@@ -93,7 +93,7 @@ func Gate(in GateIn) []model.GateFinding {
 	if in.Gone != "" {
 		return []model.GateFinding{gateFinding(model.GateBook, in.GoneFile, 0, "rulebook",
 			in.Gone+", where the merge base holds one ("+in.GoneFile+"): the gate holds the history of that one rulebook",
-			"put back the one rulebook.yaml the merge base holds, and remove any other")}
+			"put back the one rulebook.json the merge base holds, and remove any other")}
 	}
 	now := ReadFile(in.History)
 	since := entriesSince(in, now)
@@ -401,7 +401,7 @@ func pins(in GateIn, since []HistoryEntry) []model.GateFinding {
 		if p.hidden || was.hidden {
 			said = "the pin " + p.shown() + " changed since the merge base, with no upgrade entry; its address holds what only a secret would, so it is not shown"
 		}
-		out = append(out, gateFinding(model.GatePin, "rulebook.yaml", 0, p.shown(), said,
+		out = append(out, gateFinding(model.GatePin, "rulebook.json", 0, p.shown(), said,
 			"put the pin back: no command moves a rulebook's own pins yet"))
 	}
 	return out
@@ -430,14 +430,14 @@ func governance(in GateIn) []model.GateFinding {
 		if a.Value == b.Value {
 			continue
 		}
-		out = append(out, gateFinding(model.GateGovernance, "rulebook.yaml", 0, "governance."+b.Name,
+		out = append(out, gateFinding(model.GateGovernance, "rulebook.json", 0, "governance."+b.Name,
 			fmt.Sprintf("governance.%s is %s since the merge base (it was %s), and no command writes the governance with its entry", b.Name, orNone(a.Value), orNone(b.Value)),
 			"put governance."+b.Name+" back as the merge base has it"))
 	}
 	return out
 }
 
-// GovernanceField is one field of the governance: its name in rulebook.yaml
+// GovernanceField is one field of the governance: its name in rulebook.json
 // and its value as text.
 type GovernanceField struct{ Name, Value string }
 

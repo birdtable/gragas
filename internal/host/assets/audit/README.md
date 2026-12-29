@@ -327,7 +327,7 @@ https://html-validate.org/usage/: the file of a folder and of those above.
 
 ```text
 The file-name and build-line half of arch.ports.24, which no linter reads:
-gragas lists the Go files that name an operating system
+it lists the Go files that name an operating system
 outside the folders golangci-lint's os-host row spares (none in a product
 with no host layer), so the config is golangci-lint's, found as above. A gragas
 row's kind is a check gragas computes itself, which a check row with

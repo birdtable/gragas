@@ -20,11 +20,11 @@ The files of a rulebook are listed in [section 7.1 of the architecture](../archi
 | These pages and the checks that hold them to the schemas | this folder |
 No page describes the `adapters/` and `profiles/` overrides, the preset, checker, proof and release folders, `.gragas/state.json` or a `migrate` command.
 
-## The two forms
+## The form
 
-A rulebook is held in one of two forms. `gragas init` writes it as tables, one JSON Lines file for each table. In that form `rulebook.yaml`, `structure.yaml`, `terms.yaml`, `sources.yaml`, `decisions.yaml`, the translations folder and the YAML rule files are findings, since no release reads them. The pages below describe the other form, the YAML files, which gragas still reads.
+A rulebook is held as tables: `rulebook.json`, and one JSON Lines file for each other table. `gragas init` writes it so. A folder whose rulebook is a `rulebook.yaml` is refused by name. Beside the tables, `rulebook.yaml`, `structure.yaml`, `terms.yaml`, `sources.yaml`, `decisions.yaml`, `exclusions.yaml`, the YAML rule files and the folders of translations, proposals and bindings are read by nothing: a rulebook that holds one gets a finding.
 
-In neither form is `exclusions.yaml`, a proposals folder or a bindings folder read: a rulebook that holds one gets a finding.
+The pages below describe what a rulebook says, each under the name of its YAML file.
 
 ## The pages
 

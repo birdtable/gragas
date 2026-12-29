@@ -113,7 +113,7 @@ func conflictFindings(cs []model.Conflict) []model.GateFinding {
 			continue
 		}
 		first, e := c.Sides[0].Rule, c.Entry
-		fix := "change the bindings list of " + string(first) + ", or record a decision in decisions.yaml"
+		fix := "change the bindings list of " + string(first) + ", or record a decision in decisions.jsonl"
 		if slices.Contains(c.Differs, model.DiffOwner) {
 			fix = stateAlike(c) + ", in its rule's bindings list"
 		}

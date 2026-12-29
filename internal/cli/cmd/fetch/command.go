@@ -62,7 +62,7 @@ withdraws in this machine's state file. A list that takes
 back a withdrawal kept there is refused.
 
 In a rulebook, it fetches the release of the parent that
-rulebook.yaml extends, held to extends.content_hash and to
+rulebook.json extends, held to extends.content_hash and to
 the fingerprint of the release's tree as every command that
 reads the parent holds it, and reads no withdrawn list. A release
 refused is not kept. Without --apply it reads the cache

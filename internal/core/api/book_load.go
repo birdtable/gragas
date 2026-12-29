@@ -21,7 +21,7 @@ import (
 // word, exit code 4.
 var ErrNotReady = errors.New("not ready")
 
-// ErrNoBook is a repository with no rulebook.yaml, and ErrTwoBooks one with
+// ErrNoBook is a repository with no rulebook.json, and ErrTwoBooks one with
 // more than one.
 var (
 	ErrNoBook   = format.ErrNoBook
@@ -31,7 +31,7 @@ var (
 // BookReport is a rulebook read from a repository: where its files are, what
 // was read and what is wrong with it.
 type BookReport struct {
-	// Dir is the folder of rulebook.yaml below the root, "" for the root.
+	// Dir is the folder of rulebook.json below the root, "" for the root.
 	Dir string
 	// tables says the rulebook is kept as tables.
 	tables bool
@@ -85,7 +85,7 @@ type BookReport struct {
 	clashed map[model.RuleID]format.Site
 }
 
-// LoadBook finds the one rulebook.yaml in the repository at root and reads its
+// LoadBook finds the one rulebook.json in the repository at root and reads its
 // identity and structure through the Tree and Schema ports, and checks the
 // overlay and import contracts. A file in a newer
 // format is ErrNotReady; findings are in the report, not the error.
