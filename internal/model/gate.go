@@ -53,6 +53,10 @@ const (
 	// merge base with no entry of history.jsonl that records it, as
 	// decision govern writes one: a change made by hand.
 	GateGovernance GateKind = "governance changed without its entry"
+	// GateLoosened is a checker guard of the governance that is weaker than at
+	// the merge base on a branch that changes other files too, which the
+	// weaker guard would then judge, its entry or not.
+	GateLoosened GateKind = "checker guard loosened with other changes"
 	// GateTrial is a rule still on trial past its window: shipped in as
 	// many releases as the governance's trial_releases, or more, and not
 	// shown to be younger than 30 days.
@@ -114,7 +118,7 @@ func LinkCheck(kind GateKind) string {
 // GateKinds are the kinds in the order a listing groups them: the history's,
 // then the link's.
 func GateKinds() []GateKind {
-	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GateUnrecorded, GatePin, GateGovernance, GateTrial}, LinkKinds()...)
+	return append([]GateKind{GateBook, GateRestarted, GateRewritten, GateBroken, GateGap, GateUnreadable, GateTwice, GateDiverged, GateUnrecorded, GatePin, GateGovernance, GateLoosened, GateTrial}, LinkKinds()...)
 }
 
 // GateFinding is one finding of the gate. Its Finding says what it is about

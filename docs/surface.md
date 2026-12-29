@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:4ff8d6bfaff3d2ba4e9f805281fd622656a80ddbcab24eb452cb719fc9161a9c`
+Listing digest: `sha256:4f5201f1da009d89a6da7d4548373dffabc09c1d5ba49a3f76975db6494bb4a7`
 
-Listing sum: `0ad661457648715ac0303114c9318cb2ffd1b3a9d57e1002e2e57974bb8006e2`
+Listing sum: `78bb02724ada4e32a04c0db8a9baedde76b7a0dbaed9f427f28147ba04962412`
 
 ## internal/port
 
@@ -221,7 +221,7 @@ Listing sum: `0ad661457648715ac0303114c9318cb2ffd1b3a9d57e1002e2e57974bb8006e2`
 
 ## internal/model
 
-1018 exported names.
+1019 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -559,6 +559,7 @@ Listing sum: `0ad661457648715ac0303114c9318cb2ffd1b3a9d57e1002e2e57974bb8006e2`
 - `GateKind` (type) **internal**: `string` - GateKind is what one finding of a rulebook's gate is about: history held against the merge base, a pin, or a trial (S14, S40, A38).
 - `GateKinds` (func) **internal**: `func() []GateKind` - GateKinds are the kinds in the order a listing groups them: the history's, then the link's.
 - `GateLockChanged` (const) **internal**: `GateKind = "lock-changed"` - GateLockChanged is a lock whose fingerprint is not the merge base's, its release and version the same: one release has one fingerprint.
+- `GateLoosened` (const) **internal**: `GateKind = "checker guard loosened with other changes"` - GateLoosened is a checker guard of the governance that is weaker than at the merge base on a branch that changes other files too, which the weaker guard would then judge, its entry or not.
 - `GateNames` (const) **internal**: `GateKind = "names"` - GateNames is a name of the private names list in a tracked file, in its path, in a commit message of the range or in a text handed in.
 - `GateNoAdapter` (const) **internal**: `GateKind = "binding with no adapter"` - GateNoAdapter is a binding to a tool no installed plugin serves, which the identity does not list as hand-written.
 - `GateNoBuildInstalled` (const) **internal**: `GateKind = "no-build-installed"` - GateNoBuildInstalled is a project with a lock and no installed build of the release, where a tool reads its release from one: its plugin says where a build lies and builds nothing.
@@ -2514,3 +2515,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `882ac77fa7a0f22782ed626bba29296de3a5eaa77733292f69fa33c86729487a` model.ExplainedRule gains Asked, the id or alias a rule was asked by where explain took several in one call. Display only.
 - step `44e3a5acd4529b6229cecd1de8f746b459548892827602a694de03aa9eff2909` the pin of rulebooks and skips joined with the check words, rows and notices that landed before it: both sides stay.
 - step `9139689bf6f4b1d5235aeeb8405d4472b20cd5d9c2b9fc16f1c8a4c13bbd1b21` model gains GovernRulebook, the request of decision govern, and GateGovernance says in its doc comment that a change with its entry is none. Internal.
+- step `6de4a12cd491dcd7e01bdca3e089612b76e5ed31d95be4250f9bce4549161d30` model gains GateLoosened, the gate kind of a checker guard loosened on a branch that changes other files too, listed in GateKinds. Internal.

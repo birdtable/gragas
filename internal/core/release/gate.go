@@ -27,6 +27,9 @@ type GateIn struct {
 	Base        model.Book
 	BaseHistory []byte
 	NoBase      bool
+	// Beside are the files the branch changes since the merge base beside the
+	// rulebook's identity, decisions.jsonl and history.jsonl, by path.
+	Beside []string
 	// Kept is history.jsonl of a merge base whose book is not compared with
 	// HEAD's: each of its lines is still held.
 	Kept []byte
@@ -444,6 +447,12 @@ func governance(in GateIn, now Chain, since []HistoryEntry) []model.GateFinding 
 		}
 		// a field no entry moved and no person changed has nothing to record
 		if len(lasts) == 0 && a.Value == b.Value || governed(in, lasts, b.Name, a.Value) {
+			if len(in.Beside) > 0 && loosenedGuard(b.Name, b.Value, a.Value) {
+				out = append(out, gateFinding(model.GateLoosened, "rulebook.yaml", 0, "governance."+b.Name,
+					fmt.Sprintf("governance.%s is loosened since the merge base (from %s to %s) on a branch that changes other files too (%d, the first %s), which the loosened guard would then judge",
+						b.Name, orNone(b.Value), orNone(a.Value), len(in.Beside), in.text(in.Beside[0])),
+					"bring the change of governance."+b.Name+" in a pull request of its own first, with what gragas decision new and gragas decision govern write and no other file"))
+			}
 			continue
 		}
 		msg := fmt.Sprintf("governance.%s is %s since the merge base (it was %s), and no entry of history.jsonl records the change on a decision the rulebook holds", b.Name, orNone(a.Value), orNone(b.Value))
@@ -455,6 +464,21 @@ func governance(in GateIn, now Chain, since []HistoryEntry) []model.GateFinding 
 		out = append(out, gateFinding(model.GateGovernance, "rulebook.yaml", 0, "governance."+b.Name, msg, fix))
 	}
 	return out
+}
+
+// loosenedGuard says field is a checker guard and after is weaker than before:
+// no second reviewer where one was asked, or a proof level below the one
+// asked, none being the lowest. The gate cannot see what a built check is made
+// from, so such a change comes on a branch of its own.
+func loosenedGuard(field, before, after string) bool {
+	switch field {
+	case "checker_second_reviewer":
+		return before == "true" && after == "false"
+	case "checker_proof":
+		level := func(v string) int { return slices.Index(model.ProofLevels(), model.ProofLevel(v)) }
+		return level(after) < level(before)
+	}
+	return false
 }
 
 // lastMoves is each entry since the merge base that moved field and that no
