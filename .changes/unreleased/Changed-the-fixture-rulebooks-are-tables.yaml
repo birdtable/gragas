@@ -1,3 +1,3 @@
 kind: Changed
-body: The fixture rulebooks the program embeds are written as tables, `rulebook.json` and JSON lines, in place of the YAML files. They hold no rule owner, no owner of a part, alias of a rule, layer or concern, tested kit, `committed_generated` or anchor of a guide, which the tables have no place for, and the conformance cases of the YAML files that left are gone from `cases.json`.
+body: The fixture rulebooks the program embeds are written as tables, `rulebook.json` and JSON lines. They hold no rule owner, no owner of a part, alias of a rule, layer or concern, tested kit, `committed_generated` or anchor of a guide, which the tables have no place for.
 time: 2026-12-28T17:40:00Z
