@@ -33,12 +33,19 @@ func (e *Refused) Error() string { return e.Observed() }
 // what was being done, and unwraps to its cause.
 type Failed struct {
 	model.Caused
-	// late is a listing of a source's tags that ended at the deadline.
-	late bool
+	// late is the mark the failure matches: the port's, of a listing of a
+	// source's tags or a fetch from it that ended at the deadline, or
+	// errNoSmartProtocol. Nil for any other failure.
+	late error
+	// deadline says the run was ended by a limit of this package's own, which
+	// its cause names as the context's end and not as gitrun.ErrDeadline.
+	deadline bool
 }
 
-// Is matches port.ErrListingLate for a listing that ended at the deadline.
-func (f *Failed) Is(target error) bool { return f.late && target == port.ErrListingLate }
+// Is matches the failure's mark.
+func (f *Failed) Is(target error) bool {
+	return f.late != nil && target == f.late || f.deadline && target == gitrun.ErrDeadline
+}
 
 // noIdentity is the not ready of a repository that commits as nobody, naming
 // what is missing: user.name, user.email or both, as gitrun says it. The fix

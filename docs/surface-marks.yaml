@@ -1070,3 +1070,5 @@ changes:
     reason: "model.ExplainedRule gains Asked, the id or alias a rule was asked by where explain took several in one call. Display only."
   - step: "44e3a5acd4529b6229cecd1de8f746b459548892827602a694de03aa9eff2909"
     reason: "the pin of rulebooks and skips joined with the check words, rows and notices that landed before it: both sides stay."
+  - step: "b0f2108e2670ccda53e221181db1b667a6b087590a3e9cec7b5eff412fb81406"
+    reason: "model gains ErrFetchLate and FetchLateNext, a fetch that ended at the deadline, and internal/watch gains While, the look beside a fetch that holds it to its bound, so the command says the host did not finish in time and what to do next. Experimental."

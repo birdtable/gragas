@@ -95,11 +95,12 @@ func (g *Git) TipFile(ctx context.Context, from, path string) (_ model.TipFile, 
 		return model.TipFile{}, g.failed("the releases cache could not be written", err)
 	}
 	defer g.done(w, &err)
-	if err := g.cache(ctx, repo, w); err != nil {
+	r := cacheRepository{cache, name, repo}
+	if err := g.locked(ctx, r, func() error { return g.cache(ctx, repo, w) }); err != nil {
 		return model.TipFile{}, err
 	}
 	if reach == nil {
-		reach = g.fetchInto(ctx, repo, w, tipOf(fetch), src, vals)
+		reach = g.received(ctx, r, w, remoteFetch{tipOf(fetch), src, vals}, landTip())
 		if reach != nil && !unreached(src, reach) {
 			return model.TipFile{}, reach
 		}
@@ -122,16 +123,35 @@ func (g *Git) tipAnswer(ctx context.Context, repo, path, from string, reach erro
 	}
 	if _, ok := errors.AsType[*Missing](err); ok {
 		return model.TipFile{}, errors.Join(reach,
-			fmt.Errorf("%w: %s could not be reached, and the cache kept no tip of it", port.ErrNotFetched, clip(g.cfg.Say, []byte(from))))
+			fmt.Errorf("%w: %s %s, and the cache kept no tip of it", port.ErrNotFetched, clip(g.cfg.Say, []byte(from)), reachWords(reach)))
 	}
 	if err != nil && errors.Is(err, fs.ErrNotExist) && f.Commit != "" {
-		return model.TipFile{Commit: f.Commit, Cached: true}, errors.Join(reach, err)
+		kept := model.TipFile{Commit: f.Commit, Cached: true}
+		if reach != nil {
+			kept.Unread = reachWords(reach)
+		}
+		return kept, errors.Join(reach, err)
 	}
 	if err != nil {
 		return model.TipFile{}, errors.Join(reach, err)
 	}
 	f.Cached = true
+	if reach != nil {
+		f.Unread = reachWords(reach)
+	}
 	return f, nil
+}
+
+// reachWords says why reach left the source's tip unread, in the words that
+// follow "the source".
+func reachWords(reach error) string {
+	if errors.Is(reach, errNoSmartProtocol) {
+		return noSmartProtocol
+	}
+	if _, ok := errors.AsType[*notLanded](reach); ok {
+		return "was read, but the cache could not take in what it sent"
+	}
+	return "could not be reached"
 }
 
 // unreached is whether err, what reaching src answered, says src could not

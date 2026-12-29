@@ -1,0 +1,209 @@
+package git_test
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/gragas/internal/host/git"
+	"github.com/birdtable/gragas/internal/port/contracttest"
+)
+
+// smallBound is the bound the rows below plant: a release with a few bytes of
+// rules is far within it, and one with incompressible bytes past it.
+const smallBound = 64 << 10
+
+// grown adds v2 to a source that holds v1: a release past smallBound.
+func grown(t *testing.T) remoteWorld {
+	t.Helper()
+	w := newRemote(t, contracttest.TheRelease())
+	b := make([]byte, 4*smallBound)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatal(err)
+	}
+	files := releaseWith("two\n")
+	files["presets/big"] = string(b)
+	files[contracttest.TipList] = "withdrawn: []\n"
+	commitAll(t, w.home, w.src, files, "two")
+	story(t, w.home, w.src, "tag", "v2.0.0")
+	return w
+}
+
+// pastBound holds err to the refusal of a fetch that wrote too much.
+func pastBound(t *testing.T, err error) {
+	t.Helper()
+	r, ok := errors.AsType[*git.Refused](err)
+	if !ok || !strings.Contains(err.Error(), "the most a fetch may write") {
+		t.Fatalf("err = %v; want the refusal of a fetch past the bound", err)
+	}
+	if strings.Contains(r.Hint(), "again") {
+		t.Errorf("the next step is %q; want none that runs it again", r.Hint())
+	}
+}
+
+// cached is every file below the releases cache but the locks.
+func cached(t *testing.T, rels string) []string {
+	t.Helper()
+	var out []string
+	err := filepath.WalkDir(rels, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && !strings.HasSuffix(p, ".lock") {
+			out = append(out, p)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// TestAReleasePastTheBoundIsRefusedTwiceAndLeavesTheCacheAsItWas: a release
+// whose fetch writes past the bound is refused, changes no file of the cache,
+// and the next run is refused as the first was.
+func TestAReleasePastTheBoundIsRefusedTwiceAndLeavesTheCacheAsItWas(t *testing.T) {
+	t.Parallel()
+	w := grown(t)
+	g := git.WithBound(w.adapter(t), smallBound)
+	if _, err := g.Fetch(t.Context(), w.src, "v1"); err != nil {
+		t.Fatal(err)
+	}
+	before := cached(t, w.rels)
+	for range 2 {
+		_, err := g.Fetch(t.Context(), w.src, "v2.0.0")
+		pastBound(t, err)
+		if after := cached(t, w.rels); !slices.Equal(before, after) {
+			t.Fatalf("the cache held %q, then %q; want the same", before, after)
+		}
+	}
+}
+
+// TestATagsMessagePastTheBoundIsRefused: the fetch of a tag's message is held
+// to the same bound.
+func TestATagsMessagePastTheBoundIsRefused(t *testing.T) {
+	t.Parallel()
+	w := grown(t)
+	_, err := git.WithBound(w.adapter(t), smallBound).Tag(t.Context(), w.src, "2.0.0")
+	pastBound(t, err)
+}
+
+// TestATipPastTheBoundIsNotAnsweredFromTheKeptTip: the fetch of the tip is
+// held to the bound, and past it the tip the cache kept is not the answer.
+func TestATipPastTheBoundIsNotAnsweredFromTheKeptTip(t *testing.T) {
+	t.Parallel()
+	w := newRemote(t, map[string]string{contracttest.TipList: "withdrawn: []\n"})
+	commitAll(t, w.home, w.src, map[string]string{contracttest.TipList: "withdrawn: []\n"}, "list")
+	g := git.WithBound(w.adapter(t), smallBound)
+	if _, err := g.TipFile(t.Context(), w.src, contracttest.TipList); err != nil {
+		t.Fatal(err)
+	}
+	b := make([]byte, 4*smallBound)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatal(err)
+	}
+	commitAll(t, w.home, w.src, map[string]string{contracttest.TipList: "withdrawn: []\n", "big": string(b)}, "big")
+	got, err := g.TipFile(t.Context(), w.src, contracttest.TipList)
+	pastBound(t, err)
+	if got.Cached || got.Commit != "" || got.Bytes != nil {
+		t.Errorf("TipFile = %+v; want nothing beside the refusal", got)
+	}
+}
+
+// TestACacheLargerThanTheBoundStillTakesASmallRelease: the bound counts what
+// this run's fetch writes, not what the cache holds.
+func TestACacheLargerThanTheBoundStillTakesASmallRelease(t *testing.T) {
+	t.Parallel()
+	w := grown(t)
+	g := w.adapter(t)
+	if _, err := g.Fetch(t.Context(), w.src, "v2.0.0"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := git.WithBound(g, smallBound).Fetch(t.Context(), w.src, "v1"); err != nil {
+		t.Fatalf("Fetch into a cache past the bound: %v", err)
+	}
+}
+
+// TestAFetchThatCannotBeMeasuredIsEnded: where what a fetch wrote cannot be
+// measured, it is refused and nothing of it reaches the cache.
+func TestAFetchThatCannotBeMeasuredIsEnded(t *testing.T) {
+	t.Parallel()
+	w := newRemote(t, contracttest.TheRelease())
+	g := git.WithMeasure(w.adapter(t), func(string) (int64, error) { return 0, os.ErrPermission })
+	_, err := g.Fetch(t.Context(), w.src, "v1")
+	if _, ok := errors.AsType[*git.Refused](err); !ok || !strings.Contains(err.Error(), "could not be measured") {
+		t.Fatalf("Fetch = %v; want refused, as it could not be measured", err)
+	}
+	for _, p := range cached(t, w.rels) {
+		if filepath.Base(filepath.Dir(p)) == "pack" {
+			t.Errorf("the cache holds %s; want no pack", p)
+		}
+	}
+}
+
+// TestACancelledFetchLeavesTheCacheAsItWas: a fetch that is cancelled while
+// it receives changes no file of the cache.
+func TestACancelledFetchLeavesTheCacheAsItWas(t *testing.T) {
+	t.Parallel()
+	w := grown(t)
+	g := w.adapter(t)
+	if _, err := g.Fetch(t.Context(), w.src, "v1"); err != nil {
+		t.Fatal(err)
+	}
+	before := cached(t, w.rels)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	g = git.WithMeasure(g, func(string) (int64, error) {
+		cancel()
+		return 0, nil
+	})
+	if _, err := g.Fetch(ctx, w.src, "v2.0.0"); err == nil {
+		t.Fatal("Fetch of a cancelled run = nil; want its error")
+	}
+	if after := cached(t, w.rels); !slices.Equal(before, after) {
+		t.Errorf("the cache held %q, then %q; want the same", before, after)
+	}
+}
+
+// TestAFetchPastTheBoundIsEndedWhileGitRuns measures the watch: what a fetch
+// of a release past the bound writes with it and without it (a look that
+// comes only after git has ended). go test -v shows both. Without it the
+// whole release is written; how much less with it depends on the machine, so
+// that is shown and not held.
+func TestAFetchPastTheBoundIsEndedWhileGitRuns(t *testing.T) {
+	t.Parallel()
+	const size = 64 << 20
+	w := newRemote(t, contracttest.TheRelease())
+	b := make([]byte, size)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatal(err)
+	}
+	files := releaseWith("two\n")
+	files["presets/big"] = string(b)
+	files[contracttest.TipList] = "withdrawn: []\n"
+	commitAll(t, w.home, w.src, files, "two")
+	story(t, w.home, w.src, "tag", "v2.0.0")
+	written := func(look time.Duration) int64 {
+		var last int64
+		g := git.WithLook(git.WithBound(w.adapter(t), smallBound), look)
+		g = git.WithMeasure(g, func(dir string) (int64, error) {
+			n, err := git.PackBytes(dir)
+			last = max(last, n)
+			return n, err
+		})
+		_, err := g.Fetch(t.Context(), w.src, "v2.0.0")
+		pastBound(t, err)
+		return last
+	}
+	with, without := written(250*time.Millisecond), written(time.Hour)
+	t.Logf("a fetch of %d MiB past the bound wrote %d MiB with the watch and %d MiB without it", size>>20, with>>20, without>>20)
+	if without < size || with > without {
+		t.Errorf("wrote %d bytes with the watch and %d without; want the whole release without", with, without)
+	}
+}

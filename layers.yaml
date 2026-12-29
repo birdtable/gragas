@@ -668,6 +668,7 @@ layers:
     product: "gragas's adapters; internal/host/toml and internal/host/treepin are the shared ones of the row, and no platform home is named for either in this table"
     carves:
       - internal/host/clock
+      - internal/host/git
       - internal/host/gomod
       - internal/host/npm
       - internal/host/plugin
@@ -687,6 +688,29 @@ layers:
       - internal/port
       - internal/wcag
     why: "arch.layers.7, arch.ports.6: an adapter imports the port, the leaves, the one bundle judge, the one trust walk and the table of endings (host/term hands it the kit), never another adapter or the core; internal/model/plugin is the plugin contract's types, which port.StepRunner carries and host/tool's step runner answers in, with the caps of a step it holds a read to; shared packages of the row: internal/host/toml and internal/host/treepin"
+
+  - layer: host-git
+    kind: host
+    packages:
+      - internal/host/git
+    holds: "the adapter over go-gitrun/gitrun, the one place git is run, by the path programs.git names"
+    template: "`host/<tool>`: one package per external tool or platform"
+    product: "gragas's: the fetch of a release and the reads of a repository; no platform home is named in this table"
+    may:
+      - internal/canon
+      - internal/digest
+      - internal/exit
+      - internal/host/treepin
+      - internal/host/trust
+      - internal/model
+      - internal/model/plugin
+      - internal/ordered
+      - internal/pathglob
+      - internal/pluginbundle
+      - internal/port
+      - internal/watch
+      - internal/wcag
+    why: "arch.layers.7, arch.ports.6, go.concurrency.7: what every adapter may, and internal/watch, which this adapter alone imports: it starts no goroutine of its own, and a fetch is held to its bound by a look beside it"
 
   - layer: host-clock
     kind: host
@@ -1021,6 +1045,21 @@ layers:
       - hash
       - io
     why: "arch.layers.7, arch.shared.8: a leaf imports nothing of gragas's; it alone sums with crypto/sha256, so every package that sums imports it and nothing else does; shared package of the row: internal/digest"
+
+  - layer: watch
+    kind: pure
+    packages:
+      - internal/watch
+    holds: "watch: one piece of work run beside a look that may end it, the one goroutine and ticker an adapter needs, which it may not start itself"
+    template: "a leaf package"
+    product: "gragas's: the watch on what a fetch writes; no platform home is named in this table"
+    may: []
+    std:
+      - context
+      - fmt
+      - sync
+      - time
+    why: "arch.layers.7, go.concurrency.7: a leaf imports nothing of gragas's; no adapter starts a goroutine or a ticker, so the one an adapter needs lives here, with its package's leak check"
 
   - layer: answer
     kind: pure
@@ -1549,6 +1588,7 @@ external:
     also:
       - {owner: internal/host/trust, why: "each FreshFolder holds its own lock for its life, a file beside it in the account's temp folder, and the next FreshFolder takes that lock without waiting to take away a folder a killed run left and skip one in use; the lock is the folder's, not a root's, so it is not a kind of port.Lock", files: [work.go, work_test.go]}
       - {owner: internal/host/sandbox, why: "each scratch folder holds its own lock for its life, taken in Prepare inside the folder's parent, and cache clear takes it without waiting to skip a folder in use; the lock is the folder's, not a root's, so it is not a kind of port.Lock", files: [sandbox.go, inuse.go, inuse_test.go]}
+      - {owner: internal/host/git, why: "each cache repository of a source has a lock of its own, which whoever writes it takes; the lock is the repository's, not a root's, so it is not a kind of port.Lock", files: [cache_land.go, shallow_lock_test.go, land_wait_test.go]}
   - path: github.com/birdtable/go-run/runlog
     owner: internal/host/fs
   - path: github.com/santhosh-tekuri/jsonschema
