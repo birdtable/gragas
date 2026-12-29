@@ -295,19 +295,28 @@ func readWithdrawnFile(dir string) (b []byte, err error) {
 }
 
 // plainWithdrawn is readWithdrawnFile's read of the one file it reads. What is
-// neither a plain file nor a link is not opened, and a link that cannot be
-// opened, since it leads out of the folder or to nothing, is no plain file.
+// no plain file, itself or behind a link, is not opened, since the open of a
+// named pipe waits for a writer. A link that leads out of the folder or to
+// nothing is no plain file, and one this account may not follow is an error
+// that says so.
 func plainWithdrawn(root *os.Root) (b []byte, err error) {
 	at, err := root.Lstat(WithdrawnFile)
 	if err != nil {
 		return nil, fmt.Errorf("stat %s of the versions folder: %w", WithdrawnFile, err)
 	}
 	link := at.Mode().Type() == fs.ModeSymlink
-	if !link && !at.Mode().IsRegular() {
+	if link {
+		at, err = root.Stat(WithdrawnFile)
+	}
+	noPlain := link && err != nil && !errors.Is(err, fs.ErrPermission)
+	if noPlain || err == nil && !at.Mode().IsRegular() {
 		return nil, port.ErrNoPlainList
 	}
+	if err != nil {
+		return nil, fmt.Errorf("follow %s of the versions folder: %w", WithdrawnFile, err)
+	}
 	f, err := root.Open(WithdrawnFile)
-	if err != nil && link {
+	if link && errors.Is(err, fs.ErrNotExist) {
 		return nil, port.ErrNoPlainList
 	}
 	if err != nil {

@@ -3,6 +3,7 @@ package git_test
 import (
 	"errors"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -77,5 +78,38 @@ func TestATipsListThatIsNoPlainFileIsRefused(t *testing.T) {
 	w := newRemote(t, map[string]string{"withdrawn.json.txt": "x\n"})
 	if _, err := w.adapter(t).Withdrawn(t.Context(), w.src); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("Withdrawn beside withdrawn.json.txt = %v; want an error matching fs.ErrNotExist", err)
+	}
+}
+
+// TestAFoldersListBehindAClosedFolderSaysThePermission: a versions folder's
+// withdrawn.json that links to a file this account may not reach is an error
+// that names the permission, and neither port.ErrNoPlainList nor "none
+// withdrawn".
+// Risk: a maintainer is told to write a list that is there.
+// Planted failure: every error of a link answered as port.ErrNoPlainList.
+func TestAFoldersListBehindAClosedFolderSaysThePermission(t *testing.T) {
+	t.Parallel()
+	if !testenv.KeepsModes(t) {
+		return
+	}
+	g := newRemote(t, map[string]string{"a": "a"}).adapter(t)
+	dir := versions(t, map[string]string{"bundle.json": "{}"})
+	shut := filepath.Join(dir, "shut")
+	if err := os.Mkdir(shut, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(shut, "list.json"), theWithdrawn)
+	testenv.Link(t, filepath.Join("shut", "list.json"), filepath.Join(dir, "withdrawn.json"))
+	if err := os.Chmod(shut, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(shut, 0o700); err != nil {
+			t.Error(err)
+		}
+	})
+	got, err := g.Withdrawn(t.Context(), dir)
+	if !errors.Is(err, fs.ErrPermission) || errors.Is(err, port.ErrNoPlainList) || errors.Is(err, fs.ErrNotExist) || len(got.Bytes) != 0 {
+		t.Errorf("Withdrawn = %q, %v; want fs.ErrPermission alone and no bytes", got.Bytes, err)
 	}
 }
