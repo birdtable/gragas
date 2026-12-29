@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -111,7 +112,7 @@ func Gate(in GateIn) []model.GateFinding {
 	out = append(out, unaccounted(in, now, since)...)
 	out = append(out, withdrawnHeld(in, now)...)
 	out = append(out, pins(in, since)...)
-	out = append(out, governance(in)...)
+	out = append(out, governance(in, now, since)...)
 	out = append(out, trials(in, now)...)
 	for _, f := range in.Link {
 		if slices.Contains(model.LinkKinds(), f.Kind) {
@@ -415,26 +416,49 @@ func recordsPin(since []HistoryEntry, entity string, noBase bool) bool {
 	})
 }
 
+// GovernanceEntity begins the entity of the history entry that records a
+// change of one field of the governance; the field's name follows.
+const GovernanceEntity = "governance:"
+
 // governance lists each field of the governance that changed since the
-// merge base. The identity is a part the gate reads, and no
-// command writes the governance with its entry yet, so each change is one
-// made by hand. A rulebook the branch made has no governance before it.
-func governance(in GateIn) []model.GateFinding {
+// merge base with no entry that records it. The identity is a part the gate
+// reads, and decision govern writes a field with its entry, so a change with
+// none is one made by hand. A rulebook the branch made has no governance
+// before it.
+func governance(in GateIn, now Chain, since []HistoryEntry) []model.GateFinding {
 	if in.NoBase {
 		return nil
 	}
 	before, after := GovernanceFields(in.Base.Identity.Governance), GovernanceFields(in.Book.Identity.Governance)
+	l := linksOf(now)
 	var out []model.GateFinding
 	for i, b := range before {
 		a := after[i]
-		if a.Value == b.Value {
+		if a.Value == b.Value || governed(in, l, since, b.Name, a.Value) {
 			continue
 		}
 		out = append(out, gateFinding(model.GateGovernance, "rulebook.yaml", 0, "governance."+b.Name,
-			fmt.Sprintf("governance.%s is %s since the merge base (it was %s), and no command writes the governance with its entry", b.Name, orNone(a.Value), orNone(b.Value)),
-			"put governance."+b.Name+" back as the merge base has it"))
+			fmt.Sprintf("governance.%s is %s since the merge base (it was %s), and no entry of history.jsonl records the change on a decision the rulebook holds", b.Name, orNone(a.Value), orNone(b.Value)),
+			"put governance."+b.Name+" back as the merge base has it, then change it with gragas decision govern"))
 	}
 	return out
+}
+
+// governed says an entry since the merge base records field as value: the
+// last one of that field, on a decision the rulebook holds.
+func governed(in GateIn, l links, since []HistoryEntry, field, value string) bool {
+	var moving []HistoryEntry
+	for _, e := range since {
+		if e.Entity == GovernanceEntity+field {
+			moving = append(moving, e)
+		}
+	}
+	is := model.Digest(digest.Prefixed([]byte(value)))
+	return slices.ContainsFunc(moving, func(e HistoryEntry) bool {
+		return slices.ContainsFunc(e.Changed, func(c model.FieldChange) bool { return c.Field == field && c.After == is }) &&
+			slices.ContainsFunc(in.Book.Decisions, func(d model.Decision) bool { return d.Slug == e.Decision }) &&
+			!slices.ContainsFunc(moving, func(m HistoryEntry) bool { return l.reaches(m, e.Digest) })
+	})
 }
 
 // GovernanceField is one field of the governance: its name in rulebook.yaml
@@ -492,7 +516,7 @@ func youngTrial(c Chain, r model.Rule, releases []Release, now time.Time) bool {
 
 // trials lists each rule on trial whose window is past (TrialPassed). The
 // governance is the merge base's: the branch never sets its own trial window
-// (a change to it is governance's finding).
+// (a change to it is governance's finding, unless an entry records it).
 func trials(in GateIn, now Chain) []model.GateFinding {
 	g := in.Book.Identity.Governance
 	if !in.NoBase {

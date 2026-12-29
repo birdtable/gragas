@@ -96,19 +96,20 @@ func changing() map[string][]string {
 		"rule new": nil, "rule edit": {"go.style.1"}, "rule promote": {"go.style.1"}, "rule demote": {"go.style.1"}, "rule retire": {"go.style.1"},
 		"plugin add": {"bundle"}, "plugin upgrade": {"bundle", "demo"}, "plugin record": {"bundle"},
 		"tags add": {"language:go"}, "tags remove": {"language:go"},
-		"source new": nil, "decision new": nil,
+		"source new": nil, "decision new": nil, "decision govern": nil,
 	}
 }
 
 // needed are the flags a command asks for before it plans.
 func needed() map[string][]string {
 	return map[string][]string{
-		"release review": {"--reviewer", "me"},
-		"rule new":       {"--concern", "go.style", "--statement", "Name returns.", "--strength", "should"},
-		"rule demote":    {"--reason", "It is not ready."},
-		"rule retire":    {"--reason", "It is not ready."},
-		"source new":     {"--slug", "effective-go", "--source-kind", "guide", "--title", "Effective Go", "--locator", "https://go.dev/doc/effective_go"},
-		"decision new":   {"--slug", "wrap", "--title", "Wrap errors", "--text", "The cause is kept.", "--rejected", "return it bare: the step is lost"},
+		"release review":  {"--reviewer", "me"},
+		"rule new":        {"--concern", "go.style", "--statement", "Name returns.", "--strength", "should"},
+		"rule demote":     {"--reason", "It is not ready."},
+		"rule retire":     {"--reason", "It is not ready."},
+		"source new":      {"--slug", "effective-go", "--source-kind", "guide", "--title", "Effective Go", "--locator", "https://go.dev/doc/effective_go"},
+		"decision govern": {"--decision", "wrap", "--setting", "review_days", "--new-value", "180"},
+		"decision new":    {"--slug", "wrap", "--title", "Wrap errors", "--text", "The cause is kept.", "--rejected", "return it bare: the step is lost"},
 	}
 }
 

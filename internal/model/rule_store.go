@@ -76,6 +76,13 @@ type DemoteStoredRule struct {
 	Reason string
 }
 
+// GovernRulebook is the request of decision govern: one field of the
+// governance, by the name rulebook.json's reader gives it, its new value in
+// words, and Decision, a decision the rulebook holds.
+type GovernRulebook struct {
+	Decision, Field, Value string
+}
+
 // RuleWrite is one file a rule plan makes: the whole of the file, or, when
 // Append, the line that is added to it.
 type RuleWrite struct {

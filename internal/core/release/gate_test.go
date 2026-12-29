@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/gragas/internal/canon"
 	"github.com/birdtable/gragas/internal/core/release"
+	"github.com/birdtable/gragas/internal/digest"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -25,7 +26,10 @@ type entry struct {
 	previous     string
 	command      string
 	// when is the entry's time; "" is one of 1 January 2026, "-" none.
-	when string
+	// field and to make it an entry of the governance: it moves no lifecycle
+	// field and records field as to, on decision.
+	field, to, decision string
+	when                string
 }
 
 // historyOf writes es as history.jsonl, each line numbered by its place and
@@ -66,6 +70,11 @@ func historyOf(t testing.TB, es ...entry) ([]byte, []model.Digest) {
 		}
 		if e.before != "" {
 			o["before"] = canon.Object{"status": canon.String(string(e.before))}
+		}
+		if e.field != "" {
+			delete(o, "after")
+			o["decision"] = canon.String(e.decision)
+			o["changed"] = canon.Array{canon.Object{"field": canon.String(e.field), "after": canon.String(digest.Prefixed([]byte(e.to)))}}
 		}
 		if e.command != "" {
 			o["command"] = canon.String(e.command)

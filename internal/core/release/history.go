@@ -274,7 +274,9 @@ func historyEntryOf(line []byte) (HistoryEntry, error) {
 			return HistoryEntry{}, err
 		}
 	}
-	if e.After, err = lifecycleField(o, "after", !restart && !review); err != nil {
+	// Only an entry of a rule has a lifecycle to leave: one of a source, a
+	// decision or the governance has no after.
+	if e.After, err = lifecycleField(o, "after", !restart && !review && strings.HasPrefix(e.Entity, "rule:")); err != nil {
 		return HistoryEntry{}, err
 	}
 	if _, has := o["before"]; has {

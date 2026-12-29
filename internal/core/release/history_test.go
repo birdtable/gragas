@@ -496,3 +496,21 @@ func TestACheckerReviewIsReadOnlyWithTheDigestItIsOf(t *testing.T) {
 		t.Fatalf("a review with no digest read as %+v, skipped %+v; want it skipped, naming reviewed", c.Entries, c.Skipped)
 	}
 }
+
+// TestOnlyAnEntryOfARuleNeedsAnAfter: a source, a decision or a field of the
+// governance has no lifecycle, so its entry reads without an after. An entry of
+// a rule without one does not.
+// Risk: the entries of source new, decision new and decision govern are skipped
+// as unreadable, or a torn rule entry is taken.
+func TestOnlyAnEntryOfARuleNeedsAnAfter(t *testing.T) {
+	t.Parallel()
+	for entity, read := range map[string]bool{
+		"source:effective-go": true, "decision:wrap": true, release.GovernanceEntity + "review_days": true,
+		"rule:go.errors.1": false,
+	} {
+		c := release.ReadFile([]byte(`{"entity":"` + entity + `","format":3,"kind":"new","number":1,"plan":"` + plan(1) + `","when":"2026-01-01T00:00:01Z","who":"ada"}` + "\n"))
+		if (len(c.Entries) == 1) != read || (len(c.Skipped) == 0) != read {
+			t.Errorf("%s: %d entries, skipped %+v; read is %v", entity, len(c.Entries), c.Skipped, read)
+		}
+	}
+}

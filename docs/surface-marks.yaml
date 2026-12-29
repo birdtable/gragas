@@ -1070,3 +1070,5 @@ changes:
     reason: "model.ExplainedRule gains Asked, the id or alias a rule was asked by where explain took several in one call. Display only."
   - step: "44e3a5acd4529b6229cecd1de8f746b459548892827602a694de03aa9eff2909"
     reason: "the pin of rulebooks and skips joined with the check words, rows and notices that landed before it: both sides stay."
+  - step: "9139689bf6f4b1d5235aeeb8405d4472b20cd5d9c2b9fc16f1c8a4c13bbd1b21"
+    reason: "model gains GovernRulebook, the request of decision govern, and GateGovernance says in its doc comment that a change with its entry is none. Internal."

@@ -50,8 +50,8 @@ const (
 	// with no upgrade entry (S64).
 	GatePin GateKind = "pin changed without its upgrade entry"
 	// GateGovernance is a field of the governance that changed since the
-	// merge base: no command writes the governance with its entry, so
-	// every such change is one made by hand.
+	// merge base with no entry of history.jsonl that records it, as
+	// decision govern writes one: a change made by hand.
 	GateGovernance GateKind = "governance changed without its entry"
 	// GateTrial is a rule still on trial past its window: shipped in as
 	// many releases as the governance's trial_releases, or more, and not

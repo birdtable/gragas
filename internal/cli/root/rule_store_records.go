@@ -56,3 +56,22 @@ func (k kitSession) DecisionNew(ctx context.Context, cmd kit.Cmd, req model.NewD
 	}
 	return s.ruleStore(ctx, c, false, planned(ctx, s, coreapi.PlanDecisionNew, req))
 }
+
+// DecisionGovern asks for what the request leaves out, then plans the change
+// of the governance.
+func (k kitSession) DecisionGovern(ctx context.Context, cmd kit.Cmd, req model.GovernRulebook) int {
+	s := k.s
+	c, ok := cmd.(*cobra.Command)
+	if !ok {
+		return s.die("the decision command was run with %T, not a cobra command", cmd)
+	}
+	qs := []prompted{
+		{flag: "--decision", ask: "Which decision does it stand on?", to: &req.Decision},
+		{flag: "--setting", ask: "Which field of the governance?", to: &req.Field},
+		{flag: "--new-value", ask: "What is its new value?", to: &req.Value},
+	}
+	if code, ok := s.asked(ctx, c, qs); !ok {
+		return code
+	}
+	return s.ruleStore(ctx, c, false, planned(ctx, s, coreapi.PlanDecisionGovern, req))
+}

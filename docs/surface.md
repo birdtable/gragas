@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:0837780bc75a5cfea2036464a057eb8b31b24b033639083d7d775168f10f865c`
+Listing digest: `sha256:4ff8d6bfaff3d2ba4e9f805281fd622656a80ddbcab24eb452cb719fc9161a9c`
 
-Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
+Listing sum: `0ad661457648715ac0303114c9318cb2ffd1b3a9d57e1002e2e57974bb8006e2`
 
 ## internal/port
 
@@ -221,7 +221,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 
 ## internal/model
 
-1017 exported names.
+1018 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -554,7 +554,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `GateFinding` (type) **internal**: `` struct{Kind GateKind `json:"kind"`; Rule RuleID `json:"rule,omitempty"`; Finding; Advisory bool `json:"-"`} `` - GateFinding is one finding of the gate.
 - `GateFinding.Fails` (method) **internal**: `func() bool` - Fails says whether f ends a project's check on findings.
 - `GateGap` (const) **internal**: `GateKind = "history gap"` - GateGap is a sequence number no entry holds although a higher one does.
-- `GateGovernance` (const) **internal**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base: no command writes the governance with its entry, so every such change is one made by hand.
+- `GateGovernance` (const) **internal**: `GateKind = "governance changed without its entry"` - GateGovernance is a field of the governance that changed since the merge base with no entry of history.jsonl that records it, as decision govern writes one: a change made by hand.
 - `GateInstalledFileDiffers` (const) **internal**: `GateKind = "installed-file-differs"` - GateInstalledFileDiffers is a file the lock holds a digest for that the project's copy holds with another digest, or does not hold: a file of the release in the project's installed build, or one init placed below .gragas/presets; or a placed file that is not what the release and the project's own settings make now.
 - `GateKind` (type) **internal**: `string` - GateKind is what one finding of a rulebook's gate is about: history held against the merge base, a pin, or a trial (S14, S40, A38).
 - `GateKinds` (func) **internal**: `func() []GateKind` - GateKinds are the kinds in the order a listing groups them: the history's, then the link's.
@@ -603,6 +603,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `GateWithdrawn` (const) **internal**: `GateKind = "withdrawn"` - GateWithdrawn is a pinned release that the rulebook's withdrawn list names, as fetched on this machine.
 - `GateZeroBy` (const) **internal**: `GateKind = "planned past its zero-by"` - GateZeroBy is a must or should rule that no effective binding holds (planned) past the zero-by date it names.
 - `Goal` (type) **internal**: `struct{Files []Input}` - A Goal is what must hold once the plan is applied: the digest each written file has afterwards.
+- `GovernRulebook` (type) **internal**: `struct{Decision, Field, Value string}` - GovernRulebook is the request of decision govern: one field of the governance, by the name rulebook.json's reader gives it, its new value in words, and Decision, a decision the rulebook holds.
 - `Governance` (type) **internal**: `` struct{Contribution Contribution `json:"contribution"`; CheckerPublishers []string `json:"checker_publishers,omitempty"`; CheckerSecondReviewer bool `json:"checker_second_reviewer,omitempty"`; CheckerProof ProofLevel `json:"checker_proof,omitempty"`; DecisionRequired bool `json:"decision_required"`; TrialReleases int `json:"trial_releases"`; ReviewDays int `json:"review_days"`} `` - Governance is what a rulebook publishes about changing it.
 - `GrantAdded` (const) **internal**: `= "added"` - Grant changes, as a later approval is compared with the plugin's prior one by the grants' ids and digests.
 - `GrantChange` (type) **internal**: `` struct{ID string `json:"id"`; Change string `json:"change"`} `` - GrantChange is one grant that differs between the prior approval of a plugin and the bundle in hand: Change is GrantAdded, GrantRemoved or GrantChanged.
@@ -2512,3 +2513,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `f52bdde428ecb2d935d5399f7128562c236f1db967ad2c070c656f86c511321f` model gains NotChecked.Refused and CausePlugin says its second case, coreapi UnrunPlugin and IsUnrunPlugin, port ErrNotCompiled and the audit rows Unrun and Refused, so a plugin whose module does not compile at its first call ends a command not ready with a next step. Internal but for the port's, which is experimental.
 - step `882ac77fa7a0f22782ed626bba29296de3a5eaa77733292f69fa33c86729487a` model.ExplainedRule gains Asked, the id or alias a rule was asked by where explain took several in one call. Display only.
 - step `44e3a5acd4529b6229cecd1de8f746b459548892827602a694de03aa9eff2909` the pin of rulebooks and skips joined with the check words, rows and notices that landed before it: both sides stay.
+- step `9139689bf6f4b1d5235aeeb8405d4472b20cd5d9c2b9fc16f1c8a4c13bbd1b21` model gains GovernRulebook, the request of decision govern, and GateGovernance says in its doc comment that a change with its entry is none. Internal.

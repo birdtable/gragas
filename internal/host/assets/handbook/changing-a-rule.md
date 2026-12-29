@@ -18,6 +18,7 @@ gragas source new                                                records a sourc
 gragas rule edit <rule-id> --source <slug> --apply               cites it; rule new takes --source too
 gragas decision --help                                           what the decision commands are
 gragas decision new                                              records a decision a promotion can name
+gragas decision govern                                           changes a field of the governance on a decision
 gragas rule promote <rule-id> --decision <slug> --apply          one step up: proposed, trial, active
 gragas rule demote <rule-id> --reason "no source holds" --apply  back to proposed
 gragas rule retire <rule-id> --replaced-by <other-id> --apply    the rule and its id stay

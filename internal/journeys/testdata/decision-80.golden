@@ -4,9 +4,11 @@ $ gragas decision
 gragas  v0.0.0-crash (ccccccc) go<version>
 
   A decision says what was chosen, why, and what was not.
-  gragas rule promote stands on one.
+  gragas rule promote stands on one, and so does a change of the
+  governance.
 
     gragas decision new
+    gragas decision govern
 
   USAGE
 
@@ -14,16 +16,17 @@ gragas  v0.0.0-crash (ccccccc) go<version>
 
   COMMANDS
 
-    new [--flags]  Record a decision
+    govern [--flags]  Change one field of the governance, on a decision
+    new [--flags]     Record a decision
 
   FLAGS
 
-    --accessible   Plain questions (ACCESSIBLE)
-    --all          Help lists every command, not only those that run here
-    --config       The settings file (GRAGAS_CONFIG)
-    -h --help      Help for decision
-    --json         Answer in one JSON document
-    --no-color     No colour (NO_COLOR)
-    --plain        Print plainly: nothing moves
+    --accessible      Plain questions (ACCESSIBLE)
+    --all             Help lists every command, not only those that run here
+    --config          The settings file (GRAGAS_CONFIG)
+    -h --help         Help for decision
+    --json            Answer in one JSON document
+    --no-color        No colour (NO_COLOR)
+    --plain           Print plainly: nothing moves
 
 --- stderr
