@@ -3,6 +3,7 @@ package watch_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -74,8 +75,8 @@ func TestACallersCancelIsKept(t *testing.T) {
 	}
 }
 
-// TestAPanicLeavesNoGoroutine: a panic of the run is the caller's, one of a
-// look beside it is answered as a refusal that ends the run, and the package's
+// TestAPanicLeavesNoGoroutine: a panic of the run is the caller's, and so is
+// one of a look beside it, raised once the run it ended is over; the package's
 // leak check holds that nothing is left running.
 func TestAPanicLeavesNoGoroutine(t *testing.T) {
 	t.Parallel()
@@ -90,9 +91,19 @@ func TestAPanicLeavesNoGoroutine(t *testing.T) {
 	})
 	t.Run("of a look beside it", func(t *testing.T) {
 		t.Parallel()
-		looks := 0
-		ended, _ := watch.While(t.Context(), time.Millisecond, func(ctx context.Context) error {
+		looks, over := 0, false
+		defer func() {
+			got, ok := recover().(fmt.Stringer)
+			if !ok || !strings.HasPrefix(got.String(), "planted\n\ngoroutine ") {
+				t.Errorf("recovered %v; want the look's panic with its stack", got)
+			}
+			if !over {
+				t.Error("the panic went on before the run had ended")
+			}
+		}()
+		ended, err := watch.While(t.Context(), time.Millisecond, func(ctx context.Context) error {
 			<-ctx.Done()
+			over = true
 			return nil
 		}, func() error {
 			if looks++; looks == 1 {
@@ -100,8 +111,6 @@ func TestAPanicLeavesNoGoroutine(t *testing.T) {
 			}
 			return nil
 		})
-		if ended == nil || !strings.Contains(ended.Error(), "planted") {
-			t.Errorf("ended = %v; want the panic as the refusal", ended)
-		}
+		t.Errorf("While answered ended %v, err %v; want the panic", ended, err)
 	})
 }

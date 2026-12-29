@@ -1057,9 +1057,10 @@ layers:
     std:
       - context
       - fmt
+      - runtime
       - sync
       - time
-    why: "arch.layers.7, go.concurrency.7: a leaf imports nothing of gragas's; no adapter starts a goroutine or a ticker, so the one an adapter needs lives here, with its package's leak check"
+    why: "arch.layers.7, go.concurrency.7: internal/watch, a leaf, imports nothing of gragas's; no adapter starts a goroutine or a ticker, so the one an adapter needs lives here, with its package's leak check"
 
   - layer: answer
     kind: pure

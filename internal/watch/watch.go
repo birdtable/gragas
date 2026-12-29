@@ -5,26 +5,43 @@ package watch
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"sync"
 	"time"
 )
 
+// lookPanic is the panic of a look beside run, carried to While's caller, with
+// the stack of the goroutine it happened on.
+type lookPanic struct {
+	value any
+	stack []byte
+}
+
+// String is what the root's recover says of it.
+func (p *lookPanic) String() string { return fmt.Sprintf("%v\n\n%s", p.value, p.stack) }
+
+// maxStack bounds the stack a lookPanic keeps.
+const maxStack = 64 << 10
+
 // While runs run, and look every interval beside it and once more after run
 // has ended. A look that answers an error, or panics beside run, cancels run's
 // context. ended is the first such error and nil where every look passed; err
-// is run's own.
+// is run's own. A panic of look is no answer: it is carried to the caller,
+// where the program's one recover answers it (a recover sees its own goroutine
+// alone), once run has ended.
 func While(ctx context.Context, every time.Duration, run func(context.Context) error, look func() error) (ended, err error) {
 	bounded, stop := context.WithCancel(ctx)
 	defer stop()
 	done := make(chan struct{})
 	var wg sync.WaitGroup
+	var panicked *lookPanic
 	// measured: what a fetch of 64 MiB past a 64 KiB bound writes, 33 to 41 MiB with this watch against 64 without it, TestAFetchPastTheBoundIsEndedWhileGitRuns
 	wg.Go(func() {
-		// a panic of look is answered as its refusal, so run is ended and
-		// waited for as for any other
+		// run is ended, so it is waited for before the panic goes on
 		defer func() {
-			if p := recover(); p != nil {
-				ended = fmt.Errorf("the look panicked: %v", p)
+			if v := recover(); v != nil {
+				buf := make([]byte, maxStack)
+				panicked = &lookPanic{value: v, stack: buf[:runtime.Stack(buf, false)]}
 				stop()
 			}
 		}()
@@ -50,6 +67,9 @@ func While(ctx context.Context, every time.Duration, run func(context.Context) e
 		}()
 		err = run(bounded)
 	}()
+	if panicked != nil {
+		panic(panicked)
+	}
 	if ended == nil {
 		ended = look()
 	}

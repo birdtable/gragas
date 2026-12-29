@@ -2480,7 +2480,7 @@ linters:
           files: ["**/internal/watch/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "arch.layers.7, go.concurrency.7: a leaf imports nothing of gragas's; no adapter starts a goroutine or a ticker, so the one an adapter needs lives here, with its package's leak check"
+              desc: "arch.layers.7, go.concurrency.7: internal/watch, a leaf, imports nothing of gragas's; no adapter starts a goroutine or a ticker, so the one an adapter needs lives here, with its package's leak check"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/port/contracttest$
@@ -4631,6 +4631,7 @@ linters:
           allow:
             - context$
             - fmt$
+            - runtime$
             - sync$
             - time$
             - github.com/birdtable/gragas
@@ -6102,6 +6103,11 @@ linters:
       # goroutine, for the program's one recover to answer: a programmer error
       # that was already one.
       - path: ^internal/core/api/side_by_side\.go$
+        linters: [forbidigo]
+        text: "go\\.errors\\.3:"
+      # go.errors.3: While raises a look's panic again on its caller's goroutine,
+      # once the run it stopped is over, for the program's one recover to answer.
+      - path: ^internal/watch/watch\.go$
         linters: [forbidigo]
         text: "go\\.errors\\.3:"
       # go.errors.3: wazero's FunctionListener returns nothing, so a panic is
