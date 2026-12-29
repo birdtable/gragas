@@ -88,7 +88,7 @@ func refusedRow(s string, err error) error {
 		return err
 	}
 	table, _, _ := strings.Cut(into, " ")
-	return fmt.Errorf("%w: %w", port.ErrRulebookRefused, &unsaidError{where: "a row of " + table, why: whyNotLoaded(err), err: err})
+	return fmt.Errorf("%w: %w", port.ErrRulebookRefused, &unsaidError{where: "a row of " + table, why: whyNotLoaded(err), err: err, unplaced: true})
 }
 
 // filesByName is the handed files by name, refused when one is handed twice or

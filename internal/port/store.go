@@ -26,6 +26,11 @@ var ErrReachesFile = errors.New("the query reaches for a file, to read it or to 
 // and says nothing of the rulebook.
 var ErrRulebookRefused = errors.New("the store refuses what it was handed")
 
+// ErrRowUnplaced is what a refusal that matches ErrRulebookRefused matches too
+// when a constraint refused a row as one table was filled from others: it names
+// the table, and no file and no line.
+var ErrRowUnplaced = errors.New("the store names no file and no line for the row it refuses")
+
 // ErrClosed is what a method of a Rulebook answers after Close.
 var ErrClosed = errors.New("the store is closed")
 

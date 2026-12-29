@@ -103,3 +103,31 @@ func TestAFillThatFailsFailsTheLoadAndIsNoRefusalOfTheRulebook(t *testing.T) {
 		})
 	}
 }
+
+// TestARowAConstraintRefusesInAFillHasNoPlace: a row refused as one table is
+// filled from others is a refusal of the rulebook that says it has no place,
+// and a refused line of a file is one that has.
+// Risk: a refused rule is looked for though its line is named, or not looked
+// for where it is not.
+func TestARowAConstraintRefusesInAFillHasNoPlace(t *testing.T) {
+	t.Parallel()
+	const twice = "INSERT INTO tally SELECT 'p1', 1 FROM parents"
+	for name, c := range map[string]struct {
+		stmt, second, says string
+		unplaced           bool
+	}{
+		"a row of a fill":  {twice, "p2", "a row of tally was not loaded", true},
+		"a line of a file": {tally, "p1", "line 2", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, err := New(fileOf(), nil, c.stmt).Load(t.Context(), tallied(), nil, nil, threeRows(c.second))
+			if !errors.Is(err, port.ErrRulebookRefused) || !strings.Contains(err.Error(), c.says) {
+				t.Errorf("Load = %v, want the rulebook refused with %q", err, c.says)
+			}
+			if errors.Is(err, port.ErrRowUnplaced) != c.unplaced {
+				t.Errorf("Load = %v, matches ErrRowUnplaced = %t, want %t", err, !c.unplaced, c.unplaced)
+			}
+		})
+	}
+}

@@ -276,8 +276,7 @@ func (b *ruleStoreBook) loads(ctx context.Context, p port.Ports, writes []model.
 		lines.Data = append(lines.Data, data...)
 		lines.From = append(lines.From, model.FileLines{Path: name, Lines: bytes.Count(data, []byte("\n"))})
 	}
-	files := slices.DeleteFunc(slices.Clone(b.files), func(f model.StoreFile) bool { return path.Base(f.Name) == format.RuleLinesFile })
-	files = append(files, lines)
+	files := append(slices.DeleteFunc(slices.Clone(b.files), func(f model.StoreFile) bool { return path.Base(f.Name) == format.RuleLinesFile }), lines)
 	for _, w := range writes {
 		if rel := strings.TrimPrefix(w.Path, below(b.dir, "")); rel == sourcesFile || rel == decisionsFile || rel == toolsFile {
 			files = withRecord(files, rel, w)

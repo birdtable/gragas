@@ -14,7 +14,12 @@ import (
 )
 
 // errRow is what a store says of a row a constraint refused: a table, no place.
-var errRow = fmt.Errorf("%w: a row of rules was not loaded", port.ErrRulebookRefused)
+var errRow = fmt.Errorf("%w: %w", port.ErrRulebookRefused, rowUnplaced{})
+
+type rowUnplaced struct{}
+
+func (rowUnplaced) Error() string        { return "a row of rules was not loaded" }
+func (rowUnplaced) Is(target error) bool { return target == port.ErrRowUnplaced }
 
 // pickyStore refuses a load whose files hold bad, as a constraint of a filled
 // table does: with no file and no line. The stand-in store runs no constraint.
@@ -87,5 +92,18 @@ func TestARefusalThatIsNoRuleLinesStandsAsItWas(t *testing.T) {
 	}
 	if s.open != 0 {
 		t.Errorf("%d books left open", s.open)
+	}
+}
+
+func TestARefusalThatNamesItsPlaceIsNotLookedForAgain(t *testing.T) {
+	t.Parallel()
+	placed := fmt.Errorf("%w: rules.jsonl: line 2 was not loaded", port.ErrRulebookRefused)
+	files := []model.StoreFile{ruleLinesOf([]string{lineWith("go.a.1", "s"), lineWith("go.a.2", "refuse me")}, nil)}
+	s := &pickyStore{bad: "refuse me"}
+	if err := placedRefusal(t.Context(), s, nil, files, placed); !errors.Is(err, placed) || err.Error() != placed.Error() {
+		t.Errorf("err = %v; want %v as it was", err, placed)
+	}
+	if s.loads != 0 {
+		t.Errorf("%d loads more, want none", s.loads)
 	}
 }
