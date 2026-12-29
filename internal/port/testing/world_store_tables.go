@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"maps"
@@ -79,6 +80,9 @@ func (t fileRows) read(f model.StoreFile) error {
 		member.UseNumber()
 		if err := member.Decode(&row); err != nil {
 			return fmt.Errorf("decode: %w", err)
+		}
+		if row == nil {
+			return errors.New("decode: a line is null, want an object")
 		}
 		switch f.Name {
 		case rulebookFile:

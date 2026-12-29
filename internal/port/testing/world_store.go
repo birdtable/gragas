@@ -111,21 +111,9 @@ func (p storePort) Load(ctx context.Context, tables []ddl.Table, checks []port.T
 			return nil, fmt.Errorf("Store.Load: definition %q is not a name and one SELECT", d.Name)
 		}
 	}
-	seed, seeded, stated := w.seedFor(files)
-	// A file the test gave a book for is that book, and not read as tables.
-	if w.loadQueries != nil && !stated {
-		rows, held, err := tableSeed(w.loadQueries, columnDefaults(tables), files)
-		if err != nil {
-			return nil, fmt.Errorf("Store.Load: %w", err)
-		}
-		if held {
-			over := maps.Clone(seed.Selects)
-			if over == nil {
-				over = map[string]model.StoreRows{}
-			}
-			maps.Copy(over, rows)
-			seed.Selects, seeded = over, true
-		}
+	seed, seeded, err := w.tablesOver(tables, files)
+	if err != nil {
+		return nil, fmt.Errorf("Store.Load: %w", err)
 	}
 	// A load of no files is of an empty rulebook, which no test has to seed: it
 	// answers the standing query alone, from that query's own bound rows.
@@ -144,6 +132,27 @@ func (p storePort) Load(ctx context.Context, tables []ddl.Table, checks []port.T
 		return nil, fmt.Errorf("%w: %w", port.ErrRulebookRefused, seed.Refuses)
 	}
 	return &rulebook{w: w, seed: seed}, nil
+}
+
+// tablesOver is the seed of files, with the rows of the tables they hold over
+// it, and whether there is one. A file the test gave a book for is that book,
+// and not read as tables.
+func (w *World) tablesOver(tables []ddl.Table, files []model.StoreFile) (StoreSeed, bool, error) {
+	seed, seeded, stated := w.seedFor(files)
+	if w.loadQueries == nil || stated {
+		return seed, seeded, nil
+	}
+	rows, held, err := tableSeed(w.loadQueries, columnDefaults(tables), files)
+	if err != nil || !held {
+		return seed, seeded, err
+	}
+	over := maps.Clone(seed.Selects)
+	if over == nil {
+		over = map[string]model.StoreRows{}
+	}
+	maps.Copy(over, rows)
+	seed.Selects = over
+	return seed, true, nil
 }
 
 type rulebook struct {

@@ -34,10 +34,9 @@ internal/dev/standin/answer.go	Serve	FuzzServe
 internal/dev/tokens/tokens.go	Parse	FuzzParseTokens
 internal/host/npm/npm.go	decode	FuzzReaderAnswersRowsOrAnErrorNeverBoth
 internal/host/term/palette.go	ParsePalette	FuzzParsePalette
-internal/ordered/json_file.go	ParseJSONFile	FuzzParseJSONFile
+internal/ordered/json_file.go	readJSON	FuzzParseJSONFile
 internal/ordered/yaml.go	decodeOne	FuzzParseYAML
 internal/ordered/element.go	ElementLine	FuzzParseJSON
-internal/ordered/json.go	ParseJSON	FuzzParseJSON
 internal/core/api/docs_profile.go	notJSON	FuzzNotJSON
 internal/core/api/explorer_copy.go	ReadExplorerCopy	FuzzExplorerCopy
 internal/core/api/mask_document.go	documentMask.hide	FuzzMaskDocument
@@ -59,5 +58,7 @@ internal/core/project/lock.go	namedFormat	FuzzReadLockRecord
 internal/core/api/query_event.go	hookString	FuzzHookPath
 internal/core/api/query_event.go	member	FuzzHookPath
 internal/core/project/quoted.go	readError.members	FuzzReadLockRecord
+internal/port/testing/book_files.go	fields	-	reads back the JSON it has written of a value a test hands it
+internal/port/testing/world_store_tables.go	fileRows.read	FuzzTheTablesOfTheFake
 internal/pinedit/scan.go	scan	FuzzAChange
 internal/pinedit/scan.go	single	FuzzAChange
