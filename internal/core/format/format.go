@@ -1,6 +1,6 @@
 // Package format is the format context: it finds a rulebook in a repository
 // and reads its files into the model (docs/architecture.md section 7.1). This
-// part reads the identity, rulebook.yaml, and the structure, structure.yaml;
+// part finds the folder and reads the identity, rulebook.json;
 // the rules, terms and guides come in later parts. It reaches files only
 // through the Tree port and checks them only through the Schema port, imports
 // no other context (arch.ports.8) and holds no host, address or path of its
@@ -25,7 +25,8 @@ const NamesNoticeFile = "names check"
 // NamesUnlisted is that notice's words where no names list was given.
 const NamesUnlisted = "the names check did not run: no names list was given; set the names-file key or GRAGAS_NAMES_FILE"
 
-// The two files this part reads, and the schemas that hold them.
+// Two files of the form that is not read, which the loader refuses by name,
+// and the schemas of the identity and the structure.
 const (
 	IdentityFile    = "rulebook.yaml"
 	StructureFile   = "structure.yaml"
@@ -91,7 +92,7 @@ func (f Finding) String() string {
 // of it and what is wrong with it. A book with findings is partial: the
 // identity or the structure that failed is the zero value.
 type Loaded struct {
-	// Dir is the folder of rulebook.yaml, relative to the root, "" for the
+	// Dir is the folder of rulebook.json, relative to the root, "" for the
 	// root itself, slash-separated.
 	Dir string
 	// Book is what was read.
@@ -125,7 +126,7 @@ type Loaded struct {
 
 // skipped is whether a file's path lies where the go tool does not look for
 // packages: below a folder named testdata, or one whose name starts with "."
-// or "_". A rulebook.yaml there is a fixture or a hidden copy, never the book.
+// or "_". A rulebook there is a fixture or a hidden copy, never the book.
 func skipped(file string) bool {
 	folders := strings.Split(file, "/")
 	for _, f := range folders[:len(folders)-1] {

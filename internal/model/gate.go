@@ -10,7 +10,7 @@ import (
 type GateKind string
 
 const (
-	// GateBook is a HEAD or a working folder that holds no rulebook.yaml, or
+	// GateBook is a HEAD or a working folder that holds no rulebook.json, or
 	// more than one, where the merge base holds one: the gate is never
 	// switched off by what the branch holds.
 	GateBook GateKind = "rulebook gone or doubled"

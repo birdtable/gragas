@@ -1076,3 +1076,5 @@ changes:
     reason: "port gains ErrOldList, what Medium.Withdrawn answers for a source that holds withdrawn.yaml and no withdrawn.json, so a list that is not read is never taken for none withdrawn. Internal."
   - step: "ede12aa57b3335809b221ae950fa3ab4da5dc25140d223a8e48c466cf010ec6e"
     reason: "port gains ErrNoPlainList, what Medium.Withdrawn answers for a source whose withdrawn.json is a link, a folder or a submodule, so a list that cannot be read is never taken for none withdrawn. Internal."
+  - step: "c47887d2854b592abe69b2362588c3680481ac538598d5681994c2d489d81a37"
+    reason: "port gains ErrRowUnplaced, what a refused table matches when a constraint refused a row as the store filled the table from others, so a caller tells by the kind of the refusal that no file and line go with it. Internal. The steps for ErrOldList, ErrNoPlainList and model.Tightening are joined here."

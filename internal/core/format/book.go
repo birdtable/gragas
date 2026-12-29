@@ -9,7 +9,8 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// The files of a book below its folder, and the schemas that hold them.
+// The files and folders of a book below its folder, those of the form that is
+// not read among them, which the loader refuses by name; and the schemas.
 const (
 	TermsFile      = "terms.yaml"
 	SourcesFile    = "sources.yaml"

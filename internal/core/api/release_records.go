@@ -2,7 +2,7 @@ package coreapi
 
 // release records: the source-side half of a release's yes. Once the folder
 // is written and summed, the rulebook takes the release's version and the
-// tested set it fixed into rulebook.yaml, and one history entry, through the
+// tested set it fixed into rulebook.json, and one history entry, through the
 // one write path. gragas commits none of it: the owner lands the files by a
 // pull request like any other change.
 

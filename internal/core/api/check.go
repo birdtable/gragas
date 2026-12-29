@@ -54,7 +54,7 @@ type CheckAsk struct {
 // fetch. The error is a folder with no rulebook, or one not ready to read,
 // as Validate's, or a repository that cannot be read.
 //
-// A working folder with no rulebook.yaml, or more than one, is the old
+// A working folder with no rulebook.json, or more than one, is the old
 // check's (ErrNoBook, ErrTwoBooks) only when no base ref is named or the
 // merge base holds no one rulebook either: where it holds one, the branch
 // has removed or doubled it, and that is the gate's finding, so what the

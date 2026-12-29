@@ -44,7 +44,7 @@ const (
 // ProofLevels is the closed set.
 func ProofLevels() []ProofLevel { return []ProofLevel{ProofIsolated, ProofSandboxed} }
 
-// RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and
+// RulebookIdentity is rulebook.json: who the rulebook is, what it extends and
 // imports, who may change it and what it was tested on.
 type RulebookIdentity struct {
 	// Format is the format version the file is written in.
@@ -207,7 +207,7 @@ type Version struct {
 	Version string `json:"version"`
 }
 
-// AuthoredSettings are the settings rulebook.yaml sets.
+// AuthoredSettings are the settings rulebook.json sets.
 type AuthoredSettings struct {
 	// AgentsMaxFileBytes is the most bytes of the agent index and of each rule
 	// file for agents; 0 is gragas's own. Decides.

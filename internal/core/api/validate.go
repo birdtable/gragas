@@ -177,7 +177,7 @@ type Validation struct {
 	Command  string `json:"command"`
 	// Word is the closing word: done or findings.
 	Word string `json:"word"`
-	// Dir is the folder of rulebook.yaml below the root, "" for the root.
+	// Dir is the folder of rulebook.json below the root, "" for the root.
 	Dir   string `json:"dir"`
 	Rules int    `json:"rules"`
 	// Held is how many migrated rules the prose lint holds.

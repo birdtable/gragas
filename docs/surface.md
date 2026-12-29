@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:0837780bc75a5cfea2036464a057eb8b31b24b033639083d7d775168f10f865c`
+Listing digest: `sha256:daca3fca2a619d81180d8eef8f197f7ec6ca50994e9caf04ce132769d424c852`
 
-Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
+Listing sum: `9b23be48b057626ccf0af8926ee0150eead9aec0c7912f3a2f0ce76a6ea06685`
 
 ## internal/port
 
-194 exported names.
+197 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -50,6 +50,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `ErrManyNames` (var) **internal** - ErrManyNames is what Tree.ReadWithin's error matches, with SoleName, when the file at the path has more than one name, by hard links.
 - `ErrModule` (var) **internal** - ErrModule is what Open's error matches for a module that imports anything past WASI preview 1, or that does not compile as one.
 - `ErrNoBase` (var) **internal** - ErrNoBase is what History.Base's error matches when two revisions have no one merge base: none in common, or more than one, as after a criss-cross merge, where none is picked.
+- `ErrNoPlainList` (var) **internal** - ErrNoPlainList is what Medium.Withdrawn's error matches when the source holds something else than a file it can read as withdrawn.json: a link, a folder or a submodule.
 - `ErrNoRev` (var) **internal** - ErrNoRev is what History's error matches when the revision asked for does not exist: a repository with no commit has no HEAD, and one with no merge in progress no MERGE_HEAD.
 - `ErrNotApproved` (var) **internal** - ErrNotApproved is what Open's error matches for a plugin its digest has not been approved for.
 - `ErrNotClean` (var) **internal** - ErrNotClean is what Tree.Within's and Tree.Written's error matches when the host path it is given is not clean, with a part that is one dot or two, or a separator doubled or at the end.
@@ -60,6 +61,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `ErrNotOwned` (var) **internal** - ErrNotOwned is a file outside the roots that the owned read refuses: another account owns it or can write it, or it is not a regular file this account may read whole.
 - `ErrNotOwner` (var) **internal** - ErrNotOwner is what Writer.Replace's and Lock.Take's error matches when the folder they write in by its path, the root or the state folder, is owned by another account than the one this process runs as, root included: its owner could swap a folder on that path while the write goes, and carry it out of the folder.
 - `ErrNotSelect` (var) **internal** - ErrNotSelect is what Rulebook.Select's error matches when the text it is given is anything but one SELECT (or WITH ...
+- `ErrOldList` (var) **internal** - ErrOldList is what Medium.Withdrawn's error matches when the source holds its withdrawn list as withdrawn.yaml, which is not read, and holds no withdrawn.json: what it withdraws is not known.
 - `ErrOtherFiles` (var) **internal** - ErrOtherFiles is what Medium.Fill's error matches when the files handed to it have another fingerprint than the one asked for: nothing was placed.
 - `ErrOutside` (var) **internal** - ErrOutside is what an error matches when a path names something outside its root, by climbing, by an absolute path or through a link.
 - `ErrOwnedByOther` (var) **internal** - ErrOwnedByOther is a file an account but this one or root owns.
@@ -73,6 +75,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `ErrPastCap` (var) **internal** - ErrPastCap is what History.Blob and Blobs answer, matching this, for a file larger than one read hands back.
 - `ErrReachesFile` (var) **internal** - ErrReachesFile is what Rulebook.Select's error matches, with ErrNotSelect, when the engine refuses a query that reaches for a file or an address.
 - `ErrRefused` (var) **internal** - ErrRefused is what a run's error matches, a step's through Steps or a folder Sandbox would not prepare, when what was asked does not fit, and so nothing was started.
+- `ErrRowUnplaced` (var) **internal** - ErrRowUnplaced is what a refusal that matches ErrRulebookRefused matches too when a constraint refused a row as one table was filled from others: it names the table, and no file and no line.
 - `ErrRulebookRefused` (var) **internal** - ErrRulebookRefused is what Store.Load's error matches when it refuses the rulebook itself: no tables, a file not in the form a table names, a row that breaks a key, a check that returns a row.
 - `ErrRunOpen` (var) **internal** - ErrRunOpen is a file journal that holds an open run: one a killed process, or a roll-back that failed, left.
 - `ErrSourceForm` (var) **internal** - ErrSourceForm is what an error of Medium's Release, Held and Versions matches when the source is in no form this machine fetches a release from.
@@ -118,7 +121,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `Medium.Release` (method) **internal**: `func(ctx context.Context, from, version string) (model.Placed, error)` - Release brings the version of the source at from into the releases cache and answers what it placed: its absolute folder and what the source says of it.
 - `Medium.Tag` (method) **internal**: `func(ctx context.Context, from, version string) (model.TagInfo, error)` - Tag asks the source at from what the tag of version says, the commit and the message of the one tag object, as Release would answer them: for a release whose files come from elsewhere, an installed package.
 - `Medium.Versions` (method) **internal**: `func(ctx context.Context, from string) (versions []string, notes []string, err error)` - Versions answers the versions the source at from holds, each major.minor.patch with no v, sorted by number; none is an empty list.
-- `Medium.Withdrawn` (method) **internal**: `func(ctx context.Context, from string) (model.TipFile, error)` - Withdrawn answers the file withdrawn.yaml of the source: at the tip of a git source's default branch, beside the versions of a folder.
+- `Medium.Withdrawn` (method) **internal**: `func(ctx context.Context, from string) (model.TipFile, error)` - Withdrawn answers the file withdrawn.json of the source: at the tip of a git source's default branch, beside the versions of a folder.
 - `Named` (type) **internal**: `struct{Name string; Value any}` - A Named is a param of Select bound to the placeholder of its name, $name in the query, where a plain param is bound to a placeholder by its place.
 - `Names` (type) **internal**: `uint8` - Names says by which names Tree.ReadWithin reads a file.
 - `Owned` (type) **internal**: `interface{}` - Owned reads the one kind of file that lies outside every root: a file the settings name by an absolute path, read whole, only when this account or root owns it and no one else can write it.
@@ -221,7 +224,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 
 ## internal/model
 
-1017 exported names.
+1016 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -248,7 +251,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `AttentionUnproven` (const) **internal**: `AttentionKind = "unproven binding"` - AttentionUnproven is a rule held with the unproven mark: a binding of it whose proof is missing, failing or not run (S13, S32).
 - `Attribution` (type) **internal**: `struct{Kind string; Licence string; Text string}` - Attribution credits one kind of content of a file: rules, presets or checker_code.
 - `Authored` (const) **internal**: `Origin = "authored"` - The three origins.
-- `AuthoredSettings` (type) **internal**: `` struct{AgentsMaxFileBytes int `json:"agents_max_file_bytes,omitempty"`} `` - AuthoredSettings are the settings rulebook.yaml sets.
+- `AuthoredSettings` (type) **internal**: `` struct{AgentsMaxFileBytes int `json:"agents_max_file_bytes,omitempty"`} `` - AuthoredSettings are the settings rulebook.json sets.
 - `Backing` (type) **internal**: `string` - Backing is what a citation of a source backs.
 - `Backing.Format3` (method) **internal**: `func() string` - Format3 is the word format 3 writes for b; a backing the table lacks is written as it is, for the schema to name.
 - `BackingOfFormat3` (func) **internal**: `func(word string) Backing` - BackingOfFormat3 is the backing a format-3 backs word reads as.
@@ -272,7 +275,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `BrokenChecks` (type) **internal**: `struct{Checks []BrokenCheck}` - BrokenChecks is what the store's refusal of a load carries when checks find rows: every such check, in the order they were handed over.
 - `BrokenChecks.Error` (method) **internal**: `func() string` - Error is each check by name with its rows, on one line.
 - `Budgets` (type) **internal**: `` struct{StatementWords int `json:"statement_words,omitempty"`; ReasoningWords int `json:"reasoning_words,omitempty"`} `` - Budgets are the length limits of the prose lint.
-- `Bundle` (type) **internal**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Chain Chain `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Checkers []Checker `json:"checkers,omitempty"`; Code []CheckerRecord `json:"code,omitempty"`; Refusals []BundleRefusal `json:"refusals,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Presets []BundlePreset `json:"presets,omitempty"`; TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`; Health []BundleNumber `json:"health,omitempty"`; Derived bool `json:"derived,omitempty"`; Bump string `json:"bump,omitempty"`; Changelog ChangelogRelease `json:"changelog"`; RuleMaps []BundleRuleMap `json:"rule_maps,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built, each named as a gap.
+- `Bundle` (type) **internal**: `` struct{Contract string `json:"contract"`; Engine string `json:"engine"`; Release BundleRelease `json:"release"`; Released bool `json:"released"`; Book Book `json:"book"`; Held []Held `json:"held"`; Guides map[string]string `json:"guides,omitempty"`; Grid ProofGrid `json:"grid"`; Proofs map[BindingRef]Cell `json:"-"`; Chain Chain `json:"-"`; Coverage Coverage `json:"coverage"`; Conflicts []GateFinding `json:"conflicts,omitempty"`; Code []CheckerRecord `json:"code,omitempty"`; Refusals []BundleRefusal `json:"refusals,omitempty"`; Adapters []BundleAdapter `json:"adapters,omitempty"`; Presets []BundlePreset `json:"presets,omitempty"`; TrialShipped map[RuleID][]string `json:"trial_shipped,omitempty"`; Health []BundleNumber `json:"health,omitempty"`; Derived bool `json:"derived,omitempty"`; Bump string `json:"bump,omitempty"`; Changelog ChangelogRelease `json:"changelog"`; RuleMaps []BundleRuleMap `json:"rule_maps,omitempty"`; Gaps []BundleGap `json:"gaps,omitempty"`} `` - Bundle is one bundle of a rulebook: the book as it stands, what the contexts derived from it, and the fields whose input is not built, each named as a gap.
 - `BundleAdapter` (type) **internal**: `` struct{Tool string `json:"tool"`; Version string `json:"version"`} `` - BundleAdapter is the plugin that serves one tool.
 - `BundleGap` (type) **internal**: `` struct{Field string `json:"field"`; Why string `json:"why"`} `` - BundleGap is one field of 16.9 the bundle cannot fill.
 - `BundleNumber` (type) **internal**: `` struct{Name string `json:"name"`; Value *float64 `json:"value,omitempty"`; Reason string `json:"reason,omitempty"`} `` - BundleNumber is one of the release's seven health numbers.
@@ -485,7 +488,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `Failure.Kind` (method) **internal**: `func() Kind` - Kind is how it failed.
 - `Failure.Run` (method) **internal**: `func() string` - Run is the run id.
 - `Failure.Word` (method) **internal**: `func() Word` - Word is Failed.
-- `Fetch` (type) **internal**: `` struct{Schema int `json:"schema"`; Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Version string `json:"version,omitempty"`; Source string `json:"source,omitempty"`; State FetchState `json:"state"`; ContentHash string `json:"content_hash,omitempty"`; Sum string `json:"sum,omitempty"`; HeldTo FetchHeldTo `json:"held_to,omitempty"`; Why string `json:"why,omitempty"`; Parent bool `json:"parent,omitempty"`; Again bool `json:"again,omitempty"`; Pinned *FetchPinned `json:"pinned,omitempty"`; Withdrawn *FetchWithdrawn `json:"withdrawn,omitempty"`} `` - Fetch is what fetch found or did for the release a project's pin names, or, in a rulebook, the parent its rulebook.yaml pins.
+- `Fetch` (type) **internal**: `` struct{Schema int `json:"schema"`; Pin string `json:"pin"`; Rulebook string `json:"rulebook"`; Version string `json:"version,omitempty"`; Source string `json:"source,omitempty"`; State FetchState `json:"state"`; ContentHash string `json:"content_hash,omitempty"`; Sum string `json:"sum,omitempty"`; HeldTo FetchHeldTo `json:"held_to,omitempty"`; Why string `json:"why,omitempty"`; Parent bool `json:"parent,omitempty"`; Again bool `json:"again,omitempty"`; Pinned *FetchPinned `json:"pinned,omitempty"`; Withdrawn *FetchWithdrawn `json:"withdrawn,omitempty"`} `` - Fetch is what fetch found or did for the release a project's pin names, or, in a rulebook, the parent its rulebook.json pins.
 - `FetchChanged` (const) **internal**: `FetchState = "changed"` - FetchChanged is a cached copy whose tree has another hash than the one it is held to: a dry run would remove it and fetch the release again.
 - `FetchFirst` (const) **internal**: `FetchState = "first"` - FetchFirst is a release nothing vouches for, and Sum is its tree's hash.
 - `FetchFolder` (const) **internal**: `FetchState = "folder"` - FetchFolder is a pin whose source is a folder of the repository: there is no release to fetch.
@@ -540,7 +543,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `GateArchived` (const) **internal**: `GateKind = "archived"` - GateArchived is a pin that names a rulebook the release marks archived: it takes no further changes.
 - `GateBaselineGrown` (const) **internal**: `GateKind = "baseline-grown"` - GateBaselineGrown is a baseline whose count is above the one it holds at the merge base: a count may only shrink (spec 16.7).
 - `GateBaselinePastZeroBy` (const) **internal**: `GateKind = "baseline-past-zero-by"` - GateBaselinePastZeroBy is a baseline of the project's that still counts something past its zero-by (spec 16.7).
-- `GateBook` (const) **internal**: `GateKind = "rulebook gone or doubled"` - GateBook is a HEAD or a working folder that holds no rulebook.yaml, or more than one, where the merge base holds one: the gate is never switched off by what the branch holds.
+- `GateBook` (const) **internal**: `GateKind = "rulebook gone or doubled"` - GateBook is a HEAD or a working folder that holds no rulebook.json, or more than one, where the merge base holds one: the gate is never switched off by what the branch holds.
 - `GateBroken` (const) **internal**: `GateKind = "history chain broken"` - GateBroken is an entry whose previous digest names no entry before it, or an entry after the first that names none.
 - `GateCause` (type) **internal**: `string` - GateCause is why a row of the project check ends the run "not ready", as a word a caller switches on: what cures the run follows the cause.
 - `GateCauses` (func) **internal**: `func() []GateCause` - GateCauses is every cause, so that a table with a line for each is whole.
@@ -593,7 +596,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `GateTrial` (const) **internal**: `GateKind = "trial window passed"` - GateTrial is a rule still on trial past its window: shipped in as many releases as the governance's trial_releases, or more, and not shown to be younger than 30 days.
 - `GateTwice` (const) **internal**: `GateKind = "lifecycle change made twice"` - GateTwice is one lifecycle change made on two branches since the merge base: two entries, neither on the other's chain, that change the same entity's same field from the same value to the same value, by any command, such as one rule promoted on each side.
 - `GateUnmapped` (const) **internal**: `GateKind = "unmapped tool entry"` - GateUnmapped is an entry a tool's upstream set holds that no rule explains (S7, S47).
-- `GateUnreadRecord` (const) **internal**: `GateKind = "unread-record"` - GateUnreadRecord is a waivers or baselines file an earlier gragas wrote, still in the project and no longer read.
+- `GateUnreadRecord` (const) **internal**: `GateKind = "unread-record"` - GateUnreadRecord is a waivers, baselines or exemptions file of a form that is not read, in the project.
 - `GateUnreadable` (const) **internal**: `GateKind = "history line unreadable"` - GateUnreadable is a line of history.jsonl that is not an entry: it is skipped, counted and listed.
 - `GateUnrecorded` (const) **internal**: `GateKind = "change with no entry"` - GateUnrecorded is a rule added or gone, a field of a rule or a release of the withdrawn list that the history's entries do not account for.
 - `GateUntestedVersion` (const) **internal**: `GateKind = "untested-version"` - GateUntestedVersion is a tool the run found at a version the pinned release's tested set does not hold.
@@ -957,7 +960,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `ReleaseVersion` (type) **internal**: `struct{Major, Minor, Patch uint64}` - ReleaseVersion is the version of a release, major.minor.patch: a semantic version with no prerelease or build part, since the engine publishes none.
 - `ReleaseVersion.Compare` (method) **internal**: `func(w ReleaseVersion) int` - Compare orders v before w by semver's order, which for a release is by major, then minor, then patch, each a number: -1, 0 or +1.
 - `ReleaseVersion.String` (method) **internal**: `func() string` - String is v as major.minor.patch, the text ParseReleaseVersion read.
-- `RemoveSource` (type) **internal**: `struct{Slug string; Files PlanFiles}` - RemoveSource is the request of source remove: a source no rule cites, taken out of sources.yaml.
+- `RemoveSource` (type) **internal**: `struct{Slug string; Files PlanFiles}` - RemoveSource is the request of source remove: a source no rule cites, taken out of the sources.
 - `Rendering` (type) **internal**: `struct{Path string; SourceHash string; WrittenHash string; Language string; Rules []RenderingRule; Anchors []string; Omitted []string; Attribution []Attribution}` - Rendering is one written file.
 - `RenderingCurrent` (const) **internal**: `RenderingState = "current"` - The states of a listed file.
 - `RenderingEdited` (const) **internal**: `RenderingState = "edited"` - The states of a listed file.
@@ -997,7 +1000,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `RuleGroup` (type) **internal**: `struct{Rulebook, Part string; Tags []string; Excluded []string; Patterns []string; Rules []GroupRule}` - RuleGroup is what one rule file of an agent's harness holds: the rules in force that apply to files of the same part and tags and that no tool is proven to check.
 - `RuleID` (type) **internal**: `string` - RuleID is a rule's id, part.concern.number, frozen at birth and never reused.
 - `RuleMapDecl` (type) **internal**: `` struct{Format int `json:"format"`; Toward string `json:"toward"`; Rows []RuleMapRow `json:"rows"`} `` - RuleMapDecl is one file of rulemap/: the rows a rulebook declares toward one other rulebook, read in the direction from this one to that one (S28).
-- `RuleMapRow` (type) **internal**: `` struct{Left RuleID `json:"left"`; Arrived RuleID `json:"arrived,omitempty"`; Mark MapMark `json:"mark"`; Reason string `json:"reason"`} `` - RuleMapRow is one row a rulebook declares in rulemap/<name>.yaml: a rule of its own, the rule of the mapped rulebook that replaces it, the mark and why.
+- `RuleMapRow` (type) **internal**: `` struct{Left RuleID `json:"left"`; Arrived RuleID `json:"arrived,omitempty"`; Mark MapMark `json:"mark"`; Reason string `json:"reason"`} `` - RuleMapRow is one row a rulebook declares in rulemap/<name>.json: a rule of its own, the rule of the mapped rulebook that replaces it, the mark and why.
 - `RulePage` (func) **internal**: `func(base string, id RuleID) string` - RulePage is the address of the page of the rule id below base, the rulebook's docs or explorer address: "" where the identity gives no base, for an address is never guessed.
 - `RulePair` (type) **internal**: `` struct{Number int `json:"number"`; Good PairText `json:"good"`; Bad PairText `json:"bad"`; Installed string `json:"installed,omitempty"`} `` - RulePair is one example pair of a rule, as its files hold it.
 - `RuleRefused` (type) **internal**: `struct{Msg, Hint string; NotReady bool}` - RuleRefused is a rule request the plan will not make, with the line that tells a person what to type instead.
@@ -1009,7 +1012,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `RuleWrite` (type) **internal**: `struct{Path string; Data []byte; Append bool; Before Digest}` - RuleWrite is one file a rule plan makes: the whole of the file, or, when Append, the line that is added to it.
 - `RulebookCheck` (type) **internal**: `struct{Validation Validation; BaseRef, Base string; Releases int; Presets int; NoPresetsKept bool; Gate []GateFinding; Proof []GateFinding; Unavailable []Unavailable}` - RulebookCheck is gragas check in a rulebook (S14, S40): validate's findings of the working folder, then the gate's over HEAD's history against the merge base of HEAD and the base ref the settings name.
 - `RulebookCheck.Word` (method) **internal**: `func() Word` - Word is how check ends in a rulebook: findings when validate, the gate or the proof grid found one, otherwise done.
-- `RulebookIdentity` (type) **internal**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; DocsProfile string `json:"docs_profile,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; Settings *AuthoredSettings `json:"settings,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`; PresetsInTree *bool `json:"presets_in_tree,omitempty"`; CommittedGenerated []string `json:"committed_generated,omitempty"`} `` - RulebookIdentity is rulebook.yaml: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
+- `RulebookIdentity` (type) **internal**: `` struct{Format int `json:"format"`; Name string `json:"name"`; Version string `json:"version"`; Kind IdentityKind `json:"kind"`; Licences Licences `json:"licences"`; Language string `json:"language"`; DocsURL string `json:"docs_url,omitempty"`; ExplorerURL string `json:"explorer_url,omitempty"`; DocsProfile string `json:"docs_profile,omitempty"`; Extends *Extends `json:"extends,omitempty"`; Imports []Import `json:"imports,omitempty"`; Owners []string `json:"owners"`; Governance Governance `json:"governance"`; Tested *Tested `json:"tested,omitempty"`; Budgets *Budgets `json:"budgets,omitempty"`; Settings *AuthoredSettings `json:"settings,omitempty"`; HandWrittenPresets []string `json:"hand_written_presets,omitempty"`; PresetsInTree *bool `json:"presets_in_tree,omitempty"`; CommittedGenerated []string `json:"committed_generated,omitempty"`} `` - RulebookIdentity is rulebook.json: who the rulebook is, what it extends and imports, who may change it and what it was tested on.
 - `RulebookIdentity.NoGeneratedPresets` (method) **internal**: `func() bool` - NoGeneratedPresets is true where the rulebook says no generated preset lies in its tree.
 - `RulesLeft` (type) **internal**: `` struct{Rules []RuleID `json:"rules"`; MustRules []RuleID `json:"must_rules,omitempty"`; OtherParts bool `json:"other_parts,omitempty"`} `` - RulesLeft are rules that nothing in a project checks, and why.
 - `RunCommit` (const) **internal**: `RunPoint = "commit"` - The seven run points.
@@ -1121,7 +1124,7 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `StoredRule` (type) **internal**: `` struct{RuleID RuleID `json:"rule_id"`; Statement string `json:"statement"`; Strength Strength `json:"strength"`; Status Status `json:"status"`; Origin Origin `json:"origin"`; ReplacedBy *RuleID `json:"replaced_by_rule_id"`; ReviewBy *string `json:"review_by,omitempty"`; ZeroBy *string `json:"zero_by,omitempty"`} `` - StoredRule is one row of the rules table, the row a rule is in the published tables: its id, its statement and strength, where it is in its life, and where it came from.
 - `Strength` (type) **internal**: `string` - Strength is how firmly a rule binds.
 - `Strengths` (func) **internal**: `func() []Strength` - Strengths is the closed set.
-- `Structure` (type) **internal**: `` struct{Format int `json:"format"`; Layers []Layer `json:"layers"`; Kinds []ProgramKind `json:"kinds"`} `` - Structure is structure.yaml: the layers, parts and concerns that give a rule its place, and the kinds that scope it.
+- `Structure` (type) **internal**: `` struct{Format int `json:"format"`; Layers []Layer `json:"layers"`; Kinds []ProgramKind `json:"kinds"`} `` - Structure is the layers, parts and concerns that give a rule its place, and the kinds that scope it.
 - `SubjectEntry` (const) **internal**: `ExplainSubject = "entry"` - SubjectEntry is a config line, named by its tool and its entry key.
 - `SubjectPath` (const) **internal**: `ExplainSubject = "path"` - SubjectPath is a path of the project: the rules scoped to it.
 - `SubjectRule` (const) **internal**: `ExplainSubject = "rule"` - SubjectRule is a rule, by its id or an alias it had.
@@ -1152,7 +1155,6 @@ Listing sum: `799cf8a97f53bf859cd5425c88d448404dc4ddd012c413ebf11cd4b37fc2ebc1`
 - `Tested.NamesTools` (method) **internal**: `func() bool` - NamesTools says t names a tool version.
 - `TierPreCommit` (const) **internal**: `= "pre-commit"` - TierPreCommit is git's pre-commit hook.
 - `TierPrePush` (const) **internal**: `= "pre-push"` - TierPrePush is git's pre-push hook.
-- `Tightening` (type) **internal**: `struct{Path string; Subject RuleID; Binding Binding; Text string}` - Tightening is one bindings/ record as link reads it: a binding a rulebook holds a rule it borrowed to, a parent's rule in an overlay or an imported one (S34, S70).
 - `TipFile` (type) **internal**: `struct{Bytes []byte; Commit string; Cached bool}` - TipFile is one file a Remote read at the tip of a source's default branch, never at a tag, as Remote.TipFile answers it: the bytes, the commit they were read at, and whether that commit is the last tip the cache kept because the source could not be reached.
 - `Told` (type) **internal**: `` struct{Value *string `json:"value"`; Reason string `json:"reason,omitempty"`} `` - Told is a value a run may not have established: Value is null exactly when Reason says why (cli.output.9).
 - `ToolEntry` (type) **internal**: `struct{Key string; Value string; Options string; Severity string}` - ToolEntry is one entry of a tool's effective config, as the adapter's entry map reads it.
@@ -2512,3 +2514,7 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `f52bdde428ecb2d935d5399f7128562c236f1db967ad2c070c656f86c511321f` model gains NotChecked.Refused and CausePlugin says its second case, coreapi UnrunPlugin and IsUnrunPlugin, port ErrNotCompiled and the audit rows Unrun and Refused, so a plugin whose module does not compile at its first call ends a command not ready with a next step. Internal but for the port's, which is experimental.
 - step `882ac77fa7a0f22782ed626bba29296de3a5eaa77733292f69fa33c86729487a` model.ExplainedRule gains Asked, the id or alias a rule was asked by where explain took several in one call. Display only.
 - step `44e3a5acd4529b6229cecd1de8f746b459548892827602a694de03aa9eff2909` the pin of rulebooks and skips joined with the check words, rows and notices that landed before it: both sides stay.
+- step `44b32bda8dd951069e74240590ab83e8d79ca569d824ba36de65eefe7ab97102` model.Tightening goes, since no reader of a bindings/ record is left
+- step `2a79e74ca2abc3353a35c510dedd4ac8e698bce2163d680661691a76fa3b031d` port gains ErrOldList, what Medium.Withdrawn answers for a source that holds withdrawn.yaml and no withdrawn.json, so a list that is not read is never taken for none withdrawn. Internal.
+- step `ede12aa57b3335809b221ae950fa3ab4da5dc25140d223a8e48c466cf010ec6e` port gains ErrNoPlainList, what Medium.Withdrawn answers for a source whose withdrawn.json is a link, a folder or a submodule, so a list that cannot be read is never taken for none withdrawn. Internal.
+- step `c47887d2854b592abe69b2362588c3680481ac538598d5681994c2d489d81a37` port gains ErrRowUnplaced, what a refused table matches when a constraint refused a row as the store filled the table from others, so a caller tells by the kind of the refusal that no file and line go with it. Internal. The steps for ErrOldList, ErrNoPlainList and model.Tightening are joined here.

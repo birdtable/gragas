@@ -39,9 +39,9 @@ type RuleID string
 // not derived here: loaded from the tables, each rule carries the standing
 // the store's rule_standing view gives it.
 type Book struct {
-	// Identity is rulebook.yaml.
+	// Identity is rulebook.json.
 	Identity RulebookIdentity
-	// Structure is structure.yaml.
+	// Structure is the layers, parts, concerns and kinds.
 	Structure Structure
 	// Rules are the rules of every YAML file and every Markdown block, in the
 	// order of the structure.
@@ -53,13 +53,13 @@ type Book struct {
 	// Anchors is the anchor of the Markdown section each rule stands in, by
 	// rule id. A rule written in YAML has none.
 	Anchors map[RuleID]string
-	// Terms are the entries of terms.yaml.
+	// Terms are the rows of the terms.
 	Terms []Term
-	// Sources are the entries of sources.yaml.
+	// Sources are the rows of the sources.
 	Sources []Source
-	// Decisions are the entries of decisions.yaml.
+	// Decisions are the rows of the decisions.
 	Decisions []Decision
-	// Exclusions are the entries of exclusions.yaml.
+	// Exclusions are the rows of the exclusions.
 	Exclusions []Exclusion
 	// RuleMaps are the files of rulemap/, in path order: each the rows this
 	// rulebook declares toward one other.

@@ -23,7 +23,7 @@ const ValidateCheck = EnginePart + ".validate.1"
 // saying. The closing word is derived, never stored: any finding ends
 // findings, and a notice changes nothing.
 type Validation struct {
-	// Dir is the folder of rulebook.yaml below the root, "" for the root.
+	// Dir is the folder of rulebook.json below the root, "" for the root.
 	Dir string
 	// Rules is how many rules the rulebook holds.
 	Rules int
