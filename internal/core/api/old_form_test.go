@@ -27,7 +27,7 @@ func TestARulebookKeptAsYAMLIsRefusedWithItsFileAndTheWayOut(t *testing.T) {
 			t.Errorf("%s = %v, want the refusal of the old form and not of a folder with no rulebook", of, err)
 			continue
 		}
-		for _, want := range []string{"rules/rulebook.yaml", "rulebook.json", "remove"} {
+		for _, want := range []string{"gragas reads a rulebook from its JSON tables, and this one is kept as YAML", "rules/rulebook.yaml", "rulebook.json", "remove"} {
 			if !strings.Contains(err.Error(), want) {
 				t.Errorf("%s says %q, want %q in it", of, err, want)
 			}

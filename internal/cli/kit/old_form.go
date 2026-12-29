@@ -2,8 +2,8 @@ package kit
 
 import "github.com/birdtable/gragas/internal/model"
 
-// OldFormWay is the advice under a refusal of a rulebook kept in a form
-// gragas no longer reads.
+// OldFormWay is the advice under a refusal of a rulebook kept as YAML: gragas
+// reads a rulebook from its JSON tables.
 const OldFormWay = "keep the rulebook as tables"
 
 // OldForm is how every command ends on such a rulebook: refused, with what

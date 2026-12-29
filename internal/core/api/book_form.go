@@ -20,7 +20,7 @@ var errBothForms = fmt.Errorf("%w: the rulebook is there in both forms", format.
 // ErrOldForm is a rulebook kept as YAML, which is read by nothing. It is not
 // ErrNoBook: the folder holds a rulebook, and no command may take it for one
 // that holds none.
-var ErrOldForm = errors.New("gragas no longer reads a rulebook kept as YAML")
+var ErrOldForm = errors.New("gragas reads a rulebook from its JSON tables, and this one is kept as YAML")
 
 // bookAt is where a tree holds its rulebook and in which form.
 type bookAt struct {
