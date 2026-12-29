@@ -168,6 +168,15 @@ func TestANameAGuideBlockOrAHistoryLineHoldsInAValueIsFound(t *testing.T) {
 		{"history: a who with an escape", HistoryFile, func(s string) string {
 			return strings.Replace(s, `"who":"team-a"`, `"who":"`+bs+`u0071`+first[1:]+" "+second+`"`, 1)
 		}, map[string]string{`"who":"` + bs: NamesValueMsg}},
+		{"history: an escape beside another escaped letter and slash", HistoryFile, func(s string) string {
+			return strings.Replace(s, `"who":"team-a"`, `"who":"`+bs+`ud83d`+bs+`ude00 a`+bs+`/b `+bs+`u0071`+first[1:]+" "+second+`"`, 1)
+		}, map[string]string{`"who":"` + bs: NamesValueMsg}},
+		{"history: an escape on a line that writes a key twice", HistoryFile, func(s string) string {
+			return strings.Replace(s, `"who":"team-a"`, `"x":1,"x":2,"who":"`+bs+`u0071`+first[1:]+" "+second+`"`, 1)
+		}, map[string]string{`"who":"` + bs: NamesValueMsg}},
+		{"history: an escape beside a number out of range", HistoryFile, func(s string) string {
+			return strings.Replace(s, `"who":"team-a"`, `"x":1e400,"who":"`+bs+`u0071`+first[1:]+" "+second+`"`, 1)
+		}, map[string]string{`"who":"` + bs: NamesValueMsg}},
 		{"history: an escape on the last line", HistoryFile, func(s string) string {
 			i := strings.LastIndex(strings.TrimRight(s, "\n"), `"who":"`)
 			j := i + len(`"who":"`)

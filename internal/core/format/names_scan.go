@@ -186,7 +186,9 @@ func valuesIn(n *Names, b blanker, file string, data []byte) values {
 		}
 	case path.Ext(file) == ".jsonl": // a table and history.jsonl: one row a line
 		for i, line := range strings.Split(string(data), "\n") {
-			if strings.TrimSpace(line) != "" {
+			// A line JSON refuses for a key written twice or a number out of
+			// range still holds values, and YAML takes both.
+			if strings.TrimSpace(line) != "" && !w.decode(ordered.ParseJSON, []byte(line), i) {
 				w.decode(ordered.ParseYAML, []byte(line), i)
 			}
 		}
@@ -210,14 +212,16 @@ func guideBlocks(data []byte) []markdown.Block {
 }
 
 // decode holds one text, as parse reads it, to the list. It starts below line
-// off of its file, and a text that does not parse has no values.
-func (w *valueWalk) decode(parse func([]byte) (any, error), text []byte, off int) {
+// off of its file, and a text that does not parse has no values: it answers
+// whether the text parsed.
+func (w *valueWalk) decode(parse func([]byte) (any, error), text []byte, off int) bool {
 	doc, err := parse(text)
 	if err != nil {
-		return
+		return false
 	}
 	w.off = off
 	w.walk(doc, 1)
+	return true
 }
 
 // valueWalk is valuesIn's walk of a decoded document: what it found so far,
