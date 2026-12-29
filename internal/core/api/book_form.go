@@ -104,8 +104,10 @@ type sides struct {
 // A merge base in the old form under a HEAD in tables is the change that moves
 // a project over, and a merge base the store refuses is one only a later change
 // can mend. Neither book is compared with HEAD's, and a notice says so; the
-// lines of its history and its folder are still held. A move back to the old
-// form is refused.
+// lines of its history and its folder are still held. Where the tip of the
+// base ref holds a book that reads, such a merge base is refused instead: the
+// merge of the base ref gives one that can be compared with. A move back to the
+// old form is refused.
 func gateBooks(ctx context.Context, p port.Ports, ask CheckAsk, s sides, in *release.GateIn, out *model.RulebookCheck) (format.Loaded, *model.Refusal, error) {
 	var none format.Loaded
 	was, wasErr := findBook(s.at, ask.Root)
@@ -128,9 +130,9 @@ func gateBooks(ctx context.Context, p port.Ports, ask CheckAsk, s sides, in *rel
 		}
 		return none, &r, err
 	default:
-		notice, err := baseBook(ctx, p, ask, s, was, in)
-		if err != nil {
-			return none, nil, err
+		notice, ref, err := baseBook(ctx, p, ask, s, was, in)
+		if ref != nil || err != nil {
+			return none, ref, err
 		}
 		if notice != nil {
 			out.Validation.Notices = append(out.Validation.Notices, *notice)
@@ -157,36 +159,89 @@ func gateBooks(ctx context.Context, p port.Ports, ask CheckAsk, s sides, in *rel
 	return l, nil, nil
 }
 
+// unheldNote says what nothing looks for where the merge base's book is not
+// compared with HEAD's.
+const unheldNote = ": rules and governance changed with no entry in the history, and a pin taken away, are not looked for, and a person must read this change for them"
+
 // baseBook gives the gate the merge base's book at was and its history. A book
 // that is not compared with HEAD's, the old form under a move or one that is
-// refused, leaves the gate the lines of its history alone and answers the
-// notice that says why. The notice quotes what a refusal does, so it is said
-// under the names mask.
-func baseBook(ctx context.Context, p port.Ports, ask CheckAsk, s sides, was bookAt, in *release.GateIn) (*model.Notice, error) {
-	why := "the base " + s.base + " holds the rulebook in the old form, so nothing is compared with it; the next check does"
+// refused, is refused where the base ref's tip holds one that reads. Where the
+// tip holds none, it leaves the gate the lines of its history alone and answers
+// the notice that says why. The notice and the refusal quote what a book's
+// refusal does, so they are said under the names mask.
+func baseBook(ctx context.Context, p port.Ports, ask CheckAsk, s sides, was bookAt, in *release.GateIn) (*model.Notice, *model.Refusal, error) {
+	why := "the base " + s.base + " holds the rulebook in the old form"
+	refused := false
 	if was.tables {
 		l, err := was.read(ctx, p, s.at, ask.Root)
 		switch {
-		case errors.Is(err, port.ErrRulebookRefused) || errors.Is(err, format.ErrBadTables):
-			why = "the rulebook of the base " + s.base + " is refused (" + err.Error() + "), so HEAD's is not compared with it"
+		case notRead(err):
+			why, refused = "the rulebook of the base "+s.base+" is refused ("+err.Error()+")", true
 		case err != nil:
-			return nil, fmt.Errorf("the merge base's rulebook could not be read: %w", err)
+			return nil, nil, fmt.Errorf("the merge base's rulebook could not be read: %w", err)
 		default:
 			in.Base, in.Tables = l.Book, true
-			return nil, histories(ctx, p, ask, s.at, join(was.dir, format.HistoryFile), in)
+			return nil, nil, histories(ctx, p, ask, s.at, join(was.dir, format.HistoryFile), in)
 		}
+	}
+	names, _, err := readBookNames(p.Owned, ask.NamesFile)
+	if err != nil {
+		return nil, nil, err
+	}
+	reads, err := tipReads(ctx, p, ask)
+	if err != nil {
+		return nil, nil, err
+	}
+	if reads {
+		r, err := model.NewRefusal(model.Refused, textSaid(names, why+", and "+ask.BaseRef+" holds one that reads"), nil,
+			textSaid(names, "merge "+ask.BaseRef+" into the branch and check again"))
+		if err != nil {
+			return nil, nil, fmt.Errorf("make the refusal: %w", err)
+		}
+		return nil, &r, nil
+	}
+	if refused {
+		why += ", so HEAD's is not compared with it"
+	} else {
+		why += ", so nothing is compared with it"
 	}
 	in.NoBase, in.GoneFile = true, was.identity()
 	kept, err := readOr(s.at, ask.Root, join(was.dir, format.HistoryFile))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	in.Kept = kept
-	names, _, err := readBookNames(p.Owned, ask.NamesFile)
+	return &model.Notice{Entity: textSaid(names, was.identity()), Msg: textSaid(names, why+unheldNote)}, nil, nil
+}
+
+// notRead is whether err is a book that is refused, and not one that could not
+// be reached.
+func notRead(err error) bool {
+	return errors.Is(err, port.ErrRulebookRefused) || errors.Is(err, format.ErrBadTables)
+}
+
+// tipReads is whether the tip of the base ref holds one rulebook, as tables,
+// that is not refused.
+func tipReads(ctx context.Context, p port.Ports, ask CheckAsk) (bool, error) {
+	tip, err := newRevTree(ctx, p.Tree, p.History, ask.Root, ask.BaseRef, false)
 	if err != nil {
-		return nil, err
+		return false, err
 	}
-	return &model.Notice{Entity: textSaid(names, was.identity()), Msg: textSaid(names, why)}, nil
+	at, err := findBook(tip, ask.Root)
+	switch {
+	case errors.Is(err, ErrOldForm) || noOneBook(err):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("the rulebook of %s could not be read: %w", ask.BaseRef, err)
+	}
+	_, err = at.read(ctx, p, tip, ask.Root)
+	switch {
+	case notRead(err):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("the rulebook of %s could not be read: %w", ask.BaseRef, err)
+	}
+	return true, nil
 }
 
 // identityFile is the file the report's rulebook says who it is in.
