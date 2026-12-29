@@ -34,13 +34,13 @@ func upgradeTo() []model.Rule {
 	}
 }
 
-func upgradeWaiver(id, rule string, state model.WaiverState) model.Waiver {
-	return model.Waiver{ID: id, Rule: rule, Path: "internal/legacy", State: state}
+func upgradeSkip(rule string) model.Skip {
+	return model.Skip{Rule: rule, In: []string{"internal/legacy"}}
 }
 
 func upgradeIn() project.UpgradeInput {
 	return project.UpgradeInput{Rulebook: "acme", From: "1.2.0", To: "1.3.0", Old: upgradeFrom(), New: upgradeTo(),
-		Files: project.UpgradeFiles{Waivers: "waivers.jsonl", Lock: "lock.json", History: "history.jsonl"}}
+		Files: project.UpgradeFiles{Pin: "pin.json", Lock: "lock.json", History: "history.jsonl"}}
 }
 
 // TestAnUpgradePlanSaysWhatEachRuleDoesAndEachFileItWrites: the plan's delta
@@ -97,34 +97,35 @@ func TestTheStepAnUpgradeCrossesIsNamed(t *testing.T) {
 	}
 }
 
-// TestAWaiverIsRedundantOnlyByTheReleasesOwnRules (S71): a waiver is
-// redundant when the rule it names is gone, replaced or retired in the pin's
-// release, and re-keyed when that release holds it under another id. A
-// closed waiver, one of a rule the lock's release does not hold or holds
-// retired, and one of a rule that stays are not the move's. The changelog
-// says nothing that decides: an entry naming a rule retired that the
-// release holds active makes no waiver redundant. Risk: a waiver dropped
-// because a fetched changelog said so.
-func TestAWaiverIsRedundantOnlyByTheReleasesOwnRules(t *testing.T) {
+// TestASkipIsRedundantOnlyByTheReleasesOwnRules (S71): a skip is redundant
+// when the rule it names is gone, replaced or retired in the pin's release,
+// and re-keyed when that release holds it under another id. One of a rule the
+// lock's release does not hold or holds retired, and one of a rule that stays,
+// are not the move's. A skip that has ended is judged like any other. The
+// changelog says nothing that decides: an entry naming a rule retired that the
+// release holds active makes no skip redundant. Risk: a skip dropped because a
+// fetched changelog said so.
+func TestASkipIsRedundantOnlyByTheReleasesOwnRules(t *testing.T) {
 	t.Parallel()
 	in := upgradeIn()
-	in.Waivers = []model.Waiver{
-		upgradeWaiver("w-1", "go.wrap.1", model.WaiverActive),
-		upgradeWaiver("w-2", "go.old.2", model.WaiverActive),
-		upgradeWaiver("w-3", "go.dead.3", model.WaiverExpired),
-		upgradeWaiver("w-4", "go.gone.4", model.WaiverActive),
-		upgradeWaiver("w-5", "go.tight.5", model.WaiverActive),
-		upgradeWaiver("w-6", "go.past.6", model.WaiverActive),
-		upgradeWaiver("w-7", "go.gone.4", model.WaiverClosed),
-		upgradeWaiver("w-8", "go.nowhere.9", model.WaiverActive),
+	ended := upgradeSkip("go.dead.3")
+	ended.Until = "2020-01-01"
+	in.Skips = []model.Skip{
+		upgradeSkip("go.wrap.1"),
+		upgradeSkip("go.old.2"),
+		ended,
+		{Rule: "go.gone.4"},
+		upgradeSkip("go.tight.5"),
+		upgradeSkip("go.past.6"),
+		upgradeSkip("go.nowhere.9"),
 	}
 	_, secs := project.PlanUpgrade(in)
 	got := sectionOf(t, secs, project.UpgradeRekeyed)
 	want := []string{
-		"waiver w-1 of go.wrap.1 for internal/legacy: re-keyed: go.wrap.1 is go.errors.7 in 1.3.0",
-		"waiver w-2 of go.old.2 for internal/legacy: redundant, and closed: go.old.2 is replaced by go.new.8 in 1.3.0",
-		"waiver w-3 of go.dead.3 for internal/legacy: redundant, and closed: go.dead.3 is retired in 1.3.0",
-		"waiver w-4 of go.gone.4 for internal/legacy: redundant, and closed: go.gone.4 is gone from 1.3.0",
+		"skip of go.wrap.1 for internal/legacy: re-keyed: go.wrap.1 is go.errors.7 in 1.3.0",
+		"skip of go.old.2 for internal/legacy: redundant, and kept: go.old.2 is replaced by go.new.8 in 1.3.0",
+		"skip of go.dead.3 for internal/legacy: redundant, and kept: go.dead.3 is retired in 1.3.0",
+		"skip of go.gone.4 for the whole project: redundant, and kept: go.gone.4 is gone from 1.3.0",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("re-keyed or orphaned =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
@@ -184,20 +185,21 @@ func TestAnUpgradePlanSaysFirstHowItsTargetWasChosen(t *testing.T) {
 	}
 }
 
-// TestAnUpgradePlanNamesEachFileInTheOrderItIsWritten: with waivers to change,
-// a state file of this machine's own and a pin that moves, all five files are
-// named, and the delta holds each waiver's change. Risk: a yes given to a plan
-// that leaves out a file it writes.
+// TestAnUpgradePlanNamesEachFileInTheOrderItIsWritten: with a skip to re-key,
+// a state file of this machine's own and a pin that moves, each file is named,
+// and the delta holds the re-keyed skip's change and none for a redundant one,
+// which stays. Risk: a yes given to a plan that leaves out a file it writes, or
+// claims a change it does not make.
 func TestAnUpgradePlanNamesEachFileInTheOrderItIsWritten(t *testing.T) {
 	t.Parallel()
 	in := upgradeIn()
 	in.Files.State = "state.json"
 	in.Pin = &project.PinMove{File: "pin.json", From: "1.2.0"}
 	in.Fingerprint, in.Behind = "t2:new", "which its tag does not state: it rests on your word"
-	in.Waivers = []model.Waiver{upgradeWaiver("w-1", "go.wrap.1", model.WaiverActive), upgradeWaiver("w-2", "go.dead.3", model.WaiverExpired)}
+	in.Skips = []model.Skip{upgradeSkip("go.wrap.1"), upgradeSkip("go.dead.3")}
 	delta, secs := project.PlanUpgrade(in)
 	want := []string{
-		"waivers.jsonl: 1 waiver re-keyed, and 1 redundant waiver kept and marked closed",
+		"pin.json: 1 skip re-keyed",
 		"state.json: what the source withdraws, as read today",
 		"pin.json: release 1.3.0",
 		"lock.json: release 1.3.0, its commit, its fingerprint and the digest of each of its files",
@@ -209,43 +211,47 @@ func TestAnUpgradePlanNamesEachFileInTheOrderItIsWritten(t *testing.T) {
 	if got := strings.Join(sectionOf(t, secs, project.UpgradeChanges), "\n"); !strings.Contains(got, "t2:new, which its tag does not state: it rests on your word") {
 		t.Errorf("the plan does not say the fingerprint rests on the person:\n%s", got)
 	}
-	moved := []model.Change{
-		{Entity: "waiver:w-1", Field: "rule", Before: "go.wrap.1", After: "go.errors.7"},
-		{Entity: "waiver:w-2", Field: "state", Before: "expired", After: "closed"},
-	}
-	if n := len(delta.Changes); n != 4 || !slices.Equal(delta.Changes[2:], moved) {
+	moved := []model.Change{{Entity: "skip:go.wrap.1", Field: "rule", Before: "go.wrap.1", After: "go.errors.7"}}
+	if n := len(delta.Changes); n != 3 || !slices.Equal(delta.Changes[2:], moved) {
 		t.Errorf("the delta = %+v, want it to end %+v", delta.Changes, moved)
 	}
 }
 
-// TestMovedWaiversKeepEveryRecord (S71): a re-keyed waiver names the new id
-// and keeps the rest, a redundant one stays, closed with who and when, a
-// waiver the move leaves alone is as it was, and the list handed in is not
-// written to. Risk: a team's record of an exception dropped by an upgrade.
-func TestMovedWaiversKeepEveryRecord(t *testing.T) {
+// TestRekeyedSkipsKeepEveryOtherByte (S71): a re-keyed skip names the new id,
+// a redundant one and one the move leaves alone stay as written, and so does
+// every other byte of the pin. Risk: a team's record of an exception dropped or
+// rewritten by an upgrade.
+func TestRekeyedSkipsKeepEveryOtherByte(t *testing.T) {
 	t.Parallel()
 	in := upgradeIn()
-	in.Waivers = []model.Waiver{
-		upgradeWaiver("w-1", "go.wrap.1", model.WaiverActive),
-		upgradeWaiver("w-2", "go.dead.3", model.WaiverActive),
-		upgradeWaiver("w-3", "go.tight.5", model.WaiverActive),
+	in.Skips = []model.Skip{upgradeSkip("go.dead.3"), upgradeSkip("go.wrap.1"), upgradeSkip("go.tight.5")}
+	const was = `{"skip": [ {"rule":"go.dead.3","reason":"r"},
+  { "rule" : "go.wrap.1", "in":["internal/legacy"]},
+{"rule":"go.tight.5"} ], "format":1}` + "\n"
+	got, err := project.RekeySkips([]byte(was), project.SkipMoves(in))
+	if err != nil {
+		t.Fatal(err)
 	}
-	was := slices.Clone(in.Waivers)
-	by := model.Stamp{By: "gragas upgrade", On: "2026-11-22"}
-	got := project.MovedWaivers(model.Waivers{Format: 1, Waivers: in.Waivers}, project.WaiverMoves(in), by)
-	if len(got.Waivers) != 3 || got.Format != 1 {
-		t.Fatalf("the waivers after the move = %+v, want all three", got)
+	if want := strings.Replace(was, `"go.wrap.1"`, `"go.errors.7"`, 1); string(got) != want {
+		t.Errorf("the pin after the move =\n%s\nwant\n%s", got, want)
 	}
-	rekeyed, closed := was[0], got.Waivers[1]
-	rekeyed.Rule = "go.errors.7"
-	if got.Waivers[0] != rekeyed || got.Waivers[2] != was[2] {
-		t.Errorf("the waivers after the move = %+v, want the first re-keyed and the third as it was", got.Waivers)
-	}
-	if closed.State != model.WaiverClosed || closed.Closed == nil || closed.Closed.Stamp != by || closed.Closed.Why != model.ClosedRedundant || closed.Rule != "go.dead.3" {
-		t.Errorf("the redundant waiver after the move = %+v, want it kept and closed by %+v", closed, by)
-	}
-	if !slices.Equal(in.Waivers, was) {
-		t.Errorf("the list handed in was changed: %+v", in.Waivers)
+}
+
+// TestARekeyOfAChangedPinIsRefused: the line at a move's place names another
+// rule, or is gone, so the pin is not written. Risk: an upgrade gives one
+// rule's record to another.
+func TestARekeyOfAChangedPinIsRefused(t *testing.T) {
+	t.Parallel()
+	moves := []project.SkipMove{{At: 1, Skip: model.Skip{Rule: "go.wrap.1"}, To: "go.errors.7"}}
+	for name, was := range map[string]string{
+		"another rule": `{"skip":[{"rule":"go.wrap.1"},{"rule":"go.tight.5"}]}`,
+		"no such line": `{"skip":[{"rule":"go.wrap.1"}]}`,
+		"no skip":      `{"format":1}`,
+	} {
+		out, err := project.RekeySkips([]byte(was), moves)
+		if out != nil || err == nil || !strings.Contains(err.Error(), "skip 2 no longer holds the rule go.wrap.1") {
+			t.Errorf("%s: RekeySkips = %s, %v; want the refusal", name, out, err)
+		}
 	}
 }
 
@@ -295,7 +301,7 @@ func TestAnUpgradePlanCountsThePlacedFilesInWords(t *testing.T) {
 func TestAnUpgradePlanKeepsTheOrderOfItsSections(t *testing.T) {
 	t.Parallel()
 	in := upgradeIn()
-	in.Waivers = []model.Waiver{upgradeWaiver("w1", "go.wrap.1", model.WaiverActive)}
+	in.Skips = []model.Skip{upgradeSkip("go.wrap.1")}
 	in.Placed = project.Placing{Lines: []string{"a"}}
 	in.NewCode = []project.CheckerCode{{Name: "a", Publisher: "p", Digest: "sha256:1"}}
 	_, secs := project.PlanUpgrade(in)

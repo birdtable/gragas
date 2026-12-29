@@ -30,7 +30,7 @@ func TestARefusedRequestsLineGivesHelpWhereItsWordIsHidden(t *testing.T) {
 		hint, hidden string
 	}{
 		"a waiver's line": {func() error {
-			_, err := project.Waive(model.Waivers{}, waive, waiveRules(), waiveToday, "o")
+			_, err := project.Waive(nil, waive, waiveRules(), waiveToday)
 			return err
 		}, false, "gragas explain zorbquux", "gragas waive --help"},
 		"a baseline's line": {func() error {

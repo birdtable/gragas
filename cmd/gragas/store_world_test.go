@@ -84,6 +84,8 @@ func TestATagOfNoRuleIsRefusedByItsKey(t *testing.T) {
 // that names the setting the person already set. Planted: main handing the
 // store no mounts. checkTakesAToolOnANamedDisk is its second half.
 func TestTheWorldsStoreTakesTheConfiguredMounts(t *testing.T) {
+	// asked before BindRun: the mount it closes is closed before the look
+	configtest.NoOpenFiles(t)
 	trusttest.BindRun(t, trusttest.Nosuid, func(entry, dir string) {
 		checkTakesAToolOnANamedDisk(t, entry, dir)
 		for _, name := range configtest.TempNames(t) {

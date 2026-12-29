@@ -119,7 +119,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 		dir = promoteRepo(t)
 	case "project":
 		// a project that pins the check journeys' book from a folder, with
-		// no waivers or baselines file yet: waive adds the first waiver and
+		// no skip or baselines file yet: waive adds the first skip and
 		// baseline records the first baseline
 		dir = projectRepo(t, "gate")
 	case "project-tags":
@@ -198,7 +198,7 @@ func seeded(t *testing.T, w workload) *commandRoot {
 }
 
 // behindRepo is a project whose pin and lock are at release 0.9.0 of the
-// parent stand-in, with a waiver of the rule release 1.0.0 retires. The
+// parent stand-in, with a skip of the rule release 1.0.0 retires. The
 // pin names a URL, the same in every root, and the crash child answers it from
 // the folder releases beside the root: inside it, each release's rulebook.json
 // would be a second rulebook of the project.
@@ -207,7 +207,8 @@ func behindRepo(t *testing.T) string {
 	old := parentFiles(t)
 	base := t.TempDir()
 	dir := filepath.Join(base, "root")
-	files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/waivers.jsonl": waiverOf("std.errors.3")}
+	// the pin is written over below, and put makes its folder
+	files := map[string]string{".git": "gitdir: elsewhere\n", ".gragas/pin.json": "{}\n"}
 	releases := map[string]string{}
 	for v, release := range map[string]map[string]string{"0.9.0": old, "1.0.0": nextRelease(t, old)} {
 		for name, body := range release {
@@ -218,6 +219,7 @@ func behindRepo(t *testing.T) string {
 	put(t, dir, files)
 	put(t, base, releases)
 	upgradePin(t, dir, "https://rules.example.test/parent.git", "0.9.0")
+	skipping(t, dir, "std.errors.3")
 	upgradeLock(t, dir, "fixture-parent", "0.9.0", old)
 	return dir
 }

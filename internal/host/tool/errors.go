@@ -100,13 +100,19 @@ type Ended struct {
 	// Limit names the limit a deadline or memory hit passed, such as "the
 	// memory limit of 16 MiB"; "" for a cap.
 	Limit string
+	// Next is what to do next, "" where the sentence says none.
+	Next string
 }
 
 func (e *Ended) Error() string {
+	said := e.Tool + " " + e.Says + ", so its run was ended"
 	if e.Why == EndedMemory {
-		return e.Tool + " " + e.Says + ", so its result is not counted"
+		said = e.Tool + " " + e.Says + ", so its result is not counted"
 	}
-	return e.Tool + " " + e.Says + ", so its run was ended"
+	if e.Next != "" {
+		said += "; " + e.Next
+	}
+	return said
 }
 
 // NotRun is the cell a limit hit makes, "not run" with the limit named, and

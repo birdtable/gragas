@@ -27,11 +27,11 @@ type ciTools struct {
 	manifests map[string]plugin.Tool
 	// stood, where given, takes each rule that waived cleared and what by.
 	stood map[model.RuleID]string
-	// waived says whether an exception waives a rule, and waivers are the
-	// project's own, on the day today.
-	waived  func(rule string) (string, bool)
-	waivers []model.Waiver
-	today   string
+	// waived says whether a row of the exemptions file clears a rule, and skips
+	// are the pin's, on the day today.
+	waived func(rule string) (string, bool)
+	skips  []model.Skip
+	today  string
 	// words are what the pinned release fills a run line with.
 	words runWords
 	// notHeldRuns are the findings of the tools whose line runs a copy that was
@@ -133,9 +133,8 @@ func ownName(tool string, m plugin.Tool) string {
 	return name
 }
 
-// unwaived are the rules of must that no waiver clears: one of the whole
-// project, or one at the path of a file that holds the line, which is a file
-// that names program.
+// unwaived are the rules of must that no row for the whole project (waived)
+// and no skip at the path of a file that names program clears.
 func (c ciTools) unwaived(ctx context.Context, in wiredProject, program string, must []model.RuleID) []model.RuleID {
 	return slices.DeleteFunc(slices.Clone(must), func(rule model.RuleID) bool {
 		if by, ok := c.waived(string(rule)); ok {
@@ -144,23 +143,27 @@ func (c ciTools) unwaived(ctx context.Context, in wiredProject, program string, 
 			}
 			return true
 		}
-		return slices.ContainsFunc(c.waivers, func(w model.Waiver) bool {
-			if project.WaiverMisses(w, rule, "", c.today) == "" {
-				return true
-			}
-			if !project.WaivedAt(c.waivers, rule, w.Path, c.today) {
-				return false
-			}
-			// a file git tracks, itself and by no link, that names the program;
-			// a waiver's path starts at the project's folder
-			file := path.Join(in.l.Folder, w.Path)
-			if program == "" || linkedAt(in.repo, file) || !tracked(ctx, in, []string{file}) {
-				return false
-			}
-			text, err := readCapped(in.repo, file)
-			return err == nil && project.NamesTool(text, program)
+		return slices.ContainsFunc(c.skips, func(s model.Skip) bool {
+			return slices.ContainsFunc(s.In, func(named string) bool {
+				if !project.SkippedAt(c.skips, rule, named, c.today) {
+					return false
+				}
+				// a file git tracks, itself and by no link, that names the program;
+				// a skip's path starts at the project's folder
+				file := path.Join(in.l.Folder, named)
+				if program == "" || linkedAt(in.repo, file) || !tracked(ctx, in, []string{file}) {
+					return false
+				}
+				text, err := readCapped(in.repo, file)
+				return err == nil && project.NamesTool(text, program)
+			})
 		})
 	})
+}
+
+// kept are the must rules of tool that no skip of the whole project leaves out.
+func (c ciTools) kept(tool string) []model.RuleID {
+	return mustHeldBy(c.book, c.inPlay, []string{tool}, orSkipped(noRow, c.skips, c.today))
 }
 
 // unheld is a tool's command that no CI file holds, with the rules open over
@@ -203,7 +206,7 @@ func (c ciTools) check(ctx context.Context, in wiredProject, mask func(string) s
 	out, unknown := c.unplugged(ctx, in, places, mask, out)
 	out = c.ofOthers(in, places, mask, out)
 	for _, tool := range slices.Sorted(maps.Keys(c.manifests)) {
-		must := mustHeldBy(c.book, c.inPlay, []string{tool}, noRow)
+		must := c.kept(tool)
 		switch m := c.manifests[tool]; {
 		case takesTable(m):
 			var open []model.RuleID
@@ -261,7 +264,7 @@ func (c ciTools) unplugged(ctx context.Context, in wiredProject, places []string
 	}
 	slices.Sort(tools)
 	for _, tool := range slices.Compact(tools) {
-		must := mustHeldBy(c.book, c.inPlay, []string{tool}, noRow)
+		must := c.kept(tool)
 		if len(must) == 0 {
 			continue
 		}

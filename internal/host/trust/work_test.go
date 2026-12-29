@@ -18,21 +18,6 @@ import (
 // of freshPrefixes.
 const testPrefix = "store-"
 
-// rootOf is dir opened as a root until the test ends.
-func rootOf(t *testing.T, dir string) *os.Root {
-	t.Helper()
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		if err := root.Close(); err != nil {
-			t.Error(err)
-		}
-	})
-	return root
-}
-
 // TestFreshFolderTakesAwayWhatAKilledRunLeft: the call a caller makes is the
 // one that sweeps, in the folder it makes its own in. A folder with its lock
 // file, the lock free, as the system leaves a killed run's, is gone after it,
@@ -51,7 +36,16 @@ func TestFreshFolderTakesAwayWhatAKilledRunLeft(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	work := rootOf(t, filepath.Dir(one))
+	// the account's work folder, which parallel tests hold too: it is not looked at
+	_, work, err := accountRoot(workApp, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := work.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	tail := strings.TrimPrefix(filepath.Base(one), testPrefix) // random, so no other run's name
 	var left []string
 	for _, prefix := range freshPrefixes() {

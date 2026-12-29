@@ -91,7 +91,7 @@ func TestAGoCheckerNeedsAGoModuleAbove(t *testing.T) {
 	}
 	repo = fstest.MapFS{flow: {Data: []byte("on: [push]\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: true\n")}, "x.sh": {Data: []byte("lint run\n")}}
 	in.repo, in.ask.OpenHistory = repo, func() (port.History, error) { return filesListed{files: repo}, nil }
-	look.waivers = []model.Waiver{{Rule: "a.b.1", Path: "x.sh", State: model.WaiverActive, Expiry: "2099-01-01"}}
+	look.skips = []model.Skip{skipAt("a.b.1", "x.sh", "2099-01-01")}
 	if got := look.check(t.Context(), in, func(s string) string { return s }, model.ProjectCheck{}); len(got.Exempt) != 1 || len(got.NotChecked) != 0 {
 		t.Errorf("a waiver at a script's path: %+v", got)
 	}

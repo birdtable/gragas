@@ -66,7 +66,7 @@ func TestThePackageIsJudgedByTheLocksFingerprintAlone(t *testing.T) {
 }
 
 // TestAStoppedRunSaysNothingOfThePackage: a run that was cancelled ends as
-// cancelled, with no finding of either kind.
+// cancelled, with no finding of either kind and no warning of status's.
 //
 // Risk: a person who stopped the check is told that their package was changed.
 func TestAStoppedRunSaysNothingOfThePackage(t *testing.T) {
@@ -78,6 +78,9 @@ func TestAStoppedRunSaysNothingOfThePackage(t *testing.T) {
 	got, err := packageChecks(ctx, w.Ports().Tree, packagedProject(root, files), "lock.json", nil)
 	if !errors.Is(err, context.Canceled) || got != nil {
 		t.Errorf("packageChecks = %+v, %v; want no finding and the run's own end", got, err)
+	}
+	if warned, err := packageWarnings(ctx, w.Ports().Tree, packagedProject(root, files), "lock.json", nil); !errors.Is(err, context.Canceled) || len(warned) != 0 {
+		t.Errorf("packageWarnings = %+v, %v; want no warning and the run's own end", warned, err)
 	}
 }
 

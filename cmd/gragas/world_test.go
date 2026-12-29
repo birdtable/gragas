@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/gragas/internal/config"
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	hostfs "github.com/birdtable/gragas/internal/host/fs"
 	"github.com/birdtable/gragas/internal/port"
 )
@@ -25,11 +26,11 @@ func testWorld(t testing.TB, out port.Terminal, cfg config.Config) port.Ports {
 
 // testWorldOver is testWorld over tree. Its store is closed and then tree, so
 // that neither holds a file or a folder open when the test's folders are
-// removed, which Windows refuses. A folder is made first, so that the removal
-// is registered before the close and so runs after it.
+// removed, which Windows refuses. The look at what t leaves open is asked for
+// first, so it comes after the closes and before the folders go.
 func testWorldOver(t testing.TB, tree *hostfs.Tree, out port.Terminal, cfg config.Config) port.Ports {
 	t.Helper()
-	t.TempDir()
+	configtest.NoOpenFiles(t)
 	p := worldOver(tree, out, cfg, nil)
 	store := p.Store
 	t.Cleanup(func() {

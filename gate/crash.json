@@ -16,6 +16,20 @@
       "points": 6
     },
     {
+      "command": "source",
+      "covers": ["source new"],
+      "seed": "tables",
+      "args": ["source", "new", "--slug", "effective-go", "--source-kind", "guide", "--title", "Effective Go", "--locator", "https://go.dev/doc/effective_go", "--apply"],
+      "points": 6
+    },
+    {
+      "command": "decision",
+      "covers": ["decision new"],
+      "seed": "tables",
+      "args": ["decision", "new", "--slug", "wrap", "--title", "Wrap errors", "--text", "The cause is kept.", "--rejected", "return it bare: the step is lost", "--apply"],
+      "points": 6
+    },
+    {
       "command": "journal",
       "covers": ["journal recover"],
       "scripted": "TestACrashInsideTheRollBackIsRolledBackAgain",
@@ -103,7 +117,7 @@
       "command": "waive",
       "covers": ["waive"],
       "seed": "project",
-      "args": ["waive", "go.errors.1", "--path", "internal/legacy", "--reason", "old code, rewritten next quarter", "--waiver-kind", "planned-fix", "--waiver-owner", "team-a", "--expiry", "2099-12-31", "--apply"],
+      "args": ["waive", "go.errors.1", "--path", "internal/legacy", "--reason", "old code, rewritten next quarter", "--waiver-owner", "team-a", "--expiry", "2099-12-31", "--apply"],
       "points": 4
     },
     {

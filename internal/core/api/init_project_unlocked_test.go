@@ -17,8 +17,8 @@ import (
 // builtPin is a pin of the release 0.9.0 as a person writes it: its tags in an
 // order init does not write.
 func builtPin() string {
-	return `{"format":1,"rulebook":"fixture-parent","source":"` + bookFrom +
-		`","tags":["kind:library","part:base","part:std"],"version":"0.9.0"}` + "\n"
+	return onePin(`"name":"fixture-parent","source":"`+bookFrom+
+		`","version":"0.9.0"`, `"kind:library","part:base","part:std"`)
 }
 
 // unlocked is a project with files and no lock, over a source that holds the

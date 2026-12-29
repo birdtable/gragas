@@ -6,6 +6,45 @@ import (
 	"testing"
 )
 
+// packagePlace is where the lock of packageLocked's project says the package of
+// its release is installed.
+const packagePlace = "node_modules/@example/rulebook"
+
+// packageLocked is a project that has release 1.0.0 fetched, with no plugin,
+// whose lock names packagePlace, where nothing is yet, and the release's files.
+func packageLocked(t *testing.T, env map[string]string) (dir string, book map[string]string) {
+	t.Helper()
+	shortFolders(t, env)
+	book = projectBook()
+	source := releaseRepoOf(t, env, book)
+	dir = projectRepo(t, "gate")
+	holdTiers(t, dir, "gate")
+	releasePin(t, dir, source)
+	// gragas writes no place in a lock, so the test does
+	upgradeLock(t, dir, "example", "1.0.0", book)
+	lock := filepath.Join(".gragas", "lock.json")
+	write(t, dir, lock, replaced(t, read(t, dir, lock), `"package":""`, `"package":"`+packagePlace+`"`, 1))
+	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched")
+	return dir, book
+}
+
+// installPackage puts the files of book at packagePlace.
+func installPackage(t *testing.T, dir string, book map[string]string) {
+	t.Helper()
+	installed := make(map[string]string, len(book))
+	for name, body := range book {
+		installed[packagePlace+"/"+name] = body
+	}
+	put(t, dir, installed)
+}
+
+// changePackage changes one byte of one file of the installed package.
+func changePackage(t *testing.T, dir string, book map[string]string) {
+	t.Helper()
+	const rules = "language/go/rules/errors.yaml"
+	write(t, dir, filepath.FromSlash(packagePlace+"/"+rules), replaced(t, book[rules], "gate task.", "gate tasks", 1))
+}
+
 // TestCheckFailsOnOneChangedByteOfTheInstalledPackage: the built binary in a
 // project that has the release fetched, and whose lock names the place its
 // package is installed at. The package as it was released passes, and with one
@@ -17,26 +56,11 @@ import (
 // Risk: a changed package that passes while a good copy lies in the cache.
 func TestCheckFailsOnOneChangedByteOfTheInstalledPackage(t *testing.T) {
 	t.Parallel()
-	const place, rules = "node_modules/@example/rulebook", "language/go/rules/errors.yaml"
 	env := ruleEnv(t)
-	shortFolders(t, env)
-	book := projectBook()
-	source := releaseRepoOf(t, env, book)
-	dir := projectRepo(t, "gate")
-	holdTiers(t, dir, "gate")
-	releasePin(t, dir, source)
-	// gragas writes no place in a lock, so the test does
-	upgradeLock(t, dir, "example", "1.0.0", book)
-	lock := filepath.Join(".gragas", "lock.json")
-	write(t, dir, lock, replaced(t, read(t, dir, lock), `"package":""`, `"package":"`+place+`"`, 1))
-	ends(t, "fetch --apply", run(t, dir, env, "fetch", "--apply"), 0, "is fetched")
+	dir, book := packageLocked(t, env)
 	copied := cachedBook(t, env)
 
-	installed := make(map[string]string, len(book))
-	for name, body := range book {
-		installed[place+"/"+name] = body
-	}
-	put(t, dir, installed)
+	installPackage(t, dir, book)
 	kinds := []string{"package-not-taken", "package-not-there", "installed-file-differs"}
 	whole := run(t, dir, env, "check", "--json")
 	ends(t, "check of the package as released", whole, 0)
@@ -46,7 +70,7 @@ func TestCheckFailsOnOneChangedByteOfTheInstalledPackage(t *testing.T) {
 		}
 	}
 
-	write(t, dir, filepath.FromSlash(place+"/"+rules), replaced(t, book[rules], "gate task.", "gate tasks", 1))
+	changePackage(t, dir, book)
 	changed := run(t, dir, env, "check", "--json")
 	ends(t, "check of a package with one byte changed", changed, 1, kinds[0])
 	for _, kind := range kinds[1:] {
@@ -56,5 +80,32 @@ func TestCheckFailsOnOneChangedByteOfTheInstalledPackage(t *testing.T) {
 	}
 	if now := cachedBook(t, env); now != copied {
 		t.Errorf("the releases cache holds %s, want the fetched copy %s", now, copied)
+	}
+}
+
+// TestStatusSaysThatOneByteOfTheInstalledPackageChanged: status in the project
+// of the test above. Of the package as it was released it says nothing, and
+// with one byte of one file changed it warns that the package is not that of
+// the release the lock records, and names no file of it. It ends done with exit
+// 0 each time.
+// Risk: a person asks where the project stands and is not told that its tools
+// read a changed package, though a good copy lies in the releases cache.
+func TestStatusSaysThatOneByteOfTheInstalledPackageChanged(t *testing.T) {
+	t.Parallel()
+	const at, differs = "the installed package at", "its files are not those of the release"
+	env := ruleEnv(t)
+	dir, book := packageLocked(t, env)
+	installPackage(t, dir, book)
+	whole := run(t, dir, env, "status")
+	ends(t, "status with the package as released", whole, 0, "done")
+	if said := flat(whole.stdout); strings.Contains(said, at) || strings.Contains(said, differs) {
+		t.Errorf("status speaks of the package as released\n%s", whole.stdout)
+	}
+
+	changePackage(t, dir, book)
+	changed := run(t, dir, env, "status")
+	ends(t, "status with one byte of the package changed", changed, 0, "done")
+	if said := flat(changed.stdout); !strings.Contains(said, at) || !strings.Contains(said, differs) || strings.Contains(said, "errors.yaml") {
+		t.Errorf("status with one byte of the package changed: want %q and %q, and no file named\n%s", at, differs, changed.stdout)
 	}
 }

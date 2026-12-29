@@ -129,7 +129,7 @@ func TestANewFileThatIsNamedIsInTheFacts(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
 		".git/HEAD":               "ref: refs/heads/main\n",
-		".gragas/pin.json":        `{"format":1,"rulebook":"fixture-base","source":"book","tags":["part:go","kind:cli"]}` + "\n",
+		".gragas/pin.json":        onePin(`"name":"fixture-base","source":"book"`, `"part:go","kind:cli"`),
 		"book/README.md":          "a rulebook\n",
 		"b/.gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["go"]}` + "\n",
 		"b/old.go":                "package b\n",
@@ -178,7 +178,7 @@ func TestAProjectsFactsAreLoadedForEachOfItsPackages(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
 		".git/HEAD":               "ref: refs/heads/main\n",
-		".gragas/pin.json":        `{"format":1,"rulebook":"fixture-base","source":"book","tags":["part:go","part:web","kind:cli","kind:library"]}` + "\n",
+		".gragas/pin.json":        onePin(`"name":"fixture-base","source":"book"`, `"part:go","part:web","kind:cli","kind:library"`),
 		"book/README.md":          "a rulebook\n",
 		"a/.gragas/manifest.json": `{"format":1,"kinds":["cli"],"parts":["go"]}` + "\n",
 		"a/go.mod":                "module example.com/a\n\ngo 1.27\n\nrequire example.com/web v1.0.0\n",

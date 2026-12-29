@@ -59,10 +59,6 @@ func TestWiringNewFiles(t *testing.T) {
 		hook(model.WiringAsLine, "eslint ."),
 		hook(model.WiringAsLine, "gragas check"),
 		line(model.WiringCI, model.WiringAsEntry, ".github/workflows/gragas.yml", "/jobs/gragas/steps", "gragas check"),
-		line(model.WiringImport, model.WiringAsEntry, "sgconfig.yml", "/ruleDirs", ".gragas/presets/a"),
-		line(model.WiringImport, model.WiringAsEntry, "sgconfig.yml", "/ruleDirs", "true"),
-		line(model.WiringImport, model.WiringAsValue, ".markdownlint.jsonc", "/extends", ".gragas/presets/a.jsonc"),
-		{Kind: model.WiringImport, Text: "a", Place: model.WiringPlace{How: model.WiringAsEntry, File: "there.yml", At: "/ruleDirs"}},
 	}
 	want := []model.WiringFile{
 		{File: "eslint.config.mjs", Text: "import gragas from \"a/eslint.mjs\";\n\nexport default [\n  ...gragas,\n];\n"},
@@ -70,8 +66,6 @@ func TestWiringNewFiles(t *testing.T) {
 			"  \"extends\": [\n    \"a/tsconfig.json\"\n  ]\n}\n"},
 		{File: "hooks/pre-commit", Text: HookStart(t) + "\nset -e\neslint .\ngragas check\n", Executable: true},
 		{File: ".github/workflows/gragas.yml", Unknown: noCI},
-		{File: "sgconfig.yml", Text: "ruleDirs:\n  - .gragas/presets/a\n  - \"true\"\n"},
-		{File: ".markdownlint.jsonc", Text: "{\n  \"extends\": \".gragas/presets/a.jsonc\"\n}\n"},
 	}
 	got := newFiles(lines)
 	if len(got) != len(want) {
@@ -94,7 +88,8 @@ func TestWiringNewFiles(t *testing.T) {
 }
 
 // TestABuildsLinesAreInTheWholeFiles: a build's lines come after the files are made, and the files are made
-// again with them; a hook held back stays held back. Planted failure: the files left as they were.
+// again with them; a hook held back stays held back, and a CI file is still not given whole. Planted failure: the
+// files left as they were.
 func TestABuildsLinesAreInTheWholeFiles(t *testing.T) {
 	t.Parallel()
 	at := func(how model.WiringHow, text string) model.WiringLine {
@@ -102,11 +97,15 @@ func TestABuildsLinesAreInTheWholeFiles(t *testing.T) {
 	}
 	change := &Change{ways: &lineWays{"a": {at(model.WiringAsImport, "import a;"), at(model.WiringAsExported, "...a,")}}}
 	hook := model.WiringFile{File: "hooks/pre-commit", Unknown: "held", Executable: true}
+	flow := model.WiringFile{File: ".github/workflows/gragas.yml", Unknown: noCI}
 	got := change.OneWayIn(model.ProjectWiring{
-		Lines: []model.WiringLine{{Kind: model.WiringHook, Text: "a", Place: model.WiringPlace{How: model.WiringAsLine, File: hook.File, New: true, Executable: true}}},
-		Files: []model.WiringFile{hook},
+		Lines: []model.WiringLine{
+			{Kind: model.WiringHook, Text: "a", Place: model.WiringPlace{How: model.WiringAsLine, File: hook.File, New: true, Executable: true}},
+			{Kind: model.WiringCI, Text: "gragas check --ci", Place: model.WiringPlace{How: model.WiringAsEntry, File: flow.File, At: "/jobs/gragas/steps", New: true}},
+		},
+		Files: []model.WiringFile{hook, flow},
 	}).Files
-	want := []model.WiringFile{{File: "eslint.config.mjs", Text: "import a;\n\nexport default [\n  ...a,\n];\n"}, hook}
+	want := []model.WiringFile{{File: "eslint.config.mjs", Text: "import a;\n\nexport default [\n  ...a,\n];\n"}, hook, flow}
 	if !slices.Equal(got, want) {
 		t.Errorf("files: %+v, want %+v", got, want)
 	}

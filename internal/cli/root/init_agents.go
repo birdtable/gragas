@@ -44,10 +44,7 @@ func (s *session) initAgents(ctx context.Context, cmd *cobra.Command, f initFlag
 	if err != nil {
 		return s.usage(err.Error(), helpLine(cmd))
 	}
-	run := s.rec.id()
-	if run == "" {
-		run = "init-preview"
-	}
+	run := s.planID("init-preview")
 	in, out := namesOf(f.agents), namesOf(f.noAgents)
 	switch {
 	case slices.Contains(in, "") || slices.Contains(out, ""):
@@ -66,7 +63,7 @@ func (s *session) initAgents(ctx context.Context, cmd *cobra.Command, f initFlag
 		if err != nil {
 			return s.usage(err.Error(), helpLine(cmd))
 		}
-		ask := coreapi.ProjectAsk{Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Releases: s.releases(true, line), Line: s.line}
+		ask := coreapi.ProjectAsk{Files: projectFiles(), NamesFile: s.p.Config.NamesFile, Today: s.today, Releases: s.releases(true, line), Line: s.line}
 		change := coreapi.AgentsIn(ctx, world, root, in, ask)(lines, run, s.build.Version)
 		return s.plan(ctx, planRun{cmd: cmd, change: change, next: line, argv: argv, ask: s.canAsk()})
 	}

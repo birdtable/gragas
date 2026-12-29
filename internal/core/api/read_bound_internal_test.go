@@ -200,7 +200,7 @@ func TestARankOfTheCheckTakesASlot(t *testing.T) {
 	w.PluginsOf().Install(string(root), model.PluginRef{Name: "a-lint", Version: "1.0.0"}, p)
 	book := model.Book{Rules: []model.Rule{{ID: "go.errors.1", Status: model.Active,
 		Bindings: []model.Binding{{Tool: "lint-a", Key: "k", Value: 10}}}}}
-	judge, done := against(t.Context(), book, AuditPlugins{Plugins: w.Ports().Plugins, Root: root, Reads: reads}, func(s string) string { return s })
+	judge, done := against(t.Context(), book, AuditPlugins{Plugins: w.Ports().Plugins, Root: root, Reads: reads}, func(s string) string { return s }, everyRule)
 	judge(audit.Binding{Rule: "go.errors.1", Tool: "lint-a", Key: "k"}, plugin.Entry{Key: "k", On: true, Value: canon.Int(5)})
 	if err := done(); err != nil {
 		t.Fatal(err)

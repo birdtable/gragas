@@ -5,6 +5,7 @@
   "review": "review: this is held looser now, so check what you rely on",
   "trial": "trial: this ships as a warning for now, and counts your overrides",
   "trial_no_warning": "trial: this tool has no warning level, so it fails as an error here",
+  "trial_unknown": "trial: this release has no plugin for this tool, so gragas does not say how it shows",
   "retired": "stop relying on it; the remedy names its successor, if there is one",
   "restored": "it applies again: run check",
   "replaced": "move to the rule that replaces it, named in the remedy",

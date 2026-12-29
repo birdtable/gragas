@@ -1,0 +1,3 @@
+kind: Fixed
+body: "A tool run behind the sandboxed level's block that its deadline or memory bound ends before the tool has started is told as that limit, with what to do next. `prove` marks its cell not run and goes on; nothing is counted as proven by such a run."
+time: 2026-12-28T13:00:00.000000000Z

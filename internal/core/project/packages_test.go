@@ -69,7 +69,7 @@ func TestEveryPackageLacksADimensionOrNoneDoes(t *testing.T) {
 		for _, names := range []string{`"parts":["go"]`, `"kinds":[],"parts":["go"]`, `"kinds":["cli"],"parts":["go"]`, `"kinds":["service","cli"],"parts":["web"]`} {
 			w := porttest.NewWorld(t)
 			w.Seed(repoDir, git(map[string]string{
-				pinName: `{"format":1,"rulebook":"fixture-base","source":"rulebook","tags":[` + tags + "]}\n", "rulebook/parts.yaml": "x\n",
+				pinName: onePin(`"name":"fixture-base","source":"rulebook"`, tags), "rulebook/parts.yaml": "x\n",
 				"a/.gragas/manifest.json": `{"format":1,` + names + "}\n",
 			}))
 			pkgs, err := packagesOf(t, w, "a/.gragas/manifest.json")

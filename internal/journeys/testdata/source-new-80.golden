@@ -1,0 +1,10 @@
+$ gragas source new --slug effective-go --source-kind guide --title Effective Go --locator https://go.dev/doc/effective_go --attribution The Go Authors
+--- exit 6
+--- stdout
+gragas  v0.0.0-crash (ccccccc) go<version>
+sources.jsonl adds: {"attribution":"The Go Authors","kind":"guide","locator":"https://go.dev/doc/effective_go","source_id":"effective-go","title":"Effective Go"}
+history.jsonl adds: {"command":"gragas source new --slug effective-go --source-kind guide --title 'Effective Go' --locator https://go.dev/doc/effective_go --attribution 'The Go Authors'","entity":"source:effective-go","format":3,"kind":"new","number":2,"plan":"sha256:67698e6f82867482a9e572b4d1e12da9c5a6d8ab5a0b20573dc0dd0decd68f1f","previous":"sha256:4303ec05e40934bb62b20aca6bcacf97c6e8118ed6c0460ebc8666cb383737cc","when":"2026-11-08T10:00:00Z","who":"Test Person <test@example.test>"}
+
+  declined   add the source effective-go: nothing was written
+    gragas source new --slug effective-go --source-kind guide --title 'Effective Go' --locator https://go.dev/doc/effective_go --attribution 'The Go Authors' --apply
+--- stderr

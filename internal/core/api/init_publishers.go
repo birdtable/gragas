@@ -107,6 +107,7 @@ func readHeld(ctx context.Context, p port.Ports, rs Releases, pin model.Pin, has
 // heldProject is a project whose pin and lock hold one release.
 type heldProject struct {
 	pin    model.Pin
+	was    []byte // the pin's bytes
 	hash   string // the fingerprint the lock holds
 	inputs []model.Input
 }
@@ -124,6 +125,9 @@ func heldPin(p port.Ports, root model.Root, given []string, say func(string) str
 	if err != nil {
 		return heldProject{}, fmt.Errorf("%s could not be read: %w", projectPinPath, err)
 	}
+	if missing := project.MissingRulebooks(projectPinPath, data); missing != nil {
+		return heldProject{}, planAnew(missing)
+	}
 	pin, ok := releasePin(p.FileNames, data)
 	if !ok {
 		return heldProject{}, &apply.NotReadyError{Reason: projectPinPath + " names no release, so there is no check of one to say yes to", Hint: statusLine}
@@ -139,7 +143,7 @@ func heldPin(p port.Ports, root model.Root, given []string, say func(string) str
 		}
 		return heldProject{}, &apply.RefusedError{Reason: projectPinPath + " and " + projectLockPath + " hold two releases, and a yes is for the checks of one", Hint: way.hint, Advice: way.advice}
 	}
-	return heldProject{pin: pin, hash: lock.Fingerprint, inputs: []model.Input{{Path: projectPinPath, Digest: apply.DigestBytes(data)}, {Path: projectLockPath, Digest: before}}}, nil
+	return heldProject{pin: pin, was: data, hash: lock.Fingerprint, inputs: []model.Input{{Path: projectPinPath, Digest: apply.DigestBytes(data)}, {Path: projectLockPath, Digest: before}}}, nil
 }
 
 // taking is the pin with the publishers of code's yes, and the change it is: no
@@ -150,9 +154,9 @@ func (a heldProject) taking(code codeYes) ([]model.Target, model.Delta, error) {
 	}
 	pin := a.pin
 	pin.Publishers = code.answer.Publishers
-	data, err := project.RenderPin(pin)
+	data, err := plannedPin(projectPinPath, a.was, pin)
 	if err != nil {
-		return nil, model.Delta{}, fmt.Errorf("the pin with the publishers is refused: %w", err)
+		return nil, model.Delta{}, err
 	}
 	move := project.PublishersMove{File: projectPinPath, From: a.pin.Publishers, To: pin.Publishers}
 	return []model.Target{{Path: projectPinPath, Before: a.inputs[0].Digest, Data: data}}, model.Delta{Changes: []model.Change{move.Change()}}, nil

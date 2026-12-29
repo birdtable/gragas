@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	configtest "github.com/birdtable/gragas/internal/config/testing"
 	"github.com/birdtable/gragas/internal/dev/layers"
 	"github.com/birdtable/gragas/internal/dev/surface"
 )
@@ -315,11 +316,7 @@ func FuzzTheContractExportsList(f *testing.F) {
 		if err := os.WriteFile(path, data, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		root, err := os.OpenRoot(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer root.Close()
+		root := configtest.Root(t, dir)
 		_, _ = withContractPackage(root, nil)
 	})
 }

@@ -115,17 +115,17 @@ func (b *ruleStoreBook) holdsWhatAStepNeeds(r ruleLine, decision string) error {
 	var missing, hints []string
 	if !cited {
 		missing = append(missing, "source")
-		hints = append(hints, "add its source to the rule's line")
+		hints = append(hints, "record a source with "+newSource("<slug>")+", then cite it with gragas rule edit "+string(r.ID)+" --source <slug> --apply")
 	}
 	if !paired && (r.Strength != model.May || bound) {
 		missing = append(missing, "example pair")
-		hints = append(hints, "add its pair to the rule's line")
+		hints = append(hints, "make its pair with gragas bind "+string(r.ID)+" <tool> <entry> --rung <rung> --run-point <point> --bad <path> --good <path> --apply")
 	}
 	if len(missing) > 0 {
 		return &model.RuleRefused{Msg: fmt.Sprintf("%s has no %s, and a rule is not promoted without it", r.ID, strings.Join(missing, ", no ")), Hint: strings.Join(hints, "; ")}
 	}
 	if decision == "" {
-		return &model.RuleRefused{Msg: fmt.Sprintf("%s is promoted on a decision, and none is given", r.ID), Hint: "give --decision with the decision_id of a line of decisions.jsonl"}
+		return &model.RuleRefused{Msg: fmt.Sprintf("%s is promoted on a decision, and none is given", r.ID), Hint: "record one with " + newDecision + ", then give its slug as --decision"}
 	}
 	rows, err := b.tableRows("decisions.jsonl")
 	if err != nil {
@@ -136,7 +136,7 @@ func (b *ruleStoreBook) holdsWhatAStepNeeds(r ruleLine, decision string) error {
 			return nil
 		}
 	}
-	return &model.RuleRefused{Msg: "there is no decision " + decision, Hint: "add a line to decisions.jsonl with decision_id, title, text, rejected, cited_sources, cited_rules, cited_bindings (each a list, [] when none), who and decided_on (YYYY-MM-DD), then run this again"}
+	return &model.RuleRefused{Msg: "there is no decision " + decision, Hint: "record it with " + newDecision + ", then run this again"}
 }
 
 // nextStatus is the one step up the rule takes.

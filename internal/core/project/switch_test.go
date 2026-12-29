@@ -131,7 +131,7 @@ func TestASwitchReadsTheMapInItsDirection(t *testing.T) {
 func TestASwitchWithNoMapMarksEveryMatchAGuess(t *testing.T) {
 	t.Parallel()
 	in := switchInput()
-	in.Waivers = []model.Waiver{{ID: "w-1", Rule: "a.2", Path: "cmd/"}}
+	in.Skips = []model.Skip{{Rule: "a.2", In: []string{"cmd"}}}
 	in.Guess = func(left model.Rule, _ []model.Rule) (model.RuleID, model.MapMark, bool) {
 		switch left.ID {
 		case "a.1":
@@ -154,8 +154,8 @@ func TestASwitchWithNoMapMarksEveryMatchAGuess(t *testing.T) {
 	if hasLine(lines, "kept: a.1 is g.1") && !hasLine(lines, "a guess, kept: a.1") {
 		t.Errorf("a guess is shown as a mapping: %q", lines)
 	}
-	if moved := sectionOf(t, sections, project.SwitchRekeyed); !hasLine(moved, "waiver w-1", "re-keyed to g.2, a guess") {
-		t.Errorf("the waivers moved %q do not mark the guess", moved)
+	if moved := sectionOf(t, sections, project.SwitchRekeyed); !hasLine(moved, "skip of a.2 for cmd", "re-keyed to g.2, a guess") {
+		t.Errorf("the skips moved %q do not mark the guess", moved)
 	}
 	in.Guess = nil
 	_, sections = project.PlanSwitch(in)
@@ -164,14 +164,13 @@ func TestASwitchWithNoMapMarksEveryMatchAGuess(t *testing.T) {
 	}
 }
 
-// TestASwitchReKeysOrOrphansTheRecords: an open waiver of a rule that
-// arrives under another id is re-keyed, one of a rule gone, or that the
-// release left does not hold, is orphaned; a closed one is not listed, nor
-// one whose rule keeps its id; a waiver by an alias is found by it. A
-// baseline is re-keyed or dropped the same way, and each copied preset is
-// written again. The plan writes nothing and says so, and its delta moves
-// the pin and the lock. Risk: a waiver the switch strands left out of the
-// plan, so it is found orphaned only after.
+// TestASwitchReKeysOrOrphansTheRecords: a skip of a rule that arrives under
+// another id is re-keyed, one of a rule gone, or that the release left does
+// not hold, is orphaned; one whose rule keeps its id is not listed; a skip by
+// an alias is found by it. A baseline is re-keyed or dropped the same way, and
+// each copied preset is written again. The plan writes nothing and says so, and
+// its delta moves the pin and the lock. Risk: a skip the switch strands left
+// out of the plan, so it is found orphaned only after.
 func TestASwitchReKeysOrOrphansTheRecords(t *testing.T) {
 	t.Parallel()
 	in := switchInput()
@@ -181,13 +180,12 @@ func TestASwitchReKeysOrOrphansTheRecords(t *testing.T) {
 	m := acmeMap()
 	m.Rows = append(m.Rows, switchRow("a.5", "a.5", model.MapSame))
 	in.From.Maps = []model.BundleRuleMap{m}
-	in.Waivers = []model.Waiver{
-		{ID: "w-1", Rule: "a.2", Path: "cmd/", State: model.WaiverActive},
-		{ID: "w-2", Rule: "a.4", Path: "internal/", State: model.WaiverExpired},
-		{ID: "w-3", Rule: "a.3", Path: "docs/", State: model.WaiverClosed},
-		{ID: "w-4", Rule: "x.1", Path: "x/"},
-		{ID: "w-5", Rule: "old.1", Path: "old/"},
-		{ID: "w-6", Rule: "a.5", Path: "same/"},
+	in.Skips = []model.Skip{
+		{Rule: "a.2", In: []string{"cmd", "tools"}},
+		{Rule: "a.4", Until: "2020-01-01"},
+		{Rule: "x.1", In: []string{"x"}},
+		{Rule: "old.1", In: []string{"old"}},
+		{Rule: "a.5", In: []string{"same"}},
 	}
 	in.Baselines = []model.Baseline{
 		{ID: "b-1", Rule: "a.3", Tool: "golangci-lint", Count: 4},
@@ -196,10 +194,10 @@ func TestASwitchReKeysOrOrphansTheRecords(t *testing.T) {
 	delta, sections := project.PlanSwitch(in)
 	moved := sectionOf(t, sections, project.SwitchRekeyed)
 	for _, want := range [][]string{
-		{"waiver w-1 of a.2 for cmd/", "re-keyed to g.2"},
-		{"waiver w-2 of a.4", "orphaned", "nothing in globex 2.0.0 arrives at a.4"},
-		{"waiver w-4 of x.1", "orphaned", "acme 1.2.0 holds no rule x.1"},
-		{"waiver w-5 of old.1", "re-keyed to g.1"},
+		{"skip of a.2 for cmd, tools", "re-keyed to g.2"},
+		{"skip of a.4 for the whole project", "orphaned", "nothing in globex 2.0.0 arrives at a.4"},
+		{"skip of x.1", "orphaned", "acme 1.2.0 holds no rule x.1"},
+		{"skip of old.1", "re-keyed to g.1"},
 		{"baseline b-1 of a.3 (golangci-lint)", "re-keyed to g.3"},
 		{"baseline b-2 of a.4 (staticcheck)", "dropped"},
 	} {
@@ -207,7 +205,7 @@ func TestASwitchReKeysOrOrphansTheRecords(t *testing.T) {
 			t.Errorf("the records moved %q lack a line saying %q", moved, want)
 		}
 	}
-	for _, never := range []string{"w-3", "w-6", "guess"} {
+	for _, never := range []string{"a.5", "guess"} {
 		if hasLine(moved, never) {
 			t.Errorf("the records moved %q name %s", moved, never)
 		}
@@ -225,7 +223,7 @@ func TestASwitchReKeysOrOrphansTheRecords(t *testing.T) {
 	}
 }
 
-// TestASwitchWithNothingToMoveListsNoRecords: a project with no waiver, no
+// TestASwitchWithNothingToMoveListsNoRecords: a project with no skip, no
 // baseline and no copy has neither section, and its rules still have theirs.
 func TestASwitchWithNothingToMoveListsNoRecords(t *testing.T) {
 	t.Parallel()

@@ -11,7 +11,7 @@ import (
 
 // checkedFromBase checks a project whose checks file was base at the merge base and holds the rows now. It pins a
 // release of the book, or the book as a folder.
-func checkedFromBase(t *testing.T, book, base string, now []model.HeldCheck, waivers []model.Waiver, release bool) model.ProjectCheck {
+func checkedFromBase(t *testing.T, book, base string, now []model.HeldCheck, waivers []model.Skip, release bool) model.ProjectCheck {
 	t.Helper()
 	return checkedFromPin(t, book, base, now, waivers, func(pin *model.Pin, _ string) {
 		if release {
@@ -21,13 +21,13 @@ func checkedFromBase(t *testing.T, book, base string, now []model.HeldCheck, wai
 }
 
 // checkedFromPin is checkedFromBase under the pin set makes, which is given the fingerprint of the rulebook read.
-func checkedFromPin(t *testing.T, book, base string, now []model.HeldCheck, waivers []model.Waiver, set func(pin *model.Pin, held string)) model.ProjectCheck {
+func checkedFromPin(t *testing.T, book, base string, now []model.HeldCheck, waivers []model.Skip, set func(pin *model.Pin, held string)) model.ProjectCheck {
 	t.Helper()
 	files := map[string]string{"a.go": "package p\n", ".husky/pre-push": "set -e\nshelf prove\nshelf show\n"}
 	w, l := projectOf(t, goRules(book), files, "go")
 	l.Records.Checks = &model.HeldChecks{Format: 1, Checks: now}
-	l.Records.Waivers.Waivers = waivers
 	walkedPin(t, w, &l)
+	l.Pin.Skips = waivers
 	set(&l.Pin, l.Sum.Fingerprint)
 	w.SeedRepo(l.Root, porttest.Repo{Index: files,
 		Bases: map[[2]string]string{{"origin/main", "HEAD"}: "c0", {"HEAD", "HEAD"}: "head"},
@@ -62,11 +62,11 @@ func TestARowThatAsksLessThanAtTheMergeBaseIsAFinding(t *testing.T) {
 	off := func(rule string) string {
 		return strings.Replace(rule, "severity: error", "severity: \"off\", reason: not here", 1)
 	}
-	waive := []model.Waiver{{ID: "w1", Rule: "go.errors.1", Path: checksPath, Expiry: "2027-01-01", State: model.WaiverActive}}
+	waive := []model.Skip{skipAt("go.errors.1", checksPath, "2027-01-01")}
 	for name, c := range map[string]struct {
 		book, base string
 		now        []model.HeldCheck
-		waivers    []model.Waiver
+		waivers    []model.Skip
 		red        bool
 		said       string
 		release    bool
@@ -82,8 +82,12 @@ func TestARowThatAsksLessThanAtTheMergeBaseIsAFinding(t *testing.T) {
 		"a waiver": {
 			held, was("go.errors.1"), []model.HeldCheck{row("go.errors.1", "shelf prove", false)}, waive, false, "a waiver stands for it", false,
 		},
+		"a line with no until": {
+			held, was("go.errors.1"), []model.HeldCheck{row("go.errors.1", "shelf prove", false)},
+			[]model.Skip{{Rule: "go.errors.1", In: []string{checksPath}, Reason: "Why."}}, true, "asks less of its recorded run", false,
+		},
 		"the row gone, with a waiver": {
-			held, was("go.errors.1"), nil, waive, false, "keep the row, take recorded out of it and write a waiver for the rule with the path " + checksPath, false,
+			held, was("go.errors.1"), nil, waive, false, "keep the row, take recorded out of it and write a skip of the rule with in " + checksPath, false,
 		},
 		"a retired rule with no successor": {
 			held + strings.Replace(rule("go.errors.3", "retired", "gragas", recorded), "    replaced_by: go.errors.1\n", "", 1), was("go.errors.3"),

@@ -66,6 +66,10 @@ type HoldsCounts struct {
 	Half   int          `json:"half"`
 	Reader int          `json:"reader"`
 	Open   []StatusOpen `json:"open"`
+	// LeftOut are the rules left out with no last day, counted above by what
+	// holds them elsewhere, or not at all where the whole project leaves them
+	// out.
+	LeftOut []LeftOutRule `json:"left_out"`
 }
 
 // StatusOpen is a rule nothing holds, with why.
@@ -110,6 +114,9 @@ const (
 	// WarnPublisher is a check of the release by a publisher the pin does not
 	// name.
 	WarnPublisher StatusWarningKind = "publisher"
+	// WarnPackage is an installed package, at the place the lock names, that
+	// is not the release the lock records, or nothing at that place.
+	WarnPackage StatusWarningKind = "package"
 )
 
 // StatusWarning is one warning, in a sentence.

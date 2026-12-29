@@ -39,7 +39,7 @@ func LoadBookComposed(ctx context.Context, p port.Ports, root model.Root, c form
 // LiveRowsAt is the per-file lookup of the exemptions file's live rows, which
 // gragas check's os-files reader waives by.
 func LiveRowsAt(src fs.ReadFileFS, today string) func(rule, file string) (string, bool) {
-	return liveRowsAt(src, today)
+	return liveRowsNamed(src, today)
 }
 
 // PartsIn is the part names of a parts file's text, for the test of its separators.
@@ -235,7 +235,7 @@ func MaskCall(names *format.Names, err error) error { return maskCall(names, err
 
 // WeighSaid is what weigh says of e against b.
 func WeighSaid(book model.Book, show func(string) string, b audit.Binding, e plugin.Entry) string {
-	said, _ := weigh(book, show)(b, e)
+	said, _ := weigh(book, show, everyRule)(b, e)
 	return said
 }
 
@@ -329,3 +329,16 @@ func PluginsInCheck(ctx context.Context, p port.Ports, start, pinFile string, as
 
 // BareBuild names the second build of a built file for the tests.
 type BareBuild = bareBuild
+
+// AgentsBuiltWith builds the facts the agent files of the project at start are
+// written from, with added for the pin to take. No harness is opened.
+func AgentsBuiltWith(ctx context.Context, p port.Ports, start string, tables []model.StoreFile, added []model.Skip) error {
+	root, err := p.Tree.Open(start)
+	if err != nil {
+		return err
+	}
+	today := func() string { return "2026-11-22" }
+	_, err = agentsFrom(ctx, p, agentSource{root: root, start: start, tables: tables, today: today, added: added,
+		names: ProjectNames{Lock: ".gragas/lock.json", Waivers: ".gragas/waivers.json", State: ".gragas/state.json", Manifest: ".gragas/manifest.json"}})
+	return err
+}

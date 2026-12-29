@@ -46,7 +46,9 @@ A cell of a tool this machine cannot run is kept as it stands.
 
 Name rules or parts to prove only theirs: each word is a rule's id or a
 part's slug, or an alias of either. The other rules' cells are kept, but a
-tool's examples share folders: when one of them is run, all of that tool's are.
+tool's examples share folders: the folders that hold an example of yours
+are run as a run of every rule makes them, and no other. What is left to
+prove is said, and a release asks for it: gragas prove --apply.
 
 A tool that loads packages from a folder of the project, such as
 node_modules, is run only when --level is given: sandboxed holds it

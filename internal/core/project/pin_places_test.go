@@ -9,21 +9,46 @@ import (
 )
 
 // TestThePinHoldsWhatAProjectNames: the three forms of a place are read and
-// written back byte for byte, and what would turn or swell a list is refused
+// written back with each value whole, and what would turn or swell a list is refused
 // without its text. Risk: a rewrite drops the places, or a "!" in a value
 // takes out what a rule should hold.
 func TestThePinHoldsWhatAProjectNames(t *testing.T) {
 	t.Parallel()
 	pin := func(places string) []byte {
-		return []byte(`{"format":1,` + places + `"rulebook":"r","source":".","tags":["part:go"]}` + "\n")
+		return []byte(`{"format":1,"rulebooks":[{` + places + `"name":"r","source":"."}],"tags":["part:go"]}` + "\n")
 	}
 	good := pin(`"places":{"bus":"nats","layers":{"core":["core/**"]},"views":["a/**","b"]},`)
 	got, err := project.ParsePin(nil, "pin.json", good)
 	if err != nil {
 		t.Fatal(err)
 	}
+	const written = `{
+  "format": 1,
+  "rulebooks": [
+    {
+      "name": "r",
+      "source": ".",
+      "places": {
+        "bus": "nats",
+        "layers": {
+          "core": [
+            "core/**"
+          ]
+        },
+        "views": [
+          "a/**",
+          "b"
+        ]
+      }
+    }
+  ],
+  "tags": [
+    "part:go"
+  ]
+}
+`
 	back, err := project.RenderPin(got)
-	if err != nil || string(back) != string(good) {
+	if err != nil || string(back) != written {
 		t.Errorf("written back as %s, %v", back, err)
 	}
 	for places, want := range map[string]string{
@@ -36,7 +61,7 @@ func TestThePinHoldsWhatAProjectNames(t *testing.T) {
 		`"places":{"v":{}},`:             "too many or none",
 		`"places":{"v":{"g":"zorb"}},`:   "a list of texts",
 		`"places":{"v":["zorb\u0007"]},`: "control character",
-		// written as it is: the pin's one form does not escape it
+		// written as it is: JSON does not ask for it to be escaped
 		`"places":{"v":["zorb` + "\u202e" + `"]},`: "control character",
 		`"places":{"v":{"!g":["zorb"]}},`:          "a group's name",
 	} {

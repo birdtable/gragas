@@ -1,7 +1,7 @@
 package coreapi
 
 // What an upgrade's yes writes in the project (spec flow 4 step 2, S71), made
-// from the releases as they were read and held: the waivers the move re-keys
+// from the releases as they were read and held: the skip lines the move re-keys
 // or closes, what the source withdraws, the pin when it names another
 // release, the files the target places, and the lock. The write path writes
 // them in that order and appends the line of the yes last.
@@ -26,7 +26,7 @@ import (
 // upgradeScope are the files an upgrade of the project in folder may write.
 func upgradeScope(folder string, ua UpgradeAsk) []string {
 	out := []string{placeScope(folder), path.Join(folder, stateIgnorePath), path.Join(folder, recordsAttributesPath)}
-	for _, name := range []string{ua.PinFile, ua.Project.Files.Lock, ua.Project.Files.State, ua.Project.Files.Waivers, format.ProjectHistoryFile} {
+	for _, name := range []string{ua.PinFile, ua.Project.Files.Lock, ua.Project.Files.State, format.ProjectHistoryFile} {
 		if name != "" {
 			out = append(out, path.Join(folder, name))
 		}
@@ -35,19 +35,18 @@ func upgradeScope(folder string, ua UpgradeAsk) []string {
 }
 
 // upgradeWrite makes an upgrade's files: the reading r, who says the yes and
-// on what day, the waivers as they were parsed, each file as read saw it, and
+// on what day, each file as read saw it, and
 // what place made of the files the target places, with what it was decided
 // from.
 type upgradeWrite struct {
-	r                              upgradeRead
-	by                             model.Stamp
-	waivers                        model.Waivers
-	pinAt, lockAt, waiverAt, state ledgerFile
-	placed                         project.Placing
-	notes                          []string
-	asked                          []model.WiringLine
-	weaker                         []model.Section
-	placedFrom                     []model.Input
+	r                    upgradeRead
+	by                   model.Stamp
+	pinAt, lockAt, state ledgerFile
+	placed               project.Placing
+	notes                []string
+	asked                []model.WiringLine
+	weaker               []model.Section
+	placedFrom           []model.Input
 	// shipped are the plugins of the release the upgrade moves to.
 	shipped []releasedPlugin
 	// brings is the approvals those want on this machine.
@@ -87,7 +86,7 @@ func (w *upgradeWrite) read() error {
 		file string
 	}{
 		{&w.pinAt, l.PinPath}, {&w.lockAt, w.r.lockFile},
-		{&w.waiverAt, besidePin(l, names.Waivers)}, {&w.state, besidePin(l, names.State)},
+		{&w.state, besidePin(l, names.State)},
 	} {
 		if f.file == "" {
 			continue
@@ -115,12 +114,14 @@ func (w *upgradeWrite) place(ctx context.Context, to pinnedRelease) error {
 	if err != nil {
 		return unfit(err)
 	}
-	words := placeWords{"gragas upgrade", r.say}
+	words := placeWords{again: "gragas upgrade", say: r.say}
 	w.brings = &pluginsYes{trust: r.p.Trust, line: r.ask.Line, say: r.say}
 	if err := w.brings.ask(ctx, w.shipped, harnessRelease{rulebook: l.Pin.Rulebook, source: l.Pin.Source, version: to.pin.version, hash: to.held.Hash}); err != nil {
 		return err
 	}
 	own := r.ask.own(r.p.Tree, l.Root, l.Folder, words).over(w.shipped, w.brings)
+	own.keep = r.keep
+	r.keep.pin, r.keep.say = w.pinAt.file, own.say
 	in, err := bookedAt(ctx, r.p, l, r.ask, to, projectBooked{pinned: l.Pin.Places, held: held})
 	if err != nil {
 		return err
@@ -162,23 +163,14 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	l := w.r.l
 	u := upgrading{root: l.Root, folder: l.Folder, in: got.in, code: got.code, plugins: w.brings, notes: w.notes, asked: w.asked, weaker: w.weaker, inputs: slices.Concat([]model.Input{w.pinAt.input(), w.lockAt.input()}, w.placedFrom, w.agents.inputs)}
 	u.agents, u.folders, u.lost, u.kept = w.agentSections, w.folders, lostFiles(l.Folder, w.agents, w.r.say), w.kept
-	u.in.Waivers, u.in.Placed = w.waivers.Waivers, w.placed
+	u.in.Skips, u.in.Placed = l.Pin.Skips, w.placed
 	lines, err := upgradedRunLines(w.r.p.Tree, got.to, packageScopes(ctx, w.r.p, l, w.r.ask, got.to.book), w.r.say)
 	if err != nil {
 		return upgrading{}, refusedOver(err, advise(w.r.maintainer("to mend release "+got.to.pin.version)), "release %s of %s: %v", got.to.pin.version, l.Pin.Rulebook, err)
 	}
 	u.runLines = lines
-	u.in.Files = project.UpgradeFiles{Waivers: w.waiverAt.file, Lock: w.lockAt.file, History: path.Join(l.Folder, format.ProjectHistoryFile)}
-	if w.waiverAt.file != "" {
-		u.inputs = append(u.inputs, w.waiverAt.input())
-	}
-	if moves := project.WaiverMoves(u.in); len(moves) > 0 {
-		moved, err := w.movedWaivers(moves)
-		if err != nil {
-			return upgrading{}, err
-		}
-		u.targets = append(u.targets, moved)
-	}
+	u.in.Files = project.UpgradeFiles{Pin: w.pinAt.file, Lock: w.lockAt.file, History: path.Join(l.Folder, format.ProjectHistoryFile)}
+	moves := project.Rekeys(project.SkipMoves(u.in))
 	if kept := got.src.kept; kept.own {
 		next := kept.held.Read(l.Pin.Source, w.by.On, release.Releases(got.src.list), release.StateArchive(got.src.list))
 		data, write, err := project.StateWrite(kept.file, w.state.data, w.state.exists, next)
@@ -191,8 +183,8 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 			u.targets = append(u.targets, w.state.target(data))
 		}
 	}
-	if u.in.Pin != nil || u.in.Publishers != nil {
-		pin, err := w.nextPin(u.in, got)
+	if u.in.Pin != nil || u.in.Publishers != nil || len(moves) > 0 {
+		pin, err := w.nextPin(u.in, got, moves)
 		if err != nil {
 			return upgrading{}, err
 		}
@@ -217,36 +209,22 @@ func (w upgradeWrite) files(ctx context.Context, got upgradeGot) (upgrading, err
 	return u, nil
 }
 
-// movedWaivers is the waiver file with moves made in it, and a refusal where the
-// file is not in gragas's own form, since it is written whole.
-func (w upgradeWrite) movedWaivers(moves []project.WaiverMove) (model.Target, error) {
-	// a file with a waiver in it was there to be read
-	n, ok, err := project.WaiversLineOff(w.waiverAt.data, w.waivers)
-	if err != nil {
-		return model.Target{}, fmt.Errorf("upgrade: %w", err)
-	}
-	if !ok {
-		return model.Target{}, refusedUpgrade(advise("move the file's own layout out of it "+againLine),
-			"%s is not in gragas's own form from line %d, and the upgrade changes %s in it and writes the file whole", w.waiverAt.file, n, model.Plural(len(moves), "waiver"))
-	}
-	data, err := project.RenderWaivers(project.MovedWaivers(w.waivers, moves, w.by))
-	if err != nil {
-		return model.Target{}, fmt.Errorf("upgrade: %w", err)
-	}
-	return w.waiverAt.target(data), nil
-}
-
 // nextPin is the pin with the publishers of the yes, and with the release got
 // where the upgrade moves it.
-func (w upgradeWrite) nextPin(in project.UpgradeInput, got upgradeGot) (model.Target, error) {
+func (w upgradeWrite) nextPin(in project.UpgradeInput, got upgradeGot, moves []project.SkipMove) (model.Target, error) {
 	pin := w.r.l.Pin
 	pin.Publishers = got.code.answer.Publishers
 	if in.Pin != nil {
 		pin.Version = in.To
 	}
-	data, err := project.RenderPin(pin)
+	// a pin that no longer reads is refused by RewritePin
+	data, err := plannedPin(w.r.l.PinPath, w.pinAt.data, pin)
 	if err != nil {
-		return model.Target{}, fmt.Errorf("the pin the upgrade would write is refused: %w", err)
+		return model.Target{}, err
+	}
+	data, err = project.RekeySkips(data, moves)
+	if err != nil {
+		return model.Target{}, fmt.Errorf("the pin the upgrade would write is refused: %w", pinRefused(err))
 	}
 	return w.pinAt.target(data), nil
 }
@@ -264,4 +242,14 @@ func (w upgradeWrite) nextLock(in project.UpgradeInput, held release.Fetched) mo
 		next.Files = append(next.Files, model.LockFile{Path: f.Path, Digest: digest.Prefix + f.Digest})
 	}
 	return next
+}
+
+// pinBytes is the pin's file, nil where it cannot be read: such a pin is
+// written anew, and the plan's digest guards what was there.
+func pinBytes(tree port.Tree, root model.Root, path string) []byte {
+	data, err := tree.Read(root, path)
+	if err != nil {
+		return nil
+	}
+	return data
 }

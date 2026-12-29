@@ -130,95 +130,11 @@ type PackageManifest struct {
 	Name string `json:"name,omitzero"`
 }
 
-// WaiverKind is why a waiver stands.
-type WaiverKind string
-
-// The four kinds of waiver.
-const (
-	WaiverFalsePositive WaiverKind = "false-positive"
-	WaiverPlannedFix    WaiverKind = "planned-fix"
-	WaiverAcceptedRisk  WaiverKind = "accepted-risk"
-	WaiverLegacy        WaiverKind = "legacy"
-)
-
-// WaiverKinds is every kind, in the order a refusal names them.
-func WaiverKinds() []WaiverKind {
-	return []WaiverKind{WaiverFalsePositive, WaiverPlannedFix, WaiverAcceptedRisk, WaiverLegacy}
-}
-
-// WaiverState is where a waiver is in its life.
-type WaiverState string
-
-// The four states of a waiver.
-const (
-	WaiverActive   WaiverState = "active"
-	WaiverExpired  WaiverState = "expired"
-	WaiverOrphaned WaiverState = "orphaned"
-	WaiverClosed   WaiverState = "closed"
-)
-
-// WaiverStates is every state, in the order a refusal names them.
-func WaiverStates() []WaiverState {
-	return []WaiverState{WaiverActive, WaiverExpired, WaiverOrphaned, WaiverClosed}
-}
-
-// Waivers is a project's waivers file (.gragas/waivers.jsonl). A project
-// with no file has none.
-type Waivers struct {
-	Format  int      `json:"format"`
-	Waivers []Waiver `json:"waivers"`
-}
-
-// Waiver is one waived rule (spec 16.6).
-type Waiver struct {
-	// ID is stable, cited in the tool's suppression comment or entry.
-	ID string `json:"id"`
-	// Rule is the rule id or alias waived.
-	Rule string `json:"rule"`
-	// Path is the file, folder or pattern it covers, relative to the
-	// project root, slash-separated.
-	Path string `json:"path"`
-	// Reason is one sentence.
-	Reason string     `json:"reason"`
-	Kind   WaiverKind `json:"kind"`
-	// Owner is a person or team.
-	Owner string `json:"owner"`
-	// Expiry is the day it expires, YYYY-MM-DD.
-	Expiry string `json:"expiry"`
-	// Ticket is a tracker reference; "" when none.
-	Ticket  string `json:"ticket,omitzero"`
-	Created Stamp  `json:"created"`
-	// Suppression is the exact text the tool needs; "" when none.
-	Suppression string      `json:"suppression,omitzero"`
-	State       WaiverState `json:"state"`
-	// Closed is set exactly when State is closed.
-	Closed *WaiverClosing `json:"closed,omitzero"`
-}
-
 // Stamp is who did a thing, and on which day (YYYY-MM-DD); a file writes
 // it as who and when.
 type Stamp struct {
 	By string `json:"who"`
 	On string `json:"when"`
-}
-
-// WaiverWhy is why a waiver was closed.
-type WaiverWhy string
-
-// The reasons a waiver closes.
-const (
-	ClosedRedundant WaiverWhy = "redundant"
-	ClosedOrphaned  WaiverWhy = "orphaned"
-	ClosedByHand    WaiverWhy = "by-hand"
-)
-
-// WaiverWhys is every reason, in the order a refusal names them.
-func WaiverWhys() []WaiverWhy { return []WaiverWhy{ClosedRedundant, ClosedOrphaned, ClosedByHand} }
-
-// WaiverClosing is who closed a waiver, when, and why; the record stays.
-type WaiverClosing struct {
-	Stamp
-	Why WaiverWhy `json:"why"`
 }
 
 // Baselines is a project's baselines file (.gragas/baselines.json). A

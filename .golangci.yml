@@ -517,6 +517,26 @@ linters:
             - github.com/birdtable/gragas/internal/repo/nettest$
             - github.com/birdtable/gragas/internal/repo/repotest$
             - github.com/birdtable/gragas/internal/scaletest$
+        layer-cli-cmd-decision:
+          list-mode: lax
+          files: ["**/internal/cli/cmd/decision/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
+          allow:
+            - github.com/birdtable/gragas/internal/cli/cmd/decision$
+            - github.com/birdtable/gragas/internal/cli/kit$
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/exit$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
         layer-cli-cmd-docs:
           list-mode: lax
           files: ["**/internal/cli/cmd/docs/**"]
@@ -765,6 +785,26 @@ linters:
               desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
           allow:
             - github.com/birdtable/gragas/internal/cli/cmd/schema$
+            - github.com/birdtable/gragas/internal/cli/kit$
+            - github.com/birdtable/gragas/internal/config/testing$
+            - github.com/birdtable/gragas/internal/core/api$
+            - github.com/birdtable/gragas/internal/exit$
+            - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/port/contracttest$
+            - github.com/birdtable/gragas/internal/port/testing$
+            - github.com/birdtable/gragas/internal/repo/archivetest$
+            - github.com/birdtable/gragas/internal/repo/gatetest$
+            - github.com/birdtable/gragas/internal/repo/nettest$
+            - github.com/birdtable/gragas/internal/repo/repotest$
+            - github.com/birdtable/gragas/internal/scaletest$
+        layer-cli-cmd-source:
+          list-mode: lax
+          files: ["**/internal/cli/cmd/source/**"]
+          deny:
+            - pkg: github.com/birdtable/gragas
+              desc: "arch.ports.2: a command package reaches the core through its operations and the run through the kit's session; no adapter, no context, no root and no other command"
+          allow:
+            - github.com/birdtable/gragas/internal/cli/cmd/source$
             - github.com/birdtable/gragas/internal/cli/kit$
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/api$
@@ -1033,6 +1073,7 @@ linters:
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/pathglob$
+            - github.com/birdtable/gragas/internal/pinedit$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
@@ -1060,6 +1101,7 @@ linters:
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/pathglob$
+            - github.com/birdtable/gragas/internal/pinedit$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
@@ -1087,6 +1129,7 @@ linters:
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/pathglob$
+            - github.com/birdtable/gragas/internal/pinedit$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
@@ -1114,6 +1157,7 @@ linters:
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/pathglob$
+            - github.com/birdtable/gragas/internal/pinedit$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
@@ -1141,6 +1185,7 @@ linters:
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/pathglob$
+            - github.com/birdtable/gragas/internal/pinedit$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
@@ -1168,6 +1213,7 @@ linters:
             - github.com/birdtable/gragas/internal/model/plugin$
             - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/pathglob$
+            - github.com/birdtable/gragas/internal/pinedit$
             - github.com/birdtable/gragas/internal/port$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
@@ -1536,7 +1582,7 @@ linters:
           files: ["**/internal/dev/pinned/**"]
           deny:
             - pkg: github.com/birdtable/gragas
-              desc: "supply.intake.2, arch.layers.13: the release gragas pins for itself is its source files or, as a package, rulebook.json and rule files of one rule a line; internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives"
+              desc: "supply.intake.2, arch.layers.13: the release gragas pins for itself is its source files or, as a package, rulebook.json and rule files of one rule a line; internal/dev/pinned is imported by cmd/gragas-dev and internal/repo/gatetest alone, never by cmd/gragas or the product; it reads the pin through the engine's own parser and sums the release through host/treepin, by the treesum digest the git adapter's Sum gives; the version the release states is read from its identity or its rulebook.json by the one reader, internal/ordered"
           allow:
             - github.com/birdtable/gragas/internal/config/testing$
             - github.com/birdtable/gragas/internal/core/format$
@@ -1545,6 +1591,7 @@ linters:
             - github.com/birdtable/gragas/internal/host/fs$
             - github.com/birdtable/gragas/internal/host/treepin$
             - github.com/birdtable/gragas/internal/model$
+            - github.com/birdtable/gragas/internal/ordered$
             - github.com/birdtable/gragas/internal/port/contracttest$
             - github.com/birdtable/gragas/internal/port/testing$
             - github.com/birdtable/gragas/internal/repo/archivetest$
@@ -5082,9 +5129,9 @@ linters:
           files: ["$all", "!**/internal/canon/*.go", "!**/internal/ordered/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
             - pkg: encoding/json/jsontext$
-              desc: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer alone"
+              desc: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer and its reader of any layout"
             - pkg: encoding/json/jsontext/
-              desc: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer alone"
+              desc: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer and its reader of any layout"
         own-encoding-json-v2:
           files: ["$all", "!**/internal/core/project/*.go", "!**/internal/journeys/*.go", "!**/internal/journeys/overflow/*.go", "!**/internal/*.go", "!**/internal/repo/rulebook/*.go", "!**/internal/repo/explorer/*.go", "!**/internal/repo/gocode/*.go", "!**/internal/repo/docs/*.go", "!**/internal/repo/tools/*.go"]
           deny:
@@ -5280,6 +5327,12 @@ linters:
         - pattern: \.WithCompilationCache$
           pkg: ^github\.com/tetratelabs/wazero$
           msg: "arch.ports.6: a runtime is made from plugin.RuntimeConfig, wazero's interpreter, with no compilation cache"
+        # A test opens a root by configtest.Root, which closes it and fails the test
+        # for what is left open in it. The exclusions below spare product code and
+        # two test files.
+        - pattern: ^os\.OpenRoot$
+          pkg: ^os$
+          msg: "tests.isolation.1: a test opens a root by configtest.Root, which closes it and looks for what is left open"
         - pattern: ^time\.Now$
           msg: "arch.ports.1: only the Clock adapter reads the clock; every other package, a test of the core included, asks the Clock port"
         # Product code and a test of host/fs resolve a path with confine.Resolve, which
@@ -5934,6 +5987,15 @@ linters:
       - path-except: ^(internal/dev/gate|internal/repo|cmd/gragas-dev)/
         linters: [forbidigo]
         text: "gates\\.readers\\.1:"
+      # tests.isolation.1: the ban of os.OpenRoot is for test files.
+      - path-except: _test\.go$
+        linters: [forbidigo]
+        text: "tests\\.isolation\\.1:"
+      # Two files open a root and close it at once: Noted has no test to
+      # hand on, and the look at a held folder closes before it answers.
+      - path: ^internal/host/(fs/export_test|tool/stood_test)\.go$
+        linters: [forbidigo]
+        text: "tests\\.isolation\\.1:"
       # A test may make these calls; product code and a shared test helper may not.
       - path: _test\.go$
         linters: [forbidigo]

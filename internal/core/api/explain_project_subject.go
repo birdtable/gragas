@@ -208,7 +208,7 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 	if err := oldManifestAbove(r.p.Tree, r.l, r.ask.Files.Manifest, rel); err != nil {
 		return nil, false, err
 	}
-	sc = sc.Implying(r.idx.Implies)
+	sc = sc.Implying(r.idx.Implies).Under(r.l.Folder, project.SkipsByRuleID(r.l.Pin.Skips, namedRows(r.idx.Rows)), dateOf(r.ask.Today))
 	dirs, err := r.dirsOf(rel, isDir)
 	if err != nil {
 		return nil, false, err
@@ -221,7 +221,7 @@ func (r *projectRead) rowsAt(asked string) (rows []project.IndexRow, found bool,
 		if row.Standing == string(model.Retired) {
 			continue
 		}
-		if appliesTo(sc, row, file) {
+		if appliesTo(sc, row, file) && !leftOutAt(sc, row, rel) {
 			rows = append(rows, row)
 		}
 		if undecidedFor(sc, row, file) {

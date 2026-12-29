@@ -62,34 +62,33 @@ func TestALiveWaiverAtThePinClearsAWeakenedPlace(t *testing.T) {
 	book := model.Book{Rules: []model.Rule{{ID: "go.a.1", Status: model.Active, Bindings: []model.Binding{
 		{Fills: map[string]any{"/files": "views"}},
 	}}}}
-	waiver := model.Waiver{Rule: "go.a.1", Path: ".gragas/pin.json", State: model.WaiverActive, Expiry: "2030-01-02"}
-	elsewhere := waiver
-	elsewhere.Path = "src/**"
-	whole := waiver
-	whole.Path = "."
+	waiver := skipAt("go.a.1", ".gragas/pin.json", "2030-01-02")
+	elsewhere := skipAt("go.a.1", "src", "2030-01-02")
+	whole := skipAt("go.a.1", ".", "2030-01-02")
 	two := model.Book{Rules: []model.Rule{book.Rules[0], {ID: "go.b.1", Status: model.Active, Bindings: book.Rules[0].Bindings}}}
 	var both project.Loaded
 	both.PinPath, both.Pin.Rulebook = ".gragas/pin.json", "r"
-	both.Pin.Tags, both.Records.Waivers.Waivers = []string{model.PartDimension + ":go"}, []model.Waiver{waiver}
+	both.Pin.Tags, both.Pin.Skips = []string{model.PartDimension + ":go"}, []model.Skip{waiver}
 	left := placeWeaker(both, baseRules{book: two}, weakened{"views", "views", "it is not named now"}, "2030-01-01", model.ProjectCheck{})
 	if len(left.Findings) != 1 || left.Findings[0].Rule != "go.b.1" || len(left.Exempt) != 1 {
 		t.Errorf("a waiver of one of two rules: findings %+v, exempt %q; want the other's finding", left.Findings, left.Exempt)
 	}
 	for name, c := range map[string]struct {
-		waivers []model.Waiver
+		waivers []model.Skip
 		today   string
 		cleared bool
 	}{
 		"no waiver":            {nil, "2030-01-01", false},
-		"a waiver at the pin":  {[]model.Waiver{waiver}, "2030-01-01", true},
-		"past its day":         {[]model.Waiver{waiver}, "2030-01-03", false},
-		"at another path":      {[]model.Waiver{elsewhere}, "2030-01-01", false},
-		"of the whole project": {[]model.Waiver{whole}, "2030-01-01", false},
+		"a waiver at the pin":  {[]model.Skip{waiver}, "2030-01-01", true},
+		"a line with no until": {[]model.Skip{forGood(waiver)}, "2030-01-01", false},
+		"past its day":         {[]model.Skip{waiver}, "2030-01-03", false},
+		"at another path":      {[]model.Skip{elsewhere}, "2030-01-01", false},
+		"of the whole project": {[]model.Skip{whole}, "2030-01-01", false},
 	} {
 		var l project.Loaded
 		l.PinPath, l.Pin.Rulebook = ".gragas/pin.json", "r"
 		l.Pin.Tags = []string{model.PartDimension + ":go"}
-		l.Records.Waivers.Waivers = c.waivers
+		l.Pin.Skips = c.waivers
 		out := placeWeaker(l, baseRules{book: book}, weakened{"views", "views", "it is not named now"}, c.today, model.ProjectCheck{})
 		if got := len(out.Findings) == 0 && len(out.Exempt) == 1; got != c.cleared {
 			t.Errorf("%s: findings %+v, exempt %q; cleared want %v", name, out.Findings, out.Exempt, c.cleared)

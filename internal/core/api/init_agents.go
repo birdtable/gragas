@@ -56,6 +56,10 @@ func AgentRules(ctx context.Context, assets port.Assets, rb port.Rulebook, harne
 	if err != nil {
 		return nil, fmt.Errorf("the agent rule files: %w", err)
 	}
+	out, err := leftOutEverywhere(ctx, rb)
+	if err != nil {
+		return nil, fmt.Errorf("the agent rule files: %w", err)
+	}
 	var groups []model.RuleGroup
 	for _, r := range got.Rows {
 		var c [8]string
@@ -65,6 +69,9 @@ func AgentRules(ctx context.Context, assets port.Assets, rb port.Rulebook, harne
 		}
 		if !ok {
 			return nil, fmt.Errorf("the agent rule files: a row of %s is %v, not %d texts", agentRulesQuery, r, len(c))
+		}
+		if out[c[5]] {
+			continue
 		}
 		tags, excluded := cellLines(c[2]), cellLines(c[3])
 		if n := len(groups); n == 0 || groups[n-1].Part != c[1] || !slices.Equal(groups[n-1].Tags, tags) || !slices.Equal(groups[n-1].Excluded, excluded) {
@@ -82,6 +89,25 @@ func AgentRules(ctx context.Context, assets port.Assets, rb port.Rulebook, harne
 		return nil, fmt.Errorf("the agent rule files: %w", err)
 	}
 	return files, nil
+}
+
+// leftOutEverywhere are the rules the project leaves out of every package they
+// apply to, as a skip of the whole project does. A rule left out of one folder
+// is not among them.
+func leftOutEverywhere(ctx context.Context, rb port.Rulebook) (map[string]bool, error) {
+	got, err := rb.Select(ctx, "SELECT rule_id FROM rule_answers GROUP BY rule_id HAVING bool_and(verdict = 'left_out')")
+	if err != nil {
+		return nil, fmt.Errorf("read the rules left out: %w", err)
+	}
+	out := make(map[string]bool, len(got.Rows))
+	for _, r := range got.Rows {
+		if len(r) > 0 {
+			if id, ok := r[0].(string); ok {
+				out[id] = true
+			}
+		}
+	}
+	return out, nil
 }
 
 // agentFileBudget is the most bytes of one file written for agents: what rb's

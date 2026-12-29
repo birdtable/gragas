@@ -9,24 +9,36 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// TestANewIgnoreCommentWantsAWaiverThatClearsItsRule. Risk: one ignore
-// comment turns a red build green with no reason, owner or end.
-func TestANewIgnoreCommentWantsAWaiverThatClearsItsRule(t *testing.T) {
+// skipAt is a waiver of rule at path to the day until; the path . is the whole
+// project.
+func skipAt(rule, path, until string) model.Skip {
+	s := model.Skip{Rule: rule, Reason: "Why.", Until: until, Owner: "o"}
+	if path != "." {
+		s.In = []string{path}
+	}
+	return s
+}
+
+// forGood is s with no last day.
+func forGood(s model.Skip) model.Skip {
+	s.Until = ""
+	return s
+}
+
+// TestANewIgnoreCommentWantsASkipOfItsRule. Risk: one ignore comment turns a
+// red build green with no reason, owner or end.
+func TestANewIgnoreCommentWantsASkipOfItsRule(t *testing.T) {
 	t.Parallel()
 	const kind = "nolint directive"
 	line := func(n int, file, text string) audit.Counted {
 		return audit.Counted{Kind: kind, File: file, Line: n, Text: text}
 	}
-	open := func(id, rule, path, expiry string) model.Waiver {
-		return model.Waiver{ID: id, Rule: rule, Path: path, Expiry: expiry, State: model.WaiverActive}
-	}
-	waivers := []model.Waiver{
-		open("w-1", "go.a.1", "a.go", "2027-01-01"),
-		open("w-2", "go.b.1", "a.go", "2027-01-01"),
-		open("w-3", "go.a.1", "other.go", "2027-01-01"),
-		open("w-4", "go.a.1", "a.go", "2026-01-01"),
-		open("w-5", "go.old.1", "a.go", "2027-01-01"),
-		{ID: "w-6", Rule: "go.a.1", Path: "a.go", Expiry: "2027-01-01", State: model.WaiverClosed},
+	skips := []model.Skip{
+		skipAt("go.a.1", "a.go", "2027-01-01"),
+		skipAt("go.b.1", "b.go", "2027-01-01"),
+		skipAt("go.a.1", "other.go", "2027-01-01"),
+		skipAt("go.a.1", "d.go", "2026-01-01"),
+		skipAt("go.old.1", "e.go", "2027-01-01"),
 	}
 	rules := []model.Rule{
 		{ID: "go.a.1", Strength: model.Must, Status: model.Active},
@@ -34,47 +46,45 @@ func TestANewIgnoreCommentWantsAWaiverThatClearsItsRule(t *testing.T) {
 		{ID: "go.old.1", Status: model.Retired, ReplacedBy: "go.a.1"},
 	}
 	s := suppressions{
-		rows: []Reader{{Tool: "lint", Directive: "nolint", Lists: map[string]string{"nolint": listColon}}}, rules: rules, waivers: waivers,
+		rows: []Reader{{Tool: "lint", Directive: "nolint", Lists: map[string]string{"nolint": listColon}}}, rules: rules, skips: skips,
 		bound: []audit.Binding{{Rule: "go.b.1", Tool: "lint", Key: "bb"}, {Rule: "go.a.1", Tool: "lint", Key: "aa"}},
 		today: "2026-12-24", say: func(s string) string { return s },
 	}
 	lines := &ignoreLines{clears: s.clears, whole: true}
-	kept := lines.take([]audit.Counted{line(1, "a.go", "x() //nolint:aa // old")}, []audit.Counted{
-		line(9, "a.go", "x() //nolint:aa // old"),
+	kept := lines.take([]audit.Counted{line(1, "f.go", "x() //nolint:aa // old")}, []audit.Counted{
+		line(9, "f.go", "x() //nolint:aa // old"),
 		line(2, "a.go", "x() //nolint:aa"),
-		line(3, "a.go", "x() //nolint:aa // w-1"),
-		line(4, "a.go", "x() //nolint:aa // w-2"),
-		line(5, "a.go", "x() //nolint:aa // w-3"),
-		line(6, "a.go", "x() //nolint:aa // w-4"),
-		line(7, "a.go", "x() //nolint:aa // w-5"),
-		line(8, "a.go", "x() //nolint:bb"),
+		line(3, "a.go", "x() //nolint"),
+		line(4, "b.go", "x() //nolint:aa"),
+		line(5, "c.go", "x() //nolint:aa // go.a.1"),
+		line(6, "d.go", "x() //nolint:aa"),
+		line(7, "e.go", "x() //nolint:aa"),
+		line(8, "b.go", "x() //nolint:bb"),
 		line(10, "a.go", "x() //nolint:unbound"),
-		line(11, "a.go", "x() //nolint // w-1"),
-		line(12, "a.go", "x() //nolint"),
-		line(13, "a.go", "x() //nolint // w-2"),
-		line(14, "a.go", "x() //nolint:aa // w-6"),
+		line(11, "b.go", "x() //nolint"),
+		line(12, "f.go", "x() //nolint"),
+		line(14, "c.go", "x() //nolint:bb"),
 	})
-	// every line, old and new, counts for its rule, and those a waiver clears
-	// are not among the uncited
-	rows := []model.SuppressedRule{{Rule: "go.a.1", Count: 11, Uncited: 9}, {Rule: "go.b.1", Count: 1, Uncited: 1}}
+	// every line, old and new, counts for its rule, and those a skip clears are
+	// not among the uncited
+	rows := []model.SuppressedRule{{Rule: "go.a.1", Count: 9, Uncited: 7}, {Rule: "go.b.1", Count: 2, Uncited: 1}}
 	if got := suppressionChecks(s, lines, model.ProjectCheck{}).Suppressed; !slices.Equal(got, rows) {
 		t.Errorf("the suppressions by rule are %+v, want %+v", got, rows)
 	}
-	// the counts are not given what a waiver clears: lines 3 and 11
-	if len(kept) != 11 || slices.ContainsFunc(kept, func(c audit.Counted) bool { return c.Line == 3 || c.Line == 11 }) {
+	// the counts are not given what a skip clears: lines 2, 3 and 8
+	if len(kept) != 9 || slices.ContainsFunc(kept, func(c audit.Counted) bool { return c.Line == 2 || c.Line == 3 || c.Line == 8 }) {
 		t.Errorf("left for the counts: %v", kept)
 	}
 	got := suppressionChecks(s, lines, model.ProjectCheck{})
+	const none = "has no skip of its rule for this file"
 	want := map[int]string{
-		2:  "cites no open waiver's id",
-		4:  "cites w-2, which is of another rule",
-		5:  "cites w-3, which covers another path",
-		6:  "cites w-4, which has expired",
-		7:  "cites w-5, which is of a rule that was retired; its successor is go.a.1",
-		8:  "cites no open waiver's id", // a should rule, printed
-		12: "cites no open waiver's id", // a bare line wants a must rule's waiver
-		13: "cites w-2, which is of another rule",
-		14: "cites w-6, which is not open",
+		4:  none, // the file's skip is of another rule
+		5:  none, // the rule's skip covers another path, and the id written clears nothing
+		6:  "has a skip of its rule that ended on 2026-01-01",
+		7:  none, // the file's skip is of a retired rule
+		11: none, // a bare line wants a must rule's skip
+		12: none,
+		14: none, // a should rule, printed
 	}
 	red := map[int]string{}
 	for _, f := range got.Findings {
@@ -88,7 +98,7 @@ func TestANewIgnoreCommentWantsAWaiverThatClearsItsRule(t *testing.T) {
 			t.Errorf("line %d, %s: kind %s", f.Line, f.Rule, f.Kind)
 		}
 		red[f.Line] = f.Msg
-		if !strings.Contains(f.Fix, "gragas waive "+string(f.Rule)+" --path a.go") {
+		if !strings.Contains(f.Fix, "gragas waive "+string(f.Rule)+" --path "+f.File) {
 			t.Errorf("line %d: fix %q", f.Line, f.Fix)
 		}
 	}
@@ -100,13 +110,13 @@ func TestANewIgnoreCommentWantsAWaiverThatClearsItsRule(t *testing.T) {
 	if len(got.Findings) != len(want) {
 		t.Errorf("findings %v, want lines %v", red, want)
 	}
-	if len(got.Exempt) != 1 || !strings.Contains(got.Exempt[0], "a.go:9") {
+	if len(got.Exempt) != 1 || !strings.Contains(got.Exempt[0], "f.go:9") {
 		t.Errorf("listed %q, want the one old line", got.Exempt)
 	}
 
 	// a name the mask changes cannot be typed, so the fix says it in words
-	s.say = func(p string) string { return strings.Replace(p, "a.go", "x.go", 1) }
-	masked := suppressionChecks(s, &ignoreLines{New: []audit.Counted{line(2, "a.go", "x() //nolint:aa")}}, model.ProjectCheck{})
+	s.say = func(p string) string { return strings.Replace(p, "c.go", "x.go", 1) }
+	masked := suppressionChecks(s, &ignoreLines{New: []audit.Counted{line(2, "c.go", "x() //nolint:aa")}}, model.ProjectCheck{})
 	if len(masked.Findings) != 1 || !strings.Contains(masked.Findings[0].Fix, "go.a.1, --path naming that file,") {
 		t.Errorf("masked: %+v", masked.Findings)
 	}
@@ -118,16 +128,15 @@ func TestANewIgnoreCommentWantsAWaiverThatClearsItsRule(t *testing.T) {
 }
 
 // ignoreIDHidesNoRule: a name a binding answers to stays a name, though a
-// waiver of any state has it as its id.
+// rule has it as its id.
 func ignoreIDHidesNoRule(t *testing.T) {
 	t.Helper()
+	must := func(id string) model.Rule {
+		return model.Rule{ID: model.RuleID(id), Strength: model.Must, Status: model.Active}
+	}
 	s := suppressions{
 		rows:  []Reader{{Tool: "lint", Directive: "nolint", Lists: map[string]string{"nolint": listColon}}},
-		rules: []model.Rule{{ID: "go.a.1", Strength: model.Must, Status: model.Active}},
-		waivers: []model.Waiver{
-			{ID: "aa", Rule: "go.a.1", Path: "a.go", Expiry: "2027-01-01", State: model.WaiverClosed},
-			{ID: "AA", Rule: "go.a.1", Path: "a.go", Expiry: "2027-01-01", State: model.WaiverClosed},
-		},
+		rules: []model.Rule{must("go.a.1"), must("aa"), must("AA")},
 		bound: []audit.Binding{{Rule: "go.a.1", Tool: "lint", Key: "aa"}},
 		today: "2026-12-24", say: func(s string) string { return s },
 	}

@@ -1,5 +1,5 @@
 // Package gatetest gives the gate's tests the rulebook gragas pins: the release
-// .gragas/pin.json names, read from the clone's releases folder by its content hash
+// .gragas/pin.json names, read from the clone's releases folder by its fingerprint
 // (internal/dev/pinned), which task tools places. It reads no network and no account's
 // cache, so a test's isolated home never hides it, and a copy that is not there is a
 // failure naming the line that places it, never a skip.
@@ -39,7 +39,7 @@ type Book struct {
 }
 
 // Of is the rulebook the repository at root pins, from its releases folder. A pin
-// with no release in that folder at its content hash fails t, naming the line that
+// with no release in that folder at its fingerprint fails t, naming the line that
 // places it. environ is the test's own environment (configtest.Inherited), which
 // may name another releases folder (pinned.ReleasesVar).
 func Of(t testing.TB, root string, environ []string) Book {

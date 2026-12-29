@@ -25,7 +25,7 @@ func factsHeldToCheck(t *testing.T, project declaredProject, rules []appliesRule
 	dir := t.TempDir()
 	disk := map[string]string{
 		".git/HEAD":        "ref: refs/heads/main\n",
-		".gragas/pin.json": `{"format":1,"rulebook":"fixture-base","source":"book","tags":["` + strings.Join(project.pin, `","`) + `"]}` + "\n",
+		".gragas/pin.json": onePin(`"name":"fixture-base","source":"book"`, `"`+strings.Join(project.pin, `","`)+`"`),
 		"book/README.md":   "a rulebook\n",
 	}
 	for _, p := range project.packages[1:] {

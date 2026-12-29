@@ -1,27 +1,24 @@
-$ gragas waive go.errors.1 --path internal/legacy --reason old code, rewritten next quarter --waiver-kind planned-fix --waiver-owner team-a --expiry 2099-12-31 --ticket TEAM-12
+$ gragas waive go.errors.1 --path internal/legacy --reason old code, rewritten next quarter --waiver-owner team-a --expiry 2099-12-31
 --- exit 6
 --- stdout
 gragas  v1.2.3 (abc1234) go<version>
 
 what changes
-  waiver w-1: go.errors.1 waived for internal/legacy
-  kind planned-fix, owner team-a, expires 2099-12-31
-  ticket TEAM-12
-  created by gragas waive on <today>
+  skip: go.errors.1 waived for internal/legacy
+  owner team-a, until 2099-12-31
 
 reason
   old code, rewritten next quarter
 
 suppression
-  task: write its own suppression of gate by hand, citing w-1, so a reader finds
-  the waiver (no plugin on this host for task)
+  task: write its own suppression of gate by hand, citing go.errors.1, so a
+  reader finds the skip (no plugin on this host for task)
 
 what is written where
-  .gragas/waivers.jsonl: made, with one waiver
+  .gragas/pin.json: one skip added
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed
     gragas waive go.errors.1 --expiry 2099-12-31 --path internal/legacy --reason
-'old code, rewritten next quarter' --ticket TEAM-12 --waiver-kind planned-fix
---waiver-owner team-a --apply
+'old code, rewritten next quarter' --waiver-owner team-a --apply
 --- stderr

@@ -13,12 +13,8 @@ type WaiveRule struct {
 	Path string
 	// Reason is one sentence, on one line.
 	Reason string
-	// Kind is why the waiver stands.
-	Kind WaiverKind
 	// Owner is the person or team who answers for it.
 	Owner string
 	// Expiry is the day it expires, YYYY-MM-DD, today or later.
 	Expiry string
-	// Ticket is a tracker reference; "" for none.
-	Ticket string
 }

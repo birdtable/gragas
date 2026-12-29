@@ -52,15 +52,15 @@ func TestAHookThatIsALinkIsFollowedOnceOrNotAtAll(t *testing.T) {
 		rules: []model.Rule{{ID: "sec.a.1", Strength: model.Must, Status: model.Active}},
 		bound: []audit.Binding{{Rule: "sec.a.1", Tool: "scan", Key: "key-a"}},
 		today: "2026-12-24", say: func(s string) string { return s },
-		waivers: []model.Waiver{{ID: "w-1", Rule: "sec.a.1", Path: ".", Expiry: "2027-01-01", State: model.WaiverActive}},
+		skips: []model.Skip{skipAt("sec.a.1", ".", "2027-01-01")},
 	}
 	if out := flagChecks(s, lines, model.ProjectCheck{}).Findings; len(out) != len(want) {
 		t.Errorf("under a waiver of the whole project: %v", out)
 	}
-	s.waivers = nil
+	s.skips = nil
 	for _, path := range want {
 		file, _, _ := strings.Cut(path, " ")
-		s.waivers = append(s.waivers, model.Waiver{ID: "w-" + file, Rule: "sec.a.1", Path: file, Expiry: "2027-01-01", State: model.WaiverActive})
+		s.skips = append(s.skips, skipAt("sec.a.1", file, "2027-01-01"))
 	}
 	if out := flagChecks(s, lines, model.ProjectCheck{}).Findings; len(out) != len(want)-1 {
 		t.Errorf("under a waiver of each file: %v", out)

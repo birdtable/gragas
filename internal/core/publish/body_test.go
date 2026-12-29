@@ -38,8 +38,15 @@ func TestEqualHeadingsGetAnchorsOfTheirOwn(t *testing.T) {
 // that the writer must keep, with what it writes of each.
 func bodyPlants() map[string]string {
 	return map[string]string{
-		"`import x`":                 "<code>&#105;mport x</code>",
-		"` export  a`":               "<code> &#101;xport &#32;a</code>",
+		"`import x`":   "<code>&#105;mport x</code>",
+		"` export  a`": "<code> &#101;xport &#32;a</code>",
+		// where the word ends, in code: no letter and no digit follows it
+		"`import <x>`":               "<code>&#105;mport &#60;x&#62;</code>",
+		"`import_a <x>`":             "<code>&#105;mport&#95;a &#60;x&#62;</code>",
+		"`export`":                   "<code>&#101;xport</code>",
+		"`import1 <x>`":              "<code>import1 &#60;x&#62;</code>",
+		"`importa <x>`":              "<code>importa &#60;x&#62;</code>",
+		"`importé <x>`":              "<code>importé &#60;x&#62;</code>",
 		"- ~~~\n  - import x\n  ~~~": "- <pre><code>&#45; import x</code></pre>",
 		"> ~~~\n> a\n>  b\n> ~~~":    "> ~~~\n> a\n>  b\n> ~~~",
 		"> ~~~\n> {a}\n> \tb\n> ~~~": "> <pre><code>&#123;a&#125;&#10;&#9;b</code></pre>",

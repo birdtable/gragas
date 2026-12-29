@@ -24,7 +24,7 @@ func Row() kit.Command {
 			{Line: "gragas upgrade --to 1.2.0 --apply", Does: "move the project to that release"},
 		},
 		Exits:    []model.Word{model.Done, model.Declined, model.Refused, model.NotReady},
-		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/presets/<tool>/ files", ".gragas/waivers.jsonl", "this machine's state file, .gragas/state.json", ".gragas/.gitignore and .gragas/.gitattributes where one is missing", ".gragas/history.jsonl"},
+		Writes:   []string{".gragas/pin.json", ".gragas/lock.json", ".gragas/presets/<tool>/ files", "this machine's state file, .gragas/state.json", ".gragas/.gitignore and .gragas/.gitattributes where one is missing", ".gragas/history.jsonl"},
 		JSONKind: "plan",
 	}
 }
@@ -58,13 +58,12 @@ files of an installed build are held to the release they are of. A
 source out of reach is not ready.
 
 The plan names the rules that change, what the release's changelog asks
-of the project for each release it moves over, the waivers the move
+of the project for each release it moves over, the skip lines the move
 re-keys or leaves without a rule, the placed files it changes, the
 checker code that changes and the pin's own move. A placed file someone
 changed is refused by name, with the lines that would go: move it away
 or delete it and run again, or give --fresh, which shows every line
-that goes and replaces the file after a yes at a terminal. So is a waivers.yaml that an earlier gragas
-wrote, which is not read any more.
+that goes and replaces the file after a yes at a terminal.
 
 A check the release ships by a publisher the pin does not name asks
 first: the plan names the check, its publisher and its digest, and
@@ -72,13 +71,12 @@ first: the plan names the check, its publisher and its digest, and
 a check that comes from another publisher than before.
 
 With --apply it writes, in the project's .gragas folder:
-  waivers.jsonl   a waiver of a rule with a new id names that id, and
-                 one the release leaves without a rule is marked
-                 closed and kept
+  pin.json        a skip of a rule with a new id names that id, and
+                 one the release leaves without a rule stays as it is;
+                 the release, when the pin names another, and each
+                 publisher --publisher adds
   state.json     the releases the source withdraws, when the file is
                  this machine's own
-  pin.json       the release, when the pin names
-                 another, and each publisher --publisher adds
   presets/       each file the release ships for a tool that cannot
                  extend an installed preset, with the project's own
                  settings merged in

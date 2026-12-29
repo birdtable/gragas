@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -28,6 +29,9 @@ type Scope struct {
 	// Day is the day the scope is answered on, YYYY-MM-DD, for a line of the
 	// project that ends: whoever asks hands it in, and nothing reads a clock.
 	Day string
+	// Skips are the pin's lines of skip, their paths from the repository's
+	// root, as Under sets them.
+	Skips []model.Skip
 	// Name is the manifest's label, "" when it has none.
 	Name string
 	// Widened are the findings of a manifest that names a part or a kind the

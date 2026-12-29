@@ -1,6 +1,7 @@
 {
   "contract": 4,
   "features": [
+    "built-results",
     "cache-vars",
     "entry-except",
     "files-read",

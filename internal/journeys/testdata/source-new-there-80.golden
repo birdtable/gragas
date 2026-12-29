@@ -1,0 +1,8 @@
+$ gragas source new --slug effective-go --source-kind guide --title Effective Go --locator https://go.dev/doc/effective_go --attribution The Go Authors --apply
+--- exit 5
+--- stdout
+gragas  v0.0.0-crash (ccccccc) go<version>
+
+  refused    the rulebook holds the source effective-go already
+    give another --slug
+--- stderr

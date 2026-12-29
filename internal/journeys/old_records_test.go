@@ -30,15 +30,35 @@ func refusedBeside(t *testing.T, dir string, env map[string]string, old, record 
 	}
 }
 
-// TestAnOldWaiversFileIsNamedAndWaiveRefuses: check gives a finding for
-// waivers.yaml, by its name alone, and waive writes no second record beside it.
+// TestAWaiversFileIsNamedAndWaiveWritesThePin: check gives a finding for a
+// waivers file of either name, by its name alone, and waive writes its skip in
+// the pin and leaves the file.
 // Risk: a project loses its waivers without a word.
-func TestAnOldWaiversFileIsNamedAndWaiveRefuses(t *testing.T) {
+func TestAWaiversFileIsNamedAndWaiveWritesThePin(t *testing.T) {
 	t.Parallel()
-	dir, env := oldRecord(t, "waivers.yaml")
-	ends(t, "check", run(t, dir, env, "check"), 0,
-		".gragas/waivers.yaml", "is not read any more", ".gragas/waivers.jsonl")
-	refusedBeside(t, dir, env, "waivers.yaml", "waivers.jsonl", waiveArgs("2099-12-31", "--apply")...)
+	for _, name := range []string{"waivers.jsonl", "waivers.yaml"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, env := oldRecord(t, name)
+			file := filepath.Join(".gragas", name)
+			// a line of skip at a path the project does not have is a finding
+			legacy := filepath.Join(dir, "internal", "legacy")
+			if err := os.MkdirAll(legacy, 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(legacy, "a.go"), []byte("package legacy\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			was := read(t, dir, file)
+			says := []string{".gragas/" + name + " is not read", "a line of skip in .gragas/pin.json"}
+			ends(t, "check", run(t, dir, env, "check"), 0, says...)
+			ends(t, "waive beside "+name, run(t, dir, env, waiveArgs("2099-12-31", "--apply")...), 0, "is written in the pin")
+			if now := read(t, dir, file); now != was {
+				t.Errorf("waive changed %s:\n%s", name, now)
+			}
+			ends(t, "check after waive", run(t, dir, env, "check"), 0, says...)
+		})
+	}
 }
 
 // TestAnOldBaselinesFileIsNamedAndBaselineRefuses: check gives a finding for

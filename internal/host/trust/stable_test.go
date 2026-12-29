@@ -440,13 +440,9 @@ func TestASweepRemovesAgainAHomeItsRemovalLeft(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "run-left", "a"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
+	root := configtest.Root(t, dir)
 	calls := 0
-	err = sweepHome(root, "run-left", func(r *os.Root, name string) error {
+	err := sweepHome(root, "run-left", func(r *os.Root, name string) error {
 		if calls++; calls < 3 {
 			return nil
 		}
@@ -469,13 +465,9 @@ func TestASweepSaysAHomeThatStays(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "run-left"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
+	root := configtest.Root(t, dir)
 	calls := 0
-	err = sweepHome(root, "run-left", func(*os.Root, string) error { calls++; return nil }, lookAt)
+	err := sweepHome(root, "run-left", func(*os.Root, string) error { calls++; return nil }, lookAt)
 	at, ok := errors.AsType[*fs.PathError](err)
 	if !ok || at.Path != filepath.Join(root.Name(), "run-left") || calls != removeTries {
 		t.Errorf("sweepHome = %v after %d removals, want an *fs.PathError naming the Home after %d", err, calls, removeTries)
@@ -488,13 +480,9 @@ func TestASweepSaysAHomeThatStays(t *testing.T) {
 // Risk: a sweep that did its work is reported as one that failed.
 func TestALookThatCannotTellSendsTheSweepRoundAgain(t *testing.T) {
 	t.Parallel()
-	root, err := os.OpenRoot(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = root.Close() })
+	root := configtest.Root(t, t.TempDir())
 	removals, looks := 0, 0
-	err = sweepHome(root, "run-left", func(*os.Root, string) error {
+	err := sweepHome(root, "run-left", func(*os.Root, string) error {
 		if removals++; removals > 1 {
 			return fs.ErrPermission
 		}

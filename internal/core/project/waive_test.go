@@ -2,11 +2,13 @@ package project_test
 
 import (
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/gragas/internal/core/project"
 	"github.com/birdtable/gragas/internal/model"
+	porttest "github.com/birdtable/gragas/internal/port/testing"
 )
 
 const waiveToday = "2026-12-09"
@@ -19,119 +21,107 @@ func waiveRules() []model.Rule {
 }
 
 func waiveReq() model.WaiveRule {
-	return model.WaiveRule{Rule: "go.errors.1", Path: "internal/legacy", Reason: "old code", Kind: model.WaiverLegacy,
+	return model.WaiveRule{Rule: "go.errors.1", Path: "internal/legacy", Reason: "old code",
 		Owner: "team-a", Expiry: "2027-01-31"}
 }
 
-func waiverOf(id, rule, path string, state model.WaiverState) model.Waiver {
-	return model.Waiver{ID: id, Rule: rule, Path: path, Reason: "r", Kind: model.WaiverLegacy, Owner: "o",
-		Expiry: "2027-06-30", Created: model.Stamp{By: "o", On: "2026-01-01"}, State: state}
+func skipOf(rule, folder, until string) model.Skip {
+	s := model.Skip{Rule: rule, Reason: "r", Until: until, Owner: "o"}
+	if folder != "" {
+		s.In = []string{folder}
+	}
+	return s
 }
 
-// TestAWaiverOfAMustRuleIsRecordedWithTheCommandAsItsMaker: a must rule is
-// waived like any other; the waiver is active, made by the command today,
-// and the file it makes is one waivers.jsonl reads back.
-// Risk: a waiver of a must rule refused, or one recorded as made by a person
-// read from somewhere.
-func TestAWaiverOfAMustRuleIsRecordedWithTheCommandAsItsMaker(t *testing.T) {
+// TestAWaiverOfAMustRuleIsRecordedAsASkipThePinReadsBack: a must rule is
+// waived like any other; the skip holds the rule, the folder, the reason, the
+// owner and the last day, and the pin it is added to reads it back.
+// Risk: a waiver of a must rule refused, or one the pin cannot hold.
+func TestAWaiverOfAMustRuleIsRecordedAsASkipThePinReadsBack(t *testing.T) {
 	t.Parallel()
-	got, err := project.Waive(model.Waivers{}, waiveReq(), waiveRules(), waiveToday, "gragas waive")
+	got, err := project.Waive(nil, waiveReq(), waiveRules(), waiveToday)
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := got.Waiver
-	if got.Already || w.ID != "w-1" || w.State != model.WaiverActive || w.Created != (model.Stamp{By: "gragas waive", On: waiveToday}) {
-		t.Fatalf("got %+v, want w-1, active, made by gragas waive today", got)
+	want := model.Skip{Rule: "go.errors.1", In: []string{"internal/legacy"}, Reason: "old code", Until: "2027-01-31", Owner: "team-a"}
+	if got.Already || !reflect.DeepEqual(got.Skip, want) {
+		t.Fatalf("got %+v, want the skip %+v", got, want)
 	}
-	back, err := project.ParseWaivers(".gragas/waivers.jsonl", written(project.RenderWaivers(got.Next)))
-	if err != nil || len(back.Waivers) != 1 || back.Waivers[0] != w {
-		t.Fatalf("read back %+v, %v; want the one waiver", back, err)
+	pin := written(project.AddSkip([]byte(ownPin), got.Skip))
+	back, err := project.ParsePin(porttest.NewWorld(t).Ports().FileNames, "pin.json", pin)
+	if err != nil || len(back.Skips) != 1 {
+		t.Fatalf("read back %+v, %v; want the one skip", back.Skips, err)
 	}
-}
-
-// TestAWaiverIDIsOneMoreThanTheHighestAndNeverReused: a gap left by a removed
-// waiver is not filled, a closed waiver's id counts, and an id of another form
-// does not. Risk: a suppression comment citing a removed waiver quietly
-// attaching to a new one.
-func TestAWaiverIDIsOneMoreThanTheHighestAndNeverReused(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name string
-		ids  []string
-		want string
-	}{
-		{"none", nil, "w-1"},
-		{"a gap below", []string{"w-1", "w-7"}, "w-8"},
-		{"another form only", []string{"w-legacy-a", "w-", "w-x1"}, "w-1"},
-		{"leading zeros", []string{"w-009"}, "w-10"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			var have model.Waivers
-			for _, id := range tc.ids {
-				have.Waivers = append(have.Waivers, waiverOf(id, "go.style.2", "other/"+id, model.WaiverClosed))
-			}
-			got, err := project.Waive(have, waiveReq(), waiveRules(), waiveToday, "gragas waive")
-			if err != nil || got.Waiver.ID != tc.want {
-				t.Fatalf("got %q, %v, want %s", got.Waiver.ID, err, tc.want)
-			}
-		})
-	}
-	have := model.Waivers{Waivers: []model.Waiver{waiverOf("w-9223372036854775807", "go.style.2", "x", model.WaiverClosed)}}
-	if _, err := project.Waive(have, waiveReq(), waiveRules(), waiveToday, "gragas waive"); !refusedSaying(err, "too high") {
-		t.Errorf("an id at the top: %v, want a refusal", err)
+	want.Line = back.Skips[0].Line
+	if !reflect.DeepEqual(back.Skips[0], want) {
+		t.Errorf("read back %+v, want %+v", back.Skips[0], want)
 	}
 }
 
-// TestAnActiveWaiverOfTheSameRuleAndPathIsAlreadyThere: the same rule by its
-// id or an alias, on the same path, active and not past its expiry, is
-// nothing to add; a closed one, one past its expiry, another path and another
-// rule are not. Risk: the same waiver written twice, or a stale one taken as
-// covering the request.
-func TestAnActiveWaiverOfTheSameRuleAndPathIsAlreadyThere(t *testing.T) {
+// TestAWaiveOfTheWholeProjectHoldsNoFolder. Risk: a . written as a folder,
+// which the pin refuses.
+func TestAWaiveOfTheWholeProjectHoldsNoFolder(t *testing.T) {
 	t.Parallel()
-	past := waiverOf("w-1", "go.errors.1", "internal/legacy", model.WaiverActive)
-	past.Expiry = "2026-12-08"
+	req := waiveReq()
+	req.Path = "."
+	got, err := project.Waive([]model.Skip{skipOf("go.errors.1", "internal/legacy", "2027-06-30")}, req, waiveRules(), waiveToday)
+	if err != nil || got.Already || got.Skip.In != nil {
+		t.Fatalf("got %+v, %v; want a new skip with no folder", got, err)
+	}
+}
+
+// TestASkipOfTheSameRuleAndPathThatHasNotEndedIsAlreadyThere: the same rule
+// by its id or an alias typed, on the same path, not past its until, is
+// nothing to add, and so is the project under a line with no until; one past
+// its until, one with no until over another path, another path, a wider one
+// with an until and another rule are not. Risk: the same waiver written twice,
+// or a stale one taken as covering the request.
+func TestASkipOfTheSameRuleAndPathThatHasNotEndedIsAlreadyThere(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
-		have    model.Waiver
+		have    model.Skip
 		req     string
 		already bool
 	}{
-		{"the same id", waiverOf("w-1", "go.errors.1", "internal/legacy", model.WaiverActive), "go.errors.1", true},
-		{"asked by alias", waiverOf("w-1", "go.errors.1", "internal/legacy", model.WaiverActive), "go.wrap", true},
-		{"held by alias", waiverOf("w-1", "go.wrap", "internal/legacy", model.WaiverActive), "go.errors.1", false},
-		{"held by alias, asked by it", waiverOf("w-1", "go.wrap", "internal/legacy", model.WaiverActive), "go.wrap", false},
-		{"closed", waiverOf("w-1", "go.errors.1", "internal/legacy", model.WaiverClosed), "go.errors.1", false},
-		{"past its expiry", past, "go.errors.1", false},
-		{"another path", waiverOf("w-1", "go.errors.1", "internal/other", model.WaiverActive), "go.errors.1", false},
-		{"another rule", waiverOf("w-1", "go.style.2", "internal/legacy", model.WaiverActive), "go.errors.1", false},
+		{"the same id", skipOf("go.errors.1", "internal/legacy", "2027-06-30"), "go.errors.1", true},
+		{"asked by alias", skipOf("go.errors.1", "internal/legacy", "2027-06-30"), "go.wrap", true},
+		{"on its last day", skipOf("go.errors.1", "internal/legacy", waiveToday), "go.errors.1", true},
+		{"with no until", skipOf("go.errors.1", "internal/legacy", ""), "go.errors.1", false},
+		{"held by alias", skipOf("go.wrap", "internal/legacy", "2027-06-30"), "go.errors.1", true},
+		{"held by alias, asked by it", skipOf("go.wrap", "internal/legacy", "2027-06-30"), "go.wrap", true},
+		{"past its until", skipOf("go.errors.1", "internal/legacy", "2026-12-08"), "go.errors.1", false},
+		{"another path", skipOf("go.errors.1", "internal/other", "2027-06-30"), "go.errors.1", false},
+		{"of the whole project", skipOf("go.errors.1", "", "2027-06-30"), "go.errors.1", false},
+		{"of the whole project with no until", skipOf("go.errors.1", "", ""), "go.errors.1", false},
+		{"a folder above with no until", skipOf("go.errors.1", "internal", ""), "go.errors.1", false},
+		{"a folder below with no until", skipOf("go.errors.1", "internal/legacy/a", ""), "go.errors.1", false},
+		{"another rule with no until", skipOf("go.style.2", "", ""), "go.errors.1", false},
+		{"another rule", skipOf("go.style.2", "internal/legacy", "2027-06-30"), "go.errors.1", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			req := waiveReq()
 			req.Rule = tc.req
-			have := model.Waivers{Format: 1, Waivers: []model.Waiver{tc.have}}
-			got, err := project.Waive(have, req, waiveRules(), waiveToday, "gragas waive")
-			if err != nil || got.Already != tc.already {
+			got, err := project.Waive([]model.Skip{tc.have}, req, waiveRules(), waiveToday)
+			if err != nil || got.Already != tc.already || got.Unchanged() != tc.already {
 				t.Fatalf("got already %v, %v, want %v", got.Already, err, tc.already)
 			}
-			if tc.already && len(got.Next.Waivers) != 1 {
-				t.Errorf("a waiver already there added one: %+v", got.Next)
+			if tc.already && !reflect.DeepEqual(got.Skip, tc.have) {
+				t.Errorf("got %+v, want the line already there", got.Skip)
 			}
-			if !tc.already && (len(got.Next.Waivers) != 2 || got.Waiver.ID != "w-2" || got.Waiver.Rule != "go.errors.1") {
-				t.Errorf("got %+v, want w-2 added under the rule's id", got.Next)
+			if !tc.already && (got.Skip.Rule != "go.errors.1" || got.Skip.Until != "2027-01-31") {
+				t.Errorf("got %+v, want a new line under the rule's id", got.Skip)
 			}
 		})
 	}
 }
 
-// TestAWaiveWithAFieldMissingOrWrongIsRefusedAsUsage: each field the waivers
-// file needs, a value of more than one line, a kind outside the four, an
-// expiry that is no date or is before today, and a path outside the project
-// are refused as usage, naming the flag; a rule no id or alias names is
-// refused, not usage. Risk: a waiver the file cannot hold written, or one
-// expired as it is written.
+// TestAWaiveWithAFieldMissingOrWrongIsRefusedAsUsage: each field a waiver
+// needs, a value of more than one line, an expiry that is no date or is before
+// today, and a path outside the project are refused as usage, naming the flag;
+// a rule no id or alias names is refused, not usage. Risk: a waiver the pin
+// cannot hold written, or one expired as it is written.
 func TestAWaiveWithAFieldMissingOrWrongIsRefusedAsUsage(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -149,9 +139,7 @@ func TestAWaiveWithAFieldMissingOrWrongIsRefusedAsUsage(t *testing.T) {
 		{"a reason of two lines", func(r *model.WaiveRule) { r.Reason = "a\nb" }, "--reason is one line", true},
 		{"a long reason", func(r *model.WaiveRule) { r.Reason = strings.Repeat("a", 401) }, "--reason is 401 bytes", true},
 		{"no owner", func(r *model.WaiveRule) { r.Owner = "  " }, "--waiver-owner", true},
-		{"a ticket with a control character", func(r *model.WaiveRule) { r.Ticket = "T-1\x1b[2J" }, "--ticket is one line", true},
-		{"no kind", func(r *model.WaiveRule) { r.Kind = "" }, "--waiver-kind", true},
-		{"another kind", func(r *model.WaiveRule) { r.Kind = "whim" }, "is not one of", true},
+		{"an owner with a control character", func(r *model.WaiveRule) { r.Owner = "o\x1b[2J" }, "--waiver-owner is one line", true},
 		{"no expiry", func(r *model.WaiveRule) { r.Expiry = "" }, "--expiry", true},
 		{"an expiry that is no day", func(r *model.WaiveRule) { r.Expiry = "2027-02-30" }, "is not a date", true},
 		{"an expiry before today", func(r *model.WaiveRule) { r.Expiry = "2026-12-08" }, "before today", true},
@@ -161,7 +149,7 @@ func TestAWaiveWithAFieldMissingOrWrongIsRefusedAsUsage(t *testing.T) {
 			t.Parallel()
 			req := waiveReq()
 			tc.edit(&req)
-			_, err := project.Waive(model.Waivers{}, req, waiveRules(), waiveToday, "gragas waive")
+			_, err := project.Waive(nil, req, waiveRules(), waiveToday)
 			wr, ok := errors.AsType[*project.WaiveRefused](err)
 			if !ok || wr.Field != tc.field || !strings.Contains(wr.Msg, tc.says) || wr.Hint == "" {
 				t.Fatalf("got %v, want a refusal (field %v) saying %q with a hint", err, tc.field, tc.says)
@@ -170,7 +158,7 @@ func TestAWaiveWithAFieldMissingOrWrongIsRefusedAsUsage(t *testing.T) {
 	}
 	req := waiveReq()
 	req.Expiry = waiveToday
-	if _, err := project.Waive(model.Waivers{}, req, waiveRules(), waiveToday, "gragas waive"); err != nil {
+	if _, err := project.Waive(nil, req, waiveRules(), waiveToday); err != nil {
 		t.Errorf("an expiry of today: %v, want it recorded", err)
 	}
 }
@@ -180,43 +168,12 @@ func refusedSaying(err error, says string) bool {
 	return ok && strings.Contains(wr.Msg, says)
 }
 
-// TestAWaiversFileNotInGragasFormIsRefusedAtItsFirstOtherLine: a file as
-// RenderWaivers writes it is taken; one laid out by hand or with no last
-// line break is refused, naming the first line that
-// differs. Risk: a waive rewriting lines of the file its plan does not own.
-func TestAWaiversFileNotInGragasFormIsRefusedAtItsFirstOtherLine(t *testing.T) {
-	t.Parallel()
-	have := model.Waivers{Format: project.WaiversFormat, Waivers: []model.Waiver{waiverOf("w-1", "go.errors.1", "internal/legacy", model.WaiverActive)}}
-	form := string(written(project.RenderWaivers(have)))
-	if err := project.WaiversInForm(".gragas/waivers.jsonl", []byte(form), have); err != nil {
-		t.Fatalf("the file as gragas writes it: %v", err)
-	}
-	for _, tc := range []struct {
-		name, data, says string
-	}{
-		{"a line laid out by hand", strings.Replace(form, ":", " :", 1), "from line 1"},
-		{"no last line break", strings.TrimSuffix(form, "\n"), "from line"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			err := project.WaiversInForm(".gragas/waivers.jsonl", []byte(tc.data), have)
-			if !refusedSaying(err, tc.says) || !refusedSaying(err, "nothing is written") {
-				t.Fatalf("got %v, want a refusal saying %q", err, tc.says)
-			}
-			if wr, _ := errors.AsType[*project.WaiveRefused](err); wr.Field {
-				t.Errorf("a file not in form is the project's, not a usage: %+v", wr)
-			}
-		})
-	}
-}
-
-// TestAWaiveFieldIsHeldAtItsCap: a reason of 400 bytes and an owner and a
-// ticket of 200 are taken, and one byte more of each is refused, naming the
-// flag.
+// TestAWaiveFieldIsHeldAtItsCap: a reason of 400 bytes and an owner of 200 are
+// taken, and one byte more of each is refused, naming the flag.
 // boundary: maxWaiveReason
 // boundary: maxWaiveName
-// Risk: a field the waivers file keeps on one line grown without bound, or
-// one cut a byte short of its cap.
+// Risk: a field the pin keeps on one line grown without bound, or one cut a
+// byte short of its cap.
 func TestAWaiveFieldIsHeldAtItsCap(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -226,7 +183,6 @@ func TestAWaiveFieldIsHeldAtItsCap(t *testing.T) {
 	}{
 		{"--reason", 400, func(r *model.WaiveRule, v string) { r.Reason = v }},
 		{"--waiver-owner", 200, func(r *model.WaiveRule, v string) { r.Owner = v }},
-		{"--ticket", 200, func(r *model.WaiveRule, v string) { r.Ticket = v }},
 	} {
 		t.Run(tc.flag, func(t *testing.T) {
 			t.Parallel()
@@ -250,12 +206,25 @@ func TestAWaiveStoresTheRulesOwnID(t *testing.T) {
 	t.Parallel()
 	req := waiveReq()
 	req.Rule = "go.wrap"
-	got, err := project.Waive(model.Waivers{}, req, waiveRules(), waiveToday, "gragas waive")
-	if err != nil || got.Waiver.Rule != "go.errors.1" {
-		t.Fatalf("asked by another name: stored %q, %v; want go.errors.1", got.Waiver.Rule, err)
+	got, err := project.Waive(nil, req, waiveRules(), waiveToday)
+	if err != nil || got.Skip.Rule != "go.errors.1" {
+		t.Fatalf("asked by another name: stored %q, %v; want go.errors.1", got.Skip.Rule, err)
 	}
 	req.Rule = "go.no.such"
-	if got, err := project.Waive(model.Waivers{}, req, waiveRules(), waiveToday, "gragas waive"); err == nil {
-		t.Fatalf("a rule the release does not have was stored: %+v", got.Waiver)
+	if got, err := project.Waive(nil, req, waiveRules(), waiveToday); err == nil {
+		t.Fatalf("a rule the release does not have was stored: %+v", got.Skip)
+	}
+}
+
+// TestTheProjectUnderALineWithNoEndHasNothingToAdd. Risk: a line beside one
+// that already excuses every finding that names the project.
+func TestTheProjectUnderALineWithNoEndHasNothingToAdd(t *testing.T) {
+	t.Parallel()
+	req := waiveReq()
+	req.Path = "."
+	have := skipOf("go.errors.1", "", "")
+	got, err := project.Waive([]model.Skip{have}, req, waiveRules(), waiveToday)
+	if err != nil || !got.Already || !reflect.DeepEqual(got.Skip, have) {
+		t.Fatalf("got %+v, %v, want the line already there", got, err)
 	}
 }

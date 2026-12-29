@@ -39,7 +39,7 @@ func TestAMaskedApprovalOfAReleaseSaysNoDigest(t *testing.T) {
 		lock := demoLock(strings.Repeat("ab", 20), hash, "", "")
 		j.sc.out.SeedBundles(string(j.root), nil)
 		j.sc.out.Seed(".", map[string]string{
-			pinPath:             `{"format":1,"rulebook":"demo","source":"` + lineFrom + `","tags":["part:base"],"version":"1.0.0"}` + "\n",
+			pinPath:             onePin(`"name":"demo","source":"`+lineFrom+`","version":"1.0.0"`, `"part:base"`),
 			".gragas/lock.json": lock,
 			".git":              gitFile,
 		})

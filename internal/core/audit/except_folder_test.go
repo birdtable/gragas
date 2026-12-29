@@ -31,7 +31,7 @@ func TestAFolderAToolIsToldToIgnoreIsOneFinding(t *testing.T) {
 			Entries: func(string) (audit.EntriesCall, string, string) {
 				return read, "1.0.0", ""
 			},
-			Exempt: func(rule string) (string, bool) { return "2027-01-01", rule == waived },
+			Exempt: func(rule, _ string) (string, bool) { return "2027-01-01", rule == waived },
 			Against: func(_ audit.Binding, e plugin.Entry) (string, string) {
 				if !e.On {
 					return "is off", ""

@@ -154,14 +154,16 @@ func TestNothingClearsAReleaseNotHeld(t *testing.T) {
 	moved["package.json"] = installedFiles("1.1.0")["package.json"]
 	rules := map[string]string{"go.errors.1": "lint-a", "go.errors.2": "lint-b"}
 	exempt := exemptYAML + strings.TrimPrefix(strings.NewReplacer("id: a", "id: b", "go.errors.1", "go.errors.2").Replace(exemptYAML), "exemptions:\n")
-	for name, clear := range map[string]func(files map[string]string, r *project.Records){
-		"a waiver": func(_ map[string]string, r *project.Records) {
+	for name, clear := range map[string]func(files map[string]string, r *project.Records, skips *[]model.Skip){
+		"a waiver": func(_ map[string]string, _ *project.Records, skips *[]model.Skip) {
 			for id := range rules {
-				r.Waivers.Waivers = append(r.Waivers.Waivers, model.Waiver{ID: "w-" + id, Rule: id, Path: ".", Expiry: "2099-01-01", State: model.WaiverActive})
+				*skips = append(*skips, model.Skip{Rule: id, Reason: "Why.", Until: "2099-01-01", Owner: "o"})
 			}
 		},
-		"an exemption": func(files map[string]string, _ *project.Records) { files["gate/exemptions.yaml"] = exempt },
-		"a baseline": func(_ map[string]string, r *project.Records) {
+		"an exemption": func(files map[string]string, _ *project.Records, _ *[]model.Skip) {
+			files["gate/exemptions.yaml"] = exempt
+		},
+		"a baseline": func(_ map[string]string, r *project.Records, _ *[]model.Skip) {
 			for id, tool := range rules {
 				r.Baselines.Baselines = append(r.Baselines.Baselines, model.Baseline{ID: "b-" + id, Rule: id, Tool: tool, Count: 9, Owner: "o", ZeroBy: "2099-01-01"})
 			}
@@ -178,9 +180,10 @@ func TestNothingClearsAReleaseNotHeld(t *testing.T) {
 			t.Run(name+", "+string(kind), func(t *testing.T) {
 				t.Parallel()
 				files, records := below(installedAt, c.copied), project.Records{}
-				clear(files, &records)
+				var skips []model.Skip
+				clear(files, &records, &skips)
 				w, l, a := tabledWorld(t, files, nil)
-				l.Records.Waivers, l.Records.Baselines = records.Waivers, records.Baselines
+				l.Pin.Skips, l.Records.Baselines = skips, records.Baselines
 				if c.unlock {
 					l.Records.Lock = nil
 				}

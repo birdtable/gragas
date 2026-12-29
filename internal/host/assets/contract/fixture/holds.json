@@ -1,5 +1,5 @@
 {
-  "contract": "3.1",
+  "contract": "3.2",
   "format": 3,
   "holds": {
     "half": 1,
@@ -12,6 +12,12 @@
     ],
     "reader": 1
   },
+  "left_out": [
+    {
+      "path": ".",
+      "rule": "go.errors.3"
+    }
+  ],
   "lock_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "made_over": [
     {
