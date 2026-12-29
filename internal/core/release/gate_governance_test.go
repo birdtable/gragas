@@ -124,6 +124,10 @@ func TestAFieldPutBackByHandIsAFinding(t *testing.T) {
 	if want := []model.GateKind{model.GateGovernance}; !slices.Equal(kindsOf(got), want) {
 		t.Fatalf("%v, want %v: %+v", kindsOf(got), want, got)
 	}
+	// decision govern refuses the value the book has, so the fix takes two steps
+	if want := "change governance.trial_releases to another value with gragas decision govern, then back with it"; got[0].Fix != want {
+		t.Errorf("fix %q, want %q", got[0].Fix, want)
+	}
 }
 
 // TestAFieldMovedTwoWaysOnTwoBranchesIsAFinding: two entries of one field,

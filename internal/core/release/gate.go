@@ -450,7 +450,7 @@ func governance(in GateIn, now Chain, since []HistoryEntry) []model.GateFinding 
 		fix := "put governance." + b.Name + " back as the merge base has it, then change it with gragas decision govern"
 		if a.Value == b.Value {
 			msg = fmt.Sprintf("governance.%s is %s, as at the merge base, but the last entry of history.jsonl since then does not record that value on a decision the rulebook holds", b.Name, orNone(a.Value))
-			fix = "change governance." + b.Name + " with gragas decision govern, not by hand"
+			fix = "change governance." + b.Name + " to another value with gragas decision govern, then back with it"
 		}
 		out = append(out, gateFinding(model.GateGovernance, "rulebook.yaml", 0, "governance."+b.Name, msg, fix))
 	}
