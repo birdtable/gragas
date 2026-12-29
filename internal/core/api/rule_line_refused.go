@@ -66,7 +66,7 @@ func placedRefusal(ctx context.Context, s port.Store, tables []contract.Table, f
 		}
 	}
 	named := ""
-	if r, _ := readRuleLine(lines[left[0]]); r.ID != "" {
+	if r, err := readRuleLine(lines[left[0]]); err == nil && r.ID != "" {
 		named = ", rule " + string(r.ID)
 	}
 	file, n := files[at].Place(left[0] + 1)
