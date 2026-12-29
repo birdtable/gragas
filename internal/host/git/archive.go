@@ -20,11 +20,15 @@ import (
 	"github.com/birdtable/gragas/internal/model"
 )
 
-// maxArchive is the most a release's tar may weigh: gitrun's bound for a
-// stream verb, which Archive is. A release file may pass the 4 MiB a
-// listing or one blob read may print (a rulebook's plugin module does), so
-// a release is unpacked from one tar of its commit, never file by file.
-const maxArchive = 64 << 20
+// maxArchive is the most a release's tar may weigh: the most a release may
+// hold (releaseBytes) and 64 MiB beside it, for a header and the padding of
+// each of releaseEntries files, so no release the size cap lets through is
+// refused. A rulebook with its plugin modules is some 150 MiB. The tar is
+// written to a file of the work folder and read from there, so memory does
+// not grow with it. A release file may pass the 4 MiB a listing or one blob
+// read may print (a plugin module does), so a release is unpacked from one
+// tar of its commit, never file by file.
+const maxArchive = releaseBytes + 64<<20
 
 // exportAttrs are the attributes by which git archive writes a tree other
 // than the commit's own: export-ignore leaves a path out, export-subst
@@ -98,9 +102,13 @@ func (g *Git) placeFiles(ctx context.Context, w work, repo string, commit value,
 // archiveFiles writes commit's regular files into root, the fresh folder
 // unpack made, from one tar gitrun's Archive makes in a place: a repository
 // with a work tree in w, whose alternates name repo's objects, so the
-// commit is read from the cache and nothing is fetched again. placeTar
-// holds each entry of the tar to files before it is written.
-func (g *Git) archiveFiles(ctx context.Context, w work, repo string, commit value, root *os.Root, files []entry) error {
+// commit is read from the cache and nothing is fetched again. The tar is kept
+// in a file of w, and placeTar holds each entry of it to files before it is
+// written. A listing past releaseBytes is refused before the tar is made.
+func (g *Git) archiveFiles(ctx context.Context, w work, repo string, commit value, root *os.Root, files []entry) (err error) {
+	if err := withinRelease(files); err != nil {
+		return err
+	}
 	// runner answers for a setting gitrun starts no git at; Archive itself
 	// runs without the account's home
 	if _, err := g.runner(ctx); err != nil {
@@ -110,11 +118,36 @@ func (g *Git) archiveFiles(ctx context.Context, w work, repo string, commit valu
 	if err != nil {
 		return err
 	}
-	var tarball bytes.Buffer
-	if err := g.archiving.Archive(ctx, place, commit.text, &tarball, maxArchive); err != nil {
+	top, err := os.OpenRoot(w.dir)
+	if err != nil {
+		return g.failed("the release's tar could not be kept", err)
+	}
+	defer func() { err = errors.Join(err, top.Close()) }()
+	tarball, err := confine.Open(top, "release.tar", os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return g.failed("the release's tar could not be kept", err)
+	}
+	defer func() { err = errors.Join(err, tarball.Close()) }()
+	if err := g.archiving.Archive(ctx, place, commit.text, tarball, maxArchive); err != nil {
 		return g.answer("git archive of the release failed", err)
 	}
-	return g.placeTar(root, &tarball, files)
+	if _, err := tarball.Seek(0, io.SeekStart); err != nil {
+		return g.failed("the release's tar could not be read", err)
+	}
+	return g.placeTar(root, tarball, files)
+}
+
+// withinRelease is nil where the files of a listing hold at most releaseBytes
+// together, and else the refusal.
+func withinRelease(files []entry) error {
+	left := int64(releaseBytes)
+	for _, f := range files {
+		if f.size > left {
+			return releaseRefused(fmt.Sprintf("the release holds more than %d MiB of files", releaseBytes>>20))
+		}
+		left -= f.size
+	}
+	return nil
 }
 
 // placeTar writes the regular files of the tar r into root, each entry held

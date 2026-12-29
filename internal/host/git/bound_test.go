@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -82,6 +83,30 @@ func TestAReleasePastTheBoundIsRefusedTwiceAndLeavesTheCacheAsItWas(t *testing.T
 		if after := cached(t, w.rels); !slices.Equal(before, after) {
 			t.Fatalf("the cache held %q, then %q; want the same", before, after)
 		}
+	}
+}
+
+// boundary: maxArchive
+// TestAReleaseWhoseTarIsPast64MiBIsFetched: a release of five files of 13 MiB,
+// whose tar is past 64 MiB, is fetched whole. Planted failure: maxArchive at
+// 64 MiB.
+func TestAReleaseWhoseTarIsPast64MiBIsFetched(t *testing.T) {
+	t.Parallel()
+	w := newRemote(t, contracttest.TheRelease())
+	const each = 13 << 20
+	files := releaseWith("two\n")
+	for i := range 5 {
+		files["presets/big"+strconv.Itoa(i)] = strings.Repeat(strconv.Itoa(i), each)
+	}
+	commitAll(t, w.home, w.src, files, "two")
+	story(t, w.home, w.src, "tag", "v2.0.0")
+	got, err := w.adapter(t).Fetch(t.Context(), w.src, "v2.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Join(string(got), "presets", "big4"))
+	if err != nil || info.Size() != each {
+		t.Errorf("the last file of the release: %v, %v; want %d bytes", info, err, each)
 	}
 }
 

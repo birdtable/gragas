@@ -344,9 +344,10 @@ func (g *Git) tagAt(ctx context.Context, repo string, ref, commit value) (model.
 	return model.TagInfo{Commit: commit.text, Message: msg, Annotated: true}, nil
 }
 
-// The caps of a release's tree for Sum: a rulebook is some hundreds of
-// files and a few MB, and a tree past either cap is refused, so a hostile
-// release cannot make the walk run without end.
+// The caps of a release's tree, held where it is fetched and by Sum: a
+// rulebook with its plugin modules is some 5,000 files and 150 MiB, and a
+// tree past either cap is refused, so a hostile release cannot fill the disk
+// or make a walk run without end.
 const (
 	releaseEntries = 20_000
 	releaseBytes   = 256 << 20

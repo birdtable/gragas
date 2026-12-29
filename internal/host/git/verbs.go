@@ -134,7 +134,7 @@ func verbCacheBlob() verb {
 func verbPlaced() verb {
 	return verb{v: gitrun.Verb{Name: "placed-files",
 		Args: words("hash-object", "--no-filters", "--stdin-paths"),
-		Max:  maxListing, Objects: true, Stdin: true, Writes: true, NoAccount: true, Bare: true}}
+		Max:  maxListing, Objects: true, Stdin: true, Long: true, Writes: true, NoAccount: true, Bare: true}}
 }
 
 // The fetches, one tag and nothing else: no tag but it, no submodule, no

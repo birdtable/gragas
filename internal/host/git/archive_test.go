@@ -197,30 +197,29 @@ func TestThePlacedFilesAreTheListedObjects(t *testing.T) {
 	})
 }
 
-// boundary: maxArchive
-// TestTheArchiveCapIsGitrunsBound: maxArchive is the largest cap gitrun's
-// Archive takes, so a release up to it is read, and one byte more is refused
-// before git runs. Planted failure: maxArchive raised past gitrun's bound.
-func TestTheArchiveCapIsGitrunsBound(t *testing.T) {
+// boundary: releaseBytes
+// TestAListingPastTheMostAReleaseHoldsIsRefusedBeforeItsTar: files of
+// releaseBytes together are read, and one byte more is refused before a place
+// is made or git runs. Planted failure: archiveFiles without withinRelease.
+func TestAListingPastTheMostAReleaseHoldsIsRefusedBeforeItsTar(t *testing.T) {
 	t.Parallel()
-	path, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
+	g, root, _ := placing(t)
+	half := entry{path: "a", size: releaseBytes / 2}
+	if err := withinRelease([]entry{half, half}); err != nil {
+		t.Errorf("withinRelease at releaseBytes = %v", err)
 	}
-	g, err := New(Config{Git: path, Home: t.TempDir(), Run: "run-1"})
-	if err != nil {
-		t.Fatal(err)
+	err := g.archiveFiles(t.Context(), work{}, "", value{}, root, []entry{half, half, {path: "b", size: 1}})
+	if _, ok := errors.AsType[*Refused](err); !ok || !strings.Contains(err.Error(), "holds more than 256 MiB") {
+		t.Errorf("archiveFiles one byte past releaseBytes = %v; want the refusal", err)
 	}
-	dir := t.TempDir()
-	r, err := g.runner(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var b bytes.Buffer
-	if err := r.Archive(t.Context(), dir, "HEAD", &b, maxArchive); err == nil || errors.Is(err, gitrun.ErrValue) {
-		t.Errorf("Archive at maxArchive = %v; want the cap taken and the folder, no repository, refused", err)
-	}
-	if err := r.Archive(t.Context(), dir, "HEAD", &b, maxArchive+1); !errors.Is(err, gitrun.ErrValue) {
-		t.Errorf("Archive at maxArchive+1 = %v; want the cap refused", err)
+}
+
+// TestTheHashOfEveryPlacedFileHasTheLongDeadline: one git run reads every
+// file of a release, up to releaseBytes, so it is not held to the short
+// deadline of a read.
+func TestTheHashOfEveryPlacedFileHasTheLongDeadline(t *testing.T) {
+	t.Parallel()
+	if !verbPlaced().v.Long {
+		t.Error("placed-files has the short deadline")
 	}
 }
