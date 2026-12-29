@@ -24,7 +24,7 @@ func TestTheNamesFilesPathIsNeverInItsRefusal(t *testing.T) {
 	dir := t.TempDir()
 	t.Parallel()
 	home := map[string]string{appdirs.HomeVar: filepath.Join(dir, "h")}
-	file := filepath.Join(folders(t, home).Config, "settings.yaml")
+	file := filepath.Join(folders(t, home).Config, "settings.json")
 	values := map[string]string{
 		"a relative path":           filepath.Join("zebra-hidden", "list.txt"),
 		"a path that climbs":        filepath.Join(dir, "zebra-hidden") + "/../list.txt",
@@ -34,7 +34,7 @@ func TestTheNamesFilesPathIsNeverInItsRefusal(t *testing.T) {
 	for name, v := range values {
 		t.Run("the key, "+name, func(t *testing.T) {
 			t.Parallel()
-			files := map[string]string{file: fmt.Sprintf("version: 1\nnames-file: %q\n", v)}
+			files := map[string]string{file: doc(fmt.Sprintf(`"names-file": %q`, v))}
 			_, err := config.Load(env(home), "", reader(files, nil))
 			refusedWithoutThePath(t, err, "names-file")
 		})
@@ -47,7 +47,7 @@ func TestTheNamesFilesPathIsNeverInItsRefusal(t *testing.T) {
 	}
 	t.Run("the key, a value that is no string", func(t *testing.T) {
 		t.Parallel()
-		files := map[string]string{file: "version: 1\nnames-file: [/work/zebra-hidden/list.txt]\n"}
+		files := map[string]string{file: doc(`"names-file": ["/work/zebra-hidden/list.txt"]`)}
 		_, err := config.Load(env(home), "", reader(files, nil))
 		refusedWithoutThePath(t, err, "names-file")
 	})

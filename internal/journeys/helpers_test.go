@@ -26,10 +26,10 @@ func ruleEnv(t *testing.T) map[string]string {
 	env, _ := folders(t)
 	git := journeyGit(t)
 	home := filestest.Private(t)
-	settings := filepath.Join(home, "settings.yaml")
+	settings := filepath.Join(home, "settings.json")
 	files := map[string]string{
 		filepath.Join(home, ".gitconfig"): "[user]\n\tname = Test Person\n\temail = test@example.test\n",
-		settings:                          "version: 1\nprograms: {git: " + git + "}\n",
+		settings:                          settingsText(t, map[string]any{"programs": map[string]string{"git": git}}),
 	}
 	for p, body := range files {
 		filestest.WriteFile(t, p, []byte(body))

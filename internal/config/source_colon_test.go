@@ -45,17 +45,17 @@ func TestASourceWithALoginsColonIsRefusedAndNotShown(t *testing.T) {
 			form   string // %[1]q is the address, %[2]q a path that is taken
 			worded bool   // whether the refusal is of the address itself
 		}{
-			"a source":                  {"mirrors: {%[1]q: %[2]q}", true},
-			"a source and a bad mirror": {"mirrors: {%[1]q: rel}", true},
-			"a mirror":                  {"mirrors: {%[2]q: %[1]q}", true},
-			"a list of mirrors":         {"mirrors: {%[2]q: [%[2]q, %[1]q]}", true},
-			"a table of mirrors":        {"mirrors: {%[2]q: {%[1]q: 1}}", true},
-			"mirrors as a string":       {"mirrors: %[1]q", true},
-			"mirrors as a list":         {"mirrors: [%[1]q]", true},
-			"a source written twice":    {"mirrors: {%[1]q: %[2]q, %[1]q: %[2]q}", false},
-			"a key of no setting":       {"%[1]q: %[2]q", false},
+			"a source":                  {`"mirrors": {%[1]q: %[2]q}`, true},
+			"a source and a bad mirror": {`"mirrors": {%[1]q: "rel"}`, true},
+			"a mirror":                  {`"mirrors": {%[2]q: %[1]q}`, true},
+			"a list of mirrors":         {`"mirrors": {%[2]q: [%[2]q, %[1]q]}`, true},
+			"a table of mirrors":        {`"mirrors": {%[2]q: {%[1]q: 1}}`, true},
+			"mirrors as a string":       {`"mirrors": %[1]q`, true},
+			"mirrors as a list":         {`"mirrors": [%[1]q]`, true},
+			"a source written twice":    {`"mirrors": {%[1]q: %[2]q, %[1]q: %[2]q}`, false},
+			"a key of no setting":       {`%[1]q: %[2]q`, false},
 		} {
-			_, err := config.Parse("s.yaml", fmt.Appendf(nil, "version: 1\n"+set.form+"\n", address, src))
+			_, err := config.Parse("s.yaml", []byte(doc(fmt.Sprintf(set.form, address, src))))
 			unshownAddress(t, name+" "+address, err, false)
 			if set.worded && !slices.Contains(files, address) && err != nil && !strings.Contains(err.Error(), colonWords) {
 				t.Errorf("%s %q is refused with %v, want the words %q", name, address, err, colonWords)
@@ -64,7 +64,7 @@ func TestASourceWithALoginsColonIsRefusedAndNotShown(t *testing.T) {
 	}
 	// A source of this form is a path of the file scheme, and taken.
 	address := "file:/" + turned("/someone:made-up/r")
-	_, err := config.Parse("s.yaml", fmt.Appendf(nil, "version: 1\nmirrors: {%q: rel}\n", address))
+	_, err := config.Parse("s.yaml", []byte(doc(fmt.Sprintf(`"mirrors": {%q: "rel"}`, address))))
 	unshownAddress(t, "a source and a bad mirror "+address, err, false)
 }
 
@@ -76,20 +76,20 @@ func TestASourceWithALoginsColonIsRefusedAndNotShown(t *testing.T) {
 func TestASourceWithNoHostIsRefused(t *testing.T) {
 	t.Parallel()
 	src := filepath.Join(t.TempDir(), "src")
-	forms := map[string]string{"a source": "mirrors: {%[1]q: %[2]q}", "a mirror": "mirrors: {%[2]q: %[1]q}", "a list's only source": "mirrors: {%[1]q: [%[2]q]}"}
+	forms := map[string]string{"a source": `"mirrors": {%[1]q: %[2]q}`, "a mirror": `"mirrors": {%[2]q: %[1]q}`, "a list's only source": `"mirrors": {%[1]q: [%[2]q]}`}
 	for _, address := range []string{
 		"https:/host.example/r", "https:///host.example/r", "https:host.example/r", "https:", "https://", "https://:8443/r", "HTTPS:/host.example/r",
 		"ssh:/host.example/r", "ssh:///host.example/r", "ssh://:22/r",
 	} {
 		for name, form := range forms {
-			_, err := config.Parse("s.yaml", fmt.Appendf(nil, "version: 1\n"+form+"\n", address, src))
+			_, err := config.Parse("s.yaml", []byte(doc(fmt.Sprintf(form, address, src))))
 			if want := fmt.Sprintf("names no host, and it is %q", address); err == nil || !strings.Contains(err.Error(), want) {
 				t.Errorf("%s %q: %v, want it to say %q", name, address, err, want)
 			}
 		}
 	}
 	for _, address := range []string{"ssh://git@/r", "ssh://git@:22/r"} {
-		if _, err := config.Parse("s.yaml", fmt.Appendf(nil, "version: 1\n"+forms["a mirror"]+"\n", address, src)); err == nil || !strings.Contains(err.Error(), "names no host") || strings.Contains(err.Error(), "git@") {
+		if _, err := config.Parse("s.yaml", []byte(doc(fmt.Sprintf(forms["a mirror"], address, src)))); err == nil || !strings.Contains(err.Error(), "names no host") || strings.Contains(err.Error(), "git@") {
 			t.Errorf("a mirror %q: %v, want it refused for its host and not shown", address, err)
 		}
 	}
@@ -98,7 +98,7 @@ func TestASourceWithNoHostIsRefused(t *testing.T) {
 		"ssh://host.example/r", "ssh://git@host.example/r", "ssh://git@host.example:22/r", "file:/r", "file:///r", "file://host.example/r",
 	} {
 		for _, name := range []string{"a source", "a mirror"} {
-			if _, err := config.Parse("s.yaml", fmt.Appendf(nil, "version: 1\n"+forms[name]+"\n", address, src)); err != nil {
+			if _, err := config.Parse("s.yaml", []byte(doc(fmt.Sprintf(forms[name], address, src)))); err != nil {
 				t.Errorf("%s %q: %v, want it taken", name, address, err)
 			}
 		}
@@ -113,19 +113,19 @@ func TestAPlainMistakeInASourceIsStillSaid(t *testing.T) {
 	t.Parallel()
 	src := filepath.Join(t.TempDir(), "src")
 	for name, row := range map[string]struct{ data, says string }{
-		"a relative source":        {`mirrors: {rules: /a}`, `it is "rules"`},
-		"a relative mirror":        {fmt.Sprintf(`mirrors: {%q: books/rules}`, src), `it is "books/rules"`},
-		"a mirror over http":       {fmt.Sprintf(`mirrors: {%q: "http://host.example/r"}`, src), `it is "http://host.example/r"`},
-		"a mirror at a port":       {fmt.Sprintf(`mirrors: {%q: "http://host.example:8443/r"}`, src), `it is "http://host.example:8443/r"`},
-		"a source at a port":       {`mirrors: {"https://host.example:8443/r": rel}`, "mirrors.https://host.example:8443/r must be"},
-		"a file with a colon":      {`mirrors: {"file:///disk:/r": rel}`, "mirrors.file:///disk:/r must be"},
-		"a file at one slash":      {`mirrors: {"file:/disk:/r": rel}`, "mirrors.file:/disk:/r must be"},
-		"a source at a numbered":   {`mirrors: {"https://[::1]:8443/r": rel}`, "mirrors.https://[::1]:8443/r must be"},
-		"a list of plain mirrors":  {fmt.Sprintf(`mirrors: {%q: [books, "https://host.example/r"]}`, src), "books"},
-		"mirrors as a plain word":  {`mirrors: rules`, "rules"},
-		"a key that is no setting": {`colr: x`, `unknown key "colr"`},
+		"a relative source":        {`"mirrors": {"rules": "/a"}`, `it is "rules"`},
+		"a relative mirror":        {fmt.Sprintf(`"mirrors": {%q: "books/rules"}`, src), `it is "books/rules"`},
+		"a mirror over http":       {fmt.Sprintf(`"mirrors": {%q: "http://host.example/r"}`, src), `it is "http://host.example/r"`},
+		"a mirror at a port":       {fmt.Sprintf(`"mirrors": {%q: "http://host.example:8443/r"}`, src), `it is "http://host.example:8443/r"`},
+		"a source at a port":       {`"mirrors": {"https://host.example:8443/r": "rel"}`, "mirrors.https://host.example:8443/r must be"},
+		"a file with a colon":      {`"mirrors": {"file:///disk:/r": "rel"}`, "mirrors.file:///disk:/r must be"},
+		"a file at one slash":      {`"mirrors": {"file:/disk:/r": "rel"}`, "mirrors.file:/disk:/r must be"},
+		"a source at a numbered":   {`"mirrors": {"https://[::1]:8443/r": "rel"}`, "mirrors.https://[::1]:8443/r must be"},
+		"a list of plain mirrors":  {fmt.Sprintf(`"mirrors": {%q: ["books", "https://host.example/r"]}`, src), "books"},
+		"mirrors as a plain word":  {`"mirrors": "rules"`, "rules"},
+		"a key that is no setting": {`"colr": "x"`, `unknown key "colr"`},
 	} {
-		if _, err := config.Parse("s.yaml", []byte("version: 1\n"+row.data+"\n")); err == nil || !strings.Contains(err.Error(), row.says) {
+		if _, err := config.Parse("s.yaml", []byte(doc(row.data))); err == nil || !strings.Contains(err.Error(), row.says) {
 			t.Errorf("%s: %v, want it to say %q", name, err, row.says)
 		}
 	}
@@ -139,14 +139,14 @@ func TestAShellThatMayHoldASecretIsNotShown(t *testing.T) {
 	t.Parallel()
 	home := filepath.Join(t.TempDir(), "h")
 	for _, address := range append(addresses(), "https://someone:made-up@host.example/r", "made-up@host.example") {
-		for _, form := range []string{"shell: %q", "shell: [%q]", "shell: {%q: 1}"} {
-			_, err := config.Parse("s.yaml", fmt.Appendf(nil, "version: 1\n"+form+"\n", address))
+		for _, form := range []string{`"shell": %q`, `"shell": [%q]`, `"shell": {%q: 1}`} {
+			_, err := config.Parse("s.yaml", []byte(doc(fmt.Sprintf(form, address))))
 			unshownAddress(t, fmt.Sprintf(form, address), err, false)
 		}
 		_, err := config.Load(env(map[string]string{appdirs.HomeVar: home, config.ShellVar: address}), "", reader(nil, nil))
 		unshownAddress(t, config.ShellVar+" "+address, err, false)
 	}
-	_, err := config.Parse("s.yaml", []byte("version: 1\nshell: bash\n"))
+	_, err := config.Parse("s.yaml", []byte(doc(`"shell": "bash"`)))
 	if p, ok := errors.AsType[*config.Problem](err); !ok || !strings.HasSuffix(p.What, "and it is 'bash'") {
 		t.Errorf("shell: bash: %v, want it refused and said", err)
 	}
@@ -169,7 +169,7 @@ func TestAnAddressIsShownAsItsRowSays(t *testing.T) {
 	}
 	for _, row := range rows {
 		shown, known := map[string]bool{"shown": true, "hidden": false, "path": filepath.IsAbs(row.Address)}[row.Settings]
-		_, err := config.Parse("s.yaml", fmt.Appendf(nil, "version: 1\nmirrors: {%q: rel}\n", row.Address))
+		_, err := config.Parse("s.yaml", []byte(doc(fmt.Sprintf(`"mirrors": {%q: "rel"}`, row.Address))))
 		if err == nil || !known {
 			t.Fatalf("a mirror rel of %q (%s): %v, want it refused", row.Address, row.Settings, err)
 		}

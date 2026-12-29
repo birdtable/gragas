@@ -1,20 +1,20 @@
-a-list.yaml: refused: a-list.yaml: is not a table of tools: it must start with version: 1
-climbing-path.yaml: refused: climbing-path.yaml:3: tools.eslint@9.12.0 must be a clean path: write "<dir>/eslint"
-container-key.yaml: refused: container-key.yaml:2: unknown key "container": the keys are version, tools
-empty.yaml: version 1
-full.yaml: version 1
+a-list.json: refused: a-list.json: is not a table of tools: write one JSON object, with "version": 1
+climbing-path.json: refused: climbing-path.json:4: tools.eslint@9.12.0 must be a clean path: write "<dir>/eslint"
+container-key.json: refused: container-key.json:3: unknown key "container": the keys are version, tools
+empty.json: version 1
+full.json: version 1
   tool eslint@9.12.0 <dir>/home/me/tools/node_modules/.bin/eslint
   tool golangci-lint@2.14.1 <dir>/opt/golangci-lint/2.14.1/golangci-lint
   tool golangci-lint@2.15.0 <dir>/opt/golangci-lint/2.15.0/golangci-lint
-key-case.yaml: refused: key-case.yaml:2: unknown key "Tools": keys are lower case, so write tools
-newer-version-last.yaml: not ready (install a gragas that reads tools file version 2): newer-version-last.yaml:3: the tools file is version 2, and this gragas reads version 1
-newer.yaml: not ready (install a gragas that reads tools file version 2): newer.yaml:1: the tools file is version 2, and this gragas reads version 1
-no-version-in-name.yaml: refused: no-version-in-name.yaml:3: tools.eslint is not tool@version
-no-version.yaml: refused: no-version.yaml:1: has no version: write version: 1 first
-not-yaml.yaml: refused: not-yaml.yaml: is not YAML: yaml: yaml: line 2: did not find expected node content
-relative-path.yaml: refused: relative-path.yaml:3: tools.eslint@9.12.0 must be an absolute path, and it is "node_modules/.bin/eslint"
-sandbox-key.yaml: refused: sandbox-key.yaml:2: unknown key "sandbox": the keys are version, tools
-unknown-key.yaml: refused: unknown-key.yaml:2: unknown key "tool-paths": the keys are version, tools
-version-not-number.yaml: refused: version-not-number.yaml:1: version must be a whole number, 1
-version-zero.yaml: refused: version-zero.yaml:1: version 0 is not a tools file version: write version: 1
-written-twice.yaml: refused: written-twice.yaml:4: tools.eslint@9.12.0 is written twice, first on line 3: keep one
+key-case.json: refused: key-case.json:3: unknown key "Tools": keys are lower case, so write tools
+newer-version-last.json: not ready (install a gragas that reads tools file version 2): newer-version-last.json:5: the tools file is version 2, and this gragas reads version 1
+newer.json: not ready (install a gragas that reads tools file version 2): newer.json:2: the tools file is version 2, and this gragas reads version 1
+no-version-in-name.json: refused: no-version-in-name.json:4: tools.eslint is not tool@version
+no-version.json: refused: no-version.json:1: has no version: write "version": 1 in it
+not-json.json: refused: not-json.json:1: is not JSON: invalid character 'v' at start of value
+relative-path.json: refused: relative-path.json:4: tools.eslint@9.12.0 must be an absolute path, and it is "node_modules/.bin/eslint"
+sandbox-key.json: refused: sandbox-key.json:3: unknown key "sandbox": the keys are version, tools
+unknown-key.json: refused: unknown-key.json:3: unknown key "tool-paths": the keys are version, tools
+version-not-number.json: refused: version-not-number.json:1: version must be a whole number, 1
+version-zero.json: refused: version-zero.json:1: version 0 is not a tools file version: write "version": 1
+written-twice.json: refused: written-twice.json:5: tools.eslint@9.12.0 is written twice, first on line 4: keep one

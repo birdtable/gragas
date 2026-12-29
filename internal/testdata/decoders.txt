@@ -34,6 +34,7 @@ internal/dev/standin/answer.go	Serve	FuzzServe
 internal/dev/tokens/tokens.go	Parse	FuzzParseTokens
 internal/host/npm/npm.go	decode	FuzzReaderAnswersRowsOrAnErrorNeverBoth
 internal/host/term/palette.go	ParsePalette	FuzzParsePalette
+internal/ordered/json_file.go	ParseJSONFile	FuzzParseJSONFile
 internal/ordered/yaml.go	decodeOne	FuzzParseYAML
 internal/ordered/element.go	ElementLine	FuzzParseJSON
 internal/ordered/json.go	ParseJSON	FuzzParseJSON

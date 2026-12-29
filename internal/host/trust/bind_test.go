@@ -129,8 +129,8 @@ func tempFoldersTakeTheMounts(t *testing.T, entry, dir string) {
 //nolint:paralleltest // serial: where BindRun binds in place, as under unshare, two Bind plants share one process, and a host may hold only one root-made entry (docs/checks.md asks for /mnt or /srv), on which the second would skip
 func TestASettingsFileOnANosuidDiskIsRefusedNamingTheVariable(t *testing.T) {
 	trusttest.BindRun(t, trusttest.Nosuid, func(entry, dir string) {
-		file := filepath.Join(dir, "settings.yaml")
-		want := "version: 1\n"
+		file := filepath.Join(dir, "settings.json")
+		want := `{"version": 1}`
 		if err := os.WriteFile(file, []byte(want), 0o600); err != nil {
 			t.Fatal(err)
 		}

@@ -11,7 +11,7 @@ import (
 )
 
 // TestOnlyTheOwnersSettingsFileIsTheNamesMembers: the names
-// member's settings file is the owner's own, the config folder's settings.yaml
+// member's settings file is the owner's own, the config folder's settings.json
 // as the home alone gives it. GRAGAS_CONFIG set, or the variable appdirs names
 // for the config folder moving it elsewhere, is not ready, naming the variable
 // and "unset", and never the value. That variable at exactly the folder the home
@@ -32,8 +32,8 @@ func TestOnlyTheOwnersSettingsFileIsTheNamesMembers(t *testing.T) {
 		refused string
 	}{
 		"neither set":                       {env: map[string]string{}},
-		"GRAGAS_CONFIG set":                 {env: map[string]string{config.ConfigVar: filepath.Join(planted, "settings.yaml")}, refused: config.ConfigVar},
-		"GRAGAS_CONFIG at the owner's file": {env: map[string]string{config.ConfigVar: filepath.Join(owners, "gragas", "settings.yaml")}, refused: config.ConfigVar},
+		"GRAGAS_CONFIG set":                 {env: map[string]string{config.ConfigVar: filepath.Join(planted, "settings.json")}, refused: config.ConfigVar},
+		"GRAGAS_CONFIG at the owner's file": {env: map[string]string{config.ConfigVar: filepath.Join(owners, "gragas", "settings.json")}, refused: config.ConfigVar},
 	}
 	if v != "" {
 		cases["the config folder's variable at the owner's folder"] = struct {

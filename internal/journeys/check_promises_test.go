@@ -254,8 +254,10 @@ func TestCheckStartsNoLinter(t *testing.T) {
 	placedAt, onPath := filestest.Private(t), filestest.Private(t)
 	linter := fake.Program(t, placedAt, auditLinter, fake.AppendFile(log, auditLinter+"@tool-paths\n"), fake.Exit(0))
 	fake.Program(t, onPath, auditLinter, fake.AppendFile(log, auditLinter+"@PATH\n"), fake.Exit(0))
-	settings := "version: 1\nprograms:\n  git: " + strconv.Quote(journeyGit(t)) + "\ntool-paths:\n  " + strconv.Quote(rootName(t, dir)) + ":\n    " +
-		auditLinter + "@" + auditVersion + ": " + strconv.Quote(linter) + "\n"
+	settings := settingsText(t, map[string]any{
+		"programs":   map[string]string{"git": journeyGit(t)},
+		"tool-paths": map[string]any{rootName(t, dir): map[string]string{auditLinter + "@" + auditVersion: linter}},
+	})
 	filestest.WriteFile(t, env["GRAGAS_CONFIG"], []byte(settings))
 	env["PATH"] = onPath + string(os.PathListSeparator) + inheritedPath()
 	a := answerOf(t, command(t, dir, env, promiseArgs()...))

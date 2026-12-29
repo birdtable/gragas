@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"os"
@@ -45,7 +46,7 @@ func home(elem ...string) string {
 }
 
 // settingsPath is where the settings file is planted: the owner's own, the
-// config folder's settings.yaml as config resolves it from the home alone, the
+// config folder's settings.json as config resolves it from the home alone, the
 // one the member reads. It is config's answer, never a shape
 // written here.
 func settingsPath() string {
@@ -198,7 +199,12 @@ func (m machine) run(t *testing.T) (code int, out, errs string) {
 }
 
 // keyed is a settings file whose key names listPath.
-func keyed() string { return "version: 1\nnames-file: " + listPath() + "\n" }
+func keyed() string { return settingsNaming(listPath()) }
+
+// settingsNaming is a settings file whose names-file key names list.
+func settingsNaming(list string) string {
+	return fmt.Sprintf(`{"version": 1, "names-file": %q}`, list)
+}
 
 // saysNoName fails the test when what the run said holds the plant, in any
 // case.
@@ -373,7 +379,7 @@ func TestAScanThatReadNothingIsNotClean(t *testing.T) {
 	maps.DeleteFunc(noRules, func(p, _ string) bool { return strings.Contains(p, "rules/") })
 	cases := map[string]machine{
 		"no settings file":           {},
-		"no key":                     {settings: "version: 1\ncolor: auto\n"},
+		"no key":                     {settings: `{"version": 1, "color": "auto"}`},
 		"a missing list":             {settings: keyed()},
 		"an empty list":              {settings: keyed(), lists: listed("# no name yet\n\n")},
 		"a line that does not parse": {settings: keyed(), lists: listed("(unclosed\n")},
@@ -416,7 +422,7 @@ func TestTheVariableIsNotReadAndTheKeysListIs(t *testing.T) {
 	}
 	t.Run("the variable's list would fire", func(t *testing.T) {
 		t.Parallel()
-		m := machine{settings: "version: 1\nnames-file: " + varPath + "\n", lists: lists}
+		m := machine{settings: settingsNaming(varPath), lists: lists}
 		if code, out, errs := m.run(t); code != exit.Failed || out == "" {
 			t.Fatalf("control: the variable's list as the key's: exit %d, out %q, err %q; want a finding", code, out, errs)
 		}
@@ -439,7 +445,7 @@ func TestTheVariableIsNotReadAndTheKeysListIs(t *testing.T) {
 	})
 	t.Run("no key is not ready, and the variable is no fallback", func(t *testing.T) {
 		t.Parallel()
-		code, out, errs := machine{settings: "version: 1\n", lists: lists, env: set}.run(t)
+		code, out, errs := machine{settings: `{"version": 1}`, lists: lists, env: set}.run(t)
 		if code != exit.NotReady || out != "" || !strings.Contains(errs, "has no names-file key") {
 			t.Errorf("exit %d, out %q, err %q; want not ready naming the key", code, out, errs)
 		}
@@ -464,7 +470,7 @@ func TestNotAskedIsRefusedWhereTheListIsNamed(t *testing.T) {
 		errHas string
 	}{
 		"control: no settings file": {machine{files: planted, lists: list, args: notAsked}, exit.Done, "names: not asked: ", ""},
-		"control: no key":           {machine{settings: "version: 1\ncolour: auto\n", files: planted, lists: list, args: notAsked}, exit.Done, "names: not asked: ", ""},
+		"control: no key":           {machine{settings: `{"version": 1, "colour": "auto"}`, files: planted, lists: list, args: notAsked}, exit.Done, "names: not asked: ", ""},
 		"the key names a list":      {machine{settings: keyed(), files: planted, lists: list, args: notAsked}, exit.Usage, "", "names is asked here"},
 		"the variable alone":        {machine{files: planted, lists: list, args: notAsked, env: map[string]string{config.NamesFileVar: listPath()}}, exit.Done, "names: not asked: ", config.NamesFileVar + " is set and not read"},
 		"the variable and the key":  {machine{settings: keyed(), files: planted, lists: list, args: notAsked, env: map[string]string{config.NamesFileVar: home("other-names.txt")}}, exit.Usage, "", "names is asked here"},
@@ -497,14 +503,14 @@ func TestTheHomeIsTheAccountsAndNeverTheVariables(t *testing.T) {
 	lists := listed(hashOf(standIn()) + "\n")
 	planted := replaced(t, fixture(t), "sources.jsonl", "A standard of errors", "A standard of "+standIn())
 	moved := map[string]string{config.HomeVar: other}
-	settingsFiles := map[string]string{plantedFile: "version: 1\nnames-file: " + home("blind.txt") + "\n"}
+	settingsFiles := map[string]string{plantedFile: settingsNaming(home("blind.txt"))}
 	cases := map[string]struct {
 		m    machine
 		code int
 		want string
 	}{
 		"the home variable at a planted home whose file names a list that finds nothing": {machine{settings: keyed(), settingsFiles: settingsFiles, lists: map[string]string{home("blind.txt"): hashOf("unrelated") + "\n"}, files: planted, env: moved}, exit.NotReady, config.HomeVar},
-		"the home variable at a planted home with no key, not asked":                     {machine{settingsFiles: map[string]string{plantedFile: "version: 1\n"}, args: []string{"-not-asked"}, env: moved}, exit.NotReady, config.HomeVar},
+		"the home variable at a planted home with no key, not asked":                     {machine{settingsFiles: map[string]string{plantedFile: `{"version": 1}`}, args: []string{"-not-asked"}, env: moved}, exit.NotReady, config.HomeVar},
 		"the home variable at a planted home with no settings file at all":               {machine{args: []string{"-not-asked"}, env: moved}, exit.NotReady, config.HomeVar},
 		"the system cannot say the account's home":                                       {machine{settings: keyed(), lists: lists, account: func() (string, error) { return "", errors.New("no account") }}, exit.NotReady, "does not say this account's home"},
 		"the control: the variable at the account's own home":                            {machine{settings: keyed(), lists: lists, files: planted, env: map[string]string{config.HomeVar: home()}}, exit.Failed, ""},

@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"path/filepath"
 	"slices"
@@ -27,10 +28,10 @@ func TestTheMountsAreTheVariablesOverTheKeysAndTheFilesAreReadWithTheVariableAlo
 	// appdirs' answer for the config folder, never a shape written here:
 	// .config/gragas is one system's, and another's reads elsewhere.
 	cfg := folders(t, map[string]string{appdirs.HomeVar: home}).Config
-	file := filepath.Join(cfg, "settings.yaml")
-	tools := filepath.Join(cfg, "tools.yaml")
+	file := filepath.Join(cfg, "settings.json")
+	tools := filepath.Join(cfg, "tools.json")
 	key, a, b := filepath.Join(dir, "srv", "key"), filepath.Join(dir, "srv", "a"), filepath.Join(dir, "srv", "b")
-	files := map[string]string{file: "version: 1\nmounts: [" + filepath.ToSlash(key) + "]\n", tools: "version: 1\n"}
+	files := map[string]string{file: doc(fmt.Sprintf(`"mounts": [%q]`, filepath.ToSlash(key))), tools: doc()}
 	read := func(seen map[string][]string) func(string, []string) ([]byte, error) {
 		return func(p string, mounts []string) ([]byte, error) {
 			seen[p] = mounts
@@ -46,7 +47,9 @@ func TestTheMountsAreTheVariablesOverTheKeysAndTheFilesAreReadWithTheVariableAlo
 	if err != nil || !slices.Equal(c.Mounts, []string{key}) {
 		t.Errorf("the key alone: mounts %q, %v; want [%s]", c.Mounts, err, key)
 	}
-	if len(seen) != 2 || seen[file] != nil || seen[tools] != nil {
+	_, askedFile := seen[file]
+	_, askedTools := seen[tools]
+	if !askedFile || !askedTools || seen[file] != nil || seen[tools] != nil {
 		t.Errorf("the key alone: the files were read with %q; want both read, with no mounts", seen)
 	}
 

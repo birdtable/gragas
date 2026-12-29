@@ -150,7 +150,7 @@ func TestAMountAtALinkInAFolderOfThisAccountsIsRefused(t *testing.T) {
 // judged first.
 func TestANosuidRefusalNeverGetsTheChownFix(t *testing.T) {
 	t.Parallel()
-	p := "/h/.config/gragas/settings.yaml"
+	p := "/h/.config/gragas/settings.json"
 	for _, observed := range []string{
 		p + " is on a file system mounted nosuid",
 		p + " is owned by uid:1001, not by uid:1000, on a file system mounted nosuid",
@@ -231,16 +231,16 @@ func TestTheWalksNosuidRefusalNamesTheMountAndItsFix(t *testing.T) {
 func TestASettingsReadWithAMountGragasCannotTrustIsRefused(t *testing.T) {
 	t.Parallel()
 	mine, _ := mountsHome(t)
-	file := filepath.Join(mine, "settings.yaml")
-	if err := os.WriteFile(file, []byte("version: 1\n"), 0o600); err != nil {
+	file := filepath.Join(mine, "settings.json")
+	if err := os.WriteFile(file, []byte(`{"version": 1}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if data, err := ReadOwned(file, nil); err != nil || string(data) != "version: 1\n" {
+	if data, err := ReadOwned(file, nil); err != nil || string(data) != `{"version": 1}` {
 		t.Fatalf("a read with no mounts = %q, %v; want the file", data, err)
 	}
 	data, err := ReadOwned(file, []string{mine})
 	if !entriesJudged(t, mine) {
-		if err != nil || string(data) != "version: 1\n" {
+		if err != nil || string(data) != `{"version": 1}` {
 			t.Errorf("a read with a mount go-files does not judge = %q, %v; want the file", data, err)
 		}
 		return

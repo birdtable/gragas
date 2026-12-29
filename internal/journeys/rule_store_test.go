@@ -56,7 +56,7 @@ func fixedClockRun(t *testing.T, dir, cols string, args ...string) result {
 	t.Helper()
 	onRunnerAlone(t, configtest.Inherited(), args)
 	env, _ := folders(t)
-	settings, _ := settingsFile(t, "version: 1\nprograms:\n  git: "+journeyGit(t)+"\n")
+	settings, _ := settingsFile(t, settingsText(t, map[string]any{"programs": map[string]string{"git": journeyGit(t)}}))
 	env["GRAGAS_CONFIG"] = settings
 	env["COLUMNS"] = cols
 	env["GRAGAS_NAMES_FILE"] = ""

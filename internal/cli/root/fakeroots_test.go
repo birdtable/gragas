@@ -11,5 +11,5 @@ func fakeState() string { return filepath.Join(os.TempDir(), "gragas-fake", "sta
 func fakeCache() string { return filepath.Join(os.TempDir(), "gragas-fake", "cache") }
 
 func settingsFile() string {
-	return filepath.Join(os.TempDir(), "gragas-fake", "c", "settings.yaml")
+	return filepath.Join(os.TempDir(), "gragas-fake", "c", "settings.json")
 }

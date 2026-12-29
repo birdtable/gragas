@@ -803,7 +803,7 @@ layers:
     kind: pure
     packages:
       - internal/ordered
-    holds: "ordered: YAML values with their lines, the one YAML owner"
+    holds: "ordered: YAML and JSON values with their lines, the one YAML owner"
     template: "a host-independent package above the canon leaf"
     product: "internal/ordered stays in gragas until a second live program needs it; platform builds no YAML package"
     may:
@@ -1639,7 +1639,7 @@ external:
     owner: internal/canon
     pure: true
     also:
-      - {owner: internal/ordered, why: "ordered writes the committed rules.json layout through the jsontext encoder (strings, separators, indent); canon writes the canonical bytes"}
+      - {owner: internal/ordered, why: "ordered writes the committed rules.json layout through the jsontext encoder (strings, separators, indent), and reads a person's JSON file with its lines through the decoder; canon writes the canonical bytes"}
     why: "jsontext, the standard library's RFC 8785, reaches gragas only through internal/canon, and through internal/ordered for its JSON writer and its reader of any layout"
   - path: encoding/json/v2
     owner: internal/core/project

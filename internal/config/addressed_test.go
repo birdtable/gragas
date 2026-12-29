@@ -30,29 +30,29 @@ func TestAnAddressInAPathsPlaceIsRefusedAndNotShown(t *testing.T) {
 		form   string // %[1]q is the address, %[2]q a path that is taken
 		worded bool   // whether the refusal is of the address itself
 	}{
-		"a source":                    {"mirrors: {%[1]q: %[2]q}", true},
-		"a source and a bad mirror":   {"mirrors: {%[1]q: rel}", true},
-		"a source and a list":         {"mirrors: {%[1]q: [%[2]q]}", true},
-		"a mirror":                    {"mirrors: {%[2]q: %[1]q}", true},
-		"a list of mirrors":           {"mirrors: {%[2]q: [%[2]q, %[1]q]}", true},
-		"mirrors as a string":         {"mirrors: %[1]q", true},
-		"a program":                   {"programs: {credential: %[1]q}", true},
-		"a program as a list":         {"programs: {credential: [%[1]q]}", true},
-		"a project":                   {"tool-paths: {%[1]q: {a@1: %[2]q}}", true},
-		"a project and a bad path":    {"tool-paths: {%[1]q: {a@1: rel}}", true},
-		"a project and a wrong table": {"tool-paths: {%[1]q: rel}", true},
-		"a tool's path":               {"tool-paths: {%[2]q: {a@1: %[1]q}}", true},
-		"a mount":                     {"mounts: [%[1]q]", true},
-		"mounts as a string":          {"mounts: %[1]q", true},
-		"the names file":              {"names-file: %[1]q", true},
-		"the tools file":              {"tools: %[1]q", true},
-		"a revision as a list":        {"base-ref: [%[1]q]", true},
-		"a key of no setting":         {"%[1]q: %[2]q", false},
-		"a source written twice":      {"mirrors: {%[1]q: %[2]q, %[1]q: %[2]q}", false},
+		"a source":                    {`"mirrors": {%[1]q: %[2]q}`, true},
+		"a source and a bad mirror":   {`"mirrors": {%[1]q: "rel"}`, true},
+		"a source and a list":         {`"mirrors": {%[1]q: [%[2]q]}`, true},
+		"a mirror":                    {`"mirrors": {%[2]q: %[1]q}`, true},
+		"a list of mirrors":           {`"mirrors": {%[2]q: [%[2]q, %[1]q]}`, true},
+		"mirrors as a string":         {`"mirrors": %[1]q`, true},
+		"a program":                   {`"programs": {"credential": %[1]q}`, true},
+		"a program as a list":         {`"programs": {"credential": [%[1]q]}`, true},
+		"a project":                   {`"tool-paths": {%[1]q: {"a@1": %[2]q}}`, true},
+		"a project and a bad path":    {`"tool-paths": {%[1]q: {"a@1": "rel"}}`, true},
+		"a project and a wrong table": {`"tool-paths": {%[1]q: "rel"}`, true},
+		"a tool's path":               {`"tool-paths": {%[2]q: {"a@1": %[1]q}}`, true},
+		"a mount":                     {`"mounts": [%[1]q]`, true},
+		"mounts as a string":          {`"mounts": %[1]q`, true},
+		"the names file":              {`"names-file": %[1]q`, true},
+		"the tools file":              {`"tools": %[1]q`, true},
+		"a revision as a list":        {`"base-ref": [%[1]q]`, true},
+		"a key of no setting":         {`%[1]q: %[2]q`, false},
+		"a source written twice":      {`"mirrors": {%[1]q: %[2]q, %[1]q: %[2]q}`, false},
 	}
 	for _, address := range addresses() {
 		for name, set := range settings {
-			_, err := config.Parse("s.yaml", fmt.Appendf(nil, "version: 1\n"+set.form+"\n", address, src))
+			_, err := config.Parse("s.yaml", []byte(doc(fmt.Sprintf(set.form, address, src))))
 			unshownAddress(t, name+" "+address, err, set.worded)
 		}
 		for _, key := range []string{config.ConfigVar, config.NamesFileVar, config.GitVar, appdirs.HomeVar, config.MountsVar} {
@@ -73,7 +73,7 @@ func TestAShareIsNoAddress(t *testing.T) {
 	t.Parallel()
 	for _, share := range []string{"//server/share/x", "//?/disk:/x", "//./disk:/x", "//?/UNC/server/share/x", "//server/share/a@1:2"} {
 		for _, path := range []string{share, turned(share)} {
-			_, err := config.Parse("s.yaml", fmt.Appendf(nil, "version: 1\nprograms: {credential: %q}\n", path))
+			_, err := config.Parse("s.yaml", []byte(doc(fmt.Sprintf(`"programs": {"credential": %q}`, path))))
 			if err != nil && strings.Contains(err.Error(), addressWords) {
 				t.Errorf("%q: %v, want it taken for no address", path, err)
 			}

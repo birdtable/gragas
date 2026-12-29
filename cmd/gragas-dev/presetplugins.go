@@ -15,7 +15,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -511,7 +510,7 @@ func newApprovedRun(ctx context.Context, environ []string, src, root string, o r
 		return nil, fmt.Errorf("make the state folder: %w", err)
 	}
 	// The run's settings name no file of the account's: its own.
-	settings := filepath.Join(tmp, "settings.yaml")
+	settings := filepath.Join(tmp, "settings.json")
 	if err := writeRunSettings(settings, cache || o.git); err != nil {
 		return nil, err
 	}
@@ -534,11 +533,10 @@ func newApprovedRun(ctx context.Context, environ []string, src, root string, o r
 	return run, nil
 }
 
-// writeRunSettings writes the run's own settings file. A run that fetches reads the releases cache
-// through git, as does preset --apply, and a run whose settings name no git ends not ready (exit 4),
-// so the file of either names the git on the PATH by its absolute path; any other run names nothing.
+// writeRunSettings writes the run's own settings file. A fetch and preset --apply read through git, and end
+// not ready (exit 4) where none is named, so theirs names the PATH's git by its absolute path; others none.
 func writeRunSettings(file string, namesGit bool) error {
-	text := "version: 1\n"
+	settings := canon.Object{"version": canon.Int(config.Version)}
 	if namesGit {
 		git, err := exec.LookPath("git")
 		if err != nil {
@@ -547,10 +545,13 @@ func writeRunSettings(file string, namesGit bool) error {
 		if git, err = filepath.Abs(git); err != nil {
 			return fmt.Errorf("resolve the git program: %w", err)
 		}
-		// A Go quoted string is a YAML double-quoted one, the backslashes of a Windows path included.
-		text += "programs:\n  git: " + strconv.Quote(git) + "\n"
+		settings["programs"] = canon.Object{"git": canon.String(git)}
 	}
-	if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+	text, err := canon.Encode(settings, canon.Line)
+	if err != nil {
+		return fmt.Errorf("encode the run settings: %w", err)
+	}
+	if err := os.WriteFile(file, text, 0o600); err != nil {
 		return fmt.Errorf("write the run settings: %w", err)
 	}
 	return nil

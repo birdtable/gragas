@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"fmt"
 	"path"
 	"path/filepath"
 	"reflect"
@@ -20,7 +21,7 @@ import (
 func TestAToolPathIsCheckedAsWrittenAndHeldInTheSlashForm(t *testing.T) {
 	t.Parallel()
 	root, tool := filepath.Join(t.TempDir(), "app"), filepath.Join(t.TempDir(), "bin", "lint")
-	s, err := config.Parse("/repo/c/settings.yaml", []byte("version: 1\ntool-paths:\n  '"+root+"':\n    lint@1.2.3: '"+tool+"'\n"))
+	s, err := config.Parse("/repo/c/settings.json", []byte(doc(fmt.Sprintf(`"tool-paths": {%q: {"lint@1.2.3": %q}}`, root, tool))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +35,7 @@ func TestAToolPathIsCheckedAsWrittenAndHeldInTheSlashForm(t *testing.T) {
 		"an unclean path":  tool + "//x",
 		"a path to a flag": "-lint",
 	} {
-		_, err := config.Parse("/repo/c/settings.yaml", []byte("version: 1\ntool-paths:\n  '"+root+"':\n    lint@1.2.3: '"+bad+"'\n"))
+		_, err := config.Parse("/repo/c/settings.json", []byte(doc(fmt.Sprintf(`"tool-paths": {%q: {"lint@1.2.3": %q}}`, root, bad))))
 		if err == nil || !strings.Contains(err.Error(), "path") {
 			t.Errorf("%s: %v; want a refusal naming the path", name, err)
 		}
@@ -58,7 +59,7 @@ func TestAProgramInTheModelFormIsClean(t *testing.T) {
 		"a climb":           {slash + "/../x", false},
 		"a doubled slash":   {path.Dir(slash) + "//" + path.Base(slash), false},
 	} {
-		_, err := config.Parse("/repo/c/settings.yaml", []byte("version: 1\nprograms: {git: '"+c.path+"'}\n"))
+		_, err := config.Parse("/repo/c/settings.json", []byte(doc(fmt.Sprintf(`"programs": {"git": %q}`, c.path))))
 		if (err == nil) != c.ok {
 			t.Errorf("%s: programs.git %q: %v; want accepted %v", name, c.path, err, c.ok)
 		}

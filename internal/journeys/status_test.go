@@ -96,11 +96,7 @@ func releaseProject(t *testing.T, env map[string]string) (dir, source string) {
 // machine, so that a journey's date is fixed and not the day it runs.
 func withdrawnAgeAtItsMost(t *testing.T, env map[string]string) {
 	t.Helper()
-	b, err := os.ReadFile(env["GRAGAS_CONFIG"])
-	if err != nil {
-		t.Fatal(err)
-	}
-	filestest.WriteFile(t, env["GRAGAS_CONFIG"], append(b, "withdrawn-age: 9999d\n"...))
+	addSettings(t, env["GRAGAS_CONFIG"], map[string]any{"withdrawn-age": "9999d"})
 }
 
 // stateFileOf is a project's state file, written as it is given.

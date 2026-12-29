@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -45,7 +46,7 @@ func TestTheSettingsAndToolsFilesAreReadOnlyBelowFoldersThisAccountHolds(t *test
 	}
 	put := func(t *testing.T, p string) {
 		t.Helper()
-		filestest.WriteFile(t, p, []byte("version: 1\n"))
+		filestest.WriteFile(t, p, []byte(`{"version": 1}`))
 	}
 	// Each row makes its folders below base and answers the file's path and
 	// the folder the refusal names, "" for the control.
@@ -93,8 +94,8 @@ func TestTheSettingsAndToolsFilesAreReadOnlyBelowFoldersThisAccountHolds(t *test
 		"the settings file": func(_ *testing.T, _, file string) string { return file },
 		"the tools file": func(t *testing.T, base, file string) string {
 			t.Helper()
-			settings := filepath.Join(folder(t, base, "settings", false), "settings.yaml")
-			filestest.WriteFile(t, settings, []byte("version: 1\ntools: "+filepath.ToSlash(file)+"\n"))
+			settings := filepath.Join(folder(t, base, "settings", false), "settings.json")
+			filestest.WriteFile(t, settings, fmt.Appendf(nil, `{"version": 1, "tools": %q}`, filepath.ToSlash(file)))
 			return settings
 		},
 	}

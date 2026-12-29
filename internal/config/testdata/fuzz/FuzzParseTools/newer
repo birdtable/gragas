@@ -1,2 +1,2 @@
 go test fuzz v1
-[]byte("version: 2\ntools: nothing this build reads\n")
+[]byte("{\n  \"version\": 2,\n  \"tools\": \"nothing this build reads\"\n}\n")

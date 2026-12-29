@@ -1,7 +1,7 @@
 ---
 type: reference
 status: current
-as-of: 2026-11-08
+as-of: 2026-12-28
 ---
 
 # Settings
@@ -13,31 +13,37 @@ row here, or a row says other words than the code.
 
 ## The file
 
-The settings file is `$XDG_CONFIG_HOME/gragas/settings.yaml`, else
-`$HOME/.config/gragas/settings.yaml`; on Windows, `gragas\settings.yaml` in `%LOCALAPPDATA%`
+The settings file is `$XDG_CONFIG_HOME/gragas/settings.json`, else
+`$HOME/.config/gragas/settings.json`; on Windows, `gragas\settings.json` in `%LOCALAPPDATA%`
 (else `%USERPROFILE%\AppData\Local`). A run with no usable home (unset, relative, not clean) is
 not ready, even with an XDG variable set: the folders are go-files' appdirs, in its XDG layout on
 macOS as on Linux. `--config <file>` names another file in its place, and
 `GRAGAS_CONFIG` does when the flag is not given: the two ways to move it (cli.config.5). The
 flag is read from the command line before the rest, since the settings decide how the run looks;
-a relative path is from the working folder, and nothing after `--` counts. It is one YAML
-document:
+a relative path is from the working folder, and nothing after `--` counts. It is one JSON
+object, in any layout and key order, with no comments and nothing after it:
 
-```yaml
-version: 1
-colour: never
-programs:
-  git: /usr/bin/git
-sandbox: netblock
-netblock: {}
-keep: 14d
+```json
+{
+  "version": 1,
+  "colour": "never",
+  "programs": {"git": "/usr/bin/git"},
+  "sandbox": "netblock",
+  "netblock": {},
+  "keep": "14d"
+}
 ```
 
 - **A missing file means the defaults.** A file `--config` or `GRAGAS_CONFIG` names that does
   not exist ends the run not ready, since a mistyped name should not quietly mean the defaults.
+- **A `settings.yaml` in the config folder is refused**, alone or beside a `settings.json`, and so
+  is one that `--config` or `GRAGAS_CONFIG` names: gragas does not read it, and the defaults, no
+  sandbox and no names check, are not what it asks for. The refusal names the file and says to
+  write what it says as JSON in `settings.json`, and to remove it. When `--config` or
+  `GRAGAS_CONFIG` names another file, the config folder is not looked at.
 - **The names member reads the owner's own file alone**. The repository's names
   gate, `gragas-names`, takes its list from the `names-file` key of the settings file the account's
-  own home gives, `$HOME/.config/gragas/settings.yaml`, where the home is the system's record of the
+  own home gives, `$HOME/.config/gragas/settings.json`, where the home is the system's record of the
   account and never the variable. It ends not ready (exit 4) when `GRAGAS_CONFIG` is
   set, when `HOME` (`%USERPROFILE%` on Windows) names another folder than the account's home (it says
   to unset it), when the system cannot say the account's home (a directory-service account that a
@@ -66,9 +72,9 @@ keep: 14d
   cli.config.12). It is read only when this account or root owns it and neither its group nor
   others can write it, and it is a regular file. On Windows, the Administrators group, which
   owns a file made from an elevated shell, counts as root. Otherwise the run is refused with the line
-  that fixes it on the reader's system, such as `chmod go-w '/home/someone/.config/gragas/settings.yaml'`
+  that fixes it on the reader's system, such as `chmod go-w '/home/someone/.config/gragas/settings.json'`
   on Unix, or on Windows an `icacls` line such as
-  `icacls C:\Users\someone\gragas\settings.yaml /remove:g "*S-1-1-0" /L`, after the line that turns
+  `icacls C:\Users\someone\gragas\settings.json /remove:g "*S-1-1-0" /L`, after the line that turns
   inheritance off where the entry is inherited. The check is
   made on the open file, on every read. Every folder on the way to the file is judged first, as
   the programs gragas runs are, links on the way included. An account that can
@@ -89,7 +95,7 @@ keep: 14d
   unelevated. On a system that gives no owner to read, a settings file that exists ends the
   run not ready, so the check fails closed.
 - **A setting with several implementations names one, and takes its options in a table named
-  after it** (cli.config.11): `sandbox: netblock` with a `netblock:` table. A table for an
+  after it** (cli.config.11): `"sandbox": "netblock"` with a `"netblock"` table. A table for an
   implementation that is not the one named is refused. This build has one sandbox and no options
   for it, so a key in its table is refused as unknown
   ([one-sandbox-adapter](reasons/one-sandbox-adapter.md)).
@@ -104,8 +110,8 @@ keep: 14d
 | `shell` | auto | the shell the lines to paste are written for: auto, posix, powershell, cmd or msys, in any case. auto is the shell gragas was started from on Windows, else posix | a value that is not auto or a name of the shells this build has, naming them | `GRAGAS_SHELL` |
 | `programs` | none named | a table: the absolute path of git, ssh and credential | not a table, a key that is not one of the three, a path that is not absolute and clean, or an ssh or credential path that holds a single quote |  |
 | `sandbox` | none | the sandboxed level's adapter: none or netblock, with its options in a table named after it | another value, naming the ones this build has |  |
-| `netblock` | no options | the options of sandbox: netblock; this build has none | not a table, any key in it, or sandbox is not netblock |  |
-| `tools` | the config folder's tools.yaml | the per-machine tools file, held to the same owner and mode as this file | a path that is not absolute and clean |  |
+| `netblock` | no options | the options of the sandbox netblock; this build has none | not a table, any key in it, or sandbox is not netblock |  |
+| `tools` | the config folder's tools.json | the per-machine tools file, held to the same owner and mode as this file | a path that is not absolute and clean, or one to a file called tools.yaml |  |
 | `tool-paths` | none | a table: per project root, written with no link in it (as pwd -P prints it; a root written through a link matches no project), a table of tool@version to the tool's absolute path | a root or path that is not absolute and clean, or a name that is not tool@version |  |
 | `mirrors` | none | a table: a rulebook source to a mirror of it, each an absolute path or an https, ssh or file URL | a value that is neither, an https or ssh URL with no host, a URL with a password in it, a user on any but ssh, or a value, host or user that starts with a dash |  |
 | `keep` | 30d | how long the closed runs of the journal and their copies are kept: a count of days (d) or hours (h) | not a whole number from 1 to 9999 followed by d or h |  |
@@ -131,10 +137,10 @@ there is no such member.
 
 `gragas check` reads `tools` and `tool-paths` to find the pinned linter it asks for the linter
 set. `programs.git` names the git gragas runs, `keep` sets how long the journal's copies are
-kept, and `sandbox: netblock` blocks the network of a sandboxed run. `mirrors` and
+kept, and the sandbox netblock blocks the network of a sandboxed run. `mirrors` and
 `programs.credential` are read and checked, and no command uses them yet.
 
-With `sandbox: netblock`, these run behind the block, and are not run where this system can't set it
+With the sandbox netblock, these run behind the block, and are not run where this system can't set it
 ([The sandboxed level](checks.md#the-sandboxed-level)): each run that asks a tool its version, so a tool
 that can't be asked there is not run at any level; a plugin's read that needs the block
 ([Which reads need the block](#which-reads-need-the-block)) or that reads the project's own files; a
@@ -175,14 +181,18 @@ gives the reason, so it is not read as a misspelling; remove the line.
 ## The tools file
 
 The tools file says where each tool version lives on this machine (A8). It is
-`<config>/gragas/tools.yaml`, or the file the `tools` key names. A person writes it, the way the
-rulebook's gate shows; gragas never writes it and never installs a tool.
+`<config>/gragas/tools.json`, or the file the `tools` key names. A person writes it, the way the
+rulebook's gate shows; gragas never writes it and never installs a tool. It is one JSON object, as
+the settings file is:
 
-```yaml
-version: 1
-tools:
-  golangci-lint@2.15.0: /opt/golangci-lint/2.15.0/golangci-lint
-  eslint@10.16.0: /home/me/tools/eslint/node_modules/.bin/eslint
+```json
+{
+  "version": 1,
+  "tools": {
+    "golangci-lint@2.15.0": "/opt/golangci-lint/2.15.0/golangci-lint",
+    "eslint@10.16.0": "/home/me/tools/eslint/node_modules/.bin/eslint"
+  }
+}
 ```
 
 - **It is read like the settings file.** Its owner and mode are checked on the open file, on every
@@ -191,6 +201,10 @@ tools:
   version ends the run not ready, naming both. An unknown key, a key in another case, a key
   written twice and a value of the wrong shape are each refused at the file and the line. A run
   that ends on the tools file carries nothing of either file.
+- **A `tools.yaml` in the config folder is refused**, alone or beside a `tools.json`, and so is one
+  that the `tools` key names: gragas does not read it, and no tools is not what it asks for. The
+  refusal names the file and says to write what it says as JSON in `tools.json`. When the `tools`
+  key names another file, the config folder is not looked at.
 - **A tool is found in a fixed order** (A8): the path the settings' `tool-paths` give it for the
   project, then the tools file's line for it, the newest version there that the approved plugin's
   grant takes. The first of the two that holds a program is the one, and it ends the find. When it
@@ -223,15 +237,17 @@ A project may hold its own ESLint, for its editor and its scripts. gragas needs 
 2. Name it in the settings file for the project, and turn the network block on, since the default
    of `sandbox` is none:
 
-   ```yaml
-   version: 1
-   sandbox: netblock
-   tool-paths:
-     /home/me/src/shop:
-       eslint@10.16.0: /home/me/tools/eslint/node_modules/.bin/eslint
+   ```json
+   {
+     "version": 1,
+     "sandbox": "netblock",
+     "tool-paths": {
+       "/home/me/src/shop": {"eslint@10.16.0": "/home/me/tools/eslint/node_modules/.bin/eslint"}
+     }
+   }
    ```
 
-   To name it for every project, write the `eslint@10.16.0` line in the tools file instead.
+   To name it for every project, write `eslint@10.16.0` and its path in the tools file instead.
    `gragas init --tools eslint` names the setting and this file when the setting isn't there yet and
    the block works on this machine. It says so on each run until the key is set, and changes
    no settings file. Any value of `sandbox`, none too, is your answer, and init then says nothing.
@@ -280,7 +296,7 @@ needs no block.
 
 | Variable | Default | Holds | Refused when |
 |---|---|---|---|
-| `GRAGAS_CONFIG` | the config folder's settings.yaml | the settings file, in place of the one in the config folder | a path that is not absolute and clean; a file it names that does not exist is not ready |
+| `GRAGAS_CONFIG` | the config folder's settings.json | the settings file, in place of the one in the config folder | a path that is not absolute and clean; a file it names that does not exist is not ready |
 | `GRAGAS_NAMES_FILE` | unset: the names-file key, else no names check | the private names file, over the names-file key | a path that is not absolute and clean; a file that cannot be read, holds a bad pattern, or has a line that begins with 64 hexadecimal digits and holds more (such as a letter count) is not ready |
 | `GRAGAS_BASE_REF` | unset: the base-ref key, else as that key's row says | the base ref check, in a rulebook and in a project, holds HEAD's history against, over the base-ref key | a name git could read as an option or as more than one revision: empty, longer than 255 bytes, a space or control byte, one of \~^:?*[, a start of -, / or ., a .., @{, // or /., or an end of /, . or .lock |
 | `GRAGAS_GIT` | unset: the programs.git key, else no git | git's absolute path, over the programs.git key: how a CI runner names git, such as the one `command -v git` prints; gragas does not look for git on `PATH` | an empty value is unset; a path that is not absolute and clean is refused; a git that is unsafe to run is refused as programs.git's is |
