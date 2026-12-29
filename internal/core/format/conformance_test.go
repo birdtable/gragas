@@ -349,8 +349,11 @@ func TestEveryMemberOfAClosedSetIsUsedButTheOnesTheReadmeNames(t *testing.T) {
 	}
 	notHeld := map[string][]string{"kind": {"companion", "fork", "archived"}, "contribution": {"closed"}, "proof": {"isolated"}}
 	readme, _ := readmeAndFiles(t)
-	section := readme[strings.Index(readme, "## Not exercised"):]
-	section = section[:strings.Index(section[1:], "\n## ")+1]
+	_, section, found := strings.Cut(readme, "\n## Not exercised\n")
+	if !found {
+		t.Fatal("the README has no section on what is not exercised")
+	}
+	section, _, _ = strings.Cut(section, "\n## ")
 	ran := 0
 	for _, s := range sets {
 		var missing []string
