@@ -14,8 +14,9 @@ var ErrDuplicateName = jsontext.ErrDuplicateName
 
 // ParseJSON reads one JSON document into the values of this package, keys in
 // their order and with their lines, for a file that is JSON by its name. It
-// takes what ParseJSONFile takes, but for two things: a key written twice in one
-// object is refused here, and a document of white space alone is nil. Each
+// takes what ParseJSONFile takes, but for three things: a key written twice in one
+// object is refused here, a byte order mark inside a string is read as any other
+// character, and a document of white space alone is nil. Each
 // refusal is a SyntaxError that names the line and does not call the document
 // YAML; one of text after the value matches ErrAfterValue, and one of a key
 // written twice ErrDuplicateName.

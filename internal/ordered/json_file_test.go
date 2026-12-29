@@ -67,6 +67,7 @@ func TestParseJSONFileTakesJSONAlone(t *testing.T) {
 		{"a number too large", "{\"secret\": 1.5e999}", 1, "out of range"},
 		{"nesting", strings.Repeat("[", 300) + strings.Repeat("]", 300), 1, "nesting deeper than 200"},
 		{"a byte order mark", "\xEF\xBB\xBF{}", 1, "byte order mark"},
+		{"a byte order mark in a string", "{\n\"secret\": \"a\xEF\xBB\xBFb\"}", 2, "byte order mark"},
 		{"not UTF-8", "{\"secret\": \"\xff\"}", 0, "not valid UTF-8"},
 		{"UTF-16", "\xFF\xFE{\x00}\x00", 0, "UTF-16"},
 		{"half a surrogate pair", `{"secret": "\ud800"}`, 1, "invalid"},

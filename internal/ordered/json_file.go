@@ -44,16 +44,22 @@ func (e *JSONError) Unwrap() error { return e.err }
 // written whole and a float64 for any other. Nothing but white space may stand
 // round the value: no comment, no second value, no byte order mark. An empty
 // document is refused, and so are a number out of range and nesting deeper than
-// maxDepth. ParseJSON, for a file gragas writes, refuses a key written twice
-// itself; here the caller does, naming both lines.
+// maxDepth. A byte order mark inside a string is refused too, since nobody sees
+// it. ParseJSON, for a file gragas writes, refuses a key written twice itself;
+// here the caller does, naming both lines.
 func ParseJSONFile(data []byte) (any, error) { return readJSON(data, false) }
 
 // readJSON is the one JSON value in data. With once a key written twice in one
-// object is refused, and without it the object says so (Map.Repeats).
+// object is refused, and without it the object says so (Map.Repeats) and a byte
+// order mark inside a string is refused.
 func readJSON(data []byte, once bool) (any, error) {
-	if err := utf8Only(data); err != nil {
+	text := utf8Only
+	if once {
+		text = utf8Text
+	}
+	if err := text(data); err != nil {
 		if s, ok := errors.AsType[*SyntaxError](err); ok {
-			return nil, &JSONError{Line: 1 + bytes.Count(data[:notText(data)], []byte("\n")), Detail: s.Detail}
+			return nil, &JSONError{Line: 1 + bytes.Count(data[:notText(data, !once)], []byte("\n")), Detail: s.Detail}
 		}
 		return nil, err
 	}
@@ -83,11 +89,12 @@ func readJSON(data []byte, once bool) (any, error) {
 	return nil, after
 }
 
-// notText is the offset of the first byte of data that utf8Only refuses.
-func notText(data []byte) int {
+// notText is the offset of the first byte of data that utf8Text refuses, or
+// with marks utf8Only.
+func notText(data []byte, marks bool) int {
 	for i, c := range string(data) {
 		broken := c == unicode.ReplacementChar && !bytes.HasPrefix(data[i:], []byte("\uFFFD"))
-		if c == 0 || broken || c == '\uFEFF' && i > 0 {
+		if c == 0 || broken || marks && c == '\uFEFF' && i > 0 {
 			return i
 		}
 	}

@@ -477,6 +477,17 @@ func parseFloat(s string) (float64, error) {
 // mark at the start, with comment lines read as content; a caller
 // holding the bytes beside the nodes would find another place than the parser.
 func utf8Only(data []byte) error {
+	if err := utf8Text(data); err != nil {
+		return err
+	}
+	if strings.Contains(strings.TrimPrefix(string(data), "\xEF\xBB\xBF"), "\xEF\xBB\xBF") {
+		return syntax("a byte order mark is allowed once, at the start of the document; remove the other")
+	}
+	return nil
+}
+
+// utf8Text refuses data that is not UTF-8 text.
+func utf8Text(data []byte) error {
 	text := string(data)
 	switch {
 	case strings.HasPrefix(text, "\xFE\xFF"), strings.HasPrefix(text, "\xFF\xFE"), strings.HasPrefix(text, "\x00\x00\xFE\xFF"):
@@ -485,9 +496,6 @@ func utf8Only(data []byte) error {
 		return syntax("the document holds a NUL byte, so it is not UTF-8 text; write it as UTF-8")
 	case strings.ToValidUTF8(text, "") != text:
 		return syntax("the document is not valid UTF-8; write it as UTF-8")
-	}
-	if strings.Contains(strings.TrimPrefix(text, "\xEF\xBB\xBF"), "\xEF\xBB\xBF") {
-		return syntax("a byte order mark is allowed once, at the start of the document; remove the other")
 	}
 	return nil
 }

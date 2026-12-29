@@ -38,6 +38,9 @@ func TestParseJSONReadsWhatTheStrictReaderReads(t *testing.T) {
 	if _, err := ordered.ParseJSON([]byte(strings.Repeat("[", 200) + strings.Repeat("]", 200))); err != nil {
 		t.Errorf("200 levels: %v", err)
 	}
+	if v, err := ordered.ParseJSON([]byte("[\"a\ufeff\"]")); err != nil || !reflect.DeepEqual(v, []any{"a\ufeff"}) {
+		t.Errorf("a byte order mark inside a string: got %q, %v", v, err)
+	}
 	for _, empty := range []string{"", " \n"} {
 		if v, err := ordered.ParseJSON([]byte(empty)); v != nil || err != nil {
 			t.Errorf("%q: got %v, %v", empty, v, err)
@@ -65,8 +68,10 @@ func TestParseJSONRefusesWhatIsNotJSON(t *testing.T) {
 		"one level too deep": {strings.Repeat("[", 201) + strings.Repeat("]", 201), "nesting deeper", ordered.ErrSyntax},
 		"too deep":           {strings.Repeat("[", 20000), "nesting deeper", ordered.ErrSyntax},
 		"no UTF-8 after the replacement character": {"[\"\uFFFD\",\n \"\xff\"]", "line 2: the document is not valid UTF-8", ordered.ErrSyntax},
-		"no UTF-8":          {"{\"a\":\n \"\xff\"}", "line 2: the document is not valid UTF-8", ordered.ErrSyntax},
-		"a byte order mark": {"\ufeff{}", "line 1: a byte order mark", ordered.ErrSyntax},
+		"no UTF-8":                                     {"{\"a\":\n \"\xff\"}", "line 2: the document is not valid UTF-8", ordered.ErrSyntax},
+		"a byte order mark":                            {"\ufeff{}", "line 1: a byte order mark", ordered.ErrSyntax},
+		"a byte order mark between two tokens":         {"[\n\ufeff1]", "line 2: not JSON", ordered.ErrSyntax},
+		"no UTF-8 after a byte order mark in a string": {"[\"\ufeff\",\n \"\xff\"]", "line 2: the document is not valid UTF-8", ordered.ErrSyntax},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
