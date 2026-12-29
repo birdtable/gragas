@@ -84,3 +84,4 @@ Files the release places
   terminal
     gragas help upgrade
 --- stderr
+gragas: fetching release 2.0.0 of <source>; this may take up to 10 minutes
