@@ -289,14 +289,3 @@ func (b *ruleStoreBook) loads(ctx context.Context, p port.Ports, writes []model.
 	}
 	return nil
 }
-
-func withWrite(data []byte, w model.RuleWrite) []byte {
-	if !w.Append {
-		return w.Data
-	}
-	whole := bytes.Clone(data)
-	if len(whole) > 0 && !bytes.HasSuffix(whole, []byte("\n")) {
-		whole = append(whole, '\n')
-	}
-	return append(whole, w.Data...)
-}

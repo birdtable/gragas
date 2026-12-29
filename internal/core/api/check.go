@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"slices"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/core/format"
@@ -200,8 +199,7 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, say func(string) st
 		return in, ref, err
 	}
 	hist := join(now.Dir, format.HistoryFile)
-	in.Book, in.HistoryFile = now.Compared(), hist
-	in.Beside = besideGovernance(at, head, now.Dir, in.Tables)
+	in.Book, in.HistoryFile, in.Beside = now.Compared(), hist, besideGovernance(at, head, now.Dir, in.Tables)
 	if in.History, err = readOr(head, ask.Root, hist); err != nil {
 		return in, nil, err
 	}
@@ -213,27 +211,6 @@ func gateIn(ctx context.Context, p port.Ports, ask CheckAsk, say func(string) st
 		out.Unavailable = append(out.Unavailable, release.NoReleaseRead())
 	}
 	return in, nil, err
-}
-
-// besideGovernance are the files head holds another way than at does, but for those a
-// change of the governance writes in the rulebook at dir: its identity,
-// decisions.jsonl and history.jsonl. A submodule is in neither tree.
-func besideGovernance(at, head *revTree, dir string, tables bool) []string {
-	identity := "rulebook.yaml"
-	if tables {
-		identity = format.RulebookFile
-	}
-	own := []string{join(dir, identity), join(dir, decisionsFile), join(dir, format.HistoryFile)}
-	var out []string
-	for _, p := range slices.Concat(at.paths(), head.paths()) {
-		was, held := at.files[p]
-		is, holds := head.files[p]
-		if (held != holds || was.Object != is.Object || was.Exec != is.Exec || was.Link != is.Link) && !slices.Contains(own, p) {
-			out = append(out, p)
-		}
-	}
-	slices.Sort(out)
-	return slices.Compact(out)
 }
 
 // releases are the repository's release tags, each with the digests of the

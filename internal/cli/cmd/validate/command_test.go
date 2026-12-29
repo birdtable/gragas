@@ -228,6 +228,7 @@ func (s *session) Tags(context.Context, kit.Cmd, string, bool) int              
 func (s *session) Waive(context.Context, kit.Cmd, model.WaiveRule) int                     { return 0 }
 func (s *session) Baseline(context.Context, kit.Cmd, model.CountBaseline) int              { return 0 }
 func (s *session) DecisionNew(context.Context, kit.Cmd, model.NewDecisionRecord) int       { return 0 }
+func (s *session) DecisionGovern(context.Context, kit.Cmd, model.GovernRulebook) int       { return 0 }
 func (s *session) RuleNew(context.Context, kit.Cmd, model.NewStoredRule) int               { return 0 }
 func (s *session) RuleEdit(context.Context, kit.Cmd, model.EditStoredRule) int             { return 0 }
 func (s *session) RulePromote(context.Context, kit.Cmd, model.PromoteStoredRule) int       { return 0 }

@@ -136,23 +136,20 @@ func oneRowLine(data []byte) []byte {
 // rulebook.json, to value. The publishers of checker code are the owners
 // value names, between commas; each other owner is none.
 func setGovernance(row canon.Object, field, value string) error {
-	refused := func(hint string) error {
-		return &model.RuleRefused{Msg: fmt.Sprintf("%q is no value of governance.%s", value, field), Hint: hint}
-	}
 	switch field {
 	case "checker_publishers":
 		if !setPublishers(row, value) {
-			return refused("give --new-value the owners of " + format.RulebookFile + ", between commas")
+			return noGovernanceValue(field, value, "give --new-value the owners of "+format.RulebookFile+", between commas")
 		}
 	case "checker_second_reviewer", "decision_required":
 		if value != "true" && value != "false" {
-			return refused("give --new-value true or false")
+			return noGovernanceValue(field, value, "give --new-value true or false")
 		}
 		row[field] = canon.Bool(value == "true")
 	case "trial_releases", "review_days":
 		n, err := strconv.Atoi(value)
 		if err != nil || n < 0 {
-			return refused("give --new-value a whole number")
+			return noGovernanceValue(field, value, "give --new-value a whole number")
 		}
 		row[field] = canon.Int(n)
 	default:
@@ -163,6 +160,11 @@ func setGovernance(row canon.Object, field, value string) error {
 		}
 	}
 	return nil
+}
+
+// noGovernanceValue refuses value as a value of field.
+func noGovernanceValue(field, value, hint string) error {
+	return &model.RuleRefused{Msg: fmt.Sprintf("%q is no value of governance.%s", value, field), Hint: hint}
 }
 
 // setPublishers marks in row the owners value names, between commas, as the
@@ -188,4 +190,37 @@ func setPublishers(row canon.Object, value string) bool {
 		o["checker_publishers"] = canon.Bool(slices.Contains(named, string(id)))
 	}
 	return !slices.ContainsFunc(named, func(n string) bool { return !slices.Contains(held, n) })
+}
+
+// besideGovernance are the files head holds another way than at does, but for those a
+// change of the governance writes in the rulebook at dir: its identity,
+// decisions.jsonl and history.jsonl. A submodule is in neither tree.
+func besideGovernance(at, head *revTree, dir string, tables bool) []string {
+	identity := "rulebook.yaml"
+	if tables {
+		identity = format.RulebookFile
+	}
+	own := []string{join(dir, identity), join(dir, decisionsFile), join(dir, format.HistoryFile)}
+	var out []string
+	for _, p := range slices.Concat(at.paths(), head.paths()) {
+		was, held := at.files[p]
+		is, holds := head.files[p]
+		if (held != holds || was.Object != is.Object || was.Exec != is.Exec || was.Link != is.Link) && !slices.Contains(own, p) {
+			out = append(out, p)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}
+
+// withWrite is data as the write w would leave it.
+func withWrite(data []byte, w model.RuleWrite) []byte {
+	if !w.Append {
+		return w.Data
+	}
+	whole := bytes.Clone(data)
+	if len(whole) > 0 && !bytes.HasSuffix(whole, []byte("\n")) {
+		whole = append(whole, '\n')
+	}
+	return append(whole, w.Data...)
 }

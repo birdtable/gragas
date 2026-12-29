@@ -138,11 +138,14 @@ func TestAFieldMovedTwoWaysOnTwoBranchesIsAFinding(t *testing.T) {
 	t.Parallel()
 	_, ds := historyOf(t, append(baseEntries(), branchEntries()...)...)
 	fork := string(ds[len(ds)-1])
-	for other, want := range map[string][]model.GateKind{"5": {model.GateDiverged}, "9": nil} {
-		one, two := governEntry("9", "longer"), governEntry(other, "longer")
+	for name, c := range map[string]struct {
+		other string
+		want  []model.GateKind
+	}{"another value diverges": {"5", []model.GateKind{model.GateDiverged}}, "one value agrees": {"9", nil}} {
+		one, two := governEntry("9", "longer"), governEntry(c.other, "longer")
 		two.number, two.previous = 6, fork
-		if got := release.Gate(governedGate(t, one, two)); !slices.Equal(kindsOf(got), want) {
-			t.Errorf("9 and %s: %v, want %v: %+v", other, kindsOf(got), want, got)
+		if got := release.Gate(governedGate(t, one, two)); !slices.Equal(kindsOf(got), c.want) {
+			t.Errorf("%s: %v, want %v: %+v", name, kindsOf(got), c.want, got)
 		}
 	}
 }
