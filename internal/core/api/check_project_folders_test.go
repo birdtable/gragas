@@ -40,9 +40,9 @@ type folderProject struct {
 	// load, and some folder has none.
 	lacking port.Sandbox
 	unread  bool // standin's manifest names no config, so the audit reads none
-	// both, when set, is the one package that is of a second part too, whose must
-	// rule go.errors.8 standin holds by the same entry.
-	both string
+	// second, when set, is the one package that is of a second part and not of the
+	// first, and whose must rule ts.style.1 standin holds by the same entry.
+	second string
 }
 
 // folderAsk is one comparison that was asked.
@@ -83,8 +83,8 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 	for _, dir := range p.packages {
 		files[dir+"/.gragas/manifest.json"] = jsonLine("format: 1\nparts: [go]\n")
 	}
-	if p.both != "" {
-		files[p.both+"/.gragas/manifest.json"] = jsonLine("format: 1\nparts: [go, ts]\n")
+	if p.second != "" {
+		files[p.second+"/.gragas/manifest.json"] = jsonLine("format: 1\nparts: [ts]\n")
 	}
 	tracked := map[string]string{}
 	for at, text := range files {
@@ -156,7 +156,7 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 			}
 			return s
 		}}
-	if p.both != "" {
+	if p.second != "" {
 		project.tags = `, "part:ts"`
 	}
 	if !p.unbound {
@@ -168,7 +168,7 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 			if p.should {
 				book = strings.Replace(book, `"strength": "must"`, `"strength": "should"`, 1)
 			}
-			if p.both != "" {
+			if p.second != "" {
 				book = ofSecondPart(t, book)
 			}
 			return book
@@ -182,7 +182,7 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 }
 
 // ofSecondPart is book, which boundStandin made, with the part ts and a must
-// rule of it, go.errors.8, that standin holds by the entry of go.errors.9.
+// rule of it, ts.style.1, that standin holds by the entry of go.errors.9.
 func ofSecondPart(t *testing.T, book string) string {
 	t.Helper()
 	var release map[string]any
@@ -194,7 +194,7 @@ func ofSecondPart(t *testing.T, book string) string {
 	layer["parts"] = append(layer["parts"].([]any), map[string]any{"concerns": []any{}, "layer": "language", "name": "TypeScript", "order": 2, "slug": "ts"})
 	rules := doc["rules"].([]any)
 	second := maps.Clone(rules[0].(map[string]any))
-	second["id"], second["scope"] = "go.errors.8", map[string]any{"parts": []any{"ts"}}
+	second["id"], second["scope"] = "ts.style.1", map[string]any{"parts": []any{"ts"}}
 	doc["rules"] = append([]any{second}, rules...)
 	out, err := json.Marshal(release)
 	if err != nil {
