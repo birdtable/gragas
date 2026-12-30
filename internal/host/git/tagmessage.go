@@ -79,7 +79,7 @@ func (g *Git) Tag(ctx context.Context, from, version string) (_ model.TagInfo, e
 	if err != nil {
 		return model.TagInfo{}, err
 	}
-	if err := g.fetchInto(ctx, repo, w, tagOnly(fetch), src, append(vals, t)); err != nil {
+	if err := g.fetchFrom(ctx, repo, w, remoteFetch{tagOnly(fetch), src, append(vals, t)}); err != nil {
 		return model.TagInfo{}, err
 	}
 	ref, err := parseRev("refs/tags/" + t.text)

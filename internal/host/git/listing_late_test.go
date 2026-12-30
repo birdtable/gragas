@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/gragas/internal/host/git"
+	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
 )
 
@@ -29,5 +30,26 @@ func TestAListingAtItsDeadlineSaysTheHostWasNotInTime(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), port.ErrListingLate.Error()) {
 		t.Errorf("says %q, want %q", err, port.ErrListingLate)
+	}
+}
+
+// TestAFetchAtItsDeadlineSaysTheHostWasNotInTime: a host that takes the
+// connection and never sends ends the fetch with model.ErrFetchLate, a failure
+// that says so over the deadline's own cause, and not with the listing's mark.
+// Risk: a late host is told as a failed git, with no next step.
+func TestAFetchAtItsDeadlineSaysTheHostWasNotInTime(t *testing.T) {
+	t.Parallel()
+	ssh := program(t, "ssh")
+	w := newRemote(t, map[string]string{"rules.yaml": "one\n"})
+	s, _, _ := serveHanging(t)
+	writeFile(t, filepath.Join(w.home, ".ssh", "known_hosts"), s.known())
+	g := git.WithWait(w.hostAdapter(t, func(cfg *git.Config) { cfg.SSH = ssh }), 2*time.Second)
+	got, err := g.Release(t.Context(), "ssh://127.0.0.1:"+s.port+sourcePath, "1.0.0")
+	var failed *git.Failed
+	if !errors.Is(err, model.ErrFetchLate) || errors.Is(err, port.ErrListingLate) || !errors.Is(err, git.ErrDeadline) || !errors.As(err, &failed) {
+		t.Fatalf("Release = %v, %v; want a failure that the host was not in time", got, err)
+	}
+	if !strings.Contains(err.Error(), model.ErrFetchLate.Error()) {
+		t.Errorf("says %q, want %q", err, model.ErrFetchLate)
 	}
 }

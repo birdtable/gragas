@@ -197,30 +197,46 @@ func TestThePlacedFilesAreTheListedObjects(t *testing.T) {
 	})
 }
 
-// boundary: maxArchive
-// TestTheArchiveCapIsGitrunsBound: maxArchive is the largest cap gitrun's
-// Archive takes, so a release up to it is read, and one byte more is refused
-// before git runs. Planted failure: maxArchive raised past gitrun's bound.
-func TestTheArchiveCapIsGitrunsBound(t *testing.T) {
+// boundary: releaseBytes
+// TestAListingPastTheMostAReleaseHoldsIsRefusedBeforeItsTar: files of
+// releaseBytes together, and releaseEntries files, are read. One byte or one
+// file more is refused before a place is made or git runs, with what the
+// release holds, the bound and a next step about size. Planted failures:
+// archiveFiles without withinRelease; the sum without its stop, which passes
+// an int64.
+func TestAListingPastTheMostAReleaseHoldsIsRefusedBeforeItsTar(t *testing.T) {
 	t.Parallel()
-	path, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
+	g, root, _ := placing(t)
+	half := entry{path: "a", size: releaseBytes / 2}
+	for _, at := range [][]entry{{half, half}, make([]entry, releaseEntries)} {
+		if err := withinRelease(at); err != nil {
+			t.Errorf("withinRelease at the bound = %v", err)
+		}
 	}
-	g, err := New(Config{Git: path, Home: t.TempDir(), Run: "run-1"})
-	if err != nil {
-		t.Fatal(err)
+	// Ten sizes of 18 digits pass an int64.
+	huge := slices.Repeat([]entry{{path: "h", size: 999_999_999_999_999_999}}, 10)
+	for _, c := range []struct {
+		files []entry
+		says  string
+	}{
+		{[]entry{half, half, {path: "b", size: 1}}, "holds 268435457 bytes of files, more than the 256 MiB"},
+		{huge, "holds 9223372036854775807 bytes of files, more than the 256 MiB"},
+		{make([]entry, releaseEntries+1), "holds 20001 files, more than the 20000"},
+	} {
+		err := g.archiveFiles(t.Context(), work{}, "", value{}, root, c.files)
+		r, ok := errors.AsType[*Refused](err)
+		if !ok || !strings.Contains(err.Error(), c.says) || !strings.Contains(r.Hint(), "tag a release that holds less") {
+			t.Errorf("archiveFiles = %v; want the refusal that %s, with a next step about size", err, c.says)
+		}
 	}
-	dir := t.TempDir()
-	r, err := g.runner(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	var b bytes.Buffer
-	if err := r.Archive(t.Context(), dir, "HEAD", &b, maxArchive); err == nil || errors.Is(err, gitrun.ErrValue) {
-		t.Errorf("Archive at maxArchive = %v; want the cap taken and the folder, no repository, refused", err)
-	}
-	if err := r.Archive(t.Context(), dir, "HEAD", &b, maxArchive+1); !errors.Is(err, gitrun.ErrValue) {
-		t.Errorf("Archive at maxArchive+1 = %v; want the cap refused", err)
+}
+
+// TestTheHashOfEveryPlacedFileHasTheLongDeadline: one git run reads every
+// file of a release, up to releaseBytes, so it is not held to the short
+// deadline of a read.
+func TestTheHashOfEveryPlacedFileHasTheLongDeadline(t *testing.T) {
+	t.Parallel()
+	if !verbPlaced().v.Long {
+		t.Error("placed-files has the short deadline")
 	}
 }

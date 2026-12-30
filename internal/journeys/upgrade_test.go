@@ -162,7 +162,8 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	newest := run(t, dir, env, "upgrade")
 	ends(t, "upgrade with the pin at the lock's release", newest, 6, "release 1.0.0 is the target: the newest the source lists",
 		"release 1.0.0 is held to fingerprint", "moves from release 0.9.0 to 1.0.0", "nothing was changed")
-	goldenShown(t, "upgrade-newest-80", scrub(transcript([]string{"upgrade"}, newest), dir))
+	// the fetch names its source on stderr, a folder of this run
+	goldenShown(t, "upgrade-newest-80", strings.ReplaceAll(scrub(transcript([]string{"upgrade"}, newest), dir), source, "<source>"))
 	toLocked := []string{"upgrade", "--to", "0.9.0"}
 	locked := run(t, dir, env, toLocked...)
 	ends(t, "upgrade to the lock's release", locked, 0, "done", "nothing to upgrade", "the source lists release 1.0.0")
@@ -202,7 +203,7 @@ func TestAnUpgradeIsPlannedAndWritesNothingInTheProject(t *testing.T) {
 	// the hash is the fixture's own and moves with it, so the golden says where it stands
 	target := fingerprintOf(t, releases["1.0.0"])
 	shown := strings.ReplaceAll(scrub(transcript(otherHash, held), dir), target, "t2:<sum>")
-	goldenShown(t, "upgrade-other-hash-80", maskedSource(shown))
+	goldenShown(t, "upgrade-other-hash-80", strings.ReplaceAll(maskedSource(shown), source, "<source>"))
 	ends(t, "upgrade with an empty hash", run(t, dir, env, "upgrade", "--content-hash", ""), 2, "--content-hash is empty")
 
 	for _, tc := range []struct {

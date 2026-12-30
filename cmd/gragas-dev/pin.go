@@ -114,7 +114,7 @@ func pinPlace(ctx context.Context, root string, environ []string) (got model.Fet
 	if err != nil {
 		return model.Fetch{}, "", fmt.Errorf("make a run id: %w", err)
 	}
-	remote, err := hostgit.New(hostgit.Config{Git: program, Releases: rels, Run: run})
+	remote, err := hostgit.New(hostgit.Config{Git: program, Releases: rels, Run: run, Parent: true})
 	if err != nil {
 		return model.Fetch{}, "", fmt.Errorf("open the git remote%s: %w", pinned.Named(abs, rels), err)
 	}

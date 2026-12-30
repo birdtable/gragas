@@ -329,6 +329,11 @@ overrides: |
         - path: ^internal/core/api/side_by_side\.go$
           linters: [forbidigo]
           text: "go\\.errors\\.3:"
+        # go.errors.3: While raises a look's panic again on its caller's goroutine,
+        # once the run it stopped is over, for the program's one recover to answer.
+        - path: ^internal/watch/watch\.go$
+          linters: [forbidigo]
+          text: "go\\.errors\\.3:"
         # go.errors.3: wazero's FunctionListener returns nothing, so a panic is
         # the only way a listener can end a call; wazero recovers it in both
         # engines and answers the call with it. listen.go holds the listeners

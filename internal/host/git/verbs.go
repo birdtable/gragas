@@ -134,7 +134,7 @@ func verbCacheBlob() verb {
 func verbPlaced() verb {
 	return verb{v: gitrun.Verb{Name: "placed-files",
 		Args: words("hash-object", "--no-filters", "--stdin-paths"),
-		Max:  maxListing, Objects: true, Stdin: true, Writes: true, NoAccount: true, Bare: true}}
+		Max:  maxListing, Objects: true, Stdin: true, Long: true, Writes: true, NoAccount: true, Bare: true}}
 }
 
 // The fetches, one tag and nothing else: no tag but it, no submodule, no
@@ -145,15 +145,26 @@ func verbPlaced() verb {
 
 // fetchVerb is a fetch by transport, with the -c pairs of its transport
 // before it, its own options after it, and its source and the tag's
-// refspec after --end-of-options.
+// refspec after --end-of-options. It takes the commit asked for and
+// its tree with no history (--depth=1), all a release or a tip is read from,
+// so the source has to speak git's smart protocol.
 func fetchVerb(name, transport string, pairs []gitrun.Arg, own []string, source gitrun.Kind, kinds []gitrun.Kind) verb {
 	spec := slotTagSpec()
 	args := slices.Concat(pairs, words("-c", "transfer.fsckObjects=true",
-		"fetch", "--no-tags", "--no-write-fetch-head", "--no-auto-gc", "-q"),
+		"fetch", "--depth=1", "--keep", "--no-tags", "--no-write-fetch-head", "--no-auto-gc", "-q"),
 		words(own...), words("--end-of-options"), []gitrun.Arg{gitrun.Slot(source), gitrun.Slot(spec)})
 	return verb{v: gitrun.Verb{Name: name, Args: args, Max: maxStdout, Objects: true, Long: true, Writes: true,
 		NoAccount: true, Bare: true, Transports: []string{transport}},
 		kinds: append(kinds, source, spec)}
+}
+
+// withParent is the fetch v one commit deeper: the commit asked for and its
+// parents, with their trees, and no history past them. What it writes is held
+// to the same bound and time.
+func withParent(v verb) verb {
+	v.v.Args = slices.Clone(v.v.Args)
+	v.v.Args[slices.Index(v.v.Args, gitrun.Word("--depth=1"))] = gitrun.Word("--depth=2")
+	return v
 }
 
 // verbFetch fetches a tag from a path on this machine: git is handed the
