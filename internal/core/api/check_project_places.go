@@ -296,3 +296,29 @@ func completedPreset(ctx context.Context, tree port.Tree, held release.Fetched, 
 	}
 	return out, nil
 }
+
+// unmarked is one finding for each binding of an active must rule that waits
+// where a project names no place, and says nothing of what shows that a project
+// has what it is about. A book whose places cannot be read gives none:
+// checkFills says why.
+func unmarked(book model.Book) []model.Finding {
+	f, err := newPlaceFill(book, nil)
+	if err != nil {
+		return nil
+	}
+	var out []model.Finding
+	for _, rule := range book.Rules {
+		if rule.Status != model.Active || rule.Strength != model.Must {
+			continue
+		}
+		f.filledFor(rule, func(bd model.Binding, filled link.Filled, err error) {
+			if err != nil || len(filled.Waits) == 0 || len(bd.ShownBy) > 0 {
+				return
+			}
+			out = append(out, model.Finding{Entity: string(rule.ID),
+				Msg: "its binding to " + bd.Tool + " " + bd.Key + " waits for " + strings.Join(filled.Waits, ", ") +
+					" and has no shown_by, so nothing says which projects have that"})
+		})
+	}
+	return out
+}

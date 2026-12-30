@@ -132,15 +132,27 @@ func validated(ctx context.Context, p port.Ports, root model.Root, namesFile str
 	// a release fills every binding and stops at the first the link refuses, so an
 	// author is told here in the same words
 	if !rep.Refused {
-		if err := checkFills(rep.Book); err != nil {
-			findings = append(slices.Clone(findings), model.Finding{Entity: "rulebook", Msg: textSaid(rep.names, err.Error())})
-		}
+		findings = append(slices.Clone(findings), filling(rep)...)
 	}
 	if strings.Contains(rep.Book.Identity.ExplorerURL, "#") {
 		findings = append(slices.Clone(findings), model.Finding{Entity: "rulebook", File: rep.identityFile(),
 			Msg: "explorer_url holds a \"#\", which a route of the explorer cannot follow: no explorer link is made"})
 	}
 	return rep, model.Validation{Dir: rep.Dir, Rules: len(rep.Book.Rules), Findings: findings, Notices: rep.Notices, Held: rep.Held, Refused: rep.Refused}, nil
+}
+
+// filling are the findings on the bindings a project's places fill, their words
+// masked: the first one no project could fill, else each that waits with no
+// mark.
+func filling(rep BookReport) []model.Finding {
+	if err := checkFills(rep.Book); err != nil {
+		return []model.Finding{{Entity: "rulebook", Msg: textSaid(rep.names, err.Error())}}
+	}
+	out := unmarked(rep.Book)
+	for i := range out {
+		out[i].Msg = textSaid(rep.names, out[i].Msg)
+	}
+	return out
 }
 
 // IsOpenRecord is whether err is a root with an open run.

@@ -75,3 +75,38 @@ func TestCheckFillsRefusesWhatNoProjectCouldFill(t *testing.T) {
 		})
 	}
 }
+
+// TestABindingThatWaitsSaysWhatShowsIt: validate asks for shown_by on a binding
+// of an active must rule that waits for a place, and on no other. Risk: a new
+// binding forgets its mark, and the rule then says nothing of which projects
+// have what it is about.
+func TestABindingThatWaitsSaysWhatShowsIt(t *testing.T) {
+	t.Parallel()
+	marks := []model.ShownMark{{Path: "**/*.tsx"}}
+	for name, c := range map[string]struct {
+		status   model.Status
+		strength model.Strength
+		fills    any
+		options  map[string]any
+		marks    []model.ShownMark
+		want     int
+	}{
+		"waits with no mark": {status: model.Active, strength: model.Must, fills: map[string]any{"/deny/0": "views"}, want: 1},
+		"waits with a mark":  {status: model.Active, strength: model.Must, fills: map[string]any{"/deny/0": "views"}, marks: marks},
+		"a should":           {status: model.Active, strength: model.Should, fills: map[string]any{"/deny/0": "views"}},
+		"a trial rule":       {status: model.Trial, strength: model.Must, fills: map[string]any{"/deny/0": "views"}},
+		"no place":           {status: model.Active, strength: model.Must},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			book := model.Book{Vocabulary: model.Vocabulary{Places: []model.Place{{ID: "views", Shape: "paths"}}},
+				Rules: []model.Rule{{ID: "go.a.1", Status: c.status, Strength: c.strength, Bindings: []model.Binding{
+					{Tool: "lint", Key: "k", Options: map[string]any{"deny": []any{nil}}, Fills: c.fills, ShownBy: c.marks},
+				}}}}
+			got := unmarked(book)
+			if len(got) != c.want || c.want > 0 && (got[0].Entity != "go.a.1" || !strings.Contains(got[0].Msg, "views")) {
+				t.Errorf("unmarked = %+v; want %d", got, c.want)
+			}
+		})
+	}
+}

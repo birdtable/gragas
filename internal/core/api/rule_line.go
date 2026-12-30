@@ -85,6 +85,7 @@ type lineBinding struct {
 	Reason   string          `json:"reason,omitzero"`
 	Misses   string          `json:"misses,omitzero"`
 	Fills    json.RawMessage `json:"fills,omitzero"`
+	ShownBy  json.RawMessage `json:"shown_by,omitzero"`
 	Options  json.RawMessage `json:"options,omitzero"`
 	Remedy   string          `json:"remedy,omitzero"`
 	Tightens string          `json:"tightens,omitzero"`
@@ -136,7 +137,7 @@ func exactKeys(v canon.Value) error {
 				return fmt.Errorf("unknown field %q", k)
 			}
 			switch k {
-			case "relations", "value", "fills", "options", "owner":
+			case "relations", "value", "fills", "options", "owner", "shown_by":
 				continue
 			}
 			if err := exactKeys(e); err != nil {

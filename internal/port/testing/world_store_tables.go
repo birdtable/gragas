@@ -234,7 +234,9 @@ func compareCells(a, b any) int {
 }
 
 // jsonColumns are the columns the tables declare as JSON.
-func jsonColumns() []string { return []string{"entry_value", "options", "fills", "owner", "example"} }
+func jsonColumns() []string {
+	return []string{"entry_value", "options", "fills", "shown_by", "owner", "example"}
+}
 
 // columnText is the text of v in column, and keep says v is that text already or
 // is null. A JSON column holds a string quoted.
