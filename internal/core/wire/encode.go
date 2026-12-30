@@ -9,7 +9,7 @@ import (
 
 // EncodeRequest is r in canonical form, the bytes the engine writes to a
 // plugin's stdin and digests. It refuses a request that is over 32 MiB, or an
-// entries request over 256 KiB (*plugin.LimitError), a value over its caps, a
+// entries request over 1 MiB (*plugin.LimitError), a value over its caps, a
 // path of a config file that is not one of the contract, and the data of a
 // config file over 1 MiB (*RequestError).
 func (c *Codec) EncodeRequest(r plugin.Request) ([]byte, error) {

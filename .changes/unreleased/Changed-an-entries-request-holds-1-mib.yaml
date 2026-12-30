@@ -1,0 +1,4 @@
+kind: Changed
+body: >-
+  The request that asks a plugin what a config holds may be 1 MiB, up from 256 KiB, so `check` reads a larger linter file. The limits on a call's time, memory and answer are as they were.
+time: 2026-12-30T16:30:00Z

@@ -33,7 +33,7 @@ func cappedEntries(install func(*porttest.World, model.Root) *porttest.StandinPl
 }
 
 // TestCheckSaysNotCheckedWhereTheEntriesRequestIsOverItsCap: the whole request
-// for a config's entries is held to 256 KiB, whichever the tool, and what a read
+// for a config's entries is held to 1 MiB, whichever the tool, and what a read
 // gave is in it. A request at the cap is read; one byte past it, the entries are
 // not checked, with the size as the reason, and no rule is said to be lost.
 // Planted: the cap raised by one byte (the two rows past it red).
@@ -80,6 +80,49 @@ func TestCheckSaysNotCheckedWhereTheEntriesRequestIsOverItsCap(t *testing.T) {
 				t.Errorf("check said %q, want a not checked row with %q", said, want)
 			}
 			for _, f := range findings {
+				if f.Kind == model.GateToolConfig {
+					t.Errorf("a finding %v, want none", f)
+				}
+			}
+		})
+	}
+}
+
+// TestCheckSaysNotCheckedWhereTheEntriesCallIsOverALimit: a call for a
+// config's entries that ends at its time, its memory or the size of its answer
+// leaves the entries not checked, with the limit as the reason. No finding is
+// made of the config, so nothing is said of it that was not read.
+// Planted: the call's error taken for an empty answer (all three red).
+// Risk: a large config the plugin could not read in its time, and a check that
+// says nothing of it.
+func TestCheckSaysNotCheckedWhereTheEntriesCallIsOverALimit(t *testing.T) {
+	t.Parallel()
+	for _, limit := range []plugin.Limit{plugin.LimitTime, plugin.LimitMemory, plugin.LimitResponse} {
+		t.Run(string(limit), func(t *testing.T) {
+			t.Parallel()
+			over := &plugin.LimitError{What: limit}
+			files := map[string]string{"package.json": "{}"}
+			install := readsProjectFile("package.json", `"knip"`, files)
+			got, _, err := placedProject{
+				own:   "d on\n#\n",
+				files: files,
+				install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
+					p := install(w, root)
+					p.OnEntries = func(plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+						return plugin.EntriesResponse{}, over
+					}
+					return p
+				},
+				bundle: boundStandin(t),
+				wrap:   readsScratch,
+			}.check(t)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if said := placedSaid(got); !strings.Contains(said, "not checked ") || !strings.Contains(said, over.Error()) {
+				t.Errorf("check said %q, want a not checked row with %q", said, over.Error())
+			}
+			for _, f := range got.Findings {
 				if f.Kind == model.GateToolConfig {
 					t.Errorf("a finding %v, want none", f)
 				}

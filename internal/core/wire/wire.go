@@ -48,11 +48,11 @@ const (
 	// codec writes it: the room for a config and the files a plugin's reads
 	// gather for it. A request over it is refused before the plugin is reached;
 	// one under it is still held to the call's time.
-	MaxEntriesInput = 256 << 10
+	MaxEntriesInput = 1 << 20
 	// MaxStream, MaxStdin, MaxFile and MaxFiles are the step's caps, which
 	// host's step runner holds too, so they are the model's.
 	// On an entries call MaxFile and MaxFiles do not bind: MaxEntriesInput,
-	// 256 KiB of the whole request, carries the files of its reads and is
+	// 1 MiB of the whole request, carries the files of its reads and is
 	// reached first.
 	MaxStream = plugin.MaxStream
 	MaxStdin  = plugin.MaxStdin
