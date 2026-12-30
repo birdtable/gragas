@@ -52,6 +52,9 @@ func wiringOfTheGolden(t *testing.T) model.ProjectWiring {
 		{Kind: model.WiringRun, Tool: "vet", Text: "$(go tool vet) run", Where: "a shell in the project, to run vet yourself"},
 	}, own.Lines...)
 	own.Remove = []model.WiringRemoved{{File: ".githooks/pre-commit", Line: 12, Command: "gragas guard staged"}}
+	own.Files = append(own.Files, model.WiringFile{File: ".github/workflows/gragas.yml", Text: "name: gragas\n", Instead: true})
+	own.Plain = []model.WiringPlain{{File: ".github/workflows/test.yml", Line: 9}}
+	own.Unjudged = []string{".github/workflows/old.yml cannot be read as a mapping"}
 	return own
 }
 
@@ -63,6 +66,20 @@ func TestTheWiringBlockOfAProjectInitIsAGolden(t *testing.T) {
 	t.Parallel()
 	got := strings.Join(wiringBlock(wiringOfTheGolden(t)), "\n") + "\n"
 	configtest.Golden(t, "init-wiring.golden", []byte(got))
+}
+
+// TestTheWiringBlockNamesTheStepThatSpoilsTheCILine: where a CI file has the line after a step that spoils it, the
+// block says once which step to change. Planted failure: the words left out.
+func TestTheWiringBlockNamesTheStepThatSpoilsTheCILine(t *testing.T) {
+	t.Parallel()
+	const step = "in .github/workflows/gragas.yml, change step 1 of the job a"
+	got := strings.Join(wiringBlock(model.ProjectWiring{Spoiled: step}), "\n")
+	if strings.Count(got, "  "+step) != 1 {
+		t.Errorf("the block doesn't name the step once:\n%s", got)
+	}
+	if got := strings.Join(wiringBlock(model.ProjectWiring{}), "\n"); strings.Contains(got, "CI") {
+		t.Errorf("a block with no such step speaks of the CI:\n%s", got)
+	}
 }
 
 // TestEveryKindAndTierOfTheWiringIsInTheGolden: the block's lines cover each

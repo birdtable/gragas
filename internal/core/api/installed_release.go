@@ -105,6 +105,19 @@ func (p installedPackage) placed() error {
 	return nil
 }
 
+// gone says no package is there to take: the lock names no place for one, or
+// nothing is at the place it names.
+func (p installedPackage) gone() bool {
+	if p.at == "" {
+		return true
+	}
+	if p.placed() != nil {
+		return false
+	}
+	_, err := p.open()
+	return errors.Is(err, errNotThere)
+}
+
 // open is the package's folder, once every link of its place is followed:
 // inside the project, and not git's or gragas's own.
 func (p installedPackage) open() (model.Root, error) {

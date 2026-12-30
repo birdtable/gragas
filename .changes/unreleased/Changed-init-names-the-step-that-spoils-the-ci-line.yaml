@@ -1,0 +1,7 @@
+kind: Changed
+body: >-
+  Where a workflow of the project has `gragas check --ci` after a step that
+  spoils it, `gragas init` names the step to change, in the words of
+  `gragas check`, and prints no whole workflow. Under `--json` the step is
+  `spoiled`.
+time: 2026-12-28T11:50:00.000000000Z

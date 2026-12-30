@@ -1,0 +1,1 @@
+{"format":2,"os":"linux","commands":[{"tool":"shelf","version":"1.0.0","args":["list"],"exit":0,"env":{"NO_COLOR":"1","TERM":"xterm"},"terminal":{"cols":80,"rows":24,"streams":["stdin","stdout","stderr"]},"outputs":[{"name":"screen.out","size":20,"sha256":"c6ab9e3ffbc975791e716c8770d3149841d15cb6677fc7789b937a3ce7d98f15"}]}]}

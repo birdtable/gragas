@@ -80,6 +80,10 @@ Files the release places
   what it holds that would go is "staticcheck.SA4006 error", "# a line of the
   team's own", "# and one more"
 
+The gragas release the lock names
+  the lock names no gragas release: name the checksums.txt of gragas 1.2.3 with
+  --gragas-checksums to write it
+
   declined   nothing was changed: --fresh replaces a file only after a yes at a
   terminal
     gragas help upgrade

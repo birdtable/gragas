@@ -2,6 +2,7 @@ package proof
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/birdtable/gragas/internal/canon"
@@ -22,8 +23,11 @@ type RecordedCommand struct {
 	Version string
 	Args    []string
 	Exit    int64
-	Env     map[string]string
-	Outputs []RecordedOutput
+	// Env holds the variables of the form that were set. One of the form that isn't here was not set for the program.
+	Env map[string]string
+	// Terminal is nil where none of the three streams was at a terminal.
+	Terminal *RecordedTerminal
+	Outputs  []RecordedOutput
 }
 
 // RecordedOutput is one file beside run.json, as the command wrote it. Size and SHA256 are what run.json claims of it: the
@@ -37,13 +41,8 @@ type RecordedOutput struct {
 // runFile is the file that is read itself, which no output may be.
 const runFile = "run.json"
 
-// envWords is the words a variable of a command's environment may have.
-func envWords(name string) []string {
-	if name == "TERM" {
-		return []string{"dumb", "xterm"}
-	}
-	return []string{"1"}
-}
+// RecordedRunFormat is the format of run.json that is read. No other is.
+const RecordedRunFormat = 2
 
 // ReadRecordedRun reads run.json of the run whose folder is named name.
 func ReadRecordedRun(name string, b []byte) (*RecordedRun, error) {
@@ -61,8 +60,8 @@ func ReadRecordedRun(name string, b []byte) (*RecordedRun, error) {
 	if err := p.keys(o, []string{"format", "os", "commands"}, []string{"tree"}); err != nil {
 		return nil, err
 	}
-	if n, err := p.in("format").whole(o["format"]); err != nil || n != 1 {
-		return nil, p.in("format").refuse("not 1")
+	if n, err := p.in("format").whole(o["format"]); err != nil || n != RecordedRunFormat {
+		return nil, p.in("format").refuse("not " + strconv.Itoa(RecordedRunFormat))
 	}
 	r := &RecordedRun{}
 	if v, ok := o["tree"]; ok {
@@ -127,7 +126,7 @@ func (p spot) command(v canon.Value) (c RecordedCommand, err error) {
 	if !ok {
 		return c, p.refuse("not an object")
 	}
-	if err := p.keys(o, []string{"tool", "version", "args", "exit", "env", "outputs"}, nil); err != nil {
+	if err := p.keys(o, []string{"tool", "version", "args", "exit", "env", "outputs"}, []string{"terminal"}); err != nil {
 		return c, err
 	}
 	if c.Tool, err = p.in("tool").text(o["tool"]); err != nil {
@@ -151,6 +150,15 @@ func (p spot) command(v canon.Value) (c RecordedCommand, err error) {
 	if c.Env, err = p.in("env").env(o["env"]); err != nil {
 		return c, err
 	}
+	if v, ok := o["terminal"]; ok {
+		if c.Terminal, err = p.in("terminal").terminal(v); err != nil {
+			return c, err
+		}
+	}
+	if c.Terminal.shows() && c.Env["TERM"] == "" {
+		// Without it nobody knows whether colour was allowed.
+		return c, p.in("env").in("TERM").refuse("missing with stdout or stderr at a terminal")
+	}
 	list, err := p.in("outputs").list(o["outputs"], maxEach)
 	if err != nil {
 		return c, err
@@ -163,28 +171,6 @@ func (p spot) command(v canon.Value) (c RecordedCommand, err error) {
 		c.Outputs = append(c.Outputs, out)
 	}
 	return c, nil
-}
-
-func (p spot) env(v canon.Value) (map[string]string, error) {
-	o, ok := v.(canon.Object)
-	if !ok {
-		return nil, p.refuse("not an object")
-	}
-	if err := p.keys(o, nil, []string{"NO_COLOR", "TERM"}); err != nil {
-		return nil, err
-	}
-	env := map[string]string{}
-	for _, k := range canon.SortedKeys(o) {
-		s, err := p.in(k).text(o[k])
-		if err != nil {
-			return nil, err
-		}
-		if !slices.Contains(envWords(k), s) {
-			return nil, p.in(k).refuse("not one of " + strings.Join(envWords(k), ", "))
-		}
-		env[k] = s
-	}
-	return env, nil
 }
 
 func (p spot) output(v canon.Value) (out RecordedOutput, err error) {

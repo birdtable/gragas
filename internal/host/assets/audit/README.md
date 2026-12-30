@@ -56,6 +56,14 @@ What a program's file name may end in besides its name.
 The first line of a hook init prints.
 ```
 
+### `workflow`
+
+```text
+The whole GitHub workflow init prints, for a project at its repository's root,
+one text a line. docs/checks.md holds the same text. A person types the two
+places in < >.
+```
+
 ## `readers.json`
 
 ### The rows

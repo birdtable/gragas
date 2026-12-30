@@ -172,7 +172,7 @@ func TestCheckHoldsTheLineOfAToolNoRuleBinds(t *testing.T) {
 		want  int
 	}{
 		"an unsafe place": {step, 1},
-		"a safe place":    {"      - run: gragas check\n" + step, 0},
+		"a safe place":    {"      - run: gragas check --ci\n" + step, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

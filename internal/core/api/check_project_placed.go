@@ -28,11 +28,13 @@ import (
 // placedCheck is one reading of a project's placed files, and what it adds to
 // the check.
 type placedCheck struct {
-	tree port.Tree
-	l    project.Loaded
-	ask  ProjectAsk
-	from toPlace
-	out  model.ProjectCheck
+	// judged is what a manifest's wiring.judges is held against.
+	judged toJudge
+	tree   port.Tree
+	l      project.Loaded
+	ask    ProjectAsk
+	from   toPlace
+	out    model.ProjectCheck
 	// read is the release the check read and verified, nil where the book was
 	// read from source files
 	read *pinnedRelease
@@ -159,6 +161,11 @@ func placedChecks(ctx context.Context, p port.Ports, repo fs.FS, c placedCheck) 
 // hookLines takes the hook line init prints for each placed tool.
 func (c *placedCheck) hookLines(repo fs.FS, tiers map[string]string) {
 	for _, tool := range c.from.tools() {
+		if why := c.judged.nothing(c.from.manifests[tool]); why != "" {
+			mask := loginsThen(c.names.Mask)
+			sayNothing(&c.out, mask(tool), mask(why))
+			continue
+		}
 		if line, why := hookLine(tool, c.from.runs[tool], tiers[tool], wired{repo: repo}); why == "" && noGoModule(tool, c.from.manifests[tool], repo, c.l.Folder) == "" {
 			*c.hooks = append(*c.hooks, line)
 		}

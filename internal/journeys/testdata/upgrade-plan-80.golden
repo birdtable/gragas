@@ -27,6 +27,10 @@ What is written where
 Re-keyed or orphaned
   skip of std.errors.3 for internal/legacy: redundant, and kept: std.errors.3 is
   retired in 1.0.0
+
+The gragas release the lock names
+  the lock names no gragas release: name the checksums.txt of gragas 1.2.3 with
+  --gragas-checksums to write it
 This was a dry run and nothing was changed. Add --apply to make these changes.
 
   declined   nothing was changed

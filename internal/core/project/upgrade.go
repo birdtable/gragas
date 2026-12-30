@@ -33,15 +33,21 @@ const (
 	UpgradeCode    = "Checker-code changes"
 )
 
+// GragasMove is the gragas release the lock's row names, before and after;
+// From is "" where the lock had no row.
+type GragasMove struct{ From, To string }
+
 // UpgradeInput is what an upgrade's plan is made of: the rulebook, the
 // lock's release From and the release To it moves to, a newer one; how To was
 // chosen, and what else moves with it; each release's rules and checker code;
 // the pin's skip lines; and what the source's withdrawn list says of To.
 type UpgradeInput struct {
 	Rulebook, From, To string
-	Old, New           []model.Rule
-	OldCode, NewCode   []CheckerCode
-	Skips              []model.Skip
+	// Gragas is the move of the lock's gragas row, nil when it stays.
+	Gragas           *GragasMove
+	Old, New         []model.Rule
+	OldCode, NewCode []CheckerCode
+	Skips            []model.Skip
 	// Changelog is the changelog of release To, nil when it ships none.
 	Changelog *model.Changelog
 	// Withdrawn is what the withdrawn list says of To, in the plan's words.
@@ -130,6 +136,9 @@ type CheckerCode struct {
 func PlanUpgrade(in UpgradeInput) (model.Delta, []model.Section) {
 	moves := SkipMoves(in)
 	delta := model.Delta{Changes: []model.Change{{Entity: "lock", Field: "release", Before: in.From, After: in.To}}}
+	if m := in.Gragas; m != nil {
+		delta.Changes = append(delta.Changes, model.Change{Entity: "lock", Field: "gragas", Before: m.From, After: m.To})
+	}
 	if m := in.Pin; m != nil {
 		delta.Changes = append(delta.Changes, model.Change{Entity: "pin", Field: "version", Before: m.From, After: in.To})
 	}
@@ -189,7 +198,7 @@ func (in UpgradeInput) sections(moves []SkipMove, say func(string) string) []mod
 // source says of it, and the rules that change.
 func (in UpgradeInput) changes(say func(string) string) []string {
 	to := say(in.To)
-	out := []string{"the lock moves from release " + say(in.From) + " to " + to + " of " + say(in.Rulebook) + ": " + step(in.From, in.To)}
+	out := []string{in.lockLine(say)}
 	if in.Chosen != "" {
 		chosen := in.ChosenSaid
 		if chosen == nil {
@@ -213,6 +222,23 @@ func (in UpgradeInput) changes(say func(string) string) []string {
 		out = append(out, NewerLine(say(in.Newer), to))
 	}
 	return append(out, ruleChanges(in, say)...)
+}
+
+// lockLine is the plan's first line: the release the lock moves between, or,
+// where the rulebook's release stays, that it does.
+func (in UpgradeInput) lockLine(say func(string) string) string {
+	if in.From != in.To {
+		return "the lock moves from release " + say(in.From) + " to " + say(in.To) + " of " + say(in.Rulebook) + ": " + step(in.From, in.To)
+	}
+	line := "the lock keeps release " + say(in.To) + " of " + say(in.Rulebook)
+	m := in.Gragas
+	switch {
+	case m == nil:
+		return line
+	case m.From == "":
+		return line + ", and takes a gragas row, for gragas " + say(m.To)
+	}
+	return line + ", and its gragas row moves from gragas " + say(m.From) + " to " + say(m.To)
 }
 
 // writtenLines are the files the move writes, in the order they are written,

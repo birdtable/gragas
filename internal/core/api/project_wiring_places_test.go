@@ -247,6 +247,9 @@ func TestEveryWordOfAWiringIsMasked(t *testing.T) {
 		NoHook:    []model.WiringNoHook{{Tool: "quux-c", Why: noCommand}, {Tool: "a", Why: "no run line: quux is no package's name"}},
 		Proposed:  []string{"go (quux/go.mod)"},
 		Remove:    []model.WiringRemoved{{File: "quux/hook", Line: 1, Command: "gragas guard quux"}},
+		Plain:     []model.WiringPlain{{File: "quux.yml", Line: 1}},
+		Unjudged:  []string{"quux.yml cannot be read"},
+		Spoiled:   "in quux.yml, change step 1",
 	}
 	before, err := json.Marshal(in)
 	if err != nil {

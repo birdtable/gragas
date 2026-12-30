@@ -81,6 +81,13 @@ func (by installedRead) notHeldRuns(tools []string) []model.GateFinding {
 	return out
 }
 
+// startsFile says the run line of tool starts a file of the installed release, by
+// a manifest the release ships or the one that was opened.
+func (by installedRead) startsFile(tool string) bool {
+	shipped, _ := by.release.manifestsOf(tool)
+	return slices.ContainsFunc(shipped, takesTable) || takesTable(by.opened[tool])
+}
+
 // toolsInPlay are the tools of inPlay, each once, in order.
 func toolsInPlay(inPlay []audit.Binding) []string {
 	out := make([]string, 0, len(inPlay))

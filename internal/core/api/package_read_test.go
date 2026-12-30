@@ -230,8 +230,9 @@ func (e *packageProject) run(t *testing.T, command string) packageRun {
 // where one does). A copy found is the only one the release is
 // read from, and the package is not opened for it, but by check and status, which
 // hold the package beside a fetched copy. With none of the three every command is not
-// ready, and nothing is fetched, but for explain of a rule's id, which fetches
-// the release once (readForRule).
+// ready, check with --ci (TestAReleaseThatIsNotInstalledFailsWithTheCIOptionAlone
+// has it without), and nothing is fetched, but for explain of a rule's id, which
+// fetches the release once (readForRule).
 //
 // Risk: a project is judged by files that no source was asked for. Planted:
 // readersOf answering the looking medium, with heldAtLock giving every command
@@ -271,6 +272,7 @@ func TestEveryReaderLooksInTheOneOrder(t *testing.T) {
 					e.install(nil)
 				}
 				had := e.filled(t)
+				e.ask.NeedInstall = c.notReady
 				got := e.run(t, command)
 				fetches := 0
 				if c.notReady && command == "explain" {

@@ -86,7 +86,7 @@ if ($sum -and (Select-String -Quiet -SimpleMatch "$sum  $name.tar.gz" checksums.
 
 The folder on Linux and macOS is `~/.local/bin`, and on Windows `%LOCALAPPDATA%\Programs\gragas`. Add it to your `PATH` where it is not on it.
 
-In CI, install gragas the same way and run `gragas check`. gragas runs no linter on your code, so your CI has to run your linters itself, over the whole tree.
+In CI, run `gragas check --ci`. `gragas init` prints a GitHub workflow that installs the gragas your lock names and runs it ([Plugins on CI](docs/checks.md#plugins-on-ci-and-on-a-new-machine)). gragas runs no linter on your code, so your CI has to run your linters itself, over the whole tree.
 
 gragas does not look for git on `PATH`, so name git by its absolute path. In the settings file, that is the `programs.git` key. The file is `$XDG_CONFIG_HOME/gragas/settings.json`, else `$HOME/.config/gragas/settings.json`; on Windows, `gragas\settings.json` in `%LOCALAPPDATA%`, else `%USERPROFILE%\AppData\Local`.
 
@@ -172,7 +172,7 @@ tini is a minimal init, the one Docker's `--init` uses. gragas needs it on Linux
 | `internal/` | the CLI's packages, in layers: `docs/layers.md` |
 | `layers.yaml` | the CLI's layer table; `docs/layers.md` and `.golangci.yml` (with `presets/golangci-lint/golangci.yml` and `lint/project.yml`) are generated from it |
 | `gate/` | the registry the checks and the landing read: members, budgets, baselines, verdicts |
-| `gate/exemptions.json` | the rules gragas does not meet, each with the file whose change retires it; the full tier's `self-check` member runs `gragas check` over gragas |
+| `gate/exemptions.json` | the rules gragas does not meet, each with the file whose change retires it; the full tier's `self-check` member is to run `gragas check` over gragas; today it runs nothing and judges nothing |
 
 ## Read next
 

@@ -145,8 +145,8 @@
       "omitted": [],
       "path": "handbook/lines-init-prints.md",
       "rules": [],
-      "source_hash": "sha256:7f8187b51d90dcadf77ac8960fbd20280a892be11ff3cf225fffc8a3c74bebe8",
-      "written_hash": "sha256:7f8187b51d90dcadf77ac8960fbd20280a892be11ff3cf225fffc8a3c74bebe8"
+      "source_hash": "sha256:301f0905e930b0853086e6eca4896f3a598bfe20ab2ee61d532b2fdfffcb660b",
+      "written_hash": "sha256:301f0905e930b0853086e6eca4896f3a598bfe20ab2ee61d532b2fdfffcb660b"
     },
     {
       "anchors": [
@@ -225,8 +225,8 @@
       "omitted": [],
       "path": "handbook/releasing-a-rulebook.md",
       "rules": [],
-      "source_hash": "sha256:9f23bdf93fe99029d1a4c1f3ba8feab18e1a507baee36cec82c96309ea412471",
-      "written_hash": "sha256:9f23bdf93fe99029d1a4c1f3ba8feab18e1a507baee36cec82c96309ea412471"
+      "source_hash": "sha256:ffb7a582eea728f72e45958cfc5311bb109c1af04946cec21496ce5597289f35",
+      "written_hash": "sha256:ffb7a582eea728f72e45958cfc5311bb109c1af04946cec21496ce5597289f35"
     },
     {
       "anchors": [

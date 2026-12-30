@@ -175,7 +175,7 @@ func ruleReasons(r RuleDiff) []BumpReason {
 		out = append(out, changeReason(r, c))
 	}
 	for _, b := range r.Bindings {
-		out = append(out, bindingReason(r.ID, b, must))
+		out = append(out, bindingReason(r.ID, b, must, r.WasStatus == model.Trial && r.Status == model.Trial))
 	}
 	return out
 }
@@ -237,11 +237,14 @@ func changeReason(r RuleDiff, c RuleChange) BumpReason {
 }
 
 // bindingReason is the reason one binding's change gives, on a rule that is a
-// must or not.
-func bindingReason(id model.RuleID, b BindingDiff, must bool) BumpReason {
+// must or not. A rule on trial before and after ships its checks as warnings,
+// so one that is looser, or can't be compared, is no major there.
+func bindingReason(id model.RuleID, b BindingDiff, must, onTrial bool) BumpReason {
 	e := b.Entry
 	r := BumpReason{Rule: id, Entry: &e}
 	switch {
+	case b.Change.Loosened() && onTrial:
+		r.Why, r.Level = WhyBindingLoosened, LevelMinor
 	case b.Change == BindingRemedy:
 		r.Why, r.Level = WhyProse, LevelPatch
 	case b.Change == BindingAdded:

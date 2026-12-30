@@ -191,7 +191,7 @@ const pinPath = ".gragas/pin.json"
 // folder, and held to the rulebook its pin names (coreapi.CheckProject). A pin
 // or a book not ready to read is the error; a tool that could not be vouched
 // for is the refusal.
-func (k kitSession) CheckProject(ctx context.Context, at model.RunPoint) (model.ProjectCheck, *model.Refusal, error) {
+func (k kitSession) CheckProject(ctx context.Context, run kit.CheckRun) (model.ProjectCheck, *model.Refusal, error) {
 	here, err := k.s.p.World.Tree.Open("")
 	if err != nil {
 		return model.ProjectCheck{}, nil, fmt.Errorf("the working folder could not be opened: %w", err)
@@ -205,7 +205,7 @@ func (k kitSession) CheckProject(ctx context.Context, at model.RunPoint) (model.
 		// a check that goes on would read every tool without its plugin
 		return model.ProjectCheck{}, nil, errors.New("the working folder could not be opened: it opened once and not again")
 	}
-	ask.RunPoint = at
+	ask.RunPoint, ask.NeedInstall = run.At, run.CI
 	if err := k.s.askCompiler(); err != nil {
 		return model.ProjectCheck{}, nil, err
 	}

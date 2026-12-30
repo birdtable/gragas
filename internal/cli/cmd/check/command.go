@@ -62,7 +62,12 @@ trial, a stricter setting, a tool version outside the tested
 set, a newer rulebook release and a missing hook line. What
 was not judged has its own number. A waiver clears its rule.
 A tool with bindings that could not be asked ends it not
-ready. --sarif writes every finding as one SARIF document.`
+ready. Where nothing of the release is installed it says so
+first and does not fail; with --ci, which a CI job types, it
+fails. Where no rule was checked and a workflow runs gragas
+check without --ci, or can't be read, it is not ready.
+An installed copy that is not the release's fails
+either way. --sarif writes every finding as one SARIF document.`
 
 // elsewhereLong is what the help says of any other folder, and the examples.
 const elsewhereLong = `
@@ -76,6 +81,7 @@ asked; and .gragas/state.json, what this machine found, when there
 is something new.
 
   gragas check
+  gragas check --ci
   gragas check --json`
 
 // noBook is what a refused run says beside the reason.
@@ -125,6 +131,7 @@ func New(s kit.Session) *cobra.Command {
 		},
 	}
 	c.Flags().String(runPointFlag, "", kit.RunPointUsage())
+	c.Flags().Bool(ciFlag, false, "fail where the release is not installed, as a CI job has to")
 	return c
 }
 
@@ -172,11 +179,11 @@ func inProject(cmd *cobra.Command, s kit.Session) (bool, error) {
 	if !pinned {
 		return false, nil
 	}
-	at, err := runPointOf(cmd)
+	run, err := runOf(cmd)
 	if err != nil {
 		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: err.Error()})) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 	}
-	p, ref, err := s.CheckProject(ctx, at)
+	p, ref, err := s.CheckProject(ctx, run)
 	return true, s.Exit(runProject(s, p, ref, err)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 }
 

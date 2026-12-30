@@ -46,7 +46,7 @@ Facets (each with the reason it holds):
 | `test-selection` | no | the full suite runs whole at every push [tests.selection.1] |
 | `field-traffic`, `capability-role`, `no-readers`, `not-lock-owner`, `no-retry` | no | no subject in gragas, or they remove nothing (`no-retry` is a daemon-part facet) |
 
-Three active rules have no subject under these facts: store.state-files.6, cli.errors.5 and cli.config.9. The engine runs its own rulebook's `check` in its gate (section 13).
+Three active rules have no subject under these facts: store.state-files.6, cli.errors.5 and cli.config.9. The engine is to run its own rulebook's `check` in its gate (section 13); today that member runs nothing.
 
 ### 1.2 Published packages and the `library` kind
 
@@ -263,6 +263,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `release/` | a rulebook | retired: the layout of older releases; a release that has the folder is refused |
 | `changelog.json` | a rulebook | a file of the rulebook's release folder |
 | `health.json` | a rulebook | a file of the rulebook's release folder |
+| `checksums.txt` | a release of gragas | the sha256 of each of its archives, beside them on the release page |
 | `holds.json` | a project | the copy of its `.gragas/holds.json` that a host lays beside the explorer's page (spec S38) |
 | `proof.json` | a rulebook | a file of the rulebook's release folder |
 | `checkers.jsonl` | a rulebook | a file of the rulebook the engine works on |
@@ -643,7 +644,7 @@ The per-machine tools file (A8) is one JSON object, `<config>/gragas/tools.json`
 - **Crash injection** on every writing command (5.2) [store.recovery.2], in the release tier.
 - **Plants.** Every check in the engine's gate ships a planted violation, a clean control and a refusal case; every plugin ships a planted output and proves it with `gragas plugin test`; a gate fails closed on a missing tool or empty input [gates.plants.1, gates.plants.5].
 - **The explorer.** Component tests in a real browser engine, Chromium and WebKit, in light and dark, through one render harness [react.testing.1, web.testing.15, web.testing.1, web.testing.2]; a journey fails on any console error or unhandled rejection, with a shrink-only allow list [web.testing.10]; the accessibility engine on every view; the formatter's golden table shared with Go; a consumer-driven field list against the schema.
-- **The engine passes its own rulebook's gates.** The engine's repository is a project: it pins the owner's rulebook, `task pre-push` runs the pinned tools' presets and the engine's own `check` with the binary built from the tree, and the layer table, the closure test and the structure test hold the rest [gates.command.1, gates.command.2]. The gate imports nothing from the code it judges and reaches it only through the built binary [gates.own-rules.6].
+- **The engine is held to its own rulebook's gates.** The engine's repository is a project: it pins the owner's rulebook, `task full` compares the pinned tools' presets on GitHub Actions, its `self-check` member is to run the engine's own `check` with the binary built from the tree and runs nothing today, and the layer table, the closure test and the structure test hold the rest [gates.command.1, gates.command.2]. The gate imports nothing from the code it judges and reaches it only through the built binary [gates.own-rules.6].
 - **The docs rules.** Printed text, the handbook and the README carry no code identifier, no internal jargon from the listed set and no rule or decision id; the messages module and the handbook are the two places under that check [docs.glossary.4]. British English against the project word list, no em dash and no semicolon in printed text, sentence-case headings [docs.spelling.1, docs.spelling.2, docs.voice.1]. A change to a flag, an exit word, a `--json` field, a config key or a written file touches its doc in the same commit, read from the registry's committed command table and the settings schema [docs.samples.3]; a code fence in a doc compiles [docs.samples.1]. Every document in `docs/` carries type, status and as-of, and a decision is superseded by number and never edited [docs.freshness.1, docs.freshness.5].
 
 **Tiers and the budget.** `Taskfile.yml` holds four tiers, `task pre-commit`, `task pre-push`, `task full` and `task release`. Each ends on `hatch budget` (a go tool of `tools/go.mod`), which judges the tier's wall time against its row of `gate/budgets.yaml` and fails over it; a check that grows past it moves to a later tier, never gets skipped (A43) [gates.hooks.4].

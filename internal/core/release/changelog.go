@@ -280,8 +280,10 @@ func (b *builder) bindingChange(r RuleDiff, bd BindingDiff) (model.ChangeKind, A
 			return model.ChangeTightened, ActionTrialNoWarning, "A rule is on trial, and its tool has no warning level now, so it fails as an error."
 		}
 		return model.ChangeTightened, ActionRecheck, "A check is stricter."
-	case BindingLoosened, BindingCannotCompare:
+	case BindingLoosened:
 		return model.ChangeWeakened, ActionReview, "A check is looser."
+	case BindingCannotCompare:
+		return model.ChangeWeakened, ActionReview, "A check changed, and gragas can't tell whether it is stricter or looser."
 	case BindingMoved:
 		return model.ChangeChanged, ActionRecheck, "A check moves to another entry of the same tool."
 	case BindingRemedy:

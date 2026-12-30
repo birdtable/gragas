@@ -125,8 +125,9 @@ type GateFinding struct {
 	Rule RuleID   `json:"rule,omitempty"`
 	Finding
 	// Advisory says this one finding of a kind that fails a project's check
-	// is only printed: its rule is no must rule in force, or what it says is
-	// missing is not what holds the project.
+	// is only printed: its rule is no must rule in force, what it says is
+	// missing is not what holds the project, or nothing is installed and the
+	// check was not run with --ci.
 	Advisory bool `json:"-"`
 }
 
@@ -139,7 +140,8 @@ func failingKinds() []GateKind {
 		GateInstalledFileDiffers, GateBaselinePastZeroBy, GateBaselineGrown, GateProjectCheckMissing,
 		GateRenderingEdited, GateRenderingMissing, GateWiringMissing, GatePlacedOutOfDate, GateNotJudged,
 		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedRunMissing, GateRecordedAskWeakened,
-		GateCheckPublisher, GatePackageNotTaken, GateLockChanged, GateReleaseNotHeld}
+		GateCheckPublisher, GatePackageNotTaken, GateLockChanged, GateNoBuildInstalled, GatePackageNotThere,
+		GateReleaseNotHeld}
 }
 
 // Fails says whether f ends a project's check on findings.
@@ -257,7 +259,8 @@ const (
 	// GateNoBuildInstalled is a project with a lock and no installed build of
 	// the release, where a tool reads its release from one: its plugin says
 	// where a build lies and builds nothing. It names those tools and says that
-	// no installed file was held to the lock.
+	// no installed file was held to the lock. It is also a release that is not in
+	// the releases cache, with no package installed. It fails with --ci alone.
 	GateNoBuildInstalled GateKind = "no-build-installed"
 	// GateUnreadRecord is a waivers, baselines or exemptions file of a form
 	// that is not read, in the project.
@@ -310,9 +313,12 @@ const (
 	GatePackageNotTaken GateKind = "package-not-taken"
 	// GatePackageNotThere is a lock that names the place of an installed
 	// package where nothing is: a project whose packages are not installed yet.
+	// It fails with --ci alone.
 	GatePackageNotThere GateKind = "package-not-there"
 	// GateLockChanged is a lock whose fingerprint is not the merge base's, its
-	// release and version the same: one release has one fingerprint.
+	// release and version the same, or whose gragas row lost its release or
+	// holds it to other sums: one release has one fingerprint and one set of
+	// sums.
 	GateLockChanged GateKind = "lock-changed"
 	// GateReleaseNotHeld is a tool whose CI line runs a file of the installed
 	// release, and a check that could not hold that copy to the lock. It always
@@ -496,9 +502,22 @@ type ProjectCheck struct {
 	// installed build, or because a tool's build failed, which the closing line
 	// counts.
 	Unread []RuleID `json:"-"`
+	// NotInstalled is set where the release should be installed here and is not.
+	NotInstalled *NotInstalled `json:"nothing_installed,omitempty"`
 	// Holds is how far the project holds its rules, as this check found it;
 	// nil when not every tool's plugin could be asked.
 	Holds *HoldsRecord `json:"-"`
+}
+
+// NotInstalled is a check that found nothing of the release where the project
+// should have it installed.
+type NotInstalled struct {
+	// Said is the sentence the run says first.
+	Said string `json:"said"`
+	// NoRule is true where the release could not be read, so no rule was checked.
+	NoRule bool `json:"no_rule_checked"`
+	// Next is the line that mends it, "" where none is known.
+	Next string `json:"next,omitempty"`
 }
 
 // SuppressedRule is how often a project silences one rule in its tools' own

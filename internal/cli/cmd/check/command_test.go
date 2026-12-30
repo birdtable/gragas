@@ -56,6 +56,8 @@ type inBook struct {
 	projectAsked *bool
 	// point is the run point the check was told
 	point *model.RunPoint
+	// ci is whether it was told --ci
+	ci *bool
 }
 
 func (s inBook) JSON() bool                                  { return s.json }
@@ -67,8 +69,8 @@ func (s inBook) Exit(int) error                              { return nil }
 func (s inBook) End(e kit.Ending) int                        { *s.ended = e; return 0 }
 func (s inBook) HoldsRulebook(context.Context) (bool, error) { return s.here, nil }
 func (s inBook) HoldsPin(context.Context) (bool, error)      { return s.pinned, nil }
-func (s inBook) CheckProject(_ context.Context, at model.RunPoint) (model.ProjectCheck, *model.Refusal, error) {
-	*s.projectAsked, *s.point = true, at
+func (s inBook) CheckProject(_ context.Context, run kit.CheckRun) (model.ProjectCheck, *model.Refusal, error) {
+	*s.projectAsked, *s.point, *s.ci = true, run.At, run.CI
 	return s.project, s.projectRef, s.projectErr
 }
 func (s inBook) CheckRulebook(context.Context) (model.RulebookCheck, *model.Refusal, error) {
@@ -78,7 +80,7 @@ func (s inBook) CheckRulebook(context.Context) (model.RulebookCheck, *model.Refu
 
 // newInBook is an inBook whose rulebook's check answers with nothing found.
 func newInBook() inBook {
-	return inBook{asked: new(bool), ended: &kit.Ending{}, written: new(any), encoded: new([]byte), projectAsked: new(bool), point: new(model.RunPoint)}
+	return inBook{asked: new(bool), ended: &kit.Ending{}, written: new(any), encoded: new([]byte), projectAsked: new(bool), point: new(model.RunPoint), ci: new(bool)}
 }
 
 // runCheck runs check over s with args.

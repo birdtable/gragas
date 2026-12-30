@@ -1046,7 +1046,7 @@ tasks:
   # exemption self-gates-command-1-full-check waited for. It approves plugins, so like generated-presets it runs on
   # GitHub Actions alone: anywhere else gragas-dev leaves it out and says so.
   self-check:
-    desc: gragas check holds this project to its pinned rulebook, fetched into a state and cache folder of this run alone
+    desc: "Runs nothing while plugins/lock.json is absent; else gragas check holds this project to its pinned rulebook, fetched into a state and cache folder of this run alone"
     cmds:
       - cmd: "{{.GATE}} self-check"
         timeout: 10m

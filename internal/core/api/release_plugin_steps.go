@@ -15,12 +15,14 @@ import (
 	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
+	"github.com/birdtable/gragas/internal/pathglob"
 	"github.com/birdtable/gragas/internal/pluginbundle"
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// pluginSteps is how the plugins a release of book would ship differ from
-// those in the folder of the last release.
+// pluginSteps is how the plugins a release of book would ship, and the inputs
+// their presets are built from, differ from those in the folder of the last
+// release.
 func pluginSteps(ctx context.Context, p port.Ports, ask ReleaseAsk, book model.Book) (steps []release.PluginStep, err error) {
 	before, err := previousPluginFiles(p, ask.Previous)
 	if err != nil {
@@ -43,7 +45,66 @@ func pluginSteps(ctx context.Context, p port.Ports, ask ReleaseAsk, book model.B
 	if err != nil {
 		return nil, err
 	}
-	return release.PluginSteps(before, append(now, harnesses...)), nil
+	inputs, err := inputSteps(p, ask, served)
+	if err != nil {
+		return nil, err
+	}
+	return append(release.PluginSteps(before, append(now, harnesses...)), inputs...), nil
+}
+
+// inputSteps is how the inputs of the plugins served, as the rulebook holds
+// them, differ from those in the folder of the last release. That folder holds
+// a tool's preset files and its inputs together: a file there that the manifest
+// names as an input, or that no pattern of its preset files matches, is an input. A tool that is served no
+// longer is a step of its plugin.
+func inputSteps(p port.Ports, ask ReleaseAsk, served map[string]port.Plugin) ([]release.PluginStep, error) {
+	root, name, err := openTyped(p.Tree, "previous release", ask.Previous)
+	if err != nil {
+		return nil, err
+	}
+	old := p
+	old.Tree = typedTree{Tree: p.Tree, dir: name}
+	var before, now []model.File
+	for _, tool := range slices.Sorted(maps.Keys(served)) {
+		build := served[tool].Manifest().Build
+		inputs, err := presetInputs(p, ask.Root, tool, build.Inputs)
+		if err != nil {
+			return nil, err
+		}
+		for _, in := range inputs {
+			now = append(now, model.File{Path: path.Join(presetsDir, tool, in.Path), Data: []byte(*in.Data.Text)})
+		}
+		var presets []pathglob.Glob
+		for _, n := range build.Names {
+			g, err := pathglob.Parse(n)
+			if err != nil {
+				return nil, fmt.Errorf("the plugin of %s names a preset file that is no pattern: %w", tool, err)
+			}
+			presets = append(presets, g)
+		}
+		at := path.Join(presetsDir, tool)
+		held, err := filesBelow(old, root, at, at)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read the previous release's preset inputs: %w", err)
+		}
+		for _, f := range held {
+			rel := strings.TrimPrefix(f.Path, at+"/")
+			if oldInput(rel, build.Inputs, presets) {
+				before = append(before, f)
+			}
+		}
+	}
+	return release.InputSteps(before, now), nil
+}
+
+// oldInput says whether rel, a tool's file in the folder of the last release, is
+// an input: one the manifest names is, whatever pattern of a preset file matches
+// it.
+func oldInput(rel string, inputs []string, presets []pathglob.Glob) bool {
+	return slices.Contains(inputs, rel) || !slices.ContainsFunc(presets, func(g pathglob.Glob) bool { return g.Match(rel) })
 }
 
 // previousPluginFiles are the plugin files of the release folder at dir, none where
@@ -110,8 +171,8 @@ func guideSteps(p port.Ports, ask ReleaseAsk, dir string, s, last model.Structur
 	return release.GuideSteps(before, now), nil
 }
 
-// shippedSteps is what differs of the plugins, the checker code and the guides
-// draft ships from those of prev, none for a first release.
+// shippedSteps is what differs of the plugins, their inputs, the checker code
+// and the guides draft ships from those of prev, none for a first release.
 func shippedSteps(ctx context.Context, p port.Ports, ask ReleaseAsk, dir string, draft model.Bundle, prev *model.Bundle) ([]release.PluginStep, error) {
 	if prev == nil {
 		return nil, nil

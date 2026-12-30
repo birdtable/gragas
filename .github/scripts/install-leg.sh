@@ -280,7 +280,8 @@ cd "$project"
 # The release ships a plugin, and init builds no file of one this machine has not approved: the first
 # init ends 4 and writes nothing of the project, and leaves the release in the releases cache, which
 # the approval below reads.
-pin_to_book=(init --kind project --rulebook example --from "$work/book.git" --version 1.0.0 --parts go --apply)
+# The lock's gragas row is written from the checksums.txt the archive was held to above.
+pin_to_book=(init --kind project --rulebook example --from "$work/book.git" --version 1.0.0 --parts go --gragas-checksums "$DIR/checksums.txt" --apply)
 c=0
 refused=$(gragas "${pin_to_book[@]}" 2>&1) || c=$?
 printf '%s\n' "$refused"

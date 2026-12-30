@@ -60,7 +60,11 @@ func servePresetsProviding(t *testing.T, dir string, do func(args ...string) res
 	if strings.Contains(wiring, `"extends": false`) {
 		own = `, "own": "project.conf"`
 	}
-	manifest := `{"contract": 4, "needs": [], "kind": "tool", "name": "` + name + `", "version": "1.0.0", "tool": "golangci-lint", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": [` + provides + `], ` + wiring + `, "warning": false, ` +
+	needs := ""
+	if strings.Contains(wiring, `"judges"`) {
+		needs = `"judges"`
+	}
+	manifest := `{"contract": 4, "needs": [` + needs + `], "kind": "tool", "name": "` + name + `", "version": "1.0.0", "tool": "golangci-lint", "tool_versions": ">=1.0.0 <2.0.0", "targets": ["source"], "provides": [` + provides + `], ` + wiring + `, "warning": false, ` +
 		`"programs": [{"id": "golangci-lint", "path": "bin/golangci-lint", "version_argv": ["--version"], "versions": ">=1.0.0 <2.0.0"}], "build": {"requires": [], "names": ["` + presetFile + `"], "inputs": [], "mark": true` + own + `}, "wasm": "` + sha256Of(module) + `"}` + "\n"
 	from := path.Join("author", name, "1.0.0")
 	folder := filepath.Join(dir, filepath.FromSlash(from))

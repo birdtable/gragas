@@ -38,7 +38,17 @@ func anewProject(t *testing.T, pin string, more map[string]string) (j *journalPr
 		t.Fatalf("init ends %d\n%s", code, j.told())
 	}
 	lock = j.file(agentLockPath)
-	files := map[string]string{".git": "gitdir: x\n", pinPath: pin, agentLockPath: lock, "places.json": `{"places":{"bus":"nats"}}` + "\n"}
+	older := lock
+	for _, r := range [][2]string{
+		{`"format":4`, `"format":3`},
+		{`"gragas":{"sums":{"darwin_arm64":"","linux_amd64":"","linux_arm64":"","windows_amd64":""},"version":""},`, ""},
+	} {
+		if strings.Count(older, r[0]) != 1 {
+			t.Fatalf("the lock holds %q %d times, want once:\n%s", r[0], strings.Count(older, r[0]), older)
+		}
+		older = strings.Replace(older, r[0], r[1], 1)
+	}
+	files := map[string]string{".git": "gitdir: x\n", pinPath: pin, agentLockPath: older, "places.json": `{"places":{"bus":"nats"}}` + "\n"}
 	maps.Copy(files, more)
 	j.sc.out.Seed(".", files)
 	w := j.sc.out
@@ -77,6 +87,7 @@ func wayOut(t *testing.T) string {
 func overUnlisted() map[string][]string {
 	return map[string][]string{
 		"check":               {"check"},
+		"check --ci":          {"check", "--ci"},
 		"status":              {"status"},
 		"init":                {"init", "--kind", "project"},
 		"init, every flag":    anewInit("t2:" + strings.Repeat("0", 64)),
@@ -152,6 +163,28 @@ func TestAPinWithNoRulebooksEndsOnOneWayOut(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestAChangedPlacedFileHidesNoWayOutOfAPin: over a pin with no rulebooks member
+// beside a placed file someone changed, init ends on the way out of the pin.
+//
+// Risk: it names preset --fresh, which refuses the same pin.
+func TestAChangedPlacedFileHidesNoWayOutOfAPin(t *testing.T) {
+	t.Parallel()
+	const placed, none = ".gragas/presets/helper/a.conf", `"tools":[]`
+	j, lock, _ := anewProject(t, unlistedPin(lineFrom), nil)
+	if strings.Count(lock, none) != 1 {
+		t.Fatalf("the lock holds %q %d times, want once:\n%s", none, strings.Count(lock, none), lock)
+	}
+	lock = strings.Replace(lock, none, `"tools":[{"digest":"sha256:`+strings.Repeat("0", 64)+`","path":"`+placed+`"}]`, 1)
+	j.sc.out.Seed(".", map[string]string{".git": "gitdir: x\n", pinPath: unlistedPin(lineFrom), agentLockPath: lock, placed: "mine\n"})
+	told, shown := len(j.told()), len(sayOf(j))
+	j.p.Args = []string{"init", "--kind", "project"}
+	code := j.run()
+	said := j.told()[told:] + sayOf(j)[shown:]
+	if way := wayOut(t); code != exit.NotReady || !strings.Contains(said, way) || strings.Contains(said, "preset --fresh") {
+		t.Errorf("exit %d, want not ready on the way out of the pin alone:\n%s", code, said)
 	}
 }
 

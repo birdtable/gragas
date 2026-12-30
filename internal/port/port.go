@@ -524,7 +524,7 @@ type Lock interface {
 // History reads a repository's own history, read-only. A rev is a tag, a
 // commit or a branch name; "" is the index.
 //
-// Every History of this module also answers Bases(ctx context.Context,
+// Every History of this module that reads git also answers Bases(ctx context.Context,
 // root model.Root, a, b string) ([]string, error): the full object name of
 // every merge base of revs a and b, sorted, as git merge-base --all names
 // them, one where Base answers one, more than one after a criss-cross
@@ -566,6 +566,13 @@ type Lock interface {
 // with one. No program the repository names runs and nothing is written. It
 // is a capability as Bases is: a recorded run is held to the tree it answers,
 // and no such run is judged without it.
+//
+// Every History of this module also answers WorkPaths(ctx context.Context,
+// root model.Root) ([]string, error): the path from root of every file below
+// it that the index holds or that is untracked and not ignored, sorted. root
+// may be a folder of its repository and HEAD may name no commit. No
+// configuration of the account's has a say. It is a capability as Bases is:
+// what asks it takes every file for present without an answer.
 type History interface {
 	// Base answers the full object name of the merge base of revs a and b.
 	// Histories with no common commit, or with more than one merge base, are

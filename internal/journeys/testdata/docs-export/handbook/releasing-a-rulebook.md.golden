@@ -42,6 +42,10 @@ git push origin HEAD v1.0.0
 
 For the next release, give `--previous` the folder of the last one; gragas computes the version.
 
+A must that is weakened makes the release a major, and a check of it that is looser, or that gragas can't compare with the old one, is such a weakening. Where the rule is on trial in both releases, a check like that is a minor.
+
+A file under `presets/` that a plugin builds its preset from is compared with the last release's too. One that is new, has other contents or is no longer shipped makes the release a minor at least, and the changelog names it by its path. gragas can't tell which way such a file moved.
+
 ## What can stop you
 
 - git is not named: not ready. Set `programs.git`, or `GRAGAS_GIT`.
