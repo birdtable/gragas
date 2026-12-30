@@ -38,14 +38,15 @@ func TestTheListNamesEachWayARuleStandsOnceWithItsReason(t *testing.T) {
 	}
 	pin := read(t, dir, filepath.Join(".gragas", "pin.json"))
 	write(t, dir, filepath.Join(".gragas", "pin.json"), strings.TrimSuffix(pin, "}\n")+`,"skip":[{"rule":"base.errors.2"}]}`+"\n")
-	write(t, dir, "standin.conf", "errcheck info\n")
+	// The project's own lines: a config at the root is a finding of its own.
+	put(t, dir, map[string]string{".gragas/presets/standin/project.conf": "errcheck info\n"})
 	gitIn(t, dir, env, "init", "-q")
 	gittest.SetConfig(t, dir, "gc.auto", "0")
 	gittest.SetConfig(t, dir, "maintenance.auto", "false")
 
 	wants := map[string]struct{ state, text string }{
-		"base.errors.1": {"", "own line weaker than the release at standin.conf:1"},
-		"base.errors.2": {"left_out", "left out; skipped in .gragas/pin.json"},
+		"base.errors.1": {"", "own line weaker than the release at .gragas/presets/standin/project.conf:1"},
+		"base.errors.2": {"left_out", "left out; skipped in ."},
 		"base.naming.1": {"waiting", "waiting, layers"},
 		"go.errors.1":   {"not_taken", "not taken"},
 	}
@@ -89,12 +90,12 @@ func TestTheListNamesEachWayARuleStandsOnceWithItsReason(t *testing.T) {
 		}
 		switch r.Rule {
 		case "base.errors.1":
-			if len(r.Differences) != 1 || r.Differences[0].Kind != "own_line" || r.Differences[0].Word != "weaker" || r.Differences[0].Path != "standin.conf" {
-				t.Errorf("base.errors.1 differs by %+v, want the weaker line of standin.conf", r.Differences)
+			if len(r.Differences) != 1 || r.Differences[0].Kind != "own_line" || r.Differences[0].Word != "weaker" || r.Differences[0].Path != ".gragas/presets/standin/project.conf" {
+				t.Errorf("base.errors.1 differs by %+v, want the weaker line of the project's own lines", r.Differences)
 			}
 		case "base.errors.2":
-			if len(r.Differences) != 1 || r.Differences[0].Path != ".gragas/pin.json" {
-				t.Errorf("base.errors.2 differs by %+v, want the skip line of the pin", r.Differences)
+			if len(r.Differences) != 1 || r.Differences[0].Path != "." {
+				t.Errorf("base.errors.2 differs by %+v, want the skip of the whole project", r.Differences)
 			}
 		case "base.naming.1":
 			if r.Why != "layers" {

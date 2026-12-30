@@ -19,7 +19,7 @@ import (
 // what is needed: a file in a format newer than this engine reads ends "not
 // ready", naming both versions (store.schemas.2). The root ends the run on the
 // word, exit code 4.
-var ErrNotReady = errors.New("not ready")
+var ErrNotReady = port.ErrNotReady
 
 // ErrNoBook is a repository with no rulebook.json, and ErrTwoBooks one with
 // more than one.

@@ -248,11 +248,14 @@ func failed(s kit.Session, err error) int {
 // the edit to make as its line.
 func notReady(s kit.Session, err error) int {
 	next, plugin := coreapi.PluginNext(err)
+	ref, refused := coreapi.AsRefusal(err)
 	switch {
 	case plugin:
 		return s.End(kit.Ending{Word: model.NotReady, What: "the rulebook could not be checked: " + err.Error(), Next: next, Prose: coreapi.PluginProse(err)})
 	case coreapi.IsOpenRecord(err):
 		return s.End(kit.Ending{Word: coreapi.OpenWord(err), What: coreapi.Reason(err), Next: coreapi.OpenNext(err)})
+	case refused && errors.Is(err, coreapi.ErrNotReady): // the machine's, with the step that mends it
+		return s.End(kit.Ending{Word: ref.Word(), What: ref.Observed(), Steps: ref.Steps()})
 	case errors.Is(err, coreapi.ErrNotReady):
 		return s.End(kit.Ending{Word: model.NotReady, What: coreapi.Reason(err), Next: cmp.Or(coreapi.ProjectNext(err, "gragas check", s.Line), "gragas version")})
 	}

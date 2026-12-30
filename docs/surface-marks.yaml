@@ -1158,3 +1158,5 @@ changes:
     reason: "model.GateFinding says with New that a finding is of a weaker line the project record does not hold, so a check fails on it, hidden from the JSON, experimental"
   - step: "c82a3ec82a30a8f54bdbc26ba1640ad8a43b89c807692e4f8015a825b7dcad23"
     reason: "model.GateFinding gains Recorded, which says that the record of the project holds the weaker line a finding is of, so that --fail-on does not end on it, and Asked and New stand in it side by side. None of them is in the JSON. Internal."
+  - step: "ec91a889900adff28120f592c6fe480bb7298e6c9f314e81787f3a8c312c8dd2"
+    reason: "port gains ErrNotReady, which an error matches when this machine is not set up for what was asked, so the store refuses a temp folder whose path the database takes in no file's name. The core's error of that name is the same value. Internal."

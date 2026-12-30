@@ -166,6 +166,9 @@ func (c *Cache) load(ctx context.Context, key string, l query.Limits, fresh load
 	if ended := ctx.Err(); ended != nil {
 		return nil, errors.Join(fmt.Errorf("store: load: %w", ended), err)
 	}
+	if errors.Is(err, port.ErrNotReady) { // the copy is not at fault, and no other would open
+		return nil, err
+	}
 	if !errors.Is(err, errNoCopy) {
 		c.report("a speed copy is passed over and built again", err)
 	}
@@ -303,6 +306,9 @@ func (c *Cache) open(ctx context.Context, folder, name string, l query.Limits) (
 			err = errors.Join(err, remove())
 		}
 	}()
+	if err := openable(dir); err != nil {
+		return want, nil, err
+	}
 	if c.reading != nil {
 		c.reading(dir)
 	}

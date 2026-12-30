@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:b53c59cbbe562ff643beed48e3dbc5ef51ff10d0bde447cd73ab42b610ceeee6`
+Listing digest: `sha256:65033e6a58864d29b9aff3c0bb958b81a7e11d873117d001cac6b43e95ba313f`
 
-Listing sum: `81cb372927a990a424a8268565885c263816b655f9dd58ff2f1b0a19d6cd01bc`
+Listing sum: `6e5cdfb2b7b47096a5c91c182c86a431ef4044c2990ea780a79a44a607f98f8e`
 
 ## internal/port
 
-197 exported names.
+198 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -60,6 +60,7 @@ Listing sum: `81cb372927a990a424a8268565885c263816b655f9dd58ff2f1b0a19d6cd01bc`
 - `ErrNotInstalled` (var) **internal** - ErrNotInstalled is what Open's error matches for a ref no plugin is installed under: the caller's mistake, never a plugin's answer.
 - `ErrNotOwned` (var) **internal** - ErrNotOwned is a file outside the roots that the owned read refuses: another account owns it or can write it, or it is not a regular file this account may read whole.
 - `ErrNotOwner` (var) **internal** - ErrNotOwner is what Writer.Replace's and Lock.Take's error matches when the folder they write in by its path, the root or the state folder, is owned by another account than the one this process runs as, root included: its owner could swap a folder on that path while the write goes, and carry it out of the folder.
+- `ErrNotReady` (var) **internal** - ErrNotReady is what an error matches when this machine is not set up for what was asked, and its words say what to set.
 - `ErrNotSelect` (var) **internal** - ErrNotSelect is what Rulebook.Select's error matches when the text it is given is anything but one SELECT (or WITH ...
 - `ErrOldList` (var) **internal** - ErrOldList is what Medium.Withdrawn's error matches when the source holds its withdrawn list as withdrawn.yaml, which is not read, and holds no withdrawn.json: what it withdraws is not known.
 - `ErrOtherFiles` (var) **internal** - ErrOtherFiles is what Medium.Fill's error matches when the files handed to it have another fingerprint than the one asked for: nothing was placed.
@@ -2684,3 +2685,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `088d57b8a42f4429177f0c0ebd430dd4d30f513a7f6acacc7b3f35e8a5dbbeeb` check takes --fail-on again, in a project alone and only to add: it names a kind of finding that a check only lists. ProjectAsk and kit.CheckRun carry the kinds, GateFinding gains Asked, which is not in the JSON, model.SoftenedKinds names the kinds that only a must rule ends on, and project.CheckInCI is the CI line's check. No document changes its form.
 - step `2e489a638b9fa314f1998b2d64f510391618c57003fca72f587a034bdaf46a41` model.GateFinding says with New that a finding is of a weaker line the project record does not hold, so a check fails on it, hidden from the JSON, experimental
 - step `c82a3ec82a30a8f54bdbc26ba1640ad8a43b89c807692e4f8015a825b7dcad23` model.GateFinding gains Recorded, which says that the record of the project holds the weaker line a finding is of, so that --fail-on does not end on it, and Asked and New stand in it side by side. None of them is in the JSON. Internal.
+- step `ec91a889900adff28120f592c6fe480bb7298e6c9f314e81787f3a8c312c8dd2` port gains ErrNotReady, which an error matches when this machine is not set up for what was asked, so the store refuses a temp folder whose path the database takes in no file's name. The core's error of that name is the same value. Internal.
