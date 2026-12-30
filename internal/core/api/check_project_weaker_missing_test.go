@@ -47,8 +47,9 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 		unread  []plugin.Unread
 		unseen  []plugin.Unread
 		listed  bool
-		upgrade bool // the weaker line's finding names upgrade
-		waits   bool // the check ends not ready, over an entry nobody judged
+		upgrade bool          // the weaker line's finding names upgrade
+		waits   bool          // the check ends not ready, over an entry nobody judged
+		refuses plugin.Target // the target whose entries the plugin does not give
 	}{
 		"recorded":                                 {record: recorded, listed: true},
 		"recorded, two entries of which a off":     {record: recorded, bundle: secondKey("b"), listed: true},
@@ -60,7 +61,8 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 		"the placed file not as built":             {record: recorded, have: presetKeys},
 		"a file not read":                          {record: recorded, unread: []plugin.Unread{{File: ownAt, Why: "it does not parse"}}},
 		"a file seen in part":                      {record: recorded, unseen: []plugin.Unread{{File: ownAt, Why: "a part from a package"}}},
-		"one entry at two targets, one not judged": {record: recorded, bundle: boundAt("config", "a")},
+		"one entry at two targets, off at both":    {record: recorded, bundle: boundAt("config", "a"), listed: true},
+		"one entry at two targets, one not judged": {record: recorded, bundle: boundAt("config", "a"), refuses: "config", waits: true},
 		"a second entry off with no line":          {record: recorded, own: "a off\nb off\n", bundle: secondKey("b")},
 		"a second entry nobody could judge":        {record: recorded, bundle: secondKey("c"), waits: true},
 		"no record, a second entry not judged":     {bundle: secondKey("c")},
@@ -91,6 +93,13 @@ func TestAMissingRuleIsListedOnlyWhereRecordedLinesExplainIt(t *testing.T) {
 			got, _, err := placedProject{own: own, have: c.have, files: files, install: func(w *porttest.World, root model.Root) *porttest.StandinPlugin {
 				p := readsPlaced(w, root)
 				p.Facts.Needs = append(p.Facts.Needs, plugin.FeatureCompareUnseen)
+				answer := p.OnEntries
+				p.OnEntries = func(in plugin.EntriesRequest) (plugin.EntriesResponse, error) {
+					if c.refuses != "" && in.Target == c.refuses {
+						return plugin.EntriesResponse{}, &plugin.CallError{Code: plugin.CodeUnsupported, Message: "no entries of that target"}
+					}
+					return answer(in)
+				}
 				p.OnCompare = func(plugin.CompareRequest) (plugin.CompareResponse, error) {
 					return plugin.CompareResponse{Lines: lines, Missing: []plugin.Missing{{Rule: "go.errors.9", Folders: missing}}, Unread: c.unread, Unseen: c.unseen}, nil
 				}
