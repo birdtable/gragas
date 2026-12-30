@@ -290,7 +290,7 @@ jobs:
     env:
       GRAGAS_GIT: /usr/bin/git
     steps:
-      - uses: actions/checkout@<a full commit sha>
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -345,7 +345,7 @@ jobs:
           GRAGAS_BASE_REF: origin/${{ github.base_ref || github.event.repository.default_branch }}
 ```
 
-Two values are typed by a person: the full commit sha of the checkout action, and the digest the plan printed. The install step reads the version and the sum of gragas from the project's `.gragas/lock.json`, and never takes a sum from the release it downloads. Where the lock has no `gragas` row, the runner has no `jq`, the download fails, the sum is another or the runner is of another kind, the step ends as an error and nothing is unpacked. `gragas upgrade` writes the row from the release's `checksums.txt`, named with `--gragas-checksums`. `gragas check --ci` fails where the release the project pins is not installed. Without `--ci`, a check that finds nothing of the release says that no rule was checked and ends with exit 0, but with exit 4 where a workflow of the project runs `gragas check` without `--ci` or can't be read, naming the file. A `gragas check` in a script, in the default of a workflow's input, or in a CI whose files gragas doesn't read, isn't seen, so type `--ci` there yourself.
+The actions are shipped with their commits, and `gragas init` puts in the digest where its plan knows it. A person still looks at what the lock's plugins may do (`gragas plugin approve --from-lock`) before saving the file, and fills each place in `< >`. The job installs the project's own packages (`npm ci`, `pnpm install`) after the approval and before `check`, as the same account, and the linters no lock file holds at the version their plugin names: an install script could change the gragas binary or the state folder, so this job trusts the project's locked packages and those linters. The install step reads the version and the sum of gragas from the project's `.gragas/lock.json`, and never takes a sum from the release it downloads. Where the lock has no `gragas` row, the runner has no `jq`, the download fails, the sum is another or the runner is of another kind, the step ends as an error and nothing is unpacked. `gragas upgrade` writes the row from the release's `checksums.txt`, named with `--gragas-checksums`. `gragas check --ci` fails where the release the project pins is not installed. Without `--ci`, a check that finds nothing of the release says that no rule was checked and ends with exit 0, but with exit 4 where a workflow of the project runs `gragas check` without `--ci` or can't be read, naming the file. A `gragas check` in a script, in the default of a workflow's input, or in a CI whose files gragas doesn't read, isn't seen, so type `--ci` there yourself.
 
 `GRAGAS_BASE_REF` names the branch `gragas check` compares with: on a pull request the one it merges into, on a push the default branch. On a push to the default branch itself the merge base is HEAD, which `gragas check` says in a row and is no finding. A pull request can change that line as it can the rest of the workflow, so review a change to it.
 

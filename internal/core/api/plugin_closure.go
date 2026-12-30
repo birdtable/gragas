@@ -50,6 +50,9 @@ type closing struct {
 	// own is set where the manifest does not say config.project: the read is
 	// held to its own files.
 	own *configOnly
+	// untracked is given the first file a step named in full that git does not
+	// track.
+	untracked *error
 }
 
 func (c closing) Run(ctx context.Context, round, step int, s plugin.Step) (plugin.Result, error) {
@@ -94,6 +97,7 @@ func (c closing) mirror(ctx context.Context, glob string) error {
 		c.above = c.own.judge
 		return c.copyAbove(ctx, glob, entries)
 	}
+	c.lookUntracked(glob, entries)
 	if err := c.submodules(g, entries); err != nil {
 		return err
 	}

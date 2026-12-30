@@ -226,13 +226,16 @@ func TestThePointerLineNamesTheFourCommands(t *testing.T) {
 func TestAnInstallIntoTheProjectSaysGragasNeedsOneOutside(t *testing.T) {
 	t.Parallel()
 	const outside = "a shell in the project, run once, to get tool-a for your own runs. gragas starts no program below the project: install one outside it too, and name it under tool-paths in the settings file or in the tools file"
+	named := outside + " /cfg/tools.yaml, which starts with version: 1 and names it under tools as <tool>@<version>: <the program's path>"
 	for name, c := range map[string]struct {
 		grant plugin.Program
 		want  string
+		file  string
 	}{
-		"a script's manifest in the project": {plugin.Program{Script: &plugin.ProgramScript{ID: "tool-a", Manifest: "node_modules/tool-a/package.json"}}, outside},
-		"a path in the project":              {plugin.Program{At: &plugin.ProgramAt{ID: "tool-a", Path: "node_modules/.bin/tool-a"}}, outside},
-		"found on the machine alone":         {plugin.Program{Found: &plugin.ProgramFound{ID: "tool-a"}}, "a shell, run once, to get tool-a"},
+		"this machine's tools file is named": {grant: plugin.Program{At: &plugin.ProgramAt{ID: "tool-a", Path: "node_modules/.bin/tool-a"}}, want: named, file: "/cfg/tools.yaml"},
+		"a script's manifest in the project": {plugin.Program{Script: &plugin.ProgramScript{ID: "tool-a", Manifest: "node_modules/tool-a/package.json"}}, outside, ""},
+		"a path in the project":              {plugin.Program{At: &plugin.ProgramAt{ID: "tool-a", Path: "node_modules/.bin/tool-a"}}, outside, ""},
+		"found on the machine alone":         {plugin.Program{Found: &plugin.ProgramFound{ID: "tool-a"}}, "a shell, run once, to get tool-a", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -242,7 +245,7 @@ func TestAnInstallIntoTheProjectSaysGragasNeedsOneOutside(t *testing.T) {
 			p.Facts.Programs = []plugin.Program{c.grant}
 			w.PluginsOf().Install(string(root), model.PluginRef{Name: "tool-a", Version: "1.0.0"}, p)
 			got, err := coreapi.ProjectWiringOf(t.Context(), w.Ports(), releasedBy(t, w, coreapi.ProjectWiringAsk{
-				Root: root, Tools: []string{"tool-a"}, Ignore: ".gragas/state.yaml", Line: markedLine,
+				Root: root, Tools: []string{"tool-a"}, Ignore: ".gragas/state.yaml", Line: markedLine, ToolsFile: c.file,
 			}))
 			if err != nil {
 				t.Fatal(err)

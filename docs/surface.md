@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:6744757f0b357993fb0d28f3f0feba630ef138ecff6003e68b439a2d7f50e29f`
+Listing digest: `sha256:39c36f0756f19274390b61cb570cdab381edd204f138fbb4ada3a9a1085e8781`
 
-Listing sum: `1e13d8ac10f1713257b48dd64b16ccc92485cbf7adc5bb180d7b3b34a0e028b8`
+Listing sum: `8cdce9deb345b2167aebd6959d183874e1ebb0f35c0054805fd2ce20d71a788a`
 
 ## internal/port
 
@@ -781,7 +781,7 @@ Listing sum: `1e13d8ac10f1713257b48dd64b16ccc92485cbf7adc5bb180d7b3b34a0e028b8`
 - `NewStoredRule` (type) **internal**: `struct{Part, Concern string; Statement string; Strength Strength; Sources []string}` - NewStoredRule is the request of rule new over the store: a draft rule, the next of its concern, proposed and authored.
 - `NewTerm` (type) **internal**: `struct{Slug string; Definition string; Literal string; Files PlanFiles}` - NewTerm is the request of term new: a word the rulebook defines once.
 - `Newest` (func) **internal**: `func(versions []string) string` - Newest is the highest of versions, each major.minor.patch, by number and not by text, or "" for none: 1.10.0 is above 1.9.0.
-- `NotChecked` (type) **internal**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Left *RulesLeft `json:"left,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Next string `json:"-"`; Counted bool `json:"-"`; Msg string `json:"msg"`; Refused bool `json:"-"`} `` - NotChecked is a row of the project check that says something was not judged.
+- `NotChecked` (type) **internal**: `` struct{Tool string `json:"tool,omitempty"`; Bindings int `json:"bindings,omitempty"`; Left *RulesLeft `json:"left,omitempty"`; Contract bool `json:"contract,omitempty"`; Cause GateCause `json:"cause,omitempty"`; Next string `json:"-"`; Counted bool `json:"-"`; Msg string `json:"msg"`; Refused bool `json:"-"`; Untracked string `json:"-"`} `` - NotChecked is a row of the project check that says something was not judged.
 - `NotInstalled` (type) **internal**: `` struct{Said string `json:"said"`; NoRule bool `json:"no_rule_checked"`; Next string `json:"next,omitempty"`} `` - NotInstalled is a check that found nothing of the release where the project should have it installed.
 - `NotRead` (type) **internal**: `` struct{Tool string `json:"tool"`; Why string `json:"why"`} `` - NotRead is a tool whose effective config could not be read, with the reason.
 - `NotReady` (const) **internal**: `Word = "not ready"` - The eight closing words.
@@ -1260,7 +1260,7 @@ Listing sum: `1e13d8ac10f1713257b48dd64b16ccc92485cbf7adc5bb180d7b3b34a0e028b8`
 - `WiringAsValue` (const) **internal**: `WiringHow = "value"` - WiringAsValue sets the value at a place in the file to the text.
 - `WiringAsWords` (const) **internal**: `WiringHow = "words"` - WiringAsWords joins the words of the command line that runs the tool.
 - `WiringCI` (const) **internal**: `WiringKind = "ci"` - WiringCI is the step the CI runs.
-- `WiringFile` (type) **internal**: `` struct{File string `json:"file"`; Text string `json:"text,omitempty"`; Executable bool `json:"executable,omitempty"`; Unknown string `json:"unknown,omitempty"`; Instead bool `json:"instead,omitempty"`} `` - WiringFile is a file whole, made of the lines that go into it: one that is not there yet, or, with Instead, a CI file that is there and does not run the line.
+- `WiringFile` (type) **internal**: `` struct{File string `json:"file"`; Text string `json:"text,omitempty"`; Executable bool `json:"executable,omitempty"`; Unknown string `json:"unknown,omitempty"`; Instead bool `json:"instead,omitempty"`; Approves bool `json:"-"`} `` - WiringFile is a file whole, made of the lines that go into it: one that is not there yet, or, with Instead, a CI file that is there and does not run the line.
 - `WiringHook` (const) **internal**: `WiringKind = "hook"` - WiringHook is a line a hook runs.
 - `WiringHow` (type) **internal**: `string` - WiringHow is how a line goes into its place.
 - `WiringIgnore` (const) **internal**: `WiringKind = "ignore"` - WiringIgnore is a line that keeps the state file, the holds file or the recorded runs out of git.
@@ -2675,3 +2675,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `199ac26cc406d103d314621f47dc61c157d48fde9355d7300e38dfbf055589f3` model gains CauseTaskfile, why a Taskfile that cannot be read ends check not ready: no tier was judged. A new value of cause in check --json, with a Next line of its own. Internal.
 - step `c9f05f1f16e021307e228c06f9e2f6c76df7d187bd9d0b79b788f22927896ad9` model gains CauseVersion, why a must rule's tool installed at a version its plugin does not serve ends check not ready. A new value of cause in check --json, with a Next line of its own; the comment of GateUntestedVersion says that it is left for a tool no must rule stands on. Internal.
 - step `e2316432284951668efdb1415184dce4d876e1b0b984b78849a1799cc565694f` model.WiringLine gains Was, left out when empty: the line it takes the place of, where the two releases of an upgrade ask for it otherwise. upgrade writes it under --json. Internal.
+- step `6ec91132a25440e4233748bf52016babbd65e4fbae3a9968525792ec363a4fd2` model.NotChecked gains Untracked, the file git does not track that the row is about, and model.WiringFile gains Approves, that the file holds the step that approves the plugins by the plan's digest. Neither is written under --json: they choose the words check and init print. Internal.

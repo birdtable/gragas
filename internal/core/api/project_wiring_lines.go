@@ -31,7 +31,7 @@ func toolLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files wire
 	if err != nil {
 		return nil, err
 	}
-	return slices.Concat(setting, install, run), nil
+	return slices.Concat(setting, install, run, toolCILine(tool, m, ask, files)), nil
 }
 
 // toolRunLines is the line that runs tool, none where its plugin gives none, or
@@ -60,7 +60,7 @@ func installLines(tool string, m modelplugin.Tool, ask ProjectWiringAsk, files w
 	if err != nil {
 		return nil, fmt.Errorf("the install outside the project of %s: %w", tool, err)
 	}
-	note := installPlace(tool, m.Programs)
+	note := installPlace(tool, m.Programs, ask.ToolsFile)
 	if len(outside) > 0 {
 		note += ", by the two lines below"
 	}

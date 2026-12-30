@@ -14,6 +14,10 @@ import (
 // ownWorkflow is the GitHub workflow init names for the CI line.
 const ownWorkflow = workflowsFolder + "/gragas.yml"
 
+// OwnWorkflow is the path of the workflow gragas gives whole, by which the
+// text form says why there is none.
+const OwnWorkflow = ownWorkflow
+
 // workflowsThere is what the CI files at places say to a person who sets the
 // project up, added to out: the file ownWorkflow whole, where it is there, was
 // read and no CI file runs the line; the first call without --ci of each; and

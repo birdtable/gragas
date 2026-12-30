@@ -27,6 +27,7 @@ import (
 // are the tools that run only behind the network block.
 func (s *session) projectWiring(ctx context.Context, world port.Ports, form coreapi.ProjectInit, root model.Root, tools []string) (w model.ProjectWiring, behind []string, err error) {
 	ask := coreapi.ProjectWiringAsk{Root: root, Tools: tools, Ignore: config.StateFile, Line: s.line, Tiers: s.p.Tiers, Words: s.p.Readers.Words}
+	ask.ToolsFile = s.p.Config.Path(config.FileTools)
 	ask.Unused = func(tool string) {
 		s.sayReport(tool + ": no part of this project uses it, so no line is printed for it")
 	}
@@ -186,6 +187,9 @@ func wholeFiles(w model.ProjectWiring) []string {
 	for _, f := range w.Files {
 		switch {
 		case f.Text == "":
+			if f.Unknown != "" && f.File == coreapi.OwnWorkflow {
+				out = append(out, f.Unknown)
+			}
 			continue
 		case f.Instead:
 			out = append(out, "Or take the job gragas out of this file and put it in "+f.File+", in place of the job there that runs gragas, or beside its jobs where none does. That file has to start on push and pull_request, and not on pull_request_target or workflow_run; its other jobs stay:")
@@ -196,6 +200,9 @@ func wholeFiles(w model.ProjectWiring) []string {
 			out = append(out, "Or save "+f.File+" whole, and make it executable:")
 		default:
 			out = append(out, "Or save "+f.File+" whole:")
+		}
+		if f.Approves {
+			out = append(out, "It approves the plugins of the lock, and gragas plugin approve --from-lock shows what they may do: look there first.")
 		}
 		out = append(out, wholeFile(f.Text)...)
 	}

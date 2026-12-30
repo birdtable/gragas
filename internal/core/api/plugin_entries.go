@@ -119,6 +119,9 @@ type pluginRead struct {
 	// more are the configs a print reads beside the one named, each in that
 	// one's folder or below it.
 	more []plugin.Config
+	// untracked is given the first file a step of the read named in full that
+	// git does not track.
+	untracked *error
 }
 
 // release gives back a read's scratch folder. The mirror opened it through
@@ -217,6 +220,8 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 	if r.found != nil {
 		r.found(steps.Tool())
 	}
+	var untracked error
+	r.untracked = &untracked
 	got, ran, err := plugins.EntriesRun(ctx, p, r.mirrored(steps, p.Manifest(), name, dir, model.Root(sc.Dir), above), plugin.PlanRequest{
 		ToolVersion: steps.Tool().Version,
 		Scratch:     &sc.Dir,
@@ -224,7 +229,7 @@ func (r pluginRead) entries(ctx context.Context, p port.Plugin, tool string, tar
 		Target:      target,
 	})
 	if err != nil {
-		return plugin.EntriesResponse{}, fmt.Errorf("%s could not read the config: %w", tool, links.saidOf(r.tree, r.root, err))
+		return plugin.EntriesResponse{}, fmt.Errorf("%s could not read the config: %w", tool, links.saidOf(r.tree, r.root, untrackedOver(ctx, err, untracked)))
 	}
 	r.keep(ran)
 	return got, nil
@@ -237,36 +242,13 @@ func (r pluginRead) keep(ran []plugin.Result) {
 	}
 }
 
-// alsoPlaced adds more to what a read places and tells the plugin of, each by its
-// path from the folder dir of the config the read is of, after keep, under the
-// scratch folder's under. A file outside dir has no such path, so the read is
-// refused.
-func alsoPlaced(more []plugin.Config, dir, keep, under string, files []model.File, cfg []plugin.Config) ([]model.File, []plugin.Config, error) {
-	for _, c := range more {
-		at := c.Path
-		if dir != "" {
-			var in bool
-			if at, in = strings.CutPrefix(c.Path, dir+"/"); !in {
-				return nil, nil, fmt.Errorf("%s is not in %s, the folder the config is read in", c.Path, dir)
-			}
-		}
-		at = path.Join(keep, at)
-		if c.Data == nil || c.Data.Text == nil {
-			return nil, nil, fmt.Errorf("%s: the config holds no text", c.Path)
-		}
-		files = append(files, model.File{Path: path.Join(under, at), Data: []byte(*c.Data.Text)})
-		cfg = append(cfg, plugin.Config{Path: at, Data: c.Data})
-	}
-	return files, cfg, nil
-}
-
 // mirrored is steps with the files a read names copied into the scratch folder
 // first: a read of a config, or of the project's own files.
 func (r pluginRead) mirrored(steps port.StepRunner, m plugin.Tool, name, dir string, scratch model.Root, above *aboveConfig) plugins.Runner {
 	if name == "" && !r.project {
 		return steps
 	}
-	c := closing{StepRunner: steps, tree: r.tree, writer: r.writer, history: r.history, root: r.root, dir: dir, scratch: scratch, whole: r.project, above: above}
+	c := closing{StepRunner: steps, tree: r.tree, writer: r.writer, history: r.history, root: r.root, dir: dir, scratch: scratch, whole: r.project, above: above, untracked: r.untracked}
 	if folder, placed := project.PlacedIn(name); placed && !r.project {
 		c.beside = &besidePlaced{dir: folder, config: path.Base(name)}
 	}

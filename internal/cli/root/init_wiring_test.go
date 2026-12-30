@@ -83,6 +83,25 @@ func TestTheWiringBlockNamesTheStepThatSpoilsTheCILine(t *testing.T) {
 	}
 }
 
+// TestTheWiringBlockSaysWhyNoWorkflowAndToLookBeforeApproving: the text says
+// in one line why no whole file is given, and beside a file that approves
+// plugins it says to look at them first, outside the file.
+// Risk: a reason --json alone says, or an approval saved with no look.
+func TestTheWiringBlockSaysWhyNoWorkflowAndToLookBeforeApproving(t *testing.T) {
+	t.Parallel()
+	const why = "no whole workflow: the line of a cannot be written into one"
+	got := wiringBlock(model.ProjectWiring{Files: []model.WiringFile{{File: coreapi.OwnWorkflow, Unknown: why}}})
+	if !slices.Contains(got, why) {
+		t.Errorf("no line says why:\n%s", strings.Join(got, "\n"))
+	}
+	for approves, want := range map[bool]int{true: 1, false: 0} {
+		got := strings.Join(wiringBlock(model.ProjectWiring{Files: []model.WiringFile{{File: "w.yml", Text: "name: gragas\n", Approves: approves}}}), "\n")
+		if n := strings.Count(got, "gragas plugin approve --from-lock shows what they may do: look there first."); n != want {
+			t.Errorf("approves %v: the look is said %d times:\n%s", approves, n, got)
+		}
+	}
+}
+
 // TestEveryKindAndTierOfTheWiringIsInTheGolden: the block's lines cover each
 // kind and each tier the model names, so a kind added without a line breaks
 // here and not in a check that reads it.

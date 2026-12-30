@@ -1,6 +1,9 @@
 package check
 
 import (
+	"slices"
+	"strings"
+
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -43,6 +46,9 @@ func nextOrder() []nextRow {
 // first says the line: its own, or the cause's. A row with no cause is the tool
 // cause, as every row was before the cause was set.
 func nextOf(p model.ProjectCheck) (next, because string) {
+	if add := addThem(p.Unjudged()); add != "" {
+		return add, ""
+	}
 	held := map[model.GateCause]bool{}
 	own := map[model.GateCause]string{}
 	for _, n := range p.Unjudged() {
@@ -77,6 +83,24 @@ func nextOf(p model.ProjectCheck) (next, because string) {
 		return line, because
 	}
 	return first.next, because
+}
+
+// addThem is the line that adds the files to git, where every row of rows is
+// about a file git does not track, and "" where one is about another thing.
+func addThem(rows []model.NotChecked) string {
+	var files []string
+	for _, n := range rows {
+		if n.Untracked == "" {
+			return ""
+		}
+		if !slices.Contains(files, n.Untracked) {
+			files = append(files, n.Untracked)
+		}
+	}
+	if len(files) == 0 {
+		return ""
+	}
+	return "git add -- " + strings.Join(files, " ") + ", then gragas check"
 }
 
 // ownLine is the line of the row n alone, "" where its cause's line does: a

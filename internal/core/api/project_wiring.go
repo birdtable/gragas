@@ -34,6 +34,8 @@ type ProjectWiringAsk struct {
 	// no tool was named: init places their files, so each gets its install line
 	// and no other.
 	OnTrial []string
+	// ToolsFile is the path of this machine's tools file, "" where it has none.
+	ToolsFile string
 	// Ignore is the state file's path, which the config's one path function
 	// names, relative to the project root.
 	Ignore string

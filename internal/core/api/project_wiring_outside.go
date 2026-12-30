@@ -43,7 +43,7 @@ func outsideLines(tool string, programs []modelplugin.Program, words []string, a
 			install.Where = "a shell, run once: " + pkg + " alone goes outside the project for gragas, and its plugins and shared configs stay in the project"
 			named := model.WiringLine{Kind: model.WiringInstall, Tool: tool, Text: id + "@" + version + ": " + folder + "/" + at}
 			named.Place = model.WiringPlace{How: model.WiringAsEntry}
-			named.Where = "the settings file, under tool-paths and then " + string(ask.Root) + ", or the tools file"
+			named.Where = "the settings file, under tool-paths and then " + string(ask.Root) + ", or " + toolsEntry(ask.ToolsFile)
 			return []model.WiringLine{install, named}, nil
 		}
 	}

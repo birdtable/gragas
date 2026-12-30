@@ -45,7 +45,7 @@ func (c *Change) OneWayIn(w model.ProjectWiring) model.ProjectWiring {
 		return w
 	}
 	if c.ways == nil {
-		return w
+		return c.filled.whole(w)
 	}
 	w.Lines = slices.DeleteFunc(slices.Clone(w.Lines), func(l model.WiringLine) bool {
 		_, built := (*c.ways)[l.Tool]
@@ -61,5 +61,5 @@ func (c *Change) OneWayIn(w model.ProjectWiring) model.ProjectWiring {
 	}
 	w.Lines = slices.Concat(asked, w.Lines)
 	w.Files = wholeAgain(w.Files, w.Lines)
-	return w
+	return c.filled.whole(w)
 }

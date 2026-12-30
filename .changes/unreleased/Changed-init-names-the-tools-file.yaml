@@ -1,0 +1,3 @@
+kind: Changed
+body: Where `gragas init` asks for a tool to be installed outside the project, it names this machine's tools file by its path and shows what to write in it.
+time: 2026-12-28T11:45:00Z

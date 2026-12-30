@@ -201,6 +201,9 @@ type WiringFile struct {
 	// takes the place of the job there that runs gragas, if one does, and the
 	// file's other jobs stay.
 	Instead bool `json:"instead,omitempty"`
+	// Approves says Text holds the digest that approves the lock's plugins, so
+	// the text form says to look at them first.
+	Approves bool `json:"-"`
 }
 
 // ProjectWiringSchema is the schema number of ProjectWiring, the document

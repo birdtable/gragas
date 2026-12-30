@@ -153,8 +153,14 @@ func (p pluginTools) group(ctx context.Context, tree port.Tree, l project.Loaded
 func uncomparedRow(tool, why string, sides ...toolConfig) audit.NotChecked {
 	row := audit.NotChecked{Tool: tool, Why: why}
 	for _, side := range sides {
-		if side.Unrun && side.Uncompared == why {
+		if side.Uncompared != why {
+			continue
+		}
+		if side.Unrun {
 			row.Unrun, row.Refused = true, side.Refused
+		}
+		if side.Untracked != "" {
+			row.Untracked = side.Untracked
 		}
 	}
 	return row

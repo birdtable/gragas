@@ -271,7 +271,10 @@ func TestInitReadsTheReleaseOfItsLinesByTheRunsOwnGit(t *testing.T) {
 			t.Errorf("exit %d, want the plan declined and %q:\n%s", code, w, told)
 		}
 	}
-	if strings.Contains(told, "--config .gragas/presets/standin") {
-		t.Errorf("the setting's line is said before the tool's build has run:\n%s", told)
+	// the CI step is said all the same: check asks for it, built or not
+	for line := range strings.Lines(told) {
+		if strings.Contains(line, "--config .gragas/presets/standin") && !strings.HasPrefix(strings.TrimSpace(line), "ci standin ") {
+			t.Errorf("the setting's line is said before the tool's build has run:\n%s", told)
+		}
 	}
 }

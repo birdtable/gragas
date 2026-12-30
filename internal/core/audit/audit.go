@@ -86,6 +86,9 @@ type NotChecked struct {
 	// compile at its first call, and Refused that the module is refused.
 	Unrun   bool `json:"-"`
 	Refused bool `json:"-"`
+	// Untracked is the file git does not track that the row is about, as a
+	// word of a command line.
+	Untracked string `json:"-"`
 }
 
 // NotRun is whether err is a plugin whose module did not compile at its first

@@ -1144,3 +1144,5 @@ changes:
     reason: "model gains CauseVersion, why a must rule's tool installed at a version its plugin does not serve ends check not ready. A new value of cause in check --json, with a Next line of its own; the comment of GateUntestedVersion says that it is left for a tool no must rule stands on. Internal."
   - step: "e2316432284951668efdb1415184dce4d876e1b0b984b78849a1799cc565694f"
     reason: "model.WiringLine gains Was, left out when empty: the line it takes the place of, where the two releases of an upgrade ask for it otherwise. upgrade writes it under --json. Internal."
+  - step: "6ec91132a25440e4233748bf52016babbd65e4fbae3a9968525792ec363a4fd2"
+    reason: "model.NotChecked gains Untracked, the file git does not track that the row is about, and model.WiringFile gains Approves, that the file holds the step that approves the plugins by the plan's digest. Neither is written under --json: they choose the words check and init print. Internal."

@@ -140,7 +140,9 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	ways := &lineWays{}
 	none := map[string]bool{}
 	kept := newKeeping(p, projectPinPath, SayBeforeCut(p.Owned, f.NamesFile))
+	ci := &ciFacts{tree: p.Tree, root: root, workflow: LoadCIWords(p.Assets).read.Workflow}
 	plan := func(ctx context.Context) (model.Plan, error) {
+		ci.start()
 		who, err := recorded(l.Who)
 		if err != nil {
 			return model.Plan{}, err
@@ -187,7 +189,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 			return model.Plan{}, f.refusedPlan(err, l.Command, say)
 		}
 		pl.Yes = &model.Yes{Who: who, At: p.Clock.Now().Unix(), Command: l.Command}
-		return pl, refusedInit(ch, pl.Delta.Changes, targets, code, brings)
+		return pl, ci.then(targets, say, refusedInit(ch, pl.Delta.Changes, targets, code, brings))
 	}
 	render := func(model.Delta) ([]model.Target, error) { return targets, nil }
 	record := func(y model.Yes) (model.Target, error) {
@@ -199,7 +201,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 	})
 	ch.unanswered = func() (string, wayOn) { return firstOpen(code, l.Applies, brings) }
 	ch.notes = func() []string { return notes }
-	ch.ways, ch.none = ways, none
+	ch.ways, ch.none, ch.filled = ways, none, ci
 	ch.ask(kept)
 	return ch, nil
 }

@@ -474,6 +474,9 @@ type NotChecked struct {
 	Msg string `json:"msg"`
 	// Refused says the row's cause is a plugin whose module is refused.
 	Refused bool `json:"-"`
+	// Untracked is the file git does not track that the row is about, as a
+	// word of a command line, "" where the row is about anything else.
+	Untracked string `json:"-"`
 }
 
 // ProjectCheck is gragas check in a project: the findings of its tool

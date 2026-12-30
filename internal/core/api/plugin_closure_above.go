@@ -142,11 +142,7 @@ func (c closing) admit(ctx context.Context, p string, entries []model.Entry) ([]
 	case err != nil:
 		return nil, false, err
 	case why != "":
-		of := "the config at the project's root"
-		if c.dir != "" {
-			of = "the config in " + c.dir
-		}
-		return nil, false, fmt.Errorf("the file %s is not given to a read of %s: %s: %w", p, of, why, port.ErrRefused)
+		return nil, false, c.notGiven(p, why)
 	}
 	return data, data != nil, nil
 }
@@ -170,7 +166,7 @@ func (c closing) standing(p string, entries []model.Entry) (bool, string, error)
 	case at.Dir, missing && i < 0:
 		return false, "", nil
 	case i < 0:
-		return false, "it is not tracked: add it to git, then check again", nil
+		return false, untrackedWhy, nil
 	case at.Special || entries[i].Special || entries[i].Submodule:
 		return false, "it is no plain file", nil
 	}
@@ -179,6 +175,10 @@ func (c closing) standing(p string, entries []model.Entry) (bool, string, error)
 }
 
 const linkedWhy = "it is a link, or is reached through one"
+
+// untrackedWhy is what is said of a file that is there and git does not
+// track, whichever tool's read met it.
+const untrackedWhy = "it is not tracked: add it to git, then check again"
 
 // level is why p is not given at this read's level, "" where it is.
 func (a aboveConfig) level(p string) string {
