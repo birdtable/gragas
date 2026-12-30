@@ -133,9 +133,10 @@ func TestCheckOfAProjectByItsFolderAnswersAsCheckInsideIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	program := testenv.Build("./internal/host/tool/testdata/standin/prog").Install(t, tools, "standin")
-	settings := env["GRAGAS_CONFIG"]
-	before := read(t, filepath.Dir(settings), filepath.Base(settings))
-	filestest.WriteFile(t, settings, []byte(before+"sandbox: netblock\ntool-paths:\n  "+rootName(t, dir)+":\n    standin@1.4.2: "+program+"\n"))
+	addSettings(t, env["GRAGAS_CONFIG"], map[string]any{
+		"sandbox":    "netblock",
+		"tool-paths": map[string]any{rootName(t, dir): map[string]string{"standin@1.4.2": program}},
+	})
 	filestest.WriteFile(t, filepath.Join(dir, "standin.conf"), []byte("errcheck error\n"))
 	other := t.TempDir()
 	copyTree(t, dir, other)
