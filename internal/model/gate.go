@@ -448,7 +448,7 @@ const (
 	// names no folder to look in.
 	CauseFolders GateCause = "check-folders"
 	// CauseBuild: a must rule's tool reads its release from an installed
-	// build, and none was found.
+	// build, and none was found, or loads packages that are not installed.
 	CauseBuild GateCause = "installed-build"
 	// CausePlaced: whether a must rule placed for a tool is in force cannot
 	// be told.

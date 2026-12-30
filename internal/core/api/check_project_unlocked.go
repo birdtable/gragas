@@ -98,15 +98,31 @@ func saidLeft(left *model.RulesLeft, say func(string) string) *model.RulesLeft {
 }
 
 // auditRows are the rows of what the audit could not check, each with how many
-// of bs are bound to its tool.
-func auditRows(bs []audit.Binding, open []audit.NotChecked) []model.NotChecked {
+// of bs are bound to its tool. Where the packages a tool loads are not
+// installed, the row says to install them and names the must rules of the tool.
+func auditRows(bs []audit.Binding, open []audit.NotChecked, must func(tool string) []model.RuleID) []model.NotChecked {
 	rows := make([]model.NotChecked, 0, len(open))
 	for _, n := range open {
 		row := model.NotChecked{Tool: n.Tool, Bindings: countOf(bs, n.Tool), Msg: ConfigNotChecked(n).String(), Untracked: n.Untracked}
 		if n.Unrun {
 			row.Cause, row.Refused = model.CausePlugin, n.Refused
 		}
+		if n.Uninstalled {
+			row.Cause, row.Msg = model.CauseBuild, row.Msg+"; install the project's packages"+notJudgedIDs(must(n.Tool))
+		}
 		rows = append(rows, row)
 	}
 	return rows
+}
+
+// notJudgedIDs is the end of a row that names ids as not judged; "" for none.
+func notJudgedIDs(ids []model.RuleID) string {
+	if len(ids) == 0 {
+		return ""
+	}
+	words := make([]string, len(ids))
+	for i, id := range ids {
+		words[i] = string(id)
+	}
+	return "; not judged: " + strings.Join(words, ", ")
 }

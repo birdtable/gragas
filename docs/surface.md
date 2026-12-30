@@ -16,13 +16,13 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:65033e6a58864d29b9aff3c0bb958b81a7e11d873117d001cac6b43e95ba313f`
+Listing digest: `sha256:2f4321e042c96467f7134d8a0e4a1ead076e242ede221d79b5dca467968b3b7b`
 
-Listing sum: `6e5cdfb2b7b47096a5c91c182c86a431ef4044c2990ea780a79a44a607f98f8e`
+Listing sum: `dfb47ca18c9e8459721e96ddd5fbccbeca58b69b359f1b450f0a5832807078b4`
 
 ## internal/port
 
-198 exported names.
+199 exported names.
 
 - `AnyName` (const) **internal** - AnyName reads a file by any of its names.
 - `Assets` (type) **internal**: `interface{}` - Assets holds the files embedded in the program: the handbook, the schemas, the adapter data, the profiles, the fixture rulebook, the explorer.
@@ -50,6 +50,7 @@ Listing sum: `6e5cdfb2b7b47096a5c91c182c86a431ef4044c2990ea780a79a44a607f98f8e`
 - `ErrManyNames` (var) **internal** - ErrManyNames is what Tree.ReadWithin's error matches, with SoleName, when the file at the path has more than one name, by hard links.
 - `ErrModule` (var) **internal** - ErrModule is what Open's error matches for a module that imports anything past WASI preview 1, or that does not compile as one.
 - `ErrNoBase` (var) **internal** - ErrNoBase is what History.Base's error matches when two revisions have no one merge base: none in common, or more than one, as after a criss-cross merge, where none is picked.
+- `ErrNoPackages` (var) **internal** - ErrNoPackages is what the error of a read of a tool's config matches where the packages the tool loads are in no folder of the project.
 - `ErrNoPlainList` (var) **internal** - ErrNoPlainList is what Medium.Withdrawn's error matches when the source holds something else than a file it can read as withdrawn.json: a link, a folder or a submodule.
 - `ErrNoRev` (var) **internal** - ErrNoRev is what History's error matches when the revision asked for does not exist: a repository with no commit has no HEAD, and one with no merge in progress no MERGE_HEAD.
 - `ErrNotApproved` (var) **internal** - ErrNotApproved is what Open's error matches for a plugin its digest has not been approved for.
@@ -289,7 +290,7 @@ Listing sum: `6e5cdfb2b7b47096a5c91c182c86a431ef4044c2990ea780a79a44a607f98f8e`
 - `CacheListing` (type) **internal**: `` struct{Schema int `json:"schema"`; Keep string `json:"keep"`; Kinds []CacheKindRow `json:"kinds"`} `` - CacheListing is the answer: one row a kind, in the order asked.
 - `CauseBase` (const) **internal**: `GateCause = "base"` - CauseBase: the merge base of HEAD and the base ref could not be found.
 - `CauseBaseCopy` (const) **internal**: `GateCause = "base-copy"` - CauseBaseCopy: a file's copy at the merge base is past the read cap and the file now holds a counted line, which cannot be told from an old one.
-- `CauseBuild` (const) **internal**: `GateCause = "installed-build"` - CauseBuild: a must rule's tool reads its release from an installed build, and none was found.
+- `CauseBuild` (const) **internal**: `GateCause = "installed-build"` - CauseBuild: a must rule's tool reads its release from an installed build, and none was found, or loads packages that are not installed.
 - `CauseConfig` (const) **internal**: `GateCause = "config"` - CauseConfig: a tool config changed and what it switches off cannot be told.
 - `CauseFile` (const) **internal**: `GateCause = "file"` - CauseFile: a file that is new or changed since the merge base could not be read, or is past the read cap, so it was not counted.
 - `CauseFolders` (const) **internal**: `GateCause = "check-folders"` - CauseFolders: a must rule binds the script check, and the checks file names no folder to look in.
@@ -2686,3 +2687,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `2e489a638b9fa314f1998b2d64f510391618c57003fca72f587a034bdaf46a41` model.GateFinding says with New that a finding is of a weaker line the project record does not hold, so a check fails on it, hidden from the JSON, experimental
 - step `c82a3ec82a30a8f54bdbc26ba1640ad8a43b89c807692e4f8015a825b7dcad23` model.GateFinding gains Recorded, which says that the record of the project holds the weaker line a finding is of, so that --fail-on does not end on it, and Asked and New stand in it side by side. None of them is in the JSON. Internal.
 - step `ec91a889900adff28120f592c6fe480bb7298e6c9f314e81787f3a8c312c8dd2` port gains ErrNotReady, which an error matches when this machine is not set up for what was asked, so the store refuses a temp folder whose path the database takes in no file's name. The core's error of that name is the same value. Internal.
+- step `71579ceed4ea13c2cc557ac5a975288cdb1871d89c9073c46770138c7876e926` port gains ErrNoPackages, which the read of a tool's config matches where the packages the tool loads are in no folder of the project, and model.CauseBuild says that case too, so check names the must rules of the tool and the install step. Internal.

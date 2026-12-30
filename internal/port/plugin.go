@@ -135,6 +135,9 @@ var (
 	// did not compile at its first call, so none of its code ran. It says
 	// nothing of why: a refused module matches ErrModule too.
 	ErrNotCompiled = errors.New("the plugin's module did not compile")
+	// ErrNoPackages is what the error of a read of a tool's config matches
+	// where the packages the tool loads are in no folder of the project.
+	ErrNoPackages = errors.New("the project's packages are not installed")
 	// ErrGrant is what a call's error matches when a step names a program
 	// the manifest does not grant.
 	ErrGrant = errors.New("the plugin named a program it is not granted")

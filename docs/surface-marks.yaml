@@ -1160,3 +1160,5 @@ changes:
     reason: "model.GateFinding gains Recorded, which says that the record of the project holds the weaker line a finding is of, so that --fail-on does not end on it, and Asked and New stand in it side by side. None of them is in the JSON. Internal."
   - step: "ec91a889900adff28120f592c6fe480bb7298e6c9f314e81787f3a8c312c8dd2"
     reason: "port gains ErrNotReady, which an error matches when this machine is not set up for what was asked, so the store refuses a temp folder whose path the database takes in no file's name. The core's error of that name is the same value. Internal."
+  - step: "71579ceed4ea13c2cc557ac5a975288cdb1871d89c9073c46770138c7876e926"
+    reason: "port gains ErrNoPackages, which the read of a tool's config matches where the packages the tool loads are in no folder of the project, and model.CauseBuild says that case too, so check names the must rules of the tool and the install step. Internal."

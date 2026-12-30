@@ -58,11 +58,12 @@ type ConfigNotChecked struct {
 	Tool    string `json:"tool"`
 	Why     string `json:"why"`
 	Partial bool   `json:"partial,omitempty"`
-	// Unrun, Refused, Untracked and Base are audit.NotChecked's.
-	Unrun     bool   `json:"-"`
-	Refused   bool   `json:"-"`
-	Untracked string `json:"-"`
-	Base      bool   `json:"-"`
+	// Unrun, Refused, Uninstalled, Untracked and Base are audit.NotChecked's.
+	Unrun       bool   `json:"-"`
+	Refused     bool   `json:"-"`
+	Uninstalled bool   `json:"-"`
+	Untracked   string `json:"-"`
+	Base        bool   `json:"-"`
 }
 
 // String is the tool and the reason.

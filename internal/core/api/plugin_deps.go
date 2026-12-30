@@ -258,7 +258,8 @@ func (e *notInstalled) Error() string {
 	return fmt.Sprintf("packages not installed: there is no folder %q, nor one in a folder above it up to the project's root", e.at)
 }
 
-func (e *notInstalled) Unwrap() error { return e.err }
+// Unwrap is port.ErrNoPackages and the sandbox's error.
+func (e *notInstalled) Unwrap() []error { return []error{port.ErrNoPackages, e.err} }
 
 // unmade is err, a scratch folder that could not be made, said as packages not
 // installed where that is why.

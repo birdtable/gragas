@@ -86,6 +86,9 @@ type NotChecked struct {
 	// compile at its first call, and Refused that the module is refused.
 	Unrun   bool `json:"-"`
 	Refused bool `json:"-"`
+	// Uninstalled says the packages the tool loads are in no folder of the
+	// project.
+	Uninstalled bool `json:"-"`
 	// Untracked is the file git does not track that the row is about, as a
 	// word of a command line.
 	Untracked string `json:"-"`
@@ -127,8 +130,8 @@ type Result struct {
 	// Judged is what was found of each binding a tool's plugin judged.
 	Judged []Judged `json:"-"`
 	Halt   error    `json:"-"`
-	// unrun and refused are the next row's, set by its read.
-	unrun, refused bool
+	// unrun, refused and uninstalled are the next row's, set by its read.
+	unrun, refused, uninstalled bool
 }
 
 // Judged is what one read found of one binding: Why is why it does not hold,
@@ -433,8 +436,8 @@ func judgeSource(ctx context.Context, in Input, src Source, bs []Binding, res *R
 		return
 	}
 	if why != "" {
-		res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: why, Unrun: res.unrun, Refused: res.refused})
-		res.unrun, res.refused = false, false
+		res.NotChecked = append(res.NotChecked, NotChecked{Tool: src.Tool, Why: why, Unrun: res.unrun, Refused: res.refused, Uninstalled: res.uninstalled})
+		res.unrun, res.refused, res.uninstalled = false, false, false
 		return
 	}
 	slices.SortStableFunc(bs, func(x, y Binding) int { return strings.Compare(x.Rule, y.Rule) })

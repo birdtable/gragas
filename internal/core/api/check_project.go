@@ -185,10 +185,14 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 		}
 	}
 	notJudged(&out, tool)
+	clears := wholeClears(repo, date)
+	mustOf := func(tool string) []model.RuleID {
+		return mustHeldBy(rep.Book, bs, []string{tool}, orSkipped(rowOf(clears), l.Pin.Skips, date))
+	}
 	for _, e := range tool.Exempt {
 		out.Exempt = append(out.Exempt, ConfigExempt{ConfigFinding(e.Finding), e.Until}.String())
 	}
-	out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, auditRows(bs, tool.NotChecked))...)
+	out.NotChecked = append(out.NotChecked, leftTools(rep.Book, bs, read, locked, sc.by.bound, auditRows(bs, tool.NotChecked, mustOf))...)
 	out.NotChecked = append(askedNowhere(out.NotChecked, gone), sc.by.leftUnnamed(unopened, gone)...)
 
 	words := ask.Readers.Words.read
@@ -212,7 +216,6 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	copies := readInstalled(ctx, rulebook, l, ask, rep.Book.Identity.Tested)
 	installed, rows, unread, lost := installedChecks(l, units, copies)
 	installed = append(installed, copies.notHeldRuns(toolsInPlay(askedOf(bs, gone)))...)
-	clears := wholeClears(repo, date)
 	// a skip of the whole project is said by skipChecks, a row by cleared
 	var unreadExempt, lostExempt []string
 	out.Unread = slices.DeleteFunc(mustHeldBy(rep.Book, bs, unread, skipped), func(id model.RuleID) (ok bool) {
@@ -230,7 +233,7 @@ func judgeProject(ctx context.Context, p port.Ports, l project.Loaded, ask Proje
 	out.Findings, out.NotChecked = append(out.Findings, installed...), append(out.NotChecked, placeSaidOnce(out.NotChecked, rows)...)
 	var hooks []model.WiringLine
 	rulesOf := func(tool string) (int, []model.RuleID) {
-		return countOf(bs, tool), mustHeldBy(rep.Book, bs, []string{tool}, orSkipped(rowOf(clears), l.Pin.Skips, date))
+		return countOf(bs, tool), mustOf(tool)
 	}
 	bare, stricter, recorded := map[string]bareBuild{}, map[builtEntry]bool{}, map[builtEntry]bool{}
 	off := map[string]bool{} // the tools built to no file, which CI is asked no command of
