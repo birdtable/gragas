@@ -62,7 +62,7 @@ func (f ProjectInit) movingParts(p port.Ports, root model.Root) (ProjectInit, er
 		flags := strings.Join(other, ", ")
 		return f, &release.Refusal{
 			Msg:  fmt.Sprintf("init moves only the parts of a set up project, and the command says something else than %s with %s", projectPinPath, flags) + tagWays(f, pin, f.line, f.say),
-			Hint: leaveOut(other), Advice: true,
+			Hint: leaveOutWays(other), Advice: true,
 		}
 	}
 	if lock.Release != pin.Rulebook || lock.Version != pin.Version {
@@ -168,10 +168,10 @@ func tagWays(f ProjectInit, pin model.Pin, line LineMaker, say func(string) stri
 	return "; another tag is changed by " + strings.Join(ways, " and ")
 }
 
-// leaveOut is the advice of a move that says something else than the pin: to
+// leaveOutWays is the advice of a move that says something else than the pin: to
 // leave those flags out, and of --tags to name the parts alone, as they are
 // what moves.
-func leaveOut(flags []string) string {
+func leaveOutWays(flags []string) string {
 	var rest, ways []string
 	for _, f := range flags {
 		if f == "--tags" {

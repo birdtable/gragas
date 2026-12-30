@@ -105,7 +105,7 @@ func TestAWeakerValueIsRecordedByWhatItIs(t *testing.T) {
 // Risk: a path of one machine, a person's name in it, is committed.
 func TestNoRecordHoldsTheProjectsPlace(t *testing.T) {
 	t.Parallel()
-	root := model.Root("/Users/someone/proj")
+	root := model.Root("/work/someone/proj")
 	at := string(root) + "/x"
 	for name, c := range map[string]struct {
 		theirs canon.Value
@@ -116,7 +116,7 @@ func TestNoRecordHoldsTheProjectsPlace(t *testing.T) {
 		"in an object":    {theirs: canon.Object{"in": canon.Object{"at": canon.String(at)}}},
 		"a key":           {theirs: canon.Object{at: canon.Bool(true)}},
 		"backslashes":     {theirs: canon.String(strings.ReplaceAll(at, "/", `\`))},
-		"another folder":  {theirs: canon.String("/Users/someone/other"), kept: true},
+		"another folder":  {theirs: canon.String("/work/someone/other"), kept: true},
 	} {
 		for kind, line := range map[string]int{"a value": 0, "a line": 1} {
 			got := coreapi.WeakerOf("standin", plugin.CompareLine{File: "a.cfg", Line: line, EndLine: line, Rule: "go.errors.9", Theirs: c.theirs},

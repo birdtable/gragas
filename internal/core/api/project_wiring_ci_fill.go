@@ -42,6 +42,7 @@ type ciFill struct {
 	NodeFile string   // the project's file that names node's version
 	GoMod    bool     // the project has a go.mod
 	Installs []string // the go install lines
+	GoPath   string   // the line that puts what they install on PATH
 	Global   []string // the npm and pnpm lines that install for the whole runner
 	Others   []string // the tools whose install has no step gragas can write
 	Tools    []string // the tools' lines, as check asks for them
@@ -118,7 +119,7 @@ func (c ciFill) install() string {
 	if len(c.Installs) > 0 {
 		// a linter may ask a newer Go than the module names
 		out += "      - name: the linters at the version their plugin names\n        env:\n          GOTOOLCHAIN: auto\n" +
-			"        run: |\n          " + strings.Join(append(slices.Clone(c.Installs), `echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"`), "\n          ") + "\n"
+			"        run: |\n          " + strings.Join(append(slices.Clone(c.Installs), c.GoPath), "\n          ") + "\n"
 	}
 	if len(c.Global) > 0 {
 		out += runStep(c.Global...)

@@ -2507,7 +2507,7 @@ func (x *PresetReadback) read(v canon.Value, p string) error {
 		m, ok := o["scope"]
 		if ok {
 			var s string
-			s1, err := text(m, pointer(p, "scope"), 0, -1, pattern29)
+			s1, err := text(m, pointer(p, "scope"), 0, 10, pattern29)
 			if err != nil {
 				return err
 			}

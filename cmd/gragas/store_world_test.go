@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -105,16 +107,22 @@ func TestTheWorldsStoreTakesTheConfiguredMounts(t *testing.T) {
 // checkTakesAToolOnANamedDisk: a check whose git is a program on the disk
 // mounted at entry is refused with no mount named, and says why the disk is not
 // judged and then, after it, the line that names GRAGAS_MOUNTS; with entry named
-// the same check ends 0. The temp folder is not yet on the disk, so git is the
-// one name there.
-// Risk: a person does what the line says, and the check is refused all the
-// same. Planted: historyFor handing git no mounts (the second check refused).
+// the History of a check runs that git. A whole second check is not run: it
+// reads the journal too, whose walk of a named mount wants every folder above
+// it to be root's, and in the namespace of this test / is not. The temp folder
+// is not yet on the disk, so git is the one name there.
+// Risk: a person does what the line says, and git is refused all the same.
+// Planted: historyFor handing git no mounts.
 func checkTakesAToolOnANamedDisk(t *testing.T, entry, dir string) {
 	t.Helper()
 	cfg, project, _, commit := tablesProject(t)
 	commit()
 	onDisk := filepath.Join(dir, "git")
-	if err := os.WriteFile(onDisk, []byte("#!/bin/sh\nexec '"+cfg.Settings.Programs.Git+"' \"$@\"\n"), 0o700); err != nil {
+	script, err := fs.ReadFile(os.DirFS("testdata"), "git-on-a-disk.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(onDisk, bytes.Replace(script, []byte("{git}"), []byte(cfg.Settings.Programs.Git), 1), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	cfg.Settings.Programs.Git = onDisk
@@ -124,8 +132,19 @@ func checkTakesAToolOnANamedDisk(t *testing.T, entry, dir string) {
 	if code == 0 || why < 0 || line < why {
 		t.Errorf("a check with git on a nosuid disk, no mounts named: exit %d; want it refused, the disk's words and then the GRAGAS_MOUNTS line\n%s", code, said)
 	}
+	files := func() error {
+		history, err := historyFor(cfg, func(word string) string { return word })("check")
+		if err != nil {
+			return err
+		}
+		_, err = history.Files(t.Context(), model.Root(project), "HEAD")
+		return err
+	}
+	if err := files(); err == nil {
+		t.Errorf("the history read with git on a nosuid disk, no mounts named, and want it refused")
+	}
 	cfg.Mounts = []string{entry}
-	if _, code, said := loadsOf(t, cfg, project, "check"); code != 0 {
-		t.Errorf("the same check with %s named: exit %d, want 0\n%s", entry, code, said)
+	if err := files(); err != nil {
+		t.Errorf("the history with %s named: %v", entry, err)
 	}
 }

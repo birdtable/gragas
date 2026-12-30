@@ -52,18 +52,7 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 	for i := range p.FileSets {
 		text(&p.FileSets[i].Rule, &p.FileSets[i].In)
 	}
-	for i := range p.NotChecked {
-		text(&p.NotChecked[i].Tool, &p.NotChecked[i].Msg)
-		// A line to type with a name hidden in it runs nothing: it is left out,
-		// and the line the cause has of its own is said.
-		if say(p.NotChecked[i].Next) != p.NotChecked[i].Next {
-			p.NotChecked[i].Next = ""
-		}
-		p.NotChecked[i].Left = saidLeft(p.NotChecked[i].Left, say)
-		if next := p.NotChecked[i].Next; say(next) != next {
-			p.NotChecked[i].Next = ""
-		}
-	}
+	maskNotChecked(p.NotChecked, say)
 	// a run's list is a *format.Names, and a value is read as JSON by it
 	list, isList := p.Names.(*format.Names)
 	for i := range p.Own {
@@ -86,7 +75,62 @@ func MaskedProject(p model.ProjectCheck) model.ProjectCheck {
 		text(&r.Rule, &r.Run)
 		r.Why, r.Own = maskedAll(r.Why, say), maskedAll(r.Own, say)
 	}
+	text(&p.PinRulebook, &p.PinVersion)
+	p.Listed = maskedListed(p.Listed, say)
 	return p
+}
+
+// maskNotChecked hides in rows, which the caller owns, what say does not let
+// be said.
+func maskNotChecked(rows []model.NotChecked, say func(string) string) {
+	for i := range rows {
+		r := &rows[i]
+		r.Tool, r.Msg = say(r.Tool), say(r.Msg)
+		// A line to type with a name hidden in it runs nothing: it is left out,
+		// and the line the cause has of its own is said.
+		if say(r.Next) != r.Next {
+			r.Next = ""
+		}
+		r.Left = saidLeft(r.Left, say)
+		// it goes into a line to type, so it too is left out whole
+		if say(r.Untracked) != r.Untracked {
+			r.Untracked = ""
+		}
+	}
+}
+
+// maskedListed is the rows of --list, each string of them as say lets it be
+// said, in lists of its own.
+func maskedListed(rows []model.ListedRule, say func(string) string) []model.ListedRule {
+	out := slices.Clone(rows)
+	for i := range out {
+		r := &out[i]
+		r.Rule, r.From, r.Why = model.RuleID(say(string(r.Rule))), say(r.From), say(r.Why)
+		r.Differences = maskedDifferences(r.Differences, say)
+		r.Now, r.Was = maskedStanding(r.Now, say), maskedStanding(r.Was, say)
+	}
+	return out
+}
+
+func maskedStanding(at *model.RuleStanding, say func(string) string) *model.RuleStanding {
+	if at == nil {
+		return nil
+	}
+	out := *at
+	out.From, out.Differences = say(out.From), maskedDifferences(out.Differences, say)
+	return &out
+}
+
+func maskedDifferences(all []model.RuleDifference, say func(string) string) []model.RuleDifference {
+	out := slices.Clone(all)
+	for i := range out {
+		d := &out[i]
+		// the kind is one of gragas's own words, which no names list hides
+		d.Kind = sayNoLogin(d.Kind)
+		d.Path, d.Reason, d.Owner = say(d.Path), say(d.Reason), say(d.Owner)
+		d.ApprovedBy, d.Until = say(d.ApprovedBy), say(d.Until)
+	}
+	return out
 }
 
 // maskedAll is each text of all as say lets it be said, in a list of its own.

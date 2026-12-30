@@ -11,21 +11,21 @@ import (
 	"github.com/birdtable/gragas/internal/port"
 )
 
-// RefReleaseNotHeld is a ref whose lock names a release this machine does not
+// refReleaseNotHeld is a ref whose lock names a release this machine does not
 // hold. It ends on advice, Advice, since the folder to fetch it in is the
 // person's choice.
-type RefReleaseNotHeld struct{ Ref, Version, Rulebook string }
+type refReleaseNotHeld struct{ Ref, Version, Rulebook string }
 
-func (e *RefReleaseNotHeld) Error() string {
+func (e *refReleaseNotHeld) Error() string {
 	return fmt.Sprintf("release %s of %s, which the lock at %s names, is not in the releases cache", e.Version, e.Rulebook, e.Ref)
 }
 
 // Unwrap says the run is not ready, and nothing of the loader's own error,
 // whose line would fetch the release of the working tree.
-func (e *RefReleaseNotHeld) Unwrap() error { return ErrNotReady }
+func (e *refReleaseNotHeld) Unwrap() error { return ErrNotReady }
 
 // Advice is how the ref's release is brought.
-func (e *RefReleaseNotHeld) Advice() string {
+func (e *refReleaseNotHeld) Advice() string {
 	return fmt.Sprintf("open %s in a folder of its own with git worktree add, and run %s there", e.Ref, project.FetchLine)
 }
 
@@ -77,7 +77,7 @@ func standingsAt(ctx context.Context, p port.Ports, l project.Loaded, ask Projec
 	then, err = atLock(ctx, p, ask.readers(p), ask.NamesFile, then, &lock)
 	if err != nil {
 		if errors.Is(err, port.ErrNotFetched) {
-			return nil, "", &RefReleaseNotHeld{Ref: from.mask(ref), Version: lock.ReleaseVersion(), Rulebook: lock.Release}
+			return nil, "", &refReleaseNotHeld{Ref: from.mask(ref), Version: lock.ReleaseVersion(), Rulebook: lock.Release}
 		}
 		return fail("the release is not read", err)
 	}

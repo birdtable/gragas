@@ -53,7 +53,7 @@ func TestTheWorkflowIsFilledFromTheProject(t *testing.T) {
 		},
 		"no plugin": {
 			fill:  ciFill{NoPlugin: true},
-			has:   []string{"XDG_STATE_HOME", "gragas fetch --apply\n      # gragas check asks"},
+			has:   []string{`echo "XDG_STATE_HOME=`, "gragas fetch --apply\n      # gragas check asks"},
 			hasNo: []string{"plugin approve", "lock names no plugin"},
 		},
 		"a digest not known": {has: []string{ciDigestPlace}},
@@ -71,7 +71,7 @@ func TestTheWorkflowIsFilledFromTheProject(t *testing.T) {
 			has:  []string{"pnpm/action-setup", "version: <the version of pnpm>", "pnpm install --frozen-lockfile"},
 		},
 		"go linters": {
-			fill: ciFill{GoMod: true, Installs: []string{"go install example.com/a@v1.0.0"}},
+			fill: ciFill{GoMod: true, Installs: []string{"go install example.com/a@v1.0.0"}, GoPath: goPathWrite(ShippedWords().read)},
 			has: []string{"go-version-file: go.mod", "          go install example.com/a@v1.0.0\n",
 				`>> "$GITHUB_PATH"`, "GOTOOLCHAIN: auto"},
 		},

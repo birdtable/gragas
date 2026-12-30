@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
 )
 
 // TestCheckIsNotReadyOverAMustRuleItsScriptCheckCouldNotMake: a must rule on
@@ -30,6 +32,8 @@ func TestCheckIsNotReadyOverAMustRuleItsScriptCheckCouldNotMake(t *testing.T) {
 			t.Fatal(err)
 		}
 		gitIn(t, dir, env, "init", "-q")
+		gittest.SetConfig(t, dir, "gc.auto", "0")
+		gittest.SetConfig(t, dir, "maintenance.auto", "false")
 		commitAll(t, dir, env)
 		ends(t, "check under a "+c.strength+" rule", run(t, dir, env, "check"), c.code, c.says)
 	}
@@ -60,6 +64,6 @@ func standinReadsItsBuild(t *testing.T, s builtSource) {
 		`{"description":"standin","hand_written_presets":false,"tool_id":"standin"}`+"\n"+task, 1))
 	write(t, s.book, errs, replaced(t, read(t, s.book, errs), bound,
 		`{"tool":"standin","target":"source","entry":"errcheck","severity":"error","rung":2,"run_point":"push"},`+bound, 1))
-	standinApproved(t, s.book, s.env, `"provides": ["entries"], "delivery": "none", "extends": false, "warning": false, "code_configs": [], "config": {"files": ["standin.conf"]}, "locate": {"go-tool": {"modfile": "tools/go.mod", "module": "example.org/standin"}}`)
+	standinApproved(t, s.book, s.env, `"provides": ["entries"], "delivery": "none", "extends": false, "warning": false, "code_configs": [], "config": {"files": ["standin.conf"]}, "locate": {"manifest": "rulebook.json", "name": "/name", "version": "/version"}, "resolve_from": "node_modules"`)
 	commitAll(t, s.book, s.env)
 }

@@ -59,7 +59,7 @@ func TestHeldAgainstSaysHowAProjectsEntryStands(t *testing.T) {
 func TestJoinedPresetSetsWhatThePresetSets(t *testing.T) {
 	t.Parallel()
 	of := func(name string, severity model.Severity) model.PresetEntry {
-		return model.PresetEntry{Binding: model.Binding{Tool: "golangci-lint", Key: "depguard", Severity: severity, MembersAdd: []string{"rules"}, Options: map[string]any{"rules": map[string]any{name: true}}}}
+		return model.PresetEntry{Binding: model.Binding{Tool: "lint", Key: "depguard", Severity: severity, MembersAdd: []string{"rules"}, Options: map[string]any{"rules": map[string]any{name: true}}}}
 	}
 	preset := []model.PresetEntry{of("a", "error"), of("b", "error"), of("c", model.SeverityOff)}
 	got := link.JoinedPreset(preset, nil, func(int) bool { return true })

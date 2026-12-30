@@ -70,11 +70,11 @@ func TestARunHeldOnlyByUntrackedFilesEndsOnTheLineThatAddsThem(t *testing.T) {
 	of := func(tool, file string) model.NotChecked {
 		return model.NotChecked{Tool: tool, Bindings: 1, Untracked: file, Msg: tool + " rules were not checked"}
 	}
-	next, _ := endOf(t, of("eslint", "a.mjs"), of("tsc", "b.json"), of("other", "a.mjs"))
+	next, _ := endOf(t, of("lint", "a.mjs"), of("types", "b.json"), of("other", "a.mjs"))
 	if want := "git add -- a.mjs b.json, then gragas check"; next != want {
 		t.Errorf("next %q, want %q", next, want)
 	}
-	if next, _ := endOf(t, of("eslint", "a.mjs"), rowOf(model.CauseTool)); next != "gragas tools" {
+	if next, _ := endOf(t, of("lint", "a.mjs"), rowOf(model.CauseTool)); next != "gragas tools" {
 		t.Errorf("with a row of another cause the next line is %q", next)
 	}
 }

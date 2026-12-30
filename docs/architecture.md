@@ -213,6 +213,7 @@ Each path below is named in a document of `docs/` and is not a path from this re
 | `gate/shared.yaml` | a project | a file gragas does not read and names in `check`: the shared registry is `gate/shared.json` (13.2) |
 | `withdrawn.yaml` | a rulebook's source | a file gragas refuses by its name: the withdrawn list is `withdrawn.json` (7.1) |
 | `plugins/lock.json` | a rulebook or a project | the plugin lock of the rulebook or project the engine works on |
+| `.gragas/baseline.jsonl` | a project | the record of the project's weaker lines, which `check` reads and `init` and `upgrade` write |
 | `.gragas/runs/` | a project | the folder a command of the project writes its recorded runs into |
 | `.githooks/pre-push` | a project | a pre-push hook the project tracks, run where `core.hooksPath` names its folder |
 | `.husky/pre-push` | a project | the pre-push hook of a project that uses husky |
