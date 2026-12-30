@@ -29,7 +29,7 @@ func emptyBook() bookTables {
 		"pros": "rule_id n pro", "cons": "rule_id n con", "tags": "rule_id tag_id dimension_id",
 		"relations": "rule_id related_rule_id relation", "sources": "rule_id source_id backs location says", "standing": "rule_id standing",
 		"pairs":    "rule_id number target",
-		"bindings": "rule_id tool_id target entry entry_value options severity reason misses fills rung run_point remedy pair pair_path tightens checker owner n",
+		"bindings": "rule_id tool_id target entry entry_value options severity reason misses fills shown_by rung run_point remedy pair pair_path tightens checker owner n",
 		"matchers": "tag_id matcher_kind pattern", "scopes": "rule_id scope_id tag_id dimension_id excluded",
 		"exemptions": "rule_id scope_id reason tag_id dimension_id excluded", "terms": "term_id definition literal status",
 		"cited": "source_id kind title locator attribution verified", "decisions": "decision_id title text who decided_on supersedes superseded_by",
@@ -143,9 +143,12 @@ func BindingCells(id string, b model.Binding) []any {
 		}
 		return string(data)
 	}
-	var options, fills, pair, owner any
+	var options, fills, shownBy, pair, owner any
 	if b.Fills != nil {
 		fills = asJSON(b.Fills)
+	}
+	if len(b.ShownBy) > 0 {
+		shownBy = asJSON(b.ShownBy)
 	}
 	if b.Owner != nil {
 		owner = asJSON(b.Owner)
@@ -156,7 +159,7 @@ func BindingCells(id string, b model.Binding) []any {
 	if b.Pair != 0 {
 		pair = strconv.Itoa(b.Pair)
 	}
-	return []any{id, b.Tool, string(b.Target), b.Key, asJSON(b.Value), options, string(b.Severity), nullable(b.Reason), nullable(b.Misses), fills,
+	return []any{id, b.Tool, string(b.Target), b.Key, asJSON(b.Value), options, string(b.Severity), nullable(b.Reason), nullable(b.Misses), fills, shownBy,
 		strconv.Itoa(int(b.Rung)), string(b.RunPoint), nullable(b.Remedy), pair, nullable(b.PairPath), nullable(string(b.Tightens)), nullable(b.Checker), owner, strconv.Itoa(cmp.Or(b.Place, 1))}
 }
 

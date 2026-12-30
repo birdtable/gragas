@@ -75,9 +75,9 @@ FROM (SELECT id, relations, unnest(json_keys(relations)) AS relation FROM rule_l
 		`INSERT INTO exemptions (rule_id, scope_id, reason) SELECT rule_id, v->>'$.scope', v->>'$.reason' FROM ` + list("exemptions"),
 		`INSERT INTO example_pairs (rule_id, number, target)
 SELECT rule_id, CAST(v->>'$.number' AS BIGINT), v->>'$.target' FROM ` + list("pairs"),
-		`INSERT INTO bindings (rule_id, n, tool_id, target, entry, entry_value, options, severity, reason, misses, fills, rung, run_point, remedy, pair, pair_path, tightens, checker, owner)
+		`INSERT INTO bindings (rule_id, n, tool_id, target, entry, entry_value, options, severity, reason, misses, fills, shown_by, rung, run_point, remedy, pair, pair_path, tightens, checker, owner)
 SELECT rule_id, n, v->>'$.tool', v->>'$.target', v->>'$.entry', v->'$.value', v->'$.options',
-  v->>'$.severity', v->>'$.reason', v->>'$.misses', v->'$.fills', CAST(v->>'$.rung' AS BIGINT), v->>'$.run_point', v->>'$.remedy',
+  v->>'$.severity', v->>'$.reason', v->>'$.misses', v->'$.fills', v->'$.shown_by', CAST(v->>'$.rung' AS BIGINT), v->>'$.run_point', v->>'$.remedy',
   CAST(v->>'$.pair' AS BIGINT), v->>'$.pair_path', v->>'$.tightens', v->>'$.checker', v->'$.owner'
 FROM ` + list("bindings"),
 	}

@@ -344,6 +344,10 @@ type Binding struct {
 	// Fills says which of the entry's values a project's places fill, kept as
 	// written. Decides.
 	Fills any `json:"fills,omitempty"`
+	// ShownBy is what shows that a project has what a binding waiting for a
+	// place is about: with none of it seen, the project has nothing to name.
+	// Decides.
+	ShownBy []ShownMark `json:"shown_by,omitempty"`
 	// Rung is how the binding holds the rule. Decides.
 	Rung Rung `json:"rung"`
 	// RunPoint is where in the work the binding runs. Decides.
@@ -413,4 +417,11 @@ type RuleBlock struct {
 	Anchor string `json:"anchor"`
 	// Rules are the rules of the section.
 	Rules []Rule `json:"rules"`
+}
+
+// A ShownMark is one sign of a binding's shown_by: a path pattern or the name of a
+// dependency, never both.
+type ShownMark struct {
+	Path       string `json:"path,omitempty"`
+	Dependency string `json:"dependency,omitempty"`
 }

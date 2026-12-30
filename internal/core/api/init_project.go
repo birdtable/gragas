@@ -41,6 +41,8 @@ type ProjectInit struct {
 	Places map[string]any
 	// packages reads the scopes of the project's packages, once overPackages set it.
 	packages func(model.Book, []string) []project.Scope
+	// look is what init's plan looks for the marks of places among.
+	look func() markLook
 	// Publishers are the publishers of checks the command says yes to.
 	Publishers []string
 	// Installed is the installed package the command names and what this run knows
@@ -182,6 +184,7 @@ func InitProject(p port.Ports, root model.Root, f ProjectInit, l Lines, run, eng
 		clear(*ways)
 		clear(none)
 		f = f.overPackages(ctx, p, root)
+		f.look = initLook(ctx, p, root, f.OpenHistory)
 		brings = &pluginsYes{trust: p.Trust, line: l.Line, say: say}
 		units := initUnits(ctx, p, root, f, got.book)
 		targets, pl, notes, err = initPlan(ctx, ownSettings{none: none, day: p.Clock.Now().UTC().Format(time.DateOnly), tree: p.Tree, root: root, plugins: p.Plugins, at: root, again: typedAgain(l.Command, say), say: say, release: brings, ways: ways, known: sourcesOf(LoadReaders(p.Assets).Rows), keep: kept, line: l.Line}, f, got, inputs, units)

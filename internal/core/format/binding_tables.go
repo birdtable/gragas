@@ -13,12 +13,12 @@ import (
 // as its text, so each cell is text or NULL whatever the store's own type.
 const (
 	pairsQuery    = `SELECT rule_id, CAST(number AS VARCHAR) AS number, target FROM example_pairs ORDER BY rule_id, example_pairs.number`
-	bindingsQuery = `SELECT rule_id, tool_id, target, entry, CAST(entry_value AS VARCHAR) AS entry_value, CAST(options AS VARCHAR) AS options, severity, reason, misses, CAST(fills AS VARCHAR) AS fills, CAST(rung AS VARCHAR) AS rung, run_point, remedy, CAST(pair AS VARCHAR) AS pair, pair_path, tightens, checker, CAST(owner AS VARCHAR) AS owner, CAST(n AS VARCHAR) AS n FROM bindings ORDER BY rule_id, bindings.n`
+	bindingsQuery = `SELECT rule_id, tool_id, target, entry, CAST(entry_value AS VARCHAR) AS entry_value, CAST(options AS VARCHAR) AS options, severity, reason, misses, CAST(fills AS VARCHAR) AS fills, CAST(shown_by AS VARCHAR) AS shown_by, CAST(rung AS VARCHAR) AS rung, run_point, remedy, CAST(pair AS VARCHAR) AS pair, pair_path, tightens, checker, CAST(owner AS VARCHAR) AS owner, CAST(n AS VARCHAR) AS n FROM bindings ORDER BY rule_id, bindings.n`
 )
 
 // bindingColumns are the columns of bindingsQuery, in its order.
 func bindingColumns() []string {
-	return []string{"rule_id", "tool_id", "target", "entry", "entry_value", "options", "severity", "reason", "misses", "fills", "rung", "run_point", "remedy", "pair", "pair_path", "tightens", "checker", "owner", "n"}
+	return []string{"rule_id", "tool_id", "target", "entry", "entry_value", "options", "severity", "reason", "misses", "fills", "shown_by", "rung", "run_point", "remedy", "pair", "pair_path", "tightens", "checker", "owner", "n"}
 }
 
 func readPairs(ctx context.Context, rb port.Rulebook, x *ruleIndex) error {
@@ -96,6 +96,9 @@ func bindingRow(r []string, decode JSONDecoder) (model.Binding, error) {
 	if b.Fills, err = jsonValue(decode, "fills", cell["fills"]); err != nil {
 		return b, err
 	}
+	if b.ShownBy, err = markCell(decode, cell["shown_by"]); err != nil {
+		return b, err
+	}
 	options, err := jsonValue(decode, "options", cell["options"])
 	if err != nil {
 		return b, err
@@ -109,6 +112,37 @@ func bindingRow(r []string, decode JSONDecoder) (model.Binding, error) {
 	}
 	b.Owner, err = ownerCell(decode, cell["owner"])
 	return b, err
+}
+
+// markCell is a binding's shown_by cell, nil for NULL. Each mark is a path
+// pattern or a dependency's name, one of the two.
+func markCell(decode JSONDecoder, text string) ([]model.ShownMark, error) {
+	v, err := jsonValue(decode, "shown_by", text)
+	if err != nil || v == nil {
+		return nil, err
+	}
+	bad := fmt.Errorf("%w: bindings has a shown_by that is no list of path or dependency marks: %s", ErrBadTables, text)
+	list, ok := v.([]any)
+	if !ok || len(list) == 0 {
+		return nil, bad
+	}
+	out := make([]model.ShownMark, len(list))
+	for i, e := range list {
+		m, ok := e.(map[string]any)
+		if !ok || len(m) != 1 {
+			return nil, bad
+		}
+		if path, is := m["path"].(string); is {
+			out[i].Path = path
+		}
+		if name, is := m["dependency"].(string); is {
+			out[i].Dependency = name
+		}
+		if out[i] == (model.ShownMark{}) {
+			return nil, bad
+		}
+	}
+	return out, nil
 }
 
 // ownerCell is a binding's owner cell, nil for NULL.
