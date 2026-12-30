@@ -20,7 +20,7 @@ import (
 const (
 	// NamesMsg is a line of a file the load read that holds a name.
 	NamesMsg = "this line holds a name the names list refuses"
-	// NamesValueMsg is a key of a file the load decodes (a .json or
+	// NamesValueMsg is a key of a file the names check decodes (a .json or
 	// YAML file, a fenced block of guide.md, a line of a .jsonl file) whose key or
 	// decoded value holds a name that no one line of it holds: a value folded
 	// over two lines, or written with an escape.
@@ -110,10 +110,10 @@ func Literals(terms []model.Term) []string {
 
 // NamesIn is the names check over one file, read with the term references and
 // the literals blanked: a finding for its path when the path holds a name, one
-// for each line that holds one, and, for a file the load decodes, one for each
+// for each line that holds one, and, for a file it decodes, one for each
 // key whose key or decoded value holds a name that no line of the value holds.
 // A line is not a value: a name a folded value breaks over two lines, or a
-// quoted value writes with an escape, is in the value the load hands on and in
+// quoted value writes with an escape, is in the decoded value and in
 // no line. So both are read, and a place both find is one finding, the line's.
 // A nil list finds nothing.
 func NamesIn(n *Names, literals []string, file string, data []byte) []Finding {
@@ -165,13 +165,13 @@ func (v values) span(at, last int) []int {
 	return out
 }
 
-// valuesIn reads a file as the load decodes it and holds every key and every
+// valuesIn decodes a file and holds every key and every
 // string value to the list, each at its key's line: a .json file whole, a
 // YAML file left in checkers/ whole, a guide.md one fenced gragas block at a
 // time, and a .jsonl file one line at a time. The load calls Tree.Stat for
 // existence only and Tree.List for names, so only Read gives content. A file
-// the load does not decode, or that does not parse, has no values here: the
-// load says what is wrong with it, and its lines are read all the same.
+// of no kind above, or that does not parse, has no values here: its lines are
+// read all the same.
 func valuesIn(n *Names, b blanker, file string, data []byte) values {
 	w := valueWalk{n: n, b: b}
 	switch {
@@ -200,8 +200,8 @@ func valuesIn(n *Names, b blanker, file string, data []byte) values {
 	return w.v
 }
 
-// guideBlocks is the closed gragas blocks of a guide, as the load reads them.
-// A fence never closed is the load's finding and leaves the blocks before it;
+// guideBlocks is the closed gragas blocks of a guide.
+// A fence never closed leaves the blocks before it;
 // a guide Parse cannot read at all has none.
 func guideBlocks(data []byte) []markdown.Block {
 	doc, err := markdown.Parse(data)
