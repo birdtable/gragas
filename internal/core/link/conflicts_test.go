@@ -59,6 +59,8 @@ func TestConflictsReportsTwoConflictingBindingsAndNotAManyToManyPair(t *testing.
 func TestConflictsNamesWhatTheBindingsDifferIn(t *testing.T) {
 	t.Parallel()
 	with := func(b model.Binding, o map[string]any) model.Binding { b.Options = o; return b }
+	lists := dgEntry(model.SeverityError)
+	lists.Value = 1
 	cases := []struct {
 		name string
 		a, b model.Binding
@@ -69,7 +71,7 @@ func TestConflictsNamesWhatTheBindingsDifferIn(t *testing.T) {
 		{"severity", cfEntry("k", 1, model.SeverityError), cfEntry("k", 1, model.SeverityWarning), []string{"severity"}},
 		{"all three", with(cfEntry("k", 1, model.SeverityError), map[string]any{"n": 1}), with(cfEntry("k", 2, model.SeverityInfo), map[string]any{"n": 2}), []string{"value", "options", "severity"}},
 		{"none", with(cfEntry("k", 1, model.SeverityError), map[string]any{"n": 1}), with(cfEntry("k", 1, model.SeverityError), map[string]any{"n": 1}), nil},
-		{"two names under one key join", with(cfEntry("k", 1, model.SeverityError), map[string]any{"r": map[string]any{"n": 1}}), with(cfEntry("k", 1, model.SeverityError), map[string]any{"r": map[string]any{"m": 2}}), nil},
+		{"two lists under one key join", with(lists, map[string]any{"rules": map[string]any{"n": 1}}), with(lists, map[string]any{"rules": map[string]any{"m": 2}}), nil},
 		{"two keys", with(cfEntry("k", 1, model.SeverityError), map[string]any{"n": 1}), with(cfEntry("k", 1, model.SeverityError), map[string]any{"m": 2}), []string{"options"}},
 		{"an absent option is an empty one", cfEntry("k", 1, model.SeverityError), with(cfEntry("k", 1, model.SeverityError), map[string]any{}), nil},
 	}

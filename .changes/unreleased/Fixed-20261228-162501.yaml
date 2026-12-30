@@ -1,0 +1,3 @@
+kind: Fixed
+body: validate reports each entry conflict of options as a finding that names every rule in it.
+time: 2026-12-28T16:25:01Z

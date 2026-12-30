@@ -33,6 +33,11 @@ const FeatureWaiveRule = "waive-rule"
 // over a folder of fixtures: an engine without it refuses the plugin at open.
 const FeaturePairTrees = "pair-trees"
 
+// FeatureMembersAdd is the feature a manifest needs to hold members_add, the
+// options under whose object a member only adds: an engine without it refuses
+// the plugin at open.
+const FeatureMembersAdd = "members-add"
+
 // CacheVars is the cache_vars of the grant x holds, whichever its form; nil
 // for a grant that gives none, or a Program that holds no form.
 func (x Program) CacheVars() []string {

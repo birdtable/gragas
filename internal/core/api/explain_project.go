@@ -108,6 +108,7 @@ func readProject(ctx context.Context, p port.Ports, start, pinFile string, ask l
 		if err != nil {
 			return model.Book{}, err
 		}
+		b = toldBook(ctx, ask.Plugins.Plugins, ask.Plugins.Root, b)
 		held = &b
 		return b, nil
 	}
@@ -234,7 +235,9 @@ func (r *projectRead) preset(ctx context.Context) ([]model.PresetEntry, error) {
 		rules[i] = ruleOfIndexed(row)
 	}
 	r.judged = judgedIn(units, rules)
-	r.joined = link.JoinedPreset(r.idx.PresetEntries(), r.idx.ByHand, func(i int) bool { return r.judged(model.RuleID(r.idx.Preset[i].Rule)) })
+	entries := r.idx.PresetEntries()
+	toldEntries(ctx, r.ask.Plugins.Plugins, r.ask.Plugins.Root, entries)
+	r.joined = link.JoinedPreset(entries, r.idx.ByHand, func(i int) bool { return r.judged(model.RuleID(r.idx.Preset[i].Rule)) })
 	return r.joined, nil
 }
 

@@ -12,7 +12,7 @@ import (
 func TestATrialRuleIsToldWhenItsEntryComesIntoForce(t *testing.T) {
 	t.Parallel()
 	bound := func(id model.RuleID, status model.Status, severity model.Severity) model.Rule {
-		return model.Rule{ID: id, Status: status, Bindings: []model.Binding{{Tool: "lint-a", Target: "config", Key: "bans", Severity: severity}}}
+		return model.Rule{ID: id, Status: status, Bindings: []model.Binding{{Tool: "golangci-lint", Target: "config", Key: "depguard", Severity: severity}}}
 	}
 	book := func(status model.Status, severity model.Severity) model.Book {
 		return model.Book{Rules: []model.Rule{bound("r1", model.Trial, model.SeverityError), bound("r2", status, severity)}}

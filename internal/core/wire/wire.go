@@ -74,11 +74,11 @@ const MaxReadFiles = plugin.MaxReadFiles
 // off, files-read, the fixtures a findings answer says the tool read, entry-except, where an entry does not hold, read-names, a read of names alone, preset-files, further preset files, refusal-list, every refusal of a
 // preset in one error, pair-trees, pair_trees, quoted-glob, a quoted glob in a run line, tool-baseline, the manifest's
 // baseline, waive-rule, {rule} in its waive comment, and import-module, an
-// import in the form module. A request carries it
+// import in the form module, and members-add, members_add. A request carries it
 // and nothing else does: Open, `plugin test` and `gragas plugin contract
 // --json` read this value, not a copy of it.
 func Features() []string {
-	return []string{plugin.FeatureBuiltResults, plugin.FeatureCacheVars, plugin.FeatureEntryExcept, plugin.FeatureFilesRead, plugin.FeatureOffEntries, plugin.FeaturePairTrees, plugin.FeatureQuotedGlob, plugin.FeatureReadNames, plugin.FeatureRefusalList, plugin.FeatureToolBaseline, plugin.FeatureWaiveRule}
+	return []string{plugin.FeatureBuiltResults, plugin.FeatureCacheVars, plugin.FeatureEntryExcept, plugin.FeatureFilesRead, plugin.FeatureMembersAdd, plugin.FeatureOffEntries, plugin.FeaturePairTrees, plugin.FeatureQuotedGlob, plugin.FeatureReadNames, plugin.FeatureRefusalList, plugin.FeatureToolBaseline, plugin.FeatureWaiveRule}
 }
 
 // RequestError is a request the engine would send that breaks a rule of the

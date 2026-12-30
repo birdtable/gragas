@@ -19,6 +19,9 @@ func (p pluginTools) dropUnjudged(tool string, at []boundEntry, want, got *toolC
 	for _, b := range at {
 		var all boundEntry
 		for _, w := range whole {
+			if w.Key == b.Key {
+				all.membersAdd = w.membersAdd
+			}
 			if w.Key == b.Key && (!byTarget || w.Target == b.Target) {
 				all.options = append(all.options, w.options...)
 			}

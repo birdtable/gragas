@@ -213,6 +213,8 @@ type boundEntry struct {
 	link.HeldEntry
 	// options is what each rule's binding that sets the entry on brings.
 	options []ruleOptions
+	// membersAdd is the MembersAdd of those bindings.
+	membersAdd []string
 }
 
 // ruleOptions is the options one binding of a rule brings to an entry.
@@ -229,6 +231,7 @@ func joinBound(out []boundEntry, rule model.RuleID, bd model.Binding) []boundEnt
 		out = append(out, boundEntry{Tool: bd.Tool, Target: bd.Target, Key: bd.Key})
 		at = len(out) - 1
 	}
+	out[at].membersAdd = bd.MembersAdd
 	if bd.Severity != model.SeverityOff {
 		out[at].On = true
 		out[at].options = append(out[at].options, ruleOptions{rule: rule, options: bd.Options})

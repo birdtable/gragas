@@ -85,6 +85,9 @@ func judgeWiring(m plugin.Tool) error {
 	if err := judgePairTrees(m); err != nil {
 		return err
 	}
+	if err := judgeMembersAdd(m); err != nil {
+		return err
+	}
 	if err := judgeQuotedGlob(m); err != nil {
 		return err
 	}
@@ -182,6 +185,26 @@ func judgePairTrees(m plugin.Tool) error {
 		return &ManifestError{Path: "/pair_trees", Why: fmt.Sprintf("pair_trees is true and needs does not name %s, so an engine that does not know the field would not refuse the plugin", plugin.Shown(plugin.FeaturePairTrees))}
 	}
 	return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no pair_trees: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeaturePairTrees))}
+}
+
+// judgeMembersAdd holds members_add and the feature members-add to each other,
+// and each entry's key to one row.
+func judgeMembersAdd(m plugin.Tool) error {
+	need := slices.Index(m.Needs, plugin.FeatureMembersAdd)
+	seen := map[string]bool{}
+	for i, a := range m.MembersAdd {
+		if seen[a.Key] {
+			return &ManifestError{Path: fmt.Sprintf("/members_add/%d/key", i), Why: fmt.Sprintf("members_add names %s twice", plugin.Shown(a.Key))}
+		}
+		seen[a.Key] = true
+	}
+	if (len(m.MembersAdd) > 0) == (need >= 0) {
+		return nil
+	}
+	if need < 0 {
+		return &ManifestError{Path: "/members_add", Why: fmt.Sprintf("members_add is held and needs does not name %s, so an engine that does not know the field would not refuse the plugin", plugin.Shown(plugin.FeatureMembersAdd))}
+	}
+	return &ManifestError{Path: fmt.Sprintf("/needs/%d", need), Why: fmt.Sprintf("needs names %s and the manifest holds no members_add: a feature is needed only by a manifest that uses it", plugin.Shown(plugin.FeatureMembersAdd))}
 }
 
 // judgeQuotedGlob holds the quoted globs of the lines and the feature

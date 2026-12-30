@@ -42,7 +42,7 @@ func ListConflicts(ctx context.Context, p port.Ports, root model.Root) (model.Co
 		return model.ConflictsListing{}, &FindingsError{Count: n}
 	}
 	rk := newRankers(p.Plugins, root).reading(in.rep.Book.Identity)
-	conflicts := link.Conflicts(in.rep.Book, rk.of(ctx))
+	conflicts := link.Conflicts(rk.told(ctx, in.rep.Book), rk.of(ctx))
 	if err := rk.close(); err != nil {
 		return model.ConflictsListing{}, err
 	}

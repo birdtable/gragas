@@ -198,25 +198,25 @@ func TestANewTrialRuleSaysItsToolAndCountsAsBefore(t *testing.T) {
 func TestATrialInAnEntryInForceFailsAsAnError(t *testing.T) {
 	t.Parallel()
 	bound := func(id model.RuleID, status model.Status, severity model.Severity, key string) model.Rule {
-		return model.Rule{ID: id, Status: status, Bindings: []model.Binding{{Tool: "lint-a", Target: "config", Key: key, Severity: severity}}}
+		return model.Rule{ID: id, Status: status, Bindings: []model.Binding{{Tool: "golangci-lint", Target: "config", Key: key, Severity: severity}}}
 	}
 	for name, c := range map[string]struct {
 		held   model.Rule
 		action string
 	}{
-		"held at error":   {bound("r2", model.Active, model.SeverityError, "bans"), "trial_shared_entry"},
-		"held at warning": {bound("r2", model.Active, model.SeverityWarning, "bans"), "trial"},
-		"held on trial":   {bound("r2", model.Trial, model.SeverityError, "bans"), "trial"},
-		"another entry":   {bound("r2", model.Active, model.SeverityError, "names"), "trial"},
+		"held at error":   {bound("r2", model.Active, model.SeverityError, "depguard"), "trial_shared_entry"},
+		"held at warning": {bound("r2", model.Active, model.SeverityWarning, "depguard"), "trial"},
+		"held on trial":   {bound("r2", model.Trial, model.SeverityError, "depguard"), "trial"},
+		"another entry":   {bound("r2", model.Active, model.SeverityError, "forbidigo"), "trial"},
 	} {
 		rel, err := release.Changelog(release.ChangelogInputs{
 			Version: "1.1.0", Date: "2026-12-28", Bumped: release.Bumped{Version: "1.1.0", Level: release.LevelMinor},
 			Actions: table(),
-			Book:    model.Book{Rules: []model.Rule{bound("r1", model.Trial, model.SeverityError, "bans"), c.held}},
+			Book:    model.Book{Rules: []model.Rule{bound("r1", model.Trial, model.SeverityError, "depguard"), c.held}},
 			Delta: release.Delta{Rules: []release.RuleDiff{{
 				ID: "r1", Changes: []release.RuleChange{release.RuleStatus},
 				WasStatus: model.Proposed, Status: model.Trial,
-				Bindings: []release.BindingDiff{{Entry: release.BoundEntry{Tool: "lint-a", Target: "config", Key: "bans"}, Change: release.BindingAdded}},
+				Bindings: []release.BindingDiff{{Entry: release.BoundEntry{Tool: "golangci-lint", Target: "config", Key: "depguard"}, Change: release.BindingAdded}},
 			}}},
 		})
 		if err != nil {
@@ -243,7 +243,7 @@ func TestASharedBindingSaysTheTrialRuleFails(t *testing.T) {
 		Version: "1.1.0", Date: "2026-12-28", Bumped: release.Bumped{Version: "1.1.0", Level: release.LevelMinor},
 		Actions: table(),
 		Delta: release.Delta{Rules: []release.RuleDiff{{ID: "r1", Status: model.Trial, Bindings: []release.BindingDiff{{
-			Entry:  release.BoundEntry{Tool: "lint-a", Target: "config", Key: "bans"},
+			Entry:  release.BoundEntry{Tool: "golangci-lint", Target: "config", Key: "depguard"},
 			Change: release.BindingTightened, Shared: true,
 		}}}}},
 	})

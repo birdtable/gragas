@@ -367,6 +367,11 @@ type Binding struct {
 	// it is not the binding's position in the rule's list; 0 where it is.
 	// Display only.
 	Place int `json:"-"`
+	// MembersAdd is the options of this entry under whose object a member of a
+	// new name only adds to what the tool refuses, as the manifest of the
+	// installed plugin says (members_add). No rulebook writes it: link.Told
+	// sets it, and without it the options of the entry join only where equal.
+	MembersAdd []string `json:"-"`
 	// Owner says the rule itself gives what the entry bans to one place, which
 	// a project may name; nil where it gives it to none. Decides.
 	Owner *BindingOwner `json:"owner,omitempty"`

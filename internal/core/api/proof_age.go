@@ -93,7 +93,7 @@ func inputsNow(ctx context.Context, p port.Ports, root model.Root, rep BookRepor
 			err = cerr
 		}
 	}()
-	chain, err := presetChain(ctx, p, root, book)
+	book, chain, err := presetChain(ctx, p, root, book)
 	if err != nil {
 		return nil, nil, err
 	}
