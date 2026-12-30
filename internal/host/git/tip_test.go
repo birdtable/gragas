@@ -24,12 +24,13 @@ func (w remoteWorld) cacheRepo(t *testing.T) string {
 }
 
 // TestATipReadFetchesHEADAloneAndChecksOutNothing: a tip read runs the
-// cache's init, the tip's fetch, and the three reads of the cache, in that
-// order and nothing else but the adapter's version probe and hooks
+// cache's init, the init of the run's own repository, the tip's fetch into
+// it, the landing of what it received, and the three reads of the cache, in
+// that order and nothing else but the adapter's version probe and hooks
 // setting, and the fetch's last word is the refspec of HEAD
 // to refs/gragas/tip. The cache's repository then holds that one ref, no
 // tag (v1 is not fetched with it) and no index, and no folder of files is
-// placed beside it: nothing was checked out. Planted: a tag in the source
+// placed beside it and its lock: nothing was checked out. Planted: a tag in the source
 // that names the tip's commit is not fetched.
 func TestATipReadFetchesHEADAloneAndChecksOutNothing(t *testing.T) {
 	t.Parallel()
@@ -47,8 +48,8 @@ func TestATipReadFetchesHEADAloneAndChecksOutNothing(t *testing.T) {
 	// the adapter's own probe of git's version and its hooks setting run
 	// around these, as for every run that writes; every other verb is listed
 	verbs := slices.DeleteFunc(ran(g), func(v string) bool { return v == "version" || v == "config-hooks" })
-	if !slices.Equal(verbs, []string{"init-cache", "fetch-tip", "resolve-commit", "tree-files", "blob"}) {
-		t.Errorf("a tip read ran %q (version and config-hooks aside); want init-cache, fetch-tip, resolve-commit, tree-files, blob", verbs)
+	if !slices.Equal(verbs, []string{"init-cache", "init-cache", "fetch-tip", "land-tip", "resolve-commit", "tree-files", "blob"}) {
+		t.Errorf("a tip read ran %q (version and config-hooks aside); want init-cache twice, fetch-tip, land-tip, resolve-commit, tree-files, blob", verbs)
 	}
 	for _, r := range g.Ran() {
 		if r.Verb == "fetch-tip" && (len(r.Argv) == 0 || r.Argv[len(r.Argv)-1] != "+HEAD:refs/gragas/tip") {
@@ -67,7 +68,7 @@ func TestATipReadFetchesHEADAloneAndChecksOutNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range entries {
-		if e.Name() != filepath.Base(repo) {
+		if e.Name() != filepath.Base(repo) && e.Name() != strings.TrimSuffix(filepath.Base(repo), ".git")+".lock" {
 			t.Errorf("the releases cache holds %s beside the repository; want nothing placed", e.Name())
 		}
 	}

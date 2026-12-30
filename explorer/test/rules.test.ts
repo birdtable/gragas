@@ -118,8 +118,10 @@ function placedBook(): string {
   const base = releasesFolder(process.env[releasesVar], repo);
   const dirs: string[] = [];
   if (existsSync(base)) {
-    for (const source of readdirSync(base)) {
-      if (source.endsWith(".git")) continue;
+    for (const entry of readdirSync(base, { withFileTypes: true })) {
+      // a source's folder; beside it lie its .git repository and .lock file
+      const source = entry.name;
+      if (!entry.isDirectory() || source.endsWith(".git")) continue;
       for (const commit of readdirSync(`${base}/${source}`)) {
         const release = `${base}/${source}/${commit}`;
         if (existsSync(`${release}/rulebook`)) {

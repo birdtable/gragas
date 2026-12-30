@@ -94,5 +94,6 @@ internal/rendered
 internal/scaletest
 internal/sharedrow
 internal/slots
+internal/watch
 internal/wcag
 internal/wording

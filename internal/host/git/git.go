@@ -45,6 +45,14 @@ const FailureKind model.Kind = "git"
 // longest gitrun takes (WithDeadline).
 const deadline = 10 * time.Second
 
+// longRuns is how many deadlines gitrun gives a Long verb, as a fetch is.
+// The line said before a fetch names that long, and a test times a fetch of a
+// silent host against it.
+const longRuns = 12
+
+// releaseTime is how long the fetch of a release may take.
+const releaseTime = 10 * time.Minute
+
 // Config is what the adapter is made from. Every field comes from config,
 // never from a literal and never from the environment directly.
 type Config struct {
@@ -84,6 +92,12 @@ type Config struct {
 	// it, so whoever reads the cache holds it open no longer; nil when nobody
 	// does. An error of it ends the Discard with nothing removed.
 	LetGo func(dir string) error
+	// Parent has a release's fetch take the tagged commit's parents too,
+	// which pin-place reads a built release's source from; else a fetch
+	// takes no history.
+	Parent bool
+	// Note is told the line said before a release is fetched; nil says none.
+	Note func(line string)
 }
 
 // Git runs git for one run. Make it with New.
@@ -92,6 +106,18 @@ type Git struct {
 	// wait is how long a run may take: deadline, unless a test of this
 	// package set it shorter.
 	wait time.Duration
+	// release is how long the fetch of a release may take, releaseTime, over
+	// receiving, waiting for the cache's lock and landing together: the line
+	// before the fetch says it. lockWait is how long a fetch waits for
+	// another run's lock. A test sets either.
+	release, lockWait time.Duration
+	// bound is the most a fetch from a source writes, fetchBytes, and
+	// measure says how much one has: a test sets either.
+	bound   int64
+	measure func(dir string) (int64, error)
+	// look is how long a fetch runs between two looks, lookEvery: a test
+	// sets it.
+	look time.Duration
 	// mu guards ran.
 	mu  sync.Mutex
 	ran []Ran
@@ -137,7 +163,7 @@ func New(cfg Config) (*Git, error) {
 	// the home and the agent's socket are made this system's own form once,
 	// here at the edge, so git is handed the paths HomeOK judged
 	cfg.Home, cfg.Agent = filepath.FromSlash(cfg.Home), filepath.FromSlash(cfg.Agent)
-	g := &Git{cfg: cfg, wait: deadline}
+	g := &Git{cfg: cfg, wait: deadline, release: releaseTime, lockWait: longRuns * deadline, bound: fetchBytes, measure: packBytes, look: lookEvery}
 	if err := g.build(); err != nil {
 		return nil, err
 	}

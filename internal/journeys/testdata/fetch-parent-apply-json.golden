@@ -26,3 +26,4 @@ $ gragas fetch --apply --json
   }
 }
 --- stderr
+gragas: fetching release 0.9.0 of <parent>; this may take up to 10 minutes

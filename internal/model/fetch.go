@@ -1,5 +1,7 @@
 package model
 
+import "errors"
+
 // FetchSchema is the version of the fetch document.
 const FetchSchema = 1
 
@@ -103,6 +105,9 @@ type FetchWithdrawn struct {
 	// Cached is whether the source could not be reached, so the list is the
 	// one at the last tip the cache kept.
 	Cached bool `json:"cached,omitempty"`
+	// Unread is, beside Cached, why the source was not read, as
+	// TipFile.Unread. Display only.
+	Unread string `json:"-"`
 	// LastFetch is the day the list was last read from the source itself,
 	// YYYY-MM-DD: today for a list read live, the state file's for a cached
 	// one, "" when never.
@@ -124,3 +129,26 @@ type FetchWithdrawal struct {
 	Reason string `json:"reason"`
 	Date   string `json:"date"`
 }
+
+// ErrFetchLate is what an error of a Medium's fetch matches when the
+// source's host had not sent what was fetched, a release, a tag's message or
+// the branch tip, by the run's deadline.
+var ErrFetchLate = errors.New("the source's host did not finish sending what was fetched in time")
+
+// FetchLateNext is err with the next step after it where err matches
+// ErrFetchLate, and err itself otherwise.
+func FetchLateNext(err error) error {
+	if !errors.Is(err, ErrFetchLate) {
+		return err
+	}
+	return lateFetch{err}
+}
+
+// lateFetch is a late fetch's error with the next step after it.
+type lateFetch struct{ error }
+
+func (e lateFetch) Error() string {
+	return e.error.Error() + "; run the same command again, and if it ends the same way, see that this machine reaches the source without a proxy, since gragas uses none"
+}
+
+func (e lateFetch) Unwrap() error { return e.error }

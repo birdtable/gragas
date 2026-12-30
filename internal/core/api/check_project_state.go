@@ -199,7 +199,7 @@ func readWithdrawn(ctx context.Context, p port.Ports, l project.Loaded, s stateA
 		got.asOf = "as the list read on this run says"
 	case s.notOwn != "":
 		got.asOf = asOfCachedList
-		*out = notCheckedWithdrawn(*out, "the source could not be reached and "+s.notOwn+", so the list is the cache's and its date is not known")
+		*out = notCheckedWithdrawn(*out, "the source "+read.Unread+" and "+s.notOwn+", so the list is the cache's and its date is not known")
 	case stale != "":
 		*out = notCheckedWithdrawn(*out, stale)
 	}

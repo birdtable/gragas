@@ -16,9 +16,9 @@ mark the change record in the marks file does not hold. A record of digests
 holds the listing whose digest is its newest line; once it has a base, the
 base and its steps hold the listing whose sum they add up to, in any order.
 
-Listing digest: `sha256:daca3fca2a619d81180d8eef8f197f7ec6ca50994e9caf04ce132769d424c852`
+Listing digest: `sha256:615cd6911bd12e0628e629a6ca5d39c530f88b576f76322746626c7199d7bec4`
 
-Listing sum: `9b23be48b057626ccf0af8926ee0150eead9aec0c7912f3a2f0ce76a6ea06685`
+Listing sum: `4c15ced6d6c82f4722ed19aa8c91cb76918a3619d1cfcc26aa6be6ab9e587a8b`
 
 ## internal/port
 
@@ -224,7 +224,7 @@ Listing sum: `9b23be48b057626ccf0af8926ee0150eead9aec0c7912f3a2f0ce76a6ea06685`
 
 ## internal/model
 
-1016 exported names.
+1018 exported names.
 
 - `Acceptance` (type) **internal**: `struct{Fields []string; Set string; Who, When string}` - Acceptance is one yes to a set of omitted fields: the fields, the digest of that set, who said it and when the plan was made.
 - `Active` (const) **internal**: `Status = "active"` - The four statuses.
@@ -452,6 +452,7 @@ Listing sum: `9b23be48b057626ccf0af8926ee0150eead9aec0c7912f3a2f0ce76a6ea06685`
 - `EntryRef` (type) **internal**: `` struct{Tool string `json:"tool"`; Target TargetType `json:"target"`; Key string `json:"key"`} `` - EntryRef is a tool entry: the tool, the target type and the key.
 - `EntrySource` (type) **internal**: `` struct{Each string `json:"each"`; Key string `json:"key,omitempty"`; As string `json:"as"`} `` - EntrySource is one more list of entries in a printed config, each taking the value As gives.
 - `ErrBadBlock` (var) **internal** - ErrBadBlock is a block that is nil, or a table with no columns.
+- `ErrFetchLate` (var) **internal** - ErrFetchLate is what an error of a Medium's fetch matches when the source's host had not sent what was fetched, a release, a tag's message or the branch tip, by the run's deadline.
 - `ErrFooterPlace` (var) **internal** - ErrFooterPlace is a dry-run footer that is not the block just before the closing word, or a second one.
 - `ErrInWords` (var) **internal** - ErrInWords is a step the root's line maker writes no line to paste for, though every word of it can be said: the program is not gragas in a shell that is not POSIX (ErrOtherProgram), the shell is one gragas knows no safe quoting for, or a word holds what some shell reads inside quotes.
 - `ErrNoClosing` (var) **internal** - ErrNoClosing is a screen that does not end on one closing word.
@@ -496,6 +497,7 @@ Listing sum: `9b23be48b057626ccf0af8926ee0150eead9aec0c7912f3a2f0ce76a6ea06685`
 - `FetchHeldTo` (type) **internal**: `string` - FetchHeldTo is what fetch compared the Sum of a release with no hash to be held to with, before it answered it.
 - `FetchHeldToNothing` (const) **internal**: `FetchHeldTo = "nothing"` - FetchHeldToNothing is a Sum compared with nothing: no tag states the release's fingerprint.
 - `FetchHeldToTag` (const) **internal**: `FetchHeldTo = "tag"` - FetchHeldToTag is a Sum that is the fingerprint the release's tag states.
+- `FetchLateNext` (func) **internal**: `func(err error) error` - FetchLateNext is err with the next step after it where err matches ErrFetchLate, and err itself otherwise.
 - `FetchMissing` (const) **internal**: `FetchState = "missing"` - FetchMissing is a release the cache holds no copy of: a dry run would fetch it.
 - `FetchNone` (const) **internal**: `FetchState = "none"` - FetchNone is a rulebook that extends no parent: there is no release to fetch.
 - `FetchPinned` (type) **internal**: `` struct{Version string `json:"version"`; State FetchState `json:"state"`; Sum string `json:"sum,omitempty"`} `` - FetchPinned is where the release a bumped pin names stands.
@@ -503,7 +505,7 @@ Listing sum: `9b23be48b057626ccf0af8926ee0150eead9aec0c7912f3a2f0ce76a6ea06685`
 - `FetchSchema` (const) **internal**: `= 1` - FetchSchema is the version of the fetch document.
 - `FetchState` (type) **internal**: `string` - FetchState is where the release a project's pin names stands against the releases cache, as fetch found it or left it.
 - `FetchWithdrawal` (type) **internal**: `` struct{Reason string `json:"reason"`; Date string `json:"date"`} `` - FetchWithdrawal is a release the withdrawn list withdraws: the maintainer's reason and the day.
-- `FetchWithdrawn` (type) **internal**: `` struct{Commit string `json:"commit,omitempty"`; Cached bool `json:"cached,omitempty"`; LastFetch string `json:"last_fetch,omitempty"`; Days int `json:"days,omitempty"`; NotChecked string `json:"not_checked,omitempty"`; Release *FetchWithdrawal `json:"release,omitempty"`} `` - FetchWithdrawn is the withdrawn list as fetch read it, at the tip of the release's source (S11, S66).
+- `FetchWithdrawn` (type) **internal**: `` struct{Commit string `json:"commit,omitempty"`; Cached bool `json:"cached,omitempty"`; Unread string `json:"-"`; LastFetch string `json:"last_fetch,omitempty"`; Days int `json:"days,omitempty"`; NotChecked string `json:"not_checked,omitempty"`; Release *FetchWithdrawal `json:"release,omitempty"`} `` - FetchWithdrawn is the withdrawn list as fetch read it, at the tip of the release's source (S11, S66).
 - `Field` (type) **internal**: `string` - Field is a named field of a diagnostic, or of a config entry.
 - `FieldChange` (type) **internal**: `` struct{Field string `json:"field"`; Before Digest `json:"before,omitempty"`; After Digest `json:"after,omitempty"`} `` - FieldChange is one field of an entity that the lifecycle does not hold, as a history entry says it moved: its name in the table, and the digest of its value before and after.
 - `FieldColumn` (const) **internal**: `Field = "column"` - The fields.
@@ -1155,7 +1157,7 @@ Listing sum: `9b23be48b057626ccf0af8926ee0150eead9aec0c7912f3a2f0ce76a6ea06685`
 - `Tested.NamesTools` (method) **internal**: `func() bool` - NamesTools says t names a tool version.
 - `TierPreCommit` (const) **internal**: `= "pre-commit"` - TierPreCommit is git's pre-commit hook.
 - `TierPrePush` (const) **internal**: `= "pre-push"` - TierPrePush is git's pre-push hook.
-- `TipFile` (type) **internal**: `struct{Bytes []byte; Commit string; Cached bool}` - TipFile is one file a Remote read at the tip of a source's default branch, never at a tag, as Remote.TipFile answers it: the bytes, the commit they were read at, and whether that commit is the last tip the cache kept because the source could not be reached.
+- `TipFile` (type) **internal**: `struct{Bytes []byte; Commit string; Cached bool; Unread string}` - TipFile is one file a Remote read at the tip of a source's default branch, never at a tag, as Remote.TipFile answers it: the bytes, the commit they were read at, and whether that commit is the last tip the cache kept because the source could not be reached.
 - `Told` (type) **internal**: `` struct{Value *string `json:"value"`; Reason string `json:"reason,omitempty"`} `` - Told is a value a run may not have established: Value is null exactly when Reason says why (cli.output.9).
 - `ToolEntry` (type) **internal**: `struct{Key string; Value string; Options string; Severity string}` - ToolEntry is one entry of a tool's effective config, as the adapter's entry map reads it.
 - `ToolEntryRow` (type) **internal**: `` struct{Target TargetType `json:"target"`; Key string `json:"key"`; Rules []RuleID `json:"rules"`} `` - ToolEntryRow is one entry of a tool that a rule holds: the target and the key, and each rule that has a binding on it.
@@ -2518,3 +2520,4 @@ From the marks file, oldest first. Each line is the digest of the listing a chan
 - step `2a79e74ca2abc3353a35c510dedd4ac8e698bce2163d680661691a76fa3b031d` port gains ErrOldList, what Medium.Withdrawn answers for a source that holds withdrawn.yaml and no withdrawn.json, so a list that is not read is never taken for none withdrawn. Internal.
 - step `ede12aa57b3335809b221ae950fa3ab4da5dc25140d223a8e48c466cf010ec6e` port gains ErrNoPlainList, what Medium.Withdrawn answers for a source whose withdrawn.json is a link, a folder or a submodule, so a list that cannot be read is never taken for none withdrawn. Internal.
 - step `c47887d2854b592abe69b2362588c3680481ac538598d5681994c2d489d81a37` port gains ErrRowUnplaced, what a refused table matches when a constraint refused a row as the store filled the table from others, so a caller tells by the kind of the refusal that no file and line go with it. Internal. The steps for ErrOldList, ErrNoPlainList and model.Tightening are joined here.
+- step `b0f2108e2670ccda53e221181db1b667a6b087590a3e9cec7b5eff412fb81406` model gains ErrFetchLate and FetchLateNext, a fetch that ended at the deadline, and internal/watch gains While, the look beside a fetch that holds it to its bound, so the command says the host did not finish in time and what to do next. Experimental.

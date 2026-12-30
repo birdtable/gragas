@@ -244,7 +244,7 @@ func (f fetching) bring(ctx context.Context, version, want string, stated Stated
 	}
 	placed, err := f.medium.Release(ctx, f.pin.Source, version)
 	if err != nil {
-		return out, fmt.Errorf("%s: fetch release %s of %s from %s: %w", f.r.file, version, f.pin.Rulebook, f.pin.Source, err)
+		return out, fmt.Errorf("%s: fetch release %s of %s from %s: %w", f.r.file, version, f.pin.Rulebook, f.pin.Source, model.FetchLateNext(err))
 	}
 	book := placed.Root
 	sum, err = f.sum(ctx, version, book)

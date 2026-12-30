@@ -118,12 +118,43 @@ var ErrDeadline = gitrun.ErrDeadline
 // WithDeadline, which takes no more than ten seconds, and a fetch twelve
 // times it.
 func WithWait(g *Git, wait time.Duration) *Git {
-	g.wait = wait
+	g.wait, g.release, g.lockWait = wait, longRuns*wait, longRuns*wait
 	if err := g.build(); err != nil {
 		panic(err)
 	}
 	return g
 }
+
+// WithBound makes the most a fetch of g writes n bytes.
+func WithBound(g *Git, n int64) *Git {
+	g.bound = n
+	return g
+}
+
+// PackBytes is packBytes.
+func PackBytes(dir string) (int64, error) { return packBytes(dir) }
+
+// WithLook makes a fetch of g look at what it has written every d.
+func WithLook(g *Git, d time.Duration) *Git {
+	g.look = d
+	return g
+}
+
+// WithMeasure makes m say how much a fetch of g has written.
+func WithMeasure(g *Git, m func(dir string) (int64, error)) *Git {
+	g.measure = m
+	return g
+}
+
+// WithLockWait makes a fetch of g wait d for another run's lock, and changes
+// no other limit.
+func WithLockWait(g *Git, d time.Duration) *Git {
+	g.lockWait = d
+	return g
+}
+
+// ReleaseTime is how long the fetch of a release of g may take.
+func ReleaseTime(g *Git) time.Duration { return g.release }
 
 // Walked is what the trust walk saw of path, which a test loosened, as the
 // adapter walks it as, git or a fetch's source or the source's git dir:

@@ -1078,3 +1078,5 @@ changes:
     reason: "port gains ErrNoPlainList, what Medium.Withdrawn answers for a source whose withdrawn.json is a link, a folder or a submodule, so a list that cannot be read is never taken for none withdrawn. Internal."
   - step: "c47887d2854b592abe69b2362588c3680481ac538598d5681994c2d489d81a37"
     reason: "port gains ErrRowUnplaced, what a refused table matches when a constraint refused a row as the store filled the table from others, so a caller tells by the kind of the refusal that no file and line go with it. Internal. The steps for ErrOldList, ErrNoPlainList and model.Tightening are joined here."
+  - step: "b0f2108e2670ccda53e221181db1b667a6b087590a3e9cec7b5eff412fb81406"
+    reason: "model gains ErrFetchLate and FetchLateNext, a fetch that ended at the deadline, and internal/watch gains While, the look beside a fetch that holds it to its bound, so the command says the host did not finish in time and what to do next. Experimental."

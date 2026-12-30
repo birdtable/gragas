@@ -103,7 +103,7 @@ func (f ProjectInit) readingList(ctx context.Context, p port.Ports, root model.R
 	asOf := "as the list read on " + today + " says"
 	if w.Cached {
 		asOf = asOfCachedList
-		f.list.rows = append(f.list.rows, project.NotCheckedWithdrawn+": the source of "+book+" could not be reached")
+		f.list.rows = append(f.list.rows, project.NotCheckedWithdrawn+": the source of "+book+" "+w.Unread)
 	} else if w.NotChecked != "" {
 		f.list.rows = append(f.list.rows, w.NotChecked)
 	}
