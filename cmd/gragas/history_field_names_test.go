@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,7 +11,6 @@ import (
 	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/gragas/internal/config"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
-	"github.com/birdtable/gragas/internal/core/release"
 	"github.com/birdtable/gragas/internal/model"
 )
 
@@ -47,12 +47,24 @@ func TestTheHistorySchemaTakesTheLineOfEveryGovernanceSetting(t *testing.T) {
 	}
 	decision := model.NewDecisionRecord{Slug: "longer", Title: "Longer", Text: "A release is a week.", Rejected: []string{"keep it"}}
 	applied(coreapi.PlanDecisionNew(t.Context(), p, model.ChangeAsk{Root: root}, "me", say, decision))
-	for _, f := range release.GovernanceFields(model.Governance{}) {
-		value, ok := values[f.Name]
+	// The settings are the ones the command itself names when it refuses one it
+	// does not know, so a setting added later is taken too.
+	_, err := coreapi.PlanDecisionGovern(t.Context(), p, model.ChangeAsk{Root: root}, "me", say,
+		model.GovernRulebook{Decision: "longer", Field: "none"})
+	var refused *model.RuleRefused
+	if !errors.As(err, &refused) {
+		t.Fatalf("an unknown setting: %v", err)
+	}
+	names, ok := strings.CutPrefix(refused.Hint, "give --setting ")
+	if !ok || len(strings.Split(names, ", ")) != len(values) {
+		t.Fatalf("the settings the command names are %q; give each a value here", refused.Hint)
+	}
+	for name := range strings.SplitSeq(names, ", ") {
+		value, ok := values[name]
 		if !ok {
-			t.Fatalf("no value to give %s: add one", f.Name)
+			t.Fatalf("no value to give %s: add one", name)
 		}
-		req := model.GovernRulebook{Decision: "longer", Field: f.Name, Value: value}
+		req := model.GovernRulebook{Decision: "longer", Field: name, Value: value}
 		applied(coreapi.PlanDecisionGovern(t.Context(), p, model.ChangeAsk{Root: root}, "me", say, req))
 		history, err := os.ReadFile(filepath.Join(dir, "history.jsonl"))
 		if err != nil {
@@ -60,15 +72,15 @@ func TestTheHistorySchemaTakesTheLineOfEveryGovernanceSetting(t *testing.T) {
 		}
 		lines := strings.Split(strings.TrimSpace(string(history)), "\n")
 		line := lines[len(lines)-1]
-		if !strings.Contains(line, `"field":"`+f.Name+`"`) {
-			t.Fatalf("%s: the last line is of another change: %s", f.Name, line)
+		if !strings.Contains(line, `"field":"`+name+`"`) {
+			t.Fatalf("%s: the last line is of another change: %s", name, line)
 		}
 		problems, err := p.Schema.Check("v3/history.schema.json", []byte(line), func(s string) string { return s })
 		if err != nil {
 			t.Fatal(err)
 		}
 		if len(problems) != 0 {
-			t.Errorf("%s: the schema refuses the line: %+v", f.Name, problems)
+			t.Errorf("%s: the schema refuses the line: %+v", name, problems)
 		}
 	}
 }
