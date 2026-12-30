@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/gragas/internal/canon"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/model/plugin"
@@ -26,6 +27,7 @@ type folderProject struct {
 	folder   string
 	built    string // the lines the build adds to the release's file
 	key      string // the key the release's rule binds, "" for a
+	should   bool   // the release's rule is a should rule, not a must one
 	// answer is the plugin's, nil for judgesFirst.
 	answer func(plugin.CompareRequest) (plugin.CompareResponse, error)
 	// refused is the text of a config that standin does not print.
@@ -136,10 +138,14 @@ func (p folderProject) check(t *testing.T) (got model.ProjectCheck, asked []fold
 		}}
 	if !p.unbound {
 		project.bundle = func(book string) string {
-			if p.key == "" {
-				return boundStandin(t)(book)
+			book = boundStandin(t)(book)
+			if p.key != "" {
+				book = strings.Replace(book, `"key": "a"`, `"key": "`+p.key+`"`, 1)
 			}
-			return strings.Replace(boundStandin(t)(book), `"key": "a"`, `"key": "`+p.key+`"`, 1)
+			if p.should {
+				book = strings.Replace(book, `"strength": "must"`, `"strength": "should"`, 1)
+			}
+			return book
 		}
 	}
 	got, _, err := project.check(t)
@@ -498,6 +504,43 @@ func TestAStricterLineOfOneFolderHidesNoOther(t *testing.T) {
 			// a weaker or missing rule was compared, so the lines were counted
 			if counted := c.fails == nil && !c.unread && c.beside == ""; got.OwnCounted != counted {
 				t.Errorf("own lines counted %v, want %v", got.OwnCounted, counted)
+			}
+		})
+	}
+}
+
+// TestAWeakerLineOfAFoldersOwnConfigKeepsItsStrength: no command records a line
+// of a tool that is compared by what it prints, so a should rule's weaker line
+// in the config of a folder below the pin's is listed and ends nothing, and a
+// must rule's fails.
+// Risk: a project with packages turns red with no command that records the
+// line.
+func TestAWeakerLineOfAFoldersOwnConfigKeepsItsStrength(t *testing.T) {
+	t.Parallel()
+	yes := true
+	for name, should := range map[string]bool{"a should rule": true, "a must rule (a control)": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			got, asked, _ := folderProject{should: should, packages: []string{"packages/a"},
+				files: map[string]string{"standin.yml": "a on\n", "packages/a/standin.yml": "a on\n"},
+				answer: func(in plugin.CompareRequest) (plugin.CompareResponse, error) {
+					line := plugin.CompareLine{File: in.Own[0].Path, Line: 1, EndLine: 1, Rule: "go.errors.9", Folders: []string{}, Verdict: plugin.VerdictCovered}
+					if line.File != "standin.yml" {
+						line.Verdict, line.Looser, line.Theirs = plugin.VerdictWeaker, &yes, canon.String("9")
+					}
+					return plugin.CompareResponse{Lines: []plugin.CompareLine{line}}, nil
+				}}.check(t)
+			var weaker []model.GateFinding
+			for _, f := range got.Findings {
+				if strings.Contains(f.Msg, "is weaker than release") {
+					weaker = append(weaker, f)
+				}
+			}
+			if len(asked) != 2 || len(weaker) != 1 {
+				t.Fatalf("asked %d times, weaker lines %+v, want one of the second folder; rows %+v", len(asked), weaker, got.NotChecked)
+			}
+			if f := weaker[0]; f.File != "packages/a/standin.yml" || f.New || f.Fails() == should {
+				t.Errorf("the line: %+v, want it of the folder's file, not new, and listed only: %v", f, should)
 			}
 		})
 	}
