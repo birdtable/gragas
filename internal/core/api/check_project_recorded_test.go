@@ -48,6 +48,8 @@ type recordedCase struct {
 	// also is more rows of the project's checks.
 	also []model.HeldCheck
 	at   model.RunPoint
+	// failOn is the kinds the run names with --fail-on.
+	failOn []model.GateKind
 	// ends is what the error says that ends the check, where one does.
 	ends string
 }
@@ -132,7 +134,7 @@ func (c recordedCase) check(t *testing.T) model.ProjectCheck {
 	w.SeedRepo(l.Root, repo)
 	w.SeedOutside("/names", "zorbquux\n")
 	a := asked()
-	a.Files.Checks, a.RunPoint = checksPath, c.at
+	a.Files.Checks, a.RunPoint, a.FailOn = checksPath, c.at, c.failOn
 	if c.base != nil {
 		a.BaseRef = "origin/main"
 	}
@@ -202,7 +204,7 @@ func TestARecordedRunIsHeldToItsRule(t *testing.T) {
 		"no run, a waiver":              {recordedCase{at: model.RunPush, none: true, ask: waive("2027-01-01")}, none, model.RecordedIsNotChecked, "a waiver stands"},
 		"no run, a waiver past its day": {recordedCase{at: model.RunPush, none: true, ask: waive("2026-01-01")}, missing, model.RecordedIsNotChecked, "no record"},
 		"a fault":                       {recordedCase{at: model.RunPush, items: fault}, []model.GateKind{model.GateRecordedRunFault}, model.RecordedIsFault, "not a conflict"},
-		"a fault, a waiver":             {recordedCase{at: model.RunPush, items: fault, ask: waive("2027-01-01")}, []model.GateKind{model.GateRecordedRunFault}, model.RecordedIsFault, "not a conflict"},
+		"a fault, a waiver":             {recordedCase{at: model.RunPush, items: fault, ask: waive("2027-01-01")}, none, model.RecordedIsFault, "a waiver stands for it"},
 		"a fault nobody asked for":      {recordedCase{at: model.RunPush, items: fault, silent: true}, []model.GateKind{model.GateRecordedRunFault}, model.RecordedIsFault, "not a conflict"},
 		"a fault, should":               {recordedCase{at: model.RunPush, items: fault, strength: "should"}, []model.GateKind{model.GateRecordedRunFault}, model.RecordedIsFault, "not a conflict"},
 		"a fault, on trial":             {recordedCase{at: model.RunPush, items: fault, status: "trial"}, none, model.RecordedIsFault, "not a conflict"},

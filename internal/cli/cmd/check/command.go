@@ -42,7 +42,8 @@ tool the grid or the tested set names, and checker code
 proven below the governance's checker_proof.
 --sarif writes every finding as one SARIF document.`
 
-// projectLong is what the help says of a project.
+// projectLong is what the help says of a project, before the two lists of
+// kinds, and projectAfter what it says after them.
 const projectLong = `
 
 Below a .gragas/pin.json, in the repository the pin lies
@@ -50,17 +51,15 @@ in, it checks the project: its tool configs compared with
 the rung 0 bindings of the rulebook the pin names (every
 other rule bound to a tool holds only where the project
 runs the tool with the files gragas placed, their rules
-left on), its tier contract and its exemptions. It ends
-findings, exit 1, on: a must rule in force that is switched
-off, weaker, not judged, or whose linter entry is missing;
-a placed file that is missing or edited; a pin moved without
-a lock; a waiver or a left-out folder past its day or without
-its reason; the CI line taken out since the merge base or
-missing from a CI it reads; and, in CI, no merge base. It
-lists and does not fail on: should and may rules, rules on
-trial, a stricter setting, a tool version outside the tested
-set, a newer rulebook release and a missing hook line. What
-was not judged has its own number. A waiver clears its rule.
+left on), its tier contract and its exemptions. Each finding
+is of one kind, the word --json gives as its kind.
+
+`
+
+const projectAfter = `
+
+What was not judged has its own number. A waiver clears its
+rule, and what it clears no --fail-on brings back.
 A tool with bindings that could not be asked ends it not
 ready, and so does a must rule that can't be judged for a
 reason the project can end: packages not installed, or a tool
@@ -97,6 +96,7 @@ run prints are typed in the folder named.
   gragas check
   gragas check ../service
   gragas check --ci
+  gragas check --fail-on counts
   gragas check --json`
 
 // noBook is what a refused run says beside the reason.
@@ -127,7 +127,7 @@ func New(s kit.Session) *cobra.Command {
 	c := &cobra.Command{
 		Use:   "check [<project folder>]",
 		Short: "Check a project against its rules, or a rulebook against its gate",
-		Long:  rulebookLong + projectLong + elsewhereLong,
+		Long:  rulebookLong + projectLong + kindsLong() + projectAfter + elsewhereLong,
 		Args:  cobra.MaximumNArgs(1),
 		// A check must never wait for another run, in a hook or in CI.
 		Annotations: map[string]string{kit.Writes: kit.WritesOwnFiles},
@@ -159,6 +159,7 @@ func New(s kit.Session) *cobra.Command {
 	c.Flags().String(runPointFlag, "", kit.RunPointUsage())
 	c.Flags().String(kit.RulebookFlag, "", kit.RulebookUsage)
 	c.Flags().Bool(ciFlag, false, "fail where the release is not installed, as a CI job has to")
+	addFailOn(c)
 	c.Flags().Bool(listFlag, false, "list each rule of a project once, with how it is checked")
 	c.Flags().String(sinceFlag, "", "with --list, list only the rules that stand otherwise than at this ref")
 	return c
@@ -232,7 +233,7 @@ func inProject(cmd *cobra.Command, s kit.Session) (bool, error) {
 		return true, s.Exit(s.End(kit.Ending{Word: model.Usage, What: wrong})) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 	}
 	p, ref, err := s.CheckProject(ctx, run)
-	return true, s.Exit(runProject(s, p, ref, err, list)) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
+	return true, s.Exit(runProject(s, p, ref, err, listing{list, run.FailOn})) //nolint:wrapcheck // the exit code of the command, read by identity (errors.AsType[exitCode]); a wrap would hide it
 }
 
 // failed ends the run on a working folder that could not be asked.
@@ -341,6 +342,8 @@ func notOfAProject(cmd *cobra.Command) string {
 		return "--since is for a project: this folder is not one"
 	case listAsked(cmd):
 		return "--list is for a project: this folder is not one"
+	case cmd.Flags().Changed(failOnFlag):
+		return failOnOutside
 	}
 	return ""
 }

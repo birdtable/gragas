@@ -58,6 +58,8 @@ type inBook struct {
 	point *model.RunPoint
 	// ci is whether it was told --ci
 	ci *bool
+	// failOn is the kinds it was told to end on
+	failOn *[]model.GateKind
 }
 
 func (s inBook) JSON() bool                                  { return s.json }
@@ -71,7 +73,7 @@ func (s inBook) TryRulebook(string)                          {}
 func (s inBook) HoldsRulebook(context.Context) (bool, error) { return s.here, nil }
 func (s inBook) HoldsPin(context.Context) (bool, error)      { return s.pinned, nil }
 func (s inBook) CheckProject(_ context.Context, run kit.CheckRun) (model.ProjectCheck, *model.Refusal, error) {
-	*s.projectAsked, *s.point, *s.ci = true, run.At, run.CI
+	*s.projectAsked, *s.point, *s.ci, *s.failOn = true, run.At, run.CI, run.FailOn
 	return s.project, s.projectRef, s.projectErr
 }
 func (s inBook) CheckRulebook(context.Context) (model.RulebookCheck, *model.Refusal, error) {
@@ -81,7 +83,7 @@ func (s inBook) CheckRulebook(context.Context) (model.RulebookCheck, *model.Refu
 
 // newInBook is an inBook whose rulebook's check answers with nothing found.
 func newInBook() inBook {
-	return inBook{asked: new(bool), ended: &kit.Ending{}, written: new(any), encoded: new([]byte), projectAsked: new(bool), point: new(model.RunPoint), ci: new(bool)}
+	return inBook{asked: new(bool), ended: &kit.Ending{}, written: new(any), encoded: new([]byte), projectAsked: new(bool), point: new(model.RunPoint), ci: new(bool), failOn: new([]model.GateKind)}
 }
 
 // runCheck runs check over s with args.

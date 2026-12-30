@@ -22,7 +22,7 @@ import (
 // step as every other tool's is.
 
 // checkInCI is the command of the step before such a line.
-const checkInCI = "gragas check --ci"
+const checkInCI = project.CheckInCI
 
 // tabledTool is a tool whose run line holds {table}, with the must rules it
 // holds and the places its line is looked for in.

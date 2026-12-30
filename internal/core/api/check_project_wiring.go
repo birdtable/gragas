@@ -288,7 +288,7 @@ func folderNamed(rest string) string {
 	words := strings.Fields(rest)
 	for i := 0; i < len(words); i++ {
 		switch word := words[i]; {
-		case word == "--config" || word == "--run-point":
+		case word == "--config" || word == "--run-point" || word == "--fail-on":
 			i++
 		case strings.HasPrefix(word, "-") || word == "$@" || word == "$*":
 		default:

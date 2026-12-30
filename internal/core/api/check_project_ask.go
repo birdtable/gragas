@@ -67,6 +67,9 @@ type ProjectAsk struct {
 	// it; "" for a check told none, as at a desk. A recorded run is asked for
 	// from its rule's own run point on.
 	RunPoint model.RunPoint
+	// FailOn are the kinds --fail-on names: a listed finding of one ends the
+	// check too. They are typed, and take nothing out of what ends it.
+	FailOn []model.GateKind
 }
 
 // readers is what the command of a reads its project's release through.

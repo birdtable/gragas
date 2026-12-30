@@ -20,7 +20,8 @@ func ends(p model.ProjectCheck, kind model.GateKind) (listed, fails bool) {
 }
 
 // TestOnlyAMustRulesRecordedFindingEndsTheCheck checks a fault, a refused run and a run of no rule against the rule's
-// strength and the waivers. Risk: a should rule ends a check, or a waiver of one rule clears another's fault.
+// strength and the waivers. What a waiver clears is said in a line and is no finding, so --fail-on of its kind doesn't
+// bring it back. Risk: a should rule ends a check, or a waiver of one rule clears another's fault.
 func TestOnlyAMustRulesRecordedFindingEndsTheCheck(t *testing.T) {
 	t.Parallel()
 	fault := slices.Clone(goodItems())
@@ -45,7 +46,7 @@ func TestOnlyAMustRulesRecordedFindingEndsTheCheck(t *testing.T) {
 		in    recordedCase
 		kind  model.GateKind
 		fails bool
-		said  string
+		said  string // a waiver's words, whose finding is then a line and no finding
 	}{
 		"must, fault": {recordedCase{items: fault}, model.GateRecordedRunFault, true, ""},
 		"should, fault": {
@@ -78,8 +79,8 @@ func TestOnlyAMustRulesRecordedFindingEndsTheCheck(t *testing.T) {
 			t.Parallel()
 			c.in.at = model.RunPush
 			got := c.in.check(t)
-			if listed, fails := ends(got, c.kind); !listed || fails != c.fails {
-				t.Errorf("listed %v, fails %v, want true, %v: %+v", listed, fails, c.fails, got.Findings)
+			if listed, fails := ends(got, c.kind); listed != (c.said == "") || fails != c.fails {
+				t.Errorf("listed %v, fails %v, want %v, %v: %+v", listed, fails, c.said == "", c.fails, got.Findings)
 			}
 			if said := everyWord(t, got); !strings.Contains(said, c.said) {
 				t.Errorf("%q is not said: %s", c.said, said)

@@ -235,7 +235,7 @@ func (k kitSession) CheckProject(ctx context.Context, run kit.CheckRun) (model.P
 		return model.ProjectCheck{}, nil, errors.New("the working folder could not be opened: it opened once and not again")
 	}
 	ask.RunPoint, ask.NeedInstall = run.At, run.CI
-	ask.Since = run.Since
+	ask.Since, ask.FailOn = run.Since, run.FailOn
 	// --ci is a CI run too, which no unreleased rulebook judges
 	if ask.Unreleased != "" {
 		ask.CI = ask.CI || run.CI

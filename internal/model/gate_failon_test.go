@@ -9,7 +9,8 @@ import (
 
 // TestEveryProjectKindFailsOrIsPrinted holds S40's two lists: the kinds that
 // end a project's check on findings and the kinds it lists and ends done on.
-// The lists are closed, so a kind nobody has placed fails here.
+// The lists are closed, so a kind nobody has placed fails here. A run that
+// names a kind ends on it whichever list it is in, softened or not.
 // Risk: a new kind of finding that passes in silence, or a loss of
 // enforcement that a project's CI no longer stops on.
 func TestEveryProjectKindFailsOrIsPrinted(t *testing.T) {
@@ -51,6 +52,10 @@ func TestEveryProjectKindFailsOrIsPrinted(t *testing.T) {
 		f.Advisory = true
 		if f.Fails() {
 			t.Errorf("an advisory finding of %s fails", k)
+		}
+		f.Asked = true
+		if p := (model.ProjectCheck{Findings: []model.GateFinding{f}}); !f.Fails() || p.Word() != model.Findings {
+			t.Errorf("a finding of %s whose kind the run named fails: %t, and the check ends %q; want findings", k, f.Fails(), p.Word())
 		}
 	}
 }

@@ -14,6 +14,8 @@ type CheckRun struct {
 	CI bool
 	// Since is --since: the ref the list compares with, "" for none.
 	Since string
+	// FailOn is --fail-on: the kinds the run ends on beside those of the set.
+	FailOn []model.GateKind
 }
 
 // RulebookFlag is check, explain, status and query's flag that reads a

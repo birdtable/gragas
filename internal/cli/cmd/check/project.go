@@ -48,13 +48,24 @@ func runOf(cmd *cobra.Command) (kit.CheckRun, error) {
 	if err != nil {
 		return kit.CheckRun{}, fmt.Errorf("read since flag: %w", err)
 	}
-	return kit.CheckRun{At: at, CI: ci, Since: since}, nil
+	failOn, err := failOnOf(cmd)
+	if err != nil {
+		return kit.CheckRun{}, err
+	}
+	return kit.CheckRun{At: at, CI: ci, Since: since, FailOn: failOn}, nil
+}
+
+// listing is whether the run lists the rules, and the kinds it named with
+// --fail-on, which the line to the findings repeats.
+type listing struct {
+	asked  bool
+	failOn []model.GateKind
 }
 
 // runProject ends check below a pin on what the core found: not ready when a
 // tool with bindings could not be asked (whatever else was found), findings
 // when one of them fails it (S40), otherwise done with the findings listed.
-func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err error, list bool) int {
+func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err error, list listing) int {
 	switch {
 	case err != nil:
 		return notReady(s, err)
@@ -79,7 +90,7 @@ func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err err
 			end.What += "; " + because
 		}
 	}
-	if s.JSON() && list {
+	if s.JSON() && list.asked {
 		if p.Listed != nil {
 			doc, err := coreapi.RulesDocument(p)
 			if err != nil {
@@ -102,11 +113,11 @@ func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err err
 		return s.End(end) // on standard error under --sarif
 	}
 	end.Lead = projectLead(p)
-	if list {
+	if list.asked {
 		end.Lead = listedLead(p.Listed, narrowed(p))
 		if word == model.Findings {
 			// the list shows no finding, so the line that does is named
-			end.Next = "gragas check"
+			end.Next = findingsLine(list.failOn)
 		}
 	}
 	return s.End(end)

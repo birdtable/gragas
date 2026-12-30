@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/gragas/internal/cli/cmd/check"
 	coreapi "github.com/birdtable/gragas/internal/core/api"
 	"github.com/birdtable/gragas/internal/model"
 )
@@ -116,8 +115,9 @@ func TestCheckProjectWithARowAndNoToolBehindItIsDone(t *testing.T) {
 
 // TestTheProjectEndingTable: a finding that fails the check, one of a kind
 // that is only listed, one marked advisory, a clean run and a pin that cannot
-// be read; and check has no flag that chooses what it ends on. Risk: a
-// project that chooses to pass what it lost.
+// be read. No value of --fail-on lets a kind of the set pass
+// (TestNoValueOfFailOnLetsAKindOfTheSetPass). Risk: a project that chooses to
+// pass what it lost.
 func TestTheProjectEndingTable(t *testing.T) {
 	t.Parallel()
 	advisory := weaker()
@@ -142,9 +142,6 @@ func TestTheProjectEndingTable(t *testing.T) {
 		if got := s.ended.Word; got != c.want || !*s.projectAsked {
 			t.Errorf("%s: ended %q (project asked %t); want %q", c.name, got, *s.projectAsked, c.want)
 		}
-	}
-	if f := check.New(inProject(model.ProjectCheck{})).Flags().Lookup("fail-on"); f != nil {
-		t.Errorf("check still takes --%s", f.Name)
 	}
 }
 
@@ -307,14 +304,15 @@ func TestOwnLinesAreListedByGroup(t *testing.T) {
 }
 
 // TestAFlagCheckCannotServeIsRefusedBeforeItRuns: --list with --sarif, and
-// --since outside a project. Risk: a run that writes and then says usage, or a
+// --since and --fail-on outside a project. Risk: a run that writes and then says usage, or a
 // flag passed over, so a whole check reads as one since the ref.
 func TestAFlagCheckCannotServeIsRefusedBeforeItRuns(t *testing.T) {
 	t.Parallel()
 	sarif := inProject(model.ProjectCheck{})
 	sarif.sarif = true
 	book, both, unpinned := inProject(model.ProjectCheck{}), inProject(model.ProjectCheck{}), newInBook()
-	book.here, both.here = true, true
+	rules, nowhere := inProject(model.ProjectCheck{}), newInBook()
+	book.here, both.here, rules.here = true, true, true
 	for name, c := range map[string]struct {
 		s    inBook
 		args []string
@@ -323,6 +321,8 @@ func TestAFlagCheckCannotServeIsRefusedBeforeItRuns(t *testing.T) {
 		"--since in a rulebook":            {book, []string{"--since", "main"}},
 		"--since with no pin":              {unpinned, []string{"--since", "main"}},
 		"--list --since in a rulebook too": {both, []string{"--list", "--since", "main"}},
+		"--fail-on in a rulebook":          {rules, []string{"--fail-on", "counts"}},
+		"--fail-on with no pin":            {nowhere, []string{"--fail-on", "counts"}},
 	} {
 		runCheck(t, c.s, c.args...)
 		if project, rulebook := asked(c.s); project || rulebook || c.s.ended.Word != model.Usage {

@@ -89,6 +89,8 @@ func TestAHookLineThatChecksAnotherFolderIsNotTheCheckLine(t *testing.T) {
 		{`gragas check "$@"`, "", true},
 		{`gragas check "${@}"`, "", true},
 		{"gragas check --config x.yaml", "", true},
+		{"gragas check --fail-on counts", "", true},
+		{"gragas check --fail-on counts ../other", "", false},
 		{"gragas check 2>&1", "", true},
 		{"gragas check && make test", "", true},
 		{"script: [gragas check]", "", true},

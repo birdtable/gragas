@@ -133,10 +133,14 @@ type GateFinding struct {
 	// missing is not what holds the project, or nothing is installed and the
 	// check was not run with --ci.
 	Advisory bool `json:"-"`
+	// Asked says the run named this finding's kind with --fail-on, so it ends
+	// the check whatever its rule is.
+	Asked bool `json:"-"`
 }
 
 // failingKinds are the kinds of a project's check that end it on findings;
-// every other kind of ProjectKinds it lists and ends done on (S40). A test
+// every other kind of ProjectKinds it lists and ends done on (S40), unless the
+// run names it with --fail-on. A test
 // names each kind's side, so a new kind cannot pass in silence.
 func failingKinds() []GateKind {
 	return []GateKind{GateToolConfig, GateTierContract, GateExemption, GateNames, GateTrackedFiles,
@@ -148,8 +152,18 @@ func failingKinds() []GateKind {
 		GateReleaseNotHeld}
 }
 
-// Fails says whether f ends a project's check on findings.
-func (f GateFinding) Fails() bool { return !f.Advisory && slices.Contains(failingKinds(), f.Kind) }
+// Fails says whether f ends a project's check on findings. It alone decides:
+// the ending, the headings, the documents and the listing all ask it.
+func (f GateFinding) Fails() bool {
+	return f.Asked || !f.Advisory && slices.Contains(failingKinds(), f.Kind)
+}
+
+// SoftenedKinds are the kinds that end a check for a must rule in force and
+// are only listed for a should or may rule and a rule on trial (S40).
+func SoftenedKinds() []GateKind {
+	return []GateKind{GateToolConfig, GateTierContract, GateProjectCheckMissing, GateNotJudged,
+		GateRecordedRunRefused, GateRecordedRunFault, GateRecordedAskWeakened}
+}
 
 // Unavailable is a value the gate does not give, null with the reason
 // (cli.output.9).

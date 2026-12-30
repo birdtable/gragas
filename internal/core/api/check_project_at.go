@@ -2,6 +2,7 @@ package coreapi
 
 import (
 	"context"
+	"slices"
 
 	"github.com/birdtable/gragas/internal/model"
 	"github.com/birdtable/gragas/internal/port"
@@ -18,8 +19,25 @@ import (
 // in the project's own words: the caller ends the run on not ready. The one
 // exception is a release that is on this machine in no form, in a run that does
 // not need it (uncheckedFor).
-// Every read of the release goes through checkReaders.
+// Every read of the release goes through checkReaders. Each finding of a kind
+// the ask names ends the check, on every way out with an answer (failOn).
 func CheckProjectAt(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectCheck, error) {
+	out, err := checkProjectAt(ctx, p, start, pinFile, ask)
+	failOn(out.Findings, ask.FailOn)
+	return out, err
+}
+
+// failOn marks each finding of one of kinds as one that ends the check.
+func failOn(findings []model.GateFinding, kinds []model.GateKind) {
+	for i := range findings {
+		if slices.Contains(kinds, findings[i].Kind) {
+			findings[i].Asked = true
+		}
+	}
+}
+
+// checkProjectAt is CheckProjectAt's answer, before the kinds the ask names.
+func checkProjectAt(ctx context.Context, p port.Ports, start, pinFile string, ask ProjectAsk) (model.ProjectCheck, error) {
 	rd := checkReaders(ctx, p, start, pinFile, ask)
 	p, ask = openedThrough(p, ask, rd)
 	l, err := loadTried(p, ask, start, pinFile)

@@ -1152,3 +1152,5 @@ changes:
     reason: "model.UnreleasedRulebook gains what a tried run says on its first line, the project and whether its pin names a folder, and model.QueryAnswer gains LockedRead, the version of the release its facts were read by; none of them is in the JSON. Internal."
   - step: "94fef439452189b1dc9b9536f3df2a5769ac748f2eb700f09ab0ed54e6bfa6b6"
     reason: "The member of UnreleasedRulebook stands beside the members that ProjectCheck, ProjectExplained, ProjectStatus and QueryDoc gained or lost since its own two steps were made: the same change, over the types as they are now. Internal."
+  - step: "088d57b8a42f4429177f0c0ebd430dd4d30f513a7f6acacc7b3f35e8a5dbbeeb"
+    reason: "check takes --fail-on again, in a project alone and only to add: it names a kind of finding that a check only lists. ProjectAsk and kit.CheckRun carry the kinds, GateFinding gains Asked, which is not in the JSON, model.SoftenedKinds names the kinds that only a must rule ends on, and project.CheckInCI is the CI line's check. No document changes its form."

@@ -335,6 +335,12 @@
           "usage": "fail where the release is not installed, as a CI job has to"
         },
         {
+          "name": "fail-on",
+          "type": "stringArray",
+          "default": "[]",
+          "usage": "end findings on a kind check only lists (repeatable): see the two lists above"
+        },
+        {
           "name": "list",
           "type": "bool",
           "default": "false",

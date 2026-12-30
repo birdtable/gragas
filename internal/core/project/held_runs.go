@@ -231,9 +231,12 @@ func lineRuns(parts []shellPart, whole bool, want []shellPart) string {
 }
 
 // begins is whether parts start with the commands of want, however they are
-// joined.
+// joined, each word for word (addsToCheck has the one exception).
 func begins(parts, want []shellPart) bool {
-	return len(parts) >= len(want) && slices.EqualFunc(parts[:len(want)], want, func(p, w shellPart) bool { return p.text == w.text })
+	return len(parts) >= len(want) && slices.EqualFunc(parts[:len(want)], want, func(p, w shellPart) bool {
+		rest, isIt := strings.CutPrefix(p.text, w.text)
+		return isIt && (rest == "" || addsToCheck(w.text, rest))
+	})
 }
 
 // joined is whether && alone joins parts, so the first that fails fails them

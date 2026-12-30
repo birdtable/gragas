@@ -55,6 +55,7 @@ func TestACommandHoldsOnlyWhereItsFailingCounts(t *testing.T) {
 		{"run twice, last too", "npm run authz\nnpm run authz\n", ""},
 
 		{"not there", "npm run other", "does not run"},
+		{"with an option of gragas's check", "npm run authz --fail-on counts", "does not run"},
 		{"after a tab's comment", "echo ok\t# npm run authz", "does not run"},
 		{"printed", "echo npm run authz", own},
 		{"never reached in its line", "false && npm run authz", own},

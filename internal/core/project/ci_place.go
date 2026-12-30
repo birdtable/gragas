@@ -160,7 +160,7 @@ func checkStep(step *ordered.Map, check string, goPath []string) string {
 	if !found {
 		return "it does not run it"
 	}
-	if strings.TrimSpace(rest) != "" {
+	if rest = strings.TrimRight(rest, " \t\r\n"); rest != "" && !addsToCheck(check, rest) {
 		return "it holds something after it"
 	}
 	if leavesRunning(text) {

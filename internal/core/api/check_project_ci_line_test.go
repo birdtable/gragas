@@ -18,6 +18,8 @@ func ciFile(steps string) string {
 
 // TestTheCILineIsAStepThatRunsIt: the line counts where a step of a workflow a
 // change starts runs it so that its failing fails the job, and nowhere else.
+// Only --run-point and --fail-on, each with a word it takes, may stand after
+// it: they add to what ends it, and any other word may take from that.
 // Risk: a lost CI line isn't said.
 func TestTheCILineIsAStepThatRunsIt(t *testing.T) {
 	t.Parallel()
@@ -33,6 +35,16 @@ func TestTheCILineIsAStepThatRunsIt(t *testing.T) {
 		"a failing let by":          {map[string]string{wiredCI: ciFile("      - run: gragas check --ci || true\n")}, false},
 		"only said":                 {map[string]string{wiredCI: ciFile("      - run: echo \"gragas check --ci\"\n")}, false},
 		"another command":           {map[string]string{wiredCI: ciFile("      - run: gragas check --ci --help\n")}, false},
+		"with a run point":          {map[string]string{wiredCI: ciFile("      - run: gragas check --ci --run-point push\n")}, true},
+		"with --fail-on":            {map[string]string{wiredCI: ciFile("      - run: gragas check --ci --fail-on counts\n")}, true},
+		"with both, twice":          {map[string]string{wiredCI: ciFile("      - run: gragas check --ci --fail-on=counts --run-point push --fail-on archived && echo done\n")}, true},
+		"with a kind there is not":  {map[string]string{wiredCI: ciFile("      - run: gragas check --ci --fail-on nonsense\n")}, false},
+		"with a point there is not": {map[string]string{wiredCI: ciFile("      - run: gragas check --ci --run-point lunch\n")}, false},
+		"with --fail-on of nothing": {map[string]string{wiredCI: ciFile("      - run: gragas check --ci --fail-on\n")}, false},
+		"with --fail-on, then help": {map[string]string{wiredCI: ciFile("      - run: gragas check --ci --fail-on counts --help\n")}, false},
+		"with --fail-on, let by":    {map[string]string{wiredCI: ciFile("      - run: gragas check --ci --fail-on counts || true\n")}, false},
+		"with a kind filled in":     {map[string]string{wiredCI: ciFile("      - run: gragas check --ci --fail-on $KIND\n")}, false},
+		"with a rulebook folder":    {map[string]string{wiredCI: ciFile("      - run: gragas check --ci --try-rulebook ../book\n")}, false},
 		"without its option":        {map[string]string{wiredCI: ciFile("      - run: gragas check\n")}, false},
 		"a job that never runs":     {map[string]string{wiredCI: "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    if: false\n    steps:\n" + plain}, false},
 		"a job whose failing is ok": {map[string]string{wiredCI: "on: push\njobs:\n  a:\n    runs-on: ubuntu-latest\n    continue-on-error: true\n    steps:\n" + plain}, false},
