@@ -77,7 +77,7 @@ func PluginNext(err error) (string, bool) {
 // PluginProse says that what PluginNext or ProjectNext gives for err is what to
 // do in words.
 func PluginProse(err error) bool {
-	if _, ok := errors.AsType[*RefReleaseNotHeld](err); ok {
+	if _, ok := errors.AsType[*refReleaseNotHeld](err); ok {
 		return true
 	}
 	if _, ok := errors.AsType[*unconfirmedCopy](err); ok {
