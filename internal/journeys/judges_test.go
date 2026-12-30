@@ -35,7 +35,9 @@ func TestInitAndCheckAskForNoLineOfAToolWithNothingToJudge(t *testing.T) {
 		t.Errorf("check with nothing to judge: exit %d, want the reason and no line\n%s%s", r.code, r.stdout, r.stderr)
 	}
 	write(t, dir, "a.lint", "x\n")
-	if r := run(t, dir, env, "check"); strings.Contains(flat(r.stdout), why) || !strings.Contains(flat(r.stdout), line) {
+	// the table for a person wraps a line this long inside a word, so the
+	// document is read
+	if r := run(t, dir, env, "check", "--json"); strings.Contains(flat(r.stdout), why) || !strings.Contains(flat(r.stdout), line) {
 		t.Errorf("check with one file: exit %d, want the line asked for\n%s%s", r.code, r.stdout, r.stderr)
 	}
 }
