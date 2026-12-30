@@ -32,6 +32,10 @@ The gragas release the lock names
   the lock names no gragas release: name the checksums.txt of gragas 1.2.3 with
   --gragas-checksums to write it
 
+Your comments that switch a rule off, not recorded
+  golangci-lint: no file is tracked by git yet, so they are judged by the merge
+  base alone
+
   declined   nothing was changed: --fresh replaces a file only after a yes at a
   terminal
     gragas help upgrade

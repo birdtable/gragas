@@ -26,6 +26,7 @@ TestInitAgentsGoldens
 TestInitGoldens
 TestInitJSONCarriesTheIgnoreLine
 TestJSONIsOneDocumentWithASchemaNumber
+TestPlanSaysWhatAnEditAndANewReleaseWouldChange
 TestPluginAddDryRunApplyAndASecondRun
 TestPluginAddJSONApply
 TestPluginAddRefusals

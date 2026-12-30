@@ -5,7 +5,7 @@ gragas  v1.2.3 (abc1234) go<version>
 
 Findings
 about            what is wrong, and the
-                 …
+                 fix
 rulebook tables  loading the rulebook's
                  tables: store: the file
                  "rulebook.json": the

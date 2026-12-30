@@ -93,7 +93,7 @@ func TestALinterOfAnUnnamedPackageManagerIsHeldByItsPluginAlone(t *testing.T) {
 		t.Errorf("init placed an empty %s", placed)
 	}
 
-	const step, versions = "the CI step of " + kilnTool, "versions its plugin serves"
+	const step, versions = `no CI step runs "` + kilnTool, "versions its plugin serves"
 	const flow = "on:\n  pull_request:\n  merge_group:\njobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n      - run: gragas check --ci\n"
 	says := func(what string, want, not []string) result {
 		t.Helper()

@@ -23,12 +23,15 @@ type copySettings struct{ project, flags map[string]int }
 func askedCopy(ctx context.Context, tree port.Tree, root model.Root, folder string, flags map[string]int) context.Context {
 	set := copySettings{flags: flags}
 	if own, err := projectFS(tree, root, folder); err == nil {
-		if values, _, refused, err := projectSettings(own, nil); err == nil && len(refused) == 0 {
+		if values, _, refused, err := projectSettings(own, unmasked); err == nil && len(refused) == 0 {
 			set.project = values
 		}
 	}
 	return context.WithValue(ctx, copyAsked{}, set)
 }
+
+// unmasked leaves a finding's text as it is: askedCopy shows none of them.
+func unmasked(text string) string { return text }
 
 // CopyThreshold is the number of rows at which a load of files keeps a speed
 // copy: gragas's own, then what the row of the rulebook in files sets, then

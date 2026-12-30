@@ -60,7 +60,7 @@ func TestSixProjectsAreAskedTheSameRules(t *testing.T) {
 		{"a library", `"kind:library","part:go"`, []string{"go.errors.3", "go.layout.2"}},
 		// a rule that a kind is exempt from is undecided where no kind is named
 		{"no kind", `"part:go"`, []string{"go.errors.3", "go.layout.2"}},
-		{"two kinds", `"kind:library","kind:service","part:go"`, []string{"go.errors.1", "go.errors.3", "go.layout.2"}},
+		{"two kinds", `"kind:library","kind:service","part:go"`, []string{"go.errors.1", "go.errors.3", "go.layout.1", "go.layout.2"}},
 		{"a web page", `"kind:service","part:web"`, []string{"web.forms.1"}},
 		{"two parts", `"kind:library","part:go","part:web"`, []string{"go.errors.3", "go.layout.2", "web.forms.1"}},
 	} {
