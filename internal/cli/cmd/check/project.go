@@ -83,7 +83,7 @@ func runProject(s kit.Session, p model.ProjectCheck, ref *model.Refusal, err err
 		if p.Listed != nil {
 			doc, err := coreapi.RulesDocument(p)
 			if err != nil {
-				return s.End(kit.Ending{Word: model.Failed, What: "the rules could not be listed: " + err.Error()})
+				return s.End(kit.Ending{Word: model.Failed, What: "the rules could not be listed: " + err.Error(), Steps: model.StepsOf(err)})
 			}
 			s.Encoded(doc)
 		}
