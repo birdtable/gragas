@@ -1,0 +1,4 @@
+kind: Added
+body: >-
+  `gragas check` fails where a change empties the lock's `gragas` row, or gives the gragas release it names other sums than the merge base has.
+time: 2026-12-30T00:55:00Z
