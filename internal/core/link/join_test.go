@@ -126,7 +126,7 @@ func TestTheBindingsOfOneEntryAreJoined(t *testing.T) {
 				func(string) ([]model.TargetType, bool) { return []model.TargetType{"code"}, true })
 			var got opts
 			var holds []model.RuleID
-			if es := entries["golangci-lint"]; len(es) == 1 {
+			if es := entries["lint"]; len(es) == 1 {
 				got, holds = es[0].Binding.Options, es[0].Rules
 			}
 			if !reflect.DeepEqual(got, c.want) || !slices.Equal(holds, c.holds) {
@@ -168,7 +168,7 @@ func TestExplainOfAJoinedEntryNamesTheFileForEveryRule(t *testing.T) {
 		book := model.Book{Rules: rules}
 		entries, _ := link.Shippable(book, link.ChainOf(book, nil), func(string) bool { return true },
 			func(string) ([]model.TargetType, bool) { return []model.TargetType{"code"}, true })
-		e := link.ExplainEntry(book, nil, nil, link.ShippedRows(entries["golangci-lint"], "preset.yml"), "golangci-lint", "depguard")
+		e := link.ExplainEntry(book, nil, nil, link.ShippedRows(entries["lint"], "preset.yml"), "lint", "depguard")
 		for _, r := range e.Rules {
 			if len(r.Bindings) != 1 || r.Bindings[0].Preset != "preset.yml" {
 				t.Errorf("%s: %s is shipped in %+v, want preset.yml", name, r.Rule, r.Bindings)
@@ -230,7 +230,7 @@ func TestToldSetsWhatThePluginSays(t *testing.T) {
 	other.Key = "c"
 	book := model.Book{Rules: []model.Rule{cfRule("a.b.1", b, other)}}
 	got := link.Told(book, func(tool, key string) []string {
-		if tool == "golangci-lint" && key == "depguard" {
+		if tool == "lint" && key == "depguard" {
 			return []string{"rules"}
 		}
 		return nil
@@ -251,6 +251,6 @@ func TestToldSetsWhatThePluginSays(t *testing.T) {
 // dgEntry is a binding of the one entry whose lists join by name.
 func dgEntry(sev model.Severity) model.Binding {
 	b := cfEntry("depguard", nil, sev)
-	b.Tool, b.MembersAdd = "golangci-lint", []string{"rules"}
+	b.Tool, b.MembersAdd = "lint", []string{"rules"}
 	return b
 }
